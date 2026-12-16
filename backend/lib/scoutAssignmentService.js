@@ -14,6 +14,10 @@ import { FINANCE_REASON } from "./economyConstants.js";
 import { hydrateCompletedVisibility } from "./scoutReportVisibility.js";
 import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { SCOUTING_CONFIG } from "./scouting.js";
+import { isPotentialEstimateDisplayEnabled } from "./potentialEstimateFlag.js"; // #8878
+import { loadPotentialViews } from "./potentialEstimateRead.js"; // #8878
+import { applyFormerRiderStepsToEstimates, loadFormerRiderSteps } from "./formerRiderKnowledge.js"; // #8878
 
 // #9119/#9160 (ejer 6/12: "Den skal gemme flere end 6 talentspejder missioner"):
 // completed er nu KUN missioner med sit eget loft. Før delte missioner og
@@ -162,6 +166,13 @@ function planAssignmentScout({ perStaff, scouts, active }) {
 // over loftet. Findes funktionen ikke endnu (deploy før migration), bruges den
 // gamle INSERT, som før.
 const MISSING_FUNCTION_CODES = new Set(["PGRST202", "42883"]);
+
+// #8878: højst én aktiv undersøgelse pr. hold og rytter, håndhævet af databasen
+// (2026-12-16-8878-one-active-look-per-rider.sql). Af to samtidige kald får det ene
+// rækken og betaler; det andet rammer indekset, før noget er trukket.
+const ACTIVE_LOOK_INDEX = "scout_assignments_one_active_look_uq";
+const isActiveLookConflict = (error) => error?.code === "23505"
+  && `${error.message ?? ""} ${error.details ?? ""}`.includes(ACTIVE_LOOK_INDEX);
 //
 // Med kontakten tændt: afviser guarden den valgte spejder (et samtidigt klik tog
 // pladsen), prøves de næste spejdere i rækkefølge, før "capacity" gives.
@@ -175,7 +186,7 @@ async function insertAssignmentGuarded(supabaseClient, assignment, plan) {
     } else {
       last = await insertAssignmentOnce(supabaseClient, assignment, plan);
     }
-    if (!last.refused) return last;
+    if (last.refused !== "capacity") return last;
   }
   return last;
 }
@@ -190,6 +201,7 @@ async function insertAssignmentOnce(supabaseClient, assignment, { teamCapacity, 
   if (error && MISSING_FUNCTION_CODES.has(error.code)) {
     return supabaseClient.from("scout_assignments").insert(assignment).select("id, created_at").single();
   }
+  // error.code 23505 (aktivt kig på samme rytter) håndteres i startTargetAssignment.
   if (error) return { data: null, error };
   if (data?.status === "refused") return { data: null, error: null, refused: data.error ?? "capacity" };
   return { data: data?.assignment ?? null, error: null };
@@ -248,7 +260,29 @@ async function loadCurrentLevel(teamId, riderId, supabaseClient) {
     .eq("team_id", teamId)
     .eq("rider_id", riderId);
   if (error) throw new Error(`scoutAssignmentService: could not load scout_actions for ${teamId}/${riderId}: ${error.message}`);
-  return Math.min((data ?? []).length, 3);
+  return Math.min((data ?? []).length, SCOUTING_CONFIG.maxLevel);
+}
+
+// Er rytteren holdets egen? Egne ryttere kan ikke scoutes (ejer 7/12, #8878).
+async function isOwnRider(teamId, riderId, supabaseClient) {
+  const { data, error } = await supabaseClient
+    .from("riders").select("id, team_id").eq("id", riderId).maybeSingle();
+  if (error) throw new Error(`scoutAssignmentService: could not load rider ${riderId}: ${error.message}`);
+  return data?.team_id != null && data.team_id === teamId;
+}
+
+// #8878 (ejer 27/11: "Ja, når den er faldet"): må holdet kigge igen på en fuldt scoutet
+// rytter? Svaret er `rescoutable` fra præcis den kæde, POST /scouting/estimates viser
+// spilleren (gemt skøn + fald), så server og knap aldrig kan være uenige. Uden det
+// gemte skøn på skærmen ser spilleren intet fald, og det øverste niveau er slut som før.
+async function hasFadedKnowledge(teamId, riderId, supabaseClient, clock) {
+  if (!(await isPotentialEstimateDisplayEnabled(supabaseClient))) return false;
+  const [views, steps] = await Promise.all([
+    loadPotentialViews(supabaseClient, { teamId, riderIds: [riderId], clock, fillMissing: null }),
+    loadFormerRiderSteps(supabaseClient, { teamId, riderIds: [riderId], clock }),
+  ]);
+  const shown = applyFormerRiderStepsToEstimates({ [riderId]: { potentialView: views.get(riderId) } }, steps);
+  return shown[riderId].rescoutable === true;
 }
 
 // Priser/varigheder som frontend skal vise — SSOT er SCOUT_JOB_CONFIG i scoutEngine.js.
@@ -357,20 +391,54 @@ export async function getScoutState(teamId, supabaseClient) {
   };
 }
 
+// #8878: kigget er allerede i gang (dobbelttryk, to faner, kø + klik). Kalderen får den
+// aktive opgave tilbage, som om den lige var startet: ét kig, én betaling, ingen fejl.
+function activeLookResult(active, riderId) {
+  const row = active.find((a) => a.kind === "target" && a.rider_id === riderId);
+  if (!row) return null;
+  return {
+    ok: true,
+    alreadyActive: true,
+    assignment: {
+      id: row.id, kind: "target", riderId, targetLevel: row.target_level,
+      travelCost: row.travel_cost, startedOn: row.started_on, readyOn: row.ready_on,
+      readyAt: row.ready_at ?? null,
+    },
+  };
+}
+
+// Et samtidigt kald fik rækken først. Dets opgave er svaret; intet er indsat eller trukket her.
+async function lostActiveLookRace(teamId, riderId, supabaseClient) {
+  const active = await loadActiveAssignments(teamId, supabaseClient);
+  return activeLookResult(active, riderId) ?? { ok: false, error: "failed" };
+}
+
 export async function startTargetAssignment({ teamId, riderId, seasonId }, supabaseClient, now = new Date()) {
-  const [scouts, active, balance, fromLevel, perStaff] = await Promise.all([
+  const [scouts, active, balance, level, perStaff, own] = await Promise.all([
     loadScouts(teamId, supabaseClient),
     loadActiveAssignments(teamId, supabaseClient),
     loadTeamBalance(teamId, supabaseClient),
     loadCurrentLevel(teamId, riderId, supabaseClient),
     isScoutPerStaffEnabled(supabaseClient),
+    isOwnRider(teamId, riderId, supabaseClient),
   ]);
+  // Rytterens egne regler først: et kig, der aldrig kan starte, må ikke svare
+  // "capacity", for så lægger ruten det i kø (#9160).
+  if (own) return { ok: false, error: "own_rider" };
+  const underway = activeLookResult(active, riderId);
+  if (underway) return underway;
+  const { maxLevel } = SCOUTING_CONFIG;
+  if (level >= maxLevel && !(await hasFadedKnowledge(teamId, riderId, supabaseClient, now))) {
+    return { ok: false, error: "max_level" };
+  }
   const plan = planAssignmentScout({ perStaff, scouts, active });
   if (!plan.scout) return { ok: false, error: "capacity" };
   const scout = plan.scout;
-  if (fromLevel >= 3) return { ok: false, error: "max_level" };
 
-  const toLevel = fromLevel + 1;
+  // Et kig er altid ét trin, også når det gentager det øverste niveau (#8878):
+  // samme pris og samme varighed.
+  const toLevel = Math.min(level + 1, maxLevel);
+  const fromLevel = toLevel - 1;
   const cost = travelCostFor("target", { fromLevel, toLevel });
   const guard = canStartAssignment({ activeCount: active.length, capacity: plan.teamCapacity, balance, cost });
   if (!guard.ok) return { ok: false, error: guard.reason };
@@ -394,9 +462,16 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
     season_id: seasonId ?? null,
   };
   const travelMetadata2176 = { code: "tx.scoutTravel", params: { kind: "target", riderId, targetLevel: toLevel } };
-  const atomic2176 = await createScoutAssignmentBeta2176(supabaseClient, {
-    assignment: assignment2176, sourcePath: "scoutAssignmentService.startTargetAssignment", metadata: travelMetadata2176,
-  });
+  let atomic2176;
+  try {
+    atomic2176 = await createScoutAssignmentBeta2176(supabaseClient, {
+      assignment: assignment2176, sourcePath: "scoutAssignmentService.startTargetAssignment", metadata: travelMetadata2176,
+    });
+  } catch (err) {
+    // Samme transaktion som betalingen, så intet er trukket. Alle andre fejl kastes videre.
+    if (isActiveLookConflict(err)) return lostActiveLookRace(teamId, riderId, supabaseClient);
+    throw err;
+  }
   if (atomic2176?.status === "refused") return { ok: false, ...atomic2176.issue };
   // #3854: INSERT går gennem den låste guard (kapacitet tjekkes i samme transaktion).
   // #3548: created_at læses tilbage fra DB'en (ikke fra `now`), så det
@@ -405,6 +480,7 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
   const { data: inserted, error: insertError, refused } = atomic2176?.status === "created"
     ? { data: atomic2176.assignment, error: null } : await insertAssignmentGuarded(supabaseClient, assignment2176, plan);
   if (refused) return { ok: false, error: refused };
+  if (isActiveLookConflict(insertError)) return lostActiveLookRace(teamId, riderId, supabaseClient);
   if (insertError) throw new Error(`scoutAssignmentService: target insert failed for ${teamId}/${riderId}: ${insertError.message}`);
 
   const debit = atomic2176?.status === "created" ? atomic2176.debit : await debitTeam(teamId, cost, "scout_travel", null, seasonId, supabaseClient, {

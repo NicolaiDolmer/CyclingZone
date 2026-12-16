@@ -185,6 +185,24 @@ describe("scout-report-ready-notifikation wiring (#2945)", () => {
   });
 });
 
+describe("#8878: nyt kig på en fuldt scoutet rytter", () => {
+  const OLD = "2026-05-01T12:00:00.000Z";
+  const look = (created_at) => ({ team_id: "team-1", rider_id: "r-1", created_at });
+  const started = targetAssignment({ target_level: 3 });
+
+  it("skriver præcis ét kig, selv om niveauet allerede er øverst", async () => {
+    const { supabase, state } = makeMock({ assignments: [started], actions: [look(OLD), look(OLD), look(OLD)] });
+    await lazyCompleteDueTargetAssignments({ supabase, teamId: "team-1", now: NOW, notify: async () => {} });
+    assert.equal(state.insertedActions.length, 1);
+  });
+
+  it("et re-kald skriver det ikke igen", async () => {
+    const { supabase, state } = makeMock({ actions: [look(OLD), look(OLD), look(OLD), look(NOW.toISOString())] });
+    await completeTargetAssignment({ supabase, assignment: started, notify: async () => {}, now: NOW });
+    assert.equal(state.insertedActions.length, 0);
+  });
+});
+
 describe("#3854 A2: kigget husker spejderen", () => {
   function withFlag(mock, stage) {
     const base = mock.supabase.from;

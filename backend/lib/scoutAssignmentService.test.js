@@ -22,6 +22,7 @@ function createScoutSupabase({
   team, staff = [], abilities = [], assignments = [], scoutActions = [],
   riders = [], academyIntake = [], leadingAuctions = [], proxies = [],
   marketStage = 'off', marketRPCError = null, scoutPerStaff = 'off', guardedRpcMissing = false,
+  estimateStage = 'off', tables = {},
 }) {
   const state = {
     leadingAuctions,
@@ -47,6 +48,11 @@ function createScoutSupabase({
         state.guardedCalls = [...(state.guardedCalls ?? []), clone(params)];
         const active = state.assignments.filter((r) => r.team_id === params.p_team_id && r.status === 'active');
         const staffId = params.p_assignment.staff_id ?? null;
+        // #8878: det unikke indeks (selve SQL'en prøves i scoutOneActiveLook8878.pglite.test.js).
+        if (params.p_assignment.kind === 'target' && active.some((r) => r.kind === 'target' && r.rider_id === params.p_assignment.rider_id)) {
+          return Promise.resolve({ data: null, error: { code: '23505',
+            message: 'duplicate key value violates unique constraint "scout_assignments_one_active_look_uq"' } });
+        }
         if (params.p_team_capacity != null && active.length >= params.p_team_capacity) {
           return Promise.resolve({ data: { status: 'refused', error: 'capacity' }, error: null });
         }
@@ -68,7 +74,8 @@ function createScoutSupabase({
       if (table === 'app_config') {
         let key = null;
         return { select() { return this; }, eq(_col, value) { key = value; return this; },
-          maybeSingle: async () => ({ data: { value: key === 'scout_per_staff_3854' ? scoutPerStaff : marketStage }, error: null }) };
+          maybeSingle: async () => ({ data: { value: key === 'scout_per_staff_3854' ? scoutPerStaff
+            : key === 'potential_estimate_display' ? estimateStage : marketStage }, error: null }) };
       }
       if (isAuctionCommitmentTable(table)) {
         return auctionCommitmentTable(table, { leading: state.leadingAuctions, proxies: state.proxies });
@@ -250,7 +257,15 @@ function createScoutSupabase({
                 const rows = state.riders
                   .filter((r) => vals.includes(r[col]))
                   .filter((r) => filters.every(([c, v]) => r[c] === v));
-                return Promise.resolve({ data: clone(rows), error: null });
+                const result = Promise.resolve({ data: clone(rows), error: null });
+                // #8878: skønnet læses sideinddelt (order + range).
+                result.order = () => result;
+                result.range = () => result;
+                return result;
+              },
+              maybeSingle() {
+                const row = state.riders.find((r) => filters.every(([c, v]) => r[c] === v)) ?? null;
+                return Promise.resolve({ data: row ? clone(row) : null, error: null });
               },
             };
             return chain;
@@ -273,6 +288,18 @@ function createScoutSupabase({
             return chain;
           },
         };
+      }
+
+      // #8878: skønnet og faldet læser deres egne tabeller; hver test giver rækkerne.
+      if (tables[table]) {
+        let rows = tables[table];
+        const chain = {
+          select() { return chain; }, or() { return chain; }, order() { return chain; }, range() { return chain; },
+          eq(col, val) { rows = rows.filter((r) => r[col] === val); return chain; },
+          in(col, vals) { rows = rows.filter((r) => vals.includes(r[col])); return chain; },
+          then(resolve) { return Promise.resolve({ data: clone(rows), error: null }).then(resolve); },
+        };
+        return chain;
       }
 
       throw new Error(`Unexpected table: ${table}`);
@@ -676,6 +703,111 @@ test("startTargetAssignment: hired scout overall>=80 → capacity 2 allows secon
   );
   assert.equal(result.ok, true);
   assert.equal(supabase.state.assignments[1].staff_id, "staff-1");
+});
+
+// ─── #8878: nyt kig, når den viste sikkerhed er faldet ───────────────────────
+
+const LOOK_SEASONS = [
+  { number: 1, start_date: "2026-04-01", end_date: "2026-05-31" },
+  { number: 2, start_date: "2026-06-01", end_date: null },
+];
+const IN_LAST_SEASON = "2026-05-10T12:00:00Z";
+const IN_THIS_SEASON = "2026-06-10T12:00:00Z";
+
+function fullyScouted({ lastLook = IN_LAST_SEASON, certainty = "sure", riderTeam = "team-2", ...over } = {}) {
+  return createScoutSupabase({
+    team: { id: "team-1", balance: 100_000 },
+    // Plads til to, så kun reglen om samme rytter kan stoppe et dobbelt kig.
+    staff: [{ id: "staff-1", team_id: "team-1", role: "scouting", status: "active", name: "Scout A" }],
+    abilities: [{ staff_id: "staff-1", overall: 85, role_skills: {} }],
+    scoutActions: [IN_LAST_SEASON, IN_LAST_SEASON, lastLook].map((created_at, i) => ({
+      id: i + 1, team_id: "team-1", rider_id: "rider-1", created_at,
+    })),
+    riders: [{ id: "rider-1", team_id: riderTeam, best_role_rating: 50 }],
+    estimateStage: "on",
+    tables: {
+      rider_potential_estimates: [{ rider_id: "rider-1", team_id: "team-1", value: 70, certainty }],
+      rider_derived_abilities: [], rider_ownership_events: [], seasons: LOOK_SEASONS,
+    },
+    ...over,
+  });
+}
+const START = { teamId: "team-1", riderId: "rider-1", seasonId: "season-2" };
+const PRICE = SCOUT_JOB_CONFIG.target.costPerLevel;
+
+test("#8878: fuldt scoutet og sikkerheden er faldet → nyt kig til samme pris og varighed", async () => {
+  const supabase = fullyScouted();
+  const result = await startTargetAssignment(START, supabase, NOW);
+  assert.equal(result.ok, true);
+  assert.equal(result.assignment.targetLevel, 3);
+  assert.equal(result.assignment.travelCost, PRICE);
+  const normal = await startTargetAssignment(START, createScoutSupabase({ team: { id: "team-1", balance: 100_000 } }), NOW);
+  assert.equal(result.assignment.travelCost, normal.assignment.travelCost);
+  assert.equal(result.assignment.readyOn, normal.assignment.readyOn);
+  assert.equal(result.assignment.readyAt, normal.assignment.readyAt);
+  assert.equal(supabase.state.team.balance, 100_000 - PRICE);
+});
+
+test("#8878: ikke faldet → max_level som før, intet trækkes", async () => {
+  const cases = {
+    "kig i denne sæson": { lastLook: IN_THIS_SEASON },
+    "ordet kan ikke falde længere": { certainty: "unsure" },
+    "spilleren ser ikke skønnet": { estimateStage: "off" },
+  };
+  for (const [name, over] of Object.entries(cases)) {
+    const supabase = fullyScouted(over);
+    assert.deepEqual(await startTargetAssignment(START, supabase, NOW), { ok: false, error: "max_level" }, name);
+    assert.equal(supabase.state.assignments.length, 0, name);
+    assert.equal(supabase.state.finance_transactions.length, 0, name);
+  }
+});
+
+test("#8878: egne ryttere kan ikke scoutes, hverken faldet eller uscoutet", async () => {
+  for (const supabase of [fullyScouted({ riderTeam: "team-1" }), fullyScouted({ riderTeam: "team-1", scoutActions: [] })]) {
+    assert.deepEqual(await startTargetAssignment(START, supabase, NOW), { ok: false, error: "own_rider" });
+    assert.equal(supabase.state.finance_transactions.length, 0);
+  }
+});
+
+test("#8878: max_level vinder over optaget spejder, så et dødt kig aldrig lægges i kø", async () => {
+  const busy = [1, 2].map((n) => ({ id: `m${n}`, team_id: "team-1", status: "active", kind: "mission", staff_id: "staff-1" }));
+  assert.equal((await startTargetAssignment(START, fullyScouted({ lastLook: IN_THIS_SEASON, scoutPerStaff: "on", assignments: busy }), NOW)).error, "max_level");
+  assert.equal((await startTargetAssignment(START, fullyScouted({ scoutPerStaff: "on", assignments: busy }), NOW)).error, "capacity");
+});
+
+test("#8878: dobbelttryk og samtidige kald → ét kig og én betaling, også ved et normalt kig", async () => {
+  for (const make of [() => fullyScouted(), () => fullyScouted({ scoutActions: [] }), () => fullyScouted({ scoutPerStaff: "on" })]) {
+    const supabase = make();
+    const results = await Promise.all([1, 2, 3].map(() => startTargetAssignment(START, supabase, NOW)));
+    const late = await startTargetAssignment(START, supabase, NOW);
+    assert.equal(supabase.state.assignments.length, 1);
+    assert.equal(supabase.state.finance_transactions.length, 1);
+    assert.equal(supabase.state.team.balance, 100_000 - PRICE);
+    const id = supabase.state.assignments[0].id;
+    for (const r of [...results, late]) {
+      assert.equal(r.ok, true);
+      assert.equal(r.assignment.id, id);
+      assert.ok(r.assignment.readyAt);
+    }
+    assert.equal(results.filter((r) => !r.alreadyActive).length, 1);
+    assert.equal(late.alreadyActive, true);
+  }
+});
+
+test("#8878: beta-betalingsstien rammer indekset → den aktive opgave er svaret, intet trækkes", async () => {
+  const supabase = fullyScouted({
+    marketStage: "beta",
+    marketRPCError: { code: "23505", message: 'duplicate key value violates unique constraint "scout_assignments_one_active_look_uq"' },
+  });
+  const rpc = supabase.rpc;
+  supabase.rpc = (name, params) => {
+    supabase.state.assignments = [{ id: "first", team_id: "team-1", status: "active", kind: "target", rider_id: "rider-1", created_at: NOW.toISOString() }];
+    return rpc(name, params);
+  };
+  const result = await startTargetAssignment(START, supabase, NOW);
+  assert.equal(result.alreadyActive, true);
+  assert.equal(result.assignment.id, "first");
+  assert.equal(supabase.state.finance_transactions.length, 0);
 });
 
 // ─── startMission ─────────────────────────────────────────────────────────────

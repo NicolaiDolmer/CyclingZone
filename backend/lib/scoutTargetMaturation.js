@@ -6,6 +6,7 @@
 // importerer allerede fra scoutAssignmentService, så den modsatte retning ville
 // være et cirkulært import.
 import { SCOUT_JOB_CONFIG } from "./scoutEngine.js";
+import { SCOUTING_CONFIG } from "./scouting.js";
 import { notifyScoutReportReady } from "./notificationService.js"; // #2945
 import { recordScoutLooks } from "./potentialEstimateWriter.js"; // #7685
 import { scoutLookContext } from "./scoutLookContext.js"; // #3854
@@ -13,15 +14,25 @@ import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 // scout_actions op til assignmentens target_level (bevarer den eksisterende
 // level=COUNT-derivation fra scouting.js). Genberegner behovet fra DB hver gang
 // — et re-kald efter delvis indsættelse indsætter kun det manglende.
+//
+// #8878: et nyt kig på en fuldt scoutet rytter hæver intet niveau, men det er stadig
+// ét kig, holdet har betalt for, og det er kiggets tidspunkt, der nulstiller faldet.
+// Det skrives derfor også på øverste niveau, medmindre holdet allerede har fået et kig,
+// siden opgaven startede (så et re-kald ikke skriver det to gange).
 async function insertTargetActions({ supabase, assignment, now }) {
   const { data: existing, error } = await supabase
     .from("scout_actions")
-    .select("rider_id")
+    .select("rider_id, created_at")
     .eq("team_id", assignment.team_id)
     .eq("rider_id", assignment.rider_id);
   if (error) throw new Error(`scout_actions load: ${error.message}`);
-  const currentLevel = Math.min((existing ?? []).length, 3);
-  const needed = Math.max(0, (assignment.target_level ?? 0) - currentLevel);
+  const { maxLevel } = SCOUTING_CONFIG;
+  const currentLevel = Math.min((existing ?? []).length, maxLevel);
+  const missingLevels = Math.max(0, (assignment.target_level ?? 0) - currentLevel);
+  const isRepeatLook = missingLevels === 0 && assignment.target_level === maxLevel;
+  const startedAt = Date.parse(assignment.created_at);
+  const lookedSinceStart = (existing ?? []).some((look) => Date.parse(look.created_at) >= startedAt);
+  const needed = isRepeatLook && Number.isFinite(startedAt) && !lookedSinceStart ? 1 : missingLevels;
   // #3854 A2: kigget husker spejderen (kun med kontakten tændt).
   const look = needed > 0 ? await scoutLookContext(supabase, assignment) : null;
 

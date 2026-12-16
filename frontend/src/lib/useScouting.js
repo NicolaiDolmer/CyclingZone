@@ -40,6 +40,7 @@ export function useScouting() {
   const [slots, setSlots] = useState(null);     // { total, used, remaining } | null
   const [maxLevel, setMaxLevel] = useState(3);
   const [levels, setLevels] = useState({});     // { <rider_id>: level }
+  const [looks, setLooks] = useState({});       // #8878: { <rider_id>: antal kig }, kan være over maxLevel
   const [teamId, setTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [scoutingId, setScoutingId] = useState(null); // rytter under aktiv scout
@@ -92,6 +93,7 @@ export function useScouting() {
       setSlots(data.slots ?? null);
       setMaxLevel(data.maxLevel ?? 3);
       setLevels(data.levels ?? {});
+      setLooks(data.looks ?? {});
       setTeamId(data.teamId ?? null);
       setScoutSystemEnabled(Boolean(data.scoutSystemEnabled));
       const active = data.jobModel?.active ?? [];
@@ -167,11 +169,16 @@ export function useScouting() {
   // Start en målrettet job-model-opgave (#2244): koster rejsepenge, modner over
   // dage via den daglige sweep — INGEN øjeblikkelig niveau-ændring. Returnerer
   // { ok, error? } | { ok:true, assignment }.
+  // #8878: et dobbelttryk når at komme, før `scoutingId` har slået knappen fra. Kun ét
+  // kald pr. rytter ad gangen; serveren og databasen er det egentlige værn.
+  const inFlightRef = useRef(new Set());
   const startTargetJob = useCallback(async (riderId) => {
-    const headers = await authHeaders();
-    if (!headers) return { ok: false, error: "auth" };
-    setScoutingId(riderId);
+    if (inFlightRef.current.has(riderId)) return { ok: true };
+    inFlightRef.current.add(riderId);
     try {
+      const headers = await authHeaders();
+      if (!headers) return { ok: false, error: "auth" };
+      setScoutingId(riderId);
       const res = await apiFetch(`${API}/api/scouting/assignments`, {
         method: "POST", headers, body: JSON.stringify({ kind: "target", riderId }),
       });
@@ -201,6 +208,7 @@ export function useScouting() {
       return { ok: false, error: "network" };
     } finally {
       setScoutingId(null);
+      inFlightRef.current.delete(riderId);
     }
   }, []);
 
@@ -239,6 +247,7 @@ export function useScouting() {
   ), [scoutSystemEnabled, startTargetJob, scoutLegacy]);
 
   const levelFor = useCallback((riderId) => levels[riderId] ?? 0, [levels]);
+  const looksFor = useCallback((riderId) => looks[riderId] ?? 0, [looks]);
 
   // Aktiv målrettet job-model-opgave på en rytter, eller undefined. `days` er et
   // afledt bekvemmelighedsfelt (hele dage til ready_on) — se scoutingCentralDisplay.js.
@@ -253,6 +262,6 @@ export function useScouting() {
     slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled,
     jobCapacity, jobActiveCount, jobConfig,
     nextFreeAt, // #5852
-    scout, refresh, levelFor, pendingFor, requestEstimates, estimateFor, estimates,
+    scout, refresh, levelFor, looksFor, pendingFor, requestEstimates, estimateFor, estimates,
   };
 }

@@ -55,7 +55,7 @@ for (const { name, start, end } of HANDLERS) {
     // catch-grenen give samme fejlform, og finally skal altid rydde scoutingId
     // (ellers sidder rytteren fast i "scouter lige nu"-visningen).
     assert.match(body, /catch \{\s*return \{ ok: false, error: "network" \};\s*\}/);
-    assert.match(body, /finally \{\s*setScoutingId\(null\);\s*\}/);
+    assert.match(body, /finally \{\s*setScoutingId\(null\);\s*(inFlightRef\.current\.delete\(riderId\);\s*)?\}/);
   });
 }
 
@@ -64,4 +64,14 @@ test("scout()-dispatcheren vælger mellem de to uden selv at duplikere netværks
     src,
     /const scout = useCallback\(\(riderId\) => \(\s*scoutSystemEnabled \? startTargetJob\(riderId\) : scoutLegacy\(riderId\)\s*\),/,
   );
+});
+
+test("#8878 startTargetJob(): dobbelttryk giver ét kald, og vagten slippes altid igen", () => {
+  const body = src.slice(src.indexOf(HANDLERS[0].start), src.indexOf(HANDLERS[0].end));
+  const has = body.indexOf("if (inFlightRef.current.has(riderId)) return { ok: true };");
+  const add = body.indexOf("inFlightRef.current.add(riderId);");
+  assert.ok(has >= 0 && has < add, "vagten læses, før den sættes");
+  assert.ok(add < body.indexOf("await "), "vagten sættes FØR første await, ellers når et dobbelttryk forbi");
+  // Uden sletningen melder næste klik på samme rytter succes uden at kalde serveren.
+  assert.match(body, /finally \{[^}]*inFlightRef\.current\.delete\(riderId\);\s*\}/);
 });
