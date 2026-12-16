@@ -24,7 +24,7 @@ import { RACE_RULES_REVISIONS } from "../../../backend/lib/raceEngineRulesRevisi
 const gc = (rider_id, rank, finish_time) => ({ id: `gc-${rider_id}`, result_type: "gc", rider_id, rank, finish_time });
 const young = (rider_id, rank) => ({ id: `y-${rider_id}`, result_type: "young", rider_id, rank, finish_time: null });
 const team = (team_id, rank) => ({ id: `t-${team_id}`, result_type: "team", rider_id: null, team_id, rank, finish_time: null });
-const stage = (stage_number, rider_id, team_id, rank, finish_time, bonus_seconds = null) => ({
+const stage = (stage_number, rider_id, team_id, rank, finish_time, /** @type {number|null} */ bonus_seconds = null) => ({
   result_type: "stage", stage_number, rider_id, team_id, rank, finish_time, bonus_seconds,
 });
 
@@ -252,7 +252,7 @@ test("#9357 parity: teamGaps matches backend teamGeneralClassification, after ev
   }
   for (const uptoStage of [1, 2, 3, 4]) {
     const rows = stageRows.filter((r) => r.stage_number <= uptoStage);
-    const acc = accumulateStageRows({ stageRows: rows });
+    const acc = accumulateStageRows(/** @type {any} */ ({ stageRows: rows }));
     const gcRanked = rankByCumTimeAsc(filterCompletedEntrants(riders, acc.stagesByRider, acc.stageNumbers), acc.cumTime, acc.posSum);
     const engine = teamGeneralClassification({ stageRows: rows, gc: gcRanked });
     assert.equal(engine.length, uptoStage === 4 ? 3 : 4, `ranked teams after stage ${uptoStage}`);

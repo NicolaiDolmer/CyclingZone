@@ -224,7 +224,7 @@ function stageTeamResults(stageRows = []) {
  *    klassement, til sidst team_id.
  *
  * @param {object} p
- * @param {Array<{stage_number:number, rider_id:string, team_id:string|null, rank:number, finish_time:string|null}>} p.stageRows
+ * @param {Array<{stage_number:number, rider_id:string, team_id:string|null, rank:number, finish_time:string|null}>} [p.stageRows]
  *   alle 'stage'-raekker til og med dagens etape
  * @param {Array<{rider_id:string, team_id:string|null, rank:number}>} [p.gc]  det samlede klassement
  * @returns {Array<{team_id:string, time:number, rank:number}>}

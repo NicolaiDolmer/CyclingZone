@@ -78,9 +78,9 @@ export function youthGaps(gcRows, youngRows) {
  * @param {object} p
  * @param {Array} p.stageRows
  * @param {Array} p.teamRows  holdklassementets rækker (rank, team_id)
- * @param {number|null} p.uptoStage  null = alle etaper
- * @param {string|null} p.revision  races.engine_rules_revision
- * @param {boolean} [p.teamClassPerStage]  #9357: løbets stempel races.team_class_per_stage_9357
+ * @param {number|null} [p.uptoStage]  null = alle etaper
+ * @param {string|null} [p.revision]  races.engine_rules_revision
+ * @param {boolean} [p.teamClassPerStage]  løbets stempel races.team_class_per_stage_9357 (issue 9357)
  * @returns {Map<string,string>} team_id → "+M:SS"
  */
 export function teamGaps({ stageRows, teamRows, uptoStage = null, revision = null, teamClassPerStage = false }) {
