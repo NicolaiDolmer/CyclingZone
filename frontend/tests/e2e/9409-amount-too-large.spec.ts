@@ -357,8 +357,12 @@ test("budarket på telefon: samme besked i felt og note, og ingen hængende spæ
   //    den rigtige grund (under minimum), ikke den gamle om ugyldig tekst.
   const proxy = sheet.getByTestId("auction-sheet-proxy");
   await proxy.getByRole("button").first().click();
+  const proxySave = proxy.getByRole("button", { name: "Gem autobud-loft" });
   await proxy.getByRole("textbox").fill("60000");
-  await proxy.getByRole("button", { name: "Gem autobud-loft" }).click();
+  // Siger hvorfor, hvis knappen mod forventning er spærret (i stedet for et klik, der løber tør for tid).
+  await expect(proxy.getByRole("status")).toHaveCount(0);
+  await expect(proxySave).not.toHaveAttribute("aria-disabled", "true");
+  await proxySave.click();
   const dialog = page.getByRole("dialog").filter({ hasText: /60\.000/ });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button").first().click();

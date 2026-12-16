@@ -497,7 +497,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
   // må ikke hænge ved og spærre knappen.
   useEffect(() => {
     if (!covered) resetInputValidity();
-  }, [covered]); // eslint-disable-line react-hooks/exhaustive-deps -- resetInputValidity er ny pr. render; kun skiftet i covered tæller
+  }, [covered, resetInputValidity]);
   useEffect(() => {
     if (proxyOpenedForRef.current === auction.id) return;
     proxyOpenedForRef.current = auction.id;

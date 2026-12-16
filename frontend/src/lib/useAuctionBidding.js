@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getMinimumAuctionBid } from "./marketValues";
 import { formatBidWarning, computeAvailableForBid, isAuctionTimeExpired } from "./auctionLogic";
 import { logEvent, logFirstEvent } from "./logEvent";
@@ -79,10 +79,10 @@ export function useAuctionBidding({
   // Et felt, der tegnes forfra (fx når bundarket vender tilbage efter en
   // bekræftelse), viser igen det gemte, gyldige beløb. Så skal meldingen om
   // ugyldig tekst også væk, ellers er knappen spærret med en forkert grund.
-  function resetInputValidity() {
+  const resetInputValidity = useCallback(() => {
     setBidTextIssue(null);
     setProxyTextIssue(null);
-  }
+  }, []);
   const [bidStatus, setBidStatus] = useState(null);
   const [errorText, setErrorText] = useState("");
   const [warningText, setWarningText] = useState("");
