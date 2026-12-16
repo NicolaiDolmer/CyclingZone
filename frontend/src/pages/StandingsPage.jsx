@@ -16,11 +16,13 @@ import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import useFlipRows from "../hooks/useFlipRows";
 import {
-  EmptyState, ErrorState, Input, Select, Button, DataTable, ZonePill, SkeletonLines, PodiumIcon, BlockedNote,
+  EmptyState, ErrorState, Input, Select, Button, ZonePill, SkeletonLines, PodiumIcon, BlockedNote,
   ArrowUpIcon, ArrowDownIcon, CheckIcon,
 } from "../components/ui";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { WRAP } from "../components/ui/dataTableStyles.js";
+// #9329: tabelstandarden (TASTE P25). Kontakten tanstack_table_9074 vælger motoren.
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { divColor } from "../lib/divisionColors.js";
 import { POOL_ALL, matchesPoolTab } from "../lib/standingsPoolFilter.js";
@@ -66,17 +68,19 @@ const STRONG_THRESHOLD = 55;
 const LENS_STANDINGS = "standings";
 const LENS_STRENGTH = "strength";
 
-function MiniSparkline({ points, color }) {
+// #9329: `compact` er tabelstandardens 33 px række: kurven er 18 px høj og står
+// som blok, så den ikke løfter rækken.
+function MiniSparkline({ points, color, compact = false }) {
   if (!points || points.length < 2) return <span className="text-cz-3 text-xs">—</span>;
   const max = Math.max(...points, 1);
-  const w = 60, h = 24, p = 2;
+  const w = 60, h = compact ? 18 : 24, p = 2;
   const pts = points.map((v, i) => {
     const x = p + (i / (points.length - 1)) * (w - p * 2);
     const y = h - p - (v / max) * (h - p * 2);
     return `${x},${y}`;
   }).join(" ");
   return (
-    <svg width={w} height={h}>
+    <svg width={w} height={h} className={compact ? "ms-auto block" : undefined}>
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
     </svg>
   );
@@ -94,10 +98,21 @@ function ShareBar({ pct, color }) {
   );
 }
 
+// Navnecellens linje. Klasserne står ordret (ingen skabelon-streng), ellers
+// finder Tailwinds scanner dem ikke.
+const TEAM_CELL = "flex min-w-0 items-center gap-2 [@media(max-width:640px)]:flex-wrap [@media(max-width:640px)]:gap-y-1";
+
 export default function StandingsPage() {
   const navigate = useNavigate();
   const { t } = useTranslation("standings");
   const isMobile = useIsMobileViewport();
+  // #9329: med kontakten tændt tegner den fælles TanStack-tabel stillingen. På
+  // computer følger rækkerne tabelstandarden (33 px, kontroller 26 px, én værdi
+  // pr. celle). Telefonen er D-047 som i dag, og slukket kontakt er uændret.
+  const tableEngine = useTanstackTableEngine();
+  const standardRows = tableEngine.on && !isMobile;
+  // Standardrækken er én linje: tal og enhed brydes ikke, tabellen ruller i stedet til siden.
+  const oneLine = (node) => (standardRows ? <span className="whitespace-nowrap">{node}</span> : node);
   const [searchParams, setSearchParams] = useSearchParams();
   const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -558,7 +573,7 @@ export default function StandingsPage() {
     // ved ordgraenserne INDE i gruppen), og badges rykker ned paa naeste linje i
     // stedet for at tage navnets plads. Desktop er uaendret (ingen wrap).
     return (
-      <span className="flex min-w-0 items-center gap-2 [@media(max-width:640px)]:flex-wrap [@media(max-width:640px)]:gap-y-1">
+      <span className={standardRows ? `${TEAM_CELL} h-[18px]` : TEAM_CELL}>
         <span className="inline-flex min-w-0 max-w-full items-center gap-2">
           <span className="relative inline-flex shrink-0 items-center gap-2">
             <button
@@ -567,7 +582,7 @@ export default function StandingsPage() {
               aria-pressed={isSelected}
               aria-label={t("compare.select", { team: s.team?.name })}
               title={t("compare.selectHint")}
-              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-cz border font-data text-xs font-bold transition-colors
+              className={`inline-flex ${standardRows ? "h-[26px] w-[26px]" : "h-6 w-6"} shrink-0 items-center justify-center rounded-cz border font-data text-xs font-bold transition-colors
                 ${isSelected
                   ? "border-cz-accent/40 bg-cz-accent/10 text-cz-accent-t"
                   : "border-cz-border hover:border-cz-accent/50 hover:bg-cz-subtle " + (i === 0 ? "text-cz-accent-t" : i <= 2 ? "text-cz-2" : "text-cz-3")}`}
@@ -649,7 +664,8 @@ export default function StandingsPage() {
     {
       key: "team", header: t("thTeam"), sticky: true,
       render: renderTeamCell,
-      subline: (s) => <ShareBar pct={Math.round((effectivePts(s) / maxPts) * 100)} color={colorSoft} />,
+      // #9329: én værdi pr. celle. Andelsbjælken gentager pointkolonnen og udgår i standardrækken.
+      ...(standardRows ? {} : { subline: (s) => <ShareBar pct={Math.round((effectivePts(s) / maxPts) * 100)} color={colorSoft} /> }),
     },
     // D-047 (#5102): sejre/podier folder ikke laengere ind i underlinjen — de er
     // chip-kolonner, saa et umaerket tal aldrig staar alene under holdnavnet.
@@ -662,14 +678,14 @@ export default function StandingsPage() {
       // #5471: den korte label paa mobil (thPrizeShort fandtes allerede) — et
       // langt header-ord tog plads fra holdnavnet paa 390px.
       key: "prize", header: t("thPrize"), mobileHeader: t("thPrizeShort"), numeric: true,
-      render: (s) => <>{formatNumber(prizeEarned[s.team_id] || 0)} <span className="text-3xs text-cz-3">CZ$</span></>,
+      render: (s) => oneLine(<>{formatNumber(prizeEarned[s.team_id] || 0)} <span className="text-3xs text-cz-3">CZ$</span></>),
     },
     {
       key: "points", header: t("thPoints"), numeric: true,
       render: (s) => {
         const eff = effectivePts(s);
         const penalty = s.penalty_points || 0;
-        return (
+        return oneLine(
           <>
             <span className="font-bold" style={{ color }}>{formatNumber(eff)}</span>
             {penalty > 0 && (
@@ -678,13 +694,13 @@ export default function StandingsPage() {
                 (−{penalty})
               </span>
             )}
-          </>
+          </>,
         );
       },
     },
     {
       key: "progress", header: t("thProgress"), fold: true, foldValue: () => "",
-      render: (s) => <MiniSparkline points={racePoints[s.team_id] || []} color={color} />,
+      render: (s) => <MiniSparkline points={racePoints[s.team_id] || []} color={color} compact={standardRows} />,
     },
   ];
 
@@ -692,13 +708,13 @@ export default function StandingsPage() {
     {
       key: "team", header: t("thTeam"), sticky: true,
       render: renderTeamCell,
-      subline: (s) => <ShareBar pct={Math.round((strengthVal(s) / maxValue) * 100)} color={colorSoft} />,
+      ...(standardRows ? {} : { subline: (s) => <ShareBar pct={Math.round((strengthVal(s) / maxValue) * 100)} color={colorSoft} /> }),
     },
     {
       key: "squadValue", header: t("thSquadValue"), mobileHeader: t("thSquadValueShort"), numeric: true,
       render: (s) => (strengthLoading && !strength?.[s.team_id]
         ? <span className="text-cz-3">…</span>
-        : <>{formatNumber(strength?.[s.team_id]?.totalValue || 0)} <span className="text-3xs text-cz-3">CZ$</span></>),
+        : oneLine(<>{formatNumber(strength?.[s.team_id]?.totalValue || 0)} <span className="text-3xs text-cz-3">CZ$</span></>)),
     },
     { key: "riders", header: t("thRiders"), numeric: true, render: (s) => strength?.[s.team_id]?.riderCount || 0 },
     { key: "u25", header: t("thU25"), numeric: true, render: (s) => strength?.[s.team_id]?.u25Count || 0 },
@@ -728,7 +744,7 @@ export default function StandingsPage() {
       render: (s) => {
         const agg = strength?.[s.team_id];
         return agg?.topRider
-          ? <span title={formatCz(getRiderMarketValue(agg.topRider))}>{agg.topRider.firstname} {agg.topRider.lastname}</span>
+          ? <span className={standardRows ? "whitespace-nowrap" : undefined} title={formatCz(getRiderMarketValue(agg.topRider))}>{agg.topRider.firstname} {agg.topRider.lastname}</span>
           : <span className="text-cz-3">—</span>;
       },
     },
@@ -737,7 +753,9 @@ export default function StandingsPage() {
   // #3104 etape C: siden er fane-indhold i Ranglister-hubben nu (RankingsHubPage
   // ejer PageHeader + faner), så egen PageHeader og yder-container udgik — samme
   // regel som RacePointsPage under #3102 etape 2. States renderer kun kropszonen.
-  if (loading) return (
+  // #9329: rækkerne tegnes først, når motoren er valgt (et husket svar vælger
+  // straks, ellers højst FLAG_WAIT_CAP_MS). Motoren skifter aldrig bagefter.
+  if (loading || !tableEngine.ready) return (
     <div translate="no">
       <div className={`${WRAP} p-5`}>
         <SkeletonLines lines={6} />
@@ -877,7 +895,10 @@ export default function StandingsPage() {
       )}
 
       {!isMobile && !hasRows ? emptyState : (
-        <DataTable data-sort-exempt="stilling: placeringen er selve indholdet"
+        <EngineDataTable data-sort-exempt="stilling: placeringen er selve indholdet"
+          engine={tableEngine}
+          dense={standardRows}
+          virtualize={false}
           label={t("title")}
           columns={columns}
           rows={hasRows ? divStandings : []}

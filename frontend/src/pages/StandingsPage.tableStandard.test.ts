@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// #9329: Stillingen på tabelstandarden (TASTE P25), bag `tanstack_table_9074`.
+// node --test har ingen DOM, så dette er kildevagter (samme mønster som
+// TeamPage.squadTable.test.js). Browserbeviset for begge tilstande står i
+// tests/e2e/9329-standings-table-standard.spec.ts.
+
+const here = dirname(fileURLToPath(import.meta.url));
+const src = readFileSync(join(here, "StandingsPage.jsx"), "utf8");
+// Kommentarer nævner de gamle navne; vagterne læser kun koden.
+const code = src.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+test("stillingen tegnes af den fælles tabel gennem EngineDataTable", () => {
+  assert.match(code, /import \{ EngineDataTable, useTanstackTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
+  assert.match(code, /const tableEngine = useTanstackTableEngine\(\);/);
+  assert.match(code, /<EngineDataTable\b[^>]*?engine=\{tableEngine\}/, "motoren skal gives videre, ellers vælges TanStack aldrig");
+  assert.equal(code.match(/<EngineDataTable\b/g)?.length, 1, "siden har præcis én tabel");
+});
+
+test("kontakten tændt: ingen gammel DataTable og ingen håndbygget tabel ved siden af", () => {
+  assert.doesNotMatch(code, /<DataTable\b/, "den gamle DataTable må ikke kaldes direkte; EngineDataTable vælger motoren");
+  assert.doesNotMatch(code, /[{,]\s*DataTable\s*[,}]/, "DataTable må ikke importeres på siden");
+  assert.doesNotMatch(code, /<(?:table|thead|tbody|tr|th|td)\b/, "siden må ikke tegne sin egen tabel");
+  assert.doesNotMatch(code, /<Table\b/, "siden må ikke bruge den håndrullede Table-primitiv");
+  assert.doesNotMatch(code, /TanstackDataTable/, "TanStack-tabellen vælges kun gennem EngineDataTable");
+});
+
+test("ingen egen sortering eller kolonnevisning: stillingen har fast rækkefølge", () => {
+  assert.match(
+    code,
+    /<EngineDataTable data-sort-exempt="stilling: placeringen er selve indholdet"/,
+    "undtagelsen fra sortering skal stå på tabellen",
+  );
+  assert.doesNotMatch(code, /\bsortKey\b|\bonSort\b|useTableSort|SortableTh/, "ingen sortering uden om TanStacks model");
+  assert.doesNotMatch(code, /hiddenColumns|useAccountColumnChoice/, "ingen egen kolonnevisning ved siden af tabellen");
+});
+
+test("op- og nedrykning, mig-markering og FLIP går uændret gennem tabellens props", () => {
+  assert.match(code, /rowZone=\{\(s\) => \(isPromotionRow\(s\) \? "success" : isRelegationRow\(s\) \? "danger" : null\)\}/);
+  assert.match(code, /rowProps=\{rowProps\}/);
+  assert.match(code, /rowKey=\{\(s\) => s\.id\}/);
+  assert.match(code, /mobileDefaults=\{mobileDefaults\}/);
+  assert.match(code, /titleBar=\{titleBar\}/);
+});
+
+test("kontakten slukket er uændret: standardrækken gælder kun med tændt kontakt på computer", () => {
+  assert.match(code, /const standardRows = tableEngine\.on && !isMobile;/);
+  assert.match(code, /dense=\{standardRows\}/, "33 px rækker (dense) må kun slås til af standardRows");
+  assert.match(code, /standardRows \? "h-\[26px\] w-\[26px\]" : "h-6 w-6"/, "rangknappen er 26 px i standardrækken og 24 px ellers");
+  assert.equal(
+    code.match(/\.\.\.\(standardRows \? \{\} : \{ subline: \(s\) => <ShareBar /g)?.length,
+    2,
+    "andelsbjælken bliver stående i begge linser, når kontakten er slukket og på telefon",
+  );
+  assert.match(code, /compact=\{standardRows\}/, "udviklingskurven er kun lav i standardrækken");
+});
+
+test("rækkerne tegnes først, når motoren er valgt", () => {
+  assert.match(code, /if \(loading \|\| !tableEngine\.ready\) return \(/);
+});
+
+test("navnecellens klasser står ordret, så Tailwind finder dem", () => {
+  assert.match(
+    code,
+    /const TEAM_CELL = "flex min-w-0 items-center gap-2 \[@media\(max-width:640px\)\]:flex-wrap \[@media\(max-width:640px\)\]:gap-y-1";/,
+  );
+  assert.doesNotMatch(code, /gap-y-1\$\{/, "en klasse der støder op til en skabelon-værdi findes ikke af scanneren");
+});
