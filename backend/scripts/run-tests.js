@@ -45,7 +45,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { needsVerifyLock, runVerification } from "../../scripts/run-verification.mjs";
 import { testArgumentBatches } from "./run-tests-args.mjs";
-import { selectShardFiles } from "../../scripts/ci/backend-test-shards.mjs";
+import { selectShardFiles } from "../../scripts/ci/backend-test-assign.mjs";
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (needsVerifyLock()) {
@@ -114,17 +114,16 @@ if (!allTestFilesAbsolute.includes(isolatedAbsolute)) {
 
 // #6864: BACKEND_TEST_SHARD=i/N kører kun denne dels filer, fordelt efter målt køretid
 // (scripts/ci/backend-test-durations.json). Uden variablen kører hele suiten som før.
+const toPosix = (file) => path.relative(backendRoot, file).split(path.sep).join("/");
 const shardSpec = process.env.BACKEND_TEST_SHARD;
-const shardFiles = shardSpec
-  ? new Set(selectShardFiles(shardSpec, allTestFilesAbsolute.map((file) => path.relative(backendRoot, file).split(path.sep).join("/"))))
-  : null;
-const inShard = (file) => !shardFiles || shardFiles.has(path.relative(backendRoot, file).split(path.sep).join("/"));
+const shardFiles = shardSpec ? selectShardFiles(shardSpec, allTestFilesAbsolute.map(toPosix)) : null; // tungeste fil foerst
+const inShard = (file) => !shardFiles || shardFiles.includes(toPosix(file));
 
 // Relative paths reduce argv size; bounded batches also keep a growing suite
 // below Windows's CreateProcess limit, including flags and quoting (#6737).
-const restFilesRelative = allTestFilesAbsolute
-  .filter((file) => file !== isolatedAbsolute && inShard(file))
-  .map((file) => path.relative(backendRoot, file));
+const restFilesRelative = shardFiles
+  ? shardFiles.filter((file) => file !== toPosix(isolatedAbsolute)).map((file) => path.normalize(file))
+  : allTestFilesAbsolute.filter((file) => file !== isolatedAbsolute).map((file) => path.relative(backendRoot, file));
 
 if (inShard(isolatedAbsolute)) {
   console.log(

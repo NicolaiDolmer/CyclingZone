@@ -40,8 +40,9 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeF
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const SHARD_TOTAL = 3;
-export const DURATIONS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "backend-test-durations.json");
+import { DURATIONS_FILE, SHARD_TOTAL, assignShards, loadDurations, parseShardSpec, selectShardFiles, timeOf } from "./backend-test-assign.mjs";
+
+export { DURATIONS_FILE, SHARD_TOTAL, assignShards, loadDurations, parseShardSpec, selectShardFiles };
 
 // Spejler backend/scripts/run-tests.js. Testen i backend-test-shards.test.mjs
 // laeser run-tests.js og fejler, hvis de to regler driver fra hinanden.
@@ -78,62 +79,7 @@ export function discoverBackendTestFiles(backendRoot) {
 // ------------------------------------------------------------
 // 0. Fordeling efter maalt koeretid (#6864)
 // ------------------------------------------------------------
-
-/**
- * Tidslisten: { files: {relativ sti: ms}, defaultMs, overheadMs: [ms pr. del] }.
- * overheadMs er de ekstra CI-trin, en del koerer ved siden af testene (lint,
- * type-check, launch-gate m.m.), regnet i samme enhed som filtiderne.
- */
-export function loadDurations(file = DURATIONS_FILE) {
-  const raw = JSON.parse(readFileSync(file, "utf8"));
-  const isMs = (n) => Number.isInteger(n) && n >= 0;
-  if (!raw || typeof raw.files !== "object" || raw.files === null || Array.isArray(raw.files)) {
-    throw new Error(`${file}: "files" skal vaere et objekt {sti: ms}`);
-  }
-  if (!Number.isInteger(raw.defaultMs) || raw.defaultMs <= 0) throw new Error(`${file}: "defaultMs" skal vaere et positivt heltal`);
-  const overheadMs = raw.overheadMs ?? [];
-  if (!Array.isArray(overheadMs) || !overheadMs.every(isMs)) throw new Error(`${file}: "overheadMs" skal vaere en liste af heltal >= 0`);
-  return { files: raw.files, defaultMs: raw.defaultMs, overheadMs };
-}
-
-/** "2/3" -> {index: 2, total: 3}. Alt andet er en fejl: en tavs fallback ville koere for faa eller for mange filer. */
-export function parseShardSpec(spec) {
-  const m = typeof spec === "string" ? /^(\d+)\/(\d+)$/u.exec(spec) : null;
-  const index = m ? Number(m[1]) : 0;
-  const total = m ? Number(m[2]) : 0;
-  if (!m || total < 1 || index < 1 || index > total) {
-    throw new Error(`BACKEND_TEST_SHARD ugyldig: ${JSON.stringify(spec)} (forventet i/N med 1 <= i <= N)`);
-  }
-  return { index, total };
-}
-
-const timeOf = (durations, file) => (Object.hasOwn(durations.files, file) ? durations.files[file] : durations.defaultMs);
-
-/**
- * Simpel, deterministisk fordeling: tungeste fil foerst (ved lige tid: navn),
- * hver fil til den del med mindst belastning (ved lighed: laveste delnummer).
- * Delenes ekstra CI-trin (overheadMs) er med i belastningen fra start. Hver fil
- * i `files` lander i praecis een del; filer uden post i tidslisten faar defaultMs.
- * @returns {string[][]} en sorteret filliste pr. del (indeks 0 = del 1)
- */
-export function assignShards(files, durations, total = SHARD_TOTAL) {
-  const load = Array.from({ length: total }, (_, i) => durations.overheadMs?.[i] ?? 0);
-  const parts = Array.from({ length: total }, () => []);
-  const order = [...new Set(files)].sort((a, b) => timeOf(durations, b) - timeOf(durations, a) || (a < b ? -1 : a > b ? 1 : 0));
-  for (const file of order) {
-    let best = 0;
-    for (let i = 1; i < total; i += 1) if (load[i] < load[best]) best = i;
-    parts[best].push(file);
-    load[best] += timeOf(durations, file);
-  }
-  return parts.map((p) => p.sort());
-}
-
-/** Filerne for en del ("i/N"), udregnet af hele listen. */
-export function selectShardFiles(spec, files, durations = loadDurations()) {
-  const { index, total } = parseShardSpec(spec);
-  return assignShards(files, durations, total)[index - 1];
-}
+// Selve fordelingen bor i backend-test-assign.mjs (importeres af run-tests.js).
 
 /** Samler filtider fra del-logs ovenpaa en tidligere liste (filer uden ny maaling bevares). */
 export function buildDurationsFromLogs(logs, { previous = {} } = {}) {
@@ -329,6 +275,7 @@ export const ALWAYS_RELEVANT_PREFIXES = Object.freeze([
   "backend/",
   ".github/workflows/ci.yml",
   "scripts/ci/backend-test-shards.",
+  "scripts/ci/backend-test-assign.",
   "scripts/ci/backend-test-durations.",
   // Koeres i backend-tests-jobbet (ci.yml), ikke af npm test.
   "scripts/trainingRecovery5928",
@@ -667,7 +614,9 @@ async function main(argv) {
     const live = new Set(discoverBackendTestFiles(path.join(REPO_ROOT, "backend")));
     const kept = Object.fromEntries(Object.entries(files).filter(([f]) => live.has(f)).sort(([a], [b]) => (a < b ? -1 : 1)));
     const values = Object.values(kept).sort((a, b) => a - b);
-    const next = { ...current, defaultMs: values.length ? values[Math.floor(values.length / 2)] : current.defaultMs, files: kept };
+    // defaultMs = gennemsnittet: en ny, ukendt fil antages at koste et typisk gennemsnit (konservativt, medianen er lav).
+    const mean = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : current.defaultMs;
+    const next = { ...current, defaultMs: mean, files: kept };
     process.stdout.write(`durations: ${values.length} filer, defaultMs=${next.defaultMs}\n`);
     if (process.argv.includes("--write")) writeFileSync(DURATIONS_FILE, `${JSON.stringify(next, null, 2)}\n`);
     return 0;

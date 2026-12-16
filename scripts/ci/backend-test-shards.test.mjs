@@ -371,6 +371,15 @@ test("assignShards: ekstra CI-trin pr. del (overhead) tages med i belastningen",
   assert.deepEqual(parts.map((p) => p.length), [2, 0, 2]);
 });
 
+test("assignShards: hver dels liste staar i koerselsraekkefoelge, tungeste fil foerst", () => {
+  const files = ["a.test.js", "b.test.js", "c.test.js", "d.test.js", "e.test.js"];
+  const parts = assignShards(files, TIMES({ "a.test.js": 10, "b.test.js": 900, "c.test.js": 500, "d.test.js": 700, "e.test.js": 20 }), 2);
+  for (const part of parts) {
+    const times = part.map((f) => ({ "a.test.js": 10, "b.test.js": 900, "c.test.js": 500, "d.test.js": 700, "e.test.js": 20 })[f]);
+    assert.deepEqual(times, [...times].sort((x, y) => y - x), part.join(","));
+  }
+});
+
 test("assignShards: lige tider fordeles stabilt (lavest del ved lighed, navn-orden)", () => {
   const files = ["b.test.js", "a.test.js", "c.test.js", "d.test.js"];
   assert.deepEqual(assignShards(files, TIMES({}), 3), [["a.test.js", "d.test.js"], ["b.test.js"], ["c.test.js"]]);
@@ -476,7 +485,7 @@ test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede na
   const ci = readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
   assert.match(ci, /BACKEND_TEST_SHARD: \$\{\{ matrix\.shard \}\}\/3/u);
   assert.doesNotMatch(ci, /--test-shard=/u, "node:test's egen fordeling efter antal filer maa ikke bruges ved siden af tidslisten");
-  assert.match(ci, /\n  backend-tests:\n/u);
+  assert.match(ci, /\r?\n  backend-tests:\r?\n/u);
   assert.match(ci, /shard: \[1, 2, 3\]/u);
   assert.equal(SHARD_TOTAL, 3);
   assert.match(ci, /verify --logs-dir/u);
@@ -484,4 +493,5 @@ test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede na
 
 test("needs-backend: en aendret tidsliste udloeser backend-testene", () => {
   assert.ok(relevanceOf("scripts/ci/backend-test-durations.json", []));
+  assert.ok(relevanceOf("scripts/ci/backend-test-assign.mjs", []));
 });
