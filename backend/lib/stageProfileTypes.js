@@ -282,6 +282,51 @@ export const GT_FINISH_WEIGHTS_S6 = Object.freeze({
 });
 
 /**
+ * #9431: senior-GT'ernes afslutninger fra S7, pr. GT-type og terraen. Vaegtene ovenfor er et
+ * frit traek pr. etape, og saesonens tre GT'er er faa etaper: de fleste saesoner ramte forbi
+ * enten ejerens afslutningsmaal eller benchmarkens GT-fordeling. Derfor er ANTALLET fast fra
+ * S7, og kun placeringen er tilfaeldig (§7b: kvote, ikke frit traek).
+ *
+ * Listen er i prioriteret raekkefoelge: har loebet faerre etaper af terraenet, bruges de
+ * foerste; har det flere, begynder listen forfra efter `rest`. Bjergtoppene styres stadig af
+ * kvoten (S5_GRAND_TOUR_QUOTAS) og traekkes foerst; raekkerne her er etaperne uden bjergtop.
+ */
+/** @typedef {Readonly<{ first: readonly string[], rest: readonly string[] }>} GtFinishQuota */
+const gtQuota = (/** @type {string[]} */ first, /** @type {string[]} */ rest = first) => Object.freeze({ first: Object.freeze(first), rest: Object.freeze(rest) });
+const GT_NON_SUMMIT_QUOTA_S7 = Object.freeze({
+  rolling: gtQuota(["flat_sprint"]),
+  medium_mountain: gtQuota(["flat_sprint"], ["descent"]),
+  mountain: gtQuota(["descent"]),
+  high_mountain: gtQuota(["descent"]),
+});
+/** @type {Readonly<Record<string, Readonly<Record<string, GtFinishQuota>>>>} */
+export const GT_FINISH_QUOTAS_S7 = Object.freeze({
+  tour: Object.freeze({
+    ...GT_NON_SUMMIT_QUOTA_S7, flat: gtQuota(["flat_sprint"]),
+    hilly: gtQuota(["flat_sprint", "uphill_sprint", "punch", "wall_finish", "descent"]),
+  }),
+  giro: Object.freeze({
+    ...GT_NON_SUMMIT_QUOTA_S7, flat: gtQuota(["flat_sprint"]),
+    hilly: gtQuota(["flat_sprint", "uphill_sprint", "punch", "descent"]),
+  }),
+  vuelta: Object.freeze({
+    ...GT_NON_SUMMIT_QUOTA_S7, flat: gtQuota(["flat_sprint", "flat_sprint", "uphill_sprint"]),
+    hilly: gtQuota(["uphill_sprint", "descent"]),
+  }),
+});
+
+/**
+ * #9431: de faste afslutninger for `count` etaper af terraenet i en GT af typen.
+ * @param {string} gtType @param {string} terrain @param {number} count
+ * @returns {string[]}
+ */
+export function gtFinishQuotaFor(gtType, terrain, count) {
+  const quota = GT_FINISH_QUOTAS_S7[gtType]?.[terrain];
+  if (!quota) throw new Error(`GT_FINISH_QUOTAS_S7 mangler ${gtType}/${terrain}`);
+  return Array.from({ length: count }, (_, i) => (i < quota.first.length ? quota.first[i] : quota.rest[(i - quota.first.length) % quota.rest.length]));
+}
+
+/**
  * #8830: ungdommens afslutnings-vaegte for terraenet, eller null (senior, ukendt terraen): kalderen bruger saa senior-reglen.
  * @param {string} terrain @param {string | null | undefined} squad
  * @returns {ReadonlyArray<{ value: string, weight: number }> | null}

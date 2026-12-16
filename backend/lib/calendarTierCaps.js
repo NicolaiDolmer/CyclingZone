@@ -117,6 +117,23 @@ export function s6RouteRulesApply(seasonNumber) {
 export function isS6Race(race) {
   return s6RouteRulesApply(race?.season_number);
 }
+
+/** #9431: foerste saeson med faste GT-afslutninger, terraentrin i loebsudvalget og det fulde gen-traek. */
+export const FACTUAL_TERRAIN_RULES_FIRST_SEASON = 7;
+
+/**
+ * #9431: gaelder S7-reglerne (§5 faktisk terraen, §7c GT-kvoter, §7g gen-traek)? Samme disciplin
+ * som s6RouteRulesApply: en ukendt saeson er nej, saa S3-S6 er bit-identiske.
+ * @param {number|null|undefined} seasonNumber
+ */
+export function s7CalendarRulesApply(seasonNumber) {
+  return s6RouteRulesApply(seasonNumber) && Number(seasonNumber) >= FACTUAL_TERRAIN_RULES_FIRST_SEASON;
+}
+
+/** #9431: S7-reglerne for et seed-loeb (season_number saettes af materializeren). @param {any} race */
+export function isS7Race(race) {
+  return s7CalendarRulesApply(race?.season_number);
+}
 export const MONUMENT_MIN_CALENDAR_GAP_DAYS_FROM_S6 = 3;
 export const MONUMENT_MIN_CALENDAR_SPREAD_DAYS_FROM_S6 = 20;
 // Ejer 26/11 punkt 9: D1-D2 55-65 %, D3-D4 35-45 %, U23 25-35 %, junior 15-25 %.
