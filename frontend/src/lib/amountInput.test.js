@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_AMOUNT, parseAmountInput, parseDecimalInput, parseAdjustmentValue } from "./amountInput.js";
+import { readFileSync } from "node:fs";
+import { MAX_AMOUNT, parseAmountInput, parseDecimalInput, parseAdjustmentValue, shouldAdoptExternalValue } from "./amountInput.js";
 
 // #3495: "150.000" (dansk tusindtalsseparator) blev til 150 — faktor 1000-fejl
 // på rigtige penge. Denne suite dækker alle separator-varianter nævnt i
@@ -142,4 +143,53 @@ test("parseAmountInput — beløb over MAX_AMOUNT afvises med reason too_large",
 test("parseAmountInput — formatfejl har ingen reason (kun for stort har)", () => {
   assert.deepEqual(parseAmountInput("150.5"), { valid: false, value: null });
   assert.deepEqual(parseAmountInput("abc"), { valid: false, value: null });
+});
+
+// #9409: mange kald-steder gemmer `v ?? 0`. En ugyldig indtastning giver null,
+// forælderen sender 0 tilbage, og feltet blev før overskrevet med "0", så
+// fejlteksten forsvandt netop i modbud, nyt tilbud og direkte tilbud.
+test("shouldAdoptExternalValue — forælderens 0-ekko overskriver ikke en ugyldig tekst", () => {
+  // spilleren har tastet 5000000000: feltet meldte null, forælderen sender 0
+  assert.equal(shouldAdoptExternalValue({ value: 0, lastExternalValue: null, userTextInvalid: true }), false);
+  assert.equal(shouldAdoptExternalValue({ value: null, lastExternalValue: 250000, userTextInvalid: true }), false);
+  assert.equal(shouldAdoptExternalValue({ value: "", lastExternalValue: 250000, userTextInvalid: true }), false);
+});
+
+test("shouldAdoptExternalValue — en rigtig værdi udefra slår igennem, også over en ugyldig tekst", () => {
+  assert.equal(shouldAdoptExternalValue({ value: 300000, lastExternalValue: null, userTextInvalid: true }), true);
+  assert.equal(shouldAdoptExternalValue({ value: 300000, lastExternalValue: 250000, userTextInvalid: false }), true);
+});
+
+test("shouldAdoptExternalValue — nulstilling efter afsendelse virker, når teksten var gyldig", () => {
+  assert.equal(shouldAdoptExternalValue({ value: 0, lastExternalValue: 250000, userTextInvalid: false }), true);
+  assert.equal(shouldAdoptExternalValue({ value: "", lastExternalValue: 250000, userTextInvalid: false }), true);
+  assert.equal(shouldAdoptExternalValue({ value: null, lastExternalValue: 250000, userTextInvalid: false }), true);
+});
+
+test("shouldAdoptExternalValue — uændret værdi rører aldrig teksten", () => {
+  assert.equal(shouldAdoptExternalValue({ value: 0, lastExternalValue: 0, userTextInvalid: false }), false);
+  assert.equal(shouldAdoptExternalValue({ value: 250000, lastExternalValue: 250000, userTextInvalid: true }), false);
+});
+
+const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+test("AmountInput bruger reglen og husker, om teksten er ugyldig (#9409)", () => {
+  const component = source("../components/ui/AmountInput.jsx");
+  assert.match(component, /shouldAdoptExternalValue\(\{/);
+  assert.match(component, /userTextInvalid\.current = !nextIsEmpty && !nextParsed\.valid;/);
+});
+
+// #9409: i byttehandler er 0 et gyldigt beløb, så knappen var kun spærret af
+// `loading`. Et ugyldigt felt blev til 0 og kunne sendes som et bytte uden kontant.
+test("byttehandel: send-knapperne er spærret, mens kontantfeltet er ugyldigt (#9409)", () => {
+  const transfers = source("../pages/TransfersPage.jsx");
+  const sendButtons = transfers.match(/doAction\("counter", \{ counter_cash: counterCash \}\)\}\n\s+disabled=\{[^}]*\}/g) ?? [];
+  assert.equal(sendButtons.length, 2, "begge modbud-knapper i SwapCard");
+  for (const button of sendButtons) assert.match(button, /disabled=\{loading \|\| !counterCashValid\}/);
+  assert.equal((transfers.match(/setCounterCashValid\(meta\.isValid\)/g) ?? []).length, 2, "begge kontantfelter melder gyldighed");
+
+  const riderStats = source("../pages/RiderStatsPage.jsx");
+  assert.match(riderStats, /setCashValid\(meta\.isValid\)/);
+  assert.match(riderStats, /onClick=\{sendSwap\} disabled=\{loading \|\| !offeredId \|\| !cashValid\}/);
+  assert.match(riderStats, /if \(!offeredId \|\| !cashValid\) return;/);
 });

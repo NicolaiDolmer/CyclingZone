@@ -137,6 +137,7 @@ function SwapOfferButton({ rider, myTeamId }) {
   const [myRiders, setMyRiders] = useState([]);
   const [offeredId, setOfferedId] = useState("");
   const [cash, setCash]         = useState(0);
+  const [cashValid, setCashValid] = useState(true); // #9409: falsk mens kontantfeltet er ugyldigt
   const [loading, setLoading]   = useState(false);
   const [result, setResult]     = useState(null);
 
@@ -155,7 +156,7 @@ function SwapOfferButton({ rider, myTeamId }) {
   }
 
   async function sendSwap() {
-    if (!offeredId) return;
+    if (!offeredId || !cashValid) return; // #9409: aldrig 0 kontant i stedet for et ugyldigt beløb
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -206,12 +207,12 @@ function SwapOfferButton({ rider, myTeamId }) {
           </select>
           <div className="flex items-center gap-2">
             <label className="text-cz-3 text-xs shrink-0">{t("swapOffer.cashLabel")}</label>
-            <AmountInput value={cash} onValueChange={v => setCash(v ?? 0)}
+            <AmountInput value={cash} onValueChange={(v, meta) => { setCash(v ?? 0); setCashValid(meta.isValid); }}
               wrapperClassName="flex-1"
               className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base sm:text-sm focus:outline-hidden focus:border-cz-accent" />
           </div>
           <p className="text-cz-3 text-xs">{t("swapOffer.cashHint")}</p>
-          <button onClick={sendSwap} disabled={loading || !offeredId}
+          <button onClick={sendSwap} disabled={loading || !offeredId || !cashValid}
             className={buttonClass({ variant: "primary", fullWidth: true })}>
             {loading ? t("swapOffer.sending") : t("swapOffer.submit")}
           </button>

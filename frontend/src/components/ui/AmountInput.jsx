@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_AMOUNT, parseAmountInput } from "../../lib/amountInput.js";
+import { MAX_AMOUNT, parseAmountInput, shouldAdoptExternalValue } from "../../lib/amountInput.js";
 import { formatNumber } from "../../lib/intl.js";
 
 /**
@@ -46,15 +46,24 @@ export default function AmountInput({
   const { t } = useTranslation("common");
   const [raw, setRaw] = useState(value == null || value === "" ? "" : String(value));
   const lastExternalValue = useRef(value);
+  // #9409: sandt mens feltets tekst er ugyldig. Forælderens `v ?? 0`-ekko må da
+  // ikke overskrive teksten (se shouldAdoptExternalValue).
+  const userTextInvalid = useRef(false);
 
   // Sync kun når `value` ændres UDEFRA (fx reset efter submit, eller parent
   // sætter en ny default) — ikke ved hvert keystroke, ellers overskriver vi
   // brugerens rå tekst midt i indtastningen (og "150." bliver fx til "150").
   useEffect(() => {
-    if (value !== lastExternalValue.current) {
-      lastExternalValue.current = value;
-      setRaw(value == null || value === "" ? "" : String(value));
-    }
+    if (value === lastExternalValue.current) return;
+    const adopt = shouldAdoptExternalValue({
+      value,
+      lastExternalValue: lastExternalValue.current,
+      userTextInvalid: userTextInvalid.current,
+    });
+    lastExternalValue.current = value;
+    if (!adopt) return;
+    userTextInvalid.current = false;
+    setRaw(value == null || value === "" ? "" : String(value));
   }, [value]);
 
   const parsed = parseAmountInput(raw, { allowNegative });
@@ -68,6 +77,7 @@ export default function AmountInput({
     const nextIsEmpty = nextRaw.trim() === "";
     const nextValue = nextParsed.valid ? nextParsed.value : null;
     lastExternalValue.current = nextValue;
+    userTextInvalid.current = !nextIsEmpty && !nextParsed.valid;
     onValueChange?.(nextValue, {
       raw: nextRaw,
       isEmpty: nextIsEmpty,

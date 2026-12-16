@@ -107,6 +107,26 @@ export function parseAmountInput(raw, { allowNegative = false } = {}) {
 }
 
 /**
+ * Skal feltets tekst erstattes af den værdi, forælderen sender ned (#9409)?
+ *
+ * Mange kald-steder gemmer `v ?? 0`. Når spilleren taster noget ugyldigt
+ * (bogstaver, eller et beløb over MAX_AMOUNT), får forælderen null og sender 0
+ * tilbage. Før blev det opfattet som en ændring udefra, så feltet blev
+ * overskrevet med "0", og fejlteksten forsvandt. Et ekko af en ugyldig
+ * indtastning (null, "" eller 0) må derfor ikke røre teksten. En rigtig værdi
+ * udefra, eller en nulstilling mens teksten er gyldig, slår stadig igennem.
+ *
+ * @param {{ value: unknown, lastExternalValue: unknown, userTextInvalid: boolean }} state
+ * @returns {boolean}
+ */
+export function shouldAdoptExternalValue({ value, lastExternalValue, userTextInvalid }) {
+  if (value === lastExternalValue) return false;
+  const isFallback = value == null || value === "" || value === 0;
+  if (userTextInvalid && isFallback) return false;
+  return true;
+}
+
+/**
  * Lempelig decimal-parser til IKKE-beløbs felter der reelt skal kunne have
  * decimaler (fx "+10,5%" i bulk-prisjustering). Accepterer "." eller ","
  * som decimal-separator (aldrig begge — det er tvetydigt/gruppering, se

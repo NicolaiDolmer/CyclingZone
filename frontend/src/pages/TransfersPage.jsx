@@ -615,6 +615,9 @@ function SentOfferCard({ offer, onAction, showArchive = true }) {
 function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
   const { t } = useTranslation("transfers");
   const [counterCash, setCounterCash] = useState(swap.counter_cash ?? swap.cash_adjustment ?? 0);
+  // #9409: et ugyldigt felt giver null, som gemmes som 0. Uden dette flag kunne
+  // et modbud blive sendt med 0 kontant i stedet for det tastede beløb.
+  const [counterCashValid, setCounterCashValid] = useState(true);
   const [mode, setMode] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -720,7 +723,7 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
               <label className="text-cz-3 text-xs uppercase tracking-wider">{t("swapCard.form.cashReceiveLabel")}</label>
               <div className="flex gap-2">
                 <AmountInput value={counterCash}
-                  onValueChange={v => setCounterCash(v ?? 0)}
+                  onValueChange={(v, meta) => { setCounterCash(v ?? 0); setCounterCashValid(meta.isValid); }}
                   allowNegative
                   wrapperClassName="flex-1"
                   className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
@@ -732,7 +735,7 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
                     "jeg modtager", præcis som cashReceiveLabel lover — værdien må
                     derfor IKKE negeres på vej ud. */}
                 <button onClick={() => doAction("counter", { counter_cash: counterCash })}
-                  disabled={loading}
+                  disabled={loading || !counterCashValid}
                   className={buttonClass({ variant: "primary" })}>
                   {t("swapCard.buttons.send")}
                 </button>
@@ -774,12 +777,12 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
               <label className="text-cz-3 text-xs uppercase tracking-wider">{t("swapCard.form.cashPayLabel")}</label>
               <div className="flex gap-2">
                 <AmountInput value={counterCash}
-                  onValueChange={v => setCounterCash(v ?? 0)}
+                  onValueChange={(v, meta) => { setCounterCash(v ?? 0); setCounterCashValid(meta.isValid); }}
                   allowNegative
                   wrapperClassName="flex-1"
                   className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
                 <button onClick={() => doAction("counter", { counter_cash: counterCash })}
-                  disabled={loading}
+                  disabled={loading || !counterCashValid}
                   className={buttonClass({ variant: "primary" })}>
                   {t("swapCard.buttons.send")}
                 </button>
