@@ -16,7 +16,7 @@ import type { Page } from "@playwright/test";
 import { rankingRiders, rankingStats, type RankingRider } from "./9329-rider-rankings.data.ts";
 
 const BASE = process.argv[2] || "http://127.0.0.1:4173";
-const OUT = resolve(process.argv[3] || "pr-screens/9329-rider-rankings");
+const OUT = resolve(process.argv[3] || "../artifacts/9329-rider-rankings");
 mkdirSync(OUT, { recursive: true });
 
 const RIDERS = rankingRiders(60);

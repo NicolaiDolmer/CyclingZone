@@ -408,7 +408,7 @@ export default function RiderRankingsPage() {
         return key ? t(`badges.label.${key}`, { ns: "rider" }) : "";
       },
       render: (rider) => (
-        <div className={`flex items-center gap-1 ${standard ? "flex-nowrap" : "flex-wrap"}`}>
+        <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
           <RiderBadges badges={[ageBadgeKey(rider, seasonYear), rider.team?.is_ai && "ai"]} />
         </div>
       ),
@@ -419,7 +419,7 @@ export default function RiderRankingsPage() {
       fold: !standard,
       foldValue: (rider) => rider.team?.name || t("rankings.teamFree"),
       render: (rider) => (
-        <TeamLink id={rider.team?.id} stopPropagation className={`text-xs text-cz-2 hover:text-cz-accent-t transition-colors ${standard ? "whitespace-nowrap" : ""}`}>
+        <TeamLink id={rider.team?.id} stopPropagation className={`text-xs text-cz-2 hover:text-cz-accent-t transition-colors${standard ? " whitespace-nowrap" : ""}`}>
           {rider.team?.name || t("rankings.teamFree")}
         </TeamLink>
       ),
