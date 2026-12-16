@@ -27,7 +27,6 @@ const SEASON_NUMBER = 7;
 const CUTOVER = new Date("2026-12-27T09:00:00.000Z");
 const FINISHED = new Date("2026-12-28T18:00:00.000Z");
 const RACE = { id: TOUR, race_type: "stage_race", name: "Test Tour" };
-const RETIRED = "rider_retired";
 
 const file = (name) => readFile(new URL(`../../database/${name}`, import.meta.url), "utf8");
 const ABILITIES = ["climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance", "recovery",
@@ -189,7 +188,7 @@ function client(db, { fail = () => false } = {}) {
 const expiredContracts = async ({ supabase, seasonNumber }) => {
   const { data, error } = await supabase.from("riders")
     .select("id, firstname, lastname, team_id, squad, is_academy, contract_end_season, market_value")
-    .lte("contract_end_season", seasonNumber).eq("is_retired", false).not("birthdate", "is", null).not("team_id", "is", null).order("id");
+    .lte("contract_end_season", seasonNumber).eq("is_retired", false).not("birthdate", "is", null).not("team_id", "is", null).order("id").limit(50);
   if (error) throw new Error(error.message);
   return data.map((r) => ({ ...r, team: { user_id: r.team_id, is_ai: false, is_frozen: false } }));
 };
