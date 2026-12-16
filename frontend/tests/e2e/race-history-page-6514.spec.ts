@@ -69,13 +69,39 @@ function summaryPayload() {
   };
 }
 
-async function setup(page: Page): Promise<{ rpcCalls: number; restCalls: number }> {
-  const counts = { rpcCalls: 0, restCalls: 0 };
+// Trin 3: fanernes egen RPC (race_history_tabs). 5 etaper pr. udgave (sæson 1
+// kun 4), vinder roterer. Ingen sæson: den følger af raceId.
+function tabsPayload() {
+  return {
+    stageWinners: SEASONS.flatMap(([season, podium, pts, kom]) => {
+      const pool = [podium[0], podium[1], pts, kom, podium[2]];
+      const n = season === 1 ? 4 : 5;
+      return pool.slice(0, n).map((w, i) => ({
+        raceId: `giro-s${season}`, stage: i + 1, riderId: w.id, name: w.name, nat: w.nat, teamId: `t-${w.team}`, team: w.team,
+      }));
+    }),
+    teams: [
+      { teamId: "t-Andes Velo", team: "Andes Velo", wins: 2, podiums: 5, stageWins: 9, jerseys: 4, teamWins: 2, editions: 6 },
+      { teamId: "t-Lago Racing", team: "Lago Racing", wins: 2, podiums: 6, stageWins: 7, jerseys: 4, teamWins: 1, editions: 7 },
+      { teamId: "t-Côte Cycling", team: "Côte Cycling", wins: 1, podiums: 3, stageWins: 6, jerseys: 5, teamWins: 2, editions: 5 },
+      { teamId: "t-Southern Cross", team: "Southern Cross", wins: 2, podiums: 4, stageWins: 5, jerseys: 3, teamWins: 1, editions: 5 },
+      { teamId: "t-Nordlys", team: "Nordlys", wins: 0, podiums: 2, stageWins: 3, jerseys: 3, teamWins: 1, editions: 4 },
+      { teamId: "t-Polder Pro", team: "Polder Pro", wins: 0, podiums: 3, stageWins: 2, jerseys: 2, teamWins: 0, editions: 2 },
+    ],
+  };
+}
+
+async function setup(page: Page): Promise<{ rpcCalls: number; restCalls: number; tabsCalls: number }> {
+  const counts = { rpcCalls: 0, restCalls: 0, tabsCalls: 0 };
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) => {
     counts.rpcCalls += 1;
     return json(route, summaryPayload());
+  });
+  await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => {
+    counts.tabsCalls += 1;
+    return json(route, tabsPayload());
   });
   await page.route("**/rest/v1/races?**", (route: Route) => {
     const url = new URL(route.request().url());
@@ -141,6 +167,16 @@ test.describe("løbssiden #6514", () => {
     // Hover fremhæver alle rytterens celler.
     await matrix.locator('[data-rider-key="r-brivio"]').first().hover();
     await expect(matrix.locator('[data-rider-key="r-brivio"].bg-cz-accent\\/10')).toHaveCount(6);
+    // Samme fremhævning med tastaturet, og den slukker, når fokus forlader navnet.
+    await page.mouse.move(0, 0);
+    await expect(matrix.locator(".bg-cz-accent\\/10")).toHaveCount(0);
+    const brivioLink = matrix.locator('[data-rider-key="r-brivio"]').first().getByRole("link");
+    await brivioLink.focus();
+    await expect(matrix.locator('[data-rider-key="r-brivio"].bg-cz-accent\\/10')).toHaveCount(6);
+    await brivioLink.blur();
+    await expect(matrix.locator(".bg-cz-accent\\/10")).toHaveCount(0);
+    // Hjørnecellen er tom og må ikke være en kolonneoverskrift uden tekst.
+    await expect(matrix.locator("thead th:empty")).toHaveCount(0);
 
     // Vindere pr. sæson (A) bag den segmenterede kontrol.
     await page.getByRole("button", { name: "Vindere pr. sæson" }).click();
@@ -153,9 +189,11 @@ test.describe("løbssiden #6514", () => {
     await expect(best.getByRole("columnheader", { name: "Etape-top-3" })).toBeVisible();
     await expect(best.getByText("På tværs af 7 udgaver")).toBeVisible();
 
-    // Budget: én RPC + ét races-kald, aldrig race_results.
+    // Budget: én RPC + ét races-kald, aldrig race_results. Fanernes RPC
+    // hentes først, når en fane åbnes.
     expect(counts.rpcCalls).toBe(1);
     expect(counts.restCalls).toBe(1);
+    expect(counts.tabsCalls).toBe(0);
   });
 
   test("mobil: vindere pr. sæson i stedet for matrixen", async ({ page }) => {
@@ -163,7 +201,9 @@ test.describe("løbssiden #6514", () => {
     await setup(page);
     await gotoRace(page);
     await expect(page.getByTestId("race-history-matrix")).toBeHidden();
-    await expect(page.getByRole("group", { name: "Vis historikken som" })).toBeHidden();
+    // Mobil: kontrollen har ingen palmarès (ingen matrix på telefon).
+    await expect(page.getByTestId("race-history-view-desktop")).toBeHidden();
+    await expect(page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Palmarès" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Vindere pr. sæson" })).toBeVisible();
     await expect(page.getByTestId("race-history-winners")).toBeVisible();
     await expect(page.getByTestId("race-history-winners").getByRole("row")).toHaveCount(8);
@@ -181,6 +221,242 @@ test.describe("løbssiden #6514", () => {
     const after = await nameCell.boundingBox();
     expect(Math.round(after!.x)).toBe(Math.round(before!.x));
     await expect(hint).toHaveCount(0);
+  });
+
+  test("trin 3: fanerne Hold og Etapevindere på desktop", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const counts = await setup(page);
+    await gotoRace(page);
+    const view = page.getByTestId("race-history-view-desktop");
+
+    await view.getByRole("button", { name: "Hold" }).click();
+    const teams = page.getByTestId("race-history-teams");
+    await expect(teams.locator("tbody tr")).toHaveCount(6);
+    await expect(teams.getByRole("columnheader", { name: "Holdkonkurrence" })).toBeVisible();
+    await expect(teams.getByRole("link", { name: "Andes Velo" })).toBeVisible();
+
+    await view.getByRole("button", { name: "Etapevindere" }).click();
+    const matrix = page.getByTestId("race-history-stage-matrix");
+    await expect(matrix.locator("thead th a")).toHaveCount(7);
+    await expect(matrix.getByRole("rowheader")).toHaveCount(5);
+    await expect(matrix.getByRole("rowheader", { name: "Etape 5" })).toBeVisible();
+    // Sæson 1 havde kun 4 etaper: cellen for etape 5 er en streg.
+    await expect(matrix.locator("tbody tr").last().locator("td").last()).toHaveText("–");
+
+    // Fanernes RPC hentes én gang og caches: tilbage til Hold henter ikke igen.
+    await view.getByRole("button", { name: "Palmarès" }).click();
+    await view.getByRole("button", { name: "Hold" }).click();
+    await expect(teams.locator("tbody tr")).toHaveCount(6);
+    expect(counts.rpcCalls).toBe(1);
+    expect(counts.restCalls).toBe(1);
+    expect(counts.tabsCalls).toBe(1);
+  });
+
+  test("trin 3: fanen viser skeleton, derefter fejl med Prøv igen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    let fail = true;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    await page.route("**/rest/v1/rpc/race_history_tabs", async (route: Route) => {
+      await gate;
+      if (fail) return route.fulfill({ status: 500, contentType: "application/json", body: '{"message":"boom"}' });
+      return json(route, tabsPayload());
+    });
+    await gotoRace(page);
+    await page.getByTestId("race-history-view-desktop").getByRole("button", { name: "Hold" }).click();
+    const state = page.getByTestId("race-history-tab-state");
+    await expect(state).toBeVisible();
+    await expect(state.getByRole("alert")).toHaveCount(0);
+    release();
+    await expect(state.getByText("Kunne ikke hente fanen. Intet er gået tabt.")).toBeVisible();
+    fail = false;
+    await state.getByRole("button", { name: "Prøv igen" }).click();
+    await expect(page.getByTestId("race-history-teams").locator("tbody tr")).toHaveCount(6);
+  });
+
+  test("trin 3: mobil skifter mellem vindere, hold og etapevindere", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page);
+    await gotoRace(page);
+    const view = page.getByTestId("race-history-view-mobile");
+    await expect(view.getByRole("button")).toHaveCount(3);
+    await view.getByRole("button", { name: "Etapevindere" }).click();
+    const list = page.getByTestId("race-history-stage-list");
+    await expect(list.getByRole("link", { name: /Sæson 7/ })).toBeVisible();
+    await expect(list.locator("tbody tr")).toHaveCount(5);
+    await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await expect(list.getByRole("link", { name: /Sæson 6/ })).toBeVisible();
+    // Sæson 1 havde kun 4 etaper: listen viser ikke en etape 5, der aldrig blev kørt.
+    for (let i = 0; i < 5; i += 1) await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await expect(list.getByRole("link", { name: /Sæson 1/ })).toBeVisible();
+    await expect(list.locator("tbody tr")).toHaveCount(4);
+    await expect(page.getByTestId("race-history-winners")).toBeHidden();
+    await view.getByRole("button", { name: "Hold" }).click();
+    await expect(page.getByTestId("race-history-teams").locator("tbody tr")).toHaveCount(6);
+  });
+
+  // Dirigent 16/12: lange holdnavne brydes over højst to linjer på telefon, aldrig "…".
+  test("trin 3: lange holdnavne kan læses helt på mobil i begge faner", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page);
+    const long = "AI Pinnacle Cycling Collective";
+    const payload = tabsPayload();
+    payload.teams[0].team = long;
+    payload.stageWinners.forEach((w) => { w.team = long; w.name = "Maximiliano Fernández de la Torre"; });
+    await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => json(route, payload));
+    await gotoRace(page);
+    const view = page.getByTestId("race-history-view-mobile");
+    for (const [tab, testId] of [["Hold", "race-history-teams"], ["Etapevindere", "race-history-stage-list"]] as const) {
+      await view.getByRole("button", { name: tab }).click();
+      const name = page.getByTestId(testId).getByText(long).first();
+      await expect(name).toBeVisible();
+      expect(await name.evaluate((el) => {
+        const cell = el.closest("td") as HTMLElement;
+        return {
+          clipped: cell.scrollWidth > cell.clientWidth,
+          lines: new Set([...el.getClientRects()].map((r) => Math.round(r.top))).size,
+          pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        };
+      })).toEqual({ clipped: false, lines: 2, pageScrolls: false });
+    }
+    // Et langt rytternavn i etapelisten brydes også i stedet for at blive klippet.
+    const rider = page.getByTestId("race-history-stage-list").getByText("Maximiliano Fernández de la Torre").first();
+    await page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Etapevindere" }).click();
+    await expect(rider).toBeVisible();
+    expect(await rider.evaluate((el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).whiteSpace !== "nowrap")).toBe(true);
+  });
+
+  // Dirigent 16/12: uden ?pool= (fx linket fra sæsonafslutningen) har samme sæson
+  // flere udgaver. De skal kunne skelnes på divisionen i alle visninger.
+  const POOLS = [
+    { pool: 8, label: "Division 4 — A", tier: 4, pool_index: 0 },
+    { pool: 9, label: "Division 4 — B", tier: 4, pool_index: 1 },
+  ];
+  const SEASONS_ALL = [7, 6];
+  const setupAllPools = async (page: Page) => {
+    const counts = await setup(page);
+    const w = (who: Who) => ({ riderId: who.id, name: who.name, nat: who.nat, teamId: null, team: who.team });
+    // B før A i svaret: siden skal selv sætte divisionerne i rækkefølge.
+    const eds = SEASONS_ALL.flatMap((season) => [...POOLS].reverse().map((p) => ({ season, raceId: `v-${p.pool}-s${season}` })));
+    await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) => json(route, {
+      ...summaryPayload(), editions: eds,
+      finals: eds.map((e, i) => ({ raceId: e.raceId, type: "gc", rank: 1, ...w([R.ramirez, R.brivio, R.kjaer, R.ortega][i]) })),
+    }));
+    await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => json(route, {
+      ...tabsPayload(), stageWinners: eds.map((e) => ({ raceId: e.raceId, stage: 1, ...w(R.roussel) })),
+    }));
+    await page.route("**/rest/v1/races?**", (route: Route) => {
+      const url = new URL(route.request().url());
+      if (!url.searchParams.get("select")?.includes("squad")) return route.fallback();
+      counts.restCalls += 1;
+      const limit = Number(url.searchParams.get("limit") ?? 1000);
+      return json(route, eds.map((e) => {
+        const p = POOLS.find((x) => e.raceId.startsWith(`v-${x.pool}-`))!;
+        return { id: e.raceId, race_type: "stage_race", stages: 1, squad: "senior", division: { tier: p.tier, pool_index: p.pool_index, label: p.label } };
+      }).slice(0, limit));
+    });
+    return counts;
+  };
+  const ALL_LABELS = SEASONS_ALL.flatMap((season) => POOLS.map((p) => `Sæson ${season} ${p.label.replace(" — ", " ")}`));
+  // Ejer 16/12: navnet i databasen har en lang tankestreg, siden viser det uden.
+  const clean = (texts: string[]) => texts.map((x) => x.replace(/\s+/g, " ").trim());
+
+  test("uden valgt division: sæsonen viser sin division i alle visninger", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const counts = await setupAllPools(page);
+    await page.goto(`/race-archive/${encodeURIComponent(RACE)}`);
+    const view = page.getByTestId("race-history-view-desktop");
+    const matrix = page.getByTestId("race-history-matrix");
+    await expect(matrix.locator("thead th a")).toHaveCount(4);
+    expect(clean(await matrix.locator("thead th a").allInnerTexts()).map((x) => x.toLowerCase())).toEqual(ALL_LABELS.map((x) => x.toLowerCase()));
+    await view.getByRole("button", { name: "Vindere pr. sæson" }).click();
+    expect(clean(await page.getByTestId("race-history-winners").locator("tbody tr td:first-child").allInnerTexts())).toEqual(ALL_LABELS);
+    await view.getByRole("button", { name: "Etapevindere" }).click();
+    const stages = page.getByTestId("race-history-stage-matrix");
+    await expect(stages.locator("thead th a")).toHaveCount(4);
+    expect(clean(await stages.locator("thead th a").allInnerTexts()).map((x) => x.toLowerCase())).toEqual(ALL_LABELS.map((x) => x.toLowerCase()));
+    // Stadig ét races-kald.
+    expect(counts.restCalls).toBe(1);
+
+    // Telefon: bladringen går aldrig fra "Sæson 7" til "Sæson 7".
+    await page.setViewportSize({ width: 390, height: 844 });
+    const list = page.getByTestId("race-history-stage-list");
+    const seen: string[] = [];
+    for (let i = 0; i < ALL_LABELS.length; i += 1) {
+      if (i > 0) await list.getByRole("button", { name: "Forrige udgave" }).click();
+      await expect(list.locator('a[href^="/races/"]').first()).toHaveAttribute("href", `/races/v-${POOLS[i % 2].pool}-s${SEASONS_ALL[Math.floor(i / 2)]}`);
+      seen.push(...clean([await list.locator('a[href^="/races/"]').first().innerText()]));
+    }
+    expect(seen).toEqual(ALL_LABELS);
+    await expect(list.getByRole("button", { name: "Forrige udgave" })).toBeDisabled();
+  });
+
+  test("med valgt division står divisionen ikke ved sæsonen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    await gotoRace(page);
+    await expect(page.getByTestId("race-history-matrix")).toBeVisible();
+    await expect(page.locator("[data-edition-division]")).toHaveCount(0);
+  });
+
+  // Skift inde i appen (tilbage/frem): komponenten genbruges, kun adressen ændres.
+  const switchTo = (page: Page, url: string) => page.evaluate((u) => {
+    window.history.pushState({}, "", u);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+  }, url);
+
+  test("skift af division: etapelisten starter forfra på den nyeste sæson", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page);
+    await gotoRace(page);
+    await page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Etapevindere" }).click();
+    const list = page.getByTestId("race-history-stage-list");
+    await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await expect(list.getByRole("link", { name: /Sæson 5/ })).toBeVisible();
+    const reloaded = page.waitForResponse(/rpc\/race_history_tabs/);
+    await switchTo(page, `/race-archive/${encodeURIComponent(RACE)}?type=stage_race&pool=2`);
+    await reloaded;
+    await expect(list.getByRole("link", { name: /Sæson 7/ })).toBeVisible();
+  });
+
+  test("skift af løb: et sent svar for det forrige løb vises ikke", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    let slowDone: () => void = () => {};
+    const slow = new Promise<void>((r) => { slowDone = r; });
+    await page.route("**/rest/v1/rpc/race_history_summary", async (route: Route) => {
+      if (route.request().postDataJSON().p_name !== RACE) {
+        return json(route, { editions: [{ season: 3, raceId: "ny-s3" }], finals: [], riders: [], stageWinRecord: [] });
+      }
+      await gate;
+      await json(route, summaryPayload());
+      slowDone();
+    });
+    await gotoRace(page);
+    await switchTo(page, "/race-archive/Nyt%20L%C3%B8b?type=stage_race&pool=1");
+    const heads = page.getByTestId("race-history-matrix").locator("thead th a");
+    await expect(heads).toHaveCount(1);
+    const late = page.waitForResponse((r) => r.url().includes("race_history_summary"));
+    release();
+    await Promise.all([slow, late]);
+    await page.evaluate(() => new Promise((r) => { setTimeout(r, 300); }));
+    await expect(heads).toHaveCount(1);
+    await expect(heads.first()).toHaveAttribute("href", "/races/ny-s3");
+  });
+
+  test("Hold: hjælpeteksten over tabellen forklarer udgaver med top-3", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    await gotoRace(page);
+    await page.getByTestId("race-history-view-desktop").getByRole("button", { name: "Hold" }).click();
+    const teams = page.getByTestId("race-history-teams");
+    const hint = teams.getByText(/tæller også en top-3 på en etape, i en trøjekonkurrence eller i holdkonkurrencen/);
+    await expect(hint).toBeVisible();
+    expect((await hint.boundingBox())!.y).toBeLessThan((await teams.locator("table").boundingBox())!.y);
   });
 
   // Gennemgang 15/12: boksen må ikke klippe navn nummer to, og nationen siger, hvad den bygger på.
@@ -241,6 +517,8 @@ test.describe("løbssiden #6514", () => {
     await setup(page);
     const payload = JSON.parse(readFileSync(realPath as string, "utf8"));
     await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) => json(route, payload));
+    // Fanerne er ikke en del af før/efter-billederne; tomt svar, så intet opdigtes.
+    await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => json(route, { stageWinners: [], teams: [] }));
     await page.addInitScript((l) => window.localStorage.setItem("cz_lang", l), lang);
   };
 
@@ -260,5 +538,25 @@ test.describe("løbssiden #6514", () => {
     const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width: 390, height: fullHeight });
     await page.screenshot({ path: evidenceShotPath("pr-screens/6514-race-page/real-mobile-da.png") });
+  });
+
+  test("billeder trin 3: Hold og Etapevindere, desktop + mobil", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    await gotoRace(page);
+    const section = page.getByTestId("race-history-views");
+    await page.getByTestId("race-history-view-desktop").getByRole("button", { name: "Hold" }).click();
+    await expect(page.getByTestId("race-history-teams")).toBeVisible();
+    await section.screenshot({ path: evidenceShotPath("pr-screens/6514-race-tabs/desktop-teams.png") });
+    await page.getByTestId("race-history-view-desktop").getByRole("button", { name: "Etapevindere" }).click();
+    await expect(page.getByTestId("race-history-stage-matrix")).toBeVisible();
+    await section.screenshot({ path: evidenceShotPath("pr-screens/6514-race-tabs/desktop-stages.png") });
+    // Høj viewport, så den faste bundnavigation ikke dækker sektionen.
+    await page.setViewportSize({ width: 390, height: 2400 });
+    await page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Etapevindere" }).click();
+    await expect(page.getByTestId("race-history-stage-list")).toBeVisible();
+    await section.screenshot({ path: evidenceShotPath("pr-screens/6514-race-tabs/mobile-stages.png") });
+    await page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Hold" }).click();
+    await section.screenshot({ path: evidenceShotPath("pr-screens/6514-race-tabs/mobile-teams.png") });
   });
 });

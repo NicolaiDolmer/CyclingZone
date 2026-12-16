@@ -36,6 +36,60 @@ export interface SummaryRider {
   seasons: SummaryRiderSeason[];
 }
 
+/**
+ * Vinderen af én etape i én udgave (trin 3, fanen Etapevindere). Sæsonen
+ * følger af raceId via summary'ens editions; to udgaver kan dele sæson.
+ */
+export interface StageWinner {
+  raceId: string;
+  stage: number;
+  riderId: string | null;
+  name: string | null;
+  nat: string | null;
+  teamId: string | null;
+  team: string | null;
+}
+
+/** Et hold med top-3 i løbet (trin 3, fanen Hold). */
+export interface SummaryTeam {
+  /** Unik nøgle: team_id, eller "n:<holdnavn>" for AI-hold uden id. */
+  key: string;
+  /** null for resultater uden hold-id (AI-hold i de første sæsoner). */
+  teamId: string | null;
+  team: string | null;
+  wins: number;
+  podiums: number;
+  stageWins: number;
+  jerseys: number;
+  teamWins: number;
+  /** Udgaver med mindst én top-3 (pr. race_id). */
+  editions: number;
+}
+
+/**
+ * Fanerne Hold og Etapevindere (RPC race_history_tabs). Hentes først, når en
+ * fane åbnes: uden division kan de fylde over 60 KB (målt 9/12), og
+ * sidevisningen skal holde sig under 50 KB.
+ */
+export interface RaceHistoryTabs {
+  stageWinners: StageWinner[];
+  teams: SummaryTeam[];
+}
+
+export const EMPTY_TABS: RaceHistoryTabs = { stageWinners: [], teams: [] };
+
+/** Normaliserer fane-svaret; RPC'en udelader tomme felter, her bliver de null. */
+export function normalizeTabs(raw: unknown): RaceHistoryTabs {
+  if (!raw || typeof raw !== "object") return EMPTY_TABS;
+  const r = raw as Partial<RaceHistoryTabs>;
+  return {
+    stageWinners: Array.isArray(r.stageWinners)
+      ? r.stageWinners.map((w) => ({ ...w, riderId: w.riderId ?? null, name: w.name ?? null, nat: w.nat ?? null, teamId: w.teamId ?? null, team: w.team ?? null }))
+      : [],
+    teams: Array.isArray(r.teams) ? r.teams.map((m) => ({ ...m, key: m.key ?? m.teamId ?? `n:${m.team}`, teamId: m.teamId ?? null, team: m.team ?? null, editions: m.editions ?? 0 })) : [],
+  };
+}
+
 export interface RaceHistorySummary {
   editions: { season: number; raceId: string }[];
   finals: SummaryFinal[];
@@ -43,7 +97,9 @@ export interface RaceHistorySummary {
   stageWinRecord: SummaryRider[];
 }
 
-export const EMPTY_SUMMARY: RaceHistorySummary = { editions: [], finals: [], riders: [], stageWinRecord: [] };
+export const EMPTY_SUMMARY: RaceHistorySummary = {
+  editions: [], finals: [], riders: [], stageWinRecord: [],
+};
 
 /** Samme nøgle som RPC'en: rider_id, ellers "n:<navn>" (sæson 1-2 mangler id). */
 export function riderKey(f: { riderId: string | null; name: string | null }): string {
@@ -70,22 +126,86 @@ export function normalizeSummary(raw: unknown): RaceHistorySummary {
   };
 }
 
+export interface StageRow { stage: number; byRace: Map<string, StageWinner> }
+
+/**
+ * Etapevindere som etape × udgave (samme tidsakse som palmarès). Nøglen er
+ * raceId, så to udgaver i samme sæson (hver sin division) får hver sin kolonne.
+ * Rækkerne er alle etaper, der er kørt i mindst én udgave; en udgave uden
+ * etapen får ingen celle (vises som en streg).
+ */
+export function stageRows(t: RaceHistoryTabs): StageRow[] {
+  const rows = new Map<number, StageRow>();
+  for (const w of t.stageWinners) {
+    let row = rows.get(w.stage);
+    if (!row) { row = { stage: w.stage, byRace: new Map() }; rows.set(w.stage, row); }
+    if (!row.byRace.has(w.raceId)) row.byRace.set(w.raceId, w);
+  }
+  return [...rows.values()].sort((a, b) => a.stage - b.stage);
+}
+
+/**
+ * Sidste etape med en vinder pr. udgave. Udgaver har forskelligt antal etaper
+ * (fx 21 i sæson 1, 17 i sæson 6); etaper efter den sidste blev aldrig kørt og
+ * må ikke vises som "ingen vinder".
+ */
+export function lastStageByRace(t: RaceHistoryTabs): Map<string, number> {
+  const last = new Map<string, number>();
+  for (const w of t.stageWinners) last.set(w.raceId, Math.max(last.get(w.raceId) ?? 0, w.stage));
+  return last;
+}
+
+/**
+ * Divisionen bag en udgave. Uden valgt division har samme sæson flere udgaver,
+ * og så er det divisionen, der skiller dem ad.
+ */
+export interface EditionDivision { tier: number; poolIndex: number; label: string | null; youth: boolean }
+
+interface RawEditionRace {
+  id: string;
+  squad?: string | null;
+  division?: { tier?: number | null; pool_index?: number | null; label?: string | null } | null;
+}
+
+/** raceId -> division ud fra races-rækkerne. Løb uden division får ingen post. */
+export function divisionsByRace(races: readonly RawEditionRace[]): Map<string, EditionDivision> {
+  const out = new Map<string, EditionDivision>();
+  for (const r of races) {
+    if (!r.division) continue;
+    out.set(r.id, {
+      tier: r.division.tier ?? 0,
+      poolIndex: r.division.pool_index ?? 0,
+      label: r.division.label ?? null,
+      youth: r.squad === "u23" || r.squad === "junior",
+    });
+  }
+  return out;
+}
+
+const NO_DIVISIONS: ReadonlyMap<string, EditionDivision> = new Map();
+
 export interface EditionRow {
   season: number;
   raceId: string;
+  /** Kun sat, når siden viser flere divisioner på én gang. */
+  division: EditionDivision | null;
   podium: [SummaryFinal | null, SummaryFinal | null, SummaryFinal | null];
   jerseys: Record<JerseyType, SummaryFinal | null>;
 }
 
-/** Én række pr. kørt udgave, nyeste først: podie + trøjevindere. */
-export function editionRows(s: RaceHistorySummary): EditionRow[] {
+/** Én række pr. kørt udgave, nyeste først og derefter efter division: podie + trøjevindere. */
+export function editionRows(s: RaceHistorySummary, divisions: ReadonlyMap<string, EditionDivision> = NO_DIVISIONS): EditionRow[] {
+  const order = (raceId: string) => {
+    const d = divisions.get(raceId);
+    return d ? d.tier * 100 + d.poolIndex : Number.MAX_SAFE_INTEGER;
+  };
   const byRace = new Map<string, SummaryFinal[]>();
   for (const f of s.finals) {
     const list = byRace.get(f.raceId);
     if (list) list.push(f); else byRace.set(f.raceId, [f]);
   }
   return [...s.editions]
-    .sort((a, b) => b.season - a.season)
+    .sort((a, b) => b.season - a.season || order(a.raceId) - order(b.raceId))
     .map((e) => {
       const fs = byRace.get(e.raceId) ?? [];
       const gc = (rank: number) => fs.find((f) => f.type === "gc" && f.rank === rank) ?? null;
@@ -93,6 +213,7 @@ export function editionRows(s: RaceHistorySummary): EditionRow[] {
       return {
         season: e.season,
         raceId: e.raceId,
+        division: divisions.get(e.raceId) ?? null,
         podium: [gc(1), gc(2), gc(3)],
         jerseys: { points: jersey("points"), mountain: jersey("mountain"), young: jersey("young") },
       };

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeSummary, editionRows, awardedJerseys, raceRecords, editionHasResults, riderKey, riderIdFromKey,
+  normalizeSummary, editionRows, editionHasResults, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs, divisionsByRace,
   type SummaryFinal, type RaceHistorySummary,
 } from "./raceHistorySummary.ts";
 
@@ -102,4 +102,62 @@ test('kompakt RPC-svar: manglende felter bliver null, to udgaver i samme sæson 
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((r) => r.podium[0]?.name).sort(), ['Ana', 'Old Rider']);
   assert.equal(rows.find((r) => r.raceId === 'd2')?.jerseys.points?.name, 'Bo');
+});
+
+test("#6514 trin 3: fane-svaret normaliseres, tomme felter bliver null", () => {
+  assert.deepEqual(normalizeTabs(null), { stageWinners: [], teams: [] });
+  const t = normalizeTabs({
+    stageWinners: [{ raceId: "r1", stage: 1, name: "Old Rider", team: "Gone" }],
+    teams: [{ teamId: "t", wins: 1, podiums: 1, stageWins: 0, jerseys: 0, teamWins: 0, editions: 2 }],
+  });
+  assert.equal(t.stageWinners[0].riderId, null);
+  assert.equal(t.stageWinners[0].nat, null);
+  assert.equal(t.teams[0].team, null);
+  assert.equal(t.teams[0].editions, 2);
+});
+
+test("#6514 trin 3: stageRows er etape x udgave, to udgaver i samme saeson er to kolonner", () => {
+  const w = (raceId: string, stage: number, name: string) =>
+    ({ raceId, stage, riderId: `id-${name}`, name, nat: "DK", teamId: "t", team: "Hold" });
+  const rows = stageRows({ teams: [], stageWinners: [w("s2-d1", 2, "Bo"), w("s2-d1", 1, "Ana"), w("s1", 1, "Cy"), w("s2-d1", 3, "Dan"), w("s2-d2", 1, "Eva")] });
+  assert.deepEqual(rows.map((r) => r.stage), [1, 2, 3]);
+  assert.equal(rows[0].byRace.get("s1")?.name, "Cy");
+  assert.equal(rows[0].byRace.get("s2-d1")?.name, "Ana");
+  assert.equal(rows[0].byRace.get("s2-d2")?.name, "Eva");
+  assert.equal(rows[2].byRace.has("s1"), false);
+});
+
+test("#6514 trin 3: lastStageByRace giver hver udgaves sidste kørte etape", () => {
+  const w = (raceId: string, stage: number) =>
+    ({ raceId, stage, riderId: null, name: "X", nat: null, teamId: null, team: null });
+  const last = lastStageByRace({ teams: [], stageWinners: [w("s1", 21), w("s1", 3), w("s6", 17), w("s6", 2)] });
+  assert.equal(last.get("s1"), 21);
+  assert.equal(last.get("s6"), 17);
+  assert.equal(last.has("s2"), false);
+});
+
+test("#6514 trin 3: AI-hold uden id faar en unik noegle fra navnet", () => {
+  const t = normalizeTabs({ stageWinners: [], teams: [
+    { teamId: "t1", team: "Real", wins: 1, podiums: 1, stageWins: 0, jerseys: 0, teamWins: 0, editions: 1 },
+    { key: "n:AI Squad", teamId: null, team: "AI Squad", wins: 1, podiums: 1, stageWins: 0, jerseys: 0, teamWins: 0, editions: 1 },
+  ] });
+  assert.equal(t.teams[0].key, "t1");
+  assert.equal(t.teams[1].key, "n:AI Squad");
+  assert.equal(t.teams[1].teamId, null);
+});
+
+test("#6514 uden valgt division: samme sæson sorteres efter division, og hver udgave kender sin", () => {
+  const divisions = divisionsByRace([
+    { id: "b", squad: "senior", division: { tier: 4, pool_index: 1, label: "Division 4 — B" } },
+    { id: "a", squad: "senior", division: { tier: 4, pool_index: 0, label: "Division 4 — A" } },
+    { id: "u", squad: "u23", division: { tier: 5, pool_index: 2, label: "U23 Group C" } },
+    { id: "x", squad: "senior", division: null },
+  ]);
+  const s = normalizeSummary({ editions: [{ season: 6, raceId: "x" }, { season: 6, raceId: "u" }, { season: 6, raceId: "b" }, { season: 6, raceId: "a" }, { season: 7, raceId: "b7" }] });
+  const rows = editionRows(s, divisions);
+  assert.deepEqual(rows.map((r) => r.raceId), ["b7", "a", "b", "u", "x"]);
+  assert.deepEqual(rows.map((r) => r.division?.label ?? null), [null, "Division 4 — A", "Division 4 — B", "U23 Group C", null]);
+  assert.deepEqual(rows.map((r) => r.division?.youth ?? null), [null, false, false, true, null]);
+  // Med valgt division sendes ingen divisioner ind, og rækkerne er som før.
+  assert.ok(editionRows(s).every((r) => r.division === null));
 });

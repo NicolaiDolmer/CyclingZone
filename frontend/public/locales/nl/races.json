@@ -2326,8 +2326,27 @@
     "palmares": "Palmares",
     "winnersBySeason": "Winnaars per seizoen",
     "scrollHint": "Veeg voor meer kolommen",
+    "teams": "Ploegen",
+    "stageWinners": "Ritwinnaars",
+    "winnersShort": "Winnaars",
+    "teamsHint": "Ploegnamen zijn de huidige namen. Ploegen zonder ploegpagina houden de naam uit de koers.",
+    "teamsTop3": {
+      "stageRace": "\"Edities met top 3\" telt ook een top 3 in een rit, in een truienklassement of in het ploegenklassement. Daarom kan een ploeg nullen hebben in de andere kolommen.",
+      "oneDay": "\"Edities met top 3\" telt ook een top 3 in het ploegenklassement. Daarom kan een ploeg nullen hebben in de andere kolommen."
+    },
+    "group": "Groep {letter}",
+    "prevEdition": "Vorige editie",
+    "nextEdition": "Volgende editie",
+    "tabsError": "Kon dit tabblad niet laden. Er is niets verloren gegaan.",
+    "tabsEmpty": {
+      "teams": "Nog geen ploeg heeft een top 3 in deze koers.",
+      "stages": "Deze koers heeft nog geen etappe-uitslagen."
+    },
+    "stage": "Rit {number}",
+    "prevSeason": "Vorig seizoen",
+    "nextSeason": "Volgend seizoen",
     "viewLabel": "Toon geschiedenis als",
-    "matrixHint": "Wijs een renner aan om alle plaatsen van die renner op te lichten.",
+    "matrixHint": "Wijs een renner aan om alle plaatsen van die renner te markeren.",
     "bestRidersAcross": "{count, plural, one {Over # editie} other {Over # edities}}",
     "podium": {
       "1": "Winnaar",
@@ -2340,6 +2359,9 @@
       "young": "Jongeren"
     },
     "col": {
+      "teamWins": "Ploegenklassement",
+      "seasonsTop3": "Edities met top 3",
+      "stage": "Rit",
       "season": "Seizoen",
       "team": "Ploeg",
       "rider": "Renner",

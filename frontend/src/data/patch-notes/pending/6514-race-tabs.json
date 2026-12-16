@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Teams and stage winners on race pages",
+        "body": "A race's history page has two new tabs. Teams lists every team with a top 3 in the race: overall wins, podiums, stage wins, jerseys and team classification wins. Stage winners shows who won each stage, edition by edition. On a phone you step through one season at a time."
+      },
+      "da": {
+        "title": "Hold og etapevindere på løbssiderne",
+        "body": "Et løbs historikside har to nye faner. Hold viser hvert hold med en top-3 i løbet: samlede sejre, podier, etapesejre, trøjer og sejre i holdkonkurrencen. Etapevindere viser, hvem der vandt hver etape, udgave for udgave. På telefonen bladrer du én sæson ad gangen."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+}
