@@ -1,0 +1,114 @@
+// backend/lib/tierTerrainPlan.js
+// #9431: hvilket terræn KAN et løbsudvalg køre, og kan det nå divisionens mål?
+//
+// Terræntrinnet (tierRaceSelection.rebalanceTierTerrain) vælger løb, FØR etaperne er trukket. Det
+// skal derfor kende et løbs faktiske terræn uden at kende trækket. Det kan det: et løbs garantier
+// (type, signatur, fast rute) er de samme i hver sæson, og de frie etaper fordeles bagefter efter
+// kvote (s5TierTerrainQuota). Her bruges generatorens egne pladser og den samme kvote-fordeling, så
+// trinnet regner på præcis de regler der senere bygger etaperne, og dommen er kalenderens egne
+// porte (§5, §6 pr. division, §6b) — ikke en kopi af dem.
+//
+// Seedet er løbets identitet UDEN sæson: samme katalog giver samme udvalg i hver sæson, og en
+// pulje der vågner midt i sæsonen, får samme udvalg som sine søsterpuljer.
+//
+// Ren: ingen DB. Deterministisk.
+
+import { generateRaceStageProfiles, s5StageRaceFillerSlots } from "./raceStageProfileGenerator.js";
+import { allocateS5TierFillers, tierTerrainLoss } from "./s5TierTerrainQuota.js";
+import {
+  TIER_COMPOSITION_TOLERANCE_PP, TIER_UNIFORM_TARGET_FRACTIONS, TIER_UNIFORM_TOLERANCE_PP,
+  computeCompositionStats, computeUniformTierStats, detectCompositionViolations, detectUniformTierViolations,
+} from "./calendarCompositionTargets.js";
+import {
+  CLASS_STAGE_LENGTH_BAND, TIER_MOUNTAIN_FREE_STAGE_RACE_MIN, TIER_ONE_DAY_SHARE_MIN, TIER_TERRAIN_FAMILY_MIN,
+  computeTierCoverageStats, detectCoverageViolations, detectTerrainBandViolations,
+} from "./tierCalendarGuarantees.js";
+
+const DIRT_TYPES = new Set(["cobbles", "gravel"]);
+const HIGH_MOUNTAIN = "high_mountain";
+/** @param {string[]} types @param {(t: string) => boolean} match */
+const countOf = (types, match) => types.filter(match).length;
+
+/**
+ * @param {{ tier: number, seasonNumber: number, classStageLengthBand?: any, oneDayShareMin?: any,
+ *   terrainFamilyMin?: any, mountainFreeMin?: any }} args
+ *   gulvene er kalderens egne (samme overrides som dæknings-verifikationen)
+ */
+export function makeTierTerrainPlanner({
+  tier, seasonNumber, classStageLengthBand = CLASS_STAGE_LENGTH_BAND, oneDayShareMin = TIER_ONE_DAY_SHARE_MIN,
+  terrainFamilyMin = TIER_TERRAIN_FAMILY_MIN, mountainFreeMin = TIER_MOUNTAIN_FREE_STAGE_RACE_MIN,
+}) {
+  /** @type {Map<string, any>} */
+  const cache = new Map();
+
+  /** Løbets garanterede etaper + de frie pladser (kun etapeløb). @param {any} row */
+  const terrainOf = (row) => {
+    const hit = cache.get(row.id);
+    if (hit) return hit;
+    const race = { ...row, season_id: null, season_variant: 0, season_number: seasonNumber };
+    const slots = row.race_type === "stage_race" ? s5StageRaceFillerSlots(race) : null;
+    let fixed = slots?.guaranteed;
+    if (!fixed) {
+      fixed = generateRaceStageProfiles(race, /** @type {any} */ ({ profileModel: "s5" })).map((/** @type {any} */ s) => s.profile_type);
+      // En bjergklassiker uden fast rute er bjerg eller højbjerg efter trækket. Gen-trækket kan nå
+      // begge, så i spørgsmålet "kan målet nås" tæller den som højbjerg.
+      if (row.terrain_archetype === "mountain_classic" && !row.authored_route) fixed = [HIGH_MOUNTAIN];
+    }
+    const free = slots?.natural.length ?? 0;
+    const optional = slots?.options.includes(HIGH_MOUNTAIN) ? free : 0;
+    const terrain = {
+      fixed, slots: free ? { id: row.id, ...slots } : null, natural: slots?.natural ?? [],
+      dirt: countOf(fixed, (t) => DIRT_TYPES.has(t)),
+      highMountain: countOf(fixed, (t) => t === HIGH_MOUNTAIN),
+      highMountainMax: countOf(fixed, (t) => t === HIGH_MOUNTAIN) + optional,
+      flat: fixed.length === 1 && fixed[0] === "flat",
+      fixedRoute: row.authored_route != null,
+      type: row.race_identity_type ?? null,
+      key: [row.race_identity_type ?? "", row.stages, [...fixed].sort(), free, [...(slots?.options ?? [])].sort()].join("|"),
+    };
+    cache.set(row.id, terrain);
+    return terrain;
+  };
+
+  /** Udvalgets terræn efter kvote-fordelingen, dømt af kalenderens egne porte. @param {any[]} rows */
+  const evaluate = (rows) => {
+    const terrains = rows.map(terrainOf);
+    /** @type {Record<string, number>} */
+    const counts = {};
+    for (const t of terrains) for (const type of [...t.fixed, ...t.natural]) counts[type] = (counts[type] ?? 0) + 1;
+    const { fillerById } = allocateS5TierFillers({ tier, counts, slots: terrains.map((t) => t.slots).filter(Boolean), s6: true });
+    const races = rows.map((row, i) => ({
+      stages: [...terrains[i].fixed, ...(fillerById.get(row.id) ?? terrains[i].natural)].map((profile_type) => ({ profile_type })),
+    }));
+    /** @type {Record<string, number>} */
+    const planned = {};
+    for (const r of races) for (const s of r.stages) planned[s.profile_type] = (planned[s.profile_type] ?? 0) + 1;
+
+    const coverage = computeTierCoverageStats(/** @type {any} */ ({
+      raceRows: rows.map((r) => ({ pool_race_id: r.id, race_type: r.race_type, stages: r.stages, race_class: r.race_class })),
+      profilesByPoolRaceId: new Map(rows.map((r, i) => [r.id, races[i].stages])), classStageLengthBand,
+      identityTypeByPoolRaceId: new Map(rows.map((r) => [r.id, r.race_identity_type ?? null])),
+    }));
+    const label = `tier ${tier}`;
+    const violations = [
+      ...detectCoverageViolations(/** @type {any} */ ({ tier, stats: coverage, oneDayShareMin, terrainFamilyMin, mountainFreeMin })),
+      ...detectTerrainBandViolations({ tier, stats: coverage }),
+      ...detectCompositionViolations({
+        stats: computeCompositionStats(races), label, applyMinRaceDayTolerance: true,
+        tolerancePp: /** @type {any} */ (TIER_COMPOSITION_TOLERANCE_PP)[tier],
+      }).violations,
+      ...detectUniformTierViolations({ stats: computeUniformTierStats(races), label }).violations,
+    ];
+    const stages = rows.reduce((s, r) => s + r.stages, 0);
+    const share = (/** @type {"cobbles"|"high_mountain"} */ axis, /** @type {number} */ side) => stages * (TIER_UNIFORM_TARGET_FRACTIONS[axis] + (side * TIER_UNIFORM_TOLERANCE_PP) / 100);
+    const sum = (/** @type {string} */ field) => terrains.reduce((s, t) => s + t[field], 0);
+    return {
+      violations, loss: tierTerrainLoss(planned, tier, { s6: true }), counts: planned,
+      // Garanterede brosten-/grusetaper over loftet, og højbjergetaper der mangler, selv om hver fri plads blev brugt.
+      dirtOver: Math.max(0, sum("dirt") - Math.floor(share("cobbles", 1) + 1e-9)),
+      highMountainShort: Math.max(0, Math.ceil(share(HIGH_MOUNTAIN, -1) - 1e-9) - sum("highMountainMax")),
+    };
+  };
+
+  return { describe: terrainOf, evaluate };
+}

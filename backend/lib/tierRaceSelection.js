@@ -150,6 +150,55 @@ function greedyFill(ranked, budget, seenNames = null) {
 }
 
 /**
+ * Løbene en division overhovedet må køre: GT-gaten, klasse-whitelisten og klasse↔længde-båndet.
+ * Delt af udvalget og terræntrinnet (#9431), så et bytte aldrig kan hente et løb udvalget ikke måtte tage.
+ * @param {{ catalog: any[], allowGrandTours?: boolean, allowedClasses?: readonly string[]|null, classStageLengthBand?: any }} args
+ */
+function eligibleTierRaces({ catalog, allowGrandTours = true, allowedClasses = null, classStageLengthBand = null }) {
+  // #2251: Grand Tours (≥15 etaper) hører KUN til Division 1 (spec'ens GT-rygrad).
+  // Uden denne gate lod prestige-først-walket leftover-GT'er kaskadere ned i lavere
+  // tiers (to samtidige 21-etapers GT'er i tier 4 → binding-kollaps, tomme startfelter).
+  let eligible = allowGrandTours
+    ? catalog
+    : catalog.filter((r) => stagesOf(r) < GRAND_TOUR_MIN_STAGES);
+  // #2276: klasse-whitelist-gate (Monuments/OtherWorldTourA kaskaderede ned i tier 4 —
+  // etape-baseret GT-gaten alene fangede dem ikke, da Monuments = 1 etape).
+  if (Array.isArray(allowedClasses)) {
+    const allowed = new Set(allowedClasses);
+    eligible = eligible.filter((r) => allowed.has(r.race_class));
+  }
+  // #3328: klasse↔etapeantal-bånd — ekskludér etapeløb uden for deres klasses bånd. Singler
+  // (1 etape) er ikke etapeløb og upåvirkede; klasser uden et defineret bånd er upåvirkede.
+  if (classStageLengthBand) {
+    eligible = eligible.filter((r) => {
+      const st = stagesOf(r);
+      if (st < 2) return true;
+      const band = classStageLengthBand[r.race_class];
+      if (!band) return true;
+      const [lo, hi] = band;
+      return st >= lo && st <= hi;
+    });
+  }
+  return eligible;
+}
+
+/**
+ * #3469 (ejer-fund 8/8, klasse-bevidst): er løbet forbeholdt en SENERE division? En beskyttet
+ * arketype gælder KUN i de beskyttede klasser; `null` betyder "beskyt alle klasser". Se
+ * selectTierRaceSet's downstreamProtectedArchetypes-docstring.
+ * @param {Record<string, string[]|null>|null} downstreamProtectedArchetypes
+ */
+function downstreamProtection(downstreamProtectedArchetypes) {
+  const classesByArchetype = new Map(Object.entries(downstreamProtectedArchetypes ?? {})
+    .map(([arch, classes]) => [arch, Array.isArray(classes) ? new Set(classes) : null]));
+  return (/** @type {any} */ r) => {
+    if (!classesByArchetype.has(r.terrain_archetype)) return false;
+    const classes = classesByArchetype.get(r.terrain_archetype);
+    return classes == null || classes.has(r.race_class);
+  };
+}
+
+/**
  * Vælg en divisions løb op til en præcis game-day-kvote, prestige-først.
  *
  * @param {{ catalog?: Array<{id,name,race_class,race_type,stages,terrain_archetype}>, quota?: number,
@@ -189,30 +238,7 @@ export function selectTierRaceSet({
   // D4's egen kvote-udfyldning af summit_tour/hilly_tour, rettet i første #3469-runde).
   downstreamProtectedArchetypes = null,
 } = {}) {
-  // #2251: Grand Tours (≥15 etaper) hører KUN til Division 1 (spec'ens GT-rygrad).
-  // Uden denne gate lod prestige-først-walket leftover-GT'er kaskadere ned i lavere
-  // tiers (to samtidige 21-etapers GT'er i tier 4 → binding-kollaps, tomme startfelter).
-  let eligible = allowGrandTours
-    ? catalog
-    : catalog.filter((r) => stagesOf(r) < GRAND_TOUR_MIN_STAGES);
-  // #2276: klasse-whitelist-gate (Monuments/OtherWorldTourA kaskaderede ned i tier 4 —
-  // etape-baseret GT-gaten alene fangede dem ikke, da Monuments = 1 etape).
-  if (Array.isArray(allowedClasses)) {
-    const allowed = new Set(allowedClasses);
-    eligible = eligible.filter((r) => allowed.has(r.race_class));
-  }
-  // #3328: klasse↔etapeantal-bånd — ekskludér etapeløb uden for deres klasses bånd. Singler
-  // (1 etape) er ikke etapeløb og upåvirkede; klasser uden et defineret bånd er upåvirkede.
-  if (classStageLengthBand) {
-    eligible = eligible.filter((r) => {
-      const st = stagesOf(r);
-      if (st < 2) return true;
-      const band = classStageLengthBand[r.race_class];
-      if (!band) return true;
-      const [lo, hi] = band;
-      return st >= lo && st <= hi;
-    });
-  }
+  const eligible = eligibleTierRaces({ catalog, allowGrandTours, allowedClasses, classStageLengthBand });
 
   const priorityArchetypeSet = Array.isArray(priorityArchetypes) && priorityArchetypes.length
     ? new Set(priorityArchetypes) : null;
@@ -230,21 +256,9 @@ export function selectTierRaceSet({
   const reservedRows = reserved.taken.map((r) => ({ id: r.id, name: r.name ?? null, race_class: r.race_class, stages: stagesOf(r) }));
   const reservedSingles = reservedRows.filter((r) => r.stages === 1);
   const reservedStages = reservedRows.filter((r) => r.stages >= 2);
-  // #3469 (ejer-fund 8/8, klasse-bevidst): downstreamProtectedArchetypes ekskluderer KUN
-  // resterende kandidater af en beskyttet arketype HVIS de også er i en beskyttet klasse
-  // for den arketype — se parameter-docstringen ovenfor. `null`-værdien betyder "beskyt
-  // alle klasser"; et array konverteres til et Set pr. arketype for O(1)-opslag.
-  const downstreamProtectedClassesByArchetype = downstreamProtectedArchetypes
-    ? new Map(Object.entries(downstreamProtectedArchetypes).map(([arch, classes]) => [arch, Array.isArray(classes) ? new Set(classes) : null]))
-    : null;
-  const rest = rankedAll.filter((r) => {
-    if (reserved.takenIds.has(r.id)) return false;
-    if (downstreamProtectedClassesByArchetype && downstreamProtectedClassesByArchetype.has(r.terrain_archetype)) {
-      const protectedClasses = downstreamProtectedClassesByArchetype.get(r.terrain_archetype);
-      if (protectedClasses === null || protectedClasses.has(r.race_class)) return false;
-    }
-    return true;
-  });
+  // #3469: resterende kandidater der er forbeholdt en senere division, springes over.
+  const isProtected = downstreamProtection(downstreamProtectedArchetypes);
+  const rest = rankedAll.filter((r) => !reserved.takenIds.has(r.id) && !isProtected(r));
 
   // Uden mix-target: ÉT sammenlagt grådigt walk (uændret historisk adfærd — størrelse
   // afgør rækkefølgen inden for samme prestige, uanset endagsløb/etapeløb).
@@ -314,5 +328,167 @@ export function selectTierRaceSet({
     stageGameDays: stageRaces.reduce((s, r) => s + r.stages, 0),
     totalGameDays: total, quotaHit: total === quota, shortfall: Math.max(0, quota - total),
     reservedArchetypes: reservedRows.length, unmetReservations: reserved.unmet,
+  };
+}
+
+// ── #9431: TERRÆNTRINNET (Division 2-4, fra sæson 7) ─────────────────────────────────────
+//
+// RODÅRSAGEN. Udvalget ovenfor ser kun `terrain_archetype`. Siden løbsidentiteten (#6857) og de
+// faste ruter (#8259) er det løbets TYPE og RUTE der afgør hvad der køres: et "bjergløb" kan være
+// et grusløb, og en "spurtklassiker" kan være brosten. En division kunne derfor få et udvalg hvor
+// §6b's terrænmål var umulige at nå, uanset hvordan etaperne blev trukket bagefter.
+//
+// Trinnet tæller det FAKTISKE terræn (kalderens `evaluate`, tierTerrainPlan.js) og bytter løb:
+//   1. For meget brosten + grus: først løb af en type divisionen har for mange af (ejerens tabel A),
+//      derefter det lavest rangerede endagsløb. Erstatningen har samme antal etaper.
+//   2. Højbjerg kan ikke nås: de lavest rangerede flade endagsløb byttes til ét kort bjergløb.
+//   3. SØGNING: holder et mål stadig ikke, prøves alle lovlige bytter, og det bedste tages, indtil
+//      målene holder eller intet bytte hjælper. Holder målene så stadig ikke, begynder søgningen
+//      forfra uden trin 2 og til sidst uden trin 1-2, og det bedste af de tre udvalg vinder.
+// Aldrig rørt: kvoten, klasserne, tabel A's loft, mindst ét løb pr. type, løb med fast rute og løb
+// der er forbeholdt en senere division. Holder målene ikke til sidst, returneres de som
+// `violations`, og kalderen gør dem til et hårdt brud. Trinnet skjuler intet.
+
+/** Højst så mange bytter i søgningen pr. division; et udvalg der kræver flere, er en katalogfejl. */
+export const TERRAIN_SEARCH_MAX_SWAPS = 8;
+
+/**
+ * @param {{
+ *   selection: { stageRaces: any[], oneDayRaces: any[] }, catalog: any[], seed?: number,
+ *   allowedClasses?: readonly string[]|null, classStageLengthBand?: any, priorityArchetypes?: readonly string[]|null,
+ *   downstreamProtectedArchetypes?: Record<string, string[]|null>|null,
+ *   typeLimits?: Record<string, number>|null, maxSwaps?: number,
+ *   describe: (race: any) => { dirt: number, highMountain: number, flat: boolean, fixedRoute: boolean, type: string|null, key: string },
+ *   evaluate: (races: any[]) => { violations: string[], loss: number, dirtOver: number, highMountainShort: number },
+ * }} args
+ *   catalog     de løb divisionen kan vælge imellem (cross-tier-dedup er allerede trukket fra)
+ *   typeLimits  ejerens tabel A for divisionen (TIER_IDENTITY_DISTRIBUTION[tier])
+ *   describe    ét løbs faktiske terræn; `key` er ens for løb der er ens for målene
+ *   evaluate    hele udvalgets mål; `loss` er afstanden til målene (lavere er bedre)
+ * @returns {{ stageRaces: any[], oneDayRaces: any[], swaps: Array<{ out: string[], in: string[], rule: string }>, violations: string[] }}
+ */
+export function rebalanceTierTerrain({
+  selection, catalog, seed = 1, allowedClasses = null, classStageLengthBand = null, priorityArchetypes = null,
+  downstreamProtectedArchetypes = null, typeLimits = null, maxSwaps = TERRAIN_SEARCH_MAX_SWAPS, describe, evaluate,
+}) {
+  const compare = compareCandidates(seed, priorityArchetypes?.length ? new Set(priorityArchetypes) : null);
+  const isProtected = downstreamProtection(downstreamProtectedArchetypes);
+  const ranked = eligibleTierRaces({ catalog, allowGrandTours: false, allowedClasses, classStageLengthBand }).sort(compare);
+  const byId = new Map(catalog.map((r) => [r.id, r]));
+  const start = [...selection.stageRaces, ...selection.oneDayRaces].map((r) => byId.get(r.id)).sort(compare);
+  let chosen = start;
+  /** @type {Array<{ out: string[], in: string[], rule: string }>} */
+  let swaps = [];
+  let state = evaluate(start);
+
+  const typeCount = (/** @type {any[]} */ races, /** @type {string|null} */ type) => races.filter((r) => describe(r).type === type).length;
+  const overLimit = (/** @type {any} */ r) => {
+    const type = describe(r).type;
+    return type != null && typeLimits != null && typeCount(chosen, type) > (typeLimits[type] ?? 0);
+  };
+  const removable = (/** @type {any} */ r) => {
+    const d = describe(r);
+    return !d.fixedRoute && (d.type == null || typeCount(chosen, d.type) > 1);
+  };
+  // Kandidaterne i rangorden, ét pr. terræn-nøgle: to løb med samme nøgle er ens for målene,
+  // og da er det højest rangerede det rigtige.
+  const candidates = (/** @type {any[]} */ out, /** @type {number} */ stages) => {
+    const kept = chosen.filter((r) => !out.includes(r));
+    const ids = new Set(chosen.map((r) => r.id));
+    const names = new Set(chosen.map((r) => r.name).filter((n) => n != null));
+    const seen = new Set();
+    return ranked.filter((r) => {
+      if (stagesOf(r) !== stages || ids.has(r.id) || names.has(r.name) || isProtected(r)) return false;
+      const d = describe(r);
+      if (d.type != null && typeLimits != null && typeCount(kept, d.type) >= (typeLimits[d.type] ?? 0)) return false;
+      if (seen.has(d.key)) return false;
+      seen.add(d.key);
+      return true;
+    });
+  };
+  const after = (/** @type {any[]} */ out, /** @type {any[]} */ incoming) => [...chosen.filter((r) => !out.includes(r)), ...incoming].sort(compare);
+  const better = (/** @type {any} */ a, /** @type {any} */ b) => a.violations.length - b.violations.length || a.loss - b.loss;
+  const best = (/** @type {any[]} */ out, /** @type {any[]} */ options) => {
+    let pick = null;
+    for (const r of options) {
+      const result = evaluate(after(out, [r]));
+      if (!pick || better(result, pick.result) < -1e-9) pick = { race: r, result };
+    }
+    return pick;
+  };
+  const apply = (/** @type {any[]} */ out, /** @type {any[]} */ incoming, /** @type {string} */ rule) => {
+    chosen = after(out, incoming);
+    swaps.push({ out: out.map((r) => r.name ?? r.id), in: incoming.map((r) => r.name ?? r.id), rule });
+  };
+
+  // Trin 1: for meget brosten + grus.
+  const reduceDirt = () => {
+    while (state.dirtOver > 0) {
+      const lowestFirst = [...chosen].reverse().filter((r) => describe(r).dirt > 0 && removable(r));
+      const out = lowestFirst.find(overLimit) ?? lowestFirst.find((r) => stagesOf(r) === 1);
+      if (!out) break;
+      const clean = candidates([out], stagesOf(out)).filter((r) => describe(r).dirt === 0);
+      // Et brostensendagsløb køres på fladt terræn af de samme ryttere, så en flad klassiker ligger nærmest.
+      const flat = stagesOf(out) === 1 ? clean.filter((r) => describe(r).flat) : [];
+      const options = flat.length ? flat : clean;
+      // Mangler divisionen også højbjerg, løser et bjergløb begge dele med ét bytte.
+      const mountain = state.highMountainShort > 0 ? Math.max(0, ...options.map((r) => describe(r).highMountain)) : 0;
+      const pick = best([out], mountain > 0 ? options.filter((r) => describe(r).highMountain === mountain) : options);
+      if (!pick) break;
+      apply([out], [pick.race], "brosten og grus over målet");
+      state = pick.result;
+    }
+  };
+
+  // Trin 2: højbjerg kan ikke nås. Flade endagsløb → ét kort bjergløb.
+  const addHighMountain = () => {
+    while (state.highMountainShort > 0) {
+      const flats = [...chosen].reverse().filter((r) => stagesOf(r) === 1 && describe(r).flat && removable(r));
+      let pick = null, out = [];
+      for (let stages = 2; stages <= flats.length && !pick; stages++) {
+        out = flats.slice(0, stages);
+        pick = best(out, candidates(out, stages).filter((r) => describe(r).highMountain > 0 && describe(r).dirt === 0));
+        if (pick && pick.result.highMountainShort >= state.highMountainShort) pick = null;
+      }
+      if (!pick) break;
+      apply(out, [pick.race], "højbjerg under målet");
+      state = pick.result;
+    }
+  };
+
+  // Trin 3: ét løb ud, ét løb ind med samme antal etaper. Ved lighed går det lavest rangerede løb ud.
+  const search = () => {
+    for (let n = 0; state.violations.length && n < maxSwaps; n++) {
+      let move = null;
+      const tried = new Set();
+      for (const out of [...chosen].reverse()) {
+        const key = `${stagesOf(out)}:${describe(out).key}`;
+        if (!removable(out) || tried.has(key)) continue;
+        tried.add(key);
+        const pick = best([out], candidates([out], stagesOf(out)));
+        if (pick && better(pick.result, move?.pick.result ?? state) < -1e-9) move = { out, pick };
+      }
+      if (!move) break;
+      apply([move.out], [move.pick.race], "søgning");
+      state = move.pick.result;
+    }
+  };
+
+  let winner = null;
+  for (const steps of [[reduceDirt, addHighMountain, search], [reduceDirt, search], [search]]) {
+    chosen = start;
+    swaps = [];
+    state = evaluate(start);
+    for (const step of steps) step();
+    if (!winner || better(state, winner.state) < -1e-9) winner = { chosen, swaps, state };
+    if (!winner.state.violations.length) break;
+  }
+  ({ chosen, swaps, state } = /** @type {NonNullable<typeof winner>} */ (winner));
+
+  const rows = chosen.map((r) => ({ id: r.id, name: r.name ?? null, race_class: r.race_class, stages: stagesOf(r) }));
+  return {
+    stageRaces: swaps.length ? rows.filter((r) => r.stages >= 2) : selection.stageRaces,
+    oneDayRaces: swaps.length ? rows.filter((r) => r.stages === 1) : selection.oneDayRaces,
+    swaps, violations: state.violations,
   };
 }
