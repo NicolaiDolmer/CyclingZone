@@ -3208,6 +3208,10 @@ function staleStartScenario({ riders = 7, tourRiders = [0, 1, 2, 3, 4, 5], parti
   return { state, seasonId };
 }
 
+// Fast tidspunkt (hard rule 16): 59 sekunder efter etape 1's start, som i prod 13/12.
+// Uden det læste sweepet maskinens ur, og "nær løbsstart"-reglerne flyttede sig med datoen.
+const STALE_START_NOW = new Date("2027-01-10T10:10:59Z");
+
 // Sweepets FØRSTE læsning af `races` er fra før etapen blev bogført; alle senere
 // læsninger (og batch-RPC'ens frysnings-vagt) ser sandheden.
 function withStaleFirstRaceRead(supabase, raceId) {
@@ -3230,7 +3234,7 @@ test("CYCLINGZONE-32: deltagelse i et løb sweepet tror er ustartet låser ikke 
   const { state, seasonId } = staleStartScenario();
   const before = state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort();
   const supabase = withStaleFirstRaceRead(makeSupabase(state, { enforceDayInvariant: true, batchRpc: true }), "TOUR");
-  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false });
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: STALE_START_NOW });
   assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
   assert.equal(res.inserted, 0, "intet skrives: rytterne kører etapeløbet");
   assert.deepEqual(state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort(), before, "etapeløbets felt er urørt, endagsløbet står tomt");
@@ -3250,7 +3254,7 @@ test("CYCLINGZONE-32: løbet fryser mellem læsning og skrivning — søster-enh
   const { state, seasonId } = staleStartScenario({ riders: 12, tourRiders: [6, 7, 8, 9, 10, 11], participation: false });
   const tourBefore = state.race_entries.filter((e) => e.race_id === "TOUR").map((e) => e.rider_id).sort();
   const supabase = withStaleFirstRaceRead(makeSupabase(state, { enforceDayInvariant: true, batchRpc: true }), "TOUR");
-  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false });
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: STALE_START_NOW });
   assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
   assert.equal(res.replanned_units, 1, "enheden tælles som planlagt om, så det kan ses i loggen");
   const inRace = (id) => state.race_entries.filter((e) => e.race_id === id).map((e) => e.rider_id).sort();
