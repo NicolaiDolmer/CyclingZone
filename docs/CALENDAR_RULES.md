@@ -993,7 +993,7 @@ Tabellen er låst af `tierCalendarGuarantees.test.js` og forsyningen af `catalog
 2. **For lidt højbjerg:** de lavest rangerede flade endagsløb erstattes af ét kort bjergløb med samme antal løbsdage.
 3. **Søgning:** er der stadig et brud, prøves bytter én mod én med samme etapeantal, højst `TERRAIN_SEARCH_MAX_SWAPS`.
 
-**Det holder altid:** kvoten, klasserne, tabel A, mindst ét løb af hver type, divisionens reserverede løb længere nede i rækken, og alle faste ruter. Division 1 er ikke med, fordi ungdommens mini-udgaver hænger på dens løb.
+**Det holder altid:** kvoten, klasserne, tabel A, mindst ét løb af hver type, divisionens reserverede løb længere nede i rækken, og alle faste ruter. Division 1 er ikke med, fordi ungdommens mini-udgaver hænger på dens løb. Med et andet frø end det faste kan Division 1 derfor få for meget brosten, og så stopper porten kalenderen.
 
 **Kan målene ikke nås,** bliver det et kalender-brud uden override, og der skrives intet. Hvert bytte står i tørkørslens log.
 
