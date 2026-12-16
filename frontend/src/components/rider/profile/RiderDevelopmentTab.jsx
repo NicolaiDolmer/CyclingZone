@@ -409,7 +409,7 @@ function TrainingHistoryPending({ state, onRetry, lines = 1, t }) {
     );
   }
   return (
-    <div role="status" aria-label={t("profile.training.loading")} className="min-w-[140px] flex-1">
+    <div role="status" aria-label={t("profile.training.loading")} className={lines > 1 ? "w-full" : "w-[180px]"}>
       <SkeletonLines lines={lines} />
     </div>
   );
