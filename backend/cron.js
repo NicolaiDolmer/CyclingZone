@@ -1144,7 +1144,7 @@ async function runRaceEntryGeneratorSweepCron() {
   const result = await runRaceEntryGeneratorSweep({ supabase });
   if (result.ran) {
     console.log(
-      `🏁 Entry-generator sweep: sæson ${result.seasonId} — ${result.races} løb, ${result.teams} hold, ${result.generated} ønskede entries (${result.inserted ?? 0} indsat, ${result.removed ?? 0} fjernet, ${result.role_updated ?? 0} rolle-opdateret), ${result.skipped} sprunget over`
+      `🏁 Entry-generator sweep: sæson ${result.seasonId} — ${result.races} løb, ${result.teams} hold, ${result.generated} ønskede entries (${result.inserted ?? 0} indsat, ${result.removed ?? 0} fjernet, ${result.role_updated ?? 0} rolle-opdateret), ${result.skipped} sprunget over, ${result.replanned_units ?? 0} planlagt om`
     );
   }
   // #2375-hotfix: generatoren isolerer nu fejl pr. (race,team)-enhed i stedet for at
