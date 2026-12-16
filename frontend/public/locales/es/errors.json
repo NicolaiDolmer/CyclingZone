@@ -42,6 +42,7 @@
     "selection_rider_leaving": "La liberación de este ciclista está solicitada. No puede ser seleccionado para carreras posteriores a su vuelta por etapas actual.",
     "invalid_start_price": "Precio de salida no válido",
     "invalid_offer_amount": "Importe no válido",
+    "amount_too_large": "El importe es demasiado alto. El máximo es {max} CZ$",
     "invalid_loan_amount": "Importe no válido",
     "start_price_own_range": "El precio de salida debe estar entre 0 y el Valor del ciclista ({value} CZ$)",
     "start_price_min_value": "El precio de salida debe igualar al menos el Valor del ciclista ({value} CZ$)",

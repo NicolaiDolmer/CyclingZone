@@ -18,15 +18,26 @@
  */
 
 /**
+ * Hoejeste beloeb et felt accepterer (#9409). Beloebskolonnerne i databasen er
+ * 32-bit heltal, og serveren afviser alt over denne graense med
+ * errors:api.amount_too_large. Skal matche MAX_MONEY_AMOUNT i
+ * backend/lib/moneyAmount.js (laast af backend/lib/moneyAmount.test.js).
+ */
+export const MAX_AMOUNT = 2_000_000_000;
+
+/**
  * @param {string|number|null|undefined} raw
- * @returns {{ valid: boolean, value: number|null }}
+ * @returns {{ valid: boolean, value: number|null, reason?: "too_large" }}
+ *   reason er sat, naar tallet er et gyldigt heltal, men over MAX_AMOUNT.
  */
 export function parseAmountInput(raw, { allowNegative = false } = {}) {
   if (raw === null || raw === undefined) return { valid: false, value: null };
   if (typeof raw === "number") {
-    return Number.isFinite(raw) && Number.isInteger(raw) && (allowNegative || raw >= 0)
-      ? { valid: true, value: raw }
-      : { valid: false, value: null };
+    if (!(Number.isFinite(raw) && Number.isInteger(raw) && (allowNegative || raw >= 0))) {
+      return { valid: false, value: null };
+    }
+    if (Math.abs(raw) > MAX_AMOUNT) return { valid: false, value: null, reason: "too_large" };
+    return { valid: true, value: raw };
   }
 
   let trimmed = String(raw).trim();
@@ -91,8 +102,28 @@ export function parseAmountInput(raw, { allowNegative = false } = {}) {
 
   if (!/^\d+$/.test(digitsOnly)) return { valid: false, value: null };
   const value = parseInt(digitsOnly, 10);
-  if (!Number.isSafeInteger(value)) return { valid: false, value: null };
+  if (!Number.isSafeInteger(value) || value > MAX_AMOUNT) return { valid: false, value: null, reason: "too_large" };
   return { valid: true, value: negative ? -value : value };
+}
+
+/**
+ * Skal feltets tekst erstattes af den værdi, forælderen sender ned (#9409)?
+ *
+ * Mange kald-steder gemmer `v ?? 0`. Når spilleren taster noget ugyldigt
+ * (bogstaver, eller et beløb over MAX_AMOUNT), får forælderen null og sender 0
+ * tilbage. Før blev det opfattet som en ændring udefra, så feltet blev
+ * overskrevet med "0", og fejlteksten forsvandt. Et ekko af en ugyldig
+ * indtastning (null, "" eller 0) må derfor ikke røre teksten. En rigtig værdi
+ * udefra, eller en nulstilling mens teksten er gyldig, slår stadig igennem.
+ *
+ * @param {{ value: unknown, lastExternalValue: unknown, userTextInvalid: boolean }} state
+ * @returns {boolean}
+ */
+export function shouldAdoptExternalValue({ value, lastExternalValue, userTextInvalid }) {
+  if (value === lastExternalValue) return false;
+  const isFallback = value == null || value === "" || value === 0;
+  if (userTextInvalid && isFallback) return false;
+  return true;
 }
 
 /**
@@ -125,7 +156,7 @@ export function parseDecimalInput(raw) {
  *
  * @param {string} raw
  * @param {"percent"|"amount"|"set"} mode
- * @returns {{ valid: boolean, value: number|null }}
+ * @returns {{ valid: boolean, value: number|null, reason?: "too_large" }}
  */
 export function parseAdjustmentValue(raw, mode) {
   if (mode === "percent") return parseDecimalInput(raw);

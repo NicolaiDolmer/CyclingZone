@@ -669,8 +669,11 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   };
   // Simple | All sessions huskes pr. spiller (ejer 19/11); lukket som standard.
   const [allSessions, setAllSessionsState] = useState<boolean>(() => readStoredFlag(typeof window === "undefined" ? null : window.localStorage, ALL_SESSIONS_STORAGE_KEY));
+  // #9195: i "alle pas" er hver rytter aaben som standard, saa her huskes de lukkede. Valget af visning aabner alle igen.
+  const [closed, setClosed] = useState<Set<string>>(() => new Set());
   const setAllSessions = (on: boolean) => {
     setAllSessionsState(on);
+    setClosed(new Set());
     writeStoredFlag(typeof window === "undefined" ? null : window.localStorage, ALL_SESSIONS_STORAGE_KEY, on);
   };
 
@@ -845,8 +848,8 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     for (const call of calls) ok = (await r5.onBulk(call.choice, call.ids)) && ok;
     if (ok) setSelected(new Set(skipped));
   };
-  const toggle = (id: string) => setOpen((o) => toggleOne(o, id));
-  const isOpen = (id: string) => allSessions || open.has(id);
+  const toggle = (id: string) => (allSessions ? setClosed : setOpen)((ids) => toggleOne(ids, id));
+  const isOpen = (id: string) => (allSessions ? !closed.has(id) : open.has(id));
   const locked = r5.trainedToday;
 
   // Only render the visible layout, so its first training control gets the tour anchor.

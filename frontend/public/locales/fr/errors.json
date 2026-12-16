@@ -42,6 +42,7 @@
     "selection_rider_leaving": "La libération de ce coureur est demandée. Il ne peut pas être sélectionné pour des courses après sa course par étapes en cours.",
     "invalid_start_price": "Prix de départ invalide",
     "invalid_offer_amount": "Montant invalide",
+    "amount_too_large": "Le montant est trop élevé. Le maximum est de {max} CZ$",
     "invalid_loan_amount": "Montant invalide",
     "start_price_own_range": "Le prix de départ doit être compris entre 0 et la valeur du coureur ({value} CZ$)",
     "start_price_min_value": "Le prix de départ doit au moins égaler la valeur du coureur ({value} CZ$)",

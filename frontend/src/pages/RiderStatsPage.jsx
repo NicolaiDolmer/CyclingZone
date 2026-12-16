@@ -1,6 +1,7 @@
 import { retirementBannerSeason } from "../lib/retirementNotice.ts";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
@@ -137,6 +138,7 @@ function SwapOfferButton({ rider, myTeamId }) {
   const [myRiders, setMyRiders] = useState([]);
   const [offeredId, setOfferedId] = useState("");
   const [cash, setCash]         = useState(0);
+  const [cashValid, setCashValid] = useState(true); // #9409: falsk mens kontantfeltet er ugyldigt
   const [loading, setLoading]   = useState(false);
   const [result, setResult]     = useState(null);
 
@@ -153,9 +155,12 @@ function SwapOfferButton({ rider, myTeamId }) {
     loadMyRiders();
     setShow(!show);
   }
+  // #9409: feltet tegnes forfra, hver gang panelet åbnes, og viser da det gemte
+  // (gyldige) beløb. Flaget skal følge med, ellers er Send spærret uden grund.
+  useEffect(() => { setCashValid(true); }, [show]);
 
   async function sendSwap() {
-    if (!offeredId) return;
+    if (!offeredId || !cashValid) return; // #9409: aldrig 0 kontant i stedet for et ugyldigt beløb
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -206,12 +211,12 @@ function SwapOfferButton({ rider, myTeamId }) {
           </select>
           <div className="flex items-center gap-2">
             <label className="text-cz-3 text-xs shrink-0">{t("swapOffer.cashLabel")}</label>
-            <AmountInput value={cash} onValueChange={v => setCash(v ?? 0)}
+            <AmountInput value={cash} onValueChange={(v, meta) => { setCash(v ?? 0); setCashValid(meta.isValid); }}
               wrapperClassName="flex-1"
               className="w-full min-h-[44px] bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base sm:text-sm focus:outline-hidden focus:border-cz-accent" />
           </div>
           <p className="text-cz-3 text-xs">{t("swapOffer.cashHint")}</p>
-          <button onClick={sendSwap} disabled={loading || !offeredId}
+          <button onClick={sendSwap} disabled={loading || !offeredId || !cashValid}
             className={buttonClass({ variant: "primary", fullWidth: true })}>
             {loading ? t("swapOffer.sending") : t("swapOffer.submit")}
           </button>
@@ -667,7 +672,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
     minBid, myProxy,
     bidAmount, setBidAmount, bidStatus, errorText, warningText,
     proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
-    proxyStatus, proxyErrorText, bidBlock, proxyBlock,
+    proxyStatus, proxyErrorText, bidBlock, proxyBlock, bidFieldMessageId, proxyFieldMessageId, resetBidText, resetProxyText,
     handleBid, handleSaveProxy, handleRemoveProxy,
   } = useAuctionBidding({
     auction, myBalance, reservedBalance, myTeamId, onBid, onSetProxy, onRemoveProxy, requestBidConfirm,
@@ -718,7 +723,9 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <AmountInput
               value={bidAmount}
-              onValueChange={v => setBidAmount(v ?? 0)}
+              onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
+              feedbackId={bidFieldMessageId}
+              onTextDiscarded={resetBidText}
               aria-label={t("auctionPanel.bidInputAria")}
               wrapperClassName="min-w-0"
               className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base focus:outline-hidden focus:border-cz-accent"
@@ -782,7 +789,9 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
                 <div className="flex items-start gap-2">
                   <AmountInput
                     value={proxyInput}
-                    onValueChange={v => setProxyInput(v ?? 0)}
+                    onValueChange={(v, meta) => setProxyInput(v ?? 0, meta)}
+                    feedbackId={proxyFieldMessageId}
+                    onTextDiscarded={resetProxyText}
                     placeholder={t("auctionPanel.proxy.inputPlaceholder")}
                     aria-label={t("auctionPanel.proxy.inputAria")}
                     wrapperClassName="min-w-0 w-32"
@@ -855,6 +864,7 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
   // Egne ryttere: pris må være mellem 0 og Værdi (ikke over). AI/fri rytter: Værdi er gulvet.
   // price === null (ugyldigt/ikke-parsbart format, #3495) tælles altid som fejl
   // — ellers ville et ugyldigt tal ikke coerce til noget der fejler tjekket.
+  const priceField = useAmountFieldMessage();
   const priceError      = price == null || (isOwnRider ? (price > riderValue || price < 0) : (price < riderValue));
 
   // #3628: try/finally om onStart. Uden det kørte setLoading(false) aldrig når
@@ -942,7 +952,8 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
           <div className="flex flex-col sm:flex-row sm:items-start gap-2">
             <AmountInput
               value={price}
-              onValueChange={v => setPrice(v)}
+              onValueChange={(v, meta) => { setPrice(v); priceField.track(meta); }}
+              onTextDiscarded={priceField.reset}
               data-testid="auction-start-price-input"
               wrapperClassName="min-w-0 flex-1"
               className={`w-full min-h-[44px] bg-cz-subtle border rounded-cz px-3 py-2 text-cz-1 text-base sm:text-sm font-mono focus:outline-hidden
@@ -957,7 +968,8 @@ function AuctionButton({ rider, auctionLabel, onStart, ddActive, isOwnRider }) {
               {loading ? t("auctionStart.buttons.loading") : flash ? t("auctionStart.buttons.startFlash") : t("auctionStart.buttons.start")}
             </button>
           </div>
-          {priceError && (
+          {/* Er teksten ugyldig, viser feltet selv beskeden (#9409: kun én besked). */}
+          {priceError && !priceField.invalid && (
             <p className="text-cz-danger text-xs mt-1.5">
               {t(isOwnRider ? "auctionStart.priceErrorOwn" : "auctionStart.priceError", { amount: formatNumber(riderValue) })}
             </p>

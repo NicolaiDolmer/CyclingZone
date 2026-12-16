@@ -829,7 +829,7 @@
   },
   "src/components/race/CompletedRacesExplorer.jsx": {
     "TS18046": 1,
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2739": 2
   },
   "src/components/race/FinalKilometrePlayback.jsx": {
