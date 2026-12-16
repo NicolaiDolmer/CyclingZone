@@ -882,7 +882,7 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
             wrapperClassName="min-w-0 flex-1"
             className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" className="flex-1 sm:flex-none"
+            <Button variant="primary" size="sm" className="flex-1 sm:flex-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               onClick={priceBlock.guard(savePrice)} loading={busy}
               disabled={busy} {...priceBlock.blockedProps}>
               {t("transferCard.savePrice")}
@@ -992,7 +992,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
           placeholder={t("transferCard.messagePlaceholder")}
           aria-label={t("transferCard.messagePlaceholder")}
           className="min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 text-sm focus:outline-hidden focus:border-cz-accent" />
-        <Button variant="primary" className="w-full"
+        <Button variant="primary" className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           data-testid="market-offer-send"
           onClick={offerBlock.guard(() => setConfirmOpen(true))}
           loading={loading} disabled={loading} {...offerBlock.blockedProps}>
@@ -1027,7 +1027,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
           aria-label={t("offerCard.form.newOfferLabel")}
           wrapperClassName="min-w-0 flex-1"
           className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
-        <Button variant="primary" size="sm"
+        <Button variant="primary" size="sm" className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           onClick={offerBlock.guard(() => setConfirmOpen(true))}
           loading={loading} disabled={loading} {...offerBlock.blockedProps}>
           {t("transferCard.send")}

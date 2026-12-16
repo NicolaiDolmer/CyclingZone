@@ -455,6 +455,8 @@ test("markedet: tilbudsform og ret listepris viser kun én besked ved et ugyldig
   await expect(sheet.getByText("Angiv et tilbud over 0 CZ$")).toHaveCount(0);
   await expect(sheet.getByRole("status")).toHaveCount(0);
   await expectBlockedWithDescription(offerSend, TOO_LARGE_TEXT);
+  // Spærret knap er nedtonet, som i auktionsbuddet.
+  await expect(offerSend).toHaveCSS("opacity", "0.5");
   // En anden årsag (0 CZ$) beholder sin note.
   await offerInput.fill("0");
   await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(0);
@@ -473,6 +475,7 @@ test("markedet: tilbudsform og ret listepris viser kun én besked ved et ugyldig
   await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
   await expect(sheet.getByText("Angiv et helt tal over 0 CZ$")).toHaveCount(0);
   await expectBlockedWithDescription(save, TOO_LARGE_TEXT);
+  await expect(save).toHaveCSS("opacity", "0.5");
   await priceInput.fill("0");
   await expectBlockedWithDescription(save, /Angiv et helt tal over 0 CZ\$/);
 });
