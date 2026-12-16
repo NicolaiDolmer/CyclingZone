@@ -22,6 +22,10 @@ import { racesForPool } from "./racesByPool.js";
 import { raceHasReportableResults } from "./raceResultVisibility.js";
 import { sortRacesByDateDesc } from "./raceCalendarSort.js";
 
+export type PoolId = number | string | null | undefined;
+
+export type RaceResultsField = { results?: Array<{ count?: number; id?: unknown }> | null };
+
 // Spejler raceHasReportableResults → deriveRaceStatus: "completed" eller et
 // etapeløb med status 'scheduled' og mindst én kørt etape (live eller færdig).
 // stages_completed NULL tæller som 0 i deriveRaceStatus; `gt.0` er falsk for NULL.
@@ -38,10 +42,8 @@ export const LEGACY_COMPLETED_RACES_SELECT =
 /**
  * Pulje-id som heltal, eller null hvis det ikke kan bruges i et serverfilter.
  * races.league_division_id er integer i databasen.
- * @param {number|string|null|undefined} myPoolId
- * @returns {number|null}
  */
-export function poolIdForFilter(myPoolId) {
+export function poolIdForFilter(myPoolId: PoolId): number | null {
   if (myPoolId == null || myPoolId === "") return null;
   const n = Number(myPoolId);
   return Number.isSafeInteger(n) ? n : null;
@@ -51,10 +53,9 @@ export function poolIdForFilter(myPoolId) {
  * PostgREST-`or`-filter for listen: løb med resultater at vise, og hvis spilleren
  * har en pulje, kun puljens løb + fælles løb (league_division_id NULL).
  * Ingen pulje → intet puljefilter (racesForPool viser da alt).
- * @param {number|string|null|undefined} myPoolId
- * @returns {string} værdi til supabase-js `.or(...)`
+ * Returnerer værdien til supabase-js `.or(...)`.
  */
-export function completedRacesOrFilter(myPoolId) {
+export function completedRacesOrFilter(myPoolId: PoolId): string {
   const poolId = poolIdForFilter(myPoolId);
   if (poolId == null) return REPORTABLE_RACES_FILTER;
   return `and(or(league_division_id.is.null,league_division_id.eq.${poolId}),or(${REPORTABLE_RACES_FILTER}))`;
@@ -63,10 +64,8 @@ export function completedRacesOrFilter(myPoolId) {
 /**
  * Antal importerede resultatrækker for et løb. Læser både den nye form
  * (`[{ count: N }]`) og den gamle (`[{ id }, ...]`, nødudgangen).
- * @param {{ results?: Array<{ count?: number, id?: unknown }> | null }} race
- * @returns {number}
  */
-export function raceResultCount(race) {
+export function raceResultCount(race: RaceResultsField | null | undefined): number {
   const results = race?.results;
   if (!Array.isArray(results) || results.length === 0) return 0;
   const first = results[0];
@@ -79,11 +78,7 @@ export function raceResultCount(race) {
 /**
  * Løbene listen viser, i visningsrækkefølge. Samme kæde som komponenten:
  * pulje → har resultater → nyeste først.
- * @template T
- * @param {T[]} races
- * @param {number|string|null|undefined} myPoolId
- * @returns {T[]}
  */
-export function selectCompletedRaces(races, myPoolId) {
-  return sortRacesByDateDesc(racesForPool(races, myPoolId).filter(raceHasReportableResults));
+export function selectCompletedRaces<T extends object>(races: T[], myPoolId: PoolId): T[] {
+  return sortRacesByDateDesc(racesForPool(races, myPoolId).filter(raceHasReportableResults)) as T[];
 }

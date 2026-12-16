@@ -16,7 +16,7 @@ import {
   completedRacesOrFilter,
   raceResultCount,
   selectCompletedRaces,
-} from "../../lib/completedRacesQuery.js";
+} from "../../lib/completedRacesQuery.ts";
 import { computeExpectedRacePrize, formatExpectedPrize } from "../../lib/expectedPrizeCalculator";
 import { isSeniorSquad } from "../../lib/seniorScope.ts";
 import { hasRouteData } from "../../lib/stageRouteProfile.js";
@@ -103,7 +103,15 @@ export default function CompletedRacesExplorer() {
 
     // #9395: puljen hentes først, så løbslisten kan filtreres i databasen i
     // stedet for at hente hele kataloget med alle resultat-id'er (5,6 s i snit).
-    const racePointsPromise = supabase.from("race_points").select("race_class, result_type, rank, points");
+    // race_points har ~900 rækker, lige under PostgREST's loft på 1000: hentes
+    // sidevis, så en ny løbsklasse ikke stille skærer præmietabellen af.
+    const racePointsPromise = fetchAllRows(() => supabase.from("race_points")
+      .select("race_class, result_type, rank, points")
+      .order("race_class").order("result_type").order("rank"))
+      .catch((error) => {
+        console.warn("Race points fetch failed:", error.message);
+        return [];
+      });
     const myTeamRes = await supabase.from("teams").select("league_division_id").eq("user_id", user.id).maybeSingle();
     const poolId = myTeamRes.data?.league_division_id ?? null;
 
@@ -127,10 +135,10 @@ export default function CompletedRacesExplorer() {
         console.warn("Completed races fetch failed:", error.message);
         return [];
       });
-    const racePointsRes = await racePointsPromise;
+    const racePointsRows = await racePointsPromise;
 
     setRaces(allRaces);
-    setRacePoints(racePointsRes.data || []);
+    setRacePoints(racePointsRows);
     setMyPoolId(poolId);
     setLoading(false);
   }

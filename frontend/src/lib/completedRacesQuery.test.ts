@@ -8,7 +8,8 @@ import {
   poolIdForFilter,
   raceResultCount,
   selectCompletedRaces,
-} from "./completedRacesQuery.js";
+  type PoolId,
+} from "./completedRacesQuery.ts";
 import { racesForPool } from "./racesByPool.js";
 import { raceHasReportableResults } from "./raceResultVisibility.js";
 import { sortRacesByDateDesc } from "./raceCalendarSort.js";
@@ -19,8 +20,8 @@ import { sortRacesByDateDesc } from "./raceCalendarSort.js";
 
 // --- Mini-evaluator for den del af PostgREST's filtergrammatik vi bruger ------
 // Understøtter: and(...), or(...), <kol>.eq.<v>, <kol>.gt.<n>, <kol>.is.null.
-function splitTopLevel(s) {
-  const parts = [];
+function splitTopLevel(s: string): string[] {
+  const parts: string[] = [];
   let depth = 0;
   let cur = "";
   for (const ch of s) {
@@ -33,10 +34,12 @@ function splitTopLevel(s) {
   return parts;
 }
 
-function evalCondition(expr, row) {
+type Row = Record<string, unknown>;
+
+function evalCondition(expr: string, row: Row): boolean {
   const logic = expr.match(/^(and|or)\((.*)\)$/);
   if (logic) {
-    const children = splitTopLevel(logic[2]).map((c) => evalCondition(c, row));
+    const children: boolean[] = splitTopLevel(logic[2]).map((c): boolean => evalCondition(c, row));
     return logic[1] === "and" ? children.every(Boolean) : children.some(Boolean);
   }
   const [col, op, ...rest] = expr.split(".");
@@ -51,12 +54,22 @@ function evalCondition(expr, row) {
 }
 
 // supabase-js `.or(x)` sender `or=(x)`.
-function serverFilter(rows, orFilter) {
+function serverFilter<T extends Row>(rows: T[], orFilter: string): T[] {
   return rows.filter((row) => evalCondition(`or(${orFilter})`, row));
 }
 
 // --- Testdata: alle kombinationer der betyder noget -------------------------
-function race(id, overrides = {}) {
+type TestRace = {
+  id: number;
+  name: string;
+  status?: string | null;
+  stages?: number | null;
+  stages_completed?: number | null;
+  league_division_id?: number | null;
+  [key: string]: unknown;
+};
+
+function race(id: number, overrides: Row = {}): TestRace {
   return {
     id,
     name: `Race ${id}`,
@@ -69,7 +82,7 @@ function race(id, overrides = {}) {
     season: { number: 2 },
     results: [{ count: 10 }],
     ...overrides,
-  };
+  } as TestRace;
 }
 
 const CATALOGUE = [
@@ -88,11 +101,11 @@ const CATALOGUE = [
 ];
 
 // DB-rækkefølgen er (name, id) både før og efter.
-const byNameThenId = (a, b) => a.name.localeCompare(b.name) || a.id - b.id;
+const byNameThenId = (a: TestRace, b: TestRace) => a.name.localeCompare(b.name) || a.id - b.id;
 const DB_ORDER = [...CATALOGUE].sort(byNameThenId);
 
-function oldPipeline(rows, myPoolId) {
-  return sortRacesByDateDesc(racesForPool(rows, myPoolId).filter(raceHasReportableResults));
+function oldPipeline(rows: TestRace[], myPoolId: PoolId): TestRace[] {
+  return sortRacesByDateDesc(racesForPool(rows, myPoolId).filter(raceHasReportableResults)) as TestRace[];
 }
 
 for (const myPoolId of [1, 2, "1", null, undefined, 99]) {
@@ -104,7 +117,7 @@ for (const myPoolId of [1, 2, "1", null, undefined, 99]) {
   });
 
   test(`#9395: serverfilteret vælger præcis klientfilterets løb (pulje ${String(myPoolId)})`, () => {
-    const client = racesForPool(DB_ORDER, myPoolId).filter(raceHasReportableResults).map((r) => r.id);
+    const client = (racesForPool(DB_ORDER, myPoolId) as TestRace[]).filter(raceHasReportableResults).map((r) => r.id);
     const server = serverFilter(DB_ORDER, completedRacesOrFilter(myPoolId)).map((r) => r.id);
     assert.deepEqual(server, client);
   });
@@ -155,7 +168,7 @@ test("#9395: forespørgslen henter tælling, ikke resultat-id'er", () => {
 test("#9395: supabase-js sender filteret som én or-parameter med (name, id)-orden", () => {
   const client = createClient("http://localhost:54321", "test-key", { auth: { persistSession: false } });
   const query = client.from("races").select(COMPLETED_RACES_SELECT).or(completedRacesOrFilter(4)).order("name").order("id");
-  const url = new URL(query.url.toString());
+  const url = new URL((query as unknown as { url: URL }).url.toString());
   assert.equal(url.searchParams.getAll("or").length, 1);
   assert.equal(
     url.searchParams.get("or"),
