@@ -1,5 +1,6 @@
 import { next, rewrite } from "@vercel/functions";
 import { authStorageKey, hasAuthCookie, landingGuardScript } from "./src/lib/authLanding.ts";
+import { playAppGuardScript } from "./src/pwa/playApp.ts"; // #6584
 
 const MARKETING_HOST = "cycling-zone-marketing.vercel.app";
 const UPSTREAM_TIMEOUT_MS = 2000;
@@ -73,7 +74,7 @@ export default async function middleware(request: Request) {
     });
     if (!response.ok) return fallback();
     const html = await response.text();
-    const guard = `<script>${landingGuardScript(key)}</script>`;
+    const guard = `<script>${landingGuardScript(key)}</script><script>${playAppGuardScript()}</script>`;
     // If markup changes upstream, use the guarded local prerender instead.
     if (!/<head(?:\s[^>]*)?>/i.test(html)) return fallback();
     const headers = new Headers(response.headers);

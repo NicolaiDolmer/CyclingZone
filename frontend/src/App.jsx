@@ -15,7 +15,9 @@ import ReleaseUpdateBanner from "./components/ReleaseUpdateBanner.jsx";
 // så komponenten SKAL være synkront tilgængelig ved klientens første render —
 // en lazy-suspense-fallback ville ellers give et hydration-mismatch.
 import LandingPage from "./pages/LandingPage.jsx";
-import { PrerenderHydrationMarker } from "./lib/prerenderHydration.ts";
+import { PrerenderHydrationMarker, whenPrerenderHydrated } from "./lib/prerenderHydration.ts";
+import PurchaseRoute from "./components/pro/PurchaseRoute.tsx"; // #6584
+import { endPlayAppPrepaint } from "./pwa/playApp.ts"; // #6584
 import { logSessionStart } from "./lib/logEvent";
 import { setSentryUser, clearSentryUser, AnalyticsBoundary } from "./lib/sentry.jsx";
 import { sharedRequestCache } from "./lib/sharedRequestCache.js";
@@ -301,6 +303,8 @@ export default function App({ initialSession = undefined }) {
     setMounted(true);
   }, []);
 
+  useEffect(() => whenPrerenderHydrated(endPlayAppPrepaint), []); // #6584
+
   // Unknown auth never renders marketing or the login form.
   return (
     // Routeren leveres af entry'et (BrowserRouter i main.jsx, StaticRouter i
@@ -330,9 +334,9 @@ export default function App({ initialSession = undefined }) {
           <Route path="/reset-password" element={<ResetPasswordPage session={session} />} />
           <Route path="/privatlivspolitik" element={<PrivacyPolicyPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage forceLang="en" />} />
-          <Route path="/handelsbetingelser" element={<TermsPage />} />
-          <Route path="/terms" element={<TermsPageEn />} />
-          <Route path="/founder-supporter" element={<I18nReadyGate ns="founder"><FounderSupporterPage /></I18nReadyGate>} />
+          <Route path="/handelsbetingelser" element={<PurchaseRoute><TermsPage /></PurchaseRoute>} />
+          <Route path="/terms" element={<PurchaseRoute><TermsPageEn /></PurchaseRoute>} />
+          <Route path="/founder-supporter" element={<PurchaseRoute><I18nReadyGate ns="founder"><FounderSupporterPage /></I18nReadyGate></PurchaseRoute>} />
           <Route path="/ui" element={<KitchenSinkPage />} />
           <Route path="/ui/season-experience" element={<I18nReadyGate ns={["seasonEnd", "dashboard", "training"]}><SeasonExperiencePreviewPage /></I18nReadyGate>} />
           {/* #4557 — draft-only mockup-preview, DEV-only (se App.jsx's import
@@ -387,8 +391,8 @@ export default function App({ initialSession = undefined }) {
             <Route path="forum/:postId" element={<I18nReadyGate ns="forum"><ForumPostPage /></I18nReadyGate>} />
             <Route path="compare" element={<RiderComparePage />} />
             <Route path="profile" element={<I18nReadyGate ns="profile"><ProfilePage /></I18nReadyGate>} />
-            <Route path="pro" element={<I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate>} />
-            <Route path="pro/success" element={<I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate>} />
+            <Route path="pro" element={<PurchaseRoute><I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate></PurchaseRoute>} />
+            <Route path="pro/success" element={<PurchaseRoute><I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate></PurchaseRoute>} />
             {/* #3104 etape C: Min Aktivitet (<245 sessions/30 dage) er en fane i
                 Indbakken (6.152) nu — markeds-handlingscentret bor hvor spillerne
                 allerede kigger efter "hvad kræver min opmærksomhed". */}

@@ -5,6 +5,8 @@ import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import { documentLang } from "../i18n/languages.js";
 import { buildHelpNumbers, interpolateHelp } from "../lib/helpNumbers.js";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { HELP_PRO_BLOCKS, HELP_PRO_FAQS, withoutProMentions } from "../lib/pro/hiddenInPlayApp.ts"; // #6584
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { isHelpBlockFlagVisible, isHelpBlockVisible, isHelpFaqVisible, isHelpSectionVisible } from "./helpFlagGates.js";
 import {
   PageHeader,
@@ -768,6 +770,7 @@ function buildSections(t, vars, flags) {
       content: def.blocks
         .filter((block) => isHelpBlockVisible(def.key, block.id, flags))
         .filter((block) => isHelpBlockFlagVisible(block.flag, flags))
+        .filter((block) => !(isPlayApp() && HELP_PRO_BLOCKS.includes(block.id))) // #6584
         .map((block) => {
           const blockBase = `${base}.${block.id}`;
           const title = t(`${blockBase}.title`, vars);
@@ -807,7 +810,8 @@ function buildSections(t, vars, flags) {
               disclaimer: t(`${blockBase}.disclaimer`, vars),
             };
           }
-          return { title, text: t(`${blockBase}.text`, vars) };
+          const text = t(`${blockBase}.text`, vars);
+          return { title, text: isPlayApp() ? withoutProMentions(text) : text }; // #6584
         }),
     };
   });
@@ -815,7 +819,7 @@ function buildSections(t, vars, flags) {
 
 function buildFaq(t, vars, flags) {
   // #4849: flag-gatede FAQ'er filtreres FOER de oversaettes, som blokkene.
-  return FAQ_KEYS.filter((id) => isHelpFaqVisible(id, flags)).map((id) => ({
+  return FAQ_KEYS.filter((id) => isHelpFaqVisible(id, flags) && !(isPlayApp() && HELP_PRO_FAQS.includes(id))).map((id) => ({
     id,
     q: t(`faq.${id}.q`, vars),
     a: t(`faq.${id}.a`, vars),

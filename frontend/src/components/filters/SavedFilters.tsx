@@ -23,6 +23,7 @@ import { XIcon, BookmarkIcon, CloudIcon, LockIcon, PlusIcon } from "../ui/icons/
 import { useSubscription } from "../../lib/useSubscription.js";
 import { useMyTeamId } from "../../hooks/useMyTeamId.js";
 import { hasProFeatureAccess, proBenefitPath } from "../../lib/pro/proAccess.ts";
+import { isPlayApp } from "../../pwa/playApp.ts";
 import { savedFilterNameError, MAX_SAVED_FILTERS } from "../../lib/savedRiderFilters.js";
 import { compactFilters, useSavedFilters, type FilterValues, type SaveOutcome } from "../../lib/savedFilters.ts";
 
@@ -87,6 +88,9 @@ export default function SavedFilters({ filters, onApply, defaults = null, userId
 
   // Holdet er ikke kendt endnu, eller abonnementet indlæses: vis intet.
   if (!teamId || subLoading) return null;
+
+  // #6584: i Play-appen ser en spiller uden (bekræftet) Pro intet om Pro.
+  if (!pro && isPlayApp()) return null;
 
   if (subError) {
     return (

@@ -5,6 +5,8 @@ import { useLanguage } from "../lib/language.jsx";
 // for hardcodet her (samme rækkefølge som før: en, da).
 import { PUBLIC_LANGS, documentLang } from "../i18n/languages.js"; // #6802: landing viser aldrig beta-sprog
 import { useDocumentHead, useJsonLd } from "../hooks/useDocumentHead.js";
+import { PURCHASE_PATHS } from "../pwa/playApp.ts"; // #6584
+import { usePlayApp } from "../pwa/usePlayApp.ts"; // #6584
 import { Wordmark } from "../components/Brand.jsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import RaceSignature from "../components/landing/RaceSignature.jsx";
@@ -107,6 +109,9 @@ function FaqItem({ q, a, defaultOpen }) {
 export default function LandingPage() {
   const { t, i18n } = useTranslation("landing");
   const lang = i18n.language?.startsWith("da") ? "da" : "en";
+  // #6584: Play-appen viser hverken Founder eller handelsbetingelser i bunden.
+  const playApp = usePlayApp();
+  const exploreLinks = playApp ? EXPLORE_LINKS.filter((link) => !PURCHASE_PATHS.includes(link.en)) : EXPLORE_LINKS;
 
   // Klient-side SEO (#1404/#1301): per-route titel + meta description + canonical
   // + <html lang> for den indekserbare /-rute. Canonical defaulter til
@@ -346,7 +351,7 @@ export default function LandingPage() {
               {t("footer.exploreHeading")}
             </span>
             <nav aria-label={t("footer.exploreHeading")} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              {EXPLORE_LINKS.map((link) => (
+              {exploreLinks.map((link) => (
                 <a key={link.key} href={link[lang]} className="text-cz-2 hover:text-cz-1">
                   {t(`footer.explore.${link.key}`)}
                 </a>

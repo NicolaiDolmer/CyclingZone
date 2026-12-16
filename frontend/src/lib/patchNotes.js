@@ -6,6 +6,9 @@
 // dist/patch-notes.json af vite-plugins/patch-notes-json.js (SSOT = data/patchNotes.js)
 // og hentes her ved runtime, så den route-lazy PatchNotesPage-chunk er slank.
 
+import { isPlayApp } from "../pwa/playApp.ts";
+import { isProPatchNote } from "./pro/hiddenInPlayApp.ts";
+
 // Stien matcher assetet emitteret af patch-notes-json-pluginet (dist-roden) og
 // middleware'en i dev/preview. Absolut fra roden → uafhængig af route-dybde.
 export const PATCH_NOTES_URL = "/patch-notes.json";
@@ -21,7 +24,14 @@ export async function loadPatches(url = PATCH_NOTES_URL, fetchImpl = fetch) {
   if (!Array.isArray(data)) {
     throw new Error("patch-notes: forventede en array af patches");
   }
-  return data;
+  return isPlayApp() ? withoutProNotes(data) : data;
+}
+
+// #6584: Play-appen viser ikke noter om Pro, Founder eller køb. En version uden flere noter udgår.
+export function withoutProNotes(patches) {
+  return patches
+    .map((p) => ({ ...p, changes: (p.changes || []).filter((c) => !isProPatchNote(c)) }))
+    .filter((p) => p.changes.length > 0);
 }
 
 export const CATEGORY_META = {
@@ -106,7 +116,7 @@ export function filterByRollout(changes, mode, liveFlags) {
 // uændret. Data kommer fra vite-plugins/patch-notes-v2.ts som små filer pr. sprog:
 // recent (de seneste uger + listen over arkivmåneder), index (titler til søgning i
 // arkivet, hentes ved første søgning) og én fil pr. måned (hentes når måneden åbnes).
-// Et punkt i filerne er kompakt: { k, v, d, s, a, c, r?, f?, ti, b, fb?, img?, hl?, rp? }.
+// Et punkt i filerne er kompakt: { k, v, d, s, a, c, r?, f?, ti, b, fb?, img?, hl?, rp?, pro? }.
 
 export const PATCH_NOTES_V2_FLAG = "patch_notes_v2_8049";
 export const PATCH_NOTES_DATA_DIR = "patch-notes-data";
@@ -141,7 +151,17 @@ export function patchNotesMonthUrl(month, lang) {
 export async function loadPatchNotesFile(url, fetchImpl = fetch) {
   const res = await fetchImpl(url, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`patch-notes: fetch fejlede (${res.status} ${res.statusText})`);
-  return res.json();
+  const data = await res.json();
+  return isPlayApp() ? withoutProItems(data) : data;
+}
+
+/** #6584: samme regel for de små filer; punkterne er mærket `pro` i build, så tallene passer. */
+export function withoutProItems(file) {
+  return {
+    ...file,
+    ...(file.items ? { items: file.items.filter((it) => !it.pro) } : {}),
+    ...(file.months ? { months: file.months.map(({ m, n, pro = 0 }) => ({ m, n: n - pro })).filter(({ n }) => n > 0) } : {}),
+  };
 }
 
 /** Mandag i ugen for en ISO-dato (YYYY-MM-DD). Regnet i UTC, så tidszonen ikke flytter dagen. */
