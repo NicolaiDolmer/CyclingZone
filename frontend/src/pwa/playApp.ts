@@ -27,6 +27,11 @@ export const PLAY_APP_PREPAINT_ID = "cz-play-app-prepaint";
 /** Sider, der handler om køb. I appen sender de videre til dashboardet. */
 export const PURCHASE_PATHS = ["/pro", "/pro/success", "/founder-supporter", "/terms", "/handelsbetingelser"] as const;
 
+/** Er adressen en side om køb? Skråstreg til sidst og store bogstaver tæller ikke. */
+export function isPurchasePath(path: string): boolean {
+  return (PURCHASE_PATHS as readonly string[]).includes(path.replace(/\/+$/, "").toLowerCase());
+}
+
 /**
  * Selve genkendelsen. Selvstændig med vilje (ingen ydre navne): den køres både her og som
  * inline-script i <head>, så mærket er gemt, før noget tegnes.

@@ -5,7 +5,7 @@ import { useLanguage } from "../lib/language.jsx";
 // for hardcodet her (samme rækkefølge som før: en, da).
 import { PUBLIC_LANGS, documentLang } from "../i18n/languages.js"; // #6802: landing viser aldrig beta-sprog
 import { useDocumentHead, useJsonLd } from "../hooks/useDocumentHead.js";
-import { PURCHASE_PATHS } from "../pwa/playApp.ts"; // #6584
+import { isPurchasePath } from "../pwa/playApp.ts"; // #6584
 import { usePlayApp } from "../pwa/usePlayApp.ts"; // #6584
 import { Wordmark } from "../components/Brand.jsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
@@ -111,7 +111,7 @@ export default function LandingPage() {
   const lang = i18n.language?.startsWith("da") ? "da" : "en";
   // #6584: Play-appen viser hverken Founder eller handelsbetingelser i bunden.
   const playApp = usePlayApp();
-  const exploreLinks = playApp ? EXPLORE_LINKS.filter((link) => !PURCHASE_PATHS.includes(link.en)) : EXPLORE_LINKS;
+  const exploreLinks = playApp ? EXPLORE_LINKS.filter((link) => !isPurchasePath(link.en)) : EXPLORE_LINKS;
 
   // Klient-side SEO (#1404/#1301): per-route titel + meta description + canonical
   // + <html lang> for den indekserbare /-rute. Canonical defaulter til
