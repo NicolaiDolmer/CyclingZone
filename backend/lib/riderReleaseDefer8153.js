@@ -368,7 +368,7 @@ export async function countPendingReleasesForTransition(supabase) {
  * @param {any} supabase
  * @param {{ riderId: string, teamId: string, race: { id: string, name: string|null }, fee: number,
  *   feePayload: object, orderedBy: string|null, now?: Date, atRiskRiders?: Array<{ id: string }>,
- *   riderName?: string, notifyTeamOwner?: Function }} args
+ *   riderName?: string, notifyTeamOwner?: Function|null }} args
  * @returns {Promise<{ data: { pending: true, race: { id: string, name: string|null }, fee: number } } | { error: { status: number, body: object } }>}
  */
 export async function orderPendingRelease(supabase, {
