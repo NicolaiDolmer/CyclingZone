@@ -28,6 +28,8 @@ export const RESET_DELETE_TARGETS = Object.freeze([
   "pending_race_results", "race_results", "season_standings", "races",
   // sæsoner + children (resetBetaSeasons)
   "board_plan_snapshots", "academy_intake", "academy_graduation", "seasons",
+  // sæsonskiftets kvitteringer (resetBetaSeasons via RPC · #9407)
+  "season_cutover_board_replay", "global_rank_rollover_claims", "season_cutover_readiness",
   // bestyrelse (resetBetaBoardProfiles)
   "board_request_log", "team_board_members", "board_consequences", "board_profiles",
   // manager-progression (resetBetaManagerProgress / resetBetaAchievements)
@@ -62,6 +64,12 @@ export const BLOCKING_FK_BASELINE = Object.freeze([
   // #2847 (season-end-idempotens, migration 18/8): claims hører til den sæson der wipes
   // og kan ikke nulles — slet før sæson-delete (samme mønster som academy_intake).
   { child: "season_end_claims", column: "season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
+  // #9407 (sæsonskiftet, #9302): alle fire kolonner er NOT NULL og kan ikke nulles.
+  // Slettes via RPC, fordi tabellerne er lukket for service_role.
+  { child: "global_rank_rollover_claims", column: "completed_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
+  { child: "season_cutover_board_replay", column: "season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
+  { child: "season_cutover_readiness", column: "from_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
+  { child: "season_cutover_readiness", column: "to_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
 ]);
 // NB: board_profiles.tradeoff_active_until_season_id -> seasons står som NO ACTION i de
 // statiske dumps (schema.sql/supabase_setup.sql) men er SET NULL i prod (2026-05-05-board-
@@ -566,6 +574,11 @@ export async function resetBetaWishlist(supabase) {
 
 export async function resetBetaSeasons(supabase) {
   assertSupabase(supabase);
+  // Sæsonskiftets tre kvitteringstabeller (#9407): NOT NULL-FK til seasons, og rækkerne
+  // giver ingen mening uden de sæsoner, der nu wipes, så de slettes. Tabellerne er lukket
+  // for service_role; et direkte .delete() ville fejle, også når de er tomme. Derfor RPC.
+  // Kaldes først, så en fejl her stopper, før sæsondata er rørt.
+  ensureOk(await supabase.rpc("clear_season_cutover_receipts_for_beta_reset"));
   // board_plan_snapshots: NOT NULL FK til seasons — skal slettes før sæsoner
   ensureOk(await supabase.from("board_plan_snapshots").delete().not("id", "is", null));
   // academy_intake + academy_graduation: NO ACTION FK til seasons (#1308/#932) — kuld
