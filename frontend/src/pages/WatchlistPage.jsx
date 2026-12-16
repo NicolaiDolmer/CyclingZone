@@ -23,7 +23,7 @@ import { cycleSortState } from "../lib/riderSort";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import {
   ExchangeIcon, CheckIcon, PageLoader, ToastViewport,
-  PageHeader, Button, DataTable, EmptyState, StarIcon, FilterIcon,
+  PageHeader, Button, EmptyState, StarIcon, FilterIcon,
   ChevronLeftIcon, ChevronRightIcon, Input, SearchIcon,
 } from "../components/ui";
 import ScoutablePotentiale from "../components/rider/ScoutablePotentiale";
@@ -31,6 +31,9 @@ import { useScouting } from "../lib/useScouting";
 import { scoutSortValue } from "../lib/scouting";
 import WatchlistStar from "../components/WatchlistStar";
 import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSelection";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 
 // Stat-kolonner = de 15 CZ-evner (delt config lib/abilities.js, importeret som STATS).
 // #1529: erstattede de 14 PCM stat_*-kolonner — visningen viser nu evner.
@@ -39,8 +42,20 @@ import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSel
 // så den lokale SortTh-header er væk; cyklus-logikken (handleSort) er uændret.
 
 const PAGE_SIZE = 50;
+// #9329 (TASTE P25 punkt 4): kontroller i en række er 26 px høje på computeren.
+// `-my-1` lader de 26 px gå 4 px ind i cellens luft over og under, så en række
+// med en kontrol er lige så høj som en række med tekst.
+const ROW_CONTROL = "-my-1 h-[26px]";
+const ROW_ICON_CONTROL = `${ROW_CONTROL} inline-flex w-[26px] items-center justify-center`;
 // Matches ToastViewport's default auto-dismiss duration (#2467).
 const TOAST_DURATION_MS = 4000;
+
+// #9329: en kontrol i en række står som blok på standarden. Som tekst på en
+// linje (inline) løfter dens grundlinje linjen, og rækken bliver højere end en
+// række med ren tekst. Uden for standarden tegnes kontrollen som før.
+function RowControl({ block, children }) {
+  return block ? <span className="flex">{children}</span> : children;
+}
 
 export default function WatchlistPage() {
   const navigate = useNavigate();
@@ -56,6 +71,18 @@ export default function WatchlistPage() {
   const isMobile = useIsMobileViewport();
   // #3071: sæson-referenceår til alders-visning/badges/filtre (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
+  // #9329 (TASTE P25): ønskelisten på tabelstandarden bag `tanstack_table_9074`.
+  // Slukket = den nuværende DataTable, uændret. Tændt = den fælles TanStack-tabel
+  // (EngineDataTable), og på computeren (`standard`) desuden standardens form:
+  // 26 px kontroller, én linje pr. celle, evne-matrix, fast handling i højre kant
+  // og kolonnearket. Telefonen (D-047) er uændret i begge tilstande.
+  const tableEngine = useTanstackTableEngine();
+  const standard = tableEngine.on && !isMobile;
+  // Kolonnearkets valg (skjulte kolonnenøgler). Går gennem TanStacks
+  // kolonnesynlighed (`hiddenColumns`). Valget lever kun, til siden genindlæses:
+  // kontovalget (lib/accountColumnChoice.ts) kender i dag kun rytterdatabasens
+  // nøgle, og en ny nøgle kræver backendens UI_PREF_SCHEMA (uden for denne PR).
+  const [hiddenColumns, setHiddenColumns] = useState(() => new Set());
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState(null);
@@ -252,7 +279,10 @@ export default function WatchlistPage() {
 
   useEffect(() => { setPage(1); }, [riderFilters.filters]);
 
-  if (loading) return (
+  // #9329: motoren vælges, før rækkerne tegnes, og skifter aldrig bagefter
+  // (EngineDataTable.tsx). Et husket svar vælger straks; ellers ventes der højst
+  // FLAG_WAIT_CAP_MS, samtidig med at ønskelisten hentes.
+  if (loading || !tableEngine.ready) return (
     <PageLoader />
   );
 
@@ -282,17 +312,31 @@ export default function WatchlistPage() {
           <ExchangeIcon size={14} aria-hidden="true" className="text-cz-3" />
         </span>
       ),
+      compact: standard,
       render: (entry) => (
-        <CompareToggle
-          active={compareIds.includes(entry.rider.id)}
-          disabled={compareIds.length >= MAX_COMPARE}
-          onToggle={() => toggleCompare(entry.rider.id)}
-        />
+        <RowControl block={standard}>
+          <CompareToggle
+            active={compareIds.includes(entry.rider.id)}
+            disabled={compareIds.length >= MAX_COMPARE}
+            onToggle={() => toggleCompare(entry.rider.id)}
+            className={standard ? `${ROW_CONTROL} min-w-[26px]` : ""}
+          />
+        </RowControl>
       ),
     },
     {
-      key: "star", header: "",
-      render: (entry) => <WatchlistStar active onToggle={() => removeFromWatchlist(entry.rider.id)} />,
+      // Standarden: kolonnen har et navn til skærmlæsere (som rytterdatabasen, #9147).
+      key: "star", header: standard ? <span className="sr-only">{t("common:nav.item.watchlist")}</span> : "",
+      compact: standard,
+      render: (entry) => (
+        <RowControl block={standard}>
+          <WatchlistStar
+            active
+            onToggle={() => removeFromWatchlist(entry.rider.id)}
+            className={standard ? ROW_ICON_CONTROL : ""}
+          />
+        </RowControl>
+      ),
     },
     // #3045: samlet 1-99-rating (samme model + plade-styling som holdsiden/
     // auktionskortet — riderOverallRating). Ønskelisten havde ingen rating-
@@ -303,12 +347,15 @@ export default function WatchlistPage() {
       mobileLabel: t("thRating"),
       sortKey: "_ovr",
       numeric: true,
+      compact: standard,
       render: (entry) => {
         const ovr = riderOverallRating(entry.rider);
         // #5435: bedste rolle nu ved tallet når kontakten er tændt.
         return Number.isFinite(ovr) ? (
           <WithBestRole rider={entry.rider}>
-            <span className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"
+            <span className={standard
+              ? "-my-0.5 inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold leading-[18px]"
+              : "inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"}
               style={statPlateStyle(ovr)}>
               {ovr}
             </span>
@@ -318,7 +365,9 @@ export default function WatchlistPage() {
     },
     {
       key: "team", header: t("thTeam"), sortKey: "team_id",
-      render: (entry) => <TeamCell team={entry.rider.team} freeLabel={t("teamFree")} />,
+      render: (entry) => (standard
+        ? <span className="whitespace-nowrap"><TeamCell team={entry.rider.team} freeLabel={t("teamFree")} /></span>
+        : <TeamCell team={entry.rider.team} freeLabel={t("teamFree")} />),
     },
     {
       key: "badges", header: t("thBadges"), sortKey: "is_u25",
@@ -334,7 +383,7 @@ export default function WatchlistPage() {
         return parts.join(" · ");
       },
       render: (entry) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
           {/* #4036: auktion/transferliste-status direkte i ønskelisten — spilleren
               skal se dette UDEN at klikke ind på hver rytter (prisen behøver ikke
               stå her, kun status). */}
@@ -377,9 +426,21 @@ export default function WatchlistPage() {
     },
     {
       key: "potential", header: t("thPotential"), sortKey: "_scoutMid",
-      render: (entry) => <ScoutablePotentiale rider={entry.rider} scouting={scouting} />,
+      render: (entry) => (standard
+        ? <span className="whitespace-nowrap"><ScoutablePotentiale rider={entry.rider} scouting={scouting} /></span>
+        : <ScoutablePotentiale rider={entry.rider} scouting={scouting} />),
     },
-    ...STATS.map(({ key, label }) => ({
+    // #9329 + TASTE P22 (ejer 4/12): på standarden står evnerne som én matrix
+    // med den fælles brik (AbilityValue) og evnens fulde navn i overskriftens
+    // tooltip, som i rytterdatabasen. Slukket: kolonnerne er som før.
+    ...STATS.map(({ key, label }) => (standard ? {
+      key,
+      header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
+      numeric: true,
+      sortKey: key,
+      tight: "matrix",
+      render: (entry) => <AbilityValue value={entry.rider[key]} />,
+    } : {
       key, header: label, numeric: true, sortKey: key,
       render: (entry) => (
         <span
@@ -394,7 +455,7 @@ export default function WatchlistPage() {
       key: "note", header: t("thNote"),
       render: (entry) => (
         editingNote === entry.id ? (
-          <div className="flex gap-1">
+          <div className={standard ? "-my-1 flex gap-1" : "flex gap-1"}>
             <input type="text" value={noteText} onChange={e => setNoteText(e.target.value)}
               onKeyDown={e => e.key === "Enter" && saveNote(entry.id)}
               className="flex-1 bg-cz-subtle border border-cz-border rounded px-2 py-1
@@ -405,7 +466,9 @@ export default function WatchlistPage() {
           </div>
         ) : (
           <button onClick={() => { setEditingNote(entry.id); setNoteText(entry.note || ""); }}
-            className="text-cz-3 hover:text-cz-2 text-xs truncate max-w-24 block mx-auto transition-colors">
+            className={standard
+              ? `${ROW_CONTROL} block max-w-24 truncate whitespace-nowrap text-xs text-cz-3 transition-colors hover:text-cz-2`
+              : "text-cz-3 hover:text-cz-2 text-xs truncate max-w-24 block mx-auto transition-colors"}>
             {entry.note || t("addNote")}
           </button>
         )
@@ -413,6 +476,8 @@ export default function WatchlistPage() {
     },
     {
       key: "action", header: t("thAction"),
+      // #9329 (TASTE P25 punkt 2): rækkehandlingen står fast i højre kant på computeren.
+      stickyEnd: standard,
       render: (entry) => {
         const r = entry.rider;
         const isFree = !r.team_id;
@@ -425,7 +490,8 @@ export default function WatchlistPage() {
                 {t("inAuction")}
               </span>
             ) : isFree ? (
-              <Button variant="secondary" size="sm" onClick={() => startAuction(r)} className="whitespace-nowrap">
+              <Button variant="secondary" size="sm" onClick={() => startAuction(r)}
+                className={standard ? `${ROW_CONTROL} whitespace-nowrap py-0` : "whitespace-nowrap"}>
                 {t("startAuction")}
               </Button>
             ) : (
@@ -436,6 +502,42 @@ export default function WatchlistPage() {
       },
     },
   ];
+
+  // #9329 (TASTE P25 punkt 5): «Kolonner N/M» i titellinjen åbner kolonnearket
+  // med alle tabellens kolonner i grupper. Navnet og rækkehandlingen er låst.
+  // Listen er arkets rækkefølge; tabellens rækkefølge er uændret.
+  const sheetColumns = [
+    { key: "nation", label: t("thNation"), group: "rider" },
+    { key: "rider", label: t("thRider"), group: "rider", locked: true },
+    { key: "team", label: t("thTeam"), group: "rider" },
+    { key: "badges", label: t("thBadges"), group: "rider" },
+    { key: "age", label: t("thAge"), group: "rider" },
+    { key: "type", label: typeColumnLabel, group: "rider" },
+    { key: "rating", label: t("thRating"), group: "level" },
+    { key: "potential", label: t("thPotential"), group: "level" },
+    { key: "value", label: t("thValue"), group: "economy" },
+    { key: "salary", label: t("thSalary"), group: "economy" },
+    ...STATS.map(({ key }) => ({ key, label: tRider(`racePreview.derived.${key}`), group: "abilities" })),
+    { key: "compare", label: t("compareTooltip"), group: "list" },
+    { key: "star", label: t("common:nav.item.watchlist"), group: "list" },
+    { key: "note", label: t("thNote"), group: "list" },
+    { key: "action", label: t("thAction"), group: "list", locked: true },
+  ];
+  const columnGroupLabels = {
+    rider: t("thRider"),
+    level: t("columnGroups.level"),
+    economy: t("columnGroups.economy"),
+    abilities: t("columnGroups.abilities"),
+    list: t("common:nav.item.watchlist"),
+  };
+  const columnSheet = standard
+    ? buildColumnSheet({
+        columns: sheetColumns,
+        hidden: hiddenColumns,
+        setHidden: setHiddenColumns,
+        groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
+      })
+    : null;
 
   return (
     <div className="mx-auto max-w-[1600px]">
@@ -509,7 +611,11 @@ export default function WatchlistPage() {
             />
           ) : (
             <>
-              <DataTable
+              <EngineDataTable
+                engine={tableEngine}
+                hiddenColumns={standard ? hiddenColumns : null}
+                titleBar={standard ? { page: "watchlist", columns: columnSheet } : null}
+                dense={standard}
                 label={t("title")}
                 columns={columns}
                 rows={visible}

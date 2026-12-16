@@ -20,6 +20,11 @@
   "thPotential": "Potentiale",
   "thNote": "Note",
   "thAction": "Handling",
+  "columnGroups": {
+    "level": "Niveau",
+    "economy": "Økonomi",
+    "abilities": "Evner"
+  },
   "teamFree": "Fri agent",
   "notePlaceholder": "Note...",
   "addNote": "+ note",
