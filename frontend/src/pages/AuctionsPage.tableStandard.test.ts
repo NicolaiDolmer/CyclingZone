@@ -51,8 +51,8 @@ test("kontakten styrer standardens kolonner; uden den bygges kolonnerne som før
   assert.match(code, /buildAuctionColumns\(\{\s*t, ctx: bidCtx, isMobile, standard: tanstackOn,/);
   assert.match(code, /function buildAuctionColumns\(\{ t, ctx, isMobile, standard = false,/);
   // Slukket: den gamle byd-blok med de to sorterbare overskrifter findes stadig.
-  assert.match(code, /\.\.\.\(standard \? null : \{\s*renderHeader:/);
-  assert.match(code, /className=\{standard \? "-my-\[3px\] flex items-center justify-end" : BID_GRID\}/);
+  assert.match(code, /\.\.\.\(standard \? \{ compact: true \} : \{\s*renderHeader:/);
+  assert.match(code, /className=\{standard \? "-my-\[3px\] flex items-center" : BID_GRID\}/);
 });
 
 test("byd-kolonnen står fast i højre kant (stickyEnd), kun på computeren", () => {

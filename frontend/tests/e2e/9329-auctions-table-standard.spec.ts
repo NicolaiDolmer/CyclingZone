@@ -172,6 +172,14 @@ test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre,
   })).toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
 
+  // Budfelterne flugter ned gennem rækkerne, selv om Byd og Hæv ikke er lige brede.
+  const inputLefts = await page.evaluate(() => {
+    const table = [...document.querySelectorAll<HTMLTableElement>("table[data-sortable]")].find((t) => t.offsetParent !== null)!;
+    return [...table.querySelectorAll<HTMLInputElement>("tbody td:last-child input")].map((input) => Math.round(input.getBoundingClientRect().left));
+  });
+  expect(inputLefts.length).toBeGreaterThan(1);
+  expect(new Set(inputLefts).size).toBe(1);
+
   // Budgivningen i rækken virker som før.
   await expect(row.getByRole("button", { name: /^(Byd|Hæv)$/ })).toBeVisible();
   await expect(row.getByTestId("auction-more-auction-1")).toBeVisible();

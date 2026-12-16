@@ -332,7 +332,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
   return (
     <div className="flex flex-col gap-0.5">
       {/* `-my-[3px]`: kontrollerne er 26 px i en 33 px række. */}
-      <div className={standard ? "-my-[3px] flex items-center justify-end" : BID_GRID}>
+      <div className={standard ? "-my-[3px] flex items-center" : BID_GRID}>
         {!standard && (<>
         {/* afv-01 (ejer 4/12): rækken må ikke blive højere end før (ca. 40 px).
             Buddet står på én linje med ét kort status-mærke; føreren og
@@ -347,7 +347,8 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
           <TimeLeft end={auction.calculated_end} status={auction.status} />
         </span>
         </>)}
-        <span className="flex items-center gap-1.5">
+        {/* standard: feltet står til venstre i cellen, så felterne flugter ned gennem rækkerne (Byd og Hæv er ikke lige brede); ··· står yderst til højre. */}
+        <span className={standard ? "flex flex-1 items-center gap-1.5" : "flex items-center gap-1.5"}>
           {/* Under 52rem tabelbredde (fx 1280 px med live-feed) er der ikke plads
               til både fast navn og fuld byd-blok: så bydes der via ··· som på
               telefonen, og evnerne kan ses midt i tabellen. */}
@@ -420,7 +421,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
             // ··· vejen til buddet. findVisibleTarget vælger det synlige mål.
             data-tour={isFirst ? "auctions-bid-input" : undefined}
             onClick={() => onOpenSheet(false)}
-            className={`ms-auto inline-flex ${standard ? "h-6.5" : "h-7"} w-8 flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1`}
+            className={`ms-auto inline-flex ${standard ? "h-6.5 w-6.5" : "h-7 w-8"} flex-none items-center justify-center rounded-cz text-cz-2 transition-colors hover:text-cz-1`}
           >
             <MoreIcon size={16} aria-hidden="true" />
           </button>
@@ -1781,7 +1782,8 @@ function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, to
       desktopOnly: true,
       stickyEnd: true,
       // Bag kontakten sorteres bud og tid i deres egne kolonners overskrifter.
-      ...(standard ? null : {
+      // compact: sammen med bud og tid skal handlingen kunne stå ved 1440 px med live-feed.
+      ...(standard ? { compact: true } : {
         renderHeader: ({ sort, sortDir, onSort }) => (
           <span className={BID_GRID}>
             <SortHeaderButton sortKey="current_price" label={t("auctions:table.highestBid")} sort={sort} sortDir={sortDir} onSort={onSort} />
