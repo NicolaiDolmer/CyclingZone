@@ -105,6 +105,7 @@ import {
 import { cancelAuctionByAdmin } from "../lib/auctionCancellation.js";
 import { deleteRiderWithCleanup } from "../lib/riderCleanupDeletion.js";
 import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "../lib/supabasePagination.js";
+import { amountTooLargeBody, isMoneyAmountTooLarge, MAX_MONEY_AMOUNT, readMoneyAmount } from "../lib/moneyAmount.js";
 import { isTrainingHistoryFromTicksEnabled, TRAINING_HISTORY_RUNS_RPC } from "../lib/trainingHistoryFromTicks6490.js"; // #6490
 // #5330 — seniorlæserne af race_pool. Se backend/lib/racePoolCatalog.js.
 import {
@@ -7963,6 +7964,8 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   const price = (starting_price === null || starting_price === undefined || starting_price === "")
     ? riderValue
     : Number(starting_price);
+  // #9409: auctions.current_price er integer; en startpris over graensen maa ikke naa databasen.
+  if (isMoneyAmountTooLarge(price)) return res.status(400).json(amountTooLargeBody());
 
   // #3133: fair-play prisbånd på EGEN rytters startpris (spiller-til-spiller —
   // bank/AI-salg har sit eget gulv ovenfor og er ikke omfattet, jf. issue).
@@ -8205,6 +8208,10 @@ router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
   const numericAmount = Number(amount);
   if (!Number.isInteger(numericAmount) || numericAmount <= 0) {
     return res.status(400).json({ error: "Bid amount must be a positive whole number", errorCode: "invalid_bid_amount" });
+  }
+  // #9409: bud og autobud skrives til integer-kolonner; over graensen = 400, ikke 500.
+  if (isMoneyAmountTooLarge(numericAmount) || isMoneyAmountTooLarge(Number(proxy_max))) {
+    return res.status(400).json(amountTooLargeBody());
   }
   // Resolve the money gate before a bid can be committed. Unknown must not select legacy.
   const marketStage = await readMarketFlag2176(supabase, "market_commitment_6181");
@@ -8548,6 +8555,7 @@ router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) =>
   if (!Number.isFinite(numericMax) || numericMax <= 0) {
     return res.status(400).json({ error: "Ugyldigt max-loft", errorCode: "invalid_proxy_max" });
   }
+  if (isMoneyAmountTooLarge(numericMax)) return res.status(400).json(amountTooLargeBody()); // #9409
   const marketStage = await readMarketFlag2176(supabase, "market_commitment_6181");
   const marketScopedBeta = marketStage === "beta";
   const marketGateOn = marketScopedBeta || marketStage === "on" || marketStage === true;
@@ -8915,6 +8923,7 @@ router.post("/transfers", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!Number.isInteger(numericAskingPrice) || numericAskingPrice <= 0) {
     return res.status(400).json({ error: "Asking price must be a positive whole number", errorCode: "invalid_asking_price" });
   }
+  if (isMoneyAmountTooLarge(numericAskingPrice)) return res.status(400).json(amountTooLargeBody()); // #9409
   const { data: rider } = await supabase
     .from("riders").select("id, team_id, pending_team_id, firstname, lastname, is_retired, is_academy").eq("id", rider_id).single();
   if (!rider || rider.team_id !== req.team.id)
@@ -9060,7 +9069,8 @@ router.patch("/transfers/bulk-price", requireAuth, marketWriteLimiter, async (re
         not_owner: "listing_not_owner",
         already_closed: "listing_already_closed",
         invalid_price: "invalid_asking_price",
-      }[issue.code] });
+        price_too_large: "amount_too_large",
+      }[issue.code], ...(issue.code === "price_too_large" ? { errorParams: { max: MAX_MONEY_AMOUNT } } : {}) });
       continue;
     }
     const { data, error } = await supabase
@@ -9089,6 +9099,7 @@ router.patch("/transfers/:id", requireAuth, marketWriteLimiter, async (req, res)
     .eq("id", req.params.id)
     .maybeSingle();
   const issue = getListingPriceUpdateIssue(listing, { teamId: req.team.id, askingPrice });
+  if (issue?.code === "price_too_large") return res.status(400).json(amountTooLargeBody()); // #9409
   if (issue) {
     const message = {
       not_found: "Listing findes ikke",
@@ -9165,6 +9176,9 @@ async function assertSwapOfferNotOnAuction(supabase, swap, res) {
   return true;
 }
 
+// #9409: faelles 400-svar for et ugyldigt tilbuds- eller modbudsbeloeb.
+const INVALID_OFFER_AMOUNT = { error: "Invalid amount", errorCode: "invalid_offer_amount" };
+
 // POST /api/transfers/offer — direct offer on any rider (no listing needed)
 // #19: tilbud kan sendes uanset transfervindue. Ved bekræftelse betales der med
 // det samme, men rytter-registreringen udskydes til vinduet åbner (lukket vindue).
@@ -9175,10 +9189,11 @@ router.post("/transfers/offer", requireAuth, marketWriteLimiter, async (req, res
   // Security-hardening (2026-06-20): parsér beløbet til et heltal FØR validering.
   // Tidligere blev offer_amount brugt råt; en streng/decimal slap igennem `!offer_amount`
   // og gav ustabile sammenligninger (`> balance`). Vi normaliserer til et positivt heltal.
-  const offer_amount = Number.parseInt(req.body.offer_amount, 10);
+  // #9409: faelles beloebsregel (heltal, 1 til MAX_MONEY_AMOUNT). offer_amount er en
+  // integer-kolonne, og et beloeb over graensen gav foer en 500 fra databasen.
   if (!rider_id) return res.status(400).json({ error: "rider_id and offer_amount are required", errorCode: "offer_rider_amount_required" });
-  if (!Number.isInteger(offer_amount) || offer_amount < 1)
-    return res.status(400).json({ error: "Invalid amount", errorCode: "invalid_offer_amount" });
+  const { value: offer_amount, issue: offerAmountIssue } = readMoneyAmount(req.body.offer_amount, { invalidBody: INVALID_OFFER_AMOUNT });
+  if (offerAmountIssue) return res.status(offerAmountIssue.status).json(offerAmountIssue.body);
 
   const { data: rider } = await supabase
     .from("riders").select("id, team_id, pending_team_id, firstname, lastname, is_retired").eq("id", rider_id).single();
@@ -9327,7 +9342,16 @@ router.get("/transfers/my-offers", requireAuth, async (req, res) => {
 
 // PATCH /api/transfers/offers/:id — accept, reject, counter, confirm, cancel, or withdraw
 router.patch("/transfers/offers/:id", requireAuth, marketWriteLimiter, async (req, res) => {
-  const { action, counter_amount, message } = req.body;
+  const { action, message } = req.body;
+  // #9409 (Sentry CYCLINGZONE-BZ): counter_amount blev brugt raat i "counter" og
+  // "new_offer" og skrevet til integer-kolonner, saa 5.000.000.000 gav fejl 22003
+  // og en 500. Beloebet valideres nu foer alt andet, med samme regel som oprettelse.
+  let counter_amount = null;
+  if (action === "counter" || action === "new_offer") {
+    const counterAmount = readMoneyAmount(req.body.counter_amount, { invalidBody: INVALID_OFFER_AMOUNT });
+    if (counterAmount.issue) return res.status(counterAmount.issue.status).json(counterAmount.issue.body);
+    counter_amount = counterAmount.value;
+  }
 
   // Market pause: allow only cleanup actions (withdraw/reject/cancel/archive) when paused.
   if (isActionBlockedDuringMarketPause(action)) {
@@ -9637,7 +9661,10 @@ router.patch("/transfers/offers/:id", requireAuth, marketWriteLimiter, async (re
 router.post("/transfers/:id/offer", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!(await assertMarketOpen(req, res, "market"))) return;
 
-  const { offer_amount, message } = req.body;
+  const { message } = req.body;
+  // #9409: samme beloebsregel som POST /transfers/offer (foer brugt raat fra body).
+  const { value: offer_amount, issue: listingOfferAmountIssue } = readMoneyAmount(req.body.offer_amount, { invalidBody: INVALID_OFFER_AMOUNT });
+  if (listingOfferAmountIssue) return res.status(listingOfferAmountIssue.status).json(listingOfferAmountIssue.body);
   const { data: listing } = await supabase
     .from("transfer_listings")
     .select("*, rider:rider_id(id, firstname, lastname, team_id, pending_team_id)")
@@ -9755,9 +9782,12 @@ router.post("/transfers/swaps", requireAuth, marketWriteLimiter, async (req, res
   if (!(await assertMarketOpen(req, res, "market"))) return;
   if (!assertTeamNotTransferFrozen(req, res)) return;
 
-  const { offered_rider_id, requested_rider_id, cash_adjustment = 0, message } = req.body;
+  const { offered_rider_id, requested_rider_id, message } = req.body;
   if (!offered_rider_id || !requested_rider_id)
     return res.status(400).json({ error: "offered_rider_id and requested_rider_id are required", errorCode: "swap_rider_ids_required" });
+  // #9409: kontantdelen har fortegn og skrives til en integer-kolonne; heltal inden for graensen i begge retninger.
+  const { value: cash_adjustment, issue: swapCashIssue } = readMoneyAmount(req.body.cash_adjustment ?? 0, { invalidBody: INVALID_OFFER_AMOUNT, min: -MAX_MONEY_AMOUNT });
+  if (swapCashIssue) return res.status(swapCashIssue.status).json(swapCashIssue.body);
 
   const [offeredRes, requestedRes] = await Promise.all([
     supabase.from("riders").select("id, team_id, firstname, lastname, is_retired").eq("id", offered_rider_id).single(),
@@ -9835,7 +9865,14 @@ router.post("/transfers/swaps", requireAuth, marketWriteLimiter, async (req, res
 
 // PATCH /api/transfers/swaps/:id — accept, reject, counter, confirm, cancel, withdraw
 router.patch("/transfers/swaps/:id", requireAuth, marketWriteLimiter, async (req, res) => {
-  const { action, counter_cash, message } = req.body;
+  const { action, message } = req.body;
+  // #9409: samme regel for kontantdelen i et modbud (foer brugt raat fra body).
+  let counter_cash;
+  if (action === "counter" && req.body.counter_cash !== undefined) {
+    const counterCash = readMoneyAmount(req.body.counter_cash, { invalidBody: INVALID_OFFER_AMOUNT, min: -MAX_MONEY_AMOUNT });
+    if (counterCash.issue) return res.status(counterCash.issue.status).json(counterCash.issue.body);
+    counter_cash = counterCash.value;
+  }
 
   // Market pause: allow only cleanup actions (withdraw/reject/cancel/archive) when paused.
   if (isActionBlockedDuringMarketPause(action)) {
@@ -14737,6 +14774,7 @@ router.post("/finance/loans", requireAuth, marketWriteLimiter, async (req, res) 
     const amount = Number.parseInt(req.body.amount, 10);
     if (!Number.isInteger(amount) || amount < 1)
       return res.status(400).json({ error: "Invalid amount", errorCode: "invalid_loan_amount" });
+    if (isMoneyAmountTooLarge(amount)) return res.status(400).json(amountTooLargeBody()); // #9409
     const loan = await createLoan(req.team.id, loan_type, amount, null, {
       actorType: FINANCE_ACTOR_TYPE.API,
       actorId: req.user.id,
@@ -14773,6 +14811,7 @@ router.post("/finance/loans/:id/repay", requireAuth, marketWriteLimiter, async (
     // forbi og gav NaN i parseInt(amount) nedenfor.
     const amount = Number.parseInt(req.body.amount, 10);
     if (!Number.isInteger(amount) || amount < 1) return res.status(400).json({ error: "Invalid amount", errorCode: "invalid_amount" });
+    if (isMoneyAmountTooLarge(amount)) return res.status(400).json(amountTooLargeBody()); // #9409
     const result = await repayLoan(req.params.id, req.team.id, amount, null, {
       actorType: FINANCE_ACTOR_TYPE.API,
       actorId: req.user.id,

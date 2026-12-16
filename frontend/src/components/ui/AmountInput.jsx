@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { parseAmountInput } from "../../lib/amountInput.js";
+import { MAX_AMOUNT, parseAmountInput } from "../../lib/amountInput.js";
 import { formatNumber } from "../../lib/intl.js";
 
 /**
@@ -18,6 +18,8 @@ import { formatNumber } from "../../lib/intl.js";
  * - Input der ikke er et gyldigt heltal efter normalisering afvises med en
  *   feltfejl (aria-invalid + fejltekst) i stedet for stiltiende trunkering
  *   eller et skjult fald-tilbage til 0.
+ * - Et beløb over MAX_AMOUNT (databasens grænse, #9409) afvises med sin egen
+ *   feltfejl, så spilleren ser grænsen før afsendelse.
  * - `type="text"` (ikke `type="number"`) er bevidst: native number-inputs
  *   blokerer komma/mellemrum-tastetryk helt, så de kan slet ikke bruges til
  *   at understøtte danske separator-varianter.
@@ -90,7 +92,9 @@ export default function AmountInput({
       />
       {isInvalid && (
         <p className={feedbackClassName || "text-2xs text-cz-danger mt-1"}>
-          {errorMessage || t("amountInput.invalid")}
+          {parsed.reason === "too_large"
+            ? t("amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
+            : errorMessage || t("amountInput.invalid")}
         </p>
       )}
       {!isInvalid && !isEmpty && showPreview && parsed.valid && (

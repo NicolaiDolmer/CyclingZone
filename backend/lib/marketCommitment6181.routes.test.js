@@ -6,6 +6,7 @@ import * as rules from './auctionRules.ts';
 import * as market from './marketCommitment6181.js';
 import * as autoAccept from './autoAccept2176.js';
 import * as betaMarket from './marketBeta2176.ts';
+import * as moneyAmount from './moneyAmount.js'; // #9409: ruterne bruger den faelles beloebsgraense
 import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from './economyConstants.js';
 import { getSquadRiskViolation, MIN_RIDERS_FOR_RACE, SELLER_SQUAD_FLOOR, sellerFloorRiskIds } from './marketUtils.js';
 import { computeReleaseBuyoutFee } from './contractSeed.js';
@@ -138,7 +139,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
   };
   const cascade = [];
   const context = {
-    ...rules,...market,...autoAccept,...betaMarket,Date:FixedDate,console,isLateBidTriggerError,buildKeyedNotification,
+    ...rules,...market,...autoAccept,...betaMarket,...moneyAmount,Date:FixedDate,console,isLateBidTriggerError,buildKeyedNotification,
     FINANCE_ACTOR_TYPE,FINANCE_REASON,FINANCE_RELATED_ENTITY,MIN_RIDERS_FOR_RACE,SELLER_SQUAD_FLOOR,sellerFloorRiskIds,
     countSellerAuctionOutgoing:async()=>{autoOutgoingReads.push(1);return autoFlag==='on' ? outgoing : 0;},
     supabase:client, requireAuth(){},bidLimiter(){},marketWriteLimiter(){},

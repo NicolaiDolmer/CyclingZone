@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAmountInput, parseDecimalInput, parseAdjustmentValue } from "./amountInput.js";
+import { MAX_AMOUNT, parseAmountInput, parseDecimalInput, parseAdjustmentValue } from "./amountInput.js";
 
 // #3495: "150.000" (dansk tusindtalsseparator) blev til 150 — faktor 1000-fejl
 // på rigtige penge. Denne suite dækker alle separator-varianter nævnt i
@@ -123,4 +123,23 @@ test("parseAdjustmentValue — amount er en delta og må være negativ, set er a
   assert.deepEqual(parseAdjustmentValue("-1.500", "amount"), { valid: true, value: -1500 });
   assert.equal(parseAdjustmentValue("-500", "set").valid, false);
   assert.deepEqual(parseAdjustmentValue("-25", "percent"), { valid: true, value: -25 });
+});
+
+// #9409 (Sentry CYCLINGZONE-BZ): et beløb over databasens grænse skal fanges i
+// feltet, før det sendes. Serveren afviser det samme med amount_too_large.
+test("parseAmountInput — beløb over MAX_AMOUNT afvises med reason too_large", () => {
+  assert.equal(MAX_AMOUNT, 2_000_000_000);
+  assert.deepEqual(parseAmountInput("2000000000"), { valid: true, value: MAX_AMOUNT });
+  assert.deepEqual(parseAmountInput("2.000.000.000"), { valid: true, value: MAX_AMOUNT });
+  for (const raw of ["5000000000", "5.000.000.000", "5 000 000 000", "2000000001", 5_000_000_000, "99999999999999999999999"]) {
+    assert.deepEqual(parseAmountInput(raw), { valid: false, value: null, reason: "too_large" }, String(raw));
+  }
+  assert.deepEqual(parseAmountInput("-5000000000", { allowNegative: true }), { valid: false, value: null, reason: "too_large" });
+  assert.deepEqual(parseAmountInput(-5_000_000_000, { allowNegative: true }), { valid: false, value: null, reason: "too_large" });
+  assert.deepEqual(parseAmountInput("-2000000000", { allowNegative: true }), { valid: true, value: -MAX_AMOUNT });
+});
+
+test("parseAmountInput — formatfejl har ingen reason (kun for stort har)", () => {
+  assert.deepEqual(parseAmountInput("150.5"), { valid: false, value: null });
+  assert.deepEqual(parseAmountInput("abc"), { valid: false, value: null });
 });
