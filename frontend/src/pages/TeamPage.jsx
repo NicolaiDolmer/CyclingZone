@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useRef, useCallback } from "react";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.js";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";
@@ -165,6 +166,7 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
 
   // Squad-fanen viser kun egne ryttere → auktion må sættes mellem 0 og Værdi (ikke over).
   // auctionPrice === null (ugyldigt/ikke-parsbart format, #3495) tælles altid som fejl.
+  const auctionPriceField = useAmountFieldMessage();
   const auctionPriceError = auctionPrice == null || auctionPrice > riderValue || auctionPrice < 0;
   // #3495: parseInt(e.target.value) uden NaN-guard — et tomt/ugyldigt felt
   // sendte tidligere NaN direkte til POST-body. transferPrice er nu number|null.
@@ -402,7 +404,8 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
               )}
               <div className="flex gap-2">
                 <AmountInput value={auctionPrice}
-                  onValueChange={v => setAuctionPrice(v)}
+                  onValueChange={(v, meta) => { setAuctionPrice(v); auctionPriceField.track(meta); }}
+                  onTextDiscarded={auctionPriceField.reset}
                   data-testid="team-auction-start-price-input"
                   wrapperClassName="flex-1"
                   className={`${controlClass({ error: auctionPriceError })} font-mono`} />
@@ -411,7 +414,8 @@ function RiderActionModal({ rider, team, scouting, onClose, onAction, onMoveSqua
                   {loading ? t("actionModal.loadingShort") : (ddActive && flash) ? t("actionModal.auction.startFlashButton") : t("actionModal.auction.startButton")}
                 </Button>
               </div>
-              {auctionPriceError && (
+              {/* Er teksten ugyldig, viser feltet selv beskeden (#9409: kun én besked). */}
+              {auctionPriceError && !auctionPriceField.invalid && (
                 <p className="text-cz-danger text-xs mt-1.5">
                   {t("actionModal.auction.priceError", { amount: formatNumber(riderValue) })}
                 </p>

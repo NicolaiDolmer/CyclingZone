@@ -30,6 +30,9 @@ import { formatNumber } from "../../lib/intl.js";
  *   meta.isEmpty — true hvis feltet er tomt
  *   meta.isValid — true hvis raw er tom ELLER gyldigt parset (false = formatfejl)
  *   meta.reason  — "too_large" når beløbet er over MAX_AMOUNT, ellers undefined
+ * onTextDiscarded: kaldes, når feltet forsvinder fra siden. Teksten er da væk,
+ *   så en forælder, der husker "teksten er ugyldig", skal glemme det igen.
+ *   Ellers står en knap spærret uden forklaring, når feltet kommer tilbage.
  * feedbackId: id på fejlbeskeden under feltet, så en spærret knap kan pege på
  *   den med aria-describedby i stedet for at gentage teksten.
  */
@@ -41,6 +44,7 @@ export default function AmountInput({
   wrapperClassName = "",
   feedbackClassName = "",
   feedbackId = /** @type {string | undefined} */ (undefined),
+  onTextDiscarded = /** @type {(() => void) | undefined} */ (undefined),
   showPreview = true,
   errorMessage,
   disabled = false,
@@ -57,6 +61,10 @@ export default function AmountInput({
   // Sync kun når `value` ændres UDEFRA (fx reset efter submit, eller parent
   // sætter en ny default) — ikke ved hvert keystroke, ellers overskriver vi
   // brugerens rå tekst midt i indtastningen (og "150." bliver fx til "150").
+  const onTextDiscardedRef = useRef(onTextDiscarded);
+  useEffect(() => { onTextDiscardedRef.current = onTextDiscarded; });
+  useEffect(() => () => onTextDiscardedRef.current?.(), []);
+
   useEffect(() => {
     if (value === lastExternalValue.current) return;
     const adopt = shouldAdoptExternalValue({

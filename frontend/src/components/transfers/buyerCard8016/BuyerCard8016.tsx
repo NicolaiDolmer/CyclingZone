@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AmountInput from "../../ui/AmountInput.jsx";
+import { useAmountFieldMessage } from "../../../lib/useAmountFieldMessage.js";
 import Button from "../../ui/Button.jsx";
 import { Segmented } from "../../ui/Segmented.jsx";
 import { AlertTriangleIcon } from "../../ui/icons/index.jsx";
@@ -66,7 +67,10 @@ export default function BuyerCard8016({ listing, seasonYear, onOffer, onStartAuc
   const id = `buyer-${listing.id}`;
   const check = checkChoice({ mode, amount, autoPrice, hours, minutes });
   // Et beloeb der hoerer til det andet valg vises straks; et tomt felt foerst naar det er roert.
-  const showIssue = !!check.issue && (check.issue.code !== "empty" || touched);
+  // #9409: er teksten i feltet ugyldig, viser feltet selv beskeden. Så vises
+  // "angiv et beløb" ikke også, for det ville være to beskeder om samme fejl.
+  const amountField = useAmountFieldMessage();
+  const showIssue = !!check.issue && !amountField.invalid && (check.issue.code !== "empty" || touched);
   const issueText = check.issue
     ? (() => {
         const m = issueMessage(check.issue);
@@ -137,10 +141,12 @@ export default function BuyerCard8016({ listing, seasonYear, onOffer, onStartAuc
           value={amount}
           placeholder={undefined}
           errorMessage={undefined}
-          onValueChange={(value: number | null) => {
+          onValueChange={(value: number | null, meta: { isValid: boolean }) => {
             setAmount(value);
             setTouched(true);
+            amountField.track(meta);
           }}
+          onTextDiscarded={amountField.reset}
           aria-invalid={showIssue || undefined}
           aria-describedby={`${id}-check`}
           className={FIELD}

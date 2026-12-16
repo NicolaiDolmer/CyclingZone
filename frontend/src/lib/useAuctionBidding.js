@@ -4,7 +4,7 @@ import { formatBidWarning, computeAvailableForBid, isAuctionTimeExpired } from "
 import { logEvent, logFirstEvent } from "./logEvent";
 import { formatNumber } from "./intl";
 import { MAX_AMOUNT } from "./amountInput.js";
-import { useBlockedAction } from "./useBlockedAction.js";
+import { useBlockedAction, blockedByField } from "./useBlockedAction.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "./reloadGate.js";
 import { reportActionFailure } from "./actionTelemetry.js";
 import { retirementBidWarningTier } from "./riderAge";
@@ -82,10 +82,11 @@ export function useAuctionBidding({
   // Et felt, der tegnes forfra (fx når bundarket vender tilbage efter en
   // bekræftelse), viser igen det gemte, gyldige beløb. Så skal meldingen om
   // ugyldig tekst også væk, ellers er knappen spærret med en forkert grund.
-  const resetInputValidity = useCallback(() => {
-    setBidTextIssue(null);
-    setProxyTextIssue(null);
-  }, []);
+  // Gives til felterne som onTextDiscarded: det dækker både arket, der vender
+  // tilbage efter en bekræftelse, og feltet, der forsvinder ved fuld trup og
+  // kommer igen, når der er plads.
+  const resetBidText = useCallback(() => setBidTextIssue(null), []);
+  const resetProxyText = useCallback(() => setProxyTextIssue(null), []);
   const [bidStatus, setBidStatus] = useState(null);
   const [errorText, setErrorText] = useState("");
   const [warningText, setWarningText] = useState("");
@@ -155,12 +156,8 @@ export function useAuctionBidding({
   // viser den allerede under sig, så her er der ingen note ved knappen. Knappen
   // er stadig spærret, og dens beskrivelse peger på feltets besked (et id, der
   // findes, netop når teksten er ugyldig). Alle andre årsager beholder noten.
-  /** @param {ReturnType<typeof useBlockedAction>} block @param {boolean} shownByField @param {string} fieldMessageId */
-  const withFieldMessage = (block, shownByField, fieldMessageId) => (shownByField
-    ? { ...block, reason: null, blockedProps: { "aria-disabled": true, "aria-describedby": fieldMessageId } }
-    : block);
-  const bidBlock = withFieldMessage(useBlockedAction(bidBlockedReason), !timeExpired && Boolean(bidTextIssue), bidFieldMessageId);
-  const proxyBlock = withFieldMessage(useBlockedAction(proxyBlockedReason), !timeExpired && Boolean(proxyTextIssue), proxyFieldMessageId);
+  const bidBlock = blockedByField(useBlockedAction(bidBlockedReason), !timeExpired && bidTextIssue && bidFieldMessageId);
+  const proxyBlock = blockedByField(useBlockedAction(proxyBlockedReason), !timeExpired && proxyTextIssue && proxyFieldMessageId);
 
   useEffect(() => {
     setBidAmountValue(minBid);
@@ -324,7 +321,7 @@ export function useAuctionBidding({
   return {
     minBid,
     myProxy,
-    bidAmount, setBidAmount, resetInputValidity,
+    bidAmount, setBidAmount, resetBidText, resetProxyText,
     bidStatus, errorText, warningText,
     proxyExpanded, setProxyExpanded,
     proxyInput, setProxyInput,

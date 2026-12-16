@@ -340,7 +340,7 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   expect(bids[0].body).toMatchObject({ amount: 25000 });
 });
 
-test("budarket på telefon: samme besked i felt og note, og ingen hængende spærring efter autobud-bekræftelsen", async ({ page }, testInfo) => {
+test("budarket på telefon: beskeden står kun under feltet, og ingen hængende spærring efter autobud-bekræftelsen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium", "Budarket er telefonens vej til buddet.");
   const bids: Write[] = [];
   await page.route("**/api/auctions/*/*", (route: Route) => {
@@ -357,7 +357,8 @@ test("budarket på telefon: samme besked i felt og note, og ingen hængende spæ
   const bidButton = sheet.getByTestId("auction-sheet-bid");
   const note = sheet.getByRole("status");
 
-  // 1) For stort beløb: feltet og noten ved knappen viser begge grænsen.
+  // 1) For stort beløb: grænsen står ét sted (under feltet), der er ingen note
+  //    ved knappen, og knappens beskrivelse peger på feltets besked.
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
   await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
@@ -373,6 +374,9 @@ test("budarket på telefon: samme besked i felt og note, og ingen hængende spæ
   const proxy = sheet.getByTestId("auction-sheet-proxy");
   await proxy.getByRole("button").first().click();
   const proxySave = proxy.getByRole("button", { name: "Gem autobud-loft" });
+  // Feltet får først sit forslag (mindste bud) i en effekt efter åbningen. Vent
+  // på det, ellers kan forslaget overskrive det, testen skriver.
+  await expect(proxy.getByRole("textbox")).toHaveValue("50000");
   await proxy.getByRole("textbox").fill("60000");
   // Siger hvorfor, hvis knappen mod forventning er spærret (i stedet for et klik, der løber tør for tid).
   await expect(proxy.getByRole("status")).toHaveCount(0);
@@ -422,4 +426,53 @@ test("tabelrækken på auktionssiden: beskeden står ét sted, og Byd peger på 
   await bidInput.fill("10");
   await expect(row.getByRole("status").filter({ hasText: /Hæv dit bud til mindst/ })).toHaveCount(1);
   await expectBlockedWithDescription(bidButton, /Hæv dit bud til mindst 50\.000 CZ\$/);
+});
+
+test("markedet: tilbudsform og ret listepris viser kun én besked ved et ugyldigt beløb", async ({ page }) => {
+  await installMarketMocks(page);
+  const mine = {
+    id: "listing-9409-mine", rider: { ...rider("rider-9409-g", "Viggo", "Lindberg"), team: { id: TEST_TEAM.id, name: TEST_TEAM.name } },
+    asking_price: 700000, seller: { id: TEST_TEAM.id, name: TEST_TEAM.name }, created_at: "2026-12-10T08:00:00.000Z",
+  };
+  const theirs = {
+    id: "listing-9409-theirs", rider: { ...rider("rider-9409-h", "Oskar", "Vinther"), team: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name } },
+    asking_price: 600000, seller: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name }, created_at: "2026-12-10T08:00:00.000Z",
+  };
+  await page.route("**/api/transfers", (route: Route) => (route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
+    : json(route, [mine, theirs])));
+  await login(page);
+  await page.goto("/transfers?tab=market");
+  const sheet = page.getByTestId("market-listing-sheet");
+  const open = (id: string) => page.getByTestId(`market-more-${id}`).or(page.getByTestId(`market-action-${id}`)).locator("visible=true").first().click();
+
+  // Tilbud på en andens rytter.
+  await open(theirs.id);
+  const offerInput = sheet.getByTestId("market-offer-amount");
+  const offerSend = sheet.getByTestId("market-offer-send");
+  await offerInput.fill(TOO_LARGE);
+  await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
+  await expect(sheet.getByText("Angiv et tilbud over 0 CZ$")).toHaveCount(0);
+  await expect(sheet.getByRole("status")).toHaveCount(0);
+  await expectBlockedWithDescription(offerSend, TOO_LARGE_TEXT);
+  // En anden årsag (0 CZ$) beholder sin note.
+  await offerInput.fill("0");
+  await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(0);
+  await expectBlockedWithDescription(offerSend, /Angiv et tilbud over 0 CZ\$/);
+  await offerInput.fill("650000");
+  await expect(offerSend).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+
+  // Ret prisen på egen rytter.
+  await page.goto("/transfers?tab=market");
+  await open(mine.id);
+  await sheet.getByRole("button", { name: "Redigér pris" }).click();
+  const priceInput = sheet.getByTestId("transfer-edit-price-input");
+  const save = sheet.getByRole("button", { name: "Gem", exact: true });
+  await priceInput.fill(TOO_LARGE);
+  await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
+  await expect(sheet.getByText("Angiv et helt tal over 0 CZ$")).toHaveCount(0);
+  await expectBlockedWithDescription(save, TOO_LARGE_TEXT);
+  await priceInput.fill("0");
+  await expectBlockedWithDescription(save, /Angiv et helt tal over 0 CZ\$/);
 });

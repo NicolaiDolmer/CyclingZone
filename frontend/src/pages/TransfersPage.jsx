@@ -35,7 +35,8 @@ import {
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
   ArrowUpIcon, ArrowDownIcon, BikeIcon, ChevronRightIcon, SkeletonLines, CheckIcon, XIcon,
 } from "../components/ui";
-import { useBlockedAction } from "../lib/useBlockedAction.js";
+import { useBlockedAction, blockedByField } from "../lib/useBlockedAction.js";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.js";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";
@@ -840,7 +841,12 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
   const priceInvalid = !Number.isInteger(price) || price <= 0;
   // #3012: knappen var disabled uden nogen synlig grund — spilleren kunne ikke
   // se HVAD der gjorde prisen ugyldig.
-  const priceBlock = useBlockedAction(!busy && priceInvalid ? t("transferCard.priceInvalid") : null);
+  // #9409: er teksten i feltet ugyldig, viser feltet selv beskeden, og noten her udelades.
+  const priceField = useAmountFieldMessage();
+  const priceBlock = blockedByField(
+    useBlockedAction(!busy && priceInvalid ? t("transferCard.priceInvalid") : null),
+    !busy && priceField.invalid && priceField.feedbackId,
+  );
 
   async function savePrice() {
     setBusy(true);
@@ -869,7 +875,9 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
         <label className="text-cz-3 text-xs uppercase tracking-wider">{t("transferCard.editPriceLabel")}</label>
         <div className="flex flex-col sm:flex-row gap-2">
           <AmountInput value={price}
-            onValueChange={v => setPrice(v)}
+            onValueChange={(v, meta) => { setPrice(v); priceField.track(meta); }}
+            feedbackId={priceField.feedbackId}
+            onTextDiscarded={priceField.reset}
             data-testid="transfer-edit-price-input"
             wrapperClassName="min-w-0 flex-1"
             className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
@@ -885,7 +893,7 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
             </Button>
           </div>
         </div>
-        {priceBlock.blocked && (
+        {priceBlock.reason && (
           <BlockedNote id={priceBlock.reasonId} pulseKey={priceBlock.pulseKey} className="text-2xs">
             {priceBlock.reason}
           </BlockedNote>
@@ -958,7 +966,12 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
   }
 
   // #3012: knappen var disabled ved offerAmt<=0 uden nogen synlig grund.
-  const offerBlock = useBlockedAction(!loading && offerAmt <= 0 ? t("offerCard.form.offerAmountBlocked") : null);
+  // #9409: er teksten i feltet ugyldig, viser feltet selv beskeden, og noten her udelades.
+  const offerField = useAmountFieldMessage();
+  const offerBlock = blockedByField(
+    useBlockedAction(!loading && offerAmt <= 0 ? t("offerCard.form.offerAmountBlocked") : null),
+    !loading && offerField.invalid && offerField.feedbackId,
+  );
 
   // #9011: i rækkens ark (wireframe 02b punkt 6) står felterne under hinanden,
   // og "Send tilbud" er arkets ene gold-knap i fuld bredde.
@@ -968,7 +981,9 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
         <label className="flex flex-col gap-1 text-xs text-cz-2">
           {t("marketRow.offerLabel")}
           <AmountInput value={offerAmt}
-            onValueChange={v => setOfferAmt(v ?? 0)}
+            onValueChange={(v, meta) => { setOfferAmt(v ?? 0); offerField.track(meta); }}
+            feedbackId={offerField.feedbackId}
+            onTextDiscarded={offerField.reset}
             data-testid="market-offer-amount"
             wrapperClassName="min-w-0"
             className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
@@ -983,7 +998,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
           loading={loading} disabled={loading} {...offerBlock.blockedProps}>
           {t("marketRow.offer")}
         </Button>
-        {offerBlock.blocked && (
+        {offerBlock.reason && (
           <BlockedNote id={offerBlock.reasonId} pulseKey={offerBlock.pulseKey} className="text-2xs">
             {offerBlock.reason}
           </BlockedNote>
@@ -1006,7 +1021,9 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
     <div className="flex flex-col gap-2">
       <div className="flex flex-col sm:flex-row gap-2">
         <AmountInput value={offerAmt}
-          onValueChange={v => setOfferAmt(v ?? 0)}
+          onValueChange={(v, meta) => { setOfferAmt(v ?? 0); offerField.track(meta); }}
+          feedbackId={offerField.feedbackId}
+          onTextDiscarded={offerField.reset}
           aria-label={t("offerCard.form.newOfferLabel")}
           wrapperClassName="min-w-0 flex-1"
           className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
@@ -1016,7 +1033,7 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
           {t("transferCard.send")}
         </Button>
       </div>
-      {offerBlock.blocked && (
+      {offerBlock.reason && (
         <BlockedNote id={offerBlock.reasonId} pulseKey={offerBlock.pulseKey} className="text-2xs">
           {offerBlock.reason}
         </BlockedNote>

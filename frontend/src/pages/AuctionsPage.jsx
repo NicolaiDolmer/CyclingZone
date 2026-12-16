@@ -313,7 +313,7 @@ function SortHeaderButton({ sortKey, label, sort, sortDir, onSort, className = "
 function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
   const { t } = useTranslation(["auctions", "common"]);
   const { canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
-  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
+  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
   return (
     <div className="flex flex-col gap-0.5">
       <div className={BID_GRID}>
@@ -341,6 +341,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
                 onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
                 showPreview={false}
                 feedbackId={bidFieldMessageId}
+                onTextDiscarded={resetBidText}
                 data-tour={isFirst ? "auctions-bid-input" : undefined}
                 aria-label={t("auctions:bid.inputAria")}
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
@@ -418,7 +419,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
 function ProxyControls({ bidding, t }) {
   const {
     myProxy, proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
-    proxyStatus, proxyErrorText, proxyBlock, proxyFieldMessageId, handleSaveProxy, handleRemoveProxy,
+    proxyStatus, proxyErrorText, proxyBlock, proxyFieldMessageId, resetProxyText, handleSaveProxy, handleRemoveProxy,
   } = bidding;
   if (!proxyExpanded) {
     return (
@@ -453,6 +454,7 @@ function ProxyControls({ bidding, t }) {
           onValueChange={(v, meta) => setProxyInput(v ?? 0, meta)}
           showPreview={false}
           feedbackId={proxyFieldMessageId}
+          onTextDiscarded={resetProxyText}
           placeholder={t("auctions:bid.proxy.placeholder")}
           aria-label={t("auctions:bid.proxy.inputAria")}
           wrapperClassName="min-w-0 flex-1"
@@ -487,20 +489,14 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
   const typeLabel = useTypeColumnLabel();
   const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
   const bidding = useRowBidding(auction, ctx, t);
-  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, handleBid, riderName } = bidding;
+  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName } = bidding;
   const age = ageForSeason(r?.birthdate, ctx.seasonYear);
   const valueDelta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, r) : null;
   const canProxy = canBid && !roomBlocked;
   // Åbnet fra rækkens "+ Autobud": feltet står klar med det samme. Kun ved
   // åbning (ref pr. auktion); senere ændringer styrer spilleren selv.
   const proxyOpenedForRef = useRef(/** @type {string | null} */ (null));
-  const { setProxyExpanded, resetInputValidity } = bidding;
-  // #9409: arket (og dets felter) tegnes forfra, når det vender tilbage efter en
-  // bekræftelse. Felterne viser da de gemte beløb, så meldingen om ugyldig tekst
-  // må ikke hænge ved og spærre knappen.
-  useEffect(() => {
-    if (!covered) resetInputValidity();
-  }, [covered, resetInputValidity]);
+  const { setProxyExpanded } = bidding;
   useEffect(() => {
     if (proxyOpenedForRef.current === auction.id) return;
     proxyOpenedForRef.current = auction.id;
@@ -575,6 +571,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
                   value={bidAmount}
                   onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
                   feedbackId={bidFieldMessageId}
+                onTextDiscarded={resetBidText}
                   data-testid="auction-sheet-bid-input"
                   wrapperClassName="min-w-0"
                   feedbackClassName="text-2xs text-cz-danger"

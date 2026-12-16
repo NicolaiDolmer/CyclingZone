@@ -215,20 +215,37 @@ test("bud og autobud er spærret, mens feltets tekst er ugyldig (#9409)", () => 
   assert.match(hook, /setProxyTextIssue\(textIssue\(meta\)\);/);
   // Beskeden står kun ét sted (ejer 16/12): feltet viser den, noten udelades, og
   // knappens beskrivelse peger på feltets besked.
-  assert.match(hook, /\? \{ \.\.\.block, reason: null, blockedProps: \{ "aria-disabled": true, "aria-describedby": fieldMessageId \} \}/);
-  assert.match(hook, /withFieldMessage\(useBlockedAction\(bidBlockedReason\), !timeExpired && Boolean\(bidTextIssue\), bidFieldMessageId\)/);
-  assert.match(hook, /withFieldMessage\(useBlockedAction\(proxyBlockedReason\), !timeExpired && Boolean\(proxyTextIssue\), proxyFieldMessageId\)/);
+  assert.match(source("./useBlockedAction.js"), /return \{ \.\.\.block, blocked: true, reason: null, blockedProps: \{ "aria-disabled": true, "aria-describedby": fieldMessageId \} \};/);
+  assert.match(hook, /blockedByField\(useBlockedAction\(bidBlockedReason\), !timeExpired && bidTextIssue && bidFieldMessageId\)/);
+  assert.match(hook, /blockedByField\(useBlockedAction\(proxyBlockedReason\), !timeExpired && proxyTextIssue && proxyFieldMessageId\)/);
   assert.match(source("../components/ui/AmountInput.jsx"), /<p id=\{feedbackId\}/);
   // Alle fem felter giver deres besked det id, knappen peger på.
   const fields = source("../pages/AuctionsPage.jsx") + source("../pages/RiderStatsPage.jsx");
   assert.equal((fields.match(/feedbackId=\{bidFieldMessageId\}/g) ?? []).length, 3);
   assert.equal((fields.match(/feedbackId=\{proxyFieldMessageId\}/g) ?? []).length, 2);
   assert.match(source("../components/ui/AmountInput.jsx"), /reason: nextIsEmpty \? undefined : nextParsed\.reason,/);
-  // Bundarket nulstiller meldingen, når det vender tilbage efter en bekræftelse.
-  assert.match(source("../pages/AuctionsPage.jsx"), /if \(!covered\) resetInputValidity\(\);/);
+  // Feltet melder, når det forsvinder (ark dækket af en bekræftelse, fuld trup), og meldingen om ugyldig tekst glemmes.
+  assert.match(source("../components/ui/AmountInput.jsx"), /useEffect\(\(\) => \(\) => onTextDiscardedRef\.current\?\.\(\), \[\]\);/);
+  assert.equal((fields.match(/onTextDiscarded=\{resetBidText\}/g) ?? []).length, 3);
+  assert.equal((fields.match(/onTextDiscarded=\{resetProxyText\}/g) ?? []).length, 2);
   // Alle fem felter sender feltets melding med, ellers kan flaget aldrig sættes.
   const calls = source("../pages/AuctionsPage.jsx") + source("../pages/RiderStatsPage.jsx");
   assert.equal((calls.match(/onValueChange=\{\(v, meta\) => setBidAmount\(v \?\? 0, meta\)\}/g) ?? []).length, 3);
   assert.equal((calls.match(/onValueChange=\{\(v, meta\) => setProxyInput\(v \?\? 0, meta\)\}/g) ?? []).length, 2);
   assert.doesNotMatch(calls, /onValueChange=\{v => set(BidAmount|ProxyInput)\(/);
+});
+
+// #9409 (dom på 4c759274e): andre beløbsfelter havde samme dobbelte besked.
+test("felter med egen regel under knappen viser kun feltets besked, når teksten er ugyldig (#9409)", () => {
+  const transfers = source("../pages/TransfersPage.jsx");
+  // Ret listepris og tilbudsform (ark + inline): noten udelades, knappen peger på feltets besked.
+  assert.match(transfers, /!busy && priceField\.invalid && priceField\.feedbackId/);
+  assert.match(transfers, /!loading && offerField\.invalid && offerField\.feedbackId/);
+  assert.equal((transfers.match(/feedbackId=\{offerField\.feedbackId\}/g) ?? []).length, 2);
+  assert.equal((transfers.match(/onTextDiscarded=\{offerField\.reset\}/g) ?? []).length, 2);
+  assert.doesNotMatch(transfers, /\{(price|offer)Block\.blocked && \(/);
+  // Startpris på ryttersiden og holdsiden, og køberkortet: egen besked skjules.
+  assert.match(source("../pages/RiderStatsPage.jsx"), /\{priceError && !priceField\.invalid && \(/);
+  assert.match(source("../pages/TeamPage.jsx"), /\{auctionPriceError && !auctionPriceField\.invalid && \(/);
+  assert.match(source("../components/transfers/buyerCard8016/BuyerCard8016.tsx"), /!!check\.issue && !amountField\.invalid &&/);
 });
