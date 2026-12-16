@@ -181,6 +181,7 @@ export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamI
 }
 
 async function isParkedForDelivery(supabase, riderId) {
+  // pagination-safe: opslag paa primaernoeglen, hoejst en raekke
   const { data, error } = await supabase.from("riders").select("pending_team_id").eq("id", riderId);
   if (error) throw new Error(`deferSystemRelease(${riderId}): parked lookup: ${error.message}`);
   return data?.[0]?.pending_team_id != null;

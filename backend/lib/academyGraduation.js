@@ -684,8 +684,8 @@ export async function defaultResolveGraduate(supabase, {
  * (`released:false, deferred:true`). Grad-raekken rettes til 'released' med det samme, saa
  * ingen anden sti tager ham imens; beskeden sendes, naar han faktisk gaar.
  *
- * @param {object} supabase
- * @param {{teamId:string, riderId?:string, rider?:object, now?:Date, notify?:Function}} args
+ * @param {any} supabase
+ * @param {{teamId:string, riderId?:string, rider?:any, now?:Date, notify?:Function}} args
  * @returns {Promise<{released:boolean, riderId:string, deferred?:boolean, reason?:string}>}
  */
 export async function releaseUnsoldGraduate(supabase, {
