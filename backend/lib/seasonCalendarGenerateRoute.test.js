@@ -49,6 +49,24 @@ test("GET preview giver buildTierMaterializationPlan seasonNumber (S6-placerings
   );
 });
 
+// #9431: fra S7 skal knappen og previewet bygge PRÆCIS den kalender værktøjet bygger.
+test("admin-vejen bruger værktøjets faste frø fra S7 og sæsonnummeret før (#9431)", async () => {
+  const { calendarSeedForSeason, FIXED_CALENDAR_SEED } = await import("./calendarTierCaps.js");
+  assert.deepEqual([3, 4, 5, 6].map(calendarSeedForSeason), [3, 4, 5, 6]);
+  for (const season of [7, 8, 20]) assert.equal(calendarSeedForSeason(season), FIXED_CALENDAR_SEED);
+  assert.equal(calendarSeedForSeason(null), FIXED_CALENDAR_SEED);
+  assert.match(apiSource, /seedQ >= 0 \? seedQ : calendarSeedForSeason\(season\.number\)/);
+});
+
+test("GET preview henter de felter terræntrinnet vælger efter, og ingen pensionerede løb (#9431)", () => {
+  const block = handlerBlock('router.get("/admin/seasons/:id/generate-calendar/preview"');
+  const columns = block.match(/columns: "([^"]+)"/)[1].split(/,\s*/);
+  for (const column of ["external_id", "date_text", "terrain_archetype", "race_identity_type", "signature", "authored_route"]) {
+    assert.ok(columns.includes(column), `preview mangler ${column}`);
+  }
+  assert.match(block, /\.is\("retired_at", null\)/);
+});
+
 test("POST /admin/seasons/:id/generate-calendar er requireAdmin + adminWriteLimiter-gated", () => {
   assert.match(
     apiSource,
