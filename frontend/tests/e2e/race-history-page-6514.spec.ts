@@ -296,6 +296,32 @@ test.describe("løbssiden #6514", () => {
     await expect(page.getByTestId("race-history-teams").locator("tbody tr")).toHaveCount(6);
   });
 
+  // Dirigent 16/12: lange holdnavne brydes over højst to linjer på telefon, aldrig "…".
+  test("trin 3: lange holdnavne kan læses helt på mobil i begge faner", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page);
+    const long = "AI Pinnacle Cycling Collective";
+    const payload = tabsPayload();
+    payload.teams[0].team = long;
+    payload.stageWinners.forEach((w) => { w.team = long; });
+    await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => json(route, payload));
+    await gotoRace(page);
+    const view = page.getByTestId("race-history-view-mobile");
+    for (const [tab, testId] of [["Hold", "race-history-teams"], ["Etapevindere", "race-history-stage-list"]] as const) {
+      await view.getByRole("button", { name: tab }).click();
+      const name = page.getByTestId(testId).getByText(long).first();
+      await expect(name).toBeVisible();
+      expect(await name.evaluate((el) => {
+        const cell = el.closest("td") as HTMLElement;
+        return {
+          clipped: cell.scrollWidth > cell.clientWidth,
+          lines: new Set([...el.getClientRects()].map((r) => Math.round(r.top))).size,
+          pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        };
+      })).toEqual({ clipped: false, lines: 2, pageScrolls: false });
+    }
+  });
+
   // Gennemgang 15/12: boksen må ikke klippe navn nummer to, og nationen siger, hvad den bygger på.
   test("rekordlinjen: alle navne kan læses, og nationen viser sit grundlag", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

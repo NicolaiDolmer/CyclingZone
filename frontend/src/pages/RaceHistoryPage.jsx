@@ -473,7 +473,8 @@ export default function RaceHistoryPage() {
                     <tbody className="tabular-nums">
                       {teams.map((tm) => (
                         <tr key={tm.key} className="group hover:bg-cz-subtle">
-                          <td className="sticky left-0 z-table-col max-w-[180px] truncate border-b border-cz-border bg-cz-card py-2 pe-3 font-medium text-cz-1 group-hover:bg-cz-subtle sm:max-w-[260px]">
+                          <td className="sticky left-0 z-table-col min-w-[168px] max-w-[180px] border-b border-cz-border bg-cz-card py-2 pe-3 font-medium text-cz-1 [overflow-wrap:anywhere] group-hover:bg-cz-subtle sm:max-w-[260px] sm:truncate">
+                            {/* Telefon: lange holdnavne brydes over to linjer i stedet for at blive klippet. */}
                             <TeamLink id={tm.teamId} tab={undefined} className="hover:text-cz-accent-t transition-colors">{tm.team ?? "–"}</TeamLink>
                           </td>
                           <td className="border-b border-cz-border px-3 py-2 text-right font-data">{formatNumber(tm.wins)}</td>
@@ -548,7 +549,7 @@ export default function RaceHistoryPage() {
                         <tr className="text-left text-2xs uppercase tracking-[.04em] text-cz-3">
                           <th scope="col" className="w-12 border-b border-cz-border py-2 pe-2 font-medium">{t("history.col.stage")}</th>
                           <th scope="col" className="border-b border-cz-border px-2 py-2 font-medium">{podiumLabel(1)}</th>
-                          <th scope="col" className="w-[36%] border-b border-cz-border px-2 py-2 font-medium">{t("history.col.team")}</th>
+                          <th scope="col" className="w-[37%] border-b border-cz-border py-2 ps-2 font-medium">{t("history.col.team")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -557,8 +558,8 @@ export default function RaceHistoryPage() {
                           return (
                             <tr key={st.stage}>
                               <td className="border-b border-cz-border py-2 pe-2 tabular-nums text-cz-2">{formatNumber(st.stage)}</td>
-                              <td className="truncate border-b border-cz-border px-2 py-2"><RiderName f={w} hoverKey={hoverKey} onHover={setHoverKey} /></td>
-                              <td className="truncate border-b border-cz-border px-2 py-2 text-cz-2">
+                              <td className="truncate border-b border-cz-border py-2 pe-1 ps-2"><RiderName f={w} hoverKey={hoverKey} onHover={setHoverKey} /></td>
+                              <td className="border-b border-cz-border py-2 ps-2 text-cz-2 [overflow-wrap:anywhere]">
                                 {w?.team ? <TeamLink id={w.teamId} tab={undefined} className="hover:text-cz-accent-t transition-colors">{w.team}</TeamLink> : "–"}
                               </td>
                             </tr>
