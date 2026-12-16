@@ -113,7 +113,10 @@ export function lockfileProblem(beforeText, afterText) {
   if (root) return root;
 
   const direct = new Set(DEP_MAPS.flatMap((map) => Object.keys(b[''][map] ?? {})));
-  const wanted = new Set(Object.values(b).flatMap((v) => DEP_MAPS.flatMap((map) => Object.keys(v?.[map] ?? {}))));
+  // En pakke, der kun peger paa sig selv, er ikke brugt af nogen.
+  const wanted = new Set(Object.entries(b).flatMap(([p, v]) => DEP_MAPS.flatMap((map) => Object.keys(v?.[map] ?? {})).filter((n) => n !== nameFromPath(p))));
+  const known = new Map();
+  for (const [p, v] of Object.entries(a)) if (p) known.set(v?.name ?? nameFromPath(p), [...(known.get(v?.name ?? nameFromPath(p)) ?? []), v?.version]);
   const scripted = new Set(Object.entries(a).filter(([, v]) => v?.hasInstallScript).map(([p, v]) => v.name ?? nameFromPath(p)));
   for (const path of Object.keys(a)) {
     if (!(path in b) && direct.has(path.replace(/^node_modules\//, ''))) return `direkte pakke fjernet: ${path}`;
@@ -139,9 +142,16 @@ export function lockfileProblem(beforeText, afterText) {
     const tarball = `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${entry.version}.tgz`;
     if (entry.resolved !== tarball) return `${name}@${entry.version}: resolved er ikke pakkens egen adresse i npm-registret`;
     if (!INTEGRITY_RE.test(String(entry.integrity ?? ''))) return `${name}@${entry.version}: integrity mangler`;
-    if (!old) continue;
+    if (!old) {
+      // En ny placering maa ikke smugle en aeldre version ind end dem, der allerede er i brug.
+      const versions = known.get(name) ?? [];
+      if (versions.length && versions.every((v) => isLower(v, entry.version))) return `${name}: downgrade i ny placering (${versions[0]} -> ${entry.version})`;
+      continue;
+    }
     if (old.version === entry.version) {
-      if (old.integrity !== entry.integrity || old.resolved !== entry.resolved) return `${name}@${entry.version}: samme version, andet indhold`;
+      // Kun npm's egne maerker om placering maa skifte, naar versionen er den samme.
+      const marks = ['dev', 'optional', 'devOptional', 'peer', 'extraneous'];
+      if (!isDeepStrictEqual(without(old, marks), without(entry, marks))) return `${name}@${entry.version}: samme version, andet indhold`;
       continue;
     }
     if (isLower(old.version, entry.version)) return `${name}: downgrade (${old.version} -> ${entry.version})`;

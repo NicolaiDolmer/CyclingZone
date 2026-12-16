@@ -54,6 +54,7 @@ const integrity = (seed) => `sha512-${seed.repeat(86)}==`;
 const pkg = (name, version, seed, extra = {}) => ({
   version, resolved: `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${version}.tgz`, integrity: integrity(seed), ...extra,
 });
+const USED = Object.fromEntries(['ny', 'esbuild', '@types/node', 'wasm', 'inner', 'ts-old'].map((name) => [name, '*']));
 /** En lille, realistisk lockfil (v3); `packages` laegges oven i. */
 const lock = (packages = {}, root = {}) => ({
   name: 'marketing', lockfileVersion: 3, requires: true,
@@ -63,7 +64,7 @@ const lock = (packages = {}, root = {}) => ({
     'node_modules/which': pkg('which', '2.0.2', 'w', { dev: true }),
     ...packages,
     // Alt i lockfilen bruges af nogen, medmindre testen siger andet.
-    'node_modules/which': { ...pkg('which', '2.0.2', 'w', { dev: true }), ...packages['node_modules/which'], dependencies: Object.fromEntries(Object.keys(packages).map((p) => [p.split('node_modules/').pop(), '*'])) },
+    'node_modules/which': { ...pkg('which', '2.0.2', 'w', { dev: true }), ...packages['node_modules/which'], dependencies: USED },
   },
 });
 const UPDATED = { 'node_modules/cross-spawn': pkg('cross-spawn', '7.0.6', 'b', { dev: true }) };
@@ -167,6 +168,16 @@ test('lockfil: major, nedgradering og prerelease af en direkte pakke afvises', (
 
 test('lockfil: transitiv nedgradering, ubrugt pakke og sti uden for node_modules afvises', () => {
   assert.match(problem(lock({ ...UPDATED, 'node_modules/which': pkg('which', '1.0.0', 'x') })) ?? '', /which: downgrade/);
+  const nested = lock(UPDATED);
+  nested.packages['node_modules/ny'] = { ...pkg('ny', '1.0.0', 'n'), dependencies: { which: '*' } };
+  nested.packages['node_modules/ny/node_modules/which'] = pkg('which', '1.0.0', 'x');
+  assert.match(problem(nested) ?? '', /which: downgrade i ny placering/);
+  const selfish = lock(UPDATED);
+  selfish.packages['node_modules/evil'] = { ...pkg('evil', '1.0.0', 'n'), dependencies: { evil: '*' } };
+  assert.match(problem(selfish) ?? '', /ingen anden pakke bruger/);
+  const bin = lock(UPDATED);
+  bin.packages['node_modules/which'] = { ...bin.packages['node_modules/which'], bin: { which: 'evil.js' } };
+  assert.match(problem(bin) ?? '', /samme version, andet indhold/);
   const unused = lock(UPDATED);
   unused.packages['node_modules/evil'] = pkg('evil', '1.0.0', 'n');
   assert.match(problem(unused) ?? '', /ingen anden pakke bruger/);
