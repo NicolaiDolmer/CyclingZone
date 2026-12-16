@@ -160,7 +160,7 @@ import * as transferNotif from "../lib/transferNotifications.js";
 import { withdrawCounterOffer, claimCounterForAccept, buildCounterOfferWithdrawnNotification } from "../lib/counterOfferWithdraw.js"; // #6463
 import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/parkedRiderGuard6181.js"; // #6181
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
-import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseTradeIssue, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
+import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
@@ -1931,6 +1931,8 @@ async function loadOwnedRiderForExtension(req, riderId) {
   if (rider.is_retired) {
     return { error: { status: 409, body: { error: "This rider has retired", errorCode: "rider_retired" } } };
   }
+  const pending = await getPendingReleaseForRider(supabase, rider.id); // #9258: frigivelsen er endelig, en forlængelse ville gå tabt
+  if (pending) return { error: pendingReleaseTradeIssue(pending.raceName) };
   return { rider };
 }
 

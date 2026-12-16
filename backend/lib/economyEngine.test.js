@@ -3770,6 +3770,7 @@ function createSeasonStartSupabase({
         };
       }
 
+      if (table === "pending_rider_releases") return noWaitingReleases(); // #9258
       throw new Error(`createSeasonStartSupabase: uventet tabel "${table}"`);
     },
   };
@@ -5446,6 +5447,29 @@ test("#4153 · processSeasonStart i sæson 1 (ingen rytterudvikling) slår intet
 
   assert.equal(lookedUp, false, "ingen motor-kørsel i sæson 1 ⇒ ingen pensioner at undtage");
   assert.equal(payrollDeps.retiringRiderIds.size, 0);
+});
+
+test("#9258 · en rytter, der kun kører sit etapeløb færdigt, lønnes ikke og er ikke til tvangssalg; en læsefejl stopper før lønnen", async () => {
+  const seasonId = "season-4";
+  const supabase = createSeasonStartSupabase({
+    season: { id: seasonId, number: 4 },
+    prevSeasonId: "season-3",
+    prevStandings: [],
+    team: makeSeason1Team({ balance: INITIAL_BALANCE, division: 3, sponsor_income: 340_000 }),
+  });
+  const payrollDeps = [];
+  const deps = {
+    supabase,
+    loadRetiringRiderIds: async () => new Set(["r-old"]),
+    runSeasonPayroll: async (_client, _seasonId, given) => { payrollDeps.push(given); return { results: [], summary: {} }; },
+    developRidersForSeason: async () => ({ developed: 0, grew: 0, declined: 0, retired: 0 }),
+  };
+  await assert.rejects(processSeasonStart(seasonId, { ...deps, loadRiderIdsWaitingForRelease: async () => { throw new Error("lookup boom"); } }), /lookup boom/);
+  assert.equal(payrollDeps.length, 0, "lønnen bogføres kun én gang, så der gættes ikke");
+
+  await processSeasonStart(seasonId, { ...deps, loadRiderIdsWaitingForRelease: async () => new Set(["r-waiting"]) });
+  assert.deepEqual([...payrollDeps[0].retiringRiderIds].sort(), ["r-old", "r-waiting"]);
+  assert.deepEqual([...payrollDeps[0].leavingAfterRaceIds], ["r-waiting"]);
 });
 
 test("#4153 · et fejlende pensions-opslag vælter ikke sæsonstarten — alle lønnes som før", async () => {
@@ -7180,6 +7204,21 @@ test("#9258 · tvangssalget tager aldrig en rytter, der er midt i et etapeløb",
   assert.equal(ctx.financeRows.some((row) => row.type === "forced_debt_sale" || row.reason_code === "forced_debt_sale"), false, "intet salg bogføres");
 });
 
+test("#9258 · tvangssalget krediterer ikke en rytter, der venter på sin frigivelse, selv om løbet lige er slut", async () => {
+  const teamId = "team-9258-waiting";
+  const ctx = createDebtClusterSupabase({ teamId });
+  await processTeamSeasonPayroll(makeAcademyForcedSaleTeam(teamId), "season-9258", {
+    supabase: ctx.supabase,
+    leavingAfterRaceIds: new Set(["rider-academy"]),
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => {},
+    getTotalDebt: async () => 700_000,
+    repayLoansFromForcedSale: async () => ({ totalRepaid: 0, loans: [] }),
+  });
+  assert.equal(ctx.riderUpdates.length, 0);
+  assert.equal(ctx.financeRows.some((row) => row.reason_code === "forced_debt_sale"), false);
+});
+
 test("#2257 · #2982-resume-grenen fjerner også akademi-mærket", async () => {
   const teamId = "team-2257-resume";
   const seasonId = "season-2257-resume";
@@ -8074,5 +8113,11 @@ test("#2976 · en fejlende oprykkerbesked må ikke efterlade pyramiden halvt fly
 function noActiveStageRaces(racingRiderIds = []) {
   const races = racingRiderIds.length ? [{ id: "race-live" }] : [];
   const q = { select: () => q, eq: () => q, neq: () => q, gt: async () => ({ data: races, error: null }) };
+  return q;
+}
+
+// #9258: ingen rytter venter på at blive frigivet efter et etapeløb.
+function noWaitingReleases() {
+  const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: [], error: null }) };
   return q;
 }

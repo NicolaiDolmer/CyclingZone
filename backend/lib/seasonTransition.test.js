@@ -6,6 +6,7 @@ import {
   closePrevTransferWindow,
   computeSeasonUuid,
   computeTransferWindowUuid,
+  findFailedCutoverPhase,
   insertTransferWindowIfMissing,
   resolveTransitionSourceSeason,
   transitionToNextSeason,
@@ -1988,3 +1989,12 @@ test("insertTransferWindowIfMissing — manual flow på sæson 1 matcher engine'
   assert.equal(window.id, "00000000-0000-0000-0000-00000001aaaa", "matcher engine's UUID-mønster");
 });
 
+test("#9258 · en fejlet frigivelse standser offentliggørelsen, så skiftet køres igen", () => {
+  const ok = [{ phase: "contract_expiry_release", failed: 0 }, { phase: "retirement_release", failed: 0, deferredByRacing: 2 }];
+  assert.equal(findFailedCutoverPhase(ok), undefined, "en udskudt frigivelse er ikke en fejl");
+  for (const phase of ["contract_expiry_release", "retirement_release"]) {
+    assert.equal(findFailedCutoverPhase([...ok, { phase, failed: 1 }]).phase, phase);
+  }
+  assert.equal(findFailedCutoverPhase([{ phase: "discord_broadcast", failed: 1 }]), undefined, "andre fasers tællere er uændrede");
+  assert.equal(findFailedCutoverPhase([{ phase: "x", error: "boom" }]).phase, "x");
+});

@@ -38,7 +38,8 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { applySeniorSquadFilter } from "./squads.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
-import { deferSystemReleaseUntilRaceEnds, getActiveStageRaceByRider, isWaitingForReleaseError } from "./stageRaceTransferDefer.js";
+import { deferSystemReleaseUntilRaceEnds, getActiveStageRaceByRider } from "./stageRaceTransferDefer.js";
+import { isPendingReleaseGuardError } from "./riderReleaseDefer8153.js";
 import { notifyUser as defaultNotifyUser } from "./notificationService.js";
 import { captureException } from "./sentry.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
@@ -223,7 +224,7 @@ export async function releaseExpiredContractRiders({
         .eq("is_academy", rider.is_academy === true)
         .select("id");
       // Løbet sluttede lige før en genkørsel: hans ventende frigivelse udføres af heal-sweepet.
-      if (isWaitingForReleaseError(error)) { stats.deferredByRacing += 1; continue; }
+      if (isPendingReleaseGuardError(error)) { stats.deferredByRacing += 1; continue; }
       if (error) throw new Error(`releaseExpiredContractRiders(${rider.id}): ${error.message}`);
       if (!released || released.length === 0) continue;
 

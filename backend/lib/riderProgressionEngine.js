@@ -46,7 +46,7 @@ import {
   noticeFreezePatch,
 } from "./retirementNotice.js";
 import { notifyTeamOwner } from "./notificationService.js";
-import { getRidersInActiveStageRace, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
+import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 
 // Sæson 1 = launch-året (2026). Alder er SÆSON-drevet (ikke real-world-tid), så
 // ryttere ældes troværdigt over sæsoner. ageForSeason(birthdate, N) = år N − fødselsår.
@@ -154,20 +154,11 @@ export async function loadRetiringRiderIds({ supabase, seasonNumber }) {
     fetchAllRows(() => supabase.from("rider_derived_abilities").select("rider_id").order("rider_id")),
   ]);
   const hasAbilities = new Set(abilityRows.map((a) => a.rider_id));
-  const leaving = new Set(
+  return new Set(
     riders
       .filter((r) => r.team_id != null && hasAbilities.has(r.id) && willRetireAtSeasonStart(r, seasonNumber))
       .map((r) => r.id),
   );
-  // #9258: kontrakten er udløbet, og han kører kun et etapeløb færdigt. Uden løbet var
-  // han frigivet før lønnen, så den nye sæsons løn trækkes heller ikke her.
-  try {
-    for (const id of await loadRiderIdsWaitingForRelease(supabase)) leaving.add(id);
-  } catch (err) {
-    // best-effort: pensionisterne ovenfor skal stadig undtages; fejlen logges.
-    console.error("  ⚠️ #9258: pending release lookup before payroll failed:", err);
-  }
-  return leaving;
 }
 
 async function runBatched(items, concurrency, fn) {

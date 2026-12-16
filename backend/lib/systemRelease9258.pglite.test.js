@@ -12,7 +12,7 @@ import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgression
 import { releaseRetiredRiders } from "./retirementRelease.js";
 import { releaseExpiredContractRiders } from "./contractExpiryRelease.js";
 import { executePendingReleasesForRace, runPendingReleaseHealSweep } from "./deferredTransferHealSweep.js";
-import { flushDeferredTransfersForRace } from "./stageRaceTransferDefer.js";
+import { flushDeferredTransfersForRace, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 import { promoteSeasonSquads } from "./seasonSquadPromotion.js";
 import { isEligibleRider } from "./riderEligibility.js";
 import { SALE_ESCROW_FLAG_KEY } from "./saleEscrowFlow6181.js";
@@ -397,8 +397,36 @@ test("loen: den nye saesons loen traekkes ikke for en rytter, der kun koerer loe
   const db = await database(t);
   const supabase = client(db);
   await expiry(supabase, mailbox()); // kontraktudloebet koerer foer loennen
-  const unpaid = await loadRetiringRiderIds({ supabase, seasonNumber: SEASON_NUMBER });
-  assert.deepEqual([...unpaid].sort(), [VETERAN, EXPIRED, FREE_VETERAN, WITHDRAWN_VETERAN].sort());
+  // processSeasonStart undtager begge maengder (economyEngine.test.js daekker koblingen).
+  const unpaid = [...await loadRetiringRiderIds({ supabase, seasonNumber: SEASON_NUMBER }), ...await loadRiderIdsWaitingForRelease(supabase)];
+  assert.deepEqual(unpaid.sort(), [VETERAN, EXPIRED, FREE_VETERAN, WITHDRAWN_VETERAN].sort());
+  const blind = client(db, { fail: (op) => op.table === "pending_rider_releases" });
+  await assert.rejects(loadRiderIdsWaitingForRelease(blind), /simulated crash/);
+});
+
+test("udloebet kontrakt og pension i samme skifte: pensionen staar ved magt, selv om kontrakten frigav ham foerst", async (t) => {
+  const db = await database(t);
+  const supabase = client(db);
+  const mail = mailbox();
+  await db.query("UPDATE riders SET contract_end_season = 6 WHERE id = $1", [VETERAN]);
+  await expiry(supabase, mail);
+  // Loebet slutter, efter at motoren har spurgt, hvem der koerer, men foer den skriver.
+  let finished = false;
+  const racy = client(db);
+  const rpc = racy.rpc;
+  racy.rpc = async (name, args) => {
+    if (!finished) {
+      finished = true;
+      await finishRace(db);
+      assert.ok((await executePendingReleasesForRace(supabase, RACE, { now: FINISHED, notifyTeamOwner: mail.toOwner })).executed >= 1);
+    }
+    return rpc(name, args);
+  };
+  await develop(racy, mail);
+  assert.deepEqual([(await riderRow(db, VETERAN)).team_id, (await riderRow(db, VETERAN)).is_retired], [null, false]);
+  await retire(supabase, mail);
+  assert.equal((await riderRow(db, VETERAN)).is_retired, true, "han staar ikke som aktiv fri rytter");
+  assert.equal(mail.about(VETERAN).length, 1);
 });
 
 test("solgt og parkeret: frigivelsen vinder, og koeberen faar pengene tilbage praecis een gang", async (t) => {

@@ -57,8 +57,8 @@ import {
   buildRiderRetiredNotice,
   deferSystemReleaseUntilRaceEnds,
   getActiveStageRaceByRider,
-  isWaitingForReleaseError,
 } from "./stageRaceTransferDefer.js";
+import { isPendingReleaseGuardError } from "./riderReleaseDefer8153.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 
@@ -82,7 +82,8 @@ async function defaultFetchRetiredOwnedRiders({ supabase }) {
 /**
  * #9258: ryttere, som DETTE skifte pensionerede i loggen, men som stadig er aktive, fordi
  * de kørte et etapeløb. Kun denne sæsons log: en rytter, en admin siden har genaktiveret,
- * må aldrig pensioneres igen på en gammel række.
+ * må aldrig pensioneres igen på en gammel række. team_id kan være null: løbet sluttede,
+ * mens motoren skrev, og hans kontraktudløb frigav ham først. Så mangler kun is_retired.
  */
 async function fetchRidersWithHeldRetirement({ supabase, seasonId }) {
   if (!seasonId) return [];
@@ -101,7 +102,6 @@ async function fetchRidersWithHeldRetirement({ supabase, seasonId }) {
       .select("id, firstname, lastname, team_id")
       .in("id", ids)
       .eq("is_retired", false)
-      .not("team_id", "is", null)
       .order("id")
   );
   return riders.map((r) => ({ ...r, heldRetirement: true, age: ageByRider.get(r.id) }));
@@ -159,6 +159,12 @@ export async function releaseRetiredRiders({
 
   for (const rider of candidates) {
     try {
+      if (rider.team_id == null) {
+        const { error } = await supabase
+          .from("riders").update({ is_retired: true }).eq("id", rider.id).is("team_id", null).select("id");
+        if (error) throw new Error(`releaseRetiredRiders(${rider.id}): ${error.message}`);
+        continue;
+      }
       const raceId = raceByRider.get(rider.id);
       if (raceId !== undefined) {
         await deferSystemReleaseUntilRaceEnds(supabase, { riderId: rider.id, teamId: rider.team_id, raceId, now });
@@ -181,7 +187,7 @@ export async function releaseRetiredRiders({
         .eq("team_id", rider.team_id)
         .select("id");
       // Løbet sluttede lige før en genkørsel: hans ventende frigivelse udføres af heal-sweepet.
-      if (isWaitingForReleaseError(error)) { stats.deferredByRacing += 1; continue; }
+      if (isPendingReleaseGuardError(error)) { stats.deferredByRacing += 1; continue; }
       if (error) throw new Error(`releaseRetiredRiders(${rider.id}): ${error.message}`);
       if (!released || released.length === 0) continue;
 

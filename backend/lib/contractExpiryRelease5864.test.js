@@ -32,6 +32,7 @@ function makeDb(seed) {
     race_entries: (seed.race_entries || []).map((r) => ({ ...r })),
     race_withdrawals: (seed.race_withdrawals || []).map((r) => ({ ...r })),
     transfer_listings: (seed.transfer_listings || []).map((r) => ({ ...r })),
+    pending_rider_releases: [],
   };
   const log = [];
 
@@ -56,6 +57,12 @@ function makeDb(seed) {
     const s = { table, op: "select", patch: null, select: "", returning: false, preds: [], range: null };
     const q = {
       select(cols = "") { if (s.op === "select") s.select = cols; else s.returning = true; return q; },
+      // #9258: een ventende frigivelse pr. rytter (databasens unikke indeks).
+      async insert(row) {
+        if (tables[table].some((r) => r.rider_id === row.rider_id)) return { error: { code: "23505", message: "duplicate key" } };
+        tables[table].push({ ...row, status: "pending" });
+        return { error: null };
+      },
       update(patch) { s.op = "update"; s.patch = patch; return q; },
       delete() { s.op = "delete"; return q; },
       eq(c, v) { s.preds.push((r) => get(r, c) === v); return q; },
@@ -70,6 +77,7 @@ function makeDb(seed) {
         return q;
       },
       or(expr) {
+        if (!tables[table]) return q; // swap_offers: ukendt tabel = ingen raekker
         const parts = expr.split(",").map((p) => {
           const [c, op, raw] = p.split(".");
           const v = parseValue(raw);
@@ -262,7 +270,8 @@ test("#5864: etapeløbs-udskydelsen gælder også ungdom", async () => {
   const r = db.rider("h-u23-racing");
   assert.equal(r.team_id, "H");
   assert.equal(r.is_academy, true);
-  assert.equal(r.contract_end_season, 4, "beholder udløbet kontrakt og fanges af næste kørsel");
+  assert.equal(r.contract_end_season, 4, "beholder udløbet kontrakt, til løbet er slut");
+  assert.deepEqual(db.tables.pending_rider_releases.map((p) => [p.rider_id, p.status]), [["h-u23-racing", "pending"]]);
   assert.equal(stats.deferredByRacing, 1);
   assert.ok(db.tables.race_entries.some((e) => e.rider_id === "h-u23-racing"), "løbs-tilmeldingen røres ikke");
 });
@@ -313,4 +322,5 @@ test("#5864: idempotent; en ny kørsel samme sæson frigiver intet nyt (udskudt 
     { candidates: 1, released: 0, deferredByRacing: 1 },
   );
   assert.equal(calls.length, 0, "ingen dobbelt-notifikation");
+  assert.equal(db.tables.pending_rider_releases.length, 1, "stadig kun een ventende frigivelse");
 });

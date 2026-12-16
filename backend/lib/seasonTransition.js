@@ -1700,8 +1700,8 @@ async function runSeasonTransitionSteps({
 
   await renewCutover?.();
   if (publish) {
-    const failure = log.find(phase => phase.error || phase.errors?.length || phase.reason === "gate_blocked");
-    if (failure) throw new Error(`Season cutover phase failed: ${failure.phase}: ${failure.error ?? failure.errors?.join("; ") ?? failure.reason}`);
+    const failure = findFailedCutoverPhase(log);
+    if (failure) throw new Error(`Season cutover phase failed: ${failure.phase}: ${failure.error ?? failure.errors?.join("; ") ?? failure.reason ?? `${failure.failed} rider(s) failed`}`);
     cutover = await publish();
     if (cutover.status === 'waiting') return { ok: false, plan, cutover, log };
   }
@@ -1710,6 +1710,14 @@ async function runSeasonTransitionSteps({
     supabase, fromSeasonId, transitionAtIso, adminUserId, deps, plan, log, promotions, atomicCutover: Boolean(publish),
   });
   return { ok: true, dryRun: false, plan, log, ...(cutover ? { cutover } : {}) };
+}
+
+// Den fase, der skal standse offentliggørelsen, så skiftet køres igen (alle faser er idempotente).
+// #9258: en fejlet frigivelse (failed > 0) står kun i dette skiftes log; åbnede sæsonen alligevel,
+// blev rytteren på holdet uden en ventende frigivelse.
+export function findFailedCutoverPhase(log) {
+  return log.find((phase) => phase.error || phase.errors?.length || phase.reason === "gate_blocked"
+    || (["contract_expiry_release", "retirement_release"].includes(phase.phase) && phase.failed > 0));
 }
 
 async function finalizeSeasonTransition({

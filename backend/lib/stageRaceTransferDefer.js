@@ -19,6 +19,7 @@
 import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { closeTransferListingsForRiders, withdrawOpenTransferDealsForRiders } from "./marketUtils.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
+import { PENDING_RELEASES_TABLE, isMissingPendingReleasesTable, isPendingReleaseGuardError } from "./riderReleaseDefer8153.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { loadWithdrawnPairs, withdrawalKey } from "./raceWithdrawal.js";
@@ -145,17 +146,6 @@ export async function getActiveStageRaceByRider(supabase, riderIds, { excludeRac
 // kendes på ordered_by = null; den koster intet gebyr. Uafhængig af kontakten
 // release_defer_8153, som kun styrer managerens bestilling.
 
-const PENDING_RELEASES = "pending_rider_releases";
-const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
-
-/**
- * Afviste databasens vagt et holdskifte, fordi rytteren venter på sin frigivelse?
- * @param {any} error
- */
-export function isWaitingForReleaseError(error) {
-  return String(error?.message ?? error ?? "").includes("rider_pending_release_8153");
-}
-
 /**
  * Udskyd systemets frigivelse af én rytter til `raceId` er kørt færdigt. Idempotent: har
  * han allerede en ventende frigivelse, oprettes ingen ny, og oprydningen gentages (så en
@@ -165,7 +155,7 @@ export function isWaitingForReleaseError(error) {
  * @param {{ riderId: string, teamId: string, raceId: string, now: Date }} args
  */
 export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId, raceId, now }) {
-  const { error } = await supabase.from(PENDING_RELEASES).insert({
+  const { error } = await supabase.from(PENDING_RELEASES_TABLE).insert({
     rider_id: riderId, team_id: teamId, race_id: raceId, fee: 0, ordered_by: null, ordered_at: now.toISOString(),
   });
   // 23505 = den unikke 'én aktiv pr. rytter': frigivelsen er allerede bestilt.
@@ -184,11 +174,11 @@ export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamI
 export async function loadRiderIdsWaitingForRelease(supabase) {
   try {
     const rows = await fetchAllRows(() =>
-      supabase.from(PENDING_RELEASES).select("id, rider_id").eq("status", "pending").order("id"));
+      supabase.from(PENDING_RELEASES_TABLE).select("id, rider_id").eq("status", "pending").order("id"));
     return new Set(rows.map((r) => r.rider_id));
   } catch (err) {
     // Migrationen mangler (fx en lokal base): ingen ventende frigivelser. Alt andet kastes.
-    if (MISSING_TABLE_CODES.has(/** @type {any} */ (err)?.code)) return new Set();
+    if (isMissingPendingReleasesTable(err)) return new Set();
     throw err;
   }
 }
@@ -302,7 +292,7 @@ export async function flushParkedRider(supabase, rider, { notifyTeamOwner, flush
     .select("id");
   // #9258: solgt, men hans karriere eller kontrakt sluttede, mens han kørte løbet færdigt.
   // Frigivelsen vinder (som #6181 hul 6), og køberen får pengene tilbage, når den udføres.
-  if (isWaitingForReleaseError(mErr)) return false;
+  if (isPendingReleaseGuardError(mErr)) return false;
   if (mErr) throw new Error(`flushParkedRider: flush update failed (${rider.id}): ${mErr.message}`);
   if (!moved || moved.length === 0) return false;
 
