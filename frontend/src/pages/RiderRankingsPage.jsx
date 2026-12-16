@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
@@ -22,7 +22,6 @@ import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import {
   Select,
   Button,
-  DataTable,
   EmptyState,
   ErrorState,
   SkeletonLines,
@@ -30,6 +29,24 @@ import {
   CalendarIcon,
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
+import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
+import {
+  WIN_COLS,
+  OPTIONAL_COLS,
+  WIN_VIEW_KEYS,
+  COLUMNS_STORAGE_KEY,
+  COLUMN_GROUP_LABEL_KEYS,
+  RIDER_COLUMN_KEY,
+  hiddenInView,
+  loadColumnVisibility,
+  mergeHiddenFromSheet,
+  readHiddenColumns,
+  sheetColumns,
+  usesTableStandard,
+  writeHiddenColumns,
+} from "./riderRankingsColumns.ts";
 
 // #3507 — division-vælgerens faste tier-liste (1..4), samme kilde/mønster som
 // ResultaterPage's ALL_DIVISIONS (#3197), så begge flader viser identiske tiers.
@@ -38,52 +55,25 @@ const ALL_DIVISIONS = Array.from(
   (_, i) => RULES_NUMBERS.minDivision + i,
 );
 
-// Altid-synlige sejr-kolonner (kategori-sejre) — venstre→højre.
-const WIN_COLS = [
-  { key: "stage_wins",   labelKey: "rankings.colStageWins" },
-  { key: "gc_wins",      labelKey: "rankings.colGcWins" },
-  { key: "classic_wins", labelKey: "rankings.colClassicWins" },
-  { key: "pts_wins",     labelKey: "rankings.colPtsWins" },
-  { key: "mtn_wins",     labelKey: "rankings.colMtnWins" },
-  { key: "young_wins",   labelKey: "rankings.colYoungWins" },
-];
-
-// Valgfri kolonner styret af kolonne-toggle. default: top3/top10 synlige, trøjedage skjult.
-const OPTIONAL_COLS = [
-  { key: "top3",        labelKey: "rankings.colTop3",        defaultVisible: true },
-  { key: "top10",       labelKey: "rankings.colTop10",       defaultVisible: true },
-  { key: "yellow_days", labelKey: "rankings.colYellowDays",  defaultVisible: false },
-  { key: "green_days",  labelKey: "rankings.colGreenDays",   defaultVisible: false },
-  { key: "polka_days",  labelKey: "rankings.colPolkaDays",   defaultVisible: false },
-  { key: "white_days",  labelKey: "rankings.colWhiteDays",   defaultVisible: false },
-];
-
-const WIN_VIEW_KEYS = ["gc_wins", "classic_wins", "total_wins"];
 const WIN_SORT_DEFAULT = { key: "total_wins", ascending: false };
 
-const COLUMNS_STORAGE_KEY = "cz.riderRankings.columns";
-
-function defaultColumnVisibility() {
-  const out = {};
-  OPTIONAL_COLS.forEach(c => { out[c.key] = c.defaultVisible; });
-  return out;
-}
-
-function loadColumnVisibility() {
-  const defaults = defaultColumnVisibility();
+// Kolonnesættet, det gamle enhedsvalg og kolonnearkets grupper bor i
+// riderRankingsColumns.ts (ren logik med egne tests).
+function deviceStorage() {
   try {
-    const raw = localStorage.getItem(COLUMNS_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw);
-    // Merge: kun kendte nøgler, ellers fallback til default (forward-compat ved nye kolonner).
-    OPTIONAL_COLS.forEach(c => {
-      if (typeof parsed[c.key] === "boolean") defaults[c.key] = parsed[c.key];
-    });
-    return defaults;
+    return typeof window !== "undefined" ? window.localStorage : null;
   } catch {
-    return defaults;
+    // catch-ok: blokeret localStorage (privat tilstand) = standardvalget.
+    return null;
   }
 }
+
+// #9329 (tabelstandarden): navneblokkens faste pladser. Placering og nation har
+// samme bredde i overskrift og rækker, så «Nation» står over flagene og
+// «Rytter» over navnene.
+const RANK_SLOT = "inline-block w-8 shrink-0 text-end";
+// h-5: flagets trykflade (24 px) må ikke gøre rækken højere end tekstlinjen.
+const NATION_SLOT = "inline-flex h-5 w-14 shrink-0 items-center";
 
 const OWNER_FILTERS = [
   { key: "all",     labelKey: "rankings.ownerAll" },
@@ -158,7 +148,21 @@ export default function RiderRankingsPage() {
   // #1004: filter på ét konkret hold ("all" = alle hold).
   const [teamFilter, setTeamFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [colVisible, setColVisible] = useState(loadColumnVisibility);
+  const [colVisible, setColVisible] = useState(() => loadColumnVisibility(deviceStorage()));
+  // #9329 (TASTE P25): tabelstandarden bag `tanstack_table_9074`. Tændt tegner
+  // EngineDataTable den fælles TanstackDataTable; slukket er siden som før.
+  // Standardens kolonner og kolonneark gælder på computeren; telefonen tegner
+  // D-047-tabellen uændret (TanstackDataTable sender selv telefonen dertil).
+  const tableEngine = useTanstackTableEngine();
+  const standard = usesTableStandard(tableEngine.on, isMobile);
+  // Kolonnearkets valg (de skjulte kolonner). Det gamle valg på enheden læses én
+  // gang som startpunkt og gemmes samme sted, indtil kontoen har en nøgle til
+  // denne tabel (useAccountColumnChoice kender kun rytterdatabasens).
+  const [hiddenCols, setHiddenCols] = useState(() => readHiddenColumns(deviceStorage()));
+  // Tabellens ramme følger indholdet (P23). Mens der søges, holdes bredden fra
+  // før søgningen, så søgefeltet ikke flytter sig under skrivningen.
+  const fitRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [heldWidth, setHeldWidth] = useState(/** @type {number | null} */ (null));
   // #3507 — league_divisions (referencedata: pulje-id → tier/pool_index/label),
   // hentet én gang. Bruges KUN til at slå rytterens team.league_division_id op
   // mod division/pulje-URL-param'ene (resolveDivisionSelectionFromParams) —
@@ -234,6 +238,18 @@ export default function RiderRankingsPage() {
     setView(value);
   }
 
+  function changeSearch(value) {
+    if (!search && value) setHeldWidth(fitRef.current?.offsetWidth ?? null);
+    if (!value) setHeldWidth(null);
+    setSearch(value);
+  }
+
+  function changeHiddenFromSheet(next) {
+    const merged = mergeHiddenFromSheet(hiddenCols, next, showWins);
+    setHiddenCols(merged);
+    writeHiddenColumns(deviceStorage(), merged);
+  }
+
   function toggleColumn(key) {
     setColVisible(prev => {
       const next = { ...prev, [key]: !prev[key] };
@@ -245,7 +261,7 @@ export default function RiderRankingsPage() {
   function clearFilters() {
     setOwnerFilter("all");
     setTeamFilter("all");
-    setSearch("");
+    changeSearch("");
     setSearchParams(prev => {
       const params = new URLSearchParams(prev);
       params.delete("division");
@@ -296,7 +312,9 @@ export default function RiderRankingsPage() {
   // #3104 etape C: siden er fane-indhold i Ranglister-hubben nu (RankingsHubPage
   // ejer PageHeader + faner), så egen PageHeader og yder-container udgik — samme
   // regel som RacePointsPage under #3102 etape 2. States renderer kun kropszonen.
-  if (loading) return (
+  // #9329: rækkerne tegnes først, når tabel-motoren er valgt (straks med et husket
+  // svar, ellers højst FLAG_WAIT_CAP_MS), så tabellen ikke skifter form bagefter.
+  if (loading || !tableEngine.ready) return (
     <div className={`${WRAP} p-5`}>
       <SkeletonLines lines={6} />
     </div>
@@ -315,9 +333,46 @@ export default function RiderRankingsPage() {
   // (rang + rytternavn), fold-kolonner (nation/status/hold) der på mobil
   // samles ind i navnecellens underlinje, resten er numeriske sorterbare
   // kolonner der scroller under den pinnede navnekolonne.
-  const columns = [
-    {
-      key: "rider",
+  const nationSortActive = sortKey === "nationality_code";
+  const riderColumn = standard
+    ? {
+      // #9329 (P25): placering, nation og navn er én fast blok ved rul til siden.
+      // Nationen sorteres fra blokkens overskrift, så sorteringen er som før.
+      key: RIDER_COLUMN_KEY,
+      header: t("rankings.thRider"),
+      sticky: true,
+      sortKey: "nationality_code",
+      renderHeader: ({ sortDir: dir, onSort: sortBy }) => (
+        <span className="flex items-center gap-2">
+          <span className={RANK_SLOT} aria-hidden="true" />
+          <span className={NATION_SLOT}>
+            <button
+              type="button"
+              onClick={() => sortBy?.("nationality_code")}
+              aria-description={t("common:table.sortable")}
+              className={`${SORT_BUTTON} ${nationSortActive ? "text-cz-1" : "hover:text-cz-2"}`}
+            >
+              {t("rankings.thNation")}
+              <span aria-hidden="true">{"\u2060"}</span>
+              <SortIndicator active={nationSortActive} dir={dir} />
+            </button>
+          </span>
+          <span>{t("rankings.thRider")}</span>
+        </span>
+      ),
+      render: (rider, i) => (
+        <>
+          <span className={`${RANK_SLOT} font-data text-xs font-bold tabular-nums ${i === 0 ? "text-cz-accent-t" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
+            {i + 1}
+          </span>
+          <span className={NATION_SLOT}>{rankingCountry(rider)}</span>
+          <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
+            className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
+        </>
+      ),
+    }
+    : {
+      key: RIDER_COLUMN_KEY,
       header: t("rankings.thRider"),
       sticky: true,
       render: (rider, i) => (
@@ -329,26 +384,31 @@ export default function RiderRankingsPage() {
             className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
         </>
       ),
-    },
-    // #802: nation sorterbar (IOC-kode) som på rytterdatabasen.
-    {
+    };
+
+  const columns = [
+    riderColumn,
+    // #802: nation sorterbar (IOC-kode) som på rytterdatabasen. Med tabelstandarden
+    // står flaget i navneblokken ovenfor.
+    ...(standard ? [] : [{
       key: "nation",
       header: t("rankings.thNation"),
       sortKey: "nationality_code",
       fold: true,
       foldValue: rankingCountry,
       render: rankingCountry,
-    },
+    }]),
     {
       key: "badges",
       header: t("rankings.thBadges"),
-      fold: true,
+      // fold er telefonens underlinje i navnecellen; tabelstandarden har ingen.
+      fold: !standard,
       foldValue: (rider) => {
         const key = ageBadgeKey(rider, seasonYear);
         return key ? t(`badges.label.${key}`, { ns: "rider" }) : "";
       },
       render: (rider) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={`flex items-center gap-1 ${standard ? "flex-nowrap" : "flex-wrap"}`}>
           <RiderBadges badges={[ageBadgeKey(rider, seasonYear), rider.team?.is_ai && "ai"]} />
         </div>
       ),
@@ -356,10 +416,10 @@ export default function RiderRankingsPage() {
     {
       key: "team",
       header: t("rankings.thTeam"),
-      fold: true,
+      fold: !standard,
       foldValue: (rider) => rider.team?.name || t("rankings.teamFree"),
       render: (rider) => (
-        <TeamLink id={rider.team?.id} stopPropagation className="text-xs text-cz-2 hover:text-cz-accent-t transition-colors">
+        <TeamLink id={rider.team?.id} stopPropagation className={`text-xs text-cz-2 hover:text-cz-accent-t transition-colors ${standard ? "whitespace-nowrap" : ""}`}>
           {rider.team?.name || t("rankings.teamFree")}
         </TeamLink>
       ),
@@ -407,7 +467,9 @@ export default function RiderRankingsPage() {
     // Valgfri kolonner.
     // Telefon: alle valgfrie kolonner er valgbare i kolonne-arket (det erstatter
     // kolonne-menuen dér); computer: dem kolonne-knappen har slået til.
-    ...(isMobile ? OPTIONAL_COLS : visibleOptionalCols).map(col => ({
+    // #9329: med tabelstandarden får tabellen alle kolonner og skjuler dem selv
+    // (TanStacks kolonnesynlighed via hiddenColumns).
+    ...(isMobile || standard ? OPTIONAL_COLS : visibleOptionalCols).map(col => ({
       key: col.key,
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
@@ -416,7 +478,9 @@ export default function RiderRankingsPage() {
     })),
   ];
 
-  const visibleColumns = showWins
+  // #9329: med tabelstandarden skjuler «Sejre» de øvrige kolonner gennem
+  // hiddenColumns (hiddenInView), ikke ved at tage dem ud af kolonnesættet.
+  const visibleColumns = showWins && !standard
     ? columns.filter(col => (
       WIN_VIEW_KEYS.includes(col.key) || ("sticky" in col && col.sticky) || ("fold" in col && col.fold)
     )).map(col => {
@@ -497,12 +561,20 @@ export default function RiderRankingsPage() {
     },
     search: {
       value: search,
-      onChange: e => setSearch(e.target.value),
+      onChange: e => changeSearch(e.target.value),
       placeholder: t("rankings.searchPlaceholder"),
     },
     // Computer: de valgfrie kolonner. Telefon: DataTable bytter selv til sit eget
     // kolonne-ark (tre kolonner + "Fuld tabel").
-    columns: showWins ? null : {
+    // #9329: med tabelstandarden åbner knappen kolonnearket med alle tabellens
+    // kolonner i grupper (P25 punkt 5); navneblokken er låst.
+    columns: standard ? buildColumnSheet({
+      columns: sheetColumns(showWins, t),
+      hidden: hiddenCols,
+      setHidden: changeHiddenFromSheet,
+      groupLabel: (group) => t(COLUMN_GROUP_LABEL_KEYS[group] ?? "common:table.titleBar.otherGroup"),
+      label: t("rankings.columnsHeading"),
+    }) : showWins ? null : {
       label: t("rankings.columnsHeading"),
       count: visibleOptionalCols.length,
       total: OPTIONAL_COLS.length,
@@ -516,11 +588,18 @@ export default function RiderRankingsPage() {
     : t("rankings.noActiveSeason");
 
   return (
-    <div>
+    <div
+      ref={fitRef}
+      className={standard ? "w-fit max-w-full" : undefined}
+      style={standard && heldWidth ? { minWidth: `min(${heldWidth}px, 100%)` } : undefined}
+    >
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (
-        <DataTable
+        <EngineDataTable
+          engine={tableEngine}
+          hiddenColumns={standard ? hiddenInView(hiddenCols, showWins) : null}
+          dense={standard}
           label={t("rankings.title")}
           columns={visibleColumns}
           rows={filtered}

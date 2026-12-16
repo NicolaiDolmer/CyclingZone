@@ -137,6 +137,8 @@
     "colWhiteDays": "White days",
     "columnsButton": "Columns",
     "columnsHeading": "Show columns",
+    "columnGroupResults": "Results",
+    "columnGroupJerseyDays": "Jersey days",
     "legendSort": "Click a column to sort"
   }
 }
