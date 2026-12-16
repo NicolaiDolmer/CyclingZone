@@ -7,7 +7,7 @@ import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
 import ws from 'ws';
 import fetch from 'node-fetch';
-import { fetchAllPages, findOrphanIssues, findSalaryIssues } from './driftMonitorChecks.js';
+import { fetchAllPages, findOrphanIssues, findSalaryIssues, findSquadSizeIssues } from './driftMonitorChecks.js';
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -46,26 +46,28 @@ async function runAudit() {
       issues.push(`Drift-monitor kunne ikke tjekke løn: ${err.message}`);
     }
 
-    // 2. Tjek Squad Limits
-    const { data: teams, error: teamsError } = await supabase
-      .from('teams')
-      .select('id, name, division, riders(id)')
-      .eq('is_ai', false)
-      .eq('is_bank', false)
-      .eq('is_frozen', false);
-
-    // #9289: en select-fejl larmer her som i de andre tjek (#3695-klassen).
-    if (teamsError) {
-      issues.push(`Drift-monitor kunne ikke tjekke holdstørrelser: ${teamsError.message}`);
-    } else {
-      const limits = { 'D1': { min: 25, max: 30 }, 'D2': { min: 20, max: 28 }, 'D3': { min: 15, max: 25 } };
-      teams.forEach(t => {
-        const count = t.riders.length;
-        const limit = limits[t.division] || { min: 0, max: 99 };
-        if (count < limit.min || count > limit.max) {
-          issues.push(`Squad Limit Violation: Team ${t.name} (${t.division}) has ${count} riders (Limit: ${limit.min}-${limit.max})`);
-        }
-      });
+    // 2. Tjek holdstørrelser (#9289). Hold og ryttere hentes hver for sig: riders har
+    // flere fremmednøgler til teams, så en indlejret riders(id) afvises af PostgREST.
+    // Test-hold og parkerede hold tælles ikke med.
+    try {
+      const teams = await fetchAllPages(() => supabase
+        .from('teams')
+        .select('id')
+        .eq('is_ai', false)
+        .eq('is_bank', false)
+        .eq('is_test_account', false)
+        .is('parked_at', null)
+        .order('id'));
+      const squadRiders = await fetchAllPages(() => supabase
+        .from('riders')
+        .select('id, team_id, squad, is_retired')
+        .not('team_id', 'is', null)
+        .eq('owner_is_ai', false)
+        .order('id'));
+      if (teams.length === 0) throw new Error('ingen aktive managerhold fundet');
+      issues.push(...findSquadSizeIssues(teams, squadRiders));
+    } catch (err) {
+      issues.push(`Drift-monitor kunne ikke tjekke holdstørrelser: ${err.message}`);
     }
 
     // 3. Tjek forældreløse ryttere

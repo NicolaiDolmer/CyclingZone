@@ -11,6 +11,7 @@
  *     af rytterne. Alle rækker hentes nu side for side.
  */
 import { SALARY_RATE_PRODUCTION } from '../lib/economyConstants.js';
+import { CLUB_RIDER_CAP, SQUAD_CAPS } from '../lib/squads.js';
 
 // Runaway-backstop, ikke et balance-loft: fanger en løn, formlen ikke kan give
 // (forkert sats, forkert enhed, market_value i stedet for produktionsværdi).
@@ -60,4 +61,31 @@ export function findOrphanIssues(riders, teamIds) {
   return riders
     .filter((r) => !known.has(r.team_id))
     .map((r) => `Orphan Rider: ${riderName(r)} (${r.id}) points to non-existent team ${r.team_id}`);
+}
+
+/**
+ * Holdstørrelser (#9289): alarm kun ved det, reglerne forbyder. Over 30 i en trup
+ * (senior, U23 eller junior) eller over 60 i klubben. Intet minimum (#8015) og ingen
+ * forskel på divisioner. Ejer 16/12: alarm ved over 30. Lofterne importeres fra
+ * squads.js, så vagten følger reglerne.
+ *
+ * @param {Array<{id: string}>} teams
+ * @param {Array<{team_id: string, squad: string|null, is_retired: boolean|null}>} riders
+ */
+export function findSquadSizeIssues(teams, riders) {
+  const counts = new Map(teams.map((t) => [t.id, { senior: 0, u23: 0, junior: 0, club: 0 }]));
+  for (const r of riders) {
+    const c = counts.get(r.team_id);
+    if (!c || r.is_retired) continue;
+    c[r.squad ?? 'senior'] += 1;
+    c.club += 1;
+  }
+  const issues = [];
+  for (const [teamId, c] of counts) {
+    for (const [squad, cap] of Object.entries(SQUAD_CAPS)) {
+      if (c[squad] > cap) issues.push(`Squad Limit Violation: Team ${teamId} har ${c[squad]} ryttere i ${squad} (maks ${cap})`);
+    }
+    if (c.club > CLUB_RIDER_CAP) issues.push(`Squad Limit Violation: Team ${teamId} har ${c.club} ryttere i klubben (maks ${CLUB_RIDER_CAP})`);
+  }
+  return issues;
 }

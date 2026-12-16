@@ -5,6 +5,7 @@ import {
   fetchAllPages,
   findOrphanIssues,
   findSalaryIssues,
+  findSquadSizeIssues,
   PRODUCTION_VALUE_RUNAWAY,
   SALARY_RUNAWAY_CEILING,
 } from './driftMonitorChecks.js';
@@ -87,4 +88,36 @@ test('forældreløse ryttere findes mod den fulde holdliste', () => {
     ['t1'],
   );
   assert.deepEqual(issues, ['Orphan Rider: G O (r2) points to non-existent team gone']);
+});
+
+const squadOf = (teamId, squad, n, extra = {}) =>
+  Array.from({ length: n }, () => ({ team_id: teamId, squad, is_retired: false, ...extra }));
+
+test('#9289: præcis 30 pr. trup og 60 i klubben er lovligt, og der er intet minimum', () => {
+  const riders = [...squadOf('a', 'senior', 30), ...squadOf('a', 'u23', 30)];
+  assert.deepEqual(findSquadSizeIssues([{ id: 'a' }, { id: 'tom' }], riders), []);
+});
+
+test('#9289: 31 i hver trup og 61 i klubben giver alarm', () => {
+  for (const squad of ['senior', 'u23', 'junior']) {
+    const issues = findSquadSizeIssues([{ id: 'a' }], squadOf('a', squad, 31));
+    assert.equal(issues.length, 1);
+    assert.match(issues[0], new RegExp(`31 ryttere i ${squad} \\(maks 30\\)`));
+  }
+  const club = [...squadOf('b', 'senior', 25), ...squadOf('b', 'u23', 20), ...squadOf('b', 'junior', 16)];
+  const issues = findSquadSizeIssues([{ id: 'b' }], club);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /61 ryttere i klubben \(maks 60\)/);
+});
+
+test('#9289: squad=null er senior; pensionerede og hold uden for listen tælles ikke', () => {
+  const riders = [
+    ...squadOf('a', null, 31),
+    ...squadOf('b', 'senior', 30),
+    ...squadOf('b', 'senior', 5, { is_retired: true }),
+    ...squadOf('parkeret', 'senior', 40),
+  ];
+  const issues = findSquadSizeIssues([{ id: 'a' }, { id: 'b' }], riders);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /Team a har 31 ryttere i senior/);
 });
