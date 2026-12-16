@@ -296,7 +296,7 @@ function ghText(args) {
   return res.stdout;
 }
 
-const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefOid,baseRefOid,changedFiles';
+const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefOid,baseRefOid,changedFiles,isCrossRepository';
 
 const waitForMergeability = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -342,6 +342,15 @@ export function completeFileList(restFiles, changedFiles) {
   return files;
 }
 
+/**
+ * Repoet er offentligt, og klassifikatoren stoler paa titel, body og forfatternavn. En PR
+ * fra en fork er derfor altid ejer-go; mangler oplysningen, gaelder det samme (fail-closed).
+ */
+export function requireOwnerForForks(pr, classification) {
+  if (pr?.isCrossRepository === false) return classification;
+  return { category: CATEGORY.OWNER, label: 'kraever ejer-go', reason: 'PR fra en fork (eller ukendt oprindelse)', ownerGo: true };
+}
+
 /** Vurderer een PR (checks, review-gate, fuld filliste, klassifikation). */
 export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = waitForMergeability, affected }) {
   // Billige afslag foerst: ingen check- eller klassifikationskald for drafts/konflikter.
@@ -365,7 +374,7 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
         deploy = deployImpact(files, affected);
         const full = { ...pr, files };
         Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
-        classification = classifyPr(full);
+        classification = requireOwnerForForks(pr, classifyPr(full));
         if (classification.category === CATEGORY.OWNER) {
           const prFiles = files.map((f) => ({ path: f?.filename ?? f?.path }));
           ownerGo = checkPr({ pr: { ...pr, files: prFiles }, repo, classification, gh: (args) => gh.text(args) });
