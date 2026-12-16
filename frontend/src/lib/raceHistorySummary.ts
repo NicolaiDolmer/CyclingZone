@@ -155,22 +155,57 @@ export function lastStageByRace(t: RaceHistoryTabs): Map<string, number> {
   return last;
 }
 
+/**
+ * Divisionen bag en udgave. Uden valgt division har samme sæson flere udgaver,
+ * og så er det divisionen, der skiller dem ad.
+ */
+export interface EditionDivision { tier: number; poolIndex: number; label: string | null; youth: boolean }
+
+interface RawEditionRace {
+  id: string;
+  squad?: string | null;
+  division?: { tier?: number | null; pool_index?: number | null; label?: string | null } | null;
+}
+
+/** raceId -> division ud fra races-rækkerne. Løb uden division får ingen post. */
+export function divisionsByRace(races: readonly RawEditionRace[]): Map<string, EditionDivision> {
+  const out = new Map<string, EditionDivision>();
+  for (const r of races) {
+    if (!r.division) continue;
+    out.set(r.id, {
+      tier: r.division.tier ?? 0,
+      poolIndex: r.division.pool_index ?? 0,
+      label: r.division.label ?? null,
+      youth: r.squad === "u23" || r.squad === "junior",
+    });
+  }
+  return out;
+}
+
+const NO_DIVISIONS: ReadonlyMap<string, EditionDivision> = new Map();
+
 export interface EditionRow {
   season: number;
   raceId: string;
+  /** Kun sat, når siden viser flere divisioner på én gang. */
+  division: EditionDivision | null;
   podium: [SummaryFinal | null, SummaryFinal | null, SummaryFinal | null];
   jerseys: Record<JerseyType, SummaryFinal | null>;
 }
 
-/** Én række pr. kørt udgave, nyeste først: podie + trøjevindere. */
-export function editionRows(s: RaceHistorySummary): EditionRow[] {
+/** Én række pr. kørt udgave, nyeste først og derefter efter division: podie + trøjevindere. */
+export function editionRows(s: RaceHistorySummary, divisions: ReadonlyMap<string, EditionDivision> = NO_DIVISIONS): EditionRow[] {
+  const order = (raceId: string) => {
+    const d = divisions.get(raceId);
+    return d ? d.tier * 100 + d.poolIndex : Number.MAX_SAFE_INTEGER;
+  };
   const byRace = new Map<string, SummaryFinal[]>();
   for (const f of s.finals) {
     const list = byRace.get(f.raceId);
     if (list) list.push(f); else byRace.set(f.raceId, [f]);
   }
   return [...s.editions]
-    .sort((a, b) => b.season - a.season)
+    .sort((a, b) => b.season - a.season || order(a.raceId) - order(b.raceId))
     .map((e) => {
       const fs = byRace.get(e.raceId) ?? [];
       const gc = (rank: number) => fs.find((f) => f.type === "gc" && f.rank === rank) ?? null;
@@ -178,6 +213,7 @@ export function editionRows(s: RaceHistorySummary): EditionRow[] {
       return {
         season: e.season,
         raceId: e.raceId,
+        division: divisions.get(e.raceId) ?? null,
         podium: [gc(1), gc(2), gc(3)],
         jerseys: { points: jersey("points"), mountain: jersey("mountain"), young: jersey("young") },
       };

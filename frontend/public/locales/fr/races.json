@@ -2329,7 +2329,14 @@
     "teams": "Équipes",
     "stageWinners": "Vainqueurs d'étape",
     "winnersShort": "Vainqueurs",
-    "teamsHint": "Les noms d'équipe sont les noms actuels.",
+    "teamsHint": "Les noms d'équipe sont les noms actuels. Les équipes sans page gardent leur nom de la course.",
+    "teamsTop3": {
+      "stageRace": "\"Éditions avec top 3\" compte aussi un top 3 sur une étape, au classement d'un maillot ou au classement par équipes. Une équipe peut donc avoir des zéros dans les autres colonnes.",
+      "oneDay": "\"Éditions avec top 3\" compte aussi un top 3 au classement par équipes. Une équipe peut donc avoir des zéros dans les autres colonnes."
+    },
+    "group": "Groupe {letter}",
+    "prevEdition": "Édition précédente",
+    "nextEdition": "Édition suivante",
     "tabsError": "Impossible de charger cet onglet. Rien n'a été perdu.",
     "tabsEmpty": {
       "teams": "Aucune équipe n'a encore de top 3 dans cette course.",

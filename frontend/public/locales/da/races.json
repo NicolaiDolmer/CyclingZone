@@ -2310,7 +2310,14 @@
     "teams": "Hold",
     "stageWinners": "Etapevindere",
     "winnersShort": "Vindere",
-    "teamsHint": "Holdnavnene er holdenes navne i dag.",
+    "teamsHint": "Holdnavnene er holdenes navne i dag. Hold uden en holdside står med navnet fra løbet.",
+    "teamsTop3": {
+      "stageRace": "\"Udgaver med top-3\" tæller også en top-3 på en etape, i en trøjekonkurrence eller i holdkonkurrencen. Derfor kan et hold have nul i de andre kolonner.",
+      "oneDay": "\"Udgaver med top-3\" tæller også en top-3 i holdkonkurrencen. Derfor kan et hold have nul i de andre kolonner."
+    },
+    "group": "Gruppe {letter}",
+    "prevEdition": "Forrige udgave",
+    "nextEdition": "Næste udgave",
     "tabsError": "Kunne ikke hente fanen. Intet er gået tabt.",
     "tabsEmpty": {
       "teams": "Intet hold har en top-3 i løbet endnu.",

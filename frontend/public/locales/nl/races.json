@@ -2329,7 +2329,14 @@
     "teams": "Ploegen",
     "stageWinners": "Ritwinnaars",
     "winnersShort": "Winnaars",
-    "teamsHint": "Ploegnamen zijn de huidige namen.",
+    "teamsHint": "Ploegnamen zijn de huidige namen. Ploegen zonder ploegpagina houden de naam uit de koers.",
+    "teamsTop3": {
+      "stageRace": "\"Edities met top 3\" telt ook een top 3 in een rit, in een truienklassement of in het ploegenklassement. Daarom kan een ploeg nullen hebben in de andere kolommen.",
+      "oneDay": "\"Edities met top 3\" telt ook een top 3 in het ploegenklassement. Daarom kan een ploeg nullen hebben in de andere kolommen."
+    },
+    "group": "Groep {letter}",
+    "prevEdition": "Vorige editie",
+    "nextEdition": "Volgende editie",
     "tabsError": "Kon dit tabblad niet laden. Er is niets verloren gegaan.",
     "tabsEmpty": {
       "teams": "Nog geen ploeg heeft een top 3 in deze koers.",

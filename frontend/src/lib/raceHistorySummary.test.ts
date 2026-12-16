@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normalizeSummary, editionRows, editionHasResults, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs,
+  normalizeSummary, editionRows, editionHasResults, awardedJerseys, raceRecords, riderKey, riderIdFromKey, stageRows, lastStageByRace, normalizeTabs, divisionsByRace,
   type SummaryFinal, type RaceHistorySummary,
 } from "./raceHistorySummary.ts";
 
@@ -144,4 +144,20 @@ test("#6514 trin 3: AI-hold uden id faar en unik noegle fra navnet", () => {
   assert.equal(t.teams[0].key, "t1");
   assert.equal(t.teams[1].key, "n:AI Squad");
   assert.equal(t.teams[1].teamId, null);
+});
+
+test("#6514 uden valgt division: samme sæson sorteres efter division, og hver udgave kender sin", () => {
+  const divisions = divisionsByRace([
+    { id: "b", squad: "senior", division: { tier: 4, pool_index: 1, label: "Division 4 — B" } },
+    { id: "a", squad: "senior", division: { tier: 4, pool_index: 0, label: "Division 4 — A" } },
+    { id: "u", squad: "u23", division: { tier: 5, pool_index: 2, label: "U23 Group C" } },
+    { id: "x", squad: "senior", division: null },
+  ]);
+  const s = normalizeSummary({ editions: [{ season: 6, raceId: "x" }, { season: 6, raceId: "u" }, { season: 6, raceId: "b" }, { season: 6, raceId: "a" }, { season: 7, raceId: "b7" }] });
+  const rows = editionRows(s, divisions);
+  assert.deepEqual(rows.map((r) => r.raceId), ["b7", "a", "b", "u", "x"]);
+  assert.deepEqual(rows.map((r) => r.division?.label ?? null), [null, "Division 4 — A", "Division 4 — B", "U23 Group C", null]);
+  assert.deepEqual(rows.map((r) => r.division?.youth ?? null), [null, false, false, true, null]);
+  // Med valgt division sendes ingen divisioner ind, og rækkerne er som før.
+  assert.ok(editionRows(s).every((r) => r.division === null));
 });

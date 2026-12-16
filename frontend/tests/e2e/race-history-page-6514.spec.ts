@@ -327,6 +327,137 @@ test.describe("løbssiden #6514", () => {
     expect(await rider.evaluate((el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).whiteSpace !== "nowrap")).toBe(true);
   });
 
+  // Dirigent 16/12: uden ?pool= (fx linket fra sæsonafslutningen) har samme sæson
+  // flere udgaver. De skal kunne skelnes på divisionen i alle visninger.
+  const POOLS = [
+    { pool: 8, label: "Division 4 — A", tier: 4, pool_index: 0 },
+    { pool: 9, label: "Division 4 — B", tier: 4, pool_index: 1 },
+  ];
+  const SEASONS_ALL = [7, 6];
+  const setupAllPools = async (page: Page) => {
+    const counts = await setup(page);
+    const w = (who: Who) => ({ riderId: who.id, name: who.name, nat: who.nat, teamId: null, team: who.team });
+    // B før A i svaret: siden skal selv sætte divisionerne i rækkefølge.
+    const eds = SEASONS_ALL.flatMap((season) => [...POOLS].reverse().map((p) => ({ season, raceId: `v-${p.pool}-s${season}` })));
+    await page.route("**/rest/v1/rpc/race_history_summary", (route: Route) => json(route, {
+      ...summaryPayload(), editions: eds,
+      finals: eds.map((e, i) => ({ raceId: e.raceId, type: "gc", rank: 1, ...w([R.ramirez, R.brivio, R.kjaer, R.ortega][i]) })),
+    }));
+    await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => json(route, {
+      ...tabsPayload(), stageWinners: eds.map((e) => ({ raceId: e.raceId, stage: 1, ...w(R.roussel) })),
+    }));
+    await page.route("**/rest/v1/races?**", (route: Route) => {
+      const url = new URL(route.request().url());
+      if (!url.searchParams.get("select")?.includes("squad")) return route.fallback();
+      counts.restCalls += 1;
+      const limit = Number(url.searchParams.get("limit") ?? 1000);
+      return json(route, eds.map((e) => {
+        const p = POOLS.find((x) => e.raceId.startsWith(`v-${x.pool}-`))!;
+        return { id: e.raceId, race_type: "stage_race", stages: 1, squad: "senior", division: { tier: p.tier, pool_index: p.pool_index, label: p.label } };
+      }).slice(0, limit));
+    });
+    return counts;
+  };
+  const ALL_LABELS = SEASONS_ALL.flatMap((season) => POOLS.map((p) => `Sæson ${season} ${p.label}`));
+  const clean = (texts: string[]) => texts.map((x) => x.replace(/\s+/g, " ").trim());
+
+  test("uden valgt division: sæsonen viser sin division i alle visninger", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const counts = await setupAllPools(page);
+    await page.goto(`/race-archive/${encodeURIComponent(RACE)}`);
+    const view = page.getByTestId("race-history-view-desktop");
+    const matrix = page.getByTestId("race-history-matrix");
+    await expect(matrix.locator("thead th a")).toHaveCount(4);
+    expect(clean(await matrix.locator("thead th a").allInnerTexts()).map((x) => x.toLowerCase())).toEqual(ALL_LABELS.map((x) => x.toLowerCase()));
+    await view.getByRole("button", { name: "Vindere pr. sæson" }).click();
+    expect(clean(await page.getByTestId("race-history-winners").locator("tbody tr td:first-child").allInnerTexts())).toEqual(ALL_LABELS);
+    await view.getByRole("button", { name: "Etapevindere" }).click();
+    const stages = page.getByTestId("race-history-stage-matrix");
+    await expect(stages.locator("thead th a")).toHaveCount(4);
+    expect(clean(await stages.locator("thead th a").allInnerTexts()).map((x) => x.toLowerCase())).toEqual(ALL_LABELS.map((x) => x.toLowerCase()));
+    // Stadig ét races-kald.
+    expect(counts.restCalls).toBe(1);
+
+    // Telefon: bladringen går aldrig fra "Sæson 7" til "Sæson 7".
+    await page.setViewportSize({ width: 390, height: 844 });
+    const list = page.getByTestId("race-history-stage-list");
+    const seen: string[] = [];
+    for (let i = 0; i < ALL_LABELS.length; i += 1) {
+      if (i > 0) await list.getByRole("button", { name: "Forrige udgave" }).click();
+      await expect(list.locator('a[href^="/races/"]').first()).toHaveAttribute("href", `/races/v-${POOLS[i % 2].pool}-s${SEASONS_ALL[Math.floor(i / 2)]}`);
+      seen.push(...clean([await list.locator('a[href^="/races/"]').first().innerText()]));
+    }
+    expect(seen).toEqual(ALL_LABELS);
+    await expect(list.getByRole("button", { name: "Forrige udgave" })).toBeDisabled();
+  });
+
+  test("med valgt division står divisionen ikke ved sæsonen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    await gotoRace(page);
+    await expect(page.getByTestId("race-history-matrix")).toBeVisible();
+    await expect(page.locator("[data-edition-division]")).toHaveCount(0);
+  });
+
+  // Skift inde i appen (tilbage/frem): komponenten genbruges, kun adressen ændres.
+  const switchTo = (page: Page, url: string) => page.evaluate((u) => {
+    window.history.pushState({}, "", u);
+    window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
+  }, url);
+
+  test("skift af division: etapelisten starter forfra på den nyeste sæson", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page);
+    await gotoRace(page);
+    await page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Etapevindere" }).click();
+    const list = page.getByTestId("race-history-stage-list");
+    await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await list.getByRole("button", { name: "Forrige sæson" }).click();
+    await expect(list.getByRole("link", { name: /Sæson 5/ })).toBeVisible();
+    const reloaded = page.waitForResponse(/rpc\/race_history_tabs/);
+    await switchTo(page, `/race-archive/${encodeURIComponent(RACE)}?type=stage_race&pool=2`);
+    await reloaded;
+    await expect(list.getByRole("link", { name: /Sæson 7/ })).toBeVisible();
+  });
+
+  test("skift af løb: et sent svar for det forrige løb vises ikke", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    let slowDone: () => void = () => {};
+    const slow = new Promise<void>((r) => { slowDone = r; });
+    await page.route("**/rest/v1/rpc/race_history_summary", async (route: Route) => {
+      if (route.request().postDataJSON().p_name !== RACE) {
+        return json(route, { editions: [{ season: 3, raceId: "ny-s3" }], finals: [], riders: [], stageWinRecord: [] });
+      }
+      await gate;
+      await json(route, summaryPayload());
+      slowDone();
+    });
+    await gotoRace(page);
+    await switchTo(page, "/race-archive/Nyt%20L%C3%B8b?type=stage_race&pool=1");
+    const heads = page.getByTestId("race-history-matrix").locator("thead th a");
+    await expect(heads).toHaveCount(1);
+    const late = page.waitForResponse((r) => r.url().includes("race_history_summary"));
+    release();
+    await Promise.all([slow, late]);
+    await page.evaluate(() => new Promise((r) => { setTimeout(r, 300); }));
+    await expect(heads).toHaveCount(1);
+    await expect(heads.first()).toHaveAttribute("href", "/races/ny-s3");
+  });
+
+  test("Hold: hjælpeteksten over tabellen forklarer udgaver med top-3", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await setup(page);
+    await gotoRace(page);
+    await page.getByTestId("race-history-view-desktop").getByRole("button", { name: "Hold" }).click();
+    const teams = page.getByTestId("race-history-teams");
+    const hint = teams.getByText(/tæller også en top-3 på en etape, i en trøjekonkurrence eller i holdkonkurrencen/);
+    await expect(hint).toBeVisible();
+    expect((await hint.boundingBox())!.y).toBeLessThan((await teams.locator("table").boundingBox())!.y);
+  });
+
   // Gennemgang 15/12: boksen må ikke klippe navn nummer to, og nationen siger, hvad den bygger på.
   test("rekordlinjen: alle navne kan læses, og nationen viser sit grundlag", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
