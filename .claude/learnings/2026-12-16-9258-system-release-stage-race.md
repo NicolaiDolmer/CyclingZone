@@ -35,3 +35,6 @@ det i én transaktion med låst rytterrække.
   også når kun den ene halvdel af et bytte er leveret.
 - Nye systemveje, der flytter eller frigiver ryttere, skal bruge `getActiveStageRaceByRider` og
   `deferSystemReleaseUntilRaceEnds` (se `docs/GAME_INVARIANTS.md`).
+- Rører du sæsonskiftet, så kør også `scripts/seasonTransitionRank9302.pg.test.mjs` mod PostgreSQL 17.
+  Den ligger uden for `npm test`: hele suiten var grøn, mens CI var rød, fordi prøvens egen
+  `pending_rider_releases` manglede de kolonner, skiftet nu læser.
