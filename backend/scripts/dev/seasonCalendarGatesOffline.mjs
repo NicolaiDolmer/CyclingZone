@@ -116,13 +116,14 @@ export function fixtureTables(fixture) {
  * Hele tørkørslen offline. Returnerer gate-grupperne + scorecardet.
  * @param {{ seasonNumber: number, firstDay: string, lastDay?: string|null, raceDays?: number|null,
  *   uniformTilt?: boolean, raceDayTarget?: number|null|undefined, baseSeed?: number, fixture?: any,
- *   seasonId?: string|null }} opts
+ *   seasonId?: string|null, buildPlan?: any }} opts
+ *   buildPlan  kun robusthedstests (#9431): genbruger én pakning over mange sæson-id'er
  *   seasonId  kun robusthedsmålingen (--draws): et andet parcours-træk (seed-nøglen indeholder
  *             season_id) for samme løbsudvalg. Default = sæsonens rigtige id.
  */
 export async function runOfflineSeasonGates({
   seasonNumber, firstDay, lastDay = null, raceDays = null, uniformTilt = false, raceDayTarget = undefined, baseSeed = 1, fixture = null,
-  seasonId = null,
+  seasonId = null, buildPlan = undefined,
 }) {
   const fx = fixture ?? JSON.parse(readFileSync(FIXTURE, "utf8"));
   const supabase = makeFixtureSupabase(fixtureTables(fx));
@@ -138,7 +139,7 @@ export async function runOfflineSeasonGates({
   const plan = await materializeTierCalendars({
     supabase, seasonId: seasonId ?? seasonUuid(seasonNumber), seasonNumber, seasonStartDate: window.seasonStartDate ?? firstDay, from, dryRun: true,
     baseSeed, realDays, quotas, useUniformTierTilt: uniformTilt, raceDayTarget: target,
-    seasonTransitionAt: null, seasonLastRaceDay: window.lastRaceDay, squad: "senior",
+    seasonTransitionAt: null, seasonLastRaceDay: window.lastRaceDay, squad: "senior", ...(buildPlan ? { buildPlan } : {}),
   });
   const { blocking, compositionDrift, tierCompositionDrift, report } = gatePlan(plan, {
     allowTierCompositionDrift: false, raceDayEqualityBlocking: false,

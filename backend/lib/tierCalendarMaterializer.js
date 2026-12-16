@@ -1048,6 +1048,9 @@ export async function materializeTierCalendars({
   // for S5-modellen, og en roed gate naegter apply. null = benchmarken + motor-stubben.
   s5BenchmarkInputs = null,
   remainingPoolCalendar = false,
+  // #9431: udvalg + pakning. Kun robustheds-tests bytter den ud, for at genbruge én pakning over
+  // mange sæson-id'er: planen kender ikke id'et, alt efter den gør.
+  buildPlan = buildTierMaterializationPlan,
 } = {}) {
   assertCalendarSquad(squad);
   const isSenior = squad === "senior";
@@ -1180,7 +1183,7 @@ export async function materializeTierCalendars({
   // in-memory-genvalg åd alle ledige Class1). Cross-tier-dedup er allerede dækket af
   // usedRaceNames-seedingen fra DB ovenfor.
   const plannedPools = tiers && tiers.length ? pools.filter((p) => targetTiers.has(p.tier)) : pools;
-  const { tierPlans } = buildTierMaterializationPlan({
+  const { tierPlans } = buildPlan({
     pools: plannedPools, catalog: catalog || [], from, baseSeed, forceTiers, realDays, quotas, density, usedRaceNames,
     oneDayShareTargets, classStageLengthBand, priorityArchetypes, archetypeReservations, raceDayTarget: packedRaceDayTarget,
     seasonTransitionAt, previousSeasonLastStageAtByTier, seasonLastRaceDay, squad, miniEditionAnchors,
