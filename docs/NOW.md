@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (16/12):** Retning låst: "Mit fund, min plan"; mål FØRST, om en plan flytter resultatet (dommen = kun ord, #7716), så #7884 + #8045, så #7715 + #7644. Venter på ejeren: #9410 · #9357 (ret fremad/regn om). Tekniske PR'er: spørg ejeren for HVER. Hold: #9388 (mål udtagelser) · #9397 (løser ikke #9369). Klar: #9419 historik (tegning først) · #9415 · #9417 · #9420. 17/12: #8086.
+> **🎯 Next action (16/12):** Retning låst: "Mit fund, min plan"; mål FØRST, om en plan flytter resultatet (dommen = kun ord, #7716), så #7884 + #8045, så #7715 + #7644. Venter på ejeren: #9357: start bygget i skyen (BYGGEOPGAVE på issuet); omregning kun efter ejer-ja til listen, før sæsonen lukkes · #9410 (nyt billede af auktionsbud). Tekniske PR'er: spørg ejeren for HVER. Hold: #9388 (mål udtagelser) · #9397 (løser ikke #9369). Klar: #9419 historik (tegning først) · #9415 · #9417 · #9420. 17/12: #8086.
 >
 > **🤖 Working agent:** Fable-sessionen er primær og spørger ejeren. Dirigent 15/12 (NDolmerPC, ro på den) følger merges til dørs. Spor: #9410 · #9412 (startlister) · langsomme forespørgsler. Tungt arbejde på DOLMERPC eller i skyen.
 
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **16/12** · merget: løbssiden #9340 #9406 #9346 (`893d134e`) · #9408 · #9377 + #9375 (`d4b2d76d`). Toget kører koden i hoved-checkoutet: hent main efter hver ændring af det (#9420).
+- **16/12** · merget: løbssiden #9340 #9406 #9346 (`893d134e`) · #9408 · #9377 + #9375 (`d4b2d76d`) · #9418 + #9416 (`faff77cd`, første Dependabot-PRer toget tog selv). Toget kører koden i hoved-checkoutet: hent main efter hver ændring af det (#9420).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
