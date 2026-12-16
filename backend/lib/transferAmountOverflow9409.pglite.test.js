@@ -1,0 +1,201 @@
+// #9409 (Sentry CYCLINGZONE-BZ) · Tilbud og modbud mod en RIGTIG Postgres (PGlite).
+//
+// Rutetesten ved siden af (transferAmountOverflow9409.routes.test.js) bruger en attrap, der selv
+// afgoer, hvad databasen ville svare. Her er det Postgres, der afgoer det: transfer_offers har de
+// samme integer-kolonner som i database/schema.sql, og de RIGTIGE handlere fra api.js skriver til
+// den gennem en lille PostgREST-oversaetter. Proeven viser tre ting, attrappen ikke kan:
+//   1. Et for stort beloeb aendrer ingen gemte data (hele raekken sammenlignes foer og efter).
+//   2. Et beloeb lige paa graensen gaar igennem og staar i databasen bagefter.
+//   3. Et nyt forsoeg efter en afvisning virker (afvisningen efterlader intet halvt skrevet).
+// Hold og ryttere er aliaser, ingen prod-data.
+import test, { after, before, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+import { MAX_MONEY_AMOUNT } from "./moneyAmount.js";
+
+const SENTRY_AMOUNT = 5_000_000_000;
+const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+const TEAM = { id: id(1), name: "Hold A", transfer_frozen: false };
+const OTHER_TEAM = id(2);
+const USER = { id: id(99) };
+const RIDER = { id: id(500), firstname: "Viggo", lastname: "Lindberg", team_id: null, market_value: 400_000 };
+const OFFER = id(700);
+
+let db;
+const otherWrites = []; // skrivninger til andre tabeller end transfer_offers (notifikationer m.m.)
+
+// PostgREST-filtre (?id=eq.x&status=eq.y) -> WHERE. Kun eq bruges af de to ruter.
+function where(url, firstParam = 1) {
+  const parts = [];
+  const values = [];
+  for (const [key, raw] of url.searchParams) {
+    if (key === "select" || key === "order" || key === "limit" || key === "columns") continue;
+    assert.ok(raw.startsWith("eq."), `kun eq-filtre er oversat, fik ${key}=${raw}`);
+    values.push(raw.slice(3));
+    parts.push(`${key} = $${firstParam + values.length - 1}`);
+  }
+  return { sql: parts.length ? ` WHERE ${parts.join(" AND ")}` : "", values };
+}
+
+async function offersRequest(req, url, body) {
+  if (req.method === "GET") {
+    const filter = where(url);
+    const { rows } = await db.query(`SELECT * FROM transfer_offers${filter.sql}`, filter.values);
+    return rows.map((row) => ({ ...row, rider: { ...RIDER } })); // select-embed rider:rider_id(...)
+  }
+  if (req.method === "PATCH") {
+    const columns = Object.keys(body);
+    const filter = where(url, columns.length + 1);
+    const set = columns.map((column, i) => `${column} = $${i + 1}`).join(", ");
+    const { rows } = await db.query(`UPDATE transfer_offers SET ${set}${filter.sql} RETURNING *`, [...Object.values(body), ...filter.values]);
+    return rows;
+  }
+  throw new Error(`uventet ${req.method} paa transfer_offers`);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : null;
+  const send = (code, payload) => {
+    res.writeHead(code, { "Content-Type": "application/json" });
+    res.end(payload === undefined ? "" : JSON.stringify(payload));
+  };
+  const wantsObject = String(req.headers.accept ?? "").includes("vnd.pgrst.object");
+  const noRow = () => send(406, { code: "PGRST116", details: "The result contains 0 rows", message: "JSON object requested, multiple (or no) rows returned" });
+
+  if (url.pathname.endsWith("/transfer_offers")) {
+    try {
+      const rows = await offersRequest(req, url, body);
+      if (!wantsObject) return send(200, rows);
+      return rows.length === 1 ? send(200, rows[0]) : noRow();
+    } catch (error) {
+      // Postgres' egen fejl, i PostgREST's form (22003 ved et tal uden for integer).
+      return send(400, { code: error.code ?? "XX000", message: error.message });
+    }
+  }
+  // Modpartens ejer slaas op, foer notifikationen skrives.
+  if (url.pathname.endsWith("/teams") && req.method === "GET") {
+    const owner = { id: url.searchParams.get("id")?.slice(3), user_id: id(98), name: "Hold B" };
+    return send(200, wantsObject ? owner : [owner]);
+  }
+  // Alt andet (flag, markedspause, notifikationer): tom database, som i rutetesten.
+  if (req.method === "GET" || req.method === "HEAD") return wantsObject ? noRow() : send(200, []);
+  otherWrites.push({ method: req.method, path: url.pathname });
+  return send(200, []);
+});
+
+let router;
+
+before(async () => {
+  const schema = await readFile(new URL("../../database/schema.sql", import.meta.url), "utf8");
+  // Proeven giver kun mening, saa laenge kolonnerne er integer. Bliver de bredere, skal graensen genbesoeges.
+  assert.match(schema, /CREATE TABLE transfer_offers \([^;]*\boffer_amount INTEGER NOT NULL,[^;]*\bcounter_amount INTEGER,/);
+  db = new PGlite();
+  await db.exec(`
+    CREATE TABLE transfer_offers (
+      id uuid PRIMARY KEY, listing_id uuid, rider_id uuid, buyer_team_id uuid NOT NULL, seller_team_id uuid,
+      offer_amount INTEGER NOT NULL, counter_amount INTEGER, status text DEFAULT 'pending', message text,
+      round integer DEFAULT 1, buyer_confirmed boolean NOT NULL DEFAULT false, seller_confirmed boolean NOT NULL DEFAULT false,
+      updated_at timestamptz DEFAULT '2026-12-16T10:00:00Z');`);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  process.env.SUPABASE_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.SUPABASE_SERVICE_KEY = "test-service-key";
+  ({ default: router } = await import("../routes/api.js"));
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  await db.close();
+});
+
+beforeEach(async () => {
+  otherWrites.length = 0;
+  await db.exec("DELETE FROM transfer_offers");
+});
+
+async function patchOffer(body) {
+  const layer = router.stack.find((l) => l.route?.path === "/transfers/offers/:id" && l.route.methods.patch);
+  const res = {
+    code: 200, body: null,
+    status(c) { this.code = c; return this; },
+    json(b) { this.body = b; return this; },
+    set() { return this; },
+  };
+  await layer.route.stack.at(-1).handle({ team: { ...TEAM }, user: USER, body, params: { id: OFFER }, headers: {}, query: {} }, res);
+  return res;
+}
+
+const stored = async () => (await db.query("SELECT * FROM transfer_offers WHERE id = $1", [OFFER])).rows[0];
+
+// Modbud: holdet er saelger paa et aabent tilbud. Nyt bud: holdet er koeber paa et modbud.
+const CASES = [
+  {
+    action: "counter",
+    seed: { buyer: OTHER_TEAM, seller: TEAM.id, offer: 300_000, counter: null, status: "pending" },
+    after: (amount) => ({ status: "countered", counter_amount: amount, offer_amount: 300_000, round: 2 }),
+  },
+  {
+    action: "new_offer",
+    seed: { buyer: TEAM.id, seller: OTHER_TEAM, offer: 300_000, counter: 350_000, status: "countered" },
+    after: (amount) => ({ status: "pending", counter_amount: null, offer_amount: amount, round: 2 }),
+  },
+];
+
+async function seed({ buyer, seller, offer, counter, status }) {
+  await db.query(
+    `INSERT INTO transfer_offers (id, rider_id, buyer_team_id, seller_team_id, offer_amount, counter_amount, status, message)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'foerste besked')`,
+    [OFFER, RIDER.id, buyer, seller, offer, counter, status],
+  );
+}
+
+function assertStored(row, expected, label) {
+  for (const [column, value] of Object.entries(expected)) assert.equal(row[column], value, `${label}: ${column}`);
+}
+
+test("kontrol: databasen afviser selv et tal uden for integer med 22003", async () => {
+  await seed(CASES[0].seed);
+  await assert.rejects(
+    () => db.query("UPDATE transfer_offers SET counter_amount = $1 WHERE id = $2", [SENTRY_AMOUNT, OFFER]),
+    (error) => error.code === "22003",
+  );
+});
+
+for (const { action, seed: seedRow, after: expectedAfter } of CASES) {
+  test(`${action}: et for stort beloeb giver 400 og aendrer ingen gemte data`, async () => {
+    await seed(seedRow);
+    const before = await stored();
+    for (const amount of [SENTRY_AMOUNT, String(SENTRY_AMOUNT), 2_147_483_648, MAX_MONEY_AMOUNT + 1]) {
+      const res = await patchOffer({ action, counter_amount: amount, message: "ny besked" });
+      assert.equal(res.code, 400, `${amount}: ${JSON.stringify(res.body)}`);
+      assert.equal(res.body.errorCode, "amount_too_large");
+      assert.deepEqual(await stored(), before, `${amount}: raekken skal vaere uaendret`);
+    }
+    assert.deepEqual(otherWrites, [], "ingen notifikation eller anden skrivning");
+  });
+
+  test(`${action}: beloebet lige paa graensen gaar igennem og staar i databasen`, async () => {
+    await seed(seedRow);
+    const res = await patchOffer({ action, counter_amount: MAX_MONEY_AMOUNT });
+    assert.equal(res.code, 200, JSON.stringify(res.body));
+    assert.equal(res.body.success, true);
+    assertStored(await stored(), expectedAfter(MAX_MONEY_AMOUNT), "graensen");
+  });
+
+  test(`${action}: et nyt forsoeg efter en afvisning virker`, async () => {
+    await seed(seedRow);
+    const rejected = await patchOffer({ action, counter_amount: SENTRY_AMOUNT });
+    assert.equal(rejected.code, 400);
+    const retry = await patchOffer({ action, counter_amount: "320000", message: "rettet" });
+    assert.equal(retry.code, 200, JSON.stringify(retry.body));
+    const row = await stored();
+    assertStored(row, expectedAfter(320_000), "nyt forsoeg");
+    assert.equal(row.message, "rettet");
+  });
+}

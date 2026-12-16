@@ -252,3 +252,36 @@ test("POST /auctions med startpris 5000000000 giver 400 amount_too_large", async
   writes.length = 0;
   assertTooLarge(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: String(SENTRY_AMOUNT) } }), "startpris tekst");
 });
+
+// ── Dom paa 4c759274e: de sidste raa beloeb i auktionsruterne ───────────────────
+
+test("POST /auctions: min_increment over graensen eller ugyldig afvises foer nogen skrivning", async () => {
+  for (const value of [SENTRY_AMOUNT, String(SENTRY_AMOUNT), INT4_MAX + 1]) {
+    writes.length = 0;
+    assertTooLarge(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: 1000, min_increment: value } }), `min_increment ${value}`);
+  }
+  for (const value of [0, -1, 1.5, "abc", null]) {
+    writes.length = 0;
+    assertInvalid(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: 1000, min_increment: value } }), "invalid_min_increment", `min_increment ${JSON.stringify(value)}`);
+  }
+});
+
+test("POST /auctions: startpris med decimaler afvises; uden min_increment gaelder standarden", async () => {
+  for (const value of [1000.5, "1000.5"]) {
+    writes.length = 0;
+    assertInvalid(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: value } }), "invalid_start_price", `startpris ${value}`);
+  }
+  // Et helt tal uden min_increment slipper forbi beloebstjekkene (og stopper foerst ved rytteropslaget).
+  const ok = await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: 1000 } });
+  assert.notEqual(ok.body?.errorCode, "invalid_min_increment");
+  assert.notEqual(ok.body?.errorCode, "invalid_start_price");
+  assert.notEqual(ok.body?.errorCode, "amount_too_large");
+});
+
+test("autobud-loft med decimaler afvises i begge ruter", async () => {
+  assertInvalid(await call("patch", "/auctions/:id/proxy", { params: { id: OFFER }, body: { max_amount: 1000.5 } }), "invalid_proxy_max", "autobud decimal");
+  writes.length = 0;
+  assertInvalid(await call("patch", "/auctions/:id/proxy", { params: { id: OFFER }, body: { max_amount: "1000.5" } }), "invalid_proxy_max", "autobud decimal tekst");
+  writes.length = 0;
+  assertInvalid(await call("post", "/auctions/:id/bid", { params: { id: OFFER }, body: { amount: 1000, proxy_max: 1500.5 } }), "invalid_proxy_max", "autobud med bud, decimal");
+});

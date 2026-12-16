@@ -7793,11 +7793,21 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
 
-  const { rider_id, starting_price, min_increment = 1, flash_auction = false, ends_at = null } = req.body;
+  const { rider_id, starting_price, min_increment: rawMinIncrement = 1, flash_auction = false, ends_at = null } = req.body;
   if (!rider_id) return res.status(400).json({ error: "rider_id required" });
   // #9409: auctions.current_price er integer. En startpris over graensen afvises
   // foer nogen opslag, saa svaret er det samme, uanset hvem der ejer rytteren.
   if (isMoneyAmountTooLarge(Number(starting_price))) return res.status(400).json(amountTooLargeBody());
+  // En startpris med decimaler kan ikke staa i en integer-kolonne: afvis den i stedet for en 500.
+  if (Number.isFinite(Number(starting_price)) && !Number.isInteger(Number(starting_price))) {
+    return res.status(400).json({ error: "Ugyldig startpris", errorCode: "invalid_start_price" });
+  }
+  // auctions.min_increment er ogsaa integer. Spillets egne sider sender den ikke (standard 1).
+  const minIncrement = readMoneyAmount(rawMinIncrement, {
+    invalidBody: { error: "The minimum increment must be a whole number above 0", errorCode: "invalid_min_increment" },
+  });
+  if (minIncrement.issue) return res.status(minIncrement.issue.status).json(minIncrement.issue.body);
+  const min_increment = minIncrement.value;
 
   // #2884: sælgeren kan vælge et konkret sluttidspunkt i stedet for at arve den
   // globale varighed. Flash-auktioner har deres egen faste længde (30 min), så
@@ -8213,6 +8223,10 @@ router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
     return res.status(400).json({ error: "Bid amount must be a positive whole number", errorCode: "invalid_bid_amount" });
   }
   // #9409: bud og autobud skrives til integer-kolonner; over graensen = 400, ikke 500.
+  // #9409: et autobud-loft med decimaler kan ikke gemmes i en integer-kolonne.
+  if (Number.isFinite(Number(proxy_max)) && !Number.isInteger(Number(proxy_max))) {
+    return res.status(400).json({ error: "Ugyldigt max-loft", errorCode: "invalid_proxy_max" });
+  }
   if (isMoneyAmountTooLarge(numericAmount) || isMoneyAmountTooLarge(Number(proxy_max))) {
     return res.status(400).json(amountTooLargeBody());
   }
@@ -8555,7 +8569,8 @@ router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) =>
   if (!assertTeamNotTransferFrozen(req, res)) return;
 
   const numericMax = Number(req.body.max_amount);
-  if (!Number.isFinite(numericMax) || numericMax <= 0) {
+  // #9409: kun hele tal; et loft med decimaler kan ikke gemmes i en integer-kolonne.
+  if (!Number.isInteger(numericMax) || numericMax <= 0) {
     return res.status(400).json({ error: "Ugyldigt max-loft", errorCode: "invalid_proxy_max" });
   }
   if (isMoneyAmountTooLarge(numericMax)) return res.status(400).json(amountTooLargeBody()); // #9409
