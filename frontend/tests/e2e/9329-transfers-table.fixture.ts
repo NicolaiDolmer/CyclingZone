@@ -4,6 +4,7 @@
 // Preview-mocken (VITE_PREVIEW_MOCK) svarer [] på /api/transfers. Den fanger
 // kaldet i sidens egen fetch, så en Playwright-route ser det aldrig. Derfor
 // lægges opslagene ind foran mocken med et init-script (`installListings`).
+import type { Page } from "@playwright/test";
 
 export const ABILITY_KEYS = [
   "climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance",
@@ -23,12 +24,12 @@ const TYPES = ["climber", "sprinter", "puncheur", "rouleur", "time_trialist"];
 /** Holdet preview-mocken logger ind som (src/preview/seedData.js TEST_TEAM). */
 export const OWN_TEAM = { id: "team-e2e", name: "E2E Racing" };
 
-function abilities(seed) {
+function abilities(seed: number): Record<string, number> {
   return Object.fromEntries(ABILITY_KEYS.map((key, i) => [key, 50 + ((seed * 7 + i * 11) % 40)]));
 }
 
 /** `count` opslag med faste, opdigtede værdier (samme liste hver gang). */
-export function buildListings(count = 40) {
+export function buildListings(count = 40): Record<string, unknown>[] {
   return Array.from({ length: count }, (_, i) => {
     // Hvert syvende opslag er spillerens eget (rækketone og «Administrér»).
     const seller = i % 7 === 3 ? OWN_TEAM : TEAMS[i % TEAMS.length];
@@ -68,20 +69,23 @@ export function buildListings(count = 40) {
  * fejlmåling) pakkes ind, så GET /api/transfers besvares her. Et lag, der
  * gemmer den forrige fetch som sin vej videre, får netop det forrige lag.
  */
-export async function installListings(page, listings) {
+export async function installListings(page: Page, listings: Record<string, unknown>[]): Promise<void> {
   await page.addInitScript((rows) => {
-    const isListings = (input, init) => {
-      const url = typeof input === "string" ? input : input?.url ?? String(input);
-      const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
+    type Input = Parameters<typeof fetch>[0];
+    type Init = Parameters<typeof fetch>[1];
+    const isListings = (input: Input, init: Init) => {
+      const request = typeof input === "object" && "url" in input ? input : null;
+      const url = typeof input === "string" ? input : request?.url ?? String(input);
+      const method = String(init?.method || request?.method || "GET").toUpperCase();
       return method === "GET" && /\/api\/transfers(\?.*)?$/.test(url);
     };
     const answer = () => new Response(JSON.stringify(rows), { status: 200, headers: { "content-type": "application/json" } });
-    const wrap = (next) => (input, init) => (isListings(input, init) ? Promise.resolve(answer()) : next(input, init));
+    const wrap = (next: typeof fetch): typeof fetch => (input, init) => (isListings(input, init) ? Promise.resolve(answer()) : next(input, init));
     let current = wrap(window.fetch.bind(window));
     Object.defineProperty(window, "fetch", {
       configurable: true,
       get: () => current,
-      set: (next) => { current = wrap(next); },
+      set: (next: typeof fetch) => { current = wrap(next); },
     });
   }, listings);
 }
