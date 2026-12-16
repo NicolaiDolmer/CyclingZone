@@ -3489,7 +3489,7 @@ router.get("/training/me", requireAuth, async (req, res) => {
         ...(outlook ? { fatigue_at_start: outlook.fatigueAtStart ?? null } : {}),
         ...(outlook?.fatigueAtStartIsForecast ? { fatigue_at_start_is_forecast: true } : {}),
         injured_until: row.injured_until ?? null,
-        // #5462: resterende LOEBSDAGE inkl. i dag. null = skaden ejes af
+        // #5462/#9339: resterende UKOERTE loebsdage inkl. den naeste. null = skaden ejes af
         // kalenderdagen (flag off, eller skrevet foer flippet).
         injury_race_days_left: row.injury_race_days_left ?? null,
         // #7412: skadechippen forklarer aarsagen (race_crash / training_overload / illness).

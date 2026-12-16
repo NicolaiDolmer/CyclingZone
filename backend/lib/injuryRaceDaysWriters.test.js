@@ -37,13 +37,13 @@ test("#5462 styrt, flag OFF: payloaden er BIT-IDENTISK med foer — tre noegler,
   assert.equal(rows[0].injury_cause, "race_crash");
 });
 
-test("#5462 styrt, flag ON: varigheden skaleres fra saesonens akse, og resten taelles inklusivt", () => {
+test("#5462 styrt, flag ON: varigheden skaleres fra saesonens akse, og resten taeller de kommende loebsdage", () => {
   const rows = incidentInjuryUpsertRows({
     incidents: [CRASH], todayStr: TODAY, gameDayByStage: STAGE_DAYS, seasonId: "season-1", seasonNumber: 4,
   });
   assert.equal(rows[0].injury_end_game_day, 55, "akse-skaleret varighed med inklusiv slutdag");
   assert.equal(rows[0].injury_season_id, "season-1");
-  assert.equal(rows[0].injury_race_days_left, 16, "inklusive skade-dagen; de naeste 15 ticks mistes");
+  assert.equal(rows[0].injury_race_days_left, 15, "#9339: de naeste 15 loebsdage mistes; den koerte styrtdag taeller ikke med");
   assert.equal(
     rows[0].injured_until, "2026-06-15",
     "raekkebyggeren saetter kalenderdags-FALLBACKEN; persistIncidents overskriver den med slut-loebsdagens dato",
