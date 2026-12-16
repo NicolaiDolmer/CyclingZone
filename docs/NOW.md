@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (16/12):** Retning låst: "Mit fund, min plan"; mål FØRST, om en plan flytter resultatet (dommen = kun ord, #7716), så #7884 + #8045, så #7715 + #7644. Venter på ejeren: #9357 (bygges i skyen; omregning kun efter ejer-ja til listen, før sæsonlukning) · #9410 (nyt billede). Tekniske PR'er: spørg ejeren for HVER. Hold: #9388 (efter #9412, mål udtagelser) · #9397. Klar: #9419 historik (tegning først) · #9415 · #9417 · #9420. 17/12: #8086.
+> **🎯 Next action (16/12 aften):** FØR sæsonskiftet 26/12: prøvekør på kopi 17/12 · #9258 + #8931 (begge bygges) · #8531 daglig aldring (byg, mål, ejer-ja) · #9357 (omregning kun efter ejer-ja til listen) · backup-prøve · #8449 tændes før jul, billede først. Venter på ejer-"merge": #9410 #9412 #9421 #9391. Hold: #9388 (efter #9412) · #9397. 17/12: #8086, #6584. Derefter første dag + løb/træning samtidig.
 >
-> **🤖 Working agent:** Fable-sessionen er primær og spørger ejeren. Dirigent (NDolmerPC, ro på den) følger merges. Spor: #9410 · #9412 · #9357. Tungt arbejde: DOLMERPC/skyen.
+> **🤖 Working agent:** Fable-sessionen spørger ejeren; dirigent (NDolmerPC) bygger og merger. Op til 8 spor, maks 4 bygger (ejer 16/12; ≥8 GB fri, <60 % CPU). I gang: bølge #9258 #6864 · design #8531 #8931 + skifteprøve · #9399 #9424 · #9422 (skyen).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
