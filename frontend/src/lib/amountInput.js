@@ -156,7 +156,7 @@ export function parseDecimalInput(raw) {
  *
  * @param {string} raw
  * @param {"percent"|"amount"|"set"} mode
- * @returns {{ valid: boolean, value: number|null }}
+ * @returns {{ valid: boolean, value: number|null, reason?: "too_large" }}
  */
 export function parseAdjustmentValue(raw, mode) {
   if (mode === "percent") return parseDecimalInput(raw);

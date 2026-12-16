@@ -8,16 +8,19 @@
 //   3. Rettes beløbet til et gyldigt tal, forsvinder fejlen, og det rigtige tal
 //      sendes.
 // CZ_9409_BEFORE=1 bruges kun til før-billedet (bygget uden rettelsen).
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage, TEST_TEAM, RIVAL_TEAM, evidenceShotPath } from "./fixtures.js";
 import { parseTable, restObject } from "../../src/preview/mockHandlers.js";
+
+type Write = { method?: string; path: string; body: unknown };
 
 const BEFORE = process.env.CZ_9409_BEFORE === "1";
 const SHOT = BEFORE ? "before" : "after";
 const TOO_LARGE = "5000000000";
 const TOO_LARGE_TEXT = /Beløbet er for stort\. Det højeste er 2\.000\.000\.000 CZ\$/;
 
-const rider = (id, firstname, lastname) => ({
+const rider = (id: string, firstname: string, lastname: string) => ({
   id, firstname, lastname, nationality_code: "dk", birthdate: "1999-04-12",
   base_value: 900000, market_value: 900000, salary: 70000,
   contract_length: 2, contract_end_season: 4, primary_type: "climber", secondary_type: null,
@@ -47,33 +50,33 @@ const SENT_SWAP = {
   cash_adjustment: 100000, counter_cash: 250000, status: "countered", message: null, ...STAMP,
 };
 
-const groups = (sent, received) => ({ sent, received, archivedSent: [], archivedReceived: [] });
+const groups = (sent: unknown[], received: unknown[]) => ({ sent, received, archivedSent: [], archivedReceived: [] });
 
 /** Mocker tilbud og bytter, og samler alle skrivende kald. */
-async function installMarketMocks(page) {
-  const writes = [];
-  const record = (route) => {
+async function installMarketMocks(page: Page) {
+  const writes: Write[] = [];
+  const record = (route: Route) => {
     const request = route.request();
     writes.push({ method: request.method(), path: new URL(request.url()).pathname, body: request.postDataJSON() });
     return json(route, { success: true });
   };
-  const preflight = (route) => route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+  const preflight = (route: Route) => route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
 
-  await page.route("**/api/transfers/my-offers**", (route) => json(route, groups([SENT_OFFER], [RECEIVED_OFFER])));
-  await page.route("**/api/transfers/swaps", (route) => {
+  await page.route("**/api/transfers/my-offers**", (route: Route) => json(route, groups([SENT_OFFER], [RECEIVED_OFFER])));
+  await page.route("**/api/transfers/swaps", (route: Route) => {
     const method = route.request().method();
     if (method === "OPTIONS") return preflight(route);
     if (method === "POST") return record(route);
     return json(route, groups([SENT_SWAP], [RECEIVED_SWAP]));
   });
   for (const pattern of ["**/api/transfers/offers/*", "**/api/transfers/swaps/*"]) {
-    await page.route(pattern, (route) => (route.request().method() === "OPTIONS" ? preflight(route) : record(route)));
+    await page.route(pattern, (route: Route) => (route.request().method() === "OPTIONS" ? preflight(route) : record(route)));
   }
   return writes;
 }
 
 /** Skriv et ugyldigt beløb og kræv: teksten står, fejlen vises, Send er spærret, intet kald. */
-async function expectBlocked(input, send, writes) {
+async function expectBlocked(input: Locator, send: Locator, writes: Write[]) {
   await input.fill(TOO_LARGE);
   if (BEFORE) return;
   await expect(input).toHaveValue(TOO_LARGE);
@@ -82,12 +85,12 @@ async function expectBlocked(input, send, writes) {
   await expect(send).toBeDisabled();
   // Klik i selve knappen (ikke et tvunget museklik: på telefon rammer det
   // bundmenuen, når knappen ligger under den).
-  await send.evaluate((button) => button.click());
+  await send.evaluate((button) => (button as HTMLButtonElement).click());
   expect(writes).toHaveLength(0);
 }
 
 /** Ret til et gyldigt beløb og kræv, at netop det tal sendes. */
-async function expectSends(input, send, writes, amount, match) {
+async function expectSends(input: Locator, send: Locator, writes: Write[], amount: number, match: Record<string, unknown>) {
   await input.fill(String(amount));
   await expect(input).not.toHaveAttribute("aria-invalid", "true");
   await expect(send).toBeEnabled();
@@ -98,14 +101,14 @@ async function expectSends(input, send, writes, amount, match) {
 }
 
 /** Det inderste kort, der både rummer rytterens navn og kortets åbne-knap. */
-function cardFor(page, riderName, openLabel) {
+function cardFor(page: Page, riderName: string, openLabel: string) {
   return page.locator("div", { hasText: riderName })
     .filter({ has: page.getByRole("button", { name: openLabel, exact: true }) })
     .last();
 }
 
 /** Telefonbillede med beløbsfeltet midt på skærmen, så bundmenuen ikke dækker det. */
-async function shot(input, name, testInfo) {
+async function shot(input: Locator, name: string, testInfo: TestInfo) {
   if (testInfo.project.name !== "mobile-chromium") return;
   await input.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await input.page().screenshot({ path: evidenceShotPath(`pr-screens/9409/raw/${name}-${SHOT}.png`) });
@@ -192,7 +195,7 @@ test("nyt bytte fra ryttersiden: ugyldigt beløb sendes aldrig som 0; tomt felt 
   const writes = await installMarketMocks(page);
   // Seed-rytteren er midt i et skifte, og så vises tilbudsknapperne ikke. Her
   // er han en almindelig rytter på et andet hold.
-  await page.route("**/rest/v1/riders?*", (route) => {
+  await page.route("**/rest/v1/riders?*", (route: Route) => {
     const request = route.request();
     const url = request.url();
     if (request.method() !== "GET" || !url.includes("id=eq.rider-2") || !url.includes("pcm_id")) return route.fallback();
@@ -246,10 +249,10 @@ test("masseprisretning: for stort beløb viser grænsen, og Anvend er spærret",
     id: "listing-9409-own", rider: { ...rider("rider-9409-g", "Viggo", "Lindberg"), team: { id: TEST_TEAM.id, name: TEST_TEAM.name } },
     asking_price: 700000, seller: { id: TEST_TEAM.id, name: TEST_TEAM.name }, created_at: "2026-12-10T08:00:00.000Z",
   };
-  await page.route("**/api/transfers", (route) => (route.request().method() === "OPTIONS"
+  await page.route("**/api/transfers", (route: Route) => (route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
     : json(route, [own])));
-  await page.route("**/api/transfers/bulk-price", (route) => {
+  await page.route("**/api/transfers/bulk-price", (route: Route) => {
     writes.push({ path: "bulk-price", body: route.request().postDataJSON() });
     return json(route, { updated: [], failed: [] });
   });
@@ -273,16 +276,16 @@ test("masseprisretning: for stort beløb viser grænsen, og Anvend er spærret",
 });
 
 test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og sendt beløb aldrig er uenige", async ({ page }) => {
-  const bids = [];
+  const bids: Write[] = [];
   // En auktion uden bud og med startpris 0: minimum er 0, så et ugyldigt felt
   // (gemt som 0) lå ikke under minimum, og knappen var åben.
-  await page.route("**/rest/v1/auctions?*", (route) => {
+  await page.route("**/rest/v1/auctions?*", (route: Route) => {
     const request = route.request();
     const url = request.url();
     if (request.method() !== "GET" || !url.includes("rider_id=eq.rider-2")) return route.fallback();
     return json(route, { ...restObject(parseTable(url), url), current_price: 0, starting_price: 0, current_bidder_id: null, current_bidder: null });
   });
-  await page.route("**/api/auctions/*/*", (route) => {
+  await page.route("**/api/auctions/*/*", (route: Route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
     bids.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
     return json(route, { success: true });
@@ -296,7 +299,7 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
   await expect(bidButton).toHaveAttribute("aria-disabled", "true");
-  await bidButton.evaluate((button) => button.click());
+  await bidButton.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.getByRole("button", { name: /autobud/i }).first().click();
@@ -305,7 +308,7 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   await proxyInput.fill(TOO_LARGE);
   await expect(proxyInput).toHaveValue(TOO_LARGE);
   await expect(proxySave).toHaveAttribute("aria-disabled", "true");
-  await proxySave.evaluate((button) => button.click());
+  await proxySave.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(bids).toHaveLength(0);
 
