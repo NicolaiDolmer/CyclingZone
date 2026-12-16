@@ -289,6 +289,13 @@
     "achievements": "achievements",
     "recentlyUnlocked": "Senest låst op",
     "noRecentAchievements": "Intet låst op endnu. Kør løb, byd og byg en trup for at komme i gang.",
+    "achievementCategory": {
+      "auction": "Auktioner",
+      "transfer": "Transfers",
+      "team": "Hold",
+      "season": "Sæson",
+      "secret": "Hemmelige"
+    },
     "inProgress": "I gang",
     "progressTowards": "{title}: {current} af {target}",
     "tabOverview": "Overblik",

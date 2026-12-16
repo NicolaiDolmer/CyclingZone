@@ -1,7 +1,7 @@
 import { QueryObserver } from "@tanstack/react-query";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDataRuntime, privateKey } from "./queryRuntime.ts";
+import { BROWSER_GC_TIME, createDataRuntime, createServerDataRuntime, privateKey } from "./queryRuntime.ts";
 
 test("same viewer refresh keeps generation; viewer and team changes remove old data", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 0 });
@@ -138,4 +138,22 @@ test("frameScheduler coalesces batches into one flush and a timer backs up missi
   assert.deepEqual(ran, [1, 2, 3]);
   frames[1]();
   assert.deepEqual(ran, [1, 2, 3]);
+});
+
+// #9389: a server render must not arm GC timers. A finite gcTime gave every query a ref'd
+// 5-minute timer, and the prerender process idled 300 s after its work before exiting.
+test("server runtime arms no GC timer; browser runtime keeps its 5-minute cache", (t) => {
+  const timeouts = () => process.getActiveResourcesInfo().filter((kind) => kind === "Timeout").length;
+  const server = createServerDataRuntime();
+  // Clearing drops any GC timer, so a regression fails here instead of hanging the run 300 s.
+  t.after(() => server.client.clear());
+  const before = timeouts();
+  const query = server.client.getQueryCache().build(server.client, { queryKey: ["public", "gc-probe"] });
+  assert.equal(query.gcTime, Infinity);
+  assert.equal(timeouts(), before, "building a query on the server must not leave a pending timer");
+
+  const browser = createDataRuntime();
+  assert.equal(browser.client.getDefaultOptions().queries?.gcTime, BROWSER_GC_TIME);
+  assert.equal(BROWSER_GC_TIME, 300_000);
+  browser.client.clear();
 });
