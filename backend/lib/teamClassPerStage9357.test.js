@@ -143,6 +143,71 @@ test("#9357: lige tid afgoeres som i dag (#5952): dagssejre, saa andenpladser, s
   assert.deepEqual(teamGeneralClassification({ stageRows: swapped }).map((t) => t.team_id), ["B", "Z"]);
 });
 
+// Et trin ad gangen (#9422-gennemgangen): i hver proeve er holdene lige paa alle TIDLIGERE trin, og
+// alle SENERE trin peger den modsatte vej (vinderen hedder Z, og taberen A har loebets foerende
+// rytter). Mister reglen netop det trin, vender raekkefoelgen, og proeven fejler.
+const tieRow = (stage, rider, team, rank, gap = "+0:00") => ({ ...row(stage, rider, rank, gap), team_id: team });
+
+test("#9357 lighed, trin 1: flest dagssejre afgoer alene, mod baade bedste rytter og team_id", () => {
+  // Z vinder etape 1 og 2 med 1 s, A vinder etape 3 med 2 s: samlet 2 s til begge.
+  const zWinsDay = (stage) => [
+    tieRow(stage, "a1", "A", 1), tieRow(stage, "z1", "Z", 2), tieRow(stage, "z2", "Z", 3), tieRow(stage, "z3", "Z", 4),
+    tieRow(stage, "a2", "A", 5), tieRow(stage, "a3", "A", 6, "+0:01"),
+  ];
+  const stageRows = [
+    ...zWinsDay(1), ...zWinsDay(2),
+    tieRow(3, "a1", "A", 1), tieRow(3, "a2", "A", 2), tieRow(3, "a3", "A", 3),
+    tieRow(3, "z1", "Z", 4), tieRow(3, "z2", "Z", 5), tieRow(3, "z3", "Z", 6, "+0:02"),
+  ];
+  const gc = gcOf(stageRows);
+  assert.equal(gc[0].rider_id, "a1", "A har loebets foerende rytter, saa trin 3 og 4 peger paa A");
+  assert.deepEqual(teamGeneralClassification({ stageRows, gc }), [{ team_id: "Z", time: 2, rank: 1 }, { team_id: "A", time: 2, rank: 2 }]);
+});
+
+test("#9357 lighed, trin 2: lige mange dagssejre, saa afgoer flest andenpladser alene", () => {
+  // Alle koerer i samme tid, saa etapens holdresultat afgoeres af placeringssummen.
+  // Etape 1: A, Z, M. Etape 2: Z, M, A. Etape 3: M, Z, A. -> en dagssejr til hver; andenpladser Z 2, M 1, A 0.
+  const stageRows = [
+    tieRow(1, "a1", "A", 1), tieRow(1, "a2", "A", 2), tieRow(1, "a3", "A", 3),
+    tieRow(1, "z1", "Z", 4), tieRow(1, "z2", "Z", 5), tieRow(1, "z3", "Z", 6),
+    tieRow(1, "m1", "M", 7), tieRow(1, "m2", "M", 8), tieRow(1, "m3", "M", 9),
+    tieRow(2, "a1", "A", 1), tieRow(2, "z1", "Z", 2), tieRow(2, "z2", "Z", 3), tieRow(2, "z3", "Z", 4),
+    tieRow(2, "m1", "M", 5), tieRow(2, "m2", "M", 6), tieRow(2, "m3", "M", 7), tieRow(2, "a2", "A", 8), tieRow(2, "a3", "A", 12),
+    tieRow(3, "a1", "A", 1), tieRow(3, "m1", "M", 2), tieRow(3, "m2", "M", 3), tieRow(3, "m3", "M", 4),
+    tieRow(3, "z1", "Z", 5), tieRow(3, "z2", "Z", 6), tieRow(3, "z3", "Z", 7), tieRow(3, "a2", "A", 8), tieRow(3, "a3", "A", 12),
+  ];
+  const places = dailyTeamPlacesFromStageRows(stageRows);
+  assert.deepEqual([places.get("A")[0], places.get("Z")[0], places.get("M")[0]], [1, 1, 1], "en dagssejr til hver");
+  const gc = gcOf(stageRows);
+  assert.equal(gc[0].rider_id, "a1", "A har loebets foerende rytter, saa trin 3 og 4 peger paa A");
+  const ranked = teamGeneralClassification({ stageRows, gc });
+  assert.deepEqual(ranked.map((t) => t.time), [0, 0, 0]);
+  assert.deepEqual(ranked.map((t) => t.team_id), ["Z", "M", "A"]);
+});
+
+test("#9357 lighed, trin 3: ens dagsplaceringer, saa afgoer holdets bedste rytter i det samlede alene, mod team_id", () => {
+  // Samme tid til alle. Etape 1: A vinder dagen (placeringssum 9 mod 12). Etape 2: Z vinder dagen.
+  const stageRows = [
+    tieRow(1, "z1", "Z", 1), tieRow(1, "a1", "A", 2), tieRow(1, "a2", "A", 3), tieRow(1, "a3", "A", 4), tieRow(1, "z2", "Z", 5), tieRow(1, "z3", "Z", 6),
+    tieRow(2, "z1", "Z", 1), tieRow(2, "z2", "Z", 2), tieRow(2, "z3", "Z", 3), tieRow(2, "a1", "A", 4), tieRow(2, "a2", "A", 5), tieRow(2, "a3", "A", 6),
+  ];
+  const places = dailyTeamPlacesFromStageRows(stageRows);
+  assert.deepEqual(places.get("A"), places.get("Z"), "helt ens dagsplaceringer");
+  const gc = gcOf(stageRows);
+  assert.equal(gc[0].rider_id, "z1");
+  assert.deepEqual(teamGeneralClassification({ stageRows, gc }).map((t) => [t.team_id, t.time]), [["Z", 0], ["A", 0]]);
+});
+
+test("#9357 lighed, trin 4: alt andet lige afgoer team_id, uanset raekkernes raekkefoelge", () => {
+  const stageRows = [
+    tieRow(1, "z1", "Z", 1), tieRow(1, "a1", "A", 2), tieRow(1, "a2", "A", 3), tieRow(1, "a3", "A", 4), tieRow(1, "z2", "Z", 5), tieRow(1, "z3", "Z", 6),
+    tieRow(2, "z1", "Z", 1), tieRow(2, "z2", "Z", 2), tieRow(2, "z3", "Z", 3), tieRow(2, "a1", "A", 4), tieRow(2, "a2", "A", 5), tieRow(2, "a3", "A", 6),
+  ];
+  // Uden samlet klassement har ingen af holdene en bedste rytter: kun team_id er tilbage.
+  assert.deepEqual(teamGeneralClassification({ stageRows }).map((t) => t.team_id), ["A", "Z"]);
+  assert.deepEqual(teamGeneralClassification({ stageRows: [...stageRows].reverse() }).map((t) => t.team_id), ["A", "Z"]);
+});
+
 test("#9357: tomt input, raekker uden hold og uparsebare tider kaster aldrig", () => {
   assert.deepEqual(teamGeneralClassification({ stageRows: [] }), []);
   assert.deepEqual(teamGeneralClassification({}), []);
