@@ -78,6 +78,7 @@ test("assignTeamAcrossRaces: hvert pick har en kaptajn-rolle", () => {
 const MOCK_SPECIAL_ROLES = ["captain", "sprint_captain", "hunter"];
 function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, batchRpc = false } = {}) {
   const calls = [];
+  const rejectedRpcs = [];
   const entryKey = (r) => `${r.race_id}|${r.rider_id}`;
   // uq_race_entries_*: returnér den krænkede rolle hvis `rows` (samlet tabel-billede)
   // indeholder >1 special-rolle-række pr. (race_id, team_id, race_role).
@@ -276,6 +277,9 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
       return Promise.resolve({ data: null, error: { message: `function ${name} does not exist` } });
     }
     const { p_team_id, p_units } = params;
+    // Afviste batches logges for sig (ikke i __calls, som kun er lykkede writes), så en
+    // test kan se at sweepet FORSØGTE noget, selv om et senere forsøg reddede forløbet.
+    const reject = (res) => { rejectedRpcs.push({ rpc: name, args: params, error: res.error }); return Promise.resolve(res); };
     const work = (state.race_entries || []).map((r) => ({ ...r }));
     let inserted = 0;
     let removed = 0;
@@ -284,7 +288,7 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
       const raceId = unit.race_id;
       const race = (state.races || []).find((r) => r.id === raceId);
       if (race && ((race.stages_completed ?? 0) > 0 || (race.status ?? "scheduled") !== "scheduled")) {
-        return Promise.resolve({ data: null, error: { message: "sweep_race_lineup_frozen" } });
+        return reject({ data: null, error: { message: "sweep_race_lineup_frozen" } });
       }
       const mineAuto = (r) => r.race_id === raceId && r.team_id === p_team_id && r.is_auto_filled === true;
       for (const rid of unit.vacate || []) {
@@ -310,16 +314,16 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
         if (row) { row.race_role = p.race_role; roleUpdated += 1; }
       }
       const violated = violatedRoleUq(work);
-      if (violated) return Promise.resolve(roleUqError(violated));
+      if (violated) return reject(roleUqError(violated));
     }
     if (enforceDayInvariant && violatesDayInvariant(work, [])) {
-      return Promise.resolve({ data: null, error: { message: "sweep_rider_bound" } });
+      return reject({ data: null, error: { message: "sweep_rider_bound" } });
     }
     calls.push({ rpc: name, args: params });
     state.race_entries = work;
     return Promise.resolve({ data: { inserted, removed, role_updated: roleUpdated }, error: null });
   }
-  return { from: (t) => builder(t), rpc, __calls: calls };
+  return { from: (t) => builder(t), rpc, __calls: calls, __rejectedRpcs: rejectedRpcs };
 }
 
 const flatProfile = (n) => ({ stage_number: n, profile_type: "flat", finale_type: null, demand_vector: { sprint: 0.8, endurance: 0.2, randomness: 0.5 } });
@@ -3230,8 +3234,11 @@ test("CYCLINGZONE-32: deltagelse i et løb sweepet tror er ustartet låser ikke 
   assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
   assert.equal(res.inserted, 0, "intet skrives: rytterne kører etapeløbet");
   assert.deepEqual(state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort(), before, "etapeløbets felt er urørt, endagsløbet står tomt");
-  const rejected = supabase.__calls.filter((c) => c.rpc).length;
-  assert.equal(rejected, 0, "sweepet forsøger slet ikke at flytte ryttere ud af det startede løb");
+  // Uden "kørt løbsdag = startet" redder omplanlægningen forløbet (0 fejl, samme felt), så
+  // de tre asserts ovenfor består også med fejlen tilbage. Disse tre gør ikke:
+  assert.equal(res.replanned_units, 0, "intet skal planlægges om: løbet er kendt som startet fra begyndelsen");
+  assert.equal(supabase.__rejectedRpcs.length, 0, `ingen afvist batch (afvist: ${supabase.__rejectedRpcs.map((c) => c.error.message).join("; ")})`);
+  assert.equal(supabase.__calls.length, 0, "sweepet forsøger slet ikke at flytte ryttere ud af det startede løb");
 });
 
 // Det resterende vindue: løbet starter EFTER alle sweepets læsninger, men før skrivningen,
