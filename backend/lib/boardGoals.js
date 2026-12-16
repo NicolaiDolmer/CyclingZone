@@ -812,7 +812,7 @@ export function createInitialBoardProfile({
 // Erstattes af 5yr/3yr/1yr-rows ved sekventiel onboarding i sæson 2.
 export function createBaselineProfile({
   teamId,
-  seasonId = null,
+  seasonId = /** @type {string|null} */ (null),
   balance = 0,
   sponsorIncome = 100,
 } = {}) {

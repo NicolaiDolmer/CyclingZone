@@ -63,7 +63,9 @@ test("#4382: economyEngine udleder stadig midtvejs-reviewet af Math.floor(planDu
 test("#4382: plan-udloeb nulstiller stadig taellere og saetter negotiation_status pending", () => {
   const src = readSource("backend", "lib", "economyEngine.js");
   assert.match(src, /const planIsComplete = seasonsCompleted >= planDuration;/);
-  const resetBlock = src.slice(src.indexOf("if (planIsComplete) {"));
+  const counters = src.match(/const counters = \{[\s\S]*?\.\.\.\(planIsComplete \? \{([\s\S]*?)\} : \{/);
+  assert.ok(counters, "Udloebets reset skal vaere i den faelles board-opdatering");
+  const resetBlock = counters[1];
   for (const field of [
     'negotiation_status: "pending"',
     "seasons_completed: 0",

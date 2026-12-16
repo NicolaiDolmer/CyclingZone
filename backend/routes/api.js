@@ -9,6 +9,9 @@
  *   /api/admin      — season, races, overrides
  */
 
+import { advanceSeasonCutover } from "../lib/seasonTransition.js";
+import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
+import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
 import { loadDevelopmentReceiptHistory } from "../lib/riderDevelopmentReceipt.js";
@@ -102,6 +105,7 @@ import {
 import { cancelAuctionByAdmin } from "../lib/auctionCancellation.js";
 import { deleteRiderWithCleanup } from "../lib/riderCleanupDeletion.js";
 import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "../lib/supabasePagination.js";
+import { amountTooLargeBody, isMoneyAmountTooLarge, MAX_MONEY_AMOUNT, readMoneyAmount } from "../lib/moneyAmount.js";
 import { isTrainingHistoryFromTicksEnabled, TRAINING_HISTORY_RUNS_RPC } from "../lib/trainingHistoryFromTicks6490.js"; // #6490
 // #5330 — seniorlæserne af race_pool. Se backend/lib/racePoolCatalog.js.
 import {
@@ -1269,21 +1273,7 @@ export async function claimSeasonEndOrReject(supabaseClient, seasonId, res) {
 // assessSeasonEndBlockers lige nedenfor i denne route (#3038/bf5edfcb1). Chunk
 // id-listen og summer pending-count per chunk i stedet for at stole på én query.
 // Exported for unit-testing (api.test.js).
-export async function countPendingRaceResults(supabaseClient, raceIds, { chunkSize = SUPABASE_IN_CHUNK_SIZE } = {}) {
-  let pendingCount = 0;
-  for (let i = 0; i < raceIds.length; i += chunkSize) {
-    const chunk = raceIds.slice(i, i + chunkSize);
-    const { count, error } = await supabaseClient
-      .from("pending_race_results")
-      .select("id", { count: "exact", head: true })
-      .in("race_id", chunk)
-      .eq("status", "pending");
-    if (error) throw error;
-    pendingCount += count || 0;
-  }
-  return pendingCount;
-}
-
+export { countPendingRaceResults };
 // ── Fair-play prisbånd (#3133) — delt fejlsvar ───────────────────────────────
 // Bruges af transfer_offers-accept, swap_offers-accept og auktions-oprettelse
 // (POST /auctions). `issue` kommer fra getPriceBandViolation/getSwapPriceBandViolation
@@ -7803,8 +7793,22 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   if (!(await assertMarketOpen(req, res, "auction"))) return;
 
-  const { rider_id, starting_price, min_increment = 1, flash_auction = false, ends_at = null } = req.body;
+  const { rider_id, starting_price, min_increment: rawMinIncrement = 1, flash_auction = false, ends_at = null } = req.body;
   if (!rider_id) return res.status(400).json({ error: "rider_id required" });
+  // #9409: auctions.current_price er integer. En startpris over graensen afvises
+  // foer nogen opslag, saa svaret er det samme, uanset hvem der ejer rytteren.
+  if (isMoneyAmountTooLarge(Number(starting_price))) return res.status(400).json(amountTooLargeBody());
+  // En startpris med decimaler kan ikke staa i en integer-kolonne: afvis den i stedet for en 500.
+  if (Number.isFinite(Number(starting_price)) && !Number.isInteger(Number(starting_price))) {
+    return res.status(400).json({ error: "Ugyldig startpris", errorCode: "invalid_start_price" });
+  }
+  // auctions.min_increment er ogsaa integer. Spillets egne sider sender den ikke (standard 1).
+  const minIncrement = readMoneyAmount(rawMinIncrement, {
+    // Ingen errorCode: feltet kan ikke sendes fra spillet, saa der er ingen spillertekst at oversaette.
+    invalidBody: { error: "min_increment must be a whole number above 0" },
+  });
+  if (minIncrement.issue) return res.status(minIncrement.issue.status).json(minIncrement.issue.body);
+  const min_increment = minIncrement.value;
 
   // #2884: sælgeren kan vælge et konkret sluttidspunkt i stedet for at arve den
   // globale varighed. Flash-auktioner har deres egen faste længde (30 min), så
@@ -7974,6 +7978,8 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   const price = (starting_price === null || starting_price === undefined || starting_price === "")
     ? riderValue
     : Number(starting_price);
+  // #9409: auctions.current_price er integer; en startpris over graensen maa ikke naa databasen.
+  if (isMoneyAmountTooLarge(price)) return res.status(400).json(amountTooLargeBody());
 
   // #3133: fair-play prisbånd på EGEN rytters startpris (spiller-til-spiller —
   // bank/AI-salg har sit eget gulv ovenfor og er ikke omfattet, jf. issue).
@@ -8216,6 +8222,14 @@ router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
   const numericAmount = Number(amount);
   if (!Number.isInteger(numericAmount) || numericAmount <= 0) {
     return res.status(400).json({ error: "Bid amount must be a positive whole number", errorCode: "invalid_bid_amount" });
+  }
+  // #9409: bud og autobud skrives til integer-kolonner; over graensen = 400, ikke 500.
+  // #9409: et autobud-loft med decimaler kan ikke gemmes i en integer-kolonne.
+  if (Number.isFinite(Number(proxy_max)) && !Number.isInteger(Number(proxy_max))) {
+    return res.status(400).json({ error: "Ugyldigt max-loft", errorCode: "invalid_proxy_max" });
+  }
+  if (isMoneyAmountTooLarge(numericAmount) || isMoneyAmountTooLarge(Number(proxy_max))) {
+    return res.status(400).json(amountTooLargeBody());
   }
   // Resolve the money gate before a bid can be committed. Unknown must not select legacy.
   const marketStage = await readMarketFlag2176(supabase, "market_commitment_6181");
@@ -8556,9 +8570,11 @@ router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) =>
   if (!assertTeamNotTransferFrozen(req, res)) return;
 
   const numericMax = Number(req.body.max_amount);
-  if (!Number.isFinite(numericMax) || numericMax <= 0) {
+  // #9409: kun hele tal; et loft med decimaler kan ikke gemmes i en integer-kolonne.
+  if (!Number.isInteger(numericMax) || numericMax <= 0) {
     return res.status(400).json({ error: "Ugyldigt max-loft", errorCode: "invalid_proxy_max" });
   }
+  if (isMoneyAmountTooLarge(numericMax)) return res.status(400).json(amountTooLargeBody()); // #9409
   const marketStage = await readMarketFlag2176(supabase, "market_commitment_6181");
   const marketScopedBeta = marketStage === "beta";
   const marketGateOn = marketScopedBeta || marketStage === "on" || marketStage === true;
@@ -8926,6 +8942,7 @@ router.post("/transfers", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!Number.isInteger(numericAskingPrice) || numericAskingPrice <= 0) {
     return res.status(400).json({ error: "Asking price must be a positive whole number", errorCode: "invalid_asking_price" });
   }
+  if (isMoneyAmountTooLarge(numericAskingPrice)) return res.status(400).json(amountTooLargeBody()); // #9409
   const { data: rider } = await supabase
     .from("riders").select("id, team_id, pending_team_id, firstname, lastname, is_retired, is_academy").eq("id", rider_id).single();
   if (!rider || rider.team_id !== req.team.id)
@@ -9071,7 +9088,8 @@ router.patch("/transfers/bulk-price", requireAuth, marketWriteLimiter, async (re
         not_owner: "listing_not_owner",
         already_closed: "listing_already_closed",
         invalid_price: "invalid_asking_price",
-      }[issue.code] });
+        price_too_large: "amount_too_large",
+      }[issue.code], ...(issue.code === "price_too_large" ? { errorParams: { max: MAX_MONEY_AMOUNT } } : {}) });
       continue;
     }
     const { data, error } = await supabase
@@ -9100,6 +9118,7 @@ router.patch("/transfers/:id", requireAuth, marketWriteLimiter, async (req, res)
     .eq("id", req.params.id)
     .maybeSingle();
   const issue = getListingPriceUpdateIssue(listing, { teamId: req.team.id, askingPrice });
+  if (issue?.code === "price_too_large") return res.status(400).json(amountTooLargeBody()); // #9409
   if (issue) {
     const message = {
       not_found: "Listing findes ikke",
@@ -9176,6 +9195,9 @@ async function assertSwapOfferNotOnAuction(supabase, swap, res) {
   return true;
 }
 
+// #9409: faelles 400-svar for et ugyldigt tilbuds- eller modbudsbeloeb.
+const INVALID_OFFER_AMOUNT = { error: "Invalid amount", errorCode: "invalid_offer_amount" };
+
 // POST /api/transfers/offer — direct offer on any rider (no listing needed)
 // #19: tilbud kan sendes uanset transfervindue. Ved bekræftelse betales der med
 // det samme, men rytter-registreringen udskydes til vinduet åbner (lukket vindue).
@@ -9186,10 +9208,11 @@ router.post("/transfers/offer", requireAuth, marketWriteLimiter, async (req, res
   // Security-hardening (2026-06-20): parsér beløbet til et heltal FØR validering.
   // Tidligere blev offer_amount brugt råt; en streng/decimal slap igennem `!offer_amount`
   // og gav ustabile sammenligninger (`> balance`). Vi normaliserer til et positivt heltal.
-  const offer_amount = Number.parseInt(req.body.offer_amount, 10);
+  // #9409: faelles beloebsregel (heltal, 1 til MAX_MONEY_AMOUNT). offer_amount er en
+  // integer-kolonne, og et beloeb over graensen gav foer en 500 fra databasen.
   if (!rider_id) return res.status(400).json({ error: "rider_id and offer_amount are required", errorCode: "offer_rider_amount_required" });
-  if (!Number.isInteger(offer_amount) || offer_amount < 1)
-    return res.status(400).json({ error: "Invalid amount", errorCode: "invalid_offer_amount" });
+  const { value: offer_amount, issue: offerAmountIssue } = readMoneyAmount(req.body.offer_amount, { invalidBody: INVALID_OFFER_AMOUNT });
+  if (offerAmountIssue) return res.status(offerAmountIssue.status).json(offerAmountIssue.body);
 
   const { data: rider } = await supabase
     .from("riders").select("id, team_id, pending_team_id, firstname, lastname, is_retired").eq("id", rider_id).single();
@@ -9338,7 +9361,16 @@ router.get("/transfers/my-offers", requireAuth, async (req, res) => {
 
 // PATCH /api/transfers/offers/:id — accept, reject, counter, confirm, cancel, or withdraw
 router.patch("/transfers/offers/:id", requireAuth, marketWriteLimiter, async (req, res) => {
-  const { action, counter_amount, message } = req.body;
+  const { action, message } = req.body;
+  // #9409 (Sentry CYCLINGZONE-BZ): counter_amount blev brugt raat i "counter" og
+  // "new_offer" og skrevet til integer-kolonner, saa 5.000.000.000 gav fejl 22003
+  // og en 500. Beloebet valideres nu foer alt andet, med samme regel som oprettelse.
+  let counter_amount = null;
+  if (action === "counter" || action === "new_offer") {
+    const counterAmount = readMoneyAmount(req.body.counter_amount, { invalidBody: INVALID_OFFER_AMOUNT });
+    if (counterAmount.issue) return res.status(counterAmount.issue.status).json(counterAmount.issue.body);
+    counter_amount = counterAmount.value;
+  }
 
   // Market pause: allow only cleanup actions (withdraw/reject/cancel/archive) when paused.
   if (isActionBlockedDuringMarketPause(action)) {
@@ -9648,7 +9680,10 @@ router.patch("/transfers/offers/:id", requireAuth, marketWriteLimiter, async (re
 router.post("/transfers/:id/offer", requireAuth, marketWriteLimiter, async (req, res) => {
   if (!(await assertMarketOpen(req, res, "market"))) return;
 
-  const { offer_amount, message } = req.body;
+  const { message } = req.body;
+  // #9409: samme beloebsregel som POST /transfers/offer (foer brugt raat fra body).
+  const { value: offer_amount, issue: listingOfferAmountIssue } = readMoneyAmount(req.body.offer_amount, { invalidBody: INVALID_OFFER_AMOUNT });
+  if (listingOfferAmountIssue) return res.status(listingOfferAmountIssue.status).json(listingOfferAmountIssue.body);
   const { data: listing } = await supabase
     .from("transfer_listings")
     .select("*, rider:rider_id(id, firstname, lastname, team_id, pending_team_id)")
@@ -9766,9 +9801,12 @@ router.post("/transfers/swaps", requireAuth, marketWriteLimiter, async (req, res
   if (!(await assertMarketOpen(req, res, "market"))) return;
   if (!assertTeamNotTransferFrozen(req, res)) return;
 
-  const { offered_rider_id, requested_rider_id, cash_adjustment = 0, message } = req.body;
+  const { offered_rider_id, requested_rider_id, message } = req.body;
   if (!offered_rider_id || !requested_rider_id)
     return res.status(400).json({ error: "offered_rider_id and requested_rider_id are required", errorCode: "swap_rider_ids_required" });
+  // #9409: kontantdelen har fortegn og skrives til en integer-kolonne; heltal inden for graensen i begge retninger.
+  const { value: cash_adjustment, issue: swapCashIssue } = readMoneyAmount(req.body.cash_adjustment ?? 0, { invalidBody: INVALID_OFFER_AMOUNT, min: -MAX_MONEY_AMOUNT });
+  if (swapCashIssue) return res.status(swapCashIssue.status).json(swapCashIssue.body);
 
   const [offeredRes, requestedRes] = await Promise.all([
     supabase.from("riders").select("id, team_id, firstname, lastname, is_retired").eq("id", offered_rider_id).single(),
@@ -9846,7 +9884,14 @@ router.post("/transfers/swaps", requireAuth, marketWriteLimiter, async (req, res
 
 // PATCH /api/transfers/swaps/:id — accept, reject, counter, confirm, cancel, withdraw
 router.patch("/transfers/swaps/:id", requireAuth, marketWriteLimiter, async (req, res) => {
-  const { action, counter_cash, message } = req.body;
+  const { action, message } = req.body;
+  // #9409: samme regel for kontantdelen i et modbud (foer brugt raat fra body).
+  let counter_cash;
+  if (action === "counter" && req.body.counter_cash !== undefined) {
+    const counterCash = readMoneyAmount(req.body.counter_cash, { invalidBody: INVALID_OFFER_AMOUNT, min: -MAX_MONEY_AMOUNT });
+    if (counterCash.issue) return res.status(counterCash.issue.status).json(counterCash.issue.body);
+    counter_cash = counterCash.value;
+  }
 
   // Market pause: allow only cleanup actions (withdraw/reject/cancel/archive) when paused.
   if (isActionBlockedDuringMarketPause(action)) {
@@ -12761,6 +12806,11 @@ router.post("/admin/seasons/:id/start", requireAdmin, adminWriteLimiter, async (
       .single();
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
+    if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+      const cutover = await advanceSeasonCutover({ supabase, toSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
+      const success = !['waiting', 'busy'].includes(cutover.status);
+      return res.status(success ? 200 : 409).json({ success, season_id: seasonId, number: season.number, cutover });
+    }
     if (season.status !== "upcoming") {
       return res.status(400).json({ error: "Kun kommende sæsoner kan startes" });
     }
@@ -12857,6 +12907,11 @@ router.post("/admin/seasons/:id/end", requireAdmin, adminWriteLimiter, async (re
       .single();
     if (seasonError) return res.status(500).json({ error: seasonError.message });
     if (!season) return res.status(404).json({ error: "Sæson ikke fundet" });
+    if (Number(season.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+      const cutover = await advanceSeasonCutover({ supabase, fromSeasonId: seasonId, now: new Date(), adminUserId: req.user?.id });
+      const success = !['waiting', 'busy'].includes(cutover.status);
+      return res.status(success ? 200 : 409).json({ success, season_id: seasonId, number: season.number, cutover });
+    }
     if (season.status !== "active") {
       return res.status(400).json({ error: "Kun aktive sæsoner kan afsluttes" });
     }
@@ -13127,6 +13182,18 @@ router.post("/admin/seasons/:id/generate-entries", requireAdmin, adminWriteLimit
 // (deterministisk, varierer pr. sæson så S2 ikke bliver identisk med S1). realDays =
 // løbsdags-vindue (default 28 = som sæson 1). Alle tre kan overrides via query.
 function resolveCalendarAnchor(season, query = {}) {
+  const seedQ = Number.parseInt(query.seed, 10);
+  const baseSeed = Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1);
+  if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
+    const { from, firstRaceDay, raceDays } = resolveFixedCalendarAnchor({
+      seasonNumber: season.number, seasonStartDate: season.start_date,
+    });
+    if ((query.firstRaceDay != null && query.firstRaceDay !== firstRaceDay) ||
+      (query.realDays != null && Number(query.realDays) !== raceDays)) {
+      throw new Error(`season ${season.number}: expected ${raceDays} race dates starting ${firstRaceDay}`);
+    }
+    return { from, firstRaceDay, realDays: raceDays, baseSeed };
+  }
   const firstRaceDay = query.firstRaceDay && /^\d{4}-\d{2}-\d{2}$/.test(query.firstRaceDay)
     ? query.firstRaceDay
     : (season.start_date ? String(season.start_date).slice(0, 10) : null);
@@ -13136,12 +13203,11 @@ function resolveCalendarAnchor(season, query = {}) {
     from = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0)); // dagen før, middag UTC (TZ-robust)
   }
   const realDaysQ = Number.parseInt(query.realDays, 10);
-  const seedQ = Number.parseInt(query.seed, 10);
   return {
     from,
     firstRaceDay,
     realDays: realDaysQ > 0 ? realDaysQ : 28,
-    baseSeed: Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1),
+    baseSeed,
   };
 }
 
@@ -14727,6 +14793,7 @@ router.post("/finance/loans", requireAuth, marketWriteLimiter, async (req, res) 
     const amount = Number.parseInt(req.body.amount, 10);
     if (!Number.isInteger(amount) || amount < 1)
       return res.status(400).json({ error: "Invalid amount", errorCode: "invalid_loan_amount" });
+    if (isMoneyAmountTooLarge(amount)) return res.status(400).json(amountTooLargeBody()); // #9409
     const loan = await createLoan(req.team.id, loan_type, amount, null, {
       actorType: FINANCE_ACTOR_TYPE.API,
       actorId: req.user.id,
@@ -14763,6 +14830,7 @@ router.post("/finance/loans/:id/repay", requireAuth, marketWriteLimiter, async (
     // forbi og gav NaN i parseInt(amount) nedenfor.
     const amount = Number.parseInt(req.body.amount, 10);
     if (!Number.isInteger(amount) || amount < 1) return res.status(400).json({ error: "Invalid amount", errorCode: "invalid_amount" });
+    if (isMoneyAmountTooLarge(amount)) return res.status(400).json(amountTooLargeBody()); // #9409
     const result = await repayLoan(req.params.id, req.team.id, amount, null, {
       actorType: FINANCE_ACTOR_TYPE.API,
       actorId: req.user.id,
@@ -15455,6 +15523,7 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
     // Strict === true: en string "false" må aldrig tælle som override.
     const force = (req.body || {}).force === true;
     let fromSeasonId = bodyFromSeasonId;
+    let sourceSeason = null;
     if (!fromSeasonId) {
       // #1166: samme fallback som preview-endpointet — seneste 'completed'
       // sæson når ingen 'active' findes (resume-stien, #578).
@@ -15462,6 +15531,7 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
       if (!fromSeason) {
         return res.status(404).json({ error: "Ingen aktiv eller afsluttet sæson fundet" });
       }
+      sourceSeason = fromSeason;
       fromSeasonId = fromSeason.id;
     }
     resolvedFromSeasonId = fromSeasonId;
@@ -15470,6 +15540,32 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
     // (ingen writes). Force er en bevidst, logget nødudgang (ejer-beslutning
     // 12/6) til resume-edge-cases og bevidst tidlig sæsonlukning.
     let beforeTransitionWrites;
+    if (!dryRun) {
+      if (!sourceSeason) {
+        const { data, error } = await supabase.from('seasons').select('id,number').eq('id', fromSeasonId).maybeSingle();
+        if (error) throw new Error(error.message);
+        sourceSeason = data;
+      }
+      if (Number(sourceSeason?.number) + 1 >= SUNDAY_TRANSITION_FROM_SEASON) {
+        if (force) {
+          beforeTransitionWrites = async () => {
+            const { error } = await supabase.from("admin_log").insert({
+              admin_user_id: req.user?.id ?? null,
+              action_type: ADMIN_ACTION_TYPE.MANUAL_OVERRIDE,
+              description: "Force requested for atomic season transition",
+              target_team_id: null,
+              meta: { source: "season_transition_force", from_season_id: fromSeasonId, atomic_cutover: true },
+            });
+            if (error) throw new Error(error.message);
+          };
+        }
+        const cutover = await advanceSeasonCutover({
+          supabase, fromSeasonId: bodyFromSeasonId ?? null, now: new Date(), adminUserId: req.user?.id,
+          beforeTransitionWrites,
+        });
+        return res.status(['waiting', 'busy'].includes(cutover.status) ? 409 : 200).json({ ok: !['waiting', 'busy'].includes(cutover.status), cutover });
+      }
+    }
     if (!dryRun) {
       const readiness = await assessTransitionReadiness({ supabase, fromSeasonId });
       if (!readiness.ready && !force) {
@@ -15774,12 +15870,32 @@ router.get("/admin/season-end-preview/:seasonId", requireAdmin, async (req, res)
     // #6990 · sæsonnummer til U25-målets aldersudledning (samme regel som season-end).
     const { data: previewSeason } = await supabase
       .from("seasons").select("number").eq("id", seasonId).maybeSingle();
-    const preview = buildSeasonEndPreviewRows({
-      teams, standings, loanData, upkeepPerRaceDay, noUpkeep,
-      seasonNumber: previewSeason?.number ?? null,
-    });
+    // #9370 · sponsoren skal være den reelle udbetaling (samme regnestykke som
+    // processSeasonStart), ikke det døde teams.sponsor_income-felt. Fejler planen,
+    // vises intet sponsortal frem for et forkert.
+    let sponsorPlan = null;
+    let sponsorError = null;
+    try {
+      const plan = await buildTransitionPlan({ supabase, fromSeasonId: seasonId });
+      sponsorPlan = {
+        byTeamId: new Map((plan.sponsor_breakdown || []).map((row) => [row.team_id, row])),
+        boardTestMode: Boolean(plan.sponsor_board_test_mode),
+      };
+    } catch (planError) {
+      // best-effort: fejlen sendes til Sentry og vises for admin som sponsor_error,
+      // og previewet bliver tomt frem for at vise forkerte sponsortal.
+      captureApiRouteError(planError, req);
+      sponsorError = planError.message;
+    }
+    const preview = sponsorPlan
+      ? buildSeasonEndPreviewRows({
+          teams, standings, loanData, upkeepPerRaceDay, noUpkeep,
+          seasonNumber: previewSeason?.number ?? null,
+          sponsorPlan,
+        })
+      : [];
 
-    res.json({ preview });
+    res.json({ preview, sponsor_error: sponsorError });
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
 });
 
@@ -16284,7 +16400,7 @@ router.get("/admin/economy-overview", requireAdmin, async (req, res) => {
 
     let teamsQuery = supabase
       .from("teams")
-      .select("id, name, division, balance, sponsor_income, is_ai, is_bank, is_frozen, user_id")
+      .select("id, name, division, balance, is_ai, is_bank, is_frozen, user_id")
       .eq("is_bank", false);
     if (division) teamsQuery = teamsQuery.eq("division", parseInt(division, 10));
     if (q) teamsQuery = teamsQuery.ilike("name", `%${q}%`);
@@ -16320,7 +16436,6 @@ router.get("/admin/economy-overview", requireAdmin, async (req, res) => {
         name: t.name,
         division: t.division,
         balance: t.balance,
-        sponsor_income: t.sponsor_income,
         total_debt: totalDebt,
         debt_ceiling: debtCeiling,
         debt_ratio: computeDebtRatio(totalDebt, debtCeiling),

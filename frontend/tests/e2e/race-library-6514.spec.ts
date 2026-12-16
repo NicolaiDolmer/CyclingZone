@@ -131,6 +131,10 @@ const PROFILES: Record<string, string[]> = {
   "h-namur-3": ["flat"], "h-veneto-3": ["hilly"],
   "lib-namur": ["flat"], "lib-burgos": ["mountain", "hilly", "flat"], "lib-veneto": ["hilly"], "lib-ain": ["hilly", "mountain", "hilly"],
 };
+// #6514 8/12: Grand Tours findes kun i Division 1 (pulje 1), som i prod.
+const CROSS_POOL_RACES = [1, 2, 3, 4, 5].map(() => ({
+  name: "Tour de l'Hexagone", race_type: "stage_race", race_class: "TourFrance", stages: 17, league_division_id: 1,
+}));
 const finalStage = (r: HistRace) => (r.race_type === "stage_race" ? r.stages : 1);
 
 function inList(search: string, column: string): string[] | null {
@@ -140,6 +144,10 @@ function inList(search: string, column: string): string[] | null {
 
 function restOverride(table: string, search: string): unknown[] | null {
   if (table === "races") {
+    // #6514 (ejer 8/12): soegning paa tvaers af divisioner = ilike-moenster uden pulje.
+    if (/name=ilike\./.test(search) && !/league_division_id=eq/.test(search)) {
+      return [...CROSS_POOL_RACES, ...HISTORY_RACES.map((r) => ({ name: r.name, race_type: r.race_type, race_class: r.race_class, stages: r.stages, league_division_id: 2 }))];
+    }
     if (!/league_division_id=eq/.test(search)) return null; // #7693: laesningen tager alle udgaver
     const pool = Number((search.match(/league_division_id=eq\.(\d+)/) || [])[1]);
     if (pool !== 2) return [];
@@ -324,6 +332,15 @@ test.describe("race_library_v2 TIL", () => {
 
   test("Resultater: Arkiv hedder Loebshistorik, viser vindere og soeger paa 'Tour de l' og 'Vuelta'", async ({ page }) => {
     await setup(page, true);
+    // Som i prod: navnet er gemt med en lang tankestreg.
+    await page.route("**/rest/v1/league_divisions**", (route: Route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([
+        { id: 1, tier: 1, pool_index: 0, label: "Division 1" },
+        { id: 2, tier: 2, pool_index: 0, label: "Division 2 — A" },
+        { id: 3, tier: 2, pool_index: 1, label: "Division 2 — B" },
+      ]),
+    }));
     await gotoArchive(page);
 
     await expect(page.getByRole("tab", { name: "Løbshistorik" })).toBeVisible();
@@ -331,6 +348,8 @@ test.describe("race_library_v2 TIL", () => {
     const library = page.getByTestId("race-history-library");
     await expect(library).toBeVisible();
     await expect(library.getByText("6 løb")).toBeVisible();
+    // Ejer 16/12: divisionsnavnet vises uden tankestregen, som på løbssiden.
+    await expect(library.getByRole("combobox").first().locator("option")).toHaveText(["Division 1", "Division 2 A", "Division 2 B"]);
 
     // Navnet fører til loebets egen side, en udgave til sit resultat.
     await expect(library.getByRole("link", { name: "Vuelta a Burgos" }).first())
@@ -354,6 +373,32 @@ test.describe("race_library_v2 TIL", () => {
     // Accent-uafhaengig soegning: "andalucia" finder "Andalucía".
     await search.fill("andalucia");
     await expect(library.getByText("1 løb")).toBeVisible();
+
+    // #6514 (ejer 8/12): en Grand Tour i Division 1 findes, selv om holdet er i Division 2.
+    await search.fill("hexagone");
+    const others = library.getByTestId("race-history-other-pools");
+    await expect(others).toBeVisible();
+    await expect(others.getByRole("link", { name: /Tour de l'Hexagone/ }))
+      .toHaveAttribute("href", /\/race-archive\/Tour%20de%20l'Hexagone\?type=stage_race&pool=1$/);
+    await expect(others.getByText("5 udgaver")).toBeVisible();
+    await expect(page.getByText("Prøv en anden søgning")).toHaveCount(0);
+    // Codex P2: mens en ny soegning er undervejs, maa det gamle svar ikke staa under den nye forespoergsel.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/rest/v1/races**", async (route: Route) => {
+      if (!/name=ilike\./.test(new URL(route.request().url()).search)) return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await search.fill("findes ikke");
+    await expect(library.getByTestId("race-history-other-pools")).toHaveCount(0);
+    await expect(page.getByText("Prøv en anden søgning")).toBeVisible();
+    release();
+    await page.unroute("**/rest/v1/races**");
+    // Accent-uafhaengigt ogsaa paa tvaers: egen puljes "Andalucía" staar i tabellen, ikke under andre divisioner.
+    await search.fill("andalucia");
+    await expect(library.getByText("1 løb")).toBeVisible();
+    await expect(library.getByTestId("race-history-other-pools")).toHaveCount(0);
 
     await search.fill("findes ikke");
     await expect(page.getByText("Prøv en anden søgning")).toBeVisible();
@@ -550,4 +595,35 @@ test("billeder: flag on/off, desktop + mobil, og ET samlet foer/efter", async ({
   await sheet.waitForLoadState("load");
   await sheet.screenshot({ path: evidenceShotPath("pr-screens/6514-ignition/before-after.png"), fullPage: true });
   await sheet.close();
+});
+
+// #6514 (ejer 8/12) trin 1: soegning paa tvaers af divisioner. "Foer" = samme side,
+// hvor tvaers-soegningen intet finder (praecis den gamle opfoersel: kun egen pulje).
+test("billeder: soegning paa 'hexagone' foer/efter, desktop + mobil", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Beviset tages kun paa desktop-chromium");
+  test.setTimeout(120_000);
+  await setup(page, true);
+  const shoot = async (file: string, fullPage: boolean) => {
+    await page.evaluate(async () => { if (document.fonts?.ready) await document.fonts.ready; });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: evidenceShotPath(`pr-screens/6514-search-all/${file}.png`), fullPage });
+  };
+  const searchHexagone = async () => {
+    await gotoArchive(page);
+    await expect(page.getByTestId("race-history-library").getByText("6 løb")).toBeVisible();
+    await page.getByPlaceholder("Søg efter løb").fill("hexagone");
+  };
+  for (const [label, size] of [["desktop", DESKTOP], ["mobile", MOBILE]] as const) {
+    await page.setViewportSize(size);
+    await page.unroute("**/rest/v1/races**").catch(() => {});
+    await page.route("**/rest/v1/races**", (route: Route) =>
+      /name=ilike\./.test(new URL(route.request().url()).search) ? json(route, []) : route.fallback());
+    await searchHexagone();
+    await expect(page.getByText("Prøv en anden søgning")).toBeVisible();
+    await shoot(`${label}-before`, label === "desktop");
+    await page.unroute("**/rest/v1/races**");
+    await searchHexagone();
+    await expect(page.getByTestId("race-history-other-pools")).toBeVisible();
+    await shoot(`${label}-after`, label === "desktop");
+  }
 });

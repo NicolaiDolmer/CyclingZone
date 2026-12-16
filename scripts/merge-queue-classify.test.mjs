@@ -396,7 +396,7 @@ test("parseCliArgs og fetchPrFromGh (gh-kaldet er injiceret)", () => {
   const calls = [];
   const out = fetchPrFromGh(7, "o/r", (args) => { calls.push(args); return JSON.stringify({ number: 7, title: "t", files: [] }); });
   assert.equal(out.number, 7);
-  assert.deepEqual(calls[0], ["pr", "view", "7", "--repo", "o/r", "--json", "number,title,body,labels,files,author,comments,headRefOid,baseRefOid"]);
+  assert.deepEqual(calls[0], ["pr", "view", "7", "--repo", "o/r", "--json", "number,title,body,labels,files,author,comments,headRefOid,baseRefOid,isCrossRepository"]);
 });
 
 test("CLI end-to-end med --input (ingen gh): tekst og --json", (t) => {

@@ -42,6 +42,7 @@
     "selection_rider_leaving": "This rider's release is ordered. He can't be selected for races after his current stage race.",
     "invalid_start_price": "Invalid starting price",
     "invalid_offer_amount": "Invalid amount",
+    "amount_too_large": "The amount is too large. The maximum is {max} CZ$",
     "invalid_loan_amount": "Invalid amount",
     "start_price_own_range": "Starting price must be between 0 and the rider's Value ({value} CZ$)",
     "start_price_min_value": "Starting price must at least match the rider's Value ({value} CZ$)",

@@ -76,21 +76,17 @@ async function setup(page) {
 // #5485 (A3): dagspanelet åbnes fra rytterens kort. Navnet folder kortet ud
 // lige under rækken, og kortets "Change day" åbner det SAMME panel som før.
 async function openPanel(page, name) {
-  const row = page.getByTestId("training-today-row").filter({ hasText: name });
-  await row.getByRole("button", { name: new RegExp(name) }).click();
-  await page.getByTestId("training-rider-detail").getByRole("button", { name: "Change day" }).click();
+  const row = page.getByTestId("r5-row").filter({ hasText: name });
+  await row.getByTestId("r5-row-menu").click();
+  await page.getByRole("menuitem", { name: "Change today's sessions" }).click();
   await page.getByRole("dialog").waitFor();
 }
 
 test("en hviledag med et gammelt fokus i kolonnen læses som Hvile, ikke som fokusset", async ({ page }) => {
   await setup(page);
-  const row = page.getByTestId("training-today-row").filter({ hasText: "Nuno Duran" });
-  // Rækken bærer focus=vo2max + intensity=rest. Før #3762 stod der "VO2max".
-  // #5485: dagsvælgeren står på Rest, og dagens celle siger Rest.
-  await expect(row.getByRole("combobox", { name: /Nuno Duran/ })).toHaveValue("rest");
-  await expect(row.locator("td").filter({ hasText: /^Rest$/ })).toBeVisible();
-  // Kun den lukkede listes muligheder må bære ordet; intet SYNLIGT gør det.
-  await expect(row.getByText(/VO2/).filter({ visible: true })).toHaveCount(0);
+  const row = page.getByTestId("r5-row").filter({ hasText: "Nuno Duran" });
+  const effort = row.getByTestId("r5-row-effort");
+  await expect(effort.getByRole("button", { name: "Rest", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("hviledagen har ingen session, og færdighedsdagen tilbyder ikke Sprint", async ({ page }) => {
@@ -146,10 +142,10 @@ test("rækkens dagsvælger gemmer dagen med det samme og kvitterer med Saved", a
     return json(route, { ok: true, riderId: "rider-3762-a", plan: { focus: "technique", intensity: "easy" }, slots: TRAINING_ME.slots });
   });
 
-  const row = page.getByTestId("training-today-row").filter({ hasText: "Elias Andersen" });
-  await row.getByRole("combobox", { name: /Elias Andersen/ }).selectOption("technique");
+  const row = page.getByTestId("r5-row").filter({ hasText: "Elias Andersen" });
+  await row.getByTestId("r5-row-training").getByRole("combobox").selectOption("technique");
 
   await expect.poll(() => body).not.toBeNull();
   expect(body).toEqual({ dayType: "skill", session: "technique" });
-  await expect(row.getByRole("status")).toHaveText("Saved");
+  await expect(row.getByTestId("r5-saved")).toBeVisible();
 });

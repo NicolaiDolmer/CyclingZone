@@ -896,6 +896,17 @@ export async function runRaceEntryGenerator({
     bindingRows.push(data || []);
   }
   const canonicalBindings = indexGeneratorBindings(bindingRows[0], bindingRows[1]);
+  // CYCLINGZONE-32 (prod 10/12 + 13/12): sweepets laesninger er ikke eet oejebliksbillede.
+  // `races` laeses foerst, deltagelsen her 10-40 sekunder senere. Koerer et loeb sin foerste
+  // etape i mellemtiden, staar det som ustartet (stages_completed 0) i vores billede, mens
+  // dets ryttere allerede har en koert loebsdag. Deltagelsen laaste dem saa ude af deres
+  // EGET loeb, sweepet troede holdet ikke kunne stille op og gav rytterne til et andet loeb
+  // i samme vindue. En koert loebsdag ER beviset for at loebet er i gang: behandl det som
+  // startet (frosset, springes over). Dets raekker binder rytterne via canonicalBindings,
+  // fordi loebet saa ikke laengere er blandt holdets loeb der planlaegges om.
+  for (const row of bindingRows[1]) {
+    if (raceById.has(row.race_id)) startedRaceIds.add(row.race_id);
+  }
 
   // 8b. S3: load holdstrategier for egnede hold. rosterByTeam = holdets ryttere (til
   // stale-filter). Hold uden strategi-row/regler → null → uændret generator-adfærd.
@@ -1079,6 +1090,7 @@ export async function runRaceEntryGenerator({
   let removed = 0;
   let roleUpdated = 0;
   let failedUnits = 0;
+  let replannedUnits = 0; // CYCLINGZONE-32: enheder planlagt om efter en afvist optaget rytter
   const errors = [];
   // #4163: batch-RPC'en kan afvises fordi no_rider_double_booking ikke er deferrable
   // (skema-drift, ikke en dobbeltbooking). Det er en SYSTEMISK tilstand — hvert hold
@@ -1189,10 +1201,12 @@ export async function runRaceEntryGenerator({
         // fejlen skal være tydelig i loggen (ikke tavs) uden at maskeres som en
         // generisk Postgres-tekst.
         if (isRiderDayInvariantViolation(insErr)) {
-          throw new Error(
+          const dayErr = new Error(
             `race_entries upsert: rider-day invariant (#3420) rejected this unit's insert for race ${raceId}/team ${teamId} — ` +
             `the sweep's own binding assignment missed a double-booking (${insErr.message})`
           );
+          dayErr.riderDayInvariant = true; // CYCLINGZONE-32: applyUnitWithRecovery planlaegger enheden om
+          throw dayErr;
         }
         throw new Error(`race_entries upsert: ${insErr.message}`);
       }
@@ -1278,7 +1292,10 @@ export async function runRaceEntryGenerator({
       bindings: canonicalBindings, riderIds: ridersFor(teamId, raceSquadOf(raceById.get(raceId))).map((r) => r.rider_id),
       // All this team's mutable units may already have released their old rows
       // through #5693's pre-delete. Fresh entries + staged picks below bind them.
-      teamId, regeneratingRaceIds: new Set(staged.filter((unit) => unit.team_id === teamId).map((unit) => unit.race_id)),
+      // CYCLINGZONE-32: et loeb der er frosset siden planlaegningen skrives ikke; dets
+      // raekker i DB binder (ikke de planlagte picks, som aldrig lander).
+      teamId, regeneratingRaceIds: new Set(staged
+        .filter((unit) => unit.team_id === teamId && !startedRaceIds.has(unit.race_id)).map((unit) => unit.race_id)),
     });
     // pagination-safe: bounded by ÉT holds SAMLEDE sæson-entries (typisk et par
     // hundrede rækker — antal-løb × trupstørrelse), langt under PostgREST's 1000-cap.
@@ -1300,7 +1317,7 @@ export async function runRaceEntryGenerator({
     }
     let stagedLockedRiders = 0;
     for (const unit of staged) {
-      if (unit.team_id !== teamId || unit.race_id === raceId) continue;
+      if (unit.team_id !== teamId || unit.race_id === raceId || startedRaceIds.has(unit.race_id)) continue;
       const otherWindow = windowByRace.get(unit.race_id);
       if (!otherWindow || !windowsOverlap(window, otherWindow)) continue;
       const riderIds = (unit.picks || []).map((p) => p.rider_id);
@@ -1467,6 +1484,33 @@ export async function runRaceEntryGenerator({
           // som failed unit og rammer cron.js-Sentry-capturen (signalet bevares).
           failedUnits += 1;
           if (errors.length < 5) errors.push(`${race_id}/${team_id}: ${retryErr.message}`);
+          return false;
+        }
+      }
+      // CYCLINGZONE-32: DB'en afviste en rytter der allerede er optaget den loebsdag. Sweepets
+      // billede var foraeldet (typisk: et soesterloeb froes mellem laesning og skrivning, saa
+      // dets ryttere alligevel ikke blev frigivet). DB'en er sandheden: genlaes holdets
+      // raekker friskt og planlaeg enheden om PRAECIS EEN gang med de optagne ryttere laast.
+      // Lykkes det, er enheden rigtig (fyldt med frie ryttere eller tom under gulvet) og
+      // taelles i replanned_units, saa det kan ses i loggen. Fejler det igen, er det en aegte
+      // fejl i tildelingen, og signalet bevares som en fejlet enhed.
+      if (err?.riderDayInvariant) {
+        try {
+          const retryResult = await regenerateUnitAfterConcurrentManualSave({ raceId: race_id, teamId: team_id });
+          inserted += retryResult.inserted;
+          removed += retryResult.removed;
+          roleUpdated += retryResult.roleUpdated;
+          countWritten(retryResult);
+          replannedUnits += 1;
+          console.warn(
+            `⚠️  Entry-generator ${race_id}/${team_id}: rytter optaget samme loebsdag — enheden planlagt om uden de optagne ryttere (${retryResult.inserted} indsat)`
+          );
+          return true;
+        } catch (retryErr) {
+          // best-effort: samme opstroems-capture som ydre catch — retry-fejl taeller
+          // som failed unit og rammer cron.js-Sentry-capturen (signalet bevares).
+          failedUnits += 1;
+          if (errors.length < 5) errors.push(`${race_id}/${team_id}: ${err.message}; replan: ${retryErr.message}`);
           return false;
         }
       }
@@ -1829,6 +1873,7 @@ export async function runRaceEntryGenerator({
     removed,
     role_updated: roleUpdated,
     failed_units: failedUnits,
+    replanned_units: replannedUnits,
     // #4163: den systemiske diagnose først — enheds-fejlene nedenfor er dens SYMPTOM.
     errors: constraintNotDeferrable
       ? [

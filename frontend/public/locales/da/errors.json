@@ -42,6 +42,7 @@
     "selection_rider_leaving": "Rytterens frigivelse er bestilt. Han kan ikke udtages til løb efter sit igangværende etapeløb.",
     "invalid_start_price": "Ugyldig startpris",
     "invalid_offer_amount": "Ugyldigt beløb",
+    "amount_too_large": "Beløbet er for stort. Det højeste er {max} CZ$",
     "invalid_loan_amount": "Ugyldigt beløb",
     "start_price_own_range": "Startpris skal være mellem 0 og rytterens Værdi ({value} CZ$)",
     "start_price_min_value": "Startpris skal mindst matche rytterens Værdi ({value} CZ$)",

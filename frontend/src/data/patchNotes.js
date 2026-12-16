@@ -1,5 +1,264 @@
 export const PATCHES = [
 {
+  "version": "7.629",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Completed races load faster",
+        "body": "The list of completed races on the Results page now loads only your division's races and a result count, instead of every result row in the game. The list looks the same, just faster."
+      },
+      "da": {
+        "title": "Afsluttede løb indlæses hurtigere",
+        "body": "Listen over afsluttede løb på Resultater-siden henter nu kun din divisions løb og antallet af resultater i stedet for alle spillets resultatrækker. Listen ser ens ud, bare hurtigere."
+      },
+      "refs": [
+        9395
+      ]
+    }
+  ]
+},
+{
+  "version": "7.628",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Collapse a rider in All sessions",
+        "body": "On Training, the arrow next to a rider did nothing when you had All sessions selected. It now collapses the rider and opens them again. Riders still start open in that view."
+      },
+      "da": {
+        "title": "Fold en rytter sammen i Alle pas",
+        "body": "På Træning gjorde pilen ud for en rytter ingenting, når du havde valgt Alle pas. Nu folder den rytteren sammen og ud igen. Rytterne er stadig foldet ud fra start i den visning."
+      },
+      "refs": [
+        9195
+      ]
+    }
+  ]
+},
+{
+  "version": "7.627",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Teams and stage winners on race pages",
+        "body": "A race's history page has two new tabs. Teams lists every team with a top 3 in the race: overall wins, podiums, stage wins, jerseys and team classification wins. Stage winners shows who won each stage, edition by edition. On a phone you step through one season at a time."
+      },
+      "da": {
+        "title": "Hold og etapevindere på løbssiderne",
+        "body": "Et løbs historikside har to nye faner. Hold viser hvert hold med en top-3 i løbet: samlede sejre, podier, etapesejre, trøjer og sejre i holdkonkurrencen. Etapevindere viser, hvem der vandt hver etape, udgave for udgave. På telefonen bladrer du én sæson ad gangen."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+},
+{
+  "version": "7.626",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Race pages show the race's records and palmarès",
+        "body": "A race's history page now opens with its records: most overall wins, most stage wins, who won overall and youth in the same year, and the strongest nation. The palmarès shows the podium and the points, mountains and youth jerseys season by season. Point at a rider to see every place they own. Winners by season is one click away. The page also loads much faster."
+      },
+      "da": {
+        "title": "Løbssiderne viser løbets rekorder og palmarès",
+        "body": "Et løbs historikside åbner nu med løbets rekorder: flest samlede sejre, flest etapesejre, hvem der vandt både samlet og ungdom samme år, og den stærkeste nation. Palmarès viser podiet og point-, bjerg- og ungdomstrøjen sæson for sæson. Peg på en rytter for at se alle rytterens pladser. Vindere pr. sæson ligger et klik væk. Siden indlæser også meget hurtigere."
+      },
+      "refs": [
+        6514
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Correct totals on race history pages",
+        "body": "Top 3 counted every result type, including daily standings, so some riders showed far too many. Most successful now counts stage top 3 only from stages, and podiums only from the final overall standings. The number of editions only counts seasons that have been raced."
+      },
+      "da": {
+        "title": "Rigtige tal på løbenes historiksider",
+        "body": "Top-3 talte alle resultattyper med, også dagens stillinger, så nogle ryttere fik alt for mange. Mest succesfulde tæller nu kun etape-top-3 fra etaperne og podier kun fra den endelige samlede stilling. Antallet af udgaver tæller kun sæsoner, der er kørt."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+},
+{
+  "version": "7.625",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Achievement groups on the manager profile are translated",
+        "body": "The achievement groups on a manager profile were always shown in Danish. They now follow your language. In Danish, the Rolling profile is now called Bølget everywhere."
+      },
+      "da": {
+        "title": "Achievement-grupperne på managerprofilen er oversat",
+        "body": "Achievement-grupperne på en managerprofil stod altid på dansk. Nu følger de dit sprog. Profiltypen Rullende hedder nu Bølget overalt på dansk."
+      },
+      "refs": [
+        9358
+      ]
+    }
+  ]
+},
+{
+  "version": "7.624",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Race history search finds races in every division",
+        "body": "Searching Race history only looked in the division you had picked, so races like the Grand Tours seemed to be missing. If the race is run in another division, the search now says so and links straight to it."
+      },
+      "da": {
+        "title": "Søgning i løbshistorik finder løb i alle divisioner",
+        "body": "Søgningen i Løbshistorik kiggede kun i den division, du havde valgt, så fx Grand Tours så ud til at mangle. Køres løbet i en anden division, siger søgningen det nu og linker direkte til løbet."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+},
+{
+  "version": "7.623",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Log out and Log in are easier to read",
+        "body": "The Log out and Log in links at the bottom of the side menu were too faint. I made them brighter so they are easy to read."
+      },
+      "da": {
+        "title": "Log ud og Log ind er lettere at læse",
+        "body": "Linkene Log ud og Log ind nederst i sidemenuen var for svage. Jeg har gjort dem lysere, så de er nemme at læse."
+      },
+      "refs": [
+        9023
+      ]
+    }
+  ]
+},
+{
+  "version": "7.622",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Transition day at the season change",
+        "body": "From Season 7, the first Sunday is the transition day. Your selected training and rest plans carry over to the new season. Sunday training stays locked until the season change is complete and the new season is active."
+      },
+      "da": {
+        "title": "Overgangsdag ved sæsonskiftet",
+        "body": "Fra sæson 7 er den første søndag overgangsdag. Dine valgte trænings- og hvileplaner følger med ind i den nye sæson. Søndagens træning er låst, indtil sæsonskiftet er gennemført og den nye sæson er aktiv."
+      },
+      "refs": [
+        9302
+      ]
+    }
+  ]
+},
+{
+  "version": "7.621",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "New managers get a Your first day card",
+        "body": "The Get started card on the dashboard is now Your first day, with four steps in order: sign 6 youth riders for your junior team, choose a training plan, pick riders for your next race and see your board plan. A training plan only counts when you pick it yourself, and one click sets the recommended plan for the whole squad. Placing a bid is no longer a first day step."
+      },
+      "da": {
+        "title": "Nye managere får kortet Din første dag",
+        "body": "Kortet Kom i gang på dashboardet hedder nu Din første dag og har fire trin i rækkefølge: hent 6 ungdomsryttere til dit juniorhold, vælg en træningsplan, udtag ryttere til dit næste løb og se din bestyrelsesplan. En træningsplan tæller kun, når du selv vælger den, og ét klik sætter den anbefalede plan for hele truppen. Et bud på auktion er ikke længere et trin på første dag."
+      },
+      "refs": [
+        8939,
+        8084
+      ]
+    }
+  ]
+},
+{
+  "version": "7.620",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "market",
+      "en": {
+        "title": "Rider database sorting works with ability filters",
+        "body": "The rider database no longer errors when I sort by salary or potential with ability filters on."
+      },
+      "da": {
+        "title": "Rytterdatabasen kan sorteres med evnefiltre",
+        "body": "Rytterdatabasen fejler ikke længere, når jeg sorterer efter løn eller potentiale med evnefiltre."
+      },
+      "refs": [
+        9376
+      ]
+    }
+  ]
+},
+{
   "version": "7.619",
   "date": "2026-12-08",
   "changes": [
@@ -3369,7 +3628,6 @@ export const PATCHES = [
       "category": "improved",
       "audience": "player",
       "rollout": "switched_on",
-      "flag": "training_page_r5",
       "topic": "Training",
       "area": "training",
       "en": {
@@ -3544,7 +3802,6 @@ export const PATCHES = [
       "category": "new",
       "audience": "player",
       "rollout": "switched_on",
-      "flag": "training_page_r5",
       "topic": "Training",
       "area": "training",
       "highlight": true,

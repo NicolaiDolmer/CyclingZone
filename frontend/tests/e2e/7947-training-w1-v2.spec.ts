@@ -29,7 +29,7 @@ async function setup(page: import("@playwright/test").Page, flags: Record<string
   await page.clock.setFixedTime(new Date("2026-11-23T12:00:00Z"));
   await installNetworkMocks(page);
   await page.route("**/api/feature-flags", (route) => json(route, {
-    flags: { training_page_r5: true, training_groups: true, training_programs: true, training_program_cells: true, ...flags },
+    flags: { training_groups: true, training_programs: true, training_program_cells: true, ...flags },
   }));
   await page.route("**/rest/v1/riders**", (route) => route.request().method() === "OPTIONS"
     ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) })
@@ -224,6 +224,7 @@ test("W1 v2 off: Program is R5 as before and there is no Groups tab", async ({ p
   test.setTimeout(120_000);
   await setup(page, {});
   await page.goto("/training?tab=groups");
+  await expect(page.getByTestId("r5-today")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Groups", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Program", exact: true }).click();
   await expect(page.getByTestId("program-r5")).toBeVisible();

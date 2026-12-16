@@ -2317,19 +2317,72 @@
     },
     "backToLibrary": "Koersbibliotheek",
     "editionsCount": "{count, plural, one {# editie} other {# edities}}",
-    "editions": "Edities",
     "season": "Seizoen {number}",
+    "bestRiders": "Meest succesvol",
     "noResults": "Geen uitslagen",
-    "bestRiders": "Beste renners",
-    "bestRidersSub": "Opgeteld over alle edities",
     "noResultsYet": "Nog geen uitslagen",
-    "statGc": "{count, plural, one {# eindzege} other {# eindzeges}}",
-    "statPoints": "{count, plural, one {# punt} other {# punten}}",
-    "statStageWins": "{count, plural, one {# etappezege} other {# etappezeges}}",
-    "statTop3": "{count} top-3",
-    "noWins": "Geen zeges",
     "accumulatedTitle": "Opgeteld puntentotaal",
-    "accumulatedSub": "Topscorers per totaal aantal punten over alle edities"
+    "accumulatedSub": "Topscorers per totaal aantal punten over alle edities",
+    "palmares": "Palmares",
+    "winnersBySeason": "Winnaars per seizoen",
+    "scrollHint": "Veeg voor meer kolommen",
+    "teams": "Ploegen",
+    "stageWinners": "Ritwinnaars",
+    "winnersShort": "Winnaars",
+    "teamsHint": "Ploegnamen zijn de huidige namen. Ploegen zonder ploegpagina houden de naam uit de koers.",
+    "teamsTop3": {
+      "stageRace": "\"Edities met top 3\" telt ook een top 3 in een rit, in een truienklassement of in het ploegenklassement. Daarom kan een ploeg nullen hebben in de andere kolommen.",
+      "oneDay": "\"Edities met top 3\" telt ook een top 3 in het ploegenklassement. Daarom kan een ploeg nullen hebben in de andere kolommen."
+    },
+    "group": "Groep {letter}",
+    "prevEdition": "Vorige editie",
+    "nextEdition": "Volgende editie",
+    "tabsError": "Kon dit tabblad niet laden. Er is niets verloren gegaan.",
+    "tabsEmpty": {
+      "teams": "Nog geen ploeg heeft een top 3 in deze koers.",
+      "stages": "Deze koers heeft nog geen etappe-uitslagen."
+    },
+    "stage": "Rit {number}",
+    "prevSeason": "Vorig seizoen",
+    "nextSeason": "Volgend seizoen",
+    "viewLabel": "Toon geschiedenis als",
+    "matrixHint": "Wijs een renner aan om alle plaatsen van die renner te markeren.",
+    "bestRidersAcross": "{count, plural, one {Over # editie} other {Over # edities}}",
+    "podium": {
+      "1": "Winnaar",
+      "2": "2e",
+      "3": "3e"
+    },
+    "jersey": {
+      "points": "Punten",
+      "mountain": "Berg",
+      "young": "Jongeren"
+    },
+    "col": {
+      "teamWins": "Ploegenklassement",
+      "seasonsTop3": "Edities met top 3",
+      "stage": "Rit",
+      "season": "Seizoen",
+      "team": "Ploeg",
+      "rider": "Renner",
+      "wins": "Eindzeges",
+      "podiums": "Podiums",
+      "stageWins": "Ritzeges",
+      "stageTop3": "Rit-top 3",
+      "jerseys": "Truien",
+      "points": "Punten"
+    },
+    "records": {
+      "mostWins": "Meeste eindzeges",
+      "mostStageWins": "Meeste ritzeges",
+      "overallAndYouth": "Eindzege en jongeren",
+      "strongestNation": "Sterkste land",
+      "shared": "{count} renners delen het",
+      "riders": "{count} renners",
+      "times": "{count, plural, one {# keer} other {# keer}}",
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# trui} other {# truien}}",
+      "nationBasis": "Gebaseerd op {known} van {total} podiumplaatsen"
+    }
   },
   "browse": {
     "error": {

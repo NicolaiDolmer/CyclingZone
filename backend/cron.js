@@ -1,3 +1,4 @@
+import { isAutomaticSeasonCutoverEnabled } from "./lib/seasonCutover9302.js";
 /**
  * Cycling Zone Manager — Scheduled Tasks (Cron)
  * ===============================================
@@ -55,6 +56,7 @@ import { isParkedTeam } from "./lib/managerParking.js"; // #8110
 import { countStaleActiveMandates } from "./lib/boardMandateEngine.js"; // #6773
 import { processMidSeasonReviewCron } from "./lib/boardMidSeason.js";
 import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
+import { advanceSeasonCutover } from "./lib/seasonTransition.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
@@ -730,9 +732,10 @@ function captureUnhandledTrainingDayCloseError(error, context) {
   if (!(error instanceof TrainingDateSpanError)) sentryCapture(error, context);
 }
 async function runTrainingDayCloseCron() {
+  const now = new Date();
   const result = await runTrainingDayCloseSweep({
     supabase,
-    now: new Date(),
+    now,
     // Maks-ventetids-alarmen (etaper der stadig var aabne efter kl. 23) gaar til
     // Sentry med praecis hvilke etaper det var — ellers ville en haengende
     // finalization koste en loebsdags udvikling uden spor.
@@ -760,6 +763,15 @@ async function runTrainingDayCloseCron() {
       tags: { cron: "training-day-close" },
       extra: { swept: result.swept, failed: result.failed, failures: tracked.failures },
     });
+  }
+  // Cron re-enters the same publication step after each sweep. The database
+  // returns waiting until the outgoing season and next-season preparations are proven.
+  try {
+    if (await isAutomaticSeasonCutoverEnabled(supabase)) {
+      await advanceSeasonCutover({ supabase, now });
+    }
+  } catch (error) {
+    sentryCapture(error, { tags: { cron: 'season-cutover', code: error.code ?? 'unknown' } });
   }
 }
 
@@ -1132,7 +1144,7 @@ async function runRaceEntryGeneratorSweepCron() {
   const result = await runRaceEntryGeneratorSweep({ supabase });
   if (result.ran) {
     console.log(
-      `🏁 Entry-generator sweep: sæson ${result.seasonId} — ${result.races} løb, ${result.teams} hold, ${result.generated} ønskede entries (${result.inserted ?? 0} indsat, ${result.removed ?? 0} fjernet, ${result.role_updated ?? 0} rolle-opdateret), ${result.skipped} sprunget over`
+      `🏁 Entry-generator sweep: sæson ${result.seasonId} — ${result.races} løb, ${result.teams} hold, ${result.generated} ønskede entries (${result.inserted ?? 0} indsat, ${result.removed ?? 0} fjernet, ${result.role_updated ?? 0} rolle-opdateret), ${result.skipped} sprunget over, ${result.replanned_units ?? 0} planlagt om`
     );
   }
   // #2375-hotfix: generatoren isolerer nu fejl pr. (race,team)-enhed i stedet for at

@@ -51,6 +51,17 @@ const API = import.meta.env.VITE_API_URL;
 
 // Sorterbare kolonner i manager-profilens trup-tabel: navn (efternavn-først),
 // markedsværdi + de 15 CZ-evner. Modul-konstant så hook-referencen er stabil.
+// #9358: achievements.category er en dansk DB-værdi ("auktioner", "hold" ...),
+// som før blev vist rå, også for engelske spillere. Kendte værdier (dansk og
+// engelsk stavning) slås op i i18n; en ukendt kategori vises som før.
+const ACHIEVEMENT_CATEGORY_KEYS = {
+  auktioner: "auction", auction: "auction", auctions: "auction",
+  transfers: "transfer", transfer: "transfer",
+  hold: "team", team: "team",
+  "s\u00e6son": "season", season: "season", // DB-værdien "sæson" (escape: i18n-leak-tjekket)
+  hemmelig: "secret", hemmelige: "secret", secret: "secret",
+};
+
 const MANAGER_RIDER_ACCESSORS = {
   firstname: (r) => `${r.lastname ?? ""} ${r.firstname ?? ""}`.trim(),
   value: (r) => r.market_value ?? 0,
@@ -553,7 +564,11 @@ export default function ManagerProfilePage() {
                   return (
                     <Card key={cat} className="p-5">
                       <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-cz-1 font-semibold text-sm capitalize">{cat}</h2>
+                        <h2 className="text-cz-1 font-semibold text-sm capitalize">
+                          {ACHIEVEMENT_CATEGORY_KEYS[cat?.toLowerCase()]
+                            ? t(`manager.achievementCategory.${ACHIEVEMENT_CATEGORY_KEYS[cat.toLowerCase()]}`)
+                            : cat}
+                        </h2>
                         <span className="text-cz-3 text-xs">{achs.filter(a => a.unlocked).length}/{achs.length}</span>
                       </div>
                       <div className="flex flex-wrap gap-2">
