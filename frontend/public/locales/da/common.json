@@ -178,6 +178,7 @@
   "betaBadge": "Beta",
   "amountInput": {
     "invalid": "Angiv et helt tal, fx 150000 eller 150.000",
+    "tooLarge": "Beløbet er for stort. Det højeste er {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {

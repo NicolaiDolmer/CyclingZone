@@ -1,5 +1,77 @@
 export const PATCHES = [
 {
+  "version": "7.630",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "area": "market",
+      "en": {
+        "title": "Clear message when an amount is too large",
+        "body": "Amounts above 2,000,000,000 CZ$ gave an error with no explanation. The amount field now shows the limit before you send."
+      },
+      "da": {
+        "title": "Tydelig besked, når et beløb er for stort",
+        "body": "Beløb over 2.000.000.000 CZ$ gav en fejl uden forklaring. Beløbsfeltet viser nu grænsen, før du sender."
+      },
+      "refs": [
+        9409
+      ]
+    }
+  ]
+},
+{
+  "version": "7.629",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Completed races load faster",
+        "body": "The list of completed races on the Results page now loads only your division's races and a result count, instead of every result row in the game. The list looks the same, just faster."
+      },
+      "da": {
+        "title": "Afsluttede løb indlæses hurtigere",
+        "body": "Listen over afsluttede løb på Resultater-siden henter nu kun din divisions løb og antallet af resultater i stedet for alle spillets resultatrækker. Listen ser ens ud, bare hurtigere."
+      },
+      "refs": [
+        9395
+      ]
+    }
+  ]
+},
+{
+  "version": "7.628",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Collapse a rider in All sessions",
+        "body": "On Training, the arrow next to a rider did nothing when you had All sessions selected. It now collapses the rider and opens them again. Riders still start open in that view."
+      },
+      "da": {
+        "title": "Fold en rytter sammen i Alle pas",
+        "body": "På Træning gjorde pilen ud for en rytter ingenting, når du havde valgt Alle pas. Nu folder den rytteren sammen og ud igen. Rytterne er stadig foldet ud fra start i den visning."
+      },
+      "refs": [
+        9195
+      ]
+    }
+  ]
+},
+{
   "version": "7.627",
   "date": "2026-12-16",
   "changes": [

@@ -16,7 +16,7 @@ const OWN_RACE = {
   status: "completed",
   race_type: "single",
   date_text: "30/11",
-  results: [{ id: "result-1" }],
+  results: [{ count: 1 }],
   season: { number: 6 },
 };
 
@@ -31,7 +31,7 @@ test("completed results include a race past the PostgREST row cap", async ({ pag
     if (url.pathname.endsWith("/teams") && select === "league_division_id") {
       return json(route, { league_division_id: 2 });
     }
-    if (!url.pathname.endsWith("/races") || !select?.includes("results:race_results(id)") || !select.startsWith("*,")) {
+    if (!url.pathname.endsWith("/races") || !select?.includes("results:race_results(count)") || !select.startsWith("*,")) {
       return route.fallback();
     }
     const offset = Number(url.searchParams.get("offset") ?? 0);
@@ -43,7 +43,7 @@ test("completed results include a race past the PostgREST row cap", async ({ pag
     const url = new URL(response.url());
     return url.pathname.endsWith("/races") &&
       url.searchParams.get("select")?.startsWith("*,") === true &&
-      url.searchParams.get("select")?.includes("results:race_results(id)") === true;
+      url.searchParams.get("select")?.includes("results:race_results(count)") === true;
   });
   await page.goto("/resultater?tab=latest");
   await completedResponse;
