@@ -19,9 +19,11 @@ export const SHARD_TOTAL = 3;
 export const DURATIONS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "backend-test-durations.json");
 
 /**
- * Tidslisten: { files: {relativ sti: ms}, defaultMs, overheadMs: [ms pr. del] }.
+ * Tidslisten: { files: {relativ sti: ms}, defaultMs, overheadMs: [ms pr. del], parallelism }.
  * overheadMs er de ekstra CI-trin, en del koerer ved siden af testene (lint,
- * type-check, launch-gate m.m.), regnet i samme enhed som filtiderne.
+ * type-check, launch-gate m.m.), i vaegtid. parallelism er hvor mange filer node:test
+ * koerer ad gangen, naar filtiderne er rae (overlappende) maalinger fra CI-logs; 1
+ * betyder, at filtiderne allerede er omregnet til vaegtid.
  */
 export function loadDurations(file = DURATIONS_FILE) {
   const raw = JSON.parse(readFileSync(file, "utf8"));
@@ -32,7 +34,9 @@ export function loadDurations(file = DURATIONS_FILE) {
   if (!Number.isInteger(raw.defaultMs) || raw.defaultMs <= 0) throw new Error(`${file}: "defaultMs" skal vaere et positivt heltal`);
   const overheadMs = raw.overheadMs ?? [];
   if (!Array.isArray(overheadMs) || !overheadMs.every(isMs)) throw new Error(`${file}: "overheadMs" skal vaere en liste af heltal >= 0`);
-  return { files: raw.files, defaultMs: raw.defaultMs, overheadMs };
+  const parallelism = raw.parallelism ?? 1;
+  if (!Number.isInteger(parallelism) || parallelism < 1) throw new Error(`${file}: "parallelism" skal vaere et heltal >= 1`);
+  return { files: raw.files, defaultMs: raw.defaultMs, overheadMs, parallelism };
 }
 
 /** "2/3" -> {index: 2, total: 3}. Alt andet er en fejl: en tavs fallback ville koere for faa eller for mange filer. */
@@ -53,12 +57,14 @@ export const timeOf = (durations, file) => (Object.hasOwn(durations.files, file)
  * hver fil til den del med mindst belastning (ved lighed: laveste delnummer).
  * Delenes ekstra CI-trin (overheadMs) er med i belastningen fra start. Hver fil
  * i `files` lander i praecis een del; filer uden post i tidslisten faar defaultMs.
- * Hver dels liste er i koerselsraekkefoelge: tungeste fil foerst, saa de lange
- * filer starter tidligt og ikke haenger som hale efter de korte.
+ * Hver dels liste er sorteret efter filnavn (node:test sorterer selv sine
+ * argumenter, saa en anden raekkefoelge ville ikke blive bevaret).
  * @returns {string[][]} en filliste pr. del (indeks 0 = del 1)
  */
 export function assignShards(files, durations, total = SHARD_TOTAL) {
-  const load = Array.from({ length: total }, (_, i) => durations.overheadMs?.[i] ?? 0);
+  // overheadMs er vaegtid; filtiderne overlapper (parallelism filer ad gangen), saa overhead
+  // omregnes til samme enhed som filtiderne.
+  const load = Array.from({ length: total }, (_, i) => (durations.overheadMs?.[i] ?? 0) * durations.parallelism);
   const parts = Array.from({ length: total }, () => []);
   const order = [...new Set(files)].sort((a, b) => timeOf(durations, b) - timeOf(durations, a) || (a < b ? -1 : a > b ? 1 : 0));
   for (const file of order) {
@@ -67,10 +73,10 @@ export function assignShards(files, durations, total = SHARD_TOTAL) {
     parts[best].push(file);
     load[best] += timeOf(durations, file);
   }
-  return parts;
+  return parts.map((part) => part.sort());
 }
 
-/** Filerne for en del ("i/N"), udregnet af hele listen, tungeste foerst. */
+/** Filerne for en del ("i/N"), udregnet af hele listen. */
 export function selectShardFiles(spec, files, durations = loadDurations()) {
   const { index, total } = parseShardSpec(spec);
   return assignShards(files, durations, total)[index - 1];

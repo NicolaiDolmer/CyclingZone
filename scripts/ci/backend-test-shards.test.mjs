@@ -312,7 +312,7 @@ test("ejer 28/11: ventende patch note-fragmenter og pr-screens udløser ikke bac
 // Fordeling efter maalt koeretid (#6864)
 // ------------------------------------------------------------
 
-const TIMES = (files, extra = {}) => ({ files, defaultMs: 1000, overheadMs: [0, 0, 0], ...extra });
+const TIMES = (files, extra = {}) => ({ files, defaultMs: 1000, overheadMs: [0, 0, 0], parallelism: 1, ...extra });
 const flat = (parts) => parts.flat();
 
 test("parseShardSpec: i/N med 1 <= i <= N, ellers fejl", () => {
@@ -371,12 +371,36 @@ test("assignShards: ekstra CI-trin pr. del (overhead) tages med i belastningen",
   assert.deepEqual(parts.map((p) => p.length), [2, 0, 2]);
 });
 
-test("assignShards: hver dels liste staar i koerselsraekkefoelge, tungeste fil foerst", () => {
-  const files = ["a.test.js", "b.test.js", "c.test.js", "d.test.js", "e.test.js"];
+test("assignShards: hver dels liste er sorteret efter filnavn (node:test sorterer selv sine argumenter)", () => {
+  const files = ["e.test.js", "b.test.js", "a.test.js", "d.test.js", "c.test.js"];
   const parts = assignShards(files, TIMES({ "a.test.js": 10, "b.test.js": 900, "c.test.js": 500, "d.test.js": 700, "e.test.js": 20 }), 2);
-  for (const part of parts) {
-    const times = part.map((f) => ({ "a.test.js": 10, "b.test.js": 900, "c.test.js": 500, "d.test.js": 700, "e.test.js": 20 })[f]);
-    assert.deepEqual(times, [...times].sort((x, y) => y - x), part.join(","));
+  for (const part of parts) assert.deepEqual(part, [...part].sort(), part.join(","));
+});
+
+test("assignShards: overhead er vaegtid, filtiderne er overlappende (parallelism), saa overhead ganges op", () => {
+  const files = ["lib/a.test.js", "lib/b.test.js", "lib/c.test.js", "lib/d.test.js"];
+  const raw = TIMES(Object.fromEntries(files.map((f) => [f, 1000])), { overheadMs: [0, 1000, 0] });
+  // parallelism 1: del 2 starter paa 1000 og faar lige saa meget som de andre.
+  assert.deepEqual(assignShards(files, { ...raw, parallelism: 1 }, 3).map((p) => p.length), [2, 1, 1]);
+  // parallelism 3: del 2 starter paa 3000 i filtid og faar ingen filer.
+  assert.deepEqual(assignShards(files, { ...raw, parallelism: 3 }, 3).map((p) => p.length), [2, 0, 2]);
+});
+
+test("loadDurations: parallelism er et heltal >= 1 og er 1 som standard", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "bts-dur-"));
+  try {
+    const write = (extra) => {
+      const file = path.join(dir, "d.json");
+      writeFileSync(file, JSON.stringify({ files: {}, defaultMs: 10, overheadMs: [0, 0, 0], ...extra }));
+      return file;
+    };
+    assert.equal(loadDurations(write({})).parallelism, 1);
+    assert.equal(loadDurations(write({ parallelism: 3 })).parallelism, 3);
+    assert.throws(() => loadDurations(write({ parallelism: 0 })), /parallelism/u);
+    assert.throws(() => loadDurations(write({ defaultMs: 0 })), /defaultMs/u);
+    assert.throws(() => loadDurations(write({ files: [] })), /files/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -457,7 +481,7 @@ test("buildDurationsFromLogs: samler filtid pr. fil fra del-logs og bevarer file
   assert.deepEqual(built, { "lib/a.test.js": 1500, "lib/b.test.js": 20, "lib/c.test.js": 700, "lib/old.test.js": 300 });
 });
 
-test("den committede tidsliste er gyldig og giver en afbalanceret fordeling af de rigtige filer", () => {
+test("den committede tidsliste er gyldig, og hver rigtig testfil faar praecis en del", (t) => {
   const durations = loadDurations(DURATIONS_FILE);
   assert.ok(Number.isInteger(durations.defaultMs) && durations.defaultMs > 0);
   assert.equal(durations.overheadMs.length, SHARD_TOTAL);
@@ -468,12 +492,16 @@ test("den committede tidsliste er gyldig og giver en afbalanceret fordeling af d
   }
   const discovered = discoverBackendTestFiles(path.join(REPO_ROOT, "backend"));
   const known = discovered.filter((f) => f in durations.files).length;
-  assert.ok(known / discovered.length > 0.75, `tidslisten er foraeldet: kun ${known}/${discovered.length} filer kendes; koer "durations" og commit`);
   const parts = assignShards(discovered, durations, SHARD_TOTAL);
   assert.deepEqual(flat(parts).sort(), [...discovered].sort());
-  const load = parts.map((p, i) => durations.overheadMs[i] + p.reduce((sum, f) => sum + (durations.files[f] ?? durations.defaultMs), 0));
+  // Friskhed og balance er IKKE en gate: en foraeldet liste goer kun delene mindre jaevne, og en
+  // roed backend-changes ville blokere ogsaa urelaterede PR'er og hindre main i at give nye logs.
+  const load = parts.map((p, i) => durations.overheadMs[i] * durations.parallelism + p.reduce((sum, f) => sum + (durations.files[f] ?? durations.defaultMs), 0));
   const spread = (Math.max(...load) - Math.min(...load)) / (load.reduce((a, b) => a + b, 0) / load.length);
-  assert.ok(spread < 0.05, `delene er skaeve: ${load.join(" / ")} ms (spredning ${spread.toFixed(3)})`);
+  t.diagnostic(`tidsliste: ${known}/${discovered.length} filer kendes, spredning mellem delene ${(spread * 100).toFixed(1)} %`);
+  if (known / discovered.length <= 0.75 || spread >= 0.05) {
+    t.diagnostic("tidslisten boer fornyes: node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write");
+  }
   // Den store #3172-fil kan staa i hvilken som helst del, men er stadig kun i een.
   assert.equal(flat(parts).filter((f) => f === "lib/economyEngine.test.js").length, 1);
 });
@@ -481,6 +509,8 @@ test("den committede tidsliste er gyldig og giver en afbalanceret fordeling af d
 test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede navne er uaendrede", () => {
   const runner = readFileSync(path.join(REPO_ROOT, "backend", "scripts", "run-tests.js"), "utf8");
   assert.match(runner, /--backend-shard=/u);
+  // Et tomt flag (--backend-shard=) skal naa parseShardSpec og fejle, ikke tavst koere hele suiten.
+  assert.match(runner, /shardArg === undefined/u);
   // Flaget er et CLI-argument, ikke en miljoevariabel: run-tests.test.mjs og andre tests starter
   // run-tests.js som barn, og et arvet BACKEND_TEST_SHARD ville stille deres fixtures paa en del.
   assert.doesNotMatch(runner, /process\.env\.BACKEND_TEST_SHARD/u);

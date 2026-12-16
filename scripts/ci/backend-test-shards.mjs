@@ -11,7 +11,7 @@
 //    `BACKEND_TEST_SHARD=i/3 npm test`; backend/scripts/run-tests.js beder
 //    selectShardFiles om denne dels filer. Fordelingen er en simpel, deterministisk
 //    greedy (tungeste fil foerst til den letteste del) over den committede tidsliste
-//    scripts/ci/backend-test-durations.json. Filer uden post faar defaultMs og
+//    scripts/ci/backend-test-durations.json (selve fordelingen: backend-test-assign.mjs). Filer uden post faar defaultMs og
 //    falder aldrig ud. Samme filsoegning, #3172-isolation og #6737-batching som foer.
 //    Tidslisten fornyes fra CI-logs: `durations --logs-dir <dir> --write`.
 //
@@ -41,6 +41,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { DURATIONS_FILE, SHARD_TOTAL, assignShards, loadDurations, parseShardSpec, selectShardFiles, timeOf } from "./backend-test-assign.mjs";
+
+const CI_TEST_PARALLELISM = 3;
 
 export { DURATIONS_FILE, SHARD_TOTAL, assignShards, loadDurations, parseShardSpec, selectShardFiles };
 
@@ -616,7 +618,8 @@ async function main(argv) {
     const values = Object.values(kept).sort((a, b) => a - b);
     // defaultMs = gennemsnittet: en ny, ukendt fil antages at koste et typisk gennemsnit (konservativt, medianen er lav).
     const mean = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : current.defaultMs;
-    const next = { ...current, defaultMs: mean, files: kept };
+    // CI-logs har raa, overlappende filtider: node:test koerer (kerner - 1) filer ad gangen paa en 4-kernet runner.
+    const next = { ...current, defaultMs: mean, parallelism: CI_TEST_PARALLELISM, files: kept };
     process.stdout.write(`durations: ${values.length} filer, defaultMs=${next.defaultMs}\n`);
     if (process.argv.includes("--write")) writeFileSync(DURATIONS_FILE, `${JSON.stringify(next, null, 2)}\n`);
     return 0;

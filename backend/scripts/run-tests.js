@@ -118,15 +118,15 @@ if (!allTestFilesAbsolute.includes(isolatedAbsolute)) {
 // #6864: delen fordeles efter målt køretid (scripts/ci/backend-test-durations.json).
 // Uden flaget kører hele suiten som før. Et ugyldigt i/N stopper med fejl.
 const toPosix = (file) => path.relative(backendRoot, file).split(path.sep).join("/");
-const shardSpec = shardArg?.slice(SHARD_FLAG.length);
-const shardFiles = shardSpec ? selectShardFiles(shardSpec, allTestFilesAbsolute.map(toPosix)) : null; // tungeste fil foerst
-const inShard = (file) => !shardFiles || shardFiles.includes(toPosix(file));
+const shardFiles =
+  shardArg === undefined ? null : new Set(selectShardFiles(shardArg.slice(SHARD_FLAG.length), allTestFilesAbsolute.map(toPosix)));
+const inShard = (file) => !shardFiles || shardFiles.has(toPosix(file));
 
 // Relative paths reduce argv size; bounded batches also keep a growing suite
 // below Windows's CreateProcess limit, including flags and quoting (#6737).
-const restFilesRelative = shardFiles
-  ? shardFiles.filter((file) => file !== toPosix(isolatedAbsolute)).map((file) => path.normalize(file))
-  : allTestFilesAbsolute.filter((file) => file !== isolatedAbsolute).map((file) => path.relative(backendRoot, file));
+const restFilesRelative = allTestFilesAbsolute
+  .filter((file) => file !== isolatedAbsolute && inShard(file))
+  .map((file) => path.relative(backendRoot, file));
 
 if (inShard(isolatedAbsolute)) {
   console.log(

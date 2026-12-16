@@ -4,7 +4,7 @@
     "Bruges af scripts/ci/backend-test-shards.mjs (assignShards) til at fordele filerne i 3 dele, saa delene tager omtrent lige lang tid.",
     "Filer uden post faar defaultMs (gennemsnittet) og falder aldrig ud. overheadMs = de ekstra CI-trin, hver del koerer ved siden af testene.",
     "Fornyes fra CI-logs: hent artefakterne backend-test-files-* og koer 'node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write'.",
-    "Foerste udgave: filtider maalt lokalt i en fuld koersel, skaleret saa summen svarer til de tre dele's mediantid i CI. En fornyelse fra CI-logs erstatter dem med CI-maalte tider."
+    "Foerste udgave: filtider maalt lokalt i en fuld koersel og skaleret saa summen svarer til de tre dele's mediantid i CI (parallelism 1: allerede vaegtid). En fornyelse fra CI-logs erstatter dem med raa CI-tider og saetter parallelism til antal filer ad gangen i CI."
   ],
   "defaultMs": 923,
   "overheadMs": [
@@ -12,6 +12,7 @@
     101000,
     45000
   ],
+  "parallelism": 1,
   "files": {
     "api/featureFlagsApi.test.js": 1045,
     "cron.5015.test.js": 5,
