@@ -152,3 +152,75 @@ test("detect: tom in-flight-liste → tomt resultat uden entry-opslag", async ()
   const { affected } = await detectInFlightRacesWithoutEntries({ supabase });
   assert.deepEqual(affected, []);
 });
+
+// ── Genforsøg + læselig fejl (Sentry CYCLINGZONE-C0, 16/12) ────────────────────
+// race_entries svarer med en kø af svar pr. kald, så et tabt kald kan efterfølges af et godt.
+function makeFlakySupabase({ inFlight, responses }) {
+  const calls = { entries: 0 };
+  return {
+    calls,
+    from(table) {
+      const b = {
+        select() { return b; }, eq() { return b; }, neq() { return b; }, gt() { return b; },
+        then(res, rej) { return Promise.resolve({ data: inFlight, error: null }).then(res, rej); },
+      };
+      if (table === "race_entries") {
+        b.then = (res, rej) => {
+          const next = responses[Math.min(calls.entries, responses.length - 1)];
+          calls.entries += 1;
+          return Promise.resolve(next).then(res, rej);
+        };
+      }
+      return b;
+    },
+  };
+}
+const ONE_RACE = [{ id: "r1", name: "Volta", stages: 5, stages_completed: 3, status: "scheduled" }];
+// Et HEAD-svar uden krop: postgrest-js giver en tom besked.
+const EMPTY_HEAD_ERROR = { count: null, data: null, error: { message: "" }, status: 503, statusText: "Service Unavailable" };
+
+test("detect: ét tabt kald prøves igen og giver ingen fejl", async () => {
+  const supabase = makeFlakySupabase({
+    inFlight: ONE_RACE,
+    responses: [EMPTY_HEAD_ERROR, { count: 138, data: null, error: null, status: 200 }],
+  });
+  const { affected } = await detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 });
+  assert.deepEqual(affected, []);
+  assert.equal(supabase.calls.entries, 2);
+});
+
+test("detect: to fejl i træk kaster med HTTP-status i beskeden, også når beskeden er tom", async () => {
+  const supabase = makeFlakySupabase({ inFlight: ONE_RACE, responses: [EMPTY_HEAD_ERROR] });
+  await assert.rejects(
+    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 }),
+    (err) => {
+      assert.match(err.message, /race_entries count \(r1\) failed after 2 attempts/);
+      assert.match(err.message, /status=503 Service Unavailable/);
+      assert.match(err.message, /\(tom fejlbesked\)/);
+      return true;
+    }
+  );
+  assert.equal(supabase.calls.entries, 2);
+});
+
+test("detect: netværksfejl (status 0) står i beskeden", async () => {
+  const supabase = makeFlakySupabase({
+    inFlight: ONE_RACE,
+    responses: [{ count: null, data: null, error: { message: "TypeError: fetch failed", code: "" }, status: 0, statusText: "" }],
+  });
+  await assert.rejects(
+    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 }),
+    /status=0 TypeError: fetch failed/
+  );
+});
+
+test("detect: et svar uden antal er en fejl, aldrig en alarm om tabt startfelt", async () => {
+  const supabase = makeFlakySupabase({
+    inFlight: ONE_RACE,
+    responses: [{ count: null, data: null, error: null, status: 200, statusText: "OK" }],
+  });
+  await assert.rejects(
+    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 }),
+    /status=200 OK intet antal i svaret/
+  );
+});
