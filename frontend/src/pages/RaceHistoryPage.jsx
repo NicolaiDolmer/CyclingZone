@@ -547,7 +547,7 @@ export default function RaceHistoryPage() {
                     <table data-sort-exempt="Etapeliste; etapeorden" className="w-full table-fixed border-collapse text-[13px]" aria-label={t("history.stageWinners")}>
                       <thead>
                         <tr className="text-left text-2xs uppercase tracking-[.04em] text-cz-3">
-                          <th scope="col" className="w-12 border-b border-cz-border py-2 pe-2 font-medium">{t("history.col.stage")}</th>
+                          <th scope="col" className="w-11 border-b border-cz-border py-2 pe-2 font-medium">{t("history.col.stage")}</th>
                           <th scope="col" className="border-b border-cz-border px-2 py-2 font-medium">{podiumLabel(1)}</th>
                           <th scope="col" className="w-[37%] border-b border-cz-border py-2 ps-2 font-medium">{t("history.col.team")}</th>
                         </tr>
@@ -558,7 +558,7 @@ export default function RaceHistoryPage() {
                           return (
                             <tr key={st.stage}>
                               <td className="border-b border-cz-border py-2 pe-2 tabular-nums text-cz-2">{formatNumber(st.stage)}</td>
-                              <td className="truncate border-b border-cz-border py-2 pe-1 ps-2"><RiderName f={w} hoverKey={hoverKey} onHover={setHoverKey} /></td>
+                              <td className="border-b border-cz-border py-2 pe-1 ps-2"><RiderName f={w} hoverKey={hoverKey} onHover={setHoverKey} className="[&_.truncate]:whitespace-normal" /></td>
                               <td className="border-b border-cz-border py-2 ps-2 text-cz-2 [overflow-wrap:anywhere]">
                                 {w?.team ? <TeamLink id={w.teamId} tab={undefined} className="hover:text-cz-accent-t transition-colors">{w.team}</TeamLink> : "–"}
                               </td>

@@ -303,7 +303,7 @@ test.describe("løbssiden #6514", () => {
     const long = "AI Pinnacle Cycling Collective";
     const payload = tabsPayload();
     payload.teams[0].team = long;
-    payload.stageWinners.forEach((w) => { w.team = long; });
+    payload.stageWinners.forEach((w) => { w.team = long; w.name = "Maximiliano Fernández de la Torre"; });
     await page.route("**/rest/v1/rpc/race_history_tabs", (route: Route) => json(route, payload));
     await gotoRace(page);
     const view = page.getByTestId("race-history-view-mobile");
@@ -320,6 +320,11 @@ test.describe("løbssiden #6514", () => {
         };
       })).toEqual({ clipped: false, lines: 2, pageScrolls: false });
     }
+    // Et langt rytternavn i etapelisten brydes også i stedet for at blive klippet.
+    const rider = page.getByTestId("race-history-stage-list").getByText("Maximiliano Fernández de la Torre").first();
+    await page.getByTestId("race-history-view-mobile").getByRole("button", { name: "Etapevindere" }).click();
+    await expect(rider).toBeVisible();
+    expect(await rider.evaluate((el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).whiteSpace !== "nowrap")).toBe(true);
   });
 
   // Gennemgang 15/12: boksen må ikke klippe navn nummer to, og nationen siger, hvad den bygger på.
