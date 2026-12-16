@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.631",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auctions that fall through no longer show as purchases",
+        "body": "If the winner's squad is full, nothing is paid and the rider stays. The auction no longer shows as a purchase."
+      },
+      "da": {
+        "title": "Auktioner, der falder, vises ikke længere som køb",
+        "body": "Er vinderens trup fuld, betales der intet, og rytteren bliver. Auktionen står ikke længere som et køb."
+      },
+      "refs": [
+        9390
+      ]
+    }
+  ]
+},
+{
+  "version": "7.630",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "area": "market",
+      "en": {
+        "title": "Clear message when an amount is too large",
+        "body": "Amounts above 2,000,000,000 CZ$ gave an error with no explanation. The amount field now shows the limit before you send."
+      },
+      "da": {
+        "title": "Tydelig besked, når et beløb er for stort",
+        "body": "Beløb over 2.000.000.000 CZ$ gav en fejl uden forklaring. Beløbsfeltet viser nu grænsen, før du sender."
+      },
+      "refs": [
+        9409
+      ]
+    }
+  ]
+},
+{
   "version": "7.629",
   "date": "2026-12-16",
   "changes": [

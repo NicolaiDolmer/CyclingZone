@@ -45,6 +45,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { needsVerifyLock, runVerification } from "../../scripts/run-verification.mjs";
 import { testArgumentBatches } from "./run-tests-args.mjs";
+import { selectShardFiles } from "../../scripts/ci/backend-test-assign.mjs";
 
 const backendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (needsVerifyLock()) {
@@ -97,7 +98,10 @@ function runNodeTest(extraArgs, files, isolationArgs = []) {
   return firstFailure;
 }
 
-const extraArgs = process.argv.slice(2);
+// #6864: --backend-shard=i/N kører kun denne dels filer (flaget går ikke videre til node:test).
+const SHARD_FLAG = "--backend-shard=";
+const shardArg = process.argv.slice(2).find((arg) => arg.startsWith(SHARD_FLAG));
+const extraArgs = process.argv.slice(2).filter((arg) => arg !== shardArg);
 const isolatedAbsolute = path.join(backendRoot, ISOLATED_RELATIVE);
 const allTestFilesAbsolute = findTestFiles(backendRoot, []).sort();
 
@@ -111,19 +115,28 @@ if (!allTestFilesAbsolute.includes(isolatedAbsolute)) {
   process.exit(1);
 }
 
+// #6864: delen fordeles efter målt køretid (scripts/ci/backend-test-durations.json).
+// Uden flaget kører hele suiten som før. Et ugyldigt i/N stopper med fejl.
+const toPosix = (file) => path.relative(backendRoot, file).split(path.sep).join("/");
+const shardFiles =
+  shardArg === undefined ? null : new Set(selectShardFiles(shardArg.slice(SHARD_FLAG.length), allTestFilesAbsolute.map(toPosix)));
+const inShard = (file) => !shardFiles || shardFiles.has(toPosix(file));
+
 // Relative paths reduce argv size; bounded batches also keep a growing suite
 // below Windows's CreateProcess limit, including flags and quoting (#6737).
 const restFilesRelative = allTestFilesAbsolute
-  .filter((file) => file !== isolatedAbsolute)
+  .filter((file) => file !== isolatedAbsolute && inShard(file))
   .map((file) => path.relative(backendRoot, file));
 
-console.log(
-  `\n[run-tests] Pass 1/2: ${ISOLATED_RELATIVE} with --test-isolation=none ` +
-    "(#3172 worker-IPC deserialize-bug guard — no child worker, no IPC, bug class cannot trigger)\n"
-);
-const isolatedStatus = runNodeTest(extraArgs, [ISOLATED_RELATIVE], ["--test-isolation=none"]);
-if (isolatedStatus !== 0) {
-  process.exit(isolatedStatus);
+if (inShard(isolatedAbsolute)) {
+  console.log(
+    `\n[run-tests] Pass 1/2: ${ISOLATED_RELATIVE} with --test-isolation=none ` +
+      "(#3172 worker-IPC deserialize-bug guard — no child worker, no IPC, bug class cannot trigger)\n"
+  );
+  const isolatedStatus = runNodeTest(extraArgs, [ISOLATED_RELATIVE], ["--test-isolation=none"]);
+  if (isolatedStatus !== 0) {
+    process.exit(isolatedStatus);
+  }
 }
 
 console.log(`\n[run-tests] Pass 2/2: remaining ${restFilesRelative.length} backend test files\n`);

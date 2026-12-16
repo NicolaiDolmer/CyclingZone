@@ -2340,7 +2340,7 @@ test("#5462 (flag on): en ny traeningsskade varer akse-skalerede LOEBSDAGE, og i
   const cond = state.rider_condition.find((c) => c.rider_id === id);
   assert.equal(cond.injury_end_game_day, 12 + days * 5, "slut-loebsdag = start + skaleret varighed");
   assert.equal(cond.injury_season_id, SEASON_ID, "aksen er saeson-relativ og kan ikke baere betydningen alene");
-  assert.equal(cond.injury_race_days_left, days * 5 + 1, "resten taelles INKLUSIV den indevaerende loebsdag");
+  assert.equal(cond.injury_race_days_left, days * 5, "#9339: resten taeller de kommende loebsdage, ikke den koerte (A2)");
   assert.equal(cond.injury_cause, "training_overload");
   assert.equal(
     cond.injured_until, INJURY_DATE_BY_GAME_DAY[12 + days * 5],
@@ -2437,6 +2437,25 @@ test("#5462 (flag on): raskmeldingen foelger LOEBSDAGEN, ikke datoen", async () 
   assert.equal(cond.injury_end_game_day, null);
   assert.equal(cond.injury_season_id, null);
   assert.equal(cond.injury_race_days_left, null);
+});
+
+test("#9339: maerket efter loebsdag 12 taeller kun de kommende skadede loebsdage (end == last giver 0)", async () => {
+  // Den gamle formel talte den koerte loebsdag med og gav 1, 2 og 4.
+  for (const [end, expected] of [[12, 0], [13, 1], [15, 3]]) {
+    const state = seedInjuryRider("r-badge", {
+      fatigue: 20, injured_until: "2026-06-30", injury_end_game_day: end,
+      injury_season_id: SEASON_ID, injury_race_days_left: 9,
+    });
+    seedRaceDayTick(state, { gameDay: 12 });
+    seedInjuryCalendar(state);
+
+    const result = await runDay(state);
+
+    assert.equal(result.report.riders[0].injured, true, `end ${end}: skadet paa den koerte loebsdag`);
+    const cond = state.rider_condition.find((c) => c.rider_id === "r-badge");
+    assert.equal(cond.injury_end_game_day, end, `end ${end}: slut-loebsdagen flytter sig ikke`);
+    assert.equal(cond.injury_race_days_left, expected, `end ${end}`);
+  }
 });
 
 test('#5462 delayed crash date survives the next training tick beyond the old axis endpoint', async () => {
