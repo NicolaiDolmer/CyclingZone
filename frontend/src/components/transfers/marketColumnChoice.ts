@@ -6,7 +6,7 @@
 //
 // Det gamle valg på enheden (`cz-market-visible-stats`, de SYNLIGE evner fra
 // useStatsToggle) læses én gang og er startpunktet, indtil kontoen har et valg.
-// Det gamle valg kendte kun de 15 evner; de øvrige kolonner vises som standard.
+// Det gamle valg kendte kun evnerne; de øvrige kolonner vises som standard.
 import { useCallback, useMemo, useState } from "react";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
 import { legacyHiddenColumns, parseHiddenColumns, serializeHiddenColumns } from "../../lib/accountColumnChoice.ts";

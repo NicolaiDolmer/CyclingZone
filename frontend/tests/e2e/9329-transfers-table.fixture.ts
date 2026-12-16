@@ -6,10 +6,10 @@
 // lægges opslagene ind foran mocken med et init-script (`installListings`).
 import type { Page } from "@playwright/test";
 
-export const ABILITY_KEYS = [
-  "climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance",
-  "recovery", "durability", "descending", "cobblestone", "positioning", "aggression", "tactics",
-];
+// Evnerne kommer fra appens egen liste, så alle evnekolonner har et tal.
+import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
+
+export { ABILITY_KEYS };
 
 const FIRST = ["Tobias", "Mathis", "Jonas", "Sander", "Lucas", "Emil", "Noah", "Felix", "Hugo", "Anton", "Viktor", "Oskar"];
 const LAST = ["Lund", "Girard", "Vermeer", "Vik", "Moreno", "Holm", "Keller", "Rossi", "Novak", "Dahl", "Berg", "Costa", "Meyer"];
@@ -25,7 +25,7 @@ const TYPES = ["climber", "sprinter", "puncheur", "rouleur", "time_trialist"];
 export const OWN_TEAM = { id: "team-e2e", name: "E2E Racing" };
 
 function abilities(seed: number): Record<string, number> {
-  return Object.fromEntries(ABILITY_KEYS.map((key, i) => [key, 50 + ((seed * 7 + i * 11) % 40)]));
+  return Object.fromEntries((ABILITY_KEYS as string[]).map((key, i) => [key, 50 + ((seed * 7 + i * 11) % 40)]));
 }
 
 /** `count` opslag med faste, opdigtede værdier (samme liste hver gang). */

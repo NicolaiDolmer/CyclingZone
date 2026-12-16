@@ -75,7 +75,7 @@ import {
 
 // Numeriske kolonner + evner starter faldende ved første header-klik ("bedst/
 // dyrest øverst"), som resten af sidens tabeller (riderSort-konventionen).
-// #9329: med tabelstandarden tændt findes alle 15 evner altid i kolonnesættet;
+// #9329: med tabelstandarden tændt findes alle evner altid i kolonnesættet;
 // kolonnearket skjuler dem (TanStacks kolonnesynlighed), i stedet for at siden
 // fjerner dem fra sættet.
 const ALL_ABILITY_KEYS = new Set(ABILITY_KEYS);
