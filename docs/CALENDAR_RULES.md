@@ -282,9 +282,9 @@ Fra S7 måler generatoren de pakkede træningspladser før dato-loftet. Seniorka
 
 Cron læser `season_cutover_enabled` frisk før hvert forsøg. Fravær, læsefejl og en slukket værdi holder automatisk sæsonskifte lukket. Ejeren beslutter aktivering i drift. Sæsonskiftets manuelle admin- og scriptindgange kræver fortsat afgangsbeviser og den samme publiceringsport.
 
-**Skiftet starter kl. 17 (ejer 16/12, #9435).** `app_config.season_transition_planned_at` er starttidspunktet. Porten (`seasonCutoverStart9435.js`) sidder i `withSeasonCutoverWorker` og gælder derfor både cron, adminknapper og script. Et nyt skifte kræver, at tidspunktet er nået, og at det ligger på den afsluttende sæsons sidste træningsdato. Mangler det, er det ugyldigt, eller er det en rest fra en tidligere sæson, starter skiftet ikke. Et skifte, der allerede er i gang, kan altid genoptages.
+**Skiftet starter kl. 17 (ejer 16/12, #9435).** `app_config.season_transition_planned_at` er starttidspunktet, dog aldrig før kl. 17 dansk tid, heller ikke hvis kalenderbygningen har gemt et tidligere klokkeslæt. Porten (`seasonCutoverStart9435.js`) sidder i `withSeasonCutoverWorker` og gælder derfor både cron, adminknapper og script. Et nyt skifte kræver, at tidspunktet er nået, og at det ligger på den afsluttende sæsons sidste træningsdato. Mangler det, er det ugyldigt, eller er det en rest fra en tidligere sæson, starter skiftet ikke. Et skifte, der allerede er i gang, kan altid genoptages.
 
-Derefter skal alle løb, resultater, auktioner, handler, frigivelser, holdte beløb og tidligere træningsdatoer være afsluttet. Skiftet har sit eget minutjob (`seasonCutoverTick9435.js`), så en fejl i træningens afregning ikke holder det tilbage. Jobbet sender kl. 16.45 og 16.55 en liste over det, der mangler, og en alarm med årsag, hvis skiftet venter eller fejler efter kl. 17.
+Derefter skal alle løb, resultater, auktioner, handler, frigivelser, holdte beløb og tidligere træningsdatoer være afsluttet. Skiftet har sit eget minutjob (`seasonCutoverTick9435.js`), så en fejl i træningens afregning ikke holder det tilbage. Jobbet sender kl. 16.45 og 16.55 en liste over det, der mangler, en alarm med årsag, hvis skiftet venter, fejler eller går i stå efter kl. 17, og en besked, når den nye sæson er åben.
 
 Tilsigtede afvigelser fra den gamle kæde på `origin/main` (`349ddb1d7`):
 

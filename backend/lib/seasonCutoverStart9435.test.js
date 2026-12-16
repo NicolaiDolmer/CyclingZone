@@ -36,8 +36,9 @@ function fakeDb({ planned = START, plannedError = null, tables = {}, receipt = n
       lt(c, v) { rows = rows.filter(row => row[c] < v); return q; },
       in(c, v) { rows = rows.filter(row => v.includes(row[c])); return q; },
       is(c, v) { rows = rows.filter(row => (row[c] ?? null) === v); return q; },
-      not(c, op, v) {
-        rows = op === 'is' ? rows.filter(row => row[c] != null) : rows.filter(row => !v.includes(`"${row[c]}"`));
+      not(c, op) {
+        assert.equal(op, 'is');
+        rows = rows.filter(row => row[c] != null);
         return q;
       },
       order() { return q; }, limit(n) { rows = rows.slice(0, n); return q; },
@@ -57,6 +58,20 @@ test('#9435: the cutover cannot start at 16:59 and can from 17:00 Danish time', 
   await due({}, '2026-12-26T23:30:00+01:00');
 });
 
+test('#9435: a stored time before 17:00 on the right day still starts at 17:00', async () => {
+  for (const planned of ['2026-12-26T14:30:00.000Z', '2026-12-26']) {
+    await assert.rejects(due({ planned }, '2026-12-26T16:59:59+01:00'), { code: CUTOVER_NOT_DUE }, planned);
+    assert.equal((await due({ planned }, START)).toISOString(), '2026-12-26T16:00:00.000Z');
+  }
+  assert.equal((await due({ planned: '2026-12-26T18:00:00+01:00' }, '2026-12-26T18:00:00+01:00')).toISOString(), '2026-12-26T17:00:00.000Z');
+});
+
+test('#9435: money held from a sale also stops a cutover that is being resumed', async () => {
+  const supabase = fakeDb({ receipt: { from_season_id: 's6' }, tables: { sale_escrows: [{ id: 'e', status: 'held' }] } });
+  await assert.rejects(runWorker(supabase, START), { code: 'held_sale_escrows' });
+  assert.ok(!supabase.calls.includes('claim_season_cutover'));
+});
+
 test('#9435: a missing, unreadable or outdated start time never opens the gate', async () => {
   for (const planned of [null, '', 'lørdag kl. 17', 17, '2026-11-28T14:30:00.000Z', '2026-12-27T17:00:00+01:00']) {
     await assert.rejects(due({ planned }, '2026-12-26T18:00:00+01:00'), { code: CUTOVER_TIME_INVALID }, String(planned));
@@ -67,7 +82,7 @@ test('#9435: a missing, unreadable or outdated start time never opens the gate',
 });
 
 test('#9435: the list names every open item, and is empty when all is closed', async () => {
-  assert.deepEqual(await listSeasonCutoverBlockers({ supabase: fakeDb(), fromSeason }), []);
+  assert.deepEqual(await listSeasonCutoverBlockers({ supabase: fakeDb(), fromSeason, now: new Date(START) }), []);
   const supabase = fakeDb({ tables: {
     auctions: [{ id: 'a1', status: 'active' }, { id: 'a2', status: 'extended' }, { id: 'a3', status: 'completed' }],
     riders: [{ id: 'x', pending_team_id: 't1' }, { id: 'y', pending_team_id: null }],
@@ -80,9 +95,9 @@ test('#9435: the list names every open item, and is empty when all is closed', a
       { season_id: 's6', team_id: 't1', tick_date: '2026-12-26', status: 'pending' },
     ],
   } });
-  const blockers = await listSeasonCutoverBlockers({ supabase, fromSeason });
+  const blockers = await listSeasonCutoverBlockers({ supabase, fromSeason, now: new Date(START) });
   assert.deepEqual(blockers.map(({ reason }) => reason),
-    ['held_sales', 'auctions', 'pending_transfers', 'pending_releases', 'earlier_training_dates']);
+    ['held_sales', 'auctions', 'pending_transfers', 'pending_releases', 'earlier_training_dates', 'final_training']);
   assert.match(blockers[1].detail, /: 2$/);
   assert.match(blockers[4].detail, /: 1$/);
   assert.equal(blockers[0].code, 'held_sale_escrows');

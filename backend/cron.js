@@ -777,7 +777,7 @@ async function reportSeasonCutover({ key, title, detail, ok = false, error = nul
   const check = key.startsWith("check:");
   const { alert } = await shouldAlertOnChange({
     supabase, alertKey: check ? "season-cutover-check" : "season-cutover", signature: key, now,
-    reAlertAfterMs: check ? null : SEASON_CUTOVER_REALERT_MS, captureExceptionFn: sentryCapture,
+    reAlertAfterMs: check || ok ? null : SEASON_CUTOVER_REALERT_MS, captureExceptionFn: sentryCapture,
   });
   if (!alert) return;
   console.log(`🏁 ${title}: ${detail}`);
@@ -800,10 +800,10 @@ const runSeasonCutoverCron = createSeasonCutoverTick({
   isEnabled: () => isAutomaticSeasonCutoverEnabled(supabase),
   readPlannedAt: () => readPlannedCutoverAt(supabase),
   advance: (now) => advanceSeasonCutover({ supabase, now }),
-  listBlockers: async () => {
+  listBlockers: async (now) => {
     const { data: fromSeason, error } = await supabase.from("seasons").select("id,number").eq("status", "active").single();
     if (error) throw new Error(error.message);
-    return listSeasonCutoverBlockers({ supabase, fromSeason });
+    return listSeasonCutoverBlockers({ supabase, fromSeason, now });
   },
   report: reportSeasonCutover,
 });

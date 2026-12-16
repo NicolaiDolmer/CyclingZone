@@ -1,10 +1,10 @@
 // #9435: when may the season cutover start, and what is it waiting for?
 // The worker, the 16:45 check and the alarms all read the rules from here.
-import { copenhagenDateString } from './copenhagenTime.js';
+import { copenhagenDateString, copenhagenHourToUTC } from './copenhagenTime.js';
 import { countActivePendingReleases } from './riderReleaseDefer8153.js';
 import { countHeldSaleEscrowsForForce } from './saleEscrowView6181.js';
-import { SEASON_TRANSITION_PLANNED_AT_KEY } from './seasonTransitionBoundary.js';
-import { assessSeasonEndBlockers, countPendingRaceResults, loadFinalTrainingDate } from './seasonTransitionReadiness.js';
+import { SEASON_TRANSITION_PLANNED_AT_KEY, TRANSITION_FALLBACK_HOUR_COPENHAGEN } from './seasonTransitionBoundary.js';
+import { assessFinalTrainingDateSettlement, assessSeasonEndBlockers, countPendingRaceResults, loadFinalTrainingDate } from './seasonTransitionReadiness.js';
 import { fetchAllRows } from './supabasePagination.js';
 import { loadTrainingDateTeams } from './trainingDateReadiness.js';
 
@@ -23,6 +23,7 @@ export function cutoverBlocked(detail, code = 'season_end_incomplete', blockers 
 /**
  * The stored start time, or null when it is missing or not a timestamp. Read errors throw:
  * fetchSeasonTransitionBoundary answers "no limit" on an error, which must never open this gate.
+ * Never earlier than 17:00 Danish time: the calendar build may store the last stage plus 30 minutes.
  */
 export async function readPlannedCutoverAt(supabase) {
   const { data, error } = await supabase.from('app_config').select('value')
@@ -30,7 +31,9 @@ export async function readPlannedCutoverAt(supabase) {
   if (error) throw new Error(`Could not read ${SEASON_TRANSITION_PLANNED_AT_KEY}: ${error.message}`);
   if (typeof data?.value !== 'string' || !data.value) return null;
   const planned = new Date(data.value);
-  return Number.isNaN(planned.getTime()) ? null : planned;
+  if (Number.isNaN(planned.getTime())) return null;
+  const earliest = copenhagenHourToUTC(copenhagenDateString(planned), TRANSITION_FALLBACK_HOUR_COPENHAGEN);
+  return planned < earliest ? earliest : planned;
 }
 
 /**
@@ -65,7 +68,7 @@ async function countOpenEarlierTrainingDates(supabase, seasonId, finalDate) {
   const [rows, teams] = await Promise.all([
     fetchAllRows(() => supabase.from('training_date_work').select('team_id,tick_date,status')
       .eq('season_id', seasonId).lt('tick_date', finalDate)
-      .not('status', 'in', '("complete","needs_reconciliation")').order('tick_date').order('team_id')),
+      .in('status', ['pending', 'partial']).order('tick_date').order('team_id')),
     loadTrainingDateTeams(supabase),
   ]);
   // Same teams as assessFinalTrainingDateSettlement's strict cutover check.
@@ -78,11 +81,11 @@ async function countOpenEarlierTrainingDates(supabase, seasonId, finalDate) {
  * Everything that must be closed before the first write. Read-only.
  * @returns {Promise<Array<{reason: string, code: string, detail: string}>>}
  */
-export async function listSeasonCutoverBlockers({ supabase, fromSeason }) {
+export async function listSeasonCutoverBlockers({ supabase, fromSeason, now }) {
   const finalDate = await loadFinalTrainingDate({ supabase, seasonId: fromSeason.id });
   const seasonRaces = await fetchAllRows(() =>
     supabase.from('races').select('id').eq('season_id', fromSeason.id).order('id'));
-  const [escrows, races, results, transfers, auctions, releases, earlierDates] = await Promise.all([
+  const [escrows, races, results, transfers, auctions, releases, earlierDates, finalTraining] = await Promise.all([
     countHeldSaleEscrowsForForce(supabase),
     assessSeasonEndBlockers({ supabase, seasonId: fromSeason.id }),
     countPendingRaceResults(supabase, seasonRaces.map(({ id }) => id)),
@@ -90,6 +93,7 @@ export async function listSeasonCutoverBlockers({ supabase, fromSeason }) {
     countRows(supabase.from('auctions').select('id', { count: 'exact', head: true }).in('status', ['active', 'extended'])),
     countActivePendingReleases(supabase),
     finalDate ? countOpenEarlierTrainingDates(supabase, fromSeason.id, finalDate) : 0,
+    finalDate ? assessFinalTrainingDateSettlement({ supabase, season: fromSeason, now, strictCutover: true }) : { blocked: false },
   ]);
   const blockers = [];
   const add = (blocking, reason, detail, code = 'season_end_incomplete') => {
@@ -102,6 +106,7 @@ export async function listSeasonCutoverBlockers({ supabase, fromSeason }) {
   add(transfers, 'pending_transfers', `Ventende handler: ${transfers}`);
   add(releases, 'pending_releases', `Ventende frigivelser: ${releases}`);
   add(earlierDates, 'earlier_training_dates', `Tidligere træningsdatoer, der ikke er regnet ud: ${earlierDates}`, 'training_settlement_blocked');
+  add(finalTraining.blocked, 'final_training', finalTraining.detail, 'training_settlement_blocked');
   add(!finalDate, 'final_date', 'Sæsonens sidste træningsdato kan ikke findes');
   return blockers;
 }

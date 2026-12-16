@@ -1595,7 +1595,7 @@ async function runSeasonTransitionSteps({
         dryRun: true,
         raceDayTarget: seasonRaceDayTarget,
         // #5592: første etape mindst 24 timer efter det FAKTISKE sæsonskifte, ikke
-        // konventionens kl. 18. Kan dagen ikke nå det inden kl. 22, kaster planen og
+        // konventionens kl. 17. Kan dagen ikke nå det inden kl. 22, kaster planen og
         // fanges af catch'en nedenfor (ingen kalender hellere end natte-etaper).
         seasonTransitionAt: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
       });

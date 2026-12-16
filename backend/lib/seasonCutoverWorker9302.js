@@ -36,7 +36,7 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
   // have moved teams. Rechecking the original training population would then
   // read the wrong roster.
   if (!existing?.from_season_id) {
-    const blockers = await listSeasonCutoverBlockers({ supabase, fromSeason });
+    const blockers = await listSeasonCutoverBlockers({ supabase, fromSeason, now });
     if (blockers.length) {
       throw blocked(blockers.map(({ detail }) => detail).join('; '), blockers[0].code, blockers.map(({ reason }) => reason));
     }

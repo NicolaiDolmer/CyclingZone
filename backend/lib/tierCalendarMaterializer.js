@@ -605,7 +605,7 @@ export function buildTierMaterializationPlan({
   // de andre tiers' selection i hukommelsen). Seedes af materializeTierCalendars.
   usedRaceNames = new Set(),
   // #5592 sæsonskifte-reglen: første etape mindst 24 timer efter sæsonskiftet.
-  // undefined = konventionen (aftenen før første kalenderdag kl. 18); null = slået fra
+  // undefined = konventionen (aftenen før første kalenderdag kl. 17); null = slået fra
   // (en pulje der aktiveres midt i sæsonen, §2e); en værdi = det faktiske sæsonskifte.
   seasonTransitionAt = undefined,
   // #5592: divisionens sidste etape i forrige sæson ({ [tier]: ISO }), så første etape også
@@ -966,7 +966,7 @@ export async function materializeTierCalendars({
   useUniformTierTilt = false,
   // #5592 pass-through til buildTierMaterializationPlan (sæsonens første og sidste løbsdag)
   // — se dér. seasonTransitionAt: undefined = konventionen (aftenen før første kalenderdag
-  // kl. 18), null = slået fra. seasonLastRaceDay: undefined = kalenderens sidste dato.
+  // kl. 17), null = slået fra. seasonLastRaceDay: undefined = kalenderens sidste dato.
   seasonTransitionAt = undefined,
   previousSeasonLastStageAtByTier = null,
   seasonLastRaceDay = undefined,

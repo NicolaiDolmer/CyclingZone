@@ -11,7 +11,7 @@ function setup({ enabled = true, start = planned, result = { status: 'published'
   const tick = createSeasonCutoverTick({
     isEnabled: async () => enabled, readPlannedAt: async () => state.start, clock: () => state.now,
     advance: async () => { state.advanced += 1; return typeof state.result === 'function' ? state.result() : state.result; },
-    listBlockers: async () => state.blockers, report: async alarm => { state.reports.push(alarm); },
+    listBlockers: async () => { if (state.listError) throw state.listError; return state.blockers; }, report: async alarm => { state.reports.push(alarm); },
   });
   return { state, tick };
 }
@@ -38,6 +38,46 @@ test('#9435: the check is sent once at 16:45 and once at 16:55 and lists what is
   for (const time of ['16:55', '16:59']) { state.now = at(time); await tick(); }
   assert.equal(state.reports.length, 2);
   assert.equal(state.reports[1].ok, true);
+});
+
+test('#9435: a check that cannot be made is reported, and sent as soon as it works', async () => {
+  const { state, tick } = setup();
+  state.now = at('16:45');
+  state.blockers = null;
+  state.listError = new Error('timeout');
+  await tick();
+  assert.match(state.reports[0].title, /ikke gennemføres/);
+  assert.equal(state.reports[0].ok ?? false, false);
+  state.listError = null;
+  state.blockers = [];
+  await tick();
+  assert.equal(state.reports[1].ok, true);
+});
+
+test('#9435: a run stuck in another process raises an alarm after five minutes', async () => {
+  const { state, tick } = setup({ result: { status: 'busy' } });
+  for (const time of ['17:00', '17:04']) { state.now = at(time); await tick(); }
+  assert.equal(state.reports.length, 0);
+  state.now = at('17:05');
+  await tick();
+  assert.equal(state.reports[0].key, 'busy');
+  state.result = { status: 'waiting', code: 'season_cutover_not_due' };
+  await tick();
+  state.result = { status: 'busy' };
+  await tick();
+  assert.equal(state.reports.length, 1);
+});
+
+test('#9435: the owner is told once when the new season has opened, also after an admin run', async () => {
+  for (const status of ['published', 'already_published']) {
+    const { state, tick } = setup({ result: { status } });
+    await tick();
+    await tick();
+    assert.deepEqual(state.reports.map(({ ok, title }) => [ok, title]), [[true, 'Sæsonskiftet er gennemført']]);
+  }
+  const old = setup({ start: new Date('2026-11-28T16:00:00Z'), result: { status: 'already_published' } });
+  await old.tick();
+  assert.equal(old.state.reports.length, 0);
 });
 
 test('#9435: waiting after 17:00 raises an alarm with the reason', async () => {
