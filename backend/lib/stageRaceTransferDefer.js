@@ -230,6 +230,7 @@ export async function prepareReleaseAfterRace(supabase, row, { now }) {
   if (logError) throw new Error(`prepareReleaseAfterRace(${row.rider_id}): development log: ${logError.message}`);
   const latest = logs?.[0];
 
+  /** @type {null | { type: string, title: string, message: string, metadata: object }} */
   let notice = null;
   if (latest?.retired_this_season) {
     const { data: riders, error } = await supabase

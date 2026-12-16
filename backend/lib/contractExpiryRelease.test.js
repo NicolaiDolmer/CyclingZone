@@ -156,8 +156,8 @@ test("#8015: an entire human roster can expire to zero without a minimum check",
   for(const row of riderUpdates) assert.equal(row.patch.team_id,null);
 });
 
-test("ryttere midt i et AKTIVT fleretape-løb udskydes (kan ikke parkeres, samme #1995/#2617-begrænsning som squadEnforcement)", async () => {
-  const { supabase, riderUpdates } = makeMockSupabase({ activeStageRaceRiderIds: ["r-racing"] });
+test("ryttere midt i et AKTIVT fleretape-løb får en ventende frigivelse i stedet (#9258)", async () => {
+  const { supabase, riderUpdates, pendingReleases } = makeMockSupabase({ activeStageRaceRiderIds: ["r-racing"] });
   const { notify } = makeNotifyRecorder();
 
   const candidates = [
@@ -177,6 +177,9 @@ test("ryttere midt i et AKTIVT fleretape-løb udskydes (kan ikke parkeres, samme
   assert.equal(stats.released, 1);
   assert.equal(riderUpdates.length, 1, "kun den ikke-racende rytter opdateres");
   assert.equal(riderUpdates[0].riderId, "r-free");
+  assert.equal(stats.failed, 0);
+  assert.deepEqual(pendingReleases.map(({ rider_id, team_id, fee, ordered_by }) => ({ rider_id, team_id, fee, ordered_by })),
+    [{ rider_id: "r-racing", team_id: "t1", fee: 0, ordered_by: null }]);
 });
 
 test("#5636: rytter hvis hold har afmeldt løbet frigives ALLIGEVEL (afmeldt ≠ i aktivt løb)", async () => {

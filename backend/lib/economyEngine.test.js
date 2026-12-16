@@ -6668,7 +6668,7 @@ test("[epic #4592] processSeasonEnd: parkerings-sweepen kører også når #2851-
 // Fælles mock: ét D3-hold (loft 600k), dækning af de tabeller
 // processTeamSeasonPayroll rører, plus et notifications-spor og en DB-agtig
 // håndhævelse af uniq_finance_idempotency_key (23505 på gentaget nøgle).
-function createDebtClusterSupabase({ teamId, balance = 999_999, enforceIdempotency = false }) {
+function createDebtClusterSupabase({ teamId, balance = 999_999, enforceIdempotency = false, racingRiderIds = [] }) {
   const financeRows = [];
   const teamUpdates = [];
   const riderUpdates = [];
@@ -6748,7 +6748,15 @@ function createDebtClusterSupabase({ teamId, balance = 999_999, enforceIdempoten
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
         };
       }
-      if (table === "races") return noActiveStageRaces(); // #9258
+      if (table === "races") return noActiveStageRaces(racingRiderIds); // #9258
+      if (racingRiderIds.length && table === "race_entries") {
+        const q = { select: () => q, in: () => q, then: (ok, no) => Promise.resolve({ data: racingRiderIds.map((rider_id) => ({ rider_id, team_id: teamId, race_id: "race-live" })), error: null }).then(ok, no) };
+        return q;
+      }
+      if (racingRiderIds.length && table === "race_withdrawals") {
+        const q = { select: () => q, in: () => q, order: () => q, range: async () => ({ data: [], error: null }) };
+        return q;
+      }
       throw new Error(`Unexpected table in debt-cluster test (${teamId}): ${table}`);
     },
   };
@@ -7156,6 +7164,20 @@ test("#2257 · tvangssalg af en akademirytter til fri agent fjerner akademi-mær
   assert.equal(payload.team_id, null, "rytteren forlader holdet som fri agent");
   assert.equal(payload.is_academy, false, "en fri agent må ikke beholde akademi-mærket (invariant D)");
   assert.equal(payload.pending_academy_signing, false, "et udskudt akademi-signeringsflag må heller ikke hænge ved");
+});
+
+test("#9258 · tvangssalget tager aldrig en rytter, der er midt i et etapeløb", async () => {
+  const teamId = "team-9258-racing";
+  const ctx = createDebtClusterSupabase({ teamId, racingRiderIds: ["rider-academy"] });
+  await processTeamSeasonPayroll(makeAcademyForcedSaleTeam(teamId), "season-9258", {
+    supabase: ctx.supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => {},
+    getTotalDebt: async () => 700_000,
+    repayLoansFromForcedSale: async () => ({ totalRepaid: 0, loans: [] }),
+  });
+  assert.equal(ctx.riderUpdates.length, 0, "han bliver på holdet og kører løbet færdigt");
+  assert.equal(ctx.financeRows.some((row) => row.type === "forced_debt_sale" || row.reason_code === "forced_debt_sale"), false, "intet salg bogføres");
 });
 
 test("#2257 · #2982-resume-grenen fjerner også akademi-mærket", async () => {
@@ -8048,8 +8070,9 @@ test("#2976 · en fejlende oprykkerbesked må ikke efterlade pyramiden halvt fly
   assert.equal(captured[0].context.messageCode, "notif.divisionPromoted.message");
 });
 
-// #9258: tvangssalget spørger, hvem der kører et etapeløb. Her kører ingen.
-function noActiveStageRaces() {
-  const q = { select: () => q, eq: () => q, neq: () => q, gt: async () => ({ data: [], error: null }) };
+// #9258: tvangssalget spørger, hvem der kører et etapeløb. Uden racingRiderIds kører ingen.
+function noActiveStageRaces(racingRiderIds = []) {
+  const races = racingRiderIds.length ? [{ id: "race-live" }] : [];
+  const q = { select: () => q, eq: () => q, neq: () => q, gt: async () => ({ data: races, error: null }) };
   return q;
 }

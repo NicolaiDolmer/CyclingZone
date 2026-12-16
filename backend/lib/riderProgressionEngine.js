@@ -165,7 +165,7 @@ export async function loadRetiringRiderIds({ supabase, seasonNumber }) {
     for (const id of await loadRiderIdsWaitingForRelease(supabase)) leaving.add(id);
   } catch (err) {
     // best-effort: pensionisterne ovenfor skal stadig undtages; fejlen logges.
-    console.error("  ⚠️ #9258: pending release lookup before payroll failed:", err?.message || err);
+    console.error("  ⚠️ #9258: pending release lookup before payroll failed:", err);
   }
   return leaving;
 }
@@ -229,6 +229,7 @@ export async function loadXpAgingCfg({ supabase, now = new Date(), seasonId = nu
  * @param {Function} [args.loadAgingCfgFn] aldrings-cfg under XP (sag 6110, ejervalg 19/11),
  *                  eller null for dagens aldring. Default læser XP-kontakten for skiftets
  *                  danske dato; tests injicerer.
+ * @param {Function} [args.ridersInActiveStageRaceFn] hvem der kører et etapeløb lige nu (#9258); tests injicerer.
  * @returns {Promise<object>} summary
  */
 export async function developRidersForSeason({
@@ -513,7 +514,7 @@ async function holdRetirementsDuringRace(supabase, riderIds, ridersInActiveStage
     return new Set(await ridersInActiveStageRaceFn(supabase, riderIds));
   } catch (err) {
     // Fejl lukket, ikke best-effort: ingen tages ud af et løb på en læsefejl. Logges her; frigivelses-fasen kaster selv ved samme fejl.
-    console.error(`  ⚠️ #9258: stage race lookup failed, ${riderIds.length} retirements wait for the release phase:`, err?.message || err);
+    console.error(`  ⚠️ #9258: stage race lookup failed, ${riderIds.length} retirements wait for the release phase:`, err);
     return new Set(riderIds);
   }
 }
