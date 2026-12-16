@@ -237,6 +237,22 @@ test('vinduet stopper ved komma, parentes og "se": kun det sporet venter paa', (
   assert.deepEqual(waitingTargets('Blocked by #77 and https://github.com/x/y/pull/78'), [77, 78]);
 });
 
+// ── #9343: markdown-links og (#N) ───────────────────────────────────────────
+
+test('waitingTargets folder markdown-links til URL\'en', () => {
+  assert.deepEqual(waitingTargets('afventer [PR 9309](https://github.com/NicolaiDolmer/CyclingZone/pull/9309)'), [9309]);
+  assert.deepEqual(waitingTargets('Blocked by [#77](https://github.com/x/y/issues/77) and [this](https://github.com/x/y/pull/78)'), [77, 78]);
+  // Et link efter en stopper giver stadig ikke et ekstra nummer.
+  assert.deepEqual(waitingTargets('Afventer #9309, se [PR 42](https://github.com/x/y/pull/42)'), [9309]);
+});
+
+test('waitingTargets tillader ( lige foran foerste nummer', () => {
+  assert.deepEqual(waitingTargets('afventer (#9309)'), [9309]);
+  assert.deepEqual(waitingTargets('Venter på (#12, #13) før push'), [12, 13]);
+  assert.deepEqual(waitingTargets('Afventer #9309 (se også #42)'), [9309]);
+  assert.deepEqual(waitingTargets('Afventer review (se #44)'), []);
+});
+
 test('overskrift: duplicate og manglende state_reason er ikke "løst"', () => {
   const mention = { excerpt: 'x' };
   const issue = { number: 5, closed_at: at(10) };

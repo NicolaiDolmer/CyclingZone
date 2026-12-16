@@ -145,7 +145,7 @@ function fakeGh({ comments, diffs, files = [{ path: 'frontend/src/a.tsx' }] }) {
   const gh = (args, input) => {
     const a = args.join(' ');
     if (args[0] === 'pr' && args[1] === 'view') {
-      return JSON.stringify({ number: 9305, title: 'feat(ui): x', body: '', headRefOid: B, baseRefName: 'main', isDraft: false,
+      return JSON.stringify({ number: 9305, title: 'feat(ui): x', body: '', isCrossRepository: false, headRefOid: B, baseRefName: 'main', isDraft: false,
         labels: [], author: { login: 'NicolaiDolmer' }, files, comments });
     }
     if (/compare\/main\.\.\./.test(a)) return ghDiffs(diffs)(args);
@@ -323,6 +323,16 @@ test('FOER/EFTER toget: migration med go paa A og DROP TABLE paa B kraever marko
   assert.equal(ownerGoApproved(migration, { ownerLogin: 'NicolaiDolmer', ownerGo }), false);
   const onHead = { ...migration, comments: [comment(mk(A)), comment(mk(B))] };
   assert.equal(ownerGoApproved(onHead, { ownerLogin: 'NicolaiDolmer', ownerGo }), true);
+});
+
+test('checkPr: PR fra en fork kraever ejer-markoer paa hovedet, uanset kategori og filer', () => {
+  const pr = { headRefOid: A, isCrossRepository: true, files: [{ path: 'docs/x.md' }], comments: [] };
+  const run = (over = {}, classification = { category: 'c' }) => checkPr({ pr: { ...pr, ...over }, repo: 'NicolaiDolmer/r', classification, gh: () => { throw new Error('intet opslag'); } });
+  assert.equal(run().code, 'fork');
+  assert.equal(run({}, { category: 'ejer-go' }).code, 'fork');
+  assert.equal(run({ comments: [comment(mk(B))] }).code, 'fork', 'markoer paa et andet hoved taeller ikke');
+  assert.equal(run({ comments: [comment(mk(A))] }).valid, true);
+  assert.equal(run({ isCrossRepository: false }).code, 'not-owner-go');
 });
 
 test('toget: spillervendt PR foelger checkPr (stale = nej, review-daekket CSS = ja)', () => {

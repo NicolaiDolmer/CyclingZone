@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -268,4 +268,11 @@ test("Stop-hook: fjernet MASTERPLAN-nummer uden anden plads giver decision:block
 test("Stop-hook: nummeret staar i I_GANG -> ingen plan-advarsel", () => {
   const out = runHookFixture({ iGang: "| #7899 |\n" });
   assert.doesNotMatch(out, /fra MASTERPLAN/);
+});
+
+test("workflowet installerer pakkerne foer scriptet koeres (#8331)", () => {
+  const yml = readFileSync(new URL("../.github/workflows/plan-gap-audit.yml", import.meta.url), "utf8");
+  const install = yml.search(/run: npm ci/);
+  const run = yml.indexOf("node scripts/plan-gap-audit.mjs");
+  assert.ok(install > 0 && run > install, "npm ci skal staa foer plan-gap-audit.mjs");
 });

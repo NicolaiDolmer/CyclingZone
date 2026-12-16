@@ -33,6 +33,9 @@ const NEGATION_BEFORE_RE = /(?:ikke|ej|not|no\s+longer)\s*$/i;
 const LEAD_STOP_RE = /[,(]|(?:^|[^\p{L}])(?:se|see|jf|cf)(?![\p{L}])/iu;
 const LIST_GAP_RE = /^\s*(?:,\s*)?(?:(?:og|and|eller|or|samt|&|\+)\s+)?(?:(?:pr|issue)\s+)?$/i;
 const REF_RE =/(?:#|\/(?:pull|issues)\/)(\d{1,7})\b/g;
+// Markdown-link "[PR 9309](https://.../pull/9309)" foldes til URL'en (#9343):
+// linkteksten har ofte intet "#", og URL'en baerer nummeret.
+const MD_LINK_RE = /\[([^\]\n]*)\]\((https?:\/\/[^)\s]+)\)/g;
 
 /**
  * Alle issue-/PR-numre en tekst siger, at den venter paa.
@@ -41,7 +44,7 @@ const REF_RE =/(?:#|\/(?:pull|issues)\/)(\d{1,7})\b/g;
  * @returns {number[]} unikke numre i forekomst-raekkefoelge
  */
 export function waitingTargets(text) {
-  const clean = stripQuotesAndCode(String(text ?? ''));
+  const clean = stripQuotesAndCode(String(text ?? '')).replace(MD_LINK_RE, '$2');
   const found = [];
   for (const m of clean.matchAll(WAIT_RE)) {
     const start = m.index + m[0].length;
@@ -56,7 +59,9 @@ export function waitingTargets(text) {
     let prevEnd = null;
     for (const r of window.matchAll(REF_RE)) {
       const gap = window.slice(prevEnd ?? 0, r.index).replace(/https?:\/\/\S*$/i, '');
-      const ok = prevEnd === null ? !LEAD_STOP_RE.test(gap) : LIST_GAP_RE.test(gap);
+      // "afventer (#9309)": en '(' lige foran foerste nummer stopper ikke (#9343);
+      // "(se også #42)" stopper stadig, fordi "se" staar mellem '(' og nummeret.
+      const ok = prevEnd === null ? !LEAD_STOP_RE.test(gap.replace(/\($/, '')) : LIST_GAP_RE.test(gap);
       if (!ok) break;
       const n = Number(r[1]);
       if (Number.isSafeInteger(n) && n > 0 && !found.includes(n)) found.push(n);

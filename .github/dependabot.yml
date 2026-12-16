@@ -1,4 +1,6 @@
 version: 2
+# Alle fem oekosystemer koerer maanedligt (ejer 14/12, #9289/#9374). Majors
+# ignoreres og oprettes som issues af dependabot-major-issues.yml.
 # Dependabot bumper kun DIREKTE afhaengigheder. Transitive pakker i lockfilerne
 # holdes opdateret af .github/workflows/lockfile-maintenance.yml (ugentligt,
 # samme 7-dages cooldown), og prod-saarbarheder fanges dagligt af
@@ -8,7 +10,7 @@ updates:
   - package-ecosystem: npm
     directory: /backend
     schedule:
-      interval: weekly
+      interval: monthly
     # 7 dages release-cooldown (ejer-beslutning 1/9, #4552) — dæmper supply-chain-
     # risikoen i friske releases, gælder alle update-types (også de ejer-gatede majors).
     cooldown:
@@ -27,6 +29,10 @@ updates:
       # Genbekraeftet 14/12: #6901 er stadig aaben, PGlite latest 0.6.3 = PG19.
       - dependency-name: "@electric-sql/pglite"
         versions: [">=0.6.0"]
+      # Generel major-politik (ejer 14/12, #9289): major-spring ignoreres her og
+      # faar ét issue pr. pakke via dependabot-major-issues.yml (#9374).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     # Express-ignoren er fjernet 2026-09-11 sammen med migrationen til
     # express@5 (#4565) — Dependabot følger nu Express som alt andet.
 
@@ -34,7 +40,7 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     labels:
@@ -52,6 +58,10 @@ updates:
       # Genbekraeftet 14/12: npm har ingen version efter 1.0.3.
       - dependency-name: "@vercel/og"
         versions: [">1.0.1 <1.1.0"]
+      # Generel major-politik (ejer 14/12, #9289): major-spring ignoreres her og
+      # faar ét issue pr. pakke via dependabot-major-issues.yml (#9374).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     # Frontend kører tailwindcss 4 (den gamle semver-major-ignore er fjernet,
     # #6605). vite- og @vitejs/plugin-react-ignores blev fjernet 2026-09-01
     # (#4551). Major-bumps lever som separate, ejer-gatede PRs. Luk aldrig en
@@ -64,7 +74,7 @@ updates:
   - package-ecosystem: npm
     directory: /marketing
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     labels:
@@ -75,6 +85,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Generel major-politik (ejer 14/12, #9289): major-spring ignoreres her og
+      # faar ét issue pr. pakke via dependabot-major-issues.yml (#9374).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     # Ingen tailwind-ignore her: marketing kører Tailwind 4 efter migrationen i
     # #134 (PR #5084's postcss-fejl er løst med @tailwindcss/postcss).
 
@@ -82,7 +97,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     labels:
@@ -93,12 +108,17 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Generel major-politik (ejer 14/12, #9289): major-spring ignoreres her og
+      # faar ét issue pr. pakke via dependabot-major-issues.yml (#9374).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
-  # GitHub Actions — semver er stærk her, grupper alle update-types
+  # GitHub Actions — én gruppe for minor/patch; majors bliver issues
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     labels:
@@ -107,6 +127,10 @@ updates:
     groups:
       gha-all:
         update-types:
-          - major
           - minor
           - patch
+    ignore:
+      # Generel major-politik (ejer 14/12, #9289): major-spring ignoreres her og
+      # faar ét issue pr. pakke via dependabot-major-issues.yml (#9374).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
