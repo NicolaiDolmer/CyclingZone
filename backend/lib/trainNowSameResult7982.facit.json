@@ -1,6 +1,6 @@
 {
- "note": "Frosset facit for #7982 trin 2-5 (samme resultat som foer), udgave til trin 4a. Fingeraftryk, ingen motortal. Genereres kun af dommeren. Regenereret #9339 (9/12): kun rider_condition.injury_race_days_left er aendret (taeller ikke den koerte dag). Bevis: med den gamle formel giver koden praecis de gamle hashes (92/92 groenne); alt andet er bit-identisk.",
- "frozen_from_sha": "76be9a600d2ed5a1b1b647009ca9b18706dfa752",
+ "note": "Frosset facit for #7982 trin 2-5 (samme resultat som foer), udgave til trin 4a. Fingeraftryk, ingen motortal. Genereres kun af dommeren. Regenereret af byggeren i #9430 (#9339): kun rider_condition.injury_race_days_left er aendret (taeller ikke den koerte dag, praecis en ned). Den uafhaengige dommer efterproevede filen 16/12 i #9430. SHA'en er den main-commit, aendringen ligger oven paa.",
+ "frozen_from_sha": "8fe1253909eeabfbcc0185944722f3e80288509b",
  "scenarios": {
   "lille_hold_uden_loeb": {
    "steps": [

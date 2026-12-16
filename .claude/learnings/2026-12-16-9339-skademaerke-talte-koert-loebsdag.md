@@ -12,5 +12,7 @@ Mærket "Skadet: N løbsdage tilbage" viste én dag for meget. En rytter, der va
 ## Forhindret-fremover
 Grænsetest i `backend/lib/dailyTrainingEngine.test.js`: slut-løbsdag 12, 13 og 15 efter kørt løbsdag 12 giver 0, 1 og 3. Den fejler med den gamle formel. `injuryRaceDays.test.js` sammenligner tallet med `isInjuredOnRaceDay` dag for dag.
 
+Motorbeviset `backend/lib/trainingInjuryBadge9339.engine.test.js` kører den ægte motor over tre datoer i PGlite og kræver, at mærket er lig de løbsdage, motoren bagefter lader rytteren hvile.
+
 ## Læring
 Et felt, der hedder "tilbage", skal have skrevet ned, om den aktuelle enhed er kørt eller ej. Test grænsen (sidste dag kørt = 0), ikke kun et tal midt i forløbet, og sammenlign med den regel, spillet faktisk håndhæver.
