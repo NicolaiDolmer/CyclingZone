@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Collapse a rider in All sessions",
+        "body": "On Training, the arrow next to a rider did nothing when you had All sessions selected. It now collapses the rider and opens them again. Riders still start open in that view."
+      },
+      "da": {
+        "title": "Fold en rytter sammen i Alle pas",
+        "body": "På Træning gjorde pilen ud for en rytter ingenting, når du havde valgt Alle pas. Nu folder den rytteren sammen og ud igen. Rytterne er stadig foldet ud fra start i den visning."
+      },
+      "refs": [
+        9195
+      ]
+    }
+  ]
+}
