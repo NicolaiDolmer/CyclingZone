@@ -338,7 +338,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
             <>
               <AmountInput
                 value={bidAmount}
-                onValueChange={v => setBidAmount(v ?? 0)}
+                onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
                 showPreview={false}
                 data-tour={isFirst ? "auctions-bid-input" : undefined}
                 aria-label={t("auctions:bid.inputAria")}
@@ -449,7 +449,7 @@ function ProxyControls({ bidding, t }) {
       <div className="flex items-center gap-2">
         <AmountInput
           value={proxyInput}
-          onValueChange={v => setProxyInput(v ?? 0)}
+          onValueChange={(v, meta) => setProxyInput(v ?? 0, meta)}
           showPreview={false}
           placeholder={t("auctions:bid.proxy.placeholder")}
           aria-label={t("auctions:bid.proxy.inputAria")}
@@ -564,7 +564,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
                 {t("auctions:sheet.newBid", { amount: formatNumber(minBid) })}
                 <AmountInput
                   value={bidAmount}
-                  onValueChange={v => setBidAmount(v ?? 0)}
+                  onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
                   data-testid="auction-sheet-bid-input"
                   wrapperClassName="min-w-0"
                   feedbackClassName="text-2xs text-cz-danger"

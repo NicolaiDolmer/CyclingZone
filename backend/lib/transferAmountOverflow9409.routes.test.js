@@ -21,6 +21,8 @@ const USER = { id: "00000000-0000-0000-0000-0000000000aa" };
 
 const writes = []; // hver skrivning, der naaede "databasen"
 const reads = [];
+// Raekker, "databasen" svarer med ved laesning, pr. tabel. Tom = ingen raekker.
+const tableRows = new Map();
 
 function hasOverflow(value) {
   if (typeof value === "number") return Math.abs(value) > INT4_MAX;
@@ -41,6 +43,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" || req.method === "HEAD") {
     reads.push(url.pathname);
     const wantsObject = String(req.headers.accept ?? "").includes("vnd.pgrst.object");
+    const rows = tableRows.get(url.pathname.split("/").pop());
+    if (rows) return send(200, wantsObject ? rows[0] : rows);
     return wantsObject
       ? send(406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" })
       : send(200, []);
@@ -70,6 +74,7 @@ after(async () => {
 beforeEach(() => {
   writes.length = 0;
   reads.length = 0;
+  tableRows.clear();
 });
 
 function routeHandler(method, path) {
@@ -209,4 +214,41 @@ test("finanslaan: optag og afdrag over graensen afvises", async () => {
   assertTooLarge(await call("post", "/finance/loans", { body: { loan_type: "short", amount: SENTRY_AMOUNT } }), "optag laan");
   writes.length = 0;
   assertTooLarge(await call("post", "/finance/loans/:id/repay", { params: { id: OFFER }, body: { amount: SENTRY_AMOUNT } }), "afdrag");
+});
+
+// ── Ruter, der foerst naar beloebstjekket, naar raekken findes ─────────────────
+
+const LISTING = "00000000-0000-0000-0000-0000000000a1";
+
+test("PATCH /transfers/:id (ret listepris) med 5000000000 giver 400 amount_too_large", async () => {
+  tableRows.set("transfer_listings", [{ id: LISTING, seller_team_id: TEAM.id, status: "open" }]);
+  assertTooLarge(await call("patch", "/transfers/:id", { params: { id: LISTING }, body: { asking_price: SENTRY_AMOUNT } }), "ret listepris");
+  writes.length = 0;
+  assertTooLarge(await call("patch", "/transfers/:id", { params: { id: LISTING }, body: { asking_price: String(SENTRY_AMOUNT) } }), "ret listepris tekst");
+});
+
+test("PATCH /transfers/:id med gyldig pris naar frem til skrivningen", async () => {
+  tableRows.set("transfer_listings", [{ id: LISTING, seller_team_id: TEAM.id, status: "open" }]);
+  await call("patch", "/transfers/:id", { params: { id: LISTING }, body: { asking_price: 250000 } });
+  assert.deepEqual(writes.map((w) => w.body), [{ asking_price: 250000 }]);
+});
+
+test("PATCH /transfers/bulk-price med 5000000000 afviser kun den raekke og skriver intet for den", async () => {
+  const OTHER = "00000000-0000-0000-0000-0000000000a2";
+  tableRows.set("transfer_listings", [
+    { id: LISTING, seller_team_id: TEAM.id, status: "open" },
+    { id: OTHER, seller_team_id: TEAM.id, status: "open" },
+  ]);
+  const res = await call("patch", "/transfers/bulk-price", {
+    body: { updates: [{ id: LISTING, asking_price: SENTRY_AMOUNT }, { id: OTHER, asking_price: 250000 }] },
+  });
+  assert.equal(res.code, 200);
+  assert.deepEqual(res.body.failed, [{ id: LISTING, errorCode: "amount_too_large", errorParams: { max: MAX_MONEY_AMOUNT } }]);
+  assert.deepEqual(writes.map((w) => w.body), [{ asking_price: 250000 }], "kun den gyldige pris maa skrives");
+});
+
+test("POST /auctions med startpris 5000000000 giver 400 amount_too_large", async () => {
+  assertTooLarge(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: SENTRY_AMOUNT } }), "startpris");
+  writes.length = 0;
+  assertTooLarge(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: String(SENTRY_AMOUNT) } }), "startpris tekst");
 });

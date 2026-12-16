@@ -154,6 +154,9 @@ function SwapOfferButton({ rider, myTeamId }) {
     loadMyRiders();
     setShow(!show);
   }
+  // #9409: feltet tegnes forfra, hver gang panelet åbnes, og viser da det gemte
+  // (gyldige) beløb. Flaget skal følge med, ellers er Send spærret uden grund.
+  useEffect(() => { setCashValid(true); }, [show]);
 
   async function sendSwap() {
     if (!offeredId || !cashValid) return; // #9409: aldrig 0 kontant i stedet for et ugyldigt beløb
@@ -719,7 +722,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <AmountInput
               value={bidAmount}
-              onValueChange={v => setBidAmount(v ?? 0)}
+              onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
               aria-label={t("auctionPanel.bidInputAria")}
               wrapperClassName="min-w-0"
               className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base focus:outline-hidden focus:border-cz-accent"
@@ -783,7 +786,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
                 <div className="flex items-start gap-2">
                   <AmountInput
                     value={proxyInput}
-                    onValueChange={v => setProxyInput(v ?? 0)}
+                    onValueChange={(v, meta) => setProxyInput(v ?? 0, meta)}
                     placeholder={t("auctionPanel.proxy.inputPlaceholder")}
                     aria-label={t("auctionPanel.proxy.inputAria")}
                     wrapperClassName="min-w-0 w-32"

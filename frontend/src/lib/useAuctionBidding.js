@@ -55,12 +55,28 @@ export function useAuctionBidding({
   // #4004: kort note i bud-bekræftelsen når auktionen slutter EFTER søndagens
   // værdi-refresh — ren visning, blokerer intet (bud er bindende uanset).
   const settlesAfterValueUpdate = auctionSettlesAfterValueUpdate(auction.calculated_end);
-  const [bidAmount, setBidAmount] = useState(minBid);
+  const [bidAmount, setBidAmountValue] = useState(minBid);
+  // #9409: et ugyldigt felt (bogstaver, eller et beløb over grænsen) gemmes som
+  // 0. På en egen auktion med startpris 0 og ingen bud er minimum også 0, så
+  // knappen var åben, mens feltet viste ét tal og kaldet sendte et andet.
+  // Felterne melder derfor, om teksten er ugyldig, og så er knappen spærret.
+  const [bidTextInvalid, setBidTextInvalid] = useState(false);
+  const [proxyTextInvalid, setProxyTextInvalid] = useState(false);
+  /** @param {number} value @param {{ isValid: boolean }} [meta] feltets melding; udeladt = sat af koden */
+  function setBidAmount(value, meta) {
+    setBidAmountValue(value);
+    setBidTextInvalid(meta ? !meta.isValid : false);
+  }
   const [bidStatus, setBidStatus] = useState(null);
   const [errorText, setErrorText] = useState("");
   const [warningText, setWarningText] = useState("");
   const [proxyExpanded, setProxyExpanded] = useState(false);
-  const [proxyInput, setProxyInput] = useState(0);
+  const [proxyInput, setProxyInputValue] = useState(0);
+  /** @param {number} value @param {{ isValid: boolean }} [meta] */
+  function setProxyInput(value, meta) {
+    setProxyInputValue(value);
+    setProxyTextInvalid(meta ? !meta.isValid : false);
+  }
   const [proxyStatus, setProxyStatus] = useState(null);
   const [proxyErrorText, setProxyErrorText] = useState("");
 
@@ -103,14 +119,18 @@ export function useAuctionBidding({
   const minBidText = formatNumber(minBid);
   const bidBlockedReason = timeExpired
     ? t("auctions:bid.blockedExpired")
-    : bidAmount < minBid
-      ? t("auctions:bid.blockedBelowMin", { amount: minBidText })
-      : null;
+    : bidTextInvalid
+      ? t("common:amountInput.invalid")
+      : bidAmount < minBid
+        ? t("auctions:bid.blockedBelowMin", { amount: minBidText })
+        : null;
   const proxyBlockedReason = timeExpired
     ? t("auctions:bid.proxy.blockedExpired")
-    : proxyInput < minBid
-      ? t("auctions:bid.proxy.blockedBelowMin", { amount: minBidText })
-      : null;
+    : proxyTextInvalid
+      ? t("common:amountInput.invalid")
+      : proxyInput < minBid
+        ? t("auctions:bid.proxy.blockedBelowMin", { amount: minBidText })
+        : null;
 
   const bidBlock = useBlockedAction(bidBlockedReason);
   const proxyBlock = useBlockedAction(proxyBlockedReason);

@@ -25,7 +25,7 @@ import { resolveApiError } from "../lib/apiError";
 import { invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
 import { sortRows } from "../lib/useTableSort.js";
 import { previewBulkPriceAdjust } from "../lib/bulkPriceAdjust.js";
-import { parseAmountInput, parseAdjustmentValue } from "../lib/amountInput.js";
+import { MAX_AMOUNT, parseAmountInput, parseAdjustmentValue } from "../lib/amountInput.js";
 import { cycleSortState } from "../lib/riderSort.js";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
@@ -620,6 +620,9 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
   const [counterCashValid, setCounterCashValid] = useState(true);
   const [mode, setMode] = useState(null);
   const [loading, setLoading] = useState(false);
+  // Feltet tegnes forfra, hver gang modbud-panelet åbnes, og viser da det gemte
+  // (gyldige) beløb. Flaget skal følge med, ellers er Send spærret uden grund.
+  useEffect(() => { setCounterCashValid(true); }, [mode]);
 
   const isProposing     = swap.proposing?.id === myTeamId;
   const isReceiving     = swap.receiving?.id === myTeamId;
@@ -1172,7 +1175,11 @@ function BulkPriceEditor({ selectedListings, onApply, onClear, busy }) {
               ${showInvalid ? "border-cz-danger focus:border-cz-danger" : "border-cz-border focus:border-cz-accent"}`}
           />
           {showInvalid && (
-            <p className="text-2xs text-cz-danger mt-1">{t("common:amountInput.invalid")}</p>
+            <p className="text-2xs text-cz-danger mt-1" data-testid="bulk-price-error">
+              {parsedValue.reason === "too_large"
+                ? t("common:amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
+                : t("common:amountInput.invalid")}
+            </p>
           )}
           {!showInvalid && hasValue && mode !== "percent" && (
             <p className="text-2xs text-cz-3 mt-1 tabular-nums">

@@ -7795,6 +7795,9 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
 
   const { rider_id, starting_price, min_increment = 1, flash_auction = false, ends_at = null } = req.body;
   if (!rider_id) return res.status(400).json({ error: "rider_id required" });
+  // #9409: auctions.current_price er integer. En startpris over graensen afvises
+  // foer nogen opslag, saa svaret er det samme, uanset hvem der ejer rytteren.
+  if (isMoneyAmountTooLarge(Number(starting_price))) return res.status(400).json(amountTooLargeBody());
 
   // #2884: sælgeren kan vælge et konkret sluttidspunkt i stedet for at arve den
   // globale varighed. Flash-auktioner har deres egen faste længde (30 min), så

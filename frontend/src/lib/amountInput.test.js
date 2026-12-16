@@ -193,3 +193,29 @@ test("byttehandel: send-knapperne er spærret, mens kontantfeltet er ugyldigt (#
   assert.match(riderStats, /onClick=\{sendSwap\} disabled=\{loading \|\| !offeredId \|\| !cashValid\}/);
   assert.match(riderStats, /if \(!offeredId \|\| !cashValid\) return;/);
 });
+
+// #9409 (gennemgang af d48f4e24): tre steder, hvor feltet og det sendte beløb
+// kunne være uenige, eller hvor grænsen ikke blev vist.
+test("byttepaneler nulstiller gyldigheds-flaget, når panelet åbnes eller lukkes (#9409)", () => {
+  assert.match(source("../pages/TransfersPage.jsx"), /useEffect\(\(\) => \{ setCounterCashValid\(true\); \}, \[mode\]\);/);
+  assert.match(source("../pages/RiderStatsPage.jsx"), /useEffect\(\(\) => \{ setCashValid\(true\); \}, \[show\]\);/);
+});
+
+test("masseprisretning viser grænsen ved et for stort beløb (#9409)", () => {
+  assert.deepEqual(parseAdjustmentValue("5000000000", "set"), { valid: false, value: null, reason: "too_large" });
+  assert.deepEqual(parseAdjustmentValue("5000000000", "amount"), { valid: false, value: null, reason: "too_large" });
+  assert.match(source("../pages/TransfersPage.jsx"), /parsedValue\.reason === "too_large"\s+\? t\("common:amountInput\.tooLarge", \{ max: formatNumber\(MAX_AMOUNT\) \}\)/);
+});
+
+test("bud og autobud er spærret, mens feltets tekst er ugyldig (#9409)", () => {
+  const hook = source("./useAuctionBidding.js");
+  assert.match(hook, /: bidTextInvalid\s+\? t\("common:amountInput\.invalid"\)/);
+  assert.match(hook, /: proxyTextInvalid\s+\? t\("common:amountInput\.invalid"\)/);
+  assert.match(hook, /setBidTextInvalid\(meta \? !meta\.isValid : false\);/);
+  assert.match(hook, /setProxyTextInvalid\(meta \? !meta\.isValid : false\);/);
+  // Alle fem felter sender feltets melding med, ellers kan flaget aldrig sættes.
+  const calls = source("../pages/AuctionsPage.jsx") + source("../pages/RiderStatsPage.jsx");
+  assert.equal((calls.match(/onValueChange=\{\(v, meta\) => setBidAmount\(v \?\? 0, meta\)\}/g) ?? []).length, 3);
+  assert.equal((calls.match(/onValueChange=\{\(v, meta\) => setProxyInput\(v \?\? 0, meta\)\}/g) ?? []).length, 2);
+  assert.doesNotMatch(calls, /onValueChange=\{v => set(BidAmount|ProxyInput)\(/);
+});
