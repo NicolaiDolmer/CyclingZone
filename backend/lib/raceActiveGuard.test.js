@@ -155,6 +155,8 @@ test("detect: tom in-flight-liste → tomt resultat uden entry-opslag", async ()
 
 // ── Genforsøg + læselig fejl (Sentry CYCLINGZONE-C0, 16/12) ────────────────────
 // race_entries svarer med en kø af svar pr. kald, så et tabt kald kan efterfølges af et godt.
+// Fast ur (AGENTS regel 16): testene må ikke læse væguret gennem funktionens standard-now.
+const FIXED_NOW = new Date("2026-12-16T12:05:00.000Z");
 function makeFlakySupabase({ inFlight, responses }) {
   const calls = { entries: 0 };
   return {
@@ -184,7 +186,7 @@ test("detect: ét tabt kald prøves igen og giver ingen fejl", async () => {
     inFlight: ONE_RACE,
     responses: [EMPTY_HEAD_ERROR, { count: 138, data: null, error: null, status: 200 }],
   });
-  const { affected } = await detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 });
+  const { affected } = await detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0, now: FIXED_NOW });
   assert.deepEqual(affected, []);
   assert.equal(supabase.calls.entries, 2);
 });
@@ -192,7 +194,7 @@ test("detect: ét tabt kald prøves igen og giver ingen fejl", async () => {
 test("detect: to fejl i træk kaster med HTTP-status i beskeden, også når beskeden er tom", async () => {
   const supabase = makeFlakySupabase({ inFlight: ONE_RACE, responses: [EMPTY_HEAD_ERROR] });
   await assert.rejects(
-    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 }),
+    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0, now: FIXED_NOW }),
     (err) => {
       assert.match(err.message, /race_entries count \(r1\) failed after 2 attempts/);
       assert.match(err.message, /status=503 Service Unavailable/);
@@ -209,7 +211,7 @@ test("detect: netværksfejl (status 0) står i beskeden", async () => {
     responses: [{ count: null, data: null, error: { message: "TypeError: fetch failed", code: "" }, status: 0, statusText: "" }],
   });
   await assert.rejects(
-    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 }),
+    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0, now: FIXED_NOW }),
     /status=0 TypeError: fetch failed/
   );
 });
@@ -220,7 +222,7 @@ test("detect: et svar uden antal er en fejl, aldrig en alarm om tabt startfelt",
     responses: [{ count: null, data: null, error: null, status: 200, statusText: "OK" }],
   });
   await assert.rejects(
-    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0 }),
+    () => detectInFlightRacesWithoutEntries({ supabase, retryDelayMs: 0, now: FIXED_NOW }),
     /status=200 OK intet antal i svaret/
   );
 });
