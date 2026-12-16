@@ -7,9 +7,12 @@ import { formatNumber } from "../lib/intl";
 import { DataProvider } from "../data/DataProvider.tsx";
 import { useGlobalRankData } from "../data/useGlobalRankData.ts";
 import {
-  Card, EmptyState, ErrorState, Input, Select, Button, DataTable, SkeletonLines, PodiumIcon, ArrowUpIcon, ArrowDownIcon,
+  Card, EmptyState, ErrorState, Input, Select, Button, SkeletonLines, PodiumIcon, ArrowUpIcon, ArrowDownIcon,
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
+// #9329: tabelstandarden (TASTE P25). Kontakten tanstack_table_9074 vælger motoren.
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { divColor } from "../lib/divisionColors.js";
 
@@ -22,6 +25,11 @@ const DIV_ALL = "all";
 
 // #2206-mønster: pagineret visning frem for at rendere hele ranglisten i ét skud.
 const PAGE_SIZE = 50;
+
+// Navnecellens linje. Klasserne står ordret (ingen skabelon-streng), ellers
+// finder Tailwinds scanner dem ikke. Standardrækken (#9329) er én linje på 18 px.
+const NAME_CELL = "flex flex-wrap items-center gap-2";
+const NAME_CELL_STANDARD = "flex h-[18px] items-center gap-2 whitespace-nowrap";
 
 function MovementBadge({ movement, t }) {
   if (movement == null) {
@@ -79,6 +87,12 @@ function GlobalRankBody() {
   const navigate = useNavigate();
   const { t } = useTranslation("globalRank");
   const { teams, climbers, bestNewManagers, myTeamId, loading, error, reload } = useGlobalRankData();
+  // #9329: med kontakten tændt tegner den fælles TanStack-tabel ranglisten. På
+  // computer følger rækkerne tabelstandarden (tæt række, én linje pr. række).
+  // Telefonen er D-047 som i dag, og slukket kontakt er uændret.
+  const isMobile = useIsMobileViewport();
+  const tableEngine = useTanstackTableEngine();
+  const standardRows = tableEngine.on && !isMobile;
   const [divFilter, setDivFilter] = useState(/** @type {number | typeof DIV_ALL} */ (DIV_ALL));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -97,7 +111,8 @@ function GlobalRankBody() {
   // #3104 etape C: siden er fane-indhold i Ranglister-hubben nu (RankingsHubPage
   // ejer PageHeader + faner), så egen PageHeader og yder-container udgik — samme
   // regel som RacePointsPage under #3102 etape 2. States renderer kun kropszonen.
-  if (loading) return (
+  // #9329: rækkerne tegnes først, når motoren er valgt (motoren skifter aldrig under en synlig tabel).
+  if (loading || !tableEngine.ready) return (
     <div className={`${WRAP} p-5`}>
       <SkeletonLines lines={6} />
     </div>
@@ -123,7 +138,7 @@ function GlobalRankBody() {
       render: (row) => {
         const isMe = row.team_id === myTeamId;
         return (
-          <span className="flex flex-wrap items-center gap-2">
+          <span className={standardRows ? NAME_CELL_STANDARD : NAME_CELL}>
             <span className={`font-mono font-bold text-sm ${row.global_rank === 1 ? "text-cz-accent-t" : row.global_rank <= 3 ? "text-cz-2" : "text-cz-3"}`}>
               #{row.global_rank}
             </span>
@@ -149,7 +164,8 @@ function GlobalRankBody() {
       header: t("thDivision"),
       fold: true,
       foldValue: (row) => t("division", { n: row.division }),
-      render: (row) => <span className="text-xs font-medium" style={{ color: divColor(row.division) }}>{t("division", { n: row.division })}</span>,
+      // Standardrækken er én linje: "Division 1" brydes ikke, tabellen ruller i stedet til siden.
+      render: (row) => <span className={standardRows ? "whitespace-nowrap text-xs font-medium" : "text-xs font-medium"} style={{ color: divColor(row.division) }}>{t("division", { n: row.division })}</span>,
     },
     {
       key: "score",
@@ -194,7 +210,9 @@ function GlobalRankBody() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4">
-        <div>
+        {/* #9329: standardrækken brydes ikke. Kolonnen må derfor blive smallere end
+            tabellen, så tabellen ruller til siden i sin ramme i stedet for at skubbe sidepanelet ud. */}
+        <div className={standardRows ? "min-w-0" : undefined}>
           {/* Filter-bar (T2-recept): division-select + search Input. */}
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <Select
@@ -221,7 +239,10 @@ function GlobalRankBody() {
             />
           ) : (
             <>
-              <DataTable data-sort-exempt="rangliste: placeringen er selve indholdet"
+              <EngineDataTable data-sort-exempt="rangliste: placeringen er selve indholdet"
+                engine={tableEngine}
+                dense={standardRows}
+                virtualize={false}
                 label={t("title")}
                 columns={columns}
                 rows={pageRows}
