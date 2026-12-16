@@ -149,14 +149,18 @@ test("tab data is fetched on tab open, once per rider (#5089)", async ({ page })
 
 // #9056: holdets træningshistorik (ca. 5 MB JSON for et gennemsnitshold, målt i prod
 // 16/12) blev hentet ved hver åbning af en rytterprofil, også når ingen fane viste den.
+function isTrainingHistoryRequest(request) {
+  const url = new URL(request.url());
+  const isRpc = url.pathname.endsWith("/rest/v1/rpc/training_history_runs");
+  const isTable = url.pathname.endsWith("/rest/v1/training_day_runs") &&
+    (url.searchParams.get("select") ?? "").startsWith("id,season_id,squad,");
+  return isRpc || isTable;
+}
+
 function countTrainingHistoryCalls(page) {
   const calls = [];
   page.on("request", (request) => {
-    const url = new URL(request.url());
-    const isRpc = url.pathname.endsWith("/rest/v1/rpc/training_history_runs");
-    const isTable = url.pathname.endsWith("/rest/v1/training_day_runs") &&
-      (url.searchParams.get("select") ?? "").startsWith("id,season_id,squad,");
-    if (isRpc || isTable) calls.push(url.pathname);
+    if (isTrainingHistoryRequest(request)) calls.push(new URL(request.url()).pathname);
   });
   return calls;
 }
@@ -173,9 +177,27 @@ test("training history is fetched when a tab that shows it opens, once (#9056)",
   await page.getByRole("tab", { name: /^(Træning|Training)$/ }).click();
   await expect.poll(() => calls.length).toBe(1);
 
-  // Frem og tilbage mellem fanerne maa ikke hente forfra.
+  // Frem og tilbage mellem fanerne maa ikke hente forfra. networkidle er ikke nok
+  // som vent her: siden ER allerede i ro, saa den vender tilbage, foer effekten har
+  // sendt et nyt kald (derfor fangede denne proeve ikke genhentningen 16/12).
+  // Vent derfor paa selve kaldet, og kraev at det aldrig kommer.
+  const trainingTab = page.getByRole("tab", { name: /^(Træning|Training)$/ });
   await page.getByRole("tab", { name: /Overblik|Overview/ }).click();
-  await page.getByRole("tab", { name: /^(Træning|Training)$/ }).click();
-  await page.waitForLoadState("networkidle");
+  await expect(trainingTab).toHaveAttribute("aria-selected", "false");
+  const refetch = page.waitForRequest(isTrainingHistoryRequest, { timeout: 2000 }).then(() => true, () => false);
+  await trainingTab.click();
+  await expect(trainingTab).toHaveAttribute("aria-selected", "true");
+  expect(await refetch).toBe(false);
+  expect(calls.length).toBe(1);
+
+  // Skift til en anden rytter i klienten: historikken er holdets, ikke rytterens,
+  // saa den bliver staaende og hentes ikke igen.
+  const afterSwitch = page.waitForRequest(isTrainingHistoryRequest, { timeout: 2000 }).then(() => true, () => false);
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/riders/rider-2");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL(/\/riders\/rider-2/);
+  expect(await afterSwitch).toBe(false);
   expect(calls.length).toBe(1);
 });

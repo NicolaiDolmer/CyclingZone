@@ -9,7 +9,7 @@
 // mutationer. Bruges af TrainingPage (historik-liste) + rytterprofilen
 // (per-rytter-udsnit via riderHistoryFromRuns).
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabase";
 import { getAuthedUser } from "./getAuthedUser.js";
 import { copenhagenDayKey } from "./raceCentre.js";
@@ -54,6 +54,8 @@ function receiptState(activeStart, seasonRuns) {
 // rytterprofilen hentede det ved hver åbning, også når ingen fane brugte det.
 // Mens `enabled` er false, står `loading` på true: der er intet svar endnu, og
 // et tomt svar må aldrig ligne "ingen træning".
+// Første aktivering bliver hængende: går `enabled` fra true til false og tilbage
+// (fane væk og tilbage), hentes der ikke igen. `refresh` henter altid på ny.
 /** @param {{ enabled?: boolean }} [options] */
 export function useTrainingHistory({ enabled = true } = {}) {
   const [runs, setRuns] = useState([]);     // [{ tick_date, executed_by, bonus_applied, report }] — seneste 30 dage
@@ -148,7 +150,12 @@ export function useTrainingHistory({ enabled = true } = {}) {
     }
   }, []);
 
-  useEffect(() => { if (enabled) refresh(); }, [enabled, refresh]);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!enabled || started.current) return;
+    started.current = true;
+    refresh();
+  }, [enabled, refresh]);
 
   // The only history renderer has required date receipts since #6030. Keep raw
   // data under its explicit fields, never as a temporary default UI shape.

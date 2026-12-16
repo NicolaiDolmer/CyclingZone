@@ -106,7 +106,10 @@ test("#6490 b1: kontakten vælger læsevej; slukket er den gamle SELECT med samm
 // også på faner der ikke viser den. Strukturtests (ingen DOM-renderer, se toppen).
 test("#9056 hooken henter kun når enabled er sand, og er som standard tændt", () => {
   assert.match(source, /export function useTrainingHistory\(\{ enabled = true \} = \{\}\)/);
-  assert.match(source, /useEffect\(\(\) => \{ if \(enabled\) refresh\(\); \}, \[enabled, refresh\]\);/);
+  // Første aktivering bliver hængende: effekten henter højst én gang pr. mount,
+  // også når enabled skifter frem og tilbage (fane væk og tilbage).
+  assert.match(source, /const started = useRef\(false\);/);
+  assert.match(source, /if \(!enabled \|\| started\.current\) return;\s+started\.current = true;\s+refresh\(\);\s+\}, \[enabled, refresh\]\);/);
   // loading starter som true, så en ventende hook aldrig ligner et tomt svar.
   assert.match(source, /const \[loading, setLoading\] = useState\(true\);/);
 });
