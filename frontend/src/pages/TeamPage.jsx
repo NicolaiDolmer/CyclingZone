@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef, useCallback } from "react";
-import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.js";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import RiderLink from "../components/RiderLink";

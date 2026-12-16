@@ -262,7 +262,10 @@ test("POST /auctions: min_increment over graensen eller ugyldig afvises foer nog
   }
   for (const value of [0, -1, 1.5, "abc", null]) {
     writes.length = 0;
-    assertInvalid(await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: 1000, min_increment: value } }), "invalid_min_increment", `min_increment ${JSON.stringify(value)}`);
+    const res = await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: 1000, min_increment: value } });
+    assert.equal(res.code, 400, `min_increment ${JSON.stringify(value)}`);
+    assert.equal(res.body.error, "min_increment must be a whole number above 0");
+    assert.deepEqual(writes, [], "ingen skrivning maa naa databasen");
   }
 });
 
@@ -273,7 +276,7 @@ test("POST /auctions: startpris med decimaler afvises; uden min_increment gaelde
   }
   // Et helt tal uden min_increment slipper forbi beloebstjekkene (og stopper foerst ved rytteropslaget).
   const ok = await call("post", "/auctions", { body: { rider_id: RIDER, starting_price: 1000 } });
-  assert.notEqual(ok.body?.errorCode, "invalid_min_increment");
+  assert.notEqual(ok.body?.error, "min_increment must be a whole number above 0");
   assert.notEqual(ok.body?.errorCode, "invalid_start_price");
   assert.notEqual(ok.body?.errorCode, "amount_too_large");
 });

@@ -36,7 +36,7 @@ import {
   ArrowUpIcon, ArrowDownIcon, BikeIcon, ChevronRightIcon, SkeletonLines, CheckIcon, XIcon,
 } from "../components/ui";
 import { useBlockedAction, blockedByField } from "../lib/useBlockedAction.js";
-import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.js";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";

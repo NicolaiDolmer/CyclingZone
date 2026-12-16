@@ -7804,7 +7804,8 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
   }
   // auctions.min_increment er ogsaa integer. Spillets egne sider sender den ikke (standard 1).
   const minIncrement = readMoneyAmount(rawMinIncrement, {
-    invalidBody: { error: "The minimum increment must be a whole number above 0", errorCode: "invalid_min_increment" },
+    // Ingen errorCode: feltet kan ikke sendes fra spillet, saa der er ingen spillertekst at oversaette.
+    invalidBody: { error: "min_increment must be a whole number above 0" },
   });
   if (minIncrement.issue) return res.status(minIncrement.issue.status).json(minIncrement.issue.body);
   const min_increment = minIncrement.value;

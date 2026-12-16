@@ -1,7 +1,7 @@
 import { retirementBannerSeason } from "../lib/retirementNotice.ts";
 import ReservedBody from "../components/ui/ReservedBody.tsx";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.js";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi

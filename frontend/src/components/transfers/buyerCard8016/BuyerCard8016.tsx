@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AmountInput from "../../ui/AmountInput.jsx";
-import { useAmountFieldMessage } from "../../../lib/useAmountFieldMessage.js";
+import { useAmountFieldMessage } from "../../../lib/useAmountFieldMessage.ts";
 import Button from "../../ui/Button.jsx";
 import { Segmented } from "../../ui/Segmented.jsx";
 import { AlertTriangleIcon } from "../../ui/icons/index.jsx";

@@ -18,7 +18,7 @@ export function useAmountFieldMessage() {
   const feedbackId = useId();
   const [invalid, setInvalid] = useState(false);
   /** Feltets melding ved hver indtastning. */
-  const track = useCallback((/** @type {{ isValid: boolean } | undefined} */ meta) => {
+  const track = useCallback((meta?: { isValid: boolean }) => {
     setInvalid(Boolean(meta) && !meta?.isValid);
   }, []);
   /** Feltet er væk (og dets tekst med): intet er ugyldigt længere. */
