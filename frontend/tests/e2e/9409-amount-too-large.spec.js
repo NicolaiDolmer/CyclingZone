@@ -1,0 +1,212 @@
+// #9409 (Sentry CYCLINGZONE-BZ): et beløb over 2.000.000.000 CZ$ gav en 500 fra
+// serveren. Feltet viser nu grænsen, og intet sendes, før beløbet er gyldigt.
+// Beviser i browseren, for modbud, nyt bud, bytte-modbud og nyt bytte:
+//   1. 5000000000 bliver stående i feltet, fejlen vises, Send er spærret, og der
+//      går intet kald afsted.
+//   2. Et bytte sendes aldrig med 0 kontant i stedet for et ugyldigt beløb. Tomt
+//      felt betyder stadig 0, og et negativt gyldigt beløb kan sendes.
+//   3. Rettes beløbet til et gyldigt tal, forsvinder fejlen, og det rigtige tal
+//      sendes.
+// CZ_9409_BEFORE=1 bruges kun til før-billedet (bygget uden rettelsen).
+import { test, expect } from "./e2e-base.js";
+import { corsHeaders, installNetworkMocks, json, login, stabilizePage, TEST_TEAM, RIVAL_TEAM, evidenceShotPath } from "./fixtures.js";
+import { parseTable, restObject } from "../../src/preview/mockHandlers.js";
+
+const BEFORE = process.env.CZ_9409_BEFORE === "1";
+const SHOT = BEFORE ? "before" : "after";
+const TOO_LARGE = "5000000000";
+const TOO_LARGE_TEXT = /Beløbet er for stort\. Det højeste er 2\.000\.000\.000 CZ\$/;
+
+const rider = (id, firstname, lastname) => ({
+  id, firstname, lastname, nationality_code: "dk", birthdate: "1999-04-12",
+  base_value: 900000, market_value: 900000, salary: 70000,
+  contract_length: 2, contract_end_season: 4, primary_type: "climber", secondary_type: null,
+});
+const ME = { id: TEST_TEAM.id, name: TEST_TEAM.name };
+const RIVAL = { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name };
+const STAMP = { created_at: "2026-12-10T08:00:00.000Z", updated_at: "2026-12-10T08:00:00.000Z" };
+
+const RECEIVED_OFFER = {
+  id: "offer-9409-received", rider: rider("rider-9409-a", "Villads", "Kragh"),
+  buyer: RIVAL, seller: ME, offer_amount: 300000, counter_amount: null,
+  status: "pending", round: 1, message: null, ...STAMP,
+};
+const SENT_OFFER = {
+  id: "offer-9409-sent", rider: rider("rider-9409-b", "Storm", "Bækgaard"),
+  buyer: ME, seller: RIVAL, offer_amount: 300000, counter_amount: 450000,
+  status: "countered", round: 2, message: null, ...STAMP,
+};
+const RECEIVED_SWAP = {
+  id: "swap-9409-received", proposing: RIVAL, receiving: ME,
+  offered: rider("rider-9409-c", "Alfred", "Nyholm"), requested: rider("rider-9409-d", "Elias", "Thorup"),
+  cash_adjustment: 100000, counter_cash: null, status: "pending", message: null, ...STAMP,
+};
+const SENT_SWAP = {
+  id: "swap-9409-sent", proposing: ME, receiving: RIVAL,
+  offered: rider("rider-9409-e", "Anton", "Ravn"), requested: rider("rider-9409-f", "Malthe", "Skov"),
+  cash_adjustment: 100000, counter_cash: 250000, status: "countered", message: null, ...STAMP,
+};
+
+const groups = (sent, received) => ({ sent, received, archivedSent: [], archivedReceived: [] });
+
+/** Mocker tilbud og bytter, og samler alle skrivende kald. */
+async function installMarketMocks(page) {
+  const writes = [];
+  const record = (route) => {
+    const request = route.request();
+    writes.push({ method: request.method(), path: new URL(request.url()).pathname, body: request.postDataJSON() });
+    return json(route, { success: true });
+  };
+  const preflight = (route) => route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+
+  await page.route("**/api/transfers/my-offers**", (route) => json(route, groups([SENT_OFFER], [RECEIVED_OFFER])));
+  await page.route("**/api/transfers/swaps", (route) => {
+    const method = route.request().method();
+    if (method === "OPTIONS") return preflight(route);
+    if (method === "POST") return record(route);
+    return json(route, groups([SENT_SWAP], [RECEIVED_SWAP]));
+  });
+  for (const pattern of ["**/api/transfers/offers/*", "**/api/transfers/swaps/*"]) {
+    await page.route(pattern, (route) => (route.request().method() === "OPTIONS" ? preflight(route) : record(route)));
+  }
+  return writes;
+}
+
+/** Skriv et ugyldigt beløb og kræv: teksten står, fejlen vises, Send er spærret, intet kald. */
+async function expectBlocked(input, send, writes) {
+  await input.fill(TOO_LARGE);
+  if (BEFORE) return;
+  await expect(input).toHaveValue(TOO_LARGE);
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input.locator("xpath=following-sibling::p").filter({ hasText: TOO_LARGE_TEXT })).toBeVisible();
+  await expect(send).toBeDisabled();
+  // Klik i selve knappen (ikke et tvunget museklik: på telefon rammer det
+  // bundmenuen, når knappen ligger under den).
+  await send.evaluate((button) => button.click());
+  expect(writes).toHaveLength(0);
+}
+
+/** Ret til et gyldigt beløb og kræv, at netop det tal sendes. */
+async function expectSends(input, send, writes, amount, match) {
+  await input.fill(String(amount));
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].body).toMatchObject(match);
+  writes.length = 0;
+}
+
+/** Det inderste kort, der både rummer rytterens navn og kortets åbne-knap. */
+function cardFor(page, riderName, openLabel) {
+  return page.locator("div", { hasText: riderName })
+    .filter({ has: page.getByRole("button", { name: openLabel, exact: true }) })
+    .last();
+}
+
+/** Telefonbillede med beløbsfeltet midt på skærmen, så bundmenuen ikke dækker det. */
+async function shot(input, name, testInfo) {
+  if (testInfo.project.name !== "mobile-chromium") return;
+  await input.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await input.page().screenshot({ path: evidenceShotPath(`pr-screens/9409/raw/${name}-${SHOT}.png`) });
+}
+
+test.beforeEach(async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+});
+
+test("modbud og nyt bud: for stort beløb bliver stående, sendes ikke, og et rettet beløb sendes", async ({ page }, testInfo) => {
+  const writes = await installMarketMocks(page);
+  await login(page);
+
+  // Modbud på et modtaget tilbud.
+  await page.goto("/transfers?tab=received");
+  const received = cardFor(page, "Villads Kragh", "Modbud");
+  await received.getByRole("button", { name: "Modbud", exact: true }).click();
+  const counterInput = received.locator(`#counter-${RECEIVED_OFFER.id}`);
+  const counterSend = received.getByRole("button", { name: "Send", exact: true });
+  await expectBlocked(counterInput, counterSend, writes);
+  await shot(counterInput, "modbud", testInfo);
+  if (BEFORE) return;
+  await expectSends(counterInput, counterSend, writes, 350000, { action: "counter", counter_amount: 350000 });
+
+  // Nyt bud på et sendt tilbud, hvor sælger har givet modbud.
+  await page.goto("/transfers?tab=sent");
+  const sent = cardFor(page, "Storm Bækgaard", "Nyt bud");
+  await sent.getByRole("button", { name: "Nyt bud", exact: true }).click();
+  const newInput = sent.getByRole("textbox").first();
+  const newSend = sent.getByRole("button", { name: "Send", exact: true });
+  await expectBlocked(newInput, newSend, writes);
+  await expectSends(newInput, newSend, writes, 400000, { action: "new_offer", counter_amount: 400000 });
+});
+
+test("bytte-modbud: ugyldigt beløb sendes aldrig som 0; tomt felt er 0, og negativt beløb kan sendes", async ({ page }, testInfo) => {
+  const writes = await installMarketMocks(page);
+  await login(page);
+
+  for (const [tab, name] of [["received", "Alfred Nyholm"], ["sent", "Anton Ravn"]]) {
+    await page.goto(`/transfers?tab=${tab}`);
+    const card = cardFor(page, name, "Modbud");
+    const open = card.getByRole("button", { name: "Modbud", exact: true });
+    const input = card.getByRole("textbox").first();
+    const send = card.getByRole("button", { name: "Send", exact: true });
+
+    await open.click();
+    await expectBlocked(input, send, writes);
+    if (tab === "received") await shot(input, "bytte-modbud", testInfo);
+    if (BEFORE) return;
+
+    // Tomt felt betyder stadig 0 kontant.
+    await input.fill("");
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].body).toMatchObject({ action: "counter", counter_cash: 0 });
+    writes.length = 0;
+
+    // Negativt gyldigt beløb, og derefter et rettet positivt beløb.
+    await open.click();
+    await expectSends(input, send, writes, -50000, { action: "counter", counter_cash: -50000 });
+    await open.click();
+    await expectBlocked(input, send, writes);
+    await expectSends(input, send, writes, 75000, { action: "counter", counter_cash: 75000 });
+  }
+});
+
+test("nyt bytte fra ryttersiden: ugyldigt beløb sendes aldrig som 0; tomt felt er 0", async ({ page }, testInfo) => {
+  const writes = await installMarketMocks(page);
+  // Seed-rytteren er midt i et skifte, og så vises tilbudsknapperne ikke. Her
+  // er han en almindelig rytter på et andet hold.
+  await page.route("**/rest/v1/riders?*", (route) => {
+    const request = route.request();
+    const url = request.url();
+    if (request.method() !== "GET" || !url.includes("id=eq.rider-2") || !url.includes("pcm_id")) return route.fallback();
+    return json(route, { ...restObject(parseTable(url), url), pending_team_id: null, pending_team: null });
+  });
+  await login(page);
+  await page.goto("/riders/rider-2");
+
+  await page.getByRole("button", { name: /Foreslå byttehandel/ }).click();
+  const select = page.locator("select", { has: page.locator("option", { hasText: "Vælg rytter du tilbyder" }) });
+  const panel = select.locator("xpath=..");
+  await select.selectOption({ index: 1 });
+  const input = panel.getByRole("textbox").first();
+  const send = panel.getByRole("button", { name: "Send byttehandel" });
+
+  await expectBlocked(input, send, writes);
+  await shot(input, "nyt-bytte", testInfo);
+  if (BEFORE) return;
+
+  await input.fill("");
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({ method: "POST", body: { requested_rider_id: "rider-2", cash_adjustment: 0 } });
+  writes.length = 0;
+
+  await page.getByRole("button", { name: /Foreslå byttehandel/ }).click();
+  await select.selectOption({ index: 1 });
+  await expectBlocked(input, send, writes);
+  await expectSends(input, send, writes, 120000, { requested_rider_id: "rider-2", cash_adjustment: 120000 });
+});

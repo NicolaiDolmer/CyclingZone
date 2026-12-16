@@ -96,9 +96,11 @@ export default function AmountInput({
         onChange={handleChange}
         placeholder={placeholder}
         disabled={disabled}
-        aria-invalid={isInvalid || undefined}
         className={className}
         {...rest}
+        // Efter {...rest}: et kald-steds eget aria-invalid må ikke skjule, at
+        // teksten i feltet er ugyldig (#9409).
+        aria-invalid={isInvalid || rest["aria-invalid"] || undefined}
       />
       {isInvalid && (
         <p className={feedbackClassName || "text-2xs text-cz-danger mt-1"}>
