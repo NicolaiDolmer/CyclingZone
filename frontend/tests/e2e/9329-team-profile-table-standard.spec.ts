@@ -1,0 +1,260 @@
+// #9329 · Holdprofilens ryttertabel på tabelstandarden (TASTE P25, variant B)
+// bag kontakten `tanstack_table_9074`.
+//
+// Slukket: siden tegner den nuværende DataTable, som før.
+// Tændt på computeren: tabellen tegnes af den fælles TanstackDataTable (valgt
+// gennem EngineDataTable) med standardens ramme: overskriften følger siden,
+// navnet står fast til venstre, skinnen står i bunden af skærmen, trupvalget
+// står i titellinjen, og «Kolonner N/M» åbner kolonnearket.
+// Telefonen (D-047) er ens med slukket og tændt kontakt.
+import { expect, test } from "./e2e-base.js";
+import { installNetworkMocks, json, login, stabilizePage, RIVAL_TEAM } from "./fixtures.js";
+import type { Page, TestInfo } from "@playwright/test";
+import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
+
+const FIRST = ["Asta", "Bo", "Carl", "Dan", "Erik", "Finn", "Gorm", "Hans", "Ivar", "Jens"];
+const LAST = ["Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"];
+const ROW_COUNT = 30;
+
+// Opdigtede ryttere. Faldende værdi, så rækkefølgen ved sortering er kendt.
+function mockRider(i: number, over: Record<string, unknown> = {}) {
+  return {
+    id: `tp-rider-${i}`,
+    firstname: FIRST[i % FIRST.length],
+    lastname: `${LAST[i % LAST.length]} ${i + 1}`,
+    birthdate: `${1994 + (i % 8)}-03-0${1 + (i % 9)}`,
+    nationality_code: ["dk", "se", "no", "nl", "fr"][i % 5],
+    market_value: 2000000 - i * 50000,
+    salary: 200000 - i * 5000,
+    prize_earnings_bonus: 0,
+    current_production_value: null,
+    is_u25: i % 4 === 0,
+    is_academy: false,
+    pending_team_id: null,
+    primary_type: "climber",
+    secondary_type: "rouleur",
+    rider_derived_abilities: Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 40 + ((i * 7 + n * 3) % 50)])),
+    rider_condition: null,
+    ...over,
+  };
+}
+// Række 3 er på vej ud, så trupvalget (nuværende / næste sæson) vises.
+const SQUAD = Array.from({ length: ROW_COUNT }, (_, i) => mockRider(i, i === 3 ? { pending_team_id: "team-other" } : {}));
+const INCOMING = [mockRider(40, { firstname: "Karl", lastname: "Kommende" })];
+
+async function openTeamProfile(page: Page, tableSwitch: boolean) {
+  await installNetworkMocks(page);
+  await stabilizePage(page);
+  await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: tableSwitch } }));
+  await page.route("**/rest/v1/riders**", (route) => {
+    const url = decodeURIComponent(route.request().url());
+    if (route.request().method() !== "GET") return route.fallback();
+    if (url.includes(`pending_team_id=eq.${RIVAL_TEAM.id}`)) return json(route, INCOMING);
+    if (url.includes(`team_id=eq.${RIVAL_TEAM.id}`)) return json(route, SQUAD);
+    return route.fallback();
+  });
+  await login(page);
+  await page.goto(`/teams/${RIVAL_TEAM.id}`);
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+}
+
+const desktopOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name !== "desktop-chromium", "standardens ramme gælder computeren");
+const phoneOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name === "desktop-chromium", "D-047 gælder telefonen");
+
+const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/\u2060/g, "").trim()));
+const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateAll((rows, n) => rows.slice(0, n).map((row) => row.querySelector("a")?.textContent?.trim() ?? ""), count);
+
+test.describe("computer", () => {
+  test.beforeEach(async ({}, testInfo) => desktopOnly(testInfo));
+
+  test("slukket kontakt: holdprofilen tegner den nuværende tabel uden standardens ramme", async ({ page }) => {
+    await openTeamProfile(page, false);
+    await expect(page.locator("table")).toHaveCount(1);
+    await expect(page.locator("[data-table-engine]")).toHaveCount(0);
+    await expect(page.locator("[data-table-frame]")).toHaveCount(0);
+    await expect(page.locator("[data-table-rail]")).toHaveCount(0);
+    await expect(page.getByTestId("table-title-bar")).toHaveCount(0);
+    await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
+    // Trupvalget står som knaprække over tabellen, som før.
+    await expect(page.getByRole("button", { name: `Næste sæson (${ROW_COUNT})` }).or(page.getByRole("radio", { name: `Næste sæson (${ROW_COUNT})` }))).toBeVisible();
+    // Sorteringen virker som før: standard er værdi faldende; ét klik mere vender den.
+    expect(await firstNames(page)).toEqual(["Asta Alfa 1", "Bo Bravo 2"]);
+    await page.getByRole("columnheader", { name: /^Værdi/ }).getByRole("button").click();
+    expect(await firstNames(page)).toEqual(["Jens Foxtrot 30", "Ivar Echo 29"]);
+  });
+
+  test("tændt kontakt: holdprofilens ryttertabel tegnes af TanstackDataTable, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
+    await openTeamProfile(page, true);
+    // Kun TanstackDataTable sætter data-table-engine="tanstack" på sin rod, og
+    // kun dens ramme (TableFrame) sætter data-table-frame. Den gamle DataTable
+    // og en håndbygget tabel har ingen af delene.
+    const engine = page.locator('[data-table-engine="tanstack"]');
+    await expect(engine).toHaveCount(1);
+    await expect(page.locator("table")).toHaveCount(1);
+    await expect(engine.locator("[data-table-frame] table")).toHaveCount(1);
+    expect(await page.locator("table").evaluateAll((tables) => tables.filter((table) => !table.closest('[data-table-engine="tanstack"]')).length)).toBe(0);
+    await expect(engine.locator("tbody tr")).toHaveCount(ROW_COUNT);
+    // Rækkerne bærer TanStack-rækkemodellens indeks.
+    await expect(engine.locator("tbody tr[data-row-index]")).toHaveCount(ROW_COUNT);
+  });
+
+  test("tændt kontakt: sortering går gennem tabellens overskrifter og vender rækkerne", async ({ page }) => {
+    await openTeamProfile(page, true);
+    const value = page.getByRole("columnheader", { name: /^Værdi/ });
+    await expect(value).toHaveAttribute("aria-sort", "descending");
+    expect(await firstNames(page)).toEqual(["Asta Alfa 1", "Bo Bravo 2"]);
+    await value.getByRole("button").click();
+    await expect(value).toHaveAttribute("aria-sort", "ascending");
+    expect(await firstNames(page)).toEqual(["Jens Foxtrot 30", "Ivar Echo 29"]);
+    await page.getByRole("columnheader", { name: /^Alder/ }).getByRole("button").click();
+    await expect(page.getByRole("columnheader", { name: /^Alder/ })).toHaveAttribute("aria-sort", /ascending|descending/);
+    await expect(value).not.toHaveAttribute("aria-sort", /ascending|descending/);
+  });
+
+  test("tændt kontakt: trupvalget står i titellinjen og skifter mellem nuværende og næste sæson", async ({ page }) => {
+    await openTeamProfile(page, true);
+    const bar = page.getByTestId("table-title-bar");
+    await expect(bar).toContainText(`Nuværende trup (${ROW_COUNT})`);
+    await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
+    // Næste sæson: den udgående rytter er væk, den kommende er med.
+    await bar.locator("select").selectOption("upcoming");
+    await expect(bar).toContainText(`Næste sæson (${ROW_COUNT})`);
+    await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
+    await expect(page.getByRole("row", { name: /Karl Kommende/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /Dan Delta 4/ })).toHaveCount(0);
+  });
+
+  test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; navnet er låst", async ({ page }) => {
+    await openTeamProfile(page, true);
+    const open = page.getByTestId("table-columns-open");
+    const total = (await headerTexts(page)).length;
+    expect(total).toBe(6 + ABILITY_KEYS.length);
+    await expect(open).toContainText(`${total}/${total}`);
+    await open.click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    for (const group of ["Rytter", "Evner"]) {
+      await expect(sheet.getByRole("heading", { name: group, exact: true })).toBeVisible();
+    }
+    // Skjul alderen: kolonnen forsvinder fra tabellen, og tallet i knappen falder.
+    await sheet.getByRole("button", { name: "Alder", exact: true }).click();
+    await expect(page.getByRole("columnheader", { name: /^Alder/ })).toHaveCount(0);
+    await expect(open).toContainText(`${total - 1}/${total}`);
+    // Skjul hele evnegruppen.
+    const abilities = sheet.locator("section", { has: page.getByRole("heading", { name: "Evner", exact: true }) });
+    await abilities.getByRole("button", { name: "Skjul alle" }).click();
+    await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
+    // Navnet kan ikke skjules.
+    await sheet.getByRole("button", { name: "Rytter", exact: true }).click({ force: true });
+    await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
+    await page.keyboard.press("Escape");
+    const headers = await headerTexts(page);
+    expect(headers).toContain("Rytter");
+    expect(headers).not.toContain("Alder");
+    expect(headers.length).toBe(total - 1 - ABILITY_KEYS.length);
+    // Vis alle igen.
+    await open.click();
+    await abilities.getByRole("button", { name: "Vis alle" }).click();
+    await sheet.getByRole("button", { name: "Alder", exact: true }).click();
+    await expect(open).toContainText(`${total}/${total}`);
+  });
+
+  test("tændt kontakt: overskriften følger siden, navnet står fast, og skinnen står i bunden af skærmen", async ({ page }) => {
+    await openTeamProfile(page, true);
+    await expect(page.locator('[data-table-frame="page"]')).toHaveCount(1);
+    const rail = page.locator("[data-table-rail]");
+    await expect(rail).toHaveCount(1);
+    const viewport = page.viewportSize()!;
+
+    const measure = () => page.evaluate(() => {
+      const table = document.querySelector("table")!;
+      const scroller = table.parentElement!;
+      const rows = [...document.querySelectorAll("tbody tr")];
+      const name = rows[0].querySelector("td.sticky.left-0")!;
+      const railEl = document.querySelector("[data-table-rail]")!;
+      const box = (el: Element) => el.getBoundingClientRect();
+      return {
+        tableWidth: box(table).width,
+        scrollerLeft: box(scroller).left,
+        scrollerWidth: scroller.clientWidth,
+        scrollLeft: scroller.scrollLeft,
+        maxScrollLeft: scroller.scrollWidth - scroller.clientWidth,
+        nameLeft: box(name).left,
+        headTop: box(document.querySelector("thead th")!).top,
+        railBottom: box(railEl).bottom,
+        rowHeights: rows.slice(0, 10).map((row) => box(row).height),
+        pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+
+    const start = await measure();
+    expect(start.tableWidth).toBeGreaterThan(start.scrollerWidth);
+    expect(start.pageWidthOverflow).toBeLessThanOrEqual(0);
+    // Skinnen står i bunden af skærmen, selv om tabellens bund er længere nede.
+    expect(Math.round(start.railBottom)).toBe(viewport.height);
+    // Lave rækker: højst 37 px (den fælles tabels dense-celle). Rækken for en
+    // rytter på vej ud har zonens 2 px kant over og under og må være 2 px højere.
+    expect(start.rowHeights[0]).toBeLessThanOrEqual(37);
+    for (const height of start.rowHeights) expect(height).toBeLessThanOrEqual(39);
+    expect(new Set(start.rowHeights.map((h) => Math.round(h))).size).toBeLessThanOrEqual(2);
+
+    // Vandret rul med skinnen: navnet bliver stående i venstre kant.
+    const target = Math.min(120, Math.floor(start.maxScrollLeft));
+    expect(target).toBeGreaterThan(0);
+    await rail.evaluate((el, x) => { el.scrollLeft = x; }, target);
+    await expect.poll(async () => (await measure()).scrollLeft).toBe(target);
+    const scrolled = await measure();
+    expect(Math.round(scrolled.nameLeft)).toBe(Math.round(scrolled.scrollerLeft));
+
+    // Lodret rul af siden: overskriften står fast i toppen, skinnen i bunden.
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await expect.poll(async () => Math.round((await measure()).headTop)).toBe(0);
+    expect(Math.round((await measure()).railBottom)).toBe(viewport.height);
+  });
+
+  test("tændt kontakt: evnerne står som den fælles brik, og rollen står på én linje", async ({ page }) => {
+    await openTeamProfile(page, true);
+    const row = page.locator("tbody tr").first();
+    await expect(row.locator("[data-ability-value]")).toHaveCount(ABILITY_KEYS.length);
+    // Rollen (primær / sekundær) står på én linje: mærket er lavere end to linjer.
+    const roleHeight = await row.locator("td").nth(4).evaluate((td) => td.firstElementChild?.getBoundingClientRect().height ?? 0);
+    expect(roleHeight).toBeGreaterThan(0);
+    expect(roleHeight).toBeLessThanOrEqual(24);
+  });
+});
+
+test.describe("telefon", () => {
+  test.beforeEach(async ({}, testInfo) => phoneOnly(testInfo));
+
+  const snapshot = async (page: Page) => ({
+    headers: await headerTexts(page),
+    rows: await page.locator("tbody tr").count(),
+    table: await page.locator("table").first().evaluate((table) => table.outerHTML.replace(/\s(id|for|aria-controls|aria-labelledby)="[^"]*"/g, "")),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  });
+
+  test("telefonens tabel er den samme med slukket og tændt kontakt", async ({ page, browser }) => {
+    await openTeamProfile(page, false);
+    const off = await snapshot(page);
+    // D-047: navn + præcis tre datakolonner.
+    expect(off.headers.length).toBe(4);
+    expect(off.headers[0]).toBe("Rytter");
+    expect(off.rows).toBe(ROW_COUNT);
+    expect(off.overflow).toBeLessThanOrEqual(0);
+
+    const context = await browser.newContext({ ...test.info().project.use });
+    const second = await context.newPage();
+    try {
+      await openTeamProfile(second, true);
+      const on = await snapshot(second);
+      expect(on.headers).toEqual(off.headers);
+      expect(on.table).toBe(off.table);
+      expect(on.overflow).toBeLessThanOrEqual(0);
+      // Telefonen har hverken titellinje med kolonneark eller skinne.
+      await expect(second.getByTestId("table-columns-open")).toHaveCount(0);
+      await expect(second.locator("[data-table-rail]")).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+});

@@ -39,10 +39,14 @@ import {
   Tab,
   TeamIcon,
   ChevronLeftIcon,
-  DataTable,
   Segmented,
   HeroStats,
+  SkeletonLines,
 } from "../components/ui";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { TEAM_PROFILE_TABS as TABS, resolveTeamProfileTab } from "../lib/teamProfileTabs.js";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 
@@ -76,7 +80,21 @@ export default function TeamProfilePage() {
   // #4628: ryttertypen foldes ind i navnecellens underlinje på mobil og skal
   // dér være TEKST — samme kilde som Akademiets fold bruger.
   const { t: tTypes } = useTranslation("riderTypes");
+  const { t: tRider } = useTranslation("rider");
   const typeColumnLabel = useTypeColumnLabel(); // #5435
+  // #9329 (TASTE P25): truppen på tabelstandarden bag `tanstack_table_9074`.
+  // Slukket = den nuværende DataTable, uændret. Tændt = den fælles TanStack-tabel
+  // (EngineDataTable), og på computeren (`standard`) desuden standardens form:
+  // én linje pr. celle, evne-matrix, trupvalget i titellinjen og kolonnearket.
+  // Telefonen (D-047) er uændret i begge tilstande.
+  const tableEngine = useTanstackTableEngine();
+  const isMobile = useIsMobileViewport();
+  const standard = tableEngine.on && !isMobile;
+  // Kolonnearkets valg (skjulte kolonnenøgler). Går gennem TanStacks
+  // kolonnesynlighed (`hiddenColumns`). Valget lever kun, til siden genindlæses:
+  // kontovalget (lib/accountColumnChoice.ts) kender i dag kun rytterdatabasens
+  // nøgle, og en ny nøgle kræver backendens UI_PREF_SCHEMA (uden for denne PR).
+  const [hiddenColumns, setHiddenColumns] = useState(() => new Set());
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
   const [team, setTeam] = useState(null);
@@ -310,7 +328,7 @@ export default function TeamProfilePage() {
       sortKey: "is_u25",
       compact: true,
       render: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
@@ -344,7 +362,8 @@ export default function TeamProfilePage() {
         const hasSecondary = r.secondary_type && r.secondary_type !== r.primary_type;
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />,
+      // Standarden: én linje pr. celle, så rollen står på én linje.
+      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked={!standard} />,
     },
     {
       key: "value",
@@ -358,7 +377,17 @@ export default function TeamProfilePage() {
         </span>
       ),
     },
-    ...STATS.map(({ key, label }) => ({
+    // #9329 + TASTE P22 (ejer 4/12): på standarden står evnerne som én matrix
+    // med den fælles brik (AbilityValue) og evnens fulde navn i overskriftens
+    // tooltip, som i rytterdatabasen. Slukket: kolonnerne er som før.
+    ...STATS.map(({ key, label }) => (standard ? {
+      key,
+      header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
+      sortKey: key,
+      numeric: true,
+      tight: "matrix",
+      render: (r) => <AbilityValue value={r[key]} />,
+    } : {
       key,
       header: label,
       sortKey: key,
@@ -372,6 +401,34 @@ export default function TeamProfilePage() {
       ),
     })),
   ];
+
+  // #9329 (TASTE P25 punkt 5): «Kolonner N/M» i titellinjen åbner kolonnearket
+  // med alle tabellens kolonner i grupper. Navnet er låst.
+  const sheetColumns = [
+    { key: "nation", label: t("profile.thNation"), group: "rider" },
+    { key: "name", label: t("profile.thRider"), group: "rider", locked: true },
+    { key: "badges", label: t("profile.thBadges"), group: "rider" },
+    { key: "age", label: t("profile.thAge"), group: "rider" },
+    { key: "type", label: typeColumnLabel, group: "rider" },
+    { key: "value", label: t("profile.thValue"), group: "rider" },
+    ...STATS.map(({ key }) => ({ key, label: tRider(`racePreview.derived.${key}`), group: "abilities" })),
+  ];
+  const columnGroupLabels = { rider: t("profile.thRider"), abilities: t("squad.mode.abilities") };
+  const columnSheet = standard
+    ? buildColumnSheet({
+        columns: sheetColumns,
+        hidden: hiddenColumns,
+        setHidden: setHiddenColumns,
+        groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
+      })
+    : null;
+  // Trupvalget (nuværende / kommende). Standarden: et valg i titellinjen (TASTE
+  // P21). Ellers: den nuværende knaprække over tabellen.
+  const squadViewOptions = [
+    { value: "current", label: t("profile.viewCurrent", { count: currentRiders.length }) },
+    { value: "upcoming", label: t("profile.viewUpcoming", { count: upcomingCount }) },
+  ];
+  const squadLabel = t("profile.squadTitle", { count: currentRiders.length });
 
   // #2849 bølge 5: hero stat-række — de fire altid-kendte holdtal + (hvis en
   // sæsonplacering findes) point/etapesejre/GC-sejre. Erstatter de to separate
@@ -514,10 +571,28 @@ export default function TeamProfilePage() {
               {displayRiders.length === 0 ? (
                 <EmptyState icon={<TeamIcon size={26} aria-hidden="true" />} title={t("profile.noRiders")} />
               ) : (
-                <DataTable
-                  label={t("profile.squadTitle", { count: currentRiders.length })}
+                /* #9329: motoren vælges, før rækkerne tegnes, og skifter aldrig
+                   bagefter (EngineDataTable.tsx). Kun truppens rækker venter på
+                   valget (højst FLAG_WAIT_CAP_MS uden husket svar); resten af
+                   profilen tegnes straks, som på Mit hold. */
+                <EngineDataTable
+                  engine={tableEngine}
+                  hiddenColumns={standard ? hiddenColumns : null}
+                  titleBar={standard ? {
+                    page: "team_profile",
+                    columns: columnSheet,
+                    choices: hasTransfers ? [{
+                      key: "squad_view",
+                      ariaLabel: squadLabel,
+                      value: squadView,
+                      onChange: (event) => setSquadView(event.target.value),
+                      options: squadViewOptions,
+                    }] : [],
+                  } : null}
+                  label={squadLabel}
                   columns={squadColumns}
-                  rows={displayRiders}
+                  rows={tableEngine.ready ? displayRiders : []}
+                  empty={tableEngine.ready ? null : <SkeletonLines lines={4} />}
                   rowKey={(r) => r.id}
                   /* D-047 (#5102): et fremmed hold laeses paa vaerdi + de to
                      evner der afgoer flest loeb; resten via chips/"Fuld tabel". */
@@ -528,15 +603,12 @@ export default function TeamProfilePage() {
                   sort={tableSort.key}
                   sortDir={tableSort.dir}
                   onSort={handleSort}
-                  toolbar={hasTransfers && (
+                  toolbar={!standard && hasTransfers && (
                     <Segmented
-                      label={t("profile.squadTitle", { count: currentRiders.length })}
+                      label={squadLabel}
                       value={squadView}
                       onChange={setSquadView}
-                      options={[
-                        { value: "current", label: t("profile.viewCurrent", { count: currentRiders.length }) },
-                        { value: "upcoming", label: t("profile.viewUpcoming", { count: upcomingCount }) },
-                      ]}
+                      options={squadViewOptions}
                     />
                   )}
                 />
