@@ -15,6 +15,7 @@ import { Link } from "react-router";
 import { supabase } from "../../lib/supabase.ts";
 import { fetchAllRows } from "../../lib/supabasePagination.js";
 import { raceArchiveHref, TERRAIN_KINDS } from "../../lib/racePeek.ts";
+import { divisionLabel } from "../../lib/divisionLabel.ts";
 import { useSortState, sortRows } from "../../lib/useTableSort.js";
 import { applySeniorSquadFilter } from "../../lib/seniorScope.ts";
 import {
@@ -235,7 +236,7 @@ export default function RaceHistoryLibrary() {
         ]);
         if (!alive) return;
         if (poolsRes.error || teamRes.error) { setLoadError(true); setRows([]); return; }
-        const list = (poolsRes.data || []) as Pool[];
+        const list = ((poolsRes.data || []) as Pool[]).map((p) => ({ ...p, label: divisionLabel(p.label) ?? "" }));
         setPools(list);
         const own = teamRes.data ? { id: teamRes.data.id, poolId: teamRes.data.league_division_id ?? null } : null;
         setTeam(own);

@@ -358,7 +358,8 @@ test.describe("løbssiden #6514", () => {
     });
     return counts;
   };
-  const ALL_LABELS = SEASONS_ALL.flatMap((season) => POOLS.map((p) => `Sæson ${season} ${p.label}`));
+  const ALL_LABELS = SEASONS_ALL.flatMap((season) => POOLS.map((p) => `Sæson ${season} ${p.label.replace(" — ", " ")}`));
+  // Ejer 16/12: navnet i databasen har en lang tankestreg, siden viser det uden.
   const clean = (texts: string[]) => texts.map((x) => x.replace(/\s+/g, " ").trim());
 
   test("uden valgt division: sæsonen viser sin division i alle visninger", async ({ page }) => {

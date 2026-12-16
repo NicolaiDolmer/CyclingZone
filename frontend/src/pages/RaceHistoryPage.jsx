@@ -9,6 +9,7 @@ import { formatNumber } from "../lib/intl";
 import { getCountryName } from "../lib/countryUtils";
 import { raceHasYouthClassification } from "../lib/youthClassification.ts";
 import { groupLetter } from "../lib/youthRankingsClient.ts";
+import { divisionLabel } from "../lib/divisionLabel.ts";
 import {
   FlagIcon, ChevronRightIcon, ChevronLeftIcon, Button,
   PageHeader, Section, SectionStack, SectionHeader, Segmented,
@@ -256,7 +257,7 @@ export default function RaceHistoryPage() {
   // hedder "Gruppe A" som på ungdomssiderne.
   const divisionName = (d) => {
     const letter = d.youth ? groupLetter(d.poolIndex) : null;
-    return letter ? t("history.group", { letter }) : d.label;
+    return letter ? t("history.group", { letter }) : divisionLabel(d.label);
   };
   const stepStage = (delta) => setStageStep({ key: tabsKey, idx: Math.min(Math.max(stageSeasonIdx + delta, 0), rows.length - 1) });
   const jerseyLabel = (type) => t(`history.jersey.${type}`);
