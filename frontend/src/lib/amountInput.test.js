@@ -215,7 +215,7 @@ test("bud og autobud er spærret, mens feltets tekst er ugyldig (#9409)", () => 
   assert.match(hook, /setProxyTextIssue\(textIssue\(meta\)\);/);
   // Beskeden står kun ét sted (ejer 16/12): feltet viser den, noten udelades, og
   // knappens beskrivelse peger på feltets besked.
-  assert.match(source("./useBlockedAction.js"), /return \{ \.\.\.block, blocked: true, reason: null, blockedProps: \{ "aria-disabled": true, "aria-describedby": fieldMessageId \} \};/);
+  assert.match(source("./useBlockedAction.js"), /blockedProps: \{ "aria-disabled": true, "aria-describedby": fieldMessageId \},/);
   assert.match(hook, /blockedByField\(useBlockedAction\(bidBlockedReason\), !timeExpired && bidTextIssue && bidFieldMessageId\)/);
   assert.match(hook, /blockedByField\(useBlockedAction\(proxyBlockedReason\), !timeExpired && proxyTextIssue && proxyFieldMessageId\)/);
   assert.match(source("../components/ui/AmountInput.jsx"), /<p id=\{feedbackId\}/);
@@ -247,5 +247,9 @@ test("felter med egen regel under knappen viser kun feltets besked, når teksten
   // Startpris på ryttersiden og holdsiden, og køberkortet: egen besked skjules.
   assert.match(source("../pages/RiderStatsPage.jsx"), /\{priceError && !priceField\.invalid && \(/);
   assert.match(source("../pages/TeamPage.jsx"), /\{auctionPriceError && !auctionPriceField\.invalid && \(/);
-  assert.match(source("../components/transfers/buyerCard8016/BuyerCard8016.tsx"), /!!check\.issue && !amountField\.invalid &&/);
+  const buyerCard = source("../components/transfers/buyerCard8016/BuyerCard8016.tsx");
+  assert.match(buyerCard, /!!check\.issue && !amountField\.invalid &&/);
+  // Feltets beskrivelse peger paa den besked, der faktisk vises: feltets egen, mens teksten er ugyldig.
+  assert.match(buyerCard, /feedbackId=\{amountField\.feedbackId\}/);
+  assert.match(buyerCard, /aria-describedby=\{amountField\.invalid \? amountField\.feedbackId : `\$\{id\}-check`\}/);
 });

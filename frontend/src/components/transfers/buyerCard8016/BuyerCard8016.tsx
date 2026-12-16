@@ -147,8 +147,10 @@ export default function BuyerCard8016({ listing, seasonYear, onOffer, onStartAuc
             amountField.track(meta);
           }}
           onTextDiscarded={amountField.reset}
+          feedbackId={amountField.feedbackId}
           aria-invalid={showIssue || undefined}
-          aria-describedby={`${id}-check`}
+          // Er teksten ugyldig, staar beskeden under feltet og ikke i "-check" (som da er tom).
+          aria-describedby={amountField.invalid ? amountField.feedbackId : `${id}-check`}
           className={FIELD}
         />
         <div id={`${id}-check`} aria-live="polite">

@@ -1,5 +1,6 @@
 // #9409 (Sentry CYCLINGZONE-BZ) · Tilbud og modbud mod en RIGTIG Postgres (PGlite).
 //
+// Daekker modbud, nyt bud og oprettelse af et nyt tilbud (POST /transfers/offer).
 // Rutetesten ved siden af (transferAmountOverflow9409.routes.test.js) bruger en attrap, der selv
 // afgoer, hvad databasen ville svare. Her er det Postgres, der afgoer det: transfer_offers har de
 // samme integer-kolonner som i database/schema.sql, og de RIGTIGE handlere fra api.js skriver til
@@ -23,6 +24,7 @@ const OTHER_TEAM = id(2);
 const USER = { id: id(99) };
 const RIDER = { id: id(500), firstname: "Viggo", lastname: "Lindberg", team_id: null, market_value: 400_000 };
 const OFFER = id(700);
+const RICH_BALANCE = 5_000_000_000; // saldoen maa ikke vaere det, der afviser beloebet paa graensen
 
 let db;
 const otherWrites = []; // skrivninger til andre tabeller end transfer_offers (notifikationer m.m.)
@@ -53,6 +55,15 @@ async function offersRequest(req, url, body) {
     const { rows } = await db.query(`UPDATE transfer_offers SET ${set}${filter.sql} RETURNING *`, [...Object.values(body), ...filter.values]);
     return rows;
   }
+  if (req.method === "POST") {
+    const row = Array.isArray(body) ? body[0] : body;
+    const columns = Object.keys(row);
+    const { rows } = await db.query(
+      `INSERT INTO transfer_offers (${columns.join(", ")}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(", ")}) RETURNING *`,
+      Object.values(row),
+    );
+    return rows;
+  }
   throw new Error(`uventet ${req.method} paa transfer_offers`);
 }
 
@@ -78,9 +89,13 @@ const server = http.createServer(async (req, res) => {
       return send(400, { code: error.code ?? "XX000", message: error.message });
     }
   }
-  // Modpartens ejer slaas op, foer notifikationen skrives.
+  // Nyt tilbud slaar rytteren op: han ejes af det andet hold.
+  if (url.pathname.endsWith("/riders") && req.method === "GET" && wantsObject) {
+    return send(200, { ...RIDER, team_id: OTHER_TEAM, pending_team_id: null, is_retired: false });
+  }
+  // Holdopslag: modpartens ejer (notifikation) og koeberens saldo (raad-tjek ved nyt tilbud).
   if (url.pathname.endsWith("/teams") && req.method === "GET") {
-    const owner = { id: url.searchParams.get("id")?.slice(3), user_id: id(98), name: "Hold B" };
+    const owner = { id: url.searchParams.get("id")?.slice(3), user_id: id(98), name: "Hold B", balance: RICH_BALANCE, division: 3, is_ai: false, is_bank: false };
     return send(200, wantsObject ? owner : [owner]);
   }
   // Alt andet (flag, markedspause, notifikationer): tom database, som i rutetesten.
@@ -98,7 +113,7 @@ before(async () => {
   db = new PGlite();
   await db.exec(`
     CREATE TABLE transfer_offers (
-      id uuid PRIMARY KEY, listing_id uuid, rider_id uuid, buyer_team_id uuid NOT NULL, seller_team_id uuid,
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), listing_id uuid, rider_id uuid, buyer_team_id uuid NOT NULL, seller_team_id uuid,
       offer_amount INTEGER NOT NULL, counter_amount INTEGER, status text DEFAULT 'pending', message text,
       round integer DEFAULT 1, buyer_confirmed boolean NOT NULL DEFAULT false, seller_confirmed boolean NOT NULL DEFAULT false,
       updated_at timestamptz DEFAULT '2026-12-16T10:00:00Z');`);
@@ -199,3 +214,41 @@ for (const { action, seed: seedRow, after: expectedAfter } of CASES) {
     assert.equal(row.message, "rettet");
   });
 }
+
+// ── Nyt tilbud (POST /transfers/offer) ─────────────────────────────────────────
+
+async function postOffer(body) {
+  const layer = router.stack.find((l) => l.route?.path === "/transfers/offer" && l.route.methods.post);
+  const res = {
+    code: 200, body: null,
+    status(c) { this.code = c; return this; },
+    json(b) { this.body = b; return this; },
+    set() { return this; },
+  };
+  await layer.route.stack.at(-1).handle({ team: { ...TEAM, balance: RICH_BALANCE }, user: USER, body, params: {}, headers: {}, query: {} }, res);
+  return res;
+}
+const allOffers = async () => (await db.query("SELECT offer_amount, status, round, buyer_team_id, seller_team_id FROM transfer_offers")).rows;
+
+test("nyt tilbud: et for stort eller skaevt beloeb giver 400 og opretter ingen raekke", async () => {
+  for (const amount of [SENTRY_AMOUNT, 2_147_483_648, MAX_MONEY_AMOUNT + 1, "5.7"]) {
+    const res = await postOffer({ rider_id: RIDER.id, offer_amount: amount });
+    assert.equal(res.code, 400, `${amount}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.errorCode, amount === "5.7" ? "invalid_offer_amount" : "amount_too_large");
+    assert.deepEqual(await allOffers(), [], `${amount}: ingen raekke maa oprettes`);
+  }
+  assert.deepEqual(otherWrites, [], "ingen notifikation eller anden skrivning");
+});
+
+test("nyt tilbud: et nyt forsoeg efter en afvisning opretter praecis een raekke", async () => {
+  assert.equal((await postOffer({ rider_id: RIDER.id, offer_amount: SENTRY_AMOUNT })).code, 400);
+  const retry = await postOffer({ rider_id: RIDER.id, offer_amount: 320_000 });
+  assert.equal(retry.code, 201, JSON.stringify(retry.body));
+  assert.deepEqual(await allOffers(), [{ offer_amount: 320_000, status: "pending", round: 1, buyer_team_id: TEAM.id, seller_team_id: OTHER_TEAM }]);
+});
+
+test("nyt tilbud: beloebet lige paa graensen bliver gemt", async () => {
+  const res = await postOffer({ rider_id: RIDER.id, offer_amount: MAX_MONEY_AMOUNT });
+  assert.equal(res.code, 201, JSON.stringify(res.body));
+  assert.equal((await allOffers())[0].offer_amount, MAX_MONEY_AMOUNT);
+});
