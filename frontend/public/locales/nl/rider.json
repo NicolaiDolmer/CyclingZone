@@ -549,6 +549,7 @@
         "delta": "{delta} rating",
         "note": "winst op {days} van de laatste {window} dagen",
         "noTraining": "geen training vastgelegd",
+        "trainingLoadError": "Trainingsgeschiedenis kon niet worden geladen",
         "scoutingHidden": "Het door training gedreven ontwikkelingslog is verborgen voor renners van rivalen. Je ziet alleen de vastgelegde trend hierboven."
       },
       "projection": {
