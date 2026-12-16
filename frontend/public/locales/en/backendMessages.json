@@ -871,6 +871,18 @@
       "title": "Test from Cycling Zone",
       "body": "Push works on this device."
     },
+    "auction": {
+      "riderFirst": "{rider}: {title}",
+      "outbid": {
+        "title": "{rider}: you've been outbid, {time} left",
+        "titleNoTime": "{rider}: you've been outbid",
+        "body": "{bidder} bids {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Bid again",
+        "open": "Open auction"
+      }
+    },
     "deadline": {
       "more": "{count} more",
       "contract_expiring": {

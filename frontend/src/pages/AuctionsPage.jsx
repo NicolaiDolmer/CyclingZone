@@ -47,6 +47,7 @@ import {
   isOverbidForMe,
 } from "../lib/auctionLogic";
 import { useAuctionBidding } from "../lib/useAuctionBidding";
+import { useAuctionDeepLink } from "../lib/auctionDeepLink.ts";
 import { formatNumber } from "../lib/intl";
 import { resolveApiError } from "../lib/apiError";
 import { computeBidValueDelta, getRiderSalary, getRiderMarketValue, formatCz } from "../lib/marketValues.js";
@@ -484,7 +485,7 @@ function ProxyControls({ bidding, t }) {
 
 // Bundarket (wireframe 02c punkt 6): højeste bud, dit bud, værdi, rating og
 // potentiale, nyt bud med minimum, én gold-knap (Byd), Autobud og Åbn profil.
-function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy = false }) {
+function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy = false, startWithBid = false }) {
   const { t, i18n } = useTranslation(["auctions", "common", "riders"]);
   const typeLabel = useTypeColumnLabel();
   const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
@@ -502,6 +503,11 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
     proxyOpenedForRef.current = auction.id;
     if (startWithProxy && canProxy) setProxyExpanded(true);
   }, [auction.id, startWithProxy, canProxy, setProxyExpanded]);
+  // #8784: "Byd igen" i en push åbner kun budfeltet. Buddet afgives altid her.
+  const bidFieldRef = useRef(/** @type {HTMLLabelElement | null} */ (null));
+  useEffect(() => {
+    if (startWithBid) bidFieldRef.current?.querySelector("input")?.focus();
+  }, [auction.id, startWithBid]);
   return (
     <TableSheet open={!covered} onClose={onClose} title={riderName} closeLabel={t("auctions:sheet.close")}>
       <div data-testid="auction-sheet" className="flex flex-col gap-3">
@@ -565,7 +571,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
             <div className="flex flex-col gap-2">
-              <label className="flex flex-col gap-1 text-xs text-cz-2">
+              <label ref={bidFieldRef} className="flex flex-col gap-1 text-xs text-cz-2">
                 {t("auctions:sheet.newBid", { amount: formatNumber(minBid) })}
                 <AmountInput
                   value={bidAmount}
@@ -686,7 +692,10 @@ export default function AuctionsPage() {
   const [sheetAuctionId, setSheetAuctionId] = useState(/** @type {string | null} */ (null));
   // Ejer 4/12: "+ Autobud" i rækken åbner arket med autobud-feltet klar.
   const [sheetProxy, setSheetProxy] = useState(false);
-  const openAuctionSheet = (/** @type {string} */ id, proxy = false) => { setSheetProxy(proxy); setSheetAuctionId(id); };
+  const [sheetBid, setSheetBid] = useState(false);
+  const openAuctionSheet = (/** @type {string} */ id, proxy = false, bid = false) => { setSheetProxy(proxy); setSheetBid(bid); setSheetAuctionId(id); };
+  // #8784: en push åbner netop sin auktion (?auction=…), også når den er afsluttet.
+  const finishedAuction = useAuctionDeepLink({ auctions, loading, openId: sheetAuctionId, onOpen: (id, bid) => openAuctionSheet(id, false, bid) });
   // "Live bud"-feed kan slås fra (#1510406001751363584) — default synligt, husket i localStorage.
   const [showFeed, setShowFeed] = useState(
     () => typeof window === "undefined" || localStorage.getItem("cz-auctions-show-feed") !== "0",
@@ -1151,7 +1160,7 @@ export default function AuctionsPage() {
     }
     openAuctionSheet(id, proxy);
   };
-  const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? null : null;
+  const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? finishedAuction : null;
   const bidCtx = {
     myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, seniorLeads: myLeadingAuctions.filter(holdsSeniorSeat).length, academySquadCounts, seasonYear, scouting,
     handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
@@ -1189,6 +1198,7 @@ export default function AuctionsPage() {
           ctx={bidCtx}
           covered={!!bidConfirm || !!raceConfirm}
           startWithProxy={sheetProxy}
+          startWithBid={sheetBid}
           onClose={() => setSheetAuctionId(null)}
         />
       )}

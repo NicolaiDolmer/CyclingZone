@@ -21,6 +21,12 @@ export type AuctionView = Pick<AuctionRow, "rider_id" | "id" | "current_price" |
   myHighestBid?: number | null; myProxyMax?: number | null;
 };
 export type BidRow = Pick<Database["public"]["Tables"]["auction_bids"]["Row"], "id" | "auction_id" | "team_id" | "amount" | "bid_time">;
+// Én kolonneliste for auktionslisten og for én enkelt (afsluttet) auktion (#8784).
+const AUCTION_SELECT = `id, rider_id, current_price, min_increment, calculated_end, status, is_guaranteed_sale, is_flash, is_youth,
+          seller_team_id, current_bidder_id, reservation_squad,
+          rider:rider_id(id, firstname, lastname, market_value, is_u25, team_id, birthdate, nationality_code,
+            prize_earnings_bonus, salary, current_production_value, primary_type, secondary_type, contract_length, contract_end_season, popularity, reputation, ${ABILITY_SELECT}),
+          seller:seller_team_id(id, name), current_bidder:current_bidder_id(id, name)`;
 const EMPTY_AUCTIONS: AuctionView[] = [];
 const EMPTY_BIDS: BidRow[] = [];
 const EMPTY_WATCHLIST = new Set<string>();
@@ -47,11 +53,7 @@ export function useAuctionData() {
       runtime.assertCurrent(scope);
       const teamId = scope.teamId!;
       const [auctions, bids, riderCount, proxies, counts, watchlist] = await Promise.all([
-        supabase.from("auctions").select(`id, rider_id, current_price, min_increment, calculated_end, status, is_guaranteed_sale, is_flash, is_youth,
-          seller_team_id, current_bidder_id, reservation_squad,
-          rider:rider_id(id, firstname, lastname, market_value, is_u25, team_id, birthdate, nationality_code,
-            prize_earnings_bonus, salary, current_production_value, primary_type, secondary_type, contract_length, contract_end_season, popularity, reputation, ${ABILITY_SELECT}),
-          seller:seller_team_id(id, name), current_bidder:current_bidder_id(id, name)`)
+        supabase.from("auctions").select(AUCTION_SELECT)
           .in("status", ["active", "extended"]).order("calculated_end", { ascending: true }).abortSignal(signal).returns<AuctionView[]>(),
         supabase.from("auction_bids").select("auction_id, amount").eq("team_id", teamId).abortSignal(signal),
         supabase.from("riders").select("id", { count: "exact", head: true }).eq("team_id", teamId).eq("is_academy", false).eq("is_retired", false).abortSignal(signal),
@@ -130,6 +132,28 @@ export function useAuctionData() {
     loadError: !!(context.error || query.error) && !query.data,
     loadAll, request, setWatchlist, saveWatchlist, getHeaders,
   };
+}
+
+/**
+ * #8784: én afsluttet auktion, så en gammel push kan åbne den, selv om den er ude
+ * af listen over aktive. Kun status "completed": arket viser aldrig et budfelt for
+ * den, og en annulleret auktion vises ikke som afsluttet. id = null henter intet.
+ */
+export function useFinishedAuction(id: string | null): AuctionView | null {
+  const { runtime, scope, team, ready } = useDataScope();
+  const query = useQuery({
+    queryKey: privateKey(scope, "finished-auction", id),
+    enabled: ready && !!team && !!id,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from("auctions").select(AUCTION_SELECT)
+        .eq("id", id!).eq("status", "completed").abortSignal(signal).returns<AuctionView[]>();
+      runtime.assertCurrent(scope);
+      if (error) throw error;
+      const auction = data?.[0];
+      return auction ? { ...auction, rider: flattenAbilities(auction.rider) } as AuctionView : null;
+    },
+  }, runtime.client);
+  return id ? query.data ?? null : null;
 }
 
 export function useAuctionEvents(owner: AuctionRealtime, onAuction: (value: AuctionView, previous: AuctionView) => void, onBid: (value: BidRow) => void) {

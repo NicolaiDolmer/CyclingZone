@@ -828,9 +828,9 @@ export default function Layout({ viewerId } = {}) {
   // /api/inbox/pending), IKKE en ny beregning; hooket polyfetcher + realtime-
   // opdaterer sig selv (useRealtimeRefetch), så badgen forsvinder automatisk
   // når alle tilbud er besvaret uden ekstra wiring her.
-  const { pending: pendingActions } = useActionSummary();
+  const { pending: pendingActions, confirmed: actionsConfirmed } = useActionSummary();
   const badgeCounts = buildNavBadgeCounts({ unread, pendingOffersCount: pendingActions.counts.total });
-  useAppBadge(unread); // #6584: app-ikonets badge = samme ulæst-tal som menuen
+  useAppBadge(actionsConfirmed ? pendingActions.counts.total : null); // #8784: app-ikonets tal = "Skal handles"
   // #4983: den synlige paamindelse foer udtagelsesfristen. Read-only og
   // fail-safe: uden svar er tonen "none", og navigationen ser ud som foer.
   const { reminder: selectionReminder } = useSelectionReminder();

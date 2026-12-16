@@ -871,6 +871,18 @@
       "title": "Prueba de Cycling Zone",
       "body": "Las notificaciones push funcionan en este dispositivo."
     },
+    "auction": {
+      "riderFirst": "{rider}: {title}",
+      "outbid": {
+        "title": "{rider}: te han superado la puja, a falta de {time}",
+        "titleNoTime": "{rider}: te han superado la puja",
+        "body": "{bidder} puja {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Volver a pujar",
+        "open": "Abrir subasta"
+      }
+    },
     "deadline": {
       "more": "{count} más",
       "contract_expiring": {
