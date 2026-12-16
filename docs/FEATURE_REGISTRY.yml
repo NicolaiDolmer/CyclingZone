@@ -254,7 +254,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
     verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 uden række (off). Reglen er bygget bag startstempel (kun etapeløb der starter efter tænding); migration og tænding er ejerens, omregning af kørte løb er et særskilt skridt."
+    note: "Nøgle team_class_per_stage_9357 fødes som off af migrationen (2026-12-16-9357), der også tilføjer stempelkolonnen på races; før migrationen findes rækken ikke, og koden læser det som slukket. Reglen er bygget bag startstempel (kun etapeløb der starter efter tænding); migration og tænding er ejerens, omregning af kørte løb er et særskilt skridt."
     decision: taend
     decide_by: 2026-12-31
 
