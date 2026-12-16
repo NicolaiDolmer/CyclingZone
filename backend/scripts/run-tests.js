@@ -98,7 +98,10 @@ function runNodeTest(extraArgs, files, isolationArgs = []) {
   return firstFailure;
 }
 
-const extraArgs = process.argv.slice(2);
+// #6864: --backend-shard=i/N kører kun denne dels filer (flaget går ikke videre til node:test).
+const SHARD_FLAG = "--backend-shard=";
+const shardArg = process.argv.slice(2).find((arg) => arg.startsWith(SHARD_FLAG));
+const extraArgs = process.argv.slice(2).filter((arg) => arg !== shardArg);
 const isolatedAbsolute = path.join(backendRoot, ISOLATED_RELATIVE);
 const allTestFilesAbsolute = findTestFiles(backendRoot, []).sort();
 
@@ -112,10 +115,10 @@ if (!allTestFilesAbsolute.includes(isolatedAbsolute)) {
   process.exit(1);
 }
 
-// #6864: BACKEND_TEST_SHARD=i/N kører kun denne dels filer, fordelt efter målt køretid
-// (scripts/ci/backend-test-durations.json). Uden variablen kører hele suiten som før.
+// #6864: delen fordeles efter målt køretid (scripts/ci/backend-test-durations.json).
+// Uden flaget kører hele suiten som før. Et ugyldigt i/N stopper med fejl.
 const toPosix = (file) => path.relative(backendRoot, file).split(path.sep).join("/");
-const shardSpec = process.env.BACKEND_TEST_SHARD;
+const shardSpec = shardArg?.slice(SHARD_FLAG.length);
 const shardFiles = shardSpec ? selectShardFiles(shardSpec, allTestFilesAbsolute.map(toPosix)) : null; // tungeste fil foerst
 const inShard = (file) => !shardFiles || shardFiles.includes(toPosix(file));
 

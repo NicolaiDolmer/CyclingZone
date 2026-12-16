@@ -191,12 +191,12 @@ jobs:
         # runner.temp findes kun paa step-niveau, ikke i job-env.
         env:
           BACKEND_TEST_FILE_LOG: ${{ runner.temp }}/backend-test-files/shard-${{ matrix.shard }}.txt
-          BACKEND_TEST_SHARD: ${{ matrix.shard }}/3
         run: |
           mkdir -p "$(dirname "$BACKEND_TEST_FILE_LOG")"
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout
+            --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
+            --backend-shard=${{ matrix.shard }}/3
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).

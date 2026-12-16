@@ -480,10 +480,13 @@ test("den committede tidsliste er gyldig og giver en afbalanceret fordeling af d
 
 test("run-tests.js og ci.yml er koblet til tidsfordelingen, og de paakraevede navne er uaendrede", () => {
   const runner = readFileSync(path.join(REPO_ROOT, "backend", "scripts", "run-tests.js"), "utf8");
-  assert.match(runner, /process\.env\.BACKEND_TEST_SHARD/u);
+  assert.match(runner, /--backend-shard=/u);
+  // Flaget er et CLI-argument, ikke en miljoevariabel: run-tests.test.mjs og andre tests starter
+  // run-tests.js som barn, og et arvet BACKEND_TEST_SHARD ville stille deres fixtures paa en del.
+  assert.doesNotMatch(runner, /process\.env\.BACKEND_TEST_SHARD/u);
   assert.match(runner, /selectShardFiles/u);
   const ci = readFileSync(path.join(REPO_ROOT, ".github", "workflows", "ci.yml"), "utf8");
-  assert.match(ci, /BACKEND_TEST_SHARD: \$\{\{ matrix\.shard \}\}\/3/u);
+  assert.match(ci, /--backend-shard=\$\{\{ matrix\.shard \}\}\/3/u);
   assert.doesNotMatch(ci, /--test-shard=/u, "node:test's egen fordeling efter antal filer maa ikke bruges ved siden af tidslisten");
   assert.match(ci, /\r?\n  backend-tests:\r?\n/u);
   assert.match(ci, /shard: \[1, 2, 3\]/u);
