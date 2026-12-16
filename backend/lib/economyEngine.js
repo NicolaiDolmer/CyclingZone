@@ -83,6 +83,7 @@ import { readSmartSignupPlacementForSeasonEnd } from "./smartSignupPlacementFlag
 import { isPoolReseedEnabled, readPoolReseedThreshold } from "./poolReseedFlag.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
+import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 import { ACADEMY } from "./academyFlag.js";
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
@@ -983,7 +984,10 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         //   2. sæt rider.team_id = rider.ai_team_id || null (disposition);
         //      ved fri agent fjernes akademi-mærket samtidig (#2257)
         //   3. luk åbne transfer_listings for rytteren
-        const sortedRiders = [...(team.riders || [])]
+        // #9258: en rytter midt i et etapeløb sælges ikke (samme regel som squadEnforcement).
+        // Kan løbene ikke læses, kastes der som ved de øvrige opslag her, før noget er solgt.
+        const racingIds = new Set(await getRidersInActiveStageRace(supabaseClient, (team.riders || []).map((r) => r.id)));
+        const sortedRiders = (team.riders || []).filter((r) => !racingIds.has(r.id))
           .sort((a, b) => (b.market_value || 0) - (a.market_value || 0));
         // #2912: loopets stop-kriterium bruger SAMME mål som bruddet blev
         // erklæret på (rente-eksklusivt). Ellers ville vi sælge ryttere for at

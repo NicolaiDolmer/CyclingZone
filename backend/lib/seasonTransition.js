@@ -1466,7 +1466,7 @@ async function runSeasonTransitionSteps({
   try {
     log.push({
       phase: "retirement_release",
-      ...(await releaseRetiredRidersFn({ supabase })),
+      ...(await releaseRetiredRidersFn({ supabase, seasonId: plan.to_season.id })),
     });
   } catch (err) {
     log.push({ phase: "retirement_release", error: err.message, ...(err.partialStats || {}) });

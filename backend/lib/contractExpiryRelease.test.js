@@ -23,6 +23,7 @@ import {
 function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTeamId = null, raceWithdrawals = [], unreleasableRiderIds = [], erroringRiderIds = [] } = {}) {
   const listingUpdates = [];
   const riderUpdates = [];
+  const pendingReleases = [];
 
   function builder(table) {
     const b = {
@@ -37,6 +38,8 @@ function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTe
       in(col, vals) { b.__filters[`in:${col}`] = vals; return b; },
       not() { return b; },
       order() { return b; },
+      or() { return b; },
+      insert(row) { if (table === "pending_rider_releases") pendingReleases.push(row); return Promise.resolve({ error: null }); },
       update(patch) { b.__op = "update"; b.__patch = patch; return b; },
       delete() { b.__op = "delete"; return b; },
       // #5636: loadWithdrawnPairs (chunked .in + .range) — race_withdrawals
@@ -85,7 +88,7 @@ function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTe
     return b;
   }
 
-  return { supabase: { from: builder }, listingUpdates, riderUpdates };
+  return { supabase: { from: builder }, listingUpdates, riderUpdates, pendingReleases };
 }
 
 function makeNotifyRecorder(behavior = () => ({ delivered: true })) {

@@ -20,11 +20,9 @@
 // tæller ikke mod senior-cap og har ikke kontraktfelter fra contractSeed — filteret
 // holdes alligevel eksplicit (match UI'ets filter, [[feedback_match_ui_filter_for_capacity_logic]]).
 //
-// #2617/#1995-parræl: en rytter midt i et AKTIVT fleretape-løb kan ikke parkeres
-// her (at gå til team_id=null har ingen pending-repræsentation — samme
-// begrænsning som squadEnforcement.executeAutoSale er dokumenteret med). Deltaget
-// rytter beholder sin (stadig udløbne) contract_end_season og fanges af den NÆSTE
-// kørsel af denne funktion (idempotent `<=`-forespørgsel, ikke `=`).
+// #9258: en rytter midt i et AKTIVT fleretape-løb kører løbet færdigt for sit hold.
+// Frigivelsen lægges i pending_rider_releases (#8153) og udføres, når løbet er slut.
+// Før blev han kun sprunget over og stod på holdet til NÆSTE sæsonskifte.
 //
 // #5864 (rod-årsag, ejer-beslutning 28/9 valg B + 6/10): forespørgslen hentede
 // kun SENIORTRUPPEN (applySeniorSquadFilter), så udløbne U23-, junior- og
@@ -40,7 +38,7 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { applySeniorSquadFilter } from "./squads.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
-import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
+import { deferSystemReleaseUntilRaceEnds, getActiveStageRaceByRider, isWaitingForReleaseError } from "./stageRaceTransferDefer.js";
 import { notifyUser as defaultNotifyUser } from "./notificationService.js";
 import { captureException } from "./sentry.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
@@ -168,7 +166,7 @@ export function buildContractReleasePatch(rider) {
  * DB-fejl (fx transient netværks-hikke midt i 196 rækker) stopper IKKE resten af
  * loopet og taber IKKE de allerede-committede frigivelser. Hvis funktionen alligevel
  * kaster (før-loop-fejl: manglende supabase, fetchExpiredContractRiders eller
- * getRidersInActiveStageRace), hænges de INDTIL DA akkumulerede stats på
+ * getActiveStageRaceByRider), hænges de INDTIL DA akkumulerede stats på
  * `err.partialStats`, så kalderen (seasonTransition.js) kan logge hvor langt
  * kørslen nåede FØR den fejlede — ikke kun fejlbeskeden.
  */
@@ -193,19 +191,23 @@ export async function releaseExpiredContractRiders({
   stats.candidates = candidates.length;
   if (!candidates.length) return stats;
 
-  let racingIds;
+  // Kan løbene ikke læses, kastes der: ingen frigives, før vi ved, hvem der kører.
+  let raceByRider;
   try {
-    racingIds = new Set(await getRidersInActiveStageRace(supabase, candidates.map((r) => r.id)));
+    raceByRider = await getActiveStageRaceByRider(supabase, candidates.map((r) => r.id));
   } catch (err) {
     err.partialStats = { ...stats };
     throw err;
   }
-  const toRelease = candidates.filter((r) => !racingIds.has(r.id));
-  stats.deferredByRacing = candidates.length - toRelease.length;
-
   const releasedByTeam = new Map();
-  for (const rider of toRelease) {
+  for (const rider of candidates) {
     try {
+      const raceId = raceByRider.get(rider.id);
+      if (raceId !== undefined) {
+        await deferSystemReleaseUntilRaceEnds(supabase, { riderId: rider.id, teamId: rider.team_id, raceId, now });
+        stats.deferredByRacing += 1;
+        continue;
+      }
       // Concurrency-guard: kun frigør hvis rytteren stadig er på det hold vi læste
       // (en parallel handel kan i teorien have flyttet ham imellem).
       // #7246: trg_record_rider_team_exit snapshots OLD contract fields into event.meta
@@ -220,6 +222,8 @@ export async function releaseExpiredContractRiders({
         // en samtidig akademi-degradering give en fri agent med is_academy=true.
         .eq("is_academy", rider.is_academy === true)
         .select("id");
+      // Løbet sluttede lige før en genkørsel: hans ventende frigivelse udføres af heal-sweepet.
+      if (isWaitingForReleaseError(error)) { stats.deferredByRacing += 1; continue; }
       if (error) throw new Error(`releaseExpiredContractRiders(${rider.id}): ${error.message}`);
       if (!released || released.length === 0) continue;
 

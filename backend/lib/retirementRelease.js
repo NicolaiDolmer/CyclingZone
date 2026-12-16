@@ -35,23 +35,30 @@
 // ad andre veje end sæson-motoren (admin-endpointet i routes/api.js sætter
 // ligeledes kun is_retired).
 //
-// FORSKEL FRA #2744-B (bevidst): contractExpiryRelease udskyder ryttere der er
-// midt i et AKTIVT fleretape-løb (#2617/#1995). Det gør denne fase IKKE — og det
-// er ikke en forglemmelse: `is_retired = true` er allerede skrevet af
-// progressions-motoren FØR vi kommer hertil, og raceEntriesLoader/riderEligibility
-// filtrerer på præcis det felt ved oplæsning. Rytteren er altså ude af løbet
-// uanset hvad vi gør med team_id; at udskyde ville kun forsinke plads-frigivelsen
-// uden at redde en eneste startplads. clearFutureRaceEntriesSafe rører i øvrigt
-// kun endnu-ikke-startede løb (status='scheduled' AND stages_completed=0), så et
-// igangværende etapeløbs historik er urørt.
+// #9258 · MIDT I ET ETAPELØB: rytteren kører løbet færdigt for sit hold. Løbets
+// indlæsning udelukker en rytter, så snart is_retired er sat, så det er ikke nok at
+// vente med team_id. Derfor i to led:
+//   1. riderProgressionEngine skriver pensionen i udviklingsloggen
+//      (retired_this_season, samme transaktion som evnerne), men lader is_retired stå
+//      for en rytter, der kører et etapeløb.
+//   2. Denne fase finder ham via loggen og lægger frigivelsen i pending_rider_releases
+//      (#8153). Når løbet er slut, sættes is_retired, og han frigives præcis én gang.
+// Kan løbene ikke læses, frigives ingen.
 
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import {
   closeTransferListingsForRiders,
   withdrawOpenTransferDealsForRiders,
 } from "./marketUtils.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { captureException } from "./sentry.js";
+import { notifyTeamOwner } from "./notificationService.js";
+import {
+  buildRiderRetiredNotice,
+  deferSystemReleaseUntilRaceEnds,
+  getActiveStageRaceByRider,
+  isWaitingForReleaseError,
+} from "./stageRaceTransferDefer.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 
@@ -73,6 +80,34 @@ async function defaultFetchRetiredOwnedRiders({ supabase }) {
 }
 
 /**
+ * #9258: ryttere, som DETTE skifte pensionerede i loggen, men som stadig er aktive, fordi
+ * de kørte et etapeløb. Kun denne sæsons log: en rytter, en admin siden har genaktiveret,
+ * må aldrig pensioneres igen på en gammel række.
+ */
+async function fetchRidersWithHeldRetirement({ supabase, seasonId }) {
+  if (!seasonId) return [];
+  const logs = await fetchAllRows(() =>
+    supabase
+      .from("rider_development_log")
+      .select("rider_id, age")
+      .eq("season_id", seasonId)
+      .eq("retired_this_season", true)
+      .order("rider_id")
+  );
+  const ageByRider = new Map(logs.map((l) => [l.rider_id, l.age]));
+  const riders = await fetchAllRowsChunkedIn([...ageByRider.keys()], (ids) =>
+    supabase
+      .from("riders")
+      .select("id, firstname, lastname, team_id")
+      .in("id", ids)
+      .eq("is_retired", false)
+      .not("team_id", "is", null)
+      .order("id")
+  );
+  return riders.map((r) => ({ ...r, heldRetirement: true, age: ageByRider.get(r.id) }));
+}
+
+/**
  * #2748 · Frigiv alle pensionerede ryttere der stadig står på et hold.
  *
  * Kaldes fra seasonTransition.js som en isoleret fase EFTER rytterudviklingen
@@ -81,14 +116,17 @@ async function defaultFetchRetiredOwnedRiders({ supabase }) {
  *
  * Notifikation sendes IKKE herfra: riderProgressionEngine udsender allerede
  * `rider_retired` til ejeren i samme transition, læst på team_id FØR denne fase
- * nulstiller det. En ekstra besked her ville dublere den. Ryttere som fasen
+ * nulstiller det. En ekstra besked her ville dublere den. Undtagelsen er en pension,
+ * motoren holdt tilbage (#9258): hans besked sendes først, når han forlader holdet. Ryttere som fasen
  * selv-heler (pensioneret ad anden vej, fx admin-endpointet) får derfor ingen
  * besked — bevidst, da den oprindelige handling ejer sin egen kommunikation.
  *
  * @param {object} args
  * @param {object} args.supabase
+ * @param {string} [args.seasonId] — den NYE sæson (tilbageholdte pensioner, #9258)
  * @param {Function} [args.fetchRetiredOwnedRiders] — injicerbar (test)
- * @returns {Promise<{candidates:number, released:number, failed:number}>}
+ * @param {Function} [args.notify] — injicerbar (test)
+ * @returns {Promise<{candidates:number, released:number, deferredByRacing:number, failed:number}>}
  *
  * Partial-failure-observability spejler contractExpiryRelease: hver rytter er
  * isoleret i sit eget try/catch, og kaster funktionen før loopet, hænges de indtil
@@ -96,24 +134,37 @@ async function defaultFetchRetiredOwnedRiders({ supabase }) {
  */
 export async function releaseRetiredRiders({
   supabase,
+  seasonId,
   fetchRetiredOwnedRiders = defaultFetchRetiredOwnedRiders,
+  notify = notifyTeamOwner,
   now = new Date(),
 }) {
-  const stats = { candidates: 0, released: 0, failed: 0 };
+  const stats = { candidates: 0, released: 0, deferredByRacing: 0, failed: 0 };
   if (!supabase?.from) throw new Error("Supabase client required");
 
   let candidates;
+  let raceByRider;
   try {
-    candidates = await fetchRetiredOwnedRiders({ supabase });
+    candidates = [
+      ...await fetchRetiredOwnedRiders({ supabase }),
+      ...await fetchRidersWithHeldRetirement({ supabase, seasonId }),
+    ];
+    stats.candidates = candidates.length;
+    raceByRider = await getActiveStageRaceByRider(supabase, candidates.map((r) => r.id));
   } catch (err) {
     err.partialStats = { ...stats };
     throw err;
   }
-  stats.candidates = candidates.length;
   if (!candidates.length) return stats;
 
   for (const rider of candidates) {
     try {
+      const raceId = raceByRider.get(rider.id);
+      if (raceId !== undefined) {
+        await deferSystemReleaseUntilRaceEnds(supabase, { riderId: rider.id, teamId: rider.team_id, raceId, now });
+        stats.deferredByRacing += 1;
+        continue;
+      }
       // Concurrency-guard: frigiv kun hvis rytteren stadig står på det hold vi læste.
       const { data: released, error } = await supabase
         .from("riders")
@@ -124,10 +175,13 @@ export async function releaseRetiredRiders({
           contract_length: null,
           contract_end_season: null,
           acquired_at: null,
+          ...(rider.heldRetirement ? { is_retired: true } : {}),
         })
         .eq("id", rider.id)
         .eq("team_id", rider.team_id)
         .select("id");
+      // Løbet sluttede lige før en genkørsel: hans ventende frigivelse udføres af heal-sweepet.
+      if (isWaitingForReleaseError(error)) { stats.deferredByRacing += 1; continue; }
       if (error) throw new Error(`releaseRetiredRiders(${rider.id}): ${error.message}`);
       if (!released || released.length === 0) continue;
 
@@ -142,6 +196,7 @@ export async function releaseRetiredRiders({
       // #6181 hul 6: var han solgt og ventede paa holdskiftet, faar koeberen pengene tilbage.
       await refundSaleEscrowsForReleasedRiders(supabase, [rider.id], { now, sourcePath: "retirementRelease.saleEscrowRefund" });
       stats.released += 1;
+      if (rider.heldRetirement) await notifyHeldRetirement({ supabase, rider, notify, now });
     } catch (err) {
       stats.failed += 1;
       console.error(`  ❌ retirement-release fejlede for rytter ${rider.id}:`, err?.message || err);
@@ -150,4 +205,18 @@ export async function releaseRetiredRiders({
   }
 
   return stats;
+}
+
+/** @param {{ supabase: any, rider: any, notify: Function, now: Date }} args */
+async function notifyHeldRetirement({ supabase, rider, notify, now }) {
+  const name = `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim();
+  try {
+    await notify({
+      supabase, teamId: rider.team_id, relatedId: rider.id, now,
+      ...buildRiderRetiredNotice({ riderId: rider.id, name, age: rider.age }),
+    });
+  } catch (err) {
+    // best-effort: frigivelsen er gennemført; en fejlet besked må ikke tælle som en fejlet frigivelse.
+    console.error(`  ❌ retirement-release: beskeden fejlede for rytter ${rider.id}:`, err?.message || err);
+  }
 }

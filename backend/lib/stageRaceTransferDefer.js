@@ -16,7 +16,9 @@
 // (status forbliver 'scheduled' hele afviklingen — kun stages_completed er en
 // pålidelig "i gang"-markør; #1825/#1844/#2074.)
 
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
+import { closeTransferListingsForRiders, withdrawOpenTransferDealsForRiders } from "./marketUtils.js";
+import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { loadWithdrawnPairs, withdrawalKey } from "./raceWithdrawal.js";
@@ -73,9 +75,23 @@ export function filterEligibleEntriesKeepingParked({ entries = [], ridersById, s
  * @param {{ excludeRaceId?: string|null }} [opts] excludeRaceId: ignorér ét løb (flush-guard mod overlap)
  * @returns {Promise<string[]>} delmængden af riderIds der er i et aktivt stage race
  */
-export async function getRidersInActiveStageRace(supabase, riderIds, { excludeRaceId = null } = {}) {
+export async function getRidersInActiveStageRace(supabase, riderIds, opts = {}) {
+  return [...(await getActiveStageRaceByRider(supabase, riderIds, opts)).keys()];
+}
+
+/**
+ * Som getRidersInActiveStageRace, men med løbet: rider_id -> race_id (laveste id, hvis
+ * han mod forventning står i flere). #9258: systemets frigivelser skal vide, hvilket
+ * løb de venter på.
+ *
+ * @param {object} supabase
+ * @param {string[]} riderIds
+ * @param {{ excludeRaceId?: string|null }} [opts]
+ * @returns {Promise<Map<string, string>>}
+ */
+export async function getActiveStageRaceByRider(supabase, riderIds, { excludeRaceId = null } = {}) {
   const ids = [...new Set((riderIds || []).filter(Boolean))];
-  if (ids.length === 0) return [];
+  if (ids.length === 0) return new Map();
 
   const { data: races, error: rErr } = await supabase
     .from("races")
@@ -87,26 +103,152 @@ export async function getRidersInActiveStageRace(supabase, riderIds, { excludeRa
 
   let raceIds = (races || []).map((r) => r.id);
   if (excludeRaceId) raceIds = raceIds.filter((id) => id !== excludeRaceId);
-  if (raceIds.length === 0) return [];
+  if (raceIds.length === 0) return new Map();
 
-  const { data: entries, error: eErr } = await supabase
-    .from("race_entries")
-    .select("rider_id, team_id, race_id")
-    .in("race_id", raceIds)
-    .in("rider_id", ids);
-  if (eErr) throw new Error(`getRidersInActiveStageRace: entries lookup failed: ${eErr.message}`);
-  // CodeRabbit: ingen entries → svaret er allerede [], uanset withdrawals.
+  // #9258: sæsonskiftet spørger for hundredvis af ryttere på én gang. I bidder, så hverken
+  // URL-længden eller PostgREST's rækkeloft kan skjule en rytter, der kører (én rytter
+  // står i ganske få aktive etapeløb, så en bid er langt under loftet).
+  const entries = [];
+  for (let i = 0; i < ids.length; i += SUPABASE_IN_CHUNK_SIZE) {
+    const { data, error: eErr } = await supabase
+      .from("race_entries")
+      .select("rider_id, team_id, race_id")
+      .in("race_id", raceIds)
+      .in("rider_id", ids.slice(i, i + SUPABASE_IN_CHUNK_SIZE));
+    if (eErr) throw new Error(`getRidersInActiveStageRace: entries lookup failed: ${eErr.message}`);
+    entries.push(...(data || []));
+  }
+  // CodeRabbit: ingen entries → svaret er allerede tomt, uanset withdrawals.
   // Spring opslaget over, så et ubeslægtet salg/auktion ikke kan blive
   // afvist af en race_withdrawals-fejl der er irrelevant for netop dette kald.
-  if (!entries?.length) return [];
+  if (!entries.length) return new Map();
 
   // #5636: fejl i withdrawal-opslaget KASTES (samme kontrakt som ovenstående) —
   // "antag ikke afmeldt" ville udskyde et salg forkert, hvilket er præcis den
   // fejl vi retter her.
   const withdrawn = await loadWithdrawnPairs({ supabase, raceIds });
-  const stillIn = (entries || []).filter((e) => !withdrawn.has(withdrawalKey(e.race_id, e.team_id)));
+  const raceByRider = new Map();
+  for (const e of entries) {
+    if (withdrawn.has(withdrawalKey(e.race_id, e.team_id))) continue;
+    const known = raceByRider.get(e.rider_id);
+    if (known === undefined || e.race_id < known) raceByRider.set(e.rider_id, e.race_id);
+  }
+  return raceByRider;
+}
 
-  return [...new Set(stillIn.map((e) => e.rider_id))];
+// ── #9258: systemets egne frigivelser (pension, kontraktudløb) venter til løbet er slut ──
+//
+// Samme mekanik som managerens bestilling (#8153): en 'pending'-række i
+// pending_rider_releases holder rytteren på holdet, databasens vagt afviser ethvert
+// holdskifte imens, og execute_pending_rider_release_8153 frigiver ham præcis én gang,
+// når løbet er slut (raceRunner, med heal-sweepet som sikkerhedsnet). Systemets række
+// kendes på ordered_by = null; den koster intet gebyr. Uafhængig af kontakten
+// release_defer_8153, som kun styrer managerens bestilling.
+
+const PENDING_RELEASES = "pending_rider_releases";
+const MISSING_TABLE_CODES = new Set(["42P01", "PGRST205"]);
+
+/**
+ * Afviste databasens vagt et holdskifte, fordi rytteren venter på sin frigivelse?
+ * @param {any} error
+ */
+export function isWaitingForReleaseError(error) {
+  return String(error?.message ?? error ?? "").includes("rider_pending_release_8153");
+}
+
+/**
+ * Udskyd systemets frigivelse af én rytter til `raceId` er kørt færdigt. Idempotent: har
+ * han allerede en ventende frigivelse, oprettes ingen ny, og oprydningen gentages (så en
+ * kørsel, der døde imellem, gøres færdig). Kaster ved fejl; rytteren er da ikke rørt.
+ *
+ * @param {any} supabase
+ * @param {{ riderId: string, teamId: string, raceId: string, now: Date }} args
+ */
+export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId, raceId, now }) {
+  const { error } = await supabase.from(PENDING_RELEASES).insert({
+    rider_id: riderId, team_id: teamId, race_id: raceId, fee: 0, ordered_by: null, ordered_at: now.toISOString(),
+  });
+  // 23505 = den unikke 'én aktiv pr. rytter': frigivelsen er allerede bestilt.
+  if (error && error.code !== "23505") throw new Error(`deferSystemRelease(${riderId}): ${error.message}`);
+  // Han kan ikke handles, mens han venter (samme oprydning som order_rider_release_8153).
+  await closeTransferListingsForRiders(supabase, [riderId], "withdrawn");
+  await withdrawOpenTransferDealsForRiders(supabase, [riderId]);
+}
+
+/**
+ * Alle ryttere med en ventende frigivelse. Sæsonskiftet bruger den: de får ikke den nye
+ * sæsons løn trukket og rykkes ikke op i en anden trup. Manglende tabel = ingen.
+ * @param {any} supabase
+ * @returns {Promise<Set<string>>}
+ */
+export async function loadRiderIdsWaitingForRelease(supabase) {
+  try {
+    const rows = await fetchAllRows(() =>
+      supabase.from(PENDING_RELEASES).select("id, rider_id").eq("status", "pending").order("id"));
+    return new Set(rows.map((r) => r.rider_id));
+  } catch (err) {
+    // Migrationen mangler (fx en lokal base): ingen ventende frigivelser. Alt andet kastes.
+    if (MISSING_TABLE_CODES.has(/** @type {any} */ (err)?.code)) return new Set();
+    throw err;
+  }
+}
+
+/** Beskeden "rytteren har indstillet karrieren" (samme nøgler som sæsonmotoren sender). */
+export function buildRiderRetiredNotice({ riderId, name, age }) {
+  return {
+    type: "rider_retired",
+    ...buildKeyedNotification({
+      titleCode: "notif.riderRetired.title",
+      titleParams: { name },
+      messageCode: "notif.riderRetired.message",
+      messageParams: { name, age },
+      metadata: { riderId },
+    }),
+  };
+}
+
+/**
+ * Kaldes FØR execute_pending_rider_release_8153. For en systemrække gøres pensionen
+ * færdig her: sæsonmotoren har skrevet retired_this_season i udviklingsloggen, men ladet
+ * is_retired stå, så han kunne køre løbet. Rækken er stadig 'pending', så et nedbrud her
+ * samles op af næste kørsel; alle skridt er idempotente. Kaster ved læsefejl (frigiv ikke).
+ *
+ * @param {any} supabase
+ * @param {{ rider_id: string, team_id: string, ordered_by?: string|null }} row
+ * @param {{ now: Date }} opts
+ * @returns {Promise<{ bySystem: boolean, notice: null | { type: string, title: string, message: string, metadata: object } }>}
+ *   notice = null: send den almindelige "rytteren har forladt holdet".
+ */
+export async function prepareReleaseAfterRace(supabase, row, { now }) {
+  if (row.ordered_by !== null) return { bySystem: false, notice: null };
+  const { data: logs, error: logError } = await supabase
+    .from("rider_development_log")
+    .select("season_number, age, retired_this_season")
+    .eq("rider_id", row.rider_id)
+    .order("season_number", { ascending: false })
+    .limit(1);
+  if (logError) throw new Error(`prepareReleaseAfterRace(${row.rider_id}): development log: ${logError.message}`);
+  const latest = logs?.[0];
+
+  let notice = null;
+  if (latest?.retired_this_season) {
+    const { data: riders, error } = await supabase
+      .from("riders")
+      .update({ is_retired: true })
+      .eq("id", row.rider_id)
+      .eq("team_id", row.team_id)
+      .select("id, firstname, lastname");
+    if (error) throw new Error(`prepareReleaseAfterRace(${row.rider_id}): retire: ${error.message}`);
+    const rider = riders?.[0];
+    if (rider) {
+      notice = buildRiderRetiredNotice({
+        riderId: rider.id, name: `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim(), age: latest.age,
+      });
+    }
+  }
+  await withdrawOpenTransferDealsForRiders(supabase, [row.rider_id]);
+  await closePendingGraduationOnRelease(supabase, { teamId: row.team_id, riderId: row.rider_id, now }); // #7488
+  return { bySystem: true, notice };
 }
 
 /**
@@ -157,6 +299,9 @@ export async function flushParkedRider(supabase, rider, { notifyTeamOwner, flush
     .eq("id", rider.id)
     .eq("pending_team_id", targetTeamId)
     .select("id");
+  // #9258: solgt, men hans karriere eller kontrakt sluttede, mens han kørte løbet færdigt.
+  // Frigivelsen vinder (som #6181 hul 6), og køberen får pengene tilbage, når den udføres.
+  if (isWaitingForReleaseError(mErr)) return false;
   if (mErr) throw new Error(`flushParkedRider: flush update failed (${rider.id}): ${mErr.message}`);
   if (!moved || moved.length === 0) return false;
 

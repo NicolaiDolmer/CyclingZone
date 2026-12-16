@@ -22,8 +22,8 @@
 // finder pending_team_id=null → 0 rows → 0 healed.
 
 import { fetchAllRows } from "./supabasePagination.js";
-import { getRidersInActiveStageRace, flushParkedRider } from "./stageRaceTransferDefer.js";
-import { reconcileHeldSaleEscrows } from "./saleEscrowFlow6181.js";
+import { getRidersInActiveStageRace, flushParkedRider, prepareReleaseAfterRace } from "./stageRaceTransferDefer.js";
+import { reconcileHeldSaleEscrows, refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
 // #8153: kun konstanter og rene hjaelpere herfra; kontakten laeses aldrig paa
@@ -149,6 +149,8 @@ async function loadRiderNames(supabase, riderIds) {
  * loebstilmeldinger og send beskeden. Returnerer true, hvis rytteren blev frigivet nu.
  */
 async function executeOne(supabase, row, { now, notifyTeamOwner, riderName }) {
+  // #9258: systemets egne raekker (pension, kontraktudloeb) goeres faerdige foer frigivelsen.
+  const system = await prepareReleaseAfterRace(supabase, row, { now });
   const { data: result, error } = await supabase.rpc("execute_pending_rider_release_8153", {
     p_release_id: row.id,
     p_now: now.toISOString(),
@@ -157,14 +159,16 @@ async function executeOne(supabase, row, { now, notifyTeamOwner, riderName }) {
   if (result?.status !== "executed") return false;
 
   await clearFutureRaceEntriesSafe({ supabase, riderId: row.rider_id, label: "pending_release_8153" });
-  const notice = buildKeyedNotification({
+  // #6181 hul 6: var han solgt og ventede paa holdskiftet, faar koeberen pengene tilbage (een gang).
+  if (system.bySystem) await refundSaleEscrowsForReleasedRiders(supabase, [row.rider_id], { now, sourcePath: "pendingRelease.saleEscrowRefund" });
+  const notice = system.notice ?? buildKeyedNotification({
     titleCode: "notif.riderReleaseExecuted.title",
     messageCode: "notif.riderReleaseExecuted.message",
     messageParams: { rider: riderName ?? "" },
     metadata: { riderId: row.rider_id, raceId: row.race_id },
   });
   try {
-    await notifyTeamOwner(row.team_id, PENDING_RELEASE_NOTIFICATION_TYPE, notice.title, notice.message, row.rider_id, notice.metadata);
+    await notifyTeamOwner(row.team_id, system.notice?.type ?? PENDING_RELEASE_NOTIFICATION_TYPE, notice.title, notice.message, row.rider_id, notice.metadata);
   } catch (notifyErr) {
     // best-effort: frigivelsen er udfoert; en fejlet besked logges, men taeller ikke som en fejlet udfoerelse.
     console.error(`[pendingRelease8153] beskeden ved udfoerelse fejlede (${row.rider_id}): ${errorMessage(notifyErr)}`);
@@ -203,7 +207,7 @@ export async function executePendingReleasesForRace(supabase, race, { now = new 
   if (!race?.id || race.race_type !== "stage_race") return empty;
   const { data, error } = await supabase
     .from(PENDING_RELEASES_TABLE)
-    .select("id, rider_id, team_id, race_id")
+    .select("id, rider_id, team_id, race_id, ordered_by")
     .eq("race_id", race.id)
     .eq("status", "pending");
   if (error) {
@@ -231,7 +235,7 @@ export async function runPendingReleaseHealSweep(supabase, { now = new Date(), n
   try {
     rows = await fetchAllRows(() => supabase
       .from(PENDING_RELEASES_TABLE)
-      .select("id, rider_id, team_id, race_id")
+      .select("id, rider_id, team_id, race_id, ordered_by")
       .eq("status", "pending")
       .order("id"));
   } catch (err) {

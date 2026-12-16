@@ -4483,6 +4483,7 @@ test("processTeamSeasonPayroll: breach-streak >= 2 fryser transfer + tvinger sal
         };
       }
 
+      if (table === "races") return noActiveStageRaces(); // #9258
       throw new Error(`Unexpected table in breach test: ${table}`);
     },
   };
@@ -4740,6 +4741,7 @@ function createForcedSaleDebtPaydownSupabase({ teamId, loans, initialLoanStatus 
           },
         };
       }
+      if (table === "races") return noActiveStageRaces(); // #9258
       throw new Error(`Unexpected table in forced-sale debt-paydown test: ${table}`);
     },
   };
@@ -6746,6 +6748,7 @@ function createDebtClusterSupabase({ teamId, balance = 999_999, enforceIdempoten
           insert(row) { notifications.push(row); return Promise.resolve({ data: row, error: null }); },
         };
       }
+      if (table === "races") return noActiveStageRaces(); // #9258
       throw new Error(`Unexpected table in debt-cluster test (${teamId}): ${table}`);
     },
   };
@@ -8044,3 +8047,9 @@ test("#2976 · en fejlende oprykkerbesked må ikke efterlade pyramiden halvt fly
   assert.equal(captured[0].context.sourcePath, "processDivisionEnd.divisionPromoted");
   assert.equal(captured[0].context.messageCode, "notif.divisionPromoted.message");
 });
+
+// #9258: tvangssalget spørger, hvem der kører et etapeløb. Her kører ingen.
+function noActiveStageRaces() {
+  const q = { select: () => q, eq: () => q, neq: () => q, gt: async () => ({ data: [], error: null }) };
+  return q;
+}
