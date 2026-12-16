@@ -313,6 +313,69 @@ test("#9357 raceRunner: endagsloeb er uaendret, ogsaa hvis stemplet skulle vaere
   assert.deepEqual(on.resultRows, off.resultRows);
 });
 
+// Motor med faste tider: gaps(stageNumber) → { rider_id: sekunder efter etapevinderen }.
+const engineWith = (gaps) => ({
+  version: ENGINE_VERSION_V4,
+  simulateStage: (args) => ({
+    ranked: [...args.entrants]
+      .map((e) => ({ rider_id: e.rider_id, team_id: e.team_id, stageGap: gaps(args.stageNumber)[e.rider_id], components: {} }))
+      .sort((x, y) => x.stageGap - y.stageGap || (x.rider_id < y.rider_id ? -1 : 1))
+      .map((r, i) => ({ ...r, rank: i + 1 })),
+    incidents: [], passages: null, timeline: null,
+  }),
+});
+/** Begge motorstier med den nye regel: hele loebet paa én gang, og etape for etape. */
+function bothPaths({ stages, gaps }) {
+  const race = { ...STAGE_RACE, stages: stages.length };
+  const common = { race, entrants: ENTRANTS, pointsLookup: {}, v3: true, v4Engine: engineWith(gaps), rulesRevision: "official_times_v3", teamClassPerStage: true };
+  const whole = buildRaceResults({ ...common, stages }).resultRows;
+  const staged = [];
+  let prior = [];
+  for (let stageIndex = 0; stageIndex < stages.length; stageIndex += 1) {
+    const { resultRows } = buildStageRowsAccumulated({ ...common, stagesSorted: stages, stageIndex, priorStageRows: prior });
+    staged.push(...resultRows);
+    prior = [...prior, ...resultRows.filter((r) => r.result_type === "stage")];
+  }
+  return { "hele loebet": whole, "etape for etape": staged };
+}
+/** Holdklassementets raekkefoelge efter en etape (team_day undervejs, team paa sidste etape). */
+const teamOrderAfter = (rows, stageNumber) => rows
+  .filter((r) => (r.result_type === "team" || r.result_type === "team_day") && r.stage_number === stageNumber)
+  .sort((x, y) => x.rank - y.rank)
+  .map((r) => r.team_id);
+const perRider = (aTop, aRest, bTop, bRest) => Object.fromEntries(ENTRANTS.map((e, i) => {
+  const n = i % 6;
+  const [top, rest] = e.team_id === "A" ? [aTop, aRest] : [bTop, bRest];
+  return [e.rider_id, n < 3 ? top[n] : rest];
+}));
+
+test("#9357 raceRunner: etaperne laegges sammen: et stort forspring fra etape 1 holder mod knebne dagssejre, i begge stier", () => {
+  // Etape 1: B vinder med 300 s. Etape 2 og 3: A vinder dagen med 30 s. Samlet foerer B hele vejen.
+  // Regner motoren kun dagens etape, foerer A efter etape 2 og 3.
+  const gaps = (n) => (n === 1
+    ? perRider([100, 100, 100], 200, [0, 0, 0], 200)
+    : perRider([0, 0, 0], 200, [10, 10, 10], 200));
+  for (const [path, rows] of Object.entries(bothPaths({ stages: STAGES, gaps }))) {
+    for (const n of [1, 2, 3]) assert.deepEqual(teamOrderAfter(rows, n), ["B", "A"], `${path}, efter etape ${n}`);
+  }
+});
+
+test("#9357 raceRunner: lige tid og ens dagsplaceringer: det samlede klassement afgoer, i begge stier", () => {
+  // Ulige etaper: A vinder dagen med 10 s. Lige etaper: B vinder dagen med 10 s. Efter etape 2 og 4
+  // staar holdene lige paa tid og dagsplaceringer; B har loebets foerende rytter (r06), A har laveste team_id.
+  // Faar reglen et tomt samlet klassement, afgoer team_id, og A staar forrest.
+  const stages = [1, 2, 3, 4].map(mkStage);
+  const gaps = (n) => (n % 2 === 1
+    ? perRider([0, 20, 20], 300, [10, 20, 20], 300)
+    : perRider([30, 0, 0], 300, [0, 10, 10], 300));
+  for (const [path, rows] of Object.entries(bothPaths({ stages, gaps }))) {
+    assert.deepEqual(teamOrderAfter(rows, 1), ["A", "B"], `${path}, efter etape 1`);
+    assert.deepEqual(teamOrderAfter(rows, 2), ["B", "A"], `${path}, efter etape 2 (lige tid)`);
+    assert.deepEqual(teamOrderAfter(rows, 3), ["A", "B"], `${path}, efter etape 3`);
+    assert.deepEqual(teamOrderAfter(rows, 4), ["B", "A"], `${path}, efter etape 4 (lige tid, slutstilling)`);
+  }
+});
+
 // ── Kontakten og startstemplet ──────────────────────────────────────────────
 
 function configStub(value) {

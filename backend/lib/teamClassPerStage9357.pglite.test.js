@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 import { sanitizeForPglite } from "./testdb/sanitizeForPglite.js";
-import { simulateStageByIndex } from "./raceRunner.js";
+import { simulateRace, simulateStageByIndex } from "./raceRunner.js";
 import { applyStageResultAtomic } from "./stageResultRpc.js";
 import { ABILITY_KEYS } from "./raceSimulator.js";
 import { DEMAND_VECTORS } from "./raceStageProfileGenerator.js";
@@ -232,6 +232,17 @@ function makeClient({ crashBeforeWrite = false } = {}) {
   return {
     from: (table) => (REAL_TABLES.has(table) ? realTable(table) : fixtureTable(state[table] || [])),
     async rpc(name, args = {}) {
+      if (name === "apply_race_results_batch") {
+        try {
+          const { rows } = await db.query(
+            "SELECT apply_race_results_batch($1::uuid, $2::integer[], $3::jsonb) AS res",
+            [args.p_race_id, args.p_stage_numbers, JSON.stringify(args.p_result_rows)],
+          );
+          return { data: rows[0].res, error: null };
+        } catch (e) {
+          return { data: null, error: pgError(e) };
+        }
+      }
       if (name !== "apply_stage_result") return { data: null, error: null };
       if (crashBeforeWrite) throw new Error("nedbrud foer skrivning");
       try {
@@ -266,6 +277,26 @@ async function runStage(stageIndex, { crashBeforeWrite = false, crashAfterWrite 
     recomputeRaceDays: async () => 12,
     processBoardWeekend: async () => ({}),
     applyFatigue: async () => ({ updated: 0 }),
+    checkV3Enabled: async () => true,
+    checkV4Enabled: async () => false,
+  });
+}
+
+/** Hele løbet på én gang gennem den rigtige motor og den rigtige apply_race_results_batch. */
+async function runWholeRace() {
+  const { rows: [race] } = await db.query("SELECT id, season_id, name, race_type, race_class, stages, squad, stages_completed, status FROM races WHERE id = $1", [RACE]);
+  return simulateRace({
+    supabase: makeClient(),
+    race,
+    now: NOW,
+    ensureSeasonStandings: async () => {},
+    updateStandings: async () => {},
+    refreshYouthStandings: async () => {},
+    recomputeRaceDays: async () => 12,
+    processBoardWeekend: async () => ({}),
+    applyFatigue: async () => ({ updated: 0 }),
+    loadStageGameDays: async () => new Map(),
+    applyGrandTourRestDayFatigue: async () => ({ updated: 0 }),
     checkV3Enabled: async () => true,
     checkV4Enabled: async () => false,
   });
@@ -419,4 +450,26 @@ test("#9357 PGlite: nedbrud EFTER skrivning på etape 1, tændt kontakt slukkes 
   await runStage(2);
   assert.deepEqual(await stamp(), { s: true, n: 3 });
   for (const n of [1, 2, 3]) assert.deepEqual(await savedTeamOrder(n), await expectedNewOrder(n), `etape ${n}: ny regel`);
+});
+
+// ── Hele løbet på én gang (simulateRace) ────────────────────────────────────
+
+test("#9357 PGlite hele løbet: tændt kontakt stempler løbet og gemmer holdklassementet efter den nye regel på hver etape", async () => {
+  const base = await oldRuleBaseline();
+  await setFlag("on");
+  await runWholeRace();
+  assert.equal((await stamp()).s, true, "løbet er stemplet ved start");
+  for (const n of [1, 2, 3]) {
+    assert.deepEqual(await savedTeamOrder(n), await expectedNewOrder(n), `etape ${n}: gemt rækkefølge = ny regel på de gemte etaperækker`);
+  }
+  assert.notDeepEqual(await savedTeamOrder(3), base.orders[2], "slutstillingen afviger fra den hidtidige regel");
+  assert.notDeepEqual(await savedTeamOrder(2), base.orders[1], "stillingen efter etape 2 afviger fra den hidtidige regel");
+  assert.deepEqual(withoutTeamRows(await savedRows()), withoutTeamRows(base.rows), "alle andre rækker er uændrede");
+});
+
+test("#9357 PGlite hele løbet: slukket kontakt giver intet stempel og præcis de rækker, etapestien gemmer i dag", async () => {
+  const base = await oldRuleBaseline();
+  await runWholeRace();
+  assert.equal((await stamp()).s, null);
+  assert.deepEqual(await savedRows(), base.rows);
 });
