@@ -141,6 +141,23 @@ test('ingen kommentar overhovedet giver "ingen kommentarblok"-besked', () => {
   assert.match(found[0].message, /ingen kommentarblok/);
 });
 
+test('generel major-regel ("*" kun semver-major) er politik, ikke en undtagelse', () => {
+  const yml = [
+    'ignore:',
+    '  - dependency-name: "*"',
+    '    update-types: ["version-update:semver-major"]',
+  ].join('\n');
+  assert.deepEqual(scanDependabotIgnores(yml, 'fixture.yml', NOW), []);
+});
+
+test('"*" uden major-only update-types er stadig en undtagelse der kraever begrundelse', () => {
+  const yml = [
+    'ignore:',
+    '  - dependency-name: "*"',
+  ].join('\n');
+  assert.equal(scanDependabotIgnores(yml, 'fixture.yml', NOW).length, 1);
+});
+
 // -------------------------------------------------------------- repoet selv
 
 test('repoets NUVÆRENDE .github/dependabot.yml + dependency-review.yml er fri for fejlklassen', () => {
