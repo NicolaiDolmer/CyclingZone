@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.632",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Injury badge no longer counts the race day just settled",
+        "body": "An injured rider's badge showed one race day too many. It now counts only the race days still ahead."
+      },
+      "da": {
+        "title": "Skademærket tæller ikke længere den løbsdag med, der lige er afregnet",
+        "body": "En skadet rytters mærke viste én løbsdag for meget. Nu tæller det kun de løbsdage, der er tilbage."
+      },
+      "refs": [
+        9339
+      ]
+    }
+  ]
+},
+{
   "version": "7.631",
   "date": "2026-12-16",
   "changes": [
