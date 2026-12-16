@@ -482,7 +482,7 @@ Ved annullering: `pending_team_id` ryddes defensivt, **alle** unikke budgivere f
 **Ingen penge bevæger sig** - bud reserverer aldrig faktisk saldo (§8), de binder kun
 disponibel balance logisk.
 
-Finaliseringen kan **også** ende i `cancelled` uden admin, i tre tilfælde (§7).
+Finaliseringen kan **også** ende i `cancelled` uden admin, i fem tilfælde (§7): #2, #4, #5, #6 og #7. En faldet handel (ingen betaling, intet ejerskifte) lukkes altid `cancelled`, aldrig `completed`. Historik og statistik læser `completed` + `current_bidder_id` som et køb (#9390).
 
 ---
 
@@ -498,8 +498,8 @@ guards ligger bevidst før pengeflytning.
 | 3 | ungdomsgrenen | `is_youth` → `finalizeYouthAuctionRecord` | `:924-936` |
 | 4 | `cancelled_stale_owner` | rytteren skiftede ejer bag om auktionen | `:947-983` |
 | 5 | `cancelled_insufficient_balance` | vinderen har ikke råd ved hammerslag | `:996-1030` |
-| 6 | `squad_full` | vinderens trup er fuld ved tildeling (hard cap, ingen buffer) | `:1037-1077` |
-| 7 | `seller_squad_floor` | historisk kompatibilitet for eksplicit positivt RPC-gulv; normale kald sender nul (#8015) | `marketUtils.js` |
+| 6 | `squad_full` | vinderens trup er fuld ved tildeling (hard cap, ingen buffer). Status `cancelled` (#9390) | `:1037-1077` |
+| 7 | `seller_squad_floor` | historisk kompatibilitet for eksplicit positivt RPC-gulv; normale kald sender nul (#8015). Status `cancelled` (#9390) | `marketUtils.js` |
 | 8 | `completed` / `no_bids` / `guaranteed_sale` | normalen | `:1392`, `:1510` |
 
 **Ungdomsgrenen, senior-først (ejer-regel 19/7, #2701):** har vinderen plads på
