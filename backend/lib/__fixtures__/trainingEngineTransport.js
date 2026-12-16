@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 // #9248 -> #9339: the engine's supabase calls run as real SQL against PostgreSQL 17
-// (CI shard 2) or PGlite. Moved here from trainingRaceSlot9248.pg17.test.js unchanged
+// (CI shard 2) or PGlite. Taken unchanged from the PG17 race-slot test in PR #9323
 // so both tests drive runTeamTrainingDay through the same bridge. #9339 adds one
 // shape: an inner many-to-one embed (`races!inner(cols)` with `races.col` filters),
 // which the forecast's date lookup (resolveDayCloseStatus) uses.
