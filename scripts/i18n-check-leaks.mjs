@@ -101,6 +101,8 @@ export const EXEMPT_FILES = new Map([
   ["frontend/src/pages/TermsPage.jsx", "DA-udgaven i dual-page-mønster (#2813, TermsPageEn.jsx er EN)."],
   ["frontend/src/pages/TermsPageEn.jsx", "EN-side, men citerer danske klageorganers egennavne (Nævnenes Hus / Center for Klageløsning) i juridisk tekst (#2813)."],
   ["backend/lib/seasonTransitionReadiness.js", "Admin-only readiness-gate (#1346): detail-/fejl-strenge vises kun i admin-UI (DA-konvention) og admin_log."],
+  ["backend/lib/seasonCutoverStart9435.js", "Admin/ops (#9435): årsagerne vises kun i admins svar på sæsonskiftet og i den private drift-kanal. Samme kategori som seasonTransitionReadiness.js."],
+  ["backend/lib/seasonCutoverTick9435.js", "Ren cron-/ops-kode (#9435): alarmteksterne går kun til Sentry og den private drift-kanal (ejeren, dansk). Ingen route."],
   ["backend/lib/aluntaSubscriptionReconcile.js", "Ren cron-/ops-kode (#2736): ingen route, intet res.json() nogensinde — throw'ne fejl fanges kun af cron.js' interne trackedTick (console.error + Sentry) eller det manuelle CLI-scripts konsol-output. Rammer aldrig en spiller-synlig API-response."],
   ["backend/lib/outageMonitor.js", "Ren cron-/ops-kode (#6854): ingen route, intet res.json() nogensinde. Udfalds-vagten sender kun til den private Discord-ops-kanal (ejeren, dansk) og logger til console. Rammer aldrig en spiller-synlig API-response."],
   ["backend/lib/aluntaPeriodRollWatch.js", "Ren cron-/ops-kode (#4555), samme kategori som aluntaSubscriptionReconcile.js ovenfor: ingen route, intet res.json() nogensinde — kaldes kun fra cron.js' trackedTick (console.warn + Sentry ved fund). Rammer aldrig en spiller-synlig API-response."],
