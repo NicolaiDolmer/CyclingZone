@@ -327,6 +327,14 @@ export function betaAccessMockRoute(url, method, init) {
   if (/\/api\/me\/ui-prefs$/.test(url) && method === "GET") return json({ prefs: uiPrefs, available: true });
   if (/\/api\/me\/ui-prefs$/.test(url) && method === "PUT") {
     const prefs = readBody(init).prefs;
+    // #9074/#9329: kolonnevalget (skjulte nøgler som tekst) gemmes også i preview.
+    const columnKeys = prefs && typeof prefs === "object"
+      ? Object.keys(prefs).filter((key) => key.startsWith("table_hidden_columns_") && typeof prefs[key] === "string")
+      : [];
+    if (columnKeys.length > 0 && columnKeys.length === Object.keys(prefs).length) {
+      uiPrefs = { ...uiPrefs, ...Object.fromEntries(columnKeys.map((key) => [key, prefs[key]])) };
+      return json({ ok: true, prefs: uiPrefs, available: true });
+    }
     if (!prefs || typeof prefs !== "object" || typeof prefs.race_route_hidden !== "boolean") {
       return json({ error: "Invalid value for: race_route_hidden", errorCode: "ui_prefs_invalid_value" }, 400);
     }

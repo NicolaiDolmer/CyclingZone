@@ -100,6 +100,13 @@
     "winningBid": "Enchère gagnante",
     "fairPlayNote": "Seules les enchères réalisées sont affichées ici. Les plafonds d'enchère automatique et les stratégies actives restent toujours privés, même après la clôture de l'enchère."
   },
+  "columnGroups": {
+    "rider": "Coureur",
+    "auction": "Enchère",
+    "level": "Niveau",
+    "economy": "Économie",
+    "abilities": "Aptitudes"
+  },
   "table": {
     "rider": "Coureur",
     "nation": "Nation",

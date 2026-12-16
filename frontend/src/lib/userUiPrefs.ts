@@ -18,6 +18,10 @@ export const UI_PREF_SCHEMA = {
   race_route_hidden: "boolean",
   // #9074: rytterdatabasens skjulte kolonner, kommasepareret ("" = alle vises).
   table_hidden_columns_rider_database: "string",
+  // #9329: Auktioners kolonneark (TASTE P25), samme form. Backendens allowlist
+  // skal have samme nøgle, før valget kan gemmes på kontoen; indtil da svarer
+  // serveren 400, og valget lever i den lokale kopi på enheden.
+  table_hidden_columns_auctions: "string",
 } as const;
 export type UiPrefKey = keyof typeof UI_PREF_SCHEMA;
 type UiPrefTypeOf<T> = T extends "boolean" ? boolean : T extends "string" ? string : never;
