@@ -1,0 +1,107 @@
+// #8784: en push om en auktion åbner netop den auktion. "Byd igen" åbner kun
+// budfeltet og byder aldrig; en gammel besked åbner den afsluttede auktion uden
+// budfelt. Tallet på app-ikonet er "Skal handles", ikke de ulæste.
+import type { Page } from "@playwright/test";
+import { test, expect } from "./e2e-base.js";
+import { AUCTIONS, installNetworkMocks, json, login, RIVAL_TEAM, stabilizePage } from "./fixtures.js";
+
+const FINISHED = {
+  ...AUCTIONS[0],
+  id: "auction-finished-8784",
+  status: "completed",
+  current_price: 214000,
+  current_bidder_id: RIVAL_TEAM.id,
+  current_bidder: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name },
+  calculated_end: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+};
+
+/** Tæller alle skrivende kald til auktionerne: linket må aldrig give et. */
+async function recordBids(page: Page): Promise<string[]> {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET" && request.method() !== "OPTIONS" && request.url().includes("/api/auctions")) writes.push(request.url());
+  });
+  return writes;
+}
+
+test.beforeEach(async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  // Én afsluttet auktion slås op på id; mockens standard kender ikke id-filteret.
+  await page.route("**/rest/v1/auctions?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("id")) return route.fallback();
+    const hit = params.get("id") === `eq.${FINISHED.id}` && params.get("status") === "eq.completed";
+    return json(route, hit ? [FINISHED] : []);
+  });
+});
+
+test("tryk på beskeden åbner auktionen, og adressen ryddes", async ({ page }) => {
+  await login(page);
+  const writes = await recordBids(page);
+  await page.goto("/auctions?auction=auction-1");
+  const sheet = page.getByTestId("auction-sheet");
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByTestId("auction-sheet-bid-input")).toBeVisible();
+  await expect(sheet.getByTestId("auction-sheet-bid-input")).not.toBeFocused();
+  await expect(page).not.toHaveURL(/[?&](auction|bid)=/);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  expect(writes).toEqual([]);
+});
+
+test("Byd igen åbner kun budfeltet og byder aldrig", async ({ page }) => {
+  await login(page);
+  const writes = await recordBids(page);
+  await page.goto("/auctions?auction=auction-1&bid=1");
+  const input = page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid-input");
+  await expect(input).toBeFocused();
+  await expect(page).not.toHaveURL(/[?&](auction|bid)=/);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  expect(writes).toEqual([]);
+});
+
+for (const query of ["", "&bid=1"]) {
+  test(`gammel besked om en afsluttet auktion: auktionen vises uden budfelt (${query || "tryk"})`, async ({ page }) => {
+    await login(page);
+    await page.goto(`/auctions?auction=${FINISHED.id}${query}`);
+    const sheet = page.getByTestId("auction-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText("214.000");
+    await expect(sheet.getByTestId("auction-sheet-bid-input")).toHaveCount(0);
+    await expect(sheet.getByTestId("auction-sheet-bid")).toHaveCount(0);
+    await expect(sheet.getByTestId("auction-sheet-proxy")).toHaveCount(0);
+  });
+}
+
+test("en auktion der ikke findes: auktionssiden vises som normalt", async ({ page }) => {
+  await login(page);
+  await page.goto("/auctions?auction=auction-unknown");
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&](auction|bid)=/);
+  await expect(page.getByTestId("auction-sheet")).toHaveCount(0);
+});
+
+test("tallet på app-ikonet er 'Skal handles'; et fejlet opslag nulstiller det ikke", async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: Array<number | "clear"> = [];
+    Object.assign(window, { __badge: calls });
+    Object.defineProperty(navigator, "setAppBadge", { configurable: true, value: async (n: number) => { calls.push(n); } });
+    Object.defineProperty(navigator, "clearAppBadge", { configurable: true, value: async () => { calls.push("clear"); } });
+  });
+  let ok = true;
+  await page.route("**/api/inbox/pending", (route) => ok
+    ? json(route, { transfer_offers: [{ id: "t1" }, { id: "t2" }], swap_offers: [], counts: { transfer_offers: 2, swap_offers: 0, total: 2 } })
+    : json(route, { error: "down" }, 500));
+  await login(page);
+  const badge = () => page.evaluate(() => (window as unknown as { __badge: Array<number | "clear"> }).__badge);
+  await expect.poll(badge).toContain(2);
+  expect((await badge()).at(-1)).toBe(2);
+
+  ok = false;
+  const failed = page.waitForResponse((r) => r.url().endsWith("/api/inbox/pending") && r.status() === 500);
+  await page.goto("/auctions");
+  await failed;
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+  expect(await badge()).toEqual([]);
+});
