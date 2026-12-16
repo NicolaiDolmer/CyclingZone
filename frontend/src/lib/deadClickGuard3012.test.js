@@ -129,10 +129,11 @@ test("StandingsPage compare-knappen bruger useBlockedAction + BlockedNote", () =
 test("TransfersPage OwnListingActions + MarketOfferForm bruger useBlockedAction", () => {
   const src = read("../pages/TransfersPage.jsx");
   const ownListing = body(src, "function OwnListingActions(", "function MarketOfferForm(", "TransfersPage.OwnListingActions");
-  assert.match(ownListing, /const priceBlock = useBlockedAction\(/);
+  // #9409: blockedByField lader knappen pege paa feltets egen besked, naar teksten er ugyldig; den er stadig aria-disabled med en synlig grund.
+  assert.match(ownListing, /const priceBlock = (?:blockedByField\(\s*)?useBlockedAction\(/);
   assert.match(ownListing, /<BlockedNote/);
   const offerForm = body(src, "function MarketOfferForm(", "function MarketListingSheet(", "TransfersPage.MarketOfferForm");
-  assert.match(offerForm, /const offerBlock = useBlockedAction\(/);
+  assert.match(offerForm, /const offerBlock = (?:blockedByField\(\s*)?useBlockedAction\(/);
   assert.match(offerForm, /<BlockedNote/);
 });
 
