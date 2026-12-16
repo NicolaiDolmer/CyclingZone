@@ -130,6 +130,19 @@ export function s7CalendarRulesApply(seasonNumber) {
   return s6RouteRulesApply(seasonNumber) && Number(seasonNumber) >= FACTUAL_TERRAIN_RULES_FIRST_SEASON;
 }
 
+/** #9431: frøet kalender-værktøjet bygger hver sæson med (materializerens default). */
+export const FIXED_CALENDAR_SEED = 1;
+
+/**
+ * #9431: frøet admin-vejen bygger en sæson med. Fra S7 er det værktøjets faste frø: et andet frø
+ * vælger andre løb, så knappen og værktøjet ellers ville bygge hver sin kalender, og Division 1
+ * kunne miste et løb ungdommen deler. Før S7 er det sæsonnummeret, som hidtil.
+ * @param {number|string|null|undefined} seasonNumber
+ */
+export function calendarSeedForSeason(seasonNumber) {
+  return s7CalendarRulesApply(Number(seasonNumber)) ? FIXED_CALENDAR_SEED : (Number(seasonNumber) || FIXED_CALENDAR_SEED);
+}
+
 /** #9431: S7-reglerne for et seed-loeb (season_number saettes af materializeren). @param {any} race */
 export function isS7Race(race) {
   return s7CalendarRulesApply(race?.season_number);

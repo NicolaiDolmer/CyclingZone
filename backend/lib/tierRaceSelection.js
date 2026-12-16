@@ -353,19 +353,25 @@ export function selectTierRaceSet({
 export const TERRAIN_SEARCH_MAX_SWAPS = 8;
 
 /**
+ * @typedef {{ violations: string[], loss: number, dirtOver: number, highMountainShort: number }} TerrainState
+ * @typedef {{ race: any, result: TerrainState }} TerrainPick
+ * @typedef {{ out: string[], in: string[], rule: string }} TerrainSwap
+ */
+
+/**
  * @param {{
  *   selection: { stageRaces: any[], oneDayRaces: any[] }, catalog: any[], seed?: number,
  *   allowedClasses?: readonly string[]|null, classStageLengthBand?: any, priorityArchetypes?: readonly string[]|null,
  *   downstreamProtectedArchetypes?: Record<string, string[]|null>|null,
  *   typeLimits?: Record<string, number>|null, maxSwaps?: number,
  *   describe: (race: any) => { dirt: number, highMountain: number, flat: boolean, fixedRoute: boolean, type: string|null, key: string },
- *   evaluate: (races: any[]) => { violations: string[], loss: number, dirtOver: number, highMountainShort: number },
+ *   evaluate: (races: any[]) => TerrainState,
  * }} args
  *   catalog     de løb divisionen kan vælge imellem (cross-tier-dedup er allerede trukket fra)
  *   typeLimits  ejerens tabel A for divisionen (TIER_IDENTITY_DISTRIBUTION[tier])
  *   describe    ét løbs faktiske terræn; `key` er ens for løb der er ens for målene
  *   evaluate    hele udvalgets mål; `loss` er afstanden til målene (lavere er bedre)
- * @returns {{ stageRaces: any[], oneDayRaces: any[], swaps: Array<{ out: string[], in: string[], rule: string }>, violations: string[] }}
+ * @returns {{ stageRaces: any[], oneDayRaces: any[], swaps: TerrainSwap[], violations: string[] }}
  */
 export function rebalanceTierTerrain({
   selection, catalog, seed = 1, allowedClasses = null, classStageLengthBand = null, priorityArchetypes = null,
@@ -377,7 +383,7 @@ export function rebalanceTierTerrain({
   const byId = new Map(catalog.map((r) => [r.id, r]));
   const start = [...selection.stageRaces, ...selection.oneDayRaces].map((r) => byId.get(r.id)).sort(compare);
   let chosen = start;
-  /** @type {Array<{ out: string[], in: string[], rule: string }>} */
+  /** @type {TerrainSwap[]} */
   let swaps = [];
   let state = evaluate(start);
 
@@ -407,9 +413,9 @@ export function rebalanceTierTerrain({
     });
   };
   const after = (/** @type {any[]} */ out, /** @type {any[]} */ incoming) => [...chosen.filter((r) => !out.includes(r)), ...incoming].sort(compare);
-  const better = (/** @type {any} */ a, /** @type {any} */ b) => a.violations.length - b.violations.length || a.loss - b.loss;
+  const better = (/** @type {TerrainState} */ a, /** @type {TerrainState} */ b) => a.violations.length - b.violations.length || a.loss - b.loss;
   const best = (/** @type {any[]} */ out, /** @type {any[]} */ options) => {
-    let pick = null;
+    let pick = /** @type {TerrainPick | null} */ (null);
     for (const r of options) {
       const result = evaluate(after(out, [r]));
       if (!pick || better(result, pick.result) < -1e-9) pick = { race: r, result };
@@ -444,7 +450,8 @@ export function rebalanceTierTerrain({
   const addHighMountain = () => {
     while (state.highMountainShort > 0) {
       const flats = [...chosen].reverse().filter((r) => stagesOf(r) === 1 && describe(r).flat && removable(r));
-      let pick = null, out = [];
+      let pick = /** @type {TerrainPick | null} */ (null);
+      let out = /** @type {any[]} */ ([]);
       for (let stages = 2; stages <= flats.length && !pick; stages++) {
         out = flats.slice(0, stages);
         pick = best(out, candidates(out, stages).filter((r) => describe(r).highMountain > 0 && describe(r).dirt === 0));
@@ -459,7 +466,7 @@ export function rebalanceTierTerrain({
   // Trin 3: ét løb ud, ét løb ind med samme antal etaper. Ved lighed går det lavest rangerede løb ud.
   const search = () => {
     for (let n = 0; state.violations.length && n < maxSwaps; n++) {
-      let move = null;
+      let move = /** @type {{ out: any, pick: TerrainPick } | null} */ (null);
       const tried = new Set();
       for (const out of [...chosen].reverse()) {
         const key = `${stagesOf(out)}:${describe(out).key}`;
@@ -474,7 +481,7 @@ export function rebalanceTierTerrain({
     }
   };
 
-  let winner = null;
+  let winner = /** @type {{ chosen: any[], swaps: TerrainSwap[], state: TerrainState } | null} */ (null);
   for (const steps of [[reduceDirt, addHighMountain, search], [reduceDirt, search], [search]]) {
     chosen = start;
     swaps = [];

@@ -43,11 +43,49 @@
 import { generateRaceStageProfiles, balanceFinaleQuotas } from "./raceStageProfileGenerator.js";
 import { scoreSeason } from "./raceRouteRealismMetrics.js";
 import { computeStageOrderStats, detectStageOrderViolations } from "./stageOrderMetrics.js";
+import { tierTerrainViolations } from "./tierTerrainPlan.js";
+import { evaluateS5BenchmarkGate, isGrandTourRace, loadS5Benchmark } from "./s5BenchmarkGate.js";
+import { S6_FINISH_TARGETS, S6_FINISH_TOLERANCE_PP, s6FinishShares } from "./stageFinaleMetrics.js";
 
 // 12 forsøg. Målt pr.-forsøg-fejlrate: tier 1 ≈ 44 % (GT-bånd), tier 3 ≈ 16 %,
 // tier 4 ≈ 3 %. Værste tier giver 0,44^12 ≈ 6·10⁻⁵ restrisiko — langt under
 // accept-kravet på 1 %, og 12 in-memory-genereringer af én tier koster millisekunder.
 export const MAX_REALISM_DRAW_ATTEMPTS = 12;
+
+// #9431: fra S7 skal samme træk også holde §5, §6, §6b, §7g og benchmarken (seasonTargetFailures).
+// Flere krav på én gang giver færre træk der består, så søgningen er længere. Loftet er ejerens.
+export const S7_MAX_DRAW_ATTEMPTS = 60;
+
+/**
+ * #9431: de kalender-krav et træk SKAL holde fra S7, ud over realisme og etaperækkefølge.
+ *
+ * RODÅRSAGEN: gen-trækket kendte kun realisme-båndene. Terræn- og afslutningsmålene blev målt
+ * bagefter, så et træk der brød dem, blev valgt uden at det næste blev prøvet. Her bruges portenes
+ * egne funktioner; intet mål er skrevet to steder.
+ *
+ * @param {{ tier: number, drawn: Array<{ seedRace: any, stages: any[] }>, seasonNumber: number,
+ *   coverage?: { classStageLengthBand?: any, oneDayShareMin?: any, terrainFamilyMin?: any, mountainFreeMin?: any },
+ *   benchmark?: object[] }} args
+ * @returns {string[]}
+ */
+export function seasonTargetFailures({ tier, drawn, seasonNumber, coverage = {}, benchmark = loadS5Benchmark() }) {
+  const races = drawn.map(({ seedRace, stages }) => ({ ...seedRace, stages }));
+  const failures = tierTerrainViolations({ tier, rows: drawn.map((d) => d.seedRace), profiles: drawn.map((d) => d.stages), ...coverage });
+
+  const finish = s6FinishShares(drawn.flatMap((d) => d.stages));
+  for (const key of /** @type {const} */ (["up", "flatSprint"])) {
+    const [lo, hi] = S6_FINISH_TARGETS.senior[key];
+    if (finish[key] < lo - S6_FINISH_TOLERANCE_PP - 1e-9 || finish[key] > hi + S6_FINISH_TOLERANCE_PP + 1e-9) {
+      failures.push(`tier ${tier}: finish share "${key}" ${finish[key].toFixed(1)} % outside ${lo}-${hi} % ±${S6_FINISH_TOLERANCE_PP} pp (§7g, #9431)`);
+    }
+  }
+
+  // Del 1 (hver etape) gælder alle divisioner; del 2 og 3 gælder Grand Tours, som kun Division 1 har.
+  const { parts } = evaluateS5BenchmarkGate({ races, seasonNumber, benchmark });
+  failures.push(...parts.stages.violations);
+  if (races.some(isGrandTourRace)) failures.push(...parts.grandTours.violations, ...parts.season.violations);
+  return failures;
+}
 
 /**
  * Generér én tiers løb ved ét bestemt forsøg (attempt) og score det.
@@ -55,11 +93,13 @@ export const MAX_REALISM_DRAW_ATTEMPTS = 12;
  * (samme kontrakt som scorecardet, #2854) — den forsvinder aldrig tavst.
  *
  * @param {{tier:number, seedRaces:Array<object>, errors?:string[], attempt:number,
- *          generateProfiles?:Function}} args
+ *          generateProfiles?:Function, extraFailures?:null|((args:{tier:number, drawn:Array<{seedRace:any, stages:any[]}>})=>string[])}} args
+ *   extraFailures  yderligere krav til trækket (#9431, fra S7); null = uændret adfærd
  * @returns {{entry:{tier,races,errors}, failures:string[]}}
  */
-export function drawTierAttempt({ tier, seedRaces = [], errors = [], attempt = 0, generateProfiles = generateRaceStageProfiles }) {
+export function drawTierAttempt({ tier, seedRaces = [], errors = [], attempt = 0, generateProfiles = generateRaceStageProfiles, extraFailures = null }) {
   const races = [];
+  const drawnSeedRaces = [];
   const drawErrors = [...errors];
   for (const seedRace of seedRaces) {
     let stages;
@@ -74,6 +114,7 @@ export function drawTierAttempt({ tier, seedRaces = [], errors = [], attempt = 0
       continue;
     }
     races.push({ name: seedRace.name ?? null, race_type: seedRace.race_type, terrain_archetype: seedRace.terrain_archetype ?? null, stages });
+    drawnSeedRaces.push(seedRace);
   }
   // #5405: finale-typerne fordeles efter kvote over HELE tierens løbssæt (se
   // balanceFinaleQuotas). Det sker HER, før scoringen, så gen-træk-søgningen, gaten,
@@ -93,7 +134,8 @@ export function drawTierAttempt({ tier, seedRaces = [], errors = [], attempt = 0
   const stageOrderFailures = stageOrderStats.stageRaces > 0
     ? detectStageOrderViolations({ stats: stageOrderStats, label: `tier ${tier}` })
     : [];
-  return { entry, failures: [...failures, ...stageOrderFailures] };
+  const extra = extraFailures ? extraFailures({ tier, drawn: drawnSeedRaces.map((seedRace, i) => ({ seedRace, stages: races[i].stages })) }) : [];
+  return { entry, failures: [...failures, ...stageOrderFailures, ...extra] };
 }
 
 /**
@@ -107,11 +149,11 @@ export function drawTierAttempt({ tier, seedRaces = [], errors = [], attempt = 0
  *   firstDrawFailures  = attempt 0's brud (tomt hvis det kanoniske træk bestod) —
  *                        rapporterings-materiale, så et re-draw aldrig sker i tavshed
  */
-export function resolveTierDraw({ tier, seedRaces = [], errors = [], generateProfiles = generateRaceStageProfiles, maxAttempts = MAX_REALISM_DRAW_ATTEMPTS } = {}) {
+export function resolveTierDraw({ tier, seedRaces = [], errors = [], generateProfiles = generateRaceStageProfiles, maxAttempts = MAX_REALISM_DRAW_ATTEMPTS, extraFailures = null } = {}) {
   const attempts = Math.max(1, Number(maxAttempts) || 1);
   let firstDraw = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const drawn = drawTierAttempt({ tier, seedRaces, errors, attempt, generateProfiles });
+    const drawn = drawTierAttempt({ tier, seedRaces, errors, attempt, generateProfiles, extraFailures });
     if (attempt === 0) firstDraw = drawn;
     if (drawn.failures.length === 0) {
       return {

@@ -21,7 +21,7 @@ import { buildScheduleRows } from "./raceCalendarScheduling.ts";
 import { generateRaceStageProfiles, balanceFinaleQuotas, toStageProfileRow } from "./raceStageProfileGenerator.js";
 import { applyUniformTierTilt } from "./tierUniformFillerTilt.js";
 import { makeS5TierProfileGenerator } from "./s5TierTerrainQuota.js";
-import { resolveTierDraw } from "./raceRouteRealismDraw.js";
+import { resolveTierDraw, seasonTargetFailures, S7_MAX_DRAW_ATTEMPTS } from "./raceRouteRealismDraw.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { filterSeniorSquadRows, selectSeniorRacePool } from "./racePoolCatalog.js";
 import {
@@ -47,7 +47,7 @@ import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { withSeniorSquadScope } from "./squads.js";
 // #5644 (Y5): en trups kalender (u23/junior) bygges fra truppens eget katalog med sin egen
 // lille pakker og sin egen taethed (SQUAD_CALENDAR). Senior er default og bit-identisk.
-import { SQUAD_CALENDAR, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7CalendarRulesApply } from "./calendarTierCaps.js";
+import { SQUAD_CALENDAR, CALENDAR_SQUADS, calendarPlacementRulesForSeason, s7CalendarRulesApply, FIXED_CALENDAR_SEED } from "./calendarTierCaps.js";
 import { detectSeasonPlacementRuleViolations } from "./calendarPlacementGates.js";
 import { packSquadCalendar, squadSlotsForDate } from "./squadCalendarPacker.js";
 // #7471: ungdommens mini-udgaver af seniorloebene (samme dage som seniorens D1).
@@ -598,7 +598,7 @@ function selectTierRaces({ tier, quota, seasonQuota, seasonNumber, selectArgs, c
   }
   const seasonIds = new Set([...races.stageRaces, ...races.oneDayRaces].map((r) => r.id));
   const sel = selectTierRaceSet({ ...selectArgs, quota, catalog: selectArgs.catalog.filter((/** @type {any} */ c) => seasonIds.has(c.id)) });
-  if (sel.quotaHit) return { sel, terrainSwaps: swaps, terrainViolations: [] };
+  if (sel.quotaHit) return { sel, terrainSwaps: swaps, terrainViolations: [], seasonIds };
   const names = new Set([...sel.stageRaces, ...sel.oneDayRaces].map((r) => r.name));
   const ids = new Set([...sel.stageRaces, ...sel.oneDayRaces].map((r) => r.id));
   const rest = selectTierRaceSet({
@@ -611,7 +611,7 @@ function selectTierRaces({ tier, quota, seasonQuota, seasonNumber, selectArgs, c
       stageGameDays: sel.stageGameDays + rest.stageGameDays, totalGameDays: sel.totalGameDays + rest.totalGameDays,
       quotaHit: rest.quotaHit, shortfall: rest.shortfall,
     },
-    terrainSwaps: swaps, terrainViolations: [],
+    terrainSwaps: swaps, terrainViolations: [], seasonIds,
   };
 }
 
@@ -630,7 +630,7 @@ export function buildTierMaterializationPlan({
   density = TIER_DENSITY,
   overlapCaps = TIER_OVERLAP_CAP,
   slots = TIER_STAGE_SLOTS,
-  baseSeed = 1,
+  baseSeed = FIXED_CALENDAR_SEED,
   forceTiers = [],
   // #4845 (ejer 6/9): faelles antal loebsdage pr. saeson i ALLE divisioner. null = uaendret
   // adfaerd (antallet er et soegeresultat pr. division, som foer #4845).
@@ -799,7 +799,7 @@ export function buildTierMaterializationPlan({
       continue;
     }
 
-    const { sel, terrainSwaps, terrainViolations } = selectTierRaces({
+    const { sel, terrainSwaps, terrainViolations, seasonIds = null } = selectTierRaces({
       tier, quota, seasonQuota: dens * RACE_DATES_WITH_SUNDAY_TRANSITION, seasonNumber, coverage: terrainCoverage,
       selectArgs: {
         catalog: availableCatalog, seed: (baseSeed ^ tier) >>> 0,
@@ -919,6 +919,8 @@ export function buildTierMaterializationPlan({
     tierPlans.push({
       tier, quota, density: dens, realDays, overlapCap: cap, calendarViolations,
       ...(terrainSwaps ? { terrainSwaps } : {}), // #9431: kun fra S7
+      // #9431: et udsnit bærer hele sæsonens løb med, så puljens ruter trækkes præcis som søsterpuljernes.
+      ...(seasonIds ? { seasonRaceRows: availableCatalog.filter((c) => seasonIds.has(c.id)).map((c) => ({ pool_race_id: c.id, name: c.name ?? null, race_class: c.race_class, race_type: c.race_type, stages: c.stages })) } : {}),
       totalGameDays: sel.totalGameDays, quotaHit: sel.quotaHit, shortfall: sel.shortfall,
       raceCount: packed.placements.length,
       load: packed.load, emptyDays: packed.emptyDays, underfilledDays: packed.underfilledDays,
@@ -984,7 +986,7 @@ export function buildTierMaterializationPlan({
  */
 export async function materializeTierCalendars({
   supabase, seasonId, seasonStartDate = null, from = new Date(),
-  baseSeed = 1, tiers = null, forceTiers = [], dryRun = true, log = () => {},
+  baseSeed = FIXED_CALENDAR_SEED, tiers = null, forceTiers = [], dryRun = true, log = () => {},
   // realDays + quotas definerer VINDUET (from..from+realDays) og kvoten pr. tier.
   // #5658: quotas = null (default) betyder density × realDays (tierGameDayQuotasFor), samme
   // afledning som CLI-stien. Før stod defaulten på TIER_GAME_DAY_QUOTA, hvis division 4 ikke
@@ -1230,7 +1232,13 @@ export async function materializeTierCalendars({
     // dæknings-verifikationen, dry-run-scorecardet OG insert'et nedenfor.
     let tierProfiles = null;
     if (repPool) {
-      const seedRaces = repPool.raceRows.map((r) => seedRaceFor(r, { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonNumber: resolvedSeasonNumber, squad }));
+      // #9431: fra S7 trækkes ruterne over divisionens HELE sæson i en fast rækkefølge. En pulje der
+      // vågner midt i sæsonen, får dermed samme etaper i et løb som de puljer der kørte fra start.
+      const s7 = isSenior && s7CalendarRulesApply(resolvedSeasonNumber);
+      const drawRows = s7
+        ? [...(tierPlan.seasonRaceRows ?? repPool.raceRows)].sort((a, b) => (String(a.pool_race_id) < String(b.pool_race_id) ? -1 : 1))
+        : repPool.raceRows;
+      const seedRaces = drawRows.map((r) => seedRaceFor(r, { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonNumber: resolvedSeasonNumber, squad }));
       // #6367: S5-seniorens profiler kommer fra divisionens kvote-generator (filler-terraen
       // fordelt over HELE loebssaettet, s5TierTerrainQuota.js). Den samme funktion bruges af
       // gen-traekket, daeknings-verifikationen og dermed insert'et (tierProfiles).
@@ -1249,14 +1257,30 @@ export async function materializeTierCalendars({
         const s5DrawArgs = profileModel === "v5" ? {} : {
           generateProfiles: tierGenerate ?? ((seedRace) => generateRaceStageProfiles(seedRace, { archetypeProfiles: archetypeProfilesForTier, profileModel })),
         };
-        const draw = resolveTierDraw({ tier: tierPlan.tier, seedRaces, ...s5DrawArgs });
+        const s7DrawArgs = !s7 ? {} : {
+          maxAttempts: S7_MAX_DRAW_ATTEMPTS,
+          extraFailures: (/** @type {any} */ args) => seasonTargetFailures({
+            ...args, seasonNumber: /** @type {number} */ (resolvedSeasonNumber), benchmark: s5BenchmarkInputs?.benchmark,
+            coverage: { classStageLengthBand, oneDayShareMin, terrainFamilyMin, mountainFreeMin },
+          }),
+        };
+        const draw = resolveTierDraw({ tier: tierPlan.tier, seedRaces, ...s5DrawArgs, ...s7DrawArgs });
+        // #9431: fra S7 er et opbrugt gen-træk et hårdt brud med de mål der ikke kunne nås. Et udsnit
+        // dømmes ikke: dets sæson blev dømt, da divisionens kalender blev skrevet.
+        if (s7 && draw.exhausted && !tierPlan.seasonRaceRows) {
+          tierPlan.calendarViolations = [...(tierPlan.calendarViolations ?? []),
+            `tier ${tierPlan.tier}: no parcours draw met every season target in ${draw.attemptsTried} attempts — first draw: ${draw.failures.join(" · ")} (#9431)`];
+        }
         seasonVariant = draw.attempt;
         tierPlan.realismDraw = { attempt: draw.attempt, exhausted: draw.exhausted, firstDrawFailures: draw.firstDrawFailures };
         if (draw.attempt > 0) log(`  tier ${tierPlan.tier}: kanonisk parcours-træk brød realisme-båndene (${draw.firstDrawFailures.join(" · ")}) → deterministisk gen-træk ${draw.attempt} (#3347)`);
         if (draw.exhausted) log(`  ⚠ tier ${tierPlan.tier}: alle ${draw.attemptsTried} gen-træk brød realisme-båndene — bruger det kanoniske træk; realisme-scorecardet vil melde NO-GO (#3347)`);
       }
 
-      const profiles = coverageProfilesFor(repPool.raceRows, { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonVariant, seasonNumber: resolvedSeasonNumber, squad, archetypeProfiles: archetypeProfilesForTier, profileModel, generate: tierGenerate });
+      const profileContext = { externalIdByPoolRace, archetypeByPoolRace, identityByPoolRace, seasonId, seasonVariant, seasonNumber: resolvedSeasonNumber, squad, archetypeProfiles: archetypeProfilesForTier, profileModel, generate: tierGenerate };
+      const profiles = coverageProfilesFor(drawRows, profileContext);
+      // #9431: et løb der kun fylder et udsnits kvote op, er ikke med i divisionens sæson og trækkes for sig.
+      for (const r of repPool.raceRows) if (!profiles.has(r.pool_race_id)) for (const [id, stages] of coverageProfilesFor([r], profileContext)) profiles.set(id, stages);
       tierProfiles = profiles;
       // #6857: identitets-tjekket gaelder kun S5 - v5 (S1-S4) laeser aldrig typerne.
       const coverageStats = computeTierCoverageStats({ raceRows: repPool.raceRows, profilesByPoolRaceId: profiles, classStageLengthBand, identityTypeByPoolRaceId: isS5 ? identityTypeByPoolRace : null });

@@ -30,13 +30,42 @@ const HIGH_MOUNTAIN = "high_mountain";
 const countOf = (types, match) => types.filter(match).length;
 
 /**
+ * Kalenderens terræn-porte for én division: §5 (gulve og bånd), §6 pr. division og §6b. Delt af
+ * terræntrinnet (kan målene nås?) og gen-trækket (blev de nået?), så de to aldrig dømmer forskelligt.
+ * @param {{ tier: number, rows: Array<{ id: string, race_type: string, race_class: string|null, stages: number, race_identity_type?: string|null }>,
+ *   profiles: any[][], classStageLengthBand?: any, oneDayShareMin?: any, terrainFamilyMin?: any, mountainFreeMin?: any }} args
+ *   profiles  etaperne pr. løb, i samme rækkefølge som rows
+ * @returns {string[]}
+ */
+export function tierTerrainViolations({
+  tier, rows, profiles, classStageLengthBand = CLASS_STAGE_LENGTH_BAND, oneDayShareMin = TIER_ONE_DAY_SHARE_MIN,
+  terrainFamilyMin = TIER_TERRAIN_FAMILY_MIN, mountainFreeMin = TIER_MOUNTAIN_FREE_STAGE_RACE_MIN,
+}) {
+  const coverage = computeTierCoverageStats(/** @type {any} */ ({
+    raceRows: rows.map((r) => ({ pool_race_id: r.id, race_type: r.race_type, stages: r.stages, race_class: r.race_class })),
+    profilesByPoolRaceId: new Map(rows.map((r, i) => [r.id, profiles[i]])), classStageLengthBand,
+    identityTypeByPoolRaceId: new Map(rows.map((r) => [r.id, r.race_identity_type ?? null])),
+  }));
+  const races = profiles.map((stages) => ({ stages }));
+  const label = `tier ${tier}`;
+  return [
+    ...detectCoverageViolations(/** @type {any} */ ({ tier, stats: coverage, oneDayShareMin, terrainFamilyMin, mountainFreeMin })),
+    ...detectTerrainBandViolations({ tier, stats: coverage }),
+    ...detectCompositionViolations({
+      stats: computeCompositionStats(races), label, applyMinRaceDayTolerance: true,
+      tolerancePp: /** @type {any} */ (TIER_COMPOSITION_TOLERANCE_PP)[tier],
+    }).violations,
+    ...detectUniformTierViolations({ stats: computeUniformTierStats(races), label }).violations,
+  ];
+}
+
+/**
  * @param {{ tier: number, seasonNumber: number, classStageLengthBand?: any, oneDayShareMin?: any,
  *   terrainFamilyMin?: any, mountainFreeMin?: any }} args
  *   gulvene er kalderens egne (samme overrides som dæknings-verifikationen)
  */
 export function makeTierTerrainPlanner({
-  tier, seasonNumber, classStageLengthBand = CLASS_STAGE_LENGTH_BAND, oneDayShareMin = TIER_ONE_DAY_SHARE_MIN,
-  terrainFamilyMin = TIER_TERRAIN_FAMILY_MIN, mountainFreeMin = TIER_MOUNTAIN_FREE_STAGE_RACE_MIN,
+  tier, seasonNumber, classStageLengthBand, oneDayShareMin, terrainFamilyMin, mountainFreeMin,
 }) {
   /** @type {Map<string, any>} */
   const cache = new Map();
@@ -77,28 +106,11 @@ export function makeTierTerrainPlanner({
     const counts = {};
     for (const t of terrains) for (const type of [...t.fixed, ...t.natural]) counts[type] = (counts[type] ?? 0) + 1;
     const { fillerById } = allocateS5TierFillers({ tier, counts, slots: terrains.map((t) => t.slots).filter(Boolean), s6: true });
-    const races = rows.map((row, i) => ({
-      stages: [...terrains[i].fixed, ...(fillerById.get(row.id) ?? terrains[i].natural)].map((profile_type) => ({ profile_type })),
-    }));
+    const profiles = rows.map((row, i) => [...terrains[i].fixed, ...(fillerById.get(row.id) ?? terrains[i].natural)].map((profile_type) => ({ profile_type })));
     /** @type {Record<string, number>} */
     const planned = {};
-    for (const r of races) for (const s of r.stages) planned[s.profile_type] = (planned[s.profile_type] ?? 0) + 1;
-
-    const coverage = computeTierCoverageStats(/** @type {any} */ ({
-      raceRows: rows.map((r) => ({ pool_race_id: r.id, race_type: r.race_type, stages: r.stages, race_class: r.race_class })),
-      profilesByPoolRaceId: new Map(rows.map((r, i) => [r.id, races[i].stages])), classStageLengthBand,
-      identityTypeByPoolRaceId: new Map(rows.map((r) => [r.id, r.race_identity_type ?? null])),
-    }));
-    const label = `tier ${tier}`;
-    const violations = [
-      ...detectCoverageViolations(/** @type {any} */ ({ tier, stats: coverage, oneDayShareMin, terrainFamilyMin, mountainFreeMin })),
-      ...detectTerrainBandViolations({ tier, stats: coverage }),
-      ...detectCompositionViolations({
-        stats: computeCompositionStats(races), label, applyMinRaceDayTolerance: true,
-        tolerancePp: /** @type {any} */ (TIER_COMPOSITION_TOLERANCE_PP)[tier],
-      }).violations,
-      ...detectUniformTierViolations({ stats: computeUniformTierStats(races), label }).violations,
-    ];
+    for (const s of profiles.flat()) planned[s.profile_type] = (planned[s.profile_type] ?? 0) + 1;
+    const violations = tierTerrainViolations({ tier, rows, profiles, classStageLengthBand, oneDayShareMin, terrainFamilyMin, mountainFreeMin });
     const stages = rows.reduce((s, r) => s + r.stages, 0);
     const share = (/** @type {"cobbles"|"high_mountain"} */ axis, /** @type {number} */ side) => stages * (TIER_UNIFORM_TARGET_FRACTIONS[axis] + (side * TIER_UNIFORM_TOLERANCE_PP) / 100);
     const sum = (/** @type {string} */ field) => terrains.reduce((s, t) => s + t[field], 0);
