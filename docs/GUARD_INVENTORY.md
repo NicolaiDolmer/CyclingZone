@@ -138,7 +138,6 @@ Regenerér efter staging med `node scripts/generate-guard-inventory.mjs`.
 | CI | [.github/workflows/clock-drift-test-check.yml](../.github/workflows/clock-drift-test-check.yml) | report: report | aldrig bevist |
 | CI | [.github/workflows/codeql.yml](../.github/workflows/codeql.yml) | analyze: Analyze (${{ matrix.language }}) | aldrig bevist |
 | CI | [.github/workflows/db-health.yml](../.github/workflows/db-health.yml) | health: health | aldrig bevist |
-| CI | [.github/workflows/dependabot-auto-merge.yml](../.github/workflows/dependabot-auto-merge.yml) | dependabot-auto-merge: dependabot-auto-merge | aldrig bevist |
 | CI | [.github/workflows/dependency-review.yml](../.github/workflows/dependency-review.yml) | dependency-review: dependency-review | aldrig bevist |
 | CI | [.github/workflows/deploy-verify.yml](../.github/workflows/deploy-verify.yml) | verify: verify | aldrig bevist |
 | CI | [.github/workflows/drift-monitor.yml](../.github/workflows/drift-monitor.yml) | audit: audit | aldrig bevist |

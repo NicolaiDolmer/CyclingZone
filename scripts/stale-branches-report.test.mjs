@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MARKER_LABEL,
+  LABEL_DESC,
   ISSUE_TITLE,
   computeStaleBranches,
   buildIssueBody,
@@ -172,4 +173,8 @@ test('main uden --dry-run: opretter/opdaterer issuet for reelt via injiceret exe
   assert.ok(ghCalls.some((c) => c[0] === 'label' && c[1] === 'create'));
   assert.ok(ghCalls.some((c) => c[0] === 'issue' && c[1] === 'create'));
   assert.match(logged[0], /Oprettede issue #123/);
+});
+
+test('LABEL_DESC holder GitHubs loft paa 100 tegn (ellers HTTP 422, #8331)', () => {
+  assert.ok([...LABEL_DESC].length <= 100, `LABEL_DESC er ${[...LABEL_DESC].length} tegn`);
 });

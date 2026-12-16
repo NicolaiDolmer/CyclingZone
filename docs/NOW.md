@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (14/12):** Ny dirigent efter brief på #9289 (14/12): maks 3 spor (oprydning · resultatarkiv #6514 · tabelstandard B). Ejeren taler kun med dirigenten; ingen Codex via skærm. #9323 med ejeren 15/12. Løn over loft: årsag før prod-ændring.
+> **🎯 Next action (16/12):** Retning låst: "Mit fund, min plan"; mål FØRST, om en plan flytter resultatet (dommen = kun ord, #7716), så #7884 + #8045, så #7715 + #7644. Venter på ejeren: #9357 (bygges i skyen; omregning kun efter ejer-ja til listen, før sæsonlukning) · #9410 (nyt billede). Tekniske PR'er: spørg ejeren for HVER. Hold: #9388 (efter #9412, mål udtagelser) · #9397. Klar: #9419 historik (tegning først) · #9415 · #9417 · #9420. 17/12: #8086.
 >
-> **🤖 Working agent:** Dirigent 14/12 (DOLMERPC) + 3 spor: cleanup-9289 (oprydning, punkt 1-7) · archive-6514 (#6514) · table-standard (#9329). Portræt #5113 kun forarbejde uden GPU.
+> **🤖 Working agent:** Fable-sessionen er primær og spørger ejeren. Dirigent (NDolmerPC, ro på den) følger merges. Spor: #9410 · #9412 · #9357. Tungt arbejde: DOLMERPC/skyen.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **9/12 nat** · merget: #9305 #9336 #9296 #9335 #9316 #9310 #9318 (smart ligaplacering, migrationer post-verificeret i prod) · #9337 `300600f5` (ejer-go bundet til HEAD-SHA).
+- **16/12** · merget: løbssiden #9340 #9406 #9346 (`893d134e`) · #9408 · #9377 + #9375 (`d4b2d76d`) · #9418 + #9416 (`faff77cd`, toget selv). Toget kører hoved-checkoutet: hent main efter ændring af det (#9420).
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
