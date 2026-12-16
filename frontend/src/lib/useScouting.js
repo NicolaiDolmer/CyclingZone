@@ -187,22 +187,24 @@ export function useScouting() {
       // apiFetch kaster ikke laengere (#5322), saa grenen genindfoeres eksplicit
       // FOER invalideringen for at holde raekkefoelgen/adfaerden uaendret.
       if (res.networkError) return { ok: false, error: "network" };
-      const data = res.data || {};
+      // #8878: svaret fra POST /scouting/assignments (alreadyActive = kigget var allerede i gang).
+      const data = /** @type {{ ok?: boolean, error?: string, alreadyActive?: boolean, assignment?: { readyOn?: string, readyAt?: string | null } }} */ (res.data || {});
       // #5089: holdets scout-tilstand har aendret sig — ryd den delte kopi, saa
       // naeste mount henter den nye kapacitet frem for en TTL-kopi.
       sharedRequestCache.invalidate(SHARED_KEYS.scoutingMe);
       if (!res.ok || data.ok === false) return { ok: false, error: data.error || "failed" };
-      if (data.assignment?.readyOn) {
+      const assignment = data.assignment;
+      if (assignment?.readyOn) {
         setPendingTargets((prev) => ({
           ...prev,
           // #3548: readyAt kommer med i POST-svaret, så nedtællingen starter med
           // det samme i stedet for først ved næste GET /scouting/me.
-          [riderId]: { readyOn: data.assignment.readyOn, readyAt: data.assignment.readyAt ?? null },
+          [riderId]: { readyOn: assignment.readyOn, readyAt: assignment.readyAt ?? null },
         }));
         // #8878: et kig, der allerede var i gang (dobbelttryk, to faner), er ikke en ny opgave.
         if (!data.alreadyActive) setJobActiveCount((prev) => prev + 1);
         // #5852: ny opgave kan vaere den tidligste ledige spejder — hold ledig-om i takt uden refetch.
-        setNextFreeAt((prev) => earliestReadyAt([{ readyAt: prev }, { readyAt: data.assignment.readyAt ?? null }]));
+        setNextFreeAt((prev) => earliestReadyAt([{ readyAt: prev }, { readyAt: assignment.readyAt ?? null }]));
       }
       return { ok: true, assignment: data.assignment };
     } catch {
