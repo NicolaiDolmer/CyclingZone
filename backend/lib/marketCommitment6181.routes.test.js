@@ -215,7 +215,7 @@ test('beta academy release includes the same fee/reset in its atomic RPC',async(
   const out=await route('post','/riders/:id/academy-release',f,{
     loadOwnedAcademyRiderForAction:async()=>({rider:f.rider}),computeReleaseBuyoutFee:()=>100,
     incrementBalanceWithAudit:async()=>{throw new Error('duplicate payment');},
-    clearFutureRaceEntriesSafe:async()=>{},closeTransferListingsForRiders:async()=>{},findPendingGraduation:async()=>null,
+    clearFutureRaceEntriesSafe:async()=>{},closeTransferListingsForRiders:async()=>{},findPendingGraduation:async()=>null,getPendingReleaseForRider:async()=>null,
   })();
   assert.equal(out.status,200);
   const call=f.rpcCalls.find(row=>row.name==='auto_accept_release_paid_2176');
