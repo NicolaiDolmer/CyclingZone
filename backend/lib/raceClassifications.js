@@ -169,6 +169,27 @@ export function teamClassification(entrants, cumTime, tiebreak = {}) {
  * @returns {Map<string, number[]>}  team_id -> [antal 1.-pladser, antal 2.-pladser, ...]
  */
 export function dailyTeamPlacesFromStageRows(stageRows = []) {
+  const counts = new Map();
+  for (const teams of stageTeamResults(stageRows).values()) countDailyPlaces(counts, teams);
+  return counts;
+}
+
+function countDailyPlaces(counts, teams) {
+  for (const t of teams) {
+    if (!counts.has(t.team_id)) counts.set(t.team_id, []);
+    const arr = counts.get(t.team_id);
+    arr[t.rank - 1] = (arr[t.rank - 1] || 0) + 1;
+  }
+}
+
+/**
+ * Etapens holdresultat for hver etape med raekker ("dagens hold", #5952): de tre
+ * bedste tider paa netop den etape, uden bonussekunder, med UCI-tiebreak.
+ * Faelles kerne for dailyTeamPlacesFromStageRows og teamGeneralClassification.
+ *
+ * @returns {Map<number, Array<{team_id:string, time:number, rank:number}>>}
+ */
+function stageTeamResults(stageRows = []) {
   const byStage = new Map();
   for (const r of stageRows) {
     if (!r?.rider_id || !r.team_id) continue;
@@ -176,17 +197,64 @@ export function dailyTeamPlacesFromStageRows(stageRows = []) {
     if (!byStage.has(stageNo)) byStage.set(stageNo, []);
     byStage.get(stageNo).push(r);
   }
-  const counts = new Map();
-  for (const rows of byStage.values()) {
+  const out = new Map();
+  for (const [stageNo, rows] of byStage) {
     const time = new Map(rows.map((r) => [r.rider_id, parseGapSeconds(r.finish_time)]));
     const placeByRider = new Map(rows.map((r) => [r.rider_id, Number(r.rank) || NO_PLACE]));
-    for (const t of teamClassification(rows, time, { mode: "stage", placeByRider })) {
-      if (!counts.has(t.team_id)) counts.set(t.team_id, []);
-      const arr = counts.get(t.team_id);
-      arr[t.rank - 1] = (arr[t.rank - 1] || 0) + 1;
+    out.set(stageNo, teamClassification(rows, time, { mode: "stage", placeByRider }));
+  }
+  return out;
+}
+
+/**
+ * #9357 (UCI 2.6.016): det samlede holdklassement i et etapeloeb. Paa hver
+ * etape taeller holdets tre bedste tider paa netop den etape, og etapernes
+ * summer laegges sammen. Bruges KUN for loeb stemplet med
+ * races.team_class_per_stage_9357 (teamClassPerStage9357Flag.js); alle andre
+ * loeb koerer den hidtidige regel (teamClassification paa de samlede tider).
+ *
+ *  - Tiden er etaperaekkens gab uden bonussekunder, uanset loebets revision.
+ *  - En udgaaet rytters koerte etaper taeller: hver etape regnes af de ryttere,
+ *    der har en raekke paa den etape, for det hold raekken staar paa.
+ *  - Et hold uden etaperesultat paa en koert etape (under tre ryttere) rangeres
+ *    ikke, heller ikke paa senere etaper.
+ *  - Lige tid som i dag (#5952): flest 1.-pladser i etapernes holdklassement,
+ *    saa 2.-pladser osv., derefter holdets bedste rytter i det samlede
+ *    klassement, til sidst team_id.
+ *
+ * @param {object} p
+ * @param {Array<{stage_number:number, rider_id:string, team_id:string|null, rank:number, finish_time:string|null}>} p.stageRows
+ *   alle 'stage'-raekker til og med dagens etape
+ * @param {Array<{rider_id:string, team_id:string|null, rank:number}>} [p.gc]  det samlede klassement
+ * @returns {Array<{team_id:string, time:number, rank:number}>}
+ */
+export function teamGeneralClassification({ stageRows = [], gc = [] } = {}) {
+  const perStage = stageTeamResults(stageRows);
+  const stageCount = perStage.size;
+  const totals = new Map();
+  const dailyPlaces = new Map();
+  for (const teams of perStage.values()) {
+    countDailyPlaces(dailyPlaces, teams);
+    for (const t of teams) {
+      const cur = totals.get(t.team_id) || { time: 0, stages: 0 };
+      totals.set(t.team_id, { time: cur.time + t.time, stages: cur.stages + 1 });
     }
   }
-  return counts;
+  const bestPlace = new Map();
+  for (const g of gc) {
+    if (!g?.team_id) continue;
+    const place = Number(g.rank) || NO_PLACE;
+    if (place < (bestPlace.get(g.team_id) ?? NO_PLACE)) bestPlace.set(g.team_id, place);
+  }
+  return [...totals]
+    .filter(([, t]) => t.stages === stageCount)
+    .map(([team_id, t]) => ({ team_id, time: t.time, dailyPlaces: dailyPlaces.get(team_id) ?? [], bestPlace: bestPlace.get(team_id) ?? NO_PLACE }))
+    .sort((a, b) =>
+      a.time - b.time ||
+      compareDailyPlaces(a.dailyPlaces, b.dailyPlaces) ||
+      a.bestPlace - b.bestPlace ||
+      String(a.team_id).localeCompare(String(b.team_id)))
+    .map((r, i) => ({ team_id: r.team_id, time: r.time, rank: i + 1 }));
 }
 
 /**

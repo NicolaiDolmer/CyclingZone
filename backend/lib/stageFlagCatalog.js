@@ -205,6 +205,8 @@ export const STAGE_FLAGS = Object.freeze([
   // #8828: "Angrib på <sted>" i etapeplanen (langt angreb fra foden), kun s5_profiles_v3 og kun løb der ikke er startet.
   // Seedet off; kun "on" tænder; "stop" er nødstop for løb i gang (longAttack7884Flag.js). Ejer-only flip.
   { key: "long_attack_7884", area: "race-engine", label: "Taktik — Angrib på <sted>" },
+  // #9357: samlet holdklassement som UCI 2.6.016. Seedet off; kun "on" tænder, "beta" læses som off. Ejer-only flip.
+  { key: "team_class_per_stage_9357", area: "race-engine", label: "Etapeløb — holdklassement: tre bedste tider pr. etape" },
   // #7715: meget traette ryttere paa en haard etape risikerer tidsgraensen, med maerke foer etapen (kun s5_profiles_v3 og kun
   // loeb der ikke er startet). Ikke seedet = off; kun "on" taender (timeLimitFatigue7715.js). Ejer-only flip.
   { key: "time_limit_fatigue_7715", area: "race-engine", label: "Tidsgrænsen — meget trætte ryttere" },
