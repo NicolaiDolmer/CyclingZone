@@ -3166,3 +3166,87 @@ test("runRaceEntryGenerator: en rytter med afregnet dato udtages ALDRIG til et l
   assert.ok(ids("C").length > 0, "et kommende loeb udtages som foer");
   assert.deepEqual(askedDates, ["2026-10-01"], "kun det forsinkede loebs dato laeses, ikke det afsluttede eller det kommende");
 });
+
+// ── CYCLINGZONE-32, prod 10/12 og 13/12: sweepet starter lige efter et etapeløbs start ──
+// Prod 13/12: Tour de l'Hexagone U23 (løbsdag 71-99) kørte etape 1 kl. 10:10:00 UTC, og
+// sweepet startede 10:10:59. Det læste `races` FØR etapen var bogført (stages_completed 0)
+// og `race_day_participation` EFTER (rytterne har kørt løbsdag 71). Deltagelsen låste så
+// rytterne ude af deres EGET løb, sweepet troede holdet ikke kunne stille op i etapeløbet
+// og gav rytterne til endagsløbet på løbsdag 72. Batchen blev afvist (løbet var frosset),
+// fallbacken tog etapeløbet ud og forsøgte stadig at sætte rytterne ind i endagsløbet:
+// 19 fejlede enheder på no_rider_double_booking_day.
+function staleStartScenario({ riders = 7, tourRiders = [0, 1, 2, 3, 4, 5], participation = true } = {}) {
+  const state = emptyState();
+  const seasonId = "season1";
+  state.races = [
+    // DB-sandheden: etape 1 ER kørt. Sweepets første læsning ser den som ikke startet.
+    { id: "TOUR", season_id: seasonId, race_class: "Class2", league_division_id: 5, stages_completed: 1, status: "scheduled" },
+    { id: "ONEDAY", season_id: seasonId, race_class: "Class2", league_division_id: 5, stages_completed: 0, status: "scheduled" },
+  ];
+  state.race_stage_schedule = [
+    { race_id: "TOUR", stage_number: 1, scheduled_at: "2027-01-10T10:10:00Z", game_day: 71 },
+    { race_id: "TOUR", stage_number: 2, scheduled_at: "2027-01-10T18:10:00Z", game_day: 74 },
+    { race_id: "TOUR", stage_number: 3, scheduled_at: "2027-01-11T16:10:00Z", game_day: 79 },
+    { race_id: "ONEDAY", stage_number: 1, scheduled_at: "2027-01-10T14:10:00Z", game_day: 72 },
+  ];
+  state.race_stage_profiles = [
+    { race_id: "TOUR", ...flatProfile(1) }, { race_id: "TOUR", ...flatProfile(2) }, { race_id: "TOUR", ...flatProfile(3) },
+    { race_id: "ONEDAY", ...flatProfile(1) },
+  ];
+  state.teams = [{ id: "t1", is_test_account: false, is_frozen: false, league_division_id: 5 }];
+  seedTeamRiders(state, "t1", riders);
+  state.race_entries = tourRiders.map((i, n) => ({
+    race_id: "TOUR", rider_id: `t1-r${i}`, team_id: "t1", race_role: n === 0 ? "captain" : "helper", is_auto_filled: true, binding_span: "[71,80)",
+  }));
+  state.race_day_participation = participation
+    ? tourRiders.map((i) => ({ season_id: seasonId, race_id: "TOUR", rider_id: `t1-r${i}`, game_day: 71, stage_number: 1 }))
+    : [];
+  return { state, seasonId };
+}
+
+// Sweepets FØRSTE læsning af `races` er fra før etapen blev bogført; alle senere
+// læsninger (og batch-RPC'ens frysnings-vagt) ser sandheden.
+function withStaleFirstRaceRead(supabase, raceId) {
+  const from = supabase.from.bind(supabase);
+  let stale = true;
+  supabase.from = (table) => {
+    const api = from(table);
+    if (table !== "races" || !stale) return api;
+    stale = false;
+    const then = api.then.bind(api);
+    api.then = (resolve) => then((res) => resolve({
+      ...res, data: (res.data || []).map((r) => (r.id === raceId ? { ...r, stages_completed: 0 } : r)),
+    }));
+    return api;
+  };
+  return supabase;
+}
+
+test("CYCLINGZONE-32: deltagelse i et løb sweepet tror er ustartet låser ikke rytterne ude af deres eget løb", async () => {
+  const { state, seasonId } = staleStartScenario();
+  const before = state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort();
+  const supabase = withStaleFirstRaceRead(makeSupabase(state, { enforceDayInvariant: true, batchRpc: true }), "TOUR");
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false });
+  assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
+  assert.equal(res.inserted, 0, "intet skrives: rytterne kører etapeløbet");
+  assert.deepEqual(state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort(), before, "etapeløbets felt er urørt, endagsløbet står tomt");
+  const rejected = supabase.__calls.filter((c) => c.rpc).length;
+  assert.equal(rejected, 0, "sweepet forsøger slet ikke at flytte ryttere ud af det startede løb");
+});
+
+// Det resterende vindue: løbet starter EFTER alle sweepets læsninger, men før skrivningen,
+// og tildelingen ville flytte ryttere ud af det. Batchen afvises (frosset), det frosne løb
+// tages ud, og søster-enheden må ikke fejle: den planlægges om med de optagne ryttere låst.
+test("CYCLINGZONE-32: løbet fryser mellem læsning og skrivning — søster-enheden planlægges om uden de optagne ryttere", async () => {
+  // 12 ryttere. Etapeløbet står med de 6 SVAGESTE (forældet udtagelse); tildelingen vil
+  // give det de 6 bedste og flytte de 6 svageste til endagsløbet.
+  const { state, seasonId } = staleStartScenario({ riders: 12, tourRiders: [6, 7, 8, 9, 10, 11], participation: false });
+  const tourBefore = state.race_entries.filter((e) => e.race_id === "TOUR").map((e) => e.rider_id).sort();
+  const supabase = withStaleFirstRaceRead(makeSupabase(state, { enforceDayInvariant: true, batchRpc: true }), "TOUR");
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false });
+  assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
+  assert.equal(res.replanned_units, 1, "enheden tælles som planlagt om, så det kan ses i loggen");
+  const inRace = (id) => state.race_entries.filter((e) => e.race_id === id).map((e) => e.rider_id).sort();
+  assert.deepEqual(inRace("TOUR"), tourBefore, "det frosne løbs felt er urørt");
+  assert.deepEqual(inRace("ONEDAY"), ["t1-r0", "t1-r1", "t1-r2", "t1-r3", "t1-r4", "t1-r5"], "endagsløbet fyldes med de 6 frie ryttere");
+});
