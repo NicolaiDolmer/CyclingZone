@@ -61,7 +61,11 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     await expect(third).toHaveAttribute("aria-expanded", "true");
     await first.click();
     await expect(first).toHaveAttribute("aria-expanded", "true");
-    await first.click();
+    // To lukkede ryttere foer skiftet, saa "alle aabne igen" nedenfor ikke kun maales paa een.
+    for (const rider of [first, third]) {
+      await rider.click();
+      await expect(rider).toHaveAttribute("aria-expanded", "false");
+    }
 
     // Tilbage i Enkel er det kun den rytter, der blev aabnet dér; i Alle pas er alle aabne igen.
     await view(page, "Enkel").click();
@@ -69,6 +73,6 @@ for (const [label, width, height] of [["desktop", 1440, 900], ["phone", 390, 844
     await expect(second).toHaveAttribute("aria-expanded", "true");
     await expect(third).toHaveAttribute("aria-expanded", "false");
     await view(page, "Alle pas").click();
-    await expect(first).toHaveAttribute("aria-expanded", "true");
+    for (const rider of [first, second, third]) await expect(rider).toHaveAttribute("aria-expanded", "true");
   });
 }
