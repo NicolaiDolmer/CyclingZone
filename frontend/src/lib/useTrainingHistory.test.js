@@ -101,3 +101,21 @@ test("#6490 b1: kontakten vælger læsevej; slukket er den gamle SELECT med samm
   assert.match(chain, /\.select\("id, season_id, squad, game_day, created_at, tick_date, executed_by, bonus_applied, report"\)/);
   assert.match(chain, /\.eq\("team_id", myTeam\.id\)[\s\S]*\.gte\("tick_date", since\)[\s\S]*\.order\("tick_date", \{ ascending: false \}\)[\s\S]*\.order\("game_day", \{ ascending: true \}\)/);
 });
+
+// #9056 — rytterprofilen hentede hele holdets historik (ca. 5 MB) ved hver åbning,
+// også på faner der ikke viser den. Strukturtests (ingen DOM-renderer, se toppen).
+test("#9056 hooken henter kun når enabled er sand, og er som standard tændt", () => {
+  assert.match(source, /export function useTrainingHistory\(\{ enabled = true \} = \{\}\)/);
+  assert.match(source, /useEffect\(\(\) => \{ if \(enabled\) refresh\(\); \}, \[enabled, refresh\]\);/);
+  // loading starter som true, så en ventende hook aldrig ligner et tomt svar.
+  assert.match(source, /const \[loading, setLoading\] = useState\(true\);/);
+});
+
+test("#9056 rytterprofilen tænder kun historikken på de faner der viser den", () => {
+  const page = readFileSync(join(__dirname, "..", "pages", "RiderStatsPage.jsx"), "utf8");
+  assert.match(page, /const TRAINING_HISTORY_TABS = \["training", "development"\];/);
+  assert.match(page, /useTrainingHistory\(\{ enabled: TRAINING_HISTORY_TABS\.includes\(String\(tab\)\) \}\)/);
+  // Hver fane der får historikken, skal stå i listen, ellers venter den for evigt.
+  const tabsWithHistory = [...page.matchAll(/\{tab === "(\w+)" && \(?\s*(?:<I18nReadyGate[^>]*>\s*)?<\w+[^>]*?trainingHistory=\{trainingHistory\}/gs)].map((m) => m[1]);
+  assert.deepEqual(tabsWithHistory.sort(), ["development", "training"]);
+});

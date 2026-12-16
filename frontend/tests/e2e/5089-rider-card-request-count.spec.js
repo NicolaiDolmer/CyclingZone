@@ -146,3 +146,36 @@ test("tab data is fetched on tab open, once per rider (#5089)", async ({ page })
   await page.waitForLoadState("networkidle");
   expect(tally(calls)["GET /api/riders/rider-2/history"]).toBe(1);
 });
+
+// #9056: holdets træningshistorik (ca. 5 MB JSON for et gennemsnitshold, målt i prod
+// 16/12) blev hentet ved hver åbning af en rytterprofil, også når ingen fane viste den.
+function countTrainingHistoryCalls(page) {
+  const calls = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    const isRpc = url.pathname.endsWith("/rest/v1/rpc/training_history_runs");
+    const isTable = url.pathname.endsWith("/rest/v1/training_day_runs") &&
+      (url.searchParams.get("select") ?? "").startsWith("id,season_id,squad,");
+    if (isRpc || isTable) calls.push(url.pathname);
+  });
+  return calls;
+}
+
+test("training history is fetched when a tab that shows it opens, once (#9056)", async ({ page }) => {
+  await login(page);
+  await page.waitForLoadState("networkidle");
+  const calls = countTrainingHistoryCalls(page);
+
+  await page.goto("/riders/rider-1");
+  await settleOnProfile(page);
+  expect(calls.length).toBe(0);
+
+  await page.getByRole("tab", { name: /^(Træning|Training)$/ }).click();
+  await expect.poll(() => calls.length).toBe(1);
+
+  // Frem og tilbage mellem fanerne maa ikke hente forfra.
+  await page.getByRole("tab", { name: /Overblik|Overview/ }).click();
+  await page.getByRole("tab", { name: /^(Træning|Training)$/ }).click();
+  await page.waitForLoadState("networkidle");
+  expect(calls.length).toBe(1);
+});
