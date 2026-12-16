@@ -1,0 +1,40 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Race pages show the race's records and palmarès",
+        "body": "A race's history page now opens with its records: most overall wins, most stage wins, who won overall and youth in the same year, and the strongest nation. The palmarès shows the podium and the points, mountains and youth jerseys season by season. Point at a rider to see every place they own. Winners by season is one click away. The page also loads much faster."
+      },
+      "da": {
+        "title": "Løbssiderne viser løbets rekorder og palmarès",
+        "body": "Et løbs historikside åbner nu med løbets rekorder: flest samlede sejre, flest etapesejre, hvem der vandt både samlet og ungdom samme år, og den stærkeste nation. Palmarès viser podiet og point-, bjerg- og ungdomstrøjen sæson for sæson. Peg på en rytter for at se alle rytterens pladser. Vindere pr. sæson ligger et klik væk. Siden indlæser også meget hurtigere."
+      },
+      "refs": [
+        6514
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Correct totals on race history pages",
+        "body": "Top 3 counted every result type, including daily standings, so some riders showed far too many. Most successful now counts stage top 3 only from stages, and podiums only from the final overall standings. The number of editions only counts seasons that have been raced."
+      },
+      "da": {
+        "title": "Rigtige tal på løbenes historiksider",
+        "body": "Top-3 talte alle resultattyper med, også dagens stillinger, så nogle ryttere fik alt for mange. Mest succesfulde tæller nu kun etape-top-3 fra etaperne og podier kun fra den endelige samlede stilling. Antallet af udgaver tæller kun sæsoner, der er kørt."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+}
