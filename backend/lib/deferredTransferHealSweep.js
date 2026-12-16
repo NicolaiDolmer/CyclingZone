@@ -159,7 +159,7 @@ async function loadRiderNames(supabase, riderIds) {
  * loebstilmeldinger og send beskeden. Returnerer true, hvis rytteren blev frigivet nu.
  */
 async function executeOne(supabase, row, { now, notifyTeamOwner, riderName }) {
-  // #9258: systemets egne raekker (pension, kontraktudloeb) goeres faerdige foer frigivelsen.
+  // #9258: en tilbageholdt pension og systemets egne raekker goeres faerdige foer frigivelsen.
   const system = await prepareReleaseAfterRace(supabase, row, { now });
   const { data: result, error } = await supabase.rpc("execute_pending_rider_release_8153", {
     p_release_id: row.id,

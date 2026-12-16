@@ -4,9 +4,11 @@
 // slutter, frigivelse. Fast ur (regel 16). Alle ryttere, hold og tal er syntetiske.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { prepareBetaDatabase2176 } from "./__fixtures__/marketBeta2176Db.js";
+import {
+  ATOMIC_MIGRATION, BUYER, CUTOVER, DEAL, EXPIRED, FINISHED, FREE_EXPIRED, FREE_VETERAN, GRADUATE, MANAGER, OTHER_TOUR, RACE, SEASON, SEASON_NUMBER,
+  SWAPPED, TEAM, TOUR, VETERAN, WITHDRAWN, WITHDRAWN_EXPIRED, WITHDRAWN_VETERAN, YOUTH, client, file, id, prepareSystemRelease9258,
+} from "./__fixtures__/systemRelease9258Db.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgressionEngine.js";
 import { releaseRetiredRiders } from "./retirementRelease.js";
@@ -14,178 +16,15 @@ import { releaseExpiredContractRiders } from "./contractExpiryRelease.js";
 import { executePendingReleasesForRace, runDeferredTransferHealSweep, runPendingReleaseHealSweep } from "./deferredTransferHealSweep.js";
 import { completeStuckPromotion, defaultResolveGraduate, releaseUnsoldGraduate, resolveGraduation, resolveNeverGraduated, resolveUnsoldGraduate } from "./academyGraduation.js";
 import { findStuckAcademyGraduates } from "./stuckAcademyGraduates.js";
-import { flushDeferredTransfersForRace, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
+import { flushDeferredTransfersForRace, loadRiderIdsWaitingForRelease, overrideRiderWhileRacing } from "./stageRaceTransferDefer.js";
 import { promoteSeasonSquads } from "./seasonSquadPromotion.js";
 import { isEligibleRider } from "./riderEligibility.js";
 import { SALE_ESCROW_FLAG_KEY } from "./saleEscrowFlow6181.js";
 
-const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
-const BUYER = id(2), WITHDRAWN = id(3), TEAM = id(4);
-const VETERAN = id(201), EXPIRED = id(202), FREE_VETERAN = id(203), FREE_EXPIRED = id(204);
-const WITHDRAWN_VETERAN = id(205), WITHDRAWN_EXPIRED = id(206), YOUTH = id(207), SWAPPED = id(208), GRADUATE = id(209);
-const TOUR = id(5001), NOT_STARTED = id(5002), OTHER_TOUR = id(5003);
-const SEASON = id(7007), DEAL = id(8001);
-const SEASON_NUMBER = 7;
-const CUTOVER = new Date("2026-12-27T09:00:00.000Z");
-const FINISHED = new Date("2026-12-28T18:00:00.000Z");
-const RACE = { id: TOUR, race_type: "stage_race", name: "Test Tour" };
-
-const file = (name) => readFile(new URL(`../../database/${name}`, import.meta.url), "utf8");
-const ABILITIES = ["climbing", "time_trial", "flat", "tempo", "sprint", "acceleration", "punch", "endurance", "recovery",
-  "durability", "descending", "cobblestone", "positioning", "aggression", "tactics"];
-
 async function database(t) {
   const db = new PGlite();
   t.after(() => db.close());
-  await prepareBetaDatabase2176(db);
-  await db.exec(await file("2026-11-15-8153-pending-rider-releases.sql"));
-  await db.exec(`
-    CREATE SCHEMA IF NOT EXISTS auth;
-    CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'service_role' $$;
-    ALTER TABLE teams ADD COLUMN is_ai boolean DEFAULT false, ADD COLUMN is_bank boolean DEFAULT false,
-      ADD COLUMN is_frozen boolean DEFAULT false, ADD COLUMN is_test_account boolean DEFAULT false;
-    ALTER TABLE riders ADD COLUMN firstname text, ADD COLUMN lastname text, ADD COLUMN birthdate text,
-      ADD COLUMN primary_type text DEFAULT 'climber', ADD COLUMN secondary_type text, ADD COLUMN potentiale integer DEFAULT 3,
-      ADD COLUMN is_u25 boolean DEFAULT false, ADD COLUMN current_production_value integer,
-      ADD COLUMN retirement_notice_season integer, ADD COLUMN retirement_notice_after_season integer,
-      ADD COLUMN retirement_notice_given_at timestamptz;
-    CREATE TABLE rider_derived_abilities (rider_id uuid PRIMARY KEY, ability_caps jsonb,
-      ${ABILITIES.map((a) => `${a} smallint DEFAULT 55`).join(", ")});
-    CREATE TABLE rider_development_log (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid NOT NULL, season_id uuid NOT NULL,
-      season_number integer, age integer, abilities jsonb, base_value integer, retired_this_season boolean NOT NULL DEFAULT false,
-      UNIQUE (rider_id, season_id));
-    CREATE TABLE races (id uuid PRIMARY KEY, race_type text NOT NULL, status text NOT NULL DEFAULT 'scheduled', stages_completed integer NOT NULL DEFAULT 0, name text);
-    CREATE TABLE race_entries (race_id uuid NOT NULL, rider_id uuid NOT NULL, team_id uuid NOT NULL, PRIMARY KEY (race_id, rider_id));
-    CREATE TABLE race_withdrawals (race_id uuid NOT NULL, team_id uuid NOT NULL, PRIMARY KEY (race_id, team_id));
-    CREATE TABLE academy_graduation (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), team_id uuid, rider_id uuid, season_id uuid, status text DEFAULT 'pending',
-      deadline timestamptz, created_at timestamptz DEFAULT now(), resolved_at timestamptz, from_squad text, to_squad text);
-    ALTER TABLE riders ADD COLUMN ai_team_id uuid, ADD COLUMN promotion_pending_to text, ADD COLUMN promotion_pending_since timestamptz;
-    INSERT INTO seasons(id) VALUES ('${SEASON}');`);
-  await db.exec(await file("2026-11-20-6110-rider-wear.sql"));
-  // Den foraeldede alder giver garanteret pension; de unge fortsaetter deres karriere.
-  const rider = (r, team, birthdate, contractEnd) => `('${r}', '${team}', '${birthdate}', ${contractEnd}, 'Test', 'R${r.slice(-3)}')`;
-  await db.exec(`
-    INSERT INTO riders(id, team_id, birthdate, contract_end_season, firstname, lastname) VALUES
-      ${rider(VETERAN, TEAM, "1988-03-01", 9)}, ${rider(FREE_VETERAN, TEAM, "1988-03-01", 9)},
-      ${rider(WITHDRAWN_VETERAN, WITHDRAWN, "1988-03-01", 9)},
-      ${rider(EXPIRED, TEAM, "2004-03-01", 6)}, ${rider(FREE_EXPIRED, TEAM, "2004-03-01", 6)},
-      ${rider(WITHDRAWN_EXPIRED, WITHDRAWN, "2004-03-01", 6)};
-    INSERT INTO rider_derived_abilities(rider_id) SELECT id FROM riders WHERE birthdate IS NOT NULL;
-    INSERT INTO races(id, race_type, stages_completed) VALUES ('${TOUR}', 'stage_race', 3), ('${NOT_STARTED}', 'stage_race', 0), ('${OTHER_TOUR}', 'stage_race', 0);
-    INSERT INTO race_entries(race_id, rider_id, team_id) VALUES
-      ('${TOUR}', '${VETERAN}', '${TEAM}'), ('${TOUR}', '${EXPIRED}', '${TEAM}'),
-      ('${TOUR}', '${WITHDRAWN_VETERAN}', '${WITHDRAWN}'), ('${TOUR}', '${WITHDRAWN_EXPIRED}', '${WITHDRAWN}'),
-      ('${NOT_STARTED}', '${FREE_VETERAN}', '${TEAM}'), ('${NOT_STARTED}', '${FREE_EXPIRED}', '${TEAM}');
-    INSERT INTO race_withdrawals VALUES ('${TOUR}', '${WITHDRAWN}');
-    INSERT INTO transfer_listings(rider_id, seller_team_id, asking_price) VALUES ('${EXPIRED}', '${TEAM}', 1000), ('${VETERAN}', '${TEAM}', 1000);`);
-  return db;
-}
-
-// ── supabase-klient over PGlite ───────────────────────────────────────────────
-const RPC_TYPES = {
-  apply_rider_development: { p_rider_id: "uuid", p_season_id: "uuid", p_season_number: "integer", p_ability_patch: "jsonb", p_rider_patch: "jsonb", p_log: "jsonb" },
-  execute_pending_rider_release_8153: { p_release_id: "uuid", p_now: "timestamptz" },
-  hold_sale_escrow: {
-    p_deal_type: "text", p_deal_id: "uuid", p_payer_team_id: "uuid", p_payee_team_id: "uuid", p_amount: "bigint",
-    p_rider_ids: "uuid[]", p_target_team_ids: "uuid[]", p_payer_payload: "jsonb", p_payee_payload: "jsonb", p_rider_restore: "jsonb",
-  },
-  settle_sale_escrow: { p_escrow_id: "uuid", p_outcome: "text", p_refund_payload: "jsonb", p_settled_at: "timestamptz" },
-};
-const OPERATORS = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
-const pgError = (e) => ({ data: null, error: { code: e.code, message: e.message } });
-
-/** `fail(op)` returnerer true for det kald, der skal doe (nedbrud eller laesefejl). */
-function client(db, { fail = () => false } = {}) {
-  const crash = (op) => (fail(op) ? { data: null, error: { code: "XX000", message: `simulated crash: ${op.action} ${op.table ?? op.rpc}` } } : null);
-  function query(table, action, payload = null) {
-    const params = [];
-    const where = [];
-    let columns = "*", returning = null, order = [], limit = "", single = false;
-    const param = (v) => { params.push(v); return `$${params.length}`; };
-    async function run() {
-      const crashed = crash({ table, action, payload, params });
-      if (crashed) return crashed;
-      const filter = where.length ? ` WHERE ${where.join(" AND ")}` : "";
-      let sql;
-      if (action === "select") {
-        // Eneste indlejrede opslag her: rytterens kommende loeb (raceEntryCleanup.js).
-        const joined = columns.includes("races!inner");
-        sql = joined
-          ? `SELECT race_entries.race_id FROM race_entries JOIN races ON races.id = race_entries.race_id${filter}`
-          : `SELECT ${columns} FROM ${table}${filter}`;
-        if (order.length) sql += ` ORDER BY ${order.join(", ")}`;
-        sql += limit;
-      } else if (action === "update") {
-        sql = `UPDATE ${table} SET ${Object.entries(payload).map(([k, v]) => `${k} = ${param(v)}`).join(", ")}${filter}`;
-      } else {
-        sql = `DELETE FROM ${table}${filter}`;
-      }
-      if (returning) sql += ` RETURNING ${returning}`;
-      try {
-        const { rows } = await db.query(sql, params);
-        if (single) return { data: rows[0] ?? null, error: null };
-        return { data: action === "select" || returning ? rows : null, error: null };
-      } catch (e) {
-        return pgError(e);
-      }
-    }
-    const chain = {
-      select(cols = "*") { if (action === "select") columns = cols; else returning = cols; return chain; },
-      in(col, vs) { where.push(vs.length ? `${col}::text = ANY(${param(`{${vs.join(",")}}`)}::text[])` : "false"); return chain; },
-      is(col, v) { assert.equal(v, null); where.push(`${col} IS NULL`); return chain; },
-      not(col, op, v) { assert.deepEqual([op, v], ["is", null]); where.push(`${col} IS NOT NULL`); return chain; },
-      or(expr) {
-        // "a.in.(x,y),b.in.(x,y)" (swap_offers).
-        const parts = [...expr.matchAll(/(\w+)\.in\.\(([^)]*)\)/g)].map(([, col, vs]) => `${col}::text = ANY(${param(`{${vs}}`)}::text[])`);
-        assert.ok(parts.length, `ukendt or(): ${expr}`);
-        where.push(`(${parts.join(" OR ")})`);
-        return chain;
-      },
-      order(col, { ascending = true } = {}) { order.push(`${col} ${ascending ? "ASC" : "DESC"}`); return chain; },
-      limit(n) { limit = ` LIMIT ${n}`; return chain; },
-      range(from, to) { limit = ` LIMIT ${to - from + 1} OFFSET ${from}`; return run(); },
-      single() { single = true; return run(); },
-      maybeSingle() { single = true; return run(); },
-      then(resolve, reject) { return run().then(resolve, reject); },
-    };
-    for (const [name, op] of Object.entries(OPERATORS)) {
-      chain[name] = (col, v) => { where.push(`${col} ${op} ${param(v)}`); return chain; };
-    }
-    return chain;
-  }
-  return {
-    from: (table) => ({
-      select: (cols) => query(table, "select").select(cols),
-      update: (patch) => query(table, "update", patch),
-      delete: () => query(table, "delete"),
-      upsert: async () => ({ data: null, error: null }), // evne-historikken (best-effort i motoren)
-      async insert(row) {
-        const crashed = crash({ table, action: "insert", payload: row });
-        if (crashed) return crashed;
-        const cols = Object.keys(row);
-        try {
-          await db.query(`INSERT INTO ${table}(${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")})`, Object.values(row));
-          return { data: null, error: null };
-        } catch (e) {
-          return pgError(e);
-        }
-      },
-    }),
-    async rpc(name, args) {
-      const crashed = crash({ rpc: name, action: "rpc", payload: args });
-      if (crashed) return crashed;
-      const types = RPC_TYPES[name];
-      assert.ok(types, `ukendt rpc ${name}`);
-      const keys = Object.keys(types).filter((k) => k in args);
-      const value = (v, type) => (v == null ? null : type === "jsonb" ? JSON.stringify(v) : type.endsWith("[]") ? `{${v.join(",")}}` : v);
-      try {
-        const res = await db.query(`SELECT public.${name}(${keys.map((k, i) => `${k} => $${i + 1}::${types[k]}`).join(", ")}) AS r`, keys.map((k) => value(args[k], types[k])));
-        return { data: res.rows[0].r, error: null };
-      } catch (e) {
-        return pgError(e);
-      }
-    },
-  };
+  return prepareSystemRelease9258(db);
 }
 
 // ── skiftets faser i den rigtige raekkefoelge (seasonTransition.js) ────────────
@@ -301,13 +140,16 @@ test("nedbrud i hvert skridt og genkoersel: stadig een raekke, een frigivelse og
   const mail = mailbox();
   const supabase = client(db);
 
-  // 1. Doer foer den ventende raekke findes: han er uroert, og genkoerslen bestiller.
-  const noInsert = client(db, { fail: (op) => op.action === "insert" && op.table === "pending_rider_releases" });
-  assert.deepEqual((({ failed, deferredByRacing }) => [failed, deferredByRacing])(await expiry(noInsert, mail)), [1, 0]);
+  // 1. Kaldet fejler: han er uroert, og genkoerslen bestiller.
+  const noDefer = client(db, { fail: (op) => op.rpc === "defer_system_release_9258" });
+  assert.deepEqual((({ failed, deferredByRacing }) => [failed, deferredByRacing])(await expiry(noDefer, mail)), [1, 0]);
   assert.equal(await stillRides(db, EXPIRED), true);
-  // 2. Doer mellem raekken og oprydningen: genkoerslen rydder faerdigt uden en ny raekke.
-  const noCleanup = client(db, { fail: (op) => op.action === "update" && op.table === "transfer_listings" });
-  assert.equal((await expiry(noCleanup, mail)).failed, 1);
+  // 2. Fejler oprydningen inde i databasen, er raekken der heller ikke: alt eller intet.
+  await db.exec("ALTER TABLE transfer_listings ADD CONSTRAINT crash CHECK (status <> 'withdrawn')");
+  assert.equal((await expiry(supabase, mail)).failed, 1);
+  assert.deepEqual(await releases(db, EXPIRED), []);
+  await db.exec("ALTER TABLE transfer_listings DROP CONSTRAINT crash");
+  assert.equal((await expiry(supabase, mail)).deferredByRacing, 1);
   assert.equal((await expiry(supabase, mail)).deferredByRacing, 1);
   assert.equal((await releases(db, EXPIRED)).length, 1);
 
@@ -318,7 +160,7 @@ test("nedbrud i hvert skridt og genkoersel: stadig een raekke, een frigivelse og
   await develop(supabase, mail);
   assert.equal(await stillRides(db, VETERAN), true, "pensionen holdes tilbage, ogsaa efter et nedbrud");
   // 4. Pensionsfasen doer og koeres to gange igen.
-  assert.equal((await retire(client(db, { fail: (op) => op.action === "insert" && op.table === "pending_rider_releases" }), mail)).failed, 1);
+  assert.equal((await retire(noDefer, mail)).failed, 1);
   await retire(supabase, mail);
   await retire(supabase, mail);
   assert.equal((await releases(db, VETERAN)).length, 1);
@@ -530,7 +372,7 @@ test("handlen indgaas, mens skiftet koerer: den laeste raekke er foraeldet, men 
     supabase, seasonNumber: SEASON_NUMBER - 1, notify: mailbox().byKeys, fetchExpiredContractRiders: stale, now: CUTOVER,
   });
   assert.deepEqual([stats.deferredByTrade, stats.deferredByRacing, stats.released, stats.failed], [1, 0, 0, 0]);
-  assert.deepEqual((await releases(db, EXPIRED)).map((r) => r.status), ["cancelled_by_system"]);
+  assert.deepEqual(await releases(db, EXPIRED), [], "ingen frigivelse naar at staa i vejen for handlen");
   await finishRace(db);
   assert.equal(await settleAfterRace(supabase), 2);
   for (const r of [EXPIRED, FREE_EXPIRED]) assert.equal((await riderRow(db, r)).team_id, BUYER);
@@ -605,15 +447,14 @@ for (const [name, status, run] of ACADEMY_EXITS) {
     // Laesefejl og et nedbrud foer raekken findes: intet er roert.
     for (const blind of [
       client(db, { fail: (op) => op.action === "select" && op.table === "races" }),
-      client(db, { fail: (op) => op.action === "insert" && op.table === "pending_rider_releases" }),
+      client(db, { fail: (op) => op.rpc === "defer_system_release_9258" }),
     ]) {
       await assert.rejects(run(blind, mail), /simulated crash/);
       assert.equal(await stillRides(db, GRADUATE), true);
       assert.deepEqual([await gradStatus(db), await releases(db, GRADUATE)], [status, []]);
     }
-    // Nedbrud mellem raekken og oprydningen; genkoerslen goer det faerdigt.
-    await assert.rejects(run(client(db, { fail: (op) => op.action === "update" && op.table === "transfer_listings" }), mail), /simulated crash/);
     await run(supabase, mail);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM transfer_listings WHERE rider_id = $1 AND status = 'open'", [GRADUATE])).rows[0].n, 0);
     if (status === "sold") await run(supabase, mail); // ogsaa en genkoersel efter det hele
 
     assert.equal(await stillRides(db, GRADUATE), true);
@@ -734,4 +575,153 @@ test("oprykning i skiftet: en ventende rytter springes over, saa vagten ikke sta
   const capture = { from: supabase.from, rpc: async (_name, args) => { moves = args.p_moves; return { data: [], error: null }; } };
   await promoteSeasonSquads({ supabase: capture, seasonId: SEASON, seasonNumber: SEASON_NUMBER, transitionAtIso: CUTOVER.toISOString() });
   assert.deepEqual(moves.map((m) => m.rider_id), [YOUTH]);
+});
+
+// ── runde 2: managerens egen bestilling, afbrudte skridt, auktion ─────────────
+
+const FEE = 4000;
+const orderRelease = (supabase, riderId) => supabase.rpc("order_rider_release_8153", {
+  p_rider_id: riderId, p_team_id: TEAM, p_race_id: TOUR, p_fee: FEE, p_ordered_by: MANAGER, p_now: CUTOVER.toISOString(),
+  p_min_riders: 0, p_at_risk_rider_ids: [],
+  p_finance_payload: { type: "transfer_out", amount: -FEE, reason_code: "rider_release_buyout", source_path: "test" },
+});
+
+for (const when of ["foer", "efter"]) {
+  test(`managerens egen bestilling ${when} skiftet, og han stopper karrieren: pensionen goeres faerdig, gebyret staar, een besked`, async (t) => {
+    const db = await database(t);
+    const supabase = client(db);
+    const mail = mailbox();
+    const before = await balances(db);
+    const order = async () => assert.equal((await orderRelease(supabase, VETERAN)).data?.status, "pending");
+    if (when === "foer") await order();
+    else await develop(supabase, mail); // loggen siger pension, men pensionsfasen er ikke naaet endnu
+    if (when === "efter") await order();
+    await transition(supabase, mail);
+    await transition(supabase, mail); // genkoersel
+    assert.equal(await stillRides(db, VETERAN), true);
+    assert.deepEqual((await releases(db, VETERAN)).map((r) => [r.status, r.fee, r.ordered_by]), [["pending", FEE, MANAGER]], "managerens egen raekke, ingen ny");
+
+    await finishRace(db);
+    await settleAfterRace(supabase, mail);
+    const row = await riderRow(db, VETERAN);
+    assert.deepEqual([row.team_id, row.is_retired], [null, true], "han staar ikke som aktiv fri rytter");
+    assert.deepEqual(mail.about(VETERAN), ["notif.riderRetired.title"], "een besked");
+    assert.deepEqual(await balances(db), [before[0], before[1] - FEE], "gebyret er betalt een gang og refunderes ikke");
+  });
+}
+
+test("managerens egen bestilling uden pension: uaendret fra #8153", async (t) => {
+  const db = await database(t);
+  const supabase = client(db);
+  const mail = mailbox();
+  assert.equal((await orderRelease(supabase, EXPIRED)).data?.status, "pending");
+  await transition(supabase, mail);
+  await finishRace(db);
+  await settleAfterRace(supabase, mail);
+  assert.deepEqual([(await riderRow(db, EXPIRED)).team_id, (await riderRow(db, EXPIRED)).is_retired], [null, false]);
+  assert.deepEqual(mail.about(EXPIRED), ["notif.riderReleaseExecuted.title"]);
+});
+
+test("handlen indgaas under skiftet, og naeste skridt fejler: genkoerslen efterlader ingen frigivelse i vejen for handlen", async (t) => {
+  quiet(t);
+  const db = await database(t);
+  const stale = async (args) => {
+    const rows = (await expiredContracts(args)).filter((r) => r.id === EXPIRED);
+    await db.query("UPDATE riders SET pending_team_id = $2 WHERE id = $1", [EXPIRED, BUYER]);
+    return rows;
+  };
+  const run = (supabase, fetchExpiredContractRiders) => releaseExpiredContractRiders({
+    supabase, seasonNumber: SEASON_NUMBER - 1, notify: mailbox().byKeys, fetchExpiredContractRiders, now: CUTOVER,
+  });
+  await run(client(db, { fail: (op) => op.action === "update" && op.table === "pending_rider_releases" }), stale);
+  const supabase = client(db);
+  await run(supabase, expiredContracts);
+  assert.equal((await releases(db, EXPIRED)).filter((r) => r.status === "pending").length, 0);
+  await finishRace(db);
+  assert.equal(await settleAfterRace(supabase), 1);
+  assert.equal((await riderRow(db, EXPIRED)).team_id, BUYER);
+});
+
+test("databasefunktionen mangler lige efter deploy: ingen fjernes fra loebet, fasen melder fejl, og naeste koersel goer arbejdet", async (t) => {
+  quiet(t);
+  const db = await database(t);
+  const supabase = client(db);
+  await db.exec("DROP FUNCTION defer_system_release_9258(uuid, uuid, uuid, boolean, timestamptz)");
+  const first = await transition(supabase, mailbox());
+  assert.deepEqual([first.expiry.failed, first.retire.failed], [1, 1]);
+  for (const r of [EXPIRED, VETERAN]) {
+    assert.equal(await stillRides(db, r), true);
+    assert.deepEqual(await releases(db, r), []);
+  }
+  await db.exec(await file(ATOMIC_MIGRATION));
+  const second = await transition(supabase, mailbox());
+  assert.deepEqual([second.expiry.deferredByRacing, second.retire.deferredByRacing], [1, 1]);
+});
+
+test("auktion og ventende frigivelse udelukker hinanden", async (t) => {
+  quiet(t);
+  const db = await database(t);
+  const supabase = client(db);
+  const auction = (r) => db.query("INSERT INTO auctions(rider_id, seller_team_id, calculated_end) VALUES ($1, $2, $3)", [r, TEAM, FINISHED]);
+
+  // Han er allerede paa auktion: systemet roerer ham ikke, for koeberen skal kunne faa ham.
+  await auction(EXPIRED);
+  const stats = await expiry(supabase, mailbox());
+  assert.deepEqual([stats.failed, stats.deferredByRacing], [1, 0], "fasen melder fejl, saa skiftet ikke aabner tavst");
+  assert.deepEqual(await releases(db, EXPIRED), []);
+  assert.equal((await db.query("SELECT status FROM auctions WHERE rider_id = $1", [EXPIRED])).rows[0].status, "active");
+
+  // Auktionen er slut uden salg: naeste koersel udskyder, og nu kan ingen starte en ny.
+  await db.query("UPDATE auctions SET status = 'completed'");
+  assert.equal((await expiry(supabase, mailbox())).deferredByRacing, 1);
+  await assert.rejects(auction(EXPIRED), /rider_pending_release_8153/);
+  // Andre ryttere, og ham selv efter frigivelsen, kan stadig saettes paa auktion.
+  await auction(FREE_VETERAN);
+  await finishRace(db);
+  await settleAfterRace(supabase);
+  await auction(EXPIRED);
+});
+
+// Refusionen i executeOne: handlen er ikke loeftet foerst af en anden vej (#6181-sweepet).
+test("escrow: udfoerelsen refunderer selv koeberen, en gang, og en fejlet refusion goer ikke frigivelsen om", async (t) => {
+  quiet(t);
+  for (const refundFails of [false, true]) {
+    const db = await database(t);
+    const supabase = client(db);
+    const before = await balances(db);
+    await holdDeal(t, db, supabase, { riders: [VETERAN], targets: [BUYER] });
+    await transition(supabase, mailbox());
+    await finishRace(db);
+    const s = refundFails ? client(db, { fail: (op) => op.rpc === "settle_sale_escrow" }) : supabase;
+    const first = await runPendingReleaseHealSweep(s, { now: FINISHED });
+    assert.equal(first.executed, 2, "frigivelsen staar ved magt (begge ventende ryttere)");
+    assert.deepEqual(await escrowStatus(db), [refundFails ? "held" : "refunded"]);
+    if (!refundFails) assert.deepEqual(await balances(db), before, "koeberen har pengene med det samme");
+    // Det faste sweep samler en fejlet refusion op og betaler aldrig to gange.
+    for (let i = 0; i < 2; i += 1) await runDeferredTransferHealSweep({ supabase, now: FINISHED });
+    assert.deepEqual([await balances(db), await escrowStatus(db)], [before, ["refunded"]]);
+  }
+});
+
+// ── admins manuelle flytning (POST /admin/override-rider) ─────────────────────
+
+const overrideRider = (supabase, riderId, teamId) => supabase.from("riders").select("team_id, pending_team_id").eq("id", riderId).single()
+  .then(({ data }) => overrideRiderWhileRacing(supabase, { riderId, rider: data, teamId, patch: { salary: 1000 }, now: CUTOVER }));
+
+test("admin flytter eller frigiver en rytter midt i loebet: han koerer faerdigt, og skiftet sker en gang bagefter", async (t) => {
+  const db = await database(t);
+  const supabase = client(db);
+  assert.equal(await overrideRider(supabase, FREE_VETERAN, BUYER), null, "uden for loeb: ruten flytter straks som foer");
+  assert.equal(await overrideRider(supabase, WITHDRAWN_VETERAN, null), null, "afmeldt hold (#5636)");
+  assert.equal(await overrideRider(supabase, EXPIRED, TEAM), null, "samme hold: intet holdskifte");
+
+  assert.equal((await overrideRider(supabase, EXPIRED, BUYER)).status, 200);
+  assert.equal((await overrideRider(supabase, EXPIRED, WITHDRAWN)).status, 409, "han venter allerede paa et holdskifte");
+  assert.equal((await overrideRider(supabase, VETERAN, null)).status, 200);
+  assert.equal((await overrideRider(supabase, VETERAN, BUYER)).status, 409, "han venter allerede paa sin frigivelse");
+  for (const r of [EXPIRED, VETERAN]) assert.equal(await stillRides(db, r), true);
+
+  await finishRace(db);
+  assert.equal(await settleAfterRace(supabase), 1);
+  assert.deepEqual([(await riderRow(db, EXPIRED)).team_id, (await riderRow(db, VETERAN)).team_id], [BUYER, null]);
 });

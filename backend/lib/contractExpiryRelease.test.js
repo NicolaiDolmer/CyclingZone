@@ -40,7 +40,7 @@ function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTe
       not() { return b; },
       order() { return b; },
       or() { return b; },
-      insert(row) { if (table === "pending_rider_releases") pendingReleases.push(row); return Promise.resolve({ error: null }); },
+      insert() { return Promise.resolve({ error: null }); },
       update(patch) { b.__op = "update"; b.__patch = patch; return b; },
       delete() { b.__op = "delete"; return b; },
       // #5636: loadWithdrawnPairs (chunked .in + .range) — race_withdrawals
@@ -89,7 +89,13 @@ function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTe
     return b;
   }
 
-  return { supabase: { from: builder }, listingUpdates, riderUpdates, pendingReleases };
+  // #9258: databasen skriver den ventende frigivelse (defer_system_release_9258).
+  const rpc = async (name, args) => {
+    assert.equal(name, "defer_system_release_9258");
+    pendingReleases.push({ rider_id: args.p_rider_id, team_id: args.p_team_id, race_id: args.p_race_id });
+    return { data: { status: "pending" }, error: null };
+  };
+  return { supabase: { from: builder, rpc }, listingUpdates, riderUpdates, pendingReleases };
 }
 
 function makeNotifyRecorder(behavior = () => ({ delivered: true })) {
@@ -179,8 +185,7 @@ test("ryttere midt i et AKTIVT fleretape-løb får en ventende frigivelse i sted
   assert.equal(riderUpdates.length, 1, "kun den ikke-racende rytter opdateres");
   assert.equal(riderUpdates[0].riderId, "r-free");
   assert.equal(stats.failed, 0);
-  assert.deepEqual(pendingReleases.map(({ rider_id, team_id, fee, ordered_by }) => ({ rider_id, team_id, fee, ordered_by })),
-    [{ rider_id: "r-racing", team_id: "t1", fee: 0, ordered_by: null }]);
+  assert.deepEqual(pendingReleases, [{ rider_id: "r-racing", team_id: "t1", race_id: "race-active-1" }]);
 });
 
 test("#5636: rytter hvis hold har afmeldt løbet frigives ALLIGEVEL (afmeldt ≠ i aktivt løb)", async () => {

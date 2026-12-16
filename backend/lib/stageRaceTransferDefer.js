@@ -17,7 +17,7 @@
 // pålidelig "i gang"-markør; #1825/#1844/#2074.)
 
 import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
-import { closeTransferListingsForRiders, withdrawOpenTransferDealsForRiders } from "./marketUtils.js";
+import { withdrawOpenTransferDealsForRiders } from "./marketUtils.js";
 import { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";
 import { PENDING_RELEASES_TABLE, isMissingPendingReleasesTable, isPendingReleaseGuardError } from "./riderReleaseDefer8153.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
@@ -148,43 +148,68 @@ export async function getActiveStageRaceByRider(supabase, riderIds, { excludeRac
 
 /**
  * Udskyd systemets frigivelse af én rytter til `raceId` er kørt færdigt. Idempotent: har
- * han allerede en ventende frigivelse, oprettes ingen ny, og oprydningen gentages (så en
- * kørsel, der døde imellem, gøres færdig). Kaster ved fejl; rytteren er da ikke rørt.
+ * han allerede en ventende frigivelse (også managerens egen), oprettes ingen ny.
+ *
+ * Databasen låser rytteren, afgør handel eller frigivelse og skriver i én transaktion
+ * (defer_system_release_9258), så et nedbrud eller en samtidig handel aldrig kan efterlade
+ * begge dele. Kaster ved fejl, også når funktionen mangler lige efter et deploy: rytteren
+ * er da ikke rørt, og kalderens næste kørsel prøver igen.
  *
  * keepAgreedDeal: er han allerede solgt og parkeret (pending_team_id), leveres handlen
- * stadig efter løbet, og han får ingen ventende frigivelse. Der læses EFTER indsættelsen:
- * fra da af afviser databasens vagt en ny parkering, så svaret kan ikke blive forældet.
- * Pensionen bruger den ikke: en rytter, der har stoppet karrieren, kan ikke leveres.
+ * stadig efter løbet, og han får ingen ventende frigivelse. Pensionen bruger den ikke: en
+ * rytter, der har stoppet karrieren, kan ikke leveres.
  *
  * @param {any} supabase
  * @param {{ riderId: string, teamId: string, raceId: string, now: Date, keepAgreedDeal?: boolean }} args
  * @returns {Promise<boolean>} false = handlen vinder; intet venter.
  */
 export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId, raceId, now, keepAgreedDeal = false }) {
-  const { error } = await supabase.from(PENDING_RELEASES_TABLE).insert({
-    rider_id: riderId, team_id: teamId, race_id: raceId, fee: 0, ordered_by: null, ordered_at: now.toISOString(),
+  const { data, error } = await supabase.rpc("defer_system_release_9258", {
+    p_rider_id: riderId, p_team_id: teamId, p_race_id: raceId, p_keep_agreed_deal: keepAgreedDeal, p_now: now.toISOString(),
   });
-  // 23505 = den unikke 'én aktiv pr. rytter': frigivelsen er allerede bestilt.
-  if (error && error.code !== "23505") throw new Error(`deferSystemRelease(${riderId}): ${error.message}`);
-  if (keepAgreedDeal && !error && await isParkedForDelivery(supabase, riderId)) {
-    // Kun rækken herfra: den er lige indsat og den eneste aktive for rytteren.
-    const { error: cancelError } = await supabase.from(PENDING_RELEASES_TABLE)
-      .update({ status: "cancelled_by_system", executed_at: now.toISOString() })
-      .eq("rider_id", riderId).eq("status", "pending");
-    if (cancelError) throw new Error(`deferSystemRelease(${riderId}): keep deal: ${cancelError.message}`);
-    return false;
-  }
-  // Han kan ikke handles, mens han venter (samme oprydning som order_rider_release_8153).
-  await closeTransferListingsForRiders(supabase, [riderId], "withdrawn");
-  await withdrawOpenTransferDealsForRiders(supabase, [riderId]);
-  return true;
+  if (error) throw new Error(`deferSystemRelease(${riderId}): ${error.message}`);
+  const status = data?.status;
+  if (status === "pending" || status === "already_pending") return true;
+  if (status === "kept_deal") return false;
+  // Handlen er leveret, siden kalderen læste ham: intet at udskyde. Men en pension skal
+  // følge ham til det nye hold, så den kastes og tages af næste kørsel.
+  if (status === "rider_state_changed" && keepAgreedDeal) return false;
+  // rider_on_auction: den, der byder, skal kunne få ham. Fasen melder fejl og køres igen.
+  throw new Error(`deferSystemRelease(${riderId}): ${status ?? "no status"}`);
 }
 
-async function isParkedForDelivery(supabase, riderId) {
-  // pagination-safe: opslag paa primaernoeglen, hoejst en raekke
-  const { data, error } = await supabase.from("riders").select("pending_team_id").eq("id", riderId);
-  if (error) throw new Error(`deferSystemRelease(${riderId}): parked lookup: ${error.message}`);
-  return data?.[0]?.pending_team_id != null;
+/**
+ * Admins manuelle flytning (POST /admin/override-rider) af en rytter, der kører et
+ * etapeløb lige nu: til et andet hold parkeres han som et salg (#1995), og ved
+ * frigivelse venter han som systemets øvrige frigivelser. Penge er aldrig involveret.
+ *
+ * @param {any} supabase
+ * @param {{ riderId: string, rider: { team_id?: string|null, pending_team_id?: string|null }, teamId: string|null, patch?: object, now?: Date }} args
+ *   patch: de kontrakt- og trupfelter, flytningen skriver (som ved et salg, straks).
+ * @returns {Promise<null | { status: number, body: { success?: true, message?: string, error?: string } }>}
+ *   null = han kører ikke; flyt straks. Kaster ved læsefejl; intet er da rørt.
+ */
+export async function overrideRiderWhileRacing(supabase, { riderId, rider, teamId, patch = {}, now = new Date() }) {
+  const fromTeamId = rider.team_id ?? null;
+  if (!fromTeamId || fromTeamId === teamId) return null;
+  const raceId = (await getActiveStageRaceByRider(supabase, [riderId])).get(riderId);
+  if (raceId === undefined) return null;
+  if (!teamId) {
+    await deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId: fromTeamId, raceId, now });
+    return { status: 200, body: { success: true, message: "The rider is in a running stage race and will be released when it ends" } };
+  }
+  const { data, error } = await supabase
+    .from("riders")
+    .update({ ...patch, pending_team_id: teamId, updated_at: now.toISOString() })
+    .eq("id", riderId)
+    .eq("team_id", fromTeamId)
+    .is("pending_team_id", null)
+    .select("id");
+  if (error && !isPendingReleaseGuardError(error)) throw new Error(`overrideRiderWhileRacing(${riderId}): ${error.message}`);
+  if (error || !data?.length) {
+    return { status: 409, body: { error: "The rider is in a running stage race and is already waiting to change or leave team" } };
+  }
+  return { status: 200, body: { success: true, message: "The rider is in a running stage race and will change team when it ends" } };
 }
 
 /**
@@ -220,10 +245,11 @@ export function buildRiderRetiredNotice({ riderId, name, age }) {
 }
 
 /**
- * Kaldes FØR execute_pending_rider_release_8153. For en systemrække gøres pensionen
- * færdig her: sæsonmotoren har skrevet retired_this_season i udviklingsloggen, men ladet
- * is_retired stå, så han kunne køre løbet. Rækken er stadig 'pending', så et nedbrud her
- * samles op af næste kørsel; alle skridt er idempotente. Kaster ved læsefejl (frigiv ikke).
+ * Kaldes FØR execute_pending_rider_release_8153. En tilbageholdt pension gøres færdig her,
+ * uanset om systemet eller manageren bestilte frigivelsen: sæsonmotoren har skrevet
+ * retired_this_season i udviklingsloggen, men ladet is_retired stå, så han kunne køre
+ * løbet. Rækken er stadig 'pending', så et nedbrud her samles op af næste kørsel; alle
+ * skridt er idempotente. Kaster ved læsefejl (frigiv ikke).
  *
  * @param {any} supabase
  * @param {{ rider_id: string, team_id: string, ordered_by?: string|null }} row
@@ -232,7 +258,6 @@ export function buildRiderRetiredNotice({ riderId, name, age }) {
  *   notice = null: send den almindelige "rytteren har forladt holdet".
  */
 export async function prepareReleaseAfterRace(supabase, row, { now }) {
-  if (row.ordered_by !== null) return { bySystem: false, notice: null };
   const { data: logs, error: logError } = await supabase
     .from("rider_development_log")
     .select("season_number, age, retired_this_season")
@@ -259,6 +284,8 @@ export async function prepareReleaseAfterRace(supabase, row, { now }) {
       });
     }
   }
+  // Managerens egen bestilling er afvist for solgte ryttere og akademiryttere (#8153).
+  if (row.ordered_by !== null) return { bySystem: false, notice };
   await withdrawOpenTransferDealsForRiders(supabase, [row.rider_id]);
   await closePendingGraduationOnRelease(supabase, { teamId: row.team_id, riderId: row.rider_id, now }); // #7488
   return { bySystem: true, notice };

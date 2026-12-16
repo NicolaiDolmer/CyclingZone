@@ -57,12 +57,6 @@ function makeDb(seed) {
     const s = { table, op: "select", patch: null, select: "", returning: false, preds: [], range: null };
     const q = {
       select(cols = "") { if (s.op === "select") s.select = cols; else s.returning = true; return q; },
-      // #9258: een ventende frigivelse pr. rytter (databasens unikke indeks).
-      async insert(row) {
-        if (tables[table].some((r) => r.rider_id === row.rider_id)) return { error: { code: "23505", message: "duplicate key" } };
-        tables[table].push({ ...row, status: "pending" });
-        return { error: null };
-      },
       update(patch) { s.op = "update"; s.patch = patch; return q; },
       delete() { s.op = "delete"; return q; },
       eq(c, v) { s.preds.push((r) => get(r, c) === v); return q; },
@@ -123,7 +117,14 @@ function makeDb(seed) {
     return q;
   }
 
-  return { supabase: { from }, tables, log, rider: (id) => tables.riders.find((r) => r.id === id) };
+  // #9258: databasen skriver hoejst een ventende frigivelse pr. rytter (defer_system_release_9258).
+  async function rpc(name, args) {
+    if (name !== "defer_system_release_9258") throw new Error(`fake: rpc ${name} unsupported`);
+    const known = tables.pending_rider_releases.some((r) => r.rider_id === args.p_rider_id);
+    if (!known) tables.pending_rider_releases.push({ rider_id: args.p_rider_id, team_id: args.p_team_id, status: "pending" });
+    return { data: { status: known ? "already_pending" : "pending" }, error: null };
+  }
+  return { supabase: { from, rpc }, tables, log, rider: (id) => tables.riders.find((r) => r.id === id) };
 }
 
 // ─── Fixture: sæson 4 er netop afsluttet (S4 → S5) ───────────────────────────
