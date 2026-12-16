@@ -46,4 +46,30 @@ export function useBlockedAction(reason) {
   return { blocked, reason, reasonId, pulseKey, blockedProps, guard };
 }
 
+/**
+ * #9409 (ejer 16/12): når årsagen er, at teksten i et beløbsfelt er ugyldig,
+ * viser feltet allerede beskeden under sig. Så udelades noten ved knappen
+ * (ellers står der to beskeder), men knappen er stadig spærret, og dens
+ * beskrivelse peger på feltets besked. `fieldMessageId` skal være id'et på en
+ * besked, der faktisk vises (AmountInput feedbackId, mens teksten er ugyldig);
+ * er den falsy, returneres `block` uændret.
+ * @template {{ blocked: boolean, reason: unknown, blockedProps: object, guard: Function }} B
+ * @param {B} block @param {string | null | false | undefined} fieldMessageId
+ */
+export function blockedByField(block, fieldMessageId) {
+  if (!fieldMessageId) return block;
+  return {
+    ...block,
+    blocked: true,
+    reason: null,
+    blockedProps: { "aria-disabled": true, "aria-describedby": fieldMessageId },
+    // Egen guard: den oprindelige spaerrer kun, naar der ER en grund i forvejen.
+    // Uden den ville knappen se spaerret ud, mens klikket gik igennem.
+    guard: () => (/** @type {{ preventDefault?: () => void } | undefined} */ event) => {
+      event?.preventDefault?.();
+      return undefined;
+    },
+  };
+}
+
 export default useBlockedAction;

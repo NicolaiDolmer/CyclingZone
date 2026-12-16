@@ -346,7 +346,7 @@
       },
       "terrain": {
         "flat_sprint": "Fladt",
-        "long_sprint_classic": "Rullende",
+        "long_sprint_classic": "Bølget",
         "cobbled_classic": "Brosten",
         "gravel_classic": "Grus",
         "puncheur": "Bakket",

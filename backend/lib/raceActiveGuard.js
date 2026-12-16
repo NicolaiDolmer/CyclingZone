@@ -84,6 +84,44 @@ export async function assertLineupMutationAllowed({ supabase, raceId, race = nul
   }
 }
 
+// Et enkelt tabt kald må ikke ligne en fejl i vagten (Sentry CYCLINGZONE-C0, 16/12): kaldet
+// nåede aldrig Supabase, og nabokald i samme sekund svarede 200. Derfor ét genforsøg.
+const COUNT_ATTEMPTS = 2;
+const COUNT_RETRY_DELAY_MS = 250;
+
+/**
+ * Hvad gik galt i et Supabase-svar, med HTTP-status. Et HEAD-svar har ingen krop, så
+ * postgrest-js giver en tom error.message; uden status er fejlen ulæselig i Sentry.
+ * status 0 = kaldet fik aldrig et svar (netværk).
+ */
+function describeCountFailure({ error, status, statusText }) {
+  const parts = [`status=${status ?? "?"}`];
+  if (statusText) parts.push(statusText);
+  if (error?.code) parts.push(`code=${error.code}`);
+  parts.push(error ? (error.message || "(tom fejlbesked)") : "intet antal i svaret");
+  return parts.join(" ");
+}
+
+/**
+ * Antal race_entries for ét løb. Prøver én gang til ved fejl. Et svar uden antal er en
+ * fejl og aldrig 0: 0 betyder "startfeltet er væk" og udløser alarmen.
+ */
+async function countRaceEntries({ supabase, raceId, retryDelayMs }) {
+  let last = null;
+  for (let attempt = 1; attempt <= COUNT_ATTEMPTS; attempt++) {
+    const res = await supabase
+      .from("race_entries")
+      .select("race_id", { count: "exact", head: true })
+      .eq("race_id", raceId);
+    if (!res.error && typeof res.count === "number") return res.count;
+    last = res;
+    if (attempt < COUNT_ATTEMPTS && retryDelayMs > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
+  }
+  throw new Error(
+    `raceActiveGuard.detect: race_entries count (${raceId}) failed after ${COUNT_ATTEMPTS} attempts: ${describeCountFailure(last)}`
+  );
+}
+
 /**
  * DETEKTION: find igangværende løb (stages_completed>0, ikke completed) uden race_entries.
  * Dette er præcis #2074-fingeraftrykket. Alarmerer (console.error + Sentry-capture) så et
@@ -92,10 +130,10 @@ export async function assertLineupMutationAllowed({ supabase, raceId, race = nul
  * Read-only. Sikker at kalde hvert tick: én index-venlig aggregat-query. Muterer intet
  * (INGEN repair — genopretning er ejer-only, jf. #2074's hårde stop).
  *
- * @param {{ supabase: object, seasonId?: string|null, now?: Date }} args
+ * @param {{ supabase: object, seasonId?: string|null, now?: Date, retryDelayMs?: number }} args
  * @returns {Promise<{ affected: Array<{id:string,name:string,stages_completed:number,stages:number}> }>}
  */
-export async function detectInFlightRacesWithoutEntries({ supabase, seasonId = null, now = new Date() }) {
+export async function detectInFlightRacesWithoutEntries({ supabase, seasonId = null, now = new Date(), retryDelayMs = COUNT_RETRY_DELAY_MS }) {
   // Igangværende løb = ikke-completed OG mindst én etape kørt.
   let q = supabase
     .from("races")
@@ -116,12 +154,8 @@ export async function detectInFlightRacesWithoutEntries({ supabase, seasonId = n
   // typisk <30 igangværende løb, så ingen batching nødvendig.)
   const affected = [];
   for (const race of inFlight) {
-    const { count, error: cErr } = await supabase
-      .from("race_entries")
-      .select("race_id", { count: "exact", head: true })
-      .eq("race_id", race.id);
-    if (cErr) throw new Error(`raceActiveGuard.detect: race_entries count (${race.id}): ${cErr.message}`);
-    if ((count ?? 0) === 0) {
+    const count = await countRaceEntries({ supabase, raceId: race.id, retryDelayMs });
+    if (count === 0) {
       affected.push({
         id: race.id, name: race.name,
         stages_completed: race.stages_completed ?? 0, stages: race.stages ?? 0,

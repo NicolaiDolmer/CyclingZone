@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (14/12):** Ny dirigent efter brief på #9289 (14/12): maks 3 spor (oprydning · resultatarkiv #6514 · tabelstandard B). Ejeren taler kun med dirigenten; ingen Codex via skærm. #9323 med ejeren 15/12. Løn over loft: årsag før prod-ændring.
+> **🎯 Next action (16/12 aften):** Skiftet køres manuelt LØRDAG 26/12 (ejer: skifte kl. 17, træning kl. 20 som altid; designes, nødplan spørges). **S7-seniorkalenderen er RØD i tørkørsel: #9431 bygges først, alle mål skal rammes (ejer), så ungdom (#9164: junior 6, U23 9 løb, 0 overlap), i prod 23/12.** 17/12: prøve på fuld kopi · GitHub-prøve · #8086. Før skiftet: #9258 · #8931 · #8531 · #9357 · backup-prøve · #8449. Godkendt til byg: #6584, Pro i Play-app. Auktioner må aldrig falde (#9390: låse før 26/12, plan klar). Hold: #9388 #9397 · venter på ejer: #9401 #9430 · #9424 efter #9410.
 >
-> **🤖 Working agent:** Dirigent 14/12 (DOLMERPC) + 3 spor: cleanup-9289 (oprydning, punkt 1-7) · archive-6514 (#6514) · table-standard (#9329). Portræt #5113 kun forarbejde uden GPU.
+> **🤖 Working agent:** Fable-sessionen spørger ejeren; dirigent (NDolmerPC) bygger og merger, op til 8 spor, maks 4 bygger. I gang: bølge #9258 #6864 · #9429 · #9422 (skyen).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **9/12 nat** · merget: #9305 #9336 #9296 #9335 #9316 #9310 #9318 (smart ligaplacering, migrationer post-verificeret i prod) · #9337 `300600f5` (ejer-go bundet til HEAD-SHA).
+- **16/12** · merget: løbssiden #9340 #9406 #9346 · #9408 · #9391 #9399 #9412.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
@@ -24,7 +24,7 @@
 - **Race engine:** ÉN v4 (`backend/lib/engine/v4`), flag `race_engine_v4` ON; v4 kører officielle etaper. Kalender-gaten blokerende (#4123 + #5707); `calendarGoldenDiff.mjs` FØR S4-generering.
 - **Træning (ejer 15/9, §13.3):** løbsdag som tick, sweep ≥ kl. 20 + knap uden bonus. Prod-måling 30/9: `training_tick_per_race_day`, `training_condition_per_date`, `race_day_development_enabled` og `race_day_engine_enabled` on. Dato-modellen aktiveret 29/9; B3 #5281 er IKKE bag flag.
 - **Evner (live):** `teamwork`/`leadership` er data, **ikke i rating-opskriften** (17/9). Lofter `{tactics 55, teamwork 70, leadership 70}`, `aggression` UDE (#5297). Point-flyt (#5268) ejer-gated.
-- **Trupper (15/9):** `riders.squad` + `backend/lib/squads.js` live; senior-læserne bruger ÉT delt prædikat (#5396). Loft U23 12/junior 10 (#5626). Ungdomsdrift: 0 ved S3-skiftet (#5741, ejer 25/9), sats fra S4 åben.
+- **Trupper (15/9):** `riders.squad` + `backend/lib/squads.js` live; senior-læserne bruger ÉT delt prædikat (#5396). Loft 30 pr. trup, 60 i klubben (`squads.js`). Ungdomsdrift: 0 ved S3-skiftet (#5741, ejer 25/9), sats fra S4 åben.
 - **Forside `/`:** anonym = marketing-sitet; ændring → `check-cdn-cache-headers.mjs` før merge. **Priser:** spillere inkl. moms (#5215).
 - **Kort-regler (ejer 15/9-26/9):** ét delpunkt · prod-tal · læs issuets seneste kommentarer FØRST · genåbn aldrig låste beslutninger · udskyd aldrig selv · **UI-PR = ÉT annoteret før/efter-billede** · spillervendt rettelse = problem + løsning FØR byg.
 - **Mekanik:** parallelbyg via `wave.js` / `scripts/codex-wave.mjs`; ÉN merge-kø (`scripts/merge-queue.ps1 -Pr "a,b,c"`, aldrig kædede ventere); `mergeStateStatus` FØR vent på CI; commit kun bag guarden (#5094); migrationer via auto-migrate.yml, post-verify STRAKS; workers rører aldrig `docs/NOW.md`; nye frontend-filer = .ts/.tsx; klassifikator-blokeret merge → ejeren kører selv.

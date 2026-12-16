@@ -1,17 +1,18 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useQuery, notifyManager } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
-import { createDataRuntime, frameScheduler, viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
+import { createDataRuntime, createServerDataRuntime, frameScheduler, viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
 import { DataError } from "./apiQuery.ts";
 import { installTransferListingsQueryOwner } from "./transferListingsOwner.ts";
 
 // #6494: one lazily created browser runtime shared by every migrated page. It is only
 // created when a migrated page renders, so the public landing/prerender graph never loads
 // Query. On the server each call gets its own runtime, so private data is never shared.
+// That runtime arms no GC timers, so the prerender process can exit (#9389).
 let browserRuntime: DataRuntime | undefined;
 
 export function appRuntime(): DataRuntime {
-  if (typeof window === "undefined") return createDataRuntime();
+  if (typeof window === "undefined") return createServerDataRuntime();
   if (browserRuntime) return browserRuntime;
   const runtime = createDataRuntime();
   browserRuntime = runtime;

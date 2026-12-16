@@ -33,12 +33,14 @@ import { applySeniorSquadFilter } from "./squads.js";
 import { captureException } from "./sentry.js";
 import { recordIdentityEvent } from "./identityTelemetry.js";
 import { buildWatchlistAuctionNotification } from "./transferNotifications.js";
+import { MAX_MONEY_AMOUNT } from "./moneyAmount.js";
 
 export const AUTO_ACCEPT_FLAG_KEY = "auto_accept_enabled";
 export const AUTO_ACCEPT_MIN_MINUTES = 30;
 export const AUTO_ACCEPT_MAX_MINUTES = 24 * 60;
 // Auktionernes priser er heltal i databasen (integer).
-const MAX_PRICE = 2147483647;
+// #9409: samme loft som alle andre beloebsfelter (under int4-maks).
+const MAX_PRICE = MAX_MONEY_AMOUNT;
 
 /** Kun "on" (eller true) taender. Ingen beta-stage: reglen skal gaelde ens for koeber og saelger. */
 export async function isAutoAcceptEnabled(supabase, actor = {}) {

@@ -178,6 +178,7 @@
   "betaBadge": "Beta",
   "amountInput": {
     "invalid": "Introduce un número entero, p. ej. 150000 o 150.000",
+    "tooLarge": "El importe es demasiado alto. El máximo es {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {

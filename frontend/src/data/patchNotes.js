@@ -1,5 +1,143 @@
 export const PATCHES = [
 {
+  "version": "7.629",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Completed races load faster",
+        "body": "The list of completed races on the Results page now loads only your division's races and a result count, instead of every result row in the game. The list looks the same, just faster."
+      },
+      "da": {
+        "title": "Afsluttede løb indlæses hurtigere",
+        "body": "Listen over afsluttede løb på Resultater-siden henter nu kun din divisions løb og antallet af resultater i stedet for alle spillets resultatrækker. Listen ser ens ud, bare hurtigere."
+      },
+      "refs": [
+        9395
+      ]
+    }
+  ]
+},
+{
+  "version": "7.628",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Collapse a rider in All sessions",
+        "body": "On Training, the arrow next to a rider did nothing when you had All sessions selected. It now collapses the rider and opens them again. Riders still start open in that view."
+      },
+      "da": {
+        "title": "Fold en rytter sammen i Alle pas",
+        "body": "På Træning gjorde pilen ud for en rytter ingenting, når du havde valgt Alle pas. Nu folder den rytteren sammen og ud igen. Rytterne er stadig foldet ud fra start i den visning."
+      },
+      "refs": [
+        9195
+      ]
+    }
+  ]
+},
+{
+  "version": "7.627",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Teams and stage winners on race pages",
+        "body": "A race's history page has two new tabs. Teams lists every team with a top 3 in the race: overall wins, podiums, stage wins, jerseys and team classification wins. Stage winners shows who won each stage, edition by edition. On a phone you step through one season at a time."
+      },
+      "da": {
+        "title": "Hold og etapevindere på løbssiderne",
+        "body": "Et løbs historikside har to nye faner. Hold viser hvert hold med en top-3 i løbet: samlede sejre, podier, etapesejre, trøjer og sejre i holdkonkurrencen. Etapevindere viser, hvem der vandt hver etape, udgave for udgave. På telefonen bladrer du én sæson ad gangen."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+},
+{
+  "version": "7.626",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Race pages show the race's records and palmarès",
+        "body": "A race's history page now opens with its records: most overall wins, most stage wins, who won overall and youth in the same year, and the strongest nation. The palmarès shows the podium and the points, mountains and youth jerseys season by season. Point at a rider to see every place they own. Winners by season is one click away. The page also loads much faster."
+      },
+      "da": {
+        "title": "Løbssiderne viser løbets rekorder og palmarès",
+        "body": "Et løbs historikside åbner nu med løbets rekorder: flest samlede sejre, flest etapesejre, hvem der vandt både samlet og ungdom samme år, og den stærkeste nation. Palmarès viser podiet og point-, bjerg- og ungdomstrøjen sæson for sæson. Peg på en rytter for at se alle rytterens pladser. Vindere pr. sæson ligger et klik væk. Siden indlæser også meget hurtigere."
+      },
+      "refs": [
+        6514
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Correct totals on race history pages",
+        "body": "Top 3 counted every result type, including daily standings, so some riders showed far too many. Most successful now counts stage top 3 only from stages, and podiums only from the final overall standings. The number of editions only counts seasons that have been raced."
+      },
+      "da": {
+        "title": "Rigtige tal på løbenes historiksider",
+        "body": "Top-3 talte alle resultattyper med, også dagens stillinger, så nogle ryttere fik alt for mange. Mest succesfulde tæller nu kun etape-top-3 fra etaperne og podier kun fra den endelige samlede stilling. Antallet af udgaver tæller kun sæsoner, der er kørt."
+      },
+      "refs": [
+        6514
+      ]
+    }
+  ]
+},
+{
+  "version": "7.625",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Achievement groups on the manager profile are translated",
+        "body": "The achievement groups on a manager profile were always shown in Danish. They now follow your language. In Danish, the Rolling profile is now called Bølget everywhere."
+      },
+      "da": {
+        "title": "Achievement-grupperne på managerprofilen er oversat",
+        "body": "Achievement-grupperne på en managerprofil stod altid på dansk. Nu følger de dit sprog. Profiltypen Rullende hedder nu Bølget overalt på dansk."
+      },
+      "refs": [
+        9358
+      ]
+    }
+  ]
+},
+{
   "version": "7.624",
   "date": "2026-12-15",
   "changes": [

@@ -78,6 +78,7 @@ test("assignTeamAcrossRaces: hvert pick har en kaptajn-rolle", () => {
 const MOCK_SPECIAL_ROLES = ["captain", "sprint_captain", "hunter"];
 function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, batchRpc = false } = {}) {
   const calls = [];
+  const rejectedRpcs = [];
   const entryKey = (r) => `${r.race_id}|${r.rider_id}`;
   // uq_race_entries_*: returnér den krænkede rolle hvis `rows` (samlet tabel-billede)
   // indeholder >1 special-rolle-række pr. (race_id, team_id, race_role).
@@ -276,6 +277,9 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
       return Promise.resolve({ data: null, error: { message: `function ${name} does not exist` } });
     }
     const { p_team_id, p_units } = params;
+    // Afviste batches logges for sig (ikke i __calls, som kun er lykkede writes), så en
+    // test kan se at sweepet FORSØGTE noget, selv om et senere forsøg reddede forløbet.
+    const reject = (res) => { rejectedRpcs.push({ rpc: name, args: params, error: res.error }); return Promise.resolve(res); };
     const work = (state.race_entries || []).map((r) => ({ ...r }));
     let inserted = 0;
     let removed = 0;
@@ -284,7 +288,7 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
       const raceId = unit.race_id;
       const race = (state.races || []).find((r) => r.id === raceId);
       if (race && ((race.stages_completed ?? 0) > 0 || (race.status ?? "scheduled") !== "scheduled")) {
-        return Promise.resolve({ data: null, error: { message: "sweep_race_lineup_frozen" } });
+        return reject({ data: null, error: { message: "sweep_race_lineup_frozen" } });
       }
       const mineAuto = (r) => r.race_id === raceId && r.team_id === p_team_id && r.is_auto_filled === true;
       for (const rid of unit.vacate || []) {
@@ -310,16 +314,16 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
         if (row) { row.race_role = p.race_role; roleUpdated += 1; }
       }
       const violated = violatedRoleUq(work);
-      if (violated) return Promise.resolve(roleUqError(violated));
+      if (violated) return reject(roleUqError(violated));
     }
     if (enforceDayInvariant && violatesDayInvariant(work, [])) {
-      return Promise.resolve({ data: null, error: { message: "sweep_rider_bound" } });
+      return reject({ data: null, error: { message: "sweep_rider_bound" } });
     }
     calls.push({ rpc: name, args: params });
     state.race_entries = work;
     return Promise.resolve({ data: { inserted, removed, role_updated: roleUpdated }, error: null });
   }
-  return { from: (t) => builder(t), rpc, __calls: calls };
+  return { from: (t) => builder(t), rpc, __calls: calls, __rejectedRpcs: rejectedRpcs };
 }
 
 const flatProfile = (n) => ({ stage_number: n, profile_type: "flat", finale_type: null, demand_vector: { sprint: 0.8, endurance: 0.2, randomness: 0.5 } });
@@ -3165,4 +3169,95 @@ test("runRaceEntryGenerator: en rytter med afregnet dato udtages ALDRIG til et l
   assert.ok(!closed.some((id) => ids("A").includes(id)), "ingen rytter med afregnet dato saettes ind");
   assert.ok(ids("C").length > 0, "et kommende loeb udtages som foer");
   assert.deepEqual(askedDates, ["2026-10-01"], "kun det forsinkede loebs dato laeses, ikke det afsluttede eller det kommende");
+});
+
+// ── CYCLINGZONE-32, prod 10/12 og 13/12: sweepet starter lige efter et etapeløbs start ──
+// Prod 13/12: Tour de l'Hexagone U23 (løbsdag 71-99) kørte etape 1 kl. 10:10:00 UTC, og
+// sweepet startede 10:10:59. Det læste `races` FØR etapen var bogført (stages_completed 0)
+// og `race_day_participation` EFTER (rytterne har kørt løbsdag 71). Deltagelsen låste så
+// rytterne ude af deres EGET løb, sweepet troede holdet ikke kunne stille op i etapeløbet
+// og gav rytterne til endagsløbet på løbsdag 72. Batchen blev afvist (løbet var frosset),
+// fallbacken tog etapeløbet ud og forsøgte stadig at sætte rytterne ind i endagsløbet:
+// 19 fejlede enheder på no_rider_double_booking_day.
+function staleStartScenario({ riders = 7, tourRiders = [0, 1, 2, 3, 4, 5], participation = true } = {}) {
+  const state = emptyState();
+  const seasonId = "season1";
+  state.races = [
+    // DB-sandheden: etape 1 ER kørt. Sweepets første læsning ser den som ikke startet.
+    { id: "TOUR", season_id: seasonId, race_class: "Class2", league_division_id: 5, stages_completed: 1, status: "scheduled" },
+    { id: "ONEDAY", season_id: seasonId, race_class: "Class2", league_division_id: 5, stages_completed: 0, status: "scheduled" },
+  ];
+  state.race_stage_schedule = [
+    { race_id: "TOUR", stage_number: 1, scheduled_at: "2027-01-10T10:10:00Z", game_day: 71 },
+    { race_id: "TOUR", stage_number: 2, scheduled_at: "2027-01-10T18:10:00Z", game_day: 74 },
+    { race_id: "TOUR", stage_number: 3, scheduled_at: "2027-01-11T16:10:00Z", game_day: 79 },
+    { race_id: "ONEDAY", stage_number: 1, scheduled_at: "2027-01-10T14:10:00Z", game_day: 72 },
+  ];
+  state.race_stage_profiles = [
+    { race_id: "TOUR", ...flatProfile(1) }, { race_id: "TOUR", ...flatProfile(2) }, { race_id: "TOUR", ...flatProfile(3) },
+    { race_id: "ONEDAY", ...flatProfile(1) },
+  ];
+  state.teams = [{ id: "t1", is_test_account: false, is_frozen: false, league_division_id: 5 }];
+  seedTeamRiders(state, "t1", riders);
+  state.race_entries = tourRiders.map((i, n) => ({
+    race_id: "TOUR", rider_id: `t1-r${i}`, team_id: "t1", race_role: n === 0 ? "captain" : "helper", is_auto_filled: true, binding_span: "[71,80)",
+  }));
+  state.race_day_participation = participation
+    ? tourRiders.map((i) => ({ season_id: seasonId, race_id: "TOUR", rider_id: `t1-r${i}`, game_day: 71, stage_number: 1 }))
+    : [];
+  return { state, seasonId };
+}
+
+// Fast tidspunkt (hard rule 16): 59 sekunder efter etape 1's start, som i prod 13/12.
+// Uden det læste sweepet maskinens ur, og "nær løbsstart"-reglerne flyttede sig med datoen.
+const STALE_START_NOW = new Date("2027-01-10T10:10:59Z");
+
+// Sweepets FØRSTE læsning af `races` er fra før etapen blev bogført; alle senere
+// læsninger (og batch-RPC'ens frysnings-vagt) ser sandheden.
+function withStaleFirstRaceRead(supabase, raceId) {
+  const from = supabase.from.bind(supabase);
+  let stale = true;
+  supabase.from = (table) => {
+    const api = from(table);
+    if (table !== "races" || !stale) return api;
+    stale = false;
+    const then = api.then.bind(api);
+    api.then = (resolve) => then((res) => resolve({
+      ...res, data: (res.data || []).map((r) => (r.id === raceId ? { ...r, stages_completed: 0 } : r)),
+    }));
+    return api;
+  };
+  return supabase;
+}
+
+test("CYCLINGZONE-32: deltagelse i et løb sweepet tror er ustartet låser ikke rytterne ude af deres eget løb", async () => {
+  const { state, seasonId } = staleStartScenario();
+  const before = state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort();
+  const supabase = withStaleFirstRaceRead(makeSupabase(state, { enforceDayInvariant: true, batchRpc: true }), "TOUR");
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: STALE_START_NOW });
+  assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
+  assert.equal(res.inserted, 0, "intet skrives: rytterne kører etapeløbet");
+  assert.deepEqual(state.race_entries.map((e) => `${e.race_id}|${e.rider_id}`).sort(), before, "etapeløbets felt er urørt, endagsløbet står tomt");
+  // Uden "kørt løbsdag = startet" redder omplanlægningen forløbet (0 fejl, samme felt), så
+  // de tre asserts ovenfor består også med fejlen tilbage. Disse tre gør ikke:
+  assert.equal(res.replanned_units, 0, "intet skal planlægges om: løbet er kendt som startet fra begyndelsen");
+  assert.equal(supabase.__rejectedRpcs.length, 0, `ingen afvist batch (afvist: ${supabase.__rejectedRpcs.map((c) => c.error.message).join("; ")})`);
+  assert.equal(supabase.__calls.length, 0, "sweepet forsøger slet ikke at flytte ryttere ud af det startede løb");
+});
+
+// Det resterende vindue: løbet starter EFTER alle sweepets læsninger, men før skrivningen,
+// og tildelingen ville flytte ryttere ud af det. Batchen afvises (frosset), det frosne løb
+// tages ud, og søster-enheden må ikke fejle: den planlægges om med de optagne ryttere låst.
+test("CYCLINGZONE-32: løbet fryser mellem læsning og skrivning — søster-enheden planlægges om uden de optagne ryttere", async () => {
+  // 12 ryttere. Etapeløbet står med de 6 SVAGESTE (forældet udtagelse); tildelingen vil
+  // give det de 6 bedste og flytte de 6 svageste til endagsløbet.
+  const { state, seasonId } = staleStartScenario({ riders: 12, tourRiders: [6, 7, 8, 9, 10, 11], participation: false });
+  const tourBefore = state.race_entries.filter((e) => e.race_id === "TOUR").map((e) => e.rider_id).sort();
+  const supabase = withStaleFirstRaceRead(makeSupabase(state, { enforceDayInvariant: true, batchRpc: true }), "TOUR");
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: STALE_START_NOW });
+  assert.equal(res.failed_units, 0, `ingen fejlet enhed (fejl: ${(res.errors || []).join("; ")})`);
+  assert.equal(res.replanned_units, 1, "enheden tælles som planlagt om, så det kan ses i loggen");
+  const inRace = (id) => state.race_entries.filter((e) => e.race_id === id).map((e) => e.rider_id).sort();
+  assert.deepEqual(inRace("TOUR"), tourBefore, "det frosne løbs felt er urørt");
+  assert.deepEqual(inRace("ONEDAY"), ["t1-r0", "t1-r1", "t1-r2", "t1-r3", "t1-r4", "t1-r5"], "endagsløbet fyldes med de 6 frie ryttere");
 });

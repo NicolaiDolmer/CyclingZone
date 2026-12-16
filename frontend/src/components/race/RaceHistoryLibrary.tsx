@@ -15,6 +15,7 @@ import { Link } from "react-router";
 import { supabase } from "../../lib/supabase.ts";
 import { fetchAllRows } from "../../lib/supabasePagination.js";
 import { raceArchiveHref, TERRAIN_KINDS } from "../../lib/racePeek.ts";
+import { divisionLabel } from "../../lib/divisionLabel.ts";
 import { useSortState, sortRows } from "../../lib/useTableSort.js";
 import { applySeniorSquadFilter } from "../../lib/seniorScope.ts";
 import {
@@ -235,7 +236,7 @@ export default function RaceHistoryLibrary() {
         ]);
         if (!alive) return;
         if (poolsRes.error || teamRes.error) { setLoadError(true); setRows([]); return; }
-        const list = (poolsRes.data || []) as Pool[];
+        const list = ((poolsRes.data || []) as Pool[]).map((p) => ({ ...p, label: divisionLabel(p.label) ?? "" }));
         setPools(list);
         const own = teamRes.data ? { id: teamRes.data.id, poolId: teamRes.data.league_division_id ?? null } : null;
         setTeam(own);
@@ -471,7 +472,7 @@ export default function RaceHistoryLibrary() {
           )}
           {others.length > 0 && (
             <section className="mt-6" data-testid="race-history-other-pools" aria-labelledby="race-history-other-pools-title">
-              <h2 id="race-history-other-pools-title" className="mb-2 text-[15px] font-semibold text-cz-1">
+              <h2 id="race-history-other-pools-title" className="mb-2 px-4 text-[15px] font-semibold text-cz-1">
                 {t("raceHistory.otherPools.title")}
               </h2>
               <div className="divide-y divide-cz-border rounded-cz border border-cz-border bg-cz-card">

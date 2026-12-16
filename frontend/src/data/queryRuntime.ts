@@ -15,10 +15,12 @@ export function privateKey(scope: DataScope, resource: string, ...parameters: un
 export function viewerKey(scope: DataScope, resource: string, ...parameters: unknown[]) {
   return ["private", scope.generation, scope.viewerId, null, resource, ...parameters] as const;
 }
-export function createDataRuntime() {
+/** Browser cache lifetime for unused entries. */
+export const BROWSER_GC_TIME = 300_000;
+export function createDataRuntime({ gcTime = BROWSER_GC_TIME }: { gcTime?: number } = {}) {
   const client = new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 30_000, gcTime: 300_000, retry: false, refetchOnWindowFocus: true, refetchOnReconnect: "always" },
+      queries: { staleTime: 30_000, gcTime, retry: false, refetchOnWindowFocus: true, refetchOnReconnect: "always" },
       mutations: { retry: false },
     },
   });
@@ -115,6 +117,13 @@ export function createDataRuntime() {
   };
 }
 export type DataRuntime = ReturnType<typeof createDataRuntime>;
+
+/** Runtime for one server render. gcTime is `Infinity` (TanStack's own server default): the
+ * runtime is dropped with the render, and a finite value armed one ref'd 5-minute timer per
+ * query, which held the prerender process open for 300 s after its work was done (#9389). */
+export function createServerDataRuntime(): DataRuntime {
+  return createDataRuntime({ gcTime: Infinity });
+}
 
 /** Query notification scheduler: at most one pending flush, run on the next animation frame or
  * after 100 ms, whichever comes first (frames do not fire in hidden tabs). */

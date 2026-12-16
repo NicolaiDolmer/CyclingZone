@@ -313,7 +313,7 @@ function SortHeaderButton({ sortKey, label, sort, sortDir, onSort, className = "
 function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
   const { t } = useTranslation(["auctions", "common"]);
   const { canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
-  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
+  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
   return (
     <div className="flex flex-col gap-0.5">
       <div className={BID_GRID}>
@@ -338,8 +338,10 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
             <>
               <AmountInput
                 value={bidAmount}
-                onValueChange={v => setBidAmount(v ?? 0)}
+                onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
                 showPreview={false}
+                feedbackId={bidFieldMessageId}
+                onTextDiscarded={resetBidText}
                 data-tour={isFirst ? "auctions-bid-input" : undefined}
                 aria-label={t("auctions:bid.inputAria")}
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
@@ -417,7 +419,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet }) {
 function ProxyControls({ bidding, t }) {
   const {
     myProxy, proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
-    proxyStatus, proxyErrorText, proxyBlock, handleSaveProxy, handleRemoveProxy,
+    proxyStatus, proxyErrorText, proxyBlock, proxyFieldMessageId, resetProxyText, handleSaveProxy, handleRemoveProxy,
   } = bidding;
   if (!proxyExpanded) {
     return (
@@ -449,8 +451,10 @@ function ProxyControls({ bidding, t }) {
       <div className="flex items-center gap-2">
         <AmountInput
           value={proxyInput}
-          onValueChange={v => setProxyInput(v ?? 0)}
+          onValueChange={(v, meta) => setProxyInput(v ?? 0, meta)}
           showPreview={false}
+          feedbackId={proxyFieldMessageId}
+          onTextDiscarded={resetProxyText}
           placeholder={t("auctions:bid.proxy.placeholder")}
           aria-label={t("auctions:bid.proxy.inputAria")}
           wrapperClassName="min-w-0 flex-1"
@@ -459,6 +463,7 @@ function ProxyControls({ bidding, t }) {
         />
         <Button
           variant="secondary" size="sm"
+          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           onClick={handleSaveProxy}
           disabled={proxyStatus === "loading"}
           {...proxyBlock.blockedProps}
@@ -484,7 +489,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
   const typeLabel = useTypeColumnLabel();
   const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
   const bidding = useRowBidding(auction, ctx, t);
-  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, handleBid, riderName } = bidding;
+  const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName } = bidding;
   const age = ageForSeason(r?.birthdate, ctx.seasonYear);
   const valueDelta = auction.current_bidder_id ? computeBidValueDelta(auction.current_price, r) : null;
   const canProxy = canBid && !roomBlocked;
@@ -564,7 +569,9 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
                 {t("auctions:sheet.newBid", { amount: formatNumber(minBid) })}
                 <AmountInput
                   value={bidAmount}
-                  onValueChange={v => setBidAmount(v ?? 0)}
+                  onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
+                  feedbackId={bidFieldMessageId}
+                onTextDiscarded={resetBidText}
                   data-testid="auction-sheet-bid-input"
                   wrapperClassName="min-w-0"
                   feedbackClassName="text-2xs text-cz-danger"
@@ -573,7 +580,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
               </label>
               <Button
                 variant="primary"
-                className="w-full"
+                // En spærret knap er nedtonet som i tabelrækken og på ryttersiden.
+                className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 data-testid="auction-sheet-bid"
                 onClick={handleBid}
                 loading={bidStatus === "loading"}

@@ -757,6 +757,9 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    # #9384: jobbet tager normalt ca. 11 min. Uden graense hang det 4 t 20 min
+    # 15/12 og stoppede merge-koeen; 20 min stopper et haeng og melder det roedt.
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -862,9 +865,9 @@ jobs:
           CZ_RELEASE_ASSETS_LOCAL_DIR: release-store
         run: |
           node --test scripts/upload-release-assets.test.mjs scripts/carry-forward-assets.test.mjs
-          cp -r build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
+          cp -R build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
           node scripts/upload-release-assets.mjs --dist build-a-old
-          cp -r build-b build-b-carried && rm -rf build-b-carried/assets/*
+          cp -R build-b build-b-carried && rm -rf build-b-carried/assets/*
           node scripts/carry-forward-assets.mjs --dist build-b-carried
           node scripts/compare-build-manifests.mjs build-a build-b-carried --expect-superset
 
@@ -1344,7 +1347,7 @@ jobs:
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
       - name: Test Dependabot dev-lockfil-klassifikation (#9188)
-        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode
@@ -1480,7 +1483,7 @@ jobs:
           node-version: 24
 
       - name: Test dependabot-exceptions guard
-        run: node --test scripts/check-dependabot-exceptions.test.mjs
+        run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
 
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs
