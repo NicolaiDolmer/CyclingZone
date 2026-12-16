@@ -28,7 +28,7 @@ export const RESET_DELETE_TARGETS = Object.freeze([
   "pending_race_results", "race_results", "season_standings", "races",
   // sæsoner + children (resetBetaSeasons)
   "board_plan_snapshots", "academy_intake", "academy_graduation", "seasons",
-  // sæsonskiftets kvitteringer (resetBetaSeasons via RPC · #9407)
+  // sæsonskiftets kvitteringer (resetBetaSeasons via RPC sammen med seasons · #9407)
   "season_cutover_board_replay", "global_rank_rollover_claims", "season_cutover_readiness",
   // bestyrelse (resetBetaBoardProfiles)
   "board_request_log", "team_board_members", "board_consequences", "board_profiles",
@@ -65,7 +65,8 @@ export const BLOCKING_FK_BASELINE = Object.freeze([
   // og kan ikke nulles — slet før sæson-delete (samme mønster som academy_intake).
   { child: "season_end_claims", column: "season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
   // #9407 (sæsonskiftet, #9302): alle fire kolonner er NOT NULL og kan ikke nulles.
-  // Slettes via RPC, fordi tabellerne er lukket for service_role.
+  // Slettes via RPC i samme transaktion som seasons, fordi tabellerne er lukket for
+  // service_role, og fordi readiness.opened_at holder træningen åben for en udgivet sæson.
   { child: "global_rank_rollover_claims", column: "completed_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
   { child: "season_cutover_board_replay", column: "season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
   { child: "season_cutover_readiness", column: "from_season_id", parent: "seasons", strategy: "delete-child-first", handled_by: "resetBetaSeasons" },
@@ -99,6 +100,19 @@ function ensureOk(result) {
     throw new Error(result.error.message);
   }
   return result;
+}
+
+// #9407: seasons slettes af en RPC, der også sletter sæsonskiftets kvitteringer i samme
+// transaktion. Fejler sletningen, står kvitteringerne urørt, så træningen ikke lukker for en
+// sæson, der overlever. `p_check_only` læser kun og afslører en manglende migration, før
+// nulstillingen rører noget.
+const DELETE_SEASONS_RPC = "delete_seasons_for_beta_reset";
+
+async function assertSeasonResetReady(supabase) {
+  const result = await supabase.rpc(DELETE_SEASONS_RPC, { p_check_only: true });
+  if (result?.error) {
+    throw new Error(`${DELETE_SEASONS_RPC} er ikke klar (migrationen fra #9407 mangler?): ${result.error.message}`);
+  }
 }
 
 function managerTeamQuery(supabase, columns = "id, user_id, balance, sponsor_income") {
@@ -574,11 +588,8 @@ export async function resetBetaWishlist(supabase) {
 
 export async function resetBetaSeasons(supabase) {
   assertSupabase(supabase);
-  // Sæsonskiftets tre kvitteringstabeller (#9407): NOT NULL-FK til seasons, og rækkerne
-  // giver ingen mening uden de sæsoner, der nu wipes, så de slettes. Tabellerne er lukket
-  // for service_role; et direkte .delete() ville fejle, også når de er tomme. Derfor RPC.
-  // Kaldes først, så en fejl her stopper, før sæsondata er rørt.
-  ensureOk(await supabase.rpc("clear_season_cutover_receipts_for_beta_reset"));
+  // Mangler RPC'en, stop før noget er rørt (#9407).
+  await assertSeasonResetReady(supabase);
   // board_plan_snapshots: NOT NULL FK til seasons — skal slettes før sæsoner
   ensureOk(await supabase.from("board_plan_snapshots").delete().not("id", "is", null));
   // academy_intake + academy_graduation: NO ACTION FK til seasons (#1308/#932) — kuld
@@ -608,8 +619,12 @@ export async function resetBetaSeasons(supabase) {
   // sæson der nu wipes (idempotens-markører for sæsonafslutning) og kan ikke nulles,
   // så slet dem før sæson-delete. Fanget af FK-auditten 18/8 (dagen migrationen gik ind).
   ensureOk(await supabase.from("season_end_claims").delete().not("season_id", "is", null));
-  const seasons = ensureOk(await supabase.from("seasons").delete().not("id", "is", null).select("id"));
-  return { seasons: countRows(seasons) };
+  // Sæsonskiftets tre kvitteringstabeller (#9407): NOT NULL-FK til seasons, og rækkerne
+  // giver ingen mening uden de sæsoner, der nu wipes, så de slettes. Tabellerne er lukket
+  // for service_role; et direkte .delete() ville fejle, også når de er tomme. RPC'en sletter
+  // dem og seasons i én transaktion.
+  const { data: deletedSeasons } = ensureOk(await supabase.rpc(DELETE_SEASONS_RPC));
+  return { seasons: Number(deletedSeasons) || 0 };
 }
 
 export async function resetBetaManagerProgress(supabase) {
@@ -673,6 +688,8 @@ export async function runFullBetaReset(supabase, options = {}) {
   if (blockingEscrows.length > 0) {
     throw new Error(`runFullBetaReset: ${blockingEscrows.length} fastlaast(e) bytte(r) skal afgoeres foerst (admin/sale-escrows): ${blockingEscrows.join(", ")}`);
   }
+  // #9407: sæsontrinnet kommer sent; mangler dets RPC, stop før marked, saldoer og kalender røres.
+  await assertSeasonResetReady(supabase);
 
   const cancelled = await cancelBetaMarket(supabase);
   const rider_history = await resetBetaRiderHistory(supabase);
