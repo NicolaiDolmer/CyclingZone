@@ -18,6 +18,9 @@ export const UI_PREF_SCHEMA = {
   race_route_hidden: "boolean",
   // #9074: rytterdatabasens skjulte kolonner, kommasepareret ("" = alle vises).
   table_hidden_columns_rider_database: "string",
+  // #9329: transferlistens skjulte kolonner (samme form). Backendens allowliste
+  // (backend/lib/userUiPrefs.js) skal have samme nøgle, før valget følger kontoen.
+  table_hidden_columns_transfers: "string",
 } as const;
 export type UiPrefKey = keyof typeof UI_PREF_SCHEMA;
 type UiPrefTypeOf<T> = T extends "boolean" ? boolean : T extends "string" ? string : never;

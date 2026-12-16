@@ -410,5 +410,14 @@
     "all": "Alle aanbiedingen",
     "mine": "Mijn aanbiedingen",
     "others": "Andere managers"
+  },
+  "marketColumns": {
+    "groups": {
+      "rider": "Renner",
+      "level": "Niveau",
+      "economy": "Economie",
+      "abilities": "Vaardigheden",
+      "action": "Actie"
+    }
   }
 }

@@ -47,7 +47,12 @@ import TeamCell from "../components/rider/TeamCell";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
-import { DataTable, MoreIcon } from "../components/ui";
+import { MoreIcon } from "../components/ui";
+// #9329: tabelstandarden (TASTE P25). EngineDataTable vælger tabellen bag
+// `tanstack_table_9074`: slukket = den hidtidige DataTable, tændt = TanstackDataTable.
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
+import { marketSheetColumns, useMarketColumnChoice } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import SavedFilters from "../components/filters/SavedFilters.tsx";
 import { riderOverallRating } from "../lib/riderRating";
@@ -70,6 +75,26 @@ import {
 
 // Numeriske kolonner + evner starter faldende ved første header-klik ("bedst/
 // dyrest øverst"), som resten af sidens tabeller (riderSort-konventionen).
+// #9329: med tabelstandarden tændt findes alle 15 evner altid i kolonnesættet;
+// kolonnearket skjuler dem (TanStacks kolonnesynlighed), i stedet for at siden
+// fjerner dem fra sættet.
+const ALL_ABILITY_KEYS = new Set(ABILITY_KEYS);
+
+// #9329 (TASTE P25 punkt 4): rækkerne er 33 px på computer, og kontroller i
+// rækken er 26 px. Den fælles tabel giver med `dense` 7 + 20 + 7 + 1 = 35 px
+// (tekstlinjen er 20 px), og en 26 px kontrol gør rækken højere endnu. Hver
+// celle får derfor en linje på 18 px, som indholdet står midt i: 7 + 18 + 7 + 1
+// = 33 px. Kontroller på 26 px rager 4 px ind i cellens luft over og under.
+const STANDARD_ROW_LINE = "flex h-[18px] items-center whitespace-nowrap";
+function standardRowColumn(col) {
+  if (!col.render) return col;
+  const justify = col.tight === "matrix" ? "justify-center" : col.numeric ? "justify-end" : "justify-start";
+  return {
+    ...col,
+    render: (row, i) => <span className={`${STANDARD_ROW_LINE} ${justify}`} data-row-line="">{col.render(row, i)}</span>,
+  };
+}
+
 const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", "autoPrice", "rating", ...ABILITY_KEYS]);
 
 // #9162: auto-prisen som tal, eller null naar opslaget ingen har (eller serveren
@@ -1293,7 +1318,15 @@ export default function TransfersPage() {
   const {
     visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
-  const marketAbilityCols = useAbilityColumns(marketStats);
+  // #9329: tabelstandarden bag `tanstack_table_9074`. Slukket: siden er som før.
+  // Tændt på computer: alle kolonner findes i tabellen, og kolonnearket skjuler
+  // dem gennem TanStacks kolonnesynlighed (valget gemmes på kontoen). Telefonen
+  // er uændret (ejerens åbne designvalg, #9011 og #8243).
+  const tableEngine = useTanstackTableEngine();
+  const standardOn = tableEngine.on;
+  const standardDesktop = standardOn && !isMobile;
+  const marketColumnChoice = useMarketColumnChoice(standardOn);
+  const marketAbilityCols = useAbilityColumns(standardOn ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
   // Gemte filtre gemmes på kontoen (SavedFilters, #9116).
@@ -1673,6 +1706,9 @@ export default function TransfersPage() {
       mobileLabel: t("marketRow.nation"),
       compact: true,
       mobileLead: true,
+      // #9329: med tabelstandarden står flaget i den faste navnecelle på computer
+      // (nation og navn står fast ved vandret rul). Kolonnen er da kun telefonens.
+      mobileOnly: standardOn,
       render: (l) => <NationCell code={l.rider?.nationality_code} flagOnly />,
     },
     {
@@ -1827,34 +1863,70 @@ export default function TransfersPage() {
           );
         }
         return (
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-haspopup="dialog"
-            data-testid={`market-action-${l.id}`}
-            aria-label={isOwn ? t("marketRow.manageAria", { riderName }) : t("marketRow.offerAria", { riderName })}
-            onClick={() => setSheetListingId(l.id)}
-          >
-            {isOwn ? t("marketRow.manage") : t("marketRow.offer")}
-          </Button>
+          // #9329: 26 px kontrol med tabelstandarden (30 px uden).
+          <span className={standardDesktop ? "contents [&_button]:py-1" : "contents"}>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-haspopup="dialog"
+              data-testid={`market-action-${l.id}`}
+              aria-label={isOwn ? t("marketRow.manageAria", { riderName }) : t("marketRow.offerAria", { riderName })}
+              onClick={() => setSheetListingId(l.id)}
+            >
+              {isOwn ? t("marketRow.manage") : t("marketRow.offer")}
+            </Button>
+          </span>
         );
       },
     },
   ];
 
+  // #9329: kolonnearket («Kolonner N/M»). Alle kolonner i grupper; navnet og
+  // rækkehandlingen er låst. Teksterne er kolonnernes egne overskrifter, og
+  // evnerne står med fuldt navn (forkortelsen står kun i overskriften).
+  const MARKET_COLUMN_LABELS = {
+    name: t("marketRow.rider"),
+    seller: t("marketRow.seller"),
+    age: t("marketRow.age"),
+    listed: t("marketRow.listed"),
+    rating: t("marketRow.rating"),
+    potential: tRider("header.potential"),
+    value: t("marketRow.value"),
+    salary: t("marketRow.salary"),
+    price: t("marketRow.price"),
+    autoPrice: t("autoAccept.autoPrice"),
+    action: t("marketRow.action"),
+  };
+  const marketColumnSheet = buildColumnSheet({
+    columns: marketSheetColumns(
+      (key) => MARKET_COLUMN_LABELS[key] ?? tRider(`racePreview.derived.${key}`),
+      { autoPrice: autoAccept },
+    ),
+    hidden: marketColumnChoice.hidden,
+    setHidden: marketColumnChoice.setHidden,
+    groupLabel: (group) => t(`marketColumns.groups.${group}`),
+  });
+
   function marketNameCell(l) {
     const rider = l.rider;
+    const name = (
+      <RiderNameCell
+        id={rider?.id}
+        firstname={rider?.firstname}
+        lastname={rider?.lastname}
+        stopPropagation
+        wrap={isMobile}
+        className="text-cz-1 transition-colors hover:text-cz-accent-t"
+      />
+    );
+    if (!standardDesktop) return <>{name}</>;
+    // #9329: nation og navn står fast sammen (TABLE_STANDARD §1). Tabellen har
+    // én fast startkolonne, så flaget står i navnecellen, som på telefonen.
     return (
-      <>
-        <RiderNameCell
-          id={rider?.id}
-          firstname={rider?.firstname}
-          lastname={rider?.lastname}
-          stopPropagation
-          wrap={isMobile}
-          className="text-cz-1 transition-colors hover:text-cz-accent-t"
-        />
-      </>
+      <span className="flex items-center gap-2" data-market-name-cell="">
+        <NationCell code={rider?.nationality_code} flagOnly />
+        {name}
+      </span>
     );
   }
 
@@ -2176,13 +2248,19 @@ export default function TransfersPage() {
               {/* #9011 (ejer 4/12, wireframe 02b): rytterdatabasens TASTE-tabel.
                   Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
                   har chip-rækken (Filtre N, aktive filtre, Gemte filtre sidst). */}
-              <DataTable
+              <EngineDataTable
+                engine={tableEngine}
+                // #9329: kolonnearkets valg (kun computer; telefonen er uændret).
+                hiddenColumns={standardDesktop ? marketColumnChoice.hidden : null}
+                // Bredde efter indhold (TASTE P23); sidens loft er 1600 px.
+                className={standardDesktop ? "w-fit max-w-full" : ""}
                 // Ejer 4/12 (afv-01): lave rækker, som før.
                 dense
                 mobileNameMinClass="min-w-20"
                 label={t("modes.market")}
-                columns={marketColumns}
-                rows={filteredListings}
+                columns={standardDesktop ? marketColumns.map(standardRowColumn) : marketColumns}
+                // Rækkerne tegnes først, når tabellen er valgt (EngineDataTable.tsx).
+                rows={tableEngine.ready ? filteredListings : []}
                 rowKey={(l) => l.id}
                 rowProps={(l) => (selectedListingIds.has(l.id)
                   ? { className: "bg-cz-subtle" }
@@ -2226,14 +2304,14 @@ export default function TransfersPage() {
                         />
                       ),
                     }}
-                    columnsControl={columnsControl ?? abilityColumnsControl({
+                    columnsControl={columnsControl ?? (standardOn ? marketColumnSheet : abilityColumnsControl({
                       visible: marketStats,
                       toggle: toggleMarketStat,
                       showAll: showAllMarketStats,
                       hideAll: hideAllMarketStats,
                       tCommon,
                       tRider,
-                    })}
+                    }))}
                     sheetExtra={
                       /* #4628: mobil-sortering (samme nøgler som overskrifterne). */
                       <MarketSortControl
@@ -2247,7 +2325,9 @@ export default function TransfersPage() {
                     }
                   />
                 )}
-                empty={listings.length === 0 ? (
+                empty={!tableEngine.ready ? (
+                  <SkeletonLines lines={4} />
+                ) : listings.length === 0 ? (
                   <EmptyState
                     icon={<BikeIcon size={26} aria-hidden="true" />}
                     title={t("empty.marketNoListings")}
@@ -2270,7 +2350,7 @@ export default function TransfersPage() {
                     }
                   />
                 )}
-                count={filteredListings.length > 0 ? (
+                count={tableEngine.ready && filteredListings.length > 0 ? (
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
