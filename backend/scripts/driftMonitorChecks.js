@@ -67,15 +67,16 @@ export function findOrphanIssues(riders, teamIds) {
  * Holdstørrelser (#9289): alarm kun ved det, reglerne forbyder. Over 30 i en trup
  * (senior, U23 eller junior) eller over 60 i klubben. Intet minimum (#8015) og ingen
  * forskel på divisioner. Ejer 16/12: alarm ved over 30. Lofterne importeres fra
- * squads.js, så vagten følger reglerne.
+ * squads.js, så vagten følger reglerne. Et udskudt holdskift tæller hos køberen
+ * (pending_team_id), som i databasens eget loft (#8034).
  *
  * @param {Array<{id: string}>} teams
- * @param {Array<{team_id: string, squad: string|null, is_retired: boolean|null}>} riders
+ * @param {Array<{team_id: string|null, pending_team_id?: string|null, squad: string|null, is_retired: boolean|null}>} riders
  */
 export function findSquadSizeIssues(teams, riders) {
   const counts = new Map(teams.map((t) => [t.id, { senior: 0, u23: 0, junior: 0, club: 0 }]));
   for (const r of riders) {
-    const c = counts.get(r.team_id);
+    const c = counts.get(r.pending_team_id ?? r.team_id);
     if (!c || r.is_retired) continue;
     c[r.squad ?? 'senior'] += 1;
     c.club += 1;

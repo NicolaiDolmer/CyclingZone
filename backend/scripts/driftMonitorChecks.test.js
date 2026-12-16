@@ -121,3 +121,14 @@ test('#9289: squad=null er senior; pensionerede og hold uden for listen tælles 
   assert.equal(issues.length, 1);
   assert.match(issues[0], /Team a har 31 ryttere i senior/);
 });
+
+test('#9289: et udskudt holdskift tæller hos køberen, ikke hos sælgeren', () => {
+  const teams = [{ id: 'koeber' }, { id: 'saelger' }];
+  const onTheWay = squadOf('saelger', 'senior', 1, { pending_team_id: 'koeber' });
+  // Sælgeren har 30 + en solgt rytter, der kører sit løb færdigt: lovligt.
+  assert.deepEqual(findSquadSizeIssues(teams, [...squadOf('saelger', 'senior', 30), ...onTheWay]), []);
+  // Køberen har 30 og får én til: over loftet.
+  const issues = findSquadSizeIssues(teams, [...squadOf('koeber', 'senior', 30), ...onTheWay]);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /Team koeber har 31 ryttere i senior/);
+});

@@ -48,7 +48,8 @@ async function runAudit() {
 
     // 2. Tjek holdstørrelser (#9289). Hold og ryttere hentes hver for sig: riders har
     // flere fremmednøgler til teams, så en indlejret riders(id) afvises af PostgREST.
-    // Test-hold og parkerede hold tælles ikke med.
+    // Test-hold og parkerede hold tælles ikke med. Ryttere på vej til et andet hold hentes
+    // med, uanset hvem der ejer dem nu (en AI-ejet rytter kan være på vej til en manager).
     try {
       const teams = await fetchAllPages(() => supabase
         .from('teams')
@@ -60,11 +61,11 @@ async function runAudit() {
         .order('id'));
       const squadRiders = await fetchAllPages(() => supabase
         .from('riders')
-        .select('id, team_id, squad, is_retired')
-        .not('team_id', 'is', null)
-        .eq('owner_is_ai', false)
+        .select('id, team_id, pending_team_id, squad, is_retired')
+        .or('team_id.not.is.null,pending_team_id.not.is.null')
         .order('id'));
       if (teams.length === 0) throw new Error('ingen aktive managerhold fundet');
+      if (squadRiders.length === 0) throw new Error('ingen ryttere på hold fundet');
       issues.push(...findSquadSizeIssues(teams, squadRiders));
     } catch (err) {
       issues.push(`Drift-monitor kunne ikke tjekke holdstørrelser: ${err.message}`);
