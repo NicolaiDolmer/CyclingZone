@@ -167,6 +167,7 @@ test("#9395: forespørgslen henter tælling, ikke resultat-id'er", () => {
 
 test("#9395: supabase-js sender filteret som én or-parameter med (name, id)-orden", () => {
   const client = createClient("http://localhost:54321", "test-key", { auth: { persistSession: false } });
+  // pagination-safe: bygger kun URL-en, forespørgslen sendes aldrig
   const query = client.from("races").select(COMPLETED_RACES_SELECT).or(completedRacesOrFilter(4)).order("name").order("id");
   const url = new URL((query as unknown as { url: URL }).url.toString());
   assert.equal(url.searchParams.getAll("or").length, 1);
