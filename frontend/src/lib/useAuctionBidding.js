@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
 import { getMinimumAuctionBid } from "./marketValues";
 import { formatBidWarning, computeAvailableForBid, isAuctionTimeExpired } from "./auctionLogic";
 import { logEvent, logFirstEvent } from "./logEvent";
@@ -61,8 +61,8 @@ export function useAuctionBidding({
   // 0. På en egen auktion med startpris 0 og ingen bud er minimum også 0, så
   // knappen var åben, mens feltet viste ét tal og kaldet sendte et andet.
   // Felterne melder derfor, om teksten er ugyldig, og så er knappen spærret.
-  // Værdien er årsagen ("too_large" eller "invalid"), så noten ved knappen siger
-  // det samme som feltet.
+  // Værdien er årsagen ("too_large" eller "invalid"). Feltet viser selv beskeden
+  // under sig; knappen peger på den i stedet for at gentage den i en note.
   const [bidTextIssue, setBidTextIssue] = useState(/** @type {"too_large" | "invalid" | null} */ (null));
   const [proxyTextIssue, setProxyTextIssue] = useState(/** @type {"too_large" | "invalid" | null} */ (null));
   /** @param {{ isValid: boolean, reason?: string }} [meta] */
@@ -71,6 +71,9 @@ export function useAuctionBidding({
   const textIssueReason = (issue) => (issue === "too_large"
     ? t("common:amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
     : t("common:amountInput.invalid"));
+  // Id'er til felternes egen fejlbesked (AmountInput feedbackId).
+  const bidFieldMessageId = useId();
+  const proxyFieldMessageId = useId();
   /** @param {number} value @param {{ isValid: boolean, reason?: string }} [meta] feltets melding; udeladt = sat af koden */
   function setBidAmount(value, meta) {
     setBidAmountValue(value);
@@ -148,8 +151,16 @@ export function useAuctionBidding({
         ? t("auctions:bid.proxy.blockedBelowMin", { amount: minBidText })
         : null;
 
-  const bidBlock = useBlockedAction(bidBlockedReason);
-  const proxyBlock = useBlockedAction(proxyBlockedReason);
+  // Ejer 16/12 (#9409): beskeden om et ugyldigt beløb må kun stå ét sted. Feltet
+  // viser den allerede under sig, så her er der ingen note ved knappen. Knappen
+  // er stadig spærret, og dens beskrivelse peger på feltets besked (et id, der
+  // findes, netop når teksten er ugyldig). Alle andre årsager beholder noten.
+  /** @param {ReturnType<typeof useBlockedAction>} block @param {boolean} shownByField @param {string} fieldMessageId */
+  const withFieldMessage = (block, shownByField, fieldMessageId) => (shownByField
+    ? { ...block, reason: null, blockedProps: { "aria-disabled": true, "aria-describedby": fieldMessageId } }
+    : block);
+  const bidBlock = withFieldMessage(useBlockedAction(bidBlockedReason), !timeExpired && Boolean(bidTextIssue), bidFieldMessageId);
+  const proxyBlock = withFieldMessage(useBlockedAction(proxyBlockedReason), !timeExpired && Boolean(proxyTextIssue), proxyFieldMessageId);
 
   useEffect(() => {
     setBidAmountValue(minBid);
@@ -320,7 +331,7 @@ export function useAuctionBidding({
     proxyStatus, proxyErrorText,
     // #2719: blokade-kontrakten. Kalderen spreder `*BlockedProps` på knappen,
     // pakker sin onClick i `*Guard(...)` og rendrer <BlockedNote> med reason.
-    bidBlock, proxyBlock,
+    bidBlock, proxyBlock, bidFieldMessageId, proxyFieldMessageId,
     // Klik-handlere er allerede pakket ind, så en blokeret knap aldrig kan
     // "gøre ingenting" — den viser begrundelsen i stedet.
     handleBid: bidBlock.guard(handleBid),

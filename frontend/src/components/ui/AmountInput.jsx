@@ -30,6 +30,8 @@ import { formatNumber } from "../../lib/intl.js";
  *   meta.isEmpty — true hvis feltet er tomt
  *   meta.isValid — true hvis raw er tom ELLER gyldigt parset (false = formatfejl)
  *   meta.reason  — "too_large" når beløbet er over MAX_AMOUNT, ellers undefined
+ * feedbackId: id på fejlbeskeden under feltet, så en spærret knap kan pege på
+ *   den med aria-describedby i stedet for at gentage teksten.
  */
 export default function AmountInput({
   value,
@@ -38,6 +40,7 @@ export default function AmountInput({
   className = "",
   wrapperClassName = "",
   feedbackClassName = "",
+  feedbackId,
   showPreview = true,
   errorMessage,
   disabled = false,
@@ -105,7 +108,7 @@ export default function AmountInput({
         aria-invalid={isInvalid || rest["aria-invalid"] || undefined}
       />
       {isInvalid && (
-        <p className={feedbackClassName || "text-2xs text-cz-danger mt-1"}>
+        <p id={feedbackId} className={feedbackClassName || "text-2xs text-cz-danger mt-1"}>
           {parsed.reason === "too_large"
             ? t("amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
             : errorMessage || t("amountInput.invalid")}

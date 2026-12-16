@@ -213,8 +213,16 @@ test("bud og autobud er spærret, mens feltets tekst er ugyldig (#9409)", () => 
   assert.match(hook, /: proxyTextIssue\s+\? textIssueReason\(proxyTextIssue\)/);
   assert.match(hook, /setBidTextIssue\(textIssue\(meta\)\);/);
   assert.match(hook, /setProxyTextIssue\(textIssue\(meta\)\);/);
-  // Noten ved knappen siger det samme som feltet: grænsen ved for stort beløb.
-  assert.match(hook, /issue === "too_large"\s+\? t\("common:amountInput\.tooLarge", \{ max: formatNumber\(MAX_AMOUNT\) \}\)/);
+  // Beskeden står kun ét sted (ejer 16/12): feltet viser den, noten udelades, og
+  // knappens beskrivelse peger på feltets besked.
+  assert.match(hook, /\? \{ \.\.\.block, reason: null, blockedProps: \{ "aria-disabled": true, "aria-describedby": fieldMessageId \} \}/);
+  assert.match(hook, /withFieldMessage\(useBlockedAction\(bidBlockedReason\), !timeExpired && Boolean\(bidTextIssue\), bidFieldMessageId\)/);
+  assert.match(hook, /withFieldMessage\(useBlockedAction\(proxyBlockedReason\), !timeExpired && Boolean\(proxyTextIssue\), proxyFieldMessageId\)/);
+  assert.match(source("../components/ui/AmountInput.jsx"), /<p id=\{feedbackId\}/);
+  // Alle fem felter giver deres besked det id, knappen peger på.
+  const fields = source("../pages/AuctionsPage.jsx") + source("../pages/RiderStatsPage.jsx");
+  assert.equal((fields.match(/feedbackId=\{bidFieldMessageId\}/g) ?? []).length, 3);
+  assert.equal((fields.match(/feedbackId=\{proxyFieldMessageId\}/g) ?? []).length, 2);
   assert.match(source("../components/ui/AmountInput.jsx"), /reason: nextIsEmpty \? undefined : nextParsed\.reason,/);
   // Bundarket nulstiller meldingen, når det vender tilbage efter en bekræftelse.
   assert.match(source("../pages/AuctionsPage.jsx"), /if \(!covered\) resetInputValidity\(\);/);

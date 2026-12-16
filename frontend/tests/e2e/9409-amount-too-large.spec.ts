@@ -114,6 +114,14 @@ async function shot(input: Locator, name: string, testInfo: TestInfo) {
   await input.page().screenshot({ path: evidenceShotPath(`pr-screens/9409/raw/${name}-${SHOT}.png`) });
 }
 
+/** Knappen er spærret, og dens beskrivelse peger på en besked, der findes og siger `text`. */
+async function expectBlockedWithDescription(button: Locator, text: RegExp) {
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  const id = await button.getAttribute("aria-describedby");
+  expect(id).toBeTruthy();
+  await expect(button.page().locator(`[id="${id}"]`)).toHaveText(text);
+}
+
 test.beforeEach(async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
@@ -299,9 +307,11 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
   await expect(bidButton).toHaveAttribute("aria-disabled", "true");
-  // Noten ved knappen siger det samme som feltet: grænsen, ikke "Angiv et helt tal".
-  await expect(page.getByRole("status").filter({ hasText: TOO_LARGE_TEXT })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Angiv et helt tal" })).toHaveCount(0);
+  // Beskeden står præcis ét sted (under feltet), ikke også i en note ved knappen,
+  // og knappens beskrivelse peger på den.
+  await expect(page.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
+  await expect(page.getByText("Angiv et helt tal")).toHaveCount(0);
+  await expectBlockedWithDescription(bidButton, TOO_LARGE_TEXT);
   await bidButton.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -310,7 +320,9 @@ test("bud og autobud ved minimum 0: ugyldig tekst spærrer knappen, så felt og 
   const proxySave = page.getByRole("button", { name: /Gem autobud/i });
   await proxyInput.fill(TOO_LARGE);
   await expect(proxyInput).toHaveValue(TOO_LARGE);
-  await expect(proxySave).toHaveAttribute("aria-disabled", "true");
+  // Én besked pr. felt (bud og autobud), ingen noter.
+  await expect(page.getByText(TOO_LARGE_TEXT)).toHaveCount(2);
+  await expectBlockedWithDescription(proxySave, TOO_LARGE_TEXT);
   await proxySave.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(bids).toHaveLength(0);
@@ -348,9 +360,12 @@ test("budarket på telefon: samme besked i felt og note, og ingen hængende spæ
   // 1) For stort beløb: feltet og noten ved knappen viser begge grænsen.
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
-  await expect(bidButton).toHaveAttribute("aria-disabled", "true");
-  await expect(note.filter({ hasText: TOO_LARGE_TEXT })).toBeVisible();
+  await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
+  await expect(note).toHaveCount(0);
   await expect(sheet.getByText("Angiv et helt tal")).toHaveCount(0);
+  await expectBlockedWithDescription(bidButton, TOO_LARGE_TEXT);
+  // Spærret knap er nedtonet, som Send-knapperne.
+  await expect(bidButton).toHaveCSS("opacity", "0.5");
 
   // 2) Åbn autobud-bekræftelsen med et gyldigt loft, og annullér. Arket tegnes
   //    forfra, og budfeltet viser igen et gyldigt tal. Spærringen skal da have
@@ -370,16 +385,41 @@ test("budarket på telefon: samme besked i felt og note, og ingen hængende spæ
   await expect(bidInput).not.toHaveValue(TOO_LARGE);
   await expect(sheet.getByText(TOO_LARGE_TEXT)).toHaveCount(0);
   await expect(sheet.getByText("Angiv et helt tal")).toHaveCount(0);
-  await expect(note.filter({ hasText: /Hæv dit bud til mindst/ })).toBeVisible();
+  // En anden årsag (for lavt bud) beholder sin note, og knappen peger på den.
+  await expect(note.filter({ hasText: /Hæv dit bud til mindst/ })).toHaveCount(1);
+  await expectBlockedWithDescription(bidButton, /Hæv dit bud til mindst 50\.000 CZ\$/);
+  await expect(bidButton).toHaveCSS("opacity", "0.5");
   expect(bids).toHaveLength(0);
 
   // 3) Et gyldigt bud sender præcis det viste tal.
   await bidInput.fill("60000");
   await expect(bidButton).not.toHaveAttribute("aria-disabled", "true");
+  await expect(bidButton).toHaveCSS("opacity", "1");
   await bidButton.click();
   const bidDialog = page.getByRole("dialog").filter({ hasText: /60\.000/ });
   await bidDialog.getByRole("button").last().click();
   await expect.poll(() => bids.length).toBe(1);
   expect(bids[0].path).toBe("/api/auctions/auction-1/bid");
   expect(bids[0].body).toMatchObject({ amount: 60000 });
+});
+
+test("tabelrækken på auktionssiden: beskeden står ét sted, og Byd peger på den", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Byd-feltet i rækken findes kun på bred skærm.");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await login(page);
+  await page.goto("/auctions");
+  const bidInput = page.getByRole("textbox", { name: "Dit bud i CZ$" }).locator("visible=true").first();
+  const row = bidInput.locator("xpath=ancestor::tr[1]");
+  const bidButton = row.getByRole("button", { name: "Byd", exact: true }).locator("visible=true");
+
+  await bidInput.fill(TOO_LARGE);
+  await expect(page.getByText(TOO_LARGE_TEXT)).toHaveCount(1);
+  await expect(row.getByRole("status")).toHaveCount(0);
+  await expectBlockedWithDescription(bidButton, TOO_LARGE_TEXT);
+  await expect(bidButton).toHaveCSS("opacity", "0.5");
+
+  // For lavt bud: noten står der stadig.
+  await bidInput.fill("10");
+  await expect(row.getByRole("status").filter({ hasText: /Hæv dit bud til mindst/ })).toHaveCount(1);
+  await expectBlockedWithDescription(bidButton, /Hæv dit bud til mindst 50\.000 CZ\$/);
 });

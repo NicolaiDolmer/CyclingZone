@@ -671,7 +671,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
     minBid, myProxy,
     bidAmount, setBidAmount, bidStatus, errorText, warningText,
     proxyExpanded, setProxyExpanded, proxyInput, setProxyInput,
-    proxyStatus, proxyErrorText, bidBlock, proxyBlock,
+    proxyStatus, proxyErrorText, bidBlock, proxyBlock, bidFieldMessageId, proxyFieldMessageId,
     handleBid, handleSaveProxy, handleRemoveProxy,
   } = useAuctionBidding({
     auction, myBalance, reservedBalance, myTeamId, onBid, onSetProxy, onRemoveProxy, requestBidConfirm,
@@ -723,6 +723,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
             <AmountInput
               value={bidAmount}
               onValueChange={(v, meta) => setBidAmount(v ?? 0, meta)}
+              feedbackId={bidFieldMessageId}
               aria-label={t("auctionPanel.bidInputAria")}
               wrapperClassName="min-w-0"
               className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-base focus:outline-hidden focus:border-cz-accent"
@@ -787,6 +788,7 @@ function RiderBidPanel({ auction, myTeamId, myBalance, reservedBalance, seniorCo
                   <AmountInput
                     value={proxyInput}
                     onValueChange={(v, meta) => setProxyInput(v ?? 0, meta)}
+                    feedbackId={proxyFieldMessageId}
                     placeholder={t("auctionPanel.proxy.inputPlaceholder")}
                     aria-label={t("auctionPanel.proxy.inputAria")}
                     wrapperClassName="min-w-0 w-32"
