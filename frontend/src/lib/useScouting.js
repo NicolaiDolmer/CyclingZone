@@ -199,7 +199,8 @@ export function useScouting() {
           // det samme i stedet for først ved næste GET /scouting/me.
           [riderId]: { readyOn: data.assignment.readyOn, readyAt: data.assignment.readyAt ?? null },
         }));
-        setJobActiveCount((prev) => prev + 1);
+        // #8878: et kig, der allerede var i gang (dobbelttryk, to faner), er ikke en ny opgave.
+        if (!data.alreadyActive) setJobActiveCount((prev) => prev + 1);
         // #5852: ny opgave kan vaere den tidligste ledige spejder — hold ledig-om i takt uden refetch.
         setNextFreeAt((prev) => earliestReadyAt([{ readyAt: prev }, { readyAt: data.assignment.readyAt ?? null }]));
       }

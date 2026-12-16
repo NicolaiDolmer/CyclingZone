@@ -74,4 +74,6 @@ test("#8878 startTargetJob(): dobbelttryk giver ét kald, og vagten slippes alti
   assert.ok(add < body.indexOf("await "), "vagten sættes FØR første await, ellers når et dobbelttryk forbi");
   // Uden sletningen melder næste klik på samme rytter succes uden at kalde serveren.
   assert.match(body, /finally \{[^}]*inFlightRef\.current\.delete\(riderId\);\s*\}/);
+  // Serverens "allerede i gang" er samme opgave, ikke en ny: tælleren må ikke stige.
+  assert.match(body, /if \(!data\.alreadyActive\) setJobActiveCount\(\(prev\) => prev \+ 1\);/);
 });
