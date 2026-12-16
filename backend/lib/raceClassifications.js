@@ -11,6 +11,7 @@
 // rækker), så ranking/tie-break-semantikken er defineret ét sted.
 
 import { isOfficialTimesV3OrLater } from "./raceEngineRulesRevision.ts";
+import { compareIds } from "./compareIds.ts";
 
 // Intern klassements-point (grøn/bjerg) — afgør KUN rækkefølgen i de respektive
 // trøje-konkurrencer; selve præmie-pointene kommer fra race_points via rank.
@@ -253,7 +254,7 @@ export function teamGeneralClassification({ stageRows = [], gc = [] } = {}) {
       a.time - b.time ||
       compareDailyPlaces(a.dailyPlaces, b.dailyPlaces) ||
       a.bestPlace - b.bestPlace ||
-      String(a.team_id).localeCompare(String(b.team_id)))
+      compareIds(String(a.team_id), String(b.team_id)))
     .map((r, i) => ({ team_id: r.team_id, time: r.time, rank: i + 1 }));
 }
 
