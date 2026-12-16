@@ -1483,7 +1483,7 @@ jobs:
           node-version: 24
 
       - name: Test dependabot-exceptions guard
-        run: node --test scripts/check-dependabot-exceptions.test.mjs
+        run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
 
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs

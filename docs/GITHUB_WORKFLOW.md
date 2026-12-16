@@ -369,7 +369,7 @@ gh issue close 42 --reason completed
 | `@claude implementer X` (uden ship-keyword) | Claude opretter PR; manuel merge påkrævet (safety-net for natlige autonome runs) |
 | Tilføj `auto-merge` label til en eksisterende PR | PR sættes i auto-merge-kø — virker fra mobil GitHub-app (2 tryk) |
 | Dependabot patch/minor PR | Merges af merge-toget (`scripts/merge-autotrain.mjs`, #9373), se "Dependabot via toget" ovenfor |
-| Dependabot major PR | Ejer-go: toget merger den aldrig uden ejerens merge-markør |
+| Dependabot major | Ignoreres; issue oprettes af dependabot-major-issues.yml (#9374). Findes der alligevel en major-PR (fx en sikkerhedsrettelse), merger toget den aldrig uden ejerens merge-markør |
 
 **Ship-keywords der trigger auto-merge** (case-insensitive, parsed af Claude-action fra issue/comment-body):
 - ` ship` (med space foran, så det ikke matcher "shipper" osv.)
@@ -449,8 +449,8 @@ af en faktisk deployment-/probe-fejl.
 ### Hvad kører og hvornår
 
 **Dependabot** (`.github/dependabot.yml`) — opretter automatisk PRs for forældede afhængigheder:
-- `npm` i `/` (rod), `/backend` og `/frontend` — ugentligt
-- `github-actions` i `/` — ugentligt (holder workflow-actions som `actions/checkout` opdaterede)
+- `npm` i `/` (rod), `/backend`, `/frontend` og `/marketing` samt `github-actions` i `/` — månedligt (#9374), én grupperet minor/patch-PR pr. område
+- Major-spring ignoreres af Dependabot (`dependency-name: "*"`, semver-major). `.github/workflows/dependabot-major-issues.yml` opretter ét issue pr. pakke+major den 1. i måneden til en dagsession. Hver mandag køres kun sikkerhedsdelen; en ny advisory giver et nyt issue, også når det gamle er lukket. Sikkerhedsopdateringer har egen sti og er ikke bundet til månedsplanen (se PR #9377 om major-ignore-forbeholdet).
 
 **Dependency Review** (`.github/workflows/dependency-review.yml`) — PR-gate:
 - Kører på alle PRs
