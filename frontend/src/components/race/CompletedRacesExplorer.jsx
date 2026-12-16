@@ -16,6 +16,12 @@ import { computeExpectedRacePrize, formatExpectedPrize } from "../../lib/expecte
 import { isSeniorSquad } from "../../lib/seniorScope.ts";
 import { hasRouteData } from "../../lib/stageRouteProfile.js";
 import { fetchAllRows } from "../../lib/supabasePagination";
+import {
+  COMPLETED_RACES_SELECT,
+  REPORTABLE_RACES_FILTER,
+  poolRacesFilter,
+  raceResultCount,
+} from "../../lib/completedRacesQuery.ts";
 import StageProfileGraph from "./StageProfileGraph.jsx";
 import { isHiddenYouthClassificationRow } from "../../lib/youthClassification.ts";
 import {
@@ -96,27 +102,47 @@ export default function CompletedRacesExplorer() {
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
     if (!user) { setLoading(false); return; }
 
-    const [allRaces, racePointsRes, myTeamRes] = await Promise.all([
+    // #9056: puljen hentes FØRST, så løbslisten kan filtreres på serveren. Før hentede
+    // listen alle puljers løb med hvert eneste resultat-id (3,5 s pr. side i databasen).
+    const myTeamRes = await supabase.from("teams").select("league_division_id").eq("user_id", user.id).maybeSingle();
+    const poolId = myTeamRes.data?.league_division_id ?? null;
+    const poolFilter = poolRacesFilter(poolId);
+
+    const [allRaces, racePointRows] = await Promise.all([
       // #1715: league_division_id med, så listen kan filtrere til spillerens pulje.
       // #3297: season:season_id(number) med, så sortRacesByDateDesc kan sortere
       // på sæson FØR dato — listen henter afsluttede løb på tværs af sæsoner,
       // og dato-nøglen alene (dd/mm uden årstal) blander S1- og S2-løb tilfældigt.
-      // #8926: the catalogue crosses PostgREST's row cap before the pool filter.
-      fetchAllRows(() => supabase.from("races")
-        .select("*, league_division_id, results:race_results(id), pool_race:pool_race_id(date_text), season:season_id(number)")
-        .order("name")
-        .order("id"))
+      // #8926: fetchAllRows bliver, så en spiller uden pulje (intet pulje-filter)
+      // stadig får hele kataloget på tværs af PostgREST's rækkeloft.
+      fetchAllRows(() => {
+        const query = supabase.from("races").select(COMPLETED_RACES_SELECT).or(REPORTABLE_RACES_FILTER);
+        return (poolFilter ? query.or(poolFilter) : query).order("name").order("id");
+      })
+        // Afviser serveren filtrene, hentes kataloget uden dem: browserens egne
+        // filtre nedenfor giver den samme liste, bare langsommere.
+        .catch((error) => {
+          console.warn("Completed races filtered fetch failed, retrying unfiltered:", error.message);
+          return fetchAllRows(() => supabase.from("races").select(COMPLETED_RACES_SELECT).order("name").order("id"));
+        })
         .catch((error) => {
           console.warn("Completed races fetch failed:", error.message);
           return [];
         }),
-      supabase.from("race_points").select("race_class, result_type, rank, points"),
-      supabase.from("teams").select("league_division_id").eq("user_id", user.id).maybeSingle(),
+      // 900 rækker 16/12, lige under PostgREST's loft på 1000: hentes sidevis, så en
+      // ny løbsklasse ikke stille skærer præmietabellen af.
+      fetchAllRows(() => supabase.from("race_points")
+        .select("race_class, result_type, rank, points")
+        .order("race_class").order("result_type").order("rank"))
+        .catch((error) => {
+          console.warn("Race points fetch failed:", error.message);
+          return [];
+        }),
     ]);
 
     setRaces(allRaces);
-    setRacePoints(racePointsRes.data || []);
-    setMyPoolId(myTeamRes.data?.league_division_id ?? null);
+    setRacePoints(racePointRows);
+    setMyPoolId(poolId);
     setLoading(false);
   }
 
@@ -226,7 +252,7 @@ export default function CompletedRacesExplorer() {
                     <p className="text-cz-3 text-xs mt-0.5">
                       {inProgress
                         ? t("results:latest.stageProgress", { done: race.stages_completed ?? 0, total: race.stages })
-                        : t("calendar.resultsImported", { count: race.results?.length || 0 })}
+                        : t("calendar.resultsImported", { count: raceResultCount(race) })}
                     </p>
                   </div>
                   {inProgress ? (
