@@ -41,6 +41,8 @@ function RiderName({ f, hoverKey, onHover, className = "" }) {
       data-rider-key={key}
       onMouseEnter={() => onHover(key)}
       onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(key)}
+      onBlur={() => onHover(null)}
       className={`inline-flex min-w-0 items-center gap-1 rounded-cz-sm ${lit ? "bg-cz-accent/10 text-cz-accent-t" : ""} ${className}`}
     >
       {f.nat && <Flag code={f.nat} title={undefined} />}
@@ -341,7 +343,7 @@ export default function RaceHistoryPage() {
                 <table data-sort-exempt="Palmares-matrix; tidsakse" className="border-collapse text-[13px]" aria-label={t("history.palmares")}>
                   <thead>
                     <tr>
-                      <th className="sticky left-0 z-table-col bg-cz-card" />
+                      <td className="sticky left-0 z-table-col bg-cz-card" />
                       {rows.map((r) => (
                         <th key={r.raceId} scope="col" className="whitespace-nowrap border-b border-cz-border px-3 py-2 text-left text-2xs font-medium uppercase tracking-[.04em] text-cz-3">
                           {finalLink(r.raceId, t("history.season", { number: r.season }))}
@@ -496,7 +498,7 @@ export default function RaceHistoryPage() {
                   <table data-sort-exempt="Etape x udgave-matrix; tidsakse" className="border-collapse text-[13px]" aria-label={t("history.stageWinners")}>
                     <thead>
                       <tr>
-                        <th className="sticky left-0 z-table-col bg-cz-card" />
+                        <td className="sticky left-0 z-table-col bg-cz-card" />
                         {rows.map((r) => (
                           <th key={r.raceId} scope="col" className="whitespace-nowrap border-b border-cz-border px-3 py-2 text-left text-2xs font-medium uppercase tracking-[.04em] text-cz-3">
                             {finalLink(r.raceId, t("history.season", { number: r.season }))}

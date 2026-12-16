@@ -167,6 +167,16 @@ test.describe("løbssiden #6514", () => {
     // Hover fremhæver alle rytterens celler.
     await matrix.locator('[data-rider-key="r-brivio"]').first().hover();
     await expect(matrix.locator('[data-rider-key="r-brivio"].bg-cz-accent\\/10')).toHaveCount(6);
+    // Samme fremhævning med tastaturet, og den slukker, når fokus forlader navnet.
+    await page.mouse.move(0, 0);
+    await expect(matrix.locator(".bg-cz-accent\\/10")).toHaveCount(0);
+    const brivioLink = matrix.locator('[data-rider-key="r-brivio"]').first().getByRole("link");
+    await brivioLink.focus();
+    await expect(matrix.locator('[data-rider-key="r-brivio"].bg-cz-accent\\/10')).toHaveCount(6);
+    await brivioLink.blur();
+    await expect(matrix.locator(".bg-cz-accent\\/10")).toHaveCount(0);
+    // Hjørnecellen er tom og må ikke være en kolonneoverskrift uden tekst.
+    await expect(matrix.locator("thead th:empty")).toHaveCount(0);
 
     // Vindere pr. sæson (A) bag den segmenterede kontrol.
     await page.getByRole("button", { name: "Vindere pr. sæson" }).click();

@@ -2339,7 +2339,7 @@
     "prevSeason": "Vorig seizoen",
     "nextSeason": "Volgend seizoen",
     "viewLabel": "Toon geschiedenis als",
-    "matrixHint": "Wijs een renner aan om alle plaatsen van die renner op te lichten.",
+    "matrixHint": "Wijs een renner aan om alle plaatsen van die renner te markeren.",
     "bestRidersAcross": "{count, plural, one {Over # editie} other {Over # edities}}",
     "podium": {
       "1": "Winnaar",

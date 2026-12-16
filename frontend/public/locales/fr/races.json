@@ -2366,8 +2366,8 @@
       "points": "Points"
     },
     "records": {
-      "mostWins": "Plus de victoires au général",
-      "mostStageWins": "Plus de victoires d'étape",
+      "mostWins": "Le plus de victoires au général",
+      "mostStageWins": "Le plus de victoires d'étape",
       "overallAndYouth": "Général et jeunes",
       "strongestNation": "Nation la plus forte",
       "shared": "{count} coureurs le partagent",
