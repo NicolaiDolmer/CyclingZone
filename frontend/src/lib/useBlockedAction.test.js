@@ -128,3 +128,24 @@ test("bekræft-knappen siger hvad den laver i stedet for bare '...' (#2718)", ()
     "en bar '...' er ikke et arbejds-signal — brug spinner + label",
   );
 });
+
+// #9409 (dom paa c38ef6316): blockedByField maa ikke kun SE spaerret ud.
+test("blockedByField spaerrer ogsaa klikket, selv uden en grund i forvejen", async () => {
+  const { blockedByField } = await import("./useBlockedAction.js");
+  let ran = 0;
+  // En blok uden grund: dens egen guard lader klikket gaa igennem.
+  const open = { blocked: false, reason: null, blockedProps: {}, guard: (run) => (event) => run?.(event) };
+  open.guard(() => { ran += 1; })();
+  assert.equal(ran, 1, "kontrol: den aabne blok koerer handleren");
+
+  const blocked = blockedByField(open, "felt-besked");
+  let prevented = 0;
+  const result = blocked.guard(() => { ran += 1; })({ preventDefault: () => { prevented += 1; } });
+  assert.equal(ran, 1, "handleren maa ikke koere, mens feltets tekst er ugyldig");
+  assert.equal(prevented, 1);
+  assert.equal(result, undefined);
+  assert.equal(blocked.blocked, true);
+  assert.deepEqual(blocked.blockedProps, { "aria-disabled": true, "aria-describedby": "felt-besked" });
+  // Uden besked-id er blokken uaendret (samme objekt, samme guard).
+  assert.equal(blockedByField(open, null), open);
+});

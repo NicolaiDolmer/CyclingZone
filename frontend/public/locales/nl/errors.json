@@ -42,6 +42,7 @@
     "selection_rider_leaving": "De vrijgave van deze renner is aangevraagd. Hij kan niet worden geselecteerd voor koersen na zijn huidige etappekoers.",
     "invalid_start_price": "Ongeldige startprijs",
     "invalid_offer_amount": "Ongeldig bedrag",
+    "amount_too_large": "Het bedrag is te hoog. Het maximum is {max} CZ$",
     "invalid_loan_amount": "Ongeldig bedrag",
     "start_price_own_range": "De startprijs moet tussen 0 en de waarde van de renner ({value} CZ$) liggen",
     "start_price_min_value": "De startprijs moet minstens gelijk zijn aan de waarde van de renner ({value} CZ$)",

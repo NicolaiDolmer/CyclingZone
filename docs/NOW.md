@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (16/12 aften):** Skiftet køres manuelt LØRDAG 26/12 efter træningen kl. 20 (ejer); opdateringsstop kun imens. Generalprøve på kopi: metode afventer ejer (#9302). Før det: S7-kalender senest 23/12, uden ungdomsoverlap (#9164) · kalendertjek først (#9302) · #9258 · #8931 · #8531 (lidt hver dag; byg, mål) · #9357 (omregning efter ejer-ja) · backup-prøve · #8449. Ejer-go, i test: #9410 #9412 #9421 #9391 #9399. Hold: #9388 · #9397 · #9424 (efter #9410). 17/12: #8086, #6584.
+> **🎯 Next action (16/12 aften):** Skiftet køres manuelt LØRDAG 26/12 (ejer: skifte kl. 17, træning kl. 20 som altid; designes, nødplan spørges). **S7-seniorkalenderen er RØD i tørkørsel: #9431 bygges først, alle mål skal rammes (ejer), så ungdom (#9164: junior 6, U23 9 løb, 0 overlap), i prod 23/12.** 17/12: prøve på fuld kopi · GitHub-prøve · #8086. Før skiftet: #9258 · #8931 · #8531 · #9357 · backup-prøve · #8449. Godkendt til byg: #6584, Pro i Play-app. Auktioner må aldrig falde (#9390: låse før 26/12, plan klar). Hold: #9388 #9397 · venter på ejer: #9401 #9430 · #9424 efter #9410.
 >
-> **🤖 Working agent:** Fable-sessionen spørger ejeren; dirigent (NDolmerPC) bygger og merger. Op til 8 spor, maks 4 bygger. I gang: bølge #9258 #6864 · design #6584 · #9422 (skyen). Kø: #8531, #8931, #9302.
+> **🤖 Working agent:** Fable-sessionen spørger ejeren; dirigent (NDolmerPC) bygger og merger, op til 8 spor, maks 4 bygger. I gang: bølge #9258 #6864 · #9429 · #9422 (skyen).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **16/12** · merget: løbssiden #9340 #9406 #9346 · #9408 · #9377 #9375 · #9418 #9416. Toget kører hoved-checkoutet: hent main efter ændring af det (#9420).
+- **16/12** · merget: løbssiden #9340 #9406 #9346 · #9408 · #9391 #9399 #9412.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
