@@ -66,7 +66,14 @@ async function runAudit() {
         .order('id'));
       if (teams.length === 0) throw new Error('ingen aktive managerhold fundet');
       if (squadRiders.length === 0) throw new Error('ingen ryttere på hold fundet');
-      issues.push(...findSquadSizeIssues(teams, squadRiders));
+      // Ryttere, sæsonskiftet selv har rykket op, må bringe et hold over 30 (ejer 16/12).
+      const promotions = await fetchAllPages(() => supabase
+        .from('academy_graduation')
+        .select('id, rider_id, team_id, to_squad')
+        .eq('automatic', true)
+        .eq('status', 'promoted')
+        .order('id'));
+      issues.push(...findSquadSizeIssues(teams, squadRiders, promotions));
     } catch (err) {
       issues.push(`Drift-monitor kunne ikke tjekke holdstørrelser: ${err.message}`);
     }

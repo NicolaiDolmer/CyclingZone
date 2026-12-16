@@ -132,3 +132,26 @@ test('#9289: et udskudt holdskift tæller hos køberen, ikke hos sælgeren', () 
   assert.equal(issues.length, 1);
   assert.match(issues[0], /Team koeber har 31 ryttere i senior/);
 });
+
+test('#9289: automatisk oprykkede ryttere giver ikke alarm, men andre over 30 gør', () => {
+  const teams = [{ id: 'a' }];
+  const promoted = ['p1', 'p2'].map((id) => ({ id, team_id: 'a', squad: 'senior', is_retired: false }));
+  const promotions = promoted.map(({ id }) => ({ rider_id: id, team_id: 'a', to_squad: 'senior' }));
+  const riders = [...squadOf('a', 'senior', 30), ...promoted];
+  assert.deepEqual(findSquadSizeIssues(teams, riders, promotions), []);
+  // Uden oprykningen er 32 et brud, og én ekstra købt rytter er det også.
+  assert.equal(findSquadSizeIssues(teams, riders).length, 1);
+  assert.match(findSquadSizeIssues(teams, [...riders, ...squadOf('a', 'senior', 1)], promotions)[0], /33 ryttere i senior/);
+  // En oprykning til et andet hold eller en anden trup tæller ikke.
+  const elsewhere = promotions.map((p) => ({ ...p, team_id: 'b' }));
+  const otherSquad = promotions.map((p) => ({ ...p, to_squad: 'u23' }));
+  assert.equal(findSquadSizeIssues(teams, riders, elsewhere).length, 1);
+  assert.equal(findSquadSizeIssues(teams, riders, otherSquad).length, 1);
+});
+
+test('#9289: oprykkede ryttere løfter ikke klubbens loft på 60', () => {
+  const promoted = { id: 'p1', team_id: 'a', squad: 'u23', is_retired: false };
+  const riders = [...squadOf('a', 'senior', 30), ...squadOf('a', 'u23', 30), promoted];
+  const issues = findSquadSizeIssues([{ id: 'a' }], riders, [{ rider_id: 'p1', team_id: 'a', to_squad: 'u23' }]);
+  assert.deepEqual(issues, ['Squad Limit Violation: Team a har 61 ryttere i klubben (maks 60)']);
+});

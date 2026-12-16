@@ -68,23 +68,30 @@ export function findOrphanIssues(riders, teamIds) {
  * (senior, U23 eller junior) eller over 60 i klubben. Intet minimum (#8015) og ingen
  * forskel på divisioner. Ejer 16/12: alarm ved over 30. Lofterne importeres fra
  * squads.js, så vagten følger reglerne. Et udskudt holdskift tæller hos køberen
- * (pending_team_id), som i databasens eget loft (#8034).
+ * (pending_team_id), som i databasens eget loft (#8034). Automatisk oprykkede ryttere
+ * giver ikke alarm (ejer 16/12, YOUTH_RULES): de løfter truppens grænse, så længe de
+ * står på det hold og i den trup, de blev rykket op i. Klubbens 60 ændres ikke af det.
  *
  * @param {Array<{id: string}>} teams
  * @param {Array<{team_id: string|null, pending_team_id?: string|null, squad: string|null, is_retired: boolean|null}>} riders
+ * @param {Array<{rider_id: string, team_id: string, to_squad: string}>} [promotions] automatiske oprykninger
  */
-export function findSquadSizeIssues(teams, riders) {
-  const counts = new Map(teams.map((t) => [t.id, { senior: 0, u23: 0, junior: 0, club: 0 }]));
+export function findSquadSizeIssues(teams, riders, promotions = []) {
+  const promotedTo = new Set(promotions.map((p) => `${p.rider_id}|${p.team_id}|${p.to_squad}`));
+  const counts = new Map(teams.map((t) => [t.id, { senior: 0, u23: 0, junior: 0, club: 0, promoted: { senior: 0, u23: 0, junior: 0 } }]));
   for (const r of riders) {
-    const c = counts.get(r.pending_team_id ?? r.team_id);
+    const teamId = r.pending_team_id ?? r.team_id;
+    const c = counts.get(teamId);
     if (!c || r.is_retired) continue;
-    c[r.squad ?? 'senior'] += 1;
+    const squad = r.squad ?? 'senior';
+    c[squad] += 1;
+    if (promotedTo.has(`${r.id}|${teamId}|${squad}`)) c.promoted[squad] += 1;
     c.club += 1;
   }
   const issues = [];
   for (const [teamId, c] of counts) {
     for (const [squad, cap] of Object.entries(SQUAD_CAPS)) {
-      if (c[squad] > cap) issues.push(`Squad Limit Violation: Team ${teamId} har ${c[squad]} ryttere i ${squad} (maks ${cap})`);
+      if (c[squad] > cap + c.promoted[squad]) issues.push(`Squad Limit Violation: Team ${teamId} har ${c[squad]} ryttere i ${squad} (maks ${cap})`);
     }
     if (c.club > CLUB_RIDER_CAP) issues.push(`Squad Limit Violation: Team ${teamId} har ${c.club} ryttere i klubben (maks ${CLUB_RIDER_CAP})`);
   }
