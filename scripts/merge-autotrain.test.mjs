@@ -61,7 +61,7 @@ const STANDING = { category: 'c', label: '(c) Dependabot/docs/CI-hooks-test', re
 const OWNER_GO = { category: 'ejer-go', label: 'kraever ejer-go', reason: 'UI: frontend/src/x.jsx', ownerGo: true };
 
 function pr(overrides = {}) {
-  return { number: 100, title: 'docs: noget', isDraft: false, baseRefName: 'main', mergeable: 'MERGEABLE', headRefOid: HEAD, labels: [], comments: [], ...overrides };
+  return { number: 100, title: 'docs: noget', isDraft: false, baseRefName: 'main', mergeable: 'MERGEABLE', headRefOid: HEAD, labels: [], comments: [], isCrossRepository: false, ...overrides };
 }
 
 const QUIET = { deploys: false, solo: false };
@@ -1022,6 +1022,28 @@ it('admits REST mergeable true only for the same open PR head and base', () => {
     return {state:'open', head:{sha:'b'.repeat(40)}, base:{ref:'main'}, mergeable:true};
   }}});
   assert.equal(raced.reason, 'mergeable=UNKNOWN');
+});
+
+it('en PR fra en fork er altid ejer-go, ogsaa naar den ligner docs eller Dependabot', () => {
+  const run = (overrides) => evaluateOne(pr({ changedFiles: 1, ...overrides }), { repo: 'o/r', ownerLogin: OWNER, pause() {}, gh: {
+    text: () => '',
+    json(args) {
+      const target = args.at(-1);
+      if (/\/files\?/.test(target)) return [[{ filename: overrides.file ?? 'docs/x.md', status: 'modified' }]];
+      if (args[0] === 'pr') return args.includes('--required') ? GREEN_REQUIRED : GREEN_ALL;
+      return [[]];
+    },
+  } });
+  const evil = { title: 'bump x from 1.0.0 to 1.0.1', author: { login: 'dependabot-evil' }, file: 'backend/package.json' };
+  assert.equal(run({}).category, 'c', 'kontrol: samme PR fra repoet selv');
+  for (const origin of [{ isCrossRepository: true }, { isCrossRepository: undefined }]) {
+    for (const overrides of [{}, evil]) {
+      const result = run({ ...overrides, ...origin });
+      assert.equal(result.category, 'ejer-go');
+      assert.match(result.classification, /fork/);
+      assert.equal(result.eligible, false);
+    }
+  }
 });
 
 describe('selectTrain deploy verification coverage', () => {

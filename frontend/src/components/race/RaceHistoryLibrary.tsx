@@ -471,7 +471,7 @@ export default function RaceHistoryLibrary() {
           )}
           {others.length > 0 && (
             <section className="mt-6" data-testid="race-history-other-pools" aria-labelledby="race-history-other-pools-title">
-              <h2 id="race-history-other-pools-title" className="mb-2 text-[15px] font-semibold text-cz-1">
+              <h2 id="race-history-other-pools-title" className="mb-2 px-4 text-[15px] font-semibold text-cz-1">
                 {t("raceHistory.otherPools.title")}
               </h2>
               <div className="divide-y divide-cz-border rounded-cz border border-cz-border bg-cz-card">
