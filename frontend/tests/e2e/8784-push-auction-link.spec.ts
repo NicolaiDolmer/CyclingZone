@@ -3,7 +3,7 @@
 // budfelt. Tallet på app-ikonet er "Skal handles", ikke de ulæste.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
-import { AUCTIONS, installNetworkMocks, json, login, RIVAL_TEAM, stabilizePage } from "./fixtures.js";
+import { AUCTIONS, evidenceShotPath, installNetworkMocks, json, login, RIVAL_TEAM, stabilizePage } from "./fixtures.js";
 
 const FINISHED = {
   ...AUCTIONS[0],
@@ -73,6 +73,24 @@ for (const query of ["", "&bid=1"]) {
     await expect(sheet.getByTestId("auction-sheet-proxy")).toHaveCount(0);
   });
 }
+
+// Bevisbilleder til PR'en: før åbnede beskeden auktionslisten (/auctions), nu åbner
+// den netop sin auktion. Skrives under test-results/evidence (fixtures.evidenceShotPath).
+test("bevisbilleder: listen før, Byd igen og en afsluttet auktion efter", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-webkit", "billederne tages i chromium");
+  const shot = (state: string) => page.screenshot({ path: evidenceShotPath(`pr-screens/8784/${testInfo.project.name}-${state}.png`) });
+  if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto("/auctions");
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+  await shot("before");
+  await page.goto("/auctions?auction=auction-1&bid=1");
+  await expect(page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid-input")).toBeFocused();
+  await shot("after-bid");
+  await page.goto(`/auctions?auction=${FINISHED.id}`);
+  await expect(page.getByTestId("auction-sheet")).toContainText("214.000");
+  await shot("after-finished");
+});
 
 test("en auktion der ikke findes: auktionssiden vises som normalt", async ({ page }) => {
   await login(page);
