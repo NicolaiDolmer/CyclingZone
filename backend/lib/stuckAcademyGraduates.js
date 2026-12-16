@@ -21,6 +21,7 @@
 import { isGraduateAge, PROMOTION_PENDING_GRAD_STATUS } from "./academyGraduation.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { fetchAllRows } from "./supabasePagination.js";
+import { loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 
 // Hvor laenge maa en akademirytter vaere OVER graduerings-alderen uden at vaere
 // paa vej ud, foer det er et invariant-brud i stedet for en lovlig, forbigaaende
@@ -71,6 +72,8 @@ export async function fetchActiveSeasonNumber(supabase) {
  *   d. INGEN 'pending' grad-raekke hvis deadline ligger inden for graceHours
  *      bagud — dvs. hverken et aabent override-vindue eller et lige udloebet et
  *      som det daglige sweep endnu ikke har naaet.
+ *   e. INGEN ventende frigivelse (#9258): han koerer et etapeloeb faerdigt og
+ *      forlader holdet, naar det er slut.
  *
  * @param {object} supabase
  * @param {{ now?: Date, seasonNumber?: number|null, graceHours?: number }} [opts]
@@ -163,8 +166,9 @@ export async function findStuckAcademyGraduates(supabase, {
     if (newest.status === PROMOTION_PENDING_GRAD_STATUS) awaitingPromotion.add(rider.id);
   }
 
+  const leavingAfterRace = await loadRiderIdsWaitingForRelease(supabase);
   const stuck = overAge
-    .filter(({ rider }) => !onOpenAuction.has(rider.id) && !inGraceWindow.has(rider.id) && !awaitingPromotion.has(rider.id))
+    .filter(({ rider }) => !leavingAfterRace.has(rider.id) && !onOpenAuction.has(rider.id) && !inGraceWindow.has(rider.id) && !awaitingPromotion.has(rider.id))
     .map(({ rider, age }) => ({
       riderId: rider.id,
       teamId: rider.team_id,

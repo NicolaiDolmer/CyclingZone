@@ -151,18 +151,39 @@ export async function getActiveStageRaceByRider(supabase, riderIds, { excludeRac
  * han allerede en ventende frigivelse, oprettes ingen ny, og oprydningen gentages (så en
  * kørsel, der døde imellem, gøres færdig). Kaster ved fejl; rytteren er da ikke rørt.
  *
+ * keepAgreedDeal: er han allerede solgt og parkeret (pending_team_id), leveres handlen
+ * stadig efter løbet, og han får ingen ventende frigivelse. Der læses EFTER indsættelsen:
+ * fra da af afviser databasens vagt en ny parkering, så svaret kan ikke blive forældet.
+ * Pensionen bruger den ikke: en rytter, der har stoppet karrieren, kan ikke leveres.
+ *
  * @param {any} supabase
- * @param {{ riderId: string, teamId: string, raceId: string, now: Date }} args
+ * @param {{ riderId: string, teamId: string, raceId: string, now: Date, keepAgreedDeal?: boolean }} args
+ * @returns {Promise<boolean>} false = handlen vinder; intet venter.
  */
-export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId, raceId, now }) {
+export async function deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId, raceId, now, keepAgreedDeal = false }) {
   const { error } = await supabase.from(PENDING_RELEASES_TABLE).insert({
     rider_id: riderId, team_id: teamId, race_id: raceId, fee: 0, ordered_by: null, ordered_at: now.toISOString(),
   });
   // 23505 = den unikke 'én aktiv pr. rytter': frigivelsen er allerede bestilt.
   if (error && error.code !== "23505") throw new Error(`deferSystemRelease(${riderId}): ${error.message}`);
+  if (keepAgreedDeal && !error && await isParkedForDelivery(supabase, riderId)) {
+    // Kun rækken herfra: den er lige indsat og den eneste aktive for rytteren.
+    const { error: cancelError } = await supabase.from(PENDING_RELEASES_TABLE)
+      .update({ status: "cancelled_by_system", executed_at: now.toISOString() })
+      .eq("rider_id", riderId).eq("status", "pending");
+    if (cancelError) throw new Error(`deferSystemRelease(${riderId}): keep deal: ${cancelError.message}`);
+    return false;
+  }
   // Han kan ikke handles, mens han venter (samme oprydning som order_rider_release_8153).
   await closeTransferListingsForRiders(supabase, [riderId], "withdrawn");
   await withdrawOpenTransferDealsForRiders(supabase, [riderId]);
+  return true;
+}
+
+async function isParkedForDelivery(supabase, riderId) {
+  const { data, error } = await supabase.from("riders").select("pending_team_id").eq("id", riderId);
+  if (error) throw new Error(`deferSystemRelease(${riderId}): parked lookup: ${error.message}`);
+  return data?.[0]?.pending_team_id != null;
 }
 
 /**
@@ -290,8 +311,9 @@ export async function flushParkedRider(supabase, rider, { notifyTeamOwner, flush
     .eq("id", rider.id)
     .eq("pending_team_id", targetTeamId)
     .select("id");
-  // #9258: solgt, men hans karriere eller kontrakt sluttede, mens han kørte løbet færdigt.
-  // Frigivelsen vinder (som #6181 hul 6), og køberen får pengene tilbage, når den udføres.
+  // #9258: solgt, men han stoppede karrieren, mens han kørte løbet færdigt. Han kan ikke
+  // leveres (som #6181 hul 6), og køberen får pengene tilbage, når frigivelsen udføres.
+  // Udløb kun hans kontrakt, findes der ingen ventende frigivelse, og handlen leveres.
   if (isPendingReleaseGuardError(mErr)) return false;
   if (mErr) throw new Error(`flushParkedRider: flush update failed (${rider.id}): ${mErr.message}`);
   if (!moved || moved.length === 0) return false;

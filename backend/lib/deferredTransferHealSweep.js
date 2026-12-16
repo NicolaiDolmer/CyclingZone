@@ -21,7 +21,7 @@
 // opdatér hvis pending_team_id stadig peger hvor vi læste), så en genkørsel
 // finder pending_team_id=null → 0 rows → 0 healed.
 
-import { fetchAllRows } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
 import { getRidersInActiveStageRace, flushParkedRider, prepareReleaseAfterRace } from "./stageRaceTransferDefer.js";
 import { reconcileHeldSaleEscrows, refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
@@ -135,13 +135,23 @@ async function withPendingReleases(supabase, now, result, notifyTeamOwner) {
 // Her (og ikke i riderReleaseDefer8153.js), fordi raceRunner kalder den ved loebets
 // finalisering, og udfoerelsen er uafhaengig af kontakten release_defer_8153.
 
+// Navnene bruges kun i beskeden til holdet. Et sæsonskifte kan give mange ventende
+// frigivelser paa een gang (#9258), saa opslaget deles i bidder, og en fejlet bid koster
+// kun navnene, aldrig frigivelserne.
 async function loadRiderNames(supabase, riderIds) {
   const ids = [...new Set((riderIds || []).filter(Boolean))];
-  if (!ids.length) return new Map();
-  // pagination-safe: kun ryttere med en ventende frigivelse (een aktiv pr. rytter, faa i alt).
-  const { data, error } = await supabase.from("riders").select("id, firstname, lastname").in("id", ids);
-  if (error) throw new Error(`pendingRelease rider lookup failed: ${error.message}`);
-  return new Map((data || []).map((r) => [r.id, fullName(r)]));
+  const names = new Map();
+  for (let i = 0; i < ids.length; i += SUPABASE_IN_CHUNK_SIZE) {
+    try {
+      const rows = await fetchAllRowsChunkedIn(ids.slice(i, i + SUPABASE_IN_CHUNK_SIZE), (chunk) =>
+        supabase.from("riders").select("id, firstname, lastname").in("id", chunk).order("id"));
+      for (const r of rows) names.set(r.id, fullName(r));
+    } catch (err) {
+      // best-effort: se ovenfor; fejlen logges, og beskeden sendes uden navn.
+      console.error(`[pendingRelease8153] navneopslag fejlede: ${errorMessage(err)}`);
+    }
+  }
+  return names;
 }
 
 /**
@@ -182,7 +192,9 @@ async function executeRows(supabase, rows, { now, notifyTeamOwner }) {
   const names = await loadRiderNames(supabase, rows.map((r) => r.rider_id));
   for (const row of rows) {
     try {
-      if (await executeOne(supabase, row, { now, notifyTeamOwner, riderName: names.get(row.rider_id) })) stats.executed += 1;
+      // Mangler navnet (fejlet bid), forsoeges han een gang alene, saa beskeden helst ikke staar uden navn.
+      const riderName = names.get(row.rider_id) ?? (await loadRiderNames(supabase, [row.rider_id])).get(row.rider_id);
+      if (await executeOne(supabase, row, { now, notifyTeamOwner, riderName })) stats.executed += 1;
     } catch (err) {
       // best-effort pr. raekke: een fejl maa ikke stoppe resten. Fejlen taelles (failed/errors) og logges.
       stats.failed += 1;

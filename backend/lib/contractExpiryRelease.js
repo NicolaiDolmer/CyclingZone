@@ -23,6 +23,9 @@
 // #9258: en rytter midt i et AKTIVT fleretape-løb kører løbet færdigt for sit hold.
 // Frigivelsen lægges i pending_rider_releases (#8153) og udføres, når løbet er slut.
 // Før blev han kun sprunget over og stod på holdet til NÆSTE sæsonskifte.
+// Undtagelse: er han allerede solgt og venter på holdskiftet (pending_team_id), leveres
+// handlen. Han skifter hold med sin udløbne kontrakt uændret, og først næste sæsonskifte
+// frigiver ham, nu hos køberen. Det var også udfaldet før #9258.
 //
 // #5864 (rod-årsag, ejer-beslutning 28/9 valg B + 6/10): forespørgslen hentede
 // kun SENIORTRUPPEN (applySeniorSquadFilter), så udløbne U23-, junior- og
@@ -70,7 +73,7 @@ export function buildContractExpiredReleaseNotification({ riderName, riderId, se
 }
 
 const EXPIRED_RIDER_SELECT =
-  "id, firstname, lastname, team_id, squad, is_academy, market_value, contract_end_season, team:team_id!inner(user_id, is_ai, is_frozen, is_bank, is_test_account)";
+  "id, firstname, lastname, team_id, pending_team_id, squad, is_academy, market_value, contract_end_season, team:team_id!inner(user_id, is_ai, is_frozen, is_bank, is_test_account)";
 
 /** Seniortruppen på alle gameplay-hold (menneske + AI). Uændret siden #2744-B/#2847. */
 export async function fetchExpiredSeniorContractRiders({ supabase, seasonNumber }) {
@@ -159,7 +162,8 @@ export function buildContractReleasePatch(rider) {
  * @param {number} args.seasonNumber — den AFSLUTTEDE sæsons nummer (fromSeason.number)
  * @param {Function} [args.notify] — injicerbar (test)
  * @param {Function} [args.fetchExpiredContractRiders] — injicerbar (test)
- * @returns {Promise<{candidates:number, released:number, deferredByRacing:number, notified:number, notifyFailed:number, failed:number, youthNormalized:number}>}
+ * @returns {Promise<{candidates:number, released:number, deferredByRacing:number, deferredByTrade:number, notified:number, notifyFailed:number, failed:number, youthNormalized:number}>}
+ *   deferredByTrade = allerede solgte, der venter på holdskiftet (#9258).
  *   youthNormalized = frigivne akademiryttere der fik is_academy=false (#5864).
  *
  * Partial-failure-observability: hver rytters frigivelse er isoleret i sit eget
@@ -178,7 +182,7 @@ export async function releaseExpiredContractRiders({
   fetchExpiredContractRiders = defaultFetchExpiredContractRiders,
   now = new Date(),
 }) {
-  const stats = { candidates: 0, released: 0, deferredByRacing: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 };
+  const stats = { candidates: 0, released: 0, deferredByRacing: 0, deferredByTrade: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 };
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!Number.isFinite(seasonNumber)) return stats;
 
@@ -203,10 +207,15 @@ export async function releaseExpiredContractRiders({
   const releasedByTeam = new Map();
   for (const rider of candidates) {
     try {
+      // #9258: handlen er aftalt og betalt. Også når løbet lige er slut: flushen flytter ham.
+      if (rider.pending_team_id) { stats.deferredByTrade += 1; continue; }
       const raceId = raceByRider.get(rider.id);
       if (raceId !== undefined) {
-        await deferSystemReleaseUntilRaceEnds(supabase, { riderId: rider.id, teamId: rider.team_id, raceId, now });
-        stats.deferredByRacing += 1;
+        const waiting = await deferSystemReleaseUntilRaceEnds(supabase, {
+          riderId: rider.id, teamId: rider.team_id, raceId, now, keepAgreedDeal: true,
+        });
+        if (waiting) stats.deferredByRacing += 1;
+        else stats.deferredByTrade += 1;
         continue;
       }
       // Concurrency-guard: kun frigør hvis rytteren stadig er på det hold vi læste
@@ -219,6 +228,7 @@ export async function releaseExpiredContractRiders({
         .update(patch)
         .eq("id", rider.id)
         .eq("team_id", rider.team_id)
+        .is("pending_team_id", null) // #9258: solgt, efter vi læste ham
         // #5864 (CodeRabbit): også akademiflaget skal være det vi læste, ellers kan
         // en samtidig akademi-degradering give en fri agent med is_academy=true.
         .eq("is_academy", rider.is_academy === true)
