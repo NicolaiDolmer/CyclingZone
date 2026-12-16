@@ -421,7 +421,7 @@ altid trin 1 igen umiddelbart før: erstatnings-gatens tal er en måling, ikke e
 
 ### Samme faste frø på alle veje (fra S7, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431))
 
-Frøet afgør hvilke løb en division får. Værktøjet bygger med `FIXED_CALENDAR_SEED` (`calendarTierCaps.js`), som også er materializerens default. Admin-knappen og dens preview brugte sæsonnummeret som frø og kunne derfor bygge en anden kalender end den, ejeren havde set. Fra S7 bruger de samme faste frø (`calendarSeedForSeason`). Et andet frø er kun til måling: det kan flytte et af Division 1's løb, som ungdommens mini-udgaver hænger på.
+Frøet afgør hvilke løb en division får. Værktøjet bygger med `FIXED_CALENDAR_SEED` (`calendarTierCaps.js`), som også er materializerens default. Admin-knappen og dens preview brugte sæsonnummeret som frø og kunne derfor bygge en anden kalender end den, ejeren havde set. Fra S7 bruger de samme faste frø (`calendarSeedForSeason`), og admin-vejen afviser at skrive med et andet. Et andet frø er kun til måling: det kan flytte et af Division 1's løb, som ungdommens mini-udgaver hænger på.
 
 ### Ejeren ser kalenderen før `--apply` (`--dump-plan`, 15/10)
 
@@ -993,11 +993,11 @@ Tabellen er låst af `tierCalendarGuarantees.test.js` og forsyningen af `catalog
 2. **For lidt højbjerg:** de lavest rangerede flade endagsløb erstattes af ét kort bjergløb med samme antal løbsdage.
 3. **Søgning:** er der stadig et brud, prøves bytter én mod én med samme etapeantal, højst `TERRAIN_SEARCH_MAX_SWAPS`.
 
-**Det holder altid:** kvoten, klasserne, tabel A, mindst ét løb af hver type, divisionens reserverede løb længere nede i rækken, og alle faste ruter. Division 1 er ikke med, fordi ungdommens mini-udgaver hænger på dens løb. Med et andet frø end det faste kan Division 1 derfor få for meget brosten, og så stopper porten kalenderen.
+**Et bytte må aldrig** ændre kvoten eller klasserne, bringe en type over tabel A, fjerne det sidste løb af en type, tage løb der er reserveret til en lavere division, eller røre en fast rute. Trinnet retter kun et brudt terrænmål: står en type over tabel A i forvejen, uden at et mål er brudt, bliver den stående. Division 1 er ikke med, fordi ungdommens mini-udgaver hænger på dens løb. Med et andet frø end det faste kan Division 1 derfor få for meget brosten, og så stopper porten kalenderen.
 
 **Kan målene ikke nås,** bliver det et kalender-brud uden override, og der skrives intet. Hvert bytte står i tørkørslens log.
 
-**En pulje, der vågner midt i sæsonen** (§2e), vælger blandt de løb, divisionen kører i en hel sæson, og får samme etaper som søsterpuljerne. Går de ikke præcist op i den mindre kvote, fyldes resten fra kataloget.
+**En pulje, der vågner midt i sæsonen** (§2e), vælger blandt de løb, divisionen kører i en hel sæson, og får samme etaper som søsterpuljerne. Går de ikke præcist op i den mindre kvote, fyldes resten fra kataloget. Gulvene ovenfor er sat for en hel sæson, men dømmer også et udsnit. En pulje, der vågner sent, kan derfor blive afvist; det gjaldt også før S7. Om gulvene skal dømmes anderledes for et udsnit, er ikke besluttet.
 
 Tal og løbsliste: `balance-internals/2026-12-16-9431/`. Test: `s7CalendarTargets9431.test.js`.
 

@@ -332,6 +332,14 @@ test("#9431 rebalanceTierTerrain: højbjerg hentes med ét kort bjergløb for li
   assert.equal([...r.stageRaces, ...r.oneDayRaces].reduce((s, x) => s + x.stages, 0), 3, "kvoten er uændret");
 });
 
+test("#9431 rebalanceTierTerrain: et bjergløb må ikke tage de sidste to løb af samme type", () => {
+  const rows = [row("x1", "flat", { type: "x" }), row("x2", "flat", { type: "x" }), row("f3", "flat"), row("bjerg", "mountain", { stages: 2, race_type: "stage_race" })];
+  const r = rebalance(rows, ["x1", "x2", "f3"], { needMountain: 2 });
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.oneDayRaces.length, 1);
+  assert.match(r.oneDayRaces[0].id, /^x/, "mindst ét løb af typen bliver");
+});
+
 test("#9431 rebalanceTierTerrain: søgningen er begrænset og deterministisk", () => {
   const rows = [...Array.from({ length: 14 }, (_, i) => row(`c${String(i).padStart(2, "0")}`, "cobbles", { race_type: "stage_race", stages: 2 })), ...Array.from({ length: 14 }, (_, i) => row(`f${String(i).padStart(2, "0")}`, "flat", { race_type: "stage_race", stages: 2 }))];
   const ids = rows.filter((r) => r.terrain === "cobbles").map((r) => r.id);

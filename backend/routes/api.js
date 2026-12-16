@@ -12,7 +12,7 @@
 import { advanceSeasonCutover } from "../lib/seasonTransition.js";
 import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
-import { calendarSeedForSeason } from "../lib/calendarTierCaps.js";
+import { calendarSeedForSeason, s7CalendarRulesApply } from "../lib/calendarTierCaps.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
 import { loadDevelopmentReceiptHistory } from "../lib/riderDevelopmentReceipt.js";
@@ -13316,6 +13316,10 @@ router.post("/admin/seasons/:id/generate-calendar", requireAdmin, adminWriteLimi
     if (!season) return res.status(404).json({ error: "Season not found" });
 
     const { from, realDays, baseSeed, firstRaceDay } = resolveCalendarAnchor(season, req.query);
+    // #9431: et andet frø er kun til måling. Fra S7 skrives der kun med det faste.
+    if (!dryRun && s7CalendarRulesApply(Number(season.number)) && baseSeed !== calendarSeedForSeason(season.number)) {
+      return res.status(400).json({ error: "A custom seed is only allowed for a dry run" });
+    }
     const summary = await materializeTierCalendars({
       supabase, seasonId: season.id, seasonStartDate: season.start_date, from, realDays, baseSeed, dryRun,
       // #4845/#5267: sæsonens fælles løbsdags-mål. Uden det skriver ejer-knappen den

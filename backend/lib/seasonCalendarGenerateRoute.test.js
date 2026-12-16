@@ -58,6 +58,13 @@ test("admin-vejen bruger værktøjets faste frø fra S7 og sæsonnummeret før (
   assert.match(apiSource, /seedQ >= 0 \? seedQ : calendarSeedForSeason\(season\.number\)/);
 });
 
+test("POST skriver kun med det faste frø fra S7; et andet frø er kun til tørkørsel (#9431)", () => {
+  const block = handlerBlock('router.post("/admin/seasons/:id/generate-calendar"');
+  const guard = block.search(/if \(!dryRun && s7CalendarRulesApply\(Number\(season\.number\)\) && baseSeed !== calendarSeedForSeason\(season\.number\)\) \{\s*return res\.status\(400\)/);
+  assert.ok(guard > -1, "frø-guarden mangler");
+  assert.ok(guard < block.indexOf("materializeTierCalendars("), "guarden skal stå før materializeren");
+});
+
 test("GET preview henter de felter terræntrinnet vælger efter, og ingen pensionerede løb (#9431)", () => {
   const block = handlerBlock('router.get("/admin/seasons/:id/generate-calendar/preview"');
   const columns = block.match(/columns: "([^"]+)"/)[1].split(/,\s*/);

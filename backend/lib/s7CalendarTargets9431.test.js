@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
 import { runOfflineSeasonGates, makeFixtureSupabase, fixtureTables } from "../scripts/dev/seasonCalendarGatesOffline.mjs";
+import { quotasForRaceDays } from "../scripts/buildSeasonCalendar.js";
 import { loadIdentityCatalogFixture } from "../scripts/dev/lib/identityCatalogFixture.mjs";
 import { buildTierMaterializationPlan, materializeTierCalendars } from "./tierCalendarMaterializer.js";
 import { generateRaceStageProfiles, grandTourTypeFor } from "./raceStageProfileGenerator.js";
@@ -123,6 +124,23 @@ test("#9431 S7: kan målene ikke nås, siger kalenderen det klart og bliver ikke
   const violations = plan.tiers[0].calendarViolations;
   assert.ok(violations.some((/** @type {string} */ v) => /terrain targets cannot be met with this race catalogue/.test(v)), violations.join("\n"));
   assert.ok(gatePlan(plan).blocking.some((v) => /terrain targets cannot be met/.test(v)), "bruddet skal blokere porten");
+});
+
+test("#9431 et brud i den sidste division stopper skrivningen, før den første række skrives", { timeout: 300000 }, async () => {
+  const breach = "tier 4: testbrud";
+  const withBreach = (/** @type {any} */ args) => {
+    const plan = buildPlan(args);
+    plan.tierPlans.find((/** @type {any} */ t) => t.tier === 4).calendarViolations.push(breach);
+    return plan;
+  };
+  // Fixture-databasen kaster ved enhver skrivning, så en anden fejl end bruddet betyder, at der blev skrevet.
+  const supabase = makeFixtureSupabase(fixtureTables(FIXTURE));
+  const args = {
+    supabase, seasonId: S7_ID, seasonNumber: 7, seasonStartDate: "2026-12-27", from: new Date("2026-12-27T00:00:00Z"), dryRun: false,
+    realDays: 27, quotas: quotasForRaceDays(27), raceDayTarget: 135, seasonTransitionAt: null, seasonLastRaceDay: "2027-01-23",
+  };
+  await assert.rejects(materializeTierCalendars({ ...args, buildPlan: withBreach }), (/** @type {Error} */ e) => e.message === `calendar invariant violated (apply refused): ${breach}`);
+  await assert.rejects(materializeTierCalendars({ ...args, buildPlan }), /read-only/, "uden bruddet når den frem til skrivningen");
 });
 
 test("#9431 porten dømmer de ruter der skrives, og fejler lukket uden dem", { timeout: 300000 }, async () => {

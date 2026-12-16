@@ -449,7 +449,17 @@ export function rebalanceTierTerrain({
   // Trin 2: højbjerg kan ikke nås. Flade endagsløb → ét kort bjergløb.
   const addHighMountain = () => {
     while (state.highMountainShort > 0) {
-      const flats = [...chosen].reverse().filter((r) => stagesOf(r) === 1 && describe(r).flat && removable(r));
+      // Flere løb går ud på én gang, så der tælles ned undervejs: mindst ét løb af hver type bliver.
+      const left = new Map();
+      const flats = [...chosen].reverse().filter((r) => {
+        if (stagesOf(r) !== 1 || !describe(r).flat || !removable(r)) return false;
+        const type = describe(r).type;
+        if (type == null) return true;
+        const count = left.get(type) ?? typeCount(chosen, type);
+        if (count <= 1) return false;
+        left.set(type, count - 1);
+        return true;
+      });
       let pick = /** @type {TerrainPick | null} */ (null);
       let out = /** @type {any[]} */ ([]);
       for (let stages = 2; stages <= flats.length && !pick; stages++) {

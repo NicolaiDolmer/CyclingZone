@@ -1384,6 +1384,13 @@ export async function materializeTierCalendars({
     ? { applies: s5.applies, scope: s5.scope, green: s5.green, blocking: s5.blocking, lines: s5.lines, gate: s5.gate }
     : { applies: s5.applies, scope: s5.scope, green: s5.green, blockingCount: s5.blocking.length };
 
+  // #9431: fra S7 dømmes ALLE divisioner, før den første række skrives. Ellers kunne et brud i en
+  // senere division efterlade en halvt skrevet sæson.
+  if (!dryRun && s7CalendarRulesApply(resolvedSeasonNumber)) {
+    const broken = preparedTiers.flatMap((p) => p.tierPlan.calendarViolations ?? []);
+    if (broken.length) throw new Error(`calendar invariant violated (apply refused): ${broken.join(" · ")}`);
+  }
+
   for (const { tierPlan, archetypeProfilesForTier, seasonVariant, tierProfiles } of preparedTiers) {
     // #2251: nægt at APPLY'e en plan med kalender-invariant-brud (GT i tier >1 /
     // GT-rygrad-overlap / #3327-#3328-dækningsbrud). dryRun må gerne rapportere planen,
