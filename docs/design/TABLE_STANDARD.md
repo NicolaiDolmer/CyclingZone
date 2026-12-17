@@ -90,7 +90,7 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 | Hvilke rækker | Altid de viste. Tabellen kalder selv `summary(rows)`, så tallene følger filteret | Som computer |
 | Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), 40 px, runde hjørner kun øverst |
 | «Fuld tabel» | | Sidste række i begge lag, ikke fast (overskriften er heller ikke låst der) |
-| Bredde | Summen tæller med i kolonnens bredde | Linjen gør aldrig tabellen bredere. Summen rækker ind over tom plads til venstre; er der ikke plads, falder CZ$ ned under tallet, og linjen bliver to linjer høj |
+| Bredde | Summen tæller med i kolonnens bredde | Linjen gør ikke tabellen bredere end skærmen ved normale beløb (målt til 10,8 mio. ved 360 px). Summen rækker ind over tom plads til venstre; er der ikke plads, falder CZ$ ned under tallet, og linjen bliver to linjer høj. Støder to summer stadig sammen, giver navnet plads, så to tal aldrig læses som ét |
 | Beløb | Rene tal i rækkerne, CZ$ kun i sumlinjen (ejer 17/12) | Som computer |
 | Ingen rækker | Ingen sumlinje | Ingen sumlinje |
 

@@ -265,7 +265,7 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
 
   // Sumlinjen må ikke gøre telefonens tabel bredere, og teksterne må ikke ramme hinanden.
   // Dokumentets bredde afslører det ikke: rammen klipper, så tabellen måles mod rammen.
-  for (const width of [360, 390]) {
+  for (const width of [320, 360, 390]) {
     test(`${id} / sumlinjen gør ikke tabellen bredere på telefon (${width} px)`, async ({ page }, testInfo) => {
       test.skip(!testInfo.project.name.startsWith("mobile-"), "kun telefonens tabel");
       await page.setViewportSize({ width, height: 760 });
@@ -291,7 +291,28 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
       const withSalary = await measure();
       expect(withSalary.extra).toBe(0);
       expect(withSalary.smallestGap).toBeGreaterThanOrEqual(8);
-      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${testInfo.project.name}-${id}-${width}.png` });
+
+      // Store beløb og en smal kolonne: to summer må aldrig støde sammen til ét tal.
+      for (const [value, salary] of [["10,800,000", "108,000"], ["108,000,000", "1,080,000"]]) {
+        await page.evaluate(([big, small]) => {
+          const table = document.querySelector("tfoot[data-table-summary]")!.closest("table")!;
+          const heads = [...table.tHead!.rows[0].cells];
+          const at = heads.findIndex((cell) => /Salary/.test(cell.textContent ?? "") || cell.dataset.narrow === "1");
+          heads[at].dataset.narrow = "1";
+          heads[at].textContent = "Pay";
+          for (const row of table.tBodies[0].rows) if (row.cells[at]) row.cells[at].textContent = "4,500";
+          const sums = [...table.tFoot!.querySelectorAll("td [data-sum-text]")];
+          sums[0].textContent = `${big} CZ$`;
+          sums[1].textContent = `${small} CZ$`;
+        }, [value, salary]);
+        await expect.poll(async () => (await measure()).smallestGap).toBeGreaterThanOrEqual(8);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${testInfo.project.name}-${id}-${width}-${value.length}.png` });
+        const overflow = await page.evaluate(() => {
+          const table = document.querySelector("tfoot[data-table-summary]")!.closest("table")!;
+          return Math.round(table.getBoundingClientRect().width - table.parentElement!.getBoundingClientRect().width);
+        });
+        if (width >= 360 && value === "10,800,000") expect(overflow, `${value} på ${width} px`).toBeLessThanOrEqual(0);
+      }
     });
   }
 }

@@ -56,27 +56,35 @@ function useLeadWidth(enabled: boolean, leadCount: number) {
 /**
  * Telefonen: summerne må aldrig gøre tabellen bredere end skærmen. Cellerne melder
  * derfor ingen bredde (max-w-0), og tallet rækker ind over den tomme plads til
- * venstre. Er der ikke plads til det, sættes `data-stacked`, og enheden brydes ned
- * under tallet. Målt direkte på elementet, så der ikke tegnes to gange.
+ * venstre. Er der ikke plads, sættes `data-stacked`, og enheden brydes ned under
+ * tallet. Støder tallene stadig sammen, bliver det til `data-stacked="wide"`: så
+ * tæller selve tallet med i kolonnens bredde, og navnet giver plads. To summer kan
+ * derfor aldrig læses som ét tal. Målt direkte på elementet efter hver tegning.
  */
-function useStackedWhenTight(enabled: boolean, signature: string) {
+function useStackedWhenTight(enabled: boolean) {
   const ref = useRef<HTMLTableRowElement | null>(null);
   useLayoutEffect(() => {
     const row = ref.current;
     const table = row?.closest("table");
     if (!enabled || !row || !table) return undefined;
+    const texts = Array.from(row.querySelectorAll("[data-sum-text]"));
+    const isTight = () => {
+      const boxes = texts.map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+      return boxes.some((box, i) => i > 0 && box.left < boxes[i - 1].right + SUM_GAP);
+    };
     const fit = () => {
       row.removeAttribute("data-stacked");
-      const texts = Array.from(row.querySelectorAll("[data-sum-text]"), (el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
-      const tight = texts.some((box, i) => i > 0 && box.left < texts[i - 1].right + SUM_GAP);
-      row.toggleAttribute("data-stacked", tight);
+      if (!isTight()) return;
+      row.setAttribute("data-stacked", "");
+      if (isTight()) row.setAttribute("data-stacked", "wide");
     };
     fit();
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(fit);
     observer.observe(table);
+    for (const text of texts) observer.observe(text);
     return () => observer.disconnect();
-  }, [enabled, signature]);
+  });
   return ref;
 }
 
@@ -99,7 +107,7 @@ export function SummaryRow({
   const { ref, width } = useLeadWidth(pinned && !mobile, leadCount);
   const floating = mobile && placement !== "static";
   const sums = cells.map((col) => (col.summary && rows.length > 0 ? col.summary(rows) : null));
-  const rowRef = useStackedWhenTight(floating, `${cells.map((col) => col.key).join(",")}|${rows.length}`);
+  const rowRef = useStackedWhenTight(floating);
   if (rows.length === 0) return null;
 
   const bottom: CSSProperties = placement === "static" ? {} : { bottom: summaryBottomCss(placement) };
@@ -135,7 +143,7 @@ export function SummaryRow({
             style={bottom}
           >
             {floating && sums[i] != null ? (
-              <span className={`flex ${col.numeric ? "justify-end" : ""}`}>
+              <span className={`flex ${col.tight === "matrix" ? "justify-center" : col.numeric ? "justify-end" : ""}`}>
                 <span data-sum-text className="min-w-min">{sums[i]}</span>
               </span>
             ) : sums[i]}
