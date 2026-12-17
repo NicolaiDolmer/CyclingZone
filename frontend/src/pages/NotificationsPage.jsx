@@ -28,8 +28,10 @@ import { formatNumber, formatDate } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
 import { useActionSummary } from "../hooks/useActionSummary";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
+import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9447
+import { WRAP } from "../components/ui/dataTableStyles.js"; // #9447
 import {
-  Button, EmptyState, ErrorState, PageHeader, Section, Select, SkeletonLines,
+  Button, EmptyState, ErrorState, Modal, PageHeader, SkeletonLines,
   Tabs, TabList, Tab, ToastViewport,
   LightningIcon, TrophyIcon, UndoIcon, AlertTriangleIcon, StarIcon,
   ExchangeIcon, CheckIcon, XIcon, FlagIcon, RocketIcon, CoinIcon,
@@ -356,6 +358,27 @@ function renderNotificationMessage(notification, tBackend) {
   return notification.message;
 }
 
+// #9447 (designgennemgang 17/12): listerne står som RÆKKER med en hårstreg
+// imellem, ikke som en kasse pr. besked inde i et kort (PAGE_TEMPLATES T1 "row
+// lists inside cards" + TASTE §3 "kort inde i kort"). Rammen er tabel-rammen
+// (WRAP), fordi filteret bor øverst i den (TASTE P21, ejer 17/12 valg A).
+// Række: 13px lodret luft, titel 13.5px, metalinje i data-font 11px.
+const ROW = "flex items-start gap-3 px-4 py-[13px]";
+// Ingen hover-flade: ikonfeltet har samme tone (bg-cz-subtle) og ville forsvinde i den.
+const ROW_ACTIONABLE = " cursor-pointer";
+const ROW_TITLE = "text-[13.5px] leading-snug";
+const ROW_META = "mt-1 font-data text-2xs tabular-nums text-cz-3";
+const ICON_TILE = "flex h-9 w-9 shrink-0 items-center justify-center rounded-cz bg-cz-subtle";
+// Ikon-knap i rækkens højre side: 44 × 44 px trykflade på telefon (P16), trukket
+// ind i rækkens luft, så rækken ikke bliver højere af den.
+const ROW_ICON_BUTTON =
+  "-my-2.5 -me-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-cz text-cz-3 transition-colors hover:text-cz-1 sm:-my-1.5 sm:-me-1.5 sm:h-9 sm:w-9";
+
+// Den gule ulæst-prik: samme prik som Forums rækker og menuen.
+function UnreadDot() {
+  return <span aria-hidden="true" className="me-2 inline-block h-2 w-2 rounded-full bg-cz-accent align-middle" />;
+}
+
 /** @type {Map<string, {top: number, expanded: Set<string>}>} */
 const inboxScrollByEntry = new Map();
 
@@ -365,6 +388,7 @@ export default function NotificationsPage() {
   const navigationType = useNavigationType();
   const { t, i18n } = useTranslation("notifications");
   const { t: tBackend } = useTranslation("backendMessages");
+  const { t: tCommon } = useTranslation("common");
   const timeAgo = buildTimeAgo(t, i18n);
 
   // #3104 etape C: fane-tilstanden bor i URL'en (?tab=…) nu — deep-linkbar
@@ -442,6 +466,9 @@ export default function NotificationsPage() {
     ? mineFilterParam
     : "all";
   const [markingAll, setMarkingAll] = useState(false);
+  // #9447: "Slet læste" er en stille knap i sidehovedet; det røde står på
+  // bekræftelsen, der spørger, før noget slettes.
+  const [confirmingDeleteRead, setConfirmingDeleteRead] = useState(false);
   const [expandedAggregates, setExpandedAggregates] = useState(() => inboxScrollByEntry.get(entryKey)?.expanded ?? new Set());
   // #4332: userId er STATE, ikke en ref. Realtime-effekten nedenfor skal
   // gen-subscribe når bruger-id'et lander, og en ref udløser ingen re-render —
@@ -763,11 +790,10 @@ export default function NotificationsPage() {
 
   return (
     <div className="max-w-4xl mx-auto" onClickCapture={rememberEmbeddedLink}>
-      {/* #2849 bølge 6: kanonisk PageHeader. actions-slotten bærer "marker alle
-          læst" (secondary) + "slet læste" (danger) uændret — bevidst afvigelse
-          fra action-cluster-kontraktens "max 1 select + 1 primær knap", samme
-          præcedens som Activity/Auctions (bølge 1-2): ingen gold primary her,
-          kun vedligeholds-utility der allerede fandtes. */}
+      {/* #2849 bølge 6 + #9447: kanonisk PageHeader. actions-slotten bærer højst to
+          stille handlinger (secondary sm, PAGE_TEMPLATES "action cluster"): "marker
+          alle læst" og "slet læste". Ingen rød knap i sidehovedet; det røde står på
+          bekræftelsen nederst i filen. */}
       <PageHeader
         title={t("page.title")}
         subtitle={
@@ -790,7 +816,7 @@ export default function NotificationsPage() {
               </Button>
             )}
             {confirmedNotifications.some(n => n.is_read) && (
-              <Button variant="danger" size="sm" onClick={deleteAllRead}>
+              <Button variant="secondary" size="sm" onClick={() => setConfirmingDeleteRead(true)}>
                 {t("actions.deleteRead")}
               </Button>
             )}
@@ -831,57 +857,55 @@ export default function NotificationsPage() {
       </Tabs>
 
       {tab === "mine" ? (
-        <>
-          {/* Mine — kategori-filter. #2849 bølge 6: ét filter-idiom på siden
-              (audit-fund #3) — ui/Select afløser den håndrullede pill-knap-række;
-              samme idiom genbruges i Ligaen-fanens feed-filter nedenfor. De tre
-              PRIMÆRE faner (Mine/Skal handles/Ligaen) forbliver ui/Tabs ovenfor,
-              da de skifter hele indholdssamlingen (navigation), mens dette blot
-              indsnævrer den samme liste (filter) — Select matcher T2-filterbarens
-              etablerede recept for præcis den forskel. */}
-          <div className="mb-4">
-            <Select
-              size="sm"
-              aria-label={t("filter.mineSelectLabel")}
-              value={mineFilter}
-              onChange={e => setInboxFilter("mineFilter", e.target.value)}
-              className="w-full sm:w-56"
-            >
-              <option value="all">{t("filter.all", { count: notifications.length })}</option>
-              <option value="unread">{t("filter.unread", { count: unreadCount })}</option>
-              <option value="auctions">{t("filter.auctions")}</option>
-              <option value="transfers">{t("filter.transfers")}</option>
-              <option value="board">{t("filter.board")}</option>
-              <option value="finance">{t("filter.finance")}</option>
-            </Select>
-          </div>
-
+        // #9447 (TASTE P21, ejer 17/12 valg A): filteret står øverst i listens
+        // ramme som ord med pil (TableTitleBar), ikke som en bred vælger på egen
+        // linje. Rammen og filteret bliver stående; kun kroppen skifter mellem
+        // indlæsning, fejl, tom og rækker (PAGE_TEMPLATES "canonical states"), så
+        // et filter, der tømmer listen, altid kan slås fra igen.
+        <div className={WRAP}>
+          <TableTitleBar
+            page="inbox-mine"
+            choices={[{
+              key: "category",
+              ariaLabel: t("filter.mineSelectLabel"),
+              value: mineFilter,
+              onChange: e => setInboxFilter("mineFilter", e.target.value),
+              options: [
+                { value: "all", label: t("filter.all", { count: notifications.length }) },
+                { value: "unread", label: t("filter.unread", { count: unreadCount }) },
+                { value: "auctions", label: t("filter.auctions") },
+                { value: "transfers", label: t("filter.transfers") },
+                { value: "board", label: t("filter.board") },
+                { value: "finance", label: t("filter.finance") },
+              ],
+            }]}
+          />
           {notifLoading ? (
-            <Section><SkeletonLines lines={5} /></Section>
+            <div className="p-4"><SkeletonLines lines={5} /></div>
           ) : notifLoadError ? (
-            <Section>
+            <div className="p-4">
               <ErrorState
                 description={t("error.notifications")}
                 action={<Button size="sm" variant="secondary" onClick={loadNotifications}>{t("error.retry")}</Button>}
               />
-            </Section>
+            </div>
           ) : filteredNotifs.length === 0 ? (
-            // #4625 (slice 3 af #4622, Indbakke = audit-fund #5, 4.012 sessioner/30d)
-            // — EmptyState er selv en hairline-boks; en ekstra Section udenom var
-            // "kasse i kasse". Filtret nulstilles i stedet for et generisk link.
-            <EmptyState
-              icon={<BellIcon size={32} />}
-              title={mineFilter === "unread" ? t("empty.noneUnread") : t("empty.noneInCategory")}
-              description={t("empty.noneHint")}
-              action={
-                <Button size="sm" variant="secondary" onClick={() => setInboxFilter("mineFilter", "all")}>
-                  {t("empty.showAllCta")}
-                </Button>
-              }
-            />
+            // Tom-tilstanden står i rammen under filteret, som i tabellerne
+            // (DataTable `empty`). Filtret nulstilles i stedet for et generisk link.
+            <div className="p-4">
+              <EmptyState
+                icon={<BellIcon size={32} />}
+                title={mineFilter === "unread" ? t("empty.noneUnread") : t("empty.noneInCategory")}
+                description={t("empty.noneHint")}
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => setInboxFilter("mineFilter", "all")}>
+                    {t("empty.showAllCta")}
+                  </Button>
+                }
+              />
+            </div>
           ) : (
-            <Section>
-            <div className="flex flex-col gap-2">
+            <div className="divide-y divide-cz-border">
               {groupNotifications(filteredNotifs).map(entry => {
                 if (entry.kind === "single") {
                   const n = entry.notification;
@@ -896,14 +920,11 @@ export default function NotificationsPage() {
                   // ikke kunne gøre noget (læst besked uden destination). Musen
                   // lovede en handling der ikke fandtes — derfor var 16 af 17 rage
                   // clicks på fladen på desktop, hvor cursoren overhovedet ses.
-                  // Nu bærer kun kort med noget at gøre affordancen.
+                  // Nu bærer kun rækker med noget at gøre affordancen.
                   const isActionable = !n.is_read || Boolean(link);
                   return (
                     <div key={n.id}
-                      className={`flex items-start gap-3 p-3 sm:p-4 rounded-cz border transition-colors${isActionable ? " cursor-pointer" : ""}
-                        ${n.is_read
-                          ? "bg-cz-card border-cz-border opacity-60 hover:opacity-80"
-                          : config.bg}`}
+                      className={`${ROW}${isActionable ? ROW_ACTIONABLE : ""}`}
                       onClick={isActionable ? () => {
                         if (!n.is_read) markRead(n.id);
                         if (!link) return;
@@ -916,12 +937,12 @@ export default function NotificationsPage() {
                           navigateFromInbox(link);
                         }
                       } : undefined}>
-                      <div className={`w-9 h-9 rounded-cz bg-cz-subtle flex items-center justify-center
-                        shrink-0 mt-0.5 ${config.color}`}>
+                      <div className={`${ICON_TILE} ${config.color}`}>
                         {Icon ? <Icon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className={`text-sm font-medium ${n.is_read ? "text-cz-2" : "text-cz-1"}`}>
+                        <p className={`${ROW_TITLE} ${n.is_read ? "font-medium text-cz-2" : "font-semibold text-cz-1"}`}>
+                          {!n.is_read && <UnreadDot />}
                           {renderNotificationTitle(n, tBackend)}
                           <RaceLevelBadge squad={raceSquads.get(notificationRaceId(n) ?? "")} className="ms-1.5" />{/* #8853 */}
                         </p>
@@ -943,19 +964,15 @@ export default function NotificationsPage() {
                         {n.type === "discord_welcome" && (
                           <DiscordWelcomeExtras notification={n} onRead={markRead} tBackend={tBackend} />
                         )}
-                        <p className="text-cz-3 text-xs mt-1.5">{timeAgo(n.created_at)}</p>
+                        <p className={ROW_META}>{timeAgo(n.created_at)}</p>
                       </div>
-                      <div className="flex flex-col sm:flex-row items-center gap-2 shrink-0">
-                        {!n.is_read && (
-                          <span className="w-2 h-2 rounded-cz-pill bg-cz-accent shrink-0" />
-                        )}
-                        <button
-                          onClick={e => { e.stopPropagation(); deleteNotif(n.id); }}
-                          aria-label={t("actions.deleteAria")}
-                          className="text-cz-3 hover:text-cz-2 transition-colors p-1 rounded-cz">
-                          <XIcon size={16} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={e => { e.stopPropagation(); deleteNotif(n.id); }}
+                        aria-label={t("actions.deleteAria")}
+                        className={ROW_ICON_BUTTON}>
+                        <XIcon size={16} />
+                      </button>
                     </div>
                   );
                 }
@@ -974,18 +991,13 @@ export default function NotificationsPage() {
                 // #5417: en samlet løbslinje går til LØBET, ikke resultat-hubben.
                 const aggregateLink = resolveAggregateLink(entry, config.link);
                 return (
-                  <div key={entry.key}
-                    className={`rounded-cz border transition-colors
-                      ${allRead
-                        ? "bg-cz-card border-cz-border opacity-60 hover:opacity-80"
-                        : config.bg}`}>
-                    <div className="flex items-start gap-3 p-3 sm:p-4 cursor-pointer"
+                  <div key={entry.key}>
+                    <div className={`${ROW}${ROW_ACTIONABLE}`}
                       onClick={() => {
                         if (entry.any_unread) markManyRead(ids);
                         toggleAggregate(entry.key);
                       }}>
-                      <div className={`w-9 h-9 rounded-cz bg-cz-subtle flex items-center justify-center
-                        shrink-0 mt-0.5 relative ${config.color}`}>
+                      <div className={`${ICON_TILE} relative ${config.color}`}>
                         {AggIcon ? <AggIcon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}
                         {!isRaceCompleted && (
                           <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-cz-pill
@@ -995,7 +1007,8 @@ export default function NotificationsPage() {
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className={`text-sm font-medium ${allRead ? "text-cz-2" : "text-cz-1"}`}>
+                        <p className={`${ROW_TITLE} ${allRead ? "font-medium text-cz-2" : "font-semibold text-cz-1"}`}>
+                          {entry.any_unread && <UnreadDot />}
                           {/* #5384-followup: linjens ansigt er LØBET når navnet
                               findes som struktureret data (groupNotifications'
                               race_name). Ellers resultat-beskedens egen titel —
@@ -1013,7 +1026,7 @@ export default function NotificationsPage() {
                             egen dæmpede linje, synlig UDEN at folde ud — det er
                             netop den sætning ("X won for the first time in Y")
                             der før forsvandt bag et tæller-tal. Ren tekst, ingen
-                            RiderLink: hele kortet er klik-fladen (markér læst +
+                            RiderLink: hele rækken er klik-fladen (markér læst +
                             fold ud), og et link midt i den ville stjæle klikket.
                             Rytterprofilen er stadig ét klik væk i den udfoldede
                             liste nedenfor. */}
@@ -1026,7 +1039,7 @@ export default function NotificationsPage() {
                             ))}
                           </div>
                         )}
-                        <p className="text-cz-3 text-xs mt-1.5">
+                        <p className={ROW_META}>
                           {isRaceCompleted
                             ? timeAgo(entry.latest_at)
                             : t("aggregate.firstLatest", { first: timeAgo(entry.earliest_at), latest: timeAgo(entry.latest_at) })}
@@ -1040,27 +1053,25 @@ export default function NotificationsPage() {
                           )}
                         </p>
                       </div>
-                      <div className="flex flex-col sm:flex-row items-center gap-2 shrink-0">
-                        {entry.any_unread && (
-                          <span className="w-2 h-2 rounded-cz-pill bg-cz-accent shrink-0" />
-                        )}
-                        <span className="text-cz-3 flex items-center" aria-label={isExpanded ? t("aggregate.collapse") : t("aggregate.expand")} aria-hidden>
-                          {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-                        </span>
-                        <button
-                          onClick={e => { e.stopPropagation(); deleteMany(ids); }}
-                          className="text-cz-3 hover:text-cz-2 transition-colors p-1 rounded-cz"
-                          aria-label={t("actions.deleteAllAria")}>
-                          <XIcon size={16} />
-                        </button>
-                      </div>
+                      <span className="mt-1 flex shrink-0 items-center text-cz-3" aria-label={isExpanded ? t("aggregate.collapse") : t("aggregate.expand")} aria-hidden>
+                        {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={e => { e.stopPropagation(); deleteMany(ids); }}
+                        className={ROW_ICON_BUTTON}
+                        aria-label={t("actions.deleteAllAria")}>
+                        <XIcon size={16} />
+                      </button>
                     </div>
                     {isExpanded && (
-                      <div className="border-t border-cz-border px-3 sm:px-4 py-3 flex flex-col gap-2">
+                      // Den udfoldede liste hører til rækken over: indrykket under
+                      // teksten og uden egen streg, så den ikke ligner en ny række.
+                      <div className="flex flex-col gap-2 pb-[13px] pe-4 ps-16">
                         <ul className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
                           {entry.items.map(item => (
                             <li key={item.id} className="flex items-start gap-2 text-xs">
-                              <span className="text-cz-3 whitespace-nowrap min-w-20">{timeAgo(item.created_at)}</span>
+                              <span className="min-w-20 whitespace-nowrap font-data text-2xs tabular-nums leading-relaxed text-cz-3">{timeAgo(item.created_at)}</span>
                               <span className={`text-cz-2 flex-1${messageBreaksLines(item) ? " whitespace-pre-line" : ""}`}>
                                 {/* #1486: link til rytterprofil når riderId findes i metadata */}
                                 <RiderLink id={item.metadata?.riderId} stopPropagation
@@ -1088,13 +1099,12 @@ export default function NotificationsPage() {
                 );
               })}
             </div>
-            </Section>
           )}
-        </>
+        </div>
       ) : tab === "skal_handles" ? (
         <>
           {pendingLoading && !pendingLoaded ? (
-            <Section><SkeletonLines lines={5} /></Section>
+            <div className={WRAP}><div className="p-4"><SkeletonLines lines={5} /></div></div>
           ) : pending.counts.total === 0 ? (
             <EmptyState
               icon={<CheckIcon size={32} />}
@@ -1107,28 +1117,28 @@ export default function NotificationsPage() {
               }
             />
           ) : (
-            <Section>
-            <div className="flex flex-col gap-2">
+            <div className={WRAP}>
+            <div className="divide-y divide-cz-border">
               {pendingItems.map(item => {
                 const PendingIcon = PENDING_KIND_ICON[item.kind];
                 return (
                 <div key={`${item.kind}-${item.id}`}
-                  className="flex items-start gap-3 p-3 sm:p-4 rounded-cz border border-cz-accent/30 bg-cz-accent/5 hover:bg-cz-accent/10 transition-colors cursor-pointer"
+                  className={`${ROW}${ROW_ACTIONABLE}`}
                   onClick={() => { logEvent("notification_clicked", { kind: item.kind }); navigateFromInbox(item.link); }}>
-                  <div className="w-9 h-9 rounded-cz bg-cz-subtle flex items-center justify-center text-cz-accent-t shrink-0 mt-0.5">
+                  <div className={`${ICON_TILE} text-cz-accent-t`}>
                     {PendingIcon ? <PendingIcon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-cz-1">{item.primary}</p>
+                    <p className={`${ROW_TITLE} font-medium text-cz-1`}>{item.primary}</p>
                     <p className="text-cz-2 text-xs mt-0.5 leading-relaxed">{item.secondary}</p>
-                    <p className="text-cz-3 text-xs mt-1.5">{timeAgo(item.updated_at)}</p>
+                    <p className={ROW_META}>{timeAgo(item.updated_at)}</p>
                   </div>
                   <ChevronRightIcon size={14} className="text-cz-accent-t shrink-0 mt-1" aria-hidden="true" />
                 </div>
                 );
               })}
             </div>
-            </Section>
+            </div>
           )}
         </>
       ) : tab === "activity" ? (
@@ -1148,68 +1158,68 @@ export default function NotificationsPage() {
           />
         </I18nReadyGate>
       ) : (
-        <>
-          {/* Ligaen — feed-filter, samme idiom (ui/Select) som Mine-fanen ovenfor. */}
-          <div className="mb-4">
-            <Select
-              size="sm"
-              aria-label={t("filter.feedSelectLabel")}
-              value={feedFilter}
-              onChange={e => setInboxFilter("feedFilter", e.target.value)}
-              className="w-full sm:w-56"
-            >
-              <option value="all">{t("filter.all", { count: events.length })}</option>
-              <option value="auctions">{t("filter.auctions")}</option>
-              <option value="transfers">{t("filter.transfers")}</option>
-              <option value="season">{t("filter.season")}</option>
-            </Select>
-          </div>
-
+        // Ligaen — samme ramme som Mine: feed-filteret øverst i rammen (#9447).
+        <div className={WRAP}>
+          <TableTitleBar
+            page="inbox-league"
+            choices={[{
+              key: "category",
+              ariaLabel: t("filter.feedSelectLabel"),
+              value: feedFilter,
+              onChange: e => setInboxFilter("feedFilter", e.target.value),
+              options: [
+                { value: "all", label: t("filter.all", { count: events.length }) },
+                { value: "auctions", label: t("filter.auctions") },
+                { value: "transfers", label: t("filter.transfers") },
+                { value: "season", label: t("filter.season") },
+              ],
+            }]}
+          />
           {feedLoading ? (
-            <Section><SkeletonLines lines={5} /></Section>
+            <div className="p-4"><SkeletonLines lines={5} /></div>
           ) : feedLoadError ? (
-            <Section>
+            <div className="p-4">
               <ErrorState
                 description={t("error.feed")}
                 action={<Button size="sm" variant="secondary" onClick={loadFeed}>{t("error.retry")}</Button>}
               />
-            </Section>
+            </div>
           ) : filteredEvents.length === 0 ? (
-            <EmptyState
-              icon={<FlagIcon size={32} aria-hidden="true" />}
-              title={t("empty.noFeed")}
-              description={t("empty.noFeedHint")}
-              action={
-                <Button size="sm" variant="secondary" onClick={() => navigate("/auctions")}>
-                  {t("empty.goToAuctionsCta")}
-                </Button>
-              }
-            />
+            <div className="p-4">
+              <EmptyState
+                icon={<FlagIcon size={32} aria-hidden="true" />}
+                title={t("empty.noFeed")}
+                description={t("empty.noFeedHint")}
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => navigate("/auctions")}>
+                    {t("empty.goToAuctionsCta")}
+                  </Button>
+                }
+              />
+            </div>
           ) : (
-            <Section>
-            <div className="flex flex-col gap-2">
+            <div className="divide-y divide-cz-border">
               {filteredEvents.map((event) => {
                 const cfg = EVENT_CONFIG[event.type] || { Icon: null, color: "text-cz-2" };
                 const FeedIcon = cfg.Icon;
                 const label = buildFeedLabel(t, event);
                 return (
-                  <div key={event.id}
-                    className="flex items-start gap-3 px-3 sm:px-4 py-3.5 rounded-cz border bg-cz-card border-cz-border transition-colors">
-                    <div className={`w-8 h-8 rounded-cz bg-cz-subtle flex items-center justify-center shrink-0 ${cfg.color}`}>
-                      {FeedIcon ? <FeedIcon size={16} /> : <InfoIcon size={16} aria-hidden="true" />}
+                  <div key={event.id} className={ROW}>
+                    <div className={`${ICON_TILE} ${cfg.color}`}>
+                      {FeedIcon ? <FeedIcon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-medium ${cfg.color}`}>
+                      <p className={`${ROW_TITLE} font-medium ${cfg.color}`}>
                         {label}
                       </p>
                       {event.rider_name && (
-                        <p className="text-cz-2 text-sm mt-0.5">
+                        <p className="text-cz-2 text-xs mt-0.5 leading-relaxed">
                           <RiderLink id={event.rider_id}
                             className="hover:text-cz-accent-t cursor-pointer transition-colors">
                             {event.rider_name}
                           </RiderLink>
                           {event.amount > 0 && (
-                            <span className="text-cz-accent-t font-mono ms-2">
+                            <span className="text-cz-accent-t font-data tabular-nums ms-2">
                               {formatNumber(event.amount)} CZ$
                             </span>
                           )}
@@ -1221,15 +1231,35 @@ export default function NotificationsPage() {
                         </p>
                       )}
                     </div>
-                    <span className="text-cz-3 text-xs shrink-0 mt-0.5 whitespace-nowrap">{timeAgo(event.created_at)}</span>
+                    <span className="mt-0.5 shrink-0 whitespace-nowrap font-data text-2xs tabular-nums text-cz-3">{timeAgo(event.created_at)}</span>
                   </div>
                 );
               })}
             </div>
-            </Section>
           )}
-        </>
+        </div>
       )}
+      {/* #9447: bekræftelsen bærer det røde, ikke knappen i sidehovedet. */}
+      <Modal
+        open={confirmingDeleteRead}
+        onClose={() => setConfirmingDeleteRead(false)}
+        title={t("confirmDeleteRead.title")}
+        titleClassName="font-data text-lg font-bold leading-tight tracking-[-0.01em] text-cz-1"
+        closeLabel={tCommon("actions.close")}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setConfirmingDeleteRead(false)}>
+              {tCommon("actions.cancel")}
+            </Button>
+            <Button variant="danger" size="sm" onClick={() => { setConfirmingDeleteRead(false); deleteAllRead(); }}>
+              {t("actions.deleteRead")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-cz-2">{t("confirmDeleteRead.body")}</p>
+      </Modal>
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
