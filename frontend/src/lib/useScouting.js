@@ -194,6 +194,12 @@ export function useScouting() {
       sharedRequestCache.invalidate(SHARED_KEYS.scoutingMe);
       if (!res.ok || data.ok === false) return { ok: false, error: data.error || "failed" };
       const assignment = data.assignment;
+      // #8878: kigget var allerede i gang (to faner, kø). Denne fane ved ikke, om det er
+      // talt med, så serverens tilstand hentes i stedet for at gætte på tællere.
+      if (data.alreadyActive) {
+        await refresh();
+        return { ok: true, assignment };
+      }
       if (assignment?.readyOn) {
         setPendingTargets((prev) => ({
           ...prev,
@@ -201,8 +207,7 @@ export function useScouting() {
           // det samme i stedet for først ved næste GET /scouting/me.
           [riderId]: { readyOn: assignment.readyOn, readyAt: assignment.readyAt ?? null },
         }));
-        // #8878: et kig, der allerede var i gang (dobbelttryk, to faner), er ikke en ny opgave.
-        if (!data.alreadyActive) setJobActiveCount((prev) => prev + 1);
+        setJobActiveCount((prev) => prev + 1);
         // #5852: ny opgave kan vaere den tidligste ledige spejder — hold ledig-om i takt uden refetch.
         setNextFreeAt((prev) => earliestReadyAt([{ readyAt: prev }, { readyAt: assignment.readyAt ?? null }]));
       }
@@ -213,7 +218,7 @@ export function useScouting() {
       setScoutingId(null);
       inFlightRef.current.delete(riderId);
     }
-  }, []);
+  }, [refresh]);
 
   // Brug ét scout-slot på en rytter (legacy-model, kun mens scoutSystemEnabled
   // er 'off'). Returnerer { ok, error?, level? }.

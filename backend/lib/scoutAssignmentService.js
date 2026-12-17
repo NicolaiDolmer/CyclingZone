@@ -16,6 +16,7 @@ import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { SCOUTING_CONFIG } from "./scouting.js";
 import { isPotentialEstimateDisplayEnabled } from "./potentialEstimateFlag.js"; // #8878
+import { isTeamBeta2176 } from "./marketBeta2176.ts"; // #8878: holdets ejer på stadie beta
 import { loadPotentialViews } from "./potentialEstimateRead.js"; // #8878
 import { applyFormerRiderStepsToEstimates, loadFormerRiderSteps } from "./formerRiderKnowledge.js"; // #8878
 
@@ -275,8 +276,12 @@ async function isOwnRider(teamId, riderId, supabaseClient) {
 // rytter? Svaret er `rescoutable` fra præcis den kæde, POST /scouting/estimates viser
 // spilleren (gemt skøn + fald), så server og knap aldrig kan være uenige. Uden det
 // gemte skøn på skærmen ser spilleren intet fald, og det øverste niveau er slut som før.
+// Stadie `beta` afgøres af holdets ejer, så klik og kø får samme svar som skærmen.
 async function hasFadedKnowledge(teamId, riderId, supabaseClient, clock) {
-  if (!(await isPotentialEstimateDisplayEnabled(supabaseClient))) return false;
+  const visible = await isPotentialEstimateDisplayEnabled(supabaseClient, {
+    viewerIsBeta: () => isTeamBeta2176(supabaseClient, teamId), now: () => clock.getTime(),
+  });
+  if (!visible) return false;
   const [views, steps] = await Promise.all([
     loadPotentialViews(supabaseClient, { teamId, riderIds: [riderId], clock, fillMissing: null }),
     loadFormerRiderSteps(supabaseClient, { teamId, riderIds: [riderId], clock }),
@@ -407,18 +412,46 @@ function activeLookResult(active, riderId) {
   };
 }
 
-// Et samtidigt kald fik rækken først. Dets opgave er svaret; intet er indsat eller trukket her.
-async function lostActiveLookRace(teamId, riderId, supabaseClient) {
+// Et samtidigt kald kom først. Er det samme kig, er dets opgave svaret; ellers gælder
+// `refusal`. Intet er indsat eller trukket her. Skal også spørges, når guarden svarer
+// "capacity" eller pengene mangler: det første kald kan have taget sidste plads eller krone.
+async function lostActiveLookRace(teamId, riderId, supabaseClient, refusal = { ok: false, error: "failed" }) {
   const active = await loadActiveAssignments(teamId, supabaseClient);
-  return activeLookResult(active, riderId) ?? { ok: false, error: "failed" };
+  return activeLookResult(active, riderId) ?? refusal;
+}
+
+// #8878: modningen melder opgaven færdig, FØR kigget er skrevet (scoutTargetMaturation).
+// I det vindue er der intet aktivt kig, men viden ser stadig gammel ud, så et klik ville
+// betale for det samme kig igen. Opgaven tæller derfor som i gang, til kigget er skrevet.
+// Vinduet er begrænset, så en afbrudt modning aldrig kan låse rytteren for altid.
+const LOOK_RECORDING_WINDOW_MS = 5 * 60_000;
+
+async function findLookBeingRecorded(teamId, riderId, supabaseClient, now) {
+  const { data, error } = await supabaseClient
+    .from("scout_assignments")
+    .select("*")
+    .eq("team_id", teamId)
+    .eq("rider_id", riderId)
+    .eq("kind", "target")
+    .eq("status", "completed")
+    .order("completed_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`scoutAssignmentService: could not load the latest look for ${teamId}/${riderId}: ${error.message}`);
+  const row = data?.[0];
+  if (!row || !(now.getTime() - Date.parse(row.completed_at) < LOOK_RECORDING_WINDOW_MS)) return null;
+  // Læses EFTER opgaven: er kigget skrevet imens, ser resten af starten det også.
+  const { data: looks, error: lookError } = await supabaseClient
+    .from("scout_actions").select("rider_id, created_at").eq("team_id", teamId).eq("rider_id", riderId);
+  if (lookError) throw new Error(`scoutAssignmentService: could not load looks for ${teamId}/${riderId}: ${lookError.message}`);
+  const recorded = (looks ?? []).some((look) => Date.parse(look.created_at) >= Date.parse(row.created_at));
+  return recorded ? null : activeLookResult(withReadyAt([row]), riderId);
 }
 
 export async function startTargetAssignment({ teamId, riderId, seasonId }, supabaseClient, now = new Date()) {
-  const [scouts, active, balance, level, perStaff, own] = await Promise.all([
+  const [scouts, active, balance, perStaff, own] = await Promise.all([
     loadScouts(teamId, supabaseClient),
     loadActiveAssignments(teamId, supabaseClient),
     loadTeamBalance(teamId, supabaseClient),
-    loadCurrentLevel(teamId, riderId, supabaseClient),
     isScoutPerStaffEnabled(supabaseClient),
     isOwnRider(teamId, riderId, supabaseClient),
   ]);
@@ -427,6 +460,10 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
   if (own) return { ok: false, error: "own_rider" };
   const underway = activeLookResult(active, riderId);
   if (underway) return underway;
+  // Rækkefølgen er bindende: aktive opgaver, så den netop færdige, så niveau og fald.
+  const beingRecorded = await findLookBeingRecorded(teamId, riderId, supabaseClient, now);
+  if (beingRecorded) return beingRecorded;
+  const level = await loadCurrentLevel(teamId, riderId, supabaseClient);
   const { maxLevel } = SCOUTING_CONFIG;
   if (level >= maxLevel && !(await hasFadedKnowledge(teamId, riderId, supabaseClient, now))) {
     return { ok: false, error: "max_level" };
@@ -441,10 +478,10 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
   const fromLevel = toLevel - 1;
   const cost = travelCostFor("target", { fromLevel, toLevel });
   const guard = canStartAssignment({ activeCount: active.length, capacity: plan.teamCapacity, balance, cost });
-  if (!guard.ok) return { ok: false, error: guard.reason };
+  if (!guard.ok) return lostActiveLookRace(teamId, riderId, supabaseClient, { ok: false, error: guard.reason });
   // #6237: penge låst i auktionsbud må ikke bruges på rejseomkostning.
   const spendIssue = await checkAvailableSpend(supabaseClient, { teamId, balance, cost });
-  if (spendIssue) return { ok: false, ...spendIssue };
+  if (spendIssue) return lostActiveLookRace(teamId, riderId, supabaseClient, { ok: false, ...spendIssue });
 
   const startedOn = now.toISOString().slice(0, 10);
   const readyOn = readyDateFor("target", now, { fromLevel, toLevel }).toISOString().slice(0, 10);
@@ -472,14 +509,14 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
     if (isActiveLookConflict(err)) return lostActiveLookRace(teamId, riderId, supabaseClient);
     throw err;
   }
-  if (atomic2176?.status === "refused") return { ok: false, ...atomic2176.issue };
+  if (atomic2176?.status === "refused") return lostActiveLookRace(teamId, riderId, supabaseClient, { ok: false, ...atomic2176.issue });
   // #3854: INSERT går gennem den låste guard (kapacitet tjekkes i samme transaktion).
   // #3548: created_at læses tilbage fra DB'en (ikke fra `now`), så det
   // klar-tidspunkt klienten viser er udledt af PRÆCIS den timestamp
   // lazyCompleteDueTargetAssignments senere måler deadline'en mod.
   const { data: inserted, error: insertError, refused } = atomic2176?.status === "created"
     ? { data: atomic2176.assignment, error: null } : await insertAssignmentGuarded(supabaseClient, assignment2176, plan);
-  if (refused) return { ok: false, error: refused };
+  if (refused) return lostActiveLookRace(teamId, riderId, supabaseClient, { ok: false, error: refused });
   if (isActiveLookConflict(insertError)) return lostActiveLookRace(teamId, riderId, supabaseClient);
   if (insertError) throw new Error(`scoutAssignmentService: target insert failed for ${teamId}/${riderId}: ${insertError.message}`);
 
