@@ -114,10 +114,13 @@ function cells(html: string, label: string) {
   return [...row.slice(labelEnd).matchAll(/<p[^>]*>([^<]*)<\/p>/g)].map((m) => decode(m[1]));
 }
 
-test("#9447 tilbagetrækningen siger 'Included above' for denne sæson", () => {
+test("#9447 tilbagetrækningen er 0 i denne sæson; den rammer først næste sæsonstart", () => {
+  // economyEngine anvender en aktiv tilbagetrækning ved næste sæsonstarts
+  // sponsorudbetaling og lader den udløbe bagefter; denne sæsons udbetaling er ikke ramt.
   const html = render({ forecast: forecast(), seasonSwitch: seasonSwitch() });
   const [current, next] = cells(html, ROW.sponsorPullout);
-  assert.equal(current, MISSING.includedAbove);
+  assert.equal(current, "0 CZ$");
+  assert.notEqual(current, MISSING.includedAbove);
   assert.match(next, /100,000 CZ\$/);
 });
 
@@ -147,7 +150,9 @@ test("#9447 et manglende tal i denne sæson er 'Not tallied', i næste sæson 'N
 });
 
 test("#9447 ingen streg og intet gættet 0 i stedet for en grund", () => {
-  const html = render({ forecast: forecast(), seasonSwitch: seasonSwitch() });
+  // Uden tilbagetrækning (550.000 = 500.000 + 10 %), så rækken med det ægte 0 ikke står der.
+  const html = render({ forecast: forecast({ projected_sponsor_base: 550000 }), seasonSwitch: seasonSwitch() });
+  assert.equal(html.includes(`>${ROW.sponsorPullout}`), false);
   const rows = html.slice(html.indexOf(`>${ROW.sponsor}`));
   assert.equal(/—/.test(rows), false, "ingen tankestreg i rækkerne");
   assert.equal(/>[+−]?0 CZ\$</.test(rows), false, "intet 0 CZ$ for et tal, der mangler");

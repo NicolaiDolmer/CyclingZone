@@ -61,7 +61,7 @@
     "ceiling": "Plafond : {value} CZ$",
     "headroom": "Marge sous le plafond : {value} CZ$",
     "accruedInterest": "Dont {value} CZ$ d'intérêts courus",
-    "unavailable": "Impossible de charger tes prêts"
+    "unavailable": "Impossible de charger tes emprunts"
   },
   "prize": {
     "label": "Gains (saison {season})",

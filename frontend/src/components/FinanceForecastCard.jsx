@@ -432,9 +432,13 @@ export default function FinanceForecastCard({
                 value={pulloutAmount}
                 accent="text-cz-danger"
                 dualColumn={hasSeasonSwitch}
-                // #9447: denne sæsons fradrag er trukket i den udbetalte sponsor,
-                // som står i rækken over (kontrakt eller bestyrelsens tillæg).
-                s2Missing={t("forecast.missing.includedAbove")}
+                // #9447 (kontrol 2): en tilbagetrækning rammer først næste
+                // sæsonstarts sponsorudbetaling (economyEngine: aktive lag 5-
+                // konsekvenser anvendes ved sæsonstart og udløber derefter).
+                // Denne sæsons kolonne er derfor 0. Opgørelsen sender ikke,
+                // om sæsonens egen udbetaling var ramt af en tilbagetrækning;
+                // det kræver en ny backend-del, så 0 er det ærlige tal her.
+                s2Value={0}
                 activeCol={activeCol}
               />
             )}
