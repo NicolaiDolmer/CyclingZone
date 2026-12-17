@@ -36,8 +36,11 @@
 //   node scripts/perf-budget.mjs --rebaseline     sæt dag ét forfra (bevidst)
 // Exit-koder: 0 = inden for lofterne, 1 = et loft er brudt, 2 = målingen
 // kunne ikke gennemføres (build mangler, browser mangler, et tryk findes ikke).
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import http from "node:http";
+import http2 from "node:http2";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -49,6 +52,7 @@ export const BUDGET_PATH = join(ROOT, "scripts", "perf-budget.json");
 
 // Rækkefølgen er også kolonnerækkefølgen i rapporten.
 export const METRICS = ["lcp_ms", "inp_ms", "cls", "transfer_kb"];
+const INP_FLOOR_MS = 16;
 const METRIC_LABEL = { lcp_ms: "LCP", inp_ms: "INP", cls: "CLS", transfer_kb: "Vægt" };
 // Lofter rundes OP til disse trin, så et loft aldrig ligger under det målte tal.
 const ROUND_STEP = { lcp_ms: 10, inp_ms: 8, cls: 0.001, transfer_kb: 0.1 };
@@ -353,12 +357,36 @@ export function resolveStaticFile(distDir, urlPath) {
   return isFile(join(root, "app.html")) ? join(root, "app.html") : null;
 }
 
-export async function startStaticServer(distDir) {
+/**
+ * Et kortlivet, selvsigneret certifikat, så serveren kan tale HTTP/2 som prod
+ * (Vercel). Over HTTP/1.1 deler Chrome hver host i seks forbindelser, og med
+ * 140 kald og 562 ms ventetid ville kø-tiden alene puste LCP op med mange
+ * sekunder, som ingen spiller oplever. Kræver openssl; uden det bruges HTTP/1.1.
+ */
+function selfSignedCert() {
+  const dir = mkdtempSync(join(tmpdir(), "perf-budget-"));
+  try {
+    execFileSync(
+      "openssl",
+      ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1",
+        "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem")],
+      { stdio: "ignore" }
+    );
+    return { key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) };
+  } catch {
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export async function startStaticServer(distDir, { http2Enabled = true } = {}) {
   const cache = new Map();
-  const server = http.createServer((req, res) => {
+  const handler = (req, res) => {
     const file = resolveStaticFile(distDir, req.url ?? "/");
     if (!file) {
-      res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      res.writeHead(404, { "content-type": "text/plain" });
+      res.end("not found");
       return;
     }
     let entry = cache.get(file);
@@ -374,16 +402,34 @@ export async function startStaticServer(distDir) {
       "cache-control": "no-cache",
     };
     if (entry.compress) headers["content-encoding"] = "gzip";
-    res.writeHead(200, headers).end(req.method === "HEAD" ? undefined : entry.body);
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : entry.body);
+  };
+  const tls = http2Enabled ? selfSignedCert() : null;
+  const server = tls ? http2.createSecureServer({ ...tls, allowHTTP1: true }, handler) : http.createServer(handler);
+  if (!tls) {
+    // Samme keep-alive-værn som frontend/scripts/e2e-static-server.mjs.
+    server.keepAliveTimeout = 0;
+    server.headersTimeout = 0;
+  }
+  const open = new Set();
+  server.on(tls ? "session" : "connection", (s) => {
+    open.add(s);
+    s.on("close", () => open.delete(s));
   });
-  // Samme keep-alive-værn som frontend/scripts/e2e-static-server.mjs.
-  server.keepAliveTimeout = 0;
-  server.headersTimeout = 0;
   await new Promise((done, fail) => {
     server.once("error", fail);
     server.listen(0, "127.0.0.1", done);
   });
-  return { origin: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((done) => server.close(done)) };
+  return {
+    origin: `${tls ? "https" : "http"}://127.0.0.1:${server.address().port}`,
+    protocol: tls ? "h2" : "http/1.1",
+    close: () =>
+      new Promise((done) => {
+        for (const s of open) s.destroy();
+        server.close(() => done());
+      }),
+  };
 }
 
 // ── Måling i browseren ─────────────────────────────────────────────────────
@@ -420,11 +466,10 @@ function hostBenchmark() {
 }
 
 // Kører i siden før appens egen kode: samler web-vitals' tal i window.__czPerf.
-function collectVitals() {
-  if (window.top !== window) return;
+function collectVitals(vitals) {
+  if (window.top !== window || !vitals) return;
   const store = (window.__czPerf = { lcp: null, inp: null, cls: null });
   const options = { reportAllChanges: true };
-  const vitals = /** @type {any} */ (window).webVitals;
   vitals.onLCP((m) => {
     store.lcp = { value: m.value, target: m.attribution?.target ?? null };
   }, options);
@@ -490,6 +535,7 @@ async function measureAll(budget, { only, runs, log }) {
     isMobile: true,
     hasTouch: true,
     serviceWorkers: "block",
+    ignoreHTTPSErrors: true,
   };
   // Intet uden for den lokale server må slippe ud. Mocks (sat pr. side) svarer
   // på Supabase- og API-kald; resten afbrydes her og tælles.
@@ -557,6 +603,7 @@ async function measureAll(budget, { only, runs, log }) {
   }
   measured.blockedExternal = [...new Set(blockedExternal.map((url) => new URL(url).origin))];
   measured.blockedExternalCount = blockedExternal.length;
+  measured.protocol = server.protocol;
   measured.durationMs = Date.now() - started;
   measured.runs = runs;
   return measured;
@@ -566,7 +613,7 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
   const context = await browser.newContext({ ...contextOptions, storageState });
   try {
     await sealContext(context);
-    await context.addInitScript({ content: `${vitalsSource}\n(${collectVitals.toString()})();` });
+    await context.addInitScript({ content: `${vitalsSource}\n(${collectVitals.toString()})(typeof webVitals === "undefined" ? undefined : webVitals);` });
     const tab = await context.newPage();
     await fixtures.installNetworkMocks(tab);
     // Mock-svar går uden om net-bremsen. Uden en ventetid her ville data stå
@@ -630,12 +677,15 @@ async function measureOnce({ browser, contextOptions, storageState, sealContext,
     }
     await tab.waitForTimeout(400);
     const atEnd = await tab.evaluate(() => window.__czPerf);
-    if (!atEnd?.inp && !problems.length) problems.push("ingen tryk blev registreret som interaktion (INP mangler)");
+    // web-vitals melder kun tryk over 16 ms. Er alle tryk udført uden fejl og
+    // intet meldt, var det langsomste under 16 ms: så er 16 ms et ærligt loft.
+    const tapsOk = !problems.some((p) => p.startsWith("trykket"));
+    const inpValue = atEnd?.inp?.value ?? (tapsOk ? INP_FLOOR_MS : null);
     if (pageErrors.length) problems.push(`sidefejl: ${[...new Set(pageErrors)].slice(0, 3).join(" | ")}`);
 
     return {
       lcp_ms: atLoad?.lcp?.value ?? null,
-      inp_ms: atEnd?.inp?.value ?? null,
+      inp_ms: inpValue,
       // Et layout-skift der aldrig sker giver ingen CLS-post; så er tallet 0.
       cls: atEnd?.cls?.value ?? (atLoad?.lcp ? 0 : null),
       transfer_kb: transferKb,

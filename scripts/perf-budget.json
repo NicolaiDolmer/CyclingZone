@@ -1,0 +1,52 @@
+{
+  "_note": "Fartloft for kernesiderne (#9079, #9073 punkt 6). Gate: scripts/perf-budget.mjs (ikke-blokerende trin i perf-gate, lighthouse-ci.yml). baseline = dag ét, ceiling = dagens loft. Et loft maa kun saenkes (--update); validateBudget afviser et loft over baseline. Profil = Lighthouse' mobilprofil (Moto G Power, Slow 4G, 4x CPU); CPU-bremsen kalibreres mod reference_score, saa forskellige maskiner maaler samme telefon. Data er e2e-mocks; intet kald forlader den lokale server.",
+  "baseline_measured_at": null,
+  "runs": 3,
+  "targets": { "lcp_ms": 2500, "inp_ms": 200, "cls": 0.1 },
+  "tolerance": {
+    "lcp_ms": { "pct": 15, "abs": 150 },
+    "inp_ms": { "pct": 25, "abs": 40 },
+    "cls": { "pct": 0, "abs": 0.02 },
+    "transfer_kb": { "pct": 2, "abs": 5 }
+  },
+  "profile": {
+    "name": "Mellemklasse-Android (Moto G Power, Slow 4G, 4x CPU)",
+    "viewport": { "width": 412, "height": 823 },
+    "device_scale_factor": 1.75,
+    "user_agent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36",
+    "network": { "latency_ms": 562.5, "download_kbps": 1474.56, "upload_kbps": 675 },
+    "cpu": { "slowdown": 4, "reference_score": null }
+  },
+  "pages": [
+    {
+      "id": "notifications", "label": "Notifikationer", "path": "/notifications", "ready": "main h1",
+      "interactions": [{ "tap": "main [role=\"tab\"] >> nth=1" }, { "tap": "main [role=\"tab\"] >> nth=0" }],
+      "baseline": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 },
+      "ceiling": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 }
+    },
+    {
+      "id": "dashboard", "label": "Forside", "path": "/dashboard", "ready": "main h1",
+      "interactions": [{ "tap": "button[aria-expanded=\"false\"]:has-text(\"Se sammensætning\") >> visible=true" }, { "tap": "main button[aria-expanded=\"true\"] >> visible=true" }],
+      "baseline": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 },
+      "ceiling": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 }
+    },
+    {
+      "id": "team", "label": "Hold", "path": "/team", "ready": "main h1",
+      "interactions": [{ "tap": "main [role=\"tab\"] >> nth=1" }, { "tap": "main [role=\"tab\"] >> nth=0" }],
+      "baseline": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 },
+      "ceiling": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 }
+    },
+    {
+      "id": "training", "label": "Træning", "path": "/training", "ready": "main h1",
+      "interactions": [{ "tap": "main [role=\"tab\"] >> nth=1" }, { "tap": "main [role=\"tab\"] >> nth=0" }],
+      "baseline": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 },
+      "ceiling": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 }
+    },
+    {
+      "id": "riders", "label": "Ryttere", "path": "/riders", "ready": "main h1",
+      "interactions": [{ "tap": "main th button:has-text(\"Alder\")" }, { "tap": "main th button:has-text(\"Rating\")" }],
+      "baseline": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 },
+      "ceiling": { "lcp_ms": 99999, "inp_ms": 9999, "cls": 1, "transfer_kb": 99999 }
+    }
+  ]
+}
