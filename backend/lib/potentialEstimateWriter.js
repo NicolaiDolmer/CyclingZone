@@ -32,6 +32,9 @@ import { expectedTopRating } from "./developmentXpExpectedTop.ts";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
+import {
+  BOUGHT_MIN_LOOKS, loadBoughtOrigins, readBoughtKnowledgeSwitch, stampAcquiredBasis,
+} from "./boughtRiderKnowledge8024.js";
 
 export const POTENTIAL_ESTIMATES_TABLE = "rider_potential_estimates";
 export const POTENTIAL_ESTIMATE_PARAMS_KEY = "potential_estimate_params";
@@ -88,42 +91,33 @@ export async function loadEstimateWriteConfig(supabase, { now = new Date() } = {
   if (!params) return { enabled: false, reason: "params_missing" };
   const developmentXp = await loadEstimateDevelopmentXp(supabase, { now });
   const config = { enabled: true, params, paramsVersion: privateConfigHash(params) };
+  // #8024: kun med kontakten tændt får konfigurationen `boughtKnowledge`. Slukket er
+  // objektet præcis som før, og ingen ejerskabshændelser læses.
+  const bought = await readBoughtKnowledgeSwitch(supabase);
+  if (bought.on) config.boughtKnowledge = { from: bought.from };
   return developmentXp ? { ...config, developmentXp } : config;
 }
 
-// ── Krogpunkter: viden om nye og tidligere ryttere (ejervalg 12/11, #6110) ────────
+// ── Krogpunkter: viden om købte og tidligere ryttere (#6110, #8024) ───────────────
 //
-// Ejeren har valgt, at
-//   - alle NYE ryttere starter fra holdets scoutede viden (det gør knowledgeLevel
-//     allerede: et kig følger rytteren ind på holdet);
-//   - en KØBT rytter har et ok retvisende bud fra dag 1 og læres hurtigere end et
-//     akademitalent;
-//   - viden om en TIDLIGERE rytter bevares resten af sæsonen og falder derefter ét
-//     trin pr. sæson.
-// Størrelserne er spillervendte tal og sættes af ejeren i potential_estimate_params
-// under `origin` (privat). Uden `origin` er krogen neutral: samme viden, samme objekt.
+// KØBT rytter (#8024, ejer 7/12): et køb giver mindst ét kigs viden fra dag 1, "som om
+// man kort har scoutet rytteren". Har holdet scoutet ham mere før købet, beholdes den
+// højere viden. Købte ryttere læres IKKE hurtigere end andre egne ryttere: forslaget
+// fra 12/11 om en fart-faktor er udgået, og krogen rører aldrig de afregnede datoer.
+// Kun aktiv bag kontakten bought_keeps_knowledge_8024 og kun for køb fra tændingen
+// (boughtRiderKnowledge8024.js læser ejerskabshændelserne). Uden kontakten sendes
+// intet originByRider, og krogen kaldes ikke.
 //
-//   origin.bought.firstLooks      købt rytters bud fra dag 1, udtrykt som antal kig
-//   origin.bought.learnSpeed      faktor (>= 1) på egne afregnede datoer for købte
-//   origin.former                 til stede = tidligere ryttere mister ét trin pr.
-//                                 hel sæson efter afgangen
-//
-// Kendte huller før krogene kan tændes: rytterens oprindelse og afgangs-sæson læses
-// ikke endnu (writeTeamEstimates sender intet originByRider), og monotoni-værnet i
-// potentialEstimate.js holder det gemte vidensniveau, så faldet for en tidligere
-// rytter kræver en bevidst undtagelse dér (H3). Begge er ejerens næste skridt.
-const posNum = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+// TIDLIGERE rytter (ejervalg 12/11): viden bevares resten af sæsonen og falder
+// derefter ét trin pr. sæson. Faldet regnes ved visning (formerRiderKnowledge.js);
+// formerRiderKnowledgeSteps herunder er den oprindelige krog og er neutral uden
+// `origin.former` i potential_estimate_params.
 
-/** Købt egen rytter: et bud fra dag 1 og hurtigere læring. Andre: uændret (samme objekt). */
-export function knowledgeForOrigin(knowledge, { origin = null } = {}, hooks = null) {
-  if (!hooks?.bought || !knowledge?.own || origin !== "bought") return knowledge;
-  const firstLooks = posNum(hooks.bought.firstLooks);
-  const learnSpeed = Math.max(1, posNum(hooks.bought.learnSpeed) ?? 1);
-  return {
-    ...knowledge,
-    looks: Math.max(Number(knowledge.looks) || 0, firstLooks ? Math.round(firstLooks) : 0),
-    trainingDates: (Number(knowledge.trainingDates) || 0) * learnSpeed,
-  };
+/** Købt egen rytter: mindst ét kigs viden. Andre: uændret (samme objekt). */
+export function knowledgeForOrigin(knowledge, origin = null) {
+  if (!knowledge?.own || origin?.origin !== "bought") return knowledge;
+  const looks = Number(knowledge.looks) || 0;
+  return looks >= BOUGHT_MIN_LOOKS ? knowledge : { ...knowledge, looks: BOUGHT_MIN_LOOKS };
 }
 
 /**
@@ -168,8 +162,9 @@ export function scoutKnowledgeForWrite({ stored = null, looks = 0, scoutTier = n
  *
  * `truthByRider` (kun når XP-modellen gælder) er det sande tal pr. rytter: det
  * forventede topniveau. Uden den er det sande tal talent_ceiling som før. En rytter
- * uden sandt tal springes over og tælles i noCeiling. `originByRider` er krogen for
- * ejervalget 12/11 (knowledgeForOrigin) og er kun aktiv med `params.origin`.
+ * uden sandt tal springes over og tælles i noCeiling. `originByRider` (#8024) er de
+ * af holdets ryttere, der er købt efter tændingen (knowledgeForOrigin); uden den er
+ * planen præcis som før.
  */
 export function planTeamEstimates({
   teamId, riders, storedByRider, looksByRider, datesByRider, staffSpeed = 0, scoutTier = null,
@@ -195,9 +190,7 @@ export function planTeamEstimates({
       truePot,
       riderId: rider.id,
       teamId,
-      knowledge: originByRider && params.origin
-        ? knowledgeForOrigin(knowledge, originByRider.get(rider.id) ?? {}, params.origin)
-        : knowledge,
+      knowledge: originByRider ? knowledgeForOrigin(knowledge, originByRider.get(rider.id)) : knowledge,
       trigger: trigger === "sunday" && !stored && !own ? "backfill" : trigger,
       paramsVersion,
       now,
@@ -406,12 +399,29 @@ export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigge
     // XP slukket: ingen ekstra opslag, og det sande tal er talent_ceiling som før.
     config.developmentXp ? loadExpectedTops(supabase, riderIds, config.developmentXp, { cache: config.truthCache ?? null }) : null,
   ]);
+  // #8024: kun med kontakten tændt, og kun holdets egne ryttere kan være købt.
+  const originByRider = config.boughtKnowledge && ownIds.length
+    ? await loadBoughtOriginsSafe(supabase, { teamId, riderIds: ownIds, from: config.boughtKnowledge.from })
+    : null;
   const context = {
     teamId, riders: candidates, storedByRider, looksByRider, datesByRider, staffSpeed, scoutTier,
     params: config.params, paramsVersion: config.paramsVersion, now: now.toISOString(), truthByRider,
+    ...(originByRider?.size ? { originByRider } : {}),
   };
   const { rows, counts } = planTeamEstimates({ ...context, trigger });
   return { rows, counts, context };
+}
+
+// Kan købene ikke læses, skrives skønnene som uden kontakten (en egen rytter har
+// allerede altid et skøn, #8855). Fejlen går til Sentry; søndagskørslen prøver igen.
+async function loadBoughtOriginsSafe(supabase, { teamId, riderIds, from }) {
+  try {
+    return await loadBoughtOrigins(supabase, { teamId, riderIds, from });
+  } catch (err) {
+    console.error(`  bought-rider origins could not be read for team ${teamId}:`, err.message);
+    captureException(err, { tags: { flow: "potential-estimate", stage: "bought-origins-8024" }, teamId });
+    return null;
+  }
 }
 
 /**
@@ -427,6 +437,10 @@ export async function writeTeamEstimates({ supabase, teamId, riders, trigger, co
   if (!context) return counts;
   const candidates = context.riders;
   const lost = await persistRows(supabase, rows, context.storedByRider);
+  // #8024: målekolonnen for købte ryttere, efter at skønnene er gemt. Kaster aldrig.
+  if (context.originByRider) {
+    await stampAcquiredBasis(supabase, { teamId, origins: context.originByRider, table: POTENTIAL_ESTIMATES_TABLE });
+  }
   if (!lost.size) return counts;
   counts.written -= lost.size;
   if (!retryLost) return counts;
