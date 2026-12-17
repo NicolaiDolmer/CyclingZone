@@ -17,10 +17,10 @@ import {
   pendingAppliesToSeason,
 } from "./sponsorContractsService.js";
 import { loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
+import { fetchAllRows } from "./supabasePagination.js";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
 import { isDailyWageMode, readWageDeductionMode } from "./wageDeductionConfig.js";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- samme utypede klient som resten af backend
 type Client = any;
 
 type Contract = {
@@ -113,8 +113,17 @@ export async function loadForecastRetiringRiderIds({ supabase, teamId, currentSe
 async function rows(query: PromiseLike<{ data: unknown; error: unknown }>) {
   const { data, error } = await query;
   if (error) throw error;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- rækkeformen følger select-strengen
   return (data ?? []) as any[];
+}
+
+// Hele sæsonens stilling i sider: et afskåret svar kunne udelade holdets egen række.
+async function loadStandings(supabase: Client, seasonId: string) {
+  const standings = await fetchAllRows(() => supabase
+    .from("season_standings")
+    .select("team_id, division, rank_in_division, total_points")
+    .eq("season_id", seasonId)
+    .order("id", { ascending: true }));
+  return standings as Array<{ team_id: string; division: number | null; rank_in_division: number | null; total_points: number | null }>;
 }
 
 /** Holdets nuværende tilstand, hentet samlet. Null, hvis holdet eller den aktive sæson ikke findes. */
@@ -149,8 +158,9 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
 
   const currentSeasonNumber: number | null = season?.number ?? null;
   const [loanConfigs, standings, retiringRiderIds] = await Promise.all([
+    // pagination-safe: one division's loan types, three rows
     rows(supabase.from("loan_config").select("loan_type, origination_fee_pct, debt_ceiling").eq("division", team.division)),
-    season ? rows(supabase.from("season_standings").select("team_id, division, rank_in_division, total_points").eq("season_id", season.id)) : [],
+    season ? loadStandings(supabase, season.id) : [],
     loadForecastRetiringRiderIds({ supabase, teamId, currentSeasonNumber }),
   ]);
   const standing = standings.find((row) => row.team_id === teamId) ?? null;
