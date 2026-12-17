@@ -1,10 +1,12 @@
-// #9447 valg 2A: skitse af telefonens top med kontrollerne samlet (390 px, proevedata).
+// #9447 valg 2A/2B: skitser af telefonens top (390 px, proevedata).
 //
-//   node pr-screens/9447-planning/sketch-2a.mjs
+//   node pr-screens/9447-planning/sketch.mjs <2a|2b>
 //
-// Ikke bygget kode: skitsen flytter sidens egne dele rundt i browseren (ingen nye
-// komponenter, farver eller tekster) og fotograferer foer og efter. Resultat:
-// pr-screens/9447-planning/skitse-2a-390.png. Samme preview-mock og proevedata som shots.mjs.
+// 2A: kontrollerne samlet (overskrift + Saeson/Dag, saa visning + Holdstrategi).
+// 2B: kortets hoved kompakt: "Deler loebsdag" og forklaringen om tallene skjult bag et info-ikon.
+// Ikke bygget kode: skitsen flytter eller skjuler sidens egne dele i browseren (ingen nye
+// komponenter, farver eller tekster); info-ikonets plads er kun en roed markering.
+// Resultat: pr-screens/9447-planning/skitse-<variant>-390.png. Samme preview-mock som shots.mjs.
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -18,6 +20,7 @@ process.env.VITE_SUPABASE_URL = "https://cycling-zone-e2e.supabase.co";
 process.env.VITE_SUPABASE_ANON_KEY = "e2e-anon-key";
 const port = Number(process.env.CZ_SHOT_PORT || 5349);
 process.env.VITE_API_URL = `http://127.0.0.1:${port}`;
+const VARIANT = process.argv[2] === "2b" ? "2b" : "2a";
 const CONSENT = JSON.stringify({ necessary: true, analytics: false, updated_at: "2026-11-26T00:00:00Z" });
 
 const { createServer } = await import(pathToFileURL(require.resolve("vite")).href);
@@ -50,7 +53,7 @@ try {
   const yNow = await firstRiderY();
   await shot("_skitse-nu.png");
 
-  const fit = await page.evaluate(() => {
+  const fit = VARIANT === "2a" ? await page.evaluate(() => {
     const board = document.querySelector('[data-testid="race-hub-board"]');
     const toggle = [...document.querySelectorAll('[role="group"]')].find((g) => /Sæson/.test(g.textContent));
     const toggleRow = toggle.parentElement;
@@ -76,13 +79,39 @@ try {
     band.classList.add("py-2", "mb-3");
     board.prepend(row1, row2);
     return { need, available: Math.round(board.getBoundingClientRect().width) };
+  }) : await page.evaluate(() => {
+    // Hvert kort: skjul raekken "Deler loebsdag" og forklaringen om tallene, og marker
+    // info-ikonets plads i kortets titellinje (kun en roed skitse-markering, intet nyt ikon).
+    const board = document.querySelector('[data-testid="race-hub-board"]');
+    let hidden = 0;
+    for (const card of board.querySelectorAll('[id^="race-col-"]')) {
+      const rows = [...card.querySelectorAll("*")].filter((el) => el.children.length <= 3
+        && (/^Deler løbsdag/.test(el.textContent.trim()) || /^Rute-match: gennemsnit/.test(el.textContent.trim())));
+      const outer = rows.filter((el) => !rows.includes(el.parentElement));
+      outer.forEach((el) => { el.style.display = "none"; hidden += 1; });
+      const title = card.querySelector("h3, h2, [class*='font-bold'], [class*='font-semibold']");
+      if (title && outer.length) {
+        title.style.position = "relative";
+        const mark = document.createElement("span");
+        mark.textContent = "info";
+        mark.style.cssText = "position:absolute;right:-4px;top:50%;transform:translate(100%,-50%);border:2px dashed #c0392b;color:#c0392b;font:600 11px system-ui;padding:1px 5px;border-radius:999px;margin-left:8px";
+        title.append(mark);
+      }
+    }
+    return { hidden };
   });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
   const ySketch = await firstRiderY();
-  await shot("_skitse-2a.png");
-  console.log(JSON.stringify({ yNow, ySketch, saved: yNow - ySketch, oneRow: fit }));
+  await shot(`_skitse-${VARIANT}.png`);
+  console.log(JSON.stringify({ VARIANT, yNow, ySketch, saved: yNow - ySketch, fit }));
 
+  const INTRO = VARIANT === "2a"
+    ? `Skitse, ikke bygget og ikke godkendt udseende. Sidens egne dele er flyttet rundt; intet nyt er tegnet. Bundmenuen (starter ved 788 px) er skjult på begge. Overskrift, Sæson/Dag og visning kan ikke stå på én linje: de kræver ${fit.need} px, telefonen har ${fit.available} px. Skitsen bruger derfor to rækker.`
+    : "Skitse, ikke bygget og ikke godkendt udseende. På hvert kort er rækken \"Deler løbsdag\" og forklaringen om tallene skjult; den røde stiplede \"info\" viser kun, hvor et info-ikon kunne stå, og er ikke et design. Bundmenuen (starter ved 788 px) er skjult på begge.";
+  const NOTE = VARIANT === "2a"
+    ? "Række 1: Trup-fordeling + Sæson/Dag. Række 2: visning + Holdstrategi. Smal tidslinje."
+    : "Hvert kort uden \"Deler løbsdag\" og forklaringen; de ligger bag info-ikonet.";
   // Saml de to billeder side om side med en markering af foerste rytterraekke.
   const data = (f) => `data:image/png;base64,${readFileSync(join(HERE, f)).toString("base64")}`;
   const sheet = await browser.newPage({ viewport: { width: 1000, height: 1200 }, deviceScaleFactor: 2 });
@@ -95,16 +124,16 @@ try {
         <div style="position:absolute;right:4px;top:${y - 22}px;background:#c0392b;color:#fff;font:600 12px system-ui;padding:2px 6px">Første rytter: ${y} px</div>` : ""}
       </div></div>`;
   await sheet.setContent(`<!doctype html><html><body style="margin:24px;font-family:system-ui;color:#111">
-    <h1 style="font-size:22px;margin:0 0 4px">Valg 2A · telefon 390 px · skitse med prøvedata</h1>
-    <p style="margin:0 0 16px;font-size:13px;max-width:860px">Skitse, ikke bygget og ikke godkendt udseende. Sidens egne dele er flyttet rundt; intet nyt er tegnet. Bundmenuen er skjult på begge. Overskrift, Sæson/Dag og visning kan ikke stå på én linje: de kræver ${fit.need} px, telefonen har ${fit.available} px. Skitsen bruger derfor to rækker.</p>
+    <h1 style="font-size:22px;margin:0 0 4px">Valg ${VARIANT.toUpperCase()} · telefon 390 px · skitse med prøvedata</h1>
+    <p style="margin:0 0 16px;font-size:13px;max-width:860px">${INTRO}</p>
     <style>h2{font-size:16px;margin:0 0 2px}.n{font-size:12px;margin:0 0 8px;color:#444;min-height:32px}</style>
     <div style="display:flex;gap:40px">
       ${col("Nu (efter denne PR)", data("_skitse-nu.png"), yNow, "Sæson/Dag, så bånd med visning og tidslinje, så Trup-fordeling.")}
-      ${col("Skitse 2A", data("_skitse-2a.png"), ySketch, "Række 1: Trup-fordeling + Sæson/Dag. Række 2: visning + Holdstrategi. Smal tidslinje.")}
+      ${col(`Skitse ${VARIANT.toUpperCase()}`, data(`_skitse-${VARIANT}.png`), ySketch, NOTE)}
     </div></body></html>`);
   await sheet.waitForTimeout(300);
-  await sheet.screenshot({ path: join(HERE, "skitse-2a-390.png"), fullPage: true });
-  console.log("ok skitse-2a-390.png");
+  await sheet.screenshot({ path: join(HERE, `skitse-${VARIANT}-390.png`), fullPage: true });
+  console.log(`ok skitse-${VARIANT}-390.png`);
 } finally {
   if (browser) await browser.close();
   await server.close();
