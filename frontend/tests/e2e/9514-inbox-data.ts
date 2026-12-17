@@ -52,6 +52,7 @@ const keyed = (code: string, messageParams: Record<string, unknown> = {}, titleP
 export const SEASON_ROWS: Row[] = [
   row("ss", "season_started", 20, { metadata: keyed("seasonStarted", { number: 7, amount: 486864 }, { number: 7 }, "messageWithSponsor") }),
   row("se", "season_ended", 21, {
+    related_id: "9514bbbb-0000-4000-8000-000000000006",
     metadata: keyed("seasonEnded", {
       rank: 1, rankOrdinal: "1st", poolSize: 24, division: 4, points: 1840, prize: 212500,
       rider: "Emil Eksempel", riderPoints: 402, nextSeason: 7, nextDivision: 3,

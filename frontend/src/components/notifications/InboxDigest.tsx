@@ -27,8 +27,11 @@ function academyText(digest: AcademyDigest, t: TFunction, language: string | und
   };
 }
 
+// Teksterne til (b) og (c) ligger i backendMessages, så push siger det samme.
+const backendText = { ns: "backendMessages" };
+
 function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
-  const { rank, poolSize, division, nextDivision, sponsorAmount, ridersLeft, contractsExpiring, started } = digest;
+  const { rank, poolSize, division, nextDivision, moved, sponsorAmount, ridersLeft, contractsExpiring, started } = digest;
   const sentences: string[] = [];
   if (rank !== null && poolSize !== null && division !== null) {
     // Division 1 er den øverste: et lavere tal er en oprykning.
@@ -36,6 +39,10 @@ function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
     sentences.push(t(`digest.season.result.${move}`, {
       rank, poolSize, division: String(nextDivision ?? division),
     }));
+  } else if (moved && nextDivision !== null) {
+    // Uden placering siges op- eller nedrykningen med sin egen beskeds ord.
+    const code = moved === "up" ? "divisionPromoted" : "divisionRelegated";
+    sentences.push(t(`notif.${code}.message`, { ...backendText, division: String(nextDivision) }));
   }
   if (sponsorAmount !== null) sentences.push(t("digest.season.sponsor", { amount: formatNumber(sponsorAmount) }));
   const season = String(started);
@@ -48,9 +55,6 @@ function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
     cta: t("digest.season.cta"),
   };
 }
-
-// Teksterne til (b) og (c) ligger i backendMessages, så push siger det samme.
-const backendText = { ns: "backendMessages" };
 
 function boardText(digest: BoardDigest, t: TFunction): DigestText {
   return {

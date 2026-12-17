@@ -404,9 +404,12 @@ function renderNotificationText(notification, language) {
 /** Ét push for én kategori: den nyeste notifikations egen tekst. */
 export function buildInstantPayload({ category, notifications, language, unread = null, seasonDigest = false }) {
   const latest = notifications[notifications.length - 1];
-  // #9514: årsmødet kræver svar, så det vises frem for skiftets øvrige beskeder.
-  const meeting = seasonDigest && category.key === "board" ? boardMeetingText(notifications, normalizeLanguage(language)) : null;
-  const { title, body } = meeting ?? renderNotificationText(latest, language);
+  // #9514: årsmødet kræver svar, så det vises frem for skiftets øvrige beskeder,
+  // men aldrig frem for en alvorlig besked fra bestyrelsen i samme kørsel.
+  const digestBoard = seasonDigest && category.key === "board";
+  const critical = digestBoard ? notifications.findLast((n) => n.type === "board_critical") : null;
+  const meeting = digestBoard && !critical ? boardMeetingText(notifications, normalizeLanguage(language)) : null;
+  const { title, body } = meeting ?? renderNotificationText(critical ?? latest, language);
   return { title, body, tag: category.key, url: category.url, unread, renotify: true };
 }
 

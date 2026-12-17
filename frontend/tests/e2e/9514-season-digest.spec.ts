@@ -1,11 +1,11 @@
 // #9514 · Sæsonskiftet i højst tre beskeder bag season_digest_9514.
 import { expect, test } from "@playwright/test";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
-import { OTHER_ROWS, SEASON_ROWS, installInbox } from "./9514-inbox-data.ts";
+import { OTHER_ROWS, SEASON_ROWS, installInbox, row } from "./9514-inbox-data.ts";
 
-async function open(page: import("@playwright/test").Page, flags: Record<string, boolean>) {
+async function open(page: import("@playwright/test").Page, flags: Record<string, boolean>, season = SEASON_ROWS) {
   await installNetworkMocks(page);
-  const inbox = await installInbox(page, [...SEASON_ROWS, ...OTHER_ROWS], flags);
+  const inbox = await installInbox(page, [...season, ...OTHER_ROWS], flags);
   await stabilizePage(page);
   await login(page);
   await page.goto("/notifications");
@@ -33,8 +33,26 @@ test("ni beskeder fra skiftet bliver til tre, og alt kan stadig læses i detalje
 
   await page.getByText("Bestyrelsen venter på dit svar").click();
   await expect(page.getByText("Vagn Formand har foreslået")).toBeVisible();
+  await page.getByRole("button", { name: "Se sæsonen" }).click();
+  await expect(page).toHaveURL(/\/seasons\/9514bbbb-0000-4000-8000-000000000006$/);
+  await page.goBack();
+  // Mødesiden venter på sit svar, så adressen kan læses, før den selv afgør, om mødet er åbent.
+  await page.route("**/api/board/meeting", () => {});
   await page.getByRole("button", { name: "Åbn årsmødet" }).click();
-  await expect(page).toHaveURL(/\/board/);
+  await expect(page).toHaveURL(/\/board\/meeting$/);
+});
+
+test("en nedrykning nævnes, selv om placeringen mangler, og en udløbet plan uden årsmøde står for sig selv", async ({ page }) => {
+  const coded = (code: string, messageParams: Record<string, unknown>) =>
+    ({ metadata: { titleCode: `notif.${code}.title`, messageCode: `notif.${code}.message`, titleParams: {}, messageParams } });
+  await open(page, { season_digest_9514: true }, [
+    ...SEASON_ROWS.filter((item) => item.type === "season_started"),
+    row("down", "board_update", 24, coded("divisionRelegated", { division: 4 })),
+    row("plan", "board_update", 24, coded("boardPlanExpired", { headline: "Skuffende", summary: "Målene blev ikke nået.", satisfaction: 25 })),
+  ]);
+  await expect(page.getByText("Dit hold rykker ned til Division 4. Din sponsor har betalt 486.864 CZ$.")).toBeVisible();
+  await expect(page.getByText("Bestyrelsesplan udløbet")).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Mine/ })).toContainText("3");
 });
 
 test("slukket kontakt: skiftets ni beskeder som før", async ({ page }) => {

@@ -730,6 +730,14 @@ test("#9514 push: skiftets hold og årsmøde giver én push hver med de godkendt
   assert.ok(sent.some((p) => p.title === "Bestyrelsen venter på dit svar" && p.body === "Årsmødet er indkaldt. Du har 5 dage til at godkende målene."));
 });
 
+test("#9514 push: årsmødet skjuler ikke en alvorlig besked fra bestyrelsen", async () => {
+  const pullout = freshNote("m0", "board_critical", { title: "Sponsoren trækker sig", message: "Alvorlig besked" });
+  for (const notifications of [[pullout, meetingNote], [meetingNote, pullout, reseedNote]]) {
+    const sent = await seasonPush({ stage: "on", notifications });
+    assert.deepEqual(sent, [{ title: "Sponsoren trækker sig", body: "Alvorlig besked" }]);
+  }
+});
+
 test("#9514 push: flere hold uden ryttere nok står i samme push", async () => {
   const sent = await seasonPush({ stage: "on", notifications: [missingNote("n1", "u23", 5), missingNote("n2", "junior", 0)] });
   assert.deepEqual(sent, [{

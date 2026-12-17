@@ -8,6 +8,7 @@ import { buildContractRosterNotification } from "./contractNoticeRoster.js";
 import { buildSquadBelowMinimumNotification } from "./squadBelowMinimumCheck.js";
 import { buildMandateOpeningNotice } from "./boardMandateEngine.js";
 import { buildInboxEntries } from "../../frontend/src/lib/inboxDigests.ts";
+import { resolveAggregateLink } from "../../frontend/src/components/notifications/aggregateLink.ts";
 
 const team = { id: "team-1", user_id: "user-1", division: 3 };
 const rider = (firstname, squad = "senior") => ({ firstname, lastname: "Prøve", squad, market_value: 1000 });
@@ -35,13 +36,17 @@ for (const cutover of [false, true]) {
     });
 
     assert.equal(rows.length, 6);
-    const digests = buildInboxEntries(rows, { season: true }).map((entry) => entry.digest);
+    const entries = buildInboxEntries(rows, { season: true });
+    const digests = entries.map((entry) => entry.digest);
+    const linkOf = (kind) => resolveAggregateLink(entries.find((entry) => entry.group === kind), "/forkert");
+    assert.equal(linkOf("season_change"), "/seasons/s6");
+    assert.equal(linkOf("board_meeting"), "/board/meeting");
     const { squadPromotions: _none, ...season } = digests.find((digest) => digest?.kind === "season_change");
     assert.deepEqual(season, {
       kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, poolSize: 24,
-      division: 4, nextDivision: 3, sponsorAmount: 486864, ridersLeft: 2, contractsExpiring: 3,
+      division: 4, nextDivision: 3, moved: null, sponsorAmount: 486864, ridersLeft: 2, contractsExpiring: 3,
     });
-    assert.deepEqual(digests.find((digest) => digest?.kind === "board_meeting"), { kind: "board_meeting", link: "/board", days: 5 });
+    assert.deepEqual(digests.find((digest) => digest?.kind === "board_meeting"), { kind: "board_meeting", days: 5 });
     assert.deepEqual(digests.find((digest) => digest?.kind === "squad_missing")?.squads, [{ squad: "junior", count: 4, min: 6 }]);
     assert.equal(digests.length, 3);
   });

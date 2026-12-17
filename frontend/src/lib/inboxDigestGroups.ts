@@ -47,7 +47,7 @@ export type SignedRider = {
   signedAt: string;
 };
 
-/** `link` er der, hvor spilleren kan handle på beskeden. */
+/** `link` er der, hvor spilleren kan handle på beskeden. Mangler den, gælder den oprindelige beskeds. */
 export type AcademyDigest = { kind: "academy_signed"; link: string; riders: SignedRider[] };
 
 /** Et tal, der ikke står i beskederne, er null, og sætningen udelades. */
@@ -60,13 +60,15 @@ export type SeasonDigest = {
   poolSize: number | null;
   division: number | null;
   nextDivision: number | null;
+  /** Op- eller nedrykningen fra sin egen besked; kendes også, når placeringen mangler. */
+  moved: "up" | "down" | null;
   sponsorAmount: number | null;
   ridersLeft: number;
   contractsExpiring: number;
   squadPromotions: unknown;
 };
 /** Bestyrelsens årsmøde: kræver spillerens svar. */
-export type BoardDigest = { kind: "board_meeting"; link: string; days: number };
+export type BoardDigest = { kind: "board_meeting"; link?: undefined; days: number };
 export type MissingSquad = { squad: "senior" | "u23" | "junior"; count: number; min: number };
 /** Hold med for få ryttere til at stille til start. */
 export type SquadDigest = { kind: "squad_missing"; link: string; squads: MissingSquad[] };
@@ -95,7 +97,12 @@ const CONTRACT_PAIR_MS = 10 * 60 * 1000;
 /** Skiftets beskeder skrives samlet; rækker længere væk hører ikke til det. */
 export const SEASON_CHANGE_WINDOW_MS = 6 * 60 * 60 * 1000;
 
-/** Bestyrelsens og puljernes beskeder fra selve skiftet, som ikke kræver svar. */
+const PLAN_EXPIRED_CODE = "notif.boardPlanExpired.message";
+/**
+ * Bestyrelsens og puljernes beskeder fra selve skiftet, som ikke kræver svar.
+ * Den udløbne plan beder om en ny forhandling og foldes kun ind, når årsmødet
+ * fra samme skifte står som sin egen linje.
+ */
 const SEASON_BOARD_CODES = new Set([
   "notif.divisionPromoted.message",
   "notif.divisionRelegated.message",
@@ -103,9 +110,16 @@ const SEASON_BOARD_CODES = new Set([
   "notif.boardSeasonReport.messageGain",
   "notif.boardSeasonReport.messageLoss",
   "notif.boardMidReview.message",
-  "notif.boardPlanExpired.message",
+  PLAN_EXPIRED_CODE,
 ]);
 const BOARD_MEETING_CODES = new Set(["notif.boardMandateOpened.messageWithChairman", "notif.boardMandateOpened.messageNoChairman"]);
+const messageCode = (row: InboxRow) => String(row.metadata?.messageCode);
+
+/** Dage til svar på en indkaldelse til årsmøde; null når rækken ikke er en. */
+function meetingDays(row: InboxRow): number | null {
+  const days = wholeNumber(params(row).days);
+  return row.type === "board_update" && BOARD_MEETING_CODES.has(messageCode(row)) && days !== null && days >= 1 ? days : null;
+}
 const SQUADS = ["senior", "u23", "junior"] as const;
 
 const ACADEMY_SIGNED_CODE = "notif.academySigned.message";
@@ -215,18 +229,20 @@ function seasonDigests(rows: InboxRow[]): DigestEntry[] {
     if (started === null || used.has(anchor.id)) continue;
     const ended = started - 1;
     const near = (row: InboxRow) => Math.abs(at(row) - at(anchor)) <= SEASON_CHANGE_WINDOW_MS;
-    const endedRow = rows.find((row) => row.type === "season_ended" && titleNumber(row) === ended);
+    const endedRow = rows.find((row) => row.type === "season_ended" && !used.has(row.id) && titleNumber(row) === ended);
     const free = rows.filter((row) => !used.has(row.id) && near(row));
     const released = free.filter((row) => row.type === "contract_expired_release" && rosterNames(row) && params(row).season === ended);
     const expiring = free.filter((row) => row.type === "contract_expiring" && rosterNames(row) && params(row).season === started);
     const retired = free.filter((row) => row.type === "rider_retired");
-    const board = free.filter((row) => row.type === "board_update" && SEASON_BOARD_CODES.has(String(row.metadata?.messageCode)));
+    const hasMeeting = free.some((row) => meetingDays(row) !== null);
+    const board = free.filter((row) => row.type === "board_update" && SEASON_BOARD_CODES.has(messageCode(row))
+      && (hasMeeting || messageCode(row) !== PLAN_EXPIRED_CODE));
     const members = [anchor, ...(endedRow ? [endedRow] : []), ...released, ...expiring, ...retired, ...board];
     if (members.length < 2) continue;
     for (const row of members) used.add(row.id);
 
     const result = endedRow ? params(endedRow) : {};
-    const moved = board.find((row) => /division(Promoted|Relegated)/.test(String(row.metadata?.messageCode)));
+    const moved = board.find((row) => /division(Promoted|Relegated)/.test(messageCode(row)));
     const releasedNames = released.flatMap((row) => rosterNames(row) ?? []);
     const retiredElsewhere = retired.filter((row) => {
       const title = row.metadata?.titleParams as Record<string, unknown> | undefined;
@@ -242,6 +258,7 @@ function seasonDigests(rows: InboxRow[]): DigestEntry[] {
       poolSize: wholeNumber(result.poolSize),
       division: wholeNumber(result.division),
       nextDivision: wholeNumber(result.nextDivision) ?? (moved ? wholeNumber(params(moved).division) : null),
+      moved: moved ? (messageCode(moved).includes("Promoted") ? "up" : "down") : null,
       sponsorAmount: typeof params(anchor).amount === "number" ? (params(anchor).amount as number) : null,
       ridersLeft: releasedNames.length + retiredElsewhere.length,
       contractsExpiring: expiring.reduce((sum, row) => sum + (rosterNames(row)?.length ?? 0), 0),
@@ -254,9 +271,8 @@ function seasonDigests(rows: InboxRow[]): DigestEntry[] {
 /** (b) Årsmødet: én linje pr. indkaldelse, med den fulde besked i detaljerne. */
 function boardDigests(rows: InboxRow[]): DigestEntry[] {
   return rows.flatMap((row) => {
-    const days = wholeNumber(params(row).days);
-    if (row.type !== "board_update" || !BOARD_MEETING_CODES.has(String(row.metadata?.messageCode)) || days === null || days < 1) return [];
-    return [makeEntry({ kind: "board_meeting", link: "/board", days }, "board_update", [row])];
+    const days = meetingDays(row);
+    return days === null ? [] : [makeEntry({ kind: "board_meeting", days }, "board_update", [row])];
   });
 }
 

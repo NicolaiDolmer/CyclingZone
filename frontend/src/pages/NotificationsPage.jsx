@@ -1035,7 +1035,7 @@ export default function NotificationsPage() {
                 // gange blev du overbudt).
                 const isRaceCompleted = entry.group === "race_completed";
                 // #5417: en samlet løbslinje går til LØBET, ikke resultat-hubben.
-                const aggregateLink = entry.digest?.link ?? resolveAggregateLink(entry, config.link);
+                const aggregateLink = resolveAggregateLink(entry, config.link);
                 // #9514: en samlet linje har sin egen tekst og ét tidspunkt.
                 const digest = entry.digest ? digestText(entry.digest, t, i18n.resolvedLanguage) : null;
                 const digestId = digest ? `digest-${entry.items[entry.items.length - 1].id}` : "";

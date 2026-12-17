@@ -5,6 +5,7 @@ import i18next from "i18next";
 import ICU from "i18next-icu";
 import { buildInboxEntries, countInboxMessages, digestOptionsFromFlags, type AcademyDigest, type DigestEntry, type InboxRow, type SeasonDigest } from "./inboxDigests.ts";
 import { groupNotifications } from "./groupNotifications.js";
+import { resolveAggregateLink } from "../components/notifications/aggregateLink.ts";
 
 const ON = { academy: true };
 const START = Date.parse("2026-12-16T18:00:00Z");
@@ -159,9 +160,15 @@ test("skiftets tal kommer fra beskederne", () => {
   const { squadPromotions, ...facts } = seasonOf(change)!.digest;
   assert.equal(squadPromotions, undefined);
   assert.deepEqual(facts, {
-    kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, poolSize: 24, division: 4, nextDivision: 3,
+    kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, poolSize: 24, division: 4, nextDivision: 3, moved: "up",
     sponsorAmount: 486864, ridersLeft: 5, contractsExpiring: 2,
   });
+});
+
+test("nedrykningen kendes også, når placeringen mangler", () => {
+  const relegated = note("relegated", "board_update", -4, { messageCode: "notif.divisionRelegated.message", messageParams: { division: 4 } });
+  const { rank, nextDivision, moved } = seasonOf([started, relegated])!.digest;
+  assert.deepEqual({ rank, nextDivision, moved }, { rank: null, nextDivision: 4, moved: "down" });
 });
 
 test("en rytter, der både udløb og gik på pension, tælles én gang", () => {
@@ -183,6 +190,32 @@ test("beskeder fra andre sæsoner og tidspunkter holdes ude", () => {
   const ids = entryIds([started, ended, reminder, later, own, sponsor]);
   assert.ok(ids.includes("season_change"));
   for (const id of ["reminder", "later", "own", "sponsor"]) assert.ok(ids.includes(id), id);
+});
+
+test("en udløbet plan foldes kun ind, når årsmødet også er indkaldt", () => {
+  const expired = note("expired", "board_update", -1, { messageCode: "notif.boardPlanExpired.message" });
+  assert.deepEqual(entryIds([started, ended, expired]).sort(), ["expired", "season_change"]);
+  assert.deepEqual(entryIds([started, ended, expired, meeting]).sort(), ["board_meeting", "season_change"]);
+  const oldMeeting = { ...meeting, id: "old", created_at: time(-30 * 24 * 60) };
+  assert.ok(entryIds([started, ended, expired, oldMeeting]).includes("expired"), "et gammelt årsmøde tæller ikke");
+});
+
+test("sæsonens afslutning ligger kun i én linje, også når starten er skrevet to gange", () => {
+  const again = note("started-2", "season_started", 5, { titleParams: { number: 7 } });
+  const entries = buildInboxEntries([started, again, ended, expiring], SEASON);
+  const ids = entries.flatMap((entry) => (entry.kind === "single" ? [entry.notification.id] : entry.items.map((item) => item.id)));
+  assert.deepEqual(ids.sort(), ["ended", "expiring", "started", "started-2"]);
+});
+
+test("knapperne går samme sted hen som de oprindelige beskeder", () => {
+  const link = (rows: InboxRow[], kind: string) => {
+    const entry = (buildInboxEntries(rows, SEASON) as DigestEntry[]).find((item) => item.digest?.kind === kind)!;
+    return resolveAggregateLink(entry, "/dashboard");
+  };
+  const called = { ...meeting, metadata: { ...meeting.metadata, titleCode: "notif.boardMandateOpened.title" } };
+  assert.equal(link([called], "board_meeting"), "/board/meeting");
+  assert.equal(link([started, { ...ended, related_id: "season-6" }], "season_change"), "/seasons/season-6");
+  assert.equal(link([started, expiring], "season_change"), "/seasons", "uden afslutningen findes sæsonens id ikke");
 });
 
 test("to sæsonskift i samme indbakke blandes ikke", () => {
