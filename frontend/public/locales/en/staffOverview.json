@@ -22,6 +22,7 @@
     "ai": "AI",
     "actions": "Actions",
     "count": "Showing {filtered} of {total} staff",
+    "totalSalary": "Total salary for your team: {amount} CZ$/season",
     "emptyFiltered": "No staff match your filters"
   },
   "disabled": { "title": "Not available yet", "description": "The staff area isn't open yet." },

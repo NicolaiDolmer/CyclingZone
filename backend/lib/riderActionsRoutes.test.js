@@ -81,6 +81,7 @@ test("loadOwnedRiderForExtension guarder owner + retired, men IKKE akademi (#217
   const block = helperBlock("loadOwnedRiderForExtension");
   assert.match(block, /rider\.team_id !== req\.team\.id/, "guard skal owner-check'e team_id === req.team.id");
   assert.match(block, /is_retired/, "guard skal afvise pensionerede ryttere");
+  assert.match(block, /getPendingReleaseForRider/, "#9258: en ventende frigivelse er endelig, så kontrakten kan ikke forlænges");
   assert.doesNotMatch(block, /is_academy/, "extend-guarden må IKKE afvise akademi-ryttere");
 });
 

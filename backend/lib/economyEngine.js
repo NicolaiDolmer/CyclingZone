@@ -83,6 +83,7 @@ import { readSmartSignupPlacementForSeasonEnd } from "./smartSignupPlacementFlag
 import { isPoolReseedEnabled, readPoolReseedThreshold } from "./poolReseedFlag.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
+import { getRidersInActiveStageRace, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 import { ACADEMY } from "./academyFlag.js";
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
@@ -585,7 +586,16 @@ export async function processSeasonStart(seasonId, deps = {}) {
   // sendes til Sentry — et sæsonskifte må ikke gå i stå på det her.
   /** @type {Set<unknown>} */
   let retiringRiderIds = new Set();
+  // #9258 · Kontrakten er udløbet, og han kører kun et etapeløb færdigt. Uden løbet var han
+  // frigivet før lønnen, så den nye sæsons løn trækkes ikke, og han tvangssælges ikke.
+  // Læses strengt: lønnen bogføres én gang pr. sæson, så et forkert træk kan ikke rettes
+  // af en genkørsel. Fejler opslaget, stopper skiftet, før noget er trukket.
+  /** @type {Set<unknown>} */
+  let leavingAfterRaceIds = new Set();
   if (progressionWillRun) {
+    const loadWaitingFn = /** @type {{ loadRiderIdsWaitingForRelease?: typeof loadRiderIdsWaitingForRelease }} */ (deps)
+      .loadRiderIdsWaitingForRelease ?? loadRiderIdsWaitingForRelease;
+    leavingAfterRaceIds = await loadWaitingFn(supabaseClient);
     const retiringSeam = /** @type {{ loadRetiringRiderIds?: typeof loadRetiringRiderIds }} */ (deps);
     const loadRetiringFn = retiringSeam.loadRetiringRiderIds ?? loadRetiringRiderIds;
     try {
@@ -612,7 +622,8 @@ export async function processSeasonStart(seasonId, deps = {}) {
   const payrollOutcome = await runSeasonPayrollFn(supabaseClient, seasonId, {
     ...deps,
     seasonNumber,
-    retiringRiderIds,
+    retiringRiderIds: new Set([...retiringRiderIds, ...leavingAfterRaceIds]),
+    leavingAfterRaceIds,
   });
 
   // #535: Returnér struktureret { sponsor, payroll } så admin-UI og
@@ -713,6 +724,7 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
       seasonNumber: deps.seasonNumber,
       // #4153 · ryttere motoren pensionerer i samme skifte (processSeasonStart).
       retiringRiderIds: /** @type {{ retiringRiderIds?: unknown }} */ (deps).retiringRiderIds,
+      leavingAfterRaceIds: /** @type {{ leavingAfterRaceIds?: unknown }} */ (deps).leavingAfterRaceIds,
       facilitiesEnabled,
       academyDriftEnabled,
       upkeepPerRaceDay,
@@ -983,7 +995,12 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         //   2. sæt rider.team_id = rider.ai_team_id || null (disposition);
         //      ved fri agent fjernes akademi-mærket samtidig (#2257)
         //   3. luk åbne transfer_listings for rytteren
-        const sortedRiders = [...(team.riders || [])]
+        // #9258: en rytter midt i et etapeløb sælges ikke (samme regel som squadEnforcement).
+        // Kan løbene ikke læses, kastes der som ved de øvrige opslag her, før noget er solgt.
+        // Venter han på sin frigivelse, er løbet måske lige slut: heller ikke han krediteres.
+        const notForSale = toRiderIdSet(/** @type {{ leavingAfterRaceIds?: unknown }} */ (deps).leavingAfterRaceIds);
+        const racingIds = new Set(await getRidersInActiveStageRace(supabaseClient, (team.riders || []).map((r) => r.id)));
+        const sortedRiders = (team.riders || []).filter((r) => !racingIds.has(r.id) && !notForSale.has(r.id))
           .sort((a, b) => (b.market_value || 0) - (a.market_value || 0));
         // #2912: loopets stop-kriterium bruger SAMME mål som bruddet blev
         // erklæret på (rente-eksklusivt). Ellers ville vi sælge ryttere for at
