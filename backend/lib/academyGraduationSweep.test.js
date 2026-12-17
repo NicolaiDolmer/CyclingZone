@@ -72,6 +72,11 @@ function makeSupabase(pendingRows = [], { riders = [], auctions = [] } = {}) {
         };
         return api;
       }
+      // #9258: ingen ventende frigivelser i disse fixtures.
+      if (table === "pending_rider_releases") {
+        const b = { select: () => b, eq: () => b, order: () => b, range: async () => ({ data: [], error: null }) };
+        return b;
+      }
       throw new Error(`unexpected table ${table}`);
     },
   };

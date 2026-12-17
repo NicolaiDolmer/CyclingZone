@@ -53,6 +53,8 @@
 // (linje 21 ovenfor) er dermed reduceret til "brosten 4 → 5"; researchgrundlaget (4,2 %)
 // ændrer sig ikke, kun hvor meget K-B løftede den fra det.
 
+import { s7CalendarRulesApply } from "./calendarTierCaps.js";
+
 // Løbsdags-kategorier. Rækkefølgen er rapport-rækkefølgen.
 export const COMPOSITION_CATEGORIES = Object.freeze(["flat", "hilly", "mountain", "itt", "cobbles", "ttt"]);
 
@@ -159,6 +161,20 @@ export const TIER_MIN_TOLERANCE_RACE_DAYS = 2;
 // katalog-mangel der presser én tier hårdere end tabellen tillader) — men default-
 // stien kræver den IKKE længere for en normal plan.
 export const TIER_COMPOSITION_TOLERANCE_PP = Object.freeze({ 1: 7, 2: 5, 3: 8, 4: 10 });
+
+/**
+ * #9431 (ejer 24/8, CALENDAR_RULES §6): tolerancen §6 dømmes med i én division. Fra S7 er det den
+ * strenge ±2 pp; den løse tabel ovenfor gælder kun S3-S6. Kaldes sammen med
+ * applyMinRaceDayTolerance, så en lille division altid må ligge to etaper fra målet. En ukendt
+ * sæson får den løse tabel, så ældre kald er uændrede.
+ * @param {number} tier
+ * @param {number|null|undefined} seasonNumber
+ * @returns {number}
+ */
+export function tierCompositionTolerancePp(tier, seasonNumber) {
+  if (s7CalendarRulesApply(seasonNumber)) return COMPOSITION_TOLERANCE_PP;
+  return /** @type {Record<number, number>} */ (TIER_COMPOSITION_TOLERANCE_PP)[tier] ?? COMPOSITION_TOLERANCE_PP;
+}
 
 /**
  * Tæl løbsdage pr. kompositions-kategori for ét sæt genererede løb.

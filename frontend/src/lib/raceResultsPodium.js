@@ -2,8 +2,10 @@
 // ResultaterPage.jsx (en .jsx-fil er usynlig for `node --test` — ren logik hører
 // hjemme i lib/ med sin egen test, samme mønster som raceHubLogic.js).
 //
-// Etapeløb afgøres på det samlede klassement (gc), endagsløb på selve
-// etaperesultatet. For et FÆRDIGT etapeløb findes gc-rækkerne kun på den sidst
+// Både etapeløb og endagsløb afgøres på det samlede klassement: motoren gemmer et
+// endagsløbs resultat som 'gc'-rækker på etape 1 og skriver ingen 'stage'-rækker
+// (#9473, samme fejl som #5601). Ældre importerede endagsløb kan ligge som 'stage'.
+// For et FÆRDIGT etapeløb findes gc-rækkerne kun på den sidst
 // kørte etape, så vi tager altid det højeste stage_number og lader rank bestemme
 // rækkefølgen.
 //
@@ -46,5 +48,6 @@ export function podiumFor(race, rows) {
     return (live?.byType?.gc || []).slice(0, 3);
   }
 
-  return topThreeAtMaxStage(forRace.filter((r) => r.result_type === "stage"));
+  const overall = forRace.filter((r) => r.result_type === "gc");
+  return topThreeAtMaxStage(overall.length > 0 ? overall : forRace.filter((r) => r.result_type === "stage"));
 }

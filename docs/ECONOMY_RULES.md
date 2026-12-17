@@ -197,6 +197,8 @@ Disse konstanter bor i `backend/lib/economyConstants.js` og er dokumenteret i `d
 | Regel | Live adfærd | Fil |
 |---|---|---|
 | Kontrakt udløber | `team_id`, `salary`, kontraktfelter nulstilles, **ingen kreditering** til den tidligere ejer | `contractExpiryRelease.js` (#2744) |
+| Midt i et etapeløb (#9258) | Han beholder hold og kontraktfelter, til løbet er slut, og frigives så én gang. Den nye sæsons løn trækkes ikke, han tvangssælges ikke, og kontrakten kan ikke forlænges imens | `stageRaceTransferDefer.js` |
+| Solgt eller byttet og venter på holdskiftet (#9258) | Handlen leveres efter løbet, og sælgeren får pengene én gang. Kontrakten følger uændret med, så han frigives først ved næste skifte, nu hos køberen. Stopper han karrieren, kan han ikke leveres: køberen får pengene tilbage én gang. Er den ene rytter i et bytte allerede flyttet, afgøres et låst kontantbeløb af admin (#6181) | `contractExpiryRelease.js`, `stageRaceTransferDefer.js` |
 | Rækkefølge (bevares i BEGGE modeller) | Kontraktudløb kører FØR payroll — man betaler aldrig løn for en rytter man har mistet | `seasonTransition.js` fase 5c før 6 |
 | `wage_deduction_mode` | `season_upfront` (default) — `daily` findes i kode men flip er gated til en sæsongrænse | `wageDeductionConfig.js`, #2840 |
 

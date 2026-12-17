@@ -150,3 +150,24 @@ export async function inflightReleaseByTeam(supabase, teamIds) {
   for (const entry of result.values()) { entry.raceIds.sort(); entry.unscheduledRaceIds.sort(); }
   return result;
 }
+
+/**
+ * #9307: races whose last stage was claimed at or after `since` and which are now
+ * completed, i.e. the races that may have released an AI team since then.
+ *
+ * `races` has no completion timestamp (finalize_updated_at is cleared on success).
+ * The final stage's claim is the durable one: a successful run keeps its claim
+ * (only a failed run deletes it), and it is written just before the race ends, so a
+ * grace measured from it can only run out early, never late.
+ *
+ * @returns {Promise<string[]>}
+ */
+export async function racesFinishedSince(supabase, since) {
+  const claims = await fetchAllRows(() => supabase.from('race_stage_claims').select('race_id')
+    .gte('claimed_at', since.toISOString()).order('race_id').order('stage_index'));
+  const ids = [...new Set(claims.map((c) => c.race_id))];
+  if (!ids.length) return [];
+  const races = await selectByIds(supabase, { table: 'races', columns: 'id, status',
+    inColumn: 'id', ids, orderBy: ['id'] });
+  return races.filter((r) => r.status === 'completed').map((r) => r.id);
+}

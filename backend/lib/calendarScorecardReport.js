@@ -44,6 +44,7 @@ import {
   computeUniformTierStats, detectUniformTierViolations,
   ACTIVE_TARGET, TIER_COMPOSITION_TOLERANCE_PP, COMPOSITION_TOLERANCE_PP, CATEGORY_LABELS,
   TIER_UNIFORM_TARGET_CATEGORIES, TIER_UNIFORM_TARGET_FRACTIONS, TIER_UNIFORM_TOLERANCE_PP,
+  tierCompositionTolerancePp, toleranceFor,
 } from "./calendarCompositionTargets.js";
 import { computeStageOrderStats, detectStageOrderViolations, STAGE_ORDER_TARGETS } from "./stageOrderMetrics.js";
 import {
@@ -60,7 +61,7 @@ import {
   GRAND_TOUR_EARLIEST_START_DATE_INDEX, RACE_TYPE_MAX_GAP_DATES, RACE_TYPE_WEEKLY_MIN_SHARE,
   RACE_TYPE_WEEKLY_MAX_SHARE,
 } from "./raceCalendarLanePacker.js";
-import { TIER_OVERLAP_MIN, TIER_MULTI_RACE_DAY_MIN_SHARE } from "./calendarTierCaps.js";
+import { TIER_OVERLAP_MIN, TIER_MULTI_RACE_DAY_MIN_SHARE, s7CalendarRulesApply } from "./calendarTierCaps.js";
 import {
   detectRaceDayEqualityViolations, detectTrainingDayStreakViolations,
   MAX_DATES_WITHOUT_TRAINING_DAY,
@@ -86,7 +87,7 @@ export function addCalendarDays(dateStr, n) {
  * @param {Map}    args.archetypeByPoolRace   pool_race_id → terrain_archetype
  */
 export function scoreTierPlan({
-  plan, profilesByPoolRaceId, archetypeByPoolRace = new Map(), seasonFirstDay = null,
+  plan, profilesByPoolRaceId, archetypeByPoolRace = new Map(), seasonFirstDay = null, seasonNumber = null,
 } = {}) {
   const pool = (plan.pools ?? [])[0] ?? { raceRows: [], stageRows: [] };
   const raceRows = pool.raceRows ?? [];
@@ -111,9 +112,11 @@ export function scoreTierPlan({
   // som gatePlan ogsaa doemmer efter; `compositionStrictViol` er §6's ejer-besluttede
   // ±2 pp. Den strenge RAPPORTERES kun (den ville i dag vaere roed paa 7 akser, §6), saa
   // modsigelsen er synlig i hver koersel i stedet for at ligge i en doc ingen laeser.
+  // #9431: fra S7 er de to ens — den strenge er porten (tierCompositionTolerancePp).
+  const strictComposition = s7CalendarRulesApply(seasonNumber);
   const compositionViol = detectCompositionViolations({
-    stats: composition, label: `tier ${plan.tier}`,
-    tolerancePp: TIER_COMPOSITION_TOLERANCE_PP[plan.tier],
+    stats: composition, label: `tier ${plan.tier}`, applyMinRaceDayTolerance: strictComposition,
+    tolerancePp: tierCompositionTolerancePp(plan.tier, seasonNumber),
   }).violations ?? [];
   const compositionStrictViol = detectCompositionViolations({
     stats: composition, label: `tier ${plan.tier}`,
@@ -204,7 +207,7 @@ export function scoreTierPlan({
     maxOverlap: plan.maxOverlap, overlapCap: plan.overlapCap,
     tommeLøbsdage: plan.emptyDays, dageUdenAfgørelse: plan.daysWithoutDecisionCount,
     coverage, coverageViol,
-    composition, compositionViol, compositionStrictViol,
+    composition, compositionViol, compositionStrictViol, strictComposition,
     uniform, uniformViol,
     order, orderViol,
     finale, finaleViol, finaleRaw,
@@ -288,7 +291,7 @@ export function computeRaceTypeGaps({ raceRows = [], stageRows = [] } = {}) {
  */
 export function scoreCalendarPlan({
   tierPlans = [], profilesByTier = new Map(), archetypeByPoolRace = new Map(),
-  firstRaceDay, realDays, kollisioner = [], tilstand = "plan", unassessed = [],
+  firstRaceDay, realDays, kollisioner = [], tilstand = "plan", unassessed = [], seasonNumber = null,
 } = {}) {
   const lastRaceDay = addCalendarDays(firstRaceDay, realDays - 1);
   const rapport = {
@@ -307,6 +310,7 @@ export function scoreCalendarPlan({
       profilesByPoolRaceId: profilesByTier.get(plan.tier) ?? new Map(),
       archetypeByPoolRace,
       seasonFirstDay: firstRaceDay ?? null,
+      seasonNumber,
     }));
   }
 
@@ -528,13 +532,14 @@ export function formatScorecard(rapport, { heading = "KALENDER-SCORECARD", katal
     for (const v of t.terrainBandViol ?? []) out.push(`     ! ${v}`);
 
     const c = t.composition?.pct ?? {};
+    const kompTol = t.strictComposition ? toleranceFor(t.composition?.raceDays) : TIER_COMPOSITION_TOLERANCE_PP[t.tier];
     const komp = Object.keys(ACTIVE_TARGET).filter((k) => ACTIVE_TARGET[k] > 0).map((k) => {
       const har = Number(c[k] ?? 0), mål = ACTIVE_TARGET[k];
-      return `${CATEGORY_LABELS[k] ?? k} ${har.toFixed(0)}/${mål}${Math.abs(har - mål) > TIER_COMPOSITION_TOLERANCE_PP[t.tier] ? " ✗" : ""}`;
+      return `${CATEGORY_LABELS[k] ?? k} ${har.toFixed(0)}/${mål}${Math.abs(har - mål) > kompTol + 1e-9 ? " ✗" : ""}`;
     }).join(" · ");
-    out.push(`  ${ok(t.compositionViol.length === 0)} Komposition (§6, gated ±${TIER_COMPOSITION_TOLERANCE_PP[t.tier]} pp): ${komp}`);
-    out.push(`  --  Komposition mod §6's STRENGE ±${COMPOSITION_TOLERANCE_PP} pp (rapport, §10 modsigelse 2): ${t.compositionStrictViol.length} afvigelse(r)`);
-    for (const v of t.compositionStrictViol) out.push(`       ~ ${v}`);
+    out.push(`  ${ok(t.compositionViol.length === 0)} Komposition (§6, gated ±${t.strictComposition ? kompTol.toFixed(1) : kompTol} pp): ${komp}`);
+    if (!t.strictComposition) out.push(`  --  Komposition mod §6's STRENGE ±${COMPOSITION_TOLERANCE_PP} pp (rapport, §10 modsigelse 2): ${t.compositionStrictViol.length} afvigelse(r)`);
+    if (!t.strictComposition) for (const v of t.compositionStrictViol) out.push(`       ~ ${v}`);
 
     const u = t.uniform?.pct ?? {};
     const uniLinje = TIER_UNIFORM_TARGET_CATEGORIES.map((k) => {

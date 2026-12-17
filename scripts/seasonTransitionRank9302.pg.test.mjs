@@ -571,7 +571,7 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       abilities jsonb, PRIMARY KEY(rider_id, snapshot_date, source));
     CREATE TABLE sale_escrows (id uuid, status text);
     CREATE TABLE pending_race_results (id uuid, race_id uuid, status text);
-    CREATE TABLE pending_rider_releases (id uuid, status text);
+    CREATE TABLE pending_rider_releases (id uuid, rider_id uuid, team_id uuid, race_id uuid, fee bigint, ordered_by uuid, status text);
     CREATE TABLE auctions (id uuid, status text);
     CREATE TABLE training_rider_ticks (season_id uuid, rider_id uuid, tick_date date);
     CREATE TABLE rider_condition (rider_id uuid PRIMARY KEY, updated_at timestamptz,
