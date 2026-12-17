@@ -26,9 +26,12 @@ export interface ColumnPanelProps {
   arrows: boolean;
   /** Telefonen: så mange synlige kolonner står ved siden af navnet. */
   phoneCount?: number | null;
-  onToggle: (key: string) => void;
+  /** Svarer true, når valget er gemt på kontoen. Først da siger arket det til skærmlæsere. */
+  onToggle: (key: string) => Promise<boolean>;
   onToggleGroup: (group: string, keys: string[], hide: boolean) => void;
-  onOrder: (key: string, next: readonly string[]) => void;
+  onOrder: (key: string, next: readonly string[]) => Promise<boolean>;
+  /** Arket er åbent (true) eller lukket igen (false). */
+  onOpen?: (open: boolean) => void;
 }
 
 const ICON_BUTTON =
@@ -61,6 +64,7 @@ export function ColumnPanel({
   onToggle,
   onToggleGroup,
   onOrder,
+  onOpen,
 }: ColumnPanelProps) {
   const { t } = useTranslation("common");
   const [message, setMessage] = useState("");
@@ -70,6 +74,19 @@ export function ColumnPanel({
   useEffect(() => {
     scrollerRef.current = scrollParent(listRef.current);
   }, []);
+  useEffect(() => {
+    onOpen?.(true);
+    return () => onOpen?.(false);
+  }, [onOpen]);
+  // Kun det seneste valg meldes; et ældre svar, der kommer sent, siger intet.
+  const latest = useRef(0);
+  const announce = (saved: Promise<boolean>, text: string) => {
+    const mine = (latest.current += 1);
+    setMessage("");
+    void saved.then((ok) => {
+      if (ok && latest.current === mine) setMessage(text);
+    });
+  };
 
   const movable = columns.filter((c) => !c.fixed);
   const order = useMemo(() => movable.map((c) => c.key), [movable.map((c) => c.key).join(",")]);
@@ -98,10 +115,9 @@ export function ColumnPanel({
   const commit = (key: string, next: readonly string[], from: string | null) => {
     if (next.every((k, i) => k === order[i])) return;
     if (from) refocus.current = [from, "up", "down"].map((name) => ({ key, name }));
-    onOrder(key, next);
     const column = movable.find((c) => c.key === key)?.label ?? key;
     const places = next.filter((k) => seen.includes(k));
-    setMessage(t("table.columns.moved", { column, position: places.indexOf(key) + 1, total: places.length }));
+    announce(onOrder(key, next), t("table.columns.moved", { column, position: places.indexOf(key) + 1, total: places.length }));
   };
   const step = (key: string, by: -1 | 1, from: string) => commit(key, moveStep(order, key, by, hidden), from);
 
@@ -113,8 +129,7 @@ export function ColumnPanel({
       ...[...list.slice(at + 1), ...list.slice(0, at).reverse()].map((key) => ({ key, name: act })),
       { key: column.key, name: hide ? "show" : "hide" },
     ];
-    onToggle(column.key);
-    setMessage(t(hide ? "table.columns.nowHidden" : "table.columns.nowShown", { column: column.label }));
+    announce(onToggle(column.key), t(hide ? "table.columns.nowHidden" : "table.columns.nowShown", { column: column.label }));
   };
 
   const drag = useReorderDrag({
@@ -235,16 +250,39 @@ export function ColumnPanel({
   );
 }
 
+export interface ColumnSaveProblemProps {
+  problem: "failed" | "too_long" | null;
+  onRetry: () => void;
+  className?: string;
+}
+
+/** Valget blev ikke gemt: sig det kort, og lad spilleren prøve igen. */
+export function ColumnSaveProblem({ problem, onRetry, className = "" }: ColumnSaveProblemProps) {
+  const { t } = useTranslation("common");
+  if (!problem) return null;
+  return (
+    <div role="alert" data-testid="columns-not-saved" className={`flex flex-wrap items-center gap-x-3 text-sm text-cz-danger ${className}`}>
+      <span className="py-2">{t(problem === "too_long" ? "table.columns.notSavedFull" : "table.columns.notSaved")}</span>
+      {problem === "failed" && (
+        <button type="button" className={`${TEXT_BUTTON} px-0! text-cz-1! underline underline-offset-2`} onClick={onRetry}>
+          {t("table.columns.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Arkets faste bund: altid synlig, uanset hvor lang listen er. */
-export function ColumnPanelReset({ canReset, onReset }: { canReset: boolean; onReset: () => void }) {
+export function ColumnPanelReset({ canReset, onReset, problem, onRetry }: { canReset: boolean; onReset: () => Promise<boolean> } & ColumnSaveProblemProps) {
   const { t } = useTranslation("common");
   const [done, setDone] = useState(false);
   return (
-    <div className="flex w-full items-center">
+    <div className="flex w-full flex-col items-start">
+      <ColumnSaveProblem problem={problem} onRetry={onRetry} />
       <button type="button" data-testid="columns-reset" className={`${TEXT_BUTTON} px-0!`} disabled={!canReset}
         onClick={() => {
-          onReset();
-          setDone(true);
+          setDone(false);
+          void onReset().then(setDone);
         }}>
         <UndoIcon size={16} aria-hidden="true" />
         {t("table.columns.reset")}

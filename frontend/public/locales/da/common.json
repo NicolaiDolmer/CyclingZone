@@ -208,13 +208,21 @@
       "nowHidden": "{column} er skjult",
       "nowShown": "{column} vises",
       "hintDrag": "Træk en kolonne for at flytte den, eller brug piletasterne.",
-      "hintPhone": "De første {shown} kolonner står ved siden af navnet. Rækkefølgen er den samme på din computer.",
+      "hintPhone": "De første {shown} kolonner står ved siden af navnet. Det, du vælger her, ændrer kun tabellen på telefonen.",
       "move": "Flyt {column}",
       "moveUp": "Flyt {column} op",
       "moveDown": "Flyt {column} ned",
       "moved": "{column} er nu nummer {position} af {total}",
       "moveKeys": "Shift og venstre eller højre piletast flytter kolonnen",
-      "resetDone": "Kolonnerne er tilbage til standard"
+      "resetDone": "Kolonnerne er tilbage til standard",
+      "notSaved": "Dit kolonnevalg blev ikke gemt.",
+      "notSavedFull": "Der er ikke plads til at gemme flere kolonnevalg. Sæt tilbage til standard, og prøv igen.",
+      "retry": "Prøv igen"
+    },
+    "view": {
+      "label": "Tabellens kolonner",
+      "overview": "Overblik",
+      "abilities": "Evner"
     }
   },
   "expectedDivision": {

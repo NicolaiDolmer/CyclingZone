@@ -8,10 +8,12 @@ import type { ChoiceColumn } from "../../../lib/tableColumnChoice.ts";
 /**
  * Den låste rækkefølge. Flaget hører til navnet og står lige foran det. `type` er den
  * naturlige rolle. Ranglister har placeringen i sin egen smalle kolonne allerførst
- * (`rank`) og ændringen lige efter navnet (`rank_change`).
+ * (`rank`) og ændringen lige efter navnet (`rank_change`). Ønskestjernen og Sammenlign er
+ * smalle ikonkolonner lige efter navnet, og Hold står efter Alder, så de kan ses uden rul.
  */
 export const STANDARD_COLUMN_ORDER = [
-  "rank", "nation", "name", "rank_change", "rating", "best_role", "potential", "type", "age", "value", "salary",
+  "rank", "nation", "name", "watch", "compare", "rank_change", "rating", "best_role", "potential", "type", "age", "team",
+  "value", "salary",
   "contract", "form", "fatigue", "status", "abilities",
 ] as const;
 
@@ -19,8 +21,12 @@ export type StandardSlot = (typeof STANDARD_COLUMN_ORDER)[number];
 
 /** Så mange kolonner viser telefonen ved siden af navnet (D-047). */
 export const PHONE_COLUMNS = 3;
-/** Rammens bredde, hvor tabellen skifter til telefonformen (samme grænse som Tailwinds `sm`). */
-export const PHONE_FRAME_MAX = 640;
+/**
+ * Så meget plads skal rammen have til computerens form: flag, navn, Rating og rollen ved
+ * siden af (målt 17/12 på alle fem sprog). Resten rulles frem bag det faste navn. Smallere
+ * rammer og telefoner (op til 640 px skærm, D-047) får telefonens form.
+ */
+export const TABLE_FRAME_MIN = 480;
 /** Rækkens højde: 33 px med mus; 45 px med finger (en knap på 44 px + stregen), så knapper ikke overlapper naborækker. */
 export const ROW_PX = 33;
 export const TOUCH_ROW_PX = 45;
@@ -38,7 +44,7 @@ export interface StandardColumnShape {
 }
 
 const rank = (slot: StandardSlot | undefined): number =>
-  // En kolonne uden for standarden (Hold, Omdømme, Sammenlign) står efter Status og før Evner.
+  // En kolonne uden for standarden (fx Omdømme) står efter Status og før Evner.
   slot ? STANDARD_COLUMN_ORDER.indexOf(slot) : STANDARD_COLUMN_ORDER.indexOf("abilities") - 0.5;
 
 /** Sidens kolonner i standardrækkefølgen. Samme slot (evnerne) beholder sidens orden. */
@@ -69,11 +75,11 @@ export function pinnedColumns(columns: readonly StandardColumnShape[]): { start:
 }
 
 /**
- * Telefonens rækkefølge. Har spilleren selv flyttet noget, er den den samme som på
- * computeren. Ellers står sidens telefonvalg først (fx Rating, Potentiale, Alder).
+ * Telefonens standardrækkefølge: sidens telefonvalg først (fx Rating, Potentiale, Alder),
+ * resten som på computeren. Spillerens eget flyt på telefonen lægges oven på denne.
  */
-export function phoneOrder(order: readonly string[], reordered: boolean, phoneDefaults: readonly string[] | null | undefined): string[] {
-  if (reordered || !phoneDefaults?.length) return [...order];
+export function phoneOrder(order: readonly string[], phoneDefaults: readonly string[] | null | undefined): string[] {
+  if (!phoneDefaults?.length) return [...order];
   const first = phoneDefaults.filter((key) => order.includes(key));
   return [...first, ...order.filter((key) => !first.includes(key))];
 }

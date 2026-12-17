@@ -15,7 +15,6 @@ interface CellOptions {
   pin: Pin;
   slot?: string;
   numeric?: boolean;
-  compact?: boolean;
   tight?: boolean | "matrix";
   /** Telefonen med lange overskrifter: lidt mindre luft, så tre kolonner kan være der. */
   dense?: boolean;
@@ -27,14 +26,17 @@ const align = ({ numeric, tight }: CellOptions) => (tight === "matrix" ? "text-c
 
 // Telefonens tabel går helt ud til skærmens kanter, så første og sidste kolonne får
 // sidens egen luft (16 px).
-function gutter({ form, pin, slot, compact, tight, dense }: CellOptions): string {
+function gutter({ form, pin, slot, tight, dense }: CellOptions): string {
   if (slot === "rank") return form === "table" ? "w-px pl-4 pr-1.5" : "w-px pl-4 pr-1";
   if (pin === "lead") return form === "table" ? "pl-4 pr-0" : "w-px pl-2 first:pl-4 pr-0";
   if (form === "phone") return pin === "name" ? (dense ? "w-full px-1.5 first:pl-4" : "w-full px-2 first:pl-4") : dense ? "px-1 last:pr-3" : "px-1.5 last:pr-4";
-  if (pin === "name") return form === "full" ? "px-2 first:pl-4" : "pl-2.5 pr-4 first:pl-4";
+  if (pin === "name") return form === "full" ? "px-2 first:pl-4" : "pl-2.5 pr-3 first:pl-4";
+  // Ønskestjernen og Sammenlign er én knap: kolonnen er ikke bredere end den.
+  if (slot === "watch" || slot === "compare") return "w-px px-1 pointer-coarse:px-1.5";
   if (tight === "matrix") return "w-px px-0.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
-  return compact ? "px-2" : "px-4";
+  // 8 px på hver side (ejer 17/12): så kan stjerne, Sammenlign, Hold og Status ses ved 1440 px.
+  return "px-2";
 }
 
 // Fast i siden kun på computer: telefonens Fuld tabel er to lag, ikke CSS sticky (D-047).
@@ -60,7 +62,8 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
     gutter(o),
     align(o),
     // Fuld tabel er to lag: to linjer tekst skal kunne være inden for samme faste højde.
-    o.form === "full" ? "h-[45px] py-1 align-middle leading-tight" : "py-2 align-bottom",
+    // Sorteringspilen står i luften under ordet, så den ikke fylder i bredden; derfor pb-2.5.
+    o.form === "full" ? "h-[45px] py-1 align-middle leading-tight" : "pt-2 pb-2.5 align-bottom",
     sticky && `sticky top-0 ${o.form === "table" && o.pin ? "z-table-corner" : "z-table-head"}`,
     pinned(o).replace("sticky ", ""),
     o.movable && "cursor-grab select-none",
@@ -73,9 +76,9 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
  * ROL"). Inde i et ord kun, når ét ord alene er længere end loftet; er der ikke plads på
  * telefonen, vises én kolonne færre.
  */
-export const HEAD_TEXT = "inline-block max-w-[16ch] text-balance wrap-break-word whitespace-normal align-bottom";
+export const HEAD_TEXT = "relative inline-block max-w-[16ch] text-balance wrap-break-word whitespace-normal align-bottom";
 
-/** Et kort ord og dets sorteringspil står altid på samme linje. */
+/** Et kort ord brydes aldrig. */
 export const headWrap = (header: string): string =>
   header.length <= 12 && !/\s/.test(header) ? "whitespace-nowrap!" : "";
 

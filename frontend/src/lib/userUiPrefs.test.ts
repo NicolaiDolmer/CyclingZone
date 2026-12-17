@@ -197,6 +197,106 @@ test("#9466: hver tabels skjulte kolonner og rækkefølge læses; for lang tekst
   assert.deepEqual(parseUiPrefs({ table_column_order_team: "x".repeat(1001) }), {});
 });
 
+// ── Regel 4 (#9329): ændringer flettes ind i kontoens egen tekst ────────────
+
+const HIDDEN = "table_hidden_columns_team" as const;
+const add = (key: string) => (text: string | undefined) => [text, key].filter(Boolean).join(",");
+const server = (text?: string) => ({ ok: true, available: true, prefs: text === undefined ? {} : { [HIDDEN]: text } });
+
+/** En server, hvor prøven selv bestemmer, hvornår hentning og skrivning lykkes. */
+function accountBackend(stored: string | undefined, storage = memoryStorage()) {
+  const account = { text: stored, userId: "user-a" as string | null, getFails: 0, putFails: 0, gets: 0, puts: [] as string[] };
+  const backend: UiPrefsBackend = {
+    storage,
+    getUserId: async () => account.userId,
+    fetchPrefs: async () => {
+      account.gets += 1;
+      if (account.getFails > 0) { account.getFails -= 1; return null; }
+      return server(account.text);
+    },
+    putPref: async (_key, value) => {
+      if (account.putFails > 0) { account.putFails -= 1; return "failed"; }
+      account.text = String(value);
+      account.puts.push(String(value));
+      return "saved";
+    },
+  };
+  return { account, store: createUiPrefsStore(backend, [0, 0]) };
+}
+
+test("#9329: første klik på en ny enhed venter på kontoens valg og overskriver det ikke", async () => {
+  const { account, store } = accountBackend("salary,age");
+  account.getFails = 1;
+  await store.ensureLoaded(); // hentningen fejler, og enheden har ingen kopi
+  const saved = store.update(HIDDEN, add("value"));
+  assert.equal(store.getState().prefs[HIDDEN], "value", "skærmen følger klikket med det samme");
+  assert.equal(await saved, "saved");
+  assert.deepEqual(account.puts, ["salary,age,value"]);
+  assert.equal(store.getState().prefs[HIDDEN], "salary,age,value");
+});
+
+test("#9329: kan kontoen slet ikke læses, skrives der intet; næste forsøg får begge ændringer med", async () => {
+  const { account, store } = accountBackend("salary");
+  account.getFails = 99;
+  assert.equal(await store.update(HIDDEN, add("age")), "failed");
+  assert.deepEqual(account.puts, []);
+  assert.equal(store.getState().saveState[HIDDEN], "failed");
+  account.getFails = 0;
+  assert.equal(await store.update(HIDDEN, add("value")), "saved");
+  assert.deepEqual(account.puts.at(-1), "salary,age,value");
+});
+
+test("#9329: en mislykket skrivning prøves igen, og «Prøv igen» gemmer det, der mangler", async () => {
+  const { account, store } = accountBackend("");
+  account.putFails = 2;
+  assert.equal(await store.update(HIDDEN, add("age")), "saved");
+  account.putFails = 3;
+  assert.equal(await store.update(HIDDEN, add("value")), "failed");
+  assert.equal(account.text, "age");
+  assert.equal(store.getState().prefs[HIDDEN], "age,value", "valget bliver stående på skærmen");
+  await store.retry();
+  assert.equal(account.text, "age,value");
+  assert.equal(store.getState().saveState[HIDDEN], "saved");
+});
+
+test("#9329: en for lang tekst siges højt og rører ikke det gemte", async () => {
+  const { account, store } = accountBackend("age");
+  await store.ensureLoaded();
+  assert.equal(await store.update(HIDDEN, add("x".repeat(1000))), "too_long");
+  assert.equal(store.getState().saveState[HIDDEN], "too_long");
+  assert.equal(store.getState().prefs[HIDDEN], "age");
+  assert.deepEqual(account.puts, []);
+  // Passer den på enheden, men ikke sammen med kontoens, består kontoens.
+  const other = accountBackend("y".repeat(990));
+  assert.equal(await other.store.update(HIDDEN, add("x".repeat(60))), "too_long");
+  assert.equal(other.account.text, "y".repeat(990));
+});
+
+test("#9329: hurtige klik gemmes i rækkefølge og ender med dem alle", async () => {
+  const { account, store } = accountBackend("salary");
+  const all = await Promise.all([store.update(HIDDEN, add("age")), store.update(HIDDEN, add("value")), store.update(HIDDEN, add("type"))]);
+  assert.deepEqual(all, ["saved", "saved", "saved"]);
+  assert.equal(account.text, "salary,age,value,type");
+});
+
+test("#9329: skifter brugeren, skrives den forriges valg aldrig til den nye", async () => {
+  const { account, store } = accountBackend("salary");
+  await store.ensureLoaded();
+  account.userId = "user-b";
+  account.text = "type";
+  await store.update(HIDDEN, add("age"));
+  assert.equal(account.text, "type");
+  assert.equal(store.getState().prefs[HIDDEN], "type");
+});
+
+test("#9329: en andens kopi på enheden kommer ikke med, men brugerens eget klik gør", async () => {
+  const storage = memoryStorage();
+  writeLocalUiPrefs({ userId: "user-x", prefs: { [HIDDEN]: "gammel" } }, storage);
+  const { account, store } = accountBackend(undefined, storage);
+  assert.equal(await store.update(HIDDEN, add("age")), "saved");
+  assert.equal(account.text, "age");
+});
+
 test("#9466: klienten og serveren har samme nøgler, typer og loft", async () => {
   const [{ UI_PREF_SCHEMA, UI_PREF_STRING_MAX }, server] = await Promise.all([
     import("./userUiPrefs.ts"),

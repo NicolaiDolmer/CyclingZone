@@ -28,13 +28,13 @@ const col = (key: string, slot?: StandardColumnShape["slot"], extra = {}): Stand
 test("ejerens låste rækkefølge (17/12)", () => {
   assert.deepEqual(
     [...STANDARD_COLUMN_ORDER],
-    ["rank", "nation", "name", "rank_change", "rating", "best_role", "potential", "type", "age", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
+    ["rank", "nation", "name", "watch", "compare", "rank_change", "rating", "best_role", "potential", "type", "age", "team", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
   );
 });
 
 test("en side kan udelade kolonner, men ikke bytte om på standarden", () => {
-  const page = [col("sprint", "abilities"), col("climb", "abilities"), col("age", "age"), col("team"), col("status", "status"), col("name", "name"), col("rating", "rating")];
-  assert.deepEqual(inStandardOrder(page).map((c) => c.key), ["name", "rating", "age", "status", "team", "sprint", "climb"]);
+  const page = [col("sprint", "abilities"), col("climb", "abilities"), col("age", "age"), col("fame"), col("status", "status"), col("name", "name"), col("rating", "rating")];
+  assert.deepEqual(inStandardOrder(page).map((c) => c.key), ["name", "rating", "age", "status", "fame", "sprint", "climb"]);
 });
 
 test("flag og navn er fastgjort sammen; rækkehandlingen til sidst", () => {
@@ -54,10 +54,22 @@ test("ranglister: placeringen står fast allerførst, ændringen kan flyttes", (
   assert.deepEqual(choiceColumns(page).filter((c) => c.locked).map((c) => c.key), ["team"]);
 });
 
-test("telefonen: sidens tre kolonner, til spilleren selv flytter noget", () => {
+test("ønskestjerne og Sammenlign står lige efter navnet, Hold efter Alder", () => {
+  const page = [col("team", "team"), col("value", "value"), col("compare", "compare"), col("star", "watch"), col("age", "age"), col("rating", "rating"), col("name", "name")];
+  assert.deepEqual(inStandardOrder(page).map((c) => c.key), ["name", "star", "compare", "rating", "age", "team", "value"]);
+});
+
+test("telefonens standard: sidens tre kolonner først, resten som på computeren", () => {
   const order = ["rating", "potential", "type", "age", "value"];
-  assert.deepEqual(phoneKeys(phoneOrder(order, false, ["rating", "potential", "age"]), new Set()), ["rating", "potential", "age"]);
-  assert.deepEqual(phoneKeys(phoneOrder(["value", ...order.slice(0, 4)], true, ["rating"]), new Set(["rating"])), ["value", "potential", "type"]);
+  assert.deepEqual(phoneOrder(order, ["rating", "potential", "age"]), ["rating", "potential", "age", "type", "value"]);
+  assert.deepEqual(phoneOrder(order, ["findes_ikke"]), order);
+  assert.deepEqual(phoneOrder(order, null), order);
+  assert.deepEqual(phoneKeys(phoneOrder(order, ["rating", "potential", "age"]), new Set(["rating"])), ["potential", "age", "type"]);
+});
+
+test("navnet forkortes aldrig: ingen linjeloft og ingen ellipse i navnefeltet", () => {
+  const source = read("./StandardDataTable.tsx");
+  assert.doesNotMatch(source.replace(/^\s*\/\/.*$/gm, ""), /line-clamp|truncate|text-ellipsis/);
 });
 
 test("fejl i et kolonnesæt fanges under udvikling", () => {

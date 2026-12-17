@@ -107,14 +107,16 @@ const ABILITIES = ["climbing", "sprint", "stamina"];
 
 function SquadTable() {
   const [view, setView] = useState("overview");
-  const options = [{ value: "overview", label: "Overview" }, { value: "abilities", label: "Abilities" }];
+  const options = [
+    { value: "overview", label: "Overview", hidden: ABILITIES },
+    { value: "abilities", label: "Abilities", hidden: OVERVIEW },
+  ];
   return (
     <Page>
       <Sorted
         rows={RIDERS}
         start={["rating", "desc"]}
-        titleBar={{ view: { label: "View", value: view, onChange: setView, options } }}
-        viewHidden={view === "overview" ? ABILITIES : OVERVIEW}
+        views={{ label: "View", value: view, onChange: setView, options }}
         columns={[
           nation, riderName, rating,
           number("value", "Value", { slot: "value" }),

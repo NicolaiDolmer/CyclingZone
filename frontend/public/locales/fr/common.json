@@ -208,13 +208,21 @@
       "nowHidden": "La colonne {column} est masquée",
       "nowShown": "La colonne {column} est affichée",
       "hintDrag": "Fais glisser une colonne pour la déplacer, ou utilise les touches fléchées.",
-      "hintPhone": "Les {shown} premières colonnes sont affichées à côté du nom. L'ordre est le même sur ton ordinateur.",
+      "hintPhone": "Les {shown} premières colonnes sont affichées à côté du nom. Ton choix ici ne change que le tableau sur ton téléphone.",
       "move": "Déplacer {column}",
       "moveUp": "Monter {column}",
       "moveDown": "Descendre {column}",
       "moved": "{column} est maintenant numéro {position} sur {total}",
       "moveKeys": "Maj avec la flèche gauche ou droite déplace la colonne",
-      "resetDone": "Les colonnes sont revenues à l'ordre standard"
+      "resetDone": "Les colonnes sont revenues à l'ordre standard",
+      "notSaved": "Ton choix de colonnes n'a pas été enregistré.",
+      "notSavedFull": "Il n'y a plus de place pour enregistrer d'autres colonnes. Reviens à l'affichage standard et réessaie.",
+      "retry": "Réessayer"
+    },
+    "view": {
+      "label": "Colonnes du tableau",
+      "overview": "Aperçu",
+      "abilities": "Aptitudes"
     }
   },
   "expectedDivision": {

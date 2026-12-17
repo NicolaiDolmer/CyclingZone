@@ -7,7 +7,7 @@
 // spillerens eget valg (kontoen) og kolonnevælgeren følger med.
 //
 // Tre former efter RAMMENS bredde, ikke skærmens:
-//   table  over 640 px: 33 px rækker, flag + navn fast til venstre, overskrift og
+//   table  fra 480 px ramme på skærme over 640 px: 33 px rækker, flag + navn fast til venstre, overskrift og
 //          scrollbar altid på skærmen (TableFrame)
 //   phone  flag + navn + tre kolonner, ingen vandret rul (D-047)
 //   full   telefonens «Fuld tabel»: navnet og tallene i hver sit lag (D-047)
@@ -32,12 +32,12 @@ import { SORT_BUTTON, SortIndicator, ariaSortFor } from "../SortableTh.jsx";
 import { TableRowContext } from "../tableRowContext.js";
 import TableTitleBar from "../TableTitleBar.tsx";
 import { tableControlPayload, type TitleBarColumns } from "../tableTitleBar.ts";
-import { ColumnPanel, ColumnPanelReset, type PanelColumn } from "./ColumnPanel.tsx";
+import { ColumnPanel, ColumnPanelReset, ColumnSaveProblem, type PanelColumn } from "./ColumnPanel.tsx";
 import { TableFrame, useFrameMode } from "./TableFrame.tsx";
 import {
   PHONE_COLUMNS,
-  PHONE_FRAME_MAX,
   ROW_PX,
+  TABLE_FRAME_MIN,
   PHONE_ROW_PX,
   TOUCH_ROW_PX,
   VIRTUAL_ROWS_OVER,
@@ -71,6 +71,8 @@ export interface StandardColumn {
   /** Kolonnens navn som tekst: i kolonnevælgeren og for skærmlæsere. */
   sheetLabel: string;
   header?: ReactNode;
+  /** Overskriften ved siden af navnet på telefonen, hvor der er plads til hele ordet. */
+  phoneHeader?: string;
   render?: (row: Row, index: number, ctx: { form: TableForm }) => ReactNode;
   sortKey?: string;
   numeric?: boolean;
@@ -109,11 +111,21 @@ export interface StandardDataTableProps {
   columnGroups?: { key: string; label: string }[];
   /** Telefonens tre kolonner, indtil spilleren selv flytter noget. */
   phoneDefaults?: string[] | null;
-  /** Kolonner, som sidens visning ikke bruger lige nu (spillerens valg røres ikke). */
-  viewHidden?: Iterable<string> | null;
+  /**
+   * Telefonens visninger (Overblik | Evner) som kantet skifter i titellinjen. `hidden` er de
+   * kolonner, visningen ikke bruger; spillerens valg røres ikke. Computeren viser alt.
+   */
+  views?: TableViews | null;
   /** Et ældre valg på enheden, der bruges, til kontoen har et. */
   legacyColumns?: LegacyColumns | null;
   onVisibleColumns?: ((info: { viewport: string; keys: string[] }) => void) | null;
+}
+
+export interface TableViews {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string; hidden?: Iterable<string> }[];
 }
 
 type Part = "all" | "names" | "data";
@@ -126,30 +138,39 @@ const FOCUSABLE = "a[href], button:not([disabled]), [tabindex]:not([tabindex='-1
 const FOCUS_RING =
   "[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1";
 
-// Navnets loft. Computer: 20rem, længere navne får ellipse. Telefonens Fuld tabel: højst
-// 45 % af rammen og to linjer, så tallene altid har plads ved siden af.
+// Navnet forkortes aldrig (ejer 17/12). Computer: hele navnet på én linje, og kolonnen
+// retter sig efter det. Telefonen: det brydes mellem ord. Fuld tabel er to lag med samme
+// faste rækkehøjde, så dér er der plads til to linjer; er et navn længere, bliver kolonnen
+// bredere (useNameRoom).
 const NAME_BOX: Record<TableForm, string> = {
-  table: "max-w-[20rem]",
+  table: "",
   phone: "min-w-24 leading-tight",
-  full: "line-clamp-2 w-max max-w-[min(45cqi,12rem)] min-w-24 whitespace-normal leading-tight",
+  full: "w-max min-w-24 whitespace-normal leading-tight",
 };
+/** Fuld tabel: navnets bredde, fra den smalleste. Den første, hvor alle navne kan være der, bruges. */
+const NAME_ROOM = ["min(45cqi,12rem)", "60cqi", "75cqi"] as const;
+/** To linjer navn i Fuld tabel (2 × 17,5 px). */
+const TWO_LINES_PX = 36;
 
 // Telefon (ejer 17/12): tabellen går helt ud til skærmens kanter, uden ramme i siderne og
 // uden runde hjørner. Luften er sidens egen (Layouts px-4); en side med en anden luft om
 // tabellen sætter `--page-gutter`.
 const BLEED = "max-sm:mx-[calc(-1*var(--page-gutter,1rem))] max-sm:w-[calc(100%+2*var(--page-gutter,1rem))]";
 
-/** Rammens form, målt på rammen selv. Skærmen er kun gættet, til den første måling er klar. */
-function useNarrowFrame(ref: RefObject<HTMLElement | null>): boolean {
+/**
+ * Rammens plads, målt på rammen selv, og formen, der følger af den: er der plads til
+ * computerens form, bruges den, også på en tablet. Bredden er med, så alt, der er målt i en
+ * bredde, måles igen i en anden (en drejet telefon, et foldet panel).
+ */
+function useFrame(ref: RefObject<HTMLElement | null>): { narrow: boolean; width: number } {
   const phoneScreen = useIsMobileViewport();
-  const [narrow, setNarrow] = useState<boolean | null>(null);
+  const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
     const measure = () => {
-      const width = el.clientWidth;
       // 0 px = skjult (en lukket fane); behold formen.
-      if (width > 0) setNarrow(width <= PHONE_FRAME_MAX);
+      if (el.clientWidth > 0) setWidth(el.clientWidth);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -157,7 +178,7 @@ function useNarrowFrame(ref: RefObject<HTMLElement | null>): boolean {
     observer.observe(el);
     return () => observer.disconnect();
   }, [ref]);
-  return narrow ?? phoneScreen;
+  return { narrow: phoneScreen || (width > 0 && width < TABLE_FRAME_MIN), width };
 }
 
 /** Skriften kan ændre bredderne, når den er hentet. */
@@ -199,11 +220,16 @@ function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, r
   return PHONE_STEPS[step];
 }
 
-/** Ny rækkefølge for de viste nøgler, flettet ind i hele rækkefølgen. */
-function mergeShown(all: readonly string[], shown: readonly string[]): string[] {
-  const moving = new Set(shown);
-  const queue = [...shown];
-  return all.map((key) => (moving.has(key) ? (queue.shift() as string) : key));
+/** Fuld tabel: den smalleste bredde, hvor intet navn fylder mere end to linjer eller stikker ud. */
+function useNameRoom(layerRef: RefObject<HTMLElement | null>, active: boolean, resetKey: string): string {
+  const [room, setRoom] = useState({ resetKey, step: 0 });
+  const step = room.resetKey === resetKey ? room.step : 0;
+  useLayoutEffect(() => {
+    if (!active || step >= NAME_ROOM.length - 1) return;
+    const names = Array.from(layerRef.current?.querySelectorAll<HTMLElement>("[data-name-stack]") ?? []);
+    if (names.some((name) => name.offsetHeight > TWO_LINES_PX || name.scrollWidth > name.clientWidth + 1)) setRoom({ resetKey, step: step + 1 });
+  });
+  return NAME_ROOM[step];
 }
 
 export function StandardDataTable({
@@ -223,13 +249,13 @@ export function StandardDataTable({
   titleBar = null,
   columnGroups = [],
   phoneDefaults = null,
-  viewHidden = null,
+  views = null,
   legacyColumns = null,
   onVisibleColumns = null,
 }: StandardDataTableProps) {
   const { t, i18n } = useTranslation("common");
   const outerRef = useRef<HTMLDivElement | null>(null);
-  const narrow = useNarrowFrame(outerRef);
+  const { narrow, width: frameWidth } = useFrame(outerRef);
   const touch = useMediaQuery("(pointer: coarse)");
   const [fullTable, setFullTable] = useState(false);
   const form: TableForm = !narrow ? "table" : fullTable ? "full" : "phone";
@@ -243,11 +269,17 @@ export function StandardDataTable({
   }
 
   // ── Spillerens valg ───────────────────────────────────────────────────────
-  const defaultOrder = useMemo(() => columns.filter((c) => !isFixed(c)).map((c) => c.key), [signature]);
-  const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, legacyColumns);
-  const order = narrow ? phoneOrder(choice.order, choice.reordered, phoneDefaults) : choice.order;
+  // Computeren og telefonen har hver sin standard og hvert sit valg på kontoen (ejer 17/12).
+  const phoneFirst = phoneDefaults?.join(",") ?? "";
+  const defaultOrder = useMemo(() => {
+    const standard = columns.filter((c) => !isFixed(c)).map((c) => c.key);
+    return narrow ? phoneOrder(standard, phoneFirst.split(",")) : standard;
+  }, [signature, narrow, phoneFirst]);
+  const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, { phone: narrow, legacy: legacyColumns });
+  const { order } = choice;
   const orderKey = order.join(",");
-  const outOfView = new Set(viewHidden ?? []);
+  const view = narrow ? views?.options.find((option) => option.value === views.value) : null;
+  const outOfView = new Set(view?.hidden ?? []);
   if (form === "phone") for (const c of columns) if (c.phoneColumn === false) outOfView.add(c.key);
   const hiddenKey = columns
     .filter((c) => choice.hidden.has(c.key) || outOfView.has(c.key))
@@ -264,10 +296,9 @@ export function StandardDataTable({
     logged.current.add(id);
     logEvent("table_control_used", tableControlPayload(tableId, control, item));
   };
-  const saveOrder = (key: string, next: readonly string[]): boolean => {
-    if (!choice.setOrder(next, order)) return false;
+  const saveOrder = (key: string, next: readonly string[]): Promise<boolean> => {
     track("column-move", key);
-    return true;
+    return choice.move(key, next);
   };
 
   // ── TanStack ──────────────────────────────────────────────────────────────
@@ -306,7 +337,10 @@ export function StandardDataTable({
 
   // ── Form og kolonner ──────────────────────────────────────────────────────
   const phoneFrameRef = useRef<HTMLDivElement | null>(null);
-  const { count: phoneCount, dense } = usePhoneFit(phoneFrameRef, form === "phone", `${orderKey}|${hiddenKey}|${i18n.language}|${hasRows}`);
+  const fonts = useFontsReady();
+  const nameLayerRef = useRef<HTMLDivElement | null>(null);
+  const nameRoom = useNameRoom(nameLayerRef, form === "full", `${frameWidth}|${fonts}|${hasRows}`);
+  const { count: phoneCount, dense } = usePhoneFit(phoneFrameRef, form === "phone", `${orderKey}|${hiddenKey}|${i18n.language}|${hasRows}|${frameWidth}|${fonts}`);
   const onPhone = new Set(phoneKeys(order, hiddenNow, phoneCount));
   const lead = shownCols.filter(isLead);
   const data = shownCols.filter((c) => !lead.includes(c));
@@ -330,16 +364,16 @@ export function StandardDataTable({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const tableRef = useRef<HTMLTableElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const fonts = useFontsReady();
   useColumnWidths(
     tableRef,
     form === "table",
     hasRows,
-    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}`,
+    `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}|${frameWidth}`,
   );
 
   // ── Flyt en kolonne i overskriften ────────────────────────────────────────
   const [message, setMessage] = useState("");
+  const [panelOpen, setPanelOpen] = useState(false);
   const refocus = useRef<string | null>(null);
   useEffect(() => {
     const key = refocus.current;
@@ -350,19 +384,19 @@ export function StandardDataTable({
     th?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [orderKey]);
   const moveInHeader = (key: string, next: readonly string[], keyboard: boolean) => {
+    if (next.every((k, i) => k === order[i])) return;
     refocus.current = keyboard ? key : null;
-    if (!saveOrder(key, next)) {
-      refocus.current = null;
-      return;
-    }
     const seen = next.filter((k) => !hiddenNow.has(k));
-    setMessage(
-      t("table.columns.moved", {
-        column: byKey.get(key)?.sheetLabel ?? key,
-        position: seen.indexOf(key) + 1,
-        total: seen.length,
-      }),
-    );
+    const text = t("table.columns.moved", {
+      column: byKey.get(key)?.sheetLabel ?? key,
+      position: seen.indexOf(key) + 1,
+      total: seen.length,
+    });
+    setMessage("");
+    // Skærmlæseren hører først om flytningen, når den er gemt; ellers melder fejllinjen sig.
+    void saveOrder(key, next).then((ok) => {
+      if (ok) setMessage(text);
+    });
   };
   const drag = useReorderDrag({
     axis: "x",
@@ -381,7 +415,7 @@ export function StandardDataTable({
     c.slot === "name" ? "name" : isLead(c) ? "lead" : c.stickyEnd ? "end" : null;
   // Telefonen: overskriften «Navn» dækker flag og navn og begynder, hvor flaget begynder.
   const overFlag = form === "table" || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
-  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), slot: c.slot, numeric: c.numeric, compact: c.compact, tight: c.tight, dense: form === "phone" && dense });
+  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
 
   const headerRow = (cols: StandardColumn[], fixedHead: boolean) => (
     <tr aria-rowindex={1}>
@@ -389,7 +423,7 @@ export function StandardDataTable({
         const sortable = typeof onSort === "function" && col.sortKey != null;
         const active = sortable && sort === col.sortKey;
         const movable = form === "table" && !isFixed(col);
-        const matrix = col.tight === "matrix";
+        const head = form === "phone" && col.phoneHeader ? col.phoneHeader : col.header;
         return (
           <th
             key={col.key}
@@ -422,15 +456,15 @@ export function StandardDataTable({
                 onClick={() => onSort?.(col.sortKey as string)}
                 aria-description={movable ? `${t("table.sortable")}. ${t("table.columns.moveKeys")}` : t("table.sortable")}
                 aria-keyshortcuts={movable ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
-                className={`${SORT_BUTTON} ${matrix ? "relative" : ""} ${col.slot === "name" ? overFlag : ""} ${movable ? "cursor-[inherit]!" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+                className={`${SORT_BUTTON} ${col.slot === "name" ? overFlag : ""} ${movable ? "cursor-[inherit]!" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
               >
-                <span className={`${HEAD_TEXT} ${headWrap(typeof col.header === "string" ? col.header : col.sheetLabel)}`}>
-                  {col.header}
-                  <SortIndicator active={active} dir={sortDir} below={matrix} />
+                <span className={`${HEAD_TEXT} ${headWrap(typeof head === "string" ? head : col.sheetLabel)}`}>
+                  {head}
+                  <SortIndicator active={active} dir={sortDir} below />
                 </span>
               </button>
             ) : (
-              <span className={`${HEAD_TEXT} ${col.slot === "name" ? overFlag : ""}`}>{col.header}</span>
+              <span className={`${HEAD_TEXT} ${col.slot === "name" ? overFlag : ""}`}>{head}</span>
             )}
           </th>
         );
@@ -466,7 +500,11 @@ export function StandardDataTable({
               style={pinStyle(shape(col))}
             >
               {isName ? (
-                <div className={NAME_BOX[form]} data-name-stack={form === "table" ? undefined : ""}>
+                <div
+                  className={NAME_BOX[form]}
+                  style={form === "full" ? { maxWidth: nameRoom } : undefined}
+                  data-name-stack={form === "table" ? undefined : ""}
+                >
                   {content}
                 </div>
               ) : (
@@ -571,14 +609,14 @@ export function StandardDataTable({
         onToggle={(key) => {
           const show = choice.hidden.has(key);
           logEvent("table_control_used", tableControlPayload(tableId, "column", key, show));
-          choice.setHidden([key], !show);
+          return choice.setHidden([key], !show);
         }}
         onToggleGroup={(group, keys, hide) => {
           logEvent("table_control_used", tableControlPayload(tableId, hide ? "column-group-hide" : "column-group-show", group, !hide));
-          choice.setHidden(keys, hide);
+          void choice.setHidden(keys, hide);
         }}
-        // Arket viser ikke kolonner, som visningen udelader; de beholder deres plads.
-        onOrder={(key, next) => saveOrder(key, next.length === order.length ? next : mergeShown(order, next))}
+        onOrder={saveOrder}
+        onOpen={setPanelOpen}
       />
     ),
     panelFooter: (
@@ -586,13 +624,20 @@ export function StandardDataTable({
         canReset={choice.changed}
         onReset={() => {
           track("columns-reset");
-          choice.reset();
+          return choice.reset();
         }}
+        problem={choice.problem}
+        onRetry={choice.retry}
       />
     ),
     footer: narrow
       ? { label: t("table.fullTable"), checked: fullTable, onToggle: () => setFullTable((on) => !on) }
       : null,
+    view: narrow && views ? { label: views.label, value: views.value, options: views.options, onChange: views.onChange } : null,
+    // Navnet først, så alle viste kolonner i spillerens rækkefølge (uanset visning), med hele ordet.
+    sortable: [...columns.filter(isLead), ...order.map((key) => byKey.get(key)), ...columns.filter((c) => c.stickyEnd)]
+      .filter((c): c is StandardColumn => Boolean(c?.sortKey) && !choice.hidden.has((c as StandardColumn).key))
+      .map((c) => ({ key: c.sortKey as string, label: c.sheetLabel })),
   };
   const bar = !titleBar ? null : typeof titleBar === "function" ? (
     titleBar(columnsControl)
@@ -613,6 +658,11 @@ export function StandardDataTable({
       <div className={`${WRAP} max-sm:rounded-none max-sm:border-x-0 ${form === "table" ? "w-fit min-w-[min(100%,40rem)] max-w-full" : ""}`}>
         {/* Titellinjen må ikke gøre rammen bredere end tabellen (w-0 min-w-full). */}
         {bar && <div className="w-0 min-w-full">{bar}</div>}
+        {!panelOpen && (
+          <div className="w-0 min-w-full">
+            <ColumnSaveProblem problem={choice.problem} onRetry={choice.retry} className="border-b border-cz-border px-4" />
+          </div>
+        )}
         {form === "table" && (
           <div ref={wrapRef} className="relative">
             <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={layoutKey}>
@@ -641,7 +691,7 @@ export function StandardDataTable({
         )}
         {form === "full" && (
           <div className="flex">
-            <div className="flex-none border-r border-cz-border">
+            <div ref={nameLayerRef} className="flex-none border-r border-cz-border">
               <table className="relative border-collapse" data-sortable {...tableProps}>
                 <thead>{headerRow(lead, pageHead)}</thead>
                 {body(lead, "names")}

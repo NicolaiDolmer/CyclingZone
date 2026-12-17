@@ -13,8 +13,13 @@ const OUT = resolve(process.argv[3] ?? resolve(dirname(fileURLToPath(import.meta
 mkdirSync(OUT, { recursive: true });
 
 const BEFORE = { tanstack_table_9074: true };
-const MOVED = { table_column_order_rider_database: "age,rating,potential,type,value,salary" };
-const HIDDEN = { table_hidden_columns_rider_database: "salary,best_role,popularity,team" };
+const both = (kind, value) => ({ [`table_${kind}_rider_database`]: value, [`table_phone_${kind}_rider_database`]: value });
+const MOVED = both("column_order", "age,rating,potential,type,value,salary");
+const HIDDEN = both("hidden_columns", "salary,best_role,popularity,team");
+const abilities = async (page) => {
+  const view = page.getByTestId("table-view");
+  if (await view.count()) await view.getByRole("button", { name: "Evner", exact: true }).click();
+};
 const openSheet = async (page) => {
   await page.getByTestId("table-columns-open").click();
   await page.getByRole("dialog").waitFor();
@@ -41,6 +46,8 @@ const SCENES = [
   { name: "computer-flyttet-kolonne", size: PC, prefs: MOVED, frames: ["th[data-col-key='age']"] },
   { name: "computer-aktivt-filter", size: PC, path: "/riders?min_age=20&min_rating=30", frames: ["[data-testid='table-active-filters']"] },
   { name: "telefon-tabel", size: PHONE, frames: [TABLE] },
+  { name: "telefon-skifter-evner", size: PHONE, act: abilities, frames: ["[data-testid='table-view']", TABLE] },
+  { name: "tablet-820", size: { width: 820, height: 1180 }, frames: [TABLE] },
   { name: "telefon-kolonnevaelger", size: PHONE, act: openSheet, frames: ["[role='dialog']"] },
   { name: "telefon-skjulte-kolonner", size: PHONE, act: sheetEnd, prefs: HIDDEN, frames: ["[role='dialog']"] },
   { name: "telefon-flyttet-kolonne", size: PHONE, prefs: MOVED, frames: ["th[data-col-key='age']"] },

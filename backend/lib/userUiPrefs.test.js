@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { UI_PREF_KEYS, UI_PREF_STRING_MAX, isMissingUiPrefsTable, publicUiPrefs, readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "./userUiPrefs.js";
-import { TABLE_IDS, TABLE_PREF_KEYS, tableHiddenPrefKey, tableOrderPrefKey } from "./tableRegistry.js";
+import { TABLE_IDS, TABLE_PREF_KEYS, tableHiddenPrefKey, tableOrderPrefKey, tablePhoneHiddenPrefKey, tablePhoneOrderPrefKey } from "./tableRegistry.js";
 
 function fakeSupabase({ row = null, readError = null, writeError = null } = {}) {
   const calls = { upserts: [] };
@@ -29,7 +29,11 @@ test("allowlisten har ruten og tabellernes kolonnevalg og intet andet", () => {
 
 test("#9466: skjulte kolonner og rækkefølge kan gemmes for alle tabeller", () => {
   for (const id of TABLE_IDS) {
-    const prefs = { [tableHiddenPrefKey(id)]: "salary,+jersey_days", [tableOrderPrefKey(id)]: "value,rating,age" };
+    const prefs = {
+      [tableHiddenPrefKey(id)]: "salary,+jersey_days", [tableOrderPrefKey(id)]: "value,rating,age",
+      // #9329: telefonens eget valg ved siden af computerens.
+      [tablePhoneHiddenPrefKey(id)]: "age", [tablePhoneOrderPrefKey(id)]: "age,rating",
+    };
     assert.deepEqual(sanitizeUiPrefsPatch({ prefs }), { ok: true, patch: prefs }, id);
     assert.deepEqual(publicUiPrefs(prefs), prefs, id);
     const reset = { [tableHiddenPrefKey(id)]: "", [tableOrderPrefKey(id)]: "" };

@@ -1,6 +1,7 @@
 // #9329/#9466 · Spillerens eget kolonnevalg: hvilke kolonner der vises, og i hvilken
-// rækkefølge. ÉN udgave for alle tabeller; hver tabel har to nøgler på kontoen
-// (lib/tableRegistry.ts), og lageret er det samme som før (lib/userUiPrefs.ts).
+// rækkefølge. ÉN udgave for alle tabeller; hver tabel har to nøgler på kontoen til
+// computeren og to til telefonen (lib/tableRegistry.ts, ejer 17/12), så et flyt på telefonen
+// ikke ændrer computeren. Lageret er det samme som før (lib/userUiPrefs.ts).
 //
 // Formatet (kommasepareret tekst, "" = tabellens standard):
 //   table_hidden_columns_<id>  skjulte kolonner; "+nøgle" = en kolonne, der er
@@ -11,10 +12,18 @@
 // (en sæsonkolonne, en kolonne bag en kontakt):
 //   - en ukendt nøgle springes over, men skrives med tilbage, så valget overlever
 //   - en ny kolonne sættes ind efter sin nærmeste nabo i standardrækkefølgen
-//   - et valg, der ikke kan gemmes (for langt), kasseres aldrig til standarden
+//   - et valg, der ikke kan gemmes (for langt), kasseres aldrig til standarden, og
+//     spilleren får det at vide
+//   - hvert klik gemmes som ÉN ændring oven på kontoens eget valg, aldrig som hele teksten
 import { useCallback, useMemo, useState } from "react";
-import { UI_PREF_STRING_MAX, useUiPref, useUiPrefKnown } from "./userUiPrefs.ts";
-import { tableHiddenPrefKey, tableOrderPrefKey, type TableId } from "./tableRegistry.ts";
+import { retryUiPrefs, updateUiPref, useUiPref, useUiPrefKnown, type UiPrefSaveState } from "./userUiPrefs.ts";
+import {
+  tableHiddenPrefKey,
+  tableOrderPrefKey,
+  tablePhoneHiddenPrefKey,
+  tablePhoneOrderPrefKey,
+  type TableId,
+} from "./tableRegistry.ts";
 
 /** Det, kolonnevalget skal vide om en kolonne. */
 export interface ChoiceColumn {
@@ -132,6 +141,42 @@ export function moveStep(
   return moveBefore(order, key, order[after] ?? null);
 }
 
+/**
+ * `key` på den plads, den har i `shown`, flettet ind i en anden udgave af rækkefølgen: lige
+ * før den samme nabo, ellers lige efter den forrige. Resten af `order` er uændret.
+ */
+export function placeLike(order: readonly string[], key: string, shown: readonly string[]): readonly string[] {
+  const at = shown.indexOf(key);
+  const follower = shown.slice(at + 1).find((k) => order.includes(k));
+  if (at < 0 || !order.includes(key)) return order;
+  if (follower !== undefined) return moveBefore(order, key, follower);
+  const before = shown.slice(0, at).reverse().find((k) => order.includes(k));
+  if (before === undefined) return order;
+  const rest = order.filter((k) => k !== key);
+  return moveBefore(order, key, rest[rest.indexOf(before) + 1] ?? null);
+}
+
+// ── Én ændring ad gangen ─────────────────────────────────────────────────────
+
+/** Skjul eller vis netop de nøgler i den gemte tekst. `start` bruges, når intet er gemt. */
+export const changeHidden =
+  (keys: readonly string[], hide: boolean, columns: readonly ChoiceColumn[], start = "") =>
+  (stored: string | undefined): string => {
+    const text = stored ?? start;
+    const hidden = parseHidden(text, columns);
+    for (const key of keys) {
+      if (hide) hidden.add(key);
+      else hidden.delete(key);
+    }
+    return serializeHidden(hidden, columns, text);
+  };
+
+/** Flyt netop den ene kolonne i den gemte tekst til pladsen i `shown`. */
+export const changeOrder =
+  (key: string, shown: readonly string[], defaultOrder: readonly string[]) =>
+  (stored: string | undefined): string =>
+    serializeOrder(placeLike(parseOrder(stored, defaultOrder), key, shown), defaultOrder, stored);
+
 // ── Valg fra før kontoen ─────────────────────────────────────────────────────
 
 type ReadStorage = Pick<Storage, "getItem"> | null | undefined;
@@ -186,29 +231,30 @@ export interface TableColumnChoice {
   hidden: ReadonlySet<string>;
   /** Alle flytbare kolonner i den viste rækkefølge (også de skjulte). */
   order: readonly string[];
-  /** Spilleren har selv flyttet en kolonne. */
-  reordered: boolean;
   /** Noget afviger fra standarden, så nulstil-knappen har noget at gøre. */
   changed: boolean;
-  setHidden: (keys: readonly string[], hide: boolean) => void;
-  /**
-   * Gemmer en ny rækkefølge. Den viste rækkefølge er `shown` (telefonens standard kan
-   * afvige fra computerens); er der intet ændret i forhold til den, gemmes intet.
-   */
-  setOrder: (next: readonly string[], shown?: readonly string[]) => boolean;
-  reset: () => void;
+  /** Det seneste valg blev ikke gemt: `failed` kan prøves igen, `too_long` er der ikke plads til. */
+  problem: "failed" | "too_long" | null;
+  /** Svarene kommer, når valget er gemt på kontoen (true) eller opgivet (false). */
+  setHidden: (keys: readonly string[], hide: boolean) => Promise<boolean>;
+  /** Flyt `key` til dens plads i `shown` (den rækkefølge, spilleren ser). */
+  move: (key: string, shown: readonly string[]) => Promise<boolean>;
+  reset: () => Promise<boolean>;
+  retry: () => void;
 }
+
+const isSaved = (state: UiPrefSaveState) => state === "saved";
 
 export function useTableColumnChoice(
   id: TableId,
   columns: readonly ChoiceColumn[],
   defaultOrder: readonly string[],
-  legacy: LegacyColumns | null = null,
+  { phone = false, legacy = null }: { phone?: boolean; legacy?: LegacyColumns | null } = {},
 ): TableColumnChoice {
-  const hiddenKey = tableHiddenPrefKey(id);
-  const orderKey = tableOrderPrefKey(id);
-  const [storedHidden, writeHidden] = useUiPref(hiddenKey, "");
-  const [storedOrder, writeOrder] = useUiPref(orderKey, "");
+  const hiddenKey = phone ? tablePhoneHiddenPrefKey(id) : tableHiddenPrefKey(id);
+  const orderKey = phone ? tablePhoneOrderPrefKey(id) : tableOrderPrefKey(id);
+  const [storedHidden, , hiddenState] = useUiPref(hiddenKey, "");
+  const [storedOrder, , orderState] = useUiPref(orderKey, "");
   const known = useUiPrefKnown(hiddenKey);
   // Læses én gang: det gamle valg er kun et startpunkt, til kontoen har et.
   const [fromDevice] = useState(() => legacy?.(deviceStorage(), columns) ?? null);
@@ -219,37 +265,27 @@ export function useTableColumnChoice(
   const orderSignature = defaultOrder.join(",");
   const hidden = useMemo(() => parseHidden(hiddenText, columns), [hiddenText, signature]); // signaturen ER kolonnesættet
   const order = useMemo(() => parseOrder(storedOrder, defaultOrder), [storedOrder, orderSignature]);
-  const reordered = tokens(storedOrder).some((key) => defaultOrder.includes(key));
 
   const setHidden = useCallback(
-    (keys: readonly string[], hide: boolean) => {
-      const next = new Set(hidden);
-      for (const key of keys) {
-        if (hide) next.add(key);
-        else next.delete(key);
-      }
-      const text = serializeHidden(next, columns, hiddenText);
-      if (text.length <= UI_PREF_STRING_MAX && (text !== hiddenText || !known)) writeHidden(text);
-    },
-    [hidden, hiddenText, known, signature, writeHidden],
+    (keys: readonly string[], hide: boolean) =>
+      updateUiPref(hiddenKey, changeHidden(keys, hide, columns, deviceText)).then(isSaved),
+    [hiddenKey, signature, deviceText],
   );
-  const setOrder = useCallback(
-    (next: readonly string[], shown: readonly string[] = order) => {
-      if (next.length === shown.length && next.every((key, i) => key === shown[i])) return false;
-      // Flyttes der fra telefonens egen standard, skal valget stå på kontoen, også når det
-      // ender på computerens standard; ellers sprang telefonen tilbage.
-      const sameAsTable = shown.every((key, i) => key === order[i]);
-      const text = serializeOrder(next, defaultOrder, storedOrder) || (sameAsTable ? "" : next.join(","));
-      if (text.length > UI_PREF_STRING_MAX) return false;
-      writeOrder(text);
-      return true;
-    },
-    [order, orderSignature, storedOrder, writeOrder],
+  const move = useCallback(
+    (key: string, shown: readonly string[]) => updateUiPref(orderKey, changeOrder(key, shown, defaultOrder)).then(isSaved),
+    [orderKey, orderSignature],
   );
-  const reset = useCallback(() => {
-    writeHidden("");
-    if (storedOrder) writeOrder("");
-  }, [storedOrder, writeHidden, writeOrder]);
+  const reset = useCallback(
+    () =>
+      Promise.all([updateUiPref(hiddenKey, () => ""), storedOrder ? updateUiPref(orderKey, () => "") : ("saved" as const)]).then(
+        (states) => states.every(isSaved),
+      ),
+    [hiddenKey, orderKey, storedOrder],
+  );
+  const retry = useCallback(() => void retryUiPrefs(), []);
 
-  return { hidden, order, reordered, changed: reordered || serializeHidden(hidden, columns) !== "", setHidden, setOrder, reset };
+  const states = [hiddenState, orderState];
+  const problem = states.includes("too_long") ? "too_long" : states.some((s) => s === "failed" || s === "local") ? "failed" : null;
+  const changed = serializeOrder(order, defaultOrder) !== "" || serializeHidden(hidden, columns) !== "";
+  return { hidden, order, changed, problem, setHidden, move, reset, retry };
 }

@@ -11,6 +11,9 @@
 //      ikke: det sidste valg er altid det, serveren ender med.
 //   3. Lageret og den lokale kopi tilhoerer én bruger. Logger en anden ind uden
 //      genindlaesning, ryddes valgene, og svar til den forrige bruger smides vaek.
+//   4. #9329: en tekst med flere valg i (tabellernes kolonner) aendres med `update`, aldrig
+//      med `set`. Den skriver foerst, naar kontoens tekst er laest, og fletter kun den ene
+//      aendring ind, saa et tryk paa en enhed uden kopi aldrig overskriver resten af valget.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { TABLE_PREF_KEYS, type TablePrefKey } from "./tableRegistry.ts";
 
@@ -29,7 +32,7 @@ export const UI_PREF_STRING_MAX = 1000;
 export const UI_PREFS_LOCAL_KEY = "cz_ui_prefs_v1";
 
 /** "saved" = serveren har valget; "local" = kun paa denne enhed (serveren kan ikke gemme endnu). */
-export type UiPrefSaveState = "idle" | "saving" | "saved" | "local" | "failed";
+export type UiPrefSaveState = "idle" | "saving" | "saved" | "local" | "failed" | "too_long";
 
 interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
@@ -92,8 +95,15 @@ export interface UiPrefsBackend {
   getUserId(): Promise<string | null>;
   /** null = intet svar (ingen session eller netvaerksfejl). */
   fetchPrefs(): Promise<{ ok: boolean; available: boolean; prefs: unknown } | null>;
-  putPref<K extends UiPrefKey>(key: K, value: UiPrefValue<K>): Promise<Exclude<UiPrefSaveState, "idle" | "saving">>;
+  putPref<K extends UiPrefKey>(key: K, value: UiPrefValue<K>): Promise<"saved" | "local" | "failed">;
 }
+
+/** Én aendring af en tekst: får det gemte (undefined = aldrig gemt) og giver den nye tekst. */
+export type UiPrefChange = (stored: string | undefined) => string;
+/** Noegler, hvis vaerdi er en tekst med flere valg i. */
+export type UiPrefTextKey = { [K in UiPrefKey]: UiPrefValue<K> extends string ? K : never }[UiPrefKey];
+/** Ventetiden foer hvert nyt forsoeg paa at hente og gemme. */
+const RETRY_AFTER_MS: readonly number[] = [1000, 3000];
 
 export interface UiPrefsState {
   userId: string | null;
@@ -107,9 +117,13 @@ export interface UiPrefsStore {
   /** Hent serverens valg for den indloggede bruger (én gang pr. bruger). */
   ensureLoaded(): Promise<void>;
   set<K extends UiPrefKey>(key: K, value: UiPrefValue<K>): Promise<UiPrefSaveState>;
+  /** Regel 4: aendr en tekst. Svaret kommer, naar valget er gemt, eller alle forsoeg er brugt. */
+  update(key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState>;
+  /** Proev igen med alt, der ikke blev gemt. */
+  retry(): Promise<void>;
 }
 
-export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
+export function createUiPrefsStore(backend: UiPrefsBackend, retryAfter: readonly number[] = RETRY_AFTER_MS): UiPrefsStore {
   const local = readLocalUiPrefs(backend.storage);
   let state: UiPrefsState = { userId: local.userId, prefs: local.prefs, saveState: {} };
   const listeners = new Set<() => void>();
@@ -119,6 +133,11 @@ export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
   let editedSinceLoad = new Set<UiPrefKey>();
   // Skrivekoeen (regel 2).
   let writeChain: Promise<unknown> = Promise.resolve();
+  // Aendringer, der venter paa kontoens egen tekst (regel 4), og de igangvaerende forsoeg.
+  let waiting = new Map<UiPrefTextKey, UiPrefChange[]>();
+  const persisting = new Map<UiPrefTextKey, Promise<UiPrefSaveState>>();
+  // Taeller op, hver gang en anden bruger overtager lageret (regel 3).
+  let owner = 0;
 
   function setState(next: UiPrefsState) {
     state = next;
@@ -133,8 +152,15 @@ export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
       if (!userId || userId === loadedFor) return;
       // Regel 3: en anden brugers valg (i lageret og i kopien) gaelder ikke her.
       if (state.userId && state.userId !== userId) {
-        setState({ userId, prefs: {}, saveState: {} });
-        writeLocalUiPrefs({ userId, prefs: {} }, backend.storage);
+        const prefs: UiPrefs = {};
+        if (loadedFor !== null) {
+          owner += 1;
+          waiting = new Map();
+        }
+        // Foer den foerste hentning er kun KOPIEN en andens; trykkene paa skaermen er brugerens egne.
+        for (const [key, changes] of waiting) prefs[key] = changes.reduce<string | undefined>((text, change) => change(text), undefined);
+        setState({ userId, prefs, saveState: {} });
+        writeLocalUiPrefs({ userId, prefs }, backend.storage);
       } else if (state.userId !== userId) {
         setState({ ...state, userId });
       }
@@ -145,12 +171,27 @@ export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
       if (state.userId !== userId || nowUser !== userId) return;
       if (!res || !res.ok) return; // proeves igen ved naeste visning
       loadedFor = userId;
+      const queued = waiting;
+      waiting = new Map();
       if (!res.available) return;
       const server = parseUiPrefs(res.prefs);
       for (const key of editedSinceLoad) delete server[key];
       const prefs = mergeServerPrefs(state.prefs, server);
+      const saveState = { ...state.saveState };
+      // Regel 4: kontoens tekst er udgangspunktet, og de ventende aendringer laegges ovenpaa.
+      for (const [key, changes] of queued) {
+        if (server[key] === undefined) continue;
+        let text = server[key];
+        for (const change of changes) {
+          const next = change(text);
+          if (next.length <= UI_PREF_STRING_MAX) text = next;
+          else saveState[key] = "too_long";
+        }
+        prefs[key] = text;
+      }
       writeLocalUiPrefs({ userId, prefs }, backend.storage);
-      setState({ ...state, prefs });
+      setState({ ...state, prefs, saveState });
+      for (const key of queued.keys()) void persist(key);
     })().finally(() => { loading = null; });
     return loading;
   }
@@ -175,6 +216,65 @@ export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
     });
   }
 
+  const mark = (key: UiPrefKey, next: UiPrefSaveState): UiPrefSaveState => {
+    if (state.saveState[key] !== next) setState({ ...state, saveState: { ...state.saveState, [key]: next } });
+    return next;
+  };
+
+  /** Hent kontoens valg, hvis det mangler, og gem derefter. Ét forloeb ad gangen pr. noegle. */
+  function persist(key: UiPrefTextKey): Promise<UiPrefSaveState> {
+    const running = persisting.get(key);
+    if (running) return running;
+    const mine = owner;
+    const run = (async (): Promise<UiPrefSaveState> => {
+      let failures = 0;
+      for (;;) {
+        await ensureLoaded();
+        if (owner !== mine) return "idle";
+        let result: "saved" | "local" | "failed" = "failed";
+        const value = state.prefs[key];
+        if (loadedFor !== null && loadedFor === state.userId && value !== undefined) {
+          const put = writeChain.then(() => (owner === mine ? backend.putPref(key, value) : ("failed" as const))).catch(() => "failed" as const);
+          writeChain = put;
+          result = await put;
+          if (owner !== mine) return "idle";
+          // Et nyt valg kom til imens: gem ogsaa det.
+          if (result === "saved" && state.prefs[key] !== value) {
+            failures = 0;
+            continue;
+          }
+        }
+        // En aendring, der ikke kunne vaere der efter fletningen, er stadig ikke gemt.
+        if (result !== "failed") return state.saveState[key] === "too_long" ? "too_long" : mark(key, result);
+        if (failures >= retryAfter.length) return mark(key, "failed");
+        const wait = retryAfter[failures];
+        failures += 1;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    })().finally(() => persisting.delete(key));
+    persisting.set(key, run);
+    return run;
+  }
+
+  function update(key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState> {
+    const stored = state.prefs[key];
+    const value = change(stored);
+    if (value.length > UI_PREF_STRING_MAX) return Promise.resolve(mark(key, "too_long"));
+    if (loadedFor === null || loadedFor !== state.userId) waiting.set(key, [...(waiting.get(key) ?? []), change]);
+    const prefs = { ...state.prefs, [key]: value };
+    writeLocalUiPrefs({ userId: state.userId, prefs }, backend.storage);
+    setState({ ...state, prefs, saveState: { ...state.saveState, [key]: "saving" } });
+    return persist(key);
+  }
+
+  async function retry(): Promise<void> {
+    const failed = (Object.keys(state.saveState) as UiPrefTextKey[]).filter(
+      (key) => UI_PREF_SCHEMA[key] === "string" && (state.saveState[key] === "failed" || state.saveState[key] === "local"),
+    );
+    for (const key of failed) mark(key, "saving");
+    await Promise.all(failed.map(persist));
+  }
+
   return {
     getState: () => state,
     subscribe(fn) {
@@ -183,6 +283,8 @@ export function createUiPrefsStore(backend: UiPrefsBackend): UiPrefsStore {
     },
     ensureLoaded,
     set,
+    update,
+    retry,
   };
 }
 
@@ -221,6 +323,12 @@ const appBackend: UiPrefsBackend = {
 };
 
 const appStore = createUiPrefsStore(appBackend);
+
+/** Regel 4: aendr en tekst paa kontoen uden at overskrive resten af den. */
+export const updateUiPref = (key: UiPrefTextKey, change: UiPrefChange): Promise<UiPrefSaveState> => appStore.update(key, change);
+export const retryUiPrefs = (): Promise<void> => appStore.retry();
+// Er forbindelsen tilbage, gemmes det, der ventede.
+if (typeof window !== "undefined") window.addEventListener?.("online", () => void appStore.retry());
 
 /**
  * [vaerdi, saet, gemme-status]. Vaerdien er den lokale kopi ved foerste frame og

@@ -42,6 +42,18 @@ export type TitleBarColumns = {
   panel?: ReactNode;
   /** Arkets faste bund sammen med `panel` («Sæt tilbage til standard»). */
   panelFooter?: ReactNode;
+  /** #9329: tabellens visninger (Overblik | Evner), kun i telefonens form. */
+  view?: TitleBarView | null;
+  /** #9329: alle viste kolonner, der kan sorteres, med hele deres navn. */
+  sortable?: { key: string; label: string }[];
+};
+
+/** Tabellens visninger side om side i titellinjen. */
+export type TitleBarView = {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
 };
 
 /** "3/9": hvor mange kolonner der vises ud af de kolonner man kan vælge imellem. */

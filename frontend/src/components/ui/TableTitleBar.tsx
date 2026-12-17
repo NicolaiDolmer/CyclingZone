@@ -15,6 +15,7 @@ import {
   type TitleBarChoice,
   type TitleBarColumnItem,
   type TitleBarColumns,
+  type TitleBarView,
 } from "./tableTitleBar.ts";
 
 // #8280 (TASTE P21, ejer 19/11) — tabellens titellinje. ÉN linje (min. 44 px)
@@ -72,7 +73,7 @@ type TableTitleBarProps = {
   page?: string;
   choices?: TitleBarChoice[];
   /** Kun telefon: tabellens visninger side om side. */
-  view?: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void } | null;
+  view?: TitleBarView | null;
   compactChoices?: boolean;
   filters?: {
     label?: string;
@@ -140,7 +141,7 @@ function ColumnItems({
 export default function TableTitleBar({
   page,
   choices = [],
-  view = null,
+  view: ownView = null,
   compactChoices = false,
   filters = null,
   columns = null,
@@ -178,6 +179,8 @@ export default function TableTitleBar({
 
   // Den færdige tabel (#9329) har sin egen kolonnevælger; de andre tabeller er uændrede.
   const standard = Boolean(columns?.panel);
+  // Tabellen selv ved, hvornår den er i telefonens form; ellers sidens egen `view`.
+  const view = columns?.view ?? ownView;
   const phoneSearch = search && (
     <button
       type="button"
@@ -195,7 +198,7 @@ export default function TableTitleBar({
     <div
       data-testid="table-title-bar"
       data-tour={tour}
-      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 " : ""}${className}`}
+      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 " : ""}${view ? "max-sm:gap-x-0 " : ""}${className}`}
     >
       {/* Telefon: åbent søgefelt overtager hele linjen, så højden aldrig vokser. */}
       {search && searchOpen && (
@@ -233,7 +236,7 @@ export default function TableTitleBar({
         </div>
       )}
 
-      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${search && searchOpen ? "max-sm:hidden" : ""}`}>
+      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2" : ""} ${search && searchOpen ? "max-sm:hidden" : ""}`}>
         {view && (
           <div role="group" aria-label={view.label} data-testid="table-view" className="flex flex-none overflow-hidden rounded-cz border border-cz-border sm:hidden">
             {view.options.map((option) => {
@@ -366,7 +369,8 @@ export default function TableTitleBar({
             }}
           >
             {!standard && <span className="sr-only">{columns.label ?? t("table.titleBar.columns")}</span>}
-            <TableIcon size={16} aria-hidden="true" />
+            {/* Med skifteren i linjen er der kun plads til ordet på en smal telefon. */}
+            <TableIcon size={16} aria-hidden="true" className={view ? "max-sm:hidden" : undefined} />
             {standard && <span className="text-sm font-medium sm:sr-only">{columns.label ?? t("table.titleBar.columns")}</span>}
             <span className={`font-data text-2xs font-semibold tabular-nums ${standard ? "max-sm:hidden" : ""}`.trim()}>
               {columnsSummary(columns.count, columns.total)}

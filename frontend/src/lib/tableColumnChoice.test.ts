@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  changeHidden,
+  changeOrder,
   insertMissing,
   legacyShownMap,
   legacyVisibleList,
@@ -9,6 +11,7 @@ import {
   moveStep,
   parseHidden,
   parseOrder,
+  placeLike,
   serializeHidden,
   serializeOrder,
   type ChoiceColumn,
@@ -81,4 +84,30 @@ test("gamle valg på enheden: listen over synlige og { nøgle: vist }", () => {
   assert.equal(list({ getItem: () => "{ødelagt" }, COLUMNS), null);
   const map = legacyShownMap("x");
   assert.deepEqual([...(map(storage({ age: false, wins: true }), COLUMNS) ?? [])], ["age"]);
+});
+
+test("et klik ændrer kun sin egen kolonne i det, kontoen allerede har", () => {
+  const hide = changeHidden(["age"], true, COLUMNS);
+  // Enheden kendte ikke «value,+wins»; det består.
+  assert.equal(hide("value,+wins"), "age,value,+wins");
+  assert.equal(hide(undefined), "age");
+  assert.equal(changeHidden(["value"], false, COLUMNS)("age,value,seasonal"), "age,seasonal");
+  // Et ældre valg på enheden er startpunktet, men kun når kontoen intet har.
+  assert.equal(changeHidden(["age"], true, COLUMNS, "value")(undefined), "age,value");
+  assert.equal(changeHidden(["age"], true, COLUMNS, "value")(""), "age");
+});
+
+test("et flyt lægges oven på kontoens egen rækkefølge, ikke enhedens", () => {
+  // Spilleren ser standarden og flytter Alder forrest; kontoen har Værdi før Rating.
+  const move = changeOrder("age", ["age", "rating", "value", "wins"], ORDER);
+  assert.equal(move(undefined), "age,rating,value,wins");
+  assert.equal(move("value,rating,age,wins"), "value,age,rating,wins");
+  // Tilbage til standarden gemmes som intet valg.
+  assert.equal(changeOrder("age", ORDER, ORDER)("age,rating,value,wins"), "");
+});
+
+test("en kolonne sidst i en delvis liste lander lige efter sin forgænger", () => {
+  assert.deepEqual(placeLike(ORDER, "rating", ["age", "rating"]), ["age", "rating", "value", "wins"]);
+  assert.deepEqual(placeLike(ORDER, "value", ["value", "age"]), ["rating", "value", "age", "wins"]);
+  assert.equal(placeLike(ORDER, "ukendt", ["ukendt"]), ORDER);
 });

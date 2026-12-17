@@ -47,11 +47,14 @@ export interface StandardTableSetup {
   lang?: string;
   /** Enheden har set kontakten før (standard). */
   returning?: boolean;
+  analytics?: boolean;
+  /** Kontoens valg kan ikke hentes eller gemmes; prøven kan ændre det undervejs. */
+  down?: { get?: boolean; put?: boolean };
 }
 
 /** Sætter mocks op og logger ind. Returnerer kontoens valg, som siden gemmer dem. */
-export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 50, lang = "da", returning = true, analytics = false }: StandardTableSetup = {}, path = "/riders") {
-  const account: { prefs: Record<string, string>; puts: Record<string, string>[] } = { prefs: { ...prefs }, puts: [] };
+export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 50, lang = "da", returning = true, analytics = false, down = {} }: StandardTableSetup = {}, path = "/riders") {
+  const account: { prefs: Record<string, string>; puts: Record<string, string>[]; down: { get?: boolean; put?: boolean } } = { prefs: { ...prefs }, puts: [], down: { ...down } };
   const list = testRiders(riders);
   await installNetworkMocks(page);
   await page.route(/\/rest\/v1\/(riders|rider_database\w*)\?/, (route) => {
@@ -73,6 +76,7 @@ export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 
   await page.route("**/api/feature-flags*", (route) => json(route, { flags }));
   await page.route("**/api/me/ui-prefs", (route) => {
     const request = route.request();
+    if (request.method() === "PUT" ? account.down.put : account.down.get) return route.fulfill({ status: 503, json: { error: "down" } });
     if (request.method() === "PUT") {
       const body = request.postDataJSON().prefs as Record<string, string>;
       account.puts.push(body);

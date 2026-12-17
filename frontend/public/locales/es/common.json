@@ -208,13 +208,21 @@
       "nowHidden": "La columna {column} está oculta",
       "nowShown": "La columna {column} está visible",
       "hintDrag": "Arrastra una columna para moverla o usa las teclas de flecha.",
-      "hintPhone": "Las primeras {shown} columnas aparecen junto al nombre. El orden es el mismo en tu ordenador.",
+      "hintPhone": "Las primeras {shown} columnas aparecen junto al nombre. Lo que elijas aquí solo cambia la tabla en el móvil.",
       "move": "Mover {column}",
       "moveUp": "Subir {column}",
       "moveDown": "Bajar {column}",
       "moved": "{column} es ahora el número {position} de {total}",
       "moveKeys": "Mayús con la flecha izquierda o derecha mueve la columna",
-      "resetDone": "Las columnas han vuelto al orden estándar"
+      "resetDone": "Las columnas han vuelto al orden estándar",
+      "notSaved": "Tu elección de columnas no se ha guardado.",
+      "notSavedFull": "No hay espacio para guardar más columnas. Restablece los valores estándar e inténtalo de nuevo.",
+      "retry": "Reintentar"
+    },
+    "view": {
+      "label": "Columnas de la tabla",
+      "overview": "Resumen",
+      "abilities": "Habilidades"
     }
   },
   "expectedDivision": {
