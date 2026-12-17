@@ -16,13 +16,18 @@
 import { generateRaceStageProfiles, s5StageRaceFillerSlots } from "./raceStageProfileGenerator.js";
 import { allocateS5TierFillers, tierTerrainLoss } from "./s5TierTerrainQuota.js";
 import {
-  TIER_COMPOSITION_TOLERANCE_PP, TIER_UNIFORM_TARGET_FRACTIONS, TIER_UNIFORM_TOLERANCE_PP,
+  TIER_UNIFORM_TARGET_FRACTIONS, TIER_UNIFORM_TOLERANCE_PP,
   computeCompositionStats, computeUniformTierStats, detectCompositionViolations, detectUniformTierViolations,
+  tierCompositionTolerancePp,
 } from "./calendarCompositionTargets.js";
 import {
   CLASS_STAGE_LENGTH_BAND, TIER_MOUNTAIN_FREE_STAGE_RACE_MIN, TIER_ONE_DAY_SHARE_MIN, TIER_TERRAIN_FAMILY_MIN,
   computeTierCoverageStats, detectCoverageViolations, detectTerrainBandViolations,
 } from "./tierCalendarGuarantees.js";
+
+// De frie etaper er et træk, og et enkelt træk kan ligge uheldigt. Gen-trækket prøver flere, så et
+// udvalg er først brudt, når ingen af disse træk når målene. Ellers byttes der løb uden grund.
+export const TERRAIN_PLAN_DRAWS = 12;
 
 const DIRT_TYPES = new Set(["cobbles", "gravel"]);
 const HIGH_MOUNTAIN = "high_mountain";
@@ -32,13 +37,13 @@ const countOf = (types, match) => types.filter(match).length;
 /**
  * Kalenderens terræn-porte for én division: §5 (gulve og bånd), §6 pr. division og §6b. Delt af
  * terræntrinnet (kan målene nås?) og gen-trækket (blev de nået?), så de to aldrig dømmer forskelligt.
- * @param {{ tier: number, rows: Array<{ id: string, race_type: string, race_class: string|null, stages: number, race_identity_type?: string|null }>,
+ * @param {{ tier: number, seasonNumber: number, rows: Array<{ id: string, race_type: string, race_class: string|null, stages: number, race_identity_type?: string|null }>,
  *   profiles: any[][], classStageLengthBand?: any, oneDayShareMin?: any, terrainFamilyMin?: any, mountainFreeMin?: any }} args
  *   profiles  etaperne pr. løb, i samme rækkefølge som rows
  * @returns {string[]}
  */
 export function tierTerrainViolations({
-  tier, rows, profiles, classStageLengthBand = CLASS_STAGE_LENGTH_BAND, oneDayShareMin = TIER_ONE_DAY_SHARE_MIN,
+  tier, seasonNumber, rows, profiles, classStageLengthBand = CLASS_STAGE_LENGTH_BAND, oneDayShareMin = TIER_ONE_DAY_SHARE_MIN,
   terrainFamilyMin = TIER_TERRAIN_FAMILY_MIN, mountainFreeMin = TIER_MOUNTAIN_FREE_STAGE_RACE_MIN,
 }) {
   const coverage = computeTierCoverageStats(/** @type {any} */ ({
@@ -53,7 +58,7 @@ export function tierTerrainViolations({
     ...detectTerrainBandViolations({ tier, stats: coverage }),
     ...detectCompositionViolations({
       stats: computeCompositionStats(races), label, applyMinRaceDayTolerance: true,
-      tolerancePp: /** @type {any} */ (TIER_COMPOSITION_TOLERANCE_PP)[tier],
+      tolerancePp: tierCompositionTolerancePp(tier, seasonNumber),
     }).violations,
     ...detectUniformTierViolations({ stats: computeUniformTierStats(races), label }).violations,
   ];
@@ -99,27 +104,53 @@ export function makeTierTerrainPlanner({
     return terrain;
   };
 
-  /** Udvalgets terræn efter kvote-fordelingen, dømt af kalenderens egne porte. @param {any[]} rows */
-  const evaluate = (rows) => {
-    const terrains = rows.map(terrainOf);
+  /** @type {Map<string, any>} */
+  const slotCache = new Map();
+  /** Løbets frie pladser i ét bestemt træk; garantierne er de samme i alle. @param {any} row @param {number} draw */
+  const slotsOf = (row, draw) => {
+    const terrain = terrainOf(row);
+    if (!terrain.slots || draw === 0) return terrain.slots;
+    const key = `${row.id}:${draw}`;
+    if (!slotCache.has(key)) {
+      slotCache.set(key, { id: row.id, ...s5StageRaceFillerSlots({ ...row, season_id: null, season_variant: draw, season_number: seasonNumber }) });
+    }
+    return slotCache.get(key);
+  };
+
+  /** Udvalgets terræn i ét træk efter kvote-fordelingen, dømt af kalenderens egne porte. @param {any[]} rows @param {number} draw */
+  const evaluateDraw = (rows, draw) => {
+    const terrains = rows.map((row) => {
+      const slots = slotsOf(row, draw);
+      return { ...terrainOf(row), slots, natural: slots?.natural ?? [] };
+    });
     /** @type {Record<string, number>} */
     const counts = {};
     for (const t of terrains) for (const type of [...t.fixed, ...t.natural]) counts[type] = (counts[type] ?? 0) + 1;
-    const { fillerById } = allocateS5TierFillers({ tier, counts, slots: terrains.map((t) => t.slots).filter(Boolean), s6: true });
+    const { fillerById } = allocateS5TierFillers({ tier, counts, slots: terrains.map((t) => t.slots).filter(Boolean), s6: true, s7: true });
     const profiles = rows.map((row, i) => [...terrains[i].fixed, ...(fillerById.get(row.id) ?? terrains[i].natural)].map((profile_type) => ({ profile_type })));
     /** @type {Record<string, number>} */
     const planned = {};
     for (const s of profiles.flat()) planned[s.profile_type] = (planned[s.profile_type] ?? 0) + 1;
-    const violations = tierTerrainViolations({ tier, rows, profiles, classStageLengthBand, oneDayShareMin, terrainFamilyMin, mountainFreeMin });
+    const violations = tierTerrainViolations({ tier, seasonNumber, rows, profiles, classStageLengthBand, oneDayShareMin, terrainFamilyMin, mountainFreeMin });
     const stages = rows.reduce((s, r) => s + r.stages, 0);
     const share = (/** @type {"cobbles"|"high_mountain"} */ axis, /** @type {number} */ side) => stages * (TIER_UNIFORM_TARGET_FRACTIONS[axis] + (side * TIER_UNIFORM_TOLERANCE_PP) / 100);
     const sum = (/** @type {string} */ field) => terrains.reduce((s, t) => s + t[field], 0);
     return {
-      violations, loss: tierTerrainLoss(planned, tier, { s6: true }), counts: planned,
+      violations, loss: tierTerrainLoss(planned, tier, { s6: true, s7: true }), counts: planned,
       // Garanterede brosten-/grusetaper over loftet, og højbjergetaper der mangler, selv om hver fri plads blev brugt.
       dirtOver: Math.max(0, sum("dirt") - Math.floor(share("cobbles", 1) + 1e-9)),
       highMountainShort: Math.max(0, Math.ceil(share(HIGH_MOUNTAIN, -1) - 1e-9) - sum("highMountainMax")),
     };
+  };
+
+  /** Kan udvalget nå målene? Det første træk uden brud vinder; ellers det med færrest. @param {any[]} rows */
+  const evaluate = (rows) => {
+    let best = evaluateDraw(rows, 0);
+    for (let draw = 1; best.violations.length && draw < TERRAIN_PLAN_DRAWS; draw++) {
+      const next = evaluateDraw(rows, draw);
+      if (next.violations.length < best.violations.length || (next.violations.length === best.violations.length && next.loss < best.loss)) best = next;
+    }
+    return best;
   };
 
   return { describe: terrainOf, evaluate };

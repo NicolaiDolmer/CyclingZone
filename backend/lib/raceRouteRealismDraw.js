@@ -70,7 +70,7 @@ export const S7_MAX_DRAW_ATTEMPTS = 60;
  */
 export function seasonTargetFailures({ tier, drawn, seasonNumber, coverage = {}, benchmark = loadS5Benchmark() }) {
   const races = drawn.map(({ seedRace, stages }) => ({ ...seedRace, stages }));
-  const failures = tierTerrainViolations({ tier, rows: drawn.map((d) => d.seedRace), profiles: drawn.map((d) => d.stages), ...coverage });
+  const failures = tierTerrainViolations({ tier, seasonNumber, rows: drawn.map((d) => d.seedRace), profiles: drawn.map((d) => d.stages), ...coverage });
 
   const finish = s6FinishShares(drawn.flatMap((d) => d.stages));
   for (const key of /** @type {const} */ (["up", "flatSprint"])) {

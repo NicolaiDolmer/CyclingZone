@@ -499,7 +499,7 @@ scriptet. `TIER_GAME_DAY_QUOTA`s 140/112/84/56 bruges ikke af denne vej.
 | Ingen GT-start på sæsonens første dag (§3, #5802) | scorecardet (stopper `--apply`) | **ingen** - ejer-regel |
 | Kvote-hul > 3 løbsdage | `gatePlan` | **ingen** |
 | K-B-komposition, sæson (§6) | `gatePlan` | `--allow-composition-drift` |
-| K-B-komposition, pr. division (§6) | `gatePlan` | `--allow-tier-composition-drift` |
+| K-B-komposition, pr. division (§6) | `gatePlan` | `--allow-tier-composition-drift` til og med S6; **ingen** fra S7 (#9431) |
 | Finale-bånd (§7b) | scorecardet | `--allow-finale-drift` |
 | Uniforme mål (§6b) | scorecardet | `--allow-uniform-target-drift` |
 
@@ -993,6 +993,8 @@ Tabellen er låst af `tierCalendarGuarantees.test.js` og forsyningen af `catalog
 2. **For lidt højbjerg:** de lavest rangerede flade endagsløb erstattes af ét kort bjergløb med samme antal løbsdage.
 3. **Søgning:** er der stadig et brud, prøves bytter én mod én med samme etapeantal, højst `TERRAIN_SEARCH_MAX_SWAPS`.
 
+**Et mål er først brudt, når ingen af `TERRAIN_PLAN_DRAWS` forsøg med de frie etaper når det** (`makeTierTerrainPlanner`). Gen-trækket prøver også flere, så et enkelt uheldigt forsøg må ikke koste divisionen et løb.
+
 **Et bytte må aldrig** ændre kvoten eller klasserne, bringe en type over tabel A, fjerne det sidste løb af en type, tage løb der er reserveret til en lavere division, eller røre en fast rute. Trinnet retter kun et brudt terrænmål: står en type over tabel A i forvejen, uden at et mål er brudt, bliver den stående. Division 1 er ikke med, fordi ungdommens mini-udgaver hænger på dens løb. Med et andet frø end det faste kan Division 1 derfor få for meget brosten, og så stopper porten kalenderen.
 
 **Kan målene ikke nås,** bliver det et kalender-brud uden override, og der skrives intet. Hvert bytte står i tørkørslens log.
@@ -1088,6 +1090,10 @@ Loftet er **bevidst optimistisk**: det ser bort fra den grådige prestige-række
 **Ejer-beslutning 24/8:** målene skal rammes **pr. division**, ikke kun på sæson-aggregatet, og med den **strenge** tolerance: **±2 pp**, skaleret så en division aldrig kræves at ramme finere end ±2 løbsdage. Det er tolerancen. Der er ikke andre.
 
 > ⚠ **`TIER_COMPOSITION_TOLERANCE_PP` (7/5/8/10 pp) er afløst og skal slettes.** Den står stadig i `calendarCompositionTargets.js:138`. Den blev sat 8/8 til den største afvigelse der fandtes på daværende plan plus en buffer — altså kalibreret mod virkeligheden i stedet for mod målet. Så længe begge tal lever i filen, har den samme kalender **to domme**: `seasonCalendarGate.gatePlan` bruger de løse tal, dette dokument lover de stramme. Det er §10's modsigelse 2, og den er ikke lukket.
+
+**Fra S7 er der kun den strenge dom ([#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** `tierCompositionTolerancePp` giver ±2 pp, dog mindst ±2 løbsdage, til både gen-trækket, terræntrinnet, `gatePlan` og scorecardet, og intet flag lemper det. Den løse tabel ovenfor dømmer kun S3-S6 og må derfor ikke slettes endnu. Terræn-kvoten sigter siden #8259 efter 22 % flad og 35 % kuperet, altså på kanten af båndet om 24 og 33, og kendte kun den løse tolerance. En division kunne derfor ende én etape forbi. Fra S7 koster det for kvoten at komme inden for én etape af kanten (`S7_QUOTA_STRICT_MARGIN_STAGES`); sigtet er ellers uændret.
+
+> ⚠ **To ejermål står ved siden af hinanden.** Tabellen ovenfor siger 24 % flad og 33 % kuperet (ejer 6/8, 31/8). Ejeren besluttede 26/11 ([#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), punkt c), at målet for flad flyttes til ca. 22 %, og kuperet op tilsvarende. Kun kvotens sigte blev flyttet, ikke portens mål. Porten dømmer efter tabellen, indtil ejeren har afgjort hvilket tal den skal bruge.
 
 **Målt på live sæson 3, 30/8, mod det stramme ±2 pp** (én repræsentativ pulje pr. division; nævneren er divisionens egne etaper):
 
@@ -1604,7 +1610,7 @@ Fixene, i rækkefølge:
 | Class1/Class2's etapebånd (§4) | findes (`computeTierCoverageStats`) | findes | **kan bygges** |
 | GT-realisme skaleret pr. etape (§3) | **findes** (`raceRouteRealismMetrics.test.js`) | findes (`seasonCalendarGate`) | **kan bygges** |
 | Monument-spredning i kalenderdage | delvist (`raceCalendarLanePackerInvariants.test.js:125`) | mangler | **først når løbsdags-tallet er sat** (§11's tidligere punkt 5, ejer valgte B) |
-| K-B-komposition pr. division ±2 pp | findes med de LØSE tal | findes med de LØSE tal | **først når §6's modsigelse er ryddet** — vil være rød på 7 akser i dag |
+| K-B-komposition pr. division ±2 pp | **findes fra S7** (`s7CalendarTargets9431.test.js`, `buildSeasonCalendar.test.js`) | **findes fra S7** (`gatePlan`, #9431); S3-S6 dømmes med de LØSE tal | lukket fra S7 |
 | §6b's uniforme mål | mangler | mangler | **kan bygges** — vil være rød på 6 akser i dag |
 | Startfelt pr. klasse, startgulv 6 | findes (ved gem/afvikling) | ikke relevant | ikke relevant |
 
@@ -1665,7 +1671,7 @@ Håndhævet på niveau 1: `racePoolCatalog.test.js` (dommen, fallback'et, S3-fix
 | # | Modsigelse | Issue |
 |---|---|---|
 | 1 | Kompositionsmålene er kalibreret mod sæson-aggregatet, men skal gælde pr. division | [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176) |
-| 2 | To tolerance-systemer (±2 pp vs `TIER_COMPOSITION_TOLERANCE_PP` 7/5/8/10) — samme kalender, to domme | [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176) |
+| 2 | To tolerance-systemer (±2 pp vs `TIER_COMPOSITION_TOLERANCE_PP` 7/5/8/10) — samme kalender, to domme. **Lukket fra S7** (#9431): kun den strenge. Den løse gælder stadig S3-S6 | [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176) |
 | 3 | Tre kvote-tal (140/112/84/56 vs 135/108/81/54 vs 155/124/93/62) | denne fil §1b |
 | 4 | Terræn-gulvene er observerede værdier, ikke kvalitetsmål | denne fil §5 |
 | 5 | Overlap-cap × startfelt overstiger 79 % af holdenes trupper | [#4174](https://github.com/NicolaiDolmer/CyclingZone/issues/4174) |

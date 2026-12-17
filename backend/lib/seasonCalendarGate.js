@@ -13,7 +13,7 @@
 
 import {
   aggregateCompositionStats, detectCompositionViolations, ACTIVE_TARGET,
-  TIER_COMPOSITION_TOLERANCE_PP, COMPOSITION_TOLERANCE_PP,
+  tierCompositionTolerancePp,
 } from "./calendarCompositionTargets.js";
 import { detectStageOrderViolations } from "./stageOrderMetrics.js";
 import { scoreSeason, TIER_TARGETS } from "./raceRouteRealismMetrics.js";
@@ -154,10 +154,11 @@ export function gatePlan(summary, { allowTierCompositionDrift = false, raceDayEq
     // skalering) for tiers uden en eksplicit tabel-værdi.
     const { violations: tierDrift } = detectCompositionViolations({
       stats: t.compositionStats, target: ACTIVE_TARGET, label: `tier ${t.tier}`, applyMinRaceDayTolerance: true,
-      tolerancePp: TIER_COMPOSITION_TOLERANCE_PP[t.tier] ?? COMPOSITION_TOLERANCE_PP,
+      tolerancePp: tierCompositionTolerancePp(t.tier, summary.seasonNumber),
     });
     if (tierDrift.length) {
-      if (allowTierCompositionDrift) tierCompositionDrift.push(...tierDrift);
+      // #9431: fra S7 er ±2 pp pr. division et krav (§6), så flaget lemper det ikke.
+      if (allowTierCompositionDrift && !s7CalendarRulesApply(summary.seasonNumber)) tierCompositionDrift.push(...tierDrift);
       else for (const v of tierDrift) blocking.push(`pr.-tier komposition (#3469) — ${v}`);
     }
 

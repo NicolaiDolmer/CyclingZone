@@ -148,7 +148,7 @@ export async function runOfflineSeasonGates({
   const profilesByTier = new Map((plan.planTiers ?? []).map((t) => [t.tier, t.profilesByPoolRaceId ?? new Map()]));
   const rapport = scoreCalendarPlan({
     tierPlans: plan.planTiers ?? [], profilesByTier, archetypeByPoolRace: plan.archetypeByPoolRace ?? new Map(),
-    firstRaceDay: firstDay, realDays,
+    seasonNumber, firstRaceDay: firstDay, realDays,
   });
   const groups = scorecardGateGroups(rapport);
   blocking.push(...groups.blocking);
