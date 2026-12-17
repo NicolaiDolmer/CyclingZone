@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { TABLE_PREF_KEYS } from "../lib/tableRegistry.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "TeamProfilePage.jsx"), "utf8");
@@ -83,8 +84,8 @@ test("kolonnearkets gruppenavne genbruger tekster, der findes på alle fem sprog
 test("kolonnevalget gemmes på kontoen under table_hidden_columns_team_profile (fælles regel på #9329)", () => {
   assert.match(code, /useAccountColumnChoice\("table_hidden_columns_team_profile", SHEET_KEYS, null, standard\)/, "kun på standarden hentes valget");
   assert.match(code, /hidden: accountColumns\.hidden,\s*setHidden: accountColumns\.setHidden,/);
-  const prefs = readFileSync(join(here, "..", "lib", "userUiPrefs.ts"), "utf8");
-  assert.match(prefs, /table_hidden_columns_team_profile: "string",/, "nøglen skal være kendt i frontendens liste");
+  // #9466: nøglen kommer fra den fælles tabelliste, som både frontend og backend kender.
+  assert.ok((TABLE_PREF_KEYS as readonly string[]).includes("table_hidden_columns_team_profile"), "nøglen skal være kendt i den fælles tabelliste");
   const choice = readFileSync(join(here, "..", "lib", "accountColumnChoice.ts"), "utf8");
   assert.match(choice, /"table_hidden_columns_team_profile"/);
 });
