@@ -161,7 +161,8 @@ import {
 import * as transferNotif from "../lib/transferNotifications.js";
 import { withdrawCounterOffer, claimCounterForAccept, buildCounterOfferWithdrawnNotification } from "../lib/counterOfferWithdraw.js"; // #6463
 import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/parkedRiderGuard6181.js"; // #6181
-import { overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
+import { loadRiderIdsWaitingForRelease, overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
+import { loadSingleActiveSeason } from "../lib/activeSeasonLookup.js";
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
 import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, pendingReleaseAlreadyOrderedIssue, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
@@ -11836,7 +11837,8 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     ] = await Promise.all([
       supabase
         .from("teams")
-        .select("id, division, balance, sponsor_income")
+        // #4592: parked_at, fordi et parkeret hold ingen sponsor får ved skiftet.
+        .select("id, division, balance, sponsor_income, parked_at")
         .eq("id", teamId)
         .single(),
       supabase
@@ -11846,7 +11848,8 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         // falder hver rytter tavst tilbage på CONTRACT.BASE_VALUE_FALLBACK og
         // prognosen viser et velformet, plausibelt og forkert tal.
         .from("riders")
-        .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season")
+        // #8966: pending_team_id, fordi en solgt rytter, der venter på holdskiftet, lønnes.
+        .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season, pending_team_id")
         .eq("team_id", teamId)
         // #4025: samme afgrænsning som sæsonskifte-opgørelsen nedenfor.
         .or("is_retired.is.null,is_retired.eq.false"),
@@ -11865,11 +11868,8 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         .eq("team_id", teamId)
         .eq("layer", 5)
         .eq("status", "active"),
-      supabase
-        .from("seasons")
-        .select("id, number")
-        .eq("status", "active")
-        .maybeSingle(),
+      // #8966: står to sæsoner aktive midt i et skifte, gælder den nyeste (samme opslag som skiftevisningen).
+      loadSingleActiveSeason(supabase, { select: "id, number", tag: "finance-forecast" }).then((data) => ({ data })),
       supabase.from("loan_config").select("debt_ceiling").eq("division", req.team.division),
       // #3236: forecastet skal medregne facilitets-upkeep + staff-løn — samme
       // kilder som economyEngine.chargeFacilityCosts (sæson-start-opkrævningen).
@@ -11987,7 +11987,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       team,
       boardModifier,
       pulloutFactor,
-      riders: forecastRoster(riders, currentSeasonNumber),
+      riders: forecastRoster(riders, currentSeasonNumber, await loadRiderIdsWaitingForRelease(supabase)),
       activeLoans,
       totalDebt,
       debtCeiling,
@@ -12069,7 +12069,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       // Test-mode: processSeasonStart neutraliserer hele modifier-stakken → 1.0.
       boardModifier: boardTestMode ? 1.0 : computeBoardBaseModifier(state.boards),
       pulloutFactor: boardTestMode ? 1.0 : state.pulloutFactor,
-      riders: forecastRoster(state.riders, currentSeasonNumber),
+      riders: forecastRoster(state.riders, currentSeasonNumber, state.waitingReleaseRiderIds),
       activeLoans: state.loans,
       totalDebt: state.loans.reduce((sum, l) => sum + (l.amount_remaining || 0), 0),
       debtCeiling: state.loanConfigs[0]?.debt_ceiling ?? null,

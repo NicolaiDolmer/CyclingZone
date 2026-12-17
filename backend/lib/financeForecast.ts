@@ -22,6 +22,7 @@
  */
 
 import { isContractAwaitingRelease } from "./contractOfferEligibility.js";
+import { isParkedTeam } from "./managerParking.js";
 import {
   buildSponsorStandingsContext,
   computeSponsorForSeason,
@@ -53,6 +54,7 @@ type ForecastTeam = {
   division?: number | null;
   balance?: number | null;
   sponsor_income?: number | null;
+  parked_at?: string | null;
 };
 type ForecastRider = {
   id?: string | null;
@@ -303,7 +305,10 @@ export function computeFinanceForecast({
     && Number.isInteger(seasonNumber)
     && (defaultContract!.start_season == null || defaultContract!.start_season <= seasonNumber!);
   const sponsorSource: "pending" | "active" | "default" | null =
-    pendingContract && pendingContract.start_season === seasonNumber
+    // #8966: en valgt aftale gælder alle sine år, ikke kun det første.
+    pendingContract && Number.isInteger(seasonNumber)
+      && (pendingContract.start_season as number) <= seasonNumber!
+      && (pendingContract.expires_after_season ?? pendingContract.start_season) as number >= seasonNumber!
       ? "pending"
       : activeContract && (activeContract.expires_after_season as number) >= (seasonNumber as number)
         ? "active"
@@ -317,7 +322,9 @@ export function computeFinanceForecast({
       : sponsorSource === "default"
         ? defaultContract
         : null;
-  const sponsorUnknown = contractForSeason === null && defaultContractUnavailable;
+  // #4592: et parkeret hold får hverken sponsor, faldskærm eller divisionstillæg ved skiftet.
+  const parked = isParkedTeam(team);
+  const sponsorUnknown = !parked && contractForSeason === null && defaultContractUnavailable;
   const known = <T>(value: T): T | null => (sponsorUnknown ? null : value);
   const sponsorBreakdown = (computeSponsorForSeason as (input: SponsorForecastInput) => SponsorForecastResult)({
     seasonNumber,
@@ -326,13 +333,13 @@ export function computeFinanceForecast({
     divisionStandings,
     activeContract: contractForSeason,
   });
-  const projectedSponsor = Math.round(sponsorBreakdown.gross_sponsor * boardModifier * pulloutFactor);
+  const projectedSponsor = parked ? 0 : Math.round(sponsorBreakdown.gross_sponsor * boardModifier * pulloutFactor);
   // #3899 (låst design punkt 1): "sponsor base" og "sponsor variabel/løbsdag"
   // vises som to linjer i stedet for én. Base beregnes uafhængigt (samme
   // board/pullout-justering); variabel er RESIDUALET af projectedSponsor minus
   // den justerede base — det garanterer at de to linjer summer PRÆCIST til
   // projected_sponsor uden selvstændig afrundingsdrift.
-  const projectedSponsorBase = Math.round(sponsorBreakdown.base * boardModifier * pulloutFactor);
+  const projectedSponsorBase = parked ? 0 : Math.round(sponsorBreakdown.base * boardModifier * pulloutFactor);
   const projectedSponsorVariable = projectedSponsor - projectedSponsorBase;
 
   // #4376 · divisions-tillæg. Egen linje, ikke en del af sponsor-linjerne — spilleren
@@ -340,7 +347,7 @@ export function computeFinanceForecast({
   // finance_transactions-række. Samme modifier-stak som basen (ejer-valg 4 af 29/8).
   // Bruger SAMME kontrakt-gren som sponsoren ovenfor, så prognosen ikke kan modellere et
   // tillæg fra en aftale der slet ikke er aktiv i target-sæsonen.
-  const projectedDivisionAdjustment = (resolveDivisionAdjustment as unknown as (input: DivisionAdjustmentInput) => ReturnType<typeof resolveDivisionAdjustment>)({
+  const projectedDivisionAdjustment = parked ? 0 : (resolveDivisionAdjustment as unknown as (input: DivisionAdjustmentInput) => ReturnType<typeof resolveDivisionAdjustment>)({
     team,
     contract: contractForSeason,
     seasonNumber,
@@ -486,6 +493,8 @@ export function computeFinanceForecast({
   // sæson-underskud det nemt kan absorbere — underskud æder positiv balance FØR
   // det bliver til ny gæld.
   const startingBalance = Number.isFinite(team?.balance) ? (team.balance as number) : 0;
+  // #8966: en ukendt saldo (null) giver ingen risiko, aldrig risikoen for 0.
+  const balanceUnknown = team?.balance === null;
   const projectedEndingBalance = startingBalance + projectedNet;
   const deficitAfterBalance2Seasons = Math.max(
     0,
@@ -544,7 +553,7 @@ export function computeFinanceForecast({
     projected_net: known(projectedNet),
     confidence_low: known(confidenceLow),
     confidence_high: known(confidenceHigh),
-    risk_tier: known(riskTier),
+    risk_tier: balanceUnknown ? null : known(riskTier),
     warnings,
     inputs: {
       sponsor_base: known(sponsorBreakdown.base),
@@ -557,6 +566,8 @@ export function computeFinanceForecast({
       sponsor_source: sponsorSource,
       // #8966: true = sponsoren kendes ikke, så sponsor, netto og risiko er null.
       sponsor_unavailable: sponsorUnknown,
+      // #4592: true = holdet er parkeret, så sponsoren er 0.
+      sponsor_parked: parked,
       // #7928 Q13 (ejer 4/12): hvad sponsoren betaler over sæsonen, hvis holdet
       // kører alle etaper. Informativt: ikke talt med i projected_net, fordi
       // etapepengene afhænger af deltagelse (sponsor_race_day er ikke modelleret).
@@ -780,7 +791,9 @@ export function computeMultiSeasonForecast({
   }> = [];
 
   // null = en tidligere sæson kunne ikke beregnes, så resten kan heller ikke.
-  let rollingBalance: number | null = team?.balance ?? 0;
+  // #8966: null = saldoen kendes ikke, så heller ingen slutbalance. Mangler feltet, er den 0.
+  const knownStart: number | null = team?.balance === null ? null : (team?.balance ?? 0);
+  let rollingBalance: number | null = knownStart;
   let rollingActiveLoans = (activeLoans || []).map((loan) => ({ ...loan }));
   let rollingLastStanding = lastSeasonStanding;
   let rollingLastStandings = lastSeasonStandings;
@@ -852,7 +865,7 @@ export function computeMultiSeasonForecast({
 
   const totalNet = forecasts.reduce<number | null>(
     (sum, f) => (sum === null || f.projected_net === null ? null : sum + f.projected_net), 0);
-  const startingBalance = team?.balance ?? 0;
+  const startingBalance = knownStart;
   const endingBalance = forecasts.length > 0
     ? forecasts[forecasts.length - 1].ending_balance
     : startingBalance;
@@ -885,6 +898,11 @@ export function computeMultiSeasonForecast({
  * udløbet, og som kun kører et etapeløb færdigt. Lønkørslen springer dem over, og de
  * kan ikke forlænges. Kaldes med den aktive sæson, ikke den sæson, der regnes frem til.
  */
-export function forecastRoster<R extends { contract_end_season?: number | null }>(riders: R[], activeSeasonNumber: number | null): R[] {
-  return riders.filter((rider) => !isContractAwaitingRelease(rider.contract_end_season, activeSeasonNumber));
+export function forecastRoster<R extends { id?: unknown; contract_end_season?: number | null; pending_team_id?: string | null }>(
+  riders: R[], activeSeasonNumber: number | null, waitingReleaseRiderIds: ReadonlySet<unknown> = new Set(),
+): R[] {
+  // Samme undtagelse som skiftet: en solgt rytter, der venter på holdskiftet, frigives ikke
+  // og lønnes. En rytter med en ventende frigivelse lønnes ikke (#9258).
+  return riders.filter((rider) => !waitingReleaseRiderIds.has(rider.id)
+    && (rider.pending_team_id || !isContractAwaitingRelease(rider.contract_end_season, activeSeasonNumber)));
 }

@@ -144,6 +144,8 @@ export type SeasonStartCashInput = {
   riders: CashRider[];
   retiringRiderIds: ReadonlySet<unknown>;
   waitingReleaseRiderIds: ReadonlySet<unknown>;
+  /** Ryttere med udløbet kontrakt, der kører et etapeløb færdigt: de bliver på holdet over skiftet. */
+  stillRacingRiderIds: ReadonlySet<unknown>;
   loans: CashLoan[];
   loanConfigs: Parameters<typeof previewEmergencyLoan>[0]["configs"];
   facilities: Array<{ track?: string; tier: number }>;
@@ -221,8 +223,12 @@ export function simulateSeasonStartCash(input: SeasonStartCashInput) {
   const forcedSaleDue = debtCeiling !== null && debt > debtCeiling && (team.debt_breach_streak || 0) >= 1;
 
   apply("negative_balance_interest", -negativeBalanceInterest(running) || 0);
+  // Frigivelsen venter på et etapeløb eller en ventende frigivelse, så rytteren står stadig
+  // på holdet, når driften tælles (contractExpiryRelease).
+  const onTeamAtDrift = input.riders.filter((rider) => !leavesBeforeWages(rider, endingSeasonNumber)
+    || input.stillRacingRiderIds.has(rider.id) || input.waitingReleaseRiderIds.has(rider.id));
   apply("academy_drift", -academyDriftCharge({
-    count: staying.filter((rider) => rider.is_academy === true).length, enabled: input.academyDriftEnabled, noUpkeep,
+    count: onTeamAtDrift.filter((rider) => rider.is_academy === true).length, enabled: input.academyDriftEnabled, noUpkeep,
   }) || 0);
   apply("upkeep", -seasonStartUpkeep({
     division: team.division, seasonNumber, upkeepPerRaceDay: input.upkeepPerRaceDay, noUpkeep,
@@ -239,7 +245,8 @@ export function simulateSeasonStartCash(input: SeasonStartCashInput) {
     ending_balance: running,
     complete: !forcedSaleDue,
     steps,
-    expiringRiders: input.riders.filter((rider) =>
-      leavesBeforeWages(rider, endingSeasonNumber) && !input.retiringRiderIds.has(rider.id)),
+    // Kun dem, der kan forlænges: ikke den, der stopper, og ikke den, hvis frigivelse venter.
+    expiringRiders: input.riders.filter((rider) => leavesBeforeWages(rider, endingSeasonNumber)
+      && !input.retiringRiderIds.has(rider.id) && !input.waitingReleaseRiderIds.has(rider.id)),
   };
 }

@@ -213,3 +213,14 @@ test("#8966 en ukendt sponsor bliver til null, aldrig til 0", () => {
   });
   assert.deepEqual([s3.sponsor_base, s3.sponsor_variable, s3.net], [null, null, null]);
 });
+
+test("#8966: null i prognosens løn eller drift bliver ikke til 0 i visningen", () => {
+  const preview = buildSeasonSwitchPreview({
+    transactions: [], riders: [], settlement: {},
+    s3: { projected_salary: null, projected_upkeep: null, projected_academy_drift: null, projected_net: null },
+  });
+  assert.equal(preview.s3.salary, null);
+  assert.equal(preview.s3.upkeep, null);
+  assert.equal(preview.s3.academy_drift, null);
+  assert.equal(preview.s3.net, null);
+});

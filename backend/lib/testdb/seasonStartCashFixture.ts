@@ -224,8 +224,10 @@ export function buildSeasonStartTables(flags: Row): Tables {
 export type TeamLedger = Record<string, { balance: number; rows: unknown[][] }>;
 
 /** Kører skiftets pengefaser i motorens rækkefølge. Returnerer bogføring og saldo pr. hold. */
-export async function runEngineSeasonStart(flags: Row, { contracts = true } = {}) {
-  const memory = createSeasonStartMemoryDb(buildSeasonStartTables(flags));
+export async function runEngineSeasonStart(flags: Row, { contracts = true, change = (_db: Tables) => {} } = {}) {
+  const tables = buildSeasonStartTables(flags);
+  change(tables);
+  const memory = createSeasonStartMemoryDb(tables);
   const { expireAndRenewContracts } = await import("../sponsorContractsService.js");
   const { releaseExpiredContractRiders } = await import("../contractExpiryRelease.js");
   const { processSeasonStart } = await import("../economyEngine.js");

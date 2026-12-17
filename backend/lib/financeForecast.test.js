@@ -1105,3 +1105,59 @@ test("forecastRoster (#8966): kun ryttere med allerede udløbet kontrakt er ude"
   assert.deepEqual(forecastRoster(riders, 4).map((r) => r.id), ["expires-now", "later", "none"]);
   assert.equal(forecastRoster(riders, null).length, 4);
 });
+
+test("#8966: en valgt flerårig aftale gælder alle sine år, også efter det første", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+    seasonsAhead: 4,
+    activeContract: { start_season: 5, expires_after_season: 6, guaranteed_base: 400_000 },
+    pendingContract: { start_season: 7, expires_after_season: 9, guaranteed_base: 600_000 },
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.deepEqual(
+    multi.forecasts.map((f) => [f.inputs.sponsor_source, f.projected_sponsor]),
+    [["pending", 600_000], ["pending", 600_000], ["pending", 600_000], ["default", 515_200]],
+  );
+});
+
+test("#8966: et parkeret hold får ingen sponsor i prognosen, som ved skiftet", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000, parked_at: "2026-12-01T00:00:00Z" },
+    currentSeasonNumber: 6,
+    seasonsAhead: 2,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+    riders: [{ id: "r1", salary: 40_000, contract_end_season: 9 }],
+    noUpkeep: true,
+  });
+  for (const season of multi.forecasts) {
+    assert.equal(season.projected_sponsor, 0);
+    assert.equal(season.projected_division_adjustment, 0);
+    assert.equal(season.projected_net, -40_000);
+    assert.equal(season.inputs.sponsor_parked, true);
+  }
+});
+
+test("#8966: en ukendt startbalance giver ingen slutbalance og ingen risiko", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: null },
+    currentSeasonNumber: 6,
+    seasonsAhead: 2,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.equal(multi.summary.starting_balance, null);
+  assert.equal(multi.summary.ending_balance, null);
+  for (const season of multi.forecasts) {
+    assert.equal(season.starting_balance, null);
+    assert.equal(season.risk_tier, null);
+  }
+});
+
+test("forecastRoster (#8966): en solgt rytter, der venter på holdskiftet, lønnes stadig; en ventende frigivelse gør ikke", () => {
+  const riders = [
+    { id: "sold", contract_end_season: 3, pending_team_id: "buyer" },
+    { id: "released", contract_end_season: 6 },
+    { id: "stays", contract_end_season: 6 },
+  ];
+  assert.deepEqual(forecastRoster(riders, 4, new Set(["released"])).map((r) => r.id), ["sold", "stays"]);
+});

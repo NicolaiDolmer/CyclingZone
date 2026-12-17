@@ -289,7 +289,8 @@ export default function FinanceForecastCard({
           <h2 className="text-cz-1 font-semibold text-sm">{t("forecast.title")}</h2>
           <p className="text-cz-3 text-xs mt-0.5">{t("forecast.subtitle")}</p>
         </div>
-        {!unknownNet && (
+        {/* #8966: ingen risiko (null), intet mærke. Aldrig det gule standardmærke. */}
+        {!unknownNet && forecast.risk_tier != null && (
           <span
             className={`px-2.5 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 ${tier.badge}`}
           >

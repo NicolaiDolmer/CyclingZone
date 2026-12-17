@@ -7,7 +7,7 @@ import { computeFrozenSalary } from "./contractSeed.js";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
 import { loadTeamRetiringRiderIds } from "./riderProgressionEngine.js";
-import { simulateSeasonStartCash, type SeasonStartCashInput } from "./seasonStartCash.ts";
+import { leavesBeforeWages, simulateSeasonStartCash, type SeasonStartCashInput } from "./seasonStartCash.ts";
 import { captureException } from "./sentry.js";
 import {
   contractCoversSeason,
@@ -16,7 +16,8 @@ import {
   getPendingContract,
   pendingAppliesToSeason,
 } from "./sponsorContractsService.js";
-import { loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
+import { getActiveStageRaceByRider, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
+import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
 import { isDailyWageMode, readWageDeductionMode } from "./wageDeductionConfig.js";
@@ -130,12 +131,13 @@ async function loadStandings(supabase: Client, seasonId: string) {
 export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Client; teamId: string }) {
   const byTeam = (table: string, columns: string) => supabase.from(table).select(columns).eq("team_id", teamId);
   const [
-    [team], [season], riders, loans, boards, pullouts, facilities, staff,
+    [team], season, riders, loans, boards, pullouts, facilities, staff,
     activeContract, pendingContract, boardTestMode, facilitiesStage, academyDriftEnabled,
     upkeepPerRaceDay, noUpkeep, wageMode, waitingReleaseRiderIds,
   ] = await Promise.all([
     rows(supabase.from("teams").select("id, division, balance, sponsor_income, parked_at, debt_breach_streak").eq("id", teamId)),
-    rows(supabase.from("seasons").select("id, number").eq("status", "active")),
+    // Står to sæsoner aktive midt i et skifte, gælder den nyeste (#2743).
+    loadSingleActiveSeason(supabase, { select: "id, number", tag: "season-switch-state" }),
     // pagination-safe: one team's own roster, bounded by squad cap (<40)
     rows(byTeam("riders", "id, firstname, lastname, salary, prize_earnings_bonus, current_production_value, contract_end_season, pending_team_id, is_academy")
       .or("is_retired.is.null,is_retired.eq.false")),
@@ -157,11 +159,15 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
   if (!team) return null;
 
   const currentSeasonNumber: number | null = season?.number ?? null;
-  const [loanConfigs, standings, retiringRiderIds] = await Promise.all([
+  const expired = Number.isInteger(currentSeasonNumber)
+    ? riders.filter((rider) => leavesBeforeWages(rider, currentSeasonNumber!)).map((rider) => rider.id)
+    : [];
+  const [loanConfigs, standings, retiringRiderIds, racing] = await Promise.all([
     // pagination-safe: one division's loan types, three rows
     rows(supabase.from("loan_config").select("loan_type, origination_fee_pct, debt_ceiling").eq("division", team.division)),
     season ? loadStandings(supabase, season.id) : [],
     loadForecastRetiringRiderIds({ supabase, teamId, currentSeasonNumber }),
+    getActiveStageRaceByRider(supabase, expired),
   ]);
   const standing = standings.find((row) => row.team_id === teamId) ?? null;
   const defaultContract = await loadForecastDefaultContract({
@@ -171,7 +177,7 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
   return {
     team, season: season ?? null, currentSeasonNumber, riders, loans, loanConfigs, boards, facilities, staff, standings, standing,
     activeContract, pendingContract, defaultContract, boardTestMode, academyDriftEnabled, upkeepPerRaceDay, noUpkeep,
-    retiringRiderIds, waitingReleaseRiderIds,
+    retiringRiderIds, waitingReleaseRiderIds, stillRacingRiderIds: new Set(racing.keys()),
     facilitiesEnabled: evaluateFlagStage(facilitiesStage),
     dailyWages: isDailyWageMode(wageMode),
     pulloutFactor: pullouts.length > 0 ? Math.min(...pullouts.map((row) => (row.severity || 1000) / 1000)) : 1,
@@ -186,12 +192,13 @@ export type SeasonSwitchState = NonNullable<Awaited<ReturnType<typeof loadSeason
  */
 export function buildSeasonSwitchSettlement(state: SeasonSwitchState) {
   const { team, currentSeasonNumber, defaultContract } = state;
-  const startingBalance = Number(team.balance) || 0;
+  // null-saldo = ukendt, aldrig 0 (#8966).
+  const startingBalance = team.balance == null ? null : Number(team.balance);
   const unknown = {
     starting_balance: startingBalance, ending_balance: null, complete: false, steps: [],
     expiring_contracts: { count: 0, extension_salary: 0 },
   };
-  if (currentSeasonNumber === null) return unknown;
+  if (currentSeasonNumber === null || startingBalance === null) return unknown;
   const nextSeason = currentSeasonNumber + 1;
 
   let contract: Contract | null = defaultContract.contract;

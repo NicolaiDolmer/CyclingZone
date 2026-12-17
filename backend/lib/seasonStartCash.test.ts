@@ -85,3 +85,39 @@ test("et hold, der står til tvangssalg, får ikke en færdig balance", async ()
   });
   assert.equal(settlement.complete, false);
 });
+
+test("en akademirytter med udløbet kontrakt, der kører et etapeløb færdigt, betaler drift som i motoren", async () => {
+  const change = (db: Tables) => {
+    const rider = db.riders.find((r) => r.id === "rider-expiring-2")!;
+    db.race_entries.push({ race_id: "stage-race", rider_id: rider.id, team_id: rider.team_id });
+  };
+  const { ledger } = await runEngineSeasonStart(FLAG_SETS.upkeepAtStart, { change });
+  const settlement = await settlementFor("expiring", FLAG_SETS.upkeepAtStart, change);
+  const shown = settlement.steps
+    .filter((step) => step.amount && step.cash !== false)
+    .map((step) => [ENGINE_TYPE[step.key] ?? step.key, step.amount]);
+  assert.deepEqual({ balance: settlement.ending_balance, rows: shown }, ledger.expiring);
+});
+
+test("forlængelsesprisen tæller ikke en rytter, hvis frigivelse allerede venter", async () => {
+  const { expiring_contracts: expiring } = await settlementFor("waitingRelease", FLAG_SETS.live, (db) => {
+    db.riders.find((r) => r.id === "rider-waitingRelease-1")!.contract_end_season = 6;
+  });
+  assert.equal(expiring.count, 0);
+});
+
+test("ved to aktive sæsoner regner visningen med den nyeste", async () => {
+  const db = buildSeasonStartTables(FLAG_SETS.live);
+  db.seasons.find((s) => s.number === 5)!.status = "active";
+  const state = await loadSeasonSwitchState({ supabase: createSeasonStartMemoryDb(db), teamId: "team-plain" });
+  assert.equal(state!.currentSeasonNumber, 6);
+});
+
+test("en ukendt startbalance giver ingen balance efter skiftet", async () => {
+  const settlement = await settlementFor("plain", FLAG_SETS.live, (db) => {
+    db.teams.find((team) => team.name === "plain")!.balance = null;
+  });
+  assert.equal(settlement.starting_balance, null);
+  assert.equal(settlement.ending_balance, null);
+  assert.equal(settlement.complete, false);
+});

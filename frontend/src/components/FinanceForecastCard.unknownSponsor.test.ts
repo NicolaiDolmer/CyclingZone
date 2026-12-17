@@ -13,5 +13,9 @@ test("#8966 ukendt netto bliver aldrig til et tal", () => {
 
 test("#8966 uden et tal er der hverken mærke på dashboardet eller risiko på kortet", () => {
   assert.match(src, /if \(forecast\?\.projected_net == null\) return null;/);
-  assert.equal(src.match(/\{!unknownNet && \(/g)?.length, 2);
+  assert.equal(src.match(/\{!unknownNet && \(/g)?.length, 1);
+});
+
+test("#8966 uden risiko (null) intet mærke, aldrig det gule standardmærke", () => {
+  assert.match(src, /\{!unknownNet && forecast\.risk_tier != null && \(/);
 });
