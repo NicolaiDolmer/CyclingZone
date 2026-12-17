@@ -77,3 +77,13 @@ test("division og søgning ligger i tabellens ramme med tændt kontakt på compu
   assert.match(code, /empty=\{standardRows \? emptyState : undefined\}/);
   assert.match(code, /testId: "global-rank-search"/);
 });
+
+test("valg A (#9447): holdnavnet afkortes kun i standardrækken, med hele navnet i title", () => {
+  assert.ok(code.includes('const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-[24rem]";'));
+  assert.ok(code.includes("<span title={row.name} className={NAME_TRUNCATE}>"));
+  assert.match(
+    code,
+    /\{standardRows \? \(\s*(?:\/\/[^\n]*\n\s*)*<span title=\{row\.name\} className=\{NAME_TRUNCATE\}>/,
+    "afkortningen gælder kun med tændt kontakt på computer",
+  );
+});

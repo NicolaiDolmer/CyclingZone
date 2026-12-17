@@ -213,31 +213,30 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await expect(page.getByRole("combobox", { name: /Division/i }), "slukket kontakt: vælgeren står over tabellen som før").toHaveCount(1);
   });
 
-  test("kontakten tændt: overskriften står fast ved rul, navnet står fast ved rul til siden, og scrollbaren står nederst", async ({ page }) => {
+  test("kontakten tændt ved 1024 px (valg A, #9447): hele pointtallet står i rammen, navnet afkortes, og overskriften står fast ved rul", async ({ page }) => {
     await openWithSwitch(page, true, NARROW);
-    const frame = await page.locator("[data-table-frame]").getAttribute("data-table-frame");
     const before = await page.evaluate(() => {
       const table = document.querySelector("table")!;
-      const scroller = table.parentElement!;
+      let scroller: HTMLElement | null = table.parentElement;
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+      const right = scroller!.getBoundingClientRect().right;
+      const points = [...table.querySelectorAll("tbody tr td:last-child span")];
+      const names = [...table.querySelectorAll<HTMLElement>("tbody td:first-child [title]")];
       return {
-        overflowX: scroller.scrollWidth - scroller.clientWidth,
-        nameLeft: table.querySelector("tbody tr td")!.getBoundingClientRect().left,
-        secondLeft: table.querySelector("tbody tr td:nth-child(2)")!.getBoundingClientRect().left,
+        overflowX: table.scrollWidth - scroller!.clientWidth,
+        pointsCut: points.filter((el) => el.getBoundingClientRect().right > right + 0.5).length,
+        points: points.length,
+        truncated: names.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => ({ title: el.title, text: el.textContent })),
         firstRowTop: table.querySelector("tbody tr")!.getBoundingClientRect().top,
         pageOverflowX: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
-    expect(before.overflowX, "tabellen er bredere end rammen på en smal computer").toBeGreaterThan(20);
-    expect(before.pageOverflowX, "tabellen ruller i sin ramme og skubber ikke sidepanelet ud af siden").toBeLessThanOrEqual(0);
-
-    if (frame === "page") {
-      // Skinnen med scrollbaren står nederst på skærmen, før der er rullet.
-      const rail = page.locator("[data-table-rail]");
-      await expect(rail).toBeVisible();
-      const railBox = (await rail.boundingBox())!;
-      expect(railBox.y + railBox.height).toBeLessThanOrEqual(NARROW.height + 1);
-      expect(railBox.y + railBox.height).toBeGreaterThan(NARROW.height - 4);
-    }
+    expect(before.points).toBe(PAGE_SIZE);
+    expect(before.overflowX, "tabellen er ikke bredere end rammen").toBeLessThanOrEqual(0);
+    expect(before.pointsCut, "intet pointtal er skåret af ved rammens kant").toBe(0);
+    expect(before.truncated.length, "lange holdnavne afkortes med …").toBeGreaterThan(0);
+    for (const name of before.truncated) expect(name.title, "hele navnet står i title").toBe(name.text);
+    expect(before.pageOverflowX, "tabellen skubber ikke sidepanelet ud af siden").toBeLessThanOrEqual(0);
 
     // Rul lodret: i sidens rulleflade (standarden) eller i tabellens boks (fallback).
     await page.evaluate(() => {
@@ -261,16 +260,6 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     });
     expect(scrolled.headTop, "overskriften må ikke rulle ud af skærmen").toBeGreaterThanOrEqual(-0.5);
     expect(scrolled.headBottom, "overskriften dækker de rækker, der er rullet forbi").toBeGreaterThan(scrolled.firstRowTop);
-
-    // Rul vandret i tabellens ramme: navnet bliver, tallene flytter sig.
-    await page.evaluate((dx) => {
-      document.querySelector("table")!.parentElement!.scrollLeft = dx;
-    }, before.overflowX);
-    await expect
-      .poll(() => page.evaluate(() => document.querySelector("table tbody tr td:nth-child(2)")!.getBoundingClientRect().left))
-      .toBeLessThan(before.secondLeft - 15);
-    const nameLeft = await page.evaluate(() => document.querySelector("table tbody tr td")!.getBoundingClientRect().left);
-    expect(Math.abs(nameLeft - before.nameLeft), "navnekolonnen står fast").toBeLessThanOrEqual(1);
   });
 
   test("telefon: som i dag, også med tændt kontakt", async ({ page }) => {

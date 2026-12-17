@@ -157,31 +157,17 @@ const server = http.createServer(sirv(DIST, { single: true, dev: true }));
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const base = `http://127.0.0.1:${server.address().port}`;
 const CONSENT = JSON.stringify({ necessary: true, analytics: false, updated_at: "2026-11-26T00:00:00Z" });
-// CZ_VALG=A (#9447): kun 1024 px med tændt kontakt, to billeder: "i dag" og valg A
-// (holdnavnet afkortes med "...", så pointene står helt inde i rammen). Valg A er
-// kun CSS lagt på i browseren til billedet; der er ingen rettelse i koden.
+// CZ_VALG=A (#9447): kun 1024 px med tændt kontakt, ét billede pr. build. Kør det
+// med et build før valg A (CZ_NAVN=foer) og et build med valg A (CZ_NAVN=efter);
+// valg-a-ark.mjs sætter dem side om side med røde rammer om pointene.
 const VALG_A = process.env.CZ_VALG === "A";
+const VALG_A_NAVN = process.env.CZ_NAVN === "foer" ? "foer" : "efter";
 const VIEWS = VALG_A ? [{ key: "1024", width: 1024, height: 700, themes: ["light"] }] : [
   { key: "1440", width: 1440, height: 900, themes: ["light", "dark"] },
   { key: "390", width: 390, height: 844, themes: ["light", "dark"], phone: true },
   // Smal computer: tabellen er bredere end rammen, så scrollbarens plads kan ses.
   { key: "1024", width: 1024, height: 700, themes: ["light"] },
 ];
-
-// Valg A: afkort holdnavnet så meget, at tabellen ikke længere er bredere end rammen.
-function truncateNames() {
-  const table = document.querySelector('[data-table-engine="tanstack"] table');
-  let scroller = table.parentElement;
-  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
-  const over = table.scrollWidth - scroller.clientWidth;
-  const links = [...table.querySelectorAll("tbody td:first-child a")];
-  const widest = Math.max(...links.map((a) => a.getBoundingClientRect().width));
-  const cap = Math.max(60, Math.floor(widest - Math.max(0, over) - 16));
-  const style = document.createElement("style");
-  style.textContent = `[data-table-engine="tanstack"] tbody td:first-child a{display:inline-block;max-width:${cap}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}`;
-  document.head.appendChild(style);
-  return { overFoer: over, navnLoft: cap };
-}
 
 // Står pointene helt inde i rammen? (højre kant af pointcellen mod rammens højre kant)
 function pointFacts() {
@@ -196,7 +182,12 @@ function pointFacts() {
     vandretRul: table.scrollWidth > scroller.clientWidth,
     pointAfskaaret: cells.filter((c) => c.getBoundingClientRect().right > right + 0.5).length,
     pointCeller: cells.length,
-    afkortedeNavne: [...table.querySelectorAll("tbody td:first-child a")].filter((a) => a.scrollWidth > a.clientWidth + 1).length,
+    afkortedeNavne: [...table.querySelectorAll("tbody td:first-child [title]")].filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+    pointKolonne: (() => {
+      const r = [...table.querySelectorAll("thead th")].at(-1).getBoundingClientRect();
+      const f = scroller.getBoundingClientRect();
+      return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(Math.min(r.right, f.right) - r.left), h: Math.round(Math.min(f.bottom, window.innerHeight) - r.top - 4) };
+    })(),
   };
 }
 const results = {};
@@ -216,7 +207,7 @@ try {
           localStorage.setItem("cz-theme", th);
           localStorage.setItem("cz_mock_tanstack_table", on ? "1" : "0");
         } catch { /* uden storage vises standarden */ }
-      }, { consent: CONSENT, theme, on: STATE === "efter" });
+      }, { consent: CONSENT, theme, on: VALG_A || STATE === "efter" });
       await ctx.addInitScript(installOverlay, MOCK);
       const page = await ctx.newPage();
       await page.goto(`${base}/standings?tab=global`, { waitUntil: "load" });
@@ -229,16 +220,10 @@ try {
         console.log(`ok ${name(step)}`);
       };
       if (VALG_A) {
-        const shotA = async (variant) => {
-          const key = `verdensrangliste-1024-${variant}`;
-          results[key] = await page.evaluate(pointFacts);
-          await page.screenshot({ path: join(OUT, `${key}.png`) });
-          console.log(`ok ${key}`);
-        };
-        await shotA("i-dag");
-        results["verdensrangliste-1024-valg-a-css"] = await page.evaluate(truncateNames);
-        await page.waitForTimeout(300);
-        await shotA("valg-a");
+        const key = `verdensrangliste-1024-valg-a-${VALG_A_NAVN}`;
+        results[key] = await page.evaluate(pointFacts);
+        await page.screenshot({ path: join(OUT, `${key}.png`) });
+        console.log(`ok ${key}`);
         await ctx.close();
         continue;
       }
@@ -259,4 +244,4 @@ try {
   await browser.close();
   server.close();
 }
-writeFileSync(join(OUT, VALG_A ? "maalinger-valg-a-1024.json" : `maalinger-${STATE}.json`), `${JSON.stringify(results, null, 2)}\n`);
+writeFileSync(join(OUT, VALG_A ? `maalinger-valg-a-1024-${VALG_A_NAVN}.json` : `maalinger-${STATE}.json`), `${JSON.stringify(results, null, 2)}\n`);

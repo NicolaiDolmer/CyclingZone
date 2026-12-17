@@ -30,6 +30,9 @@ const PAGE_SIZE = 50;
 // finder Tailwinds scanner dem ikke. Standardrækken (#9329) er én linje på 18 px.
 const NAME_CELL = "flex flex-wrap items-center gap-2";
 const NAME_CELL_STANDARD = "flex h-[18px] items-center gap-2 whitespace-nowrap";
+// #9447 (valg A): holdnavnets loft i standardrækken. Målt med mock-data: ved 1024 px
+// var tabellen 28 px bredere end rammen, og pointene blev skåret af. Fra 1100 px er der plads.
+const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-[24rem]";
 
 function MovementBadge({ movement, t }) {
   if (movement == null) {
@@ -143,7 +146,15 @@ function GlobalRankBody() {
               #{row.global_rank}
             </span>
             <MovementBadge movement={row.movement} t={t} />
-            <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
+            {standardRows ? (
+              // #9447 (valg A): på smal computer afkortes holdnavnet med "…", så pointene
+              // aldrig skæres af. Hele navnet står i title. Loftet følger skærmbredden.
+              <span title={row.name} className={NAME_TRUNCATE}>
+                <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
+              </span>
+            ) : (
+              <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
+            )}
             {isMe && (
               <span className="shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-bold uppercase"
                 style={{ backgroundColor: "rgb(var(--me-badge-bg))", color: "rgb(var(--me-badge-fg))" }}>
