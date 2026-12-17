@@ -53,7 +53,8 @@
     "lastDay": "Afgelopen 24 uur",
     "lockedSalesLine": "Geld uit vastgezette verkopen",
     "afterSwitch": "Na de seizoenswissel op {date}",
-    "approx": "ongeveer {value}"
+    "approx": "ongeveer {value}",
+    "lastRace": "Laatste koers"
   },
   "lockedSalesBox": {
     "heading": "Vast tot de ploegwissel",

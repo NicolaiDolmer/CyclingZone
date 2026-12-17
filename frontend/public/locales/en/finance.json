@@ -53,7 +53,8 @@
     "lastDay": "Last 24 hours",
     "lockedSalesLine": "Money from locked sales",
     "afterSwitch": "After the season switch on {date}",
-    "approx": "about {value}"
+    "approx": "about {value}",
+    "lastRace": "Last race"
   },
   "lockedSalesBox": {
     "heading": "Locked until transfer",

@@ -53,7 +53,8 @@
     "lastDay": "Dernières 24 heures",
     "lockedSalesLine": "Argent des ventes bloquées",
     "afterSwitch": "Après le changement de saison le {date}",
-    "approx": "environ {value}"
+    "approx": "environ {value}",
+    "lastRace": "Dernière course"
   },
   "lockedSalesBox": {
     "heading": "Bloqué jusqu'au changement d'équipe",

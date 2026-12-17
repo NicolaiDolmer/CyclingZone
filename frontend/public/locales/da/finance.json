@@ -53,7 +53,8 @@
     "lastDay": "Seneste døgn",
     "lockedSalesLine": "Penge fra låste salg",
     "afterSwitch": "Efter sæsonskiftet {date}",
-    "approx": "cirka {value}"
+    "approx": "cirka {value}",
+    "lastRace": "Seneste løb"
   },
   "lockedSalesBox": {
     "heading": "Låst til holdskifte",

@@ -623,6 +623,17 @@ export default function FinancePage() {
   const balancePoints = balanceSeries(seasonTxs.rows, balanceNow, seasonTxs.at);
   const lastDay = lastDayChange(seasonTxs.rows, balanceNow, seasonTxs.at);
   const currentLedger = thisSeasonLedger(seasonSwitch, prizeSummary.rows);
+  // Den nyeste løbspræmie (kun posteringer med et løb), som listen viste øverst før.
+  /** @type {any[]} */
+  const prizeRowsAny = prizeSummary.rows;
+  /** @type {any} */
+  let lastRaceTx = null;
+  for (const tx of prizeRowsAny) {
+    if (tx.race_id && (!lastRaceTx || tx.created_at > lastRaceTx.created_at)) lastRaceTx = tx;
+  }
+  const lastRace = lastRaceTx
+    ? { raceId: lastRaceTx.race_id, name: lastRaceTx.race_name || t("prizeList.fallbackName"), amount: Number(lastRaceTx.amount) || 0 }
+    : null;
   const nextLedger = nextSeasonLedger(forecast, seasonSwitch?.season?.next_number ?? null);
   // #4025: Overblikkets målinger går gennem financeEvents.ts, så den nye form
   // sender de samme hændelser som den gamle. Fold-ud har ingen hændelse i
@@ -702,6 +713,7 @@ export default function FinancePage() {
                 lockedSales={lockedSales}
                 afterSwitch={afterSwitch(seasonSwitch)}
                 txLabel={txName}
+                lastRace={lastRace}
                 onTrack={trackOverview}
               />
               <I18nReadyGate ns="dashboard">
@@ -722,7 +734,7 @@ export default function FinancePage() {
             </div>
             <FinanceWarnings warnings={forecast?.warnings} />
             <div data-tour="finance-loans">
-              <FinanceLoanSummary loanData={loanData} accruedInterest={totalAccruedInterest} onOpenTab={openTab} />
+              <FinanceLoanSummary loanData={loanData} accruedInterest={totalAccruedInterest} maxLoan={maxLoan} onOpenTab={openTab} />
             </div>
           </div>
         </TabPanel>

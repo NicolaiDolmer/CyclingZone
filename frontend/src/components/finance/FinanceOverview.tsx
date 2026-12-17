@@ -186,7 +186,7 @@ export function BalanceSparkline({ points, label }: { points: BalancePoint[]; la
 // ── Kort 1: Balance ─────────────────────────────────────────────────────────
 
 export function FinanceBalanceCard({
-  balance, reserved, points, lastDay, lockedSales, afterSwitch, txLabel, onTrack,
+  balance, reserved, points, lastDay, lockedSales, afterSwitch, txLabel, onTrack, lastRace = null,
 }: {
   balance: number;
   reserved: number;
@@ -196,6 +196,8 @@ export function FinanceBalanceCard({
   afterSwitch: { at: string; balance: number } | null;
   txLabel: (tx: FinanceTx) => ReactNode;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;
+  /** Seneste loebspraemie: stod foer fremme paa Overblik (loebspraemie-listen). */
+  lastRace?: { raceId: string; name: string; amount: number } | null;
 }) {
   const { t: rawT } = useTranslation(["finance", "dashboard"]);
   const t = rawT as unknown as T;
@@ -232,6 +234,16 @@ export function FinanceBalanceCard({
             <SubRow key={tx.id} label={txLabel(tx)} value={signed(Number(tx.amount) || 0)} />
           ))}
         </FoldRow>
+      )}
+      {lastRace && (
+        <div className="flex min-h-11 items-center gap-2 border-t border-cz-border text-sm text-cz-1" data-testid="finance-last-race">
+          <span className="flex-1 min-w-0 truncate">
+            {t("finance:balance.lastRace")},{" "}
+            <RaceLink id={lastRace.raceId} stage={undefined} state={undefined} className="hover:text-cz-accent-t">{lastRace.name}</RaceLink>
+          </span>
+          <span className="font-medium tabular-nums">{signed(lastRace.amount)}</span>
+          <span className="w-4 shrink-0" aria-hidden="true" />
+        </div>
       )}
       {lockedSales.total > 0 && (
         <FoldRow

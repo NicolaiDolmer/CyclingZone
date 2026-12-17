@@ -34,7 +34,7 @@ export function DebtAmount({ loanData }) {
  * knappen er den samme. Fuld låneadministration står på fanen Lån.
  * `onOpenTab` får fanens navn; `accruedInterest` er renten på de aktive lån.
  */
-export default function FinanceLoanSummary({ loanData, accruedInterest = 0, onOpenTab }) {
+export default function FinanceLoanSummary({ loanData, accruedInterest = 0, maxLoan = /** @type {number | null} */ (null), onOpenTab }) {
   const { t } = useTranslation("finance");
   const activeLoans = activeLoansOf(loanData);
   if (activeLoans == null) return null;
@@ -52,6 +52,12 @@ export default function FinanceLoanSummary({ loanData, accruedInterest = 0, onOp
             {accruedInterest > 0
               ? t("loanSummary.owedWithInterest", { owed, interest: formatNumber(accruedInterest) })
               : t("loanSummary.owed", { value: owed })}
+          </p>
+        )}
+        {/* #4025: hvad man kan låne lige nu stod på Overblik før; det gør det stadig. */}
+        {maxLoan != null && (
+          <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
+            {t("loans.take.maxBorrowable", { value: formatNumber(maxLoan) })}
           </p>
         )}
       </div>

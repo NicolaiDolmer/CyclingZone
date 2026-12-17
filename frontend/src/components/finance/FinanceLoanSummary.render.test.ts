@@ -107,7 +107,7 @@ test("#9447 gælden: et tal, når lånene er hentet, ellers en grund og aldrig 0
 
 test("#9447 Økonomi-siden bruger lånedelen og åbner fanen med sit navn", () => {
   const page = readFileSync(new URL("../../pages/FinancePage.jsx", import.meta.url), "utf8");
-  assert.match(page, /<FinanceLoanSummary loanData=\{loanData\} accruedInterest=\{totalAccruedInterest\} onOpenTab=\{openTab\} \/>/);
+  assert.match(page, /<FinanceLoanSummary loanData=\{loanData\} accruedInterest=\{totalAccruedInterest\} maxLoan=\{maxLoan\} onOpenTab=\{openTab\} \/>/);
   assert.match(page, /<DebtAmount loanData=\{loanData\} \/>/);
   assert.match(page, /<TabPanel value="loans">/, "fanen hedder loans");
   assert.match(page, /\{!loanData \? \(\s*<p className="text-cz-3 text-sm">\{t\("debt\.unavailable"\)\}<\/p>/, "fanen Lån siger det samme, når lånene ikke er hentet");
