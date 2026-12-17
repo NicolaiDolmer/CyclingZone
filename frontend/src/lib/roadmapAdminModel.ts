@@ -227,9 +227,15 @@ export function isAdminTab(value: unknown): value is AdminTab {
   return ADMIN_TABS.some((t) => t.key === value);
 }
 
-// Horisonter, som vælgeren tilbyder (#7895): planens rækkefølge + "uden tid"
+// Horisonter, som vælgeren tilbyder (#7895): de kommende måneder (#9136), planens rækkefølge + "uden tid"
 // til idéer. Ny sæson/kvartal tilføjes i HORIZON_ORDER i roadmapModel.ts.
-export const HORIZONS: readonly string[] = [...HORIZON_ORDER, UNSCHEDULED];
+export const MONTH_CHOICES = 4;
+export function horizonChoices(now: Date): string[] {
+  const months = Array.from({ length: MONTH_CHOICES }, (_, i) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1)).toISOString().slice(0, 7));
+  return [...months, ...HORIZON_ORDER, UNSCHEDULED];
+}
+export const HORIZONS: readonly string[] = horizonChoices(new Date());
 export type AdminHorizon = string;
 
 export function horizonLabel(horizon: string | null | undefined): string {

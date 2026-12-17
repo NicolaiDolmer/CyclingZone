@@ -499,7 +499,7 @@ export default function GrowthRoadmapTab() {
     >
       {row.horizon && !HORIZONS.includes(row.horizon) && <option value={row.horizon}>{horizonLabel(row.horizon)}</option>}
       {HORIZONS.filter((h) => validRoadmapPlan(row.status, row.issue_ref, h)).map((h) => <option key={h} value={h}>{HORIZON_LABELS[h]}</option>)}
-      <option value="fixed">ISO-uge eller dato</option>
+      <option value="fixed">Anden måned, uge eller dato</option>
     </Select>
   );
 

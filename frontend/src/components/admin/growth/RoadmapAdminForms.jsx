@@ -66,10 +66,10 @@ function HorizonField({ uid, value, onChange }) {
       <Select id={uid} size="sm" value={custom ? "fixed" : value}
         onChange={(e) => onChange(e.target.value === "fixed" ? "" : e.target.value)}>
         {HORIZONS.map((key) => <option key={key} value={key}>{HORIZON_LABELS[key]}</option>)}
-        <option value="fixed">ISO-uge eller dato</option>
+        <option value="fixed">Anden måned, uge eller dato</option>
       </Select>
       {custom && (
-        <Input size="sm" aria-label="ISO-uge eller dato" placeholder="2026-W49 / 2026-12-01"
+        <Input size="sm" aria-label="Måned, uge eller dato" placeholder="2027-05 / 2027-W18 / 2027-05-01"
           value={value} onChange={(e) => onChange(e.target.value)} />
       )}
     </Field>
@@ -127,7 +127,7 @@ export function ItemFormModal({ open, item, initialStatus, flags, planned, onClo
     const planChanged = !item || form.status !== item.status || horizon !== item.horizon
       || issueRef !== (item.issue_ref ?? null) || (form.approved && !item.approved);
     if (planChanged && !validRoadmapPlan(form.status, issueRef, horizon)) { setError(PLAN_ERROR); return; }
-    if (horizon !== item?.horizon && !validHorizon(horizon)) { setError("Angiv en gyldig ISO-uge eller dato."); return; }
+    if (horizon !== item?.horizon && !validHorizon(horizon)) { setError("Angiv en gyldig måned, uge eller dato."); return; }
     setSaving(true);
     setError("");
     const now = nowIso();
@@ -259,7 +259,7 @@ export function SplitItemModal({ open, item, onClose, onSaved }) {
     const issueRef = parseIssueRef(form.issue_ref);
     const horizon = form.horizon.trim();
     if (!validRoadmapPlan(form.status, issueRef, horizon)) { setError(PLAN_ERROR); return; }
-    if (!validHorizon(horizon)) { setError("Angiv en gyldig ISO-uge eller dato."); return; }
+    if (!validHorizon(horizon)) { setError("Angiv en gyldig måned, uge eller dato."); return; }
     setSaving(true);
     setError("");
     try {

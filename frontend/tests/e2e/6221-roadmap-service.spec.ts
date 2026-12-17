@@ -50,7 +50,7 @@ test('#6221: admin stats and visible split controls use backend routes', async (
   await dialog.getByLabel('Restens titel (DA)').fill('Rest DA');
   await dialog.getByLabel('Status').selectOption('planned');
   await dialog.getByLabel('Tidspunkt', { exact: true }).selectOption('fixed');
-  await dialog.getByLabel('ISO-uge eller dato', { exact: true }).fill('2026-W42');
+  await dialog.getByLabel('Måned, uge eller dato', { exact: true }).fill('2026-W42');
   await dialog.getByRole('button', { name: 'Del punkt', exact: true }).click();
   await expect(dialog.getByText('Planlagt kræver et GitHub-issue og et fast tidspunkt.')).toBeVisible();
   expect(splitCalls).toBe(0);
