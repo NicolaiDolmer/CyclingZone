@@ -106,7 +106,6 @@
   },
   "potentialEstimate": {
     "learningBody": "Zijn eerste schatting komt na zijn eerste trainingen bij je team.",
-    "notAFactLong": "Een schatting, geen feit. Zelfs een zekere inschatting kan er net naast zitten.",
     "builtOnLabel": "Gebaseerd op",
     "builtOnNamed": "{count, plural, one {# blik} other {# blikken}} van {name} (scout van niveau {tier})",
     "builtOnDefault": "{count, plural, one {# blik} other {# blikken}} van de standaardscout van je team (rating {overall})",

@@ -99,6 +99,7 @@ const OWN_IDS = new Set([
 const PAST_PEAK_VALUE = 27;
 
 // ?prognosis=pending viser en nykøbt rytter, ?prognosis=untrained en uden træningsdage (#9230).
+// ?prognosis=typesPending viser det store tal uden typeliste, som lige efter skiftet (#9230).
 // ?prognosisHorizon=year viser ryttere forbi toppen: alle tal er niveauet om et år (#9230).
 function prognosisFor(view: PotentialView): PrognosisView {
   if (view.hidden) return { hidden: true, reason: "noEstimate" };
@@ -175,7 +176,8 @@ export function previewReport(id: string, seed: SeedReport, own: boolean) {
   // ingen type over det store tal.
   // En nykøbt rytter uden beregnet række har ingen liste endnu, som i prod.
   const pending = prognosis?.hidden === true && prognosis.reason === "pending";
-  const types = !view.hidden && !pending && seed.types?.length
+  const typesPending = own && previewParam("prognosis") === "typesPending";
+  const types = !view.hidden && !pending && !typesPending && seed.types?.length
     ? seed.types.map(({ key, now, progLo, progHi }) => {
       const mid = Math.round((progLo + progHi) / 2);
       if (!prognosis || prognosis.hidden) return { key, now, prog: Math.max(now, mid) };

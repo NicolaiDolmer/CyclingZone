@@ -106,7 +106,6 @@
   },
   "potentialEstimate": {
     "learningBody": "Sa première estimation arrive après ses premiers entraînements dans ton équipe.",
-    "notAFactLong": "Une estimation, pas une certitude. Même une lecture sûre peut tomber un peu à côté.",
     "builtOnLabel": "Repose sur",
     "builtOnNamed": "{count, plural, one {# observation} other {# observations}} de {name} (recruteur de palier {tier})",
     "builtOnDefault": "{count, plural, one {# observation} other {# observations}} du recruteur par défaut de ton équipe (note {overall})",

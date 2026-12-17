@@ -91,10 +91,16 @@ function typePrognosis(row) {
 }
 
 // Bar: fyldt til niveauet i dag og ét mærke ved prognosen. #9106: potentiale pr. type
-// har et stiplet mærke, så de to tal aldrig ligner hinanden.
-function PrognosisBar({ now, prog, height, dashed = false }) {
+// har et stiplet mærke, så de to tal aldrig ligner hinanden. #9230: `mark` ("top", "year"
+// eller "potential") giver skærmlæsere barens betydning, fordi teksten under listen er kort.
+const BAR_LABEL = { top: "barTop", year: "barYear", potential: "barPotential" };
+
+function PrognosisBar({ now, prog, height, mark }) {
+  const { t } = useTranslation("rider");
+  const dashed = mark === "potential";
+  const label = t(`profile.scouting.${prog == null ? "barNow" : BAR_LABEL[mark]}`, { now, prog });
   return (
-    <div className={`relative ${height}`} aria-hidden="true">
+    <div className={`relative ${height}`} role="img" aria-label={label}>
       <div className="absolute inset-0 rounded-full bg-cz-subtle overflow-hidden">
         <div className="absolute inset-y-0 left-0 bg-cz-accent rounded-full" style={{ width: barPct(now) }} />
       </div>
@@ -113,14 +119,15 @@ function PrognosisBar({ now, prog, height, dashed = false }) {
 }
 
 // Én ryttertype-række: navn · bar (nu-fyld + prognose-mærke) · nu / prognose-tal.
-function TypeRow({ typeKey, now, prog, label, dashed = false }) {
+function TypeRow({ typeKey, now, prog, label, mark }) {
   return (
     <div className="flex items-center gap-3" data-type={typeKey} data-prog={prog ?? undefined}>
       <span className="w-[110px] shrink-0 text-[12px] text-cz-2 truncate">{label}</span>
-      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" dashed={dashed} /></div>
-      <span className="w-[64px] shrink-0 text-right font-mono tabular-nums text-2xs">
+      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" mark={mark} /></div>
+      {/* Baren siger de samme to tal med ord til skærmlæsere. */}
+      <span aria-hidden="true" className="w-[64px] shrink-0 text-right font-mono tabular-nums text-2xs">
         <span className="text-cz-1 font-bold">{now}</span>
-        {prog != null && !(dashed && prog === now) && <span className="text-cz-3"> · {prog}</span>}
+        {prog != null && !(mark === "potential" && prog === now) && <span className="text-cz-3"> · {prog}</span>}
       </span>
     </div>
   );
@@ -132,7 +139,7 @@ function TypeRow({ typeKey, now, prog, label, dashed = false }) {
 // samme tal, og må ikke kunne se forskellige ud.
 // #6110: `prog` + progressionLabel, se TypeRow.
 // #5435: `extra` = anlæggets anden rolle, vist inde i samme sektion.
-function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null, dashed = false }) {
+function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null, mark }) {
   return (
     <div data-type={typeKey} data-prog={prog ?? undefined} className="border-b border-cz-border pb-3.5 mb-3.5">
       <span className={`font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>
@@ -159,7 +166,7 @@ function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel
           </span>
         )}
       </div>
-      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" dashed={dashed} /></div>
+      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" mark={mark} /></div>
       {extra}
     </div>
   );
@@ -194,6 +201,7 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", y
     ? orderedTypes.filter((r) => r.key !== primaryRow.key && r.key !== naturalSecondaryRow?.key)
     : orderedTypes;
   const potential = basis === "potential";
+  const mark = potential ? "potential" : year ? "year" : "top";
   const trainedSubtitle = untrained ? "typesSubtitleNormal" : "typesSubtitleNoLoft";
   const copy = potential
     ? { title: "typesTitlePotential", subtitle: "typesSubtitlePotential", primary: "primaryPotentialLabel", legend: "typesLegendPotential" }
@@ -225,12 +233,12 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", y
           extra={naturalSecondaryRow && (
             <div className="mt-3" data-testid="scouting-natural-secondary">
               <TypeRow typeKey={naturalSecondaryRow.key} now={naturalSecondaryRow.now}
-                prog={typePrognosis(naturalSecondaryRow)} dashed={potential}
+                prog={typePrognosis(naturalSecondaryRow)} mark={mark}
                 label={tTypes(`types.${naturalSecondaryRow.key}`)} />
             </div>
           )}
           progressionLabel={t(`profile.scouting.${copy.primary}`)}
-          dashed={potential}
+          mark={mark}
         />
       )}
       {primaryRow && secondaryRows.length > 0 && (
@@ -238,13 +246,10 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", y
           {t("profile.scouting.otherRolesNaturalLabel")}
         </span>
       )}
-      {primaryRow && secondaryRows.length > 0 && (
-        <p className="text-cz-3 text-3xs mt-0 mb-2">{t("profile.scouting.otherRolesNote")}</p>
-      )}
       <div className="space-y-2">
         {secondaryRows.map((row) => (
           <TypeRow key={row.key} typeKey={row.key} now={row.now}
-            prog={typePrognosis(row)} dashed={potential}
+            prog={typePrognosis(row)} mark={mark}
             label={tTypes(`types.${row.key}`)} />
         ))}
       </div>
@@ -356,7 +361,21 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
           <p className="text-cz-2 text-[12.5px] mt-1 mb-0" data-testid="scouting-prognosis-pending">{t(prognosisTitleKey(prognosisView))}</p>
         )}
         {canLookAgain && <div className="mt-1.5">{scoutAction}</div>}
-        <p className="text-cz-3 text-3xs mt-3 mb-0">{t("scouting:potentialEstimate.notAFactLong")}</p>
+      </div>
+    </SectionCard>
+  );
+}
+
+// #9230: lige efter skiftet findes det store tal, men typerne er ikke regnet endnu. Sig det
+// kort i stedet for at lade listen mangle uden forklaring.
+function TypesPending({ year, t }) {
+  return (
+    <SectionCard>
+      <div className="flex items-baseline justify-between gap-2" data-testid="scouting-types-pending">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
+          {t(year ? "profile.scouting.typesTitleYear" : "profile.scouting.typesTitle")}
+        </h3>
+        <span className="text-cz-2 text-[12.5px]">{t("profile.scouting.typesPending")}</span>
       </div>
     </SectionCard>
   );
@@ -368,14 +387,17 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
 export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, t, lang }) {
   const prognosis = prognosisViewOf(report);
   const untrained = isUntrainedPrognosis(prognosis);
+  const hasTypes = report.types?.length > 0;
+  const typesPending = report.own && !hasTypes && prognosis?.hidden === false && prognosis.basis === "trend";
   return (
     <div className="space-y-3">
       <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
-      {report.types?.length > 0 && (
+      {typesPending && <TypesPending year={isYearPrognosis(prognosis)} t={t} />}
+      {hasTypes && (
         <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}
           basis={report.typesBasis ?? "prognosis"} year={isYearPrognosis(prognosis)} untrained={untrained} fallback={report.typesFallback ?? null}>
-          {report.typesBasis !== "potential" && (
-            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t(untrained ? "profile.scouting.typesPaceNoteNormal" : "profile.scouting.typesPaceNote")}</p>
+          {untrained && report.typesBasis !== "potential" && (
+            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-untrained-note">{t("profile.scouting.typesPaceNoteNormal")}</p>
           )}
           {report.precision && <PrecisionNote precision={report.precision} t={t} lang={lang} />}
         </RolePrognosis>
