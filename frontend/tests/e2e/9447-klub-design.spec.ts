@@ -22,6 +22,8 @@ async function mockClub(page: import("@playwright/test").Page) {
   });
 }
 
+const TOTAL_950 = /^(Løn i alt for dit hold: 950 CZ\$\/sæson|Total salary for your team: 950 CZ\$\/season)$/;
+
 test.beforeEach(async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
@@ -68,9 +70,38 @@ test("Klub staff tab has no intro count line above the table (#9447)", async ({ 
   await expect(main.getByRole("table").first()).toBeVisible();
   await expect(main.getByText(/(chefer på tværs af ligaen|chiefs across the league)/)).toHaveCount(0);
   // Ejer 17/12 (valg 1A): samlet løn for mit hold står én gang, under tabellen.
-  await expect(main.getByTestId("staff-total-salary")).toHaveText(
-    /^(Løn i alt for dit hold: [\d.]+ CZ\$\/sæson|Total salary for your team: [\d,]+ CZ\$\/season)$/,
-  );
+  // Prøvedata: mit hold har tre ansatte med løn 600 + 250 + 100 = 950.
+  await expect(main.getByTestId("staff-total-salary")).toHaveText(TOTAL_950);
+});
+
+test("Klub staff total salary stays the whole team's when a filter is on (#9447)", async ({ page }) => {
+  await page.goto("/klub?tab=staff");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table").first()).toBeVisible();
+  // Søg på en chef fra et andet hold: tabellen viser kun hende, summen er stadig mit hele hold.
+  await main.locator("#staff-search").fill("Ingrid");
+  await expect(main.getByText("Ingrid Solheim").first()).toBeVisible();
+  await expect(main.getByText("Bjarne Holmqvist")).toHaveCount(0);
+  await expect(main.getByTestId("staff-total-salary")).toHaveText(TOTAL_950);
+});
+
+test("Klub staff tab shows no total salary line when my team has no staff (#9447)", async ({ page }) => {
+  // Kun andre holds chefer i oversigten: der er ingen løn at summere for mit hold.
+  await page.route(/\/api\/staff\/directory/, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    const res = clubMockRoute("GET", "/api/staff/directory", "", null);
+    const staff = (res.body as { staff: { teamName: string }[] }).staff.filter((row) => row.teamName !== "Dit hold");
+    return route.fulfill({
+      status: 200,
+      headers: { ...corsHeaders(request), "content-type": "application/json" },
+      body: JSON.stringify({ staff }),
+    });
+  });
+  await page.goto("/klub?tab=staff");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Ingrid Solheim").first()).toBeVisible();
+  await expect(main.getByTestId("staff-total-salary")).toHaveCount(0);
 });
 
 test("Klub stair steps show only the number; CZ$ stays on button and upkeep line (#9447)", async ({ page }) => {
