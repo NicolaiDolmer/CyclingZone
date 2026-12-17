@@ -453,15 +453,62 @@ test("målingen deles efter alder: de unges første dage vejer mindre, når de s
   }));
   const measured = measurePersistenceByAge([...samples, { age: 23, ratios: samples[0].ratios }]);
   const { byAge } = measured;
-  assert.deepEqual(byAge.map((p) => p.age), [17, 20, 23, 32]);
+  assert.deepEqual(byAge.map((p) => p.age), [17, 20, 32], "en gruppe, der aldrig er målt, udelades");
   assert.ok(byAge[0].priorDates > byAge[1].priorDates);
-  assert.equal(byAge[2].priorDates, measured.priorDates, "en for lille gruppe bruger tallet for alle");
   assert.equal(priorDatesAt(measured, 16), byAge[0].priorDates);
-  assert.equal(priorDatesAt(measured, 40), byAge[3].priorDates);
+  assert.equal(priorDatesAt(measured, 40), byAge[2].priorDates);
+  const middle = [byAge[1].priorDates, byAge[2].priorDates].sort((a, b) => a - b);
+  assert.ok(priorDatesAt(measured, 23) >= middle[0] && priorDatesAt(measured, 23) <= middle[1], "de nærmeste grupper gælder");
   const between = priorDatesAt(measured, 18.5);
   assert.ok(between < byAge[0].priorDates && between > byAge[1].priorDates, "glidende mellem grupperne");
   assert.equal(priorDatesAt({ priorDates: 2 }, 20), 2);
   assert.deepEqual(measurePersistenceByAge([]), { ...DEFAULT_PERSISTENCE, byAge: [] });
+});
+
+// Unge med store udsving og ældre med faste forskelle, som i spillet.
+const agedSamples = (counts) => {
+  const next = rng(23);
+  return Object.entries(counts).flatMap(([age, count]) => Array.from({ length: count }, () => {
+    const level = 0.5 + next();
+    const noise = Number(age) <= 18 ? 3 : 0.2;
+    return { age: Number(age), ratios: Array.from({ length: 28 }, () => Math.max(0, level + noise * (next() - 0.5))) };
+  }));
+};
+
+test("sæsonskiftet: de yngste beholder deres måling, når gruppen bliver for lille på én dag", () => {
+  const before = agedSamples({ 16: 90, 17: 90, 18: 90, 20: 400, 23: 400, 27: 400, 32: 400 });
+  // Gemt i databasen som JSON og læst igen af den næste kørsel.
+  const saved = JSON.parse(JSON.stringify(measurePersistenceByAge(before)));
+  assert.equal(saved.byAge.length, 5);
+  const after = before.map((s) => ({ ...s, age: s.age + 1 })); // 16-18 falder fra 270 til 180
+  const next = measurePersistenceByAge(after, saved);
+  assert.deepEqual(next.byAge[0], saved.byAge[0]);
+  for (const age of [16, 17]) assert.equal(priorDatesAt(next, age), priorDatesAt(saved, age));
+  assert.ok(priorDatesAt(next, 17) > next.priorDates, "ikke tallet for alle");
+  // Også når der går mange kørsler, før gruppen er stor nok igen.
+  const later = measurePersistenceByAge(after.filter((s) => s.age > 18), JSON.parse(JSON.stringify(next)));
+  assert.deepEqual(later.byAge[0], saved.byAge[0], "en tom gruppe beholder også sin måling");
+  // Uden gemt måling gælder den nærmeste gruppe.
+  const fresh = measurePersistenceByAge(after);
+  assert.equal(fresh.byAge[0].from, 18);
+  assert.equal(priorDatesAt(fresh, 17), fresh.byAge[0].priorDates);
+  // For lidt data i alt: hele den gemte måling står.
+  assert.deepEqual(measurePersistenceByAge([], saved), saved);
+});
+
+test("ingen blafren omkring grænsen: 201, 199, 201 og 199 ryttere giver næsten samme vægt", () => {
+  const rest = agedSamples({ 20: 400, 32: 400 });
+  const young = agedSamples({ 17: PERSISTENCE_MIN_RIDERS + 1 });
+  const at = (count, previous) => measurePersistenceByAge([...young.slice(0, count), ...rest], previous);
+  const over = at(PERSISTENCE_MIN_RIDERS + 1, null);
+  const under = at(PERSISTENCE_MIN_RIDERS - 1, over);
+  const again = at(PERSISTENCE_MIN_RIDERS + 1, under);
+  const last = at(PERSISTENCE_MIN_RIDERS - 1, again);
+  const values = [over, under, again, last].map((m) => priorDatesAt(m, 17));
+  assert.ok(values.every((v) => v === values[0]), values.join(" "));
+  assert.ok(values[0] > over.priorDates, "forskellen til tallet for alle er reel");
+  // Præcis på grænsen måles der igen, og ét menneske flytter kun målingen lidt.
+  assert.ok(Math.abs(priorDatesAt(at(PERSISTENCE_MIN_RIDERS, last), 17) - values[0]) < 0.2);
 });
 
 // ── Batchen ────────────────────────────────────────────────────────────────────────
@@ -592,6 +639,14 @@ test("ny beregning: den fulde kørsel gentages samme dag, og gamle rækker regne
   await runPrognosisTrendBatch({ supabase: onSupabase(), io: night, state: { ...memory, modelVersion: "8604-trend-v1" }, params, now: new Date("2026-11-28T01:00:00Z") });
   assert.equal(night.store.get("own-a").model_version, PROGNOSIS_TREND_VERSION);
   assert.ok(night.store.get("own-a").types);
+});
+
+test("den fulde kørsel giver den gemte måling videre, når grupperne er for små", async () => {
+  const persistence = { priorDates: 1.2, carryPerDate: 0.987, byAge: [{ from: 0, age: 17.4, priorDates: 3.1 }, { from: 18, age: 20.1, priorDates: 1.9 }] };
+  const memory = { fullRunDate: "2026-11-27", factor: 1, failedTeamIds: [], modelVersion: PROGNOSIS_TREND_VERSION, persistence };
+  const result = await runPrognosisTrendBatch({ supabase: onSupabase(), io: batchIo(), state: memory, params, now: new Date("2026-11-28T06:00:00Z") });
+  assert.equal(result.full, true);
+  assert.deepEqual(memory.persistence, persistence);
 });
 
 test("den fulde kørsel løfter skøn under bunden, før de læses, og en fejl der stopper ikke prognosen", async () => {

@@ -287,6 +287,11 @@ export function dateRatios(dates, standard, params) {
  *   series  [[forhold pr. dato, ældste først], ...] én pr. rytter
  */
 export function measurePersistence(series) {
+  return tryMeasurePersistence(series) ?? { ...DEFAULT_PERSISTENCE };
+}
+
+// Som measurePersistence, men null når der er for lidt data til en måling.
+function tryMeasurePersistence(series) {
   const size = PERSISTENCE_BLOCK_DATES;
   const blocks = (series ?? []).map((ratios) => {
     const count = Math.floor(ratios.length / size);
@@ -296,7 +301,7 @@ export function measurePersistence(series) {
       return ratios.slice(end - size, end).reduce((s, v) => s + v, 0) / size;
     });
   }).filter((b) => b.length >= 3);
-  if (blocks.length < PERSISTENCE_MIN_RIDERS) return { ...DEFAULT_PERSISTENCE };
+  if (blocks.length < PERSISTENCE_MIN_RIDERS) return null;
   const covariance = (i, j) => {
     const both = blocks.filter((b) => b.length > Math.max(i, j));
     if (both.length < PERSISTENCE_MIN_RIDERS) return null;
@@ -317,7 +322,7 @@ export function measurePersistence(series) {
     byLag.push(values.reduce((s, v) => s + v, 0) / values.length);
   }
   const signal = byLag[1];
-  if (!(signal > 0)) return { ...DEFAULT_PERSISTENCE };
+  if (!(signal > 0)) return null;
   const priorDates = clamp((size * (byLag[0] - signal)) / signal, ...PRIOR_DATES_RANGE);
   let best = null;
   for (let step = 0; step <= 100; step++) {
@@ -336,28 +341,36 @@ export function measurePersistence(series) {
 
 /**
  * Målingen til prognosen: carryPerDate på alle ryttere og priorDates pr. aldersgruppe. En
- * gruppe med for få ryttere bruger tallet for alle.
- *   samples  [{ age, ratios }] én pr. rytter, ratios som dateRatios
- * Returnerer { priorDates, carryPerDate, byAge: [{ age, priorDates }] } med gruppernes
- * gennemsnitsalder, yngste først.
+ * gruppe med for få ryttere beholder sin sidst gemte måling: ved sæsonskiftet bliver alle et
+ * år ældre på én dag, og så kan en gruppe blive for lille fra den ene kørsel til den næste.
+ * Er gruppen aldrig målt, udelades den, og priorDatesAt bruger de nærmeste grupper.
+ *   samples   [{ age, ratios }] én pr. rytter, ratios som dateRatios
+ *   previous  den sidst gemte måling (samme form som svaret) eller null
+ * Returnerer { priorDates, carryPerDate, byAge: [{ from, age, priorDates }] }: gruppens
+ * nedre grænse (nøglen) og gennemsnitsalder, yngste først.
  */
-export function measurePersistenceByAge(samples) {
+export function measurePersistenceByAge(samples, previous = null) {
   const usable = (samples ?? []).filter((s) => isNum(s?.age) && s.ratios?.length >= PERSISTENCE_BLOCK_DATES * 3);
-  const all = measurePersistence(usable.map((s) => s.ratios));
+  const all = tryMeasurePersistence(usable.map((s) => s.ratios))
+    ?? (previous ? { priorDates: previous.priorDates, carryPerDate: previous.carryPerDate } : { ...DEFAULT_PERSISTENCE });
   const byAge = [];
   PERSISTENCE_AGE_GROUPS.forEach((to, i) => {
-    const from = i ? PERSISTENCE_AGE_GROUPS[i - 1] : -Infinity;
+    const from = i ? PERSISTENCE_AGE_GROUPS[i - 1] : 0;
     const group = usable.filter((s) => s.age > from && s.age <= to);
-    if (!group.length) return;
-    byAge.push({
-      age: Math.round((group.reduce((sum, s) => sum + s.age, 0) / group.length) * 10) / 10,
-      priorDates: group.length < PERSISTENCE_MIN_RIDERS ? all.priorDates : measurePersistence(group.map((s) => s.ratios)).priorDates,
-    });
+    const measured = tryMeasurePersistence(group.map((s) => s.ratios));
+    const saved = previous?.byAge?.find((point) => point.from === from);
+    if (measured) {
+      const age = Math.round((group.reduce((sum, s) => sum + s.age, 0) / group.length) * 10) / 10;
+      byAge.push({ from, age, priorDates: measured.priorDates });
+    } else if (saved) byAge.push({ ...saved });
   });
   return { ...all, byAge };
 }
 
-/** priorDates for alderen: glidende mellem gruppernes alder, så en fødselsdag aldrig er et spring. */
+/**
+ * priorDates for alderen: glidende mellem gruppernes alder, så en fødselsdag aldrig er et
+ * spring. Uden for grupperne gælder den nærmeste; mellem to grupper begge, vægtet efter afstand.
+ */
 export function priorDatesAt(persistence, age) {
   const points = persistence?.byAge ?? [];
   if (!points.length || !isNum(age)) return persistence?.priorDates ?? DEFAULT_PERSISTENCE.priorDates;

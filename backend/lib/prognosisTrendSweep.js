@@ -307,7 +307,7 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
   const persistence = full || remembered.persistence == null
     ? measurePersistenceByAge(measured.map((s) => ({
       age: ageForSeason(s.rider.birthdate, Number(season.number)), ratios: dateRatios(s.dates, s.standard, params),
-    })))
+    })), remembered.persistence)
     : remembered.persistence;
   for (const summary of summaries) {
     try {
