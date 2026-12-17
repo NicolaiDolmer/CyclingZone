@@ -11,6 +11,8 @@
 import { loadTrainNowLocksForRaces } from "./trainNowLock.js";
 import { loadWithdrawnPairs, withdrawalKey } from "./raceWithdrawal.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { isRiderInjured, raceSelectionReferenceDateStr } from "./riderEligibility.js";
+import { copenhagenDateString } from "./copenhagenTime.js";
 import { effectiveSquad, isSquad, DEFAULT_SQUAD } from "./squads.js";
 
 export const RIDER_LOCKED_MOVE_CODE = "rider_locked_for_race_move";
@@ -30,11 +32,11 @@ const squadOfRace = (race) => (isSquad(race?.squad) ? race.squad : DEFAULT_SQUAD
 async function loadUnstartedRaces(supabase, { riderId, teamId }) {
   // pagination-safe: én rytters tilmeldinger, langt under 1000.
   const { data, error } = await supabase.from("race_entries")
-    .select("race_id, team_id, races!inner(id, name, squad, status, stages_completed, cancelled_at)")
+    .select("race_id, team_id, races!inner(id, name, squad, status, stages_completed)")
     .eq("rider_id", riderId);
   if (error) throw new Error(`locked rider entries: ${error.message}`);
   const open = (data ?? []).filter((e) => e.team_id === teamId && e.races?.status === "scheduled"
-    && (e.races.stages_completed ?? 0) === 0 && !e.races.cancelled_at);
+    && (e.races.stages_completed ?? 0) === 0); // et aflyst løb har status 'completed' (#9205)
   if (!open.length) return [];
   const ids = [...new Set(open.map((e) => e.race_id))];
   const withdrawn = await loadWithdrawnPairs({ supabase, raceIds: ids });
@@ -99,30 +101,48 @@ export async function lockedRiderIssueById(supabase, { riderId, teamId, seasonNu
   return lockedRiderIssueFor(supabase, { rider, teamId, squad, action });
 }
 
+async function loadInjuredUntil(supabase, riderIds, today) {
+  const ids = [...new Set(riderIds)];
+  if (!ids.length) return new Map();
+  // pagination-safe: ét holds ryttere (højst klubbens loft).
+  const { data, error } = await supabase.from("rider_condition")
+    .select("rider_id, injured_until").in("rider_id", ids).gte("injured_until", today);
+  if (error) throw new Error(`move race impact injuries: ${error.message}`);
+  return new Map((data ?? []).map((row) => [row.rider_id, row.injured_until]));
+}
+
 /**
  * Flyt-dialogens oplysninger om løb: hvad holder rytteren, og hvilke pladser mister han.
- * ridersLeft tæller kun holdets ryttere, der kan køre løbet (samme trup, samme hold).
+ * ridersLeft tæller kun holdets ryttere, der kan køre løbet (samme trup, samme hold, ikke
+ * skadet på løbsdagen), som advarslen ved "Træn nu".
  * @param {any} supabase
- * @param {{rider:any, teamId:string, targetSquad:string, seasonAge:number|null, minRiders:number}} args
+ * @param {{rider:any, teamId:string, targetSquad:string, seasonAge:number|null, minRiders:number, now?:Date}} args
  */
-export async function loadMoveRaceImpact(supabase, { rider, teamId, targetSquad, seasonAge, minRiders }) {
+export async function loadMoveRaceImpact(supabase, { rider, teamId, targetSquad, seasonAge, minRiders, now = new Date() }) {
   const squad = effectiveSquad(rider, seasonAge) ?? DEFAULT_SQUAD;
   const locked = await lockedRiderIssueFor(supabase, { rider, teamId, squad, action: "move" });
   const lost = (await loadUnstartedRaces(supabase, { riderId: rider.id, teamId })).filter((r) => r.squad !== targetSquad);
-  const counts = new Map();
+  const raceById = new Map(lost.map((r) => [r.raceId, r]));
+  const mates = [];
   for (let i = 0; i < lost.length; i += 40) {
     // pagination-safe: højst 40 løb x ét holds startfelt (maks 8-9 ryttere) pr. kald.
     const { data, error } = await supabase.from("race_entries")
       .select("race_id, rider_id, riders!inner(team_id, squad, is_academy)")
       .eq("team_id", teamId).in("race_id", lost.slice(i, i + 40).map((r) => r.raceId));
     if (error) throw new Error(`move race impact: ${error.message}`);
-    const squadByRace = new Map(lost.map((r) => [r.raceId, r.squad]));
     for (const e of data ?? []) {
       if (e.rider_id === rider.id || e.riders?.team_id !== teamId) continue;
       const own = effectiveSquad(e.riders, null);
-      if (own && own !== squadByRace.get(e.race_id)) continue;
-      counts.set(e.race_id, (counts.get(e.race_id) ?? 0) + 1);
+      if (own && own !== raceById.get(e.race_id).squad) continue;
+      mates.push(e);
     }
+  }
+  const today = copenhagenDateString(now);
+  const injuredUntil = await loadInjuredUntil(supabase, mates.map((e) => e.rider_id), today);
+  const counts = new Map();
+  for (const e of mates) {
+    const raceDay = raceSelectionReferenceDateStr({ scheduled_for: raceById.get(e.race_id).startsAt }, today);
+    if (!isRiderInjured(injuredUntil.get(e.rider_id), raceDay)) counts.set(e.race_id, (counts.get(e.race_id) ?? 0) + 1);
   }
   return {
     locked: locked ? locked.body : null,

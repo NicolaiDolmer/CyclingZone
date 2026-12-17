@@ -13,6 +13,11 @@ test("#9499: højst tre løb nævnes, resten tælles, men et løb under seks ryt
   assert.deepEqual(rows.short.map((r) => r.raceId), ["e"], "seks ryttere er nok");
 });
 
+test("#9499: mange løb under seks ryttere fylder højst seks rækker", () => {
+  const rows = moveRaceRows({ locked: null, minRiders: 6, races: Array.from({ length: 40 }, (_, i) => race(`r${i}`, 5)) });
+  assert.deepEqual([rows.shown.length, rows.more, rows.total], [6, 34, 40]);
+});
+
 test("#9499: en låst rytter mister ingen løb, og manglende svar viser intet", () => {
   assert.equal(moveRaceRows({ locked: { errorCode: "x" }, minRiders: 6, races: [race("a", 5)] }).total, 0);
   assert.equal(moveRaceRows(null).total, 0);

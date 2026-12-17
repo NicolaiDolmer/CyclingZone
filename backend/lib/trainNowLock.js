@@ -115,7 +115,8 @@ export function lockedRidersOnDates(lockedRidersByDate, dates) {
  * press on those dates, for the "locked since" line in the UI (null without `teamId`).
  * #9499: `withRejoin` also returns `rejoinableRiderIds`: locked riders who stood in the race at
  * the press. A caller may let such a rider take back a lost place (same rule as the database
- * guard race_entries_train_now_instant_guard: every press on the race's dates must know the race).
+ * guard race_entries_train_now_instant_guard: every press on the race's dates must know the race),
+ * and only for the team that pressed, so `withRejoin` needs `teamId`.
  * @param {{ supabase: any, raceIds: string[], riderIds?: string[] | null, teamId?: string | null, withRejoin?: boolean }} args
  */
 export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = null, teamId = null, withRejoin = false }) {
@@ -141,7 +142,8 @@ export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = 
       entry.riderIds.add(row.rider_id);
       if (withRejoin) {
         const known = row.instant_entry_snapshot?.raceIds;
-        if (Array.isArray(known) && known.includes(raceId)) entry.rejoinableRiderIds.add(row.rider_id);
+        // Et andet holds tryk (solgt rytter) giver ikke køberen ret til pladsen (#9500).
+        if (row.team_id === teamId && Array.isArray(known) && known.includes(raceId)) entry.rejoinableRiderIds.add(row.rider_id);
         else pressedWithoutRace.add(row.rider_id);
       }
       if (teamId && row.team_id === teamId && row.pressed_at

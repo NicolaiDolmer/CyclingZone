@@ -3,13 +3,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { findLockedRiderRace, loadMoveRaceImpact, lockedRiderIssueById } from "./lockedRiderRace9499.js";
+import { partitionClearTargets } from "./raceDistribution.js";
+import { trainNowKeptRaceIds } from "./youthRaceOptOut.ts";
 import { loadRaceTrainNowLock, lockedRidersForSelection, trainNowSelectionViolations } from "./trainNowLock.js";
 
-const RACE = { id: "leman", name: "Tour du Léman", squad: "senior", status: "scheduled", stages_completed: 0, cancelled_at: null };
+const RACE = { id: "leman", name: "Tour du Léman", squad: "senior", status: "scheduled", stages_completed: 0 };
 const RIDER = { id: "r1", firstname: "Test", lastname: "Rytter", team_id: "t1", squad: "senior", is_academy: false, birthdate: "2007-01-01" };
 
 // Lille tabel-mock: filtrerer på de kolonner, rækkerne har, og folder races/riders ud.
-function db({ race = RACE, races = [race], entries, locks, riders = [RIDER], withdrawals = [], schedule } = {}) {
+function db({ race = RACE, races = [race], entries, locks, riders = [RIDER], withdrawals = [], conditions = [], schedule } = {}) {
   const tables = {
     riders,
     races,
@@ -20,6 +22,7 @@ function db({ race = RACE, races = [race], entries, locks, riders = [RIDER], wit
     ],
     training_train_now_locks: locks ?? [{ rider_id: "r1", team_id: "t1", tick_date: "2026-12-17", pressed_at: "2026-12-17T09:04:00Z", instant_entry_snapshot: { raceIds: ["leman"], slots: [] } }],
     race_withdrawals: withdrawals,
+    rider_condition: conditions,
   };
   return {
     from(table) {
@@ -29,6 +32,7 @@ function db({ race = RACE, races = [race], entries, locks, riders = [RIDER], wit
         select: () => api, order: () => api, limit: () => api,
         eq: (col, val) => { rows = rows.filter((r) => r[col] === val); return api; },
         in: (col, vals) => { rows = rows.filter((r) => vals.includes(r[col])); return api; },
+        gte: (col, val) => { rows = rows.filter((r) => r[col] >= val); return api; },
         range: (from, to) => { rows = rows.slice(from, to + 1); return api; },
         maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
         then: (resolve, reject) => Promise.resolve({ data: rows, error: null }).then(resolve, reject),
@@ -37,6 +41,7 @@ function db({ race = RACE, races = [race], entries, locks, riders = [RIDER], wit
     },
   };
 }
+const NOW = new Date("2026-12-17T10:00:00Z");
 const find = (supabase, squad = "senior") => findLockedRiderRace(supabase, { riderId: "r1", teamId: "t1", squad });
 
 test("låst rytter med plads i dagens løb: løbet findes med navn og starttid", async () => {
@@ -46,8 +51,7 @@ test("låst rytter med plads i dagens løb: løbet findes med navn og starttid",
 test("fri rytter: ikke låst, startet, aflyst, afmeldt eller en anden trups løb spærrer ikke", async () => {
   assert.equal(await find(db({ locks: [] })), null, "ikke låst");
   assert.equal(await find(db({ race: { ...RACE, stages_completed: 1 } })), null, "i gang: rider_in_stage_race ejer reglen");
-  assert.equal(await find(db({ race: { ...RACE, status: "completed" } })), null, "slut");
-  assert.equal(await find(db({ race: { ...RACE, cancelled_at: "2026-12-17T08:00:00Z" } })), null, "aflyst");
+  assert.equal(await find(db({ race: { ...RACE, status: "completed" } })), null, "slut eller aflyst (#9205)");
   assert.equal(await find(db({ withdrawals: [{ race_id: "leman", team_id: "t1" }] })), null, "holdet har meldt afbud");
   assert.equal(await find(db(), "u23"), null, "gammel plads i en anden trups løb");
   assert.equal(await find(db({ locks: [{ rider_id: "r1", team_id: "t1", tick_date: "2026-12-16", pressed_at: "x" }] })), null, "gårsdagens lås");
@@ -79,9 +83,14 @@ test("dialogen: løb, starttid og hvor mange der er tilbage, kun berettigede ryt
     locks: [], riders: [RIDER, ...mates, ghost],
     entries: [RIDER, ...mates, ghost].map((r) => ({ race_id: "leman", rider_id: r.id, team_id: "t1" })),
   });
-  const impact = await loadMoveRaceImpact(supabase, { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6 });
+  const impact = await loadMoveRaceImpact(supabase, { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6, now: NOW });
   assert.equal(impact.locked, null);
   assert.deepEqual(impact.races, [{ raceId: "leman", name: "Tour du Léman", startsAt: "2026-12-17T14:00:00Z", ridersLeft: 5 }]);
+  const injured = await loadMoveRaceImpact(db({
+    locks: [], riders: [RIDER, ...mates], conditions: [{ rider_id: "a", injured_until: "2026-12-17" }, { rider_id: "b", injured_until: "2026-12-16" }],
+    entries: [RIDER, ...mates].map((r) => ({ race_id: "leman", rider_id: r.id, team_id: "t1" })),
+  }), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6, now: NOW });
+  assert.equal(injured.races[0].ridersLeft, 4, "en skadet rytter tæller ikke, en rask igen gør");
   const locked = await loadMoveRaceImpact(db(), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6 });
   assert.equal(locked.locked.errorCode, "rider_locked_for_race_move");
 });
@@ -97,8 +106,22 @@ test("en mistet plads kan tages igen, men kun i løbet fra trykket, og derefter 
     const lock = await load([{ ...row, instant_entry_snapshot: snapshot }]);
     assert.deepEqual(lockedRidersForSelection({ lock }), ["r1"], JSON.stringify(snapshot));
   }
+  const sold = await load([{ ...row, team_id: "t2", instant_entry_snapshot: { raceIds: ["leman"] } }]);
+  assert.deepEqual(lockedRidersForSelection({ lock: sold }), ["r1"], "en anden trykkede: køberen får ikke pladsen (#9500)");
   const twoPresses = await load([{ ...row, instant_entry_snapshot: { raceIds: ["leman"] } }, { ...row, tick_date: "2026-12-18", instant_entry_snapshot: { raceIds: [] } }]);
   assert.deepEqual(lockedRidersForSelection({ lock: twoPresses }), ["r1"], "alle tryk på løbets datoer skal kende løbet");
+});
+
+test("ryd (dag og alt) springer et løb over, når en udtagen rytter er låst", async () => {
+  assert.deepEqual([...await trainNowKeptRaceIds(db(), { teamId: "t1", raceIds: ["leman"] })], ["leman"]);
+  assert.deepEqual([...await trainNowKeptRaceIds(db({ locks: [] }), { teamId: "t1", raceIds: ["leman"] })], []);
+  const cols = [{ id: "leman", train_now_locked: true }, { id: "frit" }];
+  assert.deepEqual(partitionClearTargets({ cols }), { target: [cols[1]], skipped: 1 });
+  const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8");
+  for (const route of ['router.post("/races/distribution/clear"', 'router.get("/races/distribution/clear-preview"']) {
+    const start = api.indexOf(route);
+    assert.match(api.slice(start, api.indexOf("\nrouter.", start + 10)), /train_now_locked: trainNowKept\.has\(r\.id\)/, route);
+  }
 });
 
 test("alle ruter, der flytter eller fyrer en rytter, spørger vagten", () => {
@@ -111,6 +134,7 @@ test("alle ruter, der flytter eller fyrer en rytter, spørger vagten", () => {
     const start = api.indexOf(route);
     const block = api.slice(start, api.indexOf("\nrouter.", start + 10));
     assert.match(block, /lockedRiderIssueById\(/, route);
+    assert.match(block, /if \((\w+)\) return res\.status\(\1\.status\)\.json\(\1\.body\)/, `${route} skal svare med afvisningen`);
     if (action === "release") assert.match(block, /lockedRiderIssueById\([^;]*action: "release"/, route);
   }
 });

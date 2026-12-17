@@ -259,7 +259,7 @@ export function useAcademy() {
         method: "POST", headers, body: JSON.stringify({ squad }),
       });
       if (res.networkError) return NETWORK_FAILURE;
-      const data = res.data || {};
+      const data = /** @type {any} */ (res.data || {});
       if (!res.ok) {
         return { ok: false, error: data.errorCode || data.error || "failed", errorParams: data.errorParams };
       }

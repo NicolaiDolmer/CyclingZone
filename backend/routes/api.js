@@ -290,7 +290,7 @@ import { createTrainNowRouter } from "./trainNow.js"; // #4847
 import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
-import { isTeamSquadTrainOnly, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
+import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
@@ -2036,7 +2036,7 @@ router.get("/riders/:id/release-quote", requireAuth, async (req, res) => {
   if (releaseDefer?.issue) return res.status(releaseDefer.issue.status).json(releaseDefer.issue.body);
   const currentSeason = await resolveContractSeasonNumber(supabase); // #7138
   // #9499: låst af "Træn nu" og skal køre i dag. Midt i et etapeløb venter fyringen allerede (#8153).
-  const lockedIssue = releaseDefer?.pendingRace ? null : await lockedRiderIssueById(supabase, { riderId: rider.id, teamId: req.team.id, seasonNumber: currentSeason, action: "release" });
+  const lockedIssue = await lockedRiderIssueById(supabase, { riderId: rider.id, teamId: req.team.id, seasonNumber: currentSeason, action: "release" });
   if (lockedIssue) return res.status(lockedIssue.status).json(lockedIssue.body);
   const fee = computeReleaseBuyoutFee({
     salary: rider.salary,
@@ -2150,7 +2150,7 @@ router.get("/riders/:id/academy-demote-quote", requireAuth, async (req, res) => 
 
 // GET /api/riders/:id/move-race-impact?squad=senior|u23|junior (#9499): hvad en flytning koster i
 // løb, i alle retninger. Samme vagt som selve flytningen, så dialogen ikke lover andet.
-router.get("/riders/:id/move-race-impact", requireAuth, async (req, res) => {
+router.get("/riders/:id/move-race-impact", requireAuth, presencePulseLimiter, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   const squad = req.query.squad;
   if (!["senior", "u23", "junior"].includes(squad)) return res.status(400).json({ error: "invalid_squad", errorCode: "invalid_squad" });
@@ -2195,7 +2195,7 @@ router.post("/riders/:id/release", requireAuth, marketWriteLimiter, async (req, 
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
   // #7138: fyringsgebyret regnes mod kontraktens sæson (kommende sæson i pausen).
   const currentSeason = await resolveContractSeasonNumber(supabase);
-  const lockedIssue = releaseDefer?.pendingRace ? null : await lockedRiderIssueById(supabase, { riderId: rider.id, teamId: req.team.id, seasonNumber: currentSeason, action: "release" }); // #9499
+  const lockedIssue = await lockedRiderIssueById(supabase, { riderId: rider.id, teamId: req.team.id, seasonNumber: currentSeason, action: "release" }); // #9499
   if (lockedIssue) return res.status(lockedIssue.status).json(lockedIssue.body);
   const fee = computeReleaseBuyoutFee({
     salary: rider.salary,
@@ -7435,7 +7435,8 @@ router.get("/races/distribution/clear-preview", requireAuth, async (req, res) =>
     }
     const windowByRace = new Map(raceIds.map((id) => [id, raceTimeWindow(schedByRace.get(id))]));
 
-    const { races: preview } = buildClearPreview({ cols, windowByRace });
+    const trainNowKept = await trainNowKeptRaceIds(supabase, { teamId: req.team.id, raceIds }); // #9499: samme undtagelse som selve ryd
+    const { races: preview } = buildClearPreview({ cols: cols.map((r) => ({ ...r, train_now_locked: trainNowKept.has(r.id) })), windowByRace });
     res.json({ ok: true, races: preview });
   } catch (err) {
     captureException(err);
@@ -7500,7 +7501,10 @@ router.post("/races/distribution/clear", requireAuth, marketWriteLimiter, async 
     // #6959 (Codex P1): låsen læses frisk (status, stages_completed og etape 1's start) lige
     // før sletningen; cols er fra starten af requesten og kan være forældet.
     const lockedNow = await loadLockedRaceIds({ supabase, raceIds: cols.map((r) => r.id), now: new Date() });
-    const { target, skipped } = partitionClearTargets({ cols: cols.map((r) => ({ ...r, lineup_locked: lockedNow.has(r.id) })) });
+    // #9499: et løb med en låst, udtagen rytter beholder sit felt; ellers kunne ryd + ny udtagelse
+    // bytte ryttere efter "Træn nu".
+    const trainNowKept = await trainNowKeptRaceIds(supabase, { teamId: req.team.id, raceIds: cols.map((r) => r.id) });
+    const { target, skipped } = partitionClearTargets({ cols: cols.map((r) => ({ ...r, lineup_locked: lockedNow.has(r.id), train_now_locked: trainNowKept.has(r.id) })) });
     if (!target.length) return res.json({ ok: true, cleared: 0, skipped, scope });
 
     const targetIds = target.map((r) => r.id);

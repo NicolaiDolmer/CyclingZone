@@ -75,6 +75,15 @@ test("fri rytter: løb, starttid og for få ryttere nævnes, og flytning er till
   await shot(page, "fri");
 });
 
+test("løbene kan ikke hentes: dialogen siger det og lader ingen flytte i blinde (#9499)", async ({ page }) => {
+  await api(page, "**/api/riders/*/move-race-impact**", 500, { error: "x" });
+  await openProfile(page);
+  await page.getByTestId("move-squad-button").click();
+  const dialog = page.getByTestId("move-squad-dialog");
+  await expect(dialog.getByText("Serveren returnerede en fejl", { exact: false })).toBeVisible();
+  await expect(dialog.getByTestId("move-squad-confirm")).toBeDisabled();
+});
+
 test("fyring af en låst rytter siger det samme (#9499)", async ({ page }) => {
   await api(page, "**/api/riders/*/release-quote**", 409, { error: "locked", errorCode: "rider_locked_for_race_release", errorParams: LOCK_PARAMS });
   await openProfile(page);

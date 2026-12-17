@@ -151,7 +151,8 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
   }, [needsQuote, selected, rider.id]);
 
   // #9499: løbene flytningen koster, i alle retninger, eller låsen fra "Træn nu".
-  // null = kunne ikke hentes: dialogen virker som før, og serveren afviser stadig selv.
+  // null = kunne ikke hentes efter to forsøg: dialogen siger det og spærrer bekræft, så ingen
+  // flytter en rytter uden at have set, hvad det koster.
   const [impacts, setImpacts] = useState<Partial<Record<Squad, MoveRaceImpact | null>>>({});
   const needsImpact = !loading && selected !== null && !(selected in impacts);
   useEffect(() => {
@@ -160,15 +161,18 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
     const target = selected;
     (async () => {
       let impact: MoveRaceImpact | null = null;
-      try {
-        const { ok, data } = await fetchRiderQuote(rider.id, `move-race-impact?squad=${target}`);
-        if (ok && Array.isArray((data as MoveRaceImpact).races)) impact = data as MoveRaceImpact;
-      } catch { /* netværk: se ovenfor */ }
+      for (let attempt = 0; attempt < 2 && !impact && !cancelled; attempt += 1) {
+        try {
+          const { ok, data } = await fetchRiderQuote(rider.id, `move-race-impact?squad=${target}`);
+          if (ok && Array.isArray((data as MoveRaceImpact).races)) impact = data as MoveRaceImpact;
+        } catch { /* netværk: se ovenfor */ }
+      }
       if (!cancelled) setImpacts((prev) => ({ ...prev, [target]: impact }));
     })();
     return () => { cancelled = true; };
   }, [needsImpact, selected, rider.id]);
   const impact = selected !== null ? impacts[selected] ?? null : null;
+  const impactFailed = selected !== null && selected in impacts && impact === null;
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -268,7 +272,7 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
       capSquad={consequence.capSquad}
       racesCleared={consequence.racesCleared}
       raceImpact={impact}
-      raceImpactLoading={needsImpact}
+      raceImpactLoading={needsImpact || impactFailed}
       lockedText={impact?.locked && selected ? moveErrorText(impact.locked.errorCode, selected, impact.locked.errorParams) : null}
       racesOngoing={consequence.racesOngoing}
       keepsContract={consequence.keepsContract}
@@ -278,7 +282,7 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
       currentSquad={currentSquad}
       seasonAge={seasonAge}
       loading={loading}
-      error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error}
+      error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error ?? (impactFailed ? t("errors:generic.serverError") : null)}
       busy={busy}
       onCancel={() => { if (!busy) onClose(); }}
       onConfirm={confirm}
