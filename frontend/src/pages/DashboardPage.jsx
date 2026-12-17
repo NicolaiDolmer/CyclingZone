@@ -569,7 +569,8 @@ export default function DashboardPage() {
           her. Handlingsrækken bærer kun customize-menuen.
           Kontraktfristen er én linje i undertitlen, ikke en boks under hovedet
           (PAGE_TEMPLATES "No banners", ejer 12/11). På telefon står den på sin egen
-          linje uden "·" foran, samme greb som fristen i løbshovedet (#7866). */}
+          linje uden "·" foran, samme greb som fristen i løbshovedet (#7866), og
+          er 44 px høj som trykflade (TASTE P16). */}
       <PageHeader
         title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
         subtitle={loading ? <Skeleton className="h-4 w-28 max-w-full" /> :
@@ -580,7 +581,7 @@ export default function DashboardPage() {
             {expiringContractCount > 0 && (
               <>
                 <span aria-hidden="true" className="hidden sm:inline"> · </span>
-                <Link to="/team" data-dashboard-card="contractWarning" className="block text-cz-warning-t hover:underline sm:inline">
+                <Link to="/team" data-dashboard-card="contractWarning" className="flex min-h-11 w-fit items-center text-cz-warning-t hover:underline sm:inline sm:min-h-0">
                   {t("dashboard:header.contractsExpiring", { count: expiringContractCount })}
                 </Link>
               </>

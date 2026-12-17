@@ -48,6 +48,8 @@ test("#9447 the contract deadline is one line in the page header, not a box", as
   const box = await line.boundingBox();
   const viewport = page.viewportSize();
   expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width);
+  // On a phone the line is its own 44 px touch target (TASTE P16).
+  if (viewport!.width < 640) expect(box!.height).toBeGreaterThanOrEqual(44);
 
   // No expiring contract: no line at all.
   expiring = 0;
