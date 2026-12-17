@@ -29,20 +29,20 @@ test("rækkerne tegnes først, når motoren er valgt, så tabellen aldrig skifte
 });
 
 test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
-  const call = code.match(/<EngineDataTable[\s\S]*?\/>/);
+  const call = code.match(/<EngineDataTable[\s\S]*?\n {14}\/>/);
   assert.ok(call, "kaldet til EngineDataTable skal findes");
-  assert.match(call[0], /hiddenColumns=\{standard \? hiddenColumns : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
+  assert.match(call[0], /hiddenColumns=\{standard \? accountColumns\.hidden : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
   assert.match(call[0], /sort=\{sort\}/);
   assert.match(call[0], /sortDir=\{sortDir\}/);
   assert.match(call[0], /onSort=\{handleSort\}/);
-  assert.match(call[0], /titleBar=\{standard \? \{ page: "watchlist", columns: columnSheet \} : null\}/, "«Kolonner N/M» står i den fælles titellinje");
+  assert.match(call[0], /columnsControl=\{columnSheet\}/, "«Kolonner N/M» står i den fælles titellinje");
   assert.match(code, /buildColumnSheet\(\{/, "kolonnearket bygges af den fælles buildColumnSheet");
   assert.doesNotMatch(code, /localStorage|cz:table-cols/, "siden må ikke gemme sit eget kolonnevalg ved siden af");
 });
 
 test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /const standard = tableEngine\.on && !isMobile;/);
-  const call = code.match(/<EngineDataTable[\s\S]*?\/>/);
+  const call = code.match(/<EngineDataTable[\s\S]*?\n {14}\/>/);
   assert.ok(call);
   assert.match(call[0], /dense=\{standard\}/, "lave rækker kun på standarden");
   assert.match(code, /key: "action"[\s\S]{0,260}?stickyEnd: standard/, "rækkehandlingen står fast i højre kant på standarden");
@@ -51,15 +51,16 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
 });
 
 test("kolonnearket kender hver kolonne i tabellen; kun navn og handling er låst", () => {
-  const tableBlock = code.slice(code.indexOf("const columns = ["), code.indexOf("const sheetColumns = ["));
-  const sheetBlock = code.slice(code.indexOf("const sheetColumns = ["), code.indexOf("const columnGroupLabels"));
+  const tableBlock = code.slice(code.indexOf("const columns = ["), code.indexOf("const sheetLabels = {"));
+  const sheetBlock = code.slice(code.indexOf("const SHEET_COLUMNS = ["), code.indexOf("const SHEET_KEYS"));
   const keysIn = (block: string) => [...block.matchAll(/\bkey: "([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.ok(tableBlock.length > 0 && sheetBlock.length > 0);
   assert.deepEqual(keysIn(sheetBlock), keysIn(tableBlock), "arket og tabellen skal have de samme faste kolonner");
   assert.equal(keysIn(sheetBlock).length, 14);
   // Evnerne kommer i begge lister fra den delte STATS.
   assert.match(tableBlock, /\.\.\.STATS\.map\(/);
-  assert.match(sheetBlock, /\.\.\.STATS\.map\(\(\{ key \}\) => \(\{ key, label: tRider\(`racePreview\.derived\.\$\{key\}`\), group: "abilities" \}\)\)/);
+  assert.match(sheetBlock, /\.\.\.STATS\.map\(\(\{ key \}\) => \(\{ key, group: "abilities" \}\)\)/);
+  assert.match(code, /label: sheetLabels\[c\.key\] \?\? tRider\(`racePreview\.derived\.\$\{c\.key\}`\)/, "evnernes navne kommer fra rytterens ordbog");
   const locked = [...sheetBlock.matchAll(/\{ key: "([a-z_]+)"[^}]*locked: true \}/g)].map((m) => m[1]);
   assert.deepEqual(locked, ["rider", "action"]);
 });
@@ -91,4 +92,25 @@ test("kolonnearkets gruppenavne findes på alle fem sprog", () => {
     assert.deepEqual(Object.keys(dict.columnGroups), keys);
   }
   for (const key of keys) assert.match(code, new RegExp(`t\\("columnGroups\\.${key}"\\)`));
+});
+
+test("kolonnevalget gemmes på kontoen under table_hidden_columns_watchlist (fælles regel på #9329)", () => {
+  assert.match(code, /useAccountColumnChoice\("table_hidden_columns_watchlist", SHEET_KEYS, null, standard\)/, "kun på standarden hentes valget");
+  assert.match(code, /hidden: accountColumns\.hidden,\s*setHidden: accountColumns\.setHidden,/);
+  const prefs = readFileSync(join(here, "..", "lib", "userUiPrefs.ts"), "utf8");
+  assert.match(prefs, /table_hidden_columns_watchlist: "string",/, "nøglen skal være kendt i frontendens liste");
+  const choice = readFileSync(join(here, "..", "lib", "accountColumnChoice.ts"), "utf8");
+  assert.match(choice, /"table_hidden_columns_watchlist"/);
+});
+
+test("søg og filtre står i tabellens titellinje på standarden; slukket står de over tabellen som før", () => {
+  const call = code.match(/<EngineDataTable[\s\S]*?\n {14}\/>/);
+  assert.ok(call);
+  assert.match(call[0], /titleBar=\{standard \? \(\) => \(\s*<RiderFilters\s+layout="titleline"/);
+  assert.match(code, /\{!standard && \(\s*<RiderFilters filters=/, "den gamle filterlinje står kun uden for standarden");
+  assert.match(call[0], /empty=\{standard && filtered\.length === 0 \? filteredEmpty : undefined\}/, "ingen rækker efter filtre vises i rammen, så filtrene bliver stående");
+});
+
+test("naturlig rolle er almindelig tekst på standarden (#9447 Fælles 4)", () => {
+  assert.match(code, /<RiderTypeBadge primaryType=\{entry\.rider\.primary_type\} secondaryType=\{entry\.rider\.secondary_type\} appearance=\{standard \? "text" : "badge"\} \/>/);
 });
