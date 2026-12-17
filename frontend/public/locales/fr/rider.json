@@ -448,7 +448,7 @@
       "typesLegendNoLoft": "Barre pleine = niveau d'aujourd'hui. Le repère = le pronostic pour le type : où il devrait finir à son pic. C'est une estimation, pas une garantie, et aucun recruteur ne connaît un coureur exactement. Les notes sont comparables entre les rôles : le même chiffre signifie le même niveau partout.",
       "typesLegendYear": "Barre pleine = niveau d'aujourd'hui. Le repère = son niveau attendu dans le type dans un an, déclin progressif compris. C'est une estimation, pas une garantie.",
       "typesPaceNote": "Le même calcul que le pronostic en haut, et le type le plus élevé est toujours ce chiffre. Il se base sur son entraînement réel et change quand son entraînement change.",
-      "typesPaceNoteNormal": "Le même calcul que le pronostic en haut, et le type le plus élevé est toujours ce chiffre. Il n'y a pas d'entraînement récent sur lequel se baser, donc il repose sur un entraînement normal et suivra le sien dès qu'il s'entraînera.",
+      "typesPaceNoteNormal": "Le même calcul que le pronostic en haut, et le type le plus élevé est toujours ce chiffre. Il n'y a pas d'entraînement récent sur lequel se baser, donc il repose sur un entraînement normal et suivra de plus en plus le sien à mesure qu'il s'entraîne.",
       "precisionNext": "Le prochain niveau de recrutement rend le pronostic plus précis : de ±{half} à ±{next} points.",
       "precisionUseless": "Un niveau de plus ne rendrait pas le pronostic visiblement plus précis avec ton chef recruteur actuel (±{half} points). Un meilleur chef recruteur le ferait.",
       "precisionAtMax": "C'est le plus précis que le recrutement puisse aller pour lui. La précision dépend maintenant de la note de ton chef recruteur (±{half} points).",

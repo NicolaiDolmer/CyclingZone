@@ -314,8 +314,10 @@ function LearningCard({ view, t }) {
 function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
   const scoutMeta = report.scout;
   const looks = report.looks ?? report.level ?? 0;
+  // Egne ryttere har ingen "Bygger på"-række: skønnet kan komme fra spejderens kig eller fra
+  // holdets træning, og svaret siger ikke hvilken.
   const builtOn = report.own
-    ? t("scouting:potentialEstimate.builtOnOwn")
+    ? null
     : scoutMeta?.isDefault === false
       ? t("scouting:potentialEstimate.builtOnNamed", { count: looks, name: scoutMeta.name, tier: scoutMeta.tier })
       : t("scouting:potentialEstimate.builtOnDefault", { count: looks, overall: scoutMeta?.overall ?? "—" });
@@ -336,10 +338,12 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
               <dd className="m-0 text-right text-[12.5px] text-cz-1"><PrognosisValue view={prognosisView} /></dd>
             </div>
           )}
-          <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5">
-            <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.builtOnLabel")}</dt>
-            <dd className="m-0 text-right text-[12.5px] text-cz-1 tabular-nums">{builtOn}</dd>
-          </div>
+          {builtOn && (
+            <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5" data-testid="scouting-built-on-row">
+              <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.builtOnLabel")}</dt>
+              <dd className="m-0 text-right text-[12.5px] text-cz-1 tabular-nums">{builtOn}</dd>
+            </div>
+          )}
           {canLookAgain && (
             <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5">
               <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.nextLookLabel")}</dt>

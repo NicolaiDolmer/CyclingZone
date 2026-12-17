@@ -229,3 +229,16 @@ test("#9230: samme ord for prognosen på hele kortet, på alle fem sprog", () =>
     }
   }
 });
+
+test("#9230: \"Bygger på\" vises kun for andres ryttere, for et eget skøn kan komme fra spejderens kig", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const i18n = await i18nFor(lng);
+    const label = locale(lng, "scouting").potentialEstimate.builtOnLabel;
+    const own = render(i18n, { own: true });
+    assert.doesNotMatch(own, /data-testid="scouting-built-on-row"/, lng);
+    assert.ok(!own.includes(`>${label}<`), lng);
+    const other = render(i18n, { own: false });
+    assert.match(other, /data-testid="scouting-built-on-row"/, lng);
+    assert.ok(other.includes(`>${label}<`), lng);
+  }
+});

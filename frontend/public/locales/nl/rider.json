@@ -448,7 +448,7 @@
       "typesLegendNoLoft": "Volle balk = niveau van vandaag. De markering = de prognose voor het type: waar hij naar verwachting eindigt op zijn top. Het is een schatting, geen garantie, en geen scout kent een renner precies. Ratings zijn vergelijkbaar tussen rollen: hetzelfde getal betekent overal hetzelfde niveau.",
       "typesLegendYear": "Volle balk = niveau van vandaag. De markering = zijn verwachte niveau in het type over een jaar, met de geleidelijke achteruitgang meegerekend. Het is een schatting, geen garantie.",
       "typesPaceNote": "Dezelfde berekening als de prognose bovenaan, en het hoogste type is altijd dat getal. Ze is gebaseerd op zijn echte training en verandert als zijn training verandert.",
-      "typesPaceNoteNormal": "Dezelfde berekening als de prognose bovenaan, en het hoogste type is altijd dat getal. Er is geen recente training om op te bouwen, dus ze is gebaseerd op normale training en volgt zijn eigen training zodra hij traint.",
+      "typesPaceNoteNormal": "Dezelfde berekening als de prognose bovenaan, en het hoogste type is altijd dat getal. Er is geen recente training om op te bouwen, dus ze is gebaseerd op normale training en volgt steeds meer zijn eigen training naarmate hij traint.",
       "precisionNext": "Het volgende scoutniveau maakt de prognose preciezer: van ±{half} naar ±{next} punten.",
       "precisionUseless": "Nog een niveau zou de prognose niet zichtbaar preciezer maken met je huidige hoofdscout (±{half} punten). Een betere hoofdscout wel.",
       "precisionAtMax": "Preciezer krijgt scouting hem niet. De precisie hangt nu af van de rating van je hoofdscout (±{half} punten).",

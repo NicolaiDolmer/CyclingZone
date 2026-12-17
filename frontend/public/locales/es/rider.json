@@ -448,7 +448,7 @@
       "typesLegendNoLoft": "Barra sólida = nivel de hoy. La marca = el pronóstico del tipo: dónde se espera que termine en su mejor momento. Es una estimación, no una garantía, y ningún ojeador conoce a un corredor con exactitud. Las valoraciones se pueden comparar entre roles: el mismo número significa el mismo nivel en todas partes.",
       "typesLegendYear": "Barra sólida = nivel de hoy. La marca = su nivel esperado en el tipo dentro de un año, con el declive gradual incluido. Es una estimación, no una garantía.",
       "typesPaceNote": "El mismo cálculo que el pronóstico de arriba, y el tipo más alto es siempre ese número. Se basa en su entrenamiento real y cambia cuando cambia su entrenamiento.",
-      "typesPaceNoteNormal": "El mismo cálculo que el pronóstico de arriba, y el tipo más alto es siempre ese número. No hay entrenamiento reciente en el que basarse, así que se basa en un entrenamiento normal y seguirá el suyo en cuanto entrene.",
+      "typesPaceNoteNormal": "El mismo cálculo que el pronóstico de arriba, y el tipo más alto es siempre ese número. No hay entrenamiento reciente en el que basarse, así que se basa en un entrenamiento normal y seguirá cada vez más el suyo a medida que entrene.",
       "precisionNext": "El siguiente nivel de ojeo hace el pronóstico más preciso: de ±{half} a ±{next} puntos.",
       "precisionUseless": "Otro nivel no haría el pronóstico visiblemente más preciso con tu jefe de ojeadores actual (±{half} puntos). Un jefe de ojeadores mejor sí lo haría.",
       "precisionAtMax": "Esto es lo más preciso que el ojeo puede llegar con él. La precisión depende ahora de la valoración de tu jefe de ojeadores (±{half} puntos).",
