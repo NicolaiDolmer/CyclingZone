@@ -12,7 +12,8 @@ const FINISHED = {
   current_price: 214000,
   current_bidder_id: RIVAL_TEAM.id,
   current_bidder: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name },
-  calculated_end: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+  // Fast tidspunkt i fortiden (AGENTS 24): status "completed" afgør visningen, ikke uret.
+  calculated_end: "2026-08-04T18:12:00.000Z",
 };
 
 /** Tæller alle skrivende kald til auktionerne: linket må aldrig give et. */
