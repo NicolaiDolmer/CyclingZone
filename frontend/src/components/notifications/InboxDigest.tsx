@@ -34,7 +34,7 @@ function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
     // Division 1 er den øverste: et lavere tal er en oprykning.
     const move = nextDivision === null ? "noNext" : nextDivision < division ? "up" : nextDivision > division ? "down" : "same";
     sentences.push(t(`digest.season.result.${move}`, {
-      rank, rankOrdinal: digest.rankOrdinal ?? String(rank), poolSize, division: String(nextDivision ?? division),
+      rank, poolSize, division: String(nextDivision ?? division),
     }));
   }
   if (sponsorAmount !== null) sentences.push(t("digest.season.sponsor", { amount: formatNumber(sponsorAmount) }));

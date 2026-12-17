@@ -38,7 +38,7 @@ for (const cutover of [false, true]) {
     const digests = buildInboxEntries(rows, { season: true }).map((entry) => entry.digest);
     const { squadPromotions: _none, ...season } = digests.find((digest) => digest?.kind === "season_change");
     assert.deepEqual(season, {
-      kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, rankOrdinal: "1st", poolSize: 24,
+      kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, poolSize: 24,
       division: 4, nextDivision: 3, sponsorAmount: 486864, ridersLeft: 2, contractsExpiring: 3,
     });
     assert.deepEqual(digests.find((digest) => digest?.kind === "board_meeting"), { kind: "board_meeting", link: "/board", days: 5 });

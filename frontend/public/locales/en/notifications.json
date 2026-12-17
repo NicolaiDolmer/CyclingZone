@@ -57,10 +57,10 @@
     "season": {
       "title": "Season {ended} is over, season {started} is under way",
       "result": {
-        "up": "You finished {rankOrdinal} of {poolSize} and move up to Division {division}.",
-        "down": "You finished {rankOrdinal} of {poolSize} and move down to Division {division}.",
-        "same": "You finished {rankOrdinal} of {poolSize} and stay in Division {division}.",
-        "noNext": "You finished {rankOrdinal} of {poolSize} in Division {division}."
+        "up": "You finished number {rank} of {poolSize} and move up to Division {division}.",
+        "down": "You finished number {rank} of {poolSize} and move down to Division {division}.",
+        "same": "You finished number {rank} of {poolSize} and stay in Division {division}.",
+        "noNext": "You finished number {rank} of {poolSize} in Division {division}."
       },
       "sponsor": "Your sponsor has paid {amount} CZ$.",
       "left": "{left, plural, one {# rider} other {# riders}} left the team.",

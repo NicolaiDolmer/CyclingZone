@@ -51,7 +51,6 @@ export type SeasonDigest = {
   ended: number;
   started: number;
   rank: number | null;
-  rankOrdinal: string | null;
   poolSize: number | null;
   division: number | null;
   nextDivision: number | null;
@@ -239,7 +238,6 @@ function seasonDigests(rows: InboxRow[]): DigestEntry[] {
       ended,
       started,
       rank: wholeNumber(result.rank),
-      rankOrdinal: text(result.rankOrdinal),
       poolSize: wholeNumber(result.poolSize),
       division: wholeNumber(result.division),
       nextDivision: wholeNumber(result.nextDivision) ?? (moved ? wholeNumber(params(moved).division) : null),

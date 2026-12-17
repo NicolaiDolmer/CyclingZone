@@ -57,10 +57,10 @@
     "season": {
       "title": "La saison {ended} est finie, la saison {started} a commencé",
       "result": {
-        "up": "Tu termines {rank, selectordinal, one {#er} other {#e}} sur {poolSize} et tu montes en division {division}.",
-        "down": "Tu termines {rank, selectordinal, one {#er} other {#e}} sur {poolSize} et tu descends en division {division}.",
-        "same": "Tu termines {rank, selectordinal, one {#er} other {#e}} sur {poolSize} et tu restes en division {division}.",
-        "noNext": "Tu termines {rank, selectordinal, one {#er} other {#e}} sur {poolSize} en division {division}."
+        "up": "Tu termines à la place {rank} sur {poolSize} et tu montes en division {division}.",
+        "down": "Tu termines à la place {rank} sur {poolSize} et tu descends en division {division}.",
+        "same": "Tu termines à la place {rank} sur {poolSize} et tu restes en division {division}.",
+        "noNext": "Tu termines à la place {rank} sur {poolSize} en division {division}."
       },
       "sponsor": "Ton sponsor a versé {amount} CZ$.",
       "left": "{left, plural, one {# coureur a quitté} other {# coureurs ont quitté}} l'équipe.",

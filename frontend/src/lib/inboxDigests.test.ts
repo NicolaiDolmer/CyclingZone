@@ -159,7 +159,7 @@ test("skiftets tal kommer fra beskederne", () => {
   const { squadPromotions, ...facts } = seasonOf(change)!.digest;
   assert.equal(squadPromotions, undefined);
   assert.deepEqual(facts, {
-    kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, rankOrdinal: "1st", poolSize: 24, division: 4, nextDivision: 3,
+    kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, poolSize: 24, division: 4, nextDivision: 3,
     sponsorAmount: 486864, ridersLeft: 5, contractsExpiring: 2,
   });
 });
@@ -211,7 +211,7 @@ test("hver nøgle til sæsonskiftet findes og kan vises på alle fem sprog", asy
   const langs = ["en", "da", "fr", "es", "nl"];
   const i18n = i18next.createInstance();
   await i18n.use(ICU).init({ lng: "da", defaultNS: "notifications", resources: Object.fromEntries(langs.map((lang) => [lang, { notifications: load(lang, "notifications"), backendMessages: load(lang, "backendMessages") }])) });
-  const params = { ended: "6", started: "7", rank: 1, rankOrdinal: "1st", poolSize: 24, division: "3", amount: "486.864", left: 5, expiring: 6, season: "7", days: 5, missing: 2, count: 4, min: 6, squads: "A" };
+  const params = { ended: "6", started: "7", rank: 1, poolSize: 24, division: "3", amount: "486.864", left: 5, expiring: 6, season: "7", days: 5, missing: 2, count: 4, min: 6, squads: "A" };
   const keys = (value: unknown, path: string): string[] => typeof value === "string" ? [path] : Object.entries(value as object).flatMap(([key, child]) => keys(child, `${path}.${key}`));
   for (const lang of langs) {
     for (const [ns, root, prefix] of [["notifications", load(lang, "notifications").digest, "digest"], ["backendMessages", load(lang, "backendMessages").notif.digest, "notif.digest"]]) {
