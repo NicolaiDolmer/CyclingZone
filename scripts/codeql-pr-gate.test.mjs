@@ -184,6 +184,15 @@ test('prefilter: fund der alle staar som alarmer paa main (samme regel, fil, lin
   assert.equal(uncoveredByAlerts([f(6)], alerts).length, 1, 'flyttet linje kraever base-analyse');
 });
 
+test('prefilter: forældet alarm (fixed_at) daekker ikke et nyt fund paa samme linje', () => {
+  const f = { ruleId: 'js/x', file: 'a.js', line: 5 };
+  const stale = parseAlertsTsv('js/x\ta.js\t5\t2026-12-01T10:00:00Z\n');
+  assert.equal(stale.length, 0, 'alarm med fixed_at springes over');
+  assert.equal(uncoveredByAlerts([f], stale).length, 1);
+  const open = parseAlertsTsv('js/x\ta.js\t5\t\n');
+  assert.equal(uncoveredByAlerts([f], open).length, 0, 'aaben alarm (tom fixed_at) daekker stadig');
+});
+
 function prefilter(head, alertsText) {
   const root = tmpRoot({ 'head.json': JSON.stringify({ findings: head }) });
   if (alertsText !== undefined) fs.writeFileSync(path.join(root, 'alerts.tsv'), alertsText);
@@ -201,6 +210,9 @@ test('CLI prefilter: ingen fund, daekket, ikke daekket og manglende alarmer', ()
   assert.equal(covered.base[0].source, 'main-alerts');
   assert.match(prefilter([f], 'js/x\ta.test.js\t6\n').stdout, /analyze_base=true/);
   assert.match(prefilter([f]).stdout, /analyze_base=true/, 'alarmer kunne ikke hentes: analysér base');
+  const stale = prefilter([f], 'js/x\ta.test.js\t5\t2026-12-01T10:00:00Z\n');
+  assert.match(stale.stdout, /analyze_base=true/, 'nyt fund paa en forældet alarms linje kraever base-analyse');
+  assert.equal(stale.base, null);
 });
 
 test('gate: fund daekket af mains alarmer bestaar', () => {

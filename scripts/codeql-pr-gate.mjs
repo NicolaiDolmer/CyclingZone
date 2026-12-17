@@ -47,7 +47,10 @@ export function languagesForFiles(files) {
   if (list.length === 0) return [...ALL_LANGUAGES];
   const code = list.filter((f) => !isDocsOnlyFile(f));
   if (code.length === 0) return [];
-  // Aendret CodeQL-opsaetning: analysér alt, saa en svaekket opsaetning ses.
+  // Aendret CodeQL-opsaetning: analysér alle sprog med den nye opsaetning, ikke
+  // kun dem PR'en roerer. Det opdager IKKE en svaekket opsaetning (faerre queries,
+  // flere ignorerede stier): sammenligningen bruger samme opsaetning paa begge
+  // sider, saa det kraever review af diffen.
   if (code.some((f) => f.startsWith('.github/codeql/') || f === '.github/workflows/codeql.yml')) {
     return [...ALL_LANGUAGES];
   }
@@ -153,11 +156,15 @@ export function uncoveredByAlerts(head, alerts) {
   });
 }
 
+// Linjer: regel, sti, linje og evt. fixed_at. En alarm med fixed_at findes ikke
+// laengere i koden og daekker derfor intet: ellers ville et nyt fund paa samme
+// regel, fil og gamle linje taelle som kendt. Workflowet filtrerer dem allerede
+// fra (select(.fixed_at == null)); dette er anden linje i forsvaret.
 export function parseAlertsTsv(text) {
   return String(text ?? '')
     .split(/\r?\n/)
     .map((l) => l.split('\t'))
-    .filter((c) => c.length >= 3 && c[0] && c[1])
+    .filter((c) => c.length >= 3 && c[0] && c[1] && !(c[3] ?? '').trim())
     .map(([rule, path, line]) => ({ rule, path, line: Number.parseInt(line, 10) }));
 }
 
