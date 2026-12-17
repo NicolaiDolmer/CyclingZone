@@ -191,7 +191,7 @@ test("ugemte ændringer: alle veje væk fra siden spørger først: Holdstrategi,
   const question = "Du har ugemte ændringer. Forlad uden at gemme?";
   await page.getByTestId("planning-strategy-link").click();
   await expect.poll(() => asked).toEqual([question]);
-  await page.locator('a[href="/dashboard"]').locator("visible=true").first().click();
+  await page.locator(`a[href="${mobile() ? "/dashboard" : "/help"}"]`).locator("visible=true").first().click();
   await expect.poll(() => asked).toEqual([question, question]);
   await page.evaluate(() => history.back());
   await expect.poll(() => asked).toEqual([question, question, question]);
@@ -207,9 +207,10 @@ test("en husket kladde gælder som ugemt, også mens løbet hentes igen (#9504)"
   page.once("dialog", (dialog) => void dialog.accept());
   await page.locator(RACE_LINK).locator("visible=true").first().click();
   await expect(page).toHaveURL(/\/races\/wb-preview/);
+  await expect(page.getByTestId("planning-race-row")).toHaveCount(0); // siden er helt væk, ikke kun adressen skiftet
   await page.route("**/api/races/*/selection", () => new Promise(() => {}));
   await page.goBack();
-  if (test.info().project.name.startsWith("mobile")) await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
+  if (mobile()) await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click(); // arket er lukket igen
   await expect(page.getByTestId("planning-workbench")).toContainText(RACE_NAME);
   const asked = refuseToLeave(page);
   await page.getByTestId("planning-workbench").or(page.getByTestId("planning-sheet-title")).locator(RACE_LINK).locator("visible=true").first().click();
