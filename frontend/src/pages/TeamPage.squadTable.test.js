@@ -81,7 +81,7 @@ test("evne-tilstanden viser alle 15 evner + rating, uden de beskrivende kolonner
     /const abilityModeColumns = \[nationColumn, nameColumn, ratingColumn, bestRoleColumn, typeColumn, \.\.\.abilityColumns\]/,
     "evne-tilstanden = navn + rating + de to roller + de 15 evner; værdi/løn/status/kontrakt/handling er byttet ud",
   );
-  assert.match(src, /tableMode === "abilities" \? abilityModeColumns\n\s+: isMobile \? overviewColumns\n/);
+  assert.match(src, /tableMode === "abilities" \? abilityModeColumns\n\s+: isMobile \? overviewColumns\.map\(\(col\) => \(col\.sticky \|\| col\.fold \? col : \{ \.\.\.col, tight: true \}\)\)\n/);
 });
 
 test("Overblik på computer har smallere luft, så Kontrakt og handling kan ses på 1440 px (#9447, ejer 17/12)", () => {
@@ -166,14 +166,17 @@ test("navnecellen har INGEN subline — heller ikke i evne-tilstanden", () => {
   assert.doesNotMatch(code, /subline/, "ryttertypen (eller andet støj) må ikke ligge under navnet");
 });
 
-test("mobil-folden er nation + alder — samme felter som /riders allerede folder", () => {
-  for (const key of ["nation", "age"]) {
-    assert.match(
-      src,
-      new RegExp(`key: "${key}"[\\s\\S]{0,400}?fold: true`),
-      `${key} foldes ind på ≤640px — præcedens fra /riders' accepterede fold`,
-    );
-  }
+test("telefonens linje 2 er flag, alder og Bedste rolle nu (#9447, ejer 17/12)", () => {
+  const nation = src.match(/const nationColumn = \{[\s\S]*?\n {2}\};/)[0];
+  assert.match(nation, /fold: true/);
+  assert.match(nation, /<SquadPhoneLine key="nation" code=\{r\.nationality_code\} age=\{getRiderAge\(r\.birthdate, seasonYear\)\} role=\{riderBestRole\(r\)\.role\} \/>/);
+  assert.match(src, /key: "age"[\s\S]{0,400}?fold: true,\n\s*foldValue: \(\) => null/, "alderen må ikke stå to gange");
+
+  // Rollen må ikke stå to steder: kolonnens celler bærer mærket, linjen skjuler sin rolle efter det.
+  const line = readFileSync(new URL("../components/team/SquadPhoneLine.tsx", import.meta.url), "utf8");
+  assert.match(src, /<span data-best-role=""/);
+  assert.match(line, /group-has-\[\[data-best-role\]\]\/squad:hidden/);
+  assert.match(line, /riderTypes:types\.\$\{role\}/, "hele ordet, aldrig riderTypes.short");
   const contractBlock = src.match(/key: "contract",[\s\S]{0,800}?\n {4}\},/);
   assert.ok(contractBlock, "kontrakt-kolonnen skal findes");
   assert.doesNotMatch(

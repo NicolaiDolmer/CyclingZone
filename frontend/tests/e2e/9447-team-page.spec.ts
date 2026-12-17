@@ -253,3 +253,76 @@ for (const tanstack of [false, true]) {
     await expect(page).toHaveURL(/sort=nationality_code/);
   });
 }
+
+// Ejer 17/12, "Under navnet": på telefon står flag, alder og Bedste rolle nu med hele ordet
+// under navnet. Prøvet med de længste roller og et af de længste navne på fem sprog.
+const ROLE_KEYS = ["gc", "brostensrytter", "tt", "climber"] as const;
+const LONG_NAMES = [["Guillermo", "Fuentes"], ["Bonaventure", "Zeremariam"], ["Frederik", "Pedersen"], ["Quinn", "McKenzie"]];
+const PHONE_LINE = {
+  en: ["years", "GC contender", "Cobbles specialist", "Time-trialist", "Climber"],
+  da: ["år", "Etapeløbsrytter", "Brostensrytter", "Tidskører", "Bjergrytter"],
+  es: ["años", "Aspirante a la general", "Especialista en adoquines", "Contrarrelojista", "Escalador"],
+  fr: ["ans", "Homme de classement", "Spécialiste des pavés", "Spécialiste du contre-la-montre", "Grimpeur"],
+  nl: ["jaar", "Klassementsrenner", "Kasseienspecialist", "Tijdrijder", "Klimmer"],
+};
+
+for (const tanstack of [false, true]) {
+  test(`#9447 telefon, tabelkontakten ${tanstack ? "tændt" : "slukket"}: flag, alder og hele rollen under navnet`, async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1280) > 640, "kun telefonens tabel");
+    test.setTimeout(120_000);
+    const riders = SQUAD.map((r, i) => ({
+      ...r, nationality_code: "FR", firstname: LONG_NAMES[i % 4][0], lastname: LONG_NAMES[i % 4][1],
+      rider_derived_abilities: null, best_role: ROLE_KEYS[i % 4], best_role_rating: 51,
+    }));
+    await openTeam(page, { tanstack, riders, extraFlags: { sentence_case_8725: true } });
+
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [lang, [years, ...roles]] of Object.entries(PHONE_LINE)) {
+        await page.addInitScript((lng) => window.localStorage.setItem("cz_lang", lng), lang);
+        await page.goto("/team");
+        await expect(bodyRows(page).first()).toContainText(years, { timeout: 20_000 });
+        await page.evaluate(() => document.fonts.ready);
+        for (const [i, role] of roles.entries()) {
+          const cell = bodyRows(page).nth(i).getByRole("cell").first();
+          await expect(cell, `${lang} ${width}`).toContainText(new RegExp(`\\d+ ${years} · ${role}$`));
+          await expect(cell).not.toContainText("FRA");
+          const m = await cell.evaluate((td) => {
+            const range = document.createRange();
+            range.selectNodeContents(td);
+            const edge = td.getBoundingClientRect();
+            const inside = [...range.getClientRects()].filter((r) => r.width > 1).every((r) => r.left >= edge.left - 0.5 && r.right <= edge.right + 0.5);
+            return { inside, name: td.querySelector("a")!.getBoundingClientRect().height };
+          });
+          expect(m.inside, `${lang} ${width} ${role}: inden for cellen`).toBe(true);
+          // Et navn på 17 tegn står på én linje. Spansk har en bredere overskrift over ratingen.
+          if (i !== 1 && !(lang === "es" && width === 360)) expect(m.name, `${lang} ${width}: navnet på én linje`).toBeLessThan(30);
+        }
+        const sums = await measureSums(page);
+        expect(sums.table.right, `${lang} ${width}`).toBeLessThanOrEqual(sums.frame.right + 0.5);
+      }
+    }
+
+    // Et tryk på flaget viser landets navn og åbner ikke rytteren.
+    await page.addInitScript(() => window.localStorage.setItem("cz_lang", "da"));
+    await page.goto("/team");
+    const line = bodyRows(page).first().getByText("Etapeløbsrytter");
+    await expect(line).toBeVisible({ timeout: 20_000 });
+    const flag = bodyRows(page).first().getByRole("button", { name: "Frankrig" });
+    const hit = await flag.boundingBox();
+    // Mindst 24 x 24 px uden at ligge over navnets link eller naboraekken. 44 px er der ikke plads til i rækken.
+    const name = await bodyRows(page).first().getByRole("link").first().evaluate((el) => Math.max(...[...el.getClientRects()].map((r) => r.bottom)));
+    const row = await bodyRows(page).first().boundingBox();
+    expect(Math.min(hit!.width, hit!.height)).toBeGreaterThanOrEqual(24);
+    expect(hit!.y).toBeGreaterThanOrEqual(name - 0.5);
+    expect(hit!.y + hit!.height).toBeLessThanOrEqual(row!.y + row!.height + 0.5);
+    await flag.click();
+    await expect(page.getByRole("tooltip", { includeHidden: true })).toHaveText("Frankrig");
+    await expect(page).toHaveURL(/\/team/);
+
+    // Vælges kolonnen til, står rollen kun dér.
+    await revealMobileTableColumn(page, /^Bedste rolle nu$/);
+    await expect(bodyRows(page).first().getByText("Etapeløbsrytter").filter({ visible: true })).toHaveCount(1);
+    await expect(bodyRows(page).first().getByRole("cell").first()).toHaveText(/\d+ år$/, { useInnerText: true });
+  });
+}

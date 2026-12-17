@@ -22,7 +22,6 @@ import { getRiderMarketValue, detectStartPriceTypo, formatCz } from "../lib/mark
 import { formatHour } from "../lib/auctionEndTime.js";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
-import { getCountryCode3 } from "../lib/countryUtils";
 import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { getSquadLimits } from "../lib/dashboardSquadStats.js";
@@ -51,6 +50,7 @@ import { readSquadSort, writeSortParams, SQUAD_SORT_PARAM, SQUAD_DIR_PARAM } fro
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import { useRolesFit } from "../components/team/useRolesFit.ts"; // #9447
+import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
@@ -721,9 +721,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     sortKey: "firstname",
     // INGEN subline (ejer 25/7: "navnet er helligt"). Ryttertypen stod her et
     // øjeblik i evne-tilstanden — den hører hjemme i sin egen kolonne som alle
-    // andre steder i appen; type folder derfor BEVIDST IKKE ind i mobil-
-    // underlinjen (#3045 holder sig til denne grænse selvom rating tilføjes
-    // nedenfor). Mobil-folden er nation + alder + rating (se ratingColumn).
+    // andre steder i appen. Telefonens linje 2 (flag, alder og Bedste rolle nu,
+    // ejer 17/12) står i SquadPhoneLine.
     render: (r) => (
       <>
         {/* #9447 (ejer 17/12): på computer står flaget ved navnet i Overblik. Flaget bærer
@@ -744,14 +743,6 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // rytterprofilens hero (ejer 25/7: rating skal have farve, og den skal se ud
   // som den gør på profilen). At skalaen hælder mod gråt indtil #2890 er løst er
   // en accepteret afvejning; fixet sker ét sted (statColor), ikke her.
-  // #3045: rating fold'es ind i mobil-underlinjen (portræt-kolonnekontrakten —
-  // rating er det primære "hvor god er han"-signal). Type foldes BEVIDST IKKE
-  // her (se nameColumn/typeColumn-kommentarerne — ejer 25/7: "navnet er
-  // helligt", typen skal altid stå i sin egen kolonne). Fold-sættet på denne
-  // side er derfor nation+alder+rating+popularitet (#3956 tilføjede popularitet
-  // til foldet — spillere kunne slet ikke finde tallet på mobil), ikke
-  // rating+type+værdi som de andre fire rytterflader — se PR-beskrivelsen for
-  // afvejningen.
   const ratingColumn = {
     key: "rating",
     header: <span title={t("squad.headers.ratingTitle")}>{t("squad.headers.rating")}</span>,
@@ -776,7 +767,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     compact: true,
     render: (r) => {
       const { role } = riderBestRole(r);
-      return role ? <span className="sm:whitespace-nowrap text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+      return role ? <span data-best-role="" className="sm:whitespace-nowrap text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
     },
   };
 
@@ -824,17 +815,17 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // kontrakt · handling); Mit holds tre ekstra kolonner (rating, popularitet,
   // status) sættes ind uden at bryde den delrækkefølge. Akademiet er IKKE rørt
   // i denne PR — kun Mit hold flytter sig.
-  // #7032: nation som flag (delt NationCell) baade i desktop-kolonnen og i
-  // mobil-folden (foer stod der kun tre bogstaver under navnet). Samme kolonne
+  // #7032: nation som flag (delt NationCell) i desktop-kolonnen. Samme kolonne
   // genbruges i evne-tilstanden, saa nationen ikke forsvinder dér.
   const nationColumn = {
     key: "nation",
     header: t("squad.headers.nation"),
     sortKey: "nationality_code",
     fold: true,
-    foldValue: (r) => (getCountryCode3(r.nationality_code)
-      ? <NationCell key="nation" code={r.nationality_code} />
-      : "—"),
+    // #9447 (ejer 17/12): telefonens linje 2 er flag, alder og Bedste rolle nu.
+    foldValue: (r) => (
+      <SquadPhoneLine key="nation" code={r.nationality_code} age={getRiderAge(r.birthdate, seasonYear)} role={riderBestRole(r).role} />
+    ),
     render: (r) => <NationCell code={r.nationality_code} />,
   };
   const potentialColumn = {
@@ -875,7 +866,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       numeric: true,
       compact: true,
       fold: true,
-      foldValue: (r) => String(getRiderAge(r.birthdate, seasonYear) ?? "—"),
+      foldValue: () => null, // alderen står i telefonens linje 2 (nationColumn)
       render: (r) => <span className="text-cz-2">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
       summary: (rows) => {
         const age = averageAge(rows.map((r) => getRiderAge(r.birthdate, seasonYear)));
@@ -992,9 +983,10 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   const abilityModeColumns = [nationColumn, nameColumn, ratingColumn, bestRoleColumn, typeColumn, ...abilityColumns];
   // #9447 (ejer 17/12): Kontrakt og «Sælg / Auktion» skal kunne ses på 1440 px uden vandret rul.
   // Derfor smallere luft på computer, og flaget står ved navnet i stedet for i sin egen
-  // kolonne. Telefonen og evne-tilstanden er uændrede; dér kan man sortere efter nation.
+  // kolonne. Evne-tilstanden er uændret; dér kan man sortere efter nation.
+  // Telefonen får samme smallere luft, så hele navnet kan stå på én linje.
   const columns = tableMode === "abilities" ? abilityModeColumns
-    : isMobile ? overviewColumns
+    : isMobile ? overviewColumns.map((col) => (col.sticky || col.fold ? col : { ...col, tight: true }))
     : overviewColumns.filter((col) => col !== nationColumn).map((col) => (OVERVIEW_EDGE_COLUMNS.has(col.key) ? { ...col, compact: true } : { ...col, tight: true }));
 
   // D-047 (#5102): Mit holds tre standardkolonner paa mobil. Ejer-beslutning

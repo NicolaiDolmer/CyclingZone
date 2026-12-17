@@ -23,12 +23,12 @@
       "topic": "My Team",
       "area": "interface",
       "en": {
-        "title": "Best role now has its own column on My Team",
-        "body": "You can see each rider's best role now next to the rating, and his natural role in its own column. Reputation is shown as a word. On a computer the flag sits next to the rider's name."
+        "title": "See each rider's best role now on My Team",
+        "body": "On a computer, best role now and natural role each have their own column, and the flag sits next to the name. On a phone, age and best role now sit under the name. Reputation is shown as a word."
       },
       "da": {
-        "title": "Bedste rolle nu har sin egen kolonne på Mit hold",
-        "body": "Du ser hver rytters bedste rolle nu ved siden af ratingen og hans naturlige rolle i sin egen kolonne. Omdømme vises som et ord. På computer står flaget ved rytterens navn."
+        "title": "Se hver rytters bedste rolle nu på Mit hold",
+        "body": "På computer har bedste rolle nu og naturlig rolle hver sin kolonne, og flaget står ved navnet. På telefon står alder og bedste rolle nu under navnet. Omdømme vises som et ord."
       },
       "refs": [9447]
     }
