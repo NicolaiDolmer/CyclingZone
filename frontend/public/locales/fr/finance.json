@@ -104,7 +104,8 @@
       "repayPlaceholder": "0",
       "repayBtn": "Payer",
       "repayingBtn": "...",
-      "cancelRepayAria": "Annuler"
+      "cancelRepayAria": "Annuler",
+      "repayAmountLabel": "Montant à rembourser (CZ$)"
     },
     "take": {
       "title": "Souscrire un emprunt",
@@ -125,7 +126,9 @@
       "maxZero": "Pas de place pour un nouvel emprunt. Ta dette est au plafond de la division, soit {ceiling} CZ$.",
       "exceedsMax": "Cela te ferait dépasser le plafond de dette, car les frais y comptent. Emprunt max. actuel : {value} CZ$.",
       "submit": "Souscrire l'emprunt",
-      "processing": "Traitement..."
+      "processing": "Traitement...",
+      "blockedMarketClosed": "Le marché est fermé pour le moment, tu ne peux donc pas emprunter avant sa réouverture.",
+      "blockedFrozen": "Les transferts de ton équipe sont gelés, tu ne peux donc pas emprunter pour le moment."
     },
     "confirmModal": {
       "title": "Confirmer un gros emprunt",
@@ -347,5 +350,6 @@
     "contractSalary": "Salaires sous contrat de l'effectif actuel pour une saison complète",
     "totalToDateSeason": "Total à ce jour, saison {number}",
     "totalSeason": "Total, saison {number}"
-  }
+  },
+  "amountUnknown": "Montant inconnu"
 }

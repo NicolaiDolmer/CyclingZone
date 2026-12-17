@@ -104,7 +104,8 @@
       "repayPlaceholder": "0",
       "repayBtn": "Pay",
       "repayingBtn": "...",
-      "cancelRepayAria": "Cancel"
+      "cancelRepayAria": "Cancel",
+      "repayAmountLabel": "Amount to repay (CZ$)"
     },
     "take": {
       "title": "Take out a loan",
@@ -125,7 +126,9 @@
       "maxZero": "No room for a new loan. Your debt is at the division cap of {ceiling} CZ$.",
       "exceedsMax": "This would push you over the debt cap, because the fee counts towards it. Max loan right now: {value} CZ$.",
       "submit": "Take loan",
-      "processing": "Processing..."
+      "processing": "Processing...",
+      "blockedMarketClosed": "The market is closed right now, so you can't take a loan until it opens again.",
+      "blockedFrozen": "Transfers are frozen for your team, so you can't take a loan right now."
     },
     "confirmModal": {
       "title": "Confirm large loan",
@@ -347,5 +350,6 @@
     "contractSalary": "Current squad's contract wages for a full season",
     "totalToDateSeason": "Total so far, season {number}",
     "totalSeason": "Total, season {number}"
-  }
+  },
+  "amountUnknown": "Amount unknown"
 }

@@ -56,9 +56,15 @@ function chainTies(rows: FinanceTx[]): FinanceTx[] {
       const left = [...group];
       const ordered: FinanceTx[] = [];
       let prev = out.length > 0 ? out[out.length - 1].after_balance : undefined;
+      const beforeOf = (tx: FinanceTx) => (isNum(tx.after_balance) ? Math.round(tx.after_balance - amountOf(tx.amount)) : Number.NaN);
       while (left.length > 0) {
-        const k = left.findIndex((tx) => isNum(prev) && isNum(tx.after_balance)
-          && Math.round(tx.after_balance - amountOf(tx.amount)) === Math.round(prev));
+        let k = left.findIndex((tx) => isNum(prev) && beforeOf(tx) === Math.round(prev));
+        // Uden en forrige saldo (fx ankeret foer doegnet, kontrol af f28a0093) starter
+        // kaeden med den postering, hvis saldo foer ikke er en anden i gruppens saldo efter.
+        if (k < 0) {
+          k = left.findIndex((tx) => !left.some((o) => o !== tx && isNum(o.after_balance)
+            && Math.round(o.after_balance) === beforeOf(tx)));
+        }
         const next = left.splice(k >= 0 ? k : 0, 1)[0];
         ordered.push(next);
         prev = next.after_balance;
@@ -126,11 +132,21 @@ export function lastDayChange(
   nowMs: number,
 ): LastDay | null {
   const cutoff = nowMs - DAY_MS;
-  const ordered = chained(txs);
+  // Posteringer efter det valgte tidspunkt hoerer ikke til doegnet (kontrol af f28a0093).
+  const ordered = chained(txs).filter((tx) => timeOf(tx) <= nowMs);
   const older = ordered.filter((tx) => timeOf(tx) <= cutoff);
   const recent = ordered.filter((tx) => timeOf(tx) > cutoff);
   if (recent.length === 0 || older.length === 0) return null;
-  const before = older[older.length - 1].after_balance;
+  // Ankeret (kontrol af f28a0093): blandt posteringerne paa det seneste tidspunkt foer
+  // doegnet er det den, hvis saldo efter er doegnets startsaldo. Findes ingen saadan,
+  // bruges kaedens sidste, og regnestykket nedenfor afgoer, om linjen staar.
+  const tailAt = timeOf(older[older.length - 1]);
+  const tail = older.filter((tx) => timeOf(tx) === tailAt);
+  const first = recent[0];
+  const start = isNum(first.after_balance) ? Math.round(first.after_balance - amountOf(first.amount)) : Number.NaN;
+  const anchor = tail.find((tx) => isNum(tx.after_balance) && Math.round(tx.after_balance) === start)
+    ?? older[older.length - 1];
+  const before = anchor.after_balance;
   const after = recent[recent.length - 1].after_balance;
   if (!isNum(before) || !isNum(after)) return null;
   let sum = 0;
@@ -165,7 +181,7 @@ export type LedgerLineId = "sponsor" | "prize" | "riderSalary" | "staffSalary" |
 export interface LedgerLine {
   id: LedgerLineId;
   label: string;
-  /** null = intet tal at vise; saa staar `valueText` i stedet (aldrig 0 eller et gaet). */
+  /** null = intet tal at vise: belobsfeltet viser en streg, og `valueText` (en forklaring) staar under navnet (aldrig 0 eller et gaet). */
   amount: number | null;
   valueText?: string;
   details: DetailRow[];
@@ -632,3 +648,42 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
   };
 }
 
+
+// ── Seneste loeb og loebstaelleren (kontrol af f28a0093) ─────────────────────
+
+interface PrizeRowLike { race_id?: string | null; race_name?: string | null; created_at?: string | null; amount?: unknown }
+
+/** Antal loeb i saesonens praemieposter: kun poster med et loeb, hvert loeb een gang (bonusposter uden loeb taeller ikke). */
+export function raceCountOf(rows: PrizeRowLike[] | null | undefined): number {
+  return new Set((rows ?? []).map((r) => r?.race_id).filter(Boolean)).size;
+}
+
+export interface LatestRace { raceId: string; name: string | null; amount: number | null }
+
+/**
+ * "Seneste loeb": loebet med den nyeste praemiepost, og hele loebets beloeb i
+ * saesonen (alle dets poster), ikke kun den nyeste post. Er et af loebets beloeb
+ * ukendt, er summen ukendt (null).
+ */
+export function latestRace(rows: PrizeRowLike[] | null | undefined): LatestRace | null {
+  const byRace = new Map<string, { at: number; name: string | null; amount: number | null }>();
+  for (const row of rows ?? []) {
+    if (!row?.race_id) continue;
+    const at = Date.parse(String(row.created_at ?? ""));
+    const amount = amountOf(row.amount);
+    const entry = byRace.get(row.race_id) ?? { at: Number.NEGATIVE_INFINITY, name: null, amount: 0 };
+    entry.at = Number.isFinite(at) ? Math.max(entry.at, at) : entry.at;
+    entry.name = entry.name ?? row.race_name ?? null;
+    entry.amount = entry.amount === null || !Number.isFinite(amount) ? null : entry.amount + amount;
+    byRace.set(row.race_id, entry);
+  }
+  let best: LatestRace | null = null;
+  let bestAt = Number.NEGATIVE_INFINITY;
+  for (const [raceId, entry] of byRace) {
+    if (best === null || entry.at > bestAt) {
+      best = { raceId, name: entry.name, amount: entry.amount };
+      bestAt = entry.at;
+    }
+  }
+  return best;
+}

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  balanceSeries, lastDayChange, nextSeasonLedger, prizeDetails, thisSeasonLedger,
+  balanceSeries, lastDayChange, latestRace, nextSeasonLedger, prizeDetails, raceCountOf, thisSeasonLedger,
   type FinanceTx,
 } from "./financeOverviewModel.ts";
 
@@ -248,4 +248,42 @@ test("denne og naeste saeson: null i praemie, loen og drift giver en streg, aldr
   const next = nextSeasonLedger({ projected_net: 1, projected_prize: null, projected_salary: null, projected_upkeep: -100 }, 13);
   assert.equal(next?.lines.find((l) => l.id === "prize")?.amount, null);
   assert.equal(next?.lines.find((l) => l.id === "riderSalary")?.amount, null);
+});
+
+// Kontrol af f28a0093.
+test("seneste doegn: en postering efter det valgte tidspunkt taeller ikke med (+25, ikke +75)", () => {
+  const later = { id: "late", amount: 50, after_balance: 1075, created_at: new Date(NOW + 60 * 1000).toISOString() };
+  const day = lastDayChange([tx("old", 30, 10, 1000), tx("p1", 2, 25, 1025), later], NOW);
+  assert.equal(day?.delta, 25);
+  assert.deepEqual(day?.postings.map((p) => p.id), ["p1"]);
+});
+
+test("seneste doegn: ankeret er kaedens sidste blandt samtidige posteringer foer doegnet", () => {
+  const at = new Date(NOW - 30 * H).toISOString();
+  const a1 = { id: "a1", amount: 100, after_balance: 1100, created_at: at };
+  const a2 = { id: "a2", amount: -100, after_balance: 1000, created_at: at };
+  // Hentet i "forkert" raekkefoelge: a2 (saldo 1000) er kaedens sidste, a1 kom foer.
+  const day = lastDayChange([a2, a1, tx("p1", 2, 25, 1025)], NOW);
+  assert.equal(day?.delta, 25);
+});
+
+test("loebstaelleren: hvert loeb een gang; bonusposter uden loeb taeller ikke", () => {
+  assert.equal(raceCountOf([
+    { race_id: "r1" }, { race_id: "r1" }, { race_id: "r2" }, { race_id: null }, { race_id: null },
+  ]), 2);
+  assert.equal(raceCountOf([]), 0);
+  assert.equal(raceCountOf(null), 0);
+});
+
+test("seneste loeb: loebet med den nyeste post og hele loebets beloeb, ikke kun posten", () => {
+  const iso = (h: number) => new Date(NOW - h * H).toISOString();
+  const race = latestRace([
+    { race_id: "r1", race_name: "Giro Demo", created_at: iso(5), amount: 24000 },
+    { race_id: "r2", race_name: "Demo Classic", created_at: iso(10), amount: 33000 },
+    { race_id: "r1", race_name: "Giro Demo", created_at: iso(30), amount: 38000 },
+    { race_id: null, race_name: null, created_at: iso(1), amount: 30000 },
+  ]);
+  assert.deepEqual(race, { raceId: "r1", name: "Giro Demo", amount: 62000 });
+  assert.equal(latestRace([{ race_id: "r1", created_at: iso(1), amount: null }])?.amount, null, "ukendt beloeb: streg");
+  assert.equal(latestRace([{ race_id: null, created_at: iso(1), amount: 5 }]), null, "kun bonus: intet loeb");
 });

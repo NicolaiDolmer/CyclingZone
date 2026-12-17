@@ -58,12 +58,12 @@ function FoldRow({ label, value, strong = false, children, onOpen }: {
   const expandable = children != null && children !== false;
   const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
   const valueEl = value != null && (
-    <span className={`tabular-nums ${strong ? "font-semibold" : "font-medium"}`}>{value}</span>
+    <span className={`shrink-0 whitespace-nowrap tabular-nums ${strong ? "font-semibold" : "font-medium"}`}>{value}</span>
   );
   if (!expandable) {
     return (
-      <div className="flex min-h-11 items-center gap-2 border-t border-cz-border text-sm text-cz-1">
-        <span className="flex-1">{label}</span>
+      <div className="flex min-h-11 items-center gap-2 border-t border-cz-border py-1 text-sm text-cz-1">
+        <span className="flex-1 min-w-0 break-words">{label}</span>
         {valueEl}
         <span className="w-4 shrink-0" aria-hidden="true" />
       </div>
@@ -79,9 +79,10 @@ function FoldRow({ label, value, strong = false, children, onOpen }: {
           if (!open) onOpen?.();
           setOpen(!open);
         }}
-        className="flex w-full min-h-11 items-center gap-2 text-start text-sm text-cz-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cz-accent"
+        className="flex w-full min-h-11 items-center gap-2 py-1 text-start text-sm text-cz-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cz-accent"
       >
-        <span className="flex-1">{label}</span>
+        {/* Kontrol af f28a0093: lange navne brydes; tallet står samlet. */}
+        <span className="flex-1 min-w-0 break-words">{label}</span>
         {valueEl}
         <Chevron size={16} aria-hidden="true" className="shrink-0 text-cz-3" />
       </button>
@@ -95,8 +96,8 @@ function SubRow({ label, value, level }: { label: ReactNode; value?: ReactNode; 
   const tone = level === "race" ? "text-cz-1 font-medium" : "text-cz-2";
   return (
     <div className={`flex min-h-7 items-center gap-3 pe-6 text-[13px] leading-[18px] ${level === "rider" ? "ps-6" : "ps-3"} ${tone}`}>
-      <span className="flex-1">{label}</span>
-      {value != null && <span className="tabular-nums">{value}</span>}
+      <span className="flex-1 min-w-0 break-words">{label}</span>
+      {value != null && <span className="shrink-0 whitespace-nowrap tabular-nums">{value}</span>}
     </div>
   );
 }
@@ -210,7 +211,7 @@ export function FinanceBalanceCard({
   txLabel: (tx: FinanceTx) => ReactNode;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;
   /** Seneste loebspraemie: stod foer fremme paa Overblik (loebspraemie-listen). */
-  lastRace?: { raceId: string; name: string; amount: number } | null;
+  lastRace?: { raceId: string; name: string; amount: number | null } | null;
 }) {
   const { t: rawT } = useTranslation(["finance", "dashboard"]);
   const t = rawT as unknown as T;
@@ -253,12 +254,13 @@ export function FinanceBalanceCard({
         </FoldRow>
       )}
       {lastRace && (
-        <div className="flex min-h-11 items-center gap-2 border-t border-cz-border text-sm text-cz-1" data-testid="finance-last-race">
-          <span className="flex-1 min-w-0 truncate">
+        <div className="flex min-h-11 items-center gap-2 border-t border-cz-border py-2 text-sm text-cz-1" data-testid="finance-last-race">
+          {/* Kontrol af f28a0093: lange løbsnavne brydes, de klippes ikke. */}
+          <span className="flex-1 min-w-0 break-words">
             {t("finance:balance.lastRace")},{" "}
             <RaceLink id={lastRace.raceId} stage={undefined} state={undefined} className="hover:text-cz-accent-t">{lastRace.name}</RaceLink>
           </span>
-          <span className="font-medium tabular-nums">{signed(lastRace.amount)}</span>
+          <span className="shrink-0 font-medium tabular-nums">{lastRace.amount == null ? <Dash t={t} /> : signed(lastRace.amount)}</span>
           <span className="w-4 shrink-0" aria-hidden="true" />
         </div>
       )}
@@ -398,7 +400,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
   horizon: number;
   onHorizon: (n: number) => void;
   rows: ForecastRow[];
-  summary: { total_net?: number | null; ending_balance?: number | null; worst_risk_tier?: string | null } | null;
+  summary: { total_net?: number | null; ending_balance?: number | null; worst_risk_tier?: string | null; from_season?: number | null; to_season?: number | null } | null;
   /** Mens prognosen hentes, staar det her (som foer), ikke en tom tabel. */
   loading: boolean;
 }) {
@@ -418,6 +420,12 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
             <option key={n} value={n}>{t("dashboard:forecast.horizon.option", { count: n })}</option>
           ))}
         </Select>
+        {/* Som main (kontrol af f28a0093): horisontens sæsoner står ved vælgeren. */}
+        {!loading && typeof summary?.from_season === "number" && typeof summary?.to_season === "number" && (
+          <span className="text-cz-3 text-xs tabular-nums" data-testid="finance-horizon-range">
+            {t("dashboard:forecast.horizon.rangeSuffix", { from: summary.from_season, to: summary.to_season })}
+          </span>
+        )}
       </div>
       {loading && (
         <p className="py-1 text-cz-2" role="status" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
@@ -511,15 +519,16 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
       {lines.map((line) => (
         <FoldRow
           key={line.id}
-          label={line.badge ? (
+          label={line.badge || line.valueText ? (
             <>
               {t(line.label)}
-              <span className="ms-2 text-[13px] text-cz-2">{t(line.badge)}</span>
+              {line.badge ? <span className="ms-2 text-[13px] text-cz-2">{t(line.badge)}</span> : null}
+              {/* Kontrol af f28a0093: forklaringen (fx "Ingen løn bogført") står under
+                  navnet, og beløbsfeltet viser en streg, aldrig tekst eller 0. */}
+              {line.valueText ? <span className="block text-[13px] font-normal text-cz-2">{t(line.valueText)}</span> : null}
             </>
           ) : t(line.label)}
-          value={line.amount == null
-            ? (line.valueText ? <span className="font-normal text-cz-2">{t(line.valueText)}</span> : <Dash t={t} />)
-            : signed(line.amount)}
+          value={line.amount == null ? <Dash t={t} /> : signed(line.amount)}
           onOpen={() => onOpen?.(line.id)}
         >
           {line.details.length > 0 || (line.id === "sponsor" && line.badge) ? (
@@ -658,7 +667,7 @@ export function FinanceLedgerCard({
   horizon: number;
   onHorizon: (n: number) => void;
   forecastRows: ForecastRow[];
-  forecastSummary: { total_net?: number | null; ending_balance?: number | null; worst_risk_tier?: string | null } | null;
+  forecastSummary: { total_net?: number | null; ending_balance?: number | null; worst_risk_tier?: string | null; from_season?: number | null; to_season?: number | null } | null;
   /** Kaldes, naar "Flere saesoner" foldes ud (henter 2 saesoner frem). */
   onMoreSeasons?: () => void;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;

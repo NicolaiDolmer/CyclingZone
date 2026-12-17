@@ -8,6 +8,22 @@ import { Button, Card } from "../ui";
 // lån" eller "0 CZ$" i gæld: gældskortet siger, at lånene ikke kunne hentes,
 // og resuméet vises ikke (TASTE P13: en kort grund, aldrig et gættet tal).
 
+/** Et beløb, der er et rigtigt tal (null, tom og tekst er ukendt, aldrig 0). */
+export function isAmount(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** Kontrol af f28a0093: et ukendt beløb er en streg med en skærmlæsertekst, aldrig 0. */
+export function UnknownAmount({ className = "" }) {
+  const { t } = useTranslation("finance");
+  return (
+    <span className={className}>
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">{t("amountUnknown")}</span>
+    </span>
+  );
+}
+
 /** Aktive lån, eller null når lånedata ikke er hentet. */
 export function activeLoansOf(loanData) {
   if (!loanData) return null;
@@ -20,7 +36,10 @@ export function DebtAmount({ loanData }) {
   if (!loanData) {
     return <p className="text-cz-3 text-sm mt-1">{t("debt.unavailable")}</p>;
   }
-  const debt = loanData.total_debt || 0;
+  if (!isAmount(loanData.total_debt)) {
+    return <p className="font-mono font-bold text-2xl text-cz-3"><UnknownAmount /></p>;
+  }
+  const debt = loanData.total_debt;
   return (
     <p className={`font-mono font-bold text-2xl ${debt > 0 ? "text-cz-danger" : "text-cz-3"}`}>
       {formatNumber(debt)} CZ$
@@ -39,7 +58,8 @@ export default function FinanceLoanSummary({ loanData, accruedInterest = 0, maxL
   const activeLoans = activeLoansOf(loanData);
   if (activeLoans == null) return null;
   const none = activeLoans.length === 0;
-  const owed = formatNumber(loanData.total_debt || 0);
+  const owedKnown = isAmount(loanData.total_debt);
+  const owed = owedKnown ? formatNumber(loanData.total_debt) : null;
 
   return (
     <Card className="p-[14px] flex items-center justify-between gap-3" data-testid="finance-loan-summary">
@@ -49,9 +69,11 @@ export default function FinanceLoanSummary({ loanData, accruedInterest = 0, maxL
         </h2>
         {!none && (
           <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
-            {accruedInterest > 0
-              ? t("loanSummary.owedWithInterest", { owed, interest: formatNumber(accruedInterest) })
-              : t("loanSummary.owed", { value: owed })}
+            {!owedKnown
+              ? <UnknownAmount />
+              : isAmount(accruedInterest) && accruedInterest > 0
+                ? t("loanSummary.owedWithInterest", { owed, interest: formatNumber(accruedInterest) })
+                : t("loanSummary.owed", { value: owed })}
           </p>
         )}
         {/* #4025: hvad man kan låne lige nu stod på Overblik før; det gør det stadig. */}

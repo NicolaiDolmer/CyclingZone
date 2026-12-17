@@ -104,7 +104,8 @@
       "repayPlaceholder": "0",
       "repayBtn": "Pagar",
       "repayingBtn": "...",
-      "cancelRepayAria": "Cancelar"
+      "cancelRepayAria": "Cancelar",
+      "repayAmountLabel": "Importe a devolver (CZ$)"
     },
     "take": {
       "title": "Contratar un préstamo",
@@ -125,7 +126,9 @@
       "maxZero": "No hay margen para un préstamo nuevo. Tu deuda está en el tope de la división, de {ceiling} CZ$.",
       "exceedsMax": "Esto te haría superar el tope de deuda, porque la comisión cuenta para él. Préstamo máximo ahora mismo: {value} CZ$.",
       "submit": "Contratar préstamo",
-      "processing": "Procesando..."
+      "processing": "Procesando...",
+      "blockedMarketClosed": "El mercado está cerrado ahora mismo, así que no puedes pedir un préstamo hasta que vuelva a abrir.",
+      "blockedFrozen": "Los fichajes de tu equipo están congelados, así que no puedes pedir un préstamo ahora mismo."
     },
     "confirmModal": {
       "title": "Confirmar préstamo grande",
@@ -347,5 +350,6 @@
     "contractSalary": "Salarios por contrato de la plantilla actual en una temporada completa",
     "totalToDateSeason": "Total hasta hoy, temporada {number}",
     "totalSeason": "Total, temporada {number}"
-  }
+  },
+  "amountUnknown": "Importe desconocido"
 }

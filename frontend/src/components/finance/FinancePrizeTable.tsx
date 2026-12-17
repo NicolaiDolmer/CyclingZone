@@ -4,12 +4,13 @@ import { formatNumber } from "../../lib/intl.js";
 import { useTableSort } from "../../lib/useTableSort.js";
 import SortableTh from "../ui/SortableTh.jsx";
 import Card from "../ui/Card.jsx";
+import { UnknownAmount, isAmount } from "./FinanceLoanSummary.jsx";
 
 // #9447 (ny form): løbspræmie-tabellen er flyttet fra Overblik til Historik
 // (filteret Præmier). Samme tabel som før: sorterbar på dato og beløb, nyeste
 // først, og hele rækken åbner løbet, når race_id findes (#1131, #3808).
 const PRIZE_SORT_DESC_FIRST_KEYS = new Set(["date", "amount"]);
-type PrizeTx = { id: string; race_id?: string | null; race_name?: string | null; description?: string | null; created_at: string; amount: number };
+type PrizeTx = { id: string; race_id?: string | null; race_name?: string | null; description?: string | null; created_at: string; amount: number | null };
 
 const PRIZE_SORT_ACCESSORS = {
   date: (tx: PrizeTx) => (tx.created_at ? new Date(tx.created_at).getTime() : null),
@@ -17,7 +18,7 @@ const PRIZE_SORT_ACCESSORS = {
 };
 
 export default function FinancePrizeTable({ summary, timeAgo }: {
-  summary: { seasonNumber: number | null; total: number; raceCount: number; allTimeTotal: number; rows: PrizeTx[] };
+  summary: { seasonNumber: number | null; total: number | null; raceCount: number; allTimeTotal: number | null; rows: PrizeTx[] };
   timeAgo: (iso: string) => string;
 }) {
   const { t } = useTranslation("finance");
@@ -41,9 +42,9 @@ export default function FinancePrizeTable({ summary, timeAgo }: {
           {", "}
           {t("prize.raceCount", { count: summary.raceCount })}
         </dt>
-        <dd className="text-end tabular-nums text-cz-1">{formatNumber(summary.total)} CZ$</dd>
+        <dd className="text-end tabular-nums text-cz-1">{isAmount(summary.total) ? `${formatNumber(summary.total)} CZ$` : <UnknownAmount />}</dd>
         <dt className="text-cz-2">{t("history.allSeasons")}</dt>
-        <dd className="text-end tabular-nums text-cz-1">{formatNumber(summary.allTimeTotal)} CZ$</dd>
+        <dd className="text-end tabular-nums text-cz-1">{isAmount(summary.allTimeTotal) ? `${formatNumber(summary.allTimeTotal)} CZ$` : <UnknownAmount />}</dd>
       </dl>
       {rows.length > 0 && (
         <div className="overflow-x-auto">
@@ -77,12 +78,13 @@ export default function FinancePrizeTable({ summary, timeAgo }: {
                       ? "cursor-pointer hover:bg-cz-subtle/60 focus-visible:bg-cz-subtle/60 focus-visible:outline-hidden"
                       : ""}`}
                   >
-                    <td className="px-3 py-2 text-cz-2 font-medium max-w-0 w-full truncate">
+                    <td className="px-3 py-2 text-cz-2 font-medium max-w-0 w-full break-words">
                       {tx.race_name || tx.description || t("prizeList.fallbackName")}
                     </td>
                     <td className="px-3 py-2 text-cz-3 whitespace-nowrap">{timeAgo(tx.created_at)}</td>
                     <td className="px-3 py-2 text-end tabular-nums font-semibold text-cz-success-t whitespace-nowrap">
-                      +{formatNumber(tx.amount || 0)} CZ$
+                      {/* Kontrol af f28a0093: et ukendt beløb er en streg, aldrig +0. */}
+                      {isAmount(tx.amount) ? `+${formatNumber(tx.amount)} CZ$` : <UnknownAmount className="font-normal text-cz-2" />}
                     </td>
                   </tr>
                 );
