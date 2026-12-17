@@ -147,24 +147,23 @@ test("day1 email no longer accepts a per-race deep link (#2853 v2 dropped #3310/
 // ─── day1, season pause (#8681) ─────────────────────────────────────────────
 // The copy below is the owner-approved text of 4/12, word for word, from
 // https://github.com/NicolaiDolmer/CyclingZone/issues/8681#issuecomment-7409048591
-// with {team}/{hold} and {date}/{dato} as its only placeholders. These tests
-// pin it: a reworded sentence fails here before it reaches a player.
+// with {team}/{hold} and {date}/{dato} as its only placeholders. The subject is
+// the owner's answer of 17/12 on #9482: one subject for both pause variants, with
+// or without a known date. These tests pin it: a reworded sentence fails here
+// before it reaches a player.
 const PAUSE_COPY = {
   en: {
-    subject: "Day 1: the next season starts on {date}",
+    subject: "Day 1: get your team ready",
     body: "{team} is ready. The next season starts on {date}, and your first race shows up on your dashboard as soon as it is on the calendar. Until then your riders train every day, and it counts toward the new season. Today: check the auctions closing tonight and build the squad you want to start with.",
     unknownSentence: "Your first race shows up on your dashboard as soon as it is on the calendar.",
     datedSentence: "The next season starts on {date}, and your first race shows up on your dashboard as soon as it is on the calendar.",
-    // "samme emne uden dato" in the owner's comment: the approved subject with its date clause removed.
-    unknownSubject: "Day 1: the next season starts",
     date: "Monday, January 4",
   },
   da: {
-    subject: "Dag 1: næste sæson starter {dato}",
+    subject: "Din første dag: gør holdet klar",
     body: "{hold} er klar. Næste sæson starter {dato}, og dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen. Indtil da træner dine ryttere hver dag, og det tæller med i den nye sæson. I dag: tjek de auktioner, der lukker i aften, og byg den trup, du vil starte med.",
     unknownSentence: "Dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen.",
     datedSentence: "Næste sæson starter {dato}, og dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen.",
-    unknownSubject: "Dag 1: næste sæson starter",
     date: "mandag 4. januar",
   },
 };
@@ -196,7 +195,7 @@ test("day1 season pause, known date: the owner-approved subject and text word fo
   }
 });
 
-test("day1 season pause, unknown date: the second sentence and the subject lose the date, nothing else changes, EN and DA", () => {
+test("day1 season pause, unknown date: the second sentence loses the date, the subject stays the same, nothing else changes, EN and DA", () => {
   for (const language of ["en", "da"]) {
     const copy = PAUSE_COPY[language];
     const dated = fillPause(copy.body, "Team Velodrome", copy.date);
@@ -207,7 +206,7 @@ test("day1 season pause, unknown date: the second sentence and the subject lose 
         teamName: "Team Velodrome", hasResults: false, seasonPause: true, nextSeasonStart,
         unsubscribeUrl: UNSUB_URL, language,
       });
-      assert.equal(t.subject, copy.unknownSubject, `${language} ${String(nextSeasonStart)}: subject`);
+      assert.equal(t.subject, copy.subject, `${language} ${String(nextSeasonStart)}: subject`);
       assert.equal(day1BodyText(t), expected, `${language} ${String(nextSeasonStart)}: plain-text body`);
       assert.ok(t.html.includes(`<p style="margin:0 0 16px;">${expected}</p>`), `${language}: html body`);
       assert.ok(!/\d/.test(day1BodyText(t)), `${language}: no date left in the body`);
@@ -256,14 +255,15 @@ test("day1 outside a season pause is unchanged: seasonPause false or left out re
 });
 
 test("day1 season pause: the season start is a calendar date, read in UTC whatever its form", () => {
-  const subjectFor = (nextSeasonStart, language) =>
-    buildDay1Email({ teamName: "T", hasResults: false, seasonPause: true, nextSeasonStart, unsubscribeUrl: UNSUB_URL, language }).subject;
-  assert.equal(subjectFor("2027-01-04"), "Day 1: the next season starts on Monday, January 4");
-  assert.equal(subjectFor("2027-01-04T00:00:00+00:00"), "Day 1: the next season starts on Monday, January 4");
-  assert.equal(subjectFor("2027-01-04T23:30:00Z"), "Day 1: the next season starts on Monday, January 4");
-  assert.equal(subjectFor("2027-03-28", "da"), "Dag 1: næste sæson starter søndag 28. marts");
+  const bodyFor = (nextSeasonStart, language) =>
+    day1BodyText(buildDay1Email({ teamName: "T", hasResults: false, seasonPause: true, nextSeasonStart, unsubscribeUrl: UNSUB_URL, language }));
+  const en = "The next season starts on Monday, January 4,";
+  assert.ok(bodyFor("2027-01-04").includes(en));
+  assert.ok(bodyFor("2027-01-04T00:00:00+00:00").includes(en));
+  assert.ok(bodyFor("2027-01-04T23:30:00Z").includes(en));
+  assert.ok(bodyFor("2027-03-28", "da").includes("Næste sæson starter søndag 28. marts,"));
   // Any language but "da" reads the English copy and the English date.
-  assert.equal(subjectFor("2027-01-04", "fr"), "Day 1: the next season starts on Monday, January 4");
+  assert.ok(bodyFor("2027-01-04", "fr").includes(en));
 });
 
 test("day1 season pause escapes the team name in html and falls back when it is missing", () => {

@@ -477,10 +477,9 @@ export function buildDay1Email({ teamName, hasResults, seasonPause = false, next
   if (seasonPause) {
     const date = formatSeasonStartDate(nextSeasonStart, lang);
     // Unknown date (no upcoming season row, or no start date on it): the
-    // second sentence loses its date clause and the subject loses its date.
-    const subject = date
-      ? lang === "da" ? `Dag 1: næste sæson starter ${date}` : `Day 1: the next season starts on ${date}`
-      : lang === "da" ? "Dag 1: næste sæson starter" : "Day 1: the next season starts";
+    // second sentence loses its date clause. The subject is the same either
+    // way (owner, 17/12 on #9482).
+    const subject = lang === "da" ? "Din første dag: gør holdet klar" : "Day 1: get your team ready";
     const pauseLine = (teamLabel) => {
       if (lang === "da") {
         const firstRace = date
