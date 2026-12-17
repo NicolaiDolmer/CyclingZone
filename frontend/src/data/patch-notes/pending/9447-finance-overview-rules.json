@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Finance",
+      "area": "economy",
+      "en": {
+        "title": "The finance forecast says why a number is missing",
+        "body": "Where the forecast has no number, it now says why, such as Not forecast or Removed, instead of a dash. With no active loans, the overview points you to the loan terms."
+      },
+      "da": {
+        "title": "Økonomiprognosen siger, hvorfor et tal mangler",
+        "body": "Hvor prognosen ikke har et tal, står der nu hvorfor, for eksempel Ingen prognose eller Fjernet, i stedet for en streg. Har du ingen aktive lån, viser overblikket vej til lånebetingelserne."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}
