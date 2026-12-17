@@ -60,7 +60,8 @@
     "label": "Dette totale",
     "ceiling": "Plafond : {value} CZ$",
     "headroom": "Marge sous le plafond : {value} CZ$",
-    "accruedInterest": "Dont {value} CZ$ d'intérêts courus"
+    "accruedInterest": "Dont {value} CZ$ d'intérêts courus",
+    "unavailable": "Impossible de charger tes prêts"
   },
   "prize": {
     "label": "Gains (saison {season})",

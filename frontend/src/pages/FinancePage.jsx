@@ -25,8 +25,8 @@ import {
   AmountInput, Tabs, TabList, Tab, TabPanel,
   Card, Button, Select, ProgressMeter, PageLoader, BlockedNote,
   ChevronRightIcon, XIcon, PageHeader, DataTable, BookOpenIcon,
-  EmptyState, WalletIcon,
 } from "../components/ui";
+import FinanceLoanSummary, { DebtAmount, activeLoansOf } from "../components/finance/FinanceLoanSummary.jsx"; // #9447
 import { controlClass } from "../components/ui/fieldStyles.js";
 
 const API = import.meta.env.VITE_API_URL;
@@ -521,7 +521,9 @@ export default function FinancePage() {
     </div>
   );
 
-  const activeLoans = (loanData?.loans || []).filter(l => l.status === "active");
+  // #9447: tom liste, når lånedata ikke er hentet; visningerne tjekker selv
+  // loanData, så siden aldrig siger "ingen aktive lån" uden at vide det.
+  const activeLoans = activeLoansOf(loanData) ?? [];
   // #2304: total livstids-akkumuleret rente på tværs af aktive lån (gældskort-synlighed).
   const totalAccruedInterest = activeLoans.reduce((sum, l) => sum + (l.accrued_interest || 0), 0);
   // #1948: vis kun spiller-takbare lån (kort/langt). 'reset' (rentefrit, admin-givet til
@@ -611,9 +613,7 @@ export default function FinancePage() {
             </Card>
             <Card data-tour="finance-debt-ceiling" className="p-5">
               <p className="text-cz-3 text-xs mb-1">{t("debt.label")}</p>
-              <p className={`font-mono font-bold text-2xl ${(loanData?.total_debt || 0) > 0 ? "text-cz-danger" : "text-cz-3"}`}>
-                {formatNumber(loanData?.total_debt || 0)} CZ$
-              </p>
+              <DebtAmount loanData={loanData} />
               {loanData?.debt_ceiling && (
                 <p className="text-cz-3 text-xs mt-1">
                   {t("debt.ceiling", { value: formatNumber(loanData.debt_ceiling) })}
@@ -649,31 +649,8 @@ export default function FinancePage() {
           {/* #6181: een linje pr. laast salg; intet laast = intet vist. */}
           <LockedSaleEscrows refreshKey={/** @type {any} */ (team)?.balance} />
 
-          {/* #986: én-linjes lån-resumé — fuld lån-administration på Lån-fanen.
-              #9447: uden lån er det en tom tilstand, ikke et kort med én linje:
-              kittets EmptyState (aldrig i et kort) med en handling som titel og
-              én sekundær sm-knap, der fører til Lån-fanen (PAGE_TEMPLATES
-              "Canonical states", TASTE P6). */}
-          {activeLoans.length === 0 ? (
-            <EmptyState
-              className="mb-4"
-              icon={<WalletIcon size={26} aria-hidden="true" />}
-              title={t("loanSummary.emptyTitle")}
-              description={t("loanSummary.emptyBody")}
-              action={
-                <Button variant="secondary" size="sm" onClick={() => setTab("loans")}>
-                  {t("loanSummary.emptyAction")}
-                </Button>
-              }
-            />
-          ) : (
-            <Card className="p-4 mb-4 flex items-center justify-between gap-3">
-              <p className="text-cz-2 text-sm">
-                {`${t("loanSummary.active", { count: activeLoans.length })} · ${t("loanSummary.owed", { value: formatNumber(loanData?.total_debt || 0) })}`}
-              </p>
-              <Button variant="ghost" size="sm" onClick={() => setTab("loans")}>{t("loanSummary.view")}</Button>
-            </Card>
-          )}
+          {/* #986/#9447: lån-resumé eller tom tilstand; intet, før lånene er hentet. */}
+          <FinanceLoanSummary loanData={loanData} onOpenTab={setTab} />
 
           {/* Slice 07g · Næste sæsons forecast + risk-tier.
               #4011: seasonSwitch tilføjer This season (S2)/Next season (S3)-
@@ -754,7 +731,9 @@ export default function FinancePage() {
           {/* Aktive lån */}
           <Card className="p-5 mb-4">
             <h2 className="text-cz-1 font-semibold text-sm mb-4">{t("loans.active.title")}</h2>
-            {activeLoans.length === 0 ? (
+            {!loanData ? (
+              <p className="text-cz-3 text-sm">{t("debt.unavailable")}</p>
+            ) : activeLoans.length === 0 ? (
               <p className="text-cz-3 text-sm">{t("loans.active.empty")}</p>
             ) : (
               <div className="flex flex-col gap-3">

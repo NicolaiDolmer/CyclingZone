@@ -432,6 +432,9 @@ export default function FinanceForecastCard({
                 value={pulloutAmount}
                 accent="text-cz-danger"
                 dualColumn={hasSeasonSwitch}
+                // #9447: denne sæsons fradrag er trukket i den udbetalte sponsor,
+                // som står i rækken over (kontrakt eller bestyrelsens tillæg).
+                s2Missing={t("forecast.missing.includedAbove")}
                 activeCol={activeCol}
               />
             )}
@@ -451,6 +454,9 @@ export default function FinanceForecastCard({
                   ? t("forecast.sponsorDetail.stagesChoose")
                   : t("forecast.sponsorDetail.stagesUpTo")}
                 dualColumn={hasSeasonSwitch}
+                // #9447: denne sæsons etapepenge er udbetalt som løbsdagsbonus og
+                // står i rækken nedenfor. Uden den række bruges kolonnens egen grund.
+                s2Missing={showSponsorInSeasonBonusRow ? t("forecast.missing.includedBelow") : undefined}
                 activeCol={activeCol}
               />
             )}

@@ -60,7 +60,8 @@
     "label": "Total debt",
     "ceiling": "Cap: {value} CZ$",
     "headroom": "Room under cap: {value} CZ$",
-    "accruedInterest": "Incl. {value} CZ$ interest accrued"
+    "accruedInterest": "Incl. {value} CZ$ interest accrued",
+    "unavailable": "Could not load your loans"
   },
   "prize": {
     "label": "Prize money (season {season})",

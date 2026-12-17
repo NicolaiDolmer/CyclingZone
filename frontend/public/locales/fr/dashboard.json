@@ -479,6 +479,7 @@
     },
     "missing": {
       "includedAbove": "Compris ci-dessus",
+      "includedBelow": "Compris ci-dessous",
       "notForecast": "Pas de prévision",
       "notTallied": "Non comptabilisé",
       "removed": "Supprimé"

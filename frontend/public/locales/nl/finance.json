@@ -60,7 +60,8 @@
     "label": "Totale schuld",
     "ceiling": "Plafond: {value} CZ$",
     "headroom": "Ruimte onder het plafond: {value} CZ$",
-    "accruedInterest": "Incl. {value} CZ$ opgebouwde rente"
+    "accruedInterest": "Incl. {value} CZ$ opgebouwde rente",
+    "unavailable": "Je leningen konden niet worden geladen"
   },
   "prize": {
     "label": "Prijzengeld (seizoen {season})",

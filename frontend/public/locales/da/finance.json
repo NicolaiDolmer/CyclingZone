@@ -3,7 +3,7 @@
     "title": "Økonomi",
     "subtitle": "Balance, lån og transaktionshistorik",
     "seasonReport": "Sæsonsrapport",
-    "loadingAria": "Henter finanser"
+    "loadingAria": "Henter økonomi"
   },
   "tabs": {
     "overview": "Overblik",
@@ -40,7 +40,7 @@
     "txLoadError": "Kunne ikke hente transaktioner. Prøv igen."
   },
   "loadError": {
-    "message": "Kunne ikke hente dine finanser. Prøv igen.",
+    "message": "Kunne ikke hente din økonomi. Prøv igen.",
     "retry": "Prøv igen"
   },
   "balance": {
@@ -60,7 +60,8 @@
     "label": "Total gæld",
     "ceiling": "Loft: {value} CZ$",
     "headroom": "Plads under loftet: {value} CZ$",
-    "accruedInterest": "Heraf {value} CZ$ påløbet rente"
+    "accruedInterest": "Heraf {value} CZ$ påløbet rente",
+    "unavailable": "Kunne ikke hente dine lån"
   },
   "prize": {
     "label": "Præmiepenge (sæson {season})",

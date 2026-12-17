@@ -60,7 +60,8 @@
     "label": "Deuda total",
     "ceiling": "Tope: {value} CZ$",
     "headroom": "Margen bajo el tope: {value} CZ$",
-    "accruedInterest": "Incl. {value} CZ$ de intereses acumulados"
+    "accruedInterest": "Incl. {value} CZ$ de intereses acumulados",
+    "unavailable": "No se pudieron cargar tus préstamos"
   },
   "prize": {
     "label": "Premios en metálico (temporada {season})",

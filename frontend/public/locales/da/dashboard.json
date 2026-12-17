@@ -479,6 +479,7 @@
     },
     "missing": {
       "includedAbove": "Talt med ovenfor",
+      "includedBelow": "Talt med nedenfor",
       "notForecast": "Ingen prognose",
       "notTallied": "Ikke opgjort",
       "removed": "Fjernet"
