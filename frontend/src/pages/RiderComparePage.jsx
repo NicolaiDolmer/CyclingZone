@@ -43,6 +43,7 @@ const COMPARE_RIDER_COLUMNS = `id, firstname, lastname, birthdate, market_value,
 const STATS = ABILITY_STATS;
 
 function CompareRiderHeading({ rider, onRemove, t }) {
+  const ageBadge = rider.is_u25 ? t("compare.under25") : null;
   return (
     <Section className="text-center">
       {/* P16 (#9447): krydset har en trykflade på 44 × 44 px på telefon og ved grov
@@ -65,8 +66,8 @@ function CompareRiderHeading({ rider, onRemove, t }) {
         <TeamLink id={rider.team?.id} className="hover:text-cz-accent-t transition-colors">{rider.team?.name || t("compare.teamFree")}</TeamLink>
       </p>
       <p className="font-mono tabular-nums font-bold mt-2 text-sm text-cz-1">{formatCz(getRiderMarketValue(rider))}</p>
-      {rider.is_u25 && (
-        <Badge className="mt-1" title={t("badges.u25")}>{t("badges.label.u25")}</Badge>
+      {ageBadge && (
+        <Badge className="mt-1 h-auto! min-h-5 max-w-full whitespace-normal!" title={ageBadge}>{ageBadge}</Badge>
       )}
     </Section>
   );
@@ -279,9 +280,7 @@ export default function RiderComparePage() {
           title={t("compare.emptyTitle")}
           description={t("compare.emptyBody")}
           action={
-            // PT L95 (#9447): ÉN handling = sektionens primary, size sm. Siden har
-            // ingen anden gold primary, så dette er sidens eneste.
-            <Link to="/riders" className={buttonClass({ variant: "primary", size: "sm" })}>
+            <Link to="/riders" className={buttonClass({ variant: "secondary", size: "sm" })}>
               {t("compare.emptyCta")}
             </Link>
           }

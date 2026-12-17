@@ -93,17 +93,18 @@ test("#7925 stacks rider comparisons without horizontal overflow at 390px", asyn
 // #9447 (designgennemgang 17/12): den tomme side følger skabelonens tomme
 // tilstand (PAGE_TEMPLATES "Canonical states", TASTE P6): en titel der er en
 // handling, én sætning og én knap der fører videre. Søgefeltet er kittets Input.
-test("#9447 empty compare page names an action and links to the rider database", async ({ page }) => {
+test("#9447 empty compare page points to direct search and offers the rider database", async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await login(page);
   await page.goto("/compare");
 
   await expect(page.getByRole("heading", { name: "Sammenlign ryttere" })).toBeVisible();
-  await expect(page.getByText("Vælg din første rytter til sammenligningen")).toBeVisible();
+  await expect(page.getByText("Søg efter en rytter ovenfor for at starte sammenligning")).toBeVisible();
   const cta = page.getByRole("link", { name: "Åbn rytterdatabasen" });
   await expect(cta).toBeVisible();
   await expect(cta).toHaveAttribute("href", "/riders");
+  await expect(cta).not.toHaveClass(/\bbg-cz-accent\b/);
 
   // Kittets Input (fieldStyles.controlClass) har kortets flade og 5 px hjørner,
   // ikke den grå flade og guldkant det håndlavede felt havde.
