@@ -16,28 +16,70 @@ export function Tabs({ value, onChange, className = "", children }) {
   );
 }
 
-// #4625 (slice 3 af #4622) — WAI-ARIA tabs-mønsteret i fuld: Left/Right flytter
-// ét tab, Home/End hopper til første/sidste (audit-krav "tastaturnavigation").
-export function TabList({ label, className = "", fit = false, accent = false, overflowHint = false, children }) {
-  const listRef = useRef(null);
+// #9447 (ejer 17/12, MOBILE_TASTE "Trykflader, rulleområder og sortering": "Giv
+// vandret rul et scroll-hint"): tegnet paa mere. En vandret raekke, der kan rulle
+// mod slutningen, faar en smal celle med pil i kanten, saa en fane eller chip,
+// der er skaaret midt i et ord, ikke ligner en fejl. Samme tegn for fanerækker
+// og tabellernes kolonne-chips (MobileTableChips.jsx): eet tegn, eet sted.
+//
+// `itemSelector` er de boern, hvis bredde kan aendre sig efter mount (sprogskift,
+// tal i en fane); de observeres, saa tegnet foelger med uden et resize.
+export function useOverflowHint(scrollerRef, { enabled = true, itemSelector = "" } = {}) {
   const [hasMore, setHasMore] = useState(false);
   useEffect(() => {
-    const list = /** @type {HTMLDivElement | null} */ (listRef.current);
-    if (!overflowHint || !list) return undefined;
+    const scroller = /** @type {HTMLElement | null} */ (scrollerRef.current);
+    if (!enabled || !scroller) return undefined;
 
-    const update = () => setHasMore(list.scrollWidth - list.scrollLeft - list.clientWidth > 1);
+    const update = () => setHasMore(scroller.scrollWidth - scroller.scrollLeft - scroller.clientWidth > 1);
     update();
-    list.addEventListener("scroll", update, { passive: true });
+    scroller.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    resize?.observe(list);
-    for (const tab of list.querySelectorAll('[role="tab"]')) resize?.observe(tab);
+    resize?.observe(scroller);
+    const observeItems = () => {
+      if (itemSelector) for (const item of scroller.querySelectorAll(itemSelector)) resize?.observe(item);
+    };
+    observeItems();
+    // En fane eller chip, der kommer til efter mount (kontakt, data), aendrer
+    // raekkens indhold uden at aendre dens ramme. Uden dette blev tegnet staaende forkert.
+    const mutation = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
+      observeItems();
+      update();
+    });
+    mutation?.observe(scroller, { childList: true, subtree: true });
     return () => {
+      mutation?.disconnect();
       resize?.disconnect();
-      list.removeEventListener("scroll", update);
+      scroller.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, [overflowHint]);
+  }, [scrollerRef, enabled, itemSelector]);
+  return enabled && hasMore;
+}
+
+// Selve tegnet: ligger oven paa raekkens sidste 24 px i en `relative` ramme. Kun
+// under `md`; paa computer har raekkerne plads, og musen har et rullehjul.
+export function OverflowHint({ testId = "tab-overflow-hint" }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-testid={testId}
+      className="pointer-events-none absolute inset-y-0 end-0 flex w-6 items-center justify-center border-s border-cz-border bg-cz-body text-cz-2 md:hidden"
+    >
+      <ChevronRightIcon size={14} />
+    </span>
+  );
+}
+
+// #4625 (slice 3 af #4622) — WAI-ARIA tabs-mønsteret i fuld: Left/Right flytter
+// ét tab, Home/End hopper til første/sidste (audit-krav "tastaturnavigation").
+//
+// #9447: `overflowHint` er standard for ALLE fanerækker. Foer var det et tilvalg,
+// som kun Indbakken brugte, saa fanerne paa de oevrige sider blev skaaret midt i
+// et ord paa telefon uden tegn paa mere. `overflowHint={false}` slaar det fra.
+export function TabList({ label, className = "", fit = false, accent = false, overflowHint = true, children }) {
+  const listRef = useRef(null);
+  const hasMore = useOverflowHint(listRef, { enabled: overflowHint, itemSelector: '[role="tab"]' });
   const onKeyDown = (e) => {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
     const tabs = Array.from(listRef.current?.querySelectorAll('[role="tab"]') ?? []);
@@ -70,15 +112,7 @@ export function TabList({ label, className = "", fit = false, accent = false, ov
   return (
     <div className="relative min-w-0">
       {list}
-      {hasMore && (
-        <span
-          aria-hidden="true"
-          data-testid="tab-overflow-hint"
-          className="pointer-events-none absolute inset-y-0 end-0 flex w-6 items-center justify-center border-s border-cz-border bg-cz-body text-cz-2 md:hidden"
-        >
-          <ChevronRightIcon size={14} />
-        </span>
-      )}
+      {hasMore && <OverflowHint />}
     </div>
   );
 }
