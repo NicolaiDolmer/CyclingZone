@@ -189,6 +189,8 @@
       "remove": "Verwijderen",
       "cost": "{cost, number} CZ$",
       "empty": "Nog geen opdrachten. Start een missie om een scout op pad te sturen.",
+      "emptyTitle": "Stuur je scout op missie",
+      "emptyBody": "Een missie kost {cost, number} CZ$ en het rapport komt ongeveer {hours} uur later.",
       "note": "Zodra een scout vrij is, neemt die de volgende opdracht die je kunt betalen. Reiskosten worden betaald als een opdracht begint. Tot {max} opdrachten in de wachtrij.",
       "shortIn": "{minutes, plural, one {1 min} other {# min}}",
       "shortToday": "Vandaag {time}",

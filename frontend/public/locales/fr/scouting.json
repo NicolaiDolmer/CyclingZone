@@ -189,6 +189,8 @@
       "remove": "Retirer",
       "cost": "{cost, number} CZ$",
       "empty": "Aucune tâche pour l'instant. Lance une mission pour envoyer un recruteur.",
+      "emptyTitle": "Envoie ton recruteur en mission",
+      "emptyBody": "Une mission coûte {cost, number} CZ$ et le rapport arrive environ {hours} heures plus tard.",
       "note": "Quand un recruteur est libre, il prend la prochaine tâche que tu peux payer. Les frais de déplacement sont payés au début de la tâche. Jusqu'à {max} tâches dans la file.",
       "shortIn": "{minutes, plural, one {1 min} other {# min}}",
       "shortToday": "Aujourd'hui {time}",
