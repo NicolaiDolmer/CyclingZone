@@ -6,7 +6,7 @@
 // noegler) gjorde `npm run typecheck` ~4x langsommere (4 s -> 17 s) og
 // checkJs ~12x (8,5 s -> 105 s), og de daekker kun .ts/.tsx, mens to tredjedele
 // af t()-kaldene ligger i .js/.jsx. Dette tjek laeser kildeteksten direkte,
-// daekker begge og koerer paa under et sekund uden npm ci.
+// daekker begge og koerer paa 1-2 sekunder uden npm ci.
 //
 // HVAD tjekket goer:
 //   1. Finder hver `const { t } = useTranslation(...)` (ogsaa `t: tAlias`) og
@@ -48,99 +48,214 @@ const DEFAULT_NS = "common"; // frontend/src/i18n/index.js: defaultNS
 // Rene funktioner (unit-testede i check-i18n-keys.test.mjs)
 // ---------------------------------------------------------------------------
 
+// Efter disse ord kommer en vaerdi, saa "/" starter en regex og "<" et JSX-tag.
+const VALUE_AFTER = new Set(["return", "typeof", "case", "do", "else", "in", "of", "instanceof", "new", "void", "delete", "throw", "await", "yield", "default", "extends"]);
+
 /**
- * Blanker kommentarer, men bevarer strenge, template-literals og linjeskift,
- * saa positioner og linjenumre stadig passer. Regex-literaler genkendes ikke;
- * et `//` inde i en regex kan derfor afkorte en linje (sjaeldent, og giver i
- * vaerste fald et manglende fund, aldrig et falsk).
- * Med { literals: true } blankes ogsaa template-tekst (`${...}` bevares), saa
- * `t("x")` i en template-tekst ikke laeses som et kald (#9486 Codex-review).
- * Almindelige "..."-strenge blankes IKKE: i JSX kan en attribut-streng gaa
- * over flere linjer og en apostrof i tekst ligne en streng, og saa ville rigtige
- * kald blive skjult. En falsk alarm fra en streng er synlig; et skjult kald er ikke.
+ * Laeser kilden een gang med en lille lexer, der kender strenge, templates,
+ * regex og JSX (tag, tekst, {udtryk}), og returnerer to masker med uaendret
+ * laengde og linjeskift, saa positioner stadig passer:
+ *   src:  kommentarer blanket.
+ *   code: ogsaa indholdet af strenge, templates (dog ikke ${...}), regex og
+ *         JSX-tekst blanket. Det, der er tilbage, er kode med balancerede klammer.
+ * balanced=false betyder, at lexeren ikke endte, hvor den begyndte; saa kan kald i
+ * filen vaere overset, og det vises i loggen.
+ *
+ * HVORFOR ikke Babel/TypeScript: jobbet key-coverage koerer uden npm ci, og
+ * rodens package.json har ingen parser. Babel er brugt som facit (se #9513).
  */
-export function stripComments(src, { literals = false } = {}) {
-  const out = src.split("");
-  const blank = (j) => { if (literals && src[j] !== "\n") out[j] = " "; };
+export function maskSource(raw, { jsx = true } = {}) {
+  const src = raw.split("");
+  const code = raw.split("");
+  const n = raw.length;
   let i = 0;
-  const n = src.length;
-  const templateDepth = []; // brace-dybde ved hver aaben ${ i en template
-  let braceDepth = 0;
-  const skipString = (quote) => {
-    i += 1;
-    while (i < n && src[i] !== quote) {
-      if (src[i] === "\\") i += 1;
-      else if (src[i] === "\n") return; // uafsluttet streng: stop ved linjeskift
-      i += 1;
-    }
-    i += 1;
+  let valueNext = true; // staar vi, hvor en vaerdi (ikke en operator) kan komme?
+  let balanced = true;
+  const stack = []; // "{" | "${" | "template" | "tag" | "text"
+  const top = () => stack[stack.length - 1];
+  const blank = (arr, a, b) => { for (let j = a; j < b && j < n; j += 1) if (raw[j] !== "\n") arr[j] = " "; };
+  const comment = () => {
+    const line = raw[i + 1] === "/";
+    const at = raw.indexOf(line ? "\n" : "*/", i + 2);
+    const end = at < 0 ? n : at + (line ? 0 : 2);
+    blank(src, i, end);
+    blank(code, i, end);
+    i = end;
   };
-  const skipTemplate = () => {
-    // i staar efter ` eller efter } der lukker ${
-    while (i < n) {
-      if (src[i] === "\\") { blank(i); blank(i + 1); i += 2; continue; }
-      if (src[i] === "`") { i += 1; return; }
-      if (src[i] === "$" && src[i + 1] === "{") {
-        i += 2;
-        templateDepth.push(braceDepth);
-        braceDepth += 1;
-        return;
-      }
-      blank(i);
-      i += 1;
+  const isComment = () => raw[i] === "/" && (raw[i + 1] === "/" || raw[i + 1] === "*");
+  // I et JSX-tag gaar en streng til naeste citationstegn; i JS stopper den ved linjeskift.
+  const string = (inTag) => {
+    const q = raw[i];
+    let j = i + 1;
+    while (j < n && raw[j] !== q) {
+      if (!inTag && raw[j] === "\\") j += 1;
+      else if (!inTag && raw[j] === "\n") { balanced = false; break; }
+      j += 1;
     }
+    blank(code, i + 1, j);
+    i = raw[j] === q ? j + 1 : j;
   };
+  const regexEnd = () => {
+    let inClass = false;
+    for (let j = i + 1; j < n && raw[j] !== "\n"; j += 1) {
+      if (raw[j] === "\\") j += 1;
+      else if (raw[j] === "[") inClass = true;
+      else if (raw[j] === "]") inClass = false;
+      else if (raw[j] === "/" && !inClass) return j;
+    }
+    return -1;
+  };
+  const openTag = () => {
+    i += 1;
+    while (i < n && /[\w$.:-]/.test(raw[i])) i += 1;
+    stack.push("tag");
+  };
+  const startsTag = () => {
+    if (!jsx || !/^<(?:>|[A-Za-z_$])/.test(raw.slice(i, i + 2))) return false;
+    const head = raw.slice(i, i + 80);
+    if (/^<[\w$]+\s*(?:,|extends\s)/.test(head)) return false; // <T,>() => og <T extends X>()
+    const generic = /^<([\w$]+)>\s*\(/.exec(head); // typen <T>(x: T) => T har intet </T>
+    return !generic || raw.includes(`</${generic[1]}`, i);
+  };
+
   while (i < n) {
-    const c = src[i];
-    if (c === "/" && src[i + 1] === "/") {
-      while (i < n && src[i] !== "\n") { out[i] = " "; i += 1; }
-    } else if (c === "/" && src[i + 1] === "*") {
-      while (i < n && !(src[i] === "*" && src[i + 1] === "/")) {
-        if (src[i] !== "\n") out[i] = " ";
-        i += 1;
-      }
-      if (i < n) { out[i] = " "; out[i + 1] = " "; i += 2; }
-    } else if (c === '"' || c === "'") {
-      skipString(c);
-    } else if (c === "`") {
+    const c = raw[i];
+    const ctx = top();
+    if (ctx === "template") {
+      if (c === "\\") { blank(code, i, i + 2); i += 2; }
+      else if (c === "`") { stack.pop(); i += 1; valueNext = false; }
+      else if (c === "$" && raw[i + 1] === "{") { stack.push("${"); i += 2; valueNext = true; }
+      else { blank(code, i, i + 1); i += 1; }
+    } else if (ctx === "text") {
+      if (c === "{") { stack.push("{"); i += 1; valueNext = true; }
+      else if (c === "<" && raw[i + 1] === "/") {
+        const end = raw.indexOf(">", i);
+        i = end < 0 ? n : end + 1;
+        stack.pop();
+        valueNext = false;
+      } else if (c === "<") openTag();
+      else { blank(code, i, i + 1); i += 1; }
+    } else if (ctx === "tag") {
+      if (isComment()) comment();
+      else if (c === '"' || c === "'") string(true);
+      else if (c === "{") { stack.push("{"); i += 1; valueNext = true; }
+      else if (c === "/" && raw[i + 1] === ">") { stack.pop(); i += 2; valueNext = false; }
+      else if (c === ">") { stack[stack.length - 1] = "text"; i += 1; }
+      else if (c === "<") openTag();
+      else i += 1;
+    } else if (isComment()) comment();
+    else if (/\s/.test(c)) i += 1;
+    else if (c === '"' || c === "'") { string(false); valueNext = false; }
+    else if (c === "`") { stack.push("template"); i += 1; }
+    else if (c === "{") { stack.push("{"); i += 1; valueNext = true; }
+    else if (c === "}") {
+      if (stack.length) stack.pop(); else balanced = false;
       i += 1;
-      skipTemplate();
-    } else if (c === "{") {
-      braceDepth += 1; i += 1;
-    } else if (c === "}") {
-      braceDepth -= 1; i += 1;
-      if (templateDepth.length && braceDepth === templateDepth[templateDepth.length - 1]) {
-        templateDepth.pop();
-        skipTemplate();
-      }
-    } else {
-      i += 1;
-    }
+      valueNext = false;
+    } else if (/[\w$]/.test(c)) {
+      const start = i;
+      while (i < n && /[\w$]/.test(raw[i])) i += 1;
+      valueNext = raw[start - 1] !== "." && VALUE_AFTER.has(raw.slice(start, i));
+    } else if (c === "/" && valueNext && regexEnd() > 0) {
+      const end = regexEnd();
+      blank(code, i + 1, end);
+      i = end + 1;
+      valueNext = false;
+    } else if (valueNext && startsTag()) openTag();
+    else { valueNext = c !== ")" && c !== "]"; i += 1; }
   }
-  return out.join("");
+  return { src: src.join(""), code: code.join(""), balanced: balanced && stack.length === 0 };
 }
 
-/** Index lige efter den `)` der lukker den `(` som staar paa `openIdx`. */
-export function findCallEnd(src, openIdx) {
+const OPEN = { ")": "(", "]": "[", "}": "{" };
+
+/** Alle klammepar i maskeret kode: [{ type, start, end }], end er den lukkende klamme. */
+function bracketPairs(code) {
+  const pairs = [];
+  const stack = [];
+  for (let i = 0; i < code.length; i += 1) {
+    const c = code[i];
+    if (c === "(" || c === "[" || c === "{") stack.push({ type: c, start: i });
+    else if (OPEN[c] && stack.length && stack[stack.length - 1].type === OPEN[c]) pairs.push({ ...stack.pop(), end: i });
+  }
+  for (const p of stack) pairs.push({ ...p, end: code.length });
+  return pairs;
+}
+
+/** Index lige efter klammen, der lukker den paa "openIdx". "code" er maskeret. */
+function findCallEnd(code, openIdx) {
   let depth = 0;
-  let i = openIdx;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '"' || c === "'" || c === "`") {
-      const q = c;
-      i += 1;
-      while (i < src.length && src[i] !== q) {
-        if (src[i] === "\\") i += 1;
-        i += 1;
-      }
-    } else if (c === "(" || c === "[" || c === "{") depth += 1;
-    else if (c === ")" || c === "]" || c === "}") {
+  for (let i = openIdx; i < code.length; i += 1) {
+    const c = code[i];
+    if (c === "(" || c === "[" || c === "{") depth += 1;
+    else if (OPEN[c]) {
       depth -= 1;
       if (depth === 0) return i + 1;
     }
-    i += 1;
   }
-  return src.length;
+  return code.length;
+}
+
+/**
+ * Omraader, hvor "name" er en funktionsparameter (`({ t }) => ...`, `function f(t) {}`).
+ * Forsigtig: naevnes navnet i parameterlisten, taeller det som parameter.
+ */
+function paramScopes(code, pairs, name) {
+  const scopes = [];
+  const id = name.replace(/\$/g, "\\$&");
+  const mention = new RegExp(String.raw`(?<![\w$.])${id}(?![\w$(])`);
+  const body = (start, at) => {
+    const from = at + /^\s*/.exec(code.slice(at))[0].length;
+    if (code[from] === "{") return scopes.push({ start, exported: exported(start), end: findCallEnd(code, from) - 1 });
+    let depth = 0;
+    let i = from;
+    for (; i < code.length; i += 1) {
+      const c = code[i];
+      if (c === "(" || c === "[" || c === "{") depth += 1;
+      else if (OPEN[c]) { depth -= 1; if (depth < 0) break; }
+      else if (depth === 0 && (c === "," || c === ";")) break;
+    }
+    return scopes.push({ start, exported: exported(start), end: i });
+  };
+  // Eksporteret funktion: t kan komme fra en anden fil med et andet namespace.
+  const exportedRe = /\bexport\s+(?:default\s+)?(?:(?:const|let)\s+[\w$]+\s*(?::[^=;]+)?=\s*(?:[\w$.]+\s*\(\s*)*)?(?:async\s*)?(?:function\s*[\w$]*\s*)?(?:<[^()]*>\s*)?$/;
+  const exported = (start) => exportedRe.test(code.slice(Math.max(0, start - 200), start));
+  for (const p of pairs) {
+    if (p.type !== "(" || !mention.test(code.slice(p.start + 1, p.end))) continue;
+    if (/\b(?:if|for|while|switch)\s*$/.test(code.slice(Math.max(0, p.start - 10), p.start))) continue;
+    const after = /^\s*(?::[\w$.<>[\]|\s]*?)?(=>|\{)/.exec(code.slice(p.end + 1, p.end + 200));
+    if (!after) continue;
+    body(p.start, p.end + 1 + after[0].length - (after[1] === "{" ? 1 : 0));
+  }
+  for (const m of code.matchAll(new RegExp(String.raw`(?<![\w$.])${id}\s*=>`, "g"))) body(m.index, m.index + m[0].length);
+  return scopes;
+}
+
+/**
+ * ns i kaldets EGNE options: `t("k", { ns: "races" })`. "start"/"end" afgraenser
+ * argumenterne. Kun noegler direkte i et argument-objekt taeller, ikke i indlejrede
+ * kald eller objekter. Returnerer navnet, null hvis ns er dynamisk eller
+ * betinget, undefined hvis intet ns.
+ */
+function readNsOption(src, code, start, end) {
+  const stack = [];
+  let arg = 0;
+  let argHead = ""; // foerste tegn i argumentet
+  for (let i = start; i < end; i += 1) {
+    const c = code[i];
+    if (/\s/.test(c)) continue;
+    if (!stack.length && c === ",") { arg += 1; argHead = ""; continue; }
+    if (!argHead) argHead = c;
+    if (c === "(" || c === "[" || c === "{") stack.push(c);
+    else if (OPEN[c]) stack.pop();
+    if (arg === 0 || stack.length !== 1 || stack[0] !== "{" || (c !== "{" && c !== ",")) continue;
+    const hit = /^\s*(?:ns|"ns"|'ns')\s*([:,}])/.exec(src.slice(i + 1, end));
+    if (!hit) continue;
+    if (hit[1] !== ":" || argHead !== "{") return null;
+    const lit = /^\s*(["'])([\w-]+)\1\s*[,}]/.exec(src.slice(i + 1 + hit[0].length, end));
+    return lit ? lit[2] : null;
+  }
+  return undefined;
 }
 
 /**
@@ -216,25 +331,48 @@ const T_LIKE = /^t(?:[A-Z0-9_]\w*)?$/; // t, tRider, tR5 ... ikke `trim`, `toFix
 
 /**
  * Analyserer een kildefil. `resources` er Map<ns, objekt> for en.
- * Returnerer { findings: [...], dynamic: [...], unresolved: [...], checked }.
+ * Returnerer { findings: [...], dynamic: [...], unresolved: [...], checked, balanced }.
  */
-export function analyzeSource(rawSrc, resources) {
-  const src = stripComments(rawSrc);
-  // Samme positioner som src, men template-tekst er blanket: et `t("x")` i en
-  // template-tekst er et eksempel, ikke et kald.
-  const code = stripComments(rawSrc, { literals: true });
+export function analyzeSource(rawSrc, resources, { jsx = true } = {}) {
+  // Find kald i code (kun rigtig kode), laes deres tekst i src (samme positioner).
+  const { src, code, balanced } = maskSource(rawSrc, { jsx });
+  const pairs = bracketPairs(code);
   const lineOf = (idx) => src.slice(0, idx).split("\n").length;
-  const bindings = new Map(); // navn -> [{ namespaces, keyPrefix, prefixUnknown }]
-  const bindRe = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*useTranslation\s*\(/g;
-  // Hver binding husker sin position (at), saa to komponenter i samme fil med
-  // hvert sit namespace ikke blandes sammen (#9486-kontrol).
+  // En binding gaelder i den blok, den staar i (scope), som i JavaScript.
+  const bindings = new Map(); // navn -> [{ namespaces, keyPrefix, prefixUnknown, at, scope }]
+  const blockAt = (at) => {
+    let best = { start: -1, end: code.length };
+    for (const p of pairs) if (p.type === "{" && p.start < at && p.end >= at && p.start > best.start) best = p;
+    return best;
+  };
   const bind = (name, parsed, at) => {
     if (!bindings.has(name)) bindings.set(name, []);
-    bindings.get(name).push({ ...parsed, at });
+    bindings.get(name).push({ ...parsed, at, scope: blockAt(at) });
   };
+  const UNKNOWN = { namespaces: null, keyPrefix: null, prefixUnknown: true };
+  const shadows = new Map(); // navn -> paramScopes
+  const inside = (scope, at) => scope.start < at && at <= scope.end;
+  /**
+   * Bindingen for et kald. Har alle bindinger af navnet i filen samme namespace,
+   * bruges det ogsaa i filens egne hjaelpere, der faar t som prop (se NB nedenfor),
+   * men ikke i EKSPORTEREDE: de kan faa t fra en anden fil. Er der flere namespaces,
+   * gaelder den inderste blok, og et kald uden egen binding eller med t som
+   * parameter er uafklaret (#9513): hellere talt som utjekket end et falsk fund.
+   */
+  const resolve = (name, at) => {
+    const all = bindings.get(name);
+    const single = new Set(all.map((b) => JSON.stringify([b.namespaces?.[0], b.keyPrefix, b.prefixUnknown]))).size === 1;
+    const near = all.filter((b) => inside(b.scope, at)).reduce((a, b) => (a && a.scope.start >= b.scope.start ? a : b), null);
+    const base = name.split(".")[0];
+    if (!shadows.has(base)) shadows.set(base, paramScopes(code, pairs, base));
+    const params = shadows.get(base).filter((p) => inside(p, at) && p.start > (near?.scope.start ?? -1));
+    if (single) return params.some((p) => p.exported) ? UNKNOWN : all[0];
+    return near && !params.length ? near : UNKNOWN;
+  };
+  const bindRe = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*useTranslation\s*\(/g;
   for (const m of code.matchAll(bindRe)) {
     const open = m.index + m[0].length - 1;
-    const args = src.slice(open + 1, findCallEnd(src, open) - 1);
+    const args = src.slice(open + 1, findCallEnd(code, open) - 1);
     const parsed = parseUseTranslationArgs(args);
     for (const part of m[1].split(",")) {
       const pm = /^\s*t\s*(?::\s*([A-Za-z_$][\w$]*))?\s*$/.exec(part);
@@ -244,7 +382,7 @@ export function analyzeSource(rawSrc, resources) {
   }
   const argsAt = (m) => {
     const open = m.index + m[0].length - 1;
-    return parseUseTranslationArgs(src.slice(open + 1, findCallEnd(src, open) - 1));
+    return parseUseTranslationArgs(src.slice(open + 1, findCallEnd(code, open) - 1));
   };
   // `const [t] = useTranslation(...)` / `const [t, i18n] = ...`
   for (const m of code.matchAll(/\b(?:const|let|var)\s*\[\s*([A-Za-z_$][\w$]*)[^\]]*\]\s*=\s*useTranslation\s*\(/g)) {
@@ -253,27 +391,29 @@ export function analyzeSource(rawSrc, resources) {
   // `const tX = useTranslation("ns").t` og `const tr = useTranslation("ns")` (kaldt som tr.t(...))
   for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*useTranslation\s*\(/g)) {
     const open = m.index + m[0].length - 1;
-    const end = findCallEnd(src, open);
+    const end = findCallEnd(code, open);
     const parsed = argsAt(m);
     if (/^\s*\.\s*t\b/.test(src.slice(end))) bind(m[1], parsed, m.index);
     else bind(`${m[1]}.t`, parsed, m.index);
   }
   // Alias: `const t = translate as unknown as Translate;` arver translates binding.
   for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\s*(?:as\b[^;\n]*)?[;\n]/g)) {
-    if (m[1] !== m[2] && bindings.has(m[2])) for (const b of [...bindings.get(m[2])]) bind(m[1], b, m.index);
+    if (m[1] !== m[2] && bindings.has(m[2])) bind(m[1], resolve(m[2], m.index), m.index);
   }
-  // Samme navn bundet ANDRE steder i filen (en egen t-wrapper som
-  // `const { t } = useIdeaText()`) betyder, at
-  // et kald ikke kan knyttes sikkert til useTranslation-namespacet. Saa er
-  // navnet uafklaret: hellere et kald, der taelles som utjekket, end et falsk fund.
-  const markAmbiguous = (name) => {
-    if (bindings.has(name)) bindings.get(name).push({ namespaces: null, keyPrefix: null, prefixUnknown: true, at: -1 });
+  // Samme navn erklaeret paa en ANDEN maade i filen (en egen t-wrapper som
+  // `const { t } = useIdeaText()`, `const t = makeT()`, `function t() {}`): i den blok
+  // er namespacet ukendt.
+  const declare = (name, at) => {
+    if (bindings.has(name) && !bindings.get(name).some((b) => b.at === at)) bind(name, UNKNOWN, at);
   };
   for (const m of code.matchAll(/\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?!useTranslation\b)([A-Za-z_$][\w$.]*)/g)) {
     for (const part of m[1].split(",")) {
       const pm = /^\s*t\s*(?::\s*([A-Za-z_$][\w$]*))?\s*$/.exec(part);
-      if (pm) markAmbiguous(pm[1] ?? "t");
+      if (pm) declare(pm[1] ?? "t", m.index);
     }
+  }
+  for (const m of code.matchAll(/\b(?:(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=|function\s+([A-Za-z_$][\w$]*)\s*[(<])/g)) {
+    declare(m[1] ?? m[2], m.index);
   }
   // NB: t som funktionsparameter (`function Row({ t })`) markeres IKKE: i
   // praksis faar underkomponenter filens egen t videre, og at regne dem for
@@ -335,20 +475,6 @@ export function analyzeSource(rawSrc, resources) {
   // Kald: et identifier efterfulgt af "(", ikke en metode (foregaaende "."),
   // undtagen i18n.t / i18next.t.
   const callRe = /(?<![\w$.])([A-Za-z_$][\w$]*\.t|[A-Za-z_$][\w$]*)\s*\(/g;
-  // `{ ns: "races" }` i selve kaldet vinder over hookens namespace (i18next).
-  // Returnerer ns-navnet, null hvis ns er dynamisk, undefined hvis intet ns.
-  const nsOption = (open, end) => {
-    const callCode = code.slice(open + 1, end - 1);
-    const comma = callCode.indexOf(",");
-    if (comma < 0) return undefined;
-    const opts = callCode.slice(comma);
-    const hit = /[{,]\s*ns\s*(:|[,}])/.exec(opts);
-    if (!hit) return undefined;
-    if (hit[1] !== ":") return null; // `{ ns }` shorthand
-    const valStart = open + 1 + comma + hit.index + hit[0].length;
-    const lit = /^\s*(["'])([\w-]+)\1/.exec(src.slice(valStart, end));
-    return lit ? lit[2] : null;
-  };
   for (const m of code.matchAll(callRe)) {
     const name = m[1];
     const before = code[m.index - 1];
@@ -361,7 +487,7 @@ export function analyzeSource(rawSrc, resources) {
     const head = code.slice(Math.max(0, m.index - 12), m.index);
     if (/\bfunction\s*$/.test(head)) continue;
     const open = m.index + m[0].length - 1;
-    const end = findCallEnd(src, open);
+    const end = findCallEnd(code, open);
     const callText = src.slice(open + 1, end - 1);
     const arg = readFirstArg(src.slice(open + 1));
     if (arg.kind === "dynamic") {
@@ -370,33 +496,22 @@ export function analyzeSource(rawSrc, resources) {
       continue;
     }
     if (!arg.key) continue;
-    const ov = arg.key.includes(":") ? undefined : nsOption(open, end);
+    // `{ ns: "races" }` i selve kaldet vinder over hookens namespace (i18next).
+    const ov = arg.key.includes(":") ? undefined : readNsOption(src, code, open + 1, end - 1);
     if (ov === null && (isI18nT || bound)) {
       unresolved.push({ key: arg.key, line: lineOf(m.index) });
       continue;
     }
-    const nsFor = (list) => (ov === undefined ? list : [ov]);
     if (isI18nT) {
-      check(arg.key, nsFor([DEFAULT_NS]), callText, m.index, null);
+      check(arg.key, [ov ?? DEFAULT_NS], callText, m.index, null);
     } else if (bound) {
-      if (bound.some((b) => b.namespaces === null || b.prefixUnknown)) {
-        if (arg.key.includes(":")) check(arg.key, null, callText, m.index, null);
-        else unresolved.push({ key: arg.key, line: lineOf(m.index) });
-        continue;
-      }
-      // Flere forskellige bindinger af samme navn (to komponenter i een fil):
-      // brug den naermeste binding foer kaldet. Kald foer enhver binding (en
-      // hjaelper, der faar t som prop) bruger filens foerste binding, som
-      // en t-parameter ogsaa goer, naar der kun er een binding.
-      let use = bound;
-      if (new Set(bound.map((b) => JSON.stringify([b.namespaces, b.keyPrefix]))).size > 1) {
-        const prior = bound.filter((b) => b.at < m.index);
-        const pool = prior.length ? prior : bound;
-        use = [pool.reduce((a, b) => (prior.length ? b.at > a.at : b.at < a.at) ? b : a)];
-      }
+      const use = resolve(name, m.index);
+      if (arg.key.includes(":")) check(arg.key, null, callText, m.index, null);
+      // Et ukendt keyPrefix goer noeglen ukendt, ogsaa med ns i kaldet.
+      else if (use.prefixUnknown || (!use.namespaces && ov === undefined)) unresolved.push({ key: arg.key, line: lineOf(m.index) });
       // react-i18next (nsMode "default") slaar kun op i det FOERSTE namespace
       // fra useTranslation([...]); resten loades bare. Ingen fallbackNS i appen.
-      check(arg.key, nsFor([use[0].namespaces[0]]), callText, m.index, use[0].keyPrefix);
+      else check(arg.key, ov === undefined ? [use.namespaces[0]] : [ov], callText, m.index, use.keyPrefix);
     } else if (/^[A-Za-z][\w-]*:[\w.$-]+$/.test(arg.key)) {
       // t-agtigt navn uden binding i filen (fx t som prop): kun eksplicit "ns:noegle".
       check(arg.key, null, callText, m.index, null);
@@ -408,15 +523,17 @@ export function analyzeSource(rawSrc, resources) {
   }
 
   // <Trans i18nKey="ns:noegle" />: kun eksplicit namespace kan tjekkes.
-  for (const m of src.matchAll(/\bi18nKey\s*=\s*(?:\{\s*)?(["'])([^"'\n]+)\1/g)) {
-    if (m[2].includes(":")) check(m[2], null, "", m.index, null);
-    else unresolved.push({ key: m[2], line: lineOf(m.index) });
+  for (const m of code.matchAll(/\bi18nKey\s*=\s*(?:\{\s*)?(?=["'])/g)) {
+    const key = /^(["'])([^"'\n]+)\1/.exec(src.slice(m.index + m[0].length))?.[2];
+    if (!key) continue;
+    if (key.includes(":")) check(key, null, "", m.index, null);
+    else unresolved.push({ key, line: lineOf(m.index) });
   }
-  for (const m of src.matchAll(/\bi18nKey\s*=\s*\{\s*(?!["'])/g)) {
+  for (const m of code.matchAll(/\bi18nKey\s*=\s*\{\s*(?!["'])/g)) {
     dynamic.push({ name: "Trans", line: lineOf(m.index), text: src.slice(m.index, m.index + 60).split("\n")[0] });
   }
 
-  return { findings, dynamic, unresolved, checked };
+  return { findings, dynamic, unresolved, checked, balanced };
 }
 
 /** Fund -> baseline-noegle uden linjenummer (linjer flytter sig; noeglen ikke). */
@@ -482,17 +599,19 @@ export function scan({ srcDir = SRC_DIR, enDir = EN_DIR } = {}) {
   const entries = [];
   const dynamic = [];
   const unresolved = [];
+  const unbalanced = [];
   let checked = 0;
   const files = sourceFiles(srcDir);
   for (const full of files) {
     const file = toPosix(relative(ROOT, full));
-    const res = analyzeSource(readFileSync(full, "utf8"), resources);
+    const res = analyzeSource(readFileSync(full, "utf8"), resources, { jsx: !/\.(?:ts|mjs)$/.test(full) });
+    if (!res.balanced) unbalanced.push(file);
     checked += res.checked;
     for (const finding of res.findings) entries.push({ file, finding });
     for (const d of res.dynamic) dynamic.push({ file, ...d });
     for (const u of res.unresolved) unresolved.push({ file, ...u });
   }
-  return { files: files.length, checked, entries, dynamic, unresolved };
+  return { files: files.length, checked, entries, dynamic, unresolved, unbalanced };
 }
 
 function readBaseline() {
@@ -556,6 +675,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   log(`[i18n-keys] ${stats.files} filer, ${stats.staticChecked} statiske noegler tjekket mod en (${ms} ms).`);
   log(`[i18n-keys] Kan ikke tjekkes statisk: ${stats.dynamic} dynamiske noegler + ${stats.unresolved} kald uden kendt namespace (baseline: ${baseline.stats?.dynamic ?? "?"} + ${baseline.stats?.unresolved ?? "?"}).`);
   for (const [file, c] of topFiles(result.dynamic, 5)) log(`    dynamisk ${String(c).padStart(4)}  ${file}`);
+  for (const file of result.unbalanced) log(`⚠ Kunne ikke laese ${file} sikkert; kald i filen kan vaere overset.`);
   log(`[i18n-keys] Kendte fund i baseline: ${Object.values(baseline.findings).reduce((a, b) => a + b, 0)}; nu: ${result.entries.length}.`);
 
   if (argv.includes("--list")) {
