@@ -96,10 +96,14 @@ const OWN_IDS = new Set([
 ]);
 
 // Opdigtet prognose: lidt under skønnet, så tallet ikke ligner skønnet selv.
+const PAST_PEAK_VALUE = 27;
+
 // ?prognosisHorizon=year viser ryttere forbi toppen: alle tal er niveauet om et år (#9230).
 function prognosisFor(view: PotentialView): PrognosisView {
   if (view.hidden) return { hidden: true, reason: "noEstimate" };
-  return { hidden: false, value: Math.max(0, view.value - 4), basis: "trend", ...(yearHorizon() ? { horizon: "year" as const } : {}) };
+  // Forbi toppen falder niveauet: lidt under seedets primære niveau i dag.
+  if (yearHorizon()) return { hidden: false, value: PAST_PEAK_VALUE, basis: "trend", horizon: "year" };
+  return { hidden: false, value: Math.max(0, view.value - 4), basis: "trend" };
 }
 
 function yearHorizon(): boolean {
