@@ -6,7 +6,7 @@
 // Listen er et modul-lager, der deles af alle sider. Hver prøve bruger derfor
 // sin egen spiller (userId), så en prøves liste aldrig ses i den næste.
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw/http";
 import SavedFilters from "../../src/components/filters/SavedFilters.tsx";
@@ -31,7 +31,22 @@ beforeEach(() => {
   CLIMBERS = { ...CLIMBERS, id: uuid() };
   YOUNG = { ...YOUNG, id: uuid() };
 });
-const PRO = { status: "active", current_period_end: "2099-01-01T00:00:00Z", is_founder: false, last_event_at: null };
+// AGENTS 16: prøverne læser aldrig vægur-tiden. Pro afgøres af abonnementets
+// periodeslut mod "nu", så "nu" er fast her, og slutdatoen regnes ud fra det.
+// Kun Date fryses; setTimeout m.fl. kører som normalt.
+const NOW = new Date("2026-06-01T12:00:00Z");
+const DAY = 24 * 60 * 60 * 1000;
+const at = (offsetDays: number) => new Date(NOW.getTime() + offsetDays * DAY).toISOString();
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+const PRO = { status: "active", current_period_end: at(30), is_founder: false, last_event_at: null };
+/** Periodeslut for 4 dage siden: forbi respitten på 3 dage, så ikke længere Pro. */
+const LAPSED = { ...PRO, current_period_end: at(-4) };
 
 let userSeq = 0; // én ny spiller pr. tegnet side
 
@@ -93,6 +108,15 @@ describe("SavedFilters: gratis spiller", () => {
     await user.click(within(dialog).getByRole("button", { name: t.notNow }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByTestId("saved-filters")).not.toBeInTheDocument();
+  });
+
+  it("udløbet abonnement (periodeslut forbi respitten): låst chip, ingen gemte filtre", async () => {
+    supabaseRows({ subscription: LAPSED });
+    accountList([CLIMBERS]);
+    renderUi(<Page />);
+
+    expect(await screen.findByRole("button", { name: t.lockedChip })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Climbers" })).not.toBeInTheDocument();
   });
 });
 
