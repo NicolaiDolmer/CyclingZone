@@ -10,11 +10,14 @@ import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { AGING_V2_CONFIG, xpAgingConfig } from "./riderProgression.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import {
-  TREND_LEARNED_DATES, TREND_OWN_AFTER_DATES, blendPace, computeTrendPrognosis, expectedSeasonDrops,
-  loadTrendPrognosisViews, priorFactorFromSamples, priorPotentialFromEstimate, seasonHistoryPace, settledXpDates, simulateTrend,
-  standardPriorPace, trendPace, trendView,
+  CARRY_FLOOR, DEFAULT_PERSISTENCE, PERSISTENCE_MIN_RIDERS, PROGNOSIS_TREND_VERSION, TREND_CAREER, TREND_LEARNED_DATES,
+  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, measurePersistence,
+  priorFactorFromSamples, priorPotentialFromEstimate, prognosisPoints, settledXpDates, simulateTrend,
+  standardPriorPace, trendPace, trendRowContradicts, trendTypes, trendView,
 } from "./prognosisTrend8604.js";
-import { publishTeam, runPrognosisTrendBatch, summarizeTeam, supabaseTrendIo } from "./prognosisTrendSweep.js";
+import { buildEstimatesFromViews, buildScoutingReportFromView } from "./potentialEstimateRead.js";
+import { DISPLAY_RECIPE_KEYS, roleOutputRaw } from "./weights/displayRecipes.js";
+import { auditPrognoses, publishTeam, runPrognosisTrendBatch, summarizeTeam, supabaseTrendIo } from "./prognosisTrendSweep.js";
 import { GOLDEN_STAGES, GOLDEN_TEAM, goldenDigests, goldenSupabase, goldenSurfaces, goldenTables } from "./prognosisTrend8604.golden.mjs";
 
 // ── Frossen golden ─────────────────────────────────────────────────────────────────
@@ -114,7 +117,7 @@ test("procent-aldring: én sæsons fald er motorens fald fra værdien ved skifte
   const expectedState = Object.fromEntries(Object.entries(start).map(([a, v]) => [a, v - (drops[a] ?? 0)]));
   // Ratingen af den forventede tilstand: en rytter uden fald (alder 20) og uden fart.
   const expected = simulateTrend({ ...baseRider({ abilities: expectedState }), seasonAge: 20, seasonProgress: 0 }, {}, pctParams).ratingNow;
-  const afterOneSeason = sim.ratings[STANDARD_CAREER.datesPerSeason];
+  const afterOneSeason = sim.ratings[TREND_CAREER.datesPerSeason];
   assert.ok(Math.abs(afterOneSeason - expected) < 1e-9, `${afterOneSeason} = ${expected}`);
 });
 
@@ -217,15 +220,168 @@ test("læres: prognosen er usikker, indtil holdet har nok egne datoer; gamle hol
   assert.notEqual(prognosis({ dates: own }).value, prognosis({ dates: [...datesWith({ count: 40, xp: 90, team: "old", startDaysAgo: 60 }), ...own] }).value);
 });
 
-test("A+C: trenden vejer mere dato for dato og er helt hans egen efter en måned", () => {
-  const trend = { climbing: 100 };
-  const prior = { climbing: 0 };
-  assert.equal(blendPace(trend, prior, 0).climbing, 0);
-  assert.equal(blendPace(trend, prior, TREND_OWN_AFTER_DATES / 2).climbing, 50);
-  assert.equal(blendPace(trend, prior, TREND_OWN_AFTER_DATES).climbing, 100);
-  assert.equal(blendPace(trend, prior, TREND_OWN_AFTER_DATES * 3).climbing, 100);
-  assert.equal(blendPace(null, prior, 0).climbing, 0);
-  assert.equal(blendPace(trend, null, 1).climbing, 100);
+test("egen fart overtager fra normal træning, dato for dato, aldrig helt uden data", () => {
+  const own = { climbing: 100 };
+  const normal = { climbing: 0 };
+  assert.equal(blendPace(own, normal, 0, 4).climbing, 0);
+  assert.equal(blendPace(own, normal, 4, 4).climbing, 50);
+  assert.ok(blendPace(own, normal, 12, 4).climbing > blendPace(own, normal, 4, 4).climbing);
+  assert.equal(blendPace(null, normal, 0).climbing, 0);
+  assert.equal(blendPace(own, null, 1).climbing, 100);
+});
+
+test("usædvanlig fart glider delvist tilbage mod normal træning, aldrig under den lange andel", () => {
+  assert.equal(carriedShare(0.9, 0), 1);
+  assert.ok(carriedShare(0.9, 10) < 1 && carriedShare(0.9, 10) > CARRY_FLOOR);
+  assert.ok(Math.abs(carriedShare(0.9, 1000) - CARRY_FLOOR) < 1e-9);
+  const rider = { ...baseRider(), seasonAge: 20, seasonProgress: 0 };
+  const normal = { climbing: 20, endurance: 10 };
+  const top = (pace, drift) => Math.max(...simulateTrend(rider, pace, params, TREND_CAREER, drift).ratings);
+  const high = { climbing: 80, endurance: 40 };
+  assert.ok(top(high, { normal, carryPerDate: 0.95 }) < top(high, null), "høj fart trækkes ned");
+  assert.ok(top(high, { normal, carryPerDate: 0.95 }) > top(normal, null), "men ikke helt til normalen");
+  const low = { climbing: 2, endurance: 1 };
+  assert.ok(top(low, { normal, carryPerDate: 0.95 }) > top(low, null), "lav fart trækkes op");
+});
+
+// Deterministisk tilfældighed: testene læser aldrig ur eller Math.random.
+function rng(seed) {
+  let x = seed >>> 0;
+  return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
+}
+
+test("målingen: støj fra dag til dag giver normal træning mere vægt, og for lidt data bruger standarden", () => {
+  const make = (noise, riders = PERSISTENCE_MIN_RIDERS * 2) => {
+    const next = rng(7);
+    return Array.from({ length: riders }, () => {
+      const level = 0.5 + next();
+      return Array.from({ length: 28 }, () => Math.max(0, level + noise * (next() - 0.5)));
+    });
+  };
+  const calm = measurePersistence(make(0.2));
+  const noisy = measurePersistence(make(3));
+  assert.ok(noisy.priorDates > calm.priorDates, `${noisy.priorDates} > ${calm.priorDates}`);
+  assert.ok(calm.carryPerDate > 0.98, "en varig forskel glider ikke tilbage");
+  assert.deepEqual(measurePersistence(make(0.2, 10)), { ...DEFAULT_PERSISTENCE });
+  assert.deepEqual(measurePersistence([]), { ...DEFAULT_PERSISTENCE });
+  const short = make(0.2).map((ratios) => ratios.slice(0, 16));
+  assert.equal(measurePersistence(short).carryPerDate, DEFAULT_PERSISTENCE.carryPerDate, "kort historik måler ikke langtidsfarten");
+});
+
+// ── #9230: én beregning. Det store tal er altid den højeste type ─────────────────────
+
+test("modsigelse umulig: 400 tilfældige ryttere, det store tal er altid den højeste type", () => {
+  const next = rng(9230);
+  const keys = ["sprinter", "puncheur", "brostensrytter", "baroudeur", "rouleur", "tt", "gc", "climber"];
+  const horizons = new Set();
+  for (let i = 0; i < 400; i++) {
+    const age = 16 + Math.floor(next() * 22);
+    const abilities = Object.fromEntries(VISIBLE_ABILITIES.map((a) => [a, 5 + Math.floor(next() * 80)]));
+    const xp = Object.fromEntries(VISIBLE_ABILITIES.filter(() => next() > 0.4).map((a) => [a, next() * 30]));
+    const dates = Array.from({ length: Math.floor(next() * 12) }, (_, d) => ({ date: isoMinus(12 - d), xp, teams: ["own"], seasonAge: age }));
+    const result = computeTrendPrognosis({
+      rider: baseRider({ abilities, potentiale: 1 + next() * 5, primaryType: keys[i % 8], secondaryType: keys[(i + 3) % 8] }),
+      dates, teamId: "own", today: TODAY, seasonAge: age, seasonProgress: next(),
+      persistence: { priorDates: 2, carryPerDate: 0.97 },
+    }, params);
+    horizons.add(result.horizon);
+    assert.deepEqual(Object.keys(result.types).sort(), [...DISPLAY_RECIPE_KEYS].sort());
+    assert.equal(result.value, Math.max(...Object.values(result.types)), `rytter ${i}, alder ${age}`);
+    const now = Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type) => [type, roleOutputRaw(abilities, type)]));
+    const row = { value: result.value, types: result.types, horizon: result.horizon, model_version: PROGNOSIS_TREND_VERSION };
+    const best = Math.round(Math.max(...Object.values(now)));
+    assert.equal(trendRowContradicts(row), false);
+    assert.equal(trendView(row, { currentRating: best }).value, Math.max(...trendTypes(row, now).map((t) => t.prog)), "også efter visningens gulv");
+  }
+  assert.deepEqual([...horizons].sort(), ["top", "year"], "begge slags ryttere er prøvet");
+});
+
+test("efter toppen aflæses alle typer på samme dato: en type, der topper tidligere, kan ikke løfte sit tal over det store", () => {
+  const entry = (series, topIndex) => ({ series, topIndex, now: series[0] });
+  const sim = {
+    ratings: [68, 70, 67], ratingNow: 68, topIndex: 1, horizonIndex: 2,
+    byType: { climber: entry([68, 70, 66], 1), gc: entry([60, 64, 67], 2) },
+  };
+  assert.deepEqual(prognosisPoints(sim), { types: { climber: 66, gc: 67 }, horizon: "year" });
+  assert.deepEqual(prognosisPoints({ ...sim, horizonIndex: 0 }), { types: { climber: 70, gc: 67 }, horizon: "top" });
+});
+
+test("vagten på rækker: forkert maksimum, manglende type og manglende typer er modsigelser", async () => {
+  const types = Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type, i) => [type, 40 + i]));
+  const good = { value: 47, types };
+  assert.equal(trendRowContradicts(good), false);
+  assert.equal(trendRowContradicts({ value: 55, types }), true);
+  assert.equal(trendRowContradicts({ value: 47, types: null }), true);
+  const { climber: _gone, ...missing } = types;
+  assert.equal(trendRowContradicts({ value: 47, types: missing }), true);
+  assert.equal(await auditPrognoses({ audit: async () => [good, { value: 46, types }, good] }), 1);
+});
+
+test("prognosen må overstige potentialet: ingen lofter", () => {
+  const hard = prognosis({ dates: datesWith({ count: 20, xp: 200 }), rider: baseRider({ potentiale: 1 }) });
+  const normal = prognosis({ rider: baseRider({ potentiale: 1 }) });
+  assert.ok(hard.value > normal.value);
+});
+
+const nowTypes = (abilities) => Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type) => [type, Math.round(roleOutputRaw(abilities, type))]));
+
+async function reportFor(row, { missingColumn = false } = {}) {
+  clearFlagStageCache();
+  const tables = goldenTables("on");
+  tables.rider_prognosis_trend = row ? [{ rider_id: "young", team_id: GOLDEN_TEAM, learning: false, horizon: "top", ...row }] : [];
+  const supabase = goldenSupabase(tables);
+  if (missingColumn) {
+    const from = supabase.from.bind(supabase);
+    supabase.from = (table) => {
+      const query = from(table);
+      if (table !== "rider_prognosis_trend") return query;
+      const select = query.select.bind(query);
+      query.select = (columns) => {
+        select(columns);
+        if (/types/.test(columns)) query.range = async () => ({ data: null, error: { code: "42703", message: "column rider_prognosis_trend.types does not exist" } });
+        return query;
+      };
+      return query;
+    };
+  }
+  const clock = new Date(`${TODAY}T10:00:00Z`);
+  const rider = tables.riders.find((r) => r.id === "young");
+  const report = await buildScoutingReportFromView(supabase, {
+    teamId: GOLDEN_TEAM, rider, own: true, level: 3, maxLevel: 3, looks: 1, age: 21, scout: null,
+    generatedAt: clock.toISOString(), bandScout: null, clock,
+  });
+  const estimates = await buildEstimatesFromViews(supabase, { teamId: GOLDEN_TEAM, riderIds: ["young"], clock });
+  return { report, estimate: estimates.young, abilities: tables.rider_derived_abilities.find((r) => r.rider_id === "young"), supabase };
+}
+
+test("svaret til fladerne: typelisten og det store tal kommer fra samme række og er enige", async () => {
+  const types = { sprinter: 58, puncheur: 63, brostensrytter: 50, baroudeur: 66, rouleur: 61, tt: 59, gc: 78, climber: 81 };
+  for (const horizon of ["top", "year"]) {
+    const { report, estimate, abilities, supabase } = await reportFor({ value: 81, types, horizon, model_version: PROGNOSIS_TREND_VERSION });
+    assert.equal(report.typesBasis, "prognosis");
+    assert.equal(report.types.length, 8);
+    assert.equal(Math.max(...report.types.map((t) => t.prog)), report.prognosisView.value);
+    assert.deepEqual(estimate.prognosisView, report.prognosisView);
+    const now = nowTypes(abilities);
+    for (const t of report.types) assert.equal(t.prog, horizon === "top" ? Math.max(types[t.key], now[t.key]) : types[t.key], t.key);
+    assert.ok(!supabase.reads.some((read) => read.table === "rider_derived_ability_history"), "den gamle fart-prognose læses ikke");
+  }
+});
+
+test("overgangen: en række fra den gamle beregning viser det store tal, men ingen gamle typer", async () => {
+  const { report } = await reportFor({ value: 81, model_version: "8604-trend-v1" });
+  assert.equal(report.prognosisView.value, 81);
+  assert.equal(report.types, undefined);
+  const early = await reportFor({ value: 81, model_version: "8604-trend-v1" }, { missingColumn: true });
+  assert.equal(early.report.prognosisView.value, 81, "kolonnen mangler i minutterne før databaseændringen");
+  assert.equal(early.report.types, undefined);
+});
+
+test("tændt uden række: ingen prognose fra den gamle model, hverken stort tal eller typer", async () => {
+  const { report, estimate } = await reportFor(null);
+  assert.deepEqual(report.prognosisView, { hidden: true, reason: "noEstimate" });
+  assert.equal(report.types, undefined);
+  assert.deepEqual(estimate.prognosisView, report.prognosisView);
 });
 
 test("normal træning for potentialet: højere potentiale = mere XP, faktoren måles på alle ryttere", () => {
@@ -238,17 +394,6 @@ test("normal træning for potentialet: højere potentiale = mere XP, faktoren m�
   assert.equal(priorFactorFromSamples([{ trend: { climbing: 12 }, standard: std, recentDates: 10 }, { trend: { climbing: 8 }, standard: std, recentDates: 10 },
     { trend: { climbing: 11 }, standard: std, recentDates: 10 }, { trend: { climbing: 1000 }, standard: std, recentDates: 1 }]), 1.1);
   assert.ok(priorFactorFromSamples([{ trend: { climbing: 1000 }, standard: std, recentDates: 10 }]) <= 1.5);
-});
-
-test("egen historik: kun en hel sæson tæller, omregnet med trinprisen", () => {
-  const seasons = [{ number: 5, start_date: "2026-08-01", end_date: "2026-10-01" }, { number: 6, start_date: "2026-10-02", end_date: null }];
-  const snap = (date, season, level) => ({ snapshot_date: date, season_number: season, abilities: flat(level) });
-  const whole = seasonHistoryPace({ snapshots: [snap("2026-08-02", 5, 50), snap("2026-09-30", 5, 54)], seasons, birthdate: "2004-06-15", currentSeasonNumber: 6 }, params);
-  assert.ok(whole && whole.climbing > 0);
-  const partial = seasonHistoryPace({ snapshots: [snap("2026-09-01", 5, 50), snap("2026-09-30", 5, 54)], seasons, birthdate: "2004-06-15", currentSeasonNumber: 6 }, params);
-  assert.equal(partial, null);
-  const bigger = seasonHistoryPace({ snapshots: [snap("2026-08-02", 5, 50), snap("2026-09-30", 5, 58)], seasons, birthdate: "2004-06-15", currentSeasonNumber: 6 }, params);
-  assert.ok(bigger.climbing > whole.climbing * 2, "flere trin koster mere end lineært");
 });
 
 test("afregnede datoer: skade og sygdom tæller ikke, felter uden XP heller ikke, datoen summeres", () => {
@@ -283,8 +428,9 @@ test("visningen: gulv ved ratingen nu før toppen, intet gulv efter toppen, kun 
 test("læsningen: slukket returnerer intet og læser ikke tabellen", async () => {
   clearFlagStageCache();
   const supabase = goldenSupabase(goldenTables("off"));
-  const views = await loadTrendPrognosisViews(supabase, { teamId: GOLDEN_TEAM, riderIds: ["young"] });
-  assert.equal(views.size, 0);
+  const trend = await loadTrendPrognoses(supabase, { teamId: GOLDEN_TEAM, riderIds: ["young"] });
+  assert.equal(trend.enabled, false);
+  assert.equal(trend.views.size, 0);
   assert.ok(!supabase.reads.some((read) => read.table === "rider_prognosis_trend"));
 });
 
@@ -300,12 +446,12 @@ function fakeIo({ published = [] } = {}) {
       { id: "b", team_id: "own", birthdate: "1988-02-01", primary_type: "sprinter", secondary_type: null, potentiale: 3 },
       { id: "gone-retired", team_id: "own", birthdate: "1985-01-01", is_retired: true },
     ],
-    published: async () => [...store.values()].map((row) => ({ rider_id: row.rider_id, input_hash: row.input_hash })),
+    published: async () => [...store.values()].map((row) => ({ rider_id: row.rider_id, input_hash: row.input_hash, model_version: row.model_version })),
     abilities: async (ids) => ids.map((id) => ({ rider_id: id, ability_progress: {}, ...flat(id === "a" ? 50 : 70) })),
     ticks: async (ids) => ids.flatMap((id) => Array.from({ length: 12 }, (_, i) => ({
       rider_id: id, team_id: i < 6 ? "old" : "own", season_id: "s6", game_day: i, tick_date: isoMinus(12 - i), xp: id === "a" ? { climbing: 20, endurance: 10 } : { climbing: 1 },
     }))),
-    history: async () => [],
+    audit: async () => [...store.values()].filter((row) => row.model_version === PROGNOSIS_TREND_VERSION),
     upsert: async (rows) => { calls.upserts += 1; for (const row of rows) store.set(row.rider_id, row); },
     remove: async (teamId, ids) => { calls.removed.push(...ids); for (const id of ids) store.delete(id); },
   };
@@ -327,6 +473,8 @@ test("batchen publicerer idempotent pr. (rytter, hold), uden bånd, og fjerner r
   assert.equal(row.own_dates, 6);
   assert.ok(["top", "year"].includes(row.horizon));
   assert.ok(!Object.keys(row).some((key) => key.startsWith("band")));
+  assert.equal(row.value, Math.max(...Object.values(row.types)));
+  assert.equal(trendRowContradicts(row), false);
   assert.equal(io.store.get("b").horizon, "year");
   const again = await publishTeam({
     io, summary: await summarizeTeam({ io, teamId: "own", season: SEASON, seasons: SEASONS, params, today: TODAY, since: "2026-11-01" }),
@@ -382,7 +530,7 @@ const batchIo = (failing = new Set()) => {
   io.estimates = async () => [];
   // Rækkerne pr. hold, som tabellens nøgle (rytter, hold).
   io.published = async (teamId) => [...io.store.values()]
-    .filter((row) => row.team_id === teamId).map((row) => ({ rider_id: row.rider_id, input_hash: row.input_hash }));
+    .filter((row) => row.team_id === teamId).map((row) => ({ rider_id: row.rider_id, input_hash: row.input_hash, model_version: row.model_version }));
   return io;
 };
 
@@ -397,6 +545,37 @@ test("den fulde kørsel huskes: et deploy samme dag starter ingen ny fuld kørse
   assert.equal(after.full, false);
   const nextDay = await runPrognosisTrendBatch({ supabase: onSupabase(), io: batchIo(), state: { ...memory }, params, now: new Date("2026-11-29T06:00:00Z") });
   assert.equal(nextDay.full, true);
+});
+
+test("ny beregning: den fulde kørsel gentages samme dag, og gamle rækker regnes om med det samme", async () => {
+  const io = batchIo();
+  const memory = { fullRunDate: "2026-11-28", factor: 1, failedTeamIds: [], modelVersion: "8604-trend-v1" };
+  const result = await runPrognosisTrendBatch({ supabase: onSupabase(), io, state: memory, params, now: new Date("2026-11-28T10:00:00Z") });
+  assert.equal(result.full, true);
+  assert.equal(result.contradictions, 0);
+  assert.equal(memory.modelVersion, PROGNOSIS_TREND_VERSION);
+  assert.ok(memory.persistence.priorDates > 0 && memory.persistence.carryPerDate > 0);
+  // Om natten (før den daglige kørsel) regnes rækker fra den gamle beregning som manglende.
+  const night = batchIo();
+  night.store.set("own-a", { rider_id: "own-a", team_id: "own", input_hash: "x", model_version: "8604-trend-v1", value: 99 });
+  await runPrognosisTrendBatch({ supabase: onSupabase(), io: night, state: { ...memory, modelVersion: "8604-trend-v1" }, params, now: new Date("2026-11-28T01:00:00Z") });
+  assert.equal(night.store.get("own-a").model_version, PROGNOSIS_TREND_VERSION);
+  assert.ok(night.store.get("own-a").types);
+});
+
+test("vagten efter den fulde kørsel melder en modsigelse i de gemte data", async () => {
+  const io = batchIo();
+  const audit = io.audit;
+  io.audit = async () => (await audit()).map((row, i) => (i === 0 ? { ...row, value: row.value + 5 } : row));
+  const result = await runPrognosisTrendBatch({ supabase: onSupabase(), io, state: {}, params, now: new Date("2026-11-28T06:00:00Z") });
+  assert.equal(result.contradictions, 1);
+});
+
+test("før databaseændringen springer kørslen over uden at fejle; andre fejl kastes", async () => {
+  const store = (code) => ({ read: async () => { throw Object.assign(new Error("read"), { code }); }, write: async () => {} });
+  const run = (code) => runPrognosisTrendBatch({ supabase: onSupabase(), io: batchIo(), store: store(code), params, now: new Date("2026-11-28T06:00:00Z") });
+  assert.deepEqual(await run("42703"), { ran: false, skipped: "schema_pending" });
+  await assert.rejects(run("57014"), /read/);
 });
 
 test("et fejlende hold prøves alene næste time, uden at de andre regnes om", async () => {

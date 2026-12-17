@@ -11,7 +11,8 @@
   "potentialNumber": {
     "potential": "Potentieel",
     "prognosis": "Prognose",
-    "prognosisTitle": "Houd je het huidige tempo vast, dan eindigt hij ongeveer hier op zijn hoogtepunt. Gebaseerd op zijn laatste 30 dagen.",
+    "prognosisYear": "Prognose over een jaar",
+    "prognosisTitle": "Als hij blijft trainen zoals tot nu toe, bereikt hij hier zijn hoogtepunt. Voorbij zijn hoogtepunt: zijn verwachte niveau over een jaar.",
     "prognosisPastPeak": "Over zijn hoogtepunt",
     "prognosisPastPeakTitle": "Hij is de leeftijd voorbij waarop renners pieken.",
     "prognosisNoEstimateTitle": "De prognose komt zodra je een schatting van zijn potentieel hebt.",

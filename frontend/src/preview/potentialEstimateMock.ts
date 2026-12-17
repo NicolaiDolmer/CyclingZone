@@ -96,8 +96,18 @@ const OWN_IDS = new Set([
 ]);
 
 // Opdigtet prognose: lidt under skønnet, så tallet ikke ligner skønnet selv.
+// ?prognosisHorizon=year viser ryttere forbi toppen: alle tal er niveauet om et år (#9230).
 function prognosisFor(view: PotentialView): PrognosisView {
-  return view.hidden ? { hidden: true, reason: "noEstimate" } : { hidden: false, value: Math.max(0, view.value - 4) };
+  if (view.hidden) return { hidden: true, reason: "noEstimate" };
+  return { hidden: false, value: Math.max(0, view.value - 4), basis: "trend", ...(yearHorizon() ? { horizon: "year" as const } : {}) };
+}
+
+function yearHorizon(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("prognosisHorizon") === "year";
+  } catch {
+    return false; // Node (fixtures og enhedstests) har intet vindue.
+  }
 }
 
 // #9065: som i prod (buildEstimatesFromViews) bærer estimatet intet niveau; det står
@@ -150,13 +160,15 @@ export function previewReport(id: string, seed: SeedReport, own: boolean) {
   const prognosis = own ? prognosisFor(view) : null;
   // #6110 (ejer 23/11): prognosen pr. ryttertype står under skønnet igen, ét tal pr. type
   // som serveren sender; bånd, loft og alias er ikke med. Opdigtet: den primære type får den
-  // samlede prognose for egne ryttere, de andre midten af frøets bånd, aldrig under nu.
+  // samlede prognose for egne ryttere, de andre midten af frøets bånd. #9230: som i prod er
+  // ingen type over det store tal.
   const types = !view.hidden && seed.types?.length
     ? seed.types.map(({ key, now, progLo, progHi }) => {
-      const point = key === seed.primaryKey && prognosis && !prognosis.hidden
-        ? prognosis.value
-        : Math.round((progLo + progHi) / 2);
-      return { key, now, prog: Math.max(now, point) };
+      const mid = Math.round((progLo + progHi) / 2);
+      if (!prognosis || prognosis.hidden) return { key, now, prog: Math.max(now, mid) };
+      if (key === seed.primaryKey) return { key, now, prog: prognosis.value };
+      const level = prognosis.horizon === "year" ? now - 2 : Math.max(now, mid);
+      return { key, now, prog: Math.min(prognosis.value, level) };
     })
     : null;
   return {

@@ -11,7 +11,8 @@
   "potentialNumber": {
     "potential": "Potentiale",
     "prognosis": "Prognose",
-    "prognosisTitle": "Fortsætter du den nuværende fart, ender han omkring her ved toppen. Bygger på hans seneste 30 dage.",
+    "prognosisYear": "Prognose om et år",
+    "prognosisTitle": "Træner han videre, som han har gjort indtil nu, topper han omkring her. Forbi toppen: hans forventede niveau om et år.",
     "prognosisPastPeak": "Forbi toppen",
     "prognosisPastPeakTitle": "Han er forbi den alder, hvor ryttere topper.",
     "prognosisNoEstimateTitle": "Prognosen kommer, når du har et skøn over hans potentiale.",

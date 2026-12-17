@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider prognosis",
+      "area": "development",
+      "en": {
+        "title": "One prognosis for the whole rider",
+        "body": "The prognosis and the list per rider type came from two different calculations, so they could disagree. Now one calculation makes both, and the highest type is always the rider's prognosis. It uses the real number of days in a season and puts more weight on how your rider has actually trained. Many numbers drop because the old ones were too high, mostly for young riders. Your riders' abilities have not changed. Past his peak, a rider now shows his prognosis in a year."
+      },
+      "da": {
+        "title": "Én prognose for hele rytteren",
+        "body": "Prognosen og listen pr. ryttertype kom fra to forskellige beregninger, så de kunne være uenige. Nu giver én beregning begge dele, og den højeste type er altid rytterens prognose. Den bruger det rigtige antal dage i en sæson og lægger mere vægt på, hvordan din rytter faktisk har trænet. Mange tal falder, fordi de gamle var for høje, mest for unge ryttere. Dine rytteres evner er ikke ændret. Forbi toppen viser en rytter nu sin prognose om et år."
+      },
+      "refs": [
+        9230
+      ]
+    }
+  ]
+}

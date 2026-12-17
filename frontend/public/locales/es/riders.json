@@ -11,7 +11,8 @@
   "potentialNumber": {
     "potential": "Potencial",
     "prognosis": "Pronóstico",
-    "prognosisTitle": "Si mantienes el ritmo actual, terminará más o menos aquí en su mejor momento. Basado en sus últimos 30 días.",
+    "prognosisYear": "Pronóstico a un año",
+    "prognosisTitle": "Si sigue entrenando como hasta ahora, aquí es donde alcanzará su mejor momento. Pasado ese momento: su nivel esperado dentro de un año.",
     "prognosisPastPeak": "Pasado su mejor momento",
     "prognosisPastPeakTitle": "Ya pasó la edad en la que los ciclistas alcanzan su mejor momento.",
     "prognosisNoEstimateTitle": "El pronóstico llega cuando tengas una estimación de su potencial.",

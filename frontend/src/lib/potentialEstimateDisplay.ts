@@ -101,9 +101,18 @@ export function prognosisTitleKey(view: PrognosisView): string {
   if (view.hidden) {
     return view.reason === "pastPeak" ? "riders:potentialNumber.prognosisPastPeakTitle" : "riders:potentialNumber.prognosisNoEstimateTitle";
   }
-  if (view.learning) return "riders:potentialNumber.prognosisLearningTitle";
   if (view.horizon === "year") return "riders:potentialNumber.prognosisYearTitle";
+  if (view.learning) return "riders:potentialNumber.prognosisLearningTitle";
   return view.basis === "trend" ? "riders:potentialNumber.prognosisTrendTitle" : "riders:potentialNumber.prognosisTitle";
+}
+
+/** Navnet ved tallet (#9230, ejer 17/12): "Prognose", eller "Prognose om et år" forbi toppen. */
+export function prognosisLabelKey(view: PrognosisView | null | undefined): string {
+  return isYearPrognosis(view) ? "riders:potentialNumber.prognosisYear" : "riders:potentialNumber.prognosis";
+}
+
+export function isYearPrognosis(view: PrognosisView | null | undefined): boolean {
+  return Boolean(view && !view.hidden && view.horizon === "year");
 }
 
 /** Prognosen som sorteringsværdi. null for begge tomme tilstande, så de falder sidst. */

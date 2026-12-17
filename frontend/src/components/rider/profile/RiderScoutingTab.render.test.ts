@@ -181,3 +181,20 @@ test("#9106: de nye tekster findes på alle sprog uden tankestreg", () => {
     }
   }
 });
+
+test("#9230: forbi toppen er både det store tal og typelisten mærket \"om et år\", på alle fem sprog", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const i18n = await i18nFor(lng);
+    const scouting = locale(lng, "rider").profile.scouting;
+    const number = locale(lng, "riders").potentialNumber;
+    const year = render(i18n, { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend", horizon: "year" } });
+    assert.match(year, /data-types-horizon="year"/);
+    for (const text of [number.prognosisYear, scouting.typesTitleYear, scouting.typesLegendYear]) {
+      assert.ok(year.includes(text.replaceAll("'", "&#x27;")), `${lng}: ${text}`);
+    }
+    const top = render(i18n, { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend" } });
+    assert.match(top, /data-types-horizon="top"/);
+    assert.ok(!top.includes(number.prognosisYear), lng);
+    assert.ok(!top.includes(scouting.typesLegendYear.replaceAll("'", "&#x27;")), lng);
+  }
+});

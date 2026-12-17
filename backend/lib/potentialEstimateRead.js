@@ -36,7 +36,7 @@ import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { PROGNOSIS_PACE_DAYS, pacePrognosis } from "./riderPrognosis.js";
 import { resolveScoutBandSeasonNumber, scoutBandAge } from "./scoutBandAge.js";
 import { roleOutputRaw } from "./weights/displayRecipes.js";
-import { loadTrendPrognosisViews } from "./prognosisTrend8604.js"; // #8604 trend-prognosen (kontakt-gated)
+import { loadTrendPrognoses, trendTypes } from "./prognosisTrend8604.js"; // #8604/#9230 trend-prognosen (kontakt-gated)
 
 // Bevidst kun de visningsfelter publicEstimateView bruger.
 const ESTIMATE_COLUMNS = "rider_id, value, certainty, previous_value, previous_certainty, changed_at";
@@ -276,15 +276,26 @@ async function loadPaceSnapshots(supabase, { riderIds, today }) {
   return byRider;
 }
 
+function loadOwnTrend(supabase, { teamId, context }) {
+  const riderIds = context.riderRows.filter((rider) => rider.team_id === teamId).map((rider) => rider.id);
+  return loadTrendPrognoses(supabase, { teamId, riderIds, ratings: context.ratings });
+}
+
 // prognosisView pr. egen rytter. Andres ryttere er ikke med i resultatet.
 // `preloaded` (valgfri): evne-billeder der allerede er hentet, så rapporten ikke læser dem to gange.
-async function loadPrognosisViews(supabase, { teamId, context, clock = new Date(), preloaded = null }) {
+// `preloadedTrend` (valgfri): loadOwnTrend's svar, så rapporten ikke læser rækken to gange.
+async function loadPrognosisViews(supabase, { teamId, context, clock = new Date(), preloaded = null, preloadedTrend = null }) {
   const out = new Map();
   const own = context.riderRows.filter((rider) => rider.team_id === teamId);
   // #8604: trend-prognosen bag prognosis_trend_8604. Slukket læses kun kontakten, og resten er som før.
-  const trend = own.length ? await loadTrendPrognosisViews(supabase, { teamId, riderIds: own.map((rider) => rider.id), ratings: context.ratings }) : new Map();
-  for (const [riderId, view] of trend) out.set(riderId, view);
-  const ready = own.filter((rider) => !trend.has(rider.id)).filter((rider) => {
+  // Tændt er den den ENESTE prognose (#9230): en rytter uden række får ingen fra den gamle model,
+  // ellers kunne to flader vise tal fra to beregninger.
+  const trend = preloadedTrend ?? await loadOwnTrend(supabase, { teamId, context });
+  if (trend.enabled) {
+    for (const rider of own) out.set(rider.id, trend.views.get(rider.id) ?? NO_ESTIMATE);
+    return out;
+  }
+  const ready = own.filter((rider) => {
     const view = context.views.get(rider.id);
     if (!view || view.hidden) out.set(rider.id, NO_ESTIMATE);
     return out.get(rider.id) == null;
@@ -410,9 +421,12 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
     rider, abilities: liveAbilities, own, level, teamId, age: typesAge, bandScout, loadDevelopmentXp, potentialView,
   });
   const today = isoDay(clock);
-  // Kun egne ryttere har en prognose; andres ryttere læser ingen evne-billeder.
-  const snapshots = bands.length && own ? await loadPaceSnapshots(supabase, { riderIds: [rider.id], today }) : null;
-  const prognoses = await loadPrognosisViews(supabase, { teamId, context, clock, preloaded: snapshots });
+  const trend = await loadOwnTrend(supabase, { teamId, context });
+  const useTrend = own && trend.enabled;
+  // Kun egne ryttere har en prognose; andres ryttere læser ingen evne-billeder, og
+  // trend-prognosen bruger dem ikke.
+  const snapshots = bands.length && own && !useTrend ? await loadPaceSnapshots(supabase, { riderIds: [rider.id], today }) : null;
+  const prognoses = await loadPrognosisViews(supabase, { teamId, context, clock, preloaded: snapshots, preloadedTrend: trend });
   const prognosisView = prognoses.get(rider.id);
   // #9106 (ejer 3/12, retning B): andres og frie ryttere viser potentiale pr. type. Egne
   // ryttere viser prognose pr. type, når der er et træningsgrundlag på holdet; ellers
@@ -422,17 +436,24 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
   // fx en nykøbt fri rytter fra et inaktivt hold). Trend-prognosens `learning`-mærke
   // bruges ikke: det står på alle rækker i den første tid og ville skjule alle egne
   // prognoser. Efter toppen vokser intet, så dér er prognosen også grundlaget.
+  // Reglen gælder kun den gamle fart-prognose (kontakten slukket).
   const potentials = bands.length ? buildTypePotentials({ bands, estimate: potentialView.value, age: typesAge }) : [];
-  const prognosisRows = bands.length && own
+  const prognosisRows = bands.length && own && !useTrend
     ? buildTypePrognoses({
       bands, liveAbilities, snapshots: snapshots.get(rider.id), today, estimate: potentialView.value, age: typesAge,
     })
     : [];
-  const noTrainingBasis = own && prognosisRows.length > 0
+  const noTrainingBasis = prognosisRows.length > 0
     && prognosisRows.every((row) => row.prog === row.now)
     && potentials.some((row) => row.prog > row.now);
   const typesBasis = own && !noTrainingBasis ? "prognosis" : "potential";
-  const types = typesBasis === "prognosis" ? prognosisRows : potentials;
+  // #9230 (ejer 17/12): typerne og det store tal kommer fra samme gemte række. Har rækken endnu
+  // ingen typer (lige efter deploy, eller en rytter købt for lidt siden), vises ingen liste,
+  // aldrig tal fra den gamle beregning.
+  const trendRows = useTrend && bands.length
+    ? trendTypes(trend.rows.get(rider.id), Object.fromEntries(bands.filter((band) => band.now != null).map((band) => [band.key, band.now]))) ?? []
+    : null;
+  const types = trendRows ?? (typesBasis === "prognosis" ? prognosisRows : potentials);
   return {
     potentialView,
     ...(prognosisView ? { prognosisView } : {}),

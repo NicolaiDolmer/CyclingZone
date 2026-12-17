@@ -11,7 +11,8 @@
   "potentialNumber": {
     "potential": "Potential",
     "prognosis": "Prognosis",
-    "prognosisTitle": "Keep up the current pace and he ends up around here at his peak. Based on his last 30 days.",
+    "prognosisYear": "Prognosis in a year",
+    "prognosisTitle": "If he keeps training the way he has so far, this is where he peaks. Past his peak: his expected level in a year.",
     "prognosisPastPeak": "Past his peak",
     "prognosisPastPeakTitle": "He is past the age where riders peak.",
     "prognosisNoEstimateTitle": "The prognosis comes once you have an estimate of his potential.",
