@@ -113,7 +113,8 @@ for (const language of ["en", "da"] as const) {
       const remove = removes.first();
       await expect(remove.locator("svg")).toHaveCount(1);
       await expect(remove).toHaveText("");
-      await remove.scrollIntoViewIfNeeded();
+      // Mobilens faste bundmenu kan dække en knap, der allerede er inden for viewporten.
+      await remove.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
       const box = (await remove.boundingBox())!;
       if (touch) {
         expect(box.width, `${id}: trykflade bredde`).toBeGreaterThanOrEqual(44);
