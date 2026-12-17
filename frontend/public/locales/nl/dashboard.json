@@ -476,6 +476,12 @@
       "estimateTooltip": "Schatting, gaat uit van status quo",
       "total": "Totaal",
       "estimateNote": "~ = schatting op basis van een status-quo-aanname (dezelfde selectie, sponsor en 25% aflossing van leningen per seizoen). Rente wordt bij je openstaande schuld opgeteld, niet van het netto afgetrokken."
+    },
+    "missing": {
+      "includedAbove": "Hierboven meegeteld",
+      "notForecast": "Geen prognose",
+      "notTallied": "Niet opgenomen",
+      "removed": "Afgeschaft"
     }
   },
   "onboardingProgress": {

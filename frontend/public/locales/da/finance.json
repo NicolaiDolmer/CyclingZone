@@ -14,8 +14,10 @@
   "loanSummary": {
     "active": "{count, plural, one {1 aktivt lån} other {# aktive lån}}",
     "owed": "{value} CZ$ tilbage",
-    "none": "Ingen aktive lån",
-    "view": "Administrér lån"
+    "view": "Administrér lån",
+    "emptyTitle": "Se, hvad et lån koster",
+    "emptyBody": "Du har ingen aktive lån lige nu.",
+    "emptyAction": "Se lånebetingelser"
   },
   "history": {
     "interestSplit": "Rente {interest} CZ$ · Hovedstol {principal} CZ$",

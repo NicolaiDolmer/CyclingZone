@@ -14,8 +14,10 @@
   "loanSummary": {
     "active": "{count, plural, one {1 préstamo activo} other {# préstamos activos}}",
     "owed": "{value} CZ$ pendientes",
-    "none": "Sin préstamos activos",
-    "view": "Gestionar préstamos"
+    "view": "Gestionar préstamos",
+    "emptyTitle": "Mira lo que cuesta un préstamo",
+    "emptyBody": "Ahora mismo no tienes préstamos activos.",
+    "emptyAction": "Ver condiciones de los préstamos"
   },
   "history": {
     "interestSplit": "Intereses {interest} CZ$ · Capital {principal} CZ$",

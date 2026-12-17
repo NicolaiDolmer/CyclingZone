@@ -476,6 +476,12 @@
       "estimateTooltip": "Estimate, assumes status quo",
       "total": "Total",
       "estimateNote": "~ = estimate based on a status-quo assumption (same roster, sponsor, and 25% loan-decay per season). Interest is added to your outstanding debt, not deducted from net."
+    },
+    "missing": {
+      "includedAbove": "Included above",
+      "notForecast": "Not forecast",
+      "notTallied": "Not tallied",
+      "removed": "Removed"
     }
   },
   "onboardingProgress": {

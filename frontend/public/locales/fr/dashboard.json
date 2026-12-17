@@ -476,6 +476,12 @@
       "estimateTooltip": "Estimation, suppose le statu quo",
       "total": "Total",
       "estimateNote": "~ = estimation fondée sur un statu quo (même effectif, même sponsor et 25 % de décroissance des emprunts par saison). Les intérêts s'ajoutent à ta dette restante, ils ne sont pas déduits du net."
+    },
+    "missing": {
+      "includedAbove": "Compris ci-dessus",
+      "notForecast": "Pas de prévision",
+      "notTallied": "Non comptabilisé",
+      "removed": "Supprimé"
     }
   },
   "onboardingProgress": {

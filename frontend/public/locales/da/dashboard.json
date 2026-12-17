@@ -476,6 +476,12 @@
       "estimateTooltip": "Estimat, antager status quo",
       "total": "Total",
       "estimateNote": "~ = estimat baseret på en status quo-antagelse (samme roster, sponsor og 25% lån-decay per sæson). Rente lægges oveni din udestående gæld, trækkes ikke fra nettoet."
+    },
+    "missing": {
+      "includedAbove": "Talt med ovenfor",
+      "notForecast": "Ingen prognose",
+      "notTallied": "Ikke opgjort",
+      "removed": "Fjernet"
     }
   },
   "onboardingProgress": {

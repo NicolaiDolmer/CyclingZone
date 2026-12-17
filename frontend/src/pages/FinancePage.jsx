@@ -25,6 +25,7 @@ import {
   AmountInput, Tabs, TabList, Tab, TabPanel,
   Card, Button, Select, ProgressMeter, PageLoader, BlockedNote,
   ChevronRightIcon, XIcon, PageHeader, DataTable, BookOpenIcon,
+  EmptyState, WalletIcon,
 } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
 
@@ -557,7 +558,8 @@ export default function FinancePage() {
         title={t("page.title")}
         subtitle={t("page.subtitle")}
         actions={
-          <Button variant="ghost" size="sm" onClick={handleStartTour}>
+          // #9447 (PAGE_TEMPLATES, sidehovedet): en stille handling er grå sekundær sm.
+          <Button variant="secondary" size="sm" onClick={handleStartTour}>
             <BookOpenIcon size={14} aria-hidden="true" />
             {t("hint.showTour")}
           </Button>
@@ -593,7 +595,7 @@ export default function FinancePage() {
           {/* Balance + gæld + præmier */}
           <div data-tour="finance-balance" className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
             <Card className="p-5">
-              <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">{t("balance.label")}</p>
+              <p className="text-cz-3 text-xs mb-1">{t("balance.label")}</p>
               <p className={`font-mono font-bold text-2xl ${(team?.balance || 0) >= 0 ? "text-cz-accent-t" : "text-cz-danger"}`}>
                 {formatNumber(team?.balance || 0)} CZ$
               </p>
@@ -608,7 +610,7 @@ export default function FinancePage() {
               )}
             </Card>
             <Card data-tour="finance-debt-ceiling" className="p-5">
-              <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">{t("debt.label")}</p>
+              <p className="text-cz-3 text-xs mb-1">{t("debt.label")}</p>
               <p className={`font-mono font-bold text-2xl ${(loanData?.total_debt || 0) > 0 ? "text-cz-danger" : "text-cz-3"}`}>
                 {formatNumber(loanData?.total_debt || 0)} CZ$
               </p>
@@ -631,7 +633,7 @@ export default function FinancePage() {
               )}
             </Card>
             <Card className="col-span-2 md:col-span-1 p-5">
-              <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">
+              <p className="text-cz-3 text-xs mb-1">
                 {prizeSummary.seasonNumber != null
                   ? t("prize.label", { season: prizeSummary.seasonNumber })
                   : t("prize.labelNoSeason")}
@@ -647,17 +649,31 @@ export default function FinancePage() {
           {/* #6181: een linje pr. laast salg; intet laast = intet vist. */}
           <LockedSaleEscrows refreshKey={/** @type {any} */ (team)?.balance} />
 
-          {/* #986: én-linjes lån-resumé — fuld lån-administration på Lån-fanen */}
-          <Card className="p-4 mb-4 flex items-center justify-between gap-3">
-            <p className="text-cz-2 text-sm">
-              {activeLoans.length === 0
-                ? t("loanSummary.none")
-                : `${t("loanSummary.active", { count: activeLoans.length })} · ${t("loanSummary.owed", { value: formatNumber(loanData?.total_debt || 0) })}`}
-            </p>
-            {activeLoans.length > 0 && (
+          {/* #986: én-linjes lån-resumé — fuld lån-administration på Lån-fanen.
+              #9447: uden lån er det en tom tilstand, ikke et kort med én linje:
+              kittets EmptyState (aldrig i et kort) med en handling som titel og
+              én sekundær sm-knap, der fører til Lån-fanen (PAGE_TEMPLATES
+              "Canonical states", TASTE P6). */}
+          {activeLoans.length === 0 ? (
+            <EmptyState
+              className="mb-4"
+              icon={<WalletIcon size={26} aria-hidden="true" />}
+              title={t("loanSummary.emptyTitle")}
+              description={t("loanSummary.emptyBody")}
+              action={
+                <Button variant="secondary" size="sm" onClick={() => setTab("loans")}>
+                  {t("loanSummary.emptyAction")}
+                </Button>
+              }
+            />
+          ) : (
+            <Card className="p-4 mb-4 flex items-center justify-between gap-3">
+              <p className="text-cz-2 text-sm">
+                {`${t("loanSummary.active", { count: activeLoans.length })} · ${t("loanSummary.owed", { value: formatNumber(loanData?.total_debt || 0) })}`}
+              </p>
               <Button variant="ghost" size="sm" onClick={() => setTab("loans")}>{t("loanSummary.view")}</Button>
-            )}
-          </Card>
+            </Card>
+          )}
 
           {/* Slice 07g · Næste sæsons forecast + risk-tier.
               #4011: seasonSwitch tilføjer This season (S2)/Next season (S3)-

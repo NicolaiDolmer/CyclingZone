@@ -14,8 +14,10 @@
   "loanSummary": {
     "active": "{count, plural, one {1 active loan} other {# active loans}}",
     "owed": "{value} CZ$ remaining",
-    "none": "No active loans",
-    "view": "Manage loans"
+    "view": "Manage loans",
+    "emptyTitle": "See what a loan costs",
+    "emptyBody": "You have no active loans right now.",
+    "emptyAction": "See loan terms"
   },
   "history": {
     "interestSplit": "Interest {interest} CZ$ · Principal {principal} CZ$",

@@ -14,8 +14,10 @@
   "loanSummary": {
     "active": "{count, plural, one {1 actieve lening} other {# actieve leningen}}",
     "owed": "{value} CZ$ resterend",
-    "none": "Geen actieve leningen",
-    "view": "Leningen beheren"
+    "view": "Leningen beheren",
+    "emptyTitle": "Bekijk wat een lening kost",
+    "emptyBody": "Je hebt nu geen actieve leningen.",
+    "emptyAction": "Leningvoorwaarden bekijken"
   },
   "history": {
     "interestSplit": "Rente {interest} CZ$ · Hoofdsom {principal} CZ$",

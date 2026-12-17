@@ -476,6 +476,12 @@
       "estimateTooltip": "Estimación, supone que todo sigue igual",
       "total": "Total",
       "estimateNote": "~ = estimación basada en un supuesto de statu quo (misma plantilla, mismo patrocinio y un 25 % de reducción de préstamos por temporada). Los intereses se suman a tu deuda pendiente, no se descuentan del neto."
+    },
+    "missing": {
+      "includedAbove": "Incluido arriba",
+      "notForecast": "Sin previsión",
+      "notTallied": "Sin contabilizar",
+      "removed": "Eliminado"
     }
   },
   "onboardingProgress": {

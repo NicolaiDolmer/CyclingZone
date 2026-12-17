@@ -14,8 +14,10 @@
   "loanSummary": {
     "active": "{count, plural, one {# emprunt actif} other {# emprunts actifs}}",
     "owed": "{value} CZ$ restants",
-    "none": "Aucun emprunt actif",
-    "view": "Gérer les emprunts"
+    "view": "Gérer les emprunts",
+    "emptyTitle": "Regarde ce que coûte un emprunt",
+    "emptyBody": "Tu n'as aucun emprunt actif pour le moment.",
+    "emptyAction": "Voir les conditions d'emprunt"
   },
   "history": {
     "interestSplit": "Intérêts {interest} CZ$ · Capital {principal} CZ$",
