@@ -9,7 +9,8 @@
 //   - Gamle holds datoer tæller i farten (ejer 27/11). Trænere og faciliteter ligger i den
 //     målte XP og korrigeres ikke.
 //   - Få datoer (ejer 17/12, #9230): farten blandes med normal træning for det synlige
-//     potentiale-skøn, målt på alle ryttere. Rytterens egen fart overtager efter få datoer.
+//     potentiale-skøn. Hvor hurtigt rytterens egen fart overtager, måles på ryttere omkring
+//     hans alder: de yngstes første datoer siger mindre om resten end en ældre rytters.
 //     Historik fra før XP-systemet bruges ikke: den måler et andet system.
 //   - En usædvanlig høj eller lav fart glider delvist tilbage mod normal træning, jo længere
 //     frem der regnes. Hvor hurtigt måles på alle ryttere ved hver fuld kørsel.
@@ -42,7 +43,7 @@
 // balance-internals/ (8604-trend-prognose.md).
 
 import { buyPoints, xpAgeShare, xpPerDate } from "./developmentXp.ts";
-import { STANDARD_CAREER, expectedTopRating, standardCareerRotation, standardCareerShares } from "./developmentXpExpectedTop.ts";
+import { STANDARD_CAREER, expectedTopRating, lowestTopRating, standardCareerRotation, standardCareerShares } from "./developmentXpExpectedTop.ts";
 import {
   AGING_V2_CONFIG, AGING_V2_DECLINING_ABILITIES, agingBrake, agingV2BaseDrop, signatureFactor, xpAgingConfig,
 } from "./riderProgression.js";
@@ -58,7 +59,7 @@ import { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled } from "./prognosisTr
 export { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled };
 export const PROGNOSIS_TREND_TABLE = "rider_prognosis_trend";
 // Hæves ved enhver ændring af beregningen: hashen ændrer sig, og alle rækker skrives om.
-export const PROGNOSIS_TREND_VERSION = "9230-types-v2";
+export const PROGNOSIS_TREND_VERSION = "9230-types-v3";
 
 // Vinduet for "de seneste dage" og hvor meget en dato i det vejer mod en ældre dato.
 export const TREND_RECENT_DAYS = 30;
@@ -75,6 +76,9 @@ export const PRIOR_DATES_RANGE = Object.freeze([0.5, 10]);
 export const CARRY_RANGE = Object.freeze([0.9, 1]);
 // Den del af afvigelsen, der bliver hængende på lang sigt.
 export const CARRY_FLOOR = 0.5;
+// Aldersgrupperne, priorDates måles i (sæson-alder, til og med). Målt på tværs af alle aldre
+// fylder de ældstes store og faste forskelle hele målingen, og de unges tal bliver for lavt.
+export const PERSISTENCE_AGE_GROUPS = Object.freeze([18, 21, 24, 28, Infinity]);
 export const PERSISTENCE_BLOCK_DATES = 4;
 export const PERSISTENCE_MIN_RIDERS = 200;
 export const PERSISTENCE_RATIO_CAP = 4;
@@ -192,11 +196,13 @@ export function priorPotentialFromEstimate(rider, estimate, params) {
   const curve = params.potentialXp;
   let lo = curve[0].at;
   let hi = curve[curve.length - 1].at;
-  const topAt = (potentiale) => expectedTopRating({
-    id: rider.id, abilities: rider.abilities, age: rider.seasonAge, potentiale,
+  const input = {
+    id: rider.id, abilities: rider.abilities, age: rider.seasonAge,
     primaryType: rider.primaryType ?? null, secondaryType: rider.secondaryType ?? null,
-  }, params);
-  const low = topAt(lo);
+  };
+  const topAt = (potentiale) => expectedTopRating({ ...input, potentiale }, params);
+  // Samme bund som det viste skøn (potentialEstimateWriter.js).
+  const low = lowestTopRating(input, params);
   if (low == null) return null;
   if (estimate <= low) return lo;
   if (estimate >= (topAt(hi) ?? -Infinity)) return hi;
@@ -326,6 +332,40 @@ export function measurePersistence(series) {
     priorDates: Math.round(priorDates * 10) / 10,
     carryPerDate: byLag.length > PERSISTENCE_MIN_LAGS ? Math.round(best.carry * 1000) / 1000 : DEFAULT_PERSISTENCE.carryPerDate,
   };
+}
+
+/**
+ * Målingen til prognosen: carryPerDate på alle ryttere og priorDates pr. aldersgruppe. En
+ * gruppe med for få ryttere bruger tallet for alle.
+ *   samples  [{ age, ratios }] én pr. rytter, ratios som dateRatios
+ * Returnerer { priorDates, carryPerDate, byAge: [{ age, priorDates }] } med gruppernes
+ * gennemsnitsalder, yngste først.
+ */
+export function measurePersistenceByAge(samples) {
+  const usable = (samples ?? []).filter((s) => isNum(s?.age) && s.ratios?.length >= PERSISTENCE_BLOCK_DATES * 3);
+  const all = measurePersistence(usable.map((s) => s.ratios));
+  const byAge = [];
+  PERSISTENCE_AGE_GROUPS.forEach((to, i) => {
+    const from = i ? PERSISTENCE_AGE_GROUPS[i - 1] : -Infinity;
+    const group = usable.filter((s) => s.age > from && s.age <= to);
+    if (!group.length) return;
+    byAge.push({
+      age: Math.round((group.reduce((sum, s) => sum + s.age, 0) / group.length) * 10) / 10,
+      priorDates: group.length < PERSISTENCE_MIN_RIDERS ? all.priorDates : measurePersistence(group.map((s) => s.ratios)).priorDates,
+    });
+  });
+  return { ...all, byAge };
+}
+
+/** priorDates for alderen: glidende mellem gruppernes alder, så en fødselsdag aldrig er et spring. */
+export function priorDatesAt(persistence, age) {
+  const points = persistence?.byAge ?? [];
+  if (!points.length || !isNum(age)) return persistence?.priorDates ?? DEFAULT_PERSISTENCE.priorDates;
+  const next = points.findIndex((point) => point.age >= age);
+  if (next === 0) return points[0].priorDates;
+  if (next < 0) return points.at(-1).priorDates;
+  const [a, b] = [points[next - 1], points[next]];
+  return a.priorDates + ((b.priorDates - a.priorDates) * (age - a.age)) / (b.age - a.age);
 }
 
 /** Andelen af rytterens afvigelse fra normal træning, der er tilbage efter `dates` datoer. */
@@ -504,7 +544,7 @@ export function prognosisPoints(sim) {
  *   rider        { id, abilities, bars, potentiale, primaryType, secondaryType, birthdate }
  *   dates        settledXpDates(...) for hele karrieren
  *   teamId       holdet, prognosen er til ("lært" kræver datoer på eget hold)
- *   persistence  measurePersistence(...)
+ *   persistence  measurePersistenceByAge(...)
  * Returnerer { value, types, horizon, learning, careerDates, ownDates } eller null.
  */
 export function computeTrendPrognosis({
@@ -513,7 +553,7 @@ export function computeTrendPrognosis({
   if (!rider || !params || !isNum(seasonAge)) return null;
   const own = dates.length ? trendPace(dates, { today, params }) : null;
   const normal = standardPriorPace(rider, params, factor);
-  const pace = blendPace(own, normal, dates.length, persistence.priorDates);
+  const pace = blendPace(own, normal, dates.length, priorDatesAt(persistence, seasonAge));
   const drift = normal ? { normal, carryPerDate: persistence.carryPerDate } : null;
   const sim = simulateTrend({ ...rider, seasonAge, seasonProgress }, pace ?? {}, params, career, drift);
   const points = prognosisPoints(sim);

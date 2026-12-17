@@ -10,3 +10,8 @@
 - Test på svaret til fladerne med kontakten TÆNDT, plus 400 tilfældige ryttere gennem beregning og visning.
 - Vagt på de gemte rækker efter hver fuld kørsel (Sentry, `check: one-prognosis`).
 - Når en beregning skiftes bag en kontakt: find alle flader, der påstår "samme regel", og test dem med kontakten tændt.
+
+## Tilføjet samme dag: få træningsdage og umuligt lave potentialer
+
+- **Få dage:** målingen af, hvor hurtigt rytterens egen fart må overtage, blev lavet på alle aldre samlet. De ældstes store, faste forskelle fyldte det hele, og tallet blev for lavt for de yngste. Nu måles den pr. aldersgruppe. Læring: prøv en vægt på hold, den ikke er valgt ud fra, og del resultatet op, før den kaldes rigtig for alle.
+- **Potentialet:** skønnet er det sande tal plus en fejl, og intet stoppede fejlen ved det umulige. Nu har det gemte tal en bund, der kun bygger på synlige oplysninger.

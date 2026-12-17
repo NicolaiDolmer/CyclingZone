@@ -11,7 +11,7 @@ import { AGING_V2_CONFIG, xpAgingConfig } from "./riderProgression.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import {
   CARRY_FLOOR, DEFAULT_PERSISTENCE, PERSISTENCE_MIN_RIDERS, PROGNOSIS_TREND_VERSION, TREND_CAREER, TREND_LEARNED_DATES,
-  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, measurePersistence,
+  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, measurePersistence, measurePersistenceByAge, priorDatesAt,
   priorFactorFromSamples, priorPotentialFromEstimate, prognosisPoints, settledXpDates, simulateTrend,
   standardPriorPace, trendPace, trendRowContradicts, trendTypes, trendView,
 } from "./prognosisTrend8604.js";
@@ -445,6 +445,25 @@ test("læsningen: slukket returnerer intet og læser ikke tabellen", async () =>
   assert.ok(!supabase.reads.some((read) => read.table === "rider_prognosis_trend"));
 });
 
+test("målingen deles efter alder: de unges første dage vejer mindre, når de svinger mere", () => {
+  const next = rng(11);
+  const samples = [[17, 3], [20, 0.2], [32, 0.2]].flatMap(([age, noise]) => Array.from({ length: PERSISTENCE_MIN_RIDERS * 2 }, () => {
+    const level = 0.5 + next();
+    return { age, ratios: Array.from({ length: 28 }, () => Math.max(0, level + noise * (next() - 0.5))) };
+  }));
+  const measured = measurePersistenceByAge([...samples, { age: 23, ratios: samples[0].ratios }]);
+  const { byAge } = measured;
+  assert.deepEqual(byAge.map((p) => p.age), [17, 20, 23, 32]);
+  assert.ok(byAge[0].priorDates > byAge[1].priorDates);
+  assert.equal(byAge[2].priorDates, measured.priorDates, "en for lille gruppe bruger tallet for alle");
+  assert.equal(priorDatesAt(measured, 16), byAge[0].priorDates);
+  assert.equal(priorDatesAt(measured, 40), byAge[3].priorDates);
+  const between = priorDatesAt(measured, 18.5);
+  assert.ok(between < byAge[0].priorDates && between > byAge[1].priorDates, "glidende mellem grupperne");
+  assert.equal(priorDatesAt({ priorDates: 2 }, 20), 2);
+  assert.deepEqual(measurePersistenceByAge([]), { ...DEFAULT_PERSISTENCE, byAge: [] });
+});
+
 // ── Batchen ────────────────────────────────────────────────────────────────────────
 
 function fakeIo({ published = [] } = {}) {
@@ -573,6 +592,26 @@ test("ny beregning: den fulde kørsel gentages samme dag, og gamle rækker regne
   await runPrognosisTrendBatch({ supabase: onSupabase(), io: night, state: { ...memory, modelVersion: "8604-trend-v1" }, params, now: new Date("2026-11-28T01:00:00Z") });
   assert.equal(night.store.get("own-a").model_version, PROGNOSIS_TREND_VERSION);
   assert.ok(night.store.get("own-a").types);
+});
+
+test("den fulde kørsel løfter skøn under bunden, før de læses, og en fejl der stopper ikke prognosen", async () => {
+  const now = new Date("2026-11-28T06:00:00Z");
+  const order = [];
+  const io = batchIo();
+  io.raiseEstimates = async ({ seasonNumber }) => { order.push(`løft ${seasonNumber}`); return { checked: 4, raised: 2 }; };
+  io.estimates = async () => { order.push("læs"); return []; };
+  const state = {};
+  const result = await runPrognosisTrendBatch({ supabase: onSupabase(), io, state, params, now });
+  assert.equal(order[0], "løft 6");
+  assert.equal(result.raised, 2);
+  order.length = 0;
+  await runPrognosisTrendBatch({ supabase: onSupabase(), io, state, params, now: new Date("2026-11-28T10:00:00Z") });
+  assert.ok(!order.includes("løft 6"), "kun én gang om dagen");
+  const broken = batchIo();
+  broken.raiseEstimates = async () => { throw new Error("nede"); };
+  const after = await runPrognosisTrendBatch({ supabase: onSupabase(), io: broken, state: {}, params, now, log: null });
+  assert.equal(after.raised, 0);
+  assert.ok(after.written > 0);
 });
 
 test("vagten efter den fulde kørsel melder en modsigelse i de gemte data", async () => {

@@ -10,8 +10,8 @@
 --    rider_prognosis_trend.career_dates - antal traeningsdage bag prognosen, paa alle hold.
 --    0 = prognosen bygger alene paa normal traening, og det siger teksten.
 --
--- 2) prognosis_trend_state - hvilken beregning den seneste fulde koersel brugte, og dens to
---    maalinger af, hvor meget en rytters egen fart kan baere. Server-only som foer.
+-- 2) prognosis_trend_state - hvilken beregning den seneste fulde koersel brugte, og dens
+--    maaling af, hvor meget en rytters egen fart kan baere (persistence). Server-only som foer.
 --
 -- INTET APPLY FOER MERGE (#2642): auto-migrate.yml koerer filen efter merge. Koden taaler, at
 -- kolonnerne mangler i minutterne imellem.
@@ -20,7 +20,7 @@
 --   ALTER TABLE public.rider_prognosis_trend DROP COLUMN IF EXISTS types,
 --     DROP COLUMN IF EXISTS career_dates;
 --   ALTER TABLE public.prognosis_trend_state DROP COLUMN IF EXISTS model_version,
---     DROP COLUMN IF EXISTS prior_dates, DROP COLUMN IF EXISTS carry_per_date;
+--     DROP COLUMN IF EXISTS persistence;
 --
 -- Refs #9230.
 
@@ -38,8 +38,7 @@ COMMENT ON COLUMN public.rider_prognosis_trend.career_dates IS
 
 ALTER TABLE public.prognosis_trend_state
   ADD COLUMN IF NOT EXISTS model_version text,
-  ADD COLUMN IF NOT EXISTS prior_dates double precision CHECK (prior_dates IS NULL OR prior_dates > 0),
-  ADD COLUMN IF NOT EXISTS carry_per_date double precision CHECK (carry_per_date IS NULL OR (carry_per_date > 0 AND carry_per_date <= 1));
+  ADD COLUMN IF NOT EXISTS persistence jsonb CHECK (persistence IS NULL OR jsonb_typeof(persistence) = 'object');
 
 COMMIT;
 
