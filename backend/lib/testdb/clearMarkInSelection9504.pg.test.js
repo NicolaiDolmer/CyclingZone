@@ -3,7 +3,8 @@
 // several connections at once: PGlite has one connection and cannot show locks.
 //
 // Starts its own throwaway cluster. Run with CZ9504_PG_BIN (the folder with initdb and
-// pg_ctl) and CZ9504_PG_PORT (a free port); skipped without them, and CZ9504_REQUIRE_NATIVE=1
+// pg_ctl) and CZ9504_PG_PORT (a port, or "auto" for a free one the OS picks; CI uses auto so
+// no fixed port can collide on the runner); skipped without them, and CZ9504_REQUIRE_NATIVE=1
 // makes the skip an error. Never touches a real database. Fixed clock; all data synthetic.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,13 +13,26 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createServer } from "node:net";
 import { performance } from "node:perf_hooks";
 import pg from "pg";
 import { sanitizeForPglite } from "./sanitizeForPglite.js";
 
 const bin = process.env.CZ9504_PG_BIN;
-const port = Number(process.env.CZ9504_PG_PORT);
-if (process.env.CZ9504_REQUIRE_NATIVE === "1") assert.ok(bin && port, "CZ9504_PG_BIN and CZ9504_PG_PORT are required");
+const portSetting = process.env.CZ9504_PG_PORT;
+if (process.env.CZ9504_REQUIRE_NATIVE === "1") assert.ok(bin && portSetting, "CZ9504_PG_BIN and CZ9504_PG_PORT are required");
+
+// Port 0 lets the OS hand out a port that is free right now; it is released before Postgres binds it.
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
 
 const DATABASE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../database");
 const MIGRATION = "2026-12-17-9504-clear-mark-in-selection-rpc.sql";
@@ -81,7 +95,9 @@ function run(name, args, logFile) {
     res.stdout, res.stderr, log && `server log:\n${log}`].filter(Boolean).join("\n"));
 }
 
-test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: !bin || !port }, async (t) => {
+test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: !bin || !portSetting }, async (t) => {
+  const port = portSetting === "auto" ? await freePort() : Number(portSetting);
+  assert.ok(Number.isInteger(port) && port > 0 && port < 65536, `CZ9504_PG_PORT must be a port or "auto", got ${portSetting}`);
   const data = join(mkdtempSync(join(tmpdir(), "cz9504-")), "data");
   run("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale"]);
   const serverLog = join(data, "server.log");
