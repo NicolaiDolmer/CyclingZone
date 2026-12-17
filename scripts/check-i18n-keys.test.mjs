@@ -1,7 +1,7 @@
 // #9088: tests for scripts/check-i18n-keys.mjs (forkerte t()-noegler fanges i CI).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -284,6 +284,9 @@ test("kontrol 57b2d4da: en fil, lexeren ikke kan laese, faar tjekket til at fejl
     writeFileSync(broken, "const a = `uafsluttet;\n");
     assert.equal(main([], (l) => lines.push(l), { srcDir: dir }), 1);
     assert.match(lines.join("\n"), /broken\.js/);
+    const json = [];
+    assert.equal(main(["--json"], (l) => json.push(l), { srcDir: dir }), 1);
+    assert.match(JSON.parse(json.join("\n")).unreadable.join(), /broken\.js$/);
   } finally {
     for (const f of [ok, broken]) if (existsSync(f)) unlinkSync(f);
     rmdirSync(dir);
@@ -329,7 +332,43 @@ test("kontrol 57b2d4da: lokal hjaelper, der faar en anden t (t={tRaces}), er uaf
   assert.deepEqual(keysOf(page("t} x={f({ tRaces, a })")), ["rider:stage.name:missing"]);
   // som argument eller under et andet navn kan den vaere hjaelperens t
   assert.deepEqual(keysOf(page("f(tRaces)")), []);
-  assert.deepEqual(keysOf(page("t} x={f({ t: tRaces })")), []);
+  assert.deepEqual(keysOf(page("t} x={f({ t: tRaces })")), ["rider:stage.name:missing"]); // kun f faar den
+});
+
+test("deltakontrol e7596706: kun hjaelperen, der faar den anden t, bliver uafklaret", () => {
+  const file = (use, extra = "") => 'function Row({ t }) { return t("stage.name"); }\nfunction label(t) { return t("nope"); }\n' + extra
+    + 'export default function A() { const { t } = useTranslation("rider"); const { t: tRaces } = useTranslation("races");\n'
+    + "  return <div title={label(t)}><Row t={t} />{" + use + "}</div>; }";
+  const other = ["rider:nope:missing"];
+  for (const use of ["<Row t={tRaces} />", "<Row x={1} t={a ? tRaces : t} />", "Row({ t: tRaces })", "Row(tRaces)"]) {
+    assert.deepEqual(keysOf(file(use)), other, use);
+    assert.deepEqual(unresolvedKeys(file(use)), ["stage.name"], use);
+  }
+  // en importeret funktion, der faar den anden t, paavirker ingen hjaelpere
+  for (const use of ["renderBackendMessage(x, tRaces)", "renderBackendMessage({ code: x }, tRaces, f(y))"]) {
+    assert.deepEqual(keysOf(file(use)), ["rider:stage.name:missing", ...other], use);
+  }
+  // gennem en anden hjaelper, og med wrapper
+  assert.deepEqual(keysOf(file("<Outer t={tRaces} />", "function Outer({ t }) { return <Row t={t} />; }\n")), other);
+  assert.deepEqual(keysOf(file("<Memo t={tRaces} />", 'const Memo = memo(function Inner({ t }) { return t("stage.name"); });\n')), ["rider:stage.name:missing", ...other]);
+  // kan modtageren ikke ses, er alle hjaelpere uafklarede
+  assert.deepEqual(keysOf(file("<Row t={pick()} />", "").replace("return <div", "const pick = () => { return tRaces; }; return <div")), []);
+});
+
+test("deltakontrol e7596706: stavefejl i rigtige hjaelpere fanges", () => {
+  const en = new URL("../frontend/public/locales/en/", import.meta.url);
+  const real = new Map(readdirSync(en).filter((f) => f.endsWith(".json")).map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(f, en), "utf8"))]));
+  for (const [file, ns, key] of [
+    ["BoardPage", "board", "tour.plans.title"],
+    ["BoardPage", "board", "consequence.layer2.describe"],
+    ["FinancePage", "finance", "loans.active.startRepay"],
+    ["NotificationsPage", "notifications", "relativeTime.justNow"],
+  ]) {
+    const src = readFileSync(new URL("../frontend/src/pages/" + file + ".jsx", import.meta.url), "utf8");
+    if (!src.includes('t("' + key + '"')) continue; // siden er skrevet om; proeven ovenfor daekker reglen
+    const found = analyzeSource(src.replace('t("' + key + '"', 't("' + key + 'ZZ"'), real).findings.map((f) => f.ns + ":" + f.key);
+    assert.deepEqual(found, [ns + ":" + key + "ZZ"]);
+  }
 });
 
 test("baseline-skralde: nye fund fejler, rettede fund er stale", () => {

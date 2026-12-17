@@ -23,6 +23,12 @@
 //
 // Andre sprog end en daekkes allerede af i18n-check-key-parity/-delta-pending.
 //
+// KENDTE BEGRAENSNINGER (kan give et falsk fund; udvej: skriv "ns:noegle"):
+//   - en hjaelper med t som prop i en fil med eet namespace antages at faa filens egen
+//     t. Kommer t fra en eksporteret foraelder eller under et andet parameternavn
+//     (`Outer({ tt })` -> `<Row t={tt}>`), kan det ikke ses.
+//   - `ns` fra en variabel (`t("x", opts)`) eller spread ses ikke.
+//
 // SKRALDE-MOENSTER (som i18n-check-leaks): kendte fund staar i
 // scripts/check-i18n-keys-baseline.json og maa kun skrumpe. Et NYT fund fejler.
 // Et rettet fund er info, og `--update-baseline` fjerner det. `--update-baseline`
@@ -258,6 +264,72 @@ function exportedStatements(code, pairs) {
   });
 }
 
+const BRACKETS = /\([^()[\]{}]*\)|\[[^()[\]{}]*\]|\{[^()[\]{}]*\}/g;
+
+/** Navnene paa hjaelperen, hvis parameterliste begynder paa "start" (tom = anonym). */
+function helperNames(code, start) {
+  let head = code.slice(Math.max(0, start - 600), start);
+  for (let prev = null; prev !== head;) { prev = head; head = head.replace(BRACKETS, ""); }
+  const names = new Set();
+  const direct = /([\w$]+)\s*(?:<[^()]*>\s*)?(?:[:=]\s*(?:async\s*)?)?$/.exec(head)?.[1]; // row(, row: (, row = (
+  if (direct && !/^(?:return|async|function|default)$/.test(direct)) names.add(direct);
+  // const Row = memo(function Inner( : begge navne
+  const statement = head.slice(head.lastIndexOf(";") + 1);
+  const decls = [...statement.matchAll(/\b(?:const|let|var|function)\s+([\w$]+)/g)];
+  for (let i = decls.length - 1; i >= 0; i -= 1) {
+    names.add(decls[i][1]);
+    if (!/[=(,]\s*(?:async\s*)?$/.test(statement.slice(0, decls[i].index))) break;
+  }
+  return names;
+}
+
+/** Navnet paa JSX-tagget, som "{" paa "at" er en attribut i, ellers null. */
+function tagAt(code, at) {
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i -= 1) {
+    const c = code[i];
+    if (OPEN[c]) depth += 1;
+    else if (c === "(" || c === "[" || c === "{") { if (depth === 0) return null; depth -= 1; }
+    else if (depth === 0 && (c === ">" || c === ";")) return null;
+    else if (depth === 0 && c === "<") return /^<(?:[\w$]+\.)*([\w$]+)/.exec(code.slice(i, i + 80))?.[1] ?? null;
+  }
+  return null;
+}
+
+/**
+ * Hvem faar vaerdien "name", der staar paa "at"? Navnet paa funktionen eller
+ * komponenten, "*" hvis det ikke kan ses (fx "return tRaces"), null hvis den ikke gives
+ * videre. keepName=false springer `tRaces={tRaces}` og `{ tRaces }` over: de kan ikke
+ * forveksles med modtagerens t.
+ */
+function receiverOf(code, pairs, name, at, keepName) {
+  const before = code.slice(Math.max(0, at - 80), at);
+  const after = code.slice(at + name.length, at + name.length + 80);
+  if (/[{,]\s*$/.test(before) && /^\s*:/.test(after)) return null; // noegle eller typet parameter
+  if (/\b(?:const|let|var|function)\s+$/.test(before)) return null; // erklaeringen selv
+  // `const tX = tRaces as Y;` er et alias; det har sin egen binding
+  if (/\b(?:const|let|var)\s+[\w$]+\s*=\s*$/.test(before) && /^\s*(?:as\b[^;\n]*)?[;\n]/.test(after)) return null;
+  const holders = pairs.filter((p) => p.start < at && p.end >= at).sort((a, b) => b.start - a.start);
+  for (const [i, h] of holders.entries()) {
+    const head = code.slice(Math.max(0, h.start - 80), h.start);
+    if (h.type === "[") {
+      if (i === 0) return null; // afhaengighedsliste i en hook
+    } else if (h.type === "(") {
+      if (/^\s*(?:=>|\{)/.test(code.slice(h.end + 1, h.end + 40))) return null; // parameterliste
+      const callee = /([\w$]+)\s*(?:<[^()]*>\s*)?$/.exec(head)?.[1];
+      if (callee && !/^(?:return|if|while|switch|for|await|typeof|case)$/.test(callee)) return callee;
+    } else {
+      if (/\b(?:const|let|var)\s*$/.test(head)) return null; // `const { t: tRaces } = ...`
+      const tag = tagAt(code, h.start);
+      const prop = /([\w$]+)\s*=\s*$/.exec(head)?.[1];
+      if (tag) return !keepName && prop === name && code.slice(h.start + 1, h.end).trim() === name ? null : tag;
+      if (!keepName && i === 0 && /[{,]\s*$/.test(code.slice(h.start, at)) && /^\s*[,}]/.test(after)) return null;
+      if (!/[(,:[?&|.]\s*$/.test(head)) return "*"; // blok eller `x = { ... }`
+    }
+  }
+  return "*";
+}
+
 /**
  * ns i kaldets EGNE options: `t("k", { ns: "races" })`. "start"/"end" afgraenser
  * argumenterne. Kun noegler direkte i et argument-objekt taeller, ikke i indlejrede
@@ -383,32 +455,50 @@ export function analyzeSource(rawSrc, resources, { jsx = true } = {}) {
    * Bindingen for et kald. Har alle bindinger af navnet i filen samme namespace,
    * bruges det ogsaa i filens egne hjaelpere, der faar t som prop (se NB nedenfor).
    * Undtaget er hjaelpere, hvor t kan vaere en anden: i en eksporteret saetning (t fra
-   * en anden fil), eller naar filen giver en t med et andet namespace videre
-   * (`t={tRaces}`). Er der flere namespaces, gaelder den inderste blok, og et kald uden
+   * en anden fil), eller naar netop den hjaelper faar en t med et andet namespace
+   * (`<Row t={tRaces}>`). Er der flere namespaces, gaelder den inderste blok, og et kald uden
    * egen binding eller med t som parameter er uafklaret (#9513): hellere talt som
    * utjekket end et falsk fund.
    */
   const idOf = (b) => JSON.stringify([b.namespaces?.[0], b.keyPrefix, b.prefixUnknown]);
   let exportedRanges = null;
   const inExported = (at) => (exportedRanges ??= exportedStatements(code, pairs)).some((st) => st.start <= at && at <= st.end);
-  // Gives en t med et ANDET namespace videre under et andet navn (`t={tRaces}`, `f(tRaces)`)?
-  // `tRaces={tRaces}` og `{ tRaces }` beholder navnet og kan ikke forveksles med t.
-  const otherPassed = (name, id) => [...bindings].some(([other, list]) => {
-    if (other === name || list.every((b) => idOf(b) === id)) return false;
-    const re = new RegExp("(?<![\\w$.])" + other.replace(/[$.]/g, "\\$&") + "(?![\\w$]|\\s*[(:=.])", "g");
-    return [...code.matchAll(re)].some((m) => {
-      const holder = pairs.filter((p) => p.start < m.index && p.end >= m.index).reduce((a, b) => (a && a.start > b.start ? a : b), null);
-      if (holder?.type === "[") return false;
-      if (holder?.type !== "{") return true;
-      const head = code.slice(Math.max(0, holder.start - 60), holder.start);
-      // "const { t: tRaces } = useTranslation()" er selve bindingen
-      if (/\b(?:const|let|var)\s*$/.test(head)) return false;
-      const prop = /([\w$]+)\s*=\s*$/.exec(head)?.[1];
-      if (prop && code.slice(holder.start + 1, holder.end).trim() === other) return prop !== other;
-      const shorthand = /[{,]\s*$/.test(code.slice(holder.start, m.index)) && /^\s*[,}]/.test(code.slice(m.index + other.length));
-      return !shorthand;
-    });
-  });
+  const valueRe = (name) => new RegExp("(?<![\\w$.])" + name.replace(/[$.]/g, "\\$&") + "(?![\\w$]|\\s*[(=.])", "g");
+  // Hjaelpere, der faar en t med et ANDET namespace end "name" (`<Row t={tRaces}>`,
+  // `row(tRaces)`), ogsaa naar de faar den gennem en anden hjaelper. Kun dem er uafklarede.
+  const foreignCache = new Map();
+  const foreignHelpers = (name, id) => {
+    if (foreignCache.has(name)) return foreignCache.get(name);
+    const found = new Set();
+    const base = name.split(".")[0];
+    const asProp = new RegExp(`(?<![\\w$])${base.replace(/\$/g, "\\$&")}\\s*=\\s*$`);
+    const add = (value, keepName, scope = null) => {
+      for (const m of code.matchAll(valueRe(value))) {
+        if (scope && !inside(scope, m.index)) continue;
+        const to = receiverOf(code, pairs, value, m.index, keepName);
+        if (to) found.add(to);
+        // `<Row t={wrap(tRaces)}>`: Row kan ogsaa faa den
+        for (const h of pairs) {
+          if (h.type !== "{" || h.start >= m.index || h.end < m.index || !asProp.test(code.slice(Math.max(0, h.start - 80), h.start))) continue;
+          const tag = tagAt(code, h.start);
+          if (tag) found.add(tag);
+        }
+      }
+    };
+    for (const [other, list] of bindings) if (other !== name && list.some((b) => idOf(b) !== id)) add(other, false);
+    const open = found.size ? shadows.get(base).map((p) => ({ p, names: helperNames(code, p.start) })) : [];
+    for (let size = -1; size !== found.size;) {
+      size = found.size;
+      for (const { p, names } of open) if ([...names].some((n) => found.has(n))) add(base, true, p);
+    }
+    foreignCache.set(name, found);
+    return found;
+  };
+  const getsForeign = (param, name, id) => {
+    const found = foreignHelpers(name, id);
+    if (!found.size || found.has("*")) return found.size > 0;
+    return [...helperNames(code, param.start)].some((n) => found.has(n));
+  };
   const resolve = (name, at) => {
     const all = bindings.get(name);
     const single = new Set(all.map(idOf)).size === 1;
@@ -417,7 +507,7 @@ export function analyzeSource(rawSrc, resources, { jsx = true } = {}) {
     if (!shadows.has(base)) shadows.set(base, paramScopes(code, pairs, base));
     const params = shadows.get(base).filter((p) => inside(p, at) && p.start > (near?.scope.start ?? -1));
     if (single) {
-      const foreign = params.length > 0 && ((!near && inExported(at)) || otherPassed(name, idOf(all[0])));
+      const foreign = params.length > 0 && ((!near && inExported(at)) || getsForeign(params.reduce((a, b) => (b.start > a.start ? b : a)), name, idOf(all[0])));
       return foreign ? UNKNOWN : all[0];
     }
     return near && !params.length ? near : UNKNOWN;
@@ -709,8 +799,8 @@ export function main(argv = process.argv.slice(2), log = console.log, scanOption
   const ms = Math.round(performance.now() - t0);
 
   if (argv.includes("--json")) {
-    log(JSON.stringify({ stats, findings: result.entries, dynamic: result.dynamic, unresolved: result.unresolved }, null, 2));
-    return 0;
+    log(JSON.stringify({ stats, findings: result.entries, dynamic: result.dynamic, unresolved: result.unresolved, unreadable: result.unbalanced }, null, 2));
+    return result.unbalanced.length ? 1 : 0;
   }
 
   const baseline = readBaseline();
