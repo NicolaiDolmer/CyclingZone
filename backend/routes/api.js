@@ -11847,23 +11847,23 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         // ikke efter riders.salary og ikke efter markedsværdi. Uden kolonnen
         // falder hver rytter tavst tilbage på CONTRACT.BASE_VALUE_FALLBACK og
         // prognosen viser et velformet, plausibelt og forkert tal.
-        .from("riders")
+        .from("riders") // pagination-safe: one team's own roster, bounded by squad cap (<40)
         // #8966: pending_team_id, fordi en solgt rytter, der venter på holdskiftet, lønnes.
         .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season, pending_team_id")
         .eq("team_id", teamId)
         // #4025: samme afgrænsning som sæsonskifte-opgørelsen nedenfor.
         .or("is_retired.is.null,is_retired.eq.false"),
       supabase
-        .from("loans")
+        .from("loans") // pagination-safe: one team's active loans, a handful
         .select("amount_remaining, interest_rate")
         .eq("team_id", teamId)
         .eq("status", "active"),
       supabase
-        .from("board_profiles")
+        .from("board_profiles") // pagination-safe: one team's board plans, three rows
         .select("budget_modifier, negotiation_status")
         .eq("team_id", teamId),
       supabase
-        .from("board_consequences")
+        .from("board_consequences") // pagination-safe: one team's active layer-5 consequences, a handful
         .select("severity")
         .eq("team_id", teamId)
         .eq("layer", 5)
