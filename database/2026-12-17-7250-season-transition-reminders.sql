@@ -21,6 +21,7 @@
 
 SET lock_timeout = '3s';
 
+-- data-api-access: {"table":"public.season_transition_reminders","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"The reminder job counts receipts; only its delivery RPC writes them"}
 CREATE TABLE IF NOT EXISTS public.season_transition_reminders (
   season_id uuid NOT NULL REFERENCES public.seasons (id) ON DELETE CASCADE,
   team_id uuid NOT NULL REFERENCES public.teams (id) ON DELETE CASCADE,
@@ -39,6 +40,7 @@ GRANT SELECT ON TABLE public.season_transition_reminders TO service_role;
 COMMENT ON TABLE public.season_transition_reminders IS
   '#7250: one row per team, season and step (7d, 48h) once the reminder before the season change is in the inbox. Written only by deliver_season_transition_reminder.';
 
+-- data-api-access: {"table":"public.season_transition_reminder_steps","roles":{"anon":[],"authenticated":[],"service_role":["SELECT"]},"reason":"The reminder job checks whether a step ran; only its opening RPC writes the team list"}
 CREATE TABLE IF NOT EXISTS public.season_transition_reminder_steps (
   season_id uuid NOT NULL REFERENCES public.seasons (id) ON DELETE CASCADE,
   step text NOT NULL CHECK (step IN ('7d', '48h')),
