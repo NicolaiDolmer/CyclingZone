@@ -440,7 +440,8 @@ export default function WatchlistPage() {
     {
       key: "value", header: t("thValue"), numeric: true, sortKey: "value",
       render: (entry) => (
-        <span className="font-bold text-cz-accent-t">
+        // #9329 + #9447: ingen guldtal på standarden; værdien står som i rytterdatabasen.
+        <span className={standard ? "text-cz-1 font-semibold" : "font-bold text-cz-accent-t"}>
           {formatCz(getRiderMarketValue(entry.rider)).replace(" CZ$", "")}
         </span>
       ),

@@ -242,6 +242,18 @@ test.describe("computer", () => {
     await expect(role).not.toHaveClass(/bg-cz-accent/);
   });
 
+  test("slukket kontakt: værdien står i guld som før", async ({ page }) => {
+    await openWatchlist(page, false);
+    await expect(page.locator("tbody tr").first().locator("span.text-cz-accent-t", { hasText: /\d/ })).not.toHaveCount(0);
+  });
+
+  test("tændt kontakt: værdien står uden guld (#9447: ingen guldtal)", async ({ page }) => {
+    await openWatchlist(page, true);
+    const row = page.locator("tbody tr").first();
+    await expect(row.locator("span.text-cz-1.font-semibold", { hasText: /\d/ }).first()).toBeVisible();
+    await expect(row.locator("span.text-cz-accent-t", { hasText: /\d/ })).toHaveCount(0);
+  });
+
   test("tændt kontakt: kontroller i en række er 26 px høje, og hver celle har én linje", async ({ page }) => {
     await openWatchlist(page, true);
     const row = page.locator("tbody tr").first();
