@@ -12,6 +12,15 @@ test("#4025 sponsorudbetalingen i Indbakken kan ses som kom-fra", () => {
   assert.match(read("../pages/NotificationsPage.jsx"), /navigateFromInbox\(link, n\.type\)/);
 });
 
+test("#4025 kun kendte beskedtyper sendes videre", () => {
+  assert.deepEqual(resolveFinanceEntry({ from: "inbox", notification: "Team Navn 123" }, "PUSH"), { from: "inbox" });
+  assert.deepEqual(resolveFinanceEntry({ from: "menu", notification: "sponsor_paid" }, "PUSH"), { from: "menu" });
+  // Listen følger de beskeder, der linker til Økonomi.
+  const linked = [...read("../pages/NotificationsPage.jsx").matchAll(/^\s+(\w+):\s+\{.*link: "\/finance"/gm)].map(([, type]) => type);
+  assert.ok(linked.length > 0);
+  for (const type of linked) assert.deepEqual(resolveFinanceEntry({ from: "inbox", notification: type }, "PUSH"), { from: "inbox", notification: type });
+});
+
 test("#4025 genindlæsning og tilbage tæller ikke som et klik, og ukendt tilstand er other", () => {
   assert.deepEqual(resolveFinanceEntry({ from: "inbox", notification: "sponsor_paid" }, "POP"), { from: "direct" });
   assert.deepEqual(resolveFinanceEntry(null, "PUSH"), { from: "other" });
@@ -26,8 +35,10 @@ test("#4025 sæsonfilteret logges som art, aldrig som id", () => {
 });
 
 test("#4025 max lån er serverens tal fra fanen Lån, ikke pladsen under loftet", () => {
-  assert.equal(maxLoanNow([{ max_principal: 873786 }, { max_principal: 857142 }]), 873786);
-  assert.equal(maxLoanNow([{ max_principal: 0 }]), 0);
+  assert.equal(maxLoanNow([{ loan_type: "short", max_principal: 873786 }, { loan_type: "long", max_principal: 857142 }]), 873786);
+  assert.equal(maxLoanNow([{ loan_type: "short", max_principal: 0 }]), 0);
+  // Nødlån kan ikke tages af spilleren.
+  assert.equal(maxLoanNow([{ loan_type: "short", max_principal: 500 }, { loan_type: "emergency", max_principal: 900 }]), 500);
   assert.equal(maxLoanNow([{}]), null);
   assert.equal(maxLoanNow([]), null);
   assert.doesNotMatch(page, /debt\.headroom|debtHeadroom/);

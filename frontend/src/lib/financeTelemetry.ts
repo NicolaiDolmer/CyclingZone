@@ -4,6 +4,9 @@
 
 /** Hvor spilleren kom fra. `other` = klik i appen uden et kendt startsted. */
 const FINANCE_ENTRY_SOURCES = ["menu", "dashboard", "inbox", "team", "board", "season_end"] as const;
+/** Beskeder i Indbakken, der fører til Økonomi. Andre værdier sendes aldrig videre. */
+const FINANCE_NOTIFICATIONS = ["salary_paid", "sponsor_paid", "loan_created", "emergency_loan", "emergency_loan_breach", "loan_paid_off"] as const;
+type FinanceNotification = (typeof FINANCE_NOTIFICATIONS)[number];
 type FinanceEntrySource = (typeof FINANCE_ENTRY_SOURCES)[number];
 
 /** Router-tilstanden et link til Økonomi sender med. */
@@ -18,12 +21,13 @@ export function financeLinkState(from: FinanceEntrySource, notification?: string
 export function resolveFinanceEntry(
   state: unknown,
   navigationType: string,
-): { from: FinanceEntrySource | "direct" | "other"; notification?: string } {
+): { from: FinanceEntrySource | "direct" | "other"; notification?: FinanceNotification } {
   if (navigationType !== "PUSH") return { from: "direct" };
   const { from, notification } = (state ?? {}) as { from?: unknown; notification?: unknown };
   const known = FINANCE_ENTRY_SOURCES.find((source) => source === from);
   if (!known) return { from: "other" };
-  return known === "inbox" && typeof notification === "string" ? { from: known, notification } : { from: known };
+  const message = known === "inbox" ? FINANCE_NOTIFICATIONS.find((type) => type === notification) : undefined;
+  return message ? { from: known, notification: message } : { from: known };
 }
 
 /** Samme 640px-grænse som siden selv (useIsMobileViewport). */
@@ -44,9 +48,10 @@ export function historySeasonKind(
 
 /**
  * Det højeste beløb holdet kan låne lige nu: samme server-tal (`max_principal`,
- * gebyret medregnet) som fanen Lån viser. null = serveren har ikke givet et tal.
+ * gebyret medregnet) som fanen Lån viser. Kun lån, spilleren selv kan tage, aldrig
+ * nødlån. null = serveren har ikke givet et tal.
  */
-export function maxLoanNow(configs: { max_principal?: number | null }[]): number | null {
-  const values = configs.map((c) => c.max_principal).filter((v): v is number => Number.isFinite(v));
+export function maxLoanNow(configs: { loan_type?: string; max_principal?: number | null }[]): number | null {
+  const values = configs.filter((c) => c.loan_type === "short" || c.loan_type === "long").map((c) => c.max_principal).filter((v): v is number => Number.isFinite(v));
   return values.length > 0 ? Math.max(...values) : null;
 }
