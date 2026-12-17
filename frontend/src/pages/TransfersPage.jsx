@@ -1833,7 +1833,8 @@ export default function TransfersPage() {
         const price = listingAutoPrice(l);
         return price == null
           ? <span className="text-cz-3">—</span>
-          : <span className="font-medium text-cz-accent-t" data-testid={`market-auto-price-col-${l.id}`}>{formatNumber(price)}</span>;
+          // #9329: tabelstandarden har ét guld-element pr. visning; tal står i tekstfarven.
+          : <span className={standardDesktop ? "font-medium text-cz-1" : "font-medium text-cz-accent-t"} data-testid={`market-auto-price-col-${l.id}`}>{formatNumber(price)}</span>;
       },
     }] : []),
     ...marketAbilityCols,

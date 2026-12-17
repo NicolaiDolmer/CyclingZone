@@ -81,3 +81,12 @@ test("#9329 telefonen og den slukkede kontakt får ingen af standardens tilpasni
   // Siden sætter ikke selv den faste 240 px-boks.
   assert.doesNotMatch(code, /table-sticky-offset/);
 });
+
+test("#9329 auto-prisen står i tekstfarven i standardtabellen, ikke i guld", () => {
+  const start = code.indexOf('key: "autoPrice"');
+  assert.ok(start > 0, "auto-priskolonnen findes");
+  const column = code.slice(start, code.indexOf("...marketAbilityCols", start));
+  // Tændt på computer: almindelig tekstfarve. Slukket og telefon: som før.
+  assert.match(column, /standardDesktop \? "font-medium text-cz-1" : "font-medium text-cz-accent-t"/);
+  assert.doesNotMatch(column, /className="font-medium text-cz-accent-t"/);
+});
