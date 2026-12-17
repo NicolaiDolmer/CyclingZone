@@ -371,7 +371,7 @@
     }
   },
   "forecast": {
-    "loading": "Beregner forecast…",
+    "loading": "Beregner prognosen…",
     "title": "Næste sæson · prognose",
     "subtitle": "Forventet pengestrøm ud fra løn, lån, sponsor og præmier",
     "tier": {

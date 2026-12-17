@@ -65,6 +65,7 @@
   "debt": {
     "label": "Totale schuld",
     "ceiling": "Plafond: {value} CZ$",
+    "headroom": "Ruimte onder het plafond: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ opgebouwde rente",
     "unavailable": "Je leningen konden niet worden geladen"
   },
@@ -120,6 +121,7 @@
       "totalLabel": "Totale terugbetaling",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Maximale lening nu: {value} CZ$",
+      "maxForType": "Maximum met dit type lening: {value} CZ$",
       "maxBorrowableDetail": "De kosten van {fee} CZ$ worden bij je schuld opgeteld, zodat die {total} CZ$ van het plafond van {ceiling} CZ$ bereikt.",
       "useMax": "Maximum gebruiken",
       "maxZero": "Geen ruimte voor een nieuwe lening. Je schuld zit op het plafond van de divisie van {ceiling} CZ$.",
@@ -336,6 +338,9 @@
     "totalToDate": "Totaal tot nu toe",
     "range": "Tussen {low} en {high}",
     "moreSeasons": "Meer seizoenen",
-    "notCounted": "Transfers, leningen en eenmalige bedragen tellen niet mee. De hele geldstroom staat onder Geschiedenis."
+    "notCounted": "Transfers, leningen en eenmalige bedragen tellen niet mee. De hele geldstroom staat onder Geschiedenis.",
+    "contractSalary": "Contractsalarissen van de huidige selectie voor een heel seizoen",
+    "totalToDateSeason": "Totaal tot nu toe, seizoen {number}",
+    "totalSeason": "Totaal, seizoen {number}"
   }
 }

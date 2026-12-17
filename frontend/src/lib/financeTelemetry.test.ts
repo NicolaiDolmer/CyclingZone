@@ -30,7 +30,10 @@ test("#4025 max lån er serverens tal fra fanen Lån, ikke pladsen under loftet"
   assert.equal(maxLoanNow([{ max_principal: 0 }]), 0);
   assert.equal(maxLoanNow([{}]), null);
   assert.equal(maxLoanNow([]), null);
-  assert.doesNotMatch(page, /debt\.headroom|debtHeadroom/);
+  // #9479 (kontrol 17/12): pladsen under loftet er tilbage som foer, men under sit
+  // eget navn; "Max lån lige nu" er stadig serverens tal og aldrig pladsen.
+  assert.doesNotMatch(page, /loans\.take\.maxBorrowable", \{ value: formatNumber\(debtHeadroom\)/);
+  assert.match(page, /t\("debt\.headroom", \{ value: formatNumber\(debtHeadroom\) \}\)/);
   assert.match(page, /t\("loans\.take\.maxBorrowable", \{ value: formatNumber\(maxLoan\) \}\)/);
 });
 

@@ -8,7 +8,7 @@
 // TASTE: hairline-kort med 14 px luft, ingen kort i kort, ingen guld paa tal,
 // tabulaere tal, 44 px trykflader, kurven i een neutral farve med slutpunktet
 // markeret (P2), ingen VERSALER og ingen "·"-kaeder.
-import { useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import Card from "../ui/Card.jsx";
@@ -19,6 +19,7 @@ import { AlertTriangleIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } f
 import RiderNameCell from "../rider/RiderNameCell.jsx";
 import RaceLink from "../RaceLink.jsx";
 import { formatDate, formatNumber } from "../../lib/intl.js";
+import { computeAvailableBalance } from "../../lib/availableBalance.js";
 import { renderBackendMessage } from "../../lib/backendMessage";
 import { endsInKey, type LockedSales } from "./lockedSalesModel.ts";
 import type { BalancePoint, DetailRow, FinanceTx, LastDay, Ledger, LedgerLine } from "./financeOverviewModel.ts";
@@ -105,6 +106,16 @@ function SubNote({ children }: { children: ReactNode }) {
   return <p className="pe-6 ps-3 py-1 text-[13px] leading-[18px] text-cz-2">{children}</p>;
 }
 
+/** Tal i en note formateres; `rate` er et beloeb i CZ$ (regnestykket for driften). */
+function noteParams(params: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!params) return params;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(params)) {
+    out[key] = typeof value === "number" ? (key === "rate" ? `${formatNumber(value)} CZ$` : formatNumber(value)) : value;
+  }
+  return out;
+}
+
 function translateDetail(t: T, row: DetailRow): { label: string; value: string | null; note: string | null } {
   const params: Record<string, unknown> = { ...(row.params ?? {}) };
   if (typeof params.classificationKey === "string") params.classification = t(params.classificationKey);
@@ -123,7 +134,7 @@ function translateDetail(t: T, row: DetailRow): { label: string; value: string |
   return {
     label: row.rawLabel ?? (row.label ? t(row.label, params) : ""),
     value,
-    note: row.note ? t(row.note.key, row.note.params) : null,
+    note: row.note ? t(row.note.key, noteParams(row.note.params)) : null,
   };
 }
 
@@ -218,7 +229,8 @@ export function FinanceBalanceCard({
       {reserved > 0 && (
         <p className="text-[13px] leading-[18px] text-cz-2 tabular-nums">
           {t("finance:balance.availableLocked", {
-            available: formatNumber(balance - reserved),
+            // Samme regel som menuen og Dashboard (lib/availableBalance.js): aldrig under 0.
+            available: formatNumber(computeAvailableBalance(balance, reserved)),
             locked: formatNumber(reserved),
           })}
         </p>
@@ -325,14 +337,60 @@ const TIER_TEXT: Record<string, string> = {
   red: "text-cz-danger",
 };
 
+/**
+ * Det vandrette rul i tabellen: et navngivet omraade, der kan naas med tastaturet,
+ * og en svag kant mod hoejre, saa laenge der er mere at se (kontrol 17/12, telefon).
+ */
+function ScrollRegion({ label, moreLabel, children }: { label: string; moreLabel: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const el = ref.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+  useEffect(() => {
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [check, children]);
+  return (
+    <div className="relative">
+      <div
+        ref={ref}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        onScroll={check}
+        className="overflow-x-auto rounded-cz focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cz-accent"
+        data-testid="finance-multiseason-scroll"
+      >
+        {children}
+      </div>
+      {/* Samme maerke som kittets tabel (DataTable): opak kortbaggrund og en hairline
+          mod venstre i overskriftsbaandet, ingen gradient og ingen skygge (TASTE §3). */}
+      {more && (
+        <div
+          className="pointer-events-none absolute end-0 top-0 flex h-6 items-center border-s border-cz-border bg-cz-card px-1.5 text-cz-3"
+          title={moreLabel}
+          data-testid="finance-multiseason-more"
+        >
+          <ChevronRightIcon size={14} aria-hidden="true" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** "Flere saesoner": samme fremskrivning som foer (2-5 saesoner), nu i udfoldningen. */
-function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber }: {
+function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading }: {
   t: T;
   nextNumber: number | null;
   horizon: number;
   onHorizon: (n: number) => void;
   rows: ForecastRow[];
   summary: { total_net?: number; ending_balance?: number } | null;
+  /** Mens prognosen hentes, staar det her (som foer), ikke en tom tabel. */
+  loading: boolean;
 }) {
   const selectId = useId();
   const cell = (value: number | null | undefined) =>
@@ -347,8 +405,11 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber }: {
           ))}
         </Select>
       </div>
-      {rows.length > 1 && (
-        <div className="overflow-x-auto">
+      {loading && (
+        <p className="py-1 text-cz-2" role="status" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
+      )}
+      {!loading && rows.length > 1 && (
+        <ScrollRegion label={t("finance:ledger.moreSeasons")} moreLabel={t("common:table.moreRight")}>
           <table data-sort-exempt="Multi-saeson fremskrivning i kronologisk orden (2-5 raekker)" className="w-full text-xs">
             <thead>
               <tr className="text-cz-2 text-start">
@@ -402,7 +463,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber }: {
               </tfoot>
             )}
           </table>
-        </div>
+        </ScrollRegion>
       )}
       <p className="pt-2 text-xs text-cz-2">{t("dashboard:forecast.multiSeason.estimateNote")}</p>
       {/* Fra den gamle prognose: antagelsen og vejen til forklaringen. */}
@@ -455,6 +516,8 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
 }
 
 export type LedgerSeason = "current" | "next";
+/** "switch": een saeson ad gangen med skifteren. "both": begge side om side fra 1024 px (som foer paa computer). */
+export type LedgerLayout = "switch" | "both";
 
 /**
  * "I alt": summen af linjerne, med spaend og vurdering for naeste saeson. Et tryk
@@ -516,46 +579,23 @@ function TotalFold({ t, label, total, range, tier, onOpen }: {
   );
 }
 
-export function FinanceLedgerCard({
-  current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack, nextSeasonNumber,
-}: {
-  current: Ledger | null;
-  next: Ledger | null;
-  horizon: number;
-  onHorizon: (n: number) => void;
-  forecastRows: ForecastRow[];
-  forecastSummary: { total_net?: number; ending_balance?: number } | null;
-  /** Kaldes, naar "Flere saesoner" foldes ud (henter 2 saesoner frem). */
-  onMoreSeasons?: () => void;
+/** Een saesons linjer og "I alt". */
+function LedgerColumn({ t, season, ledger, loading, onTrack, heading }: {
+  t: T;
+  season: LedgerSeason;
+  ledger: Ledger | null;
+  loading: boolean;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;
-  /** Naeste saesons nummer til antagelsen i "Flere saesoner". */
-  nextSeasonNumber?: number | null;
+  /** Overskrift over kolonnen, kun naar begge saesoner staar side om side. */
+  heading?: string;
 }) {
-  const { t: rawT } = useTranslation(["finance", "dashboard"]);
-  const t = rawT as unknown as T;
-  // Tegningen viser Naeste saeson valgt, naar siden aabner.
-  const [season, setSeason] = useState<LedgerSeason>("next");
-  const ledger = season === "current" ? current : next;
-  if (!current && !next) return null;
-  const totalLabel = season === "current" ? t("finance:ledger.totalToDate") : t("finance:ledger.total");
-  const missingReason = season === "current"
-    ? t("dashboard:forecast.missing.notTallied")
-    : t("dashboard:forecast.missing.notForecast");
+  const number = ledger?.seasonNumber ?? null;
+  const totalLabel = season === "current"
+    ? (number != null ? t("finance:ledger.totalToDateSeason", { number }) : t("finance:ledger.totalToDate"))
+    : (number != null ? t("finance:ledger.totalSeason", { number }) : t("finance:ledger.total"));
   return (
-    <Card className="px-[14px] pt-[14px] pb-1" data-testid="finance-ledger-card">
-      <Segmented
-        label={t("dashboard:forecast.columns.toggleAria")}
-        value={season}
-        onChange={(value: LedgerSeason) => {
-          setSeason(value);
-          onTrack?.("season_switch", { season: value });
-        }}
-        options={[
-          { value: "current", label: t("finance:ledger.thisSeason") },
-          { value: "next", label: t("finance:ledger.nextSeason") },
-        ]}
-        className="mb-[10px] flex w-full [&>button]:min-h-11 [&>button]:flex-1 [&>button]:text-sm"
-      />
+    <div className="min-w-0" data-testid={`finance-ledger-${season}`}>
+      {heading && <h3 className="pb-2 text-sm font-semibold text-cz-1">{heading}</h3>}
       {ledger ? (
         <>
           <LedgerLines t={t} lines={ledger.lines} onOpen={(id) => onTrack?.("line_open", { line: id, season })} />
@@ -569,21 +609,99 @@ export function FinanceLedgerCard({
               onOpen={() => onTrack?.("line_open", { line: "total", season })}
             />
           )}
-          {season === "next" && (
-            <FoldRow
-              label={t("finance:ledger.moreSeasons")}
-              onOpen={() => {
-                onMoreSeasons?.();
-                onTrack?.("more_seasons");
-              }}
-            >
-              <MultiSeason t={t} horizon={horizon} onHorizon={onHorizon} rows={forecastRows} summary={forecastSummary} nextNumber={nextSeasonNumber ?? null} />
-            </FoldRow>
-          )}
         </>
+      ) : season === "next" && loading ? (
+        <p className="border-t border-cz-border py-3 text-sm text-cz-2" role="status">{t("dashboard:forecast.loading")}</p>
       ) : (
-        <p className="border-t border-cz-border py-3 text-sm text-cz-2">{missingReason}</p>
+        <p className="border-t border-cz-border py-3 text-sm text-cz-2">
+          {season === "current" ? t("dashboard:forecast.missing.notTallied") : t("dashboard:forecast.missing.notForecast")}
+        </p>
       )}
+    </div>
+  );
+}
+
+export function FinanceLedgerCard({
+  current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack, nextSeasonNumber,
+  forecastLoading = false, layout = "switch", initialSeason = "next",
+}: {
+  current: Ledger | null;
+  next: Ledger | null;
+  horizon: number;
+  onHorizon: (n: number) => void;
+  forecastRows: ForecastRow[];
+  forecastSummary: { total_net?: number; ending_balance?: number } | null;
+  /** Kaldes, naar "Flere saesoner" foldes ud (henter 2 saesoner frem). */
+  onMoreSeasons?: () => void;
+  onTrack?: (event: string, props?: Record<string, unknown>) => void;
+  /** Naeste saesons nummer til antagelsen i "Flere saesoner". */
+  nextSeasonNumber?: number | null;
+  /** Prognosen hentes (ogsaa ved et nyt antal saesoner). */
+  forecastLoading?: boolean;
+  layout?: LedgerLayout;
+  /** Hvilken saeson skifteren viser, naar siden aabner (ejeren vaelger, 17/12). */
+  initialSeason?: LedgerSeason;
+}) {
+  const { t: rawT } = useTranslation(["finance", "dashboard", "common"]);
+  const t = rawT as unknown as T;
+  const [season, setSeason] = useState<LedgerSeason>(initialSeason);
+  if (!current && !next) return null;
+  const both = layout === "both";
+  const columns: Array<{ key: LedgerSeason; ledger: Ledger | null; heading: string }> = [
+    { key: "current", ledger: current, heading: t("finance:ledger.thisSeason") },
+    { key: "next", ledger: next, heading: t("finance:ledger.nextSeason") },
+  ];
+  return (
+    <Card className="px-[14px] pt-[14px] pb-1" data-testid="finance-ledger-card" data-layout={layout}>
+      <Segmented
+        label={t("dashboard:forecast.columns.toggleAria")}
+        value={season}
+        onChange={(value: LedgerSeason) => {
+          setSeason(value);
+          onTrack?.("season_switch", { season: value });
+        }}
+        options={[
+          { value: "current", label: t("finance:ledger.thisSeason") },
+          { value: "next", label: t("finance:ledger.nextSeason") },
+        ]}
+        className={`mb-[10px] flex w-full [&>button]:min-h-11 [&>button]:flex-1 [&>button]:text-sm ${both ? "lg:hidden" : ""}`}
+      />
+      <div className={both ? "lg:grid lg:grid-cols-2 lg:gap-x-6" : undefined}>
+        {columns.map((col) => {
+          const shown = col.key === season;
+          if (!both && !shown) return null;
+          return (
+            <div key={col.key} className={both && !shown ? "hidden lg:block" : undefined}>
+              <LedgerColumn
+                t={t}
+                season={col.key}
+                ledger={col.ledger}
+                loading={forecastLoading}
+                onTrack={onTrack}
+                heading={both ? col.heading : undefined}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {/* Et tryk fra begge saesoner (kontrol 17/12): fremskrivningen staar under kortets linjer. */}
+      <FoldRow
+        label={t("finance:ledger.moreSeasons")}
+        onOpen={() => {
+          onMoreSeasons?.();
+          onTrack?.("more_seasons");
+        }}
+      >
+        <MultiSeason
+          t={t}
+          horizon={horizon}
+          onHorizon={onHorizon}
+          rows={forecastRows}
+          summary={forecastSummary}
+          nextNumber={nextSeasonNumber ?? null}
+          loading={forecastLoading}
+        />
+      </FoldRow>
     </Card>
   );
 }

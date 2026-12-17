@@ -65,6 +65,7 @@
   "debt": {
     "label": "Deuda total",
     "ceiling": "Tope: {value} CZ$",
+    "headroom": "Margen bajo el tope: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ de intereses acumulados",
     "unavailable": "No se pudieron cargar tus préstamos"
   },
@@ -120,6 +121,7 @@
       "totalLabel": "Devolución total",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Préstamo máximo ahora mismo: {value} CZ$",
+      "maxForType": "Máximo con este tipo de préstamo: {value} CZ$",
       "maxBorrowableDetail": "La comisión de {fee} CZ$ se suma a tu deuda, que llega a {total} CZ$ del tope de {ceiling} CZ$.",
       "useMax": "Usar el máximo",
       "maxZero": "No hay margen para un préstamo nuevo. Tu deuda está en el tope de la división, de {ceiling} CZ$.",
@@ -336,6 +338,9 @@
     "totalToDate": "Total hasta hoy",
     "range": "Entre {low} y {high}",
     "moreSeasons": "Más temporadas",
-    "notCounted": "Los fichajes, los préstamos y los pagos únicos no están incluidos. Todo el flujo de dinero está en Historial."
+    "notCounted": "Los fichajes, los préstamos y los pagos únicos no están incluidos. Todo el flujo de dinero está en Historial.",
+    "contractSalary": "Salarios por contrato de la plantilla actual en una temporada completa",
+    "totalToDateSeason": "Total hasta hoy, temporada {number}",
+    "totalSeason": "Total, temporada {number}"
   }
 }

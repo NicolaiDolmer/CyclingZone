@@ -69,24 +69,32 @@ export interface LastDay {
 }
 
 /**
- * "Seneste doegn": dagens saldo minus saldoen efter den seneste postering, der er
- * aeldre end 24 timer. null, naar der ikke er sket noget i doegnet, naar ingen
- * postering er aeldre end 24 timer, eller naar den mangler sin saldo (A1).
+ * "Seneste doegn": regnes kun af posteringerne selv, aldrig af holdets saldo, der
+ * er hentet paa et andet tidspunkt (kontrol 17/12: en aeldre saldo og en nyere
+ * postering paa +50 gav 0). Saldoen efter den seneste postering foer doegnet plus
+ * doegnets posteringer skal give saldoen efter doegnets sidste postering. Gaar
+ * kaeden ikke op, eller mangler et tal, vises linjen ikke (null).
  */
 export function lastDayChange(
   txs: FinanceTx[] | null | undefined,
-  currentBalance: number | null | undefined,
   nowMs: number,
 ): LastDay | null {
-  if (!isNum(currentBalance)) return null;
   const cutoff = nowMs - DAY_MS;
   const ordered = chronological(txs);
   const older = ordered.filter((tx) => timeOf(tx) <= cutoff);
   const recent = ordered.filter((tx) => timeOf(tx) > cutoff);
   if (recent.length === 0 || older.length === 0) return null;
-  const baseline = older[older.length - 1];
-  if (!isNum(baseline.after_balance)) return null;
-  return { delta: currentBalance - baseline.after_balance, postings: recent.reverse() };
+  const before = older[older.length - 1].after_balance;
+  const after = recent[recent.length - 1].after_balance;
+  if (!isNum(before) || !isNum(after)) return null;
+  let sum = 0;
+  for (const tx of recent) {
+    const amount = Number(tx.amount);
+    if (!Number.isFinite(amount)) return null;
+    sum += amount;
+  }
+  if (Math.round(before + sum) !== Math.round(after)) return null;
+  return { delta: after - before, postings: recent.reverse() };
 }
 
 // ── Regnskabskortet ─────────────────────────────────────────────────────────
@@ -120,6 +128,8 @@ export interface LedgerLine {
 }
 
 export interface Ledger {
+  /** Saesonens nummer, saa begge saesoner staar med nummer (som foer). null = ukendt. */
+  seasonNumber: number | null;
   lines: LedgerLine[];
   total: number | null;
   range: { low: number; high: number } | null;
@@ -207,39 +217,67 @@ function riderRows(raceKey: string, breakdown: PrizeBreakdown | null | undefined
   return rows.sort((a, b) => b.sortAmount - a.sortAmount).map(({ sortAmount: _drop, ...row }) => row);
 }
 
+/** De to aarsagskoder, saesonens praemielinje (s2.prize) taeller (seasonSwitchPreview.js). */
+export const PRIZE_LINE_REASON_CODES = ["race_prize_payout", "season_end_division_bonus"] as const;
+
 /**
- * Loebspraemierne pr. loeb (stoerst foerst), med rytterne under hvert loeb.
- * Kun posteringer med et loeb: bonusser uden loeb (fx bestyrelsens) hoerer ikke
- * til praemielinjen. Er `lineTotal` givet, og loebene ikke giver hele linjen,
- * faar resten (divisionsbonussen ved saesonslut, #4025) sin egen raekke.
+ * Praemielinjens udfoldning for denne saeson, bygget af saesonens egne posteringer
+ * med PRAECIS de aarsagskoder, linjen taeller (kontrol 17/12): loebspraemierne pr.
+ * loeb (stoerst foerst) med rytterne under, og divisionsbonussen ved saesonslut som
+ * egen raekke. Navne og rytteropdeling hentes fra finance-report (`prizeRows`), een
+ * gang pr. loeb. Giver posteringerne ikke linjens tal (fx ikke hentet endnu), vises
+ * ingen udfoldning; der regnes aldrig en rest ud.
  */
-export function prizeDetails(rows: PrizeRow[] | null | undefined, lineTotal?: number | null): DetailRow[] {
-  const byRace = new Map<string, { name: string | null; amount: number; breakdowns: PrizeBreakdown[] }>();
-  for (const row of Array.isArray(rows) ? rows : []) {
+export function prizeDetails(
+  seasonTxs: FinanceTx[] | null | undefined,
+  prizeRows: PrizeRow[] | null | undefined,
+  lineTotal: number,
+): DetailRow[] {
+  const codes = new Set<string>(PRIZE_LINE_REASON_CODES);
+  const txs = (Array.isArray(seasonTxs) ? seasonTxs : []).filter((tx) => codes.has(String(tx.reason_code ?? "")));
+  const sum = txs.reduce((acc, tx) => acc + num(tx.amount), 0);
+  if (txs.length === 0 || Math.round(sum) !== Math.round(lineTotal)) return [];
+
+  const info = new Map<string, { name: string | null; breakdown: PrizeBreakdown | null }>();
+  for (const row of Array.isArray(prizeRows) ? prizeRows : []) {
     if (!row.race_id) continue;
-    const key = row.race_id;
-    const entry = byRace.get(key) ?? { name: row.race_name ?? row.description ?? null, amount: 0, breakdowns: [] };
-    entry.amount += num(row.amount);
-    if (row.prize_breakdown) entry.breakdowns.push(row.prize_breakdown);
-    byRace.set(key, entry);
+    const known = info.get(row.race_id);
+    info.set(row.race_id, {
+      name: known?.name ?? row.race_name ?? null,
+      breakdown: known?.breakdown ?? row.prize_breakdown ?? null,
+    });
   }
-  const raceSum = [...byRace.values()].reduce((sum, race) => sum + race.amount, 0);
-  const rest = isNum(lineTotal) ? lineTotal - raceSum : 0;
-  const races = [...byRace.entries()]
-    .sort((a, b) => b[1].amount - a[1].amount)
-    .flatMap(([key, race]) => [
-      {
-        key,
-        label: race.name ? "" : "finance:prizeList.fallbackName",
-        ...(race.name ? { rawLabel: race.name } : {}),
-        amount: race.amount,
-        level: "race" as const,
-      },
-      ...race.breakdowns.flatMap((b, i) => riderRows(`${key}-${i}`, b)),
-    ]);
-  return rest !== 0
-    ? [...races, { key: "divisionBonus", label: "finance:report.reasonCode.season_end_division_bonus", amount: rest, level: "race" as const }]
-    : races;
+
+  const byRace = new Map<string, number>();
+  let divisionBonus = 0;
+  for (const tx of txs) {
+    if (tx.reason_code === "season_end_division_bonus") {
+      divisionBonus += num(tx.amount);
+    } else {
+      const key = tx.race_id ?? "";
+      byRace.set(key, (byRace.get(key) ?? 0) + num(tx.amount));
+    }
+  }
+  const rows: DetailRow[] = [...byRace.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .flatMap(([raceId, amount]) => {
+      const race = raceId ? info.get(raceId) : undefined;
+      const key = raceId || "no-race";
+      return [
+        {
+          key,
+          label: race?.name ? "" : "finance:prizeList.fallbackName",
+          ...(race?.name ? { rawLabel: race.name } : {}),
+          amount,
+          level: "race" as const,
+        },
+        ...riderRows(key, race?.breakdown),
+      ];
+    });
+  if (divisionBonus !== 0) {
+    rows.push({ key: "divisionBonus", label: "finance:report.reasonCode.season_end_division_bonus", amount: divisionBonus, level: "race" });
+  }
+  return rows;
 }
 
 export interface SeasonSwitch {
@@ -248,8 +286,26 @@ export interface SeasonSwitch {
   settlement?: { ending_balance?: number | null; transition_at?: string | null; complete?: boolean | null } | null;
 }
 
+/** Prognosens felter om driften (inputs), som begge saesoner bruger til navn og regnestykke. */
+export interface UpkeepInputs {
+  upkeep_model?: string | null;
+  upkeep_per_race_day?: number | null;
+  upkeep_race_days?: number | null;
+  no_upkeep?: boolean | null;
+}
+
+/** "Rejse og personale" naar driften traekkes pr. loebsdag, ellers "Driftsudgift for divisionen" (som foer). */
+function upkeepLabel(inputs: UpkeepInputs | null | undefined): string {
+  return inputs?.upkeep_model === "per_race_day" ? "dashboard:forecast.row.travelStaff" : "dashboard:forecast.row.upkeep";
+}
+
 /** Denne saeson: hvad der er krediteret og trukket indtil nu. */
-export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, prizeRows: PrizeRow[] | null | undefined): Ledger | null {
+export function thisSeasonLedger(
+  seasonSwitch: SeasonSwitch | null | undefined,
+  prizeRows: PrizeRow[] | null | undefined,
+  seasonTxs?: FinanceTx[] | null,
+  upkeepInputs?: UpkeepInputs | null,
+): Ledger | null {
   const s2 = seasonSwitch?.s2;
   if (!s2) return null;
   const sponsorStart = num(s2.sponsor_season_start);
@@ -275,16 +331,25 @@ export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, 
 
   const lines: LedgerLine[] = [
     { id: "sponsor", label: "finance:ledger.sponsor.label", amount: sponsorStart + inSeason, details: sponsorDetails },
-    { id: "prize", label: "finance:ledger.prize.label", amount: num(s2.prize), details: prizeDetails(prizeRows, num(s2.prize)) },
+    { id: "prize", label: "finance:ledger.prize.label", amount: num(s2.prize), details: prizeDetails(seasonTxs, prizeRows, num(s2.prize)) },
     // #4025: den bogfoerte rytterloen (salary_booked), aldrig kontrakternes
     // loen (s2.salary). null = intet bogfoert: ingen tal, men teksten, der siger det.
-    isNum(s2.salary_booked)
-      ? { id: "riderSalary", label: "finance:ledger.riderSalary", amount: s2.salary_booked as number, details: [] }
-      : { id: "riderSalary", label: "finance:ledger.riderSalary", amount: null, valueText: "dashboard:forecast.chip.noWagesBooked", details: [] },
+    // Kontrakternes loen for den nuvaerende trup stod foer paa siden; den staar i
+    // udfoldningen under sit eget navn, saa den aldrig ligner det bogfoerte.
+    {
+      id: "riderSalary",
+      label: "finance:ledger.riderSalary",
+      ...(isNum(s2.salary_booked)
+        ? { amount: s2.salary_booked as number }
+        : { amount: null, valueText: "dashboard:forecast.chip.noWagesBooked" }),
+      details: isNum(s2.salary) && s2.salary !== 0
+        ? [{ key: "contracts", label: "finance:ledger.contractSalary", amount: s2.salary as number }]
+        : [],
+    },
     { id: "staffSalary", label: "finance:ledger.staffSalary", amount: num(s2.staff_salary), details: [] },
   ];
   const running = runningLine([
-    { label: "dashboard:forecast.row.upkeep", amount: num(s2.upkeep) },
+    { label: upkeepLabel(upkeepInputs), amount: num(s2.upkeep) },
     { label: "dashboard:forecast.row.facilityUpkeep", amount: num(s2.facility_upkeep) },
     { label: "dashboard:forecast.row.academyDrift", amount: num(s2.academy_drift) },
   ]);
@@ -299,7 +364,8 @@ export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, 
   // season-switch-preview: net_to_date); mangler det, staar linjen ikke.
   const totalField = isNum(s2.total_to_date) ? s2.total_to_date : s2.net_to_date;
   const total = isNum(totalField) ? (totalField as number) : null;
-  return { lines, total, range: null, tier: null };
+  const current = seasonSwitch?.season?.current_number;
+  return { seasonNumber: isNum(current) ? current : null, lines, total, range: null, tier: null };
 }
 
 export interface Forecast {
@@ -326,7 +392,7 @@ export interface Forecast {
     sponsor_stage_pool?: number | null;
     salary_basis?: string | null;
     prize_basis?: string | null;
-  } | null;
+  } & UpkeepInputs | null;
 }
 
 /** Naeste saeson: prognosen fra /api/me/finance-forecast (foerste saeson). */
@@ -423,12 +489,25 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
     },
     { id: "staffSalary", label: "finance:ledger.staffSalary", amount: num(forecast.projected_staff_salary), details: [] },
   ];
+  const upkeepInputs = forecast.inputs ?? null;
   const running = runningLine([
-    { label: "dashboard:forecast.row.upkeep", amount: num(forecast.projected_upkeep) },
+    { label: upkeepLabel(upkeepInputs), amount: num(forecast.projected_upkeep) },
     { label: "dashboard:forecast.row.facilityUpkeep", amount: num(forecast.projected_facility_upkeep) },
     { label: "dashboard:forecast.row.academyDrift", amount: num(forecast.projected_academy_drift) },
   ]);
-  if (running) lines.push(running);
+  if (running) {
+    // Som foer: regnestykket bag driften (sats gange loebsdage), eller at divisionen bestemmer den.
+    const upkeepRow = running.details.find((row) => row.label === upkeepLabel(upkeepInputs));
+    if (upkeepRow) {
+      upkeepRow.note = upkeepInputs?.upkeep_model === "per_race_day"
+        ? {
+            key: "dashboard:forecast.upkeepDetail.perRaceDay",
+            params: { rate: num(upkeepInputs.upkeep_per_race_day), days: num(upkeepInputs.upkeep_race_days) },
+          }
+        : { key: "dashboard:forecast.upkeepDetail.byDivision" };
+    }
+    lines.push(running);
+  }
   // Prognosens divisions-tillaeg indgaar i projected_net; uden linjen gaar tallene ikke op.
   const divisionAdjustment = num(forecast.projected_division_adjustment);
   if (divisionAdjustment !== 0) {
@@ -439,6 +518,7 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
     ? forecast.risk_tier
     : null;
   return {
+    seasonNumber: isNum(nextNumber) ? nextNumber : null,
     lines,
     total: forecast.projected_net as number,
     range: isNum(forecast.confidence_low) && isNum(forecast.confidence_high)

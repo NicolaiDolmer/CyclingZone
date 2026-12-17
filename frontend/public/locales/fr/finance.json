@@ -65,6 +65,7 @@
   "debt": {
     "label": "Dette totale",
     "ceiling": "Plafond : {value} CZ$",
+    "headroom": "Marge sous le plafond : {value} CZ$",
     "accruedInterest": "Dont {value} CZ$ d'intérêts courus",
     "unavailable": "Impossible de charger tes emprunts"
   },
@@ -120,6 +121,7 @@
       "totalLabel": "Remboursement total",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Emprunt max. actuel : {value} CZ$",
+      "maxForType": "Maximum avec ce type d'emprunt : {value} CZ$",
       "maxBorrowableDetail": "Les frais de {fee} CZ$ s'ajoutent à ta dette, qui atteint donc {total} CZ$ sur un plafond de {ceiling} CZ$.",
       "useMax": "Utiliser le max.",
       "maxZero": "Pas de place pour un nouvel emprunt. Ta dette est au plafond de la division, soit {ceiling} CZ$.",
@@ -336,6 +338,9 @@
     "totalToDate": "Total à ce jour",
     "range": "Entre {low} et {high}",
     "moreSeasons": "Plus de saisons",
-    "notCounted": "Les transferts, les emprunts et les paiements ponctuels ne sont pas inclus. Tout le flux d'argent est dans Historique."
+    "notCounted": "Les transferts, les emprunts et les paiements ponctuels ne sont pas inclus. Tout le flux d'argent est dans Historique.",
+    "contractSalary": "Salaires sous contrat de l'effectif actuel pour une saison complète",
+    "totalToDateSeason": "Total à ce jour, saison {number}",
+    "totalSeason": "Total, saison {number}"
   }
 }

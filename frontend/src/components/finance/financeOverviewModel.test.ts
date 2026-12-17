@@ -25,18 +25,24 @@ test("kurven: under to punkter tegnes ingen kurve, og intet uden saldo", () => {
   assert.deepEqual(balanceSeries([tx("a", 5, 1, 500)], 500, NOW), [], "eet punkt, som allerede er dagens saldo");
 });
 
-test("seneste doegn: dagens saldo minus saldoen foer doegnet, med doegnets posteringer nyeste foerst", () => {
-  const day = lastDayChange([tx("old", 30, 10, 416000), tx("p1", 20, 62000, 478000), tx("p2", 2, 22000, 500000)], 500000, NOW);
+test("seneste doegn: regnes af posteringerne, saldoen foer doegnet plus doegnets posteringer", () => {
+  const day = lastDayChange([tx("old", 30, 10, 416000), tx("p1", 20, 62000, 478000), tx("p2", 2, 22000, 500000)], NOW);
   assert.ok(day);
   assert.equal(day.delta, 84000);
   assert.deepEqual(day.postings.map((p) => p.id), ["p2", "p1"]);
 });
 
-test("seneste doegn: ingen linje uden postering aeldre end 24 timer, uden dens saldo eller uden nye posteringer", () => {
-  assert.equal(lastDayChange([tx("p1", 2, 5, 500)], 500, NOW), null, "intet foer doegnet");
-  assert.equal(lastDayChange([tx("old", 30, 5, null), tx("p1", 2, 5, 500)], 500, NOW), null, "saldoen mangler");
-  assert.equal(lastDayChange([tx("old", 30, 5, 500)], 500, NOW), null, "intet sket i doegnet");
-  assert.equal(lastDayChange([tx("old", 30, 5, 500), tx("p1", 2, 5, 505)], null, NOW), null, "ingen saldo i dag");
+test("seneste doegn: en postering paa +50 giver +50, aldrig 0 fra en aeldre saldo (kontrol 17/12)", () => {
+  const day = lastDayChange([tx("old", 30, 10, 1000), tx("p1", 2, 50, 1050)], NOW);
+  assert.equal(day?.delta, 50);
+});
+
+test("seneste doegn: ingen linje, naar tallet ikke kan regnes sikkert", () => {
+  assert.equal(lastDayChange([tx("p1", 2, 5, 500)], NOW), null, "intet foer doegnet");
+  assert.equal(lastDayChange([tx("old", 30, 5, null), tx("p1", 2, 5, 500)], NOW), null, "saldoen foer mangler");
+  assert.equal(lastDayChange([tx("old", 30, 5, 495), tx("p1", 2, 5, null)], NOW), null, "saldoen efter mangler");
+  assert.equal(lastDayChange([tx("old", 30, 5, 500)], NOW), null, "intet sket i doegnet");
+  assert.equal(lastDayChange([tx("old", 30, 5, 1000), tx("p1", 3, 50, 1050), tx("p2", 2, 20, 1100)], NOW), null, "kaeden gaar ikke op: en postering mangler");
 });
 
 test("efter saesonskiftet: kun med gyldig dato, tal og complete === true", () => {
@@ -84,17 +90,25 @@ test("drift: en linje kun, naar summen ikke er 0", () => {
   assert.equal(thisSeasonLedger({ s2: { ...s2, upkeep: 0, facility_upkeep: 0 } }, [])?.lines.some((l) => l.id === "running"), false);
 });
 
-test("praemier: pr. loeb (stoerst foerst) med rytterne under", () => {
-  const rows = prizeDetails([
-    { id: "1", race_id: "r2", race_name: "Demo Classic", amount: 33000 },
-    {
-      id: "2", race_id: "r1", race_name: "Giro Demo", amount: 62000,
-      prize_breakdown: {
-        stages: [{ stage_number: 4, amount: 38000, riders: [{ rider_id: "a", rider_name: "Jens", rank: 1, amount: 38000 }] }],
-        classifications: [{ classification: "gc", amount: 24000, riders: [{ rider_id: "b", rider_name: "Bo", rank: 3, amount: 24000 }] }],
-      },
-    },
-  ]);
+const ptx = (id: string, amount: number, reason: string, race: string | null): FinanceTx => ({
+  id, amount, reason_code: reason, race_id: race, created_at: new Date(NOW - H).toISOString(),
+});
+
+test("praemier: pr. loeb (stoerst foerst) med rytterne under, een opdeling pr. loeb", () => {
+  const breakdown = {
+    stages: [{ stage_number: 4, amount: 38000, riders: [{ rider_id: "a", rider_name: "Jens", rank: 1, amount: 38000 }] }],
+    classifications: [{ classification: "gc", amount: 24000, riders: [{ rider_id: "b", rider_name: "Bo", rank: 3, amount: 24000 }] }],
+  };
+  const rows = prizeDetails(
+    [ptx("t1", 33000, "race_prize_payout", "r2"), ptx("t2", 38000, "race_prize_payout", "r1"), ptx("t3", 24000, "race_prize_payout", "r1")],
+    [
+      { id: "1", race_id: "r2", race_name: "Demo Classic", amount: 33000 },
+      // To posteringer fra samme loeb har samme opdeling; den maa kun staa een gang.
+      { id: "2", race_id: "r1", race_name: "Giro Demo", amount: 38000, prize_breakdown: breakdown },
+      { id: "3", race_id: "r1", race_name: "Giro Demo", amount: 24000, prize_breakdown: breakdown },
+    ],
+    95000,
+  );
   assert.deepEqual(rows.map((r) => [r.rawLabel ?? r.label, r.amount, r.level]), [
     ["Giro Demo", 62000, "race"],
     ["finance:ledger.prize.stageWin", 38000, "rider"],
@@ -103,16 +117,51 @@ test("praemier: pr. loeb (stoerst foerst) med rytterne under", () => {
   ]);
 });
 
-test("praemier: kun loebspraemier i folden; bonussen faar sin egen raekke, saa folden giver linjen", () => {
-  const rows = prizeDetails([
-    { id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000 },
-    { id: "2", race_id: null, description: "Bestyrelsesbonus", amount: 50000 },
-  ], 92000);
+test("praemier: samme to aarsagskoder som linjen; bestyrelsens bonus og aeldre poster uden kode er ikke med", () => {
+  const rows = prizeDetails(
+    [
+      ptx("t1", 62000, "race_prize_payout", "r1"),
+      ptx("t2", 30000, "season_end_division_bonus", null),
+      ptx("t3", 50000, "board_bonus_accepted", null),
+      ptx("t4", 9000, "", "r9"),
+    ],
+    [{ id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000 }, { id: "9", race_id: "r9", race_name: "Gammelt loeb", amount: 9000 }],
+    92000,
+  );
   assert.deepEqual(rows.map((r) => [r.rawLabel ?? r.label, r.amount]), [
     ["Giro Demo", 62000],
     ["finance:report.reasonCode.season_end_division_bonus", 30000],
   ]);
-  assert.equal(prizeDetails([{ id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000 }], 62000).length, 1);
+  assert.equal(rows.reduce((sum, r) => sum + (r.level === "race" ? r.amount ?? 0 : 0), 0), 92000, "folden giver linjen");
+});
+
+test("praemier: giver posteringerne ikke linjens tal, vises ingen fold (aldrig en opdigtet rest)", () => {
+  assert.deepEqual(prizeDetails([ptx("t1", 62000, "race_prize_payout", "r1")], [], 92000), []);
+  assert.deepEqual(prizeDetails([], [{ id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000 }], 62000), [], "posteringerne er ikke hentet");
+});
+
+test("denne saeson: kontraktloennen for truppen staar i loenfolden under sit eget navn", () => {
+  const s2 = { sponsor_season_start: 1, prize: 0, salary: -210000, salary_booked: -180000, staff_salary: 0 };
+  const line = thisSeasonLedger({ s2 }, [])?.lines.find((l) => l.id === "riderSalary");
+  assert.equal(line?.amount, -180000, "linjen er det bogfoerte");
+  assert.deepEqual(line?.details.map((d) => [d.label, d.amount]), [["finance:ledger.contractSalary", -210000]]);
+});
+
+test("begge saesoner staar med nummer", () => {
+  const s2 = { sponsor_season_start: 1, prize: 0, salary_booked: 0, staff_salary: 0 };
+  assert.equal(thisSeasonLedger({ s2, season: { current_number: 12, next_number: 13 } }, [])?.seasonNumber, 12);
+  assert.equal(thisSeasonLedger({ s2 }, [])?.seasonNumber, null);
+  assert.equal(nextSeasonLedger({ projected_net: 1 }, 13)?.seasonNumber, 13);
+});
+
+test("drift pr. loebsdag: Rejse og personale med regnestykket (sats gange dage), ellers divisionen", () => {
+  const base = { projected_net: 1, projected_upkeep: -120000 };
+  const perDay = nextSeasonLedger({ ...base, inputs: { upkeep_model: "per_race_day", upkeep_per_race_day: 4000, upkeep_race_days: 30 } }, 13);
+  const row = perDay?.lines.find((l) => l.id === "running")?.details[0];
+  assert.equal(row?.label, "dashboard:forecast.row.travelStaff");
+  assert.deepEqual(row?.note, { key: "dashboard:forecast.upkeepDetail.perRaceDay", params: { rate: 4000, days: 30 } });
+  const byDivision = nextSeasonLedger({ ...base, inputs: { upkeep_model: "season_start" } }, 13);
+  assert.deepEqual(byDivision?.lines.find((l) => l.id === "running")?.details[0].note, { key: "dashboard:forecast.upkeepDetail.byDivision" });
 });
 
 test("naeste saeson: prognosens tal, spaend og vurdering; ingen aftale valgt staar ved sponsoren", () => {

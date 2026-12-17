@@ -65,6 +65,7 @@
   "debt": {
     "label": "Total debt",
     "ceiling": "Cap: {value} CZ$",
+    "headroom": "Room under cap: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ interest accrued",
     "unavailable": "Could not load your loans"
   },
@@ -120,6 +121,7 @@
       "totalLabel": "Total repayment",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Max loan right now: {value} CZ$",
+      "maxForType": "Max with this loan type: {value} CZ$",
       "maxBorrowableDetail": "The fee of {fee} CZ$ is added to your debt, so it reaches {total} CZ$ of the {ceiling} CZ$ cap.",
       "useMax": "Use max",
       "maxZero": "No room for a new loan. Your debt is at the division cap of {ceiling} CZ$.",
@@ -336,6 +338,9 @@
     "totalToDate": "Total so far",
     "range": "Between {low} and {high}",
     "moreSeasons": "More seasons",
-    "notCounted": "Transfers, loans and one-off payments are not included. The full cash flow is under History."
+    "notCounted": "Transfers, loans and one-off payments are not included. The full cash flow is under History.",
+    "contractSalary": "Current squad's contract wages for a full season",
+    "totalToDateSeason": "Total so far, season {number}",
+    "totalSeason": "Total, season {number}"
   }
 }

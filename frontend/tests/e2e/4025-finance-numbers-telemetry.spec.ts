@@ -19,6 +19,13 @@ async function captureEvents(page: Page): Promise<EventRow[]> {
   return events;
 }
 
+// Skifteren står kun, når siden viser én sæson ad gangen; viser den begge, er der intet at trykke på.
+async function showThisSeason(page: Page) {
+  await page.getByTestId("finance-ledger-card").waitFor();
+  const button = page.getByRole("group", { name: /sæson/i }).getByRole("button", { name: "Denne sæson", exact: true });
+  if (await button.isVisible()) await button.click();
+}
+
 const named = (events: EventRow[], name: string) => events.filter((e) => e.event_name === name).map((e) => e.event_data);
 
 test.beforeEach(async ({ page }) => {
@@ -38,11 +45,15 @@ test("finance shows the booked wages and the real max loan, and counts one visit
   await expect(page.getByText("Max lån lige nu: 873.786 CZ$")).toBeVisible();
   await expect(page.getByText(/Plads under loftet/)).toHaveCount(0);
   await expect(page.getByText(/Underskrevne kontrakter/)).toHaveCount(0);
+  // #9479: den bogførte løn står under Denne sæson; hvilken sæson siden åbner på, vælger ejeren.
+  await showThisSeason(page);
   await expect(page.getByText(/[-−]160\.000/).first()).toBeAttached();
 
   await page.getByRole("tab", { name: "Lån", exact: true }).click();
   await expect(page.getByText(/Max lån lige nu: 873\.786 CZ\$/)).toBeVisible();
   await page.getByRole("tab", { name: "Overblik", exact: true }).click();
+  // #9479: antal sæsoner står under Flere sæsoner (okon2).
+  await page.getByRole("button", { name: "Flere sæsoner", exact: true }).click();
   await page.getByRole("combobox").first().selectOption("3");
 
   await expect.poll(() => named(events, "finance_horizon_changed").length).toBe(1);
@@ -65,6 +76,7 @@ test("finance says so when no wages are booked", async ({ page }) => {
   });
   await login(page);
   await page.goto("/finance");
+  await showThisSeason(page);
   await expect(page.getByText("Ingen løn bogført i denne sæson")).toBeVisible();
 });
 

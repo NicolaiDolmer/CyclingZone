@@ -75,6 +75,13 @@ const FINANCE_TABS = ["overview", "loans", "sponsors", "history"];
 // (loading-tilstand før sæsonlisten er hentet).
 const ALL_SEASONS = "all";
 const TX_PAGE_SIZE = 30;
+// #9447: regnskabskortets form. "switch" = een saeson ad gangen med skifteren;
+// "both" = begge saesoner side om side fra 1024 px (som foer paa computer).
+// Startvalget for skifteren. Begge afgoeres af ejeren med billeder (primaer session 17/12).
+/** @type {"switch" | "both"} */
+const LEDGER_LAYOUT = /** @type {"switch" | "both"} */ ("switch");
+/** @type {"current" | "next"} */
+const LEDGER_START = /** @type {"current" | "next"} */ ("next");
 
 function useTimeAgo(t) {
   return (d) => {
@@ -450,6 +457,46 @@ export default function FinancePage() {
     fetchTxPage(txPage + 1, true);
   }
 
+  // #9447 (kontrol 17/12): præmierne i Historik følger sæsonvælgeren. En anden
+  // sæson end den aktive hentes fra finance-report for den sæson; resultatet gemmes
+  // med sin nøgle, så et gammelt svar aldrig vises under en ny sæson.
+  const [historyPrizes, setHistoryPrizes] = useState(/** @type {{ key: string, summary: any, error: boolean } | null} */ (null));
+  /** @type {any[]} */
+  const seasonList = seasons;
+  const activeSeasonId = seasonList.find((s) => s.status === "active")?.id ?? null;
+  const prizeSeasonKey = txCategory === "prizes" && teamId && historySeasonId && historySeasonId !== ALL_SEASONS
+    && historySeasonId !== activeSeasonId
+    ? historySeasonId
+    : null;
+  useEffect(() => {
+    if (!prizeSeasonKey || !teamId) return;
+    let cancelled = false;
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await apiFetch(`${API}/api/teams/${teamId}/finance-report?seasonId=${prizeSeasonKey}`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (cancelled) return;
+      /** @type {any} */
+      const report = res.data;
+      const prizes = res.ok ? report?.prizes : null;
+      setHistoryPrizes({
+        key: prizeSeasonKey,
+        error: !prizes,
+        summary: prizes
+          ? {
+              seasonNumber: seasonList.find((s) => s.id === prizeSeasonKey)?.number ?? null,
+              total: prizes.season_total || 0,
+              raceCount: prizes.race_count || 0,
+              allTimeTotal: prizes.all_time_total || 0,
+              rows: prizes.rows || [],
+            }
+          : null,
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [prizeSeasonKey, teamId, seasonList]);
+
   // #9447 (okon2): låste salg vises som én linje i balancekortet; hook FØR de
   // tidlige loading/error-returns nedenfor, så hook-rækkefølgen er den samme.
   const lockedSales = useLockedSales(/** @type {any} */ (team)?.balance);
@@ -596,6 +643,11 @@ export default function FinancePage() {
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
   const maxLoan = maxLoanNow(configs);
+  /** @type {any} */
+  const loanInfo = loanData;
+  const debtHeadroom = loanInfo?.debt_ceiling != null
+    ? Math.max(0, loanInfo.debt_ceiling - (loanInfo.total_debt || 0))
+    : null;
   const loanFeeNum = selectedConfig ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
   // #2815: risk-summary for det INDTASTEDE beløb — driver LoanConfirmModal
   // (isHighDebt). #6935: rente-prognosen er fjernet (kunne vise forkerte tal).
@@ -621,8 +673,8 @@ export default function FinancePage() {
   // som aldrig gætter et tal; mangler et felt, står linjen ikke.
   const balanceNow = team?.balance ?? 0;
   const balancePoints = balanceSeries(seasonTxs.rows, balanceNow, seasonTxs.at);
-  const lastDay = lastDayChange(seasonTxs.rows, balanceNow, seasonTxs.at);
-  const currentLedger = thisSeasonLedger(seasonSwitch, prizeSummary.rows);
+  const lastDay = lastDayChange(seasonTxs.rows, seasonTxs.at);
+  const currentLedger = thisSeasonLedger(seasonSwitch, prizeSummary.rows, seasonTxs.rows, forecast?.inputs ?? null);
   // Den nyeste løbspræmie (kun posteringer med et løb), som listen viste øverst før.
   /** @type {any[]} */
   const prizeRowsAny = prizeSummary.rows;
@@ -704,7 +756,7 @@ export default function FinancePage() {
           {/* #9447 (ejerens tegning okon2): hvad har jeg, hvad får jeg, hvad skylder jeg.
               Samme rækkefølge på computer; kort 1 og 2 står side om side. */}
           <div className="flex flex-col gap-[10px]">
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-[10px] md:grid-cols-2 md:items-start [&>*]:min-w-0">
+            <div className={`grid grid-cols-[minmax(0,1fr)] gap-[10px] md:grid-cols-2 md:items-start [&>*]:min-w-0 ${LEDGER_LAYOUT === "both" ? "lg:grid-cols-[minmax(0,1fr)]" : ""}`}>
               <FinanceBalanceCard
                 balance={balanceNow}
                 reserved={reservedBalance}
@@ -728,6 +780,9 @@ export default function FinancePage() {
                     forecastSummary={seasonsAhead > 1 ? forecast?.summary ?? null : null}
                     onMoreSeasons={() => { if (seasonsAhead < 2) loadHorizon(2); }}
                     onTrack={trackOverview}
+                    forecastLoading={forecastLoading}
+                    layout={LEDGER_LAYOUT}
+                    initialSeason={LEDGER_START}
                   />
                 </div>
               </I18nReadyGate>
@@ -748,6 +803,13 @@ export default function FinancePage() {
             {loanData?.debt_ceiling && (
               <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums mt-1">
                 {t("debt.ceiling", { value: formatNumber(loanData.debt_ceiling) })}
+              </p>
+            )}
+            {/* Som før: pladsen under loftet (loft minus gæld). Gebyret tæller med, så det
+                er ikke det samme som det, man kan låne; det står på linjen herunder. */}
+            {debtHeadroom != null && (
+              <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
+                {t("debt.headroom", { value: formatNumber(debtHeadroom) })}
               </p>
             )}
             {/* #4025: det, man kan låne lige nu (gebyret tæller med), ikke pladsen under loftet. */}
@@ -893,7 +955,9 @@ export default function FinancePage() {
                   maxPrincipal > 0 ? (
                     <div className="flex items-center justify-between gap-2 -mt-2 mb-4">
                       <p className="text-cz-3 text-xs leading-snug">
-                        {t("loans.take.maxBorrowable", { value: formatNumber(maxPrincipal) })}
+                        {/* Den valgte lånetypes max, under sit eget navn: "Max lån lige nu"
+                            øverst er det største på tværs af lånetyperne. */}
+                        {t("loans.take.maxForType", { value: formatNumber(maxPrincipal) })}
                         <br />
                         <span className="text-cz-2">
                           {t("loans.take.maxBorrowableDetail", {
@@ -1034,10 +1098,18 @@ export default function FinancePage() {
             </div>
           )}
 
-          {/* #9447 (okon2): løbspræmierne og præmierne for alle sæsoner står under filteret Præmier. */}
-          {txCategory === "prizes" && prizeSummary.rows.length > 0 && (
-            <FinancePrizeTable summary={prizeSummary} timeAgo={timeAgo} />
-          )}
+          {/* #9447 (okon2): løbspræmierne og præmierne for alle sæsoner står under filteret
+              Præmier. Kortet følger sæsonvælgeren ("Alle" og den aktive sæson: den aktive
+              sæsons præmier) og står også, når sæsonen ingen præmier har, så summen for
+              alle sæsoner aldrig forsvinder (kontrol 17/12). */}
+          {txCategory === "prizes" && (() => {
+            if (!prizeSeasonKey) return <FinancePrizeTable summary={prizeSummary} timeAgo={timeAgo} />;
+            if (historyPrizes?.key !== prizeSeasonKey) return null;
+            if (historyPrizes.error) {
+              return <p role="alert" className="mb-4 text-cz-danger text-xs">{t("history.txLoadError")}</p>;
+            }
+            return <FinancePrizeTable summary={historyPrizes.summary} timeAgo={timeAgo} />;
+          })()}
 
           {/* Transaktionshistorik — sæson- og kategori-filtreret, range-based
               "vis flere"-pagination (#2306). */}
