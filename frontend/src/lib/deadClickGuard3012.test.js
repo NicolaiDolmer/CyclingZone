@@ -95,7 +95,8 @@ test("Layout.signOut læser { error } fra supabase.auth.signOut()", () => {
   assert.match(fn, /reportActionFailure\("auth_sign_out"/);
   // #9504: spørgsmålet om ugemte ændringer kommer før alt, der afslutter sessionen.
   assert.match(fn, /^async function signOut\(\) \{\s*if \(!confirmLeave\(\)\) return;/);
-  assert.match(fn, /auth\.signOut\(\)\.catch\(\(err\) => \{ forgetLeave\(\); throw err; \}\)/);
+  // Uden svar beholder auth-js sessionen: enheden logges ud lokalt, og står sessionen endnu, glemmes ja'et.
+  assert.match(fn, /if \(error\) \{[\s\S]*signOut\(\{ scope: "local" \}\)[\s\S]*if \(data\.session\) return forgetLeave\(\);\s*\}\s*navigate\("\/login"\)/);
 });
 
 // ── Klasse B: hvert ramte kontrol-element forklarer hvorfor det er blokeret ──

@@ -56,6 +56,32 @@ export function leaveConfirmKey(
   return null;
 }
 
+/** Det, adressen afgoer paa planlaegningssiden: fladen, dags-tavlens dag og omfang, og loebet i Uge. */
+export interface PlanningPlace {
+  surface: EmbeddedSurface;
+  day: number | null;
+  scope: string;
+  raceId: string | null;
+}
+
+/**
+ * Et nyt trin paa selve siden (et link, eller browserens tilbage og frem): hvilket spoergsmaal skal spilleren
+ * svare paa foerst? Kun naar en kladde gaar tabt, eller spilleren gaar fra Uge til dags-tavlen med noget ugemt.
+ * Tilbage fra dags-tavlen til samme loeb spoerger ikke om loebet: det staar stadig i Uge (#9504).
+ */
+export function moveConfirmKey(
+  from: PlanningPlace,
+  to: PlanningPlace,
+  dirty: { season: boolean; board: boolean; race: boolean; draft: boolean },
+): "matrix.leaveUnsaved" | "racehub.leaveUnsaved" | null {
+  const key = leaveConfirmKey(from.surface, to.surface, dirty);
+  if (key) return key;
+  const otherBoard = from.surface === "distribute" && to.surface === "distribute" && (from.day !== to.day || from.scope !== to.scope);
+  const toBoard = from.surface === null && to.surface === "distribute";
+  const lost = (otherBoard && dirty.board) || (toBoard && (dirty.race || dirty.draft)) || (from.raceId !== to.raceId && dirty.race);
+  return lost ? "racehub.leaveUnsaved" : null;
+}
+
 /** Adressen for en visning: ?mode= (Uge er standard) uden dags-tavlens og den gamle saesonvisnings parametre. */
 export function paramsForMode(prev: URLSearchParams, next: PlanningMode): URLSearchParams {
   const p = new URLSearchParams(prev);

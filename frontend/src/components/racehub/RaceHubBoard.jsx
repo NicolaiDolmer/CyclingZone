@@ -5,7 +5,7 @@
 //
 // #1823: alle mutationer tjekker res.ok, viser en mappet fejlbesked (toast), og
 // re-henter board'et bagefter (server-sandhed = optimistisk rollback ved fejl).
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback } from "react";
 import { useSearchParams, Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../../lib/supabase"; // #4348: kanonisk kopi
@@ -190,7 +190,8 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [boardDirty]);
-  useEffect(() => { onDirtyChange?.(boardDirty); }, [boardDirty, onDirtyChange]);
+  // Layout-effekt: siden kender kladden i samme opdatering, saa et hurtigt tilbage ogsaa spoerger (#9504).
+  useLayoutEffect(() => { onDirtyChange?.(boardDirty); }, [boardDirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   // In-app dag/scope-skift rydder kladderne (effekten ovenfor) → bekræft FØRST hvis ugemt,

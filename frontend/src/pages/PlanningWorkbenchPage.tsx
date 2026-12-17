@@ -19,7 +19,7 @@
 // #8811 (Codex P1): Saeson-matrixen og dags-tavlen melder deres ugemte kladde op hertil. Et skift af
 // visning, "Tilbage til ugen" og et loeb aabnet fra Saeson spoerger foerst, ellers forsvandt kladden tavst.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
@@ -43,6 +43,7 @@ import {
   embeddedSurface,
   isPlanningView,
   leaveConfirmKey,
+  moveConfirmKey,
   paramsForMode,
   planningModeFrom,
   PLANNING_MODES,
@@ -675,12 +676,27 @@ function Workbench() {
   // ugemt: loebets trup eller taktik, en kladde fra Handlinger, Saeson-planen eller dags-tavlen.
   const mayLeave = () =>
     !(workbenchRef.current?.isDirty() || hasDraft || seasonDirty || boardDirty) || window.confirm(tr("racehub.leaveUnsaved"));
-  useLeaveGuard(mayLeave);
-  // "Andre divisioner" bliver paa siden, men skifter flade, saa linket spoerger selv. Et klik, der aabner en
-  // ny fane, forlader ingenting.
-  const askBeforeLeaving = (e: MouseEvent) => {
-    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !mayLeave()) e.preventDefault();
+  // Et nyt trin paa selve siden ("Andre divisioner", browserens tilbage og frem) kan skifte flade eller loeb.
+  const placeOf = (params: URLSearchParams) => {
+    const day = Number.parseInt(params.get("day") ?? "", 10);
+    const asked = params.get("race");
+    return {
+      surface: embeddedSurface(planningModeFrom(params.get("mode")), Number.isFinite(day)),
+      day: Number.isFinite(day) ? day : null,
+      scope: params.get("scope") ?? "mine",
+      raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
+    };
   };
+  const mayMove = (search: string) => {
+    const key = moveConfirmKey(placeOf(searchParams), placeOf(new URLSearchParams(search)), {
+      season: seasonDirty,
+      board: boardDirty,
+      race: workbenchRef.current?.isDirty() ?? false,
+      draft: hasDraft,
+    });
+    return !key || window.confirm(tr(key));
+  };
+  useLeaveGuard(mayLeave, mayMove);
   const closeDistribute = () => {
     const back: PlanningMode = searchParams.get("returnView") === "season" ? "season" : mode;
     requestMode(back);
@@ -735,7 +751,6 @@ function Workbench() {
       {selected ? (
         <RaceWorkbench
           key={`${selected.id}:${workbenchVersion}`}
-          onLeave={askBeforeLeaving}
           ref={workbenchRef}
           race={selected}
           allRaces={allRaces}

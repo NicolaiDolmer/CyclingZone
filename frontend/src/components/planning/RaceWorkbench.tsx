@@ -6,7 +6,7 @@
 // #8419 (ejer 26/11): fanerne er Trup · Taktik · Formtop · Startlister (punkt 6). I et etapeloeb har Match en
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -145,8 +145,6 @@ interface RaceWorkbenchProps {
   onView?: (view: PlanningView) => void;
   /** Dagens nummer i den gamle dags-tavle for loebets foerste dag (Startlister henter dagens startlister). */
   boardDay?: number | null;
-  /** Klik paa et link vaek fra fladen: spoerger foerst ved ugemte aendringer. */
-  onLeave?: (e: MouseEvent) => void;
   /** I dag (Europe/Copenhagen) og loebets startdato, til Formtop-visningen. */
   today?: string;
   raceStart?: string | null;
@@ -187,7 +185,6 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     raceStart = null,
     inSheet = false,
     boardDay = null,
-    onLeave,
   },
   ref,
 ) {
@@ -752,7 +749,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         )}
         {view === "tactics" ? null : view === "startlists" ? (
           // Punkt 6: kun hvem der deltager i DETTE loeb (dags-tavlens startlister for egen pulje), ingen divisionsvaelger, kun et link.
-          <StartListsView raceId={race.id} day={boardDay} ownRiderIds={new Set(rows.map((r) => r.id))} onLeave={onLeave} />
+          <StartListsView raceId={race.id} day={boardDay} ownRiderIds={new Set(rows.map((r) => r.id))} />
         ) : view === "peak" ? (
           <PeakView
             peak={peak}

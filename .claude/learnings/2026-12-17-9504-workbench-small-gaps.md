@@ -18,3 +18,6 @@
 - Et spørgsmål skal stilles før den handling, der ikke kan fortrydes. Log ud navigerede først efter udlogningen, så et nej kom for sent. Den spørger nu selv med `confirmLeave`.
 - Udled ikke "har denne flade noget ugemt?" af en fælles spærre. Genindlæsnings-vagten rummer også Sæson og NPS-boksen, så fanen melder nu selv sin kladde.
 - Et flag, der venter på en hændelse, skal tåle, at den aldrig kommer. Vagtens eget skridt tilbage kendes nu på, hvor det lander.
+- Samme sti er ikke samme flade: et link til `?day=N&scope=others` lagde et trin på siden, og browserens tilbage fjernede dags-tavlen med kladden. Vagten spørger nu siden (`mayMove`), hvad et skift af parametre koster.
+- Chrome kører lyttere på `window` i den rækkefølge, de er sat op, også med capture (målt i Chromium 159; WebKit kører capture først). Vagtens popstate-lytter kom efter routerens, så fladen var væk, før den spurgte. Den sættes nu op i `main.jsx` før routeren. Enhedsprøvens falske browser antog den anden rækkefølge og var derfor grøn; kun browserprøven så det.
+- `supabase.auth.signOut()` kaster ikke ved netfejl: den returnerer `{ error }` og beholder sessionen. `scope: "local"` fjerner den uden netværk.

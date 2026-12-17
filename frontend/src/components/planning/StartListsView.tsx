@@ -4,7 +4,7 @@
 // startlister for holdets egen pulje (GET /api/races/distribution/browse?day=N, den samme kilde som
 // "Min division"), filtreret til loebet. Bruttotrupper: hold og ryttere, ingen roller, form eller traethed.
 // Startlisten aabner som paa den gamle side et antal dage foer loebet; foer det siges hvornaar.
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../../lib/supabase";
@@ -24,20 +24,17 @@ interface StartListsProps {
   raceId: string;
   day: number | null;
   ownRiderIds?: Set<string>;
-  /** Spoerger foerst, hvis loebet har ugemte aendringer. */
-  onLeave?: (e: MouseEvent) => void;
 }
 
 /** Loebets startliste med det faste link under; linket staar der ogsaa, naar listen mangler eller fejler. */
-export default function StartListsView({ onLeave, ...list }: StartListsProps) {
+export default function StartListsView(list: StartListsProps) {
   const { t: tr } = useTranslation("races");
   return (
     <>
       <StartList {...list} />
       <p className="border-t border-cz-border px-4">
         <Link
-          to={`/planning/workbench?day=${list.day ?? 1}&scope=others`}
-          onClick={onLeave}
+          to={`/planning/workbench?day=${list.day ?? 1}&scope=others&race=${encodeURIComponent(list.raceId)}`}
           className="inline-flex min-h-11 items-center text-[13px] font-semibold text-cz-accent-t underline-offset-2 hover:underline"
           data-testid="planning-other-divisions"
         >
@@ -48,7 +45,7 @@ export default function StartListsView({ onLeave, ...list }: StartListsProps) {
   );
 }
 
-function StartList({ raceId, day, ownRiderIds }: Omit<StartListsProps, "onLeave">): ReactNode {
+function StartList({ raceId, day, ownRiderIds }: StartListsProps): ReactNode {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");

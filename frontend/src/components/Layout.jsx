@@ -1123,20 +1123,23 @@ export default function Layout({ viewerId } = {}) {
     } });
   }, [session]);
 
-  // #3012: supabase-js's signOut({ scope: "global" }, default) rydder ALTID
-  // den lokale session først, selv når server-siden revoke fejler (fx
-  // netværksfejl) — se GoTrueClient._signOut. Spilleren bliver derfor korrekt
-  // logget ud lokalt uanset, så der er intet UI at rulle tilbage og ingen
-  // besked der ville nå frem (siden skifter med det samme). Fejlen skal dog
-  // stadig kunne ses — før forsvandt den sporløst.
+  // #3012/#9504: svarer serveren ikke, returnerer auth-js { error } og BEHOLDER sessionen på enheden (den
+  // globale udlogning). Spilleren har bedt om at logge ud, så enheden logges da ud lokalt, hvad der ikke
+  // kræver netværk. Fejlen meldes stadig. Er sessionen der alligevel, bliver spilleren på siden, og et ja
+  // til at forlade ugemte ændringer gælder ikke længere.
   async function signOut() {
     if (!confirmLeave()) return; // #9504: spørg, mens et nej stadig kan beholde sessionen
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968
     clearDashboardReserveHints(); // #9181
-    const { error } = await supabase.auth.signOut().catch((err) => { forgetLeave(); throw err; });
-    if (error) reportActionFailure("auth_sign_out", { reason: error.message });
+    const { error } = await supabase.auth.signOut().catch((err) => ({ error: err }));
+    if (error) {
+      reportActionFailure("auth_sign_out", { reason: error.message });
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      const { data } = await supabase.auth.getSession();
+      if (data.session) return forgetLeave();
+    }
     navigate("/login");
   }
 

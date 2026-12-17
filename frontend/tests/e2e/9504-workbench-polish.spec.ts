@@ -33,7 +33,8 @@ async function openRace(page: Page) {
   await page.goto("/planning/workbench");
   await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
   const bench = page.getByTestId("planning-workbench");
-  await expect(bench).toContainText(RACE_NAME);
+  // Løbets egen overskrift: det forrige løb nævner også navnet ("Deler løbsdage med").
+  await expect(bench.or(page.getByTestId("planning-sheet-title")).locator(RACE_LINK).locator("visible=true").first()).toBeVisible();
   return bench;
 }
 
@@ -356,3 +357,106 @@ test("siden bruger hele bredden på en stor skærm (#9504)", async ({ page }) =>
   const box = await page.getByTestId("planning-workbench-page").boundingBox();
   expect(box!.width).toBeGreaterThan(1400);
 });
+
+const LEAVE = "Du har ugemte ændringer. Forlad uden at gemme?";
+
+/** Startlister > Andre divisioner > Mine løb: dags-tavlen, åbnet som et nyt trin på samme side. */
+async function openBoardViaLink(page: Page) {
+  const riders = planningSelectionSeed("wb-dender").riders.slice(0, 12);
+  const race = PLANNING_SEASON_SEED.races.find((r) => r.id === "wb-dender")!;
+  const start = race.gameDayStart;
+  const day = PLANNING_SEASON_SEED.dayDates.findIndex((d) => d.gameDay === start) + 1;
+  const noon = Date.parse(`${PLANNING_SEASON_SEED.dayDates[day - 1].date}T12:00:00Z`);
+  const board = {
+    enabled: true, season: { id: "s", number: 1 }, currentDay: day - 1, focusDay: day, timeline: { totalDays: 60, currentDay: day - 1, days: [] }, bindingMap: {},
+    columns: [{
+      id: race.id, name: race.name, race_class: race.raceClass, race_type: "single", stages: 1, status: "scheduled",
+      window: { start: noon, end: noon }, bindingWindow: { start, end: start }, game_day: start, game_day_end: start,
+      size: { min: race.sizeMin, max: race.sizeMax }, withdrawn: false, counts: { selected: 1, target: race.sizeMax }, riders,
+      selection: { rider_ids: [riders[0].id], captain_id: riders[0].id, sprint_captain_id: null, hunter_id: null, is_auto_filled: false },
+    }],
+  };
+  await page.route("**/api/races/distribution**", (route) => {
+    if (route.request().method() === "OPTIONS" || route.request().url().includes("/browse")) return route.fallback();
+    return json(route, board);
+  });
+  const bench = page.getByTestId("planning-workbench");
+  await bench.getByText("Startlister", { exact: true }).click();
+  await bench.getByTestId("planning-other-divisions").click();
+  await expect(page).toHaveURL(/scope=others/);
+  await page.getByTestId("planning-distribute").getByRole("tab", { name: "Mine løb" }).click();
+  await expect(page).toHaveURL(/scope=mine/);
+  return page.locator("#race-col-wb-dender");
+}
+
+test("ugemt dags-tavle fra Andre divisioner: tilbage og menuen spørger én gang hver, og nej beholder kladden (#9504)", async ({ page }) => {
+  await openRace(page);
+  const column = await openBoardViaLink(page);
+  await column.getByRole("button", { name: "Ryd udtagelse" }).click();
+  const save = page.getByRole("button", { name: /Gem ændringer/ });
+  await expect(save).toBeEnabled();
+  const asked: string[] = [];
+  let answer = false;
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void (answer ? dialog.accept() : dialog.dismiss());
+  });
+  await page.evaluate(() => history.back());
+  await expect.poll(() => asked).toEqual([LEAVE]);
+  await page.waitForTimeout(500); // et dobbelt spørgsmål ville komme her
+  expect(asked).toHaveLength(1);
+  await expect(page).toHaveURL(/scope=mine/);
+  await expect(save).toBeEnabled();
+  await page.locator(`a[href="${mobile() ? "/dashboard" : "/planning"}"]`).locator("visible=true").first().click();
+  await expect.poll(() => asked).toEqual([LEAVE, LEAVE]);
+  await expect(page).toHaveURL(/scope=mine/);
+  await expect(save).toBeEnabled();
+  answer = true;
+  await page.evaluate(() => history.back());
+  await expect(page).not.toHaveURL(/scope=/);
+  await expect(page.getByTestId("planning-distribute")).toHaveCount(0);
+  expect(asked).toEqual([LEAVE, LEAVE, LEAVE]);
+});
+
+test("et ugemt løb overlever turen til Andre divisioner og tilbage med ét spørgsmål (#9504)", async ({ page }) => {
+  const bench = await openRace(page);
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  });
+  await openBoardViaLink(page);
+  expect(asked).toEqual([LEAVE]);
+  await page.evaluate(() => history.back());
+  await expect(page).not.toHaveURL(/scope=/);
+  if (mobile() && !(await bench.count())) await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
+  await expect(bench).toContainText(RACE_NAME);
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+  expect(asked).toHaveLength(1);
+});
+
+for (const failure of ["500", "afbrudt"]) {
+  test(`Log ud uden et svar fra serveren (${failure}): enheden logges ud, og der spørges kun én gang (#9504)`, async ({ page }) => {
+    await page.route("**/auth/v1/logout**", (route) => failure === "500"
+      ? route.fulfill({ status: 500, headers: corsHeaders(route.request()), contentType: "application/json", body: "{}" })
+      : route.abort("connectionreset"));
+    await setup(page, { planning_workbench: true });
+    await page.goto("/planning/workbench");
+    await page.getByTestId("planning-bulk-menu").click();
+    await page.getByTestId("planning-bulk-scope-season").click();
+    await page.getByTestId("planning-bulk-clear").click();
+    if (mobile()) await page.getByRole("button", { name: "Åbn menu" }).click();
+    const asked: string[] = [];
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      void dialog.accept();
+    });
+    await page.getByRole("button", { name: "Log ud" }).locator("visible=true").click();
+    await expect(page).toHaveURL(/\/login/);
+    // Sessionen er væk fra enheden, ikke kun siden skiftet.
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => /^sb-.*-auth-token$/.test(key)))).toEqual([]);
+    expect(asked).toEqual([LEAVE]);
+  });
+}
