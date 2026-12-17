@@ -580,6 +580,8 @@ test("taste-table--summary / over 100 rækker uden sumlinje: samme bredde og ræ
     await page.setViewportSize({ width, height: 900 });
     const read = async (count: number) => {
       await page.goto(`/iframe.html?id=taste-table--summary&viewMode=story&globals=theme:light;locale:en&args=count:${count};total:!false`);
+      // goto er færdig, før historien er tegnet: uden ventetiden læses en tabel, der ikke findes endnu.
+      await expect(page.locator("#storybook-root tbody tr").first()).toBeVisible();
       if (count > 100) await expect(page.locator("#storybook-root thead th").first()).toHaveAttribute("style", /min-width/);
       await page.evaluate(() => document.fonts.ready);
       await settled(page);
