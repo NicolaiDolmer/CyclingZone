@@ -1,7 +1,7 @@
 // #9514 · Teksten og detaljerne i en samlet linje i Indbakken (lib/inboxDigests.ts).
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import RiderLink from "../RiderLink";
+import RiderNameCell from "../rider/RiderNameCell";
 import { ChevronDownIcon, ChevronRightIcon } from "../ui";
 import type { AcademyDigest, DigestEntry, InboxDigest } from "../../lib/inboxDigests.ts";
 
@@ -61,9 +61,7 @@ export function DigestDetails({ entry, timeAgo }: { entry: DigestEntry; timeAgo:
         <li key={rider.id} className="flex items-start gap-2 text-xs leading-relaxed">
           <span className="min-w-20 whitespace-nowrap font-data text-2xs tabular-nums leading-relaxed text-cz-3">{timeAgo(rider.signedAt)}</span>
           <span className="flex-1 text-cz-2">
-            <RiderLink id={rider.id} stopPropagation className="text-cz-1 transition-colors hover:text-cz-accent-t">
-              {rider.name}
-            </RiderLink>
+            <RiderNameCell id={rider.id} name={rider.name} wrap stopPropagation className="text-cz-1 transition-colors hover:text-cz-accent-t" />
             {rider.endSeason !== null && <span className="block">{t("digest.academy.contract", { season: String(rider.endSeason) })}</span>}
           </span>
         </li>
