@@ -544,6 +544,23 @@ test("#9447 the phone balance shows while the dashboard waits, all at once, and 
   } finally { releaseResult(); releaseLocked(); }
 });
 
+// Toppen af det første kort under saldoen (indpakninger med display: contents har ingen
+// boks, så der ledes videre ind i dem).
+function cardsTopBelow(link: import("@playwright/test").Locator) {
+  return link.evaluate((el) => {
+    const firstBox = (node: Element | null): Element | null => {
+      for (let n = node; n; n = n.nextElementSibling) {
+        if (getComputedStyle(n).display === "contents") {
+          const inner = firstBox(n.firstElementChild);
+          if (inner) return inner;
+        } else if (n.getBoundingClientRect().height > 0) return n;
+      }
+      return null;
+    };
+    return firstBox(el.nextElementSibling)?.getBoundingClientRect().top ?? NaN;
+  });
+}
+
 // Kontrol af dbb0aa3d, punkt 1: med sidens rigtige ventetid (1,5 s, ingen stub) kan
 // saldoen vises, før svaret om låste salg er kommet. Så holdes pladsen til den tredje
 // linje, og kortene under saldoen står samme sted, uanset om svaret har et beløb eller ej.
@@ -562,20 +579,7 @@ for (const answer of [{ name: "an amount", amount: 75000 }, { name: "nothing loc
         : [] });
     });
     const link = page.locator('[data-dashboard-card="balance"]');
-    // Toppen af det første kort under saldoen (indpakninger med display: contents har
-    // ingen boks, så der ledes videre ind i dem).
-    const cardsTop = () => link.evaluate((el) => {
-      const firstBox = (node: Element | null): Element | null => {
-        for (let n = node; n; n = n.nextElementSibling) {
-          if (getComputedStyle(n).display === "contents") {
-            const inner = firstBox(n.firstElementChild);
-            if (inner) return inner;
-          } else if (n.getBoundingClientRect().height > 0) return n;
-        }
-        return null;
-      };
-      return firstBox(el.nextElementSibling)?.getBoundingClientRect().top ?? NaN;
-    });
+    const cardsTop = () => cardsTopBelow(link);
     try {
       await login(page);
       await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
@@ -602,3 +606,32 @@ for (const answer of [{ name: "an amount", amount: 75000 }, { name: "nothing loc
     } finally { releaseLocked(); }
   });
 }
+
+// Kontrol af cd4dfc74, punkt 1: pladsen til de låste salg står altid på telefon, også ved
+// et kendt nulbeløb. Kommer et nyt låst salg bagefter (en ny besked), flytter kortene sig ikke.
+test("#9447 a new locked sale after a known zero never moves the phone cards", async ({ page }) => {
+  const phone = await ownerViewport(page);
+  test.skip(!phone, "fra md står saldoen kun i menuen");
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  let amount = 0;
+  await page.route("**/api/me/locked-sales", (route) => json(route, { sales: amount > 0
+    ? [{ id: "sale-new", dealType: "transfer", riders: [], race: null, endsAt: null, daysLeft: null, amount }]
+    : [] }));
+  const link = page.locator('[data-dashboard-card="balance"]');
+  await login(page);
+  await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
+  await expect(link).toContainText("CZ$ til rådighed");
+  await expect(link.getByTestId("locked-sales-line")).toHaveCount(0);
+  await expect(link.getByTestId("locked-sales-reserved")).toHaveCount(1);
+  await page.waitForTimeout(500);
+  const before = await cardsTopBelow(link);
+  expect(Number.isFinite(before)).toBe(true);
+  amount = 60000;
+  const answered = page.waitForResponse("**/api/me/locked-sales");
+  await page.evaluate(() => window.dispatchEvent(new Event("cz:locked-sales-refresh")));
+  await answered;
+  await expect(link.getByTestId("locked-sales-line")).toHaveText("+60.000 CZ$ låst");
+  await expect(link.getByTestId("locked-sales-reserved")).toHaveCount(0);
+  expect(await cardsTopBelow(link)).toBe(before);
+});

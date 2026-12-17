@@ -179,8 +179,10 @@ test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en
   assert.match(src, /if \(nextActionsFirstLatched !== nextActionsFirstLatch\) setNextActionsFirstLatch\(nextActionsFirstLatched\);/);
   // Kontrol af 901a33c2: under "første løb"-øjeblikket står advarslen som boksen.
   assert.match(src, /const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched\.first && !firstRaceMomentActive;/);
-  assert.match(src, /actionShownAbove=\{lateBlockingBoxes \|\| \(showSeasonSignupCard && seasonSignupError\)\}/);
-  assert.match(src, /onErrorChange=\{setSeasonSignupError\}/);
+  // Kontrol af cd4dfc74, punkt 3: kun en rød boks over kortene undertrykker "Intet kræver
+  // din handling". Tilmeldingskortets egen fejl står ikke som en række og gør det ikke.
+  assert.match(src, /actionShownAbove=\{lateBlockingBoxes\}/);
+  assert.doesNotMatch(src, /seasonSignupError|onErrorChange/);
   // Anden kontrol 17/12: en sen rød række står som rød boks øverst på telefon, aldrig skjult.
   assert.match(src, /const lateBlockingBoxes = warningsInNextActions && !pairedSideBySide && !nextActionsFirst && blockingRows\.length > 0;/);
   assert.match(src, /const pairedSideBySide = useMediaQuery\("\(min-width: 1024px\)"\);/);

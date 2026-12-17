@@ -202,8 +202,6 @@ export default function DashboardPage() {
   const [contractExpiryDismissedLocal, setContractExpiryDismissedLocal] = useState(/** @type {{ key: string, ids: string[] } | null} */ (null));
   // [epic #4592 del 3] #452: ingen optimistisk tilmelding, knappen viser sin egen loading.
   const [seasonSignupSubmitting, setSeasonSignupSubmitting] = useState(false);
-  // #9447 (kontrol af b976a32a): tilmeldingskortets røde fejl står over "Næste træk".
-  const [seasonSignupError, setSeasonSignupError] = useState(false);
 
   // The page stays untyped JS: the typed data layer is cast once at this boundary.
   const dashboard = /** @type {any} */ (useDashboardData({
@@ -403,14 +401,13 @@ export default function DashboardPage() {
   // Kontrol af 9864365f, punkt 2 (svar A): saldolinjen og sidehovedet står også, mens
   // siden venter (#2230/#8022), så saldoen vises lige så tidligt som i menuen.
   const balanceReady = marketBalance != null && marketBalance.mode !== "pending" && (lockedSales.known || initialWaitExpired);
-  // Kontrol af dbb0aa3d, punkt 1: saldoen fylder altid to linjer (beløb + "til rådighed"
-  // eller bud), og låste salg er den eneste linje, der kan komme til. Vises saldoen, mens
-  // låste salg endnu er ukendt (ventetiden udløb først, eller saldoen skiftede), eller har
-  // et beløb stået der, holdes pladsen til tredje linje resten af besøget. Så kan et sent
-  // svar aldrig skubbe kortene ned, og linjen krymper ikke, hvis beløbet forsvinder.
-  const lockedRowNeeded = balanceReady && (!lockedSales.known || lockedSales.data.total > 0);
-  const [lockedRowReserved, setLockedRowReserved] = useState(false);
-  if (lockedRowNeeded && !lockedRowReserved) setLockedRowReserved(true);
+  // Kontrol af dbb0aa3d og cd4dfc74, punkt 1: saldolinjen har altid tre linjers højde på
+  // telefon: beløbet, "til rådighed"/bud, og låste salg. Er en linje tom (intet låst, eller
+  // svaret er ikke kommet), står en tom linje i dens sted, også mens saldoen hentes. Så kan
+  // hverken et sent svar eller et nyt låst salg skubbe kortene ned (fast luft, ca. 20 px).
+  const emptyBalanceRow = (/** @type {string} */ testId) => (
+    <p aria-hidden="true" data-testid={testId} className="text-[13px] text-cz-2">{"\u00a0"}</p>
+  );
   // #9447 (ejer 17/12 aften): på telefon har menuen ingen saldo i syne, så den står
   // her under undertitlen. Almindelig tekstfarve (TASTE P3: aldrig guld-tal), og hele
   // linjen er ét link til Økonomi, mindst 44 px høj (TASTE P16). Fra md står saldoen
@@ -430,17 +427,18 @@ export default function DashboardPage() {
             : balanceReady && marketBalance?.mode === "balance" ? <span className="font-semibold">{formatNumber(marketBalance.value)} CZ$</span>
             : <span className="flex h-[1.375em] items-center"><Skeleton className="h-4 w-36" /></span>}
         </p>
-        {balanceReady && marketBalance?.mode === "balance" && <p className="text-[13px] text-cz-2">{t("common:sidebar.balance")}</p>}
-        {balanceReady && marketBalance && marketBalance.locked > 0 && (
-          <p className="text-[13px] text-cz-2 tabular-nums">
-            {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
-          </p>
-        )}
+        {balanceReady && marketBalance?.mode === "balance" ? <p className="text-[13px] text-cz-2">{t("common:sidebar.balance")}</p>
+          : balanceReady && marketBalance && marketBalance.locked > 0 ? (
+            <p className="text-[13px] text-cz-2 tabular-nums">
+              {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
+            </p>
+          )
+          : emptyBalanceRow("balance-row-reserved")}
         {/* Kontrol af b976a32a og 9864365f: venter ikke på resten af Dashboard (samme delte
             hold og samme hentning som sidemenuen) og vises sammen med saldoen. */}
-        {balanceReady && (lockedSales.data.total > 0
+        {balanceReady && lockedSales.data.total > 0
           ? <LockedSalesAmount total={lockedSales.data.total} className="text-[13px] text-cz-2" />
-          : lockedRowReserved && <p aria-hidden="true" data-testid="locked-sales-reserved" className="text-[13px] text-cz-2">{"\u00a0"}</p>)}
+          : emptyBalanceRow("locked-sales-reserved")}
       </div>
       <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
     </Link>
@@ -756,7 +754,7 @@ export default function DashboardPage() {
         lockWarnings={lockWarnings}
         nowMs={nowMs}
         blockingRows={warningsInNextActions && !lateBlockingBoxes ? blockingRows : []}
-        actionShownAbove={lateBlockingBoxes || (showSeasonSignupCard && seasonSignupError)}
+        actionShownAbove={lateBlockingBoxes}
         contractRow={warningsInNextActions ? contractRow : null}
       />
     </div>
@@ -867,7 +865,6 @@ export default function DashboardPage() {
             primary={seasonSignupPrimary}
             onSignUp={handleSeasonSignup}
             onComeback={dashboard.refreshAfterComeback}
-            onErrorChange={setSeasonSignupError}
           />
         </div>
       )}

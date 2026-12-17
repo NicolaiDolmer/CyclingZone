@@ -55,19 +55,11 @@ export default function SeasonSignupCard({
   primary = true,
   onSignUp,
   onComeback,
-  onErrorChange,
   requestComeback = requestSeasonComeback,
 }) {
   const { t } = useTranslation("dashboard");
   const [comebackSubmitting, setComebackSubmitting] = useState(false);
-  const [comebackError, setComebackErrorState] = useState(/** @type {string | null} */ (null));
-  // #9447 (kontrol af b976a32a): Dashboard får besked, når den røde fejl står, så
-  // "Næste træk" ikke samtidig siger, at intet kræver handling.
-  /** @param {string | null} error */
-  function setComebackError(error) {
-    setComebackErrorState(error);
-    onErrorChange?.(Boolean(error));
-  }
+  const [comebackError, setComebackError] = useState(/** @type {string | null} */ (null));
 
   async function handleComeback() {
     setComebackSubmitting(true);

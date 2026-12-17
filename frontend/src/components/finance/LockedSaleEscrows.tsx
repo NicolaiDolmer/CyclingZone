@@ -20,8 +20,9 @@ import { authHeaders, supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
-  canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, nextLockedSales,
-  lockedSalesKnown, shouldResetLockedSales, visibleLockedSales, type LockedSales, type LockedSalesSnapshot,
+  acceptLockedSalesAnswer, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey,
+  nextLockedSales, noteLockedSalesLookup, lockedSalesKnown, shouldResetLockedSales, visibleLockedSales,
+  type LockedSales, type LockedSalesRun, type LockedSalesSnapshot,
 } from "./lockedSalesModel.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -38,7 +39,7 @@ let latest: LockedSalesSnapshot | null = null;
 const listeners = new Set<(snapshot: LockedSalesSnapshot | null) => void>();
 // Kontrol af 9864365f, P1: cachen er bundet til kontoen. Den, der er logget ind nu,
 // foelges her; ved logud eller kontoskift toemmes cachen, og et svar undervejs til den
-// forrige konto kasseres (generation), saa en ny konto aldrig ser forrige kontos beloeb.
+// forrige konto kasseres (loebenummeret), saa en ny konto aldrig ser forrige kontos beloeb.
 let viewerId: string | null = null;
 let authWatched = false;
 
@@ -47,7 +48,8 @@ function setViewer(nextViewerId: string | null): void {
   if (!shouldResetLockedSales(latest, nextViewerId)) return;
   latest = null;
   shared = null;
-  generation += 1;
+  run = null;
+  lookups += 1;
   for (const listener of listeners) listener(null);
 }
 
@@ -70,7 +72,10 @@ async function fetchLockedSales(headers: Record<string, string>): Promise<Locked
 
 // Kun det nyeste kald maa vise sit svar: et forsinket svar fra et aeldre kald (fx en
 // bruger, der lige er logget ud) maa aldrig overskrive det nyere (lokal Codex P1).
-let generation = 0;
+// Kontrol af cd4dfc74, punkt 2: hvert opslag har et loebenummer, og run husker, hvornaar
+// den aktuelle noegle blev aktuel, saa et svar fra foer A->B->A aldrig regnes som kendt.
+let lookups = 0;
+let run: LockedSalesRun | null = null;
 
 async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
   const [{ data }, headers] = await Promise.all([supabase.auth.getSession(), authHeaders({ json: false })]);
@@ -82,13 +87,14 @@ async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?:
     ? shared
     : { key, at: now, promise: fetchLockedSales(headers) };
   shared = entry;
-  const gen = ++generation;
+  const seq = ++lookups;
+  run = noteLockedSalesLookup(run, key, seq);
   const fetched = await entry.promise;
-  if (gen !== generation) return;
+  if (!acceptLockedSalesAnswer(run, lookups, key, seq)) return;
   const { data: current } = await supabase.auth.getSession();
-  if (gen !== generation || current.session?.user?.id !== userId) return;
+  if (!acceptLockedSalesAnswer(run, lookups, key, seq) || current.session?.user?.id !== userId) return;
   viewerId = userId;
-  latest = nextLockedSales(latest, userId, key, fetched);
+  latest = nextLockedSales(latest, run, userId, key, seq, fetched);
   for (const listener of listeners) listener(latest);
 }
 
@@ -128,8 +134,8 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
     };
   }, [refreshKey, pathname]);
   return {
-    data: visibleLockedSales(snapshot, viewerId, refreshKey),
-    known: lockedSalesKnown(snapshot, viewerId, refreshKey),
+    data: visibleLockedSales(snapshot, viewerId, refreshKey, run),
+    known: lockedSalesKnown(snapshot, viewerId, refreshKey, run),
   };
 }
 
