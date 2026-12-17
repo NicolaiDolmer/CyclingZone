@@ -227,9 +227,14 @@ export function isAdminTab(value: unknown): value is AdminTab {
   return ADMIN_TABS.some((t) => t.key === value);
 }
 
-// Horisonter, som vælgeren tilbyder (#7895): planens rækkefølge + "uden tid"
+// Horisonter, som vælgeren tilbyder (#7895): de kommende måneder (#9136), planens rækkefølge + "uden tid"
 // til idéer. Ny sæson/kvartal tilføjes i HORIZON_ORDER i roadmapModel.ts.
-export const HORIZONS: readonly string[] = [...HORIZON_ORDER, UNSCHEDULED];
+export const MONTH_CHOICES = 4;
+export function horizonChoices(now: Date): string[] {
+  const months = Array.from({ length: MONTH_CHOICES }, (_, i) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1)).toISOString().slice(0, 7));
+  return [...months, ...HORIZON_ORDER, UNSCHEDULED];
+}
 export type AdminHorizon = string;
 
 export function horizonLabel(horizon: string | null | undefined): string {
@@ -240,8 +245,6 @@ export function validRoadmapPlan(status: string, issueRef: number | null | undef
   return status !== "planned" || (Number.isInteger(issueRef) && Number(issueRef) > 0
     && Number(issueRef) <= 2_147_483_647 && isFixedRoadmapHorizon(horizon));
 }
-
-export const HORIZON_LABELS: Record<string, string> = Object.fromEntries(HORIZONS.map((h) => [h, horizonLabel(h)]));
 
 const isYear2027 = (horizon: string | null | undefined): boolean => {
   const h = parseHorizon(horizon);

@@ -3,10 +3,7 @@
 // ulæst: tallet er uændret, og der hentes intet ekstra.
 import { supabase } from "../../lib/supabase.ts";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
-import { countInboxMessages, digestOptionsFromFlags, type InboxRow } from "../../lib/inboxDigests.ts";
-
-/** Samme udsnit som Indbakken henter. */
-const INBOX_LIMIT = 200;
+import { digestOptionsFromFlags, INBOX_LIMIT, unreadAsMessages, type InboxRow } from "../../lib/inboxDigestGroups.ts";
 
 export async function countUnreadMessages(userId: string, unreadRows: number): Promise<number> {
   if (unreadRows < 2) return unreadRows;
@@ -20,10 +17,4 @@ export async function countUnreadMessages(userId: string, unreadRows: number): P
     .limit(INBOX_LIMIT);
   if (error || !data) return unreadRows;
   return unreadAsMessages(unreadRows, data as unknown as InboxRow[], options);
-}
-
-/** Ulæste rækker uden for udsnittet tælles som i dag. */
-export function unreadAsMessages(unreadRows: number, rows: InboxRow[], options: Parameters<typeof countInboxMessages>[1]): number {
-  const unreadInRows = rows.filter((row) => !row.is_read).length;
-  return Math.max(0, unreadRows - unreadInRows) + countInboxMessages(rows, options).unread;
 }

@@ -46,6 +46,7 @@
 
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { normalizeLanguage, translate } from "./i18nServer.js";
+import { digestOptionsFromFlags, INBOX_DIGEST_FLAG_KEYS, INBOX_LIMIT, unreadAsMessages } from "./inboxDigestGroups.ts";
 import { captureException } from "./sentry.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { readVapidConfig, sendWebPush, isValidPushEndpoint } from "./webPush.ts";
@@ -501,7 +502,34 @@ export function isUserEligibleForStage(stage, user) {
   return evaluateFlagStage(stage, { isBetaTester: user?.role === "admin" || user?.is_beta_tester === true });
 }
 
-async function countUnread(supabase, userId) {
+/**
+ * #9514: hvilke beskeder er samlet i denne spillers Indbakke? Kontakterne læses
+ * højst én gang pr. kørsel, og først når der er en modtager. Kan de ikke læses,
+ * er alt som før.
+ */
+function inboxDigestReader(supabase) {
+  let stages = null;
+  return async (user) => {
+    stages ??= Promise.all(INBOX_DIGEST_FLAG_KEYS.map((key) => readFlagStage(supabase, key)));
+    const read = await stages;
+    return digestOptionsFromFlags(Object.fromEntries(
+      INBOX_DIGEST_FLAG_KEYS.map((key, i) => [key, isUserEligibleForStage(read[i], user)]),
+    ));
+  };
+}
+
+/** Tallet på app-ikonet: ulæste linjer, som Indbakken og menuen tæller dem. */
+async function countUnread(supabase, userId, digests) {
+  const unreadRows = await countUnreadRows(supabase, userId);
+  if (unreadRows === null || unreadRows < 2 || !Object.values(digests).some(Boolean)) return unreadRows;
+  const { data, error } = await supabase
+    .from("notifications").select("id, type, related_id, is_read, created_at, metadata")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(INBOX_LIMIT);
+  if (error || !data) return unreadRows;
+  return unreadAsMessages(unreadRows, data, digests);
+}
+
+async function countUnreadRows(supabase, userId) {
   const { count, error } = await supabase
     .from("notifications").select("id", { count: "exact", head: true })
     .eq("user_id", userId).eq("is_read", false);
@@ -705,6 +733,7 @@ export async function runPushSweep({ supabase, now = new Date(), env = process.e
   if (!vapid) return { skipped: "vapid_missing" };
 
   const summary = { scanned: 0, sent: 0, queued: 0, digests: 0, failed: 0 };
+  const digestsFor = inboxDigestReader(supabase);
 
   // 1) Nye notifikationer siden cursoren.
   const cursor = await readCursor(supabase);
@@ -731,7 +760,7 @@ export async function runPushSweep({ supabase, now = new Date(), env = process.e
     if (fresh.length) {
       const last = fresh[fresh.length - 1];
       if (await claimCursor(supabase, { at: last.created_at, id: last.id }, cursor.version, now)) {
-        await processFresh({ supabase, rows: fresh, stage, vapid, now, send, summary });
+        await processFresh({ supabase, rows: fresh, stage, vapid, now, send, summary, digestsFor });
       } else {
         summary.scanned = 0; // et andet tick (fx under et deploy) tog dem
       }
@@ -739,7 +768,7 @@ export async function runPushSweep({ supabase, now = new Date(), env = process.e
   }
 
   // 2) Resuméer der er klar.
-  await flushDigests({ supabase, stage, vapid, now, send, summary });
+  await flushDigests({ supabase, stage, vapid, now, send, summary, digestsFor });
 
   // 3) Oprydning én gang i timen.
   if (now.getUTCMinutes() === 0) {
@@ -764,7 +793,7 @@ export async function runPushSweepOnce(args) {
   }
 }
 
-async function processFresh({ supabase, rows, stage, vapid, now, send, summary }) {
+async function processFresh({ supabase, rows, stage, vapid, now, send, summary, digestsFor }) {
   const byUser = groupBy(rows, "user_id");
   const { users, subs, sentToday, deadlineLastAlert } = await loadRecipients(supabase, [...byUser.keys()], now, { deadlineTypes: true });
 
@@ -805,7 +834,7 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
     }
     for (const { category, notifications: items, deadlineType, renotify } of plan.send) {
       try {
-        const unread = await countUnread(supabase, userId);
+        const unread = await countUnread(supabase, userId, await digestsFor(user));
         let payload;
         let deliveryCategory = category.key;
         if (deadlineType) {
@@ -832,7 +861,7 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
   }
 }
 
-async function flushDigests({ supabase, stage, vapid, now, send, summary }) {
+async function flushDigests({ supabase, stage, vapid, now, send, summary, digestsFor }) {
   const { data: queued, error } = await supabase
     .from("push_queue").select("id, user_id, notification_id, category, reason, queued_at")
     .order("queued_at", { ascending: true }).limit(QUEUE_BATCH);
@@ -879,7 +908,7 @@ async function flushDigests({ supabase, stage, vapid, now, send, summary }) {
         included.push(row.notification_id);
       }
       if (included.length) {
-        const unread = await countUnread(supabase, userId);
+        const unread = await countUnread(supabase, userId, await digestsFor(user));
         const payload = buildDigestPayload({ countsByCategory, language: user.language, unread });
         const category = CATEGORY_BY_KEY.get(payload.tag) ?? null;
         const status = await deliverToUser({ supabase, subscriptions: userSubs, payload, category, vapid, now, send });
