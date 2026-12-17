@@ -5,7 +5,7 @@
 //
 // #1823: alle mutationer tjekker res.ok, viser en mappet fejlbesked (toast), og
 // re-henter board'et bagefter (server-sandhed = optimistisk rollback ved fejl).
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams, Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../../lib/supabase"; // #4348: kanonisk kopi
@@ -58,6 +58,18 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // #9504: laasen saettes, foer login-opslaget venter, saa et dobbeltklik aldrig sender to gem.
+  const busyRef = useRef(false);
+  const claimBusy = () => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
+    return true;
+  };
+  const releaseBusy = () => {
+    busyRef.current = false;
+    setBusy(false);
+  };
   const [error, setError] = useState(null); // { code, params } | null
   // Rod A (#1823): lokal redigerings-kladde pr. kolonne. add/remove/rolle muterer
   // kladden med det samme; den PUT'es kun når den er en GYLDIG udtagelse (auto-gem-
@@ -171,7 +183,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
   // DivisionStartLists med sit eget read-only endpoint.
   useEffect(() => { if (scope === "mine") load(Number.isFinite(dayParam) ? dayParam : undefined); }, [load, dayParam, scope]);
   // Ugemte ændringer på board'et (afledt; delt af forlad-vagt + dag/scope-guard + UI-bar).
-  const boardDirty = (data?.columns || []).some((col) => selectionDirty(drafts[col.id], col.selection));
+  const boardDirty = (data?.columns || []).some((col) => selectionDirty(drafts[col.id], col.selection) || (rememberClears && drafts[col.id]?.cleared === true));
   // Skift af dag/scope viser andre kolonner → ryd kladder (de hører til de gamle løb).
   useEffect(() => { setDrafts({}); }, [dayParam, scope]);
   // #5159 (B1): PORTEN, ikke forlad-dialogen. Boardets drag/drop lever i
@@ -258,9 +270,9 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
   // Returnerer true når kaldet lykkedes. #4306: toggleWithdraw skal kun rydde
   // kolonnens kladde ved et FAKTISK gennemført afmeld, ikke ved en fejlet én.
   async function mutate(req, errParams = {}) {
+    if (!claimBusy()) return false;
     const headers = await authHeaders();
-    if (!headers) return false;
-    setBusy(true);
+    if (!headers) { releaseBusy(); return false; }
     setError(null);
     let ok = true;
     try {
@@ -277,7 +289,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
       setError({ code: "generic", params: errParams });
     } finally {
       await load(day);
-      setBusy(false);
+      releaseBusy();
     }
     return ok;
   }
@@ -295,7 +307,9 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
     luxury_helper_id: col.selection?.luxury_helper_id ?? null,
   };
   // Ugemte ændringer (ejer 28/6: INGEN auto-gem — eksplicit Gem-knap).
-  const columnDirty = (col) => selectionDirty(drafts[col.id], col.selection);
+  // #9504: en ryddet kolonne er ugemt, til gemmet er lykkedes. Tavlens svar kender ikke mærket, saa en tom
+  // trup kan ligne serverens, efter et gem fejlede midtvejs; Gem skal blive staaende, saa det kan proeves igen.
+  const columnDirty = (col) => selectionDirty(drafts[col.id], col.selection) || (rememberClears && drafts[col.id]?.cleared === true);
   const dirtyColumns = columns.filter(columnDirty);
   const isDirty = dirtyColumns.length > 0;
 
@@ -311,9 +325,10 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
   // fase 2 binder (gem fuld endelig trup). Delvis trup er gyldig (backend, top-fyldes ved race-tid).
   // Fejl pr. kolonne stopper og bevarer de resterende kladder.
   async function saveAll() {
+    if (!claimBusy()) return;
     const headers = await authHeaders();
-    if (!headers) return;
-    setBusy(true); setError(null);
+    if (!headers) { releaseBusy(); return; }
+    setError(null);
     const serverIdsOf = (col) => new Set(col.selection?.rider_ids || []);
     const draftIdsOf = (col) => draftOf(col).rider_ids;
     const addedCount = (col) => { const s = serverIdsOf(col); return draftIdsOf(col).filter((id) => !s.has(id)).length; };
@@ -415,7 +430,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
     } finally {
       await load(day);
       setDrafts((d) => { const next = { ...d }; for (const id of savedIds) delete next[id]; return next; });
-      setBusy(false);
+      releaseBusy();
     }
     // #2173: tydelig besked om at gemme delvist fejlede — navngiv de løb der IKKE blev gemt,
     // så en enkelt fejl aldrig kan skjule et tavst tab af en anden kolonnes udtagelse.
@@ -670,7 +685,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
       <ClearAllDialog
         open={!!clearAllPreview}
         races={clearAllPreview?.races || []}
-        now={clearAllPreview?.now ?? Date.now()}
+        now={clearAllPreview?.now ?? 0} // saettes altid sammen med races, naar dialogen aabnes
         busy={busy}
         onKeep={() => setClearAllPreview(null)}
         onClearAnyway={doClearAll}

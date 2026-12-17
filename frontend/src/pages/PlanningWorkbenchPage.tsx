@@ -517,7 +517,15 @@ function Workbench() {
   // Kassér efter et gem uden svar: listen viser det, serveren har, ogsaa om holdet er meldt fra (et gem melder
   // det til igen). Kan loebet ikke hentes, hentes hele saesonen forfra, saa en gammel trup aldrig staar som gemt (#9504).
   const onReread = useCallback(async (raceId: string, next: RereadRace | null) => {
-    if (!next) return fetchSeason();
+    if (!next) {
+      // Med tidsgraense: Kassér holder sidens laas, til listen er afstemt, og maa aldrig haenge.
+      const deadline = timeoutSignal(8000);
+      try {
+        return await fetchSeason({ signal: deadline.signal });
+      } finally {
+        deadline.dispose();
+      }
+    }
     setEntries((cur) => replaceRaceEntries(cur, raceId, next.entries));
     setRaceWithdrawn(raceId, next.withdrawn);
     refreshSelectionReminder();
