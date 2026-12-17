@@ -11,7 +11,7 @@ import { AGING_V2_CONFIG, xpAgingConfig } from "./riderProgression.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import {
   CARRY_FLOOR, DEFAULT_PERSISTENCE, PERSISTENCE_MIN_RIDERS, PROGNOSIS_TREND_VERSION, TREND_CAREER, TREND_LEARNED_DATES,
-  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, measurePersistence, measurePersistenceByAge, priorDatesAt, validPersistence,
+  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, loadTrendTypesArriving, measurePersistence, measurePersistenceByAge, priorDatesAt, validPersistence,
   priorFactorFromSamples, priorPotentialFromEstimate, prognosisPoints, settledXpDates, simulateTrend,
   standardPriorPace, trendPace, trendRowContradicts, trendTypes, trendView,
 } from "./prognosisTrend8604.js";
@@ -325,9 +325,11 @@ test("prognosen må overstige potentialet: ingen lofter", () => {
 
 const nowTypes = (abilities) => Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type) => [type, Math.round(roleOutputRaw(abilities, type))]));
 
-async function reportFor(row, { missingColumn = false, noEstimate = false } = {}) {
+async function reportFor(row, { missingColumn = false, noEstimate = false, state = null, noAbilities = false, noBirthdate = false } = {}) {
   clearFlagStageCache();
   const tables = goldenTables("on");
+  if (state) tables.prognosis_trend_state = [{ id: 1, ...state }];
+  if (noAbilities) tables.rider_derived_abilities = tables.rider_derived_abilities.filter((r) => r.rider_id !== "young");
   tables.rider_prognosis_trend = row ? [{ rider_id: "young", team_id: GOLDEN_TEAM, learning: false, horizon: "top", ...row }] : [];
   if (noEstimate) tables.rider_potential_estimates = tables.rider_potential_estimates.filter((r) => r.rider_id !== "young");
   const supabase = goldenSupabase(tables);
@@ -347,8 +349,9 @@ async function reportFor(row, { missingColumn = false, noEstimate = false } = {}
   }
   const clock = new Date(`${TODAY}T10:00:00Z`);
   const rider = tables.riders.find((r) => r.id === "young");
+  if (noBirthdate) rider.birthdate = null;
   const report = await buildScoutingReportFromView(supabase, {
-    teamId: GOLDEN_TEAM, rider, own: true, level: 3, maxLevel: 3, looks: 1, age: 21, scout: null,
+    teamId: GOLDEN_TEAM, rider, own: true, level: 3, maxLevel: 3, looks: 1, age: noBirthdate ? null : 21, scout: null,
     generatedAt: clock.toISOString(), bandScout: null, clock, fillMissing: null,
   });
   const estimates = await buildEstimatesFromViews(supabase, { teamId: GOLDEN_TEAM, riderIds: ["young"], clock, fillMissing: null });
@@ -376,6 +379,32 @@ test("overgangen: en række fra den gamle beregning viser det store tal, men ing
   const early = await reportFor({ value: 81, model_version: "8604-trend-v1" }, { missingColumn: true });
   assert.equal(early.report.prognosisView.value, 81, "kolonnen mangler i minutterne før databaseændringen");
   assert.equal(early.report.types, undefined);
+});
+
+test("overgangen: \"klar om lidt\" loves kun, mens listen er på vej", async () => {
+  const old = { value: 81, model_version: "8604-trend-v1" };
+  const day = (n) => isoMinus(n);
+  const pending = async (row, options) => (await reportFor(row, options)).report.typesPending;
+  assert.equal(await pending(old, { state: { full_run_date: day(0), model_version: null } }), true, "kørslen mangler endnu");
+  assert.equal(await pending(old, { state: { full_run_date: day(1), model_version: "8604-trend-v1" } }), true);
+  assert.equal(await pending(old, { state: { full_run_date: day(2), model_version: null } }), undefined, "kørslen står stille");
+  assert.equal(await pending(old, { state: { full_run_date: day(0), model_version: PROGNOSIS_TREND_VERSION } }), undefined, "den fulde kørsel sprang rytteren over");
+  assert.equal(await pending(old), undefined, "ingen kørsel kendt");
+  const fresh = { state: { full_run_date: day(0), model_version: null } };
+  assert.equal(await pending(old, { ...fresh, noAbilities: true }), undefined, "uden evner kommer der aldrig en liste");
+  assert.equal(await pending(old, { ...fresh, noBirthdate: true }), undefined, "uden fødselsdato kommer der aldrig en liste");
+  assert.equal(await pending(null, fresh), undefined, "uden række står ventebeskeden ved prognosen");
+  const types = { sprinter: 58, puncheur: 63, brostensrytter: 50, baroudeur: 66, rouleur: 61, tt: 59, gc: 78, climber: 81 };
+  assert.equal(await pending({ value: 81, types, model_version: PROGNOSIS_TREND_VERSION }, fresh), undefined, "listen er der");
+});
+
+test("overgangen: hukommelsen læses også, før kolonnen findes, og en fejl lover intet", async () => {
+  const stateClient = (answers) => ({ from: () => ({ select: (columns) => ({ eq: () => ({ maybeSingle: async () => answers(columns) }) }) }) });
+  const now = new Date(`${TODAY}T10:00:00Z`);
+  const missing = { data: null, error: { code: "42703", message: "column model_version does not exist" } };
+  const before = stateClient((columns) => (columns.includes("model_version") ? missing : { data: { full_run_date: TODAY }, error: null }));
+  assert.equal(await loadTrendTypesArriving(before, now), true);
+  assert.equal(await loadTrendTypesArriving(stateClient(() => ({ data: null, error: { code: "500", message: "nede" } })), now), false);
 });
 
 test("tændt uden række: nykøbt rytter med skøn venter på kørslen, uden skøn mangler skønnet; aldrig den gamle model", async () => {

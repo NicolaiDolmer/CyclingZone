@@ -187,6 +187,7 @@ export function previewReport(id: string, seed: SeedReport, own: boolean) {
     })
     : null;
   return {
+    ...(typesPending ? { typesPending } : {}),
     ...(types ? { primaryKey: seed.primaryKey ?? null, types } : {}),
     level: view.hidden ? 0 : own ? seed.maxLevel : 1,
     maxLevel: seed.maxLevel,

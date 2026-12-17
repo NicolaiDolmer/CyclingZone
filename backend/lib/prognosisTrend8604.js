@@ -53,6 +53,7 @@ import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { RACE_DATES_WITH_SUNDAY_TRANSITION } from "./calendarStartDate.js";
 import { DISPLAY_RECIPE_KEYS, abilityValue, roleOutputRaw } from "./weights/displayRecipes.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { copenhagenDateString } from "./copenhagenTime.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled } from "./prognosisTrendFlag.js";
 
@@ -646,6 +647,32 @@ export function trendTypes(row, nowByType) {
     const now = Math.round(nowByType[type]);
     return { key: type, now, prog: clamp(Math.max(row.types[type], top ? now : 1), 1, 99) };
   });
+}
+
+export const PROGNOSIS_TREND_STATE_TABLE = "prognosis_trend_state";
+
+/**
+ * Kommer typelisten snart? Kun sandt i overgangen til en ny beregning: den fulde kørsel med den
+ * er ikke færdig endnu, og kørslen var i gang i dag eller i går. Har den fulde kørsel været der,
+ * eller står den stille, kommer rækken ikke af sig selv (fx uden evner eller fødselsdato), og
+ * så loves intet. Ren funktion; `state` er rækken i prognosis_trend_state.
+ */
+export function trendTypesArriving(state, now) {
+  if (!state?.full_run_date || state.model_version === PROGNOSIS_TREND_VERSION) return false;
+  return daysBetween(state.full_run_date, copenhagenDateString(now)) <= 1;
+}
+
+/** Læser hukommelsen til trendTypesArriving. Teksten er kun en hjælp: en fejl viser ingenting. */
+export async function loadTrendTypesArriving(supabase, now) {
+  const read = (columns) => supabase.from(PROGNOSIS_TREND_STATE_TABLE).select(columns).eq("id", 1).maybeSingle();
+  // schema-columns-ok: model_version kommer fra 2026-12-17-9230-prognosis-types.sql
+  let { data, error } = await read("full_run_date, model_version");
+  if (["42703", "PGRST204"].includes(error?.code)) ({ data, error } = await read("full_run_date"));
+  if (error) {
+    console.error(`prognosis trend state: ${error.message}`);
+    return false;
+  }
+  return trendTypesArriving(data, now);
 }
 
 const TREND_COLUMNS = "rider_id, value, learning, horizon, model_version";

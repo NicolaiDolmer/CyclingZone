@@ -36,7 +36,7 @@ import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { PROGNOSIS_PACE_DAYS, pacePrognosis } from "./riderPrognosis.js";
 import { resolveScoutBandSeasonNumber, scoutBandAge } from "./scoutBandAge.js";
 import { roleOutputRaw } from "./weights/displayRecipes.js";
-import { loadTrendPrognoses, trendTypes } from "./prognosisTrend8604.js"; // #8604/#9230 trend-prognosen (kontakt-gated)
+import { loadTrendPrognoses, loadTrendTypesArriving, trendTypes } from "./prognosisTrend8604.js"; // #8604/#9230 trend-prognosen (kontakt-gated)
 
 // Bevidst kun de visningsfelter publicEstimateView bruger.
 const ESTIMATE_COLUMNS = "rider_id, value, certainty, previous_value, previous_certainty, changed_at";
@@ -459,9 +459,13 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
   // #9230 (ejer 17/12): typerne og det store tal kommer fra samme gemte række. Har rækken endnu
   // ingen typer (lige efter deploy, eller en rytter købt for lidt siden), vises ingen liste,
   // aldrig tal fra den gamle beregning.
-  const trendRows = useTrend && bands.length
-    ? trendTypes(trend.rows.get(rider.id), Object.fromEntries(bands.filter((band) => band.now != null).map((band) => [band.key, band.now]))) ?? []
+  const computed = useTrend && bands.length
+    ? trendTypes(trend.rows.get(rider.id), Object.fromEntries(bands.filter((band) => band.now != null).map((band) => [band.key, band.now])))
     : null;
+  const trendRows = useTrend && bands.length ? computed ?? [] : null;
+  // Står det store tal uden typer, siger svaret, om de er på vej. Uden evner eller fødselsdato er
+  // `bands` tom: så kommer der aldrig en liste, og skærmen viser ingenting.
+  const typesPending = trendRows?.length === 0 && trend.rows.has(rider.id) && await loadTrendTypesArriving(supabase, clock);
   const types = trendRows ?? (typesBasis === "prognosis" ? prognosisRows : potentials);
   return {
     potentialView,
@@ -469,6 +473,7 @@ export async function buildScoutingReportFromView(supabase, { teamId, rider, own
     level, maxLevel, own, looks,
     primaryKey: rider.primary_type ?? null,
     ...(types.length ? { types, typesBasis } : {}),
+    ...(typesPending ? { typesPending: true } : {}),
     ...(types.length && noTrainingBasis ? { typesFallback: "noTrainingBasis" } : {}),
     verdict: estimateVerdict({ view: potentialView, age, own, level, maxLevel, rating }),
     pastPeak: pastPeakFromAging(age, await loadPastPeakAging(supabase, { now: clock })), // regel 16: uret injiceres

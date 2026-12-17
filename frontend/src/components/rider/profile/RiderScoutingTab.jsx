@@ -210,7 +210,7 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", y
       : { title: "typesTitle", subtitle: trainedSubtitle, primary: "primaryProgressionLabel", legend: "typesLegendNoLoft" };
   return (
     <SectionCard>
-      <div className="flex items-baseline justify-between gap-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis} data-types-horizon={year ? "year" : "top"}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis} data-types-horizon={year ? "year" : "top"}>
         <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
           {t(`profile.scouting.${copy.title}`)}
         </h3>
@@ -366,12 +366,12 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
   );
 }
 
-// #9230: lige efter skiftet findes det store tal, men typerne er ikke regnet endnu. Sig det
-// kort i stedet for at lade listen mangle uden forklaring.
+// #9230: lige efter skiftet findes det store tal, men typerne er ikke regnet endnu. Serveren
+// siger `typesPending`, kun når listen er på vej; ellers vises ingenting.
 function TypesPending({ year, t }) {
   return (
     <SectionCard>
-      <div className="flex items-baseline justify-between gap-2" data-testid="scouting-types-pending">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2" data-testid="scouting-types-pending">
         <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
           {t(year ? "profile.scouting.typesTitleYear" : "profile.scouting.typesTitle")}
         </h3>
@@ -388,7 +388,7 @@ export function EstimateReport({ view, report, rider, canLookAgain, scoutAction,
   const prognosis = prognosisViewOf(report);
   const untrained = isUntrainedPrognosis(prognosis);
   const hasTypes = report.types?.length > 0;
-  const typesPending = report.own && !hasTypes && prognosis?.hidden === false && prognosis.basis === "trend";
+  const typesPending = report.own && !hasTypes && report.typesPending === true;
   return (
     <div className="space-y-3">
       <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />

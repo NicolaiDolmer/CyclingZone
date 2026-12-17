@@ -218,16 +218,16 @@ test("#9230: det store tal uden typeliste giver en kort linje, kun for egne rytt
     const i18n = await i18nFor(lng);
     const scouting = locale(lng, "rider").profile.scouting;
     for (const horizon of [undefined, "year"]) {
-      const html = render(i18n, { own: true, types: undefined, prognosisView: { hidden: false, value: 57, basis: "trend", horizon } });
+      const html = render(i18n, { own: true, types: undefined, typesPending: true, prognosisView: { hidden: false, value: 57, basis: "trend", horizon } });
       assert.match(html, /data-testid="scouting-types-pending"/, lng);
       assert.ok(html.includes(`>${scouting.typesPending}<`), lng);
       assert.ok(html.includes(`>${horizon ? scouting.typesTitleYear : scouting.typesTitle}<`), lng);
     }
     for (const over of [
-      { own: false, types: undefined },
+      { own: false, types: undefined, typesPending: true },
+      { own: true, types: undefined, prognosisView: { hidden: false, value: 57, basis: "trend" } },
       { own: true, types: undefined, prognosisView: { hidden: true, reason: "pending" } },
-      { own: true, types: undefined, prognosisView: { hidden: false, value: 57 } },
-      { own: true, prognosisView: { hidden: false, value: 57, basis: "trend" } },
+      { own: true, typesPending: true, prognosisView: { hidden: false, value: 57, basis: "trend" } },
     ]) assert.doesNotMatch(render(i18n, over), /scouting-types-pending/, lng);
   }
 });
@@ -254,7 +254,7 @@ test("#9230: hver bar siger sin betydning til skærmlæsere, på alle fem sprog"
 test("#9230: Hjælp beskriver kun det, fanen viser", () => {
   for (const lng of ["en", "da", "es", "fr", "nl"]) {
     const text = locale(lng, "help").sections.riders.potentialBestRoleEstimate.text;
-    assert.doesNotMatch(text, /(approx\.|ca\.|aprox\.|env\.) 74/, `${lng}: tallet vises uden "ca."`);
+    assert.doesNotMatch(text, /(approx\.|ca\.|aprox\.|env\.) 74|74 ·/, `${lng}: tallet står alene`);
   }
 });
 

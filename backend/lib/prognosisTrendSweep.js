@@ -19,7 +19,7 @@ import { captureException } from "./sentry.js";
 import { privateConfigHash } from "./privateConfig.ts";
 import { POTENTIAL_ESTIMATES_TABLE, loadEstimateDevelopmentXp, loadEstimateTeamIds, raiseEstimatesToLowest } from "./potentialEstimateWriter.js";
 import {
-  DEFAULT_PERSISTENCE, PROGNOSIS_TREND_TABLE, PROGNOSIS_TREND_VERSION, TREND_RECENT_DAYS,
+  DEFAULT_PERSISTENCE, PROGNOSIS_TREND_STATE_TABLE, PROGNOSIS_TREND_TABLE, PROGNOSIS_TREND_VERSION, TREND_RECENT_DAYS,
   clamp, computeTrendPrognosis, dateRatios, daysBetween, isPrognosisTrendEnabled, measurePersistenceByAge, priorDatesAt, priorFactorFromSamples,
   priorPotentialFromEstimate, validPersistence, settledXpDates, standardPriorPace, trendPace, trendRowContradicts,
 } from "./prognosisTrend8604.js";
@@ -186,7 +186,7 @@ export async function publishTeam({ io, summary, season, params, factor, persist
 // Kørslens hukommelse (ejer 28/11): dagens fulde kørsel, målingen af "normal træning" og
 // holdene, der fejlede, gemmes i databasen, så et deploy eller en genstart ikke starter en
 // ny fuld kørsel, og et fejlende hold prøves alene næste time.
-export const PROGNOSIS_TREND_STATE_TABLE = "prognosis_trend_state";
+export { PROGNOSIS_TREND_STATE_TABLE };
 
 /** Hukommelsen i databasen (én række, id 1). */
 export function supabaseTrendStateStore(supabase) {
