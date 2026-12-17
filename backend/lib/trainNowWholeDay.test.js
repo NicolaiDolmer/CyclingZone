@@ -2,9 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
-  planWholeDayPress, settleWholeDayPress,
-} from "./trainNowWholeDay.js";
+import { settleWholeDayPress } from "./trainNowWholeDay.js";
+import { planWholeDayPress } from "./trainingRaceSlot9248.ts";
 import { runTrainNow, TRAIN_NOW_FLAG_KEY } from "./trainNow.js";
 import { TRAINING_RESERVATION_HELD } from "./dailyTrainingEngine.js";
 

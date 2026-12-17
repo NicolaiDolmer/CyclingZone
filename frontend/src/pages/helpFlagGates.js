@@ -77,6 +77,10 @@ const AGING_V2_ON =Object.freeze({ flag: "development_v2_aging_enabled", when: t
 const POTENTIAL_ESTIMATE_OFF = Object.freeze({ flag: "potential_estimate_display", when: false });
 const POTENTIAL_ESTIMATE_ON = Object.freeze({ flag: "potential_estimate_display", when: true });
 
+// #9248: traening og loeb i loebsdagsraekkefoelge.
+const RACE_SLOT_GUARD_OFF = Object.freeze({ flag: "training_race_slot_guard_9248", when: false });
+const RACE_SLOT_GUARD_ON = Object.freeze({ flag: "training_race_slot_guard_9248", when: true });
+
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
  * blokke modsiger hinanden og maa aldrig staa side om side. `when` er den
@@ -114,7 +118,9 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     runDayNow: RACE_DAY_TICK_ON,
     // #7737: Traen nu med beta-forbeholdet indtil kontakten er on for viewer'en, saa uden.
     trainNowBeta: Object.freeze({ flag: "training_train_now_instant", when: false }),
-    trainNowInstant: Object.freeze({ flag: "training_train_now_instant", when: true }),
+    // #9248: med vaernet on traener trykket kun felterne foer rytterens naeste etape (tvillingen nedenfor).
+    trainNowInstant: Object.freeze({ flag: "training_train_now_instant", when: true, and: RACE_SLOT_GUARD_OFF }),
+    trainNowRaceOrder: Object.freeze({ flag: "training_train_now_instant", when: true, and: RACE_SLOT_GUARD_ON }),
     trainNowBonus: withXp({ flag: "training_train_now_bonus", when: true }, XP_OFF),
     trainNowBonusXp: withXp({ flag: "training_train_now_bonus", when: true }, XP_ON),
     trainToday: RACE_DAY_TICK_OFF,

@@ -1493,6 +1493,10 @@
         "title": "Train now",
         "text": "Train now applies today's free training slots when you press the button. Form and fatigue update immediately, and today's races use the updated condition. A race still takes its own slot; it is settled after the race. You never get training twice for the same slot. Riders included in the press cannot be entered in new races today. Riders in the press cannot be taken out of today's races either, and today's training plan is locked after the press. Riders you buy or promote after the press can still race today. You can still plan later dates. If you do not press Train now, training runs automatically after today's races as usual. The evening run at 20:00 never trains a rider twice."
       },
+      "trainNowRaceOrder": {
+        "title": "Train now",
+        "text": "Training and racing are processed in race-day order. Train now can process the training slots before the rider's next uncompleted stage. Slots after the stage wait until its load is known. Each slot settles once. Riders included in the press cannot be entered in new races today. Riders in the press cannot be taken out of today's races either, and today's training plan is locked after the press. Riders you buy or promote after the press can still race today. You can still plan later dates. If you do not press Train now, training runs automatically after today's races as usual."
+      },
       "trainNowBonus": {
         "title": "Train now bonus",
         "text": "When the Train now bonus is on, riders you train yourself with Train now get a small extra bonus on that day's training progress. It only counts when you press Train now yourself, before your team's automatic training has run for the day. Training that runs automatically never gives the bonus. The receipt marks the riders who got it. Ability caps still hold: the bonus never lifts a rider above what he can reach."

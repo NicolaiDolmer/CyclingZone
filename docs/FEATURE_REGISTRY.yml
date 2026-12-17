@@ -1526,6 +1526,18 @@ features:
     roadmap_en: "Train now takes effect immediately: today's free training applies at once, and form and fatigue carry into today's races."
     roadmap_da: "Træn nu virker med det samme: dagens ledige træning udføres straks, og form og træthed tæller med i dagens løb."
 
+  - id: training-race-slot-guard
+    area: training
+    title_en: One race day, one use
+    title_da: Én løbsdag, én brug
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 9248
+    verified: 2026-12-17
+    note: "Nøgle training_race_slot_guard_9248, seedet off. Tændes efter ejerens ja (#9472)."
+    decision: taend
+    decide_by: 2027-01-15
+
   - id: train-now-whole-day
     area: training
     title_en: Train now B
