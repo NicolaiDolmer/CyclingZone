@@ -105,6 +105,25 @@ for (const tanstack of [false, true]) {
     // Siden kan ikke rulle vandret, heller ikke med CZ$ ved summen.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
+    // Ejer 17/12 (P16): på telefon er hvert punkt mindst 44 x 44 px og overlapper hverken
+    // de andre punkter, fanerne over linjen eller knapperne under den.
+    if (width <= 640) {
+      const { targets, around } = await line.evaluate((el) => {
+        const rect = (e: Element) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
+        const visible = [...document.querySelectorAll("main a, main button")].filter((e) => !el.contains(e) && e.getBoundingClientRect().height > 0);
+        return { targets: [...el.querySelectorAll("a, button")].map(rect), around: visible.map(rect) };
+      });
+      expect(targets).toHaveLength(3);
+      targets.forEach((a, i) => {
+        expect(a.bottom - a.top).toBeGreaterThanOrEqual(43.9);
+        expect(a.right - a.left).toBeGreaterThanOrEqual(44);
+        for (const b of [...targets.slice(i + 1), ...around]) {
+          const overlap = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+          expect(overlap, JSON.stringify({ a, b })).toBe(false);
+        }
+      });
+    }
+
     // Ejer 17/12: ledige pladser åbner Auktioner i stedet for at filtrere.
     await places.click();
     await expect(page).toHaveURL(/\/auctions$/);

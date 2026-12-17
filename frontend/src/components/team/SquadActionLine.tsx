@@ -8,6 +8,11 @@ import { Link } from "react-router";
 import { formatNumber } from "../../lib/intl";
 import type { SquadAction, SquadFilterKey } from "./squadActionModel.ts";
 
+// Touch: ægte 44 px høje trykflader uden overlap (P16, ejer 17/12). Polstringen bruger
+// luften op til fanerne og ned til knapperne, så linjens egne margener er væk her.
+const TOUCH_LINE = "[@media(max-width:640px),(pointer:coarse)]:-mt-3.5 [@media(max-width:640px),(pointer:coarse)]:mb-0";
+const TOUCH_TARGET = "[@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11 [@media(max-width:640px),(pointer:coarse)]:py-[12.25px]";
+
 interface SquadActionLineProps {
   actions: SquadAction[];
   active: SquadFilterKey | null;
@@ -23,7 +28,7 @@ export default function SquadActionLine({ actions, active, seasonNumber, onPick 
       role="group"
       aria-label={t("squad.actions.ariaLabel")}
       data-testid="squad-action-line"
-      className="-mt-[3px] mb-[9px] flex flex-wrap items-center text-[13px] sm:mb-[11px]"
+      className={`-mt-[3px] mb-[11px] flex flex-wrap items-center text-[13px] ${TOUCH_LINE}`}
     >
       {actions.map(({ key, count }, i) => {
         const on = key === active;
@@ -33,7 +38,7 @@ export default function SquadActionLine({ actions, active, seasonNumber, onPick 
         const short = key === "places" ? long
           : key === "contracts" ? t("squad.actions.contractsShort", { count })
             : t("squad.actions.listedShort");
-        const className = `me-[18px] whitespace-nowrap py-[3px] text-cz-1 underline underline-offset-[3px] transition-colors duration-150 sm:me-0 ${on ? "font-semibold decoration-cz-1" : "decoration-cz-3/40 hover:decoration-cz-1"}`;
+        const className = `me-[18px] whitespace-nowrap py-[3px] ${TOUCH_TARGET} text-cz-1 underline underline-offset-[3px] transition-colors duration-150 sm:me-0 ${on ? "font-semibold decoration-cz-1" : "decoration-cz-3/40 hover:decoration-cz-1"}`;
         const label = (
           <>
             <b className="font-data tabular-nums">{formatNumber(count)}</b>{" "}
