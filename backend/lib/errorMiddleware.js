@@ -22,6 +22,12 @@
 // test — se kommentaren i lib/queryParserSimple.routes.test.js.
 
 import { STATUS_CODES } from "node:http";
+import { logger9086 } from "./requestLog9086.js";
+
+// #9086: første modul på den nye logger. Linjerne herfra bærer selv kaldets
+// request-id (samme nummer som svarhovedet X-Request-Id og Sentry-tagget), så en
+// 500 i loggen kan findes ud fra det nummer, spilleren ser.
+const log = logger9086("express");
 
 /**
  * Udled HTTP-status af en fejl. Samme felt-rækkefølge som Sentrys egen
@@ -122,13 +128,13 @@ export function errorMiddleware(err, _req, res, next) {
   const status = resolveErrorStatus(err);
 
   if (status >= 500) {
-    console.error("[express] unhandled error:", err?.message || err);
+    log.error({ error: String(err?.message || err) }, "unhandled error");
     res.status(500).json({ error: "Internal server error" });
     return;
   }
 
   // 4xx er klient-fejl, ikke driftshændelser — log kort som warn så de kan
   // ses i Railway-loggen uden at ligne nedbrud.
-  console.warn(`[express] client error ${status}:`, err?.message || err);
+  log.warn({ status, error: String(err?.message || err) }, "client error");
   res.status(status).json(clientErrorBody(err, status));
 }
