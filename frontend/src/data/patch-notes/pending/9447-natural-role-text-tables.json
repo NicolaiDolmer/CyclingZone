@@ -8,11 +8,11 @@
       "area": "interface",
       "en": {
         "title": "Natural role is plain text in more tables",
-        "body": "A rider's natural role is now plain text instead of a gold box in the tables for scouting reports, team development, the academy, youth squads, planning, race selection and training development. It reads the same way as in the rider database. On a phone, a long role name wraps onto a new line instead of making the table wider, and the race selection cards show the full role names."
+        "body": "A rider's natural role is now plain text instead of a gold box in the tables for scouting reports, team development, the academy, youth squads, planning, race selection and training development. It reads the same way as in the rider database. On a phone, a long role name wraps onto a new line instead of making the table wider, and the race selection cards show the full role names. In training development, the 30-day rating label now spells out days."
       },
       "da": {
         "title": "Naturlig rolle er almindelig tekst i flere tabeller",
-        "body": "En rytters naturlige rolle står nu som almindelig tekst i stedet for en guldfarvet boks i tabellerne for scoutrapporter, holdets udvikling, akademiet, ungdomstrupperne, planlægning, holdudtagelse og træningens udvikling. Den ser ud på samme måde som i rytterdatabasen. På telefonen bryder et langt rollenavn over på en ny linje i stedet for at gøre tabellen bredere, og kortene i holdudtagelsen viser rollernes fulde navne."
+        "body": "En rytters naturlige rolle står nu som almindelig tekst i stedet for en guldfarvet boks i tabellerne for scoutrapporter, holdets udvikling, akademiet, ungdomstrupperne, planlægning, holdudtagelse og træningens udvikling. Den ser ud på samme måde som i rytterdatabasen. På telefonen bryder et langt rollenavn over på en ny linje i stedet for at gøre tabellen bredere, og kortene i holdudtagelsen viser rollernes fulde navne. I træningens udvikling står der nu »30 dage« i ratingkolonnens navn."
       },
       "refs": [
         9447
