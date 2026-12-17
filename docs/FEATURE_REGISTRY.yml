@@ -242,7 +242,7 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motoren tilsluttet bag startstempel og 'Angrib på'-vælgeren bygget (#8828); jagten (trin 5) og kalibreringen mangler før tænding."
+    note: "Nøgle long_attack_7884 uden række (off). Motor (bag startstempel) og 'Angrib på'-vælger bygget (#8828); jagten (trin 5) og kalibrering mangler."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
@@ -906,7 +906,7 @@ features:
     ssot: docs/RIDER_GENERATION.md
     epic: 8696
     verified: 2026-11-25
-    note: "Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke."
+    note: "Ejer 25/11: #5327 indgår i #8696 (fødsel fra egne priors). Eksisterende ryttere ændres ikke."
 
   # --- training ------------------------------------------------------------
   - id: daily-training
@@ -1335,7 +1335,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 5841
     verified: 2026-11-25
-    note: "Ejer 25/11: S6 materialiseres manuelt. Automatisk kalender fra S7. Kontakten har ingen række i prod 25/11 (= off)."
+    note: "Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod 25/11 (= off)."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
@@ -1356,7 +1356,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 9302
     verified: 2026-12-09
-    note: "#9304 genindfører cron fra S7 bag season_cutover_enabled. Slukket ved fravær, off, beta eller læsefejl. Aktivering kræver ejer-go."
+    note: "#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go."
     decision: ejer-beslutning
     decide_by: 2026-12-27
 
