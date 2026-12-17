@@ -47,10 +47,9 @@ test("et tryk viser præcis de ryttere, punktet tæller", () => {
   const listings = { s1: {}, u: {} };
   const riders = [...seniors(4, { contract_end_season: 6 }), rider("u", { is_academy: true }), rider("ind", { _isIncoming: true })];
   const c = { ...ctx, listings };
-  const shown = (key: "places" | "contracts" | "listed") => riders.filter((r) => matchesSquadAction(key, r, c)).length;
+  const shown = (key: "contracts" | "listed") => riders.filter((r) => matchesSquadAction(key, r, c)).length;
   assert.equal(shown("contracts"), countOf(riders, "contracts", c));
   assert.equal(shown("listed"), countOf(riders, "listed", c));
-  assert.equal(shown("places"), c.squadCap - countOf(riders, "places", c)!, "ledige pladser viser dem, der fylder pladserne");
 });
 
 test("linjen er væk, når der intet er at gøre, og når truppen er tom", () => {
@@ -60,8 +59,8 @@ test("linjen er væk, når der intet er at gøre, og når truppen er tom", () =>
 });
 
 test("filteret slipper, når dets punkt forsvinder", () => {
-  const actions = squadActions(seniors(25), ctx);
-  assert.equal(activeSquadAction("places", actions), "places");
+  const actions = squadActions(seniors(25, { contract_end_season: 6 }), ctx);
+  assert.equal(activeSquadAction("contracts", actions), "contracts");
   assert.equal(activeSquadAction("listed", actions), null);
   assert.equal(activeSquadAction(null, actions), null);
 });

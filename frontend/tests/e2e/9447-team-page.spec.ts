@@ -58,14 +58,15 @@ for (const tanstack of [false, true]) {
   test(`#9447 Mit hold, tabelkontakten ${tanstack ? "tændt" : "slukket"}: fane, linje, filter og sum følges ad`, async ({ page }) => {
     await openTeam(page, { tanstack });
     const line = page.getByTestId("squad-action-line");
+    const places = line.getByRole("link");
     const buttons = line.getByRole("button");
 
     await expect(page.getByRole("tab", { name: "Trup 25/30" })).toBeVisible();
     await expect(page.getByText(/^Manager: .+ · Division \d$/)).toBeVisible();
-    await expect(buttons).toHaveCount(3);
-    await expect(buttons.nth(0)).toContainText("5");
-    await expect(buttons.nth(1)).toContainText("3");
-    await expect(buttons.nth(2)).toContainText("2");
+    await expect(places).toContainText("5");
+    await expect(buttons).toHaveCount(2);
+    await expect(buttons.nth(0)).toContainText("3");
+    await expect(buttons.nth(1)).toContainText("2");
 
     await expect(bodyRows(page)).toHaveCount(25);
     await revealMobileTableColumn(page, /^Værdi$/);
@@ -78,20 +79,19 @@ for (const tanstack of [false, true]) {
     await expect(bodyRows(page).first()).not.toContainText("CZ$");
 
     // Et tryk filtrerer tabellen, og summen følger med.
-    await buttons.nth(1).click();
-    await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await buttons.nth(0).click();
+    await expect(buttons.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(bodyRows(page)).toHaveCount(3);
     await expect(sumRow(page)).toContainText("3 ryttere");
     expect(digits(await sumRow(page).innerText())).toContain(String(3 * VALUE));
 
-    await buttons.nth(2).click();
+    await buttons.nth(1).click();
     await expect(bodyRows(page)).toHaveCount(2);
-    await buttons.nth(0).click();
-    await expect(bodyRows(page)).toHaveCount(25);
 
     // Andet tryk på samme punkt slår filteret fra.
-    await buttons.nth(0).click();
+    await buttons.nth(1).click();
     await expect(line.locator('[aria-pressed="true"]')).toHaveCount(0);
+    await expect(bodyRows(page)).toHaveCount(25);
 
     // Prisen i LISTE-mærket bliver inde i tabellens ramme, også på telefonen, hvor summen
     // gør Værdi-kolonnen bredere: den rykker ned under ordet i stedet for at blive klippet.
@@ -104,6 +104,10 @@ for (const tanstack of [false, true]) {
 
     // Siden kan ikke rulle vandret, heller ikke med CZ$ ved summen.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    // Ejer 17/12: ledige pladser åbner Auktioner i stedet for at filtrere.
+    await places.click();
+    await expect(page).toHaveURL(/\/auctions$/);
   });
 }
 

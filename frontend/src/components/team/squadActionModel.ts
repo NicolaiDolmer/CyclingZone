@@ -1,12 +1,15 @@
 // #9447 (ejer 17/12, valg 3c) · Linjen over truppen med det, manageren kan gøre noget ved.
 //
-// Hver sætning har sin egen regel her og sin egen test. Samme regel tæller tallet og
-// filtrerer tabellen, så et tryk altid viser præcis det antal, der står i sætningen.
+// Hver sætning har sin egen regel her og sin egen test. Ledige pladser er et link til
+// Auktioner (ejer 17/12). De to andre filtrerer: samme regel tæller tallet og vælger
+// rækkerne, så et tryk altid viser præcis det antal, der står i sætningen.
 // Et punkt uden noget at sige findes ikke i listen; er listen tom, er linjen væk.
 import { isContractAwaitingRelease } from "../../../../backend/lib/contractOfferEligibility.js";
 import { contractExpiringBadgeKey } from "../../lib/riderAge.js";
 
-export type SquadActionKey = "places" | "contracts" | "listed";
+/** De punkter, der filtrerer tabellen. */
+export type SquadFilterKey = "contracts" | "listed";
+export type SquadActionKey = "places" | SquadFilterKey;
 
 export interface SquadActionRider {
   id: string;
@@ -47,8 +50,7 @@ export function isOnTransferList(rider: SquadActionRider, listings: Record<strin
 }
 
 /** Hvilke ryttere tabellen viser, når der trykkes på punktet. */
-export function matchesSquadAction(key: SquadActionKey, rider: SquadActionRider, ctx: SquadActionContext): boolean {
-  if (key === "places") return countsTowardCap(rider);
+export function matchesSquadAction(key: SquadFilterKey, rider: SquadActionRider, ctx: SquadActionContext): boolean {
   if (key === "contracts") return expiresAfterSeason(rider, ctx.seasonNumber);
   return isOnTransferList(rider, ctx.listings);
 }
@@ -65,7 +67,7 @@ export function squadActions(riders: SquadActionRider[], ctx: SquadActionContext
 }
 
 /** Det aktive filter, eller null når dets punkt er forsvundet (fx annoncen er trukket). */
-export function activeSquadAction(picked: SquadActionKey | null, actions: SquadAction[]): SquadActionKey | null {
+export function activeSquadAction(picked: SquadFilterKey | null, actions: SquadAction[]): SquadFilterKey | null {
   return picked && actions.some((action) => action.key === picked) ? picked : null;
 }
 
