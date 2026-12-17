@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Standings",
+      "area": "interface",
+      "en": {
+        "title": "Searching the standings keeps the real rank",
+        "body": "A team you searched for could show as number 1 with the Leader badge. It now keeps its real position."
+      },
+      "da": {
+        "title": "Søgning i stillingen beholder den rigtige placering",
+        "body": "Et hold, du søgte efter, kunne stå som nummer 1 med Fører-mærke. Nu beholder det sin rigtige placering."
+      },
+      "refs": [
+        9493
+      ]
+    }
+  ]
+}

@@ -80,3 +80,30 @@ test("gold = leader chip on rank 1; you = neutral badge, never gold (#481 PR-3)"
   // Exactly one leader chip in the whole division table.
   await expect(page.getByText(/^(Leader|Fører)$/)).toHaveCount(1);
 });
+
+// #9493: søgningen må ikke flytte et hold op på førstepladsen. Placering og
+// fører hører til hele divisionen, ikke til søgeresultatet.
+test("searching keeps the real rank and never hands out the leader chip (#9493)", async ({ page }) => {
+  await setup(page, "light");
+
+  // På telefon ligger feltet bag søge-ikonet i tabellens titellinje.
+  const openSearch = page.getByTestId("standings-search-open");
+  if (await openSearch.isVisible()) await openSearch.click();
+  const search = page.getByPlaceholder(/search|søg/i).locator("visible=true").first();
+  await search.fill("Granite");
+
+  const row = page.getByRole("row").filter({ hasText: "Granite Riders" });
+  await expect(row).toBeVisible();
+  await expect(page.getByText("Skybound Racing")).toHaveCount(0);
+  if (process.env.SHOT_9493) {
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${process.env.SHOT_9493}-${test.info().project.name}.png` });
+  }
+  await expect(row.getByRole("button").first()).toHaveText("5");
+  await expect(page.getByText(/^(Leader|Fører)$/)).toHaveCount(0);
+
+  await search.fill("Skybound");
+  const leader = page.getByRole("row").filter({ hasText: "Skybound Racing" });
+  await expect(leader.getByRole("button").first()).toHaveText("1");
+  await expect(leader.getByText(/^(Leader|Fører)$/)).toBeVisible();
+});
