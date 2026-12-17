@@ -97,7 +97,7 @@ test("dialogen: løb, starttid og hvor mange der er tilbage, kun berettigede ryt
     schedule: [{ race_id: "leman", stage_number: 1, scheduled_at: "2026-12-18T14:00:00Z" }],
   }), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6, now: NOW });
   assert.equal(healed.races[0].ridersLeft, 5, "skaden måles på løbsdagen: rask til løbet i morgen tæller med");
-  const locked = await loadMoveRaceImpact(db(), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6 });
+  const locked = await loadMoveRaceImpact(db(), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6, now: NOW });
   assert.equal(locked.locked.errorCode, "rider_locked_for_race_move");
 });
 
