@@ -91,6 +91,7 @@ test("Klub staff tab shows no total salary line when my team has no staff (#9447
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     const res = clubMockRoute("GET", "/api/staff/directory", "", null);
+    if (!res) return route.fallback();
     const staff = (res.body as { staff: { teamName: string }[] }).staff.filter((row) => row.teamName !== "Dit hold");
     return route.fulfill({
       status: 200,
