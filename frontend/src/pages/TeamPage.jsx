@@ -49,6 +49,7 @@ import { extendCapGate } from "../lib/extendCapGate.js";
 import { cycleSortState } from "../lib/riderSort";
 import ContractsTab from "../components/team/ContractsTab.tsx"; // #6855
 import { readSquadSort, writeSortParams, SQUAD_SORT_PARAM, SQUAD_DIR_PARAM } from "../components/team/contractsTabModel.ts"; // #6855
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
@@ -623,6 +624,9 @@ function OwnTransferListingBadge({ listing }) {
   );
 }
 
+// Kolonnerne yderst i Overblik og navnet holder 8 px luft; resten holder 4 px på hver side.
+const OVERVIEW_EDGE_COLUMNS = new Set(["nation", "name", "action"]);
+
 function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadCap, squadFilter, reputationOn }) {
   const { t } = useTranslation("team");
   // #1131: fulde stat-navne som native tooltip på de forkortede kolonne-headers.
@@ -633,6 +637,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // /team var klik på værdi-/potentiale-cellen). Samme row-as-link-mønster som
   // /riders (RiderRow). Navn-linket + Handling-knappen stopper propagation.
   const navigate = useNavigate();
+  const isMobile = useIsMobileViewport();
   // #1095: eksplicit "nuværende" vs "kommende" trup-visning i stedet for
   // vis/skjul-toggles — spillere med ind-/udgående ryttere skal tydeligt
   // kunne se begge tilstande.
@@ -966,7 +971,11 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // er det ~830px på desktop → ingen vandret scroll, og typen beholder sin egen
   // kolonne i stedet for at ligge under navnet.
   const abilityModeColumns = [nationColumn, nameColumn, ratingColumn, typeColumn, ...abilityColumns];
-  const columns = tableMode === "abilities" ? abilityModeColumns : overviewColumns;
+  // #9447 (ejer 17/12): Kontrakt og «Sælg / Auktion» skal kunne ses på 1440 px uden vandret rul.
+  // Derfor smallere luft på computer. Telefonen og evne-tilstanden er uændrede.
+  const columns = tableMode === "abilities" ? abilityModeColumns
+    : isMobile ? overviewColumns
+    : overviewColumns.map((col) => (OVERVIEW_EDGE_COLUMNS.has(col.key) ? { ...col, compact: true } : { ...col, tight: true }));
 
   // D-047 (#5102): Mit holds tre standardkolonner paa mobil. Ejer-beslutning
   // #7233 (ejer 24/11): rating, vaerdi og Status i Overblik. Loen kan

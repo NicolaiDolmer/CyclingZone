@@ -32,10 +32,10 @@ function preflight(route: Route): boolean {
   return true;
 }
 
-async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED }: { tanstack: boolean; riders?: RiderRow[]; listed?: string[] }) {
+async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED, extraFlags = {} }: { tanstack: boolean; riders?: RiderRow[]; listed?: string[]; extraFlags?: Record<string, boolean> }) {
   await stabilizePage(page);
   await installNetworkMocks(page);
-  const flags = { tanstack_table_9074: tanstack };
+  const flags = { tanstack_table_9074: tanstack, ...extraFlags };
   await page.route("**/api/feature-flags**", (route) => (preflight(route) ? undefined : json(route, { flags, ...flags })));
   await page.route("**/rest/v1/transfer_listings*", (route) => (preflight(route) ? undefined
     : json(route, listed.map((id, i) => ({ id: `listing-${i}`, rider_id: id, asking_price: 250_000, status: "open" })))));
@@ -198,6 +198,38 @@ for (const tanstack of [false, true]) {
       expect(digits(sums.texts.map((s) => s.text).join(" "))).toContain("10800000");
       expectSumsInPlace(sums, lang, true);
       expect(sums.table.right, lang).toBeLessThanOrEqual(sums.frame.right + 0.5);
+    }
+  });
+}
+
+// Ejer 17/12: Kontrakt og «Sælg / Auktion» skal kunne ses på 1440 px uden vandret rul. Målt med
+// de kolonner og overskrifter, spillerne har i dag (potentiale som tal, prognose, små bogstaver).
+// Spansk, fransk og hollandsk har længere ord og ruller stadig lidt ved 1440 px.
+for (const tanstack of [false, true]) {
+  test(`#9447 computer 1440 px, tabelkontakten ${tanstack ? "tændt" : "slukket"}: kontrakt og handling ses uden vandret rul`, async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1280) <= 640, "telefonens tabel ruller ikke");
+    const riders = BIG.map((r, i) => ({ ...r, primary_type: i % 2 ? "gc" : "cobbles", secondary_type: i % 2 ? "cobbles" : "gc" }));
+    const estimates = Object.fromEntries(riders.map((r) => [r.id, {
+      level: 3,
+      potentialView: { hidden: false, value: 72, certainty: "sure", previousValue: null, previousCertainty: null, changedAt: null },
+      prognosisView: { hidden: false, value: 74 },
+    }]));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openTeam(page, { tanstack, riders, extraFlags: { sentence_case_8725: true } });
+    await page.route("**/api/scouting/estimates**", (route) => (preflight(route) ? undefined : json(route, { teamId: TEST_TEAM.id, maxLevel: 3, estimates })));
+    for (const [lang, contract, action] of [["da", "Kontrakt", "Sælg / Auktion"], ["en", "Contract", "Sell / Auction"]] as const) {
+      await page.addInitScript((lng) => window.localStorage.setItem("cz_lang", lng), lang);
+      await page.goto("/team");
+      await expect(sumRow(page)).toContainText(LABELS[lang], { timeout: 20_000 });
+      await expect(page.getByRole("columnheader", { name: /^Prognos/ })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const sums = await measureSums(page);
+      expect(sums.table.right, `${lang}: tabellen ruller ikke`).toBeLessThanOrEqual(sums.frame.right + 0.5);
+      for (const cell of [page.getByRole("columnheader", { name: contract }), page.getByRole("button", { name: action }).first()]) {
+        const box = await cell.boundingBox();
+        expect(box!.x + box!.width, `${lang}: inde i rammen`).toBeLessThanOrEqual(sums.frame.right);
+      }
+      expectSumsInPlace(sums, lang, true);
     }
   });
 }

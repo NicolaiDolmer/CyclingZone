@@ -81,7 +81,16 @@ test("evne-tilstanden viser alle 15 evner + rating, uden de beskrivende kolonner
     /const abilityModeColumns = \[nationColumn, nameColumn, ratingColumn, typeColumn, \.\.\.abilityColumns\]/,
     "evne-tilstanden = navn + rating + type + de 15 evner; værdi/løn/status/kontrakt/handling er byttet ud",
   );
-  assert.match(src, /tableMode === "abilities" \? abilityModeColumns : overviewColumns/);
+  assert.match(src, /tableMode === "abilities" \? abilityModeColumns\n\s+: isMobile \? overviewColumns\n/);
+});
+
+test("Overblik på computer har smallere luft, så Kontrakt og handling kan ses på 1440 px (#9447, ejer 17/12)", () => {
+  assert.match(src, /const OVERVIEW_EDGE_COLUMNS = new Set\(\["nation", "name", "action"\]\);/);
+  assert.match(
+    src,
+    /: overviewColumns\.map\(\(col\) => \(OVERVIEW_EDGE_COLUMNS\.has\(col\.key\) \? \{ \.\.\.col, compact: true \} : \{ \.\.\.col, tight: true \}\)\)/,
+    "kun luften ændres: ingen kolonne skjules og ingen tekst kortes",
+  );
 });
 
 test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hinanden')", () => {
