@@ -1052,7 +1052,7 @@
   },
   "src/components/ui/Tabs.jsx": {
     "TS2322": 1,
-    "TS2339": 7
+    "TS2339": 5
   },
   "src/components/ui/Tooltip.jsx": {
     "TS2339": 7,
