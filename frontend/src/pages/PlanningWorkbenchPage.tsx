@@ -25,7 +25,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, PageLoader, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
-import RaceWorkbench, { type RaceWorkbenchHandle } from "../components/planning/RaceWorkbench.tsx";
+import RaceWorkbench, { type RaceWorkbenchHandle, type RereadRace } from "../components/planning/RaceWorkbench.tsx";
 import UnsavedBar from "../components/planning/UnsavedBar.tsx";
 import RaceSheet from "../components/planning/RaceSheet.tsx";
 import { usePeakBoardData } from "../components/planning/PeakView.tsx";
@@ -454,9 +454,9 @@ function Workbench() {
     if (workbenchRef.current?.isDirty()) setCloseAsk(true);
     else setSheetOpen(false);
   };
-  const discardAndClose = () => {
+  const discardAndClose = async () => {
     if (gate.current()) return;
-    workbenchRef.current?.discard();
+    await workbenchRef.current?.discard();
     setCloseAsk(false);
     setSheetOpen(false);
   };
@@ -470,9 +470,9 @@ function Workbench() {
 
   const pendingRace = pendingId ? allRaces.find((r) => r.id === pendingId) : null;
   const stay = () => setPendingId(null);
-  const discardAndOpen = () => {
+  const discardAndOpen = async () => {
     if (gate.current()) return;
-    workbenchRef.current?.discard();
+    await workbenchRef.current?.discard();
     const id = pendingId;
     setPendingId(null);
     if (id) selectRace(id);
@@ -498,12 +498,30 @@ function Workbench() {
     setLoadVersion((v) => v + 1);
   }, [bulk]);
 
-  // Kassér efter et gem uden svar: listen viser det, serveren har. Kan loebet ikke hentes, hentes hele saesonen
-  // forfra, saa en gammel trup aldrig staar som gemt (#9504).
-  const onReread = useCallback((raceId: string, next: SeasonEntry[] | null) => {
-    if (next) setEntries((cur) => replaceRaceEntries(cur, raceId, next));
-    else void fetchSeason();
-  }, [fetchSeason]);
+  // Holdet er meldt fra eller til igen i dette loeb, indtil saesonen hentes igen.
+  const setRaceWithdrawn = useCallback((raceId: string, isOut: boolean) => {
+    setWithdrawnHere((cur) => {
+      const next = new Set(cur);
+      if (isOut) next.add(raceId);
+      else next.delete(raceId);
+      return next;
+    });
+    setRejoined((cur) => {
+      const next = new Set(cur);
+      if (isOut) next.delete(raceId);
+      else next.add(raceId);
+      return next;
+    });
+  }, []);
+
+  // Kassér efter et gem uden svar: listen viser det, serveren har, ogsaa om holdet er meldt fra (et gem melder
+  // det til igen). Kan loebet ikke hentes, hentes hele saesonen forfra, saa en gammel trup aldrig staar som gemt (#9504).
+  const onReread = useCallback(async (raceId: string, next: RereadRace | null) => {
+    if (!next) return fetchSeason();
+    setEntries((cur) => replaceRaceEntries(cur, raceId, next.entries));
+    setRaceWithdrawn(raceId, next.withdrawn);
+    refreshSelectionReminder();
+  }, [fetchSeason, setRaceWithdrawn]);
 
   // ── Handlinger (variant B) ─────────────────────────────────────────────────
   // Omfanget og hvad hver handling ville aendre lige nu, i kladdens visning og inden for ét gems loft.
@@ -591,20 +609,9 @@ function Workbench() {
 
   const onWithdrawnChange = useCallback((raceId: string, isOut: boolean) => {
     bulk.drop([raceId]);
-    setWithdrawnHere((cur) => {
-      const next = new Set(cur);
-      if (isOut) next.add(raceId);
-      else next.delete(raceId);
-      return next;
-    });
-    setRejoined((cur) => {
-      const next = new Set(cur);
-      if (isOut) next.delete(raceId);
-      else next.add(raceId);
-      return next;
-    });
+    setRaceWithdrawn(raceId, isOut);
     refreshSelectionReminder();
-  }, [bulk]);
+  }, [bulk, setRaceWithdrawn]);
   // Samme fristboks som /planning: hvilke trupper mangler, og hvor lang tid er der til start.
   const { reminder } = useSelectionReminder();
   const toggleWeek = () => {

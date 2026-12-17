@@ -6,6 +6,8 @@ import { PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/p
 // #9504: en ryddet trup kan gemmes på den nye planlægningsside, og gemmet fortæller serveren, at
 // løbet er ryddet (så assistenten ikke fylder det igen). Kører på dansk (stabilizePage).
 const RACE_NAME = "Tour de Preview";
+const RACE_ID = "wb-preview";
+const OTHER_RACE = "Giro del Piceno";
 const EMPTY_RACE = "Gran Premio di Rovigo"; // i prøvedata: ingen ryttere, aldrig ryddet
 const ONE = "Holdet stiller ikke op i løbet, og assistenten fylder det ikke.";
 const HINT = "Ryd udtagelse: holdet stiller ikke op i løbet, og assistenten fylder det ikke.";
@@ -250,12 +252,14 @@ test("løbssidens udtagelse åbner stadig, når serveren ikke kan se, om løbet 
 
 // Et gem uden svar: serveren kan have tømt truppen, selvom spilleren ser en fejl. Siden må derefter kun vise det, serveren har.
 /** PUT afbrydes. `committed`: serveren nåede at gemme; `reads`: kan løbet hentes bagefter? */
-async function loseSaves(page: Page, state: { committed: boolean; reads: boolean; seasonReads?: boolean }) {
+/** `held`: loebet hentes foerst, naar loeftet er indfriet. */
+async function loseSaves(page: Page, state: { committed: boolean; reads: boolean; seasonReads?: boolean; held?: Promise<void> }) {
   let lost = false;
   const emptied = () => lost && state.committed;
-  await page.route("**/api/races/*/selection", (route) => {
+  await page.route("**/api/races/*/selection", async (route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
     if (route.request().method() === "PUT") { lost = true; return route.abort("connectionreset"); }
+    if (lost && state.held) await state.held;
     if (lost && !state.reads) return route.abort("connectionreset");
     const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!);
     return json(route, emptied() ? { ...seed, selection: null, cleared: true } : { ...seed, cleared: false });
@@ -304,6 +308,49 @@ test("Ryd og gem uden svar, derefter Kassér: siden viser den trup, serveren har
   await expect(bench).toContainText(ONE);
   if (isMobile()) await page.keyboard.press("Escape");
   await expect(page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME })).toContainText("8 mangler");
+});
+
+test("Ryd og gem uden svar, derefter Kassér og åbn/luk: siden går først videre, når løbet er hentet igen (#9504)", async ({ page }) => {
+  let release = () => {};
+  const state = { committed: true, reads: true, held: new Promise<void>((r) => { release = r; }) };
+  const bench = await clearAndLose(page, state);
+  await expect(bench.getByRole("alert")).toBeVisible();
+  // Telefon: arket lukkes (Kassér og luk). Computer: et andet løb åbnes (Kassér og åbn).
+  if (isMobile()) await page.keyboard.press("Escape");
+  else await page.getByTestId("planning-race-row").filter({ hasText: OTHER_RACE }).click();
+  await page.getByTestId("planning-unsaved-bar").getByRole("button", { name: "Kassér", exact: true }).click();
+  await page.waitForTimeout(400);
+  await expect(bench).toContainText(RACE_NAME);
+  await expect(bench).not.toContainText(OTHER_RACE);
+  release();
+  if (isMobile()) await expect(bench).toHaveCount(0);
+  else await expect(bench).toContainText(OTHER_RACE);
+  await expect(page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME })).toContainText("8 mangler");
+});
+
+test("et afmeldt løb, gemt uden svar, derefter Kassér: listen viser, at holdet er meldt til igen (#9504)", async ({ page }) => {
+  await openPage(page);
+  let lost = false;
+  await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback()
+    : json(route, { ...PLANNING_SEASON_SEED, withdrawnRaceIds: lost ? [] : [RACE_ID] }));
+  await page.route("**/api/races/*/selection", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    if (route.request().method() === "PUT") { lost = true; return route.abort("connectionreset"); }
+    const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!)!;
+    // Gemmet naaede serveren: holdet er meldt til igen og har sin trup.
+    return json(route, lost ? { ...seed, cleared: false } : { ...seed, withdrawn: true, cleared: false });
+  });
+  await page.reload();
+  const row = page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME });
+  await expect(row).toContainText("Afmeldt");
+  const bench = await openRace(page, RACE_NAME);
+  await bench.getByRole("button", { name: "Foreslå trup" }).click();
+  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await expect(bench.getByRole("alert")).toBeVisible();
+  await bench.getByRole("button", { name: "Kassér ændringer" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toHaveCount(0);
+  if (isMobile()) await page.keyboard.press("Escape");
+  await expect(row).not.toContainText("Afmeldt");
 });
 
 test("Ryd og gem nåede aldrig serveren, derefter Kassér: den gemte trup er der stadig (#9504)", async ({ page }) => {

@@ -99,9 +99,13 @@ function hoursUntil(iso: string | null | undefined, nowMs: number): number | nul
   return (ms - nowMs) / 3_600_000;
 }
 
+/** Loebet, som serveren har det efter en genlaesning: truppen og om holdet er meldt fra (#9504). */
+export type RereadRace = { entries: SeasonEntry[]; withdrawn: boolean };
+
 export interface RaceWorkbenchHandle {
   save: () => Promise<boolean>;
-  discard: () => void;
+  /** Kassér kladden. Fik et gem intet svar, loeses foerst, hvad serveren har; loftet holder, til listen er afstemt. */
+  discard: () => Promise<void>;
   /**
    * Sidens Handlinger-kladde er gemt for `raceId` med den SENDTE udtagelse. Svarer true, naar det er
    * fladens eget loeb (fladen styrer saa selv sin huskede kladde); et andet loeb roeres ikke.
@@ -110,7 +114,7 @@ export interface RaceWorkbenchHandle {
   /** Hent rytternes tilgaengelighed (bindinger) igen efter et gem andetsteds; kladden roeres ikke. */
   refreshAvailability: () => Promise<void>;
   /** Hent loebets gemte trup igen, naar et gem kan vaere gaaet igennem uden svar; spillerens egne aendringer bliver. */
-  reread: () => Promise<SeasonEntry[] | null>;
+  reread: () => Promise<RereadRace | null>;
   /** Har fladen ugemte aendringer lige nu? */
   isDirty: () => boolean;
 }
@@ -148,7 +152,7 @@ interface RaceWorkbenchProps {
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: (raceId: string, entries: SeasonEntry[]) => void;
   /** Loebets trup hentet igen efter Kassér; null = den kunne ikke hentes, saa sidens egne tal er heller ikke sikre. */
-  onReread?: (raceId: string, entries: SeasonEntry[] | null) => void;
+  onReread?: (raceId: string, next: RereadRace | null) => void | Promise<void>;
   onWithdrawnChange?: (raceId: string, withdrawn: boolean) => void;
   /** Visningen under ruteprofilen: Trup | Taktik | Formtop | Startlister (siden husker valget). */
   view?: PlanningView;
@@ -470,7 +474,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return result.ran ? result.value : false;
   }, [gate, race.id, onSaved, onView, t]);
 
-  const fetchSaved = useCallback(async ({ keepEdits }: { keepEdits: boolean }): Promise<SeasonEntry[] | null> => {
+  const fetchSaved = useCallback(async ({ keepEdits }: { keepEdits: boolean }): Promise<RereadRace | null> => {
     const gen = generation.current;
     const deadline = timeoutSignal(4000);
     let body: SelectionResponse = null;
@@ -495,18 +499,19 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       } else if (edited || (keepEdits && tacticsDraftRef.current)) setUnsure(true);
       else setState("error"); // den gamle trup maa ikke staa som den gemte
     }
-    return server && entriesFromSelection(race.id, server);
+    return server && body ? { entries: entriesFromSelection(race.id, server), withdrawn: body.withdrawn === true } : null;
   }, [race.id]);
   const reread = useCallback(() => fetchSaved({ keepEdits: true }), [fetchSaved]);
 
-  const discard = useCallback(() => {
+  const discard = useCallback(async () => {
     if (!latest.current || gate.current()) return;
     forgetSelectionDraft(race.id);
     setSaveState("idle");
     setSaveError(null);
     setNote(null);
     // Fik gemmet intet svar, hentes loebet, foer fladen viser en gemt trup (#9504).
-    if (latest.current.unsure) void gate.run("read", async () => onReread?.(race.id, await fetchSaved({ keepEdits: false })));
+    // Kassér og aabn/luk venter paa genlaesningen, saa listen er afstemt (trup og afmelding), foer siden gaar videre.
+    if (latest.current.unsure) await gate.run("read", async () => { await onReread?.(race.id, await fetchSaved({ keepEdits: false })); });
     else setSel(latest.current.saved);
   }, [gate, race.id, fetchSaved, onReread]);
 
@@ -965,7 +970,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             )}
             {!inSheet && primaryButton}
             {dirty && (
-              <Button variant="ghost" size="sm" onClick={discard} disabled={locked}>
+              <Button variant="ghost" size="sm" onClick={() => void discard()} disabled={locked}>
                 {t("race.discard")}
               </Button>
             )}

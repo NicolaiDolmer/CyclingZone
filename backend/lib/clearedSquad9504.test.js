@@ -26,8 +26,8 @@ async function database(t) {
 }
 
 /** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler; `failUndo`: det samme for oprydningen;
- *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses. */
-function client(db, { failMark = () => false, failUndo = false, lostMark = () => false, failRiders = false } = {}) {
+ *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses; `failCheck`: mærket kan ikke læses. */
+function client(db, { failMark = () => false, failUndo = false, lostMark = () => false, failRiders = false, failCheck = false } = {}) {
   let marks = 0;
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
   return {
@@ -58,8 +58,15 @@ function client(db, { failMark = () => false, failUndo = false, lostMark = () =>
               .then((answer) => (lostMark(n) ? { data: null, error: { message: "svaret gik tabt" }, status: 522 } : answer));
           return Object.assign(written, { select: () => written });
         },
-        select: () => ({ eq: (_c, id) => Object.assign(run("SELECT team_id FROM race_entry_clears WHERE race_id = $1", [id]), {
-          eq: (_d, team) => ({ maybeSingle: () => run("SELECT race_id FROM race_entry_clears WHERE race_id = $1 AND team_id = $2", [id, team]).then(({ data, error }) => ({ data: data?.[0] ?? null, error })) }) }) }),
+        select: (columns) => {
+          const params = [], where = [];
+          const add = (sql) => (column, value) => { params.push(value); where.push(`${column} ${sql.replace("?", `$${params.length}`)}`); return q; };
+          const read = () => (failCheck ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
+            : run(`SELECT ${columns} FROM race_entry_clears WHERE ${where.join(" AND ")}`, params));
+          const q = { eq: add("= ?"), in: add("= ANY(?)"), then: (ok, no) => read().then(ok, no),
+            maybeSingle: () => read().then(({ data, error }) => ({ data: data?.[0] ?? null, error })) };
+          return q;
+        },
         delete: () => ({ eq: (c, first) => ({ eq: (d, second) => ({
           lt: (_e, at) => run(`DELETE FROM race_entry_clears WHERE ${c} = $1 AND ${d} = $2 AND cleared_at < $3`, [first, second, at]),
           in: (e, ids) => failUndo ? Promise.resolve({ error: { message: "nede" } })
@@ -236,6 +243,22 @@ for (const [name, put] of [["ét løb", single], ["mange løb", bulk]]) {
     const other = async () => { await new Promise((r) => setTimeout(r, 5)); await put(supabase, { rider_ids: ["r1"], captain_id: "r1" }); assert.equal(await isCleared(supabase, RACE[0]), false); };
     assert.equal((await put(supabase, CLEAR, other)).code, 200);
     assert.equal(await isCleared(supabase, RACE[0]), true);
+  });
+
+  test(`${name}: to faner, rytter gemt midt i en rydning, og den anden skrivning af mærket fejler: spilleren får en fejl`, async (t) => {
+    const supabase = client(await database(t), { failMark: (n) => n === 2 });
+    // Fane A sætter mærket, fane B gemmer en rytter og fjerner mærket, A tømmer truppen, og A's sidste mærkeskrivning fejler.
+    const other = async () => { await new Promise((r) => setTimeout(r, 5)); await put(supabase, { rider_ids: ["r1"], captain_id: "r1" }); };
+    const res = await put(supabase, CLEAR, other);
+    assert.equal(await isCleared(supabase, RACE[0]), false);
+    assert.equal(res.code, 500, "en tom trup uden mærke må ikke meldes som gemt");
+  });
+
+  test(`${name}: fejler den anden skrivning af mærket, og kan mærket ikke læses, får spilleren en fejl`, async (t) => {
+    const errors = [];
+    const res = await put(client(await database(t), { failMark: (n) => n === 2, failCheck: true }), CLEAR, undefined, errors);
+    assert.equal(res.code, 500);
+    assert.ok(errors.some((e) => e.startsWith("race_entry_clears upsert")), errors.join(" | "));
   });
 
   test(`${name}: to faner, en rydning midt i et gem med ryttere beholder sit nyere mærke`, async (t) => {

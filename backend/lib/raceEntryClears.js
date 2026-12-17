@@ -86,7 +86,8 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  *   løbet tomt, kan rytterne være fjernet og kun svaret gået tabt; så bliver markeringen stående, for
  *   spilleren har ryddet løbet. En markering, der fandtes før, er spillerens egen og bliver stående.
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
- *      2, ville truppen ellers ende tom uden markering. Best effort: 1 er allerede gemt.
+ *      2, ville truppen ellers ende tom uden markering. Fejler det, og står et løb tomt uden markering,
+ *      får spilleren en fejl (Gem igen retter det); ellers er løbet gemt.
  */
 export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), sleep = wait, onError = () => {} }) {
   const cleared_at = clock().toISOString();
@@ -100,9 +101,28 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
   try {
     await markEntriesCleared({ supabase, teamId, raceIds, now: clock() });
   } catch (err) {
-    // best-effort: løbet er gemt, og markeringen fra trin 1 står. Ruterne sender fejlen til Sentry via onError.
+    // Ruterne sender fejlen til Sentry via onError. Står markeringen fra trin 1 stadig, er løbet ryddet og
+    // gemt. Har en anden fane fjernet den, og er truppen tom, må gemmet ikke melde succes: så ville
+    // assistenten fylde løbet igen, uden at spilleren fik at vide, at noget gik galt.
     onError(err);
+    const unmarked = await findEmptyUnmarkedRaces({ supabase, teamId, raceIds });
+    if (unmarked.length) throw new Error(`race_entry_clears: ${unmarked.length} ryddede løb står tomme uden markering`);
   }
+}
+
+// Løb, der hverken har markering eller ryttere. Kaster, hvis det ikke kan læses: så kan gemmet ikke
+// love, at løbet bliver tomt, og spilleren skal se en fejl og kan trykke Gem igen.
+async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
+  const { data: marks, error } = await supabase.from("race_entry_clears")
+    .select("race_id").eq("team_id", teamId).in("race_id", raceIds);
+  if (error) throw new Error(`race_entry_clears check: ${error.message}`);
+  const marked = new Set((marks || []).map((r) => r.race_id));
+  const unmarked = raceIds.filter((id) => !marked.has(id));
+  if (!unmarked.length) return [];
+  const entries = await fetchAllRowsChunkedIn(unmarked, (ids) => supabase.from("race_entries")
+    .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+  const withRiders = new Set(entries.map((r) => r.race_id));
+  return unmarked.filter((id) => !withRiders.has(id));
 }
 
 // Kun præcis de markeringer, dette gem skrev: en ældre, eller en fra en anden fane, har et andet
