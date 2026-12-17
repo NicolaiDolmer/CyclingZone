@@ -4,10 +4,13 @@
 // sprog, form) starter forfra. Er tabellen tom et øjeblik (en søgning henter), holdes
 // bredderne uden at blive målt.
 //
-// Samtidig måles flaget, så navnet kan låses lige til højre for det (--table-lead).
+// Samtidig måles placeringen og flaget, så navnet kan låses lige til højre for dem.
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
+/** Navnets afstand til venstre kant (placering + flag). */
 export const LEAD_VAR = "--table-lead";
+/** Flagets afstand til venstre kant (placeringen). */
+export const RANK_VAR = "--table-rank";
 
 export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, enabled: boolean, hasRows: boolean, resetKey: string): void {
   const held = useRef<{ resetKey: string; widths: Map<string, number> }>({ resetKey: "", widths: new Map() });
@@ -30,8 +33,10 @@ export function useColumnWidths(tableRef: RefObject<HTMLTableElement | null>, en
       widths.set(key, width);
       if (enabled && th.style.minWidth !== `${width}px`) th.style.minWidth = `${width}px`;
     });
-    const lead = heads[0].dataset.colSlot === "nation" ? widths.get(heads[0].dataset.colKey ?? "") ?? 0 : 0;
-    const value = `${lead}px`;
-    if (table.style.getPropertyValue(LEAD_VAR) !== value) table.style.setProperty(LEAD_VAR, value);
+    const widthOf = (slot: string) => widths.get(heads.find((th) => th.dataset.colSlot === slot)?.dataset.colKey ?? "") ?? 0;
+    const rank = widthOf("rank");
+    for (const [name, px] of [[RANK_VAR, rank], [LEAD_VAR, rank + widthOf("nation")]] as const) {
+      if (table.style.getPropertyValue(name) !== `${px}px`) table.style.setProperty(name, `${px}px`);
+    }
   });
 }

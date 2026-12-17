@@ -198,7 +198,15 @@
       "otherGroup": "Overig"
     },
     "columns": {
-      "reset": "Kolommen herstellen",
+      "reset": "Terug naar standaard",
+      "shownTitle": "Zichtbaar",
+      "hiddenTitle": "Verborgen",
+      "alwaysFirst": "Altijd eerst",
+      "done": "Klaar",
+      "hide": "{column} verbergen",
+      "show": "{column} tonen",
+      "nowHidden": "{column} is verborgen",
+      "nowShown": "{column} is zichtbaar",
       "hintDrag": "Sleep een kolom om die te verplaatsen, of gebruik de pijltoetsen.",
       "hintPhone": "De eerste {shown} kolommen staan naast de naam. De volgorde is hetzelfde op je computer.",
       "move": "{column} verplaatsen",

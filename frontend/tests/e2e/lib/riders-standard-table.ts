@@ -50,7 +50,7 @@ export interface StandardTableSetup {
 }
 
 /** Sætter mocks op og logger ind. Returnerer kontoens valg, som siden gemmer dem. */
-export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 50, lang = "da", returning = true }: StandardTableSetup = {}, path = "/riders") {
+export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 50, lang = "da", returning = true, analytics = false }: StandardTableSetup = {}, path = "/riders") {
   const account: { prefs: Record<string, string>; puts: Record<string, string>[] } = { prefs: { ...prefs }, puts: [] };
   const list = testRiders(riders);
   await installNetworkMocks(page);
@@ -95,8 +95,8 @@ export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 
     await page.addInitScript(() => localStorage.setItem("cz-table-standard:rider_database", "1"));
   }
   // Samtykkebjælken ville dække knapperne nederst i kolonnearket.
-  await page.addInitScript(() =>
-    localStorage.setItem("cz_consent_v1", JSON.stringify({ version: 1, necessary: true, analytics: false, marketing: false, decidedAt: "2026-01-01T00:00:00.000Z" })));
+  await page.addInitScript((allowed) =>
+    localStorage.setItem("cz_consent_v1", JSON.stringify({ version: 1, necessary: true, analytics: allowed, marketing: false, decidedAt: "2026-01-01T00:00:00.000Z" })), analytics);
   await login(page);
   if (lang !== "da") await page.addInitScript((code) => localStorage.setItem("cz_lang", code), lang);
   await page.goto(path);

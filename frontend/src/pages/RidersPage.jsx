@@ -579,13 +579,13 @@ export default function RidersPage() {
       sticky: true,
       sortKey: "firstname",
       // #9329: den færdige tabel siger, hvilken form den tegner (ctx.form); på telefon
-      // står hele navnet og må bryde mellem ord.
+      // står kun navnet, med efternavnet fremhævet.
       render: (r, _index, ctx) => (
         <RiderNameCell
           id={r.id}
           firstname={r.firstname}
           lastname={r.lastname}
-          wrap={Boolean(ctx?.form) && ctx.form !== "table"}
+          nameOnly={Boolean(ctx?.form) && ctx.form !== "table"}
           stopPropagation
           className="text-cz-1 hover:text-cz-accent-t transition-colors"
         />
@@ -663,8 +663,10 @@ export default function RidersPage() {
     },
     ...(standardOn ? [{
       key: "best_role",
+      slot: "best_role",
       sheetLabel: tTypes("bestRole.label"),
       header: tTypes("bestRole.label"),
+      sortKey: "best_role",
       render: (r) => {
         const { role } = riderBestRole(r);
         return role ? <span className="text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;

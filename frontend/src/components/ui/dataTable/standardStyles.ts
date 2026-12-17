@@ -1,9 +1,9 @@
 // #9329 · Cellernes klasser i den færdige tabel. Farver, kanter og gutter er de samme som
-// i dataTableStyles.js; forskellen er rækkens højde (33 px med mus, 45 px med finger) og
-// at flaget, navnet og højre kant kan stå fast hver for sig.
+// i dataTableStyles.js; forskellen er rækkens højde (33 px med mus, 45 px med finger,
+// 44 px i telefonens form) og at flaget, navnet og højre kant kan stå fast hver for sig.
 import { ZONES } from "../dataTableStyles.js";
 import { SENTENCE_CASE } from "../sentenceCase.ts";
-import { LEAD_VAR } from "./useColumnWidths.ts";
+import { LEAD_VAR, RANK_VAR } from "./useColumnWidths.ts";
 import type { CSSProperties } from "react";
 
 /** table = computer; phone = navn + tre kolonner; full = telefonens Fuld tabel. */
@@ -13,6 +13,7 @@ export type Pin = "lead" | "name" | "end" | null;
 interface CellOptions {
   form: TableForm;
   pin: Pin;
+  slot?: string;
   numeric?: boolean;
   compact?: boolean;
   tight?: boolean | "matrix";
@@ -24,10 +25,13 @@ const join = (...parts: (string | false | null | undefined)[]) => parts.filter(B
 
 const align = ({ numeric, tight }: CellOptions) => (tight === "matrix" ? "text-center" : numeric ? "text-right" : "text-left");
 
-function gutter({ form, pin, compact, tight, dense }: CellOptions): string {
-  if (pin === "lead") return form === "table" ? "pl-4 pr-0" : "w-px pl-3 pr-0";
-  if (form === "phone") return pin === "name" ? (dense ? "w-full px-1.5" : "w-full px-2") : dense ? "px-1 last:pr-2" : "px-1.5 last:pr-3";
-  if (pin === "name") return form === "full" ? "px-2" : "pl-2.5 pr-4";
+// Telefonens tabel går helt ud til skærmens kanter, så første og sidste kolonne får
+// sidens egen luft (16 px).
+function gutter({ form, pin, slot, compact, tight, dense }: CellOptions): string {
+  if (slot === "rank") return form === "table" ? "w-px pl-4 pr-1.5" : "w-px pl-4 pr-1";
+  if (pin === "lead") return form === "table" ? "pl-4 pr-0" : "w-px pl-2 first:pl-4 pr-0";
+  if (form === "phone") return pin === "name" ? (dense ? "w-full px-1.5 first:pl-4" : "w-full px-2 first:pl-4") : dense ? "px-1 last:pr-3" : "px-1.5 last:pr-4";
+  if (pin === "name") return form === "full" ? "px-2 first:pl-4" : "pl-2.5 pr-4 first:pl-4";
   if (tight === "matrix") return "w-px px-0.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
   return compact ? "px-2" : "px-4";
@@ -40,9 +44,12 @@ function pinned({ form, pin }: CellOptions): string {
   return pin === "name" ? "sticky border-r border-cz-border" : "sticky left-0";
 }
 
-/** Navnet låses lige til højre for flaget, hvis bredde er målt. */
-export const pinStyle = ({ form, pin }: Pick<CellOptions, "form" | "pin">): CSSProperties | undefined =>
-  form === "table" && pin === "name" ? { left: `var(${LEAD_VAR}, 0px)` } : undefined;
+/** Flaget låses lige til højre for placeringen og navnet lige til højre for flaget. */
+export function pinStyle({ form, pin, slot }: Pick<CellOptions, "form" | "pin" | "slot">): CSSProperties | undefined {
+  if (form !== "table") return undefined;
+  if (pin === "name") return { left: `var(${LEAD_VAR}, 0px)` };
+  return slot === "nation" ? { left: `var(${RANK_VAR}, 0px)` } : undefined;
+}
 
 export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: boolean; fixedHead?: boolean }): string {
   const sticky = o.fixedHead !== false;
@@ -66,14 +73,18 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
  * ROL"). Inde i et ord kun, når ét ord alene er længere end loftet; er der ikke plads på
  * telefonen, vises én kolonne færre.
  */
-export const HEAD_TEXT = "inline-block max-w-[6.5rem] text-balance wrap-break-word whitespace-normal align-bottom";
+export const HEAD_TEXT = "inline-block max-w-[16ch] text-balance wrap-break-word whitespace-normal align-bottom";
+
+/** Et kort ord og dets sorteringspil står altid på samme linje. */
+export const headWrap = (header: string): string =>
+  header.length <= 12 && !/\s/.test(header) ? "whitespace-nowrap!" : "";
 
 export function bodyCellClass(o: CellOptions & { zone?: string | null; edgeTop?: boolean; edgeBottom?: boolean }): string {
   const z = o.zone ? ZONES[o.zone as keyof typeof ZONES] : undefined;
   const opaque = o.form === "table" && o.pin;
   return join(
     "text-sm text-cz-1 [&>*]:align-middle",
-    o.form === "phone" ? "h-[45px] py-1" : o.form === "full" ? "h-[45px] py-0 whitespace-nowrap" : "h-[33px] py-0 whitespace-nowrap pointer-coarse:h-[45px]",
+    o.form === "phone" ? "h-[44px] py-0" : o.form === "full" ? "h-[45px] py-0 whitespace-nowrap" : "h-[33px] py-0 whitespace-nowrap pointer-coarse:h-[45px]",
     gutter(o),
     align(o),
     o.numeric && "font-data tabular-nums",

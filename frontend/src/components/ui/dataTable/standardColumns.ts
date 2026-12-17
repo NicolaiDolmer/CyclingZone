@@ -5,9 +5,13 @@
 // lægges oven på.
 import type { ChoiceColumn } from "../../../lib/tableColumnChoice.ts";
 
-/** Den låste rækkefølge. Flaget hører til navnet og står lige foran det. */
+/**
+ * Den låste rækkefølge. Flaget hører til navnet og står lige foran det. `type` er den
+ * naturlige rolle. Ranglister har placeringen i sin egen smalle kolonne allerførst
+ * (`rank`) og ændringen lige efter navnet (`rank_change`).
+ */
 export const STANDARD_COLUMN_ORDER = [
-  "nation", "name", "rating", "potential", "type", "age", "value", "salary",
+  "rank", "nation", "name", "rank_change", "rating", "best_role", "potential", "type", "age", "value", "salary",
   "contract", "form", "fatigue", "status", "abilities",
 ] as const;
 
@@ -20,6 +24,8 @@ export const PHONE_FRAME_MAX = 640;
 /** Rækkens højde: 33 px med mus; 45 px med finger (en knap på 44 px + stregen), så knapper ikke overlapper naborækker. */
 export const ROW_PX = 33;
 export const TOUCH_ROW_PX = 45;
+/** Telefonens rækker (navn + tre kolonner), stregen med (ejer 17/12). */
+export const PHONE_ROW_PX = 44;
 /** Over så mange rækker tegnes kun de synlige. */
 export const VIRTUAL_ROWS_OVER = 100;
 
@@ -40,9 +46,12 @@ export function inStandardOrder<C extends StandardColumnShape>(columns: readonly
   return [...columns].sort((a, b) => rank(a.slot) - rank(b.slot));
 }
 
-/** Flag, navn og rækkehandlingen i højre kant står fast. */
-export const isFixed = (column: StandardColumnShape): boolean =>
-  column.slot === "nation" || column.slot === "name" || Boolean(column.stickyEnd);
+/** Placering, flag og navn: altid først og i den orden. */
+export const isLead = (column: StandardColumnShape): boolean =>
+  column.slot === "rank" || column.slot === "nation" || column.slot === "name";
+
+/** De første kolonner og rækkehandlingen i højre kant står fast. */
+export const isFixed = (column: StandardColumnShape): boolean => isLead(column) || Boolean(column.stickyEnd);
 
 /** Navnet kan aldrig skjules; en side kan låse flere (fx rækkehandlingen). */
 export const isLocked = (column: StandardColumnShape): boolean => column.slot === "name" || Boolean(column.locked);
@@ -51,10 +60,10 @@ export function choiceColumns(columns: readonly StandardColumnShape[]): ChoiceCo
   return columns.map((c) => ({ key: c.key, locked: isLocked(c), fixed: isFixed(c), defaultHidden: Boolean(c.defaultHidden) }));
 }
 
-/** TanStacks `columnPinning`: flag + navn i starten, rækkehandlingen til sidst. */
+/** TanStacks `columnPinning`: placering, flag og navn i starten, rækkehandlingen til sidst. */
 export function pinnedColumns(columns: readonly StandardColumnShape[]): { start: string[]; end: string[] } {
   return {
-    start: columns.filter((c) => c.slot === "nation" || c.slot === "name").map((c) => c.key),
+    start: columns.filter(isLead).map((c) => c.key),
     end: columns.filter((c) => c.stickyEnd).map((c) => c.key),
   };
 }

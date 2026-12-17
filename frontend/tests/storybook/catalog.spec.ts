@@ -51,6 +51,9 @@ async function compareScreenshot(page: Page, testInfo: TestInfo, name: string) {
 test("indexes the catalog and both wireframes", () => {
   expect(stories.map(({ id }) => id)).toEqual(expect.arrayContaining([
     "taste-table--riders",
+    "taste-standard-table--ranking",
+    "taste-standard-table--auctions",
+    "taste-standard-table--squad",
     "taste-controls--form-fields",
     "taste-controls--navigation",
     "taste-controls--rider-hover-card",
@@ -153,6 +156,30 @@ for (const { id } of stories) {
         await expect(main).toHaveCSS("padding-bottom", "64px");
         await expect(main).toHaveCSS("padding-left", testInfo.project.name.startsWith("mobile-") ? "16px" : "32px");
         await expect(main.locator("..")).toHaveCSS("padding-left", "0px");
+      }
+      // #9329: fundamentet bærer placeringens egen kolonne, auktionernes Status og telefonens skifter.
+      if (id.startsWith("taste-standard-table--")) {
+        const phone = testInfo.project.name.startsWith("mobile-");
+        const heads = () => page.locator("[data-table-engine] thead th").evaluateAll((ths) => ths.map((th) => (th as HTMLElement).dataset.colKey));
+        if (id.endsWith("--ranking")) {
+          expect(await heads()).toEqual(["place", "team", "change", "points", "wins"]);
+          await expect(page.locator("[data-table-engine] thead th").first()).toHaveAttribute("aria-sort", "ascending");
+        }
+        if (id.endsWith("--auctions")) {
+          // Telefonen har mærket under beløbet i stedet for en kolonne til.
+          expect(await heads()).toEqual(["nation", "name", "rating", "value", ...(phone ? [] : ["bid"])]);
+          await expect(page.locator("[data-table-engine] tbody tr").first().locator("td").nth(3)).toHaveText(phone ? "812.400You lead" : "812.400");
+        }
+        if (id.endsWith("--squad")) {
+          expect(await heads()).toEqual(["nation", "name", "rating", "value", "bid"]);
+          const view = page.getByTestId("table-view");
+          if (phone) {
+            await view.getByRole("button", { name: "Abilities" }).click();
+            await expect(view.getByRole("button", { name: "Abilities" })).toHaveAttribute("aria-pressed", "true");
+            expect(await heads()).toEqual(["nation", "name", "rating", "climbing", "sprint"]);
+            await view.getByRole("button", { name: "Overview" }).click();
+          } else await expect(view).toBeHidden();
+        }
       }
       if (id.startsWith("taste-templates--t-3-")) {
         await expect(page.getByRole("main").locator("> div").first()).toHaveCSS("border-top-width", "2px");

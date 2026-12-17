@@ -198,7 +198,15 @@
       "otherGroup": "Other"
     },
     "columns": {
-      "reset": "Reset columns",
+      "reset": "Reset to standard",
+      "shownTitle": "Shown",
+      "hiddenTitle": "Hidden",
+      "alwaysFirst": "Always first",
+      "done": "Done",
+      "hide": "Hide {column}",
+      "show": "Show {column}",
+      "nowHidden": "{column} is hidden",
+      "nowShown": "{column} is shown",
       "hintDrag": "Drag a column to move it, or use the arrow keys.",
       "hintPhone": "The first {shown} columns are shown next to the name. The order is the same on your computer.",
       "move": "Move {column}",

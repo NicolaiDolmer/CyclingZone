@@ -198,7 +198,15 @@
       "otherGroup": "Autres"
     },
     "columns": {
-      "reset": "Réinitialiser les colonnes",
+      "reset": "Revenir à l'affichage standard",
+      "shownTitle": "Affichées",
+      "hiddenTitle": "Masquées",
+      "alwaysFirst": "Toujours en premier",
+      "done": "Terminé",
+      "hide": "Masquer {column}",
+      "show": "Afficher {column}",
+      "nowHidden": "La colonne {column} est masquée",
+      "nowShown": "La colonne {column} est affichée",
       "hintDrag": "Fais glisser une colonne pour la déplacer, ou utilise les touches fléchées.",
       "hintPhone": "Les {shown} premières colonnes sont affichées à côté du nom. L'ordre est le même sur ton ordinateur.",
       "move": "Déplacer {column}",

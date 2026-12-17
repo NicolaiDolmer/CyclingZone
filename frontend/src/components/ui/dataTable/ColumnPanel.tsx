@@ -1,9 +1,10 @@
-// #9329 · Kolonnevælgerens indhold i den færdige tabel: alle kolonner i tabellens egen
-// rækkefølge. Tryk på en kolonne viser eller skjuler den; håndtaget (mus) eller pilene
-// (telefon og finger) flytter den. Navnet står altid først og kan ikke skjules.
+// #9329 · Kolonnevælgerens indhold i den færdige tabel (ejer 17/12). Øverst «Vises»: de
+// viste kolonner i tabellens egen rækkefølge, krydset skjuler, og håndtaget (mus) eller
+// pilene (telefon og finger) flytter. Nederst «Skjult»: plus viser kolonnen igen, på den
+// plads den havde. Navnet står altid først og kan ikke skjules.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, GripVerticalIcon, UndoIcon } from "../icons/index.jsx";
+import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon, PlusIcon, UndoIcon, XIcon } from "../icons/index.jsx";
 import { moveBefore, moveStep } from "../../../lib/tableColumnChoice.ts";
 import { useReorderDrag } from "./useReorderDrag.ts";
 
@@ -25,11 +26,9 @@ export interface ColumnPanelProps {
   arrows: boolean;
   /** Telefonen: så mange synlige kolonner står ved siden af navnet. */
   phoneCount?: number | null;
-  canReset: boolean;
   onToggle: (key: string) => void;
   onToggleGroup: (group: string, keys: string[], hide: boolean) => void;
   onOrder: (key: string, next: readonly string[]) => void;
-  onReset: () => void;
 }
 
 const ICON_BUTTON =
@@ -43,20 +42,29 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return node;
 }
 
+/** Overskrift over en af de to lister, med antallet ved siden af. */
+function ListTitle({ id, label, count }: { id: string; label: string; count: number }) {
+  return (
+    <h3 id={id} className="flex items-baseline gap-2 border-b border-cz-border pb-2 text-sm font-semibold text-cz-1">
+      {label}
+      <span className="font-data text-xs font-medium tabular-nums text-cz-3">{count}</span>
+    </h3>
+  );
+}
+
 export function ColumnPanel({
   columns,
   hidden,
   groups = [],
   arrows,
   phoneCount = null,
-  canReset,
   onToggle,
   onToggleGroup,
   onOrder,
-  onReset,
 }: ColumnPanelProps) {
   const { t } = useTranslation("common");
   const [message, setMessage] = useState("");
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const scrollerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -65,28 +73,48 @@ export function ColumnPanel({
 
   const movable = columns.filter((c) => !c.fixed);
   const order = useMemo(() => movable.map((c) => c.key), [movable.map((c) => c.key).join(",")]);
+  const shown = columns.filter((c) => c.locked || !hidden.has(c.key));
+  const away = columns.filter((c) => !c.locked && hidden.has(c.key));
+  // Kun de viste kolonner har en plads, spilleren kan se; de skjulte springes over.
+  const seen = shown.filter((c) => !c.fixed).map((c) => c.key);
 
-  // Efter et tryk på en pil kan knappen være blevet slukket (øverst eller nederst).
-  // Fokus flyttes så til den anden pil, så tastaturet ikke mister sin plads.
-  const refocus = useRef<{ key: string; name: string } | null>(null);
+  // Et tryk kan slukke eller fjerne den knap, der havde fokus. Fokus flyttes så til den
+  // nærmeste knap, der giver mening, så tastaturet ikke mister sin plads.
+  const refocus = useRef<{ key: string; name: string }[] | null>(null);
   useEffect(() => {
     const wanted = refocus.current;
     refocus.current = null;
-    if (!wanted) return;
-    const item = listRef.current?.querySelector(`[data-panel-key="${CSS.escape(wanted.key)}"]`);
-    const button =
-      item?.querySelector<HTMLButtonElement>(`button[data-move="${wanted.name}"]:not(:disabled)`) ??
-      item?.querySelector<HTMLButtonElement>("button[data-move]:not(:disabled)");
-    button?.focus({ preventScroll: true });
-    button?.scrollIntoView({ block: "nearest" });
-  }, [order]);
+    for (const { key, name } of wanted ?? []) {
+      const button = panelRef.current?.querySelector<HTMLButtonElement>(
+        `[data-panel-key="${CSS.escape(key)}"] button[data-act="${name}"]:not(:disabled)`,
+      );
+      if (!button) continue;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView({ block: "nearest" });
+      return;
+    }
+  });
 
   const commit = (key: string, next: readonly string[], from: string | null) => {
     if (next.every((k, i) => k === order[i])) return;
-    if (from) refocus.current = { key, name: from };
+    if (from) refocus.current = [from, "up", "down"].map((name) => ({ key, name }));
     onOrder(key, next);
     const column = movable.find((c) => c.key === key)?.label ?? key;
-    setMessage(t("table.columns.moved", { column, position: next.indexOf(key) + 1, total: next.length }));
+    const places = next.filter((k) => seen.includes(k));
+    setMessage(t("table.columns.moved", { column, position: places.indexOf(key) + 1, total: places.length }));
+  };
+  const step = (key: string, by: -1 | 1, from: string) => commit(key, moveStep(order, key, by, hidden), from);
+
+  const toggle = (column: PanelColumn, hide: boolean) => {
+    const list = (hide ? shown : away).map((c) => c.key);
+    const at = list.indexOf(column.key);
+    const act = hide ? "hide" : "show";
+    refocus.current = [
+      ...[...list.slice(at + 1), ...list.slice(0, at).reverse()].map((key) => ({ key, name: act })),
+      { key: column.key, name: hide ? "show" : "hide" },
+    ];
+    onToggle(column.key);
+    setMessage(t(hide ? "table.columns.nowHidden" : "table.columns.nowShown", { column: column.label }));
   };
 
   const drag = useReorderDrag({
@@ -100,29 +128,94 @@ export function ColumnPanel({
     onDrop: (key, before) => commit(key, moveBefore(order, key, before), null),
   });
 
-  const visible = movable.filter((c) => !hidden.has(c.key));
-  const lastOnPhone = phoneCount === null ? null : visible[phoneCount - 1]?.key ?? null;
+  const lastOnPhone = phoneCount === null ? null : seen[phoneCount - 1] ?? null;
   const top = listRef.current?.getBoundingClientRect().top ?? 0;
+  const firstFixed = new Set(columns.slice(0, columns.findIndex((c) => !c.fixed)).map((c) => c.key));
 
   return (
-    <div data-testid="column-panel">
-      <p className="mb-2 text-xs text-cz-3">
+    <div data-testid="column-panel" ref={panelRef}>
+      <p className="mb-4 text-xs text-cz-3">
         {phoneCount === null ? t("table.columns.hintDrag") : t("table.columns.hintPhone", { shown: phoneCount })}
       </p>
-      <button type="button" data-testid="columns-reset" className={`${TEXT_BUTTON} mb-1 px-0!`} disabled={!canReset}
-        onClick={() => {
-          onReset();
-          setMessage(t("table.columns.resetDone"));
-        }}>
-        <UndoIcon size={16} aria-hidden="true" />
-        {t("table.columns.reset")}
-      </button>
+      <ListTitle id="columns-shown" label={t("table.columns.shownTitle")} count={shown.length} />
+      <ul ref={listRef} aria-labelledby="columns-shown" data-testid="columns-shown" className="relative mb-6 flex flex-col">
+        {shown.map((column) => {
+          const at = seen.indexOf(column.key);
+          return (
+            <li
+              key={column.key}
+              data-panel-key={column.key}
+              data-panel-movable={column.fixed ? undefined : ""}
+              className={`flex min-h-11 items-center border-b ${column.key === lastOnPhone ? "border-cz-1" : "border-cz-border"} ${drag.dragging === column.key ? "opacity-50" : ""}`}
+            >
+              <span className="min-w-0 flex-1 text-sm text-cz-1 wrap-break-word">{column.label}</span>
+              {firstFixed.has(column.key) && (
+                <span className="flex-none px-2 text-xs text-cz-3">{t("table.columns.alwaysFirst")}</span>
+              )}
+              {!column.fixed && arrows && (
+                <>
+                  <button type="button" data-act="up" className={ICON_BUTTON} disabled={at === 0}
+                    aria-label={t("table.columns.moveUp", { column: column.label })}
+                    onClick={() => step(column.key, -1, "up")}>
+                    <ArrowUpIcon size={16} aria-hidden="true" />
+                  </button>
+                  <button type="button" data-act="down" className={ICON_BUTTON} disabled={at === seen.length - 1}
+                    aria-label={t("table.columns.moveDown", { column: column.label })}
+                    onClick={() => step(column.key, 1, "down")}>
+                    <ArrowDownIcon size={16} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+              {!column.fixed && !arrows && (
+                <button
+                  type="button"
+                  data-act="grip"
+                  aria-label={t("table.columns.move", { column: column.label })}
+                  aria-keyshortcuts="ArrowUp ArrowDown"
+                  className={`${ICON_BUTTON} touch-none cursor-grab select-none`}
+                  onPointerDown={(e) => drag.onPointerDown(column.key, e)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                    e.preventDefault();
+                    step(column.key, e.key === "ArrowUp" ? -1 : 1, "grip");
+                  }}
+                >
+                  <GripVerticalIcon size={16} aria-hidden="true" />
+                </button>
+              )}
+              {!column.locked && (
+                <button type="button" data-act="hide" className={ICON_BUTTON}
+                  aria-label={t("table.columns.hide", { column: column.label })}
+                  onClick={() => toggle(column, true)}>
+                  <XIcon size={16} aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          );
+        })}
+        {drag.drop && (
+          <li aria-hidden="true" data-testid="column-drop-line" className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 bg-cz-1" style={{ top: drag.drop.at - top }} />
+        )}
+      </ul>
+      <ListTitle id="columns-hidden" label={t("table.columns.hiddenTitle")} count={away.length} />
+      <ul aria-labelledby="columns-hidden" data-testid="columns-hidden" className="flex flex-col">
+        {away.map((column) => (
+          <li key={column.key} data-panel-key={column.key} className="flex min-h-11 items-center border-b border-cz-border">
+            <span className="min-w-0 flex-1 text-sm text-cz-2 wrap-break-word">{column.label}</span>
+            <button type="button" data-act="show" className={ICON_BUTTON}
+              aria-label={t("table.columns.show", { column: column.label })}
+              onClick={() => toggle(column, false)}>
+              <PlusIcon size={16} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
       {groups.map((group) => {
         const keys = movable.filter((c) => c.group === group.key && !c.locked).map((c) => c.key);
         if (keys.length < 2) return null;
         const id = `columns-${group.key}`;
         return (
-          <div key={group.key} className="mb-3 flex items-center justify-between gap-3">
+          <div key={group.key} className="mt-3 flex items-center justify-between gap-3">
             <span id={id} className="text-sm text-cz-2">{group.label}</span>
             <span className="flex">
               <button type="button" id={`${id}-show`} aria-labelledby={`${id}-show ${id}`} className={TEXT_BUTTON}
@@ -137,68 +230,26 @@ export function ColumnPanel({
           </div>
         );
       })}
-      <ul ref={listRef} className="relative flex flex-col border-t border-cz-border">
-        {columns.map((column) => {
-          const shown = !hidden.has(column.key);
-          const at = order.indexOf(column.key);
-          return (
-            <li
-              key={column.key}
-              data-panel-key={column.key}
-              data-panel-movable={column.fixed ? undefined : ""}
-              className={`flex items-center border-b ${column.key === lastOnPhone ? "border-cz-1" : "border-cz-border"} ${drag.dragging === column.key ? "opacity-50" : ""}`}
-            >
-              <button
-                type="button"
-                aria-pressed={shown}
-                disabled={column.locked}
-                onClick={() => onToggle(column.key)}
-                className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1 text-left text-sm transition-colors ${shown ? "text-cz-1" : "text-cz-3 hover:text-cz-1"}`}
-              >
-                <span className="flex h-4 w-4 flex-none items-center justify-center">
-                  {shown && <CheckIcon size={16} aria-hidden="true" />}
-                </span>
-                <span className="min-w-0 wrap-break-word">{column.label}</span>
-              </button>
-              {!column.fixed && arrows && (
-                <>
-                  <button type="button" data-move="up" className={ICON_BUTTON} disabled={at === 0}
-                    aria-label={t("table.columns.moveUp", { column: column.label })}
-                    onClick={() => commit(column.key, moveStep(order, column.key, -1), "up")}>
-                    <ArrowUpIcon size={16} aria-hidden="true" />
-                  </button>
-                  <button type="button" data-move="down" className={ICON_BUTTON} disabled={at === order.length - 1}
-                    aria-label={t("table.columns.moveDown", { column: column.label })}
-                    onClick={() => commit(column.key, moveStep(order, column.key, 1), "down")}>
-                    <ArrowDownIcon size={16} aria-hidden="true" />
-                  </button>
-                </>
-              )}
-              {!column.fixed && !arrows && (
-                <button
-                  type="button"
-                  data-move="grip"
-                  aria-label={t("table.columns.move", { column: column.label })}
-                  aria-keyshortcuts="ArrowUp ArrowDown"
-                  className={`${ICON_BUTTON} touch-none cursor-grab select-none`}
-                  onPointerDown={(e) => drag.onPointerDown(column.key, e)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-                    e.preventDefault();
-                    commit(column.key, moveStep(order, column.key, e.key === "ArrowUp" ? -1 : 1), "grip");
-                  }}
-                >
-                  <GripVerticalIcon size={16} aria-hidden="true" />
-                </button>
-              )}
-            </li>
-          );
-        })}
-        {drag.drop && (
-          <li aria-hidden="true" data-testid="column-drop-line" className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 bg-cz-1" style={{ top: drag.drop.at - top }} />
-        )}
-      </ul>
       <div role="status" className="sr-only">{message}</div>
+    </div>
+  );
+}
+
+/** Arkets faste bund: altid synlig, uanset hvor lang listen er. */
+export function ColumnPanelReset({ canReset, onReset }: { canReset: boolean; onReset: () => void }) {
+  const { t } = useTranslation("common");
+  const [done, setDone] = useState(false);
+  return (
+    <div className="flex w-full items-center">
+      <button type="button" data-testid="columns-reset" className={`${TEXT_BUTTON} px-0!`} disabled={!canReset}
+        onClick={() => {
+          onReset();
+          setDone(true);
+        }}>
+        <UndoIcon size={16} aria-hidden="true" />
+        {t("table.columns.reset")}
+      </button>
+      <div role="status" className="sr-only">{done && !canReset ? t("table.columns.resetDone") : ""}</div>
     </div>
   );
 }

@@ -14,9 +14,16 @@ mkdirSync(OUT, { recursive: true });
 
 const BEFORE = { tanstack_table_9074: true };
 const MOVED = { table_column_order_rider_database: "age,rating,potential,type,value,salary" };
+const HIDDEN = { table_hidden_columns_rider_database: "salary,best_role,popularity,team" };
 const openSheet = async (page) => {
   await page.getByTestId("table-columns-open").click();
   await page.getByRole("dialog").waitFor();
+};
+const sheetEnd = async (page) => {
+  await openSheet(page);
+  await page.getByRole("dialog").evaluate((el) => {
+    for (const box of el.querySelectorAll("div")) box.scrollTop = box.scrollHeight;
+  });
 };
 const fullTable = async (page) => {
   await openSheet(page);
@@ -25,15 +32,17 @@ const fullTable = async (page) => {
 };
 const PC = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
-const TABLE = "[data-tour='riders-list']";
+const TABLE = "[data-tour='riders-list'] [data-table-engine], [data-tour='riders-list']";
 
 const SCENES = [
   { name: "computer-tabel", size: PC, frames: [TABLE] },
   { name: "computer-kolonnevaelger", size: PC, act: openSheet, frames: ["[role='dialog']"] },
+  { name: "computer-skjulte-kolonner", size: PC, act: sheetEnd, prefs: HIDDEN, frames: ["[role='dialog']"] },
   { name: "computer-flyttet-kolonne", size: PC, prefs: MOVED, frames: ["th[data-col-key='age']"] },
   { name: "computer-aktivt-filter", size: PC, path: "/riders?min_age=20&min_rating=30", frames: ["[data-testid='table-active-filters']"] },
   { name: "telefon-tabel", size: PHONE, frames: [TABLE] },
   { name: "telefon-kolonnevaelger", size: PHONE, act: openSheet, frames: ["[role='dialog']"] },
+  { name: "telefon-skjulte-kolonner", size: PHONE, act: sheetEnd, prefs: HIDDEN, frames: ["[role='dialog']"] },
   { name: "telefon-flyttet-kolonne", size: PHONE, prefs: MOVED, frames: ["th[data-col-key='age']"] },
   { name: "telefon-fuld-tabel", size: PHONE, act: fullTable, frames: [TABLE] },
 ];
@@ -56,7 +65,8 @@ for (const scene of SCENES.filter((s) => !process.argv[4] || s.name.includes(pro
       await page.waitForTimeout(400);
       await page.evaluate((selectors) => {
         for (const selector of selectors) {
-          const el = document.querySelector(selector);
+          // Den færdige tabel går på telefon ud over sidens luft: mål selve rammen.
+          const el = document.querySelector(selector.split(", ")[0]) ?? document.querySelector(selector);
           if (!el) continue;
           const r = el.getBoundingClientRect();
           const mark = document.createElement("div");

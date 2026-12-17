@@ -198,7 +198,15 @@
       "otherGroup": "Andet"
     },
     "columns": {
-      "reset": "Nulstil kolonner",
+      "reset": "Sæt tilbage til standard",
+      "shownTitle": "Vises",
+      "hiddenTitle": "Skjult",
+      "alwaysFirst": "Altid først",
+      "done": "Færdig",
+      "hide": "Skjul {column}",
+      "show": "Vis {column}",
+      "nowHidden": "{column} er skjult",
+      "nowShown": "{column} vises",
       "hintDrag": "Træk en kolonne for at flytte den, eller brug piletasterne.",
       "hintPhone": "De første {shown} kolonner står ved siden af navnet. Rækkefølgen er den samme på din computer.",
       "move": "Flyt {column}",

@@ -48,7 +48,7 @@ test.describe("computer", () => {
 
   test("standardrækkefølge, 33 px rækker, fast flag og navn, én aria-sort", async ({ page }) => {
     await openRiders(page, { flags: STANDARD_ON });
-    expect((await keys(page)).slice(0, 8)).toEqual(["nation", "name", "rating", "potential", "type", "age", "value", "salary"]);
+    expect((await keys(page)).slice(0, 9)).toEqual(["nation", "name", "rating", "best_role", "potential", "type", "age", "value", "salary"]);
     const heights = await table(page).locator("tbody tr[data-row-index]").evaluateAll((trs) => [...new Set(trs.map((tr) => tr.getBoundingClientRect().height))]);
     expect(heights).toEqual([33]);
     await expect(table(page).locator("th[aria-sort='descending'], th[aria-sort='ascending']")).toHaveCount(1);
@@ -94,7 +94,7 @@ test.describe("computer", () => {
     await expect(page.getByTestId("column-drop-line")).toBeVisible();
     await page.mouse.up();
     await expect.poll(() => keys(page).then((k) => k.slice(1, 4))).toEqual(["name", "age", "rating"]);
-    await expect.poll(() => account.prefs.table_column_order_rider_database ?? "").toMatch(/^age,rating,potential/);
+    await expect.poll(() => account.prefs.table_column_order_rider_database ?? "").toMatch(/^age,rating,best_role,potential/);
     expect(page.url()).toBe(url);
     await expect(table(page).getByRole("status")).toHaveText(/Alder er nu nummer 1 af \d+/);
 
@@ -111,7 +111,7 @@ test.describe("computer", () => {
     await page.mouse.move(to.x + 4, to.y + 10, { steps: 8 });
     await page.keyboard.press("Escape");
     await page.mouse.up();
-    expect((await keys(page)).slice(2, 4)).toEqual(["rating", "potential"]);
+    expect((await keys(page)).slice(2, 4)).toEqual(["rating", "best_role"]);
     expect(account.puts).toEqual([]);
   });
 
@@ -120,10 +120,10 @@ test.describe("computer", () => {
     const button = table(page).locator("th[data-col-key='age'] button");
     await button.focus();
     await page.keyboard.press("Shift+ArrowLeft");
-    await expect.poll(() => keys(page).then((k) => k.slice(4, 6))).toEqual(["age", "type"]);
+    await expect.poll(() => keys(page).then((k) => k.slice(5, 7))).toEqual(["age", "type"]);
     await expect(button).toBeFocused();
     await page.keyboard.press("Shift+ArrowRight");
-    await expect.poll(() => keys(page).then((k) => k.slice(4, 6))).toEqual(["type", "age"]);
+    await expect.poll(() => keys(page).then((k) => k.slice(5, 7))).toEqual(["type", "age"]);
     await expect(button).toBeFocused();
   });
 
@@ -140,25 +140,73 @@ test.describe("computer", () => {
   });
 
   test("kolonnevælgeren: skjul, flyt med piletast og nulstil", async ({ page }) => {
-    const account = await openRiders(page, { flags: STANDARD_ON });
+    const logged: { item?: string; shown?: boolean }[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "POST" || !r.url().includes("/player_events")) return;
+      const body = JSON.stringify(r.postDataJSON());
+      if (body.includes("table_control_used") && body.includes('"item":"salary"')) logged.push({ item: "salary", shown: body.includes('"shown":true') });
+    });
+    const account = await openRiders(page, { flags: STANDARD_ON, analytics: true });
     const sheet = await openColumns(page);
-    await expect(sheet.getByRole("button", { name: "Rytter", exact: true })).toBeDisabled();
-    await sheet.getByRole("button", { name: "Løn", exact: true }).click();
+    const [shown, hidden] = [sheet.getByTestId("columns-shown"), sheet.getByTestId("columns-hidden")];
+    const shownKeys = () => shown.locator("li[data-panel-key]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.panelKey!));
+    // «Vises» er tabellens egen rækkefølge; navnet står altid først og kan ikke skjules.
+    expect(await shownKeys()).toEqual(await keys(page));
+    await expect(shown.locator("[data-panel-key='name']")).toContainText("Altid først");
+    await expect(sheet.getByRole("button", { name: "Skjul Rytter", exact: true })).toHaveCount(0);
+    await expect(hidden.locator("li")).toHaveCount(0);
+    const total = (await shownKeys()).length;
+
+    // Tastatur: krydset skjuler, og fokus går til næste kolonnes kryds.
+    await sheet.getByRole("button", { name: "Skjul Løn", exact: true }).focus();
+    await page.keyboard.press("Enter");
     await expect.poll(() => keys(page)).not.toContain("salary");
+    await expect(hidden.locator("li")).toHaveText(["Løn"]);
+    await expect(sheet.getByRole("button", { name: "Skjul Status", exact: true })).toBeFocused();
+    await expect(sheet.getByRole("heading", { name: `Vises ${total - 1}` })).toBeVisible();
+    await expect(sheet.getByRole("heading", { name: "Skjult 1" })).toBeVisible();
     expect(account.prefs.table_hidden_columns_rider_database).toBe("salary");
 
     const grip = sheet.getByRole("button", { name: "Flyt Alder", exact: true });
     await grip.focus();
     await page.keyboard.press("ArrowUp");
     await expect(grip).toBeFocused();
-    await expect.poll(() => keys(page).then((k) => k.slice(4, 6))).toEqual(["age", "type"]);
+    await expect.poll(() => keys(page).then((k) => k.slice(5, 7))).toEqual(["age", "type"]);
+
+    // Plus viser kolonnen igen på den plads, den havde. En skjult kolonne tæller ikke som et trin.
+    const status = sheet.getByRole("button", { name: "Flyt Status", exact: true });
+    await status.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => keys(page).then((k) => k.indexOf("value") - k.indexOf("badges"))).toBe(1);
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => keys(page).then((k) => k.indexOf("badges") - k.indexOf("value"))).toBe(1);
+    await sheet.getByRole("button", { name: "Vis Løn", exact: true }).click();
+    await expect.poll(() => keys(page)).toContain("salary");
+    await expect(hidden.locator("li")).toHaveCount(0);
+    // Målingen siger, om kolonnen blev vist eller skjult.
+    await expect.poll(() => logged).toEqual([{ item: "salary", shown: false }, { item: "salary", shown: true }]);
 
     await sheet.getByRole("button", { name: /Skjul alle/ }).click();
     await expect.poll(() => keys(page)).not.toContain("climbing");
     await page.getByTestId("columns-reset").click();
-    await expect.poll(() => keys(page).then((k) => k.slice(2, 8))).toEqual(["rating", "potential", "type", "age", "value", "salary"]);
+    await expect.poll(() => keys(page).then((k) => k.slice(2, 9))).toEqual(["rating", "best_role", "potential", "type", "age", "value", "salary"]);
     await expect(page.getByTestId("columns-reset")).toBeDisabled();
     expect(account.prefs).toMatchObject({ table_hidden_columns_rider_database: "", table_column_order_rider_database: "" });
+    await sheet.getByRole("button", { name: "Færdig", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test("kolonnevælgeren: træk håndtaget til en ny plads", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    const sheet = await openColumns(page);
+    const from = await box(sheet.getByRole("button", { name: "Flyt Alder", exact: true }));
+    const to = await box(sheet.locator("[data-panel-key='rating']"));
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 8 });
+    await expect(sheet.getByTestId("column-drop-line")).toBeVisible();
+    await page.mouse.up();
+    await expect.poll(() => keys(page).then((k) => k.slice(1, 4))).toEqual(["name", "age", "rating"]);
   });
 
   test("et gammelt valg med ukendte kolonner ødelægger intet", async ({ page }) => {
@@ -173,7 +221,7 @@ test.describe("computer", () => {
     expect(now).toContain("climbing");
     expect(await keys(page)).not.toContain("salary");
     const sheet = await openColumns(page);
-    await sheet.getByRole("button", { name: "Løn", exact: true }).click();
+    await sheet.getByRole("button", { name: "Vis Løn", exact: true }).click();
     await expect.poll(() => account.prefs.table_hidden_columns_rider_database).toBe("findes_ikke");
   });
 
@@ -203,6 +251,25 @@ test.describe("telefon", () => {
     await expect(table(page)).toHaveAttribute("data-table-form", "phone");
     expect(await keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Helt ud til skærmens kanter, uden ramme i siderne og uden runde hjørner; rækker på 44 px.
+    const frame = table(page).locator(":scope > div").first();
+    expect(await box(frame)).toMatchObject({ x: 0, width: page.viewportSize()!.width });
+    await expect(frame).toHaveCSS("border-left-width", "0px");
+    await expect(frame).toHaveCSS("border-top-left-radius", "0px");
+    const rows = await table(page).locator("tbody tr[data-row-index]").evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
+    // En knap på 44 px plus stregen giver 45; intet andet må gøre rækken højere.
+    expect(rows.filter((height) => height < 44 || height > 45)).toEqual([]);
+    expect(rows).toContain(44);
+    // Kun navnet i feltet, med efternavnet fremhævet, og på én linje, når der er plads.
+    const cell = table(page).locator("[data-cell='name']").first();
+    await expect(cell).toHaveText("Echo Demo");
+    await expect(cell.getByText("Demo", { exact: true })).toHaveCSS("font-weight", "600");
+    expect(await cell.getByRole("link").evaluate((a) => a.getBoundingClientRect().height)).toBeLessThan(26);
+    // Kolonneknappen har sit navn og står yderst til højre.
+    const button = page.getByTestId("table-columns-open");
+    await expect(button.getByText("Kolonner", { exact: true })).toBeVisible();
+    const spot = await box(button);
+    expect(spot.x + spot.width).toBeCloseTo(page.viewportSize()!.width - 16, 0);
     const overlap = await table(page).locator("tbody").evaluate((body) => {
       const rows = [...body.querySelectorAll("tr[data-row-index]")];
       return rows.filter((row) => [...row.querySelectorAll("button, a")].some((el) => {
@@ -228,6 +295,10 @@ test.describe("telefon", () => {
     for (const button of await sheet.getByTestId("column-panel").getByRole("button").all()) {
       expect((await box(button)).height).toBeGreaterThanOrEqual(44);
     }
+    // Skjul en af de tre: den næste rykker ind ved siden af navnet.
+    await sheet.getByRole("button", { name: "Skjul Rating", exact: true }).click();
+    await expect.poll(() => keys(page)).toEqual(["nation", "name", "value", "potential", "age"]);
+    await expect(sheet.getByTestId("columns-hidden").locator("li")).toHaveText(["Rating"]);
   });
 
   test("Fuld tabel: navnet fylder højst halvdelen, og rækkerne flugter", async ({ page }) => {

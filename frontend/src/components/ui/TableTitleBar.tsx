@@ -39,6 +39,9 @@ import {
 //    Computer: knap i linjen.
 //  - `choices[].only`: "phone" | "desktop" — et valg der kun findes på den ene
 //    skærmstørrelse (fx listevalget "Alle opslag ▾" på telefon).
+//  - `view` (#9329, ejer 17/12): telefonens skifter mellem tabellens visninger (Overblik |
+//    Evner), kantet og til venstre i linjen. Computeren beholder sit valg i `choices`.
+//    I den færdige tabel har kolonneknappen på telefon sit navn og står yderst til højre.
 // Ingen guld: en kontrol over en tabel er ikke sidens primære handling (TASTE P3).
 // Ingen skygge, ingen pille-radius, hairlines.
 //
@@ -68,6 +71,8 @@ const ICON_BTN =
 type TableTitleBarProps = {
   page?: string;
   choices?: TitleBarChoice[];
+  /** Kun telefon: tabellens visninger side om side. */
+  view?: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void } | null;
   compactChoices?: boolean;
   filters?: {
     label?: string;
@@ -135,6 +140,7 @@ function ColumnItems({
 export default function TableTitleBar({
   page,
   choices = [],
+  view = null,
   compactChoices = false,
   filters = null,
   columns = null,
@@ -170,11 +176,26 @@ export default function TableTitleBar({
   const hasSearchValue = Boolean(search?.value);
   const filterCount = filters?.count ?? 0;
 
+  // Den færdige tabel (#9329) har sin egen kolonnevælger; de andre tabeller er uændrede.
+  const standard = Boolean(columns?.panel);
+  const phoneSearch = search && (
+    <button
+      type="button"
+      className={`${ICON_BTN} sm:hidden ${hasSearchValue ? "text-cz-1" : ""}`}
+      aria-label={search.ariaLabel ?? search.placeholder}
+      data-testid={search.testId ? `${search.testId}-open` : undefined}
+      onClick={() => setSearchOpen(true)}
+    >
+      <SearchIcon size={16} aria-hidden="true" />
+      {hasSearchValue && <span aria-hidden="true" className="absolute right-1.5 top-2.5 h-1.5 w-1.5 rounded-full bg-cz-1" />}
+    </button>
+  );
+
   const bar = (
     <div
       data-testid="table-title-bar"
       data-tour={tour}
-      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${className}`}
+      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 " : ""}${className}`}
     >
       {/* Telefon: åbent søgefelt overtager hele linjen, så højden aldrig vokser. */}
       {search && searchOpen && (
@@ -213,6 +234,33 @@ export default function TableTitleBar({
       )}
 
       <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${search && searchOpen ? "max-sm:hidden" : ""}`}>
+        {view && (
+          <div role="group" aria-label={view.label} data-testid="table-view" className="flex flex-none overflow-hidden rounded-cz border border-cz-border sm:hidden">
+            {view.options.map((option) => {
+              const active = option.value === view.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={
+                    active
+                      ? undefined
+                      : () => {
+                          track(`view:${option.value}`);
+                          view.onChange(option.value);
+                        }
+                  }
+                  className={`min-h-11 px-3 text-sm focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current ${
+                    active ? "cursor-default bg-cz-1 font-semibold text-cz-card" : "font-medium text-cz-2 transition-colors duration-150 hover:text-cz-1"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className={compactChoices
           ? "flex min-w-0 flex-1 items-center max-sm:flex-wrap sm:overflow-hidden"
           : "flex min-w-0 flex-1 items-center overflow-hidden"
@@ -300,10 +348,16 @@ export default function TableTitleBar({
           </button>
         )}
 
+        {standard && phoneSearch}
+
         {columns && (
           <button
             type="button"
-            className={compactChoices ? `${ICON_BTN} max-sm:gap-0.5 max-sm:px-1` : ICON_BTN}
+            className={
+              standard
+                ? `${ICON_BTN} max-sm:border max-sm:border-cz-border max-sm:px-3 max-sm:text-cz-1`
+                : compactChoices ? `${ICON_BTN} max-sm:gap-0.5 max-sm:px-1` : ICON_BTN
+            }
             data-testid="table-columns-open"
             aria-haspopup="dialog"
             onClick={() => {
@@ -311,9 +365,10 @@ export default function TableTitleBar({
               setSheet("columns");
             }}
           >
-            <span className="sr-only">{columns.label ?? t("table.titleBar.columns")}</span>
+            {!standard && <span className="sr-only">{columns.label ?? t("table.titleBar.columns")}</span>}
             <TableIcon size={16} aria-hidden="true" />
-            <span className="font-data text-2xs font-semibold tabular-nums">
+            {standard && <span className="text-sm font-medium sm:sr-only">{columns.label ?? t("table.titleBar.columns")}</span>}
+            <span className={`font-data text-2xs font-semibold tabular-nums ${standard ? "max-sm:hidden" : ""}`.trim()}>
               {columnsSummary(columns.count, columns.total)}
             </span>
           </button>
@@ -321,16 +376,7 @@ export default function TableTitleBar({
 
         {search && (
           <>
-            <button
-              type="button"
-              className={`${ICON_BTN} sm:hidden ${hasSearchValue ? "text-cz-1" : ""}`}
-              aria-label={search.ariaLabel ?? search.placeholder}
-              data-testid={search.testId ? `${search.testId}-open` : undefined}
-              onClick={() => setSearchOpen(true)}
-            >
-              <SearchIcon size={16} aria-hidden="true" />
-              {hasSearchValue && <span aria-hidden="true" className="absolute right-1.5 top-2.5 h-1.5 w-1.5 rounded-full bg-cz-1" />}
-            </button>
+            {!standard && phoneSearch}
             <div className="relative hidden w-48 flex-none sm:block">
               <SearchIcon
                 size={15}
@@ -383,6 +429,8 @@ export default function TableTitleBar({
           onClose={() => setSheet(null)}
           title={columns.label ?? t("table.titleBar.columns")}
           closeLabel={t("table.titleBar.close")}
+          doneLabel={columns.panel ? t("table.columns.done") : undefined}
+          footer={columns.panelFooter}
         >
           {columns.hint && <p className="mb-2 text-xs text-cz-3">{columns.hint}</p>}
           {columns.panel ? (
@@ -573,6 +621,7 @@ export function TableSheet({
   onClose,
   title,
   closeLabel,
+  doneLabel,
   footer = null,
   paused = false,
   children,
@@ -584,6 +633,8 @@ export function TableSheet({
   onClose: () => void;
   title: string;
   closeLabel: string;
+  /** Tekstknap i stedet for krydset, når arket er noget, man bliver færdig med (#9329). */
+  doneLabel?: string;
   footer?: ReactNode;
   children?: ReactNode;
 }) {
@@ -603,14 +654,24 @@ export function TableSheet({
         >
           <div className="flex min-h-11 items-center justify-between gap-3 border-b border-cz-border px-4">
             <h2 className="font-display text-xl leading-none tracking-[.01em] text-cz-1">{title}</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={closeLabel}
-              className="inline-flex h-11 w-11 flex-none items-center justify-center text-cz-3 transition-colors hover:text-cz-1"
-            >
-              <XIcon size={18} aria-hidden="true" />
-            </button>
+            {doneLabel ? (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex min-h-11 flex-none items-center text-sm font-semibold text-cz-1 underline-offset-4 hover:underline"
+              >
+                {doneLabel}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={closeLabel}
+                className="inline-flex h-11 w-11 flex-none items-center justify-center text-cz-3 transition-colors hover:text-cz-1"
+              >
+                <XIcon size={18} aria-hidden="true" />
+              </button>
+            )}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
           {footer && <div className="flex justify-end border-t border-cz-border px-4 py-3">{footer}</div>}

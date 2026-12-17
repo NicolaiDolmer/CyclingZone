@@ -28,7 +28,7 @@ const col = (key: string, slot?: StandardColumnShape["slot"], extra = {}): Stand
 test("ejerens låste rækkefølge (17/12)", () => {
   assert.deepEqual(
     [...STANDARD_COLUMN_ORDER],
-    ["nation", "name", "rating", "potential", "type", "age", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
+    ["rank", "nation", "name", "rank_change", "rating", "best_role", "potential", "type", "age", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
   );
 });
 
@@ -43,6 +43,15 @@ test("flag og navn er fastgjort sammen; rækkehandlingen til sidst", () => {
   const choice = choiceColumns(page);
   assert.deepEqual(choice.filter((c) => c.fixed).map((c) => c.key), ["nation", "name", "bid"]);
   assert.deepEqual(choice.filter((c) => c.locked).map((c) => c.key), ["name", "bid"]);
+});
+
+test("ranglister: placeringen står fast allerførst, ændringen kan flyttes", () => {
+  const page = inStandardOrder([col("points"), col("change", "rank_change"), col("team", "name"), col("place", "rank")]);
+  assert.deepEqual(page.map((c) => c.key), ["place", "team", "change", "points"]);
+  assert.deepEqual(pinnedColumns(page).start, ["place", "team"]);
+  assert.deepEqual(choiceColumns(page).filter((c) => c.fixed).map((c) => c.key), ["place", "team"]);
+  // Kun navnet er låst; placeringen må skjules som flaget.
+  assert.deepEqual(choiceColumns(page).filter((c) => c.locked).map((c) => c.key), ["team"]);
 });
 
 test("telefonen: sidens tre kolonner, til spilleren selv flytter noget", () => {
