@@ -10,7 +10,7 @@
 // noget, og en skærmlæser læser den som tabellens sidste række.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { summaryCellClass } from "../dataTableStyles.js";
-import { summaryBottomCss, summaryCells, type SummaryColumn, type SummaryPlacement } from "./summaryRowModel.ts";
+import { summaryBottomCss, summaryCells, summaryFits, sumLines, sumsCollide, type SummaryColumn, type SummaryPlacement } from "./summaryRowModel.ts";
 
 type Row = any;
 
@@ -54,42 +54,63 @@ function useLeadWidth(enabled: boolean, leadCount: number) {
 }
 
 /**
- * Telefonen: summerne må aldrig gøre tabellen bredere end skærmen. Cellerne melder
- * derfor ingen bredde (max-w-0), og tallet rækker ind over den tomme plads til
- * venstre. Er der ikke plads, sættes `data-stacked`, og enheden brydes ned under
- * tallet. Støder tallene stadig sammen, bliver det til `data-stacked="wide"`: så
- * tæller selve tallet med i kolonnens bredde, og navnet giver plads. To summer kan
- * derfor aldrig læses som ét tal. Målt direkte på elementet efter hver tegning.
+ * Summerne må aldrig gøre tabellen bredere end dens ramme, og to summer må aldrig
+ * støde sammen til ét tal. Rækkens `data-fit` får den første form i `summaryFits`,
+ * der opfylder begge dele. Er tabellen allerede bredere end rammen uden sumlinjen
+ * (computer med mange kolonner), må linjen ikke gøre den bredere, end den var.
+ *
+ * Der begyndes altid forfra med den første form, så resultatet kun afhænger af
+ * indhold og ramme. Samme mål giver samme svar, og målingen kan ikke køre i ring.
+ * Alt sker før browseren tegner, så spilleren ser aldrig de forkastede former.
  */
-function useStackedWhenTight(enabled: boolean) {
+function useFitInFrame(enabled: boolean, mobile: boolean) {
   const ref = useRef<HTMLTableRowElement | null>(null);
   useLayoutEffect(() => {
     const row = ref.current;
     const table = row?.closest("table");
-    if (!enabled || !row || !table) return undefined;
-    const texts = Array.from(row.querySelectorAll("[data-sum-text]"));
-    const isTight = () => {
-      const boxes = texts.map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
-      return boxes.some((box, i) => i > 0 && box.left < boxes[i - 1].right + SUM_GAP);
+    const frame = table?.parentElement;
+    if (!enabled || !row || !table || !frame) return undefined;
+    const texts = Array.from(row.querySelectorAll<HTMLElement>("[data-sum-text]"));
+    const tableWidth = () => table.getBoundingClientRect().width;
+    const measure = () => {
+      const tableLeft = table.getBoundingClientRect().left;
+      return texts
+        .map((el) => {
+          const { left, width, top, bottom } = el.getBoundingClientRect();
+          // Computerens etiket følger med ved vandret rul; regn med dens plads uden rul.
+          const at = el.dataset.sumText === "pinned" ? tableLeft + PINNED_LABEL_INSET : left;
+          return { el, left: at, right: at + width, width, top, bottom };
+        })
+        .filter((box) => box.width > 0);
     };
     const fit = () => {
-      row.removeAttribute("data-stacked");
-      if (!isTight()) return;
-      row.setAttribute("data-stacked", "");
-      if (isTight()) row.setAttribute("data-stacked", "wide");
+      // Formen "float" melder ingen bredde: så bred er tabellen uden sumlinjen.
+      let limit = frame.clientWidth;
+      for (const form of summaryFits(mobile)) {
+        row.dataset.fit = form;
+        const width = tableWidth();
+        if (form === "float") limit = Math.max(limit, width);
+        if (!form.includes("rows") && width <= limit + 0.5 && !sumsCollide(measure())) return;
+      }
+      // Den sidste form ("rows"): fordel teksterne på linjer.
+      const boxes = measure();
+      sumLines(boxes).forEach((line, i) => boxes[i].el.style.setProperty("--sum-line", String(line)));
     };
     fit();
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(fit);
+    observer.observe(frame);
     observer.observe(table);
     for (const text of texts) observer.observe(text);
+    // Kolonnerne kan flytte sig, uden at tabellen bliver bredere (fx når skriften er hentet).
+    for (const head of table.tHead?.rows[0]?.cells ?? []) observer.observe(head);
     return () => observer.disconnect();
   });
   return ref;
 }
 
-/** Mindste luft mellem to tekster på linjen, før enheden brydes ned under tallet. */
-const SUM_GAP = 8;
+/** Den fastlåste etikets afstand til tabellens venstre kant (`left-4` nedenfor). */
+const PINNED_LABEL_INSET = 16;
 
 export function SummaryRow({
   columns,
@@ -105,16 +126,16 @@ export function SummaryRow({
 }: SummaryRowProps) {
   const { labelSpan, leadCount, pinned, cells } = summaryCells(columns, { spanEmpty: mobile, labelled });
   const { ref, width } = useLeadWidth(pinned && !mobile, leadCount);
-  const floating = mobile && placement !== "static";
+  const fixed = placement !== "static";
   const sums = cells.map((col) => (col.summary && rows.length > 0 ? col.summary(rows) : null));
-  const rowRef = useStackedWhenTight(floating);
+  const rowRef = useFitInFrame(fixed, mobile);
   if (rows.length === 0) return null;
 
   const bottom: CSSProperties = placement === "static" ? {} : { bottom: summaryBottomCss(placement) };
   const pin = pinned && !mobile;
   return (
     <tfoot data-table-summary={placement}>
-      <tr ref={rowRef} aria-rowindex={rowIndex} aria-labelledby={labelledBy} className={floating ? "group/sum" : undefined}>
+      <tr ref={rowRef} aria-rowindex={rowIndex} aria-labelledby={labelledBy} className={fixed ? "group/sum" : undefined}>
         {labelSpan > 0 && (
           <th
             ref={ref}
@@ -124,7 +145,7 @@ export function SummaryRow({
             className={summaryCellClass({ label: true, sticky: pin, placement, mobile, first: true, last: cells.length === 0 })}
             style={pin ? { ...bottom, left: -width } : bottom}
           >
-            <span data-sum-text className={pin ? "sticky left-4 inline-block" : undefined}>{label}</span>
+            <span data-sum-text={pin ? "pinned" : ""} className={pin ? "sticky left-4 inline-block" : "group-data-[fit~=rows]/sum:inline-block"}>{label}</span>
           </th>
         )}
         {cells.map((col, i) => (
@@ -142,9 +163,9 @@ export function SummaryRow({
             })} ${!mobile && col.fold ? "hidden sm:table-cell" : ""}`}
             style={bottom}
           >
-            {floating && sums[i] != null ? (
+            {fixed && sums[i] != null ? (
               <span className={`flex ${col.tight === "matrix" ? "justify-center" : col.numeric ? "justify-end" : ""}`}>
-                <span data-sum-text className="min-w-min">{sums[i]}</span>
+                <span data-sum-text="" className="min-w-min group-data-[fit~=rows]/sum:mt-[calc(var(--sum-line,0)*1rem)]">{sums[i]}</span>
               </span>
             ) : sums[i]}
           </td>

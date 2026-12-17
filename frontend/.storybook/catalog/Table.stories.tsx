@@ -88,9 +88,21 @@ type SquadRow = typeof squad[number];
 const amount = (value: number) => `${value.toLocaleString("en-GB")} CZ$`;
 const sum = (rows: SquadRow[], key: "value" | "salary") => amount(rows.reduce((total, r) => total + r[key], 0));
 
-function SummaryTable({ engine: Engine }: { engine: typeof TanstackDataTable }) {
+// Kolonnesæt, der presser sumlinjen (tests/storybook/catalog.spec.ts): "lead" = flag og
+// alder fast om navnet, "four" = fire tal i 13 px, "wide" = Mit holds antal kolonner.
+type SummaryLayout = "standard" | "lead" | "four" | "wide";
+
+function SummaryTable({ engine: Engine, layout = "standard" }: { engine: typeof TanstackDataTable; layout?: SummaryLayout }) {
   const [onlyListed, setOnlyListed] = useState(false);
   const rows = onlyListed ? squad.filter((r) => r.status === "Listed") : squad;
+  const lead = layout === "lead";
+  const total = (shown: SquadRow[], key: "value" | "salary") =>
+    layout === "four" ? <span className="text-[13px]">{sum(shown, key)}</span> : sum(shown, key);
+  const extra = layout === "wide"
+    ? ["Potential", "Type", "Popularity", "Role", "Contract", "Race days", "Form", "Programme", "Next race"].map((header, i) => ({
+        key: `extra-${i}`, header, compact: true, render: () => <span className="whitespace-nowrap">{i % 2 ? "Until season 4" : "Climber"}</span>,
+      }))
+    : [];
   return (
     <Engine
       label="Squad"
@@ -98,23 +110,26 @@ function SummaryTable({ engine: Engine }: { engine: typeof TanstackDataTable }) 
       rows={rows}
       rowKey={(r) => r.id}
       summaryLabel={`Total · ${rows.length} riders`}
-      mobileDefaults={["rating", "value", "status"]}
+      mobileDefaults={layout === "four" ? ["rating", "value", "salary", "status"] : lead ? ["rating", "value", "salary"] : ["rating", "value", "status"]}
+      mobileColumnCount={layout === "four" ? 4 : undefined}
       toolbar={<Checkbox id="summary-listed" label="Listed only" checked={onlyListed} onChange={(event) => setOnlyListed(event.target.checked)} />}
       columns={[
-        { key: "nation", header: "Nation", fold: true, foldValue: (r) => r.nation, render: (r) => <NationCell code={r.nation} /> },
+        { key: "nation", header: lead ? "" : "Nation", fold: !lead, mobileLead: lead, foldValue: (r) => r.nation, render: (r) => <NationCell code={r.nation} flagOnly={lead} /> },
         { key: "name", header: "Rider", sticky: true, render: (r) => <RiderNameCell {...r} /> },
         { key: "rating", header: "Rating", numeric: true, compact: true, render: (r) => <AbilityValue value={r.rating} /> },
-        { key: "age", header: "Age", numeric: true, compact: true, fold: true, summary: (shown) => <span className="font-normal text-cz-2">{`${(shown.reduce((total, r) => total + r.age, 0) / shown.length).toFixed(1)} years`}</span> },
-        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => r.value.toLocaleString("en-GB"), summary: (shown) => sum(shown, "value") },
-        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => r.salary.toLocaleString("en-GB"), summary: (shown) => sum(shown, "salary") },
+        { key: "age", header: "Age", numeric: true, compact: true, fold: !lead, mobilePinned: lead, summary: (shown) => <span className="font-normal text-cz-2">{`${(shown.reduce((total, r) => total + r.age, 0) / shown.length).toFixed(1)} years`}</span> },
+        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => r.value.toLocaleString("en-GB"), summary: (shown) => total(shown, "value") },
+        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => r.salary.toLocaleString("en-GB"), summary: (shown) => total(shown, "salary") },
         { key: "status", header: "Status", compact: true, render: (r) => <ZonePill>{r.status}</ZonePill> },
+        ...extra,
       ]}
     />
   );
 }
 
-export const Summary: Story = { render: () => <SummaryTable engine={TanstackDataTable} /> };
-export const SummaryClassic: Story = { render: () => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} /> };
+type SummaryStory = StoryObj<{ layout: SummaryLayout }>;
+export const Summary: SummaryStory = { args: { layout: "standard" }, render: ({ layout }) => <SummaryTable engine={TanstackDataTable} layout={layout} /> };
+export const SummaryClassic: SummaryStory = { args: { layout: "standard" }, render: ({ layout }) => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} layout={layout} /> };
 
 export const Cells: Story = {
   render: () => (

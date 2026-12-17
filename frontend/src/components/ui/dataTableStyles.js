@@ -197,6 +197,17 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
     .join(" ");
 }
 
+// #9447: den faste sumlinjes former (`data-fit`), så den aldrig gør tabellen bredere
+// end rammen. Rækkefølgen og ordene: summaryFits i dataTable/summaryRowModel.ts.
+const SUMMARY_FIT = [
+  "group-data-[fit~=float]/sum:max-w-0",
+  "group-data-[fit~=stack]/sum:whitespace-normal group-data-[fit~=stack]/sum:text-xs",
+  "group-data-[fit~=wide]/sum:tracking-tight",
+  // Også en side, der selv har sat en størrelse inde i summen, følger med ned.
+  "group-data-[fit~=small]/sum:[&_[data-sum-text]]:text-2xs group-data-[fit~=small]/sum:[&_[data-sum-text]_*]:text-[length:inherit]",
+  "group-data-[fit~=rows]/sum:align-top group-data-[fit~=rows]/sum:leading-4",
+].join(" ");
+
 // #9447: sumlinjens celle (dataTable/SummaryRow.tsx). Flade og topkant tegnes af
 // ::before, fordi en celles egne kanter og runde hjørner ikke følger med en sticky
 // celle i en tabel med `border-collapse`. Topkanten er en hairline, ingen skygge.
@@ -208,8 +219,8 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
   return [
     label ? `text-left text-xs font-semibold leading-5 text-cz-2 font-data ${mobile ? "px-2" : "px-4"}` : `text-sm font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
     "py-2.5",
-    // Telefonens faste linje melder ingen bredde, så den aldrig gør tabellen bredere.
-    floating ? "max-w-0 whitespace-nowrap group-data-[stacked]/sum:whitespace-normal group-data-[stacked]/sum:text-xs group-data-[stacked=wide]/sum:max-w-none group-data-[stacked=wide]/sum:tracking-tight" : label || numeric ? "whitespace-nowrap" : "",
+    fixed || label || numeric ? "whitespace-nowrap" : "",
+    fixed ? SUMMARY_FIT : "",
     numeric ? "font-data tabular-nums" : "",
     fixed ? "sticky" : "relative",
     sticky || stickyEnd ? "z-table-corner" : "z-table-head",
@@ -223,7 +234,7 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
 }
 
 // #9447: links og knapper i rækkerne må ikke ende bag den faste sumlinje, når de får
-// fokus (Tab eller piletaster). 60 px = linjen (40 px) og luft til skinnen.
+// fokus (Tab eller piletaster). 76 px = linjen i to linjers højde (op til 54 px) og luft til skinnen.
 export const SUMMARY_FOCUS_ROOM =
   "[&_:is(a,button,input,select,textarea,[tabindex])]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_76px)]";
 

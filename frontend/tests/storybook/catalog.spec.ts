@@ -263,7 +263,69 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
   });
 
-  // Sumlinjen må ikke gøre telefonens tabel bredere, og teksterne må ikke ramme hinanden.
+  // Sumlinjen må aldrig gøre tabellen bredere end rammen (eller end rækkerne selv), og to
+  // summer må aldrig stå tæt på samme linje. Kolonnesættene er dem, der tidligere klippede
+  // sidste kolonne: flag + alder + tre kolonner, fire kolonner i 13 px, og Mit holds mange.
+  for (const [width, layouts] of [
+    [320, ["standard", "lead", "four"]], [360, ["standard", "lead", "four"]], [390, ["standard", "lead", "four"]],
+    [1440, ["standard", "wide"]], [1536, ["standard", "wide"]],
+  ] as const) {
+    for (const layout of layouts) {
+      test(`${id} / sumlinjen holder sig i rammen (${width} px, ${layout})`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name.startsWith("mobile-") !== width < 641, "bredden hører til den anden slags skærm");
+        await page.setViewportSize({ width, height: width < 641 ? 760 : 900 });
+        await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:light;locale:en&args=layout:${layout}`);
+        const row = page.locator("tfoot[data-table-summary] tr");
+        await expect(row).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const measure = () => row.evaluate((tr) => {
+          const foot = tr.parentElement!;
+          const table = foot.closest("table")!;
+          const boxes = [...foot.querySelectorAll("[data-sum-text]")].map((el) => el.getBoundingClientRect());
+          const tight = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.top < b.bottom && b.top < a.bottom && b.left < a.right + 7.9)).length;
+          const withSum = table.getBoundingClientRect().width;
+          const height = tr.getBoundingClientRect().height;
+          foot.style.display = "none";
+          const without = table.getBoundingClientRect().width;
+          foot.style.display = "";
+          const over = Math.max(0, Math.round(withSum - Math.max(without, table.parentElement!.clientWidth)));
+          return { over, tight, tall: height > 60 };
+        });
+        const fits = { over: 0, tight: 0, tall: false };
+        await expect.poll(measure).toEqual(fits);
+        // Er der plads, er linjen uændret: én linje på 40 px.
+        if (layout === "standard") expect((await row.boundingBox())!.height).toBe(40);
+
+        for (const amounts of [["10,800,000 CZ$", "108,000 CZ$"], ["108,000,000 CZ$", "1,080,000 CZ$"]]) {
+          await row.evaluate((tr, texts) => {
+            const sums = [...tr.querySelectorAll("td [data-sum-text]")].filter((el) => el.textContent!.includes("CZ$"));
+            sums.forEach((el, i) => { (el.firstElementChild ?? el).textContent = texts[i]; });
+          }, amounts);
+          await expect.poll(measure, amounts.join(" + ")).toEqual(fits);
+        }
+
+        // Formen ligger fast, når intet ændrer sig: ingen måling i ring og intet flimmer.
+        const changes = await row.evaluate(async (tr) => {
+          // Målingen ovenfor skjuler linjen et øjeblik; lad den ene nye måling løbe færdig.
+          for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+          const seen = new Set([tr.getBoundingClientRect().height]);
+          const form = (tr as HTMLElement).dataset.fit;
+          let count = 0;
+          const observer = new MutationObserver((list) => { count += list.length; });
+          observer.observe(tr, { attributes: true, attributeFilter: ["data-fit"] });
+          for (let i = 0; i < 20; i += 1) {
+            await new Promise(requestAnimationFrame);
+            seen.add(tr.getBoundingClientRect().height);
+          }
+          observer.disconnect();
+          return { count, heights: seen.size, sameForm: form === (tr as HTMLElement).dataset.fit };
+        });
+        expect(changes).toEqual({ count: 0, heights: 1, sameForm: true });
+      });
+    }
+  }
+
+  // Med løn valgt og en smal kolonne: teksterne må ikke ramme hinanden.
   // Dokumentets bredde afslører det ikke: rammen klipper, så tabellen måles mod rammen.
   for (const width of [320, 360, 390]) {
     test(`${id} / sumlinjen gør ikke tabellen bredere på telefon (${width} px)`, async ({ page }, testInfo) => {
@@ -276,12 +338,13 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
         const foot = document.querySelector<HTMLElement>("tfoot[data-table-summary]")!;
         const table = foot.closest("table")!;
         const texts = [...foot.querySelectorAll("[data-sum-text]")].map((el) => el.getBoundingClientRect());
-        const gaps = texts.slice(1).map((box, i) => box.left - texts[i].right);
+        // Kun tekster på samme linje kan støde sammen.
+        const gaps = texts.slice(1).map((box, i) => (box.top < texts[i].bottom && texts[i].top < box.bottom ? box.left - texts[i].right : Infinity));
         const withSum = table.getBoundingClientRect().width;
         foot.style.display = "none";
         const without = table.getBoundingClientRect().width;
         foot.style.display = "";
-        return { extra: Math.round(withSum - without), smallestGap: Math.min(...gaps) };
+        return { extra: Math.round(withSum - without), smallestGap: Math.min(999, ...gaps) };
       });
       const standard = await measure();
       expect(standard.extra).toBe(0);
@@ -305,13 +368,10 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
           sums[0].textContent = `${big} CZ$`;
           sums[1].textContent = `${small} CZ$`;
         }, [value, salary]);
-        await expect.poll(async () => (await measure()).smallestGap).toBeGreaterThanOrEqual(8);
-        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${testInfo.project.name}-${id}-${width}-${value.length}.png` });
-        const overflow = await page.evaluate(() => {
-          const table = document.querySelector("tfoot[data-table-summary]")!.closest("table")!;
-          return Math.round(table.getBoundingClientRect().width - table.parentElement!.getBoundingClientRect().width);
-        });
-        if (width >= 360 && value === "10,800,000") expect(overflow, `${value} på ${width} px`).toBeLessThanOrEqual(0);
+        await expect.poll(async () => {
+          const { extra, smallestGap } = await measure();
+          return extra <= 0 && smallestGap >= 8;
+        }, `${value} på ${width} px`).toBe(true);
       }
     });
   }
