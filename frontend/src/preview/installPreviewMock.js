@@ -29,7 +29,7 @@ import {
   TEST_USER, TEST_TEAM, SEED_ONBOARDING_PROGRESS, SEED_TRAINING, SEED_SCOUT_ESTIMATES,
   SEED_TEAM_ORDERS,
   SEED_TEAM_ORDERS_BY_RACE,
-  SEED_DEV_TRANSITION, ACTIVE_SEASON, SEED_TEAM_RACE_POINTS_MV,
+  ACTIVE_SEASON, SEED_TEAM_RACE_POINTS_MV,
 } from "./seedData.js";
 import { SEED_SURVEY } from "./surveyMock.js";
 import { previewYouthSquadsPayload, previewYouthRiderRows } from "./youthSquadsMock.ts"; // #5519
@@ -360,18 +360,6 @@ export function installPreviewMock() {
         return jsonResponse({ teamId: TEST_TEAM.id, maxLevel: 3, estimates });
       }
 
-      // Trin 7-overgangspanelet (#3746/#3803, ejer-design 18/8). Bevidst KUN
-      // her og ikke i mockHandlers: Playwright-fixtures deler den fil, og et
-      // synligt panel ville flytte dashboard-snapshots (samme lagdeling som
-      // onboarding-mocken nedenfor). Dismiss svarer ok uden state — panelet
-      // dukker op igen ved reload på preview, hvilket er en FEATURE her: ejeren
-      // skal kunne vise det frem flere gange.
-      if (method === "GET" && /\/api\/development\/transition$/.test(url)) {
-        return jsonResponse(SEED_DEV_TRANSITION);
-      }
-      if (method === "POST" && /\/api\/development\/transition\/dismiss$/.test(url)) {
-        return jsonResponse({ ok: true });
-      }
 
       // #6181: saelgers laaste salg (tomt som standard; ?lockedSales=on viser to).
       if (method === "GET" && /\/api\/me\/locked-sales$/.test(url)) return jsonResponse(previewLockedSalesPayload());

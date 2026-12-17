@@ -527,24 +527,6 @@
     },
     "dismissAria": "Skjul"
   },
-  "devTransition": {
-    "title": "Udviklingsvisningen er lagt om",
-    "intro": "Dine ryttere er ikke ændret. Evner, ratings og resultater er præcis som i går. Kun tallet på profilen er ændret. Før viste det et teoretisk loft. Nu viser det både loftet og hvor hver rytter realistisk lander med din træning.",
-    "factAbilitiesTitle": "Evner og resultater",
-    "factAbilitiesSub": "uændrede for alle ryttere",
-    "factCeilingsTitle": "Lofterne er hævet",
-    "factCeilingsSub": "for {up} af dine {total} ryttere",
-    "factForecastTitle": "Nyt: forventet niveau",
-    "factForecastSub": "prognosen din træning styrer",
-    "colRider": "Rytter",
-    "colRating": "Rating",
-    "colCeilBefore": "Loft før",
-    "colCeilNow": "Loft nu",
-    "colForecast": "Forventet niveau (nyt)",
-    "loweredNote": "Enkelte ryttere står over deres nye loft på få evner. De beholder alt og bliver stående der. Ingen rytter mister et eneste point.",
-    "helpLink": "Sådan virker udvikling",
-    "dismiss": "Forstået"
-  },
   "surveyInvite": {
     "title": "Hjælp mig med at vælge hvad der skal bygges næste gang",
     "subtitle": "Giv hver idé to karakterer. Det tager cirka 5 minutter.",

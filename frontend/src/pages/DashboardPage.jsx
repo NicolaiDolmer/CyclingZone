@@ -54,7 +54,6 @@ import HeroAgonyCard from "../components/HeroAgonyCard";
 // hentende komponentfil (kun teamId som prop), samme isolations-princip som
 // HeroAgonyCard ovenfor — se komponentfilens kommentar.
 import TodayStagesStrip from "../components/TodayStagesStrip";
-import DevTransitionCard from "../components/DevTransitionCard";
 import MaidenWinMomentCard from "../components/MaidenWinMomentCard";
 import { isFirstRaceMoment } from "../lib/firstRaceMoment.js";
 import { pickUpcomingRaces, filterTeamUpcomingRaces } from "../lib/upcomingRaces.ts";
@@ -895,15 +894,6 @@ export default function DashboardPage() {
           )}
         </div>
       )}
-
-      {/* Trin 7-overgangspanelet (#3746/#3803, ejer-design 18/8) — engangs-
-          forklaring af loft-omlægningen med holdets egne før/efter-tal.
-          Selv-gatende: renderer kun når backfillen har kørt og holdet ikke
-          har dismissed (server-persisteret). #dashboard-layout-25/8: rykket
-          ned efter de to nye par (docs/DASHBOARD_RULES.md §4 — "betingede
-          engangskort" står EFTER [Seneste resultat|Næste træk] og
-          [Holdudtagelse|Sæsonstatus], ikke lige efter dagens etaper). */}
-      <div data-dashboard-card="developmentTransition" className="contents"><DevTransitionCard /></div>
 
       {/* #2288 B — Onboarding progress flyttet til TOP af stakken (over Næste
           træk) indtil onboarding er fuldført, så den ikke drukner blandt andre

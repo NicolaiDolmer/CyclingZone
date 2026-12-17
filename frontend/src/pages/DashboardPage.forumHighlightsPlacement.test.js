@@ -56,24 +56,25 @@ test("#3915-kommentaren ved TodayStagesStrip nævner ejerens 25/8-beslutning", (
 
 // #dashboard-layout-25/8 — de to øvre kollaps-bevidste par (docs/
 // DASHBOARD_RULES.md §4): [MyLatestResultCard|NextActionsCard] og
-// [TeamSelectionCtaCard|Sæsonstatus-banneret], begge FØR DevTransitionCard.
-test("[MyLatestResultCard|NextActionsCard]-parret står FØR DevTransitionCard, og MyLatestResultCard renderer KUN i normaltilstand der", () => {
+// [TeamSelectionCtaCard|Sæsonstatus-banneret], begge FØR onboarding-kortet
+// (#8024 fjernede det døde DevTransitionCard, som før var ankeret).
+test("[MyLatestResultCard|NextActionsCard]-parret står FØR onboarding-kortet, og MyLatestResultCard renderer KUN i normaltilstand der", () => {
   const pairedIdx = src.indexOf("myLatestResultPaired &&");
   const nextActionsCardIdx = src.indexOf("<NextActionsCard");
-  const devTransitionIdx = src.lastIndexOf("<DevTransitionCard");
-  assert.ok(pairedIdx !== -1 && nextActionsCardIdx !== -1 && devTransitionIdx !== -1);
-  assert.ok(pairedIdx < devTransitionIdx, "parret skal stå FØR DevTransitionCard");
-  assert.ok(nextActionsCardIdx < devTransitionIdx, "NextActionsCard skal stå FØR DevTransitionCard");
+  const anchorIdx = src.indexOf('data-dashboard-card="onboardingProgress"');
+  assert.ok(pairedIdx !== -1 && nextActionsCardIdx !== -1 && anchorIdx !== -1);
+  assert.ok(pairedIdx < anchorIdx, "parret skal stå FØR onboarding-kortet");
+  assert.ok(nextActionsCardIdx < anchorIdx, "NextActionsCard skal stå FØR onboarding-kortet");
   // myLatestResultPaired er defineret som !firstRaceMomentActive && ..., dvs.
   // udelukker sig selv fra parringen under #3310s første-løbs-øjeblik.
   assert.match(src, /const myLatestResultPaired = !firstRaceMomentActive && myLatestResultVisible && !myLatestResultEmptyHidden;/);
 });
 
-test("[TeamSelectionCtaCard|Sæsonstatus]-parret står FØR DevTransitionCard og kollapser til fuld bredde når ét kort er skjult", () => {
+test("[TeamSelectionCtaCard|Sæsonstatus]-parret står FØR onboarding-kortet og kollapser til fuld bredde når ét kort er skjult", () => {
   const teamSelectionCtaIdx = src.indexOf("<TeamSelectionCtaCard");
-  const devTransitionIdx = src.lastIndexOf("<DevTransitionCard");
-  assert.ok(teamSelectionCtaIdx !== -1 && devTransitionIdx !== -1);
-  assert.ok(teamSelectionCtaIdx < devTransitionIdx, "TeamSelectionCtaCard skal stå FØR DevTransitionCard");
+  const anchorIdx = src.indexOf('data-dashboard-card="onboardingProgress"');
+  assert.ok(teamSelectionCtaIdx !== -1 && anchorIdx !== -1);
+  assert.ok(teamSelectionCtaIdx < anchorIdx, "TeamSelectionCtaCard skal stå FØR onboarding-kortet");
   // Kollaps-mønster: hver halvdel af parret får lg:col-span-2 når partneren mangler.
   assert.match(src, /className=\{nextActionsVisible \? undefined : "lg:col-span-2"\}/);
   assert.match(src, /className=\{myLatestResultPaired \? undefined : "lg:col-span-2"\}/);
@@ -134,7 +135,6 @@ test("Bestyrelses-sektionen har ikke længere lg:col-span-2 (halv bredde, #4249)
 test("ingen modul-komponent er forsvundet fra render-træet", () => {
   const mustContain = [
     "<TodayStagesStrip",
-    "<DevTransitionCard",
     "<MyLatestResultCard",
     "<OnboardingProgressCard",
     "<SeasonWrapNudgeCard",

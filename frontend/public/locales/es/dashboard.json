@@ -527,24 +527,6 @@
     },
     "dismissAria": "Ocultar"
   },
-  "devTransition": {
-    "title": "La vista de desarrollo ha cambiado",
-    "intro": "Tus ciclistas no han cambiado. Las habilidades, valoraciones y resultados son exactamente los de ayer. Solo ha cambiado el número del perfil. Antes mostraba un techo teórico. Ahora muestra tanto el techo como dónde acaba realistamente cada ciclista con tu entrenamiento.",
-    "factAbilitiesTitle": "Habilidades y resultados",
-    "factAbilitiesSub": "sin cambios para todos los ciclistas",
-    "factCeilingsTitle": "Techos elevados",
-    "factCeilingsSub": "para {up} de tus {total} ciclistas",
-    "factForecastTitle": "Nuevo: nivel proyectado",
-    "factForecastSub": "el pronóstico que dirige tu entrenamiento",
-    "colRider": "Ciclista",
-    "colRating": "Valoración",
-    "colCeilBefore": "Techo antes",
-    "colCeilNow": "Techo ahora",
-    "colForecast": "Nivel proyectado (nuevo)",
-    "loweredNote": "Algunos ciclistas están por encima de su nuevo techo en algunas habilidades. Lo conservan todo y simplemente se mantienen ahí. Ningún ciclista pierde ni un solo punto.",
-    "helpLink": "Cómo funciona el desarrollo",
-    "dismiss": "Entendido"
-  },
   "surveyInvite": {
     "title": "Ayúdame a decidir qué construir a continuación",
     "subtitle": "Valora cada idea dos veces. Lleva unos 5 minutos.",
