@@ -144,7 +144,7 @@ test("punkterne får deres måned, status og stemmer er urørte, og anden kørse
   assert.deepEqual([byId.get(BACK_TO_IDEA).status, byId.get(BACK_TO_IDEA).horizon], ["active", "unscheduled"]);
   assert.deepEqual(await votes(), votesBefore);
 
-  assert.match(byId.get(SPLIT).title_en, /^I make the slowest pages faster/);
+  assert.match(byId.get(SPLIT).title_en, /^The slowest pages get faster/);
   const delivered = byId.get(DELIVERED);
   assert.deepEqual([delivered.status, delivered.approved, delivered.issue_ref, delivered.category], ["shipped", true, 6917, "tech"]);
   assert.equal(first.length, ROWS.length + TO_DECEMBER.length + LIVE.length + 2);
