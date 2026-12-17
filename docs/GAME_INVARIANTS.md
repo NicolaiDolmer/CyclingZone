@@ -130,7 +130,9 @@ Audit må kun fratrække en frisk AI-markør med en konkret, levende blokering; 
 er ikke bevis. Uforklaret overskud, et stallet blokerende løb eller overskredet ventefrist fejler `league-size-invariant`.
 Undtagelse (#9307): et markeret AI-hold, der beviseligt er blevet frit inden for de seneste 90 minutter,
 rapporteres som `cleanup_pending` og trækkes fra puljens overskud, til den timelige oprydning har fjernet det.
-Fristen måles fra frigivelsen (løbets afslutning), ikke fra markøren, og 120-timers-grænsen gælder stadig.
+Fristen måles fra det seneste bevis for, at holdet endnu ikke var frit: dets eget løb sluttede, en blokering blev
+først set, eller markøren blev sat. En markør ældre end 90 minutter giver altså ikke frist i sig selv, og
+120-timers-grænsen gælder stadig.
 Ved eksplicit slukket `stage_scheduler_enabled` må en frisk, levende løbsbinding
 ikke blive til et stall-fund alene på grund af et forfaldent etapetidspunkt (#6098).
 Auditten bruger schedulerens flag-semantik; fejl, manglende eller ukendt værdi er

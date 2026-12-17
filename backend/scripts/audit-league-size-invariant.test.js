@@ -532,3 +532,31 @@ test('#9307 a failed read of race ends or team entries fails the audit', async (
   await assert.rejects(runLeagueSizeAudit(freedFixture({ getFinishedIds: boom })), /db down/);
   await assert.rejects(runLeagueSizeAudit(freedFixture({ teamBlockingRaceIds: boom })), /db down/);
 });
+test('#9307 a brand new marker on an already free team gives grace from the marking, then runs out', async () => {
+  const marked = (minutes) => freedFixture({ getFinishedIds: async () => [],
+    marked: { pending_removal_at: minutesAgo(minutes), pending_removal_blocked_reason: null, pending_removal_blocked_since: null } });
+  const fresh = await runLeagueSizeAudit(marked(30));
+  assert.equal(fresh.total_findings, 0);
+  assert.equal(fresh.waiting[0].reason, 'cleanup_pending');
+  assert.equal((await runLeagueSizeAudit(marked(91))).total_findings, 1);
+});
+test('#9307 cleanup grace never hides a youth group that is over 24', async () => {
+  const args = freedFixture({ marked: { u23_league_division_id: 21 },
+    divisions: [makeDivision(1, 3, 0, 'D3 A'), makeDivision(21, 1, 5, 'U23 Group F')] });
+  const base = args.supabase.from;
+  const youth = Array.from({ length: 24 }, (_, i) => makeTeam(`youth-${i}`, { u23_league_division_id: 21 }));
+  args.supabase.from = (table) => {
+    const query = base(table);
+    if (table !== 'teams') return query;
+    const range = query.range;
+    query.range = async () => { const page = await range(); return { ...page, data: [...page.data, ...youth] }; };
+    return query;
+  };
+  const result = await runLeagueSizeAudit(args);
+  assert.deepEqual(result.findings.map((f) => [f.label, f.count, f.delta]), [['U23 Group F', 25, 1]]);
+});
+test('#9307 only as many freed teams are set aside as the pool has surplus', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ activeTeams: 23, freed: 2 }));
+  assert.equal(result.waiting.length, 2);
+  assert.deepEqual(result.findings, [], '23 active + 2 freed = one surplus, so exactly one is set aside');
+});
