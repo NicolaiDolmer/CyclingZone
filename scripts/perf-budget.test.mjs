@@ -136,6 +136,19 @@ test("tighten counts the tolerance so a lucky run is not locked in", () => {
   assert.equal(normalAgain.status, "ok", "en normal måling efter en heldig må ikke slå det nye loft");
 });
 
+test("one failed run out of three is only a note when the majority still measured", () => {
+  const budget = budgetWith();
+  const runs = [{ lcp_ms: 2000, inp_ms: 50, cls: 0.01, transfer_kb: 400 }, { error: "kørsel 2 fejlede: timeout" }, { lcp_ms: 2100, inp_ms: 60, cls: 0.01, transfer_kb: 400 }];
+  const measured = { pages: { p: { runs, summary: summarizeRuns(runs), problems: [], notes: ["kørsel 2 fejlede: timeout"] } }, problems: [] };
+  const result = evaluate(budget, measured);
+  assert.equal(result.status, "ok", "flertallet målte; én fejlet kørsel gør ikke målingen ugyldig");
+  assert.deepEqual(result.notes, ["p: kørsel 2 fejlede: timeout"]);
+  // To af tre fejlede: intet flertal, så tallene er umålte og målingen er en fejl.
+  const bad = [runs[0], { error: "x" }, { error: "y" }];
+  const failed = evaluate(budget, { pages: { p: { runs: bad, summary: summarizeRuns(bad), problems: [], notes: ["x", "y"] } }, problems: [] });
+  assert.equal(failed.status, "error");
+});
+
 test("validateBudget rejects a ceiling above day one", () => {
   const budget = budgetWith();
   budget.pages[0].ceiling.lcp_ms = budget.pages[0].baseline.lcp_ms + 1;
@@ -159,12 +172,18 @@ test("validateBudget catches duplicate ids and bad paths", () => {
   assert.match(errors, /path skal starte med \//);
 });
 
-test("rebaseline sets baseline and ceiling to the measurement and stores the reference score", () => {
-  const next = rebaseline(budgetWith(), measuredWith({ lcp_ms: 1234, inp_ms: 50, cls: 0.0123, transfer_kb: 321.01 }), { date: "2026-12-17", hostScore: 2345.6 });
+test("rebaseline sets baseline and ceiling to the measurement and keeps an existing CPU reference", () => {
+  const budget = budgetWith();
+  const next = rebaseline(budget, measuredWith({ lcp_ms: 1234, inp_ms: 50, cls: 0.0123, transfer_kb: 321.01 }), { date: "2026-12-17", hostScore: 2345.6 });
   assert.deepEqual(next.pages[0].baseline, { lcp_ms: 1240, inp_ms: 56, cls: 0.013, transfer_kb: 321.1 });
   assert.deepEqual(next.pages[0].ceiling, next.pages[0].baseline);
   assert.equal(next.baseline_measured_at, "2026-12-17");
-  assert.equal(next.profile.cpu.reference_score, 2346);
+  // Målingen er kalibreret mod den eksisterende reference; den må ikke byttes ud.
+  assert.equal(next.profile.cpu.reference_score, budget.profile.cpu.reference_score);
+  // Uden reference var målingen ukalibreret, så maskinens score bliver referencen.
+  const uncalibrated = budgetWith();
+  uncalibrated.profile.cpu.reference_score = null;
+  assert.equal(rebaseline(uncalibrated, measuredWith({ lcp_ms: 1234, inp_ms: 50, cls: 0.0123, transfer_kb: 321.01 }), { date: "2026-12-17", hostScore: 2345.6 }).profile.cpu.reference_score, 2346);
   assert.throws(() => rebaseline(budgetWith(), measuredWith({ lcp_ms: 1 }), { date: "x" }), /ikke målt/);
 });
 

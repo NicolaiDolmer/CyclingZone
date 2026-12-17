@@ -139,7 +139,7 @@ export function evaluate(budget, measured, { only = null } = {}) {
         canTighten: Number.isFinite(value) && ceiling - value > limit - ceiling && roundUp(key, value) < ceiling,
       };
     });
-    pages.push({ id: page.id, label: page.label, path: page.path, metrics, problems: result?.problems ?? [] });
+    pages.push({ id: page.id, label: page.label, path: page.path, metrics, problems: result?.problems ?? [], notes: result?.notes ?? [] });
   }
   const breaches = pages.flatMap((p) => p.metrics.filter((m) => m.status === "over").map((m) => ({ page: p.id, ...m })));
   const problems = [
@@ -149,8 +149,12 @@ export function evaluate(budget, measured, { only = null } = {}) {
       p.metrics.filter((m) => m.status === "unmeasured").map((m) => `${p.id}: ${METRIC_LABEL[m.key]} kunne ikke måles`)
     ),
   ];
+  // En enkelt fejlet kørsel er kun en note: flertalsreglen i summarizeRuns
+  // afgør om tallet findes. Mangler flertallet, bliver metrikken "unmeasured"
+  // og dermed et problem ovenfor.
+  const notes = pages.flatMap((p) => p.notes.map((text) => `${p.id}: ${text}`));
   const status = problems.length ? "error" : breaches.length ? "over" : "ok";
-  return { status, pages, breaches, problems };
+  return { status, pages, breaches, problems, notes };
 }
 
 /**
@@ -197,7 +201,14 @@ export function rebaseline(budget, measured, { date, hostScore }) {
     }
   }
   next.baseline_measured_at = date;
-  if (Number.isFinite(hostScore)) next.profile.cpu.reference_score = Math.round(hostScore);
+  // Referencen sættes KUN når der ingen var: så blev målingen taget med den
+  // nominelle bremse, og maskinens score ER referencen. Fandtes en reference,
+  // er tallene allerede kalibreret mod den; at bytte den ud ville ændre den
+  // emulerede telefon for alle senere kørsler (Codex-review #9484).
+  const current = next.profile.cpu.reference_score;
+  if (!(Number.isFinite(current) && current > 0) && Number.isFinite(hostScore)) {
+    next.profile.cpu.reference_score = Math.round(hostScore);
+  }
   return next;
 }
 
@@ -302,6 +313,9 @@ export function renderMarkdown(evaluation, budget, meta = {}) {
   }
   if (evaluation.problems.length) {
     lines.push("", "**Måleproblemer:**", ...evaluation.problems.map((p) => `- ${p}`));
+  }
+  if (evaluation.notes?.length) {
+    lines.push("", "**Enkelte kørsler fejlede (flertallet talte):**", ...evaluation.notes.map((p) => `- ${p}`));
   }
   const tightenable = evaluation.pages.flatMap((p) => p.metrics.filter((m) => m.canTighten).map((m) => `${p.id} ${METRIC_LABEL[m.key]}`));
   if (evaluation.status === "ok" && tightenable.length) {
@@ -581,7 +595,7 @@ async function measureAll(budget, { only, runs, log }) {
     log(`CPU: score ${Math.round(hostScore)} (reference ${referenceScore ?? "ingen"}) → bremse ${slowdown}x`);
 
     const pages = budget.pages.filter((page) => !only || only.includes(page.id));
-    for (const page of pages) measured.pages[page.id] = { runs: [], problems: [] };
+    for (const page of pages) measured.pages[page.id] = { runs: [], problems: [], notes: [] };
 
     // 3. Kørslerne går på skift mellem siderne, så et øjebliks støj på maskinen
     //    ikke rammer alle kørsler for én side.
@@ -599,7 +613,7 @@ async function measureAll(budget, { only, runs, log }) {
         } catch (error) {
           const text = `kørsel ${run + 1} fejlede: ${error.message.split("\n")[0]}`;
           entry.runs.push({ error: text });
-          entry.problems.push(text);
+          entry.notes.push(text);
           log(`  ${page.id.padEnd(14)} ${text}`);
         }
       }
