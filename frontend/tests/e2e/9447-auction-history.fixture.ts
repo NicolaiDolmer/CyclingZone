@@ -1,0 +1,211 @@
+// #9447 · Opdigtede afsluttede auktioner til prøverne og billederne af
+// Auktionshistorik på tabelstandarden. Kun mock-data: navne, hold og tal er
+// fundet på.
+//
+// Siden henter direkte fra Supabase (`auctions` og `auction_bids`) med filter,
+// sortering og sideopdeling på serveren. `answerHistoryQuery` svarer som
+// PostgREST gør på netop de kald, så filter, sortering og sider kan prøves.
+// Prøverne bruger den i en Playwright-route (`routeHistory`); billederne
+// bruger den foran preview-mockens fetch (`installHistory`), fordi
+// VITE_PREVIEW_MOCK fanger kaldet i sidens egen fetch, hvor en route aldrig
+// ser det.
+import type { Page, Route } from "@playwright/test";
+
+/** Holdet prøverne og preview-mocken logger ind som (src/preview/seedData.js TEST_TEAM). */
+export const OWN_TEAM = { id: "team-e2e", name: "E2E Racing" };
+const TEAMS = [
+  { id: "team-rival-9447", name: "Regression VC" },
+  { id: "team-north-9447", name: "Northwind Cycling" },
+  // Et langt holdnavn: det skal afkortes med hele navnet i tooltippen.
+  { id: "team-long-9447", name: "Royal Atlantic Coast Development Squad" },
+  { id: "team-harbor-9447", name: "Harbor Wheelers" },
+];
+export const LONG_TEAM_NAME = TEAMS[2].name;
+
+const FIRST = ["Tobias", "Mathis", "Jonas", "Sander", "Lucas", "Emil", "Noah", "Felix", "Hugo", "Anton", "Viktor", "Oskar"];
+const LAST = ["Lund", "Girard", "Vermeer", "Vik", "Moreno", "Holm", "Keller", "Rossi", "Novak", "Dahl", "Berg", "Costa", "Meyer"];
+const NATIONS = ["dk", "fr", "nl", "no", "es", "de", "it", "be", "si", "se"];
+
+export interface HistoryData {
+  auctions: Record<string, any>[];
+  bids: Record<string, any>[];
+}
+
+/**
+ * `count` afsluttede auktioner med faste, opdigtede værdier (samme liste hver
+ * gang). Rækkefølgen efter sluttid er i = 0 nyest. Blandingen dækker alle
+ * rækkens tilstande:
+ *   i % 6 === 0  jeg købte (hver anden uden sælger: en fri rytter)
+ *   i % 6 === 1  jeg solgte
+ *   i % 6 === 2  ingen bud (ikke solgt)
+ *   i === 9      jeg købte min egen rytter tilbage (intern handel)
+ *   resten       en handel mellem to andre hold
+ */
+export function buildHistory(count = 34): HistoryData {
+  const auctions: Record<string, any>[] = [];
+  const bids: Record<string, any>[] = [];
+  for (let i = 0; i < count; i++) {
+    const other = TEAMS[i % TEAMS.length];
+    const another = TEAMS[(i + 1) % TEAMS.length];
+    const kind = i === 9 ? "self" : i % 6 === 0 ? "won" : i % 6 === 1 ? "sold" : i % 6 === 2 ? "unsold" : "others";
+    const seller = kind === "self" || kind === "sold" ? OWN_TEAM : kind === "won" && i % 12 === 0 ? null : other;
+    const winner = kind === "self" || kind === "won" ? OWN_TEAM : kind === "unsold" ? null : another;
+    // Faldende sluttid og en pris, der ikke følger tiden, så sortering på pris
+    // giver en anden rækkefølge end sortering på tid.
+    const day = String(28 - Math.floor(i / 2)).padStart(2, "0");
+    const hour = String(20 - (i % 2) * 3).padStart(2, "0");
+    const price = 150000 + ((i * 137) % 29) * 35000;
+    const rider = {
+      id: `r9447-${i}`,
+      firstname: FIRST[i % FIRST.length],
+      lastname: LAST[(i * 5) % LAST.length],
+      birthdate: `${1992 + (i % 12)}-0${1 + (i % 9)}-1${i % 9}`,
+      is_u25: false,
+      nationality_code: NATIONS[i % NATIONS.length],
+      // Siden regner «jeg solgte» ud fra, at rytteren stadig står hos sælgeren.
+      team_id: kind === "sold" || kind === "self" ? OWN_TEAM.id : (winner ?? seller ?? other).id,
+    };
+    const id = `a9447-${i}`;
+    auctions.push({
+      id,
+      current_price: price,
+      actual_end: `2026-10-${day}T${hour}:15:00.000Z`,
+      status: "completed",
+      is_guaranteed_sale: false,
+      seller_team_id: seller?.id ?? null,
+      current_bidder_id: winner?.id ?? null,
+      rider,
+      seller,
+      winner,
+    });
+    if (!winner) continue;
+    // Hver tredje solgte auktion er en budkrig mellem to hold; resten har bud fra ét hold.
+    const rival = winner.id === other.id ? another : other;
+    const war = i % 3 === 0 && rival.id !== winner.id;
+    const bidCount = war ? 3 + (i % 4) : 1 + (i % 2);
+    for (let n = 0; n < bidCount; n++) {
+      const last = n === bidCount - 1;
+      const team = war && !last && (bidCount - 1 - n) % 2 === 1 ? rival : winner;
+      bids.push({
+        id: `b9447-${i}-${n}`,
+        auction_id: id,
+        team_id: team.id,
+        amount: price - (bidCount - 1 - n) * 10000,
+        bid_time: `2026-10-${day}T${hour}:${String(n).padStart(2, "0")}:00.000Z`,
+        team: { name: team.name },
+      });
+    }
+  }
+  return { auctions, bids };
+}
+
+/**
+ * Svarer på sidens Supabase-kald som PostgREST. Selvstændig funktion uden ydre
+ * referencer: den sendes også som tekst ind i browseren (`installHistory`).
+ * Returnerer null for kald, der ikke er historikkens.
+ */
+export function answerHistoryQuery(rawUrl: string, data: HistoryData): { rows: Record<string, any>[]; total: number } | null {
+  const url = new URL(rawUrl);
+  const table = url.pathname.split("/").pop();
+  const params = url.searchParams;
+  if (table === "auction_bids") {
+    const filter = params.get("auction_id") ?? "";
+    if (filter.startsWith("eq.")) {
+      const rows = data.bids
+        .filter((b) => b.auction_id === filter.slice(3))
+        .sort((a, b) => String(a.bid_time).localeCompare(String(b.bid_time)));
+      return { rows, total: rows.length };
+    }
+    if (filter.startsWith("in.(")) {
+      const ids = filter.slice(4, -1).split(",").map((id) => id.replace(/^"|"$/g, ""));
+      const rows = data.bids.filter((b) => ids.includes(b.auction_id));
+      return { rows, total: rows.length };
+    }
+    return null;
+  }
+  if (table !== "auctions" || params.get("status") !== "eq.completed") return null;
+  let rows = data.auctions.slice();
+  for (const column of ["current_bidder_id", "seller_team_id"]) {
+    for (const filter of params.getAll(column)) {
+      if (filter.startsWith("eq.")) rows = rows.filter((a) => a[column] === filter.slice(3));
+      else if (filter.startsWith("neq.")) rows = rows.filter((a) => a[column] != null && a[column] !== filter.slice(4));
+      else if (filter === "not.is.null") rows = rows.filter((a) => a[column] != null);
+    }
+  }
+  const order = (params.get("order") ?? "").split(",").filter(Boolean).map((part) => part.split("."));
+  rows.sort((a, b) => {
+    for (const [column, dir] of order) {
+      const av = a[column];
+      const bv = b[column];
+      const cmp = typeof av === "number" && typeof bv === "number" ? av - bv : String(av ?? "").localeCompare(String(bv ?? ""));
+      if (cmp !== 0) return dir === "desc" ? -cmp : cmp;
+    }
+    return 0;
+  });
+  const total = rows.length;
+  if (params.has("limit")) {
+    const offset = Number(params.get("offset") ?? 0);
+    rows = rows.slice(offset, offset + Number(params.get("limit")));
+  }
+  return { rows, total };
+}
+
+/** Prøverne: svarer på historikkens kald i en Playwright-route (oven på installNetworkMocks). */
+export async function routeHistory(page: Page, data: HistoryData): Promise<void> {
+  const handler = (route: Route) => {
+    const request = route.request();
+    const answer = request.method() === "GET" ? answerHistoryQuery(request.url(), data) : null;
+    if (!answer) return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "access-control-allow-origin": request.headers().origin || "*",
+        "access-control-allow-credentials": "true",
+        "access-control-expose-headers": "Content-Range",
+        "Content-Range": `0-${Math.max(answer.rows.length - 1, 0)}/${answer.total}`,
+      },
+      body: JSON.stringify(answer.rows),
+    });
+  };
+  await page.route("**/rest/v1/auctions?**", handler);
+  await page.route("**/rest/v1/auction_bids?**", handler);
+}
+
+/**
+ * Billederne: lægger svarene ind foran preview-mockens fetch. Kører før sidens
+ * egne scripts: `window.fetch` får en setter, og hvert lag siden lægger på
+ * (mocken, fejlmåling) pakkes ind, så historikkens kald besvares her.
+ */
+export async function installHistory(page: Page, data: HistoryData): Promise<void> {
+  await page.addInitScript(({ source, history }) => {
+    type Input = Parameters<typeof fetch>[0];
+    type Init = Parameters<typeof fetch>[1];
+    const answerQuery = (0, eval)(`(${source})`) as (url: string, data: unknown) => { rows: unknown[]; total: number } | null;
+    const respond = (input: Input, init: Init): Response | null => {
+      const request = typeof input === "object" && "url" in input ? input : null;
+      const url = typeof input === "string" ? input : request?.url ?? String(input);
+      const method = String(init?.method || request?.method || "GET").toUpperCase();
+      if (method !== "GET" || !/\/rest\/v1\/(auctions|auction_bids)\?/.test(url)) return null;
+      const answer = answerQuery(url, history);
+      if (!answer) return null;
+      return new Response(JSON.stringify(answer.rows), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-range": `0-${Math.max(answer.rows.length - 1, 0)}/${answer.total}`,
+        },
+      });
+    };
+    const wrap = (next: typeof fetch): typeof fetch => (input, init) => {
+      const response = respond(input, init);
+      return response ? Promise.resolve(response) : next(input, init);
+    };
+    let current = wrap(window.fetch.bind(window));
+    Object.defineProperty(window, "fetch", {
+      configurable: true,
+      get: () => current,
+      set: (next: typeof fetch) => { current = wrap(next); },
+    });
+  }, { source: answerHistoryQuery.toString(), history: data });
+}

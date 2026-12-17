@@ -65,8 +65,6 @@
   },
   "history": {
     "subtitle": "Tes enchères terminées : achats, ventes et enchères perdues.",
-    "tabActive": "En cours",
-    "tabHistory": "Historique ({count})",
     "statBought": "Achetés",
     "statSold": "Vendus",
     "statSpent": "Dépensé",
@@ -85,13 +83,20 @@
     "colPrice": "Prix",
     "colTime": "Heure",
     "noBids": "Aucune enchère",
-    "bidsCount": "{count, plural, one {# enchère} other {# enchères}}",
-    "bidsUniqueBidders": "{count, plural, one {# équipe} other {# équipes}}",
     "bidWarBadge": "Guerre d'enchères · {bids, plural, one {# enchère} other {# enchères}}, {teams, plural, one {# équipe} other {# équipes}}",
     "pageOf": "Page {page} sur {total}",
     "prev": "Précédent",
     "next": "Suivant",
-    "viewBidWar": "Voir la guerre d'enchères"
+    "viewBidWar": "Voir la guerre d'enchères",
+    "activeAuctions": "Enchères actives",
+    "badgeBought": "Acheté",
+    "badgeSold": "Vendu",
+    "badgeSelf": "Transaction interne",
+    "bidWar": "Guerre d'enchères",
+    "noSeller": "Aucun vendeur",
+    "notSold": "Non vendu",
+    "unknownTeam": "Équipe inconnue",
+    "noEndTime": "Aucune heure de fin"
   },
   "bidWar": {
     "title": "Guerre d'enchères : {rider}",

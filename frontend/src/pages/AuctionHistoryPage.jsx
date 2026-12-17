@@ -12,14 +12,31 @@ import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
 import { formatNumber, formatDate } from "../lib/intl";
 import {
   Card, Button, EmptyState, ErrorState, GavelIcon, FlameIcon,
-  PageHeader, Section, SkeletonLines, Table, Tr, Th, Td,
+  PageHeader, Section, SkeletonLines,
   ChevronLeftIcon, ChevronRightIcon,
 } from "../components/ui";
+import Badge from "../components/ui/Badge.tsx";
+import { buttonClass } from "../components/ui/buttonStyles.js";
+// #9447 (TASTE P25): tabellen tegnes af den fælles tabel. Kontakten
+// `tanstack_table_9074` vælger motoren i EngineDataTable; siden tegner aldrig
+// selv en tabel.
+import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
+import { useIsMobileViewport } from "../hooks/useMediaQuery";
 import { useSortState } from "../lib/useTableSort.js";
 import { resolveAuctionHistorySort, DEFAULT_AUCTION_HISTORY_SORT } from "../lib/auctionHistorySort.js";
 
+// #9447 (TASTE P25 punkt 4): 33 px rækker på computeren = 6 px cellepolstring
+// om 20 px indhold + 1 px hairline, som på Auktioner (#9442).
+const STANDARD_ROW_CLASS = "[&_tbody_td]:py-1.5";
+// Kontroller i en række er 26 px høje på standarden. `-my-1` lader de 26 px gå
+// ind i cellens luft, så en række med en knap er lige så høj som en med tekst.
+const ROW_CONTROL = "-my-1 h-[26px]";
+// TASTE P13: en manglende værdi er en kort grund i dæmpet tekst, aldrig en streg.
+const MISSING = "whitespace-nowrap font-sans text-xs text-cz-3";
+
 function timeAgo(dateStr, t) {
-  if (!dateStr) return "—";
+  if (!dateStr) return null;
   const diff = new Date() - new Date(dateStr);
   const m = Math.floor(diff / 60000);
   const h = Math.floor(diff / 3600000);
@@ -54,9 +71,27 @@ function getAuctionLeaderId(auction) {
 export default function AuctionHistoryPage() {
   const navigate = useNavigate();
   const { t } = useTranslation(["auctions", "common"]);
+  const { t: tRider } = useTranslation("rider");
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
+  const isMobile = useIsMobileViewport();
+  // #9447 (TASTE P25): historikken på tabelstandarden bag `tanstack_table_9074`.
+  // Slukket = den fælles DataTable. Tændt = den fælles TanStack-tabel
+  // (EngineDataTable), og på computeren (`standard`) desuden standardens form:
+  // lave rækker, 26 px knapper, flaget i den faste navnecelle, «Se budkrigen»
+  // fast i højre kant og kolonnearket. Telefonen (D-047) er ens i begge tilstande.
+  const tableEngine = useTanstackTableEngine();
+  const standard = tableEngine.on && !isMobile;
+  // Kolonnearkets valg (skjulte kolonnenøgler) går gennem TanStacks
+  // kolonnesynlighed (`hiddenColumns`). Valget lever, til siden genindlæses:
+  // kontovalget (lib/accountColumnChoice.ts) kender ikke denne tabels nøgle
+  // endnu, og en ny nøgle kræver backendens UI_PREF_SCHEMA (uden for denne PR).
+  const [hiddenColumns, setHiddenColumns] = useState(() => new Set());
   const [auctions, setAuctions] = useState([]);
+  // `loading` er KUN den første hentning. Filteret står nu i tabellens egen
+  // bjælke; skiftede tabellen ud med et skelet ved hvert filter-, sorterings-
+  // eller sideskift, forsvandt knappen under fingeren (og fokus med den).
+  // Rækkerne bliver derfor stående, til de nye er hentet.
   const [loading, setLoading] = useState(true);
   // #2849 bølge 2: terminal, retry-bar fejl-state — samme mønster som
   // AuctionsPage (#1350), så en fejlet historik-fetch viser canonical ErrorState
@@ -134,7 +169,6 @@ export default function AuctionHistoryPage() {
   // flyttet op over denne for at kunne stå i dependency-arrayet.
   const loadAuctions = useCallback(async () => {
     if (!myTeamId) return;
-    setLoading(true);
     setLoadError(false);
     let query = supabase
       .from("auctions")
@@ -173,6 +207,10 @@ export default function AuctionHistoryPage() {
     // reject'e, så den skal læses eksplicit for ikke at ligne en tom historik.
     const { data, count, error } = await query;
     if (error) {
+      // Fejlen vises i tabellens tomme tilstand, så filteret bliver stående.
+      setAuctions([]);
+      setTotal(0);
+      setBidStats({});
       setLoadError(true);
       setLoading(false);
       return;
@@ -255,34 +293,191 @@ export default function AuctionHistoryPage() {
 
   const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = stats;
 
+  // TASTE P5 + P21: et holdnavn står på én linje. Er det længere end kolonnen,
+  // afkortes det, og hele navnet står i tooltippen.
+  const teamCell = (team, missing) => (team?.name ? (
+    <span className="block max-w-40 truncate" title={team.name}>
+      <TeamLink id={team.id} stopPropagation className="text-cz-2">{team.name}</TeamLink>
+    </span>
+  ) : (
+    <span className={MISSING}>{missing}</span>
+  ));
+
+  const columns = [
+    {
+      key: "nation",
+      header: t("history.colNation"),
+      mobileLabel: t("history.colNation"),
+      compact: true,
+      mobileLead: true,
+      // På standarden står flaget i navnecellen (kun én kolonne kan stå fast til venstre).
+      ...(standard ? { mobileOnly: true } : null),
+      render: (a) => <NationCell code={a.rider?.nationality_code} flagOnly={isMobile} />,
+    },
+    {
+      // Låst ejer-regel (TASTE P21): navnecellen viser kun navnet.
+      key: "rider", header: t("table.rider"), sticky: true,
+      render: (a) => (
+        <>
+          {standard && <NationCell code={a.rider?.nationality_code} flagOnly />}
+          <RiderLink id={a.rider?.id} stopPropagation
+            className="font-medium text-cz-1 transition-colors hover:text-cz-accent-t">
+            {a.rider?.firstname} {a.rider?.lastname}
+          </RiderLink>
+        </>
+      ),
+    },
+    {
+      key: "status", header: t("history.colStatus"),
+      render: (a) => {
+        const iWon = getAuctionLeaderId(a) === myTeamId;
+        const iSold = isAuctionSeller(a, myTeamId);
+        const noSale = !a.current_bidder_id;
+        const iSelf = isSelfPurchase(a, myTeamId);
+        const bids = bidStats[a.id];
+        return (
+          <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
+            <RiderBadges appearance="badge" badges={[ageBadgeKey(a.rider, seasonYear)]} />
+            {iSelf ? (
+              <Badge title={tRider("badges.self")}>{t("history.badgeSelf")}</Badge>
+            ) : iWon ? (
+              <Badge tone="success" title={tRider("badges.bought")}>{t("history.badgeBought")}</Badge>
+            ) : null}
+            {!iSelf && iSold && !noSale && (
+              <Badge tone="info" title={tRider("badges.sold")}>{t("history.badgeSold")}</Badge>
+            )}
+            {/* #vk-auction-signals: budkrigs-mærket står kun på rækker med 2+
+                FORSKELLIGE budgivere. Antal bud og hold står i tooltippen. */}
+            {bids && bids.bidders >= 2 && (
+              <Badge
+                tone="danger"
+                icon={<FlameIcon size={12} aria-hidden="true" />}
+                title={t("history.bidWarBadge", { bids: bids.bids, teams: bids.bidders })}
+              >
+                {t("history.bidWar")}
+              </Badge>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "seller", header: t("table.seller"),
+      render: (a) => teamCell(a.seller, t("history.noSeller")),
+    },
+    {
+      key: "winner", header: t("history.colWinner"),
+      render: (a) => (a.current_bidder_id
+        ? teamCell(a.winner, t("history.unknownTeam"))
+        : <span className={MISSING}>{t("history.noBids")}</span>),
+    },
+    {
+      key: "bids", header: t("history.colBids"), numeric: true, compact: true,
+      render: (a) => {
+        const bids = bidStats[a.id];
+        return bids && bids.bids > 0
+          ? <span className="text-cz-2">{formatNumber(bids.bids)}</span>
+          : <span className={MISSING}>{t("history.noBids")}</span>;
+      },
+    },
+    {
+      key: "price", header: t("history.colPrice"), numeric: true, sortKey: "current_price",
+      render: (a) => {
+        if (!a.current_bidder_id) return <span className={MISSING}>{t("history.notSold")}</span>;
+        const price = `${formatNumber(a.current_price)} CZ$`;
+        // #244: self-purchase = intet nettoflow (selv til selv): neutral pris
+        // uden fortegn.
+        if (isSelfPurchase(a, myTeamId)) return <span className="whitespace-nowrap font-bold text-cz-2">{price}</span>;
+        const iWon = getAuctionLeaderId(a) === myTeamId;
+        const iSold = isAuctionSeller(a, myTeamId);
+        // TASTE P3: en pris, der hverken er min udgift eller min indtægt, står
+        // i tekstfarven og fremhæves med vægt. Aldrig guld-tal.
+        return (
+          <span className={`whitespace-nowrap font-bold ${iWon ? "text-cz-danger" : iSold ? "text-cz-success" : "text-cz-1"}`}>
+            {iWon ? "-" : iSold ? "+" : ""}{price}
+          </span>
+        );
+      },
+    },
+    {
+      key: "time", header: t("history.colTime"), numeric: true, sortKey: "actual_end",
+      render: (a) => {
+        const when = timeAgo(a.actual_end, t);
+        return when
+          ? <span className="whitespace-nowrap text-xs text-cz-3">{when}</span>
+          : <span className={MISSING}>{t("history.noEndTime")}</span>;
+      },
+    },
+    {
+      // #3401: post-hammerslag-reveal. Kun auktioner, der fik bud, har en
+      // budkrig at vise. #9447: handlingen har sin egen kolonne (TASTE P21),
+      // fast i højre kant på standarden (P25 punkt 2). På telefon er den én af
+      // de tre datakolonner (D-047), som et ikon med 44 px trykflade.
+      key: "bidWar",
+      header: <span className="sr-only">{t("history.bidWar")}</span>,
+      mobileLabel: t("history.bidWar"),
+      stickyEnd: standard,
+      render: (a) => {
+        const bids = bidStats[a.id];
+        if (!bids || bids.bids <= 0) return null;
+        const open = (e) => { e.stopPropagation(); openBidWar(a); };
+        return isMobile ? (
+          <Button variant="secondary" size="sm" onClick={open} className="px-0"
+            aria-label={t("history.viewBidWar")} title={t("history.viewBidWar")}>
+            <GavelIcon size={16} aria-hidden="true" />
+          </Button>
+        ) : (
+          <span className="flex justify-end">
+            <Button variant="secondary" size="sm" onClick={open}
+              className={standard ? `${ROW_CONTROL} whitespace-nowrap py-0` : "whitespace-nowrap"}>
+              {t("history.viewBidWar")}
+            </Button>
+          </span>
+        );
+      },
+    },
+  ];
+
+  // #9447 (TASTE P25 punkt 5): «Kolonner N/M» i titellinjen åbner kolonnearket.
+  // Navnet og rækkehandlingen er låst. Flaget hører til navnecellen på
+  // standarden (som på Auktioner) og er derfor ikke en række i arket.
+  const sheetColumns = [
+    { key: "rider", label: t("table.rider"), group: "rider", locked: true },
+    { key: "status", label: t("history.colStatus"), group: "rider" },
+    { key: "seller", label: t("table.seller"), group: "auction" },
+    { key: "winner", label: t("history.colWinner"), group: "auction" },
+    { key: "bids", label: t("history.colBids"), group: "auction" },
+    { key: "price", label: t("history.colPrice"), group: "auction" },
+    { key: "time", label: t("history.colTime"), group: "auction" },
+    { key: "bidWar", label: t("history.bidWar"), group: "auction", locked: true },
+  ];
+  const columnGroupLabels = {
+    rider: t("table.rider"),
+    auction: t("common:nav.item.auctions"),
+  };
+  const columnSheet = standard
+    ? buildColumnSheet({
+        columns: sheetColumns,
+        hidden: hiddenColumns,
+        setHidden: setHiddenColumns,
+        groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
+      })
+    : null;
+  const pageCount = Math.ceil(total / PER_PAGE);
+
   return (
     <div className="max-w-4xl mx-auto">
-      {/* #2849 bølge 2: DEN kanoniske sidehoved-recipe (T1). Aktiv/Historik-
-          faner bevares uændret i actions-slotten — samme bevidste afvigelse fra
-          actions-kontraktens "max 1 select + 1 knap" som AuctionsPage (bølge 1),
-          for ikke at opfinde et nyt navigations-mønster i denne bølge. */}
+      {/* PAGE_TEMPLATES (sidehovedets handlinger) + TASTE P3: én stille grå
+          knap tilbage til de aktive auktioner, spejlvendt af Auktioners
+          «Historik». Antallet, der før stod i «Historik (N)», står nu i
+          tællelinjen under tabellen. */}
       <PageHeader
         title={t("common:nav.item.auctions")}
         subtitle={t("auctions:history.subtitle")}
         actions={
-          <>
-            <NavLink to="/auctions" end
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-cz text-sm font-medium transition-all border ${
-                  isActive
-                    ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30"
-                    : "text-cz-2 hover:text-cz-1 bg-cz-card border-cz-border"}`}>
-              {t("history.tabActive")}
-            </NavLink>
-            <NavLink to="/auctions/history"
-              className={({ isActive }) =>
-                `px-3 py-1.5 rounded-cz text-sm font-medium transition-all border ${
-                  isActive
-                    ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30"
-                    : "text-cz-2 hover:text-cz-1 bg-cz-card border-cz-border"}`}>
-              {t("history.tabHistory", { count: total })}
-            </NavLink>
-          </>
+          <NavLink to="/auctions" className={buttonClass({ variant: "secondary", size: "sm" })}>
+            {t("history.activeAuctions")}
+          </NavLink>
         }
       />
 
@@ -301,170 +496,70 @@ export default function AuctionHistoryPage() {
         ))}
       </div>
 
-      {/* Filter tabs */}
-      <div className="flex gap-2 mb-5 flex-wrap">
-        {[
-          { key: "all", label: t("history.filterAll") },
-          { key: "won", label: t("history.filterBought", { count: myWins }) },
-          { key: "sold", label: t("history.filterSold", { count: mySales }) },
-        ].map(tab => (
-          <button key={tab.key} onClick={() => setFilter(tab.key)}
-            className={`px-3 py-1.5 rounded-cz text-sm font-medium transition-all border
-              ${filter === tab.key
-                ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30"
-                : "text-cz-2 hover:text-cz-1 bg-cz-card border-cz-border"}`}>
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
+      {loading || !tableEngine.ready ? (
         // #2849 bølge 2: canonical loading-state — chrome (Section) renderer altid,
         // kun body swapper; aldrig en spinner inde i et kort.
+        // #9447: motoren vælges, før rækkerne tegnes, og skifter aldrig bagefter
+        // (EngineDataTable.tsx).
         <Section><SkeletonLines lines={6} /></Section>
-      ) : loadError ? (
-        // #2849 bølge 2: canonical error-state, samme genbrugte kopi som
-        // AuctionsPage's loadError (#1350) — retry er altid secondary sm.
-        <Section>
-          <ErrorState
-            description={t("auctions:loadError.message")}
-            action={<Button size="sm" variant="secondary" onClick={loadAuctions}>{t("auctions:loadError.retry")}</Button>}
-          />
-        </Section>
-      ) : auctions.length === 0 ? (
-        <EmptyState
-          icon={<GavelIcon size={28} aria-hidden="true" />}
-          title={
-            filter === "won" ? t("history.emptyWon")
-              : filter === "sold" ? t("history.emptySold")
-              : filter === "lost" ? t("history.emptyLost")
-              : t("history.emptyAll")
-          }
-        />
       ) : (
-        <Card className="overflow-hidden">
-          <Table data-sortable>
-            <thead>
-              <tr>
-                <Th className="hidden sm:table-cell">{t("history.colNation")}</Th>
-                <Th>{t("table.rider")}</Th>
-                <Th className="hidden sm:table-cell">{t("history.colStatus")}</Th>
-                <Th className="hidden sm:table-cell">{t("table.seller")}</Th>
-                <Th className="hidden sm:table-cell">{t("history.colWinner")}</Th>
-                <Th numeric className="hidden md:table-cell">{t("history.colBids")}</Th>
-                <Th numeric sortKey="current_price" sort={sort} sortDir={sortDir} onSort={handleSort}>
-                  {t("history.colPrice")}
-                </Th>
-                <Th numeric sortKey="actual_end" sort={sort} sortDir={sortDir} onSort={handleSort}
-                  className="hidden md:table-cell">
-                  {t("history.colTime")}
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {auctions.map(a => {
-                const iWon = getAuctionLeaderId(a) === myTeamId;
-                const iSold = isAuctionSeller(a, myTeamId);
-                const noSale = !a.current_bidder_id;
-                const iSelf = isSelfPurchase(a, myTeamId);
-                const bids = bidStats[a.id];
-                return (
-                  <Tr key={a.id}
-                    className={`cursor-pointer
-                      ${iSelf ? "bg-cz-subtle/40" : iWon ? "bg-cz-success-bg" : iSold && !noSale ? "bg-cz-info-bg" : ""}`}
-                    onClick={() => a.rider?.id && navigate(`/riders/${a.rider.id}`)}>
-                    <Td className="hidden sm:table-cell">
-                      <NationCell code={a.rider?.nationality_code} />
-                    </Td>
-                    <Td>
-                      <RiderLink id={a.rider?.id} stopPropagation
-                        className="text-cz-1 font-medium hover:text-cz-accent-t transition-colors">
-                        {a.rider?.firstname} {a.rider?.lastname}
-                      </RiderLink>
-                      {/* #vk-auction-signals: budkrigs-markør — kun rækker med 2+
-                          FORSKELLIGE budgivere (ikke bare "nogen bød"). Egen linje
-                          (flex, ikke inline-flex) så den altid stables over
-                          "Se budkrigen"-linket i stedet for at flyde ved siden af. */}
-                      {bids && bids.bidders >= 2 && (
-                        <span className="mt-1 flex items-center gap-1 text-3xs uppercase border border-cz-danger/40 bg-cz-danger-bg/50 text-cz-danger px-1.5 py-0.5 rounded-cz-pill w-fit">
-                          <FlameIcon size={11} aria-hidden="true" />
-                          {t("history.bidWarBadge", { bids: bids.bids, teams: bids.bidders })}
-                        </span>
-                      )}
-                      {/* #3401: post-hammerslag-reveal — kun for auktioner der reelt
-                          havde en budkrig (bids>0). Altid synlig (rider-cellen skjules
-                          aldrig på mobil), i modsætning til Bud-kolonnen der er desktop-
-                          only, så mobil får samme adgang til reveal som desktop. */}
-                      {bids && bids.bids > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); openBidWar(a); }}
-                          className="mt-1 inline-flex items-center gap-1 text-3xs text-cz-accent-t hover:underline"
-                        >
-                          <GavelIcon size={11} aria-hidden="true" />
-                          {t("history.viewBidWar")}
-                        </button>
-                      )}
-                    </Td>
-                    <Td className="hidden sm:table-cell">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <RiderBadges badges={[
-                          ageBadgeKey(a.rider, seasonYear),
-                          iSelf ? "self" : iWon && "bought",
-                          !iSelf && iSold && !noSale && "sold",
-                        ]} />
-                      </div>
-                    </Td>
-                    <Td className="hidden sm:table-cell">
-                      <TeamLink id={a.seller?.id} stopPropagation className="text-cz-2">{a.seller?.name || "—"}</TeamLink>
-                    </Td>
-                    <Td className="hidden sm:table-cell">
-                      {noSale ? (
-                        <span className="text-cz-3 text-xs">{t("history.noBids")}</span>
-                      ) : (
-                        <TeamLink id={a.winner?.id} stopPropagation className="text-cz-2">{a.winner?.name || "—"}</TeamLink>
-                      )}
-                    </Td>
-                    <Td numeric className="hidden md:table-cell whitespace-nowrap">
-                      {bids && bids.bids > 0 ? (
-                        <>
-                          <span className="text-cz-2">{t("history.bidsCount", { count: bids.bids })}</span>
-                          <span className="block text-cz-3 text-xs mt-0.5">{t("history.bidsUniqueBidders", { count: bids.bidders })}</span>
-                        </>
-                      ) : (
-                        <span className="text-cz-3 text-xs">{t("history.noBids")}</span>
-                      )}
-                    </Td>
-                    <Td numeric>
-                      {noSale ? (
-                        <span className="text-cz-3 text-xs">—</span>
-                      ) : iSelf ? (
-                        // #244: self-purchase = ingen netto-flow (selv→selv).
-                        // Vis neutral pris uden +/- prefix og uden danger/success-farve.
-                        <span className="font-bold text-cz-2">
-                          {formatNumber(a.current_price)} CZ$
-                        </span>
-                      ) : (
-                        <span className={`font-bold
-                          ${iWon ? "text-cz-danger" : iSold ? "text-cz-success" : "text-cz-accent-t"}`}>
-                          {iWon ? "-" : iSold ? "+" : ""}{formatNumber(a.current_price)} CZ$
-                        </span>
-                      )}
-                    </Td>
-                    <Td numeric className="hidden md:table-cell text-cz-3 text-xs">
-                      {timeAgo(a.actual_end, t)}
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </tbody>
-          </Table>
+        <>
+          <EngineDataTable
+            engine={tableEngine}
+            hiddenColumns={standard ? hiddenColumns : null}
+            titleBar={standard ? { page: "auction-history", columns: columnSheet } : null}
+            dense={standard}
+            className={standard ? STANDARD_ROW_CLASS : undefined}
+            label={t("common:nav.item.auctions")}
+            columns={columns}
+            rows={auctions}
+            rowKey={(a) => a.id}
+            rowProps={(a) => ({
+              className: "cursor-pointer",
+              onClick: () => a.rider?.id && navigate(`/riders/${a.rider.id}`),
+            })}
+            sort={sort}
+            sortDir={sortDir}
+            onSort={handleSort}
+            mobileDefaults={["price", "time", "bidWar"]}
+            // PAGE_TEMPLATES: filteret er kittets Segmented i tabellens egen
+            // bjælke (computer) og de første piller i chip-rækken (telefon).
+            viewModes={{
+              label: t("common:table.titleBar.filters"),
+              value: filter,
+              onChange: setFilter,
+              options: [
+                { value: "all", label: t("history.filterAll") },
+                { value: "won", label: t("history.filterBought", { count: myWins }) },
+                { value: "sold", label: t("history.filterSold", { count: mySales }) },
+              ],
+            }}
+            count={auctions.length > 0 ? t("auctions:list.countLine", { shown: auctions.length, total }) : null}
+            empty={loadError ? (
+              // #2849 bølge 2: canonical error-state, samme genbrugte kopi som
+              // AuctionsPage's loadError (#1350) — retry er altid secondary sm.
+              <ErrorState
+                description={t("auctions:loadError.message")}
+                action={<Button size="sm" variant="secondary" onClick={loadAuctions}>{t("auctions:loadError.retry")}</Button>}
+              />
+            ) : (
+              <EmptyState
+                icon={<GavelIcon size={28} aria-hidden="true" />}
+                title={
+                  filter === "won" ? t("history.emptyWon")
+                    : filter === "sold" ? t("history.emptySold")
+                    : filter === "lost" ? t("history.emptyLost")
+                    : t("history.emptyAll")
+                }
+              />
+            )}
+          />
 
           {/* Pagination */}
           {total > PER_PAGE && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-cz-border">
+            <div className="mt-3 flex items-center justify-between gap-2">
               <span className="text-cz-3 text-xs">
-                {t("history.pageOf", { page, total: Math.ceil(total / PER_PAGE) })}
+                {t("history.pageOf", { page, total: pageCount })}
               </span>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}
@@ -478,7 +573,7 @@ export default function AuctionHistoryPage() {
               </div>
             </div>
           )}
-        </Card>
+        </>
       )}
 
       {/* #3401: post-hammerslag-reveal af budkrigen — kun realiserede bud,

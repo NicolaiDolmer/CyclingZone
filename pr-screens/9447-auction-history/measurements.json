@@ -1,0 +1,197 @@
+[
+  {
+    "file": "foer-1440-slukket.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Status",
+      "Sælger",
+      "Vinder",
+      "Bud",
+      "Pris",
+      "Tidspunkt"
+    ],
+    "rowHeightMin": 41,
+    "rowHeightMax": 118,
+    "wholeRowsAboveFold": 7,
+    "bidWarControl": {
+      "width": 75,
+      "height": 13
+    },
+    "tableWiderThanFrame": false,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 14
+  },
+  {
+    "file": "foer-1440-taendt.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Status",
+      "Sælger",
+      "Vinder",
+      "Bud",
+      "Pris",
+      "Tidspunkt"
+    ],
+    "rowHeightMin": 41,
+    "rowHeightMax": 118,
+    "wholeRowsAboveFold": 7,
+    "bidWarControl": {
+      "width": 75,
+      "height": 13
+    },
+    "tableWiderThanFrame": false,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 14
+  },
+  {
+    "file": "foer-390-slukket.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Status",
+      "Sælger",
+      "Vinder",
+      "Bud",
+      "Pris",
+      "Tidspunkt"
+    ],
+    "rowHeightMin": 41,
+    "rowHeightMax": 85,
+    "wholeRowsAboveFold": 6,
+    "bidWarControl": {
+      "width": 75,
+      "height": 13
+    },
+    "tableWiderThanFrame": false,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 0
+  },
+  {
+    "file": "foer-390-taendt.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Status",
+      "Sælger",
+      "Vinder",
+      "Bud",
+      "Pris",
+      "Tidspunkt"
+    ],
+    "rowHeightMin": 41,
+    "rowHeightMax": 85,
+    "wholeRowsAboveFold": 6,
+    "bidWarControl": {
+      "width": 75,
+      "height": 13
+    },
+    "tableWiderThanFrame": false,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 0
+  },
+  {
+    "file": "efter-1440-slukket.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Status",
+      "Sælger",
+      "Vinder",
+      "Bud",
+      "Pris",
+      "Tidspunkt",
+      "Budkrig"
+    ],
+    "rowHeightMin": 47,
+    "rowHeightMax": 95,
+    "wholeRowsAboveFold": 10,
+    "bidWarControl": {
+      "width": 102,
+      "height": 30
+    },
+    "tableWiderThanFrame": true,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 14
+  },
+  {
+    "file": "efter-1440-taendt.png",
+    "engine": "tanstack",
+    "frame": "page",
+    "columns": [
+      "Rytter",
+      "Status",
+      "Sælger",
+      "Vinder",
+      "Bud",
+      "Pris",
+      "Tidspunkt",
+      "Budkrig"
+    ],
+    "rowHeightMin": 32.5,
+    "rowHeightMax": 33,
+    "wholeRowsAboveFold": 17,
+    "bidWarControl": {
+      "width": 102,
+      "height": 26
+    },
+    "tableWiderThanFrame": true,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 14
+  },
+  {
+    "file": "efter-390-slukket.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Pris",
+      "Tidspunkt",
+      "Budkrig"
+    ],
+    "rowHeightMin": 67,
+    "rowHeightMax": 71,
+    "wholeRowsAboveFold": 5,
+    "bidWarControl": {
+      "width": 44,
+      "height": 44
+    },
+    "tableWiderThanFrame": true,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 0
+  },
+  {
+    "file": "efter-390-taendt.png",
+    "engine": "DataTable",
+    "frame": null,
+    "columns": [
+      "Nation",
+      "Rytter",
+      "Pris",
+      "Tidspunkt",
+      "Budkrig"
+    ],
+    "rowHeightMin": 67,
+    "rowHeightMax": 71,
+    "wholeRowsAboveFold": 5,
+    "bidWarControl": {
+      "width": 44,
+      "height": 44
+    },
+    "tableWiderThanFrame": true,
+    "pageScrollsSideways": false,
+    "wrappedTeamNames": 0
+  }
+]
