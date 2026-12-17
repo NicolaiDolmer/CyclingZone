@@ -39,11 +39,11 @@ const LockIcon = LockJs as unknown as Icon;
 const SortIcon = SortJs as unknown as Icon;
 const SkeletonLines = SkeletonLinesJs as unknown as ComponentType<{ lines?: number }>;
 // Ejer 20/11: typen vises i begge former, hver i sin kolonne, og manageren vaelger selv via
-// kolonne-knappen. "Naturlig type" er det guldfarvede RiderTypeBadge (som i spillets andre
-// tabeller, "Natural role" i tooltip og aria); "Rolle nu" er det neutrale BestRoleTag (rollen
+// kolonne-knappen. "Naturlig type" er RiderTypeBadge som almindelig tekst (ejer 17/12, #9447:
+// tekst i alle tabeller; "Natural role" i tooltip og til skaermlaeser); "Rolle nu" er det neutrale BestRoleTag (rollen
 // han har hoejest rating i nu, samme rolle som ratingen ved siden af).
 const BestRoleTag = BestRoleTagJs as unknown as ComponentType<{ role: string; variant?: "short" | "full" }>;
-const RiderTypeBadge = RiderTypeBadgeJs as unknown as ComponentType<{ primaryType: string | null; secondaryType?: string | null; stacked?: boolean }>;
+const RiderTypeBadge = RiderTypeBadgeJs as unknown as ComponentType<{ primaryType: string | null; secondaryType?: string | null; appearance?: "badge" | "text" }>;
 const riderBestRole = riderBestRoleJs as unknown as (rider: unknown) => { rating: number | null; role: string | null };
 const copenhagenDayKey = copenhagenDayKeyJs as unknown as (ms: number) => string;
 const formatNumber = formatNumberJs as unknown as (n: number) => string;
@@ -235,18 +235,19 @@ function Name({ row, short = false }: { row: DevRow; short?: boolean }) {
 }
 
 /**
- * Natural type: the gold badge on ONE line (#7947, owner 23/11: never two types stacked in
- * one cell). The table shows the natural (primary) type; the second type is read out for
- * screen readers and shown in full in the fold-out (`full`), on one line.
+ * Natural type as plain text (#9447, owner 17/12: text in every table, no gold box). The
+ * table cell stays on ONE line (#7947, owner 23/11): it shows the natural (primary) type, and
+ * the second type is read out for screen readers. The phone fold-out (`full`) shows both
+ * types the way the rider database does: the second type on its own smaller line.
  */
 function NaturalType({ natural, full = false }: { natural: XpRiderType | null; full?: boolean }) {
   const { t: tTypes } = useTranslation("riderTypes");
   const line = naturalTypeLine(natural);
   if (!line) return <span className="text-cz-3">—</span>;
-  if (full) return <span data-testid="development-xp-natural"><RiderTypeBadge primaryType={line.primary} secondaryType={line.secondary} /></span>;
+  if (full) return <span data-testid="development-xp-natural"><RiderTypeBadge primaryType={line.primary} secondaryType={line.secondary} appearance="text" /></span>;
   return (
     <span className="inline-flex" data-testid="development-xp-natural">
-      <RiderTypeBadge primaryType={line.primary} secondaryType={null} />
+      <RiderTypeBadge primaryType={line.primary} secondaryType={null} appearance="text" />
       {line.secondary && <span className="sr-only"> / {tTypes(`types.${line.secondary}`)}</span>}
     </span>
   );

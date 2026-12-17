@@ -24,6 +24,7 @@ import {
 } from "../../lib/raceSelectionDraft.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../../lib/reloadGate.js";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
+import { RIDER_TYPE_KEYS } from "../../lib/riderTypeKeys";
 import TimeLimitRiskMark from "./TimeLimitRiskMark.tsx"; // #7715
 import { selectionTimeLimitRisk } from "../../lib/timeLimitRisk7715.ts"; // #7715
 import FitBar from "../racehub/FitBar.jsx";
@@ -732,7 +733,7 @@ export default function RaceSelectionPanel({
                         {t("selection.freeRole")}
                       </span>
                     )}
-                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
+                    <RiderTypeShortText primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
                   </div>
                   {/* #7715: i begge visninger, ligesom ved navnet på desktop. */}
                   {selectionTimeLimitRisk(rider, selectedStageIndex) && <div className="mt-1.5"><TimeLimitRiskMark /></div>}
@@ -877,7 +878,8 @@ export default function RaceSelectionPanel({
                     </div>
                   </td>
                   <td className="px-4 py-2.5">
-                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
+                    {/* #9447 (ejer 17/12): naturlig rolle er almindelig tekst i alle tabeller. */}
+                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} appearance="text" />
                   </td>
                   {viewMode === "abilities" ? (
                     STATS.map(({ key }) => (
@@ -1175,6 +1177,26 @@ function RoleSelect({ label, value, riders, emptyLabel, disabled, onChange, hint
 }
 
 // #6139: rytteren traenede i dag ("Train now") og er derfor afgjort for dagens loeb.
+// #9447 (ejer 17/12: "tekst overalt"): kortvisningen på telefon viser den naturlige rolle,
+// som Rytterdatabasen gør på telefon (RidersPage, #8280): de korte navne (riderTypes.short)
+// som almindelig tekst, der må bryde ved skråstregen. Ingen guldtonet boks. Den fulde tekst
+// ("Natural role: ...") følger med til skærmlæser og tooltip, som mærket gav før.
+function RiderTypeShortText({ primaryType, secondaryType }) {
+  const { t } = useTranslation("riderTypes");
+  if (!primaryType || !RIDER_TYPE_KEYS.includes(primaryType)) return null;
+  const hasSecondary = secondaryType && RIDER_TYPE_KEYS.includes(secondaryType) && secondaryType !== primaryType;
+  const full = hasSecondary
+    ? t("natural.ariaLabel", { primary: t(`types.${primaryType}`), secondary: t(`types.${secondaryType}`) })
+    : t("natural.ariaLabelSingle", { primary: t(`types.${primaryType}`) });
+  const short = [primaryType, hasSecondary ? secondaryType : null].filter(Boolean).map((k) => t(`short.${k}`)).join("/\u200b");
+  return (
+    <span title={full} className="whitespace-normal text-xs text-cz-2" data-testid="selection-card-rider-type">
+      <span className="sr-only">{full}</span>
+      <span aria-hidden="true">{short}</span>
+    </span>
+  );
+}
+
 function TrainNowRiderBadge({ label }) {
   return (
     <span className="inline-flex items-center gap-1 text-3xs px-2 py-0.5 rounded-full bg-cz-subtle text-cz-3 border border-cz-border whitespace-nowrap">

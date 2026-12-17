@@ -130,7 +130,7 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
       header: typeColumnLabel,
       sortKey: "primary_type",
       compact: true,
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />,
+      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />,
     },
     {
       key: "rating",
