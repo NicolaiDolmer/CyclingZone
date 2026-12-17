@@ -12227,16 +12227,19 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       throw new Error(`finance-report query failed: ${dbError.message}`);
     }
 
-    // #4025: ét opslag for alle sæsonens løb. En fejl her må ikke vælte rapporten:
-    // rækkerne får prize_breakdown: null, og fejlen går til Sentry.
-    const prizeBreakdowns = await loadSeasonPrizeBreakdowns({
-      supabase,
-      teamId,
-      raceIds: (prizeSeasonRes.data || []).map((row) => row.race_id).filter(Boolean),
-    }).catch((e) => {
-      captureException(e, { tags: { feature: "finance-report", degraded: "prize-breakdown" }, teamId, seasonId });
-      return new Map();
-    });
+    // #4025: kun med ?include=prize_breakdown, når spilleren folder en række ud, så
+    // siden ikke venter på opslaget. Ét opslag for alle sæsonens løb. En fejl må ikke
+    // vælte rapporten: rækkerne får prize_breakdown: null, og fejlen går til Sentry.
+    const prizeBreakdowns = req.query.include === "prize_breakdown"
+      ? await loadSeasonPrizeBreakdowns({
+        supabase,
+        teamId,
+        raceIds: (prizeSeasonRes.data || []).map((row) => row.race_id).filter(Boolean),
+      }).catch((e) => {
+        captureException(e, { tags: { feature: "finance-report", degraded: "prize-breakdown" }, teamId, seasonId });
+        return new Map();
+      })
+      : null;
 
     const report = buildSeasonFinanceReport({
       transactions: txRes.data || [],

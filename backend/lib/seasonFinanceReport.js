@@ -252,10 +252,11 @@ export function summarizeLoans(loans) {
  * med evt. embedded race:race_id(name)). allTimeAmounts: { amount }-rækker for
  * samme team på tværs af ALLE sæsoner — summen beregnes her (server-side) så
  * klienten aldrig skal hente den ubegrænsede rækkeliste.
- * breakdowns: Map race_id → buildPrizeBreakdown-form (#4025). null pr. række, når
- * posten ikke hører til et løb, eller opdelingen ikke kunne hentes.
+ * breakdowns: Map race_id → buildPrizeBreakdown-form (#4025). Uden den har rækkerne
+ * intet prize_breakdown-felt. Med den er feltet null, når posten ikke hører til et
+ * løb, eller opdelingen ikke kunne hentes.
  */
-export function summarizePrizes(seasonRows = [], allTimeAmounts = [], breakdowns = new Map()) {
+export function summarizePrizes(seasonRows = [], allTimeAmounts = [], breakdowns = null) {
   let seasonTotal = 0;
   const raceIds = new Set();
   let rowsWithoutRace = 0;
@@ -271,7 +272,7 @@ export function summarizePrizes(seasonRows = [], allTimeAmounts = [], breakdowns
       description: tx.description || "",
       created_at: tx.created_at,
       race_name: tx.race?.name || null,
-      prize_breakdown: breakdowns.get(tx.race_id) ?? null,
+      ...(breakdowns && { prize_breakdown: breakdowns.get(tx.race_id) ?? null }),
     };
   });
   let allTimeTotal = 0;

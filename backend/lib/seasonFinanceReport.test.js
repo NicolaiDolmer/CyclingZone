@@ -355,3 +355,8 @@ test("#4025 summarizePrizes sætter opdelingen på rækkens løb, null uden løb
   );
   assert.deepEqual(rows.map((row) => row.prize_breakdown), [breakdown, null, null]);
 });
+
+test("#4025 summarizePrizes udelader feltet, når opdelingen ikke er hentet", () => {
+  const { rows } = summarizePrizes([{ id: "1", amount: 900, race_id: "r1" }], []);
+  assert.equal("prize_breakdown" in rows[0], false);
+});
