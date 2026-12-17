@@ -52,8 +52,11 @@ function validateBaseline(value) {
 function executeCompiler() {
   // Resolve the installed compiler entrypoint, avoiding shell/npx downloads and
   // Windows .cmd spawning. cwd keeps diagnostics relative and platform-stable.
-  const manifest = JSON.parse(readFileSync(join(frontend, 'node_modules/typescript/package.json'), 'utf8'));
-  const compiler = join(frontend, 'node_modules/typescript', manifest.bin.tsc);
+  // #5271: `typescript` er TypeScript 6-API'et til typescript-eslint; tsc (7.0) bor i
+  // @typescript/native (frontend/package.json).
+  const pkg = join(frontend, 'node_modules/@typescript/native');
+  const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+  const compiler = join(pkg, manifest.bin.tsc);
   return spawnSync(process.execPath, [compiler, '-p', 'tsconfig.checkjs.json', '--pretty', 'false'],
     { cwd: frontend, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }

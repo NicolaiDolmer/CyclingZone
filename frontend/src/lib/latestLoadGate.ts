@@ -26,9 +26,9 @@ export function createLatestLoadGate(): LatestLoadGate {
       const mine = seq ?? ++current;
       const isLatest = () => mine === current;
       // Kroppen læser først `run` efter sit første await, og da er den tildelt.
-      let run!: Promise<T>;
-      // eslint-disable-next-line prefer-const -- const giver TS2454: kroppen refererer til run (#5271)
-      run = (async () => {
+      // Navngivet funktion frem for en IIFE: TypeScript kontrollerer en IIFE, som om den
+      // kører færdig straks, og ville så melde `run` som ikke tildelt (TS2454).
+      const settle = async (): Promise<T> => {
         const value = await work();
         if (isLatest()) {
           apply(value);
@@ -38,7 +38,8 @@ export function createLatestLoadGate(): LatestLoadGate {
         // ikke); så gives eget svar videre uden at vise det.
         const newer = latest;
         return newer && newer !== run ? (newer as Promise<T>) : value;
-      })();
+      };
+      const run = settle();
       if (isLatest()) latest = run;
       return run;
     },
