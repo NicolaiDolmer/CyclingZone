@@ -122,9 +122,9 @@ Før-skifte-påmindelsen (#7250, slukket bag `season_transition_reminder_enabled
 automatisk 7 dage og 48 timer før `season_transition_planned_at`, kl. 10-19 dansk tid, højst én pr. hold pr.
 trin. Den nævner antal, op til fem navne og datoen, ikke klokkeslættet. Hold på pause får den ikke. Mangler
 datoen, er den passeret eller passer den ikke til sæsonens sidste etape, sendes intet, og driften advares.
-Push viser også datoen. Kun hold, der var berørt ved trinnets første kørsel, får det. Påmindelsen venter, når alle
-berørte ryttere er varslet enkeltvis det seneste døgn, når den ville blive den tredje kontraktbesked på to døgn, eller
-når holdet samme dag har fået en anden samlet kontraktbesked. Sidste trin sendes kun 2 dage før, aldrig dagen før.
+Push viser også datoen. Kun hold, der var berørt ved trinnets første kørsel, får det. Påmindelsen venter kun, når alle
+berørte ryttere er varslet enkeltvis det seneste døgn (eller to døgn, hvis den ellers blev den tredje kontraktbesked),
+og på 7-dages-trinnet også, når holdet samme dag har fået en anden samlet kontraktbesked. Sidste trin sendes kun 2 dage før, aldrig dagen før.
 Ingen nye e-mail-, push- eller dashboard-kanaler indgår i denne ændring.
 
 Typen `admin_notice` er den generiske ejer-til-alle-kanal (`backend/lib/notificationTypes.js`). Den er
