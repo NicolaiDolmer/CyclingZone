@@ -143,7 +143,11 @@ Et rytternavn og et holdnavn er altid et link til profilen, på samme måde på 
 | Stigning, distance, højde | `8.3 %` · `11.8 km` · `2.740 m` | `8,30%` · `11.80km` |
 | Manglende værdi | en kort grund ("Ikke kørt endnu") | `—` · `0` · `N/A` |
 
-Hver række får én formatter i koden, så ingen formaterer i hånden. **Spørgsmål:** Er hvert tal skrevet på sin ene rigtige måde?
+Hver række får én formatter i koden, så ingen formaterer i hånden.
+
+**Undtagelse i tabeller (ejer 17/12, #9447):** beløb i tabellens rækker er rene tal (`573.334`), og `CZ$` står kun ved summen i sumlinjen. Besluttet for Værdi og Løn på Mit hold og Løn på Klub. Beløb uden for tabeller har altid `CZ$`.
+
+**Spørgsmål:** Er hvert tal skrevet på sin ene rigtige måde?
 
 ### P14 · Bevægelse forklarer, den pynter ikke (ejer 7/11)
 

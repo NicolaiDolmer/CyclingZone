@@ -870,7 +870,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       numeric: true,
       compact: true,
       // #9447: aldrig guld-tal (TASTE P3), og beløb med CZ$ (P13).
-      render: (r) => <span className="text-cz-1 font-semibold max-sm:text-[13px]">{formatCz(getRiderMarketValue(r))}</span>,
+      render: (r) => <span className="text-cz-1 font-semibold">{formatNumber(getRiderMarketValue(r))}</span>,
       summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(rows.reduce((sum, r) => sum + getRiderMarketValue(r), 0))}</span>,
     },
     {
@@ -879,7 +879,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: "salary",
       numeric: true,
       compact: true,
-      render: (r) => <span className="text-cz-2 max-sm:text-[13px]">{formatCz(r.salary || 0)}</span>,
+      render: (r) => <span className="text-cz-2">{formatNumber(r.salary || 0)}</span>,
       summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(rows.reduce((sum, r) => sum + (r.salary || 0), 0))}</span>,
     },
     // #3956: popularitet var kun synlig på markedet/rytterprofilen (#3622) —

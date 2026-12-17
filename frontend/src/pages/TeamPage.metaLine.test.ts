@@ -30,12 +30,15 @@ test("#9447 Mit hold har ingen raekke med store tal og ingen saldo over fanerne"
   assert.match(teamPageSource, /t\("manager\.division", \{ n: team\.division \}\)/, "divisionen staar i undertitlen");
 });
 
-test("#9447 vaerdi og loen skrives med CZ$ og aldrig i guld", () => {
+test("#9447 vaerdi og loen: rene tal i raekkerne, CZ$ kun i sumlinjen, aldrig guld", () => {
   const value = teamPageSource.match(/key: "value",[\s\S]*?\n {4}\},/)?.[0] ?? "";
   const salary = teamPageSource.match(/key: "salary",[\s\S]*?\n {4}\},/)?.[0] ?? "";
   for (const block of [value, salary]) {
-    assert.match(block, /formatCz\(/);
-    assert.match(block, /summary: \(rows\) =>/, "summen staar under sin egen kolonne");
+    const cell = block.match(/render: .*/)?.[0] ?? "";
+    const sum = block.match(/summary: \(rows\) =>.*/)?.[0] ?? "";
+    assert.match(cell, /formatNumber\(/);
+    assert.doesNotMatch(cell, /formatCz|CZ\$/, "ejer 17/12: CZ$ kun i sumlinjen");
+    assert.match(sum, /formatCz\(/, "summen staar under sin egen kolonne med CZ$");
     assert.doesNotMatch(block, /text-cz-accent/);
   }
 });

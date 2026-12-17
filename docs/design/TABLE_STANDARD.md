@@ -93,5 +93,6 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 | Ingen rækker | Ingen sumlinje | Ingen sumlinje |
 
 - **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder uden måling. Den virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
+- **CZ$ kun i sumlinjen (ejer 17/12, #9447):** beløb i rækkerne er rene tal (`formatNumber`), summen har `CZ$` (`formatCz`). `CZ$` i hver celle gjorde Mit hold så bred, at Sælg / Auktion blev skubbet ud ved 1440 px. Gælder Værdi og Løn på Mit hold og Løn på Klub.
 - **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
 - **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.

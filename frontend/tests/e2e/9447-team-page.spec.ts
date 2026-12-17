@@ -72,6 +72,11 @@ for (const tanstack of [false, true]) {
     await expect(sumRow(page)).toContainText("25 ryttere");
     expect(digits(await sumRow(page).innerText())).toContain(String(25 * VALUE));
 
+    // Ejer 17/12: CZ$ står kun i sumlinjen, aldrig i rækkerne.
+    await expect(sumRow(page)).toContainText("CZ$");
+    await expect(bodyRows(page).first()).toContainText("573.334");
+    await expect(bodyRows(page).first()).not.toContainText("CZ$");
+
     // Et tryk filtrerer tabellen, og summen følger med.
     await buttons.nth(1).click();
     await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
@@ -88,7 +93,7 @@ for (const tanstack of [false, true]) {
     await buttons.nth(0).click();
     await expect(line.locator('[aria-pressed="true"]')).toHaveCount(0);
 
-    // Prisen i LISTE-mærket bliver inde i tabellens ramme, også på telefonen, hvor CZ$
+    // Prisen i LISTE-mærket bliver inde i tabellens ramme, også på telefonen, hvor summen
     // gør Værdi-kolonnen bredere: den rykker ned under ordet i stedet for at blive klippet.
     const width = page.viewportSize()?.width ?? 1280;
     if (width >= 390 && width <= 640) {
@@ -97,7 +102,7 @@ for (const tanstack of [false, true]) {
       expect(await badge.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width - 16);
     }
 
-    // Siden kan ikke rulle vandret, heller ikke med CZ$ på beløbene.
+    // Siden kan ikke rulle vandret, heller ikke med CZ$ ved summen.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
