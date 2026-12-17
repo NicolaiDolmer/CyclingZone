@@ -14,3 +14,6 @@ Browsertest i `standings-gold-leader.spec.js`: søg på nr. 5 og se 5 uden Føre
 
 ## Læring
 En rækkes plads i en vist liste er ikke en placering. Er listen filtreret eller kan sorteres, skal placeringen beregnes på hele listen først. Fejlen blev fundet af en uafhængig kontrol af #9446, ikke af en test.
+
+## Samme fejl et andet sted
+Kontrollen af rettelsen fandt den samme fejl i `RiderRankingsPage.jsx`. Den er rettet i samme PR med egen browsertest, og Trupstyrke har fået sin. Når en fejlklasse findes, søges den på alle sider, før rettelsen kaldes færdig.
