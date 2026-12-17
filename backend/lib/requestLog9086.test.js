@@ -29,6 +29,7 @@ import {
   scrubLogLine9086,
 } from "./requestLog9086.js";
 import { errorMiddleware, serverErrorTextForLog } from "./errorMiddleware.js";
+import { aggregate, classifyLine, computeFindings, loadThresholds } from "../../scripts/ops/railway-log-watch.mjs";
 
 const CANARY_MARK = "canary9086";
 const PASSWORD = `hunter2-${CANARY_MARK}-Pw!`;
@@ -55,15 +56,17 @@ afterEach(() => restoreRootLog());
 /**
  * En app med samme rækkefølge som server.js. Alt, hvad rod-loggeren skriver
  * (kaldslinjer, errorMiddleware, route-loggen), lander i `lines` i stedet for stdout.
+ * `slowMs: 0` gør hvert kald "langsomt", så ALLE kald får en kaldslinje, og
+ * kanarietesten dermed også dækker de linjer, prod kun skriver ved fejl.
  */
-function buildApp() {
+function buildApp({ slowMs } = {}) {
   const lines = [];
   restoreRootLog = captureRootLogForTest9086({ write: (line) => lines.push(line) });
   const log = logger9086("test-route");
 
   const app = express();
   app.set("query parser", "simple");
-  app.use(createRequestLogMiddleware9086());
+  app.use(createRequestLogMiddleware9086(slowMs === undefined ? {} : { slowMs }));
   app.use(cors({ origin: (_origin, cb) => cb(null, true), credentials: true }));
   app.use(express.json({ limit: "10kb" }));
 
@@ -88,6 +91,10 @@ function buildApp() {
     res.json({ ok: true, requestId: currentRequestId9086() });
   });
   api.get("/riders/:id", (_req, res) => res.status(404).json({ error: "Not found" }));
+  api.get("/slow/:id", async (_req, res) => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    res.json({ ok: true });
+  });
   // JSON.parse inde i en route: Node citerer input i beskeden → 500.
   api.post("/parse", (req, _res) => {
     JSON.parse(req.body.raw);
@@ -138,7 +145,7 @@ function assertNoCanary(lines) {
 }
 
 test("kanariefugle i krop, Authorization, cookie, query, sti og fejltekst når aldrig loggen", async () => {
-  const { app, lines } = buildApp();
+  const { app, lines } = buildApp({ slowMs: 0 });
   const responses = await withServer(app, async (base) => {
     const sensitiveHeaders = {
       authorization: `Bearer ${JWT}`,
@@ -217,7 +224,7 @@ test("kanariefugle i krop, Authorization, cookie, query, sti og fejltekst når a
 });
 
 test("hvert kald får sit eget id: på linjen, i svarhovedet og i errorMiddleware-loggen", async () => {
-  const { app, lines } = buildApp();
+  const { app, lines } = buildApp({ slowMs: 0 });
   const responses = await withServer(app, async (base) => {
     const results = await Promise.all([
       fetch(`${base}/api/riders/1`, { headers: { "x-request-id": "fra-klienten" } }),
@@ -251,13 +258,78 @@ test("hvert kald får sit eget id: på linjen, i svarhovedet og i errorMiddlewar
     assert.equal(forId.filter((entry) => "ms" in entry).length, 1, `præcis én kaldslinje for ${id}`);
   }
   // 500-linjen fra errorMiddleware bærer selv kaldets id (via AsyncLocalStorage).
-  const unhandled = entries.find((entry) => entry.module === "express" && entry.message === "unhandled error");
+  const unhandled = entries.find((entry) => entry.module === "express" && entry.level === "error");
   assert.equal(unhandled.requestId, ids[2]);
   assert.equal(unhandled.errorType, "Error");
-  assert.equal(unhandled.error, 'invalid input syntax for type uuid: "…"');
+  assert.equal(unhandled.message, '[express] unhandled error: invalid input syntax for type uuid: "…"');
   // Route-loggen bærer også id'et, uden at routen kender req.
   const routeLine = entries.find((entry) => entry.module === "test-route");
   assert.equal(routeLine.requestId, ids[3]);
+});
+
+test("i prod er hurtige, gode kald tavse; kun 5xx og langsomme kald får en linje, uden svartid i beskeden", async () => {
+  const { app, lines } = buildApp({ slowMs: 40 });
+  const responses = await withServer(app, async (base) => {
+    const results = [];
+    // Sekventielt, så rækkefølgen af linjerne er kendt.
+    for (const path of ["/api/riders/1", "/api/riders/2", "/api/db/3", "/api/slow/4"]) {
+      const res = await fetch(`${base}${path}`);
+      await res.arrayBuffer();
+      results.push(res);
+    }
+    return results;
+  });
+  assert.deepEqual(responses.map((res) => res.status), [404, 404, 500, 200]);
+  for (const res of responses) assert.match(res.headers.get(REQUEST_ID_HEADER), UUID_RE);
+  await waitForLines(lines, 3);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const requestLines = parse(lines).filter((entry) => "ms" in entry);
+  assert.deepEqual(
+    requestLines.map((entry) => [entry.level, entry.message, entry.route, entry.status]),
+    [
+      ["error", "request failed: GET /api/db/:id 500", "/api/db/:id", 500],
+      ["warn", "slow request: GET /api/slow/:id 200", "/api/slow/:id", 200],
+    ],
+  );
+  assert.ok(requestLines[1].ms >= 40);
+  for (const entry of requestLines) assert.doesNotMatch(entry.message, /\d+\s*ms/);
+  // Ingen linje for de to hurtige 404'ere: kun errorMiddleware-linjen for 500'en derudover.
+  assert.equal(lines.length, 3);
+});
+
+test("log-vagten (railway-log-watch classifyLine) ser loggerens rigtige linjer: [express] bider, ens fejl i én spand", async () => {
+  const { app, lines } = buildApp();
+  await withServer(app, async (base) => {
+    // Fire ens 500'ere med forskelligt id og svartid, én 4xx, og 20 gode kald.
+    for (const id of ["a1", "b22", "c333", "d4444"]) {
+      await (await fetch(`${base}/api/db/${id}`)).arrayBuffer();
+    }
+    await (await fetch(`${base}/api/invite/x`)).arrayBuffer();
+    for (let i = 0; i < 20; i += 1) await (await fetch(`${base}/api/riders/${i}`)).arrayBuffer();
+  });
+  await waitForLines(lines, 4 * 2 + 1);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(lines.length, 9, "gode kald må ikke bruge af vagtens linjeloft");
+
+  // Railway læser JSON-linjen; vagten får `message` og `level` (antagelse, se PR #9485).
+  const entries = lines.map((line) => JSON.parse(line));
+  const classified = entries.map((entry) => classifyLine({ message: entry.message, level: entry.level }));
+  assert.ok(classified.every(Boolean), "hver linje skal være et signal for vagten");
+
+  const rows = aggregate(entries.map((entry) => ({ message: entry.message, level: entry.level })));
+  const express500 = rows.filter((row) => row.tag === "express" && row.bucket.startsWith("unhandled error"));
+  assert.equal(express500.length, 1, `fire ens fejl skal være én spand: ${JSON.stringify(rows)}`);
+  assert.equal(express500[0].cnt, 4);
+  assert.ok(rows.some((row) => row.tag === "express" && row.bucket.startsWith("client error 409") && row.cnt === 1));
+  const failed = rows.filter((row) => row.tag === "(untagged)");
+  assert.deepEqual(failed.map((row) => [row.bucket, row.cnt]), [["request failed: GET /api/db/:id 500", 4]]);
+
+  const findings = computeFindings(rows, [], loadThresholds());
+  assert.ok(
+    findings.spikes.some((spike) => spike.tag === "express" && spike.cnt === 4),
+    `vagten skal alarmere på [express] (nul tolerance): ${JSON.stringify(findings.spikes)}`,
+  );
 });
 
 test("helbredstjek får id, men ingen loglinje", async () => {

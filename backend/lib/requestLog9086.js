@@ -2,8 +2,11 @@
 //
 // Første trin alene:
 //   1. Hvert HTTP-kald får et request-id (UUID, altid lavet på serveren).
-//   2. Id'et står på kaldets loglinje, sendes til klienten i svarhovedet
-//      `X-Request-Id`, og sættes som Sentry-tag `request_id` på kaldets fejl.
+//   2. Id'et sendes til klienten i svarhovedet `X-Request-Id`, sættes som
+//      Sentry-tag `request_id` på kaldets fejl og står på hver linje, der skrives
+//      under kaldet. Selve kaldet får KUN en linje, når det fejler (5xx) eller er
+//      langsomt (SLOW_REQUEST_MS): Railways log-vagt læser højst 5.000 linjer pr.
+//      deployment, og en linje pr. kald ville skubbe de rigtige fejl ud.
 //   3. En lille logger (`logger9086`), som NYE filer kan bruge. Den får selv
 //      request-id'et med, når den kaldes inde i et kald.
 //
@@ -37,6 +40,9 @@ import { pinoHttp } from "pino-http";
 export const REQUEST_ID_HEADER = "X-Request-Id";
 export const SENTRY_REQUEST_ID_TAG = "request_id";
 export const REDACTED = "[redacted]";
+/** Et kald, der tager mindst så længe, får en warn-linje, selv om det lykkedes. */
+export const SLOW_REQUEST_MS = 2000;
+const REQUEST_START = Symbol("requestStart9086");
 
 const requestContext = new AsyncLocalStorage();
 
@@ -318,9 +324,12 @@ function requestLine(req, res, values) {
   }
 }
 
-function requestMessage(req, res, ms) {
+// Ingen svartid og intet id i beskeden: log-vagten grupperer på beskeden, og
+// samme fejl skal lande i samme spand. Svartiden står i feltet `ms`.
+function requestMessage(req, res) {
   try {
-    return `${req.method} ${routeTemplate(req) ?? "(ingen rute)"} ${res.statusCode} ${ms}ms`;
+    const kind = res.statusCode >= 500 ? "request failed" : "slow request";
+    return `${kind}: ${req.method} ${routeTemplate(req) ?? "(ingen rute)"} ${res.statusCode}`;
   } catch {
     // best-effort: beskeden er pynt; linjens felter bærer det vigtige.
     return "request";
@@ -342,7 +351,8 @@ function exposeRequestIdHeader(res) {
 
 /**
  * Express-mellemled: giver kaldet et id, sætter svarhovedet og Sentry-tagget, og
- * skriver én linje, når svaret er sendt. Monteres tidligt i server.js.
+ * skriver én linje, når svaret er sendt, men kun for 5xx (error) og for kald på
+ * mindst `slowMs` (warn). Alt andet er tavst. Monteres tidligt i server.js.
  *
  * Id'et laves ALTID på serveren. Et `X-Request-Id` fra klienten bruges ikke: det
  * er tekst udefra, og to kald må ikke kunne dele nummer.
@@ -356,13 +366,21 @@ function exposeRequestIdHeader(res) {
  *   logger?: import("pino").Logger,
  *   generateId?: () => string,
  *   tagSentry?: (requestId: string) => void,
+ *   slowMs?: number,
  * }} [options]
  */
 export function createRequestLogMiddleware9086({
   logger = getRootLogger(),
   generateId = randomUUID,
   tagSentry = tagSentryRequestId,
+  slowMs = SLOW_REQUEST_MS,
 } = {}) {
+  const levelFor = (_req, res, err) => {
+    if (err || res.statusCode >= 500) return "error";
+    const started = res[REQUEST_START];
+    return typeof started === "number" && performance.now() - started >= slowMs ? "warn" : "silent";
+  };
+
   const httpLogger = pinoHttp({
     logger,
     // Linjen skrives med en logger uden req/res bundet (quietResLogger), og
@@ -376,16 +394,17 @@ export function createRequestLogMiddleware9086({
     wrapSerializers: false,
     customAttributeKeys: { responseTime: "ms" },
     autoLogging: { ignore: isHealthCheck },
-    customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : "info"),
+    customLogLevel: levelFor,
     customSuccessObject: (req, res, values) => requestLine(req, res, values),
     customErrorObject: (req, res, _err, values) => requestLine(req, res, values),
-    customSuccessMessage: requestMessage,
-    customErrorMessage: (req, res, _err, ms) => requestMessage(req, res, ms),
+    customSuccessMessage: (req, res) => requestMessage(req, res),
+    customErrorMessage: (req, res) => requestMessage(req, res),
   });
 
   return function requestLogMiddleware9086(req, res, next) {
     let store;
     try {
+      res[REQUEST_START] = performance.now();
       const requestId = generateId();
       req.id = requestId;
       res.setHeader(REQUEST_ID_HEADER, requestId);

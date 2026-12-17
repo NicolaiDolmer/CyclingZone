@@ -161,7 +161,10 @@ export function errorMiddleware(err, _req, res, next) {
   const status = resolveErrorStatus(err);
 
   if (status >= 500) {
-    log.error({ errorType: errorTypeForLog(err), error: serverErrorTextForLog(err) }, "unhandled error");
+    // "[express]" forrest som før #9086: Railways log-vagt (scripts/ops/
+    // railway-log-watch.mjs) finder fejl på tagget først i beskeden, nul tolerance.
+    const errorType = errorTypeForLog(err);
+    log.error({ errorType }, `[express] unhandled error: ${serverErrorTextForLog(err) ?? errorType}`);
     res.status(500).json({ error: "Internal server error" });
     return;
   }
@@ -170,6 +173,6 @@ export function errorMiddleware(err, _req, res, next) {
   // ses i Railway-loggen uden at ligne nedbrud. #9086: kun den tekst, klienten
   // selv får (fast tekst for body-parser, ellers en bevidst klientvendt besked),
   // aldrig den rå besked, der kan citere kroppen eller stien.
-  log.warn({ status, errorType: errorTypeForLog(err), error: clientErrorMessage(err, status) }, "client error");
+  log.warn({ status, errorType: errorTypeForLog(err) }, `[express] client error ${status}: ${clientErrorMessage(err, status)}`);
   res.status(status).json(clientErrorBody(err, status));
 }
