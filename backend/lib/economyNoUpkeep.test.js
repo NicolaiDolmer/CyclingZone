@@ -258,7 +258,8 @@ test("#6936 flersæsons-prognose fører noUpkeep igennem hele horisonten", () =>
   }
 });
 
-test("#6936 sæsonskifte-kvittering ON: ingen akademi-, upkeep- eller facilitets-trin; S2 (historik) uændret", () => {
+// Trinnene i balancen efter skiftet dækkes af seasonStartCash.test.ts (#8966).
+test("#6936 sæsonskifte-preview ON: ingen akademi-, upkeep- eller facilitets-udgift; S2 (historik) uændret", () => {
   const transactions = [
     { reason_code: "season_start_upkeep", amount: -70_000 },
     { reason_code: "race_day_travel_staff", amount: -1_000 },
@@ -266,12 +267,7 @@ test("#6936 sæsonskifte-kvittering ON: ingen akademi-, upkeep- eller facilitets
     { reason_code: "season_start_academy_drift", amount: -15_000 },
   ];
   const s3 = computeFinanceForecast({ ...forecastInput, noUpkeep: true });
-  const preview = buildSeasonSwitchPreview({ transactions, riders: [], startingBalance: 500_000, s3 });
-  const keys = preview.settlement.steps.map((s) => s.key);
-  for (const removed of ["academy_drift", "upkeep", "facility_upkeep"]) {
-    assert.ok(!keys.includes(removed), `${removed}-trinnet skal skjules`);
-  }
-  assert.ok(keys.includes("staff_salary"), "stabsløn-trinnet står der stadig");
+  const preview = buildSeasonSwitchPreview({ transactions, riders: [], settlement: {}, s3 });
   assert.equal(preview.s3.upkeep, 0);
   assert.equal(preview.s3.facility_upkeep, 0);
   assert.equal(preview.s3.academy_drift, 0);
