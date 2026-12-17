@@ -476,10 +476,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // genindlaesnings-vagten; holder fladen ingen laas selv (ren trup, intet kald), er en laas fanens kladde.
   const isDirty = useCallback(() => {
     const current = latest.current;
-    if (!current || !current.ready) return false;
+    // Mens fladen henter, gaelder en husket kladde som ugemt: den saettes ind igen om lidt (#9504).
+    if (!current || !current.ready) return readSelectionDraft(race.id) != null;
     if (selectionDirty(current.sel, current.saved) || tacticsDraftRef.current) return true;
     return tacticsMountedRef.current && !gate.current() && !isReloadAllowed();
-  }, [gate]);
+  }, [gate, race.id]);
 
   latest.current = { ready: state === "ready", sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
   useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, isDirty }), [save, discard, markSaved, refreshAvailability, isDirty]);
@@ -854,7 +855,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             {inSheet ? (
               <span className="sr-only">{race.name}</span>
             ) : (
-              <Link to={`/races/${race.id}`} onClick={onLeave} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
+              <Link to={`/races/${race.id}`} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
             )}
             {dirty && (
               <span className="inline-flex items-center gap-1.5 font-data text-2xs font-semibold text-cz-warning" data-testid="planning-unsaved-marker">

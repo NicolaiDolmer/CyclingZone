@@ -5,7 +5,7 @@
 //
 // Arket er en dialog (fokus fanges, Escape lukker) i appens egen modal-hoejde; useModalA11y ejer
 // rullelaasen paa siden bagved (én laas, saa siden altid kan rulle igen efter lukning).
-import { useRef, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { useRef, type ReactNode, type TouchEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button, ChevronLeftIcon, ChevronRightIcon, XIcon, useModalA11y, Portal } from "./primitives.ts";
@@ -15,7 +15,6 @@ const SWIPE = 60; // pixels: et bevidst stryg, ikke et tryk der rykker sig lidt
 export default function RaceSheet({
   title,
   raceId,
-  onLeave,
   position,
   onPrev,
   onNext,
@@ -23,9 +22,8 @@ export default function RaceSheet({
   children,
 }: {
   title: string;
-  /** Navnet linker til loebssiden; `onLeave` spoerger foerst ved ugemte aendringer (#9504). */
+  /** Navnet linker til loebssiden (#9504); siden spoerger selv foerst ved ugemte aendringer. */
   raceId: string;
-  onLeave: (e: MouseEvent) => void;
   /** "3 / 9": loebets plads i listen. */
   position: string | null;
   onPrev: (() => void) | null;
@@ -79,7 +77,7 @@ export default function RaceSheet({
               />
               <div className="min-w-0 flex-1 text-center">
                 <h2 className="break-words text-[15px] font-semibold leading-snug text-cz-1" data-testid="planning-sheet-title">
-                  <Link to={`/races/${raceId}`} onClick={onLeave} className="-mb-2 inline-flex min-h-11 items-center justify-center px-2 underline-offset-2 hover:underline">{title}</Link>
+                  <Link to={`/races/${raceId}`} className="-mb-2 inline-flex min-h-11 items-center justify-center px-2 underline-offset-2 hover:underline">{title}</Link>
                 </h2>
                 {position && <p className="font-data text-2xs tabular-nums text-cz-3">{position}</p>}
               </div>

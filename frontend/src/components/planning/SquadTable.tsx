@@ -70,12 +70,13 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, r
   const { t: tRider, i18n } = useTranslation("rider");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
   const u23 = !reasonOnly && detail ? isU23(detail.birthdate, seasonYear) : false;
-  const badges = [u23 && "u23", row.injured && "injured", row.outgoing && "outgoing"];
+  const badges = [row.injured && "injured", row.outgoing && "outgoing"];
   const fitAgain = row.injured && detail ? injuryFitAgainDate(detail.injuredUntil) : null;
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
     <span className="inline-flex flex-wrap items-center gap-1 sm:flex-nowrap">
+      <RiderBadges badges={[u23 && "u23"]} />
       <RiderBadges badges={badges} appearance="badge" />
       {fitAgain && (() => {
         const date = formatShortDate(fitAgain, i18n.language, false);

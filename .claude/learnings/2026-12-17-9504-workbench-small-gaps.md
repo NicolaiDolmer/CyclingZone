@@ -11,5 +11,6 @@
 **Forebyg:**
 - Et vist løbsdagstal kommer altid fra `toDisplayRaceDay`. En prøve skal skrive det tal, spilleren skal se, ikke det databasen har.
 - Skjules en kolonne som standard, skal det, spilleren skal bruge for at forstå en lås, stå et andet sted.
-- Et spørgsmål før et link skal dække alt ugemt på siden. Første udgave spurgte kun for den åbne trup, ikke for en kladde fra Handlinger.
+- Et spørgsmål før et link skal dække alt ugemt på siden. Første udgave spurgte kun for den åbne trup, ikke for en kladde fra Handlinger, og kun ved to links. Nu sidder vagten i routeren (`lib/leaveGuard.ts`), så nye links er dækket af sig selv.
+- "Ved ikke endnu" må ikke svares som "nej": mens løbet blev hentet, sagde fladen "intet ugemt", selvom der lå en husket kladde.
 - En prøve med `.first()` på en overskrift, der findes to steder, består også, når den ene fjernes. Peg på den præcise overskrift.

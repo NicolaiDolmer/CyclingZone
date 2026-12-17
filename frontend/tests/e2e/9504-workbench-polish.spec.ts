@@ -143,6 +143,7 @@ test("Startlister har et fast link til andre divisioner (#9504)", async ({ page 
 test("ugemte ændringer: linket væk spørger først, og nej bliver på siden (#9504)", async ({ page }) => {
   const bench = await openRace(page);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
   const asked: string[] = [];
   page.on("dialog", (dialog) => {
     asked.push(dialog.message());
@@ -166,12 +167,53 @@ function refuseToLeave(page: Page) {
 test("ugemte ændringer: Andre divisioner spørger først, og nej bliver på fanen (#9504)", async ({ page }) => {
   const bench = await openRace(page);
   await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
   await bench.getByText("Startlister", { exact: true }).click();
   const asked = refuseToLeave(page);
   await bench.getByTestId("planning-other-divisions").click();
   await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
   await expect(page).not.toHaveURL(/scope=others/);
   await expect(bench.getByTestId("planning-startlists")).toBeVisible();
+});
+
+test("ugemte ændringer: alle veje væk fra siden spørger først: Holdstrategi, menuen og browserens tilbage (#9504)", async ({ page }) => {
+  await setup(page, { planning_workbench: true });
+  await page.goto("/dashboard");
+  await page.evaluate(() => {
+    history.pushState({ idx: ((history.state as { idx?: number } | null)?.idx ?? 0) + 1 }, "", "/planning/workbench");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  });
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
+  const asked = refuseToLeave(page);
+  const question = "Du har ugemte ændringer. Forlad uden at gemme?";
+  await page.getByTestId("planning-strategy-link").click();
+  await expect.poll(() => asked).toEqual([question]);
+  await page.locator('a[href="/dashboard"]').locator("visible=true").first().click();
+  await expect.poll(() => asked).toEqual([question, question]);
+  await page.evaluate(() => history.back());
+  await expect.poll(() => asked).toEqual([question, question, question]);
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+  await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
+});
+
+test("en husket kladde gælder som ugemt, også mens løbet hentes igen (#9504)", async ({ page }) => {
+  const bench = await openRace(page);
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toBeVisible();
+  // Væk og tilbage uden genindlæsning: kladden huskes, og denne gang svarer serveren aldrig.
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.locator(RACE_LINK).locator("visible=true").first().click();
+  await expect(page).toHaveURL(/\/races\/wb-preview/);
+  await page.route("**/api/races/*/selection", () => new Promise(() => {}));
+  await page.goBack();
+  if (test.info().project.name.startsWith("mobile")) await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
+  await expect(page.getByTestId("planning-workbench")).toContainText(RACE_NAME);
+  const asked = refuseToLeave(page);
+  await page.getByTestId("planning-workbench").or(page.getByTestId("planning-sheet-title")).locator(RACE_LINK).locator("visible=true").first().click();
+  await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
 });
 
 test("en kladde fra Handlinger: linket væk spørger også først (#9504)", async ({ page }) => {

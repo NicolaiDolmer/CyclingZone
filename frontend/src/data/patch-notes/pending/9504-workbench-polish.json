@@ -8,11 +8,11 @@
       "area": "races",
       "en": {
         "title": "Small fixes on the new planning page",
-        "body": "On a computer, you can now see why a rider is locked, including when Train now is the reason. The squad rows are lower, so more riders fit on the screen. The race day number in the week board matches the rest of the game. The race name links to the race page, and Start lists has a link to the other divisions. The page warns you before you leave unsaved changes, including a draft from Actions, and it uses the full width of a large screen."
+        "body": "You can see why a rider is locked, and more riders fit on the screen. The race name and Start lists take you straight to the race page and the other divisions. The page asks before you leave it with unsaved changes."
       },
       "da": {
         "title": "Små rettelser på den nye planlægningsside",
-        "body": "På computer kan du nu se, hvorfor en rytter er låst, også når grunden er Træn nu. Rækkerne i truppen er lavere, så der er plads til flere ryttere på skærmen. Løbsdagen i ugeoversigten er nu den samme som i resten af spillet. Løbsnavnet linker til løbssiden, og Startlister har et link til de andre divisioner. Siden advarer, før du forlader ugemte ændringer, også en kladde fra Handlinger, og den bruger hele bredden på en stor skærm."
+        "body": "Du kan se, hvorfor en rytter er låst, og der er plads til flere ryttere på skærmen. Løbsnavnet og Startlister fører dig direkte til løbssiden og de andre divisioner. Siden spørger, før du forlader den med ugemte ændringer."
       },
       "refs": [
         9504,

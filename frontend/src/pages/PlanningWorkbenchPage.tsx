@@ -21,6 +21,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
 import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
@@ -670,16 +671,16 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
-  // #9504: links vaek fra loebet (loebssiden, andre divisioner) spoerger foerst ved ugemte aendringer, ogsaa en
-  // kladde fra Handlinger.
-  // Et klik, der aabner en ny fane, forlader ingenting.
-  const askBeforeLeaving = useCallback(
-    (e: MouseEvent) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if ((workbenchRef.current?.isDirty() || hasDraft) && !window.confirm(tr("racehub.leaveUnsaved"))) e.preventDefault();
-    },
-    [tr, hasDraft],
-  );
+  // #9504: alle veje vaek fra siden (links, menuen, knapper, browserens tilbage) spoerger foerst, naar noget er
+  // ugemt: loebets trup eller taktik, en kladde fra Handlinger, Saeson-planen eller dags-tavlen.
+  const mayLeave = () =>
+    !(workbenchRef.current?.isDirty() || hasDraft || seasonDirty || boardDirty) || window.confirm(tr("racehub.leaveUnsaved"));
+  useLeaveGuard(mayLeave);
+  // "Andre divisioner" bliver paa siden, men skifter flade, saa linket spoerger selv. Et klik, der aabner en
+  // ny fane, forlader ingenting.
+  const askBeforeLeaving = (e: MouseEvent) => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !mayLeave()) e.preventDefault();
+  };
   const closeDistribute = () => {
     const back: PlanningMode = searchParams.get("returnView") === "season" ? "season" : mode;
     requestMode(back);
@@ -897,7 +898,6 @@ function Workbench() {
           <RaceSheet
             title={selected.name}
             raceId={selected.id}
-            onLeave={askBeforeLeaving}
             position={sheetIndex >= 0 ? t("sheet.position", { n: sheetIndex + 1, total: sheetRaces.length }) : null}
             onPrev={prevRace ? () => requestSelect(prevRace.id) : null}
             onNext={nextRace ? () => requestSelect(nextRace.id) : null}
