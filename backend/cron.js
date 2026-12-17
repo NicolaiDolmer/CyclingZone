@@ -82,6 +82,7 @@ import { runStarterSquadHealSweep } from "./lib/starterSquadHealSweep.js";
 import { runAcademyHealSweep } from "./lib/academyHealSweep.js";
 import { runRiderDeriveHealSweep } from "./lib/riderDeriveHealSweep.js";
 import { runAiTeamTrimHealSweep } from "./lib/aiTeamTrimHealSweep.js";
+import { singleFlight } from "./lib/singleFlight.js";
 import { runDeferredTransferHealSweep } from "./lib/deferredTransferHealSweep.js"; // #3330
 import { runRaceEntryGeneratorSweep } from "./lib/raceEntryGeneratorSweep.js";
 import { runIntakeOfferExpirySweep } from "./lib/academyIntakeExpirySweep.js";
@@ -1019,6 +1020,11 @@ export function buildStaleAlertSignature(staleList) {
     )
   );
 }
+
+// #9307: fælles overlap-vagt for time-kørslen og boot-kørslen.
+const runAiTrimHealSweepGuarded = singleFlight(runAiTeamTrimHealSweepCron, {
+  onSkip: () => console.warn("AI-trim heal-sweep: forrige kørsel er stadig i gang, springer over"),
+});
 
 async function runAiTeamTrimHealSweepCron() {
   const result = await runAiTeamTrimHealSweep({ supabase, now: new Date() });
@@ -2216,8 +2222,15 @@ export function startCron() {
   // hold. Kører hver time (ikke hvert 5. min som de andre heal-sweeps): jobbet
   // scanner alle puljer og kostede uforholdsmæssigt meget databasetid (#7659).
   setInterval(
-    trackedTick("ai-trim heal sweep", monitorCron("ai-trim-heal", runAiTeamTrimHealSweepCron, CRON_MONITOR_60MIN)),
+    trackedTick("ai-trim heal sweep", monitorCron("ai-trim-heal", runAiTrimHealSweepGuarded, CRON_MONITOR_60MIN)),
     60 * 60 * 1000
+  );
+  // #9307: intervallet starter forfra ved hver deploy, så hyppige deploys kunne
+  // udskyde oprydningen på ubestemt tid. Én ekstra kørsel efter boot, først når den
+  // gamle proces er drænet (drainingSeconds=150), så to instanser ikke overlapper.
+  setTimeout(
+    trackedTick("ai-trim heal sweep", monitorCron("ai-trim-heal", runAiTrimHealSweepGuarded, CRON_MONITOR_60MIN)),
+    DEPLOY_OVERLAP_GRACE_MS
   );
 
   // Udskudt-holdskifte heal: flush parkerede ryttere (pending_team_id) der ikke

@@ -19,7 +19,9 @@
 //   const title   = renderBackendMessage({ code: meta.titleCode,   params: meta.titleParams   }, t, n.title);
 //   const message = renderBackendMessage({ code: meta.messageCode, params: meta.messageParams }, t, n.message);
 
-import { formatDate, formatNumber } from "./intl.js";
+import i18n from "i18next";
+import { formatNumber } from "./intl.js";
+import { intlLocale } from "./intlLocale.ts";
 
 // Param-keys der formateres med 2 decimaler (modifier-faktorer 1.00 osv).
 const TWO_DECIMAL_KEYS = new Set(["modifier"]);
@@ -88,7 +90,10 @@ export function formatBackendParams(params, t = null) {
       }) : contractRiderFallback(row)).join("\n");
     } else if (k === "changeDate") {
       // #7250: sæsonskiftets dato ("YYYY-MM-DD") på spillerens sprog, samme form som i18nServer.js.
-      out[k] = formatDate(v, null, { weekday: "long", day: "numeric", month: "long" });
+      const day = new Date(`${v}T12:00:00Z`);
+      out[k] = [{ weekday: "long" }, { day: "numeric", month: "long" }]
+        .map((part) => new Intl.DateTimeFormat(intlLocale(i18n.language), /** @type {Intl.DateTimeFormatOptions} */ ({ ...part, timeZone: "UTC" })).format(day))
+        .join(" ");
     } else if (v == null) {
       out[k] = v;
     } else if (k.endsWith("Key") && k.length > 3 && typeof v === "string") {

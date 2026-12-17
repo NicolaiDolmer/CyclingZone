@@ -880,7 +880,8 @@
       "more": "{count} más",
       "contract_expiring": {
         "title": "{count, plural, one {# contrato vence} other {# contratos vencen}}",
-        "body": "Los contratos de {names} vencen pronto."
+        "body": "Los contratos de {names} vencen pronto.",
+        "bodyDated": "Los contratos de {names} vencen el {changeDate}."
       },
       "selection_warning": {
         "title": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",

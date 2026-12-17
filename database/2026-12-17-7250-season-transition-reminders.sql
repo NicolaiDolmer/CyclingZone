@@ -62,6 +62,19 @@ BEGIN
     RETURN 'ineligible';
   END IF;
 
+  -- Aldrig to samlede kontraktbeskeder samme danske dag. Uden kvittering proever jobbet igen
+  -- naeste dag i vinduet. Enkeltadvarsler (uden contractRiders) taeller ikke med.
+  IF EXISTS (
+    SELECT 1 FROM public.notifications
+     WHERE user_id = v_user_id
+       AND type IN ('contract_expiring', 'contract_expired_release')
+       AND metadata -> 'messageParams' ? 'contractRiders'
+       AND metadata ->> 'reminderStep' IS NULL
+       AND created_at >= date_trunc('day', now() AT TIME ZONE 'Europe/Copenhagen') AT TIME ZONE 'Europe/Copenhagen'
+  ) THEN
+    RETURN 'postponed';
+  END IF;
+
   INSERT INTO public.season_transition_reminders (season_id, team_id, step)
   VALUES (p_season_id, p_team_id, p_step)
   ON CONFLICT (season_id, team_id, step) DO NOTHING;

@@ -22,6 +22,7 @@
     "ai": "IA",
     "actions": "Actions",
     "count": "Affichage de {filtered} sur {total} membres du staff",
+    "totalSalary": "Salaire total de ton équipe : {amount} CZ$/saison",
     "emptyFiltered": "Aucun membre du staff ne correspond à tes filtres"
   },
   "disabled": { "title": "Pas encore disponible", "description": "L'espace staff n'est pas encore ouvert." },

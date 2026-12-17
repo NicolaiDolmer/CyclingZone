@@ -880,7 +880,8 @@
       "more": "{count} more",
       "contract_expiring": {
         "title": "{count, plural, one {# contract expiring} other {# contracts expiring}}",
-        "body": "Contracts for {names} end soon."
+        "body": "Contracts for {names} end soon.",
+        "bodyDated": "Contracts for {names} end on {changeDate}."
       },
       "selection_warning": {
         "title": "{count, plural, one {# race needs a squad} other {# races need a squad}}",

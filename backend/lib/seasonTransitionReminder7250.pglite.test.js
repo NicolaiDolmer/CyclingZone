@@ -77,7 +77,7 @@ async function setup(t, { flag = "on", plannedAt = "2026-12-26T14:30:00.000Z", t
     CREATE TABLE race_stage_schedule (race_id uuid, scheduled_at timestamptz);
     CREATE TABLE app_config (key text PRIMARY KEY, value jsonb NOT NULL, description text);
     CREATE TABLE notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, type text NOT NULL,
-      title text NOT NULL, message text NOT NULL, metadata jsonb);
+      title text NOT NULL, message text NOT NULL, metadata jsonb, created_at timestamptz NOT NULL DEFAULT now());
   `);
   await db.query("INSERT INTO seasons VALUES ($1, 6, 'active')", [SEASON]);
   await db.query("INSERT INTO races VALUES ($1, $2)", [uuid(900), SEASON]);
@@ -123,6 +123,24 @@ test("dobbeltkørsel og begge trin: én besked pr. hold pr. trin, også når spi
   const second = await runSeasonTransitionReminder({ supabase, now: DAY_2 });
   assert.deepEqual([second.step, second.delivered], ["48h", 3]);
   assert.deepEqual(await perUser(), [1, 2, 2]);
+});
+
+test("aldrig oven i en anden samlet kontraktbesked samme dag; en enkeltadvarsel tæller ikke", async (t) => {
+  const { db, count } = await setup(t);
+  const add = (n, type, params, age = "0") => db.query(
+    "INSERT INTO notifications (user_id, type, title, message, metadata, created_at) VALUES ($1,$2,'t','m',$3, now() - $4::interval)",
+    [uuid(500 + n), type, JSON.stringify({ messageParams: params }), age],
+  );
+  await add(1, "contract_expired_release", { season: 5, contractRiders: [] });
+  await add(2, "contract_expiring", { season: 6, rider: "A" });
+  await add(3, "contract_expiring", { season: 6, contractRiders: [] }, "25 hours");
+  const supabase = client(db);
+  const first = await runSeasonTransitionReminder({ supabase, now: DAY_7 });
+  assert.deepEqual([first.delivered, first.postponed, first.warning], [2, 1, null]);
+  assert.equal(await count("season_transition_reminders"), 2, "udskudt = ingen kvittering");
+  await db.exec("UPDATE notifications SET created_at = created_at - interval '25 hours'");
+  const next = await runSeasonTransitionReminder({ supabase, now: new Date("2026-12-20T09:00:00Z") });
+  assert.deepEqual([next.delivered, next.duplicate, next.postponed], [1, 2, 0]);
 });
 
 test("to instanser på samme tid giver én besked pr. hold", async (t) => {
@@ -219,7 +237,7 @@ test("prøvekørslen viser tal og tekst, også med slukket kontakt, og skriver i
   assert.deepEqual([stale.date.reason, stale.recipients, stale.messages.length], ["date_passed", 3, 0]);
   const shown = await previewSeasonTransitionReminder({ supabase, now: DAY_7, plannedAtOverride: "2026-12-26T14:30:00Z" });
   assert.deepEqual([shown.enabled, shown.recipients, shown.expiringRiders, shown.messages.length], [false, 3, 3, 3]);
-  assert.match(shown.messages[0].da.message, /lørdag (den )?26\. december/);
+  assert.match(shown.messages[0].da.message, /lørdag 26\. december/);
   assert.equal(await count("notifications"), 0);
 });
 

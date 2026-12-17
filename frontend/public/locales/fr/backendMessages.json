@@ -880,7 +880,8 @@
       "more": "{count} autres",
       "contract_expiring": {
         "title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
-        "body": "Les contrats de {names} se terminent bientôt."
+        "body": "Les contrats de {names} se terminent bientôt.",
+        "bodyDated": "Les contrats de {names} se terminent le {changeDate}."
       },
       "selection_warning": {
         "title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",

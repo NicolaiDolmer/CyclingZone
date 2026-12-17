@@ -54,11 +54,6 @@ export function formatCurrency(amount, currency = currencyForLocale(), options =
   }
 }
 
-/**
- * @param {any} date
- * @param {Intl.DateTimeFormatOptions["dateStyle"] | null} [style] null = kun options, uden dateStyle
- * @param {object} [options]
- */
 export function formatDate(date, style = "medium", options = {}) {
   if (!date) return "";
   const d = toLocalDate(date);

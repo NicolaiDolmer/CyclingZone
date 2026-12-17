@@ -12,6 +12,7 @@
 import { advanceSeasonCutover } from "../lib/seasonTransition.js";
 import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
+import { calendarSeedForSeason, s7CalendarRulesApply } from "../lib/calendarTierCaps.js";
 import { loadDoctorReportForSelection } from "../lib/doctorReport.js";
 import express from "express";
 import { loadDevelopmentReceiptHistory } from "../lib/riderDevelopmentReceipt.js";
@@ -13250,11 +13251,11 @@ router.post("/admin/seasons/:id/generate-entries", requireAdmin, adminWriteLimit
 // PRÆCIS samme plan (samme materializer, from, seed, vindue). from = dagen FØR første
 // løbsdag (buildScheduleRows lægger etape 1 på from+1), så første løbsdag = firstRaceDay
 // (default sæsonens start_date, middag UTC = DST/TZ-robust). baseSeed = sæson-nummer
-// (deterministisk, varierer pr. sæson så S2 ikke bliver identisk med S1). realDays =
+// til og med S6; fra S7 samme faste frø som buildSeasonCalendar.js (calendarSeedForSeason, #9431). realDays =
 // løbsdags-vindue (default 28 = som sæson 1). Alle tre kan overrides via query.
 function resolveCalendarAnchor(season, query = {}) {
   const seedQ = Number.parseInt(query.seed, 10);
-  const baseSeed = Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : (Number(season.number) || 1);
+  const baseSeed = Number.isFinite(seedQ) && seedQ >= 0 ? seedQ : calendarSeedForSeason(season.number);
   if (Number(season.number) >= SUNDAY_TRANSITION_FROM_SEASON) {
     const { from, firstRaceDay, raceDays } = resolveFixedCalendarAnchor({
       seasonNumber: season.number, seasonStartDate: season.start_date,
@@ -13317,8 +13318,9 @@ router.get("/admin/seasons/:id/generate-calendar/preview", requireAdmin, async (
     // squad = senior). Samme filter som materializeTierCalendars, så preview og
     // apply ser præcis samme katalog.
     const { data: catalog, error: catErr } = await selectSeniorRacePool(
-      (columns) => supabase.from("race_pool").select(columns),
-      { columns: "id, external_id, terrain_archetype, name, race_class, race_type, stages" },
+      (columns) => supabase.from("race_pool").select(columns).is("retired_at", null),
+      // #9431: date_text og identiteten skal med, ellers vælger terræntrinnet andre løb end "Generér".
+      { columns: "id, external_id, terrain_archetype, name, race_class, race_type, stages, date_text, race_identity_type, signature, authored_route" },
     );
     if (catErr) return res.status(500).json({ error: catErr.message });
 
@@ -13385,6 +13387,10 @@ router.post("/admin/seasons/:id/generate-calendar", requireAdmin, adminWriteLimi
     if (!season) return res.status(404).json({ error: "Season not found" });
 
     const { from, realDays, baseSeed, firstRaceDay } = resolveCalendarAnchor(season, req.query);
+    // #9431: et andet frø er kun til måling. Fra S7 skrives der kun med det faste.
+    if (!dryRun && s7CalendarRulesApply(Number(season.number)) && baseSeed !== calendarSeedForSeason(season.number)) {
+      return res.status(400).json({ error: "A custom seed is only allowed for a dry run" });
+    }
     const summary = await materializeTierCalendars({
       supabase, seasonId: season.id, seasonStartDate: season.start_date, from, realDays, baseSeed, dryRun,
       // #4845/#5267: sæsonens fælles løbsdags-mål. Uden det skriver ejer-knappen den

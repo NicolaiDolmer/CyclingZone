@@ -10,6 +10,7 @@ import {
 } from "./seasonTransitionReminder7250.js";
 import { SEASON_TRANSITION_REMINDER_WALL_CLOCK } from "./cronMonitorRegistry.js";
 import { bundledLanguages, translate } from "./i18nServer.js";
+import { buildContractExpiringNotification } from "./notificationService.js";
 import { buildDeadlinePayload } from "./pushService.js";
 
 const CHANGE = new Date("2026-12-26T14:30:00Z"); // 15:30 dansk tid
@@ -94,19 +95,19 @@ test("alle trupper tæller; solgte, forlængede og pensionerede blandes aldrig i
 
 test("teksten passer til antal, navne og dato på alle sprog", () => {
   const many = Array.from({ length: 12 }, (_, i) => rider(`N${i + 1}`));
-  const en = (args) => buildSeasonTransitionReminder({ step: "7d", plannedAt: CHANGE, retiring: [], ...args });
+  const en = (args) => buildSeasonTransitionReminder({ step: "7d", seasonNumber: 6, plannedAt: CHANGE, retiring: [], ...args });
   assert.equal(en({ expiring: [rider("A")] }).message,
-    "1 contract expires at the season change on Saturday, December 26: Rider A. If you do nothing, the rider leaves your team. Before then, you can extend on the Contracts tab on My Team.");
+    "1 contract expires at the season change on Saturday 26 December: Rider A. If you do nothing, the rider leaves your team. Before then, you can extend on the Contracts tab on My Team.");
   assert.match(en({ expiring: many }).message, /^12 contracts expire .*Rider N5 and 7 more\. If you do nothing, the riders leave/);
   assert.equal(en({ expiring: [], retiring: [rider("B")] }).message,
-    "1 rider retires at the season change on Saturday, December 26: Rider B. This cannot be prevented.");
-  assert.notEqual(en({ expiring: many }).title, buildSeasonTransitionReminder({ step: "48h", plannedAt: CHANGE, expiring: many, retiring: [] }).title);
+    "1 rider retires at the season change on Saturday 26 December: Rider B. This cannot be prevented.");
+  assert.notEqual(en({ expiring: many }).title, buildSeasonTransitionReminder({ step: "48h", seasonNumber: 6, plannedAt: CHANGE, expiring: many, retiring: [] }).title);
 
   assert.equal(bundledLanguages().length, 5);
   for (const language of bundledLanguages()) {
     for (const [expiring, retiring] of [[many, []], [[rider("A")], []], [[], [rider("B")]], [many, [rider("B"), rider("C")]]]) {
       for (const s of ["7d", "48h"]) {
-        const { metadata } = buildSeasonTransitionReminder({ step: s, plannedAt: CHANGE, expiring, retiring });
+        const { metadata } = buildSeasonTransitionReminder({ step: s, seasonNumber: 6, plannedAt: CHANGE, expiring, retiring });
         const title = translate(metadata.titleCode, {}, { language });
         const text = translate(metadata.messageCode, metadata.messageParams, { language });
         assert.match(text, /26/, language);
@@ -119,14 +120,37 @@ test("teksten passer til antal, navne og dato på alle sprog", () => {
 
 test("datoen i teksten er den danske kalenderdag", () => {
   const justAfterMidnight = new Date("2026-12-26T23:30:00Z"); // 27/12 kl. 00:30 dansk tid
-  const { metadata } = buildSeasonTransitionReminder({ step: "48h", plannedAt: justAfterMidnight, expiring: [rider("A")], retiring: [] });
+  const { metadata } = buildSeasonTransitionReminder({ step: "48h", seasonNumber: 6, plannedAt: justAfterMidnight, expiring: [rider("A")], retiring: [] });
   assert.equal(metadata.messageParams.changeDate, "2026-12-27");
 });
 
 test("push tæller alle berørte kontrakter, ikke kun dem der er nævnt i beskeden", () => {
   const payload = buildSeasonTransitionReminder({
-    step: "7d", plannedAt: CHANGE, retiring: [], expiring: Array.from({ length: 12 }, (_, i) => rider(`N${i}`)),
+    step: "7d", seasonNumber: 6, plannedAt: CHANGE, retiring: [], expiring: Array.from({ length: 12 }, (_, i) => rider(`N${i}`)),
   });
   const push = buildDeadlinePayload({ type: payload.type, notifications: [payload], language: "en" });
   assert.match(push.title, /12/);
+});
+
+const reminder = (...ids) => buildSeasonTransitionReminder({ step: "7d", seasonNumber: 6, plannedAt: CHANGE, retiring: [], expiring: ids.map((id) => rider(id)) });
+const single = (riderName, seasonNumber = 6) => buildContractExpiringNotification({ riderName, riderId: riderName, seasonNumber });
+const push = (notifications, language = "en") => buildDeadlinePayload({ type: "contract_expiring", notifications, language }).body;
+
+test("push viser skiftets dato på alle fem sprog", () => {
+  assert.deepEqual(Object.fromEntries(bundledLanguages().map((language) => [language, push([reminder("A", "B")], language)])), {
+    en: "Contracts for Rider A and Rider B end on Saturday 26 December.",
+    da: "Kontrakterne for Rider A og Rider B udløber lørdag 26. december.",
+    es: "Los contratos de Rider A y Rider B vencen el sábado 26 de diciembre.",
+    fr: "Les contrats de Rider A et Rider B se terminent le samedi 26 décembre.",
+    nl: "De contracten van Rider A en Rider B lopen af op zaterdag 26 december.",
+  });
+});
+
+test("push samler påmindelsen med dagens enkeltadvarsler uden at sige noget forkert", () => {
+  assert.equal(push([single("X"), single("Y")]), "Contracts for X and Y end soon.", "uden påmindelse: uændret");
+  assert.equal(push([reminder("A", "B"), single("X")]), "Contracts for Rider A, Rider B, and X end on Saturday 26 December.");
+  // Påmindelsen er den fulde liste: X blev forlænget, før den blev sendt.
+  assert.equal(push([single("X"), single("Rider A"), reminder("A", "B")]), "Contracts for Rider A and Rider B end on Saturday 26 December.");
+  // En anden sæson udløber ikke samme dag og får aldrig datoen.
+  assert.equal(push([reminder("A", "B"), single("X", 7), single("Y", 7)]), "Contracts for Rider A, Rider B, X, and 1 more end soon.");
 });

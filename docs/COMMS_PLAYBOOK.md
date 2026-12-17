@@ -122,6 +122,7 @@ Før-skifte-påmindelsen (#7250, slukket bag `season_transition_reminder_enabled
 automatisk 7 dage og 48 timer før `season_transition_planned_at`, kl. 10-19 dansk tid, højst én pr. hold pr.
 trin. Den nævner antal, op til fem navne og datoen, ikke klokkeslættet. Hold på pause får den ikke. Mangler
 datoen, er den passeret eller passer den ikke til sæsonens sidste etape, sendes intet, og driften advares.
+Push viser også datoen. Har holdet samme dag fået en anden samlet kontraktbesked, venter påmindelsen til næste dag.
 Ingen nye e-mail-, push- eller dashboard-kanaler indgår i denne ændring.
 
 Typen `admin_notice` er den generiske ejer-til-alle-kanal (`backend/lib/notificationTypes.js`). Den er

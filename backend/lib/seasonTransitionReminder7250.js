@@ -18,6 +18,10 @@
 // DEDUP bor i databasen (deliver_season_transition_reminder): kvittering og besked
 // skrives i samme transaktion, så genstart, deploy-overlap og en slettet
 // indbakkebesked hverken giver en ekstra eller en tabt påmindelse.
+//
+// TÆTHED: samme funktion sender aldrig oven i en anden samlet kontraktbesked samme
+// danske dag ("postponed"); den prøver igen næste dag i vinduet. Enkeltadvarsler
+// følger af managerens egne handlinger og rører den ikke; push samler dem.
 
 import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
@@ -180,7 +184,7 @@ function shownNames(riders) {
 }
 
 /** Nøgler og parametre. Teksten bor i backendMessages (en/da/es/fr/nl). */
-export function buildSeasonTransitionReminder({ step, plannedAt, expiring, retiring }) {
+export function buildSeasonTransitionReminder({ step, seasonNumber, plannedAt, expiring, retiring }) {
   if (!REMINDER_STEPS.includes(step)) throw new RangeError(`unknown reminder step: ${step}`);
   if (!expiring.length && !retiring.length) throw new RangeError("a reminder needs at least one rider");
   const variant = expiring.length && retiring.length ? "Both" : expiring.length ? "Expiring" : "Retiring";
@@ -192,6 +196,8 @@ export function buildSeasonTransitionReminder({ step, plannedAt, expiring, retir
       titleCode: `notif.seasonTransitionRisk.${step === "48h" ? "lastReminderTitle" : "reminderTitle"}`,
       messageCode: `notif.seasonTransitionRisk.reminder${variant}`,
       messageParams: {
+        // Sæsonen knytter beskeden til enkeltadvarsler om samme skifte, når push samler dem.
+        season: seasonNumber,
         changeDate: copenhagenDateString(plannedAt),
         expiringCount: expiring.length, expiringNames: exp.names, expiringMore: exp.more,
         retiringCount: retiring.length, retiringNames: ret.names, retiringMore: ret.more,
@@ -263,11 +269,11 @@ export async function runSeasonTransitionReminder({
   }
 
   const { recipients, parkedTeams } = await fetchRecipients({ supabase, seasonNumber: season.number });
-  const stats = { delivered: 0, duplicate: 0, ineligible: 0 };
+  const stats = { delivered: 0, duplicate: 0, ineligible: 0, postponed: 0 };
   const errors = [];
   for (const { teamId, expiring, retiring } of recipients) {
     try {
-      const payload = buildSeasonTransitionReminder({ step, plannedAt, expiring, retiring });
+      const payload = buildSeasonTransitionReminder({ step, seasonNumber: season.number, plannedAt, expiring, retiring });
       const outcome = await deliverReminder({ supabase, seasonId: season.id, teamId, step, payload });
       if (outcome === "switched_off") {
         return { ran: true, reason: "switched_off_midway", step, seasonNumber: season.number, recipients: recipients.length, parkedTeams, ...stats, errors, warning: null };
@@ -294,7 +300,7 @@ export async function previewSeasonTransitionReminder({ supabase, now = new Date
   const sum = (key) => recipients.reduce((n, row) => n + row[key].length, 0);
   // Uden en gyldig dato kan beskeden ikke skrives: vis tallene, aldrig en gættet tekst.
   const messages = date.ok ? recipients.slice(0, samples).map((row) => {
-    const { metadata } = buildSeasonTransitionReminder({ step, plannedAt: date.plannedAt, ...row });
+    const { metadata } = buildSeasonTransitionReminder({ step, seasonNumber: season.number, plannedAt: date.plannedAt, ...row });
     return Object.fromEntries(["en", "da"].map((language) => [language, {
       title: translate(metadata.titleCode, {}, { language }),
       message: translate(metadata.messageCode, metadata.messageParams, { language }),
