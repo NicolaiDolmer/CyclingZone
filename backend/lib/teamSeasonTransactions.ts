@@ -6,10 +6,12 @@ import { fetchAllRows } from "./supabasePagination.js";
 export async function loadTeamTransactions({ supabase, teamId, seasonId, columns, types }: {
   supabase: any; teamId: string; seasonId: string | null; columns: string; types?: string[];
 }): Promise<any[]> {
+  // id altid med: så kan sidedelingen genkende en postering, der kommer igen på næste side.
+  const select = /(^|,)\s*(id|\*)\s*(,|$)/.test(columns) ? columns : `id, ${columns}`;
   return fetchAllRows(() => {
-    let query = supabase.from("finance_transactions").select(columns).eq("team_id", teamId);
+    let query = supabase.from("finance_transactions").select(select).eq("team_id", teamId);
     if (seasonId) query = query.eq("season_id", seasonId);
     if (types) query = query.in("type", types);
     return query.order("created_at", { ascending: false }).order("id", { ascending: true });
-  });
+  }, undefined, { dedupeKey: "id" });
 }

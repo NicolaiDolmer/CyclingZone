@@ -130,3 +130,22 @@ test("#4010 fetchAllRowsKeyset returnerer tomt array uden kald ud over det førs
   assert.deepEqual(out, []);
   assert.deepEqual(seen, [null]);
 });
+
+test("fetchAllRows tæller ikke en række to gange, når en ny række kommer mellem to sidekald", async () => {
+  const rows = Array.from({ length: 25 }, (_, i) => ({ id: `r${i}` }));
+  let calls = 0;
+  const result = await fetchAllRows(() => ({
+    range: (from, to) => {
+      if (calls++ === 1) rows.unshift({ id: "new" });
+      return Promise.resolve({ data: rows.slice(from, to + 1), error: null });
+    },
+  }), 10, { dedupeKey: "id" });
+  assert.equal(new Set(result.map((r) => r.id)).size, result.length);
+});
+
+test("fetchAllRows rører ikke rækker uden nøgle, og uden dedupeKey beholdes gentagne id'er", async () => {
+  const rows = Array.from({ length: 5 }, () => ({ amount: 1 }));
+  assert.equal((await fetchAllRows(() => queryFor(rows), 2, { dedupeKey: "id" })).length, 5);
+  const view = Array.from({ length: 5 }, () => ({ id: "same" }));
+  assert.equal((await fetchAllRows(() => queryFor(view), 2)).length, 5);
+});

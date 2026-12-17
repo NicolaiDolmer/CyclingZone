@@ -784,7 +784,9 @@
     "squadFineDeducted": "Fine: {fineAmount} CZ$ · Deduction: {penaltyPoints} points",
     "debtCapReached": "Debt cap of {ceiling} CZ$ reached for this division",
     "loanMarketPaused": "The market is paused, so you can't take a loan right now.",
-    "loanTeamFrozen": "Your team is frozen because its debt is over the division ceiling. Pay off debt before you take a new loan.",
+    "loanTeamFrozen": "Your team is frozen, so you can't take a new loan right now.",
+    "loanTeamFrozenDebt": "Your team is frozen because its debt is over the division ceiling. The freeze lifts at the next season change if your debt is under the ceiling by then.",
+    "loanTeamFrozenEmergency": "Your team is frozen because it needed an emergency loan two seasons in a row. The freeze lifts at a season change where your team pays its wages without an emergency loan.",
     "loanGateRaceDaysOnly": "New teams must run {minRaceDays} race day(s) before taking a loan. You've run {raceDaysRun} so far.",
     "loanGateAccountAgeOnly": "New teams must be {minAccountAgeDays} day(s) old before taking a loan. Your team is currently {accountAgeDays} day(s) old.",
     "loanGateEither": "New teams must run {minRaceDays} race day(s) or be {minAccountAgeDays} day(s) old before taking a loan. You've run {raceDaysRun} so far, and your team is {accountAgeDays} day(s) old."

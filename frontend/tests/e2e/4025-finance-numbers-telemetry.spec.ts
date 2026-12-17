@@ -35,13 +35,13 @@ test("finance shows the booked wages and the real max loan, and counts one visit
   const events = await captureEvents(page);
   await login(page);
   await page.goto("/finance");
-  await expect(page.getByText("Max lån lige nu: 873.786 CZ$")).toBeVisible();
+  await expect(page.getByText("Største lån lige nu: 873.786 CZ$")).toBeVisible();
   await expect(page.getByText(/Plads under loftet/)).toHaveCount(0);
   await expect(page.getByText(/Underskrevne kontrakter/)).toHaveCount(0);
   await expect(page.getByText(/[-−]160\.000/).first()).toBeAttached();
 
   await page.getByRole("tab", { name: "Lån", exact: true }).click();
-  await expect(page.getByText(/Max lån lige nu: 873\.786 CZ\$/)).toBeVisible();
+  await expect(page.getByText(/Største lån lige nu: 873\.786 CZ\$/)).toBeVisible();
   await page.getByRole("tab", { name: "Overblik", exact: true }).click();
   await page.getByRole("combobox").first().selectOption("3");
 
@@ -120,7 +120,7 @@ test("a closed market gives the reason instead of a loan amount", async ({ page 
   await page.goto("/finance");
   const reason = page.getByText("Markedet er sat på pause, så du kan ikke tage et lån lige nu.");
   await expect(reason).toBeVisible();
-  await expect(page.getByText(/Max lån lige nu/)).toHaveCount(0);
+  await expect(page.getByText(/Største lån lige nu/)).toHaveCount(0);
   await page.getByRole("tab", { name: "Lån", exact: true }).click();
   await expect(reason).toBeVisible();
 });
