@@ -167,7 +167,7 @@ function emergencyDebtCeiling(configs, config) {
 // evaluateLoanGate-afvisnings-resultat. Tre koder — én pr. hvilke betingelser
 // der reelt er aktive — så hver i18n-skabelon kan være fuldt udfyldt uden at
 // skulle håndtere null-params.
-function buildLoanGateError(gate) {
+export function buildLoanGateError(gate) {
   const err = new Error(
     gate.reason === "raceDaysOnly"
       ? `New teams must run ${gate.minRaceDays} race day(s) before taking a loan (run so far: ${gate.raceDaysRun})`
@@ -188,6 +188,22 @@ function buildLoanGateError(gate) {
   return err;
 }
 
+// #4025 · Holdets ung-konto-lånespærre lige nu. Delt af createLoan og GET /finance/loans.
+// 0/0-tærskler (default) skipper helt uden DB-opslag på team/race-dage.
+export async function evaluateTeamLoanGate(teamId, client) {
+  const gateConfig = await readNewAccountGateConfig(client);
+  if (!(gateConfig.loanMinRaceDays > 0 || gateConfig.loanMinAccountAgeDays > 0)) return { allowed: true };
+  const { data: team, error: teamError } = await client.from("teams").select("created_at").eq("id", teamId).single();
+  if (teamError) throw teamError;
+  const raceDaysRun = await getTeamRaceDaysRun(client, teamId);
+  return evaluateLoanGate({
+    minRaceDays: gateConfig.loanMinRaceDays,
+    minAccountAgeDays: gateConfig.loanMinAccountAgeDays,
+    raceDaysRun,
+    teamCreatedAt: team?.created_at,
+  });
+}
+
 // ── Opret lån (manager-initieret: short eller long) ───────────────────────────
 
 export async function createLoan(teamId, loanType, principalAmount, supabaseClient = null, auditCtx = null) {
@@ -196,21 +212,9 @@ export async function createLoan(teamId, loanType, principalAmount, supabaseClie
   // #3134 · ung-konto-lånespærre — tjekkes FØR config/RPC/insert, server-side,
   // ikke kun i UI. Kun manager-initierede lån gates; createEmergencyLoan
   // (automatisk nødlån ved manglende løndækning) er UDENFOR scope — en ny
-  // konto skal stadig kunne betale sine ryttere. 0/0-tærskler (default) skipper
-  // helt uden DB-opslag på team/race-dage.
-  const gateConfig = await readNewAccountGateConfig(client);
-  if (gateConfig.loanMinRaceDays > 0 || gateConfig.loanMinAccountAgeDays > 0) {
-    const { data: team, error: teamError } = await client.from("teams").select("created_at").eq("id", teamId).single();
-    if (teamError) throw teamError;
-    const raceDaysRun = await getTeamRaceDaysRun(client, teamId);
-    const gate = evaluateLoanGate({
-      minRaceDays: gateConfig.loanMinRaceDays,
-      minAccountAgeDays: gateConfig.loanMinAccountAgeDays,
-      raceDaysRun,
-      teamCreatedAt: team?.created_at,
-    });
-    if (!gate.allowed) throw buildLoanGateError(gate);
-  }
+  // konto skal stadig kunne betale sine ryttere.
+  const gate = await evaluateTeamLoanGate(teamId, client);
+  if (!gate.allowed) throw buildLoanGateError(gate);
 
   const configs = await getLoanConfig(teamId, client);
   const config = configs.find(c => c.loan_type === loanType);

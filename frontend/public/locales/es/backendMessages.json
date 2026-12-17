@@ -783,6 +783,8 @@
     "boardSalaryCap": "Tope salarial fijado por la directiva ({cap} CZ$). No puedes aumentar el salario total del equipo. Vende primero a un ciclista.",
     "squadFineDeducted": "Multa: {fineAmount} CZ$ · Deducción: {penaltyPoints} puntos",
     "debtCapReached": "Tope de deuda de {ceiling} CZ$ alcanzado para esta división",
+    "loanMarketPaused": "El mercado está en pausa, así que ahora no puedes pedir un préstamo.",
+    "loanTeamFrozen": "Tu equipo está congelado porque su deuda supera el techo de la división. Paga parte de la deuda antes de pedir un nuevo préstamo.",
     "loanGateRaceDaysOnly": "Los equipos nuevos deben correr {minRaceDays} día(s) de carrera antes de contratar un préstamo. Hasta ahora has corrido {raceDaysRun}.",
     "loanGateAccountAgeOnly": "Los equipos nuevos deben tener {minAccountAgeDays} día(s) de antigüedad antes de contratar un préstamo. Tu equipo tiene ahora {accountAgeDays} día(s).",
     "loanGateEither": "Los equipos nuevos deben correr {minRaceDays} día(s) de carrera o tener {minAccountAgeDays} día(s) de antigüedad antes de contratar un préstamo. Hasta ahora has corrido {raceDaysRun}, y tu equipo tiene {accountAgeDays} día(s)."

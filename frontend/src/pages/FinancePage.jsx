@@ -579,6 +579,9 @@ export default function FinancePage() {
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
   const maxLoan = maxLoanNow(configs);
+  // #4025: markedet lukket, holdet fastfrosset eller for nyt. Årsagen i stedet for et beløb.
+  const loanBlock = /** @type {any} */ (loanData)?.loan_block;
+  const loanBlockText = loanBlock ? renderBackendMessage(loanBlock, /** @type {any} */ (tBackend)) : null;
   const loanFeeNum = selectedConfig ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
   // #2815: risk-summary for det INDTASTEDE beløb — driver LoanConfirmModal
   // (isHighDebt). #6935: rente-prognosen er fjernet (kunne vise forkerte tal).
@@ -663,7 +666,7 @@ export default function FinancePage() {
               )}
               {maxLoan != null && (
                 <p className="text-cz-3 text-xs mt-2 leading-snug">
-                  {t("loans.take.maxBorrowable", { value: formatNumber(maxLoan) })}
+                  {loanBlockText || t("loans.take.maxBorrowable", { value: formatNumber(maxLoan) })}
                 </p>
               )}
               {/* #2304: total livstids-akkumuleret rente på tværs af aktive lån —
@@ -924,7 +927,7 @@ export default function FinancePage() {
                     </div>
                   ) : (
                     <p className="text-cz-danger text-xs -mt-2 mb-4 leading-snug">
-                      {t("loans.take.maxZero", { ceiling: formatNumber(selectedConfig.debt_ceiling || 0) })}
+                      {loanBlockText || t("loans.take.maxZero", { ceiling: formatNumber(selectedConfig.debt_ceiling || 0) })}
                     </p>
                   )
                 )}
@@ -949,7 +952,7 @@ export default function FinancePage() {
                         </p>
                       </div>
                     </div>
-                    {exceedsMax && (
+                    {exceedsMax && !loanBlockText && (
                       <p className="text-cz-danger text-xs mt-2 text-center leading-snug">
                         {t("loans.take.exceedsMax", { value: formatNumber(maxPrincipal) })}
                       </p>

@@ -107,3 +107,20 @@ test("an unknown sponsor gives dashes, never a number or a risk (#8966)", async 
   await expect(card.locator(".rounded-full.border").filter({ hasText: /Sund|Stram|Risiko/ })).toHaveCount(0);
   await expect(card.getByText(/Fallback/)).toHaveCount(0);
 });
+
+test("a closed market gives the reason instead of a loan amount", async ({ page }) => {
+  await page.route("**/api/finance/loans", (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(req) });
+    const body = structuredClone(apiResponse("/api/finance/loans")) as { configs: Record<string, unknown>[] };
+    for (const config of body.configs) Object.assign(config, { max_principal: 0, max_fee: 0, max_total_debt: null });
+    return json(route, { ...body, loan_block: { code: "error.loanMarketPaused", params: {} } });
+  });
+  await login(page);
+  await page.goto("/finance");
+  const reason = page.getByText("Markedet er sat på pause, så du kan ikke tage et lån lige nu.");
+  await expect(reason).toBeVisible();
+  await expect(page.getByText(/Max lån lige nu/)).toHaveCount(0);
+  await page.getByRole("tab", { name: "Lån", exact: true }).click();
+  await expect(reason).toBeVisible();
+});

@@ -783,6 +783,8 @@
     "boardSalaryCap": "Plafond salarial fixé par la direction ({cap} CZ$). Tu ne peux pas augmenter le salaire total de l'équipe. Vends d'abord un coureur.",
     "squadFineDeducted": "Amende : {fineAmount} CZ$ · Déduction : {penaltyPoints} points",
     "debtCapReached": "Plafond de dette de {ceiling} CZ$ atteint pour cette division",
+    "loanMarketPaused": "Le marché est en pause, tu ne peux donc pas prendre de prêt pour l'instant.",
+    "loanTeamFrozen": "Ton équipe est gelée car sa dette dépasse le plafond de la division. Rembourse une partie de ta dette avant de prendre un nouveau prêt.",
     "loanGateRaceDaysOnly": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici.",
     "loanGateAccountAgeOnly": "Les nouvelles équipes doivent avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Ton équipe a actuellement {accountAgeDays} jour(s).",
     "loanGateEither": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course ou avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici, et ton équipe a {accountAgeDays} jour(s)."
