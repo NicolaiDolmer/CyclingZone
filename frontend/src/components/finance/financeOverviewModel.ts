@@ -111,7 +111,9 @@ export type LedgerLineId = "sponsor" | "prize" | "riderSalary" | "staffSalary" |
 export interface LedgerLine {
   id: LedgerLineId;
   label: string;
-  amount: number;
+  /** null = intet tal at vise; saa staar `valueText` i stedet (aldrig 0 eller et gaet). */
+  amount: number | null;
+  valueText?: string;
   details: DetailRow[];
   /** Kort tekst ved siden af navnet (fx "Ikke valgt endnu"), en i18n-noegle. */
   badge?: string;
@@ -205,17 +207,25 @@ function riderRows(raceKey: string, breakdown: PrizeBreakdown | null | undefined
   return rows.sort((a, b) => b.sortAmount - a.sortAmount).map(({ sortAmount: _drop, ...row }) => row);
 }
 
-/** Praemierne pr. loeb (stoerst foerst), med rytterne under hvert loeb. */
-export function prizeDetails(rows: PrizeRow[] | null | undefined): DetailRow[] {
+/**
+ * Loebspraemierne pr. loeb (stoerst foerst), med rytterne under hvert loeb.
+ * Kun posteringer med et loeb: bonusser uden loeb (fx bestyrelsens) hoerer ikke
+ * til praemielinjen. Er `lineTotal` givet, og loebene ikke giver hele linjen,
+ * faar resten (divisionsbonussen ved saesonslut, #4025) sin egen raekke.
+ */
+export function prizeDetails(rows: PrizeRow[] | null | undefined, lineTotal?: number | null): DetailRow[] {
   const byRace = new Map<string, { name: string | null; amount: number; breakdowns: PrizeBreakdown[] }>();
   for (const row of Array.isArray(rows) ? rows : []) {
-    const key = row.race_id ?? `tx-${row.id}`;
+    if (!row.race_id) continue;
+    const key = row.race_id;
     const entry = byRace.get(key) ?? { name: row.race_name ?? row.description ?? null, amount: 0, breakdowns: [] };
     entry.amount += num(row.amount);
     if (row.prize_breakdown) entry.breakdowns.push(row.prize_breakdown);
     byRace.set(key, entry);
   }
-  return [...byRace.entries()]
+  const raceSum = [...byRace.values()].reduce((sum, race) => sum + race.amount, 0);
+  const rest = isNum(lineTotal) ? lineTotal - raceSum : 0;
+  const races = [...byRace.entries()]
     .sort((a, b) => b[1].amount - a[1].amount)
     .flatMap(([key, race]) => [
       {
@@ -227,6 +237,9 @@ export function prizeDetails(rows: PrizeRow[] | null | undefined): DetailRow[] {
       },
       ...race.breakdowns.flatMap((b, i) => riderRows(`${key}-${i}`, b)),
     ]);
+  return rest !== 0
+    ? [...races, { key: "divisionBonus", label: "finance:report.reasonCode.season_end_division_bonus", amount: rest, level: "race" as const }]
+    : races;
 }
 
 export interface SeasonSwitch {
@@ -262,16 +275,12 @@ export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, 
 
   const lines: LedgerLine[] = [
     { id: "sponsor", label: "finance:ledger.sponsor.label", amount: sponsorStart + inSeason, details: sponsorDetails },
-    { id: "prize", label: "finance:ledger.prize.label", amount: num(s2.prize), details: prizeDetails(prizeRows) },
-    {
-      // #4025: den bogfoerte rytterloen (salary_booked), aldrig kontrakternes
-      // loen (s2.salary). Er intet bogfoert, staar 0 med maerket, der siger det.
-      id: "riderSalary",
-      label: "finance:ledger.riderSalary",
-      amount: num(s2.salary_booked),
-      details: [],
-      ...(s2.salary_is_booked === false ? { badge: "dashboard:forecast.chip.noWagesBooked" } : {}),
-    },
+    { id: "prize", label: "finance:ledger.prize.label", amount: num(s2.prize), details: prizeDetails(prizeRows, num(s2.prize)) },
+    // #4025: den bogfoerte rytterloen (salary_booked), aldrig kontrakternes
+    // loen (s2.salary). null = intet bogfoert: ingen tal, men teksten, der siger det.
+    isNum(s2.salary_booked)
+      ? { id: "riderSalary", label: "finance:ledger.riderSalary", amount: s2.salary_booked as number, details: [] }
+      : { id: "riderSalary", label: "finance:ledger.riderSalary", amount: null, valueText: "dashboard:forecast.chip.noWagesBooked", details: [] },
     { id: "staffSalary", label: "finance:ledger.staffSalary", amount: num(s2.staff_salary), details: [] },
   ];
   const running = runningLine([
@@ -337,11 +346,17 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
     const boardAmount = Number.isFinite(boardMod) ? Math.round(grossBase * boardMod) - grossBase : 0;
     const boardPct = Number.isFinite(boardMod) ? Math.round((boardMod - 1) * 100) : 0;
     const pullout = num(forecast.projected_sponsor_base) - grossBase - boardAmount;
+    // Ingen aftale valgt: regnet med den aftale, man faar, hvis man ikke vaelger
+    // (som den gamle prognose), aldrig "Kontraktens garanti".
+    const notChosen = inputs.sponsor_source === "default";
     sponsorDetails.push({
       key: "guarantee",
       label: "dashboard:forecast.row.sponsor",
       amount: grossBase,
-      note: { key: "dashboard:forecast.sponsorDetail.contractShort", params: { sponsor: breakdown?.sponsor_name ?? "" } },
+      note: {
+        key: notChosen ? "dashboard:forecast.sponsorDetail.defaultDeal" : "dashboard:forecast.sponsorDetail.contractShort",
+        params: { sponsor: breakdown?.sponsor_name ?? "" },
+      },
     });
     if (boardAmount !== 0) {
       sponsorDetails.push({
@@ -353,8 +368,11 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
       });
     }
     if (pullout !== 0) sponsorDetails.push({ key: "pullout", label: "dashboard:forecast.row.sponsorPullout", amount: pullout });
+    // #7928 Q13: etapepengene ved alle etaper, ikke talt med. Uden valgt sponsor intet tal.
     const stagePool = num(inputs.sponsor_stage_pool);
-    if (stagePool > 0 && inputs.sponsor_source !== "default") {
+    if (notChosen) {
+      sponsorDetails.push({ key: "stages", label: "dashboard:forecast.row.sponsorStages", note: { key: "dashboard:forecast.sponsorDetail.stagesChoose" } });
+    } else if (stagePool > 0) {
       sponsorDetails.push({
         key: "stages",
         label: "dashboard:forecast.row.sponsorStages",
@@ -368,6 +386,9 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
       sponsorDetails.push({ key: "variable", label: "dashboard:forecast.row.sponsorVariable", amount: num(forecast.projected_sponsor_variable) });
     }
   }
+
+  // Som foer: de loebende bonusser er ikke med i naeste saeson, og det staar der.
+  sponsorDetails.push({ key: "inSeason", label: "dashboard:forecast.row.sponsorInSeasonBonus", note: { key: "dashboard:forecast.sponsorDetail.inSeasonBonus" } });
 
   const prizeNote = inputs.prize_basis === "realized_season_floor"
     ? "dashboard:forecast.prizeDetail.realizedFloor"

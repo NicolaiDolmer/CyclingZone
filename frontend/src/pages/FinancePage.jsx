@@ -339,7 +339,10 @@ export default function FinancePage() {
     // i stedet for den tidligere ubegrænsede klient-side prize-query.
     // #9447 (okon2, A1): saldoen over sæsonen læses af posteringernes after_balance.
     // Fejler hentningen, står siden uden kurve og uden "Seneste døgn" (intet gættet tal).
-    if (active) {
+    // Posteringerne og finance-report hentes samtidig (kontrol 17/12): ingen af
+    // dem venter paa den anden.
+    const loadSeasonTxs = async () => {
+      if (!active) return;
       try {
         const rows = await fetchAllRows(() => supabase.from("finance_transactions")
           .select("id, created_at, amount, after_balance, type, reason_code, race_id, description, metadata")
@@ -352,14 +355,16 @@ export default function FinancePage() {
         console.error("FinancePage season postings failed", e);
         setSeasonTxs({ rows: [], at: 0 });
       }
-    }
+    };
 
     const prizeSeason = active || allSeasons[0] || null;
-    if (prizeSeason) {
-      const reportRes = await apiFetch(
-        `${API}/api/teams/${teamData.id}/finance-report?seasonId=${prizeSeason.id}`,
-        { headers: authHeaders },
-      );
+    const [, reportRes] = await Promise.all([
+      loadSeasonTxs(),
+      prizeSeason
+        ? apiFetch(`${API}/api/teams/${teamData.id}/finance-report?seasonId=${prizeSeason.id}`, { headers: authHeaders })
+        : Promise.resolve(null),
+    ]);
+    if (prizeSeason && reportRes) {
       // #5242: !reportRes.ok daekker allerede networkError (apiFetch saetter
       // ok:false ogsaa ved transportfejl), saa dette konvergerer uaendret med
       // den tidligere kastede fejl der ramte den ydre catch.

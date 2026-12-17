@@ -407,7 +407,7 @@
       "sponsorInSeasonBonus": "Patrocinio (primas durante la temporada)",
       "prize": "Premios en metálico",
       "salary": "Salario",
-      "upkeep": "Mantenimiento de la división",
+      "upkeep": "Gastos fijos de la división",
       "travelStaff": "Viajes y personal",
       "staffFacilities": "Personal técnico e instalaciones",
       "facilityUpkeep": "Mantenimiento de instalaciones",
@@ -426,7 +426,7 @@
       "intro": "Temporada de presentación: el patrocinio variable empieza en la temporada 2",
       "fallback": "Alternativa: faltan las clasificaciones de la temporada anterior",
       "s2Combined": "Esta temporada muestra el importe completo abonado en un solo pago, con la base y la prima de rendimiento juntas. La próxima temporada separa las dos abajo.",
-      "inSeasonBonus": "Primas por día de carrera, resultado, objetivo y firma realmente ganadas esta temporada. No se prevén para la próxima temporada, porque dependen de resultados que aún no se han corrido.",
+      "inSeasonBonus": "Primas por día de carrera, resultado, objetivo y firma que de verdad has ganado esta temporada. No las cuento para la próxima temporada, porque dependen de carreras que aún no se han corrido.",
       "notChosen": "Aún sin elegir",
       "defaultDeal": "Calculado con {sponsor}, el acuerdo que recibes si no eliges.",
       "chooseLink": "Elegir patrocinador",
@@ -473,9 +473,9 @@
         "risk": "Riesgo"
       },
       "estimateMark": "~",
-      "estimateTooltip": "Estimación, supone que todo sigue igual",
+      "estimateTooltip": "Estimación, si nada cambia",
       "total": "Total",
-      "estimateNote": "~ = estimación basada en un supuesto de statu quo (misma plantilla, mismo patrocinio y un 25 % de reducción de préstamos por temporada). Los intereses se suman a tu deuda pendiente, no se descuentan del neto."
+      "estimateNote": "~ = estimación si nada cambia: la misma plantilla, el mismo patrocinador y una cuarta parte de tus préstamos devuelta cada temporada. Los intereses se suman a lo que debes, no se restan del total."
     },
     "missing": {
       "includedAbove": "Incluido arriba",

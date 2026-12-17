@@ -407,7 +407,7 @@
       "sponsorInSeasonBonus": "Sponsor (in-season bonuses)",
       "prize": "Prize money",
       "salary": "Salary",
-      "upkeep": "Division upkeep",
+      "upkeep": "Division running costs",
       "travelStaff": "Travel & staff",
       "staffFacilities": "Staff and facilities",
       "facilityUpkeep": "Facility upkeep",
@@ -426,7 +426,7 @@
       "intro": "Intro season: variable sponsor starts from season 2",
       "fallback": "Fallback: missing standings for the previous season",
       "s2Combined": "This season shows the full amount credited in one payment, base and performance bonus combined. Next season splits the two below.",
-      "inSeasonBonus": "Race-day, result, objective, and signing bonuses actually earned this season. Not forecasted for next season, since it depends on results not yet run.",
+      "inSeasonBonus": "Race-day, result, goal and signing bonuses you have actually earned this season. I do not count them for next season, because they depend on races that have not been ridden yet.",
       "notChosen": "Not chosen yet",
       "defaultDeal": "Counted with {sponsor}, the deal you get if you don't choose.",
       "chooseLink": "Choose sponsor",
@@ -473,9 +473,9 @@
         "risk": "Risk"
       },
       "estimateMark": "~",
-      "estimateTooltip": "Estimate, assumes status quo",
+      "estimateTooltip": "Estimate, if nothing changes",
       "total": "Total",
-      "estimateNote": "~ = estimate based on a status-quo assumption (same roster, sponsor, and 25% loan-decay per season). Interest is added to your outstanding debt, not deducted from net."
+      "estimateNote": "~ = estimate if nothing changes: same squad, same sponsor, and a quarter of your loans paid back each season. Interest is added to what you owe, it is not taken from the total."
     },
     "missing": {
       "includedAbove": "Included above",

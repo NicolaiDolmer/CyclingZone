@@ -200,7 +200,7 @@
   "tour": {
     "balance": {
       "title": "Je saldo en cashflow",
-      "body": "Het saldo verandert door sponsor (inkomsten bij de seizoensstart), salarissen (betaald aan het begin van het volgende seizoen nadat de sponsor is binnengekomen), transfers en prijzengeld (doorlopend). Rode getallen betekenen een negatief saldo, en het noodleningmechanisme springt bij de volgende seizoensstart in als sponsor en saldo salaris en rente niet kunnen dekken."
+      "body": "Je saldo verandert door sponsorgeld (bij de seizoensstart), salarissen (bij de start van het volgende seizoen, na het sponsorgeld), transfers en prijzengeld (gaandeweg). Rode getallen betekenen een negatief saldo. Kunnen sponsorgeld en saldo bij de volgende seizoensstart salaris en rente niet dekken, dan krijg je automatisch een noodlening."
     },
     "debtCeiling": {
       "title": "Leningen en je schuldenplafond",
@@ -334,6 +334,7 @@
     "total": "Totaal",
     "totalToDate": "Totaal tot nu toe",
     "range": "Tussen {low} en {high}",
-    "moreSeasons": "Meer seizoenen"
+    "moreSeasons": "Meer seizoenen",
+    "notCounted": "Transfers, leningen en eenmalige bedragen tellen niet mee. De hele geldstroom staat onder Geschiedenis."
   }
 }

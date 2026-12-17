@@ -405,7 +405,9 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
               <span className="ms-2 text-[13px] text-cz-2">{t(line.badge)}</span>
             </>
           ) : t(line.label)}
-          value={signed(line.amount)}
+          value={line.amount == null
+            ? <span className="font-normal text-cz-2">{line.valueText ? t(line.valueText) : null}</span>
+            : signed(line.amount)}
           onOpen={() => onOpen?.(line.id)}
         >
           {line.details.length > 0 || (line.id === "sponsor" && line.badge) ? (
@@ -427,6 +429,66 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
 }
 
 export type LedgerSeason = "current" | "next";
+
+/**
+ * "I alt": summen af linjerne, med spaend og vurdering for naeste saeson. Et tryk
+ * viser, hvad vurderingen betyder, og at handler, laan og engangsbeloeb ikke er
+ * med, saa summen ikke ligner hele pengestroemmen (#4025).
+ */
+function TotalFold({ t, label, total, range, tier, onOpen }: {
+  t: T;
+  label: string;
+  total: number;
+  range: { low: number; high: number } | null;
+  tier: "green" | "yellow" | "red" | null;
+  onOpen?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
+  return (
+    <div className="border-t border-cz-border">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
+        className="flex w-full min-h-11 items-center gap-2 py-1.5 text-start text-sm text-cz-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cz-accent"
+      >
+        <span className="flex flex-1 flex-col">
+          <span className="font-bold">{label}</span>
+          {range && (
+            <span className="text-[13px] leading-[18px] text-cz-2 tabular-nums">
+              {t("finance:ledger.range", { low: formatNumber(range.low), high: formatNumber(range.high) })}
+            </span>
+          )}
+        </span>
+        <span className="flex flex-col items-end">
+          <span className={`font-bold tabular-nums ${amountTone(total)}`}>{signed(total)}</span>
+          {tier && (
+            <span className={`text-[13px] leading-[18px] font-medium ${TIER_TEXT[tier]}`}>
+              {t(`dashboard:forecast.tier.${tier}.label`)}
+            </span>
+          )}
+        </span>
+        <Chevron size={16} aria-hidden="true" className="shrink-0 self-center text-cz-3" />
+      </button>
+      {open && (
+        <div id={panelId} className="pb-1.5">
+          {tier && (
+            <SubNote>
+              {t(`dashboard:forecast.tier.${tier}.headline`)}. {t(`dashboard:forecast.tier.${tier}.summary`)}
+            </SubNote>
+          )}
+          <SubNote>{t("finance:ledger.notCounted")}</SubNote>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function FinanceLedgerCard({
   current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack, nextSeasonNumber,
@@ -472,22 +534,14 @@ export function FinanceLedgerCard({
         <>
           <LedgerLines t={t} lines={ledger.lines} onOpen={(id) => onTrack?.("line_open", { line: id, season })} />
           {ledger.total != null && (
-            <div className="flex min-h-11 items-center gap-2 border-t border-cz-border text-sm font-bold text-cz-1">
-              <span className="flex-1">{totalLabel}</span>
-              <span className={`me-6 tabular-nums ${amountTone(ledger.total)}`}>{signed(ledger.total)}</span>
-            </div>
-          )}
-          {season === "next" && (ledger.range || ledger.tier) && (
-            <div className="-mt-1.5 mb-3 me-6 flex items-center gap-3 text-[13px] leading-[18px] text-cz-2 tabular-nums">
-              {ledger.range && (
-                <span>{t("finance:ledger.range", { low: formatNumber(ledger.range.low), high: formatNumber(ledger.range.high) })}</span>
-              )}
-              {ledger.tier && (
-                <span className={`ms-auto font-medium ${TIER_TEXT[ledger.tier]}`}>
-                  {t(`dashboard:forecast.tier.${ledger.tier}.label`)}
-                </span>
-              )}
-            </div>
+            <TotalFold
+              t={t}
+              label={totalLabel}
+              total={ledger.total}
+              range={season === "next" ? ledger.range : null}
+              tier={season === "next" ? ledger.tier : null}
+              onOpen={() => onTrack?.("line_open", { line: "total", season })}
+            />
           )}
           {season === "next" && (
             <FoldRow

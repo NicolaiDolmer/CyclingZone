@@ -200,7 +200,7 @@
   "tour": {
     "balance": {
       "title": "Tu saldo y tu flujo de caja",
-      "body": "El saldo cambia con el patrocinio (ingreso al inicio de la temporada), los salarios (se pagan al inicio de la temporada siguiente, después de que llegue el patrocinio), los fichajes y los premios en metálico (continuos). Los números rojos indican saldo negativo, y el mecanismo de préstamo de emergencia entra en juego al inicio de la próxima temporada si el patrocinio y el saldo no cubren el salario y los intereses."
+      "body": "Tu saldo cambia con el dinero del patrocinio (al inicio de la temporada), los salarios (al inicio de la temporada siguiente, después del patrocinio), los fichajes y los premios (a lo largo de la temporada). Los números rojos indican saldo negativo. Si el patrocinio y el saldo no cubren los salarios y los intereses al inicio de la próxima temporada, recibes automáticamente un préstamo de emergencia."
     },
     "debtCeiling": {
       "title": "Préstamos y tu tope de deuda",
@@ -334,6 +334,7 @@
     "total": "Total",
     "totalToDate": "Total hasta hoy",
     "range": "Entre {low} y {high}",
-    "moreSeasons": "Más temporadas"
+    "moreSeasons": "Más temporadas",
+    "notCounted": "Los fichajes, los préstamos y los pagos únicos no están incluidos. Todo el flujo de dinero está en Historial."
   }
 }

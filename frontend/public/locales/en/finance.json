@@ -200,7 +200,7 @@
   "tour": {
     "balance": {
       "title": "Your balance and cashflow",
-      "body": "Balance changes from sponsor (income at season start), salaries (paid at the start of the next season after sponsor lands), transfers, and prize money (ongoing). Red numbers mean negative balance, and the emergency-loan mechanism kicks in at the next season start if sponsor and balance cannot cover salary and interest."
+      "body": "Your balance changes with sponsor money (paid at season start), wages (paid at the start of the next season, after the sponsor money), transfers and prize money (along the way). Red numbers mean a negative balance. If sponsor money and balance cannot cover wages and interest at the next season start, you automatically get an emergency loan."
     },
     "debtCeiling": {
       "title": "Loans and your debt cap",
@@ -334,6 +334,7 @@
     "total": "Total",
     "totalToDate": "Total so far",
     "range": "Between {low} and {high}",
-    "moreSeasons": "More seasons"
+    "moreSeasons": "More seasons",
+    "notCounted": "Transfers, loans and one-off payments are not included. The full cash flow is under History."
   }
 }

@@ -407,7 +407,7 @@
       "sponsorInSeasonBonus": "Sponsor (primes en saison)",
       "prize": "Gains",
       "salary": "Salaire",
-      "upkeep": "Entretien de la division",
+      "upkeep": "Frais fixes de la division",
       "travelStaff": "Déplacements et staff",
       "staffFacilities": "Staff et installations",
       "facilityUpkeep": "Entretien des installations",
@@ -426,7 +426,7 @@
       "intro": "Saison d'introduction : le sponsor variable démarre à la saison 2",
       "fallback": "Solution de repli : classement de la saison précédente manquant",
       "s2Combined": "Cette saison affiche le montant total crédité en un seul paiement, base et prime de performance réunies. La saison prochaine sépare les deux ci-dessous.",
-      "inSeasonBonus": "Primes de jours de course, de résultat, d'objectif et de signature réellement gagnées cette saison. Non prévues pour la saison prochaine, car elles dépendent de résultats pas encore courus.",
+      "inSeasonBonus": "Primes de jours de course, de résultat, d'objectif et de signature que tu as vraiment gagnées cette saison. Je ne les compte pas pour la saison prochaine, car elles dépendent de courses pas encore courues.",
       "notChosen": "Pas encore choisi",
       "defaultDeal": "Calculé avec {sponsor}, le contrat que tu obtiens si tu ne choisis pas.",
       "chooseLink": "Choisir un sponsor",
@@ -473,9 +473,9 @@
         "risk": "Risque"
       },
       "estimateMark": "~",
-      "estimateTooltip": "Estimation, suppose le statu quo",
+      "estimateTooltip": "Estimation, si rien ne change",
       "total": "Total",
-      "estimateNote": "~ = estimation fondée sur un statu quo (même effectif, même sponsor et 25 % de décroissance des emprunts par saison). Les intérêts s'ajoutent à ta dette restante, ils ne sont pas déduits du net."
+      "estimateNote": "~ = estimation si rien ne change : même effectif, même sponsor et un quart de tes emprunts remboursé chaque saison. Les intérêts s'ajoutent à ce que tu dois, ils ne sont pas retirés du total."
     },
     "missing": {
       "includedAbove": "Compris ci-dessus",

@@ -67,13 +67,13 @@ test("denne saeson: bogfoert loen, divisions-tillaeg og I alt kun fra feltet", (
 
   const noWages = thisSeasonLedger({ s2: { ...s2, salary_booked: null, salary_is_booked: false } }, []);
   const salaryLine = noWages?.lines.find((l) => l.id === "riderSalary");
-  assert.equal(salaryLine?.amount, 0);
-  assert.equal(salaryLine?.badge, "dashboard:forecast.chip.noWagesBooked");
+  assert.equal(salaryLine?.amount, null, "null = ingen loen, aldrig 0");
+  assert.equal(salaryLine?.valueText, "dashboard:forecast.chip.noWagesBooked");
 
   const adjusted = thisSeasonLedger({ s2: { ...s2, division_adjustment: 15000, net_to_date: 145890 } }, []);
   assert.ok(adjusted);
   assert.equal(adjusted.lines.find((l) => l.id === "divisionAdjustment")?.amount, 15000);
-  assert.equal(adjusted.lines.reduce((sum, l) => sum + l.amount, 0), adjusted.total, "linjerne gaar op i totalen");
+  assert.equal(adjusted.lines.reduce((sum, l) => sum + (l.amount ?? 0), 0), adjusted.total, "linjerne gaar op i totalen");
 });
 
 test("drift: en linje kun, naar summen ikke er 0", () => {
@@ -103,6 +103,18 @@ test("praemier: pr. loeb (stoerst foerst) med rytterne under", () => {
   ]);
 });
 
+test("praemier: kun loebspraemier i folden; bonussen faar sin egen raekke, saa folden giver linjen", () => {
+  const rows = prizeDetails([
+    { id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000 },
+    { id: "2", race_id: null, description: "Bestyrelsesbonus", amount: 50000 },
+  ], 92000);
+  assert.deepEqual(rows.map((r) => [r.rawLabel ?? r.label, r.amount]), [
+    ["Giro Demo", 62000],
+    ["finance:report.reasonCode.season_end_division_bonus", 30000],
+  ]);
+  assert.equal(prizeDetails([{ id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000 }], 62000).length, 1);
+});
+
 test("naeste saeson: prognosens tal, spaend og vurdering; ingen aftale valgt staar ved sponsoren", () => {
   const forecast = {
     projected_sponsor: 220800, projected_sponsor_base: 220800, projected_prize: 210000, prize_low: 168000, prize_high: 252000,
@@ -117,7 +129,14 @@ test("naeste saeson: prognosens tal, spaend og vurdering; ingen aftale valgt sta
   assert.deepEqual(ledger.range, { low: 183890, high: 267890 });
   assert.equal(ledger.tier, "yellow");
   assert.equal(ledger.lines[0].badge, "dashboard:forecast.sponsorDetail.notChosen");
-  assert.deepEqual(ledger.lines[0].details.map((d) => d.amount), [184000, 36800]);
+  const sponsor = ledger.lines[0].details;
+  assert.deepEqual(sponsor.map((d) => [d.key, d.amount]), [["guarantee", 184000], ["board", 36800], ["stages", undefined], ["inSeason", undefined]]);
+  assert.equal(sponsor[0].note?.key, "dashboard:forecast.sponsorDetail.defaultDeal", "uden valgt sponsor: Regnet med, ikke Kontraktens garanti");
+  assert.equal(sponsor[2].note?.key, "dashboard:forecast.sponsorDetail.stagesChoose");
+  assert.equal(sponsor[3].note?.key, "dashboard:forecast.sponsorDetail.inSeasonBonus");
+  const chosen = nextSeasonLedger({ ...forecast, inputs: { ...forecast.inputs, sponsor_source: "contract", sponsor_stage_pool: 16000 } }, 3);
+  assert.equal(chosen?.lines[0].details[0].note?.key, "dashboard:forecast.sponsorDetail.contractShort");
+  assert.deepEqual(chosen?.lines[0].details[2].display?.params, { amount: 16000 });
   assert.equal(nextSeasonLedger({ ...forecast, inputs: { ...forecast.inputs, sponsor_source: "contract" } }, 3)?.lines[0].badge, undefined);
   assert.equal(nextSeasonLedger({ ...forecast, projected_net: null }, 3), null, "uden netto ingen prognose");
 });
