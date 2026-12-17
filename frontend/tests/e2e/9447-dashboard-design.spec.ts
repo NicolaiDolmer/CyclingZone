@@ -543,3 +543,62 @@ test("#9447 the phone balance shows while the dashboard waits, all at once, and 
     expect(await page.evaluate(() => Reflect.get(window, "__balanceAlone"))).toBeFalsy();
   } finally { releaseResult(); releaseLocked(); }
 });
+
+// Kontrol af dbb0aa3d, punkt 1: med sidens rigtige ventetid (1,5 s, ingen stub) kan
+// saldoen vises, før svaret om låste salg er kommet. Så holdes pladsen til den tredje
+// linje, og kortene under saldoen står samme sted, uanset om svaret har et beløb eller ej.
+for (const answer of [{ name: "an amount", amount: 75000 }, { name: "nothing locked", amount: 0 }]) {
+  test(`#9447 a late locked-sales answer (${answer.name}) never moves the phone cards`, async ({ page }) => {
+    const phone = await ownerViewport(page);
+    test.skip(!phone, "fra md står saldoen kun i menuen");
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    let releaseLocked!: () => void;
+    const lockedGate = new Promise<void>((resolve) => { releaseLocked = resolve; });
+    await page.route("**/api/me/locked-sales", async (route) => {
+      await lockedGate;
+      await json(route, { sales: answer.amount > 0
+        ? [{ id: "sale-a", dealType: "transfer", riders: [], race: null, endsAt: null, daysLeft: null, amount: answer.amount }]
+        : [] });
+    });
+    const link = page.locator('[data-dashboard-card="balance"]');
+    // Toppen af det første kort under saldoen (indpakninger med display: contents har
+    // ingen boks, så der ledes videre ind i dem).
+    const cardsTop = () => link.evaluate((el) => {
+      const firstBox = (node: Element | null): Element | null => {
+        for (let n = node; n; n = n.nextElementSibling) {
+          if (getComputedStyle(n).display === "contents") {
+            const inner = firstBox(n.firstElementChild);
+            if (inner) return inner;
+          } else if (n.getBoundingClientRect().height > 0) return n;
+        }
+        return null;
+      };
+      return firstBox(el.nextElementSibling)?.getBoundingClientRect().top ?? NaN;
+    });
+    try {
+      await login(page);
+      await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
+      // Ventetiden er udløbet: saldoen står, svaret om låste salg er stadig ukendt.
+      await expect(link).toContainText("CZ$ til rådighed");
+      await expect(link.getByTestId("locked-sales-reserved")).toHaveCount(1);
+      await expect(link.getByTestId("locked-sales-line")).toHaveCount(0);
+      // Resten af siden falder på plads; kun svaret om låste salg holdes tilbage.
+      await page.waitForTimeout(500);
+      const before = await cardsTop();
+      expect(Number.isFinite(before)).toBe(true);
+      const answered = page.waitForResponse("**/api/me/locked-sales");
+      releaseLocked();
+      await answered;
+      if (answer.amount > 0) {
+        await expect(link.getByTestId("locked-sales-line")).toHaveText("+75.000 CZ$ låst");
+        await expect(link.getByTestId("locked-sales-reserved")).toHaveCount(0);
+      } else {
+        await page.waitForTimeout(300);
+        await expect(link.getByTestId("locked-sales-line")).toHaveCount(0);
+        await expect(link.getByTestId("locked-sales-reserved")).toHaveCount(1);
+      }
+      expect(await cardsTop()).toBe(before);
+    } finally { releaseLocked(); }
+  });
+}

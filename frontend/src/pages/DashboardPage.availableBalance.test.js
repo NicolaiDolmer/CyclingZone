@@ -72,9 +72,21 @@ test("#9447 the balance line shows while the dashboard waits, and all at once", 
   const start = dashboard.indexOf('data-dashboard-card="balance"');
   const block = dashboard.slice(dashboard.lastIndexOf("<Link", start), dashboard.indexOf("</Link>", start));
   for (const piece of [/balanceReady && marketBalance\?\.mode === "available"/, /balanceReady && marketBalance\?\.mode === "balance" \?/,
-    /balanceReady && marketBalance\?\.mode === "balance" && <p/, /balanceReady && marketBalance && marketBalance\.locked > 0/, /balanceReady && <LockedSalesAmount/]) {
+    /balanceReady && marketBalance\?\.mode === "balance" && <p/, /balanceReady && marketBalance && marketBalance\.locked > 0/, /balanceReady && \(lockedSales\.data\.total > 0\s*\? <LockedSalesAmount/]) {
     assert.match(block, piece);
   }
+});
+
+// Check of dbb0aa3d, point 1: the balance is always two lines, and locked sales is the
+// only line that can be added. If the balance shows while locked sales is unknown (the
+// wait ran out first, or the balance changed), or once an amount has shown, the third
+// line keeps its place for the rest of the visit, so a late answer never pushes the cards.
+test("#9447 the phone balance keeps room for the locked-sales line once it may appear", () => {
+  assert.match(dashboard, /const lockedRowNeeded = balanceReady && \(!lockedSales\.known \|\| lockedSales\.data\.total > 0\);/);
+  assert.match(dashboard, /if \(lockedRowNeeded && !lockedRowReserved\) setLockedRowReserved\(true\);/);
+  const latch = dashboard.indexOf("const [lockedRowReserved, setLockedRowReserved] = useState(false);");
+  assert.ok(latch !== -1 && latch < dashboard.indexOf("if (!dashboardCopyReady) return"), "the hook runs before the gate");
+  assert.match(dashboard, /: lockedRowReserved && <p aria-hidden="true" data-testid="locked-sales-reserved" className="text-\[13px\] text-cz-2">/);
 });
 
 test("#8357 one source: the sidebar shows the shared team balance, not its own copy", () => {

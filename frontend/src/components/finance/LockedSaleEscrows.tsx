@@ -57,13 +57,13 @@ function watchAuth(): void {
   supabase.auth.onAuthStateChange((_event, session) => { setViewer(session?.user?.id ?? null); });
 }
 
-/** null = intet gyldigt svar (fejl, 429, netvaerk); saa beholdes det sidst kendte. */
+/** null = intet gyldigt svar (fejl, 429, netvaerk); saa er beloebet ukendt (kontrol af dbb0aa3d). */
 async function fetchLockedSales(headers: Record<string, string>): Promise<LockedSales | null> {
   try {
     const res = await apiFetch(`${API}/api/me/locked-sales`, { headers });
     return res.ok ? lockedSalesFromResponse(res.data) : null;
   } catch {
-    // non-critical: uden svar staar det sidst kendte, og saldoen staar som foer.
+    // non-critical: uden svar er beloebet ukendt og vises ikke; saldoen staar som foer.
     return null;
   }
 }
@@ -88,7 +88,7 @@ async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?:
   const { data: current } = await supabase.auth.getSession();
   if (gen !== generation || current.session?.user?.id !== userId) return;
   viewerId = userId;
-  latest = nextLockedSales(latest, userId, fetched);
+  latest = nextLockedSales(userId, key, fetched);
   for (const listener of listeners) listener(latest);
 }
 

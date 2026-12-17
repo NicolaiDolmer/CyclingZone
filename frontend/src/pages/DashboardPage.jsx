@@ -403,6 +403,14 @@ export default function DashboardPage() {
   // Kontrol af 9864365f, punkt 2 (svar A): saldolinjen og sidehovedet står også, mens
   // siden venter (#2230/#8022), så saldoen vises lige så tidligt som i menuen.
   const balanceReady = marketBalance != null && marketBalance.mode !== "pending" && (lockedSales.known || initialWaitExpired);
+  // Kontrol af dbb0aa3d, punkt 1: saldoen fylder altid to linjer (beløb + "til rådighed"
+  // eller bud), og låste salg er den eneste linje, der kan komme til. Vises saldoen, mens
+  // låste salg endnu er ukendt (ventetiden udløb først, eller saldoen skiftede), eller har
+  // et beløb stået der, holdes pladsen til tredje linje resten af besøget. Så kan et sent
+  // svar aldrig skubbe kortene ned, og linjen krymper ikke, hvis beløbet forsvinder.
+  const lockedRowNeeded = balanceReady && (!lockedSales.known || lockedSales.data.total > 0);
+  const [lockedRowReserved, setLockedRowReserved] = useState(false);
+  if (lockedRowNeeded && !lockedRowReserved) setLockedRowReserved(true);
   // #9447 (ejer 17/12 aften): på telefon har menuen ingen saldo i syne, så den står
   // her under undertitlen. Almindelig tekstfarve (TASTE P3: aldrig guld-tal), og hele
   // linjen er ét link til Økonomi, mindst 44 px høj (TASTE P16). Fra md står saldoen
@@ -430,7 +438,9 @@ export default function DashboardPage() {
         )}
         {/* Kontrol af b976a32a og 9864365f: venter ikke på resten af Dashboard (samme delte
             hold og samme hentning som sidemenuen) og vises sammen med saldoen. */}
-        {balanceReady && <LockedSalesAmount total={lockedSales.data.total} className="text-[13px] text-cz-2" />}
+        {balanceReady && (lockedSales.data.total > 0
+          ? <LockedSalesAmount total={lockedSales.data.total} className="text-[13px] text-cz-2" />
+          : lockedRowReserved && <p aria-hidden="true" data-testid="locked-sales-reserved" className="text-[13px] text-cz-2">{"\u00a0"}</p>)}
       </div>
       <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
     </Link>

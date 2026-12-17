@@ -81,37 +81,39 @@ export function coalesceLatest<A>(run: (arg: A) => Promise<void>): (arg: A) => P
 
 export interface LockedSalesSnapshot {
   userId: string;
-  data: LockedSales;
+  /** lockedSalesShareKey(userId, saldoen), som svaret er hentet med. */
+  key: string;
+  /** null = ukendt: svaret kom ikke (fejl, 429, netvaerk). */
+  data: LockedSales | null;
 }
 
 /**
- * Det, skaermen viser efter et kald. fetched = null betyder, at svaret ikke kom
- * (fejl, 429, netvaerk): saa beholdes det sidst kendte svar for samme bruger, og
- * linjen forsvinder ikke. Kun et gyldigt svar, ogsaa et tomt, aendrer visningen.
- * En ny bruger starter altid fra "intet laast".
+ * Det, skaermen ved efter et kald: svaret for netop denne konto og saldo. Kontrol af
+ * dbb0aa3d, punkt 2: et fejlet svar goer beloebet ukendt i stedet for at lade det
+ * gamle staa (afloeser #6181's "en fejl beholder det sidst kendte svar"). Et gyldigt
+ * svar, ogsaa et tomt, er kendt.
  */
-export function nextLockedSales(prev: LockedSalesSnapshot | null, userId: string, fetched: LockedSales | null): LockedSalesSnapshot {
-  if (fetched) return { userId, data: fetched };
-  if (prev && prev.userId === userId) return prev;
-  return { userId, data: NO_LOCKED_SALES };
+export function nextLockedSales(userId: string, key: string, fetched: LockedSales | null): LockedSalesSnapshot {
+  return { userId, key, data: fetched };
 }
 
 /**
- * Det, en linje maa vise (kontrol af 9864365f, P1): intet, foer holdet er kendt
- * (refreshKey = saldoen), og kun et svar hentet for den konto, der er logget ind nu.
- * Saa ser en ny konto i samme fane aldrig forrige kontos beloeb.
- */
-export function visibleLockedSales(snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown): LockedSales {
-  if (refreshKey == null || !snapshot || !viewerId || snapshot.userId !== viewerId) return NO_LOCKED_SALES;
-  return snapshot.data;
-}
-
-/**
- * Er svaret kendt for den konto og det hold, der vises nu? Dashboardets saldolinje
- * venter paa det og viser saa alt paa een gang (kontrol af 9864365f, punkt 2).
+ * Er svaret kendt for den konto og den saldo, der vises nu? Efter et saldoskift eller
+ * et fejlet svar er det ukendt, til et nyt gyldigt svar er hentet (kontrol af
+ * dbb0aa3d). Uden hold (ingen saldo) eller uden konto er det aldrig kendt.
  */
 export function lockedSalesKnown(snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown): boolean {
-  return refreshKey != null && snapshot !== null && viewerId !== null && snapshot.userId === viewerId;
+  return refreshKey != null && viewerId !== null && snapshot !== null && snapshot.data !== null
+    && snapshot.userId === viewerId && snapshot.key === lockedSalesShareKey(viewerId, refreshKey);
+}
+
+/**
+ * Det, en linje maa vise: kun et kendt svar (se lockedSalesKnown). Saa ser en ny konto
+ * aldrig forrige kontos beloeb (kontrol af 9864365f, P1), og et gammelt beloeb staar
+ * aldrig efter et saldoskift eller et fejlet svar (kontrol af dbb0aa3d).
+ */
+export function visibleLockedSales(snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown): LockedSales {
+  return lockedSalesKnown(snapshot, viewerId, refreshKey) && snapshot?.data ? snapshot.data : NO_LOCKED_SALES;
 }
 
 /** Skal cachen toemmes? Ja ved logud og ved skift til en anden konto. */
