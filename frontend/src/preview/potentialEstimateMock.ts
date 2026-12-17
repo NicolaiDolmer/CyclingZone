@@ -173,7 +173,9 @@ export function previewReport(id: string, seed: SeedReport, own: boolean) {
   // som serveren sender; bånd, loft og alias er ikke med. Opdigtet: den primære type får den
   // samlede prognose for egne ryttere, de andre midten af frøets bånd. #9230: som i prod er
   // ingen type over det store tal.
-  const types = !view.hidden && seed.types?.length
+  // En nykøbt rytter uden beregnet række har ingen liste endnu, som i prod.
+  const pending = prognosis?.hidden === true && prognosis.reason === "pending";
+  const types = !view.hidden && !pending && seed.types?.length
     ? seed.types.map(({ key, now, progLo, progHi }) => {
       const mid = Math.round((progLo + progHi) / 2);
       if (!prognosis || prognosis.hidden) return { key, now, prog: Math.max(now, mid) };
