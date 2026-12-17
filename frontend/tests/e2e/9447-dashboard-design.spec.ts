@@ -28,6 +28,17 @@ async function mockSquad(page: import("@playwright/test").Page, expiring: () => 
   });
 }
 
+/** Space between the contract row and the row above it in Next move (kontrol 17/12: no hole). */
+async function gapAboveContract(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const card = document.querySelector('[data-dashboard-card="nextActions"]');
+    const rows = Array.from(card?.querySelectorAll("li") ?? []);
+    const i = rows.findIndex((li) => li.getAttribute("data-dashboard-card") === "contractWarning");
+    if (i < 1) return null;
+    return rows[i].getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
+  });
+}
+
 /** Top edge of a dashboard card, for comparing the order on the page. */
 async function top(page: import("@playwright/test").Page, card: string) {
   const box = await page.locator(`[data-dashboard-card="${card}"]`).first().boundingBox();
@@ -131,7 +142,9 @@ test("#9447 the balance is in the menu only, and placings carry no hash sign", a
 });
 
 // #9447 kontrol 17/12: rækkerne kendes, så snart truppen er hentet. Et hængende kald for
-// bestyrelse, indbakke eller auktioner må aldrig skjule dem eller flytte dem bagefter.
+// bestyrelse, indbakke eller auktioner må aldrig skjule de røde rækker eller flytte dem
+// bagefter. Kortets højde holdes; den ledige plads ligger under rækkerne, så
+// kontraktrækken slutter op om rækken over sig (intet hul).
 const SLOW_CALLS: Array<{ name: string; pattern: string; match?: (url: URL) => boolean }> = [
   { name: "board status", pattern: "**/api/board/status**" },
   { name: "inbox pending", pattern: "**/api/inbox/pending**" },
@@ -163,11 +176,63 @@ for (const call of SLOW_CALLS) {
       await expect(card.locator('[data-loading-region="nextActions"]')).toHaveAttribute("aria-busy", "false");
       const after = { senior: await senior.boundingBox(), contract: await contract.boundingBox(), card: await card.boundingBox() };
       expect(Math.abs(after.senior!.y - before.senior!.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(after.contract!.y - before.contract!.y)).toBeLessThanOrEqual(1);
+      expect(after.contract!.y).toBeLessThanOrEqual(before.contract!.y + 1);
       expect(Math.abs(after.card!.height - before.card!.height)).toBeLessThanOrEqual(1);
+      // space-y-1.5 = 6 px between rows; anything more is a hole above the contract row.
+      expect(await gapAboveContract(page)).toBeLessThanOrEqual(7);
     } finally { release(); }
   });
 }
+
+// #9447 kontrol 17/12: med 300 ms svartid på kortets kald (ikke kun mocks uden ventetid)
+// står kontraktrækken lige under rækken over sig, når kortet har sat sig.
+test("#9447 with 300 ms answers, the contract row sits right under the row above it", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await mockSquad(page, () => 2, () => 5);
+  for (const call of SLOW_CALLS) {
+    await page.route(call.pattern, async (route) => {
+      if (call.match && !call.match(new URL(route.request().url()))) return route.fallback();
+      await new Promise((r) => setTimeout(r, 300));
+      await route.fallback();
+    });
+  }
+  await login(page);
+  await page.goto("/dashboard");
+  const card = page.locator('[data-dashboard-card="nextActions"]');
+  await expect(card.getByRole("link", { name: CONTRACT_ROW })).toBeVisible();
+  await expect(card.locator('[data-loading-region="nextActions"]')).toHaveAttribute("aria-busy", "false");
+  expect(await gapAboveContract(page)).toBeLessThanOrEqual(7);
+});
+
+// #9447 kontrol 17/12: vises siden (efter 1,5 s), før truppen er hentet, må "Næste træk"
+// ikke flytte op over resultatkortet bagefter. Rækkefølgen låses ved første visning.
+test("#9447 a squad that arrives after the page shows never moves Next move above the result", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await mockSquad(page, () => 0, () => 5);
+  await page.route("**/rest/v1/riders?*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("team_id") !== `eq.${TEST_TEAM.id}` ||
+      !url.searchParams.get("select")?.includes("contract_end_season")) return route.fallback();
+    await new Promise((r) => setTimeout(r, 2500));
+    await route.fallback();
+  });
+  await login(page);
+  await page.goto("/dashboard");
+  const result = page.locator('[data-dashboard-card="myLatestResult"]');
+  await expect(result).toBeVisible();
+  const before = await result.boundingBox();
+  const card = page.locator('[data-dashboard-card="nextActions"]');
+  await expect(card.getByRole("link", { name: SENIOR_ROW })).toBeVisible({ timeout: 10_000 });
+  const after = await result.boundingBox();
+  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+  const order = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll("[data-dashboard-card]")).map((el) => el.getAttribute("data-dashboard-card"));
+    return cards.indexOf("myLatestResult") < cards.indexOf("nextActions");
+  });
+  expect(order).toBe(true);
+});
 
 test("#9447 a squad over the limit is a red row that opens My Team", async ({ page }) => {
   await stabilizePage(page);

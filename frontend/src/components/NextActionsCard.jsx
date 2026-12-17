@@ -113,9 +113,9 @@ export default function NextActionsCard({
 
   const busy = loading && !hasLoaded;
   // Pladsen holdes som før (6 rækker á 52 px), også efter indlæsningen, så intet
-  // under kortet hopper. Midterrækkerne har deres egen reserverede plads, så
-  // kontraktrækken under dem står stille, når pladsholderen bliver til rækker; de
-  // sidste 2 rækkers plads er til fodnoten om de næste opdateringer.
+  // under kortet hopper. Den ledige plads ligger UNDER rækkerne (kontrol 17/12): kommer
+  // der færre rækker end pladsholderen viste, rykker kontraktrækken op til dem i stedet
+  // for at stå med et hul over sig; kortets højde er den samme.
   const [reserved, setReserved] = useState(busy);
   useEffect(() => { if (busy) setReserved(true); }, [busy]);
   const RESERVE_ROWS = 6;
@@ -165,7 +165,6 @@ export default function NextActionsCard({
 
       <div data-loading-region="nextActions" aria-busy={busy}
         style={{ minHeight: busy || reserved ? (RESERVE_ROWS - blockingItems.length) * ROW_HEIGHT : undefined }}>
-      <div style={{ minHeight: busy || reserved ? middleRows * ROW_HEIGHT : undefined }}>
       {busy ? (
         <div aria-hidden="true">
           {Array.from({ length: middleRows }, (_, i) => (
@@ -183,10 +182,9 @@ export default function NextActionsCard({
       ) : items.length > 0 ? (
         <ul className="space-y-1.5">{items.map(renderRow)}</ul>
       ) : null}
-      </div>
 
       {contractItem && (
-        <ul className={busy || reserved || items.length > 0 ? "mt-1.5" : undefined}>{renderRow(contractItem)}</ul>
+        <ul className={busy || items.length > 0 ? "mt-1.5" : undefined}>{renderRow(contractItem)}</ul>
       )}
 
       {!busy && (seasonCopy || valueWhen || intakeWhen) && (

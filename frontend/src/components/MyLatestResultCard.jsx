@@ -46,10 +46,10 @@ const MAX_SECONDARY_ROWS = 4;
 // væk (samme "Show all N"-idiom som løbssidens resultattabeller, #2081).
 const COLLAPSED_HISTORY_ROWS = 5;
 
-// Meta-label-opskriften fra docs/design/PAGE_TEMPLATES.md (card meta label:
-// data-font, text-2xs, --text-3). #9447: sentence case bag kittets kontakt
-// (#8725), samme greb som SectionHeader's meta-label.
-const META_LABEL = `font-data text-2xs uppercase tracking-[.08em] text-cz-3 ${SENTENCE_CASE}`;
+// Meta-label-opskriften fra docs/design/PAGE_TEMPLATES.md (card meta label).
+// #9447: sentence case bag kittets kontakt (#8725), samme greb som SectionHeader's
+// meta-label; 12 px og --text-2 som de små tekster i bestyrelseskortet (kontrol 17/12).
+const META_LABEL = `font-data text-xs uppercase tracking-[.08em] text-cz-2 ${SENTENCE_CASE}`;
 
 function placementName(p) {
   if (p.firstname || p.lastname) return `${p.firstname ?? ""} ${p.lastname ?? ""}`.trim();

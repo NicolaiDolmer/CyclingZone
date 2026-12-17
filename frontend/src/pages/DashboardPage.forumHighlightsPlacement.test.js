@@ -173,7 +173,10 @@ test("ingen modul-komponent er forsvundet fra render-træet", () => {
 test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en rød række", () => {
   assert.match(src, /blockingRows=\{warningsInNextActions \? blockingRows : \[\]\}/);
   assert.match(src, /contractRow=\{warningsInNextActions \? contractRow : null\}/);
-  assert.match(src, /const nextActionsFirst = warningsInNextActions && blockingRows\.length > 0 && !pairedSideBySide;/);
+  // Kontrol 17/12: rækkefølgen låses ved første visning, så en sen trup ikke flytter kortet op.
+  assert.match(src, /const nextActionsFirstNow = !loading && blockingRows\.length > 0;/);
+  assert.match(src, /if \(nextActionsFirstLatch === null\) setNextActionsFirstLatch\(nextActionsFirstNow\);/);
+  assert.match(src, /const nextActionsFirst = warningsInNextActions && \(nextActionsFirstLatch \?\? nextActionsFirstNow\) && !pairedSideBySide;/);
   assert.match(src, /const pairedSideBySide = useMediaQuery\("\(min-width: 1024px\)"\);/);
   const firstIdx = src.indexOf("{nextActionsFirst && nextActionsSlot}");
   const resultIdx = src.indexOf('data-dashboard-card="myLatestResult"', firstIdx);

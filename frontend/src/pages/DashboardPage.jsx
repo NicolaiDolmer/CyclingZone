@@ -161,6 +161,8 @@ export default function DashboardPage() {
   // #9447: fra lg står resultat og "Næste træk" side om side; DOM-rækkefølgen følger
   // det synlige (tastatur og skærmlæser), så kortet kun står først på smalle skærme.
   const pairedSideBySide = useMediaQuery("(min-width: 1024px)");
+  // #9447 (kontrol 17/12): om "Næste træk" står først på telefon, låses ved første visning.
+  const [nextActionsFirstLatch, setNextActionsFirstLatch] = useState(/** @type {boolean | null} */ (null));
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const recentResultsVisible = isVisible("recentResults");
   const riderRankingVisible = isVisible("riderRanking");
@@ -511,10 +513,14 @@ export default function DashboardPage() {
     ? { label: t("dashboard:header.contractsExpiring", { count: expiringContractCount }), to: "/team?tab=contracts" }
     : null;
   // #9447 (ejer 17/12): på telefon står "Næste træk" over resultatkortet, KUN når der er en
-  // rød række. Truppen er hentet, før kortene tegnes (initialDataReady venter på kernen), så
-  // pladsen er afgjort ved første visning og intet hopper. Fra lg står parret som før, og
-  // DOM-rækkefølgen er den samme som den synlige (ingen CSS-order).
-  const nextActionsFirst = warningsInNextActions && blockingRows.length > 0 && !pairedSideBySide;
+  // rød række. Rækkefølgen låses, første gang siden vises (kontrol 17/12): siden kan vises
+  // efter 1,5 s, før truppen er hentet, og et kort, der bagefter flyttede op, skubbede
+  // resultatkortet ned (CLS). Er truppen ikke hentet ved første visning, står kortet under
+  // resultatet som før, og en sen rød række vises inde i kortet. Fra lg står parret som før,
+  // og DOM-rækkefølgen er den samme som den synlige (ingen CSS-order).
+  const nextActionsFirstNow = !loading && blockingRows.length > 0;
+  if (nextActionsFirstLatch === null) setNextActionsFirstLatch(nextActionsFirstNow);
+  const nextActionsFirst = warningsInNextActions && (nextActionsFirstLatch ?? nextActionsFirstNow) && !pairedSideBySide;
   // TeamSelectionCtaCard afgør selv om den renderer (kræver nextRace) — vi
   // spejler samme betingelse her for at vide hvornår kollaps-col-span skal på.
   // #1140: "Your first race"-kortet ejer toppen for et nyt hold uden resultat.
@@ -626,7 +632,11 @@ export default function DashboardPage() {
           banners"); på telefon på sin egen linje og 44 px høj som trykflade (TASTE P16). */}
       <PageHeader
         title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
-        subtitle={loading ? <Skeleton className="h-4 w-28 max-w-full" /> :
+        subtitle={loading ? (
+          // #9447 (kontrol 17/12): pladsholderen fylder en hel tekstlinje (13 px x 1,5), så
+          // undertitlen ikke vokser 3,5 px og skubber kortene ned, når truppen kommer.
+          <span className="flex h-[1.5em] items-center"><Skeleton className="h-4 w-28 max-w-full" /></span>
+        ) :
           <>
             {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
             {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
@@ -1363,7 +1373,7 @@ export default function DashboardPage() {
             title={
               <>
                 {t("dashboard:cards.riderRanking.title")}
-                <span className={`ms-2 font-data text-2xs uppercase tracking-[.08em] text-cz-3 align-middle ${SENTENCE_CASE}`}>
+                <span className={`ms-2 font-data text-xs uppercase tracking-[.08em] text-cz-2 align-middle ${SENTENCE_CASE}`}>
                   {t("dashboard:cards.riderRanking.scopeLabel")}
                 </span>
               </>

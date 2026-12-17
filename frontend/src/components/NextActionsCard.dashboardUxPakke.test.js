@@ -49,6 +49,7 @@ test("#9447 blockingRows står øverst og røde, contractRow nederst og neutral,
   assert.match(source, /bg-cz-danger-bg border-cz-danger\/30/);
   assert.match(source, /data-dashboard-card=\{item\.card\}/);
   assert.match(source, /min-h-11/, "rækkerne er 44 px trykflader på telefon");
+  assert.doesNotMatch(source, /middleRows \* ROW_HEIGHT/, "ingen reserveret plads over kontraktrækken (kontrol 17/12)");
   assert.match(source, /className="sr-only">\{t\("cards\.transfers\.needsAction"\)\}/, "rød status har tekst til skærmlæser");
 });
 

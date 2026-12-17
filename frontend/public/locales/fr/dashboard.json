@@ -252,7 +252,7 @@
         "tag_gave_everything": "{rider} n'a rien gardé, effort total jusqu'au bout.",
         "team_day": "{team} a placé {count} coureurs dans le top 10 aujourd'hui.",
         "breakaway_effort": "{rider} a passé l'étape dans l'échappée, repris juste avant la ligne.",
-        "plain_result": "{rider} a franchi la ligne en {rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} position."
+        "plain_result": "{rider} a franchi la ligne en {rank, selectordinal, one {#re} two {#e} few {#e} other {#e}} position."
       }
     },
     "auctions": {
