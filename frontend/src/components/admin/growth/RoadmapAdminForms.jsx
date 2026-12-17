@@ -17,7 +17,7 @@ import { apiFetch } from "../../../lib/apiFetch.ts";
 import { useAdminAuth } from "../shared/useAdminAuth";
 import { resolveRoadmapCategory, roadmapCategoryEngine } from "../../../lib/roadmapVoting.js";
 import {
-  HORIZONS, HORIZON_LABELS, ISSUE_AREAS, ROADMAP_CATEGORIES, ISSUE_STATUSES, ROADMAP_STATUSES, issueStatusPatch, nextSortOrder, statusPatch, validRoadmapPlan, validateTitles,
+  horizonChoices, horizonLabel, ISSUE_AREAS, ROADMAP_CATEGORIES, ISSUE_STATUSES, ROADMAP_STATUSES, issueStatusPatch, nextSortOrder, statusPatch, validRoadmapPlan, validateTitles,
 } from "../../../lib/roadmapAdminModel.ts";
 import { isFixedRoadmapHorizon, UNSCHEDULED } from "../../../lib/roadmapModel.ts";
 import { Button, Checkbox, Field, Input, Modal, Select, Textarea } from "../../ui";
@@ -60,12 +60,13 @@ const nowIso = () => new Date().toISOString();
 const PLAN_ERROR = "Planlagt kræver et GitHub-issue og et fast tidspunkt.";
 
 function HorizonField({ uid, value, onChange }) {
-  const custom = !HORIZONS.includes(value);
+  const [horizons] = useState(() => horizonChoices(new Date()));
+  const custom = !horizons.includes(value);
   return (
     <Field label="Tidspunkt" htmlFor={uid}>
       <Select id={uid} size="sm" value={custom ? "fixed" : value}
         onChange={(e) => onChange(e.target.value === "fixed" ? "" : e.target.value)}>
-        {HORIZONS.map((key) => <option key={key} value={key}>{HORIZON_LABELS[key]}</option>)}
+        {horizons.map((key) => <option key={key} value={key}>{horizonLabel(key)}</option>)}
         <option value="fixed">Anden måned, uge eller dato</option>
       </Select>
       {custom && (

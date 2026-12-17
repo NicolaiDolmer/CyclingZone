@@ -235,7 +235,6 @@ export function horizonChoices(now: Date): string[] {
     new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1)).toISOString().slice(0, 7));
   return [...months, ...HORIZON_ORDER, UNSCHEDULED];
 }
-export const HORIZONS: readonly string[] = horizonChoices(new Date());
 export type AdminHorizon = string;
 
 export function horizonLabel(horizon: string | null | undefined): string {
@@ -246,8 +245,6 @@ export function validRoadmapPlan(status: string, issueRef: number | null | undef
   return status !== "planned" || (Number.isInteger(issueRef) && Number(issueRef) > 0
     && Number(issueRef) <= 2_147_483_647 && isFixedRoadmapHorizon(horizon));
 }
-
-export const HORIZON_LABELS: Record<string, string> = Object.fromEntries(HORIZONS.map((h) => [h, horizonLabel(h)]));
 
 const isYear2027 = (horizon: string | null | undefined): boolean => {
   const h = parseHorizon(horizon);
