@@ -1,7 +1,7 @@
 {
   "issue": 7737,
   "generatedFrom": "merge-base 482dbda6b7ff041af4b4e7a4b68f5081e3ca3817",
-  "note": "SHA-256 of everything the engine sends to the database, taken from the frozen merge-base code with the harness in this folder. Never regenerate with new code.",
+  "note": "SHA-256 of everything the engine sends to the database, taken from the frozen merge-base code with the harness in this folder. Never regenerate with new code. Regenereret #9339 (9/12): kun rider_condition.injury_race_days_left er aendret (taeller ikke den koerte dag). Bevis: med den gamle formel giver koden praecis de gamle hashes (92/92 groenne); alt andet er bit-identisk.",
   "digests": {
     "press_no_race": {
       "digest": "6494458989aa1dba260a0fb7c636c2af0982d645dff0315643eb97b8170825d6",
@@ -20,11 +20,11 @@
       "writes": 20
     },
     "press_injuries_illness_v2": {
-      "digest": "449e4c21749c0c1a15375e09b31e373dfbf0160a7eee0314bb2f64848fcecf06",
+      "digest": "bfccf84caccec867f06799aa3f2b2f6279d050b04c600c35b1957044079f62ed",
       "writes": 25
     },
     "injuries_old_model_race_day": {
-      "digest": "99eeb18e1729ccd2366f92c571292b07affd93e674b317183a42ecc48b478cdd",
+      "digest": "d112804fa2b67d5daca6593427a8a948cbb34d1695b326d439d21287d884d0fc",
       "writes": 32
     },
     "race_rider_waits": {

@@ -162,7 +162,8 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     fetchOwnProxiesByAuctionId:async()=>new Map(),
     safePauseTransferListingsForAuction:async()=>{},logActivity:async()=>{},notifyNewAuction:async()=>{},
     loadOwnedSeniorRiderForAction:async()=>({rider}),getParkedRiderReleaseIssue,releaseFeeAvailableResponse6181,
-    releaseDeferContext8153,getPendingReleaseTradeIssue,pendingReleaseTradeIssue,isPendingReleaseGuardError,countPendingReleasesForTeam,orderPendingRelease, // #8153
+    releaseDeferContext8153,getPendingReleaseTradeIssue,getPendingReleaseForRider,pendingReleaseTradeIssue,isPendingReleaseGuardError,countPendingReleasesForTeam,orderPendingRelease, // #8153
+    lockedRiderIssueById:async()=>null, // #9499: ingen låst rytter i fixturen
     assertRiderNotOnActiveAuction:async()=>({}),computeReleaseBuyoutFee,
     fetchAtRiskRiders:async()=>[],getSquadRiskViolation,
     buildAtRiskErrorParams:issue=>({minRiders:issue.minRiders}),invalidateNamespace(){},
@@ -342,6 +343,38 @@ for (const flag of ['off','on']) {
       assert.equal(f.rider.team_id,null);
     });
   }
+}
+
+for (const [path,academy] of [['/riders/:id/release',false],['/riders/:id/academy-release',true]]) {
+  test(`${path}: a rider locked for today's race is neither released nor charged (#9499)`,async()=>{
+    const f=fixture({flag:'beta'});Object.assign(f.rider,{team_id:TEAM,is_academy:academy});
+    let action;
+    const out=await route('post',path,f,{
+      loadOwnedAcademyRiderForAction:async()=>({rider:f.rider}),findPendingGraduation:async()=>null,computeReleaseBuyoutFee:()=>100,
+      incrementBalanceWithAudit:async()=>{throw new Error('locked rider was charged');},
+      // #8153: midt i et etapeloeb (pendingRace) maa laasen i dagens andet loeb heller ikke springes over.
+      releaseDeferContext8153:async()=>({pendingRace:{id:'other-race'}}),
+      lockedRiderIssueById:async(_db,args)=>{action=args.action;return {status:409,body:{errorCode:'rider_locked_for_race_release'}};},
+    })();
+    assert.equal(out.status,409);assert.equal(out.body.errorCode,'rider_locked_for_race_release');assert.equal(action,'release');
+    assert.equal(f.rider.team_id,TEAM);assert.equal(f.writes.length,0);
+    assert.equal(f.rpcCalls.some(call=>/release/.test(call.name)),false);
+  });
+}
+
+for (const [method,path] of [['post','/academy/promote'],['post','/academy/demote'],['get','/riders/:id/release-quote']]) {
+  test(`${path}: a rider locked for today's race is refused before anything is moved (#9499)`,async()=>{
+    const f=fixture({flag:'beta'});f.rider.team_id=TEAM;
+    const moved=async()=>{throw new Error('locked rider was moved');};
+    const out=await route(method,path,f,{
+      isViewerBetaTester:async()=>false,isAcademyEnabled:async()=>true,resolveContractSeasonNumber:async()=>6,
+      getPendingReleaseSquadIssue:async()=>null,promoteAcademyRider:moved,demoteAcademyRider:moved,captureException(){},
+      // #8153: ogsaa en rytter midt i et etapeloeb maa ikke miste pladsen i et andet loeb samme dag.
+      releaseDeferContext8153:async()=>({pendingRace:{id:'other-race'}}),
+      lockedRiderIssueById:async()=>({status:409,body:{errorCode:'locked'}}),
+    })({riderId:RIDER});
+    assert.equal(out.status,409,JSON.stringify(out.body));assert.equal(out.body.errorCode,'locked');
+  });
 }
 
 for (const [path,body] of [['/auctions',{rider_id:RIDER,starting_price:150}],['/riders/:id/release',{}]]) {

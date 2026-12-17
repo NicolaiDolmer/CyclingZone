@@ -627,6 +627,7 @@ const FAQ_KEYS = [
   "academyIntakeExpiryFaq",
   "academySigningMidRaceFaq",
   "howToWinRace",
+  "howToWinRacePerStage", // #9357 (HELP_FAQ_FLAGS)
   "whyReportFaq",
   "riderAbilities",
   "riderRating",

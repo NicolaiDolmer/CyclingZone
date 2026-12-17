@@ -549,6 +549,7 @@
         "delta": "{delta} de note",
         "note": "gains sur {days} des {window} derniers jours",
         "noTraining": "aucun entraînement enregistré",
+        "trainingLoadError": "Impossible de charger l'historique d'entraînement",
         "scoutingHidden": "Le journal de progression lié à l'entraînement est masqué pour les coureurs rivaux. Tu ne vois que la tendance enregistrée ci-dessus."
       },
       "projection": {

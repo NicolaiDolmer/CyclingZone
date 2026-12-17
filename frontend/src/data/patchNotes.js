@@ -1,5 +1,77 @@
 export const PATCHES = [
 {
+  "version": "7.634",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "One-day races show their podium on Results",
+        "body": "Finished one-day races looked as if they had no result on the Results page. The top three now show. No results were lost."
+      },
+      "da": {
+        "title": "Endagsløb viser podiet på Resultater",
+        "body": "Afsluttede endagsløb så ud, som om de ikke havde et resultat på siden Resultater. Nu vises de tre første. Ingen resultater var væk."
+      },
+      "refs": [
+        9473
+      ]
+    }
+  ]
+},
+{
+  "version": "7.633",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Standings",
+      "area": "interface",
+      "en": {
+        "title": "Search keeps the real rank in the rankings",
+        "body": "A team or rider you searched for could show as number 1. They now keep their real position."
+      },
+      "da": {
+        "title": "Søgning i ranglisterne beholder den rigtige placering",
+        "body": "Et hold eller en rytter, du søgte efter, kunne stå som nummer 1. Nu beholder de deres rigtige placering."
+      },
+      "refs": [
+        9493
+      ]
+    }
+  ]
+},
+{
+  "version": "7.632",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Injury badge no longer counts the race day just settled",
+        "body": "An injured rider's badge showed one race day too many. It now counts only the race days still ahead."
+      },
+      "da": {
+        "title": "Skademærket tæller ikke længere den løbsdag med, der lige er afregnet",
+        "body": "En skadet rytters mærke viste én løbsdag for meget. Nu tæller det kun de løbsdage, der er tilbage."
+      },
+      "refs": [
+        9339
+      ]
+    }
+  ]
+},
+{
   "version": "7.631",
   "date": "2026-12-16",
   "changes": [

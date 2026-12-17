@@ -171,7 +171,7 @@ type TeamRow = { id: string; u23_league_division_id?: number | null; junior_leag
  * paa loebets dato. Han kan hverken fjernes eller erstattes, saa loebets felt beholdes.
  * Ryttere uden laase-raekke (nykoebt, flyttet) laaser ikke loebet.
  */
-async function trainNowKeptRaceIds(
+export async function trainNowKeptRaceIds(
   supabase: Supabase, { teamId, raceIds }: { teamId: string; raceIds: string[] },
 ): Promise<Set<string>> {
   const kept = new Set<string>();

@@ -1088,7 +1088,7 @@ test("#5748 route: statuskoder for moveRiders fejlkontrakt", async () => {
   ];
   for (const [code, status] of cases) {
     const move = async () => { throw new Error(code); };
-    const out = await handleMoveSquadRequest({}, { teamId: "t1", riderId: "x", body: { squad: "u23" }, seasonNumber: 2, move });
+    const out = await handleMoveSquadRequest({}, { teamId: "t1", riderId: "x", body: { squad: "u23" }, seasonNumber: 2, move, lockedIssue: async () => null });
     assert.equal(out.status, status, code);
     assert.deepEqual(out.body, { error: code, errorCode: code });
   }
@@ -1101,7 +1101,7 @@ test("#5748 route: en uventet fejl kastes videre (routen svarer 500 + Sentry)", 
   await assert.rejects(
     () => handleMoveSquadRequest({}, {
       teamId: "t1", riderId: "x", body: { squad: "u23" }, seasonNumber: 2,
-      move: async () => { throw boom; },
+      move: async () => { throw boom; }, lockedIssue: async () => null,
     }),
     (err) => err === boom,
   );
@@ -1180,4 +1180,17 @@ test("#5843 moveRider: fejl i oprydningen gør ikke en gennemført flytning til 
     clearEntriesOutsideSquad: async () => { throw new Error("boom"); },
   });
   assert.equal(res.action, "promoted");
+});
+
+test("#9499 route: en låst rytter i dagens løb flyttes ikke, og intet skrives", async () => {
+  const { supabase, rec } = makeSupabase({ rider: JUNIOR_ACADEMY });
+  const body = { errorCode: "rider_locked_for_race_move", errorParams: { race: "Tour du Léman", time: "15:00" } };
+  let moved = false;
+  const out = await handleMoveSquadRequest(supabase, {
+    teamId: "t1", riderId: "j1", body: { squad: "u23" }, seasonNumber: 2,
+    lockedIssue: async () => ({ status: 409, body }), move: async () => { moved = true; },
+  });
+  assert.deepEqual(out, { status: 409, body });
+  assert.equal(moved, false);
+  assert.equal(rec.rpcCalls.length, 0);
 });

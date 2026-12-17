@@ -127,7 +127,8 @@ export function partitionClearTargets({ cols = [] }) {
   const target = [];
   let skipped = 0;
   for (const r of cols) {
-    if ((r.stages_completed ?? 0) > 0 || r.lineup_locked === true) { skipped += 1; continue; } // frys (#1825) + start passeret (#6959)
+    // frys (#1825) + start passeret (#6959) + udtagen rytter låst af "Træn nu" (#9499)
+    if ((r.stages_completed ?? 0) > 0 || r.lineup_locked === true || r.train_now_locked === true) { skipped += 1; continue; }
     target.push(r);
   }
   return { target, skipped };

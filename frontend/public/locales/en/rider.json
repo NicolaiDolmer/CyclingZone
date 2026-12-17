@@ -550,6 +550,7 @@
         "delta": "{delta} rating",
         "note": "gains on {days} of the last {window} days",
         "noTraining": "no training recorded",
+        "trainingLoadError": "Training history could not load",
         "scoutingHidden": "The training-driven development log is hidden for rival riders. You only see the recorded trend above."
       },
       "projection": {
