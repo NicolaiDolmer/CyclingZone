@@ -22,6 +22,10 @@
     "viewAuction": "Veiling bekijken",
     "viewDetails": "Details bekijken"
   },
+  "confirmDeleteRead": {
+    "title": "Gelezen meldingen verwijderen?",
+    "body": "Ik verwijder al je gelezen meldingen. Je kunt ze niet terughalen."
+  },
   "tabs": {
     "mine": "Van mij",
     "handle": "Te behandelen",

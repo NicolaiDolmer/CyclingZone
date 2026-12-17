@@ -88,8 +88,8 @@ export function digestText(digest: InboxDigest, t: TFunction, language: string |
 }
 
 /** Pilen på en samlet linje: en rigtig knap, så linjen også kan foldes ud med tastaturet. */
-export function DigestToggle({ expanded, controls, onToggle }: {
-  expanded: boolean; controls: string; onToggle: () => void;
+export function DigestToggle({ expanded, controls, onToggle, className }: {
+  expanded: boolean; controls: string; onToggle: () => void; className: string;
 }) {
   const { t } = useTranslation("notifications");
   return (
@@ -99,7 +99,7 @@ export function DigestToggle({ expanded, controls, onToggle }: {
       aria-controls={expanded ? controls : undefined}
       aria-label={t("digest.details")}
       onClick={(event) => { event.stopPropagation(); onToggle(); }}
-      className="-my-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-cz text-cz-3 transition-colors hover:text-cz-1 sm:min-h-9 sm:min-w-9"
+      className={className}
     >
       {expanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
     </button>

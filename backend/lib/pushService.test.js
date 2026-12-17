@@ -751,3 +751,79 @@ test("#9514 push: en besked uden tal falder tilbage til sin egen tekst", async (
   const bare = freshNote("n1", "squad_below_minimum", { metadata: { squad: "junior", seasonNumber: 7 } });
   assert.deepEqual(await seasonPush({ stage: "on", notifications: [bare] }), [{ title: "T n1", body: "M n1" }]);
 });
+
+// ── #9514: app-ikonets tal ───────────────────────────────────────────────────
+
+const signedRows = (age = {}) => ["r1", "r2", "r3"].flatMap((id) => [
+  freshNote(`s-${id}`, "academy_signed", { related_id: id, metadata: { messageCode: "notif.academySigned.message", riderName: id, contractEndSeason: 6 }, ...age }),
+  freshNote(`c-${id}`, "contract_expiring", { related_id: id, metadata: { messageParams: { rider: id, season: 6 } }, ...age }),
+]);
+
+/** Den delte fake kender ikke `count`; her tælles de ulæste, som PostgREST gør. */
+function countingSupabase(state, failingFlag) {
+  const fake = createFakeSupabase(state);
+  return { ...fake, from(table) {
+    const query = fake.from(table);
+    if (table === "app_config" && failingFlag) {
+      const broken = { select: () => broken, eq: (_column, value) => (value === failingFlag ? broken : query.select("value").eq("key", value)),
+        maybeSingle: async () => ({ data: null, error: { message: "læsefejl" } }) };
+      return { ...query, select: (columns) => (columns === "value" ? broken : query.select(columns)) };
+    }
+    if (table !== "notifications") return query;
+    return { ...query, select(columns, opts) {
+      if (!opts?.head) return query.select(columns);
+      const filters = {};
+      const counted = {
+        eq(column, value) { filters[column] = value; return counted; },
+        then: (resolve) => resolve({ error: null, count: state.notifications.filter((n) => Object.entries(filters).every(([k, v]) => n[k] === v)).length }),
+      };
+      return counted;
+    } };
+  } };
+}
+
+async function badge({ flags = {}, user = {}, notifications, queue = [], failingFlag = null }) {
+  const state = baseState({ user, notifications, queue });
+  for (const [key, value] of Object.entries(flags)) state.app_config.push({ key, value });
+  const { calls, send } = sentRecorder();
+  await runPushSweep({ supabase: countingSupabase(state, failingFlag), now: SWEEP_NOW, env: makeVapidEnv(), send });
+  assert.ok(calls.length > 0);
+  return calls.at(-1).payload.unread;
+}
+
+test("#9514 push: ikonets tal er antallet af linjer, når underskrifter er samlet", async () => {
+  const notifications = [...signedRows(), freshNote("offer", "transfer_offer_received")];
+  assert.equal(await badge({ notifications }), 7, "uden kontakt: som før");
+  assert.equal(await badge({ notifications, flags: { calm_inbox_9514: "off" } }), 7);
+  assert.equal(await badge({ notifications, flags: { calm_inbox_9514: "on" } }), 2, "én samlet linje og tilbuddet");
+  assert.equal(await badge({ notifications, flags: { calm_inbox_9514: "beta" } }), 7, "spiller uden for beta");
+  assert.equal(await badge({ notifications, flags: { calm_inbox_9514: "beta" }, user: { is_beta_tester: true } }), 2);
+});
+
+test("#9514 push: resuméet bruger samme tal", async () => {
+  const old = { created_at: "2026-10-13T05:00:00.000Z" };
+  const notifications = [...signedRows(old), freshNote("q1", "race_result", old)];
+  const queue = [{ id: "qr1", user_id: "u1", notification_id: "q1", category: categoryForType("race_result").key, reason: "quiet", queued_at: "2026-10-13T05:00:00.000Z" }];
+  assert.equal(await badge({ notifications, queue, user: { push_prefs: { categories: { [categoryForType("race_result").key]: true } } } }), 7);
+  assert.equal(await badge({ notifications, queue, flags: { calm_inbox_9514: "on" }, user: { push_prefs: { categories: { [categoryForType("race_result").key]: true } } } }), 2);
+});
+
+test("#9514 push: kan kontakten ikke læses, sendes det hidtidige tal", async () => {
+  const notifications = [...signedRows(), freshNote("offer", "transfer_offer_received")];
+  assert.equal(await badge({ notifications, flags: { calm_inbox_9514: "on" }, failingFlag: "calm_inbox_9514" }), 7);
+});
+
+test("#9514 push: ikonets tal efter et sæsonskifte er antallet af linjer", async () => {
+  const notifications = [
+    freshNote("start", "season_started", { metadata: { titleParams: { number: 7 }, messageParams: { amount: 100 } } }),
+    freshNote("pool", "board_update", { metadata: { messageCode: "notif.poolReseeded.message" } }),
+    freshNote("gone", "contract_expired_release", { metadata: { messageParams: { season: 6, contractRiders: [{ rider: "Ada" }] } } }),
+    freshNote("u23", "squad_below_minimum", { metadata: { squad: "u23", seasonNumber: 7, messageParams: { count: 5, min: 6 } } }),
+    freshNote("junior", "squad_below_minimum", { metadata: { squad: "junior", seasonNumber: 7, messageParams: { count: 4, min: 6 } } }),
+    ...signedRows(),
+  ];
+  const user = { push_prefs: { categories: { board: true } } };
+  assert.equal(await badge({ user, notifications }), 11, "uden kontakter: som før");
+  assert.equal(await badge({ user, notifications, flags: { season_digest_9514: "on" } }), 8, "skiftet og holdene, underskrifterne hver for sig");
+  assert.equal(await badge({ user, notifications, flags: { season_digest_9514: "on", calm_inbox_9514: "on" } }), 3);
+});

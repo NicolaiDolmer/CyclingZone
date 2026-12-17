@@ -79,7 +79,7 @@ for (const { width, height, label, mobile } of [
           document.body.appendChild(box);
         };
         let run: Element[] = [];
-        for (const row of document.querySelectorAll("main div.rounded-cz.border.transition-colors")) {
+        for (const row of document.querySelectorAll("main div.divide-y > div")) {
           if (texts.some((text) => (row as HTMLElement).innerText.includes(text))) { run.push(row); continue; }
           frame(run);
           run = [];

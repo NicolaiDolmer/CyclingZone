@@ -22,6 +22,10 @@
     "viewAuction": "Voir l'enchère",
     "viewDetails": "Voir les détails"
   },
+  "confirmDeleteRead": {
+    "title": "Supprimer les notifications lues ?",
+    "body": "Je supprime toutes tes notifications lues. Tu ne pourras pas les récupérer."
+  },
   "tabs": {
     "mine": "Pour moi",
     "handle": "À traiter",

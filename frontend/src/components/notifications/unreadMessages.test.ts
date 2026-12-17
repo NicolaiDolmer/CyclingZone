@@ -4,15 +4,16 @@ import { readFileSync } from "node:fs";
 
 // unreadMessages.ts importerer supabase-klienten, som kræver Vite-miljøet. Reglen
 // prøves derfor gennem countInboxMessages, og koblingen læses i kilden.
-import { countInboxMessages, type InboxRow } from "../../lib/inboxDigests.ts";
+import { countInboxMessages, INBOX_LIMIT, type InboxRow } from "../../lib/inboxDigests.ts";
 
 const src = readFileSync(new URL("./unreadMessages.ts", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../Layout.jsx", import.meta.url), "utf8");
 
 test("menuens tal og Indbakken bruger samme optælling og samme udsnit", () => {
   assert.match(layout, /return countUnreadMessages\(userId, count \|\| 0\);/);
-  assert.match(src, /countInboxMessages\(rows, options\)\.unread/);
-  assert.match(src, /const INBOX_LIMIT = 200;/);
+  assert.match(src, /\.limit\(INBOX_LIMIT\)/);
+  assert.match(src, /return unreadAsMessages\(unreadRows, /);
+  assert.equal(INBOX_LIMIT, 200);
   const page = readFileSync(new URL("../../pages/NotificationsPage.jsx", import.meta.url), "utf8");
   assert.match(page, /\.limit\(200\)/);
   assert.match(page, /countInboxMessages\(notifications, digestOptions\)/);

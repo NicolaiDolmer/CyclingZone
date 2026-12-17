@@ -22,6 +22,12 @@
 // test — se kommentaren i lib/queryParserSimple.routes.test.js.
 
 import { STATUS_CODES } from "node:http";
+import { logger9086 } from "./requestLog9086.js";
+
+// #9086: første modul på den nye logger. Linjerne herfra bærer selv kaldets
+// request-id (samme nummer som svarhovedet X-Request-Id og Sentry-tagget), så en
+// 500 i loggen kan findes ud fra det nummer, spilleren ser.
+const log = logger9086("express");
 
 /**
  * Udled HTTP-status af en fejl. Samme felt-rækkefølge som Sentrys egen
@@ -107,6 +113,39 @@ export function clientErrorBody(err, status) {
   return body;
 }
 
+// #9086: fejltekst kan bære det, klienten selv sendte. Node's JSON.parse citerer
+// kroppen ("Unexpected token 'h', \"hunter2\" is not valid JSON"), og en URIError
+// citerer stien. De to typer logges derfor kun med navn, aldrig med besked.
+const INPUT_ECHOING_ERRORS = new Set(["SyntaxError", "URIError"]);
+const MAX_LOGGED_ERROR_LENGTH = 300;
+const SAFE_TYPE_RE = /^[A-Za-z][\w.]{0,59}$/;
+
+/** Fejlens type til loggen: body-parsers `type`, ellers klassenavnet. */
+export function errorTypeForLog(err) {
+  if (!err || typeof err !== "object") return typeof err;
+  if (typeof err.type === "string" && SAFE_TYPE_RE.test(err.type)) return err.type;
+  if (typeof err.name === "string" && SAFE_TYPE_RE.test(err.name)) return err.name;
+  return "Error";
+}
+
+// Citerede værdier i en fejltekst er næsten altid input: Postgres skriver
+// `invalid input syntax for type uuid: "<det klienten sendte>"`. Begrænset
+// længde og ingen indlejring, så mønstret er lineært.
+const QUOTED_RE = /"[^"\n]{0,500}"|'[^'\n]{0,500}'|`[^`\n]{0,500}`/g;
+
+/**
+ * Tekst om en 5xx til serverloggen: første linje, citerede værdier maskeret,
+ * højst 300 tegn, og intet for fejltyper der gentager klientens input. Resten
+ * renses desuden for e-mail, Bearer og JWT af loggerens sidste port
+ * (requestLog9086.js). Hele fejlen står i Sentry under samme request_id.
+ */
+export function serverErrorTextForLog(err) {
+  if (err && typeof err === "object" && INPUT_ECHOING_ERRORS.has(err.name)) return undefined;
+  const raw = err && typeof err === "object" ? err.message : err;
+  if (raw === undefined || raw === null) return undefined;
+  return String(raw).split("\n")[0].slice(0, 2000).replace(QUOTED_RE, '"…"').slice(0, MAX_LOGGED_ERROR_LENGTH);
+}
+
 /**
  * Express' terminale fejl-middleware. Skal monteres SIDST i server.js.
  */
@@ -122,13 +161,18 @@ export function errorMiddleware(err, _req, res, next) {
   const status = resolveErrorStatus(err);
 
   if (status >= 500) {
-    console.error("[express] unhandled error:", err?.message || err);
+    // "[express]" forrest som før #9086: Railways log-vagt (scripts/ops/
+    // railway-log-watch.mjs) finder fejl på tagget først i beskeden, nul tolerance.
+    const errorType = errorTypeForLog(err);
+    log.error({ errorType }, `[express] unhandled error: ${serverErrorTextForLog(err) ?? errorType}`);
     res.status(500).json({ error: "Internal server error" });
     return;
   }
 
   // 4xx er klient-fejl, ikke driftshændelser — log kort som warn så de kan
-  // ses i Railway-loggen uden at ligne nedbrud.
-  console.warn(`[express] client error ${status}:`, err?.message || err);
+  // ses i Railway-loggen uden at ligne nedbrud. #9086: kun den tekst, klienten
+  // selv får (fast tekst for body-parser, ellers en bevidst klientvendt besked),
+  // aldrig den rå besked, der kan citere kroppen eller stien.
+  log.warn({ status, errorType: errorTypeForLog(err) }, `[express] client error ${status}: ${clientErrorMessage(err, status)}`);
   res.status(status).json(clientErrorBody(err, status));
 }
