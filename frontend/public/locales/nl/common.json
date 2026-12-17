@@ -172,7 +172,8 @@
     "unreadForum": "Nieuwe activiteit op het forum",
     "unreadRoadmap": "Nieuwe roadmap-items",
     "selectionReminder": "Selectie ontbreekt voor de deadline",
-    "selectionReminderUrgent": "Je team start niet"
+    "selectionReminderUrgent": "Je team start niet",
+    "scrollableContent": "Scrollbare inhoud"
   },
   "leaderBadge": "Leider",
   "betaBadge": "Beta",
@@ -286,6 +287,29 @@
         "pending": "Sponsorcontract wordt getekend",
         "done": "Sponsorcontract getekend"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Sneltoetsen",
+    "description": "Beweeg sneller door het spel. Alles werkt nog steeds met muis en aanraken.",
+    "then": "dan",
+    "groups": {
+      "general": "Algemeen",
+      "navigation": "Naar een pagina"
+    },
+    "items": {
+      "overview": "Alle sneltoetsen tonen",
+      "search": "Zoeken op deze pagina",
+      "goDashboard": "Dashboard",
+      "goTeam": "Mijn team",
+      "goTraining": "Dagelijkse training",
+      "goPlanning": "Planning",
+      "goMarket": "Markt",
+      "goResults": "Uitslagen"
+    },
+    "singleKeys": {
+      "label": "Sneltoetsen met één toets",
+      "hint": "Zet dit uit als je een schermlezer of spraakbesturing gebruikt. Ctrl of Cmd met / opent deze lijst nog steeds."
     }
   }
 }

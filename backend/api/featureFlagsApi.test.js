@@ -190,6 +190,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
@@ -285,6 +286,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
@@ -388,6 +390,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
@@ -452,6 +455,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     training_w1_v2: false, // #7947 W1 v2 (beta kun for beta-testere)
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
     season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket

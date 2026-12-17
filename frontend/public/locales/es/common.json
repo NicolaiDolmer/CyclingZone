@@ -172,7 +172,8 @@
     "unreadForum": "Nueva actividad en el foro",
     "unreadRoadmap": "Nuevos puntos de la hoja de ruta",
     "selectionReminder": "Falta la selección de la plantilla antes del plazo",
-    "selectionReminderUrgent": "Tu equipo no saldrá"
+    "selectionReminderUrgent": "Tu equipo no saldrá",
+    "scrollableContent": "Contenido desplazable"
   },
   "leaderBadge": "Líder",
   "betaBadge": "Beta",
@@ -286,6 +287,29 @@
         "pending": "Firmando el contrato de patrocinio",
         "done": "Contrato de patrocinio firmado"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "description": "Muévete más rápido por el juego. Todo sigue funcionando con ratón y pantalla táctil.",
+    "then": "luego",
+    "groups": {
+      "general": "General",
+      "navigation": "Ir a una página"
+    },
+    "items": {
+      "overview": "Ver todos los atajos",
+      "search": "Buscar en esta página",
+      "goDashboard": "Panel",
+      "goTeam": "Mi equipo",
+      "goTraining": "Entrenamiento diario",
+      "goPlanning": "Planificación",
+      "goMarket": "Mercado",
+      "goResults": "Resultados"
+    },
+    "singleKeys": {
+      "label": "Atajos de una sola tecla",
+      "hint": "Desactívalos si usas un lector de pantalla o control por voz. Ctrl o Cmd con / sigue abriendo esta lista."
     }
   }
 }
