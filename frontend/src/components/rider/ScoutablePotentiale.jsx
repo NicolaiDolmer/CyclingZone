@@ -150,6 +150,8 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
   // Ejer 3/12 (#9065): en knap, der ikke kan bruges, vises ikke. Fuldt scoutede og
   // egne ryttere har ingen Scout-knap; en optaget spejder forklares stadig i tooltip'en.
   const scoutable = !ownRider && level < maxLevel;
+  // #8024: med kontakten tændt viser en egen rytter aldrig kig ("Scouted N times") eller "x/y".
+  const hideOwnLooks = ownRider && scouting.ownRidersLearnOnly === true;
 
   // Kompakt kontekst (kort/tabelrække) → et lille fejl-mærke i stedet for en
   // fuld banner (samme kontrakt som RiderScoutingTab.jsx).
@@ -232,7 +234,7 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
       <PotentialEstimate
         view={view}
         size={estimateSize}
-        sub={showLooks && !view.hidden && level > 0 ? t("rider:potentialEstimate.scoutedTimes", { count: level }) : null}
+        sub={showLooks && !hideOwnLooks && !view.hidden && level > 0 ? t("rider:potentialEstimate.scoutedTimes", { count: level }) : null}
         action={view.hidden && view.reason === "learning"
           ? null
           : hasAction || scoutErrorBadge ? <>{pendingBadge}{scoutButton}{scoutErrorBadge}</> : null}
@@ -274,7 +276,7 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
           <PotentialRoleBox role={estimate.role} lo={band.lo} hi={band.hi} variant={large ? "full" : "short"} />
         )}
         {!labelAsTitle && label && <span className="text-2xs text-cz-3">{label}</span>}
-        {!hideLevel && level > 0 && (
+        {!hideLevel && !hideOwnLooks && level > 0 && (
           <span className="text-3xs font-mono text-cz-3" title={t("rider:scouting.levelTitle")}>
             {level}/{maxLevel}
           </span>
@@ -296,7 +298,7 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
   return (
     <span className="inline-flex items-center gap-2 flex-wrap">
       <PotentialeStars range={estimate} label={label} large={large} labelAsTitle={labelAsTitle} />
-      {!hideLevel && level > 0 && (
+      {!hideLevel && !hideOwnLooks && level > 0 && (
         <span className="text-3xs font-mono text-cz-3" title={t("rider:scouting.levelTitle")}>
           {level}/{maxLevel}
         </span>

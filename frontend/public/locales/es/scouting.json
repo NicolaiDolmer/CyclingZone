@@ -109,6 +109,7 @@
     "notAFactLong": "Una estimación, no un hecho. Incluso una lectura segura puede desviarse un poco.",
     "builtOnLabel": "Se basa en",
     "builtOnOwn": "Su entrenamiento en tu equipo",
+    "learnOwnRiders": "Conoces mejor a tus propios corredores a medida que entrenan contigo.",
     "builtOnNamed": "{count, plural, one {# vistazo} other {# vistazos}} de {name} (ojeador de nivel {tier})",
     "builtOnDefault": "{count, plural, one {# vistazo} other {# vistazos}} del ojeador por defecto de tu equipo (valoración {overall})",
     "nextLookLabel": "Un vistazo más",

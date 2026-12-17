@@ -257,6 +257,7 @@ import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js"
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
 import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { refuseOwnRiderScout, readBoughtKnowledgeSwitch } from "../lib/boughtRiderKnowledge8024.js";
 import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, queueMaxFor, isUuid, sanitizeMissionCriteria } from "../lib/scoutQueue.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
@@ -2535,14 +2536,17 @@ async function loadScoutState(teamId) {
 router.get("/scouting/me", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
-    const [{ state }, scoutSystemEnabled] = await Promise.all([
+    const [{ state }, scoutSystemEnabled, boughtSwitch] = await Promise.all([
       loadScoutState(req.team.id),
       isScoutSystemEnabled(req),
+      readBoughtKnowledgeSwitch(supabase),
     ]);
     // #2244: mens job-modellen er 'on' rapporteres den ved siden af den gamle
     // slots-state (slots-tal er da uændrede/historiske — job-modellen er sandheden).
     const jobModel = scoutSystemEnabled ? await getScoutState(req.team.id, supabase) : null;
-    res.json({ ...state, teamId: req.team.id, scoutSystemEnabled, ...(jobModel ? { jobModel } : {}) });
+    // #8024: med kontakten tændt kan egne ryttere ikke scoutes; UI'et viser da
+    // "lær dem at kende"-linjen i stedet for kig og "x of 3".
+    res.json({ ...state, teamId: req.team.id, scoutSystemEnabled, ownRidersLearnOnly: boughtSwitch.on, ...(jobModel ? { jobModel } : {}) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2869,6 +2873,10 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
       if (!riderId) return res.status(400).json({ error: "riderId required" });
       // Opus-dom 7/12 (fund 5): et ugyldigt id er en 400, ikke en FK-fejl (500).
       if (!isUuid(riderId)) return res.status(400).json({ error: "invalid_rider" });
+      // #8024 regel 2: en egen rytter afvises, før kapacitet og betaling, så den
+      // aldrig ender i køen. Slukket kontakt: intet opslag, som før.
+      const ownRefusal = await refuseOwnRiderScout(supabase, { teamId: req.team.id, riderId });
+      if (ownRefusal) return res.status(409).json(ownRefusal);
       result = await startTargetAssignment({ teamId: req.team.id, riderId, seasonId }, supabase);
     } else if (kind === "mission") {
       const criteria = req.body?.criteria;

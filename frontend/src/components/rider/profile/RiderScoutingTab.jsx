@@ -303,7 +303,7 @@ function LearningCard({ view, t }) {
 
 // #6110 Udvikling 2.0 (spec §3.6): skønnet er hele kortet. Stort tal + ord, måleren,
 // hvad skønnet bygger på, og en sekundær scout igen-knap. Intet interval pr. type.
-function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
+function EstimateCard({ view, report, canLookAgain, scoutAction, learnOwn = false, t }) {
   const scoutMeta = report.scout;
   const looks = report.looks ?? report.level ?? 0;
   const builtOn = report.own
@@ -340,6 +340,10 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
           )}
         </dl>
         {canLookAgain && <div className="mt-1.5">{scoutAction}</div>}
+        {/* #8024 (wireframe tilstand 3+4, ejer 7/12): egne ryttere scoutes ikke; viden vokser med træningen. */}
+        {learnOwn && report.own && (
+          <p className="text-cz-2 text-[12px] mt-2.5 mb-0" data-testid="scouting-learn-own">{t("scouting:potentialEstimate.learnOwnRiders")}</p>
+        )}
         <p className="text-cz-3 text-3xs mt-3 mb-0">{t("scouting:potentialEstimate.notAFactLong")}</p>
       </div>
     </SectionCard>
@@ -349,10 +353,10 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
 // #6110: skønnet er kortet, og prognosen pr. ryttertype står under det igen, for egne og
 // scoutede ryttere: ét tal pr. type med samme regel som den samlede prognose. Serveren
 // sender kun listen, når der er noget at vise; uscoutede, skjulte og AI-holdets ryttere har ingen.
-export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, t, lang }) {
+export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, learnOwn = false, t, lang }) {
   return (
     <div className="space-y-3">
-      <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
+      <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} learnOwn={learnOwn} t={t} />
       {report.types?.length > 0 && (
         <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}
           basis={report.typesBasis ?? "prognosis"} fallback={report.typesFallback ?? null}>
@@ -378,6 +382,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
   const {
     maxLevel, scout, scoutingId, slots, levels,
     scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor,
+    ownRidersLearnOnly = false,
   } = scouting;
   // Scout-niveauet kan også stige via hero'ens scout-knap (useScouting er delt
   // side-state) — genindlæs rapporten når niveauet ændrer sig, uanset hvor der
@@ -532,6 +537,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
           report={report}
           rider={rider}
           canLookAgain={!report.own && level < maxLevel}
+          learnOwn={ownRidersLearnOnly}
           scoutAction={<>{scoutButton("scouting.rescout")}{scoutErrorLine}</>}
           t={t}
           lang={i18n.language}
@@ -653,6 +659,11 @@ export default function RiderScoutingTab({ rider, scouting }) {
           </p>
         )}
         {/* #9106: hint og knap følger samme regel, så teksten aldrig står uden knap. */}
+        {own && ownRidersLearnOnly && (
+          <p className="mt-3.5 pt-3 border-t border-cz-border text-cz-2 text-[12px] m-0" data-testid="scouting-learn-own">
+            {t("scouting:potentialEstimate.learnOwnRiders")}
+          </p>
+        )}
         {!own && level < maxLevel && (canScout || busy || pending) && (
           <div className="mt-3.5 pt-3 border-t border-cz-border flex items-center gap-3 flex-wrap">
             <p className="text-cz-3 text-[12px] m-0">{t("profile.scouting.rescoutHint")}</p>

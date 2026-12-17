@@ -109,6 +109,7 @@
     "notAFactLong": "Et skøn, ikke et facit. Selv en sikker vurdering kan ramme lidt ved siden af.",
     "builtOnLabel": "Bygger på",
     "builtOnOwn": "Hans træning på dit hold",
+    "learnOwnRiders": "Du lærer dine egne ryttere bedre at kende, når de træner hos dig.",
     "builtOnNamed": "{count, plural, one {# kig} other {# kig}} af {name} (tier {tier}-spejder)",
     "builtOnDefault": "{count, plural, one {# kig} other {# kig}} af holdets standard-spejder (rating {overall})",
     "nextLookLabel": "Endnu et kig",

@@ -312,6 +312,10 @@ function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) 
         <span className={LABEL}>{t("rider:header.potential")}</span>
         <ScoutablePotentiale rider={{ id: riderId }} scouting={scouting} showLooks={!isOwn} />
       </div>
+      {/* #8024: egne ryttere scoutes ikke (kontakten bought_keeps_knowledge_8024). */}
+      {isOwn && scouting.ownRidersLearnOnly && (
+        <p className="mt-1.5 mb-0 text-2xs text-cz-3" data-rider-hover-learn-own="">{t("scouting:potentialEstimate.learnOwnRiders")}</p>
+      )}
       {prognosis && (
         <div className="mt-2 flex items-center justify-between gap-3" data-rider-hover-prognosis="">
           <span className={LABEL} title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</span>
