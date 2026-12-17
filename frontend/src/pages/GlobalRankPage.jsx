@@ -175,6 +175,30 @@ function GlobalRankBody() {
     },
   ];
 
+  // #9329 (#9447): division og søgning i tabellens ramme, kun med kontakten tændt på computer.
+  // Slukket kontakt og telefon beholder filterlinjen over tabellen.
+  const divisionOptions = [
+    { value: DIV_ALL, label: `${t("divisionAll")} (${teams.length})` },
+    ...divCounts.map(({ div, count }) => ({ value: div, label: `${t("division", { n: div })} (${count})` })),
+  ];
+  const titleBar = standardRows ? {
+    page: "global-rank",
+    choices: [{
+      key: "division",
+      ariaLabel: t("divisionSelectLabel"),
+      value: divFilter,
+      onChange: (e) => setDivFilter(e.target.value === DIV_ALL ? DIV_ALL : Number(e.target.value)),
+      options: divisionOptions,
+    }],
+    search: { value: search, onChange: (e) => setSearch(e.target.value), placeholder: t("searchPlaceholder"), testId: "global-rank-search" },
+  } : undefined;
+  const emptyState = (
+    <EmptyState
+      icon={<PodiumIcon className="w-8 h-8 text-cz-3" aria-hidden="true" />}
+      title={search ? t("noMatch") : t("noData")}
+    />
+  );
+
   // Leder-guld-tint (global_rank===1) + "mig"-ring (samme inset-konvention som
   // StandingsPage's rowProps) + helrække-klik til holdsiden.
   function rowProps(row) {
@@ -213,8 +237,9 @@ function GlobalRankBody() {
         {/* #9329: standardrækken brydes ikke. Kolonnen må derfor blive smallere end
             tabellen, så tabellen ruller til siden i sin ramme i stedet for at skubbe sidepanelet ud. */}
         <div className={standardRows ? "min-w-0" : undefined}>
-          {/* Filter-bar (T2-recept): division-select + search Input. */}
-          <div className="mb-4 flex flex-wrap items-center gap-3">
+          {/* Filter-bar (T2-recept): division-select + search Input. #9329 (#9447): med
+              kontakten tændt på computer ligger valgene i tabellens ramme (titleBar). */}
+          {!standardRows && <div className="mb-4 flex flex-wrap items-center gap-3">
             <Select
               size="sm"
               aria-label={t("divisionSelectLabel")}
@@ -230,9 +255,9 @@ function GlobalRankBody() {
               <Input type="text" size="sm" value={search} onChange={e => setSearch(e.target.value)}
                 placeholder={t("searchPlaceholder")} />
             </div>
-          </div>
+          </div>}
 
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && !standardRows ? (
             <EmptyState
               icon={<PodiumIcon className="w-8 h-8 text-cz-3" aria-hidden="true" />}
               title={search ? t("noMatch") : t("noData")}
@@ -249,6 +274,8 @@ function GlobalRankBody() {
                 rowKey={(row) => row.team_id}
                 rowProps={rowProps}
                 count={t("legendFormula")}
+                titleBar={titleBar}
+                empty={standardRows ? emptyState : undefined}
               />
 
               {totalPages > 1 && (

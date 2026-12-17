@@ -68,3 +68,12 @@ test("navnecellens klasser står ordret, så Tailwind finder dem", () => {
   assert.match(code, /const NAME_CELL = "flex flex-wrap items-center gap-2";/, "navnecellen med slukket kontakt og på telefon er som før");
   assert.match(code, /const NAME_CELL_STANDARD = "flex h-\[18px\] items-center gap-2 whitespace-nowrap";/);
 });
+
+test("division og søgning ligger i tabellens ramme med tændt kontakt på computer (#9447)", () => {
+  assert.match(code, /const titleBar = standardRows \? \{/, "titleBar kun med standardRows");
+  assert.match(code, /titleBar=\{titleBar\}/);
+  assert.match(code, /\{!standardRows && <div className="mb-4 flex flex-wrap items-center gap-3">/, "filterlinjen over tabellen kun med slukket kontakt");
+  assert.match(code, /filtered\.length === 0 && !standardRows \?/, "tom søgning med tændt kontakt viser tabellen med valgene");
+  assert.match(code, /empty=\{standardRows \? emptyState : undefined\}/);
+  assert.match(code, /testId: "global-rank-search"/);
+});

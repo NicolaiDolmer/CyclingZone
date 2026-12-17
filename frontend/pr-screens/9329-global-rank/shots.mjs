@@ -157,12 +157,48 @@ const server = http.createServer(sirv(DIST, { single: true, dev: true }));
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const base = `http://127.0.0.1:${server.address().port}`;
 const CONSENT = JSON.stringify({ necessary: true, analytics: false, updated_at: "2026-11-26T00:00:00Z" });
-const VIEWS = [
+// CZ_VALG=A (#9447): kun 1024 px med tændt kontakt, to billeder: "i dag" og valg A
+// (holdnavnet afkortes med "...", så pointene står helt inde i rammen). Valg A er
+// kun CSS lagt på i browseren til billedet; der er ingen rettelse i koden.
+const VALG_A = process.env.CZ_VALG === "A";
+const VIEWS = VALG_A ? [{ key: "1024", width: 1024, height: 700, themes: ["light"] }] : [
   { key: "1440", width: 1440, height: 900, themes: ["light", "dark"] },
   { key: "390", width: 390, height: 844, themes: ["light", "dark"], phone: true },
   // Smal computer: tabellen er bredere end rammen, så scrollbarens plads kan ses.
   { key: "1024", width: 1024, height: 700, themes: ["light"] },
 ];
+
+// Valg A: afkort holdnavnet så meget, at tabellen ikke længere er bredere end rammen.
+function truncateNames() {
+  const table = document.querySelector('[data-table-engine="tanstack"] table');
+  let scroller = table.parentElement;
+  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+  const over = table.scrollWidth - scroller.clientWidth;
+  const links = [...table.querySelectorAll("tbody td:first-child a")];
+  const widest = Math.max(...links.map((a) => a.getBoundingClientRect().width));
+  const cap = Math.max(60, Math.floor(widest - Math.max(0, over) - 16));
+  const style = document.createElement("style");
+  style.textContent = `[data-table-engine="tanstack"] tbody td:first-child a{display:inline-block;max-width:${cap}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}`;
+  document.head.appendChild(style);
+  return { overFoer: over, navnLoft: cap };
+}
+
+// Står pointene helt inde i rammen? (højre kant af pointcellen mod rammens højre kant)
+function pointFacts() {
+  const table = document.querySelector('[data-table-engine="tanstack"] table');
+  let scroller = table.parentElement;
+  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+  const cells = [...table.querySelectorAll("tbody tr td:last-child span")];
+  const right = scroller.getBoundingClientRect().right;
+  return {
+    tabelBredde: Math.round(table.scrollWidth),
+    rammeBredde: Math.round(scroller.clientWidth),
+    vandretRul: table.scrollWidth > scroller.clientWidth,
+    pointAfskaaret: cells.filter((c) => c.getBoundingClientRect().right > right + 0.5).length,
+    pointCeller: cells.length,
+    afkortedeNavne: [...table.querySelectorAll("tbody td:first-child a")].filter((a) => a.scrollWidth > a.clientWidth + 1).length,
+  };
+}
 const results = {};
 // Headless skjuler ellers scrollbarer; billederne skal vise, hvor scrollbaren står.
 const browser = await chromium.launch({ executablePath: process.env.CZ_CHROMIUM || undefined, ignoreDefaultArgs: ["--hide-scrollbars"] });
@@ -192,6 +228,20 @@ try {
         await page.screenshot({ path: join(OUT, `${name(step)}.png`) });
         console.log(`ok ${name(step)}`);
       };
+      if (VALG_A) {
+        const shotA = async (variant) => {
+          const key = `verdensrangliste-1024-${variant}`;
+          results[key] = await page.evaluate(pointFacts);
+          await page.screenshot({ path: join(OUT, `${key}.png`) });
+          console.log(`ok ${key}`);
+        };
+        await shotA("i-dag");
+        results["verdensrangliste-1024-valg-a-css"] = await page.evaluate(truncateNames);
+        await page.waitForTimeout(300);
+        await shotA("valg-a");
+        await ctx.close();
+        continue;
+      }
       await shot("top");
       // Rul siden 520 px ned (samme afstand før og efter, så tallene kan sammenlignes).
       await page.evaluate(scrollPage, 520);
@@ -209,4 +259,4 @@ try {
   await browser.close();
   server.close();
 }
-writeFileSync(join(OUT, `maalinger-${STATE}.json`), `${JSON.stringify(results, null, 2)}\n`);
+writeFileSync(join(OUT, VALG_A ? "maalinger-valg-a-1024.json" : `maalinger-${STATE}.json`), `${JSON.stringify(results, null, 2)}\n`);

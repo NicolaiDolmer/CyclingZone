@@ -186,6 +186,33 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     await expect(page.locator("table tbody tr").first()).toContainText(RANKS[0].name);
   });
 
+  test("kontakten tændt på computer: division og søgning ligger i tabellens ramme; slukket står de over tabellen", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    const engine = page.locator('[data-table-engine="tanstack"]');
+    const division = engine.getByRole("combobox", { name: /Division/i });
+    await expect(division, "divisionsvælgeren står i tabellens ramme").toHaveCount(1);
+    await expect(page.getByRole("combobox", { name: /Division/i }), "kun én divisionsvælger").toHaveCount(1);
+    const search = engine.getByTestId("global-rank-search");
+    await expect(search, "søgningen står i tabellens ramme").toHaveCount(1);
+
+    await division.selectOption("1");
+    await expect(page.locator("table tbody tr[data-row-index]")).toHaveCount(12);
+    await division.selectOption("all");
+    await search.fill(RANKS[0].name);
+    await expect(page.locator("table tbody tr[data-row-index]")).toHaveCount(1);
+    await expect(page.locator("table tbody tr[data-row-index]").first()).toContainText("#1");
+
+    // Intet fund: den tomme tilstand står inde i tabellen, og valgene bliver stående.
+    await search.fill("zzz-intet-hold");
+    await expect(page.locator("table tbody tr[data-row-index]")).toHaveCount(0);
+    await expect(engine.getByTestId("global-rank-search")).toHaveValue("zzz-intet-hold");
+    await expect(engine.getByRole("combobox", { name: /Division/i })).toHaveCount(1);
+
+    await setSwitch(page, false);
+    await expect(page.locator('[data-table-engine="tanstack"]')).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: /Division/i }), "slukket kontakt: vælgeren står over tabellen som før").toHaveCount(1);
+  });
+
   test("kontakten tændt: overskriften står fast ved rul, navnet står fast ved rul til siden, og scrollbaren står nederst", async ({ page }) => {
     await openWithSwitch(page, true, NARROW);
     const frame = await page.locator("[data-table-frame]").getAttribute("data-table-frame");
