@@ -64,7 +64,6 @@
   "debt": {
     "label": "Dette totale",
     "ceiling": "Plafond : {value} CZ$",
-    "headroom": "Marge sous le plafond : {value} CZ$",
     "accruedInterest": "Dont {value} CZ$ d'intérêts courus",
     "unavailable": "Impossible de charger tes emprunts"
   },
@@ -205,7 +204,7 @@
     },
     "debtCeiling": {
       "title": "Emprunts et ton plafond de dette",
-      "body": "Chaque division a un plafond de dette totale. Dans Emprunts, tu vois ton plafond, la marge qu'il te reste et les intérêts. Une fois le plafond atteint, les nouveaux emprunts sont bloqués, et la direction pénalise aussi les dépenses excessives lors de l'évaluation de la saison."
+      "body": "Chaque division a un plafond de dette totale. Dans Emprunts, tu vois ton plafond, combien tu peux emprunter maintenant et les intérêts. Une fois le plafond atteint, les nouveaux emprunts sont bloqués, et la direction pénalise aussi les dépenses excessives lors de l'évaluation de la saison."
     },
     "txHistory": {
       "title": "Suis la trésorerie",

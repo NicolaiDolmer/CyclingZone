@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { formatNumber } from "../lib/intl";
@@ -13,6 +13,12 @@ import OnboardingTour from "../components/OnboardingTour";
 import { LoanConfirmModal } from "../components/LoanConfirmModal";
 import { startTour } from "../lib/onboardingTour";
 import { logEvent } from "../lib/logEvent";
+import { maxLoanNow } from "../lib/financeTelemetry.ts";
+import {
+  trackFinanceColumnToggled, trackFinanceForecastViewed, trackFinanceHistoryCategory, trackFinanceHistorySeason,
+  trackFinanceHorizonChanged, trackFinanceLoanConfirmed, trackFinanceLoanStarted, trackFinanceTabOpened,
+  trackFinanceTourFinished, trackFinanceTourStarted, trackFinanceViewed,
+} from "../lib/financeEvents.ts";
 import { FINANCE_CATEGORIES, buildCategoryOrFilter } from "../lib/financeCategories";
 import { computeLoanRiskSummary } from "../lib/loanRisk";
 import { computeReservedBalance } from "../lib/availableBalance";
@@ -104,6 +110,22 @@ export default function FinancePage() {
       return p;
     }, { replace: true });
 
+  // #4025: åbningen tælles én gang pr. besøg, med den fane og det sted den begyndte.
+  const { state: entryState } = useLocation();
+  const navigationType = useNavigationType();
+  const viewLoggedRef = useRef(false);
+  useEffect(() => {
+    if (viewLoggedRef.current) return;
+    viewLoggedRef.current = true;
+    trackFinanceViewed(activeTab, entryState, navigationType);
+  }, [activeTab, entryState, navigationType]);
+
+  // Kun spillerens egne faneklik; sidens egne skift (rundvisningen) bruger setTab.
+  function openTab(tab) {
+    if (tab !== activeTab) trackFinanceTabOpened(tab);
+    setTab(tab);
+  }
+
   const [loanData, setLoanData] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [team, setTeam] = useState(null);
@@ -151,6 +173,15 @@ export default function FinancePage() {
   useEffect(() => {
     if (!forecastLoading && forecast) logEvent("feature_finance_forecast_card_viewed");
   }, [forecastLoading, forecast]);
+
+  // #4025: eventet ovenfor fyrer ved hver hentning (også ved ny horisont). Dette
+  // tæller besøg, hvor kortet blev vist.
+  const forecastViewLoggedRef = useRef(false);
+  useEffect(() => {
+    if (forecastViewLoggedRef.current || forecastLoading || !forecast || activeTab !== "overview") return;
+    forecastViewLoggedRef.current = true;
+    trackFinanceForecastViewed();
+  }, [forecastLoading, forecast, activeTab]);
 
   async function refetchForecast(nextSeasonsAhead) {
     setForecastLoading(true);
@@ -211,6 +242,17 @@ export default function FinancePage() {
   function handleStartTour() {
     if (activeTab !== "overview") setTab("overview");
     startTour("finance");
+    trackFinanceTourStarted();
+  }
+
+  // #4025: ét lån tælles som begyndt, første gang der står et beløb.
+  const loanStartedRef = useRef(false);
+  function changeLoanAmount(value) {
+    if (value != null && !loanStartedRef.current) {
+      loanStartedRef.current = true;
+      trackFinanceLoanStarted(loanType);
+    }
+    setLoanAmount(value);
   }
 
   // #4068: loadAll er memoized (useCallback) så mount-effekten kan liste den
@@ -434,6 +476,8 @@ export default function FinancePage() {
       }
       const result = res.data || {};
       if (res.ok) {
+        trackFinanceLoanConfirmed(loanType);
+        loanStartedRef.current = false;
         showMsg(t("msg.loanCreated", { amount: formatNumber(amount) }));
         setLoanAmount(null);
         setShowLoanConfirm(false);
@@ -545,9 +589,8 @@ export default function FinancePage() {
   // som serverens loft-validering — ingen klient-kopi der kan drifte).
   const maxPrincipal = selectedConfig?.max_principal ?? null;
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
-  const debtHeadroom = loanData?.debt_ceiling != null
-    ? Math.max(0, loanData.debt_ceiling - (loanData?.total_debt || 0))
-    : null;
+  // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
+  const maxLoan = maxLoanNow(configs);
   const loanFeeNum = selectedConfig ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
   // #2815: risk-summary for det INDTASTEDE beløb — driver LoanConfirmModal
   // (isHighDebt). #6935: rente-prognosen er fjernet (kunne vise forkerte tal).
@@ -576,17 +619,28 @@ export default function FinancePage() {
   const lastDay = lastDayChange(seasonTxs.rows, balanceNow, seasonTxs.at);
   const currentLedger = thisSeasonLedger(seasonSwitch, prizeSummary.rows);
   const nextLedger = nextSeasonLedger(forecast, seasonSwitch?.season?.next_number ?? null);
-  // Målinger på Overblik: kobles til financeEvents.js (#4025), når trin 1 har
-  // lagt hjælperen på main. Indtil da gør den intet.
-  const trackOverview = () => {};
-  function changeHorizon(value) {
+  // #4025: Overblikkets målinger går gennem financeEvents.ts, så den nye form
+  // sender de samme hændelser som den gamle. Fold-ud har ingen hændelse i
+  // kataloget endnu, så de sendes ikke.
+  const trackOverview = (event, props) => {
+    if (event === "season_switch") {
+      trackFinanceColumnToggled(props?.season === "current" ? "this_season" : "next_season");
+    }
+  };
+  function loadHorizon(value) {
     setSeasonsAhead(value);
     refetchForecast(value);
+  }
+  // Spillerens eget valg af antal sæsoner tælles; at folde Flere sæsoner ud gør ikke.
+  function changeHorizon(value) {
+    trackFinanceHorizonChanged(value);
+    loadHorizon(value);
   }
 
   return (
     <div className="max-w-4xl mx-auto">
-      <OnboardingTour pageKey="finance" steps={tourSteps} />
+      <OnboardingTour pageKey="finance" steps={tourSteps}
+        onFinish={trackFinanceTourFinished} />
 
       <PageHeader
         title={t("page.title")}
@@ -619,7 +673,7 @@ export default function FinancePage() {
         </div>
       )}
 
-      <Tabs value={activeTab} onChange={setTab} className="mt-1">
+      <Tabs value={activeTab} onChange={openTab} className="mt-1">
         <div data-tour="finance-tabs">
           <TabList label={t("page.title")} className="mb-[10px]">
             <Tab value="overview">{t("tabs.overview")}</Tab>
@@ -655,7 +709,7 @@ export default function FinancePage() {
                     onHorizon={changeHorizon}
                     forecastRows={seasonsAhead > 1 ? forecast?.forecasts ?? [] : []}
                     forecastSummary={seasonsAhead > 1 ? forecast?.summary ?? null : null}
-                    onMoreSeasons={() => { if (seasonsAhead < 2) changeHorizon(2); }}
+                    onMoreSeasons={() => { if (seasonsAhead < 2) loadHorizon(2); }}
                     onTrack={trackOverview}
                   />
                 </div>
@@ -663,7 +717,7 @@ export default function FinancePage() {
             </div>
             <FinanceWarnings warnings={forecast?.warnings} />
             <div data-tour="finance-loans">
-              <FinanceLoanSummary loanData={loanData} accruedInterest={totalAccruedInterest} onOpenTab={setTab} />
+              <FinanceLoanSummary loanData={loanData} accruedInterest={totalAccruedInterest} onOpenTab={openTab} />
             </div>
           </div>
         </TabPanel>
@@ -679,9 +733,10 @@ export default function FinancePage() {
                 {t("debt.ceiling", { value: formatNumber(loanData.debt_ceiling) })}
               </p>
             )}
-            {debtHeadroom != null && (
+            {/* #4025: det, man kan låne lige nu (gebyret tæller med), ikke pladsen under loftet. */}
+            {maxLoan != null && (
               <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
-                {t("debt.headroom", { value: formatNumber(debtHeadroom) })}
+                {t("loans.take.maxBorrowable", { value: formatNumber(maxLoan) })}
               </p>
             )}
             {/* #2304: påløbet rente på de aktive lån. */}
@@ -810,7 +865,7 @@ export default function FinancePage() {
                   <div>
                     <label className="block text-cz-3 text-xs mb-1">{t("loans.take.amountLabel")}</label>
                     <AmountInput value={loanAmount}
-                      onValueChange={v => setLoanAmount(v)}
+                      onValueChange={changeLoanAmount}
                       placeholder={t("loans.take.amountPlaceholder")}
                       className={`${controlClass()} w-full`} />
                   </div>
@@ -837,7 +892,7 @@ export default function FinancePage() {
                           iøjnefaldende handling på siden. Selve friktionen ved høj
                           gældsgrad sidder i LoanConfirmModal (nedenfor), ikke her. */}
                       <Button type="button" variant="ghost" size="sm"
-                        onClick={() => setLoanAmount(maxPrincipal)}
+                        onClick={() => changeLoanAmount(maxPrincipal)}
                         className="shrink-0 text-cz-3">
                         {t("loans.take.useMax")}
                       </Button>
@@ -940,7 +995,10 @@ export default function FinancePage() {
                   transaktionslisten nedenunder — "Alle" (default) viser al
                   historik uden sæson-filter. */}
               <Select id="finance-history-season" size="sm" value={historySeasonId}
-                onChange={e => setHistorySeasonId(e.target.value)} className="w-auto">
+                onChange={e => {
+                  trackFinanceHistorySeason(e.target.value, seasons);
+                  setHistorySeasonId(e.target.value);
+                }} className="w-auto">
                 <option value={ALL_SEASONS}>{t("history.allSeasons")}</option>
                 {seasons.map(s => (
                   <option key={s.id} value={s.id}>
@@ -975,7 +1033,10 @@ export default function FinancePage() {
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => setTxCategory(cat)}
+                  onClick={() => {
+                    if (cat !== txCategory) trackFinanceHistoryCategory(cat);
+                    setTxCategory(cat);
+                  }}
                   aria-pressed={txCategory === cat}
                   className={`min-h-[32px] px-3 py-1 rounded-cz text-xs font-medium border transition-colors
                     ${txCategory === cat

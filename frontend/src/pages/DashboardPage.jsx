@@ -1,5 +1,6 @@
 import { Skeleton } from "../components/ui/index.js";
 import { useState, useEffect, useMemo, Fragment } from "react";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { copenhagenDayKey } from "../lib/raceCentre.js";
 import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, readSquadCtaCountdownHint, writeSquadCtaHint } from "../lib/dashboardReserveHints.ts"; // #9181
 import { useDashboardData } from "../data/dashboardData.ts"; // #6494
@@ -600,7 +601,7 @@ export default function DashboardPage() {
           <>
             {/* #2288 E — synlig klikbar affordance: hover-underline + chevron, så
                 saldoblokken læses som et link (den linker allerede til /finance). */}
-            <Link to="/finance" className="flex items-center gap-1 text-right group" title={t("common:sidebar.balance")}>
+            <Link to="/finance" state={financeLinkState("dashboard")} className="flex items-center gap-1 text-right group" title={t("common:sidebar.balance")}>
               <div>
                 <p className="text-cz-accent-t font-mono font-bold text-xl tabular-nums group-hover:underline">
                   {marketBalance?.mode === "available"

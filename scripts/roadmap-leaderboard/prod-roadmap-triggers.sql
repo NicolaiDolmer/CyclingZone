@@ -1,12 +1,13 @@
 -- #9108 · Testfixture: prods public-triggere paa roadmap_items, app_config og roadmap_votes, ordret fra
 -- pg_get_functiondef/pg_get_triggerdef (read-only, 4/12-2026). Kilder: 2026-10-05-5387, 2026-10-15-6693,
--- 2026-11-12-8051, 2026-11-13-8129, 2026-11-23-8584, 2026-11-27-8719. community_ideas-triggerne kommer fra
+-- 2026-11-12-8051, 2026-11-13-8129, 2026-11-23-8584, 2026-11-27-8719, 2026-12-17-9136. community_ideas-triggerne kommer fra
 -- 2026-12-03-6923-player-ideas.sql, som testen koerer uaendret. Opdatér fixturen, hvis de aendres i prod.
 CREATE OR REPLACE FUNCTION public.roadmap_has_fixed_horizon(value text)
  RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT CASE
     WHEN value ~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}$' THEN pg_input_is_valid(value, 'date')
+    WHEN value ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$' THEN true
     WHEN value ~ '^20[0-9]{2}-W(0[1-9]|[1-4][0-9]|5[0-3])$' THEN
       right(value, 2)::integer <= extract(week FROM make_date(left(value, 4)::integer, 12, 28))
     ELSE coalesce(value ~ '^(season_[1-9][0-9]?(_start)?|q[1-4]_20[0-9]{2})$', false)

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { supabase } from "../lib/supabase";
 import { satisfactionToModifier, getPlanDuration, isBoardGoalAchieved, computeOverallBoardSatisfaction } from "../lib/boardUtils";
 import { getBoardGoalLabel } from "../lib/boardGoalLabel";
@@ -2756,7 +2757,7 @@ export default function BoardPage() {
         title={t("page.title")}
         subtitle={t("page.subtitle")}
         actions={
-          <Link to="/finance" className={`${buttonClass({ variant: "secondary", size: "sm" })} gap-1.5`}>
+          <Link to="/finance" state={financeLinkState("board")} className={`${buttonClass({ variant: "secondary", size: "sm" })} gap-1.5`}>
             <CoinIcon size={16} aria-hidden="true" /> {t("page.financeLink")}
           </Link>
         }

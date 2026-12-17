@@ -1,0 +1,9 @@
+{
+  // #9085: typecheck af Vitest-prøverne (samme greb som ../tsconfig.json for e2e):
+  // strict på .ts/.tsx, appens .jsx-komponenter passerer urørt.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node", "@testing-library/jest-dom"]
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../../vitest.config.ts"]
+}

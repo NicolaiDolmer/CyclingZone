@@ -64,7 +64,6 @@
   "debt": {
     "label": "Total debt",
     "ceiling": "Cap: {value} CZ$",
-    "headroom": "Room under cap: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ interest accrued",
     "unavailable": "Could not load your loans"
   },
@@ -205,7 +204,7 @@
     },
     "debtCeiling": {
       "title": "Loans and your debt cap",
-      "body": "Each division has a cap on total debt. Under Loans you see your cap, how much room you have left and the interest. At the cap, new loans are blocked, and the board also punishes overspending at the season review."
+      "body": "Each division has a cap on total debt. Under Loans you see your cap, how much you can borrow right now and the interest. At the cap, new loans are blocked, and the board also punishes overspending at the season review."
     },
     "txHistory": {
       "title": "Follow the cashflow",

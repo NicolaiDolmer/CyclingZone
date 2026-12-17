@@ -399,7 +399,7 @@
       "toggleAria": "Elige la columna de qué temporada mostrar"
     },
     "chip": {
-      "signedContracts": "Contratos firmados"
+      "noWagesBooked": "Sin salarios contabilizados esta temporada"
     },
     "row": {
       "sponsorBase": "Patrocinio (base)",

@@ -6,6 +6,7 @@ import {
   ageForSeason,
   LAUNCH_REFERENCE_YEAR,
   loadRetiringRiderIds,
+  loadTeamRetiringRiderIds,
   seasonStartRetirementInputs,
   willRetireAtSeasonStart,
 } from "./riderProgressionEngine.js";
@@ -41,6 +42,11 @@ function createMockSupabase(state) {
         return builder(table, op, nf, patch);
       },
       order() { return builder(table, op, filters, patch); },
+      // #4025: holdets evne-opslag (rytterne er allerede afgrænset til holdet).
+      in() { return builder(table, op, filters, patch); },
+      // #9258: opslaget af aktive etapeløb (tomt i disse prøver).
+      neq() { return builder(table, op, filters, patch); },
+      gt() { return builder(table, op, filters, patch); },
       update(p) { return builder(table, "update", filters, p); },
       range(from, to) {
         return Promise.resolve({ data: state[table].filter(matches).slice(from, to + 1), error: null });
@@ -397,6 +403,29 @@ test("#4153: loadRetiringRiderIds forudsiger præcis de holdryttere motoren pens
   assert.ok(!predicted.has("free-agent"), "kun holdryttere er relevante for lønnen");
   const windowRetired = windowRiders.filter((r) => predicted.has(r.id)).length;
   assert.ok(windowRetired > 0 && windowRetired < windowRiders.length, "vinduet skal give begge udfald, ellers tester pariteten kun alders-grænserne");
+});
+
+test("#4025: loadTeamRetiringRiderIds giver samme svar som lønkørslen, kun for holdet", async () => {
+  const seasonNumber = 4;
+  const { guaranteedAge } = PROGRESSION_CONFIG.retirement;
+  const birthdate = `${LAUNCH_REFERENCE_YEAR + seasonNumber - 2 - guaranteedAge}-01-01`;
+  const base = { primary_type: "sprinter", potentiale: 4, is_retired: false, birthdate };
+  const state = seedState({
+    riders: [
+      { ...base, id: "mine", team_id: "team-1" },
+      { ...base, id: "mine-no-abilities", team_id: "team-1" },
+      { ...base, id: "other", team_id: "team-2" },
+    ],
+    abilities: [{ rider_id: "mine" }, { rider_id: "other" }],
+  });
+  const supabase = createMockSupabase(state);
+  const all = await loadRetiringRiderIds({ supabase, seasonNumber });
+  assert.deepEqual([...all].sort(), ["mine", "other"]);
+  const team = await loadTeamRetiringRiderIds({ supabase, teamId: "team-1", seasonNumber });
+  assert.deepEqual([...team], ["mine"]);
+  // Motoren kører først fra sæson 2; før det går ingen på pension.
+  assert.equal((await loadTeamRetiringRiderIds({ supabase, teamId: "team-1", seasonNumber: 1 })).size, 0);
+  assert.equal((await loadTeamRetiringRiderIds({ supabase, teamId: "team-1", seasonNumber: null })).size, 0);
 });
 
 test("#4153: willRetireAtSeasonStart følger motorens spring-over-regel", () => {
@@ -853,6 +882,7 @@ test("#8522 golden: sæsonskiftet med XP slukket er bit-identisk med merge-basen
   const summary = await developRidersForSeasonEngine({
     supabase: spy, seasonId: "s5", seasonNumber: 5, notify: false, now: new Date("2026-11-28T10:00:00Z"),
     seasonLoadByRider: load, loadAgingCfgFn: async () => null, detectGraduatesFn: async () => {},
+    ridersInActiveStageRaceFn: async () => [], // #9258: ingen i et etapeløb, saa skal skiftet vaere uaendret
   });
   for (const c of calls) if (c.p_rider_patch?.retirement_notice_given_at) c.p_rider_patch.retirement_notice_given_at = "<set>";
   assert.equal(tables.has("academy_graduation"), false);

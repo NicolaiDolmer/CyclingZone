@@ -122,6 +122,18 @@ export const KNOWN_EVENTS = Object.freeze([
   "feature_rider_interest_tab_opened",
   "feature_board_consequences_panel_viewed",
   "feature_finance_forecast_card_viewed",
+  // Økonomi-siden (#4025), før og efter den nye form. Fyrer fra FinancePage.jsx;
+  // KUN faste nøgler (fane, enhed, kom fra, lånetype), aldrig beløb, navne eller id'er.
+  "finance_viewed",
+  "finance_tab_opened",
+  "finance_forecast_viewed",
+  "finance_horizon_changed",
+  "finance_column_toggled",
+  "finance_tour_started",
+  "finance_tour_finished",
+  "finance_history_filtered",
+  "finance_loan_started",
+  "finance_loan_confirmed",
   // feature_dayform_line_viewed (#4598, ejer-design 2/9): fyrer fra
   // RaceDetailPage.jsx's StageTab når en spiller ser en etapes resultater MED
   // mindst én egen dagsform-replik synlig (team_ids-scopet, aldrig andres).

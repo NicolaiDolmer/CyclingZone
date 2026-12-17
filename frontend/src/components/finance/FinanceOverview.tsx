@@ -408,11 +408,11 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
           value={signed(line.amount)}
           onOpen={() => onOpen?.(line.id)}
         >
-          {line.details.length > 0 || line.badge ? (
+          {line.details.length > 0 || (line.id === "sponsor" && line.badge) ? (
             <>
               {line.details.length > 0 ? <DetailRows t={t} rows={line.details} /> : null}
               {/* Som den gamle prognose: ingen aftale valgt, saa ligger vejen til valget her. */}
-              {line.badge ? (
+              {line.id === "sponsor" && line.badge ? (
                 <Link to="/sponsors?tab=next" className="flex min-h-11 items-center ps-3 text-[13px] text-cz-accent-t hover:underline">
                   {t("dashboard:forecast.sponsorDetail.chooseLink")}
                   <ChevronRightIcon size={14} aria-hidden="true" className="ms-1" />

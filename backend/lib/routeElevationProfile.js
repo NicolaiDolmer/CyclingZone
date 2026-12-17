@@ -111,9 +111,11 @@ function largestRemainder(total, weights) {
  *   sprints?: Array<{ kind: string, ramp_km?: number, ramp_gradient?: number }>,
  *   segments?: Array<{ kind: string, from_km: number, to_km: number }> }} route
  * @param {string} seedKey  elevationSeedKey(race, stageNumber)
+ * @param {{ bumpDescents?: boolean }} [opts]
+ *   bumpDescents  #9431 (fra S7): se nederst. Uden flaget er serien bit-identisk med foer.
  * @returns {{ v: number, step_km: number, h: number[] } | null}  null hvis distancen mangler
  */
-export function buildElevationProfile(route, seedKey) {
+export function buildElevationProfile(route, seedKey, { bumpDescents = false } = {}) {
   if (!(Number(route?.distance_km) > 0)) return null;
   // Er der ikke plads til hele bølge-budgettet inden for loftet (lange nedkørsler æder de frie
   // strækninger på højbjergetaper), bygges serien igen med dalbunden mellem stigningerne løftet
@@ -124,6 +126,10 @@ export function buildElevationProfile(route, seedKey) {
   // Sidste udvej (fx meget korte etaper uden en strækning på MIN_RUN_STEPS skridt): resten lægges
   // som jævn stigning på de frie skridt, stadig inden for op-loftet.
   if (built.rest !== 0) built = buildAttempt(route, seedKey, PLATEAU_MAX_STEPS * PLATEAU_STEP_M, true);
+  // #9431: en højbjergetape med mange lange stigninger og nedkørsels-finale kan være så fyldt, at
+  // der slet ikke er frie skridt nok. Så blev resten tabt, og serien passede ikke med
+  // elevation_gain_m. Fra S7 lægges den som korte modbakker på nedkørslerne mellem stigningerne.
+  if (built.rest !== 0 && bumpDescents) built = buildAttempt(route, seedKey, PLATEAU_MAX_STEPS * PLATEAU_STEP_M, true, true);
   return built.profile;
 }
 
@@ -131,9 +137,10 @@ export function buildElevationProfile(route, seedKey) {
  * @param {any} route @param {string} seedKey
  * @param {number} plateau  m over dalen hvor nedkørsler mellem stigningerne stopper
  * @param {boolean} [lastResort]  læg en rest på frie skridt uden for bølge-strækningerne
+ * @param {boolean} [bumpDescents]  læg en rest derefter som modbakker på nedkørsler (aldrig i finalen)
  * @returns {{ profile: { v: number, step_km: number, h: number[] }, rest: number }}  rest = gain der ikke fik plads
  */
-function buildAttempt(route, seedKey, plateau, lastResort = false) {
+function buildAttempt(route, seedKey, plateau, lastResort = false, bumpDescents = false) {
   const D = Number(route.distance_km);
   const rng = makeRng(stableSeed(String(seedKey)));
   const n = elevationStepCount(D);
@@ -310,6 +317,13 @@ function buildAttempt(route, seedKey, plateau, lastResort = false) {
     const open = free.filter((i) => delta[i] === 0);
     const each = open.length ? largestRemainder(Math.min(rest, open.length * capUp), open.map(() => 1)) : [];
     open.forEach((i, q) => { delta[i] = each[q]; rest -= each[q]; });
+  }
+  if (bumpDescents && rest > 0) {
+    // Færrest mulige modbakker, jævnt fordelt over nedkørslerne og inden for op-loftet.
+    const down = delta.map((d, i) => (role[i] === "down" && d < 0 ? i : -1)).filter((i) => i >= 0);
+    const count = Math.min(down.length, Math.ceil(rest / capUp));
+    const each = count ? largestRemainder(Math.min(rest, count * capUp), new Array(count).fill(1)) : [];
+    each.forEach((up, q) => { delta[down[Math.floor(((q + 0.5) * down.length) / count)]] = up; rest -= up; });
   }
 
   const h = [start];

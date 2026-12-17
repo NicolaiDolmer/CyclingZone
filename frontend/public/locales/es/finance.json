@@ -64,7 +64,6 @@
   "debt": {
     "label": "Deuda total",
     "ceiling": "Tope: {value} CZ$",
-    "headroom": "Margen bajo el tope: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ de intereses acumulados",
     "unavailable": "No se pudieron cargar tus préstamos"
   },
@@ -205,7 +204,7 @@
     },
     "debtCeiling": {
       "title": "Préstamos y tu tope de deuda",
-      "body": "Cada división tiene un tope de deuda total. En Préstamos ves tu tope, cuánto margen te queda y los intereses. Al llegar al tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
+      "body": "Cada división tiene un tope de deuda total. En Préstamos ves tu tope, cuánto puedes pedir prestado ahora y los intereses. Al llegar al tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
     },
     "txHistory": {
       "title": "Sigue el flujo de caja",

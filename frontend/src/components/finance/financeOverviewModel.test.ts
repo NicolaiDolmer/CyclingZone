@@ -48,19 +48,32 @@ test("efter saesonskiftet: kun med gyldig dato, tal og complete === true", () =>
   assert.equal(afterSwitch(null), null);
 });
 
-test("denne saeson: sponsor = saesonstart + loebende bonusser, I alt kun fra feltet", () => {
+test("denne saeson: bogfoert loen, divisions-tillaeg og I alt kun fra feltet", () => {
   const s2 = {
     sponsor_season_start: 200000, sponsor_in_season_bonus: 20800, prize: 115000,
-    salary: -180000, staff_salary: -24910, upkeep: 0, facility_upkeep: 0, academy_drift: 0,
+    // s2.salary er kontrakternes loen og maa aldrig bruges (#4025).
+    salary: -999999, salary_booked: -180000, salary_is_booked: true,
+    staff_salary: -24910, upkeep: 0, facility_upkeep: 0, academy_drift: 0, division_adjustment: 0,
   };
   const ledger = thisSeasonLedger({ s2, season: { next_number: 3 } }, []);
   assert.ok(ledger);
   assert.deepEqual(ledger.lines.map((l) => [l.id, l.amount]), [
     ["sponsor", 220800], ["prize", 115000], ["riderSalary", -180000], ["staffSalary", -24910],
   ]);
-  assert.equal(ledger.total, null, "uden s2.total_to_date ingen I alt");
-  const withTotal = thisSeasonLedger({ s2: { ...s2, total_to_date: 130890 } }, []);
-  assert.equal(withTotal?.total, 130890);
+  assert.equal(ledger.lines.find((l) => l.id === "riderSalary")?.badge, undefined);
+  assert.equal(ledger.total, null, "uden total_to_date eller net_to_date ingen I alt");
+  assert.equal(thisSeasonLedger({ s2: { ...s2, total_to_date: 130890 } }, [])?.total, 130890);
+  assert.equal(thisSeasonLedger({ s2: { ...s2, net_to_date: 130890 } }, [])?.total, 130890);
+
+  const noWages = thisSeasonLedger({ s2: { ...s2, salary_booked: null, salary_is_booked: false } }, []);
+  const salaryLine = noWages?.lines.find((l) => l.id === "riderSalary");
+  assert.equal(salaryLine?.amount, 0);
+  assert.equal(salaryLine?.badge, "dashboard:forecast.chip.noWagesBooked");
+
+  const adjusted = thisSeasonLedger({ s2: { ...s2, division_adjustment: 15000, net_to_date: 145890 } }, []);
+  assert.ok(adjusted);
+  assert.equal(adjusted.lines.find((l) => l.id === "divisionAdjustment")?.amount, 15000);
+  assert.equal(adjusted.lines.reduce((sum, l) => sum + l.amount, 0), adjusted.total, "linjerne gaar op i totalen");
 });
 
 test("drift: en linje kun, naar summen ikke er 0", () => {

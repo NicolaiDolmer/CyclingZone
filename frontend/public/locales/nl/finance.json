@@ -64,7 +64,6 @@
   "debt": {
     "label": "Totale schuld",
     "ceiling": "Plafond: {value} CZ$",
-    "headroom": "Ruimte onder het plafond: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ opgebouwde rente",
     "unavailable": "Je leningen konden niet worden geladen"
   },
@@ -205,7 +204,7 @@
     },
     "debtCeiling": {
       "title": "Leningen en je schuldenplafond",
-      "body": "Elke divisie heeft een plafond op de totale schuld. Onder Leningen zie je je plafond, hoeveel ruimte je nog hebt en de rente. Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
+      "body": "Elke divisie heeft een plafond op de totale schuld. Onder Leningen zie je je plafond, hoeveel je nu kunt lenen en de rente. Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
     },
     "txHistory": {
       "title": "Volg de cashflow",

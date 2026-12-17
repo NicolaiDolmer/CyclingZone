@@ -106,7 +106,7 @@ export interface DetailRow {
   note?: { key: string; params?: Record<string, unknown> };
 }
 
-export type LedgerLineId = "sponsor" | "prize" | "riderSalary" | "staffSalary" | "running";
+export type LedgerLineId = "sponsor" | "prize" | "riderSalary" | "staffSalary" | "running" | "divisionAdjustment";
 
 export interface LedgerLine {
   id: LedgerLineId;
@@ -239,7 +239,6 @@ export interface SeasonSwitch {
 export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, prizeRows: PrizeRow[] | null | undefined): Ledger | null {
   const s2 = seasonSwitch?.s2;
   if (!s2) return null;
-  const nextNumber = seasonSwitch?.season?.next_number ?? null;
   const sponsorStart = num(s2.sponsor_season_start);
   const inSeason = num(s2.sponsor_in_season_bonus);
   const board = s2.sponsor_board_effect as { contractBase?: number; bonus?: number; pct?: number } | null | undefined;
@@ -265,10 +264,13 @@ export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, 
     { id: "sponsor", label: "finance:ledger.sponsor.label", amount: sponsorStart + inSeason, details: sponsorDetails },
     { id: "prize", label: "finance:ledger.prize.label", amount: num(s2.prize), details: prizeDetails(prizeRows) },
     {
+      // #4025: den bogfoerte rytterloen (salary_booked), aldrig kontrakternes
+      // loen (s2.salary). Er intet bogfoert, staar 0 med maerket, der siger det.
       id: "riderSalary",
       label: "finance:ledger.riderSalary",
-      amount: num(s2.salary),
-      details: [{ key: "basis", label: "", note: { key: "dashboard:forecast.salaryDetail.seasonSwitch", params: { next: nextNumber ?? "" } } }],
+      amount: num(s2.salary_booked),
+      details: [],
+      ...(s2.salary_is_booked === false ? { badge: "dashboard:forecast.chip.noWagesBooked" } : {}),
     },
     { id: "staffSalary", label: "finance:ledger.staffSalary", amount: num(s2.staff_salary), details: [] },
   ];
@@ -278,9 +280,16 @@ export function thisSeasonLedger(seasonSwitch: SeasonSwitch | null | undefined, 
     { label: "dashboard:forecast.row.academyDrift", amount: num(s2.academy_drift) },
   ]);
   if (running) lines.push(running);
+  // Divisions-tillaegget taeller med i summen; staar det her, gaar linjerne op i totalen.
+  const divisionAdjustment = num(s2.division_adjustment);
+  if (divisionAdjustment !== 0) {
+    lines.push({ id: "divisionAdjustment", label: "finance:transactions.type.division_adjustment", amount: divisionAdjustment, details: [] });
+  }
 
-  // "I alt til i dag" laeses af feltet; mangler det, staar linjen ikke (ingen regning her).
-  const total = isNum(s2.total_to_date) ? (s2.total_to_date as number) : null;
+  // "I alt til i dag" laeses af feltet (finance-report: total_to_date,
+  // season-switch-preview: net_to_date); mangler det, staar linjen ikke.
+  const totalField = isNum(s2.total_to_date) ? s2.total_to_date : s2.net_to_date;
+  const total = isNum(totalField) ? (totalField as number) : null;
   return { lines, total, range: null, tier: null };
 }
 
@@ -296,6 +305,7 @@ export interface Forecast {
   projected_upkeep?: number | null;
   projected_facility_upkeep?: number | null;
   projected_academy_drift?: number | null;
+  projected_division_adjustment?: number | null;
   projected_net?: number | null;
   confidence_low?: number | null;
   confidence_high?: number | null;
@@ -398,6 +408,11 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
     { label: "dashboard:forecast.row.academyDrift", amount: num(forecast.projected_academy_drift) },
   ]);
   if (running) lines.push(running);
+  // Prognosens divisions-tillaeg indgaar i projected_net; uden linjen gaar tallene ikke op.
+  const divisionAdjustment = num(forecast.projected_division_adjustment);
+  if (divisionAdjustment !== 0) {
+    lines.push({ id: "divisionAdjustment", label: "finance:transactions.type.division_adjustment", amount: divisionAdjustment, details: [] });
+  }
 
   const tier = forecast.risk_tier === "green" || forecast.risk_tier === "yellow" || forecast.risk_tier === "red"
     ? forecast.risk_tier

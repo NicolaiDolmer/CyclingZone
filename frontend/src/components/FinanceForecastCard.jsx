@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { formatNumber } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
 import { AlertTriangleIcon, ChevronRightIcon, Segmented, Select } from "./ui";
@@ -170,6 +171,7 @@ export default function FinanceForecastCard({
   loading,
   seasonsAhead = 1,
   onSeasonsAheadChange,
+  onColumnToggle,
   // #4011 (design-go 20/8, punkt A): valgfri S2/S3-opgørelse fra
   // GET /api/finance/season-switch-preview. Uden den falder kortet tilbage
   // til det oprindelige énkolonne-layout (fx Dashboard, eller mens
@@ -392,7 +394,10 @@ export default function FinanceForecastCard({
               <Segmented
                 label={t("forecast.columns.toggleAria")}
                 value={activeCol}
-                onChange={setActiveCol}
+                onChange={(key) => {
+                  if (key !== activeCol) onColumnToggle?.(key);
+                  setActiveCol(key);
+                }}
                 options={[
                   { value: "s2", label: s2ColumnLabel },
                   { value: "s3", label: s3ColumnLabel },
@@ -524,12 +529,11 @@ export default function FinanceForecastCard({
           value={forecast.projected_salary}
           accent="text-cz-danger"
           detail={salaryDetail}
-          // #4011 (design-go 20/8, punkt A2): "signed contracts"-chip på
-          // løn-rækken, kun i dual-column-tilstanden — den forklarer hvorfor
-          // S2-tallet ikke er en prognose men en allerede underskrevet aftale.
-          badge={hasSeasonSwitch ? t("forecast.chip.signedContracts") : undefined}
+          // #4025: S2-tallet er den løn, der er trukket i sæsonen. Er intet
+          // trukket (nyt hold midt i sæsonen), siger mærket det.
+          badge={s2?.salary_is_booked === false ? t("forecast.chip.noWagesBooked") : undefined}
           dualColumn={hasSeasonSwitch}
-          s2Value={s2?.salary}
+          s2Value={s2?.salary_booked}
           activeCol={activeCol}
         />
         {/* #3986: divisions-upkeep laa foer gemt inde i stab/faciliteter-linjen,
@@ -770,6 +774,7 @@ export function FinanceForecastBadge({ forecast, compact = false }) {
   return (
     <Link
       to="/finance"
+      state={financeLinkState("dashboard")}
       className="block bg-cz-card border border-cz-border rounded-cz px-4 py-3 hover:bg-cz-subtle transition-all"
     >
       <div className="flex items-center justify-between gap-3">

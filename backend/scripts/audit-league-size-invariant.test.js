@@ -20,6 +20,7 @@ function makeMock({ divisions = [], teams = [], riders = [], reason = 'inflight_
       not() { return b; },
       neq() { return b; },
       gt() { return b; },
+      gte() { return b; },
       then(resolve,reject) { return b.range().then(resolve,reject); },
       range() {
         if (table === "league_divisions") return Promise.resolve({ data: divisions, error: null });
@@ -440,4 +441,122 @@ test('#6098 pause never hides an expired marker', async () => {
 test('#6098 pause never hides excess without a live obligation', async () => {
   const result = await runLeagueSizeAudit(pauseFixture({ schedulerValue: 'off', reason: null }));
   assert.equal(result.total_findings, 1);
+});
+
+// #9307: et markeret hold, hvis sidste loeb lige er slut, venter kun paa den timelige
+// oprydning. Fristen maales fra frigivelsen, ikke fra markoeren.
+const FREED_NOW = new Date('2026-12-17T15:00:00Z');
+const minutesAgo = (minutes) => new Date(FREED_NOW.getTime() - minutes * 60_000).toISOString();
+// Fake i stedet for racesFinishedSince: loebet er sluttet `endedMinutesAgo` minutter foer nu.
+const raceEnded = (endedMinutesAgo) => async (_supabase, since) =>
+  (new Date(minutesAgo(endedMinutesAgo)) >= since ? ['ended-race'] : []);
+function freedFixture({ endedMinutesAgo = 65, activeTeams = 24, marked = {}, freed = 1, divisions, ...rest } = {}) {
+  const teams = Array.from({ length: activeTeams }, (_, i) => makeTeam(`active-${i}`, { league_division_id: 1 }));
+  for (let i = 0; i < freed; i += 1) {
+    teams.push({ ...makeTeam(`freed-${i}`, { league_division_id: 1, is_ai: true, pending_removal_at: minutesAgo(48 * 60) }),
+      pending_removal_blocked_reason: 'inflight_entries', pending_removal_blocked_since: minutesAgo(48 * 60), ...marked });
+  }
+  return { supabase: makeMock({ divisions: divisions ?? [makeDivision(1, 3, 0, 'D3 A')], teams, reason: null }),
+    now: FREED_NOW, getFinishedIds: raceEnded(endedMinutesAgo), teamBlockingRaceIds: async (_s, _team, ids) => ids, ...rest };
+}
+
+test('#9307 a marked AI freed by a race that just ended is reported as awaiting cleanup, not excess', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ freed: 2 }));
+  assert.equal(result.total_findings, 0);
+  assert.deepEqual(result.waiting.map((w) => w.reason), ['cleanup_pending', 'cleanup_pending']);
+  assert.equal(result.cleanup_overdue.length, 0);
+});
+test('#9307 a marked AI freed longer ago than the cleanup grace is excess again', async () => {
+  assert.equal((await runLeagueSizeAudit(freedFixture({ endedMinutesAgo: 89 }))).total_findings, 0);
+  const result = await runLeagueSizeAudit(freedFixture({ endedMinutesAgo: 91 }));
+  assert.equal(result.total_findings, 1);
+  assert.equal(result.findings[0].delta, 1);
+  assert.equal(result.waiting.length, 0);
+  assert.equal(result.cleanup_overdue.length, 1);
+});
+test('#9307 another team\'s race ending never renews the grace', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ teamBlockingRaceIds: async () => [] }));
+  assert.equal(result.total_findings, 1);
+});
+test('#9307 a stuck marker past the 120 hour backstop gets no cleanup grace', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ marked: { pending_removal_at: minutesAgo(121 * 60) } }));
+  assert.equal(result.total_findings, 1);
+  assert.equal(result.waiting.length, 0);
+});
+test('#9307 an unmarked surplus AI is excess even when its race just ended', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ marked: { pending_removal_at: null } }));
+  assert.equal(result.total_findings, 1);
+});
+test('#9307 a non-race blocker has no release time: only a recent observation of the block gives grace', async () => {
+  const blocked = (minutes) => freedFixture({ getFinishedIds: async () => [],
+    marked: { pending_removal_blocked_reason: 'live_transfer_offers', pending_removal_blocked_since: minutesAgo(minutes) } });
+  assert.equal((await runLeagueSizeAudit(blocked(30))).total_findings, 0);
+  assert.equal((await runLeagueSizeAudit(blocked(200))).total_findings, 1);
+});
+test('#9307 a sweep that already saw the team free does not restart the clock', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ getFinishedIds: async () => [],
+    marked: { pending_removal_blocked_reason: null, pending_removal_blocked_since: minutesAgo(10) } }));
+  assert.equal(result.total_findings, 1);
+});
+test('#9307 an unreadable or future release time gives no grace', async () => {
+  for (const since of ['not-a-date', minutesAgo(-30)]) {
+    const result = await runLeagueSizeAudit(freedFixture({ getFinishedIds: async () => [], marked: { pending_removal_blocked_since: since } }));
+    assert.equal(result.total_findings, 1, since);
+  }
+});
+test('#9307 cleanup grace only absorbs surplus: it never hides extra excess or invents a shortage', async () => {
+  const over = await runLeagueSizeAudit(freedFixture({ activeTeams: 25 }));
+  assert.deepEqual(over.findings.map((f) => [f.count, f.delta]), [[25, 1]]);
+  assert.ok(!over.findings[0].top_candidates.some((c) => c.id.startsWith('freed-')));
+  assert.equal((await runLeagueSizeAudit(freedFixture({ activeTeams: 23 }))).total_findings, 0, '23 + the freed team = 24');
+  assert.equal((await runLeagueSizeAudit(freedFixture({ activeTeams: 22 }))).findings[0].delta, -1);
+});
+test('#9307 a freed team still fills its youth groups until it is retired', async () => {
+  const args = freedFixture({ marked: { u23_league_division_id: 21 },
+    divisions: [makeDivision(1, 3, 0, 'D3 A'), makeDivision(21, 1, 5, 'U23 Group F')] });
+  const base = args.supabase.from;
+  const youth = Array.from({ length: 23 }, (_, i) => makeTeam(`youth-${i}`, { u23_league_division_id: 21 }));
+  args.supabase.from = (table) => {
+    const query = base(table);
+    if (table !== 'teams') return query;
+    const range = query.range;
+    query.range = async () => { const page = await range(); return { ...page, data: [...page.data, ...youth] }; };
+    return query;
+  };
+  const result = await runLeagueSizeAudit(args);
+  assert.equal(result.total_findings, 0);
+  assert.equal(result.youth_short.length, 0);
+});
+test('#9307 a failed read of race ends or team entries fails the audit', async () => {
+  const boom = async () => { throw new Error('db down'); };
+  await assert.rejects(runLeagueSizeAudit(freedFixture({ getFinishedIds: boom })), /db down/);
+  await assert.rejects(runLeagueSizeAudit(freedFixture({ teamBlockingRaceIds: boom })), /db down/);
+});
+test('#9307 a brand new marker on an already free team gives grace from the marking, then runs out', async () => {
+  const marked = (minutes) => freedFixture({ getFinishedIds: async () => [],
+    marked: { pending_removal_at: minutesAgo(minutes), pending_removal_blocked_reason: null, pending_removal_blocked_since: null } });
+  const fresh = await runLeagueSizeAudit(marked(30));
+  assert.equal(fresh.total_findings, 0);
+  assert.equal(fresh.waiting[0].reason, 'cleanup_pending');
+  assert.equal((await runLeagueSizeAudit(marked(91))).total_findings, 1);
+});
+test('#9307 cleanup grace never hides a youth group that is over 24', async () => {
+  const args = freedFixture({ marked: { u23_league_division_id: 21 },
+    divisions: [makeDivision(1, 3, 0, 'D3 A'), makeDivision(21, 1, 5, 'U23 Group F')] });
+  const base = args.supabase.from;
+  const youth = Array.from({ length: 24 }, (_, i) => makeTeam(`youth-${i}`, { u23_league_division_id: 21 }));
+  args.supabase.from = (table) => {
+    const query = base(table);
+    if (table !== 'teams') return query;
+    const range = query.range;
+    query.range = async () => { const page = await range(); return { ...page, data: [...page.data, ...youth] }; };
+    return query;
+  };
+  const result = await runLeagueSizeAudit(args);
+  assert.deepEqual(result.findings.map((f) => [f.label, f.count, f.delta]), [['U23 Group F', 25, 1]]);
+});
+test('#9307 only as many freed teams are set aside as the pool has surplus', async () => {
+  const result = await runLeagueSizeAudit(freedFixture({ activeTeams: 23, freed: 2 }));
+  assert.equal(result.waiting.length, 2);
+  assert.deepEqual(result.findings, [], '23 active + 2 freed = one surplus, so exactly one is set aside');
 });

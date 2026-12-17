@@ -32,6 +32,7 @@
 // re-run (en allerede-committet rytter genudvikles aldrig fra sin NYE evne).
 
 import { fetchAllRows } from "./supabasePagination.js";
+import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import {
@@ -46,6 +47,7 @@ import {
   noticeFreezePatch,
 } from "./retirementNotice.js";
 import { notifyTeamOwner } from "./notificationService.js";
+import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 
 // Sæson 1 = launch-året (2026). Alder er SÆSON-drevet (ikke real-world-tid), så
 // ryttere ældes troværdigt over sæsoner. ageForSeason(birthdate, N) = år N − fødselsår.
@@ -79,12 +81,11 @@ export const SEASON_RIDER_COLUMNS =
 // schema-columns-ok: retirement_notice_* tilfoejes af
 // database/2026-09-10-5073-retirement-notice-column.sql i SAMME PR; snapshottet
 // opdateres foerst efter merge.
-async function fetchRidersForSeason(supabase) {
-  const load = (columns) => fetchAllRows(() => supabase
-    .from("riders")
-    .select(columns)
-    .eq("is_retired", false)
-    .order("id"));
+async function fetchRidersForSeason(supabase, teamId = null) {
+  const load = (columns) => fetchAllRows(() => {
+    const query = supabase.from("riders").select(columns).eq("is_retired", false);
+    return (teamId == null ? query : query.eq("team_id", teamId)).order("id");
+  });
   try {
     return await load(`${SEASON_RIDER_COLUMNS}, ${RETIREMENT_NOTICE_COLUMNS}`);
   } catch (err) {
@@ -160,6 +161,28 @@ export async function loadRetiringRiderIds({ supabase, seasonNumber }) {
   );
 }
 
+/**
+ * #4025 · Samme svar som loadRetiringRiderIds, kun for ét hold: de ryttere, der
+ * går på pension, når sæson `seasonNumber` starter. Bruges af prognosen på
+ * Økonomi-siden, så den tæller de samme lønninger, som lønkørslen trækker.
+ * Svaret er det varsel, spilleren allerede kan se på rytterens side.
+ *
+ * @returns {Promise<Set<string>>}
+ */
+export async function loadTeamRetiringRiderIds({ supabase, teamId, seasonNumber }) {
+  // Samme gate som lønkørslen (economyEngine: progressionWillRun).
+  if (!SEASON_RIDER_PROGRESSION_ENABLED || !Number.isFinite(seasonNumber) || seasonNumber < 2) return new Set();
+  const retiring = (await fetchRidersForSeason(supabase, teamId)).filter((r) => willRetireAtSeasonStart(r, seasonNumber));
+  if (retiring.length === 0) return new Set();
+  const abilityRows = await fetchAllRows(() => supabase
+    .from("rider_derived_abilities")
+    .select("rider_id")
+    .in("rider_id", retiring.map((r) => r.id))
+    .order("rider_id"));
+  const hasAbilities = new Set(abilityRows.map((a) => a.rider_id));
+  return new Set(retiring.filter((r) => hasAbilities.has(r.id)).map((r) => r.id));
+}
+
 async function runBatched(items, concurrency, fn) {
   for (let i = 0; i < items.length; i += concurrency) {
     await Promise.all(items.slice(i, i + concurrency).map(fn));
@@ -219,6 +242,7 @@ export async function loadXpAgingCfg({ supabase, now = new Date(), seasonId = nu
  * @param {Function} [args.loadAgingCfgFn] aldrings-cfg under XP (sag 6110, ejervalg 19/11),
  *                  eller null for dagens aldring. Default læser XP-kontakten for skiftets
  *                  danske dato; tests injicerer.
+ * @param {Function} [args.ridersInActiveStageRaceFn] hvem der kører et etapeløb lige nu (#9258); tests injicerer.
  * @returns {Promise<object>} summary
  */
 export async function developRidersForSeason({
@@ -228,6 +252,7 @@ export async function developRidersForSeason({
   seasonLoadByRider: seasonLoadByRiderArg,
   loadSeasonDevelopmentLoadFn = loadSeasonDevelopmentLoad,
   loadAgingCfgFn = loadXpAgingCfg,
+  ridersInActiveStageRaceFn = getRidersInActiveStageRace,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!seasonId) throw new Error("seasonId required");
@@ -401,6 +426,15 @@ export async function developRidersForSeason({
     summary.developed++;
   }
 
+  // #9258: en rytter midt i et etapeløb kører det færdigt. Pensionen skrives i loggen
+  // (retired_this_season), men is_retired og beskeden venter, til retirementRelease.js
+  // og løbets afslutning har frigivet ham. Kan løbene ikke læses, venter de alle;
+  // frigivelses-fasen spørger igen og frigiver dem, der ikke kører.
+  const held = await holdRetirementsDuringRace(supabase, notifications.map((n) => n.riderId), ridersInActiveStageRaceFn);
+  for (const p of perRider) if (held.has(p.id)) delete p.riderPatch.is_retired;
+  const retiredNow = notifications.filter((n) => !held.has(n.riderId));
+  if (held.size) summary.retirement_held_by_race = held.size;
+
   // ── Skriv (ATOMISK PR. RYTTER, #2361) ─────────────────────────────────────────
   // apply_rider_development committer dev-log-insert + ability-update + rider-update
   // i ÉN transaktion pr. rytter. RPC returnerer false hvis dev-log-rækken allerede
@@ -462,8 +496,8 @@ export async function developRidersForSeason({
   }
 
   // ── Retirement-notifikationer (fire-and-forget pr. ejer) ──────────────────────
-  if (notify && notifications.length) {
-    await runBatched(notifications, 10, ({ teamId, riderId, name, age }) =>
+  if (notify && retiredNow.length) {
+    await runBatched(retiredNow, 10, ({ teamId, riderId, name, age }) =>
       notifyTeamOwnerFn({
         supabase, teamId, type: "rider_retired", relatedId: riderId, now,
         title: `${name} has retired`,
@@ -485,6 +519,17 @@ export async function developRidersForSeason({
   }
 
   return summary;
+}
+
+async function holdRetirementsDuringRace(supabase, riderIds, ridersInActiveStageRaceFn) {
+  if (!riderIds.length) return new Set();
+  try {
+    return new Set(await ridersInActiveStageRaceFn(supabase, riderIds));
+  } catch (err) {
+    // Fejl lukket, ikke best-effort: ingen tages ud af et løb på en læsefejl. Logges her; frigivelses-fasen kaster selv ved samme fejl.
+    console.error(`  ⚠️ #9258: stage race lookup failed, ${riderIds.length} retirements wait for the release phase:`, err);
+    return new Set(riderIds);
+  }
 }
 
 function abilitySum(abilities) {
