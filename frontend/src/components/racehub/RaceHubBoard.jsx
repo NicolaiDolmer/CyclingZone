@@ -17,7 +17,7 @@ import DivisionStartLists from "./DivisionStartLists.jsx";
 import { draftBindingMap, mergeBindingMaps, findSelectionOverlaps, groupColumnsByGameDay, shouldShowClearAllDialog, raceDayOverlaps, raceDayClashes, toDisplayRaceDay, isTrainNowLockedInColumn, trainNowLockSummary, dayClearImpact } from "../../lib/raceHubLogic.js";
 import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { decodeDrag, dropAction } from "../../lib/raceHubDnd.js";
-import { resolveBoardRoles } from "../../lib/raceSelectionLogic.js";
+import { resolveBoardRoles, withClearedMark } from "../../lib/raceSelectionLogic.js";
 import ClearAllDialog from "./ClearAllDialog.jsx";
 import { reportLoadFailure } from "../../lib/actionTelemetry.js";
 import { isJsonContentType, responseContentType } from "../../lib/raceHubResponseGuard.ts";
@@ -48,8 +48,9 @@ function selectionDirty(draft, serverSel) {
 
 // #8811: `onDirtyChange` (valgfri) melder board'ets ugemte kladde til en indlejrende side (den nye
 // planlaegningsside), saa dens eget skift af visning kan spoerge foerst. Uden prop er board'et uaendret.
-/** @param {{ onDirtyChange?: (dirty: boolean) => void }} [props] */
-export default function RaceHubBoard({ onDirtyChange } = {}) {
+// #9504: `rememberClears` (kun den nye side): en kolonne ryddet og gemt huskes som ryddet.
+/** @param {{ onDirtyChange?: (dirty: boolean) => void, rememberClears?: boolean }} [props] */
+export default function RaceHubBoard({ onDirtyChange, rememberClears = false } = {}) {
   const { t } = useTranslation("races");
   const [params, setParams] = useSearchParams();
   const scope = params.get("scope") || "mine";
@@ -331,7 +332,9 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
         sprintLeaderAllowed: col.sprint_leader_allowed === true, suitabilityOf,
         luxuryHelperId: sel.luxury_helper_id ?? null, // #5982
       });
-      const body = { rider_ids: ids, ...roles };
+      // Kun kladdens endelige, tomme trup er en rydning; fase 1 kan vaere tom midt i et bytte.
+      const cleared = rememberClears && draftIdsOf(col).length === 0;
+      const body = cleared ? withClearedMark({ rider_ids: ids, ...roles }) : { rider_ids: ids, ...roles };
       // #2173: putColumn returnerer et resultat-objekt i stedet for selv at kalde setError.
       // Én PUT der fejler må IKKE stoppe de andre kolonners gem (det var rod-årsagen: et
       // `break` efterlod resten ugemt, mens KUN én fejl blev vist → manageren troede alt

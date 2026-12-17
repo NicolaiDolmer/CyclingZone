@@ -54,6 +54,7 @@ import {
   selectionFromServer,
   saveSelectionWithReadback,
   setRiderRole,
+  squadSaveErrors,
   sortSquadRows,
   suggestSquad,
   toPutBody,
@@ -325,7 +326,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     data?.lineup_locked === true ||
     data?.race?.status !== "scheduled";
   const clientErrors = state === "ready" && data?.size
-    ? validateSelectionClient({ ...sel, size: data.size, sprintLeaderAllowed })
+    ? squadSaveErrors(sel, () => validateSelectionClient({ ...sel, size: data.size, sprintLeaderAllowed }))
     : [];
   const selectedRows = rows.filter((r) => sel.riderIds.includes(r.id));
   const fitSelected = selectedRows.filter((r) => !r.injured).length;
@@ -393,9 +394,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       const submitted = toPutBody(current.sel, current.sprintLeaderAllowed);
       setSaveError(null);
       try {
-        const res = await saveSelectionWithReadback(
+        const write = () => saveRaceSelection(race.id, submitted);
+        // #9504: en ryddet trup laeses ikke tilbage efter en fejl: en tom trup beviser ikke, at loebet er
+        // husket som ryddet. Spilleren ser fejlen og kan gemme igen (samme kald, samme resultat).
+        const res = current.sel.riderIds.length === 0 ? await write() : await saveSelectionWithReadback(
           submitted,
-          () => saveRaceSelection(race.id, submitted),
+          write,
           (signal) => gen === generation.current
             ? loadRaceSelection(race.id, { cache: "no-store", signal })
             : Promise.resolve({ ok: false }),

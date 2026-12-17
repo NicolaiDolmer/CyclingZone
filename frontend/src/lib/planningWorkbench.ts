@@ -5,7 +5,7 @@
 // GET /api/races/selection/season og udtagelsen GET/PUT /api/races/:id/selection);
 // modellen finder aldrig paa sine egne tal. Rute-match, form og traethed kommer
 // fra serveren, og rollereglerne genbruger raceSelectionLogic.js.
-import { pickFallbackCaptain, resolveBoardRoles } from "./raceSelectionLogic.js";
+import { pickFallbackCaptain, resolveBoardRoles, withClearedMark } from "./raceSelectionLogic.js";
 import { timeoutSignal } from "./timeoutSignal.ts";
 
 // ── Typer (spejler wire-formen fra de eksisterende endpoints) ───────────────
@@ -436,10 +436,18 @@ export function guardUnload(target: UnloadTarget, active: boolean): (() => void)
   return () => target.removeEventListener("beforeunload", handler);
 }
 
-/** Body til PUT /api/races/:id/selection (samme form som udtagelsespanelet sender). */
+/**
+ * Maa udtagelsen gemmes? #9504: en ryddet (tom) trup kan altid gemmes, som serveren tillader; har den
+ * ryttere, gaelder de faelles klient-regler (`validate`, kaptajn og roller).
+ */
+export function squadSaveErrors(sel: Selection, validate: () => string[]): string[] {
+  return sel.riderIds.length === 0 ? [] : validate();
+}
+
+/** Body til PUT /api/races/:id/selection (udtagelsespanelets form; en tom trup er markeret som ryddet, #9504). */
 export function toPutBody(sel: Selection, sprintLeaderAllowed: boolean) {
   const inSquad = (id: string | null) => (id != null && sel.riderIds.includes(id) ? id : null);
-  return {
+  return withClearedMark({
     rider_ids: sel.riderIds,
     captain_id: inSquad(sel.captainId),
     sprint_captain_id: inSquad(sel.sprintCaptainId),
@@ -447,7 +455,7 @@ export function toPutBody(sel: Selection, sprintLeaderAllowed: boolean) {
     free_role_ids: sel.freeRoleIds.filter((id) => sel.riderIds.includes(id)),
     co_captain_id: inSquad(sel.coCaptainId),
     ...(sprintLeaderAllowed ? { luxury_helper_id: inSquad(sel.luxuryHelperId) } : {}),
-  };
+  });
 }
 
 const ENTRY_ROLE: Record<RoleKey, string | null> = {

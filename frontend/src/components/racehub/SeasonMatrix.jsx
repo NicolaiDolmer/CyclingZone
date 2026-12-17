@@ -31,6 +31,7 @@ import {
   raceCurrentCount, riderLoadDays, emptyRaceDraft,
   setRiderRole, removeRiderFromRace, conflictingEntryForRace, buildSaveError, buildBulkChange,
 } from "../../lib/seasonMatrix.js";
+import { withClearedMark } from "../../lib/raceSelectionLogic.js";
 
 const API = import.meta.env.VITE_API_URL;
 const LENSES = ["entries", "routeMatch", "formPeak", "load"];
@@ -334,7 +335,8 @@ export default function SeasonMatrix({ seasonNumber, onOpenDay, onDirtyChange, l
     if (!headers) { setSaving(false); return; }
     // #7239: delt kaptajn / luksushjælper følger med i løb der kender rollerne, så et gem
     // aldrig nulstiller en rolle (buildBulkChange forklarer reglen).
-    const changes = dirtyIds.map((raceId) => buildBulkChange(raceId, draftByRace.get(raceId), serverByRace.get(raceId), raceById.get(raceId)?.rolesAllowed === true));
+    const changes = dirtyIds.map((raceId) => buildBulkChange(raceId, draftByRace.get(raceId), serverByRace.get(raceId), raceById.get(raceId)?.rolesAllowed === true))
+      .map((change) => (embedded ? withClearedMark(change) : change)); // #9504: kun den nye side husker en ryddet trup
     try {
       for (let i = 0; i < changes.length; i += BULK_CHUNK) {
         const chunk = changes.slice(i, i + BULK_CHUNK);

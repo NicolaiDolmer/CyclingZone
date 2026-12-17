@@ -922,7 +922,7 @@ function Workbench() {
           </h2>
         </div>
         <Suspense fallback={loader}>
-          <RaceHubBoard onDirtyChange={setBoardDirty} />
+          <RaceHubBoard onDirtyChange={setBoardDirty} rememberClears />
         </Suspense>
       </section>
     );

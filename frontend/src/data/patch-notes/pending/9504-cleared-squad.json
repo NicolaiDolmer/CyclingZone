@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "A cleared squad can be saved on the new planning page",
+        "body": "You can now save a race without riders after Clear selection. Races you clear there, or with Remove squads under Actions, stay empty. The assistant no longer fills them."
+      },
+      "da": {
+        "title": "En ryddet trup kan gemmes på den nye planlægningsside",
+        "body": "Nu kan du gemme et løb uden ryttere efter Ryd udtagelse. Løb, du rydder dér eller med Fjern udtagelser under Handlinger, forbliver tomme. Assistenten fylder dem ikke længere."
+      },
+      "refs": [
+        9504
+      ]
+    }
+  ]
+}

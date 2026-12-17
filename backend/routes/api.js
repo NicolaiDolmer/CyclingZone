@@ -291,6 +291,7 @@ import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
+import { isConfirmedClear, markEntriesCleared } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
@@ -6325,6 +6326,9 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
     // #9081: first_lineup_set registreres i selve gemmet (race_entries er foranderlige). Fire-and-forget, kaster aldrig.
     if (riderIds.length > 0) void recordFirstLineupSet({ supabase, userId: req.user.id, team: req.team, raceId: race.id });
     invalidateNamespace("calendar"); // #6514: kalenderens entered-status følger udtagelsen
+    // #9504: ryddet og gemt på den nye planlægningsside = samme markering som "Ryd dag/alt".
+    // Fejler den, fejler gemmet: ellers fylder assistenten løbet igen.
+    if (isConfirmedClear(req.body, riderIds)) await markEntriesCleared({ supabase, teamId: req.team.id, raceIds: [race.id] });
     res.json({ ok: true });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
@@ -6564,6 +6568,11 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     if (firstFilled) void recordFirstLineupSet({ supabase, userId: req.user.id, team: req.team, raceId: firstFilled.raceId });
 
     invalidateNamespace("calendar"); // #6514
+    // #9504: løb spilleren har ryddet (Handlinger, sæsonvisningen) markeres som ryddet.
+    await markEntriesCleared({
+      supabase, teamId: req.team.id,
+      raceIds: changes.filter((c) => isConfirmedClear(c, prepared.get(c.raceId).riderIds)).map((c) => c.raceId),
+    });
     res.json({ ok: true, saved: changes.length });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
@@ -7446,7 +7455,7 @@ router.get("/races/distribution/clear-preview", requireAuth, async (req, res) =>
 
 // Race Hub Fase 1 — POST /api/races/distribution/clear?day=N&scope=day|all (#2599)
 // Eksplicit "Ryd dag" / "Ryd alt" — UI'et kræver en bekræftelses-dialog før kaldet.
-// I MODSÆTNING til en tom PUT /selection (som fortsat betyder "auto-udtag mig", uændret)
+// I MODSÆTNING til en tom PUT /selection uden `cleared: true` (betyder "auto-udtag mig", #9504)
 // rydder dette ALLE entries for målet (inkl. manuelle — det er netop pointen med den
 // bekræftede handling) OG skriver en race_entry_clears-markering pr. (race,team), så
 // hverken den periodiske entry-generator-sweep (kører hver time + ved hvert deploy) eller

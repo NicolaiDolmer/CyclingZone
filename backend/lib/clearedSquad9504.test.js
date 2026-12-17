@@ -1,0 +1,105 @@
+// #9504: en trup ryddet og gemt på den nye planlægningsside skal huskes som ryddet, så
+// assistenten ikke fylder den igen. Rutens egen kode køres her (udtrukket fra api.js, som
+// rowCap8797-prøven): de tunge opslag er stubbede, mens markeringen skrives i en ægte Postgres
+// (PGlite) med migrationens egen tabel og læses med assistentens egen læser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { isConfirmedClear, loadClearedTeamIds, markEntriesCleared } from "./raceEntryClears.js";
+
+const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const migration = readFileSync(new URL("../../database/2026-07-17-race-entry-clears.sql", import.meta.url), "utf8");
+const TEAM = "00000000-0000-4000-8000-0000000000aa";
+const RACE = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"];
+
+async function database(t) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`CREATE ROLE authenticated; CREATE TABLE races (id uuid PRIMARY KEY); CREATE TABLE teams (id uuid PRIMARY KEY);
+    INSERT INTO teams VALUES ('${TEAM}'); INSERT INTO races VALUES ${RACE.map((id) => `('${id}')`).join(",")};`);
+  await db.exec(migration);
+  return db;
+}
+
+/** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark`: markeringen kan ikke skrives. */
+function client(db, { failMark = false } = {}) {
+  const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
+  return {
+    from(table) {
+      if (table !== "race_entry_clears") {
+        const rows = table === "races" ? RACE.map((id) => ({ id })) : [];
+        const q = { select: () => q, eq: (_c, v) => { q.id = v; return q; }, in: () => q,
+          maybeSingle: async () => ({ data: rows.find((r) => r.id === q.id) ?? null, error: null }),
+          then: (ok) => ok({ data: rows, error: null }) };
+        return q;
+      }
+      return {
+        upsert: (rows, { onConflict }) => failMark ? Promise.resolve({ error: { message: "nede" } })
+          : run(`INSERT INTO race_entry_clears (race_id, team_id) SELECT race_id, team_id FROM json_to_recordset($1) AS r(race_id uuid, team_id uuid)
+             ON CONFLICT (${onConflict}) DO UPDATE SET team_id = EXCLUDED.team_id`, [JSON.stringify(rows)]),
+        select: () => ({ eq: (_c, id) => run("SELECT team_id FROM race_entry_clears WHERE race_id = $1", [id]) }),
+        delete: () => ({ eq: (_c, race) => ({ eq: (_d, team) => run("DELETE FROM race_entry_clears WHERE race_id = $1 AND team_id = $2", [race, team]) }) }),
+      };
+    },
+  };
+}
+
+const AsyncFunction = (async () => {}).constructor;
+/** Rutens handler med stubbede naboer; alt omkring race_entry_clears er den rigtige kode. */
+async function call(marker, supabase, { params = {}, body }) {
+  const start = api.indexOf("{\n", api.indexOf("async (req, res) =>", api.indexOf(`router.put("${marker}"`)));
+  const source = api.slice(start + 1, api.indexOf("\n});\n", start));
+  const saved = [];
+  const deps = {
+    supabase, saved, isConfirmedClear, markEntriesCleared, SELECTION_BULK_MAX: 60, DID_NOT_START_REASON: "x", START_LIST_DATE_SETTLED_ERROR: "y",
+    isViewerBetaTester: async () => false, isRaceEngineV2Enabled: async () => true, isRaceLineupLockedNow: async () => false,
+    prepareSelectionChange: async ({ body: b }) => ({ ok: true, riderIds: b.rider_ids, freeRoleIds: [], ctx: { riders: [] } }),
+    loadTeamBindingContext: async () => ({ thisWindow: null, otherRaces: [] }), findRiderBindingConflicts: () => [],
+    classifyBulkSelectionConflicts: () => [], loadLockedRaceIds: async () => new Set(), selectionRoleFor: () => "helper",
+    saveSelection: async (x) => saved.push(x.riderIds), saveSelectionBulk: async (x) => saved.push(...x.changes.map((c) => c.rider_ids)),
+    resolveSelectionWarnings: async () => {}, recordFirstLineupSet: async () => {}, invalidateNamespace: () => {}, captureException: () => {},
+    findRejoinConflicts: async () => [], resolveBindingConflictDetails: async () => ({ resolvable: [], blocking: [] }),
+  };
+  const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  await new AsyncFunction("req", "res", ...Object.keys(deps), source)({ team: { id: TEAM }, user: { id: "u" }, params, body }, res, ...Object.values(deps));
+  return { ...res, saved };
+}
+const SINGLE = "/races/:raceId/selection";
+const BULK = "/races/selection/bulk";
+const isCleared = async (supabase, raceId) => (await loadClearedTeamIds({ supabase, raceId })).has(TEAM);
+
+test("ét løb: ryddet og gemt på den nye side huskes; gemmes der en rytter igen, er mærket væk", async (t) => {
+  const supabase = client(await database(t));
+  const save = (body) => call(SINGLE, supabase, { params: { raceId: RACE[0] }, body });
+  assert.equal((await save({ rider_ids: [], cleared: true })).code, 200);
+  assert.equal(await isCleared(supabase, RACE[0]), true);
+  assert.equal((await save({ rider_ids: [], cleared: true })).code, 200, "samme gem igen er ufarligt");
+  assert.equal((await save({ rider_ids: ["r1"], captain_id: "r1" })).code, 200);
+  assert.equal(await isCleared(supabase, RACE[0]), false);
+});
+
+test("ét løb: et tomt gem uden flag (den gamle side) og et flag med ryttere sætter intet mærke", async (t) => {
+  const supabase = client(await database(t));
+  await call(SINGLE, supabase, { params: { raceId: RACE[0] }, body: { rider_ids: [] } });
+  await call(SINGLE, supabase, { params: { raceId: RACE[1] }, body: { rider_ids: ["r1"], cleared: true } });
+  assert.equal(await isCleared(supabase, RACE[0]), false);
+  assert.equal(await isCleared(supabase, RACE[1]), false);
+});
+
+test("mange løb: kun de løb, spilleren har ryddet, huskes", async (t) => {
+  const supabase = client(await database(t));
+  const res = await call(BULK, supabase, { body: { changes: [
+    { raceId: RACE[0], rider_ids: [], cleared: true },
+    { raceId: RACE[1], rider_ids: ["r1"], captain_id: "r1" },
+    { raceId: RACE[2], rider_ids: [] },
+  ] } });
+  assert.deepEqual(res.body, { ok: true, saved: 3 });
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+});
+
+test("kan mærket ikke skrives, melder gemmet fejl, så spilleren kan gemme igen", async (t) => {
+  const supabase = client(await database(t), { failMark: true });
+  assert.equal((await call(SINGLE, supabase, { params: { raceId: RACE[0] }, body: { rider_ids: [], cleared: true } })).code, 500);
+  assert.equal((await call(BULK, supabase, { body: { changes: [{ raceId: RACE[0], rider_ids: [], cleared: true }] } })).code, 500);
+});

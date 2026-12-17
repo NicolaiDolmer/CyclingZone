@@ -64,6 +64,18 @@ export function resolveBoardRoles({
   };
 }
 
+// #9504: på den nye planlægningsside er en gemt, tom trup spillerens eget valg. Gemmet
+// siger det eksplicit, så serveren husker løbet som ryddet, og assistenten ikke fylder det
+// igen. Den gamle side sender aldrig flaget. `body` er kroppen til PUT /selection(/bulk).
+/**
+ * @template {{ rider_ids?: any[] }} T
+ * @param {T} body
+ * @returns {T & { cleared?: true }}
+ */
+export function withClearedMark(body) {
+  return body.rider_ids?.length === 0 ? { ...body, cleared: true } : body;
+}
+
 // #2028: vælg en fallback-kaptajn EFTER FORTJENESTE når manageren ikke selv har sat en.
 // Tidligere valgte board'et `ids[0]` (første rytter i arrayet) → en vilkårlig, ofte
 // svagere rytter blev gemt som kaptajn uden intention (fx GC-lederen blev forbigået).

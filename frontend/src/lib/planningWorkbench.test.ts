@@ -18,6 +18,7 @@ import {
   clearSquad,
   selectionFromServer,
   selectionDirty,
+  squadSaveErrors,
   saveSelectionWithReadback,
   toPutBody,
   entriesFromSelection,
@@ -63,6 +64,7 @@ import {
   type SquadRow,
   type Selection,
 } from "./planningWorkbench.ts";
+import { validateSelectionClient } from "./raceSelectionLogic.js";
 
 test("a lost lineup response recovers only when the server has the full submitted selection", async () => {
   const submitted = { rider_ids: ["a", "b", "c"], captain_id: "a", free_role_ids: ["b", "c"] };
@@ -278,6 +280,18 @@ test("gem: PUT-body filtrerer roller til truppen og sender luksushjaelper kun hv
     co_captain_id: null,
   });
   assert.equal((toPutBody(s, true) as { luxury_helper_id: string }).luxury_helper_id, "2");
+});
+
+test("#9504: en ryddet trup kan gemmes og sendes som ryddet; en trup med ryttere foelger reglerne som foer", () => {
+  const opts = { size: { min: 6, max: 6 }, sprintLeaderAllowed: false };
+  const errors = (s: Selection) => squadSaveErrors(s, () => (validateSelectionClient as (a: unknown) => string[])({ ...s, ...opts }));
+  const cleared = clearSquad(sel({ riderIds: ["1", "2"], captainId: "1" }));
+  assert.deepEqual(errors(cleared), []);
+  assert.equal((toPutBody(cleared, true) as { cleared?: boolean }).cleared, true);
+  // En laast rytter bliver staaende: truppen er ikke ryddet, og der kraeves stadig en kaptajn.
+  const kept = clearSquad(sel({ riderIds: ["1", "2"], captainId: "1" }), ["2"]);
+  assert.deepEqual(errors(kept), ["selection_captain_required"]);
+  assert.equal("cleared" in toPutBody(kept, true), false);
 });
 
 test("entries: en gemt udtagelse bliver til saesonmatrixens entries og erstatter loebets gamle", () => {
@@ -613,7 +627,7 @@ test("Handlinger: Gem sender trupperne som masse-gem (samme form som et enkelt g
   const sub = draftSubmission(SAVED, draft);
   assert.deepEqual(sub.changes, [
     { raceId: "empty", rider_ids: ["q", "r"], captain_id: "q", sprint_captain_id: null, hunter_id: null, free_role_ids: [], co_captain_id: null },
-    { raceId: "part", rider_ids: [], captain_id: null, sprint_captain_id: null, hunter_id: null, free_role_ids: [], co_captain_id: null },
+    { raceId: "part", rider_ids: [], captain_id: null, sprint_captain_id: null, hunter_id: null, free_role_ids: [], co_captain_id: null, cleared: true },
   ]);
   assert.deepEqual(sub.withdrawIds, ["late"]);
   assert.deepEqual(sub.selections.get("empty")!.riderIds, ["q", "r"]);
