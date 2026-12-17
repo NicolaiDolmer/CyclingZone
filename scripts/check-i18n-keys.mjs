@@ -59,7 +59,7 @@ const VALUE_AFTER = new Set(["return", "typeof", "case", "do", "else", "in", "of
  *   code: ogsaa indholdet af strenge, templates (dog ikke ${...}), regex og
  *         JSX-tekst blanket. Det, der er tilbage, er kode med balancerede klammer.
  * balanced=false betyder, at lexeren ikke endte, hvor den begyndte; saa kan kald i
- * filen vaere overset, og det vises i loggen.
+ * filen vaere overset, og tjekket fejler.
  *
  * HVORFOR ikke Babel/TypeScript: jobbet key-coverage koerer uden npm ci, og
  * rodens package.json har ingen parser. Babel er brugt som facit (se #9513).
@@ -162,6 +162,8 @@ export function maskSource(raw, { jsx = true } = {}) {
       i = end + 1;
       valueNext = false;
     } else if (valueNext && startsTag()) openTag();
+    else if ((c === "+" || c === "-") && raw[i + 1] === c) i += 2; // i++ / 2 og ++i: uaendret
+    else if (c === "!" && !valueNext && raw[i + 1] !== "=") i += 1; // x! / 2 (TypeScript)
     else { valueNext = c !== ")" && c !== "]"; i += 1; }
   }
   return { src: src.join(""), code: code.join(""), balanced: balanced && stack.length === 0 };
@@ -206,7 +208,7 @@ function paramScopes(code, pairs, name) {
   const mention = new RegExp(String.raw`(?<![\w$.])${id}(?![\w$(])`);
   const body = (start, at) => {
     const from = at + /^\s*/.exec(code.slice(at))[0].length;
-    if (code[from] === "{") return scopes.push({ start, exported: exported(start), end: findCallEnd(code, from) - 1 });
+    if (code[from] === "{") return scopes.push({ start, end: findCallEnd(code, from) - 1 });
     let depth = 0;
     let i = from;
     for (; i < code.length; i += 1) {
@@ -215,11 +217,8 @@ function paramScopes(code, pairs, name) {
       else if (OPEN[c]) { depth -= 1; if (depth < 0) break; }
       else if (depth === 0 && (c === "," || c === ";")) break;
     }
-    return scopes.push({ start, exported: exported(start), end: i });
+    return scopes.push({ start, end: i });
   };
-  // Eksporteret funktion: t kan komme fra en anden fil med et andet namespace.
-  const exportedRe = /\bexport\s+(?:default\s+)?(?:(?:const|let)\s+[\w$]+\s*(?::[^=;]+)?=\s*(?:[\w$.]+\s*\(\s*)*)?(?:async\s*)?(?:function\s*[\w$]*\s*)?(?:<[^()]*>\s*)?$/;
-  const exported = (start) => exportedRe.test(code.slice(Math.max(0, start - 200), start));
   for (const p of pairs) {
     if (p.type !== "(" || !mention.test(code.slice(p.start + 1, p.end))) continue;
     if (/\b(?:if|for|while|switch)\s*$/.test(code.slice(Math.max(0, p.start - 10), p.start))) continue;
@@ -229,6 +228,34 @@ function paramScopes(code, pairs, name) {
   }
   for (const m of code.matchAll(new RegExp(String.raw`(?<![\w$.])${id}\s*=>`, "g"))) body(m.index, m.index + m[0].length);
   return scopes;
+}
+
+/**
+ * Omraader for eksporterede saetninger paa topniveau: "export ..." samt erklaeringer,
+ * der eksporteres for sig selv ("export { Row }", "export default memo(Row)").
+ */
+function exportedStatements(code, pairs) {
+  let flat = ""; // kun topniveau: indholdet af yderste klammer blankes
+  for (const p of [...pairs].sort((a, b) => a.start - b.start)) {
+    if (p.start < flat.length) continue;
+    flat += code.slice(flat.length, p.start + 1);
+    flat += " ".repeat(Math.max(0, p.end - p.start - 1));
+  }
+  flat += code.slice(flat.length);
+  const statements = [];
+  for (const m of flat.matchAll(/\b(?:export|const|let|var|function|async|class)\b/g)) {
+    // midt i en saetning ("= function", "export const") begynder ikke en ny
+    if (/(?:[=(,:?&|<.]|=>|\b(?:export|default|async))\s*$/.test(flat.slice(Math.max(0, m.index - 40), m.index))) continue;
+    if (statements.length) statements[statements.length - 1].end = m.index - 1;
+    statements.push({ start: m.index, end: code.length });
+  }
+  const names = new Set();
+  for (const m of code.matchAll(/\bexport\s*\{([^}]*)\}/g)) for (const part of m[1].split(",")) names.add(part.trim().split(/\s/)[0]);
+  for (const m of code.matchAll(/\bexport\s+default\s+(?:[\w$.]+\s*\(\s*)*([\w$]+)\s*(?:[),;\n]|$)/g)) names.add(m[1]);
+  return statements.filter((st) => {
+    const head = code.slice(st.start, st.start + 200);
+    return /^export\b/.test(head) || names.has(/^(?:const|let|var|(?:async\s+)?function|class)\s+([\w$]+)/.exec(head)?.[1]);
+  });
 }
 
 /**
@@ -354,19 +381,45 @@ export function analyzeSource(rawSrc, resources, { jsx = true } = {}) {
   const inside = (scope, at) => scope.start < at && at <= scope.end;
   /**
    * Bindingen for et kald. Har alle bindinger af navnet i filen samme namespace,
-   * bruges det ogsaa i filens egne hjaelpere, der faar t som prop (se NB nedenfor),
-   * men ikke i EKSPORTEREDE: de kan faa t fra en anden fil. Er der flere namespaces,
-   * gaelder den inderste blok, og et kald uden egen binding eller med t som
-   * parameter er uafklaret (#9513): hellere talt som utjekket end et falsk fund.
+   * bruges det ogsaa i filens egne hjaelpere, der faar t som prop (se NB nedenfor).
+   * Undtaget er hjaelpere, hvor t kan vaere en anden: i en eksporteret saetning (t fra
+   * en anden fil), eller naar filen giver en t med et andet namespace videre
+   * (`t={tRaces}`). Er der flere namespaces, gaelder den inderste blok, og et kald uden
+   * egen binding eller med t som parameter er uafklaret (#9513): hellere talt som
+   * utjekket end et falsk fund.
    */
+  const idOf = (b) => JSON.stringify([b.namespaces?.[0], b.keyPrefix, b.prefixUnknown]);
+  let exportedRanges = null;
+  const inExported = (at) => (exportedRanges ??= exportedStatements(code, pairs)).some((st) => st.start <= at && at <= st.end);
+  // Gives en t med et ANDET namespace videre under et andet navn (`t={tRaces}`, `f(tRaces)`)?
+  // `tRaces={tRaces}` og `{ tRaces }` beholder navnet og kan ikke forveksles med t.
+  const otherPassed = (name, id) => [...bindings].some(([other, list]) => {
+    if (other === name || list.every((b) => idOf(b) === id)) return false;
+    const re = new RegExp("(?<![\\w$.])" + other.replace(/[$.]/g, "\\$&") + "(?![\\w$]|\\s*[(:=.])", "g");
+    return [...code.matchAll(re)].some((m) => {
+      const holder = pairs.filter((p) => p.start < m.index && p.end >= m.index).reduce((a, b) => (a && a.start > b.start ? a : b), null);
+      if (holder?.type === "[") return false;
+      if (holder?.type !== "{") return true;
+      const head = code.slice(Math.max(0, holder.start - 60), holder.start);
+      // "const { t: tRaces } = useTranslation()" er selve bindingen
+      if (/\b(?:const|let|var)\s*$/.test(head)) return false;
+      const prop = /([\w$]+)\s*=\s*$/.exec(head)?.[1];
+      if (prop && code.slice(holder.start + 1, holder.end).trim() === other) return prop !== other;
+      const shorthand = /[{,]\s*$/.test(code.slice(holder.start, m.index)) && /^\s*[,}]/.test(code.slice(m.index + other.length));
+      return !shorthand;
+    });
+  });
   const resolve = (name, at) => {
     const all = bindings.get(name);
-    const single = new Set(all.map((b) => JSON.stringify([b.namespaces?.[0], b.keyPrefix, b.prefixUnknown]))).size === 1;
+    const single = new Set(all.map(idOf)).size === 1;
     const near = all.filter((b) => inside(b.scope, at)).reduce((a, b) => (a && a.scope.start >= b.scope.start ? a : b), null);
     const base = name.split(".")[0];
     if (!shadows.has(base)) shadows.set(base, paramScopes(code, pairs, base));
     const params = shadows.get(base).filter((p) => inside(p, at) && p.start > (near?.scope.start ?? -1));
-    if (single) return params.some((p) => p.exported) ? UNKNOWN : all[0];
+    if (single) {
+      const foreign = params.length > 0 && ((!near && inExported(at)) || otherPassed(name, idOf(all[0])));
+      return foreign ? UNKNOWN : all[0];
+    }
     return near && !params.length ? near : UNKNOWN;
   };
   const bindRe = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*useTranslation\s*\(/g;
@@ -636,7 +689,7 @@ function topFiles(list, n = 10) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
-export function main(argv = process.argv.slice(2), log = console.log) {
+export function main(argv = process.argv.slice(2), log = console.log, scanOptions = {}) {
   const allowed = new Set(["--update-baseline", "--list", "--json"]);
   const bad = argv.filter((a) => !allowed.has(a));
   if (bad.length) {
@@ -645,7 +698,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   }
   const update = argv.includes("--update-baseline");
   const t0 = performance.now();
-  const result = scan();
+  const result = scan(scanOptions);
   const current = countFindings(result.entries);
   const stats = {
     files: result.files,
@@ -675,13 +728,19 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   log(`[i18n-keys] ${stats.files} filer, ${stats.staticChecked} statiske noegler tjekket mod en (${ms} ms).`);
   log(`[i18n-keys] Kan ikke tjekkes statisk: ${stats.dynamic} dynamiske noegler + ${stats.unresolved} kald uden kendt namespace (baseline: ${baseline.stats?.dynamic ?? "?"} + ${baseline.stats?.unresolved ?? "?"}).`);
   for (const [file, c] of topFiles(result.dynamic, 5)) log(`    dynamisk ${String(c).padStart(4)}  ${file}`);
-  for (const file of result.unbalanced) log(`⚠ Kunne ikke laese ${file} sikkert; kald i filen kan vaere overset.`);
   log(`[i18n-keys] Kendte fund i baseline: ${Object.values(baseline.findings).reduce((a, b) => a + b, 0)}; nu: ${result.entries.length}.`);
 
   if (argv.includes("--list")) {
     for (const { file, finding } of result.entries) log(`  FUND ${file}:${finding.line} ${finding.ns}:${finding.key} (${finding.reason})`);
     for (const d of result.dynamic) log(`  DYNAMISK ${d.file}:${d.line} ${d.name}(${d.text}`);
     for (const u of result.unresolved) log(`  UAFKLARET ${u.file}:${u.line} "${u.key}"`);
+  }
+
+  if (result.unbalanced.length) {
+    log(`\n✗ ${result.unbalanced.length} fil(er) kunne ikke laeses sikkert, saa forkerte noegler kan vaere overset:`);
+    for (const file of result.unbalanced) log(`  ${file}`);
+    log("Er filen gyldig kode, er det en fejl i maskSource() i scripts/check-i18n-keys.mjs.");
+    if (!added.length) return 1;
   }
 
   if (added.length) {

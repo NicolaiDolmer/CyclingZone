@@ -1,6 +1,9 @@
 // #9088: tests for scripts/check-i18n-keys.mjs (forkerte t()-noegler fanges i CI).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   maskSource,
   readFirstArg,
@@ -268,6 +271,65 @@ test("maskSource skelner JSX, generics, sammenligning og division", () => {
   assert.equal(maskSource("const a = `uafsluttet").balanced, false);
   // .ts uden JSX: type-assertion er ikke et tag
   assert.match(maskSource('const a = <Foo>b; t("a");', { jsx: false }).code, /t\(" "\);$/);
+});
+
+test("kontrol 57b2d4da: en fil, lexeren ikke kan laese, faar tjekket til at fejle", () => {
+  const dir = mkdtempSync(join(tmpdir(), "i18n-keys-"));
+  const ok = join(dir, "ok.js");
+  const broken = join(dir, "broken.js");
+  try {
+    writeFileSync(ok, "export const a = 1;\n");
+    const lines = [];
+    assert.equal(main([], (l) => lines.push(l), { srcDir: dir }), 0, lines.join("\n"));
+    writeFileSync(broken, "const a = `uafsluttet;\n");
+    assert.equal(main([], (l) => lines.push(l), { srcDir: dir }), 1);
+    assert.match(lines.join("\n"), /broken\.js/);
+  } finally {
+    for (const f of [ok, broken]) if (existsSync(f)) unlinkSync(f);
+    rmdirSync(dir);
+  }
+});
+
+test("kontrol 57b2d4da: division efter i++ og x! er ikke en regex", () => {
+  const hook = "const { t } = useTranslation();\n";
+  for (const expr of ["i++ / 2", "i-- / 2", "x! / 2", "f()! / 2", "a[0]! / 2"]) {
+    assert.deepEqual(keysOf(hook + "const y = " + expr + ' + t("nope") / 3;'), ["common:nope:missing"], expr);
+  }
+  // praefiks og != aendrer ikke, at en vaerdi foelger
+  for (const expr of ['!/t("x")/.test(s)', 'a != /t("x")/', 'a !== /t("x")/']) assert.deepEqual(keysOf(hook + "const y = " + expr + ";"), [], expr);
+});
+
+test("kontrol 57b2d4da: t udefra i eksporterede former er uafklaret, aldrig et fund", () => {
+  const row = 'return t("stage.name"); }';
+  for (const helper of [
+    "export const Row = forwardRef<HTMLDivElement, { t: TFn; a: () => void }>(({ t }, ref) => { " + row + ");",
+    "export const Row: FC<{ t: (k: string) => string; b: number }> = ({ t }) => { " + row + ";",
+    "export const cells = { row({ t }) { " + row + ", b: 1 };",
+    "export const cells = { row: ({ t }) => { " + row + " };",
+    "const Row = forwardRef(function Row({ t }, ref) { " + row + ");\nexport default Row;",
+    "function Row({ t }) { " + row + "\nexport { Row as R };",
+  ]) {
+    for (const src of [TWO.a + helper, helper + "\n" + TWO.a]) {
+      assert.deepEqual(keysOf(src), [], src);
+      assert.deepEqual(unresolvedKeys(src), ["stage.name"], src);
+    }
+  }
+});
+
+test("kontrol 57b2d4da: lokal hjaelper, der faar en anden t (t={tRaces}), er uafklaret", () => {
+  const page = (pass) => 'function Row({ t }) { return t("stage.name"); }\n'
+    + 'export default function A() { const { t } = useTranslation("rider"); const { t: tRaces } = useTranslation("races");\n'
+    + '  return <div title={t("profile.title")}>{tRaces("stage.name")}<Row t={' + pass + "} /></div>; }";
+  assert.deepEqual(keysOf(page("tRaces")), []);
+  assert.deepEqual(unresolvedKeys(page("tRaces")), ["stage.name"]);
+  // komponentens egne kald og hjaelpere, der faar filens egen t, tjekkes stadig
+  assert.deepEqual(keysOf(page("tRaces").replace("profile.title", "nope")), ["rider:nope:missing"]);
+  assert.deepEqual(keysOf(page("t")), ["rider:stage.name:missing"]);
+  assert.deepEqual(keysOf(page("t} tRaces={tRaces")), ["rider:stage.name:missing"]);
+  assert.deepEqual(keysOf(page("t} x={f({ tRaces, a })")), ["rider:stage.name:missing"]);
+  // som argument eller under et andet navn kan den vaere hjaelperens t
+  assert.deepEqual(keysOf(page("f(tRaces)")), []);
+  assert.deepEqual(keysOf(page("t} x={f({ t: tRaces })")), []);
 });
 
 test("baseline-skralde: nye fund fejler, rettede fund er stale", () => {
