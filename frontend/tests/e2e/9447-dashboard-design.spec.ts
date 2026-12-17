@@ -50,6 +50,12 @@ test("#9447 the contract deadline is a neutral row at the bottom of Next move", 
   // The row is the last one, and neutral: no danger tint.
   await expect(card.locator("li").last()).toHaveAttribute("data-dashboard-card", "contractWarning");
   await expect(row).not.toHaveClass(/bg-cz-danger-bg/);
+  // Owner 17/12 (choice 2A): the counter is the neutral, square badge, not a gold pill.
+  const count = card.getByTestId("next-actions-count");
+  await expect(count).toBeVisible();
+  await expect(count).toHaveClass(/rounded-cz/);
+  await expect(count).toHaveClass(/border-cz-border/);
+  await expect(count).not.toHaveClass(/bg-cz-accent|text-cz-accent|rounded-full/);
 
   // The row is the only contract warning: no line under the team name, no box, no buttons.
   await expect(page.locator("main header").getByText(CONTRACT_ROW)).toHaveCount(0);

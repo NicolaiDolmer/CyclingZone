@@ -6,6 +6,7 @@ import { formatDate } from "../lib/intl.js";
 import { Card, ExchangeIcon, TagIcon, CheckIcon, FlagIcon, BikeIcon, BriefcaseIcon, ChevronRightIcon, AlertTriangleIcon, CalendarIcon } from "./ui";
 import { minutesToLock } from "../lib/lockWarning7866.ts"; // #7866
 import Skeleton from "./ui/Skeleton.jsx";
+import Badge from "./ui/Badge.tsx"; // #9447: tælleren er kittets neutrale mærke (ejer 17/12, 2A)
 
 /**
  * "Næste træk" — prioriteret liste over hvad der venter på manageren, samlet
@@ -149,13 +150,12 @@ export default function NextActionsCard({
           bruges ikke direkte: højre-slotten her er et antalsbadge, ikke en
           quiet action/uppercase meta-label (SectionHeader's action/meta er
           gensidigt udelukkende og passer ikke badge-formen 1:1). */}
-      {/* #9447: min-h-6 = tællerens højde, så titlen ikke rykker, når tælleren kommer. */}
+      {/* #9447: min-h-6 holder titlens højde, så den ikke rykker, når tælleren kommer.
+          Tælleren er neutral og kantet (ejer 17/12, 2A); guld er forbeholdt de fire steder i TASTE P3. */}
       <div className="mb-4 flex min-h-6 items-center justify-between">
         <h2 className="text-[15px] font-semibold text-cz-1">{t("nextActions.title")}</h2>
         {!busy && count > 0 && (
-          <span className="text-3xs font-mono bg-cz-accent/15 text-cz-accent-t rounded-full px-2 py-0.5 leading-5">
-            {count}
-          </span>
+          <Badge data-testid="next-actions-count">{count}</Badge>
         )}
       </div>
 

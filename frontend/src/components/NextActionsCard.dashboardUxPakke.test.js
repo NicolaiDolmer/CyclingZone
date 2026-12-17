@@ -51,3 +51,11 @@ test("#9447 blockingRows står øverst og røde, contractRow nederst og neutral,
   assert.match(source, /min-h-11/, "rækkerne er 44 px trykflader på telefon");
   assert.match(source, /className="sr-only">\{t\("cards\.transfers\.needsAction"\)\}/, "rød status har tekst til skærmlæser");
 });
+
+// #9447 (ejer 17/12, 2A): tælleren er kittets neutrale, kantede Badge, ikke en guld-pille.
+test("#9447 tælleren i Næste træk er den neutrale Badge", () => {
+  assert.match(source, /import Badge from "\.\/ui\/Badge\.tsx"/);
+  assert.match(source, /<Badge data-testid="next-actions-count">\{count\}<\/Badge>/);
+  assert.doesNotMatch(source, /bg-cz-accent\/15/, "ingen guld-baggrund på tælleren");
+  assert.doesNotMatch(source, /rounded-full/, "tælleren er kantet, ikke rund");
+});

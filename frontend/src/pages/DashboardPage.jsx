@@ -491,9 +491,9 @@ export default function DashboardPage() {
   // #9447 (ejer 17/12): advarslerne er samlet i "Næste træk". Trup og seniorstart står
   // røde øverst, fordi de koster en start; kontraktfristen står neutral nederst. Teksterne
   // er de samme som i de gamle bokse og linjen under holdnavnet.
-  // Midlertidigt, til ejeren har valgt (17/12): har manageren skjult "Næste træk" i Tilpas,
-  // står advarslerne som før (bokse over kortene og linjen under holdnavnet), så en
-  // blokerende advarsel aldrig forsvinder.
+  // Ejer 17/12 (1A): har manageren skjult "Næste træk" i Tilpas, forbliver kortet skjult,
+  // og advarslerne står i stedet som røde bokse over kortene og linjen under holdnavnet,
+  // så en blokerende advarsel aldrig forsvinder.
   const warningsInNextActions = nextActionsVisible;
   // Én tekst til både rækken og reserve-boksen.
   const squadWarningLabel = squadWarning
