@@ -37,6 +37,9 @@ function publicSummary(raw) {
   return { generated_at: raw.generated_at, groups_checked: raw.groups_checked,
     required_team_count: raw.required_team_count, total_findings: raw.total_findings,
     waiting_count: (raw.waiting || []).length,
+    // #9307: free AI teams awaiting the hourly cleanup, and those it should already have removed.
+    cleanup_pending_count: (raw.waiting || []).filter(({ reason }) => reason === 'cleanup_pending').length,
+    cleanup_overdue_count: (raw.cleanup_overdue || []).length,
     // #7039: a youth group short until the next regroup is a visible warning, not a failure.
     youth_short_count: (raw.youth_short || []).length,
     youth_short: (raw.youth_short || []).map(({ label, count, required, delta }) => ({ label, count, required, delta })),
