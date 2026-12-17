@@ -45,6 +45,7 @@
 // intet andet og sender intet. Manglende VAPID-noegler = samme.
 
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
+import { SEASON_DIGEST_FLAG_KEY, SEASON_DIGEST_PUSH_TYPES, boardMeetingText, missingSquadText } from "./seasonDigestText.js"; // #9514
 import { normalizeLanguage, translate } from "./i18nServer.js";
 import { captureException } from "./sentry.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
@@ -400,9 +401,11 @@ function renderNotificationText(notification, language) {
 }
 
 /** Ét push for én kategori: den nyeste notifikations egen tekst. */
-export function buildInstantPayload({ category, notifications, language, unread = null }) {
+export function buildInstantPayload({ category, notifications, language, unread = null, seasonDigest = false }) {
   const latest = notifications[notifications.length - 1];
-  const { title, body } = renderNotificationText(latest, language);
+  // #9514: årsmødet kræver svar, så det vises frem for skiftets øvrige beskeder.
+  const meeting = seasonDigest && category.key === "board" ? boardMeetingText(notifications, normalizeLanguage(language)) : null;
+  const { title, body } = meeting ?? renderNotificationText(latest, language);
   return { title, body, tag: category.key, url: category.url, unread, renotify: true };
 }
 
@@ -452,11 +455,14 @@ function formatNameList(names, language) {
  * ulaeste advarsler af typen (aeldst foerst, inkl. den nye). Én advarsel = dens
  * egen tekst; flere = samlet tekst med antal og navne ("3 contracts expiring").
  */
-export function buildDeadlinePayload({ type, notifications, language, unread = null, renotify = true }) {
+export function buildDeadlinePayload({ type, notifications, language, unread = null, renotify = true, seasonDigest = false }) {
   const lang = normalizeLanguage(language);
   const category = CATEGORY_BY_KEY.get(DEADLINE_CATEGORY);
   const base = { tag: deadlineTag(type), url: category.url, unread, renotify };
   const latest = notifications[notifications.length - 1];
+  // #9514: mangler flere hold ryttere, siger den ene push det om dem alle.
+  const missing = seasonDigest && type === "squad_below_minimum" ? missingSquadText(notifications, lang) : null;
+  if (missing) return { ...missing, ...base };
   const names = deadlineNames(type, notifications);
   const summarised = type === "contract_expiring" || type === "selection_warning";
   // En enkelt advarsel (eller en type uden navne at samle) viser sin egen tekst.
@@ -778,12 +784,24 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
     for (const a of data ?? []) auctions.set(a.id, a);
   }
 
+  // #9514: kontakten læses kun, når en af de to berørte typer er med. Kan den
+  // ikke læses, sendes de hidtidige tekster.
+  let digestStage = "off";
+  if (rows.some((r) => SEASON_DIGEST_PUSH_TYPES.has(r.type))) {
+    try {
+      digestStage = await readFlagStage(supabase, SEASON_DIGEST_FLAG_KEY);
+    } catch (error) {
+      captureException(error, { tags: { flow: "push", stage: "season-digest-flag" } });
+    }
+  }
+
   const queueRows = [];
   for (const [userId, notifications] of byUser) {
     const user = users.get(userId);
     const userSubs = subs.get(userId) ?? [];
     if (!user || !userSubs.length || !isUserEligibleForStage(stage, user)) continue;
     const timeZone = normalizeTimeZone(user.timezone);
+    const seasonDigest = isUserEligibleForStage(digestStage, user);
     const plan = planUserNotifications({
       notifications,
       prefs: resolveCategoryPrefs(user.push_prefs),
@@ -810,10 +828,10 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
         let deliveryCategory = category.key;
         if (deadlineType) {
           const today = await loadDeadlineAggregate(supabase, { userId, type: deadlineType, timeZone, now, fallback: items });
-          payload = buildDeadlinePayload({ type: deadlineType, notifications: today, language: user.language, unread, renotify });
+          payload = buildDeadlinePayload({ type: deadlineType, notifications: today, language: user.language, unread, renotify, seasonDigest });
           if (!renotify) deliveryCategory = DEADLINE_UPDATE_CATEGORY;
         } else {
-          payload = buildInstantPayload({ category, notifications: items, language: user.language, unread });
+          payload = buildInstantPayload({ category, notifications: items, language: user.language, unread, seasonDigest });
         }
         const status = await deliverToUser({ supabase, subscriptions: userSubs, payload, category, vapid, now, send });
         await recordDelivery(supabase, { userId, category: deliveryCategory, notificationIds: items.map((n) => n.id), status, now });

@@ -44,6 +44,43 @@ export const ACADEMY_ROWS: Row[] = SIGNED.flatMap(([riderId, name], index) => {
   ];
 }).sort((a, b) => b.created_at.localeCompare(a.created_at));
 
+const roster = (...riders: [string, string, number][]) => riders.map(([rider, squad, value]) => ({ rider, squad, value }));
+const keyed = (code: string, messageParams: Record<string, unknown> = {}, titleParams: Record<string, unknown> = {}, message = "message") =>
+  ({ titleCode: `notif.${code}.title`, messageCode: `notif.${code}.${message}`, titleParams, messageParams });
+
+/** Et sæsonskifte, som backenden skriver det: ni rækker for ét hold. */
+export const SEASON_ROWS: Row[] = [
+  row("ss", "season_started", 20, { metadata: keyed("seasonStarted", { number: 7, amount: 486864 }, { number: 7 }, "messageWithSponsor") }),
+  row("se", "season_ended", 21, {
+    metadata: keyed("seasonEnded", {
+      rank: 1, rankOrdinal: "1st", poolSize: 24, division: 4, points: 1840, prize: 212500,
+      rider: "Emil Eksempel", riderPoints: 402, nextSeason: 7, nextDivision: 3,
+    }, { number: 6 }, "messagePersonal"),
+  }),
+  row("rel", "contract_expired_release", 22, {
+    metadata: keyed("contractReleasedSummary", {
+      season: 6, contractRiders: roster(["Anton Prøve", "senior", 182000], ["Birk Opdigtet", "senior", 95000], ["Carl Tænkt", "u23", 61000], ["David Fiktiv", "junior", 24000]),
+    }),
+  }),
+  row("ret", "rider_retired", 23, { metadata: keyed("riderRetired", { name: "Erik Påfund", age: 38 }, { name: "Erik Påfund" }) }),
+  row("exp", "contract_expiring", 22, {
+    metadata: keyed("contractExpiringSummary", {
+      season: 7, contractRiders: roster(
+        ["Frode Testrup", "senior", 310000], ["Gustav Skitse", "senior", 204000], ["Holger Model", "senior", 150000],
+        ["Ivan Udkast", "u23", 88000], ["Jonas Kladde", "u23", 72000], ["Karl Attrap", "junior", 31000]),
+    }),
+  }),
+  row("pro", "board_update", 24, { metadata: keyed("divisionPromoted", { division: 3 }) }),
+  row("pool", "board_update", 23.5, { metadata: keyed("poolReseeded", { pool: "Division 3, pulje B" }) }),
+  row("meet", "board_update", 19, { metadata: keyed("boardMandateOpened", { chairman: "Vagn Formand", season: 7, days: 5 }, {}, "messageWithChairman") }),
+  row("jun", "squad_below_minimum", 18, {
+    metadata: {
+      squad: "junior", seasonNumber: 7, titleCode: "notif.squadBelowMinimum.titleJunior", titleParams: {},
+      messageCode: "notif.squadBelowMinimum.messageJunior", messageParams: { count: 4, min: 6 },
+    },
+  }),
+];
+
 /** Almindelige beskeder omkring de samlede, så listen ligner en rigtig indbakke. */
 export const OTHER_ROWS: Row[] = [
   row("offer", "transfer_offer_received", 180, { title: "Nyt transfertilbud", message: "Hold Fjeldby tilbyder 275.000 CZ$ for Emil Eksempel." }),

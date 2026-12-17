@@ -751,6 +751,27 @@
       "title": "Selectiegrootte afgedwongen",
       "message": "{purchasedCount, plural, =0 {} one {Automatisch # renner gekocht: {purchasedNames}\n} other {Automatisch # renners gekocht: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# renner sluit zich bij het team aan zodra zijn lopende etappekoers is afgelopen: {deferredNames}\n} other {# renners sluiten zich bij het team aan zodra hun lopende etappekoers is afgelopen: {deferredNames}\n}}{soldCount, plural, =0 {} one {Automatisch # renner verkocht: {soldNames}\n} other {Automatisch # renners verkocht: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# renner in een lopende etappekoers wordt in plaats daarvan na de koers verkocht\n} other {# renners in een lopende etappekoers worden in plaats daarvan na de koers verkocht\n}}Boete: {fine} CZ$ · Aftrek: {points} punten"
     },
+    "digest": {
+      "boardMeeting": {
+        "title": "Het bestuur wacht op je antwoord",
+        "message": "De jaarvergadering is geopend. Je hebt {days, plural, one {# dag} other {# dagen}} om de doelen goed te keuren."
+      },
+      "squadMissing": {
+        "title": {
+          "senior": "Je seniorenteam komt {missing, plural, one {# renner} other {# renners}} tekort",
+          "u23": "Je U23-team komt {missing, plural, one {# renner} other {# renners}} tekort",
+          "junior": "Je juniorenteam komt {missing, plural, one {# renner} other {# renners}} tekort"
+        },
+        "message": "{count, plural, =0 {Geen renners} one {# renner} other {# renners}}. Je hebt er {min} nodig om een koers te starten.",
+        "titleMany": "{count} teams komen renners tekort",
+        "entry": {
+          "senior": "Seniorenteam: {count, plural, =0 {geen renners} one {# renner} other {# renners}}",
+          "u23": "U23-team: {count, plural, =0 {geen renners} one {# renner} other {# renners}}",
+          "junior": "Juniorenteam: {count, plural, =0 {geen renners} one {# renner} other {# renners}}"
+        },
+        "messageMany": "{squads}. Elk team heeft er {min} nodig om een koers te starten."
+      }
+    },
     "contractSquad": {
       "senior": "Senioren",
       "u23": "U23",

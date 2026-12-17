@@ -1920,7 +1920,7 @@ features:
     state: building
     epic: 9514
     verified: 2026-12-17
-    note: "Nøgle calm_inbox_9514, off; kun visning. Ejeren tænder."
+    note: "Nøgler calm_inbox_9514 og season_digest_9514, off. Ejeren tænder."
     decision: taend
     decide_by: 2026-12-25
 

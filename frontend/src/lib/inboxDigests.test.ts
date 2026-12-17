@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import i18next from "i18next";
 import ICU from "i18next-icu";
-import { buildInboxEntries, countInboxMessages, digestOptionsFromFlags, type DigestEntry, type InboxRow } from "./inboxDigests.ts";
+import { buildInboxEntries, countInboxMessages, digestOptionsFromFlags, type AcademyDigest, type DigestEntry, type InboxRow, type SeasonDigest } from "./inboxDigests.ts";
 import { groupNotifications } from "./groupNotifications.js";
 
 const ON = { academy: true };
@@ -24,7 +24,8 @@ function contract(rider: string, minutes: number, season = 6, extra: Extra = {})
     metadata: { messageParams: { rider, season } }, ...extra,
   };
 }
-const digestsOf = (rows: InboxRow[]) => buildInboxEntries(rows, ON).filter((entry) => "digest" in entry && entry.digest) as DigestEntry[];
+type AcademyEntry = DigestEntry & { digest: AcademyDigest };
+const digestsOf = (rows: InboxRow[]) => buildInboxEntries(rows, ON).filter((entry) => "digest" in entry && entry.digest) as AcademyEntry[];
 
 const four = ["Ada", "Bo", "Cy", "Di"].flatMap((name, index) => [contract(name, index * 3), signed(name, index * 3 + 0.01)]);
 
@@ -41,8 +42,9 @@ test("fire underskrifter og fire kontraktvarsler bliver til én linje med alle n
 test("slukket kontakt: præcis de samme linjer og tal som før", () => {
   assert.deepEqual(buildInboxEntries(four, {}), groupNotifications(four));
   assert.deepEqual(countInboxMessages(four, {}), { total: 8, unread: 8 });
-  assert.deepEqual(digestOptionsFromFlags({}), { academy: false });
-  assert.deepEqual(digestOptionsFromFlags({ calm_inbox_9514: true }), { academy: true });
+  assert.deepEqual(digestOptionsFromFlags({}), { academy: false, season: false });
+  assert.deepEqual(digestOptionsFromFlags({ calm_inbox_9514: true }), { academy: true, season: false });
+  assert.deepEqual(digestOptionsFromFlags({ season_digest_9514: true }), { academy: false, season: true });
 });
 
 test("over en time mellem to underskrifter giver to linjer", () => {
@@ -87,7 +89,7 @@ test("ulæst tæller én gang, og en ny underskrift holder linjens nøgle fast",
 
 test("et filter viser hele linjen eller slet ikke", () => {
   const visible = (row: InboxRow) => row.type === "contract_expiring";
-  const entries = buildInboxEntries(four, ON, visible) as DigestEntry[];
+  const entries = buildInboxEntries(four, ON, visible) as AcademyEntry[];
   assert.equal(entries.length, 1);
   assert.equal(entries[0].digest.riders.length, 4);
   assert.equal(buildInboxEntries(four, ON, (row) => row.type === "board_update").length, 0);
@@ -116,4 +118,114 @@ test("de godkendte tekster på dansk, og alle fem sprog har ental og flertal", a
     assert.notEqual(t("digest.academy.sameEnd", { count: 1, names: "A", season: "6" }), t("digest.academy.sameEnd", { count: 4, names: "A", season: "6" }));
     assert.match(t("digest.academy.mixedEnd", { count: 2, names: "A", season: "6" }), /6/);
   }
+});
+
+// ── Sæsonskiftet ─────────────────────────────────────────────────────────────
+
+const SEASON = { season: true };
+const note = (id: string, type: string, minutes: number, metadata: Record<string, unknown> = {}, extra: Extra = {}): InboxRow =>
+  ({ id, type, is_read: false, created_at: time(minutes), metadata, ...extra });
+const riders = (...names: string[]) => names.map((rider) => ({ rider, squad: "senior", value: 1000 }));
+const started = note("started", "season_started", 0, {
+  titleParams: { number: 7 }, messageCode: "notif.seasonStarted.messageWithSponsor", messageParams: { number: 7, amount: 486864 },
+});
+const ended = note("ended", "season_ended", -1, {
+  titleParams: { number: 6 },
+  messageParams: { rank: 1, rankOrdinal: "1st", poolSize: 24, division: 4, points: 900, prize: 1000, nextSeason: 7, nextDivision: 3 },
+});
+const released = note("released", "contract_expired_release", -2, { messageParams: { season: 6, contractRiders: riders("Ada", "Bo", "Cy", "Di") } });
+const expiring = note("expiring", "contract_expiring", -2, { messageParams: { season: 7, contractRiders: riders("Ea", "Fi") } });
+const retired = note("retired", "rider_retired", -3, { titleParams: { name: "Gro" }, messageParams: { name: "Gro", age: 38 } });
+const promoted = note("promoted", "board_update", -4, { messageCode: "notif.divisionPromoted.message", messageParams: { division: 3 } });
+const meeting = note("meeting", "board_update", 0, { messageCode: "notif.boardMandateOpened.messageNoChairman", messageParams: { season: 7, days: 5 } });
+const missing = (squad: string, count: number, minutes = 0, seasonNumber = 7) =>
+  note(`missing-${squad}-${minutes}`, "squad_below_minimum", minutes, { squad, seasonNumber, messageParams: { count, min: 6 } });
+const change = [started, ended, released, expiring, retired, promoted, meeting, missing("junior", 4), missing("u23", 5)];
+const entryIds = (rows: InboxRow[]) => buildInboxEntries(rows, SEASON).map((entry) =>
+  entry.kind === "single" ? entry.notification.id : entry.digest?.kind ?? "aggregate");
+const seasonOf = (rows: InboxRow[]) => {
+  const entry = buildInboxEntries(rows, SEASON).find((item) => item.kind === "aggregate" && item.digest?.kind === "season_change");
+  return entry as (DigestEntry & { digest: SeasonDigest }) | undefined;
+};
+
+test("sæsonskiftet er højst tre beskeder, og hver række findes i netop én af dem", () => {
+  const entries = buildInboxEntries(change, SEASON) as DigestEntry[];
+  assert.deepEqual(entries.map((entry) => entry.digest.kind).sort(), ["board_meeting", "season_change", "squad_missing"]);
+  assert.deepEqual(entries.flatMap((entry) => entry.items.map((item) => item.id)).sort(), change.map((row) => row.id).sort());
+  assert.deepEqual(countInboxMessages(change, SEASON), { total: 3, unread: 3 });
+});
+
+test("skiftets tal kommer fra beskederne", () => {
+  const { squadPromotions, ...facts } = seasonOf(change)!.digest;
+  assert.equal(squadPromotions, undefined);
+  assert.deepEqual(facts, {
+    kind: "season_change", link: "/seasons", ended: 6, started: 7, rank: 1, rankOrdinal: "1st", poolSize: 24, division: 4, nextDivision: 3,
+    sponsorAmount: 486864, ridersLeft: 5, contractsExpiring: 2,
+  });
+});
+
+test("en rytter, der både udløb og gik på pension, tælles én gang", () => {
+  const both = note("both", "rider_retired", -3, { titleParams: { name: "Ada" } });
+  assert.equal(seasonOf([started, released, both])!.digest.ridersLeft, 4);
+});
+
+test("bestyrelsen og de manglende hold vises kun, når de er relevante", () => {
+  assert.deepEqual(entryIds([started, ended]), ["season_change"]);
+  assert.deepEqual(entryIds([started]), ["started"], "alene bliver beskeden stående");
+  assert.deepEqual(entryIds([meeting]), ["board_meeting"], "en indkaldelse uden for skiftet får samme tekst");
+});
+
+test("beskeder fra andre sæsoner og tidspunkter holdes ude", () => {
+  const reminder = note("reminder", "contract_expiring", -60, { messageParams: { season: 6, contractRiders: riders("Ada") } });
+  const later = note("later", "board_update", 7 * 60, { messageCode: "notif.boardMidReview.message" });
+  const own = note("own", "contract_expiring", 5, { messageParams: { rider: "Ny", season: 7 } });
+  const sponsor = note("sponsor", "board_critical", -1, { messageCode: "notif.boardSponsorPullout.message" });
+  const ids = entryIds([started, ended, reminder, later, own, sponsor]);
+  assert.ok(ids.includes("season_change"));
+  for (const id of ["reminder", "later", "own", "sponsor"]) assert.ok(ids.includes(id), id);
+});
+
+test("to sæsonskift i samme indbakke blandes ikke", () => {
+  const day = 24 * 60;
+  const older = [
+    note("started6", "season_started", -30 * day, { titleParams: { number: 6 } }),
+    note("ended5", "season_ended", -30 * day, { titleParams: { number: 5 } }),
+    missing("junior", 3, -30 * day, 6),
+  ];
+  assert.deepEqual(entryIds([...change, ...older]).sort(), ["board_meeting", "season_change", "season_change", "squad_missing", "squad_missing"]);
+});
+
+test("en ny optælling af samme hold erstatter den gamle, og et opfyldt krav vises ikke som mangel", () => {
+  const [entry] = buildInboxEntries([missing("junior", 4), missing("junior", 5, 10)], SEASON) as DigestEntry[];
+  assert.deepEqual(entry.digest, { kind: "squad_missing", link: "/team?tab=contracts", squads: [{ squad: "junior", count: 5, min: 6 }] });
+  assert.equal(entry.items.length, 2);
+  assert.deepEqual(entryIds([missing("junior", 6)]), ["missing-junior-0"]);
+});
+
+test("slukket kontakt rører ikke sæsonskiftets beskeder", () => {
+  assert.deepEqual(buildInboxEntries(change, { academy: true }), groupNotifications(change));
+});
+
+test("hver nøgle til sæsonskiftet findes og kan vises på alle fem sprog", async () => {
+  const load = (lang: string, ns: string) => JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/${ns}.json`, import.meta.url), "utf8"));
+  const langs = ["en", "da", "fr", "es", "nl"];
+  const i18n = i18next.createInstance();
+  await i18n.use(ICU).init({ lng: "da", defaultNS: "notifications", resources: Object.fromEntries(langs.map((lang) => [lang, { notifications: load(lang, "notifications"), backendMessages: load(lang, "backendMessages") }])) });
+  const params = { ended: "6", started: "7", rank: 1, rankOrdinal: "1st", poolSize: 24, division: "3", amount: "486.864", left: 5, expiring: 6, season: "7", days: 5, missing: 2, count: 4, min: 6, squads: "A" };
+  const keys = (value: unknown, path: string): string[] => typeof value === "string" ? [path] : Object.entries(value as object).flatMap(([key, child]) => keys(child, `${path}.${key}`));
+  for (const lang of langs) {
+    for (const [ns, root, prefix] of [["notifications", load(lang, "notifications").digest, "digest"], ["backendMessages", load(lang, "backendMessages").notif.digest, "notif.digest"]]) {
+      for (const key of keys(root, prefix).filter((name) => !name.startsWith("digest.academy"))) {
+        const value = i18n.getFixedT(lang, ns)(key, params);
+        assert.notEqual(value, key, `${lang} ${key}`);
+        assert.doesNotMatch(value, /[{}#\u2014]/, `${lang} ${key}: ${value}`);
+      }
+    }
+  }
+  const da = i18n.getFixedT("da");
+  assert.equal(da("digest.season.title", params), "Sæson 6 er slut, sæson 7 er i gang");
+  assert.equal(
+    [da("digest.season.result.up", params), da("digest.season.sponsor", params), da("digest.season.leftAndExpiring", params)].join(" "),
+    "Du blev nummer 1 af 24 og rykker op i Division 3. Din sponsor har betalt 486.864 CZ$. 5 ryttere forlod holdet, og 6 kontrakter udløber efter sæson 7.",
+  );
 });

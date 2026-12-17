@@ -54,6 +54,26 @@
   },
   "digest": {
     "details": "Show details",
+    "season": {
+      "title": "Season {ended} is over, season {started} is under way",
+      "result": {
+        "up": "You finished {rankOrdinal} of {poolSize} and move up to Division {division}.",
+        "down": "You finished {rankOrdinal} of {poolSize} and move down to Division {division}.",
+        "same": "You finished {rankOrdinal} of {poolSize} and stay in Division {division}.",
+        "noNext": "You finished {rankOrdinal} of {poolSize} in Division {division}."
+      },
+      "sponsor": "Your sponsor has paid {amount} CZ$.",
+      "left": "{left, plural, one {# rider} other {# riders}} left the team.",
+      "expiring": "{expiring, plural, one {# contract expires} other {# contracts expire}} after season {season}.",
+      "leftAndExpiring": "{left, plural, one {# rider} other {# riders}} left the team, and {expiring, plural, one {# contract expires} other {# contracts expire}} after season {season}.",
+      "cta": "See the season"
+    },
+    "board": {
+      "cta": "Open the annual meeting"
+    },
+    "squad": {
+      "cta": "Open contracts"
+    },
     "academy": {
       "title": "{count, plural, one {# rider} other {# riders}} signed with the academy",
       "names": "{names}.",

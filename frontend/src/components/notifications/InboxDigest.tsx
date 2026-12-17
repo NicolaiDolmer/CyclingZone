@@ -3,7 +3,8 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import RiderNameCell from "../rider/RiderNameCell";
 import { ChevronDownIcon, ChevronRightIcon } from "../ui";
-import type { AcademyDigest, DigestEntry, InboxDigest } from "../../lib/inboxDigests.ts";
+import type { AcademyDigest, BoardDigest, DigestEntry, InboxDigest, InboxRow, SeasonDigest, SquadDigest } from "../../lib/inboxDigests.ts";
+import { formatNumber } from "../../lib/intl.js";
 
 export type DigestText = { title: string; message: string; cta: string };
 
@@ -26,8 +27,64 @@ function academyText(digest: AcademyDigest, t: TFunction, language: string | und
   };
 }
 
+function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
+  const { rank, poolSize, division, nextDivision, sponsorAmount, ridersLeft, contractsExpiring, started } = digest;
+  const sentences: string[] = [];
+  if (rank !== null && poolSize !== null && division !== null) {
+    // Division 1 er den øverste: et lavere tal er en oprykning.
+    const move = nextDivision === null ? "noNext" : nextDivision < division ? "up" : nextDivision > division ? "down" : "same";
+    sentences.push(t(`digest.season.result.${move}`, {
+      rank, rankOrdinal: digest.rankOrdinal ?? String(rank), poolSize, division: String(nextDivision ?? division),
+    }));
+  }
+  if (sponsorAmount !== null) sentences.push(t("digest.season.sponsor", { amount: formatNumber(sponsorAmount) }));
+  const season = String(started);
+  if (ridersLeft > 0 && contractsExpiring > 0) sentences.push(t("digest.season.leftAndExpiring", { left: ridersLeft, expiring: contractsExpiring, season }));
+  else if (ridersLeft > 0) sentences.push(t("digest.season.left", { left: ridersLeft }));
+  else if (contractsExpiring > 0) sentences.push(t("digest.season.expiring", { expiring: contractsExpiring, season }));
+  return {
+    title: t("digest.season.title", { ended: String(digest.ended), started: season }),
+    message: sentences.join(" "),
+    cta: t("digest.season.cta"),
+  };
+}
+
+// Teksterne til (b) og (c) ligger i backendMessages, så push siger det samme.
+const backendText = { ns: "backendMessages" };
+
+function boardText(digest: BoardDigest, t: TFunction): DigestText {
+  return {
+    title: t("notif.digest.boardMeeting.title", backendText),
+    message: t("notif.digest.boardMeeting.message", { ...backendText, days: digest.days }),
+    cta: t("digest.board.cta"),
+  };
+}
+
+function squadText({ squads }: SquadDigest, t: TFunction, language: string | undefined): DigestText {
+  const cta = t("digest.squad.cta");
+  const [first] = squads;
+  if (squads.length === 1) {
+    return {
+      title: t(`notif.digest.squadMissing.title.${first.squad}`, { ...backendText, missing: first.min - first.count }),
+      message: t("notif.digest.squadMissing.message", { ...backendText, count: first.count, min: first.min }),
+      cta,
+    };
+  }
+  const entries = squads.map(({ squad, count }) => t(`notif.digest.squadMissing.entry.${squad}`, { ...backendText, count }));
+  return {
+    title: t("notif.digest.squadMissing.titleMany", { ...backendText, count: squads.length }),
+    message: t("notif.digest.squadMissing.messageMany", { ...backendText, squads: nameList(entries, language), min: first.min }),
+    cta,
+  };
+}
+
 export function digestText(digest: InboxDigest, t: TFunction, language: string | undefined): DigestText {
-  return academyText(digest, t, language);
+  switch (digest.kind) {
+    case "academy_signed": return academyText(digest, t, language);
+    case "season_change": return seasonText(digest, t);
+    case "board_meeting": return boardText(digest, t);
+    case "squad_missing": return squadText(digest, t, language);
+  }
 }
 
 /** Pilen på en samlet linje: en rigtig knap, så linjen også kan foldes ud med tastaturet. */
@@ -49,15 +106,42 @@ export function DigestToggle({ expanded, controls, onToggle }: {
   );
 }
 
-/** Det, der er foldet væk: én linje pr. rytter med kontraktens længde. */
-export function DigestDetails({ entry, timeAgo }: { entry: DigestEntry; timeAgo: (date: string) => string }) {
+type DetailsProps = {
+  entry: DigestEntry;
+  timeAgo: (date: string) => string;
+  /** Den oprindelige beskeds egen tekst, som siden selv ville vise den. */
+  original: (row: InboxRow) => { title: string; message: string };
+};
+
+/** Det, der er foldet væk. */
+export function DigestDetails({ entry, timeAgo, original }: DetailsProps) {
+  if (entry.digest.kind === "academy_signed") return <AcademyDetails entry={entry} digest={entry.digest} timeAgo={timeAgo} />;
+  // Alle andre samlede linjer viser hver oprindelig besked i sin helhed, i den
+  // rækkefølge de kom, så ingen oplysning forsvinder.
+  return (
+    <ul className="flex flex-col divide-y divide-cz-border">
+      {[...entry.items].reverse().map((row) => {
+        const { title, message } = original(row);
+        return (
+          <li key={row.id} className="py-2 text-xs leading-relaxed first:pt-0 last:pb-0">
+            <p className="font-medium text-cz-1">{title}</p>
+            <p className="whitespace-pre-line text-cz-2">{message}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Én linje pr. rytter med kontraktens længde. */
+function AcademyDetails({ entry, digest, timeAgo }: { entry: DigestEntry; digest: AcademyDigest; timeAgo: DetailsProps["timeAgo"] }) {
   const { t } = useTranslation("notifications");
   // Rådet fra kontraktvarslet må ikke forsvinde, når varslet er foldet ind.
   const hasContractNotice = entry.items.some((item) => item.type === "contract_expiring");
   return (
     <>
     <ul className="flex flex-col gap-1.5">
-      {entry.digest.riders.map((rider) => (
+      {digest.riders.map((rider) => (
         <li key={rider.id} className="flex items-start gap-2 text-xs leading-relaxed">
           <span className="min-w-20 whitespace-nowrap font-data text-2xs tabular-nums leading-relaxed text-cz-3">{timeAgo(rider.signedAt)}</span>
           <span className="flex-1 text-cz-2">

@@ -988,7 +988,7 @@ export default function NotificationsPage() {
                   <div key={entry.key}
                     className={`rounded-cz border transition-colors
                       ${allRead
-                        ? "bg-cz-card border-cz-border opacity-60 hover:opacity-80"
+                        ? `bg-cz-card border-cz-border${digest && isExpanded ? "" : " opacity-60 hover:opacity-80"}`
                         : config.bg}`}>
                     <div className="flex items-start gap-3 p-3 sm:p-4 cursor-pointer"
                       onClick={toggleEntry}>
@@ -1034,6 +1034,10 @@ export default function NotificationsPage() {
                             ))}
                           </div>
                         )}
+                        {entry.digest?.squadPromotions && (
+                          <SeasonSquadPromotions promotions={entry.digest.squadPromotions}
+                            onOpenSquad={() => { if (entry.any_unread) markManyRead(ids); }} />
+                        )}
                         <p className="text-cz-3 text-xs mt-1.5">
                           {isOneEvent
                             ? timeAgo(entry.latest_at)
@@ -1070,7 +1074,7 @@ export default function NotificationsPage() {
                     {isExpanded && (
                       <div className="border-t border-cz-border px-3 sm:px-4 py-3 flex flex-col gap-2">
                         {digest ? (
-                          <div id={`digest-${entry.items[entry.items.length - 1].id}`}><DigestDetails entry={entry} timeAgo={timeAgo} /></div>
+                          <div id={`digest-${entry.items[entry.items.length - 1].id}`}><DigestDetails entry={entry} timeAgo={timeAgo} original={n => ({ title: renderNotificationTitle(n, tBackend), message: renderNotificationMessage(n, tBackend) })} /></div>
                         ) : (
                         <ul className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
                           {entry.items.map(item => (

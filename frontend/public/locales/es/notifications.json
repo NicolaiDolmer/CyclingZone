@@ -54,6 +54,26 @@
   },
   "digest": {
     "details": "Ver detalles",
+    "season": {
+      "title": "La temporada {ended} ha terminado y la temporada {started} está en marcha",
+      "result": {
+        "up": "Terminaste en el puesto {rank} de {poolSize} y subes a la División {division}.",
+        "down": "Terminaste en el puesto {rank} de {poolSize} y bajas a la División {division}.",
+        "same": "Terminaste en el puesto {rank} de {poolSize} y sigues en la División {division}.",
+        "noNext": "Terminaste en el puesto {rank} de {poolSize} en la División {division}."
+      },
+      "sponsor": "Tu patrocinador ha pagado {amount} CZ$.",
+      "left": "{left, plural, one {# ciclista dejó} other {# ciclistas dejaron}} el equipo.",
+      "expiring": "{expiring, plural, one {# contrato caduca} other {# contratos caducan}} después de la temporada {season}.",
+      "leftAndExpiring": "{left, plural, one {# ciclista dejó} other {# ciclistas dejaron}} el equipo y {expiring, plural, one {# contrato caduca} other {# contratos caducan}} después de la temporada {season}.",
+      "cta": "Ver la temporada"
+    },
+    "board": {
+      "cta": "Abrir la junta anual"
+    },
+    "squad": {
+      "cta": "Abrir contratos"
+    },
     "academy": {
       "title": "{count, plural, one {# ciclista fichó} other {# ciclistas ficharon}} por la academia",
       "names": "{names}.",

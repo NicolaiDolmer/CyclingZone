@@ -140,7 +140,7 @@ Arkiv = live verificeret over 14 dage foer registrets nyeste dato: kun id (#5319
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|Nøgle calm_inbox_9514, off; kun visning. Ejeren tænder.|
+|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|Nøgler calm_inbox_9514 og season_digest_9514, off. Ejeren tænder.|
 
 ## billing
 
