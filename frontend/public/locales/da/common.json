@@ -196,6 +196,17 @@
       "showAll": "Vis alle",
       "hideAll": "Skjul alle",
       "otherGroup": "Andet"
+    },
+    "columns": {
+      "reset": "Nulstil kolonner",
+      "hintDrag": "Træk en kolonne for at flytte den, eller brug piletasterne.",
+      "hintPhone": "De første {shown} kolonner står ved siden af navnet. Rækkefølgen er den samme på din computer.",
+      "move": "Flyt {column}",
+      "moveUp": "Flyt {column} op",
+      "moveDown": "Flyt {column} ned",
+      "moved": "{column} er nu nummer {position} af {total}",
+      "moveKeys": "Shift og venstre eller højre piletast flytter kolonnen",
+      "resetDone": "Kolonnerne er tilbage til standard"
     }
   },
   "expectedDivision": {

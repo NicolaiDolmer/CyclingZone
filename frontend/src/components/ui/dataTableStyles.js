@@ -87,7 +87,7 @@ const STICKY_END = "sticky right-0 border-l border-cz-border";
 // Sticky-celler SKAL være opake (kolonner scroller ind under dem). I dark theme
 // er --success-bg/--danger-bg translucente, så tinten lægges som gradient oven
 // på en opak --bg-card-bund i sticky-celler.
-const ZONES = {
+export const ZONES = {
   success: {
     cell: "bg-cz-success-bg",
     stickyCell:

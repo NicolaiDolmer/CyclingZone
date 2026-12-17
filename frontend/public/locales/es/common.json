@@ -196,6 +196,17 @@
       "showAll": "Mostrar todas",
       "hideAll": "Ocultar todas",
       "otherGroup": "Otras"
+    },
+    "columns": {
+      "reset": "Restablecer columnas",
+      "hintDrag": "Arrastra una columna para moverla o usa las teclas de flecha.",
+      "hintPhone": "Las primeras {shown} columnas aparecen junto al nombre. El orden es el mismo en tu ordenador.",
+      "move": "Mover {column}",
+      "moveUp": "Subir {column}",
+      "moveDown": "Bajar {column}",
+      "moved": "{column} es ahora el número {position} de {total}",
+      "moveKeys": "Mayús con la flecha izquierda o derecha mueve la columna",
+      "resetDone": "Las columnas han vuelto al orden estándar"
     }
   },
   "expectedDivision": {

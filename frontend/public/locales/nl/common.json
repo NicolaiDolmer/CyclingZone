@@ -196,6 +196,17 @@
       "showAll": "Alles tonen",
       "hideAll": "Alles verbergen",
       "otherGroup": "Overig"
+    },
+    "columns": {
+      "reset": "Kolommen herstellen",
+      "hintDrag": "Sleep een kolom om die te verplaatsen, of gebruik de pijltoetsen.",
+      "hintPhone": "De eerste {shown} kolommen staan naast de naam. De volgorde is hetzelfde op je computer.",
+      "move": "{column} verplaatsen",
+      "moveUp": "{column} omhoog",
+      "moveDown": "{column} omlaag",
+      "moved": "{column} is nu nummer {position} van {total}",
+      "moveKeys": "Shift met de linker- of rechterpijl verplaatst de kolom",
+      "resetDone": "De kolommen staan weer in de standaardvolgorde"
     }
   },
   "expectedDivision": {

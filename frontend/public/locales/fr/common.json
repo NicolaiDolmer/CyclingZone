@@ -196,6 +196,17 @@
       "showAll": "Tout afficher",
       "hideAll": "Tout masquer",
       "otherGroup": "Autres"
+    },
+    "columns": {
+      "reset": "Réinitialiser les colonnes",
+      "hintDrag": "Fais glisser une colonne pour la déplacer, ou utilise les touches fléchées.",
+      "hintPhone": "Les {shown} premières colonnes sont affichées à côté du nom. L'ordre est le même sur ton ordinateur.",
+      "move": "Déplacer {column}",
+      "moveUp": "Monter {column}",
+      "moveDown": "Descendre {column}",
+      "moved": "{column} est maintenant numéro {position} sur {total}",
+      "moveKeys": "Maj avec la flèche gauche ou droite déplace la colonne",
+      "resetDone": "Les colonnes sont revenues à l'ordre standard"
     }
   },
   "expectedDivision": {

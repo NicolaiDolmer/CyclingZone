@@ -1,7 +1,9 @@
 // #8280 (TASTE P21) — ren logik bag tabellens titellinje, så den kan testes med
 // `node --test` uden DOM. Selve markuppen bor i TableTitleBar.tsx.
 
-export type TitleBarOption = { value: string | number; label: string };
+import type { ReactNode } from "react";
+
+export type TitleBarOption ={ value: string | number; label: string };
 
 export type TitleBarChoice = {
   key: string;
@@ -36,6 +38,8 @@ export type TitleBarColumns = {
   groups?: TitleBarColumnGroup[] | null;
   onToggle: (key: string) => void;
   footer?: { label: string; checked: boolean; onToggle: () => void } | null;
+  /** #9329: den færdige tabels egen kolonnevælger. Når sat, tegnes den i stedet for listerne. */
+  panel?: ReactNode;
 };
 
 /** "3/9": hvor mange kolonner der vises ud af de kolonner man kan vælge imellem. */

@@ -1,0 +1,89 @@
+// #9329 · Standardrækkefølgen for spillets tabeller (ejer 17/12). Rene funktioner.
+//
+// En kolonne siger, HVAD den er (`slot`), ikke hvor den står. Derfor kan en side udelade
+// kolonner, men ikke bytte om på standarden, og spillerens egen rækkefølge (kontoen)
+// lægges oven på.
+import type { ChoiceColumn } from "../../../lib/tableColumnChoice.ts";
+
+/** Den låste rækkefølge. Flaget hører til navnet og står lige foran det. */
+export const STANDARD_COLUMN_ORDER = [
+  "nation", "name", "rating", "potential", "type", "age", "value", "salary",
+  "contract", "form", "fatigue", "status", "abilities",
+] as const;
+
+export type StandardSlot = (typeof STANDARD_COLUMN_ORDER)[number];
+
+/** Så mange kolonner viser telefonen ved siden af navnet (D-047). */
+export const PHONE_COLUMNS = 3;
+/** Rammens bredde, hvor tabellen skifter til telefonformen (samme grænse som Tailwinds `sm`). */
+export const PHONE_FRAME_MAX = 640;
+/** Rækkens højde: 33 px med mus; 45 px med finger (en knap på 44 px + stregen), så knapper ikke overlapper naborækker. */
+export const ROW_PX = 33;
+export const TOUCH_ROW_PX = 45;
+/** Over så mange rækker tegnes kun de synlige. */
+export const VIRTUAL_ROWS_OVER = 100;
+
+export interface StandardColumnShape {
+  key: string;
+  slot?: StandardSlot;
+  stickyEnd?: boolean;
+  locked?: boolean;
+  defaultHidden?: boolean;
+}
+
+const rank = (slot: StandardSlot | undefined): number =>
+  // En kolonne uden for standarden (Hold, Omdømme, Sammenlign) står efter Status og før Evner.
+  slot ? STANDARD_COLUMN_ORDER.indexOf(slot) : STANDARD_COLUMN_ORDER.indexOf("abilities") - 0.5;
+
+/** Sidens kolonner i standardrækkefølgen. Samme slot (evnerne) beholder sidens orden. */
+export function inStandardOrder<C extends StandardColumnShape>(columns: readonly C[]): C[] {
+  return [...columns].sort((a, b) => rank(a.slot) - rank(b.slot));
+}
+
+/** Flag, navn og rækkehandlingen i højre kant står fast. */
+export const isFixed = (column: StandardColumnShape): boolean =>
+  column.slot === "nation" || column.slot === "name" || Boolean(column.stickyEnd);
+
+/** Navnet kan aldrig skjules; en side kan låse flere (fx rækkehandlingen). */
+export const isLocked = (column: StandardColumnShape): boolean => column.slot === "name" || Boolean(column.locked);
+
+export function choiceColumns(columns: readonly StandardColumnShape[]): ChoiceColumn[] {
+  return columns.map((c) => ({ key: c.key, locked: isLocked(c), fixed: isFixed(c), defaultHidden: Boolean(c.defaultHidden) }));
+}
+
+/** TanStacks `columnPinning`: flag + navn i starten, rækkehandlingen til sidst. */
+export function pinnedColumns(columns: readonly StandardColumnShape[]): { start: string[]; end: string[] } {
+  return {
+    start: columns.filter((c) => c.slot === "nation" || c.slot === "name").map((c) => c.key),
+    end: columns.filter((c) => c.stickyEnd).map((c) => c.key),
+  };
+}
+
+/**
+ * Telefonens rækkefølge. Har spilleren selv flyttet noget, er den den samme som på
+ * computeren. Ellers står sidens telefonvalg først (fx Rating, Potentiale, Alder).
+ */
+export function phoneOrder(order: readonly string[], reordered: boolean, phoneDefaults: readonly string[] | null | undefined): string[] {
+  if (reordered || !phoneDefaults?.length) return [...order];
+  const first = phoneDefaults.filter((key) => order.includes(key));
+  return [...first, ...order.filter((key) => !first.includes(key))];
+}
+
+/** De kolonner, der står ved siden af navnet på telefonen: de første synlige. */
+export function phoneKeys(order: readonly string[], hidden: ReadonlySet<string>, count: number = PHONE_COLUMNS): string[] {
+  return order.filter((key) => !hidden.has(key)).slice(0, count);
+}
+
+/** Fejl i en sides kolonnesæt, der skal ses under udvikling og i prøver, ikke af spilleren. */
+export function columnProblems(columns: readonly (StandardColumnShape & { sheetLabel?: string })[]): string[] {
+  const problems: string[] = [];
+  const keys = columns.map((c) => c.key);
+  const doubles = keys.filter((key, i) => keys.indexOf(key) !== i);
+  if (doubles.length) problems.push(`samme key flere gange: ${doubles.join(", ")}`);
+  if (columns.filter((c) => c.slot === "name").length !== 1) problems.push("der skal være præcis én kolonne med slot \"name\"");
+  const odd = keys.filter((key) => !/^[A-Za-z0-9_.:-]{1,60}$/.test(key));
+  if (odd.length) problems.push(`nøgler, der ikke kan gemmes på kontoen: ${odd.join(", ")}`);
+  const nameless = columns.filter((c) => !c.sheetLabel).map((c) => c.key);
+  if (nameless.length) problems.push(`mangler sheetLabel (navnet i kolonnevælgeren): ${nameless.join(", ")}`);
+  return problems;
+}

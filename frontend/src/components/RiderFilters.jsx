@@ -294,6 +294,8 @@ export default function RiderFilters({
   barChoices = true,
   chips = /** @type {any[] | null} */ (null),
   activeChips = false,
+  // #9329: samme chips også på computeren (den færdige tabel), så ét klik fjerner et filter.
+  desktopActiveChips = false,
   saved = /** @type {any} */ (null),
   trailing = /** @type {any} */ (null),
 }) {
@@ -609,21 +611,17 @@ export default function RiderFilters({
       ...(barChoices ? barFilters.slice(0, 2).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
       ...(barChoices && bestRoleChoice ? [{ ...barFilters[2], value: barFilters[2].value ?? "", only: "desktop" }] : []),
     ];
+    const removableChips = activeFilterChips
+      .filter(chip => chip.key !== "q")
+      .map(chip => ({
+        key: `filter:${chip.key}`,
+        label: chip.label,
+        onRemove: chip.onRemove,
+        removeLabel: t("chips.remove", { label: typeof chip.label === "string" ? chip.label : chip.text ?? chip.key }),
+        testId: `active-filter-chip-${chip.key}`,
+      }));
     const titleChips = chips || activeChips
-      ? [
-        ...(activeChips
-          ? activeFilterChips
-            .filter(chip => chip.key !== "q")
-            .map(chip => ({
-              key: `filter:${chip.key}`,
-              label: chip.label,
-              onRemove: chip.onRemove,
-              removeLabel: t("chips.remove", { label: typeof chip.label === "string" ? chip.label : chip.text ?? chip.key }),
-              testId: `active-filter-chip-${chip.key}`,
-            }))
-          : []),
-        ...(chips ?? []),
-      ]
+      ? [...(activeChips ? removableChips : []), ...(chips ?? [])]
       : null;
     return (
       <TableTitleBar
@@ -632,6 +630,7 @@ export default function RiderFilters({
         framed={framed}
         choices={titleChoices}
         chips={titleChips}
+        desktopChips={desktopActiveChips ? removableChips : null}
         saved={saved}
         trailing={trailing}
         search={{

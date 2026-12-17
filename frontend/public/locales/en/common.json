@@ -196,6 +196,17 @@
       "showAll": "Show all",
       "hideAll": "Hide all",
       "otherGroup": "Other"
+    },
+    "columns": {
+      "reset": "Reset columns",
+      "hintDrag": "Drag a column to move it, or use the arrow keys.",
+      "hintPhone": "The first {shown} columns are shown next to the name. The order is the same on your computer.",
+      "move": "Move {column}",
+      "moveUp": "Move {column} up",
+      "moveDown": "Move {column} down",
+      "moved": "{column} is now number {position} of {total}",
+      "moveKeys": "Shift with the left or right arrow key moves the column",
+      "resetDone": "The columns are back to standard"
     }
   },
   "expectedDivision": {

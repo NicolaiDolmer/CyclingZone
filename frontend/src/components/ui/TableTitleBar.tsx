@@ -88,6 +88,8 @@ type TableTitleBarProps = {
   trailing?: ReactNode;
   chips?: TitleBarChip[] | null;
   saved?: { label?: string; children?: ReactNode } | null;
+  /** #9329: aktive filtre som chips med × også på computeren, så ét klik fjerner et filter. */
+  desktopChips?: TitleBarChip[] | null;
   framed?: boolean;
   tour?: string;
   className?: string;
@@ -140,6 +142,7 @@ export default function TableTitleBar({
   trailing = null,
   chips = null,
   saved = null,
+  desktopChips = null,
   framed = false,
   tour = undefined,
   className = "",
@@ -382,7 +385,9 @@ export default function TableTitleBar({
           closeLabel={t("table.titleBar.close")}
         >
           {columns.hint && <p className="mb-2 text-xs text-cz-3">{columns.hint}</p>}
-          {columns.groups?.length ? (
+          {columns.panel ? (
+            columns.panel
+          ) : columns.groups?.length ? (
             columns.groups.map((group) => (
               <section key={group.key} aria-labelledby={`cols-group-${group.key}`} className="mb-3 last:mb-0">
                 <div className="flex items-center justify-between gap-3 border-b border-cz-border py-1">
@@ -525,9 +530,34 @@ export default function TableTitleBar({
     </TableSheet>
   ) : null;
 
-  const content = chipRow || savedSheet ? (
+  const desktopChipRow = desktopChips?.length ? (
+    <div
+      data-testid="table-active-filters"
+      className="flex flex-wrap gap-1.5 border-b border-cz-border px-4 py-1.5 max-sm:hidden"
+    >
+      {desktopChips.map((chip) => (
+        <button
+          key={chip.key}
+          type="button"
+          data-testid={chip.testId ? `${chip.testId}-desktop` : undefined}
+          onClick={() => {
+            track("filter-removed", chip.key);
+            chip.onRemove?.();
+          }}
+          aria-label={chip.removeLabel}
+          className="inline-flex min-h-[26px] items-center gap-1.5 rounded-cz border border-cz-border px-2 text-xs text-cz-1 transition-colors hover:border-cz-1 pointer-coarse:min-h-11"
+        >
+          <span aria-hidden={chip.removeLabel ? "true" : undefined}>{chip.label}</span>
+          <XIcon size={12} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  const content = chipRow || savedSheet || desktopChipRow ? (
     <>
       {bar}
+      {desktopChipRow}
       {chipRow}
       {savedSheet}
     </>

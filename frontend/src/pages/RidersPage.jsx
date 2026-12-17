@@ -27,7 +27,8 @@ import RiderBadges from "../components/rider/RiderBadges";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import ScoutablePotentiale from "../components/rider/ScoutablePotentiale.jsx";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { legacyVisibleList } from "../lib/tableColumnChoice.ts";
 import { useScouting } from "../lib/useScouting.js";
 import TeamCell from "../components/rider/TeamCell";
 import { ageBadgeKey, getRiderAge, seasonNumberFromReferenceYear } from "../lib/riderAge";
@@ -74,6 +75,12 @@ const API = import.meta.env.VITE_API_URL;
 // #8 — filtre persisteres i URL (primær) + sessionStorage (fallback) så de
 // overlever navigation til rytter-detalje og tilbage.
 const FILTER_DEFAULTS = { ...DEFAULT_FILTERS, page: 1 };
+
+// #9329: evne-valget, som spilleren har gemt på enheden, er startpunktet for den
+// færdige tabels kolonnevalg, til kontoen har et. Stabil reference uden for siden.
+const LEGACY_COLUMNS = legacyVisibleList("cz-riders-visible-stats", STATS.map((s) => s.key));
+// Samme tre tal på telefonen som i dag, i den fælles standardrækkefølge.
+const PHONE_DEFAULTS = ["rating", "potential", "age"];
 
 // #9065: på telefon sorteres efter Rating som standard (computer beholder
 // Værdi). Afgøres én gang ved mount, så URL'ens udeladte standardværdier ikke
@@ -239,7 +246,9 @@ export default function RidersPage() {
   }, []);
   // #9074: tabellen på den fælles TanStack-DataTable bag tanstack_table_9074 (off = som i dag).
   // G: motoren vælges, før rytterne tegnes, og skifter aldrig bagefter (EngineDataTable.tsx).
-  const tableEngine = useTanstackTableEngine();
+  // #9329: tabellens egen kontakt (table_rider_database_9329) går forud; slukket = som før.
+  const tableEngine = useTableEngine("rider_database", { shared: true });
+  const standardOn = tableEngine.standard;
   const tanstackOn = tableEngine.on;
   const flagsReady = tableEngine.ready;
   const [riders, setRiders] = useState([]);
@@ -552,6 +561,8 @@ export default function RidersPage() {
   const columns = [
     {
       key: "nation",
+      slot: "nation",
+      sheetLabel: t("table.nation"),
       header: t("table.nation"),
       sortKey: "nationality_code",
       // #9065 (ejer godkendt 01c 3/12): kun flaget (landets navn ligger i flagets
@@ -562,14 +573,19 @@ export default function RidersPage() {
     },
     {
       key: "name",
+      slot: "name",
+      sheetLabel: t("table.rider"),
       header: t("table.rider"),
       sticky: true,
       sortKey: "firstname",
-      render: (r) => (
+      // #9329: den færdige tabel siger, hvilken form den tegner (ctx.form); på telefon
+      // står hele navnet og må bryde mellem ord.
+      render: (r, _index, ctx) => (
         <RiderNameCell
           id={r.id}
           firstname={r.firstname}
           lastname={r.lastname}
+          wrap={Boolean(ctx?.form) && ctx.form !== "table"}
           stopPropagation
           className="text-cz-1 hover:text-cz-accent-t transition-colors"
         />
@@ -590,6 +606,7 @@ export default function RidersPage() {
     },
     {
       key: "compare",
+      sheetLabel: t("table.compareTooltip"),
       header: (
         <span className="flex justify-center" title={t("table.compareTooltip")}>
           <ExchangeIcon size={14} aria-hidden="true" />
@@ -605,6 +622,7 @@ export default function RidersPage() {
     },
     {
       key: "watchlist",
+      sheetLabel: tCommon("nav.item.watchlist"),
       // axe empty-table-header (#9147): stjernen er selvforklarende, men
       // kolonnen skal have et navn til skærmlæsere.
       header: <span className="sr-only">{tCommon("nav.item.watchlist")}</span>,
@@ -622,6 +640,8 @@ export default function RidersPage() {
     // beregn+flet-mønster som løn-sorteringen (#2403).
     {
       key: "rating",
+      slot: "rating",
+      sheetLabel: t("table.rating"),
       header: <span title={t("table.ratingTitle")}>{t("table.rating")}</span>,
       mobileLabel: t("table.rating"),
       sortKey: "rating",
@@ -644,6 +664,8 @@ export default function RidersPage() {
     // secondary identity columns, so desktop scouting is not off-screen.
     {
       key: "value",
+      slot: "value",
+      sheetLabel: t("table.value"),
       header: t("table.value"),
       sortKey: "value",
       numeric: true,
@@ -652,6 +674,8 @@ export default function RidersPage() {
     },
     {
       key: "potential",
+      slot: "potential",
+      sheetLabel: tRider("header.potential"),
       header: tRider("header.potential"),
       sortKey: potentialSortOn ? "potential" : undefined,
       render: (r) => (
@@ -662,6 +686,7 @@ export default function RidersPage() {
     },
     {
       key: "team",
+      sheetLabel: t("table.team"),
       header: t("table.team"),
       sortKey: "team_id",
       render: (r) => (
@@ -678,17 +703,20 @@ export default function RidersPage() {
     // holdsiden (#1482), så begge kan sorteres uafhængigt.
     {
       key: "badges",
+      slot: "status",
+      sheetLabel: t("table.badges"),
       header: t("table.badges"),
       sortKey: "is_u25",
       // #9065 (ejer godkendt 01c 3/12): status har sin egen kolonne med kittets
       // Badge og står aldrig i navnecellen. Ejer 3/12 (01d, valg A): på telefon
       // ligger Status i kolonnevælgeren, så navnet får plads. Vælges den, bruger
       // telefonen den korte tekst ("Auction"), fordi "On auction" ikke er plads til.
-      render: (r) => (
-        <div className="flex flex-wrap items-center gap-1">
+      // #9329: den færdige tabel skriver teksten ordret og holder rækken på én linje.
+      render: (r, _index, ctx) => (
+        <div className={`flex items-center gap-1 ${ctx?.form === "table" ? "" : "flex-wrap"}`}>
           <RiderBadges
             appearance="badge"
-            short={isMobile}
+            short={isMobile && !ctx?.form}
             className={isMobile ? "px-1!" : ""}
             badges={[ageBadgeKey(r, seasonYear), activeAuctionRiders.has(r.id) && "auction"]}
           />
@@ -698,6 +726,8 @@ export default function RidersPage() {
     // #1674: numerisk alder i egen kolonne (Status-badget viser kun U23/U25-tier).
     {
       key: "age",
+      slot: "age",
+      sheetLabel: t("table.age"),
       header: t("table.age"),
       sortKey: "birthdate",
       numeric: true,
@@ -708,6 +738,8 @@ export default function RidersPage() {
     },
     {
       key: "type",
+      slot: "type",
+      sheetLabel: typeColumnLabel,
       // #5435: badget er anlægget ("Natural role") når rating-kontakten er tændt.
       header: typeColumnLabel,
       sortKey: "primary_type",
@@ -716,12 +748,16 @@ export default function RidersPage() {
       // kolonne-arket. Telefon: korte navne (riderTypes.short, #5383) der må bryde ved
       // skråstregen; de fulde navne i et nowrap-badge sprængte 375 px.
       mobileLabel: typeColumnLabel,
-      render: (r) => isMobile
+      render: (r, _index, ctx) => ctx?.form
+        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" />
+        : isMobile
         ? <span className="whitespace-normal text-xs text-cz-2">{[r.primary_type, r.secondary_type !== r.primary_type ? r.secondary_type : null].filter(Boolean).map((k) => tTypes(`short.${k}`)).join("/\u200b")}</span>
         : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />,
     },
     {
       key: "salary",
+      slot: "salary",
+      sheetLabel: t("table.salary"),
       header: t("table.salary"),
       sortKey: "salary",
       numeric: true,
@@ -735,6 +771,7 @@ export default function RidersPage() {
     // riders.popularity-kolonne, samme mønster som value/salary (applyRiderColumnSort).
     {
       key: "popularity",
+      sheetLabel: t(reputationOn ? "table.reputationLabel" : "table.popularity"),
       header: <span title={t(reputationOn ? "table.reputationTitle" : "table.popularityTitle")}>{t(reputationOn ? "table.reputationLabel" : "table.popularity")}</span>,
       mobileLabel: t(reputationOn ? "table.reputationLabel" : "table.popularity"),
       sortKey: reputationOn ? "reputation" : "popularity",
@@ -746,6 +783,9 @@ export default function RidersPage() {
     // (columnVisibility); den gamle tabel får kun de synlige.
     ...(tanstackOn ? STATS : visibleStatCols).map(({ key, label }) => ({
       key,
+      slot: "abilities",
+      group: "abilities",
+      sheetLabel: tRider(`racePreview.derived.${key}`),
       header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
       mobileLabel: label,
       sortKey: key,
@@ -805,14 +845,17 @@ export default function RidersPage() {
             {/* #8280: på computer er evne-kolonnerne en del af kolonne-knappen i tabellens
                 titellinje; på telefon (hvor kolonne-arket kun bytter de tre synlige
                 kolonner) bliver "Vis stats" stående her. */}
-            <span className="contents sm:hidden">
-              <StatsToggle
-                visibleStats={visibleStats}
-                onToggleStat={toggleStat}
-                onShowAll={showAll}
-                onHideAll={hideAll}
-              />
-            </span>
+            {/* #9329: i den færdige tabel ligger alle kolonner i kolonnevælgeren, også på telefon. */}
+            {!standardOn && (
+              <span className="contents sm:hidden">
+                <StatsToggle
+                  visibleStats={visibleStats}
+                  onToggleStat={toggleStat}
+                  onShowAll={showAll}
+                  onHideAll={hideAll}
+                />
+              </span>
+            )}
             <Link
               to="/watchlist"
               data-tour="riders-watchlist"
@@ -843,6 +886,12 @@ export default function RidersPage() {
         <EngineDataTable
           engine={tableEngine}
           hiddenColumns={accountStats.hidden}
+          standardProps={{
+            tableId: "rider_database",
+            phoneDefaults: PHONE_DEFAULTS,
+            legacyColumns: LEGACY_COLUMNS,
+            columnGroups: [{ key: "abilities", label: tCommon("controls.statsToggleHeading") }],
+          }}
           label={t("page.title")}
           columns={columns}
           rows={showRows ? riders : []}
@@ -859,6 +908,8 @@ export default function RidersPage() {
               showAiToggle={true}
               contractSeasonNumber={seasonNumberFromReferenceYear(seasonYear)}
               columnsControl={columnsControl ?? abilityColumnsControl}
+              activeChips={standardOn}
+              desktopActiveChips={standardOn}
               sheetExtra={
                 <>
                   {/* #9: mobil-sortering — nation/hold/status er foldet ind i navnecellen

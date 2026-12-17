@@ -1,0 +1,127 @@
+// #9329 · Den færdige tabels regler: standardrækkefølge, faste kolonner, telefonens
+// kolonner, træk, rækkehøjde og den slukkede kontakt.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  STANDARD_COLUMN_ORDER,
+  choiceColumns,
+  columnProblems,
+  inStandardOrder,
+  phoneKeys,
+  phoneOrder,
+  pinnedColumns,
+  type StandardColumnShape,
+} from "./standardColumns.ts";
+import { dropTarget, edgeScroll } from "./reorderModel.ts";
+import { bodyCellClass, headCellClass, pinStyle } from "./standardStyles.ts";
+import { readStandardOn, writeStandardOn } from "../../../lib/tanstackTableEngine.ts";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const col = (key: string, slot?: StandardColumnShape["slot"], extra = {}): StandardColumnShape & { sheetLabel: string } => ({
+  key,
+  slot,
+  sheetLabel: key,
+  ...extra,
+});
+
+test("ejerens låste rækkefølge (17/12)", () => {
+  assert.deepEqual(
+    [...STANDARD_COLUMN_ORDER],
+    ["nation", "name", "rating", "potential", "type", "age", "value", "salary", "contract", "form", "fatigue", "status", "abilities"],
+  );
+});
+
+test("en side kan udelade kolonner, men ikke bytte om på standarden", () => {
+  const page = [col("sprint", "abilities"), col("climb", "abilities"), col("age", "age"), col("team"), col("status", "status"), col("name", "name"), col("rating", "rating")];
+  assert.deepEqual(inStandardOrder(page).map((c) => c.key), ["name", "rating", "age", "status", "team", "sprint", "climb"]);
+});
+
+test("flag og navn er fastgjort sammen; rækkehandlingen til sidst", () => {
+  const page = [col("nation", "nation"), col("name", "name"), col("rating", "rating"), col("bid", undefined, { stickyEnd: true, locked: true })];
+  assert.deepEqual(pinnedColumns(page), { start: ["nation", "name"], end: ["bid"] });
+  const choice = choiceColumns(page);
+  assert.deepEqual(choice.filter((c) => c.fixed).map((c) => c.key), ["nation", "name", "bid"]);
+  assert.deepEqual(choice.filter((c) => c.locked).map((c) => c.key), ["name", "bid"]);
+});
+
+test("telefonen: sidens tre kolonner, til spilleren selv flytter noget", () => {
+  const order = ["rating", "potential", "type", "age", "value"];
+  assert.deepEqual(phoneKeys(phoneOrder(order, false, ["rating", "potential", "age"]), new Set()), ["rating", "potential", "age"]);
+  assert.deepEqual(phoneKeys(phoneOrder(["value", ...order.slice(0, 4)], true, ["rating"]), new Set(["rating"])), ["value", "potential", "type"]);
+});
+
+test("fejl i et kolonnesæt fanges under udvikling", () => {
+  assert.deepEqual(columnProblems([col("name", "name"), col("age", "age")]), []);
+  assert.equal(columnProblems([col("age"), col("age")]).length, 2);
+  assert.equal(columnProblems([col("name", "name"), col("a,b")]).length, 1);
+  assert.equal(columnProblems([col("name", "name"), { key: "x" }]).length, 1);
+});
+
+test("træk: kolonnen lander efter midten af sin nabo, og samme plads er intet træk", () => {
+  const slots = [
+    { key: "a", start: 0, end: 100 },
+    { key: "b", start: 100, end: 200 },
+    { key: "c", start: 200, end: 300 },
+  ];
+  assert.deepEqual(dropTarget(slots, "a", 160), { before: "c", at: 200 });
+  assert.deepEqual(dropTarget(slots, "a", 290), { before: null, at: 300 });
+  assert.deepEqual(dropTarget(slots, "c", 20), { before: "a", at: 0 });
+  assert.equal(dropTarget(slots, "b", 120), null);
+  assert.equal(dropTarget(slots, "ukendt", 120), null);
+  assert.equal(edgeScroll(150, 0, 300), 0);
+  assert.ok(edgeScroll(5, 0, 300) < 0 && edgeScroll(298, 0, 300) > 0);
+});
+
+test("rækken er 33 px med mus og 45 px med finger, uden lodret luft", () => {
+  const cell = bodyCellClass({ form: "table", pin: null });
+  assert.match(cell, /(^| )h-\[33px\]/);
+  assert.match(cell, /pointer-coarse:h-\[45px\]/);
+  assert.match(cell, /(^| )py-0( |$)/);
+});
+
+test("navnet låses lige efter flaget, og faste celler er dækkende", () => {
+  assert.deepEqual(pinStyle({ form: "table", pin: "name" }), { left: "var(--table-lead, 0px)" });
+  assert.equal(pinStyle({ form: "full", pin: "name" }), undefined);
+  for (const pin of ["lead", "name", "end"] as const) {
+    assert.match(bodyCellClass({ form: "table", pin }), /sticky/);
+    assert.match(bodyCellClass({ form: "table", pin }), /bg-cz-card/);
+    assert.match(headCellClass({ form: "table", pin }), /z-table-corner/);
+  }
+});
+
+test("slukket kontakt: den færdige tabel hentes og vælges kun af sin egen kontakt", () => {
+  const engine = read("./EngineDataTable.tsx");
+  assert.match(engine, /flags\[tableFlagKey\(id\)\] === true/);
+  assert.match(engine, /engine\.standard \? LoadedStandardDataTable : null/);
+  assert.doesNotMatch(engine, /^import .*StandardDataTable/m);
+  const page = read("../../../pages/RidersPage.jsx");
+  assert.match(page, /useTableEngine\("rider_database", \{ shared: true \}\)/);
+});
+
+test("et slukket svar efterlader intet på enheden", () => {
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  writeStandardOn(storage, "team", false);
+  assert.equal(store.size, 0);
+  writeStandardOn(storage, "team", true);
+  assert.equal(readStandardOn(storage, "team"), true);
+  assert.equal(readStandardOn(storage, "auctions"), false);
+  writeStandardOn(storage, "team", false);
+  assert.equal(store.size, 0);
+});
+
+test("teksterne findes på alle fem sprog med de samme pladsholdere", () => {
+  const texts = (lang: string) => JSON.parse(read(`../../../../public/locales/${lang}/common.json`)).table.columns as Record<string, string>;
+  const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+  const en = texts("en");
+  for (const lang of ["da", "es", "fr", "nl"]) {
+    const other = texts(lang);
+    assert.deepEqual(Object.keys(other), Object.keys(en), lang);
+    for (const key of Object.keys(en)) assert.deepEqual(holes(other[key]), holes(en[key]), `${lang}.${key}`);
+  }
+});
