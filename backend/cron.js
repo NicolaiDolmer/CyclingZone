@@ -1263,7 +1263,8 @@ async function runSeasonTransitionReminderCron() {
   const now = new Date();
   try {
     const r = await runSeasonTransitionReminder({ supabase, now });
-    if (r.delivered > 0) console.log(`Sæsonskifte-påmindelse (${r.step}): ${r.delivered} hold, sæson ${r.seasonNumber}`);
+    // Hver kørsel: udskudte hold skal kunne ses, også når ingen fik beskeden.
+    if (r.ran) console.log(`Sæsonskifte-påmindelse (${r.step}): ${r.delivered} sendt, ${r.postponed} udskudt, ${r.duplicate} fik den før, ${r.not_first_run} kom til senere, sæson ${r.seasonNumber}`);
     if (!r.warning) return;
     const { alert } = await shouldAlertOnChange({
       supabase,

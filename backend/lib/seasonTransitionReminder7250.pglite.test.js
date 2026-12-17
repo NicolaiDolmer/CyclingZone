@@ -192,14 +192,59 @@ test("er alle berørte ryttere allerede varslet det seneste døgn, venter påmin
   assert.deepEqual([later.delivered, later.duplicate], [1, 1], "udskudt, ikke tabt");
 });
 
-test("påmindelsen bliver aldrig den tredje kontraktbesked på to døgn", async (t) => {
+test("tredje besked på to døgn undgås kun, når alle berørte ryttere er varslet", async (t) => {
   const { db } = await setup(t, { teams: 1 });
   const supabase = client(db);
-  await warn(db, 1, await buy(db, 1, "A"), "40 hours");
+  const { rows } = await db.query("SELECT id FROM riders");
+  await warn(db, 1, rows[0].id, "40 hours");
   await warn(db, 1, await buy(db, 1, "B"), "25 hours");
   assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7 })).postponed, 1);
   await age(db, "9 hours");
-  assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7 })).delivered, 1);
+  assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7 })).delivered, 1, "den ældste advarsel er over to døgn");
+});
+
+test("advarsler om andre ryttere udskyder aldrig: et aktivt hold med gamle udløb får begge trin", async (t) => {
+  const { db } = await setup(t, { teams: 1 });
+  const supabase = client(db);
+  for (let i = 0; i < 11; i += 1) await buy(db, 1, `Gammel ${i}`);
+  await warn(db, 1, await buy(db, 1, "Køb 1"), "20 hours");
+  await warn(db, 1, await buy(db, 1, "Køb 2"), "10 hours");
+  const sent = {};
+  for (const day of [19, 20, 21, 22, 23, 24, 25]) {
+    for (let hour = 9; hour <= 18; hour += 1) {
+      const r = await runSeasonTransitionReminder({ supabase, now: new Date(`2026-12-${day}T${String(hour).padStart(2, "0")}:00:00Z`) });
+      assert.equal(r.warning, null, `${day}/12`);
+      if (r.delivered) sent[day] = (sent[day] ?? 0) + r.delivered;
+    }
+    await age(db, "24 hours");
+    await warn(db, 1, await buy(db, 1, `Køb ${day}/12`), "10 hours");
+  }
+  assert.deepEqual(sent, { 19: 1, 24: 1 });
+});
+
+test("sidste trin 24/12: to advarsler 23/12 om andre ryttere, eller en samlet besked samme dag, tager den ikke", async (t) => {
+  const { db } = await setup(t, { teams: 2 });
+  const supabase = client(db);
+  await runSeasonTransitionReminder({ supabase, now: DAY_7 });
+  await age(db, "120 hours");
+  for (const name of ["A", "B"]) await warn(db, 1, await buy(db, 1, name), "20 hours");
+  await db.query("INSERT INTO notifications (user_id, type, title, message, metadata) VALUES ($1,'contract_expiring','t','m',$2)",
+    [uuid(502), JSON.stringify({ messageParams: { season: 6, contractRiders: [] } })]);
+  const r = await runSeasonTransitionReminder({ supabase, now: DAY_2 });
+  assert.deepEqual([r.delivered, r.postponed], [2, 0]);
+});
+
+test("et slukket trin låser ikke holdlisten", async (t) => {
+  const { db, count } = await setup(t, { teams: 1, flag: "off" });
+  const supabase = client(db);
+  // Jobbet tror, kontakten er tændt (gemt svar), men den er slukket i databasen.
+  const stale = await runSeasonTransitionReminder({ supabase, now: DAY_7, isEnabled: async () => true });
+  assert.equal(stale.reason, "switched_off_midway");
+  assert.equal(await count("season_transition_reminder_steps"), 0);
+  await db.query("INSERT INTO teams (id, user_id) VALUES ($1, $2)", [uuid(2), uuid(502)]);
+  await buy(db, 2, "Ny");
+  await db.exec(`UPDATE app_config SET value = '"on"' WHERE key = 'season_transition_reminder_enabled'`);
+  assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7, isEnabled: async () => true })).delivered, 2);
 });
 
 test("to instanser på samme tid giver én besked pr. hold", async (t) => {
@@ -302,6 +347,41 @@ test("er 7-dages-trinnet aldrig sendt, advares driften, og en læsefejl sender i
   await db.exec("DELETE FROM notifications; ALTER TABLE race_stage_schedule RENAME TO gone");
   await assert.rejects(runSeasonTransitionReminder({ supabase: client(db), now: DAY_2 }), /race_stage_schedule/);
   assert.equal(await count("notifications"), 0);
+});
+
+test("udebliver sidste trin 24/12, advares driften samme aften, også når 7-dages-trinnet er sendt", async (t) => {
+  const { db } = await setup(t);
+  const at = (iso) => runSeasonTransitionReminder({ supabase: client(db), now: new Date(iso) });
+  await at("2026-12-19T09:00:00Z");
+  assert.equal((await at("2026-12-23T19:00:00Z")).warning, null);
+  for (const iso of ["2026-12-24T19:00:00Z", "2026-12-25T09:00:00Z", "2026-12-26T09:00:00Z"]) {
+    const r = await at(iso);
+    assert.deepEqual([r.ran, r.seasonNumber, r.warning], [false, 6, "last_step_not_sent"], iso);
+  }
+  await at("2026-12-24T18:00:00Z");
+  for (const iso of ["2026-12-24T19:00:00Z", "2026-12-25T09:00:00Z"]) assert.equal((await at(iso)).warning, null, iso);
+});
+
+test("uden berørte hold er et tomt trin ikke udeblevet", async (t) => {
+  const { db } = await setup(t, { teams: 0 });
+  const at = (iso) => runSeasonTransitionReminder({ supabase: client(db), now: new Date(iso) });
+  for (const iso of ["2026-12-19T09:00:00Z", "2026-12-23T09:00:00Z", "2026-12-24T09:00:00Z", "2026-12-25T09:00:00Z"]) {
+    assert.equal((await at(iso)).warning, null, iso);
+  }
+});
+
+test("den første time efter skiftet larmer ikke, men derefter gør den", async (t) => {
+  for (const flag of ["on", "off"]) {
+    const { db } = await setup(t, { flag }); // planlagt 14:30Z
+    const at = async (iso) => (await runSeasonTransitionReminder({ supabase: client(db), now: new Date(iso) })).warning;
+    assert.equal(await at("2026-12-26T14:30:00Z"), null);
+    assert.equal(await at("2026-12-26T15:29:00Z"), null);
+    assert.equal(await at("2026-12-26T15:31:00Z"), "date_passed", "sæson 6 er stadig aktiv");
+    // Midt i skiftet er ingen sæson aktiv.
+    await db.exec("UPDATE seasons SET status = 'completed'");
+    assert.equal(await at("2026-12-26T15:00:00Z"), null);
+    assert.equal(await at("2026-12-26T15:31:00Z"), flag === "on" ? "no_single_active_season" : null);
+  }
 });
 
 test("prøvekørslen viser tal og tekst, også med slukket kontakt, og skriver intet", async (t) => {

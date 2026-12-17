@@ -21,10 +21,11 @@
 //
 // TÆTHED: kun hold, der var berørt ved trinnets FØRSTE kørsel, kan få det; et hold,
 // der køber en rytter bagefter, har fået enkeltadvarslen. Samme funktion udskyder
-// ("postponed"), når alle berørte ryttere er varslet enkeltvis det seneste døgn, når
-// påmindelsen ville blive den tredje kontraktbesked på to døgn, eller når holdet har
-// fået en anden samlet kontraktbesked samme danske dag. Den prøver igen, så længe
-// trinnet er åbent. Enkeltadvarsler følger af managerens handlinger og sendes altid.
+// ("postponed"), når ALLE berørte ryttere er varslet enkeltvis for nylig, og på
+// 7d-trinnet også, når holdet har fået en anden samlet kontraktbesked samme danske dag.
+// Den prøver igen, så længe trinnet er åbent. Et hold med en rytter, der ikke er
+// varslet, ender aldrig uden besked. Enkeltadvarsler følger af managerens handlinger
+// og sendes altid.
 
 import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
@@ -41,6 +42,7 @@ import { fetchAllRows } from "./supabasePagination.js";
 
 export const SEASON_TRANSITION_REMINDER_FLAG_KEY = "season_transition_reminder_enabled";
 export const SEASON_TRANSITION_REMINDER_TABLE = "season_transition_reminders";
+export const SEASON_TRANSITION_REMINDER_STEP_TABLE = "season_transition_reminder_steps";
 export const REMINDER_STEPS = Object.freeze(["7d", "48h"]);
 
 /** Dagvindue i dansk tid: første forsøg kl. 10, sidste kl. 19. */
@@ -54,6 +56,9 @@ export const MAX_DAYS_AFTER_LAST_STAGE = 7;
 export const DATE_REQUIRED_WITHIN_DAYS = 8;
 /** Krav 5 på #7250: så tæt på må det ikke ske i stilhed, at varslet ikke bliver sendt. */
 export const ALARM_WITHIN_DAYS = 6;
+
+/** Skiftet tager tid: i den første time er den passerede dato og en manglende aktiv sæson normale. */
+export const TRANSITION_GRACE_MS = 60 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -87,6 +92,13 @@ export function reminderStepAt({ plannedAt, now }) {
 
 const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
+/** REN: er vi i den første time efter det planlagte skifte? */
+export function isTransitionHour(raw, now) {
+  if (typeof raw !== "string" || !ISO_INSTANT_RE.test(raw)) return false;
+  const since = now.getTime() - Date.parse(raw);
+  return since >= 0 && since <= TRANSITION_GRACE_MS;
+}
+
 /**
  * REN: kan datoen bruges? `ok` kun for et entydigt tidspunkt i fremtiden, der
  * ligger efter den aktive sæsons sidste etape og højst en uge efter den.
@@ -99,7 +111,8 @@ export function assessPlannedTransition({ raw, lastStageAt, now }) {
     ok: false,
     reason,
     plannedAt: valid ? plannedAt : null,
-    quiet: lastStageAt != null && lastStageAt.getTime() - now.getTime() > DATE_REQUIRED_WITHIN_DAYS * DAY_MS,
+    quiet: isTransitionHour(raw, now)
+      || (lastStageAt != null && lastStageAt.getTime() - now.getTime() > DATE_REQUIRED_WITHIN_DAYS * DAY_MS),
   });
   if (raw == null || raw === "") return bad("date_missing");
   if (!valid) return bad("date_invalid");
@@ -247,6 +260,25 @@ async function countDelivered(supabase, seasonId, step) {
   return count ?? 0;
 }
 
+/** Er trinnet udeblevet? Uden berørte hold var der intet at sende. */
+async function isStepMissing(supabase, seasonId, step) {
+  const { data, error } = await supabase
+    // schema-columns-ok: tabellen tilfoejes af database/2026-12-17-7250-season-transition-reminders.sql i samme PR.
+    .from(SEASON_TRANSITION_REMINDER_STEP_TABLE)
+    .select("team_ids").eq("season_id", seasonId).eq("step", step).maybeSingle();
+  if (error) throw new Error(`${SEASON_TRANSITION_REMINDER_STEP_TABLE}: ${error.message}`);
+  if (data && data.team_ids.length === 0) return false;
+  return (await countDelivered(supabase, seasonId, step)) === 0;
+}
+
+/** Det trin, der skulle være sendt nu, men ikke er det. Sidste trin går forud. */
+async function missingStepWarning({ supabase, seasonId, days, hour }) {
+  const lastStepOver = days < 2 || (days === 2 && hour >= REMINDER_UNTIL_HOUR);
+  if (lastStepOver && await isStepMissing(supabase, seasonId, "48h")) return "last_step_not_sent";
+  if (days <= ALARM_WITHIN_DAYS && await isStepMissing(supabase, seasonId, "7d")) return "seven_day_step_not_sent";
+  return null;
+}
+
 /**
  * Ét tick. `warning` er sat, når driften skal have besked; `errors` er hold, hvor
  * leveringen fejlede (de prøves igen næste time, fordi intet blev skrevet).
@@ -259,16 +291,25 @@ export async function runSeasonTransitionReminder({
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   const hour = copenhagenHour(now);
-  if (hour < REMINDER_FROM_HOUR || hour >= REMINDER_UNTIL_HOUR) return { ran: false, reason: "outside_hours" };
+  if (hour < REMINDER_FROM_HOUR) return { ran: false, reason: "outside_hours" };
 
   const enabled = await isEnabled(supabase);
   const { season, raw, lastStageAt } = await readTransitionContext(supabase);
-  if (!season) return { ran: false, reason: "no_single_active_season", warning: enabled ? "no_single_active_season" : null };
   const date = assessPlannedTransition({ raw, lastStageAt, now });
+  if (hour >= REMINDER_UNTIL_HOUR) {
+    // Om aftenen sendes intet. Er sidste trin udeblevet i dag, skal driften vide det nu, ikke i morgen.
+    const days = season && enabled && date.ok ? copenhagenDaysUntil(date.plannedAt, now) : null;
+    const warning = days === 2 ? await missingStepWarning({ supabase, seasonId: season.id, days, hour }) : null;
+    return { ran: false, reason: "outside_hours", seasonNumber: season?.number, warning };
+  }
+  if (!season) {
+    const alarm = enabled && !isTransitionHour(raw, now);
+    return { ran: false, reason: "no_single_active_season", warning: alarm ? "no_single_active_season" : null };
+  }
   if (!date.ok) {
     // Slukket advares der først tæt på. Datovagten (seasonTransitionKeyGuard.js) dækker det
     // ikke: den tier, når den kommende sæson ikke er oprettet.
-    const alarm = enabled ? !date.quiet : lastStageAt != null && copenhagenDaysUntil(lastStageAt, now) <= ALARM_WITHIN_DAYS;
+    const alarm = enabled ? !date.quiet : !isTransitionHour(raw, now) && lastStageAt != null && copenhagenDaysUntil(lastStageAt, now) <= ALARM_WITHIN_DAYS;
     return { ran: false, reason: date.reason, seasonNumber: season.number, warning: alarm ? date.reason : null };
   }
 
@@ -280,8 +321,8 @@ export async function runSeasonTransitionReminder({
 
   const step = reminderStepAt({ plannedAt, now });
   if (!step) {
-    const missed = days <= ALARM_WITHIN_DAYS && (await countDelivered(supabase, season.id, "7d")) === 0;
-    return { ran: false, reason: "not_due", seasonNumber: season.number, warning: missed ? "seven_day_step_not_sent" : null };
+    const warning = await missingStepWarning({ supabase, seasonId: season.id, days, hour });
+    return { ran: false, reason: "not_due", seasonNumber: season.number, warning };
   }
 
   const { recipients, parkedTeams } = await fetchRecipients({ supabase, seasonNumber: season.number });

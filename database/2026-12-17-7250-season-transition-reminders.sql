@@ -66,7 +66,12 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
   INSERT INTO public.season_transition_reminder_steps (season_id, step, team_ids)
-  VALUES (p_season_id, p_step, p_team_ids)
+  SELECT p_season_id, p_step, p_team_ids
+   -- Et slukket trin maa ikke laase holdlisten: den foerste koersel er den foerste, der kan sende.
+   WHERE EXISTS (
+     SELECT 1 FROM public.app_config
+      WHERE key = 'season_transition_reminder_enabled' AND value #>> '{}' IN ('on', 'true')
+   )
   ON CONFLICT (season_id, step) DO NOTHING;
 $$;
 
@@ -80,6 +85,8 @@ SET search_path = ''
 AS $$
 DECLARE
   v_user_id uuid;
+  v_all_warned boolean;
+  v_oldest_warning timestamptz;
 BEGIN
   -- Kontakten laeses pr. hold: slukker ejeren midt i udsendelsen, stopper den her.
   IF NOT EXISTS (
@@ -111,30 +118,32 @@ BEGIN
   END IF;
 
   -- Udskudt = ingen kvittering, saa jobbet proever igen hver time, saa laenge trinnet er aabent.
-  -- 1) Alle beroerte ryttere har allerede udloest en enkeltadvarsel det seneste doegn.
-  IF cardinality(p_rider_ids) > 0 AND NOT EXISTS (
-    SELECT 1 FROM unnest(p_rider_ids) AS affected (rider_id)
-     WHERE NOT EXISTS (
-       SELECT 1 FROM public.notifications
-        WHERE user_id = v_user_id AND type = 'contract_expiring'
-          AND metadata ->> 'riderId' = affected.rider_id::text
-          AND created_at > now() - interval '24 hours'
-     )
+  -- 1) ALLE beroerte ryttere er allerede varslet enkeltvis: det seneste doegn, eller inden for to
+  --    doegn, hvis paamindelsen ellers blev den tredje kontraktbesked. Er bare een rytter ikke
+  --    varslet, sendes trinnet, uanset hvor mange beskeder holdet har faaet om andre ryttere.
+  SELECT bool_and(warned.latest IS NOT NULL), min(warned.latest) INTO v_all_warned, v_oldest_warning
+    FROM (
+      SELECT (
+        SELECT max(created_at) FROM public.notifications
+         WHERE user_id = v_user_id AND type = 'contract_expiring'
+           AND metadata ->> 'riderId' = affected.rider_id::text
+      ) AS latest
+        FROM unnest(p_rider_ids) AS affected (rider_id)
+    ) AS warned;
+  IF v_all_warned AND (
+    v_oldest_warning > now() - interval '24 hours'
+    OR (v_oldest_warning > now() - interval '48 hours' AND (
+      SELECT count(*) FROM public.notifications
+       WHERE user_id = v_user_id AND type = 'contract_expiring'
+         AND created_at > now() - interval '48 hours'
+    ) >= 2)
   ) THEN
     RETURN 'postponed';
   END IF;
 
-  -- 2) Paamindelsen maa aldrig blive den tredje kontraktbesked paa to doegn.
-  IF (
-    SELECT count(*) FROM public.notifications
-     WHERE user_id = v_user_id AND type = 'contract_expiring'
-       AND created_at > now() - interval '48 hours'
-  ) >= 2 THEN
-    RETURN 'postponed';
-  END IF;
-
-  -- 3) Aldrig to samlede kontraktbeskeder samme danske dag (enkeltadvarsler har ingen contractRiders).
-  IF EXISTS (
+  -- 2) Aldrig to samlede kontraktbeskeder samme danske dag (enkeltadvarsler har ingen contractRiders).
+  --    Kun 7d: 48h har kun een dag, saa udskudt ville der vaere tabt.
+  IF p_step = '7d' AND EXISTS (
     SELECT 1 FROM public.notifications
      WHERE user_id = v_user_id
        AND type IN ('contract_expiring', 'contract_expired_release')
