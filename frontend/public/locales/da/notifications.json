@@ -22,6 +22,10 @@
     "viewAuction": "Vis auktion",
     "viewDetails": "Vis detaljer"
   },
+  "confirmDeleteRead": {
+    "title": "Slet læste notifikationer?",
+    "body": "Jeg sletter alle dine læste notifikationer. Du kan ikke få dem tilbage."
+  },
   "tabs": {
     "mine": "Mine",
     "handle": "Skal handles",
