@@ -42,25 +42,26 @@ const VIEWPORTS = {
 type Build = keyof typeof DIST;
 type Width = keyof typeof VIEWPORTS;
 type Switch = "slukket" | "taendt";
+type Theme = "lys" | "moerk";
 
-async function open(browser: Browser, base: string, width: Width, state: Switch): Promise<Page> {
+async function open(browser: Browser, base: string, width: Width, state: Switch, theme: Theme): Promise<Page> {
   const context = await browser.newContext({
     baseURL: base,
     viewport: VIEWPORTS[width],
     deviceScaleFactor: 2,
     hasTouch: width === "390",
     locale: "da-DK",
-    colorScheme: "light",
+    colorScheme: theme === "moerk" ? "dark" : "light",
   });
   const page = await context.newPage();
-  await page.addInitScript(() => {
+  await page.addInitScript((t: string) => {
     window.localStorage.setItem("cz_lang", "da");
-    window.localStorage.setItem("cz-theme", "light");
+    window.localStorage.setItem("cz-theme", t);
     window.localStorage.setItem("cz_consent_v1", JSON.stringify({
       version: 1, necessary: true, analytics: false, marketing: false,
       email_marketing: false, updated_at: "2026-05-13T00:00:00.000Z",
     }));
-  });
+  }, theme === "moerk" ? "dark" : "light");
   await installHistory(page, HISTORY);
   await page.goto(`/auctions/history?tanstackTable=${state === "taendt" ? 1 : 0}`);
   await page.locator("table[data-sortable] tbody tr").first().waitFor();
@@ -87,7 +88,8 @@ function measure(page: Page) {
       bidWarControl: button ? { width: Math.round(button.getBoundingClientRect().width), height: Math.round(button.getBoundingClientRect().height) } : null,
       tableWiderThanFrame: scroller.scrollWidth > scroller.clientWidth + 1,
       pageScrollsSideways: document.scrollingElement!.scrollWidth > document.scrollingElement!.clientWidth + 1,
-      wrappedTeamNames: [...table.querySelectorAll("tbody a[href^='/teams/']")].filter((a) => a.getClientRects().length > 1).length,
+      // Holdnavnets linje (spanet om linket): 20 px = én linje.
+      teamNameLineHeights: [...new Set([...table.querySelectorAll("tbody a[href^='/teams/']")].map((a) => Math.round(a.parentElement!.getBoundingClientRect().height)))],
     };
   });
 }
@@ -107,29 +109,39 @@ try {
     try {
       for (const width of ["1440", "390"] as Width[]) {
         for (const state of ["slukket", "taendt"] as Switch[]) {
-          const page = await open(browser, base, width, state);
-          const file = `${build}-${width}-${state}.png`;
-          await page.screenshot({ path: resolve(OUT, file), fullPage: true });
-          measurements.push({ file, ...(await measure(page)) });
-          if (build === "efter" && width === "1440" && state === "taendt") {
-            // Tabellen rullet til siden: navn og «Se budkrigen» står fast.
-            await page.locator("[data-table-rail]").evaluate((el) => { el.scrollLeft = 9999; });
-            await page.waitForTimeout(300);
-            await page.screenshot({ path: resolve(OUT, "efter-1440-taendt-rullet-til-siden.png") });
-            await page.locator("[data-table-rail]").evaluate((el) => { el.scrollLeft = 0; });
-            await page.getByTestId("table-columns-open").click();
-            await page.getByRole("dialog").waitFor();
-            await page.waitForTimeout(300);
-            await page.screenshot({ path: resolve(OUT, "efter-1440-taendt-kolonneark.png") });
-            await page.keyboard.press("Escape");
+          // «Før» er main i lyst tema; «efter» tages i lyst og mørkt tema.
+          for (const theme of (build === "foer" ? ["lys"] : ["lys", "moerk"]) as Theme[]) {
+            const page = await open(browser, base, width, state, theme);
+            for (const position of ["top", "rullet"] as const) {
+              if (position === "rullet") {
+                await page.evaluate(() => window.scrollTo(0, 600));
+                await page.waitForTimeout(300);
+              }
+              const file = `${build}-${width}-${state}-${theme}-${position}.png`;
+              await page.screenshot({ path: resolve(OUT, file) });
+              measurements.push({ file, ...(await measure(page)) });
+            }
+            await page.evaluate(() => window.scrollTo(0, 0));
+            if (build === "efter" && width === "1440" && state === "taendt" && theme === "lys") {
+              // Tabellen rullet til siden: navn og «Se budkrigen» står fast.
+              await page.locator("[data-table-rail]").evaluate((el) => { el.scrollLeft = 9999; });
+              await page.waitForTimeout(300);
+              await page.screenshot({ path: resolve(OUT, "efter-1440-taendt-lys-rullet-til-siden.png") });
+              await page.locator("[data-table-rail]").evaluate((el) => { el.scrollLeft = 0; });
+              await page.getByTestId("table-columns-open").click();
+              await page.getByRole("dialog").waitFor();
+              await page.waitForTimeout(300);
+              await page.screenshot({ path: resolve(OUT, "efter-1440-taendt-lys-kolonneark.png") });
+              await page.keyboard.press("Escape");
+            }
+            if (build === "efter" && width === "390" && state === "taendt" && theme === "lys") {
+              // «Fuld tabel»: alle kolonner er inden for rækkevidde på telefon.
+              await page.getByRole("button", { name: "Fuld tabel" }).click();
+              await page.waitForTimeout(400);
+              await page.screenshot({ path: resolve(OUT, "efter-390-taendt-lys-fuld-tabel.png") });
+            }
+            await page.context().close();
           }
-          if (build === "efter" && width === "390" && state === "slukket") {
-            // «Fuld tabel»: alle kolonner er inden for rækkevidde på telefon.
-            await page.getByRole("button", { name: "Fuld tabel" }).click();
-            await page.waitForTimeout(400);
-            await page.screenshot({ path: resolve(OUT, "efter-390-fuld-tabel.png") });
-          }
-          await page.context().close();
         }
       }
     } finally {
@@ -140,6 +152,6 @@ try {
   await browser.close();
 }
 writeFileSync(resolve(OUT, "measurements.json"), `${JSON.stringify(measurements, null, 2)}\n`);
-console.table(measurements.map(({ file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, bidWarControl, tableWiderThanFrame, pageScrollsSideways, wrappedTeamNames }: any) => ({
-  file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, control: bidWarControl ? `${bidWarControl.width}x${bidWarControl.height}` : null, tableWiderThanFrame, pageScrollsSideways, wrappedTeamNames,
+console.table(measurements.map(({ file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, bidWarControl, tableWiderThanFrame, pageScrollsSideways, teamNameLineHeights }: any) => ({
+  file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, control: bidWarControl ? `${bidWarControl.width}x${bidWarControl.height}` : null, tableWiderThanFrame, pageScrollsSideways, teamNameLines: teamNameLineHeights.join("/"),
 })));

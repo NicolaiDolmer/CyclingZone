@@ -45,7 +45,10 @@ function timeAgo(dateStr, t) {
   if (m < 60) return t("common:time.minutesAgo", { m });
   if (h < 24) return t("common:time.hoursAgo", { h });
   if (d < 7) return t("common:time.daysAgo", { d });
-  return formatDate(dateStr);
+  // Ét kort tal pr. celle: i år uden årstal (hele datoen står i tooltippen).
+  return new Date(dateStr).getFullYear() === new Date().getFullYear()
+    ? formatDate(dateStr, null, { day: "numeric", month: "short" })
+    : formatDate(dateStr);
 }
 
 function isAuctionSeller(auction, teamId) {
@@ -327,6 +330,38 @@ export default function AuctionHistoryPage() {
         </>
       ),
     },
+    // #9447 (som Auktioner, #9442): pris og tid står lige efter navnet, så de
+    // ses uden vandret rul i sidens smalle bredde (max-w-4xl).
+    {
+      key: "price", header: t("history.colPrice"), numeric: true, sortKey: "current_price",
+      render: (a) => {
+        if (!a.current_bidder_id) return <span className={MISSING}>{t("history.notSold")}</span>;
+        const price = `${formatNumber(a.current_price)} CZ$`;
+        // #244: self-purchase = intet nettoflow (selv til selv): neutral pris
+        // uden fortegn.
+        if (isSelfPurchase(a, myTeamId)) return <span className="whitespace-nowrap font-bold text-cz-2">{price}</span>;
+        const iWon = getAuctionLeaderId(a) === myTeamId;
+        const iSold = isAuctionSeller(a, myTeamId);
+        // TASTE P3: en pris, der hverken er min udgift eller min indtægt, står
+        // i tekstfarven og fremhæves med vægt. Aldrig guld-tal.
+        return (
+          <span className={`whitespace-nowrap font-bold ${iWon ? "text-cz-danger" : iSold ? "text-cz-success" : "text-cz-1"}`}>
+            {iWon ? "-" : iSold ? "+" : ""}{price}
+          </span>
+        );
+      },
+    },
+    {
+      key: "time", header: t("history.colTime"), numeric: true, sortKey: "actual_end",
+      // D-047: på telefonen er overskriften kort ("Tid"), så navnet får pladsen.
+      mobileHeader: t("card.time"),
+      render: (a) => {
+        const when = timeAgo(a.actual_end, t);
+        return when
+          ? <span className="whitespace-nowrap text-xs text-cz-3" title={formatDate(a.actual_end)}>{when}</span>
+          : <span className={MISSING}>{t("history.noEndTime")}</span>;
+      },
+    },
     {
       key: "status", header: t("history.colStatus"),
       render: (a) => {
@@ -336,7 +371,8 @@ export default function AuctionHistoryPage() {
         const iSelf = isSelfPurchase(a, myTeamId);
         const bids = bidStats[a.id];
         return (
-          <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
+          // TASTE P25 punkt 4: mærkerne står på én linje, så rækken ikke vokser.
+          <div className="flex flex-nowrap items-center gap-1">
             <RiderBadges appearance="badge" badges={[ageBadgeKey(a.rider, seasonYear)]} />
             {iSelf ? (
               <Badge title={tRider("badges.self")}>{t("history.badgeSelf")}</Badge>
@@ -381,34 +417,6 @@ export default function AuctionHistoryPage() {
       },
     },
     {
-      key: "price", header: t("history.colPrice"), numeric: true, sortKey: "current_price",
-      render: (a) => {
-        if (!a.current_bidder_id) return <span className={MISSING}>{t("history.notSold")}</span>;
-        const price = `${formatNumber(a.current_price)} CZ$`;
-        // #244: self-purchase = intet nettoflow (selv til selv): neutral pris
-        // uden fortegn.
-        if (isSelfPurchase(a, myTeamId)) return <span className="whitespace-nowrap font-bold text-cz-2">{price}</span>;
-        const iWon = getAuctionLeaderId(a) === myTeamId;
-        const iSold = isAuctionSeller(a, myTeamId);
-        // TASTE P3: en pris, der hverken er min udgift eller min indtægt, står
-        // i tekstfarven og fremhæves med vægt. Aldrig guld-tal.
-        return (
-          <span className={`whitespace-nowrap font-bold ${iWon ? "text-cz-danger" : iSold ? "text-cz-success" : "text-cz-1"}`}>
-            {iWon ? "-" : iSold ? "+" : ""}{price}
-          </span>
-        );
-      },
-    },
-    {
-      key: "time", header: t("history.colTime"), numeric: true, sortKey: "actual_end",
-      render: (a) => {
-        const when = timeAgo(a.actual_end, t);
-        return when
-          ? <span className="whitespace-nowrap text-xs text-cz-3">{when}</span>
-          : <span className={MISSING}>{t("history.noEndTime")}</span>;
-      },
-    },
-    {
       // #3401: post-hammerslag-reveal. Kun auktioner, der fik bud, har en
       // budkrig at vise. #9447: handlingen har sin egen kolonne (TASTE P21),
       // fast i højre kant på standarden (P25 punkt 2). På telefon er den én af
@@ -444,11 +452,11 @@ export default function AuctionHistoryPage() {
   const sheetColumns = [
     { key: "rider", label: t("table.rider"), group: "rider", locked: true },
     { key: "status", label: t("history.colStatus"), group: "rider" },
+    { key: "price", label: t("history.colPrice"), group: "auction" },
+    { key: "time", label: t("history.colTime"), group: "auction" },
     { key: "seller", label: t("table.seller"), group: "auction" },
     { key: "winner", label: t("history.colWinner"), group: "auction" },
     { key: "bids", label: t("history.colBids"), group: "auction" },
-    { key: "price", label: t("history.colPrice"), group: "auction" },
-    { key: "time", label: t("history.colTime"), group: "auction" },
     { key: "bidWar", label: t("history.bidWar"), group: "auction", locked: true },
   ];
   const columnGroupLabels = {
@@ -522,6 +530,9 @@ export default function AuctionHistoryPage() {
             sortDir={sortDir}
             onSort={handleSort}
             mobileDefaults={["price", "time", "bidWar"]}
+            // Som Transfers: med en handlingskolonne blandt de tre skal navnet
+            // kunne gå ned til 80 px, for at tabellen holder sig inden for 390 px.
+            mobileNameMinClass="min-w-20"
             // PAGE_TEMPLATES: filteret er kittets Segmented i tabellens egen
             // bjælke (computer) og de første piller i chip-rækken (telefon).
             viewModes={{

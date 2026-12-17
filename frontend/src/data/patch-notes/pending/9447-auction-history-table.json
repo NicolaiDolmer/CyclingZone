@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auction history uses the same table as the rest of the game",
+        "body": "Auction history now has the shared table: a clear filter for All, Bought and Sold, short status badges, team names on one line and a short reason where a value is missing. On a phone you see the rider, price, time and the bid war, and Full table shows every column. View bid war has its own column."
+      },
+      "da": {
+        "title": "Auktionshistorik bruger samme tabel som resten af spillet",
+        "body": "Auktionshistorik har nu den fælles tabel: et tydeligt filter for Alle, Købt og Solgt, korte statusmærker, holdnavne på én linje og en kort grund, hvor en værdi mangler. På telefonen ser du rytter, pris, tid og budkrigen, og Fuld tabel viser alle kolonner. Se budkrigen har sin egen kolonne."
+      },
+      "refs": [
+        9447,
+        9329
+      ]
+    }
+  ]
+}
