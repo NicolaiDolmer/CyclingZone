@@ -27,6 +27,7 @@ import { projectSeniorSalary } from "../lib/marketValues.js";
 import { keepsExistingContractOnPromote } from "../lib/academyPromoteContract.js";
 import { demoteCapLabels } from "../lib/squadCaps.ts";
 import { resolveApiError } from "../lib/apiError.js";
+import type { MoveRaceImpact } from "../lib/moveRaceImpact9499.ts";
 import { currentSquadOf, moveSquadRows, defaultMoveTarget, type Squad, type SquadPlaces } from "../lib/squadTarget.ts";
 
 export interface MoveSquadRider {
@@ -149,10 +150,34 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
     return () => { cancelled = true; };
   }, [needsQuote, selected, rider.id]);
 
+  // #9499: løbene flytningen koster, i alle retninger, eller låsen fra "Træn nu".
+  // null = kunne ikke hentes efter to forsøg: dialogen siger det og spærrer bekræft, så ingen
+  // flytter en rytter uden at have set, hvad det koster.
+  const [impacts, setImpacts] = useState<Partial<Record<Squad, MoveRaceImpact | null>>>({});
+  const needsImpact = !loading && selected !== null && !(selected in impacts);
+  useEffect(() => {
+    if (!needsImpact || selected === null) return;
+    let cancelled = false;
+    const target = selected;
+    (async () => {
+      let impact: MoveRaceImpact | null = null;
+      for (let attempt = 0; attempt < 2 && !impact && !cancelled; attempt += 1) {
+        try {
+          const { ok, data } = await fetchRiderQuote(rider.id, `move-race-impact?squad=${target}`);
+          if (ok && Array.isArray((data as MoveRaceImpact).races)) impact = data as MoveRaceImpact;
+        } catch { /* netværk: se ovenfor */ }
+      }
+      if (!cancelled) setImpacts((prev) => ({ ...prev, [target]: impact }));
+    })();
+    return () => { cancelled = true; };
+  }, [needsImpact, selected, rider.id]);
+  const impact = selected !== null ? impacts[selected] ?? null : null;
+  const impactFailed = selected !== null && selected in impacts && impact === null;
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const moveErrorText = useCallback((code: string | undefined, squad: Squad) => {
+  const moveErrorText = useCallback((code: string | undefined, squad: Squad, errorParams?: object) => {
     const row = rows.find((r) => r.squad === squad);
     const params = {
       squad: t(`academy:moveSquad.rowName.${squad}`),
@@ -161,20 +186,20 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
     };
     if (code && KNOWN_MOVE_ERRORS.has(code)) return t(`academy:moveSquad.errors.${code}`, params);
     const translate = t as unknown as (key: string, params?: object) => string;
-    return resolveApiError({ errorCode: code }, translate, t("academy:moveSquad.errors.failed"));
+    return resolveApiError({ errorCode: code, errorParams }, translate, t("academy:moveSquad.errors.failed"));
   }, [rows, t]);
 
   async function confirm(squad: Squad | null) {
     if (!squad || busy) return;
     setBusy(true);
     setError(null);
-    const res = (await moveRider(rider.id, squad)) as { ok: boolean; error?: string };
+    const res = (await moveRider(rider.id, squad)) as { ok: boolean; error?: string; errorParams?: object };
     setBusy(false);
     if (res.ok) {
       onMoved(squad);
       return;
     }
-    setError(moveErrorText(res.error, squad));
+    setError(moveErrorText(res.error, squad, res.errorParams));
   }
 
   // ── Konsekvens-tabellen for det valgte mål ────────────────────────────────
@@ -246,6 +271,9 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
       capAfterLabel={consequence.capAfterLabel}
       capSquad={consequence.capSquad}
       racesCleared={consequence.racesCleared}
+      raceImpact={impact}
+      raceImpactLoading={needsImpact || impactFailed}
+      lockedText={impact?.locked && selected ? moveErrorText(impact.locked.errorCode, selected, impact.locked.errorParams) : null}
       racesOngoing={consequence.racesOngoing}
       keepsContract={consequence.keepsContract}
       squadRows={rows}
@@ -254,7 +282,7 @@ export default function MoveSquadDialog({ rider, seasonYear, onClose, onMoved }:
       currentSquad={currentSquad}
       seasonAge={seasonAge}
       loading={loading}
-      error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error}
+      error={academyOff ? t("academy:moveSquad.errors.academy_disabled") : error ?? (impactFailed ? t("errors:generic.serverError") : null)}
       busy={busy}
       onCancel={() => { if (!busy) onClose(); }}
       onConfirm={confirm}

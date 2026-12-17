@@ -69,12 +69,9 @@ function fakeSupabase(state, { failTable = null } = {}) {
 const flagOn = { key: "release_defer_8153", value: "on" };
 const pending = (riderId, status = "pending") => ({ id: `pr-${riderId}`, rider_id: riderId, team_id: "t1", race_id: "S", status });
 
-test("8153: slukket kontakt = tomt saet uden opslag i pending_rider_releases (uaendret mod main)", async () => {
+test("8153: slukket kontakt skjuler ikke systemets ventende frigivelser (#9258)", async () => {
   const state = { app_config: [{ key: "release_defer_8153", value: "off" }], pending_rider_releases: [pending("r1")] };
-  const supabase = fakeSupabase(state);
-  const ids = await loadLeavingRiderIds8153(supabase);
-  assert.equal(ids.size, 0);
-  assert.ok(!supabase.calls.includes("pending_rider_releases"), "tabellen laeses ikke, naar kontakten er slukket");
+  assert.deepEqual([...(await loadLeavingRiderIds8153(fakeSupabase(state)))], ["r1"]);
 });
 
 test("8153: taendt kontakt = kun aktive bestillinger (udfoerte taeller ikke)", async () => {
@@ -137,17 +134,17 @@ function laterRaceState({ flag = "on" } = {}) {
   return state;
 }
 
-test("8153: generatoren auto-udtager ALDRIG en rytter med bestilt frigivelse til et senere loeb", async () => {
-  const state = laterRaceState({ flag: "on" });
+for (const flag of ["on", "off"]) test(`8153: generatoren auto-udtager ALDRIG en rytter med ventende frigivelse til et senere loeb (kontakten ${flag})`, async () => {
+  const state = laterRaceState({ flag });
   await runRaceEntryGenerator({ supabase: fakeSupabase(state), seasonId: "s1", dryRun: false, now: NOW, notify: async () => ({ delivered: true }) });
   const picked = state.race_entries.filter((e) => e.race_id === "L").map((e) => e.rider_id);
   assert.ok(picked.length > 0, "de oevrige ryttere udtages stadig");
   assert.ok(!picked.includes("t1-r0"), "den afgaaende rytter er ikke kandidat");
 });
 
-test("8153: slukket kontakt = generatoren som i dag (den staerkeste rytter udtages)", async () => {
-  const state = laterRaceState({ flag: "off" });
+test("8153: uden ventende frigivelser udtager generatoren den staerkeste rytter som foer", async () => {
+  const state = { ...laterRaceState({ flag: "off" }), pending_rider_releases: [] };
   await runRaceEntryGenerator({ supabase: fakeSupabase(state), seasonId: "s1", dryRun: false, now: NOW, notify: async () => ({ delivered: true }) });
   const picked = state.race_entries.filter((e) => e.race_id === "L").map((e) => e.rider_id);
-  assert.ok(picked.includes("t1-r0"), "uden kontakten er der ingen bestillinger at tage hensyn til");
+  assert.ok(picked.includes("t1-r0"), "ingen ventende frigivelser at tage hensyn til");
 });

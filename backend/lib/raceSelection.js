@@ -10,7 +10,7 @@ import { copenhagenDateString } from "./copenhagenTime.js";
 import { applyRosterVisibilityFilter, isRiderInjured, raceSelectionReferenceDateStr, raceSquadOf, isWithinRaceAgeLimit, loadRaceSeasonNumber, RIDER_OVER_RACE_AGE_ERROR } from "./riderEligibility.js";
 import { assertLineupMutationAllowed } from "./raceActiveGuard.js";
 import { isRaceLineupLockedNow } from "./raceStartLock.js";
-import { loadRaceTrainNowLock, trainNowSelectionViolations } from "./trainNowLock.js";
+import { loadRaceTrainNowLock, lockedRidersForSelection, trainNowSelectionViolations } from "./trainNowLock.js";
 import { loadRaceSettledRiderIds } from "./raceSettledDate9231.js"; // #9231
 import { startListDateErrorCode } from "./raceEntryAutoFillSource.js"; // #9231 fund 3
 import { isTeamSquadTrainOnly, TRAIN_ONLY_SELECTION_ERROR } from "./youthRaceOptOut.ts";
@@ -635,7 +635,7 @@ async function loadSelectionParts({ supabase, race, teamId, now }) {
     supabase.from("rider_derived_abilities").select(abilityCols).in("rider_id", riderIds),
     supabase.from("rider_condition").select("rider_id, form, fatigue, injured_until").in("rider_id", riderIds),
     // #6139: hvilke af holdets ryttere er laast af et "Train now"-tryk paa en af loebets datoer.
-    loadRaceTrainNowLock({ supabase, raceId: race.id, riderIds, teamId }),
+    loadRaceTrainNowLock({ supabase, raceId: race.id, riderIds, teamId, withRejoin: true }),
     // #6964: ungdomsløbets sæson til aldersgaten (seniorløb: undefined, intet opslag).
     loadRaceSeasonNumber({ supabase, race }),
   ]);
@@ -670,10 +670,12 @@ async function loadSelectionParts({ supabase, race, teamId, now }) {
 
 function finishSelectionContext(parts, liveFatigue) {
   const { race, raceSquad, riders, stages, entriesRes, abilityByRider, conditionByRider, trainNowLock, seasonNumber, todayStr, timeLimitRisk, stageNumbers } = parts;
+  // #9499: en låst rytter, der stod i løbet ved trykket, men har mistet pladsen, kan vælges igen.
+  const lockedIds = new Set(lockedRidersForSelection({ lock: trainNowLock, enteredRiderIds: (entriesRes.data || []).map((e) => e.rider_id) }));
   const riderRows = buildRiderRows({ riders, stages, abilityByRider, conditionByRider: conditionsWithLiveFatigue(conditionByRider, liveFatigue), todayStr, race })
     .map((row) => (timeLimitRisk[row.id] ? { ...row, stageTimeLimitRisk: stageNumbers.map((n) => timeLimitRisk[row.id][n] === true) } : row))
     // #6139: panelet graaner en laast rytter op-front (han kan hverken ind eller ud).
-    .map((row) => ({ ...row, trainNowLocked: trainNowLock.riderIds.has(row.id) }))
+    .map((row) => ({ ...row, trainNowLocked: lockedIds.has(row.id) }))
     // #6964: for gammel til ungdomsløbet — vises, men kan ikke udtages.
     .map((row, i) => (seasonNumber === undefined ? row
       : { ...row, overAge: !isWithinRaceAgeLimit(riders[i], { squad: raceSquad, seasonNumber }) }));
@@ -713,7 +715,7 @@ function finishSelectionContext(parts, liveFatigue) {
     // ikke som "ledig" — samme skel som cap-taellingen bruger (#1090/#250).
     availableCount: riderRows.filter((r) => !r.injured && !r.outgoing && !r.overAge).length,
     // #6139: laasen for UI'et (banner med tidspunkt + graa ryttere) og for prepareSelectionChange.
-    trainNowLock: { riderIds: [...trainNowLock.riderIds].sort(), pressedAt: trainNowLock.pressedAt },
+    trainNowLock: { riderIds: [...lockedIds].sort(), pressedAt: trainNowLock.pressedAt },
   };
   // #7801: aabningen til ridersAtOpeningFatigue. Ikke-enumerabel, saa svaret (res.json(...ctx))
   // er uaendret i formen; kun med kontakten taendt.

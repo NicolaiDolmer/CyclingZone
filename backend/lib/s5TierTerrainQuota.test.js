@@ -141,6 +141,15 @@ test("#6367 tierTerrainLoss: 0 kun når alle mål er ramt, og stiger uden for et
   assert.ok(belowRollingFloor > inside);
 });
 
+test("#9431 kvoten: fra S7 flyttes en etape til flad, når Division 1 ligger under §6's mål; i S6 stopper den ved sit eget sigte", () => {
+  // Én flad etape under kravet. En rullende plads kan blive flad.
+  const counts = { flat: 29, rolling: 22, hilly: 24, medium_mountain: 5, mountain: 17, high_mountain: 16, itt: 8, itt_hilly: 5, gravel: 2, cobbles: 7 };
+  const slots = [slot("a", ["hilly"], ["rolling", "rolling", "rolling"], ["flat", "rolling"])];
+  const flats = (/** @type {any} */ rules) => allocateS5TierFillers({ tier: 1, counts, slots, ...rules }).fillerById.get("a").filter((/** @type {string} */ t) => t === "flat").length;
+  assert.equal(flats({ s6: true }), 0);
+  assert.ok(flats({ s6: true, s7: true }) >= 1);
+});
+
 // ── divisions-generatoren mod det rigtige katalog (fixturen) ─────────────────────
 
 function fixtureTierSeedRaces() {
