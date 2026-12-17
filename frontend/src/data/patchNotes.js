@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.635",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Squads",
+      "area": "races",
+      "en": {
+        "title": "A locked rider keeps his place in today's race",
+        "body": "Moving or releasing a rider after Train now could cost him his place in today's race, and you could not put him back. Now he stays in the race, and you can move or release him when it is over. A rider who already lost his place can be picked again before the start. Move squad also lists the races a rider will miss."
+      },
+      "da": {
+        "title": "En låst rytter beholder sin plads i dagens løb",
+        "body": "Når du flyttede eller fyrede en rytter efter Træn nu, kunne han miste sin plads i dagens løb, og du kunne ikke sætte ham ind igen. Nu bliver han i løbet, og du kan flytte eller fyre ham, når det er slut. En rytter, der allerede har mistet sin plads, kan vælges igen før start. Flyt trup viser også de løb, rytteren går glip af."
+      },
+      "refs": [
+        9499
+      ]
+    }
+  ]
+},
+{
+  "version": "7.634",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "One-day races show their podium on Results",
+        "body": "Finished one-day races looked as if they had no result on the Results page. The top three now show. No results were lost."
+      },
+      "da": {
+        "title": "Endagsløb viser podiet på Resultater",
+        "body": "Afsluttede endagsløb så ud, som om de ikke havde et resultat på siden Resultater. Nu vises de tre første. Ingen resultater var væk."
+      },
+      "refs": [
+        9473
+      ]
+    }
+  ]
+},
+{
   "version": "7.633",
   "date": "2026-12-17",
   "changes": [

@@ -161,6 +161,10 @@
     "confirm": { "senior": "Move to senior squad", "u23": "Move to U23", "junior": "Move to Junior" },
     "confirmNone": "Move",
     "moveNote": "Only the squad changes. Wage and contract stay exactly as they are.",
+    "races": {
+      "tooFew": "You have {count} of at least {min} riders in {race}. {missing, plural, one {Pick one more} other {Pick # more}} before the start.",
+      "more": "and {count} more"
+    },
     "errors": {
       "same_squad": "The rider is already in that squad.",
       "too_old_for_squad": "The rider is too old for the {short} squad.",

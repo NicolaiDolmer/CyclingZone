@@ -15,6 +15,8 @@ import {
   teamClassification,
   teamClassificationTime,
   filterCompletedEntrants,
+  rankByCumTimeAsc,
+  teamGeneralClassification,
 } from "../../../backend/lib/raceClassifications.js";
 import { isOfficialTimesV3OrLater as backendIsV3 } from "../../../backend/lib/raceEngineRulesRevision.ts";
 import { RACE_RULES_REVISIONS } from "../../../backend/lib/raceEngineRulesRevision.ts";
@@ -22,7 +24,7 @@ import { RACE_RULES_REVISIONS } from "../../../backend/lib/raceEngineRulesRevisi
 const gc = (rider_id, rank, finish_time) => ({ id: `gc-${rider_id}`, result_type: "gc", rider_id, rank, finish_time });
 const young = (rider_id, rank) => ({ id: `y-${rider_id}`, result_type: "young", rider_id, rank, finish_time: null });
 const team = (team_id, rank) => ({ id: `t-${team_id}`, result_type: "team", rider_id: null, team_id, rank, finish_time: null });
-const stage = (stage_number, rider_id, team_id, rank, finish_time, bonus_seconds = null) => ({
+const stage = (stage_number, rider_id, team_id, rank, finish_time, /** @type {number|null} */ bonus_seconds = null) => ({
   result_type: "stage", stage_number, rider_id, team_id, rank, finish_time, bonus_seconds,
 });
 
@@ -176,5 +178,91 @@ test("parity: teamGaps matches backend teamClassification for both time models",
 test("parity: isOfficialTimesV3OrLater agrees with the backend for every known revision", () => {
   for (const rev of [...RACE_RULES_REVISIONS, null, undefined, "nonsense"]) {
     assert.equal(isOfficialTimesV3OrLater(rev), backendIsV3(rev), String(rev));
+  }
+});
+
+// ── #9357: holdklassementet pr. etape (UCI 2.6.016), kun for stemplede løb ──
+
+const PER_STAGE_ROWS = [
+  // Stage 1: a1-a3 in front, a4 loses 5 minutes. B rides together at +0:10.
+  stage(1, "a1", "A", 1, "+0:00"), stage(1, "a2", "A", 2, "+0:00"), stage(1, "a3", "A", 3, "+0:00"), stage(1, "a4", "A", 8, "+5:00"),
+  stage(1, "b1", "B", 4, "+0:10"), stage(1, "b2", "B", 5, "+0:10"), stage(1, "b3", "B", 6, "+0:10"), stage(1, "b4", "B", 7, "+0:10"),
+  // Stage 2: now a1 loses 5 minutes and a2-a4 are in front.
+  stage(2, "a2", "A", 1, "+0:00"), stage(2, "a3", "A", 2, "+0:00"), stage(2, "a4", "A", 3, "+0:00"), stage(2, "a1", "A", 8, "+5:00"),
+  stage(2, "b1", "B", 4, "+0:10"), stage(2, "b2", "B", 5, "+0:10"), stage(2, "b3", "B", 6, "+0:10"), stage(2, "b4", "B", 7, "+0:10"),
+];
+
+test("#9357 teamGaps: a stamped race sums the three best times on each stage", () => {
+  // New rule: A = 0 + 0, B = 30 + 30. The engine stored A first.
+  const gaps = teamGaps({ stageRows: PER_STAGE_ROWS, teamRows: [team("A", 1), team("B", 2)], revision: "official_times_v3", teamClassPerStage: true });
+  assert.deepEqual([...gaps], [["A", "+0:00"], ["B", "+1:00"]]);
+  // After stage 1 only: A = 0, B = 30.
+  const afterOne = teamGaps({ stageRows: PER_STAGE_ROWS, teamRows: [team("A", 1), team("B", 2)], uptoStage: 1, revision: "official_times_v3", teamClassPerStage: true });
+  assert.deepEqual([...afterOne], [["A", "+0:00"], ["B", "+0:30"]]);
+});
+
+test("#9357 teamGaps: an unstamped race keeps the old rule, and the old rule on a stamped order shows no gap", () => {
+  // Old rule: B = 60, A = 300. The engine stored B first.
+  const old = teamGaps({ stageRows: PER_STAGE_ROWS, teamRows: [team("B", 1), team("A", 2)], revision: "official_times_v3" });
+  assert.deepEqual([...old], [["B", "+0:00"], ["A", "+4:00"]]);
+  const explicitOff = teamGaps({ stageRows: PER_STAGE_ROWS, teamRows: [team("B", 1), team("A", 2)], revision: "official_times_v3", teamClassPerStage: false });
+  assert.deepEqual([...explicitOff], [...old]);
+  // Without the stamp the page would compute the old times against the new order: inconsistent, so no gap at all.
+  assert.equal(teamGaps({ stageRows: PER_STAGE_ROWS, teamRows: [team("A", 1), team("B", 2)], revision: "official_times_v3" }).size, 0);
+});
+
+test("#9357 teamGaps: an abandoned rider's finished stages count, a team below three on a stage has no time, bonus is ignored", () => {
+  const rows = [
+    stage(1, "a1", "A", 1, "+0:00", 10), stage(1, "a2", "A", 2, "+0:00"), stage(1, "a4", "A", 3, "+0:00"), stage(1, "a3", "A", 8, "+2:00"),
+    stage(1, "b1", "B", 4, "+0:20"), stage(1, "b2", "B", 5, "+0:20"), stage(1, "b3", "B", 6, "+0:20"),
+    stage(1, "c1", "C", 9, "+0:01"), stage(1, "c2", "C", 10, "+0:01"), stage(1, "c3", "C", 11, "+0:01"),
+    // Stage 2: a4 has abandoned, C is down to two riders.
+    stage(2, "a1", "A", 4, "+0:10"), stage(2, "a2", "A", 5, "+0:10"), stage(2, "a3", "A", 6, "+0:10"),
+    stage(2, "b1", "B", 1, "+0:00"), stage(2, "b2", "B", 2, "+0:00"), stage(2, "b3", "B", 3, "+0:00"),
+    stage(2, "c1", "C", 7, "+0:00"), stage(2, "c2", "C", 8, "+0:00"),
+  ];
+  const gaps = teamGaps({ stageRows: rows, teamRows: [team("A", 1), team("B", 2)], revision: "legacy", teamClassPerStage: true });
+  assert.deepEqual([...gaps], [["A", "+0:00"], ["B", "+0:30"]]);
+});
+
+test("#9357 withClassificationGaps passes the stamp through to the team gaps", () => {
+  const byType = { gc: [], young: [], team: [team("A", 1), team("B", 2)] };
+  const on = withClassificationGaps(byType, { stageRows: PER_STAGE_ROWS, revision: "official_times_v3", teamClassPerStage: true });
+  assert.deepEqual(on.team.map((r) => r.finish_time), ["+0:00", "+1:00"]);
+  const off = withClassificationGaps(byType, { stageRows: PER_STAGE_ROWS, revision: "official_times_v3" });
+  assert.deepEqual(off.team.map((r) => r.finish_time), [null, null]);
+});
+
+test("#9357 parity: teamGaps matches backend teamGeneralClassification, after every stage", () => {
+  const riders = [];
+  const stageRows = [];
+  let n = 0;
+  for (const tid of ["A", "B", "C", "D"]) {
+    for (let i = 0; i < 5; i += 1) {
+      n += 1;
+      riders.push({ rider_id: `r${n}`, team_id: tid });
+      for (const sn of [1, 2, 3, 4]) {
+        if (n % 7 === 0 && sn > 2) continue; // some riders abandon after stage 2
+        if (tid === "D" && i > 1 && sn === 4) continue; // team D is down to two riders on stage 4
+        const gap = ((n * 11 + sn * 17 + i * 23) % 240);
+        const bonus = (n + sn) % 4 === 0 ? 6 : 0;
+        stageRows.push({ ...stage(sn, `r${n}`, tid, 1 + ((n * 3 + sn) % 20), formatGap(gap), bonus) });
+      }
+    }
+  }
+  for (const uptoStage of [1, 2, 3, 4]) {
+    const rows = stageRows.filter((r) => r.stage_number <= uptoStage);
+    const acc = accumulateStageRows(/** @type {any} */ ({ stageRows: rows }));
+    const gcRanked = rankByCumTimeAsc(filterCompletedEntrants(riders, acc.stagesByRider, acc.stageNumbers), acc.cumTime, acc.posSum);
+    const engine = teamGeneralClassification({ stageRows: rows, gc: gcRanked });
+    assert.equal(engine.length, uptoStage === 4 ? 3 : 4, `ranked teams after stage ${uptoStage}`);
+    const teamRows = engine.map((t) => team(t.team_id, t.rank));
+    for (const revision of ["official_times_v3", "legacy"]) {
+      const gaps = teamGaps({ stageRows, teamRows, uptoStage, revision, teamClassPerStage: true });
+      assert.equal(gaps.size, engine.length, `gaps after stage ${uptoStage} (${revision})`);
+      for (const t of engine) {
+        assert.equal(gaps.get(t.team_id), backendFormatGap(t.time - engine[0].time), `stage ${uptoStage} ${t.team_id}`);
+      }
+    }
   }
 });
