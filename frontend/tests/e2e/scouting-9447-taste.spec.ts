@@ -7,6 +7,9 @@ import { test, expect } from './e2e-base.js';
 import { installNetworkMocks, stabilizePage, login, json } from './fixtures.js';
 
 const EMPTY_TITLE = /Send din spejder på en mission|Send your scout on a mission/;
+// Ejer 17/12 (valg 2B): reglen om kapacitet står i Hjælp, ikke som forklaringslinje på siden.
+const HINT_LOCKED = /chefspejder|chief scout/i;
+const HINT_PER_STAFF = /Hver spejder kører sine egne opgaver|Each scout runs their own jobs/;
 
 async function openScouting(page: Page, central: Record<string, unknown>) {
   await stabilizePage(page);
@@ -64,12 +67,18 @@ test('#9447 no jobs: the Jobs tab shows the standard empty state with one action
   expect(summaryBox!.y).toBeGreaterThanOrEqual(emptyBox!.y + emptyBox!.height);
 
   // Knappen fører derhen: den åbner missionsskemaet.
+  // Standardspejderen: ingen forklaringslinje om en chefspejder omkring 80.
+  await expect(page.getByTestId('scouting-summary')).toBeVisible();
+  await expect(page.getByTestId('scouting-summary').getByText(HINT_LOCKED)).toHaveCount(0);
+
   await jobs.getByRole('button', { name: /Start mission/ }).click();
   await expect(page.getByTestId('mission-sheet')).toBeVisible();
 });
 
 test('#9447 with a job running: the table comes right after the tabs, the scouts line below it', async ({ page }) => {
   await openScouting(page, {
+    perStaff: true,
+    scouts: [{ id: 's-1', name: 'Test Scout', overall: 85, isDefault: false, capacity: 2, activeCount: 1 }],
     active: [{
       id: 'a1', kind: 'mission', status: 'active', ready_on: '2099-01-02', ready_at: '2099-01-02T09:00:00Z',
       mission_criteria: { scope: 'u23', targetPool: 'free_agents' },
@@ -85,4 +94,9 @@ test('#9447 with a job running: the table comes right after the tabs, the scouts
   expect(tableBox && summaryBox).toBeTruthy();
   expect(tableBox!.y - await bottomOf(page.getByRole('tablist'))).toBeLessThan(24);
   expect(summaryBox!.y).toBeGreaterThanOrEqual(tableBox!.y + tableBox!.height);
+
+  // Ansatte spejdere: spejderen står med navn, men uden forklaringslinjen om kapacitet.
+  const summary = page.getByTestId('scouting-summary');
+  await expect(summary.getByText('Test Scout')).toBeVisible();
+  await expect(summary.getByText(HINT_PER_STAFF)).toHaveCount(0);
 });
