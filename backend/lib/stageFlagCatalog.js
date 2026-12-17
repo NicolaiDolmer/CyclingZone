@@ -17,6 +17,8 @@
 // ind uden ogsaa at blive styrbar fra admin-fladen (samme forward-guard-idé
 // som notificationTypes.test.js, #3016).
 
+import { TABLE_FLAG_KEYS, TABLE_STAGE_FLAGS } from "./tableRegistry.js";
+
 export const FLAG_STAGES = Object.freeze(["off", "beta", "on"]);
 
 export function isValidFlagStage(stage) {
@@ -151,6 +153,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
   // #9074 (TASTE P22): rytterdatabasen på den fælles TanStack-tabel. Kun visning, seedet off.
   { key: "tanstack_table_9074", area: "squad", label: "Design: rytterdatabasen og Trup på den nye fælles tabel (TanStack)" },
+  // #9329: hver tabel har sin egen kontakt til den færdige fælles tabel. Kun visning, seedet off; beta en dag før alle.
+  ...TABLE_STAGE_FLAGS,
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -431,6 +435,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "player_ideas_6923",
   // #9074: rytterdatabasen vaelger den faelles TanStack-tabel paa dette flag (kun visning; beta = beta-testerne).
   "tanstack_table_9074",
+  // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
+  ...TABLE_FLAG_KEYS,
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
   "scout_per_staff_3854",
   // #9357: Hjaelp skifter forklaringen af holdklassementet paa denne kontakt (binaert som motoren: "beta" = slukket).
