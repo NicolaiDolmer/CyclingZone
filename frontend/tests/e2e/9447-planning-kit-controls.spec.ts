@@ -148,3 +148,37 @@ test("the remove target still removes the rider and marks the board unsaved", as
   await expect(column.getByTestId("race-rider-name")).toHaveText(["M. Sørensen"]);
   await expect(page.getByRole("button", { name: "Gem ændringer", exact: true })).toBeVisible();
 });
+
+// Fund 5: med sentence_case_8725 tændt (som i prod) står statusmærket og puljens
+// overskrift uden versaler og uden spærring.
+test("small labels on the day board follow sentence case when the flag is on", async ({ page }) => {
+  await stabilizePage(page);
+  await page.clock.install({ time: new Date("2026-09-30T12:00:00Z") });
+  await installNetworkMocks(page);
+  await page.route("**/api/races/distribution**", (route) => {
+    const request = route.request();
+    return route.fulfill({ status: request.method() === "OPTIONS" ? 204 : 200, contentType: "application/json",
+      headers: corsHeaders(request), body: request.method() === "OPTIONS" ? undefined : JSON.stringify(distribution) });
+  });
+  await page.route("**/api/feature-flags**", (route) => {
+    const request = route.request();
+    return route.fulfill({ status: request.method() === "OPTIONS" ? 204 : 200, contentType: "application/json",
+      headers: corsHeaders(request), body: request.method() === "OPTIONS" ? undefined : JSON.stringify({ flags: { sentence_case_8725: true } }) });
+  });
+  await login(page);
+  await page.goto("/planning?tab=selection&view=day");
+  await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
+  const board = page.getByTestId("race-hub-board");
+  const labels = [
+    board.getByText(/^Ledige ryttere · /),
+    page.locator("#race-col-editable-one-day").getByText(/^\d+ \/ \d+ · /),
+  ];
+  for (const label of labels) {
+    await expect(label).toBeVisible();
+    const style = await label.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { transform: s.textTransform, spacing: s.letterSpacing };
+    });
+    expect(style).toEqual({ transform: "none", spacing: "normal" });
+  }
+});
