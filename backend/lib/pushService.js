@@ -463,10 +463,10 @@ export function buildDeadlinePayload({ type, notifications, language, unread = n
   const lang = normalizeLanguage(language);
   const category = CATEGORY_BY_KEY.get(DEADLINE_CATEGORY);
   const base = { tag: deadlineTag(type), url: category.url, unread, renotify };
-  const latest = notifications[notifications.length - 1];
   // #9514: mangler flere hold ryttere, siger den ene push det om dem alle.
   const missing = seasonDigest && type === "squad_below_minimum" ? missingSquadText(notifications, lang) : null;
   if (missing) return { ...missing, ...base };
+  const latest = notifications[notifications.length - 1];
   const names = deadlineNames(type, notifications);
   const summarised = type === "contract_expiring" || type === "selection_warning";
   // En enkelt advarsel (eller en type uden navne at samle) viser sin egen tekst.

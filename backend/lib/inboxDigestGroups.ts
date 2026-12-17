@@ -103,7 +103,7 @@ const PLAN_EXPIRED_CODE = "notif.boardPlanExpired.message";
  * Den udløbne plan beder om en ny forhandling og foldes kun ind, når årsmødet
  * fra samme skifte står som sin egen linje.
  */
-const SEASON_BOARD_CODES = new Set([
+export const SEASON_BOARD_CODES = new Set([
   "notif.divisionPromoted.message",
   "notif.divisionRelegated.message",
   "notif.poolReseeded.message",

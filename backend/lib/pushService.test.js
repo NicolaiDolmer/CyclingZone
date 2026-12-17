@@ -31,6 +31,7 @@ import {
   sanitizeCategoryPatch,
   startOfLocalDay,
 } from "./pushService.js";
+import { buildSeniorStartNotification } from "./seniorStartReminder.js";
 import { b64urlDecode, b64urlEncode, buildVapidJwt, encryptPayload, readVapidConfig, sendWebPush } from "./webPush.ts";
 
 const MIN = 60 * 1000;
@@ -744,6 +745,24 @@ test("#9514 push: flere hold uden ryttere nok står i samme push", async () => {
     title: "2 hold mangler ryttere",
     body: "U23-holdet: 5 ryttere og Juniorholdet: ingen ryttere. Der skal 6 til for at stille til start.",
   }]);
+});
+
+test("#9514 push: en ulæst holdbesked skjuler ikke hastebeskeden før løbsstart", async () => {
+  for (const [slot, text] of [["3h", "inden for 3 timer"], ["24h", "inden for 24 timer"]]) {
+    const { type, metadata } = buildSeniorStartNotification({ candidate: { slot, seniorCount: 4, missing: 2, gameDay: 3 }, seasonNumber: 7 });
+    const urgent = freshNote("n2", type, { metadata });
+    const [sent, ...rest] = await seasonPush({ stage: "on", notifications: [missingNote("n1", "junior", 4), urgent] });
+    assert.deepEqual(rest, []);
+    assert.equal(sent.title, "Du mangler seniorryttere");
+    assert.ok(sent.body.includes(text), `${slot}: ${sent.body}`);
+  }
+});
+
+test("#9514 push: årsmødet skjuler ikke en nyere besked, der ikke hører til skiftet", async () => {
+  const debt = freshNote("m3", "board_update", { metadata: { titleCode: "notif.debtWarning.title", messageCode: "notif.debtWarning.message" } });
+  const [sent, ...rest] = await seasonPush({ stage: "on", notifications: [meetingNote, debt] });
+  assert.deepEqual(rest, []);
+  assert.match(sent.title, /Negativ saldo/);
 });
 
 test("#9514 push: slukket kontakt og spiller uden for beta får de hidtidige tekster", async () => {

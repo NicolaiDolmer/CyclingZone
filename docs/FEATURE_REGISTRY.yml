@@ -254,7 +254,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
     verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 fødes som off af migrationen (2026-12-16-9357), der også tilføjer stempelkolonnen på races; før migrationen findes rækken ikke, og koden læser det som slukket. Reglen er bygget bag startstempel (kun etapeløb der starter efter tænding); migration og tænding er ejerens, omregning af kørte løb er et særskilt skridt."
+    note: "Nøgle team_class_per_stage_9357: off fra migrationen 2026-12-16-9357 (også stempelkolonne på races); mangler rækken, er den slukket. Startstempel: kun etapeløb, der starter efter tænding. Migration og tænding er ejerens; omregning af kørte løb er et særskilt skridt."
     decision: taend
     decide_by: 2026-12-31
 
@@ -824,7 +824,7 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Seedes off. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    note: "Off; ejeren tænder. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047."
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
@@ -1920,7 +1920,7 @@ features:
     state: building
     epic: 9514
     verified: 2026-12-17
-    note: "Nøgler calm_inbox_9514 og season_digest_9514, off. Ejeren tænder."
+    note: "Nøgler calm_inbox_9514, season_digest_9514: off; ejeren tænder."
     decision: taend
     decide_by: 2026-12-25
 

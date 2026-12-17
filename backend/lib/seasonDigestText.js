@@ -6,6 +6,7 @@
 
 import { translate } from "./i18nServer.js";
 import { MANDATE_OPENED_MESSAGE_CODES } from "./boardMandateEngine.js";
+import { SEASON_BOARD_CODES } from "./inboxDigestGroups.ts";
 
 export const SEASON_DIGEST_FLAG_KEY = "season_digest_9514";
 /** Push-typer, hvis tekst kan ændre sig med kontakten (ellers læses den ikke). */
@@ -16,8 +17,13 @@ const MEETING_CODES = new Set(Object.values(MANDATE_OPENED_MESSAGE_CODES));
 
 const paramsOf = (notification) => notification?.metadata?.messageParams ?? {};
 
-/** Årsmødet i bunken, eller null. Andre bestyrelsesbeskeder ligger i indbakken. */
+/**
+ * Årsmødet i bunken, eller null. Det går kun forud for skiftets egne beskeder:
+ * er den nyeste en anden (fx negativ saldo), vises den som hidtil.
+ */
 export function boardMeetingText(notifications, language) {
+  const newestCode = notifications.at(-1)?.metadata?.messageCode;
+  if (!MEETING_CODES.has(newestCode) && !SEASON_BOARD_CODES.has(newestCode)) return null;
   const meeting = [...notifications].reverse().find((n) =>
     MEETING_CODES.has(n?.metadata?.messageCode) && Number.isInteger(paramsOf(n).days) && paramsOf(n).days >= 1);
   if (!meeting) return null;
@@ -27,15 +33,20 @@ export function boardMeetingText(notifications, language) {
   };
 }
 
-/** Nyeste sæsons hold med for få ryttere, eller null når tallene mangler. */
+/**
+ * Holdene med for få ryttere i den nyeste beskeds sæson. Null, når den nyeste
+ * ikke selv er en holdbesked med tal: typen bruges også til hastebeskeden før
+ * løbsstart (seniorStartReminder.js), og den må ikke skjules af en ældre, ulæst.
+ */
 export function missingSquadText(notifications, language) {
   const usable = notifications.filter((n) => {
     const { count, min } = paramsOf(n);
     return SQUADS.includes(n?.metadata?.squad) && Number.isInteger(n.metadata.seasonNumber)
       && Number.isInteger(count) && Number.isInteger(min) && count < min;
   });
-  if (!usable.length) return null;
-  const season = Math.max(...usable.map((n) => n.metadata.seasonNumber));
+  const newest = notifications.at(-1);
+  if (!newest || usable.at(-1) !== newest) return null;
+  const season = newest.metadata.seasonNumber;
   const squads = SQUADS.flatMap((squad) => {
     const latest = usable.filter((n) => n.metadata.seasonNumber === season && n.metadata.squad === squad).at(-1);
     return latest ? [{ squad, ...paramsOf(latest) }] : [];
