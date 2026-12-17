@@ -4,7 +4,6 @@ import test from "node:test";
 import {
   aggregateS2RealizedSources,
   buildRiderSalaryRows,
-  buildSettlementSteps,
   buildSeasonSwitchPreview,
   summarizeRiderSalaryRows,
 } from "./seasonSwitchPreview.js";
@@ -88,27 +87,6 @@ test("summarizeRiderSalaryRows — sums contract vs projection totals", () => {
   assert.equal(summary.total_delta, summary.total_s3_salary_projection - 30000);
 });
 
-const S3_MAPPED_FIXTURE = Object.freeze({
-  sponsor_base: 200000,
-  sponsor_variable: 50000,
-  loan_interest: -8000,
-  salary: -179550,
-  academy_drift: -5000,
-  upkeep: -140000,
-  facility_upkeep: -12000,
-  staff_salary: -19500,
-});
-
-test("#4385 buildSettlementSteps — upkeep step hidden when nothing is charged at season start (upkeep_per_race_day on)", () => {
-  const steps = buildSettlementSteps({
-    startingBalance: 100000,
-    s3Mapped: { ...S3_MAPPED_FIXTURE, upkeep_at_season_start: 0 },
-  });
-  assert.equal(steps.some((s) => s.key === "upkeep"), false);
-  const legacy = buildSettlementSteps({ startingBalance: 100000, s3Mapped: S3_MAPPED_FIXTURE });
-  assert.equal(legacy.find((s) => s.key === "upkeep").amount, -140000, "field missing: whole upkeep as before");
-});
-
 test("#4385 aggregateS2RealizedSources — per-race-day travel & staff counts as upkeep", () => {
   const result = aggregateS2RealizedSources([
     tx("race_day_travel_staff", -1571),
@@ -121,86 +99,14 @@ test("#4385 buildSeasonSwitchPreview — maps projected_upkeep_at_season_start",
   const preview = buildSeasonSwitchPreview({
     transactions: [],
     riders: [],
-    startingBalance: 0,
     s3: { projected_upkeep: -219940, projected_upkeep_at_season_start: 0, inputs: { upkeep_model: "per_race_day" } },
   });
   assert.equal(preview.s3.upkeep, -219940);
   assert.equal(preview.s3.upkeep_at_season_start, 0);
   assert.equal(preview.s3.upkeep_model, "per_race_day");
-  assert.equal(preview.settlement.steps.some((s) => s.key === "upkeep"), false);
 });
 
-test("buildSettlementSteps — follows the REAL processTeamSeasonPayroll cash order: sponsor -> loan interest -> salary -> academy -> upkeep -> facility -> staff", () => {
-  const steps = buildSettlementSteps({ startingBalance: 100000, s3Mapped: S3_MAPPED_FIXTURE });
-  assert.deepEqual(
-    steps.map((s) => s.key),
-    ["books_close", "sponsor", "loan_interest", "salary", "academy_drift", "upkeep", "facility_upkeep", "staff_salary", "start_s3"],
-  );
-});
-
-test("buildSettlementSteps — sponsor step credits base+variable COMBINED (one real transaction), carries both as extra fields", () => {
-  const steps = buildSettlementSteps({ startingBalance: 0, s3Mapped: S3_MAPPED_FIXTURE });
-  const sponsorStep = steps.find((s) => s.key === "sponsor");
-  assert.equal(sponsorStep.amount, 250000); // 200000 + 50000, credited as one payment
-  assert.equal(sponsorStep.base, 200000);
-  assert.equal(sponsorStep.variable, 50000);
-});
-
-test("buildSettlementSteps — salary step is a REAL charge (never 0/'no charge'), using the S3-recomputed sum", () => {
-  const steps = buildSettlementSteps({ startingBalance: 500000, s3Mapped: S3_MAPPED_FIXTURE });
-  const salaryStep = steps.find((s) => s.key === "salary");
-  assert.equal(salaryStep.amount, -179550);
-  assert.notEqual(salaryStep.amount, 0);
-});
-
-test("buildSettlementSteps — running balance is correct through the full real order", () => {
-  const steps = buildSettlementSteps({ startingBalance: 100000, s3Mapped: S3_MAPPED_FIXTURE });
-  const byKey = Object.fromEntries(steps.map((s) => [s.key, s]));
-  assert.equal(byKey.books_close.balance_after, 100000);
-  assert.equal(byKey.sponsor.balance_after, 100000 + 250000);
-  // #4023: lånerente er IKKE en cash-debitering (processLoanInterest rører
-  // aldrig teams.balance — den kapitaliseres ind i loans.amount_remaining).
-  // balance_after er derfor UÆNDRET fra sponsor-trinnet.
-  assert.equal(byKey.loan_interest.balance_after, 350000);
-  assert.equal(byKey.loan_interest.cash, false);
-  assert.equal(byKey.salary.balance_after, 350000 - 179550);
-  assert.equal(byKey.academy_drift.balance_after, 170450 - 5000);
-  assert.equal(byKey.upkeep.balance_after, 165450 - 140000);
-  assert.equal(byKey.facility_upkeep.balance_after, 25450 - 12000);
-  assert.equal(byKey.staff_salary.balance_after, 13450 - 19500);
-  const last = steps[steps.length - 1];
-  assert.equal(last.key, "start_s3");
-  assert.equal(last.balance_after, byKey.staff_salary.balance_after);
-  assert.equal(last.balance_after, -6050);
-});
-
-test("buildSettlementSteps — zero-amount optional steps are OMITTED (loan interest, academy, upkeep, facility, staff), never a synthetic '0/no-charge' row", () => {
-  const steps = buildSettlementSteps({
-    startingBalance: 100000,
-    s3Mapped: { sponsor_base: 200000, sponsor_variable: 0, loan_interest: 0, salary: -50000, academy_drift: 0, upkeep: 0, facility_upkeep: 0, staff_salary: 0 },
-  });
-  assert.deepEqual(steps.map((s) => s.key), ["books_close", "sponsor", "salary", "start_s3"]);
-  // #4011 revision: no "salary_switch" step exists any more.
-  assert.ok(!steps.some((s) => s.key === "salary_switch"));
-});
-
-test("buildSettlementSteps (#4023) — loan_interest step carries the real amount for display, but never moves `running`", () => {
-  const steps = buildSettlementSteps({ startingBalance: 500000, s3Mapped: S3_MAPPED_FIXTURE });
-  const loanStep = steps.find((s) => s.key === "loan_interest");
-  // Beløbet vises stadig (så manageren kan se hvor meget gælden vokser)...
-  assert.equal(loanStep.amount, -8000);
-  // ...men det er markeret som ikke-kontant, og påvirker ikke saldoen.
-  assert.equal(loanStep.cash, false);
-  const sponsorStep = steps.find((s) => s.key === "sponsor");
-  assert.equal(loanStep.balance_after, sponsorStep.balance_after);
-});
-
-test("buildSettlementSteps — missing s3Mapped fields default to 0 (never throws)", () => {
-  const steps = buildSettlementSteps({ startingBalance: 500, s3Mapped: null });
-  assert.equal(steps[steps.length - 1].balance_after, 500);
-});
-
-test("buildSeasonSwitchPreview — combines s2/s3/settlement/riders into one payload; settlement salary matches the rider table total (#4011 cross-check requirement)", () => {
+test("buildSeasonSwitchPreview — combines s2/s3/settlement/riders into one payload; s3 salary matches the rider table total (#4011 cross-check requirement)", () => {
   const result = buildSeasonSwitchPreview({
     transactions: [
       tx("season_start_sponsor", 250000),
@@ -211,7 +117,7 @@ test("buildSeasonSwitchPreview — combines s2/s3/settlement/riders into one pay
       { id: "r1", firstname: "A", lastname: "One", salary: 10000, current_production_value: 264600 }, // s3 -> 92610
       { id: "r2", firstname: "B", lastname: "Two", salary: 8000, current_production_value: 239400 }, // s3 -> 83790
     ],
-    startingBalance: 200000,
+    settlement: { starting_balance: 200000, ending_balance: 150000, complete: true, steps: [] },
     s3: {
       projected_sponsor_base: 180000,
       projected_sponsor_variable: 0,
@@ -240,21 +146,12 @@ test("buildSeasonSwitchPreview — combines s2/s3/settlement/riders into one pay
   assert.equal(result.s3.loan_interest, -1000);
   assert.equal(result.s3.net, 12345);
 
-  // Settlement's salary step (the real cutover charge) must equal s3.salary,
-  // which must equal the rider table's total_s3_salary_projection negated —
-  // one number, three places, zero drift.
-  const salaryStep = result.settlement.steps.find((s) => s.key === "salary");
-  assert.equal(salaryStep.amount, result.s3.salary);
-  assert.equal(-salaryStep.amount, result.riders.summary.total_s3_salary_projection);
+  assert.equal(-result.s3.salary, result.riders.summary.total_s3_salary_projection);
 
-  // Settlement math: sum of all CASH step deltas == ending_balance - starting_balance.
-  // #4023: loan_interest is deliberately excluded — it's a non-cash line
-  // (cash: false), so summing every step's `amount` blindly would double-
-  // count it against a balance it never actually touched.
-  const sumOfDeltas = result.settlement.steps
-    .filter((s) => s.cash !== false)
-    .reduce((sum, s) => sum + (s.amount || 0), 0);
-  assert.equal(sumOfDeltas, result.settlement.ending_balance - result.settlement.starting_balance);
+  // #8966: settlement regnes af seasonStartCash og sendes uændret videre.
+  assert.deepEqual(result.settlement, {
+    transition_at: null, starting_balance: 200000, ending_balance: 150000, complete: true, steps: [],
+  });
 
   assert.equal(result.riders.rows.length, 2);
   assert.equal(result.riders.summary.total_contract_salary, 18000);
@@ -264,7 +161,7 @@ test("buildSeasonSwitchPreview — combines s2/s3/settlement/riders into one pay
 // ─── #4025 · trin 1: bogført løn og summen til i dag ──────────────────────────
 
 const previewWith = (transactions, riders = [{ id: "r1", salary: 18000, current_production_value: 40000 }]) =>
-  buildSeasonSwitchPreview({ transactions, riders, startingBalance: 0, s3: {} });
+  buildSeasonSwitchPreview({ transactions, riders, s3: {} });
 
 test("#4025 s2.salary_booked is the wage the ledger holds, never the current contracts", () => {
   const { s2 } = previewWith([tx("season_start_sponsor", 100000), tx("season_end_salary", -25000)]);
@@ -302,9 +199,17 @@ test("#4025 s2.net_to_date is the sum of the booked operating lines, loans and t
 });
 
 test("#4025 settlement.transition_at er ISO-tidspunktet, null når det ikke er kendt", () => {
-  const base = { transactions: [], riders: [], startingBalance: 0, s3: {} };
+  const base = { transactions: [], riders: [], s3: {} };
   const transitionAt = computeSeasonTransitionBoundary({ upcomingSeasonStartDate: "2026-08-24" });
   assert.equal(buildSeasonSwitchPreview({ ...base, transitionAt }).settlement.transition_at, "2026-08-23T16:00:00.000Z");
   assert.equal(buildSeasonSwitchPreview({ ...base, transitionAt: null }).settlement.transition_at, null);
   assert.equal(buildSeasonSwitchPreview(base).settlement.transition_at, null);
+});
+
+test("#8966 en ukendt sponsor bliver til null, aldrig til 0", () => {
+  const { s3 } = buildSeasonSwitchPreview({
+    transactions: [], riders: [],
+    s3: { projected_sponsor_base: null, projected_sponsor_variable: null, projected_net: null },
+  });
+  assert.deepEqual([s3.sponsor_base, s3.sponsor_variable, s3.net], [null, null, null]);
 });

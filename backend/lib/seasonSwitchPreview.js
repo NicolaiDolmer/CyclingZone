@@ -11,16 +11,8 @@
 // lønformlen bor.
 //
 // REVISION 20/8 (read-only kode-revision, ejer-direktiv "perfekt korrekthed
-// før merge"): første udgave havde tre rod-fejl, alle rettet her —
-//   1. Kvitteringens løn-trin viste et opdigtet "no charge"-beløb. Den
-//      RIGTIGE season-start-payroll (economyEngine.processTeamSeasonPayroll)
-//      trækker HELE lønnen som cash ved skiftet (SEASON_END_SALARY), og
-//      cutover-drejebogen (docs/2026-08-23-cutover-drejebog.md, "Rækkefølgen
-//      i vinduet") kører løn-genberegningen (#3999) FØR den charge — så det
-//      beløb der reelt trækkes er S3-lønnen (computeFrozenSalary), aldrig de
-//      frosne S2-kontrakter. Kvitteringen skal derfor debitere s3.projected_
-//      salary, ikke 0.
-//   2. S2-sponsor-aggregeringen puttede HELE SEASON_START_SPONSOR-beløbet
+// før merge"), det der stadig gælder:
+//   1. S2-sponsor-aggregeringen puttede HELE SEASON_START_SPONSOR-beløbet
 //      (kontraktbase ELLER division-flad-base + rang/point-performance-bonus,
 //      begge dele i ÉN transaktion, jf. sponsorEngine.computeVariableSponsor)
 //      i en "sponsor_base"-bucket der blev sammenlignet med S3's `base`-felt
@@ -38,21 +30,8 @@
 //      (som slet ikke indgår i S3's forecast, jf. financeForecast.js's
 //      FINANCE_FORECAST_TYPE_COVERAGE) får deres EGEN bucket
 //      (sponsor_in_season_bonus), aldrig sammenblandet med sponsor-basen.
-//   3. Kvitteringen krediterede kun sponsor-BASEN (udelod performance-
-//      bonussen), selvom begge dele udbetales i ÉN transaktion ved
-//      sæsonstart — samme rod-årsag som (2). Rettet: kvitteringens sponsor-
-//      trin krediterer base + performance-bonus SAMLET (præcis det beløb der
-//      rent faktisk krediteres), med en detail-linje der viser splittet.
-// Se også: Staff/facilities er nu to separate linjer overalt (facility-drift
-// og staff-løn er to forskellige strømme, tallene fandtes allerede separat).
-// Akademi-trinnet udelades af kvitteringen når beløbet er 0 (konsistent med
-// kortets betingede rækker). Rækkefølgen følger nu den FAKTISKE cash-order i
-// processSeasonStart → processTeamSeasonPayroll: sponsor (pass A) → lånerente
-// → løn → akademi-drift → upkeep → facilitets-upkeep → staff-løn (pass B).
-// Negativ-balance-rente og nødlån er BEVIDST udeladt (samme "ikke
-// forecastbart"-begrundelse som FINANCE_FORECAST_TYPE_COVERAGE — kontingent
-// på om lønnen rent faktisk gør balancen negativ) — nævnt i UI'ets
-// udeladelses-fodnote i stedet.
+// Se også: Staff/facilities er to separate linjer overalt. Kvitteringens trin (balancen
+// efter skiftet) regnes i seasonStartCash.ts med motorens egne funktioner (#8966).
 //
 // Refs #4011 #3989 #3899 #3236.
 
@@ -64,7 +43,7 @@ import { computeFrozenSalary } from "./contractSeed.js";
 // modsat sæson 3-kolonnen, som er en PROGNOSE (computeFinanceForecast).
 //
 // `sponsor_season_start` er BEVIDST étt kombineret felt (se REVISION 20/8
-// punkt 2 ovenfor) — det er den fulde SEASON_START_SPONSOR(+prorata)-
+// ovenfor) — det er den fulde SEASON_START_SPONSOR(+prorata)-
 // transaktion, base og performance-bonus uadskilt. `sponsor_in_season_bonus`
 // er en HELT ANDEN indtægtsstrøm (løbsdag/resultat/mål/underskrift), som S3
 // slet ikke forecaster — den må ALDRIG stå under samme label som S3's
@@ -182,115 +161,21 @@ export function summarizeRiderSalaryRows(rows) {
   };
 }
 
-// Kvitterings-flowets ordnede trin (REVISION 20/8 — følger nu den FAKTISKE
-// cash-rækkefølge i economyEngine.processSeasonStart → processTeamSeasonPayroll,
-// ikke en opdigtet parallel rækkefølge):
-//   books close → sponsor (base+performance-bonus, ÉN transaktion, pass A) →
-//   lånerente (pass B trin 1, IKKE-KONTANT — se #4023 nedenfor) → løn
-//   (pass B trin 2, S3-genberegnet) → akademi-drift (pass B trin 4, skjult
-//   ved 0) → upkeep (pass B trin 5, skjult ved 0) → facilitets-upkeep
-//   (pass B trin 6a, skjult ved 0) → staff-løn (pass B trin 6b, skjult ved 0)
-//   → "du starter næste sæson med".
-//
-// #4023 (rettet 21/8): lånerente-trinnet vises på sin naturlige plads i
-// rækkefølgen (den kronologiske position renten faktisk beregnes i motoren),
-// men er en INFO-linje, ikke en charge — processLoanInterest kapitaliserer
-// renten ind i loans.amount_remaining/accrued_interest og debiterer aldrig
-// teams.balance (samme rodårsag som 2026-07-10-loan-interest-double-count.md
-// — hero-cashflow-nettet i sæsonrapporten havde præcis samme fejl). Trinnets
-// `balance_after` er derfor uændret fra forrige trin; kun `løn` og de
-// efterfølgende drifts-trin rører faktisk `running`.
-//
-// Negativ-balance-rente (pass B trin 3) og eventuelt nødlån er UDELADT: begge
-// er kontingente på om lønnen rent faktisk gør balancen negativ — samme
-// "ikke forecastbart"-logik som FINANCE_FORECAST_TYPE_COVERAGE bruger for
-// præcis disse strømme. Nævnes i stedet i UI'ets udeladelses-fodnote.
-//
-// `s3Mapped` er de FELT-NAVNE denne fil selv bruger (sponsor_base,
-// sponsor_variable, loan_interest, salary, academy_drift, upkeep,
-// facility_upkeep, staff_salary) — ÉT sæt navne, ingen dobbelt-mapning
-// mellem denne funktion og buildSeasonSwitchPreview.
-export function buildSettlementSteps({ startingBalance, s3Mapped }) {
-  const steps = [];
-  let running = Number(startingBalance) || 0;
-  steps.push({ key: "books_close", amount: null, balance_after: running });
-
-  const applyStep = (key, amount, extra) => {
-    const amt = Number(amount) || 0;
-    running += amt;
-    steps.push({ key, amount: amt, balance_after: running, ...extra });
-  };
-
-  // 1. Sponsor — pass A, ÉN transaktion (SEASON_START_SPONSOR). Base og
-  //    performance-bonus krediteres SAMLET i virkeligheden; trinnet bærer
-  //    begge komponenter som ekstra felter så UI'et kan vise splittet uden at
-  //    opfinde en charge der ikke findes.
-  const sponsorBase = Number(s3Mapped?.sponsor_base) || 0;
-  const sponsorVariable = Number(s3Mapped?.sponsor_variable) || 0;
-  applyStep("sponsor", sponsorBase + sponsorVariable, { base: sponsorBase, variable: sponsorVariable });
-
-  // 2. Lånerente — pass B trin 1. #4023: IKKE en cash-debitering — processLoan-
-  //    Interest (loanEngine.js) kapitaliserer renten ind i loans.amount_
-  //    remaining/accrued_interest og rører ALDRIG teams.balance (samme
-  //    rodårsag som .claude/learnings/2026-07-10-loan-interest-double-
-  //    count.md). Linjen vises stadig (beløbet lægges oveni gælden, og
-  //    manageren skal kunne se det), men `running` ændres IKKE af den —
-  //    balance_after er derfor identisk med forrige trins balance_after.
-  //    `cash: false` lader UI'et skelne den fra de øvrige, rigtige charges.
-  //    Kun vist når holdet faktisk har et beløb (ingen aktive lån ⇒ 0 ⇒ ingen
-  //    linje, ligesom kortets betingede rækker).
-  const loanInterest = Number(s3Mapped?.loan_interest) || 0;
-  if (loanInterest !== 0) {
-    steps.push({ key: "loan_interest", amount: loanInterest, balance_after: running, cash: false });
-  }
-
-  // 3. Løn — pass B trin 2. #3999/#3989 (cutover-drejebogen, "Rækkefølgen i
-  //    vinduet"): løn-genberegningen kører FØR denne charge søndag, så det
-  //    reelt trukne beløb ER S3-formlen — aldrig 0, aldrig de frosne
-  //    S2-kontrakter.
-  applyStep("salary", s3Mapped?.salary);
-
-  // 4. Akademi-drift — pass B trin 4. Skjult ved 0 (intet akademi).
-  const academyDrift = Number(s3Mapped?.academy_drift) || 0;
-  if (academyDrift !== 0) applyStep("academy_drift", academyDrift);
-
-  // 5. Upkeep — pass B trin 5. (Sæson-1-udskydelsen, UPKEEP_BEFORE_FIRST_
-  //    RACE_ENABLED, gælder kun sæson 1 og er derfor irrelevant for enhver
-  //    S2→S3-lignende overgang — men skjules alligevel ved 0 for robusthed.)
-  //    #4385: kun den del der trækkes VED skiftet. Med upkeep_per_race_day on
-  //    er den 0 (upkeep trækkes pr. seniorløbsdag i løbet af sæsonen), og
-  //    trinnet skjules. Mangler feltet (ældre kald), bruges hele upkeep som før.
-  const upkeepAtStart = s3Mapped?.upkeep_at_season_start ?? s3Mapped?.upkeep;
-  const upkeep = Number(upkeepAtStart) || 0;
-  if (upkeep !== 0) applyStep("upkeep", upkeep);
-
-  // 6a. Facilitets-upkeep — pass B trin 6 (chargeFacilityCosts). Egen linje
-  //     (REVISION 20/8 punkt 4) — ikke længere slået sammen med staff-løn.
-  const facilityUpkeep = Number(s3Mapped?.facility_upkeep) || 0;
-  if (facilityUpkeep !== 0) applyStep("facility_upkeep", facilityUpkeep);
-
-  // 6b. Staff-løn — pass B trin 7 (chargeFacilityCosts). Egen linje.
-  const staffSalary = Number(s3Mapped?.staff_salary) || 0;
-  if (staffSalary !== 0) applyStep("staff_salary", staffSalary);
-
-  steps.push({ key: "start_s3", amount: null, balance_after: running });
-
-  return steps;
-}
-
-export function buildSeasonSwitchPreview({ transactions, riders, startingBalance, s3, transitionAt = null }) {
+/**
+ * @param {object} args
+ * @param {ReturnType<typeof import("./seasonSwitchState.ts").buildSeasonSwitchSettlement>} args.settlement
+ *   Balancen efter skiftet, regnet med motorens egne funktioner (#8966).
+ */
+export function buildSeasonSwitchPreview({ transactions, riders, settlement, s3, transitionAt = null }) {
   const { sources: s2Sources, salaryBooked, total: netToDate } = summarizeSeasonToDate(transactions);
   const riderRows = buildRiderSalaryRows(riders);
   const riderSummary = summarizeRiderSalaryRows(riderRows);
 
-  // Ét sæt S3-feltnavne, genbrugt af BÅDE det eksponerede `s3`-output og
-  // kvitteringen — undgår at de to kan drifte fra hinanden (REVISION 20/8).
-  // #4011-krav: løn-trinnets/-kolonnens beløb SKAL matche rytter-tabellens
-  // total 1:1 — begge er derfor literally s3.projected_salary, ingen
-  // uafhængig genberegning.
+  // #8966: null betyder "kan ikke beregnes" og må aldrig blive til 0.
+  const orZero = (value) => (value === undefined ? 0 : value);
   const s3Mapped = {
-    sponsor_base: s3?.projected_sponsor_base ?? 0,
-    sponsor_variable: s3?.projected_sponsor_variable ?? 0,
+    sponsor_base: orZero(s3?.projected_sponsor_base),
+    sponsor_variable: orZero(s3?.projected_sponsor_variable),
     prize_low: s3?.prize_low ?? 0,
     prize_high: s3?.prize_high ?? 0,
     salary: s3?.projected_salary ?? 0,
@@ -302,10 +187,8 @@ export function buildSeasonSwitchPreview({ transactions, riders, startingBalance
     facility_upkeep: s3?.projected_facility_upkeep ?? 0,
     staff_salary: s3?.projected_staff_salary ?? 0,
     academy_drift: s3?.projected_academy_drift ?? 0,
-    net: s3?.projected_net ?? 0,
+    net: orZero(s3?.projected_net),
   };
-
-  const settlement = buildSettlementSteps({ startingBalance, s3Mapped });
 
   return {
     s2: {
@@ -325,9 +208,7 @@ export function buildSeasonSwitchPreview({ transactions, riders, startingBalance
     settlement: {
       // Hvornår skiftet er planlagt (ISO). null = tidspunktet er ikke kendt.
       transition_at: transitionAt ? transitionAt.toISOString() : null,
-      starting_balance: Number(startingBalance) || 0,
-      ending_balance: settlement[settlement.length - 1]?.balance_after ?? (Number(startingBalance) || 0),
-      steps: settlement,
+      ...settlement,
     },
     riders: {
       rows: riderRows,

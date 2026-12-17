@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Finance",
+      "area": "economy",
+      "en": {
+        "title": "The forecast uses a sponsor deal you can actually get",
+        "body": "Seasons without a sponsor contract now count with the safe deal you get when you don't choose, also seasons further ahead. If that deal can't be looked up, the forecast shows a dash instead of a wrong number."
+      },
+      "da": {
+        "title": "Prognosen bruger en sponsoraftale, du faktisk kan få",
+        "body": "Sæsoner uden sponsorkontrakt regnes nu med den sikre aftale, du får, når du ikke vælger, også længere ude i fremtiden. Kan den aftale ikke hentes, viser prognosen en streg i stedet for et forkert tal."
+      },
+      "refs": [
+        8966
+      ]
+    }
+  ]
+}

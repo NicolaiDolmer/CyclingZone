@@ -1331,6 +1331,7 @@ export function apiResponse(pathname, search = "") {
         transition_at: "2026-12-26T16:00:00.000Z",
         starting_balance: startingBalance,
         ending_balance: running,
+        complete: true,
         steps,
       },
       riders: {

@@ -964,15 +964,44 @@ test("#7928: et pending valg vinder over default-aftalen", () => {
   assert.equal(forecast.inputs.sponsor_base, 400_000);
 });
 
-test("#7928: default-aftalen gaelder ikke ud over sin egen laengde", () => {
+test("#8966: den sikre aftale gaelder i alle saesoner, hvor intet andet er valgt", () => {
   const multi = computeMultiSeasonForecast({
     team: { id: "t1", division: 2, balance: 500_000 },
     currentSeasonNumber: 6,
-    seasonsAhead: 2,
+    seasonsAhead: 5,
+    activeContract: { start_season: 5, expires_after_season: 7, guaranteed_base: 400_000 },
     defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
   });
-  assert.equal(multi.forecasts[0].inputs.sponsor_source, "default");
-  assert.equal(multi.forecasts[1].inputs.sponsor_source, null);
+  assert.deepEqual(
+    multi.forecasts.map((f) => [f.inputs.sponsor_source, f.projected_sponsor]),
+    [["active", 400_000], ...Array(4).fill(["default", 515_200])],
+  );
+});
+
+test("#8966: fejler opslaget, kan saesonen ikke beregnes, og det gamle tal staar ingen steder", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+    seasonsAhead: 3,
+    activeContract: { start_season: 5, expires_after_season: 7, guaranteed_base: 400_000 },
+    defaultContractUnavailable: true,
+  });
+  const [covered, ...unknown] = multi.forecasts;
+  assert.equal(covered.inputs.sponsor_unavailable, false);
+  assert.equal(covered.projected_sponsor, 400_000);
+  for (const season of unknown) {
+    assert.equal(season.inputs.sponsor_unavailable, true);
+    for (const key of ["projected_sponsor", "projected_sponsor_base", "projected_sponsor_variable",
+      "projected_division_adjustment", "projected_net", "confidence_low", "confidence_high", "risk_tier", "ending_balance"]) {
+      assert.equal(season[key], null, key);
+    }
+    for (const key of ["sponsor_base", "sponsor_variable", "sponsor_mode", "sponsor_gross", "sponsor_breakdown"]) {
+      assert.equal(season.inputs[key], null, key);
+    }
+    assert.deepEqual(season.warnings, []);
+  }
+  assert.deepEqual(
+    [multi.summary.total_net, multi.summary.ending_balance, multi.summary.worst_risk_tier], [null, null, null]);
 });
 
 // #7928 Q13 (ejer 4/12): etapepuljen ved alle etaper vises som informativ linje.

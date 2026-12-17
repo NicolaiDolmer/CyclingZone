@@ -137,6 +137,31 @@ export function computeMaxLoanPrincipal({ currentDebt, debtCeiling, originationF
   return { principal, fee, totalDebt: principal + fee, headroom };
 }
 
+/**
+ * Nødlånet ved sæsonskiftet, når lønnen mangler `amountNeeded` (#8966). Spejler
+ * databasens create_emergency_loan_atomic i hele tal: den runder ned og kan derfor
+ * give 1 mindre end computeMaxLoanPrincipal. Kun til visning; selve lånet udstedes
+ * af databasen. Null = ingen plads under loftet.
+ *
+ * @param {{ configs: Array<{ loan_type: string, debt_ceiling?: number|null, origination_fee_pct?: number|null }>, currentDebt: number, amountNeeded: number }} args
+ * @returns {{ principal: number, fee: number } | null}
+ */
+export function previewEmergencyLoan({ configs, currentDebt, amountNeeded }) {
+  const config = configs.find((c) => c.loan_type === "emergency");
+  if (!config) throw new Error("loan_config has no emergency row");
+  const headroom = Math.max(0, (emergencyDebtCeiling(configs, config) ?? 0) - currentDebt);
+  const scale = 1_000_000;
+  const feeUnits = Math.round(Number(config.origination_fee_pct ?? 0) * scale);
+  const principal = Math.min(amountNeeded, Math.floor((headroom * scale) / (scale + feeUnits)));
+  return principal > 0 ? { principal, fee: Math.round((principal * feeUnits) / scale) } : null;
+}
+
+function emergencyDebtCeiling(configs, config) {
+  return configs.find((c) => c.loan_type === "short")?.debt_ceiling
+    ?? configs.find((c) => c.loan_type === "long")?.debt_ceiling
+    ?? config.debt_ceiling;
+}
+
 // #3134 · ung-konto-lånespærre: bygger den strukturerede Error (samme
 // { code, params }-kontrakt som debtCapReached/repayInsufficient) fra et
 // evaluateLoanGate-afvisnings-resultat. Tre koder — én pr. hvilke betingelser
@@ -333,10 +358,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
   // er emergency-rækken aligned, men short/long er primær SSOT for loftet).
   // Clamp-not-throw: nødlån udstedes automatisk af cron til løndækning — et kast
   // ville crashe payroll. Udsted hvad der passer, eller null (0 headroom).
-  const effectiveCeiling =
-    configs.find(c => c.loan_type === "short")?.debt_ceiling ??
-    configs.find(c => c.loan_type === "long")?.debt_ceiling ??
-    config.debt_ceiling;
+  const effectiveCeiling = emergencyDebtCeiling(configs, config);
 
   // Prøv atomisk RPC først (serialiserer concurrent calls via pg_advisory_xact_lock).
   // RPC returnerer clamped loans-row, eller NULL hvis ingen headroom.
