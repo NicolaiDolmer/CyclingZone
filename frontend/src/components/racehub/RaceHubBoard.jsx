@@ -14,7 +14,7 @@ import ContextBand from "./ContextBand.jsx";
 import RaceColumn from "./RaceColumn.jsx";
 import AvailableRidersPool from "./AvailableRidersPool.jsx";
 import DivisionStartLists from "./DivisionStartLists.jsx";
-import { draftBindingMap, mergeBindingMaps, findSelectionOverlaps, groupColumnsByGameDay, shouldShowClearAllDialog, raceDayOverlaps, raceDayClashes, toDisplayRaceDay, isTrainNowLockedInColumn, trainNowLockSummary } from "../../lib/raceHubLogic.js";
+import { draftBindingMap, mergeBindingMaps, findSelectionOverlaps, groupColumnsByGameDay, shouldShowClearAllDialog, raceDayOverlaps, raceDayClashes, toDisplayRaceDay, isTrainNowLockedInColumn, trainNowLockSummary, dayClearImpact } from "../../lib/raceHubLogic.js";
 import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { decodeDrag, dropAction } from "../../lib/raceHubDnd.js";
 import { resolveBoardRoles } from "../../lib/raceSelectionLogic.js";
@@ -250,21 +250,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   // #6383: Train now-låsen på tværs af dagens løb (tidligste tryk + antal låste ryttere).
   const trainNowSummary = trainNowLockSummary(columns.filter((c) => !c.withdrawn).map((c) => c.trainNowLock));
 
-  // #3428: "hvor mange løb/ryttere rammer 'Ryd dag'?" var uklart ved overlappende
-  // løb. Talt fra de ikke-afmeldte kolonner der faktisk har en udtagelse lige nu
-  // (kladde hvis der er én, ellers server) — samme sæt "Ryd dag" rammer.
-  const dayClearImpact = (() => {
-    const raceIds = new Set();
-    const riderIds = new Set();
-    for (const c of columns) {
-      if (c.withdrawn) continue;
-      const ids = drafts[c.id]?.rider_ids || c.selection?.rider_ids || [];
-      if (!ids.length) continue;
-      raceIds.add(c.id);
-      for (const id of ids) riderIds.add(id);
-    }
-    return { races: raceIds.size, riders: riderIds.size };
-  })();
+  const clearDayImpact = dayClearImpact(columns, drafts); // #3428/#9499
 
   // Fælles mutations-wrapper: tjek res.ok, surfacér fejlkode (+ evt. params til ICU-
   // beskeden, fx min/max ved selection_wrong_size), re-hent (rollback) bagefter.
@@ -557,7 +543,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   // "Ryd dag" (scope=day) er uændret — det er ikke kilden til den observerede hændelse.
   function clearSquad(scope) {
     if (scope !== "all") {
-      if (!window.confirm(t("racehub.clearDayWarn", dayClearImpact))) return;
+      if (!window.confirm(t("racehub.clearDayWarn", clearDayImpact))) return;
       mutate((headers) =>
         apiFetch(`${API}/api/races/distribution/clear?day=${day}&scope=day`, { method: "POST", headers }))
         .then(() => setDrafts({}));
@@ -762,7 +748,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
             </div>
           ))}
           <AvailableRidersPool roster={roster} columns={effectiveColumns} bindingMap={liveBindingMap}
-            seasonLoadByRider={data.seasonLoadByRider || {}} dayClearImpact={dayClearImpact}
+            seasonLoadByRider={data.seasonLoadByRider || {}} dayClearImpact={clearDayImpact}
             onAddRiderToRace={addRider} onRegenerate={regenerate} onClearSquad={clearSquad} busy={busy}
             onDropRider={(raw) => handleDrop("pool", null, raw)} />
         </>
