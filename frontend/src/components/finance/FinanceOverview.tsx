@@ -247,7 +247,21 @@ export function FinanceBalanceCard({
       )}
       {lockedSales.total > 0 && (
         <FoldRow
-          label={t("finance:balance.lockedSalesLine")}
+          label={(() => {
+            // Den naermeste udbetaling staar i selve raekken (stod fremme paa Overblik foer).
+            const days = lockedSales.sales.map((sale) => sale.daysLeft).filter((d): d is number => d != null && Number.isFinite(d) && d >= 0);
+            const soonest = endsInKey(days.length > 0 ? Math.min(...days) : null);
+            return (
+              <>
+                {t("finance:balance.lockedSalesLine")}
+                {soonest && (
+                  <span className="ms-2 text-[13px] text-cz-2">
+                    {t(`finance:${soonest.key}`, soonest.count == null ? undefined : { count: soonest.count })}
+                  </span>
+                )}
+              </>
+            );
+          })()}
           value={`+${formatNumber(lockedSales.total)}`}
           onOpen={() => onTrack?.("locked_sales")}
         >
