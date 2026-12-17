@@ -293,7 +293,8 @@ export default function RiderRankingsPage() {
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const filtered = divisionFiltered
+  // #9493: placeringen regnes før søgningen, så en søgt rytter beholder sin plads.
+  const ranked = divisionFiltered
     .filter(r => {
       if (ownerFilter === "manager") return r.team && !r.team.is_ai;
       if (ownerFilter === "ai")      return !!r.team?.is_ai;
@@ -301,10 +302,6 @@ export default function RiderRankingsPage() {
       return true;
     })
     .filter(r => teamFilter === "all" || String(r.team?.id) === teamFilter)
-    .filter(r => {
-      if (!search) return true;
-      return riderNameMatches(`${r.firstname} ${r.lastname}`, search); // #5941
-    })
     .sort((a, b) => {
       // Nation sorteres på den viste IOC-kode (#802) — øvrige kolonner er numeriske.
       const diff = sortKey === "nationality_code"
@@ -312,6 +309,10 @@ export default function RiderRankingsPage() {
         : (b[sortKey] || 0) - (a[sortKey] || 0);
       return sortAsc ? -diff : diff;
     });
+  const rankIndexByRider = new Map(ranked.map((r, index) => [r.id, index]));
+  const filtered = search
+    ? ranked.filter(r => riderNameMatches(`${r.firstname} ${r.lastname}`, search)) // #5941
+    : ranked;
 
   // Synlige valgfri kolonner i fast rækkefølge.
   const visibleOptionalCols = OPTIONAL_COLS.filter(c => colVisible[c.key]);
@@ -372,7 +373,10 @@ export default function RiderRankingsPage() {
           <span>{t("rankings.thRider")}</span>
         </span>
       ),
-      render: (rider, i) => (
+      // #9493: placeringen på hele listen, også når der søges.
+      render: (rider) => {
+        const i = rankIndexByRider.get(rider.id) ?? -1;
+        return (
         <>
           <span className={`${RANK_SLOT} font-data text-xs font-bold tabular-nums ${i === 0 ? "text-cz-1" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
             {i + 1}
@@ -381,13 +385,16 @@ export default function RiderRankingsPage() {
           <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
             className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
         </>
-      ),
+        );
+      },
     }
     : {
       key: RIDER_COLUMN_KEY,
       header: t("rankings.thRider"),
       sticky: true,
-      render: (rider, i) => (
+      render: (rider) => {
+        const i = rankIndexByRider.get(rider.id) ?? -1;
+        return (
         <>
           <span className={`font-data text-xs font-bold ${i === 0 ? "text-cz-accent-t" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
             {i + 1}
@@ -395,7 +402,8 @@ export default function RiderRankingsPage() {
           <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
             className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
         </>
-      ),
+        );
+      },
     };
 
   const columns = [

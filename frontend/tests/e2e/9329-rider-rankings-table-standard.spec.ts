@@ -170,6 +170,17 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
+  test("kontakten tændt: søgning beholder rytterens rigtige placering (#9493)", async ({ page }) => {
+    test.skip(isPhone(page), "telefonen er den gamle tabel, som #9493 selv tester");
+    const table = await openRankings(page, { engine: true });
+    // De opdigtede ryttere 7, 27 og 47 hedder alle Gianni Novak.
+    await page.getByRole("searchbox").fill("Gianni Novak");
+    const rows = table.locator("tbody tr");
+    await expect(rows).toHaveCount(3);
+    const ranks = await rows.evaluateAll((trs) => trs.map((tr) => tr.querySelector("td")?.textContent?.trim().match(/^\d+/)?.[0]));
+    expect(ranks).toEqual(["7", "27", "47"]);
+  });
+
   test("kontakten tændt: «Kolonner N/M» åbner arket med grupper, og valget gemmes på kontoen", async ({ page }) => {
     test.skip(isPhone(page), "telefonen bruger sit eget ark");
     const prefsLog: UiPrefsLog = { gets: 0, puts: [] };
