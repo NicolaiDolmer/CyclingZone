@@ -3,6 +3,7 @@ import { getAuthedUser } from "./getAuthedUser.js";
 import { isSquadDrafted, isTeamNewlyCreated } from "./teamDrafted.js";
 import { getSessionId } from "./sessionId.js";
 import { capturePosthogEvent, isPosthogCapturing } from "./posthogCapture.ts";
+import { registerViewerCache } from "./viewerCacheRegistry.ts";
 
 // Player-events baseline (#137). Fire-and-forget instrumentation der respekterer
 // analytics-consent (samme gate som Clarity). Skriver til public.player_events
@@ -23,14 +24,23 @@ const CONSENT_KEY = "cz_consent_v1";
 let cachedUserId = null;
 let cachedTeamId = null;
 let authListenerInstalled = false;
+// #6494: et identitets-opslag startet foer et kontoskift maa ikke gemme den forrige kontos id.
+let identityGeneration = 0;
+
+/** Glem den huskede bruger/hold (kontoskift via registret, samt auth-lytteren nedenfor). */
+export function resetLogEventIdentity() {
+  cachedUserId = null;
+  cachedTeamId = null;
+  identityGeneration += 1;
+}
+registerViewerCache(resetLogEventIdentity);
 
 function installAuthListener() {
   if (authListenerInstalled) return;
   authListenerInstalled = true;
   supabase.auth.onAuthStateChange((event) => {
     if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") {
-      cachedUserId = null;
-      cachedTeamId = null;
+      resetLogEventIdentity();
     }
   });
 }
@@ -46,19 +56,24 @@ function hasAnalyticsConsent() {
   }
 }
 
-async function ensureIdentity() {
+export async function ensureIdentity() {
   installAuthListener();
   if (cachedUserId) return { userId: cachedUserId, teamId: cachedTeamId };
+  const started = identityGeneration;
   const user = await getAuthedUser();
   if (!user) return null;
-  cachedUserId = user.id;
   const { data: team } = await supabase
     .from("teams")
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle();
-  cachedTeamId = team?.id ?? null;
-  return { userId: cachedUserId, teamId: cachedTeamId };
+  const identity = { userId: user.id, teamId: team?.id ?? null };
+  // Et kontoskift undervejs: svaret gaelder den forrige konto og huskes ikke.
+  if (started === identityGeneration) {
+    cachedUserId = identity.userId;
+    cachedTeamId = identity.teamId;
+  }
+  return identity;
 }
 
 export const KNOWN_EVENTS = Object.freeze([

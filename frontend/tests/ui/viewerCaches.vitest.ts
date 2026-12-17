@@ -1,0 +1,96 @@
+// #6494 trin 1 · Kontoskift: hver konto-bundne modul-cache er meldt ind i registret og tømmes,
+// når kontoen skifter (registret kaldes af auth-lytteren i viewerCacheReset.ts). Én prøve pr.
+// cache: fyld den, skift konto, og se at næste opslag henter forfra for den nye konto.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderHook, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw/http";
+import { API, DB, server } from "./support/server.ts";
+import { viewerCaches } from "../../src/lib/viewerCacheRegistry.ts";
+import { sharedRequestCache } from "../../src/lib/sharedRequestCache.js";
+import useMentionableManagers from "../../src/hooks/useMentionableManagers.js";
+import { ensureIdentity } from "../../src/lib/logEvent.js";
+import { loadFatigueNow, loadRiderCard } from "../../src/components/ui/RiderHoverCard.tsx";
+
+vi.mock("../../src/lib/supabase.ts", async (original) =>
+  (await import("./support/session.ts")).signedIn(await original()));
+
+let currentUser = "user-a";
+vi.mock("../../src/lib/getAuthedUser.js", () => ({
+  getAuthedUser: async () => ({ id: currentUser }),
+}));
+
+/** Det auth-lytteren gør ved et reelt kontoskift. */
+function switchAccount(next: string) {
+  currentUser = next;
+  viewerCaches.clearAll();
+}
+
+afterEach(() => { currentUser = "user-a"; viewerCaches.clearAll(); });
+
+describe("kontoskift tømmer modul-caches", () => {
+  it("sharedRequestCache: den forrige kontos TTL-kopi bruges ikke af den næste", async () => {
+    const first = await sharedRequestCache.get("GET /api/scouting/me", async () => ({ owner: "user-a" }));
+    expect(first).toEqual({ owner: "user-a" });
+    const cached = await sharedRequestCache.get("GET /api/scouting/me", async () => ({ owner: "never" }));
+    expect(cached).toEqual({ owner: "user-a" });
+    switchAccount("user-b");
+    const next = await sharedRequestCache.get("GET /api/scouting/me", async () => ({ owner: "user-b" }));
+    expect(next).toEqual({ owner: "user-b" });
+  });
+
+  it("@-nævnbare managere: hentes forfra efter skiftet", async () => {
+    let calls = 0;
+    server.use(http.get(`${API}/api/forum/mentionable-managers`, () => {
+      calls += 1;
+      return HttpResponse.json({ managers: [{ name: `m${calls}` }] });
+    }));
+    const one = renderHook(() => useMentionableManagers());
+    await waitFor(() => expect(one.result.current).toEqual([{ name: "m1" }]));
+    one.unmount();
+    const cached = renderHook(() => useMentionableManagers());
+    expect(cached.result.current).toEqual([{ name: "m1" }]);
+    cached.unmount();
+    expect(calls).toBe(1);
+    switchAccount("user-b");
+    const fresh = renderHook(() => useMentionableManagers());
+    await waitFor(() => expect(fresh.result.current).toEqual([{ name: "m2" }]));
+    expect(calls).toBe(2);
+  });
+
+  it("logEvent: events efter skiftet får den nye kontos id og hold", async () => {
+    server.use(http.get(`${DB}/rest/v1/teams`, ({ request }) => {
+      const userId = new URL(request.url).searchParams.get("user_id")?.replace("eq.", "");
+      return HttpResponse.json({ id: `team-of-${userId}` });
+    }));
+    expect(await ensureIdentity()).toEqual({ userId: "user-a", teamId: "team-of-user-a" });
+    switchAccount("user-b");
+    expect(await ensureIdentity()).toEqual({ userId: "user-b", teamId: "team-of-user-b" });
+  });
+
+  it("logEvent: et opslag der lander efter skiftet huskes ikke", async () => {
+    server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ id: "team-a" })));
+    const pending = ensureIdentity();
+    switchAccount("user-b");
+    await pending;
+    server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ id: "team-b" })));
+    expect(await ensureIdentity()).toEqual({ userId: "user-b", teamId: "team-b" });
+  });
+
+  it("rytterkortet og egne rytteres træthed: glemmes ved skiftet", () => {
+    // Kortets opslag må gerne fejle her; prøven ser kun på, om cachen genbruger løftet.
+    server.use(
+      http.all(`${DB}/*`, () => HttpResponse.json([])),
+      http.all(`${API}/*`, () => HttpResponse.json({})),
+    );
+    const card = loadRiderCard("rider-1", "team-a");
+    card.catch(() => {});
+    expect(loadRiderCard("rider-1", "team-a")).toBe(card);
+    const fatigue = loadFatigueNow("rider-1");
+    expect(loadFatigueNow("rider-1")).toBe(fatigue);
+    switchAccount("user-b");
+    const nextCard = loadRiderCard("rider-1", "team-a");
+    nextCard.catch(() => {});
+    expect(nextCard).not.toBe(card);
+    expect(loadFatigueNow("rider-1")).not.toBe(fatigue);
+  });
+});

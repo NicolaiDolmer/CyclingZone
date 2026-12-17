@@ -46,6 +46,7 @@ import { reportActionFailure } from "../../lib/actionTelemetry.js";
 import { deriveRaceStatus } from "../../lib/raceHubLogic.js";
 import { authHeaders, supabase } from "../../lib/supabase.ts";
 import { apiFetch } from "../../lib/apiFetch.ts";
+import { registerViewerCache } from "../../lib/viewerCacheRegistry.ts";
 import {
   RECENT_WINDOW_DAYS, buildRiderHoverCardModel, canHover, placeHoverCard, summarizeRecentResults,
 } from "../../lib/riderHoverCardModel.ts";
@@ -123,7 +124,7 @@ const API = import.meta.env.VITE_API_URL;
  */
 const fatigueNowCache = new Map<string, { at: number; promise: Promise<FatigueNowResult> }>();
 
-function loadFatigueNow(riderId: string): Promise<FatigueNowResult> {
+export function loadFatigueNow(riderId: string): Promise<FatigueNowResult> {
   const hit = fatigueNowCache.get(riderId);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.promise;
   const promise = fetchRiderCardFatigueNow({
@@ -246,6 +247,14 @@ export function loadRiderCard(riderId: string, viewerTeamId: string | null): Pro
   cardCache.set(key, { at: Date.now(), promise });
   return promise;
 }
+
+/** #6494: kortets svar og egne rytteres træthed gælder den indloggede konto; begge glemmes ved
+ * et reelt kontoskift (registret i viewerCacheRegistry.ts). */
+export function clearRiderCardCaches() {
+  cardCache.clear();
+  fatigueNowCache.clear();
+}
+registerViewerCache(clearRiderCardCaches);
 
 export function forgetRiderCard(riderId: string) {
   for (const key of cardCache.keys()) if (key.startsWith(`${riderId}|`)) cardCache.delete(key);

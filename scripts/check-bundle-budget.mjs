@@ -132,6 +132,18 @@ for (const { file, kb } of lazyOver) {
       `   Del stykket op, ELLER tilføj en begrundet undtagelse i \`lazy_chunk_overrides\` i frontend/bundle-budget.json.`
   );
 }
+// #6494: udviklingsværktøjer må aldrig komme med i prod-bundlen. Query-devtools hentes kun bag
+// import.meta.env.DEV (frontend/src/data/DataProvider.tsx); finder vi deres kendetegn i et
+// byggeresultat, er den vagt brudt (fx en statisk import).
+const DEV_ONLY_MARKERS = ["ReactQueryDevtools", "@tanstack/query-devtools", "tsqd-"];
+for (const file of files) {
+  const source = readFileSync(join(assetsDir, file), "utf8");
+  const marker = DEV_ONLY_MARKERS.find((m) => source.includes(m));
+  if (marker) {
+    failed = true;
+    console.error(`\n❌ ${file} indeholder udviklingsværktøj ("${marker}"). Devtools må kun indlæses bag import.meta.env.DEV.`);
+  }
+}
 if (failed) process.exit(1);
 
 console.log("\n✅ Inden for budget.");
