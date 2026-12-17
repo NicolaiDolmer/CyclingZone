@@ -103,7 +103,7 @@ test("an unknown sponsor gives dashes, never a number or a risk (#8966)", async 
   await page.goto("/finance");
   const card = page.locator("div.bg-cz-card", { has: page.getByRole("heading", { name: "Næste sæson · prognose" }) }).last();
   await expect(card).toBeVisible();
-  await expect(card.locator(".text-2xl")).toHaveText("—");
+  await expect(card.locator(".text-2xl")).toHaveText("–");
   await expect(card.locator(".rounded-full.border").filter({ hasText: /Sund|Stram|Risiko/ })).toHaveCount(0);
   await expect(card.getByText(/Fallback/)).toHaveCount(0);
 });

@@ -6,6 +6,7 @@ import { isBoardTestModeActive } from "./boardTestMode.js";
 import { computeFrozenSalary } from "./contractSeed.js";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
+import { isParkedTeam } from "./managerParking.js";
 import { loadTeamRetiringRiderIds } from "./riderProgressionEngine.js";
 import { leavesBeforeWages, simulateSeasonStartCash, type SeasonStartCashInput } from "./seasonStartCash.ts";
 import { captureException } from "./sentry.js";
@@ -208,10 +209,13 @@ export function buildSeasonSwitchSettlement(state: SeasonSwitchState) {
   } else if (pendingAppliesToSeason(state.pendingContract, nextSeason)) {
     [contract, contractSource] = [state.pendingContract, "pending"];
   }
-  if (!contract) return unknown;
+  // Et parkeret hold får ingen sponsor (seasonStartCash), så en manglende aftale gør
+  // ikke balancen ukendt for det. Kun signeringsbonussen bruger kontrakten, og den
+  // kræver en ventende kontrakt, som så er kendt.
+  if (!contract && !isParkedTeam(team)) return unknown;
 
   const { expiringRiders, ...settlement } = simulateSeasonStartCash({
-    ...state, contract, contractSource, endingSeasonNumber: currentSeasonNumber, lastSeasonStanding: state.standing,
+    ...state, contract: contract as Contract, contractSource, endingSeasonNumber: currentSeasonNumber, lastSeasonStanding: state.standing,
   });
   return {
     ...settlement,

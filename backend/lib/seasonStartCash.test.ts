@@ -78,6 +78,26 @@ test("kan den sikre aftale ikke hentes, er balancen ukendt og ikke et andet tal"
   assert.equal(settlement.complete, false);
 });
 
+test("et parkeret hold har en kendt balance, også når opslaget af den sikre aftale fejler", async () => {
+  // Parkeret: ingen sponsor, så aftalen er ligegyldig for balancen (seasonStartCash).
+  const memory = createSeasonStartMemoryDb(buildSeasonStartTables(FLAG_SETS.live));
+  let teamReads = 0;
+  const failing = {
+    ...memory,
+    from(table: string) {
+      if (table === "teams" && (teamReads += 1) > 1) throw new Error("lookup down");
+      return memory.from(table);
+    },
+  };
+  const state = await loadSeasonSwitchState({ supabase: failing, teamId: "team-parked" });
+  assert.equal(state!.defaultContract.contract, null);
+  const settlement = buildSeasonSwitchSettlement(state!);
+  const working = await settlementFor("parked");
+  assert.notEqual(settlement.ending_balance, null);
+  assert.equal(settlement.ending_balance, working.ending_balance);
+  assert.equal(settlement.complete, working.complete);
+});
+
 test("et hold, der står til tvangssalg, får ikke en færdig balance", async () => {
   const settlement = await settlementFor("loans", FLAG_SETS.live, (db) => {
     db.teams.find((team) => team.name === "loans")!.debt_breach_streak = 1;

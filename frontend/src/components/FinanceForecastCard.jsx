@@ -38,24 +38,24 @@ function netAccentClass(value) {
 }
 
 function formatSigned(value) {
-  if (value == null) return "—";
+  if (value == null) return "–";
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
   return `${sign}${formatNumber(Math.abs(value))} CZ$`;
 }
 
 function formatBalance(value) {
-  return value == null ? "—" : `${formatNumber(value)} CZ$`;
+  return value == null ? "–" : `${formatNumber(value)} CZ$`;
 }
 
 // #3899 (låst design punkt 2): kompakt "low–high"-formattering til intervaller
-// (præmie-linjen). En-dash (–), ikke em-dash — samme konvention som den
+// (præmie-linjen). En-dash (–), ikke em-dash – samme konvention som den
 // eksisterende horizon.rangeSuffix-nøgle ("({from}–{to})").
 function formatRange(low, high) {
-  if (low == null || high == null) return "—";
+  if (low == null || high == null) return "–";
   return `${formatNumber(low)}–${formatNumber(high)} CZ$`;
 }
 
-// #4011: sæt uden om label — "signed contracts" på løn-rækken forklarer
+// #4011: sæt uden om label – "signed contracts" på løn-rækken forklarer
 // hvorfor kolonnens tal ikke drifter selvom lønformlen skifter ved cutover.
 function InlineBadge({ children }) {
   return (
@@ -67,11 +67,11 @@ function InlineBadge({ children }) {
 
 // #4011 (design-go 20/8, punkt A): når `dualColumn` er sat, viser rækken
 // BEGGE sæsoner (S2 realiseret/kontrakt + S3 prognose) i stedet for ét tal.
-// `s2Value`/value(=S3) er begge valgfrie — en manglende værdi renderer "—"
+// `s2Value`/value(=S3) er begge valgfrie – en manglende værdi renderer "–"
 // (samme formatSigned-fallback som før), så en linje der ikke findes for én
 // sæson (fx lånerente uden S2-tal) stadig holder de to kolonner justeret.
 // Mobil: kun ÉN kolonne vises ad gangen, styret af forælderens segmenterede
-// toggle (`activeCol`) — layoutet stacker i stedet for at klemme to tal sammen
+// toggle (`activeCol`) – layoutet stacker i stedet for at klemme to tal sammen
 // på en smal skærm (issue-krav "kolonner bliver segmenteret toggle").
 /**
  * @param {{ label: any, value: any, accent?: any, detail?: any, badge?: any,
@@ -107,7 +107,7 @@ function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeC
   );
 }
 
-// #3899 (låst design punkt 2): "INTERVAL for det usikre (præmier)" — egen
+// #3899 (låst design punkt 2): "INTERVAL for det usikre (præmier)" – egen
 // row-variant der viser low–high i stedet for ét punkttal. Samme anatomi som
 // Row (label + detail venstre, tal højre) så statement-linjerne læses ens.
 //
@@ -147,7 +147,7 @@ export default function FinanceForecastCard({
   // #4011 (design-go 20/8, punkt A): valgfri S2/S3-opgørelse fra
   // GET /api/finance/season-switch-preview. Uden den falder kortet tilbage
   // til det oprindelige énkolonne-layout (fx Dashboard, eller mens
-  // opgørelsen stadig loader) — ingen af de eksisterende brugssteder skal
+  // opgørelsen stadig loader) – ingen af de eksisterende brugssteder skal
   // ændre adfærd bare fordi denne prop findes i komponenten.
   seasonSwitch,
 }) {
@@ -155,7 +155,7 @@ export default function FinanceForecastCard({
   // #666: warnings emitter { messageKey, params } fra backend; renderes via
   // backendMessages-namespace for fuld locale-rendering.
   const { t: tBackend } = useTranslation("backendMessages");
-  // #4011: mobil segmenteret toggle — hvilken kolonne der er synlig under
+  // #4011: mobil segmenteret toggle – hvilken kolonne der er synlig under
   // sm-breakpointet (begge er altid synlige fra sm og op). Default S3 (næste
   // sæson) fordi resten af kortet (hero-tallet, risk-tier) allerede handler
   // om næste sæson.
@@ -176,7 +176,7 @@ export default function FinanceForecastCard({
   const multiSeason = Array.isArray(forecast.forecasts) && forecast.forecasts.length > 1;
 
   const tier = getTierMeta(t, forecast.risk_tier);
-  // #8966: null = sponsoren kunne ikke hentes. Så vises "—" uden risiko og interval,
+  // #8966: null = sponsoren kunne ikke hentes. Så vises "–" uden risiko og interval,
   // aldrig et tal, der ser beregnet ud.
   const unknownNet = forecast.projected_net == null;
   const netAccent = netAccentClass(forecast.projected_net);
@@ -226,7 +226,7 @@ export default function FinanceForecastCard({
       })
     : undefined;
 
-  // #4011: kortet viser kun to kolonner når opgørelsen faktisk er hentet —
+  // #4011: kortet viser kun to kolonner når opgørelsen faktisk er hentet –
   // se prop-kommentaren ovenfor for hvorfor det er en tavs fallback og ikke
   // en fejltilstand.
   const hasSeasonSwitch = Boolean(seasonSwitch);
@@ -237,7 +237,7 @@ export default function FinanceForecastCard({
   const s3ColumnLabel = t("forecast.columns.s3", { number: nextSeasonNumber ?? "?" });
   // #4011 (design-go 20/8, punkt A2): løn-rækken kombinerer den eksisterende
   // S3-forklaring med "signed contracts"-chippen, og kun i dual-column-
-  // tilstanden — enkelt-kolonne-visningen (Dashboard) beholder den originale
+  // tilstanden – enkelt-kolonne-visningen (Dashboard) beholder den originale
   // tekst uændret.
   const salaryDetail = hasSeasonSwitch
     ? t("forecast.salaryDetail.seasonSwitch", { next: nextSeasonNumber ?? "?" })
@@ -249,13 +249,13 @@ export default function FinanceForecastCard({
   const upkeepPerRaceDay = forecast.inputs?.upkeep_model === "per_race_day";
   // #6936: med economy_no_upkeep_v1 on findes upkeep, facilitets-upkeep og
   // akademi-drift ikke i næste sæson. Rækkerne står kun hvis indeværende sæson
-  // (historik) har et beløb, og prognose-kolonnen viser "—" uden forklaring.
+  // (historik) har et beløb, og prognose-kolonnen viser "–" uden forklaring.
   const noUpkeep = forecast.inputs?.no_upkeep === true;
   const showUpkeepRow = hasSeasonSwitch
     ? forecast.projected_upkeep !== 0 || s2?.upkeep !== 0
     : forecast.projected_upkeep !== 0;
   // #4011 REVISION 20/8 (read-only kode-revision, punkt 4): "Stab &
-  // faciliteter" er nu TO rækker i dual-column-tilstanden — facilitets-drift
+  // faciliteter" er nu TO rækker i dual-column-tilstanden – facilitets-drift
   // og staff-løn er to forskellige strømme (economyEngine.chargeFacilityCosts
   // debiterer dem som to separate transaktioner). Enkelt-kolonne-visningen
   // (fx Dashboard) beholder den oprindelige kombinerede række uændret.
@@ -267,18 +267,18 @@ export default function FinanceForecastCard({
     : forecast.projected_academy_drift !== 0;
   // #4011 REVISION 20/8 (punkt 2): S2's SEASON_START_SPONSOR-transaktion er
   // base OG rang/point-performance-bonus SAMLET i ét beløb (sponsorEngine.
-  // computeVariableSponsor) — modsat S3's `sponsor_base`-felt, som er
+  // computeVariableSponsor) – modsat S3's `sponsor_base`-felt, som er
   // UDELUKKENDE den flade/kontrakt-del. De to tal måler ikke det samme, og et
   // eksakt tilbageregnet split kræver data denne route ikke pålideligt kan
   // rekonstruere (forrige sæsons standings + den dengang aktive kontrakt +
   // den LIVE board-modifier på betalingstidspunktet, #1187). Løsningen er
   // derfor bevidst den ærlige: S2 vises som ÉT kombineret, faktisk krediteret
   // beløb under "Sponsor (base)" med en forklarende note, og "Sponsor
-  // (variabel)"-rækkens S2-kolonne viser "—" i stedet for et gættet split.
+  // (variabel)"-rækkens S2-kolonne viser "–" i stedet for et gættet split.
   const sponsorBaseS2Detail = hasSeasonSwitch
     ? t("forecast.sponsorDetail.s2Combined")
     : undefined;
-  // Løbende løbsdags-/resultat-/mål-/underskriftsbonusser — en HELT ANDEN
+  // Løbende løbsdags-/resultat-/mål-/underskriftsbonusser – en HELT ANDEN
   // indtægtsstrøm end sponsor-basens rang/point-performance-bonus, og S3
   // forecaster den slet ikke (financeForecast.js's FINANCE_FORECAST_TYPE_
   // COVERAGE markerer alle fire reason_codes `modeled: false`). Egen række,
@@ -352,13 +352,13 @@ export default function FinanceForecastCard({
         )}
       </div>
 
-      {/* #3899 (låst design punkt 1): regnskabsopstilling — én linje pr. kilde
+      {/* #3899 (låst design punkt 1): regnskabsopstilling – én linje pr. kilde
           i stedet for ét kombineret sponsor-tal. De 5 kernelinjer vises altid
           (også ved 0, fx et hold uden faciliteter/staff) så opstillingen er
           komplet; lånerente + akademi-drift forbliver betingede ekstra-linjer
           som før (uændret adfærd, ikke en del af de 5 navngivne kilder). */}
       <div className="mb-3">
-        {/* #4011: kolonne-headere (desktop) / segmenteret toggle (mobil) —
+        {/* #4011: kolonne-headere (desktop) / segmenteret toggle (mobil) –
             kun når opgørelsen er hentet. sm:hidden/hidden sm:flex spejler
             hver Row/RangeRow's egen sm-breakpoint-logik ovenfor. */}
         {hasSeasonSwitch && (
@@ -468,9 +468,9 @@ export default function FinanceForecastCard({
             accent="text-cz-success"
             detail={sponsorVariableDetail}
             dualColumn={hasSeasonSwitch}
-            // #4011 REVISION 20/8: INGEN s2Value her — S2's rang/point-andel er
+            // #4011 REVISION 20/8: INGEN s2Value her – S2's rang/point-andel er
             // uadskilleligt foldet ind i rækken ovenfor (se sponsorBaseS2Detail).
-            // Row's formatSigned-fallback viser "—", ikke et gættet tal.
+            // Row's formatSigned-fallback viser "–", ikke et gættet tal.
             activeCol={activeCol}
           />
           </>
@@ -478,8 +478,8 @@ export default function FinanceForecastCard({
         {showSponsorInSeasonBonusRow && (
           <Row
             label={t("forecast.row.sponsorInSeasonBonus")}
-            // S3 forecaster IKKE denne strøm (result-/løbsdag-afhængig) — value
-            // forbliver undefined, Row viser "—" i S3-kolonnen.
+            // S3 forecaster IKKE denne strøm (result-/løbsdag-afhængig) – value
+            // forbliver undefined, Row viser "–" i S3-kolonnen.
             accent="text-cz-success"
             detail={t("forecast.sponsorDetail.inSeasonBonus")}
             dualColumn={hasSeasonSwitch}
@@ -573,15 +573,15 @@ export default function FinanceForecastCard({
           )
         )}
         {/* #4011: lånerente indgår ikke i sæsonskifte-opgørelsen (kun de 7
-            navngivne kildelinjer har et S2-realiseret tal) — s2Value forbliver
-            undefined og Row's formatSigned-fallback viser "—" i S2-kolonnen,
+            navngivne kildelinjer har et S2-realiseret tal) – s2Value forbliver
+            undefined og Row's formatSigned-fallback viser "–" i S2-kolonnen,
             så gitteret stadig holder linje med de øvrige rækker. */}
         {forecast.projected_loan_interest !== 0 && (
           <Row
             label={t("forecast.row.loanInterest")}
             value={forecast.projected_loan_interest}
             accent="text-cz-danger"
-            // #4023: renten er kapitaliseret (non-cash) — den lægges oveni
+            // #4023: renten er kapitaliseret (non-cash) – den lægges oveni
             // gælden i stedet for at blive trukket fra saldoen, så linjen
             // her forklarer HVORFOR beløbet ikke indgår i nettoet ovenfor.
             detail={t("forecast.loanInterestDetail")}
@@ -603,7 +603,7 @@ export default function FinanceForecastCard({
 
       {/* #3899 (låst design punkt 3): erklæret antagelses-linje, ordret.
           #4024: sæsonnummeret interpoleres fra DENNE prognoses target-sæson
-          i stedet for at hardcode "sæson 3" — teksten er ellers korrekt
+          i stedet for at hardcode "sæson 3" – teksten er ellers korrekt
           NU (næste sæson = 3) men bliver forkert fra S3-start. */}
       <p className="text-cz-3 text-2xs mb-3 leading-snug">
         {t("forecast.assumption", { next: forecast.inputs?.target_season_number ?? "?" })}
