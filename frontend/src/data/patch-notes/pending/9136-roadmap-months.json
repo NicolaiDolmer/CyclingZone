@@ -8,11 +8,11 @@
       "area": "interface",
       "en": {
         "title": "The roadmap now shows months",
-        "body": "I now plan each item on the roadmap for a month instead of a week. I have moved the items that were late, so you can see whether to expect them in December, January or February."
+        "body": "Each plan on the roadmap now has a month. The ones that were late have moved, so you can see what comes in December, January and February."
       },
       "da": {
         "title": "Roadmappet viser nu måneder",
-        "body": "Jeg sætter nu hvert punkt på roadmappet til en måned i stedet for en uge. Jeg har flyttet de punkter, der var forsinkede, så du kan se, om de kommer i december, januar eller februar."
+        "body": "Hver plan på roadmappet har nu en måned. De forsinkede er flyttet, så du kan se, hvad der kommer i december, januar og februar."
       },
       "refs": [9136]
     }

@@ -121,13 +121,13 @@ BEGIN
   -- 3. #6917 deles i to. Først det levende løfte (samme id, samme stemmer).
   UPDATE public.roadmap_items AS r
   SET horizon = '2027-01', updated_at = now(),
-      title_en = 'I make the slowest pages faster, with measured times before and after.',
-      title_da = 'Jeg gør de langsomste sider hurtigere, med målte tider før og efter.'
+      title_en = 'The slowest pages get faster.',
+      title_da = 'De langsomste sider bliver hurtigere.'
   WHERE r.id = '00006149-0000-4000-8000-000000000016'::uuid AND r.issue_ref = 6917
     AND r.status NOT IN ('shipped', 'archived')
     AND (r.horizon IS DISTINCT FROM '2027-01'
-      OR r.title_en IS DISTINCT FROM 'I make the slowest pages faster, with measured times before and after.'
-      OR r.title_da IS DISTINCT FROM 'Jeg gør de langsomste sider hurtigere, med målte tider før og efter.');
+      OR r.title_en IS DISTINCT FROM 'The slowest pages get faster.'
+      OR r.title_da IS DISTINCT FROM 'De langsomste sider bliver hurtigere.');
 
   -- Derefter det leverede, som sin egen række uden stemmer (patch notes 7.481, 7.552 og 7.629).
   INSERT INTO public.roadmap_items

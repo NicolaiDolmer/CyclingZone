@@ -22,7 +22,7 @@ const ROWS = [
   [8939, "help", "planned", "2026-W50", "2026-12", "Your first day: sign six youth riders, start a junior team and race from day one.", "Din første dag: hent seks ungdomsryttere, start et juniorhold og kør løb fra dag ét."],
   [7866, "tactics", "planned", "2026-W50", "2027-01", "A warning before your tactics and selection lock.", "En advarsel, før din taktik og udtagelse låses."],
   [6917, "tech", "planned", "2026-W50", "2027-01", "A steadier, faster game: fewer stops, and heavy pages that no longer slow everything down.", "Et mere stabilt og hurtigere spil: færre stop, og tunge sider, der ikke længere bremser det hele.",
-    "I make the slowest pages faster, with measured times before and after.", "Jeg gør de langsomste sider hurtigere, med målte tider før og efter."],
+    "The slowest pages get faster.", "De langsomste sider bliver hurtigere."],
   [6522, "navigation", "planned", "2026-W51", "2027-01", "The dashboard marks a new result the moment a stage is done, with no reload.", "Dashboardet markerer et nyt resultat, så snart en etape er kørt, uden genindlæsning."],
   [8829, "academy", "planned", "q1_2027", "2027-02", "Prize money in youth races.", "Præmiepenge i ungdomsløb."],
 ];
