@@ -1467,10 +1467,8 @@
     "TS2339": 5
   },
   "src/lib/raceClassificationGaps.test.js": {
-    "TS2345": 5,
-    "TS2353": 1,
-    "TS2739": 1,
-    "TS2741": 7
+    "TS2345": 2,
+    "TS2353": 1
   },
   "src/lib/raceClassificationTotals.test.js": {
     "TS2353": 2
@@ -1846,7 +1844,7 @@
     "TS2740": 7
   },
   "src/lib/useAcademy.js": {
-    "TS2339": 24,
+    "TS2339": 20,
     "TS2345": 2
   },
   "src/lib/useAuctionBidding.js": {

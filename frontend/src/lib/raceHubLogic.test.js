@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { computeColumnStatus, isRiderBound, deriveRaceStatus, poolStageTotals, fitTier, freshnessTier, draftBindingMap, windowsOverlap, canAddRiderToColumn, overlapConflictColumn, riderColumnState, riderLockReason, riderLockLabel, freeRiderCountForColumn, findSelectionOverlaps, groupColumnsByGameDay, sameDayCompatibilityHint, mergeBindingMaps, formatStartsIn, shouldShowClearAllDialog, raceDateRangeLabel, raceGameDayLabel, toDisplayRaceDay, raceDayOverlaps, raceDayClashes, countDistinctClashRiders, RACE_DAY_DISPLAY_OFFSET, isTrainNowLockedInColumn, trainNowLockSummary } from "./raceHubLogic.js";
+import { computeColumnStatus, isRiderBound, deriveRaceStatus, poolStageTotals, fitTier, freshnessTier, draftBindingMap, windowsOverlap, canAddRiderToColumn, overlapConflictColumn, riderColumnState, riderLockReason, riderLockLabel, freeRiderCountForColumn, findSelectionOverlaps, groupColumnsByGameDay, sameDayCompatibilityHint, mergeBindingMaps, formatStartsIn, shouldShowClearAllDialog, raceDateRangeLabel, raceGameDayLabel, toDisplayRaceDay, raceDayOverlaps, raceDayClashes, countDistinctClashRiders, RACE_DAY_DISPLAY_OFFSET, isTrainNowLockedInColumn, trainNowLockSummary, dayClearImpact } from "./raceHubLogic.js";
 
 const W = (g) => ({ start: g, end: g }); // 1-dags in-game-vindue på game-dag g
 
@@ -657,4 +657,22 @@ test("riderLockLabel: alle årsags-nøgler findes i både en og da (#3410)", () 
       assert.ok(value.length > 0, `${lng}: tom i18n-nøgle ${key}`);
     }
   }
+});
+
+test("dayClearImpact: tæller kladden før serverens udtagelse og springer afmeldte løb over (#3428)", () => {
+  const columns = [
+    { id: "a", selection: { rider_ids: ["r1", "r2"] } },
+    { id: "b", withdrawn: true, selection: { rider_ids: ["r3"] } },
+    { id: "c", selection: { rider_ids: ["r4"] } },
+    { id: "d", selection: null },
+  ];
+  assert.deepEqual(dayClearImpact(columns, { a: { rider_ids: ["r1", "r5", "r6"] } }), { races: 2, riders: 4 });
+  assert.deepEqual(dayClearImpact(null), { races: 0, riders: 0 });
+});
+
+test("dayClearImpact: et løb med en låst, udtagen rytter bliver stående og tælles ikke (#9499)", () => {
+  const locked = { id: "a", selection: { rider_ids: ["r1", "r2"] }, trainNowLock: { riderIds: ["r1"] } };
+  const free = { id: "b", selection: { rider_ids: ["r3"] }, trainNowLock: { riderIds: ["r9"] } };
+  assert.deepEqual(dayClearImpact([locked, free]), { races: 1, riders: 1 });
+  assert.deepEqual(dayClearImpact([locked], { a: { rider_ids: ["r2"] } }), { races: 0, riders: 0 });
 });
