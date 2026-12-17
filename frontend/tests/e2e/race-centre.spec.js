@@ -12,9 +12,11 @@ import { installNetworkMocks, login, stabilizePage, json, corsHeaders, TEST_TEAM
 // 2026-08-17T14:30Z = 16:30 København (CEST, UTC+2).
 const FROZEN_NOW = new Date("2026-08-17T14:30:00Z");
 
+// #9447: samme form som league_divisions.label i databasen (lang tankestreg,
+// #6514). Siden skal vise navnet uden tankestregen: "Division 2 A".
 const DIVISIONS = [
-  { id: 2, tier: 2, pool_index: 0, label: "Division 2 · Pool A" },
-  { id: 3, tier: 3, pool_index: 1, label: "Division 3 · Pool B" },
+  { id: 2, tier: 2, pool_index: 0, label: "Division 2 — A" },
+  { id: 3, tier: 3, pool_index: 1, label: "Division 3 — B" },
 ];
 
 // Egne løb (league_division_id = TEST_TEAM.league_division_id) + ét fremmed løb
@@ -170,8 +172,52 @@ test("race centre: live, upcoming and finished cards render for today's stages",
   await expect(main.getByText("Vuelta Iberica")).toBeVisible();
   await expect(main.getByRole("link", { name: "Se løbet" })).toHaveCount(1);
 
+  // #9447: divisionens navn uden lang tankestreg (spillertekst har ingen), både
+  // på egne kort og i divisions-striben.
+  await expect(main.getByText(/Division 2 A/)).toHaveCount(3);
+  await expect(main.getByText(/Division 3 B/)).toHaveCount(1);
+  await expect(main.getByText(/—/)).toHaveCount(0);
+
+  // #9447: tilstandens mærke er kittets ene Badge (20 px høj, hårstreg, 5 px hjørner).
+  const liveBadge = main.getByText("Live", { exact: true }).first();
+  await expect(liveBadge).toHaveCSS("height", "20px");
+  await expect(liveBadge).toHaveCSS("border-top-width", "1px");
+  await expect(liveBadge).toHaveCSS("text-transform", "none");
+
   // Screenshot til PR-dokumentation. #3554: e2e skriver KUN til test-results/.
   await page.screenshot({ path: "test-results/3858-race-centre.png", fullPage: true });
+});
+
+// #9447 (TASTE §3, PAGE_TEMPLATES micro type): kortets små labels følger
+// kontakten sentence_case_8725 som resten af kittet. Tændt = sætningsstil uden
+// spærring; slukket = samme versaler som før.
+test("race centre: small labels follow the sentence case switch (#9447)", async ({ page }) => {
+  await stabilizePage(page);
+  await page.clock.setFixedTime(FROZEN_NOW);
+  await installNetworkMocks(page);
+  await installRaceCentreMocks(page);
+  await page.route("**/api/feature-flags**", (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    return route.fulfill({
+      status: 200, contentType: "application/json", headers: corsHeaders(request),
+      body: JSON.stringify({ flags: { sentence_case_8725: true } }),
+    }).catch(() => {});
+  });
+  await page.addInitScript(() => window.localStorage.setItem("cz_sentence_case_8725", "1"));
+  await login(page);
+
+  await page.goto("/race-centre");
+
+  const main = page.locator("main");
+  await expect(page.locator("html")).toHaveAttribute("data-sentence-case", "");
+  const metaLine = main.getByText(/Etape 5 af 8/);
+  await expect(metaLine).toBeVisible();
+  await expect(metaLine).toHaveCSS("text-transform", "none");
+  await expect(metaLine).toHaveCSS("letter-spacing", "normal");
+  const yourRider = main.getByText("Din rytter").first();
+  await expect(yourRider).toHaveCSS("text-transform", "none");
+  await expect(yourRider).toHaveCSS("letter-spacing", "normal");
 });
 
 // #4026: udbrydere på et LIVE-kort står typisk IKKE i race_results endnu —

@@ -41,6 +41,7 @@ import { honestTimelineEvents } from "../lib/stageTimelineKmSpan.ts";
 import { RACE_TIMEZONE, formatCountdown } from "../lib/stageScheduleConfig.js";
 import { applySeniorSquadFilter, withActiveSeniorPools } from "../lib/seniorScope.ts";
 import { isSquadSelectionMissing } from "../lib/raceSquadSelectionStatus.js";
+import { divisionLabel } from "../lib/divisionLabel.ts"; // #6514/#9447: "Division 2 A", ingen lang tankestreg
 import {
   buildRaceCentreCards,
   copenhagenDayRange,
@@ -177,7 +178,7 @@ export default function RaceCentrePage() {
             scheduledMs: Date.parse(row.scheduled_at),
             isOwn: ownRaceIds.has(race.id),
             divisionLabel: division
-              ? (division.label || t("raceCentre.divisionLabel", { tier: division.tier, pool: (division.pool_index ?? 0) + 1 }))
+              ? (divisionLabel(division.label) || t("raceCentre.divisionLabel", { tier: division.tier, pool: (division.pool_index ?? 0) + 1 }))
               : null,
             stageLabel: (race.stages ?? 1) > 1
               ? t("raceCentre.stageLabel", { number: row.stage_number, total: race.stages })

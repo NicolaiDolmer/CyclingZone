@@ -1,6 +1,6 @@
 // #3858 (bølge 2 — Race Centre, mockup-kontrakt godkendt 17/8): ét etape-kort
 // på sendefladen. Tre tilstande, én gold primary-knap pr. tilstand:
-//   LIVE     — rød badge (pulsende) + seneste film-linje + afspilnings-meter +
+//   LIVE     — rødt mærke + seneste film-linje + afspilnings-meter +
 //              gold "Watch live"
 //   UPCOMING — nedtælling + opstillings-status + ghost "Review tactics"
 //   FINISHED — top-resultat m. egen rytter fremhævet + gold "Watch the race
@@ -10,19 +10,34 @@
 // sker i lib/raceCentre.js og gives ind som props — komponenten regner intet ud.
 // Design: hairlines, 5px radius (Card), tabular figures, stroke-ikoner, ingen
 // glow/gradient/emoji (docs/design/PAGE_TEMPLATES.md).
+//
+// #9447 (designgennemgang 17/12): kortet følger de godkendte regler for små
+// labels (sætningsstil bag sentence_case_8725, som kittet), mærker (kittets ene
+// Badge, #9065) og divisionens navn (divisionLabel, #6514: ingen lang tankestreg).
 import { Link } from "react-router";
 import {
   Card,
-  StatusBadge,
   ProgressMeter,
   PlayIcon,
   ClockIcon,
   FlagIcon,
 } from "../ui";
+import Badge from "../ui/Badge.tsx";
 import { buttonClass } from "../ui/buttonStyles.js";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
+import { divisionLabel as formatDivisionLabel } from "../../lib/divisionLabel.ts";
 import { formatNumber } from "../../lib/intl.js";
 import { formatClock24 } from "../../lib/intlLocale.ts";
 import { filmKmValue } from "../../lib/stageTimelineKmSpan.ts"; // #6350: "km A-B" for kørte etaper
+
+// Tilstandens mærke: kittets ene Badge. Neutral er standarden (badgeStyles.js);
+// kun "kører nu" bærer farve, den røde sendemarkør fra den godkendte kontrakt
+// (#3858). Ordet bærer altid betydningen, aldrig farven alene.
+const STATE_BADGE = {
+  live: { tone: "danger", labelKey: "raceCentre.state.live" },
+  upcoming: { tone: "neutral", labelKey: "raceCentre.state.upcoming" },
+  finished: { tone: "neutral", labelKey: "raceCentre.state.finished" },
+};
 
 // Tidspunktet for etapens slot, altid renderet i København-tid (spillets faste
 // slots) — ikke i browserens zone.
@@ -33,7 +48,7 @@ function slotTime(scheduledMs, timeZone) {
 
 function MetaLine({ children }) {
   return (
-    <div className="mt-1 font-data text-3xs uppercase tracking-widest text-cz-3 tabular-nums">
+    <div className={`mt-1 font-data text-3xs uppercase tracking-widest text-cz-3 tabular-nums ${SENTENCE_CASE}`}>
       {children}
     </div>
   );
@@ -53,7 +68,7 @@ function PodiumRow({ row, t }) {
         {row.rider_name}
       </span>
       {row.isOwn && (
-        <span className="ms-auto shrink-0 font-data text-3xs font-semibold uppercase tracking-widest text-cz-accent-t">
+        <span className={`ms-auto shrink-0 font-data text-3xs font-semibold uppercase tracking-widest text-cz-accent-t ${SENTENCE_CASE}`}>
           {t("raceCentre.card.yourRider")}
         </span>
       )}
@@ -74,10 +89,11 @@ export default function RaceCentreCard({
   hasFilm = false,
 }) {
   const { raceId, raceName, state, scheduledMs, stageLabel, divisionLabel } = card;
+  const stateBadge = STATE_BADGE[state] ?? STATE_BADGE.finished;
   const raceHref = `/races/${raceId}${card.stageNumber ? `?stage=${card.stageNumber}` : ""}`;
 
   return (
-    <Card className="flex flex-col p-5" borderClass={state === "live" ? "border-cz-danger/40" : "border-cz-border"}>
+    <Card className="flex flex-col p-4 sm:p-5" borderClass={state === "live" ? "border-cz-danger/40" : "border-cz-border"}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link
@@ -87,22 +103,10 @@ export default function RaceCentreCard({
             {raceName}
           </Link>
           <MetaLine>
-            {[stageLabel, divisionLabel, slotTime(scheduledMs, timeZone)].filter(Boolean).join("  ·  ")}
+            {[stageLabel, formatDivisionLabel(divisionLabel), slotTime(scheduledMs, timeZone)].filter(Boolean).join("  ·  ")}
           </MetaLine>
         </div>
-        {state === "live" ? (
-          <StatusBadge state="raceLive" emphasis pulse className="shrink-0">
-            {t("raceCentre.state.live")}
-          </StatusBadge>
-        ) : state === "upcoming" ? (
-          <StatusBadge state="info" className="shrink-0">
-            {t("raceCentre.state.upcoming")}
-          </StatusBadge>
-        ) : (
-          <StatusBadge state="won" className="shrink-0">
-            {t("raceCentre.state.finished")}
-          </StatusBadge>
-        )}
+        <Badge tone={stateBadge.tone}>{t(stateBadge.labelKey)}</Badge>
       </div>
 
       <div className="mt-4 min-h-[64px] flex-1">
@@ -172,7 +176,7 @@ export default function RaceCentreCard({
               <p className="text-[13.5px] leading-snug text-cz-2">{t("raceCentre.card.noResults")}</p>
             )}
             {ownBest && !podium.some((row) => row.isOwn) && (
-              <p className="mt-3 border-t border-cz-border pt-2 font-data text-2xs uppercase tracking-[.08em] tabular-nums text-cz-3">
+              <p className={`mt-3 border-t border-cz-border pt-2 font-data text-2xs uppercase tracking-[.08em] tabular-nums text-cz-3 ${SENTENCE_CASE}`}>
                 {t("raceCentre.card.yourBest", { rank: ownBest.rank, rider: ownBest.rider_name })}
               </p>
             )}
