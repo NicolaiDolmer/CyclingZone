@@ -47,6 +47,7 @@
     "subtitle": "Division {division} · {count, plural, one {1 rider} other {# riders}}",
     "incoming": "+{count} in",
     "outgoing": "−{count} out",
+    "contractsExpiring": "{count, plural, one {1 rider's contract expires} other {# riders' contracts expire}} at the season change",
     "lockedInBids": "{value} CZ$ locked in bids"
   },
   "nextActions": {
@@ -297,7 +298,7 @@
       "emptyCta": "View full standings",
       "emptyHint": "Standings update after each completed race day.",
       "aiBadge": "AI",
-      "managerRank": "#{rank} among managers"
+      "managerRank": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} among managers"
     },
     "board": {
       "title": "Board status",

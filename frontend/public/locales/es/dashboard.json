@@ -47,6 +47,7 @@
     "subtitle": "División {division} · {count, plural, one {1 ciclista} other {# ciclistas}}",
     "incoming": "+{count} entran",
     "outgoing": "−{count} salen",
+    "contractsExpiring": "{count, plural, one {El contrato de 1 ciclista caduca} other {Los contratos de # ciclistas caducan}} en el cambio de temporada",
     "lockedInBids": "{value} CZ$ bloqueados en pujas"
   },
   "nextActions": {
@@ -297,7 +298,7 @@
       "emptyCta": "Ver la clasificación completa",
       "emptyHint": "La clasificación se actualiza después de cada día de carrera completado.",
       "aiBadge": "IA",
-      "managerRank": "n.º {rank} entre los mánagers"
+      "managerRank": "{rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}} entre los mánagers"
     },
     "board": {
       "title": "Estado de la directiva",

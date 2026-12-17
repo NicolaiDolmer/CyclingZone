@@ -47,6 +47,7 @@
     "subtitle": "Division {division} · {count, plural, one {1 rytter} other {# ryttere}}",
     "incoming": "+{count} ind",
     "outgoing": "−{count} ud",
+    "contractsExpiring": "{count, plural, one {1 rytters kontrakt udløber} other {# rytteres kontrakter udløber}} ved sæsonskiftet",
     "lockedInBids": "{value} CZ$ låst i bud"
   },
   "nextActions": {
@@ -297,7 +298,7 @@
       "emptyCta": "Se den fulde rangliste",
       "emptyHint": "Stillingen opdateres efter hver afsluttet løbsdag.",
       "aiBadge": "AI",
-      "managerRank": "#{rank} blandt managere"
+      "managerRank": "Nr. {rank} blandt managere"
     },
     "board": {
       "title": "Bestyrelsens status",

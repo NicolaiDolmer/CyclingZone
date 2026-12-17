@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Card, ChevronRightIcon, SkeletonLines } from "./ui";
 import ReservedBody from "./ui/ReservedBody.tsx";
 import { buttonClass } from "./ui/buttonStyles.js";
+import { SENTENCE_CASE } from "./ui/sentenceCase.ts"; // #9447
 import RiderLink from "./RiderLink";
 import { Flag } from "./Flag";
 import { formatNumber } from "../lib/intl";
@@ -45,8 +46,9 @@ const MAX_SECONDARY_ROWS = 4;
 const COLLAPSED_HISTORY_ROWS = 5;
 
 // Meta-label-opskriften fra docs/design/PAGE_TEMPLATES.md (card meta label:
-// data-font, text-2xs, uppercase, tracking .08em, --text-3).
-const META_LABEL = "font-data text-2xs uppercase tracking-[.08em] text-cz-3";
+// data-font, text-2xs, --text-3). #9447: sentence case bag kittets kontakt
+// (#8725), samme greb som SectionHeader's meta-label.
+const META_LABEL = `font-data text-2xs uppercase tracking-[.08em] text-cz-3 ${SENTENCE_CASE}`;
 
 function placementName(p) {
   if (p.firstname || p.lastname) return `${p.firstname ?? ""} ${p.lastname ?? ""}`.trim();
@@ -153,6 +155,7 @@ function useWinCelebration(data, isNew) {
   return [show, () => setShow(false)];
 }
 
+// #9447: placeringer står som rene tal i rækkerne, uden havelåge (TASTE P13).
 // #2886 — én række pr. tidligere løb: bedste placering, løbsnavn, point og
 // præmiepenge. Tallene står i en fast højre-kolonne (point over præmie) så de
 // flugter lodret på tværs af rækker og aldrig konkurrerer med løbsnavnet om
@@ -162,7 +165,7 @@ function HistoryRow({ entry, t }) {
   return (
     <li className="flex items-center gap-3 py-1.5 border-b border-cz-border last:border-0">
       <span className="font-data text-xs w-8 text-right text-cz-3 tabular-nums shrink-0">
-        {entry.best_rank != null ? `#${entry.best_rank}` : "—"}
+        {entry.best_rank != null ? entry.best_rank : "—"}
       </span>
       <Link
         to={`/races/${entry.race_id}`}
@@ -252,7 +255,7 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
             {firstRaceMoment ? t("dashboard:cards.myResult.firstRaceTitle") : t("dashboard:cards.myResult.title")}
           </h2>
           {race && isNew && (
-            <span className="text-3xs uppercase tracking-wide px-2 py-0.5 rounded-full border bg-cz-accent/10 text-cz-accent-t border-cz-accent/30 shrink-0">
+            <span className={`text-3xs uppercase tracking-wide px-2 py-0.5 rounded-full border bg-cz-accent/10 text-cz-accent-t border-cz-accent/30 shrink-0 ${SENTENCE_CASE}`}>
               {t("dashboard:cards.myResult.newBadge")}
             </span>
           )}
@@ -315,7 +318,7 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
               </span>
               <span className="text-xs text-cz-3">
                 {t("dashboard:cards.myResult.prize")}{" "}
-                <span className="font-data font-bold text-cz-accent-t tabular-nums">{formatNumber(seasonTotals.prize_money)} CZ$</span>
+                <span className="font-data font-bold text-cz-1 tabular-nums">{formatNumber(seasonTotals.prize_money)} CZ$</span>
               </span>
             </div>
           )}
@@ -331,11 +334,13 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
           {placements.length > 0 && (
             <div className="flex flex-col">
               {/* Topresultat — fremhævet med Bebas-placeringstal (ægte cykel-
-                  resultat-æstetik, samme font-display som rytter-profilen). */}
+                  resultat-æstetik, samme font-display som rytter-profilen).
+                  #9447: tallet står i --text-1 også ved sejr (TASTE P3: aldrig
+                  guld-tal); størrelsen bærer fremhævningen. */}
               {placements.slice(0, 1).map((p) => (
                 <div key={`top-${p.rider_id ?? p.rider_name ?? "0"}`} className="flex items-baseline gap-3 pb-2.5 border-b border-cz-border">
-                  <span className={`font-display text-3xl leading-none ${p.rank === 1 ? "text-cz-accent-t" : "text-cz-1"}`}>
-                    #{p.rank ?? "—"}
+                  <span className="font-display text-3xl leading-none text-cz-1">
+                    {p.rank ?? "—"}
                   </span>
                   <div className="flex-1 min-w-0">
                     {p.rider_id ? (
@@ -352,11 +357,10 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
                   )}
                 </div>
               ))}
-              {/* Resten af holdets ryttere — kompakte rækker, samme #rank-idiom
-                  som holdets resultat-fane. */}
+              {/* Resten af holdets ryttere — kompakte rækker med placeringen som tal. */}
               {placements.slice(1, 1 + MAX_SECONDARY_ROWS).map((p, i) => (
                 <div key={p.rider_id ?? `${p.rider_name}-${i}`} className="flex items-center gap-3 py-1.5 border-b border-cz-border last:border-0">
-                  <span className="font-mono text-xs w-8 text-right text-cz-3 shrink-0">#{p.rank ?? "—"}</span>
+                  <span className="font-mono text-xs w-8 text-right text-cz-3 tabular-nums shrink-0">{p.rank ?? "—"}</span>
                   <div className="flex-1 min-w-0">
                     {p.rider_id ? (
                       <RiderLink id={p.rider_id} className="text-cz-2 text-sm hover:underline truncate block">
@@ -403,7 +407,7 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
             {(totals?.prize_money || 0) > 0 && (
               <span className="text-xs text-cz-3">
                 {t("dashboard:cards.myResult.prize")}{" "}
-                <span className="font-data font-bold text-cz-accent-t tabular-nums">{formatNumber(totals.prize_money)} CZ$</span>
+                <span className="font-data font-bold text-cz-1 tabular-nums">{formatNumber(totals.prize_money)} CZ$</span>
               </span>
             )}
             {(hasBreakdown || hasSponsorPayout) && (
@@ -455,7 +459,7 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
                     {" · "}
                     {t(`dashboard:cards.myResult.breakdown.${item.type === "sponsor_race_day" ? "sponsorRaceDay" : "sponsorResultBonus"}`)}
                   </span>
-                  <span className="font-data tabular-nums text-cz-accent-t">{formatNumber(item.amount)} CZ$</span>
+                  <span className="font-data tabular-nums text-cz-1">{formatNumber(item.amount)} CZ$</span>
                 </li>
               ))}
             </ul>

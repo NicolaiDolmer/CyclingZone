@@ -15,7 +15,7 @@ test("#8357 uses the shared finance calculation for each balance surface", () =>
   // Codex P2 on #8466: an invalidated reservation is old until its refetch lands.
   assert.match(balance, /const reservationUnconfirmed = reservation\.isFetching\s*&& runtime\.client\.getQueryState\(reservationKey\)\?\.isInvalidated === true;/);
   assert.match(balance, /resolveBalanceDisplay\(balance, reservation\.data \?\? null, \{ failed, timedOut, balanceUnconfirmed \}\)/);
-  for (const source of [dashboard, sidebar, auctions]) {
+  for (const source of [sidebar, auctions]) {
     assert.match(source, /const marketBalance = useMarketBalance\((balance)?\)/);
     assert.match(source, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
     assert.match(source, /marketBalance\.locked > 0/);
@@ -24,13 +24,21 @@ test("#8357 uses the shared finance calculation for each balance surface", () =>
 });
 
 test("#8357 the balance never disappears: each surface renders the raw balance when the reservation is unknown", () => {
-  for (const source of [dashboard, sidebar, auctions]) {
+  for (const source of [sidebar, auctions]) {
     assert.match(source, /marketBalance(\?)?\.mode === "balance"|marketBalance\.mode !== "pending"/);
     assert.doesNotMatch(source, /marketBalance\.available|marketBalance\.reserved/);
   }
   // The skeleton is bounded: after the wait the hook falls back to the raw balance.
   assert.match(balance, /setTimeout\(\(\) => setTimedOut\(true\), RESERVED_WAIT_MS\)/);
   assert.match(balance, /const failed = reservation\.isError;/);
+});
+
+// #9447 (owner 17/12, "A: Kun i menuen"): the balance stands in the menu on every
+// page and is not repeated in the dashboard header (TASTE §4 question 6).
+test("#9447 the dashboard does not repeat the balance that the menu already shows", () => {
+  assert.doesNotMatch(dashboard, /useMarketBalance|marketBalance|finance:balance\.|LockedSalesLine/);
+  assert.doesNotMatch(dashboard, /to="\/finance"/);
+  assert.match(sidebar, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
 });
 
 test("#8357 one source: the sidebar shows the shared team balance, not its own copy", () => {

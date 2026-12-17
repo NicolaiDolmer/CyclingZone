@@ -47,6 +47,7 @@
     "subtitle": "Division {division} · {count, plural, one {# coureur} other {# coureurs}}",
     "incoming": "+{count} entrants",
     "outgoing": "−{count} sortants",
+    "contractsExpiring": "{count, plural, one {Le contrat de # coureur expire} other {Les contrats de # coureurs expirent}} au changement de saison",
     "lockedInBids": "{value} CZ$ bloqués dans des enchères"
   },
   "nextActions": {
@@ -297,7 +298,7 @@
       "emptyCta": "Voir le classement complet",
       "emptyHint": "Le classement se met à jour après chaque jour de course terminé.",
       "aiBadge": "IA",
-      "managerRank": "n° {rank} parmi les managers"
+      "managerRank": "{rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} parmi les managers"
     },
     "board": {
       "title": "État de la direction",

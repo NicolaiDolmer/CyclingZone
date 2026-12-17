@@ -29,7 +29,6 @@ import { computeMyDivisionStandings } from "../lib/dashboardDivStandings.js";
 // ownPoolRow fra computeMyDivisionStandings nedenfor.
 import { buildStandingsLink } from "../lib/standingsLink.ts";
 import { formatNumber } from "../lib/intl";
-import { LockedSalesLine } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import { getEffectiveOfferAmount } from "../lib/offerAmount.js";
 import { deriveRaceStatus } from "../lib/raceHubLogic.js";
 import { formatCountdown } from "../lib/stageScheduleConfig.js";
@@ -81,13 +80,9 @@ import {
 } from "../lib/seasonStartGuide";
 import SeasonWrapNudgeCard from "../components/SeasonWrapNudgeCard";
 import { readSeasonWrapDismissed, writeSeasonWrapDismissed } from "../lib/seasonWrapNudge";
-import {
-  readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
-} from "../lib/contractExpiryNotice";
 import ComebackGuideCard from "../components/ComebackGuideCard.tsx";
 import SeasonSignupCard from "../components/SeasonSignupCard"; // [epic #4592 del 3] #452
 import { computeDashboardGoldCta } from "../lib/dashboardGoldCta.js";
-import { useMarketBalance } from "../data/marketBalance.ts";
 import { buildRiderRankingLink } from "../lib/riderRankingDivisionLink";
 import {
   Card, AlertTriangleIcon, XIcon, ArrowDownIcon, ChevronRightIcon, DiscordIcon,
@@ -95,6 +90,7 @@ import {
   EmptyState, ProgressMeter, StatusBadge,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "../components/ui/sentenceCase.ts"; // #9447
 import { flushPendingSignup, logFirstEvent, logTeamCreated, logTeamDrafted } from "../lib/logEvent";
 // #4997 — NPS-prompten var kun monteret på Resultater-fanen på egen holdside;
 // se komponent-monteringen nederst i filen.
@@ -120,13 +116,17 @@ function getAuctionLeaderId(auction) {
   return null;
 }
 
+// #9447: label over en værdi på bestyrelseskortet. Sentence case bag kittets kontakt
+// (#8725); uden versaler står den i 12 px --text-2, så den ikke står svagere (#9153).
+const STAT_LABEL = `font-data text-2xs uppercase tracking-[.08em] text-cz-3 ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE} sentence:text-cz-2`;
+
 // #6494: the stable empty list for core-derived values before the first read.
 const EMPTY_LIST = /** @type {any[]} */ ([]);
 
 export default function DashboardPage() {
   const [cardTrackingRoot, setCardTrackingRoot] = useState(/** @type {HTMLDivElement | null} */ (null));
   const navigate = useNavigate();
-  const { t, i18n, ready: dashboardCopyReady } = useTranslation(["dashboard", "common", "finance"]);
+  const { t, i18n, ready: dashboardCopyReady } = useTranslation(["dashboard", "common"]);
   // #3697: board.json (55 KB rå pr. sprogpar) lazy-loades via HttpBackend i
   // stedet for at ligge inline i language-chunken. Dashboardets bestyrelseskort
   // er den ENESTE forbruger uden for BoardPage, og feedback-blokken er den
@@ -164,10 +164,9 @@ export default function DashboardPage() {
   const heroAgonyVisible = isVisible("heroAgony"); // #3397
   const racePause = useRacePause(); // #6970: pauset = ingen gamle starttider nedenfor
 
-  // #2925/#2752/#4387: dismissals huskes lokalt pr. saeson/hold (laeses i effekter, ikke i render).
+  // #2925/#2752: dismissals huskes lokalt pr. saeson (laeses i effekter, ikke i render).
   const [seasonStartDismissed, setSeasonStartDismissed] = useState(false);
   const [seasonWrapDismissed, setSeasonWrapDismissed] = useState(false);
-  const [contractExpiryDismissedIds, setContractExpiryDismissedIds] = useState(null);
   // [epic #4592 del 3] #452: ingen optimistisk tilmelding, knappen viser sin egen loading.
   const [seasonSignupSubmitting, setSeasonSignupSubmitting] = useState(false);
 
@@ -195,7 +194,6 @@ export default function DashboardPage() {
   const riders = core?.riders ?? EMPTY_LIST;
   const seniorRosterReady = core?.seniorRosterReady ?? false;
   const pendingIncomingCount = core?.pendingIncomingCount ?? 0;
-  const marketBalance = useMarketBalance();
   const nextRaces = core?.nextRaces ?? EMPTY_LIST;
   const standings = core?.standings ?? EMPTY_LIST;
   const pools = core?.pools ?? EMPTY_LIST;
@@ -285,10 +283,6 @@ export default function DashboardPage() {
     setSeasonWrapDismissed(readSeasonWrapDismissed(completedSeasonRecap?.seasonId));
   }, [completedSeasonRecap?.seasonId]);
 
-  useEffect(() => {
-    setContractExpiryDismissedIds(readContractExpiryDismissed(team?.id, seasonInfo?.number));
-  }, [team?.id, seasonInfo?.number]);
-
   // #1583: flush en ventende signup når brugeren er authenticated på dashboardet.
   useEffect(() => {
     if (team?.id) flushPendingSignup();
@@ -336,15 +330,6 @@ export default function DashboardPage() {
   function dismissSeasonWrap() {
     writeSeasonWrapDismissed(completedSeasonRecap?.seasonId);
     setSeasonWrapDismissed(true);
-  }
-
-  // #4387 — X-knappen og "Forstået, lad den udløbe"-knappen har begge samme
-  // effekt: gem det NUVÆRENDE sæt af udløbende rytter-id'er som lukket for
-  // resten af sæsonen.
-  function dismissContractExpiryNotice() {
-    const ids = expiringRiders.map((r) => r.id);
-    writeContractExpiryDismissed(team?.id, seasonInfo?.number, ids);
-    setContractExpiryDismissedIds(ids);
   }
 
   // [epic #4592 del 3] "Tilmeld dig næste sæson" (#452). Ingen optimistisk
@@ -407,7 +392,8 @@ export default function DashboardPage() {
   // #1830 · board-bred tilfredshed (delt med Bestyrelse-siden). Fald tilbage til
   // den aktive plans værdi hvis aggregatet mangler, så kortet aldrig viser tomt.
   const displaySatisfaction = boardSatisfaction ?? board?.satisfaction ?? null;
-  const satisfactionColor = displaySatisfaction >= 70 ? "text-cz-success" : displaySatisfaction >= 40 ? "text-cz-accent-t" : "text-cz-danger";
+  // #9447: midterbåndet var et guld-tal (TASTE P3). Tallet står i --text-1; måleren ved siden af bærer tonen.
+  const satisfactionColor = displaySatisfaction >= 70 ? "text-cz-success" : displaySatisfaction >= 40 ? "text-cz-1" : "text-cz-danger";
 
   // Squad warnings — bug #250: tæller skal forudsige fremtidens hold-størrelse
   // (ejede MINUS pending-out PLUS pending-in PLUS indgående lån), ikke nuværende
@@ -431,17 +417,12 @@ export default function DashboardPage() {
   // ikke-handling frigiver rytteren ved skiftet, så dette skal være svært at
   // overse i modsætning til den passive badge alene (170 af 180 menneskehold
   // ramt ved S2→S3, dry-run 5/8, se scripts/dryRunContractExpirySeasonEnd.js).
-  const expiringRiders = riders.filter(
+  // #9447: fristen er én linje i sidehovedets undertitel (PAGE_TEMPLATES "No
+  // banners", ejer 12/11). Linjen står der, så længe en kontrakt udløber, og er væk,
+  // når ingen gør. Den kan ikke lukkes; lukningen fra #4387 hørte til boksen.
+  const expiringContractCount = riders.filter(
     (r) => isContractExpiringAtTransition(r.contract_end_season, seasonInfo?.number)
-  );
-  const expiringContractCount = expiringRiders.length;
-  // #4387 — beskeden er lukket for resten af sæsonen MEDMINDRE mindst én af de
-  // nuværende udløbende ryttere ikke var med i sættet fra sidste lukning (ny
-  // rytter i vinduet siden da, se lib/contractExpiryNotice.js).
-  const showContractExpiryNotice = shouldShowContractExpiryNotice(
-    expiringRiders.map((r) => r.id),
-    contractExpiryDismissedIds
-  );
+  ).length;
 
   // #2328 — "Kommende løb"-kortet: de 3 faktisk kommende løb efter ægte
   // race_stage_schedule-tid (nextStageByRace), ikke den statiske PCM-dato som
@@ -584,9 +565,11 @@ export default function DashboardPage() {
     // NotFoundError-crashes (Sentry-events med url=/dashboard). Se PR #2272.
     <div ref={setCardTrackingRoot} data-dashboard-card-root translate="no" className="max-w-5xl mx-auto">
       {/* Header — #2849 bølge 1: kanonisk PageHeader (docs/design/PAGE_TEMPLATES.md).
-          actions-slotten bærer saldo-linket + customize-menuen uændret (features
-          bevares; action-cluster-kontrakten på maks 1 select + 1 primary håndhæves
-          ikke retroaktivt her). */}
+          #9447 (ejer 17/12, Fælles 1): saldoen står kun i menuen og ikke en gang til
+          her. Handlingsrækken bærer kun customize-menuen.
+          Kontraktfristen er én linje i undertitlen, ikke en boks under hovedet
+          (PAGE_TEMPLATES "No banners", ejer 12/11). På telefon står den på sin egen
+          linje uden "·" foran, samme greb som fristen i løbshovedet (#7866). */}
       <PageHeader
         title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
         subtitle={loading ? <Skeleton className="h-4 w-28 max-w-full" /> :
@@ -594,42 +577,27 @@ export default function DashboardPage() {
             {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
             {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
             {outgoingCount > 0 && <span className="text-cz-danger"> {t("dashboard:header.outgoing", { count: outgoingCount })}</span>}
+            {expiringContractCount > 0 && (
+              <>
+                <span aria-hidden="true" className="hidden sm:inline"> · </span>
+                <Link to="/team" data-dashboard-card="contractWarning" className="block text-cz-warning-t hover:underline sm:inline">
+                  {t("dashboard:header.contractsExpiring", { count: expiringContractCount })}
+                </Link>
+              </>
+            )}
           </>
         }
         actions={
-          <>
-            {/* #2288 E — synlig klikbar affordance: hover-underline + chevron, så
-                saldoblokken læses som et link (den linker allerede til /finance). */}
-            <Link to="/finance" className="flex items-center gap-1 text-right group" title={t("common:sidebar.balance")}>
-              <div>
-                <p className="text-cz-accent-t font-mono font-bold text-xl tabular-nums group-hover:underline">
-                  {marketBalance?.mode === "available"
-                    ? t("finance:balance.available", { value: formatNumber(marketBalance.value) })
-                    : marketBalance?.mode === "balance" ? <>{formatNumber(marketBalance.value)} CZ$</>
-                    : <Skeleton className="h-7 w-28" />}
-                </p>
-                {marketBalance?.mode === "balance" && <p className="text-cz-3 text-xs">{t("common:sidebar.balance")}</p>}
-                {marketBalance?.mode !== "available" && marketBalance?.mode !== "balance" && <Skeleton className="h-4 w-28" />}
-                {marketBalance && marketBalance.locked > 0 && (
-                  <p className="text-cz-2 text-xs tabular-nums">
-                    {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
-                  </p>
-                )}
-                {!loading && <LockedSalesLine refreshKey={/** @type {any} */ (team)?.balance} className="text-cz-2 text-xs" />}
-              </div>
-              <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
-            </Link>
-            {/* Customize-knap (#1005) — vis/skjul moduler. Top-højre = konventionel
-                placering for view-indstillinger, så den er let at finde (#957-follow-up). */}
-            <DashboardCustomizeMenu
-              open={customizeOpen}
-              onToggleOpen={() => setCustomizeOpen(o => !o)}
-              isVisible={isVisible}
-              toggleModule={toggleModule}
-              resetToDefault={resetToDefault}
-              t={t}
-            />
-          </>
+          // Customize-knap (#1005) — vis/skjul moduler. Top-højre = konventionel
+          // placering for view-indstillinger, så den er let at finde (#957-follow-up).
+          <DashboardCustomizeMenu
+            open={customizeOpen}
+            onToggleOpen={() => setCustomizeOpen(o => !o)}
+            isVisible={isVisible}
+            toggleModule={toggleModule}
+            resetToDefault={resetToDefault}
+            t={t}
+          />
         }
       />
 
@@ -641,12 +609,13 @@ export default function DashboardPage() {
           guld-primaere element ejes af computeDashboardGoldCta. */}
       <div data-dashboard-card="survey" className="contents"><SurveyInviteCard survey={surveyInvite.survey} hide={surveyInvite.hide} /></div>
 
-      {/* Squad warning + kontrakt-fornyelses-advarsel — ALLERØVERST i
-          indholdsflowet, over dagens etaper. #3915 satte oprindeligt dagens
-          etaper allerøverst, men ejer besluttede 25/8 at KUN advarsler må stå
-          over dem: en trup under minimum og udløbende kontrakter er de eneste
-          ting på siden der koster point hvis de overses (Clarity: 94,65%
-          scroll-dybde — synlighed er ikke problemet, punktér de dyre ting). */}
+      {/* Squad warning — ALLERØVERST i indholdsflowet, over dagens etaper.
+          #3915 satte oprindeligt dagens etaper allerøverst, men ejer besluttede
+          25/8 at KUN advarsler må stå over dem: en trup under minimum og
+          udløbende kontrakter er de eneste ting på siden der koster point hvis
+          de overses (Clarity: 94,65% scroll-dybde — synlighed er ikke problemet,
+          punktér de dyre ting). Kontraktfristen står siden #9447 som én linje i
+          sidehovedet ovenfor, stadig over dagens etaper. */}
       {seniorStartWarning && (
         <div data-dashboard-card="seniorStartsWarning" className="mb-4 px-4 py-3 rounded-cz text-sm border flex flex-wrap items-center gap-2 bg-cz-danger-bg text-cz-danger border-cz-danger/30">
           <AlertTriangleIcon size={16} className="shrink-0" />
@@ -672,43 +641,6 @@ export default function DashboardPage() {
             {t("dashboard:squadWarning.ctaMyTeam")}
             <ChevronRightIcon size={13} aria-hidden="true" />
           </Link>
-        </div>
-      )}
-
-      {/* #1150 · Contract renewal warning — separat fra squad-cap-warningen
-          ovenfor (anden årsag, samme visuelle sprog). Vises når der er
-          udløbende kontrakter, uanset squad-cap-status — MEDMINDRE spilleren
-          har lukket den for resten af sæsonen (#4387, ejer-go i Discord-tråden
-          29/8) og ingen NY rytter er kommet ind i vinduet siden da. */}
-      {expiringContractCount > 0 && showContractExpiryNotice && (
-        <div data-dashboard-card="contractWarning" className="mb-4 px-4 py-3 rounded-cz text-sm border flex flex-wrap items-center gap-2 bg-cz-warning-bg text-cz-warning border-cz-warning/30">
-          <AlertTriangleIcon size={16} className="shrink-0" />
-          <span className="flex-1 min-w-[200px]">{t("dashboard:contractWarning.message", { count: expiringContractCount })}</span>
-          {/* #4387 — egen flex-gruppe (i stedet for løse ms-auto-børn på det
-              yderste flex-wrap) så handlingerne wrapper som ÉN blok under
-              beskeden på mobil, i stedet for at knække midt i teksten. */}
-          <div className="flex items-center gap-2 shrink-0 ms-auto">
-            <Link to="/team" className="inline-flex items-center gap-0.5 text-xs underline opacity-70 hover:opacity-100">
-              {t("dashboard:contractWarning.cta")}
-              <ChevronRightIcon size={13} aria-hidden="true" />
-            </Link>
-            {/* Sekundær handling: samme effekt som X-knappen (dismiss for resten
-                af sæsonen), for spilleren der aktivt vælger at lade kontrakten
-                udløbe fremfor blot at lukke en advarsel. */}
-            <button
-              type="button"
-              onClick={dismissContractExpiryNotice}
-              className="text-xs underline opacity-70 hover:opacity-100">
-              {t("dashboard:contractWarning.letExpire")}
-            </button>
-            <button
-              type="button"
-              onClick={dismissContractExpiryNotice}
-              className="text-cz-warning hover:opacity-100 opacity-70 leading-none px-1"
-              aria-label={t("dashboard:contractWarning.dismissAria")}>
-              <XIcon size={16} aria-hidden="true" />
-            </button>
-          </div>
         </div>
       )}
 
@@ -869,7 +801,7 @@ export default function DashboardPage() {
                       <span className="text-cz-3 text-xs whitespace-nowrap">
                         {t("dashboard:seasonBanner.stages", { completed: poolStages.completed, total: poolStages.total })}
                         {poolStages.inProgress > 0 && (
-                          <span className="text-cz-accent-t ms-1">· {t("dashboard:seasonBanner.stagesLive", { count: poolStages.inProgress })}</span>
+                          <span className="text-cz-1 font-medium ms-1">· {t("dashboard:seasonBanner.stagesLive", { count: poolStages.inProgress })}</span>
                         )}
                       </span>
                       <ProgressMeter
@@ -1075,7 +1007,7 @@ export default function DashboardPage() {
                         </div>
                       </div>
                       <div className="text-right ms-3">
-                        <p className="text-cz-accent-t font-mono text-sm font-bold">{formatNumber(a.current_price)} CZ$</p>
+                        <p className="text-cz-1 font-mono text-sm font-bold tabular-nums">{formatNumber(a.current_price)} CZ$</p>
                         <p className={`text-xs font-mono ${urgent ? "text-cz-danger animate-pulse" : "text-cz-3"}`}>{timeLeft}</p>
                       </div>
                     </div>
@@ -1127,7 +1059,7 @@ export default function DashboardPage() {
                         : t("dashboard:cards.transfers.to", { name: o.seller?.name })}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-cz-accent-t font-mono text-sm">{formatNumber(getEffectiveOfferAmount(o))} CZ$</p>
+                      <p className="text-cz-1 font-mono text-sm tabular-nums">{formatNumber(getEffectiveOfferAmount(o))} CZ$</p>
                       <span className={`text-3xs ${needsAction ? "text-cz-warning" : "text-cz-3"}`}>
                         {needsAction
                           ? t("dashboard:cards.transfers.needsAction")
@@ -1243,7 +1175,7 @@ export default function DashboardPage() {
                   <Fragment key={s.id}>
                     {/* #2328 — egen række uden for top-5 skilles visuelt fra
                         top-5-blokken med en tynd skillelinje, så spring i
-                        placeringsnummeret (fx #5 → #14) ikke ser ud som en fejl. */}
+                        placeringsnummeret (fx 5 → 14) ikke ser ud som en fejl. */}
                     {s._isOwnRowBreak && (
                       <div className="border-t border-cz-border my-1" aria-hidden="true" />
                     )}
@@ -1253,7 +1185,7 @@ export default function DashboardPage() {
                         tabellerne, saa dashboardet ser ud som /standings. */}
                     <Link to={standingsLink}
                       className={`${isMe ? (isLeader ? "cz-me-block-bar " : "cz-me-block ") : ""}flex items-center gap-3 py-1.5 -mx-2 px-2 rounded-cz transition-colors ${isLeader ? "bg-cz-accent/8" : "hover:bg-cz-subtle"}`}>
-                      <span className={`font-mono text-xs w-4 text-right shrink-0 ${isLeader ? "text-cz-accent-t" : "text-cz-3"}`}>#{s._rank}</span>
+                      <span className={`font-mono text-xs w-4 text-right shrink-0 tabular-nums ${isLeader ? "text-cz-1 font-bold" : "text-cz-3"}`}>{s._rank}</span>
                       <div className="w-28 shrink-0 min-w-0">
                         <div className="flex items-center gap-1 min-w-0">
                           <p className={`text-sm truncate ${isMe ? "text-cz-1 font-medium" : "text-cz-2"}`}>{s.team?.name}</p>
@@ -1262,7 +1194,7 @@ export default function DashboardPage() {
                               AI-hold tælles nu med i rangberegningen og kan optræde i
                               top-5, og skal kunne skelnes ligesom på målsiden. */}
                           {s.team?.is_ai && (
-                            <span className="shrink-0 rounded border border-cz-border px-1 py-0.5 text-3xs font-medium uppercase text-cz-3">
+                            <span className="shrink-0 rounded border border-cz-border px-1 py-0.5 text-3xs font-medium text-cz-3">
                               {t("dashboard:cards.standings.aiBadge")}
                             </span>
                           )}
@@ -1395,7 +1327,7 @@ export default function DashboardPage() {
             title={
               <>
                 {t("dashboard:cards.riderRanking.title")}
-                <span className="ms-2 font-data text-2xs uppercase tracking-[.08em] text-cz-3 align-middle">
+                <span className={`ms-2 font-data text-2xs uppercase tracking-[.08em] text-cz-3 align-middle ${SENTENCE_CASE}`}>
                   {t("dashboard:cards.riderRanking.scopeLabel")}
                 </span>
               </>
@@ -1421,7 +1353,7 @@ export default function DashboardPage() {
               {riderRanking.map((r, i) => (
                 <RiderLink key={r.rider_id} id={r.rider_id}
                   className="flex items-center gap-3 py-1.5 hover:bg-cz-subtle rounded-cz -mx-2 px-2 transition-colors">
-                  <span className={`font-mono text-xs w-4 text-right shrink-0 ${i === 0 ? "text-cz-accent-t" : "text-cz-3"}`}>#{i + 1}</span>
+                  <span className={`font-mono text-xs w-4 text-right shrink-0 tabular-nums ${i === 0 ? "text-cz-1 font-bold" : "text-cz-3"}`}>{i + 1}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-cz-1 text-sm truncate">
                       {r.nationality_code && <Flag code={r.nationality_code} className="me-1" />}
@@ -1434,7 +1366,7 @@ export default function DashboardPage() {
                       {r.classic_wins > 0 && ` · ${t("dashboard:cards.riderRanking.classicWins", { count: r.classic_wins })}`}
                     </p>
                   </div>
-                  <span className="font-mono font-bold text-cz-accent-t text-sm shrink-0">{t("dashboard:cards.riderRanking.points", { points: formatNumber(r.points || 0) })}</span>
+                  <span className="font-mono font-bold text-cz-1 text-sm shrink-0 tabular-nums">{t("dashboard:cards.riderRanking.points", { points: formatNumber(r.points || 0) })}</span>
                 </RiderLink>
               ))}
             </div>
@@ -1464,7 +1396,7 @@ export default function DashboardPage() {
           <div>
               <div className="grid sm:grid-cols-3 gap-4">
                 <div>
-                  <p className="font-data text-2xs uppercase tracking-[.08em] text-cz-3 mb-2">{t("dashboard:cards.board.satisfaction")}</p>
+                  <p className={`mb-2 ${STAT_LABEL}`}>{t("dashboard:cards.board.satisfaction")}</p>
                   <div className="flex items-center gap-3">
                     <ProgressMeter
                       value={displaySatisfaction}
@@ -1477,11 +1409,11 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 <div>
-                  <p className="font-data text-2xs uppercase tracking-[.08em] text-cz-3 mb-2">{t("dashboard:cards.board.focus")}</p>
+                  <p className={`mb-2 ${STAT_LABEL}`}>{t("dashboard:cards.board.focus")}</p>
                   <p className="text-cz-1 text-sm">{board.focus ? t(`dashboard:board.focus.${board.focus}`, { defaultValue: board.focus }) : "—"}</p>
                 </div>
                 <div>
-                  <p className="font-data text-2xs uppercase tracking-[.08em] text-cz-3 mb-2">{t("dashboard:cards.board.budgetMultiplier")}</p>
+                  <p className={`mb-2 ${STAT_LABEL}`}>{t("dashboard:cards.board.budgetMultiplier")}</p>
                   <p className={`font-mono font-bold text-sm ${board.budget_modifier >= 1 ? "text-cz-success" : "text-cz-danger"}`}>
                     ×{board.budget_modifier?.toFixed(2) || "1.00"}
                   </p>
@@ -1505,7 +1437,7 @@ export default function DashboardPage() {
                   <div className="grid grid-cols-2 gap-3 mt-3">
                     {Object.values(boardOutlook.score_breakdown?.categories || {}).map((category) => (
                       <div key={category.key} className="flex flex-col bg-cz-subtle rounded-cz p-3 border border-cz-border">
-                        <p className="font-data text-2xs uppercase tracking-[.08em] text-cz-3 break-words hyphens-auto">{resolveCategoryLabel(t, category)}</p>
+                        <p className={`break-words hyphens-auto ${STAT_LABEL}`}>{resolveCategoryLabel(t, category)}</p>
                         <div className="flex items-center justify-between gap-2 mt-auto pt-1 mb-1.5 min-h-6">
                           {category.score_pct > 100 ? (
                             <StatusBadge state="won" emphasis className="whitespace-nowrap">

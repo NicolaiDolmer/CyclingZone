@@ -366,7 +366,9 @@ for (const endpoint of [
       await expect(auctions.locator('a').first()).toBeVisible();
       if (endpoint.includes('season_standings')) {
         await expect(page.locator('[data-loading-region="standings"]')).toHaveAttribute('aria-busy', 'true');
-        await expect(page.locator('main header a[href="/finance"]').getByText(/^0 CZ\$(?: til rådighed)?$/)).toHaveCount(0);
+        // #9447: the balance stands in the menu only; while it is unresolved the menu shows no zero default.
+        await expect(page.locator('main header a[href="/finance"]')).toHaveCount(0);
+        await expect(page.getByText(/^0 CZ\$(?: til rådighed)?$/).filter({ visible: true })).toHaveCount(0);
       }
     } finally { release(); }
   });
@@ -397,7 +399,9 @@ for (const identity of ['teams', 'seasons']) {
         await expect.poll(() => held).toBe(true);
         await expect(page.locator('main header')).toBeVisible({ timeout: 2500 });
         await expect(page.getByRole('heading', { name: 'Dagens etaper', exact: true })).toBeVisible();
-        await expect(page.locator('main header a[href="/finance"]').getByText(/^0 CZ\$(?: til rådighed)?$/)).toHaveCount(0);
+        // #9447: the balance stands in the menu only; while it is unresolved the menu shows no zero default.
+        await expect(page.locator('main header a[href="/finance"]')).toHaveCount(0);
+        await expect(page.getByText(/^0 CZ\$(?: til rådighed)?$/).filter({ visible: true })).toHaveCount(0);
         await page.evaluate(() => {
           const samples: boolean[] = [];
           Reflect.set(window, '__stripPresence', samples);

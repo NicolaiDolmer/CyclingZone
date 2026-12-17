@@ -47,6 +47,7 @@
     "subtitle": "Divisie {division} · {count, plural, one {1 renner} other {# renners}}",
     "incoming": "+{count} erbij",
     "outgoing": "−{count} eraf",
+    "contractsExpiring": "{count, plural, one {Het contract van 1 renner loopt af} other {De contracten van # renners lopen af}} bij de seizoenswissel",
     "lockedInBids": "{value} CZ$ vast in biedingen"
   },
   "nextActions": {
@@ -297,7 +298,7 @@
       "emptyCta": "De volledige ranglijst bekijken",
       "emptyHint": "De ranglijst wordt na elke afgeronde koersdag bijgewerkt.",
       "aiBadge": "AI",
-      "managerRank": "#{rank} onder de managers"
+      "managerRank": "{rank, selectordinal, one {#e} two {#e} few {#e} other {#e}} onder de managers"
     },
     "board": {
       "title": "Status van het bestuur",

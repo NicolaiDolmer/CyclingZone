@@ -158,7 +158,7 @@ test("kontakten slukket: Hjaelp viser dagens tekst, aldrig tvillingen; taendt: o
   assert.equal(isHelpBlockVisible("transfers", "midRaceTransfers", {}), true);
 });
 
-test("kontakten slukket: menu, dashboard og Oekonomi viser kun det ekstra, naar noget er laast", () => {
+test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er laast; dashboardet gentager det ikke", () => {
   const component = src("./LockedSaleEscrows.tsx");
   assert.match(component, /if \(total <= 0\) return null;/, "linjen under saldoen skjules uden laaste salg");
   assert.match(component, /if \(data\.total <= 0\) return null;/, "boksen skjules uden laaste salg");
@@ -166,7 +166,9 @@ test("kontakten slukket: menu, dashboard og Oekonomi viser kun det ekstra, naar 
   const dashboard = src("../../pages/DashboardPage.jsx");
   const finance = src("../../pages/FinancePage.jsx");
   assert.match(layout, /<LockedSalesLine refreshKey=\{balance\}/);
-  assert.match(dashboard, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
+  // #9447 (ejer 17/12): saldoen staar kun i menuen, saa dashboardet gentager hverken
+  // den eller linjen under den.
+  assert.doesNotMatch(dashboard, /LockedSalesLine/);
   assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
   assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.
