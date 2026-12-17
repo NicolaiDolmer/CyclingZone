@@ -1002,6 +1002,9 @@ const PROFILE_WAIT_MS = 2000;
 // efter dette loft, så spilleren ikke står med et skelet til næste reload.
 const TEAM_WAIT_MS = 10_000;
 
+// Fanerne der læser træningshistorikken (RiderTrainingTab, RiderDevelopmentTab).
+const TRAINING_HISTORY_TABS = ["training", "development"];
+
 export default function RiderStatsPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -1013,7 +1016,9 @@ export default function RiderStatsPage() {
     return VALID_RIDER_TABS.includes(requested) ? requested : "overview";
   });
   const training = useTraining();
-  const trainingHistory = useTrainingHistory();
+  // #9056: historikken (ca. 5 MB for et gennemsnitshold) hentes først, når en fane
+  // der viser den, er åben. Én gang hentet bliver den stående for resten af besøget.
+  const trainingHistory = useTrainingHistory({ enabled: TRAINING_HISTORY_TABS.includes(String(tab)) });
   // #8755: rosteret overlever key={id}-remountet, saa switcher-baren ikke
   // forsvinder (og pile-taster tabes) mens naeste rytters trup hentes igen.
   const [lastRoster, setLastRoster] = useState(/** @type {Array<{ id: string, firstname?: string, lastname?: string }>} */ ([]));
