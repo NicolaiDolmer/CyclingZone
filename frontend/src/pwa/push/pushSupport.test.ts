@@ -211,13 +211,22 @@ test("indbakkekortet: storage taeller op og taaler skrald og blokeret storage", 
   writeInboxCardDismissed(null, CARD_NOW);
 });
 
-test("indbakkekortet: sidder i indbakken og bruger sin egen tekst og maaling", () => {
+test("indbakkeknappen (#9447): stille knap i Mine-rammens filterraekke, samme regler og samme lagrede tilstand", () => {
   const page = readFileSync(new URL("../../pages/NotificationsPage.jsx", import.meta.url), "utf8");
-  assert.match(page, /<PushInboxCard \/>/);
-  const comp = readFileSync(new URL("./PushInboxCard.tsx", import.meta.url), "utf8");
-  assert.match(comp, /push\.inboxCard\.title/);
-  assert.match(comp, /push\.inboxCard\.body/);
+  // Intet kort over listen mere (PT L29); knappen sidder i filterraekken.
+  assert.doesNotMatch(page, /PushInboxCard/);
+  assert.match(page, /trailing=\{pushOffer\.visible \? \(\s*<PushInboxButton/);
+  assert.match(page, /testId="push-inbox-enable-mobile"/);
+  const comp = readFileSync(new URL("./PushInboxButton.tsx", import.meta.url), "utf8");
+  // Et "Ikke nu" fra det gamle kort respekteres: samme regel og samme noegle.
+  assert.match(comp, /shouldShowInboxCard\(inboxCardContext\(false\)\)/);
+  assert.match(comp, /shouldShowInboxCard\(inboxCardContext\(Boolean\(sub\)\)\)/);
+  assert.match(comp, /readInboxCardState\(safeStorage\(\)\)/);
+  assert.match(comp, /writeInboxCardDismissed\(safeStorage\(\)\)/);
   assert.match(comp, /logPushOptInShown\("inbox"\)/);
-  assert.match(comp, /logPushOptInAnswered\("inbox", "not_now"\)/);
-  assert.match(comp, /variant="primary"/);
+  assert.match(comp, /t\("push\.enable"\)/);
+  // Aldrig gold: siden har sin ene gold andetsteds (TASTE), og knappen er stille.
+  assert.match(comp, /variant="secondary"/);
+  assert.doesNotMatch(comp, /variant="primary"/);
+  assert.equal(INBOX_CARD_STORAGE_KEY, "cz.pushInboxCard.v1");
 });

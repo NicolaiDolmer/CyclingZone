@@ -5,17 +5,24 @@
 //
 // Alle navne, hold og beløb er opdigtet prøvedata. Ingen rigtige spillerdata.
 //
-//   node tests/e2e/9447-inbox.shots.ts <baseURL> <outDir> <before|after>
+//   node tests/e2e/9447-inbox.shots.ts <baseURL> <outDir> <before|after|maal>
+//
+// Push-tilbuddet er slået til i begge faser (pushFake.ts): FØR viser det gamle
+// kort over fanerne, EFTER knappen "Slå push til" i Mine-rammens filterrække.
+// "maal" måler knap og filter ved 320, 360 og 390 px på alle fem sprog og gemmer
+// et udsnit af rammens første række pr. kombination (#9447, ejer 17/12).
 
 import { chromium, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 // @ts-expect-error fixtures.js er utypet JavaScript
 import { installNetworkMocks, installMessagesMocks, login, stabilizePage, corsHeaders, TEST_USER } from "./fixtures.js";
+import { installPushFake } from "./pushFake.ts";
 
 const BASE = process.argv[2] || "http://127.0.0.1:5944";
 const OUT = resolve(process.argv[3] || "../pr-screens/9447-inbox");
-const PHASE = process.argv[4] === "before" ? "before" : "after";
+const MODE = process.argv[4];
+const PHASE = MODE === "before" ? "before" : "after";
 mkdirSync(OUT, { recursive: true });
 
 const HOUR = 60 * 60 * 1000;
@@ -132,6 +139,7 @@ async function shoot({ width, height, label, mobile }: Shot) {
   installMessagesMocks(page);
   await installSampleData(page);
   await stabilizePage(page);
+  await installPushFake(page, { permission: "default" });
   await login(page);
 
   const snap = async (name: string) => {
@@ -191,6 +199,80 @@ async function shoot({ width, height, label, mobile }: Shot) {
   await browser.close();
 }
 
-await shoot({ width: 1440, height: 900, label: "computer-1440", mobile: false });
-await shoot({ width: 390, height: 844, label: "telefon-390", mobile: true });
-console.log(`skrev ${PHASE}-billeder til ${OUT}`);
+const LANGS = ["en", "da", "es", "fr", "nl"] as const;
+const WIDTHS = [320, 360, 390] as const;
+
+/** Rammens første række på telefon: filter og "Slå push til" ved 320/360/390 på fem sprog. */
+async function measure() {
+  const browser = await chromium.launch({
+    args: ["--font-render-hinting=none"],
+    executablePath: process.env.PW_CHROMIUM_PATH || undefined,
+  });
+  const rows: Record<string, unknown>[] = [];
+  for (const width of WIDTHS) {
+    for (const lang of LANGS) {
+      const context = await browser.newContext({
+        baseURL: BASE, viewport: { width, height: 740 }, deviceScaleFactor: 2,
+        isMobile: true, hasTouch: true, colorScheme: "light",
+      });
+      const page = await context.newPage();
+      await installNetworkMocks(page);
+      installMessagesMocks(page);
+      await installSampleData(page);
+      await stabilizePage(page);
+      // Efter stabilizePage (som låser DA): sproget skiftes først efter login.
+      await page.addInitScript(() => {
+        const lang = window.localStorage.getItem("cz.shotLang");
+        if (lang) window.localStorage.setItem("cz_lang", lang);
+      });
+      await installPushFake(page, { permission: "default" });
+      await login(page);
+      await page.evaluate((l) => window.localStorage.setItem("cz.shotLang", l), lang);
+      await page.goto("/notifications");
+      const button = page.getByTestId("push-inbox-enable-mobile");
+      await button.waitFor();
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => {
+        const btn = document.querySelector('[data-testid="push-inbox-enable-mobile"]') as HTMLElement;
+        const bar = document.querySelector('[data-testid="table-title-bar"]') as HTMLElement;
+        const row = bar.parentElement as HTMLElement;
+        const select = bar.querySelector("select") as HTMLSelectElement | null;
+        const label = select?.parentElement as HTMLElement | null;
+        const r = (el: Element | null) => {
+          const b = el?.getBoundingClientRect();
+          return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right) } : null;
+        };
+        // Afkortet filtertekst: et barn med tekst, der er bredere end sin boks.
+        const clipped = Array.from(bar.querySelectorAll("*")).some(
+          (el) => (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1 && (el as HTMLElement).innerText?.trim(),
+        );
+        return {
+          buttonText: btn.innerText.trim(), button: r(btn), bar: r(bar), row: r(row), filterLabel: r(label),
+          selected: select?.selectedOptions?.[0]?.text ?? null,
+          overlap: (label?.getBoundingClientRect().right ?? 0) > btn.getBoundingClientRect().left,
+          clipped, oneLine: Math.abs(btn.getBoundingClientRect().top - bar.getBoundingClientRect().top) < 30,
+          pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      rows.push({ width, lang, ...m });
+      const box = await page.getByTestId("table-title-bar").first().locator("xpath=..").boundingBox();
+      if (box) {
+        await page.screenshot({
+          path: resolve(OUT, `maal-${width}-${lang}.png`),
+          clip: { x: 0, y: Math.max(0, box.y - 120), width, height: box.height + 200 },
+        });
+      }
+      await context.close();
+    }
+  }
+  await browser.close();
+  console.log(JSON.stringify(rows, null, 1));
+}
+
+if (MODE === "maal") {
+  await measure();
+} else {
+  await shoot({ width: 1440, height: 900, label: "computer-1440", mobile: false });
+  await shoot({ width: 390, height: 844, label: "telefon-390", mobile: true });
+  console.log(`skrev ${PHASE}-billeder til ${OUT}`);
+}

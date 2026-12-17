@@ -8,11 +8,11 @@
       "area": "interface",
       "en": {
         "title": "Inbox is calmer and asks before deleting.",
-        "body": "Messages are now rows in one list, with the filter at the top of the list. Delete read is a grey button, and I ask you to confirm before I delete."
+        "body": "Messages are now rows in one list, with the filter at the top of the list. Delete read is a grey button, and I ask you to confirm before I delete. The push card is gone: if push is not on yet, a quiet Turn on push button sits next to the filter. You still find all push settings under Profile, Notifications."
       },
       "da": {
         "title": "Indbakken er roligere og spørger før sletning.",
-        "body": "Beskederne er nu rækker i én liste, med filteret øverst i listen. Slet læste er en grå knap, og jeg beder dig bekræfte, før jeg sletter."
+        "body": "Beskederne er nu rækker i én liste, med filteret øverst i listen. Slet læste er en grå knap, og jeg beder dig bekræfte, før jeg sletter. Push-kortet er væk: har du ikke slået push til, står en stille knap Slå push til ved siden af filteret. Alle push-indstillinger finder du stadig under Profil, Notifikationer."
       },
       "refs": [
         9447

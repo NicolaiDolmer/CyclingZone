@@ -22,7 +22,7 @@ import SeasonSquadPromotions from "../components/notifications/SeasonSquadPromot
 import { useNotificationRaceSquads } from "../components/notifications/useNotificationRaceSquads.ts"; // #8853
 import { aggregateRaceId, notificationRaceId } from "../components/notifications/notificationRaceSquad.ts"; // #8853
 import RaceLevelBadge from "../components/race/RaceLevelBadge.tsx"; // #8853
-import PushInboxCard from "../pwa/push/PushInboxCard.tsx"; // #8784 spor 10 A
+import PushInboxButton, { usePushInboxOffer } from "../pwa/push/PushInboxButton.tsx"; // #9447 (før #8784 spor 10 A)
 import { DISCORD_INVITE_URL } from "../lib/externalLinks.js"; // #5130
 import { formatNumber, formatDate } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
@@ -484,9 +484,20 @@ export default function NotificationsPage() {
     setToasts(prev => prev.filter(item => item.id !== id));
   }
 
+  // #9447 (ejer 17/12): push-tilbuddet er en stille knap i Mine-rammens
+  // filterrække, ikke et kort over listen. Når push er slået til, forsvinder
+  // knappen, og en kvittering peger på Indstillinger.
+  const pushOffer = usePushInboxOffer(() => {
+    showToast(`push-enabled-${Date.now()}`, "success", tCommon("push.offer.done"));
+  });
+
+  function showToast(id, tone, title) {
+    setToasts(prev => [...prev, { id, tone, title }]);
+  }
+
   function notifyMutationFailed(action, error, context) {
     const id = `notif-error-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts(prev => [...prev, { id, tone: "danger", title: t("error.mutationFailed") }]);
+    showToast(id, "danger", t("error.mutationFailed"));
     reportActionFailure(action, { reason: error?.message, context });
   }
 
@@ -823,10 +834,6 @@ export default function NotificationsPage() {
         ) : null}
       />
 
-      {/* #8784 spor 10 A: push-tilbud oeverst i indbakken (skjult naar push er
-          slaaet til, blokeret, paa iOS i browseren eller efter "Ikke nu"). */}
-      <PushInboxCard />
-
       {/* Primary tabs */}
       <Tabs value={tab} onChange={setTab} className="mb-4">
         <TabList label={t("page.title")} overflowHint>
@@ -862,7 +869,15 @@ export default function NotificationsPage() {
         // indlæsning, fejl, tom og rækker (PAGE_TEMPLATES "canonical states"), så
         // et filter, der tømmer listen, altid kan slås fra igen.
         <div className={WRAP}>
+          {/* #9447: "Slå push til" står til højre i filterrækken. Computer: kittets
+              trailing-plads. Telefon (trailing er skjult under 640 px): samme
+              linje, knappen som søskende til højre for filteret. */}
+          <div className="flex items-stretch max-sm:border-b max-sm:border-cz-border">
           <TableTitleBar
+            className="min-w-0 flex-1 max-sm:border-b-0"
+            trailing={pushOffer.visible ? (
+              <PushInboxButton busy={pushOffer.busy} onClick={pushOffer.enable} />
+            ) : null}
             page="inbox-mine"
             choices={[{
               key: "category",
@@ -879,6 +894,12 @@ export default function NotificationsPage() {
               ],
             }]}
           />
+          {pushOffer.visible && (
+            <div className="flex flex-none items-center py-1 pe-3 sm:hidden">
+              <PushInboxButton busy={pushOffer.busy} onClick={pushOffer.enable} testId="push-inbox-enable-mobile" />
+            </div>
+          )}
+          </div>
           {notifLoading ? (
             <div className="p-4"><SkeletonLines lines={5} /></div>
           ) : notifLoadError ? (
