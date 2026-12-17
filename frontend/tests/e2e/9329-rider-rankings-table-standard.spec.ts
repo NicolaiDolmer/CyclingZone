@@ -139,10 +139,17 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     await expect(block).toContainText("Nation");
     await expect(block).toContainText("Rytter");
     await expect(table.getByRole("columnheader", { name: "Nation", exact: true })).toHaveCount(0);
+    // aria-sort hører ikke hjemme på den samlede overskrift «Nation Rytter»: nationens
+    // knap bærer selv sin tilstand (kontrollen af PR #9444).
+    const nationButton = block.getByRole("button", { name: /Nation/ });
+    await expect(block).not.toHaveAttribute("aria-sort", /.+/);
+    await expect(nationButton).toHaveAttribute("aria-pressed", "false");
     // Første klik er faldende (som på den slukkede side): SLO øverst, derefter BEL.
-    await block.getByRole("button", { name: /Nation/ }).click();
+    await nationButton.click();
     await expect(table.locator("tbody tr").first().locator(".fi-si")).toHaveCount(1);
-    await block.getByRole("button", { name: /Nation/ }).click();
+    await expect(nationButton).toHaveAttribute("aria-pressed", "true");
+    await expect(block).not.toHaveAttribute("aria-sort", /.+/);
+    await nationButton.click();
     await expect(table.locator("tbody tr").first().locator(".fi-be")).toHaveCount(1);
 
     test.skip(mode !== "page", "browseren tegner rammen som boks (ældre CSS); resten gælder side-rul");
@@ -179,6 +186,26 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     await expect(rows).toHaveCount(3);
     const ranks = await rows.evaluateAll((trs) => trs.map((tr) => tr.querySelector("td")?.textContent?.trim().match(/^\d+/)?.[0]));
     expect(ranks).toEqual(["7", "27", "47"]);
+  });
+
+  test("kontakten tændt: pil ned og Enter åbner næste rytter, ikke landets flag", async ({ page }) => {
+    test.skip(isPhone(page), "piletasterne hører til computerens tabel");
+    const table = await openRankings(page, { engine: true });
+    const rows = table.locator("tbody tr");
+    // Navneblokken har intet fokusmål før rytteren: flaget er et billede uden knap,
+    // og landets navn står stadig som billedtekst.
+    await expect(rows.first().locator("td").first().getByRole("button")).toHaveCount(0);
+    await expect(rows.first().locator("td").first().getByRole("img", { name: "Danmark" })).toHaveCount(1);
+
+    await rows.first().getByRole("link", { name: /.+/ }).first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(":focus")).toHaveAttribute("href", "/riders/rider-9329-2");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(":focus")).toHaveAttribute("href", "/riders/rider-9329-3");
+    await page.keyboard.press("ArrowUp");
+    await expect(page.locator(":focus")).toHaveAttribute("href", "/riders/rider-9329-2");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/riders\/rider-9329-2$/);
   });
 
   test("kontakten tændt: «Kolonner N/M» åbner arket med grupper, og valget gemmes på kontoen", async ({ page }) => {

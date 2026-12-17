@@ -128,6 +128,13 @@ function rankingCountry(rider) {
   return getCountryCode3(rider.nationality_code) ? <RankingCountryFlag code={rider.nationality_code} /> : null;
 }
 
+// #9329 (kontrol af PR #9444): i tabelstandarden er flaget uden knap. Tabellens
+// pil op og ned fokuserer cellens første knap eller link, og det skal være
+// rytteren, ikke flaget. Landets navn står stadig som billedtekst og titel.
+function standardCountry(rider) {
+  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} /> : null;
+}
+
 export default function RiderRankingsPage() {
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
@@ -354,7 +361,8 @@ export default function RiderRankingsPage() {
       key: RIDER_COLUMN_KEY,
       header: t("rankings.thRider"),
       sticky: true,
-      sortKey: "nationality_code",
+      // Ingen sortKey her: så ville aria-sort for nationen stå på den samlede
+      // overskrift. Nationens knap bærer selv sin tilstand (aria-pressed).
       renderHeader: ({ sortDir: dir, onSort: sortBy }) => (
         <span className="flex items-center gap-2">
           <span className={RANK_SLOT} aria-hidden="true" />
@@ -362,6 +370,7 @@ export default function RiderRankingsPage() {
             <button
               type="button"
               onClick={() => sortBy?.("nationality_code")}
+              aria-pressed={nationSortActive}
               aria-description={t("common:table.sortable")}
               className={`${SORT_BUTTON} ${nationSortActive ? "text-cz-1" : "hover:text-cz-2"}`}
             >
@@ -381,7 +390,7 @@ export default function RiderRankingsPage() {
           <span className={`${RANK_SLOT} font-data text-xs font-bold tabular-nums ${i === 0 ? "text-cz-1" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
             {i + 1}
           </span>
-          <span className={NATION_SLOT}>{rankingCountry(rider)}</span>
+          <span className={NATION_SLOT}>{standardCountry(rider)}</span>
           <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
             className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
         </>

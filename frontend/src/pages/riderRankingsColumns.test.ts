@@ -96,6 +96,17 @@ test("tændt: siden tegner med den fælles tabel og ikke med DataTable eller sin
   assert.doesNotMatch(pageSource, /from "\.\.\/components\/ui\/DataTable/, "DataTable må ikke importeres direkte");
 });
 
+test("tændt: navneblokken har intet fokusmål før rytteren, og aria-sort står ikke på «Nation Rytter»", () => {
+  const block = pageSource.slice(pageSource.indexOf("const riderColumn = standard"), pageSource.indexOf("    : {\n      key: RIDER_COLUMN_KEY"));
+  assert.ok(block.length > 0, "den standardiserede navneblok findes");
+  assert.match(block, /\{standardCountry\(rider\)\}/, "flaget i navneblokken er standardCountry (uden knap)");
+  assert.doesNotMatch(block, /rankingCountry\(rider\)/, "knap-flaget hører kun til den slukkede side");
+  assert.doesNotMatch(block, /^\s+sortKey:/m, "en sortKey ville sætte nationens aria-sort på den samlede overskrift");
+  assert.match(block, /aria-pressed=\{nationSortActive\}/, "nationens knap bærer selv sin tilstand");
+  const flag = pageSource.slice(pageSource.indexOf("function standardCountry"), pageSource.indexOf("export default function"));
+  assert.doesNotMatch(flag, /<button|<Tooltip/, "flaget i tabelstandarden er uden knap og uden Tooltip");
+});
+
 test("tændt: sortering og kolonnevalg går gennem tabellens egne props", () => {
   const call = pageSource.slice(pageSource.indexOf("<EngineDataTable"));
   for (const prop of ["sort={sortKey}", "sortDir={sortAsc ? \"asc\" : \"desc\"}", "onSort={handleSort}", "hiddenColumns={"]) {
