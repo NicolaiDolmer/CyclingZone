@@ -1600,7 +1600,7 @@
     "navLabel": "Centre des courses",
     "stageLabel": "Étape {number} sur {total}",
     "oneDayLabel": "Course d'un jour",
-    "divisionLabel": "Div. {tier} groupe {pool}",
+    "divisionLabel": "Division {tier} groupe {pool}",
     "state": {
       "live": "En direct",
       "upcoming": "À venir",

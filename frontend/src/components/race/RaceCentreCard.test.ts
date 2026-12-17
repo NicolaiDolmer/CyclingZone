@@ -50,7 +50,7 @@ test("opstillings-linjen er stadig scopet til egne løb (card.isOwn)", () => {
 
 test("#9447: tilstandens mærke er kittets ene Badge, ikke StatusBadge", () => {
   assert.match(source, /import Badge from "\.\.\/ui\/Badge\.tsx"/);
-  assert.match(source, /<Badge tone=\{stateBadge\.tone\}>/);
+  assert.match(source, /<Badge\s+tone=\{stateBadge\.tone\}/);
   assert.doesNotMatch(source, /StatusBadge/);
 });
 
@@ -83,15 +83,36 @@ test("#9447: kortets padding følger kort-opskriften (16 px på telefon, 20 px f
   assert.match(source, /<Card className="flex flex-col p-4 sm:p-5"/);
 });
 
-test("#9447 (ejer-valg 1A): kun Live-kortets \"Watch live\" er gold; filmen er secondary", () => {
-  const primaries = source.match(/variant: "primary"/g) ?? [];
-  assert.equal(primaries.length, 1, "én gold primary i kortet");
+test("#9447 (ejer-valg 1A): kun det første egne livekort får guld", () => {
+  const page = readFileSync(join(__dirname, "../../pages/RaceCentrePage.jsx"), "utf8");
+  assert.match(
+    page,
+    /const primaryLiveCard = ownCards\.find\(\(card\) => card\.state === "live"\);/,
+  );
+  assert.match(page, /isPrimaryLive: card === primaryLiveCard/);
+});
+
+test("livekort bevarer deres link og bruger kun guld, når siden vælger dem", () => {
   assert.match(
     source,
-    /variant: "primary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchLive"\)\}/,
+    /<Link to=\{raceHref\} className=\{buttonClass\(\{ variant: isPrimaryLive \? "primary" : "secondary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchLive"\)\}/,
   );
   assert.match(
     source,
+    /<Link to=\{raceHref\} className=\{buttonClass\(\{ variant: "ghost", size: "sm" \}\)\}>\s*\{t\("raceCentre\.action\.viewRace"\)\}/,
+  );
+});
+
+test("filmen på afsluttede kort bruger den almindelige knap", () => {
+  assert.match(
+    source,
     /variant: "secondary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchFilm"\)\}/,
+  );
+});
+
+test("livemærket har en dekorativ prik, der kun pulserer uden reduceret bevægelse", () => {
+  assert.match(
+    source,
+    /icon=\{state === "live" \? \(\s*<span aria-hidden="true" className="[^"]*\bmotion-safe:animate-pulse\b[^"]*" \/>\s*\) : null\}/,
   );
 });

@@ -276,6 +276,8 @@ export default function RaceCentrePage() {
 
   const ownCards = cards.filter((c) => c.isOwn);
   const otherCards = cards.filter((c) => !c.isOwn);
+  // Ejer-valg 1A (17/12): kun managerens eget live-løb får guld, og kun det første.
+  const primaryLiveCard = ownCards.find((card) => card.state === "live");
 
   function renderCard(card) {
     const key = `${card.raceId}:${card.stageNumber}`;
@@ -300,6 +302,7 @@ export default function RaceCentrePage() {
       podium,
       ownBest: best,
       hasFilm: card.state === "finished" && podium.length > 0,
+      isPrimaryLive: card === primaryLiveCard,
     };
     if (card.state !== "live") return <RaceCentreCard key={key} {...common} />;
     return (

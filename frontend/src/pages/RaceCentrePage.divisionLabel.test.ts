@@ -24,6 +24,7 @@ test("#9447 (4A): reserve-teksten raceCentre.divisionLabel har ingen forkortelse
     en: "Division {tier} pool {pool}",
     da: "Division {tier} pulje {pool}",
     es: "División {tier} grupo {pool}",
+    fr: "Division {tier} groupe {pool}",
     nl: "Divisie {tier} poule {pool}",
   };
   for (const [lang, text] of Object.entries(expected)) {

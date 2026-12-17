@@ -1,7 +1,7 @@
 // #3858 (bølge 2 — Race Centre, mockup-kontrakt godkendt 17/8): ét etape-kort
 // på sendefladen. Tre tilstande:
 //   LIVE     — rødt mærke + seneste film-linje + afspilnings-meter +
-//              gold "Watch live" (eneste gold på siden, se #9447 nedenfor)
+//              "Watch live" (guld kun på det første egne løb)
 //   UPCOMING — nedtælling + opstillings-status + ghost "Review tactics"
 //   FINISHED — top-resultat m. egen rytter fremhævet + secondary "Watch the
 //              race film" + ghost "Full result"
@@ -14,8 +14,7 @@
 // #9447 (designgennemgang 17/12): kortet følger de godkendte regler for små
 // labels (sætningsstil bag sentence_case_8725, som kittet), mærker (kittets ene
 // Badge, #9065) og divisionens navn (divisionLabel, #6514: ingen lang tankestreg).
-// Ejer-valg 1A (17/12): én gold primary pr. view er bindende, så kun Live-kortets
-// "Watch live" er gold; "Watch the race film" er secondary.
+// Siden giver det første egne livekort guld; andre divisioner får en stille indgang (ejer-valg 1A). "Watch the race film" er secondary.
 import { Link } from "react-router";
 import {
   Card,
@@ -89,6 +88,7 @@ export default function RaceCentreCard({
   podium = [],
   ownBest = null,
   hasFilm = false,
+  isPrimaryLive = false,
 }) {
   const { raceId, raceName, state, scheduledMs, stageLabel, divisionLabel } = card;
   const stateBadge = STATE_BADGE[state] ?? STATE_BADGE.finished;
@@ -108,7 +108,14 @@ export default function RaceCentreCard({
             {[stageLabel, formatDivisionLabel(divisionLabel), slotTime(scheduledMs, timeZone)].filter(Boolean).join("  ·  ")}
           </MetaLine>
         </div>
-        <Badge tone={stateBadge.tone}>{t(stateBadge.labelKey)}</Badge>
+        <Badge
+          tone={stateBadge.tone}
+          icon={state === "live" ? (
+            <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-cz-danger ring-[3px] ring-cz-danger/20 motion-safe:animate-pulse" />
+          ) : null}
+        >
+          {t(stateBadge.labelKey)}
+        </Badge>
       </div>
 
       <div className="mt-4 min-h-[64px] flex-1">
@@ -187,11 +194,8 @@ export default function RaceCentreCard({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-cz-border pt-3">
-        {/* Gold er forbeholdt managerens EGET live-løb ("Watch live"), så siden
-            har én gold primary (#9447, ejer-valg 1A). "Watch the race film" er
-            secondary; andre divisioners løb får en stille indgang. */}
         {state === "live" && (card.isOwn ? (
-          <Link to={raceHref} className={buttonClass({ variant: "primary", size: "sm" })}>
+          <Link to={raceHref} className={buttonClass({ variant: isPrimaryLive ? "primary" : "secondary", size: "sm" })}>
             <PlayIcon size={14} aria-hidden="true" />
             {t("raceCentre.action.watchLive")}
           </Link>
