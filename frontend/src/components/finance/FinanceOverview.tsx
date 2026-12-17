@@ -1,0 +1,517 @@
+// #9447 · Oekonomis nye Overblik, bygget efter ejerens tegning okon2 (17/12,
+// pr-screens/9479-skitse paa grenen docs/9479-okonomi-skitse).
+//
+// Tre kort: "Hvad har jeg" (Balance), "hvad faar jeg" (Denne saeson | Naeste
+// saeson) og "hvad skylder jeg" (FinanceLoanSummary). Linjer med en pil kan
+// foldes ud; tallene kommer fra financeOverviewModel.ts, der aldrig gaetter et tal.
+//
+// TASTE: hairline-kort med 14 px luft, ingen kort i kort, ingen guld paa tal,
+// tabulaere tal, 44 px trykflader, kurven i een neutral farve med slutpunktet
+// markeret (P2), ingen VERSALER og ingen "·"-kaeder.
+import { useId, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import Card from "../ui/Card.jsx";
+import { Segmented } from "../ui/Segmented.jsx";
+import Select from "../ui/Select.jsx";
+import IconBase from "../ui/icons/IconBase.jsx";
+import { AlertTriangleIcon, ChevronDownIcon, ChevronUpIcon } from "../ui/icons/index.jsx";
+import RiderNameCell from "../rider/RiderNameCell.jsx";
+import RaceLink from "../RaceLink.jsx";
+import { formatDate, formatNumber } from "../../lib/intl.js";
+import { renderBackendMessage } from "../../lib/backendMessage";
+import { endsInKey, type LockedSales } from "./lockedSalesModel.ts";
+import type { BalancePoint, DetailRow, FinanceTx, LastDay, Ledger, LedgerLine } from "./financeOverviewModel.ts";
+
+type T = (key: string, options?: Record<string, unknown>) => string;
+
+/** "+84.000" / "−24.910" (rigtigt minustegn, som i tegningen). */
+export function signed(value: number): string {
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${formatNumber(Math.abs(value))}`;
+}
+
+function amountTone(value: number): string {
+  return value >= 0 ? "text-cz-success-t" : "text-cz-danger";
+}
+
+/** Spoergsmaalstegnet i sidehovedet (ikonet findes ikke i kittet; samme streg som kittets ikoner). */
+export function HelpCircleIcon(props: { size?: number; className?: string }) {
+  return (
+    <IconBase {...props} title={undefined}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.2a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1.9-1.1 1.8M12 16.6v.2" />
+    </IconBase>
+  );
+}
+
+/** En linje med pil, der kan foldes ud. Hele linjen er knappen (44 px). */
+function FoldRow({ label, value, strong = false, children, onOpen }: {
+  label: ReactNode;
+  value?: ReactNode;
+  strong?: boolean;
+  children?: ReactNode;
+  onOpen?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const expandable = children != null && children !== false;
+  const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
+  const valueEl = value != null && (
+    <span className={`tabular-nums ${strong ? "font-semibold" : "font-medium"}`}>{value}</span>
+  );
+  if (!expandable) {
+    return (
+      <div className="flex min-h-11 items-center gap-2 border-t border-cz-border text-sm text-cz-1">
+        <span className="flex-1">{label}</span>
+        {valueEl}
+        <span className="w-4 shrink-0" aria-hidden="true" />
+      </div>
+    );
+  }
+  return (
+    <div className="border-t border-cz-border">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
+        className="flex w-full min-h-11 items-center gap-2 text-start text-sm text-cz-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cz-accent"
+      >
+        <span className="flex-1">{label}</span>
+        {valueEl}
+        <Chevron size={16} aria-hidden="true" className="shrink-0 text-cz-3" />
+      </button>
+      {open && <div id={panelId} className="pb-1.5">{children}</div>}
+    </div>
+  );
+}
+
+/** En underlinje i en udfoldning: 13 px, beloebet flugter med linjens tal. */
+function SubRow({ label, value, level }: { label: ReactNode; value?: ReactNode; level?: "race" | "rider" }) {
+  const tone = level === "race" ? "text-cz-1 font-medium" : "text-cz-2";
+  return (
+    <div className={`flex min-h-7 items-center gap-3 pe-6 text-[13px] leading-[18px] ${level === "rider" ? "ps-6" : "ps-3"} ${tone}`}>
+      <span className="flex-1">{label}</span>
+      {value != null && <span className="tabular-nums">{value}</span>}
+    </div>
+  );
+}
+
+function SubNote({ children }: { children: ReactNode }) {
+  return <p className="pe-6 ps-3 py-1 text-[13px] leading-[18px] text-cz-2">{children}</p>;
+}
+
+function translateDetail(t: T, row: DetailRow): { label: string; value: string | null; note: string | null } {
+  const params: Record<string, unknown> = { ...(row.params ?? {}) };
+  if (typeof params.classificationKey === "string") params.classification = t(params.classificationKey);
+  const value = row.display
+    ? t(row.display.key, {
+        ...row.display.params,
+        amount: formatNumber(Number(row.display.params?.amount ?? 0)),
+      })
+    : typeof row.amount === "number"
+      ? signed(row.amount)
+      : null;
+  if (row.label === "finance:ledger.range") {
+    params.low = formatNumber(Number(params.low));
+    params.high = formatNumber(Number(params.high));
+  }
+  return {
+    label: row.rawLabel ?? (row.label ? t(row.label, params) : ""),
+    value,
+    note: row.note ? t(row.note.key, row.note.params) : null,
+  };
+}
+
+function DetailRows({ t, rows }: { t: T; rows: DetailRow[] }) {
+  return (
+    <>
+      {rows.map((row) => {
+        const { label, value, note } = translateDetail(t, row);
+        return (
+          <div key={row.key}>
+            {label && <SubRow label={label} value={value} level={row.level} />}
+            {note && <SubNote>{note}</SubNote>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+// ── Kurven ──────────────────────────────────────────────────────────────────
+
+const CURVE_W = 302;
+const CURVE_H = 58;
+
+/**
+ * Saldoen over saesonen. Een neutral streg, slutpunktet markeret, en hairline som
+ * bund. Tastatur og skaermlaeser laeser kurven som een saetning (fokuserbar).
+ */
+export function BalanceSparkline({ points, label }: { points: BalancePoint[]; label: string }) {
+  if (points.length < 2) return null;
+  const first = points[0].at;
+  const last = points[points.length - 1].at;
+  const span = Math.max(1, last - first);
+  const values = points.map((p) => p.balance);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = Math.max(1, max - min);
+  const pad = 4;
+  const x = (at: number) => ((at - first) / span) * (CURVE_W - 3);
+  const y = (balance: number) => pad + (1 - (balance - min) / range) * (CURVE_H - 2 * pad - 2);
+  const d = `M${points.map((p) => `${x(p.at).toFixed(1)} ${y(p.balance).toFixed(1)}`).join(" L")}`;
+  const end = points[points.length - 1];
+  return (
+    <svg
+      viewBox={`0 0 ${CURVE_W} ${CURVE_H}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={label}
+      tabIndex={0}
+      className="my-2 block h-[58px] w-full overflow-visible rounded-cz focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cz-accent"
+      data-testid="finance-balance-curve"
+    >
+      <path d={`M0 ${CURVE_H - 0.5}H${CURVE_W}`} className="stroke-cz-border" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="stroke-cz-2" />
+      <circle cx={x(end.at)} cy={y(end.balance)} r="3" className="fill-cz-1" />
+    </svg>
+  );
+}
+
+// ── Kort 1: Balance ─────────────────────────────────────────────────────────
+
+export function FinanceBalanceCard({
+  balance, reserved, points, lastDay, lockedSales, afterSwitch, txLabel, onTrack,
+}: {
+  balance: number;
+  reserved: number;
+  points: BalancePoint[];
+  lastDay: LastDay | null;
+  lockedSales: LockedSales;
+  afterSwitch: { at: string; balance: number } | null;
+  txLabel: (tx: FinanceTx) => ReactNode;
+  onTrack?: (event: string, props?: Record<string, unknown>) => void;
+}) {
+  const { t: rawT } = useTranslation(["finance", "dashboard"]);
+  const t = rawT as unknown as T;
+  const curveLabel = points.length >= 2
+    ? t("finance:balance.curveAria", {
+        start: formatNumber(points[0].balance),
+        end: formatNumber(points[points.length - 1].balance),
+        low: formatNumber(Math.min(...points.map((p) => p.balance))),
+        high: formatNumber(Math.max(...points.map((p) => p.balance))),
+      })
+    : "";
+  return (
+    <Card className="px-[14px] pt-[14px] pb-1" data-tour="finance-balance" data-testid="finance-balance-card">
+      <h2 className="text-[15px] leading-[22px] font-semibold text-cz-1">{t("finance:balance.label")}</h2>
+      <p className={`text-[28px] leading-9 font-bold tabular-nums ${balance < 0 ? "text-cz-danger" : "text-cz-1"}`}>
+        {formatNumber(balance)} CZ$
+      </p>
+      {reserved > 0 && (
+        <p className="text-[13px] leading-[18px] text-cz-2 tabular-nums">
+          {t("finance:balance.availableLocked", {
+            available: formatNumber(balance - reserved),
+            locked: formatNumber(reserved),
+          })}
+        </p>
+      )}
+      <BalanceSparkline points={points} label={curveLabel} />
+      {lastDay && (
+        <FoldRow
+          label={t("finance:balance.lastDay")}
+          value={signed(lastDay.delta)}
+          onOpen={() => onTrack?.("last_day")}
+        >
+          {lastDay.postings.map((tx) => (
+            <SubRow key={tx.id} label={txLabel(tx)} value={signed(Number(tx.amount) || 0)} />
+          ))}
+        </FoldRow>
+      )}
+      {lockedSales.total > 0 && (
+        <FoldRow
+          label={t("finance:balance.lockedSalesLine")}
+          value={`+${formatNumber(lockedSales.total)}`}
+          onOpen={() => onTrack?.("locked_sales")}
+        >
+          {lockedSales.sales.map((sale) => {
+            const ends = endsInKey(sale.daysLeft);
+            const endsText = ends ? t(`finance:${ends.key}`, ends.count == null ? undefined : { count: ends.count }) : null;
+            return (
+              <div key={sale.id} className="flex items-start gap-3 py-1 pe-6 ps-3 text-[13px] leading-[18px]">
+                <span className="flex-1 text-cz-1">
+                  {sale.riders.map((r, i) => (
+                    <span key={r.id}>
+                      {i > 0 ? ", " : null}
+                      <RiderNameCell id={r.id} name={r.name} wrap className="text-cz-1 hover:text-cz-accent-t" />
+                    </span>
+                  ))}
+                  {(sale.race || endsText) && (
+                    <span className="block text-cz-2">
+                      {sale.race ? <RaceLink id={sale.race.id} stage={undefined} state={undefined} className="hover:text-cz-accent-t">{sale.race.name}</RaceLink> : null}
+                      {sale.race && endsText ? ", " : null}
+                      {endsText}
+                    </span>
+                  )}
+                </span>
+                <span className="tabular-nums text-cz-1">{formatNumber(sale.amount)}</span>
+              </div>
+            );
+          })}
+          <SubNote>{t("finance:lockedSalesBox.payout")}</SubNote>
+        </FoldRow>
+      )}
+      {afterSwitch && (
+        <FoldRow
+          label={t("finance:balance.afterSwitch", {
+            date: (formatDate as unknown as (d: string, style: null, o: Record<string, string>) => string)(afterSwitch.at, null, { day: "numeric", month: "long" }),
+          })}
+          value={t("finance:balance.approx", { value: formatNumber(afterSwitch.balance) })}
+        />
+      )}
+    </Card>
+  );
+}
+
+// ── Kort 2: Denne saeson | Naeste saeson ────────────────────────────────────
+
+type ForecastRow = {
+  season_number: number;
+  is_estimate?: boolean;
+  projected_sponsor?: number | null;
+  prize_low?: number | null;
+  prize_high?: number | null;
+  projected_salary?: number | null;
+  projected_loan_interest?: number | null;
+  projected_net?: number | null;
+  ending_balance?: number | null;
+  risk_tier?: string | null;
+};
+
+const TIER_TEXT: Record<string, string> = {
+  green: "text-cz-success-t",
+  yellow: "text-cz-warning-t",
+  red: "text-cz-danger",
+};
+
+/** "Flere saesoner": samme fremskrivning som foer (2-5 saesoner), nu i udfoldningen. */
+function MultiSeason({ t, horizon, onHorizon, rows, summary }: {
+  t: T;
+  horizon: number;
+  onHorizon: (n: number) => void;
+  rows: ForecastRow[];
+  summary: { total_net?: number; ending_balance?: number } | null;
+}) {
+  const selectId = useId();
+  const cell = (value: number | null | undefined) =>
+    typeof value === "number" ? signed(value) : t("dashboard:forecast.missing.notForecast");
+  return (
+    <div className="pb-2 ps-3 pe-0 text-[13px]">
+      <div className="flex items-center gap-2 py-1">
+        <label htmlFor={selectId} className="text-cz-2">{t("dashboard:forecast.horizon.label")}</label>
+        <Select id={selectId} size="sm" value={horizon} onChange={(e: { target: { value: string } }) => onHorizon(Number(e.target.value))}>
+          {[2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>{t("dashboard:forecast.horizon.option", { count: n })}</option>
+          ))}
+        </Select>
+      </div>
+      {rows.length > 1 && (
+        <div className="overflow-x-auto">
+          <table data-sort-exempt="Multi-saeson fremskrivning i kronologisk orden (2-5 raekker)" className="w-full text-xs">
+            <thead>
+              <tr className="text-cz-2 text-start">
+                <th className="py-1 pe-2 text-start font-normal">{t("dashboard:forecast.multiSeason.headers.season")}</th>
+                <th className="py-1 px-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.sponsor")}</th>
+                <th className="py-1 px-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.prize")}</th>
+                <th className="py-1 px-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.salary")}</th>
+                <th className="py-1 px-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.interest")}</th>
+                <th className="py-1 px-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.net")}</th>
+                <th className="py-1 px-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.endBalance")}</th>
+                <th className="py-1 ps-2 text-end font-normal">{t("dashboard:forecast.multiSeason.headers.risk")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const tier = row.risk_tier && TIER_TEXT[row.risk_tier] ? row.risk_tier : "yellow";
+                return (
+                  <tr key={row.season_number} className="border-t border-cz-border tabular-nums">
+                    <td className="py-1 pe-2 text-cz-1 font-medium whitespace-nowrap">
+                      {t("finance:history.option", { number: row.season_number })}
+                      {row.is_estimate && (
+                        <span className="text-cz-2 ms-1" title={t("dashboard:forecast.multiSeason.estimateTooltip")}>
+                          {t("dashboard:forecast.multiSeason.estimateMark")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-1 px-2 text-end">{cell(row.projected_sponsor)}</td>
+                    <td className="py-1 px-2 text-end whitespace-nowrap">
+                      {typeof row.prize_low === "number" && typeof row.prize_high === "number"
+                        ? `${formatNumber(row.prize_low)}–${formatNumber(row.prize_high)}`
+                        : t("dashboard:forecast.missing.notForecast")}
+                    </td>
+                    <td className="py-1 px-2 text-end">{cell(row.projected_salary)}</td>
+                    <td className="py-1 px-2 text-end">{cell(row.projected_loan_interest)}</td>
+                    <td className={`py-1 px-2 text-end font-semibold ${amountTone(Number(row.projected_net) || 0)}`}>{cell(row.projected_net)}</td>
+                    <td className="py-1 px-2 text-end text-cz-1">{formatNumber(Number(row.ending_balance) || 0)}</td>
+                    <td className={`py-1 ps-2 text-end ${TIER_TEXT[tier]}`}>{t(`dashboard:forecast.tier.${tier}.label`)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            {summary && (
+              <tfoot>
+                <tr className="border-t border-cz-border font-semibold tabular-nums">
+                  <td className="py-1 pe-2 text-cz-1">{t("dashboard:forecast.multiSeason.total")}</td>
+                  <td colSpan={4}></td>
+                  <td className={`py-1 px-2 text-end ${amountTone(Number(summary.total_net) || 0)}`}>{signed(Number(summary.total_net) || 0)}</td>
+                  <td className="py-1 px-2 text-end text-cz-1">{formatNumber(Number(summary.ending_balance) || 0)}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+      <p className="pt-2 text-xs text-cz-2">{t("dashboard:forecast.multiSeason.estimateNote")}</p>
+    </div>
+  );
+}
+
+function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?: (id: string) => void }) {
+  return (
+    <>
+      {lines.map((line) => (
+        <FoldRow
+          key={line.id}
+          label={line.badge ? (
+            <>
+              {t(line.label)}
+              <span className="ms-2 text-[13px] text-cz-2">{t(line.badge)}</span>
+            </>
+          ) : t(line.label)}
+          value={signed(line.amount)}
+          onOpen={() => onOpen?.(line.id)}
+        >
+          {line.details.length > 0 ? <DetailRows t={t} rows={line.details} /> : null}
+        </FoldRow>
+      ))}
+    </>
+  );
+}
+
+export type LedgerSeason = "current" | "next";
+
+export function FinanceLedgerCard({
+  current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack,
+}: {
+  current: Ledger | null;
+  next: Ledger | null;
+  horizon: number;
+  onHorizon: (n: number) => void;
+  forecastRows: ForecastRow[];
+  forecastSummary: { total_net?: number; ending_balance?: number } | null;
+  /** Kaldes, naar "Flere saesoner" foldes ud (henter 2 saesoner frem). */
+  onMoreSeasons?: () => void;
+  onTrack?: (event: string, props?: Record<string, unknown>) => void;
+}) {
+  const { t: rawT } = useTranslation(["finance", "dashboard"]);
+  const t = rawT as unknown as T;
+  // Tegningen viser Naeste saeson valgt, naar siden aabner.
+  const [season, setSeason] = useState<LedgerSeason>("next");
+  const ledger = season === "current" ? current : next;
+  if (!current && !next) return null;
+  const totalLabel = season === "current" ? t("finance:ledger.totalToDate") : t("finance:ledger.total");
+  const missingReason = season === "current"
+    ? t("dashboard:forecast.missing.notTallied")
+    : t("dashboard:forecast.missing.notForecast");
+  return (
+    <Card className="px-[14px] pt-[14px] pb-1" data-testid="finance-ledger-card">
+      <Segmented
+        label={t("dashboard:forecast.columns.toggleAria")}
+        value={season}
+        onChange={(value: LedgerSeason) => {
+          setSeason(value);
+          onTrack?.("season_switch", { season: value });
+        }}
+        options={[
+          { value: "current", label: t("finance:ledger.thisSeason") },
+          { value: "next", label: t("finance:ledger.nextSeason") },
+        ]}
+        className="mb-[10px] flex w-full [&>button]:min-h-11 [&>button]:flex-1 [&>button]:text-sm"
+      />
+      {ledger ? (
+        <>
+          <LedgerLines t={t} lines={ledger.lines} onOpen={(id) => onTrack?.("line_open", { line: id, season })} />
+          {ledger.total != null && (
+            <div className="flex min-h-11 items-center gap-2 border-t border-cz-border text-sm font-bold text-cz-1">
+              <span className="flex-1">{totalLabel}</span>
+              <span className={`me-6 tabular-nums ${amountTone(ledger.total)}`}>{signed(ledger.total)}</span>
+            </div>
+          )}
+          {season === "next" && (ledger.range || ledger.tier) && (
+            <div className="-mt-1.5 mb-3 me-6 flex items-center gap-3 text-[13px] leading-[18px] text-cz-2 tabular-nums">
+              {ledger.range && (
+                <span>{t("finance:ledger.range", { low: formatNumber(ledger.range.low), high: formatNumber(ledger.range.high) })}</span>
+              )}
+              {ledger.tier && (
+                <span className={`ms-auto font-medium ${TIER_TEXT[ledger.tier]}`}>
+                  {t(`dashboard:forecast.tier.${ledger.tier}.label`)}
+                </span>
+              )}
+            </div>
+          )}
+          {season === "next" && (
+            <FoldRow
+              label={t("finance:ledger.moreSeasons")}
+              onOpen={() => {
+                onMoreSeasons?.();
+                onTrack?.("more_seasons");
+              }}
+            >
+              <MultiSeason t={t} horizon={horizon} onHorizon={onHorizon} rows={forecastRows} summary={forecastSummary} />
+            </FoldRow>
+          )}
+        </>
+      ) : (
+        <p className="border-t border-cz-border py-3 text-sm text-cz-2">{missingReason}</p>
+      )}
+    </Card>
+  );
+}
+
+// ── Advarsler (staar fremme paa Overblik) ───────────────────────────────────
+
+type Warning = { code: string; severity?: string; messageKey?: string; params?: Record<string, unknown>; message?: string };
+
+export function FinanceWarnings({ warnings }: { warnings: Warning[] | null | undefined }) {
+  const { t: rawBackend } = useTranslation("backendMessages");
+  const tBackend = rawBackend as unknown as (key: string, params?: object) => string;
+  const list = Array.isArray(warnings) ? warnings : [];
+  if (list.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-[10px]" data-testid="finance-warnings">
+      {list.map((warn) => {
+        const text = warn.messageKey
+          ? renderBackendMessage({ code: warn.messageKey, params: warn.params }, tBackend, warn.message)
+          : warn.message;
+        return (
+          <p
+            key={warn.code}
+            className={`rounded-cz border px-[14px] py-2.5 text-[13px] leading-[18px] ${
+              warn.severity === "high"
+                ? "border-cz-danger/30 bg-cz-danger-bg text-cz-danger"
+                : "border-cz-warning/30 bg-cz-warning-bg text-cz-warning-t"
+            }`}
+          >
+            <AlertTriangleIcon size={14} aria-hidden="true" className="me-1.5 -mt-0.5 inline-block" />
+            {text}
+          </p>
+        );
+      })}
+    </div>
+  );
+}

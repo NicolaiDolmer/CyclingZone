@@ -1,6 +1,6 @@
 // #9447 · Rendering-prøve for Økonomi-overblikkets lånedel.
-// - Ingen aktive lån: én linje med tekst og en sekundær knap til fanen Lån.
-// - Aktive lån: resuméet med antal og gæld, aldrig den tomme tilstand.
+// - Ingen aktive lån: "No loans" og knappen "See loans" (ejerens tegning okon2).
+// - Aktive lån: antal, gæld og påløbet rente, og samme knap.
 // - Lånene ikke hentet: hverken "ingen aktive lån" eller "0 CZ$" i gæld.
 // Kittets komponenter er sat ud af spillet med tynde stand-ins, så knappens
 // handling kan kaldes uden en browser (repoet har ingen jsdom).
@@ -66,29 +66,29 @@ function render(component: ComponentType<Record<string, unknown>>, props: Record
 
 const loan = (status: string) => ({ id: status, status, amount_remaining: 50000, accrued_interest: 0 });
 
-test("#9447 ingen aktive lån: én linje med tekst og en sekundær knap, der åbner fanen Lån", () => {
+test("#9447 ingen aktive lån: overskriften \"No loans\" og knappen \"See loans\", der åbner fanen Lån", () => {
   const opened: string[] = [];
   const html = render(mod.default, { loanData: { loans: [loan("repaid")], total_debt: 0 }, onOpenTab: (tab: string) => opened.push(tab) });
-  assert.match(html, /^<div data-card="">\s*<p[^>]*>[^<]*<\/p><button data-variant="secondary">[^<]*<\/button><\/div>$/, "ét kort: én tekstlinje og én knap");
-  assert.ok(html.includes(en.loanSummary.emptyBody));
+  assert.match(html, /^<div data-card="">\s*<div[^>]*><h2[^>]*>No loans<\/h2><\/div><button data-variant="secondary">See loans<\/button><\/div>$/, "ét kort: overskrift og én knap");
   assert.equal(clicks.length, 1);
-  assert.equal(clicks[0].label, en.loanSummary.emptyAction);
+  assert.equal(clicks[0].label, en.loanSummary.see);
   clicks[0].onClick();
   assert.deepEqual(opened, ["loans"]);
 });
 
-test("#9447 aktive lån: resuméet med en diskret knap og aldrig teksten uden lån", () => {
+test("#9447 aktive lån: antal, gæld og rente, og samme knap", () => {
   const opened: string[] = [];
-  const html = render(mod.default, { loanData: { loans: [loan("active"), loan("active"), loan("repaid")], total_debt: 100000 }, onOpenTab: (tab: string) => opened.push(tab) });
-  assert.equal(html.includes(en.loanSummary.emptyBody), false);
-  assert.match(html, /data-card/);
+  const data = { loans: [loan("active"), loan("active"), loan("repaid")], total_debt: 100000 };
+  const html = render(mod.default, { loanData: data, accruedInterest: 4000, onOpenTab: (tab: string) => opened.push(tab) });
+  assert.equal(html.includes(en.loanSummary.none), false);
   assert.match(html, /2 active loans/);
-  assert.match(html, /100,000/);
-  assert.match(html, /data-variant="ghost"/);
+  assert.match(html, /100,000 CZ\$ remaining, including 4,000 CZ\$ interest/);
+  assert.match(html, /data-variant="secondary"/);
   assert.equal(clicks.length, 1);
-  assert.equal(clicks[0].label, en.loanSummary.view);
+  assert.equal(clicks[0].label, en.loanSummary.see);
   clicks[0].onClick();
   assert.deepEqual(opened, ["loans"]);
+  assert.match(render(mod.default, { loanData: data, onOpenTab: () => {} }), /100,000 CZ\$ remaining</, "uden rente kun gælden");
 });
 
 test("#9447 lånene ikke hentet: intet resumé og ingen tom tilstand", () => {
@@ -107,7 +107,7 @@ test("#9447 gælden: et tal, når lånene er hentet, ellers en grund og aldrig 0
 
 test("#9447 Økonomi-siden bruger lånedelen og åbner fanen med sit navn", () => {
   const page = readFileSync(new URL("../../pages/FinancePage.jsx", import.meta.url), "utf8");
-  assert.match(page, /<FinanceLoanSummary loanData=\{loanData\} onOpenTab=\{setTab\} \/>/);
+  assert.match(page, /<FinanceLoanSummary loanData=\{loanData\} accruedInterest=\{totalAccruedInterest\} onOpenTab=\{setTab\} \/>/);
   assert.match(page, /<DebtAmount loanData=\{loanData\} \/>/);
   assert.match(page, /<TabPanel value="loans">/, "fanen hedder loans");
   assert.match(page, /\{!loanData \? \(\s*<p className="text-cz-3 text-sm">\{t\("debt\.unavailable"\)\}<\/p>/, "fanen Lån siger det samme, når lånene ikke er hentet");

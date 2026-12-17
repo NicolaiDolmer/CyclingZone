@@ -12331,10 +12331,6 @@
           "srcHash": "4902c174992d4ac6",
           "status": "reviewed"
         },
-        "loanSummary.view": {
-          "srcHash": "09858b575b31ca72",
-          "status": "reviewed"
-        },
         "history.interestSplit": {
           "srcHash": "03e673800c49eb47",
           "status": "reviewed"
@@ -13217,14 +13213,6 @@
         },
         "report.reasonCode.unknown": {
           "srcHash": "f97e9da0e3b879f0",
-          "status": "reviewed"
-        },
-        "loanSummary.emptyBody": {
-          "srcHash": "037fee3b8e4384c8",
-          "status": "reviewed"
-        },
-        "loanSummary.emptyAction": {
-          "srcHash": "c67cb0e24d772dae",
           "status": "reviewed"
         },
         "debt.unavailable": {
@@ -33513,14 +33501,6 @@
         }
       },
       "finance": {
-        "loanSummary.emptyBody": {
-          "srcHash": "037fee3b8e4384c8",
-          "status": "machine"
-        },
-        "loanSummary.emptyAction": {
-          "srcHash": "c67cb0e24d772dae",
-          "status": "machine"
-        },
         "debt.unavailable": {
           "srcHash": "e8152f0c76b3fce5",
           "status": "machine"
@@ -33665,14 +33645,6 @@
         }
       },
       "finance": {
-        "loanSummary.emptyBody": {
-          "srcHash": "037fee3b8e4384c8",
-          "status": "machine"
-        },
-        "loanSummary.emptyAction": {
-          "srcHash": "c67cb0e24d772dae",
-          "status": "machine"
-        },
         "debt.unavailable": {
           "srcHash": "e8152f0c76b3fce5",
           "status": "machine"
@@ -33817,14 +33789,6 @@
         }
       },
       "finance": {
-        "loanSummary.emptyBody": {
-          "srcHash": "037fee3b8e4384c8",
-          "status": "machine"
-        },
-        "loanSummary.emptyAction": {
-          "srcHash": "c67cb0e24d772dae",
-          "status": "machine"
-        },
         "debt.unavailable": {
           "srcHash": "e8152f0c76b3fce5",
           "status": "machine"

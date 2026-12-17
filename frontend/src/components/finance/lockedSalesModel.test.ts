@@ -167,11 +167,15 @@ test("kontakten slukket: menu, dashboard og Oekonomi viser kun det ekstra, naar 
   const finance = src("../../pages/FinancePage.jsx");
   assert.match(layout, /<LockedSalesLine refreshKey=\{balance\}/);
   assert.match(dashboard, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
-  assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
-  assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
+  // #9447 (okon2): Oekonomi viser de laaste salg som een linje i balancekortet,
+  // der kan foldes ud; uden laaste salg ingen linje.
+  assert.match(finance, /const lockedSales = useLockedSales\(\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\);/);
+  const overview = src("./FinanceOverview.tsx");
+  assert.match(overview, /\{lockedSales\.total > 0 && \(/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.
   assert.match(layout, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
-  assert.match(finance, /\{formatNumber\(team\?\.balance \|\| 0\)\} CZ\$/);
+  assert.match(finance, /const balanceNow = team\?\.balance \?\? 0;/);
+  assert.match(overview, /\{formatNumber\(balance\)\} CZ\$/);
 });
 
 test("ejerens ord (EN + DA) staar ordret i oversaettelserne", () => {

@@ -7,12 +7,12 @@
       "topic": "Finance",
       "area": "economy",
       "en": {
-        "title": "The finance forecast says why a number is missing",
-        "body": "Where the forecast has no number, it now says why, such as Not forecast or Included below, instead of a dash. With no active loans, the overview points you to the loan terms."
+        "title": "Finance fits on one screen",
+        "body": "Finance now opens with three cards: your balance with a curve over the season and what happened in the last 24 hours, this season and next season line by line, and your loans. Tap a line to see what it is made of, down to the prize for each rider and stage. The question mark at the top starts the tour. Your debt cap and interest are under Loans, and race prizes are under History with the Prizes filter."
       },
       "da": {
-        "title": "Økonomiprognosen siger, hvorfor et tal mangler",
-        "body": "Hvor prognosen ikke har et tal, står der nu hvorfor, for eksempel Ingen prognose eller Talt med nedenfor, i stedet for en streg. Har du ingen aktive lån, viser overblikket vej til lånebetingelserne."
+        "title": "Økonomi kan ses på én skærm",
+        "body": "Økonomi åbner nu med tre kort: din balance med en kurve over sæsonen og det, der er sket det seneste døgn, denne og næste sæson linje for linje, og dine lån. Tryk på en linje for at se, hvad den består af, helt ned til præmien for hver rytter og etape. Spørgsmålstegnet øverst starter rundvisningen. Dit gældsloft og renten står under Lån, og løbspræmierne under Historik med filteret Præmier."
       },
       "refs": [
         9447

@@ -14,9 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 préstamo activo} other {# préstamos activos}}",
     "owed": "{value} CZ$ pendientes",
-    "view": "Gestionar préstamos",
-    "emptyBody": "Ahora mismo no tienes préstamos activos.",
-    "emptyAction": "Ver condiciones de los préstamos"
+    "none": "Sin préstamos",
+    "see": "Ver préstamos",
+    "owedWithInterest": "{owed} CZ$ pendientes, de ellos {interest} CZ$ de intereses"
   },
   "history": {
     "interestSplit": "Intereses {interest} CZ$ · Capital {principal} CZ$",
@@ -47,7 +47,13 @@
     "division": "División {division}",
     "available": "{value} CZ$ disponibles",
     "lockedInBids": "{value} CZ$ bloqueados en pujas",
-    "lockedSales": "+{value} CZ$ bloqueados"
+    "lockedSales": "+{value} CZ$ bloqueados",
+    "availableLocked": "{available} disponibles, {locked} bloqueados en pujas",
+    "curveAria": "Saldo esta temporada: de {start} a {end} CZ$, mínimo {low}, máximo {high}",
+    "lastDay": "Últimas 24 horas",
+    "lockedSalesLine": "Dinero de ventas bloqueadas",
+    "afterSwitch": "Tras el cambio de temporada el {date}",
+    "approx": "unos {value}"
   },
   "lockedSalesBox": {
     "heading": "Bloqueado hasta el cambio de equipo",
@@ -198,8 +204,8 @@
       "body": "El saldo cambia con el patrocinio (ingreso al inicio de la temporada), los salarios (se pagan al inicio de la temporada siguiente, después de que llegue el patrocinio), los fichajes y los premios en metálico (continuos). Los números rojos indican saldo negativo, y el mecanismo de préstamo de emergencia entra en juego al inicio de la próxima temporada si el patrocinio y el saldo no cubren el salario y los intereses."
     },
     "debtCeiling": {
-      "title": "Tope de deuda por división",
-      "body": "Cada división tiene un tope de deuda total (D1 1.200K · D2 900K · D3 600K · D4 400K). Cuando se alcanza el tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
+      "title": "Préstamos y tu tope de deuda",
+      "body": "Cada división tiene un tope de deuda total. En Préstamos ves tu tope, cuánto margen te queda y los intereses. Al llegar al tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
     },
     "txHistory": {
       "title": "Sigue el flujo de caja",
@@ -309,5 +315,26 @@
       "scout_travel": "Viajes del ojeador",
       "unknown": "Otros"
     }
+  },
+  "ledger": {
+    "thisSeason": "Esta temporada",
+    "nextSeason": "Próxima temporada",
+    "sponsor": {
+      "label": "Patrocinadores"
+    },
+    "prize": {
+      "label": "Premios",
+      "estimate": "Premios, estimación",
+      "stageWin": "{rider}, ganó la etapa {stage}",
+      "stagePlace": "{rider}, puesto {rank} en la etapa {stage}",
+      "classificationPlace": "{rider}, puesto {rank}, {classification}"
+    },
+    "riderSalary": "Salarios de los ciclistas",
+    "staffSalary": "Salarios del personal",
+    "running": "Gastos de funcionamiento",
+    "total": "Total",
+    "totalToDate": "Total hasta hoy",
+    "range": "Entre {low} y {high}",
+    "moreSeasons": "Más temporadas"
   }
 }

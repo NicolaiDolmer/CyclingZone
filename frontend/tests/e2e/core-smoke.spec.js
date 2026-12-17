@@ -117,9 +117,10 @@ const TRANSLATED_PAGE_SMOKE = [
   },
   {
     path: "/finance",
-    en: [/Finance/i, /Active loans/i],
-    da: [/Økonomi/i, /Aktive lån/i],
-    rawKeys: ["finance:page.title", "page.title", "loans.active.title"],
+    // #9447 (okon2): lånekortet på Overblik siger "Ingen lån" og "Se lån".
+    en: [/Finance/i, /See loans/i],
+    da: [/Økonomi/i, /Se lån/i],
+    rawKeys: ["finance:page.title", "page.title", "loanSummary.see"],
   },
   {
     // #4519: preview-mocken for /api/board/status skiftede fra baseline-fase

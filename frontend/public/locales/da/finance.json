@@ -14,9 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 aktivt lån} other {# aktive lån}}",
     "owed": "{value} CZ$ tilbage",
-    "view": "Administrér lån",
-    "emptyBody": "Du har ingen aktive lån lige nu.",
-    "emptyAction": "Se lånebetingelser"
+    "none": "Ingen lån",
+    "see": "Se lån",
+    "owedWithInterest": "{owed} CZ$ tilbage, heraf {interest} CZ$ rente"
   },
   "history": {
     "interestSplit": "Rente {interest} CZ$ · Hovedstol {principal} CZ$",
@@ -47,7 +47,13 @@
     "division": "Division {division}",
     "available": "{value} CZ$ til rådighed",
     "lockedInBids": "{value} CZ$ låst i bud",
-    "lockedSales": "+{value} CZ$ låst"
+    "lockedSales": "+{value} CZ$ låst",
+    "availableLocked": "{available} til rådighed, {locked} låst i bud",
+    "curveAria": "Saldo denne sæson: fra {start} til {end} CZ$, lavest {low}, højest {high}",
+    "lastDay": "Seneste døgn",
+    "lockedSalesLine": "Penge fra låste salg",
+    "afterSwitch": "Efter sæsonskiftet {date}",
+    "approx": "cirka {value}"
   },
   "lockedSalesBox": {
     "heading": "Låst til holdskifte",
@@ -198,8 +204,8 @@
       "body": "Balance ændrer sig ved sponsor (ind, ved sæsonstart), løn (ud, ved næste sæsonstart efter sponsor), transfers og præmier (løbende). Røde tal = negativ balance, og nødlån-mekanismen kicker ind ved næste sæsonstart hvis sponsor og balance ikke dækker løn og renter."
     },
     "debtCeiling": {
-      "title": "Gældsloft pr. division",
-      "body": "Hver division har et loft for total gæld (D1 1.200K · D2 900K · D3 600K · D4 400K). Når loftet er nået, spærres nye lån, og bestyrelsen straffer også overforbrug ved sæsonevaluering."
+      "title": "Lån og dit gældsloft",
+      "body": "Hver division har et loft for den samlede gæld. Under Lån ser du dit loft, hvor meget plads du har tilbage, og renten. Når loftet er nået, spærres nye lån, og bestyrelsen straffer også overforbrug ved sæsonevalueringen."
     },
     "txHistory": {
       "title": "Følg pengestrømmene",
@@ -309,5 +315,26 @@
       "scout_travel": "Scout-rejser",
       "unknown": "Andet"
     }
+  },
+  "ledger": {
+    "thisSeason": "Denne sæson",
+    "nextSeason": "Næste sæson",
+    "sponsor": {
+      "label": "Sponsorer"
+    },
+    "prize": {
+      "label": "Præmiepenge",
+      "estimate": "Præmiepenge, skøn",
+      "stageWin": "{rider}, vandt {stage}. etape",
+      "stagePlace": "{rider}, {rank}. plads på {stage}. etape",
+      "classificationPlace": "{rider}, {rank}. plads, {classification}"
+    },
+    "riderSalary": "Løn til ryttere",
+    "staffSalary": "Løn til stab",
+    "running": "Drift",
+    "total": "I alt",
+    "totalToDate": "I alt til i dag",
+    "range": "Mellem {low} og {high}",
+    "moreSeasons": "Flere sæsoner"
   }
 }

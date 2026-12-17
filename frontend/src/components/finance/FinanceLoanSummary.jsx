@@ -29,31 +29,33 @@ export function DebtAmount({ loanData }) {
 }
 
 /**
- * Én-linjes lån-resumé (#986); fuld låneadministration står på fanen Lån.
- * Begge tilstande er én linje i samme kort: tekst til venstre og én knap
- * til højre. Uden lån er knappen sekundær og viser vej til lånebetingelserne
- * (ejer 17/12: feltet uden lån må ikke fylde mere end resuméet med lån).
- * `onOpenTab` får fanens navn.
+ * Kort 3 på Overblik (ejerens tegning okon2, 17/12): "Ingen lån" og knappen
+ * "Se lån". Med lån står gælden og den påløbne rente under overskriften, og
+ * knappen er den samme. Fuld låneadministration står på fanen Lån.
+ * `onOpenTab` får fanens navn; `accruedInterest` er renten på de aktive lån.
  */
-export default function FinanceLoanSummary({ loanData, onOpenTab }) {
+export default function FinanceLoanSummary({ loanData, accruedInterest = 0, onOpenTab }) {
   const { t } = useTranslation("finance");
   const activeLoans = activeLoansOf(loanData);
   if (activeLoans == null) return null;
-  const openLoans = () => onOpenTab("loans");
   const none = activeLoans.length === 0;
+  const owed = formatNumber(loanData.total_debt || 0);
 
   return (
-    <Card className="p-4 mb-4 flex items-center justify-between gap-3">
-      <p className="text-cz-2 text-sm">
-        {none
-          ? t("loanSummary.emptyBody")
-          : `${t("loanSummary.active", { count: activeLoans.length })} · ${t("loanSummary.owed", { value: formatNumber(loanData.total_debt || 0) })}`}
-      </p>
-      {none ? (
-        <Button variant="secondary" size="sm" className="shrink-0" onClick={openLoans}>{t("loanSummary.emptyAction")}</Button>
-      ) : (
-        <Button variant="ghost" size="sm" className="shrink-0" onClick={openLoans}>{t("loanSummary.view")}</Button>
-      )}
+    <Card className="p-[14px] flex items-center justify-between gap-3" data-testid="finance-loan-summary">
+      <div className="min-w-0">
+        <h2 className="text-cz-1 text-[15px] leading-[22px] font-semibold">
+          {none ? t("loanSummary.none") : t("loanSummary.active", { count: activeLoans.length })}
+        </h2>
+        {!none && (
+          <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
+            {accruedInterest > 0
+              ? t("loanSummary.owedWithInterest", { owed, interest: formatNumber(accruedInterest) })
+              : t("loanSummary.owed", { value: owed })}
+          </p>
+        )}
+      </div>
+      <Button variant="secondary" className="shrink-0" onClick={() => onOpenTab("loans")}>{t("loanSummary.see")}</Button>
     </Card>
   );
 }

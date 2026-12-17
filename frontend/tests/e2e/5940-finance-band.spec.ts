@@ -33,11 +33,14 @@ for (const scenario of [{ name: 'strong', division: 1, estimate: 200000, realize
     for (const current of ['before', 'after'] as const) {
       phase = current;
       await page.goto('/finance');
-      const heading = page.getByRole('heading', { name: 'Næste sæson · prognose', exact: true });
-      await expect(heading).toBeVisible();
-      const card = heading.locator('xpath=../../..');
+      // #9447 (okon2): prognosen står i kortet Denne sæson | Næste sæson; spændet
+      // for præmierne står, når linjen "Præmiepenge, skøn" foldes ud.
+      const card = page.getByTestId('finance-ledger-card');
+      await expect(card.getByRole('button', { name: 'Næste sæson' })).toHaveAttribute('aria-pressed', 'true');
+      await card.getByRole('button', { name: /^Præmiepenge, skøn/ }).click();
       const data = (current === 'before' ? baseline : corrected).forecasts[0];
-      const range = `${new Intl.NumberFormat('da-DK').format(data.prize_low)}–${new Intl.NumberFormat('da-DK').format(data.prize_high)} CZ$`;
+      const nf = new Intl.NumberFormat('da-DK');
+      const range = `Mellem ${nf.format(data.prize_low)} og ${nf.format(data.prize_high)}`;
       await expect(card.getByText(range, { exact: true })).toBeVisible();
       const description = scenario.realized > scenario.estimate
         ? 'Mit estimat bygger på holdets optjente præmier, plus/minus 20 %; ikke et målt spænd'

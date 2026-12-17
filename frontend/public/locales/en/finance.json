@@ -14,9 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 active loan} other {# active loans}}",
     "owed": "{value} CZ$ remaining",
-    "view": "Manage loans",
-    "emptyBody": "You have no active loans right now.",
-    "emptyAction": "See loan terms"
+    "none": "No loans",
+    "see": "See loans",
+    "owedWithInterest": "{owed} CZ$ remaining, including {interest} CZ$ interest"
   },
   "history": {
     "interestSplit": "Interest {interest} CZ$ · Principal {principal} CZ$",
@@ -47,7 +47,13 @@
     "division": "Division {division}",
     "available": "{value} CZ$ available",
     "lockedInBids": "{value} CZ$ locked in bids",
-    "lockedSales": "+{value} CZ$ locked"
+    "lockedSales": "+{value} CZ$ locked",
+    "availableLocked": "{available} available, {locked} locked in bids",
+    "curveAria": "Balance this season: from {start} to {end} CZ$, lowest {low}, highest {high}",
+    "lastDay": "Last 24 hours",
+    "lockedSalesLine": "Money from locked sales",
+    "afterSwitch": "After the season switch on {date}",
+    "approx": "about {value}"
   },
   "lockedSalesBox": {
     "heading": "Locked until transfer",
@@ -198,8 +204,8 @@
       "body": "Balance changes from sponsor (income at season start), salaries (paid at the start of the next season after sponsor lands), transfers, and prize money (ongoing). Red numbers mean negative balance, and the emergency-loan mechanism kicks in at the next season start if sponsor and balance cannot cover salary and interest."
     },
     "debtCeiling": {
-      "title": "Debt cap per division",
-      "body": "Each division has a cap on total debt (D1 1,200K · D2 900K · D3 600K · D4 400K). Once the cap is reached, new loans are blocked, and the board also penalises overspending at season evaluation."
+      "title": "Loans and your debt cap",
+      "body": "Each division has a cap on total debt. Under Loans you see your cap, how much room you have left and the interest. At the cap, new loans are blocked, and the board also punishes overspending at the season review."
     },
     "txHistory": {
       "title": "Follow the cashflow",
@@ -309,5 +315,26 @@
       "scout_travel": "Scout travel",
       "unknown": "Other"
     }
+  },
+  "ledger": {
+    "thisSeason": "This season",
+    "nextSeason": "Next season",
+    "sponsor": {
+      "label": "Sponsors"
+    },
+    "prize": {
+      "label": "Prize money",
+      "estimate": "Prize money, estimate",
+      "stageWin": "{rider}, won stage {stage}",
+      "stagePlace": "{rider}, place {rank} on stage {stage}",
+      "classificationPlace": "{rider}, place {rank}, {classification}"
+    },
+    "riderSalary": "Rider wages",
+    "staffSalary": "Staff wages",
+    "running": "Running costs",
+    "total": "Total",
+    "totalToDate": "Total so far",
+    "range": "Between {low} and {high}",
+    "moreSeasons": "More seasons"
   }
 }

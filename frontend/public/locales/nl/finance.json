@@ -14,9 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 actieve lening} other {# actieve leningen}}",
     "owed": "{value} CZ$ resterend",
-    "view": "Leningen beheren",
-    "emptyBody": "Je hebt nu geen actieve leningen.",
-    "emptyAction": "Leningvoorwaarden bekijken"
+    "none": "Geen leningen",
+    "see": "Leningen bekijken",
+    "owedWithInterest": "{owed} CZ$ resterend, waarvan {interest} CZ$ rente"
   },
   "history": {
     "interestSplit": "Rente {interest} CZ$ · Hoofdsom {principal} CZ$",
@@ -47,7 +47,13 @@
     "division": "Divisie {division}",
     "available": "{value} CZ$ beschikbaar",
     "lockedInBids": "{value} CZ$ vast in biedingen",
-    "lockedSales": "+{value} CZ$ vast"
+    "lockedSales": "+{value} CZ$ vast",
+    "availableLocked": "{available} beschikbaar, {locked} vast in biedingen",
+    "curveAria": "Saldo dit seizoen: van {start} naar {end} CZ$, laagst {low}, hoogst {high}",
+    "lastDay": "Afgelopen 24 uur",
+    "lockedSalesLine": "Geld uit vastgezette verkopen",
+    "afterSwitch": "Na de seizoenswissel op {date}",
+    "approx": "ongeveer {value}"
   },
   "lockedSalesBox": {
     "heading": "Vast tot de ploegwissel",
@@ -198,8 +204,8 @@
       "body": "Het saldo verandert door sponsor (inkomsten bij de seizoensstart), salarissen (betaald aan het begin van het volgende seizoen nadat de sponsor is binnengekomen), transfers en prijzengeld (doorlopend). Rode getallen betekenen een negatief saldo, en het noodleningmechanisme springt bij de volgende seizoensstart in als sponsor en saldo salaris en rente niet kunnen dekken."
     },
     "debtCeiling": {
-      "title": "Schuldenplafond per divisie",
-      "body": "Elke divisie heeft een plafond op de totale schuld (D1 1.200K · D2 900K · D3 600K · D4 400K). Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
+      "title": "Leningen en je schuldenplafond",
+      "body": "Elke divisie heeft een plafond op de totale schuld. Onder Leningen zie je je plafond, hoeveel ruimte je nog hebt en de rente. Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
     },
     "txHistory": {
       "title": "Volg de cashflow",
@@ -309,5 +315,26 @@
       "scout_travel": "Reizen van de scout",
       "unknown": "Overig"
     }
+  },
+  "ledger": {
+    "thisSeason": "Dit seizoen",
+    "nextSeason": "Volgend seizoen",
+    "sponsor": {
+      "label": "Sponsoren"
+    },
+    "prize": {
+      "label": "Prijzengeld",
+      "estimate": "Prijzengeld, schatting",
+      "stageWin": "{rider}, won etappe {stage}",
+      "stagePlace": "{rider}, plaats {rank} in etappe {stage}",
+      "classificationPlace": "{rider}, plaats {rank}, {classification}"
+    },
+    "riderSalary": "Salarissen van renners",
+    "staffSalary": "Salarissen van de staf",
+    "running": "Bedrijfskosten",
+    "total": "Totaal",
+    "totalToDate": "Totaal tot nu toe",
+    "range": "Tussen {low} en {high}",
+    "moreSeasons": "Meer seizoenen"
   }
 }
