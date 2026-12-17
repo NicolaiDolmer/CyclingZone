@@ -1161,3 +1161,19 @@ test("forecastRoster (#8966): en solgt rytter, der venter på holdskiftet, lønn
   ];
   assert.deepEqual(forecastRoster(riders, 4, new Set(["released"])).map((r) => r.id), ["sold", "stays"]);
 });
+
+test("#8966: en ukendt saldo giver intet gældsvarsel regnet ud fra en saldo på 0", () => {
+  const input = {
+    currentSeasonNumber: 6,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 0 },
+    riders: [{ id: "r1", salary: 400_000, contract_end_season: 9 }],
+    totalDebt: 500_000,
+    debtCeiling: 600_000,
+    noUpkeep: true,
+  };
+  const known = computeFinanceForecast({ ...input, team: { id: "t1", division: 2, balance: 0 } });
+  assert.ok(known.warnings.some((w) => w.code === "debt_trend"), "kendt saldo 0: varslet kommer");
+  const unknown = computeFinanceForecast({ ...input, team: { id: "t1", division: 2, balance: null } });
+  assert.equal(unknown.risk_tier, null);
+  assert.ok(!unknown.warnings.some((w) => w.code === "debt_trend"), "ukendt saldo: intet varsel");
+});

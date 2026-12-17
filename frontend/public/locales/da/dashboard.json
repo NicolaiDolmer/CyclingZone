@@ -434,7 +434,8 @@
       "boardBonus": "Hvis bestyrelsens tillid holder ved sæsonstart.",
       "stagesUpTo": "Hvis du kører alle etaper. Ikke talt med i netto.",
       "stagesChoose": "Vælg sponsor for at se beløbet.",
-      "stagesUpToValue": "op til {amount} CZ$"
+      "stagesUpToValue": "op til {amount} CZ$",
+      "parked": "Dit hold er parkeret, så det får ingen sponsorpenge."
     },
     "prizeDetail": {
       "realizedFloor": "Mit estimat bygger på holdets optjente præmier, plus/minus 20 %; ikke et målt spænd",

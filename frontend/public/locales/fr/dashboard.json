@@ -434,7 +434,8 @@
       "boardBonus": "Si la confiance du conseil tient au début de la saison.",
       "stagesUpTo": "Si tu cours toutes les étapes. Non compté dans le net.",
       "stagesChoose": "Choisis un sponsor pour voir le montant.",
-      "stagesUpToValue": "jusqu'à {amount} CZ$"
+      "stagesUpToValue": "jusqu'à {amount} CZ$",
+      "parked": "Ton équipe est en pause, elle ne reçoit donc pas d'argent de sponsor."
     },
     "prizeDetail": {
       "realizedFloor": "Mon estimation repose sur les gains obtenus par ton équipe, à plus ou moins 20 % ; ce n'est pas une fourchette mesurée",

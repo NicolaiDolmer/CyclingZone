@@ -500,7 +500,9 @@ export function computeFinanceForecast({
     0,
     Math.abs(projectedNet) * 2 - Math.max(0, startingBalance)
   );
+  // Ukendt saldo: ingen gældsvarsel regnet ud fra en saldo på 0.
   const trendBreaches2Seasons =
+    !balanceUnknown &&
     projectedNet < 0 &&
     debtCeiling !== null &&
     debtCeiling > 0 &&

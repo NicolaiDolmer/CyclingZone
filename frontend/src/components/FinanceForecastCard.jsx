@@ -198,7 +198,10 @@ export default function FinanceForecastCard({
   // man får uden valg) står sponsoren som et regnestykke: kontraktens garanti +
   // bestyrelsens tillæg. Den gamle base+variabel-række vises kun i legacy-model.
   const sponsorSource = forecast.inputs?.sponsor_source ?? null;
-  const contractMode = sponsorBreakdown?.mode === "contract" && sponsorSource != null;
+  // #8966: et parkeret hold får ingen sponsor. Kontraktens garanti og et fradrag
+  // for sponsorfrafald ville være tal, der aldrig udbetales eller trækkes.
+  const sponsorParked = forecast.inputs?.sponsor_parked === true;
+  const contractMode = sponsorBreakdown?.mode === "contract" && sponsorSource != null && !sponsorParked;
   const grossBase = Number(sponsorBreakdown?.base) || 0;
   const boardMod = Number(forecast.inputs?.board_modifier);
   const boardAmount = contractMode && Number.isFinite(boardMod) ? Math.round(grossBase * boardMod) - grossBase : 0;
@@ -339,9 +342,12 @@ export default function FinanceForecastCard({
                 high: formatSigned(forecast.confidence_high),
               })}
             </p>
-            <p className="text-cz-2 text-xs mt-2 leading-snug">
-              <strong>{tier.headline}.</strong> {tier.summary}
-            </p>
+            {/* #8966: ukendt saldo giver ingen risiko, og så heller ingen gul standardtekst. */}
+            {forecast.risk_tier != null && (
+              <p className="text-cz-2 text-xs mt-2 leading-snug">
+                <strong>{tier.headline}.</strong> {tier.summary}
+              </p>
+            )}
           </>
         )}
       </div>
@@ -383,7 +389,17 @@ export default function FinanceForecastCard({
             </div>
           </>
         )}
-        {contractMode ? (
+        {sponsorParked ? (
+          <Row
+            label={t("forecast.row.sponsor")}
+            value={0}
+            accent="text-cz-3"
+            detail={t("forecast.sponsorDetail.parked")}
+            dualColumn={hasSeasonSwitch}
+            s2Value={s2?.sponsor_season_start}
+            activeCol={activeCol}
+          />
+        ) : contractMode ? (
           <>
             <Row
               label={t("forecast.row.sponsor")}
@@ -642,7 +658,7 @@ export default function FinanceForecastCard({
                       <td className="py-1 px-2 text-end font-mono text-cz-1">
                         {formatBalance(row.ending_balance)}
                       </td>
-                      {row.projected_net == null ? <td /> : (
+                      {row.projected_net == null || row.risk_tier == null ? <td /> : (
                         <td className="py-1 ps-2 text-end" title={rowTier.summary}>
                           <span aria-hidden="true" className={`inline-block w-2.5 h-2.5 rounded-full ${rowTier.dot}`} />
                           <span className="sr-only">{rowTier.label}</span>
@@ -717,7 +733,8 @@ export function FinanceForecastBadge({ forecast, compact = false }) {
   const { t } = useTranslation("dashboard");
   const { t: tBackend } = useTranslation("backendMessages");
   // #8966: kan sæsonen ikke beregnes, er der intet tal og ingen risiko at vise.
-  if (forecast?.projected_net == null) return null;
+  // Ukendt saldo: heller ingen risiko, så intet mærke frem for det gule standardmærke.
+  if (forecast?.projected_net == null || forecast.risk_tier == null) return null;
   const tier = getTierMeta(t, forecast.risk_tier);
   const netAccent = netAccentClass(forecast.projected_net);
 
