@@ -85,6 +85,13 @@ export function UserProfileProvider({ children }) {
   useEffect(() => {
     let cancelled = false;
 
+    // #6494: ét register tømmer alle konto-bundne modul-caches, når kontoen reelt skifter
+    // (også login som en anden konto uden logud imellem). Hentes dovent, så forsidens første
+    // indlæsning ikke bærer det; installationen er idempotent (se viewerCaches.ts).
+    void import("./viewerCacheReset.ts")
+      .then(({ installViewerCacheReset }) => installViewerCacheReset())
+      .catch(() => {}); // catch-ok: en manglende chunk (deploy-skew) må ikke vælte profilen
+
     supabase.auth.getSession().then(({ data }) => {
       const uid = data?.session?.user?.id ?? null;
       if (cancelled) return;
