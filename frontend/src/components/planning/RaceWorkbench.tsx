@@ -6,7 +6,8 @@
 // #8419 (ejer 26/11): fanerne er Trup · Taktik · Formtop · Startlister (punkt 6). I et etapeloeb har Match en
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -32,6 +33,8 @@ import SquadTable from "./SquadTable.tsx";
 import TacticsView, { type TacticsViewHandle } from "./TacticsView.tsx";
 import PeakView, { usePeakBoard, type PeakBoardData } from "./PeakView.tsx";
 import StartListsView from "./StartListsView.tsx";
+import TrainNowLockBanner from "../racehub/TrainNowLockBanner.tsx";
+import { trainNowLockCopy } from "../training/trainNowClock.ts";
 import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } from "./planningViews.ts";
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
@@ -143,6 +146,8 @@ interface RaceWorkbenchProps {
   onView?: (view: PlanningView) => void;
   /** Dagens nummer i den gamle dags-tavle for loebets foerste dag (Startlister henter dagens startlister). */
   boardDay?: number | null;
+  /** Klik paa et link vaek fra fladen: spoerger foerst ved ugemte aendringer. */
+  onLeave?: (e: MouseEvent) => void;
   /** I dag (Europe/Copenhagen) og loebets startdato, til Formtop-visningen. */
   today?: string;
   raceStart?: string | null;
@@ -183,6 +188,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     raceStart = null,
     inSheet = false,
     boardDay = null,
+    onLeave,
   },
   ref,
 ) {
@@ -744,8 +750,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           </div>
         )}
         {view === "tactics" ? null : view === "startlists" ? (
-          // Punkt 6: kun hvem der deltager i DETTE loeb (dags-tavlens startlister for egen pulje), ingen divisionsvaelger.
-          <StartListsView raceId={race.id} day={boardDay} ownRiderIds={new Set(rows.map((r) => r.id))} />
+          // Punkt 6: kun hvem der deltager i DETTE loeb (dags-tavlens startlister for egen pulje), ingen divisionsvaelger, kun et link.
+          <StartListsView raceId={race.id} day={boardDay} ownRiderIds={new Set(rows.map((r) => r.id))} onLeave={onLeave} />
         ) : view === "peak" ? (
           <PeakView
             peak={peak}
@@ -774,6 +780,10 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           </div>
         ) : (
           <>
+            {/* #9504: samme besked som dags-tavlen og udtagelsespanelet, naar Traen nu har laast ryttere. */}
+            {data?.trainNowLock?.riderIds?.length > 0 && (
+              <TrainNowLockBanner pressedAt={data.trainNowLock.pressedAt} className="mx-4 my-3" />
+            )}
             {/* #8419 punkt 9: ingen forklaringstekst over tabellen; hver kolonne har sit ?-ikon. Paa mobil
                 staar Match-vaelgeren her (i arket staar fanerne fast oeverst uden plads til den). */}
             {inSheet && matchSelect && <div className="border-t border-cz-border px-3 py-2">{matchSelect}</div>}
@@ -814,6 +824,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               showLoad={expectedLoad != null}
               peakNext={peakNext}
               mobileColumns={mobileColumns}
+              trainNowLabel={trainNowLockCopy(tr, data?.trainNowLock?.pressedAt ?? null, i18n.language).rider}
               matchLabel={matchScope === "race" ? null : t("match.stage", { n: matchScope + 1 })}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cz-border px-4 py-1.5">
@@ -840,7 +851,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-cz-1">
             {/* I mobil-arket staar navnet i arkets hoved (med pilene); her kun for skaermlaesere. */}
-            <span className={inSheet ? "sr-only" : "min-w-0 break-words"}>{race.name}</span>
+            {inSheet ? (
+              <span className="sr-only">{race.name}</span>
+            ) : (
+              <Link to={`/races/${race.id}`} onClick={onLeave} className="min-w-0 break-words underline-offset-2 hover:underline">{race.name}</Link>
+            )}
             {dirty && (
               <span className="inline-flex items-center gap-1.5 font-data text-2xs font-semibold text-cz-warning" data-testid="planning-unsaved-marker">
                 <ReadinessMark state="missing" />

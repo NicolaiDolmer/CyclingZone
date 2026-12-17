@@ -19,7 +19,7 @@
 // #8811 (Codex P1): Saeson-matrixen og dags-tavlen melder deres ugemte kladde op hertil. Et skift af
 // visning, "Tilbage til ugen" og et loeb aabnet fra Saeson spoerger foerst, ellers forsvandt kladden tavst.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, PageLoader, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
@@ -267,6 +267,8 @@ function Workbench() {
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
   const distributing = Number.isFinite(boardDay);
   const weekShown = mode === "week" && !distributing;
+  // Dags-tavlen viser andre holds startlister (Min division / Andre divisioner), ikke egne loeb.
+  const browsingStartLists = (searchParams.get("scope") ?? "mine") !== "mine";
 
   useEffect(() => {
     fetchSeason();
@@ -667,6 +669,15 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
+  // #9504: links vaek fra loebet (loebssiden, andre divisioner) spoerger foerst ved ugemte aendringer.
+  // Et klik, der aabner en ny fane, forlader ingenting.
+  const askBeforeLeaving = useCallback(
+    (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (workbenchRef.current?.isDirty() && !window.confirm(tr("racehub.leaveUnsaved"))) e.preventDefault();
+    },
+    [tr],
+  );
   const closeDistribute = () => {
     const back: PlanningMode = searchParams.get("returnView") === "season" ? "season" : mode;
     requestMode(back);
@@ -721,6 +732,7 @@ function Workbench() {
       {selected ? (
         <RaceWorkbench
           key={`${selected.id}:${workbenchVersion}`}
+          onLeave={askBeforeLeaving}
           ref={workbenchRef}
           race={selected}
           allRaces={allRaces}
@@ -882,6 +894,8 @@ function Workbench() {
         {useSheet && sheetOpen && selected && weekShown && (
           <RaceSheet
             title={selected.name}
+            raceId={selected.id}
+            onLeave={askBeforeLeaving}
             position={sheetIndex >= 0 ? t("sheet.position", { n: sheetIndex + 1, total: sheetRaces.length }) : null}
             onPrev={prevRace ? () => requestSelect(prevRace.id) : null}
             onNext={nextRace ? () => requestSelect(nextRace.id) : null}
@@ -918,7 +932,7 @@ function Workbench() {
             {searchParams.get("returnView") === "season" ? t("distribute.backSeason") : t("distribute.back")}
           </Button>
           <h2 className="text-[15px] font-semibold text-cz-1">
-            {dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
+            {browsingStartLists ? tr("browse.headingGeneric") : dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
           </h2>
         </div>
         <Suspense fallback={loader}>

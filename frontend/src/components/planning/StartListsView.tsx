@@ -1,9 +1,11 @@
 // #8419 punkt 6 · Fanen Startlister: hvem der deltager i DETTE loeb, og intet andet (ejer 26/11: "man skal kun
-// derinde se hvem der deltager i sit eget loeb"). Ingen divisionsvaelger. Data er den gamle dags-tavles
+// derinde se hvem der deltager i sit eget loeb"). Ingen divisionsvaelger, men et fast link til de andre
+// divisioners startlister (ejer 17/12, #9504). Data er den gamle dags-tavles
 // startlister for holdets egen pulje (GET /api/races/distribution/browse?day=N, den samme kilde som
 // "Min division"), filtreret til loebet. Bruttotrupper: hold og ryttere, ingen roller, form eller traethed.
 // Startlisten aabner som paa den gamle side et antal dage foer loebet; foer det siges hvornaar.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
@@ -18,7 +20,35 @@ function riderName(r: StartRider): string {
   return [r.firstname, r.lastname].filter(Boolean).join(" ").trim() || "-";
 }
 
-export default function StartListsView({ raceId, day, ownRiderIds }: { raceId: string; day: number | null; ownRiderIds?: Set<string> }) {
+interface StartListsProps {
+  raceId: string;
+  day: number | null;
+  ownRiderIds?: Set<string>;
+  /** Spoerger foerst, hvis loebet har ugemte aendringer. */
+  onLeave?: (e: MouseEvent) => void;
+}
+
+/** Loebets startliste med det faste link under; linket staar der ogsaa, naar listen mangler eller fejler. */
+export default function StartListsView({ onLeave, ...list }: StartListsProps) {
+  const { t: tr } = useTranslation("races");
+  return (
+    <>
+      <StartList {...list} />
+      <p className="border-t border-cz-border px-4">
+        <Link
+          to={`/planning/workbench?day=${list.day ?? 1}&scope=others`}
+          onClick={onLeave}
+          className="inline-flex min-h-11 items-center text-[13px] font-semibold text-cz-accent-t underline-offset-2 hover:underline"
+          data-testid="planning-other-divisions"
+        >
+          {tr("racehub.scope.others")}
+        </Link>
+      </p>
+    </>
+  );
+}
+
+function StartList({ raceId, day, ownRiderIds }: Omit<StartListsProps, "onLeave">): ReactNode {
   const { t } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");

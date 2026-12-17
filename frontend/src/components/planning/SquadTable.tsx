@@ -63,7 +63,7 @@ function ColumnHelp({ text, column }: { text: string; column: string }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, compact = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; compact?: boolean }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, raceWidth = compact ? "max-w-[4rem]" : "max-w-[6.5rem]" }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; compact?: boolean; raceWidth?: string }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
@@ -86,11 +86,11 @@ function StatusCell({ row, detail, seasonYear, compact = false }: { row: SquadRo
         );
       })()}
       {row.overAge && <span className={`${CHIP} ${NEUTRAL}`}>{t("status.overAge")}</span>}
-      {row.trainNowLocked && <span className={`${CHIP} ${NEUTRAL}`}>{t("status.trainNow")}</span>}
+      {row.trainNowLocked && <span className={`${CHIP} ${NEUTRAL}`}>{trainNowLabel ?? t("status.trainNow")}</span>}
       {row.busyIn && (
         // Hele "I <loeb>" i almindelig skrift; kun et meget langt navn afkortes (titlen har resten).
         <span
-          className={`inline-block ${compact ? "max-w-[4rem]" : "max-w-[6.5rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}
+          className={`inline-block ${raceWidth} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}
           title={t("status.busyTitle", { race: row.busyIn })}
         >
           {t("status.busy", { race: row.busyIn })}
@@ -160,6 +160,8 @@ function PeakMark({ peak }: { peak: PeakNext }) {
 }
 
 interface SquadTableProps {
+  /** "Traenede i dag" / "Traenede foer": teksten foelger dagen for Traen nu (#7558, #9504). */
+  trainNowLabel?: string;
   rows: SquadRow[];
   selection: Selection;
   sort: SquadSort;
@@ -201,6 +203,7 @@ export default function SquadTable({
   peakNext,
   mobileColumns = DEFAULT_MOBILE_COLUMNS,
   matchLabel = null,
+  trainNowLabel,
 }: SquadTableProps) {
   const { t } = useTranslation("planning");
   const { t: tRaces } = useTranslation("races");
@@ -400,14 +403,20 @@ export default function SquadTable({
                         ) : (
                           type && <span className="text-2xs text-cz-3">{type}</span>
                         )}
-                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} />
+                        <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} />
                         {peak && <PeakMark peak={peak} />}
                       </div>
+                      {/* Pc (#9504): er Status-kolonnen skjult, staar grunden til, at rytteren er laast, under navnet. */}
+                      {!shown("status") && (!row.selectable || row.trainNowLocked) && (
+                        <div className="mt-0.5 hidden leading-none sm:block" data-testid="planning-lock-reason">
+                          <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} raceWidth="max-w-[10rem]" />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </td>
                 <td className={`${shown("status") ? "hidden sm:table-cell" : "hidden"} px-1.5 py-[7px] text-left`}>
-                  <StatusCell row={row} detail={detail} seasonYear={seasonYear} compact={compact} />
+                  <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} compact={compact} />
                 </td>
                 <td className="hidden px-1.5 py-[7px] text-left sm:table-cell">
                   {checked ? (
