@@ -161,6 +161,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     safePauseTransferListingsForAuction:async()=>{},logActivity:async()=>{},notifyNewAuction:async()=>{},
     loadOwnedSeniorRiderForAction:async()=>({rider}),getParkedRiderReleaseIssue,releaseFeeAvailableResponse6181,
     releaseDeferContext8153,getPendingReleaseTradeIssue,countPendingReleasesForTeam,orderPendingRelease, // #8153
+    lockedRiderIssueById:async()=>null, // #9499: ingen låst rytter i fixturen
     assertRiderNotOnActiveAuction:async()=>({}),computeReleaseBuyoutFee,
     fetchAtRiskRiders:async()=>[],getSquadRiskViolation,
     buildAtRiskErrorParams:issue=>({minRiders:issue.minRiders}),invalidateNamespace(){},
@@ -340,6 +341,21 @@ for (const flag of ['off','on']) {
       assert.equal(f.rider.team_id,null);
     });
   }
+}
+
+for (const [path,academy] of [['/riders/:id/release',false],['/riders/:id/academy-release',true]]) {
+  test(`${path}: a rider locked for today's race is neither released nor charged (#9499)`,async()=>{
+    const f=fixture({flag:'beta'});Object.assign(f.rider,{team_id:TEAM,is_academy:academy});
+    let action;
+    const out=await route('post',path,f,{
+      loadOwnedAcademyRiderForAction:async()=>({rider:f.rider}),findPendingGraduation:async()=>null,computeReleaseBuyoutFee:()=>100,
+      incrementBalanceWithAudit:async()=>{throw new Error('locked rider was charged');},
+      lockedRiderIssueById:async(_db,args)=>{action=args.action;return {status:409,body:{errorCode:'rider_locked_for_race_release'}};},
+    })();
+    assert.equal(out.status,409);assert.equal(out.body.errorCode,'rider_locked_for_race_release');assert.equal(action,'release');
+    assert.equal(f.rider.team_id,TEAM);assert.equal(f.writes.length,0);
+    assert.equal(f.rpcCalls.some(call=>/release/.test(call.name)),false);
+  });
 }
 
 for (const [path,body] of [['/auctions',{rider_id:RIDER,starting_price:150}],['/riders/:id/release',{}]]) {

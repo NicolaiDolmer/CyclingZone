@@ -5,7 +5,7 @@ import { wantsObject } from "../../src/preview/mockHandlers.js";
 
 // #9499: en rytter låst af "Træn nu" beholder sin plads i dagens løb, og flyt-dialogen
 // nævner de løb, en fri rytter mister. Kører på dansk (stabilizePage).
-const LOCK_PARAMS = { rider: "Test Rytter", race: "Tour du Léman", time: "15:00" };
+const LOCK_PARAMS = { rider: "Ada Pedersen", race: "Tour du Léman", time: "15:00" };
 const OWN = RIDERS.find((r: { id: string }) => r.id === "rider-1") as Record<string, unknown> & { id: string };
 const RIDER = { ...OWN, birthdate: "2007-04-12", squad: "senior", is_academy: false };
 
@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
   await installNetworkMocks(page);
   await stabilizePage(page);
   await api(page, "**/api/riders/*/academy-demote-quote**", 200, {
-    currentSalary: 17000, newSalary: 17000, keepsContract: true, racesCleared: 2, racesOngoing: 0, targetSquad: "u23", squadUsed: 1, squadMax: 12,
+    currentSalary: 17000, newSalary: 17000, keepsContract: true, racesCleared: 2, racesOngoing: 0, targetSquad: "u23", squadUsed: 1, squadMax: 30,
   });
 });
 
@@ -47,7 +47,7 @@ test("låst rytter: dialogen siger hvorfor og hvornår, og knappen er spærret (
   await page.getByTestId("move-squad-button").click();
   const dialog = page.getByTestId("move-squad-dialog");
   await expect(dialog.getByTestId("move-locked")).toHaveText(
-    "Test Rytter kører Tour du Léman i dag kl. 15:00 og er låst, fordi du har trykket på Træn nu. Du kan flytte rytteren, når løbet er slut.");
+    "Ada Pedersen kører Tour du Léman i dag kl. 15:00 og er låst, fordi du har trykket på Træn nu. Du kan flytte rytteren, når løbet er slut.");
   await expect(dialog.getByTestId("move-squad-confirm")).toBeDisabled();
   await expect(dialog.getByTestId("move-lost-races")).toHaveCount(0);
   await dialog.getByTestId("move-locked").scrollIntoViewIfNeeded();
