@@ -23,9 +23,8 @@ import { formatHour } from "../lib/auctionEndTime.js";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
 import { getCountryCode3 } from "../lib/countryUtils";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
-import { WithBestRole } from "../components/rider/BestRoleTag.jsx";
 import { getSquadLimits } from "../lib/dashboardSquadStats.js";
 import { formatNumber } from "../lib/intl";
 import MoveSquadDialog from "../components/MoveSquadDialog.tsx"; // #5748
@@ -632,6 +631,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // #1131: fulde stat-navne som native tooltip på de forkortede kolonne-headers.
   const { t: tRider } = useTranslation("rider");
   const { t: tRiders } = useTranslation("riders"); // #8523
+  const { t: tTypes } = useTranslation("riderTypes"); // #9447
   const typeColumnLabel = useTypeColumnLabel(); // #5435
   // #1796: hele rytter-rækken navigerer til rytter-profilen (flest dead clicks på
   // /team var klik på værdi-/potentiale-cellen). Samme row-as-link-mønster som
@@ -760,16 +760,25 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     numeric: true,
     compact: true,
     mobileLabel: t("squad.headers.rating"),
-    // #5435: med kontakten tændt står bedste rolle nu ved tallet (BestRoleTag
-    // renderer intet når den er slukket).
+    // #9447 (ejer 17/12): kun tallet. Rollen står i sin egen kolonne lige efter.
     render: (r) => (Number.isFinite(r._ovr) ? (
-      <WithBestRole rider={r}>
-        <span className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"
-          style={statPlateStyle(r._ovr)}>
-          {r._ovr}
-        </span>
-      </WithBestRole>
+      <span className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"
+        style={statPlateStyle(r._ovr)}>
+        {r._ovr}
+      </span>
     ) : <span className="text-cz-3">—</span>),
+  };
+  // #9447 (ejer 17/12): to rollekolonner. Her den rolle, ratingen gælder for lige nu;
+  // typeColumn er den naturlige rolle.
+  const bestRoleColumn = {
+    key: "best_role",
+    header: tTypes("bestRole.label"),
+    mobileLabel: tTypes("bestRole.label"),
+    compact: true,
+    render: (r) => {
+      const { role } = riderBestRole(r);
+      return role ? <span className="sm:whitespace-nowrap text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+    },
   };
 
   // #2888 punkt 3: sekundærtypen på egen linje — kolonnen var den bredeste
@@ -784,7 +793,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     header: typeColumnLabel,
     sortKey: "primary_type",
     compact: true,
-    render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />,
+    render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="sm:whitespace-nowrap" />,
   };
 
   // Ejer-feedback 25/7: evne-tallene stod for langt fra hinanden — de skal læses
@@ -846,6 +855,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     nationColumn,
     nameColumn,
     ratingColumn,
+    bestRoleColumn,
     ...(estimateOn ? [potentialColumn, ...(prognosisOn ? [prognosisColumn] : [])] : []),
     typeColumn,
     // #1674: numerisk alder i egen kolonne (Status-badget viser kun U23/U25-tier).
@@ -970,7 +980,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // Evne-tilstand: navn (sticky) + rating + type + de 15 evner. Med tight-gutteren
   // er det ~830px på desktop → ingen vandret scroll, og typen beholder sin egen
   // kolonne i stedet for at ligge under navnet.
-  const abilityModeColumns = [nationColumn, nameColumn, ratingColumn, typeColumn, ...abilityColumns];
+  const abilityModeColumns = [nationColumn, nameColumn, ratingColumn, bestRoleColumn, typeColumn, ...abilityColumns];
   // #9447 (ejer 17/12): Kontrakt og «Sælg / Auktion» skal kunne ses på 1440 px uden vandret rul.
   // Derfor smallere luft på computer. Telefonen og evne-tilstanden er uændrede.
   const columns = tableMode === "abilities" ? abilityModeColumns

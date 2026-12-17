@@ -78,8 +78,8 @@ test("evne-tilstanden viser alle 15 evner + rating, uden de beskrivende kolonner
   assert.match(src, /const abilityColumns = STATS\.map\(/, "evne-kolonnerne skal bygges af den delte STATS-liste (alle 15)");
   assert.match(
     src,
-    /const abilityModeColumns = \[nationColumn, nameColumn, ratingColumn, typeColumn, \.\.\.abilityColumns\]/,
-    "evne-tilstanden = navn + rating + type + de 15 evner; værdi/løn/status/kontrakt/handling er byttet ud",
+    /const abilityModeColumns = \[nationColumn, nameColumn, ratingColumn, bestRoleColumn, typeColumn, \.\.\.abilityColumns\]/,
+    "evne-tilstanden = navn + rating + de to roller + de 15 evner; værdi/løn/status/kontrakt/handling er byttet ud",
   );
   assert.match(src, /tableMode === "abilities" \? abilityModeColumns\n\s+: isMobile \? overviewColumns\n/);
 });
@@ -101,11 +101,18 @@ test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hina
   assert.doesNotMatch(abilityBlock[0], /compact: true/);
 });
 
-test("ryttertypen fylder ikke en bred enkeltlinje (#2888 punkt 3)", () => {
+test("Rating er kun tallet, og de to roller står i hver sin kolonne (#9447, ejer 17/12)", () => {
+  assert.doesNotMatch(src, /WithBestRole/, "ingen rolletekst i Rating");
+  assert.match(src, /overviewColumns = \[\n {4}nationColumn,\n {4}nameColumn,\n {4}ratingColumn,\n {4}bestRoleColumn,\n {4}\.\.\.\(estimateOn \? \[potentialColumn,[^\n]*\n {4}typeColumn,/,
+    "Bedste rolle nu lige efter Rating, Naturlig rolle efter Potentiale");
+  assert.match(src, /header: tTypes\("bestRole\.label"\)/);
+});
+
+test("de naturlige roller står på én linje på computer (#9447, ejer 17/12)", () => {
   assert.match(
     src,
-    /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" \/>/,
-    "almindelig tekst som i rytterdatabasen (#9447, ejer 17/12); sekundærtypen står på sin egen linje",
+    /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="line" className="sm:whitespace-nowrap" \/>/,
+    "almindelig tekst, begge roller på samme linje",
   );
 });
 
