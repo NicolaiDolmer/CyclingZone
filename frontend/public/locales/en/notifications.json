@@ -22,6 +22,10 @@
     "viewAuction": "View auction",
     "viewDetails": "View details"
   },
+  "confirmDeleteRead": {
+    "title": "Delete read notifications?",
+    "body": "I will delete all your read notifications. You cannot get them back."
+  },
   "tabs": {
     "mine": "Mine",
     "handle": "To handle",
