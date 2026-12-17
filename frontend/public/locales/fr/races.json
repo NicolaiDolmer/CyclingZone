@@ -1029,6 +1029,7 @@
     "assistantFillsEmpty": "Aucun coureur sélectionné. Ton assistant compose l'effectif au lancement de la course.",
     "clearedOutcome": "{count, plural, one {Ton équipe ne prendra pas le départ de la course, et ton assistant ne la remplira pas.} other {Ton équipe ne prendra pas le départ de # courses, et ton assistant ne les remplira pas.}}",
     "clearHint": "Effacer la sélection : ton équipe ne prendra pas le départ de la course, et ton assistant ne la remplira pas.",
+    "clearedUnknown": "La page ne peut pas savoir pour l'instant si tu as effacé la sélection de cette course. Recharge-la pour vérifier.",
     "willNotStart": "Moins de {min} coureurs. Ton équipe ne prendra pas le départ de cette course.",
     "willNotStartEmpty": "Moins de {min} coureurs disponibles pour cette course. Ton équipe ne prendra pas le départ.",
     "willNotStartShort": "Moins de {min} coureurs. Ne prend pas le départ.",

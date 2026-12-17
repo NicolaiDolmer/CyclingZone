@@ -1029,6 +1029,7 @@
     "assistantFillsEmpty": "No hay ciclistas seleccionados. Tu asistente elige la plantilla cuando se corra la carrera.",
     "clearedOutcome": "{count, plural, one {Tu equipo no tomará la salida en la carrera y tu asistente no la rellenará.} other {Tu equipo no tomará la salida en # carreras y tu asistente no las rellenará.}}",
     "clearHint": "Borrar selección: tu equipo no tomará la salida en la carrera y tu asistente no la rellenará.",
+    "clearedUnknown": "La página no puede saber ahora mismo si has borrado la selección de esta carrera. Recárgala para comprobarlo.",
     "willNotStart": "Menos de {min} ciclistas. Tu equipo no tomará la salida en esta carrera.",
     "willNotStartEmpty": "Menos de {min} ciclistas libres para esta carrera. Tu equipo no tomará la salida.",
     "willNotStartShort": "Menos de {min} ciclistas. No sale.",

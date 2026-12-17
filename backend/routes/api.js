@@ -5211,7 +5211,7 @@ router.get("/races/:raceId/selection", requireAuth, async (req, res) => {
     // #6959: trup-låsen (samme regel som taktikken) så panelet kan vise den, også i en pause.
     const lineupLocked = await isRaceLineupLockedNow({ supabase, race, now: new Date() });
     // #9504: har spilleren selv ryddet løbet? Så stiller holdet ikke op, og assistenten fylder det ikke.
-    const cleared = await isRaceClearedForTeam({ supabase, teamId: req.team.id, raceId: race.id, riderCount: ctx.selection?.rider_ids?.length ?? 0 });
+    const cleared = await isRaceClearedForTeam({ supabase, teamId: req.team.id, raceId: race.id, riderCount: ctx.selection?.rider_ids?.length ?? 0, onError: captureException });
     // #6321: klienten skal kende v3-gaten, saa den aldrig afviser et gem serveren accepterer (#4295).
     res.json({ enabled: true, eligible, withdrawn, did_not_start: didNotStart, race, lineup_locked: lineupLocked, cleared, ...ctx, bound_riders: boundRiders, race_v3_enabled: raceV3Enabled, doctor, sprint_leader_allowed: raceAllowsCoCaptain(race) });
   } catch (err) {

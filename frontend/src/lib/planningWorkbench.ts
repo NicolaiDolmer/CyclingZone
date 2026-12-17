@@ -357,18 +357,17 @@ export function selectionFromServer(server: {
   };
 }
 
-/** Det gemte, som det staar efter et gem: en tom trup er nu husket som ryddet (#9504). */
-export function asSaved(sel: Selection): Selection {
-  if (sel.riderIds.length > 0) return sel.cleared ? { ...sel, cleared: false } : sel;
-  return { ...sel, cleared: true };
+/** Faar truppen ryttere igen, er rydningen glemt: tages de ud bagefter, er loebet tomt, ikke ryddet (#9504). */
+export function dropStaleClear(sel: Selection): Selection {
+  return sel.cleared && sel.riderIds.length > 0 ? { ...sel, cleared: false } : sel;
 }
 
 /**
- * Stiller holdet ikke op, fordi loebet er ryddet? Gemt som ryddet, ryddet i kladden, eller alle ryttere
- * taget ud siden sidste gem (et Gem rydder saa loebet). Et tomt loeb uden mark er IKKE ryddet (#9504).
+ * Stiller holdet ikke op, fordi spilleren udtrykkeligt har ryddet loebet (i kladden eller gemt)? Et loeb,
+ * der blot er tomt, ogsaa fordi den sidste rytter er taget ud, er IKKE ryddet: assistenten fylder det (#9504).
  */
 export function isClearedSquad(sel: Selection, saved: Selection): boolean {
-  return sel.riderIds.length === 0 && (sel.cleared === true || saved.cleared === true || saved.riderIds.length > 0);
+  return sel.riderIds.length === 0 && (sel.cleared === true || saved.cleared === true);
 }
 
 function sortedKey(ids: string[]): string {
@@ -463,7 +462,7 @@ export function squadSaveErrors(sel: Selection, validate: () => string[]): strin
   return sel.riderIds.length === 0 ? [] : validate();
 }
 
-/** Body til PUT /api/races/:id/selection (udtagelsespanelets form; en tom trup er markeret som ryddet, #9504). */
+/** Body til PUT /api/races/:id/selection (udtagelsespanelets form; kun en trup, spilleren har ryddet, markeres, #9504). */
 export function toPutBody(sel: Selection, sprintLeaderAllowed: boolean) {
   const inSquad = (id: string | null) => (id != null && sel.riderIds.includes(id) ? id : null);
   return withClearedMark({
@@ -474,7 +473,7 @@ export function toPutBody(sel: Selection, sprintLeaderAllowed: boolean) {
     free_role_ids: sel.freeRoleIds.filter((id) => sel.riderIds.includes(id)),
     co_captain_id: inSquad(sel.coCaptainId),
     ...(sprintLeaderAllowed ? { luxury_helper_id: inSquad(sel.luxuryHelperId) } : {}),
-  });
+  }, sel.cleared === true);
 }
 
 const ENTRY_ROLE: Record<RoleKey, string | null> = {
@@ -737,7 +736,8 @@ export function draftSubmission(
       withdrawIds.push(raceId);
       continue;
     }
-    const sel = selectionFromEntries(view.filter((e) => e.raceId === raceId));
+    const squad = selectionFromEntries(view.filter((e) => e.raceId === raceId));
+    const sel = kind === "clear" ? clearSquad(squad, squad.riderIds) : squad; // #9504: tom = ryddet af spilleren
     selections.set(raceId, sel);
     changes.push({ raceId, ...toPutBody(sel, sel.luxuryHelperId != null) });
   }
@@ -755,7 +755,7 @@ export function settleBulkSave(
   submitted: { raceId: string; sel: Selection },
 ): { mine: false } | { mine: true; saved: Selection; sel: Selection; dirty: boolean } {
   if (view.raceId !== submitted.raceId) return { mine: false };
-  const saved = asSaved(submitted.sel);
+  const saved = submitted.sel;
   const sel = selectionDirty(view.sel, view.saved) ? view.sel : saved;
   return { mine: true, saved, sel, dirty: selectionDirty(sel, saved) };
 }

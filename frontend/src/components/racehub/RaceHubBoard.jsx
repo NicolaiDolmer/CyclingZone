@@ -332,9 +332,8 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
         sprintLeaderAllowed: col.sprint_leader_allowed === true, suitabilityOf,
         luxuryHelperId: sel.luxury_helper_id ?? null, // #5982
       });
-      // Kun kladdens endelige, tomme trup er en rydning; fase 1 kan vaere tom midt i et bytte.
-      const cleared = rememberClears && draftIdsOf(col).length === 0;
-      const body = cleared ? withClearedMark({ rider_ids: ids, ...roles }) : { rider_ids: ids, ...roles };
+      // #9504: kun et tryk paa "Ryd udtagelse" er en rydning; flyttes den sidste rytter, fylder assistenten som foer.
+      const body = withClearedMark({ rider_ids: ids, ...roles }, rememberClears && sel.cleared === true);
       // #2173: putColumn returnerer et resultat-objekt i stedet for selv at kalde setError.
       // Én PUT der fejler må IKKE stoppe de andre kolonners gem (det var rod-årsagen: et
       // `break` efterlod resten ugemt, mens KUN én fejl blev vist → manageren troede alt
@@ -437,7 +436,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
     if (!col || isTrainNowLockedInColumn(col, riderId)) return;
     const cur = draftOf(col);
     if (cur.rider_ids.includes(riderId)) return;
-    commitDraft(col, { ...cur, rider_ids: [...cur.rider_ids, riderId] });
+    commitDraft(col, { ...cur, rider_ids: [...cur.rider_ids, riderId], cleared: false });
   };
   const removeRider = (raceId, riderId) => {
     const col = columns.find((c) => c.id === raceId);
@@ -469,6 +468,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
       free_role_ids: (cur.free_role_ids || []).filter((id) => kept.includes(id)),
       co_captain_id: keep(cur.co_captain_id), // #7239
       luxury_helper_id: keep(cur.luxury_helper_id), // #5982
+      cleared: kept.length === 0, // #9504
     });
   };
 
@@ -741,7 +741,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
                 {g.columns.map((c, ci) => (
                   <RaceColumn key={c.id} column={c} busy={busy} onRemoveRider={removeRider} onClearSelection={clearColumnSelection} onSetRole={setRole}
                     onToggleWithdraw={toggleWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
-                    clearedDraft={rememberClears && c.selection.rider_ids.length === 0 && dirtyColumns.some((d) => d.id === c.id)}
+                    clearedDraft={rememberClears && drafts[c.id]?.cleared === true && dirtyColumns.some((d) => d.id === c.id)}
                     raceV3Enabled={!!data.race_v3_enabled} paybackFormPoints={data.paybackFormPoints ?? null}
                     roster={roster} bindingMap={liveBindingMap}
                     overlaps={overlapsByColumn.get(c.id)?.overlaps ?? []} clashes={overlapsByColumn.get(c.id)?.clashes ?? []}

@@ -335,8 +335,12 @@ export default function RaceSelectionPanel({
   // #9504: et løb, spilleren selv har ryddet, fylder assistenten ikke. `cleared` er serverens svar
   // og gælder kun, mens truppen er tom; et gem med ryttere fjerner det (se setData efter gem).
   const isCleared = data.cleared === true && sel.riderIds.length === 0;
+  // null = serveren kunne ikke læse det: panelet siger det, i stedet for at love noget om assistenten.
+  const clearedUnknown = data.cleared === null && sel.riderIds.length === 0;
   const partialHint = isCleared
     ? t("selection.clearedOutcome", { count: 1 })
+    : clearedUnknown
+    ? t("selection.clearedUnknown")
     : outlook
     ? t(`selection.${outlook.kind === "startsShort" ? "startsShort" : outlook.kind === "willNotStart"
       ? (outlook.emptySelection ? "willNotStartEmpty" : "willNotStart")
@@ -507,7 +511,7 @@ export default function RaceSelectionPanel({
         ? {
             ...d,
             withdrawn: false,
-            cleared: d.cleared === true && sel.riderIds.length === 0,
+            cleared: sel.riderIds.length === 0 ? d.cleared : false,
             selection: {
               rider_ids: sel.riderIds,
               captain_id: sel.captainId,
@@ -986,8 +990,8 @@ export default function RaceSelectionPanel({
             {partialHint && (
               <p
                 data-testid="selection-partial-hint"
-                data-outlook={isCleared ? "cleared" : outlook.kind}
-                className={`text-xs ${(isCleared || outlook.kind === "willNotStart" || outlook.kind === "startsShort") ? "text-cz-warning" : "text-cz-3"}`}
+                data-outlook={isCleared ? "cleared" : clearedUnknown ? "unknown" : outlook.kind}
+                className={`text-xs ${(isCleared || clearedUnknown || outlook.kind === "willNotStart" || outlook.kind === "startsShort") ? "text-cz-warning" : "text-cz-3"}`}
               >
                 {partialHint}
               </p>

@@ -40,9 +40,9 @@ import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
   DEFAULT_SQUAD_SORT,
   EMPTY_SELECTION,
-  asSaved,
   buildSquadRows,
   clearSquad,
+  dropStaleClear,
   copySquadFrom,
   settleBulkSave,
   entriesFromSelection,
@@ -63,6 +63,7 @@ import {
   saveLabelKey,
   withLoad,
   workbenchUnsaved,
+  type BulkKind,
   type MobileColumn,
   type RoleKey,
   type Selection,
@@ -133,6 +134,8 @@ interface RaceWorkbenchProps {
    * eget valg vinder; fladen viser altid den gemte trup plus spillerens egne aendringer).
    */
   onEdit?: (raceId: string) => void;
+  /** Loebets handling i sidens Handlinger-kladde (null = ingen). */
+  draftKind?: BulkKind | null;
   /**
    * Sidens skrive-laas (ét sted ejer "der er et kald i gang"). Fladens gem og afmelding koerer
    * gennem den, og mens den holdes, er fladen laast.
@@ -176,6 +179,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     mobileColumns,
     onMobileColumns,
     onEdit,
+    draftKind = null,
     gate,
     onDirtyChange,
     onSaved,
@@ -342,8 +346,16 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // #9504: et ryddet loeb siger konsekvensen af rydningen, aldrig at assistenten fylder det.
   const cleared = state === "ready" && !readOnly && data?.withdrawn !== true && isClearedSquad(sel, saved);
   const outlookWarns = cleared || outlook?.kind === "willNotStart" || outlook?.kind === "startsShort";
-  const outlookText = cleared
+  // Kunne serveren ikke laese, om et tomt loeb er ryddet, siger fladen det i stedet for at gaette.
+  const clearedUnknown = state === "ready" && !readOnly && !cleared && data?.withdrawn !== true && data?.cleared === null &&
+    sel.riderIds.length === 0 && saved.riderIds.length === 0;
+  // Ligger loebet i Handlinger-kladden, gaelder udsagnet den gamle trup: kladdens egen linje siger, hvad der sker.
+  const outlookText = draftKind
+    ? null
+    : cleared
     ? tr("selection.clearedOutcome", { count: 1 })
+    : clearedUnknown
+    ? tr("selection.clearedUnknown")
     : !outlook
     ? null
     : outlook.kind === "willNotStart"
@@ -352,14 +364,16 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         ? tr("selection.startsShort", { injured: outlook.injured, starters: outlook.starters })
         : sel.riderIds.length > 0
           ? tr(outlook.kind === "assistantFills" ? "selection.partialHint" : "selection.partialHintShort", { open: outlook.open, free: outlook.free })
-          : null;
+          : dirty && outlook.kind === "assistantFills"
+            ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
+            : null;
   const blockReason = dirty && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
   const edit = (next: Selection) => {
     // Mens et kald koerer, aendres kladden ikke: svaret afstemmes altid mod det, der blev sendt.
     if (gate.current()) return;
     onEdit?.(race.id);
-    setSel(next);
+    setSel(dropStaleClear(next));
     setSaveState("idle");
     setSaveError(null);
     setNote(null);
@@ -404,7 +418,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         const write = () => saveRaceSelection(race.id, submitted);
         // #9504: en ryddet trup laeses ikke tilbage efter en fejl: en tom trup beviser ikke, at loebet er
         // husket som ryddet. Spilleren ser fejlen og kan gemme igen (samme kald, samme resultat).
-        const res = current.sel.riderIds.length === 0 ? await write() : await saveSelectionWithReadback(
+        const res = submitted.cleared ? await write() : await saveSelectionWithReadback(
           submitted,
           write,
           (signal) => gen === generation.current
@@ -423,9 +437,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           );
           return false;
         }
-        setSaved(asSaved(current.sel));
+        setSaved(current.sel);
         setSquadVersion((v) => v + 1);
-        setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false } : d)); // et gem melder holdet til igen
+        setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
         setSaveState("saved");
         onSaved?.(race.id, entriesFromSelection(race.id, current.sel)); // siden tager loebet ud af sin kladde
         return true;

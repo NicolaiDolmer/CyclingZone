@@ -8,3 +8,6 @@
 - **Fundet i den uafhængige kontrol:** Mærket blev skrevet efter rytterne var slettet, så en fejl midtvejs kunne efterlade en tom trup uden mærke. Og et gammelt mærke kunne stå ved siden af ryttere fra en anden fane, så holdet blev sprunget over ved løbsstart.
 - **Rettelse 2:** Mærket skrives FØR gemmet og igen bagefter, og det gælder kun, når truppen er tom. Derfor er et mærke, der bliver stående efter et fejlet gem, uden virkning, og der skal ingen migration til. Alle læsere (løbsstart, gulvplan, Træn nu, visningen) følger samme regel.
 - **Forebyggelse 2:** Når to skrivninger hører sammen uden en fælles transaktion, så skriv den harmløse først, og lad læseren afgøre, hvornår den gælder. Prøv både fejl midtvejs og to faner.
+- **Anden kontrol:** Mærket blev sendt for ethvert løb, der endte tomt, også når den sidste rytter blot blev flyttet i Sæson eller Fordel ryttere. Så stod løbet tomt, uden at spilleren havde bedt om det.
+- **Rettelse 3:** Kun trykket på Ryd udtagelse eller Fjern udtagelser sætter mærket, og det glemmes, når der kommer en rytter i igen. Kan serveren ikke læse mærket, svarer den `cleared: null`, og siderne siger, at det ikke kan ses, i stedet for at lukke eller gætte.
+- **Forebyggelse 3:** Udled aldrig et ønske af en tilstand ("tom"), når handlingen ("ryd") findes. Prøv hver flade med begge veje til samme tilstand.

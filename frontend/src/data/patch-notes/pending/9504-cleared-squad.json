@@ -8,11 +8,11 @@
       "area": "races",
       "en": {
         "title": "A cleared squad can be saved on the new planning page",
-        "body": "You can now save a race without riders after Clear selection. It also works for a race that is already empty. Your team will not start the races you clear there, or with Remove squads under Actions, and your assistant will not fill them. The page says so before you save."
+        "body": "Press Clear selection and save, and your team will not start the race: your assistant leaves it empty. Remove squads under Actions does the same for several races. If you only take the riders out one by one, your assistant still picks a squad for you."
       },
       "da": {
         "title": "En ryddet trup kan gemmes på den nye planlægningsside",
-        "body": "Nu kan du gemme et løb uden ryttere efter Ryd udtagelse. Det gælder også et løb, der allerede er tomt. Holdet stiller ikke op i de løb, du rydder dér eller med Fjern udtagelser under Handlinger, og assistenten fylder dem ikke. Det står på siden, før du gemmer."
+        "body": "Tryk Ryd udtagelse og gem, så stiller holdet ikke op i løbet, og assistenten lader det stå tomt. Fjern udtagelser under Handlinger gør det samme for flere løb. Tager du kun rytterne ud én for én, udtager assistenten stadig et hold for dig."
       },
       "refs": [
         9504

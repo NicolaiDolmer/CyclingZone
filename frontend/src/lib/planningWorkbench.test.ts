@@ -15,8 +15,8 @@ import {
   layoutWeek,
   roleOf,
   setRiderRole,
-  asSaved,
   clearSquad,
+  dropStaleClear,
   emptiedRaceCount,
   isClearedSquad,
   selectionFromServer,
@@ -304,16 +304,20 @@ test("#9504: et loeb, der er tomt uden at vaere ryddet, kan ryddes og huskes; et
   assert.equal(selectionDirty(cleared, untouched), true, "Gem er ikke laast");
   assert.equal(isClearedSquad(cleared, untouched), true);
   // Efter gemmet, og naar serveren siger, at loebet er ryddet, er der intet ugemt.
-  assert.equal(selectionDirty(cleared, asSaved(cleared)), false);
+  assert.equal(selectionDirty(cleared, cleared), false);
   const fromServer = selectionFromServer(null, true);
   assert.equal(isClearedSquad(fromServer, fromServer), true);
   assert.equal(selectionDirty(untouched, fromServer), false);
-  // Tages alle ryttere ud ét for ét, rydder et Gem ogsaa loebet.
-  assert.equal(isClearedSquad(untouched, sel({ riderIds: ["1"], captainId: "1" })), true);
+  // Tages den sidste rytter blot ud (eller flyttes), er loebet tomt, ikke ryddet: assistenten fylder det som foer.
+  const last = sel({ riderIds: ["1"], captainId: "1" });
+  assert.equal(isClearedSquad(sel(), last), false);
+  assert.equal("cleared" in toPutBody(sel(), true), false);
   // Kommer der ryttere i igen, er loebet ikke ryddet, heller ikke efter gemmet.
   const refilled = { ...fromServer, riderIds: ["1"], captainId: "1" };
   assert.equal(isClearedSquad(refilled, fromServer), false);
-  assert.equal(asSaved(refilled).cleared, false);
+  const emptiedAgain = { ...dropStaleClear({ ...cleared, riderIds: ["1"], captainId: "1" }), riderIds: [], captainId: null };
+  assert.equal(isClearedSquad(emptiedAgain, untouched), false, "en rydning glemmes, naar der kommer en rytter i");
+  assert.equal("cleared" in toPutBody(emptiedAgain, true), false);
 });
 
 test("#9504: Fjern udtagelser taeller kun de loeb, hvor holdet ikke stiller op", () => {

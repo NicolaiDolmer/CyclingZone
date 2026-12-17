@@ -1010,6 +1010,7 @@
     "assistantFillsEmpty": "No riders selected. Your assistant picks the squad when the race runs.",
     "clearedOutcome": "{count, plural, one {Your team will not start the race, and your assistant will not fill it.} other {Your team will not start # races, and your assistant will not fill them.}}",
     "clearHint": "Clear selection: your team will not start the race, and your assistant will not fill it.",
+    "clearedUnknown": "This page can't tell right now whether you cleared this race. Reload it to check.",
     "willNotStart": "Fewer than {min} riders. Your team will not start this race.",
     "willNotStartEmpty": "Fewer than {min} riders free for this race. Your team will not start.",
     "willNotStartShort": "Under {min} riders. Does not start.",

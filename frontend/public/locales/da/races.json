@@ -1010,6 +1010,7 @@
     "assistantFillsEmpty": "Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.",
     "clearedOutcome": "{count, plural, one {Holdet stiller ikke op i løbet, og assistenten fylder det ikke.} other {Holdet stiller ikke op i # løb, og assistenten fylder dem ikke.}}",
     "clearHint": "Ryd udtagelse: holdet stiller ikke op i løbet, og assistenten fylder det ikke.",
+    "clearedUnknown": "Siden kan ikke se lige nu, om du har ryddet løbet. Genindlæs den for at tjekke det.",
     "willNotStart": "Færre end {min} ryttere. Dit hold stiller ikke op i dette løb.",
     "willNotStartEmpty": "Færre end {min} ryttere er fri til dette løb. Dit hold stiller ikke op.",
     "willNotStartShort": "Under {min} ryttere. Stiller ikke op.",

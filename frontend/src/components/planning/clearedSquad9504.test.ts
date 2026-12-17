@@ -10,7 +10,17 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8"
 test("#9504: fladens gem bruger reglen, der tillader en ryddet trup, og læser den ikke tilbage som bevis", () => {
   const src = read("./RaceWorkbench.tsx");
   assert.match(src, /squadSaveErrors\(sel, \(\) => validateSelectionClient\(/);
-  assert.match(src, /current\.sel\.riderIds\.length === 0 \? await write\(\) : await saveSelectionWithReadback\(/);
+  assert.match(src, /submitted\.cleared \? await write\(\) : await saveSelectionWithReadback\(/);
+});
+
+test("#9504: ligger løbet i Handlinger-kladden, siger fladen intet om den gamle trup ved siden af kladdens linje", () => {
+  assert.match(read("./RaceWorkbench.tsx"), /const outlookText = draftKind\s*\? null/);
+  assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /draftKind=\{draft\.kinds\.get\(selected\.id\) \?\? null\}/);
+});
+
+test("#9504: kan serveren ikke se, om løbet er ryddet, siger begge flader det, på alle sprog", () => {
+  for (const src of ["./RaceWorkbench.tsx", "../race/RaceSelectionPanel.jsx"]) assert.match(read(src), /selection\.clearedUnknown/, src);
+  for (const lng of ["en", "da", "es", "fr", "nl"]) assert.ok(JSON.parse(read(`../../../public/locales/${lng}/races.json`)).selection.clearedUnknown, lng);
 });
 
 test("#9504: konsekvensen er samme sætning alle steder, på alle sprog, med antal løb", () => {
@@ -26,12 +36,11 @@ test("#9504: konsekvensen er samme sætning alle steder, på alle sprog, med ant
   }
 });
 
-test("#9504: sæsonvisningen og Fordel ryttere husker kun rydninger på den nye side", () => {
-  assert.match(read("../racehub/SeasonMatrix.jsx"), /embedded \? withClearedMark\(change\) : change/);
-  assert.match(read("./SeasonMatrixView.tsx"), /<SeasonMatrix\s[^>]*\bembedded\b/);
+test("#9504: kun et tryk på Ryd udtagelse er en rydning; sæsonvisningen har ingen og sender aldrig mærket", () => {
+  assert.doesNotMatch(read("../racehub/SeasonMatrix.jsx"), /withClearedMark|cleared:/);
   const board = read("../racehub/RaceHubBoard.jsx");
   assert.match(board, /rememberClears = false/);
-  assert.match(board, /const cleared = rememberClears && draftIdsOf\(col\)\.length === 0;/);
+  assert.match(board, /withClearedMark\([^;]*, rememberClears && sel\.cleared === true\);/);
   assert.match(read("../../pages/PlanningWorkbenchPage.tsx"), /<RaceHubBoard [^>]*rememberClears/);
   assert.doesNotMatch(read("../../pages/PlanningHubPage.jsx"), /rememberClears|embedded/);
 });

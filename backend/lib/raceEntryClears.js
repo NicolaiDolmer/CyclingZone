@@ -81,11 +81,19 @@ export async function dropClearMarks({ supabase, teamId, raceId, before }) {
   return { error };
 }
 
-// GET /selection: er løbet ryddet nu? Kun når truppen er tom (se øverst).
-export async function isRaceClearedForTeam({ supabase, teamId, raceId, riderCount }) {
+// GET /selection: er løbet ryddet nu? Kun når truppen er tom (se øverst). Kan mærket ikke læses,
+// er svaret null (ukendt): udtagelsen må ikke lukke for en oplysning, og hverken "ryddet" eller
+// "assistenten udtager" må påstås. Klienterne siger, at det ikke kan ses lige nu.
+export async function isRaceClearedForTeam({ supabase, teamId, raceId, riderCount, onError = () => {} }) {
   if (riderCount > 0) return false;
-  const { data, error } = await supabase
-    .from("race_entry_clears").select("race_id").eq("race_id", raceId).eq("team_id", teamId).maybeSingle();
-  if (error) throw new Error(`race_entry_clears (selection): ${error.message}`);
-  return Boolean(data);
+  try {
+    const { data, error } = await supabase
+      .from("race_entry_clears").select("race_id").eq("race_id", raceId).eq("team_id", teamId).maybeSingle();
+    if (error) throw new Error(error.message);
+    return Boolean(data);
+  } catch (err) {
+    // best-effort: ruten sender fejlen til Sentry via onError.
+    onError(new Error(`race_entry_clears (selection): ${err.message}`));
+    return null;
+  }
 }

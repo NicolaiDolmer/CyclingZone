@@ -737,6 +737,7 @@ function Workbench() {
           mobileColumns={mobileColumns}
           onMobileColumns={changeMobileColumns}
           onEdit={dropFromDraft}
+          draftKind={draft.kinds.get(selected.id) ?? null}
           gate={gate}
           onDirtyChange={setDirty}
           onSaved={onSaved}

@@ -12,7 +12,7 @@ const HINT = "Ryd udtagelse: holdet stiller ikke op i løbet, og assistenten fyl
 type Body = { rider_ids?: string[]; cleared?: boolean; changes?: Array<{ raceId: string; rider_ids: string[]; cleared?: boolean }> };
 
 /** `cleared`: løb, serveren allerede husker som ryddet. Et gem huskes, så en genindlæsning viser serverens svar. */
-async function openPage(page: Page, { path = "/planning/workbench", cleared = [] as string[] } = {}): Promise<Body[]> {
+async function openPage(page: Page, { path = "/planning/workbench", cleared = [] as string[], unknown = false } = {}): Promise<Body[]> {
   const saves: Body[] = [];
   const marks = new Set(cleared);
   const raceOf = (route: Route) => new URL(route.request().url()).pathname.split("/").at(-2)!;
@@ -29,7 +29,7 @@ async function openPage(page: Page, { path = "/planning/workbench", cleared = []
   });
   await answer("**/api/races/*/selection", (route) => {
     const seed = planningSelectionSeed(raceOf(route));
-    return marks.has(raceOf(route)) ? { ...seed, selection: null, cleared: true } : { ...seed, cleared: false };
+    return marks.has(raceOf(route)) ? { ...seed, selection: null, cleared: true } : { ...seed, cleared: unknown ? null : false };
   });
   await answer("**/api/races/selection/bulk", () => ({}));
   await answer("**/api/races/selection/season**", () => PLANNING_SEASON_SEED);
@@ -128,12 +128,99 @@ test("Fjern udtagelser i Handlinger: antallet af løb står i sætningen, og lø
   for (const change of changes) expect(change).toMatchObject({ rider_ids: [], cleared: true });
 });
 
+// En trup, der blot ender tom, er ikke ryddet: den sidste rytter er taget ud eller flyttet, og assistenten fylder som før.
+const SMALL_RACE = "Omloop van de Denderstreek"; // tre ryttere i prøvedata
+const SMALL_SQUAD = ["Yeison Ferreyra", "Jonas Baumann", "Rik Maes"];
+
+test("rytterne taget ud én for én: assistenten udtager som før, og løbet sendes ikke som ryddet (#9504)", async ({ page }) => {
+  const saves = await openPage(page);
+  const bench = await openRace(page, SMALL_RACE);
+  for (const name of SMALL_SQUAD) await bench.getByRole("checkbox", { name: `Vælg ${name}` }).locator("visible=true").uncheck();
+  await expect(bench).toContainText("Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.");
+  await expect(bench.getByText(ONE, { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0].rider_ids).toEqual([]);
+  expect(saves[0]).not.toHaveProperty("cleared");
+});
+
+test("Sæson: den sidste rytter taget ud af et løb sendes ikke som en rydning (#9504)", async ({ page }) => {
+  const saves = await openPage(page, { path: "/planning/workbench?mode=season" });
+  for (const name of SMALL_SQUAD) {
+    await page.getByTitle(new RegExp(`${name}, ${SMALL_RACE}: (?!ikke udtaget)`)).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Fjern fra løbet" }).click();
+  }
+  await page.getByRole("button", { name: /^Gem plan/ }).click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0].changes).toHaveLength(1);
+  expect(saves[0].changes![0]).toMatchObject({ raceId: "wb-dender", rider_ids: [] });
+  expect(saves[0].changes![0]).not.toHaveProperty("cleared");
+});
+
+async function openBoard(page: Page) {
+  const riders = planningSelectionSeed("wb-dender").riders.slice(0, 12);
+  const column = (id: string, name: string, day: number, rider_ids: string[]) => ({
+    id, name, race_class: "Class1", race_type: "single", stages: 1, status: "scheduled", window: { start: day, end: day }, bindingWindow: { start: day, end: day },
+    size: { min: 6, max: 6 }, withdrawn: false, counts: { selected: rider_ids.length, target: 6 }, riders,
+    selection: rider_ids.length ? { rider_ids, captain_id: rider_ids[0], sprint_captain_id: null, hunter_id: null, is_auto_filled: false } : null,
+  });
+  const board = { enabled: true, season: { id: "s", number: 1 }, currentDay: 24, focusDay: 24, timeline: { totalDays: 60, currentDay: 24, days: [] }, bindingMap: {},
+    columns: [column("wb-dender", SMALL_RACE, 1, [riders[0].id]), column("wb-crit", "Criterium Preview", 2, [])] };
+  await page.route("**/api/races/distribution**", (route) => route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, board));
+  const saves = await openPage(page, { path: "/planning/workbench?day=24" });
+  return { saves, column: page.locator("#race-col-wb-dender") };
+}
+
+test("Fordel ryttere: kun Ryd udtagelse er en rydning; den sidste rytter taget ud er ikke (#9504)", async ({ page }) => {
+  const { saves, column } = await openBoard(page);
+  const save = page.getByRole("button", { name: /Gem ændringer/ });
+  await column.getByRole("button", { name: "Fjern rytter" }).locator("visible=true").first().click();
+  await expect(column.getByTestId("column-cleared")).toHaveCount(0);
+  await save.click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0].rider_ids).toEqual([]);
+  expect(saves[0]).not.toHaveProperty("cleared");
+  // Prøvens server svarer stadig med rytteren, så kolonnen kan ryddes bagefter.
+  await column.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(column.getByTestId("column-cleared")).toHaveText(ONE);
+  await save.click();
+  await expect.poll(() => saves.length).toBe(2);
+  expect(saves[1]).toMatchObject({ rider_ids: [], cleared: true });
+});
+
+test("et løb ryddet i Handlinger-kladden: arbejdsfladen siger ikke samtidig, at assistenten fylder det (#9504)", async ({ page }) => {
+  await openPage(page);
+  const bench = await openRace(page, SMALL_RACE);
+  await expect(bench).toContainText(/Assistenten fylder/);
+  if (test.info().project.name.startsWith("mobile")) await page.keyboard.press("Escape");
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await openRace(page, SMALL_RACE);
+  await expect(page.getByTestId("planning-bulk-open-note")).toBeVisible();
+  await expect(bench.getByText(/Assistenten fylder|assistenten fylder det ikke\.$/).filter({ hasNotText: "Ryd udtagelse:" })).toHaveCount(0);
+});
+
+const UNKNOWN = "Siden kan ikke se lige nu, om du har ryddet løbet. Genindlæs den for at tjekke det.";
+test("kan serveren ikke se, om et tomt løb er ryddet, siger arbejdsfladen det, og løbet kan stadig ryddes (#9504)", async ({ page }) => {
+  const saves = await openPage(page, { unknown: true });
+  await expect(page.getByTestId("planning-race-row").first()).toBeVisible();
+  if (!(await page.getByTestId("planning-race-row").filter({ hasText: EMPTY_RACE }).count())) for (const week of await page.locator('button[aria-expanded="false"]').filter({ hasText: /^Uge \d+/ }).all()) await week.click();
+  const bench = await openRace(page, EMPTY_RACE);
+  await expect(bench).toContainText(UNKNOWN);
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(bench).toContainText(ONE);
+  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toMatchObject({ rider_ids: [], cleared: true });
+});
+
 // Løbssidens udtagelsespanel (den anden flade, der viser den samme trup).
 const PANEL_RACE = { id: "wb-rovigo", name: EMPTY_RACE, race_type: "single", race_class: "Class1", stages: 1, edition_year: 2026, status: "scheduled", season: { id: "season-e2e", number: 1 }, pool_race: null };
-async function openPanel(page: Page, cleared: string[]) {
+async function openPanel(page: Page, cleared: string[], unknown = false) {
   await page.route("**/rest/v1/races**", (route) => json(route, (route.request().headers().accept || "").includes("vnd.pgrst.object") ? PANEL_RACE : [PANEL_RACE]));
   await page.route("**/rest/v1/race_results**", (route) => json(route, []));
-  await openPage(page, { path: "/races/wb-rovigo?tab=team", cleared });
+  await openPage(page, { path: "/races/wb-rovigo?tab=team", cleared, unknown });
   return page.getByTestId("selection-partial-hint");
 }
 
@@ -145,4 +232,8 @@ test("løbssidens udtagelse siger ikke, at assistenten udtager, når løbet er r
 
 test("løbssidens udtagelse: et tomt løb, der ikke er ryddet, fyldes stadig af assistenten (#9504)", async ({ page }) => {
   await expect(await openPanel(page, [])).toHaveText("Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.");
+});
+
+test("løbssidens udtagelse åbner stadig, når serveren ikke kan se, om løbet er ryddet, og lover intet om assistenten (#9504)", async ({ page }) => {
+  await expect(await openPanel(page, [], true)).toHaveText(UNKNOWN);
 });

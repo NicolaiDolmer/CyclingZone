@@ -64,16 +64,18 @@ export function resolveBoardRoles({
   };
 }
 
-// #9504: på den nye planlægningsside er en gemt, tom trup spillerens eget valg. Gemmet
-// siger det eksplicit, så serveren husker løbet som ryddet, og assistenten ikke fylder det
-// igen. Den gamle side sender aldrig flaget. `body` er kroppen til PUT /selection(/bulk).
+// #9504: har spilleren trykket Ryd på den nye planlægningsside (`cleared`), siger gemmet det
+// eksplicit, så serveren husker løbet som ryddet, og assistenten ikke fylder det igen. En trup, der
+// blot ender tom (den sidste rytter er flyttet eller taget ud), er IKKE ryddet: den fylder assistenten
+// som før. Den gamle side sender aldrig flaget. `body` er kroppen til PUT /selection(/bulk).
 /**
  * @template {{ rider_ids?: any[] }} T
  * @param {T} body
+ * @param {boolean} cleared
  * @returns {T & { cleared?: true }}
  */
-export function withClearedMark(body) {
-  return body.rider_ids?.length === 0 ? { ...body, cleared: true } : body;
+export function withClearedMark(body, cleared) {
+  return cleared && body.rider_ids?.length === 0 ? { ...body, cleared: true } : body;
 }
 
 // #2028: vælg en fallback-kaptajn EFTER FORTJENESTE når manageren ikke selv har sat en.

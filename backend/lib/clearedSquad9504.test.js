@@ -157,6 +157,17 @@ test("visningen: et løb er kun ryddet, når mærket findes og truppen er tom", 
   assert.equal(await shown(3), false, "et gammelt mærke ved siden af ryttere tæller ikke");
 });
 
+test("visningen: kan mærket ikke læses, er svaret ukendt og fejlen meldt; udtagelsen lukker ikke", async () => {
+  const errors = [];
+  const ask = (maybeSingle, riderCount = 0) => isRaceClearedForTeam({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle }) }) }) }) },
+    teamId: TEAM, raceId: RACE[0], riderCount, onError: (e) => errors.push(e.message) });
+  assert.equal(await ask(async () => ({ data: null, error: { message: "nede" } })), null);
+  assert.equal(await ask(async () => { throw new Error("afbrudt"); }), null);
+  assert.deepEqual(errors, ["race_entry_clears (selection): nede", "race_entry_clears (selection): afbrudt"]);
+  assert.equal(await ask(async () => { throw new Error("må ikke spørges"); }, 2), false, "med ryttere er løbet ikke ryddet");
+  assert.match(api, /isRaceClearedForTeam\(\{[^;]*onError: captureException \}\)/);
+});
+
 test("Ryd dag/alt sletter også først rytterne, når mærket er skrevet", () => {
   const route = api.slice(api.indexOf('router.post("/races/distribution/clear"'));
   const body = route.slice(0, route.indexOf("\n});\n"));
