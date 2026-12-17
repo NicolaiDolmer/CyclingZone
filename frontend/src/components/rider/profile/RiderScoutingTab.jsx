@@ -371,7 +371,8 @@ export function EstimateReport({ view, report, rider, canLookAgain, scoutAction,
 }
 
 export default function RiderScoutingTab({ rider, scouting }) {
-  const { t, i18n } = useTranslation("rider");
+  // #8024: "scouting" indlæses her, så linjen om egne ryttere aldrig står som nøgle.
+  const { t, i18n } = useTranslation(["rider", "scouting"]);
   const [report, setReport] = useState(/** @type {any} */ (null));   // null = loader, ellers payload
   const [failed, setFailed] = useState(false);
   // #2465: scout() returnerer eksplicit {ok, error} — handlingen koster CZ$, så en

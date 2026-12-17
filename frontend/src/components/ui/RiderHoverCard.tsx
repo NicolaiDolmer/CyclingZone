@@ -303,7 +303,8 @@ const JERSEY_VAR: Record<JerseyDayType, string> = {
 // #7986: andres ryttere får holdets scoutede skøn og "Scouted N times" (samme
 // komponent og samme svar som rytterprofilens hero, RiderProfileHero showLooks).
 function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) {
-  const { t } = useTranslation();
+  // #8024: "scouting" er ikke forudindlæst; uden navnerummet viste kortet nøglen selv.
+  const { t } = useTranslation(["rider", "scouting"]);
   const scouting = useScouting();
   const prognosis = prognosisViewOf(scouting.estimateFor(riderId));
   return (
