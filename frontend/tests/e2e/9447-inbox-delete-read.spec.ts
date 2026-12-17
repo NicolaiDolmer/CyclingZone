@@ -4,7 +4,9 @@
 //   2. Bekræftelsen giver præcis ét kald, og det rammer kun læste beskeder.
 //   3. Dobbelttryk rammer aldrig beskeden bagved (sletter en ulæst eller åbner den).
 //   4. Fejler serveren, kommer beskederne tilbage.
-//   5. Dialogen læser konsekvensen op, og fokus ender et fornuftigt sted.
+//   5. Et kald, der hænger, låser ikke spilleren inde, og listen viser bagefter det,
+//      serveren faktisk har. Det virker også i browsere uden AbortSignal.timeout.
+//   6. Dialogen læser konsekvensen op, og fokus ender et fornuftigt sted.
 import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, login, stabilizePage, TEST_USER } from "./fixtures.js";
@@ -26,13 +28,13 @@ const ROWS = Array.from({ length: 14 }, (_, i) => ({
 }));
 const UNREAD = ROWS.filter((row) => !row.is_read).length;
 
-type Writes = { deletes: URLSearchParams[]; patches: URLSearchParams[]; release: () => void };
+type Writes = { deletes: URLSearchParams[]; patches: URLSearchParams[]; reads: number; release: () => void };
 
-async function openInbox(page: Page, { hold = false, fail = false } = {}): Promise<Writes> {
+async function openInbox(page: Page, { hold = false, fail = false, hang = false } = {}): Promise<Writes> {
   let rows = ROWS.map((row) => ({ ...row }));
   let release = () => {};
   const gate = hold ? new Promise<void>((resolve) => { release = resolve; }) : Promise.resolve();
-  const writes: Writes = { deletes: [], patches: [], release: () => release() };
+  const writes: Writes = { deletes: [], patches: [], reads: 0, release: () => release() };
   await installNetworkMocks(page);
   await stabilizePage(page);
   await page.route("**/rest/v1/notifications**", async (route: Route) => {
@@ -40,6 +42,7 @@ async function openInbox(page: Page, { hold = false, fail = false } = {}): Promi
     const headers = { ...corsHeaders(request), "Content-Range": `0-${rows.length}/${rows.length}` };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const params = new URL(request.url()).searchParams;
+    if (request.method() === "GET" && params.get("select") === "*") writes.reads += 1;
     if (request.method() === "PATCH") writes.patches.push(params);
     if (request.method() === "DELETE") {
       writes.deletes.push(params);
@@ -49,6 +52,8 @@ async function openInbox(page: Page, { hold = false, fail = false } = {}): Promi
       const id = params.get("id");
       const isRead = params.get("is_read");
       rows = rows.filter((row) => !((!id || id.includes(row.id)) && (!isRead || isRead === `eq.${row.is_read}`)));
+      // Slettet på serveren, men svaret når aldrig frem.
+      if (hang) return;
     }
     return route.fulfill({
       status: 200, headers, contentType: "application/json",
@@ -175,6 +180,7 @@ test("mens der slettes, står dialogen fast med optaget knap og fokus indenfor",
 test("serverfejl: dialogen lukker, fejlen vises, og beskederne er der igen", async ({ page }) => {
   const writes = await openInbox(page, { fail: true });
   await openDialog(page);
+  const readsBefore = writes.reads;
   await confirmButton(page).click();
   await expect(dialogOf(page)).toHaveCount(0);
   await expect(page.getByText("Kunne ikke opdatere dine notifikationer. Prøv igen.")).toBeVisible();
@@ -182,6 +188,36 @@ test("serverfejl: dialogen lukker, fejlen vises, og beskederne er der igen", asy
   await expect(page.getByText(/^Ulæst besked/)).toHaveCount(UNREAD);
   await expect(headerButton(page)).toBeFocused();
   expect(writes.deletes).toHaveLength(1);
+  // Listen hentes stille igen, så den viser det, serveren har.
+  await expect.poll(() => writes.reads).toBeGreaterThan(readsBefore);
+  await expect(page.getByText(/^Læst besked/)).toHaveCount(ROWS.length - UNREAD);
+});
+
+test("hængende kald: dialogen slipper efter 15 sekunder, og listen viser, at serveren nåede at slette", async ({ page }) => {
+  test.setTimeout(60_000);
+  const writes = await openInbox(page, { hang: true });
+  await openDialog(page);
+  await confirmButton(page).click();
+  await expect.poll(() => writes.deletes.length).toBe(1);
+  await expect(confirmButton(page)).toBeDisabled();
+  await expect(dialogOf(page)).toHaveCount(0, { timeout: 25_000 });
+  await expect(page.getByText("Kunne ikke opdatere dine notifikationer. Prøv igen.")).toBeVisible();
+  await expect(page.getByText(/^Læst besked/)).toHaveCount(0);
+  await expect(page.getByText(/^Ulæst besked/)).toHaveCount(UNREAD);
+  expect(writes.deletes).toHaveLength(1);
+});
+
+test("uden AbortSignal.timeout (Chrome 90, iOS 15) slettes de læste stadig med ét kald", async ({ page }) => {
+  await page.addInitScript(() => { Reflect.deleteProperty(AbortSignal, "timeout"); });
+  const writes = await openInbox(page);
+  expect(await page.evaluate(() => "timeout" in AbortSignal)).toBe(false);
+  await openDialog(page);
+  await confirmButton(page).click();
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(page.getByText(/^Læst besked/)).toHaveCount(0);
+  await expect(page.getByText(/^Ulæst besked/)).toHaveCount(UNREAD);
+  expect(writes.deletes).toHaveLength(1);
+  expect(writes.deletes[0]?.get("is_read")).toBe("eq.true");
 });
 
 test("dobbeltklik på knappen i sidehovedet lukker ikke dialogen igen", async ({ page }) => {

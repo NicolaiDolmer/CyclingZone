@@ -17,6 +17,7 @@ import { resolveNotificationLink, aggregateCtaKey } from "../lib/notificationLin
 import { resolveAggregateLink } from "../components/notifications/aggregateLink.ts"; // #5417
 import { notifyUnreadChanged, subscribeUnreadSync } from "../components/notifications/unreadSync.js"; // #6473
 import { applyNotificationChanges } from "../lib/instantFeedback.ts";
+import { timeoutSignal } from "../lib/timeoutSignal.ts"; // #9447
 import { findSupersededUnreadIds } from "../components/notifications/supersededUnread.js"; // #6385
 import SeasonSquadPromotions from "../components/notifications/SeasonSquadPromotions.js";
 import { useNotificationRaceSquads } from "../components/notifications/useNotificationRaceSquads.ts"; // #8853
@@ -754,14 +755,20 @@ export default function NotificationsPage() {
   async function deleteAllRead() {
     const readIds = confirmedNotifications.filter((n) => n.is_read).map((n) => n.id);
     if (!readIds.length) return;
-    const changed = await changeNotifications("delete", readIds, async () => {
-      const { error } = await supabase.from("notifications").delete()
-        .eq("user_id", userId).eq("is_read", true)
-        .abortSignal(AbortSignal.timeout(DELETE_READ_TIMEOUT_MS));
-      return error;
+    await changeNotifications("delete", readIds, async () => {
+      const deadline = timeoutSignal(DELETE_READ_TIMEOUT_MS);
+      try {
+        const { error } = await supabase.from("notifications").delete()
+          .eq("user_id", userId).eq("is_read", true)
+          .abortSignal(deadline.signal);
+        return error;
+      } finally {
+        deadline.dispose();
+      }
     }, "notification_delete_all_read", { count: readIds.length });
+    // Også efter en fejl: serveren kan have slettet, selv om svaret ikke nåede frem.
     // Ikke afventet: bekræftelsen lukker, når sletningen er færdig, ikke når listen er hentet igen.
-    if (changed) void loadNotifications({ quiet: true });
+    void loadNotifications({ quiet: true });
   }
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
