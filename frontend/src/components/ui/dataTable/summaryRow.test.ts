@@ -100,6 +100,10 @@ test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på t
   // En kolonne, der står fast i højre kant, har sin sum fast samme sted.
   assert.match(summaryCellClass({ stickyEnd: true, placement: "page" }), /\bz-table-corner\b.*\bright-0\b/);
   assert.match(row, /stickyEnd: !mobile && col\.stickyEnd,/);
+  // Etiketten flugter med den første kolonne: 16 px ind, 8 px når den kolonne er compact.
+  assert.match(summaryCellClass({ label: true, placement: "page" }), /\bpx-4\b/);
+  assert.match(summaryCellClass({ label: true, placement: "page", compact: true }), /\bpx-2\b/);
+  assert.match(row, /const compactLabel = !mobile && Boolean\(columns\[0\]\?\.compact\);/);
   const phone = summaryCellClass({ label: true, placement: "page", mobile: true, first: true });
   assert.match(phone, /before:rounded-tl-cz/);
   assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true, first: true }), /rounded|\bsticky\b/);
@@ -108,7 +112,9 @@ test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på t
 test("pladsen er almindelig CSS: teksten ønsker sin bredde, men kræver den kun ved vandret rul", () => {
   const sumText = summaryTextClass({ numeric: true });
   assert.match(sumText, /(^| )grid-cols-\[minmax\(0,max-content\)\]/);
-  assert.match(sumText, /group-data-\[fit=wide\]\/sum:grid-cols-\[max-content\]/);
+  // Ved vandret rul kræver summen plads til hele tallet, men CZ$ må falde ned under det.
+  assert.match(sumText, /group-data-\[fit=wide\]\/sum:grid-cols-\[minmax\(min-content,max-content\)\]/);
+  assert.doesNotMatch(sumText, /fit=wide\]\/sum:whitespace-nowrap/);
   // Etiketten brydes altid; den gør aldrig navnekolonnen bredere ved rul.
   assert.doesNotMatch(summaryTextClass({ label: true }), /fit=wide|nowrap/);
   // To gennemsnit i matrix-kolonner (4 px imellem) får også 8 px luft.

@@ -109,6 +109,8 @@ export function SummaryRow({
 
   const bottom: CSSProperties = placement === "static" ? {} : { bottom: summaryBottomCss(placement) };
   const pin = pinned && !mobile;
+  // Etiketten flugter med den første kolonnes venstre kant.
+  const compactLabel = !mobile && Boolean(columns[0]?.compact);
   return (
     <tfoot data-table-summary={placement}>
       <tr ref={rowRef} aria-rowindex={rowIndex} aria-labelledby={labelledBy} className={fixed ? "group/sum" : undefined}>
@@ -117,12 +119,12 @@ export function SummaryRow({
             id={labelId}
             scope="row"
             colSpan={labelSpan}
-            className={summaryCellClass({ label: true, sticky: pin, placement, mobile, first: true, last: cells.length === 0 })}
+            className={summaryCellClass({ label: true, sticky: pin, compact: compactLabel, placement, mobile, first: true, last: cells.length === 0 })}
             style={pin && fixed ? { ...bottom, left: "calc(-1 * var(--sum-lead, 0px))" } : bottom}
           >
             {fixed ? (
               // Rullet vandret er kun navnets bredde synlig, så etiketten brydes inden for den.
-              <span className={`${summaryTextClass({ label: true })} ${pin ? "sticky left-4 group-data-[fit=wide]/sum:max-w-[calc(100%-var(--sum-lead,0px))]" : ""}`}>
+              <span className={`${summaryTextClass({ label: true })} ${pin ? `sticky ${compactLabel ? "left-2" : "left-4"} group-data-[fit=wide]/sum:max-w-[calc(100%-var(--sum-lead,0px))]` : ""}`}>
                 <span data-sum-text="" className="min-w-min">{label}</span>
               </span>
             ) : label}

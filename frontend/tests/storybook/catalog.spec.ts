@@ -351,8 +351,9 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
           expect(m.tight, `${amounts} luft`).toBe(0);
           expect(m.outside, `${amounts} afskåret`).toEqual([]);
           expect(m.height).toBeLessThanOrEqual(84);
-          // Er der plads, står linjen som på tegningen: én linje på 40 px.
-          if (!phone && layout === "standard") expect(m.height).toBe(40);
+          // Er der plads, står linjen som på tegningen: én linje på 40 px. Kan tabellen rulle,
+          // falder CZ$ ned under tallet (52 px), så summerne ikke gør tabellen endnu bredere.
+          if (!phone && (scrolls || layout === "standard")) expect(m.height).toBe(scrolls ? 52 : 40);
         }
         // Formen ligger fast, når intet ændrer sig: ingen måling i ring og intet flimmer.
         const changes = await row.evaluate(async (tr) => {
