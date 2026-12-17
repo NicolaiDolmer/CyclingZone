@@ -35,13 +35,13 @@ const NATURAL = /^(Natural role|Type)$/;
 
 // tab: fane der skal trykkes paa foerst. unfold: aabn foerste raekke paa telefon (rollen staar i udfoldningen).
 const TABLES = [
-  { key: "1-scoutrapporter", url: "/scouting?tab=reports" },
-  { key: "2-holdets-udvikling", url: "/team?tab=development" },
-  { key: "3-akademi-talenter", url: "/academy", tab: /^Your talents/ },
-  { key: "4-ungdomstrup", url: "/squads/u23" },
-  { key: "5-planlaegning-trup", url: "/planning/workbench?race=wb-dender" },
-  { key: "6-holdudtagelse", url: "/races/race-free-1?tab=team" },
-  { key: "7-traening-udvikling", url: "/training?tab=development&xp=1", unfold: true },
+  { slug: "1-scoutrapporter", url: "/scouting?tab=reports" },
+  { slug: "2-holdets-udvikling", url: "/team?tab=development" },
+  { slug: "3-akademi-talenter", url: "/academy", tab: /^Your talents/ },
+  { slug: "4-ungdomstrup", url: "/squads/u23" },
+  { slug: "5-planlaegning-trup", url: "/planning/workbench?race=wb-dender" },
+  { slug: "6-holdudtagelse", url: "/races/race-free-1?tab=team" },
+  { slug: "7-traening-udvikling", url: "/training?tab=development&xp=1", unfold: true },
 ];
 
 const { createServer } = await import(pathToFileURL(require.resolve("vite")).href);
@@ -105,7 +105,7 @@ try {
         };
       });
       await page.waitForTimeout(400);
-      const file = `${table.key}-${mode}-${vw}.png`;
+      const file = `${table.slug}-${mode}-${vw}.png`;
       await page.screenshot({ path: join(HERE, file) });
       results.push({ file, url: table.url, ...m });
       console.log(file, JSON.stringify(m));
