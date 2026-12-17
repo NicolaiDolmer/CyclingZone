@@ -785,8 +785,8 @@
     "debtCapReached": "Schuldenplafond van {ceiling} CZ$ bereikt voor deze divisie",
     "loanMarketPaused": "De markt is gepauzeerd, dus je kunt nu geen lening nemen.",
     "loanTeamFrozen": "Je team is bevroren, dus je kunt nu geen nieuwe lening nemen.",
-    "loanTeamFrozenDebt": "Je team is bevroren omdat de schuld boven het plafond van de divisie ligt. De bevriezing wordt opgeheven bij de volgende seizoenswissel als je schuld dan onder het plafond ligt.",
-    "loanTeamFrozenEmergency": "Je team is bevroren omdat het twee seizoenen op rij een noodlening nodig had. De bevriezing wordt opgeheven bij een seizoenswissel waarin je team de salarissen betaalt zonder noodlening.",
+    "loanTeamFrozenDebt": "Je team is bevroren omdat de schuld boven het plafond van de divisie ligt. Bij elke seizoenswissel wordt de bevriezing opgeheven als je schuld op of onder het plafond ligt, zonder de leningrente van dat seizoen, en je team niet twee seizoenen op rij een noodlening nodig had.",
+    "loanTeamFrozenEmergency": "Je team is bevroren omdat het twee seizoenen op rij een noodlening nodig had. De bevriezing wordt opgeheven bij een seizoenswissel waarin je team de salarissen betaalt zonder noodlening en de schuld op of onder het plafond van de divisie ligt, zonder de leningrente van dat seizoen.",
     "loanGateRaceDaysOnly": "Nieuwe teams moeten {minRaceDays} koersdag(en) hebben gereden voordat ze een lening kunnen afsluiten. Je hebt er tot nu toe {raceDaysRun} gereden.",
     "loanGateAccountAgeOnly": "Nieuwe teams moeten {minAccountAgeDays} dag(en) oud zijn voordat ze een lening kunnen afsluiten. Je team is nu {accountAgeDays} dag(en) oud.",
     "loanGateEither": "Nieuwe teams moeten {minRaceDays} koersdag(en) hebben gereden of {minAccountAgeDays} dag(en) oud zijn voordat ze een lening kunnen afsluiten. Je hebt er tot nu toe {raceDaysRun} gereden en je team is {accountAgeDays} dag(en) oud."

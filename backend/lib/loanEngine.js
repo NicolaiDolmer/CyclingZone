@@ -165,7 +165,7 @@ export function buildLoanGateError(gate) {
 
 // #4025 · Holdets ung-konto-lånespærre lige nu. Delt af createLoan og GET /finance/loans.
 // 0/0-tærskler (default) skipper helt uden DB-opslag på team/race-dage.
-export async function evaluateTeamLoanGate(teamId, client) {
+export async function evaluateTeamLoanGate(teamId, client, now = new Date()) {
   const gateConfig = await readNewAccountGateConfig(client);
   if (!(gateConfig.loanMinRaceDays > 0 || gateConfig.loanMinAccountAgeDays > 0)) return { allowed: true };
   const { data: team, error: teamError } = await client.from("teams").select("created_at").eq("id", teamId).single();
@@ -176,6 +176,7 @@ export async function evaluateTeamLoanGate(teamId, client) {
     minAccountAgeDays: gateConfig.loanMinAccountAgeDays,
     raceDaysRun,
     teamCreatedAt: team?.created_at,
+    now,
   });
 }
 
