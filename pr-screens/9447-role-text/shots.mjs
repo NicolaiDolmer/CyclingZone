@@ -10,6 +10,8 @@
 // frontend/node_modules og lukker serveren igen. Uddata: denne mappe
 // (<nr>-<tabel>-<foer|efter>-<1440|390>.png + maalinger-<tilstand>.json).
 // CZ_CHROMIUM peger paa en Chromium, hvis Playwrights egen ikke er installeret.
+// CZ_MARK=1: tegner en roed ramme om hver rollecelle og beskaerer til tabellen
+// (<nr>-<tabel>-<tilstand>-<bredde>-markeret.png); compose.mjs saetter dem sammen.
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -19,6 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FRONTEND = resolve(HERE, "../../frontend");
 const require = createRequire(resolve(FRONTEND, "package.json"));
 const mode = process.argv[2] === "foer" ? "foer" : "efter";
+const mark = process.env.CZ_MARK === "1";
 const port = Number(process.env.CZ_SHOT_PORT || 5294);
 const base = `http://127.0.0.1:${port}`;
 
@@ -105,8 +108,24 @@ try {
         };
       });
       await page.waitForTimeout(400);
-      const file = `${table.slug}-${mode}-${vw}.png`;
-      await page.screenshot({ path: join(HERE, file) });
+      let clip;
+      if (mark) {
+        // Kun billedet: roed ramme om rollecellerne, beskaaret til omraadet omkring dem.
+        clip = await page.evaluate(() => {
+          const visible = (e) => e.getClientRects().length > 0;
+          const roles = [...document.querySelectorAll('[title^="Natural role"]')].filter(visible);
+          for (const e of roles) e.style.outline = "2px solid #dc2626", e.style.outlineOffset = "3px";
+          const main = document.querySelector("main").getBoundingClientRect();
+          const boxes = roles.map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 0 && r.top < window.innerHeight);
+          if (!boxes.length) return undefined; // ingen rollekolonne (planlaegning paa telefon): hele skaermen
+          const top = Math.max(0, Math.min(...boxes.map((r) => r.top)) - 140);
+          const bottom = Math.min(window.innerHeight, Math.max(...boxes.map((r) => r.bottom)) + 90);
+          const x = Math.max(0, main.left);
+          return { x, y: top, width: Math.min(window.innerWidth, main.right) - x, height: bottom - top };
+        });
+      }
+      const file = `${table.slug}-${mode}-${vw}${mark ? "-markeret" : ""}.png`;
+      await page.screenshot({ path: join(HERE, file), ...(clip ? { clip } : {}) });
       results.push({ file, url: table.url, ...m });
       console.log(file, JSON.stringify(m));
       await ctx.close();
@@ -116,4 +135,4 @@ try {
   if (browser) await browser.close();
   await server.close();
 }
-writeFileSync(join(HERE, `maalinger-${mode}.json`), `${JSON.stringify(results, null, 2)}\n`);
+if (!mark) writeFileSync(join(HERE, `maalinger-${mode}.json`), `${JSON.stringify(results, null, 2)}\n`);
