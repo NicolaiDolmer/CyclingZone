@@ -83,5 +83,5 @@ test('the speed-limits job stays advisory and never touches the perf-gate', () =
   assert.match(measure, /exit 0\s*$/);
   assert.doesNotMatch(speedLimitsJob, /\$\{\{\s*secrets\./);
   assert.doesNotMatch(speedLimitsJob, /needs:/, 'must run beside perf-gate, not after it');
-  assert.match(speedLimitsJob, /!github\.event\.pull_request\.draft/);
+  assert.match(speedLimitsJob, /IS_DRAFT/, 'drafts are filtered in the decide step');
 });

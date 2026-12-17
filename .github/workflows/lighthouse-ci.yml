@@ -215,7 +215,9 @@ jobs:
   # Lofterne er dagens tal og maa kun saenkes (scripts/perf-budget.json).
   # Dependabot medtages: trinnet bruger ingen secrets. Kun PR og dispatch.
   speed-limits:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+    # Kladder maales kun naar de roerer selve fartloftet (saa lofterne kan
+    # saettes fra CI-tal); andre kladder slutter i filter-trinnet.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -227,6 +229,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
@@ -234,6 +237,14 @@ jobs:
             exit 0
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+          if [[ "$IS_DRAFT" == "true" ]]; then
+            if printf '%s\n' "$files" | grep -E '^scripts/perf-budget(\.test)?\.(mjs|json)$' > /dev/null; then
+              echo "measure=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "measure=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
           if printf '%s\n' "$files" | grep -E '^(frontend/(src|public|index\.html|vite\.config\.js|package(-lock)?\.json)|scripts/perf-budget(\.test)?\.(mjs|json)$|\.github/workflows/lighthouse-ci\.yml$)' > /dev/null; then
             echo "measure=true" >> "$GITHUB_OUTPUT"
           else
