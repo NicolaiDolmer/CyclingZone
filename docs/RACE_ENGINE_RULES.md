@@ -446,6 +446,19 @@ Holdets tre hurtigste fuldførende ryttere tæller; hold med færre end tre fuld
 
 Reglen ligger i `backend/lib/raceClassifications.js` og bruges af begge runner-stier. Dagsplaceringer rekonstrueres fra publicerede `race_results`-etaperækker, aldrig ved en ny simulation. Dashboard og live-stilling foretrækker de gemte `team_day`-rækker. Genberegning er dry-run som standard, springer baseline-afvigelser og udbetalte løb over og kræver særskilt ejer-go før prod-skrivning. Opdaterede rækker optælles fra database-svaret; nul matches på den gamle rank rapporteres som sprunget over. Betalingsstatus genlæses pr. løb før apply, og læsefejl stopper kørslen. Genlæsningen er ikke en lås mod samtidig udbetaling; et roligt udbetalingsvindue skal verificeres før ejer-go. Sæsonstillingen opdateres efter en autoriseret apply.
 
+### Samlet holdklassement pr. etape ([#9357](https://github.com/NicolaiDolmer/CyclingZone/issues/9357), ejer 16/12, kontakt `team_class_per_stage_9357`, **slukket**)
+
+UCI 2.6.016: det samlede holdklassement i et etapeløb er summen af holdets tre bedste tider på hver kørt etape. Den hidtidige regel tog i stedet de tre ryttere med den bedste samlede tid, så et hold kun fik tre ryttere talt med i hele løbet.
+
+- **Reglen (stemplede løb):** på hver etape tæller holdets tre bedste tider på netop den etape (etapens holdresultat, "dagens hold"), og etapernes summer lægges sammen. Tiden er etaperækkens gab uden bonussekunder, uanset løbets `engine_rules_revision`.
+- **Udgåede ryttere:** en rytters kørte etaper tæller for det hold, han kørte dem for, også efter han er udgået. Det er en læsning af reglen; UCI skriver det ikke direkte.
+- **Under tre ryttere:** et hold uden etaperesultat på en kørt etape (færre end tre ryttere) rangeres ikke, heller ikke på senere etaper.
+- **Lige tid:** uændret fra #5952 ovenfor (dagssejre, andenpladser osv., holdets bedste rytter i GC, til sidst hold-id).
+- **Uændret:** endagsløb, etapens holdresultat og alle andre klassementer. Kun rækkerne `team` og `team_day` i et stemplet etapeløb flytter sig.
+- **Hvilke løb:** reglen stemples pr. løb i `races.team_class_per_stage_9357` ved løbets første etape, når kontakten er `on` (`raceStartStamp.js`, samme kontrakt som #7733/#8828), uanset motorversion. Et løb, der allerede var startet, får aldrig stemplet og kører færdigt på den hidtidige regel. Et stemplet løb kører færdigt på den nye, også hvis kontakten slukkes; `stop` er ejerens nødstop for stemplede løb fra næste etape. Mangler kolonnen, gælder den hidtidige regel.
+- **Kode:** `teamGeneralClassification` i `backend/lib/raceClassifications.js`, valgt af `teamClassPerStage` i begge runner-stier (`buildRaceResults`, `buildStageRowsAccumulated`); kontakten i `backend/lib/teamClassPerStage9357Flag.js`. Løbssidens tidsgab (`frontend/src/lib/raceClassificationGaps.js`) læser samme stempel, og en paritetstest holder de to udregninger ens. Hjælp skifter forklaring på samme kontakt.
+- **Ikke med her:** kørte løb regnes ikke om af denne ændring. Omregningen er et særskilt skridt med ejerens ja til den præcise liste.
+
 ---
 ## 0. De to kontrakter (den hyppigste fejlkilde)
 
