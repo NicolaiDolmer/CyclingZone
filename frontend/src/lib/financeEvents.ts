@@ -1,5 +1,6 @@
 // #4025 · Målingen på Økonomi: én funktion pr. hændelse, så den nuværende side og den
-// nye form (#9479) sender præcis det samme. Samtykke håndteres af logEvent.
+// nye form (#9479) sender præcis det samme. logEvent styrer samtykket:
+// player_events kræver et ja, PostHog kører for alle, der ikke aktivt har afvist.
 // Kun faste nøgler: aldrig beløb, navne eller id'er. Katalog: docs/ANALYTICS_STACK.md §3.
 import { logEvent } from "./logEvent";
 import { financeDevice, historySeasonKind, resolveFinanceEntry } from "./financeTelemetry.ts";

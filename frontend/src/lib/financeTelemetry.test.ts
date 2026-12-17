@@ -41,7 +41,9 @@ test("#4025 Denne sæson viser den bogførte løn, og siger til når intet er bo
 });
 
 test("#4025 ingen beløb, navne eller id'er i målingen", () => {
-  const calls = [...page.matchAll(/logEvent\("finance_[a-z_]+"(?:, (\{[^}]*\}))?/g)];
+  // Kaldene ligger i financeEvents.ts (samme hændelser for gammel og ny form).
+  const events = read("./financeEvents.ts");
+  const calls = [...events.matchAll(/logEvent\("finance_[a-z_]+"(?:, (\{[^}]*\}))?/g)];
   assert.equal(new Set(calls.map(([call]) => call.match(/finance_[a-z_]+/)?.[0])).size, 10);
   for (const [call] of calls) assert.doesNotMatch(call, /amount|balance|teamId|team\.|\.id\b|\bname\b/i, call);
 });
