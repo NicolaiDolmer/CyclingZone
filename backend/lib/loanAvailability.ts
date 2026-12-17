@@ -11,15 +11,26 @@ const PLAYER_LOAN_TYPES = new Set(["short", "long"]);
 
 /** Årsagen til, at et nyt lån ville blive afvist, eller null. Rækkefølgen er rutens egen. */
 export async function loadLoanBlock({ supabase, team }: {
-  supabase: any; team: { id: string; transfer_frozen?: boolean | null };
+  supabase: any;
+  team: { id: string; transfer_frozen?: boolean | null; debt_breach_streak?: number | null; emergency_loan_streak?: number | null };
 }): Promise<LoanBlock | null> {
   const market = await getMarketPauseState(supabase);
   if (isMarketBlocked(market.level)) return { code: "error.loanMarketPaused", params: {} };
-  if (team.transfer_frozen) return { code: "error.loanTeamFrozen", params: {} };
+  if (team.transfer_frozen) return { code: frozenReason(team), params: {} };
   const gate = await evaluateTeamLoanGate(team.id, supabase);
   if (gate.allowed) return null;
   const { code, params } = buildLoanGateError(gate) as unknown as LoanBlock;
   return { code, params };
+}
+
+// Sæsonskiftet fryser af to grunde (economyEngine): gæld over loftet, eller nødlån to
+// sæsoner i træk. Begge ophæves først ved et senere skifte. Gælden står først, fordi
+// manageren selv kan gøre noget ved den.
+const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
+function frozenReason(team: { debt_breach_streak?: number | null; emergency_loan_streak?: number | null }): string {
+  if ((team.debt_breach_streak ?? 0) >= 1) return "error.loanTeamFrozenDebt";
+  if ((team.emergency_loan_streak ?? 0) >= EMERGENCY_LOAN_ESCALATION_STREAK) return "error.loanTeamFrozenEmergency";
+  return "error.loanTeamFrozen";
 }
 
 /** Med en spærring er det højeste lån 0. Nødlån og nulstillingslån kan aldrig tages af spilleren. */

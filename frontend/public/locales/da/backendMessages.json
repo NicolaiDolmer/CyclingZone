@@ -784,7 +784,9 @@
     "squadFineDeducted": "Bøde: {fineAmount} CZ$ · Fradrag: {penaltyPoints} point",
     "debtCapReached": "Gældsloft på {ceiling} CZ$ nået for denne division",
     "loanMarketPaused": "Markedet er sat på pause, så du kan ikke tage et lån lige nu.",
-    "loanTeamFrozen": "Dit hold er fastfrosset, fordi gælden er over divisionens loft. Betal af på gælden, før du tager et nyt lån.",
+    "loanTeamFrozen": "Dit hold er fastfrosset, så du kan ikke tage et nyt lån lige nu.",
+    "loanTeamFrozenDebt": "Dit hold er fastfrosset, fordi gælden er over divisionens loft. Frysningen ophæves ved næste sæsonskifte, hvis gælden til den tid er under loftet.",
+    "loanTeamFrozenEmergency": "Dit hold er fastfrosset, fordi det har haft brug for et nødlån to sæsoner i træk. Frysningen ophæves ved et sæsonskifte, hvor holdet betaler lønnen uden nødlån.",
     "loanGateRaceDaysOnly": "Nye hold skal have kørt {minRaceDays} løbsdag(e) før de kan optage lån. I har kørt {raceDaysRun} indtil videre.",
     "loanGateAccountAgeOnly": "Nye hold skal være {minAccountAgeDays} dag(e) gamle før de kan optage lån. Jeres hold er lige nu {accountAgeDays} dag(e) gammelt.",
     "loanGateEither": "Nye hold skal have kørt {minRaceDays} løbsdag(e) eller være {minAccountAgeDays} dag(e) gamle før de kan optage lån. I har kørt {raceDaysRun} indtil videre, og jeres hold er {accountAgeDays} dag(e) gammelt."

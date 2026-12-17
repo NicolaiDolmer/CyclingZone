@@ -35,6 +35,12 @@ test("#4025 lukket marked, fastfrosset hold og nyt hold giver 0 og en årsag", a
 
   const frozen = await loadLoanBlock({ supabase: client({}), team: { id: "t", transfer_frozen: true } });
   assert.equal(frozen?.code, "error.loanTeamFrozen");
+  const byDebt = await loadLoanBlock({ supabase: client({}), team: { id: "t", transfer_frozen: true, debt_breach_streak: 1 } });
+  assert.equal(byDebt?.code, "error.loanTeamFrozenDebt");
+  const byEmergency = await loadLoanBlock({
+    supabase: client({}), team: { id: "t", transfer_frozen: true, debt_breach_streak: 0, emergency_loan_streak: 2 },
+  });
+  assert.equal(byEmergency?.code, "error.loanTeamFrozenEmergency");
 
   const young = await loadLoanBlock({
     supabase: client({
