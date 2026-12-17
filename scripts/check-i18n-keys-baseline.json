@@ -2,9 +2,9 @@
   "_comment": "#9088: kendte forkerte t()-noegler. Maa kun skrumpe. Saenk med: node scripts/check-i18n-keys.mjs --update-baseline",
   "stats": {
     "files": 1195,
-    "staticChecked": 7948,
-    "dynamic": 1002,
-    "unresolved": 127
+    "staticChecked": 8013,
+    "dynamic": 1031,
+    "unresolved": 294
   },
   "findings": {}
 }

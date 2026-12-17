@@ -228,6 +228,30 @@ export function analyzeSource(rawSrc, resources) {
       bindings.get(name).push(parsed);
     }
   }
+  const bind = (name, parsed) => {
+    if (!bindings.has(name)) bindings.set(name, []);
+    bindings.get(name).push(parsed);
+  };
+  const argsAt = (m) => {
+    const open = m.index + m[0].length - 1;
+    return parseUseTranslationArgs(src.slice(open + 1, findCallEnd(src, open) - 1));
+  };
+  // `const [t] = useTranslation(...)` / `const [t, i18n] = ...`
+  for (const m of src.matchAll(/\b(?:const|let|var)\s*\[\s*([A-Za-z_$][\w$]*)[^\]]*\]\s*=\s*useTranslation\s*\(/g)) {
+    bind(m[1], argsAt(m));
+  }
+  // `const tX = useTranslation("ns").t` og `const tr = useTranslation("ns")` (kaldt som tr.t(...))
+  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*useTranslation\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const end = findCallEnd(src, open);
+    const parsed = argsAt(m);
+    if (/^\s*\.\s*t\b/.test(src.slice(end))) bind(m[1], parsed);
+    else bind(`${m[1]}.t`, parsed);
+  }
+  // Alias: `const t = translate as unknown as Translate;` arver translates binding.
+  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\s*(?:as\b[^;\n]*)?[;\n]/g)) {
+    if (m[1] !== m[2] && bindings.has(m[2])) for (const b of bindings.get(m[2])) bind(m[1], b);
+  }
   // Samme navn bundet ANDRE steder i filen (en egen t-wrapper som
   // `const { t } = useIdeaText()`) betyder, at
   // et kald ikke kan knyttes sikkert til useTranslation-namespacet. Saa er
@@ -295,14 +319,15 @@ export function analyzeSource(rawSrc, resources) {
 
   // Kald: et identifier efterfulgt af "(", ikke en metode (foregaaende "."),
   // undtagen i18n.t / i18next.t.
-  const callRe = /(?<![\w$])((?:i18n|i18next)\.t|[A-Za-z_$][\w$]*)\s*\(/g;
+  const callRe = /(?<![\w$.])([A-Za-z_$][\w$]*\.t|[A-Za-z_$][\w$]*)\s*\(/g;
   for (const m of src.matchAll(callRe)) {
     const name = m[1];
     const before = src[m.index - 1];
     if (before === "." ) continue;
     const isI18nT = name === "i18n.t" || name === "i18next.t";
     const bound = bindings.get(name);
-    if (!isI18nT && !bound && !T_LIKE.test(name)) continue;
+    const isMemberT = name.endsWith(".t");
+    if (!isI18nT && !bound && !isMemberT && !T_LIKE.test(name)) continue;
     // `function t(`, `const t = (` osv. er definitioner, ikke kald
     const head = src.slice(Math.max(0, m.index - 12), m.index);
     if (/\bfunction\s*$/.test(head)) continue;
@@ -312,7 +337,7 @@ export function analyzeSource(rawSrc, resources) {
     const arg = readFirstArg(src.slice(open + 1));
     if (arg.kind === "dynamic") {
       // Kun kald af kendte t-funktioner taeller som dynamiske noegler.
-      if (isI18nT || bound) dynamic.push({ name, line: lineOf(m.index), text: arg.text });
+      if (isI18nT || bound || isMemberT) dynamic.push({ name, line: lineOf(m.index), text: arg.text });
       continue;
     }
     if (!arg.key) continue;
@@ -334,6 +359,10 @@ export function analyzeSource(rawSrc, resources) {
     } else if (/^[A-Za-z][\w-]*:[\w.$-]+$/.test(arg.key)) {
       // t-agtigt navn uden binding i filen (fx t som prop): kun eksplicit "ns:noegle".
       check(arg.key, null, callText, m.index, null);
+    } else if (/^[\w-]+(?:\.[\w-]+)+$|^[a-z][\w]*$/.test(arg.key)) {
+      // Ligner en noegle, men t'ens namespace kan ikke ses (t som prop, obj.t):
+      // taelles som uafklaret i stedet for at forsvinde stille (#9486-kontrol).
+      unresolved.push({ key: arg.key, line: lineOf(m.index) });
     }
   }
 

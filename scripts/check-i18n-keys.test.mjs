@@ -122,6 +122,30 @@ test("<Trans i18nKey> med eksplicit namespace tjekkes", () => {
   assert.equal(analyzeSource("<Trans i18nKey={key} />", resources).dynamic.length, 1);
 });
 
+test("#9486-kontrol: const [t] = useTranslation() tjekkes", () => {
+  assert.deepEqual(keysOf('const [t] = useTranslation("rider");\nt("profile.title");'), []);
+  assert.deepEqual(keysOf('const [t, i18n] = useTranslation("rider");\nt("profile.nope");'), ["rider:profile.nope:missing"]);
+});
+
+test("#9486-kontrol: tr.t() og useTranslation(ns).t tjekkes", () => {
+  assert.deepEqual(keysOf('const tr = useTranslation("races");\ntr.t("stage.name");'), []);
+  assert.deepEqual(keysOf('const tr = useTranslation("races");\ntr.t("stage.nope");'), ["races:stage.nope:missing"]);
+  assert.deepEqual(keysOf('const tRider = useTranslation("rider").t;\ntRider("profile.nope");'), ["rider:profile.nope:missing"]);
+  const dyn = analyzeSource('const tr = useTranslation("races");\ntr.t(`stage.${x}`);', resources);
+  assert.equal(dyn.dynamic.length, 1);
+});
+
+test("#9486-kontrol: alias som `const t = translate as X` arver namespacet", () => {
+  const src = 'const { t: translate } = useTranslation("rider");\nconst t = translate as unknown as Translate;\nt("profile.nope"); t("profile.title");';
+  assert.deepEqual(keysOf(src), ["rider:profile.nope:missing"]);
+});
+
+test("#9486-kontrol: noegle uden kendt namespace taelles som uafklaret, forsvinder ikke", () => {
+  const r = analyzeSource('function Row({ t }) { return t("v2.subtitle") + t("loading"); }\nprops.t("a.b");', resources);
+  assert.equal(r.findings.length, 0);
+  assert.deepEqual(r.unresolved.map((u) => u.key), ["v2.subtitle", "loading", "a.b"]);
+});
+
 test("baseline-skralde: nye fund fejler, rettede fund er stale", () => {
   const f = { ns: "common", key: "x", reason: "missing", line: 3 };
   const id = findingId("a.js", f);
