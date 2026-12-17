@@ -11,13 +11,13 @@ import { AGING_V2_CONFIG, xpAgingConfig } from "./riderProgression.js";
 import { clearFlagStageCache } from "./featureStage.js";
 import {
   CARRY_FLOOR, DEFAULT_PERSISTENCE, PERSISTENCE_MIN_RIDERS, PROGNOSIS_TREND_VERSION, TREND_CAREER, TREND_LEARNED_DATES,
-  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, measurePersistence, measurePersistenceByAge, priorDatesAt,
+  blendPace, carriedShare, computeTrendPrognosis, expectedSeasonDrops, loadTrendPrognoses, measurePersistence, measurePersistenceByAge, priorDatesAt, validPersistence,
   priorFactorFromSamples, priorPotentialFromEstimate, prognosisPoints, settledXpDates, simulateTrend,
   standardPriorPace, trendPace, trendRowContradicts, trendTypes, trendView,
 } from "./prognosisTrend8604.js";
 import { buildEstimatesFromViews, buildScoutingReportFromView } from "./potentialEstimateRead.js";
 import { DISPLAY_RECIPE_KEYS, roleOutputRaw } from "./weights/displayRecipes.js";
-import { auditPrognoses, publishTeam, runPrognosisTrendBatch, summarizeTeam, supabaseTrendIo } from "./prognosisTrendSweep.js";
+import { auditPrognoses, publishTeam, runPrognosisTrendBatch, summarizeTeam, supabaseTrendIo, supabaseTrendStateStore } from "./prognosisTrendSweep.js";
 import { GOLDEN_STAGES, GOLDEN_TEAM, goldenDigests, goldenSupabase, goldenSurfaces, goldenTables } from "./prognosisTrend8604.golden.mjs";
 
 // ── Frossen golden ─────────────────────────────────────────────────────────────────
@@ -509,6 +509,46 @@ test("ingen blafren omkring grænsen: 201, 199, 201 og 199 ryttere giver næsten
   assert.ok(values[0] > over.priorDates, "forskellen til tallet for alle er reel");
   // Præcis på grænsen måles der igen, og ét menneske flytter kun målingen lidt.
   assert.ok(Math.abs(priorDatesAt(at(PERSISTENCE_MIN_RIDERS, last), 17) - values[0]) < 0.2);
+});
+
+test("carryPerDate: for få ryttere med lang historik beholder den gemte værdi (201 til 199)", () => {
+  const next = rng(31);
+  const long = Array.from({ length: PERSISTENCE_MIN_RIDERS + 1 }, () => {
+    let level = next() * 2;
+    return { age: 25, ratios: Array.from({ length: 28 }, () => { level += 0.06 * (1 - level) + 0.3 * (next() - 0.5); return Math.max(0, level); }) };
+  });
+  const short = long.map((s) => ({ ...s, ratios: s.ratios.slice(0, 12) })); // kort historik holder resten af målingen i gang
+  const at = (count, previous) => measurePersistenceByAge([...long.slice(0, count), ...short], previous);
+  const over = at(PERSISTENCE_MIN_RIDERS + 1, null);
+  assert.notEqual(over.carryPerDate, DEFAULT_PERSISTENCE.carryPerDate);
+  const under = at(PERSISTENCE_MIN_RIDERS - 1, over);
+  assert.equal(under.carryPerDate, over.carryPerDate);
+  assert.equal(at(PERSISTENCE_MIN_RIDERS - 1, null).carryPerDate, DEFAULT_PERSISTENCE.carryPerDate, "aldrig målt: standarden");
+});
+
+test("ingen varig forskel at måle: den gemte måling står", () => {
+  // Skiftevis høj og lav blok: nabo-blokke følges ikke ad.
+  const samples = Array.from({ length: PERSISTENCE_MIN_RIDERS * 2 }, (_, i) => ({
+    age: 17, ratios: Array.from({ length: 28 }, (__, d) => ((Math.floor(d / 4) + i) % 2 ? 1.5 : 0.5)),
+  }));
+  const saved = { priorDates: 1.2, carryPerDate: 0.987, byAge: [{ from: 0, age: 17.4, priorDates: 3.1 }] };
+  assert.deepEqual(measurePersistenceByAge(samples, saved), saved);
+});
+
+test("en gemt måling valideres ved læsning: ugyldige grupper kasseres", async () => {
+  const good = { from: 18, age: 20.1, priorDates: 1.9 };
+  const base = { priorDates: 1.2, carryPerDate: 0.987 };
+  const read = async (persistence) => (await supabaseTrendStateStore(goldenSupabase({
+    prognosis_trend_state: [{ id: 1, persistence }],
+  })).read()).persistence;
+  for (const priorDates of [null, 0, NaN, 0.4, 10.1, Infinity, "2", undefined]) {
+    assert.deepEqual(await read({ ...base, byAge: [{ from: 0, age: 17, priorDates }, good] }), { ...base, byAge: [good] }, String(priorDates));
+    assert.equal(await read({ ...base, priorDates, byAge: [good] }), null);
+  }
+  for (const priorDates of [0.5, 10]) assert.equal((await read({ ...base, byAge: [{ ...good, priorDates }] })).byAge.length, 1);
+  for (const byAge of [null, undefined, "x", 5, {}, { 0: good }]) assert.deepEqual(await read({ ...base, byAge }), { ...base, byAge: [] });
+  assert.deepEqual(await read({ ...base, byAge: [null, 3, { ...good, from: null }, { ...good, age: null }, good] }), { ...base, byAge: [good] });
+  for (const saved of [null, undefined, [], "x", { ...base, carryPerDate: 0 }]) assert.equal(validPersistence(saved), null);
 });
 
 // ── Batchen ────────────────────────────────────────────────────────────────────────

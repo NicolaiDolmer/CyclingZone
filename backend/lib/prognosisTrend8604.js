@@ -287,10 +287,17 @@ export function dateRatios(dates, standard, params) {
  *   series  [[forhold pr. dato, ældste først], ...] én pr. rytter
  */
 export function measurePersistence(series) {
-  return tryMeasurePersistence(series) ?? { ...DEFAULT_PERSISTENCE };
+  return withFallback(tryMeasurePersistence(series), DEFAULT_PERSISTENCE);
 }
 
-// Som measurePersistence, men null når der er for lidt data til en måling.
+// Det, der ikke kunne måles, tages fra `fallback`.
+const withFallback = (measured, fallback) => ({
+  priorDates: measured?.priorDates ?? fallback.priorDates,
+  carryPerDate: measured?.carryPerDate ?? fallback.carryPerDate,
+});
+
+// Som measurePersistence, men null når der er for lidt data til en måling eller ingen varig
+// forskel at måle. carryPerDate kræver længere historik og kan være null alene.
 function tryMeasurePersistence(series) {
   const size = PERSISTENCE_BLOCK_DATES;
   const blocks = (series ?? []).map((ratios) => {
@@ -335,14 +342,28 @@ function tryMeasurePersistence(series) {
   }
   return {
     priorDates: Math.round(priorDates * 10) / 10,
-    carryPerDate: byLag.length > PERSISTENCE_MIN_LAGS ? Math.round(best.carry * 1000) / 1000 : DEFAULT_PERSISTENCE.carryPerDate,
+    carryPerDate: byLag.length > PERSISTENCE_MIN_LAGS ? Math.round(best.carry * 1000) / 1000 : null,
   };
+}
+
+/**
+ * En gemt måling, som den må bruges: null uden gyldige tal for alle ryttere, og uden de
+ * aldersgrupper, hvis tal ikke er gyldige.
+ */
+export function validPersistence(saved) {
+  const within = (value, [min, max]) => isNum(value) && value >= min && value <= max;
+  if (!within(saved?.priorDates, PRIOR_DATES_RANGE) || !within(saved?.carryPerDate, CARRY_RANGE)) return null;
+  const byAge = (Array.isArray(saved.byAge) ? saved.byAge : [])
+    .filter((point) => isNum(point?.from) && isNum(point.age) && within(point.priorDates, PRIOR_DATES_RANGE))
+    .sort((a, b) => a.age - b.age);
+  return { priorDates: saved.priorDates, carryPerDate: saved.carryPerDate, byAge };
 }
 
 /**
  * Målingen til prognosen: carryPerDate på alle ryttere og priorDates pr. aldersgruppe. En
  * gruppe med for få ryttere beholder sin sidst gemte måling: ved sæsonskiftet bliver alle et
  * år ældre på én dag, og så kan en gruppe blive for lille fra den ene kørsel til den næste.
+ * Det samme gælder, når målingen ikke finder en varig forskel, og for tallene for alle.
  * Er gruppen aldrig målt, udelades den, og priorDatesAt bruger de nærmeste grupper.
  *   samples   [{ age, ratios }] én pr. rytter, ratios som dateRatios
  *   previous  den sidst gemte måling (samme form som svaret) eller null
@@ -351,8 +372,7 @@ function tryMeasurePersistence(series) {
  */
 export function measurePersistenceByAge(samples, previous = null) {
   const usable = (samples ?? []).filter((s) => isNum(s?.age) && s.ratios?.length >= PERSISTENCE_BLOCK_DATES * 3);
-  const all = tryMeasurePersistence(usable.map((s) => s.ratios))
-    ?? (previous ? { priorDates: previous.priorDates, carryPerDate: previous.carryPerDate } : { ...DEFAULT_PERSISTENCE });
+  const all = withFallback(tryMeasurePersistence(usable.map((s) => s.ratios)), previous ?? DEFAULT_PERSISTENCE);
   const byAge = [];
   PERSISTENCE_AGE_GROUPS.forEach((to, i) => {
     const from = i ? PERSISTENCE_AGE_GROUPS[i - 1] : 0;

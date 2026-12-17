@@ -21,7 +21,7 @@ import { POTENTIAL_ESTIMATES_TABLE, loadEstimateDevelopmentXp, loadEstimateTeamI
 import {
   DEFAULT_PERSISTENCE, PROGNOSIS_TREND_TABLE, PROGNOSIS_TREND_VERSION, TREND_RECENT_DAYS,
   clamp, computeTrendPrognosis, dateRatios, daysBetween, isPrognosisTrendEnabled, measurePersistenceByAge, priorDatesAt, priorFactorFromSamples,
-  priorPotentialFromEstimate, settledXpDates, standardPriorPace, trendPace, trendRowContradicts,
+  priorPotentialFromEstimate, validPersistence, settledXpDates, standardPriorPace, trendPace, trendRowContradicts,
 } from "./prognosisTrend8604.js";
 
 // Den daglige fulde kørsel starter fra denne time (Europe/Copenhagen), efter nattens afregning.
@@ -196,14 +196,12 @@ export function supabaseTrendStateStore(supabase) {
         // schema-columns-ok: de to sidste kommer fra 2026-12-17-9230-prognosis-types.sql
         .select("full_run_date, factor, failed_team_ids, model_version, persistence").eq("id", 1).maybeSingle();
       if (error) throw Object.assign(new Error(`${PROGNOSIS_TREND_STATE_TABLE}: ${error.message}`), { code: error.code });
-      const saved = data?.persistence;
-      const persistence = saved?.priorDates > 0 && saved?.carryPerDate > 0 ? saved : null;
       return {
         fullRunDate: data?.full_run_date ?? null,
         factor: Number.isFinite(Number(data?.factor)) && data?.factor != null ? Number(data.factor) : null,
         failedTeamIds: Array.isArray(data?.failed_team_ids) ? data.failed_team_ids : [],
         modelVersion: data?.model_version ?? null,
-        persistence,
+        persistence: validPersistence(data?.persistence),
       };
     },
     async write({ fullRunDate, factor, failedTeamIds, modelVersion, persistence }, now) {
