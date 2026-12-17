@@ -1,5 +1,5 @@
 // #9447 · Rendering-prøve for Økonomi-overblikkets lånedel.
-// - Ingen aktive lån: tom tilstand, hvis knap åbner fanen Lån.
+// - Ingen aktive lån: én linje med tekst og en sekundær knap til fanen Lån.
 // - Aktive lån: resuméet med antal og gæld, aldrig den tomme tilstand.
 // - Lånene ikke hentet: hverken "ingen aktive lån" eller "0 CZ$" i gæld.
 // Kittets komponenter er sat ud af spillet med tynde stand-ins, så knappens
@@ -27,9 +27,6 @@ export const Button = ({ onClick, children, variant }) => {
   return h("button", { "data-variant": variant }, children);
 };
 export const Card = ({ children }) => h("div", { "data-card": "" }, children);
-export const EmptyState = ({ title, description, action }) =>
-  h("section", { "data-empty": "" }, h("h3", null, title), h("p", null, description), action);
-export const WalletIcon = () => h("svg");
 `;
 
 const loader = registerHooks({ resolve(specifier, context, nextResolve) {
@@ -69,26 +66,27 @@ function render(component: ComponentType<Record<string, unknown>>, props: Record
 
 const loan = (status: string) => ({ id: status, status, amount_remaining: 50000, accrued_interest: 0 });
 
-test("#9447 ingen aktive lån: tom tilstand, og knappen åbner fanen Lån", () => {
+test("#9447 ingen aktive lån: én linje med tekst og en sekundær knap, der åbner fanen Lån", () => {
   const opened: string[] = [];
   const html = render(mod.default, { loanData: { loans: [loan("repaid")], total_debt: 0 }, onOpenTab: (tab: string) => opened.push(tab) });
-  assert.match(html, /data-empty/);
-  assert.ok(html.includes(en.loanSummary.emptyTitle));
-  assert.ok(html.includes(en.loanSummary.emptyAction));
+  assert.match(html, /^<div data-card="">\s*<p[^>]*>[^<]*<\/p><button data-variant="secondary">[^<]*<\/button><\/div>$/, "ét kort: én tekstlinje og én knap");
+  assert.ok(html.includes(en.loanSummary.emptyBody));
   assert.equal(clicks.length, 1);
   assert.equal(clicks[0].label, en.loanSummary.emptyAction);
   clicks[0].onClick();
   assert.deepEqual(opened, ["loans"]);
 });
 
-test("#9447 aktive lån: resuméet og aldrig den tomme tilstand", () => {
+test("#9447 aktive lån: resuméet med en diskret knap og aldrig teksten uden lån", () => {
   const opened: string[] = [];
   const html = render(mod.default, { loanData: { loans: [loan("active"), loan("active"), loan("repaid")], total_debt: 100000 }, onOpenTab: (tab: string) => opened.push(tab) });
-  assert.equal(html.includes("data-empty"), false);
-  assert.equal(html.includes(en.loanSummary.emptyTitle), false);
+  assert.equal(html.includes(en.loanSummary.emptyBody), false);
   assert.match(html, /data-card/);
+  assert.match(html, /2 active loans/);
   assert.match(html, /100,000/);
+  assert.match(html, /data-variant="ghost"/);
   assert.equal(clicks.length, 1);
+  assert.equal(clicks[0].label, en.loanSummary.view);
   clicks[0].onClick();
   assert.deepEqual(opened, ["loans"]);
 });

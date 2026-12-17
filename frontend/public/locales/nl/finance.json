@@ -15,7 +15,6 @@
     "active": "{count, plural, one {1 actieve lening} other {# actieve leningen}}",
     "owed": "{value} CZ$ resterend",
     "view": "Leningen beheren",
-    "emptyTitle": "Bekijk wat een lening kost",
     "emptyBody": "Je hebt nu geen actieve leningen.",
     "emptyAction": "Leningvoorwaarden bekijken"
   },
