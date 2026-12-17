@@ -49,13 +49,13 @@ function client(db, { onRpc } = {}) {
     const call = async () => {
       try {
         const { rows } = await db.query(
-          `SELECT public.${name}($1,$2,$3,$4,$5,$6) AS outcome`,
-          [p.p_season_id, p.p_team_id, p.p_step, p.p_title, p.p_message, JSON.stringify(p.p_metadata)],
+          `SELECT public.${name}(${Object.keys(p).map((key, i) => `${key} => $${i + 1}`).join(", ")}) AS outcome`,
+          Object.entries(p).map(([key, value]) => key === "p_metadata" ? JSON.stringify(value) : value),
         );
         return { data: rows[0].outcome, error: null };
       } catch (error) { return { data: null, error }; }
     };
-    return onRpc ? onRpc(call) : call();
+    return onRpc ? onRpc(call, name) : call();
   };
   return { from, rpc };
 }
@@ -143,6 +143,65 @@ test("aldrig oven i en anden samlet kontraktbesked samme dag; en enkeltadvarsel 
   assert.deepEqual([next.delivered, next.duplicate, next.postponed], [1, 2, 0]);
 });
 
+const warn = (db, n, riderId, age = "0") => db.query(
+  "INSERT INTO notifications (user_id, type, title, message, metadata, created_at) VALUES ($1,'contract_expiring','single','m',$2, now() - $3::interval)",
+  [uuid(500 + n), JSON.stringify({ riderId, messageParams: { rider: "X", season: 6 } }), age],
+);
+const buy = async (db, n, lastname) => (await db.query(
+  "INSERT INTO riders (team_id, lastname) VALUES ($1, $2) RETURNING id", [uuid(n), lastname],
+)).rows[0].id;
+/** Tiden går i databasen: alle beskeder bliver ældre. */
+const age = (db, interval) => db.query("UPDATE notifications SET created_at = created_at - $1::interval", [interval]);
+const titles = async (db, n) => (await db.query("SELECT title FROM notifications WHERE user_id = $1 ORDER BY created_at", [uuid(500 + n)])).rows.map((r) => r.title);
+
+test("køb 20/12 og 22/12: indhentningen finder aldrig nye hold, og sidste trin giver én besked", async (t) => {
+  const { db } = await setup(t, { teams: 2 });
+  const supabase = client(db);
+  await db.query("UPDATE riders SET contract_end_season = 7 WHERE team_id = $1", [uuid(2)]);
+  assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7 })).delivered, 1);
+
+  await age(db, "29 hours");
+  await warn(db, 2, await buy(db, 2, "Købt 20/12"));
+  const twentieth = await runSeasonTransitionReminder({ supabase, now: new Date("2026-12-20T14:00:00Z") });
+  assert.deepEqual([twentieth.delivered, twentieth.duplicate, twentieth.not_first_run], [0, 1, 1]);
+  await age(db, "48 hours");
+  await warn(db, 2, await buy(db, 2, "Købt 22/12"));
+  const twentySecond = await runSeasonTransitionReminder({ supabase, now: new Date("2026-12-22T14:00:00Z") });
+  assert.deepEqual([twentySecond.delivered, twentySecond.not_first_run], [0, 1]);
+  assert.deepEqual(await titles(db, 2), ["single", "single"]);
+
+  await age(db, "43 hours");
+  const last = await runSeasonTransitionReminder({ supabase, now: DAY_2 });
+  assert.deepEqual([last.step, last.delivered], ["48h", 2]);
+  for (const iso of ["2026-12-24T18:00:00Z", "2026-12-25T09:00:00Z"]) await runSeasonTransitionReminder({ supabase, now: new Date(iso) });
+  assert.deepEqual(await titles(db, 2), ["single", "single", "Last reminder: you lose riders at the season change"]);
+});
+
+test("er alle berørte ryttere allerede varslet det seneste døgn, venter påmindelsen", async (t) => {
+  const { db } = await setup(t, { teams: 2 });
+  const supabase = client(db);
+  const { rows } = await db.query("SELECT id, team_id FROM riders ORDER BY team_id");
+  await buy(db, 2, "Uden varsel");
+  await warn(db, 1, rows[0].id, "23 hours");
+  await warn(db, 2, rows[1].id, "23 hours");
+  const first = await runSeasonTransitionReminder({ supabase, now: DAY_7 });
+  assert.deepEqual([first.delivered, first.postponed], [1, 1], "hold 2 har en rytter uden varsel");
+  assert.deepEqual(await titles(db, 1), ["single"]);
+  await age(db, "2 hours");
+  const later = await runSeasonTransitionReminder({ supabase, now: new Date("2026-12-19T11:00:00Z") });
+  assert.deepEqual([later.delivered, later.duplicate], [1, 1], "udskudt, ikke tabt");
+});
+
+test("påmindelsen bliver aldrig den tredje kontraktbesked på to døgn", async (t) => {
+  const { db } = await setup(t, { teams: 1 });
+  const supabase = client(db);
+  await warn(db, 1, await buy(db, 1, "A"), "40 hours");
+  await warn(db, 1, await buy(db, 1, "B"), "25 hours");
+  assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7 })).postponed, 1);
+  await age(db, "9 hours");
+  assert.equal((await runSeasonTransitionReminder({ supabase, now: DAY_7 })).delivered, 1);
+});
+
 test("to instanser på samme tid giver én besked pr. hold", async (t) => {
   const { db, perUser } = await setup(t, { teams: 8 });
   const runs = await Promise.all([1, 2].map(() => runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 })));
@@ -155,7 +214,8 @@ test("genstart midt i udsendelsen: resten får beskeden, ingen får to", async (
   const { db, perUser, count } = await setup(t, { teams: 5 });
   let calls = 0;
   // Kald 1-2 lykkes. Kald 3 gemmes, men svaret når aldrig frem. Derefter er processen væk.
-  const dying = client(db, { onRpc: async (call) => {
+  const dying = client(db, { onRpc: async (call, name) => {
+    if (name === "open_season_transition_reminder_step") return call();
     calls += 1;
     if (calls <= 2) return call();
     if (calls === 3) await call();
@@ -219,6 +279,20 @@ test("manglende, gammel eller usandsynlig dato: intet sendes, og driften advares
   }
 });
 
+test("slukket kontakt og ubrugelig dato: driften advares fra 6 dage før sidste etape, også uden sæson 7", async (t) => {
+  // setup har kun sæson 6: den eksisterende datovagt tier uden en kommende sæson.
+  for (const [plannedAt, reason] of [["2026-11-28T14:30:00.000Z", "date_passed"], [null, "date_missing"], ["i julen", "date_invalid"]]) {
+    const { db, count } = await setup(t, { flag: "off", plannedAt });
+    const at = async (iso) => runSeasonTransitionReminder({ supabase: client(db), now: new Date(iso) });
+    assert.equal((await at("2026-12-19T09:00:00Z")).warning, null, "7 dage før");
+    for (const iso of ["2026-12-20T09:00:00Z", "2026-12-22T09:00:00Z", "2026-12-27T09:00:00Z"]) {
+      const r = await at(iso);
+      assert.deepEqual([r.ran, r.reason, r.warning], [false, reason, reason], iso);
+    }
+    assert.equal(await count("notifications"), 0);
+  }
+});
+
 test("er 7-dages-trinnet aldrig sendt, advares driften, og en læsefejl sender intet", async (t) => {
   const { db, count } = await setup(t);
   const gap = new Date("2026-12-23T12:00:00Z");
@@ -245,15 +319,19 @@ test("spillere kan hverken kalde leveringen eller læse kvitteringerne", async (
   const { db } = await setup(t);
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`SET ROLE ${role}`);
-    await assert.rejects(db.query("SELECT public.deliver_season_transition_reminder($1,$2,'7d','t','m','{}')", [SEASON, uuid(1)]), { code: "42501" });
+    await assert.rejects(db.query("SELECT public.deliver_season_transition_reminder($1,$2,'7d','{}','t','m','{}')", [SEASON, uuid(1)]), { code: "42501" });
+    await assert.rejects(db.query("SELECT public.open_season_transition_reminder_step($1,'7d','{}')", [SEASON]), { code: "42501" });
+    await assert.rejects(db.query("SELECT * FROM season_transition_reminder_steps"), { code: "42501" });
     await assert.rejects(db.query("SELECT * FROM season_transition_reminders"), { code: "42501" });
     await db.exec("RESET ROLE");
   }
   await db.exec("SET ROLE service_role");
-  const { rows } = await db.query("SELECT public.deliver_season_transition_reminder($1,$2,'7d','t','m','{}') AS o", [SEASON, uuid(1)]);
-  assert.equal(rows[0].o, "delivered");
+  const deliver = async () => (await db.query("SELECT public.deliver_season_transition_reminder($1,$2,'7d','{}','t','m','{}') AS o", [SEASON, uuid(1)])).rows[0].o;
+  assert.equal(await deliver(), "not_first_run", "trinnet er ikke åbnet");
+  await db.query("SELECT public.open_season_transition_reminder_step($1,'7d',$2)", [SEASON, [uuid(1)]]);
+  assert.equal(await deliver(), "delivered");
   await db.exec("RESET ROLE");
-  await assert.rejects(db.query("SELECT public.deliver_season_transition_reminder($1,$2,'1h','t','m','{}')", [SEASON, uuid(1)]), { code: "23514" });
+  await assert.rejects(db.query("SELECT public.open_season_transition_reminder_step($1,'1h','{}')", [SEASON]), { code: "23514" });
   // Beta-nulstillingen sletter sæsoner: kvitteringen må ikke spærre.
   await db.query("DELETE FROM seasons WHERE id = $1", [SEASON]);
 });

@@ -8,13 +8,16 @@
 -- give en besked pr. hold, saeson og trin (primaernoeglen). Spilleren kan slette sin besked;
 -- kvitteringen bliver staaende, saa den ikke sendes igen.
 --
+-- Et trin aabnes af sin foerste koersel, der gemmer de beroerte hold. Senere koersler indhenter
+-- kun dem: koeber et hold en rytter bagefter, siger enkeltadvarslen det allerede.
+--
 -- ON DELETE CASCADE paa begge fremmednoegler: beta-nulstillingen sletter saesoner og hold.
 --
 -- Verificering:
 --   SELECT value FROM public.app_config WHERE key = 'season_transition_reminder_enabled'; -- "off"
 --   SELECT count(*) FROM public.season_transition_reminders;                              -- 0
 --   SELECT has_function_privilege('authenticated',
---     'public.deliver_season_transition_reminder(uuid,uuid,text,text,text,jsonb)', 'EXECUTE'); -- false
+--     'public.deliver_season_transition_reminder(uuid,uuid,text,uuid[],text,text,jsonb)', 'EXECUTE'); -- false
 
 SET lock_timeout = '3s';
 
@@ -36,8 +39,39 @@ GRANT SELECT ON TABLE public.season_transition_reminders TO service_role;
 COMMENT ON TABLE public.season_transition_reminders IS
   '#7250: one row per team, season and step (7d, 48h) once the reminder before the season change is in the inbox. Written only by deliver_season_transition_reminder.';
 
+CREATE TABLE IF NOT EXISTS public.season_transition_reminder_steps (
+  season_id uuid NOT NULL REFERENCES public.seasons (id) ON DELETE CASCADE,
+  step text NOT NULL CHECK (step IN ('7d', '48h')),
+  team_ids uuid[] NOT NULL,
+  opened_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (season_id, step)
+);
+
+ALTER TABLE public.season_transition_reminder_steps ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.season_transition_reminder_steps FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.season_transition_reminder_steps TO service_role;
+
+COMMENT ON TABLE public.season_transition_reminder_steps IS
+  '#7250: the teams that were affected when a reminder step ran for the first time. Only they can get that step. Written only by open_season_transition_reminder_step.';
+
+-- Funktioner og rettigheder i een transaktion: de er aldrig kaldbare for andre, heller ikke kortvarigt.
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.open_season_transition_reminder_step(
+  p_season_id uuid, p_step text, p_team_ids uuid[]
+)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  INSERT INTO public.season_transition_reminder_steps (season_id, step, team_ids)
+  VALUES (p_season_id, p_step, p_team_ids)
+  ON CONFLICT (season_id, step) DO NOTHING;
+$$;
+
 CREATE OR REPLACE FUNCTION public.deliver_season_transition_reminder(
-  p_season_id uuid, p_team_id uuid, p_step text, p_title text, p_message text, p_metadata jsonb
+  p_season_id uuid, p_team_id uuid, p_step text, p_rider_ids uuid[], p_title text, p_message text, p_metadata jsonb
 )
 RETURNS text
 LANGUAGE plpgsql
@@ -62,8 +96,44 @@ BEGIN
     RETURN 'ineligible';
   END IF;
 
-  -- Aldrig to samlede kontraktbeskeder samme danske dag. Uden kvittering proever jobbet igen
-  -- naeste dag i vinduet. Enkeltadvarsler (uden contractRiders) taeller ikke med.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.season_transition_reminder_steps
+     WHERE season_id = p_season_id AND step = p_step AND p_team_id = ANY (team_ids)
+  ) THEN
+    RETURN 'not_first_run';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.season_transition_reminders
+     WHERE season_id = p_season_id AND team_id = p_team_id AND step = p_step
+  ) THEN
+    RETURN 'duplicate';
+  END IF;
+
+  -- Udskudt = ingen kvittering, saa jobbet proever igen hver time, saa laenge trinnet er aabent.
+  -- 1) Alle beroerte ryttere har allerede udloest en enkeltadvarsel det seneste doegn.
+  IF cardinality(p_rider_ids) > 0 AND NOT EXISTS (
+    SELECT 1 FROM unnest(p_rider_ids) AS affected (rider_id)
+     WHERE NOT EXISTS (
+       SELECT 1 FROM public.notifications
+        WHERE user_id = v_user_id AND type = 'contract_expiring'
+          AND metadata ->> 'riderId' = affected.rider_id::text
+          AND created_at > now() - interval '24 hours'
+     )
+  ) THEN
+    RETURN 'postponed';
+  END IF;
+
+  -- 2) Paamindelsen maa aldrig blive den tredje kontraktbesked paa to doegn.
+  IF (
+    SELECT count(*) FROM public.notifications
+     WHERE user_id = v_user_id AND type = 'contract_expiring'
+       AND created_at > now() - interval '48 hours'
+  ) >= 2 THEN
+    RETURN 'postponed';
+  END IF;
+
+  -- 3) Aldrig to samlede kontraktbeskeder samme danske dag (enkeltadvarsler har ingen contractRiders).
   IF EXISTS (
     SELECT 1 FROM public.notifications
      WHERE user_id = v_user_id
@@ -88,10 +158,16 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.deliver_season_transition_reminder(uuid, uuid, text, text, text, jsonb)
+REVOKE ALL ON FUNCTION public.open_season_transition_reminder_step(uuid, text, uuid[])
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.deliver_season_transition_reminder(uuid, uuid, text, text, text, jsonb)
+GRANT EXECUTE ON FUNCTION public.open_season_transition_reminder_step(uuid, text, uuid[])
   TO service_role;
+REVOKE ALL ON FUNCTION public.deliver_season_transition_reminder(uuid, uuid, text, uuid[], text, text, jsonb)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.deliver_season_transition_reminder(uuid, uuid, text, uuid[], text, text, jsonb)
+  TO service_role;
+
+COMMIT;
 
 INSERT INTO public.app_config (key, value, description)
 VALUES (

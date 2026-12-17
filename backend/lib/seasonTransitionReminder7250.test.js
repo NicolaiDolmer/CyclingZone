@@ -27,7 +27,8 @@ test("trinnene åbner 19/12 og 24/12 kl. 10 dansk tid og sender aldrig om natten
   assert.equal(step("2026-12-23T12:00:00Z"), null, "3 dage før: aldrig 7d lige oven i 48h");
   assert.equal(step("2026-12-24T08:59:59Z"), null);
   assert.equal(step("2026-12-24T09:00:00Z"), "48h");
-  assert.equal(step("2026-12-25T12:00:00Z"), "48h", "dagen før: sidste indhentning");
+  assert.equal(step("2026-12-25T12:00:00Z"), null, "dagen før: aldrig 25/12");
+  assert.equal(step("2026-12-24T18:59:59Z"), "48h", "19:59 to dage før: sidste forsøg");
   assert.equal(step("2026-12-26T09:00:00Z"), null, "selve dagen");
   assert.equal(step("2026-12-27T12:00:00Z"), null, "efter skiftet");
   assert.equal(SEASON_TRANSITION_REMINDER_WALL_CLOCK.hour, REMINDER_FROM_HOUR);
@@ -103,12 +104,29 @@ test("teksten passer til antal, navne og dato på alle sprog", () => {
     "1 rider retires at the season change on Saturday 26 December: Rider B. This cannot be prevented.");
   assert.notEqual(en({ expiring: many }).title, buildSeasonTransitionReminder({ step: "48h", seasonNumber: 6, plannedAt: CHANGE, expiring: many, retiring: [] }).title);
 
+  assert.equal(en({ expiring: [rider("A")] }).title, "You lose a rider at the season change");
+  assert.equal(en({ expiring: [rider("A")], retiring: [rider("B")] }).title, "You lose riders at the season change");
+  const TITLES = {
+    en: ["You lose a rider at the season change", "Last reminder: you lose a rider at the season change", "You lose riders at the season change"],
+    da: ["Du mister en rytter ved sæsonskiftet", "Sidste påmindelse: Du mister en rytter ved sæsonskiftet", "Du mister ryttere ved sæsonskiftet"],
+    es: ["Pierdes un ciclista en el cambio de temporada", "Último recordatorio: pierdes un ciclista en el cambio de temporada", "Pierdes ciclistas en el cambio de temporada"],
+    fr: ["Tu perds un coureur au changement de saison", "Dernier rappel : tu perds un coureur au changement de saison", "Tu perds des coureurs au changement de saison"],
+    nl: ["Je verliest een renner bij de seizoenswissel", "Laatste herinnering: je verliest een renner bij de seizoenswissel", "Je verliest renners bij de seizoenswissel"],
+  };
+  for (const language of bundledLanguages()) {
+    const title = (s, expiring) => {
+      const { metadata } = buildSeasonTransitionReminder({ step: s, seasonNumber: 6, plannedAt: CHANGE, expiring, retiring: [] });
+      return translate(metadata.titleCode, metadata.titleParams, { language });
+    };
+    assert.deepEqual([title("7d", [rider("A")]), title("48h", [rider("A")]), title("7d", many)], TITLES[language]);
+  }
+
   assert.equal(bundledLanguages().length, 5);
   for (const language of bundledLanguages()) {
     for (const [expiring, retiring] of [[many, []], [[rider("A")], []], [[], [rider("B")]], [many, [rider("B"), rider("C")]]]) {
       for (const s of ["7d", "48h"]) {
         const { metadata } = buildSeasonTransitionReminder({ step: s, seasonNumber: 6, plannedAt: CHANGE, expiring, retiring });
-        const title = translate(metadata.titleCode, {}, { language });
+        const title = translate(metadata.titleCode, metadata.titleParams, { language });
         const text = translate(metadata.messageCode, metadata.messageParams, { language });
         assert.match(text, /26/, language);
         assert.doesNotMatch(`${title}${text}`, /[{}]|notif\.|undefined|2026-12-26|—/, language);

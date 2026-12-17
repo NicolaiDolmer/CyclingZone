@@ -19,9 +19,12 @@
 // skrives i samme transaktion, så genstart, deploy-overlap og en slettet
 // indbakkebesked hverken giver en ekstra eller en tabt påmindelse.
 //
-// TÆTHED: samme funktion sender aldrig oven i en anden samlet kontraktbesked samme
-// danske dag ("postponed"); den prøver igen næste dag i vinduet. Enkeltadvarsler
-// følger af managerens egne handlinger og rører den ikke; push samler dem.
+// TÆTHED: kun hold, der var berørt ved trinnets FØRSTE kørsel, kan få det; et hold,
+// der køber en rytter bagefter, har fået enkeltadvarslen. Samme funktion udskyder
+// ("postponed"), når alle berørte ryttere er varslet enkeltvis det seneste døgn, når
+// påmindelsen ville blive den tredje kontraktbesked på to døgn, eller når holdet har
+// fået en anden samlet kontraktbesked samme danske dag. Den prøver igen, så længe
+// trinnet er åbent. Enkeltadvarsler følger af managerens handlinger og sendes altid.
 
 import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
@@ -49,6 +52,8 @@ export const REMINDER_NAMES_SHOWN = 5;
 export const MAX_DAYS_AFTER_LAST_STAGE = 7;
 /** Er sidste etape længere væk end dette, er en gammel dato endnu ikke et problem. */
 export const DATE_REQUIRED_WITHIN_DAYS = 8;
+/** Krav 5 på #7250: så tæt på må det ikke ske i stilhed, at varslet ikke bliver sendt. */
+export const ALARM_WITHIN_DAYS = 6;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -67,8 +72,8 @@ export function copenhagenDaysUntil(plannedAt, now) {
  * REN: hvilket trin gælder lige nu?
  *
  * 7d åbner 7 danske kalenderdage før og må indhentes til og med 4 dage før.
- * 48h åbner 2 kalenderdage før og må indhentes dagen før. 3 dage før er tom, så
- * en forsinket 7d aldrig lander lige oven i 48h. På selve dagen sendes intet.
+ * 48h gælder kun 2 kalenderdage før (ejeren 17/12: sidste besked 24/12, aldrig 25/12).
+ * 3 dage før er tom, så en forsinket 7d aldrig lander lige oven i 48h.
  */
 export function reminderStepAt({ plannedAt, now }) {
   const days = copenhagenDaysUntil(plannedAt, now);
@@ -76,7 +81,7 @@ export function reminderStepAt({ plannedAt, now }) {
   const hour = copenhagenHour(now);
   if (hour < REMINDER_FROM_HOUR || hour >= REMINDER_UNTIL_HOUR) return null;
   if (days <= 7 && days >= 4) return "7d";
-  if (days === 2 || days === 1) return "48h";
+  if (days === 2) return "48h";
   return null;
 }
 
@@ -194,6 +199,7 @@ export function buildSeasonTransitionReminder({ step, seasonNumber, plannedAt, e
     type: SEASON_TRANSITION_RISK_TYPE,
     ...buildKeyedNotification({
       titleCode: `notif.seasonTransitionRisk.${step === "48h" ? "lastReminderTitle" : "reminderTitle"}`,
+      titleParams: { count: expiring.length + retiring.length },
       messageCode: `notif.seasonTransitionRisk.reminder${variant}`,
       messageParams: {
         // Sæsonen knytter beskeden til enkeltadvarsler om samme skifte, når push samler dem.
@@ -209,11 +215,20 @@ export function buildSeasonTransitionReminder({ step, seasonNumber, plannedAt, e
   };
 }
 
-async function deliverReminder({ supabase, seasonId, teamId, step, payload }) {
+/** Første kørsel gemmer de berørte hold; senere kald ændrer intet (primærnøglen). */
+async function openReminderStep({ supabase, seasonId, step, recipients }) {
+  const { error } = await supabase.rpc("open_season_transition_reminder_step", {
+    p_season_id: seasonId, p_step: step, p_team_ids: recipients.map((row) => row.teamId),
+  });
+  if (error) throw new Error(`open_season_transition_reminder_step: ${error.message}`);
+}
+
+async function deliverReminder({ supabase, seasonId, teamId, step, riderIds, payload }) {
   const { data, error } = await supabase.rpc("deliver_season_transition_reminder", {
     p_season_id: seasonId,
     p_team_id: teamId,
     p_step: step,
+    p_rider_ids: riderIds,
     p_title: payload.title,
     p_message: payload.message,
     p_metadata: payload.metadata,
@@ -251,30 +266,34 @@ export async function runSeasonTransitionReminder({
   if (!season) return { ran: false, reason: "no_single_active_season", warning: enabled ? "no_single_active_season" : null };
   const date = assessPlannedTransition({ raw, lastStageAt, now });
   if (!date.ok) {
-    // Slukket = ingen spiller venter på noget; så er datoen den eksisterende vagts sag.
-    return { ran: false, reason: date.reason, seasonNumber: season.number, warning: enabled && !date.quiet ? date.reason : null };
+    // Slukket advares der først tæt på. Datovagten (seasonTransitionKeyGuard.js) dækker det
+    // ikke: den tier, når den kommende sæson ikke er oprettet.
+    const alarm = enabled ? !date.quiet : lastStageAt != null && copenhagenDaysUntil(lastStageAt, now) <= ALARM_WITHIN_DAYS;
+    return { ran: false, reason: date.reason, seasonNumber: season.number, warning: alarm ? date.reason : null };
   }
 
   const { plannedAt } = date;
   const days = copenhagenDaysUntil(plannedAt, now);
   if (!enabled) {
-    // Krav 5 på #7250: det må ikke ske i stilhed, at varslet ikke er sendt 6 dage før.
-    return { ran: false, reason: "switched_off", seasonNumber: season.number, warning: days <= 6 ? "switched_off_close_to_change" : null };
+    return { ran: false, reason: "switched_off", seasonNumber: season.number, warning: days <= ALARM_WITHIN_DAYS ? "switched_off_close_to_change" : null };
   }
 
   const step = reminderStepAt({ plannedAt, now });
   if (!step) {
-    const missed = days <= 6 && (await countDelivered(supabase, season.id, "7d")) === 0;
+    const missed = days <= ALARM_WITHIN_DAYS && (await countDelivered(supabase, season.id, "7d")) === 0;
     return { ran: false, reason: "not_due", seasonNumber: season.number, warning: missed ? "seven_day_step_not_sent" : null };
   }
 
   const { recipients, parkedTeams } = await fetchRecipients({ supabase, seasonNumber: season.number });
-  const stats = { delivered: 0, duplicate: 0, ineligible: 0, postponed: 0 };
+  await openReminderStep({ supabase, seasonId: season.id, step, recipients });
+  const stats = { delivered: 0, duplicate: 0, ineligible: 0, postponed: 0, not_first_run: 0 };
   const errors = [];
   for (const { teamId, expiring, retiring } of recipients) {
     try {
       const payload = buildSeasonTransitionReminder({ step, seasonNumber: season.number, plannedAt, expiring, retiring });
-      const outcome = await deliverReminder({ supabase, seasonId: season.id, teamId, step, payload });
+      const outcome = await deliverReminder({
+        supabase, seasonId: season.id, teamId, step, payload, riderIds: [...expiring, ...retiring].map((rider) => rider.id),
+      });
       if (outcome === "switched_off") {
         return { ran: true, reason: "switched_off_midway", step, seasonNumber: season.number, recipients: recipients.length, parkedTeams, ...stats, errors, warning: null };
       }
@@ -302,7 +321,7 @@ export async function previewSeasonTransitionReminder({ supabase, now = new Date
   const messages = date.ok ? recipients.slice(0, samples).map((row) => {
     const { metadata } = buildSeasonTransitionReminder({ step, seasonNumber: season.number, plannedAt: date.plannedAt, ...row });
     return Object.fromEntries(["en", "da"].map((language) => [language, {
-      title: translate(metadata.titleCode, {}, { language }),
+      title: translate(metadata.titleCode, metadata.titleParams, { language }),
       message: translate(metadata.messageCode, metadata.messageParams, { language }),
     }]));
   }) : [];
