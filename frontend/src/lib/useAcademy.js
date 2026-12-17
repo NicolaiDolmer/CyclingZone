@@ -261,7 +261,7 @@ export function useAcademy() {
       if (res.networkError) return NETWORK_FAILURE;
       const data = res.data || {};
       if (!res.ok) {
-        return { ok: false, error: data.errorCode || data.error || "failed" };
+        return { ok: false, error: data.errorCode || data.error || "failed", errorParams: data.errorParams };
       }
       // Samme to event-navne som før (KNOWN_EVENTS/liveness-audit kender dem):
       // op til senior = academy_promote, alt andet = academy_demote med målet.
