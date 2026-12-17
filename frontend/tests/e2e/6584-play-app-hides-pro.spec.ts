@@ -20,6 +20,9 @@ interface Seen { url: string; links: string[]; words: string[] }
 const PURCHASE_TEXT = /CZ Pro|\bSee Pro\b|\bSe Pro\b|Founder Supporter|terms of sale|handelsbetingelse|Opgradér til|Upgrade to/i;
 // Selve ordet Pro, men ikke andre spils navne eller holdniveauer.
 const PRO_WORD = /\bPro\b(?! (?:Cycling|Team)\b)/;
+// Den låste knap til gemte filtre (med lås) åbner et ark med "Se Pro"; uden Pro må den ikke stå
+// i appen. Tabellernes egen knap "Gemte filtre" (data-testid table-*) er ikke et opsalg.
+const LOCKED_CHIP = "Låst: gemte filtre";
 
 // Sider, hvor Pro-opsalget sidder bag en fane eller en sekundær visning.
 const EXTRA_PATHS = [`/riders/${RIDER_ID}?tab=development`, "/pro/success", "/founder-supporter"];
@@ -41,16 +44,19 @@ async function settle(page: Page): Promise<void> {
 
 /** Hvad siden viser: links til en købsside og linjer med et købsord. */
 async function scan(page: Page): Promise<Seen> {
-  const { url, hrefs, text } = await page.evaluate(() => ({
+  const { url, hrefs, text, locked } = await page.evaluate(() => ({
     url: location.pathname,
     hrefs: [...document.querySelectorAll("a[href]")].map((a) => {
       const u = new URL(a.getAttribute("href") ?? "", location.href);
       return u.origin === location.origin ? u.pathname + u.search : "";
     }),
     text: document.body.innerText,
+    locked: [...document.querySelectorAll("button")].some((b) =>
+      /^(?:Gemte filtre|Saved filters)$/.test(b.textContent?.trim() ?? "") && !(b.dataset.testid ?? "").startsWith("table-")),
   }));
   const links = [...new Set(hrefs.filter((h) => h && isPurchasePath(h.split("?")[0])))];
   const words = text.split("\n").map((l) => l.trim()).filter((l) => PURCHASE_TEXT.test(l) || PRO_WORD.test(l));
+  if (locked) words.push(LOCKED_CHIP);
   return { url, links, words: [...new Set(words)] };
 }
 
@@ -109,7 +115,9 @@ for (const mode of ["play", "web"] as const) {
           if (isPurchasePath(path)) expect(seen.get(path)?.url, path).toBe(path);
         }
         if (seen.has("/pro")) expect(seen.get("/pro")?.words.some((w) => PURCHASE_TEXT.test(w))).toBe(true);
-        if (seen.has("/riders")) expect(seen.get("/riders")?.links).toContain("/pro?benefit=filters");
+        if (seen.has("/riders")) expect(seen.get("/riders")?.words, "låst knap til gemte filtre").toContain(LOCKED_CHIP);
+        const development = `/riders/${RIDER_ID}?tab=development`;
+        if (seen.has(development)) expect(seen.get(development)?.links, "opsalg af evnehistorik").toContain("/pro?benefit=history");
         if (seen.has("/dashboard")) expect(seen.get("/dashboard")?.links, "menuen linker til Pro").toContain("/pro");
       });
     });
