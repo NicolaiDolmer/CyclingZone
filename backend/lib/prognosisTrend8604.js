@@ -652,32 +652,42 @@ export function trendTypes(row, nowByType) {
 export const PROGNOSIS_TREND_STATE_TABLE = "prognosis_trend_state";
 
 /**
+ * Er kørslen i gang? Den fulde kørsel blev færdig i dag eller i går. Uden aktiv sæson, kalibrering
+ * eller kolonner springer kørslen over uden at huske en dato, og så må skærmen intet love.
+ */
+export function trendRunsNow(state, now) {
+  return Boolean(state?.full_run_date) && daysBetween(state.full_run_date, copenhagenDateString(now)) <= 1;
+}
+
+/**
  * Kommer typelisten snart? Kun sandt i overgangen til en ny beregning: den fulde kørsel med den
  * er ikke færdig endnu, og kørslen var i gang i dag eller i går. Har den fulde kørsel været der,
  * eller står den stille, kommer rækken ikke af sig selv (fx uden evner eller fødselsdato), og
  * så loves intet. Ren funktion; `state` er rækken i prognosis_trend_state.
  */
 export function trendTypesArriving(state, now) {
-  if (!state?.full_run_date || state.model_version === PROGNOSIS_TREND_VERSION) return false;
-  return daysBetween(state.full_run_date, copenhagenDateString(now)) <= 1;
+  return trendRunsNow(state, now) && state.model_version !== PROGNOSIS_TREND_VERSION;
 }
 
-/** Læser hukommelsen til trendTypesArriving. Teksten er kun en hjælp: en fejl viser ingenting. */
-export async function loadTrendTypesArriving(supabase, now) {
+/** Læser kørslens hukommelse. Teksterne er kun en hjælp: en fejl giver null og viser ingenting. */
+async function loadTrendState(supabase) {
   const read = (columns) => supabase.from(PROGNOSIS_TREND_STATE_TABLE).select(columns).eq("id", 1).maybeSingle();
   // schema-columns-ok: model_version kommer fra 2026-12-17-9230-prognosis-types.sql
   let { data, error } = await read("full_run_date, model_version");
   if (["42703", "PGRST204"].includes(error?.code)) ({ data, error } = await read("full_run_date"));
   if (error) {
     console.error(`prognosis trend state: ${error.message}`);
-    return false;
+    return null;
   }
-  return trendTypesArriving(data, now);
+  return data;
 }
 
+export const loadTrendTypesArriving = async (supabase, now) => trendTypesArriving(await loadTrendState(supabase), now);
+export const loadTrendRunsNow = async (supabase, now) => trendRunsNow(await loadTrendState(supabase), now);
+
 const TREND_COLUMNS = "rider_id, value, learning, horizon, model_version";
-// Kolonnen kommer fra 2026-12-17-9230-prognosis-types.sql, der køres lige efter deploy. I
-// minutterne imellem vises det store tal uden typelisten.
+// Kolonnen kommer fra 2026-12-17-9230-prognosis-types.sql, der køres før koden
+// udgives (#9524). Mangler den alligevel, vises det store tal uden typelisten.
 const isMissingTypesColumn = (error) => ["42703", "PGRST204"].includes(error?.code) && /\b(types|career_dates)\b/.test(error?.message ?? "");
 
 /**

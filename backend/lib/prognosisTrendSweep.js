@@ -235,7 +235,7 @@ export async function auditPrognoses(io) {
   return io.audit ? (await io.audit()).filter(trendRowContradicts).length : 0;
 }
 
-// Kolonnerne kommer fra 2026-12-17-9230-prognosis-types.sql, der køres lige efter deploy.
+// Kolonnerne kommer fra 2026-12-17-9230-prognosis-types.sql, der køres før koden udgives (#9524).
 const isSchemaPending = (error) => error?.code === "42703" || error?.code === "PGRST204";
 
 /**

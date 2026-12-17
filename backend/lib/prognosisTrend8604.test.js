@@ -408,12 +408,24 @@ test("overgangen: hukommelsen læses også, før kolonnen findes, og en fejl lov
 });
 
 test("tændt uden række: nykøbt rytter med skøn venter på kørslen, uden skøn mangler skønnet; aldrig den gamle model", async () => {
-  for (const [options, reason] of [[{}, "pending"], [{ noEstimate: true }, "noEstimate"]]) {
+  const state = { full_run_date: TODAY, model_version: PROGNOSIS_TREND_VERSION };
+  for (const [options, reason] of [[{ state }, "pending"], [{ state, noEstimate: true }, "noEstimate"]]) {
     const { report, estimate } = await reportFor(null, options);
     assert.deepEqual(report.prognosisView, { hidden: true, reason });
     assert.equal(report.types, undefined);
     assert.deepEqual(estimate.prognosisView, report.prognosisView);
   }
+});
+
+test("nykøbt rytter: \"klar inden for en time\" loves kun, mens kørslen er i gang i dag eller i går", async () => {
+  for (const [days, shown] of [[0, true], [1, true], [2, false], [30, false]]) {
+    const { report, estimate } = await reportFor(null, { state: { full_run_date: isoMinus(days), model_version: PROGNOSIS_TREND_VERSION } });
+    const expected = shown ? { hidden: true, reason: "pending" } : undefined;
+    assert.deepEqual(report.prognosisView, expected, `${days} dage siden`);
+    assert.deepEqual(estimate.prognosisView, expected, `${days} dage siden`);
+    assert.equal("prognosisView" in estimate, shown, "efter grænsen mangler feltet helt");
+  }
+  assert.equal((await reportFor(null)).report.prognosisView, undefined, "ingen kørsel kendt");
 });
 
 test("uden træningsdage på noget hold mærkes prognosen, så teksten kan sige normal træning", async () => {

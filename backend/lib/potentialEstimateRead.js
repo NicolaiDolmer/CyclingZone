@@ -36,7 +36,7 @@ import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { PROGNOSIS_PACE_DAYS, pacePrognosis } from "./riderPrognosis.js";
 import { resolveScoutBandSeasonNumber, scoutBandAge } from "./scoutBandAge.js";
 import { roleOutputRaw } from "./weights/displayRecipes.js";
-import { loadTrendPrognoses, loadTrendTypesArriving, trendTypes } from "./prognosisTrend8604.js"; // #8604/#9230 trend-prognosen (kontakt-gated)
+import { loadTrendPrognoses, loadTrendRunsNow, loadTrendTypesArriving, trendTypes } from "./prognosisTrend8604.js"; // #8604/#9230 trend-prognosen (kontakt-gated)
 
 // Bevidst kun de visningsfelter publicEstimateView bruger.
 const ESTIMATE_COLUMNS = "rider_id, value, certainty, previous_value, previous_certainty, changed_at";
@@ -302,6 +302,9 @@ async function loadPrognosisViews(supabase, { teamId, context, clock = new Date(
   const trend = preloadedTrend ?? await loadOwnTrend(supabase, { teamId, context });
   if (trend.enabled) {
     for (const rider of own) out.set(rider.id, trend.views.get(rider.id) ?? missingTrendView(rider, context));
+    // "Klar inden for en time" loves kun, mens kørslen er i gang. Står den stille, sendes intet felt.
+    const waiting = [...out].filter(([, view]) => view === PENDING).map(([id]) => id);
+    if (waiting.length && !(await loadTrendRunsNow(supabase, clock))) for (const id of waiting) out.delete(id);
     return out;
   }
   const ready = own.filter((rider) => {
