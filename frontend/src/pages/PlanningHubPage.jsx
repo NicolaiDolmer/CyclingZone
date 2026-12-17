@@ -12,7 +12,6 @@ import SeasonPlannerPage from "./SeasonPlannerPage.jsx";
 import StrategyPage from "./StrategyPage.jsx";
 import CalendarPage from "./CalendarPage.jsx";
 import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
-import PlanningSkeleton from "../components/planning/PlanningSkeleton.js";
 import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js"; // #4983 → #8069 T01
 import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
@@ -30,8 +29,7 @@ import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #498
 // faners rækkefølge (og muskelhukommelse) står urørt.
 const VALID_TABS = ["selection", "form", "strategy", "calendar"];
 
-// #9504: så længe ventes der højst på kontakterne, før den gamle side vises (og så bliver den stående).
-// Svaret tager typisk 0,6 s og 1,1 s i de langsomste 5 % (17/12), så loftet rammer kun en meget sløj forbindelse.
+// #9504: kommer kontakternes svar senere end dette, flytter det ikke en spiller, der er i gang på den gamle side.
 const FLAG_WAIT_MS = 2000;
 
 // #2819 — guidet tour for onboarding-trin 3 (first_squad_selected). Flyttet med
@@ -65,8 +63,8 @@ export default function PlanningHubPage() {
   // hvilke trupper der mangler og hvor lang tid der er til fristen.
   const { reminder: selectionReminder } = useSelectionReminder();
   const planningFlags = usePlanningFlags();
-  // #9504: siden venter på kontakterne, før den tegner Holdudtagelse, så den gamle side ikke blinker før den
-  // nye. Svarer de ikke i tide, vises den gamle side, og et sent svar flytter ikke en spiller, der er i gang.
+  // #9504: kendes svaret allerede (appens faelles laesning), aabnes den rigtige side straks. Ellers vises den gamle
+  // side med det samme som foer (aldrig en ventetid), og et svar efter FLAG_WAIT_MS flytter ikke spilleren.
   const [flagsLate, setFlagsLate] = useState(false);
   useEffect(() => {
     if (planningFlags) return undefined;
@@ -134,7 +132,6 @@ export default function PlanningHubPage() {
 
   // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse. Formplan,
   // Strategi og Kalender-fanerne bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
-  if (tab === "selection" && !planningFlags && !flagsLate) return <PlanningSkeleton />;
   if (planningFlags?.v2Default && !flagsLate && tab === "selection") {
     const next = new URLSearchParams(searchParams);
     if (next.get("view") === "season") next.set("mode", "season");

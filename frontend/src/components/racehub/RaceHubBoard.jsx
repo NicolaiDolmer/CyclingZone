@@ -7,6 +7,7 @@
 // re-henter board'et bagefter (server-sandhed = optimistisk rollback ved fejl).
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { useSearchParams, Link } from "react-router";
+import { passNextMove } from "../../lib/leaveGuard.ts"; // #9504
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../../lib/supabase"; // #4348: kanonisk kopi
 import { apiFetch } from "../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
@@ -209,7 +210,13 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
 
   // In-app dag/scope-skift rydder kladderne (effekten ovenfor) → bekræft FØRST hvis ugemt,
   // ellers ryger ændringerne tavst (CodeRabbit). Afbryder manageren, sker skiftet ikke.
-  const confirmLeaveIfDirty = () => !boardDirty || window.confirm(t("racehub.leaveUnsaved"));
+  // #9504: et ja gaelder ogsaa den indlejrende sides vagt for netop dette skift (der spoerges kun én gang).
+  const confirmLeaveIfDirty = () => {
+    if (!boardDirty) return true;
+    const ok = window.confirm(t("racehub.leaveUnsaved"));
+    if (ok) passNextMove();
+    return ok;
+  };
   const setDay = (d) => { if (!confirmLeaveIfDirty()) return; params.set("day", String(d)); setParams(params, { replace: true }); };
   const setScope = (s) => { if (!confirmLeaveIfDirty()) return; params.set("scope", s); setParams(params, { replace: true }); };
 

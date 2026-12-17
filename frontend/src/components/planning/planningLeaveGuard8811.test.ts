@@ -59,6 +59,21 @@ test("#9504: et nyt trin på siden spørger kun, når en kladde går tabt eller 
   assert.equal(moveConfirmKey(week, board, none), null);
 });
 
+test("#9504: på telefonen lukker arket, når Uge forlades: en taktik-kladde spørger også med samme løb", () => {
+  const none = { season: false, board: false, race: false, draft: false };
+  const week: PlanningPlace = { surface: null, day: null, scope: "mine", raceId: "a" };
+  const ask = "racehub.leaveUnsaved";
+  const season: PlanningPlace = { ...week, surface: "season", week: false };
+  const month: PlanningPlace = { ...week, week: false };
+  const board: PlanningPlace = { ...week, surface: "distribute", day: 4, week: false };
+  for (const [name, to] of [["Sæson", season], ["Måned", month], ["dags-tavlen", board]] as const) {
+    assert.equal(moveConfirmKey({ ...week, week: true }, to, { ...none, sheet: true }), ask, name);
+  }
+  // Arket bliver staaende inden for Uge, og på computeren er der intet ark.
+  assert.equal(moveConfirmKey(week, { ...week, raceId: "a" }, { ...none, sheet: true }), null);
+  assert.equal(moveConfirmKey(week, month, none), null);
+});
+
 test("adressen for en visning rydder dags-tavlens parametre og beholder loebet", () => {
   const prev = new URLSearchParams("mode=season&race=r1&day=4&returnView=season&scope=mine");
   assert.equal(paramsForMode(prev, "week").toString(), "race=r1");
@@ -100,4 +115,15 @@ test("spoergsmaalene findes paa engelsk og dansk", () => {
     assert.equal(typeof races.matrix?.leaveUnsaved, "string", `${lang} matrix.leaveUnsaved`);
     assert.equal(typeof races.racehub?.leaveUnsaved, "string", `${lang} racehub.leaveUnsaved`);
   }
+});
+
+test("#9504: et trup-gem eller en genlæsning genmonterer aldrig taktik-fanen, mens den har en kladde", () => {
+  const src = read("./RaceWorkbench.tsx");
+  assert.match(src, /const hasTacticsDraft = \(\) => tacticsDraftRef\.current \|\| tacticsDirtyRef\.current;/);
+  assert.match(src, /if \(hasTacticsDraft\(\) && !gate\.current\(\)\) \{\s*setNote\(t\("tactics\.saveFirst"\)\);/);
+  assert.match(src, /if \(!hasTacticsDraft\(\)\) setSquadVersion\(\(v\) => v \+ 1\);/);
+  const page = read("../../pages/PlanningWorkbenchPage.tsx");
+  assert.match(page, /sheet: useSheet && sheetOpen && tacticsDraft,/);
+  assert.match(page, /if \(useSheet !== wantSheet && !tacticsDraft\) setUseSheet\(wantSheet\);/);
+  assert.match(page, /onTacticsDraftChange=\{setTacticsDraft\}/);
 });

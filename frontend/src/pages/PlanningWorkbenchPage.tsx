@@ -21,7 +21,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { useLeaveGuard } from "../lib/leaveGuard.ts";
+import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
 import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
@@ -215,10 +215,16 @@ function Workbench() {
     writePref("view", next);
   }, []);
   const narrow = useNarrow();
+  // Har det aabne loebs taktik-fane en ugemt kladde? Fanen lever kun, mens fladen er monteret (#9504).
+  const [tacticsDraft, setTacticsDraft] = useState(false);
   // Mobil-arket er aabent, naar spilleren har trykket paa et loeb (aldrig af sig selv ved indlaesning).
   const [sheetOpen, setSheetOpen] = useState(false);
   // Arket kraever en liste at vaelge fra: er baade listen og ugeoversigten skjult, staar loebet paa siden.
-  const useSheet = narrow && (showList || showWeek);
+  // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
+  // layoutet staaende, til kladden er gemt eller kasseret, saa den ikke forsvinder uden spoergsmaal (#9504).
+  const wantSheet = narrow && (showList || showWeek);
+  const [useSheet, setUseSheet] = useState(wantSheet);
+  if (useSheet !== wantSheet && !tacticsDraft) setUseSheet(wantSheet);
   // #8350: paa computeren staar Taktik i fuld bredde (wireframe v6c); listen vises igen i Trup og Formtop.
   const listColumn = showList && (narrow || view !== "tactics");
   const useSheetRef = useRef(useSheet);
@@ -682,12 +688,18 @@ function Workbench() {
   const [seasonDirty, setSeasonDirty] = useState(false);
   const [boardDirty, setBoardDirty] = useState(false);
   const surface = embeddedSurface(mode, distributing);
+  // Siden spoerger selv; et ja gaelder ogsaa vagten for det skift, der foelger, saa der kun spoerges én gang.
   const confirmLeave = (to: EmbeddedSurface) => {
     const key = leaveConfirmKey(surface, to, { season: seasonDirty, board: boardDirty });
-    return !key || window.confirm(tr(key));
+    if (!key) return true;
+    const ok = window.confirm(tr(key));
+    if (ok) passNextMove();
+    return ok;
   };
+  // Samme spoergsmaal som vagten: ogsaa en taktik-kladde i mobil-arket, der lukker, naar Uge forlades.
   const requestMode = (next: PlanningMode) => {
-    if (!confirmLeave(embeddedSurface(next, false))) return;
+    if (!mayMove(`?${paramsForMode(searchParams, next).toString()}`)) return;
+    passNextMove();
     changeMode(next);
   };
   // Et loeb aabnet fra Saeson: til Uge med loebet valgt. Har det aabne loeb i Uge selv en ugemt trup,
@@ -702,7 +714,10 @@ function Workbench() {
     (date: string) => {
       const day = boardDayFor(date, dates);
       if (day == null) return;
-      if (workbenchRef.current?.isDirty() && !window.confirm(t("distribute.unsaved"))) return;
+      if (workbenchRef.current?.isDirty()) {
+        if (!window.confirm(t("distribute.unsaved"))) return;
+        passNextMove();
+      }
       setSearchParams(
         (prev) => {
           const p = new URLSearchParams(prev);
@@ -728,6 +743,7 @@ function Workbench() {
       day: Number.isFinite(day) ? day : null,
       scope: params.get("scope") ?? "mine",
       raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
+      week: planningModeFrom(params.get("mode")) === "week" && !Number.isFinite(day),
     };
   };
   const mayMove = (search: string) => {
@@ -736,6 +752,7 @@ function Workbench() {
       board: boardDirty,
       race: workbenchRef.current?.isDirty() ?? false,
       draft: hasDraft,
+      sheet: useSheet && sheetOpen && tacticsDraft,
     });
     return !key || window.confirm(tr(key));
   };
@@ -814,6 +831,7 @@ function Workbench() {
           onSaved={onSaved}
           onReread={onReread}
           onWithdrawnChange={onWithdrawnChange}
+          onTacticsDraftChange={setTacticsDraft}
           view={view}
           onView={changeView}
           today={today}

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { confirmLeave, forgetLeave, guardLeave, installLeaveGuard, type LeaveWindow, type MayMove } from "./leaveGuard.ts";
+import { confirmLeave, forgetLeave, guardLeave, installLeaveGuard, passNextMove, type LeaveWindow, type MayMove } from "./leaveGuard.ts";
 
 const HOME = "/planning/workbench";
 
@@ -123,4 +123,83 @@ test("når siden lukkes, er routeren som før", () => {
   assert.equal(b.navigator.push, b.original);
   b.pop(-1);
   assert.deepEqual(b.log, { asked: 0, routed: ["/dashboard"] });
+});
+
+/** Historik, hvor nogle trin mangler routerens `idx` (lagt uden om routeren), og en router med `replace`. */
+function plainBrowser(answers: boolean[], { mayMove }: { mayMove?: MayMove } = {}) {
+  const entries: Array<{ url: string; idx?: number }> = [{ url: "/dashboard", idx: 0 }, { url: HOME, idx: 1 }];
+  let at = 1;
+  const listeners: Array<(e: Event) => void> = [];
+  const log = { asked: 0, routed: [] as string[] };
+  const win = {
+    location: { get pathname() { return entries[at].url.split("?")[0]; }, get search() { const u = entries[at].url; return u.slice(u.split("?")[0].length); }, get href() { return `https://x.test${entries[at].url}`; } },
+    history: {
+      get state() { return entries[at].idx == null ? null : { idx: entries[at].idx }; },
+      go: (delta: number) => pop(delta),
+      pushState: (_d: unknown, _u: string, url: string) => { entries.splice(++at, entries.length, { url: new URL(url).pathname + new URL(url).search }); },
+    },
+    addEventListener: (_t: string, handler: (e: Event) => void) => { listeners.push(handler); },
+  } as unknown as LeaveWindow;
+  function pop(delta: number) {
+    at += delta;
+    let stopped = false;
+    const event = { stopImmediatePropagation: () => { stopped = true; } } as unknown as Event;
+    for (const listener of listeners) if (!stopped) listener(event);
+  }
+  const navigator = {
+    push: (to: unknown) => { entries.splice(++at, entries.length, { url: String(to), idx: (entries[at - 1].idx ?? 0) + 1 }); log.routed.push(String(to)); },
+    replace: (to: unknown) => { entries[at] = { url: String(to), idx: entries[at].idx }; log.routed.push(String(to)); },
+  };
+  installLeaveGuard(win);
+  listeners.push(() => log.routed.push(entries[at].url));
+  const stop = guardLeave(navigator, win, () => { log.asked += 1; return answers.shift() ?? false; }, mayMove);
+  return { navigator, stop, log, pop, here: () => entries[at].url, add: (url: string) => entries.push({ url }) };
+}
+
+test("replace spørger som push: et nej lader adressen stå", () => {
+  const b = plainBrowser([false]);
+  b.navigator.replace("/races/r1");
+  assert.equal(b.log.asked, 1);
+  assert.deepEqual(b.log.routed, []);
+  assert.equal(b.here(), HOME);
+  b.stop();
+});
+
+test("replace på samme side spørger siden selv (mayMove)", () => {
+  const moves: string[] = [];
+  const b = plainBrowser([], { mayMove: (search) => { moves.push(search); return false; } });
+  b.navigator.replace(`${HOME}?mode=season`);
+  assert.deepEqual(moves, ["?mode=season"]);
+  assert.equal(b.here(), HOME);
+  b.stop();
+});
+
+test("har siden selv spurgt (passNextMove), spørges der ikke igen ved det skift, den laver", async () => {
+  const b = plainBrowser([], { mayMove: () => { throw new Error("spurgt to gange"); } });
+  passNextMove();
+  b.navigator.replace(`${HOME}?mode=season`);
+  assert.equal(b.here(), `${HOME}?mode=season`);
+  await Promise.resolve();
+  const moves: string[] = [];
+  const c = plainBrowser([], { mayMove: (search) => { moves.push(search); return true; } });
+  passNextMove();
+  await Promise.resolve(); // et ja gælder kun det skift, der følger med det samme
+  c.navigator.replace(`${HOME}?mode=month`);
+  assert.deepEqual(moves, ["?mode=month"]);
+  b.stop();
+  c.stop();
+});
+
+test("et tilbage til et trin uden routerens idx spørger også, og et nej sætter siden igen", () => {
+  const b = plainBrowser([false]);
+  // Siden står på et trin lagt uden om routeren; tilbage går til routerens trin før det.
+  b.pop(-1); // til /dashboard (idx 0), spørger
+  assert.equal(b.log.asked, 1);
+  assert.equal(b.here(), HOME, "go() tilbage til siden");
+  b.add("/elsewhere"); // et trin uden idx efter siden
+  b.pop(+1);
+  assert.equal(b.log.asked, 2, "trinnet uden idx spørger også");
+  assert.equal(b.here(), HOME, "adressen er sat igen");
+  assert.deepEqual(b.log.routed, [], "routeren hørte aldrig skiftet");
+  b.stop();
 });

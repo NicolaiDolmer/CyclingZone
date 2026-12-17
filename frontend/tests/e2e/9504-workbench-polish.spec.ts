@@ -304,8 +304,10 @@ test("en ugemt taktik-kladde: linket væk spørger først, og nej bliver på sid
 
 test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 1500);
-  await page.goto("/planning");
-  const skeleton = page.getByTestId("planning-skeleton");
+  // Den nye side venter selv paa sin kontakt; /planning venter ikke (fund 6: aldrig langsommere end foer).
+  await page.goto("/planning/workbench");
+  // Suspense kan holde en skjult kopi af skelettet i DOM'en; vi maaler den synlige.
+  const skeleton = page.getByTestId("planning-skeleton").locator("visible=true");
   await expect(skeleton).toBeVisible();
   await expect(skeleton.getByRole("heading", { name: "Planlægning" })).toBeVisible();
   await expect(skeleton).toHaveAttribute("aria-busy", "true");
@@ -318,14 +320,21 @@ test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async (
   expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
 });
 
-test("den gamle side blinker ikke før den nye, når den nye er standard (#9504)", async ({ page }) => {
+test("den gamle side blinker ikke før den nye, når appen allerede kender svaret (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 800);
-  await page.addInitScript(() => {
+  // Appen har laest kontakterne (menuen goer det ved opstart); derefter klikker spilleren paa Planlaegning.
+  const flagsRead = page.waitForResponse("**/api/feature-flags**");
+  await page.goto("/dashboard");
+  await flagsRead;
+  await page.evaluate(() => {
     new MutationObserver(() => {
-      if (document.querySelector('[role="tab"]')) (window as unknown as { sawOld?: boolean }).sawOld = true;
+      if ([...document.querySelectorAll('[role="tab"]')].some((el) => el.textContent?.includes("Holdudtagelse"))) (window as unknown as { sawOld?: boolean }).sawOld = true;
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.goto("/planning");
+  if (mobile()) await page.getByRole("button", { name: "Åbn menu" }).click();
+  const planningLink = page.locator('a[href="/planning"]').locator("visible=true").first();
+  if (!(await planningLink.count())) await page.getByRole("button", { name: "Planlægning", exact: true }).locator("visible=true").first().click();
+  await planningLink.click();
   await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
   await expect(page).toHaveURL(/\/planning\/workbench/);
   expect(await page.evaluate(() => (window as unknown as { sawOld?: boolean }).sawOld ?? false)).toBe(false);
@@ -341,9 +350,8 @@ test("uden kontakten vises den gamle side som før (#9504)", async ({ page }) =>
 test("svarer kontakterne for sent, vises den gamle side og bliver stående (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 5000);
   await page.goto("/planning");
-  await expect(page.getByTestId("planning-skeleton")).toBeVisible();
-  // Den gamle side venter højst 2 sekunder på svaret (plads til en travl maskine).
-  await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible({ timeout: 3500 });
+  // Svaret er ukendt: den gamle side vises med det samme, som foer #9504 (ingen ventetid).
+  await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible({ timeout: 1500 });
   // Knappen til den nye side kommer, når svaret er der; siden må ikke skifte af sig selv.
   await expect(page.getByRole("link", { name: "Prøv den nye planlægningsside" })).toBeVisible({ timeout: 10_000 });
   await expect(page).toHaveURL(/\/planning$/);
@@ -460,3 +468,68 @@ for (const failure of ["500", "afbrudt"]) {
     expect(asked).toEqual([LEAVE]);
   });
 }
+
+test("kender appen ikke svaret endnu, vises den gamle side straks, ikke langsommere end før (#9504)", async ({ page }) => {
+  await setup(page, { planning_workbench: true }, 3000);
+  await page.goto("/planning");
+  await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible({ timeout: 1500 });
+  await expect(page.getByTestId("planning-skeleton")).toHaveCount(0);
+});
+
+test("en taktik-kladde overlever et skift fra computer til telefon (#9504)", async ({ page }) => {
+  test.skip(mobile(), "skiftet starter paa computeren");
+  const bench = await openRace(page);
+  await page.getByTestId("planning-race-row").filter({ hasText: "Omloop van de Denderstreek" }).click();
+  await expect(bench).toContainText("Omloop van de Denderstreek");
+  await bench.getByText("Taktik", { exact: true }).click();
+  await bench.locator("[data-tactics-rider]").locator("visible=true").getByRole("button", { name: /^Hård/ }).first().click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  const asked = refuseToLeave(page);
+  await page.locator('a[href="/races/wb-dender"]').locator("visible=true").first().click();
+  await expect.poll(() => asked).toEqual([LEAVE]);
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+});
+
+test("Log ud: overlever sessionen, ser spilleren en fejl, og næste Log ud spørger igen (#9504)", async ({ page }) => {
+  await page.route("**/auth/v1/logout**", (route) => route.fulfill({ status: 500, headers: corsHeaders(route.request()), contentType: "application/json", body: "{}" }));
+  // Enheden kan ikke slette sessionen (laast lagring kaster ved sletning): den er der stadig efter Log ud.
+  await page.addInitScript(() => {
+    const remove = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key: string) {
+      if (/^sb-.*-auth-token$/.test(key)) throw new DOMException("blocked", "SecurityError");
+      return remove.call(this, key);
+    };
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(Document.prototype, "cookie", {
+      configurable: true,
+      get() {
+        return cookie.get!.call(this);
+      },
+      set(value: string) {
+        if (/^sb-[^=]*-auth-token[^=]*=[^;]*;.*Max-Age=0/.test(value)) return;
+        cookie.set!.call(this, value);
+      },
+    });
+  });
+  await setup(page, { planning_workbench: true });
+  await page.goto("/planning/workbench");
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  });
+  const logOut = async () => {
+    const button = page.getByRole("button", { name: "Log ud" }).locator("visible=true");
+    if (mobile() && !(await button.count())) await page.getByRole("button", { name: "Åbn menu" }).click();
+    await button.click();
+  };
+  await logOut();
+  await expect(page.getByText("Kan ikke nå serveren lige nu. Tjek din forbindelse og prøv igen.")).toBeVisible();
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+  await logOut();
+  await expect.poll(() => asked).toEqual([LEAVE, LEAVE]);
+});

@@ -1,5 +1,5 @@
 import { PUBLIC_ROADMAP_CATEGORY_FILTER } from "../lib/roadmapVoting.js";
-import { useState, useEffect, useLayoutEffect, useId, useRef, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, useId, useRef, useCallback, Suspense } from "react";
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
@@ -35,6 +35,7 @@ import {
   ArrowUpIcon, AlertTriangleIcon, CheckIcon, RefreshIcon,
 } from "./ui/icons";
 import Skeleton from "./ui/Skeleton";
+import { ToastViewport } from "./ui/Toast.jsx"; // #9504
 import { readAcademyMenuVisibility } from "../lib/featureFlagRequests.ts";
 import { readCachedAcademyNav, writeCachedAcademyNav } from "../lib/academyNavVisibility";
 import { facilitiesNavItem } from "../lib/facilitiesNavVisibility";
@@ -742,6 +743,8 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
 /** @param {{ viewerId?: string }} [props] */
 export default function Layout({ viewerId } = {}) {
   const { t } = useTranslation("common");
+  const [signOutError, setSignOutError] = useState(false); // #9504
+  const dismissSignOutError = useCallback(() => setSignOutError(false), []);
   const navigate = useNavigate();
   const location = useLocation();
   const [session, setSession]               = useState(/** @type {import("@supabase/supabase-js").Session | null} */ (null));
@@ -1129,6 +1132,7 @@ export default function Layout({ viewerId } = {}) {
   // til at forlade ugemte ændringer gælder ikke længere.
   async function signOut() {
     if (!confirmLeave()) return; // #9504: spørg, mens et nej stadig kan beholde sessionen
+    setSignOutError(false);
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968
@@ -1137,8 +1141,13 @@ export default function Layout({ viewerId } = {}) {
     if (error) {
       reportActionFailure("auth_sign_out", { reason: error.message });
       await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-      const { data } = await supabase.auth.getSession();
-      if (data.session) return forgetLeave();
+      // Kan enheden ikke bekræfte, at sessionen er væk, er spilleren stadig logget ind: ja'et glemmes, og fejlen vises.
+      const stillIn = await supabase.auth.getSession().then(({ data }) => !!data?.session, () => true);
+      if (stillIn) {
+        forgetLeave();
+        setSignOutError(true);
+        return;
+      }
     }
     navigate("/login");
   }
@@ -1206,6 +1215,11 @@ export default function Layout({ viewerId } = {}) {
           footer, uses a fixed z-index and was left below it). z-nav keeps the
           sidebar above sticky page content while staying under dropdown-tier
           portals/modals/toasts. */}
+      {/* #9504: Log ud lykkedes ikke, og spilleren er stadig logget ind. */}
+      <ToastViewport
+        toasts={signOutError ? [{ id: "sign-out", tone: "danger", title: t("networkError") }] : []}
+        onDismiss={dismissSignOutError}
+      />
       <aside className="hidden md:flex flex-col w-52 shrink-0 bg-cz-sidebar border-r border-cz-sidebar-border fixed top-0 left-0 h-full z-nav">
         <SidebarContent {...sidebarProps} onNav={() => {}} />
       </aside>

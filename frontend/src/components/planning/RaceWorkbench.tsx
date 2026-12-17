@@ -156,6 +156,8 @@ interface RaceWorkbenchProps {
   /** Loebets trup hentet igen efter Kassér; null = den kunne ikke hentes, saa sidens egne tal er heller ikke sikre. */
   onReread?: (raceId: string, next: RereadRace | null) => void | Promise<void>;
   onWithdrawnChange?: (raceId: string, withdrawn: boolean) => void;
+  /** Har loebets taktik-fane en ugemt kladde (ogsaa en, der ikke kan gemmes endnu)? */
+  onTacticsDraftChange?: (draft: boolean) => void;
   /** Visningen under ruteprofilen: Trup | Taktik | Formtop | Startlister (siden husker valget). */
   view?: PlanningView;
   onView?: (view: PlanningView) => void;
@@ -203,6 +205,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     onSaved,
     onReread,
     onWithdrawnChange,
+    onTacticsDraftChange,
     view = "squad",
     onView,
     today = "",
@@ -250,7 +253,17 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // Fanens egen kladde, ogsaa naar dens gem ikke kan trykkes (#9504). Kun den taeller: andre
   // genindlaesnings-spaerrer (Saeson, dags-tavlen, en dialog) er ikke denne flades aendringer.
   const tacticsDirtyRef = useRef(false);
-  const setTacticsDirty = useCallback((value: boolean) => { tacticsDirtyRef.current = value; }, []);
+  const [tacticsDirty, setTacticsDirtyState] = useState(false);
+  const setTacticsDirty = useCallback((value: boolean) => {
+    tacticsDirtyRef.current = value;
+    setTacticsDirtyState(value);
+  }, []);
+  const hasTacticsDraft = () => tacticsDraftRef.current || tacticsDirtyRef.current;
+  // Siden faar taktik-kladden at vide, saa den ikke afmonterer fladen (arket, layoutet) uden at spoerge (#9504).
+  useEffect(() => {
+    onTacticsDraftChange?.(tacticsCanSave || tacticsDirty);
+  }, [tacticsCanSave, tacticsDirty, onTacticsDraftChange]);
+  useEffect(() => () => onTacticsDraftChange?.(false), [onTacticsDraftChange]);
   // Taktik-visningen monteres foerste gang den aabnes og bliver monteret ved visningsskift (kladden overlever).
   const [tacticsMounted, setTacticsMounted] = useState(view === "tactics");
   useEffect(() => {
@@ -428,7 +441,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       return false;
     }
     // En ugemt taktik-kladde ville gaa tabt, naar et trup-gem henter taktik-fanen paa ny: gem taktikken foerst.
-    if (tacticsDraftRef.current && !gate.current()) {
+    // Ogsaa en kladde, hvis gem ikke kan trykkes endnu (#9504).
+    if (hasTacticsDraft() && !gate.current()) {
       setNote(t("tactics.saveFirst"));
       onView?.("tactics");
       return false;
@@ -499,8 +513,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         setSaved(server);
         if (!edited) setSel(server);
         setUnsure(false);
-        if (!tacticsDraftRef.current) setSquadVersion((v) => v + 1);
-      } else if (edited || (keepEdits && tacticsDraftRef.current)) setUnsure(true);
+        if (!hasTacticsDraft()) setSquadVersion((v) => v + 1);
+      } else if (edited || (keepEdits && hasTacticsDraft())) setUnsure(true);
       else setState("error"); // den gamle trup maa ikke staa som den gemte
     }
     return server && body ? { entries: entriesFromSelection(race.id, server), withdrawn: body.withdrawn === true } : null;
