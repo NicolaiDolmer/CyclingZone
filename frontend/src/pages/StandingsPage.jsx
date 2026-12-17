@@ -471,6 +471,9 @@ export default function StandingsPage() {
     ? [...divStandingsBase].sort((a, b) => strengthVal(b) - strengthVal(a))
     : divStandingsBase;
   const divStandings = divRanked.filter(matchesSearch);
+  // #9493: placeringen hører til hele listen, ikke til søgeresultatet. Ellers stod
+  // et søgt hold som nr. 1 med Fører-mærke.
+  const rankIndexByTeam = new Map(divRanked.map((s, index) => [s.team_id, index]));
 
   // #2577: FLIP-reorder — rækker glider til nye pladser når data opdateres
   // (realtime refetch / linse-/fane-skifte) i stedet for at hoppe. Ref'en wires
@@ -479,7 +482,7 @@ export default function StandingsPage() {
 
   // #2577: jersey handoff — puls på LeaderBadge når føringen skifter hold inden
   // for samme fane-kontekst (fane-/puljeskifte er ikke et "handoff").
-  const leaderId = lens === LENS_STANDINGS ? (divStandings[0]?.team_id ?? null) : null;
+  const leaderId = lens === LENS_STANDINGS ? (divRanked[0]?.team_id ?? null) : null;
   const leaderCtx = `${divTab}:${poolTab}`;
   const prevLeader = useRef({ ctx: leaderCtx, id: leaderId });
   const [leaderPulse, setLeaderPulse] = useState(false);
@@ -560,7 +563,8 @@ export default function StandingsPage() {
   // bare et rangtal — ingen affordance for at den kunne klikkes. Fast hairline-
   // kant (også i hvile) + udfyldt accent-kant + CheckIcon ved valg gør den
   // genkendelig som en checkbox, ikke som statisk tekst.
-  function renderTeamCell(s, i) {
+  function renderTeamCell(s) {
+    const i = rankIndexByTeam.get(s.team_id) ?? -1;
     const isSelected = selected.includes(s.team_id);
     const isLeader = lens === LENS_STANDINGS && i === 0;
     // #5471 (ejer 21/9: "Dette maa aldrig kunne ske"): paa mobil var navne-
@@ -640,7 +644,8 @@ export default function StandingsPage() {
   // leder-guld-tinten. Zone-tint (success/danger) sidder på <td> og maler derfor
   // OVEN PÅ <tr>'ens baggrund — leder-guld vinder aldrig over en zone (uændret
   // fra før migreringen: "gold never overrides a zone bar").
-  function rowProps(s, i) {
+  function rowProps(s) {
+    const i = rankIndexByTeam.get(s.team_id) ?? -1;
     const isMe = s.team_id === myTeamId;
     const isSelected = selected.includes(s.team_id);
     const isLeader = lens === LENS_STANDINGS && i === 0;
