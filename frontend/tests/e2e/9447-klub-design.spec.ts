@@ -67,4 +67,20 @@ test("Klub staff tab has no intro count line above the table (#9447)", async ({ 
   const main = page.getByRole("main");
   await expect(main.getByRole("table").first()).toBeVisible();
   await expect(main.getByText(/(chefer på tværs af ligaen|chiefs across the league)/)).toHaveCount(0);
+  // Ejer 17/12 (valg 1A): samlet løn for mit hold står én gang, under tabellen.
+  await expect(main.getByTestId("staff-total-salary")).toHaveText(
+    /^(Løn i alt for dit hold: [\d.]+ CZ\$\/sæson|Total salary for your team: [\d,]+ CZ\$\/season)$/,
+  );
+});
+
+test("Klub stair steps show only the number; CZ$ stays on button and upkeep line (#9447)", async ({ page }) => {
+  await page.goto("/klub");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: /Opgradér|Upgrade/ }).first()).toContainText("CZ$");
+  await expect(main.getByRole("heading", { level: 3 }).first()).toBeVisible();
+  // Et trin på trappen er et rent beløb uden for knapperne; det skal stå uden CZ$.
+  const bareAmountsWithCz = await main.evaluate((root) => [...root.querySelectorAll("span")]
+    .filter((el) => !el.closest("button") && /^[\d.,]+ CZ\$$/.test((el.textContent || "").trim())).length);
+  expect(bareAmountsWithCz).toBe(0);
+  await expect(main.getByText(/^(240\.000|240,000)$/).first()).toBeVisible();
 });

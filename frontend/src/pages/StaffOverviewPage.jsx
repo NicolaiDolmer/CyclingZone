@@ -20,7 +20,7 @@ import {
   Card, Select, Input, EmptyState, ErrorState, Checkbox, Button,
   DataTable, SkeletonLines, BriefcaseIcon,
 } from "../components/ui";
-import { WRAP } from "../components/ui/dataTableStyles.js";
+import { WRAP, COUNT } from "../components/ui/dataTableStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { SENTENCE_CASE } from "../components/ui/sentenceCase.ts";
 import ReleaseStaffModal from "../components/staff/ReleaseStaffModal.jsx";
@@ -90,6 +90,15 @@ export default function StaffOverviewPage() {
       return true;
     }).sort((a, b) => b.overall - a.overall);
   }, [staff, search, roleFilter, minTier]);
+
+  // #9447 (ejer 17/12, valg 1A): samlet løn for mit hold står én gang, under
+  // tabellen. Enkel linje indtil den fælles sumlinje (#9476) er på main.
+  const myPayroll = useMemo(() => {
+    if (!myTeamId) return null;
+    const mine = staff.filter((/** @type {{ teamId?: string }} */ row) => row.teamId === myTeamId);
+    if (mine.length === 0) return null;
+    return mine.reduce((sum, row) => sum + (Number(row.salary) || 0), 0);
+  }, [staff, myTeamId]);
 
   // #3104 etape C: siden er fane-indhold i Klub nu (/staff redirecter til
   // /klub?tab=staff) — KlubPage ejer sidehoved + faner, så egen PageHeader og
@@ -242,6 +251,14 @@ export default function StaffOverviewPage() {
             defaultValue: `Showing ${formatNumber(filtered.length)} of ${formatNumber(staff.length)} staff`,
           })}
         />
+      )}
+      {myPayroll != null && (
+        <p className={`${COUNT} text-right tabular-nums`} data-testid="staff-total-salary">
+          {t("table.totalSalary", {
+            amount: formatNumber(myPayroll),
+            defaultValue: `Total salary for your team: ${formatNumber(myPayroll)} CZ$/season`,
+          })}
+        </p>
       )}
 
       <ReleaseStaffModal

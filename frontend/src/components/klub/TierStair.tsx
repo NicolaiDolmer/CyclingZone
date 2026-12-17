@@ -7,7 +7,7 @@
 // Den gamle TierLadder.jsx (5 pips) bruges stadig af holdsidens Klub-fane og er
 // uændret.
 import { useTranslation } from "react-i18next";
-import { formatCz } from "../../lib/marketValues.js";
+import { formatNumber } from "../../lib/intl.js";
 import { formatTrackEffect } from "../../lib/facilityDisplay.js";
 import { stepState } from "../../lib/klubFacilityModel.ts";
 import type { Facility, LadderRow, StepState } from "../../lib/klubFacilityModel.ts";
@@ -56,7 +56,7 @@ export default function TierStair({ facility }: { facility: Facility }) {
               {effect && <span className="text-3xs font-data tabular-nums leading-tight">{effect}</span>}
               {unlock && <span className="text-3xs leading-tight">{unlock}</span>}
               {showPrice && (
-                <span className="mt-auto pt-[2px] text-3xs font-data tabular-nums text-cz-2">{formatCz(row.price)}</span>
+                <span className="mt-auto pt-[2px] text-3xs font-data tabular-nums text-cz-2">{formatNumber(row.price)}</span>
               )}
             </li>
           );
