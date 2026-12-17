@@ -36,6 +36,12 @@ export function formatRoadmapHorizon(horizon: string | null | undefined, languag
       return new Intl.DateTimeFormat(intlLocale(language), {
         day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
       }).format(new Date(value.date));
+    case "month": {
+      const locale = intlLocale(language);
+      const label = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" })
+        .format(new Date(Date.UTC(value.year, value.month - 1, 1)));
+      return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+    }
     case "season":
       return (value.start ? words.seasonStart : words.season) + " " + value.season;
     case "quarter": return "Q" + value.quarter + " " + value.year;
