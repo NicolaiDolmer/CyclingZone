@@ -692,7 +692,8 @@ export default function StandingsPage() {
         const penalty = s.penalty_points || 0;
         return oneLine(
           <>
-            <span className="font-bold" style={{ color }}>{formatNumber(eff)}</span>
+            {/* #9329 (#9447): ingen guldtal i standardtabellen; tallet står i tekstfarven. */}
+            <span className="font-bold" style={standardRows ? undefined : { color }}>{formatNumber(eff)}</span>
             {penalty > 0 && (
               <span className="ms-1.5 text-3xs text-cz-danger"
                 title={t("penaltyTooltip", { penalty, earned: formatNumber(s.total_points || 0) })}>
@@ -709,6 +710,8 @@ export default function StandingsPage() {
     },
   ];
 
+  // #9329 (#9447): stærke evner (55 og derover) står med fed tekst, ikke i guld, i standardtabellen.
+  const strongClass = standardRows ? "font-bold text-cz-1" : "font-bold text-cz-accent-t";
   const strengthColumns = [
     {
       key: "team", header: t("thTeam"), sticky: true,
@@ -727,21 +730,21 @@ export default function StandingsPage() {
       key: "climb", header: ABILITY_SHORT.climbing, numeric: true,
       render: (s) => {
         const v = strength?.[s.team_id]?.avgBj || 0;
-        return <span className={v >= STRONG_THRESHOLD ? "font-bold text-cz-accent-t" : ""}>{v}</span>;
+        return <span className={v >= STRONG_THRESHOLD ? strongClass : ""}>{v}</span>;
       },
     },
     {
       key: "sprint", header: ABILITY_SHORT.sprint, numeric: true,
       render: (s) => {
         const v = strength?.[s.team_id]?.avgSp || 0;
-        return <span className={v >= STRONG_THRESHOLD ? "font-bold text-cz-accent-t" : ""}>{v}</span>;
+        return <span className={v >= STRONG_THRESHOLD ? strongClass : ""}>{v}</span>;
       },
     },
     {
       key: "tt", header: ABILITY_SHORT.time_trial, numeric: true,
       render: (s) => {
         const v = strength?.[s.team_id]?.avgTt || 0;
-        return <span className={v >= STRONG_THRESHOLD ? "font-bold text-cz-accent-t" : ""}>{v}</span>;
+        return <span className={v >= STRONG_THRESHOLD ? strongClass : ""}>{v}</span>;
       },
     },
     {
@@ -863,7 +866,20 @@ export default function StandingsPage() {
     />
   );
   const hasRows = divStandings.length > 0 && !strengthUnavailable;
-  const titleBar = isMobile ? {
+  // #9329 (#9447 Fælles 2): med tændt kontakt ligger vælgere, søgning og Sammenlign
+  // inde i tabellens ramme på computeren. Slukket kontakt er uændret.
+  const desktopTitleBar = standardRows ? {
+    page: "standings",
+    choices,
+    search: {
+      value: search,
+      onChange: (e) => setSearch(e.target.value),
+      placeholder: t("searchPlaceholder"),
+      testId: "standings-search",
+    },
+    trailing: compareControls,
+  } : null;
+  const titleBar = !isMobile ? desktopTitleBar : {
     page: "standings",
     choices,
     className: "px-1! [&_label]:h-11! [&_label]:min-w-11 [&_label]:gap-0.5! [&_label]:px-0.5! [&_label]:text-xs! [&_button]:h-11! [&_button]:min-w-11! [&_input]:min-h-11",
@@ -873,7 +889,7 @@ export default function StandingsPage() {
       placeholder: t("searchPlaceholder"),
       testId: "standings-search",
     },
-  } : null;
+  };
 
   return (
     // #2253: translate="no" — standings-tabellerne re-renderer hyppigt;
@@ -883,7 +899,7 @@ export default function StandingsPage() {
       {!isMobile && (
         <>
           <p className="mb-3 text-[13px] text-cz-2">{seasonContext}</p>
-          <div className="mb-4 flex flex-wrap items-center gap-3">
+          {!standardRows && <div className="mb-4 flex flex-wrap items-center gap-3">
             {choices.map(({ key, ariaLabel, value, onChange, options }) => (
               <Select key={key} size="sm" aria-label={ariaLabel} value={value} onChange={onChange}>
                 {options.map((option) => (
@@ -895,11 +911,12 @@ export default function StandingsPage() {
               <Input type="text" size="sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("searchPlaceholder")} />
             </div>
             {compareControls}
-          </div>
+          </div>}
         </>
       )}
 
-      {!isMobile && !hasRows ? emptyState : (
+      {/* Med tændt kontakt står tom-tilstanden inde i tabellen, så vælgerne i rammen bliver. */}
+      {!isMobile && !hasRows && !standardRows ? emptyState : (
         <EngineDataTable data-sort-exempt="stilling: placeringen er selve indholdet"
           engine={tableEngine}
           dense={standardRows}

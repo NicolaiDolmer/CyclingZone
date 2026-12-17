@@ -5,7 +5,7 @@
     "raekker": 24,
     "raekkehoejde": 35.5,
     "heleRaekkerOverFolden": 18,
-    "overskriftTop": 223.5,
+    "overskriftTop": 221.5,
     "overskriftSynlig": true,
     "tabelBredde": 1151,
     "rammeBredde": 1151,
@@ -33,7 +33,7 @@
     "scrollbarSynlig": null,
     "navnVenstre": 241,
     "fold": 900,
-    "sideRul": 317
+    "sideRul": 315
   },
   "stilling-1440-dark-top-efter": {
     "motor": "tanstack",
@@ -41,7 +41,7 @@
     "raekker": 24,
     "raekkehoejde": 35.5,
     "heleRaekkerOverFolden": 18,
-    "overskriftTop": 223.5,
+    "overskriftTop": 221.5,
     "overskriftSynlig": true,
     "tabelBredde": 1151,
     "rammeBredde": 1151,
@@ -69,7 +69,7 @@
     "scrollbarSynlig": null,
     "navnVenstre": 241,
     "fold": 900,
-    "sideRul": 317
+    "sideRul": 315
   },
   "stilling-390-light-top-efter": {
     "motor": "datatable",
@@ -167,7 +167,7 @@
     "raekker": 24,
     "raekkehoejde": 35.5,
     "heleRaekkerOverFolden": 12,
-    "overskriftTop": 223.5,
+    "overskriftTop": 221.5,
     "overskriftSynlig": true,
     "tabelBredde": 1014,
     "rammeBredde": 735,
@@ -191,7 +191,7 @@
     "rammeBredde": 735,
     "vandretOverloeb": 279,
     "skinne": true,
-    "scrollbarBund": 593.3,
+    "scrollbarBund": 591.3,
     "scrollbarSynlig": true,
     "navnVenstre": 241,
     "fold": 700,

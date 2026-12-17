@@ -194,6 +194,48 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     expect(Math.abs(nameLeft - before.nameLeft), "navnekolonnen står fast").toBeLessThanOrEqual(1);
   });
 
+  test("kontakten tændt på computer: vælgere, søgning og Sammenlign ligger inde i tabellens ramme", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    const engine = page.locator('[data-table-engine="tanstack"]');
+    await expect(engine.getByRole("combobox", { name: "Division" }).first()).toBeVisible();
+    await expect(engine.getByPlaceholder(/search|søg/i)).toBeVisible();
+    // Ingen løsrevet vælgerrække over tabellen.
+    await expect(page.getByRole("combobox", { name: "Division" })).toHaveCount(1);
+    // Sammenlign dukker op i rammen, når et hold er valgt.
+    await page.locator("table tbody tr").first().locator("td button").first().click();
+    await expect(engine.getByRole("button", { name: /Sammenlign|Compare/ })).toBeVisible();
+  });
+
+  test("kontakten tændt: søgningen beholder den rigtige placering og vælgerne bliver ved intet fund (#9493)", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    const engine = page.locator('[data-table-engine="tanstack"]');
+    const search = engine.getByPlaceholder(/search|søg/i);
+    await search.fill("Granite");
+    const row = page.getByRole("row").filter({ hasText: "Granite Riders" });
+    await expect(row).toBeVisible();
+    await expect(page.getByText("Skybound Racing Collective")).toHaveCount(0);
+    await expect(row.getByRole("button").first()).toHaveText("6");
+    await expect(page.getByText(/^(Leader|Fører)$/)).toHaveCount(0);
+
+    await search.fill("Skybound");
+    const leader = page.getByRole("row").filter({ hasText: "Skybound Racing Collective" });
+    await expect(leader.getByRole("button").first()).toHaveText("1");
+    await expect(leader.getByText(/^(Leader|Fører)$/)).toBeVisible();
+
+    // Intet fund: tom-tilstanden står i tabellen, og søgefeltet er der stadig.
+    await search.fill("zzz-intet-hold");
+    await expect(engine.getByPlaceholder(/search|søg/i)).toBeVisible();
+    await expect(engine.getByRole("combobox", { name: "Division" }).first()).toBeVisible();
+  });
+
+  test("kontakten tændt: ingen tal i guld (point i tekstfarven)", async ({ page }) => {
+    await openWithSwitch(page, true, DESKTOP);
+    // Kun talcellerne (højrestillede); "Dig"-mærket i navnecellen har sin egen farve og er ikke et tal.
+    const styled = await page.locator("table tbody td.text-right span[style*='color']").count();
+    expect(styled, "point må ikke farves med divisionens farve").toBe(0);
+    await expect(page.locator("table tbody td.text-right .text-cz-accent-t")).toHaveCount(0);
+  });
+
   test("telefon: D-047 som i dag, også med tændt kontakt", async ({ page }) => {
     const phoneFacts = async () => ({
       ...(await tableFacts(page)),

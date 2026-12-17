@@ -70,3 +70,17 @@ test("navnecellens klasser står ordret, så Tailwind finder dem", () => {
   );
   assert.doesNotMatch(code, /gap-y-1\$\{/, "en klasse der støder op til en skabelon-værdi findes ikke af scanneren");
 });
+
+test("ingen guldtal i standardtabellen: point og stærke evner står i tekstfarven", () => {
+  assert.match(code, /style=\{standardRows \? undefined : \{ color \}\}/, "point har kun divisionens farve med slukket kontakt");
+  assert.match(code, /const strongClass = standardRows \? "font-bold text-cz-1" : "font-bold text-cz-accent-t";/);
+  assert.equal(code.match(/v >= STRONG_THRESHOLD \? strongClass : ""/g)?.length, 3, "alle tre evnekolonner bruger strongClass");
+});
+
+test("vælgere og søgning ligger i tabellens ramme på computeren med tændt kontakt", () => {
+  assert.match(code, /const desktopTitleBar = standardRows \? \{/);
+  assert.match(code, /trailing: compareControls,/, "Sammenlign står i rammen");
+  assert.match(code, /const titleBar = !isMobile \? desktopTitleBar : \{/, "telefonens titellinje er uændret");
+  assert.match(code, /\{!standardRows && <div className="mb-4 flex flex-wrap items-center gap-3">/, "den gamle vælgerrække står kun med slukket kontakt");
+  assert.match(code, /!isMobile && !hasRows && !standardRows \? emptyState/, "tom-tilstanden står i tabellen, så vælgerne bliver");
+});
