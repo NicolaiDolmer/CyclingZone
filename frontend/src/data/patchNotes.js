@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.633",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Standings",
+      "area": "interface",
+      "en": {
+        "title": "Search keeps the real rank in the rankings",
+        "body": "A team or rider you searched for could show as number 1. They now keep their real position."
+      },
+      "da": {
+        "title": "Søgning i ranglisterne beholder den rigtige placering",
+        "body": "Et hold eller en rytter, du søgte efter, kunne stå som nummer 1. Nu beholder de deres rigtige placering."
+      },
+      "refs": [
+        9493
+      ]
+    }
+  ]
+},
+{
   "version": "7.632",
   "date": "2026-12-16",
   "changes": [
