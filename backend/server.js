@@ -32,6 +32,7 @@ import { createBoardVerdictRouter } from "./routes/boardVerdict.js"; // #5753
 import { createPublicStageRouteRouter } from "./routes/publicStageRoute.js"; // #6574
 import { startCron, awaitCronsIdle, getCronInFlight, stopCronScheduling } from "./cron.js";
 import { createActionTimingMiddleware, flushActionTimingOnShutdown } from "./lib/actionTimingMonitor8101.js"; // #8101
+import { createRequestLogMiddleware9086 } from "./lib/requestLog9086.js"; // #9086
 import { startDirectDbProbe, stopDirectDbProbe, closeDirectDbLine } from "./lib/directDbProbe.ts"; // #8143
 import { startConfigCacheSwitch, stopConfigCacheSwitch } from "./lib/configCache8143.js"; // #8143 (H)
 
@@ -46,6 +47,9 @@ const PORT = process.env.PORT || 3001;
 app.set("trust proxy", 1);
 // #8101: svartid for de ti vigtigste handlinger. Først, så hele serverens tid tæller.
 app.use(createActionTimingMiddleware());
+// #9086: et referencenummer pr. kald (loglinje, svarhovedet X-Request-Id, Sentry-tag).
+// Før helmet/cors/parsere, så også afviste kald og defekt JSON får et nummer.
+app.use(createRequestLogMiddleware9086());
 
 // Security-hardening (2026-06-20): eksplicit HSTS bag Railway/Vercel-TLS. Defense-in-depth
 // — instruerer browsere til at tvinge HTTPS i 1 år (inkl. subdomæner) selv hvis et

@@ -52,9 +52,11 @@ test('missing or failed measurement never publishes success', async () => {
 test('public reports contain aggregate findings only and reject incomplete measurements', () => {
   const raw = { total_findings: 1, groups_checked: 15, findings: [
     { label: 'Division 4 F', count: 25, required: 24, delta: 1, candidates: [{ id: 'private-id', name: 'private-team' }] }],
-  waiting: [{ teamId: 'private-id' }] };
+  waiting: [{ teamId: 'private-id', reason: 'cleanup_pending' }], cleanup_overdue: [{ team_id: 'private-id' }] };
   const safe = publicSummary(raw);
   assert.equal(safe.waiting_count, 1);
+  assert.equal(safe.cleanup_pending_count, 1);
+  assert.equal(safe.cleanup_overdue_count, 1);
   assert.doesNotMatch(JSON.stringify(safe), /private|candidates/);
   assert.throws(() => publicSummary({ ...raw, total_findings: 0 }), /Incomplete/);
   assert.throws(() => publicSummary({ ...raw, groups_checked: 0 }), /Incomplete/);

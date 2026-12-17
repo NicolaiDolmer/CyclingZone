@@ -2,8 +2,8 @@
   "../backend/lib/academyGraduation.js": {
     "TS18046": 4,
     "TS18047": 1,
-    "TS2322": 6,
-    "TS2339": 50,
+    "TS2322": 5,
+    "TS2339": 38,
     "TS2353": 3,
     "TS2741": 1,
     "TS8032": 1
@@ -438,7 +438,6 @@
     "TS2345": 2
   },
   "../backend/lib/tierRaceSelection.js": {
-    "TS18048": 1,
     "TS2322": 2,
     "TS2339": 4,
     "TS2345": 5,
@@ -1468,10 +1467,8 @@
     "TS2339": 5
   },
   "src/lib/raceClassificationGaps.test.js": {
-    "TS2345": 5,
-    "TS2353": 1,
-    "TS2739": 1,
-    "TS2741": 7
+    "TS2345": 2,
+    "TS2353": 1
   },
   "src/lib/raceClassificationTotals.test.js": {
     "TS2353": 2
@@ -1847,7 +1844,7 @@
     "TS2740": 7
   },
   "src/lib/useAcademy.js": {
-    "TS2339": 24,
+    "TS2339": 20,
     "TS2345": 2
   },
   "src/lib/useAuctionBidding.js": {
@@ -2117,7 +2114,7 @@
   },
   "src/pages/KlubPage.jsx": {
     "TS2322": 3,
-    "TS2339": 5,
+    "TS2339": 2,
     "TS2345": 2,
     "TS2741": 1
   },
