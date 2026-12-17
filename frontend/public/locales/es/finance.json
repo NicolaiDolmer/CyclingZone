@@ -327,7 +327,14 @@
       "estimate": "Premios, estimación",
       "stageWin": "{rider}, ganó la etapa {stage}",
       "stagePlace": "{rider}, puesto {rank} en la etapa {stage}",
-      "classificationPlace": "{rider}, puesto {rank}, {classification}"
+      "classificationPlace": "{rider}, puesto {rank}, {classification}",
+      "classification": {
+        "gc": "Clasificación general",
+        "points": "Clasificación por puntos",
+        "mountain": "Clasificación de la montaña",
+        "young": "Clasificación de jóvenes",
+        "team": "Clasificación por equipos"
+      }
     },
     "riderSalary": "Salarios de los ciclistas",
     "staffSalary": "Salarios del personal",

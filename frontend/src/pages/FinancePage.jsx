@@ -21,7 +21,9 @@ import {
 } from "../lib/financeEvents.ts";
 import { FINANCE_CATEGORIES, buildCategoryOrFilter } from "../lib/financeCategories";
 import { computeLoanRiskSummary } from "../lib/loanRisk";
-import { computeReservedBalance } from "../lib/availableBalance";
+// #9479 (kontrol 17/12): til rådighed og låst i bud kommer fra samme hook og data som sidemenuen.
+import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
+import { useDataScope } from "../data/useDataScope.ts";
 import { fetchAllRows } from "../lib/supabasePagination.js";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
@@ -77,11 +79,12 @@ const ALL_SEASONS = "all";
 const TX_PAGE_SIZE = 30;
 // #9447: regnskabskortets form. "switch" = een saeson ad gangen med skifteren;
 // "both" = begge saesoner side om side fra 1024 px (som foer paa computer).
-// Startvalget for skifteren. Begge afgoeres af ejeren med billeder (primaer session 17/12).
+// Startvalget for skifteren. Ejerens svar 17/12 (A og A): begge side om side fra
+// 1024 px, og Denne saeson foerst paa telefon.
 /** @type {"switch" | "both"} */
-const LEDGER_LAYOUT = /** @type {"switch" | "both"} */ ("switch");
+const LEDGER_LAYOUT = /** @type {"switch" | "both"} */ ("both");
 /** @type {"current" | "next"} */
-const LEDGER_START = /** @type {"current" | "next"} */ ("next");
+const LEDGER_START = /** @type {"current" | "next"} */ ("current");
 
 function useTimeAgo(t) {
   return (d) => {
@@ -133,23 +136,30 @@ export default function FinancePage() {
     setTab(tab);
   }
 
+  /** @type {[any, Function]} */
   const [loanData, setLoanData] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [team, setTeam] = useState(null);
+  /** @type {any} */
+  const { team: sharedTeam } = useDataScope();
+  const marketBalance = useMarketBalance(team?.balance ?? null);
   // #2305: sæson-scoped præmie-resumé, server-beregnet via finance-report.
   const [prizeSummary, setPrizeSummary] = useState(
     /** @type {{ seasonId: string | null, seasonNumber: number | null, total: number, raceCount: number, allTimeTotal: number, rows: any[] }} */
     ({ seasonId: null, seasonNumber: null, total: 0, raceCount: 0, allTimeTotal: 0, rows: [] }),
   );
-  const [reservedBalance, setReservedBalance] = useState(0);
   const [forecast, setForecast] = useState(/** @type {any} */ (null));
   const [forecastLoading, setForecastLoading] = useState(true);
   const [seasonsAhead, setSeasonsAhead] = useState(1);
+  const horizonOpened = useRef(false);
   // #4011: sæsonskifte-opgørelsen (S2/S3-opstilling) til forecast-kortet.
   const [seasonSwitch, setSeasonSwitch] = useState(/** @type {any} */ (null));
   // #9447 (okon2): sæsonens posteringer med after_balance til kurven og "Seneste døgn".
   // `at` er tidspunktet for hentningen: "Seneste døgn" regnes fra det (render er ren).
   const [seasonTxs, setSeasonTxs] = useState({ rows: [], at: 0 });
+  const [dayTxs, setDayTxs] = useState({ rows: [], at: 0 });
+  /** true = markedet er lukket (market_pause_level "all"); null = ukendt. */
+  const [marketClosed, setMarketClosed] = useState(/** @type {boolean | null} */ (null));
 
   // Onboarding v2 Slice 3 — tour-trin på /finance. #8069 T07: aktiveres fra
   // sidehovedets "Vis mig rundt" (første-besøgs-kortet over indholdet er væk, TASTE
@@ -281,32 +291,29 @@ export default function FinancePage() {
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (finally rydder loading)
     if (!user) { return; }
     const { data: teamData } = await supabase.from("teams")
-      .select("id, name, balance, division").eq("user_id", user.id).maybeSingle();
+      .select("id, name, balance, division, transfer_frozen").eq("user_id", user.id).maybeSingle();
     if (!teamData) { return; }
     setTeam(teamData);
 
     const { data: { session } } = await supabase.auth.getSession();
     const authHeaders = { Authorization: `Bearer ${session.access_token}` };
-    const [loanRes, forecastRes, seasonSwitchRes, leadingRes, proxiesRes, seasonsRes] = await Promise.all([
+    const [loanRes, forecastRes, seasonSwitchRes, seasonsRes, pauseRes] = await Promise.all([
       apiFetch(`${API}/api/finance/loans`, { headers: authHeaders }),
       apiFetch(`${API}/api/me/finance-forecast`, { headers: authHeaders }),
       // #4011: S2/S3-opgørelsen — kilde til forecast-kortets
       // to-kolonne-visning (Overblik).
       apiFetch(`${API}/api/finance/season-switch-preview`, { headers: authHeaders }),
-      // #44: hent leading auktioner + proxies så vi kan vise reserveret balance
-      supabase.from("auctions")
-        .select("id, current_price")
-        .in("status", ["active", "extended"])
-        .eq("current_bidder_id", teamData.id),
-      supabase.from("auction_proxy_bids")
-        .select("auction_id, max_amount, auction:auction_id(status)")
-        .eq("team_id", teamData.id),
       // #986: alle holdets sæsoner til Historik-fanens sæsonvælger (erstatter det
       // tidligere statiske "aktiv sæson"-opslag til sæsonrapport-linket).
       // #2763: sæson 0 (bogførings-sæson, 0 løb) filtreres ud — samme diskriminator
       // som #2600 (.gt("number", 0)).
       supabase.from("seasons").select("id, number, status").gt("number", 0).order("number", { ascending: false }),
+      // #9479 (kontrol 17/12): samme kilde som serverens assertMarketOpen. Er markedet
+      // lukket, kan der ikke lånes, og "Max lån lige nu" står ikke.
+      supabase.from("auction_timing_config").select("market_pause_level").eq("id", 1).maybeSingle(),
     ]);
+    // Som serveren: ingen række = intet stop. Et fejlet opslag = ukendt, så tallet skjules.
+    setMarketClosed(pauseRes.error ? null : (pauseRes.data?.market_pause_level || "none") === "all");
 
     const allSeasons = seasonsRes.data || [];
     setSeasons(allSeasons);
@@ -328,7 +335,8 @@ export default function FinancePage() {
     if (loanRes.networkError || forecastRes.networkError || seasonSwitchRes.networkError) {
       throw new Error("network");
     }
-    if (loanRes.ok) setLoanData(loanRes.data);
+    // En fejlet genindlæsning må ikke lade de gamle lånetal stå (kontrol 17/12).
+    setLoanData(loanRes.ok ? loanRes.data : null);
     if (forecastRes.ok) {
       setForecast(forecastRes.data);
     } else {
@@ -339,10 +347,9 @@ export default function FinancePage() {
     } else {
       setSeasonSwitch(null);
     }
-    // #44/#3508: worst-case commitment = MAX(current_price, my_proxy_max) for
-    // leading + my_proxy_max for ikke-leading auktioner. Delt med Dashboard-
-    // headeren via lib/availableBalance.js så tallene aldrig kan drifte.
-    setReservedBalance(computeReservedBalance(leadingRes.data, proxiesRes.data));
+    // #44/#3508 (#9479): bindingen i bud læses af useMarketBalance som i sidemenuen;
+    // efter en lånehandling hentes holdet og bindingen igen der.
+    refreshMarketBalance();
 
     // #2305: præmie-kortet er sæson-scoped og server-beregnet. Genbruger
     // finance-report-endpointets prizes-blok (season-sum + antal løb + all-time)
@@ -367,9 +374,40 @@ export default function FinancePage() {
       }
     };
 
+    // "Seneste døgn" (kontrol 17/12): døgnets posteringer fra alle sæsoner (også den
+    // forrige, hvis skiftet var i døgnet) plus den seneste postering før døgnet. Samme
+    // tidspunkt bruges til opslaget og til regningen. Fejler et opslag, eller er der
+    // flere posteringer, end der hentes, står linjen ikke.
+    const DAY_LIMIT = 500;
+    const loadDayTxs = async () => {
+      const at = Date.now();
+      const cutoff = new Date(at - 24 * 60 * 60 * 1000).toISOString();
+      const cols = "id, created_at, amount, after_balance, type, reason_code, race_id, description, metadata";
+      const [recentRes, anchorRes] = await Promise.all([
+        supabase.from("finance_transactions").select(cols).eq("team_id", teamData.id)
+          .gt("created_at", cutoff)
+          .order("created_at", { ascending: true }).order("id", { ascending: true })
+          .limit(DAY_LIMIT),
+        supabase.from("finance_transactions").select(cols).eq("team_id", teamData.id)
+          .lte("created_at", cutoff)
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .limit(1),
+      ]);
+      const recent = recentRes.data || [];
+      if (recentRes.error || anchorRes.error || recent.length >= DAY_LIMIT) {
+        setDayTxs({ rows: [], at: 0 });
+        return;
+      }
+      setDayTxs({ rows: [...(anchorRes.data || []), ...recent], at });
+    };
+
     const prizeSeason = active || allSeasons[0] || null;
-    const [, reportRes] = await Promise.all([
+    const [, , reportRes] = await Promise.all([
       loadSeasonTxs(),
+      loadDayTxs().catch((e) => {
+        console.error("FinancePage last day postings failed", e);
+        setDayTxs({ rows: [], at: 0 });
+      }),
       prizeSeason
         ? apiFetch(`${API}/api/teams/${teamData.id}/finance-report?seasonId=${prizeSeason.id}`, { headers: authHeaders })
         : Promise.resolve(null),
@@ -476,7 +514,16 @@ export default function FinancePage() {
     /** @type {any} */
     const report = res.data;
     const rows = res.ok ? report?.prizes?.rows : null;
-    if (!Array.isArray(rows)) {
+    // Et fejlet opslag gemmes ikke som en tom opdeling (kontrol 17/12). Serveren giver
+    // alle løb null, når opslaget fejler (api.js, finance-report); et enkelt løb uden
+    // præmieresultater er også null og er ikke en fejl. Mangler feltet, eller er alle
+    // løbs opdelinger null, prøves der igen ved næste udfoldning, og imens står kun
+    // løbenes summer.
+    const raceRows = Array.isArray(rows) ? rows.filter((row) => row?.race_id) : [];
+    const failed = !Array.isArray(rows)
+      || raceRows.some((row) => !("prize_breakdown" in row))
+      || (raceRows.length > 0 && raceRows.every((row) => row.prize_breakdown == null));
+    if (failed) {
       prizeBreakdownRequested.current.delete(seasonId);
       return;
     }
@@ -665,10 +712,15 @@ export default function FinancePage() {
   const loanAmountNum = loanAmount ?? 0;
   // #1012: max_principal/max_fee/max_total_debt kommer fra backend (samme formel
   // som serverens loft-validering — ingen klient-kopi der kan drifte).
-  const maxPrincipal = selectedConfig?.max_principal ?? null;
+  // #9479 (kontrol 17/12): er markedet lukket, holdet frosset, eller kendes det ikke,
+  // kan der ikke lånes lige nu, og tallet står ikke (serveren afviser lånet).
+  /** @type {any} */
+  const teamInfo = team;
+  const canBorrowNow = marketClosed === false && !teamInfo?.transfer_frozen;
+  const maxPrincipal = canBorrowNow ? selectedConfig?.max_principal ?? null : null;
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
-  const maxLoan = maxLoanNow(configs);
+  const maxLoan = canBorrowNow ? maxLoanNow(configs) : null;
   /** @type {any} */
   const loanInfo = loanData;
   const debtHeadroom = loanInfo?.debt_ceiling != null
@@ -697,9 +749,10 @@ export default function FinancePage() {
 
   // #9447 (okon2): de tre kort på Overblik. Alt regnes i financeOverviewModel.ts,
   // som aldrig gætter et tal; mangler et felt, står linjen ikke.
-  const balanceNow = team?.balance ?? 0;
+  // Saldoen fra den fælles holdforespørgsel (samme som sidemenuen); null = ukendt, en streg.
+  const balanceNow = sharedTeam?.balance ?? team?.balance ?? null;
   const balancePoints = balanceSeries(seasonTxs.rows, balanceNow, seasonTxs.at);
-  const lastDay = lastDayChange(seasonTxs.rows, seasonTxs.at);
+  const lastDay = lastDayChange(dayTxs.rows, dayTxs.at);
   const currentLedger = thisSeasonLedger(seasonSwitch, (prizeSummary.seasonId && prizeBreakdownRows[prizeSummary.seasonId]) || prizeSummary.rows, seasonTxs.rows, forecast?.inputs ?? null);
   // Den nyeste løbspræmie (kun posteringer med et løb), som listen viste øverst før.
   /** @type {any[]} */
@@ -789,7 +842,8 @@ export default function FinancePage() {
             <div className={`grid grid-cols-[minmax(0,1fr)] gap-[10px] md:grid-cols-2 md:items-start [&>*]:min-w-0 ${LEDGER_LAYOUT === "both" ? "lg:grid-cols-[minmax(0,1fr)]" : ""}`}>
               <FinanceBalanceCard
                 balance={balanceNow}
-                reserved={reservedBalance}
+                market={marketBalance}
+                division={team?.division ?? null}
                 points={balancePoints}
                 lastDay={lastDay}
                 lockedSales={lockedSales}
@@ -803,11 +857,15 @@ export default function FinancePage() {
                     nextSeasonNumber={seasonSwitch?.season?.next_number ?? null}
                     current={currentLedger}
                     next={nextLedger}
-                    horizon={Math.max(2, seasonsAhead)}
+                    horizon={seasonsAhead}
                     onHorizon={changeHorizon}
                     forecastRows={seasonsAhead > 1 ? forecast?.forecasts ?? [] : []}
                     forecastSummary={seasonsAhead > 1 ? forecast?.summary ?? null : null}
-                    onMoreSeasons={() => { if (seasonsAhead < 2) loadHorizon(2); }}
+                    onMoreSeasons={() => {
+                      // Første udfoldning henter 2 sæsoner; vælger spilleren 1, bliver det ved det.
+                      if (!horizonOpened.current && seasonsAhead < 2) loadHorizon(2);
+                      horizonOpened.current = true;
+                    }}
                     onTrack={trackOverview}
                     forecastLoading={forecastLoading}
                     layout={LEDGER_LAYOUT}
@@ -875,27 +933,29 @@ export default function FinancePage() {
                   // #44: maxRepay = MIN(available_balance, amount_remaining). Penge låst i
                   // bud kan ikke bruges til at betale gæld (ellers ville auktioner kunne
                   // gå i minus ved finalization).
-                  const availableBalance = Math.max(0, (team?.balance || 0) - reservedBalance);
+                  const availableBalance = Math.max(0, marketBalance?.mode === "available"
+                    ? marketBalance.value
+                    : (balanceNow ?? 0));
                   const maxRepay = Math.min(availableBalance, loan.amount_remaining);
                   const repayPct = Math.min(100, Math.round((loan.amount_remaining / ((loan.principal || 1) + (loan.origination_fee || 0))) * 100));
                   return (
                     <Card key={loan.id} className="bg-cz-subtle p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <p className="text-cz-1 font-medium text-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 mb-3">
+                        <div className="min-w-0">
+                          <p className="text-cz-1 font-medium text-sm break-words">
                             {loanLabel(loan.loan_type)}
                           </p>
                           <p className="text-cz-3 text-xs mt-0.5">{t("loans.active.createdAt", { when: timeAgo(loan.created_at) })}</p>
                         </div>
-                        <div className="text-right">
-                          <p className="text-cz-danger font-mono font-bold text-sm">
+                        <div className="min-w-0 text-right">
+                          <p className="text-cz-danger font-mono font-bold text-sm break-words">
                             {formatNumber(loan.amount_remaining || 0)} CZ$
                           </p>
                           <p className="text-cz-3 text-xs">{t("loans.active.remaining")}</p>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2 mb-3 text-center">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-center [&>*]:min-w-0 [&_p]:break-words">
                         <div>
                           <p className="text-cz-2 font-mono text-xs">{formatNumber(loan.principal || 0)}</p>
                           <p className="text-cz-3 text-xs">{t("loans.active.principal")}</p>
@@ -961,18 +1021,20 @@ export default function FinancePage() {
               <p className="text-cz-3 text-sm">{t("loans.take.noConfig", { division: team?.division })}</p>
             ) : (
               <form onSubmit={handleTakeLoan}>
-                <div className="grid grid-cols-2 gap-3 mb-4">
+                {/* #9479 (kontrol 17/12): labels er koblet til felterne, og lange navne og
+                    beløb kan bryde (én kolonne på smalle skærme). */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 [&>*]:min-w-0">
                   <div>
-                    <label className="block text-cz-3 text-xs mb-1">{t("loans.take.typeLabel")}</label>
-                    <Select value={loanType} onChange={e => setLoanType(e.target.value)} className="w-full">
+                    <label htmlFor="finance-loan-type" className="block text-cz-3 text-xs mb-1 break-words">{t("loans.take.typeLabel")}</label>
+                    <Select id="finance-loan-type" value={loanType} onChange={e => setLoanType(e.target.value)} className="w-full">
                       {configs.map(c => (
                         <option key={c.loan_type} value={c.loan_type}>{loanLabel(c.loan_type)}</option>
                       ))}
                     </Select>
                   </div>
                   <div>
-                    <label className="block text-cz-3 text-xs mb-1">{t("loans.take.amountLabel")}</label>
-                    <AmountInput value={loanAmount}
+                    <label htmlFor="finance-loan-amount" className="block text-cz-3 text-xs mb-1 break-words">{t("loans.take.amountLabel")}</label>
+                    <AmountInput id="finance-loan-amount" value={loanAmount}
                       onValueChange={changeLoanAmount}
                       placeholder={t("loans.take.amountPlaceholder")}
                       className={`${controlClass()} w-full`} />
@@ -983,7 +1045,7 @@ export default function FinancePage() {
                 {maxPrincipal != null && (
                   maxPrincipal > 0 ? (
                     <div className="flex items-center justify-between gap-2 -mt-2 mb-4">
-                      <p className="text-cz-3 text-xs leading-snug">
+                      <p className="min-w-0 break-words text-cz-3 text-xs leading-snug">
                         {/* Den valgte lånetypes max, under sit eget navn: "Max lån lige nu"
                             øverst er det største på tværs af lånetyperne. */}
                         {t("loans.take.maxForType", { value: formatNumber(maxPrincipal) })}

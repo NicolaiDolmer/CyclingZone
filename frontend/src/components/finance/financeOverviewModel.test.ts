@@ -200,3 +200,52 @@ test("naeste saeson: ukendt sponsor (#9526) giver streger, aldrig 0 og aldrig et
   assert.equal(ledger.tier, null);
   assert.equal(nextSeasonLedger({ projected_net: null }, 13), null, "uden flaget er en manglende netto stadig ingen prognose");
 });
+
+// Kontrol af 6fda5967 (17/12): null bliver aldrig 0, ens tidsstempler, afstemte ryttere.
+test("seneste doegn: et beloeb paa null bliver aldrig til 0; saa staar ingen linje", () => {
+  const nullAmount = { ...tx("p1", 2, 0, 1050), amount: null as unknown as number };
+  assert.equal(lastDayChange([tx("old", 30, 10, 1000), nullAmount], NOW), null);
+});
+
+test("seneste doegn: posteringer med samme tidsstempel saettes i kaede-raekkefoelge", () => {
+  const at = new Date(NOW - 2 * H).toISOString();
+  const p1 = { id: "p1", amount: 50, after_balance: 1050, created_at: at };
+  const p2 = { id: "p2", amount: 20, after_balance: 1070, created_at: at };
+  const day = lastDayChange([tx("old", 30, 10, 1000), p2, p1], NOW);
+  assert.equal(day?.delta, 70);
+  assert.deepEqual(day?.postings.map((p) => p.id), ["p2", "p1"], "nyeste foerst, efter kaeden");
+});
+
+test("praemier: rytterne vises kun, naar de giver loebets udbetalte beloeb; ellers kun loebets sum", () => {
+  const breakdown = {
+    stages: [{ stage_number: 4, amount: 38000, riders: [{ rider_id: "a", rider_name: "Jens", rank: 1, amount: 38000 }] }],
+    classifications: [{ classification: "gc", amount: 24000, riders: [{ rider_id: "b", rider_name: "Bo", rank: 3, amount: 24000 }] }],
+  };
+  const reconciled = prizeDetails(
+    [ptx("t1", 62000, "race_prize_payout", "r1")],
+    [{ id: "1", race_id: "r1", race_name: "Giro Demo", amount: 62000, prize_breakdown: breakdown }],
+    62000,
+  );
+  assert.equal(reconciled.filter((r) => r.level === "rider").length, 2);
+  const gc = reconciled.find((r) => r.label === "finance:ledger.prize.classificationPlace");
+  assert.equal(gc?.params?.classificationKey, "finance:ledger.prize.classification.gc", "Samlet klassement fuldt ud, ingen forkortelse");
+
+  const off = prizeDetails(
+    [ptx("t1", 70000, "race_prize_payout", "r1")],
+    [{ id: "1", race_id: "r1", race_name: "Giro Demo", amount: 70000, prize_breakdown: breakdown }],
+    70000,
+  );
+  assert.deepEqual(off.map((r) => [r.rawLabel ?? r.label, r.amount, r.level]), [["Giro Demo", 70000, "race"]]);
+});
+
+test("denne og naeste saeson: null i praemie, loen og drift giver en streg, aldrig 0", () => {
+  const s2 = { sponsor_season_start: 1, prize: null, salary_booked: -1000, staff_salary: null, upkeep: null, facility_upkeep: -500 };
+  const lines = thisSeasonLedger({ s2 }, [])?.lines ?? [];
+  assert.equal(lines.find((l) => l.id === "prize")?.amount, null);
+  assert.equal(lines.find((l) => l.id === "staffSalary")?.amount, null);
+  assert.equal(lines.find((l) => l.id === "running")?.amount, null, "en ukendt del giver en ukendt sum");
+
+  const next = nextSeasonLedger({ projected_net: 1, projected_prize: null, projected_salary: null, projected_upkeep: -100 }, 13);
+  assert.equal(next?.lines.find((l) => l.id === "prize")?.amount, null);
+  assert.equal(next?.lines.find((l) => l.id === "riderSalary")?.amount, null);
+});

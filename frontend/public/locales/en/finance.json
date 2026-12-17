@@ -327,7 +327,14 @@
       "estimate": "Prize money, estimate",
       "stageWin": "{rider}, won stage {stage}",
       "stagePlace": "{rider}, place {rank} on stage {stage}",
-      "classificationPlace": "{rider}, place {rank}, {classification}"
+      "classificationPlace": "{rider}, place {rank}, {classification}",
+      "classification": {
+        "gc": "General classification",
+        "points": "Points classification",
+        "mountain": "Mountains classification",
+        "young": "Young rider classification",
+        "team": "Team classification"
+      }
     },
     "riderSalary": "Rider wages",
     "staffSalary": "Staff wages",

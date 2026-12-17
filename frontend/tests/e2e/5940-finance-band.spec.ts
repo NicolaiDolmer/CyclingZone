@@ -35,8 +35,15 @@ for (const scenario of [{ name: 'strong', division: 1, estimate: 200000, realize
       await page.goto('/finance');
       // #9447 (okon2): prognosen står i kortet Denne sæson | Næste sæson; spændet
       // for præmierne står, når linjen "Præmiepenge, skøn" foldes ud.
+      // Ejerens valg 17/12 (A/A): Denne sæson står først på telefonen, og fra
+      // 1024 px står begge sæsoner side om side uden vælger.
       const card = page.getByTestId('finance-ledger-card');
-      await expect(card.getByRole('button', { name: 'Næste sæson' })).toHaveAttribute('aria-pressed', 'true');
+      await card.waitFor();
+      const next = card.getByRole('button', { name: 'Næste sæson', exact: true });
+      if (await next.isVisible()) {
+        await next.click();
+        await expect(next).toHaveAttribute('aria-pressed', 'true');
+      }
       await card.getByRole('button', { name: /^Præmiepenge, skøn/ }).click();
       const data = (current === 'before' ? baseline : corrected).forecasts[0];
       const nf = new Intl.NumberFormat('da-DK');

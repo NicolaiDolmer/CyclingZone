@@ -174,8 +174,10 @@ test("kontakten slukket: menu, dashboard og Oekonomi viser kun det ekstra, naar 
   assert.match(overview, /\{lockedSales\.total > 0 && \(/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.
   assert.match(layout, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
-  assert.match(finance, /const balanceNow = team\?\.balance \?\? 0;/);
-  assert.match(overview, /\{formatNumber\(balance\)\} CZ\$/);
+  // Kontrol af 6fda5967: samme saldo som sidebaren (delt hold-data), og en
+  // ukendt saldo er en streg, aldrig 0.
+  assert.match(finance, /const balanceNow = sharedTeam\?\.balance \?\? team\?\.balance \?\? null;/);
+  assert.match(overview, /\{balance == null \? <Dash t=\{t\} \/> : `\$\{formatNumber\(balance\)\} CZ\$`\}/);
 });
 
 test("ejerens ord (EN + DA) staar ordret i oversaettelserne", () => {

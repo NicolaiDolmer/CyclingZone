@@ -7,12 +7,12 @@
       "topic": "Finance",
       "area": "economy",
       "en": {
-        "title": "Finance fits on one screen",
-        "body": "Finance now opens with three cards: your balance with a curve over the season and what happened in the last 24 hours, this season and next season line by line, and your loans. Tap a line to see what it is made of, down to the prize for each rider and stage. The question mark at the top starts the tour. Your debt cap and interest are under Loans, and race prizes are under History with the Prizes filter."
+        "title": "Finance opens with an overview",
+        "body": "Finance now opens with three cards: your balance with a curve over the season and what happened in the last 24 hours, this season and next season line by line, and your loans. On a wide screen the two seasons sit side by side. Tap a line to see what it is made of. Prize money shows each race, and the riders and stages behind it when they add up to the amount paid. Under More seasons, the ending balance is an estimate. The question mark at the top starts the tour. Your debt cap and interest are under Loans, and race prizes are under History with the Prizes filter."
       },
       "da": {
-        "title": "Økonomi kan ses på én skærm",
-        "body": "Økonomi åbner nu med tre kort: din balance med en kurve over sæsonen og det, der er sket det seneste døgn, denne og næste sæson linje for linje, og dine lån. Tryk på en linje for at se, hvad den består af, helt ned til præmien for hver rytter og etape. Spørgsmålstegnet øverst starter rundvisningen. Dit gældsloft og renten står under Lån, og løbspræmierne under Historik med filteret Præmier."
+        "title": "Økonomi åbner med et overblik",
+        "body": "Økonomi åbner nu med tre kort: din balance med en kurve over sæsonen og det, der er sket det seneste døgn, denne og næste sæson linje for linje, og dine lån. På en bred skærm står de to sæsoner side om side. Tryk på en linje for at se, hvad den består af. Præmiepenge viser hvert løb, og rytterne og etaperne bag beløbet, når de passer med det udbetalte. Under Flere sæsoner er slutbalancen et skøn. Spørgsmålstegnet øverst starter rundvisningen. Dit gældsloft og renten står under Lån, og løbspræmierne under Historik med filteret Præmier."
       },
       "refs": [
         9447

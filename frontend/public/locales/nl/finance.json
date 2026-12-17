@@ -327,7 +327,14 @@
       "estimate": "Prijzengeld, schatting",
       "stageWin": "{rider}, won etappe {stage}",
       "stagePlace": "{rider}, plaats {rank} in etappe {stage}",
-      "classificationPlace": "{rider}, plaats {rank}, {classification}"
+      "classificationPlace": "{rider}, plaats {rank}, {classification}",
+      "classification": {
+        "gc": "Algemeen klassement",
+        "points": "Puntenklassement",
+        "mountain": "Bergklassement",
+        "young": "Jongerenklassement",
+        "team": "Ploegenklassement"
+      }
     },
     "riderSalary": "Salarissen van renners",
     "staffSalary": "Salarissen van de staf",

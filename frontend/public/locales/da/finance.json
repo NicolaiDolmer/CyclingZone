@@ -327,7 +327,14 @@
       "estimate": "Præmiepenge, skøn",
       "stageWin": "{rider}, vandt {stage}. etape",
       "stagePlace": "{rider}, {rank}. plads på {stage}. etape",
-      "classificationPlace": "{rider}, {rank}. plads, {classification}"
+      "classificationPlace": "{rider}, {rank}. plads, {classification}",
+      "classification": {
+        "gc": "Samlet klassement",
+        "points": "Pointkonkurrence",
+        "mountain": "Bjergkonkurrence",
+        "young": "Ungdomskonkurrence",
+        "team": "Holdkonkurrence"
+      }
     },
     "riderSalary": "Løn til ryttere",
     "staffSalary": "Løn til stab",
