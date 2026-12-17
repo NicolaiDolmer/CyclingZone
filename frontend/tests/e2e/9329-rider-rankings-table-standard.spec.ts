@@ -14,10 +14,36 @@ import { rankingRiders, rankingStats } from "./9329-rider-rankings.data.ts";
 const RIDERS = rankingRiders(60);
 const STATS = rankingStats(RIDERS);
 const LEGACY_KEY = "cz.riderRankings.columns";
+const ACCOUNT_KEY = "table_hidden_columns_rider_rankings";
 
-async function openRankings(page: Page, { engine, legacyColumns }: { engine: boolean; legacyColumns?: Record<string, boolean> }) {
+type UiPrefsLog = { gets: number; puts: Record<string, unknown>[] };
+
+async function openRankings(
+  page: Page,
+  { engine, legacyColumns, accountPrefs, prefsLog }: {
+    engine: boolean;
+    legacyColumns?: Record<string, boolean>;
+    accountPrefs?: Record<string, unknown>;
+    prefsLog?: UiPrefsLog;
+  },
+) {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Kontoens visningsvalg (GET/PUT /api/me/ui-prefs). Kaldene logges, så testene kan se,
+  // hvad siden gemmer på kontoen, og at den slukkede side ikke spørger.
+  const serverPrefs: Record<string, unknown> = { ...(accountPrefs ?? {}) };
+  await page.route("**/api/me/ui-prefs**", (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (request.method() === "PUT") {
+      const prefs = (JSON.parse(request.postData() || "{}").prefs ?? {}) as Record<string, unknown>;
+      prefsLog?.puts.push(prefs);
+      Object.assign(serverPrefs, prefs);
+      return json(route, { ok: true, prefs: serverPrefs, available: true });
+    }
+    if (prefsLog) prefsLog.gets += 1;
+    return json(route, { prefs: serverPrefs, available: true });
+  });
   await page.route("**/api/feature-flags**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
@@ -55,7 +81,8 @@ const firstRiderHref = (table: ReturnType<Page["getByRole"]>) =>
 
 test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
   test("kontakten slukket: siden tegnes af den gamle tabel som før", async ({ page }) => {
-    const table = await openRankings(page, { engine: false });
+    const prefsLog: UiPrefsLog = { gets: 0, puts: [] };
+    const table = await openRankings(page, { engine: false, prefsLog });
     await expect(page.locator('[data-table-engine="tanstack"]')).toHaveCount(0);
     await expect(page.locator("[data-table-frame]")).toHaveCount(0);
     await expect(page.locator("[data-table-rail]")).toHaveCount(0);
@@ -67,6 +94,8 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     await expect(page.getByTestId("table-columns-open")).toContainText("2/6");
     await expect(table.getByRole("columnheader", { name: "Top 3", exact: true })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toHaveCount(0);
+    // Slukket spørger siden ikke kontoen om kolonnevalget (som før, også på netværket).
+    expect(prefsLog.gets + prefsLog.puts.length).toBe(0);
   });
 
   test("kontakten tændt: tabellen tegnes af TanstackDataTable (ikke DataTable eller egen tabel)", async ({ page }) => {
@@ -89,6 +118,9 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     await expect(firstRiderHref(table)).toHaveAttribute("href", `/riders/rider-9329-${RIDERS.length}`);
     await points.getByRole("button").click();
     await expect(firstRiderHref(table)).toHaveAttribute("href", "/riders/rider-9329-1");
+
+    // Ingen guld-tal (fælles regel på #9329): hverken nummer 1 eller den sorterede kolonne.
+    await expect(table.locator("tbody .text-cz-accent-t")).toHaveCount(0);
   });
 
   test("kontakten tændt: fast overskrift, fast navneblok, skinne nederst og lave rækker", async ({ page }) => {
@@ -138,9 +170,10 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
-  test("kontakten tændt: «Kolonner N/M» åbner arket med grupper, og valget huskes på enheden", async ({ page }) => {
+  test("kontakten tændt: «Kolonner N/M» åbner arket med grupper, og valget gemmes på kontoen", async ({ page }) => {
     test.skip(isPhone(page), "telefonen bruger sit eget ark");
-    const table = await openRankings(page, { engine: true });
+    const prefsLog: UiPrefsLog = { gets: 0, puts: [] };
+    const table = await openRankings(page, { engine: true, prefsLog });
     const open = page.getByTestId("table-columns-open");
     await expect(open).toContainText("14/18");
 
@@ -158,9 +191,10 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     await expect(open).toContainText("14/18");
     await expect(table.getByRole("columnheader", { name: "Hold", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();
-    const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "{}"), LEGACY_KEY);
-    expect(stored.team).toBe(false);
-    expect(stored.yellow_days).toBe(true);
+    // Kontoen får de skjulte kolonner i tabellens rækkefølge; det gamle enhedsvalg røres ikke.
+    await expect.poll(() => prefsLog.puts.at(-1)?.[ACCOUNT_KEY]).toBe("team,green_days,polka_days,white_days");
+    expect(prefsLog.puts.every((prefs) => Object.keys(prefs).join() === ACCOUNT_KEY)).toBe(true);
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), LEGACY_KEY)).toBeNull();
 
     // «Sejre»: kun navneblokken, status, hold og de tre sejrstal; valget for hold følger med.
     await page.getByRole("combobox", { name: "Visning", exact: true }).selectOption("wins");
@@ -181,6 +215,19 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     await expect(page.getByTestId("table-columns-open")).toContainText("14/18");
     await expect(table.getByRole("columnheader", { name: "Top 3", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Top 10", exact: true })).toBeVisible();
+    await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();
+  });
+
+  test("kontakten tændt: kontoens valg vinder over det gamle enhedsvalg", async ({ page }) => {
+    test.skip(isPhone(page), "telefonen bruger sit eget ark");
+    const table = await openRankings(page, {
+      engine: true,
+      legacyColumns: { top3: false },
+      accountPrefs: { [ACCOUNT_KEY]: "top10" },
+    });
+    await expect(page.getByTestId("table-columns-open")).toContainText("17/18");
+    await expect(table.getByRole("columnheader", { name: "Top 3", exact: true })).toBeVisible();
+    await expect(table.getByRole("columnheader", { name: "Top 10", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();
   });
 

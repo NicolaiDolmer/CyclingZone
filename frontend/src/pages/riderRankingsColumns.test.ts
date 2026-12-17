@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import {
   COLUMNS_STORAGE_KEY,
   COLUMN_GROUP_LABEL_KEYS,
-  HIDEABLE_KEYS,
   OPTIONAL_COLS,
   RIDER_COLUMN_KEY,
   STANDARD_COLUMNS,
@@ -19,14 +18,17 @@ import {
   hiddenInView,
   loadColumnVisibility,
   mergeHiddenFromSheet,
+  RANKINGS_COLUMN_PREF,
   readHiddenColumns,
+  resolveHiddenColumns,
+  serializeRankingsHidden,
   sheetColumns,
   standardColumnKeys,
   usesTableStandard,
-  writeHiddenColumns,
 } from "./riderRankingsColumns.ts";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { columnCounts } from "../components/ui/dataTable/tanstackTableModel.ts";
+import { UI_PREF_SCHEMA, parseUiPrefs } from "../lib/userUiPrefs.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pageSource = readFileSync(join(__dirname, "RiderRankingsPage.jsx"), "utf8");
@@ -131,19 +133,35 @@ test("tændt: det gamle enhedsvalg er startpunktet (ingen mister et valg)", () =
   assert.deepEqual(sorted(readHiddenColumns(memoryStorage({ [COLUMNS_STORAGE_KEY]: "{ikke json" }))), JERSEY_DAYS);
 });
 
-test("tændt: valget gemmes i den gamle form, så den slukkede side læser det uændret", () => {
-  const storage = memoryStorage();
-  const hidden = new Set(["team", "top10", "green_days", "polka_days", "white_days"]);
-  writeHiddenColumns(storage, hidden);
-  const raw = JSON.parse(storage.getItem(COLUMNS_STORAGE_KEY) ?? "null");
-  assert.deepEqual(Object.keys(raw).sort(), [...HIDEABLE_KEYS].sort());
-  assert.equal(raw.team, false);
-  assert.equal(raw.yellow_days, true);
-  assert.deepEqual(sorted(readHiddenColumns(storage)), sorted(hidden), "frem og tilbage giver samme valg");
-  assert.deepEqual(loadColumnVisibility(storage), {
-    top3: true, top10: false, yellow_days: true, green_days: false, polka_days: false, white_days: false,
-  });
-  assert.equal(RIDER_COLUMN_KEY in raw, false, "navneblokken kan ikke slås fra og gemmes ikke");
+test("tændt: valget gemmes på kontoen under table_hidden_columns_rider_rankings (fælles regel, #9329)", () => {
+  assert.equal(RANKINGS_COLUMN_PREF, "table_hidden_columns_rider_rankings");
+  assert.equal(UI_PREF_SCHEMA[RANKINGS_COLUMN_PREF], "string", "nøglen findes i frontendens skema");
+  const hidden = new Set(["green_days", "team", "polka_days", "top10", "white_days"]);
+  const text = serializeRankingsHidden(hidden);
+  assert.equal(text, "team,top10,green_days,polka_days,white_days", "tabellens rækkefølge, stabil tekst");
+  assert.deepEqual(parseUiPrefs({ [RANKINGS_COLUMN_PREF]: text }), { [RANKINGS_COLUMN_PREF]: text }, "den lokale kopi beholder valget");
+  assert.deepEqual(sorted(resolveHiddenColumns(true, text, new Set())), sorted(hidden), "frem og tilbage giver samme valg");
+  assert.equal(serializeRankingsHidden(new Set([RIDER_COLUMN_KEY, "ukendt"])), "", "navneblokken og ukendte nøgler gemmes ikke");
+});
+
+test("tændt: kontoens valg vinder over enheden, når det kendes; ellers er det gamle valg startpunktet", () => {
+  const legacy = readHiddenColumns(stored({ top3: false }));
+  assert.deepEqual(sorted(resolveHiddenColumns(false, undefined, legacy)), sorted(["top3", ...JERSEY_DAYS]));
+  assert.deepEqual(sorted(resolveHiddenColumns(true, "", legacy)), [], "\"\" på kontoen = alle kolonner vises");
+  assert.deepEqual(sorted(resolveHiddenColumns(true, "badges,ukendt", legacy)), ["badges"]);
+});
+
+test("tændt: siden skriver ikke længere det gamle enhedsvalg (det flyttes til kontoen)", () => {
+  assert.match(pageCode, /useUiPref\(RANKINGS_COLUMN_PREF, "", standard\)/, "kun kald til kontoen med standarden");
+  assert.doesNotMatch(pageCode, /writeHiddenColumns/);
+  const setItems = pageCode.match(/localStorage\.setItem\(COLUMNS_STORAGE_KEY/g) ?? [];
+  assert.equal(setItems.length, 1, "kun den slukkede sides egen kolonnevælger skriver den gamle nøgle");
+});
+
+test("tændt: ingen guld-tal; slukket er tallene som før (fælles regel på #9329)", () => {
+  assert.match(pageCode, /const hotNumber = standard \? "text-cz-1" : "text-cz-accent-t";/);
+  assert.equal((pageCode.match(/hot=\{hotNumber\}/g) ?? []).length, 3, "alle sejrs- og resultattal følger reglen");
+  assert.match(pageCode, /\$\{RANK_SLOT\}[^`]*i === 0 \? "text-cz-1"/, "nummer 1 står i tekstfarve med standarden");
 });
 
 test("tændt: «Sejre» viser navneblokken, status, hold og de tre sejrstal", () => {

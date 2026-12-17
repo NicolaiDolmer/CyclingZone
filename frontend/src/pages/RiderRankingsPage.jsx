@@ -32,20 +32,23 @@ import { WRAP } from "../components/ui/dataTableStyles.js";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
+import { useUiPref, useUiPrefKnown } from "../lib/userUiPrefs.ts";
 import {
   WIN_COLS,
   OPTIONAL_COLS,
   WIN_VIEW_KEYS,
   COLUMNS_STORAGE_KEY,
   COLUMN_GROUP_LABEL_KEYS,
+  RANKINGS_COLUMN_PREF,
   RIDER_COLUMN_KEY,
   hiddenInView,
   loadColumnVisibility,
   mergeHiddenFromSheet,
   readHiddenColumns,
+  resolveHiddenColumns,
+  serializeRankingsHidden,
   sheetColumns,
   usesTableStandard,
-  writeHiddenColumns,
 } from "./riderRankingsColumns.ts";
 
 // #3507 — division-vælgerens faste tier-liste (1..4), samme kilde/mønster som
@@ -92,9 +95,11 @@ function rankingColumnLabels(label) {
 
 // Kategori-/valgfri-tal-celle: mørk når 0, fremhævet gold når kolonnen er aktiv sort.
 // Selve <td>-alignment/tabular-nums kommer fra DataTable's tdClass (numeric: true).
-function StatCell({ value, active }) {
+// #9329: med tabelstandarden er ingen tal guld (fælles regel, ejer 17/12); den
+// aktive kolonne står med fed tekst i tekstens egen farve.
+function StatCell({ value, active, hot = "text-cz-accent-t" }) {
   return (
-    <span className={active ? "font-bold text-cz-accent-t" : value > 0 ? "text-cz-2" : "text-cz-3"}>
+    <span className={active ? `font-bold ${hot}` : value > 0 ? "text-cz-2" : "text-cz-3"}>
       {value || 0}
     </span>
   );
@@ -155,10 +160,16 @@ export default function RiderRankingsPage() {
   // D-047-tabellen uændret (TanstackDataTable sender selv telefonen dertil).
   const tableEngine = useTanstackTableEngine();
   const standard = usesTableStandard(tableEngine.on, isMobile);
-  // Kolonnearkets valg (de skjulte kolonner). Det gamle valg på enheden læses én
-  // gang som startpunkt og gemmes samme sted, indtil kontoen har en nøgle til
-  // denne tabel (useAccountColumnChoice kender kun rytterdatabasens).
-  const [hiddenCols, setHiddenCols] = useState(() => readHiddenColumns(deviceStorage()));
+  // Kolonnearkets valg (de skjulte kolonner) gemmes på kontoen (fælles regel på
+  // #9329). Det gamle valg på enheden læses én gang og er startpunktet, indtil
+  // kontoen har et valg. Kontakten slukket eller telefon: intet kald til kontoen.
+  const [storedHidden, setStoredHidden] = useUiPref(RANKINGS_COLUMN_PREF, "", standard);
+  const hiddenKnown = useUiPrefKnown(RANKINGS_COLUMN_PREF);
+  const [legacyHidden] = useState(() => readHiddenColumns(deviceStorage()));
+  const hiddenCols = useMemo(
+    () => resolveHiddenColumns(hiddenKnown, storedHidden, legacyHidden),
+    [hiddenKnown, storedHidden, legacyHidden],
+  );
   // Tabellens ramme følger indholdet (P23). Mens der søges, holdes bredden fra
   // før søgningen, så søgefeltet ikke flytter sig under skrivningen.
   const fitRef = useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -245,9 +256,7 @@ export default function RiderRankingsPage() {
   }
 
   function changeHiddenFromSheet(next) {
-    const merged = mergeHiddenFromSheet(hiddenCols, next, showWins);
-    setHiddenCols(merged);
-    writeHiddenColumns(deviceStorage(), merged);
+    setStoredHidden(serializeRankingsHidden(mergeHiddenFromSheet(hiddenCols, next, showWins)));
   }
 
   function toggleColumn(key) {
@@ -334,6 +343,9 @@ export default function RiderRankingsPage() {
   // samles ind i navnecellens underlinje, resten er numeriske sorterbare
   // kolonner der scroller under den pinnede navnekolonne.
   const nationSortActive = sortKey === "nationality_code";
+  // #9329: ingen guld-tal med tabelstandarden (fælles regel på #9329, ejer 17/12).
+  // Slukket er tallene som før.
+  const hotNumber = standard ? "text-cz-1" : "text-cz-accent-t";
   const riderColumn = standard
     ? {
       // #9329 (P25): placering, nation og navn er én fast blok ved rul til siden.
@@ -362,7 +374,7 @@ export default function RiderRankingsPage() {
       ),
       render: (rider, i) => (
         <>
-          <span className={`${RANK_SLOT} font-data text-xs font-bold tabular-nums ${i === 0 ? "text-cz-accent-t" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
+          <span className={`${RANK_SLOT} font-data text-xs font-bold tabular-nums ${i === 0 ? "text-cz-1" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
             {i + 1}
           </span>
           <span className={NATION_SLOT}>{rankingCountry(rider)}</span>
@@ -431,7 +443,7 @@ export default function RiderRankingsPage() {
       numeric: true,
       sortKey: "points",
       render: (rider) => (
-        <span className={`font-bold ${sortKey === "points" ? "text-cz-accent-t" : "text-cz-1"}`}>
+        <span className={`font-bold ${sortKey === "points" ? hotNumber : "text-cz-1"}`}>
           {formatNumber(rider.points || 0)}
         </span>
       ),
@@ -442,7 +454,7 @@ export default function RiderRankingsPage() {
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
       sortKey: col.key,
-      render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} />,
+      render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} hot={hotNumber} />,
     })),
     // Sejre i alt — til højre for kategorierne (#925).
     {
@@ -450,7 +462,7 @@ export default function RiderRankingsPage() {
       ...rankingColumnLabels(t("rankings.colTotalWins")),
       numeric: true,
       sortKey: "total_wins",
-      render: (rider) => <StatCell value={rider.total_wins} active={sortKey === "total_wins"} />,
+      render: (rider) => <StatCell value={rider.total_wins} active={sortKey === "total_wins"} hot={hotNumber} />,
     },
     // Tjent præmie.
     {
@@ -459,7 +471,7 @@ export default function RiderRankingsPage() {
       numeric: true,
       sortKey: "prize_earned",
       render: (rider) => (
-        <span className={sortKey === "prize_earned" ? "font-bold text-cz-accent-t" : rider.prize_earned > 0 ? "text-cz-2" : "text-cz-3"}>
+        <span className={sortKey === "prize_earned" ? `font-bold ${hotNumber}` : rider.prize_earned > 0 ? "text-cz-2" : "text-cz-3"}>
           {formatNumber(rider.prize_earned || 0)} <span className="text-3xs text-cz-3">CZ$</span>
         </span>
       ),
@@ -474,7 +486,7 @@ export default function RiderRankingsPage() {
       ...rankingColumnLabels(t(col.labelKey)),
       numeric: true,
       sortKey: col.key,
-      render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} />,
+      render: (rider) => <StatCell value={rider[col.key]} active={sortKey === col.key} hot={hotNumber} />,
     })),
   ];
 

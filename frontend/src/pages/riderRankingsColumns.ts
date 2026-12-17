@@ -8,10 +8,11 @@
 // - Kontakten tændt på computer: alle kolonner står i kolonnearket i grupper,
 //   og navneblokken (placering, nation og navn) er låst.
 import type { SheetColumn } from "../components/ui/dataTable/tanstackTableModel.ts";
+import { parseHiddenColumns, serializeHiddenColumns } from "../lib/accountColumnChoice.ts";
+import type { UiPrefKey } from "../lib/userUiPrefs.ts";
 
 type ColumnDef = { key: string; labelKey: string };
 type OptionalColumnDef = ColumnDef & { defaultVisible: boolean };
-type StorageLike = Pick<Storage, "getItem" | "setItem">;
 
 // Altid-synlige sejr-kolonner (kategori-sejre), venstre mod højre.
 export const WIN_COLS: readonly ColumnDef[] = [
@@ -121,9 +122,11 @@ export function defaultHiddenColumns(): Set<string> {
 }
 
 /**
- * Det gemte valg på enheden som skjulte nøgler. Den gamle nøgle
- * (`cz.riderRankings.columns`, {kolonne: vist}) er startpunktet, så ingen mister
- * et valg, de allerede har truffet. En kolonne uden gemt valg følger standarden.
+ * Det gamle valg på enheden som skjulte nøgler. Den gamle nøgle
+ * (`cz.riderRankings.columns`, {kolonne: vist}) er startpunktet for kontovalget,
+ * så ingen mister et valg, de allerede har truffet. Nøglen skrives ikke længere
+ * af kolonnearket; den slukkede side læser og skriver den som før.
+ * En kolonne uden gemt valg følger standarden.
  */
 export function readHiddenColumns(storage: Pick<Storage, "getItem"> | null | undefined): Set<string> {
   const stored = readStoredObject(storage);
@@ -137,15 +140,27 @@ export function readHiddenColumns(storage: Pick<Storage, "getItem"> | null | und
   return hidden;
 }
 
-/** Gemmer valget i samme form som før ({kolonne: vist}), så den slukkede side læser det uændret. */
-export function writeHiddenColumns(storage: StorageLike | null | undefined, hidden: ReadonlySet<string>): void {
-  const visible: Record<string, boolean> = {};
-  for (const key of HIDEABLE_KEYS) visible[key] = !hidden.has(key);
-  try {
-    storage?.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(visible));
-  } catch {
-    // catch-ok: fuldt eller blokeret lager; valget gælder så kun dette besøg.
-  }
+/**
+ * Kontonøglen for kolonnearkets valg (fælles regel på #9329: `table_hidden_columns_<side>`).
+ * Værdien er de SKJULTE nøgler, kommasepareret, som på Rytterdatabasen.
+ */
+export const RANKINGS_COLUMN_PREF = "table_hidden_columns_rider_rankings" satisfies UiPrefKey;
+
+/**
+ * Det skjulte sæt: kontoens valg, når det kendes (også "" = alle vises);
+ * ellers det gamle valg på enheden, læst én gang som startpunkt.
+ */
+export function resolveHiddenColumns(
+  known: boolean,
+  stored: string | null | undefined,
+  legacy: ReadonlySet<string>,
+): Set<string> {
+  return known ? parseHiddenColumns(stored, HIDEABLE_KEYS) : new Set(legacy);
+}
+
+/** Det skjulte sæt som kontoens tekst, i tabellens rækkefølge. */
+export function serializeRankingsHidden(hidden: ReadonlySet<string>): string {
+  return serializeHiddenColumns(new Set(hidden), HIDEABLE_KEYS);
 }
 
 /** Kolonnerne i den valgte visning. «Sejre» viser kun navneblokken, status, hold og de tre sejrstal. */
