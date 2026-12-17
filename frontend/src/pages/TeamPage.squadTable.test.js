@@ -95,8 +95,8 @@ test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hina
 test("ryttertypen fylder ikke en bred enkeltlinje (#2888 punkt 3)", () => {
   assert.match(
     src,
-    /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} stacked \/>/,
-    "sekundærtypen skal på egen linje (stacked) — kolonnen var den bredeste i tabellen",
+    /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" \/>/,
+    "almindelig tekst som i rytterdatabasen (#9447, ejer 17/12); sekundærtypen står på sin egen linje",
   );
 });
 
