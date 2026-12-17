@@ -80,6 +80,8 @@ test('the speed-limits job stays advisory and never touches the perf-gate', () =
   assert.match(speedLimitsJob, /^  speed-limits:/m, 'speed-limits job missing');
   const measure = speedLimitsJob.split('- name: Speed limits (advisory)')[1]?.split('- name:')[0] ?? '';
   assert.match(measure, /continue-on-error: true/);
+  const jobHeader = speedLimitsJob.split(/^    steps:/m)[0];
+  assert.match(jobHeader, /^    continue-on-error: true/m, 'npm ci or build failing must not turn the run red either');
   assert.match(measure, /exit 0\s*$/);
   assert.doesNotMatch(speedLimitsJob, /\$\{\{\s*secrets\./);
   assert.doesNotMatch(speedLimitsJob, /needs:/, 'must run beside perf-gate, not after it');

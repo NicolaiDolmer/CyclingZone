@@ -32,7 +32,7 @@
 //   node scripts/perf-budget.mjs --runs 5         flere kørsler end standard
 //   node scripts/perf-budget.mjs --json r.json --md r.md
 //   node scripts/perf-budget.mjs --from r.json    bedøm en gemt måling igen
-//   node scripts/perf-budget.mjs --update         sænk lofter der er slået
+//   node scripts/perf-budget.mjs --update         sænk lofter der er slået med mere end tolerancen
 //   node scripts/perf-budget.mjs --rebaseline     sæt dag ét forfra (bevidst)
 // Exit-koder: 0 = inden for lofterne, 1 = et loft er brudt, 2 = målingen
 // kunne ikke gennemføres (build mangler, browser mangler, et tryk findes ikke).
@@ -154,8 +154,13 @@ export function evaluate(budget, measured, { only = null } = {}) {
 }
 
 /**
- * Sænker lofter der er slået. Et loft kan ALDRIG stige her: det nye loft er
- * det mindste af det gamle og det målte (rundet op). Umålte tal rører intet.
+ * Sænker lofter der er slået med mere end støjen. Et loft kan ALDRIG stige her.
+ * Toleransen regnes med, så en heldig måling ikke låses fast som nyt loft:
+ * - der strammes kun når tallet ligger mere end tolerancen under loftet
+ *   (samme grænse som `canTighten` i evaluate), og
+ * - det nye loft er det målte tal PLUS tolerancen (rundet op), så næste
+ *   normale måling ikke slår loftet bare fordi denne var heldig.
+ * Umålte tal rører intet.
  */
 export function tighten(budget, measured) {
   const next = structuredClone(budget);
@@ -166,8 +171,11 @@ export function tighten(budget, measured) {
     for (const key of METRICS) {
       const value = summary[key];
       if (!Number.isFinite(value)) continue;
-      const candidate = roundUp(key, value);
-      if (candidate < page.ceiling[key]) {
+      const ceiling = page.ceiling[key];
+      const margin = limitFor(key, ceiling, budget.tolerance) - ceiling;
+      if (ceiling - value <= margin) continue;
+      const candidate = roundUp(key, value + margin);
+      if (candidate < ceiling) {
         changes.push({ page: page.id, key, from: page.ceiling[key], to: candidate });
         page.ceiling[key] = candidate;
       }

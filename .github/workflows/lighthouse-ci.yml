@@ -211,7 +211,9 @@ jobs:
   # FARTLOFT (#9079, #9073 punkt 6), TAVS VAGT: LCP/INP/CLS og vaegt for fem
   # kernesider paa en mellemklasse-Android (scripts/perf-budget.mjs). Eget job,
   # saa det koerer SIDELOEBENDE med perf-gate og ikke forlaenger den; det er
-  # ikke et kraevet tjek og blokerer aldrig (continue-on-error + exit 0 i trinnet).
+  # ikke et kraevet tjek. continue-on-error sidder paa JOBBET, saa ogsaa en fejl
+  # i npm ci eller bygget kun giver et roedt job uden at goere workflow-koerslen
+  # roed; maaletrinnet slutter desuden altid med exit 0 (brud = ::warning).
   # Lofterne er dagens tal og maa kun saenkes (scripts/perf-budget.json).
   # Dependabot medtages: trinnet bruger ingen secrets. Kun PR og dispatch.
   speed-limits:
@@ -220,6 +222,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    continue-on-error: true
     permissions:
       contents: read
       pull-requests: read

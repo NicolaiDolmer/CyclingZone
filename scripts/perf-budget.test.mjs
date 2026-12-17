@@ -114,11 +114,26 @@ test("within-target flag compares against the 2.5 s / 200 ms / 0.1 targets", () 
 test("tighten only ever lowers a ceiling", () => {
   const budget = budgetWith();
   const { budget: next, changes } = tighten(budget, measuredWith({ lcp_ms: 2001, inp_ms: 900, cls: null, transfer_kb: 500 }));
-  assert.equal(next.pages[0].ceiling.lcp_ms, 2010);
+  // lcp-tolerance ved loft 3000: max(15 %, 150 ms) = 450 ms, så nyt loft = 2001 + 450, rundet op.
+  assert.equal(next.pages[0].ceiling.lcp_ms, 2460);
   assert.equal(next.pages[0].ceiling.inp_ms, 100, "et dårligere tal hæver aldrig loftet");
   assert.equal(next.pages[0].ceiling.cls, 0.05, "et umålt tal rører intet");
   assert.deepEqual(changes.map((c) => c.key), ["lcp_ms"]);
   assert.equal(budget.pages[0].ceiling.lcp_ms, 3000, "input muteres ikke");
+});
+
+test("tighten counts the tolerance so a lucky run is not locked in", () => {
+  const budget = budgetWith();
+  // 2600 ms er 400 ms under loftet 3000, men tolerancen er 450 ms: det er støj, intet strammes.
+  const noise = tighten(budget, measuredWith({ lcp_ms: 2600, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
+  assert.equal(noise.budget.pages[0].ceiling.lcp_ms, 3000);
+  assert.deepEqual(noise.changes, []);
+  // En reel forbedring strammes, men loftet får tolerancen med, så en normal måling bagefter stadig holder.
+  const lucky = tighten(budget, measuredWith({ lcp_ms: 2000, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
+  const ceiling = lucky.budget.pages[0].ceiling.lcp_ms;
+  assert.equal(ceiling, 2450);
+  const normalAgain = evaluate(lucky.budget, measuredWith({ lcp_ms: 2400, inp_ms: 100, cls: 0.05, transfer_kb: 500 }));
+  assert.equal(normalAgain.status, "ok", "en normal måling efter en heldig må ikke slå det nye loft");
 });
 
 test("validateBudget rejects a ceiling above day one", () => {
@@ -210,5 +225,6 @@ test("--update through main lowers a beaten ceiling on disk and never raises one
   // inp 150 er over loftet 100 + 40 ms tolerance: exit 1, men lofterne sænkes stadig dér hvor tallet er bedre.
   assert.equal(await main(["--from", file, "--update"], { budgetPath, log: () => {} }), 1);
   const after = JSON.parse(readFileSync(budgetPath, "utf8")).pages[0].ceiling;
-  assert.deepEqual(after, { lcp_ms: 1500, inp_ms: 100, cls: 0.01, transfer_kb: 400 });
+  // Nye lofter = målt + tolerance: lcp 1500 + 450, cls 0.01 + 0.02, vægt 400 + max(2 % af 500, 5) KB.
+  assert.deepEqual(after, { lcp_ms: 1950, inp_ms: 100, cls: 0.03, transfer_kb: 410 });
 });
