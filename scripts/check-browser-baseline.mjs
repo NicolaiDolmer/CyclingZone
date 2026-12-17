@@ -17,7 +17,9 @@
 //      den, browseren faar: Tailwinds genererede regler og lightningcss'
 //      nedsaenkning er med. Alt uden for gulvet skal staa i en @supports-blok,
 //      der tester noget uden for gulvet, eller (for vaerdier) have en tidligere
-//      deklaration af samme egenskab i samme regel.
+//      deklaration af samme egenskab i samme regel. En ukendt selektor inde i
+//      :is()/:where() er tilgivende og taeller som beskyttet. Ren pynt
+//      (HARMLESS_CSS_FEATURES: cursor, rullebjaelker ...) er kun en advarsel.
 //
 //   3. JS. Kilden (frontend/src) laeses, ikke bundlen: bibliotekernes egen
 //      feature-detektion kan ikke laeses statisk, og et Dependabot-bump maa ikke
@@ -59,6 +61,30 @@ const BASELINE_PATH = path.join(HERE, "browser-floor-baseline.json");
 
 export const FLOOR_QUERY = "baseline widely available";
 export const JS_MARKER = "browser-floor-ok:";
+
+/**
+ * CSS-features, der kun er pynt: en browser uden stoette springer
+ * deklarationen over, og siden virker og ser rigtig ud uden den (ingen layout,
+ * ingen tekst, ingen funktion afhaenger af dem). De vises som advarsel, men
+ * taeller ikke i skralden: ellers bliver `cursor-grab` eller TASTE P26 punkt 3
+ * (`overscroll-behavior: contain`) roedt foerste gang, de bruges.
+ *
+ * Kun CSS. Listen er bevidst kort og navngivet; en feature, der kan flytte
+ * layout eller skjule indhold (anchor positioning, grid-lanes, container
+ * queries ...), hoerer ALDRIG til her.
+ */
+export const HARMLESS_CSS_FEATURES = new Set([
+  "accent-color", // farve paa checkbox/radio; ellers systemfarven
+  "cursor", // musemarkoer; findes ikke paa touch
+  "marker", // ::marker-farve paa punkttegn
+  "overscroll-behavior", // rul kaeder ikke videre (TASTE P26 punkt 3)
+  "registered-custom-properties", // Tailwinds @property; variablerne har standardvaerdier uden
+  "resize", // traekhaandtag paa tekstfelter
+  "scrollbar-color", // rullebjaelkens farve
+  "scrollbar-gutter", // plads til rullebjaelken
+  "scrollbar-width", // tynd rullebjaelke
+  "user-select", // markering af tekst
+]);
 
 // ---------------------------------------------------------------------------
 // browserslist -> Vites build.target
@@ -314,15 +340,39 @@ function valueFindings(index, prop, rawValue) {
   return found;
 }
 
+/**
+ * Fund i en selektor: { pseudo: { feature, forgiving } }. En ukendt selektor
+ * INDE I `:is()`/`:where()` er tilgivende: browseren dropper kun den del, ikke
+ * reglen (Tailwinds `open:` skriver `:is([open],:popover-open,:open)`). Uden
+ * for dem dropper den hele reglen, og saa er det et brud.
+ */
 function selectorFindings(index, rawSelector) {
   const found = new Map();
   const selector = stripStringsAndUrls(rawSelector)
     .replace(/\\[0-9a-f]{1,6}\s?|\\[\s\S]/gi, "_")
     .replace(/\[[^\]]*\]/g, "[]")
     .toLowerCase();
+  // Dybden af tilgivende parenteser ved hver position.
+  const forgivingAt = new Array(selector.length).fill(0);
+  const stack = [];
+  let forgiving = 0;
+  for (let i = 0; i < selector.length; i += 1) {
+    if (selector[i] === "(") {
+      const isForgiving = /:(?:is|where)$/.test(selector.slice(0, i));
+      stack.push(isForgiving);
+      if (isForgiving) forgiving += 1;
+    } else if (selector[i] === ")") {
+      if (stack.pop()) forgiving -= 1;
+    }
+    forgivingAt[i] = forgiving;
+  }
   for (const m of selector.matchAll(/::?([a-z][a-z0-9-]*)/g)) {
     const feature = offFloor(index, `css.selectors.${m[1]}`);
-    if (feature) found.set(m[0], feature);
+    if (!feature) continue;
+    const prev = found.get(m[0]);
+    const isForgiving = forgivingAt[m.index] > 0;
+    // Samme pseudo baade inde og ude: det ubeskyttede vinder.
+    found.set(m[0], { feature, forgiving: prev ? prev.forgiving && isForgiving : isForgiving });
   }
   return found;
 }
@@ -348,7 +398,8 @@ function supportsTestsOffFloor(index, params) {
  */
 export function scanCss(css, index) {
   const findings = [];
-  const add = (feature, what, guarded) => findings.push({ feature, what, guarded });
+  const add = (feature, what, guarded) =>
+    findings.push({ feature, what, guarded, harmless: HARMLESS_CSS_FEATURES.has(feature) });
 
   const walk = (node, guarded) => {
     const cleanValueProps = new Set();
@@ -360,8 +411,8 @@ export function scanCss(css, index) {
         if (feature) add(feature, `@${child.name}`, guarded);
         walk(child, here);
       } else if (child.type === "rule") {
-        for (const [what, feature] of selectorFindings(index, child.selector))
-          add(feature, what, guarded);
+        for (const [what, { feature, forgiving }] of selectorFindings(index, child.selector))
+          add(feature, what, guarded || forgiving);
         walk(child, guarded);
       } else if (child.type === "decl") {
         if (child.prop.startsWith("--")) continue;
@@ -588,10 +639,12 @@ export function scanJs(source, index, parse) {
 // Skralde
 // ---------------------------------------------------------------------------
 
-/** Tael ubeskyttede fund pr. feature: { "<feature>": antal }, sorteret. */
+/** Tael ubeskyttede fund pr. feature (harmloese pynt-fund undtaget), sorteret. */
 export function countByFeature(findings) {
   const counts = {};
-  for (const f of findings) if (!f.guarded) counts[f.feature] = (counts[f.feature] ?? 0) + 1;
+  for (const f of findings) {
+    if (!f.guarded && !f.harmless) counts[f.feature] = (counts[f.feature] ?? 0) + 1;
+  }
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
@@ -747,18 +800,20 @@ async function main() {
     ? { regressions: [], improvements: [] }
     : evaluateRatchet({ baseline, current });
 
-  const guarded = [...cssFindings, ...jsFindings].filter((f) => f.guarded).length;
-  const open = [...cssFindings, ...jsFindings].filter((f) => !f.guarded);
+  const all = [...cssFindings, ...jsFindings];
+  const guarded = all.filter((f) => f.guarded);
+  const harmless = all.filter((f) => !f.guarded && f.harmless);
+  const open = all.filter((f) => !f.guarded && !f.harmless);
   console.log(
     `browser-gulv: ${FLOOR_QUERY} = ${floorTarget.join(", ")} · ${cssFiles.length} CSS-filer, ${jsFiles.length} kildefiler · ` +
-      `${open.length} brud uden fallback, ${guarded} med fallback`
+      `${open.length} brud uden fallback, ${guarded.length} med fallback, ${harmless.length} harmloese (advarsel)`
   );
   if (list || regressions.length > 0) {
     for (const f of open) console.log(`  uden fallback  ${f.feature}  ${f.what}  (${f.where})`);
-    if (list)
-      for (const f of [...cssFindings, ...jsFindings].filter((x) => x.guarded)) {
-        console.log(`  med fallback   ${f.feature}  ${f.what}  (${f.where})`);
-      }
+  }
+  if (list) {
+    for (const f of harmless) console.log(`  harmloes       ${f.feature}  ${f.what}  (${f.where})`);
+    for (const f of guarded) console.log(`  med fallback   ${f.feature}  ${f.what}  (${f.where})`);
   }
 
   for (const error of configErrors) console.error(`FEJL  ${error}`);

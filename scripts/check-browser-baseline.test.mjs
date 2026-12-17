@@ -19,6 +19,7 @@ import {
   evaluateConfig,
   evaluateRatchet,
   FLOOR_QUERY,
+  HARMLESS_CSS_FEATURES,
   isAdopting,
   parseBuildTarget,
   parseCss,
@@ -51,6 +52,11 @@ function fixtureIndex() {
       "contrast-color": feature({ "css.types.color.contrast-color": false }),
       "relative-units": feature({ "css.types.length.rcap": "low" }),
       "open-pseudo": feature({ "css.selectors.open": "low" }),
+      cursor: feature({ "css.properties.cursor": "high", "css.properties.cursor.grab": false }),
+      "overscroll-behavior": feature({ "css.properties.overscroll-behavior": false }),
+      "user-select": feature({ "css.properties.user-select": false }),
+      resize: feature({ "css.properties.resize": false }),
+      "registered-custom-properties": feature({ "css.at-rules.property": "low" }),
       hover: feature({ "css.selectors.hover": "high" }),
       "starting-style": feature({ "css.at-rules.starting-style": "low" }),
       "view-transitions": feature({ "api.Document.startViewTransition": "low" }),
@@ -227,6 +233,53 @@ test("parseCss holder styr paa nesting og deklarationer", () => {
   const root = parseCss("@media (x){.a{color:red;b:c}}.d{e:f}");
   assert.equal(root.children.length, 2);
   assert.equal(root.children[0].children[0].children.length, 2);
+});
+
+test("CSS: harmloes pynt (cursor, overscroll, user-select, resize, @property) er kun advarsel", () => {
+  const css =
+    ".a{cursor:grab}.b{overscroll-behavior:contain}.c{user-select:none}.d{resize:horizontal}" +
+    "@property --tw-x{syntax:'*';inherits:false}";
+  const findings = scanCss(css, fixtureIndex());
+  assert.deepEqual(findings.map((f) => f.feature).sort(), [
+    "cursor",
+    "overscroll-behavior",
+    "registered-custom-properties",
+    "resize",
+    "user-select",
+  ]);
+  assert.ok(findings.every((f) => f.harmless && !f.guarded));
+  assert.deepEqual(countByFeature(findings), {});
+});
+
+test("CSS: ubeskyttet anchor-name faelder stadig, ogsaa ved siden af harmloes pynt", () => {
+  const findings = scanCss(".a{cursor:grab;anchor-name:--x}", fixtureIndex());
+  assert.deepEqual(countByFeature(findings), { "anchor-positioning": 1 });
+});
+
+test("listen over harmloese features rummer ingen layout-features", () => {
+  for (const id of [
+    "anchor-positioning",
+    "masonry",
+    "container-queries",
+    "starting-style",
+    "view-transitions",
+  ]) {
+    assert.equal(HARMLESS_CSS_FEATURES.has(id), false, id);
+  }
+});
+
+test("CSS: ukendt selektor inde i :is()/:where() er tilgivende, udenfor er den et brud", () => {
+  // Tailwind 4's open:-variant
+  assert.deepEqual(
+    cssFeatures(":is(:where(.group):is([open],:popover-open,:open) .x){rotate:45deg}"),
+    ["open-pseudo+"]
+  );
+  assert.deepEqual(cssFeatures(".x:where(:open){color:red}"), ["open-pseudo+"]);
+  assert.deepEqual(cssFeatures("details:open,.y{color:red}"), ["open-pseudo"]);
+  // Samme pseudo baade inde og ude: det ubeskyttede vinder.
+  assert.deepEqual(cssFeatures(".x:is(:open),details:open{color:red}"), ["open-pseudo"]);
+  // :not() er ikke tilgivende.
+  assert.deepEqual(cssFeatures(".x:not(:open){color:red}"), ["open-pseudo"]);
 });
 
 // --- JS ------------------------------------------------------------------------

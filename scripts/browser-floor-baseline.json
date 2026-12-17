@@ -9,18 +9,7 @@
   "measuredWith": {
     "web-features": "3.50.0"
   },
-  "css": {
-    "accent-color": 6,
-    "cursor": 11,
-    "marker": 2,
-    "open-pseudo": 3,
-    "overscroll-behavior": 3,
-    "registered-custom-properties": 54,
-    "resize": 4,
-    "scrollbar-color": 1,
-    "scrollbar-width": 5,
-    "user-select": 1
-  },
+  "css": {},
   "js": {
     "notifications": 1,
     "window": 2
