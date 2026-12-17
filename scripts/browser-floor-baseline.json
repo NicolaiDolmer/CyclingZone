@@ -10,8 +10,5 @@
     "web-features": "3.50.0"
   },
   "css": {},
-  "js": {
-    "notifications": 1,
-    "window": 2
-  }
+  "js": {}
 }

@@ -19,7 +19,7 @@
 //      der tester noget uden for gulvet, eller (for vaerdier) have en tidligere
 //      deklaration af samme egenskab i samme regel. En ukendt selektor inde i
 //      :is()/:where() er tilgivende og taeller som beskyttet. Ren pynt
-//      (HARMLESS_CSS_FEATURES: cursor, rullebjaelker ...) er kun en advarsel.
+//      (HARMLESS_CSS_FEATURES / HARMLESS_JS_APIS, hver med grund) er kun en advarsel.
 //
 //   3. JS. Kilden (frontend/src) laeses, ikke bundlen: bibliotekernes egen
 //      feature-detektion kan ikke laeses statisk, og et Dependabot-bump maa ikke
@@ -63,27 +63,58 @@ export const FLOOR_QUERY = "baseline widely available";
 export const JS_MARKER = "browser-floor-ok:";
 
 /**
- * CSS-features, der kun er pynt: en browser uden stoette springer
- * deklarationen over, og siden virker og ser rigtig ud uden den (ingen layout,
- * ingen tekst, ingen funktion afhaenger af dem). De vises som advarsel, men
- * taeller ikke i skralden: ellers bliver `cursor-grab` eller TASTE P26 punkt 3
- * (`overscroll-behavior: contain`) roedt foerste gang, de bruges.
+ * Begrundede CSS-undtagelser: feature -> grund. En browser uden stoette springer
+ * deklarationen over, og siden virker og kan bruges uden den (ingen tekst og
+ * ingen funktion afhaenger af dem). De vises som advarsel, men taeller ikke i
+ * skralden og stopper aldrig et merge: ellers bliver `cursor-grab` eller TASTE
+ * P26 punkt 3 (`overscroll-behavior: contain`) roedt foerste gang, de bruges.
  *
- * Kun CSS. Listen er bevidst kort og navngivet; en feature, der kan flytte
- * layout eller skjule indhold (anchor positioning, grid-lanes, container
- * queries ...), hoerer ALDRIG til her.
+ * CSS har ingen markoer i koden: Tailwind skriver CSS'en ud fra klasser, og
+ * lightningcss fjerner alle kommentarer i buildet (ogsaa `/*! ... *\/`). Derfor
+ * staar CSS-undtagelsen her, med grund, og ses i diffen ved review. Hver linje
+ * SKAL have en grund (testen tjekker det). En feature, der kan flytte layout
+ * eller skjule indhold (anchor positioning, grid-lanes, container queries ...),
+ * hoerer ALDRIG til her: den skal i `@supports`.
  */
-export const HARMLESS_CSS_FEATURES = new Set([
-  "accent-color", // farve paa checkbox/radio; ellers systemfarven
-  "cursor", // musemarkoer; findes ikke paa touch
-  "marker", // ::marker-farve paa punkttegn
-  "overscroll-behavior", // rul kaeder ikke videre (TASTE P26 punkt 3)
-  "registered-custom-properties", // Tailwinds @property; variablerne har standardvaerdier uden
-  "resize", // traekhaandtag paa tekstfelter
-  "scrollbar-color", // rullebjaelkens farve
-  "scrollbar-gutter", // plads til rullebjaelken
-  "scrollbar-width", // tynd rullebjaelke
-  "user-select", // markering af tekst
+export const HARMLESS_CSS_FEATURES = new Map([
+  ["accent-color", "farve paa checkbox/radio; ellers systemfarven"],
+  ["backdrop-filter", "glas-sloer bag paneler; uden det ses panelets egen baggrundsfarve"],
+  ["content-visibility", "kun ydelse: uden det tegnes alt med det samme"],
+  ["cursor", "musemarkoer; findes ikke paa touch"],
+  ["field-sizing", "tekstfelt vokser med indholdet; uden det har feltet fast hoejde og ruller"],
+  ["marker", "::marker-farve paa punkttegn"],
+  ["overscroll-behavior", "rul kaeder ikke videre (TASTE P26 punkt 3)"],
+  ["registered-custom-properties", "Tailwinds @property; variablerne har standardvaerdier uden"],
+  ["resize", "traekhaandtag paa tekstfelter"],
+  ["scrollbar-color", "rullebjaelkens farve"],
+  ["scrollbar-gutter", "plads til rullebjaelken"],
+  ["scrollbar-width", "tynd rullebjaelke"],
+  ["user-select", "markering af tekst"],
+  [
+    "word-break-break-word",
+    "lange ord brydes; uden det gaelder overflow-wrap fra Tailwinds break-words",
+  ],
+]);
+
+/**
+ * Begrundede JS-undtagelser: `Objekt.medlem` -> grund. Kald, der findes i alle
+ * browsere paa gulvet, men som web-features ikke kalder "high" paa grund af et
+ * sidespor (fx `window.open`s features-parameter). Enkelttilfaelde i koden kan
+ * i stedet faa `browser-floor-ok: <grund>` paa linjen eller linjen over.
+ */
+export const HARMLESS_JS_APIS = new Map([
+  [
+    "window.open",
+    "findes overalt; kun features-parameteren (popup=) er ujaevn, og den bruges ikke",
+  ],
+  [
+    "Notification.permission",
+    "push-flowet laeser den i try/catch og viser 'ikke understoettet' uden",
+  ],
+  [
+    "Notification.requestPermission",
+    "kaldes i try/catch i push-flowet; uden Notification bliver svaret 'fejl'",
+  ],
 ]);
 
 // ---------------------------------------------------------------------------
@@ -605,6 +636,7 @@ export function scanJs(source, index, parse) {
       what,
       line,
       guarded: names.some((n) => tested.has(n)) || hasMarker(line),
+      harmless: HARMLESS_JS_APIS.has(what),
     });
   };
 
@@ -822,7 +854,7 @@ async function main() {
 
   if (failed) {
     console.error(
-      "\nUden for gulvet kraever en fallback: CSS i en @supports-blok (eller en tidligere deklaration af samme egenskab),\n" +
+      "\nUden for gulvet kraever en fallback: CSS i en @supports-blok (eller en tidligere deklaration af samme egenskab, eller en begrundet linje i HARMLESS_CSS_FEATURES),\n" +
         `JS bag en feature-test i samme fil eller med \`${JS_MARKER} <grund>\`. Se docs/design/TASTE.md, P26.`
     );
     if (updateBaseline)

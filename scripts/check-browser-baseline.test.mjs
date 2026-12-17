@@ -20,6 +20,7 @@ import {
   evaluateRatchet,
   FLOOR_QUERY,
   HARMLESS_CSS_FEATURES,
+  HARMLESS_JS_APIS,
   isAdopting,
   parseBuildTarget,
   parseCss,
@@ -70,6 +71,18 @@ function fixtureIndex() {
       }),
       "url-pattern": feature({ "api.URLPattern": "low" }),
       share: feature({ "api.Navigator.share": false }),
+      window: feature({ "api.Window.open": false, "api.Window.opener": "high" }),
+      notifications: feature({
+        "api.Notification.permission_static": false,
+        "api.Notification.requestPermission_static": false,
+      }),
+      "backdrop-filter": feature({ "css.properties.backdrop-filter": "low" }),
+      "content-visibility": feature({ "css.properties.content-visibility": "low" }),
+      "field-sizing": feature({ "css.properties.field-sizing": "low" }),
+      "word-break-break-word": feature({
+        "css.properties.word-break": "high",
+        "css.properties.word-break.break-word": false,
+      }),
     },
   });
 }
@@ -268,6 +281,28 @@ test("listen over harmloese features rummer ingen layout-features", () => {
   }
 });
 
+test("CSS: backdrop-filter, content-visibility, field-sizing og word-break: break-word er kun advarsel", () => {
+  const css =
+    ".a{backdrop-filter:blur(4px)}.b{content-visibility:auto}" +
+    ".c{field-sizing:content}.d{word-break:break-word}";
+  const findings = scanCss(css, fixtureIndex());
+  assert.deepEqual(findings.map((f) => f.feature).sort(), [
+    "backdrop-filter",
+    "content-visibility",
+    "field-sizing",
+    "word-break-break-word",
+  ]);
+  assert.ok(findings.every((f) => f.harmless && !f.guarded));
+  assert.deepEqual(countByFeature(findings), {});
+});
+
+test("hver CSS- og JS-undtagelse har en grund", () => {
+  for (const [id, reason] of [...HARMLESS_CSS_FEATURES, ...HARMLESS_JS_APIS]) {
+    assert.equal(typeof reason, "string", id);
+    assert.ok(reason.trim().length >= 10, `${id} mangler en grund`);
+  }
+});
+
 test("CSS: ukendt selektor inde i :is()/:where() er tilgivende, udenfor er den et brud", () => {
   // Tailwind 4's open:-variant
   assert.deepEqual(
@@ -330,6 +365,26 @@ test("JS: markoeren `browser-floor-ok:` med en grund er en fallback, uden grund 
     ["share+@2"]
   );
   assert.deepEqual(jsFeatures("navigator.share({}); // browser-floor-ok:"), ["share@1"]);
+});
+
+test("JS: window.open og Notification.permission/requestPermission er kun advarsel", () => {
+  const src =
+    "export function a(u) { window.open(u, '_blank'); }\n" +
+    "export const p = () => Notification.permission;\n" +
+    "export async function r() { return Notification.requestPermission(); }\n";
+  const findings = scanJs(src, fixtureIndex(), parse("js"));
+  assert.deepEqual(findings.map((f) => f.what).sort(), [
+    "Notification.permission",
+    "Notification.requestPermission",
+    "window.open",
+  ]);
+  assert.ok(findings.every((f) => f.harmless && !f.guarded));
+  assert.deepEqual(countByFeature(findings), {});
+});
+
+test("JS: et ubeskyttet API uden undtagelse faelder stadig ved siden af window.open", () => {
+  const src = "export function a(u) { window.open(u); return navigator.share({ url: u }); }\n";
+  assert.deepEqual(countByFeature(scanJs(src, fixtureIndex(), parse("js"))), { share: 1 });
 });
 
 test("JS: JSX parses", () => {
