@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, nextLockedSales } from "./lockedSalesModel.ts";
+import { NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, lockedSalesKnown, nextLockedSales, shouldResetLockedSales, visibleLockedSales } from "./lockedSalesModel.ts";
 import { isHelpBlockVisible } from "../../pages/helpFlagGates.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -76,10 +76,42 @@ test("menuen opdaterer sig selv: ved sideskift, fokus og ny besked, og alle sted
   assert.match(component, /const refreshFreshShared = coalesceLatest\(\(refreshKey: unknown\) => loadLockedSales\(refreshKey, \{ fresh: true \}\)\);/, "en ny besked genbruger aldrig det delte svar, men samles for hele skaermen");
   assert.match(component, /const refreshFresh = \(\) => \{ void refreshFreshShared\(refreshKey\); \};/, "hvert sted paa skaermen gaar gennem den samme samler");
   assert.match(component, /if \(gen !== generation \|\| current\.session\?\.user\?\.id !== userId\) return;/, "et forsinket svar fra en anden session vises aldrig");
-  assert.match(component, /for \(const listener of listeners\) listener\(latest\.data\);/, "hvert svar gaar til alle steder paa skaermen");
+  assert.match(component, /for \(const listener of listeners\) listener\(latest\);/, "hvert svar gaar til alle steder paa skaermen");
   assert.match(component, /return res\.ok \? lockedSalesFromResponse\(res\.data\) : null;/, "en fejl er ikke 'intet laast'");
   const layout = src("../Layout.jsx").replace(/\r\n/g, "\n");
   assert.match(layout, /channel\.on\("postgres_changes", \{ event: "\*", schema: "public", table: "notifications"[^\n]*\n\s*async \(payload\) => \{\n[^\n]*\n\s*if \(payload\?\.eventType === "INSERT"\) \{\s*window\.dispatchEvent\(new Event\(LOCKED_SALES_REFRESH_EVENT\)\);/, "kun en ny besked henter de laaste salg igen, ikke 'markeret som laest'");
+});
+
+// Kontrol af 9864365f, P1: en ny konto i samme fane saa forrige kontos laaste beloeb,
+// fordi en linje uden hold startede med det cachede svar og ikke hentede igen.
+test("P1: linjen viser kun svaret for den konto, der er logget ind, og kun naar holdet er kendt", () => {
+  const a = { userId: "user-a", data: { total: 75000, sales: [] } };
+  assert.equal(visibleLockedSales(a, "user-a", 500000), a.data);
+  assert.equal(visibleLockedSales(a, "user-b", 500000), NO_LOCKED_SALES, "en anden konto ser aldrig A's beloeb");
+  assert.equal(visibleLockedSales(a, null, 500000), NO_LOCKED_SALES, "logget ud: intet");
+  assert.equal(visibleLockedSales(a, "user-a", undefined), NO_LOCKED_SALES, "uden hold: intet, ogsaa for samme konto");
+  assert.equal(visibleLockedSales(a, "user-a", null), NO_LOCKED_SALES);
+  assert.equal(visibleLockedSales(null, "user-a", 500000), NO_LOCKED_SALES);
+});
+
+test("punkt 2: svaret er kendt kun for den konto og det hold, der vises nu", () => {
+  const a = { userId: "user-a", data: NO_LOCKED_SALES };
+  assert.equal(lockedSalesKnown(a, "user-a", 500000), true, "et tomt svar er ogsaa et kendt svar");
+  assert.equal(lockedSalesKnown(a, "user-b", 500000), false);
+  assert.equal(lockedSalesKnown(a, "user-a", undefined), false);
+  assert.equal(lockedSalesKnown(null, "user-a", 500000), false);
+  assert.equal(lockedSalesKnown(a, null, 500000), false);
+});
+
+test("P1: cachen toemmes ved logud og kontoskift, ikke ved samme konto", () => {
+  const a = { userId: "user-a", data: { total: 75000, sales: [] } };
+  assert.equal(shouldResetLockedSales(a, null), true);
+  assert.equal(shouldResetLockedSales(a, "user-b"), true);
+  assert.equal(shouldResetLockedSales(a, "user-a"), false);
+  assert.equal(shouldResetLockedSales(null, "user-b"), false);
+  const component = src("./LockedSaleEscrows.tsx");
+  assert.match(component, /supabase\.auth\.onAuthStateChange\(\(_event, session\) => \{ setViewer\(session\?\.user\?\.id \?\? null\); \}\);/);
+  assert.match(component, /latest = null;\n\s*shared = null;\n\s*generation \+= 1;/, "et svar undervejs til den forrige konto kasseres");
 });
 
 /** Et kald, der koerer, til proeven siger stop. */
@@ -167,11 +199,14 @@ test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er la
   const finance = src("../../pages/FinancePage.jsx");
   assert.match(layout, /<LockedSalesLine refreshKey=\{balance\}/);
   // #9447 (ejer 17/12 aften): paa telefon staar saldoen ogsaa paa dashboardet med linjen
-  // under den, uden at vente paa resten af siden; fra md kun i menuen.
-  assert.match(dashboard, /\n\s*<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} className="text-\[13px\] text-cz-2" \/>/);
-  assert.doesNotMatch(dashboard, /!loading && <LockedSalesLine/);
+  // under den, uden at vente paa resten af siden; fra md kun i menuen. Kontrol af
+  // 9864365f, punkt 2: linjen vises sammen med saldoen, naar de laaste salg er kendt.
+  assert.match(dashboard, /const lockedSales = useLockedSalesStatus\(\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\);/);
+  assert.match(dashboard, /\{balanceReady && <LockedSalesAmount total=\{lockedSales\.data\.total\} className="text-\[13px\] text-cz-2" \/>\}/);
+  assert.doesNotMatch(dashboard, /!loading && <Locked/);
   // Et nyt sted paa skaermen starter med det kendte svar, saa siden ikke hopper.
-  assert.match(component, /useState<LockedSales>\(\(\) => latest\?\.data \?\? NO_LOCKED_SALES\)/);
+  assert.match(component, /useState<LockedSalesSnapshot \| null>\(\(\) => latest\)/);
+  assert.match(component, /data: visibleLockedSales\(snapshot, viewerId, refreshKey\),\n\s*known: lockedSalesKnown\(snapshot, viewerId, refreshKey\),/);
   assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
   assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.

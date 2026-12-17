@@ -56,6 +56,27 @@ test("#9447 the dashboard shows the shared balance only on the phone, never in g
   assert.match(sidebar, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
 });
 
+// Check of 9864365f, point 2 (answer A): the balance does not wait for the rest of the
+// dashboard. While the page waits (#2230/#8022), the phone shows the header and the
+// balance line above the loader. The line keeps its 44 px placeholder until balance,
+// bids and locked sales are all known (at most the 1.5 s mount budget), then shows all.
+test("#9447 the balance line shows while the dashboard waits, and all at once", () => {
+  assert.match(dashboard, /const balanceReady = marketBalance != null && marketBalance\.mode !== "pending" && \(lockedSales\.known \|\| initialWaitExpired\);/);
+  const gate = dashboard.indexOf("if (!initialWaitExpired && !initialDataReady && !error) return (");
+  assert.ok(gate !== -1);
+  const shell = dashboard.slice(gate, dashboard.indexOf("<AuthLoading />", gate));
+  assert.match(shell, /data-dashboard-loading-shell className="max-w-5xl mx-auto md:hidden"/);
+  assert.match(shell, /\{renderDashboardHeader\(pendingSubtitle\)\}\s*\{balanceLine\}/);
+  assert.ok(dashboard.indexOf("const balanceLine = (") < gate, "the line is built before the gate");
+  assert.match(dashboard, /\{renderDashboardHeader\(loading \? pendingSubtitle : \(/);
+  const start = dashboard.indexOf('data-dashboard-card="balance"');
+  const block = dashboard.slice(dashboard.lastIndexOf("<Link", start), dashboard.indexOf("</Link>", start));
+  for (const piece of [/balanceReady && marketBalance\?\.mode === "available"/, /balanceReady && marketBalance\?\.mode === "balance" \?/,
+    /balanceReady && marketBalance\?\.mode === "balance" && <p/, /balanceReady && marketBalance && marketBalance\.locked > 0/, /balanceReady && <LockedSalesAmount/]) {
+    assert.match(block, piece);
+  }
+});
+
 test("#8357 one source: the sidebar shows the shared team balance, not its own copy", () => {
   assert.match(balance, /const balance = team\?\.balance \?\? fallbackBalance \?\? null;/);
   assert.match(sidebar, /const marketBalance = useMarketBalance\(balance\);/);

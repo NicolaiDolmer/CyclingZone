@@ -37,7 +37,7 @@ import { useActionSummary } from "../hooks/useActionSummary";
 import NextActionsCard from "../components/NextActionsCard";
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"; // #9447
 import { useMarketBalance } from "../data/marketBalance.ts"; // #9447 (ejer 17/12 aften): saldolinjen på telefon
-import { LockedSalesLine } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
+import { LockedSalesAmount, useLockedSalesStatus } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import {
   readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
 } from "../lib/contractExpiryNotice"; // #4387
@@ -227,6 +227,9 @@ export default function DashboardPage() {
   const seasonInfo = dashboard.season;
   const core = dashboard.core;
   const marketBalance = useMarketBalance(); // #9447: samme tal som menuen
+  // Kontrol af 9864365f, punkt 2: de låste salg hentes med det samme (samme delte
+  // hentning som menuen), så saldolinjen kan vises på én gang.
+  const lockedSales = useLockedSalesStatus(/** @type {any} */ (team)?.balance);
   const contractExpiryScope = `${team?.id ?? ""}-${seasonInfo?.number ?? ""}`;
   const contractExpiryStoredIds = useMemo(
     () => readContractExpiryDismissed(team?.id, seasonInfo?.number),
@@ -397,9 +400,78 @@ export default function DashboardPage() {
     setCompletionDismissed(true);
   }
 
+  // Kontrol af 9864365f, punkt 2 (svar A): saldolinjen og sidehovedet står også, mens
+  // siden venter (#2230/#8022), så saldoen vises lige så tidligt som i menuen.
+  const balanceReady = marketBalance != null && marketBalance.mode !== "pending" && (lockedSales.known || initialWaitExpired);
+  // #9447 (ejer 17/12 aften): på telefon har menuen ingen saldo i syne, så den står
+  // her under undertitlen. Almindelig tekstfarve (TASTE P3: aldrig guld-tal), og hele
+  // linjen er ét link til Økonomi, mindst 44 px høj (TASTE P16). Fra md står saldoen
+  // kun i sidemenuen. Linjen holder 44 px også mens saldoen hentes.
+  // Kontrol af 9864365f, punkt 2 (svar A): pladsholderen står, til saldo, bud og låste
+  // salg alle er kendt (højst til sidens ventetid, 1,5 s), og så vises alt på én gang,
+  // så et sent svar om låste salg ikke gør linjen højere bagefter.
+  const balanceLine = (
+    <Link to="/finance" data-dashboard-card="balance" title={t("common:sidebar.balance")}
+      className="md:hidden mb-6 flex min-h-11 w-fit max-w-full items-center gap-2 group">
+      <div className="min-w-0">
+        <p className="text-[15px] leading-snug text-cz-1 tabular-nums group-hover:underline">
+          {balanceReady && marketBalance?.mode === "available" ? (() => {
+            const [before, after] = t("finance:balance.available", { value: BALANCE_MARK }).split(BALANCE_MARK);
+            return <>{before}<span className="font-semibold">{formatNumber(marketBalance.value)}</span>{after}</>;
+          })()
+            : balanceReady && marketBalance?.mode === "balance" ? <span className="font-semibold">{formatNumber(marketBalance.value)} CZ$</span>
+            : <span className="flex h-[1.375em] items-center"><Skeleton className="h-4 w-36" /></span>}
+        </p>
+        {balanceReady && marketBalance?.mode === "balance" && <p className="text-[13px] text-cz-2">{t("common:sidebar.balance")}</p>}
+        {balanceReady && marketBalance && marketBalance.locked > 0 && (
+          <p className="text-[13px] text-cz-2 tabular-nums">
+            {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
+          </p>
+        )}
+        {/* Kontrol af b976a32a og 9864365f: venter ikke på resten af Dashboard (samme delte
+            hold og samme hentning som sidemenuen) og vises sammen med saldoen. */}
+        {balanceReady && <LockedSalesAmount total={lockedSales.data.total} className="text-[13px] text-cz-2" />}
+      </div>
+      <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
+    </Link>
+  );
+  // #9447 (kontrol 17/12): pladsholderen fylder en hel tekstlinje (13 px x 1,5), så
+  // undertitlen ikke vokser 3,5 px og skubber kortene ned, når truppen kommer.
+  const pendingSubtitle = <span className="flex h-[1.5em] items-center"><Skeleton className="h-4 w-28 max-w-full" /></span>;
+  /** @param {import("react").ReactNode} subtitle */
+  const renderDashboardHeader = (subtitle) => (
+    <PageHeader
+      className="max-md:mb-1"
+      title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
+      subtitle={subtitle}
+      actions={
+        // Customize-knap (#1005) — vis/skjul moduler. Top-højre = konventionel
+        // placering for view-indstillinger, så den er let at finde (#957-follow-up).
+        <DashboardCustomizeMenu
+          open={customizeOpen}
+          onToggleOpen={() => setCustomizeOpen(o => !o)}
+          isVisible={isVisible}
+          toggleModule={toggleModule}
+          resetToDefault={resetToDefault}
+          t={t}
+        />
+      }
+    />
+  );
+
   // #2230: resolve conditional top-strip presence before placing the dashboard.
   // Once revealed, background refresh never replaces it with a page loader.
-  if (!dashboardCopyReady || (!initialWaitExpired && !initialDataReady && !error)) return <AuthLoading />;
+  // Punkt 2 (svar A): på telefon står sidehovedet og saldoen over ventepladsholderen.
+  if (!dashboardCopyReady) return <AuthLoading />;
+  if (!initialWaitExpired && !initialDataReady && !error) return (
+    <>
+      <div translate="no" data-dashboard-loading-shell className="max-w-5xl mx-auto md:hidden">
+        {renderDashboardHeader(pendingSubtitle)}
+        {balanceLine}
+      </div>
+      <AuthLoading />
+    </>
+  );
 
   // #3510 — kanonisk ErrorState (docs/design/PAGE_TEMPLATES.md) i stedet for at
   // falde igennem til et fuldt tomt dashboard. Retry gen-kalder loadAll direkte
@@ -691,60 +763,14 @@ export default function DashboardPage() {
           bærer kun customize-menuen.
           Kontraktfristen står siden 17/12 som række i "Næste træk". Er kortet skjult i
           Tilpas, står den som boksen ved trupadvarslerne (kontrol af b976a32a). */}
-      <PageHeader
-        className="max-md:mb-1"
-        title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
-        subtitle={loading ? (
-          // #9447 (kontrol 17/12): pladsholderen fylder en hel tekstlinje (13 px x 1,5), så
-          // undertitlen ikke vokser 3,5 px og skubber kortene ned, når truppen kommer.
-          <span className="flex h-[1.5em] items-center"><Skeleton className="h-4 w-28 max-w-full" /></span>
-        ) :
-          <>
-            {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
-            {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
-            {outgoingCount > 0 && <span className="text-cz-danger"> {t("dashboard:header.outgoing", { count: outgoingCount })}</span>}
-          </>
-        }
-        actions={
-          // Customize-knap (#1005) — vis/skjul moduler. Top-højre = konventionel
-          // placering for view-indstillinger, så den er let at finde (#957-follow-up).
-          <DashboardCustomizeMenu
-            open={customizeOpen}
-            onToggleOpen={() => setCustomizeOpen(o => !o)}
-            isVisible={isVisible}
-            toggleModule={toggleModule}
-            resetToDefault={resetToDefault}
-            t={t}
-          />
-        }
-      />
-      {/* #9447 (ejer 17/12 aften): på telefon har menuen ingen saldo i syne, så den står
-          her under undertitlen. Almindelig tekstfarve (TASTE P3: aldrig guld-tal), og hele
-          linjen er ét link til Økonomi, mindst 44 px høj (TASTE P16). Fra md står saldoen
-          kun i sidemenuen. Linjen holder 44 px også mens saldoen hentes. */}
-      <Link to="/finance" data-dashboard-card="balance" title={t("common:sidebar.balance")}
-        className="md:hidden mb-6 flex min-h-11 w-fit max-w-full items-center gap-2 group">
-        <div className="min-w-0">
-          <p className="text-[15px] leading-snug text-cz-1 tabular-nums group-hover:underline">
-            {marketBalance?.mode === "available" ? (() => {
-              const [before, after] = t("finance:balance.available", { value: BALANCE_MARK }).split(BALANCE_MARK);
-              return <>{before}<span className="font-semibold">{formatNumber(marketBalance.value)}</span>{after}</>;
-            })()
-              : marketBalance?.mode === "balance" ? <span className="font-semibold">{formatNumber(marketBalance.value)} CZ$</span>
-              : <span className="flex h-[1.375em] items-center"><Skeleton className="h-4 w-36" /></span>}
-          </p>
-          {marketBalance?.mode === "balance" && <p className="text-[13px] text-cz-2">{t("common:sidebar.balance")}</p>}
-          {marketBalance && marketBalance.locked > 0 && (
-            <p className="text-[13px] text-cz-2 tabular-nums">
-              {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
-            </p>
-          )}
-          {/* Kontrol af b976a32a: venter ikke på resten af Dashboard (samme delte hold og
-              samme hentning som sidemenuen), så linjen står fra første visning. */}
-          <LockedSalesLine refreshKey={/** @type {any} */ (team)?.balance} className="text-[13px] text-cz-2" />
-        </div>
-        <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
-      </Link>
+      {renderDashboardHeader(loading ? pendingSubtitle : (
+        <>
+          {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
+          {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
+          {outgoingCount > 0 && <span className="text-cz-danger"> {t("dashboard:header.outgoing", { count: outgoingCount })}</span>}
+        </>
+      ))}
+      {balanceLine}
 
       {/* #4943 (ejer-bestilling 8/9): flyttet til TOPPEN af dashboardet, som
           første element under sidehovedet — over squad-/kontrakt-advarslerne.

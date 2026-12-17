@@ -4,7 +4,7 @@
 // deadline a neutral row at the bottom. No boxes above the cards.
 import { readFileSync } from "node:fs";
 import { test, expect } from "./e2e-base.js";
-import { installNetworkMocks, login, stabilizePage, json, TEST_TEAM, RIDERS, ACTIVE_SEASON } from "./fixtures.js";
+import { installNetworkMocks, login, stabilizePage, json, TEST_TEAM, TEST_USER, RIDERS, ACTIVE_SEASON } from "./fixtures.js";
 
 const DA = JSON.parse(readFileSync(new URL("../../public/locales/da/dashboard.json", import.meta.url), "utf8"));
 const CONTRACT_ROW = "2 rytteres kontrakter udløber ved sæsonskiftet";
@@ -448,4 +448,98 @@ test("#9447 with Next move hidden in Customize, the warnings fall back to boxes,
   await page.reload();
   await expect(box).toBeVisible();
   await expect(page.locator('[data-dashboard-card="contractWarning"]')).toHaveCount(0);
+});
+
+// Kontrol af 9864365f, P1: de låste salg er bundet til kontoen. En ny konto i samme
+// fane ser aldrig forrige kontos beløb, heller ikke mens dens eget svar er undervejs.
+test("#9447 a new account in the same tab never sees the previous account's locked sales", async ({ page }) => {
+  const phone = await ownerViewport(page);
+  test.skip(phone, "logud ligger i sidemenuen; cachen er den samme kode på telefon");
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  const USER_B = { ...TEST_USER, id: "e2e-user-b", email: "b@example.test" };
+  let who: "A" | "B" = "A";
+  await page.route("**/auth/v1/token?**", (route) => json(route, {
+    access_token: `e2e-access-token-${who}`, token_type: "bearer", expires_in: 3600,
+    refresh_token: `e2e-refresh-token-${who}`, user: who === "A" ? TEST_USER : USER_B,
+  }));
+  await page.route("**/auth/v1/user**", (route) => json(route, who === "A" ? TEST_USER : USER_B));
+  await page.route("**/auth/v1/logout**", (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/me/locked-sales", (route) => {
+    // Konto B's svar kommer aldrig, så kun en gammel cache kunne vise et beløb.
+    if (who === "B") return;
+    return json(route, { sales: [{ id: "sale-a", dealType: "transfer", riders: [], race: null, endsAt: null, daysLeft: null, amount: 75000 }] });
+  });
+
+  await login(page);
+  const lineA = page.getByTestId("locked-sales-line").filter({ hasText: "+75.000 CZ$ låst" });
+  await expect(lineA.first()).toBeVisible();
+
+  await page.locator("aside").getByRole("button", { name: "Log ud" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  who = "B";
+  // Samme fane, ingen genindlæsning: modulets cache lever videre.
+  await page.getByPlaceholder("din@email.dk").fill(USER_B.email);
+  await page.locator("#auth-password").fill("playwright-password");
+  await page.getByRole("button", { name: "Log ind" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  // Konto B har (endnu) intet hold: netop dér må linjen ikke låne forrige kontos beløb.
+  await expect(page.locator('[data-dashboard-card="nextActions"]')).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId("locked-sales-line")).toHaveCount(0);
+});
+
+// Kontrol af 9864365f, punkt 2 (svar A): saldoen venter ikke på resten af dashboardet.
+// Mens siden venter (#2230/#8022), står sidehovedet og saldolinjen på telefon over
+// ventepladsholderen. Linjen holder sin 44 px pladsholder, til saldo, bud og låste salg er
+// kendt, og viser så alt på én gang; den står samme sted, når kortene kommer.
+test("#9447 the phone balance shows while the dashboard waits, all at once, and stays put", async ({ page }) => {
+  const phone = await ownerViewport(page);
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  // Sidens ventetid (1,5 s) styres af prøven, så den kun udløber, når prøven siger det.
+  await page.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
+      ms === 1500 ? 0 : real(fn, ms, ...args)) as typeof window.setTimeout;
+    new MutationObserver(() => {
+      const link = document.querySelector('[data-dashboard-card="balance"]');
+      if (!link || Reflect.get(window, "__balanceAlone")) return;
+      if (/til rådighed|CZ\$/.test(link.textContent ?? "") && !link.querySelector('[data-testid="locked-sales-line"]')) Reflect.set(window, "__balanceAlone", true);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  let releaseResult!: () => void;
+  const resultGate = new Promise<void>((resolve) => { releaseResult = resolve; });
+  await page.route("**/api/dashboard/my-latest-result", async (route) => { await resultGate; await route.fallback(); });
+  let releaseLocked!: () => void;
+  const lockedGate = new Promise<void>((resolve) => { releaseLocked = resolve; });
+  await page.route("**/api/me/locked-sales", async (route) => {
+    await lockedGate;
+    await json(route, { sales: [{ id: "sale-a", dealType: "transfer", riders: [], race: null, endsAt: null, daysLeft: null, amount: 75000 }] });
+  });
+
+  await login(page);
+  const root = page.locator("[data-dashboard-card-root]");
+  const link = page.locator('[data-dashboard-card="balance"]');
+  try {
+    if (!phone) {
+      // Fra md står saldoen kun i menuen, og ventetiden ser ud som før.
+      await expect(page.locator("[data-dashboard-loading-shell]")).toBeHidden();
+      return;
+    }
+    await expect(page.getByRole("heading", { name: TEST_TEAM.name, exact: true })).toBeVisible();
+    await expect(link).toBeVisible();
+    await expect(root).toHaveCount(0);
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(link).not.toContainText("CZ$");
+    const shellTop = (await link.boundingBox())!.y;
+    releaseLocked();
+    await expect(link.getByTestId("locked-sales-line")).toHaveText("+75.000 CZ$ låst");
+    await expect(link).toContainText("CZ$ til rådighed");
+    await expect(root).toHaveCount(0);
+    releaseResult();
+    await expect(root).toBeVisible();
+    expect((await link.boundingBox())!.y).toBe(shellTop);
+    expect(await page.evaluate(() => Reflect.get(window, "__balanceAlone"))).toBeFalsy();
+  } finally { releaseResult(); releaseLocked(); }
 });

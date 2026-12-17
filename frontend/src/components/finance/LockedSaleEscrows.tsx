@@ -20,8 +20,8 @@ import { authHeaders, supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
-  NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, nextLockedSales,
-  type LockedSales, type LockedSalesSnapshot,
+  canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, nextLockedSales,
+  lockedSalesKnown, shouldResetLockedSales, visibleLockedSales, type LockedSales, type LockedSalesSnapshot,
 } from "./lockedSalesModel.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -35,7 +35,27 @@ const SHARE_WINDOW_MS = 5000;
 export const LOCKED_SALES_REFRESH_EVENT = "cz:locked-sales-refresh";
 let shared: { key: string; at: number; promise: Promise<LockedSales | null> } | null = null;
 let latest: LockedSalesSnapshot | null = null;
-const listeners = new Set<(data: LockedSales) => void>();
+const listeners = new Set<(snapshot: LockedSalesSnapshot | null) => void>();
+// Kontrol af 9864365f, P1: cachen er bundet til kontoen. Den, der er logget ind nu,
+// foelges her; ved logud eller kontoskift toemmes cachen, og et svar undervejs til den
+// forrige konto kasseres (generation), saa en ny konto aldrig ser forrige kontos beloeb.
+let viewerId: string | null = null;
+let authWatched = false;
+
+function setViewer(nextViewerId: string | null): void {
+  viewerId = nextViewerId;
+  if (!shouldResetLockedSales(latest, nextViewerId)) return;
+  latest = null;
+  shared = null;
+  generation += 1;
+  for (const listener of listeners) listener(null);
+}
+
+function watchAuth(): void {
+  if (authWatched) return;
+  authWatched = true;
+  supabase.auth.onAuthStateChange((_event, session) => { setViewer(session?.user?.id ?? null); });
+}
 
 /** null = intet gyldigt svar (fejl, 429, netvaerk); saa beholdes det sidst kendte. */
 async function fetchLockedSales(headers: Record<string, string>): Promise<LockedSales | null> {
@@ -67,8 +87,9 @@ async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?:
   if (gen !== generation) return;
   const { data: current } = await supabase.auth.getSession();
   if (gen !== generation || current.session?.user?.id !== userId) return;
+  viewerId = userId;
   latest = nextLockedSales(latest, userId, fetched);
-  for (const listener of listeners) listener(latest.data);
+  for (const listener of listeners) listener(latest);
 }
 
 // En ny besked henter altid paa ny, men samlet for hele skaermen: en byge af beskeder
@@ -81,14 +102,17 @@ const refreshFreshShared = coalesceLatest((refreshKey: unknown) => loadLockedSal
  *   laast salg eller en refusion aendrer ikke saelgerens saldo, saa listen hentes ogsaa
  *   ved hvert sideskift, naar fanen faar fokus, og naar en ny besked ankommer.
  */
-export function useLockedSales(refreshKey: unknown): LockedSales {
+export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; known: boolean } {
   // #9447: en linje, der monteres efter sidemenuens, starter med det kendte svar i stedet
-  // for "intet laast" og vokser derfor ikke bagefter (siden hopper ikke).
-  const [state, setState] = useState<LockedSales>(() => latest?.data ?? NO_LOCKED_SALES);
+  // for "intet laast" og vokser derfor ikke bagefter (siden hopper ikke). Kontrol af
+  // 9864365f, P1: kun naar holdet er kendt og svaret er hentet for den konto, der er
+  // logget ind nu (visibleLockedSales).
+  const [snapshot, setSnapshot] = useState<LockedSalesSnapshot | null>(() => latest);
   const { pathname } = useLocation();
   useEffect(() => {
-    listeners.add(setState);
-    return () => { listeners.delete(setState); };
+    watchAuth();
+    listeners.add(setSnapshot);
+    return () => { listeners.delete(setSnapshot); };
   }, []);
   useEffect(() => {
     if (refreshKey == null) return undefined;
@@ -103,13 +127,25 @@ export function useLockedSales(refreshKey: unknown): LockedSales {
       window.removeEventListener(LOCKED_SALES_REFRESH_EVENT, refreshFresh);
     };
   }, [refreshKey, pathname]);
-  return state;
+  return {
+    data: visibleLockedSales(snapshot, viewerId, refreshKey),
+    known: lockedSalesKnown(snapshot, viewerId, refreshKey),
+  };
+}
+
+export function useLockedSales(refreshKey: unknown): LockedSales {
+  return useLockedSalesStatus(refreshKey).data;
 }
 
 /** "+X CZ$ laast" under en saldo. Intet laast = intet renderes. */
 export function LockedSalesLine({ refreshKey, className = "" }: { refreshKey: unknown; className?: string }) {
-  const { t } = useTranslation("finance");
   const { total } = useLockedSales(refreshKey);
+  return <LockedSalesAmount total={total} className={className} />;
+}
+
+/** Selve linjen; dashboardet bruger den med useLockedSalesStatus, saa saldoen vises paa een gang. */
+export function LockedSalesAmount({ total, className = "" }: { total: number; className?: string }) {
+  const { t } = useTranslation("finance");
   if (total <= 0) return null;
   return (
     <p className={`font-mono tabular-nums ${className}`} data-testid="locked-sales-line">

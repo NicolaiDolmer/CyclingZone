@@ -97,6 +97,29 @@ export function nextLockedSales(prev: LockedSalesSnapshot | null, userId: string
 }
 
 /**
+ * Det, en linje maa vise (kontrol af 9864365f, P1): intet, foer holdet er kendt
+ * (refreshKey = saldoen), og kun et svar hentet for den konto, der er logget ind nu.
+ * Saa ser en ny konto i samme fane aldrig forrige kontos beloeb.
+ */
+export function visibleLockedSales(snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown): LockedSales {
+  if (refreshKey == null || !snapshot || !viewerId || snapshot.userId !== viewerId) return NO_LOCKED_SALES;
+  return snapshot.data;
+}
+
+/**
+ * Er svaret kendt for den konto og det hold, der vises nu? Dashboardets saldolinje
+ * venter paa det og viser saa alt paa een gang (kontrol af 9864365f, punkt 2).
+ */
+export function lockedSalesKnown(snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown): boolean {
+  return refreshKey != null && snapshot !== null && viewerId !== null && snapshot.userId === viewerId;
+}
+
+/** Skal cachen toemmes? Ja ved logud og ved skift til en anden konto. */
+export function shouldResetLockedSales(snapshot: LockedSalesSnapshot | null, nextViewerId: string | null): boolean {
+  return snapshot !== null && snapshot.userId !== nextViewerId;
+}
+
+/**
  * Noeglen til "slutter om N dage" / "slutter i dag"; null = ingen tid at vise.
  * Dommerens punkt 8 (#6181): et negativt tal betyder, at sidste etape laa foer i dag
  * (loebet er koert, men ikke gjort faerdigt). Saa vises kun loebets navn, aldrig
