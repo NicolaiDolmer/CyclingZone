@@ -11,6 +11,8 @@ Fem fejl, der hver for sig så tilfældige ud:
 4. Porten trak selv ruterne om med en anden model og dømte dermed andre ruter end dem, der skrives. Admin-knappen brugte et andet frø end værktøjet.
 5. Prøvekørslen på de rigtige løb viste bagefter to mål én etape forbi (Division 1 flad, Division 3 kuperet). Terræn-kvoten sigtede efter 22 % flad og 35 % kuperet, præcis på kanten af kravet, og hverken kvoten, gen-trækket eller porten kendte det strenge krav pr. division. Alt var derfor grønt, selv om målet var brudt.
 
+6. Kontrollen af planen 17/12 fandt ét endagsløb i Division 4 med sidste top 21 km før mål; reglen er højst 12. Undtagelsen for bjerg blev læst af stigningerne, så en klassiker med én stigning i kategori 1 blev regnet som bjerg. Ruten og porten delte samme opslag og var derfor enige i fejlen. Nu afgør etapens type undtagelsen, og testen har reglen skrevet ud for sig selv.
+
 Oveni tabte højdeprofilen højdemeter på enkelte højbjergetaper uden plads mellem stigningerne.
 
 ## Fix

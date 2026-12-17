@@ -15,7 +15,7 @@ import { buildTierMaterializationPlan, materializeTierCalendars } from "./tierCa
 import { generateRaceStageProfiles, grandTourTypeFor } from "./raceStageProfileGenerator.js";
 import { S7_MAX_DRAW_ATTEMPTS } from "./raceRouteRealismDraw.js";
 import { gatePlan, writtenRouteEntries } from "./seasonCalendarGate.js";
-import { isGrandTourRace } from "./s5BenchmarkGate.js";
+import { evaluateS5BenchmarkGate, isGrandTourRace, loadS5Benchmark } from "./s5BenchmarkGate.js";
 import { scoreSeason } from "./raceRouteRealismMetrics.js";
 import { TIER_IDENTITY_DISTRIBUTION } from "./raceIdentityTypes.js";
 import { makeTierTerrainPlanner } from "./tierTerrainPlan.js";
@@ -220,6 +220,56 @@ test("#9431 Grand Tours fra S7: antallet af afslutninger pr. terræn er fast, pl
     // afslutninger på fladt, rullende og kuperet terræn er det ikke.
     assert.equal(fixedParts.size, 1, `${race.name}: ${[...fixedParts].join(" | ")}`);
     assert.ok(orders.size > 20, `${race.name}: rækkefølgen skal stadig variere`);
+  }
+});
+
+// Reglen (§7g): nedkørsel har sidste top højst 12 km før mål; kun bjerg- og højbjergetaper må have 25.
+// Skrevet ud her, så testen ikke måler koden med kodens egen funktion.
+const DESCENT_MAX_KM = (/** @type {string} */ profileType) => (["mountain", "high_mountain"].includes(profileType) ? 25 : 12);
+const lastTopKm = (/** @type {any} */ s) => s.distance_km - Math.max(...s.climbs.map((/** @type {any} */ c) => c.crest_km));
+
+test("#9431 nedkørsel fra S7: en klassiker med en hård stigning er ikke en bjergetape", () => {
+  // Endagsløbet fra S7-planen 17/12: klassiker, sidste top er kat. 1 og lå 21 km før mål.
+  const singles = FIXTURE.catalog.filter((/** @type {any} */ c) => c.race_type === "single");
+  let classicsOverHardClimb = 0;
+  for (const race of singles) {
+    for (let n = 1; n <= 60; n++) {
+      for (const s of generateRaceStageProfiles({ ...race, season_id: seasonUuidFor(n), season_number: 7 }, { profileModel: "s5" })) {
+        if (s.finale_type !== "descent") continue;
+        assert.ok(lastTopKm(s) <= DESCENT_MAX_KM(s.profile_type), `${race.name} id ${n}: ${s.profile_type}, sidste top ${lastTopKm(s)} km før mål`);
+        if (s.profile_type === "classic" && s.climbs.some((/** @type {any} */ c) => c.category === "1")) classicsOverHardClimb += 1;
+      }
+    }
+  }
+  assert.ok(classicsOverHardClimb > 0, "testen skal ramme den ramte slags etape");
+});
+
+test("#9431 porten afviser en klassiker med sidste top for langt fra mål, i hver division og fra S7", () => {
+  const stageWith = (/** @type {string} */ profileType, /** @type {number} */ toGo) => ({
+    stage_number: 1, profile_type: profileType, finale_type: "descent", distance_km: 255, sprints: [{ kind: "finish", km: 255 }],
+    climbs: [{ category: "1", length_km: 10, avg_gradient: 7, crest_km: 255 - toGo, summit_finish: false }],
+  });
+  const stageBreaches = (/** @type {string} */ profileType, /** @type {number} */ toGo, /** @type {number} */ seasonNumber) => evaluateS5BenchmarkGate({
+    races: [{ name: "Prøve", race_type: "single", stages: [stageWith(profileType, toGo)] }], seasonNumber, benchmark: loadS5Benchmark(),
+  }).blocking.filter((b) => b.startsWith("S5 (1)"));
+  for (const type of ["classic", "cobbles", "gravel"]) {
+    assert.match(stageBreaches(type, 21, 7).join(), /5-12 km før mål \(er 21 km\)/, type);
+    assert.deepEqual(stageBreaches(type, 12, 7), [], type);
+    assert.deepEqual(stageBreaches(type, 21, 6), [], `${type}: S6 er skrevet og dømmes som før`);
+  }
+  assert.deepEqual(stageBreaches("mountain", 21, 7), [], "en bjergetape må have en lang nedkørsel");
+});
+
+test("#9431 S7-kalenderen: ingen nedkørsel i nogen division bryder afstanden til sidste top", { timeout: 300000 }, async () => {
+  for (const n of [7, 8, 9, 10, 11, 12]) {
+    const { plan } = await runOfflineSeasonGates({ ...S7, seasonId: seasonUuidFor(n), baseSeed: FIXED_CALENDAR_SEED, buildPlan });
+    for (const t of plan.planTiers) {
+      for (const stages of t.profilesByPoolRaceId.values()) {
+        for (const s of stages) {
+          if (s.finale_type === "descent") assert.ok(lastTopKm(s) <= DESCENT_MAX_KM(s.profile_type), `id ${n} D${t.tier}: ${s.profile_type}, ${lastTopKm(s)} km`);
+        }
+      }
+    }
   }
 });
 

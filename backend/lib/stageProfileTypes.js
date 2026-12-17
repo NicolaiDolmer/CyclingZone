@@ -360,7 +360,17 @@ export function roadFinishWeightsFor(terrain, profileType, raceClass = null) {
 export const DESCENT_LAST_TOP_WINDOW_KM = Object.freeze([5, 12]);
 export const MOUNTAIN_DESCENT_LAST_TOP_WINDOW_KM = Object.freeze([5, 25]);
 
-/** [min, max] km fra sidste top til maal for en nedkoersel paa terraenet. */
-export function descentTopWindowFor(terrain) {
-  return terrain === "mountain" || terrain === "high_mountain" ? MOUNTAIN_DESCENT_LAST_TOP_WINDOW_KM : DESCENT_LAST_TOP_WINDOW_KM;
+const LONG_DESCENT_TYPES = Object.freeze(["mountain", "high_mountain"]);
+
+/**
+ * [min, max] km fra sidste top til maal for en nedkoersel paa terraenet.
+ *
+ * #9431: `terrain` er laest af stigningerne, saa een haard stigning goer en klassiker (eller
+ * brosten/grus) til "bjerg". Etapen er stadig en klassiker og taeller som kuperet. Fra S7 giver
+ * kalderen derfor ogsaa etapens type, og kun en bjerg- eller hoejbjergetape faar det lange vindue.
+ * Udeladt (S3-S6): terraenet alene, som foer.
+ * @param {string} terrain @param {string | null} [profileType]
+ */
+export function descentTopWindowFor(terrain, profileType = terrain) {
+  return LONG_DESCENT_TYPES.includes(terrain) && LONG_DESCENT_TYPES.includes(profileType ?? "") ? MOUNTAIN_DESCENT_LAST_TOP_WINDOW_KM : DESCENT_LAST_TOP_WINDOW_KM;
 }
