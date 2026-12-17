@@ -15,6 +15,22 @@
         "body": "Værdi, løn og gennemsnitsalder står nu i en linje nederst i trup-tabellen, regnet for de ryttere, du ser. Over tabellen ser du ledige pladser, kontrakter, der udløber, og ryttere på transferlisten. Ledige pladser åbner Auktioner. De to andre viser de ryttere. Din saldo står i menuen."
       },
       "refs": [9447]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My Team",
+      "area": "interface",
+      "en": {
+        "title": "Best role now has its own column on My Team",
+        "body": "You can see each rider's best role now next to the rating, and his natural role in its own column. Reputation is shown as a word. On a computer the flag sits next to the rider's name."
+      },
+      "da": {
+        "title": "Bedste rolle nu har sin egen kolonne på Mit hold",
+        "body": "Du ser hver rytters bedste rolle nu ved siden af ratingen og hans naturlige rolle i sin egen kolonne. Omdømme vises som et ord. På computer står flaget ved rytterens navn."
+      },
+      "refs": [9447]
     }
   ]
 }

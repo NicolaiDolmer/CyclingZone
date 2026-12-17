@@ -85,12 +85,14 @@ test("evne-tilstanden viser alle 15 evner + rating, uden de beskrivende kolonner
 });
 
 test("Overblik på computer har smallere luft, så Kontrakt og handling kan ses på 1440 px (#9447, ejer 17/12)", () => {
-  assert.match(src, /const OVERVIEW_EDGE_COLUMNS = new Set\(\["nation", "name", "action"\]\);/);
+  assert.match(src, /const OVERVIEW_EDGE_COLUMNS = new Set\(\["name", "action"\]\);/);
   assert.match(
     src,
-    /: overviewColumns\.map\(\(col\) => \(OVERVIEW_EDGE_COLUMNS\.has\(col\.key\) \? \{ \.\.\.col, compact: true \} : \{ \.\.\.col, tight: true \}\)\)/,
-    "kun luften ændres: ingen kolonne skjules og ingen tekst kortes",
+    /: overviewColumns\.filter\(\(col\) => col !== nationColumn\)\.map\(\(col\) => \(OVERVIEW_EDGE_COLUMNS\.has\(col\.key\) \? \{ \.\.\.col, compact: true \} : \{ \.\.\.col, tight: true \}\)\)/,
+    "smallere luft, og nationen er flaget ved navnet (ejer 17/12); ingen anden kolonne skjules",
   );
+  assert.match(src, /\{flagAtName && <NationCell code=\{r\.nationality_code\} flagOnly/);
+  assert.match(src, /const flagAtName = tableMode === "overview" && !isMobile;/);
 });
 
 test("evne-matricen bruger den strammeste gutter (ejer 25/7: 'for langt fra hinanden')", () => {
@@ -108,12 +110,21 @@ test("Rating er kun tallet, og de to roller står i hver sin kolonne (#9447, eje
   assert.match(src, /header: tTypes\("bestRole\.label"\)/);
 });
 
-test("de naturlige roller står på én linje på computer (#9447, ejer 17/12)", () => {
+test("Omdømme viser kun ordet og sorterer efter tallet (#9447, ejer 17/12)", () => {
+  const fn = src.match(/function ReputationValue\([\s\S]*?\n\}/)[0];
+  assert.match(fn, /if \(bandKey\) return <span className="text-cz-2 whitespace-nowrap">\{t\(`squad\.\$\{bandKey\}`\)\}<\/span>;/);
+  assert.doesNotMatch(fn, /uppercase/);
+  assert.match(src, /sortKey: reputationOn \? "reputation" : "popularity"/);
+});
+
+test("de naturlige roller står på én linje, når der er plads, ellers under hinanden (#9447, ejer 17/12)", () => {
   assert.match(
     src,
     /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="line" className="sm:whitespace-nowrap" \/>/,
     "almindelig tekst, begge roller på samme linje",
   );
+  assert.match(src, /group-data-\[roles=stacked\]\/squad:inline">\s*<RiderTypeBadge [^>]*appearance="text" \/>/);
+  assert.match(src, /<div ref=\{rolesRef\} className="group\/squad">/);
 });
 
 // Ejer 25/7: "navnet er helligt" — typen hører hjemme i sin egen kolonne, som den

@@ -208,7 +208,7 @@ for (const tanstack of [false, true]) {
 for (const tanstack of [false, true]) {
   test(`#9447 computer 1440 px, tabelkontakten ${tanstack ? "tændt" : "slukket"}: kontrakt og handling ses uden vandret rul`, async ({ page }) => {
     test.skip((page.viewportSize()?.width ?? 1280) <= 640, "telefonens tabel ruller ikke");
-    const riders = BIG.map((r, i) => ({ ...r, primary_type: i % 2 ? "gc" : "cobbles", secondary_type: i % 2 ? "cobbles" : "gc" }));
+    const riders = BIG.map((r, i) => ({ ...r, nationality_code: "DK", popularity: 24, primary_type: i % 2 ? "gc" : "cobbles", secondary_type: i % 2 ? "cobbles" : "gc" }));
     const estimates = Object.fromEntries(riders.map((r) => [r.id, {
       level: 3,
       potentialView: { hidden: false, value: 72, certainty: "sure", previousValue: null, previousCertainty: null, changedAt: null },
@@ -216,6 +216,7 @@ for (const tanstack of [false, true]) {
     }]));
     await page.setViewportSize({ width: 1440, height: 900 });
     await openTeam(page, { tanstack, riders, extraFlags: { sentence_case_8725: true } });
+    await page.route("**/api/display-flags", (route) => (preflight(route) ? undefined : json(route, { rider_best_role_display: true, youth_squad_pages: true, rider_reputation_enabled: true })));
     await page.route("**/api/scouting/estimates**", (route) => (preflight(route) ? undefined : json(route, { teamId: TEST_TEAM.id, maxLevel: 3, estimates })));
     for (const [lang, contract, action] of [["da", "Kontrakt", "Sælg / Auktion"], ["en", "Contract", "Sell / Auction"]] as const) {
       await page.addInitScript((lng) => window.localStorage.setItem("cz_lang", lng), lang);
@@ -230,6 +231,25 @@ for (const tanstack of [false, true]) {
         expect(box!.x + box!.width, `${lang}: inde i rammen`).toBeLessThanOrEqual(sums.frame.right);
       }
       expectSumsInPlace(sums, lang, true);
+      // Ejer 17/12: flaget står ved navnet med landets navn, og omdømme er kun ordet.
+      const row = bodyRows(page).first();
+      await expect(row.getByRole("img", { name: lang === "da" ? "Danmark" : "Denmark" })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "Nation" })).toHaveCount(0);
+      await expect(row.getByRole("cell", { name: lang === "da" ? "Kendt" : "Known", exact: true })).toBeVisible();
     }
+
+    // De to naturlige roller står under hinanden, når pladsen er knap, ellers på én linje.
+    const stacked = page.locator('[data-roles="stacked"]');
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect(stacked).toHaveCount(1);
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await expect(stacked).toHaveCount(0);
+    const wide = await measureSums(page);
+    expect(wide.table.right, "bred skærm: én linje uden vandret rul").toBeLessThanOrEqual(wide.frame.right + 0.5);
+
+    // Sortering efter nation findes i Evner, og den bliver stående tilbage i Overblik.
+    await page.getByRole("button", { name: "Abilities" }).click();
+    await page.getByRole("columnheader", { name: /^Nation/ }).getByRole("button").click();
+    await expect(page).toHaveURL(/sort=nationality_code/);
   });
 }
