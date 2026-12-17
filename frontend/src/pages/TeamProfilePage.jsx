@@ -46,6 +46,7 @@ import {
 import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
+import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { TEAM_PROFILE_TABS as TABS, resolveTeamProfileTab } from "../lib/teamProfileTabs.js";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
@@ -71,6 +72,20 @@ import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 // frontend-Supabase-join på users — se loadAll's manager-status-fetch nedenfor.
 const API = import.meta.env.VITE_API_URL;
 
+// #9329 (TASTE P25 punkt 5): kolonnearkets kolonner i arkets rækkefølge og
+// grupper. Navnet er låst. Nøglerne er også det, kontovalget gemmer under
+// `table_hidden_columns_team_profile`.
+const SHEET_COLUMNS = [
+  { key: "nation", group: "rider" },
+  { key: "name", group: "rider", locked: true },
+  { key: "badges", group: "rider" },
+  { key: "age", group: "rider" },
+  { key: "type", group: "rider" },
+  { key: "value", group: "rider" },
+  ...STATS.map(({ key }) => ({ key, group: "abilities" })),
+];
+const SHEET_KEYS = SHEET_COLUMNS.map((c) => c.key);
+
 export default function TeamProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -90,11 +105,12 @@ export default function TeamProfilePage() {
   const tableEngine = useTanstackTableEngine();
   const isMobile = useIsMobileViewport();
   const standard = tableEngine.on && !isMobile;
-  // Kolonnearkets valg (skjulte kolonnenøgler). Går gennem TanStacks
-  // kolonnesynlighed (`hiddenColumns`). Valget lever kun, til siden genindlæses:
-  // kontovalget (lib/accountColumnChoice.ts) kender i dag kun rytterdatabasens
-  // nøgle, og en ny nøgle kræver backendens UI_PREF_SCHEMA (uden for denne PR).
-  const [hiddenColumns, setHiddenColumns] = useState(() => new Set());
+  // Kolonnearkets valg (skjulte kolonnenøgler) gemmes på kontoen under
+  // `table_hidden_columns_team_profile` og går gennem TanStacks kolonnesynlighed.
+  // Backendens allowliste får nøglen i den fælles PR (#9466); indtil da afviser
+  // serveren den, og valget lever i den lokale kopi på enheden. Slukket eller
+  // på telefon hentes intet. Holdprofilen har intet gammelt valg på enheden.
+  const accountColumns = useAccountColumnChoice("table_hidden_columns_team_profile", SHEET_KEYS, null, standard);
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
   const [team, setTeam] = useState(null);
@@ -363,7 +379,10 @@ export default function TeamProfilePage() {
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
       // Standarden: én linje pr. celle, så rollen står på én linje.
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked={!standard} />,
+      // #9447 Fælles 4 (ejer 17/12): naturlig rolle er almindelig tekst på standarden.
+      render: (r) => (standard
+        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />
+        : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />),
     },
     {
       key: "value",
@@ -404,21 +423,24 @@ export default function TeamProfilePage() {
 
   // #9329 (TASTE P25 punkt 5): «Kolonner N/M» i titellinjen åbner kolonnearket
   // med alle tabellens kolonner i grupper. Navnet er låst.
-  const sheetColumns = [
-    { key: "nation", label: t("profile.thNation"), group: "rider" },
-    { key: "name", label: t("profile.thRider"), group: "rider", locked: true },
-    { key: "badges", label: t("profile.thBadges"), group: "rider" },
-    { key: "age", label: t("profile.thAge"), group: "rider" },
-    { key: "type", label: typeColumnLabel, group: "rider" },
-    { key: "value", label: t("profile.thValue"), group: "rider" },
-    ...STATS.map(({ key }) => ({ key, label: tRider(`racePreview.derived.${key}`), group: "abilities" })),
-  ];
+  const sheetLabels = {
+    nation: t("profile.thNation"),
+    name: t("profile.thRider"),
+    badges: t("profile.thBadges"),
+    age: t("profile.thAge"),
+    type: typeColumnLabel,
+    value: t("profile.thValue"),
+  };
+  const sheetColumns = SHEET_COLUMNS.map((c) => ({
+    ...c,
+    label: sheetLabels[c.key] ?? tRider(`racePreview.derived.${c.key}`),
+  }));
   const columnGroupLabels = { rider: t("profile.thRider"), abilities: t("squad.mode.abilities") };
   const columnSheet = standard
     ? buildColumnSheet({
         columns: sheetColumns,
-        hidden: hiddenColumns,
-        setHidden: setHiddenColumns,
+        hidden: accountColumns.hidden,
+        setHidden: accountColumns.setHidden,
         groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
       })
     : null;
@@ -577,7 +599,7 @@ export default function TeamProfilePage() {
                    profilen tegnes straks, som på Mit hold. */
                 <EngineDataTable
                   engine={tableEngine}
-                  hiddenColumns={standard ? hiddenColumns : null}
+                  hiddenColumns={standard ? accountColumns.hidden : null}
                   titleBar={standard ? {
                     page: "team_profile",
                     columns: columnSheet,

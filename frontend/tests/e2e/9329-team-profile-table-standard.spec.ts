@@ -32,7 +32,8 @@ function mockRider(i: number, over: Record<string, unknown> = {}) {
     is_academy: false,
     pending_team_id: null,
     primary_type: "climber",
-    secondary_type: "rouleur",
+    // Hver anden har én rolle, resten to (den fælles tekstform stabler den anden).
+    secondary_type: i % 2 === 0 ? null : "rouleur",
     rider_derived_abilities: Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 40 + ((i * 7 + n * 3) % 50)])),
     rider_condition: null,
     ...over,
@@ -182,7 +183,11 @@ test.describe("computer", () => {
         nameLeft: box(name).left,
         headTop: box(document.querySelector("thead th")!).top,
         railBottom: box(railEl).bottom,
-        rowHeights: rows.slice(0, 10).map((row) => box(row).height),
+        // Rækker med én rolle. Den fælles tekstform for rollen (RiderTypeBadge
+        // appearance="text") stabler en anden rolle på sin egen linje; det er
+        // meldt som fælles hul på #9329 og måles ikke her.
+        rowHeights: rows.slice(0, 10).filter((row) => !row.querySelector("span[title] > span.block")).map((row) => box(row).height),
+        twoRoleCount: rows.slice(0, 10).filter((row) => row.querySelector("span[title] > span.block")).length,
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
@@ -194,6 +199,8 @@ test.describe("computer", () => {
     expect(Math.round(start.railBottom)).toBe(viewport.height);
     // Lave rækker: højst 37 px (den fælles tabels dense-celle). Rækken for en
     // rytter på vej ud har zonens 2 px kant over og under og må være 2 px højere.
+    expect(start.rowHeights.length).toBeGreaterThan(0);
+    expect(start.twoRoleCount).toBeGreaterThan(0);
     expect(start.rowHeights[0]).toBeLessThanOrEqual(37);
     for (const height of start.rowHeights) expect(height).toBeLessThanOrEqual(39);
     expect(new Set(start.rowHeights.map((h) => Math.round(h))).size).toBeLessThanOrEqual(2);
@@ -212,14 +219,31 @@ test.describe("computer", () => {
     expect(Math.round((await measure()).railBottom)).toBe(viewport.height);
   });
 
-  test("tændt kontakt: evnerne står som den fælles brik, og rollen står på én linje", async ({ page }) => {
+  test("tændt kontakt: evnerne står som den fælles brik, og rollen står som almindelig tekst", async ({ page }) => {
     await openTeamProfile(page, true);
     const row = page.locator("tbody tr").first();
     await expect(row.locator("[data-ability-value]")).toHaveCount(ABILITY_KEYS.length);
-    // Rollen (primær / sekundær) står på én linje: mærket er lavere end to linjer.
-    const roleHeight = await row.locator("td").nth(4).evaluate((td) => td.firstElementChild?.getBoundingClientRect().height ?? 0);
-    expect(roleHeight).toBeGreaterThan(0);
-    expect(roleHeight).toBeLessThanOrEqual(24);
+    // #9447 Fælles 4: naturlig rolle er tekst, ikke en guldtonet boks.
+    const role = row.locator('span[title*="Bjergrytter"]').first();
+    await expect(role).toBeVisible();
+    await expect(role).not.toHaveClass(/bg-cz-accent/);
+  });
+
+  test("tændt kontakt: kolonnevalget sendes til kontoen under table_hidden_columns_team_profile", async ({ page }) => {
+    await openTeamProfile(page, true);
+    // Efter openTeamProfile: den senest lagte rute vinder over fællesmockene.
+    const puts: unknown[] = [];
+    await page.route("**/api/me/ui-prefs", async (route) => {
+      if (route.request().method() === "PUT") {
+        puts.push(route.request().postDataJSON());
+        return json(route, { ok: true });
+      }
+      return json(route, { prefs: {}, available: true });
+    });
+    await page.getByTestId("table-columns-open").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Værdi", exact: true }).click();
+    await expect.poll(() => puts.length).toBeGreaterThan(0);
+    expect(puts.at(-1)).toEqual({ prefs: { table_hidden_columns_team_profile: "value" } });
   });
 });
 

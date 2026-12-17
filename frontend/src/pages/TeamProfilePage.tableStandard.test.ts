@@ -32,7 +32,7 @@ test("rækkerne tegnes først, når motoren er valgt, så tabellen aldrig skifte
 test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   const call = code.match(/<EngineDataTable[\s\S]*?\n {16}\/>/);
   assert.ok(call, "kaldet til EngineDataTable skal findes");
-  assert.match(call[0], /hiddenColumns=\{standard \? hiddenColumns : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
+  assert.match(call[0], /hiddenColumns=\{standard \? accountColumns\.hidden : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
   assert.match(call[0], /sort=\{tableSort\.key\}/);
   assert.match(call[0], /sortDir=\{tableSort\.dir\}/);
   assert.match(call[0], /onSort=\{handleSort\}/);
@@ -45,21 +45,22 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /const standard = tableEngine\.on && !isMobile;/);
   assert.match(code, /key: "name",[\s\S]{0,120}?sticky: true/, "navnet står fast i venstre kant");
   assert.match(code, /mobileDefaults=\{\["value", "climbing", "sprint"\]\}/, "telefonens tre datakolonner (D-047) er uændrede");
-  assert.match(code, /stacked=\{!standard\}/, "rollen står på én linje på standarden");
+  assert.match(code, /render: \(r\) => \(standard\s+\? <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" \/>\s+: <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} stacked \/>\)/, "rollen er almindelig tekst på standarden (#9447 Fælles 4), som før uden for den");
   assert.match(code, /toolbar=\{!standard && hasTransfers && \(/, "uden for standarden står trupvalget som før over tabellen");
   assert.match(code, /choices: hasTransfers \? \[\{\s+key: "squad_view",/, "på standarden står trupvalget i titellinjen");
 });
 
 test("kolonnearket kender hver kolonne i tabellen; kun navnet er låst", () => {
-  const tableBlock = code.slice(code.indexOf("const squadColumns = ["), code.indexOf("const sheetColumns = ["));
-  const sheetBlock = code.slice(code.indexOf("const sheetColumns = ["), code.indexOf("const columnGroupLabels"));
+  const tableBlock = code.slice(code.indexOf("const squadColumns = ["), code.indexOf("const sheetLabels = {"));
+  const sheetBlock = code.slice(code.indexOf("const SHEET_COLUMNS = ["), code.indexOf("const SHEET_KEYS"));
   const keysIn = (block: string) => [...block.matchAll(/\bkey: "([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.ok(tableBlock.length > 0 && sheetBlock.length > 0);
   assert.deepEqual(keysIn(sheetBlock), keysIn(tableBlock), "arket og tabellen skal have de samme faste kolonner");
   assert.deepEqual(keysIn(sheetBlock), ["age", "badges", "name", "nation", "type", "value"]);
   // Evnerne kommer i begge lister fra den delte STATS.
   assert.match(tableBlock, /\.\.\.STATS\.map\(/);
-  assert.match(sheetBlock, /\.\.\.STATS\.map\(\(\{ key \}\) => \(\{ key, label: tRider\(`racePreview\.derived\.\$\{key\}`\), group: "abilities" \}\)\)/);
+  assert.match(sheetBlock, /\.\.\.STATS\.map\(\(\{ key \}\) => \(\{ key, group: "abilities" \}\)\)/);
+  assert.match(code, /label: sheetLabels\[c\.key\] \?\? tRider\(`racePreview\.derived\.\$\{c\.key\}`\)/, "evnernes navne kommer fra rytterens ordbog");
   const locked = [...sheetBlock.matchAll(/\{ key: "([a-z_]+)"[^}]*locked: true \}/g)].map((m) => m[1]);
   assert.deepEqual(locked, ["name"]);
 });
@@ -77,4 +78,13 @@ test("kolonnearkets gruppenavne genbruger tekster, der findes på alle fem sprog
     assert.equal(typeof dict.profile?.thRider, "string", `${lang}: profile.thRider mangler`);
     assert.equal(typeof dict.squad?.mode?.abilities, "string", `${lang}: squad.mode.abilities mangler`);
   }
+});
+
+test("kolonnevalget gemmes på kontoen under table_hidden_columns_team_profile (fælles regel på #9329)", () => {
+  assert.match(code, /useAccountColumnChoice\("table_hidden_columns_team_profile", SHEET_KEYS, null, standard\)/, "kun på standarden hentes valget");
+  assert.match(code, /hidden: accountColumns\.hidden,\s*setHidden: accountColumns\.setHidden,/);
+  const prefs = readFileSync(join(here, "..", "lib", "userUiPrefs.ts"), "utf8");
+  assert.match(prefs, /table_hidden_columns_team_profile: "string",/, "nøglen skal være kendt i frontendens liste");
+  const choice = readFileSync(join(here, "..", "lib", "accountColumnChoice.ts"), "utf8");
+  assert.match(choice, /"table_hidden_columns_team_profile"/);
 });
