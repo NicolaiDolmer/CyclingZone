@@ -63,7 +63,7 @@ test("#9447 race selection: the phone card shows the full role names as plain te
   assert.ok(card.length > 0, "the phone card list is missing");
   assert.doesNotMatch(card, /<RiderTypeBadge\b/, "no badge in the phone card");
   assert.match(card, /<RiderTypeCardText primaryType=\{rider\.primaryType\} secondaryType=\{rider\.secondaryType\} \/>/);
-  const helper = read("../race/RiderTypeCardText.jsx");
+  const helper = read("../race/RiderTypeCardText.tsx");
   assert.doesNotMatch(helper, /short\./, "the short names are abbreviations (ejer: ingen forkortelser i spillet)");
   assert.match(helper, /t\(`types\.\$\{primaryType\}`\)/);
   assert.doesNotMatch(helper, /bg-cz-accent|text-cz-accent|rounded/, "no box, no gold");

@@ -24,7 +24,7 @@ import {
 } from "../../lib/raceSelectionDraft.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../../lib/reloadGate.js";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
-import RiderTypeCardText from "./RiderTypeCardText.jsx"; // #9447
+import RiderTypeCardText from "./RiderTypeCardText.tsx"; // #9447
 import TimeLimitRiskMark from "./TimeLimitRiskMark.tsx"; // #7715
 import { selectionTimeLimitRisk } from "../../lib/timeLimitRisk7715.ts"; // #7715
 import FitBar from "../racehub/FitBar.jsx";

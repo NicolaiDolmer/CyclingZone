@@ -42,7 +42,7 @@ const loader = registerHooks({ resolve(specifier, context, nextResolve) {
   return nextLoad(url, context);
 } });
 const { default: RiderTypeBadge } = await import("./RiderTypeBadge.jsx");
-const { default: RiderTypeCardText } = await import("../race/RiderTypeCardText.jsx");
+const { default: RiderTypeCardText } = await import("../race/RiderTypeCardText.tsx");
 const { NaturalType } = await import("../training/DevelopmentTabXp.tsx");
 loader.deregister();
 
