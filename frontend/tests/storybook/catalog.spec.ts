@@ -188,6 +188,59 @@ for (const { id } of stories) {
   }
 }
 
+/** To tegninger, så ResizeObserver har nået at svare, og svaret er tegnet. */
+const settled = (page: Page) => page.evaluate(async () => {
+  for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+});
+
+const setAmounts = (page: Page, amounts: readonly string[]) => page.evaluate((texts) => {
+  const sums = [...document.querySelectorAll("tfoot td [data-sum-text]")].filter((el) => el.textContent!.includes("CZ$"));
+  sums.forEach((el, i) => { if (texts[i]) (el.firstElementChild ?? el).textContent = texts[i]; });
+}, amounts);
+
+/** Tabellen med og uden sumlinjen, og om linjens tekster er hele og har luft. */
+const measureSums = (page: Page) => page.evaluate(() => {
+  const foot = document.querySelector<HTMLElement>("tfoot[data-table-summary]")!;
+  const table = foot.closest("table")!;
+  const frame = table.parentElement!;
+  const size = () => ({
+    table: table.getBoundingClientRect().width,
+    name: [...table.tHead!.rows[0].cells].find((cell) => cell.textContent === "Rider")!.getBoundingClientRect().width,
+    rows: table.tBodies[0].getBoundingClientRect().height,
+  });
+  const edge = frame.getBoundingClientRect();
+  const texts = [...foot.querySelectorAll<HTMLElement>("[data-sum-text]")];
+  const boxes = texts.map((el) => el.getBoundingClientRect());
+  const tight = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.top < b.bottom && b.top < a.bottom && b.left < a.right + 7.9 && a.left < b.right + 7.9)).length;
+  // Er alle synlige tegn øverst på deres egen plads, og er ingen uden for rammen?
+  const covered = (el: HTMLElement) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return [...range.getClientRects()].some((line) => {
+      for (let x = line.left + 1; x < line.right - 1; x += 3) {
+        const hit = document.elementFromPoint(x, (line.top + line.bottom) / 2);
+        if (!hit || !(el.contains(hit) || hit.contains(el))) return true;
+      }
+      return line.left < edge.left - 1;
+    });
+  };
+  const canScroll = table.getBoundingClientRect().width > frame.clientWidth + 1;
+  const label = foot.querySelector<HTMLElement>("th [data-sum-text]")!;
+  const result = {
+    fit: foot.querySelector("tr")!.dataset.fit ?? "",
+    height: Math.round(foot.getBoundingClientRect().height),
+    frame: frame.clientWidth,
+    tight,
+    outside: canScroll ? [] : texts.filter(covered).map((el) => el.textContent),
+    label: { text: label.textContent, cut: covered(label) },
+    with: size(),
+  };
+  foot.style.display = "none";
+  const without = size();
+  foot.style.display = "";
+  return { ...result, without };
+});
+
 // #9447 · Sumlinjen (docs/design/TABLE_STANDARD.md §6): målt i browseren, i begge tabeller.
 for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
   test(`${id} / sumlinjen står fast, følger filteret og flugter med kolonnerne`, async ({ page }, testInfo) => {
@@ -234,7 +287,8 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
       // Telefonen viser kun tal for de valgte kolonner. Løn er ikke valgt fra start.
       await expect(foot).not.toContainText("181,560 CZ$");
       const bar = await label.boundingBox();
-      expect(Math.round(bar!.height)).toBe(40);
+      // CZ$ står under tallet: navnekolonnen beholder sin bredde.
+      expect(Math.round(bar!.height)).toBe(52);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByRole("button", { name: "Salary" }).click();
       await expect(foot).toContainText("181,560 CZ$");
@@ -246,7 +300,7 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
       await expect(page.locator("tfoot tr").nth(1)).toHaveAccessibleName("Total · 24 riders");
       const labelLines = await page.getByRole("rowheader", { name: "Total · 24 riders" }).evaluate((cell) => {
         const range = document.createRange();
-        range.selectNodeContents(cell.querySelector("span")!.firstChild!);
+        range.selectNodeContents(cell);
         return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
       });
       expect(labelLines).toBe(1);
@@ -263,116 +317,237 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
   });
 
-  // Sumlinjen må aldrig gøre tabellen bredere end rammen (eller end rækkerne selv), og to
-  // summer må aldrig stå tæt på samme linje. Kolonnesættene er dem, der tidligere klippede
-  // sidste kolonne: flag + alder + tre kolonner, fire kolonner i 13 px, og Mit holds mange.
+  const goto = async (page: Page, args = "") => {
+    await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:light;locale:en&args=${args}`);
+    await expect(page.locator("#storybook-root tbody tr").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await settled(page);
+  };
+
+  // På en tabel, der ikke kan rulle vandret, må linjen aldrig ændre bredden. På telefon må
+  // den heller ikke ændre navnekolonnen eller rækkernes højde. To summer må aldrig støde sammen.
   for (const [width, layouts] of [
     [320, ["standard", "lead", "four"]], [360, ["standard", "lead", "four"]], [390, ["standard", "lead", "four"]],
-    [1440, ["standard", "wide"]], [1536, ["standard", "wide"]],
+    [700, ["standard"]], [1024, ["standard", "wide"]], [1440, ["standard", "wide"]], [1536, ["standard", "wide"]],
   ] as const) {
     for (const layout of layouts) {
-      test(`${id} / sumlinjen holder sig i rammen (${width} px, ${layout})`, async ({ page }, testInfo) => {
-        test.skip(testInfo.project.name.startsWith("mobile-") !== width < 641, "bredden hører til den anden slags skærm");
-        await page.setViewportSize({ width, height: width < 641 ? 760 : 900 });
-        await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:light;locale:en&args=layout:${layout}`);
+      test(`${id} / sumlinjen ændrer ikke tabellen (${width} px, ${layout})`, async ({ page }, testInfo) => {
+        const phone = width < 641;
+        test.skip(testInfo.project.name.startsWith("mobile-") !== phone, "bredden hører til den anden slags skærm");
+        await page.setViewportSize({ width, height: phone ? 760 : 900 });
+        await goto(page, `layout:${layout}`);
         const row = page.locator("tfoot[data-table-summary] tr");
-        await expect(row).toBeVisible();
-        await page.evaluate(() => document.fonts.ready);
-        const measure = () => row.evaluate((tr) => {
-          const foot = tr.parentElement!;
-          const table = foot.closest("table")!;
-          const boxes = [...foot.querySelectorAll("[data-sum-text]")].map((el) => el.getBoundingClientRect());
-          const tight = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.top < b.bottom && b.top < a.bottom && b.left < a.right + 7.9)).length;
-          const withSum = table.getBoundingClientRect().width;
-          const height = tr.getBoundingClientRect().height;
-          foot.style.display = "none";
-          const without = table.getBoundingClientRect().width;
-          foot.style.display = "";
-          const over = Math.max(0, Math.round(withSum - Math.max(without, table.parentElement!.clientWidth)));
-          return { over, tight, tall: height > 60 };
-        });
-        const fits = { over: 0, tight: 0, tall: false };
-        await expect.poll(measure).toEqual(fits);
-        // Er der plads, er linjen uændret: én linje på 40 px.
-        if (layout === "standard") expect((await row.boundingBox())!.height).toBe(40);
-
-        for (const amounts of [["10,800,000 CZ$", "108,000 CZ$"], ["108,000,000 CZ$", "1,080,000 CZ$"]]) {
-          await row.evaluate((tr, texts) => {
-            const sums = [...tr.querySelectorAll("td [data-sum-text]")].filter((el) => el.textContent!.includes("CZ$"));
-            sums.forEach((el, i) => { (el.firstElementChild ?? el).textContent = texts[i]; });
-          }, amounts);
-          await expect.poll(measure, amounts.join(" + ")).toEqual(fits);
+        for (const amounts of [null, ["10,800,000 CZ$", "108,000 CZ$"], ["108,000,000 CZ$", "1,080,000 CZ$"]]) {
+          if (amounts) await setAmounts(page, amounts);
+          await settled(page);
+          const m = await measureSums(page);
+          const scrolls = !phone && m.without.table > m.frame + 1;
+          expect(m.fit === "wide", `${amounts} kan rulle`).toBe(scrolls);
+          if (!scrolls) expect(Math.round(m.with.table - m.without.table), `${amounts} bredde`).toBe(0);
+          if (phone) expect(m.with, `${amounts} navn og rækker`).toEqual(m.without);
+          expect(m.tight, `${amounts} luft`).toBe(0);
+          expect(m.outside, `${amounts} afskåret`).toEqual([]);
+          expect(m.height).toBeLessThanOrEqual(84);
+          // Er der plads, står linjen som på tegningen: én linje på 40 px.
+          if (!phone && layout === "standard") expect(m.height).toBe(40);
         }
-
         // Formen ligger fast, når intet ændrer sig: ingen måling i ring og intet flimmer.
         const changes = await row.evaluate(async (tr) => {
-          // Målingen ovenfor skjuler linjen et øjeblik; lad den ene nye måling løbe færdig.
           for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
-          const seen = new Set([tr.getBoundingClientRect().height]);
-          const form = (tr as HTMLElement).dataset.fit;
           let count = 0;
           const observer = new MutationObserver((list) => { count += list.length; });
           observer.observe(tr, { attributes: true, attributeFilter: ["data-fit"] });
-          for (let i = 0; i < 20; i += 1) {
-            await new Promise(requestAnimationFrame);
-            seen.add(tr.getBoundingClientRect().height);
-          }
+          for (let i = 0; i < 20; i += 1) await new Promise(requestAnimationFrame);
           observer.disconnect();
-          return { count, heights: seen.size, sameForm: form === (tr as HTMLElement).dataset.fit };
+          return count;
         });
-        expect(changes).toEqual({ count: 0, heights: 1, sameForm: true });
+        expect(changes).toBe(0);
       });
     }
   }
 
-  // Med løn valgt og en smal kolonne: teksterne må ikke ramme hinanden.
-  // Dokumentets bredde afslører det ikke: rammen klipper, så tabellen måles mod rammen.
-  for (const width of [320, 360, 390]) {
-    test(`${id} / sumlinjen gør ikke tabellen bredere på telefon (${width} px)`, async ({ page }, testInfo) => {
-      test.skip(!testInfo.project.name.startsWith("mobile-"), "kun telefonens tabel");
-      await page.setViewportSize({ width, height: 760 });
-      await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:light;locale:en`);
-      await expect(page.locator("tfoot[data-table-summary]")).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      const measure = () => page.evaluate(() => {
-        const foot = document.querySelector<HTMLElement>("tfoot[data-table-summary]")!;
-        const table = foot.closest("table")!;
-        const texts = [...foot.querySelectorAll("[data-sum-text]")].map((el) => el.getBoundingClientRect());
-        // Kun tekster på samme linje kan støde sammen.
-        const gaps = texts.slice(1).map((box, i) => (box.top < texts[i].bottom && texts[i].top < box.bottom ? box.left - texts[i].right : Infinity));
-        const withSum = table.getBoundingClientRect().width;
-        foot.style.display = "none";
-        const without = table.getBoundingClientRect().width;
-        foot.style.display = "";
-        return { extra: Math.round(withSum - without), smallestGap: Math.min(999, ...gaps) };
-      });
-      const standard = await measure();
-      expect(standard.extra).toBe(0);
-      expect(standard.smallestGap).toBeGreaterThanOrEqual(8);
-      await page.getByRole("button", { name: "Salary" }).click();
-      await expect(page.locator("tfoot")).toContainText("181,560 CZ$");
-      const withSalary = await measure();
-      expect(withSalary.extra).toBe(0);
-      expect(withSalary.smallestGap).toBeGreaterThanOrEqual(8);
-
-      // Store beløb og en smal kolonne: to summer må aldrig støde sammen til ét tal.
-      for (const [value, salary] of [["10,800,000", "108,000"], ["108,000,000", "1,080,000"]]) {
-        await page.evaluate(([big, small]) => {
-          const table = document.querySelector("tfoot[data-table-summary]")!.closest("table")!;
-          const heads = [...table.tHead!.rows[0].cells];
-          const at = heads.findIndex((cell) => /Salary/.test(cell.textContent ?? "") || cell.dataset.narrow === "1");
-          heads[at].dataset.narrow = "1";
-          heads[at].textContent = "Pay";
-          for (const row of table.tBodies[0].rows) if (row.cells[at]) row.cells[at].textContent = "4,500";
-          const sums = [...table.tFoot!.querySelectorAll("td [data-sum-text]")];
-          sums[0].textContent = `${big} CZ$`;
-          sums[1].textContent = `${small} CZ$`;
-        }, [value, salary]);
-        await expect.poll(async () => {
-          const { extra, smallestGap } = await measure();
-          return extra <= 0 && smallestGap >= 8;
-        }, `${value} på ${width} px`).toBe(true);
+  test(`${id} / vandret rul: en sum er fuldt synlig, når dens kolonne er det`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile-"), "telefonens tabel ruller ikke");
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await goto(page, "layout:wide");
+    await setAmounts(page, ["108,000,000 CZ$", "1,080,000 CZ$"]);
+    await settled(page);
+    const result = await page.evaluate(async () => {
+      const foot = document.querySelector<HTMLElement>("tfoot[data-table-summary]")!;
+      const table = foot.closest("table")!;
+      const frame = table.parentElement!;
+      const name = [...table.tHead!.rows[0].cells].find((cell) => cell.textContent === "Rider")!;
+      const seen = new Set<string>();
+      const faults: string[] = [];
+      for (let x = 0; x <= frame.scrollWidth - frame.clientWidth; x += 23) {
+        frame.scrollLeft = x;
+        await new Promise(requestAnimationFrame);
+        const edge = frame.getBoundingClientRect();
+        const pinned = name.getBoundingClientRect();
+        const label = foot.querySelector("th [data-sum-text]")!.getBoundingClientRect();
+        if (Math.abs(pinned.right - name.offsetWidth - Math.max(edge.left, pinned.left)) > 1) faults.push(`${x}: navnet`);
+        const labelHit = (at: number) => document.elementFromPoint(at, (label.top + label.bottom) / 2)?.closest("th") != null;
+        if (label.left < edge.left + 15 || label.right > pinned.right || !labelHit(label.left + 2) || !labelHit(label.right - 2)) faults.push(`${x}: etiketten`);
+        for (const text of foot.querySelectorAll<HTMLElement>("td [data-sum-text]")) {
+          const cell = text.closest("td")!.getBoundingClientRect();
+          const box = text.getBoundingClientRect();
+          if (box.left < cell.left || box.right > cell.right) faults.push(`${x}: ${text.textContent} uden for sin kolonne`);
+          if (cell.left < pinned.right - 1 || cell.right > edge.right + 1) continue;
+          seen.add(text.textContent!);
+          for (const at of [box.left + 2, box.right - 2]) {
+            if (!text.contains(document.elementFromPoint(at, (box.top + box.bottom) / 2))) faults.push(`${x}: ${text.textContent} dækket`);
+          }
+        }
       }
+      return { faults, seen: seen.size, scrolled: frame.scrollLeft > 184 };
     });
-  }
+    expect(result).toEqual({ faults: [], seen: 3, scrolled: true });
+  });
+
+  test(`${id} / en lang etiket brydes og skæres ikke`, async ({ page }, testInfo) => {
+    const phone = testInfo.project.name.startsWith("mobile-");
+    await page.setViewportSize({ width: phone ? 320 : 1000, height: 760 });
+    await goto(page, `label:long;layout:${phone ? "four" : "wide"}`);
+    if (!phone) await page.evaluate(() => { document.querySelector("tfoot")!.closest("table")!.parentElement!.scrollLeft = 300; });
+    await settled(page);
+    const m = await measureSums(page);
+    expect(m.label).toEqual({ text: "Total · 24 riders in the whole squad", cut: false });
+    expect(m.tight).toBe(0);
+    expect(m.height).toBeLessThanOrEqual(84);
+  });
+
+  test(`${id} / linjen følger rammen, når kun rammen ændrer sig`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile-"), "telefonens tabel ruller ikke");
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await goto(page, "layout:wide");
+    await setAmounts(page, ["108,000,000 CZ$", "1,080,000 CZ$"]);
+    await settled(page);
+    const narrow = await measureSums(page);
+    expect(narrow.fit).toBe("wide");
+    // Lige bred nok til rækkerne, men ikke til summernes fulde bredde: ingen kolonne flytter sig selv.
+    const room = Math.ceil(narrow.without.table) + 12;
+    expect(narrow.with.table).toBeGreaterThan(room);
+    await page.setViewportSize({ width: 1000 + room - narrow.frame, height: 900 });
+    await settled(page);
+    const wide = await measureSums(page);
+    expect(wide.frame).toBe(room);
+    expect(wide.fit).not.toBe("wide");
+    expect(wide.with.table).toBeLessThanOrEqual(room + 0.5);
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await settled(page);
+    expect((await measureSums(page)).fit).toBe("wide");
+  });
+
+  test(`${id} / linjen følger kolonnerne, når kun de flytter sig`, async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("mobile-"), "kolonnerne er smallest på telefon");
+    await page.setViewportSize({ width: 390, height: 760 });
+    await goto(page);
+    await page.getByRole("button", { name: "Salary" }).click();
+    // Tallet fylder mere end kolonnen, så summens egen bredde ikke ændrer sig med den.
+    await setAmounts(page, ["920,000 CZ$", "181,560 CZ$"]);
+    await settled(page);
+    expect((await measureSums(page)).fit).toBe("");
+    await page.evaluate(() => {
+      const table = document.querySelector("tfoot")!.closest("table")!;
+      const at = [...table.tHead!.rows[0].cells].findIndex((cell) => /Salary/.test(cell.textContent!));
+      for (const row of [...table.tHead!.rows, ...table.tBodies[0].rows]) row.cells[at].textContent = "1";
+    });
+    await settled(page);
+    const m = await measureSums(page);
+    expect(m.fit).toBe("rows");
+    expect(m.tight).toBe(0);
+  });
+
+  test(`${id} / observatørerne ryddes op, og en gentegning måler ikke igen`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile-"), "samme kode på telefon");
+    await page.addInitScript(() => {
+      const Native = window.ResizeObserver;
+      const live = new Map<ResizeObserver, Set<Element>>();
+      let made = 0;
+      window.ResizeObserver = class extends Native {
+        observe(target: Element) { if (target.matches("[data-sum-text]") && !live.get(this)?.has(target)) made += 1; live.set(this, (live.get(this) ?? new Set()).add(target)); super.observe(target); }
+        disconnect() { live.delete(this); super.disconnect(); }
+      };
+      const sums = () => [...live.values()].filter((targets) => [...targets].some((el) => el.matches("[data-sum-text]")));
+      (window as any).sumObserved = () => made;
+      (window as any).sumObservers = () => ({ count: sums().length, stale: sums().filter((targets) => [...targets].some((el) => !el.isConnected)).length });
+    });
+    await goto(page);
+    const observers = () => page.evaluate(() => (window as any).sumObservers());
+    expect(await observers()).toEqual({ count: 1, stale: 0 });
+    for (const width of [390, 1440, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settled(page);
+      expect(await observers()).toEqual({ count: 1, stale: 0 });
+    }
+    // Filteret skifter rækkerne, men ikke kolonnesættet: samme observatør, ingen ny opsætning.
+    const made = await page.evaluate(() => (window as any).sumObserved());
+    await page.getByLabel("Listed only").check();
+    await settled(page);
+    expect(await observers()).toEqual({ count: 1, stale: 0 });
+    expect(await page.evaluate(() => (window as any).sumObserved())).toBe(made);
+  });
+
+  test(`${id} / fokus lander aldrig bag linjen`, async ({ page }, testInfo) => {
+    const phone = testInfo.project.name.startsWith("mobile-");
+    await page.setViewportSize({ width: phone ? 320 : 1440, height: 760 });
+    await goto(page, `label:long;layout:${phone ? "four" : "wide"}`);
+    const result = await page.evaluate(() => {
+      const foot = document.querySelector("tfoot[data-table-summary]")!;
+      const rows = [...foot.closest("table")!.tBodies[0].rows];
+      const bar = foot.querySelector("th")!; // cellerne er faste, ikke selve <tfoot>
+      const hidden: number[] = [];
+      for (const [i, row] of rows.entries()) {
+        const button = document.createElement("button");
+        button.textContent = "x";
+        row.cells[row.cells.length - 1].replaceChildren(button);
+        // Som tabellens egne piletaster: rul kun så langt, som det er nødvendigt.
+        button.focus({ preventScroll: true });
+        button.scrollIntoView({ block: "nearest" });
+        if (button.getBoundingClientRect().bottom > bar.getBoundingClientRect().top) hidden.push(i);
+      }
+      return { rows: rows.length, hidden };
+    });
+    expect(result).toEqual({ rows: 24, hidden: [] });
+  });
 }
+
+// Den virtualiserede krop (over 100 rækker) findes kun i rammens "box"-form (Safari, Firefox),
+// så den fremtvinges her. Kroppen låser kolonnerne til deres målte bredde.
+test("taste-table--summary / over 100 rækker: linjen låses ikke med i kolonnernes bredde", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("mobile-"), "kun computerens tabel virtualiseres");
+  await page.addInitScript(() => { CSS.supports = () => false; });
+  const read = async (args: string) => {
+    await page.goto(`/iframe.html?id=taste-table--summary&viewMode=story&globals=theme:light;locale:en&args=count:120;${args}`);
+    await expect(page.locator("#storybook-root thead th").first()).toHaveAttribute("style", /min-width/);
+    await page.evaluate(() => document.fonts.ready);
+    const state = () => page.evaluate(() => {
+      const table = document.querySelector("#storybook-root table") as HTMLTableElement;
+      return {
+        rows: table.tBodies[0].rows.length,
+        table: Math.round(table.getBoundingClientRect().width),
+        frame: table.parentElement!.clientWidth,
+        locks: [...table.tHead!.rows[0].cells].map((th) => Math.round(parseFloat(th.style.minWidth))),
+        fit: table.tFoot?.rows[0].dataset.fit ?? "",
+      };
+    });
+    await settled(page);
+    const start = await state();
+    // Nye rækker ruller ind, mens linjen er bred: låsen må stadig kun kende rækkerne.
+    await page.evaluate(() => { document.querySelector("#storybook-root table")!.parentElement!.scrollTop = 2400; });
+    await settled(page);
+    return { start, end: await state() };
+  };
+  const plain = await read("layout:standard;total:!false");
+  const summed = await read("layout:standard");
+  expect(summed.start.rows).toBeLessThan(120);
+  expect([summed.start.table, summed.end.table]).toEqual([plain.start.table, plain.end.table]);
+  expect(summed.end.table).toBe(summed.end.frame);
+
+  await page.setViewportSize({ width: 1000, height: 900 });
+  const plainWide = await read("layout:wide;total:!false");
+  const summedWide = await read("layout:wide");
+  expect(summedWide.start.fit).toBe("wide");
+  expect(summedWide.start.locks).toEqual(plainWide.start.locks);
+  expect(summedWide.end.locks).toEqual(plainWide.end.locks);
+});

@@ -88,12 +88,18 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 |---|---|---|
 | Hvad | Etiketten står over kolonnerne til og med navnet, hvert tal under sin egen kolonne | Samme række; kun de kolonner, spilleren har valgt. Etiketten må brede sig over kolonner uden tal |
 | Hvilke rækker | Altid de viste. Tabellen kalder selv `summary(rows)`, så tallene følger filteret | Som computer |
-| Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), 40 px, runde hjørner kun øverst |
+| Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), runde hjørner kun øverst |
 | «Fuld tabel» | | Sidste række i begge lag, ikke fast (overskriften er heller ikke låst der) |
-| Bredde | Linjen gør aldrig tabellen bredere end rammen, eller bredere end rækkerne selv gør den. Er der plads, tæller summen med i kolonnens bredde; ellers som på telefon | Linjen gør aldrig tabellen bredere. Summen rækker ind over tom plads til venstre. Er der ikke plads: 1) CZ$ falder ned under tallet, 2) navnet giver plads, 3) teksten bliver 11 px, 4) summer, der ellers ville støde sammen, står på hver sin linje under deres egen kolonne. To tal kan aldrig læses som ét |
+| Bredde, når tabellen ikke kan rulle vandret | Linjen gør aldrig tabellen bredere. Kolonnerne deler pladsen, så summen står på én linje, når der er plads; ellers falder CZ$ ned under tallet | Linjen ændrer hverken tabellens bredde, navnekolonnen eller rækkernes højde. CZ$ falder ned under tallet |
+| Bredde, når tabellen kan rulle vandret | En sum står aldrig uden for sin egen kolonne: den tæller fuldt med i kolonnens bredde, også selv om tabellen bliver bredere. Ellers kunne 10.800.000 CZ$ læses som 0,000 CZ$ bag den fastlåste etiket | Standardtabellen ruller ikke. I «Fuld tabel» tæller summen også fuldt med |
+| Nødform | Ville to tekster stå under 8 px fra hinanden, får hver sum sin egen linje i 11 px, stadig under sin egen kolonne. Den eneste målte nødform | Som computer. Almindelig på telefon, når både værdi og løn er valgt |
+| Højde | 40 px på én linje, 52 px når CZ$ eller etiketten brydes | 52 px. 68 px med en lang etiket og tre summer på 320 px; højst 84 px (fire linjer) |
+| Etiket | Brydes hellere, end den skæres. Rullet vandret bliver den stående inden for navnets bredde | Brydes hellere, end den skæres |
 | Beløb | Rene tal i rækkerne, CZ$ kun i sumlinjen (ejer 17/12) | Som computer |
 | Ingen rækker | Ingen sumlinje | Ingen sumlinje |
 
-- **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder uden måling. Den faste linje måler én gang pr. ændring, om den har plads, og vælger den første form, der passer (`summaryFits`). Den virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
+- **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder. Pladsen er almindelig CSS (`summaryTextClass`): feltet er `minmax(0, max-content)`, altså et ønske om bredde uden et krav. Kun to spørgsmål måles: kan tabellen rulle vandret (`data-fit="wide"`), og støder to tekster sammen (`data-fit="rows"`)? Der måles, når kolonnesættet skifter, og når rammen, en overskrift eller en sum får en ny bredde, ikke ved hver gentegning. Linjen virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
+- **Over 100 rækker:** den virtualiserede krop låser kolonnerne til deres målte bredde. Den måler uden summerne (`withoutSums`), så linjen aldrig låses med.
+- **Afviger fra tegningen:** tegningen viser telefonens linje på 40 px med tal og CZ$ på samme linje. Den er 52 px, fordi navnekolonnen og rækkerne skal være uændrede.
 - **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
 - **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links, knapper og felter i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.

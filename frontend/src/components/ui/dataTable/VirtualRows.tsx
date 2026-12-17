@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MutableRefObject, ReactNode, RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { withoutSums } from "./summaryRowModel.ts";
 import { virtualPadding } from "./tanstackTableModel.ts";
 
 export interface VirtualRowsApi {
@@ -60,8 +61,10 @@ export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, 
       heads.forEach((th) => (th.style.minWidth = ""));
       widest.current = { columnsKey, widths: [] };
     }
+    // Alle bredder læses, før nogen låses (#9447: uden sumlinjens egen bredde).
+    const widths = withoutSums(heads[0]?.closest("table"), () => Array.from(heads, (th) => th.getBoundingClientRect().width));
     heads.forEach((th, i) => {
-      const width = th.getBoundingClientRect().width;
+      const width = widths[i];
       if (width > (widest.current.widths[i] ?? 0)) {
         widest.current.widths[i] = width;
         th.style.minWidth = `${width}px`;

@@ -29,33 +29,16 @@ export const RAIL_HEIGHT_VAR = "--table-rail-height";
 /** Mindste luft mellem to tekster på linjen. Tættere på kan to summer læses som ét tal. */
 export const SUM_GAP = 8;
 
-/**
- * Sumlinjens former, fra den foretrukne til den, der altid kan være der. Ordene er
- * betingelser i `summaryCellClass` (`data-fit~=`):
- * - "natural": summen tæller med i kolonnens bredde (kun computer).
- * - "float": ingen bredde; tallet rækker ind over den tomme plads til venstre.
- * - "stack": enheden (CZ$) står under tallet.
- * - "wide": tallet tæller med i kolonnens bredde igen, så navnet giver plads.
- * - "small": 11 px tekst.
- * - "rows": summer, der ville støde sammen, står på hver sin linje (`sumLines`),
- *   stadig under deres egen kolonne. Har altid plads.
- */
-const FITS = ["float", "float stack", "wide stack", "float stack small", "wide stack small", "float rows small"] as const;
-
-export function summaryFits(mobile: boolean): readonly string[] {
-  return mobile ? FITS : ["natural", ...FITS];
-}
-
-interface SumSpan { left: number; right: number }
+interface SumSpan { left: number; right: number; /** Linjer, teksten selv fylder (etiketten må brydes). */ lines?: number }
 interface SumBox extends SumSpan { top: number; bottom: number }
 
-/** "rows": den øverste linje, hvor teksten har SUM_GAP til den forrige på samme linje. */
+/** Nødformen "rows": den øverste linje, hvor teksten har SUM_GAP til alt, der allerede står der. */
 export function sumLines(boxes: readonly SumSpan[]): number[] {
   const ends: number[] = [];
-  return boxes.map((box) => {
-    const free = ends.findIndex((end) => box.left >= end + SUM_GAP);
-    const line = free < 0 ? ends.length : free;
-    ends[line] = box.right;
+  return boxes.map(({ left, right, lines = 1 }) => {
+    let line = 0;
+    while (ends.slice(line, line + lines).some((end) => left < end + SUM_GAP)) line += 1;
+    for (let i = line; i < line + lines; i += 1) ends[i] = right;
     return line;
   });
 }
@@ -66,6 +49,22 @@ export function sumsCollide(boxes: readonly SumBox[]): boolean {
     const before = boxes[i - 1];
     return i > 0 && box.top < before.bottom && before.top < box.bottom && box.left < before.right + SUM_GAP;
   });
+}
+
+/**
+ * Læser kolonnernes bredder, som de er uden sumlinjen. Den virtualiserede krop låser
+ * overskrifterne til deres største bredde; summerne må ikke låses med, ellers bliver
+ * tabellen bredere end rækkerne gør den. Rækken bliver stående, så intet ruller.
+ */
+export function withoutSums<T>(table: HTMLTableElement | null | undefined, read: () => T): T {
+  const row = table?.tFoot?.rows[0];
+  if (!row) return read();
+  const fit = row.dataset.fit;
+  row.dataset.fit = "none";
+  const result = read();
+  if (fit === undefined) delete row.dataset.fit;
+  else row.dataset.fit = fit;
+  return result;
 }
 
 /** Er sumlinjen tændt? Kun når siden har givet en etiket, og der er rækker at lægge sammen. */

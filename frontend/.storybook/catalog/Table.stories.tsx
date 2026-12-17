@@ -77,7 +77,7 @@ export const Dense: Story = { render: () => <RiderTable dense /> };
 export const Empty: Story = { render: () => <RiderTable empty /> };
 
 // #9447: sumlinjen er en valgfri del af tabellen (summaryLabel + kolonnens summary).
-const squad = Array.from({ length: 24 }, (_, i) => ({
+const squad = Array.from({ length: 160 }, (_, i) => ({
   ...roster[i % roster.length],
   id: `catalog-squad-${i}`,
   age: 19 + (i % 12),
@@ -91,10 +91,14 @@ const sum = (rows: SquadRow[], key: "value" | "salary") => amount(rows.reduce((t
 // Kolonnesæt, der presser sumlinjen (tests/storybook/catalog.spec.ts): "lead" = flag og
 // alder fast om navnet, "four" = fire tal i 13 px, "wide" = Mit holds antal kolonner.
 type SummaryLayout = "standard" | "lead" | "four" | "wide";
+// `count` over 100 giver den virtualiserede krop, `total: false` den samme tabel uden sumlinje.
+interface SummaryArgs { layout: SummaryLayout; count: number; label: "short" | "long"; total: boolean }
+const SUMMARY_ARGS: SummaryArgs = { layout: "standard", count: 24, label: "short", total: true };
 
-function SummaryTable({ engine: Engine, layout = "standard" }: { engine: typeof TanstackDataTable; layout?: SummaryLayout }) {
+function SummaryTable({ engine: Engine, layout, count, label, total: withTotal }: { engine: typeof TanstackDataTable } & SummaryArgs) {
   const [onlyListed, setOnlyListed] = useState(false);
-  const rows = onlyListed ? squad.filter((r) => r.status === "Listed") : squad;
+  const squadRows = squad.slice(0, count);
+  const rows = onlyListed ? squadRows.filter((r) => r.status === "Listed") : squadRows;
   const lead = layout === "lead";
   const total = (shown: SquadRow[], key: "value" | "salary") =>
     layout === "four" ? <span className="text-[13px]">{sum(shown, key)}</span> : sum(shown, key);
@@ -109,7 +113,7 @@ function SummaryTable({ engine: Engine, layout = "standard" }: { engine: typeof 
       dense
       rows={rows}
       rowKey={(r) => r.id}
-      summaryLabel={`Total · ${rows.length} riders`}
+      summaryLabel={withTotal ? `Total · ${rows.length} ${label === "long" ? "riders in the whole squad" : "riders"}` : null}
       mobileDefaults={layout === "four" ? ["rating", "value", "salary", "status"] : lead ? ["rating", "value", "salary"] : ["rating", "value", "status"]}
       mobileColumnCount={layout === "four" ? 4 : undefined}
       toolbar={<Checkbox id="summary-listed" label="Listed only" checked={onlyListed} onChange={(event) => setOnlyListed(event.target.checked)} />}
@@ -127,9 +131,9 @@ function SummaryTable({ engine: Engine, layout = "standard" }: { engine: typeof 
   );
 }
 
-type SummaryStory = StoryObj<{ layout: SummaryLayout }>;
-export const Summary: SummaryStory = { args: { layout: "standard" }, render: ({ layout }) => <SummaryTable engine={TanstackDataTable} layout={layout} /> };
-export const SummaryClassic: SummaryStory = { args: { layout: "standard" }, render: ({ layout }) => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} layout={layout} /> };
+type SummaryStory = StoryObj<SummaryArgs>;
+export const Summary: SummaryStory = { args: SUMMARY_ARGS, render: (args) => <SummaryTable engine={TanstackDataTable} {...args} /> };
+export const SummaryClassic: SummaryStory = { args: SUMMARY_ARGS, render: (args) => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} {...args} /> };
 
 export const Cells: Story = {
   render: () => (
