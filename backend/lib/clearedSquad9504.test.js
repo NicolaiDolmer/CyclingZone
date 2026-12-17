@@ -51,6 +51,8 @@ function client(db, { failMark = () => false } = {}) {
 const AsyncFunction = (async () => {}).constructor;
 /** Rutens handler med stubbede naboer; alt omkring race_entry_clears er den rigtige kode. */
 async function call(marker, supabase, { params = {}, body, save = async () => {} }) {
+  // Mærket har millisekunder, og to kald fra en spiller ligger aldrig i det samme.
+  for (const t0 = Date.now(); Date.now() <= t0;) await new Promise(setImmediate);
   const start = api.indexOf("{\n", api.indexOf("async (req, res) =>", api.indexOf(`router.put("${marker}"`)));
   const source = api.slice(start + 1, api.indexOf("\n});\n", start));
   const saved = [];
