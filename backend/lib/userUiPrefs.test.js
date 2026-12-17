@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { UI_PREF_KEYS, UI_PREF_STRING_MAX, isMissingUiPrefsTable, publicUiPrefs, readUiPrefs, sanitizeUiPrefsPatch, writeUiPrefs } from "./userUiPrefs.js";
+import { TABLE_IDS, TABLE_PREF_KEYS, tableHiddenPrefKey, tableOrderPrefKey } from "./tableRegistry.js";
 
 function fakeSupabase({ row = null, readError = null, writeError = null } = {}) {
   const calls = { upserts: [] };
@@ -22,8 +23,31 @@ function fakeSupabase({ row = null, readError = null, writeError = null } = {}) 
   };
 }
 
-test("allowlisten har ruten og rytterdatabasens kolonnevalg og intet andet", () => {
-  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", "table_hidden_columns_rider_database"]);
+test("allowlisten har ruten og tabellernes kolonnevalg og intet andet", () => {
+  assert.deepEqual([...UI_PREF_KEYS], ["race_route_hidden", ...TABLE_PREF_KEYS]);
+});
+
+test("#9466: skjulte kolonner og rækkefølge kan gemmes for alle tabeller", () => {
+  for (const id of TABLE_IDS) {
+    const prefs = { [tableHiddenPrefKey(id)]: "salary,+jersey_days", [tableOrderPrefKey(id)]: "value,rating,age" };
+    assert.deepEqual(sanitizeUiPrefsPatch({ prefs }), { ok: true, patch: prefs }, id);
+    assert.deepEqual(publicUiPrefs(prefs), prefs, id);
+    const reset = { [tableHiddenPrefKey(id)]: "", [tableOrderPrefKey(id)]: "" };
+    assert.deepEqual(sanitizeUiPrefsPatch({ prefs: reset }), { ok: true, patch: reset }, id);
+  }
+});
+
+test("#9466: kun kolonnenøgler er gyldig tekst", () => {
+  const bad = ["a b", "a,,b", ",a", "a,", "<b>", "++a", "{\"a\":1}", "x".repeat(61), "a\n"];
+  for (const value of bad) {
+    assert.equal(sanitizeUiPrefsPatch({ prefs: { table_column_order_team: value } }).errorCode, "ui_prefs_invalid_value", value);
+    assert.deepEqual(publicUiPrefs({ table_column_order_team: value }), {}, value);
+  }
+});
+
+test("#9466: serveren kender ikke kolonnerne, så en fjernet eller ny kolonne afvises ikke", () => {
+  const prefs = { table_column_order_rider_database: "column_that_never_existed,rating" };
+  assert.deepEqual(sanitizeUiPrefsPatch({ prefs }), { ok: true, patch: prefs });
 });
 
 test("sanitize: kendt noegle med rigtig type gaar igennem", () => {
@@ -72,6 +96,14 @@ test("write: fletter med den gemte raekke og upserter paa user_id", async () => 
     value: { user_id: "u1", prefs: { race_route_hidden: true }, updated_at: "2026-11-12T20:00:00.000Z" },
     opts: { onConflict: "user_id" },
   }]);
+});
+
+test("#9466 write: en gemt nøgle serveren ikke kender bliver stående, men sendes ikke ud", async () => {
+  const stored = { race_route_hidden: true, table_column_order_future_table: "a,b" };
+  const sb = fakeSupabase({ row: { prefs: stored } });
+  const out = await writeUiPrefs(sb, "u1", { table_column_order_team: "age,rating" });
+  assert.deepEqual(sb.calls.upserts[0].value.prefs, { ...stored, table_column_order_team: "age,rating" });
+  assert.deepEqual(out.prefs, { race_route_hidden: true, table_column_order_team: "age,rating" });
 });
 
 test("write: manglende tabel skriver intet", async () => {

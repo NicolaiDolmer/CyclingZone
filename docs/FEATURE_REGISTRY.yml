@@ -828,6 +828,18 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
+  - id: table-foundation-9329
+    area: squad
+    title_en: "Shared table"
+    title_da: "Fælles tabel"
+    state: building
+    flag: table_rider_database_9329
+    epic: 9329
+    verified: 2026-12-17
+    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
   - id: contracts
     area: squad
     title_en: Contracts, renewal and expiry
