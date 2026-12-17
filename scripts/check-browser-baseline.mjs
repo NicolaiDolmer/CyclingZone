@@ -408,19 +408,80 @@ function selectorFindings(index, rawSelector) {
   return found;
 }
 
-/** Tester en @supports-betingelse noget uden for gulvet? Saa er blokken en fallback-graense. */
-function supportsTestsOffFloor(index, params) {
-  for (const m of params.matchAll(/selector\(([^)]*(?:\([^)]*\)[^)]*)*)\)/gi)) {
-    if (selectorFindings(index, m[1]).size > 0) return true;
+/**
+ * Kan en browser paa gulvet komme ind i en @supports-blok? Betingelsen
+ * evalueres boolsk (not/and/or): et led uden for gulvet er "falsk" paa gulvet,
+ * et led paa gulvet "sandt". Kun en blok, gulvet IKKE kommer ind i, er en
+ * fallback-graense. `not (anchor-name:--x)` og `(display:grid) or (...)` er det
+ * ikke. Ukendte led (font-tech(), ...) og alt, der ikke kan laeses, regnes som
+ * "sandt": saa er blokken ikke beskyttet, og gaten fejler hellere end at tie.
+ */
+export function supportsGuardsOffFloor(index, params) {
+  try {
+    return !floorEnters(index, params);
+  } catch {
+    return false;
   }
-  for (const m of params.matchAll(
-    /\(\s*(-?[a-z][a-z0-9-]*)\s*:\s*((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*)\)/gi
-  )) {
-    const prop = m[1].toLowerCase();
-    if (offFloor(index, `css.properties.${prop}`)) return true;
-    if (valueFindings(index, prop, m[2]).size > 0) return true;
+}
+
+/** Kommer gulvet ind i betingelsen? Kaster ved noget, der ikke kan laeses. */
+function floorEnters(index, text) {
+  const src = text.trim();
+  let pos = 0;
+  const ws = () => {
+    while (pos < src.length && /\s/.test(src[pos])) pos += 1;
+  };
+  const word = (w) => {
+    ws();
+    if (new RegExp(`^${w}(?![a-z0-9-])`, "i").test(src.slice(pos))) {
+      pos += w.length;
+      return true;
+    }
+    return false;
+  };
+  // Laes til den matchende slutparentes; pos staar lige efter "(".
+  const balanced = () => {
+    let depth = 1;
+    const from = pos;
+    while (pos < src.length && depth > 0) {
+      if (src[pos] === "(") depth += 1;
+      else if (src[pos] === ")") depth -= 1;
+      pos += 1;
+    }
+    if (depth !== 0) throw new Error("ubalanceret");
+    return src.slice(from, pos - 1);
+  };
+  const leaf = () => {
+    ws();
+    const fn = /^([a-z-]+)\(/i.exec(src.slice(pos));
+    if (fn) {
+      pos += fn[0].length;
+      const inner = balanced();
+      if (fn[1].toLowerCase() === "selector") return selectorFindings(index, inner).size === 0;
+      return true; // ukendt funktion (font-tech() ...): regnes som "gulvet kommer ind"
+    }
+    if (src[pos] !== "(") throw new Error("forventede (");
+    pos += 1;
+    const inner = balanced();
+    const decl = /^\s*(-?[a-z][a-z0-9-]*)\s*:([\s\S]*)$/i.exec(inner);
+    if (!decl) return floorEnters(index, inner); // indlejret betingelse
+    const prop = decl[1].toLowerCase();
+    if (offFloor(index, `css.properties.${prop}`)) return false;
+    return valueFindings(index, prop, decl[2]).size === 0;
+  };
+  let value;
+  if (word("not")) value = !leaf();
+  else {
+    value = leaf();
+    for (;;) {
+      if (word("and")) value = leaf() && value;
+      else if (word("or")) value = leaf() || value;
+      else break;
+    }
   }
-  return false;
+  ws();
+  if (pos !== src.length) throw new Error("rest i betingelsen");
+  return value;
 }
 
 /**
@@ -437,7 +498,7 @@ export function scanCss(css, index) {
     for (const child of node.children ?? []) {
       if (child.type === "at") {
         const here =
-          guarded || (child.name === "supports" && supportsTestsOffFloor(index, child.params));
+          guarded || (child.name === "supports" && supportsGuardsOffFloor(index, child.params));
         const feature = offFloor(index, `css.at-rules.${child.name}`);
         if (feature) add(feature, `@${child.name}`, guarded);
         walk(child, here);
@@ -519,11 +580,15 @@ function collectBindingNames(pattern, into) {
   else if (pattern.type === "TSParameterProperty") collectBindingNames(pattern.parameter, into);
 }
 
-function leafName(node) {
+/** `a.b.c` for en kaede af ikke-beregnede medlemmer paa et navn; ellers null. */
+function pathOf(node) {
   if (!isNode(node)) return null;
   if (node.type === "Identifier") return node.name;
-  if (node.type === "MemberExpression" && !node.computed) return node.property.name ?? null;
-  if (node.type === "ChainExpression") return leafName(node.expression);
+  if (node.type === "ChainExpression") return pathOf(node.expression);
+  if (node.type === "MemberExpression" && !node.computed && node.property.name) {
+    const left = pathOf(node.object);
+    return left ? `${left}.${node.property.name}` : null;
+  }
   return null;
 }
 
@@ -544,10 +609,19 @@ export function scanJs(source, index, parse) {
   const tested = new Set();
   const uses = [];
 
+  // En feature-test gaelder kun det API, den tester: `document.hidden` beskytter
+  // ikke `document.startViewTransition`. Stien gemmes med alle hale-led paa
+  // mindst to navne (`window.navigator.share` -> `navigator.share`).
+  const notePath = (path) => {
+    if (!path) return;
+    const parts = path.split(".");
+    for (let i = 0; i < parts.length; i += 1) {
+      if (parts.length - i >= 2 || parts.length === 1) tested.add(parts.slice(i).join("."));
+    }
+  };
   const noteTested = (node) => {
     if (!isNode(node)) return;
-    const name = leafName(node);
-    if (name) tested.add(name);
+    notePath(pathOf(node));
     eachChild(node, noteTested);
   };
 
@@ -581,7 +655,9 @@ export function scanJs(source, index, parse) {
           node.left.type === "Literal" &&
           typeof node.left.value === "string"
         ) {
-          tested.add(node.left.value);
+          // 'share' in navigator -> navigator.share; uden kendt objekt: intet.
+          const right = pathOf(node.right);
+          if (right) notePath(`${right}.${node.left.value}`);
         }
         break;
       case "IfStatement":
@@ -645,7 +721,13 @@ export function scanJs(source, index, parse) {
       if (declared.has(node.name)) continue;
       const feature =
         offFloor(index, `api.${node.name}`) ?? offFloor(index, `javascript.builtins.${node.name}`);
-      if (feature) add(feature, `new ${node.name}`, node, [node.name]);
+      if (feature)
+        add(feature, `new ${node.name}`, node, [
+          node.name,
+          `window.${node.name}`,
+          `globalThis.${node.name}`,
+          `self.${node.name}`,
+        ]);
       continue;
     }
     // kind === "member": et globalt objekt (ikke en lokal binding) og et medlem.
@@ -662,7 +744,12 @@ export function scanJs(source, index, parse) {
       offFloor(index, `api.${owner}.${member}_static`) ??
       offFloor(index, `api.${owner}.${member}`);
     if (memberFeature ?? ownerFeature)
-      add(memberFeature ?? ownerFeature, `${object}.${member}`, node, [member, object]);
+      add(memberFeature ?? ownerFeature, `${object}.${member}`, node, [
+        `${object}.${member}`,
+        // En global, der maaske ikke findes (Temporal), er beskyttet af `typeof Temporal`.
+        // Et enkeltobjekt (document, navigator ...) findes altid; at teste det beviser intet.
+        ...(SINGLETONS[object] ? [] : [object]),
+      ]);
   }
   return findings;
 }

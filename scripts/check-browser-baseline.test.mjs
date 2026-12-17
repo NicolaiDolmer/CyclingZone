@@ -26,6 +26,7 @@ import {
   parseCss,
   scanCss,
   scanJs,
+  supportsGuardsOffFloor,
 } from "./check-browser-baseline.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -221,6 +222,40 @@ test("CSS i @supports, der tester noget uden for gulvet, har en fallback", () =>
   );
 });
 
+test("@supports evalueres boolsk: not og or uden for gulvet er ikke en fallback", () => {
+  // Codex-review paa 9460a27: blokken koerer netop i browsere UDEN anchor positioning.
+  assert.deepEqual(cssFeatures("@supports not (anchor-name:--x){.x{anchor-name:--x}}"), [
+    "anchor-positioning",
+  ]);
+  // Gulvet kommer ind gennem display:grid.
+  assert.deepEqual(
+    cssFeatures("@supports (display:grid) or (anchor-name:--x){.x{anchor-name:--x}}"),
+    ["anchor-positioning"]
+  );
+  // and med et led uden for gulvet: gulvet kommer ikke ind.
+  assert.deepEqual(
+    cssFeatures("@supports (display:grid) and (anchor-name:--x){.x{anchor-name:--x}}"),
+    ["anchor-positioning+"]
+  );
+  // not om et led PAA gulvet: gulvet kommer ikke ind.
+  assert.deepEqual(cssFeatures("@supports not (display:grid){.x{anchor-name:--x}}"), [
+    "anchor-positioning+",
+  ]);
+  // Indlejret: (A or B) and C, hvor C er uden for gulvet.
+  assert.deepEqual(
+    cssFeatures(
+      "@supports ((display:grid) or (display:contents)) and (anchor-name:--x){.x{anchor-name:--x}}"
+    ),
+    ["anchor-positioning+"]
+  );
+  // Ukendt funktion og ulaeselig betingelse regnes som ubeskyttet.
+  assert.deepEqual(cssFeatures("@supports font-tech(color-COLRv1){.x{anchor-name:--x}}"), [
+    "anchor-positioning",
+  ]);
+  assert.equal(supportsGuardsOffFloor(fixtureIndex(), "(anchor-name:--x"), false);
+  assert.equal(supportsGuardsOffFloor(fixtureIndex(), "(anchor-name:--x) garbage"), false);
+});
+
 test("CSS i @supports, der kun tester noget PAA gulvet, er ikke en fallback", () => {
   assert.deepEqual(cssFeatures("@supports (display:grid){.a{anchor-name:--x}}"), [
     "anchor-positioning",
@@ -355,6 +390,23 @@ test("JS: en feature-test i filen er en fallback", () => {
     "temporal+@1",
   ]);
   assert.deepEqual(jsFeatures("document.startViewTransition?.(f);"), ["view-transitions+@1"]);
+});
+
+test("JS: en test af et andet medlem paa samme objekt er ikke en fallback", () => {
+  // Codex-review paa 9460a27: document.hidden beviser intet om startViewTransition.
+  assert.deepEqual(jsFeatures("if (document.hidden) document.startViewTransition(f);"), [
+    "view-transitions@1",
+  ]);
+  assert.deepEqual(jsFeatures("if (navigator.onLine) navigator.share({});"), ["share@1"]);
+  // Men samme API via `in`, window-praefiks eller typeof er stadig en fallback.
+  assert.deepEqual(
+    jsFeatures("if ('startViewTransition' in document) document.startViewTransition(f);"),
+    ["view-transitions+@1"]
+  );
+  assert.deepEqual(jsFeatures("if (window.navigator.share) navigator.share({});"), ["share+@1"]);
+  assert.deepEqual(jsFeatures("if (typeof window.URLPattern === 'function') new URLPattern({});"), [
+    "url-pattern+@1",
+  ]);
 });
 
 test("JS: markoeren `browser-floor-ok:` med en grund er en fallback, uden grund er den ikke", () => {
