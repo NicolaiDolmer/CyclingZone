@@ -94,7 +94,9 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
 
   const admin = await connect("postgres");
   const version = (await admin.query("SHOW server_version_num")).rows[0].server_version_num;
-  assert.ok(Number(version) >= 160000, `PostgreSQL 16+ expected, got ${version}`);
+  // Prod er PostgreSQL 17; CI kraever den (CZ9504_REQUIRE_NATIVE=1). Lokalt er 16+ nok.
+  const min = process.env.CZ9504_REQUIRE_NATIVE === "1" ? 170000 : 160000;
+  assert.ok(Number(version) >= min, `PostgreSQL ${min / 10000}+ expected, got ${version}`);
   await admin.query("CREATE DATABASE base");
   const base = await connect("base");
   await base.query(BASE_DDL);
