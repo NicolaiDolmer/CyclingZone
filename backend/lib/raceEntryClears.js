@@ -66,6 +66,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
   try {
     await markEntriesCleared({ supabase, teamId, raceIds, now: clock() });
   } catch (err) {
+    // best-effort: løbet er gemt, og markeringen fra trin 1 står. Ruterne sender fejlen til Sentry via onError.
     onError(err);
   }
 }
