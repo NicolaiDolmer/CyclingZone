@@ -70,14 +70,22 @@ const PREREQUISITES = [
 ];
 const raw = (name) => readFileSync(join(DATABASE_DIR, name), "utf8");
 
-function run(name, args) {
-  const res = spawnSync(join(bin, name), args, { stdio: "ignore", timeout: 60_000 });
-  assert.equal(res.status, 0, res.error?.message ?? `${name} ${args[0]} exited ${res.status}`);
+// On failure the message carries the tool's own output and the end of the server log, so a
+// CI run shows why the cluster would not start (the log file is gone with the runner).
+function run(name, args, logFile) {
+  const res = spawnSync(join(bin, name), args, { encoding: "utf8", timeout: 60_000 });
+  if (res.status === 0) return;
+  let log = "";
+  try { log = logFile ? readFileSync(logFile, "utf8").split("\n").slice(-30).join("\n") : ""; } catch { /* no log yet */ }
+  assert.fail([res.error?.message ?? `${name} ${args.at(-1)} exited ${res.status}`,
+    res.stdout, res.stderr, log && `server log:\n${log}`].filter(Boolean).join("\n"));
 }
 
 test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: !bin || !port }, async (t) => {
   const data = join(mkdtempSync(join(tmpdir(), "cz9504-")), "data");
   run("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale"]);
+  const serverLog = join(data, "server.log");
+  let started = false;
   const open = [];
   async function connect(database) {
     const c = new pg.Client({ host: "127.0.0.1", port, user: "postgres", database, ssl: false });
@@ -88,10 +96,12 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
   }
   t.after(async () => {
     await Promise.allSettled(open.map((c) => c.end()));
-    run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"]);
+    if (started) run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"], serverLog);
   });
-  run("pg_ctl", ["-D", data, "-l", join(data, "server.log"), "-o",
-    `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c max_connections=40`, "-w", "start"]);
+  // Same server flags as the #9258 PG17 step that starts fine on the CI runner.
+  run("pg_ctl", ["-D", data, "-l", serverLog, "-o",
+    `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c max_connections=60`, "-w", "start"], serverLog);
+  started = true;
 
   const admin = await connect("postgres");
   const version = (await admin.query("SHOW server_version_num")).rows[0].server_version_num;
