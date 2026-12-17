@@ -49,7 +49,7 @@ export const DialogSurface = forwardRef(
 /**
  * @param {{ open?: boolean, onClose?: () => void, title?: import("react").ReactNode, titleClassName?: string,
  *   description?: import("react").ReactNode, footer?: import("react").ReactNode, size?: string, closeLabel?: string,
- *   titleId?: string, ariaLabelledby?: string, children?: import("react").ReactNode }} props
+ *   titleId?: string, ariaLabelledby?: string, ariaDescribedby?: string, children?: import("react").ReactNode }} props
  */
 export default function Modal({
   open,
@@ -65,6 +65,8 @@ export default function Modal({
   // children (emoji-portræt, status-ikon, rolle-label) i stedet for `title`-h2'en.
   // Overstyrer den afledte (title ? titleId : undefined) — bagudkompatibel.
   ariaLabelledby,
+  // Id paa konsekvensteksten i en bekraeftelse, saa skaermlaeseren laeser den ved aabning.
+  ariaDescribedby,
   children,
 }) {
   const ref = useModalA11y(open ? onClose : null, Boolean(open));
@@ -79,6 +81,7 @@ export default function Modal({
           role="dialog"
           aria-modal="true"
           aria-labelledby={ariaLabelledby ?? (title ? titleId : undefined)}
+          aria-describedby={ariaDescribedby}
           title={title}
           titleId={titleId}
           titleClassName={titleClassName}

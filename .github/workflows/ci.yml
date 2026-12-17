@@ -540,6 +540,13 @@ jobs:
         working-directory: .
         run: node scripts/check-build-determinism.mjs
 
+      # #9093: browser-gulvet (Baseline Widely available, ejer 3/12 #9073).
+      # Ny CSS/JS uden for gulvet uden fallback faelder; tallene maa kun falde.
+      - name: Browser floor gate (#9093)
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/check-browser-baseline.test.mjs && node scripts/check-browser-baseline.mjs
+
       # #2423: gaten maaler det BYGGEDE output, ikke konfigurationen. Den fejler
       # hvis nogen bygget URL baerer "?dpl=" — praecis den omskrivning der
       # knaekkede hele appen i prod 4/9 (PR #4745, revertet). Skew Protection
