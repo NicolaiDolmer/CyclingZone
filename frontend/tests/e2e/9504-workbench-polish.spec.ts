@@ -290,10 +290,13 @@ test("Taktik-fanen åbnet uden ændringer: en ugemt Sæson-plan tæller ikke som
 test("en ugemt taktik-kladde: linket væk spørger først, og nej bliver på siden (#9504)", async ({ page }) => {
   test.skip(mobile(), "på telefonen ændres indsatsen i rytterens eget ark");
   const bench = await openRace(page);
+  // Prøvedata har etape 1 og 2 som kørt, så endagsløbet er det løb, hvis taktik kan ændres.
+  await page.getByTestId("planning-race-row").filter({ hasText: "Omloop van de Denderstreek" }).click();
+  await expect(bench).toContainText("Omloop van de Denderstreek");
   await bench.getByText("Taktik", { exact: true }).click();
   await bench.locator("[data-tactics-rider]").locator("visible=true").getByRole("button", { name: /^Hård/ }).first().click();
   const asked = refuseToLeave(page);
-  await page.locator(RACE_LINK).locator("visible=true").first().click();
+  await page.locator('a[href="/races/wb-dender"]').locator("visible=true").first().click();
   await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
   await expect(page).toHaveURL(/\/planning\/workbench/);
 });
