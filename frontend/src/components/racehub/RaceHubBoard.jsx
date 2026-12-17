@@ -17,7 +17,7 @@ import DivisionStartLists from "./DivisionStartLists.jsx";
 import { draftBindingMap, mergeBindingMaps, findSelectionOverlaps, groupColumnsByGameDay, shouldShowClearAllDialog, raceDayOverlaps, raceDayClashes, toDisplayRaceDay, isTrainNowLockedInColumn, trainNowLockSummary, dayClearImpact } from "../../lib/raceHubLogic.js";
 import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { decodeDrag, dropAction } from "../../lib/raceHubDnd.js";
-import { resolveBoardRoles } from "../../lib/raceSelectionLogic.js";
+import { resolveBoardRoles, withClearedMark } from "../../lib/raceSelectionLogic.js";
 import ClearAllDialog from "./ClearAllDialog.jsx";
 import { reportLoadFailure } from "../../lib/actionTelemetry.js";
 import { isJsonContentType, responseContentType } from "../../lib/raceHubResponseGuard.ts";
@@ -48,8 +48,9 @@ function selectionDirty(draft, serverSel) {
 
 // #8811: `onDirtyChange` (valgfri) melder board'ets ugemte kladde til en indlejrende side (den nye
 // planlaegningsside), saa dens eget skift af visning kan spoerge foerst. Uden prop er board'et uaendret.
-/** @param {{ onDirtyChange?: (dirty: boolean) => void }} [props] */
-export default function RaceHubBoard({ onDirtyChange } = {}) {
+// #9504: `rememberClears` (kun den nye side): en kolonne ryddet og gemt huskes som ryddet.
+/** @param {{ onDirtyChange?: (dirty: boolean) => void, rememberClears?: boolean }} [props] */
+export default function RaceHubBoard({ onDirtyChange, rememberClears = false } = {}) {
   const { t } = useTranslation("races");
   const [params, setParams] = useSearchParams();
   const scope = params.get("scope") || "mine";
@@ -332,7 +333,8 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
         sprintLeaderAllowed: col.sprint_leader_allowed === true, suitabilityOf,
         luxuryHelperId: sel.luxury_helper_id ?? null, // #5982
       });
-      const body = { rider_ids: ids, ...roles };
+      // #9504: kun et tryk paa "Ryd udtagelse" er en rydning; flyttes den sidste rytter, fylder assistenten som foer.
+      const body = withClearedMark({ rider_ids: ids, ...roles }, rememberClears && sel.cleared === true);
       // #2173: putColumn returnerer et resultat-objekt i stedet for selv at kalde setError.
       // Én PUT der fejler må IKKE stoppe de andre kolonners gem (det var rod-årsagen: et
       // `break` efterlod resten ugemt, mens KUN én fejl blev vist → manageren troede alt
@@ -435,7 +437,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
     if (!col || isTrainNowLockedInColumn(col, riderId)) return;
     const cur = draftOf(col);
     if (cur.rider_ids.includes(riderId)) return;
-    commitDraft(col, { ...cur, rider_ids: [...cur.rider_ids, riderId] });
+    commitDraft(col, { ...cur, rider_ids: [...cur.rider_ids, riderId], cleared: false });
   };
   const removeRider = (raceId, riderId) => {
     const col = columns.find((c) => c.id === raceId);
@@ -467,6 +469,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
       free_role_ids: (cur.free_role_ids || []).filter((id) => kept.includes(id)),
       co_captain_id: keep(cur.co_captain_id), // #7239
       luxury_helper_id: keep(cur.luxury_helper_id), // #5982
+      cleared: kept.length === 0, // #9504
     });
   };
 
@@ -739,6 +742,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
                 {g.columns.map((c, ci) => (
                   <RaceColumn key={c.id} column={c} busy={busy} onRemoveRider={removeRider} onClearSelection={clearColumnSelection} onSetRole={setRole}
                     onToggleWithdraw={toggleWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
+                    clearedDraft={rememberClears && drafts[c.id]?.cleared === true && dirtyColumns.some((d) => d.id === c.id)}
                     raceV3Enabled={!!data.race_v3_enabled} paybackFormPoints={data.paybackFormPoints ?? null}
                     roster={roster} bindingMap={liveBindingMap}
                     overlaps={overlapsByColumn.get(c.id)?.overlaps ?? []} clashes={overlapsByColumn.get(c.id)?.clashes ?? []}

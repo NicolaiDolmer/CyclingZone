@@ -21933,6 +21933,18 @@
           "srcHash": "b8e652616ecf256f",
           "status": "reviewed"
         },
+        "selection.clearedOutcome": {
+          "srcHash": "3461862a12ff69b5",
+          "status": "reviewed"
+        },
+        "selection.clearHint": {
+          "srcHash": "d394cf4f8886a7cf",
+          "status": "reviewed"
+        },
+        "selection.clearedUnknown": {
+          "srcHash": "b0b056ef44043e76",
+          "status": "reviewed"
+        },
         "selection.willNotStart": {
           "srcHash": "b1039de17195c831",
           "status": "reviewed"

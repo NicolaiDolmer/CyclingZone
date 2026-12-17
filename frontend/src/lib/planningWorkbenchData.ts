@@ -31,8 +31,8 @@ async function authed(path: string, init: RequestInit = {}): Promise<ApiResult> 
   return apiFetch(`${API}${path}`, { ...init, headers }) as unknown as Promise<ApiResult>;
 }
 
-export async function loadSeasonOverview() {
-  return authed("/api/races/selection/season");
+export async function loadSeasonOverview(options?: RequestInit) {
+  return authed("/api/races/selection/season", options);
 }
 
 export async function loadRaceSelection(raceId: string, options?: RequestInit) {
