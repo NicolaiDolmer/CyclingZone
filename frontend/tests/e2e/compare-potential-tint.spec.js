@@ -61,12 +61,31 @@ test("#7925 stacks rider comparisons without horizontal overflow at 390px", asyn
   expect(second.y).toBeGreaterThan(first.y + first.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await page.getByTestId("compare-mobile-stack").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
-  // P16 (#9447): krydset skal have en rigtig trykflade på mindst 44 × 44 px på telefon.
+  // P16 (#9447): krydset skal have en trykflade på mindst 44 × 44 px på telefon.
+  // Fladen er et pseudo-element, så den måles med elementFromPoint: fra ikonets
+  // midte går vi i 0,5 px-skridt ud i hver retning, så længe et tryk rammer
+  // knappen, og måler fladens bredde og højde. Skridtene giver op til 1 px
+  // usikkerhed i alt, derfor grænsen 43 for en flade på 44 px.
   const remove = riders.nth(1).getByRole("button", { name: /fjern fra sammenligning|remove from comparison/i });
-  const removeBox = await remove.boundingBox();
-  expect(removeBox).not.toBeNull();
-  expect(removeBox.width).toBeGreaterThanOrEqual(44);
-  expect(removeBox.height).toBeGreaterThanOrEqual(44);
+  // elementFromPoint virker kun inden for viewporten, og kort 2 står under kanten.
+  await remove.evaluate(button => button.scrollIntoView({ block: "center" }));
+  const hitArea = await remove.evaluate(button => {
+    const r = button.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const hits = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return Boolean(el && (el === button || button.contains(el)));
+    };
+    const reach = (dx, dy) => {
+      let d = 0;
+      while (d < 60 && hits(cx + dx * (d + 0.5), cy + dy * (d + 0.5))) d += 0.5;
+      return d;
+    };
+    return { width: reach(-1, 0) + reach(1, 0), height: reach(0, -1) + reach(0, 1) };
+  });
+  expect(hitArea.width).toBeGreaterThanOrEqual(43);
+  expect(hitArea.height).toBeGreaterThanOrEqual(43);
   await remove.click();
   await expect(riders).toHaveCount(1);
 });

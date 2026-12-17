@@ -44,16 +44,20 @@ const STATS = ABILITY_STATS;
 
 function CompareRiderHeading({ rider, onRemove, t }) {
   return (
-    <Section className="relative text-center">
-      {/* P16 (#9447): krydset har en rigtig trykflade på 44 × 44 px på telefon og
-          ved grov pointer. Ikonet står i samme hjørne som før; kun fladen vokser. */}
+    <Section className="text-center">
+      {/* P16 (#9447): krydset har en trykflade på 44 × 44 px på telefon og ved grov
+          pointer. Fladen er et usynligt pseudo-element (samme mønster som
+          RiderNameIcon), så ikon og float er som før, og navnet flyder stadig
+          uden om krydset. Ikonet står 12 px fra kortets kant (p-4 minus -me-1/-mt-1),
+          så fladen går 12 px mod kanten og 18 px indad: 14 + 12 + 18 = 44 px, uden
+          at stikke ud over kortet (ellers vandret overløb i mobilstakken, #7925). */}
       <button
         type="button"
         onClick={() => onRemove(rider.id)}
         aria-label={t("common:a11y.removeFromComparison")}
-        className="absolute end-3 top-3 inline-flex items-center justify-center p-1 text-cz-3 hover:text-cz-2
-          [@media(max-width:640px),(pointer:coarse)]:end-0 [@media(max-width:640px),(pointer:coarse)]:top-0
-          [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11"><XIcon size={14} aria-hidden="true" /></button>
+        className="relative float-right -mt-1 -me-1 text-cz-3 hover:text-cz-2 before:absolute before:content-['']
+          [@media(max-width:640px),(pointer:coarse)]:before:-top-3 [@media(max-width:640px),(pointer:coarse)]:before:-end-3
+          [@media(max-width:640px),(pointer:coarse)]:before:-bottom-[18px] [@media(max-width:640px),(pointer:coarse)]:before:-start-[18px]"><XIcon size={14} aria-hidden="true" /></button>
       <RiderLink id={rider.id} className="font-bold text-cz-1 text-sm cursor-pointer hover:text-cz-accent-t block">
         {rider.nationality_code && <Flag code={rider.nationality_code} className="me-1" />}{rider.firstname} {rider.lastname}
       </RiderLink>
@@ -271,11 +275,13 @@ export default function RiderComparePage() {
 
       {fullRiders.length === 0 ? (
         <EmptyState
-          icon={<SearchIcon size={24} aria-hidden="true" />}
+          icon={<SearchIcon size={26} aria-hidden="true" />}
           title={t("compare.emptyTitle")}
           description={t("compare.emptyBody")}
           action={
-            <Link to="/riders" className={buttonClass({ variant: "secondary", size: "sm" })}>
+            // PT L95 (#9447): ÉN handling = sektionens primary, size sm. Siden har
+            // ingen anden gold primary, så dette er sidens eneste.
+            <Link to="/riders" className={buttonClass({ variant: "primary", size: "sm" })}>
               {t("compare.emptyCta")}
             </Link>
           }
