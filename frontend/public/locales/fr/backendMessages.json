@@ -785,8 +785,8 @@
     "debtCapReached": "Plafond de dette de {ceiling} CZ$ atteint pour cette division",
     "loanMarketPaused": "Le marché est en pause, tu ne peux donc pas prendre de prêt pour l'instant.",
     "loanTeamFrozen": "Ton équipe est gelée, tu ne peux donc pas prendre de nouveau prêt pour l'instant.",
-    "loanTeamFrozenDebt": "Ton équipe est gelée car sa dette dépasse le plafond de la division. Le gel est levé au prochain changement de saison si ta dette est alors sous le plafond.",
-    "loanTeamFrozenEmergency": "Ton équipe est gelée car elle a eu besoin d'un prêt d'urgence deux saisons de suite. Le gel est levé lors d'un changement de saison où ton équipe paie les salaires sans prêt d'urgence.",
+    "loanTeamFrozenDebt": "Ton équipe est gelée car sa dette dépasse le plafond de la division. À chaque changement de saison, le gel est levé si ta dette est au plafond ou en dessous, sans compter les intérêts des prêts de cette saison, et si ton équipe n'a pas eu besoin d'un prêt d'urgence deux saisons de suite.",
+    "loanTeamFrozenEmergency": "Ton équipe est gelée car elle a eu besoin d'un prêt d'urgence deux saisons de suite. Le gel est levé lors d'un changement de saison où ton équipe paie les salaires sans prêt d'urgence et où sa dette est au plafond de la division ou en dessous, sans compter les intérêts des prêts de cette saison.",
     "loanGateRaceDaysOnly": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici.",
     "loanGateAccountAgeOnly": "Les nouvelles équipes doivent avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Ton équipe a actuellement {accountAgeDays} jour(s).",
     "loanGateEither": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course ou avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici, et ton équipe a {accountAgeDays} jour(s)."

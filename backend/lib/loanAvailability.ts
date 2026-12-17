@@ -10,14 +10,16 @@ type LoanConfig = { loan_type?: string; max_principal?: number | null; max_fee?:
 const PLAYER_LOAN_TYPES = new Set(["short", "long"]);
 
 /** Årsagen til, at et nyt lån ville blive afvist, eller null. Rækkefølgen er rutens egen. */
-export async function loadLoanBlock({ supabase, team }: {
+export async function loadLoanBlock({ supabase, team, now = new Date() }: {
   supabase: any;
+  /** Uret for kontoens alder (prøverne giver et fast ur). */
+  now?: Date;
   team: { id: string; transfer_frozen?: boolean | null; debt_breach_streak?: number | null; emergency_loan_streak?: number | null };
 }): Promise<LoanBlock | null> {
   const market = await getMarketPauseState(supabase);
   if (isMarketBlocked(market.level)) return { code: "error.loanMarketPaused", params: {} };
   if (team.transfer_frozen) return { code: frozenReason(team), params: {} };
-  const gate = await evaluateTeamLoanGate(team.id, supabase);
+  const gate = await evaluateTeamLoanGate(team.id, supabase, now);
   if (gate.allowed) return null;
   const { code, params } = buildLoanGateError(gate) as unknown as LoanBlock;
   return { code, params };
