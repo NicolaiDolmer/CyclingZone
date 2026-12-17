@@ -159,15 +159,25 @@ test("Sæson: den sidste rytter taget ud af et løb sendes ikke som en rydning (
 
 async function openBoard(page: Page) {
   const riders = planningSelectionSeed("wb-dender").riders.slice(0, 12);
-  const column = (id: string, name: string, day: number, rider_ids: string[]) => ({
-    id, name, race_class: "Class1", race_type: "single", stages: 1, status: "scheduled", window: { start: day, end: day }, bindingWindow: { start: day, end: day },
-    size: { min: 6, max: 6 }, withdrawn: false, counts: { selected: rider_ids.length, target: 6 }, riders,
-    selection: rider_ids.length ? { rider_ids, captain_id: rider_ids[0], sprint_captain_id: null, hunter_id: null, is_auto_filled: false } : null,
-  });
-  const board = { enabled: true, season: { id: "s", number: 1 }, currentDay: 24, focusDay: 24, timeline: { totalDays: 60, currentDay: 24, days: [] }, bindingMap: {},
-    columns: [column("wb-dender", SMALL_RACE, 1, [riders[0].id]), column("wb-crit", "Criterium Preview", 2, [])] };
+  // Navn, klasse, etaper og datoer er sidens egne prøvedata, så kolonnerne aldrig siger noget andet end resten af siden.
+  const column = (id: string, rider_ids: string[]) => {
+    const race = PLANNING_SEASON_SEED.races.find((r) => r.id === id)!;
+    const { gameDayStart: start, gameDayEnd: end } = race;
+    const noon = (gameDay: number) => Date.parse(`${PLANNING_SEASON_SEED.dayDates.find((d) => d.gameDay === gameDay)!.date}T12:00:00Z`);
+    return {
+      id, name: race.name, race_class: race.raceClass, race_type: race.stages > 1 ? "stage_race" : "single", stages: race.stages, status: "scheduled",
+      window: { start: noon(start), end: noon(end) }, bindingWindow: { start, end }, game_day: start, game_day_end: end,
+      size: { min: race.sizeMin, max: race.sizeMax }, withdrawn: false, counts: { selected: rider_ids.length, target: race.sizeMax }, riders,
+      selection: rider_ids.length ? { rider_ids, captain_id: rider_ids[0], sprint_captain_id: null, hunter_id: null, is_auto_filled: false } : null,
+    };
+  };
+  // Sæsonens dag 16 i prøvedata: i morgen, hvor begge løb starter.
+  const startDay = PLANNING_SEASON_SEED.races.find((r) => r.id === "wb-dender")!.gameDayStart;
+  const boardDay = PLANNING_SEASON_SEED.dayDates.findIndex((d) => d.gameDay === startDay) + 1;
+  const board = { enabled: true, season: { id: "s", number: 1 }, currentDay: boardDay - 1, focusDay: boardDay, timeline: { totalDays: 60, currentDay: boardDay - 1, days: [] }, bindingMap: {},
+    columns: [column("wb-dender", [riders[0].id]), column("wb-preview", [])] };
   await page.route("**/api/races/distribution**", (route) => route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, board));
-  const saves = await openPage(page, { path: "/planning/workbench?day=24" });
+  const saves = await openPage(page, { path: `/planning/workbench?day=${boardDay}` });
   return { saves, column: page.locator("#race-col-wb-dender") };
 }
 

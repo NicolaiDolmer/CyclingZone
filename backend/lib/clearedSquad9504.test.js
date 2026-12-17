@@ -22,8 +22,8 @@ async function database(t) {
   return db;
 }
 
-/** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler. */
-function client(db, { failMark = () => false } = {}) {
+/** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler; `failUndo`: det samme for oprydningen. */
+function client(db, { failMark = () => false, failUndo = false } = {}) {
   let marks = 0;
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
   return {
@@ -36,13 +36,19 @@ function client(db, { failMark = () => false } = {}) {
         return q;
       }
       return {
-        upsert: (rows, { onConflict }) => failMark(++marks) ? Promise.resolve({ error: { message: "nede" } })
-          : run(`INSERT INTO race_entry_clears (race_id, team_id, cleared_at) SELECT race_id, team_id, cleared_at FROM json_to_recordset($1) AS r(race_id uuid, team_id uuid, cleared_at timestamptz)
-             ON CONFLICT (${onConflict}) DO UPDATE SET cleared_at = EXCLUDED.cleared_at`, [JSON.stringify(rows)]),
+        // Som PostgREST: ignoreDuplicates er DO NOTHING, og svaret har kun de rækker, der blev skrevet.
+        upsert: (rows, { onConflict, ignoreDuplicates = false }) => {
+          const written = failMark(++marks) ? Promise.resolve({ data: null, error: { message: "nede" } })
+            : run(`INSERT INTO race_entry_clears (race_id, team_id, cleared_at) SELECT race_id, team_id, cleared_at FROM json_to_recordset($1) AS r(race_id uuid, team_id uuid, cleared_at timestamptz)
+               ON CONFLICT (${onConflict}) DO ${ignoreDuplicates ? "NOTHING" : "UPDATE SET cleared_at = EXCLUDED.cleared_at"} RETURNING race_id`, [JSON.stringify(rows)]);
+          return Object.assign(written, { select: () => written });
+        },
         select: () => ({ eq: (_c, id) => Object.assign(run("SELECT team_id FROM race_entry_clears WHERE race_id = $1", [id]), {
           eq: (_d, team) => ({ maybeSingle: () => run("SELECT race_id FROM race_entry_clears WHERE race_id = $1 AND team_id = $2", [id, team]).then(({ data, error }) => ({ data: data?.[0] ?? null, error })) }) }) }),
-        delete: () => ({ eq: (_c, race) => ({ eq: (_d, team) => ({ lt: (_e, at) =>
-          run("DELETE FROM race_entry_clears WHERE race_id = $1 AND team_id = $2 AND cleared_at < $3", [race, team, at]) }) }) }),
+        delete: () => ({ eq: (c, first) => ({ eq: (d, second) => ({
+          lt: (_e, at) => run(`DELETE FROM race_entry_clears WHERE ${c} = $1 AND ${d} = $2 AND cleared_at < $3`, [first, second, at]),
+          in: (e, ids) => failUndo ? Promise.resolve({ error: { message: "nede" } })
+            : run(`DELETE FROM race_entry_clears WHERE ${c} = $1 AND ${d} = $2 AND ${e} = ANY($3)`, [first, second, ids]) }) }) }),
       };
     },
   };
@@ -50,7 +56,7 @@ function client(db, { failMark = () => false } = {}) {
 
 const AsyncFunction = (async () => {}).constructor;
 /** Rutens handler med stubbede naboer; alt omkring race_entry_clears er den rigtige kode. */
-async function call(marker, supabase, { params = {}, body, save = async () => {} }) {
+async function call(marker, supabase, { params = {}, body, save = async () => {}, errors = [] }) {
   // Mærket har millisekunder, og to kald fra en spiller ligger aldrig i det samme.
   for (const t0 = Date.now(); Date.now() <= t0;) await new Promise(setImmediate);
   const start = api.indexOf("{\n", api.indexOf("async (req, res) =>", api.indexOf(`router.put("${marker}"`)));
@@ -64,7 +70,7 @@ async function call(marker, supabase, { params = {}, body, save = async () => {}
     classifyBulkSelectionConflicts: () => [], loadLockedRaceIds: async () => new Set(), selectionRoleFor: () => "helper",
     saveSelection: async (x) => { await save(x); saved.push(x.riderIds); },
     saveSelectionBulk: async (x) => { await save(x); saved.push(...x.changes.map((c) => c.rider_ids)); },
-    resolveSelectionWarnings: async () => {}, recordFirstLineupSet: async () => {}, invalidateNamespace: () => {}, captureException: () => {},
+    resolveSelectionWarnings: async () => {}, recordFirstLineupSet: async () => {}, invalidateNamespace: () => {}, captureException: (e) => errors.push(e.message),
     findRejoinConflicts: async () => [], resolveBindingConflictDetails: async () => ({ resolvable: [], blocking: [] }),
   };
   const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
@@ -105,8 +111,9 @@ test("mange løb: kun de løb, spilleren har ryddet, huskes", async (t) => {
 });
 
 const CLEAR = { rider_ids: [], cleared: true };
-const single = (supabase, body, save) => call(SINGLE, supabase, { params: { raceId: RACE[0] }, body, save });
-const bulk = (supabase, body, save) => call(BULK, supabase, { body: { changes: [{ raceId: RACE[0], ...body }] }, save });
+const single = (supabase, body, save, errors) => call(SINGLE, supabase, { params: { raceId: RACE[0] }, body, save, errors });
+const bulk = (supabase, body, save, errors) => call(BULK, supabase, { body: { changes: [{ raceId: RACE[0], ...body }] }, save, errors });
+const fails = async () => { throw new Error("gemmet fejlede"); };
 
 for (const [name, put] of [["ét løb", single], ["mange løb", bulk]]) {
   test(`${name}: kan mærket ikke skrives, er ingen rytter slettet, og spilleren får en fejl`, async (t) => {
@@ -115,13 +122,43 @@ for (const [name, put] of [["ét løb", single], ["mange løb", bulk]]) {
     assert.deepEqual(res.saved, [], "truppen må ikke tømmes uden mærke");
   });
 
-  test(`${name}: mærket står, før rytterne fjernes, og en fejl midtvejs efterlader ingen tom trup uden mærke`, async (t) => {
+  test(`${name}: mærket står, før rytterne fjernes, og en fejl midtvejs fjerner ingen ryttere`, async (t) => {
     const supabase = client(await database(t));
     let markedFirst = null;
     const res = await put(supabase, CLEAR, async () => { markedFirst = await isCleared(supabase, RACE[0]); throw new Error("nede"); });
     assert.equal(markedFirst, true);
     assert.equal(res.code, 500);
     assert.deepEqual(res.saved, []);
+  });
+
+  test(`${name}: fejler gemmet, er dets eget mærke væk igen, og rytterne taget ud én for én holder ikke holdet hjemme`, async (t) => {
+    const supabase = client(await database(t));
+    assert.equal((await put(supabase, CLEAR, fails)).code, 500);
+    assert.equal(await isCleared(supabase, RACE[0]), false, "mærket må ikke stå og vente");
+    assert.equal((await put(supabase, { rider_ids: [] })).code, 200); // den sidste rytter er taget ud
+    assert.equal(await isCleared(supabase, RACE[0]), false, "assistenten skal kunne udtage holdet");
+  });
+
+  test(`${name}: fejler gemmet, bliver et mærke, der fandtes før, stående`, async (t) => {
+    const supabase = client(await database(t));
+    assert.equal((await put(supabase, CLEAR)).code, 200);
+    assert.equal((await put(supabase, CLEAR, fails)).code, 500);
+    assert.equal(await isCleared(supabase, RACE[0]), true);
+  });
+
+  test(`${name}: fejler gemmet, mens en anden fane rydder løbet, bliver den anden fanes mærke stående`, async (t) => {
+    const supabase = client(await database(t));
+    const other = async () => { assert.equal((await put(supabase, CLEAR)).code, 200); await fails(); };
+    assert.equal((await put(supabase, CLEAR, other)).code, 500);
+    assert.equal(await isCleared(supabase, RACE[0]), true);
+  });
+
+  test(`${name}: kan mærket ikke fjernes igen, meldes det, og gemmets egen fejl skjules ikke`, async (t) => {
+    const errors = [];
+    const res = await put(client(await database(t), { failUndo: true }), CLEAR, fails, errors);
+    assert.equal(res.code, 500);
+    assert.ok(errors.includes("race_entry_clears undo: nede"), errors.join(" | "));
+    assert.match(`${errors.join(" | ")} ${JSON.stringify(res.body)}`, /gemmet fejlede/);
   });
 
   test(`${name}: fejler kun den anden skrivning af mærket, er løbet stadig ryddet og gemt`, async (t) => {
@@ -147,6 +184,14 @@ for (const [name, put] of [["ét løb", single], ["mange løb", bulk]]) {
     assert.equal(await isCleared(supabase, RACE[0]), true);
   });
 }
+
+test("mange løb: fejler gemmet, fjernes kun de mærker, det selv skrev", async (t) => {
+  const supabase = client(await database(t));
+  await single(supabase, CLEAR); // løb 0 er ryddet i forvejen
+  const changes = RACE.map((raceId) => ({ raceId, ...CLEAR }));
+  assert.equal((await call(BULK, supabase, { body: { changes }, save: fails })).code, 500);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+});
 
 test("visningen: et løb er kun ryddet, når mærket findes og truppen er tom", async (t) => {
   const supabase = client(await database(t));

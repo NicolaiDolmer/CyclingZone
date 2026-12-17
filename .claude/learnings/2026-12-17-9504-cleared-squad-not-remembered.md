@@ -10,4 +10,5 @@
 - **Forebyggelse 2:** Når to skrivninger hører sammen uden en fælles transaktion, så skriv den harmløse først, og lad læseren afgøre, hvornår den gælder. Prøv både fejl midtvejs og to faner.
 - **Anden kontrol:** Mærket blev sendt for ethvert løb, der endte tomt, også når den sidste rytter blot blev flyttet i Sæson eller Fordel ryttere. Så stod løbet tomt, uden at spilleren havde bedt om det.
 - **Rettelse 3:** Kun trykket på Ryd udtagelse eller Fjern udtagelser sætter mærket, og det glemmes, når der kommer en rytter i igen. Kan serveren ikke læse mærket, svarer den `cleared: null`, og siderne siger, at det ikke kan ses, i stedet for at lukke eller gætte.
+- **Tredje kontrol:** Et mærke, der blev stående efter et fejlet gem, var ikke harmløst: tog spilleren derefter rytterne ud én for én, talte mærket pludselig, og holdet blev hjemme. Et fejlet gem fjerner nu netop de mærker, det selv skrev. "Harmløs lige nu" er ikke nok; spørg, hvad der sker ved næste handling.
 - **Forebyggelse 3:** Udled aldrig et ønske af en tilstand ("tom"), når handlingen ("ryd") findes. Prøv hver flade med begge veje til samme tilstand.
