@@ -6,8 +6,8 @@
 // modellen finder aldrig paa sine egne tal. Rute-match, form og traethed kommer
 // fra serveren, og rollereglerne genbruger raceSelectionLogic.js.
 import { pickFallbackCaptain, resolveBoardRoles } from "./raceSelectionLogic.js";
-import { toDisplayRaceDay } from "./raceHubLogic.js";
 import { timeoutSignal } from "./timeoutSignal.ts";
+import { toDisplayRaceDay } from "./raceHubLogic.js";
 
 // ── Typer (spejler wire-formen fra de eksisterende endpoints) ───────────────
 
