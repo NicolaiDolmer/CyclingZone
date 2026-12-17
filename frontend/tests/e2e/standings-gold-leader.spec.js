@@ -80,3 +80,46 @@ test("gold = leader chip on rank 1; you = neutral badge, never gold (#481 PR-3)"
   // Exactly one leader chip in the whole division table.
   await expect(page.getByText(/^(Leader|Fører)$/)).toHaveCount(1);
 });
+
+// #9493: søgningen må ikke flytte et hold op på førstepladsen. Placering og
+// fører hører til hele divisionen, ikke til søgeresultatet.
+test("searching keeps the real rank and never hands out the leader chip (#9493)", async ({ page }) => {
+  await setup(page, "light");
+
+  // På telefon ligger feltet bag søge-ikonet i tabellens titellinje.
+  const openSearch = page.getByTestId("standings-search-open");
+  if (await openSearch.isVisible()) await openSearch.click();
+  const search = page.getByPlaceholder(/search|søg/i).locator("visible=true").first();
+  await search.fill("Granite");
+
+  const row = page.getByRole("row").filter({ hasText: "Granite Riders" });
+  await expect(row).toBeVisible();
+  await expect(page.getByText("Skybound Racing")).toHaveCount(0);
+  await expect(row.getByRole("button").first()).toHaveText("5");
+  await expect(page.getByText(/^(Leader|Fører)$/)).toHaveCount(0);
+
+  await search.fill("Skybound");
+  const leader = page.getByRole("row").filter({ hasText: "Skybound Racing" });
+  await expect(leader.getByRole("button").first()).toHaveText("1");
+  await expect(leader.getByText(/^(Leader|Fører)$/)).toBeVisible();
+});
+
+// #9493: samme regel i Trupstyrke. Holdværdien er vendt om i forhold til point,
+// så føreren i stillingen er nr. 6 i trupstyrke.
+test("searching squad strength keeps the strength rank (#9493)", async ({ page }) => {
+  await setup(page, "light");
+  await page.route("**/rest/v1/riders*", route => json(route, TEAMS.map((team, i) => ({
+    id: `strength-${i}`, team_id: team.id, firstname: "Rider", lastname: `No${i}`,
+    market_value: (i + 1) * 1_000_000, is_u25: false, rider_derived_abilities: {},
+  }))));
+  await page.goto("/standings?view=strength");
+
+  const row = page.getByRole("row").filter({ hasText: "Skybound Racing" });
+  await expect(row.getByRole("button").first()).toHaveText("6");
+
+  const openSearch = page.getByTestId("standings-search-open");
+  if (await openSearch.isVisible()) await openSearch.click();
+  await page.getByPlaceholder(/search|søg/i).locator("visible=true").first().fill("Skybound");
+  await expect(page.getByText("Granite Riders")).toHaveCount(0);
+  await expect(row.getByRole("button").first()).toHaveText("6");
+});
