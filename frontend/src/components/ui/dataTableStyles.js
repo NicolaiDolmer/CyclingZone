@@ -202,7 +202,8 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
 // står summen på én linje; ellers falder CZ$ ned under tallet. Et tal brydes aldrig.
 // På telefon tager navnekolonnen al overskydende plads (w-full), så ønsket intet ændrer der.
 // `data-fit` sættes af SummaryRow.tsx:
-//   wide: tabellen kan rulle vandret, så summen tæller fuldt med i kolonnens bredde.
+//   wide: tabellen kan rulle vandret, så hele tallet tæller med i kolonnens bredde. CZ$ må stadig
+//         falde ned under det, så summerne ikke skubber de sidste kolonner ud (ejer 17/12).
 //   none: kun mens den virtualiserede krop måler rækkernes egne bredder (withoutSums).
 //   rows: nødform, når to tekster ellers ville støde sammen: 11 px på hver sin linje.
 /** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix" }} [opts] */
@@ -211,7 +212,7 @@ export function summaryTextClass({ label = false, numeric = false, tight = false
     "grid grid-cols-[minmax(0,max-content)]",
     // Matrix-kolonner har kun 4 px imellem sig; to gennemsnit skal have 8.
     tight === "matrix" ? "justify-center justify-items-center px-0.5" : numeric ? "justify-end justify-items-end" : "justify-start justify-items-start",
-    label ? "" : "group-data-[fit=wide]/sum:grid-cols-[max-content] group-data-[fit=wide]/sum:whitespace-nowrap group-data-[fit=rows]/sum:whitespace-nowrap",
+    label ? "" : "group-data-[fit=wide]/sum:grid-cols-[minmax(min-content,max-content)] group-data-[fit=rows]/sum:whitespace-nowrap",
   ]
     .filter(Boolean)
     .join(" ");
@@ -230,7 +231,7 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
   const fixed = placement !== "static";
   const floating = mobile && fixed;
   return [
-    label ? `text-left text-xs font-semibold ${fixed ? "" : "leading-5"} text-cz-2 font-data ${mobile ? "px-2" : "px-4"}` : `${floating ? "text-xs" : "text-sm"} font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
+    label ? `text-left text-xs font-semibold ${fixed ? "" : "leading-5"} text-cz-2 font-data ${mobile || compact ? "px-2" : "px-4"}` : `${floating ? "text-xs" : "text-sm"} font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
     "py-2.5",
     !fixed && (label || numeric) ? "whitespace-nowrap" : "",
     fixed ? `h-10 leading-4 group-data-[fit=none]/sum:max-w-0 ${SUMMARY_ROWS}` : "",

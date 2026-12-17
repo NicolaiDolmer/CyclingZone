@@ -86,12 +86,12 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 
 | Regel | Computer | Telefon |
 |---|---|---|
-| Hvad | Etiketten står over kolonnerne til og med navnet, hvert tal under sin egen kolonne | Samme række; kun de kolonner, spilleren har valgt. Etiketten må brede sig over kolonner uden tal |
+| Hvad | Etiketten står over kolonnerne til og med navnet og flugter med den første kolonne, hvert tal under sin egen kolonne | Samme række; kun de kolonner, spilleren har valgt. Etiketten må brede sig over kolonner uden tal |
 | Hvilke rækker | Altid de viste. Tabellen kalder selv `summary(rows)`, så tallene følger filteret | Som computer |
 | Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), runde hjørner kun øverst |
 | «Fuld tabel» | | Sidste række i begge lag, ikke fast (overskriften er heller ikke låst der) |
 | Bredde, når tabellen ikke kan rulle vandret | Linjen gør aldrig tabellen bredere. Kolonnerne deler pladsen, så summen står på én linje, når der er plads; ellers falder CZ$ ned under tallet. Prisen: navnekolonnen kan blive smallere end uden linjen (målt op til 37 px med mange kolonner; op til 155 px på en bred skærm med få kolonner, hvor den ellers får al luften), og i et smalt bånd af bredder kan kolonner med tekst, der må brydes, give højere rækker | Linjen ændrer hverken tabellens bredde, navnekolonnen eller rækkernes højde. CZ$ falder ned under tallet. Er summen bredere end sin kolonne, stikker den ud til venstre for den (målt op til 24 px ved summer under 10 mio., 35 px ved 108.000.000 CZ$) |
-| Bredde, når tabellen kan rulle vandret | En sum står aldrig uden for sin egen kolonne: den tæller fuldt med i kolonnens bredde, også selv om tabellen bliver bredere. Ellers kunne 10.800.000 CZ$ læses som 0,000 CZ$ bag den fastlåste etiket | Standardtabellen ruller ikke. I «Fuld tabel» tæller summen også fuldt med |
+| Bredde, når tabellen kan rulle vandret | En sum står aldrig uden for sin egen kolonne: hele tallet tæller med i kolonnens bredde. CZ$ må falde ned under tallet, så linjen ikke skubber de sidste kolonner ud (ejer 17/12). Uden tallets plads kunne 10.800.000 CZ$ læses som 0,000 CZ$ bag den fastlåste etiket | Standardtabellen ruller ikke. I «Fuld tabel» tæller summen også fuldt med |
 | Nødform | Ville to tekster stå under 8 px fra hinanden, får hver sum sin egen linje i 11 px, stadig under sin egen kolonne. Den eneste målte nødform | Som computer. Almindelig på telefon, når både værdi og løn er valgt |
 | Højde | 40 px på én linje, 52 px når CZ$ eller etiketten brydes | 52 px. 68 px med en lang etiket og tre summer på 320 px; højst 84 px (fire linjer) |
 | Etiket | Brydes hellere, end den skæres. Rullet vandret bliver den stående inden for navnets bredde | Brydes hellere, end den skæres |
