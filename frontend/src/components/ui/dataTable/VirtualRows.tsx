@@ -61,14 +61,14 @@ export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, 
       heads.forEach((th) => (th.style.minWidth = ""));
       widest.current = { columnsKey, widths: [] };
     }
-    // Alle bredder læses, før nogen låses (#9447: uden sumlinjens egen bredde).
-    const widths = withoutSums(heads[0]?.closest("table"), () => Array.from(heads, (th) => th.getBoundingClientRect().width));
-    heads.forEach((th, i) => {
-      const width = widths[i];
-      if (width > (widest.current.widths[i] ?? 0)) {
-        widest.current.widths[i] = width;
-        th.style.minWidth = `${width}px`;
-      }
+    withoutSums(heads[0]?.closest("table"), () => {
+      heads.forEach((th, i) => {
+        const width = th.getBoundingClientRect().width;
+        if (width > (widest.current.widths[i] ?? 0)) {
+          widest.current.widths[i] = width;
+          th.style.minWidth = `${width}px`;
+        }
+      });
     });
   }, [scrollerRef, columnsKey, firstIndex, lastIndex, renderRow]);
   useEffect(() => {

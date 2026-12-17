@@ -253,6 +253,9 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
     const foot = page.locator("tfoot[data-table-summary]");
     await expect(foot).toContainText("7,917,000 CZ$");
     await page.evaluate(() => document.fonts.ready);
+    // Den nye tabel nummererer rækkerne: sumlinjen er den sidste.
+    const [rowCount, rowIndex] = await foot.evaluate((el) => [el.closest("table")!.getAttribute("aria-rowcount"), el.querySelector("tr")!.getAttribute("aria-rowindex")]);
+    expect(rowIndex).toBe(rowCount);
 
     // Tallet står i sin egen kolonne: samme højre kant som kolonnens celler.
     const rightEdges = await page.evaluate(() => {
@@ -416,6 +419,20 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
     expect(m.height).toBeLessThanOrEqual(84);
   });
 
+  test(`${id} / en etiket, der får en linje mere uden at blive bredere, lægger sig ikke oven i en sum`, async ({ page }, testInfo) => {
+    test.skip(!testInfo.project.name.startsWith("mobile-"), "kun telefonens etiket deler plads med summerne");
+    await page.setViewportSize({ width: 320, height: 760 });
+    await goto(page, "label:long;layout:four");
+    const label = page.locator("tfoot th [data-sum-text]");
+    const before = (await label.boundingBox())!;
+    await label.evaluate((el) => { el.textContent += " today, all of them"; });
+    await settled(page);
+    const after = (await label.boundingBox())!;
+    expect(after.width).toBe(before.width);
+    expect(after.height).toBeGreaterThan(before.height);
+    expect((await measureSums(page)).tight).toBe(0);
+  });
+
   test(`${id} / linjen følger rammen, når kun rammen ændrer sig`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name.startsWith("mobile-"), "telefonens tabel ruller ikke");
     await page.setViewportSize({ width: 1000, height: 900 });
@@ -492,6 +509,7 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
     const phone = testInfo.project.name.startsWith("mobile-");
     await page.setViewportSize({ width: phone ? 320 : 1440, height: 760 });
     await goto(page, `label:long;layout:${phone ? "four" : "wide"}`);
+    if (phone) await page.evaluate(() => document.documentElement.style.setProperty("--cz-mobile-nav-offset", "56px"));
     const result = await page.evaluate(() => {
       const foot = document.querySelector("tfoot[data-table-summary]")!;
       const rows = [...foot.closest("table")!.tBodies[0].rows];
@@ -550,4 +568,35 @@ test("taste-table--summary / over 100 rækker: linjen låses ikke med i kolonner
   expect(summedWide.start.fit).toBe("wide");
   expect(summedWide.start.locks).toEqual(plainWide.start.locks);
   expect(summedWide.end.locks).toEqual(plainWide.end.locks);
+});
+
+// Uden sumlinje skal den virtualiserede krop stå som før #9447: kolonnerne læses og låses
+// én ad gangen, så tabellen fylder rammen. Læses alle først, bliver den 62 px bredere ved 1200 px.
+test("taste-table--summary / over 100 rækker uden sumlinje: samme bredde og rækkehøjde som før", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.startsWith("mobile-"), "kun computerens tabel virtualiseres");
+  await page.addInitScript(() => { CSS.supports = () => false; });
+  for (const width of [1200, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const read = async (count: number) => {
+      await page.goto(`/iframe.html?id=taste-table--summary&viewMode=story&globals=theme:light;locale:en&args=count:${count};total:!false`);
+      if (count > 100) await expect(page.locator("#storybook-root thead th").first()).toHaveAttribute("style", /min-width/);
+      await page.evaluate(() => document.fonts.ready);
+      await settled(page);
+      return page.evaluate(async () => {
+        const table = document.querySelector("#storybook-root table") as HTMLTableElement;
+        const frame = table.parentElement!;
+        const size = () => ({
+          extra: Math.round(table.getBoundingClientRect().width) - frame.clientWidth,
+          row: Math.round(table.querySelector("tbody tr:not([data-virtual-spacer])")!.getBoundingClientRect().height),
+        });
+        const start = size();
+        frame.scrollTop = 2400;
+        for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+        return [start, size()];
+      });
+    };
+    const short = await read(24);
+    expect(short[0].extra).toBe(0);
+    expect(await read(160), `${width} px`).toEqual([short[0], short[0]]);
+  }
 });

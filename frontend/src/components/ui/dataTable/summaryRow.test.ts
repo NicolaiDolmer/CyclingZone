@@ -97,6 +97,9 @@ test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på t
     const text = summaryCellClass({ label, numeric: !label, placement: "page", mobile: true });
     assert.doesNotMatch(text, /truncate|overflow-hidden|nowrap/);
   }
+  // En kolonne, der står fast i højre kant, har sin sum fast samme sted.
+  assert.match(summaryCellClass({ stickyEnd: true, placement: "page" }), /\bz-table-corner\b.*\bright-0\b/);
+  assert.match(row, /stickyEnd: !mobile && col\.stickyEnd,/);
   const phone = summaryCellClass({ label: true, placement: "page", mobile: true, first: true });
   assert.match(phone, /before:rounded-tl-cz/);
   assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true, first: true }), /rounded|\bsticky\b/);
@@ -120,10 +123,15 @@ test("den virtualiserede krop låser kolonnerne uden sumlinjens egen bredde", ()
   for (const before of [{ fit: "wide" }, {}] as Record<string, string>[]) {
     const dataset = { ...before };
     const table = { tFoot: { rows: [{ dataset }] } } as unknown as HTMLTableElement;
-    assert.equal(withoutSums(table, () => dataset.fit), "none");
+    let during: string | undefined;
+    withoutSums(table, () => { during = dataset.fit; });
+    assert.equal(during, "none");
     assert.deepEqual(dataset, before);
   }
-  assert.equal(withoutSums(null, () => 1), 1);
+  // Uden sumlinje kører låsen stadig, præcis én gang.
+  let runs = 0;
+  withoutSums(null, () => { runs += 1; });
+  assert.equal(runs, 1);
 });
 
 test("to summer støder kun sammen på samme linje", () => {
@@ -150,7 +158,7 @@ test("aria-rowcount tæller sumlinjen med", () => {
 test("kontrakt: linjen er <tfoot>, kalder selv summary med de viste rækker, og står i begge tabeller", () => {
   assert.match(row, /<tfoot data-table-summary=\{placement\}>/);
   assert.match(row, /scope="row"/);
-  assert.match(row, /col\.summary && rows\.length > 0 \? col\.summary\(rows\) : null/);
+  assert.match(row, /col\.summary \? col\.summary\(rows\) : null/);
   assert.match(tanstack, /<SummaryRow\s+columns=\{visibleCols\}\s+rows=\{data\}/);
   // Gammel tabel: computer, telefon og de to lag i «Fuld tabel».
   assert.equal((classic.match(/<SummaryRow\b/g) ?? []).length, 4);

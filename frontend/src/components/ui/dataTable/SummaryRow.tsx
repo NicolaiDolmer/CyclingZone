@@ -62,7 +62,7 @@ function fitRow(row: HTMLTableRowElement, table: HTMLTableElement, frame: HTMLEl
   sumLines(boxes).forEach((line, i) => boxes[i].el.style.setProperty("--sum-line", String(line)));
 }
 
-/** Måler ved ændret kolonnesæt og ellers kun, når en bredde faktisk er en anden. */
+/** Måler ved ændret kolonnesæt og ellers kun, når en størrelse faktisk er en anden. */
 function useFitInFrame(enabled: boolean, mobile: boolean, leadCount: number, shape: string) {
   const ref = useRef<HTMLTableRowElement | null>(null);
   useLayoutEffect(() => {
@@ -72,15 +72,16 @@ function useFitInFrame(enabled: boolean, mobile: boolean, leadCount: number, sha
     if (!enabled || !row || !table || !frame) return undefined;
     // Kolonnerne kan flytte sig, uden at tabellen bliver bredere (fx når skriften er hentet).
     const watched = [...(table.tHead?.rows[0]?.cells ?? []), ...row.querySelectorAll("[data-sum-text]")];
-    const widths = () => [frame.clientWidth, ...watched.map(widthOf)].join();
+    // Højden skal med: en etiket kan få en linje mere uden at blive bredere.
+    const sizes = () => [frame.clientWidth, ...watched.flatMap((el) => [widthOf(el), el.getBoundingClientRect().height])].join();
     const fit = () => {
       fitRow(row, table, frame, mobile, leadCount);
-      return widths();
+      return sizes();
     };
     let fitted = fit();
     if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(() => {
-      if (widths() !== fitted) fitted = fit();
+      if (sizes() !== fitted) fitted = fit();
     });
     for (const el of [frame, ...watched]) observer.observe(el);
     return () => observer.disconnect();
@@ -102,10 +103,9 @@ export function SummaryRow({
 }: SummaryRowProps) {
   const { labelSpan, leadCount, pinned, cells } = summaryCells(columns, { spanEmpty: mobile, labelled });
   const fixed = placement !== "static";
-  const sums = cells.map((col) => (col.summary && rows.length > 0 ? col.summary(rows) : null));
+  const sums = cells.map((col) => (col.summary ? col.summary(rows) : null));
   const shape = `${labelSpan}|${columns.map((col) => col.key).join()}|${sums.map((sum) => (sum == null ? 0 : 1)).join("")}`;
-  const rowRef = useFitInFrame(fixed && rows.length > 0, mobile, leadCount, shape);
-  if (rows.length === 0) return null;
+  const rowRef = useFitInFrame(fixed, mobile, leadCount, shape);
 
   const bottom: CSSProperties = placement === "static" ? {} : { bottom: summaryBottomCss(placement) };
   const pin = pinned && !mobile;
@@ -128,6 +128,7 @@ export function SummaryRow({
             ) : label}
           </th>
         )}
+        {/* `fold` skjules som i rækkerne: en tabel uden navnekolonne bruger også denne gren på telefon. */}
         {cells.map((col, i) => (
           <td
             key={col.key}

@@ -52,19 +52,18 @@ export function sumsCollide(boxes: readonly SumBox[]): boolean {
 }
 
 /**
- * Læser kolonnernes bredder, som de er uden sumlinjen. Den virtualiserede krop låser
- * overskrifterne til deres største bredde; summerne må ikke låses med, ellers bliver
+ * Kører `lock` med kolonnernes bredder, som de er uden sumlinjen. Den virtualiserede krop
+ * låser overskrifterne til deres største bredde; summerne må ikke låses med, ellers bliver
  * tabellen bredere end rækkerne gør den. Rækken bliver stående, så intet ruller.
  */
-export function withoutSums<T>(table: HTMLTableElement | null | undefined, read: () => T): T {
+export function withoutSums(table: HTMLTableElement | null | undefined, lock: () => void): void {
   const row = table?.tFoot?.rows[0];
-  if (!row) return read();
+  if (!row) return lock();
   const fit = row.dataset.fit;
   row.dataset.fit = "none";
-  const result = read();
+  lock();
   if (fit === undefined) delete row.dataset.fit;
   else row.dataset.fit = fit;
-  return result;
 }
 
 /** Er sumlinjen tændt? Kun når siden har givet en etiket, og der er rækker at lægge sammen. */
