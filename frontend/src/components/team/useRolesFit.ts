@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef } from "react";
  * Svaret står som `data-roles="stacked"` på boksen, og cellerne følger med i ren CSS.
  * Der begyndes altid forfra uden den, og alt sker, før browseren tegner.
  */
-export function useRolesFit<T extends HTMLElement>(enabled: boolean, shape: string) {
+export function useRolesFit<T extends HTMLElement = HTMLDivElement>(enabled: boolean, shape: string) {
   const ref = useRef<T | null>(null);
   useLayoutEffect(() => {
     const box = ref.current;

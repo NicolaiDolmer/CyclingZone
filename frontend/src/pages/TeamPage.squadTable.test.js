@@ -111,7 +111,7 @@ test("Rating er kun tallet, og de to roller står i hver sin kolonne (#9447, eje
 });
 
 test("Omdømme viser kun ordet og sorterer efter tallet (#9447, ejer 17/12)", () => {
-  const fn = src.match(/function ReputationValue\([\s\S]*?\n\}/)[0];
+  const fn = (src.match(/function ReputationValue\([\s\S]*?\n\}/) ?? [""])[0];
   assert.match(fn, /if \(bandKey\) return <span className="text-cz-2 whitespace-nowrap">\{t\(`squad\.\$\{bandKey\}`\)\}<\/span>;/);
   assert.doesNotMatch(fn, /uppercase/);
   assert.match(src, /sortKey: reputationOn \? "reputation" : "popularity"/);
@@ -167,7 +167,7 @@ test("navnecellen har INGEN subline — heller ikke i evne-tilstanden", () => {
 });
 
 test("telefonens linje 2 er flag, alder og Bedste rolle nu (#9447, ejer 17/12)", () => {
-  const nation = src.match(/const nationColumn = \{[\s\S]*?\n {2}\};/)[0];
+  const nation = (src.match(/const nationColumn = \{[\s\S]*?\n {2}\};/) ?? [""])[0];
   assert.match(nation, /fold: true/);
   assert.match(nation, /<SquadPhoneLine key="nation" code=\{r\.nationality_code\} age=\{getRiderAge\(r\.birthdate, seasonYear\)\} role=\{riderBestRole\(r\)\.role\} \/>/);
   assert.match(src, /key: "age"[\s\S]{0,400}?fold: true,\n\s*foldValue: \(\) => null/, "alderen må ikke stå to gange");

@@ -685,6 +685,10 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     return role ? tTypes(`types.${role}`) : null;
   };
   const roleRanks = bestRoleRanks(viewRiders.map(bestRoleWord), i18n.language);
+  const bestRoleRank = (r) => {
+    const word = bestRoleWord(r);
+    return word ? roleRanks.get(word) ?? null : null;
+  };
   const displayRidersBase = viewRiders
     .filter(r => squadFilter.isVisible(r))
     .filter(r => !activeAction || matchesSquadAction(activeAction, r, actionContext))
@@ -698,7 +702,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       _scoutMid: scoutSortValue(scouting.estimateFor(r.id)),
       _progValue: prognosisViewValue(prognosisViewOf(scouting.estimateFor(r.id))), // #8523
       _ovr: riderOverallRating(r),
-      _bestRoleRank: roleRanks.get(bestRoleWord(r)) ?? null, // #9447
+      _bestRoleRank: bestRoleRank(r), // #9447
     }));
   // #8523: tændt potential_estimate_display får Potentiale en egen kolonne lige efter Rating,
   // og Prognose (egne ryttere, samlet rating) står ved siden af. Slukket er alt som i dag.
