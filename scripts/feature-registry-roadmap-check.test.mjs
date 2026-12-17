@@ -98,6 +98,8 @@ test("parseArgs", () => {
 test("roadmap-felterne valideres af registrets validate()", () => {
   const base = { id: "a", area: "training", title_en: "A", title_da: "A", state: "beta", verified: "2026-10-15" };
   assert.deepEqual(validate([{ ...base, roadmap_en: "A", roadmap_da: "B", roadmap_horizon: "season_6" }]), []);
+  assert.deepEqual(validate([{ ...base, roadmap_en: "A", roadmap_da: "B", roadmap_horizon: "2027-01" }]), []);
+  assert.match(validate([{ ...base, roadmap_en: "A", roadmap_da: "B", roadmap_horizon: "2027-13" }]).join("\n"), /YYYY-MM/);
   assert.match(validate([{ ...base, roadmap_en: "A" }]).join("\n"), /saettes sammen/);
   assert.match(validate([{ ...base, roadmap_en: "A", roadmap_da: "B", roadmap_horizon: "later" }]).join("\n"), /season_N/);
   assert.match(validate([{ ...base, roadmap_horizon: "next_week" }]).join("\n"), /kraever roadmap_en/);

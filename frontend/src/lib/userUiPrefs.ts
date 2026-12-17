@@ -12,23 +12,20 @@
 //   3. Lageret og den lokale kopi tilhoerer én bruger. Logger en anden ind uden
 //      genindlaesning, ryddes valgene, og svar til den forrige bruger smides vaek.
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { TABLE_PREF_KEYS, type TablePrefKey } from "./tableRegistry.ts";
 
 /** Spejler backend/lib/userUiPrefs.js UI_PREF_SCHEMA. */
 export const UI_PREF_SCHEMA = {
   race_route_hidden: "boolean",
-  // #9074: rytterdatabasens skjulte kolonner, kommasepareret ("" = alle vises).
-  table_hidden_columns_rider_database: "string",
-  // #9329: ønskelistens kolonneark, samme form. Backendens allowliste får
-  // nøglen i den fælles PR (#9466); indtil da svarer serveren 400, og valget
-  // lever i den lokale kopi på enheden.
-  table_hidden_columns_watchlist: "string",
+  // #9074/#9466: hver tabels skjulte kolonner og rækkefølge, kommasepareret ("" = standarden).
+  ...(Object.fromEntries(TABLE_PREF_KEYS.map((key) => [key, "string"])) as Record<TablePrefKey, "string">),
 } as const;
 export type UiPrefKey = keyof typeof UI_PREF_SCHEMA;
 type UiPrefTypeOf<T> = T extends "boolean" ? boolean : T extends "string" ? string : never;
 export type UiPrefValue<K extends UiPrefKey> = UiPrefTypeOf<(typeof UI_PREF_SCHEMA)[K]>;
 export type UiPrefs = { [K in UiPrefKey]?: UiPrefValue<K> };
 /** Spejler backendens UI_PREF_STRING_MAX: længere tekst gemmes ikke. */
-export const UI_PREF_STRING_MAX = 500;
+export const UI_PREF_STRING_MAX = 1000;
 export const UI_PREFS_LOCAL_KEY = "cz_ui_prefs_v1";
 
 /** "saved" = serveren har valget; "local" = kun paa denne enhed (serveren kan ikke gemme endnu). */

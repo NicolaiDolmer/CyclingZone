@@ -36,6 +36,7 @@ function makeMockSupabase({ unreleasableRiderIds = [], erroringRiderIds = [], fe
       in(col, vals) { b.__filters[`in:${col}`] = vals; return b; },
       or(expr) { b.__filters.or = expr; return b; },
       not(col, op, val) { b.__filters[`not:${col}`] = `${op}:${val}`; return b; },
+      gt(col, val) { b.__filters[`gt:${col}`] = val; return b; },
       order() { return b; },
       range() { return b; },
       update(patch) { b.__op = "update"; b.__patch = patch; return b; },
@@ -99,7 +100,7 @@ test("frigiver trup-pladsen: team_id + kontraktfelter nulstilles for hver kandid
     fetchRetiredOwnedRiders: async () => RETIRED,
   });
 
-  assert.deepEqual(stats, { candidates: 2, released: 2, failed: 0 });
+  assert.deepEqual(stats, { candidates: 2, released: 2, deferredByRacing: 0, failed: 0 });
   assert.equal(riderUpdates.length, 2);
   for (const upd of riderUpdates) {
     assert.deepEqual(upd.patch, {
@@ -188,7 +189,7 @@ test("fejler fetch, hænges de indtil da akkumulerede stats på err.partialStats
     }),
     (err) => {
       assert.equal(err.message, "boom");
-      assert.deepEqual(err.partialStats, { candidates: 0, released: 0, failed: 0 });
+      assert.deepEqual(err.partialStats, { candidates: 0, released: 0, deferredByRacing: 0, failed: 0 });
       return true;
     }
   );
@@ -199,7 +200,7 @@ test("ingen kandidater → ingen mutationer, rene nul-stats", async () => {
 
   const stats = await releaseRetiredRiders({ now: new Date("2026-11-02T12:00:00Z"), supabase, fetchRetiredOwnedRiders: async () => [] });
 
-  assert.deepEqual(stats, { candidates: 0, released: 0, failed: 0 });
+  assert.deepEqual(stats, { candidates: 0, released: 0, deferredByRacing: 0, failed: 0 });
   assert.equal(riderUpdates.length, 0);
   assert.equal(listingUpdates.length, 0);
 });
@@ -218,7 +219,7 @@ test("default-forespørgslen er tilstands-baseret: is_retired=true OG team_id IS
 
   const stats = await releaseRetiredRiders({ now: new Date("2026-11-02T12:00:00Z"), supabase });
 
-  assert.deepEqual(stats, { candidates: 0, released: 0, failed: 0 });
+  assert.deepEqual(stats, { candidates: 0, released: 0, deferredByRacing: 0, failed: 0 });
   assert.equal(selectFilters.length, 1);
   assert.equal(selectFilters[0].filters.is_retired, true);
   assert.equal(selectFilters[0].filters["not:team_id"], "is:null");

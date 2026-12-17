@@ -106,6 +106,10 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
   }),
+  // #7250: påmindelsen før sæsonskiftet nævnes først, når den sendes.
+  contracts: Object.freeze({
+    seasonChangeReminder: Object.freeze({ flag: "season_transition_reminder_enabled", when: true }),
+  }),
   // #6923: spillernes roadmap-idéer. Teksten ligger klar og vises foerst ved taendingen.
   forum: Object.freeze({
     playerIdeas: Object.freeze({ flag: "player_ideas_6923", when: true }),
@@ -175,6 +179,9 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
  * loebsdags-modellen er taendt. En FAQ uden en linje her er altid synlig.
  */
 export const HELP_FAQ_FLAGS = Object.freeze({
+  // #9357: holdklassementet i etapeloeb. Off = dagens svar, on = tvillingen med reglen pr. etape.
+  howToWinRace: Object.freeze({ flag: "team_class_per_stage_9357", when: false }),
+  howToWinRacePerStage: Object.freeze({ flag: "team_class_per_stage_9357", when: true }),
   weekBlocksLockFaq: WEEK_PRIORITY_ON,
   raceDayIntensityFaq: RACE_DAY_TICK_OFF,
   raceDayIntensityPerRaceDayFaq: RACE_DAY_TICK_ON,

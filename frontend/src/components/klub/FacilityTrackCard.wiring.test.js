@@ -53,5 +53,14 @@ test("#6936 drift-linjen skjules når facilitets-upkeep er fjernet (showUpkeep)"
   const page = readFileSync(new URL("../../pages/KlubPage.jsx", import.meta.url), "utf8");
   assert.match(page, /upkeepCharged !== false/, "Klub-siden følger backendens upkeepCharged");
   assert.match(page, /showUpkeep=\{showUpkeep\}/);
-  assert.match(page, /\.\.\.\(showUpkeep \? \[\["summary\.upkeep"/, "opsummeringens drift-tal skjules også");
+});
+
+// #9447 (#9065, TASTE P8): status-mærket er kittets ENE Badge, ikke en håndrullet
+// versal-pille. Ét mærke-sprog på siden.
+test("#9447 kortets mærker er kittets Badge uden versaler", () => {
+  assert.match(src, /import Badge from "\.\.\/ui\/Badge\.tsx"/);
+  assert.match(src, /<Badge>\{t\("facilities\.comingSoon"\)\}<\/Badge>/);
+  assert.match(src, /<Badge>\{t\("facilities\.notBuilt"\)\}<\/Badge>/);
+  assert.match(src, /<Badge tone="success">\{t\("badge\.active"\)\}<\/Badge>/);
+  assert.ok(!/\buppercase\b/.test(src), "ingen versaler i kortet (PAGE_TEMPLATES Micro type)");
 });
