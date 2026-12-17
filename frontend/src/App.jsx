@@ -27,6 +27,7 @@ import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
 // SDK'er i main-bundlen. Analytics-komponenterne er allerede consent-gated så ingen
 // netværkskald før samtykke; lazy-load tager dem også ud af cold-start payload.
+import PlanningSkeleton from "./components/planning/PlanningSkeleton.js"; // #9504
 import I18nReadyGate from "./components/I18nReadyGate.jsx"; // #3697
 import { isNewAccount, hasTeamReadyMarker, safeLocalStorage } from "./lib/teamSetupProgress.ts"; // #8940
 const Layout = lazy(() => import("./components/Layout"));
@@ -405,8 +406,8 @@ export default function App({ initialSession = undefined }) {
             {/* #3102 etape 3: Planlægnings-hubben (Holdudtagelse · Formplan ·
                 Strategi · Kalender). De fire gamle ruter redirecter med
                 fane-mapping. */}
-            <Route path="planning" element={<PlanningHubPage />} />
-            <Route path="planning/workbench" element={<I18nReadyGate ns="planning"><PlanningWorkbenchPage /></I18nReadyGate>} />
+            <Route path="planning" element={<Suspense fallback={<PlanningSkeleton />}><PlanningHubPage /></Suspense>} />
+            <Route path="planning/workbench" element={<Suspense fallback={<PlanningSkeleton />}><I18nReadyGate ns="planning" fallback={<PlanningSkeleton />}><PlanningWorkbenchPage /></I18nReadyGate></Suspense>} />
             <Route path="races" element={<RacesLegacyRedirect />} />
             <Route path="races/strategy" element={<Navigate to="/planning?tab=strategy" replace />} />
             <Route path="races/:raceId" element={<RaceDetailPage />} />

@@ -6,8 +6,10 @@
 - `gameDaySpan` skrev databasens `game_day` (tæller fra 0) direkte. Enhedsprøven havde låst det forkerte tal fast ("41" for dag 41), så den var grøn.
 - Låsegrunden lå kun i kolonnen Status, som er skjult som standard på computer. Telefonen viste den under navnet.
 
-**Rettelse:** `gameDaySpan` går gennem `toDisplayRaceDay`. Er Status skjult, står grunden under navnet, og Træn nu-beskeden genbruger den fælles `TrainNowLockBanner`.
+**Rettelse:** `gameDaySpan` går gennem `toDisplayRaceDay`. Er en rytter låst, vises Status-kolonnen med grunden i hele ord, også når den ellers er skjult, så rækken stadig er 33 px. Og Træn nu-beskeden genbruger den fælles `TrainNowLockBanner`.
 
 **Forebyg:**
 - Et vist løbsdagstal kommer altid fra `toDisplayRaceDay`. En prøve skal skrive det tal, spilleren skal se, ikke det databasen har.
 - Skjules en kolonne som standard, skal det, spilleren skal bruge for at forstå en lås, stå et andet sted.
+- Et spørgsmål før et link skal dække alt ugemt på siden. Første udgave spurgte kun for den åbne trup, ikke for en kladde fra Handlinger.
+- En prøve med `.first()` på en overskrift, der findes to steder, består også, når den ene fjernes. Peg på den præcise overskrift.

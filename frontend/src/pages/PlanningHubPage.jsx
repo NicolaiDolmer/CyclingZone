@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { PageHeader, PageLoader, Tabs, TabList, Tab, ChevronLeftIcon } from "../components/ui";
+import { PageHeader, Tabs, TabList, Tab, ChevronLeftIcon } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { usePlanningFlags } from "../lib/usePlanningWorkbenchFlag.ts"; // #7535, #8419
 import RaceHubBoard from "../components/racehub/RaceHubBoard.jsx";
@@ -12,6 +12,7 @@ import SeasonPlannerPage from "./SeasonPlannerPage.jsx";
 import StrategyPage from "./StrategyPage.jsx";
 import CalendarPage from "./CalendarPage.jsx";
 import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
+import PlanningSkeleton from "../components/planning/PlanningSkeleton.js";
 import SelectionDeadlineLine from "../components/planning/SelectionDeadlineLine.js"; // #4983 → #8069 T01
 import { hasHeaderDeadline } from "../lib/selectionReminder.ts";
 import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #4983
@@ -30,7 +31,8 @@ import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #498
 const VALID_TABS = ["selection", "form", "strategy", "calendar"];
 
 // #9504: så længe ventes der højst på kontakterne, før den gamle side vises (og så bliver den stående).
-const FLAG_WAIT_MS = 3000;
+// Svaret tager typisk 0,6 s og 1,1 s i de langsomste 5 % (17/12), så loftet rammer kun en meget sløj forbindelse.
+const FLAG_WAIT_MS = 2000;
 
 // #2819 — guidet tour for onboarding-trin 3 (first_squad_selected). Flyttet med
 // fra RacesPage: ankrene bor i Race Hub-brættet (Holdudtagelse-fanen), og
@@ -132,7 +134,7 @@ export default function PlanningHubPage() {
 
   // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse. Formplan,
   // Strategi og Kalender-fanerne bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
-  if (tab === "selection" && !planningFlags && !flagsLate) return <PageLoader />;
+  if (tab === "selection" && !planningFlags && !flagsLate) return <PlanningSkeleton />;
   if (planningFlags?.v2Default && !flagsLate && tab === "selection") {
     const next = new URLSearchParams(searchParams);
     if (next.get("view") === "season") next.set("mode", "season");

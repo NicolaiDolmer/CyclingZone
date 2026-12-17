@@ -52,7 +52,11 @@ async function shot(page: Page, name: string, marked: Locator[]) {
       });
     }
   }
-  await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${test.info().project.name}.png` });
+  for (const scheme of ["dark", "light"]) {
+    await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), scheme);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}-${scheme}-${test.info().project.name}.png` });
+  }
   await page.evaluate(() => document.querySelectorAll(".shot-frame").forEach((el) => el.remove()));
 }
 
@@ -83,14 +87,39 @@ test("en låst rytter har en synlig grund, og Træn nu-beskeden vises (#9504)", 
   await expect(banner).toContainText("Låst i dag.");
   await expect(lockedRow.getByText("Trænede i dag").locator("visible=true")).toBeVisible();
   await expect(busyRow.getByText("I Omloop van de Denderstreek").locator("visible=true")).toBeVisible();
-  // Tabellen må stadig ikke rulle vandret.
-  const extra = await bench.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(extra).toBeLessThanOrEqual(1);
+  // Hele ord, ingen forkortelser (ejerregel), og grunden gør ikke rækken højere: 33 px på computer.
+  const injuredRow = bench.getByTestId("planning-squad-row").filter({ hasText: "Joaquin Ibarra" });
+  await expect(injuredRow.getByText("Skadet", { exact: true }).locator("visible=true")).toBeVisible();
+  await expect(bench.getByTestId("planning-squad-table")).not.toContainText("SKD");
+  if (!mobile()) {
+    const heights = await bench.getByTestId("planning-squad-row").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
+    expect(new Set(heights)).toEqual(new Set([33]));
+    await expect(lockedRow.getByTestId("planning-lock-reason")).toBeVisible();
+    await expect(injuredRow.getByText(/^Rask igen /).locator("visible=true")).toBeVisible();
+    // Rollens tekst er ikke klippet af den lavere kontrol: 26 px uden luft over og under.
+    expect(await bench.getByTestId("planning-squad-table").locator("tbody select:visible").first().evaluate((el) => [el.getBoundingClientRect().height, getComputedStyle(el).paddingTop])).toEqual([26, "0px"]);
+    await expect(bench.getByTestId("planning-lock-reason").locator("visible=true")).toHaveCount(await bench.getByTestId("planning-lock-reason").count());
+  }
+  // Tabellen må stadig ikke rulle vandret, heller ikke på en mindre computerskærm.
+  for (const width of mobile() ? [390] : [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => bench.getByTestId("planning-squad-table").evaluate((el) => el.scrollWidth - el.clientWidth), { message: `${width} px` }).toBeLessThanOrEqual(1);
+  }
 });
 
 test("løbsnavnet linker til løbssiden (#9504)", async ({ page }) => {
   await openRace(page);
   await expect(page.locator(RACE_LINK).locator("visible=true").first()).toHaveText(RACE_NAME);
+});
+
+test("løbsnavnet i mobilarket har en trykflade på mindst 44 px (#9504)", async ({ page }) => {
+  test.skip(!mobile(), "arket findes kun på telefon");
+  await openRace(page);
+  const link = page.getByTestId("planning-sheet-title").getByRole("link", { name: RACE_NAME });
+  await shot(page, "ark", [link]);
+  const box = await link.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.width).toBeGreaterThanOrEqual(44);
 });
 
 test("Startlister har et fast link til andre divisioner (#9504)", async ({ page }) => {
@@ -103,7 +132,8 @@ test("Startlister har et fast link til andre divisioner (#9504)", async ({ page 
   await link.click();
   await expect(page).toHaveURL(/scope=others/);
   const board = page.getByTestId("planning-distribute");
-  await expect(board.getByRole("heading", { name: "Startlister", exact: true }).first()).toBeVisible();
+  // Sidens egen overskrift ved siden af "Tilbage til ugen", ikke den inde i tavlen.
+  await expect(board.locator(":scope > div > h2")).toHaveText("Startlister");
   await board.getByRole("button", { name: "Tilbage til ugen" }).click();
   await expect(page).not.toHaveURL(/scope=/);
 });
@@ -119,6 +149,57 @@ test("ugemte ændringer: linket væk spørger først, og nej bliver på siden (#
   await page.locator(RACE_LINK).locator("visible=true").first().click();
   await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
   await expect(page).toHaveURL(/\/planning\/workbench/);
+});
+
+/** Tæller spørgsmålene og svarer nej. */
+function refuseToLeave(page: Page) {
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  return asked;
+}
+
+test("ugemte ændringer: Andre divisioner spørger først, og nej bliver på fanen (#9504)", async ({ page }) => {
+  const bench = await openRace(page);
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await bench.getByText("Startlister", { exact: true }).click();
+  const asked = refuseToLeave(page);
+  await bench.getByTestId("planning-other-divisions").click();
+  await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
+  await expect(page).not.toHaveURL(/scope=others/);
+  await expect(bench.getByTestId("planning-startlists")).toBeVisible();
+});
+
+test("en kladde fra Handlinger: linket væk spørger også først (#9504)", async ({ page }) => {
+  await setup(page, { planning_workbench: true });
+  await page.goto("/planning/workbench");
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await expect(page.getByTestId("planning-bulk-draft")).toBeVisible();
+  await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
+  const asked = refuseToLeave(page);
+  await page.locator(RACE_LINK).locator("visible=true").first().click();
+  await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+});
+
+test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async ({ page }) => {
+  await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 1500);
+  await page.goto("/planning");
+  const skeleton = page.getByTestId("planning-skeleton");
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton.getByRole("heading", { name: "Planlægning" })).toBeVisible();
+  await expect(skeleton).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("main .animate-spin")).toHaveCount(0);
+  const before = await skeleton.getByRole("heading", { level: 1 }).boundingBox();
+  await shot(page, "vent", [skeleton]);
+  await expect(page.getByTestId("planning-workbench-page")).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+  const after = await page.getByRole("heading", { name: "Planlægning", level: 1 }).boundingBox();
+  expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1);
 });
 
 test("den gamle side blinker ikke før den nye, når den nye er standard (#9504)", async ({ page }) => {
@@ -144,7 +225,9 @@ test("uden kontakten vises den gamle side som før (#9504)", async ({ page }) =>
 test("svarer kontakterne for sent, vises den gamle side og bliver stående (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 5000);
   await page.goto("/planning");
-  await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible();
+  await expect(page.getByTestId("planning-skeleton")).toBeVisible();
+  // Den gamle side venter højst 2 sekunder på svaret (plads til en travl maskine).
+  await expect(page.getByRole("tab", { name: "Holdudtagelse" })).toBeVisible({ timeout: 3500 });
   // Knappen til den nye side kommer, når svaret er der; siden må ikke skifte af sig selv.
   await expect(page.getByRole("link", { name: "Prøv den nye planlægningsside" })).toBeVisible({ timeout: 10_000 });
   await expect(page).toHaveURL(/\/planning$/);

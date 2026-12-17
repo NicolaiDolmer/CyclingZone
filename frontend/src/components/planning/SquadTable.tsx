@@ -40,6 +40,8 @@ const CHIP =
   "inline-flex items-center justify-center text-2xs font-semibold leading-none px-1.5 py-0.5 rounded-cz shrink-0";
 const NEUTRAL = "bg-cz-subtle text-cz-2 border border-cz-border";
 const TYPES = new Set(RIDER_TYPE_KEYS);
+/** Kan rytteren ikke vaelges til eller fra, skal grunden kunne ses (#9504). */
+const lockedRow = (row: SquadRow) => !row.selectable || row.trainNowLocked;
 const Tooltip = TooltipBase as unknown as (props: Record<string, unknown>) => any;
 
 /** ?-ikonet ved en kolonne (#8419 punkt 9): kort forklaring i en boble; tryk eller hover viser den. */
@@ -63,25 +65,25 @@ function ColumnHelp({ text, column }: { text: string; column: string }) {
   );
 }
 
-function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, raceWidth = compact ? "max-w-[4rem]" : "max-w-[6.5rem]" }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; compact?: boolean; raceWidth?: string }) {
+function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, reasonOnly = false }: { row: SquadRow; detail?: RiderDetail; seasonYear: number | null; trainNowLabel?: string; compact?: boolean; reasonOnly?: boolean }) {
   const { t } = useTranslation("planning");
   const { t: tRider, i18n } = useTranslation("rider");
   // U23 som paa holdsiden (RiderBadges "u23", samme aldersregel); skadet med "Rask igen <dato>" som paa rytterprofilen.
-  const u23 = detail ? isU23(detail.birthdate, seasonYear) : false;
+  const u23 = !reasonOnly && detail ? isU23(detail.birthdate, seasonYear) : false;
   const badges = [u23 && "u23", row.injured && "injured", row.outgoing && "outgoing"];
   const fitAgain = row.injured && detail ? injuryFitAgainDate(detail.injuredUntil) : null;
   const approx = detail ? injuryTimeLeft({ injured_until: detail.injuredUntil, injury_race_days_left: detail.injuryRaceDaysLeft }).unit === "race_day" : false;
   return (
     // Paa pc staar maerker og "Rask igen <dato>" paa én linje (ejer 14/11); paa mobil maa de bryde under navnet.
     <span className="inline-flex flex-wrap items-center gap-1 sm:flex-nowrap">
-      <RiderBadges badges={badges} />
+      <RiderBadges badges={badges} appearance="badge" />
       {fitAgain && (() => {
         const date = formatShortDate(fitAgain, i18n.language, false);
         const full = tRider(approx ? "condition.fitAgainApprox" : "condition.fitAgain", { date });
         // Trang tabel: kun datoen (hele teksten i titlen), saa tabellen bliver i kortet.
         return (
           <span className="whitespace-nowrap text-2xs leading-tight text-cz-3" data-testid="planning-fit-again" title={full}>
-            {compact ? date : full}
+            {compact && !reasonOnly ? date : full}
           </span>
         );
       })()}
@@ -90,7 +92,7 @@ function StatusCell({ row, detail, seasonYear, trainNowLabel, compact = false, r
       {row.busyIn && (
         // Hele "I <loeb>" i almindelig skrift; kun et meget langt navn afkortes (titlen har resten).
         <span
-          className={`inline-block ${raceWidth} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}
+          className={`inline-block ${compact ? (reasonOnly ? "max-w-[8rem]" : "max-w-[6.5rem]") : "max-w-[10rem]"} truncate rounded-cz border border-cz-border bg-cz-subtle px-1.5 py-0.5 text-2xs leading-none text-cz-2`}
           title={t("status.busyTitle", { race: row.busyIn })}
         >
           {t("status.busy", { race: row.busyIn })}
@@ -221,8 +223,11 @@ export default function SquadTable({
   const fullWidth = useRef(0);
   const [optional, setOptional] = useState<OptionalColumn[]>(readColumnsPref);
   const shown = (key: OptionalColumn) => optional.includes(key);
+  // #9504: er en rytter laast, vises Status-kolonnen med grunden, ogsaa naar spilleren har skjult den; saa
+  // staar grunden paa raekkens ene linje. Alder og andre maerker kommer kun med, naar kolonnen er valgt til.
+  const showStatus = shown("status") || rows.some(lockedRow);
   const optionalKeys = OPTIONAL_COLUMNS.filter((c) => c !== "load" || showLoad);
-  const shape = `${rows.length}|${showLoad ? 1 : 0}|${optional.join(",")}`;
+  const shape = `${rows.length}|${showLoad ? 1 : 0}|${optional.join(",")}|${showStatus ? 1 : 0}`;
   const lastShape = useRef(shape);
   useLayoutEffect(() => {
     const box = wrapRef.current;
@@ -282,7 +287,7 @@ export default function SquadTable({
       {label}
     </SortableTh>
   );
-  const td = "px-1.5 py-[7px] font-data text-[13px] tabular-nums";
+  const td = "px-1.5 py-[7px] sm:py-[3px] font-data text-[13px] tabular-nums";
 
   return (
     <>
@@ -314,7 +319,7 @@ export default function SquadTable({
           <tr>
             {th("pick", compact ? <span className="sr-only">{t("squad.pick")}</span> : t("squad.pick"), { numeric: false, title: t("squad.pick") })}
             {th("name", t("squad.rider"), { numeric: false, visibility: "table-cell" })}
-            {th("status", t("squad.status"), { numeric: false, visibility: shown("status") ? "hidden sm:table-cell" : "hidden", help: helpFor("status", t("squad.status")) })}
+            {th("status", t("squad.status"), { numeric: false, visibility: showStatus ? "hidden sm:table-cell" : "hidden", help: helpFor("status", t("squad.status")) })}
             {th("role", t("squad.role"), { numeric: false, help: helpFor("role", t("squad.role")) })}
             {th("type", t("squad.type"), { numeric: false, help: helpFor("type", t("squad.type")) })}
             {th("rating", t("squad.short.rating"), { visibility: onMobile("rating"), title: t("squad.rating"), help: helpFor("rating", t("squad.rating")) })}
@@ -349,10 +354,10 @@ export default function SquadTable({
               <tr
                 key={row.id}
                 data-testid="planning-squad-row"
-                // Samme mindstehoejde paa pc for raekker med og uden rollevaelger (ejer 14/11: jaevne raekker).
-                className={`border-t border-cz-border sm:h-[46px] ${checked ? "bg-cz-subtle" : ""} ${dim ? "text-cz-3" : ""}`}
+                // 33 px paa pc med 26 px kontroller (TASTE), ens for raekker med og uden rollevaelger (ejer 14/11).
+                className={`border-t border-cz-border sm:h-[33px] ${checked ? "bg-cz-subtle" : ""} ${dim ? "text-cz-3" : ""}`}
               >
-                <td className={`hidden px-1.5 py-[7px] sm:table-cell ${edge("pick")}`}>
+                <td className={`hidden px-1.5 py-[3px] sm:table-cell ${edge("pick")}`}>
                   <label className={`flex items-center justify-center ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
                     <input
                       type="checkbox"
@@ -364,7 +369,7 @@ export default function SquadTable({
                     />
                   </label>
                 </td>
-                <td className="w-full px-1.5 py-1 text-left sm:w-auto sm:py-[7px]">
+                <td className="w-full px-1.5 py-1 text-left sm:w-auto sm:py-[3px]">
                   <div className="flex items-start gap-1 sm:block">
                     {/* Mobil: afkrydsningen i navnecellen med en tommelflade paa 44 x 44. */}
                     <label className={`-ms-1.5 flex h-11 w-11 shrink-0 items-center justify-center sm:hidden ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}>
@@ -406,30 +411,28 @@ export default function SquadTable({
                         <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} />
                         {peak && <PeakMark peak={peak} />}
                       </div>
-                      {/* Pc (#9504): er Status-kolonnen skjult, staar grunden til, at rytteren er laast, under navnet. */}
-                      {!shown("status") && (!row.selectable || row.trainNowLocked) && (
-                        <div className="mt-0.5 hidden leading-none sm:block" data-testid="planning-lock-reason">
-                          <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} raceWidth="max-w-[10rem]" />
-                        </div>
-                      )}
                     </div>
                   </div>
                 </td>
-                <td className={`${shown("status") ? "hidden sm:table-cell" : "hidden"} px-1.5 py-[7px] text-left`}>
-                  <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} compact={compact} />
+                <td className={`${showStatus ? "hidden sm:table-cell" : "hidden"} px-1.5 py-[3px] text-left`}>
+                  {(shown("status") || lockedRow(row)) && (
+                    <div data-testid={lockedRow(row) ? "planning-lock-reason" : undefined}>
+                      <StatusCell row={row} detail={detail} seasonYear={seasonYear} trainNowLabel={trainNowLabel} compact={compact} reasonOnly={!shown("status")} />
+                    </div>
+                  )}
                 </td>
-                <td className="hidden px-1.5 py-[7px] text-left sm:table-cell">
+                <td className="hidden px-1.5 py-[3px] text-left sm:table-cell">
                   {checked ? (
                     readOnly ? (
                       <span className="text-[13px] text-cz-2">{t(`role.${roleOf(selection, row.id)}`)}</span>
                     ) : (
-                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className={compact ? "min-w-[6.75rem]" : undefined} />
+                      <RoleSelect row={row} selection={selection} roles={roles} onRole={onRole} className={`h-[26px] py-0! ${compact ? "min-w-[6.25rem] pe-7!" : "min-w-[8rem]"}`} />
                     )
                   ) : (
                     <span className="text-cz-3">-</span>
                   )}
                 </td>
-                <td className="hidden px-1.5 py-[7px] text-left text-[13px] text-cz-2 sm:table-cell">
+                <td className="hidden px-1.5 py-[3px] text-left text-[13px] text-cz-2 sm:table-cell">
                   {type ? (
                     // Ryttertypen som maerket paa de andre tabeller; aldrig afkortet.
                     <RiderTypeBadge primaryType={row.type} secondaryType={null} />
@@ -440,7 +443,7 @@ export default function SquadTable({
                 <td className={`${onMobile("rating")} whitespace-nowrap text-right ${td}`}>{row.rating ?? <span className="text-cz-3">-</span>}</td>
                 <td className={`${onMobile("form")} whitespace-nowrap text-right ${td}`}>
                   {/* Formtoppen staar under formtallet (pc), saa kolonnen ikke bliver bredere. */}
-                  <span className="inline-flex flex-col items-end leading-tight">
+                  <span className="inline-flex flex-col items-end leading-none">
                     <span>{row.form ?? <span className="text-cz-3">-</span>}</span>
                     {peak && <span className="hidden sm:inline"><PeakMark peak={peak} /></span>}
                   </span>
@@ -449,7 +452,7 @@ export default function SquadTable({
                   <FatigueCell value={row.fatigue} compact={compact} />
                 </td>
                 {showLoad && (
-                  <td className={`${optionalOnPc("load", mobileColumns.includes("load"))} px-1.5 py-[7px] text-left`}>
+                  <td className={`${optionalOnPc("load", mobileColumns.includes("load"))} px-1.5 py-[3px] text-left`}>
                     <LoadCell value={row.load} />
                   </td>
                 )}

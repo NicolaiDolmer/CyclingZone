@@ -22,7 +22,8 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import type { MouseEvent, ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, PageLoader, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
 import RaceWorkbench, { type RaceWorkbenchHandle } from "../components/planning/RaceWorkbench.tsx";
@@ -170,7 +171,7 @@ function Toggle({ pressed, onClick, children }: { pressed: boolean; onClick: () 
 
 export default function PlanningWorkbenchPage() {
   const flag = usePlanningWorkbenchFlag();
-  if (flag === null) return <PageLoader />;
+  if (flag === null) return <PlanningSkeleton />;
   if (flag === false) return <Navigate to="/planning" replace />; // kontakten er slukket: den nye rute findes ikke
   return <Workbench />;
 }
@@ -669,14 +670,15 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
-  // #9504: links vaek fra loebet (loebssiden, andre divisioner) spoerger foerst ved ugemte aendringer.
+  // #9504: links vaek fra loebet (loebssiden, andre divisioner) spoerger foerst ved ugemte aendringer, ogsaa en
+  // kladde fra Handlinger.
   // Et klik, der aabner en ny fane, forlader ingenting.
   const askBeforeLeaving = useCallback(
     (e: MouseEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (workbenchRef.current?.isDirty() && !window.confirm(tr("racehub.leaveUnsaved"))) e.preventDefault();
+      if ((workbenchRef.current?.isDirty() || hasDraft) && !window.confirm(tr("racehub.leaveUnsaved"))) e.preventDefault();
     },
-    [tr],
+    [tr, hasDraft],
   );
   const closeDistribute = () => {
     const back: PlanningMode = searchParams.get("returnView") === "season" ? "season" : mode;
