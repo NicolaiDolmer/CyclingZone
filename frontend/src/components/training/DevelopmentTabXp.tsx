@@ -382,13 +382,15 @@ function Abilities({ row, phone }: { row: DevRow; phone: boolean }) {
   );
 }
 
-// The optional columns: the one-line gold badge (124 px) holds the natural type (#7947, owner 23/11), the
+// The optional columns: the natural type on one line as plain text (128 px; #7947, owner 23/11; #9447:
+// 4 px wider than the gold box needed, because plain text follows the cell's 12 px and the longest English
+// name is 102 px), the
 // grey tag (84 px) the short role name, "Rating, 30 d" (84 px) a signed number; the headers may wrap.
 // With the default (natural only) the table fits the content width at 1440 without scrolling; the
 // minimum width grows with the columns shown. Ejer 20/11: XP/day is one number now (no sparkline),
 // so its column is narrow and "Natural type" plus "Rating, 30 d" still fit at 1440.
 const BASE_MIN_WIDTH = 948;
-const OPTIONAL_WIDTH: Record<DevColumnKey, number> = { natural: 124, role: 84, rating30: 84 };
+const OPTIONAL_WIDTH: Record<DevColumnKey, number> = { natural: 128, role: 84, rating30: 84 };
 const BASE_COLS = 9;
 
 function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; sort: SortState; onSort: (k: SortKey) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
@@ -406,7 +408,7 @@ function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus
         <tr className="border-b border-cz-border">
           <th className="w-[44px]"><span className="sr-only">{t("developmentXp.abilitiesCol")}</span></th>
           <SortHead k="rider" label={t("colRider")} className="w-[168px]" sort={sort} onSort={onSort} />
-          {showNatural && <SortHead k="natural" label={t("developmentXp.colNatural")} wrap className="w-[124px]" sort={sort} onSort={onSort} />}
+          {showNatural && <SortHead k="natural" label={t("developmentXp.colNatural")} wrap className="w-[128px]" sort={sort} onSort={onSort} />}
           {showRole && <SortHead k="role" label={t("developmentXp.colRoleNow")} wrap className="w-[84px]" sort={sort} onSort={onSort} />}
           <SortHead k="age" label={tRiders("table.age")} className="w-[52px]" sort={sort} onSort={onSort} />
           <SortHead k="rating" label={t("developmentXp.colRating")} className="w-[70px]" sort={sort} onSort={onSort} />

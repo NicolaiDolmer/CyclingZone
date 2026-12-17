@@ -1,0 +1,119 @@
+// #9447 (ejer 17/12: "Ja, tekst overalt"): foer/efter-billeder af de syv tabeller, hvor
+// rytterens naturlige rolle gik fra guldtonet boks til almindelig tekst.
+//
+//   node pr-screens/9447-role-text/shots.mjs efter   # nuvaerende kode
+//   node pr-screens/9447-role-text/shots.mjs foer    # kode fra main (skift de syv filer foerst:
+//                                                    #  git checkout origin/main -- <filerne>)
+//
+// Starter selv Vite med preview-mocken (VITE_PREVIEW_MOCK: ingen login, ingen backend, kun
+// proevedata, aldrig rigtige spillerdata), tager billederne med Playwright fra
+// frontend/node_modules og lukker serveren igen. Uddata: denne mappe
+// (<nr>-<tabel>-<foer|efter>-<1440|390>.png + maalinger-<tilstand>.json).
+// CZ_CHROMIUM peger paa en Chromium, hvis Playwrights egen ikke er installeret.
+import { createRequire } from "node:module";
+import { writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const FRONTEND = resolve(HERE, "../../frontend");
+const require = createRequire(resolve(FRONTEND, "package.json"));
+const mode = process.argv[2] === "foer" ? "foer" : "efter";
+const port = Number(process.env.CZ_SHOT_PORT || 5294);
+const base = `http://127.0.0.1:${port}`;
+
+process.env.VITE_PREVIEW_MOCK = "1";
+process.env.VITE_E2E = "1";
+process.env.VITE_API_URL = base;
+process.env.VITE_PUBLIC_APP_URL = base;
+process.env.VITE_SUPABASE_URL = "https://cycling-zone-e2e.supabase.co";
+process.env.VITE_SUPABASE_ANON_KEY = "e2e-anon-key";
+
+const CONSENT = JSON.stringify({ necessary: true, analytics: false, updated_at: "2026-11-19T00:00:00Z" });
+const VIEW = { 390: { width: 390, height: 844 }, 1440: { width: 1440, height: 900 } };
+const NATURAL = /^(Natural role|Type)$/;
+
+// tab: fane der skal trykkes paa foerst. unfold: aabn foerste raekke paa telefon (rollen staar i udfoldningen).
+const TABLES = [
+  { key: "1-scoutrapporter", url: "/scouting?tab=reports" },
+  { key: "2-holdets-udvikling", url: "/team?tab=development" },
+  { key: "3-akademi-talenter", url: "/academy", tab: /^Your talents/ },
+  { key: "4-ungdomstrup", url: "/squads/u23" },
+  { key: "5-planlaegning-trup", url: "/planning/workbench?race=wb-dender" },
+  { key: "6-holdudtagelse", url: "/races/race-free-1?tab=team" },
+  { key: "7-traening-udvikling", url: "/training?tab=development&xp=1", unfold: true },
+];
+
+const { createServer } = await import(pathToFileURL(require.resolve("vite")).href);
+const { chromium } = require("playwright");
+const server = await createServer({
+  root: FRONTEND,
+  configFile: resolve(FRONTEND, "vite.config.js"),
+  server: { port, strictPort: true, host: "127.0.0.1", hmr: false, fs: { strict: false } },
+  logLevel: "error",
+});
+await server.listen();
+const results = [];
+let browser = null;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CZ_CHROMIUM || undefined,
+    args: ["--font-render-hinting=none", ...(process.env.CZ_CHROMIUM ? ["--no-sandbox"] : [])],
+  });
+  for (const table of TABLES) {
+    for (const vw of [1440, 390]) {
+      const phone = vw === 390;
+      const ctx = await browser.newContext({ viewport: VIEW[vw], deviceScaleFactor: 2, isMobile: phone, hasTouch: phone });
+      await ctx.addInitScript((c) => {
+        try {
+          localStorage.setItem("cz_consent_v1", c);
+          localStorage.setItem("cz_lang", "en");
+          localStorage.setItem("cz-theme", "light");
+        } catch { /* uden storage vises standarden */ }
+      }, CONSENT);
+      const page = await ctx.newPage();
+      await page.goto(base + table.url, { waitUntil: "load" });
+      await page.waitForSelector("main", { timeout: 60000 });
+      await page.waitForTimeout(4000);
+      if (table.tab) {
+        await page.getByRole("tab", { name: table.tab }).first().click();
+        await page.waitForTimeout(1500);
+      }
+      if (phone) {
+        // Telefon: rollen er en valgfri kolonne bag kolonne-knapperne (TABLE_STANDARD); vaelg den.
+        const chip = page.getByRole("group", { name: /^Choose columns$/ }).getByRole("button", { name: NATURAL }).first();
+        if (await chip.count() && (await chip.getAttribute("aria-pressed")) !== "true") {
+          await chip.click();
+          await page.waitForTimeout(800);
+        }
+        if (table.unfold) {
+          await page.locator('[data-testid="development-xp-row"] button[aria-expanded="false"]').first().click();
+          await page.waitForTimeout(800);
+        }
+      }
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => {
+        const visible = (e) => e.getClientRects().length > 0;
+        const roles = [...document.querySelectorAll('[title^="Natural role"]')].filter(visible);
+        roles[0]?.scrollIntoView({ block: "center", inline: "nearest" });
+        return {
+          roles: roles.length,
+          goldBoxes: roles.filter((e) => /bg-cz-accent/.test(e.className)).length,
+          plainText: roles.filter((e) => !/bg-cz-accent/.test(e.className)).length,
+          first: roles.slice(0, 3).map((e) => e.textContent.trim()),
+          hScroll: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      await page.waitForTimeout(400);
+      const file = `${table.key}-${mode}-${vw}.png`;
+      await page.screenshot({ path: join(HERE, file) });
+      results.push({ file, url: table.url, ...m });
+      console.log(file, JSON.stringify(m));
+      await ctx.close();
+    }
+  }
+} finally {
+  if (browser) await browser.close();
+  await server.close();
+}
+writeFileSync(join(HERE, `maalinger-${mode}.json`), `${JSON.stringify(results, null, 2)}\n`);
