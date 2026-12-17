@@ -160,7 +160,14 @@ test("race centre: live, upcoming and finished cards render for today's stages",
   await expect(main.getByText("Lars Bendtsen")).toBeVisible();
   await expect(main.getByText("Din rytter").first()).toBeVisible();
   await expect(main.getByRole("link", { name: "Fuldt resultat" })).toBeVisible();
-  await expect(main.getByRole("link", { name: "Se løbsfilmen" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Se løbsfilmen" }).first()).toBeVisible();
+  // #9447 (ejer-valg 1A): én gold primary pr. view. Kun Live-kortets "Se live"
+  // er gold; "Se løbsfilmen" er secondary på alle afsluttede kort.
+  await expect(main.locator("a.bg-cz-accent")).toHaveCount(1);
+  await expect(main.locator("a.bg-cz-accent")).toHaveText(/Se live/);
+  for (const film of await main.getByRole("link", { name: "Se løbsfilmen" }).all()) {
+    await expect(film).not.toHaveClass(/bg-cz-accent/);
+  }
   // Regression guard: de to result_type-grupper (planRaceResultQueries) må
   // ALDRIG lække ind i hinanden eller duplikere — vinderen står kun én gang,
   // ikke to (mock-routen skal filtrere på race_id/stage_number/result_type,

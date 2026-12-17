@@ -82,3 +82,16 @@ test("#9447: divisionens navn vises uden lang tankestreg (divisionLabel)", () =>
 test("#9447: kortets padding følger kort-opskriften (16 px på telefon, 20 px fra sm)", () => {
   assert.match(source, /<Card className="flex flex-col p-4 sm:p-5"/);
 });
+
+test("#9447 (ejer-valg 1A): kun Live-kortets \"Watch live\" er gold; filmen er secondary", () => {
+  const primaries = source.match(/variant: "primary"/g) ?? [];
+  assert.equal(primaries.length, 1, "én gold primary i kortet");
+  assert.match(
+    source,
+    /variant: "primary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchLive"\)\}/,
+  );
+  assert.match(
+    source,
+    /variant: "secondary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchFilm"\)\}/,
+  );
+});

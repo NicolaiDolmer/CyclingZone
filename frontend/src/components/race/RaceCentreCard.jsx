@@ -1,10 +1,10 @@
 // #3858 (bølge 2 — Race Centre, mockup-kontrakt godkendt 17/8): ét etape-kort
-// på sendefladen. Tre tilstande, én gold primary-knap pr. tilstand:
+// på sendefladen. Tre tilstande:
 //   LIVE     — rødt mærke + seneste film-linje + afspilnings-meter +
-//              gold "Watch live"
+//              gold "Watch live" (eneste gold på siden, se #9447 nedenfor)
 //   UPCOMING — nedtælling + opstillings-status + ghost "Review tactics"
-//   FINISHED — top-resultat m. egen rytter fremhævet + gold "Watch the race
-//              film" + ghost "Full result"
+//   FINISHED — top-resultat m. egen rytter fremhævet + secondary "Watch the
+//              race film" + ghost "Full result"
 //
 // Ren præsentation: AL afledning (tilstand, afspilnings-km, podie, egen bedste)
 // sker i lib/raceCentre.js og gives ind som props — komponenten regner intet ud.
@@ -14,6 +14,8 @@
 // #9447 (designgennemgang 17/12): kortet følger de godkendte regler for små
 // labels (sætningsstil bag sentence_case_8725, som kittet), mærker (kittets ene
 // Badge, #9065) og divisionens navn (divisionLabel, #6514: ingen lang tankestreg).
+// Ejer-valg 1A (17/12): én gold primary pr. view er bindende, så kun Live-kortets
+// "Watch live" er gold; "Watch the race film" er secondary.
 import { Link } from "react-router";
 import {
   Card,
@@ -185,9 +187,9 @@ export default function RaceCentreCard({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-cz-border pt-3">
-        {/* Gold er forbeholdt managerens EGNE løb: "Watch live" og "Watch the
-            race film" er hans dag. Andre divisioners løb er presse-lag og får
-            en stille indgang, så guldet ikke inflateres på tværs af striben. */}
+        {/* Gold er forbeholdt managerens EGET live-løb ("Watch live"), så siden
+            har én gold primary (#9447, ejer-valg 1A). "Watch the race film" er
+            secondary; andre divisioners løb får en stille indgang. */}
         {state === "live" && (card.isOwn ? (
           <Link to={raceHref} className={buttonClass({ variant: "primary", size: "sm" })}>
             <PlayIcon size={14} aria-hidden="true" />
@@ -209,7 +211,7 @@ export default function RaceCentreCard({
               {t("raceCentre.action.fullResult")}
             </Link>
             {hasFilm && card.isOwn && (
-              <Link to={raceHref} className={buttonClass({ variant: "primary", size: "sm" })}>
+              <Link to={raceHref} className={buttonClass({ variant: "secondary", size: "sm" })}>
                 <PlayIcon size={14} aria-hidden="true" />
                 {t("raceCentre.action.watchFilm")}
               </Link>
