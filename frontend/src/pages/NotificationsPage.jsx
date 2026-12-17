@@ -363,9 +363,8 @@ function renderNotificationMessage(notification, tBackend) {
 // lists inside cards" + TASTE §3 "kort inde i kort"). Rammen er tabel-rammen
 // (WRAP), fordi filteret bor øverst i den (TASTE P21, ejer 17/12 valg A).
 // Række: 13px lodret luft, titel 13.5px, metalinje i data-font 11px.
-const ROW = "flex items-start gap-3 px-4 py-[13px]";
 // Ingen hover-flade: ikonfeltet har samme tone (bg-cz-subtle) og ville forsvinde i den.
-const ROW_ACTIONABLE = " cursor-pointer";
+const ROW = "flex items-start gap-3 px-4 py-[13px]";
 const ROW_TITLE = "text-[13.5px] leading-snug";
 const ROW_META = "mt-1 font-data text-2xs tabular-nums text-cz-3";
 const ICON_TILE = "flex h-9 w-9 shrink-0 items-center justify-center rounded-cz bg-cz-subtle";
@@ -924,7 +923,7 @@ export default function NotificationsPage() {
                   const isActionable = !n.is_read || Boolean(link);
                   return (
                     <div key={n.id}
-                      className={`${ROW}${isActionable ? ROW_ACTIONABLE : ""}`}
+                      className={`${ROW}${isActionable ? " cursor-pointer" : ""}`}
                       onClick={isActionable ? () => {
                         if (!n.is_read) markRead(n.id);
                         if (!link) return;
@@ -992,7 +991,7 @@ export default function NotificationsPage() {
                 const aggregateLink = resolveAggregateLink(entry, config.link);
                 return (
                   <div key={entry.key}>
-                    <div className={`${ROW}${ROW_ACTIONABLE}`}
+                    <div className={`${ROW} cursor-pointer`}
                       onClick={() => {
                         if (entry.any_unread) markManyRead(ids);
                         toggleAggregate(entry.key);
@@ -1123,7 +1122,7 @@ export default function NotificationsPage() {
                 const PendingIcon = PENDING_KIND_ICON[item.kind];
                 return (
                 <div key={`${item.kind}-${item.id}`}
-                  className={`${ROW}${ROW_ACTIONABLE}`}
+                  className={`${ROW} cursor-pointer`}
                   onClick={() => { logEvent("notification_clicked", { kind: item.kind }); navigateFromInbox(item.link); }}>
                   <div className={`${ICON_TILE} text-cz-accent-t`}>
                     {PendingIcon ? <PendingIcon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}

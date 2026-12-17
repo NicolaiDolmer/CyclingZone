@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Inbox",
+      "area": "interface",
+      "en": {
+        "title": "Inbox is calmer and asks before deleting.",
+        "body": "Messages are now rows in one list, with the filter at the top of the list. Delete read is a grey button, and I ask you to confirm before I delete."
+      },
+      "da": {
+        "title": "Indbakken er roligere og spørger før sletning.",
+        "body": "Beskederne er nu rækker i én liste, med filteret øverst i listen. Slet læste er en grå knap, og jeg beder dig bekræfte, før jeg sletter."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}
