@@ -160,8 +160,9 @@ import {
 import * as transferNotif from "../lib/transferNotifications.js";
 import { withdrawCounterOffer, claimCounterForAccept, buildCounterOfferWithdrawnNotification } from "../lib/counterOfferWithdraw.js"; // #6463
 import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/parkedRiderGuard6181.js"; // #6181
+import { overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
-import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseTradeIssue, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
+import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, pendingReleaseAlreadyOrderedIssue, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
 import { sanitizeDmPrefs } from "../lib/discordDmPrefs.js";
 import { mergeEmailPrefs, resolveEmailPrefs, sanitizeEmailPrefs } from "../lib/emailPrefs.js";
@@ -1933,6 +1934,8 @@ async function loadOwnedRiderForExtension(req, riderId) {
   if (rider.is_retired) {
     return { error: { status: 409, body: { error: "This rider has retired", errorCode: "rider_retired" } } };
   }
+  const pending = await getPendingReleaseForRider(supabase, rider.id); // #9258: frigivelsen er endelig, en forlængelse ville gå tabt
+  if (pending) return { error: pendingReleaseTradeIssue(pending.raceName) };
   return { rider };
 }
 
@@ -2229,7 +2232,7 @@ router.post("/riders/:id/release", requireAuth, marketWriteLimiter, async (req, 
   releaseTeamState.at_risk_count = releaseAtRiskRiders.length;
   const releaseMarketGateApplied = await applySellerOutgoingAuctions6181(supabase, releaseTeamState, rider.id, { seasonNumber: currentSeason }); // #6181 PR 5
 
-  const releaseRiskViolation = getSquadRiskViolation(releaseTeamState, { outgoingCount: 1 + (releaseDefer ? await countPendingReleasesForTeam(supabase, req.team.id, { excludeRiderIds: releaseAtRiskRiders.map((r) => r.id) }) : 0) + (releaseMarketGateApplied ? 0 : await countSellerAuctionOutgoing(supabase, req.team.id, { skipRiderIds: [rider.id, ...releaseAtRiskRiders.map((r) => r.id)] })) }); // #2176: only fallback when M3 did not count it
+  const releaseRiskViolation = getSquadRiskViolation(releaseTeamState, { outgoingCount: 1 + await countPendingReleasesForTeam(supabase, req.team.id, { excludeRiderIds: releaseAtRiskRiders.map((r) => r.id) }) + (releaseMarketGateApplied ? 0 : await countSellerAuctionOutgoing(supabase, req.team.id, { skipRiderIds: [rider.id, ...releaseAtRiskRiders.map((r) => r.id)] })) }); // #2176: only fallback when M3 did not count it
   if (releaseRiskViolation) {
     return res.status(409).json({
       error: `You can't drop below ${releaseRiskViolation.minRiders} riders once contract expiry and retirement risk at the next season change are counted`,
@@ -2353,6 +2356,11 @@ router.post("/riders/:id/academy-release", requireAuth, marketWriteLimiter, asyn
 
   const auctionGuard = await assertRiderNotOnActiveAuction(rider.id);
   if (auctionGuard.error) return res.status(auctionGuard.error.status).json(auctionGuard.error.body);
+  const academyPendingRelease = await getPendingReleaseForRider(supabase, rider.id); // #9258: systemets frigivelse venter på løbet
+  if (academyPendingRelease) {
+    const issue = pendingReleaseAlreadyOrderedIssue(academyPendingRelease.raceName);
+    return res.status(issue.status).json(issue.body);
+  }
 
   const { data: season, error: seasonErr } = await supabase
     .from("seasons").select("id, number").eq("status", "active").maybeSingle();
@@ -8179,6 +8187,10 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
 
 
   if (error) {
+    if (isPendingReleaseGuardError(error)) { // #9258: frigivelsen blev skrevet mellem tjekket ovenfor og oprettelsen
+      const issue = await getPendingReleaseTradeIssue(supabase, rider.id) ?? pendingReleaseTradeIssue(null);
+      return res.status(issue.status).json(issue.body);
+    }
     // Unique-violation på uniq_auctions_one_active_per_rider betyder en parallel
     // request (typisk dobbeltklik) lige nåede at oprette auktion på samme rytter
     // mellem vores SELECT-tjek ovenfor og denne INSERT. Returner samme 409 som
@@ -8296,6 +8308,9 @@ router.post("/auctions/:id/bid", requireAuth, bidLimiter, async (req, res) => {
   if (isAuctionExpired(auction.calculated_end)) {
     return res.status(400).json({ error: "Auction has ended", errorCode: "auction_expired" });
   }
+
+  const bidPendingReleaseIssue = await getPendingReleaseTradeIssue(supabase, auction.rider_id); // #9258: han er på vej væk og kan ikke købes
+  if (bidPendingReleaseIssue) return res.status(bidPendingReleaseIssue.status).json(bidPendingReleaseIssue.body);
 
   // #194 race-confirm: hvis client sendte expected_current_price og det er stale,
   // returnér 409 så frontend kan vise confirm-modal med ny pris/min-bud.
@@ -8636,6 +8651,8 @@ router.patch("/auctions/:id/proxy", requireAuth, bidLimiter, async (req, res) =>
   if (isAuctionExpired(auction.calculated_end)) {
     return res.status(400).json({ error: "Auction has ended", errorCode: "auction_expired" });
   }
+  const proxyPendingReleaseIssue = await getPendingReleaseTradeIssue(supabase, auction.rider_id); // #9258: som bud
+  if (proxyPendingReleaseIssue) return res.status(proxyPendingReleaseIssue.status).json(proxyPendingReleaseIssue.body);
   // Block setting proxy on own rider auction (mirror bid-endpoint guard)
   if (auction.seller_team_id === req.team.id) {
     const { data: auctionRider } = await supabase
@@ -10189,7 +10206,7 @@ router.post("/admin/override-rider", requireAdmin, adminWriteLimiter, async (req
   // #3620: contract_end_season med — uden kolonnen læser contractOnAcquirePatch
   // en `undefined` og regenererer en eksisterende kontrakt i stedet for at arve den.
   // #3582: team_id med — bevægelses-loggen skal vide hvem rytteren blev flyttet FRA.
-  const { data: rider } = await supabase.from("riders").select("firstname, lastname, salary, base_value, prize_earnings_bonus, current_production_value, contract_end_season, team_id").eq("id", rider_id).single();
+  const { data: rider } = await supabase.from("riders").select("firstname, lastname, salary, base_value, prize_earnings_bonus, current_production_value, contract_end_season, team_id, pending_team_id").eq("id", rider_id).single();
   if (!rider) return res.status(404).json({ error: "Rytter ikke fundet" });
   // #1309: kontrakt-on-acquire — ved admin-tildeling til et hold sættes kontrakt
   // hvis rytteren er kontraktløs (salary=null), så invarianten "ejede har altid løn" holdes.
@@ -10216,6 +10233,17 @@ router.post("/admin/override-rider", requireAdmin, adminWriteLimiter, async (req
   // — vises i markedet men afvises af auktions-gaten (rider_is_academy).
   // #6920: squad med (seniorSquadPatch), ellers beholder en ungdomsrytter
   // squad='u23'/'junior' og optager en ungdomsplads uden at være i akademiet.
+  try {
+    // #9258: kører han et etapeløb, sker skiftet først, når løbet er slut.
+    const waiting = await overrideRiderWhileRacing(supabase, { riderId: rider_id, rider, teamId: team_id || null, patch: { ...seniorSquadPatch(), ...contractPatch } });
+    if (waiting) {
+      invalidateNamespace("riders");
+      return res.status(waiting.status).json(waiting.body);
+    }
+  } catch (raceError) {
+    captureException(raceError);
+    return res.status(500).json({ error: raceError.message });
+  }
   const { error } = await supabase.from("riders")
     .update({ team_id: team_id || null, pending_team_id: null, ...seniorSquadPatch(), acquired_at: team_id ? new Date().toISOString() : null, ...contractPatch }).eq("id", rider_id);
   if (error) return res.status(500).json({ error: error.message });

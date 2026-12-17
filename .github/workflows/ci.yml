@@ -241,6 +241,15 @@ jobs:
           cd ..
           node --test --test-reporter=spec scripts/seasonTransitionRank9302.pg.test.mjs
 
+      # Bruger PostgreSQL 17 fra trinnet ovenfor. To forbindelser paa samme tid (PGlite har kun een).
+      - name: Run system release concurrency on PostgreSQL 17 (#9258)
+        if: matrix.shard == 2
+        env:
+          CZ9258_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9258_PG_PORT: "54835"
+          CZ9258_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/systemRelease9258.pg17.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint
