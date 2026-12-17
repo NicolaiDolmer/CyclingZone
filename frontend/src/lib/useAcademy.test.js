@@ -80,7 +80,8 @@ for (const { name, start } of MUTATIONS) {
     const networkIdx = body.indexOf("if (res.networkError) return NETWORK_FAILURE;");
     assert.ok(networkIdx >= 0, `${name} skal returnere NETWORK_FAILURE eksplicit ved res.networkError`);
 
-    const dataReadIdx = body.indexOf("const data = res.data || {};");
+    // En JSDoc-typeangivelse om udtrykket er tilladt; rækkefølgen er det, prøven vogter.
+    const dataReadIdx = body.search(/const data = (?:\/\*\* @type \{any\} \*\/ \()?res\.data \|\| \{\}\)?;/);
     assert.ok(dataReadIdx > networkIdx, `${name}: networkError-tjekket skal ligge FØR res.data læses`);
 
     // Sikkerhedsnet: falder apiFetch selv alligevel (fx en uventet exception i

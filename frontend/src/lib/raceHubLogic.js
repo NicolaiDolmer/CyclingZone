@@ -48,6 +48,23 @@ export function isTrainNowLockedInColumn(column, riderId) {
   return Array.isArray(column?.trainNowLock?.riderIds) && column.trainNowLock.riderIds.includes(riderId);
 }
 
+// #3428: hvor mange løb og ryttere rammer "Ryd dag"? Kladden tæller, hvis der er én, ellers serverens
+// udtagelse. #9499: et løb, hvor en gemt rytter er låst af "Træn nu", springes over af serveren og tælles
+// derfor ikke med; ellers ville dialogen love at fjerne ryttere, der bliver stående.
+export function dayClearImpact(columns, drafts = {}) {
+  const raceIds = new Set();
+  const riderIds = new Set();
+  for (const column of columns ?? []) {
+    const saved = column.selection?.rider_ids || [];
+    if (column.withdrawn || saved.some((id) => isTrainNowLockedInColumn(column, id))) continue;
+    const ids = drafts[column.id]?.rider_ids || saved;
+    if (!ids.length) continue;
+    raceIds.add(column.id);
+    for (const id of ids) riderIds.add(id);
+  }
+  return { races: raceIds.size, riders: riderIds.size };
+}
+
 // #6383: ét samlet banner-grundlag for board og matrix: hvor mange ryttere er låst, og hvornår
 // trykkede holdet (tidligste pressedAt). locks = iterable af { riderIds, pressedAt } | null.
 export function trainNowLockSummary(locks) {

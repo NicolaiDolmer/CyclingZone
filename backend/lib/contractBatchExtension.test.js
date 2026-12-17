@@ -48,11 +48,13 @@ function singleExtensionsInARow(r, n, currentSeason) {
 }
 
 // ── Lille in-memory Supabase-mock (kun de kæder modulet bruger) ─────────────
-function makeDb({ riders = [], season = 4, consequences = [], failUpdateFor = null, onUpdate = null } = {}) {
+function makeDb({ riders = [], season = 4, consequences = [], failUpdateFor = null, onUpdate = null, pendingReleases = [] } = {}) {
   const tables = {
     riders: riders.map((r) => ({ ...r })),
     seasons: [{ number: season, status: "active" }],
     board_consequences: consequences.map((c) => ({ ...c })),
+    pending_rider_releases: pendingReleases.map((p) => ({ status: "pending", ...p })),
+    races: [{ id: "race-1", name: "Test Tour" }],
   };
   const updates = [];
 
@@ -198,6 +200,22 @@ test("quote: skriver intet, viser lønsum før/efter for hold og valgte", async 
   assert.equal(b.grantedSeasons, 1);
   assert.equal(b.capped, true);
   assert.deepEqual(res.body.salaryCap, { active: false, withinCap: true, cap: null });
+});
+
+test("#9258: en rytter, der kun kører et etapeløb færdigt, kan ikke forlænges, og intet skrives", async () => {
+  const db = makeDb({
+    riders: [rider({ id: "a" }), rider({ id: "b" })],
+    pendingReleases: [{ id: "p1", rider_id: "a", team_id: TEAM, race_id: "race-1" }],
+  });
+  const body = { items: [{ riderId: "a", seasons: 1 }, { riderId: "b", seasons: 1 }] };
+  const expected = [{ riderId: "a", errorCode: "rider_pending_release_trade", errorParams: { race: "Test Tour" } }];
+  const quote = await quoteBatchExtension({ supabase: db, teamId: TEAM, body, deps: noCap });
+  assert.deepEqual(quote.body.errors, expected);
+  assert.deepEqual(quote.body.riders.map((r) => r.riderId), ["b"]);
+  const applied = await applyBatchExtension({ supabase: db, teamId: TEAM, body, deps: noCap });
+  assert.equal(applied.status, 409);
+  assert.deepEqual(applied.body.errors, expected);
+  assert.equal(db.updates.length, 0);
 });
 
 test("quote: ugyldig krop -> 400", async () => {

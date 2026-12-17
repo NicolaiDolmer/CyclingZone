@@ -169,6 +169,12 @@ function makeSupabase(cfg = {}) {
       if (table === "seasons") {
         return { select() { return { eq() { return { maybeSingle() { return Promise.resolve({ data: cfg.upcomingSeason ?? null, error: null }); } }; } }; } };
       }
+      // #9258: ingen ventende frigivelser og ingen etapeloeb i gang i disse fixtures
+      // (hele forloebet: systemRelease9258.pglite.test.js).
+      if (table === "pending_rider_releases" || table === "races") {
+        const b = { select: () => b, eq: () => b, neq: () => b, gt: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
+        return b;
+      }
       throw new Error(`unexpected table ${table}`);
     },
   };

@@ -25,6 +25,7 @@
     "ai": "AI",
     "actions": "Acties",
     "count": "{filtered} van {total} stafleden getoond",
+    "totalSalary": "Totaal salaris voor je team: {amount} CZ$/seizoen",
     "emptyFiltered": "Geen stafleden die bij je filters passen"
   },
   "disabled": {

@@ -6,8 +6,10 @@ import {
   closePrevTransferWindow,
   computeSeasonUuid,
   computeTransferWindowUuid,
+  findFailedCutoverPhase,
   insertTransferWindowIfMissing,
   resolveTransitionSourceSeason,
+  runSeasonTransitionSteps,
   transitionToNextSeason,
 } from "./seasonTransition.js";
 
@@ -1988,3 +1990,50 @@ test("insertTransferWindowIfMissing — manual flow på sæson 1 matcher engine'
   assert.equal(window.id, "00000000-0000-0000-0000-00000001aaaa", "matcher engine's UUID-mønster");
 });
 
+test("#9258 · en fejlet frigivelse standser offentliggørelsen, så skiftet køres igen", () => {
+  const ok = [{ phase: "contract_expiry_release", failed: 0 }, { phase: "retirement_release", failed: 0, deferredByRacing: 2 }];
+  assert.equal(findFailedCutoverPhase(ok), undefined, "en udskudt frigivelse er ikke en fejl");
+  for (const phase of ["contract_expiry_release", "retirement_release"]) {
+    assert.equal(findFailedCutoverPhase([...ok, { phase, failed: 1 }]).phase, phase);
+  }
+  assert.equal(findFailedCutoverPhase([{ phase: "discord_broadcast", failed: 1 }]), undefined, "andre fasers tællere er uændrede");
+  assert.equal(findFailedCutoverPhase([{ phase: "x", error: "boom" }]).phase, "x");
+});
+
+async function runCutoverUntilPayroll9258(deps) {
+  const calls = [];
+  const season = { id: computeSeasonUuid(7), number: 7, transfer_window_id: computeTransferWindowUuid(7) };
+  const supabase = createMockSupabase({
+    seasons: [{ id: computeSeasonUuid(6), number: 6, status: "active" }, { ...season, status: "upcoming" }],
+    teams: [{ id: "t1", name: "T1", sponsor_income: 240000, division: 3, is_ai: false, is_bank: false, is_frozen: false, is_test_account: false }],
+  });
+  const run = runSeasonTransitionSteps({
+    supabase, fromSeasonId: computeSeasonUuid(6), transitionAt: new Date("2026-12-26T16:00:00Z"),
+    transitionAtIso: "2026-12-26T16:00:00.000Z", adminUserId: null,
+    plan: { from_season: { id: computeSeasonUuid(6), number: 6, status: "active" }, to_season: season },
+    publish: async () => { calls.push("publish"); return { status: "published" }; },
+    deps: {
+      evaluateSeasonObjectives: async () => ({ evaluated: 0, paid: 0 }),
+      expireAndRenewContracts: async () => {},
+      renewExpiringAiContracts: async () => ({ failed: 0 }),
+      releaseExpiredContractRiders: async () => { calls.push("release"); return { released: 0, failed: 0 }; },
+      processSeasonStart: async () => { calls.push("payroll"); throw new Error("payroll reached"); },
+      ...deps,
+    },
+  });
+  await assert.rejects(run, (error) => { calls.push(error.message); return true; });
+  return calls;
+}
+
+test("#9258 · en fejlet frigivelse stopper skiftet FØR lønnen trækkes, og genkørslen når lønnen", async () => {
+  const failed = await runCutoverUntilPayroll9258({ releaseExpiredContractRiders: async () => ({ released: 3, failed: 1 }) });
+  assert.deepEqual(failed, ["Season cutover phase failed: contract_expiry_release: 1 rider(s) failed"]);
+  const thrown = await runCutoverUntilPayroll9258({ releaseExpiredContractRiders: async () => { throw new Error("timeout"); } });
+  assert.deepEqual(thrown, ["Season cutover phase failed: contract_expiry_release: timeout"]);
+  assert.deepEqual(await runCutoverUntilPayroll9258({}), ["release", "payroll", "payroll reached"]);
+});
+
+test("#9258 · fejler fornyelsen af AI-holdenes kontrakter, frigives ingen ryttere", async () => {
+  const calls = await runCutoverUntilPayroll9258({ renewExpiringAiContracts: async () => { throw new Error("timeout"); } });
+  assert.deepEqual(calls, ["Season cutover phase failed: ai_contract_auto_renewal: timeout"]);
+});
