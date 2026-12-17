@@ -1,6 +1,5 @@
 // #9248: et lille hold paa den aegte databasekaede. Hver handling kalder den kode, produktionen
 // kalder: Traen nu-trykket, genoptagelsen foer etapen, loebets session og aftenens afregning.
-import assert from "node:assert/strict";
 import { runTeamTrainingDay } from "../dailyTrainingEngine.js";
 import { resolveTrainingDateReadiness, trainingDateDeadline } from "../trainingDateReadiness.js";
 import { settleWholeDayPress } from "../trainNowWholeDay.js";
