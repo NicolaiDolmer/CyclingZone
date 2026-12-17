@@ -175,6 +175,9 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
  * loebsdags-modellen er taendt. En FAQ uden en linje her er altid synlig.
  */
 export const HELP_FAQ_FLAGS = Object.freeze({
+  // #9357: holdklassementet i etapeloeb. Off = dagens svar, on = tvillingen med reglen pr. etape.
+  howToWinRace: Object.freeze({ flag: "team_class_per_stage_9357", when: false }),
+  howToWinRacePerStage: Object.freeze({ flag: "team_class_per_stage_9357", when: true }),
   weekBlocksLockFaq: WEEK_PRIORITY_ON,
   raceDayIntensityFaq: RACE_DAY_TICK_OFF,
   raceDayIntensityPerRaceDayFaq: RACE_DAY_TICK_ON,
