@@ -15,9 +15,17 @@ export type PushFake = {
   subscribed?: boolean;
   /** Tidligere "Ikke nu" fra det gamle indbakkekort (cz.pushInboxCard.v1). */
   dismissals?: { dismissals: number; daysAgo: number } | null;
+  /**
+   * Prøvens faste ur i ms (AGENTS.md hard rule 16). Kræves sammen med
+   * `dismissals`, så "for X dage siden" aldrig regnes fra vægur-tiden.
+   */
+  now?: number;
 };
 
 export async function installPushFake(page: Page, fake: PushFake) {
+  if (fake.dismissals && typeof fake.now !== "number") {
+    throw new Error("installPushFake: dismissals kræver et fast `now` (AGENTS.md hard rule 16)");
+  }
   await page.addInitScript((cfg) => {
     const fakeSub = {
       endpoint: "https://push.example.invalid/e2e",
@@ -65,9 +73,9 @@ export async function installPushFake(page: Page, fake: PushFake) {
         "cz.pushInboxCard.v1",
         JSON.stringify({
           dismissals: cfg.dismissals.dismissals,
-          lastDismissedAt: Date.now() - cfg.dismissals.daysAgo * 24 * 60 * 60 * 1000,
+          lastDismissedAt: (cfg.now as number) - cfg.dismissals.daysAgo * 24 * 60 * 60 * 1000,
         }),
       );
     }
-  }, { ...fake, dismissals: fake.dismissals ?? null });
+  }, { ...fake, dismissals: fake.dismissals ?? null, now: fake.now ?? null });
 }

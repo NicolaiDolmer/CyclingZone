@@ -15,15 +15,18 @@ import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import { installPushFake, type PushFake } from "./pushFake.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
 const STORAGE_KEY = "cz.pushInboxCard.v1";
+// Fast ur for både prøvedata og browseren (AGENTS.md hard rule 16): "Ikke nu"
+// for X dage siden regnes fra NOW, og appen skriver sit "Ikke nu" med NOW.
+const NOW = Date.parse("2026-12-17T12:00:00.000Z");
 
 type OpenOptions = { path?: string; subscribeStatus?: number };
 
 async function openInbox(page: Page, fake: PushFake, { path = "/notifications", subscribeStatus = 200 }: OpenOptions = {}) {
+  await page.clock.setFixedTime(NOW);
   await installNetworkMocks(page);
   await stabilizePage(page);
-  await installPushFake(page, fake);
+  await installPushFake(page, { ...fake, now: NOW });
   const calls = { config: 0, subscribe: 0, subscribeStatus, events: [] as string[] };
   // Målingen kræver et ja til statistik; stabilizePage sætter nej.
   await page.addInitScript(() => {
@@ -137,7 +140,7 @@ test("tryk og nej i browserens dialog tæller som 'Ikke nu'", async ({ page }) =
   expect(calls.subscribe).toBe(0);
   const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "null"), STORAGE_KEY);
   expect(stored?.dismissals).toBe(1);
-  expect(Date.now() - stored?.lastDismissedAt).toBeLessThan(DAY);
+  expect(stored?.lastDismissedAt).toBe(NOW);
 });
 
 test("tilbuddet måles først, når spilleren ser knappen på fanen Mine, og kun én gang", async ({ page }) => {

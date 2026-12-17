@@ -14,6 +14,9 @@ import { corsHeaders, installNetworkMocks, login, stabilizePage, TEST_USER } fro
 // Lidt længere end dialogens værn mod dobbeltklik (DOUBLE_PRESS_MS = 500).
 const AFTER_DOUBLE_PRESS = 650;
 
+// Fast ur for både prøvedata og browseren (AGENTS.md hard rule 16).
+const NOW = Date.parse("2026-12-17T12:00:00.000Z");
+
 // Nok ulæste til, at der altid ligger en række bag dialogens knapper.
 const ROWS = Array.from({ length: 14 }, (_, i) => ({
   id: `notif-9447-${i}`,
@@ -23,18 +26,21 @@ const ROWS = Array.from({ length: 14 }, (_, i) => ({
   message: "Opdigtet prøvebesked.",
   related_id: null,
   is_read: i % 7 === 6,
-  created_at: new Date(Date.now() - (i + 1) * 60 * 60 * 1000).toISOString(),
+  created_at: new Date(NOW - (i + 1) * 60 * 60 * 1000).toISOString(),
   metadata: {},
 }));
 const UNREAD = ROWS.filter((row) => !row.is_read).length;
 
 type Writes = { deletes: URLSearchParams[]; patches: URLSearchParams[]; reads: number; release: () => void };
 
-async function openInbox(page: Page, { hold = false, fail = false, hang = false } = {}): Promise<Writes> {
+async function openInbox(page: Page, { hold = false, fail = false, hang = false, withoutAbortTimeout = false } = {}): Promise<Writes> {
   let rows = ROWS.map((row) => ({ ...row }));
   let release = () => {};
   const gate = hold ? new Promise<void>((resolve) => { release = resolve; }) : Promise.resolve();
   const writes: Writes = { deletes: [], patches: [], reads: 0, release: () => release() };
+  await page.clock.setFixedTime(NOW);
+  // Efter uret: Playwrights falske ur lægger selv AbortSignal.timeout ind igen.
+  if (withoutAbortTimeout) await page.addInitScript(() => { Reflect.deleteProperty(AbortSignal, "timeout"); });
   await installNetworkMocks(page);
   await stabilizePage(page);
   await page.route("**/rest/v1/notifications**", async (route: Route) => {
@@ -208,8 +214,7 @@ test("hængende kald: dialogen slipper efter 15 sekunder, og listen viser, at se
 });
 
 test("uden AbortSignal.timeout (Chrome 90, iOS 15) slettes de læste stadig med ét kald", async ({ page }) => {
-  await page.addInitScript(() => { Reflect.deleteProperty(AbortSignal, "timeout"); });
-  const writes = await openInbox(page);
+  const writes = await openInbox(page, { withoutAbortTimeout: true });
   expect(await page.evaluate(() => "timeout" in AbortSignal)).toBe(false);
   await openDialog(page);
   await confirmButton(page).click();

@@ -16,7 +16,6 @@
 import { chromium, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-// @ts-expect-error fixtures.js er utypet JavaScript
 import { installNetworkMocks, installMessagesMocks, login, stabilizePage, corsHeaders, TEST_USER } from "./fixtures.js";
 import { installPushFake } from "./pushFake.ts";
 
