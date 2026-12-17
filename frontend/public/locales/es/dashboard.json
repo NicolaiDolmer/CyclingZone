@@ -138,6 +138,10 @@
     "letExpire": "Lo entiendo, déjalo caducar",
     "dismissAria": "Descartar durante esta temporada"
   },
+  "contractRow": {
+    "hint": "{count, plural, one {Renuévalo, o el ciclista quedará libre.} other {Renuévalos, o quedarán como agentes libres.}}",
+    "letExpire": "{count, plural, one {Lo entiendo, déjalo caducar} other {Lo entiendo, déjalos caducar}}"
+  },
   "discordNudge": {
     "title": "Recibe MD sobre pujas superadas, ofertas de fichaje y señales de la directiva",
     "subtitle": "Añade tu ID de Discord en Perfil. Seguirás al tanto aunque la app no esté abierta.",

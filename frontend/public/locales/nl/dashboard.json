@@ -138,6 +138,10 @@
     "letExpire": "Ik begrijp het, laat het aflopen",
     "dismissAria": "Voor dit seizoen sluiten"
   },
+  "contractRow": {
+    "hint": "{count, plural, one {Verleng het, anders wordt de renner transfervrij.} other {Verleng ze, anders worden ze transfervrij.}}",
+    "letExpire": "{count, plural, one {Ik begrijp het, laat het aflopen} other {Ik begrijp het, laat ze aflopen}}"
+  },
   "discordNudge": {
     "title": "Ontvang DM's bij overboden, transferaanbiedingen en signalen van het bestuur",
     "subtitle": "Voeg je Discord-ID toe onder Profiel. Zo blijf je op de hoogte, ook als de app niet openstaat.",

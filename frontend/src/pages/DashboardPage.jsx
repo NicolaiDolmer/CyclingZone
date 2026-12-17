@@ -36,6 +36,11 @@ import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
 import { useActionSummary } from "../hooks/useActionSummary";
 import NextActionsCard from "../components/NextActionsCard";
 import { useMediaQuery } from "../hooks/useMediaQuery.ts"; // #9447
+import { useMarketBalance } from "../data/marketBalance.ts"; // #9447 (ejer 17/12 aften): saldolinjen på telefon
+import { LockedSalesLine } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
+import {
+  readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,
+} from "../lib/contractExpiryNotice"; // #4387
 // Forum-synlighed (#3199, variant B): kompakt to-rækkers "From the forum"-
 // kort. Selv-hentende komponentfil (ingen props), samme isolations-princip
 // som HeroAgonyCard/TodayStagesStrip nedenfor — se komponentfilens kommentar.
@@ -124,6 +129,9 @@ const STAT_LABEL = `font-data text-2xs uppercase tracking-[.08em] text-cz-3 ${SE
 // #6494: the stable empty list for core-derived values before the first read.
 const EMPTY_LIST = /** @type {any[]} */ ([]);
 
+// #9447: markør til at sætte saldoens tal i fed midt i den oversatte sætning.
+const BALANCE_MARK = "\u2063";
+
 /**
  * #9447 (kontrol 17/12): om "Næste træk" står først på telefon, afgøres første gang siden
  * vises for et hold, og ændres ikke bagefter (kortet flytter sig ikke). Et skift til et
@@ -188,6 +196,10 @@ export default function DashboardPage() {
   // #2925/#2752: dismissals huskes lokalt pr. saeson (laeses i effekter, ikke i render).
   const [seasonStartDismissed, setSeasonStartDismissed] = useState(false);
   const [seasonWrapDismissed, setSeasonWrapDismissed] = useState(false);
+  // #4387/#9447 (ejer 17/12 aften): "Forstået, lad dem udløbe" lukker kontraktrækken for
+  // sæsonen. Lukningen huskes pr. hold og sæson (contractExpiryDismissKey) og læses straks,
+  // så rækken ikke blinker frem og forsvinder igen ved genindlæsning.
+  const [contractExpiryDismissedLocal, setContractExpiryDismissedLocal] = useState(/** @type {{ key: string, ids: string[] } | null} */ (null));
   // [epic #4592 del 3] #452: ingen optimistisk tilmelding, knappen viser sin egen loading.
   const [seasonSignupSubmitting, setSeasonSignupSubmitting] = useState(false);
 
@@ -212,6 +224,15 @@ export default function DashboardPage() {
   } = dashboard;
   const seasonInfo = dashboard.season;
   const core = dashboard.core;
+  const marketBalance = useMarketBalance(); // #9447: samme tal som menuen
+  const contractExpiryScope = `${team?.id ?? ""}-${seasonInfo?.number ?? ""}`;
+  const contractExpiryStoredIds = useMemo(
+    () => readContractExpiryDismissed(team?.id, seasonInfo?.number),
+    [team?.id, seasonInfo?.number],
+  );
+  const contractExpiryDismissedIds = contractExpiryDismissedLocal?.key === contractExpiryScope
+    ? contractExpiryDismissedLocal.ids
+    : contractExpiryStoredIds;
   const riders = core?.riders ?? EMPTY_LIST;
   const seniorRosterReady = core?.seniorRosterReady ?? false;
   const pendingIncomingCount = core?.pendingIncomingCount ?? 0;
@@ -438,12 +459,22 @@ export default function DashboardPage() {
   // ikke-handling frigiver rytteren ved skiftet, så dette skal være svært at
   // overse i modsætning til den passive badge alene (170 af 180 menneskehold
   // ramt ved S2→S3, dry-run 5/8, se scripts/dryRunContractExpirySeasonEnd.js).
-  // #9447: fristen er én linje i sidehovedets undertitel (PAGE_TEMPLATES "No
-  // banners", ejer 12/11). Linjen står der, så længe en kontrakt udløber, og er væk,
-  // når ingen gør. Den kan ikke lukkes; lukningen fra #4387 hørte til boksen.
-  const expiringContractCount = riders.filter(
+  // #9447: fristen er en række i "Næste træk" (PAGE_TEMPLATES "No banners", ejer 12/11).
+  // Ejer 17/12 aften: rækken kan lukkes for sæsonen igen med "Forstået, lad dem udløbe",
+  // som boksen på main (#4387). Kommer en ny rytter ind i vinduet, står den igen.
+  const expiringRiders = riders.filter(
     (r) => isContractExpiringAtTransition(r.contract_end_season, seasonInfo?.number)
-  ).length;
+  );
+  const expiringContractCount = expiringRiders.length;
+  const showContractExpiryNotice = shouldShowContractExpiryNotice(
+    expiringRiders.map((r) => r.id),
+    contractExpiryDismissedIds,
+  );
+  function dismissContractExpiryNotice() {
+    const ids = expiringRiders.map((r) => String(r.id));
+    writeContractExpiryDismissed(team?.id, seasonInfo?.number, ids);
+    setContractExpiryDismissedLocal({ key: contractExpiryScope, ids });
+  }
 
   // #2328 — "Kommende løb"-kortet: de 3 faktisk kommende løb efter ægte
   // race_stage_schedule-tid (nextStageByRace), ikke den statiske PCM-dato som
@@ -524,8 +555,14 @@ export default function DashboardPage() {
       key: "squad", card: "squadWarning", to: "/team",
       label: squadWarningLabel,
     });
-  const contractRow = expiringContractCount > 0
-    ? { label: t("dashboard:header.contractsExpiring", { count: expiringContractCount }), to: "/team?tab=contracts" }
+  const contractRow = expiringContractCount > 0 && showContractExpiryNotice
+    ? {
+      label: t("dashboard:header.contractsExpiring", { count: expiringContractCount }),
+      to: "/team?tab=contracts",
+      hint: t("dashboard:contractRow.hint", { count: expiringContractCount }),
+      letExpireLabel: t("dashboard:contractRow.letExpire", { count: expiringContractCount }),
+      onLetExpire: dismissContractExpiryNotice,
+    }
     : null;
   // #9447 (ejer 17/12): på telefon står "Næste træk" over resultatkortet, KUN når der er en
   // rød række. Rækkefølgen afgøres første gang siden vises for holdet, så kortet aldrig
@@ -538,7 +575,9 @@ export default function DashboardPage() {
   const nextActionsFirstNow = !loading && blockingRows.length > 0;
   const nextActionsFirstLatched = latchNextActionsFirst(nextActionsFirstLatch, team?.id ?? null, nextActionsFirstNow);
   if (nextActionsFirstLatched !== nextActionsFirstLatch) setNextActionsFirstLatch(nextActionsFirstLatched);
-  const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched.first;
+  // Kontrol af 901a33c2: under "første løb"-øjeblikket står resultatkortet alene øverst, så
+  // en rød række i kortet kunne ende bag bundmenuen. Dér står advarslen også som boksen.
+  const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched.first && !firstRaceMomentActive;
   const lateBlockingBoxes = warningsInNextActions && !pairedSideBySide && !nextActionsFirst && blockingRows.length > 0;
   // TeamSelectionCtaCard afgør selv om den renderer (kræver nextRace) — vi
   // spejler samme betingelse her for at vide hvornår kollaps-col-span skal på.
@@ -633,6 +672,7 @@ export default function DashboardPage() {
         lockWarnings={lockWarnings}
         nowMs={nowMs}
         blockingRows={warningsInNextActions && !lateBlockingBoxes ? blockingRows : []}
+        blockingShownAbove={lateBlockingBoxes}
         contractRow={warningsInNextActions ? contractRow : null}
       />
     </div>
@@ -650,6 +690,7 @@ export default function DashboardPage() {
           skjult i Tilpas, står den her som én linje i undertitlen (PAGE_TEMPLATES "No
           banners"); på telefon på sin egen linje og 44 px høj som trykflade (TASTE P16). */}
       <PageHeader
+        className="max-md:mb-1"
         title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
         subtitle={loading ? (
           // #9447 (kontrol 17/12): pladsholderen fylder en hel tekstlinje (13 px x 1,5), så
@@ -660,7 +701,7 @@ export default function DashboardPage() {
             {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
             {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
             {outgoingCount > 0 && <span className="text-cz-danger"> {t("dashboard:header.outgoing", { count: outgoingCount })}</span>}
-            {!warningsInNextActions && expiringContractCount > 0 && (
+            {!warningsInNextActions && expiringContractCount > 0 && showContractExpiryNotice && (
               <>
                 <span aria-hidden="true" className="hidden sm:inline"> · </span>
                 <Link to="/team?tab=contracts" data-dashboard-card="contractWarning" className="flex min-h-11 w-fit items-center text-cz-warning-t hover:underline sm:inline sm:min-h-0">
@@ -683,6 +724,31 @@ export default function DashboardPage() {
           />
         }
       />
+      {/* #9447 (ejer 17/12 aften): på telefon har menuen ingen saldo i syne, så den står
+          her under undertitlen. Almindelig tekstfarve (TASTE P3: aldrig guld-tal), og hele
+          linjen er ét link til Økonomi, mindst 44 px høj (TASTE P16). Fra md står saldoen
+          kun i sidemenuen. Linjen holder 44 px også mens saldoen hentes. */}
+      <Link to="/finance" data-dashboard-card="balance" title={t("common:sidebar.balance")}
+        className="md:hidden mb-6 flex min-h-11 w-fit max-w-full items-center gap-2 group">
+        <div className="min-w-0">
+          <p className="text-[15px] leading-snug text-cz-1 tabular-nums group-hover:underline">
+            {marketBalance?.mode === "available" ? (() => {
+              const [before, after] = t("finance:balance.available", { value: BALANCE_MARK }).split(BALANCE_MARK);
+              return <>{before}<span className="font-semibold">{formatNumber(marketBalance.value)}</span>{after}</>;
+            })()
+              : marketBalance?.mode === "balance" ? <span className="font-semibold">{formatNumber(marketBalance.value)} CZ$</span>
+              : <span className="flex h-[1.375em] items-center"><Skeleton className="h-4 w-36" /></span>}
+          </p>
+          {marketBalance?.mode === "balance" && <p className="text-[13px] text-cz-2">{t("common:sidebar.balance")}</p>}
+          {marketBalance && marketBalance.locked > 0 && (
+            <p className="text-[13px] text-cz-2 tabular-nums">
+              {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
+            </p>
+          )}
+          {!loading && <LockedSalesLine refreshKey={/** @type {any} */ (team)?.balance} className="text-[13px] text-cz-2" />}
+        </div>
+        <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
+      </Link>
 
       {/* #4943 (ejer-bestilling 8/9): flyttet til TOPPEN af dashboardet, som
           første element under sidehovedet — over squad-/kontrakt-advarslerne.

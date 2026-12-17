@@ -138,6 +138,10 @@
     "letExpire": "Je comprends, laisse expirer",
     "dismissAria": "Ignorer pour cette saison"
   },
+  "contractRow": {
+    "hint": "{count, plural, one {Renouvelle-le, sinon le coureur sera libre.} other {Renouvelle-les, sinon ils deviendront des agents libres.}}",
+    "letExpire": "{count, plural, one {Je comprends, laisse-le expirer} other {Je comprends, laisse-les expirer}}"
+  },
   "discordNudge": {
     "title": "Reçois des MP pour les surenchères, les offres de transfert et les signaux de la direction",
     "subtitle": "Ajoute ton identifiant Discord dans Profil. Tu restes au courant même quand l'application n'est pas ouverte.",

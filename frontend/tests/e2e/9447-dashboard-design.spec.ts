@@ -10,6 +10,17 @@ const DA = JSON.parse(readFileSync(new URL("../../public/locales/da/dashboard.js
 const CONTRACT_ROW = "2 rytteres kontrakter udløber ved sæsonskiftet";
 const SENIOR_ROW = "Seniortrup: 5 af 6. Du mangler 1 rytter for at stille til start.";
 const SQUAD_ROW = "Hold er for stort. Max 30 i Division 2. Sælg 1 rytter.";
+const CONTRACT_HINT_2 = "Forlæng dem, ellers bliver de frie ryttere.";
+const CONTRACT_HINT_1 = "Forlæng den, ellers bliver rytteren fri.";
+const LET_EXPIRE_2 = "Forstået, lad dem udløbe";
+const LET_EXPIRE_1 = "Forstået, lad den udløbe";
+
+/** Owner 17/12 evening: the checks run at 390 x 844 on a phone and 1440 x 900 on a wide screen. */
+async function ownerViewport(page: import("@playwright/test").Page) {
+  const phone = page.viewportSize()!.width < 768;
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  return phone;
+}
 
 async function mockSquad(page: import("@playwright/test").Page, expiring: () => number, seniors: () => number = () => 6, u23: () => number = () => 0) {
   await page.route("**/rest/v1/teams?*", (route) => {
@@ -68,11 +79,14 @@ test("#9447 the contract deadline is a neutral row at the bottom of Next move", 
   await expect(count).toHaveClass(/border-cz-border/);
   await expect(count).not.toHaveClass(/bg-cz-accent|text-cz-accent|rounded-full/);
 
-  // The row is the only contract warning: no line under the team name, no box, no buttons.
+  // The row is the only contract warning: no line under the team name, no box.
   await expect(page.locator("main header").getByText(CONTRACT_ROW)).toHaveCount(0);
   await expect(page.locator('[data-dashboard-card="contractWarning"]')).toHaveCount(1);
   await expect(page.getByText(DA.contractWarning.cta, { exact: true })).toHaveCount(0);
-  await expect(page.getByText(DA.contractWarning.letExpire, { exact: true })).toHaveCount(0);
+  // Owner 17/12 evening: the explanation under the first line, and the button outside the link.
+  await expect(row).toContainText(CONTRACT_HINT_2);
+  await expect(row.locator("button")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: LET_EXPIRE_2 })).toBeVisible();
 
   // A contract row alone never moves the card ahead of the result card: below it
   // on a phone, to its right on a wide screen.
@@ -124,21 +138,102 @@ test("#9447 a blocking warning is a red row at the top, and Next move leads on a
   else expect(Math.abs(nextTop - resultTop)).toBeLessThanOrEqual(1);
 });
 
-test("#9447 the balance is in the menu only, and placings carry no hash sign", async ({ page }) => {
+test("#9447 the balance is in the menu from md, one line on a phone, and placings carry no hash sign", async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
-  await mockSquad(page, () => 0);
+  await mockSquad(page, () => 2);
+  const phone = await ownerViewport(page);
 
   await login(page);
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: TEST_TEAM.name, exact: true })).toBeVisible();
-  await expect(page.locator('main header a[href="/finance"]')).toHaveCount(0);
+  const balance = page.locator('[data-dashboard-card="balance"]');
+  if (phone) {
+    // Owner 17/12 evening: one link to Finance under the subtitle, 44 px tall, plain text colour.
+    await expect(balance).toBeVisible();
+    await expect(balance).toHaveAttribute("href", "/finance");
+    await expect(balance).toContainText(/CZ\$/);
+    const box = (await balance.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const subtitle = (await page.getByText("Division 2 · 6 ryttere").boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(subtitle.y + subtitle.height - 1);
+    const colours = await balance.evaluate((el) => {
+      const value = el.querySelector("p")!;
+      const probe = document.createElement("span");
+      probe.className = "text-cz-accent";
+      document.body.appendChild(probe);
+      const gold = getComputedStyle(probe).color;
+      probe.remove();
+      return { value: getComputedStyle(value).color, gold };
+    });
+    expect(colours.value).not.toBe(colours.gold);
+    // The gear stays by the team name.
+    const heading = (await page.getByRole("heading", { name: TEST_TEAM.name, exact: true }).boundingBox())!;
+    const gear = (await page.locator("main header button").first().boundingBox())!;
+    expect(gear.y).toBeLessThan(heading.y + heading.height);
+    // Next move is still seen without scrolling at 390 x 844.
+    const next = (await page.locator('[data-dashboard-card="nextActions"]').boundingBox())!;
+    expect(next.y).toBeLessThan(844);
+    await balance.click();
+    await page.waitForURL("**/finance");
+  } else {
+    await expect(balance).toBeHidden();
+    await expect(page.locator('main header a[href="/finance"]')).toHaveCount(0);
+  }
+  if (phone) await page.goBack();
 
   for (const card of ["myLatestResult", "divStandings", "riderRanking"]) {
     const region = page.locator(`[data-dashboard-card="${card}"]`).first();
     await expect(region).toBeVisible();
     await expect(region).not.toContainText(/#\d/);
   }
+});
+
+// Owner 17/12 evening: the contract row and its button are two touch areas. The row opens
+// the contracts; the button closes the row for the season (as on main, #4387), the counter
+// drops, and a reload remembers the choice. One rider uses the singular forms.
+test("#9447 let the contracts expire: the row goes, the counter drops, a reload remembers", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  let expiring = 2;
+  await mockSquad(page, () => expiring);
+  await ownerViewport(page);
+
+  await login(page);
+  await page.goto("/dashboard");
+  const card = page.locator('[data-dashboard-card="nextActions"]');
+  const row = card.getByRole("link", { name: CONTRACT_ROW });
+  await expect(row).toBeVisible();
+  // The row's own touch area opens the contracts.
+  await row.click();
+  await page.waitForURL("**/team?tab=contracts");
+  await page.goBack();
+  await expect(row).toBeVisible();
+
+  const count = card.getByTestId("next-actions-count");
+  const before = Number(await count.textContent());
+  const button = card.getByRole("button", { name: LET_EXPIRE_2 });
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 24);
+  await button.click();
+  await expect(page.locator('[data-dashboard-card="contractWarning"]')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  if (before > 1) await expect(count).toHaveText(String(before - 1));
+  else await expect(count).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("Division 2 · 6 ryttere")).toBeVisible();
+  await expect(card).toBeVisible();
+  await expect(page.locator('[data-dashboard-card="contractWarning"]')).toHaveCount(0);
+
+  // A rider who was not in the set brings the row back, in the singular.
+  expiring = 3;
+  await page.reload();
+  await expect(card.getByRole("link", { name: "3 rytteres kontrakter udløber ved sæsonskiftet" })).toBeVisible();
+  expiring = 1;
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("cz-dashboard-contract-expiry-dismissed-")).forEach((k) => localStorage.removeItem(k)));
+  await page.reload();
+  await expect(card.getByRole("link", { name: "1 rytters kontrakt udløber ved sæsonskiftet" })).toContainText(CONTRACT_HINT_1);
+  await expect(card.getByRole("button", { name: LET_EXPIRE_1 })).toBeVisible();
 });
 
 // #9447 kontrol 17/12: rækkerne kendes, så snart truppen er hentet. Et hængende kald for
@@ -269,6 +364,8 @@ test("#9447 a red warning that arrives after the page shows is on screen at the 
     // Telefon: den røde boks står over kortene, med sit link til auktionerne.
     expect(order.red).toBeLessThan(order.result);
     await expect(red.getByRole("link", { name: DA.seniorStartWarning.cta })).toHaveAttribute("href", "/auctions");
+    // Kontrol af 901a33c2: kortet siger ikke "intet kræver handling", mens boksen står.
+    await expect(page.locator('[data-dashboard-card="nextActions"]')).not.toContainText(DA.nextActions.allClear);
   } else {
     // Bred skærm: rækken øverst i "Næste træk".
     await expect(page.locator('[data-dashboard-card="nextActions"] li').first()).toHaveAttribute("data-dashboard-card", "seniorStartsWarning");

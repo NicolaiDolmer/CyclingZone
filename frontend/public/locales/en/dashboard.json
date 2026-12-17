@@ -138,6 +138,10 @@
     "letExpire": "I understand, let it expire",
     "dismissAria": "Dismiss for this season"
   },
+  "contractRow": {
+    "hint": "{count, plural, one {Renew it, or the rider becomes a free agent.} other {Renew them, or they become free agents.}}",
+    "letExpire": "{count, plural, one {I understand, let it expire} other {I understand, let them expire}}"
+  },
   "discordNudge": {
     "title": "Get DMs for overbids, transfer offers, and board signals",
     "subtitle": "Add your Discord ID under Profile. You'll stay in the loop even when the app isn't open.",

@@ -33,11 +33,26 @@ test("#8357 the balance never disappears: each surface renders the raw balance w
   assert.match(balance, /const failed = reservation\.isError;/);
 });
 
-// #9447 (owner 17/12, "A: Kun i menuen"): the balance stands in the menu on every
-// page and is not repeated in the dashboard header (TASTE §4 question 6).
-test("#9447 the dashboard does not repeat the balance that the menu already shows", () => {
-  assert.doesNotMatch(dashboard, /useMarketBalance|marketBalance|finance:balance\.|LockedSalesLine/);
-  assert.doesNotMatch(dashboard, /to="\/finance"/);
+// #9447 (owner 17/12, "A: Kun i menuen"): from md the balance stands only in the menu.
+// Owner 17/12 evening: on the phone the menu is a drawer, so the dashboard shows one
+// line under the subtitle: the same shared balance, normal text colour (never gold),
+// the whole line one link to Finance, at least 44 px tall, hidden from md.
+test("#9447 the dashboard shows the shared balance only on the phone, never in gold", () => {
+  assert.match(dashboard, /const marketBalance = useMarketBalance\(\);/);
+  const start = dashboard.indexOf('data-dashboard-card="balance"');
+  assert.ok(start !== -1);
+  const block = dashboard.slice(dashboard.lastIndexOf("<Link", start), dashboard.indexOf("</Link>", start));
+  assert.match(block, /to="\/finance"/);
+  assert.match(block, /className="md:hidden mb-6 flex min-h-11 /);
+  assert.match(block, /t\("finance:balance\.available", \{ value: BALANCE_MARK \}\)/);
+  assert.match(block, /<span className="font-semibold">\{formatNumber\(marketBalance\.value\)\}<\/span>/);
+  assert.match(block, /text-\[15px\] leading-snug text-cz-1 tabular-nums/);
+  assert.match(block, /marketBalance && marketBalance\.locked > 0/);
+  assert.match(block, /t\("finance:balance\.lockedInBids", \{ value: formatNumber\(marketBalance\.locked\) \}\)/);
+  assert.match(block, /marketBalance\?\.mode === "balance"/);
+  assert.match(block, /ChevronRightIcon/);
+  assert.doesNotMatch(block, /text-cz-accent(?!-t transition)|font-mono/);
+  assert.equal((dashboard.match(/to="\/finance"/g) || []).length, 1);
   assert.match(sidebar, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
 });
 

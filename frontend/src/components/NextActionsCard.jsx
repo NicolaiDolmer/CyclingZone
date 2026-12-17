@@ -7,6 +7,7 @@ import { Card, ExchangeIcon, TagIcon, CheckIcon, FlagIcon, BikeIcon, BriefcaseIc
 import { minutesToLock } from "../lib/lockWarning7866.ts"; // #7866
 import Skeleton from "./ui/Skeleton.jsx";
 import Badge from "./ui/Badge.tsx"; // #9447: tælleren er kittets neutrale mærke (ejer 17/12, 2A)
+import { buttonClass } from "./ui/buttonStyles.js";
 
 /**
  * "Næste træk" — prioriteret liste over hvad der venter på manageren, samlet
@@ -29,8 +30,12 @@ import Badge from "./ui/Badge.tsx"; // #9447: tælleren er kittets neutrale mær
  * - nowMs: #7866, til minutterne til låsning (gives altid sammen med lockWarnings).
  * - blockingRows: #9447 (ejer 17/12), trup- og seniorstart-advarslerne. Røde og øverst,
  *   fordi de koster en start; kalderen bygger teksten (samme tekster som de gamle bokse).
+ * - blockingShownAbove: #9447, en rød advarsel står som boks over kortene; så vises
+ *   "Intet kræver din handling lige nu" ikke.
  * - contractRow: #9447 (ejer 17/12), kontrakter der udløber ved sæsonskiftet. Neutral og
- *   nederst, fordi fristen er længere væk.
+ *   nederst, fordi fristen er længere væk. Ejer 17/12 aften: under første linje står
+ *   forklaringen (hint), og under rækken knappen "Forstået, lad dem udløbe" (onLetExpire),
+ *   der lukker rækken for sæsonen som på main (#4387). Række og knap er to trykflader.
  *
  * @param {{
  *   pending: { counts: { transfer_offers: number, swap_offers: number, total: number } },
@@ -42,13 +47,14 @@ import Badge from "./ui/Badge.tsx"; // #9447: tælleren er kittets neutrale mær
  *   lockWarnings?: Array<{ raceId: string, raceName: string, stageNumber: number | null, isStageRace: boolean, locksAtMs: number }>,
  *   nowMs?: number,
  *   blockingRows?: Array<{ key: string, card: string, label: string, to: string }>,
- *   contractRow?: { label: string, to: string } | null,
+ *   blockingShownAbove?: boolean,
+ *   contractRow?: { label: string, to: string, hint?: string, letExpireLabel?: string, onLetExpire?: () => void } | null,
  * }} props
  */
 export default function NextActionsCard({
   pending, urgentAuctionCount = 0, loading = false,
   squadSelectionMissingRace = null, notTrainedToday = false, boardPlanMissing = false,
-  lockWarnings = [], nowMs = 0, blockingRows = [], contractRow = null,
+  lockWarnings = [], nowMs = 0, blockingRows = [], contractRow = null, blockingShownAbove = false,
 }) {
   const { t, i18n } = useTranslation("dashboard");
   const [hasLoaded, setHasLoaded] = useState(!loading);
@@ -75,7 +81,7 @@ export default function NextActionsCard({
   // må aldrig skjule en advarsel, der koster en start.
   const blockingItems = blockingRows.map((row) => ({ key: row.key, card: row.card, Icon: AlertTriangleIcon, tone: "danger", label: row.label, to: row.to }));
   const contractItem = contractRow
-    ? { key: "contracts", card: "contractWarning", Icon: CalendarIcon, label: contractRow.label, to: contractRow.to }
+    ? { key: "contracts", card: "contractWarning", Icon: CalendarIcon, label: contractRow.label, hint: contractRow.hint, to: contractRow.to }
     : null;
   const items = [];
   // #7866 (ejer 5/12): en etape, der låser om højst 30 min uden gemt plan og uden kaptajn, står øverst.
@@ -120,11 +126,16 @@ export default function NextActionsCard({
   useEffect(() => { if (busy) setReserved(true); }, [busy]);
   const RESERVE_ROWS = 6;
   const ROW_HEIGHT = 52;
+  // Kontraktrækken tæller som én række her, også med forklaring og knap (ejer 17/12 aften):
+  // færre pladsholder-rækker ville lade rækkerne skubbe kontraktrækken ned, når de kommer.
   const middleRows = Math.max(1, RESERVE_ROWS - blockingItems.length - (contractItem ? 1 : 0) - 2);
   const count = blockingItems.length + items.length + (contractItem ? 1 : 0);
-  const allClear = !busy && count === 0;
+  // Kontrol af 901a33c2: står en rød advarsel som boks over kortene (kom den sent på
+  // telefon), må kortet ikke samtidig sige, at intet kræver handling.
+  const allClear = !busy && count === 0 && !blockingShownAbove;
 
-  const renderRow = (item) => (
+  /** @param {any} item @param {import("react").ReactNode} [extra] */
+  const renderRow = (item, extra = null) => (
     <li key={item.key} data-dashboard-card={item.card}>
       <Link
         to={item.to}
@@ -136,9 +147,11 @@ export default function NextActionsCard({
           {/* #9447: den røde farve bærer betydning; skærmlæseren får den som tekst. */}
           {item.tone === "danger" && <span className="sr-only">{t("cards.transfers.needsAction")}: </span>}
           {item.label}
+          {item.hint && <span className="block text-[13px] text-cz-2">{item.hint}</span>}
         </span>
         <ChevronRightIcon size={13} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
       </Link>
+      {extra}
     </li>
   );
 
@@ -160,7 +173,7 @@ export default function NextActionsCard({
       </div>
 
       {blockingItems.length > 0 && (
-        <ul data-testid="next-actions-blocking" className="space-y-1.5 mb-1.5">{blockingItems.map(renderRow)}</ul>
+        <ul data-testid="next-actions-blocking" className="space-y-1.5 mb-1.5">{blockingItems.map((item) => renderRow(item))}</ul>
       )}
 
       <div data-loading-region="nextActions" aria-busy={busy}
@@ -180,11 +193,22 @@ export default function NextActionsCard({
           {t("nextActions.allClear")}
         </p>
       ) : items.length > 0 ? (
-        <ul className="space-y-1.5">{items.map(renderRow)}</ul>
+        <ul className="space-y-1.5">{items.map((item) => renderRow(item))}</ul>
       ) : null}
 
       {contractItem && (
-        <ul className={busy || items.length > 0 ? "mt-1.5" : undefined}>{renderRow(contractItem)}</ul>
+        <ul className={busy || items.length > 0 ? "mt-1.5" : undefined}>
+          {/* #9447 (ejer 17/12 aften): knappen står under rækken, ikke inde i linket, så
+              række og knap er to adskilte trykflader. Samme virkning som main (#4387). */}
+          {renderRow(contractItem, contractRow?.onLetExpire && contractRow.letExpireLabel ? (
+            <div className="mt-1.5 flex justify-end">
+              <button type="button" data-testid="contract-let-expire" onClick={contractRow.onLetExpire}
+                className={buttonClass({ variant: "secondary", size: "sm" })}>
+                {contractRow.letExpireLabel}
+              </button>
+            </div>
+          ) : null)}
+        </ul>
       )}
 
       {!busy && (seasonCopy || valueWhen || intakeWhen) && (

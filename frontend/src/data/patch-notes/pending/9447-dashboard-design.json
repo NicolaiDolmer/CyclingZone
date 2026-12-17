@@ -8,11 +8,11 @@
       "area": "interface",
       "en": {
         "title": "Dashboard: every warning is now a row in Next move",
-        "body": "I removed the balance from the top of the dashboard, because the menu already shows it on every page. The warnings that sat in boxes above the cards are now rows in Next move. A squad that is too large, or too few senior riders to start a race, is a red row at the top. Expiring contracts are a plain row at the bottom, because that deadline is further away. Click a row to fix it. On a phone, Next move moves above your latest result when a red row needs you."
+        "body": "On a computer, I removed the balance from the top of the dashboard, because the menu already shows it. On a phone, it is one line under the team name that opens Finance. The warnings that sat in boxes above the cards are now rows in Next move. A squad that is too large, or too few senior riders to start a race, is a red row at the top. Expiring contracts are a plain row at the bottom, because that deadline is further away. If you want to let them expire, tap \"I understand, let them expire\", and the row is gone for the rest of the season. Click a row to fix it. On a phone, Next move moves above your latest result when a red row needs you."
       },
       "da": {
         "title": "Dashboard: alle advarsler står nu som rækker i Næste træk",
-        "body": "Jeg har fjernet saldoen fra toppen af dashboardet, fordi menuen allerede viser den på alle sider. Advarslerne, der stod i kasser over kortene, er nu rækker i Næste træk. Et hold, der er for stort, eller for få seniorryttere til at stille til start, er en rød række øverst. Kontrakter, der udløber, er en almindelig række nederst, fordi den frist ligger længere ude. Klik på en række for at ordne det. På telefonen rykker Næste træk op over dit seneste resultat, når en rød række venter på dig."
+        "body": "På computeren har jeg fjernet saldoen fra toppen af dashboardet, fordi menuen allerede viser den. På telefonen står den som én linje under holdnavnet og fører til Økonomi. Advarslerne, der stod i kasser over kortene, er nu rækker i Næste træk. Et hold, der er for stort, eller for få seniorryttere til at stille til start, er en rød række øverst. Kontrakter, der udløber, er en almindelig række nederst, fordi den frist ligger længere ude. Vil du lade dem udløbe, trykker du på \"Forstået, lad dem udløbe\", så forsvinder rækken resten af sæsonen. Klik på en række for at ordne det. På telefonen rykker Næste træk op over dit seneste resultat, når en rød række venter på dig."
       },
       "refs": [
         9447
