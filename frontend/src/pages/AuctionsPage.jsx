@@ -1486,7 +1486,9 @@ export default function AuctionsPage() {
                 }))}
               sheetExtra={
                 <AuctionMobileSortControl
-                  visibleStats={visibleStats}
+                  // #9329: telefonens sortering følger telefonens egne evner (valget på
+                  // enheden), aldrig computerens kolonneark.
+                  visibleStats={deviceStats.visibleStats}
                   activeSortDir={activeSortDir}
                   handleSort={handleSort}
                   riderFiltersSort={riderFilters.filters.sort}
@@ -1873,6 +1875,9 @@ function AuctionsContent(props) {
           engine={tableEngine}
           hiddenColumns={hiddenColumns}
           className={standardRows ? STANDARD_ROW_CLASS : undefined}
+          // #9329: rækkerne virtualiseres aldrig, så et indtastet bud ikke går tabt,
+          // når rækken ruller ud af boksen (Safari/Firefox over 100 auktioner).
+          {...(standardRows ? { virtualize: false } : null)}
           // Ejer 4/12 (afv-01): rækkerne må ikke være højere end før.
           dense
           mobileNameMinClass="min-w-20"

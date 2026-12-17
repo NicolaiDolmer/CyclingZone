@@ -101,3 +101,12 @@ test("den faste 240 px-afstand styrer ikke længere Auktioner bag kontakten", ()
   assert.doesNotMatch(tanstackSrc, /table-sticky-offset|\bSCROLLER\b/);
   assert.doesNotMatch(code, /table-sticky-offset/);
 });
+
+test("telefonens sortering følger telefonens egne evner, ikke computerens kolonneark", () => {
+  assert.match(code, /<AuctionMobileSortControl[\s\S]{0,300}visibleStats=\{deviceStats\.visibleStats\}/);
+  assert.doesNotMatch(code, /<AuctionMobileSortControl\s+visibleStats=\{visibleStats\}/);
+});
+
+test("standardtabellen virtualiserer aldrig, så et indtastet bud ikke går tabt ved rul", () => {
+  assert.match(code, /\{\.\.\.\(standardRows \? \{ virtualize: false \} : null\)\}/);
+});

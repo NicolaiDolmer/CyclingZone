@@ -275,3 +275,51 @@ test("tændt på telefon: D-047 som før (navn + tre datakolonner uden vandret r
   await more.click();
   await expect(page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid")).toBeVisible();
 });
+
+test("tændt på telefon: sorteringen følger telefonens egne evner, ikke computerens kolonnevalg", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium", "Telefonens sortering.");
+  await mockFlag(page, true);
+  // Computerens kolonneark har skjult Klatring og Sprint; telefonen må ikke miste dem.
+  await mockUiPrefs(page, { [PREF_KEY]: "climbing,sprint" });
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: /^(Filtre|Filters)/ }).filter({ visible: true }).click();
+  const sortSelect = page.getByRole("dialog").getByLabel(/Sort by|Sortér efter/);
+  const options = await sortSelect.locator("option").allTextContents();
+  expect(options).toContain("Klatring");
+  expect(options).toContain("Sprint");
+  await sortSelect.selectOption("climbing");
+  await expect(sortSelect).toHaveValue("climbing");
+});
+
+test("tændt i boks-formen (Safari/Firefox) med over 100 auktioner: et indtastet bud går ikke tabt ved rul", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  // Chromium efterligner Safari/Firefox: uden single-axis-rul vælger tabellen boks-formen.
+  await page.addInitScript(() => {
+    const original = CSS.supports.bind(CSS);
+    CSS.supports = ((...args: [string, string?]) => (String(args[0]).includes("single-axis") ? false : original(...(args as [string])))) as typeof CSS.supports;
+  });
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await mockManyAuctions(page, 150);
+  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-table-engine] [data-table-frame]").first()).toHaveAttribute("data-table-frame", "box");
+  const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  const input = row.getByRole("textbox");
+  await expect(input).toBeVisible();
+  await input.fill("987654");
+  // Rul tabellen helt ned og op igen: rækken må ikke tegnes forfra uden buddet.
+  const scroller = page.locator("[data-table-engine] [data-table-frame] > [role=region]").first();
+  // Boksen ruller selv, og listen er lang nok til, at rækkerne virtualiseres.
+  expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight + 1000)).toBe(true);
+  for (const top of [4000, 99999]) {
+    await scroller.evaluate((el, y) => { el.scrollTop = y; }, top);
+    await page.waitForTimeout(200);
+  }
+  await scroller.evaluate((el) => { el.scrollTop = 0; });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("textbox")).toHaveValue(/987[.,\s]?654/);
+});
