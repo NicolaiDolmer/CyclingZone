@@ -72,6 +72,7 @@ import {
   createWriteGate,
   draftSummary,
   entriesFromSelection,
+  emptiedRaceCount,
   entriesWithDraft,
   raceSwitchStep,
   scopeRaces,
@@ -505,7 +506,8 @@ function Workbench() {
       BULK_KINDS.map((kind) => {
         const targets = actionTargets(kind, races, { entries: shownEntries, withdrawn: shownWithdrawn, locks });
         const cap = capToRoom(targets.map((r) => r.id), draft, SELECTION_BULK_MAX);
-        return [kind, { ids: cap.ids, count: cap.ids.length, capped: cap.capped }];
+        const emptied = kind === "clear" ? emptiedRaceCount(cap.ids, shownEntries, locks) : 0;
+        return [kind, { ids: cap.ids, count: cap.ids.length, capped: cap.capped, emptied }];
       }),
     ) as Record<BulkKind, BulkPlan & { ids: string[] }>;
   }, [bulkScope, scopeCtx, shownEntries, shownWithdrawn, locks, draft]);
@@ -827,7 +829,7 @@ function Workbench() {
         )}
         {!useSheet && unsavedBar}
         <BulkDraftBar
-          summary={draftSummary(draft, entries)}
+          summary={draftSummary(draft, entries, locks)}
           hasDraft={hasDraft}
           busy={writing === "bulk"}
           locked={writing !== null}

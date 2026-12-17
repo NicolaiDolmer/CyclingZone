@@ -19,6 +19,11 @@
 //
 // NB: en ryddet enhed er IKKE en afmelding. Holdet er stadig tilmeldt løbet
 // (race_withdrawals er den separate mekanik) — det stiller bare ingen ryttere.
+//
+// #9504: markeringen gælder KUN, mens truppen er tom. Alle læsere (raceRunner, generatoren,
+// raceDayFloorPlan, trainNow og GET /selection) tjekker begge dele, så en gammel markering
+// ved siden af udtagne ryttere aldrig får et hold sprunget over. Derfor kan den også trygt
+// skrives FØR rytterne fjernes (saveWithClearMarks): fejler resten, står den harmløst.
 
 // Set af team_id der eksplicit har ryddet deres udtagelse til ét løb.
 export async function loadClearedTeamIds({ supabase, raceId }) {
@@ -37,10 +42,49 @@ export function isConfirmedClear(body, riderIds) {
 
 // Skriver markeringen for de løb spilleren selv har ryddet og gemt. Kaster ved fejl: uden
 // markeringen ville assistenten fylde løbet igen, så et gem må aldrig melde "gemt" uden den.
-// Idempotent, så spilleren trygt kan trykke Gem igen.
-export async function markEntriesCleared({ supabase, teamId, raceIds }) {
+// Idempotent, så spilleren trygt kan trykke Gem igen. Tidspunktet sættes ved hver skrivning,
+// så dropClearMarks kan skelne en gammel markering fra en, der kom til under et andet gem.
+export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
   if (!raceIds.length) return;
+  const cleared_at = now.toISOString();
   const { error } = await supabase.from("race_entry_clears")
-    .upsert(raceIds.map((race_id) => ({ race_id, team_id: teamId })), { onConflict: "race_id,team_id" });
+    .upsert(raceIds.map((race_id) => ({ race_id, team_id: teamId, cleared_at })), { onConflict: "race_id,team_id" });
   if (error) throw new Error(`race_entry_clears upsert: ${error.message}`);
+}
+
+/**
+ * #9504: gem en trup, hvor nogle løb er ryddet. Rytterne fjernes i RPC'ens egen transaktion, og
+ * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
+ *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
+ *   2. `save` fjerner rytterne. Fejler det, står truppen urørt, og markeringen tæller ikke.
+ *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
+ *      2, ville truppen ellers ende tom uden markering. Best effort: 1 er allerede gemt.
+ */
+export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), onError = () => {} }) {
+  await markEntriesCleared({ supabase, teamId, raceIds, now: clock() });
+  await save();
+  try {
+    await markEntriesCleared({ supabase, teamId, raceIds, now: clock() });
+  } catch (err) {
+    onError(err);
+  }
+}
+
+/**
+ * Løbet har fået ryttere igen, så den gamle markering er forældet. Kun markeringer fra før gemmet
+ * begyndte slettes: en nyere kommer fra en anden fane, der har ryddet løbet i mellemtiden.
+ */
+export async function dropClearMarks({ supabase, teamId, raceId, before }) {
+  const { error } = await supabase.from("race_entry_clears")
+    .delete().eq("race_id", raceId).eq("team_id", teamId).lt("cleared_at", before.toISOString());
+  return { error };
+}
+
+// GET /selection: er løbet ryddet nu? Kun når truppen er tom (se øverst).
+export async function isRaceClearedForTeam({ supabase, teamId, raceId, riderCount }) {
+  if (riderCount > 0) return false;
+  const { data, error } = await supabase
+    .from("race_entry_clears").select("race_id").eq("race_id", raceId).eq("team_id", teamId).maybeSingle();
+  if (error) throw new Error(`race_entry_clears (selection): ${error.message}`);
+  return Boolean(data);
 }

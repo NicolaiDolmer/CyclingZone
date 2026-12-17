@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { isConfirmedClear, loadClearedTeamIds, markEntriesCleared } from "./raceEntryClears.js";
+import { dropClearMarks, isConfirmedClear, isRaceClearedForTeam, loadClearedTeamIds, saveWithClearMarks } from "./raceEntryClears.js";
 
 const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const migration = readFileSync(new URL("../../database/2026-07-17-race-entry-clears.sql", import.meta.url), "utf8");
@@ -22,8 +22,9 @@ async function database(t) {
   return db;
 }
 
-/** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark`: markeringen kan ikke skrives. */
-function client(db, { failMark = false } = {}) {
+/** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler. */
+function client(db, { failMark = () => false } = {}) {
+  let marks = 0;
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
   return {
     from(table) {
@@ -35,11 +36,13 @@ function client(db, { failMark = false } = {}) {
         return q;
       }
       return {
-        upsert: (rows, { onConflict }) => failMark ? Promise.resolve({ error: { message: "nede" } })
-          : run(`INSERT INTO race_entry_clears (race_id, team_id) SELECT race_id, team_id FROM json_to_recordset($1) AS r(race_id uuid, team_id uuid)
-             ON CONFLICT (${onConflict}) DO UPDATE SET team_id = EXCLUDED.team_id`, [JSON.stringify(rows)]),
-        select: () => ({ eq: (_c, id) => run("SELECT team_id FROM race_entry_clears WHERE race_id = $1", [id]) }),
-        delete: () => ({ eq: (_c, race) => ({ eq: (_d, team) => run("DELETE FROM race_entry_clears WHERE race_id = $1 AND team_id = $2", [race, team]) }) }),
+        upsert: (rows, { onConflict }) => failMark(++marks) ? Promise.resolve({ error: { message: "nede" } })
+          : run(`INSERT INTO race_entry_clears (race_id, team_id, cleared_at) SELECT race_id, team_id, cleared_at FROM json_to_recordset($1) AS r(race_id uuid, team_id uuid, cleared_at timestamptz)
+             ON CONFLICT (${onConflict}) DO UPDATE SET cleared_at = EXCLUDED.cleared_at`, [JSON.stringify(rows)]),
+        select: () => ({ eq: (_c, id) => Object.assign(run("SELECT team_id FROM race_entry_clears WHERE race_id = $1", [id]), {
+          eq: (_d, team) => ({ maybeSingle: () => run("SELECT race_id FROM race_entry_clears WHERE race_id = $1 AND team_id = $2", [id, team]).then(({ data, error }) => ({ data: data?.[0] ?? null, error })) }) }) }),
+        delete: () => ({ eq: (_c, race) => ({ eq: (_d, team) => ({ lt: (_e, at) =>
+          run("DELETE FROM race_entry_clears WHERE race_id = $1 AND team_id = $2 AND cleared_at < $3", [race, team, at]) }) }) }),
       };
     },
   };
@@ -47,17 +50,18 @@ function client(db, { failMark = false } = {}) {
 
 const AsyncFunction = (async () => {}).constructor;
 /** Rutens handler med stubbede naboer; alt omkring race_entry_clears er den rigtige kode. */
-async function call(marker, supabase, { params = {}, body }) {
+async function call(marker, supabase, { params = {}, body, save = async () => {} }) {
   const start = api.indexOf("{\n", api.indexOf("async (req, res) =>", api.indexOf(`router.put("${marker}"`)));
   const source = api.slice(start + 1, api.indexOf("\n});\n", start));
   const saved = [];
   const deps = {
-    supabase, saved, isConfirmedClear, markEntriesCleared, SELECTION_BULK_MAX: 60, DID_NOT_START_REASON: "x", START_LIST_DATE_SETTLED_ERROR: "y",
+    supabase, saved, isConfirmedClear, dropClearMarks, saveWithClearMarks, SELECTION_BULK_MAX: 60, DID_NOT_START_REASON: "x", START_LIST_DATE_SETTLED_ERROR: "y",
     isViewerBetaTester: async () => false, isRaceEngineV2Enabled: async () => true, isRaceLineupLockedNow: async () => false,
     prepareSelectionChange: async ({ body: b }) => ({ ok: true, riderIds: b.rider_ids, freeRoleIds: [], ctx: { riders: [] } }),
     loadTeamBindingContext: async () => ({ thisWindow: null, otherRaces: [] }), findRiderBindingConflicts: () => [],
     classifyBulkSelectionConflicts: () => [], loadLockedRaceIds: async () => new Set(), selectionRoleFor: () => "helper",
-    saveSelection: async (x) => saved.push(x.riderIds), saveSelectionBulk: async (x) => saved.push(...x.changes.map((c) => c.rider_ids)),
+    saveSelection: async (x) => { await save(x); saved.push(x.riderIds); },
+    saveSelectionBulk: async (x) => { await save(x); saved.push(...x.changes.map((c) => c.rider_ids)); },
     resolveSelectionWarnings: async () => {}, recordFirstLineupSet: async () => {}, invalidateNamespace: () => {}, captureException: () => {},
     findRejoinConflicts: async () => [], resolveBindingConflictDetails: async () => ({ resolvable: [], blocking: [] }),
   };
@@ -98,8 +102,62 @@ test("mange løb: kun de løb, spilleren har ryddet, huskes", async (t) => {
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
 });
 
-test("kan mærket ikke skrives, melder gemmet fejl, så spilleren kan gemme igen", async (t) => {
-  const supabase = client(await database(t), { failMark: true });
-  assert.equal((await call(SINGLE, supabase, { params: { raceId: RACE[0] }, body: { rider_ids: [], cleared: true } })).code, 500);
-  assert.equal((await call(BULK, supabase, { body: { changes: [{ raceId: RACE[0], rider_ids: [], cleared: true }] } })).code, 500);
+const CLEAR = { rider_ids: [], cleared: true };
+const single = (supabase, body, save) => call(SINGLE, supabase, { params: { raceId: RACE[0] }, body, save });
+const bulk = (supabase, body, save) => call(BULK, supabase, { body: { changes: [{ raceId: RACE[0], ...body }] }, save });
+
+for (const [name, put] of [["ét løb", single], ["mange løb", bulk]]) {
+  test(`${name}: kan mærket ikke skrives, er ingen rytter slettet, og spilleren får en fejl`, async (t) => {
+    const res = await put(client(await database(t), { failMark: () => true }), CLEAR);
+    assert.equal(res.code, 500);
+    assert.deepEqual(res.saved, [], "truppen må ikke tømmes uden mærke");
+  });
+
+  test(`${name}: mærket står, før rytterne fjernes, og en fejl midtvejs efterlader ingen tom trup uden mærke`, async (t) => {
+    const supabase = client(await database(t));
+    let markedFirst = null;
+    const res = await put(supabase, CLEAR, async () => { markedFirst = await isCleared(supabase, RACE[0]); throw new Error("nede"); });
+    assert.equal(markedFirst, true);
+    assert.equal(res.code, 500);
+    assert.deepEqual(res.saved, []);
+  });
+
+  test(`${name}: fejler kun den anden skrivning af mærket, er løbet stadig ryddet og gemt`, async (t) => {
+    const supabase = client(await database(t), { failMark: (n) => n === 2 });
+    const res = await put(supabase, CLEAR);
+    assert.equal(res.code, 200);
+    assert.equal(await isCleared(supabase, RACE[0]), true);
+  });
+
+  test(`${name}: to faner, rytter gemt midt i en rydning, ender aldrig tom uden mærke`, async (t) => {
+    const supabase = client(await database(t));
+    // Fane B gemmer en rytter, efter fane A har sat mærket, men før A fjerner rytterne.
+    const other = async () => { await new Promise((r) => setTimeout(r, 5)); await put(supabase, { rider_ids: ["r1"], captain_id: "r1" }); assert.equal(await isCleared(supabase, RACE[0]), false); };
+    assert.equal((await put(supabase, CLEAR, other)).code, 200);
+    assert.equal(await isCleared(supabase, RACE[0]), true);
+  });
+
+  test(`${name}: to faner, en rydning midt i et gem med ryttere beholder sit nyere mærke`, async (t) => {
+    const supabase = client(await database(t));
+    // Fane A rydder løbet, mens fane B's gem er undervejs; B's oprydning må kun fjerne ældre mærker.
+    const other = async () => { await new Promise((r) => setTimeout(r, 5)); await put(supabase, CLEAR); };
+    assert.equal((await put(supabase, { rider_ids: ["r1"], captain_id: "r1" }, other)).code, 200);
+    assert.equal(await isCleared(supabase, RACE[0]), true);
+  });
+}
+
+test("visningen: et løb er kun ryddet, når mærket findes og truppen er tom", async (t) => {
+  const supabase = client(await database(t));
+  const shown = (riderCount) => isRaceClearedForTeam({ supabase, teamId: TEAM, raceId: RACE[0], riderCount });
+  assert.equal(await shown(0), false, "tomt uden mærke");
+  await single(supabase, CLEAR);
+  assert.equal(await shown(0), true);
+  assert.equal(await shown(3), false, "et gammelt mærke ved siden af ryttere tæller ikke");
+});
+
+test("Ryd dag/alt sletter også først rytterne, når mærket er skrevet", () => {
+  const route = api.slice(api.indexOf('router.post("/races/distribution/clear"'));
+  const body = route.slice(0, route.indexOf("\n});\n"));
+  const wrap = body.indexOf("await saveWithClearMarks({");
+  assert.ok(wrap > 0 && body.indexOf('from("race_entries")') > wrap);
 });

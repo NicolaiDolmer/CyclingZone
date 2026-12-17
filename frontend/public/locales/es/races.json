@@ -1027,6 +1027,8 @@
     "partialHint": "{open, plural, one {Queda 1 plaza libre. Tu asistente la rellena cuando se corra la carrera.} other {Quedan # plazas libres. Tu asistente las rellena cuando se corra la carrera.}}",
     "partialHintShort": "{open, plural, one {1 plaza libre} other {# plazas libres}}, {free, plural, one {1 ciclista libre} other {# ciclistas libres}} para esta carrera. Tu asistente rellena lo que pueda.",
     "assistantFillsEmpty": "No hay ciclistas seleccionados. Tu asistente elige la plantilla cuando se corra la carrera.",
+    "clearedOutcome": "{count, plural, one {Tu equipo no tomará la salida en la carrera y tu asistente no la rellenará.} other {Tu equipo no tomará la salida en # carreras y tu asistente no las rellenará.}}",
+    "clearHint": "Borrar selección: tu equipo no tomará la salida en la carrera y tu asistente no la rellenará.",
     "willNotStart": "Menos de {min} ciclistas. Tu equipo no tomará la salida en esta carrera.",
     "willNotStartEmpty": "Menos de {min} ciclistas libres para esta carrera. Tu equipo no tomará la salida.",
     "willNotStartShort": "Menos de {min} ciclistas. No sale.",

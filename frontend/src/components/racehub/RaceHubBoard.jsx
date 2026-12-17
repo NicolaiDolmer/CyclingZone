@@ -741,6 +741,7 @@ export default function RaceHubBoard({ onDirtyChange, rememberClears = false } =
                 {g.columns.map((c, ci) => (
                   <RaceColumn key={c.id} column={c} busy={busy} onRemoveRider={removeRider} onClearSelection={clearColumnSelection} onSetRole={setRole}
                     onToggleWithdraw={toggleWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
+                    clearedDraft={rememberClears && c.selection.rider_ids.length === 0 && dirtyColumns.some((d) => d.id === c.id)}
                     raceV3Enabled={!!data.race_v3_enabled} paybackFormPoints={data.paybackFormPoints ?? null}
                     roster={roster} bindingMap={liveBindingMap}
                     overlaps={overlapsByColumn.get(c.id)?.overlaps ?? []} clashes={overlapsByColumn.get(c.id)?.clashes ?? []}

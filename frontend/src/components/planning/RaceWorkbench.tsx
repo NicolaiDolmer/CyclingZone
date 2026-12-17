@@ -6,7 +6,7 @@
 // #8419 (ejer 26/11): fanerne er Trup · Taktik · Formtop · Startlister (punkt 6). I et etapeloeb har Match en
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -40,11 +40,13 @@ import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
   DEFAULT_SQUAD_SORT,
   EMPTY_SELECTION,
+  asSaved,
   buildSquadRows,
   clearSquad,
   copySquadFrom,
   settleBulkSave,
   entriesFromSelection,
+  isClearedSquad,
   nextSort,
   overlappingRaces,
   nextPeakByRider,
@@ -189,6 +191,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 ) {
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
+  const clearHintId = useId();
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
   const [saved, setSaved] = useState<Selection>(EMPTY_SELECTION);
@@ -265,7 +268,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       const body = res.data ?? {};
       // En tilbagetrukket trup er ikke holdets udtagelse: samme regel som udtagelsespanelet.
       const server = body.withdrawn && !body.did_not_start && !body.lineup_locked ? null : body.selection;
-      const initial = selectionFromServer(server);
+      const initial = selectionFromServer(server, body.cleared === true && !body.withdrawn);
       // Et ugemt udkast overlever en navigation vaek fra siden (kladden er ikke gemt, men heller ikke tabt).
       const draft = readSelectionDraft(race.id);
       const restored: Selection = draft ? reconcileSelectionDraft(draft, body.riders) : initial;
@@ -336,8 +339,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     state === "ready" && !readOnly
       ? partialSquadOutlook({ selected: fitSelected, injured: selectedRows.length - fitSelected, free: freeLeft, fieldMax: size.max })
       : null;
-  const outlookWarns = outlook?.kind === "willNotStart" || outlook?.kind === "startsShort";
-  const outlookText = !outlook
+  // #9504: et ryddet loeb siger konsekvensen af rydningen, aldrig at assistenten fylder det.
+  const cleared = state === "ready" && !readOnly && data?.withdrawn !== true && isClearedSquad(sel, saved);
+  const outlookWarns = cleared || outlook?.kind === "willNotStart" || outlook?.kind === "startsShort";
+  const outlookText = cleared
+    ? tr("selection.clearedOutcome", { count: 1 })
+    : !outlook
     ? null
     : outlook.kind === "willNotStart"
       ? tr(outlook.emptySelection ? "selection.willNotStartEmpty" : "selection.willNotStart", { min: outlook.min })
@@ -416,7 +423,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           );
           return false;
         }
-        setSaved(current.sel);
+        setSaved(asSaved(current.sel));
         setSquadVersion((v) => v + 1);
         setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false } : d)); // et gem melder holdet til igen
         setSaveState("saved");
@@ -545,12 +552,18 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setNote(skipped > 0 ? t("race.copied", { name: source.race.name, skipped }) : t("race.copiedAll", { name: source.race.name }));
   };
 
+  // Ogsaa et loeb, der er tomt uden at vaere ryddet, kan ryddes (#9504). Konsekvensen staar ved knappen, foer
+  // spilleren trykker; efter rydningen staar den i beskeden oeverst. En Train now-laast rytter bliver i
+  // truppen, saa dér passer saetningen ikke.
+  const canClear = canWithdraw && (sel.riderIds.length > 0 || !cleared);
+  const clearHint = canClear && !rows.some((r) => r.trainNowLocked && sel.riderIds.includes(r.id));
+
   // Samme to handlinger som loebstavlens fod paa /planning: ryd udtagelsen og afmeld / deltag igen.
   const raceActions =
     canWithdraw || (isWithdrawn && !readOnly) ? (
       <div className="flex flex-wrap items-center gap-1">
-        {canWithdraw && sel.riderIds.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={clearSelection} disabled={locked}>
+        {canClear && (
+          <Button variant="ghost" size="sm" onClick={clearSelection} disabled={locked} aria-describedby={clearHint ? clearHintId : undefined}>
             {tr("racehub.column.clearSelection")}
           </Button>
         )}
@@ -825,6 +838,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 {t("squad.count", { shown: rows.length, selected: sel.riderIds.length, max: size.max })}
               </p>
               {raceActions}
+              {clearHint && (
+                <p id={clearHintId} className="w-full pb-1 text-xs text-cz-3 sm:text-end" data-testid="planning-clear-hint">
+                  {tr("selection.clearHint")}
+                </p>
+              )}
             </div>
           </>
         )}

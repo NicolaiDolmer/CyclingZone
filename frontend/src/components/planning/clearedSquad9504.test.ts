@@ -13,6 +13,19 @@ test("#9504: fladens gem bruger reglen, der tillader en ryddet trup, og læser d
   assert.match(src, /current\.sel\.riderIds\.length === 0 \? await write\(\) : await saveSelectionWithReadback\(/);
 });
 
+test("#9504: konsekvensen er samme sætning alle steder, på alle sprog, med antal løb", () => {
+  for (const src of ["./RaceWorkbench.tsx", "./BulkActions.tsx", "../race/RaceSelectionPanel.jsx", "../racehub/RaceColumn.jsx"]) {
+    assert.match(read(src), /selection\.clearedOutcome/, src);
+  }
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const { selection } = JSON.parse(read(`../../../public/locales/${lng}/races.json`));
+    const one = /one \{([^}]+)\}/.exec(selection.clearedOutcome)?.[1] ?? "";
+    assert.ok(one, lng);
+    assert.match(selection.clearedOutcome, /other \{[^}]*#[^}]*\}/, `${lng}: antallet står i sætningen`);
+    assert.ok(selection.clearHint.toLowerCase().endsWith(one.toLowerCase()), `${lng}: knappens tekst og udfaldet er samme ord`);
+  }
+});
+
 test("#9504: sæsonvisningen og Fordel ryttere husker kun rydninger på den nye side", () => {
   assert.match(read("../racehub/SeasonMatrix.jsx"), /embedded \? withClearedMark\(change\) : change/);
   assert.match(read("./SeasonMatrixView.tsx"), /<SeasonMatrix\s[^>]*\bembedded\b/);

@@ -44,6 +44,8 @@ export interface Selection {
   freeRoleIds: string[];
   coCaptainId: string | null;
   luxuryHelperId: string | null;
+  /** #9504: loebet er ryddet (serverens mark, eller spillerens tryk i kladden). Taeller kun, naar truppen er tom. */
+  cleared?: boolean;
 }
 
 export type RoleKey =
@@ -329,7 +331,7 @@ export function clearSquad(sel: Selection, keepIds: Iterable<string> = []): Sele
     if (!keep.has(id)) next = setRiderRole(next, id, "rider");
   }
   const riderIds = sel.riderIds.filter((id) => keep.has(id));
-  return { ...next, riderIds, freeRoleIds: next.freeRoleIds.filter((id) => keep.has(id)) };
+  return { ...next, riderIds, freeRoleIds: next.freeRoleIds.filter((id) => keep.has(id)), ...(riderIds.length === 0 ? { cleared: true } : {}) };
 }
 
 /** Serverens udtagelse (GET /selection) som lokal tilstand. */
@@ -341,8 +343,8 @@ export function selectionFromServer(server: {
   free_role_ids?: string[];
   co_captain_id?: string | null;
   luxury_helper_id?: string | null;
-} | null | undefined): Selection {
-  if (!server) return { ...EMPTY_SELECTION, riderIds: [], freeRoleIds: [] };
+} | null | undefined, cleared = false): Selection {
+  if (!server) return { ...EMPTY_SELECTION, riderIds: [], freeRoleIds: [], ...(cleared ? { cleared } : {}) };
   return {
     riderIds: [...(server.rider_ids ?? [])],
     captainId: server.captain_id ?? null,
@@ -351,7 +353,22 @@ export function selectionFromServer(server: {
     freeRoleIds: [...(server.free_role_ids ?? [])],
     coCaptainId: server.co_captain_id ?? null,
     luxuryHelperId: server.luxury_helper_id ?? null,
+    ...(cleared ? { cleared } : {}),
   };
+}
+
+/** Det gemte, som det staar efter et gem: en tom trup er nu husket som ryddet (#9504). */
+export function asSaved(sel: Selection): Selection {
+  if (sel.riderIds.length > 0) return sel.cleared ? { ...sel, cleared: false } : sel;
+  return { ...sel, cleared: true };
+}
+
+/**
+ * Stiller holdet ikke op, fordi loebet er ryddet? Gemt som ryddet, ryddet i kladden, eller alle ryttere
+ * taget ud siden sidste gem (et Gem rydder saa loebet). Et tomt loeb uden mark er IKKE ryddet (#9504).
+ */
+export function isClearedSquad(sel: Selection, saved: Selection): boolean {
+  return sel.riderIds.length === 0 && (sel.cleared === true || saved.cleared === true || saved.riderIds.length > 0);
 }
 
 function sortedKey(ids: string[]): string {
@@ -367,7 +384,9 @@ export function selectionDirty(draft: Selection, saved: Selection): boolean {
     draft.sprintCaptainId !== saved.sprintCaptainId ||
     draft.hunterId !== saved.hunterId ||
     draft.coCaptainId !== saved.coCaptainId ||
-    draft.luxuryHelperId !== saved.luxuryHelperId
+    draft.luxuryHelperId !== saved.luxuryHelperId ||
+    // #9504: et loeb, der er tomt uden mark, kan ryddes: rydningen er selv aendringen.
+    (draft.riderIds.length === 0 && draft.cleared === true && saved.cleared !== true)
   );
 }
 
@@ -533,6 +552,11 @@ export function clearableRaceIds(
     .map((race) => race.id);
 }
 
+/** Hvor mange af de ryddede loeb ender helt tomme? Et loeb med en Train now-laast rytter goer ikke (#9504). */
+export function emptiedRaceCount(raceIds: string[], entries: SeasonEntry[], locks: TrainNowLocks = {}): number {
+  return raceIds.filter((id) => !entries.some((e) => e.raceId === id && (locks[id]?.riderIds ?? []).includes(e.riderId))).length;
+}
+
 /** Entries efter en rydning: de ryddede loeb beholder kun deres Train now-laaste ryttere (med rolle). */
 export function entriesAfterClear(entries: SeasonEntry[], raceIds: Set<string>, locks: TrainNowLocks = {}): SeasonEntry[] {
   if (!raceIds.size) return entries;
@@ -639,7 +663,7 @@ export function dropFromDraft(draft: BulkDraft, raceIds: Iterable<string>): Bulk
 }
 
 /** Bjaelkens resume: antal loeb pr. handling og hvor mange ryttere assistenten satte ind. */
-export function draftSummary(draft: BulkDraft, entries: SeasonEntry[]): { auto: number; added: number; clear: number; withdraw: number } {
+export function draftSummary(draft: BulkDraft, entries: SeasonEntry[], locks: TrainNowLocks = {}): { auto: number; added: number; clear: number; emptied: number; withdraw: number } {
   let auto = 0;
   let clear = 0;
   let withdraw = 0;
@@ -652,7 +676,8 @@ export function draftSummary(draft: BulkDraft, entries: SeasonEntry[]): { auto: 
     } else if (kind === "clear") clear += 1;
     else withdraw += 1;
   }
-  return { auto, added, clear, withdraw };
+  const emptied = emptiedRaceCount([...draft.kinds].filter(([, k]) => k === "clear").map(([id]) => id), entries, locks);
+  return { auto, added, clear, emptied, withdraw };
 }
 
 export interface ProposalEntry {
@@ -730,8 +755,9 @@ export function settleBulkSave(
   submitted: { raceId: string; sel: Selection },
 ): { mine: false } | { mine: true; saved: Selection; sel: Selection; dirty: boolean } {
   if (view.raceId !== submitted.raceId) return { mine: false };
-  const sel = selectionDirty(view.sel, view.saved) ? view.sel : submitted.sel;
-  return { mine: true, saved: submitted.sel, sel, dirty: selectionDirty(sel, submitted.sel) };
+  const saved = asSaved(submitted.sel);
+  const sel = selectionDirty(view.sel, view.saved) ? view.sel : saved;
+  return { mine: true, saved, sel, dirty: selectionDirty(sel, saved) };
 }
 
 /** Svaret fra et af kladdens kald (samme form som planningWorkbenchData's ApiResult). */

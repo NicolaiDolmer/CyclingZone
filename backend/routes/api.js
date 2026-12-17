@@ -291,7 +291,7 @@ import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
-import { isConfirmedClear, markEntriesCleared } from "../lib/raceEntryClears.js"; // #9504
+import { dropClearMarks, isConfirmedClear, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
@@ -5210,8 +5210,10 @@ router.get("/races/:raceId/selection", requireAuth, async (req, res) => {
     const doctor = eligible ? await loadDoctorReportForSelection({ supabase, race, teamId: req.team.id, riders: ridersAtOpeningFatigue(ctx) }) : null;
     // #6959: trup-låsen (samme regel som taktikken) så panelet kan vise den, også i en pause.
     const lineupLocked = await isRaceLineupLockedNow({ supabase, race, now: new Date() });
+    // #9504: har spilleren selv ryddet løbet? Så stiller holdet ikke op, og assistenten fylder det ikke.
+    const cleared = await isRaceClearedForTeam({ supabase, teamId: req.team.id, raceId: race.id, riderCount: ctx.selection?.rider_ids?.length ?? 0 });
     // #6321: klienten skal kende v3-gaten, saa den aldrig afviser et gem serveren accepterer (#4295).
-    res.json({ enabled: true, eligible, withdrawn, did_not_start: didNotStart, race, lineup_locked: lineupLocked, ...ctx, bound_riders: boundRiders, race_v3_enabled: raceV3Enabled, doctor, sprint_leader_allowed: raceAllowsCoCaptain(race) });
+    res.json({ enabled: true, eligible, withdrawn, did_not_start: didNotStart, race, lineup_locked: lineupLocked, cleared, ...ctx, bound_riders: boundRiders, race_v3_enabled: raceV3Enabled, doctor, sprint_leader_allowed: raceAllowsCoCaptain(race) });
   } catch (err) {
     captureException(err);
     res.status(500).json({ error: err.message });
@@ -6308,17 +6310,22 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
       }
       return res.status(409).json({ error: withdrawal ? "selection_withdrawn_locked" : "selection_race_started" });
     }
-    await saveSelection({
-      supabase, race, teamId: req.team.id, riderIds, captainId, sprintCaptainId, hunterId, freeRoleIds, coCaptainId, luxuryHelperId,
-      managerSave: true, autoReleases: releasable.map((r) => ({ race_id: r.race_id, rider_id: r.rider_id })), now: new Date(),
+    // #9504: ryddet og gemt på den nye planlægningsside = samme markering som "Ryd dag/alt",
+    // skrevet FØR rytterne fjernes, så en fejl midtvejs aldrig efterlader en tom trup uden markering.
+    const saveStartedAt = new Date();
+    await saveWithClearMarks({
+      supabase, teamId: req.team.id, raceIds: isConfirmedClear(req.body, riderIds) ? [race.id] : [], onError: captureException,
+      save: () => saveSelection({
+        supabase, race, teamId: req.team.id, riderIds, captainId, sprintCaptainId, hunterId, freeRoleIds, coCaptainId, luxuryHelperId,
+        managerSave: true, autoReleases: releasable.map((r) => ({ race_id: r.race_id, rider_id: r.rider_id })), now: new Date(),
+      }),
     });
     // #2599: en manuel udtagelse med ≥1 rytter er en aktiv genindtræden — en evt. tidligere
     // "Ryd dag/alt"-markering for netop dette (race,team)-par er nu forældet. Best-effort:
     // gemningen ovenfor er allerede lykkedes, så en oprydningsfejl her må ALDRIG kunne gøre
     // et vellykket gem til en 500 for spilleren — kun capture'es.
     if (riderIds.length > 0) {
-      const { error: clearCleanupErr } = await supabase.from("race_entry_clears")
-        .delete().eq("race_id", race.id).eq("team_id", req.team.id);
+      const { error: clearCleanupErr } = await dropClearMarks({ supabase, teamId: req.team.id, raceId: race.id, before: saveStartedAt });
       if (clearCleanupErr) captureException(new Error(`race_entry_clears cleanup (manual save): ${clearCleanupErr.message}`));
     }
     // #7508: holdet har nu ryttere i løbet → den gamle "Holdudtagelse mangler" for netop dette løb er forældet (best-effort, kaster aldrig).
@@ -6326,9 +6333,6 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
     // #9081: first_lineup_set registreres i selve gemmet (race_entries er foranderlige). Fire-and-forget, kaster aldrig.
     if (riderIds.length > 0) void recordFirstLineupSet({ supabase, userId: req.user.id, team: req.team, raceId: race.id });
     invalidateNamespace("calendar"); // #6514: kalenderens entered-status følger udtagelsen
-    // #9504: ryddet og gemt på den nye planlægningsside = samme markering som "Ryd dag/alt".
-    // Fejler den, fejler gemmet: ellers fylder assistenten løbet igen.
-    if (isConfirmedClear(req.body, riderIds)) await markEntriesCleared({ supabase, teamId: req.team.id, raceIds: [race.id] });
     res.json({ ok: true });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
@@ -6548,7 +6552,13 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     if (lockedSource.length) {
       return res.status(409).json({ error: "selection_rider_bound", conflicts: lockedSource });
     }
-    await saveSelectionBulk({ supabase, teamId: req.team.id, changes: rpcChanges, autoReleases, managerSave: true, now: new Date() });
+    // #9504: løb spilleren har ryddet (Handlinger, sæsonvisningen) markeres FØR gemmet, som i single-endpointet.
+    const saveStartedAt = new Date();
+    await saveWithClearMarks({
+      supabase, teamId: req.team.id, onError: captureException,
+      raceIds: changes.filter((c) => isConfirmedClear(c, prepared.get(c.raceId).riderIds)).map((c) => c.raceId),
+      save: () => saveSelectionBulk({ supabase, teamId: req.team.id, changes: rpcChanges, autoReleases, managerSave: true, now: new Date() }),
+    });
 
     // #2599-oprydning pr. løb (samme som single-endpointet): en manuel udtagelse med ≥1
     // rytter gør en evt. tidligere "Ryd dag/alt"-markering forældet. Best-effort — gemningen
@@ -6556,8 +6566,7 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     for (const change of changes) {
       const { riderIds } = prepared.get(change.raceId);
       if (riderIds.length > 0) {
-        const { error: clearErr } = await supabase.from("race_entry_clears")
-          .delete().eq("race_id", change.raceId).eq("team_id", req.team.id);
+        const { error: clearErr } = await dropClearMarks({ supabase, teamId: req.team.id, raceId: change.raceId, before: saveStartedAt });
         if (clearErr) captureException(new Error(`race_entry_clears cleanup (bulk save, ${change.raceId}): ${clearErr.message}`));
         await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: change.raceId }); // #7508 (best-effort, kaster aldrig)
       }
@@ -6568,11 +6577,6 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     if (firstFilled) void recordFirstLineupSet({ supabase, userId: req.user.id, team: req.team, raceId: firstFilled.raceId });
 
     invalidateNamespace("calendar"); // #6514
-    // #9504: løb spilleren har ryddet (Handlinger, sæsonvisningen) markeres som ryddet.
-    await markEntriesCleared({
-      supabase, teamId: req.team.id,
-      raceIds: changes.filter((c) => isConfirmedClear(c, prepared.get(c.raceId).riderIds)).map((c) => c.raceId),
-    });
     res.json({ ok: true, saved: changes.length });
   } catch (err) {
     if (err?.code === "selection_save_busy") return res.status(503).json({ error: "selection_lookup_failed" });
@@ -7517,14 +7521,15 @@ router.post("/races/distribution/clear", requireAuth, marketWriteLimiter, async 
     if (!target.length) return res.json({ ok: true, cleared: 0, skipped, scope });
 
     const targetIds = target.map((r) => r.id);
-    const { error: delErr } = await supabase.from("race_entries")
-      .delete().eq("team_id", req.team.id).in("race_id", targetIds);
-    if (delErr) throw new Error(`race_entries delete (clear): ${delErr.message}`);
-
-    const markerRows = targetIds.map((race_id) => ({ race_id, team_id: req.team.id }));
-    const { error: markErr } = await supabase.from("race_entry_clears")
-      .upsert(markerRows, { onConflict: "race_id,team_id" });
-    if (markErr) throw new Error(`race_entry_clears upsert: ${markErr.message}`);
+    // #9504: markeringen først, så en fejl midtvejs aldrig efterlader tomme løb uden markering.
+    await saveWithClearMarks({
+      supabase, teamId: req.team.id, raceIds: targetIds, onError: captureException,
+      save: async () => {
+        const { error: delErr } = await supabase.from("race_entries")
+          .delete().eq("team_id", req.team.id).in("race_id", targetIds);
+        if (delErr) throw new Error(`race_entries delete (clear): ${delErr.message}`);
+      },
+    });
 
     invalidateNamespace("calendar"); // #6514
     res.json({ ok: true, cleared: targetIds.length, skipped, scope });

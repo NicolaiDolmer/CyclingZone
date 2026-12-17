@@ -1027,6 +1027,8 @@
     "partialHint": "{open, plural, one {1 plek open. Je assistent vult hem in wanneer de koers draait.} other {# plekken open. Je assistent vult ze in wanneer de koers draait.}}",
     "partialHintShort": "{open, plural, one {1 plek open} other {# plekken open}}, {free, plural, one {1 renner vrij} other {# renners vrij}} voor deze koers. Je assistent vult in wat kan.",
     "assistantFillsEmpty": "Geen renners geselecteerd. Je assistent kiest de selectie wanneer de koers draait.",
+    "clearedOutcome": "{count, plural, one {Je team start niet in de koers en je assistent vult hem niet in.} other {Je team start niet in # koersen en je assistent vult ze niet in.}}",
+    "clearHint": "Selectie wissen: je team start niet in de koers en je assistent vult hem niet in.",
     "willNotStart": "Minder dan {min} renners. Je team start niet in deze koers.",
     "willNotStartEmpty": "Minder dan {min} renners vrij voor deze koers. Je team start niet.",
     "willNotStartShort": "Minder dan {min} renners. Start niet.",
