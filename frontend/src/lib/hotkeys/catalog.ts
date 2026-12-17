@@ -71,6 +71,7 @@ export const GO_TO_ROUTES = {
   "go.team": "/team",
   "go.training": "/training",
   "go.planning": "/planning",
+  // TODO(#8440): flyt G M til den samlede markedsside, når #8440 lander.
   "go.market": "/riders",
   "go.results": "/resultater",
 } as const satisfies Partial<Record<ShortcutId, string>>;

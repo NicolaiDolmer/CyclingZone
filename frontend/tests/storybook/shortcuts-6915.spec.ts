@@ -148,3 +148,77 @@ test.describe("tastaturfokus i kittets overlays", () => {
     await expect(tip).toBeHidden();
   });
 });
+
+// #9073 · Bundarket på telefon (ejer 17/12: React Aria for både Dialog og Sheet).
+// Kører i alle projekter, også mobile-chromium og mobile-webkit (390 px, touch).
+test.describe("bundarket", () => {
+  test.beforeEach(async ({ page }) => {
+    // Falsk CloseWatcher, så prøven kan udløse tilbage-gestussen i alle browsere
+    // (WebKit har ingen CloseWatcher, og Playwright kan ikke trykke Androids tilbage).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __watchers: Array<{ onclose: (() => void) | null; destroyed: boolean }>; CloseWatcher: unknown };
+      w.__watchers = [];
+      w.CloseWatcher = class {
+        onclose: (() => void) | null = null;
+        destroyed = false;
+        constructor() {
+          w.__watchers.push(this);
+        }
+        requestClose() {
+          if (!this.destroyed) this.onclose?.();
+        }
+        destroy() {
+          this.destroyed = true;
+        }
+      };
+    });
+    await story(page, "taste-overlay-dialog--bottom-sheet");
+    const sheet = page.getByRole("dialog", { name: "A. Pedersen" });
+    await expect(sheet).toBeVisible();
+    // Historien åbner af sig selv; luk og åbn med tryk, så der er en udløser at vende tilbage til.
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toBeHidden();
+    await page.getByRole("button", { name: "Actions" }).click();
+    await expect(sheet).toBeVisible();
+  });
+
+  const backGesture = (page: Page) =>
+    page.evaluate(() => {
+      const live = (window as unknown as { __watchers: Array<{ destroyed: boolean; requestClose: () => void }> }).__watchers.filter((x) => !x.destroyed);
+      if (live.length !== 1) throw new Error(`forventede én aktiv CloseWatcher, fandt ${live.length}`);
+      live[0].requestClose();
+    });
+
+  test("baggrunden er inaktiv, mens arket er åbent", async ({ page }) => {
+    // React Aria sætter `inert` på alt uden for arket: udløseren kan hverken
+    // fokuseres, læses af skærmlæsere eller trykkes gennem laget.
+    const state = await page.evaluate(() => {
+      const trigger = Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Actions");
+      if (!trigger) return null;
+      trigger.focus();
+      const r = trigger.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return {
+        inert: trigger.closest("[inert]") !== null,
+        focused: document.activeElement === trigger,
+        hitTrigger: !!top && trigger.contains(top),
+      };
+    });
+    expect(state).toEqual({ inert: true, focused: false, hitTrigger: false });
+  });
+
+  test("tilbage-gestussen lukker arket, og fokus vender tilbage til udløseren", async ({ page }) => {
+    await backGesture(page);
+    await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
+    // Watcheren er nedlagt med arket; der hænger ingen tilbage, der kan sluge næste tilbage-tryk.
+    const live = await page.evaluate(() => (window as unknown as { __watchers: Array<{ destroyed: boolean }> }).__watchers.filter((x) => !x.destroyed).length);
+    expect(live).toBe(0);
+  });
+
+  test("Escape lukker arket, og fokus vender tilbage til udløseren", async ({ page }) => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
+  });
+});

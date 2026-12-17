@@ -1,7 +1,7 @@
 // #9073 punkt 2 · Dialog og Sheet på React Aria (ejer 17/12: React Aria er
 // det ene fundament for vinduer). React Aria giver modal semantik, fokus-fælde,
 // inaktiv baggrund, Escape, fokus tilbage til knappen og scroll-lås på siden
-// bagved. Laget og panelet har `overscroll-behavior: contain` (TASTE §3a).
+// bagved. Tilbage-gestus på telefon lukker via CloseWatcher, hvor den findes. Laget og panelet har `overscroll-behavior: contain` (TASTE §3a).
 //
 // - Dialog: midterstillet vindue på alle skærme.
 // - Sheet: bundark på telefon (fuld bredde, højst 85 % højde, sikkert område),
@@ -12,7 +12,7 @@
 // ruller internt. `footer` holder knapperne; overlayets knapper er sekundære,
 // undtagen bundarkets ene guld-knap (TASTE §5a).
 
-import { useCallback, useState, type ReactElement, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button as AriaButton,
@@ -69,6 +69,44 @@ function useScrollableBody() {
   return { ref, scrollable };
 }
 
+/** Kun de dele af CloseWatcher, vi bruger (ikke i alle TS-DOM-libs endnu). */
+interface CloseWatcherLike {
+  onclose: (() => void) | null;
+  destroy: () => void;
+}
+
+/**
+ * Tilbage-knap og tilbage-gestus på telefonen lukker vinduet, som et native
+ * modalt <dialog> gør (Modern Web Guidance: platform-controls-dismiss-dialog).
+ * React Aria håndterer Escape selv og annullerer tastetrykket, så CloseWatcher
+ * fyrer ikke dobbelt. Progressiv forbedring: findes CloseWatcher ikke (Safari),
+ * lukker vinduet stadig med lukkeknappen, Escape og tryk på laget.
+ */
+function CloseOnPlatformBack({ close }: { close: () => void }) {
+  // Én watcher pr. åbning: uden brugeraktivering grupperer browseren nye
+  // watchers, så den må ikke genskabes ved hver render.
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+  useEffect(() => {
+    const Ctor = (globalThis as { CloseWatcher?: new () => CloseWatcherLike }).CloseWatcher;
+    if (!Ctor) return;
+    let watcher: CloseWatcherLike;
+    try {
+      watcher = new Ctor();
+    } catch {
+      return;
+    }
+    watcher.onclose = () => closeRef.current();
+    return () => {
+      watcher.onclose = null;
+      watcher.destroy();
+    };
+  }, []);
+  return null;
+}
+
 function Surface({
   sheet,
   title,
@@ -91,6 +129,7 @@ function Surface({
         <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-none">
           {({ close }) => (
             <>
+              <CloseOnPlatformBack close={close} />
               {sheet && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-cz-pill bg-cz-3/40 sm:hidden" />}
               <div className="flex shrink-0 items-start gap-3 border-b border-cz-border px-5 py-4">
                 <div className="min-w-0 flex-1">
