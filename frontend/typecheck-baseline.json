@@ -1847,7 +1847,7 @@
     "TS2740": 7
   },
   "src/lib/useAcademy.js": {
-    "TS2339": 24,
+    "TS2339": 20,
     "TS2345": 2
   },
   "src/lib/useAuctionBidding.js": {
