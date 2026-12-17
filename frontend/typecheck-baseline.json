@@ -566,7 +566,7 @@
   },
   "src/components/SeasonFinanceReportPanel.jsx": {
     "TS2339": 11,
-    "TS2345": 5
+    "TS2345": 4
   },
   "src/components/SeasonHonours.jsx": {
     "TS18047": 2,
@@ -968,12 +968,8 @@
     "TS2322": 1,
     "TS2339": 2
   },
-  "src/components/rider/profile/RiderDevelopmentTab.jsx": {
-    "TS2345": 1
-  },
   "src/components/rider/profile/RiderInterestTab.jsx": {
     "TS2339": 3,
-    "TS2345": 1,
     "TS2741": 1
   },
   "src/components/rider/profile/RiderPalmaresTab.jsx": {
@@ -989,7 +985,6 @@
     "TS2741": 3
   },
   "src/components/rider/profile/RiderResultsTab.jsx": {
-    "TS2345": 1,
     "TS2739": 1,
     "TS2741": 2
   },
@@ -1008,8 +1003,7 @@
   "src/components/staff/profile/StaffScoutHistoryTab.jsx": {
     "TS18047": 2,
     "TS2322": 1,
-    "TS2339": 1,
-    "TS2345": 1
+    "TS2339": 1
   },
   "src/components/staff/profile/StaffSwitcherBar.jsx": {
     "TS2339": 1
@@ -1018,8 +1012,7 @@
     "TS2741": 4
   },
   "src/components/training/AbilityReceiptRow.jsx": {
-    "TS2322": 2,
-    "TS2345": 1
+    "TS2322": 2
   },
   "src/components/training/AssistantSuggestionsPanel.jsx": {
     "TS2339": 2
@@ -1379,9 +1372,6 @@
   },
   "src/lib/intl.js": {
     "TS2345": 1
-  },
-  "src/lib/intl.test.js": {
-    "TS2345": 2
   },
   "src/lib/language.jsx": {
     "TS2322": 1,
@@ -1963,7 +1953,7 @@
     "TS18047": 1,
     "TS2322": 8,
     "TS2339": 45,
-    "TS2345": 7,
+    "TS2345": 6,
     "TS2362": 3,
     "TS2363": 3,
     "TS2741": 10
@@ -2144,7 +2134,7 @@
     "TS18048": 1,
     "TS2322": 1,
     "TS2339": 20,
-    "TS2345": 12,
+    "TS2345": 11,
     "TS2362": 2,
     "TS2363": 2,
     "TS2698": 3,
@@ -2255,7 +2245,6 @@
     "TS18047": 1,
     "TS2322": 1,
     "TS2339": 6,
-    "TS2345": 1,
     "TS2741": 1
   },
   "src/pages/SeasonEndPage.jsx": {
@@ -2345,7 +2334,7 @@
     "TS18047": 2,
     "TS2322": 3,
     "TS2339": 6,
-    "TS2345": 18,
+    "TS2345": 17,
     "TS2353": 2,
     "TS2362": 1,
     "TS2363": 1,
@@ -2459,9 +2448,6 @@
   "src/pages/boardroom/VisionCard.jsx": {
     "TS2322": 1,
     "TS2741": 1
-  },
-  "src/pages/boardroom/boardroomFormat.js": {
-    "TS2345": 3
   },
   "src/pages/boardroom/boardroomLocale.test.js": {
     "TS2769": 1

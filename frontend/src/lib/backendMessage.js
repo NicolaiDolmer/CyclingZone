@@ -88,7 +88,7 @@ export function formatBackendParams(params, t = null) {
       }) : contractRiderFallback(row)).join("\n");
     } else if (k === "changeDate") {
       // #7250: sæsonskiftets dato ("YYYY-MM-DD") på spillerens sprog, samme form som i18nServer.js.
-      out[k] = formatDate(v, undefined, { weekday: "long", day: "numeric", month: "long" });
+      out[k] = formatDate(v, null, { weekday: "long", day: "numeric", month: "long" });
     } else if (v == null) {
       out[k] = v;
     } else if (k.endsWith("Key") && k.length > 3 && typeof v === "string") {
