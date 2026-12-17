@@ -18,7 +18,7 @@
 //
 // Tre lag, så en fejl i ét ikke er nok til en læk:
 //   a. Hvidlisten ovenfor (pino-http's egne req/res/err-serialisering er slået fra).
-//   b. `redact` på feltnavne (authorization, cookie, password, token, email, body ...).
+//   b. Feltnavne redigeres (authorization, cookie, password, token, email, body ...).
 //   c. `scrubLogLine9086` på den FÆRDIGE linje: e-mails, Bearer-værdier og JWT'er
 //      erstattes, uanset hvilket felt eller hvilken besked de stod i.
 // Lag b og c er et sikkerhedsnet for moduler, der bruger `logger9086`. De er ikke
@@ -51,7 +51,7 @@ export function currentRequestId9086() {
 // på en lang streng uden "@", og en loglinje kan bære tekst udefra. Derfor: ét
 // gennemløb der klipper linjen i "ord" (en tegnklasse uden noget efter sig kan
 // ikke backtracke), og et billigt opslag pr. ord.
-const TOKEN_RE = /[A-Za-z0-9._%+@~/=-]{6,}/g;
+const TOKEN_RE = /[A-Za-z0-9._%+@~/-]{6,}/g;
 const BEARER_RE = /\bBearer {1,3}[A-Za-z0-9._~+/=-]{8,}/gi;
 const NEEDS_SCRUB_RE = /@|%40|eyJ|bearer /i;
 
@@ -87,31 +87,61 @@ export function scrubLogLine9086(line) {
 }
 
 // ── Lag b: feltnavne ────────────────────────────────────────────────────────
-const SENSITIVE_KEYS = [
-  "authorization",
-  "Authorization",
-  "cookie",
-  "cookies",
-  "set-cookie",
-  "password",
-  "token",
-  "access_token",
-  "refresh_token",
-  "accessToken",
-  "refreshToken",
-  "apikey",
-  "api_key",
-  "secret",
-  "email",
-  "body",
-  "headers",
-];
-const quoteKey = (key) => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : `["${key}"]`);
-const REDACT_PATHS = SENSITIVE_KEYS.flatMap((key) => {
-  const quoted = quoteKey(key);
-  const nested = quoted.startsWith("[") ? `*${quoted}` : `*.${quoted}`;
-  return [quoted, nested];
-});
+//
+// Egen gennemgang i stedet for pino's `redact`: den kostede ca. 40 µs pr. linje
+// med jokertegn i to niveauer (målt 17/12, se PR #9485); denne koster under 1 µs
+// på en almindelig linje. Nøgler sammenlignes uden store/små bogstaver og op til
+// MAX_REDACT_DEPTH niveauer ned. Kun almindelige objekter og arrays gennemgås;
+// en Error eller anden klasse står urørt (pino har sin egen err-serialisering).
+const SENSITIVE_KEYS = new Set(
+  [
+    "authorization",
+    "cookie",
+    "cookies",
+    "set-cookie",
+    "password",
+    "passwd",
+    "token",
+    "access_token",
+    "refresh_token",
+    "accesstoken",
+    "refreshtoken",
+    "id_token",
+    "apikey",
+    "api_key",
+    "x-api-key",
+    "secret",
+    "client_secret",
+    "email",
+    "body",
+    "headers",
+  ].map((key) => key.toLowerCase()),
+);
+const MAX_REDACT_DEPTH = 4;
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function redactValue(value, depth) {
+  if (Array.isArray(value)) {
+    return depth >= MAX_REDACT_DEPTH ? "[dybt]" : value.map((item) => redactValue(item, depth + 1));
+  }
+  if (!isPlainObject(value)) return value;
+  if (depth >= MAX_REDACT_DEPTH) return "[dybt]";
+  const out = {};
+  for (const key of Object.keys(value)) {
+    out[key] = SENSITIVE_KEYS.has(key.toLowerCase()) ? REDACTED : redactValue(value[key], depth + 1);
+  }
+  return out;
+}
+
+/** Erstat følsomme felter (efter navn) i et logobjekt. Eksporteret til test. */
+export function redactLogFields9086(object) {
+  return redactValue(object, 0);
+}
 
 const LEVELS = new Set(["trace", "debug", "info", "warn", "error", "fatal", "silent"]);
 
@@ -121,11 +151,11 @@ export function resolveLogLevel9086(raw) {
   return LEVELS.has(level) ? level : "info";
 }
 
-function scrubbingStream(destination) {
+function scrubbingStream(getDestination) {
   return {
     write(line) {
       try {
-        destination.write(scrubLogLine9086(line));
+        getDestination().write(scrubLogLine9086(line));
       } catch {
         // best-effort: en log der ikke kan skrives, må aldrig vælte et kald (og
         // en fejl her ville ramme Node's event-emitter, da linjen skrives i
@@ -152,14 +182,14 @@ function stdoutDestination() {
  * @param {{ stream?: { write(line: string): unknown }, level?: string }} [options]
  */
 export function createLogger9086({ stream, level } = {}) {
+  const getDestination = stream ? () => stream : () => rootDestination();
   return pino(
     {
       level: resolveLogLevel9086(level ?? process.env.LOG_LEVEL),
       base: undefined, // ingen pid/hostname: støj uden værdi i Railway
       messageKey: "message",
       timestamp: pino.stdTimeFunctions.isoTime,
-      formatters: { level: (label) => ({ level: label }) },
-      redact: { paths: REDACT_PATHS, censor: REDACTED },
+      formatters: { level: (label) => ({ level: label }), log: redactLogFields9086 },
       // Hver linje skrevet inde i et kald får kaldets id med, uden at modulet
       // skal kende `req`. Et nyt objekt hver gang: pino skriver i det.
       mixin() {
@@ -167,8 +197,31 @@ export function createLogger9086({ stream, level } = {}) {
         return requestId ? { requestId } : {};
       },
     },
-    scrubbingStream(stream ?? stdoutDestination()),
+    scrubbingStream(getDestination),
   );
+}
+
+let stdout;
+let destinationOverride;
+function rootDestination() {
+  if (destinationOverride) return destinationOverride;
+  stdout ??= stdoutDestination();
+  return stdout;
+}
+
+/**
+ * KUN til test: send rod-loggerens linjer (også fra moduler, der hentede deres
+ * logger ved indlæsning, fx errorMiddleware) til `stream`. Linjerne er de samme,
+ * som ville nå stdout, skrubber inklusive. Returnerer en funktion, der gendanner.
+ *
+ * @param {{ write(line: string): unknown }} stream
+ */
+export function captureRootLogForTest9086(stream) {
+  const previous = destinationOverride;
+  destinationOverride = stream;
+  return () => {
+    destinationOverride = previous;
+  };
 }
 
 let rootLogger;
@@ -260,6 +313,7 @@ function requestLine(req, res, values) {
     if (!res.writableFinished) line.aborted = true;
     return line;
   } catch {
+    // best-effort: en linje med kun id'et er bedre end ingen; kaldet er allerede besvaret.
     return { requestId: req?.id };
   }
 }
@@ -268,6 +322,7 @@ function requestMessage(req, res, ms) {
   try {
     return `${req.method} ${routeTemplate(req) ?? "(ingen rute)"} ${res.statusCode} ${ms}ms`;
   } catch {
+    // best-effort: beskeden er pynt; linjens felter bærer det vigtige.
     return "request";
   }
 }
@@ -316,6 +371,9 @@ export function createRequestLogMiddleware9086({
     quietReqLogger: false,
     quietResLogger: true,
     serializers: { req: dropped, res: dropped, err: dropped },
+    // Uden dette bygger pino-http et fuldt kopiobjekt af req (alle hoveder) pr.
+    // kald, før vores serialisering smider det væk: ca. 40 µs spildt (målt 17/12).
+    wrapSerializers: false,
     customAttributeKeys: { responseTime: "ms" },
     autoLogging: { ignore: isHealthCheck },
     customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? "error" : "info"),
@@ -334,7 +392,8 @@ export function createRequestLogMiddleware9086({
       exposeRequestIdHeader(res);
       store = { requestId };
     } catch {
-      next(); // intet id, ingen linje: kaldet fortsætter uændret
+      // best-effort: intet id og ingen linje, men kaldet fortsætter uændret (#8101-mønstret).
+      next();
       return;
     }
     try {
