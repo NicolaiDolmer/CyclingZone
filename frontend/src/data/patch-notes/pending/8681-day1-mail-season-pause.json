@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Onboarding",
+      "area": "interface",
+      "en": {
+        "title": "Day-1 email during a season break",
+        "body": "If you create a team between two seasons, the email you get about a day later no longer says your first race is on the calendar. It tells you when the next season starts, or, if no date is set yet, that your first race shows up on your dashboard as soon as it is on the calendar."
+      },
+      "da": {
+        "title": "Dag 1-mailen i en sæsonpause",
+        "body": "Opretter du et hold mellem to sæsoner, siger mailen, du får cirka et døgn senere, ikke længere, at dit første løb er på kalenderen. Den fortæller, hvornår næste sæson starter, eller, hvis der ikke er sat en dato endnu, at dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen."
+      },
+      "refs": [8681]
+    }
+  ]
+}

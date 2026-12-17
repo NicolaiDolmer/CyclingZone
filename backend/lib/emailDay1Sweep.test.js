@@ -584,3 +584,34 @@ test("a team with results is unaffected by a failing pause lookup", async () => 
   assert.equal(result.sent, 1);
   assert.equal(sendCalls[0].subject, "Day 1: your riders have already raced");
 });
+
+// One table for "which day-1 mail does a team get?" (#8681): every variant and
+// the condition that picks it, run through the whole sweep, EN and DA.
+test("which day-1 variant a team gets: results > open calendar > season pause with or without a date", async () => {
+  const cases = [
+    // [label, team has results, calendar races, team's entries, seasons, EN subject, DA subject]
+    ["results, open calendar", true, [OPEN_RACE], [], [ACTIVE, UPCOMING], "Day 1: your riders have already raced", "Dag 1: dine ryttere har allerede kørt"],
+    ["results, season pause", true, [], [], [ACTIVE, UPCOMING], "Day 1: your riders have already raced", "Dag 1: dine ryttere har allerede kørt"],
+    ["no results, open race", false, [OPEN_RACE], [], [ACTIVE, UPCOMING], "Day 1: your first race is on the calendar", "Dag 1: dit første løb er på kalenderen"],
+    ["no results, rides a stage race under way", false, [STAGE_RACE_UNDER_WAY], ["race-live"], [ACTIVE, UPCOMING], "Day 1: your first race is on the calendar", "Dag 1: dit første løb er på kalenderen"],
+    ["no results, stage race under way without the team, date known", false, [STAGE_RACE_UNDER_WAY], [], [ACTIVE, UPCOMING], "Day 1: the next season starts on Monday, January 4", "Dag 1: næste sæson starter mandag 4. januar"],
+    ["no results, empty calendar, date known", false, [], [], [ACTIVE, UPCOMING], "Day 1: the next season starts on Monday, January 4", "Dag 1: næste sæson starter mandag 4. januar"],
+    ["no results, empty calendar, no upcoming season", false, [], [], [ACTIVE], "Day 1: the next season starts", "Dag 1: næste sæson starter"],
+    ["no results, no active season, date known", false, [OPEN_RACE], [], [UPCOMING], "Day 1: the next season starts on Monday, January 4", "Dag 1: næste sæson starter mandag 4. januar"],
+  ];
+  for (const [label, hasResults, races, enteredRaceIds, seasons, enSubject, daSubject] of cases) {
+    const rows = [mk("en", { created_at: PAUSE_CREATED }), mk("da", { created_at: PAUSE_CREATED })];
+    const { sendCalls } = await runPauseSweep(
+      rows,
+      { "user-en": "en@example.com", "user-da": { email: "da@example.com", language: "da" } },
+      {
+        resultTeamIds: hasResults ? ["en", "da"] : [],
+        seasons,
+        races,
+        entries: enteredRaceIds.flatMap((raceId) => [{ team_id: "en", race_id: raceId }, { team_id: "da", race_id: raceId }]),
+      },
+    );
+    const byTeam = Object.fromEntries(sendCalls.map((c) => [c.teamId, c.subject]));
+    assert.deepEqual(byTeam, { en: enSubject, da: daSubject }, label);
+  }
+});
