@@ -242,7 +242,7 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motoren tilsluttet bag startstempel og 'Angrib på'-vælgeren bygget (#8828); jagten (trin 5) og kalibreringen mangler før tænding."
+    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget (#8828); jagten (trin 5) og kalibreringen mangler."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
@@ -254,7 +254,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
     verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 fødes som off af migrationen (2026-12-16-9357), der også tilføjer stempelkolonnen på races; før migrationen findes rækken ikke, og koden læser det som slukket. Reglen er bygget bag startstempel (kun etapeløb der starter efter tænding); migration og tænding er ejerens, omregning af kørte løb er et særskilt skridt."
+    note: "Nøgle team_class_per_stage_9357 off (migration 2026-12-16-9357). Kun etapeløb, der starter efter tænding. Ejeren tænder; omregning af kørte løb er et særskilt skridt."
     decision: taend
     decide_by: 2026-12-31
 
@@ -824,7 +824,7 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    note: "Seedes off efter merge. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
@@ -1335,7 +1335,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 5841
     verified: 2026-11-25
-    note: "Ejer 25/11: S6 materialiseres manuelt. Automatisk kalender fra S7. Kontakten har ingen række i prod 25/11 (= off)."
+    note: "Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
