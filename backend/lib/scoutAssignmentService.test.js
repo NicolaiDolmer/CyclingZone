@@ -157,6 +157,7 @@ function createScoutSupabase({
               in(column, values) { inFilters[column] = values; return chain; },
               order(column, opts) { if (column === "created_at") newestFirst = opts?.ascending === false; return chain; },
               range() { return chain; },
+              limit() { return chain; }, // #8878: kun den nyeste række læses af kalderen
               then(resolve) {
                 const rows = state.scoutActions.filter((r) =>
                   Object.entries(filters).every(([k, v]) => r[k] === v) &&

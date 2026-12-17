@@ -441,9 +441,14 @@ async function findLookBeingRecorded(teamId, riderId, supabaseClient, now) {
   if (!row || !(now.getTime() - Date.parse(row.completed_at) < LOOK_RECORDING_WINDOW_MS)) return null;
   // Læses EFTER opgaven: er kigget skrevet imens, ser resten af starten det også.
   const { data: looks, error: lookError } = await supabaseClient
-    .from("scout_actions").select("rider_id, created_at").eq("team_id", teamId).eq("rider_id", riderId);
+    .from("scout_actions")
+    .select("created_at")
+    .eq("team_id", teamId)
+    .eq("rider_id", riderId)
+    .order("created_at", { ascending: false })
+    .limit(1);
   if (lookError) throw new Error(`scoutAssignmentService: could not load looks for ${teamId}/${riderId}: ${lookError.message}`);
-  const recorded = (looks ?? []).some((look) => Date.parse(look.created_at) >= Date.parse(row.created_at));
+  const recorded = looks?.[0] != null && Date.parse(looks[0].created_at) >= Date.parse(row.created_at);
   return recorded ? null : activeLookResult(withReadyAt([row]), riderId);
 }
 
