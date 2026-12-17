@@ -1343,7 +1343,7 @@ export function TeamPage() {
         items={[
           {
             label: t("auctions:stats.balance"),
-            value: <Link to="/finance" state={financeLinkState("team")} className="text-cz-accent-t hover:underline" title={t("page.balanceTooltip")}>{formatNumber(team?.balance ?? 0)}</Link>,
+            value: <Link to="/finance" className="text-cz-accent-t hover:underline" state={financeLinkState("team")} title={t("page.balanceTooltip")}>{formatNumber(team?.balance ?? 0)}</Link>,
           },
           {
             label: t("manager.thDivision"),
@@ -1364,7 +1364,7 @@ export function TeamPage() {
           },
           {
             label: t("page.stats.salaryPerSeason"),
-            value: <Link to="/finance" state={financeLinkState("team")} className="hover:text-cz-accent-t transition-colors" title={t("page.salaryPerSeasonTooltip")}>{formatNumber(totalSalary)}</Link>,
+            value: <Link to="/finance" className="hover:text-cz-accent-t transition-colors" state={financeLinkState("team")} title={t("page.salaryPerSeasonTooltip")}>{formatNumber(totalSalary)}</Link>,
           },
           { label: t("profile.statTeamValue"), value: formatNumber(totalValue) },
         ]}
