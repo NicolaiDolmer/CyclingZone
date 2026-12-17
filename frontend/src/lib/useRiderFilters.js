@@ -405,7 +405,7 @@ async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize,
 }
 
 /** `roleOrder` ({ language, label }) sorterer Bedste rolle efter det ord, siden viser (#9329). */
-export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, riderSelect, seasonYear = null, roleOrder = null }) {
+export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, riderSelect, seasonYear = null, roleOrder = /** @type {{ language: string, label: (role: string) => string } | null} */ (null) }) {
   const from = (page - 1) * pageSize;
   const to = page * pageSize - 1;
 
