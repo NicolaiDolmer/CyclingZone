@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { applyNameSearch } from "../lib/riderNameSearch";
@@ -17,6 +17,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  Input,
   PageHeader,
   PageLoader,
   Section,
@@ -24,6 +25,8 @@ import {
   StarIcon,
   XIcon,
 } from "../components/ui";
+import Badge from "../components/ui/Badge.tsx";
+import { buttonClass } from "../components/ui/buttonStyles.js";
 
 const MAX_COMPARE = 3;
 
@@ -41,11 +44,16 @@ const STATS = ABILITY_STATS;
 
 function CompareRiderHeading({ rider, onRemove, t }) {
   return (
-    <Section className="text-center">
+    <Section className="relative text-center">
+      {/* P16 (#9447): krydset har en rigtig trykflade på 44 × 44 px på telefon og
+          ved grov pointer. Ikonet står i samme hjørne som før; kun fladen vokser. */}
       <button
+        type="button"
         onClick={() => onRemove(rider.id)}
         aria-label={t("common:a11y.removeFromComparison")}
-        className="float-right text-cz-3 hover:text-cz-2 -mt-1 -me-1"><XIcon size={14} aria-hidden="true" /></button>
+        className="absolute end-3 top-3 inline-flex items-center justify-center p-1 text-cz-3 hover:text-cz-2
+          [@media(max-width:640px),(pointer:coarse)]:end-0 [@media(max-width:640px),(pointer:coarse)]:top-0
+          [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:min-w-11"><XIcon size={14} aria-hidden="true" /></button>
       <RiderLink id={rider.id} className="font-bold text-cz-1 text-sm cursor-pointer hover:text-cz-accent-t block">
         {rider.nationality_code && <Flag code={rider.nationality_code} className="me-1" />}{rider.firstname} {rider.lastname}
       </RiderLink>
@@ -54,7 +62,7 @@ function CompareRiderHeading({ rider, onRemove, t }) {
       </p>
       <p className="font-mono tabular-nums font-bold mt-2 text-sm text-cz-1">{formatCz(getRiderMarketValue(rider))}</p>
       {rider.is_u25 && (
-        <span className="text-3xs uppercase bg-cz-info/20 text-cz-info px-1.5 py-0.5 rounded-cz mt-1 inline-block">U25</span>
+        <Badge className="mt-1" title={t("badges.u25")}>{t("badges.label.u25")}</Badge>
       )}
     </Section>
   );
@@ -108,13 +116,13 @@ function RiderSearch({ onSelect, excluded }) {
 
   return (
     <div className="relative">
-      <input
+      {/* TASTE P20 (#9447): kittets Input i stedet for et håndlavet felt. */}
+      <Input
         type="text"
         value={q}
         onChange={e => setQ(e.target.value)}
         placeholder={t("compare.searchPlaceholder")}
-        className="w-full bg-cz-subtle border border-cz-border rounded-cz px-4 py-2.5
-          text-cz-1 text-sm placeholder-cz-3 focus:outline-hidden focus:border-cz-accent"
+        aria-label={t("compare.searchPlaceholder")}
       />
       {(results.length > 0 || loading) && (
         <div className="absolute top-full left-0 right-0 mt-1 bg-cz-card border border-cz-border
@@ -131,7 +139,7 @@ function RiderSearch({ onSelect, excluded }) {
                   <p className="text-cz-1 text-sm font-medium">{r.firstname} {r.lastname}</p>
                   <p className="text-cz-3 text-xs">{r.team?.name || t("compare.teamFree")}</p>
                 </div>
-                <span className="text-cz-accent-t font-mono tabular-nums text-xs">
+                <span className="text-cz-1 font-mono tabular-nums text-xs font-medium">
                   {formatCz(getRiderMarketValue(r))}
                 </span>
               </div>
@@ -262,7 +270,16 @@ export default function RiderComparePage() {
       )}
 
       {fullRiders.length === 0 ? (
-        <EmptyState icon={<SearchIcon size={24} aria-hidden="true" />} title={t("compare.empty")} />
+        <EmptyState
+          icon={<SearchIcon size={24} aria-hidden="true" />}
+          title={t("compare.emptyTitle")}
+          description={t("compare.emptyBody")}
+          action={
+            <Link to="/riders" className={buttonClass({ variant: "secondary", size: "sm" })}>
+              {t("compare.emptyCta")}
+            </Link>
+          }
+        />
       ) : (
         <div className="@container/comparison">
           <div className="space-y-5 @min-[40rem]/comparison:hidden" data-testid="compare-mobile-stack">

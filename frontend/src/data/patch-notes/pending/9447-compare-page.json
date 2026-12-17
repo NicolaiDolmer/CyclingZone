@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The compare page shows you where to start",
+        "body": "The empty compare page now tells you what to do and has a button to the rider database. The search field and the U25 mark look like the rest of the game, and a rider's value in the search results is no longer gold. On a phone, the cross that removes a rider is easier to hit."
+      },
+      "da": {
+        "title": "Sammenlign-siden viser, hvor du starter",
+        "body": "Den tomme Sammenlign-side fortæller nu, hvad du skal gøre, og har en knap til rytterdatabasen. Søgefeltet og U25-mærket ligner resten af spillet, og en rytters værdi i søgeresultaterne står ikke længere i guld. På telefon er krydset, der fjerner en rytter, nemmere at ramme."
+      },
+      "refs": [9447]
+    }
+  ]
+}

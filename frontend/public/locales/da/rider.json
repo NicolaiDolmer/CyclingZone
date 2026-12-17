@@ -953,12 +953,14 @@
     "subtitle": "Rytteren er nu på dit hold"
   },
   "compare": {
-    "title": "Sammenlign Ryttere",
+    "title": "Sammenlign ryttere",
     "subtitle": "Tilføj op til 3 ryttere for at sammenligne stats",
     "searchPlaceholder": "Søg rytter at tilføje...",
     "searching": "Søger...",
     "teamFree": "Fri agent",
-    "empty": "Søg efter en rytter ovenfor for at starte sammenligning",
+    "emptyTitle": "Vælg din første rytter til sammenligningen",
+    "emptyBody": "Jeg stiller rytternes evner op mod hinanden og markerer den bedste værdi for hver evne.",
+    "emptyCta": "Åbn rytterdatabasen",
     "potential": "Potentiale",
     "loadingAria": "Indlæser sammenligning",
     "loadErrorTitle": "Kunne ikke indlæse sammenligning",

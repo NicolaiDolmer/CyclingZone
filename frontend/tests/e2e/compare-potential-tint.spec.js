@@ -61,6 +61,42 @@ test("#7925 stacks rider comparisons without horizontal overflow at 390px", asyn
   expect(second.y).toBeGreaterThan(first.y + first.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   expect(await page.getByTestId("compare-mobile-stack").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
-  await riders.nth(1).getByRole("button", { name: /fjern fra sammenligning|remove from comparison/i }).click();
+  // P16 (#9447): krydset skal have en rigtig trykflade på mindst 44 × 44 px på telefon.
+  const remove = riders.nth(1).getByRole("button", { name: /fjern fra sammenligning|remove from comparison/i });
+  const removeBox = await remove.boundingBox();
+  expect(removeBox).not.toBeNull();
+  expect(removeBox.width).toBeGreaterThanOrEqual(44);
+  expect(removeBox.height).toBeGreaterThanOrEqual(44);
+  await remove.click();
   await expect(riders).toHaveCount(1);
+});
+
+// #9447 (designgennemgang 17/12): den tomme side følger skabelonens tomme
+// tilstand (PAGE_TEMPLATES "Canonical states", TASTE P6): en titel der er en
+// handling, én sætning og én knap der fører videre. Søgefeltet er kittets Input.
+test("#9447 empty compare page names an action and links to the rider database", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await login(page);
+  await page.goto("/compare");
+
+  await expect(page.getByRole("heading", { name: "Sammenlign ryttere" })).toBeVisible();
+  await expect(page.getByText("Vælg din første rytter til sammenligningen")).toBeVisible();
+  const cta = page.getByRole("link", { name: "Åbn rytterdatabasen" });
+  await expect(cta).toBeVisible();
+  await expect(cta).toHaveAttribute("href", "/riders");
+
+  // Kittets Input (fieldStyles.controlClass) har kortets flade og 5 px hjørner,
+  // ikke den grå flade og guldkant det håndlavede felt havde.
+  const search = page.getByRole("textbox", { name: "Søg rytter at tilføje..." });
+  await expect(search).toBeVisible();
+  await expect(search).toHaveClass(/\bbg-cz-card\b/);
+  await expect(search).not.toHaveClass(/focus:border-cz-accent/);
+
+  // TASTE P3: værdien i søgeresultatet står i --text-1, aldrig i guld.
+  await search.fill("an");
+  const value = page.locator("span.font-mono", { hasText: "CZ$" }).first();
+  await expect(value).toBeVisible();
+  await expect(value).toHaveClass(/\btext-cz-1\b/);
+  await expect(value).not.toHaveClass(/text-cz-accent/);
 });
