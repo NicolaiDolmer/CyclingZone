@@ -33,6 +33,7 @@ jobs:
     # Kladder springes over, som i de andre workflows (#8802).
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -71,6 +72,11 @@ jobs:
     needs: changes
     if: ${{ !github.event.pull_request.draft && needs.changes.outputs.languages != '[]' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Fuld analyse ogsaa paa PR'er: en diff-afgraenset analyse ser ikke gamle fund,
+      # saa et gammelt fund der flyttes, kunne taelle som nyt.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
     permissions:
       # write bruges kun til upload paa push/schedule; PR'er uploader aldrig.
       security-events: write
@@ -126,15 +132,21 @@ jobs:
           retention-days: 5
 
   baseline:
-    # Kun naar PR'en har high/critical-fund: analysér base-commit'en, saa
-    # gamle fund paa main ikke taeller som nye.
+    # Kun naar PR'en har high/critical-fund, som ikke alle staar som alarmer paa
+    # main (samme regel, fil og linje): analysér base-commit'en, saa gamle fund
+    # (ogsaa flyttede) ikke taeller som nye.
     name: Baseline (${{ matrix.language }})
     needs: [changes, analyze]
     if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.languages != '[]' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
     permissions:
       actions: read
       contents: read
+      # Kun laesning af mains alarmer (prefilter). Fejler kaldet, analyseres base.
+      security-events: read
     strategy:
       fail-fast: false
       matrix:
@@ -151,17 +163,36 @@ jobs:
           name: codeql-findings-head-${{ matrix.language }}
           path: ${{ runner.temp }}/codeql-head
 
-      - name: Count head findings
+      - name: Read alerts on main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          alerts="$RUNNER_TEMP/main-alerts.tsv"
+          : > "$alerts"
+          for state in open dismissed; do
+            if ! gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?ref=refs/heads/main&tool_name=CodeQL&state=$state&per_page=100" \
+              --jq '.[] | [.rule.id, .most_recent_instance.location.path, .most_recent_instance.location.start_line] | @tsv' >> "$alerts.part"; then
+              echo "::warning::Kunne ikke laese mains alarmer; base-commit'en analyseres."
+              rm -f "$alerts.part"
+              exit 0
+            fi
+          done
+          mv "$alerts.part" "$alerts"
+
+      - name: Compare head findings with alerts on main
         id: head
         shell: bash
         env:
           LANGUAGE: ${{ matrix.language }}
         run: |
           set -euo pipefail
-          node scripts/codeql-pr-gate.mjs count --in "$RUNNER_TEMP/codeql-head/head-$LANGUAGE.json" >> "$GITHUB_OUTPUT"
+          node scripts/codeql-pr-gate.mjs prefilter --head "$RUNNER_TEMP/codeql-head/head-$LANGUAGE.json" \
+            --alerts "$RUNNER_TEMP/main-alerts.tsv" --out "$RUNNER_TEMP/codeql-findings/base-$LANGUAGE.json" >> "$GITHUB_OUTPUT"
 
       - name: Checkout base commit
-        if: ${{ steps.head.outputs.high != '0' }}
+        if: ${{ steps.head.outputs.analyze_base == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -169,7 +200,7 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL (base)
-        if: ${{ steps.head.outputs.high != '0' }}
+        if: ${{ steps.head.outputs.analyze_base == 'true' }}
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
@@ -177,7 +208,7 @@ jobs:
           source-root: base-src
 
       - name: Perform CodeQL Analysis (base)
-        if: ${{ steps.head.outputs.high != '0' }}
+        if: ${{ steps.head.outputs.analyze_base == 'true' }}
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:${{ matrix.language }}
@@ -186,7 +217,7 @@ jobs:
           output: ${{ runner.temp }}/codeql-sarif-base
 
       - name: Extract base findings
-        if: ${{ steps.head.outputs.high != '0' }}
+        if: ${{ steps.head.outputs.analyze_base == 'true' }}
         shell: bash
         env:
           LANGUAGE: ${{ matrix.language }}
@@ -212,6 +243,7 @@ jobs:
     needs: [changes, analyze, baseline]
     if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read

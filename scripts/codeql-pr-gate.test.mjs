@@ -12,6 +12,8 @@ import {
   extractFindings,
   newFindings,
   decideGate,
+  uncoveredByAlerts,
+  parseAlertsTsv,
 } from './codeql-pr-gate.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./codeql-pr-gate.mjs', import.meta.url));
@@ -172,4 +174,38 @@ test('CLI: languages med ufuldstaendig liste giver alle sprog', () => {
   assert.equal(out.trim(), `languages=${JSON.stringify(ALL_LANGUAGES)}`);
   const ok = execFileSync('node', [SCRIPT, 'languages', '--files', path.join(root, 'files.txt'), '--expected', '1'], { encoding: 'utf8' });
   assert.equal(ok.trim(), 'languages=[]');
+});
+
+test('prefilter: fund der alle staar som alarmer paa main (samme regel, fil, linje) er daekket', () => {
+  const alerts = parseAlertsTsv('js/x\ta.test.js\t5\njs/x\ta.test.js\t9\n');
+  const f = (line) => ({ ruleId: 'js/x', file: 'a.test.js', line });
+  assert.equal(uncoveredByAlerts([f(5), f(9)], alerts).length, 0);
+  assert.equal(uncoveredByAlerts([f(5), f(5)], alerts).length, 1, 'ekstra forekomst er ikke daekket');
+  assert.equal(uncoveredByAlerts([f(6)], alerts).length, 1, 'flyttet linje kraever base-analyse');
+});
+
+function prefilter(head, alertsText) {
+  const root = tmpRoot({ 'head.json': JSON.stringify({ findings: head }) });
+  if (alertsText !== undefined) fs.writeFileSync(path.join(root, 'alerts.tsv'), alertsText);
+  const out = path.join(root, 'base.json');
+  const stdout = execFileSync('node', [SCRIPT, 'prefilter', '--head', path.join(root, 'head.json'),
+    '--alerts', path.join(root, 'alerts.tsv'), '--out', out], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return { stdout, base: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')).findings : null };
+}
+
+test('CLI prefilter: ingen fund, daekket, ikke daekket og manglende alarmer', () => {
+  const f = { key: 'k', ruleId: 'js/x', file: 'a.test.js', line: 5, severity: 8, level: 'high', message: '' };
+  assert.match(prefilter([], '').stdout, /high=0\nanalyze_base=false/);
+  const covered = prefilter([f], 'js/x\ta.test.js\t5\n');
+  assert.match(covered.stdout, /analyze_base=false/);
+  assert.equal(covered.base[0].source, 'main-alerts');
+  assert.match(prefilter([f], 'js/x\ta.test.js\t6\n').stdout, /analyze_base=true/);
+  assert.match(prefilter([f]).stdout, /analyze_base=true/, 'alarmer kunne ikke hentes: analysér base');
+});
+
+test('gate: fund daekket af mains alarmer bestaar', () => {
+  const f = { key: 'k', ruleId: 'r', file: 'a', line: 1, severity: 8, level: 'high', message: '' };
+  const res = gate({}, { 'head-javascript-typescript': [f], 'base-javascript-typescript': [{ ...f, source: 'main-alerts' }] });
+  assert.equal(res.ok, true);
+  assert.match(res.lines.join('\n'), /som alarmer paa main/);
 });
