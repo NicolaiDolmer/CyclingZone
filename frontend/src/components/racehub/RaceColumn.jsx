@@ -1,6 +1,6 @@
 // Race Hub Fase 1 — ét overlap-løb som kolonne: header + status-chip + udtagne ryttere.
 // Ordre-kolonnen åbner den eksisterende rolle-menu; navnet bevarer sin genvej.
-// × fjerner. Rute-match + aktuel form pr. rytter. Frosset løb (lineup_locked, #1825)
+// Krydset fjerner. Rute-match + aktuel form pr. rytter. Frosset løb (lineup_locked, #1825)
 // vises read-only. Afmeld/deltag i footeren.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,8 @@ import RoleCard from "./RoleCard.jsx";
 import TrainNowRiderBadge from "./TrainNowRiderBadge.tsx"; // #6383
 import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #7558
 import RaceLink from "../RaceLink.jsx";
-import { LockIcon, StarIcon, AlertTriangleIcon, InfoIcon } from "../ui";
+import { LockIcon, StarIcon, AlertTriangleIcon, InfoIcon, XIcon } from "../ui";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts"; // #9447
 import { encodeDrag } from "../../lib/raceHubDnd.js";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 
@@ -31,7 +32,12 @@ const STATUS_CLASS = {
 // opslagssti som de øvrige roller i udtagelses-panelet).
 const ROLE_KEY = { captain: "captain", sprint_captain: "sprintCaptain", hunter: "hunter", free_role: "freeRole" };
 
-const RIDER_GRID = "grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr)_minmax(0,.55fr)_1.5rem] items-center gap-1 px-3";
+// #9447: sidste kolonne bærer fjern-knappen. På telefon (P16: op til 640 px eller grov
+// pointer) er kolonnen 44 px, så knappen har en ægte trykflade; på pc er den 24 px som før.
+const RIDER_GRID = "grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr)_minmax(0,.55fr)_1.5rem] [@media(max-width:640px),(pointer:coarse)]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr)_minmax(0,.55fr)_2.75rem] items-center gap-1 px-3";
+// #9447: krydset er kittets stroke-ikon, ikke et gangetegn som tekst (TASTE §3: ingen tekst-glyffer
+// som ikoner). Trykfladen er knappens egen størrelse, aldrig et usynligt lag ovenpå.
+const REMOVE_BUTTON = "inline-flex w-6 items-center justify-center text-cz-3 hover:text-cz-danger disabled:opacity-50 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:w-11";
 
 // #6740: en udtaget rytter der er skadet starter ikke (raceRunner fjerner ham ved start).
 // Mærket står ved navnet i både den låste og den redigerbare række, så manageren ser det
@@ -39,7 +45,7 @@ const RIDER_GRID = "grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr
 function InjuredBadge({ label }) {
   return (
     <span data-testid="race-rider-injured"
-      className="mt-0.5 inline-block text-3xs uppercase tracking-wide px-1.5 py-px rounded-full border border-cz-danger/40 text-cz-danger">
+      className={`mt-0.5 inline-block text-3xs uppercase tracking-wide px-1.5 py-px rounded-full border border-cz-danger/40 text-cz-danger ${SENTENCE_CASE}`}>
       {label}
     </span>
   );
@@ -184,7 +190,7 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
           tekst i en ikke-interaktiv <div> (Clarity: 129 dødeklik på 6 min, størst
           koncentration i appen). Headeren er nu ÉT hit-target (ægte <a> via RaceLink,
           ikke onClick på en div), så tastatur-fokus + Enter virker som på ethvert
-          andet link. Kroppen nedenfor (rytterrækker, roller, ×, afmeld) forbliver sin
+          andet link. Kroppen nedenfor (rytterrækker, roller, fjern, afmeld) forbliver sin
           egen interaktive flade — den var aldrig død, så den er urørt. */}
       <RaceLink
         id={column.id}
@@ -207,7 +213,7 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
           {column.race_type === "stage_race" ? t("raceType.stages", { count: column.stages }) : t("raceType.oneDay")}
           <span className="hidden sm:inline"> · {t(`classOption.${column.race_class}`)}</span>
         </p>
-        <span className={`inline-block mt-2 text-3xs uppercase tracking-wide px-2 py-0.5 rounded-full border ${STATUS_CLASS[status.kind]}`}>
+        <span className={`inline-block mt-2 text-3xs uppercase tracking-wide px-2 py-0.5 rounded-full border ${STATUS_CLASS[status.kind]} ${SENTENCE_CASE}`}>
           {statusLabel}
         </span>
         {/* Konsekvens, ikke fejl: text-cz-warning som "mangler ryttere"-chippen, aldrig
@@ -307,7 +313,9 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
                       fjernelse (ingen nye ryttere) selv når stages_completed>0. */}
                   <button type="button" onClick={() => onRemoveRider(column.id, id)} disabled={busy || trainedToday}
                     aria-label={t("racehub.column.remove")}
-                    className="w-6 text-cz-3 hover:text-cz-danger disabled:opacity-50 text-base leading-none px-1">×</button>
+                    className={REMOVE_BUTTON}>
+                    <XIcon size={14} aria-hidden="true" />
+                  </button>
               </div>
             );
           })}
@@ -348,7 +356,9 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
                   <RiderNumbers rider={r} />
                     <button type="button" onClick={() => onRemoveRider(column.id, id)} disabled={busy || trainedToday}
                       aria-label={t("racehub.column.remove")}
-                      className="w-6 text-cz-3 hover:text-cz-danger disabled:opacity-50 text-base leading-none px-1">×</button>
+                      className={REMOVE_BUTTON}>
+                      <XIcon size={14} aria-hidden="true" />
+                    </button>
                 </div>
                 {roleMenuFor === id && (
                   <AnchoredPanel className="absolute z-dropdown right-3 mt-0.5 bg-cz-elevated border border-cz-border rounded-cz shadow-overlay p-2 w-76 max-w-[calc(100vw-2rem)]">
@@ -372,8 +382,8 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
       )}
 
       <div className="p-2 border-t border-cz-border flex items-center justify-between gap-2">
-        {/* #3428: "Ryd udtagelse" manglede pr. løb — kun × pr. rytter fandtes. Kun kladde-
-            operation (samme mønster som × og "Ryd dag"): rammer ikke serveren før Gem. */}
+        {/* #3428: "Ryd udtagelse" manglede pr. løb — kun fjern pr. rytter fandtes. Kun kladde-
+            operation (samme mønster som fjern og "Ryd dag"): rammer ikke serveren før Gem. */}
         {!locked && !column.withdrawn && selectedIds.length > 0 ? (
           <button type="button" onClick={() => onClearSelection?.(column.id)} disabled={busy}
             className="text-xs text-cz-3 hover:text-cz-danger disabled:opacity-40 disabled:cursor-not-allowed">

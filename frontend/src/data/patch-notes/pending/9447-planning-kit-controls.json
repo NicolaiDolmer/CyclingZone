@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Team selection uses the game's standard switch",
+        "body": "On Planning, the choice between My races, My division and Other divisions, and the choice between Season and Day, now use the same switch as the rest of the game. The button that removes a rider from a race is now an icon, and on a phone it is big enough to hit with a thumb. The status label on each race is no longer in capitals."
+      },
+      "da": {
+        "title": "Holdudtagelse bruger spillets faste skifter",
+        "body": "På Planlægning bruger valget mellem Mine løb, Min division og Andre divisioner og valget mellem Sæson og Dag nu den samme skifter som resten af spillet. Knappen, der fjerner en rytter fra et løb, er nu et ikon, og på telefon er den stor nok til at ramme med en tommelfinger. Statusmærket på hvert løb står ikke længere med versaler."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}
