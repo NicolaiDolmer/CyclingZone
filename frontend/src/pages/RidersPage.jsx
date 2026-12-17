@@ -723,7 +723,7 @@ export default function RidersPage() {
       // telefonen den korte tekst ("Auction"), fordi "On auction" ikke er plads til.
       // #9329: den færdige tabel skriver teksten ordret og holder rækken på én linje.
       render: (r, _index, ctx) => (
-        <div className={`flex items-center gap-1 ${ctx?.form === "table" ? "" : "flex-wrap"}`}>
+        <div className={ctx?.form === "table" ? "flex items-center gap-1" : "flex flex-wrap items-center gap-1"}>
           <RiderBadges
             appearance="badge"
             short={isMobile && !ctx?.form}
@@ -900,7 +900,7 @@ export default function RidersPage() {
             tableId: "rider_database",
             phoneDefaults: PHONE_DEFAULTS,
             legacyColumns: LEGACY_COLUMNS,
-            columnGroups: [{ key: "abilities", label: tCommon("controls.statsToggleHeading") }],
+            columnGroups: [{ key: "abilities", label: tRider("tabs.stats") }],
           }}
           label={t("page.title")}
           columns={columns}

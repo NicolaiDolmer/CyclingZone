@@ -166,16 +166,26 @@ function useFontsReady(): boolean {
   return ready;
 }
 
-/** Telefonen: så mange kolonner, der er plads til ved siden af navnet (højst tre). */
-function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, resetKey: string): number {
-  const [fit, setFit] = useState({ resetKey, count: PHONE_COLUMNS });
-  const count = fit.resetKey === resetKey ? fit.count : PHONE_COLUMNS;
+/**
+ * Telefonen viser tre kolonner ved siden af navnet (D-047). Er der ikke plads, får
+ * overskrifterne først mindre luft; hjælper det ikke, vises en kolonne færre.
+ */
+const PHONE_STEPS = [
+  { count: PHONE_COLUMNS, dense: false },
+  { count: PHONE_COLUMNS, dense: true },
+  { count: PHONE_COLUMNS - 1, dense: true },
+  { count: 1, dense: true },
+] as const;
+
+function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, resetKey: string): (typeof PHONE_STEPS)[number] {
+  const [fit, setFit] = useState({ resetKey, step: 0 });
+  const step = fit.resetKey === resetKey ? fit.step : 0;
   useLayoutEffect(() => {
     const el = frameRef.current;
-    if (!active || !el || count <= 1) return;
-    if (el.scrollWidth > el.clientWidth + 1) setFit({ resetKey, count: count - 1 });
+    if (!active || !el || step >= PHONE_STEPS.length - 1) return;
+    if (el.scrollWidth > el.clientWidth + 1) setFit({ resetKey, step: step + 1 });
   });
-  return count;
+  return PHONE_STEPS[step];
 }
 
 /** Ny rækkefølge for de viste nøgler, flettet ind i hele rækkefølgen. */
@@ -283,7 +293,7 @@ export function StandardDataTable({
 
   // ── Form og kolonner ──────────────────────────────────────────────────────
   const phoneFrameRef = useRef<HTMLDivElement | null>(null);
-  const phoneCount = usePhoneFit(phoneFrameRef, form === "phone", `${orderKey}|${hiddenKey}|${i18n.language}|${hasRows}`);
+  const { count: phoneCount, dense } = usePhoneFit(phoneFrameRef, form === "phone", `${orderKey}|${hiddenKey}|${i18n.language}|${hasRows}`);
   const onPhone = new Set(phoneKeys(order, hiddenNow, phoneCount));
   const lead = shownCols.filter((c) => c.slot === "nation" || c.slot === "name");
   const data = shownCols.filter((c) => !lead.includes(c));
@@ -310,7 +320,8 @@ export function StandardDataTable({
   const fonts = useFontsReady();
   useColumnWidths(
     tableRef,
-    form === "table" && hasRows,
+    form === "table",
+    hasRows,
     `${visibleKeys.split(",").sort().join()}|${i18n.language}|${fonts}|${touch}`,
   );
 
@@ -355,7 +366,7 @@ export function StandardDataTable({
   const nameId = useId();
   const pinOf = (c: StandardColumn): Pin =>
     c.slot === "nation" ? "lead" : c.slot === "name" ? "name" : c.stickyEnd ? "end" : null;
-  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), numeric: c.numeric, compact: c.compact, tight: c.tight });
+  const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), numeric: c.numeric, compact: c.compact, tight: c.tight, dense: form === "phone" && dense });
 
   const headerRow = (cols: StandardColumn[], fixedHead: boolean) => (
     <tr aria-rowindex={1}>
@@ -574,19 +585,18 @@ export function StandardDataTable({
   const tableProps = {
     "aria-label": label,
     "aria-rowcount": ariaRowCount(modelRows.length, Boolean(empty)),
-    "data-sortable": "",
   };
   const layoutKey = `${visibleKeys}|${modelRows.length}`;
   const pageHead = frameMode === "page";
   return (
     <div ref={outerRef} className={`@container w-full ${className}`} data-table-engine="standard" data-table-form={form}>
-      <div className={`${WRAP} ${form === "table" && hasRows ? "w-fit min-w-[min(100%,40rem)] max-w-full" : ""}`}>
+      <div className={`${WRAP} ${form === "table" ? "w-fit min-w-[min(100%,40rem)] max-w-full" : ""}`}>
         {/* Titellinjen må ikke gøre rammen bredere end tabellen (w-0 min-w-full). */}
         {bar && <div className="w-0 min-w-full">{bar}</div>}
         {form === "table" && (
           <div ref={wrapRef} className="relative">
             <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={layoutKey}>
-              <table ref={tableRef} className="relative w-max min-w-full border-collapse" {...tableProps}>
+              <table ref={tableRef} className="relative w-max min-w-full border-collapse" data-sortable {...tableProps}>
                 <thead>{headerRow(visibleCols, true)}</thead>
                 {body(visibleCols, "all")}
               </table>
@@ -603,7 +613,7 @@ export function StandardDataTable({
         )}
         {form === "phone" && (
           <div ref={phoneFrameRef} className={MOBILE_SCROLLER}>
-            <table className="relative w-full border-collapse" {...tableProps}>
+            <table className="relative w-full border-collapse" data-sortable {...tableProps}>
               <thead>{headerRow(visibleCols, true)}</thead>
               {body(visibleCols, "all")}
             </table>
@@ -612,14 +622,14 @@ export function StandardDataTable({
         {form === "full" && (
           <div className="flex">
             <div className="flex-none border-r border-cz-border">
-              <table className="relative border-collapse" {...tableProps}>
+              <table className="relative border-collapse" data-sortable {...tableProps}>
                 <thead>{headerRow(lead, pageHead)}</thead>
                 {body(lead, "names")}
               </table>
             </div>
             <div className="min-w-0 flex-1">
               <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={t("table.moreRight")} tallViewport={false} layoutKey={layoutKey}>
-                <table className="relative w-max min-w-full border-collapse" {...tableProps}>
+                <table className="relative w-max min-w-full border-collapse" data-sortable {...tableProps}>
                   <thead>{headerRow(data, pageHead)}</thead>
                   {body(data, "data")}
                 </table>
@@ -659,8 +669,8 @@ function StandardBody({ cols, count, scroll, scrollerRef, rowPx, measured, getKe
         {count === 0 && empty && (
           <tr aria-rowindex={2}>
             <td colSpan={cols} className="border-t border-cz-border p-4">
-              {/* Beskeden følger rammen, ikke en tabel, der er bredere end skærmen. */}
-              <div className="sticky left-4 w-full max-w-[calc(100cqi-2rem-2px)]">{empty}</div>
+              {/* Beskeden følger rammen, og dens længde gør ikke tabellen bredere. */}
+              <div className="contain-inline-size sticky left-4 w-full max-w-[calc(100cqi-2rem-2px)]">{empty}</div>
             </td>
           </tr>
         )}

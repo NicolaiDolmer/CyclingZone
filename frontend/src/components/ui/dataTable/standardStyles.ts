@@ -16,15 +16,17 @@ interface CellOptions {
   numeric?: boolean;
   compact?: boolean;
   tight?: boolean | "matrix";
+  /** Telefonen med lange overskrifter: lidt mindre luft, så tre kolonner kan være der. */
+  dense?: boolean;
 }
 
 const join = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
 const align = ({ numeric, tight }: CellOptions) => (tight === "matrix" ? "text-center" : numeric ? "text-right" : "text-left");
 
-function gutter({ form, pin, compact, tight }: CellOptions): string {
+function gutter({ form, pin, compact, tight, dense }: CellOptions): string {
   if (pin === "lead") return form === "table" ? "pl-4 pr-0" : "w-px pl-3 pr-0";
-  if (form === "phone") return pin === "name" ? "w-full px-2" : "px-1.5 last:pr-3";
+  if (form === "phone") return pin === "name" ? (dense ? "w-full px-1.5" : "w-full px-2") : dense ? "px-1 last:pr-2" : "px-1.5 last:pr-3";
   if (pin === "name") return form === "full" ? "px-2" : "pl-2.5 pr-4";
   if (tight === "matrix") return "w-px px-0.5 last:pr-2";
   if (tight) return "px-1 last:pr-2";
@@ -45,7 +47,8 @@ export const pinStyle = ({ form, pin }: Pick<CellOptions, "form" | "pin">): CSSP
 export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: boolean; fixedHead?: boolean }): string {
   const sticky = o.fixedHead !== false;
   return join(
-    "bg-cz-card font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3",
+    "bg-cz-card font-data text-2xs font-semibold uppercase text-cz-3",
+    o.dense ? "tracking-normal" : "tracking-[.06em]",
     SENTENCE_CASE,
     gutter(o),
     align(o),

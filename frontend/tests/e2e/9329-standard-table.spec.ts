@@ -182,7 +182,7 @@ test.describe("computer", () => {
     const widths = () => table(page).locator("thead th").evaluateAll((ths) => ths.map((th) => Math.round(th.getBoundingClientRect().width)));
     const before = await widths();
     await page.getByTestId("filter-name").fill("Alfa");
-    await expect(table(page).locator("tbody tr[data-row-index]")).not.toHaveCount(50);
+    await expect(table(page).locator("tbody tr[data-row-index]")).toHaveCount(5);
     expect(await widths()).toEqual(before);
   });
 
@@ -263,7 +263,7 @@ for (const lang of ["en", "da", "es", "fr", "nl"]) {
     const bad = await table(page).locator("thead th").evaluateAll((ths) =>
       ths.filter((th) => th.scrollWidth > th.clientWidth + 1).map((th) => (th as HTMLElement).dataset.colKey));
     expect(bad).toEqual([]);
-    // Ingen overskrift brydes inde i et ord: højst én linje pr. ord.
+    // Ingen overskrift brydes inde i et ord: højst én linje pr. ord og én til pilen.
     const broken = await table(page).locator("thead th button > span").evaluateAll((spans) =>
       spans.filter((el) => {
         const range = document.createRange();

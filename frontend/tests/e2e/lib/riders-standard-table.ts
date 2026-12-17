@@ -59,7 +59,9 @@ export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     const params = new URL(request.url()).searchParams;
     const ids = params.get("id")?.match(/^in\.\((.*)\)$/)?.[1]?.split(",").map((id) => id.replaceAll('"', ""));
-    const name = `${params.get("or") ?? ""}${params.get("firstname") ?? ""}`.match(/ilike\.[%*"]*([^%*",)]+)/)?.[1]?.toLowerCase();
+    // Spillets navnesøgning (applyNameSearch) sender bogstavklasser: \m[aàá…][l…]. Det første bogstav i hver er søgeordet.
+    const pattern = (params.get("or") ?? "").match(/firstname\.imatch\.(?:"?)\\+m((?:\[[^\]]+\]|[^,)"])+)/)?.[1];
+    const name = pattern?.replace(/\[(.)[^\]]*\]/g, "$1").toLowerCase();
     const rows = list.filter((r) => (!ids || ids.includes(r.id)) && (!name || `${r.firstname} ${r.lastname}`.toLowerCase().includes(name)));
     if ((request.headers().accept ?? "").includes("vnd.pgrst.object")) return json(route, rows[0] ?? {});
     return route.fulfill({

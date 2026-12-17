@@ -122,7 +122,7 @@ export function ColumnPanel({
         if (keys.length < 2) return null;
         const id = `columns-${group.key}`;
         return (
-          <div key={group.key} className="flex items-center justify-between gap-3 border-b border-cz-border">
+          <div key={group.key} className="mb-3 flex items-center justify-between gap-3">
             <span id={id} className="text-sm text-cz-2">{group.label}</span>
             <span className="flex">
               <button type="button" id={`${id}-show`} aria-labelledby={`${id}-show ${id}`} className={TEXT_BUTTON}
@@ -137,7 +137,7 @@ export function ColumnPanel({
           </div>
         );
       })}
-      <ul ref={listRef} className="relative flex flex-col">
+      <ul ref={listRef} className="relative flex flex-col border-t border-cz-border">
         {columns.map((column) => {
           const shown = !hidden.has(column.key);
           const at = order.indexOf(column.key);
