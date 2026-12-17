@@ -12,6 +12,7 @@ import { wantsObject } from "../../src/preview/mockHandlers.js";
 type RiderRow = Record<string, unknown> & { id: string };
 
 const OWN = RIDERS.find((r: { id: string }) => r.id === "rider-1") as RiderRow;
+const VALUE = 573_334;
 // 25 seniorer. Tre kontrakter udløber i den aktive sæson (mocken: sæson 1), to er til salg.
 const SQUAD: RiderRow[] = Array.from({ length: 25 }, (_, i) => ({
   ...OWN,
@@ -19,7 +20,7 @@ const SQUAD: RiderRow[] = Array.from({ length: 25 }, (_, i) => ({
   firstname: i === 0 ? OWN.firstname : "Rytter",
   lastname: i === 0 ? OWN.lastname : `Nummer${i}`,
   is_academy: false,
-  market_value: 1_234_567,
+  market_value: VALUE,
   salary: 10_000,
   contract_end_season: i < 3 ? 1 : 4,
 }));
@@ -60,7 +61,7 @@ for (const tanstack of [false, true]) {
     const buttons = line.getByRole("button");
 
     await expect(page.getByRole("tab", { name: "Trup 25/30" })).toBeVisible();
-    await expect(page.getByText(/Division \d/).first()).toBeVisible();
+    await expect(page.getByText(/^Manager: .+ · Division \d$/)).toBeVisible();
     await expect(buttons).toHaveCount(3);
     await expect(buttons.nth(0)).toContainText("5");
     await expect(buttons.nth(1)).toContainText("3");
@@ -69,14 +70,14 @@ for (const tanstack of [false, true]) {
     await expect(bodyRows(page)).toHaveCount(25);
     await revealMobileTableColumn(page, /^Værdi$/);
     await expect(sumRow(page)).toContainText("25 ryttere");
-    expect(digits(await sumRow(page).innerText())).toContain(String(25 * 1_234_567));
+    expect(digits(await sumRow(page).innerText())).toContain(String(25 * VALUE));
 
     // Et tryk filtrerer tabellen, og summen følger med.
     await buttons.nth(1).click();
     await expect(buttons.nth(1)).toHaveAttribute("aria-pressed", "true");
     await expect(bodyRows(page)).toHaveCount(3);
     await expect(sumRow(page)).toContainText("3 ryttere");
-    expect(digits(await sumRow(page).innerText())).toContain(String(3 * 1_234_567));
+    expect(digits(await sumRow(page).innerText())).toContain(String(3 * VALUE));
 
     await buttons.nth(2).click();
     await expect(bodyRows(page)).toHaveCount(2);
@@ -86,6 +87,15 @@ for (const tanstack of [false, true]) {
     // Andet tryk på samme punkt slår filteret fra.
     await buttons.nth(0).click();
     await expect(line.locator('[aria-pressed="true"]')).toHaveCount(0);
+
+    // Prisen i LISTE-mærket bliver inde i tabellens ramme, også på telefonen, hvor CZ$
+    // gør Værdi-kolonnen bredere: den rykker ned under ordet i stedet for at blive klippet.
+    const width = page.viewportSize()?.width ?? 1280;
+    if (width >= 390 && width <= 640) {
+      const badge = page.locator('main table a[href="/transfers?tab=market"]').first();
+      await expect(badge).toContainText("250.000");
+      expect(await badge.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width - 16);
+    }
 
     // Siden kan ikke rulle vandret, heller ikke med CZ$ på beløbene.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

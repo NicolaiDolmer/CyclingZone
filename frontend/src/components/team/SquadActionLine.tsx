@@ -33,12 +33,12 @@ export default function SquadActionLine({ actions, active, seasonNumber, onPick 
             : t("squad.actions.listedShort");
         return (
           <Fragment key={key}>
-            {i > 0 && <span aria-hidden="true" className="mx-2.5 hidden text-cz-3 sm:inline">·</span>}
+            {i > 0 && <span aria-hidden="true" className="mx-2.5 hidden text-cz-3/40 sm:inline">·</span>}
             <button
               type="button"
               aria-pressed={on}
               onClick={() => onPick(key)}
-              className={`me-[18px] whitespace-nowrap py-[3px] text-cz-1 underline underline-offset-[3px] transition-colors duration-150 sm:me-0 ${on ? "font-semibold decoration-cz-1" : "decoration-cz-border-strong hover:decoration-cz-1"}`}
+              className={`me-[18px] whitespace-nowrap py-[3px] text-cz-1 underline underline-offset-[3px] transition-colors duration-150 sm:me-0 ${on ? "font-semibold decoration-cz-1" : "decoration-cz-3/40 hover:decoration-cz-1"}`}
             >
               <b className="font-data tabular-nums">{formatNumber(count)}</b>{" "}
               <span className="sm:hidden">{short}</span>

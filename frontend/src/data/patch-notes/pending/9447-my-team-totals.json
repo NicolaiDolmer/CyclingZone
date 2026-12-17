@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "My Team",
+      "area": "interface",
+      "en": {
+        "title": "My Team shows totals in the table and what you can act on",
+        "body": "Value, salary and average age now sit in a line at the bottom of the squad table. The line counts the riders you are looking at and stays in view while you scroll. Above the table you see free places, contracts about to expire and riders on the transfer list. Press one to see those riders. Your balance is in the menu."
+      },
+      "da": {
+        "title": "Mit hold viser summer i tabellen og det, du kan gøre noget ved",
+        "body": "Værdi, løn og gennemsnitsalder står nu i en linje nederst i trup-tabellen. Linjen regner på de ryttere, du ser, og bliver stående, når du ruller. Over tabellen ser du ledige pladser, kontrakter, der snart udløber, og ryttere på transferlisten. Vælg et punkt for at se de ryttere. Din saldo står i menuen."
+      },
+      "refs": [9447]
+    }
+  ]
+}
