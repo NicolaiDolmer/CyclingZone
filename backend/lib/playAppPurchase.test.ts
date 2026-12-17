@@ -52,6 +52,6 @@ test("the browser may send the header: the CORS preflight allows it", async () =
 test("the checkout route has the guard, and the cancellation portal does not", () => {
   const source = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8");
   const line = (path: string) => source.split("\n").find((l) => l.startsWith(`router.post("${path}"`)) ?? "";
-  assert.match(line("/billing/checkout"), /requireAuth, rejectPlayAppPurchase, billingLimiter/);
+  assert.match(line("/billing/checkout"), /requireAuth, billingLimiter, rejectPlayAppPurchase/);
   assert.doesNotMatch(line("/billing/portal"), /rejectPlayAppPurchase/);
 });
