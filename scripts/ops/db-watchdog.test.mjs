@@ -31,6 +31,7 @@ import {
   SLOW_KNOWN_FACTOR,
   SLOW_MEAN_MS,
   SLOW_MIN_CALLS,
+  SLOW_EXCLUDE_SQL,
   SLOW_SQL,
   sentryCheckinUrl,
   slowLabel,
@@ -684,6 +685,7 @@ test("#9056 langsom: grænserne står samlet, er målt og ligger over den faste 
     "refresh_rider_rankings_mv",
     "refresh_team_race_points_mv",
     "refresh_team_standings_ext_mv",
+    "talent_marks_junior_gains",
     "verify_race_result_duplicates",
   ]);
   assert.ok(Object.isFrozen(KNOWN_SLOW_JOBS));
@@ -821,4 +823,57 @@ test("#7662 main: en fejlende 5xx-måling eller query-måling fælder ikke kørs
     now: () => new Date(t(0)), log: () => {}, sleep: noSleep,
   });
   assert.equal(code, 0);
+});
+
+// #9056: Postgres-udtrykket genskabt i JS ud fra selve SQL-teksten, så testen følger koden.
+// Mønstrene er simple nok til, at Postgres' og JS' regex-dialekter giver samme svar
+// (kontrolleret read-only i prod 17/12 på de samme eksempler).
+function slowExcludeKeeps(query) {
+  const m = SLOW_EXCLUDE_SQL.match(/^regexp_replace\(query, '(.+?)', '', 'gi'\) !~\* '(.+)'$/);
+  assert.ok(m, "SLOW_EXCLUDE_SQL har ændret form");
+  return !new RegExp(m[2], "i").test(query.replace(new RegExp(m[1], "gi"), ""));
+}
+
+const PGRST_TABLE =
+  'WITH pgrst_source AS (SELECT "public"."races".* FROM "public"."races") ' +
+  "SELECT null::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total FROM (SELECT * FROM pgrst_source) _postgrest_t";
+const PGRST_SETOF =
+  'WITH pgrst_source AS (SELECT "pgrst_call".* FROM "public"."talent_marks_junior_gains"($1) pgrst_call) ' +
+  "SELECT pg_catalog.count(_postgrest_t) FROM pgrst_source _postgrest_t";
+
+test("#9056 langsom: PostgREST-tabellæsninger og setof-RPC'er filtreres ikke længere fra", () => {
+  assert.equal(slowExcludeKeeps(PGRST_TABLE), true);
+  assert.equal(slowExcludeKeeps(PGRST_SETOF), true);
+  assert.equal(slowExcludeKeeps("SELECT PG_CATALOG.COUNT(x) FROM t"), true);
+  assert.equal(slowExcludeKeeps("select 1"), true);
+});
+
+test("#9056 langsom: systemkatalogets egne forespørgsler holdes stadig ude", () => {
+  assert.equal(slowExcludeKeeps("select * from pg_catalog.pg_namespace"), false);
+  assert.equal(slowExcludeKeeps("SELECT pg_catalog.count(*) FROM pg_class"), false);
+  assert.equal(slowExcludeKeeps("SELECT pg_catalog.count(x), pg_catalog.pg_get_userbyid(1) FROM t"), false);
+  assert.equal(slowExcludeKeeps("select * from pg_stat_statements"), false);
+  assert.equal(slowExcludeKeeps("select * from information_schema.columns"), false);
+  assert.equal(slowExcludeKeeps("select oid from pg_proc"), false);
+});
+
+test("#9056 langsom: SLOW_SQL bruger filteret i stedet for det gamle", () => {
+  assert.ok(SLOW_SQL.includes(`and ${SLOW_EXCLUDE_SQL} `));
+  assert.doesNotMatch(SLOW_SQL, /and query !~\* '\(pg_stat_statements/);
+});
+
+test("#9056 langsom: det natlige talent-job advarer først over 2 × sit normale niveau", () => {
+  const name = "talent_marks_junior_gains";
+  const { limitMs, normalMs } = slowLimit(rpcRow("k", name, 1, 1));
+  assert.equal(normalMs, KNOWN_SLOW_JOBS[name].normalMs);
+  assert.equal(limitMs, Math.round(normalMs * SLOW_KNOWN_FACTOR));
+  // Højeste nat-snit i edge-logs 14.-17/12 (2.962 ms over 3 kald) skal være stille.
+  const quiet = evaluateSlowQueries(emptyState(), [rpcRow("tm", name, 0, 0)], t(0)).state;
+  assert.deepEqual(evaluateSlowQueries(quiet, [rpcRow("tm", name, 3, 3 * 2962)], t(60)).messages, []);
+  const loud = evaluateSlowQueries(quiet, [rpcRow("tm", name, 3, 3 * (limitMs + 1))], t(60));
+  assert.equal(loud.messages.length, 1);
+  assert.match(
+    buildPayload(loud.messages[0], { mention: null }).embeds[0].description,
+    new RegExp(`talent_marks_junior_gains\\(\\) \\(kendt baggrundsjob: normalt ${normalMs} ms, grænse ${limitMs} ms\\)`)
+  );
 });
