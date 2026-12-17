@@ -13,12 +13,13 @@
 
 import {
   aggregateCompositionStats, detectCompositionViolations, ACTIVE_TARGET,
-  TIER_COMPOSITION_TOLERANCE_PP, COMPOSITION_TOLERANCE_PP,
+  tierCompositionTolerancePp,
 } from "./calendarCompositionTargets.js";
 import { detectStageOrderViolations } from "./stageOrderMetrics.js";
 import { scoreSeason, TIER_TARGETS } from "./raceRouteRealismMetrics.js";
 import { resolveSeasonDraw } from "./raceRouteRealismDraw.js";
 import { detectRaceDayEqualityViolations } from "./calendarRaceDayTargets.js";
+import { s7CalendarRulesApply } from "./calendarTierCaps.js";
 
 /**
  * #5658: §1d (CALENDAR_RULES.md) / TRAINING_RULES.md §13.3 beslutning 2 på en dry-run-plan.
@@ -55,6 +56,39 @@ export function detectPlanRaceDayViolations(summary) {
   }
   violations.push(...detectRaceDayEqualityViolations({ axisByTier, target, tiers: tiers.map((t) => t.tier) }));
   return { target, violations };
+}
+
+/**
+ * #9431: ruterne der SKRIVES, i scoreSeason's form. Før S7 trak porten selv ruterne om med
+ * generatorens standardmodel, og de er ikke de samme som S5-modellens. Porten dømte altså andre
+ * ruter end dem kalenderen fik. Fra S7 læses de fra planen (`profilesByPoolRaceId`, samme kort som
+ * insert'et bruger).
+ *
+ * Fail-closed: mangler planen en divisions eller et løbs ruter, er det et brud, aldrig et nyt træk.
+ *
+ * @param {any} summary
+ * @returns {{ entries: Array<{ tier: number, races: any[], errors: string[] }>, violations: string[] }}
+ */
+export function writtenRouteEntries(summary) {
+  const entries = [];
+  const violations = [];
+  for (const t of summary?.tiers ?? []) {
+    if (!t.compositionStats?.raceDays) continue; // en tom division er allerede et brud i gatePlan
+    const plan = (summary.planTiers ?? []).find((/** @type {any} */ p) => p.tier === t.tier);
+    const rows = plan?.pools?.[0]?.raceRows ?? [];
+    const races = rows.map((/** @type {any} */ r) => ({
+      name: r.name ?? null, race_type: r.race_type,
+      terrain_archetype: summary.archetypeByPoolRace?.get(r.pool_race_id) ?? null,
+      stages: plan.profilesByPoolRaceId?.get(r.pool_race_id) ?? [],
+    }));
+    const missing = races.filter((/** @type {any} */ r) => r.stages.length === 0).length;
+    if (!races.length || missing) {
+      violations.push(`tier ${t.tier}: planen mangler ruterne for ${races.length ? `${missing} af ${races.length} løb` : "alle løb"} — de skrevne ruter kan ikke dømmes (#9431)`);
+      continue;
+    }
+    entries.push({ tier: t.tier, races, errors: [] });
+  }
+  return { entries, violations };
 }
 
 /**
@@ -120,10 +154,11 @@ export function gatePlan(summary, { allowTierCompositionDrift = false, raceDayEq
     // skalering) for tiers uden en eksplicit tabel-værdi.
     const { violations: tierDrift } = detectCompositionViolations({
       stats: t.compositionStats, target: ACTIVE_TARGET, label: `tier ${t.tier}`, applyMinRaceDayTolerance: true,
-      tolerancePp: TIER_COMPOSITION_TOLERANCE_PP[t.tier] ?? COMPOSITION_TOLERANCE_PP,
+      tolerancePp: tierCompositionTolerancePp(t.tier, summary.seasonNumber),
     });
     if (tierDrift.length) {
-      if (allowTierCompositionDrift) tierCompositionDrift.push(...tierDrift);
+      // #9431: fra S7 er ±2 pp pr. division et krav (§6), så flaget lemper det ikke.
+      if (allowTierCompositionDrift && !s7CalendarRulesApply(summary.seasonNumber)) tierCompositionDrift.push(...tierDrift);
       else for (const v of tierDrift) blocking.push(`pr.-tier komposition (#3469) — ${v}`);
     }
 
@@ -143,9 +178,16 @@ export function gatePlan(summary, { allowTierCompositionDrift = false, raceDayEq
   // FLERE nye løb, så ingen enkelt kandidat fjerner bruddet, og en søgning der kun tæller
   // brud ser dem alle som værdiløse. Afstanden (summit 5 → 6 → 7 → 8) viser fremgangen.
   let severity = 0;
-  if (tierEntries.length) {
-    const draws = resolveSeasonDraw({ tierSeedRaces: tierEntries });
-    const realism = scoreSeason(draws.map((d) => d.entry));
+  let realismEntries;
+  if (s7CalendarRulesApply(summary.seasonNumber)) {
+    const written = writtenRouteEntries(summary);
+    for (const v of written.violations) blocking.push(`realisme-bånd — ${v}`);
+    realismEntries = written.entries;
+  } else {
+    realismEntries = tierEntries.length ? resolveSeasonDraw({ tierSeedRaces: tierEntries }).map((d) => d.entry) : [];
+  }
+  if (realismEntries.length) {
+    const realism = scoreSeason(realismEntries);
     for (const f of realism.failures) blocking.push(`realisme-bånd — ${f}`);
     for (const t of realism.tiers) {
       const s = t.score, tgt = TIER_TARGETS[t.tier] ?? {};

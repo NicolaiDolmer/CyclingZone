@@ -438,7 +438,6 @@
     "TS2345": 2
   },
   "../backend/lib/tierRaceSelection.js": {
-    "TS18048": 1,
     "TS2322": 2,
     "TS2339": 4,
     "TS2345": 5,
@@ -2115,7 +2114,7 @@
   },
   "src/pages/KlubPage.jsx": {
     "TS2322": 3,
-    "TS2339": 5,
+    "TS2339": 2,
     "TS2345": 2,
     "TS2741": 1
   },
