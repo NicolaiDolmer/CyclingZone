@@ -1,17 +1,106 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runEmailDay1Sweep, DAY1_WINDOW_MIN_MS, DAY1_WINDOW_MAX_MS } from "./emailDay1Sweep.js";
+import {
+  runEmailDay1Sweep, isSeasonPauseForTeam, DAY1_WINDOW_MIN_MS, DAY1_WINDOW_MAX_MS, DASHBOARD_RACE_LIMIT,
+} from "./emailDay1Sweep.js";
+// #8681: the dashboard's own pause rule, imported here only to hold the
+// server's rule to it (the server cannot import frontend code at runtime).
+import { pickFirstRaceCardRace } from "../../frontend/src/lib/firstRaceCardModel.js";
+
+const POOL = "pool-1";
+const SEASON = "season-1";
+// A race the team can still pick a squad for: the default calendar in these
+// tests, so every test that is not about the season pause sees a normal season.
+const OPEN_RACE = { id: "race-open", name: "A Open", season_id: SEASON, league_division_id: POOL, status: "scheduled", stages: 1, stages_completed: 0 };
 
 // resultTeamIds: team ids that have >=1 race_results row (drives hasResults).
 // resultsErrorForTeamIds: team ids where the race_results lookup itself
 // throws, to exercise the per-team try/catch isolation.
+// #8681 season pause: seasons / races / entries are the rows the pause lookup
+// reads; errors names the lookups that fail ("activeSeason", "races",
+// "entries", "upcomingSeason"); calls counts every read per lookup.
 function makeSupabase(
   teamRows,
   userEmails = {},
-  { resultTeamIds = [], resultsErrorForTeamIds = [] } = {}
+  {
+    resultTeamIds = [],
+    resultsErrorForTeamIds = [],
+    seasons = [{ id: SEASON, status: "active", start_date: "2026-07-01" }],
+    races = [OPEN_RACE],
+    entries = [],
+    errors = [],
+    calls = {},
+  } = {}
 ) {
+  const count = (key) => { calls[key] = (calls[key] ?? 0) + 1; };
+  const failure = { data: null, error: { message: "connection reset" } };
   return {
     from(table) {
+      if (table === "seasons") {
+        let cols = null;
+        let status = null;
+        let ordered = false;
+        const b = {
+          select(c) { cols = c; return b; },
+          eq(col, val) { assert.equal(col, "status"); status = val; return b; },
+          order(col, opts) { assert.equal(col, "start_date"); assert.deepEqual(opts, { ascending: true }); ordered = true; return b; },
+          limit: async (n) => {
+            const lookup = status === "active" ? "activeSeason" : "upcomingSeason";
+            count(lookup);
+            // Pin the two reads: the active season by id (at most two rows, to
+            // tell "exactly one" apart), the upcoming one by earliest start.
+            if (lookup === "activeSeason") assert.deepEqual([cols, n, ordered], ["id", 2, false]);
+            else assert.deepEqual([status, cols, n, ordered], ["upcoming", "start_date", 1, true]);
+            if (errors.includes(lookup)) return failure;
+            let out = seasons.filter((r) => r.status === status);
+            if (ordered) out = [...out].sort((a, b2) => String(a.start_date).localeCompare(String(b2.start_date), "en"));
+            return { data: out.slice(0, n).map((r) => (cols === "id" ? { id: r.id } : { start_date: r.start_date ?? null })), error: null };
+          },
+        };
+        return b;
+      }
+      if (table === "races") {
+        const eqFilters = {};
+        let notCompleted = false;
+        const b = {
+          select(c) { assert.equal(c, "id, status, stages, stages_completed"); return b; },
+          eq(col, val) { eqFilters[col] = val; return b; },
+          not(col, op, val) { assert.deepEqual([col, op, val], ["status", "eq", "completed"]); notCompleted = true; return b; },
+          order(col) { assert.equal(col, "name"); return b; },
+          limit: async (n) => {
+            count("races");
+            assert.equal(n, DASHBOARD_RACE_LIMIT);
+            assert.ok(notCompleted, "completed races are left out, as on the dashboard");
+            assert.deepEqual(Object.keys(eqFilters).sort(), ["league_division_id", "season_id"]);
+            if (errors.includes("races")) return failure;
+            const out = races
+              .filter((r) => r.season_id === eqFilters.season_id && r.league_division_id === eqFilters.league_division_id)
+              .filter((r) => r.status !== "completed")
+              .sort((a, b2) => String(a.name).localeCompare(String(b2.name), "en"))
+              .slice(0, n)
+              .map((r) => ({ id: r.id, status: r.status, stages: r.stages, stages_completed: r.stages_completed }));
+            return { data: out, error: null };
+          },
+        };
+        return b;
+      }
+      if (table === "race_entries") {
+        let teamId = null;
+        let raceIds = [];
+        const b = {
+          select(c) { assert.equal(c, "race_id"); return b; },
+          eq(col, val) { assert.equal(col, "team_id"); teamId = val; return b; },
+          in(col, vals) { assert.equal(col, "race_id"); raceIds = vals; return b; },
+          order() { return b; },
+          limit: async () => {
+            count("entries");
+            if (errors.includes("entries")) return failure;
+            const out = entries.filter((e) => e.team_id === teamId && raceIds.includes(e.race_id));
+            return { data: out.map((e) => ({ race_id: e.race_id })), error: null };
+          },
+        };
+        return b;
+      }
       if (table === "teams") {
         const eqFilters = [];
         let gteFilter = null;
@@ -83,7 +172,7 @@ function makeSupabase(
 }
 
 const mk = (id, extra) => ({
-  id, name: `Team ${id}`, user_id: `user-${id}`,
+  id, name: `Team ${id}`, user_id: `user-${id}`, league_division_id: POOL,
   is_ai: false, is_bank: false, is_frozen: false, is_test_account: false, ...extra,
 });
 
@@ -274,4 +363,224 @@ test("skips (does not throw) a team whose user has no email on file", async () =
   assert.equal(result.candidates, 1);
   assert.equal(result.skipped, 1);
   assert.equal(result.failed, 0);
+});
+
+// ─── #8681: season pause ────────────────────────────────────────────────────
+
+const PAUSE_NOW = new Date("2026-12-17T12:00:00Z");
+const PAUSE_CREATED = new Date(PAUSE_NOW.getTime() - 25 * 60 * 60 * 1000).toISOString();
+const UPCOMING = { id: "season-2", status: "upcoming", start_date: "2027-01-04" };
+const ACTIVE = { id: SEASON, status: "active", start_date: "2026-07-01" };
+const STAGE_RACE_UNDER_WAY = { id: "race-live", name: "B Tour", season_id: SEASON, league_division_id: POOL, status: "scheduled", stages: 5, stages_completed: 2 };
+
+async function runPauseSweep(rows, emails, options) {
+  const sendCalls = [];
+  const captured = [];
+  const result = await runEmailDay1Sweep({
+    supabase: makeSupabase(rows, emails, options),
+    now: PAUSE_NOW,
+    readStage: async () => "on",
+    send: async (args) => { sendCalls.push(args); return { status: "dry_run" }; },
+    unsubSecret: "test-secret",
+    captureExceptionFn: (err) => captured.push(err),
+  });
+  return { result, sendCalls, captured };
+}
+
+test("season pause rule agrees with the dashboard's first-race card for every status, stage count and entry (#8681)", () => {
+  const statuses = ["scheduled", "completed", "cancelled", "live", "", null, undefined];
+  const stageCounts = [1, 5, 0, null, undefined];
+  const completedCounts = [0, 1, 4, 5, 6, -1, null, undefined];
+  const shapes = [];
+  for (const status of statuses) {
+    for (const stages of stageCounts) {
+      for (const stages_completed of completedCounts) shapes.push({ status, stages, stages_completed });
+    }
+  }
+  const dashboardSaysPause = (races, enteredRaceIds) => pickFirstRaceCardRace(races, enteredRaceIds) === null;
+  let compared = 0;
+  let pauses = 0;
+  const check = (races, enteredRaceIds, label) => {
+    const expected = dashboardSaysPause(races, enteredRaceIds);
+    assert.equal(isSeasonPauseForTeam({ races, enteredRaceIds }), expected, label);
+    compared += 1;
+    if (expected) pauses += 1;
+  };
+
+  // No calendar at all.
+  for (const races of [[], null, undefined]) {
+    for (const entered of [new Set(), null, undefined]) check(races, entered, `no races: ${JSON.stringify(races)}`);
+  }
+  // Every single race, entered / not entered / entries unknown.
+  for (const shape of shapes) {
+    const race = { id: "r1", ...shape };
+    for (const entered of [new Set(["r1"]), new Set(), new Set(["other"]), null]) {
+      check([race], entered, `one race ${JSON.stringify(shape)} entered=${entered ? [...entered] : entered}`);
+    }
+  }
+  // Every pair, with the team entered in none, the first, the second or both.
+  for (const first of shapes) {
+    for (const second of shapes) {
+      const races = [{ id: "r1", ...first }, { id: "r2", ...second }];
+      for (const entered of [new Set(), new Set(["r1"]), new Set(["r2"]), new Set(["r1", "r2"])]) {
+        check(races, entered, `pair ${JSON.stringify(first)} + ${JSON.stringify(second)} entered=${[...entered]}`);
+      }
+    }
+  }
+  // The comparison has to exercise both answers, or it proves nothing.
+  assert.ok(compared > 300000, `compared ${compared} calendars`);
+  assert.ok(pauses > 1000 && compared - pauses > 1000, `both answers occur (${pauses} pauses of ${compared})`);
+});
+
+test("season pause rule, spelled out: an open race or a stage race the team rides means no pause", () => {
+  const open = { id: "a", status: "scheduled", stages: 1, stages_completed: 0 };
+  const underWay = { id: "b", status: "scheduled", stages: 5, stages_completed: 2 };
+  const finished = { id: "c", status: "scheduled", stages: 5, stages_completed: 5 };
+  assert.equal(isSeasonPauseForTeam({ races: [], enteredRaceIds: new Set() }), true, "empty calendar");
+  assert.equal(isSeasonPauseForTeam({ races: [open], enteredRaceIds: new Set() }), false, "a race to pick a squad for");
+  assert.equal(isSeasonPauseForTeam({ races: [underWay], enteredRaceIds: new Set(["b"]) }), false, "under way and the team rides it");
+  assert.equal(isSeasonPauseForTeam({ races: [underWay], enteredRaceIds: new Set() }), true, "under way without the team");
+  assert.equal(isSeasonPauseForTeam({ races: [finished], enteredRaceIds: new Set(["c"]) }), true, "all stages raced");
+  assert.equal(isSeasonPauseForTeam({ races: [{ id: "d", status: "cancelled", stages: 1, stages_completed: 0 }], enteredRaceIds: new Set(["d"]) }), true, "a cancelled race is not on the calendar");
+});
+
+test("no race on the calendar and a known next season: the pause mail with the season's start date, EN and DA", async () => {
+  const rows = [mk("en", { created_at: PAUSE_CREATED }), mk("da", { created_at: PAUSE_CREATED })];
+  const { result, sendCalls } = await runPauseSweep(
+    rows,
+    { "user-en": "en@example.com", "user-da": { email: "da@example.com", language: "da" } },
+    { seasons: [ACTIVE, UPCOMING], races: [] },
+  );
+  assert.equal(result.sent, 2);
+  const byTeam = Object.fromEntries(sendCalls.map((c) => [c.teamId, c]));
+  assert.equal(byTeam.en.subject, "Day 1: the next season starts on Monday, January 4");
+  assert.ok(byTeam.en.html.includes("Team en is ready. The next season starts on Monday, January 4, and your first race shows up on your dashboard as soon as it is on the calendar."));
+  assert.ok(!byTeam.en.html.includes("first race is on the calendar and runs by itself"), "never the invented calendar claim");
+  assert.equal(byTeam.da.subject, "Dag 1: næste sæson starter mandag 4. januar");
+  assert.ok(byTeam.da.text.includes("Team da er klar. Næste sæson starter mandag 4. januar, og dit første løb dukker op på dit dashboard, så snart det er sat i kalenderen."));
+  // Same mail type and dedupe key as every other day-1 mail: one per user.
+  assert.equal(byTeam.en.type, "day1");
+  assert.equal(byTeam.en.dedupeKey, "day1:user-en");
+});
+
+test("no race on the calendar and no known next season: the pause mail without a date", async () => {
+  for (const seasons of [[ACTIVE], [ACTIVE, { id: "season-2", status: "upcoming", start_date: null }], []]) {
+    const { sendCalls } = await runPauseSweep(
+      [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons, races: [] },
+    );
+    assert.equal(sendCalls[0].subject, "Day 1: the next season starts");
+    assert.ok(sendCalls[0].text.includes("Team t1 is ready. Your first race shows up on your dashboard as soon as it is on the calendar. Until then"));
+    assert.ok(!sendCalls[0].text.includes("The next season starts on"));
+  }
+});
+
+test("the earliest upcoming season gives the date", async () => {
+  const later = { id: "season-3", status: "upcoming", start_date: "2027-06-07" };
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [later, ACTIVE, UPCOMING], races: [] },
+  );
+  assert.equal(sendCalls[0].subject, "Day 1: the next season starts on Monday, January 4");
+});
+
+test("a race the team can still pick a squad for is no pause, even with a next season planned", async () => {
+  const calls = {};
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [ACTIVE, UPCOMING], races: [OPEN_RACE], calls },
+  );
+  assert.equal(sendCalls[0].subject, "Day 1: your first race is on the calendar");
+  assert.equal(calls.entries, undefined, "an open race settles it without reading entries");
+  assert.equal(calls.upcomingSeason, undefined, "no pause, so the next season is never read");
+});
+
+test("a stage race under way is no pause for a team that rides it, and a pause for one that does not", async () => {
+  const rows = [mk("rides", { created_at: PAUSE_CREATED }), mk("outside", { created_at: PAUSE_CREATED })];
+  const { sendCalls } = await runPauseSweep(
+    rows,
+    { "user-rides": "rides@example.com", "user-outside": "outside@example.com" },
+    { seasons: [ACTIVE, UPCOMING], races: [STAGE_RACE_UNDER_WAY], entries: [{ team_id: "rides", race_id: "race-live" }] },
+  );
+  const byTeam = Object.fromEntries(sendCalls.map((c) => [c.teamId, c]));
+  assert.equal(byTeam.rides.subject, "Day 1: your first race is on the calendar");
+  assert.equal(byTeam.outside.subject, "Day 1: the next season starts on Monday, January 4");
+});
+
+test("only the team's own pool and the active season count as its calendar", async () => {
+  const otherPool = { ...OPEN_RACE, id: "race-other-pool", league_division_id: "pool-2" };
+  const otherSeason = { ...OPEN_RACE, id: "race-next-season", season_id: "season-2" };
+  const completed = { ...OPEN_RACE, id: "race-done", status: "completed", stages_completed: 1 };
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" },
+    { seasons: [ACTIVE, UPCOMING], races: [otherPool, otherSeason, completed] },
+  );
+  assert.equal(sendCalls[0].subject, "Day 1: the next season starts on Monday, January 4");
+});
+
+test("no single active season, or a team without a pool, reads as a pause (the dashboard shows no races either)", async () => {
+  const twoActive = [ACTIVE, { id: "season-x", status: "active", start_date: "2026-08-01" }, UPCOMING];
+  for (const seasons of [[UPCOMING], twoActive]) {
+    const calls = {};
+    const { sendCalls } = await runPauseSweep(
+      [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons, races: [OPEN_RACE], calls },
+    );
+    assert.equal(sendCalls[0].subject, "Day 1: the next season starts on Monday, January 4");
+    assert.equal(calls.races, undefined, "without an active season there is no calendar to read");
+  }
+  const calls = {};
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED, league_division_id: null })], { "user-t1": "t1@example.com" },
+    { seasons: [ACTIVE, UPCOMING], races: [OPEN_RACE], calls },
+  );
+  assert.equal(sendCalls[0].subject, "Day 1: the next season starts on Monday, January 4");
+  assert.equal(calls.races, undefined);
+});
+
+test("a team with results gets the results mail in a pause, and the calendar is never read for it", async () => {
+  const calls = {};
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" },
+    { resultTeamIds: ["t1"], seasons: [ACTIVE, UPCOMING], races: [], calls },
+  );
+  assert.equal(sendCalls[0].subject, "Day 1: your riders have already raced");
+  assert.deepEqual(calls, {});
+});
+
+test("the season, the pool's races and the next season are read once per run, not once per team", async () => {
+  const calls = {};
+  const rows = ["a", "b", "c"].map((id) => mk(id, { created_at: PAUSE_CREATED }));
+  rows.push(mk("d", { created_at: PAUSE_CREATED, league_division_id: "pool-2" }));
+  const emails = Object.fromEntries(rows.map((r) => [r.user_id, `${r.id}@example.com`]));
+  const { result } = await runPauseSweep(rows, emails, { seasons: [ACTIVE, UPCOMING], races: [], calls });
+  assert.equal(result.sent, 4);
+  assert.deepEqual(calls, { activeSeason: 1, races: 2, upcomingSeason: 1 });
+});
+
+test("a failed pause lookup fails that team instead of guessing a variant, and is not remembered", async () => {
+  const cases = [
+    ["activeSeason", /active season lookup/, { races: [] }],
+    ["races", /races lookup/, { races: [] }],
+    ["entries", /race_entries lookup/, { races: [STAGE_RACE_UNDER_WAY] }],
+    ["upcomingSeason", /upcoming season lookup/, { races: [] }],
+  ];
+  for (const [lookup, pattern, extra] of cases) {
+    const calls = {};
+    const rows = [mk("a", { created_at: PAUSE_CREATED }), mk("b", { created_at: PAUSE_CREATED })];
+    const { result, sendCalls, captured } = await runPauseSweep(
+      rows, { "user-a": "a@example.com", "user-b": "b@example.com" },
+      { seasons: [ACTIVE, UPCOMING], errors: [lookup], calls, ...extra },
+    );
+    assert.equal(sendCalls.length, 0, `${lookup}: no mail is sent on a guess`);
+    assert.deepEqual(result, { candidates: 2, sent: 0, skipped: 0, failed: 2 }, lookup);
+    assert.equal(captured.length, 2, lookup);
+    assert.match(captured[0].message, pattern);
+    assert.equal(calls[lookup], 2, `${lookup}: the second team asks again`);
+  }
+});
+
+test("a team with results is unaffected by a failing pause lookup", async () => {
+  const { result, sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" },
+    { resultTeamIds: ["t1"], errors: ["activeSeason", "races", "entries", "upcomingSeason"] },
+  );
+  assert.equal(result.sent, 1);
+  assert.equal(sendCalls[0].subject, "Day 1: your riders have already raced");
 });
