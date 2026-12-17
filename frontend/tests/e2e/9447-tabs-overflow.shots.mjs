@@ -1,14 +1,14 @@
-// #9447: tegn paa mere paa fanerækker og kolonne-chips paa telefon, foer/efter.
+// #9447: tegn paa mere paa fanerækker paa telefon, foer/efter.
 //
 // Ad-hoc capture-script (ikke i CI-suiten; testMatch fanger kun *.spec.*).
 // Mock-data fra fixtures.js, aldrig rigtige spillerdata.
 //
 //   node tests/e2e/9447-tabs-overflow.shots.mjs <outDir> <before|after> [distDir] [port]
 //
-// Telefon: 390 x 844 (Android, touch), dansk. Computer: 1440 x 900.
-// Scriptet starter SELV en statisk server paa den givne dist-mappe og lukker
-// den igen. PW_CHROMIUM_PATH peger paa en lokal Chromium, hvis Playwrights egen
-// ikke er installeret.
+// Telefon: 360 og 390 px bred (Android-profil, touch), lys og moerk, dansk.
+// Computer: 1440 x 900, lys. Scriptet starter SELV en statisk server paa den
+// givne dist-mappe og lukker den igen. PW_CHROMIUM_PATH peger paa en lokal
+// Chromium, hvis Playwrights egen ikke er installeret.
 
 import { chromium, devices } from "@playwright/test";
 import http from "node:http";
@@ -34,7 +34,6 @@ const PHONE_PAGES = [
   { path: "/transfers", name: "transfers" },
   { path: "/standings", name: "ranglister" },
   { path: "/auctions", name: "auktioner" },
-  { path: "/riders", name: "ryttere", tabs: false },
 ];
 const DESKTOP_PAGES = [{ path: "/team", name: "mit-hold" }];
 
@@ -47,17 +46,18 @@ const browser = await chromium.launch({
   args: ["--font-render-hinting=none"],
 });
 
-async function capture({ contextOptions, pages, suffix, scrollToTabs }) {
-  const context = await browser.newContext({ ...contextOptions, baseURL: BASE });
+async function capture({ contextOptions, pages, suffix, theme, scrollToTabs }) {
+  const context = await browser.newContext({ ...contextOptions, baseURL: BASE, colorScheme: theme });
   const page = await context.newPage();
+  await page.addInitScript((t) => window.localStorage.setItem("cz-theme", t), theme);
   await page.clock.setFixedTime(new Date("2026-09-29T21:00:00Z"));
   await installNetworkMocks(page);
   await stabilizePage(page);
   await login(page);
-  for (const { path, name, tabs = true } of pages) {
+  for (const { path, name } of pages) {
     await page.goto(path);
     await page.locator("main h1").first().waitFor({ state: "visible" });
-    if (tabs) await page.locator('[role="tablist"]').first().waitFor({ state: "visible" });
+    await page.locator('[role="tablist"]').first().waitFor({ state: "visible" });
     await page.waitForLoadState("networkidle");
     await waitForStableSnapshotTarget(page);
     if (scrollToTabs) {
@@ -70,7 +70,7 @@ async function capture({ contextOptions, pages, suffix, scrollToTabs }) {
       });
       await page.waitForTimeout(150);
     }
-    const file = resolve(OUT, `${name}-${suffix}-${LABEL}.png`);
+    const file = resolve(OUT, `${name}-${suffix}-${theme}-${LABEL}.png`);
     await page.screenshot({ path: file });
     console.log(file);
   }
@@ -78,16 +78,22 @@ async function capture({ contextOptions, pages, suffix, scrollToTabs }) {
 }
 
 try {
-  await capture({
-    contextOptions: { ...devices["Pixel 5"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 },
-    pages: PHONE_PAGES,
-    suffix: "390",
-    scrollToTabs: true,
-  });
+  for (const width of [360, 390]) {
+    for (const theme of ["light", "dark"]) {
+      await capture({
+        contextOptions: { ...devices["Pixel 5"], viewport: { width, height: 800 }, deviceScaleFactor: 2 },
+        pages: PHONE_PAGES,
+        suffix: String(width),
+        theme,
+        scrollToTabs: true,
+      });
+    }
+  }
   await capture({
     contextOptions: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
     pages: DESKTOP_PAGES,
     suffix: "1440",
+    theme: "light",
     scrollToTabs: false,
   });
 } finally {
