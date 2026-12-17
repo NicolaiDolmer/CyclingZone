@@ -11,7 +11,7 @@ import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from './ec
 import { getSquadRiskViolation, MIN_RIDERS_FOR_RACE, SELLER_SQUAD_FLOOR, sellerFloorRiskIds } from './marketUtils.js';
 import { computeReleaseBuyoutFee } from './contractSeed.js';
 import { getParkedRiderReleaseIssue } from './parkedRiderGuard6181.js';
-import { releaseDeferContext8153, getPendingReleaseTradeIssue, countPendingReleasesForTeam, orderPendingRelease } from './riderReleaseDefer8153.js'; // #8153: aegte vagter, kontakten er slukket i fixturen
+import { releaseDeferContext8153, getPendingReleaseTradeIssue, getPendingReleaseForRider, pendingReleaseTradeIssue, isPendingReleaseGuardError, countPendingReleasesForTeam, orderPendingRelease } from './riderReleaseDefer8153.js'; // #8153: aegte vagter, kontakten er slukket i fixturen
 import { releaseFeeAvailableResponse6181 } from './releaseFeeGate6181.js';
 import { isLateBidTriggerError } from './auctionEngine.js';
 import { buildKeyedNotification } from './notificationKeys.js';
@@ -30,7 +30,7 @@ const AUCTION = '00000000-0000-0000-0000-000000000011';
 const RIDER = '00000000-0000-0000-0000-000000000021';
 const moneyError = { code: 'P0001', message: 'market_gate_6181:insufficient_available_balance' };
 
-function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError = null, bidError = null, startError = null, futureCount = 10, outgoing = 0, afterBidInsert = null, lockedPreviousLeader = undefined, scopeProtected = false } = {}) {
+function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError = null, bidError = null, startError = null, futureCount = 10, outgoing = 0, afterBidInsert = null, lockedPreviousLeader = undefined, scopeProtected = false, pendingRelease = null } = {}) {
   const auction = { id: AUCTION, rider_id: RIDER, current_price: 100, current_bidder_id: null,
     status: 'active', calculated_end: '2026-11-08T18:00:00Z', seller_team_id: 'other', is_youth: false,
     rider: { id: RIDER, firstname: 'Test', lastname: 'Rider', team_id: null } };
@@ -86,6 +86,8 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
         if (table==='auctions') return { data:single ? (filters.some(f=>f[0]==='rider_id') ? null : structuredClone(auction)) : [], count:0,error:null };
         if (table==='teams') return {data:single ? teamState : [teamState],error:null};
         if (table==='riders') return {data:single ? rider : [],error:null};
+        if (table==='pending_rider_releases') return {data:single ? pendingRelease : [],error:null}; // #9258
+        if (table==='races' && pendingRelease) return {data:[{id:pendingRelease.race_id,name:'Test Tour'}],error:null};
         if (table==='seasons') return {data:{id:'season',number:5},error:null};
         if (table==='auction_proxy_bids') return {data:single ? null : proxies,error:null};
         return { data:single ? null : [],error:null };
@@ -160,7 +162,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     fetchOwnProxiesByAuctionId:async()=>new Map(),
     safePauseTransferListingsForAuction:async()=>{},logActivity:async()=>{},notifyNewAuction:async()=>{},
     loadOwnedSeniorRiderForAction:async()=>({rider}),getParkedRiderReleaseIssue,releaseFeeAvailableResponse6181,
-    releaseDeferContext8153,getPendingReleaseTradeIssue,countPendingReleasesForTeam,orderPendingRelease, // #8153
+    releaseDeferContext8153,getPendingReleaseTradeIssue,getPendingReleaseForRider,pendingReleaseTradeIssue,isPendingReleaseGuardError,countPendingReleasesForTeam,orderPendingRelease, // #8153
     lockedRiderIssueById:async()=>null, // #9499: ingen låst rytter i fixturen
     assertRiderNotOnActiveAuction:async()=>({}),computeReleaseBuyoutFee,
     fetchAtRiskRiders:async()=>[],getSquadRiskViolation,
@@ -214,7 +216,7 @@ test('beta academy release includes the same fee/reset in its atomic RPC',async(
   const out=await route('post','/riders/:id/academy-release',f,{
     loadOwnedAcademyRiderForAction:async()=>({rider:f.rider}),computeReleaseBuyoutFee:()=>100,
     incrementBalanceWithAudit:async()=>{throw new Error('duplicate payment');},
-    clearFutureRaceEntriesSafe:async()=>{},closeTransferListingsForRiders:async()=>{},findPendingGraduation:async()=>null,
+    clearFutureRaceEntriesSafe:async()=>{},closeTransferListingsForRiders:async()=>{},findPendingGraduation:async()=>null,getPendingReleaseForRider:async()=>null,
   })();
   assert.equal(out.status,200);
   const call=f.rpcCalls.find(row=>row.name==='auto_accept_release_paid_2176');
@@ -460,4 +462,48 @@ test('POST auctions translates an atomic start-bid rejection without creating an
   const out=await route('post','/auctions',f)({rider_id:RIDER,starting_price:150});
   assert.equal(out.status,400);assert.equal(out.body.errorCode,'start_bid_exceeds_balance');
   assert.equal(f.createdAuctions.length,0);assert.equal(f.bids.length,0);
+});
+
+// #9258: en rytter, der venter paa at forlade holdet, kan ingen koebe. Kontakten release_defer_8153 er slukket i fixturen.
+const PENDING_RELEASE = { id: 'pending', rider_id: RIDER, team_id: TEAM, race_id: 'tour', ordered_by: null };
+const LEAVING = { errorCode: 'rider_pending_release_trade', errorParams: { race: 'Test Tour' } };
+const assertLeaving = (out, expected = LEAVING) => {
+  assert.equal(out.status,409,JSON.stringify(out.body));
+  assert.deepEqual({errorCode:out.body.errorCode,errorParams:out.body.errorParams},expected);
+};
+
+for (const flag of ['off','on','beta']) {
+  test(`#9258 ${flag}: auktion, bud og autobud paa en ventende rytter afvises, foer noget skrives`,async()=>{
+    for (const [method,path,body] of [['post','/auctions',{rider_id:RIDER,starting_price:100}],
+      ['post','/auctions/:id/bid',{amount:150}],['patch','/auctions/:id/proxy',{max_amount:200}]]) {
+      const f=fixture({flag,pendingRelease:PENDING_RELEASE});
+      if(path==='/auctions')f.rider.team_id=TEAM;
+      assertLeaving(await route(method,path,f)(body));
+      assert.deepEqual([f.writes,f.bids,f.proxies,f.createdAuctions],[[],[],[],[]]);
+    }
+  });
+  test(`#9258 ${flag}: skrives frigivelsen, mens auktionen oprettes, bliver databasens afvisning til 409`,async()=>{
+    const f=fixture({flag,startError:{code:'P0001',message:`rider_pending_release_8153: rider ${RIDER} is leaving`}});
+    f.rider.team_id=TEAM;
+    assertLeaving(await route('post','/auctions',f)({rider_id:RIDER,starting_price:100}),{...LEAVING,errorParams:{race:''}});
+    assert.equal(f.bids.length,0);
+  });
+}
+
+test('#9258: managerens egen frigivelse af en rytter, der allerede venter, afvises uden gebyr, ogsaa med slukket kontakt',async()=>{
+  const f=fixture({pendingRelease:PENDING_RELEASE});f.rider.team_id=TEAM;
+  const out=await route('post','/riders/:id/release',f,{computeReleaseBuyoutFee:()=>100,incrementBalanceWithAudit:async()=>{throw new Error('fee charged');}})();
+  assert.equal(out.status,409);assert.equal(out.body.errorCode,'rider_release_already_pending');
+  assert.equal(f.writes.length,0);
+});
+
+test('#9258: kontrakten kan ikke forlaenges, mens rytteren venter paa at forlade holdet',async()=>{
+  const start=source.indexOf('async function loadOwnedRiderForExtension(');
+  const load=(f)=>vm.runInNewContext(`(${source.slice(start,source.indexOf('\n}\n',start)+2)})`,{supabase:f.client,getPendingReleaseForRider,pendingReleaseTradeIssue});
+  for (const pendingRelease of [PENDING_RELEASE,{...PENDING_RELEASE,ordered_by:'manager'},null]) {
+    const f=fixture({pendingRelease});f.rider.team_id=TEAM;
+    const result=await load(f)({team:{id:TEAM}},RIDER);
+    if(pendingRelease)assertLeaving(result.error);
+    else assert.equal(result.rider.id,RIDER);
+  }
 });
