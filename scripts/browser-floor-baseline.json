@@ -1,0 +1,28 @@
+{
+  "_comment": [
+    "#9093: dagens brud paa browser-gulvet (Baseline Widely available) uden fallback,",
+    "talt pr. web-features-id. Gaten er scripts/check-browser-baseline.mjs.",
+    "css = den byggede CSS (frontend/dist/assets), js = kilden (frontend/src).",
+    "Tallene maa falde, aldrig stige. Ny feature uden fallback = fejl.",
+    "Saenk med --update-baseline; haev aldrig i haanden."
+  ],
+  "measuredWith": {
+    "web-features": "3.50.0"
+  },
+  "css": {
+    "accent-color": 6,
+    "cursor": 11,
+    "marker": 2,
+    "open-pseudo": 3,
+    "overscroll-behavior": 3,
+    "registered-custom-properties": 54,
+    "resize": 4,
+    "scrollbar-color": 1,
+    "scrollbar-width": 5,
+    "user-select": 1
+  },
+  "js": {
+    "notifications": 1,
+    "window": 2
+  }
+}

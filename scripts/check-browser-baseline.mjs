@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// #9093 — browser-gulv: Baseline Widely available (ejer-beslutning 3/12, #9073).
+// #9093: browser-gulv: Baseline Widely available (ejer-beslutning 3/12, #9073).
 //
 // HVORFOR: gulvet er det, spillet SKAL virke i. Nyere teknik (View Transitions,
 // anchor positioning, scroll-drevne animationer) er velkommen som ekstra lag,
@@ -8,10 +8,10 @@
 // Gaten gor tre ting:
 //
 //   1. KONFIGURATION. frontend/package.json#browserslist skal vaere praecis
-//      "baseline widely available", Vites JS-maal (build.target) skal vaere
-//      udledt af den, og CSS-maalet (build.cssTarget) maa aldrig ligge OVER
-//      gulvet. Det maa gerne ligge under: #6271 holder CSS'en laesbar helt ned
-//      til Chrome 90, og det er en ejer-beslutning, denne gate ikke roerer.
+//      "baseline widely available", og Vites byggemaal for JS og CSS maa aldrig
+//      ligge OVER gulvet. De maa gerne ligge under: i dag bygges JS til
+//      chrome111/safari16.4 og CSS ned til chrome90/ios15 (#6271), saa ingen,
+//      der kan spille nu, lukkes ude. Det roerer gaten ikke.
 //
 //   2. CSS. Den BYGGEDE css (frontend/dist/assets/*.css) laeses, fordi det er
 //      den, browseren faar: Tailwinds genererede regler og lightningcss'
@@ -21,7 +21,10 @@
 //
 //   3. JS. Kilden (frontend/src) laeses, ikke bundlen: bibliotekernes egen
 //      feature-detektion kan ikke laeses statisk, og et Dependabot-bump maa ikke
-//      vaelte gaten. Brug uden for gulvet skal vaere feature-testet i samme fil
+//      vaelte gaten. Gaten ser globale objekter og deres medlemmer
+//      (`Temporal.Now`, `navigator.share`, `new URLPattern`), ikke metoder paa
+//      instanser: `.format()` eller `.run()` kan ikke knyttes til en type uden
+//      typeinformation, og et gaet paa navnet gav 200+ falske fund. Brug uden for gulvet skal vaere feature-testet i samme fil
 //      (typeof, "x" in y, if (a.b), a.b?.()) eller baere markoeren
 //      `browser-floor-ok: <grund>` paa linjen eller linjen over.
 //
@@ -32,7 +35,8 @@
 //
 // SKRALDE: scripts/browser-floor-baseline.json holder dagens brud pr. feature.
 // Tallene maa falde, aldrig stige, og en ny feature uden fallback er en fejl.
-// --update-baseline SAENKER kun; fejler gaten, naegter den at skrive.
+// Et fald meldes, men faelder ikke (web-features-opdateringer saenker tallene
+// af sig selv). --update-baseline SAENKER kun; fejler gaten, naegter den at skrive.
 //
 // Et groent tjek er et regressionsgulv, ikke et bevis for at siden virker i en
 // given browser (AGENTS regel 30): gaten ser ikke JSX-attributter, instans-
@@ -115,30 +119,42 @@ export function parseBuildTarget(target) {
 /**
  * Fejl i konfigurationen. `resolved` er Vites oploeste build-indstillinger,
  * ikke en regex mod vite.config.js: det er det, buildet faktisk bruger.
+ *
+ * Byggemaalene (build.target for JS, build.cssTarget for CSS) maa ligge PAA
+ * eller UNDER gulvet, aldrig over: et maal over gulvet ville sende syntaks, som
+ * en browser paa gulvet ikke kan laese. Under gulvet er tilladt og er dagens
+ * tilstand: JS bruger Vites eget maal (chrome111/safari16.4), og CSS holdes
+ * ned til chrome90/ios15 (#6271), saa ingen spiller, der kan spille i dag,
+ * lukkes ude. Om maalene skal haeves til gulvet, er en ejer-beslutning.
  */
 export function evaluateConfig({ browserslistConfig, floorTarget, resolved }) {
   const errors = [];
   const queries = [].concat(browserslistConfig ?? []);
   if (queries.length !== 1 || queries[0] !== FLOOR_QUERY) {
     errors.push(
-      `frontend/package.json#browserslist skal vaere ["${FLOOR_QUERY}"], men er ${JSON.stringify(browserslistConfig ?? null)}`,
-    );
-  }
-  const jsTarget = [].concat(resolved.target ?? []);
-  if (JSON.stringify(jsTarget) !== JSON.stringify(floorTarget)) {
-    errors.push(
-      `Vites build.target er ${JSON.stringify(jsTarget)}, men gulvet giver ${JSON.stringify(floorTarget)}: maalet skal udledes af browserslist`,
+      `frontend/package.json#browserslist skal vaere ["${FLOOR_QUERY}"], men er ${JSON.stringify(browserslistConfig ?? null)}`
     );
   }
   const floor = parseBuildTarget(floorTarget);
-  const css = parseBuildTarget(resolved.cssTarget);
-  for (const [family, floorVersion] of Object.entries(floor)) {
-    if (!css[family]) {
-      errors.push(`Vites build.cssTarget mangler ${family}: CSS-maalet skal daekke alle gulvets browsere`);
-    } else if (compareVersions(css[family], floorVersion) > 0) {
+  for (const [option, value] of [
+    ["build.target", resolved.target],
+    ["build.cssTarget", resolved.cssTarget],
+  ]) {
+    const target = parseBuildTarget(value);
+    if (Object.keys(target).length === 0) {
       errors.push(
-        `Vites build.cssTarget ${family}${css[family]} ligger OVER gulvet (${family}${floorVersion}): CSS'en ville miste nedsaenkning, som gulvet kraever`,
+        `Vites ${option} er ${JSON.stringify(value ?? null)}: gaten kan kun laese en liste af browserversioner`
       );
+      continue;
+    }
+    for (const [family, floorVersion] of Object.entries(floor)) {
+      if (!target[family]) {
+        errors.push(`Vites ${option} mangler ${family}: maalet skal daekke alle gulvets browsere`);
+      } else if (compareVersions(target[family], floorVersion) > 0) {
+        errors.push(
+          `Vites ${option} ${family}${target[family]} ligger OVER gulvet (${family}${floorVersion}): browsere paa gulvet ville faa kode, de ikke kan laese`
+        );
+      }
     }
   }
   return errors;
@@ -164,30 +180,15 @@ export function buildFloorIndex(webFeaturesData) {
   // -> "oklch". Et navn er kun uden for gulvet, hvis ALLE noegler med det navn er det.
   const cssTypeLeaf = leafIndex(keys, (parts) => parts[0] === "css" && parts[1] === "types");
 
-  // JS-medlemmer: api.Interface.medlem og javascript.builtins.Global.medlem.
-  const jsMemberLeaf = leafIndex(
-    keys,
-    (parts) =>
-      (parts[0] === "api" && parts.length === 3) ||
-      (parts[0] === "javascript" && parts[1] === "builtins" && parts.length === 4),
-    (leaf, parts) => {
-      const owner = parts[parts.length - 2];
-      // Konstruktoerer (api.X.X) og beskrivende under-noegler (med _) er ikke medlemsnavne.
-      if (leaf === owner || leaf.replace(/_static$/, "").includes("_")) return null;
-      return leaf.replace(/_static$/, "");
-    },
-  );
-
-  return { keys, cssTypeLeaf, jsMemberLeaf };
+  return { keys, cssTypeLeaf };
 }
 
-function leafIndex(keys, accept, normalise = (leaf) => leaf) {
+function leafIndex(keys, accept) {
   const all = new Map();
   for (const [key, status] of keys) {
     const parts = key.split(".");
     if (!accept(parts)) continue;
-    const leaf = normalise(parts[parts.length - 1], parts);
-    if (!leaf) continue;
+    const leaf = parts[parts.length - 1];
     if (!all.has(leaf)) all.set(leaf, []);
     all.get(leaf).push(status);
   }
@@ -303,7 +304,8 @@ function valueFindings(index, prop, rawValue) {
     if (ident.startsWith("--")) continue;
     const viaProp = offFloor(index, `css.properties.${prop}.${ident}`);
     if (viaProp) found.set(`${ident}${m[2] ? "()" : ""}`, viaProp);
-    else if (m[2] && index.cssTypeLeaf.has(ident)) found.set(`${ident}()`, index.cssTypeLeaf.get(ident));
+    else if (m[2] && index.cssTypeLeaf.has(ident))
+      found.set(`${ident}()`, index.cssTypeLeaf.get(ident));
   }
   for (const m of value.matchAll(/(?<![\w-])-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?([a-z]+)\b/g)) {
     const feature = offFloor(index, `css.types.length.${m[1]}`);
@@ -330,7 +332,9 @@ function supportsTestsOffFloor(index, params) {
   for (const m of params.matchAll(/selector\(([^)]*(?:\([^)]*\)[^)]*)*)\)/gi)) {
     if (selectorFindings(index, m[1]).size > 0) return true;
   }
-  for (const m of params.matchAll(/\(\s*(-?[a-z][a-z0-9-]*)\s*:\s*((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*)\)/gi)) {
+  for (const m of params.matchAll(
+    /\(\s*(-?[a-z][a-z0-9-]*)\s*:\s*((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*)\)/gi
+  )) {
     const prop = m[1].toLowerCase();
     if (offFloor(index, `css.properties.${prop}`)) return true;
     if (valueFindings(index, prop, m[2]).size > 0) return true;
@@ -350,12 +354,14 @@ export function scanCss(css, index) {
     const cleanValueProps = new Set();
     for (const child of node.children ?? []) {
       if (child.type === "at") {
-        const here = guarded || (child.name === "supports" && supportsTestsOffFloor(index, child.params));
+        const here =
+          guarded || (child.name === "supports" && supportsTestsOffFloor(index, child.params));
         const feature = offFloor(index, `css.at-rules.${child.name}`);
         if (feature) add(feature, `@${child.name}`, guarded);
         walk(child, here);
       } else if (child.type === "rule") {
-        for (const [what, feature] of selectorFindings(index, child.selector)) add(feature, what, guarded);
+        for (const [what, feature] of selectorFindings(index, child.selector))
+          add(feature, what, guarded);
         walk(child, guarded);
       } else if (child.type === "decl") {
         if (child.prop.startsWith("--")) continue;
@@ -371,7 +377,8 @@ export function scanCss(css, index) {
         }
         // Kaskade-fallback: samme egenskab staar tidligere i reglen med en vaerdi paa gulvet.
         const hasCascadeFallback = cleanValueProps.has(child.prop);
-        for (const [what, feature] of inValue) add(feature, `${child.prop}: ${what}`, guarded || hasCascadeFallback);
+        for (const [what, feature] of inValue)
+          add(feature, `${child.prop}: ${what}`, guarded || hasCascadeFallback);
       }
     }
   };
@@ -421,8 +428,10 @@ function collectBindingNames(pattern, into) {
   if (!isNode(pattern)) return;
   if (pattern.type === "Identifier") into.add(pattern.name);
   else if (pattern.type === "ObjectPattern") {
-    for (const p of pattern.properties) collectBindingNames(p.type === "RestElement" ? p.argument : p.value, into);
-  } else if (pattern.type === "ArrayPattern") for (const e of pattern.elements) collectBindingNames(e, into);
+    for (const p of pattern.properties)
+      collectBindingNames(p.type === "RestElement" ? p.argument : p.value, into);
+  } else if (pattern.type === "ArrayPattern")
+    for (const e of pattern.elements) collectBindingNames(e, into);
   else if (pattern.type === "AssignmentPattern") collectBindingNames(pattern.left, into);
   else if (pattern.type === "RestElement") collectBindingNames(pattern.argument, into);
   else if (pattern.type === "TSParameterProperty") collectBindingNames(pattern.parameter, into);
@@ -438,7 +447,8 @@ function leafName(node) {
 
 function lineOf(source, offset) {
   let line = 1;
-  for (let i = 0; i < offset && i < source.length; i += 1) if (source.charCodeAt(i) === 10) line += 1;
+  for (let i = 0; i < offset && i < source.length; i += 1)
+    if (source.charCodeAt(i) === 10) line += 1;
   return line;
 }
 
@@ -449,7 +459,6 @@ function lineOf(source, offset) {
 export function scanJs(source, index, parse) {
   const ast = parse(source);
   const declared = new Set();
-  const imported = new Set();
   const tested = new Set();
   const uses = [];
 
@@ -465,7 +474,6 @@ export function scanJs(source, index, parse) {
       case "ImportDeclaration":
         for (const s of node.specifiers ?? []) {
           declared.add(s.local.name);
-          imported.add(s.local.name);
         }
         return;
       case "VariableDeclarator":
@@ -486,7 +494,11 @@ export function scanJs(source, index, parse) {
         if (node.operator === "typeof") noteTested(node.argument);
         break;
       case "BinaryExpression":
-        if (node.operator === "in" && node.left.type === "Literal" && typeof node.left.value === "string") {
+        if (
+          node.operator === "in" &&
+          node.left.type === "Literal" &&
+          typeof node.left.value === "string"
+        ) {
           tested.add(node.left.value);
         }
         break;
@@ -499,9 +511,6 @@ export function scanJs(source, index, parse) {
         break;
       case "CallExpression":
         if (node.optional) noteTested(node.callee);
-        if (node.callee.type === "MemberExpression" && !node.callee.computed && node.callee.property.name) {
-          uses.push({ kind: "call", node: node.callee });
-        }
         break;
       case "NewExpression":
         if (node.callee.type === "Identifier") uses.push({ kind: "new", node: node.callee });
@@ -522,7 +531,13 @@ export function scanJs(source, index, parse) {
   const hasMarker = (line) => {
     const reason = (text) => {
       const at = (text ?? "").indexOf(JS_MARKER);
-      return at !== -1 && text.slice(at + JS_MARKER.length).replace(/\*\/.*$/, "").trim().length > 0;
+      return (
+        at !== -1 &&
+        text
+          .slice(at + JS_MARKER.length)
+          .replace(/\*\/.*$/, "")
+          .trim().length > 0
+      );
     };
     return reason(lines[line - 1]) || reason(lines[line - 2]);
   };
@@ -534,38 +549,37 @@ export function scanJs(source, index, parse) {
     const id = `${node.start}:${what}`;
     if (seen.has(id)) return;
     seen.add(id);
-    findings.push({ feature, what, line, guarded: names.some((n) => tested.has(n)) || hasMarker(line) });
+    findings.push({
+      feature,
+      what,
+      line,
+      guarded: names.some((n) => tested.has(n)) || hasMarker(line),
+    });
   };
 
   for (const { kind, node } of uses) {
     if (kind === "new") {
       if (declared.has(node.name)) continue;
-      const feature = offFloor(index, `api.${node.name}`) ?? offFloor(index, `javascript.builtins.${node.name}`);
+      const feature =
+        offFloor(index, `api.${node.name}`) ?? offFloor(index, `javascript.builtins.${node.name}`);
       if (feature) add(feature, `new ${node.name}`, node, [node.name]);
       continue;
     }
+    // kind === "member": et globalt objekt (ikke en lokal binding) og et medlem.
     const member = node.property.name;
-    const object = node.object.type === "Identifier" ? node.object.name : null;
-    if (object && !declared.has(object)) {
-      const owner = SINGLETONS[object] ?? object;
-      // Selve den globale er uden for gulvet (Temporal, URLPattern ...).
-      const ownerFeature = SINGLETONS[object]
-        ? null
-        : (offFloor(index, `api.${owner}`) ?? offFloor(index, `javascript.builtins.${owner}`));
-      const memberFeature =
-        offFloor(index, `javascript.builtins.${owner}.${member}`) ??
-        offFloor(index, `api.${owner}.${member}_static`) ??
-        offFloor(index, `api.${owner}.${member}`);
-      if (memberFeature ?? ownerFeature) {
-        add(memberFeature ?? ownerFeature, `${object}.${member}`, node, [member, object]);
-        continue;
-      }
-      if (index.keys.has(`api.${owner}.${member}`) || index.keys.has(`javascript.builtins.${owner}.${member}`)) continue;
-    }
-    // Instansmetoder kan kun genkendes paa navnet, saa kun navne, der UDELUKKENDE
-    // findes uden for gulvet, og kun kald, og aldrig paa et importeret modul.
-    if (kind !== "call" || (object && imported.has(object))) continue;
-    if (index.jsMemberLeaf.has(member)) add(index.jsMemberLeaf.get(member), `.${member}()`, node, [member]);
+    const object = node.object.name;
+    if (declared.has(object)) continue;
+    const owner = SINGLETONS[object] ?? object;
+    // Selve den globale er uden for gulvet (Temporal, URLPattern ...).
+    const ownerFeature = SINGLETONS[object]
+      ? null
+      : (offFloor(index, `api.${owner}`) ?? offFloor(index, `javascript.builtins.${owner}`));
+    const memberFeature =
+      offFloor(index, `javascript.builtins.${owner}.${member}`) ??
+      offFloor(index, `api.${owner}.${member}_static`) ??
+      offFloor(index, `api.${owner}.${member}`);
+    if (memberFeature ?? ownerFeature)
+      add(memberFeature ?? ownerFeature, `${object}.${member}`, node, [member, object]);
   }
   return findings;
 }
@@ -602,13 +616,14 @@ export function evaluateRatchet({ baseline, current }) {
         regressions.push(
           allowed === 0
             ? `${area}: ny brug uden for gulvet uden fallback: ${feature} (${count})`
-            : `${area}: ${feature} steg fra ${allowed} til ${count}`,
+            : `${area}: ${feature} steg fra ${allowed} til ${count}`
         );
       }
     }
     for (const [feature, allowed] of Object.entries(before)) {
       const count = now[feature] ?? 0;
-      if (count < allowed) improvements.push(`${area}: ${feature} faldt fra ${allowed} til ${count}`);
+      if (count < allowed)
+        improvements.push(`${area}: ${feature} faldt fra ${allowed} til ${count}`);
     }
   }
   return { regressions, improvements };
@@ -648,25 +663,34 @@ async function main() {
 
   let browserslist;
   let webFeatures;
+  let webFeaturesVersion;
   let vite;
   try {
     browserslist = requireFrontend("browserslist");
-    webFeatures = JSON.parse(fs.readFileSync(requireFrontend.resolve("web-features/data.json"), "utf8"));
+    const dataPath = requireFrontend.resolve("web-features/data.json");
+    webFeatures = JSON.parse(fs.readFileSync(dataPath, "utf8"));
+    // package.json er ikke eksporteret; den ligger ved siden af data.json.
+    webFeaturesVersion = JSON.parse(
+      fs.readFileSync(path.join(path.dirname(dataPath), "package.json"), "utf8")
+    ).version;
     vite = await import(pathToFileURL(requireFrontend.resolve("vite")).href);
   } catch (error) {
-    fail(`kan ikke indlaese vaerktoejerne fra frontend/node_modules (koer npm ci i frontend/): ${error.message}`);
+    fail(
+      `kan ikke indlaese vaerktoejerne fra frontend/node_modules (koer npm ci i frontend/): ${error.message}`
+    );
   }
 
   // Et tomt datasaet ville give NUL fund og en groen gate. Hard stop.
   const index = buildFloorIndex(webFeatures);
-  if (index.keys.size < 5000) fail(`web-features gav kun ${index.keys.size} compat-noegler: datasaettet er ubrugeligt`);
+  if (index.keys.size < 5000)
+    fail(`web-features gav kun ${index.keys.size} compat-noegler: datasaettet er ubrugeligt`);
 
   // 1. Konfiguration
   const pkg = JSON.parse(fs.readFileSync(path.join(FRONTEND, "package.json"), "utf8"));
   const floorTarget = browserslistToBuildTarget(browserslist(FLOOR_QUERY));
   const resolvedConfig = await vite.resolveConfig(
     { root: FRONTEND, configFile: path.join(FRONTEND, "vite.config.js"), logLevel: "silent" },
-    "build",
+    "build"
   );
   const configErrors = evaluateConfig({
     browserslistConfig: pkg.browserslist,
@@ -676,8 +700,14 @@ async function main() {
 
   // 2. CSS (bygget)
   const assetsDir = path.join(FRONTEND, "dist", "assets");
-  const cssFiles = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir).filter((f) => f.endsWith(".css")).sort() : [];
-  if (cssFiles.length === 0) fail("ingen bygget CSS i frontend/dist/assets: koer `npm run build` i frontend/ foerst");
+  const cssFiles = fs.existsSync(assetsDir)
+    ? fs
+        .readdirSync(assetsDir)
+        .filter((f) => f.endsWith(".css"))
+        .sort()
+    : [];
+  if (cssFiles.length === 0)
+    fail("ingen bygget CSS i frontend/dist/assets: koer `npm run build` i frontend/ foerst");
   const cssFindings = [];
   let cssBytes = 0;
   for (const file of cssFiles) {
@@ -687,7 +717,8 @@ async function main() {
     const label = file.replace(/-[\w-]{8}\.css$/, ".css");
     for (const f of scanCss(css, index)) cssFindings.push({ ...f, where: label });
   }
-  if (cssBytes < 1000) fail("den byggede CSS er naesten tom: buildet er ubrugeligt som maalegrundlag");
+  if (cssBytes < 1000)
+    fail("den byggede CSS er naesten tom: buildet er ubrugeligt som maalegrundlag");
 
   // 3. JS (kilde)
   const srcDir = path.join(FRONTEND, "src");
@@ -708,7 +739,9 @@ async function main() {
   }
 
   const current = { css: countByFeature(cssFindings), js: countByFeature(jsFindings) };
-  const baseline = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8")) : {};
+  const baseline = fs.existsSync(BASELINE_PATH)
+    ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8"))
+    : {};
   const adopting = isAdopting(baseline);
   const { regressions, improvements } = adopting
     ? { regressions: [], improvements: [] }
@@ -718,13 +751,14 @@ async function main() {
   const open = [...cssFindings, ...jsFindings].filter((f) => !f.guarded);
   console.log(
     `browser-gulv: ${FLOOR_QUERY} = ${floorTarget.join(", ")} · ${cssFiles.length} CSS-filer, ${jsFiles.length} kildefiler · ` +
-      `${open.length} brud uden fallback, ${guarded} med fallback`,
+      `${open.length} brud uden fallback, ${guarded} med fallback`
   );
   if (list || regressions.length > 0) {
     for (const f of open) console.log(`  uden fallback  ${f.feature}  ${f.what}  (${f.where})`);
-    if (list) for (const f of [...cssFindings, ...jsFindings].filter((x) => x.guarded)) {
-      console.log(`  med fallback   ${f.feature}  ${f.what}  (${f.where})`);
-    }
+    if (list)
+      for (const f of [...cssFindings, ...jsFindings].filter((x) => x.guarded)) {
+        console.log(`  med fallback   ${f.feature}  ${f.what}  (${f.where})`);
+      }
   }
 
   for (const error of configErrors) console.error(`FEJL  ${error}`);
@@ -734,26 +768,40 @@ async function main() {
   if (failed) {
     console.error(
       "\nUden for gulvet kraever en fallback: CSS i en @supports-blok (eller en tidligere deklaration af samme egenskab),\n" +
-        `JS bag en feature-test i samme fil eller med \`${JS_MARKER} <grund>\`. Se docs/design/TASTE.md, P26.`,
+        `JS bag en feature-test i samme fil eller med \`${JS_MARKER} <grund>\`. Se docs/design/TASTE.md, P26.`
     );
-    if (updateBaseline) console.error("--update-baseline naegter at skrive: baseline maa kun SAENKES. Ret fundene foerst.");
+    if (updateBaseline)
+      console.error(
+        "--update-baseline naegter at skrive: baseline maa kun SAENKES. Ret fundene foerst."
+      );
     process.exit(1);
   }
 
-  if (adopting || improvements.length > 0) {
-    for (const improvement of improvements) console.log(`BEDRE  ${improvement}`);
-    if (!updateBaseline) {
-      console.error(
-        adopting
-          ? "\nIngen baseline endnu. Koer: node scripts/check-browser-baseline.mjs --update-baseline (og commit resultatet)"
-          : "\nBaseline kan saenkes. Koer: node scripts/check-browser-baseline.mjs --update-baseline (og commit resultatet)",
-      );
-      process.exit(1);
-    }
-    const next = { _comment: baseline._comment ?? [], measuredWith: { "web-features": requireFrontend("web-features/package.json").version }, ...current };
+  for (const improvement of improvements) console.log(`BEDRE  ${improvement}`);
+  if (adopting && !updateBaseline) {
+    console.error(
+      "\nIngen baseline endnu. Koer: node scripts/check-browser-baseline.mjs --update-baseline (og commit resultatet)"
+    );
+    process.exit(1);
+  }
+  if (updateBaseline && (adopting || improvements.length > 0)) {
+    const next = {
+      _comment: baseline._comment ?? [],
+      measuredWith: { "web-features": webFeaturesVersion },
+      ...current,
+    };
     fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`Skrev ${path.relative(REPO_ROOT, BASELINE_PATH)}`);
     return;
+  }
+  // Et fald faelder IKKE gaten: det sker ogsaa, naar web-features opdateres og
+  // en feature bliver Widely available, og en lockfile-opdatering skal ikke
+  // blive roed af det. Saenk baseline i samme PR, saa faldet ikke kan rulles
+  // tilbage ubemaerket.
+  if (improvements.length > 0) {
+    console.log(
+      "Baseline kan saenkes: node scripts/check-browser-baseline.mjs --update-baseline (og commit resultatet)"
+    );
   }
   console.log("browser-gulv: OK");
 }
