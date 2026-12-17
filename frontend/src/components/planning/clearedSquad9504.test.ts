@@ -7,10 +7,11 @@ import { readFileSync } from "node:fs";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("#9504: fladens gem bruger reglen, der tillader en ryddet trup, og læser den ikke tilbage som bevis", () => {
+test("#9504: fladens gem bruger reglen, der tillader en ryddet trup, og Kassér henter løbet igen efter et gem uden svar", () => {
   const src = read("./RaceWorkbench.tsx");
   assert.match(src, /squadSaveErrors\(sel, \(\) => validateSelectionClient\(/);
-  assert.match(src, /submitted\.cleared \? await write\(\) : await saveSelectionWithReadback\(/);
+  assert.match(src, /if \(writeOutcomeUnknown\(res\)\) setUnsure\(true\);/);
+  assert.match(src, /if \(latest\.current\.unsure\) void gate\.run\("read", async \(\) => onReread\?\.\(race\.id, await fetchSaved\(\{ keepEdits: false \}\)\)\);/);
 });
 
 test("#9504: ligger løbet i Handlinger-kladden, siger fladen intet om den gamle trup ved siden af kladdens linje", () => {

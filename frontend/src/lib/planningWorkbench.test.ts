@@ -23,6 +23,7 @@ import {
   selectionDirty,
   squadSaveErrors,
   saveSelectionWithReadback,
+  writeOutcomeUnknown,
   toPutBody,
   entriesFromSelection,
   replaceRaceEntries,
@@ -102,6 +103,22 @@ test("a lost lineup response recovers only when the server has the full submitte
     send,
     async () => ({ ok: true, data: { selection: null, withdrawn: false } }),
   ), { ok: true });
+});
+
+test("#9504: en ryddet trup er kun gemt efter et tabt svar, når serveren også husker rydningen", async () => {
+  const lost = async () => { throw new Error("response lost"); };
+  const read = (data: { selection: { rider_ids: string[] } | null; cleared: boolean | null }) =>
+    saveSelectionWithReadback({ rider_ids: [], cleared: true }, lost, async () => ({ ok: true, data }));
+  assert.deepEqual(await read({ selection: null, cleared: true }), { ok: true });
+  assert.deepEqual(await read({ selection: null, cleared: false }), { ok: false });
+  assert.deepEqual(await read({ selection: null, cleared: null }), { ok: false });
+  assert.deepEqual(await read({ selection: { rider_ids: ["a"] }, cleared: false }), { ok: false });
+});
+
+test("#9504: kun et 4xx er serverens eget nej; uden svar eller ved 5xx er udfaldet ukendt", () => {
+  for (const status of [undefined, 0, 500, 522]) assert.equal(writeOutcomeUnknown({ ok: false, status }), true, String(status));
+  for (const status of [400, 409, 429]) assert.equal(writeOutcomeUnknown({ ok: false, status }), false, String(status));
+  assert.equal(writeOutcomeUnknown({ ok: true, status: 200 }), false);
 });
 
 test("a successful lineup save does not make a readback request", async () => {
@@ -835,12 +852,12 @@ test("Handlinger: Gem er alt eller intet; et afvist masse-gem efterlader hele kl
   await new Promise((r) => setImmediate(r));
   // ... saa afvises masse-gemmet: intet afmeldes bagefter.
   assert.equal(calls[1].kind, "save");
-  calls[1].done.resolve({ ok: false, data: { error: "selection_race_started", race_id: "part" } });
+  calls[1].done.resolve({ ok: false, status: 409, data: { error: "selection_race_started", race_id: "part" } });
   assert.equal(await saving, "failed");
   assert.deepEqual(calls.map((c) => c.kind), ["withdraw", "save"], "ingen rigtig afmelding efter et afvist gem");
   assert.equal(store.draft(), draft, "hele kladden er der stadig");
   assert.equal(saved, false);
-  assert.deepEqual(store.get().failure, { step: "save", partial: false, body: { error: "selection_race_started", race_id: "part" } });
+  assert.deepEqual(store.get().failure, { step: "save", partial: false, unsure: false, body: { error: "selection_race_started", race_id: "part" } });
 });
 
 test("Handlinger: fejler afmeldingen efter et gemt masse-gem, siger kladden det aerligt og beholder kun afmeldingerne", async () => {

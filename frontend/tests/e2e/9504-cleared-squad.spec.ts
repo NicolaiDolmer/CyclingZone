@@ -247,3 +247,101 @@ test("løbssidens udtagelse: et tomt løb, der ikke er ryddet, fyldes stadig af 
 test("løbssidens udtagelse åbner stadig, når serveren ikke kan se, om løbet er ryddet, og lover intet om assistenten (#9504)", async ({ page }) => {
   await expect(await openPanel(page, [], true)).toHaveText(UNKNOWN);
 });
+
+// Et gem uden svar: serveren kan have tømt truppen, selvom spilleren ser en fejl. Siden må derefter kun vise det, serveren har.
+/** PUT afbrydes. `committed`: serveren nåede at gemme; `reads`: kan løbet hentes bagefter? */
+async function loseSaves(page: Page, state: { committed: boolean; reads: boolean; seasonReads?: boolean }) {
+  let lost = false;
+  const emptied = () => lost && state.committed;
+  await page.route("**/api/races/*/selection", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    if (route.request().method() === "PUT") { lost = true; return route.abort("connectionreset"); }
+    if (lost && !state.reads) return route.abort("connectionreset");
+    const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!);
+    return json(route, emptied() ? { ...seed, selection: null, cleared: true } : { ...seed, cleared: false });
+  });
+  await page.route("**/api/races/selection/bulk", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    lost = true;
+    return route.abort("connectionreset");
+  });
+  await page.route("**/api/races/selection/season**", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    if (lost && state.seasonReads === false) return route.abort("connectionreset");
+    return json(route, emptied() ? { ...PLANNING_SEASON_SEED, entries: [] } : PLANNING_SEASON_SEED);
+  });
+}
+const isMobile = () => test.info().project.name.startsWith("mobile");
+const FULL = /[1-9] af \d+ valgt/;
+const EMPTY = /0 af \d+ valgt/;
+
+async function clearAndLose(page: Page, state: { committed: boolean; reads: boolean }) {
+  await openPage(page);
+  await loseSaves(page, state);
+  const bench = await openRace(page, RACE_NAME);
+  await expect(bench).toContainText(FULL);
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await page.getByRole("button", { name: "Gem trup" }).first().click();
+  return bench;
+}
+
+test("Ryd og gem, svaret går tabt, men serveren har ryddet: løbet står som gemt og tomt (#9504)", async ({ page }) => {
+  const bench = await clearAndLose(page, { committed: true, reads: true });
+  await expect(bench.getByText("Truppen er gemt.")).toBeVisible();
+  await expect(bench).toContainText(ONE);
+  await expect(bench).toContainText(EMPTY);
+  await expect(bench.getByTestId("planning-unsaved-marker")).toHaveCount(0);
+});
+
+test("Ryd og gem uden svar, derefter Kassér: siden viser den trup, serveren har nu (#9504)", async ({ page }) => {
+  const state = { committed: true, reads: false };
+  const bench = await clearAndLose(page, state);
+  await expect(bench.getByRole("alert")).toBeVisible();
+  state.reads = true; // forbindelsen er tilbage, når spilleren kasserer
+  await bench.getByRole("button", { name: "Kassér ændringer" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toHaveCount(0);
+  await expect(bench).toContainText(EMPTY);
+  await expect(bench).toContainText(ONE);
+  if (isMobile()) await page.keyboard.press("Escape");
+  await expect(page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME })).toContainText("8 mangler");
+});
+
+test("Ryd og gem nåede aldrig serveren, derefter Kassér: den gemte trup er der stadig (#9504)", async ({ page }) => {
+  const bench = await clearAndLose(page, { committed: false, reads: true });
+  await expect(bench.getByRole("alert")).toBeVisible();
+  await bench.getByRole("button", { name: "Kassér ændringer" }).click();
+  await expect(bench.getByTestId("planning-unsaved-marker")).toHaveCount(0);
+  await expect(bench).toContainText(FULL);
+});
+
+test("Ryd og gem uden svar, og løbet kan ikke hentes: Kassér viser en fejl, ikke den gamle trup (#9504)", async ({ page }) => {
+  const state = { committed: true, reads: false };
+  const bench = await clearAndLose(page, state);
+  await expect(bench.getByRole("alert")).toBeVisible();
+  await bench.getByRole("button", { name: "Kassér ændringer" }).click();
+  await expect(bench.getByRole("button", { name: "Prøv igen" })).toBeVisible();
+  await expect(bench).not.toContainText(FULL);
+  state.reads = true;
+  await bench.getByRole("button", { name: "Prøv igen" }).click();
+  await expect(bench).toContainText(EMPTY);
+});
+
+for (const seasonReads of [true, false]) {
+  test(`Fjern udtagelser uden svar, derefter Fortryd: ${seasonReads ? "listen viser det, serveren har" : "kan sæsonen ikke hentes, vises en fejl, ikke de gamle trupper"} (#9504)`, async ({ page }) => {
+    await openPage(page);
+    await loseSaves(page, { committed: true, reads: true, seasonReads });
+    const row = page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME });
+    await expect(row).toContainText("Klar");
+    await page.getByTestId("planning-bulk-menu").click();
+    await page.getByTestId("planning-bulk-scope-season").click();
+    await page.getByTestId("planning-bulk-clear").click();
+    await page.getByTestId("planning-bulk-save").click();
+    await expect(page.getByTestId("planning-bulk-draft")).not.toContainText("Intet blev gemt");
+    await page.getByTestId("planning-bulk-undo").click();
+    if (seasonReads) await expect(row).toContainText("8 mangler");
+    else {
+      await expect(page.getByRole("button", { name: "Prøv igen" }).first()).toBeVisible();
+      await expect(row).toHaveCount(0);
+    }
+  });
+}

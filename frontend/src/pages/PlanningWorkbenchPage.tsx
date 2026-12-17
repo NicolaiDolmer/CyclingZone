@@ -35,6 +35,7 @@ import SelectionDeadlineReminder from "../components/planning/SelectionDeadlineR
 import { useSelectionReminder, refreshSelectionReminder } from "../hooks/useSelectionReminder.ts";
 import { usePlanningWorkbenchFlag } from "../lib/usePlanningWorkbenchFlag.ts";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { timeoutSignal } from "../lib/timeoutSignal.ts";
 import I18nReadyGateBase from "../components/I18nReadyGate.jsx";
 import {
   boardDayFor,
@@ -247,16 +248,25 @@ function Workbench() {
 
   // `quiet`: hent igen uden at rive siden ned (efter Saeson, Maaned eller dags-tavlen, hvor spilleren kan
   // have gemt trupper). En fejl her lader det viste staa; den naeste fulde hentning siger det hoejt.
-  const fetchSeason = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
+  // Loeb holdet er meldt til igen ved at gemme en trup, staar ikke laengere som afmeldt.
+  const [rejoined, setRejoined] = useState<Set<string>>(() => new Set());
+  // Loeb holdet har meldt fra til her paa siden (knappen "Afmeld"), indtil sæsonoversigten hentes igen.
+  const [withdrawnHere, setWithdrawnHere] = useState<Set<string>>(() => new Set());
+  // #9504: et masse-gem fik intet svar, og saesonen er ikke hentet siden: tallene er maaske de gamle.
+  const seasonUnsure = useRef(false);
+  const fetchSeason = useCallback(async ({ quiet = false, signal }: { quiet?: boolean; signal?: AbortSignal } = {}) => {
     if (!quiet) setLoad({ state: "loading", payload: null });
     try {
-      const res = await loadSeasonOverview();
+      const res = await loadSeasonOverview(signal ? { signal, cache: "no-store" } : undefined);
       if (!res.ok || !res.data) {
         if (!quiet) setLoad({ state: "error", payload: null });
         return;
       }
       setLoad({ state: "ready", payload: res.data });
       setEntries(res.data.entries ?? []);
+      setRejoined(new Set());
+      setWithdrawnHere(new Set());
+      seasonUnsure.current = false;
     } catch {
       if (!quiet) setLoad({ state: "error", payload: null });
     }
@@ -287,10 +297,6 @@ function Workbench() {
   const payload = load.payload;
   const allRaces = useMemo<SeasonRace[]>(() => payload?.races ?? [], [payload]);
   const dates = useMemo(() => dateIndex(payload?.dayDates ?? []), [payload]);
-  // Et loeb holdet er meldt til igen ved at gemme en trup, staar ikke laengere som afmeldt.
-  const [rejoined, setRejoined] = useState<Set<string>>(() => new Set());
-  // Loeb holdet har meldt fra til her paa siden (knappen "Afmeld"), indtil sæsonoversigten hentes igen.
-  const [withdrawnHere, setWithdrawnHere] = useState<Set<string>>(() => new Set());
   const withdrawn = useMemo(
     () => new Set<string>([...(payload?.withdrawnRaceIds ?? []), ...withdrawnHere].filter((id) => !rejoined.has(id))),
     [payload, rejoined, withdrawnHere],
@@ -492,6 +498,13 @@ function Workbench() {
     setLoadVersion((v) => v + 1);
   }, [bulk]);
 
+  // Kassér efter et gem uden svar: listen viser det, serveren har. Kan loebet ikke hentes, hentes hele saesonen
+  // forfra, saa en gammel trup aldrig staar som gemt (#9504).
+  const onReread = useCallback((raceId: string, next: SeasonEntry[] | null) => {
+    if (next) setEntries((cur) => replaceRaceEntries(cur, raceId, next));
+    else void fetchSeason();
+  }, [fetchSeason]);
+
   // ── Handlinger (variant B) ─────────────────────────────────────────────────
   // Omfanget og hvad hver handling ville aendre lige nu, i kladdens visning og inden for ét gems loft.
   const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn }), [allRaces, listRaces, checked, shownWithdrawn]);
@@ -528,8 +541,8 @@ function Workbench() {
 
   // Gem kladden: trupperne i ét atomisk kald og afmeldingerne i ét (alt eller intet, PLANNING_CENTER_RULES
   // §1). Kaldet holder sidens skrive-laas, til den aabne flade har afstemt og hentet sin tilgaengelighed.
-  const saveDraft = () =>
-    bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
+  const saveDraft = async () => {
+    await bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
       setEntries((cur) => {
         let next = cur;
         for (const [raceId, sel] of selections) next = replaceRaceEntries(next, raceId, entriesFromSelection(raceId, sel));
@@ -549,6 +562,18 @@ function Workbench() {
       // Ryttere bundet i et ryddet loeb er nu fri: den aabne flade henter deres tilgaengelighed igen.
       await view?.refreshAvailability();
     });
+    if (!bulk.get().failure?.unsure) return;
+    // Intet svar: noget kan vaere gemt alligevel. Hent, hvad serveren har, saa Fortryd ikke viser de gamle trupper (#9504).
+    seasonUnsure.current = true;
+    await gate.run("read", async () => {
+      const deadline = timeoutSignal(8000);
+      await Promise.all([fetchSeason({ quiet: true, signal: deadline.signal }), workbenchRef.current?.reread()]);
+      deadline.dispose();
+    });
+  };
+  const undoDraft = () => {
+    if (bulk.undo() && seasonUnsure.current) void fetchSeason();
+  };
 
   const failureText = (failure: BulkFailure): string => {
     const body = failure.body ?? {};
@@ -558,6 +583,7 @@ function Workbench() {
       : tr([`selection.errors.${body.error || "generic"}`, "selection.errors.generic"]);
     if (failure.step === "assist") return t("bulk.assistError", { error: message });
     if (failure.partial) return t("bulk.draft.errorWithdraw", { error: message });
+    if (failure.unsure) return message; // intet svar: "Intet blev gemt" ville vaere et gaet
     const failed = allRaces.find((r) => r.id === body.race_id);
     return failed ? t("bulk.draft.errorIn", { race: failed.name, error: message }) : t("bulk.draft.error", { error: message });
   };
@@ -741,6 +767,7 @@ function Workbench() {
           gate={gate}
           onDirtyChange={setDirty}
           onSaved={onSaved}
+          onReread={onReread}
           onWithdrawnChange={onWithdrawnChange}
           view={view}
           onView={changeView}
@@ -836,7 +863,7 @@ function Workbench() {
           locked={writing !== null}
           message={bulkMessage}
           messageTone={bulkState.failure ? "danger" : "neutral"}
-          onUndo={() => bulk.undo()}
+          onUndo={undoDraft}
           onSave={saveDraft}
         />
         {/* #8350: Taktik står i fuld bredde som wireframe v6c (planlaegning-1280): listen ved siden af

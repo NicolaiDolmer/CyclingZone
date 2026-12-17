@@ -390,8 +390,16 @@ export function selectionDirty(draft: Selection, saved: Selection): boolean {
 }
 
 type SelectionSaveResult = { ok: boolean; data?: unknown };
-type StoredSelection = NonNullable<Parameters<typeof selectionFromServer>[0]> & { is_auto_filled?: boolean };
-type SelectionReadResult = { ok: boolean; data?: { selection?: StoredSelection | null; withdrawn?: boolean } | null };
+type StoredSelection = NonNullable<Parameters<typeof selectionFromServer>[0]> & { is_auto_filled?: boolean; cleared?: boolean };
+type SelectionReadResult = { ok: boolean; data?: { selection?: StoredSelection | null; withdrawn?: boolean; cleared?: boolean | null } | null };
+
+/**
+ * Kan et fejlet skrivekald alligevel vaere gennemfoert? Kun et 4xx-svar er serverens eget nej; ved alt andet
+ * (intet svar, 5xx) ved siden ikke, hvad der staar paa serveren (#9504).
+ */
+export function writeOutcomeUnknown(res: { ok: boolean; status?: number }): boolean {
+  return !res.ok && !(res.status != null && res.status >= 400 && res.status < 500);
+}
 
 /** A failed response can hide a committed write. Read once without sending the write again. */
 export async function saveSelectionWithReadback<T extends SelectionSaveResult>(
@@ -412,6 +420,8 @@ export async function saveSelectionWithReadback<T extends SelectionSaveResult>(
     const current = await read(deadline.signal);
     const stored = current.data?.selection;
     if (current.ok && stored !== undefined && !stored?.is_auto_filled && !current.data?.withdrawn &&
+        // #9504: en tom trup beviser ikke en rydning; det goer kun serverens eget maerke.
+        (!submitted.cleared || current.data?.cleared === true) &&
         !selectionDirty(selectionFromServer(submitted), selectionFromServer(stored))) {
       return { ok: true };
     }
@@ -763,6 +773,7 @@ export function settleBulkSave(
 /** Svaret fra et af kladdens kald (samme form som planningWorkbenchData's ApiResult). */
 export interface BulkCallResult {
   ok: boolean;
+  status?: number;
   data?: any;
 }
 
@@ -778,6 +789,8 @@ export interface BulkFailure {
   step: "assist" | "save" | "withdraw";
   /** Trupperne blev gemt, men afmeldingerne ikke (de ligger stadig i kladden). */
   partial: boolean;
+  /** Svaret siger ikke, om noget blev gemt: siden henter saesonen igen (#9504). */
+  unsure?: boolean;
   body: any;
 }
 
@@ -885,7 +898,7 @@ export function createBulkStore({ gate, api }: { gate: WriteGate; api: BulkApi }
         if (sub.changes.length) {
           const res = await api.saveSelections(sub.changes);
           if (!res.ok) {
-            set({ failure: { step: "save", partial: false, body: res.data ?? {} } });
+            set({ failure: { step: "save", partial: false, unsure: writeOutcomeUnknown(res), body: res.data ?? {} } });
             return "failed" as const;
           }
         }
@@ -895,7 +908,7 @@ export function createBulkStore({ gate, api }: { gate: WriteGate; api: BulkApi }
             const savedSquads = sub.changes.length > 0;
             // Trupperne er gemt; kun afmeldingerne bliver i kladden, saa intet gemt ser ugemt ud.
             const rest = addToDraft(EMPTY_DRAFT, "withdraw", sub.withdrawIds);
-            set({ stack: savedSquads ? [rest] : state.stack, failure: { step: "withdraw", partial: savedSquads, body: res.data ?? {} } });
+            set({ stack: savedSquads ? [rest] : state.stack, failure: { step: "withdraw", partial: savedSquads, unsure: writeOutcomeUnknown(res), body: res.data ?? {} } });
             if (savedSquads) await onSaved?.({ selections: sub.selections, withdrawn: [] });
             return savedSquads ? ("partial" as const) : ("failed" as const);
           }
@@ -915,9 +928,10 @@ export type BulkStore = ReturnType<typeof createBulkStore>;
 
 /**
  * Hvilket kald der koerer: fladens gem, en afmelding/deltag igen, sidens masse-gem, eller assistentens
- * forslag til kladden (det laeser kun, men kladden maa ikke aendres, mens et gem er undervejs).
+ * forslag til kladden (det laeser kun, men kladden maa ikke aendres, mens et gem er undervejs). "read" er
+ * hentningen af, hvad serveren har, efter et gem uden svar (#9504).
  */
-export type WriteKind = "save" | "withdraw" | "bulk" | "assist" | "peak";
+export type WriteKind = "save" | "withdraw" | "bulk" | "assist" | "peak" | "read";
 
 export type WriteResult<T> = { ran: true; value: T } | { ran: false };
 

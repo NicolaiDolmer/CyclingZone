@@ -35,6 +35,7 @@ import StartListsView from "./StartListsView.tsx";
 import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } from "./planningViews.ts";
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
+import { timeoutSignal } from "../../lib/timeoutSignal.ts";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
@@ -55,6 +56,7 @@ import {
   selectionDirty,
   selectionFromServer,
   saveSelectionWithReadback,
+  writeOutcomeUnknown,
   setRiderRole,
   squadSaveErrors,
   sortSquadRows,
@@ -107,6 +109,8 @@ export interface RaceWorkbenchHandle {
   markSaved: (raceId: string, submitted: Selection) => boolean;
   /** Hent rytternes tilgaengelighed (bindinger) igen efter et gem andetsteds; kladden roeres ikke. */
   refreshAvailability: () => Promise<void>;
+  /** Hent loebets gemte trup igen, naar et gem kan vaere gaaet igennem uden svar; spillerens egne aendringer bliver. */
+  reread: () => Promise<SeasonEntry[] | null>;
   /** Har fladen ugemte aendringer lige nu? */
   isDirty: () => boolean;
 }
@@ -143,6 +147,8 @@ interface RaceWorkbenchProps {
   gate: WriteGate;
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: (raceId: string, entries: SeasonEntry[]) => void;
+  /** Loebets trup hentet igen efter Kassér; null = den kunne ikke hentes, saa sidens egne tal er heller ikke sikre. */
+  onReread?: (raceId: string, entries: SeasonEntry[] | null) => void;
   onWithdrawnChange?: (raceId: string, withdrawn: boolean) => void;
   /** Visningen under ruteprofilen: Trup | Taktik | Formtop | Startlister (siden husker valget). */
   view?: PlanningView;
@@ -159,6 +165,12 @@ interface RaceWorkbenchProps {
 interface SaveError {
   code: string;
   params: Record<string, unknown>;
+}
+
+/** Serverens trup som gemt udtagelse. En tilbagetrukket trup er ikke holdets udtagelse: samme regel som udtagelsespanelet. */
+function savedFromResponse(body: SelectionResponse): Selection {
+  const server = body.withdrawn && !body.did_not_start && !body.lineup_locked ? null : body.selection;
+  return selectionFromServer(server, body.cleared === true && !body.withdrawn);
 }
 
 // Serverens svar fra GET /api/races/:id/selection; siden laeser kun de felter den kender.
@@ -183,6 +195,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     gate,
     onDirtyChange,
     onSaved,
+    onReread,
     onWithdrawnChange,
     view = "squad",
     onView,
@@ -200,6 +213,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [data, setData] = useState<SelectionResponse>(null);
   const [saved, setSaved] = useState<Selection>(EMPTY_SELECTION);
   const [sel, setSel] = useState<Selection>(EMPTY_SELECTION);
+  // #9504: et gem fik intet svar, saa `saved` er maaske ikke laengere det, serveren har. Fladen er ugemt, til
+  // et nyt gem lykkes, eller loebet er hentet igen.
+  const [unsure, setUnsure] = useState(false);
   const [sort, setSort] = useState(DEFAULT_SQUAD_SORT);
   // Visningen af sidste gem (besked). "Gemmer" er IKKE en visnings-tilstand: det er sidens skrive-laas,
   // som kun det kald der tog den kan slippe (en anvendt kladde kan derfor aldrig loese noget op).
@@ -235,9 +251,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // Taeller op ved hvert gemt trup, saa taktik-fanen henter den nye trup.
   const [squadVersion, setSquadVersion] = useState(0);
   const generation = useRef(0);
-  const latest = useRef<{ ready: boolean; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
+  const latest = useRef<{ ready: boolean; unsure: boolean; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
 
-  const dirty = state === "ready" && selectionDirty(sel, saved);
+  const dirty = state === "ready" && (unsure || selectionDirty(sel, saved));
   useReloadBlock(dirty || locked, RELOAD_BLOCK_REASONS.DIRTY);
 
   const load = useCallback(async () => {
@@ -245,6 +261,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setState("loading");
     setSaveState("idle");
     setSaveError(null);
+    setUnsure(false);
     setNote(null);
     setCopyOpen(false);
     setSort(DEFAULT_SQUAD_SORT);
@@ -270,9 +287,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         return;
       }
       const body = res.data ?? {};
-      // En tilbagetrukket trup er ikke holdets udtagelse: samme regel som udtagelsespanelet.
-      const server = body.withdrawn && !body.did_not_start && !body.lineup_locked ? null : body.selection;
-      const initial = selectionFromServer(server, body.cleared === true && !body.withdrawn);
+      const initial = savedFromResponse(body);
       // Et ugemt udkast overlever en navigation vaek fra siden (kladden er ikke gemt, men heller ikke tabt).
       const draft = readSelectionDraft(race.id);
       const restored: Selection = draft ? reconcileSelectionDraft(draft, body.riders) : initial;
@@ -399,7 +414,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const current = latest.current;
     if (!current || current.readOnly || current.clientErrors.length > 0) return false;
     // Kun en taktik-kladde er ugemt: den gemmes med fanens egen knap, aldrig af et trup-gem ("Gem og aabn").
-    if (!selectionDirty(current.sel, current.saved) && tacticsMountedRef.current && !gate.current() && !isReloadAllowed()) {
+    if (!current.unsure && !selectionDirty(current.sel, current.saved) && tacticsMountedRef.current && !gate.current() && !isReloadAllowed()) {
       setNote(t("tactics.saveInTab"));
       onView?.("tactics");
       return false;
@@ -416,9 +431,8 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       setSaveError(null);
       try {
         const write = () => saveRaceSelection(race.id, submitted);
-        // #9504: en ryddet trup laeses ikke tilbage efter en fejl: en tom trup beviser ikke, at loebet er
-        // husket som ryddet. Spilleren ser fejlen og kan gemme igen (samme kald, samme resultat).
-        const res = submitted.cleared ? await write() : await saveSelectionWithReadback(
+        // #9504: en ryddet trup er kun gemt, naar serveren ogsaa husker loebet som ryddet.
+        const res: { ok: boolean; status?: number; data?: any } = await saveSelectionWithReadback(
           submitted,
           write,
           (signal) => gen === generation.current
@@ -427,6 +441,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         );
         if (gen !== generation.current) return false;
         if (!res.ok) {
+          if (writeOutcomeUnknown(res)) setUnsure(true);
           const body = res.data ?? {};
           const conflict = Array.isArray(body.conflicts) ? body.conflicts[0] : null;
           setSaveState("error");
@@ -438,6 +453,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           return false;
         }
         setSaved(current.sel);
+        setUnsure(false);
         setSquadVersion((v) => v + 1);
         setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
         setSaveState("saved");
@@ -445,6 +461,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         return true;
       } catch {
         if (gen !== generation.current) return false;
+        setUnsure(true);
         setSaveState("error");
         setSaveError({ code: "generic", params: {} });
         return false;
@@ -453,14 +470,45 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return result.ran ? result.value : false;
   }, [gate, race.id, onSaved, onView, t]);
 
+  const fetchSaved = useCallback(async ({ keepEdits }: { keepEdits: boolean }): Promise<SeasonEntry[] | null> => {
+    const gen = generation.current;
+    const deadline = timeoutSignal(4000);
+    let body: SelectionResponse = null;
+    try {
+      const res = await loadRaceSelection(race.id, { cache: "no-store", signal: deadline.signal });
+      if (res.ok) body = res.data ?? null;
+    } catch {
+      // catch-ok: intet svar behandles herunder som "kan ikke hentes"; fladen siger det selv.
+    } finally {
+      deadline.dispose();
+    }
+    const server = body ? savedFromResponse(body) : null;
+    const current = latest.current;
+    if (gen === generation.current && current?.ready) {
+      const edited = keepEdits && (current.unsure || selectionDirty(current.sel, current.saved));
+      if (server) {
+        setData(body);
+        setSaved(server);
+        if (!edited) setSel(server);
+        setUnsure(false);
+        if (!tacticsDraftRef.current) setSquadVersion((v) => v + 1);
+      } else if (edited || (keepEdits && tacticsDraftRef.current)) setUnsure(true);
+      else setState("error"); // den gamle trup maa ikke staa som den gemte
+    }
+    return server && entriesFromSelection(race.id, server);
+  }, [race.id]);
+  const reread = useCallback(() => fetchSaved({ keepEdits: true }), [fetchSaved]);
+
   const discard = useCallback(() => {
     if (!latest.current || gate.current()) return;
     forgetSelectionDraft(race.id);
-    setSel(latest.current.saved);
     setSaveState("idle");
     setSaveError(null);
     setNote(null);
-  }, [gate, race.id]);
+    // Fik gemmet intet svar, hentes loebet, foer fladen viser en gemt trup (#9504).
+    if (latest.current.unsure) void gate.run("read", async () => onReread?.(race.id, await fetchSaved({ keepEdits: false })));
+    else setSel(latest.current.saved);
+  }, [gate, race.id, fetchSaved, onReread]);
 
   // Afstemningen sker mod det SENDTE (loebs-id + udtagelse), ikke mod det fladen viser nu: et andet
   // loeb roeres ikke, og aendringer lavet mens kaldet koerte, forbliver en ugemt kladde.
@@ -470,6 +518,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const result = settleBulkSave({ raceId: race.id, sel: current.sel, saved: current.saved }, { raceId, sel: submitted });
     if (!result.mine) return false;
     setSaved(result.saved);
+    setUnsure(false);
     setSel(result.sel);
     setSaveError(null);
     if (!result.dirty) {
@@ -496,12 +545,12 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const isDirty = useCallback(() => {
     const current = latest.current;
     if (!current || !current.ready) return false;
-    if (selectionDirty(current.sel, current.saved) || tacticsDraftRef.current) return true;
+    if (current.unsure || selectionDirty(current.sel, current.saved) || tacticsDraftRef.current) return true;
     return tacticsMountedRef.current && !gate.current() && !isReloadAllowed();
   }, [gate]);
 
-  latest.current = { ready: state === "ready", sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
-  useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, isDirty }), [save, discard, markSaved, refreshAvailability, isDirty]);
+  latest.current = { ready: state === "ready", unsure, sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
+  useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, reread, isDirty }), [save, discard, markSaved, refreshAvailability, reread, isDirty]);
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
   // En afmelding smider en ugemt kladde (som tavlen), og fladen genindlaeses fra serveren bagefter.

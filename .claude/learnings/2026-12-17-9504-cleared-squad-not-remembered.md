@@ -14,3 +14,5 @@
 - **Fjerde kontrol:** Gik kun svaret tabt, mens databasen havde tømt truppen, blev mærket fjernet, og assistenten kunne fylde løbet. Og skrivningen af mærket havde mistet sine genforsøg, da den skiftede til `ignoreDuplicates`.
 - **Rettelse 4:** En fejl betyder ikke, at intet skete. Oprydningen spørger databasen og fjerner kun mærket, hvor der stadig er ryttere; ved tvivl vinder spillerens ønske. Mærket prøves igen ved tabt svar.
 - **Forebyggelse 3:** Udled aldrig et ønske af en tilstand ("tom"), når handlingen ("ryd") findes. Prøv hver flade med begge veje til samme tilstand.
+- **Femte kontrol:** Samme fejl i browseren: gik svaret på gemmet tabt, gendannede Kassér og Fortryd den gamle trup fra hukommelsen, selvom serveren kunne være tømt.
+- **Rettelse 5:** Uden svar (intet svar eller 5xx) er udfaldet ukendt. Siden læser løbet igen, og Kassér og Fortryd henter serverens trup. Kan den ikke hentes, vises en fejl, aldrig den gamle trup.
