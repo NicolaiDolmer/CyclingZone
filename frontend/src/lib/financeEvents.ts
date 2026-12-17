@@ -4,16 +4,15 @@
 import { logEvent } from "./logEvent";
 import { financeDevice, historySeasonKind, resolveFinanceEntry } from "./financeTelemetry.ts";
 
-type LoanType = "short" | "long";
 type Season = { id: string; status?: string | null };
 
 /** Siden åbnet. Kaldes én gang pr. besøg med `useLocation().state` og `useNavigationType()`. */
-export function trackFinanceViewed(tab: string, entryState: unknown, navigationType: string) {
+export function trackFinanceViewed(tab: string | null, entryState: unknown, navigationType: string) {
   logEvent("finance_viewed", { device: financeDevice(), tab, ...resolveFinanceEntry(entryState, navigationType) });
 }
 
 /** Spilleren skiftede selv fane. */
-export function trackFinanceTabOpened(tab: string) {
+export function trackFinanceTabOpened(tab: string | null) {
   logEvent("finance_tab_opened", { tab, device: financeDevice() });
 }
 
@@ -49,12 +48,12 @@ export function trackFinanceHistoryCategory(category: string) {
   logEvent("finance_history_filtered", { filter: "category", value: category });
 }
 
-/** Første beløb skrevet i låneformularen. */
-export function trackFinanceLoanStarted(type: LoanType) {
+/** Første beløb skrevet i låneformularen. `type` er lånetypen: short eller long. */
+export function trackFinanceLoanStarted(type: string) {
   logEvent("finance_loan_started", { type });
 }
 
 /** Serveren har oprettet lånet. */
-export function trackFinanceLoanConfirmed(type: LoanType) {
+export function trackFinanceLoanConfirmed(type: string) {
   logEvent("finance_loan_confirmed", { type });
 }
