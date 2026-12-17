@@ -269,10 +269,6 @@
       "later": "Pas maintenant",
       "done": "C'est fait. Tu peux le changer à tout moment dans Profil, Notifications."
     },
-    "inboxCard": {
-      "title": "Sois prévenu quand on surenchérit sur toi",
-      "body": "Je te préviens si quelqu’un surenchérit sur toi dans la dernière minute d’une enchère ou t’envoie une offre de transfert. Par défaut, rien entre 22:00 et 08:00."
-    },
     "colTopic": "Sujet",
     "colPush": "Push",
     "colEmail": "E-mail",

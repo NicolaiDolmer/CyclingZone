@@ -500,6 +500,19 @@ jobs:
         if: matrix.variant == 'standard'
         run: npm test -- --test-reporter=spec
 
+      # #9085: proever af skaermdele (komponenter og hooks) i en DOM med Vitest +
+      # Testing Library + MSW. `npm test` ovenfor er stadig ren logik (node --test);
+      # Vitest tager kun frontend/tests/ui/**/*.vitest.{ts,tsx} (vitest.config.ts).
+      # Typetjekket staar foerst: det fanger et API, der har skiftet navn i en ny
+      # version af Vitest, Testing Library eller MSW, foer en proeve koerer forkert.
+      - name: Type-check UI component tests (#9085)
+        if: matrix.variant == 'standard'
+        run: npm run typecheck:ui
+
+      - name: Run UI component tests (Vitest, #9085)
+        if: matrix.variant == 'standard'
+        run: npm run test:ui
+
       # #4595: buildet koeres med MARKOER-env, saa det naeste trin kan bevise at
       # ingen deploy-unik streng endte i en hashet asset. Vaerdierne skal matche
       # MARKERS i scripts/check-build-determinism.mjs (guarden fejler hvis de
@@ -526,6 +539,13 @@ jobs:
         if: matrix.variant == 'standard'
         working-directory: .
         run: node scripts/check-build-determinism.mjs
+
+      # #9093: browser-gulvet (Baseline Widely available, ejer 3/12 #9073).
+      # Ny CSS/JS uden for gulvet uden fallback faelder; tallene maa kun falde.
+      - name: Browser floor gate (#9093)
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/check-browser-baseline.test.mjs && node scripts/check-browser-baseline.mjs
 
       # #2423: gaten maaler det BYGGEDE output, ikke konfigurationen. Den fejler
       # hvis nogen bygget URL baerer "?dpl=" — praecis den omskrivning der

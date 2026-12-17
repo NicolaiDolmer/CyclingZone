@@ -1,5 +1,53 @@
 export const PATCHES = [
 {
+  "version": "7.638",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Inbox",
+      "area": "interface",
+      "en": {
+        "title": "Inbox is calmer and asks before deleting read notifications.",
+        "body": "Your notifications are now rows in one list, with the filter at the top. When you press Delete read, I ask you to confirm first. If push can be turned on for this device, you may see a small Turn on push button next to the filter."
+      },
+      "da": {
+        "title": "Indbakken er roligere og spørger, før læste notifikationer slettes.",
+        "body": "Dine notifikationer står nu som rækker i én liste med filteret øverst. Trykker du på Slet læste, beder jeg dig bekræfte først. Kan push slås til på denne enhed, kan du se en lille knap, Slå push til, ved siden af filteret."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+},
+{
+  "version": "7.637",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "The roadmap now shows months",
+        "body": "Each plan on the roadmap now has a month. The ones that were late have moved, so you can see what comes in December, January and February."
+      },
+      "da": {
+        "title": "Roadmappet viser nu måneder",
+        "body": "Hver plan på roadmappet har nu en måned. De forsinkede er flyttet, så du kan se, hvad der kommer i december, januar og februar."
+      },
+      "refs": [
+        9136
+      ]
+    }
+  ]
+},
+{
   "version": "7.636",
   "date": "2026-12-17",
   "changes": [
