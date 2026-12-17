@@ -460,6 +460,7 @@ af en faktisk deployment-/probe-fejl.
 - Kører på hvert push til `main` og ugentligt (mandag 04:00 UTC); uploader til Code scanning (kun dette job har `security-events: write`)
 - Sprog: `javascript-typescript` (backend og frontend), `actions` og `python`
 - **PR'er mod `main` (#9079):** analyseres uden upload og med kun læseadgang, så det virker for Dependabot og forks. Kun sprog hvis filer er ændret (`javascript-typescript` altid); kladder springes over. Samlejobbet **`CodeQL PR gate`** rapporterer altid (også på docs-PR'er) og fejler kun ved NYE high/critical-fund (security-severity ≥ 7). "Nyt" = findes ikke i base, hvor base er merge-commit'ens første forælder. Står alle fund allerede som åbne/afviste alarmer på main (samme regel, fil og linje, uden `fixed_at`), springes base-analysen over.
+- **Varighed og status (målt 17/12):** kode-PR ca. 14 min (#9510: analyse 10 min, baseline 33 s, fordi alle fund var kendt på main); en ren docs-PR analyserer intet, og gaten rapporterer på under et minut. `CodeQL PR gate` bliver påkrævet på `main`, når beviset er samlet (docs-, kode- og Dependabot-PR; tabel på #9079).
 
 #### Falske positiver i PR-gaten (forslag, ikke bygget — afventer ejer-svar, #9079)
 
