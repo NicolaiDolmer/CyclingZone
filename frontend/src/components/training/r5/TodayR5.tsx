@@ -24,7 +24,7 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import { Segmented } from "../../ui/Segmented.jsx";
 import { Dropdown, MenuItem } from "../../ui/Menu.jsx";
 import {
-  AlertTriangleIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, LockIcon, MoreIcon, SortIcon, StarIcon, TeamIcon,
+  CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, LockIcon, MoreIcon, SortIcon, StarIcon, TeamIcon,
 } from "../../ui/icons/index.jsx";
 import RiderTypeBadge from "../../rider/RiderTypeBadge.jsx";
 import { Flag, RiderNameCell } from "../reportXp/ui.ts";
@@ -51,7 +51,7 @@ import { ageForSeason, contractExpiringBadgeKey, retirementRiskBadgeKey } from "
 import { groupRidersByType, UNTYPED_KEY } from "../../../lib/trainingRoster.js";
 import { formatDate } from "../../../lib/intl.js";
 import {
-  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
+  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
   matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
@@ -158,7 +158,7 @@ const EFFORT_TONE: Readonly<Record<Effort, string>> = {
 };
 
 function EffortWord({ effort }: { effort: Effort }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   return <span className={EFFORT_TONE[effort]}>{tR5(`effort.${effort}`)}</span>;
 }
@@ -259,7 +259,7 @@ function TypeFull({ row }: { row: Row }) {
 }
 
 function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; wrap?: boolean }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   const label = row.program.kind === "none" ? tR5("program.none") : row.program.name ?? tR5("program.own");
   const locked = r5.trainedToday;
@@ -287,7 +287,7 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
 }
 
 function RaceCell({ row, compact = false, stacked = false }: { row: Row; compact?: boolean; stacked?: boolean }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   // #9157: i den smalle Dagens belastning-kolonne (rytteren traener ogsaa) staar loebets navn under ordet.
   if (stacked) {
@@ -590,7 +590,7 @@ function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; 
 }
 
 function RiderDetails({ row, r5, mobile }: { row: Row; r5: TodayR5Props; mobile: boolean }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   return (
     <div className="flex flex-col gap-3">

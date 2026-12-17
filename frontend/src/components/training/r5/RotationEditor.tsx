@@ -109,7 +109,7 @@ export default function RotationEditor({
                 <span className="rounded-cz border border-cz-border px-1.5 py-0.5 text-2xs font-medium text-cz-1"
                   data-testid="program-r5-rotation-starts-here">{t("startsHere")}</span>
               )}
-              <span className="ml-auto flex items-center">
+              <span className="ms-auto flex items-center">
                 <Button variant="ghost" size="sm" disabled={disabled || index === 0} onClick={() => move(index, index - 1)}
                   aria-label={t("moveUp", { n: index + 1 })}><ChevronUpIcon size={14} aria-hidden="true" /></Button>
                 <Button variant="ghost" size="sm" disabled={disabled || index === passes.length - 1} onClick={() => move(index, index + 1)}

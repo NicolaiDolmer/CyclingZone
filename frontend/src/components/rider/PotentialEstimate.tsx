@@ -46,7 +46,7 @@ export function PotentialLabel() {
   return (
     <>
       {t("rider:profile.scouting.potentialLabel")}
-      <span className="ml-1.5 font-normal normal-case tracking-normal text-cz-3" data-testid="potential-subtitle">
+      <span className="ms-1.5 font-normal normal-case tracking-normal text-cz-3" data-testid="potential-subtitle">
         {t("riders:potentialNumber.potentialSubtitle")}
       </span>
     </>

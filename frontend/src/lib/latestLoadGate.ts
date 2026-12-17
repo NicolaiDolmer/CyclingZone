@@ -27,6 +27,7 @@ export function createLatestLoadGate(): LatestLoadGate {
       const isLatest = () => mine === current;
       // Kroppen læser først `run` efter sit første await, og da er den tildelt.
       let run!: Promise<T>;
+      // eslint-disable-next-line prefer-const -- const giver TS2454: kroppen refererer til run (#5271)
       run = (async () => {
         const value = await work();
         if (isLatest()) {
