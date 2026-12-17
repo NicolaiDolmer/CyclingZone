@@ -149,4 +149,18 @@ test.describe("Play-appen med Pro købt på nettet (#6584)", () => {
       await expect(page.locator("aside").first().getByRole("link", { name: "Pro", exact: true })).toHaveCount(0);
     }
   });
+
+  test("fejler opslaget af abonnementet, kan spilleren prøve igen, uden at Pro nævnes", async ({ page }) => {
+    await start(page, "play", "public");
+    await page.route("**/rest/v1/subscriptions**", (route) => route.fulfill({ status: 400, json: { message: "test" } }));
+    await login(page);
+    for (const path of ["/riders", "/riders/rider-1?tab=development"]) {
+      await page.goto(path);
+      await settle(page);
+      await expect(page.locator("main").getByRole("button", { name: /^(Prøv igen|Try again)$/ }).first(), path).toBeVisible();
+      const seen = await scan(page);
+      expect(seen.links, path).toEqual([]);
+      expect(seen.words, path).toEqual([]);
+    }
+  });
 });

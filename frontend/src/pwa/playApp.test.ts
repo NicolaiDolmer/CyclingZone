@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import {
-  isPlayApp, playAppGuardScript, playAppHeaders, setPlayAppForTests, PLAY_APP_PREPAINT_ID, PLAY_APP_STORAGE_KEY, PURCHASE_PATHS,
+  isPlayApp, playAppGuardScript, playAppMarketingScript, playAppHeaders, setPlayAppForTests, PLAY_APP_PREPAINT_ID, PLAY_APP_STORAGE_KEY, PURCHASE_PATHS,
 } from "./playApp.ts";
 import { isProPatchNote, withoutProMentions, HELP_PRO_BLOCKS, HELP_PRO_FAQS } from "../lib/pro/hiddenInPlayApp.ts";
 import { loadPatches, loadPatchNotesFile } from "../lib/patchNotes.js";
 import { PATCHES } from "../data/patchNotes.js";
+import middleware from "../../middleware.ts";
 
 interface Visit { search?: string; referrer?: string; path?: string; store?: Map<string, string>; blocked?: boolean }
 
@@ -65,7 +66,7 @@ test("blocked storage still hides purchases on the page the app opened", () => {
 test("a purchase address leaves before it can paint; other pages only hide the links", () => {
   for (const path of [...PURCHASE_PATHS, "/pro/", "/Founder-Supporter"]) {
     const seen = open({ search: "?app=play", path });
-    assert.deepEqual(seen.destinations, ["/dashboard"], path);
+    assert.deepEqual(seen.destinations, ["/dashboard?app=play"], path);
     assert.equal(seen.root.visibility, "hidden");
   }
   const landing = open({ search: "?app=play", path: "/" });
@@ -74,6 +75,49 @@ test("a purchase address leaves before it can paint; other pages only hide the l
   for (const path of PURCHASE_PATHS) assert.ok(landing.styles[0].textContent?.includes(`a[href$="${path}"]`), path);
   // På nettet sker der intet på de samme adresser.
   for (const path of PURCHASE_PATHS) assert.deepEqual(open({ path }).destinations, []);
+});
+
+test("blocked storage: the page after a purchase address still knows the app", () => {
+  const [next] = open({ search: "?app=play", path: "/pro", blocked: true }).destinations;
+  const url = new URL(next, "https://cyclingzone.org");
+  assert.equal(open({ search: url.search, path: url.pathname, blocked: true }).play, true);
+});
+
+test("the marketing landing page tells about Pro, so the app gets the game's own landing page", async () => {
+  const realFetch = globalThis.fetch;
+  let upstream = 0;
+  globalThis.fetch = (async () => {
+    upstream += 1;
+    return new Response("<html><head><title>x</title></head><body>Optional CZ Pro subscription</body></html>");
+  }) as typeof fetch;
+  const visit = async (url: string) => middleware(new Request(`https://cyclingzone.org${url}`));
+  try {
+    for (const url of ["/?app=play", "/da?app=play"]) {
+      const answer = await visit(url);
+      assert.equal(upstream, 0, `${url} never asks marketing`);
+      assert.doesNotMatch(answer ? await answer.text() : "", /CZ Pro/, url);
+    }
+    // Nettet får marketing-siden. Kender scriptet i den appen, hentes siden igen med mærket.
+    const web = await visit("/");
+    const html = await web!.text();
+    assert.equal(upstream, 1);
+    assert.match(html, /CZ Pro/);
+    assert.ok(html.includes(playAppMarketingScript()));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const run = (search: string, stored: string | null) => {
+    const to: string[] = [];
+    runInNewContext(playAppMarketingScript(), {
+      location: { search, pathname: "/da", hash: "#a", replace: (u: string) => to.push(u) },
+      document: { referrer: "", documentElement: { style: {} } },
+      sessionStorage: { getItem: () => stored, setItem: () => {} },
+      URLSearchParams,
+    });
+    return to;
+  };
+  assert.deepEqual(run("?utm=x", "1"), ["/da?utm=x&app=play#a"]);
+  assert.deepEqual(run("", null), [], "the web stays on the marketing page");
 });
 
 test("the purchase header is only sent from the app", () => {
@@ -113,6 +157,8 @@ test("patch notes about Pro, Founder or payment are recognised, and other notes 
   assert.equal(isProPatchNote(note("New", "", "CZ Pro")), true);
   assert.equal(isProPatchNote(note("First 50 subscribers become permanent Founders")), true);
   assert.equal(isProPatchNote(note("Queue jobs", "The queue holds 5 jobs, 25 with Pro.")), true);
+  assert.equal(isProPatchNote(note("Every offer shows the rider", "Realtime-subscription on transfer offers.")), false);
+  assert.equal(isProPatchNote(note("New", "Start a subscription.")), true);
   assert.equal(isProPatchNote(note("Compared with Pro Cycling Manager")), false);
   assert.equal(isProPatchNote(note("Tables show the team name next to the Founder mark")), false);
   assert.equal(isProPatchNote(note("Faster promotion and better profiles", "Professional riders improve.")), false);

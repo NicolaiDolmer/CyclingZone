@@ -63,7 +63,8 @@ function guardBeforePaint(isPlay: boolean, purchasePaths: string[], styleId: str
   const path = location.pathname.replace(/\/+$/, "").toLowerCase();
   if (purchasePaths.indexOf(path) !== -1) {
     document.documentElement.style.visibility = "hidden";
-    location.replace("/dashboard");
+    // Mærket følger med: er lageret blokeret, er adressen det eneste, næste side kan kende appen på.
+    location.replace("/dashboard?app=play");
     return;
   }
   const style = document.createElement("style");
@@ -75,6 +76,23 @@ function guardBeforePaint(isPlay: boolean, purchasePaths: string[], styleId: str
 /** Inline-scriptet til <head>. Bruges af vite-plugins/play-app.ts og middleware.ts. */
 export function playAppGuardScript(): string {
   return `(${guardBeforePaint.toString()})((${detectPlayApp.toString()})(),${JSON.stringify(PURCHASE_PATHS)},${JSON.stringify(PLAY_APP_PREPAINT_ID)});`;
+}
+
+/**
+ * Marketing-forsiden fortæller om CZ Pro og bygges i et andet projekt. Appen bliver derfor på
+ * samme adresse med mærket på, og så svarer middleware.ts med spillets egen forside uden Pro.
+ */
+function leaveMarketingLanding(isPlay: boolean): void {
+  if (!isPlay) return;
+  const query = new URLSearchParams(location.search);
+  query.set("app", "play");
+  document.documentElement.style.visibility = "hidden";
+  location.replace(`${location.pathname}?${query}${location.hash}`);
+}
+
+/** Inline-scriptet til marketing-forsidens <head>. Bruges kun af middleware.ts. */
+export function playAppMarketingScript(): string {
+  return `(${leaveMarketingLanding.toString()})((${detectPlayApp.toString()})());`;
 }
 
 /** Fjern head-stilen igen, så den aldrig rammer links i spillernes egne opslag. */

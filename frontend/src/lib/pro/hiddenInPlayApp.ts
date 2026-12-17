@@ -27,12 +27,15 @@ const PRO_WORD = /\bPro\b(?! (?:Cycling|Team)\b)/;
 const SALES_WORDS = /founder|\bpremium\b|checkout|subscri(?:ption|ber)|abonne|terms of sale|handelsbetingelse/i;
 // Selve mærket bliver i appen, så en note om udseendet af Founder-mærket er ikke salg.
 const FOUNDER_MARK = /founder[- ](?:mark|badge|mærke)[a-zæøå]*/gi;
+// Teknisk ord for live-opdatering, ikke et abonnement.
+const REALTIME = /realtime[- ]subscriptions?/gi;
 
 /** Handler patch noten om Pro, Founder eller køb? Så skjules den i appen. */
 export function isProPatchNote(change: PatchNoteChange): boolean {
   const text = [change.topic, change.en?.title, change.en?.body, change.da?.title, change.da?.body]
     .filter(Boolean)
     .join(" \n ")
-    .replace(FOUNDER_MARK, "");
+    .replace(FOUNDER_MARK, "")
+    .replace(REALTIME, "");
   return PRO_WORD.test(text) || SALES_WORDS.test(text);
 }

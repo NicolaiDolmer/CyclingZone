@@ -89,13 +89,14 @@ export default function SavedFilters({ filters, onApply, defaults = null, userId
   // Holdet er ikke kendt endnu, eller abonnementet indlæses: vis intet.
   if (!teamId || subLoading) return null;
 
-  // #6584: i Play-appen ser en spiller uden (bekræftet) Pro intet om Pro.
-  if (!pro && isPlayApp()) return null;
+  // #6584: i Play-appen ser en spiller uden Pro intet om Pro. Fejler opslaget, kan spilleren have
+  // Pro, så "Prøv igen" bliver, men uden at nævne Pro.
+  if (!pro && !subError && isPlayApp()) return null;
 
   if (subError) {
     return (
       <div className={`flex items-center justify-between gap-3 flex-wrap rounded-cz border border-cz-border bg-cz-card px-3 py-2 ${className}`}>
-        <span className="text-xs text-cz-2">{t("savedFilters.statusError")}</span>
+        <span className="text-xs text-cz-2">{t(isPlayApp() ? "savedFilters.title" : "savedFilters.statusError")}</span>
         <Button size="sm" variant="secondary" onClick={reloadSub}>{t("savedFilters.retry")}</Button>
       </div>
     );
