@@ -24,7 +24,9 @@
 // GET /selection ser bort fra den, så snart holdet har ryttere i løbet. Generatoren
 // (raceEntryGenerator.js, isCleared) ser kun bort fra den ved MANUELT udtagne ryttere: står der kun
 // assistentens egne, springer den stadig enheden over og lader rækkerne stå. Derfor kan markeringen
-// skrives FØR rytterne fjernes; fejler gemmet, fjerner saveWithClearMarks den igen.
+// skrives FØR rytterne fjernes; fejler gemmet, fjerner saveWithClearMarks den igen, hvor der stadig er ryttere.
+
+import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
 // Set af team_id der eksplicit har ryddet deres udtagelse til ét løb.
 export async function loadClearedTeamIds({ supabase, raceId }) {
@@ -41,15 +43,25 @@ export function isConfirmedClear(body, riderIds) {
   return body?.cleared === true && Array.isArray(riderIds) && riderIds.length === 0;
 }
 
-// Skriver markeringen, hvor der ingen er, og svarer med netop de løb, den blev skrevet for. Databasen
-// afgør det i samme sætning, så en markering, der fandtes før (også fra en anden fane), aldrig tælles med.
-async function addClearMarks({ supabase, teamId, raceIds, cleared_at }) {
-  if (!raceIds.length) return [];
-  const { data, error } = await supabase.from("race_entry_clears")
-    .upsert(raceIds.map((race_id) => ({ race_id, team_id: teamId, cleared_at })), { onConflict: "race_id,team_id", ignoreDuplicates: true })
-    .select("race_id");
-  if (error) throw new Error(`race_entry_clears upsert: ${error.message}`);
-  return (data || []).map((r) => r.race_id);
+// Cloudflare-fejl (520-525) og netværksfejl (PostgREST-klienten svarer med status 0): svaret siger intet
+// om, hvorvidt databasen nåede at skrive.
+const isLostResponse = (status) => status === 0 || (status >= 520 && status <= 525);
+const MARK_RETRY_DELAYS_MS = [300, 1000];
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Skriver markeringen, hvor der ingen er; en, der fandtes før (også fra en anden fane), røres ikke.
+// supabaseFetchRetry prøver ikke ignoreDuplicates igen, så det sker her. Det er sikkert: nåede første
+// forsøg at skrive, gør næste intet, og oprydningen kender rækken på tidspunktet, ikke på svaret.
+async function addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep }) {
+  if (!raceIds.length) return;
+  const rows = raceIds.map((race_id) => ({ race_id, team_id: teamId, cleared_at }));
+  for (let attempt = 0; ; attempt += 1) {
+    const { error, status } = await supabase.from("race_entry_clears")
+      .upsert(rows, { onConflict: "race_id,team_id", ignoreDuplicates: true });
+    if (!error) return;
+    if (!isLostResponse(status) || attempt >= MARK_RETRY_DELAYS_MS.length) throw new Error(`race_entry_clears upsert: ${error.message}`);
+    await sleep(MARK_RETRY_DELAYS_MS[attempt]);
+  }
 }
 
 // Skriver markeringen for de løb spilleren selv har ryddet og gemt. Kaster ved fejl: uden
@@ -68,19 +80,21 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  * #9504: gem en trup, hvor nogle løb er ryddet. Rytterne fjernes i RPC'ens egen transaktion, og
  * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
  *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
- *   2. `save` fjerner rytterne. Fejler det, står truppen urørt, og de markeringer, trin 1 skrev,
- *      fjernes igen: ellers stod de og ventede på, at rytterne blev taget ud én for én, og holdt så
- *      holdet hjemme. En markering, der fandtes før, er spillerens egen og bliver stående.
+ *   2. `save` fjerner rytterne.
+ *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev, for de løb, der STADIG har ryttere:
+ *   ellers stod de og ventede på, at rytterne blev taget ud én for én, og holdt så holdet hjemme. Er
+ *   løbet tomt, kan rytterne være fjernet og kun svaret gået tabt; så bliver markeringen stående, for
+ *   spilleren har ryddet løbet. En markering, der fandtes før, er spillerens egen og bliver stående.
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
  *      2, ville truppen ellers ende tom uden markering. Best effort: 1 er allerede gemt.
  */
-export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), onError = () => {} }) {
+export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), sleep = wait, onError = () => {} }) {
   const cleared_at = clock().toISOString();
-  const added = await addClearMarks({ supabase, teamId, raceIds, cleared_at });
   try {
+    await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
     await save();
   } catch (err) {
-    await undoClearMarks({ supabase, teamId, raceIds: added, cleared_at, onError });
+    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError });
     throw err;
   }
   try {
@@ -91,13 +105,18 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
   }
 }
 
-// Kun præcis de markeringer, dette gem skrev: har en anden fane ryddet løbet imens, har dens markering
-// et nyere tidspunkt og bliver stående.
+// Kun præcis de markeringer, dette gem skrev: en ældre, eller en fra en anden fane, har et andet
+// tidspunkt og bliver stående. Og kun for løb, der stadig har ryttere. Kan rytterne ikke læses, bliver
+// alle stående: hellere et løb, spilleren har bedt om at få tomt, end en ryddet trup, der fyldes op.
 async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError }) {
   if (!raceIds.length) return;
   try {
+    const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
+      .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+    const withRiders = [...new Set(entries.map((r) => r.race_id))];
+    if (!withRiders.length) return;
     const { error } = await supabase.from("race_entry_clears")
-      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", raceIds);
+      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", withRiders);
     if (error) throw new Error(error.message);
   } catch (err) {
     // best-effort: spilleren skal se gemmets egen fejl. Ruterne sender denne til Sentry via onError.
