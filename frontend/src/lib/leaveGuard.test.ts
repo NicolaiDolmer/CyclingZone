@@ -1,7 +1,7 @@
 // #9504: spørgsmålet før spilleren forlader siden med noget ugemt, uanset vejen.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { confirmLeave, guardLeave, type LeaveWindow } from "./leaveGuard.ts";
+import { confirmLeave, forgetLeave, guardLeave, type LeaveWindow } from "./leaveGuard.ts";
 
 const HOME = "/planning/workbench";
 
@@ -65,6 +65,16 @@ test("Log ud: et nej kendes, før der logges ud, og et ja spørger ikke igen ved
   yes.stop();
   assert.equal(confirmLeave(), true, "uden en side med vagt er der intet at spørge om");
   assert.equal(yes.log.asked, 1);
+});
+
+test("Log ud fejler: ja'et glemmes, så siden spørger igen, næste gang spilleren forlader den", () => {
+  const b = browser(true);
+  assert.equal(confirmLeave(), true);
+  forgetLeave();
+  b.navigator.push("/dashboard");
+  assert.equal(b.log.asked, 2);
+  b.stop();
+  forgetLeave(); // uden en side med vagt er der intet at glemme
 });
 
 test("et ja går videre", () => {

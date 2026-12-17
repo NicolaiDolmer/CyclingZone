@@ -44,7 +44,7 @@ import { useScoutingCentral } from "../lib/useScoutingCentral";
 import { pathMatchesNavItem } from "../lib/navMatching.js";
 import { buildNavBadgeCounts, resolveNavBadgeCount, formatNavBadgeCount } from "../lib/navBadges.js";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
-import { confirmLeave } from "../lib/leaveGuard.ts"; // #9504
+import { confirmLeave, forgetLeave } from "../lib/leaveGuard.ts"; // #9504
 import { subscribeUnreadSync } from "./notifications/unreadSync.js"; // #6473
 import {
   loadPatchNotesMeta, isPatchNotesUnread, readLastSeenPatchNotes, writeLastSeenPatchNotes,
@@ -1135,7 +1135,7 @@ export default function Layout({ viewerId } = {}) {
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968
     clearDashboardReserveHints(); // #9181
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut().catch((err) => { forgetLeave(); throw err; });
     if (error) reportActionFailure("auth_sign_out", { reason: error.message });
     navigate("/login");
   }

@@ -26,11 +26,16 @@ function pathOf(to: unknown, win: LeaveWindow): string | undefined {
 const indexOf = (win: LeaveWindow) => (win.history.state as { idx?: number } | null)?.idx;
 
 /** Vagten på den side, der vises nu. */
-let active: (() => boolean) | null = null;
+let active: { confirm: () => boolean; forget: () => void } | null = null;
 
 /** Må spilleren forlade siden? Et ja gælder også den navigation, der følger, så der kun spørges én gang. */
 export function confirmLeave(): boolean {
-  return active === null || active();
+  return active === null || active.confirm();
+}
+
+/** Blev der ikke navigeret alligevel (Log ud fejlede), gælder ja'et ikke længere: spørg igen næste gang. */
+export function forgetLeave(): void {
+  active?.forget();
 }
 
 /** `mayLeave` spørger spilleren, hvis noget er ugemt. Skift på samme side (visning, dag) går altid igennem. */
@@ -41,8 +46,8 @@ export function guardLeave(navigator: LeaveNavigator, win: LeaveWindow, mayLeave
   let returning = false;
   let confirmed = false;
   const ask = () => confirmed || mayLeave();
-  const confirm = () => (confirmed = ask());
-  active = confirm;
+  const guard = { confirm: () => (confirmed = ask()), forget: () => { confirmed = false; } };
+  active = guard;
   const push: Push = (to, ...rest) => {
     const path = pathOf(to, win);
     if (path !== undefined && path !== home && !ask()) return;
@@ -73,7 +78,7 @@ export function guardLeave(navigator: LeaveNavigator, win: LeaveWindow, mayLeave
   win.addEventListener("popstate", onPop, true);
   return () => {
     if (navigator.push === push) navigator.push = original;
-    if (active === confirm) active = null;
+    if (active === guard) active = null;
     win.removeEventListener("popstate", onPop, true);
   };
 }
