@@ -90,8 +90,10 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 | Hvilke rækker | Altid de viste. Tabellen kalder selv `summary(rows)`, så tallene følger filteret | Som computer |
 | Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), 40 px, runde hjørner kun øverst |
 | «Fuld tabel» | | Sidste række i begge lag, ikke fast (overskriften er heller ikke låst der) |
+| Bredde | Summen tæller med i kolonnens bredde | Linjen gør aldrig tabellen bredere. Summen rækker ind over tom plads til venstre; er der ikke plads, falder CZ$ ned under tallet, og linjen bliver to linjer høj |
+| Beløb | Rene tal i rækkerne, CZ$ kun i sumlinjen (ejer 17/12) | Som computer |
 | Ingen rækker | Ingen sumlinje | Ingen sumlinje |
 
-- **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder uden måling. Den virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
+- **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder uden måling. Kun telefonens faste linje måler, om teksterne har plads. Den virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
 - **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
-- **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.
+- **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links, knapper og felter i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.

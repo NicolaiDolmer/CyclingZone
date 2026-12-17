@@ -53,6 +53,36 @@ function useLeadWidth(enabled: boolean, leadCount: number) {
   return { ref, width };
 }
 
+/**
+ * Telefonen: summerne må aldrig gøre tabellen bredere end skærmen. Cellerne melder
+ * derfor ingen bredde (max-w-0), og tallet rækker ind over den tomme plads til
+ * venstre. Er der ikke plads til det, sættes `data-stacked`, og enheden brydes ned
+ * under tallet. Målt direkte på elementet, så der ikke tegnes to gange.
+ */
+function useStackedWhenTight(enabled: boolean, signature: string) {
+  const ref = useRef<HTMLTableRowElement | null>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const table = row?.closest("table");
+    if (!enabled || !row || !table) return undefined;
+    const fit = () => {
+      row.removeAttribute("data-stacked");
+      const texts = Array.from(row.querySelectorAll("[data-sum-text]"), (el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+      const tight = texts.some((box, i) => i > 0 && box.left < texts[i - 1].right + SUM_GAP);
+      row.toggleAttribute("data-stacked", tight);
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(fit);
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, [enabled, signature]);
+  return ref;
+}
+
+/** Mindste luft mellem to tekster på linjen, før enheden brydes ned under tallet. */
+const SUM_GAP = 8;
+
 export function SummaryRow({
   columns,
   rows,
@@ -67,13 +97,16 @@ export function SummaryRow({
 }: SummaryRowProps) {
   const { labelSpan, leadCount, pinned, cells } = summaryCells(columns, { spanEmpty: mobile, labelled });
   const { ref, width } = useLeadWidth(pinned && !mobile, leadCount);
+  const floating = mobile && placement !== "static";
+  const sums = cells.map((col) => (col.summary && rows.length > 0 ? col.summary(rows) : null));
+  const rowRef = useStackedWhenTight(floating, `${cells.map((col) => col.key).join(",")}|${rows.length}`);
   if (rows.length === 0) return null;
 
   const bottom: CSSProperties = placement === "static" ? {} : { bottom: summaryBottomCss(placement) };
   const pin = pinned && !mobile;
   return (
     <tfoot data-table-summary={placement}>
-      <tr aria-rowindex={rowIndex} aria-labelledby={labelledBy}>
+      <tr ref={rowRef} aria-rowindex={rowIndex} aria-labelledby={labelledBy} className={floating ? "group/sum" : undefined}>
         {labelSpan > 0 && (
           <th
             ref={ref}
@@ -83,7 +116,7 @@ export function SummaryRow({
             className={summaryCellClass({ label: true, sticky: pin, placement, mobile, first: true, last: cells.length === 0 })}
             style={pin ? { ...bottom, left: -width } : bottom}
           >
-            <span className={pin ? "sticky left-4 inline-block" : undefined}>{label}</span>
+            <span data-sum-text className={pin ? "sticky left-4 inline-block" : undefined}>{label}</span>
           </th>
         )}
         {cells.map((col, i) => (
@@ -101,7 +134,11 @@ export function SummaryRow({
             })} ${!mobile && col.fold ? "hidden sm:table-cell" : ""}`}
             style={bottom}
           >
-            {col.summary ? col.summary(rows) : null}
+            {floating && sums[i] != null ? (
+              <span className={`flex ${col.numeric ? "justify-end" : ""}`}>
+                <span data-sum-text className="min-w-min">{sums[i]}</span>
+              </span>
+            ) : sums[i]}
           </td>
         ))}
       </tr>

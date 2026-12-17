@@ -42,8 +42,11 @@ test("kun sider på listen tænder sumlinjen", () => {
   const src = join(here, "../../..");
   const users = readdirSync(src, { recursive: true, encoding: "utf8" })
     .map((file) => file.replaceAll("\\", "/"))
-    .filter((file) => /\.(jsx?|tsx?)$/.test(file) && !/\.test\./.test(file) && !file.startsWith("components/ui/"))
-    .filter((file) => /\bsummaryLabel(=["{]|\s*:)/.test(readFileSync(join(src, file), "utf8")));
+    .filter((file) => /\.(jsx?|tsx?)$/.test(file) && !/\.test\./.test(file) && !file.startsWith("components/ui/dataTable/") && file !== "components/ui/DataTable.jsx")
+    .filter((file) => {
+      const code = readFileSync(join(src, file), "utf8");
+      return /DataTable/.test(code) && /\bsummaryLabel\b/.test(code);
+    });
   assert.deepEqual(users.sort(), SUMMARY_PAGES);
 });
 
@@ -89,12 +92,14 @@ test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på t
   assert.match(desktop, /tabular-nums/);
   assert.match(desktop, /before:bg-cz-table-sum\b/);
   assert.doesNotMatch(desktop, /shadow|rounded/);
-  // Etiketten står altid på én linje og skjuler aldrig antallet.
-  for (const mobile of [true, false]) {
-    const text = summaryCellClass({ label: true, placement: "page", mobile });
-    assert.match(text, /whitespace-nowrap/);
-    assert.doesNotMatch(text, /max-w-0|truncate|overflow-hidden/);
+  // Telefonens faste linje melder ingen bredde; teksten brydes hellere, end den skjules.
+  for (const label of [true, false]) {
+    const text = summaryCellClass({ label, numeric: !label, placement: "page", mobile: true });
+    assert.match(text, /max-w-0 whitespace-nowrap group-data-\[stacked\]\/sum:whitespace-normal/);
+    assert.doesNotMatch(text, /truncate|overflow-hidden/);
   }
+  assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true }), /max-w-0/);
+  assert.match(summaryCellClass({ label: true, placement: "page" }), /whitespace-nowrap/);
   const phone = summaryCellClass({ label: true, placement: "page", mobile: true, first: true });
   assert.match(phone, /before:rounded-tl-cz/);
   assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true, first: true }), /rounded|\bsticky\b/);
@@ -108,7 +113,7 @@ test("aria-rowcount tæller sumlinjen med", () => {
 test("kontrakt: linjen er <tfoot>, kalder selv summary med de viste rækker, og står i begge tabeller", () => {
   assert.match(row, /<tfoot data-table-summary=\{placement\}>/);
   assert.match(row, /scope="row"/);
-  assert.match(row, /col\.summary \? col\.summary\(rows\) : null/);
+  assert.match(row, /col\.summary && rows\.length > 0 \? col\.summary\(rows\) : null/);
   assert.match(tanstack, /<SummaryRow\s+columns=\{visibleCols\}\s+rows=\{data\}/);
   // Gammel tabel: computer, telefon og de to lag i «Fuld tabel».
   assert.equal((classic.match(/<SummaryRow\b/g) ?? []).length, 4);

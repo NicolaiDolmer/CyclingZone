@@ -208,7 +208,7 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
         range.selectNodeContents(cell!);
         return Math.round(range.getBoundingClientRect().right);
       };
-      const inColumn = (row: Element) => [...row.children].find((cell) => /CZ\$/.test(cell.textContent ?? ""));
+      const inColumn = (row: Element) => [...row.children].find((cell) => /\d,\d{3}/.test(cell.textContent ?? ""));
       return [right(inColumn(document.querySelector("#storybook-root tbody tr")!)), right(inColumn(document.querySelector("#storybook-root tfoot tr")!))];
     });
     expect(Math.abs(rightEdges[0] - rightEdges[1])).toBeLessThanOrEqual(1);
@@ -262,4 +262,36 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
     await expect(foot).not.toContainText("7,917,000 CZ$");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
   });
+
+  // Sumlinjen må ikke gøre telefonens tabel bredere, og teksterne må ikke ramme hinanden.
+  // Dokumentets bredde afslører det ikke: rammen klipper, så tabellen måles mod rammen.
+  for (const width of [360, 390]) {
+    test(`${id} / sumlinjen gør ikke tabellen bredere på telefon (${width} px)`, async ({ page }, testInfo) => {
+      test.skip(!testInfo.project.name.startsWith("mobile-"), "kun telefonens tabel");
+      await page.setViewportSize({ width, height: 760 });
+      await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:light;locale:en`);
+      await expect(page.locator("tfoot[data-table-summary]")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const measure = () => page.evaluate(() => {
+        const foot = document.querySelector<HTMLElement>("tfoot[data-table-summary]")!;
+        const table = foot.closest("table")!;
+        const texts = [...foot.querySelectorAll("[data-sum-text]")].map((el) => el.getBoundingClientRect());
+        const gaps = texts.slice(1).map((box, i) => box.left - texts[i].right);
+        const withSum = table.getBoundingClientRect().width;
+        foot.style.display = "none";
+        const without = table.getBoundingClientRect().width;
+        foot.style.display = "";
+        return { extra: Math.round(withSum - without), smallestGap: Math.min(...gaps) };
+      });
+      const standard = await measure();
+      expect(standard.extra).toBe(0);
+      expect(standard.smallestGap).toBeGreaterThanOrEqual(8);
+      await page.getByRole("button", { name: "Salary" }).click();
+      await expect(page.locator("tfoot")).toContainText("181,560 CZ$");
+      const withSalary = await measure();
+      expect(withSalary.extra).toBe(0);
+      expect(withSalary.smallestGap).toBeGreaterThanOrEqual(8);
+      if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${testInfo.project.name}-${id}-${width}.png` });
+    });
+  }
 }

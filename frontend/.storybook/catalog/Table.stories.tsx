@@ -105,8 +105,8 @@ function SummaryTable({ engine: Engine }: { engine: typeof TanstackDataTable }) 
         { key: "name", header: "Rider", sticky: true, render: (r) => <RiderNameCell {...r} /> },
         { key: "rating", header: "Rating", numeric: true, compact: true, render: (r) => <AbilityValue value={r.rating} /> },
         { key: "age", header: "Age", numeric: true, compact: true, fold: true, summary: (shown) => <span className="font-normal text-cz-2">{`${(shown.reduce((total, r) => total + r.age, 0) / shown.length).toFixed(1)} years`}</span> },
-        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => amount(r.value), summary: (shown) => sum(shown, "value") },
-        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => amount(r.salary), summary: (shown) => sum(shown, "salary") },
+        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => r.value.toLocaleString("en-GB"), summary: (shown) => sum(shown, "value") },
+        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => r.salary.toLocaleString("en-GB"), summary: (shown) => sum(shown, "salary") },
         { key: "status", header: "Status", compact: true, render: (r) => <ZonePill>{r.status}</ZonePill> },
       ]}
     />

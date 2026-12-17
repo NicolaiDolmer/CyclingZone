@@ -206,9 +206,11 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
   const fixed = placement !== "static";
   const floating = mobile && fixed;
   return [
-    label ? `text-left text-xs font-semibold leading-5 text-cz-2 font-data whitespace-nowrap ${mobile ? "px-2" : "px-4"}` : `text-sm font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
+    label ? `text-left text-xs font-semibold leading-5 text-cz-2 font-data ${mobile ? "px-2" : "px-4"}` : `text-sm font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
     "py-2.5",
-    numeric ? "whitespace-nowrap font-data tabular-nums" : "",
+    // Telefonens faste linje melder ingen bredde, så den aldrig gør tabellen bredere.
+    floating ? "max-w-0 whitespace-nowrap group-data-[stacked]/sum:whitespace-normal group-data-[stacked]/sum:text-xs" : label || numeric ? "whitespace-nowrap" : "",
+    numeric ? "font-data tabular-nums" : "",
     fixed ? "sticky" : "relative",
     sticky || stickyEnd ? "z-table-corner" : "z-table-head",
     stickyEnd ? "right-0" : "",
@@ -223,7 +225,7 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
 // #9447: links og knapper i rækkerne må ikke ende bag den faste sumlinje, når de får
 // fokus (Tab eller piletaster). 60 px = linjen (40 px) og luft til skinnen.
 export const SUMMARY_FOCUS_ROOM =
-  "[&_:is(a,button)]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_60px)]";
+  "[&_:is(a,button,input,select,textarea,[tabindex])]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_60px)]";
 
 // Zone-tintede rækker har ingen hover-highlight (spec: no hover on tinted rows).
 export function trClass(zone = null) {
