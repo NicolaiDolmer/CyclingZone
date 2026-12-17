@@ -1,7 +1,7 @@
 // #9514 · Ens beskeder samles i Indbakken bag calm_inbox_9514.
 import { expect, test } from "@playwright/test";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
-import { ACADEMY_ROWS, OTHER_ROWS, installInbox } from "./9514-inbox-data.ts";
+import { ACADEMY_ROWS, OTHER_ROWS, installInbox, row } from "./9514-inbox-data.ts";
 
 const TITLE = "4 ryttere skrev under med akademiet";
 const NAMES = "Søren Lindegreen, Émile Vauclarin, Mads Tornager og Rhys Penhallow. Deres kontrakter løber til og med sæson 6.";
@@ -40,6 +40,42 @@ test("fire underskrifter er én besked, og alle otte rækker følger med, når d
   await page.getByRole("button", { name: "Slet alle" }).click();
   await expect(page.getByText(TITLE)).toHaveCount(0);
   expect(inbox.rows().filter((item) => item.id.includes("signed") || item.id.includes("contract"))).toHaveLength(0);
+});
+
+test("under Ulæste bliver en udfoldet samlet linje stående, til filteret skiftes", async ({ page }) => {
+  // Også de gamle samlede linjer, som ikke hører til kontakten: en auktion og et løb.
+  const params = { metadata: { messageParams: { race: "Ronde Prøve" } } };
+  const older = [
+    row("bid-1", "auction_outbid", 30, { related_id: "9514-auktion", title: "Overbudt", message: "Første bud" }),
+    row("bid-2", "auction_outbid", 25, { related_id: "9514-auktion", title: "Overbudt", message: "Andet bud" }),
+    row("race", "race_result", 40, { related_id: "9514-loeb", title: "Resultat", message: "Dit hold kom i mål", ...params }),
+    row("win", "career_milestone", 40, { related_id: "9514-loeb", title: "Første sejr", message: "Emil Eksempel vandt", ...params }),
+  ];
+  await installNetworkMocks(page);
+  await installInbox(page, [...ACADEMY_ROWS, ...older, ...OTHER_ROWS], { calm_inbox_9514: true });
+  await stabilizePage(page);
+  await login(page);
+  await page.goto("/notifications?mineFilter=unread");
+
+  const list = page.locator("main div.divide-y > div");
+  await expect(list).toHaveCount(4);
+  const lines = [TITLE, "Overbudt", "Ronde Prøve: resultatet er klar"];
+  for (const line of lines) await page.getByText(line).first().click();
+  // Alle tre er læst nu, men står stadig foldet ud.
+  await expect(page.getByRole("tab", { name: /Mine/ })).toContainText("1");
+  await expect(page.getByText("Kontrakt til og med sæson 6")).toHaveCount(4);
+  await expect(page.getByText("Første bud")).toBeVisible();
+  for (const line of lines) await expect(page.getByText(line).first()).toBeVisible();
+  // Foldet sammen igen bliver linjen også stående.
+  await page.getByText(TITLE).click();
+  await expect(page.getByText("Kontrakt til og med sæson 6")).toHaveCount(0);
+  await expect(list).toHaveCount(4);
+
+  const filter = page.locator("main select").first();
+  await filter.selectOption("all");
+  await filter.selectOption("unread");
+  await expect(list).toHaveCount(1);
+  await expect(page.getByText("Nyt transfertilbud")).toBeVisible();
 });
 
 test("slukket kontakt: otte beskeder som før", async ({ page }) => {

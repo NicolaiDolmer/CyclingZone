@@ -481,6 +481,9 @@ export default function NotificationsPage() {
   const deleteReadButtonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const tabsRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [expandedAggregates, setExpandedAggregates] = useState(() => inboxScrollByEntry.get(entryKey)?.expanded ?? new Set());
+  // #9514: en samlet linje markeres læst, når den foldes ud. Dens rækker bliver
+  // stående under "Ulæste", til spilleren skifter filter, så den kan læses færdig.
+  const [openedIds, setOpenedIds] = useState(() => inboxScrollByEntry.get(entryKey)?.opened ?? new Set());
   // #4332: userId er STATE, ikke en ref. Realtime-effekten nedenfor skal
   // gen-subscribe når bruger-id'et lander, og en ref udløser ingen re-render —
   // den gamle `[userIdRef.current]`-dependency virkede kun fordi
@@ -534,6 +537,7 @@ export default function NotificationsPage() {
    * @param {string} value
    */
   function setInboxFilter(key, value) {
+    setOpenedIds(new Set());
     setSearchParams(previous => {
       const next = new URLSearchParams(previous);
       if (value === "all") next.delete(key);
@@ -544,7 +548,7 @@ export default function NotificationsPage() {
 
   function rememberInboxPosition() {
     // Store the history entry's position before the destination unmounts the list.
-    inboxScrollByEntry.set(entryKey, { top: window.scrollY, expanded: expandedAggregates });
+    inboxScrollByEntry.set(entryKey, { top: window.scrollY, expanded: expandedAggregates, opened: openedIds });
     const oldest = inboxScrollByEntry.keys().next().value;
     if (inboxScrollByEntry.size > 20 && oldest !== undefined) inboxScrollByEntry.delete(oldest);
   }
@@ -779,7 +783,7 @@ export default function NotificationsPage() {
   const messageCount = countInboxMessages(notifications, digestOptions).total;
 
   const mineEntries = /** @type {any[]} */ (buildInboxEntries(notifications, digestOptions, n => {
-    if (mineFilter === "unread") return !n.is_read;
+    if (mineFilter === "unread") return !n.is_read || openedIds.has(n.id);
     const types = MINE_FILTER_TYPES[mineFilter];
     if (!types) return true;
     const matchesType = types.includes(n.type);
@@ -1042,6 +1046,7 @@ export default function NotificationsPage() {
                 const isOneEvent = isRaceCompleted || Boolean(digest);
                 const toggleEntry = () => {
                   if (entry.any_unread) markManyRead(ids);
+                  setOpenedIds(prev => new Set([...prev, ...ids]));
                   toggleAggregate(entry.key);
                 };
                 return (
