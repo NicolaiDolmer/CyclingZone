@@ -269,6 +269,7 @@ function cmdExtract(args) {
   fs.mkdirSync(path.dirname(args.out), { recursive: true });
   fs.writeFileSync(args.out, `${JSON.stringify({ findings }, null, 2)}\n`);
   console.log(`${findings.length} high/critical-fund skrevet til ${args.out}`);
+  for (const f of findings) console.log(`  ${f.level} (${f.severity}) ${f.ruleId} ${f.file}:${f.line}`);
 }
 
 function cmdPrefilter(args) {
