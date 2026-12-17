@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/ui/Button.jsx";
+import type { EnableOutcome } from "./pushApi.ts";
 import {
   pushSupportState,
   readInboxCardState,
@@ -44,12 +45,20 @@ function inboxCardContext(subscribed: boolean) {
 
 export type PushInboxPhase = "hidden" | "ask" | "busy";
 
+export interface PushInboxOfferOptions {
+  active: boolean;
+  onEnabled?: () => void;
+  onError?: () => void;
+}
+
 /**
  * Afgoer om knappen skal vises, og slaar push til ved tryk. Delt mellem
  * computer-pladsen (TableTitleBar `trailing`) og telefon-pladsen, saa begge
  * viser samme tilstand og kun eet API-kald koeres.
+ * `active`: knappens fane (Mine) er fremme. Uden den vises knappen ikke, og saa
+ * maa tilbuddet heller ikke logges som vist.
  */
-export function usePushInboxOffer(onEnabled?: () => void) {
+export function usePushInboxOffer({ active, onEnabled, onError }: PushInboxOfferOptions) {
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [phase, setPhase] = useState<PushInboxPhase>("hidden");
   const logged = useRef(false);
@@ -76,7 +85,7 @@ export function usePushInboxOffer(onEnabled?: () => void) {
   }, []);
 
   useEffect(() => {
-    if (phase !== "ask" || logged.current) return;
+    if (!active || phase !== "ask" || logged.current) return;
     logged.current = true;
     import("./pushTelemetry.ts")
       .then(({ logPushOptInOffered, logPushOptInShown }) => {
@@ -84,26 +93,34 @@ export function usePushInboxOffer(onEnabled?: () => void) {
         logPushOptInShown("inbox");
       })
       .catch(() => {});
-  }, [phase]);
+  }, [active, phase]);
 
   async function enable() {
     if (!publicKey || phase !== "ask") return;
     setPhase("busy");
+    let outcome: EnableOutcome = "error";
     try {
       const [{ enablePushOnThisDevice }, { logPushEnableResult }] = await Promise.all([
         import("./pushApi.ts"),
         import("./pushTelemetry.ts"),
       ]);
-      const outcome = await enablePushOnThisDevice(publicKey);
+      outcome = await enablePushOnThisDevice(publicKey);
       logPushEnableResult("inbox", outcome);
-      if (outcome === "ok") {
-        // Push er slaaet til: knappen forsvinder, og siden giver en kvittering.
-        setPhase("hidden");
-        onEnabled?.();
-        return;
-      }
     } catch {
-      // Falder igennem til "ikke nu" nedenfor.
+      // Koden kunne ikke hentes: behandles som "error" nedenfor.
+    }
+    if (outcome === "ok") {
+      // Push er slaaet til: knappen forsvinder, og siden giver en kvittering.
+      setPhase("hidden");
+      onEnabled?.();
+      return;
+    }
+    if (outcome === "error") {
+      // Spilleren sagde ja, men det gik galt hos os: knappen bliver staaende til
+      // et nyt forsoeg, siden viser fejlen, og det taeller ikke som et "ikke nu".
+      setPhase("ask");
+      onError?.();
+      return;
     }
     // Browserens dialog lukket eller blokeret, eller push virker ikke her:
     // taeller som et "ikke nu", saa knappen ikke spoerger igen med det samme.

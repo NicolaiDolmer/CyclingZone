@@ -224,6 +224,9 @@ test("indbakkeknappen (#9447): stille knap i Mine-rammens filterraekke, samme re
   assert.match(comp, /readInboxCardState\(safeStorage\(\)\)/);
   assert.match(comp, /writeInboxCardDismissed\(safeStorage\(\)\)/);
   assert.match(comp, /logPushOptInShown\("inbox"\)/);
+  // Maalingen taeller kun en knap, spilleren kan se (fanen Mine).
+  assert.match(page, /usePushInboxOffer\(\{\s*active: tab === "mine"/);
+  assert.match(comp, /if \(!active \|\| phase !== "ask" \|\| logged\.current\) return;/);
   assert.match(comp, /t\("push\.enable"\)/);
   // Aldrig gold: siden har sin ene gold andetsteds (TASTE), og knappen er stille.
   assert.match(comp, /variant="secondary"/);

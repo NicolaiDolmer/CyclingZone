@@ -23,6 +23,7 @@ import { useNotificationRaceSquads } from "../components/notifications/useNotifi
 import { aggregateRaceId, notificationRaceId } from "../components/notifications/notificationRaceSquad.ts"; // #8853
 import RaceLevelBadge from "../components/race/RaceLevelBadge.tsx"; // #8853
 import PushInboxButton, { usePushInboxOffer } from "../pwa/push/PushInboxButton.tsx"; // #9447 (før #8784 spor 10 A)
+import DeleteReadDialog from "../components/notifications/DeleteReadDialog.tsx"; // #9447
 import { DISCORD_INVITE_URL } from "../lib/externalLinks.js"; // #5130
 import { formatNumber, formatDate } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
@@ -31,7 +32,7 @@ import { reportActionFailure } from "../lib/actionTelemetry.js";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx"; // #9447
 import { WRAP } from "../components/ui/dataTableStyles.js"; // #9447
 import {
-  Button, EmptyState, ErrorState, Modal, PageHeader, SkeletonLines,
+  Button, EmptyState, ErrorState, PageHeader, SkeletonLines,
   Tabs, TabList, Tab, ToastViewport,
   LightningIcon, TrophyIcon, UndoIcon, AlertTriangleIcon, StarIcon,
   ExchangeIcon, CheckIcon, XIcon, FlagIcon, RocketIcon, CoinIcon,
@@ -39,6 +40,10 @@ import {
   ChevronRightIcon, ChevronDownIcon, InfoIcon, MessageIcon, UserIcon,
   DiscordIcon, Link,
 } from "../components/ui";
+
+// #9447: bekræftelsen bliver stående, til kaldet er færdigt. Et kald, der hænger,
+// må ikke låse spilleren inde i den.
+const DELETE_READ_TIMEOUT_MS = 15_000;
 
 // #5130: et link uden for appen (Discord-invite) — klik åbner en ny fane i
 // stedet for at gå gennem react-router's navigate(), som ikke kan håndtere en
@@ -468,6 +473,9 @@ export default function NotificationsPage() {
   // #9447: "Slet læste" er en stille knap i sidehovedet; det røde står på
   // bekræftelsen, der spørger, før noget slettes.
   const [confirmingDeleteRead, setConfirmingDeleteRead] = useState(false);
+  // Efter sletning findes knappen ikke mere; så går fokus til den aktive fane.
+  const deleteReadButtonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const tabsRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [expandedAggregates, setExpandedAggregates] = useState(() => inboxScrollByEntry.get(entryKey)?.expanded ?? new Set());
   // #4332: userId er STATE, ikke en ref. Realtime-effekten nedenfor skal
   // gen-subscribe når bruger-id'et lander, og en ref udløser ingen re-render —
@@ -487,8 +495,11 @@ export default function NotificationsPage() {
   // #9447 (ejer 17/12): push-tilbuddet er en stille knap i Mine-rammens
   // filterrække, ikke et kort over listen. Når push er slået til, forsvinder
   // knappen, og en kvittering peger på Indstillinger.
-  const pushOffer = usePushInboxOffer(() => {
-    showToast(`push-enabled-${Date.now()}`, "success", tCommon("push.offer.done"));
+  // Fejler det, efter at spilleren har sagt ja, bliver knappen stående.
+  const pushOffer = usePushInboxOffer({
+    active: tab === "mine",
+    onEnabled: () => showToast(`push-enabled-${Date.now()}`, "success", tCommon("push.offer.done")),
+    onError: () => showToast(`push-error-${Date.now()}`, "danger", tCommon("push.error")),
   });
 
   function showToast(id, tone, title) {
@@ -745,10 +756,12 @@ export default function NotificationsPage() {
     if (!readIds.length) return;
     const changed = await changeNotifications("delete", readIds, async () => {
       const { error } = await supabase.from("notifications").delete()
-        .eq("user_id", userId).eq("is_read", true);
+        .eq("user_id", userId).eq("is_read", true)
+        .abortSignal(AbortSignal.timeout(DELETE_READ_TIMEOUT_MS));
       return error;
     }, "notification_delete_all_read", { count: readIds.length });
-    if (changed) await loadNotifications({ quiet: true });
+    // Ikke afventet: bekræftelsen lukker, når sletningen er færdig, ikke når listen er hentet igen.
+    if (changed) void loadNotifications({ quiet: true });
   }
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
@@ -826,7 +839,7 @@ export default function NotificationsPage() {
               </Button>
             )}
             {confirmedNotifications.some(n => n.is_read) && (
-              <Button variant="secondary" size="sm" onClick={() => setConfirmingDeleteRead(true)}>
+              <Button ref={deleteReadButtonRef} variant="secondary" size="sm" onClick={() => setConfirmingDeleteRead(true)}>
                 {t("actions.deleteRead")}
               </Button>
             )}
@@ -835,6 +848,7 @@ export default function NotificationsPage() {
       />
 
       {/* Primary tabs */}
+      <div ref={tabsRef}>
       <Tabs value={tab} onChange={setTab} className="mb-4">
         <TabList label={t("page.title")} overflowHint>
           {[
@@ -861,6 +875,7 @@ export default function NotificationsPage() {
           ))}
         </TabList>
       </Tabs>
+      </div>
 
       {tab === "mine" ? (
         // #9447 (TASTE P21, ejer 17/12 valg A): filteret står øverst i listens
@@ -1260,26 +1275,13 @@ export default function NotificationsPage() {
         </div>
       )}
       {/* #9447: bekræftelsen bærer det røde, ikke knappen i sidehovedet. */}
-      <Modal
+      <DeleteReadDialog
         open={confirmingDeleteRead}
         onClose={() => setConfirmingDeleteRead(false)}
-        title={t("confirmDeleteRead.title")}
-        titleClassName="font-data text-lg font-bold leading-tight tracking-[-0.01em] text-cz-1"
-        closeLabel={tCommon("actions.close")}
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" size="sm" onClick={() => setConfirmingDeleteRead(false)}>
-              {tCommon("actions.cancel")}
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => { setConfirmingDeleteRead(false); deleteAllRead(); }}>
-              {t("actions.deleteRead")}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-cz-2">{t("confirmDeleteRead.body")}</p>
-      </Modal>
+        onConfirm={deleteAllRead}
+        getFocusTarget={() => deleteReadButtonRef.current
+          ?? tabsRef.current?.querySelector('[role="tab"][aria-selected="true"]')}
+      />
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

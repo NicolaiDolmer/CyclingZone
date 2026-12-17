@@ -5,12 +5,13 @@
 //
 // Alle navne, hold og beløb er opdigtet prøvedata. Ingen rigtige spillerdata.
 //
-//   node tests/e2e/9447-inbox.shots.ts <baseURL> <outDir> <before|after|maal>
+//   node tests/e2e/9447-inbox.shots.ts <baseURL> <outDir> <before|after|maal|temaer>
 //
 // Push-tilbuddet er slået til i begge faser (pushFake.ts): FØR viser det gamle
 // kort over fanerne, EFTER knappen "Slå push til" i Mine-rammens filterrække.
 // "maal" måler knap og filter ved 320, 360 og 390 px på alle fem sprog og gemmer
 // et udsnit af rammens første række pr. kombination (#9447, ejer 17/12).
+// "temaer" tager kun Mine og bekræftelsen, i lys og mørk (TASTE spørgsmål 16a).
 
 import { chromium, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -269,8 +270,50 @@ async function measure() {
   console.log(JSON.stringify(rows, null, 1));
 }
 
+/** Mine og bekræftelsen på 1440 og 390 i lys og mørk. Lys har samme filnavn som i "after". */
+async function themes() {
+  const browser = await chromium.launch({
+    args: ["--font-render-hinting=none"],
+    executablePath: process.env.PW_CHROMIUM_PATH || undefined,
+  });
+  for (const { width, height, label, mobile } of [
+    { width: 1440, height: 900, label: "computer-1440", mobile: false },
+    { width: 390, height: 844, label: "telefon-390", mobile: true },
+  ]) {
+    for (const theme of ["light", "dark"] as const) {
+      const context = await browser.newContext({
+        baseURL: BASE, viewport: { width, height }, deviceScaleFactor: 2,
+        isMobile: mobile, hasTouch: mobile, colorScheme: theme,
+      });
+      const page = await context.newPage();
+      await installNetworkMocks(page);
+      installMessagesMocks(page);
+      await installSampleData(page);
+      await stabilizePage(page);
+      await page.addInitScript((value) => window.localStorage.setItem("cz-theme", value), theme);
+      await installPushFake(page, { permission: "default" });
+      await login(page);
+      const suffix = theme === "dark" ? "-moerk" : "";
+      await page.goto("/notifications");
+      await page.getByText("Du er blevet overbudt").first().waitFor();
+      await page.getByRole("button", { name: "Slå push til" }).filter({ visible: true }).waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: resolve(OUT, `after-${label}-mine${suffix}.png`) });
+      await page.getByRole("button", { name: "Slet læste" }).click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: resolve(OUT, `after-${label}-slet-laeste-bekraeft${suffix}.png`) });
+      await context.close();
+    }
+  }
+  await browser.close();
+  console.log(`skrev lys og mørk til ${OUT}`);
+}
+
 if (MODE === "maal") {
   await measure();
+} else if (MODE === "temaer") {
+  await themes();
 } else {
   await shoot({ width: 1440, height: 900, label: "computer-1440", mobile: false });
   await shoot({ width: 390, height: 844, label: "telefon-390", mobile: true });

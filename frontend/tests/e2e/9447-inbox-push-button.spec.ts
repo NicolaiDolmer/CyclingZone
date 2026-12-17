@@ -8,6 +8,8 @@
 //      cz.pushInboxCard.v1) respekteres stadig: 14 dages pause, og efter 3
 //      gange spørger indbakken ikke mere.
 //   2. Knappen forsvinder, når push er slået til.
+// Og to krav fra kontrollen: målingen tæller kun en knap, spilleren kan se, og en
+// fejl efter spillerens ja er ikke et "Ikke nu".
 import type { Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
@@ -16,22 +18,39 @@ import { installPushFake, type PushFake } from "./pushFake.ts";
 const DAY = 24 * 60 * 60 * 1000;
 const STORAGE_KEY = "cz.pushInboxCard.v1";
 
-async function openInbox(page: Page, fake: PushFake) {
+type OpenOptions = { path?: string; subscribeStatus?: number };
+
+async function openInbox(page: Page, fake: PushFake, { path = "/notifications", subscribeStatus = 200 }: OpenOptions = {}) {
   await installNetworkMocks(page);
   await stabilizePage(page);
   await installPushFake(page, fake);
-  const calls = { config: 0, subscribe: 0 };
+  const calls = { config: 0, subscribe: 0, subscribeStatus, events: [] as string[] };
+  // Målingen kræver et ja til statistik; stabilizePage sætter nej.
+  await page.addInitScript(() => {
+    window.localStorage.setItem("cz_consent_v1", JSON.stringify({
+      version: 1, necessary: true, analytics: true, marketing: false, email_marketing: false,
+      updated_at: "2026-05-13T00:00:00.000Z",
+    }));
+  });
+  await page.route("**/rest/v1/player_events**", (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      for (const row of Array.isArray(body) ? body : [body]) if (row?.event_name) calls.events.push(row.event_name);
+    }
+    return json(route, []);
+  });
   await page.route("**/api/push/config**", (route) => {
     calls.config += 1;
     return json(route, { enabled: true, publicKey: "BA", categories: {}, quietHours: true, timezone: "Europe/Copenhagen" });
   });
   await page.route("**/api/push/subscriptions**", (route) => {
     if (route.request().method() === "POST") calls.subscribe += 1;
-    return json(route, { ok: true });
+    return json(route, { ok: calls.subscribeStatus === 200 }, calls.subscribeStatus);
   });
   await login(page);
-  await page.goto("/notifications");
+  await page.goto(path);
   await expect(page.getByRole("heading", { name: "Indbakke" })).toBeVisible();
+  if (path !== "/notifications") return calls;
   // Mine-rammens filter er tegnet: knappen kan nu vises eller er bevidst væk.
   await expect(page.getByRole("combobox", { name: "Filtrér notifikationer" })).toBeAttached();
   return calls;
@@ -119,4 +138,38 @@ test("tryk og nej i browserens dialog tæller som 'Ikke nu'", async ({ page }) =
   const stored = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key) ?? "null"), STORAGE_KEY);
   expect(stored?.dismissals).toBe(1);
   expect(Date.now() - stored?.lastDismissedAt).toBeLessThan(DAY);
+});
+
+test("tilbuddet måles først, når spilleren ser knappen på fanen Mine, og kun én gang", async ({ page }) => {
+  const calls = await openInbox(page, { permission: "default" }, { path: "/notifications?tab=ligaen" });
+  const optIn = () => calls.events.filter((name) => name === "push_optin_offered" || name === "push_optin_shown").sort();
+  // Reglerne har sagt ja, men knappen står på en anden fane.
+  await expect.poll(() => calls.config).toBe(1);
+  await page.waitForTimeout(800);
+  await expect(pushButton(page)).toHaveCount(0);
+  expect(optIn()).toEqual([]);
+
+  await page.getByRole("tab", { name: /^Mine/ }).click();
+  await expect(pushButton(page)).toHaveCount(1);
+  await expect.poll(optIn).toEqual(["push_optin_offered", "push_optin_shown"]);
+
+  await page.getByRole("tab", { name: "Ligaen" }).click();
+  await page.getByRole("tab", { name: /^Mine/ }).click();
+  await expect(pushButton(page)).toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect(optIn()).toHaveLength(2);
+});
+
+test("ja i browseren, men serveren fejler: knappen bliver, fejlen vises, og det er ikke et 'Ikke nu'", async ({ page }) => {
+  const calls = await openInbox(page, { permission: "default", answer: "granted" }, { subscribeStatus: 500 });
+  await pushButton(page).click();
+  await expect(page.getByText("Det lykkedes ikke. Prøv igen.")).toBeVisible();
+  await expect(pushButton(page)).toBeEnabled();
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY)).toBeNull();
+
+  // Samme knap virker, når serveren er tilbage.
+  calls.subscribeStatus = 200;
+  await pushButton(page).click();
+  await expect(page.getByText("Klaret. Du kan altid ændre det under Profil, Notifikationer.")).toBeVisible();
+  await expect(pushButton(page)).toHaveCount(0);
 });
