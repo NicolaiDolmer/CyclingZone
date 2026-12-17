@@ -53,9 +53,15 @@ const DEFAULT_NS = "common"; // frontend/src/i18n/index.js: defaultNS
  * saa positioner og linjenumre stadig passer. Regex-literaler genkendes ikke;
  * et `//` inde i en regex kan derfor afkorte en linje (sjaeldent, og giver i
  * vaerste fald et manglende fund, aldrig et falsk).
+ * Med { literals: true } blankes ogsaa template-tekst (`${...}` bevares), saa
+ * `t("x")` i en template-tekst ikke laeses som et kald (#9486 Codex-review).
+ * Almindelige "..."-strenge blankes IKKE: i JSX kan en attribut-streng gaa
+ * over flere linjer og en apostrof i tekst ligne en streng, og saa ville rigtige
+ * kald blive skjult. En falsk alarm fra en streng er synlig; et skjult kald er ikke.
  */
-export function stripComments(src) {
+export function stripComments(src, { literals = false } = {}) {
   const out = src.split("");
+  const blank = (j) => { if (literals && src[j] !== "\n") out[j] = " "; };
   let i = 0;
   const n = src.length;
   const templateDepth = []; // brace-dybde ved hver aaben ${ i en template
@@ -72,7 +78,7 @@ export function stripComments(src) {
   const skipTemplate = () => {
     // i staar efter ` eller efter } der lukker ${
     while (i < n) {
-      if (src[i] === "\\") { i += 2; continue; }
+      if (src[i] === "\\") { blank(i); blank(i + 1); i += 2; continue; }
       if (src[i] === "`") { i += 1; return; }
       if (src[i] === "$" && src[i + 1] === "{") {
         i += 2;
@@ -80,6 +86,7 @@ export function stripComments(src) {
         braceDepth += 1;
         return;
       }
+      blank(i);
       i += 1;
     }
   };
@@ -213,53 +220,56 @@ const T_LIKE = /^t(?:[A-Z0-9_]\w*)?$/; // t, tRider, tR5 ... ikke `trim`, `toFix
  */
 export function analyzeSource(rawSrc, resources) {
   const src = stripComments(rawSrc);
+  // Samme positioner som src, men template-tekst er blanket: et `t("x")` i en
+  // template-tekst er et eksempel, ikke et kald.
+  const code = stripComments(rawSrc, { literals: true });
   const lineOf = (idx) => src.slice(0, idx).split("\n").length;
   const bindings = new Map(); // navn -> [{ namespaces, keyPrefix, prefixUnknown }]
   const bindRe = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*useTranslation\s*\(/g;
-  for (const m of src.matchAll(bindRe)) {
+  // Hver binding husker sin position (at), saa to komponenter i samme fil med
+  // hvert sit namespace ikke blandes sammen (#9486-kontrol).
+  const bind = (name, parsed, at) => {
+    if (!bindings.has(name)) bindings.set(name, []);
+    bindings.get(name).push({ ...parsed, at });
+  };
+  for (const m of code.matchAll(bindRe)) {
     const open = m.index + m[0].length - 1;
     const args = src.slice(open + 1, findCallEnd(src, open) - 1);
     const parsed = parseUseTranslationArgs(args);
     for (const part of m[1].split(",")) {
       const pm = /^\s*t\s*(?::\s*([A-Za-z_$][\w$]*))?\s*$/.exec(part);
       if (!pm) continue;
-      const name = pm[1] ?? "t";
-      if (!bindings.has(name)) bindings.set(name, []);
-      bindings.get(name).push(parsed);
+      bind(pm[1] ?? "t", parsed, m.index);
     }
   }
-  const bind = (name, parsed) => {
-    if (!bindings.has(name)) bindings.set(name, []);
-    bindings.get(name).push(parsed);
-  };
   const argsAt = (m) => {
     const open = m.index + m[0].length - 1;
     return parseUseTranslationArgs(src.slice(open + 1, findCallEnd(src, open) - 1));
   };
   // `const [t] = useTranslation(...)` / `const [t, i18n] = ...`
-  for (const m of src.matchAll(/\b(?:const|let|var)\s*\[\s*([A-Za-z_$][\w$]*)[^\]]*\]\s*=\s*useTranslation\s*\(/g)) {
-    bind(m[1], argsAt(m));
+  for (const m of code.matchAll(/\b(?:const|let|var)\s*\[\s*([A-Za-z_$][\w$]*)[^\]]*\]\s*=\s*useTranslation\s*\(/g)) {
+    bind(m[1], argsAt(m), m.index);
   }
   // `const tX = useTranslation("ns").t` og `const tr = useTranslation("ns")` (kaldt som tr.t(...))
-  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*useTranslation\s*\(/g)) {
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*useTranslation\s*\(/g)) {
     const open = m.index + m[0].length - 1;
     const end = findCallEnd(src, open);
     const parsed = argsAt(m);
-    if (/^\s*\.\s*t\b/.test(src.slice(end))) bind(m[1], parsed);
-    else bind(`${m[1]}.t`, parsed);
+    if (/^\s*\.\s*t\b/.test(src.slice(end))) bind(m[1], parsed, m.index);
+    else bind(`${m[1]}.t`, parsed, m.index);
   }
   // Alias: `const t = translate as unknown as Translate;` arver translates binding.
-  for (const m of src.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\s*(?:as\b[^;\n]*)?[;\n]/g)) {
-    if (m[1] !== m[2] && bindings.has(m[2])) for (const b of bindings.get(m[2])) bind(m[1], b);
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\s*(?:as\b[^;\n]*)?[;\n]/g)) {
+    if (m[1] !== m[2] && bindings.has(m[2])) for (const b of [...bindings.get(m[2])]) bind(m[1], b, m.index);
   }
   // Samme navn bundet ANDRE steder i filen (en egen t-wrapper som
   // `const { t } = useIdeaText()`) betyder, at
   // et kald ikke kan knyttes sikkert til useTranslation-namespacet. Saa er
   // navnet uafklaret: hellere et kald, der taelles som utjekket, end et falsk fund.
   const markAmbiguous = (name) => {
-    if (bindings.has(name)) bindings.get(name).push({ namespaces: null, keyPrefix: null, prefixUnknown: true });
+    if (bindings.has(name)) bindings.get(name).push({ namespaces: null, keyPrefix: null, prefixUnknown: true, at: -1 });
   };
-  for (const m of src.matchAll(/\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?!useTranslation\b)([A-Za-z_$][\w$.]*)/g)) {
+  for (const m of code.matchAll(/\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?!useTranslation\b)([A-Za-z_$][\w$.]*)/g)) {
     for (const part of m[1].split(",")) {
       const pm = /^\s*t\s*(?::\s*([A-Za-z_$][\w$]*))?\s*$/.exec(part);
       if (pm) markAmbiguous(pm[1] ?? "t");
@@ -296,6 +306,11 @@ export function analyzeSource(rawSrc, resources) {
       return;
     }
     checked += 1;
+    const unknownNs = nsList.find((ns) => !resources.has(ns));
+    if (unknownNs) {
+      findings.push({ ns: unknownNs, key: bare, line, reason: "unknown-namespace" });
+      return;
+    }
     const wantsObjects = /\breturnObjects\b/.test(callText);
     let sawObject = false;
     for (const ns of nsList) {
@@ -320,16 +335,30 @@ export function analyzeSource(rawSrc, resources) {
   // Kald: et identifier efterfulgt af "(", ikke en metode (foregaaende "."),
   // undtagen i18n.t / i18next.t.
   const callRe = /(?<![\w$.])([A-Za-z_$][\w$]*\.t|[A-Za-z_$][\w$]*)\s*\(/g;
-  for (const m of src.matchAll(callRe)) {
+  // `{ ns: "races" }` i selve kaldet vinder over hookens namespace (i18next).
+  // Returnerer ns-navnet, null hvis ns er dynamisk, undefined hvis intet ns.
+  const nsOption = (open, end) => {
+    const callCode = code.slice(open + 1, end - 1);
+    const comma = callCode.indexOf(",");
+    if (comma < 0) return undefined;
+    const opts = callCode.slice(comma);
+    const hit = /[{,]\s*ns\s*(:|[,}])/.exec(opts);
+    if (!hit) return undefined;
+    if (hit[1] !== ":") return null; // `{ ns }` shorthand
+    const valStart = open + 1 + comma + hit.index + hit[0].length;
+    const lit = /^\s*(["'])([\w-]+)\1/.exec(src.slice(valStart, end));
+    return lit ? lit[2] : null;
+  };
+  for (const m of code.matchAll(callRe)) {
     const name = m[1];
-    const before = src[m.index - 1];
+    const before = code[m.index - 1];
     if (before === "." ) continue;
     const isI18nT = name === "i18n.t" || name === "i18next.t";
     const bound = bindings.get(name);
     const isMemberT = name.endsWith(".t");
     if (!isI18nT && !bound && !isMemberT && !T_LIKE.test(name)) continue;
     // `function t(`, `const t = (` osv. er definitioner, ikke kald
-    const head = src.slice(Math.max(0, m.index - 12), m.index);
+    const head = code.slice(Math.max(0, m.index - 12), m.index);
     if (/\bfunction\s*$/.test(head)) continue;
     const open = m.index + m[0].length - 1;
     const end = findCallEnd(src, open);
@@ -341,21 +370,33 @@ export function analyzeSource(rawSrc, resources) {
       continue;
     }
     if (!arg.key) continue;
+    const ov = arg.key.includes(":") ? undefined : nsOption(open, end);
+    if (ov === null && (isI18nT || bound)) {
+      unresolved.push({ key: arg.key, line: lineOf(m.index) });
+      continue;
+    }
+    const nsFor = (list) => (ov === undefined ? list : [ov]);
     if (isI18nT) {
-      check(arg.key, [DEFAULT_NS], callText, m.index, null);
+      check(arg.key, nsFor([DEFAULT_NS]), callText, m.index, null);
     } else if (bound) {
       if (bound.some((b) => b.namespaces === null || b.prefixUnknown)) {
         if (arg.key.includes(":")) check(arg.key, null, callText, m.index, null);
         else unresolved.push({ key: arg.key, line: lineOf(m.index) });
         continue;
       }
-      const nsList = [...new Set(bound.flatMap((b) => b.namespaces))];
-      const prefixes = [...new Set(bound.map((b) => b.keyPrefix))];
-      if (prefixes.length > 1 && !arg.key.includes(":")) {
-        unresolved.push({ key: arg.key, line: lineOf(m.index) });
-        continue;
+      // Flere forskellige bindinger af samme navn (to komponenter i een fil):
+      // brug den naermeste binding foer kaldet. Kald foer enhver binding (en
+      // hjaelper, der faar t som prop) bruger filens foerste binding, som
+      // en t-parameter ogsaa goer, naar der kun er een binding.
+      let use = bound;
+      if (new Set(bound.map((b) => JSON.stringify([b.namespaces, b.keyPrefix]))).size > 1) {
+        const prior = bound.filter((b) => b.at < m.index);
+        const pool = prior.length ? prior : bound;
+        use = [pool.reduce((a, b) => (prior.length ? b.at > a.at : b.at < a.at) ? b : a)];
       }
-      check(arg.key, nsList, callText, m.index, prefixes[0]);
+      // react-i18next (nsMode "default") slaar kun op i det FOERSTE namespace
+      // fra useTranslation([...]); resten loades bare. Ingen fallbackNS i appen.
+      check(arg.key, nsFor([use[0].namespaces[0]]), callText, m.index, use[0].keyPrefix);
     } else if (/^[A-Za-z][\w-]*:[\w.$-]+$/.test(arg.key)) {
       // t-agtigt navn uden binding i filen (fx t som prop): kun eksplicit "ns:noegle".
       check(arg.key, null, callText, m.index, null);

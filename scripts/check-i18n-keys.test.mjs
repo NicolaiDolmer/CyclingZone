@@ -65,7 +65,8 @@ test("en rigtig noegle giver intet fund; en forkert giver et fund", () => {
 
 test("eksplicit namespace, alias og flere namespaces", () => {
   assert.deepEqual(keysOf('const { t: tRider } = useTranslation("rider");\ntRider("profile.title"); tRider("races:stage.name");'), []);
-  assert.deepEqual(keysOf('const { t } = useTranslation(["rider", "races"]);\nt("stage.name"); t("profile.title");'), []);
+  // react-i18next slaar kun op i det FOERSTE namespace; de oevrige skal have praefiks.
+  assert.deepEqual(keysOf('const { t } = useTranslation(["rider", "races"]);\nt("races:stage.name"); t("profile.title");'), []);
   assert.deepEqual(keysOf('const { t } = useTranslation("rider");\nt("nope:x");'), ["nope:x:unknown-namespace"]);
 });
 
@@ -144,6 +145,35 @@ test("#9486-kontrol: noegle uden kendt namespace taelles som uafklaret, forsvind
   const r = analyzeSource('function Row({ t }) { return t("v2.subtitle") + t("loading"); }\nprops.t("a.b");', resources);
   assert.equal(r.findings.length, 0);
   assert.deepEqual(r.unresolved.map((u) => u.key), ["v2.subtitle", "loading", "a.b"]);
+});
+
+test("Codex-review: t(...) i template-tekst er ikke et kald, men ${t(...)} er", () => {
+  assert.deepEqual(keysOf('const { t } = useTranslation();\nconst s = `Eksempel: t("not.a.key")`;'), []);
+  assert.deepEqual(keysOf('const { t } = useTranslation();\nconst s = `${t("nope")} ok`;'), ["common:nope:missing"]);
+  // binding-lignende template-tekst aendrer ikke bindingerne
+  assert.deepEqual(keysOf('const { t } = useTranslation("rider");\nconst doc = `const { t } = useTranslation("races")`;\nt("profile.title");'), []);
+  // en JSX-attribut over flere linjer maa ikke skjule et rigtigt kald
+  assert.deepEqual(keysOf('const { t } = useTranslation();\n<span className="a\n  b" title={t("nope")} />'), ["common:nope:missing"]);
+});
+
+test("Codex-review: { ns } i selve kaldet vinder over hookens namespace", () => {
+  assert.deepEqual(keysOf('const { t } = useTranslation("rider");\nt("actions.loading", { ns: "common" });'), []);
+  assert.deepEqual(keysOf('const { t } = useTranslation("common");\nt("actions.loading", { ns: "rider" });'), ["rider:actions.loading:missing"]);
+  assert.deepEqual(keysOf('i18n.t("stage.name", { ns: "races" }); i18n.t("stage.name");'), ["common:stage.name:missing"]);
+  assert.deepEqual(keysOf('const { t } = useTranslation();\nt("x.y", { ns: "nope" });'), ["nope:x.y:unknown-namespace"]);
+  const dyn = analyzeSource('const { t } = useTranslation();\nt("stage.name", { ns: nsVar }); t("stage.name", { ns });', resources);
+  assert.equal(dyn.findings.length, 0);
+  assert.equal(dyn.unresolved.length, 2);
+});
+
+test("kontrol: to komponenter i een fil med hvert sit namespace blandes ikke", () => {
+  const src = 'function A() { const { t } = useTranslation("rider"); return t("profile.title"); }\n'
+    + 'function B() { const { t } = useTranslation("races"); return t("stage.name") + t("profile.title"); }';
+  assert.deepEqual(keysOf(src), ["races:profile.title:missing"]);
+  // en hjaelper foer begge bindinger faar filens foerste binding
+  const helper = 'function Row({ t }) { return t("stage.name"); }\n'
+    + 'function A() { const { t } = useTranslation("rider"); }\nfunction B() { const { t } = useTranslation("races"); }';
+  assert.deepEqual(keysOf(helper), ["rider:stage.name:missing"]);
 });
 
 test("baseline-skralde: nye fund fejler, rettede fund er stale", () => {
