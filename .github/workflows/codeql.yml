@@ -68,17 +68,14 @@ jobs:
           node scripts/codeql-pr-gate.mjs languages --files "$files" --expected "$CHANGED_FILES" >> "$GITHUB_OUTPUT"
 
   analyze:
+    # Push til main og den ugentlige koersel: analysér og upload til Code scanning.
+    # Kun her har jobbet security-events: write.
     name: Analyze (${{ matrix.language }})
     needs: changes
-    if: ${{ (true || !github.event.pull_request.draft) && needs.changes.outputs.languages != '[]' }}
+    if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.languages != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      # Fuld analyse ogsaa paa PR'er: en diff-afgraenset analyse ser ikke gamle fund,
-      # saa et gammelt fund der flyttes, kunne taelle som nyt.
-      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
     permissions:
-      # write bruges kun til upload paa push/schedule; PR'er uploader aldrig.
       security-events: write
       actions: read
       contents: read
@@ -88,7 +85,6 @@ jobs:
         # python tilføjet 10/9: scripts/test-cleanup/*.py + scripts/onedrive-*-cleanup.py
         # blev introduceret uden CodeQL-dækning (GitHub's repo-language-detector
         # rapporterede python som ukonfigureret sprog).
-        # PR'er: kun de sprog hvis filer er aendret (javascript-typescript altid).
         language: ${{ fromJSON(needs.changes.outputs.languages) }}
     steps:
       - name: Checkout repository
@@ -109,11 +105,51 @@ jobs:
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:${{ matrix.language }}
-          upload: ${{ github.event_name == 'pull_request' && 'never' || 'always' }}
+
+  analyze-pr:
+    # Pull requests: analysér uden upload. Kun laeseadgang, saa det virker ens for
+    # Dependabot, forks og egne grene.
+    name: Analyze PR (${{ matrix.language }})
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && (true || !github.event.pull_request.draft) && needs.changes.outputs.languages != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Fuld analyse ogsaa paa PR'er: en diff-afgraenset analyse ser ikke gamle fund,
+      # saa et gammelt fund der flyttes, kunne taelle som nyt.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
+    permissions:
+      actions: read
+      contents: read
+      security-events: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Kun de sprog hvis filer er aendret (javascript-typescript altid).
+        language: ${{ fromJSON(needs.changes.outputs.languages) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
           output: ${{ runner.temp }}/codeql-sarif
 
       - name: Extract high/critical findings
-        if: ${{ github.event_name == 'pull_request' }}
         shell: bash
         env:
           LANGUAGE: ${{ matrix.language }}
@@ -123,7 +159,6 @@ jobs:
             --out "$RUNNER_TEMP/codeql-findings/head-$LANGUAGE.json"
 
       - name: Upload findings
-        if: ${{ github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: codeql-findings-head-${{ matrix.language }}
@@ -136,7 +171,7 @@ jobs:
     # main (samme regel, fil og linje): analysér base-commit'en, saa gamle fund
     # (ogsaa flyttede) ikke taeller som nye.
     name: Baseline (${{ matrix.language }})
-    needs: [changes, analyze]
+    needs: [changes, analyze-pr]
     if: ${{ github.event_name == 'pull_request' && (true || !github.event.pull_request.draft) && needs.changes.outputs.languages != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -156,6 +191,19 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # Merge-commit'en og dens foraeldre: base = foerste foraelder.
+          fetch-depth: 2
+
+      - name: Find base commit
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Head er PR'ens merge-commit (samme som analyze-pr). Dens foerste
+          # foraelder er den main, GitHub flettede mod; pull_request.base.sha kan
+          # vaere aeldre. Ingen merge-commit: fejl, saa samlejobbet lukker.
+          git rev-parse --verify --quiet HEAD^2 > /dev/null || { echo "::error::HEAD er ikke en merge-commit"; exit 1; }
+          echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
 
       - name: Download head findings
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -171,9 +219,11 @@ jobs:
           set -uo pipefail
           alerts="$RUNNER_TEMP/main-alerts.tsv"
           : > "$alerts"
+          # Kun alarmer der stadig findes i koden (fixed_at == null). En lukket
+          # alarm daekker ikke et nyt fund paa samme regel, fil og gamle linje.
           for state in open dismissed; do
             if ! gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?ref=refs/heads/main&tool_name=CodeQL&state=$state&per_page=100" \
-              --jq '.[] | [.rule.id, .most_recent_instance.location.path, .most_recent_instance.location.start_line] | @tsv' >> "$alerts.part"; then
+              --jq '.[] | select(.fixed_at == null) | [.rule.id, .most_recent_instance.location.path, .most_recent_instance.location.start_line, (.fixed_at // "")] | @tsv' >> "$alerts.part"; then
               echo "::warning::Kunne ikke laese mains alarmer; base-commit'en analyseres."
               rm -f "$alerts.part"
               exit 0
@@ -195,7 +245,7 @@ jobs:
         if: ${{ steps.head.outputs.analyze_base == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ steps.base.outputs.sha }}
           path: base-src
           persist-credentials: false
 
@@ -240,7 +290,7 @@ jobs:
     # sprunget over (docs-PR), fejlede eller blev annulleret. Kladder springes
     # over; ready_for_review koerer hele workflowet paa samme HEAD.
     name: CodeQL PR gate
-    needs: [changes, analyze, baseline]
+    needs: [changes, analyze-pr, baseline]
     if: ${{ always() && github.event_name == 'pull_request' && (true || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -254,7 +304,7 @@ jobs:
           persist-credentials: false
 
       - name: Download findings
-        if: ${{ needs.analyze.result == 'success' }}
+        if: ${{ needs.analyze-pr.result == 'success' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: codeql-findings-*
@@ -266,7 +316,7 @@ jobs:
         env:
           LANGUAGES: ${{ needs.changes.outputs.languages }}
           CHANGES_RESULT: ${{ needs.changes.result }}
-          ANALYZE_RESULT: ${{ needs.analyze.result }}
+          ANALYZE_RESULT: ${{ needs.analyze-pr.result }}
           BASELINE_RESULT: ${{ needs.baseline.result }}
         run: |
           set -euo pipefail
