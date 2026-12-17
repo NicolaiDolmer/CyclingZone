@@ -383,6 +383,7 @@ import { computeFinanceForecast, computeMultiSeasonForecast } from "../lib/finan
 import { isUpkeepPerRaceDayEnabled } from "../lib/upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "../lib/economyNoUpkeepFlag.ts";
 import { buildSeasonFinanceReport, summarizePrizes } from "../lib/seasonFinanceReport.js";
+import { loadSeasonPrizeBreakdowns } from "../lib/seasonPrizeBreakdown.ts";
 import { buildSeasonSwitchPreview } from "../lib/seasonSwitchPreview.js";
 import { groupCronRuns } from "../lib/cronRunCorrelation.js";
 import { getSeasonPrizePreview, paySeasonPrizesToDate } from "../lib/prizePayoutEngine.js";
@@ -12097,6 +12098,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       staffRes,
       facilitiesEnabledStage,
       academyRiderCount,
+      transitionAt,
     ] = await Promise.all([
       supabase.from("teams").select("id, division, balance, sponsor_income").eq("id", teamId).single(),
       // #3989: current_production_value + salary — samme to felter S3-lønnen
@@ -12121,6 +12123,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       supabase.from("team_staff").select("salary").eq("team_id", teamId).eq("status", "active"),
       readFlagStage(supabase, "facilities_enabled"),
       getTeamAcademyCount(supabase, teamId),
+      fetchSeasonTransitionBoundary(supabase),
     ]);
 
     if (teamRes.error) throw teamRes.error;
@@ -12224,6 +12227,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       riders,
       startingBalance: team.balance,
       s3,
+      transitionAt,
     });
 
     // #7928 (W1): sæson-kolonnens sponsorbeløb delt i kontrakt + bestyrelsens
@@ -12342,6 +12346,17 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       throw new Error(`finance-report query failed: ${dbError.message}`);
     }
 
+    // #4025: ét opslag for alle sæsonens løb. En fejl her må ikke vælte rapporten:
+    // rækkerne får prize_breakdown: null, og fejlen går til Sentry.
+    const prizeBreakdowns = await loadSeasonPrizeBreakdowns({
+      supabase,
+      teamId,
+      raceIds: (prizeSeasonRes.data || []).map((row) => row.race_id).filter(Boolean),
+    }).catch((e) => {
+      captureException(e, { tags: { feature: "finance-report", degraded: "prize-breakdown" }, teamId, seasonId });
+      return new Map();
+    });
+
     const report = buildSeasonFinanceReport({
       transactions: txRes.data || [],
       loans: loansRes.data || [],
@@ -12352,7 +12367,7 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       season: seasonRes.data,
       ...report,
       // #2305: præmie-resumé til Finance → Oversigt-kortet.
-      prizes: summarizePrizes(prizeSeasonRes.data, prizeAllTimeRes.data),
+      prizes: summarizePrizes(prizeSeasonRes.data, prizeAllTimeRes.data, prizeBreakdowns),
       // Sponsor-modifier-kurve: tilgængelig fra sæson 2 når board_plan_snapshots
       // er populeret. Vi returnerer eksplicit null så frontend kan vise
       // "Tilgængelig fra sæson 2" frem for at tro vi glemte den.

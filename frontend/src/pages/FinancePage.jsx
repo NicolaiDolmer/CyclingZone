@@ -14,7 +14,12 @@ import OnboardingTour from "../components/OnboardingTour";
 import { LoanConfirmModal } from "../components/LoanConfirmModal";
 import { startTour } from "../lib/onboardingTour";
 import { logEvent } from "../lib/logEvent";
-import { financeDevice, historySeasonKind, maxLoanNow, resolveFinanceEntry } from "../lib/financeTelemetry.ts";
+import { maxLoanNow } from "../lib/financeTelemetry.ts";
+import {
+  trackFinanceColumnToggled, trackFinanceForecastViewed, trackFinanceHistoryCategory, trackFinanceHistorySeason,
+  trackFinanceHorizonChanged, trackFinanceLoanConfirmed, trackFinanceLoanStarted, trackFinanceTabOpened,
+  trackFinanceTourFinished, trackFinanceTourStarted, trackFinanceViewed,
+} from "../lib/financeEvents.ts";
 import { FINANCE_CATEGORIES, buildCategoryOrFilter } from "../lib/financeCategories";
 import { computeLoanRiskSummary } from "../lib/loanRisk";
 import { computeReservedBalance } from "../lib/availableBalance";
@@ -118,12 +123,12 @@ export default function FinancePage() {
   useEffect(() => {
     if (viewLoggedRef.current) return;
     viewLoggedRef.current = true;
-    logEvent("finance_viewed", { device: financeDevice(), tab: activeTab, ...resolveFinanceEntry(entryState, navigationType) });
+    trackFinanceViewed(activeTab, entryState, navigationType);
   }, [activeTab, entryState, navigationType]);
 
   // Kun spillerens egne faneklik; sidens egne skift (rundvisningen) bruger setTab.
   function openTab(tab) {
-    if (tab !== activeTab) logEvent("finance_tab_opened", { tab, device: financeDevice() });
+    if (tab !== activeTab) trackFinanceTabOpened(tab);
     setTab(tab);
   }
 
@@ -176,7 +181,7 @@ export default function FinancePage() {
   useEffect(() => {
     if (forecastViewLoggedRef.current || forecastLoading || !forecast || activeTab !== "overview") return;
     forecastViewLoggedRef.current = true;
-    logEvent("finance_forecast_viewed", { device: financeDevice() });
+    trackFinanceForecastViewed();
   }, [forecastLoading, forecast, activeTab]);
 
   async function refetchForecast(nextSeasonsAhead) {
@@ -238,7 +243,7 @@ export default function FinancePage() {
   function handleStartTour() {
     if (activeTab !== "overview") setTab("overview");
     startTour("finance");
-    logEvent("finance_tour_started", { device: financeDevice() });
+    trackFinanceTourStarted();
   }
 
   // #4025: ét lån tælles som begyndt, første gang der står et beløb.
@@ -246,7 +251,7 @@ export default function FinancePage() {
   function changeLoanAmount(value) {
     if (value != null && !loanStartedRef.current) {
       loanStartedRef.current = true;
-      logEvent("finance_loan_started", { type: loanType });
+      trackFinanceLoanStarted(loanType);
     }
     setLoanAmount(value);
   }
@@ -461,7 +466,7 @@ export default function FinancePage() {
       }
       const result = res.data || {};
       if (res.ok) {
-        logEvent("finance_loan_confirmed", { type: loanType });
+        trackFinanceLoanConfirmed(loanType);
         loanStartedRef.current = false;
         showMsg(t("msg.loanCreated", { amount: formatNumber(amount) }));
         setLoanAmount(null);
@@ -590,7 +595,7 @@ export default function FinancePage() {
   return (
     <div className="max-w-4xl mx-auto">
       <OnboardingTour pageKey="finance" steps={tourSteps}
-        onFinish={(outcome, step) => logEvent("finance_tour_finished", { outcome, step, device: financeDevice() })} />
+        onFinish={trackFinanceTourFinished} />
 
       <PageHeader
         title={t("page.title")}
@@ -709,12 +714,12 @@ export default function FinancePage() {
               loading={forecastLoading}
               seasonsAhead={seasonsAhead}
               onSeasonsAheadChange={(value) => {
-                logEvent("finance_horizon_changed", { seasons: value, device: financeDevice() });
+                trackFinanceHorizonChanged(value);
                 setSeasonsAhead(value);
                 refetchForecast(value);
               }}
               seasonSwitch={seasonSwitch}
-              onColumnToggle={(column) => logEvent("finance_column_toggled", { column: column === "s2" ? "this_season" : "next_season" })}
+              onColumnToggle={(column) => trackFinanceColumnToggled(column === "s2" ? "this_season" : "next_season")}
             />
           </I18nReadyGate>
 
@@ -1016,7 +1021,7 @@ export default function FinancePage() {
                   historik uden sæson-filter. */}
               <Select id="finance-history-season" size="sm" value={historySeasonId}
                 onChange={e => {
-                  logEvent("finance_history_filtered", { filter: "season", value: historySeasonKind(e.target.value, seasons) });
+                  trackFinanceHistorySeason(e.target.value, seasons);
                   setHistorySeasonId(e.target.value);
                 }} className="w-auto">
                 <option value={ALL_SEASONS}>{t("history.allSeasons")}</option>
@@ -1049,7 +1054,7 @@ export default function FinancePage() {
                   key={cat}
                   type="button"
                   onClick={() => {
-                    if (cat !== txCategory) logEvent("finance_history_filtered", { filter: "category", value: cat });
+                    if (cat !== txCategory) trackFinanceHistoryCategory(cat);
                     setTxCategory(cat);
                   }}
                   aria-pressed={txCategory === cat}

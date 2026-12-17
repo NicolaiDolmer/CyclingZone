@@ -8,6 +8,7 @@ import {
   buildSeasonSwitchPreview,
   summarizeRiderSalaryRows,
 } from "./seasonSwitchPreview.js";
+import { computeSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
 
 const tx = (reason_code, amount) => ({ reason_code, amount });
 
@@ -298,4 +299,12 @@ test("#4025 s2.net_to_date is the sum of the booked operating lines, loans and t
   ]);
   assert.equal(s2.division_adjustment, -8000);
   assert.equal(s2.net_to_date, 100000 - 8000 + 5000 + 30000 - 25000 - 4000);
+});
+
+test("#4025 settlement.transition_at er ISO-tidspunktet, null når det ikke er kendt", () => {
+  const base = { transactions: [], riders: [], startingBalance: 0, s3: {} };
+  const transitionAt = computeSeasonTransitionBoundary({ upcomingSeasonStartDate: "2026-08-24" });
+  assert.equal(buildSeasonSwitchPreview({ ...base, transitionAt }).settlement.transition_at, "2026-08-23T16:00:00.000Z");
+  assert.equal(buildSeasonSwitchPreview({ ...base, transitionAt: null }).settlement.transition_at, null);
+  assert.equal(buildSeasonSwitchPreview(base).settlement.transition_at, null);
 });

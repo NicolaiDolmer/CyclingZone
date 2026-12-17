@@ -130,6 +130,22 @@ export function sumBookedSalary(transactions) {
 }
 
 /**
+ * #4025 · "Denne sæson til i dag": de bogførte driftslinjer, lønnen og deres sum.
+ * Ét sted, så season-switch-preview (net_to_date) og finance-report
+ * (s2.total_to_date) altid giver samme tal. Handler, lån og andre engangsposter er
+ * ikke med (samme afgrænsning som prognosen).
+ */
+export function summarizeSeasonToDate(transactions) {
+  const sources = aggregateS2RealizedSources(transactions);
+  const salaryBooked = sumBookedSalary(transactions);
+  return {
+    sources,
+    salaryBooked,
+    total: S2_SOURCE_KEYS.reduce((sum, key) => sum + sources[key], salaryBooked ?? 0),
+  };
+}
+
+/**
  * Pr.-rytter løn-tabellen til sektion C ("nuværende kontraktløn vs. S3-
  * projektion"). Genbruger computeFrozenSalary 1:1 — samme kald som
  * salaryRecompute3645.mjs's `salaryFn` og financeForecast.js's S3-gren.
@@ -262,9 +278,8 @@ export function buildSettlementSteps({ startingBalance, s3Mapped }) {
   return steps;
 }
 
-export function buildSeasonSwitchPreview({ transactions, riders, startingBalance, s3 }) {
-  const s2Sources = aggregateS2RealizedSources(transactions);
-  const salaryBooked = sumBookedSalary(transactions);
+export function buildSeasonSwitchPreview({ transactions, riders, startingBalance, s3, transitionAt = null }) {
+  const { sources: s2Sources, salaryBooked, total: netToDate } = summarizeSeasonToDate(transactions);
   const riderRows = buildRiderSalaryRows(riders);
   const riderSummary = summarizeRiderSalaryRows(riderRows);
 
@@ -300,7 +315,7 @@ export function buildSeasonSwitchPreview({ transactions, riders, startingBalance
       salary_is_booked: salaryBooked !== null,
       // Summen til i dag af de bogførte driftslinjer her i `s2`. Handler, lån og
       // andre engangsposter er ikke med (samme afgrænsning som prognosen).
-      net_to_date: S2_SOURCE_KEYS.reduce((sum, key) => sum + s2Sources[key], salaryBooked ?? 0),
+      net_to_date: netToDate,
       // Nuværende trups kontraktløn for en hel sæson. IKKE det bogførte: køb, salg
       // og forlængelser flytter den. Kun her for ældre klienter.
       salary: -riderSummary.total_contract_salary,
@@ -308,6 +323,8 @@ export function buildSeasonSwitchPreview({ transactions, riders, startingBalance
     },
     s3: s3Mapped,
     settlement: {
+      // Hvornår skiftet er planlagt (ISO). null = tidspunktet er ikke kendt.
+      transition_at: transitionAt ? transitionAt.toISOString() : null,
       starting_balance: Number(startingBalance) || 0,
       ending_balance: settlement[settlement.length - 1]?.balance_after ?? (Number(startingBalance) || 0),
       steps: settlement,

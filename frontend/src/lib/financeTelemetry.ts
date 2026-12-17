@@ -1,5 +1,5 @@
 // #4025 · målingen på Økonomi-siden: de rene dele. Selve logEvent-kaldene står i
-// FinancePage.jsx med deres navne skrevet ud (check-event-catalog.mjs læser dem dér).
+// financeEvents.ts med deres navne skrevet ud (check-event-catalog.mjs læser dem dér).
 // Kun faste nøgler: aldrig beløb, navne eller id'er.
 
 /** Hvor spilleren kom fra. `other` = klik i appen uden et kendt startsted. */
