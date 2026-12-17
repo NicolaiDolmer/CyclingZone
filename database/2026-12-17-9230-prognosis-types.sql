@@ -26,6 +26,8 @@
 
 BEGIN;
 
+SET LOCAL lock_timeout = '3s';
+
 ALTER TABLE public.rider_prognosis_trend
   ADD COLUMN IF NOT EXISTS types jsonb CHECK (types IS NULL OR jsonb_typeof(types) = 'object'),
   ADD COLUMN IF NOT EXISTS career_dates smallint CHECK (career_dates IS NULL OR career_dates >= 0);
