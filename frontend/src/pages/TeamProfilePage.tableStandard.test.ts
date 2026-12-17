@@ -46,7 +46,7 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /const standard = tableEngine\.on && !isMobile;/);
   assert.match(code, /key: "name",[\s\S]{0,120}?sticky: true/, "navnet står fast i venstre kant");
   assert.match(code, /mobileDefaults=\{\["value", "climbing", "sprint"\]\}/, "telefonens tre datakolonner (D-047) er uændrede");
-  assert.match(code, /render: \(r\) => \(standard\s+\? <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" \/>\s+: <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} stacked \/>\)/, "rollen er almindelig tekst på standarden (#9447 Fælles 4), som før uden for den");
+  assert.match(code, /render: \(r\) => \(standard\s+\? <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" oneLine \/>\s+: <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} stacked \/>\)/, "rollen er almindelig tekst på standarden (#9447 Fælles 4), som før uden for den");
   assert.match(code, /toolbar=\{!standard && hasTransfers && \(/, "uden for standarden står trupvalget som før over tabellen");
   assert.match(code, /choices: hasTransfers \? \[\{\s+key: "squad_view",/, "på standarden står trupvalget i titellinjen");
 });

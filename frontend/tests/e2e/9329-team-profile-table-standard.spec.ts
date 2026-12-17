@@ -183,11 +183,10 @@ test.describe("computer", () => {
         nameLeft: box(name).left,
         headTop: box(document.querySelector("thead th")!).top,
         railBottom: box(railEl).bottom,
-        // Rækker med én rolle. Den fælles tekstform for rollen (RiderTypeBadge
-        // appearance="text") stabler en anden rolle på sin egen linje; det er
-        // meldt som fælles hul på #9329 og måles ikke her.
-        rowHeights: rows.slice(0, 10).filter((row) => !row.querySelector("span[title] > span.block")).map((row) => box(row).height),
-        twoRoleCount: rows.slice(0, 10).filter((row) => row.querySelector("span[title] > span.block")).length,
+        // Alle rækker måles. #9329 (ejer valg A): to roller står på én linje
+        // ("Bjergrytter / Rouleur", oneLine), så de gør ikke rækken højere.
+        rowHeights: rows.slice(0, 10).map((row) => box(row).height),
+        twoRoleCount: rows.slice(0, 10).filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).length,
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
