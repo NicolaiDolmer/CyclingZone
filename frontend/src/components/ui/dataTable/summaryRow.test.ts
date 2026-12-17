@@ -2,7 +2,7 @@
 // fast nederst. Selve fastlåsningen måles i browseren: tests/storybook/catalog.spec.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RAIL_HEIGHT_VAR, summaryBottomCss, summaryCells, summaryShown } from "./summaryRowModel.ts";
@@ -34,9 +34,17 @@ test("slukket som standard: uden etiket eller uden rækker er der ingen sumlinje
   assert.match(classic, /summaryLabel = \/\*\* @type \{any\} \*\/ \(null\),/);
 });
 
-test("ingen anden side end Mit hold tænder sumlinjen uden at det ses her", () => {
+// Sider, ejeren har sagt ja til. Mit hold føjes til i sin egen PR (#9492).
+const SUMMARY_PAGES: string[] = [];
+
+test("kun sider på listen tænder sumlinjen", () => {
   // Nye sider føjes til listen i samme PR som ejerens ja til dem (#9447: «Gælder Mit hold først»).
-  assert.doesNotMatch(read("../../../pages/RidersPage.jsx"), /summaryLabel/);
+  const src = join(here, "../../..");
+  const users = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /\.(jsx?|tsx?)$/.test(file) && !/\.test\./.test(file) && !file.startsWith("components/ui/"))
+    .filter((file) => /\bsummaryLabel(=["{]|\s*:)/.test(readFileSync(join(src, file), "utf8")));
+  assert.deepEqual(users.sort(), SUMMARY_PAGES);
 });
 
 test("etiketten står over kolonnerne til og med navnet; resten får én celle pr. kolonne", () => {
@@ -81,6 +89,12 @@ test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på t
   assert.match(desktop, /tabular-nums/);
   assert.match(desktop, /before:bg-cz-table-sum\b/);
   assert.doesNotMatch(desktop, /shadow|rounded/);
+  // Etiketten står altid på én linje og skjuler aldrig antallet.
+  for (const mobile of [true, false]) {
+    const text = summaryCellClass({ label: true, placement: "page", mobile });
+    assert.match(text, /whitespace-nowrap/);
+    assert.doesNotMatch(text, /max-w-0|truncate|overflow-hidden/);
+  }
   const phone = summaryCellClass({ label: true, placement: "page", mobile: true, first: true });
   assert.match(phone, /before:rounded-tl-cz/);
   assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true, first: true }), /rounded|\bsticky\b/);

@@ -755,7 +755,7 @@ function MobileFullTable({
             </TableRowContext.Provider>
             {/* #9447: i Fuld tabel står sumlinjen som sidste række i begge lag (ikke fast,
                 som overskriften heller ikke er det her); højderne synkroniseres med resten. */}
-            {summaryLabel && <SummaryRow columns={[entityCol]} rows={rows} label={summaryLabel} placement="static" />}
+            {summaryLabel && <SummaryRow columns={[entityCol]} rows={rows} label={summaryLabel} labelId={`${uid}-summary`} placement="static" />}
           </table>
         </div>
         <div className="min-w-0 flex-1 overflow-x-auto" ref={scrollerRef} onScroll={onScroll}>
@@ -803,7 +803,7 @@ function MobileFullTable({
                 })}
               </tbody>
             </TableRowContext.Provider>
-            {summaryLabel && <SummaryRow columns={dataCols} rows={rows} placement="static" labelled={false} />}
+            {summaryLabel && <SummaryRow columns={dataCols} rows={rows} placement="static" labelled={false} labelledBy={`${uid}-summary`} />}
           </table>
         </div>
         {/* "Der er mere til hoejre"-mærket. Opak kort-baggrund + hairline mod

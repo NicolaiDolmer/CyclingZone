@@ -26,6 +26,10 @@ interface SummaryRowProps {
   rowIndex?: number;
   /** false = kun tallenes celler (telefonens «Fuld tabel», hvor navnet er sin egen tabel). */
   labelled?: boolean;
+  /** Etikettens id, så talrækken i «Fuld tabel» kan pege på den. */
+  labelId?: string;
+  /** Navnet til en række uden egen etiket (id'et på etiketten i navneblokken). */
+  labelledBy?: string;
 }
 
 /** Bredden af kolonnerne foran navnet (nationen), så etiketten kan låses sammen med navnet. */
@@ -58,6 +62,8 @@ export function SummaryRow({
   tightCells = false,
   rowIndex,
   labelled = true,
+  labelId,
+  labelledBy,
 }: SummaryRowProps) {
   const { labelSpan, leadCount, pinned, cells } = summaryCells(columns, { spanEmpty: mobile, labelled });
   const { ref, width } = useLeadWidth(pinned && !mobile, leadCount);
@@ -67,10 +73,11 @@ export function SummaryRow({
   const pin = pinned && !mobile;
   return (
     <tfoot data-table-summary={placement}>
-      <tr aria-rowindex={rowIndex}>
+      <tr aria-rowindex={rowIndex} aria-labelledby={labelledBy}>
         {labelSpan > 0 && (
           <th
             ref={ref}
+            id={labelId}
             scope="row"
             colSpan={labelSpan}
             className={summaryCellClass({ label: true, sticky: pin, placement, mobile, first: true, last: cells.length === 0 })}

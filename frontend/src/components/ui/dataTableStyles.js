@@ -206,7 +206,7 @@ export function summaryCellClass({ label = false, numeric = false, sticky = fals
   const fixed = placement !== "static";
   const floating = mobile && fixed;
   return [
-    label ? `text-left text-xs font-semibold leading-5 text-cz-2 font-data ${mobile ? "max-w-0 px-2" : "px-4"} ${sticky ? "whitespace-nowrap" : ""}` : `text-sm font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
+    label ? `text-left text-xs font-semibold leading-5 text-cz-2 font-data whitespace-nowrap ${mobile ? "px-2" : "px-4"}` : `text-sm font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
     "py-2.5",
     numeric ? "whitespace-nowrap font-data tabular-nums" : "",
     fixed ? "sticky" : "relative",

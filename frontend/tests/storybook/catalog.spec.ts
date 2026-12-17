@@ -242,6 +242,14 @@ for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
       await expect(page.locator("tfoot[data-table-summary=static]")).toHaveCount(2);
       const heights = await page.locator("tfoot tr").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
       expect(heights[0]).toBe(heights[1]);
+      // Talrækken har selv intet navn at læse op; den låner etikettens.
+      await expect(page.locator("tfoot tr").nth(1)).toHaveAccessibleName("Total · 24 riders");
+      const labelLines = await page.getByRole("rowheader", { name: "Total · 24 riders" }).evaluate((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell.querySelector("span")!.firstChild!);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(labelLines).toBe(1);
       await page.getByRole("button", { name: /full table/i }).click();
     } else {
       await expect(foot).toContainText("181,560 CZ$");
