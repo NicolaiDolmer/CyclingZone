@@ -1367,6 +1367,9 @@ jobs:
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
 
+      - name: Test CodeQL PR gate (#9079)
+        run: node --test scripts/codeql-pr-gate.test.mjs
+
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
       - name: Test Dependabot dev-lockfil-klassifikation (#9188)
