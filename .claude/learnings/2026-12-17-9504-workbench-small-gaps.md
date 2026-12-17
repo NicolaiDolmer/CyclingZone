@@ -14,3 +14,7 @@
 - Et spørgsmål før et link skal dække alt ugemt på siden. Første udgave spurgte kun for den åbne trup, ikke for en kladde fra Handlinger, og kun ved to links. Nu sidder vagten i routeren (`lib/leaveGuard.ts`), så nye links er dækket af sig selv.
 - "Ved ikke endnu" må ikke svares som "nej": mens løbet blev hentet, sagde fladen "intet ugemt", selvom der lå en husket kladde.
 - En prøve med `.first()` på en overskrift, der findes to steder, består også, når den ene fjernes. Peg på den præcise overskrift.
+
+- Et spørgsmål skal stilles før den handling, der ikke kan fortrydes. Log ud navigerede først efter udlogningen, så et nej kom for sent. Den spørger nu selv med `confirmLeave`.
+- Udled ikke "har denne flade noget ugemt?" af en fælles spærre. Genindlæsnings-vagten rummer også Sæson og NPS-boksen, så fanen melder nu selv sin kladde.
+- Et flag, der venter på en hændelse, skal tåle, at den aldrig kommer. Vagtens eget skridt tilbage kendes nu på, hvor det lander.

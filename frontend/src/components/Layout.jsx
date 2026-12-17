@@ -44,6 +44,7 @@ import { useScoutingCentral } from "../lib/useScoutingCentral";
 import { pathMatchesNavItem } from "../lib/navMatching.js";
 import { buildNavBadgeCounts, resolveNavBadgeCount, formatNavBadgeCount } from "../lib/navBadges.js";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
+import { confirmLeave } from "../lib/leaveGuard.ts"; // #9504
 import { subscribeUnreadSync } from "./notifications/unreadSync.js"; // #6473
 import {
   loadPatchNotesMeta, isPatchNotesUnread, readLastSeenPatchNotes, writeLastSeenPatchNotes,
@@ -1129,6 +1130,7 @@ export default function Layout({ viewerId } = {}) {
   // besked der ville nå frem (siden skifter med det samme). Fejlen skal dog
   // stadig kunne ses — før forsvandt den sporløst.
   async function signOut() {
+    if (!confirmLeave()) return; // #9504: spørg, mens et nej stadig kan beholde sessionen
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968

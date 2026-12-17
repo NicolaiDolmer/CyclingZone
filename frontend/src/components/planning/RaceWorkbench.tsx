@@ -20,7 +20,6 @@ import {
   validateSelectionClient,
   riderBestRole,
   useReloadBlock,
-  isReloadAllowed,
   RELOAD_BLOCK_REASONS,
   partialSquadOutlook,
   rememberSelectionDraft,
@@ -223,13 +222,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const [tacticsCanSave, setTacticsCanSave] = useState(false);
   const tacticsDraftRef = useRef(false);
   tacticsDraftRef.current = tacticsCanSave;
+  // Fanens egen kladde, ogsaa naar dens gem ikke kan trykkes (#9504). Kun den taeller: andre
+  // genindlaesnings-spaerrer (Saeson, dags-tavlen, en dialog) er ikke denne flades aendringer.
+  const tacticsDirtyRef = useRef(false);
+  const setTacticsDirty = useCallback((value: boolean) => { tacticsDirtyRef.current = value; }, []);
   // Taktik-visningen monteres foerste gang den aabnes og bliver monteret ved visningsskift (kladden overlever).
   const [tacticsMounted, setTacticsMounted] = useState(view === "tactics");
   useEffect(() => {
     if (view === "tactics") setTacticsMounted(true);
   }, [view]);
-  const tacticsMountedRef = useRef(tacticsMounted);
-  tacticsMountedRef.current = tacticsMounted;
   // Taeller op ved hvert gemt trup, saa taktik-fanen henter den nye trup.
   const [squadVersion, setSquadVersion] = useState(0);
   const generation = useRef(0);
@@ -383,7 +384,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const current = latest.current;
     if (!current || current.readOnly || current.clientErrors.length > 0) return false;
     // Kun en taktik-kladde er ugemt: den gemmes med fanens egen knap, aldrig af et trup-gem ("Gem og aabn").
-    if (!selectionDirty(current.sel, current.saved) && tacticsMountedRef.current && !gate.current() && !isReloadAllowed()) {
+    if (!selectionDirty(current.sel, current.saved) && (tacticsDraftRef.current || tacticsDirtyRef.current) && !gate.current()) {
       setNote(t("tactics.saveInTab"));
       onView?.("tactics");
       return false;
@@ -472,15 +473,13 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     }
   }, [race.id]);
 
-  // Ugemt trup ELLER en ugemt taktik-kladde. Taktik-fanen er loebssidens egen og melder sin kladde gennem
-  // genindlaesnings-vagten; holder fladen ingen laas selv (ren trup, intet kald), er en laas fanens kladde.
+  // Ugemt trup ELLER en ugemt taktik-kladde. Taktik-fanen er loebssidens egen og melder selv sin kladde.
   const isDirty = useCallback(() => {
     const current = latest.current;
     // Mens fladen henter, gaelder en husket kladde som ugemt: den saettes ind igen om lidt (#9504).
     if (!current || !current.ready) return readSelectionDraft(race.id) != null;
-    if (selectionDirty(current.sel, current.saved) || tacticsDraftRef.current) return true;
-    return tacticsMountedRef.current && !gate.current() && !isReloadAllowed();
-  }, [gate, race.id]);
+    return selectionDirty(current.sel, current.saved) || tacticsDraftRef.current || tacticsDirtyRef.current;
+  }, [race.id]);
 
   latest.current = { ready: state === "ready", sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
   useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, isDirty }), [save, discard, markSaved, refreshAvailability, isDirty]);
@@ -738,6 +737,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             <TacticsView
               ref={tacticsRef}
               onCanSave={setTacticsCanSave}
+              onDirtyChange={setTacticsDirty}
               raceId={race.id}
               profiles={profiles}
               stageIndex={stageIndex}

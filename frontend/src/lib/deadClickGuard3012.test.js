@@ -93,6 +93,8 @@ test("Layout.signOut læser { error } fra supabase.auth.signOut()", () => {
   const fn = body(src, "async function signOut(", "function toggleGroup(", "Layout.signOut");
   assert.match(fn, /const \{ error \} = await supabase\.auth\.signOut\(\)/);
   assert.match(fn, /reportActionFailure\("auth_sign_out"/);
+  // #9504: spørgsmålet om ugemte ændringer kommer før alt, der afslutter sessionen.
+  assert.match(fn, /^async function signOut\(\) \{\s*if \(!confirmLeave\(\)\) return;/);
 });
 
 // ── Klasse B: hvert ramte kontrol-element forklarer hvorfor det er blokeret ──

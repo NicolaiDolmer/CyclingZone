@@ -231,6 +231,73 @@ test("en kladde fra Handlinger: linket væk spørger også først (#9504)", asyn
   await expect(page).toHaveURL(/\/planning\/workbench/);
 });
 
+test("ugemte ændringer: Log ud spørger, før der logges ud; nej bliver logget ind, ja spørger kun én gang (#9504)", async ({ page }) => {
+  let loggedOut = 0;
+  await page.route("**/auth/v1/logout**", (route) => {
+    loggedOut += 1;
+    return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+  });
+  const bench = await openRace(page);
+  await bench.getByRole("button", { name: "Ryd udtagelse" }).click();
+  await expect(page.getByTestId("planning-unsaved-marker")).toBeVisible();
+  // På telefonen dækker arket menuen: kladden fra Handlinger er ugemt uden et åbent ark.
+  if (mobile()) {
+    await page.goto("/planning/workbench");
+    await page.getByTestId("planning-bulk-menu").click();
+    await page.getByTestId("planning-bulk-scope-season").click();
+    await page.getByTestId("planning-bulk-clear").click();
+    await page.getByRole("button", { name: "Åbn menu" }).click();
+  }
+  const asked: string[] = [];
+  let answer = false;
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void (answer ? dialog.accept() : dialog.dismiss());
+  });
+  const logOut = page.getByRole("button", { name: "Log ud" }).locator("visible=true");
+  await logOut.click();
+  await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
+  await page.waitForTimeout(500);
+  expect(loggedOut).toBe(0);
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+  answer = true;
+  await logOut.click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(asked).toHaveLength(2);
+  expect(loggedOut).toBe(1);
+});
+
+test("Taktik-fanen åbnet uden ændringer: en ugemt Sæson-plan tæller ikke som løbets taktik (#9504)", async ({ page }) => {
+  test.skip(mobile(), "på telefon lukker arket, før Sæson åbnes");
+  const bench = await openRace(page);
+  await bench.getByText("Taktik", { exact: true }).click();
+  await expect(bench.getByTestId("planning-tactics")).toBeVisible();
+  await page.getByText("Sæson", { exact: true }).first().click();
+  await page.getByTitle(/Rik Maes, Omloop van de Denderstreek: (?!ikke udtaget)/).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Fjern fra løbet" }).click();
+  const asked: string[] = [];
+  page.on("dialog", (dialog) => {
+    asked.push(dialog.message());
+    void dialog.accept();
+  });
+  // Spilleren svarer ja til at forlade Sæson-planen; løbet skal så åbne uden endnu et spørgsmål.
+  await page.getByRole("button", { name: "Rutematch" }).click();
+  await page.getByRole("button", { name: /Criterium Preview/ }).locator("visible=true").first().click();
+  await expect.poll(() => asked).toHaveLength(1);
+  await expect(page.getByTestId("planning-workbench")).toContainText("Criterium Preview");
+});
+
+test("en ugemt taktik-kladde: linket væk spørger først, og nej bliver på siden (#9504)", async ({ page }) => {
+  test.skip(mobile(), "på telefonen ændres indsatsen i rytterens eget ark");
+  const bench = await openRace(page);
+  await bench.getByText("Taktik", { exact: true }).click();
+  await bench.locator("[data-tactics-rider]").locator("visible=true").getByRole("button", { name: /^Hård/ }).first().click();
+  const asked = refuseToLeave(page);
+  await page.locator(RACE_LINK).locator("visible=true").first().click();
+  await expect.poll(() => asked).toEqual(["Du har ugemte ændringer. Forlad uden at gemme?"]);
+  await expect(page).toHaveURL(/\/planning\/workbench/);
+});
+
 test("ventetiden viser sidens skelet i stedet for et tomt felt (#9504)", async ({ page }) => {
   await setup(page, { planning_workbench: true, planning_v2_default_8419: true }, 1500);
   await page.goto("/planning");
