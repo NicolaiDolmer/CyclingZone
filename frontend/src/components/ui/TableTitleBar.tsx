@@ -236,7 +236,7 @@ export default function TableTitleBar({
         </div>
       )}
 
-      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2" : ""} ${search && searchOpen ? "max-sm:hidden" : ""}`}>
+      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2 " : ""}${search && searchOpen ? "max-sm:hidden" : ""}`}>
         {view && (
           <div role="group" aria-label={view.label} data-testid="table-view" className="flex flex-none overflow-hidden rounded-cz border border-cz-border sm:hidden">
             {view.options.map((option) => {

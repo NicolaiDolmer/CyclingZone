@@ -171,7 +171,9 @@ for (const { id } of stories) {
           await expect(page.locator("[data-table-engine] tbody tr").first().locator("td").nth(3)).toHaveText(phone ? "812.400You lead" : "812.400");
         }
         if (id.endsWith("--squad")) {
-          expect(await heads()).toEqual(["nation", "name", "rating", "value", "bid"]);
+          // Skifteren er telefonens; computeren viser alle kolonner.
+          const overview = ["nation", "name", "rating", "value", "bid"];
+          expect(await heads()).toEqual(phone ? overview : [...overview, "climbing", "sprint", "stamina"]);
           const view = page.getByTestId("table-view");
           if (phone) {
             await view.getByRole("button", { name: "Abilities" }).click();
