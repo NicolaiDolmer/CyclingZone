@@ -31,7 +31,7 @@ jobs:
   changes:
     name: CodeQL languages
     # Kladder springes over, som i de andre workflows (#8802).
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || (true || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -69,7 +69,7 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     needs: changes
-    if: ${{ !github.event.pull_request.draft && needs.changes.outputs.languages != '[]' }}
+    if: ${{ (true || !github.event.pull_request.draft) && needs.changes.outputs.languages != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       # write bruges kun til upload paa push/schedule; PR'er uploader aldrig.
@@ -130,7 +130,7 @@ jobs:
     # gamle fund paa main ikke taeller som nye.
     name: Baseline (${{ matrix.language }})
     needs: [changes, analyze]
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && needs.changes.outputs.languages != '[]' }}
+    if: ${{ github.event_name == 'pull_request' && (true || !github.event.pull_request.draft) && needs.changes.outputs.languages != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -210,7 +210,7 @@ jobs:
     # over; ready_for_review koerer hele workflowet paa samme HEAD.
     name: CodeQL PR gate
     needs: [changes, analyze, baseline]
-    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    if: ${{ always() && github.event_name == 'pull_request' && (true || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
