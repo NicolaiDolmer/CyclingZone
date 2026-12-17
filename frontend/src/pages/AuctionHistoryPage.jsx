@@ -35,7 +35,7 @@ const ROW_CONTROL = "-my-1 h-[26px]";
 // TASTE P13: en manglende værdi er en kort grund i dæmpet tekst, aldrig en streg.
 const MISSING = "whitespace-nowrap font-sans text-xs text-cz-3";
 
-function timeAgo(dateStr, t) {
+function timeAgo(dateStr, t, { withYear = false } = {}) {
   if (!dateStr) return null;
   const diff = new Date() - new Date(dateStr);
   const m = Math.floor(diff / 60000);
@@ -46,7 +46,8 @@ function timeAgo(dateStr, t) {
   if (h < 24) return t("common:time.hoursAgo", { h });
   if (d < 7) return t("common:time.daysAgo", { d });
   // Ét kort tal pr. celle: i år uden årstal (hele datoen står i tooltippen).
-  return new Date(dateStr).getFullYear() === new Date().getFullYear()
+  // Mains opdeling (`withYear`) viser altid årstallet, som på main.
+  return !withYear && new Date(dateStr).getFullYear() === new Date().getFullYear()
     ? formatDate(dateStr, null, { day: "numeric", month: "short" })
     : formatDate(dateStr);
 }
@@ -99,10 +100,10 @@ export default function AuctionHistoryPage() {
   // endnu, og en ny nøgle kræver backendens UI_PREF_SCHEMA (uden for denne PR).
   const [hiddenColumns, setHiddenColumns] = useState(() => new Set());
   const [auctions, setAuctions] = useState([]);
-  // `loading` er KUN den første hentning. Filteret står nu i tabellens egen
-  // bjælke; skiftede tabellen ud med et skelet ved hvert filter-, sorterings-
-  // eller sideskift, forsvandt knappen under fingeren (og fokus med den).
-  // Rækkerne bliver derfor stående, til de nye er hentet.
+  // `loading` er KUN den første hentning: hele tabellen er et skelet. Ved
+  // senere filter-, sorterings- og sideskift står tabellen (og filteret i dens
+  // bjælke) fast, så knappen ikke forsvinder under fingeren; kun rækkerne
+  // skiftes ud med et skelet (se `fetching`).
   const [loading, setLoading] = useState(true);
   // #2849 bølge 2: terminal, retry-bar fejl-state — samme mønster som
   // AuctionsPage (#1350), så en fejlet historik-fetch viser canonical ErrorState
@@ -123,9 +124,9 @@ export default function AuctionHistoryPage() {
   // #9447: bud-tallene hentes efter rækkerne. "Ingen bud" må kun stå, når svaret
   // er kommet og er tomt; mens det hentes eller er fejlet, ved siden det ikke.
   const [bidStatsReady, setBidStatsReady] = useState(false);
-  // #9447: en hentning er i gang (filter, sortering, side, "Prøv igen"). Rækkerne
-  // bliver stående, men tabellen viser, at de er på vej til at blive skiftet ud,
-  // og en tom tabel viser skelettet i stedet for tom-teksten.
+  // #9447: en hentning er i gang (filter, sortering, side, "Prøv igen"). De gamle
+  // rækker og antallet skjules, og tabellen viser et skelet i stedet for rækker
+  // eller tom-teksten, til det nye svar er kommet.
   const [fetching, setFetching] = useState(false);
   // #9447: kun det seneste svar må vinde. Et sent svar på et gammelt filter
   // kasseres, så rækkerne altid hører til det valgte filter.
@@ -414,7 +415,7 @@ export default function AuctionHistoryPage() {
       // D-047: på telefonen er overskriften kort ("Tid"), så navnet får pladsen.
       mobileHeader: t("card.time"),
       render: (a) => {
-        const when = timeAgo(a.actual_end, t);
+        const when = timeAgo(a.actual_end, t, { withYear: legacy });
         return when
           ? <span className={`${legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
           : <span className={MISSING}>{t("history.noEndTime")}</span>;
@@ -469,6 +470,13 @@ export default function AuctionHistoryPage() {
       key: "bids", header: t("history.colBids"), numeric: true, compact: true,
       render: (a) => {
         const bids = bidStats[a.id];
+        // Mains opdeling: antal bud og antal hold under hinanden, som på main.
+        if (bids && bids.bids > 0 && legacy) return (
+          <span className="whitespace-nowrap">
+            <span className="text-cz-2">{t("history.bidsCount", { count: bids.bids })}</span>
+            <span className="mt-0.5 block text-xs text-cz-3">{t("history.bidsUniqueBidders", { count: bids.bidders })}</span>
+          </span>
+        );
         if (bids && bids.bids > 0) return <span className="text-cz-2">{formatNumber(bids.bids)}</span>;
         // #9447: "Ingen bud" kun, når svaret er kommet og er tomt, og aldrig på
         // en solgt rytter (en vinder har budt).

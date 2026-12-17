@@ -168,7 +168,9 @@ test("de fire nøgletalskasser og sidens bredde er urørte (venter på ejerens v
 
 test("de nye tekster findes på alle fem sprog uden tankestreg, og de fjernede nøgler er væk", () => {
   const added = ["activeAuctions", "badgeBought", "badgeSold", "badgeSelf", "bidWar", "noSeller", "notSold", "unknownTeam", "noEndTime"];
-  const removed = ["tabActive", "tabHistory", "bidsCount", "bidsUniqueBidders"];
+  // bidsCount/bidsUniqueBidders er mains tekster: de bruges igen i mains
+  // opdeling (slukket kontakt på computer), så de må ikke fjernes.
+  const removed = ["tabActive", "tabHistory"];
   for (const lang of LANGS) {
     const history = locale(lang).history;
     for (const key of added) {
@@ -183,4 +185,17 @@ test("de nye tekster findes på alle fem sprog uden tankestreg, og de fjernede n
   for (const key of removed) assert.doesNotMatch(code, new RegExp(`history\\.${key}\\b`));
   assert.equal(locale("en").history.activeAuctions, "Active auctions");
   assert.equal(locale("da").history.activeAuctions, "Aktive auktioner");
+});
+
+test("mains opdeling viser antal bud og hold og datoen med årstal som på main", () => {
+  for (const lang of LANGS) {
+    const history = locale(lang).history;
+    for (const key of ["bidsCount", "bidsUniqueBidders"]) {
+      assert.equal(typeof history[key], "string", `${lang}: history.${key} mangler`);
+    }
+  }
+  const bidsBlock = code.slice(code.indexOf('key: "bids"'), code.indexOf('key: "bidWar"'));
+  assert.match(bidsBlock, /legacy\)[\s\S]*t\("history\.bidsCount", \{ count: bids\.bids \}\)[\s\S]*t\("history\.bidsUniqueBidders", \{ count: bids\.bidders \}\)/);
+  assert.match(code, /timeAgo\(a\.actual_end, t, \{ withYear: legacy \}\)/);
+  assert.match(code, /return !withYear && new Date\(dateStr\)\.getFullYear\(\) === new Date\(\)\.getFullYear\(\)/);
 });

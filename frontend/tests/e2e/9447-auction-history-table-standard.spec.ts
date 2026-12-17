@@ -34,17 +34,17 @@ const SOLD = HISTORY.auctions.filter((a) => a.seller_team_id === OWN_TEAM.id && 
 
 const daNumber = (n: number) => new Intl.NumberFormat("da-DK").format(n);
 
-async function openHistory(page: Page, tableSwitch: boolean, options: RouteOptions = {}) {
+async function openHistory(page: Page, tableSwitch: boolean, options: RouteOptions = {}, data: HistoryData = HISTORY) {
   await installNetworkMocks(page);
   await stabilizePage(page);
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: tableSwitch } }));
-  await routeHistory(page, HISTORY, options);
+  await routeHistory(page, data, options);
   await login(page);
   await page.goto("/auctions/history");
 }
 
-async function openLoaded(page: Page, tableSwitch: boolean, options: RouteOptions = {}) {
-  await openHistory(page, tableSwitch, options);
+async function openLoaded(page: Page, tableSwitch: boolean, options: RouteOptions = {}, data: HistoryData = HISTORY) {
+  await openHistory(page, tableSwitch, options, data);
   await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
 }
 
@@ -60,6 +60,18 @@ const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateA
 const rowTexts = (page: Page) => page.locator("tbody tr").evaluateAll((rows) => Object.fromEntries(rows
   .map((row) => [row.querySelector('a[href^="/riders/"]')?.textContent?.trim() ?? "", (row as HTMLElement).innerText.replace(/\s+/g, " ")])
   .filter(([name]) => name)));
+/** Rytternavn → teksten i de valgte kolonner (efter overskriftens plads). */
+const columnTexts = (page: Page, ...indexes: number[]) => page.locator("tbody tr").evaluateAll((rows, idx) => Object.fromEntries(rows
+  .map((row) => [
+    row.querySelector('a[href^="/riders/"]')?.textContent?.trim() ?? "",
+    idx.map((i) => ((row as HTMLTableRowElement).cells[i]?.innerText ?? "").replace(/\s+/g, " ").trim()),
+  ])
+  .filter(([name]) => name)), indexes) as Promise<Record<string, string[]>>;
+/** Antal bud og antal forskellige hold på en auktion i prøvedataene. */
+const bidStatsOf = (a: Auction) => {
+  const bids = HISTORY.bids.filter((b) => b.auction_id === a.id);
+  return { bids: bids.length, teams: new Set(bids.map((b) => b.team_id)).size };
+};
 const filterButton = (page: Page, name: RegExp | string) => page.getByRole("group").getByRole("button", { name });
 
 /** Hver række viser købt/solgt/intern handel og prisens fortegn efter vinderen. */
@@ -144,6 +156,41 @@ test.describe("computer", () => {
     // «Se budkrigen» står under navnet som på main.
     const button = page.locator("tbody").getByRole("button", { name: "Se budkrigen" }).first();
     expect(await button.evaluate((b) => Boolean(b.closest("td")!.querySelector('a[href^="/riders/"]')))).toBe(true);
+  });
+
+  test("slukket kontakt: Bud viser antal bud og antal hold, og datoen har årstal, som på main", async ({ page }) => {
+    await openLoaded(page, false);
+    const headers = await headerTexts(page);
+    const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tidspunkt"));
+    const rows = bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE);
+    for (const a of rows) {
+      const [bidsText, timeText] = cells[riderName(a)];
+      const { bids, teams } = bidStatsOf(a);
+      if (bids > 0) {
+        expect(bidsText, riderName(a)).toBe(`${bids} bud ${teams} hold`);
+      } else {
+        expect(bidsText, riderName(a)).toBe(DA.history.noBids);
+      }
+      expect(timeText, riderName(a)).toMatch(new RegExp(`\\b${new Date(a.actual_end).getUTCFullYear()}$`));
+    }
+    // Prøvedataene har rækker, hvor antal bud og antal hold er forskellige, og
+    // både ét og to hold, så et forkert holdtal ses.
+    expect(rows.some((a) => bidStatsOf(a).bids > bidStatsOf(a).teams)).toBe(true);
+    expect(rows.some((a) => bidStatsOf(a).teams === 1)).toBe(true);
+    expect(rows.some((a) => bidStatsOf(a).teams === 2)).toBe(true);
+  });
+
+  test("tændt kontakt: Bud viser kun antal bud, og datoen i år står uden årstal", async ({ page }) => {
+    await openLoaded(page, true);
+    const headers = await headerTexts(page);
+    const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tid"));
+    for (const a of bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE)) {
+      const [bidsText, timeText] = cells[riderName(a)];
+      const { bids } = bidStatsOf(a);
+      expect(bidsText, riderName(a)).toBe(bids > 0 ? String(bids) : DA.history.noBids);
+      const year = new Date(a.actual_end).getUTCFullYear();
+      if (year === new Date().getFullYear()) expect(timeText, riderName(a)).not.toMatch(/\b\d{4}\b/);
+    }
   });
 
   test("tændt kontakt: historikkens tabel tegnes af TanstackDataTable, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
@@ -242,6 +289,20 @@ test.describe("computer", () => {
     await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
     await expect(page.getByText(DA.history.emptyAll)).toHaveCount(0);
   });
+
+  for (const tableSwitch of [false, true]) {
+    test(`${tableSwitch ? "tændt" : "slukket"} kontakt: «Ingen bud» står ikke på en solgt rytter, selv når buddene ikke findes`, async ({ page }) => {
+      // En solgt auktion har en vinder og dermed et bud, også hvis budrækken
+      // mangler. Siden må kun skrive «Ingen bud» om auktioner uden vinder.
+      const sold = HISTORY.auctions.filter((a) => a.current_bidder_id).map((a) => a.id);
+      const stripped = { ...HISTORY, bids: HISTORY.bids.filter((b) => !sold.slice(0, 6).includes(b.auction_id)) };
+      await openLoaded(page, tableSwitch, {}, stripped);
+      const texts = await rowTexts(page);
+      for (const a of bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE)) {
+        expect(texts[riderName(a)].includes(DA.history.noBids), riderName(a)).toBe(!a.current_bidder_id);
+      }
+    });
+  }
 
   test("«Ingen bud» står ikke på en solgt rytter, når bud-kaldet fejler", async ({ page }) => {
     await openLoaded(page, true, { bidsStatus: 500 });

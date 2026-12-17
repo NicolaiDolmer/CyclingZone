@@ -84,6 +84,8 @@
     "colTime": "Heure",
     "noBids": "Aucune enchère",
     "bidWarBadge": "Guerre d'enchères · {bids, plural, one {# enchère} other {# enchères}}, {teams, plural, one {# équipe} other {# équipes}}",
+    "bidsCount": "{count, plural, one {# enchère} other {# enchères}}",
+    "bidsUniqueBidders": "{count, plural, one {# équipe} other {# équipes}}",
     "pageOf": "Page {page} sur {total}",
     "prev": "Précédent",
     "next": "Suivant",

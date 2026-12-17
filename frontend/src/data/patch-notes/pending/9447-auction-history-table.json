@@ -8,11 +8,11 @@
       "area": "market",
       "en": {
         "title": "Auction history shows Bought and Sold correctly",
-        "body": "I fixed three errors in auction history. An auction of yours that ended without a sale could show as Bought after the rider left your team, most of your real sales did not show as Sold, and No bids could show on a rider who was sold. The Sold filter now only shows auctions that someone won."
+        "body": "I fixed four errors in auction history. An auction of yours that ended without a sale could show as Bought after the rider left your team. Most of your real sales did not show as Sold. No bids could show on a rider who was sold. The Sold filter also listed your auctions that ended without a sale."
       },
       "da": {
         "title": "Auktionshistorik viser Købt og Solgt rigtigt",
-        "body": "Jeg har rettet tre fejl i auktionshistorikken. En af dine auktioner, der sluttede uden salg, kunne stå som Købt, efter rytteren havde forladt dit hold, de fleste af dine rigtige salg stod ikke som Solgt, og Ingen bud kunne stå på en rytter, der blev solgt. Filteret Solgt viser nu kun auktioner, som nogen har vundet."
+        "body": "Jeg har rettet fire fejl i auktionshistorikken. En af dine auktioner, der sluttede uden salg, kunne stå som Købt, efter rytteren havde forladt dit hold. De fleste af dine rigtige salg stod ikke som Solgt. Ingen bud kunne stå på en rytter, der blev solgt. Filteret Solgt viste også dine auktioner, der sluttede uden salg."
       },
       "refs": [
         9447,
@@ -26,12 +26,12 @@
       "topic": "Auctions",
       "area": "market",
       "en": {
-        "title": "Auction history uses the same table as the rest of the game",
-        "body": "Auction history now has a clear filter for All, Bought and Sold, short status badges and a short reason where a value is missing. On a phone you see the rider, price, time and the bid war, and Full table shows every column."
+        "title": "Auction history shows more on a phone",
+        "body": "On a phone, auction history now shows the rider, price, time and the bid war, and Full table shows every column. Where a value is missing, a short reason stands instead of a dash. The Active and History tabs are now one Active auctions button."
       },
       "da": {
-        "title": "Auktionshistorik bruger samme tabel som resten af spillet",
-        "body": "Auktionshistorik har nu et tydeligt filter for Alle, Købt og Solgt, korte statusmærker og en kort grund, hvor en værdi mangler. På telefonen ser du rytter, pris, tid og budkrigen, og Fuld tabel viser alle kolonner."
+        "title": "Auktionshistorik viser mere på telefonen",
+        "body": "På telefonen viser auktionshistorikken nu rytter, pris, tid og budkrigen, og Fuld tabel viser alle kolonner. Hvor en værdi mangler, står der en kort grund i stedet for en streg. Fanerne Aktive og Historik er nu én knap, Aktive auktioner."
       },
       "refs": [
         9447,
