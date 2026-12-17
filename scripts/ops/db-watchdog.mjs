@@ -92,6 +92,27 @@ export const SLOW_MEAN_MS = 1000;
 export const SLOW_COOLDOWN_MS = 6 * 3_600_000;
 export const SLOW_MAX_LISTED = 5;
 export const SLOW_FETCH_LIMIT = 500;
+
+// #9056: kendte baggrundsjob med egen grænse. Alle andre forespørgsler beholder
+// SLOW_MEAN_MS. Ingen spiller venter på disse kald, men de kører så ofte, at de gav
+// ca. 2 advarsler i døgnet 5.–17/12 uden at noget var galt. De advarer stadig, når
+// snittet i et interval når SLOW_KNOWN_FACTOR gange deres normale niveau.
+//
+// normalMs = målt gennemsnit i pg_stat_statements fra 8/11 til 17/12-2026 (kun læsning,
+// queryid'ets samlede total_exec_time / calls). Største enkeltkald i samme periode står
+// i kommentaren. Mål igen og opdatér her, hvis et job bevidst ændres.
+export const SLOW_KNOWN_FACTOR = 2;
+export const KNOWN_SLOW_JOBS = Object.freeze({
+  // backend/cron.js -> lib/refreshRankingMatviews.js. 908 kald, største 6.244 ms.
+  refresh_team_race_points_mv: { normalMs: 2836 },
+  // Samme kørsel. 908 kald, største 6.723 ms.
+  refresh_team_standings_ext_mv: { normalMs: 2431 },
+  // Samme kørsel. 908 kald, største 6.191 ms.
+  refresh_rider_rankings_mv: { normalMs: 2203 },
+  // backend/scripts/verify-invariants.js (dublet-invarianten, #4204). 80 kald, største 23.996 ms.
+  verify_race_result_duplicates: { normalMs: 16029 },
+});
+
 export const DEFAULT_PROJECT_REF = "ghwvkxzhsbbltzfnuhhz";
 
 const COLOR_DOWN = 0xe74c3c;
@@ -306,8 +327,22 @@ export function evaluateApi5xx(prevInput, sample, nowIso) {
 // Langsom-forespørgsel-regel (REN)
 // ---------------------------------------------------------------------------
 
+/** REN (#9056): det navn en advarsel viser. Funktion eller tabel, ellers forespørgslens start. */
+export function slowLabel(row) {
+  if (typeof row?.name === "string" && row.name) return row.rpc ? `${row.name}()` : row.name;
+  return typeof row?.query === "string" ? row.query : "";
+}
+
+/** REN (#9056): grænsen for én forespørgsel. Kun RPC-kald kan være et kendt job. */
+export function slowLimit(row) {
+  const known = row?.rpc === true && typeof row.name === "string" && Object.hasOwn(KNOWN_SLOW_JOBS, row.name);
+  const job = known ? KNOWN_SLOW_JOBS[row.name] : undefined;
+  if (!job) return { limitMs: SLOW_MEAN_MS, normalMs: null };
+  return { limitMs: Math.max(SLOW_MEAN_MS, Math.round(job.normalMs * SLOW_KNOWN_FACTOR)), normalMs: job.normalMs };
+}
+
 /**
- * rows: [{ id, calls, totalMs, query }] fra pg_stat_statements, eller null hvis
+ * rows: [{ id, calls, totalMs, query, name?, rpc? }] fra pg_stat_statements, eller null hvis
  * hentningen fejlede (så ændres intet). Sammenligner med forrige snapshot, så
  * gamle akkumulerede tal aldrig alarmerer; første kørsel og nulstillede tællere
  * (genstart) lægger kun baseline for den forespørgsel.
@@ -345,9 +380,17 @@ export function evaluateSlowQueries(prevInput, rows, nowIso) {
     if (dCalls < 0 || dTotal < 0) continue; // tællere nulstillet
     if (dCalls < SLOW_MIN_CALLS) continue;
     const meanMs = dTotal / dCalls;
-    if (meanMs < SLOW_MEAN_MS) continue;
+    const { limitMs, normalMs } = slowLimit(row);
+    if (meanMs < limitMs) continue;
     if (alerted[row.id] !== undefined) continue;
-    items.push({ id: row.id, query: row.query, calls: dCalls, meanMs: Math.round(meanMs) });
+    items.push({
+      id: row.id,
+      query: row.query,
+      label: slowLabel(row),
+      calls: dCalls,
+      meanMs: Math.round(meanMs),
+      ...(normalMs !== null ? { normalMs, limitMs } : {}),
+    });
   }
   if (items.length) {
     items.sort((a, b) => b.meanMs - a.meanMs);
@@ -460,14 +503,18 @@ export function buildEmbed(message, { runUrl = "" } = {}) {
   }
   if (message.kind === "slow") {
     const lines = message.items
-      .map((i) => `${i.meanMs} ms i snit, ${i.calls} kald: ${i.query}`)
+      .map((i) => {
+        const known = i.normalMs ? ` (kendt baggrundsjob: normalt ${i.normalMs} ms, grænse ${i.limitMs} ms)` : "";
+        return `${i.meanMs} ms i snit, ${i.calls} kald: ${i.label ?? i.query}${known}`;
+      })
       .join("\n");
     return {
       embeds: [
         {
           title: "Databasevagt: langsomme forespørgsler gentager sig",
           description:
-            `Kaldt mindst ${SLOW_MIN_CALLS} gange siden forrige kørsel med gennemsnitstid over grænsen.\n` +
+            `Kaldt mindst ${SLOW_MIN_CALLS} gange siden forrige kørsel med gennemsnitstid over grænsen ` +
+            `(${SLOW_MEAN_MS} ms; kendte baggrundsjob ${SLOW_KNOWN_FACTOR} gange deres normale niveau).\n` +
             `\`\`\`\n${lines}\n\`\`\`` +
             (message.omitted > 0 ? `\n+ ${message.omitted} flere` : "") +
             link,
@@ -631,7 +678,11 @@ export async function fetchApi5xxSample(fetchFn, token, ref, nowDate) {
 export const SLOW_SQL =
   "select coalesce(json_agg(t), '[]'::json) from (" +
   "select queryid::text as id, sum(calls)::bigint as calls, round(sum(total_exec_time))::bigint as total_ms, " +
-  "left(regexp_replace(max(query), '\\s+', ' ', 'g'), 80) as query " +
+  "left(regexp_replace(max(query), '\\s+', ' ', 'g'), 80) as query, " +
+  // #9056: PostgREST-kald begynder ens, så de første 80 tegn skelner dem ikke. Første
+  // public-objekt er funktionen (RPC) eller tabellen; pgrst_call markerer et RPC-kald.
+  "(regexp_match(max(query), '\"?public\"?\\.\"?([A-Za-z0-9_]+)'))[1] as name, " +
+  "(max(query) ~ 'pgrst_call') as rpc " +
   "from pg_stat_statements " +
   "where calls > 0 and queryid is not null " +
   "and query !~* '(pg_stat_statements|pg_proc|information_schema|pg_catalog|pg_class|pg_attribute|pg_namespace)' " +
@@ -658,7 +709,14 @@ export async function fetchSlowStatements(execFn, dbUrl) {
       const calls = toCount(typeof r?.calls === "number" ? r.calls : Number(r?.calls));
       const totalMs = toCount(typeof r?.total_ms === "number" ? r.total_ms : Number(r?.total_ms));
       if (typeof r?.id !== "string" || !r.id || calls === null || totalMs === null) continue;
-      rows.push({ id: r.id, calls, totalMs, query: typeof r.query === "string" ? r.query : "" });
+      rows.push({
+        id: r.id,
+        calls,
+        totalMs,
+        query: typeof r.query === "string" ? r.query : "",
+        name: typeof r.name === "string" && r.name ? r.name : null,
+        rpc: r.rpc === true,
+      });
     }
     return { rows, reason: "" };
   } catch (err) {
