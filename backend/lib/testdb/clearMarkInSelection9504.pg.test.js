@@ -1,0 +1,273 @@
+// #9504: the "cleared" mark (race_entry_clears) is written by replace_manager_race_selections
+// in the same transaction as the squad. These cases run against a real PostgreSQL, with
+// several connections at once: PGlite has one connection and cannot show locks.
+//
+// Starts its own throwaway cluster. Run with CZ9504_PG_BIN (the folder with initdb and
+// pg_ctl) and CZ9504_PG_PORT (a free port); skipped without them, and CZ9504_REQUIRE_NATIVE=1
+// makes the skip an error. Never touches a real database. Fixed clock; all data synthetic.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { sanitizeForPglite } from "./sanitizeForPglite.js";
+
+const bin = process.env.CZ9504_PG_BIN;
+const port = Number(process.env.CZ9504_PG_PORT);
+if (process.env.CZ9504_REQUIRE_NATIVE === "1") assert.ok(bin && port, "CZ9504_PG_BIN and CZ9504_PG_PORT are required");
+
+const DATABASE_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../database");
+const MIGRATION = "2026-12-17-9504-clear-mark-in-selection-rpc.sql";
+const FN = "public.replace_manager_race_selections(uuid,jsonb,jsonb,timestamptz)";
+
+const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+const TEAM = id(1), SEASON = id(4), RIDER = id(2), OTHER = id(3);
+const A = id(10), B = id(11);
+const NOW = "2026-12-17T10:00:00.000Z";
+const LATER = "2026-12-17T10:05:00.000Z";
+
+// Same prerequisite chain as managerSelectionRejoin.integration.test.js (#7153).
+const BASE_DDL = `
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE TABLE teams (id UUID PRIMARY KEY);
+CREATE TABLE races (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  status TEXT NOT NULL DEFAULT 'scheduled',
+  stages_completed INTEGER NOT NULL DEFAULT 0,
+  league_division_id INTEGER,
+  season_id UUID NOT NULL DEFAULT gen_random_uuid()
+);
+CREATE TABLE race_stage_schedule (
+  race_id UUID REFERENCES races(id) ON DELETE CASCADE,
+  game_day INTEGER,
+  stage_number INTEGER DEFAULT 1,
+  scheduled_at TIMESTAMPTZ
+);
+CREATE TABLE race_withdrawals (race_id UUID, team_id UUID, withdrawn_reason TEXT);
+CREATE TABLE race_entries (
+  race_id UUID NOT NULL REFERENCES races(id) ON DELETE CASCADE,
+  rider_id UUID NOT NULL,
+  team_id UUID,
+  binding_span int4range,
+  race_role TEXT NOT NULL DEFAULT 'helper',
+  is_auto_filled BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (race_id, rider_id)
+);
+`;
+const PREREQUISITES = [
+  "2026-08-24-4173-rider-binding-per-game-day.sql",
+  "2026-08-24-4191-race-entry-days-diff-rebuild.sql",
+  "2026-08-25-4217-spaend-binding.sql",
+  "2026-08-27-1146-selection-bulk-rpc.sql",
+  "2026-08-27-4283-selection-guard-spaend.sql",
+  "2026-08-31-4534-selection-frozen-both-directions.sql",
+  "2026-09-23-5246-late-fill-log.sql",
+];
+const raw = (name) => readFileSync(join(DATABASE_DIR, name), "utf8");
+
+function run(name, args) {
+  const res = spawnSync(join(bin, name), args, { stdio: "ignore", timeout: 60_000 });
+  assert.equal(res.status, 0, res.error?.message ?? `${name} ${args[0]} exited ${res.status}`);
+}
+
+test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: !bin || !port }, async (t) => {
+  const data = join(mkdtempSync(join(tmpdir(), "cz9504-")), "data");
+  run("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-locale"]);
+  const open = [];
+  async function connect(database) {
+    const c = new pg.Client({ host: "127.0.0.1", port, user: "postgres", database, ssl: false });
+    await c.connect();
+    c.on("error", () => {});
+    open.push(c);
+    return c;
+  }
+  t.after(async () => {
+    await Promise.allSettled(open.map((c) => c.end()));
+    run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"]);
+  });
+  run("pg_ctl", ["-D", data, "-l", join(data, "server.log"), "-o",
+    `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c max_connections=40`, "-w", "start"]);
+
+  const admin = await connect("postgres");
+  const version = (await admin.query("SHOW server_version_num")).rows[0].server_version_num;
+  assert.ok(Number(version) >= 160000, `PostgreSQL 16+ expected, got ${version}`);
+  await admin.query("CREATE DATABASE base");
+  const base = await connect("base");
+  await base.query(BASE_DDL);
+  const span = raw("2026-08-21-4075-monument-normal-gameday.sql").match(/CREATE OR REPLACE FUNCTION public\.race_entries_binding_span[\s\S]*?\$\$;/i)[0];
+  await base.query(span);
+  for (const name of PREREQUISITES) await base.query(sanitizeForPglite(raw(name)));
+  await base.query(raw("2026-08-18-3420-race-entries-rider-day-invariant.sql").match(/create trigger trg_race_withdrawals_resync_binding[\s\S]*?;/i)[0]);
+  await base.query(raw("2026-07-17-race-entry-clears.sql"));
+  await base.query(raw("2026-10-28-7153-manager-selection-rejoin.sql"));
+  // The live version today; the migration under test is applied per case below.
+  await base.query(`INSERT INTO teams VALUES ('${TEAM}');
+    INSERT INTO races (id, season_id) VALUES ('${A}', '${SEASON}'), ('${B}', '${SEASON}');
+    INSERT INTO race_stage_schedule (race_id, game_day, scheduled_at)
+      VALUES ('${A}', 3, '2026-12-18T10:00:00Z'), ('${B}', 5, '2026-12-20T10:00:00Z');`);
+  await base.end();
+
+  let seq = 0;
+  /** A fresh copy of the base with the migration applied twice, and `n` connections to it. */
+  async function sessions(n, { migrate = true } = {}) {
+    const name = `t${seq += 1}`;
+    await admin.query(`CREATE DATABASE ${name} TEMPLATE base`);
+    const dbs = await Promise.all(Array.from({ length: n }, () => connect(name)));
+    if (migrate) {
+      await dbs[0].query(raw(MIGRATION));
+      await dbs[0].query(raw(MIGRATION));
+    }
+    return dbs;
+  }
+  const change = (race, riders, extra = {}) => ({ race_id: race, rider_ids: riders, roles: riders.map(() => "helper"), ...extra });
+  const SAVE = `SELECT ${FN.replace(/\(.*/, "")}($1::uuid, $2::jsonb, '[]'::jsonb, $3::timestamptz)`;
+  const save = (db, changes, now = NOW) => db.query(SAVE, [TEAM, JSON.stringify(changes), now]);
+  const state = async (db, race = A) => ({
+    riders: (await db.query("SELECT rider_id FROM race_entries WHERE race_id = $1 AND team_id = $2 ORDER BY rider_id", [race, TEAM])).rows.map((r) => r.rider_id),
+    mark: (await db.query("SELECT cleared_at FROM race_entry_clears WHERE race_id = $1 AND team_id = $2", [race, TEAM])).rows[0]?.cleared_at?.toISOString() ?? null,
+  });
+  /** Start a query on `db`, and wait until another connection blocks it. */
+  async function startBlocked(watch, db, sql, params) {
+    let settled = false;
+    const done = db.query(sql, params).then((value) => ({ value }), (error) => ({ error })).finally(() => { settled = true; });
+    for (;;) {
+      if ((await watch.query("SELECT cardinality(pg_blocking_pids($1)) AS n", [db.processID])).rows[0].n > 0) return done;
+      assert.equal(settled, false, "it should have waited for the other transaction");
+    }
+  }
+
+  await t.test("the migration keeps signature, owner rights and body for callers without the field", async () => {
+    const [db] = await sessions(1);
+    const fn = (await db.query(`SELECT pg_get_function_identity_arguments('${FN}'::regprocedure) AS args,
+      pg_get_function_result('${FN}'::regprocedure) AS result,
+      has_function_privilege('anon', '${FN}', 'EXECUTE') AS anon,
+      has_function_privilege('authenticated', '${FN}', 'EXECUTE') AS authed,
+      has_function_privilege('service_role', '${FN}', 'EXECUTE') AS service,
+      (SELECT count(*)::int FROM pg_proc WHERE proname = 'replace_manager_race_selections') AS overloads`)).rows[0];
+    assert.deepEqual(fn, {
+      args: "p_team_id uuid, p_changes jsonb, p_auto_releases jsonb, p_now timestamp with time zone",
+      result: "void", anon: false, authed: false, service: true, overloads: 1,
+    });
+    // The only change to the body is the #9504 block.
+    const strip = (s) => s.replace(/\s+/g, " ").trim();
+    const body = (await db.query(`SELECT prosrc FROM pg_proc WHERE oid = '${FN}'::regprocedure`)).rows[0].prosrc;
+    const block = raw(MIGRATION).match(/ {4}-- #9504:[\s\S]*?-- Empty without the flag[^\n]*\n/)[0];
+    assert.ok(body.includes(block));
+    const old = raw("2026-10-28-7153-manager-selection-rejoin.sql").match(/\$function\$([\s\S]*)\$function\$/)[1];
+    assert.equal(strip(body.replace(block, "")), strip(old));
+  });
+
+  await t.test("cleared: true on an empty squad sets the mark at p_now; riders remove it", async () => {
+    const [db] = await sessions(1);
+    await save(db, [change(A, [RIDER])]);
+    await save(db, [change(A, [], { cleared: true })]);
+    assert.deepEqual(await state(db), { riders: [], mark: NOW });
+    await save(db, [change(A, [], { cleared: true })], LATER);
+    assert.deepEqual(await state(db), { riders: [], mark: LATER });
+    await save(db, [change(A, [RIDER])]);
+    assert.deepEqual(await state(db), { riders: [RIDER], mark: null });
+  });
+
+  await t.test("empty without the flag leaves the mark as it is (old page, other callers)", async () => {
+    const [db] = await sessions(1);
+    await save(db, [change(A, [])]);
+    assert.deepEqual(await state(db), { riders: [], mark: null });
+    await save(db, [change(A, [], { cleared: true })]);
+    await save(db, [change(A, [], { cleared: false })], LATER);
+    assert.deepEqual(await state(db), { riders: [], mark: NOW });
+    await save(db, [change(A, [])], LATER);
+    assert.deepEqual(await state(db), { riders: [], mark: NOW });
+  });
+
+  await t.test("a rejected save leaves no new mark and keeps the old one (was: partial write)", async () => {
+    const [db] = await sessions(1);
+    await db.query("UPDATE races SET stages_completed = 1 WHERE id = $1", [B]);
+    // A is cleared in the same bulk as a started race B: everything rolls back.
+    await assert.rejects(save(db, [change(A, [], { cleared: true }), change(B, [])]), /selection_race_started/);
+    assert.deepEqual(await state(db), { riders: [], mark: null });
+    await save(db, [change(A, [], { cleared: true })]);
+    await assert.rejects(save(db, [change(A, [RIDER]), change(B, [])], LATER), /selection_race_started/);
+    assert.deepEqual(await state(db), { riders: [], mark: NOW });
+  });
+
+  await t.test("without the migration, cleared is ignored (the app's own mark is still needed in step 1)", async () => {
+    const [db] = await sessions(1, { migrate: false });
+    await save(db, [change(A, [], { cleared: true })]);
+    assert.deepEqual(await state(db), { riders: [], mark: null });
+  });
+
+  await t.test("two tabs at once: the second save is refused while the first holds the team lock", async () => {
+    const [tabA, tabB] = await sessions(2);
+    await tabA.query("BEGIN");
+    await save(tabA, [change(A, [RIDER])]);
+    // B does not wait (pg_try_advisory_xact_lock) and writes nothing.
+    await assert.rejects(save(tabB, [change(A, [], { cleared: true })]), /selection_save_busy/);
+    await tabA.query("COMMIT");
+    assert.deepEqual(await state(tabB), { riders: [RIDER], mark: null });
+    // B's retry lands after A: empty and marked, never empty without the mark.
+    await save(tabB, [change(A, [], { cleared: true })], LATER);
+    assert.deepEqual(await state(tabA), { riders: [], mark: LATER });
+  });
+
+  await t.test("two tabs at once, either order: squad and mark always agree", async () => {
+    for (const order of [["clear", "riders"], ["riders", "clear"]]) {
+      const [tabA, tabB] = await sessions(2);
+      await save(tabA, [change(A, [OTHER])]);
+      const write = { clear: [change(A, [], { cleared: true })], riders: [change(A, [RIDER])] };
+      const [first, second] = order;
+      await tabA.query("BEGIN");
+      await save(tabA, write[first]);
+      const busy = save(tabB, write[second]);
+      await assert.rejects(busy, /selection_save_busy/);
+      await tabA.query("COMMIT");
+      await save(tabB, write[second], LATER);
+      const final = await state(tabA);
+      if (second === "clear") assert.deepEqual(final, { riders: [], mark: LATER }, order.join(" then "));
+      else assert.deepEqual(final, { riders: [RIDER], mark: null }, order.join(" then "));
+    }
+  });
+
+  await t.test("a clear that rolls back takes its mark with it", async () => {
+    const [tabA, tabB] = await sessions(2);
+    await save(tabA, [change(A, [RIDER])]);
+    await tabA.query("BEGIN");
+    await save(tabA, [change(A, [], { cleared: true })]);
+    // Not visible to another connection before commit.
+    assert.deepEqual(await state(tabB), { riders: [RIDER], mark: null });
+    await tabA.query("ROLLBACK");
+    assert.deepEqual(await state(tabB), { riders: [RIDER], mark: null });
+  });
+
+  await t.test("a race-state change holding the race row: the save fails fast and writes no mark", async () => {
+    const [tabA, other] = await sessions(2);
+    await other.query("BEGIN");
+    await other.query("SELECT 1 FROM races WHERE id = $1 FOR UPDATE", [A]);
+    await assert.rejects(save(tabA, [change(A, [], { cleared: true })]), /selection_save_busy/);
+    await other.query("ROLLBACK");
+    assert.deepEqual(await state(tabA), { riders: [], mark: null });
+  });
+
+  await t.test("the migration gives up after lock_timeout instead of queueing behind a lock", async () => {
+    const [deploy, holder, watch] = await sessions(3, { migrate: false });
+    await holder.query("BEGIN");
+    await holder.query(raw("2026-10-28-7153-manager-selection-rejoin.sql").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+    const started = Date.now();
+    const result = await startBlocked(watch, deploy, raw(MIGRATION));
+    assert.match(result.error?.message ?? "", /lock timeout/);
+    const waited = Date.now() - started;
+    assert.ok(waited >= 2500 && waited < 10_000, `waited ${waited} ms`);
+    await deploy.query("ROLLBACK");
+    await holder.query("ROLLBACK");
+    // Nothing was half applied: the old function still ignores the flag.
+    await save(deploy, [change(A, [], { cleared: true })]);
+    assert.deepEqual(await state(deploy), { riders: [], mark: null });
+    // Without the competing lock the same file goes through.
+    await deploy.query(raw(MIGRATION));
+    await save(deploy, [change(A, [], { cleared: true })], LATER);
+    assert.deepEqual(await state(deploy), { riders: [], mark: LATER });
+  });
+});
