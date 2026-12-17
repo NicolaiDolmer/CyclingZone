@@ -125,6 +125,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
+  "season_digest_9514", // #9514 saesonskiftet i hoejst tre beskeder (off; ?seasonDigest=1 viser det)
   "calm_inbox_9514", // #9514 ens beskeder samles i Indbakken (off; ?calmInbox=1 viser det)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
@@ -293,6 +294,18 @@ export function previewCalmInboxEnabled() {
   }
 }
 
+// #9514: saesonskiftets samlede beskeder. Samme moenster: ?seasonDigest=1 taender, ?seasonDigest=0 slukker.
+export function previewSeasonDigestEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("seasonDigest");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_season_digest", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_season_digest", "0");
+    return localStorage.getItem("cz_mock_season_digest") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTrainingW1Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingW1");
@@ -322,6 +335,7 @@ function playerFlags() {
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "season_digest_9514") return [key, previewSeasonDigestEnabled()];
     if (key === "calm_inbox_9514") return [key, previewCalmInboxEnabled()];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.

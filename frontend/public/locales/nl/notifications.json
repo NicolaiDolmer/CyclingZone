@@ -58,6 +58,26 @@
   },
   "digest": {
     "details": "Details tonen",
+    "season": {
+      "title": "Seizoen {ended} is voorbij, seizoen {started} is begonnen",
+      "result": {
+        "up": "Je eindigde als nummer {rank} van {poolSize} en promoveert naar Divisie {division}.",
+        "down": "Je eindigde als nummer {rank} van {poolSize} en degradeert naar Divisie {division}.",
+        "same": "Je eindigde als nummer {rank} van {poolSize} en blijft in Divisie {division}.",
+        "noNext": "Je eindigde als nummer {rank} van {poolSize} in Divisie {division}."
+      },
+      "sponsor": "Je sponsor heeft {amount} CZ$ betaald.",
+      "left": "{left, plural, one {# renner verliet} other {# renners verlieten}} het team.",
+      "expiring": "{expiring, plural, one {# contract loopt} other {# contracten lopen}} af na seizoen {season}.",
+      "leftAndExpiring": "{left, plural, one {# renner verliet} other {# renners verlieten}} het team en {expiring, plural, one {# contract loopt} other {# contracten lopen}} af na seizoen {season}.",
+      "cta": "Bekijk het seizoen"
+    },
+    "board": {
+      "cta": "Open de jaarvergadering"
+    },
+    "squad": {
+      "cta": "Contracten openen"
+    },
     "academy": {
       "title": "{count, plural, one {# renner tekende} other {# renners tekenden}} bij de academie",
       "names": "{names}.",

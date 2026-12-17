@@ -1039,7 +1039,7 @@ export default function NotificationsPage() {
                 // gange blev du overbudt).
                 const isRaceCompleted = entry.group === "race_completed";
                 // #5417: en samlet løbslinje går til LØBET, ikke resultat-hubben.
-                const aggregateLink = entry.digest?.link ?? resolveAggregateLink(entry, config.link);
+                const aggregateLink = resolveAggregateLink(entry, config.link);
                 // #9514: en samlet linje har sin egen tekst og ét tidspunkt.
                 const digest = entry.digest ? digestText(entry.digest, t, i18n.resolvedLanguage) : null;
                 const digestId = digest ? `digest-${entry.items[entry.items.length - 1].id}` : "";
@@ -1095,6 +1095,10 @@ export default function NotificationsPage() {
                             ))}
                           </div>
                         )}
+                        {entry.digest?.squadPromotions && (
+                          <SeasonSquadPromotions promotions={entry.digest.squadPromotions}
+                            onOpenSquad={() => { if (entry.any_unread) markManyRead(ids); }} />
+                        )}
                         <p className={ROW_META}>
                           {isOneEvent
                             ? timeAgo(entry.latest_at)
@@ -1129,7 +1133,7 @@ export default function NotificationsPage() {
                       // teksten og uden egen streg, så den ikke ligner en ny række.
                       <div className="flex flex-col gap-2 pb-[13px] pe-4 ps-16">
                         {digest ? (
-                          <div id={digestId}><DigestDetails entry={entry} timeAgo={timeAgo} /></div>
+                          <div id={digestId}><DigestDetails entry={entry} timeAgo={timeAgo} original={n => ({ title: renderNotificationTitle(n, tBackend), message: renderNotificationMessage(n, tBackend) })} /></div>
                         ) : (
                         <ul className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
                           {entry.items.map(item => (
