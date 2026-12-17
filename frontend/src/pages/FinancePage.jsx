@@ -580,7 +580,8 @@ export default function FinancePage() {
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
   const maxLoan = maxLoanNow(configs);
   // #4025: markedet lukket, holdet fastfrosset eller for nyt. Årsagen i stedet for et beløb.
-  const loanBlockText = loanData?.loan_block ? renderBackendMessage(loanData.loan_block, tBackend) : null;
+  const loanBlock = /** @type {any} */ (loanData)?.loan_block;
+  const loanBlockText = loanBlock ? renderBackendMessage(loanBlock, /** @type {any} */ (tBackend)) : null;
   const loanFeeNum = selectedConfig ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
   // #2815: risk-summary for det INDTASTEDE beløb — driver LoanConfirmModal
   // (isHighDebt). #6935: rente-prognosen er fjernet (kunne vise forkerte tal).
