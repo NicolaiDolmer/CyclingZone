@@ -10,11 +10,12 @@
 // markeret (P2), ingen VERSALER og ingen "·"-kaeder.
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import Card from "../ui/Card.jsx";
 import { Segmented } from "../ui/Segmented.jsx";
 import Select from "../ui/Select.jsx";
 import IconBase from "../ui/icons/IconBase.jsx";
-import { AlertTriangleIcon, ChevronDownIcon, ChevronUpIcon } from "../ui/icons/index.jsx";
+import { AlertTriangleIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "../ui/icons/index.jsx";
 import RiderNameCell from "../rider/RiderNameCell.jsx";
 import RaceLink from "../RaceLink.jsx";
 import { formatDate, formatNumber } from "../../lib/intl.js";
@@ -299,8 +300,9 @@ const TIER_TEXT: Record<string, string> = {
 };
 
 /** "Flere saesoner": samme fremskrivning som foer (2-5 saesoner), nu i udfoldningen. */
-function MultiSeason({ t, horizon, onHorizon, rows, summary }: {
+function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber }: {
   t: T;
+  nextNumber: number | null;
   horizon: number;
   onHorizon: (n: number) => void;
   rows: ForecastRow[];
@@ -377,6 +379,16 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary }: {
         </div>
       )}
       <p className="pt-2 text-xs text-cz-2">{t("dashboard:forecast.multiSeason.estimateNote")}</p>
+      {/* Fra den gamle prognose: antagelsen og vejen til forklaringen. */}
+      {nextNumber != null ? (
+        <p className="pt-2 text-xs text-cz-2">{t("dashboard:forecast.assumption", { next: nextNumber })}</p>
+      ) : null}
+      <p className="pt-2 text-xs text-cz-2">
+        {t("dashboard:forecast.footnote")}{" "}
+        <Link to="/help?faq=forecastCalculation" className="inline-flex min-h-11 items-center underline hover:text-cz-1">
+          {t("dashboard:forecast.footnoteLink")}
+        </Link>
+      </p>
     </div>
   );
 }
@@ -396,7 +408,18 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
           value={signed(line.amount)}
           onOpen={() => onOpen?.(line.id)}
         >
-          {line.details.length > 0 ? <DetailRows t={t} rows={line.details} /> : null}
+          {line.details.length > 0 || line.badge ? (
+            <>
+              {line.details.length > 0 ? <DetailRows t={t} rows={line.details} /> : null}
+              {/* Som den gamle prognose: ingen aftale valgt, saa ligger vejen til valget her. */}
+              {line.badge ? (
+                <Link to="/sponsors?tab=next" className="flex min-h-11 items-center ps-3 text-[13px] text-cz-accent-t hover:underline">
+                  {t("dashboard:forecast.sponsorDetail.chooseLink")}
+                  <ChevronRightIcon size={14} aria-hidden="true" className="ms-1" />
+                </Link>
+              ) : null}
+            </>
+          ) : null}
         </FoldRow>
       ))}
     </>
@@ -406,7 +429,7 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
 export type LedgerSeason = "current" | "next";
 
 export function FinanceLedgerCard({
-  current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack,
+  current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack, nextSeasonNumber,
 }: {
   current: Ledger | null;
   next: Ledger | null;
@@ -417,6 +440,8 @@ export function FinanceLedgerCard({
   /** Kaldes, naar "Flere saesoner" foldes ud (henter 2 saesoner frem). */
   onMoreSeasons?: () => void;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;
+  /** Naeste saesons nummer til antagelsen i "Flere saesoner". */
+  nextSeasonNumber?: number | null;
 }) {
   const { t: rawT } = useTranslation(["finance", "dashboard"]);
   const t = rawT as unknown as T;
@@ -472,7 +497,7 @@ export function FinanceLedgerCard({
                 onTrack?.("more_seasons");
               }}
             >
-              <MultiSeason t={t} horizon={horizon} onHorizon={onHorizon} rows={forecastRows} summary={forecastSummary} />
+              <MultiSeason t={t} horizon={horizon} onHorizon={onHorizon} rows={forecastRows} summary={forecastSummary} nextNumber={nextSeasonNumber ?? null} />
             </FoldRow>
           )}
         </>

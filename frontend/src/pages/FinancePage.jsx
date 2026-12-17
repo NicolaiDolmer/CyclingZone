@@ -634,7 +634,7 @@ export default function FinancePage() {
           {/* #9447 (ejerens tegning okon2): hvad har jeg, hvad får jeg, hvad skylder jeg.
               Samme rækkefølge på computer; kort 1 og 2 står side om side. */}
           <div className="flex flex-col gap-[10px]">
-            <div className="grid gap-[10px] md:grid-cols-2 md:items-start">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-[10px] md:grid-cols-2 md:items-start [&>*]:min-w-0">
               <FinanceBalanceCard
                 balance={balanceNow}
                 reserved={reservedBalance}
@@ -648,6 +648,7 @@ export default function FinancePage() {
               <I18nReadyGate ns="dashboard">
                 <div data-tour="finance-ledger">
                   <FinanceLedgerCard
+                    nextSeasonNumber={seasonSwitch?.season?.next_number ?? null}
                     current={currentLedger}
                     next={nextLedger}
                     horizon={Math.max(2, seasonsAhead)}
