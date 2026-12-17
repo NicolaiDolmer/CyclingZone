@@ -1348,6 +1348,18 @@ features:
     verified: 2026-10-17
     note: Manuelt admin-skift efter runbooken (#1155).
 
+  - id: season-transition-reminder
+    area: season
+    title_en: Reminder before the season change
+    title_da: Påmindelse før sæsonskiftet
+    state: building
+    ssot: docs/COMMS_PLAYBOOK.md
+    epic: 7250
+    verified: 2026-12-17
+    note: "Nøgle season_transition_reminder_enabled, off; ejeren tænder."
+    decision: taend
+    decide_by: 2026-12-19
+
   - id: season-auto-transition
     area: season
     title_en: Automatic season transition cron

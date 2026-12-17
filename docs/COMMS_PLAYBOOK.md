@@ -118,7 +118,10 @@ Kontraktvarsler (#7249, ejerens design-go 26/10) bruger eksisterende typer
 pr. hold og type med rytternavn, trup og markedsværdi, samt link til Kontrakter-fanen.
 Erhvervelse og trupflyt bruger ét fælles varsel ved udløb i indeværende sæson.
 Alle fem locales har samme indhold, EN først; trupnavne og beløb lokaliseres i indbakken.
-Før-skifte-varslet dækker alle trupper; automatisk planlægning af det bygges separat i #7250.
+Før-skifte-påmindelsen (#7250, slukket bag `season_transition_reminder_enabled`, ejer tænder) sendes
+automatisk 7 dage og 48 timer før `season_transition_planned_at`, kl. 10-19 dansk tid, højst én pr. hold pr.
+trin. Den nævner antal, op til fem navne og datoen, ikke klokkeslættet. Hold på pause får den ikke. Mangler
+datoen, er den passeret eller passer den ikke til sæsonens sidste etape, sendes intet, og driften advares.
 Ingen nye e-mail-, push- eller dashboard-kanaler indgår i denne ændring.
 
 Typen `admin_notice` er den generiske ejer-til-alle-kanal (`backend/lib/notificationTypes.js`). Den er

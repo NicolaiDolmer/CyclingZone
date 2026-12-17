@@ -199,6 +199,11 @@ export function translate(key, params = {}, { language = DEFAULT_LANGUAGE, fallb
     if (typeof resolved.squadKey === "string" && resolved.squadKey.startsWith("notif.contractSquad.")) {
       resolved.squad = translate(resolved.squadKey, {}, { language: usedLng });
     }
+    // #7250: skiftets danske kalenderdag som ren dato; middag UTC, saa dagen ikke kan flytte sig.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(resolved.changeDate ?? "")) {
+      resolved.changeDate = new Intl.DateTimeFormat(usedLng, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+        .format(new Date(`${resolved.changeDate}T12:00:00Z`));
+    }
     if (Array.isArray(resolved.contractRiders)) {
       resolved.contractRiders = resolved.contractRiders.map((row) => translate(
         row.value == null ? "notif.contractRoster.entryUnknown" : "notif.contractRoster.entry",

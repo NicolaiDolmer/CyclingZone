@@ -1,0 +1,241 @@
+// #7250: hele jobbet mod en ægte Postgres: migrationen, RPC'en, læserne og
+// genkørslerne. Kun HTTP-laget er erstattet af en lille adapter med prod's
+// rækkeloft på 1.000, så en upagineret læsning taber ryttere her som i drift.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { previewSeasonTransitionReminder, runSeasonTransitionReminder } from "./seasonTransitionReminder7250.js";
+
+const MIGRATION = readFileSync(new URL("../../database/2026-12-17-7250-season-transition-reminders.sql", import.meta.url), "utf8");
+const SEASON = "00000000-0000-0000-0000-000000000006";
+const uuid = (n) => `10000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+const DAY_7 = new Date("2026-12-19T09:00:00Z");
+const DAY_2 = new Date("2026-12-24T09:00:00Z");
+const EMBED = { team: ["teams", "team_id"], races: ["races", "race_id"] };
+
+function client(db, { onRpc } = {}) {
+  const from = (table) => {
+    const where = []; const args = []; const order = [];
+    let window = "LIMIT 1000"; let head = false;
+    const param = (value) => `$${args.push(value)}`;
+    const filter = (column, sql) => {
+      const [embed, inner] = column.split(".");
+      if (!inner) return where.push(`t.${column} ${sql}`);
+      const [parent, key] = EMBED[embed];
+      return where.push(`EXISTS (SELECT 1 FROM ${parent} p WHERE p.id = t.${key} AND p.${inner} ${sql})`);
+    };
+    const run = async () => {
+      const sql = `FROM ${table} t ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`;
+      try {
+        if (head) return { count: (await db.query(`SELECT count(*)::int AS n ${sql}`, args)).rows[0].n, error: null };
+        const { rows } = await db.query(`SELECT to_jsonb(t) AS row ${sql} ${order.length ? `ORDER BY ${order.join(", ")}` : ""} ${window}`, args);
+        return { data: rows.map((r) => r.row), error: null };
+      } catch (error) { return { data: null, error }; }
+    };
+    const q = {
+      select(_columns, opts) { head = opts?.head === true; return q; },
+      eq(column, value) { filter(column, `= ${param(value)}`); return q; },
+      not(column) { filter(column, "IS NOT NULL"); return q; },
+      order(column, opts) { order.push(`t.${column} ${opts?.ascending === false ? "DESC" : "ASC"}`); return q; },
+      limit(n) { window = `LIMIT ${n}`; return q; },
+      range(a, b) { window = `LIMIT ${Math.min(1000, b - a + 1)} OFFSET ${a}`; return q; },
+      maybeSingle: async () => { const r = await run(); return { data: r.data?.[0] ?? null, error: r.error }; },
+      then: (resolve, reject) => run().then(resolve, reject),
+    };
+    return q;
+  };
+  const rpc = async (name, p) => {
+    const call = async () => {
+      try {
+        const { rows } = await db.query(
+          `SELECT public.${name}($1,$2,$3,$4,$5,$6) AS outcome`,
+          [p.p_season_id, p.p_team_id, p.p_step, p.p_title, p.p_message, JSON.stringify(p.p_metadata)],
+        );
+        return { data: rows[0].outcome, error: null };
+      } catch (error) { return { data: null, error }; }
+    };
+    return onRpc ? onRpc(call) : call();
+  };
+  return { from, rpc };
+}
+
+async function setup(t, { flag = "on", plannedAt = "2026-12-26T14:30:00.000Z", teams = 3 } = {}) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+    CREATE TABLE seasons (id uuid PRIMARY KEY, number int, status text);
+    CREATE TABLE teams (id uuid PRIMARY KEY, user_id uuid, is_ai boolean DEFAULT false, is_bank boolean DEFAULT false,
+      is_frozen boolean DEFAULT false, is_test_account boolean NOT NULL DEFAULT false, parked_at timestamptz);
+    CREATE TABLE riders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), firstname text DEFAULT 'Rider', lastname text, team_id uuid,
+      pending_team_id uuid, squad text DEFAULT 'senior', is_academy boolean DEFAULT false, is_retired boolean DEFAULT false,
+      market_value bigint DEFAULT 1000, birthdate date DEFAULT '2000-01-01', contract_end_season int DEFAULT 6,
+      retirement_notice_season int, retirement_notice_after_season int, retirement_notice_given_at timestamptz);
+    CREATE TABLE pending_rider_releases (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), rider_id uuid, status text);
+    CREATE TABLE races (id uuid PRIMARY KEY, season_id uuid);
+    CREATE TABLE race_stage_schedule (race_id uuid, scheduled_at timestamptz);
+    CREATE TABLE app_config (key text PRIMARY KEY, value jsonb NOT NULL, description text);
+    CREATE TABLE notifications (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, type text NOT NULL,
+      title text NOT NULL, message text NOT NULL, metadata jsonb);
+  `);
+  await db.query("INSERT INTO seasons VALUES ($1, 6, 'active')", [SEASON]);
+  await db.query("INSERT INTO races VALUES ($1, $2)", [uuid(900), SEASON]);
+  await db.query("INSERT INTO race_stage_schedule VALUES ($1, '2026-12-26T14:00:00Z')", [uuid(900)]);
+  if (plannedAt !== null) await db.query("INSERT INTO app_config VALUES ('season_transition_planned_at', $1)", [JSON.stringify(plannedAt)]);
+  await db.exec(MIGRATION);
+  await db.exec(MIGRATION); // idempotent
+  if (flag !== "off") await db.query("UPDATE app_config SET value = $1 WHERE key = 'season_transition_reminder_enabled'", [JSON.stringify(flag)]);
+  for (let i = 1; i <= teams; i += 1) {
+    await db.query("INSERT INTO teams (id, user_id) VALUES ($1, $2)", [uuid(i), uuid(500 + i)]);
+    await db.query("INSERT INTO riders (team_id, lastname) VALUES ($1, $2)", [uuid(i), `T${i}`]);
+  }
+  const perUser = async () => (await db.query("SELECT user_id, count(*)::int AS n FROM notifications GROUP BY 1 ORDER BY 1")).rows.map((r) => r.n);
+  const count = async (table) => (await db.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
+  return { db, perUser, count };
+}
+
+test("slukket kontakt: intet sendes, og databasen nægter også et direkte kald", async (t) => {
+  for (const flag of ["off", "beta"]) {
+    const { db, count } = await setup(t, { flag });
+    const r = await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+    assert.deepEqual([r.ran, r.reason, r.warning], [false, "switched_off", null]);
+    // 6 dage før må det ikke ske i stilhed.
+    const later = await runSeasonTransitionReminder({ supabase: client(db), now: new Date("2026-12-20T09:00:00Z") });
+    assert.equal(later.warning, "switched_off_close_to_change");
+    const forced = await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7, isEnabled: async () => true });
+    assert.equal(forced.reason, "switched_off_midway");
+    assert.equal(await count("notifications"), 0);
+    assert.equal(await count("season_transition_reminders"), 0);
+  }
+});
+
+test("dobbeltkørsel og begge trin: én besked pr. hold pr. trin, også når spilleren har slettet den", async (t) => {
+  const { db, perUser, count } = await setup(t);
+  const supabase = client(db);
+  const first = await runSeasonTransitionReminder({ supabase, now: DAY_7 });
+  assert.deepEqual([first.step, first.delivered, first.duplicate, first.warning], ["7d", 3, 0, null]);
+  const again = await runSeasonTransitionReminder({ supabase, now: new Date("2026-12-21T12:00:00Z") });
+  assert.deepEqual([again.delivered, again.duplicate], [0, 3]);
+  await db.query("DELETE FROM notifications WHERE user_id = $1", [uuid(501)]);
+  await runSeasonTransitionReminder({ supabase, now: DAY_7 });
+  assert.equal(await count("notifications"), 2);
+  const second = await runSeasonTransitionReminder({ supabase, now: DAY_2 });
+  assert.deepEqual([second.step, second.delivered], ["48h", 3]);
+  assert.deepEqual(await perUser(), [1, 2, 2]);
+});
+
+test("to instanser på samme tid giver én besked pr. hold", async (t) => {
+  const { db, perUser } = await setup(t, { teams: 8 });
+  const runs = await Promise.all([1, 2].map(() => runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 })));
+  assert.equal(runs[0].delivered + runs[1].delivered, 8);
+  assert.equal(runs[0].duplicate + runs[1].duplicate, 8);
+  assert.deepEqual(await perUser(), Array(8).fill(1));
+});
+
+test("genstart midt i udsendelsen: resten får beskeden, ingen får to", async (t) => {
+  const { db, perUser, count } = await setup(t, { teams: 5 });
+  let calls = 0;
+  // Kald 1-2 lykkes. Kald 3 gemmes, men svaret når aldrig frem. Derefter er processen væk.
+  const dying = client(db, { onRpc: async (call) => {
+    calls += 1;
+    if (calls <= 2) return call();
+    if (calls === 3) await call();
+    return { data: null, error: new Error("connection lost") };
+  } });
+  const broken = await runSeasonTransitionReminder({ supabase: dying, now: DAY_7 });
+  assert.deepEqual([broken.delivered, broken.errors.length, broken.warning], [2, 3, "delivery_failed"]);
+  assert.equal(await count("notifications"), 3);
+  const restarted = await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+  assert.deepEqual([restarted.delivered, restarted.duplicate, restarted.warning], [2, 3, null]);
+  assert.deepEqual(await perUser(), [1, 1, 1, 1, 1]);
+});
+
+test("fejler beskeden, rulles kvitteringen tilbage, så holdet får den næste gang", async (t) => {
+  const { db, perUser, count } = await setup(t);
+  await db.exec(`ALTER TABLE notifications ADD CONSTRAINT injected CHECK (user_id <> '${uuid(502)}')`);
+  const r = await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+  assert.deepEqual([r.delivered, r.errors.length], [2, 1]);
+  assert.equal(await count("season_transition_reminders"), 2);
+  await db.exec("ALTER TABLE notifications DROP CONSTRAINT injected");
+  await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+  assert.deepEqual(await perUser(), [1, 1, 1]);
+});
+
+test("over 1.000 ryttere: alle læses, og kun berørte, aktive menneskehold får besked", async (t) => {
+  const { db, count } = await setup(t, { teams: 0 });
+  const add = (n, extra = {}) => db.query(
+    "INSERT INTO teams (id, user_id, is_ai, is_test_account, parked_at) VALUES ($1,$2,$3,$4,$5)",
+    [uuid(n), extra.noUser ? null : uuid(500 + n), extra.ai ?? false, extra.test ?? false, extra.parked ?? null],
+  );
+  for (let n = 1; n <= 40; n += 1) await add(n);
+  await add(41); // ikke berørt
+  await add(42, { ai: true }); await add(43, { test: true }); await add(44, { parked: "2026-12-01" }); await add(45, { noUser: true });
+  await add(46); // kun en solgt rytter og en der allerede er frigivet
+  await db.exec(`
+    INSERT INTO riders (team_id, lastname, squad)
+      SELECT ('10000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'R' || i, (ARRAY['senior','u23','junior'])[1 + i % 3]
+      FROM generate_series(1, 40) n, generate_series(1, 31) i;
+    INSERT INTO riders (team_id, contract_end_season) VALUES ('${uuid(41)}', 7);
+    INSERT INTO riders (team_id) VALUES ('${uuid(42)}'), ('${uuid(43)}'), ('${uuid(44)}'), ('${uuid(45)}');
+    INSERT INTO riders (team_id, pending_team_id) VALUES ('${uuid(46)}', '${uuid(1)}');
+    INSERT INTO riders (id, team_id) VALUES ('${uuid(999)}', '${uuid(46)}');
+    INSERT INTO pending_rider_releases (rider_id, status) VALUES ('${uuid(999)}', 'pending');
+  `);
+  const r = await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+  assert.deepEqual([r.recipients, r.delivered, r.parkedTeams], [40, 40, 1]);
+  const { rows } = await db.query("SELECT DISTINCT (metadata->'messageParams'->>'expiringCount')::int AS n FROM notifications");
+  assert.deepEqual(rows, [{ n: 31 }], "hvert hold får hele sit antal, på tværs af trupper");
+  assert.equal(await count("notifications"), 40);
+});
+
+test("manglende, gammel eller usandsynlig dato: intet sendes, og driften advares", async (t) => {
+  for (const [plannedAt, reason] of [
+    [null, "date_missing"], ["2026-11-28T14:30:00.000Z", "date_passed"], ["i julen", "date_invalid"],
+    ["2026-12-25T14:30:00Z", "date_before_last_stage"],
+  ]) {
+    const { db, count } = await setup(t, { plannedAt });
+    const r = await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+    assert.deepEqual([r.ran, r.reason, r.warning], [false, reason, reason]);
+    assert.equal(await count("notifications"), 0);
+  }
+});
+
+test("er 7-dages-trinnet aldrig sendt, advares driften, og en læsefejl sender intet", async (t) => {
+  const { db, count } = await setup(t);
+  const gap = new Date("2026-12-23T12:00:00Z");
+  assert.equal((await runSeasonTransitionReminder({ supabase: client(db), now: gap })).warning, "seven_day_step_not_sent");
+  await runSeasonTransitionReminder({ supabase: client(db), now: DAY_7 });
+  assert.equal((await runSeasonTransitionReminder({ supabase: client(db), now: gap })).warning, null);
+  await db.exec("DELETE FROM notifications; ALTER TABLE race_stage_schedule RENAME TO gone");
+  await assert.rejects(runSeasonTransitionReminder({ supabase: client(db), now: DAY_2 }), /race_stage_schedule/);
+  assert.equal(await count("notifications"), 0);
+});
+
+test("prøvekørslen viser tal og tekst, også med slukket kontakt, og skriver intet", async (t) => {
+  const { db, count } = await setup(t, { flag: "off", plannedAt: "2026-11-28T14:30:00.000Z" });
+  const supabase = client(db, { onRpc: () => { throw new Error("preview must never deliver"); } });
+  const stale = await previewSeasonTransitionReminder({ supabase, now: DAY_7 });
+  assert.deepEqual([stale.date.reason, stale.recipients, stale.messages.length], ["date_passed", 3, 0]);
+  const shown = await previewSeasonTransitionReminder({ supabase, now: DAY_7, plannedAtOverride: "2026-12-26T14:30:00Z" });
+  assert.deepEqual([shown.enabled, shown.recipients, shown.expiringRiders, shown.messages.length], [false, 3, 3, 3]);
+  assert.match(shown.messages[0].da.message, /lørdag (den )?26\. december/);
+  assert.equal(await count("notifications"), 0);
+});
+
+test("spillere kan hverken kalde leveringen eller læse kvitteringerne", async (t) => {
+  const { db } = await setup(t);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`SET ROLE ${role}`);
+    await assert.rejects(db.query("SELECT public.deliver_season_transition_reminder($1,$2,'7d','t','m','{}')", [SEASON, uuid(1)]), { code: "42501" });
+    await assert.rejects(db.query("SELECT * FROM season_transition_reminders"), { code: "42501" });
+    await db.exec("RESET ROLE");
+  }
+  await db.exec("SET ROLE service_role");
+  const { rows } = await db.query("SELECT public.deliver_season_transition_reminder($1,$2,'7d','t','m','{}') AS o", [SEASON, uuid(1)]);
+  assert.equal(rows[0].o, "delivered");
+  await db.exec("RESET ROLE");
+  await assert.rejects(db.query("SELECT public.deliver_season_transition_reminder($1,$2,'1h','t','m','{}')", [SEASON, uuid(1)]), { code: "23514" });
+  // Beta-nulstillingen sletter sæsoner: kvitteringen må ikke spærre.
+  await db.query("DELETE FROM seasons WHERE id = $1", [SEASON]);
+});

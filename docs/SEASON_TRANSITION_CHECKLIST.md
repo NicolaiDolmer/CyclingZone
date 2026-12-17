@@ -44,7 +44,7 @@ Alle tider UTC (dansk tid = UTC+2). Operatør = ejer + Claude-session i fælless
 **Hvem:** Claude forbereder, ejeren klikker backup.
 
 1. **Backup:** Ejer verificerer i Supabase-dashboardet at seneste daglige backup/PITR er frisk (Settings → Database → Backups). Dette er det eneste ægte sikkerhedsnet under skridt 3-5.
-2. **Varsel sendt:** `#2700`-varslet (`notifySeasonTransitionRisk.js --live`) skal være kørt FØR skiftet (separat ejer-gate, se NOW.md Next action).
+2. **Varsel sendt:** påmindelsen 7 dage og 48 timer før skiftet sendes af jobbet `season-transition-reminder` (#7250), når ejeren har tændt `season_transition_reminder_enabled` og `season_transition_planned_at` er rigtig. Tjek kvitteringerne i `season_transition_reminders`. `notifySeasonTransitionRisk.js` er nu kun en prøvekørsel og kan ikke sende.
 3. **#2805-spærren er live:** kald `GET /api/admin/season-transition/preview` eller klik "⏹ Afslut" og forvent **400 "…løb er ikke afviklet endnu…"** så længe der er S1-løb tilbage. Spærren SKAL være rød nu og grøn efter sidste løb — det er generalprøven af den.
 4. **Rollback-snapshot af divisions-tilstand** (Claude, read-only — gemmes som fil):
    ```sql

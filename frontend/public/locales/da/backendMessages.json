@@ -341,7 +341,12 @@
       "messageExpiringOnly": "Din trup er berørt af det kommende sæsonskifte: {expiringCount} rytter(e) bliver frigivet som fri agenter, fordi deres kontrakt udløber. Forlæng dem før skiftet på fanen Kontrakter på Mit hold, hvor du kan forlænge flere ryttere med 1 eller 2 sæsoner ad gangen.",
       "messageRetirementOnly": "Din trup er berørt af det kommende sæsonskifte: {retirementRiskCount} rytter(e) (36+ år) er i risiko for at pensionere sig. Pensionering kan ikke forhindres, men du kan byde på erstatninger, når sæsonen skifter.",
       "messageBothWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet, og {retirementRiskCount} andre ryttere kan gå på pension. Forlæng kontrakter på fanen Kontrakter under Mit hold.\n{contractRiders}",
-      "messageExpiringOnlyWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet. Forlæng dem på fanen Kontrakter under Mit hold.\n{contractRiders}"
+      "messageExpiringOnlyWithRoster": "{expiringCount} kontrakter udløber ved sæsonskiftet. Forlæng dem på fanen Kontrakter under Mit hold.\n{contractRiders}",
+      "reminderTitle": "Du mister ryttere ved sæsonskiftet",
+      "lastReminderTitle": "Sidste påmindelse: Du mister ryttere ved sæsonskiftet",
+      "reminderExpiring": "{expiringCount, plural, one {1 kontrakt udløber} other {# kontrakter udløber}} ved sæsonskiftet {changeDate}: {expiringNames}{expiringMore, plural, =0 {} other { og # mere}}. Gør du ikke noget, forlader {expiringCount, plural, one {rytteren} other {rytterne}} dit hold. Inden da kan du forlænge på fanen Kontrakter under Mit hold.",
+      "reminderRetiring": "{retiringCount, plural, one {1 rytter stopper karrieren} other {# ryttere stopper karrieren}} ved sæsonskiftet {changeDate}: {retiringNames}{retiringMore, plural, =0 {} other { og # mere}}. Det kan ikke forhindres.",
+      "reminderBoth": "{expiringCount, plural, one {1 kontrakt udløber} other {# kontrakter udløber}} ved sæsonskiftet {changeDate}: {expiringNames}{expiringMore, plural, =0 {} other { og # mere}}. Gør du ikke noget, forlader {expiringCount, plural, one {rytteren} other {rytterne}} dit hold. Inden da kan du forlænge på fanen Kontrakter under Mit hold.\n{retiringCount, plural, one {1 rytter stopper karrieren} other {# ryttere stopper karrieren}} samme dag: {retiringNames}{retiringMore, plural, =0 {} other { og # mere}}. Det kan ikke forhindres."
     },
     "watchlistDeparted": {
       "title": "Rytter har forladt spillet",
