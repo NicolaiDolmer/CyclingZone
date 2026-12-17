@@ -88,12 +88,15 @@ export interface LockedSalesSnapshot {
 }
 
 /**
- * Det, skaermen ved efter et kald: svaret for netop denne konto og saldo. Kontrol af
- * dbb0aa3d, punkt 2: et fejlet svar goer beloebet ukendt i stedet for at lade det
- * gamle staa (afloeser #6181's "en fejl beholder det sidst kendte svar"). Et gyldigt
- * svar, ogsaa et tomt, er kendt.
+ * Det, skaermen ved efter et kald: svaret for netop denne konto og saldo. Et gyldigt
+ * svar, ogsaa et tomt, er kendt. #6181: en fejl (429, 500, netvaerk) beholder det sidst
+ * kendte beloeb, naar noeglen (konto + saldo) er den samme. Kontrol af dbb0aa3d, punkt 2:
+ * skifter noeglen (konto- eller saldoskift), er beloebet ukendt, ikke det gamle.
  */
-export function nextLockedSales(userId: string, key: string, fetched: LockedSales | null): LockedSalesSnapshot {
+export function nextLockedSales(
+  previous: LockedSalesSnapshot | null, userId: string, key: string, fetched: LockedSales | null,
+): LockedSalesSnapshot {
+  if (fetched === null && previous !== null && previous.userId === userId && previous.key === key) return previous;
   return { userId, key, data: fetched };
 }
 
