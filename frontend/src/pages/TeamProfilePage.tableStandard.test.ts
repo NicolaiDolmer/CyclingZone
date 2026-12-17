@@ -88,3 +88,7 @@ test("kolonnevalget gemmes på kontoen under table_hidden_columns_team_profile (
   const choice = readFileSync(join(here, "..", "lib", "accountColumnChoice.ts"), "utf8");
   assert.match(choice, /"table_hidden_columns_team_profile"/);
 });
+
+test("værdien står uden guld på standarden og i guld som før med slukket kontakt (#9447: ingen guldtal)", () => {
+  assert.match(code, /<span className=\{standard \? "text-cz-1 font-semibold" : "text-cz-accent-t font-bold"\}>\s*\{formatCz\(getRiderMarketValue\(r\)\)/);
+});

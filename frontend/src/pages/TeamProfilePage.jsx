@@ -391,7 +391,8 @@ export default function TeamProfilePage() {
       numeric: true,
       compact: true,
       render: (r) => (
-        <span className="text-cz-accent-t font-bold">
+        // #9329 + #9447: ingen guldtal på standarden; værdien står som i rytterdatabasen.
+        <span className={standard ? "text-cz-1 font-semibold" : "text-cz-accent-t font-bold"}>
           {formatCz(getRiderMarketValue(r)).replace(" CZ$", "")}
         </span>
       ),

@@ -229,6 +229,18 @@ test.describe("computer", () => {
     await expect(role).not.toHaveClass(/bg-cz-accent/);
   });
 
+  test("slukket kontakt: værdien står i guld som før", async ({ page }) => {
+    await openTeamProfile(page, false);
+    await expect(page.locator("tbody tr").first().locator("span.text-cz-accent-t", { hasText: /\d/ })).not.toHaveCount(0);
+  });
+
+  test("tændt kontakt: værdien står uden guld (#9447: ingen guldtal)", async ({ page }) => {
+    await openTeamProfile(page, true);
+    const row = page.locator("tbody tr").first();
+    await expect(row.locator("span.text-cz-1.font-semibold", { hasText: /\d/ }).first()).toBeVisible();
+    await expect(row.locator("span.text-cz-accent-t", { hasText: /\d/ })).toHaveCount(0);
+  });
+
   test("tændt kontakt: kolonnevalget sendes til kontoen under table_hidden_columns_team_profile", async ({ page }) => {
     await openTeamProfile(page, true);
     // Efter openTeamProfile: den senest lagte rute vinder over fællesmockene.
