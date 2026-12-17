@@ -5,7 +5,7 @@
 //
 // Testen beviser adfaerden, ikke udseendet:
 //   1. En fanerække, der er bredere end skaermen, viser tegnet.
-//   2. Tegnet forsvinder, naar raekken er rullet til slutningen, og kommer igen.
+//   2. Pilene skifter side ved rul, og fanerækkens ramme bliver stående.
 //   3. Den sidste fane kan stadig vaelges og staar frit bagefter.
 //   4. Paa computer vises tegnet aldrig.
 //
@@ -19,6 +19,7 @@ const PHONE_PAGES = ["/team", "/transfers", "/standings", "/auctions"];
 
 const firstTabList = (page: Page) => page.getByRole("tablist").first();
 const hintFor = (list: Locator) => list.locator("xpath=..").getByTestId("tab-overflow-hint");
+const leftHintFor = (list: Locator) => list.locator("xpath=..").getByTestId("tab-overflow-hint-left");
 const overflow = (list: Locator) => list.evaluate((el) => el.scrollWidth - el.clientWidth);
 
 test.beforeEach(async ({ page }) => {
@@ -38,12 +39,21 @@ test("telefon: en fanerække, der er skaaret af, viser tegn paa mere", async ({ 
       await expect.poll(() => overflow(list), { message: `${path}: fanerne skal vaere bredere end skaermen` }).toBeGreaterThan(1);
 
       const hint = hintFor(list);
+      const leftHint = leftHintFor(list);
+      await list.evaluate((el) => { el.scrollLeft = 0; });
       await expect(hint).toBeVisible();
       await expect(hint).toHaveAttribute("aria-hidden", "true");
+      await expect(leftHint).toHaveCount(0);
+      const initialBox = (await list.boundingBox())!;
+      const rightBox = (await hint.boundingBox())!;
+      expect(rightBox.x).toBeGreaterThanOrEqual(initialBox.x + initialBox.width - 1);
 
-      // Rullet til slutningen er der ikke mere, og tegnet er vaek.
       await list.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
       await expect(hint).toHaveCount(0);
+      await expect(leftHint).toBeVisible();
+      const leftBox = (await leftHint.boundingBox())!;
+      expect(leftBox.x + leftBox.width).toBeLessThanOrEqual(initialBox.x + 1);
+      expect(await list.boundingBox()).toEqual(initialBox);
 
       await list.evaluate((el) => { el.scrollLeft = 0; });
       await expect(hint).toBeVisible();
@@ -67,10 +77,13 @@ test("telefon: den sidste fane kan vaelges og staar frit bagefter", async ({ pag
   await expect.poll(() => list.evaluate((el) => {
     const tab = el.querySelector('[role="tab"][aria-selected="true"]');
     if (!tab) return false;
-    return tab.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1;
+    const { left, right } = tab.getBoundingClientRect();
+    const viewportLeft = el.getBoundingClientRect().left + el.clientLeft;
+    return left >= viewportLeft - 1 && right <= viewportLeft + el.clientWidth + 1;
   })).toBe(true);
   // Sidste fane er slutningen af raekken: intet tegn paa mere oven paa den.
   await expect(hintFor(list)).toHaveCount(0);
+  await expect(leftHintFor(list)).toBeVisible();
 });
 
 test("computer: fanerækkerne har intet tegn paa mere", async ({ page }) => {
@@ -81,5 +94,6 @@ test("computer: fanerækkerne har intet tegn paa mere", async ({ page }) => {
     await page.goto(path);
     await expect(firstTabList(page)).toBeVisible();
     await expect(page.getByTestId("tab-overflow-hint")).toBeHidden();
+    await expect(page.getByTestId("tab-overflow-hint-left")).toBeHidden();
   }
 });

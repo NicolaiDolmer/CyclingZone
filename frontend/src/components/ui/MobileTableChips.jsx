@@ -16,7 +16,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TableIcon } from "./icons/index.jsx";
-import { OverflowHint, useOverflowHint } from "./Tabs.jsx";
 import {
   MOBILE_COLUMN_COUNT,
   applyMobileChipOrder,
@@ -119,45 +118,31 @@ export function FullTableToggle({ fullTable, onToggle }) {
   );
 }
 
-// #9447 (MOBILE_TASTE: "Giv vandret rul et scroll-hint"): chip-raekken ruller
-// vandret, og en chip, der er skaaret af ved "Fuld tabel", faar samme tegn paa
-// mere som fanerækkerne (OverflowHint fra Tabs.jsx). Tegnet ligger i raekkens
-// egen ramme, saa "Fuld tabel" bliver staaende urørt i hoejre kant.
 export function MobileColumnChips({ columns, selected, onPick, fullTable, onToggleFullTable }) {
   const { t } = useTranslation("common");
-  const scrollerRef = useRef(null);
-  const hasMore = useOverflowHint(scrollerRef, { itemSelector: "button" });
   const base =
     "flex-none inline-flex items-center gap-1.5 rounded-cz-pill border px-2.5 min-h-[32px] " +
     "font-data text-2xs font-semibold uppercase tracking-[.06em] transition-colors duration-150";
   return (
     <div className="mb-2 flex items-center gap-1.5">
-      <div className="relative flex min-w-0 flex-1">
-        <div
-          ref={scrollerRef}
-          className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
-          role="group"
-          aria-label={t("table.columnsLabel")}
-        >
-          {columns.map((col) => {
-            const active = selected.includes(col.key);
-            return (
-              <button
-                key={col.key}
-                type="button"
-                onClick={() => onPick(col.key)}
-                aria-pressed={active}
-                disabled={fullTable}
-                className={`${base} ${
-                  active ? "border-cz-1 text-cz-1" : "border-cz-border text-cz-2 hover:text-cz-1"
-                } ${fullTable ? "opacity-40" : ""}`}
-              >
-                {mobileColumnLabel(col)}
-              </button>
-            );
-          })}
-        </div>
-        {hasMore && <OverflowHint testId="chip-overflow-hint" />}
+      <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label={t("table.columnsLabel")}>
+        {columns.map((col) => {
+          const active = selected.includes(col.key);
+          return (
+            <button
+              key={col.key}
+              type="button"
+              onClick={() => onPick(col.key)}
+              aria-pressed={active}
+              disabled={fullTable}
+              className={`${base} ${
+                active ? "border-cz-1 text-cz-1" : "border-cz-border text-cz-2 hover:text-cz-1"
+              } ${fullTable ? "opacity-40" : ""}`}
+            >
+              {mobileColumnLabel(col)}
+            </button>
+          );
+        })}
       </div>
       <button
         type="button"
