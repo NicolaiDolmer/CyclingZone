@@ -57,7 +57,6 @@
   "debt": {
     "label": "Dette totale",
     "ceiling": "Plafond : {value} CZ$",
-    "headroom": "Marge sous le plafond : {value} CZ$",
     "accruedInterest": "Dont {value} CZ$ d'intérêts courus"
   },
   "prize": {

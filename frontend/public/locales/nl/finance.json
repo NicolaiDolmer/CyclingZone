@@ -57,7 +57,6 @@
   "debt": {
     "label": "Totale schuld",
     "ceiling": "Plafond: {value} CZ$",
-    "headroom": "Ruimte onder het plafond: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ opgebouwde rente"
   },
   "prize": {

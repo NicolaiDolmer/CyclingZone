@@ -448,7 +448,7 @@ import {
 // produktionen faktisk regner med, ikke en JSON de selv har indlæst ved boot.
 import { loadValuationModelCached } from "../lib/riderValuationModelSelect.js";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypes.js";
-import { ageForSeason } from "../lib/riderProgressionEngine.js";
+import { ageForSeason, loadTeamRetiringRiderIds } from "../lib/riderProgressionEngine.js";
 import { scoutBandAge, resolveScoutBandSeasonNumber } from "../lib/scoutBandAge.js";
 import {
   RETIREMENT_NOTICE_COLUMNS,
@@ -11839,6 +11839,19 @@ async function loadForecastDefaultContract({ teamId, currentSeasonNumber, active
   }
 }
 
+// #4025: ryttere der går på pension ved det næste skifte, så prognosens løn er den,
+// lønkørslen trækker. Fejler opslaget, tælles alle med som lønkørslen også gør
+// (economyEngine, #4153), og fejlen sendes til Sentry.
+async function loadForecastRetiringRiderIds(teamId, currentSeasonNumber) {
+  if (!Number.isInteger(currentSeasonNumber)) return new Set();
+  try {
+    return await loadTeamRetiringRiderIds({ supabase, teamId, seasonNumber: currentSeasonNumber + 1 });
+  } catch (err) {
+    captureException(err);
+    return new Set();
+  }
+}
+
 // Aggregerer alle inputs til pure-function computeFinanceForecast og returnerer
 // projected sponsor/prize/salary/loan_interest + 🟢/🟡/🔴 risk-tier +
 // warnings. Kaldes fra Dashboard og FinancePage.
@@ -11873,7 +11886,9 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         // prognosen viser et velformet, plausibelt og forkert tal.
         .from("riders")
         .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season")
-        .eq("team_id", teamId),
+        .eq("team_id", teamId)
+        // #4025: samme afgrænsning som sæsonskifte-opgørelsen nedenfor.
+        .or("is_retired.is.null,is_retired.eq.false"),
       supabase
         .from("loans")
         .select("amount_remaining, interest_rate")
@@ -12037,6 +12052,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       upkeepPerRaceDay: await isUpkeepPerRaceDayEnabled(supabase),
       // #6936: upkeep, facilitets-upkeep og akademi-drift fjernet når on.
       noUpkeep: await isEconomyNoUpkeepEnabled(supabase),
+      retiringRiderIds: await loadForecastRetiringRiderIds(teamId, currentSeasonNumber),
     });
 
     // Backward-compat: spred det første (præcise) forecast på root.
@@ -12200,6 +12216,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       upkeepPerRaceDay: await isUpkeepPerRaceDayEnabled(supabase),
       // #6936: kvitteringen viser ingen upkeep-/drift-trin når on.
       noUpkeep: await isEconomyNoUpkeepEnabled(supabase),
+      retiringRiderIds: await loadForecastRetiringRiderIds(teamId, currentSeasonNumber),
     });
 
     const preview = buildSeasonSwitchPreview({

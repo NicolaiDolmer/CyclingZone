@@ -57,7 +57,6 @@
   "debt": {
     "label": "Deuda total",
     "ceiling": "Tope: {value} CZ$",
-    "headroom": "Margen bajo el tope: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ de intereses acumulados"
   },
   "prize": {

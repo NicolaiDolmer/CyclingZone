@@ -83,6 +83,9 @@ export const S2_SOURCE_REASON_CODES = Object.freeze({
   facility_upkeep: [FINANCE_REASON.SEASON_START_FACILITY_UPKEEP],
   staff_salary: [FINANCE_REASON.SEASON_START_STAFF_SALARY],
   academy_drift: [FINANCE_REASON.SEASON_START_ACADEMY_DRIFT],
+  // #4025: divisions-tillægget indgår i prognosens net (projected_net), så det
+  // skal også være med i summen til i dag.
+  division_adjustment: [FINANCE_REASON.SEASON_START_DIVISION_ADJUSTMENT],
 });
 
 const S2_SOURCE_KEYS = Object.keys(S2_SOURCE_REASON_CODES);
@@ -98,10 +101,8 @@ const REASON_TO_SOURCE_KEY = buildReasonCodeIndex();
 
 /**
  * Aggregerer sæsonens REALISEREDE finance_transactions op i buckets.
- * Løn er BEVIDST UDELADT herfra — se buildSeasonSwitchPreview: løn er en
- * kontrakt-forpligtelse (riders.salary), ikke en allerede-bogført transaktion,
- * fordi SEASON_END_SALARY først bogføres ved sæsonskiftet selv (samme grund
- * til at kortet viser en "signed contracts"-chip på løn-rækken).
+ * Rytterlønnen er ikke med her; den hentes af sumBookedSalary, fordi et hold uden
+ * bogført løn skal kunne skelnes fra et hold med 0 i løn.
  *
  * Ukendte/ikke-klassificerede reason_codes (transfers, lån, admin osv.) tælles
  * bevidst IKKE med — bucketterne er driftsøkonomien, ikke hele ledgeret.
@@ -114,6 +115,18 @@ export function aggregateS2RealizedSources(transactions) {
     sums[key] += Number(tx.amount) || 0;
   }
   return sums;
+}
+
+/**
+ * #4025 · Sæsonens bogførte rytterløn. Trods navnet bogføres SEASON_END_SALARY ved
+ * sæsonens START på den nye sæson (economyEngine.processTeamSeasonPayroll), eller
+ * løbende ved daglig løn. Returnerer null, når intet er bogført (fx et hold
+ * oprettet midt i sæsonen). Kontrakternes løn er aldrig en erstatning.
+ */
+export function sumBookedSalary(transactions) {
+  const rows = (transactions || []).filter((tx) => tx?.reason_code === FINANCE_REASON.SEASON_END_SALARY);
+  if (rows.length === 0) return null;
+  return rows.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
 }
 
 /**
@@ -251,6 +264,7 @@ export function buildSettlementSteps({ startingBalance, s3Mapped }) {
 
 export function buildSeasonSwitchPreview({ transactions, riders, startingBalance, s3 }) {
   const s2Sources = aggregateS2RealizedSources(transactions);
+  const salaryBooked = sumBookedSalary(transactions);
   const riderRows = buildRiderSalaryRows(riders);
   const riderSummary = summarizeRiderSalaryRows(riderRows);
 
@@ -281,9 +295,14 @@ export function buildSeasonSwitchPreview({ transactions, riders, startingBalance
   return {
     s2: {
       ...s2Sources,
-      // #3989 (låst design punkt 2 i #4011): kontrakt-forpligtelse, ikke en
-      // bogført transaktion — "signed contracts"-chippen i UI'et forklarer
-      // hvorfor denne linje ser anderledes ud end de øvrige.
+      // #4025: det, der faktisk er trukket i løn denne sæson. null = intet bogført.
+      salary_booked: salaryBooked,
+      salary_is_booked: salaryBooked !== null,
+      // Summen til i dag af de bogførte driftslinjer her i `s2`. Handler, lån og
+      // andre engangsposter er ikke med (samme afgrænsning som prognosen).
+      net_to_date: S2_SOURCE_KEYS.reduce((sum, key) => sum + s2Sources[key], salaryBooked ?? 0),
+      // Nuværende trups kontraktløn for en hel sæson. IKKE det bogførte: køb, salg
+      // og forlængelser flytter den. Kun her for ældre klienter.
       salary: -riderSummary.total_contract_salary,
       salary_is_contract: true,
     },

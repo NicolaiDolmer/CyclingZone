@@ -399,7 +399,7 @@
       "toggleAria": "Vælg hvilken sæsons kolonne der skal vises"
     },
     "chip": {
-      "signedContracts": "Underskrevne kontrakter"
+      "noWagesBooked": "Ingen løn bogført i denne sæson"
     },
     "row": {
       "sponsorBase": "Sponsor (base)",

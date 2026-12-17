@@ -57,7 +57,6 @@
   "debt": {
     "label": "Total debt",
     "ceiling": "Cap: {value} CZ$",
-    "headroom": "Room under cap: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ interest accrued"
   },
   "prize": {
