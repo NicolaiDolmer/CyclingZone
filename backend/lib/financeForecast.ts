@@ -21,6 +21,7 @@
  * funktionen testbar uden Supabase-mock og giver os deterministiske unit-tests.
  */
 
+import { isContractAwaitingRelease } from "./contractOfferEligibility.js";
 import {
   buildSponsorStandingsContext,
   computeSponsorForSeason,
@@ -354,7 +355,10 @@ export function computeFinanceForecast({
   // Rolling avg halter efter et roster i fremgang, og en prognose der viser
   // MINDRE end hvad samme roster allerede har tjent i år, er misvisende.
   // Friskeste evidens for roster'ets indtjeningsevne vinder.
-  const rollingPrize = (riders || []).reduce(
+  //
+  // #8966: en rytter, der går på pension ved skiftet, kører ikke næste sæson.
+  const stayingRiders = (riders || []).filter((r) => !retiringRiderIds.has(r?.id));
+  const rollingPrize = stayingRiders.reduce(
     (sum, r) => sum + (r?.prize_earnings_bonus || 0),
     0
   );
@@ -377,10 +381,9 @@ export function computeFinanceForecast({
     }
     return Number(r.salary) || 0;
   };
-  const payrollRiders = (riders || []).filter((r) => !retiringRiderIds.has(r?.id));
   const totalSalary = usesNewWageSystem
-    ? payrollRiders.reduce((sum, r) => sum + riderSalaryForSeason(r), 0)
-    : payrollRiders.reduce((sum, r) => sum + (r?.salary || 0), 0);
+    ? stayingRiders.reduce((sum, r) => sum + riderSalaryForSeason(r), 0)
+    : stayingRiders.reduce((sum, r) => sum + (r?.salary || 0), 0);
   const projectedSalary = -totalSalary || 0;
 
   // Lånerente = sum(amount_remaining × interest_rate). Forudsætter at lånet
@@ -582,7 +585,7 @@ export function computeFinanceForecast({
       debt_ratio: debtRatio,
       rider_count: (riders || []).length,
       // #4025: hvor mange af dem der ikke er med i lønnen, fordi de stopper.
-      retiring_rider_count: (riders || []).length - payrollRiders.length,
+      retiring_rider_count: (riders || []).length - stayingRiders.length,
       active_loan_count: (activeLoans || []).length,
       current_season_number: currentSeasonNumber,
       target_season_number: seasonNumber,
@@ -875,4 +878,13 @@ export function computeMultiSeasonForecast({
     },
     warnings_all: allWarnings,
   };
+}
+
+/**
+ * #8966 · Truppen, prognosen regner med: uden ryttere, hvis kontrakt allerede er
+ * udløbet, og som kun kører et etapeløb færdigt. Lønkørslen springer dem over, og de
+ * kan ikke forlænges. Kaldes med den aktive sæson, ikke den sæson, der regnes frem til.
+ */
+export function forecastRoster<R extends { contract_end_season?: number | null }>(riders: R[], activeSeasonNumber: number | null): R[] {
+  return riders.filter((rider) => !isContractAwaitingRelease(rider.contract_end_season, activeSeasonNumber));
 }

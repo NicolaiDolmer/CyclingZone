@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import {
   computeFinanceForecast,
   computeMultiSeasonForecast,
-  FORECAST_THRESHOLDS,
-} from "./financeForecast.ts";
+  FORECAST_THRESHOLDS, forecastRoster } from "./financeForecast.ts";
 import { computeFrozenSalary } from "./contractSeed.js";
 import {
   SALARY_RATE_PRODUCTION,
@@ -1081,4 +1080,28 @@ test("computeMultiSeasonForecast (#4025): den pensionerede er ude i alle sæsone
     retiringRiderIds: new Set(["retires"]),
   });
   assert.deepEqual(result.forecasts.map((f) => f.projected_salary), [-55_000, -55_000, -55_000]);
+});
+
+test("computeFinanceForecast (#8966): en rytter på vej på pension tæller ikke i præmieestimatet", () => {
+  const riders = [
+    { id: "stays", salary: 1_000, prize_earnings_bonus: 40_000, contract_end_season: 6 },
+    { id: "retires", salary: 1_000, prize_earnings_bonus: 15_000, contract_end_season: 6 },
+  ];
+  const base = { team: { division: 2, sponsor_income: 240_000 }, riders, targetSeasonNumber: 5 };
+  const all = computeFinanceForecast(base);
+  const result = computeFinanceForecast({ ...base, retiringRiderIds: new Set(["retires"]) });
+  assert.equal(all.inputs.prize_rolling_avg, 55_000);
+  assert.equal(result.inputs.prize_rolling_avg, 40_000);
+  assert.equal(result.projected_prize, 40_000);
+});
+
+test("forecastRoster (#8966): kun ryttere med allerede udløbet kontrakt er ude", () => {
+  const riders = [
+    { id: "expired", contract_end_season: 3 },
+    { id: "expires-now", contract_end_season: 4 },
+    { id: "later", contract_end_season: 6 },
+    { id: "none", contract_end_season: null },
+  ];
+  assert.deepEqual(forecastRoster(riders, 4).map((r) => r.id), ["expires-now", "later", "none"]);
+  assert.equal(forecastRoster(riders, null).length, 4);
 });

@@ -379,7 +379,7 @@ import {
   computeDebtRatio,
   computeSustainabilityTier,
 } from "../lib/economyAdminDashboard.ts";
-import { computeFinanceForecast, computeMultiSeasonForecast } from "../lib/financeForecast.ts";
+import { computeFinanceForecast, computeMultiSeasonForecast, forecastRoster } from "../lib/financeForecast.ts";
 import { isUpkeepPerRaceDayEnabled } from "../lib/upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "../lib/economyNoUpkeepFlag.ts";
 import { buildSeasonFinanceReport, summarizePrizes } from "../lib/seasonFinanceReport.js";
@@ -11992,7 +11992,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       team,
       boardModifier,
       pulloutFactor,
-      riders,
+      riders: forecastRoster(riders, currentSeasonNumber),
       activeLoans,
       totalDebt,
       debtCeiling,
@@ -12081,7 +12081,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       // Test-mode: processSeasonStart neutraliserer hele modifier-stakken → 1.0.
       boardModifier: boardTestMode ? 1.0 : computeBoardBaseModifier(state.boards),
       pulloutFactor: boardTestMode ? 1.0 : state.pulloutFactor,
-      riders: state.riders,
+      riders: forecastRoster(state.riders, currentSeasonNumber),
       activeLoans: state.loans,
       totalDebt: state.loans.reduce((sum, l) => sum + (l.amount_remaining || 0), 0),
       debtCeiling: state.loanConfigs[0]?.debt_ceiling ?? null,
