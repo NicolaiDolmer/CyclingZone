@@ -31,30 +31,54 @@ export interface HistoryData {
   bids: Record<string, any>[];
 }
 
+/** Rækkens tilstand set fra mit hold (OWN_TEAM). */
+export type HistoryKind = "won" | "sold" | "self" | "unsold" | "myUnsold" | "others";
+
 /**
  * `count` afsluttede auktioner med faste, opdigtede værdier (samme liste hver
  * gang). Rækkefølgen efter sluttid er i = 0 nyest. Blandingen dækker alle
- * rækkens tilstande:
- *   i % 6 === 0  jeg købte (hver anden uden sælger: en fri rytter)
- *   i % 6 === 1  jeg solgte
- *   i % 6 === 2  ingen bud (ikke solgt)
- *   i === 9      jeg købte min egen rytter tilbage (intern handel)
- *   resten       en handel mellem to andre hold
+ * rækkens tilstande, og der er flere købte end solgte, så et byttet filter
+ * eller tal kan ses:
+ *   i % 7 === 0 | 4  jeg købte (hver anden uden sælger: en fri rytter;
+ *                    i % 14 === 0: rytteren har siden forladt mit hold)
+ *   i % 7 === 1      jeg solgte (rytteren flyttede til køberen, som i spillet)
+ *   i % 7 === 2      en andens auktion uden bud (ikke solgt)
+ *   i % 7 === 5      min auktion uden bud; rytteren har siden forladt mit hold
+ *   i === 9          jeg købte min egen rytter tilbage (intern handel)
+ *   resten           en handel mellem to andre hold
  */
+export function kindOf(i: number): HistoryKind {
+  if (i === 9) return "self";
+  switch (i % 7) {
+    case 0: case 4: return "won";
+    case 1: return "sold";
+    case 2: return "unsold";
+    case 5: return "myUnsold";
+    default: return "others";
+  }
+}
+
 export function buildHistory(count = 34): HistoryData {
   const auctions: Record<string, any>[] = [];
   const bids: Record<string, any>[] = [];
   for (let i = 0; i < count; i++) {
     const other = TEAMS[i % TEAMS.length];
     const another = TEAMS[(i + 1) % TEAMS.length];
-    const kind = i === 9 ? "self" : i % 6 === 0 ? "won" : i % 6 === 1 ? "sold" : i % 6 === 2 ? "unsold" : "others";
-    const seller = kind === "self" || kind === "sold" ? OWN_TEAM : kind === "won" && i % 12 === 0 ? null : other;
-    const winner = kind === "self" || kind === "won" ? OWN_TEAM : kind === "unsold" ? null : another;
+    const kind = kindOf(i);
+    const seller = kind === "self" || kind === "sold" || kind === "myUnsold" ? OWN_TEAM
+      : kind === "won" && i % 2 === 0 ? null : other;
+    const winner = kind === "self" || kind === "won" ? OWN_TEAM
+      : kind === "unsold" || kind === "myUnsold" ? null : another;
     // Faldende sluttid og en pris, der ikke følger tiden, så sortering på pris
     // giver en anden rækkefølge end sortering på tid.
     const day = String(28 - Math.floor(i / 2)).padStart(2, "0");
     const hour = String(20 - (i % 2) * 3).padStart(2, "0");
     const price = 150000 + ((i * 137) % 29) * 35000;
+    // Hvor rytteren står i dag: hos vinderen efter et salg, hos sælgeren uden
+    // salg, og nogle gange videre til et tredje hold (fyret eller solgt igen).
+    // Siden må aldrig aflede købt/solgt af det.
+    const leftSince = (kind === "won" && i % 14 === 0) || kind === "myUnsold";
+    const riderTeam = leftSince ? other : (winner ?? seller ?? other);
     const rider = {
       id: `r9447-${i}`,
       firstname: FIRST[i % FIRST.length],
@@ -62,8 +86,7 @@ export function buildHistory(count = 34): HistoryData {
       birthdate: `${1992 + (i % 12)}-0${1 + (i % 9)}-1${i % 9}`,
       is_u25: false,
       nationality_code: NATIONS[i % NATIONS.length],
-      // Siden regner «jeg solgte» ud fra, at rytteren stadig står hos sælgeren.
-      team_id: kind === "sold" || kind === "self" ? OWN_TEAM.id : (winner ?? seller ?? other).id,
+      team_id: riderTeam.id,
     };
     const id = `a9447-${i}`;
     auctions.push({
@@ -151,22 +174,42 @@ export function answerHistoryQuery(rawUrl: string, data: HistoryData): { rows: R
 }
 
 /** Prøverne: svarer på historikkens kald i en Playwright-route (oven på installNetworkMocks). */
-export async function routeHistory(page: Page, data: HistoryData): Promise<void> {
-  const handler = (route: Route) => {
+export interface RouteOptions {
+  /** Statuskode for bud-kaldet (fx 500 for at prøve et fejlet kald). */
+  bidsStatus?: number;
+  /** Ventetid i ms før svaret på et kald; prøver sene svar ved hurtige skift. */
+  delay?: (url: string) => number;
+  /** Sand: historikkens rækkekald (ikke nøgletallene) svarer med 500. */
+  failRows?: () => boolean;
+}
+
+/** Sidens rækkekald (ikke nøgletallenes): det eneste, der beder om ryttere. */
+export const isRowsRequest = (url: string) => url.includes("/auctions?") && url.includes("rider");
+
+export async function routeHistory(page: Page, data: HistoryData, options: RouteOptions = {}): Promise<void> {
+  const handler = async (route: Route) => {
     const request = route.request();
     const answer = request.method() === "GET" ? answerHistoryQuery(request.url(), data) : null;
     if (!answer) return route.fallback();
+    const wait = options.delay?.(request.url()) ?? 0;
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    const headers = {
+      "access-control-allow-origin": request.headers().origin || "*",
+      "access-control-allow-credentials": "true",
+      "access-control-expose-headers": "Content-Range",
+    };
+    if (options.failRows?.() && isRowsRequest(request.url())) {
+      return route.fulfill({ status: 500, contentType: "application/json", headers, body: JSON.stringify({ message: "e2e" }) });
+    }
+    if (options.bidsStatus && request.url().includes("/auction_bids")) {
+      return route.fulfill({ status: options.bidsStatus, contentType: "application/json", headers, body: JSON.stringify({ message: "e2e" }) });
+    }
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      headers: {
-        "access-control-allow-origin": request.headers().origin || "*",
-        "access-control-allow-credentials": "true",
-        "access-control-expose-headers": "Content-Range",
-        "Content-Range": `0-${Math.max(answer.rows.length - 1, 0)}/${answer.total}`,
-      },
+      headers: { ...headers, "Content-Range": `0-${Math.max(answer.rows.length - 1, 0)}/${answer.total}` },
       body: JSON.stringify(answer.rows),
-    });
+    }).catch(() => {});
   };
   await page.route("**/rest/v1/auctions?**", handler);
   await page.route("**/rest/v1/auction_bids?**", handler);

@@ -38,6 +38,7 @@ const HISTORY = buildHistory(34);
 const VIEWPORTS = {
   "1440": { width: 1440, height: 900 },
   "390": { width: 390, height: 844 },
+  "360": { width: 360, height: 800 },
 } as const;
 type Build = keyof typeof DIST;
 type Width = keyof typeof VIEWPORTS;
@@ -49,7 +50,7 @@ async function open(browser: Browser, base: string, width: Width, state: Switch,
     baseURL: base,
     viewport: VIEWPORTS[width],
     deviceScaleFactor: 2,
-    hasTouch: width === "390",
+    hasTouch: width !== "1440",
     locale: "da-DK",
     colorScheme: theme === "moerk" ? "dark" : "light",
   });
@@ -87,6 +88,8 @@ function measure(page: Page) {
       wholeRowsAboveFold: rows.filter((r) => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; }).length,
       bidWarControl: button ? { width: Math.round(button.getBoundingClientRect().width), height: Math.round(button.getBoundingClientRect().height) } : null,
       tableWiderThanFrame: scroller.scrollWidth > scroller.clientWidth + 1,
+      // Hvor meget en knap i tabellen stikker ud over tabellens ramme (0 = hel).
+      buttonClipPx: Math.max(0, ...[...table.querySelectorAll("tbody button")].map((b) => Math.round(b.getBoundingClientRect().right - scroller.getBoundingClientRect().right))),
       pageScrollsSideways: document.scrollingElement!.scrollWidth > document.scrollingElement!.clientWidth + 1,
       // Holdnavnets linje (spanet om linket): 20 px = én linje.
       teamNameLineHeights: [...new Set([...table.querySelectorAll("tbody a[href^='/teams/']")].map((a) => Math.round(a.parentElement!.getBoundingClientRect().height)))],
@@ -107,7 +110,7 @@ try {
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
-      for (const width of ["1440", "390"] as Width[]) {
+      for (const width of ["1440", "390", "360"] as Width[]) {
         for (const state of ["slukket", "taendt"] as Switch[]) {
           // «Før» er main i lyst tema; «efter» tages i lyst og mørkt tema.
           for (const theme of (build === "foer" ? ["lys"] : ["lys", "moerk"]) as Theme[]) {
@@ -152,6 +155,6 @@ try {
   await browser.close();
 }
 writeFileSync(resolve(OUT, "measurements.json"), `${JSON.stringify(measurements, null, 2)}\n`);
-console.table(measurements.map(({ file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, bidWarControl, tableWiderThanFrame, pageScrollsSideways, teamNameLineHeights }: any) => ({
-  file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, control: bidWarControl ? `${bidWarControl.width}x${bidWarControl.height}` : null, tableWiderThanFrame, pageScrollsSideways, teamNameLines: teamNameLineHeights.join("/"),
+console.table(measurements.map(({ file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, bidWarControl, tableWiderThanFrame, buttonClipPx, pageScrollsSideways, teamNameLineHeights }: any) => ({
+  file, engine, frame, rowHeightMin, rowHeightMax, wholeRowsAboveFold, control: bidWarControl ? `${bidWarControl.width}x${bidWarControl.height}` : null, tableWiderThanFrame, buttonClipPx, pageScrollsSideways, teamNameLines: teamNameLineHeights.join("/"),
 })));

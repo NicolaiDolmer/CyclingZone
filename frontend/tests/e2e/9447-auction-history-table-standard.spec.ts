@@ -1,30 +1,54 @@
 // #9447 · Auktionshistorik på tabelstandarden (TASTE P25) bag kontakten
 // `tanstack_table_9074`.
 //
-// Slukket: siden tegner den gamle DataTable gennem EngineDataTable.
-// Tændt på computeren: tabellen tegnes af den fælles TanstackDataTable med
-// standardens ramme, kolonneark og lave rækker.
+// Slukket på computer: mains opdeling ordret (ejer 17/12, 3A), gennem den
+// gamle DataTable i EngineDataTable, så tabellen passer i sidens bredde.
+// Tændt på computer: den fælles TanstackDataTable med standardens ramme,
+// kolonneark og lave rækker.
 // Telefonen (D-047) er ens med slukket og tændt kontakt.
-// Auktionerne er opdigtede (9447-auction-history.fixture.ts).
+//
+// Dataprøverne læser hver række og sammenligner med prøvedataene: købt,
+// solgt, intern handel, usolgt og andres handler, prisens fortegn og hvert
+// filter. Auktionerne er opdigtede (9447-auction-history.fixture.ts).
+import { readFileSync } from "node:fs";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import type { Page, TestInfo } from "@playwright/test";
-import { buildHistory, routeHistory } from "./9447-auction-history.fixture.ts";
+import { OWN_TEAM, buildHistory, isRowsRequest, routeHistory, type HistoryData, type RouteOptions } from "./9447-auction-history.fixture.ts";
 
 const HISTORY = buildHistory(34);
 const PAGE_SIZE = 30;
+const DA = JSON.parse(readFileSync(new URL("../../public/locales/da/auctions.json", import.meta.url), "utf8"));
 
-async function openHistory(page: Page, tableSwitch: boolean) {
+type Auction = HistoryData["auctions"][number];
+const riderName = (a: Auction) => `${a.rider.firstname} ${a.rider.lastname}`;
+const bySortDefault = (rows: Auction[]) => rows.slice().sort((a, b) =>
+  String(b.actual_end).localeCompare(String(a.actual_end)) || b.current_price - a.current_price);
+
+// Hvad siden skal vise for en auktion, set fra mit hold.
+const iBought = (a: Auction) => a.current_bidder_id === OWN_TEAM.id && a.seller_team_id !== OWN_TEAM.id;
+const iSold = (a: Auction) => a.seller_team_id === OWN_TEAM.id && a.current_bidder_id != null && a.current_bidder_id !== OWN_TEAM.id;
+const isSelf = (a: Auction) => a.current_bidder_id === OWN_TEAM.id && a.seller_team_id === OWN_TEAM.id;
+const WON = HISTORY.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id);
+const SOLD = HISTORY.auctions.filter((a) => a.seller_team_id === OWN_TEAM.id && a.current_bidder_id != null);
+
+const daNumber = (n: number) => new Intl.NumberFormat("da-DK").format(n);
+
+async function openHistory(page: Page, tableSwitch: boolean, options: RouteOptions = {}) {
   await installNetworkMocks(page);
   await stabilizePage(page);
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: tableSwitch } }));
-  await routeHistory(page, HISTORY);
+  await routeHistory(page, HISTORY, options);
   await login(page);
   await page.goto("/auctions/history");
-  await expect(page.locator("tbody tr")).toHaveCount(PAGE_SIZE);
 }
 
-const desktopOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name !== "desktop-chromium", "standardens ramme gælder computeren");
+async function openLoaded(page: Page, tableSwitch: boolean, options: RouteOptions = {}) {
+  await openHistory(page, tableSwitch, options);
+  await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+}
+
+const desktopOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name !== "desktop-chromium", "computerens tabel");
 const phoneOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name === "desktop-chromium", "D-047 gælder telefonen");
 
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/[\u2060↑↓]/g, "").trim()));
@@ -32,20 +56,98 @@ const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateA
   (rows, n) => rows.slice(0, n).map((row) => row.querySelector('a[href^="/riders/"]')?.textContent?.trim() ?? ""),
   count,
 );
+/** Rytternavn → rækkens synlige tekst. */
+const rowTexts = (page: Page) => page.locator("tbody tr").evaluateAll((rows) => Object.fromEntries(rows
+  .map((row) => [row.querySelector('a[href^="/riders/"]')?.textContent?.trim() ?? "", (row as HTMLElement).innerText.replace(/\s+/g, " ")])
+  .filter(([name]) => name)));
+const filterButton = (page: Page, name: RegExp | string) => page.getByRole("group").getByRole("button", { name });
+
+/** Hver række viser købt/solgt/intern handel og prisens fortegn efter vinderen. */
+async function expectRowsMatchData(page: Page, rows: Auction[], { badges, currency }: { badges: boolean; currency: boolean }) {
+  const texts = await rowTexts(page);
+  expect(Object.keys(texts).length).toBe(rows.length);
+  for (const a of rows) {
+    const text = texts[riderName(a)];
+    expect(text, riderName(a)).toBeDefined();
+    const amount = `${daNumber(a.current_price)}${currency ? " CZ$" : ""}`;
+    if (!a.current_bidder_id) {
+      expect(text, riderName(a)).toContain(DA.history.notSold);
+    } else if (iBought(a)) {
+      expect(text, riderName(a)).toContain(`-${amount}`);
+    } else if (iSold(a)) {
+      expect(text, riderName(a)).toContain(`+${amount}`);
+    } else {
+      expect(text, riderName(a)).toContain(amount);
+      expect(text, riderName(a)).not.toContain(`-${amount}`);
+      expect(text, riderName(a)).not.toContain(`+${amount}`);
+    }
+    if (!badges) continue;
+    const words = text.split(" ");
+    expect(words.includes(DA.history.badgeBought), `${riderName(a)} Købt`).toBe(iBought(a));
+    expect(words.includes(DA.history.badgeSold), `${riderName(a)} Solgt`).toBe(iSold(a));
+    expect(text.includes(DA.history.badgeSelf), `${riderName(a)} intern`).toBe(isSelf(a));
+  }
+}
+
+test.describe("data", () => {
+  test("prøvedataene har forskelligt antal købte og solgte og alle rækkens tilstande", () => {
+    expect(WON.length).not.toBe(SOLD.length);
+    // Et køb, hvor rytteren siden har forladt mit hold, og min auktion uden bud,
+    // hvor rytteren har forladt mit hold: begge narrede den gamle logik.
+    expect(HISTORY.auctions.some((a) => iBought(a) && a.rider.team_id !== OWN_TEAM.id)).toBe(true);
+    expect(HISTORY.auctions.some((a) => a.seller_team_id === OWN_TEAM.id && !a.current_bidder_id && a.rider.team_id !== OWN_TEAM.id)).toBe(true);
+    // Et salg, hvor rytteren står hos køberen, som i spillet.
+    expect(HISTORY.auctions.some((a) => iSold(a) && a.rider.team_id === a.current_bidder_id)).toBe(true);
+    expect(HISTORY.auctions.some(isSelf)).toBe(true);
+  });
+
+  for (const tableSwitch of [false, true]) {
+    test(`${tableSwitch ? "tændt" : "slukket"} kontakt: hver række viser købt, solgt og pris efter vinderen, ikke efter hvor rytteren står i dag`, async ({ page }, testInfo) => {
+      const phone = testInfo.project.name !== "desktop-chromium";
+      await openLoaded(page, tableSwitch);
+      await expectRowsMatchData(page, bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE), { badges: !phone, currency: !phone });
+    });
+
+    test(`${tableSwitch ? "tændt" : "slukket"} kontakt: hvert filter viser sine rækker, og tallet i filteret passer`, async ({ page }, testInfo) => {
+      const phone = testInfo.project.name !== "desktop-chromium";
+      await openLoaded(page, tableSwitch);
+      await expect(filterButton(page, /^Alle$/i)).toHaveAttribute("aria-pressed", "true");
+      await expect(filterButton(page, new RegExp(`^${DA.history.badgeBought} \\(${WON.length}\\)$`, "i"))).toBeVisible();
+      await expect(filterButton(page, new RegExp(`^${DA.history.badgeSold} \\(${SOLD.length}\\)$`, "i"))).toBeVisible();
+
+      await filterButton(page, /^Købt/i).click();
+      await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(WON.length);
+      await expectRowsMatchData(page, bySortDefault(WON), { badges: !phone, currency: !phone });
+
+      await filterButton(page, /^Solgt/i).click();
+      await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(SOLD.length);
+      await expectRowsMatchData(page, bySortDefault(SOLD), { badges: !phone, currency: !phone });
+
+      await filterButton(page, /^Alle$/i).click();
+      await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    });
+  }
+});
 
 test.describe("computer", () => {
   test.beforeEach(async ({}, testInfo) => desktopOnly(testInfo));
 
-  test("slukket kontakt: historikken tegner den gamle tabel uden standardens ramme", async ({ page }) => {
-    await openHistory(page, false);
+  test("slukket kontakt: mains opdeling ordret, og tabellen passer i sidens bredde", async ({ page }) => {
+    await openLoaded(page, false);
     await expect(page.locator("table")).toHaveCount(1);
     await expect(page.locator("[data-table-engine]")).toHaveCount(0);
     await expect(page.locator("[data-table-frame]")).toHaveCount(0);
     await expect(page.getByTestId("table-columns-open")).toHaveCount(0);
+    expect(await headerTexts(page)).toEqual(["Nation", "Rytter", "Status", "Sælger", "Vinder", "Bud", "Pris", "Tidspunkt"]);
+    const fit = await page.locator("table").evaluate((table) => ({ table: table.getBoundingClientRect().width, frame: table.parentElement!.clientWidth }));
+    expect(fit.table).toBeLessThanOrEqual(fit.frame);
+    // «Se budkrigen» står under navnet som på main.
+    const button = page.locator("tbody").getByRole("button", { name: "Se budkrigen" }).first();
+    expect(await button.evaluate((b) => Boolean(b.closest("td")!.querySelector('a[href^="/riders/"]')))).toBe(true);
   });
 
   test("tændt kontakt: historikkens tabel tegnes af TanstackDataTable, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
-    await openHistory(page, true);
+    await openLoaded(page, true);
     const engine = page.locator('[data-table-engine="tanstack"]');
     await expect(engine).toHaveCount(1);
     await expect(page.locator("table")).toHaveCount(1);
@@ -56,8 +158,8 @@ test.describe("computer", () => {
   });
 
   test("tændt kontakt: sortering går gennem tabellens overskrifter", async ({ page }) => {
-    await openHistory(page, true);
-    const time = page.getByRole("columnheader", { name: /^Tidspunkt/ });
+    await openLoaded(page, true);
+    const time = page.getByRole("columnheader", { name: /^Tid/ });
     const price = page.getByRole("columnheader", { name: /^Pris/ });
     await expect(time).toHaveAttribute("aria-sort", "descending");
     const before = await firstNames(page);
@@ -67,17 +169,8 @@ test.describe("computer", () => {
     await expect.poll(() => firstNames(page)).not.toEqual(before);
   });
 
-  test("tændt kontakt: filteret Alle, Købt, Solgt er den fælles Segmented", async ({ page }) => {
-    await openHistory(page, true);
-    const filter = page.getByRole("group").filter({ has: page.getByRole("button", { name: /^Købt/ }) });
-    await expect(filter.getByRole("button", { name: "Alle" })).toHaveAttribute("aria-pressed", "true");
-    await filter.getByRole("button", { name: /^Købt/ }).click();
-    await expect(page.locator("tbody tr")).toHaveCount(7);
-    await expect(filter.getByRole("button", { name: /^Købt/ })).toHaveAttribute("aria-pressed", "true");
-  });
-
   test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; rytter og budkrig er låst", async ({ page }) => {
-    await openHistory(page, true);
+    await openLoaded(page, true);
     const open = page.getByTestId("table-columns-open");
     await expect(open).toContainText("8/8");
     await open.click();
@@ -93,29 +186,71 @@ test.describe("computer", () => {
   });
 
   test("tændt kontakt: lave rækker, 26 px knapper, holdnavne på én linje og «Se budkrigen» i sin egen kolonne", async ({ page }) => {
-    await openHistory(page, true);
+    await openLoaded(page, true);
     const rows = await page.locator("tbody tr").evaluateAll((trs) => trs.slice(0, 10).map((tr) => Math.round(tr.getBoundingClientRect().height)));
     expect(new Set(rows).size).toBe(1);
     expect(rows[0]).toBeLessThanOrEqual(37);
     const buttons = page.locator("tbody").getByRole("button", { name: "Se budkrigen" });
     expect(await buttons.count()).toBeGreaterThan(0);
     expect(Math.round((await buttons.first().boundingBox())!.height)).toBe(26);
-    // Knappen står i sin egen celle, ikke i navnecellen.
     expect(await buttons.first().evaluate((b) => b.closest("td")!.querySelector('a[href^="/riders/"]'))).toBeNull();
-    // Holdnavne står på én linje (afkortet med fuldt navn i title).
     const teamHeights = await page.locator("tbody span[title]").evaluateAll((spans) => spans
       .filter((s) => s.querySelector('a[href^="/teams/"]'))
       .map((s) => Math.round(s.getBoundingClientRect().height)));
     expect(teamHeights.length).toBeGreaterThan(0);
     expect(Math.max(...teamHeights)).toBeLessThanOrEqual(24);
-    // «Aktive auktioner» er én grå knap til de aktive auktioner.
     await expect(page.getByRole("link", { name: "Aktive auktioner" })).toHaveAttribute("href", "/auctions");
   });
 
   test("tændt kontakt: «Se budkrigen» åbner budkrigen", async ({ page }) => {
-    await openHistory(page, true);
+    await openLoaded(page, true);
     await page.locator("tbody").getByRole("button", { name: "Se budkrigen" }).first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
+  });
+
+  test("et sent svar på et gammelt valg vinder ikke over et nyere filter, og gamle rækker står ikke uden tegn på indlæsning", async ({ page }) => {
+    let slow = false;
+    await openLoaded(page, true, {
+      // Rækkekald uden filter («Alle») svarer sent, når `slow` er sat.
+      delay: (url) => (slow && isRowsRequest(url) && !url.includes("current_bidder_id=eq") && !url.includes("seller_team_id=eq") ? 1500 : 0),
+    });
+    slow = true;
+    await page.getByRole("columnheader", { name: /^Pris/ }).getByRole("button").click();
+    // Mens det hentes, står skelettet i stedet for de gamle rækker.
+    await expect(page.locator('tbody [aria-busy="true"]')).toBeVisible();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(0);
+    await filterButton(page, /^Købt/i).click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(WON.length);
+    // Det sene svar på «Alle» lander nu; rækkerne skal stadig være de købte.
+    await page.waitForTimeout(2000);
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(WON.length);
+    const names = new Set(WON.map(riderName));
+    for (const name of Object.keys(await rowTexts(page))) expect(names.has(name), name).toBe(true);
+  });
+
+  test("«Prøv igen» viser skelettet, ikke tom-teksten, mens der hentes", async ({ page }) => {
+    let fail = true;
+    let slow = false;
+    await openHistory(page, true, { failRows: () => fail, delay: (url) => (slow && isRowsRequest(url) ? 1500 : 0) });
+    const retry = page.getByRole("button", { name: DA.loadError.retry });
+    await expect(retry).toBeVisible();
+    fail = false;
+    slow = true;
+    await retry.click();
+    await expect(page.locator('tbody [aria-busy="true"]')).toBeVisible();
+    await expect(page.getByText(DA.history.emptyAll)).toHaveCount(0);
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect(page.getByText(DA.history.emptyAll)).toHaveCount(0);
+  });
+
+  test("«Ingen bud» står ikke på en solgt rytter, når bud-kaldet fejler", async ({ page }) => {
+    await openLoaded(page, true, { bidsStatus: 500 });
+    const texts = await rowTexts(page);
+    const rows = bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE);
+    for (const a of rows.filter((r) => r.current_bidder_id)) {
+      expect(texts[riderName(a)], riderName(a)).not.toContain(DA.history.noBids);
+      expect(texts[riderName(a)], riderName(a)).toContain(DA.history.viewBidWar);
+    }
   });
 });
 
@@ -130,7 +265,7 @@ test.describe("telefon", () => {
   });
 
   test("telefonens tabel er den samme med slukket og tændt kontakt", async ({ page, browser }) => {
-    await openHistory(page, false);
+    await openLoaded(page, false);
     const off = await snapshot(page);
     expect(off.headers).toEqual(["Nation", "Rytter", "Pris", "Tid", "Budkrig"]);
     expect(off.rows).toBe(PAGE_SIZE);
@@ -140,7 +275,7 @@ test.describe("telefon", () => {
     const context = await browser.newContext({ ...test.info().project.use });
     const second = await context.newPage();
     try {
-      await openHistory(second, true);
+      await openLoaded(second, true);
       const on = await snapshot(second);
       expect(on.headers).toEqual(off.headers);
       expect(on.table).toBe(off.table);
@@ -148,6 +283,19 @@ test.describe("telefon", () => {
       await expect(second.getByTestId("table-columns-open")).toHaveCount(0);
     } finally {
       await context.close();
+    }
+  });
+
+  test("på 360 og 390 px står hele «Se budkrigen»-knappen inden for tabellen", async ({ page }) => {
+    await openLoaded(page, true);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(300);
+      const clip = await page.locator("table").first().evaluate((table) => {
+        const frame = table.parentElement!.getBoundingClientRect();
+        return Math.max(0, ...[...table.querySelectorAll("tbody button")].map((b) => b.getBoundingClientRect().right - frame.right));
+      });
+      expect(clip, `${width} px`).toBeLessThanOrEqual(0.5);
     }
   });
 });

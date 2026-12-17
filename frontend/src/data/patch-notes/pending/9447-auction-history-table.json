@@ -1,6 +1,25 @@
 {
   "changes": [
     {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auction history shows Bought and Sold correctly",
+        "body": "I fixed three errors in auction history. An auction of yours that ended without a sale could show as Bought after the rider left your team, most of your real sales did not show as Sold, and No bids could show on a rider who was sold. The Sold filter now only shows auctions that someone won."
+      },
+      "da": {
+        "title": "Auktionshistorik viser Købt og Solgt rigtigt",
+        "body": "Jeg har rettet tre fejl i auktionshistorikken. En af dine auktioner, der sluttede uden salg, kunne stå som Købt, efter rytteren havde forladt dit hold, de fleste af dine rigtige salg stod ikke som Solgt, og Ingen bud kunne stå på en rytter, der blev solgt. Filteret Solgt viser nu kun auktioner, som nogen har vundet."
+      },
+      "refs": [
+        9447,
+        9329
+      ]
+    },
+    {
       "category": "improved",
       "audience": "player",
       "rollout": "live",
@@ -8,11 +27,11 @@
       "area": "market",
       "en": {
         "title": "Auction history uses the same table as the rest of the game",
-        "body": "Auction history now has the shared table: a clear filter for All, Bought and Sold, short status badges, team names on one line and a short reason where a value is missing. On a phone you see the rider, price, time and the bid war, and Full table shows every column. View bid war has its own column."
+        "body": "Auction history now has a clear filter for All, Bought and Sold, short status badges and a short reason where a value is missing. On a phone you see the rider, price, time and the bid war, and Full table shows every column."
       },
       "da": {
         "title": "Auktionshistorik bruger samme tabel som resten af spillet",
-        "body": "Auktionshistorik har nu den fælles tabel: et tydeligt filter for Alle, Købt og Solgt, korte statusmærker, holdnavne på én linje og en kort grund, hvor en værdi mangler. På telefonen ser du rytter, pris, tid og budkrigen, og Fuld tabel viser alle kolonner. Se budkrigen har sin egen kolonne."
+        "body": "Auktionshistorik har nu et tydeligt filter for Alle, Købt og Solgt, korte statusmærker og en kort grund, hvor en værdi mangler. På telefonen ser du rytter, pris, tid og budkrigen, og Fuld tabel viser alle kolonner."
       },
       "refs": [
         9447,
