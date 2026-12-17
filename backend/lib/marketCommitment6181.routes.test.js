@@ -350,6 +350,8 @@ for (const [path,academy] of [['/riders/:id/release',false],['/riders/:id/academ
     const out=await route('post',path,f,{
       loadOwnedAcademyRiderForAction:async()=>({rider:f.rider}),findPendingGraduation:async()=>null,computeReleaseBuyoutFee:()=>100,
       incrementBalanceWithAudit:async()=>{throw new Error('locked rider was charged');},
+      // #8153: midt i et etapeloeb (pendingRace) maa laasen i dagens andet loeb heller ikke springes over.
+      releaseDeferContext8153:async()=>({pendingRace:{id:'other-race'}}),
       lockedRiderIssueById:async(_db,args)=>{action=args.action;return {status:409,body:{errorCode:'rider_locked_for_race_release'}};},
     })();
     assert.equal(out.status,409);assert.equal(out.body.errorCode,'rider_locked_for_race_release');assert.equal(action,'release');

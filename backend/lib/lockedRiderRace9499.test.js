@@ -91,6 +91,12 @@ test("dialogen: løb, starttid og hvor mange der er tilbage, kun berettigede ryt
     entries: [RIDER, ...mates].map((r) => ({ race_id: "leman", rider_id: r.id, team_id: "t1" })),
   }), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6, now: NOW });
   assert.equal(injured.races[0].ridersLeft, 4, "en skadet rytter tæller ikke, en rask igen gør");
+  const healed = await loadMoveRaceImpact(db({
+    locks: [], riders: [RIDER, ...mates], conditions: [{ rider_id: "a", injured_until: "2026-12-17" }],
+    entries: [RIDER, ...mates].map((r) => ({ race_id: "leman", rider_id: r.id, team_id: "t1" })),
+    schedule: [{ race_id: "leman", stage_number: 1, scheduled_at: "2026-12-18T14:00:00Z" }],
+  }), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6, now: NOW });
+  assert.equal(healed.races[0].ridersLeft, 5, "skaden måles på løbsdagen: rask til løbet i morgen tæller med");
   const locked = await loadMoveRaceImpact(db(), { rider: RIDER, teamId: "t1", targetSquad: "u23", seasonAge: 20, minRiders: 6 });
   assert.equal(locked.locked.errorCode, "rider_locked_for_race_move");
 });
