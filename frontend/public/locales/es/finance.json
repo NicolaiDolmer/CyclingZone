@@ -52,8 +52,6 @@
     "curveAria": "Saldo esta temporada: de {start} a {end} CZ$, mínimo {low}, máximo {high}",
     "lastDay": "Últimas 24 horas",
     "lockedSalesLine": "Dinero de ventas bloqueadas",
-    "afterSwitch": "Tras el cambio de temporada el {date}",
-    "approx": "unos {value}",
     "lastRace": "Última carrera"
   },
   "lockedSalesBox": {

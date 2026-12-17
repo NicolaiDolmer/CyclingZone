@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  afterSwitch, balanceSeries, lastDayChange, nextSeasonLedger, prizeDetails, thisSeasonLedger,
+  balanceSeries, lastDayChange, nextSeasonLedger, prizeDetails, thisSeasonLedger,
   type FinanceTx,
 } from "./financeOverviewModel.ts";
 
@@ -43,15 +43,6 @@ test("seneste doegn: ingen linje, naar tallet ikke kan regnes sikkert", () => {
   assert.equal(lastDayChange([tx("old", 30, 5, 495), tx("p1", 2, 5, null)], NOW), null, "saldoen efter mangler");
   assert.equal(lastDayChange([tx("old", 30, 5, 500)], NOW), null, "intet sket i doegnet");
   assert.equal(lastDayChange([tx("old", 30, 5, 1000), tx("p1", 3, 50, 1050), tx("p2", 2, 20, 1100)], NOW), null, "kaeden gaar ikke op: en postering mangler");
-});
-
-test("efter saesonskiftet: kun med gyldig dato, tal og complete === true", () => {
-  const settlement = { transition_at: "2026-12-26T17:00:00Z", ending_balance: 515890, complete: true };
-  assert.deepEqual(afterSwitch({ settlement }), { at: settlement.transition_at, balance: 515890 });
-  assert.equal(afterSwitch({ settlement: { ...settlement, complete: undefined } }), null);
-  assert.equal(afterSwitch({ settlement: { ...settlement, transition_at: null } }), null);
-  assert.equal(afterSwitch({ settlement: { ...settlement, ending_balance: null } }), null);
-  assert.equal(afterSwitch(null), null);
 });
 
 test("denne saeson: bogfoert loen, divisions-tillaeg og I alt kun fra feltet", () => {
@@ -188,4 +179,24 @@ test("naeste saeson: prognosens tal, spaend og vurdering; ingen aftale valgt sta
   assert.deepEqual(chosen?.lines[0].details[2].display?.params, { amount: 16000 });
   assert.equal(nextSeasonLedger({ ...forecast, inputs: { ...forecast.inputs, sponsor_source: "contract" } }, 3)?.lines[0].badge, undefined);
   assert.equal(nextSeasonLedger({ ...forecast, projected_net: null }, 3), null, "uden netto ingen prognose");
+});
+
+test("naeste saeson: ukendt sponsor (#9526) giver streger, aldrig 0 og aldrig et maerke", () => {
+  const ledger = nextSeasonLedger({
+    projected_sponsor: null, projected_sponsor_base: null, projected_sponsor_variable: null,
+    projected_division_adjustment: null, projected_net: null, confidence_low: null, confidence_high: null, risk_tier: null,
+    projected_prize: 100000, projected_salary: -200000, projected_staff_salary: -20000,
+    inputs: { sponsor_unavailable: true, sponsor_source: "default" },
+  }, 13);
+  assert.ok(ledger);
+  const sponsor = ledger.lines.find((l) => l.id === "sponsor");
+  assert.equal(sponsor?.amount, null);
+  assert.equal(sponsor?.badge, undefined, "intet maerke ved et ukendt tal");
+  assert.equal(sponsor?.valueText, undefined);
+  assert.equal(ledger.lines.find((l) => l.id === "divisionAdjustment")?.amount, null);
+  assert.equal(ledger.total, null);
+  assert.equal(ledger.totalUnknown, true);
+  assert.equal(ledger.range, null);
+  assert.equal(ledger.tier, null);
+  assert.equal(nextSeasonLedger({ projected_net: null }, 13), null, "uden flaget er en manglende netto stadig ingen prognose");
 });

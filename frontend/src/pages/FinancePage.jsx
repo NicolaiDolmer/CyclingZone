@@ -36,7 +36,7 @@ import {
   FinanceBalanceCard, FinanceLedgerCard, FinanceWarnings, HelpCircleIcon,
 } from "../components/finance/FinanceOverview.tsx"; // #9447: ejerens tegning okon2
 import {
-  afterSwitch, balanceSeries, lastDayChange, nextSeasonLedger, thisSeasonLedger,
+  balanceSeries, lastDayChange, nextSeasonLedger, thisSeasonLedger,
 } from "../components/finance/financeOverviewModel.ts";
 import { controlClass } from "../components/ui/fieldStyles.js";
 
@@ -137,7 +137,10 @@ export default function FinancePage() {
   const [transactions, setTransactions] = useState([]);
   const [team, setTeam] = useState(null);
   // #2305: sæson-scoped præmie-resumé, server-beregnet via finance-report.
-  const [prizeSummary, setPrizeSummary] = useState({ seasonNumber: null, total: 0, raceCount: 0, allTimeTotal: 0, rows: [] });
+  const [prizeSummary, setPrizeSummary] = useState(
+    /** @type {{ seasonId: string | null, seasonNumber: number | null, total: number, raceCount: number, allTimeTotal: number, rows: any[] }} */
+    ({ seasonId: null, seasonNumber: null, total: 0, raceCount: 0, allTimeTotal: 0, rows: [] }),
+  );
   const [reservedBalance, setReservedBalance] = useState(0);
   const [forecast, setForecast] = useState(/** @type {any} */ (null));
   const [forecastLoading, setForecastLoading] = useState(true);
@@ -382,6 +385,7 @@ export default function FinancePage() {
       const report = reportRes.data;
       const prizes = report.prizes || { season_total: 0, race_count: 0, all_time_total: 0, rows: [] };
       setPrizeSummary({
+        seasonId: prizeSeason.id,
         seasonNumber: prizeSeason.number,
         total: prizes.season_total || 0,
         raceCount: prizes.race_count || 0,
@@ -455,6 +459,28 @@ export default function FinancePage() {
 
   function loadMoreTransactions() {
     fetchTxPage(txPage + 1, true);
+  }
+
+  // #4025 (#9523): rytteropdelingen af præmierne hentes først, når præmielinjen
+  // foldes ud (include=prize_breakdown), og gemmes pr. sæson. Mens den hentes,
+  // står løbene uden ryttere; fejler den, prøves der igen ved næste udfoldning.
+  const [prizeBreakdownRows, setPrizeBreakdownRows] = useState(/** @type {Record<string, any[]>} */ ({}));
+  const prizeBreakdownRequested = useRef(new Set());
+  async function loadPrizeBreakdown(seasonId) {
+    if (!seasonId || !teamId || prizeBreakdownRequested.current.has(seasonId)) return;
+    prizeBreakdownRequested.current.add(seasonId);
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await apiFetch(`${API}/api/teams/${teamId}/finance-report?seasonId=${seasonId}&include=prize_breakdown`, {
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+    });
+    /** @type {any} */
+    const report = res.data;
+    const rows = res.ok ? report?.prizes?.rows : null;
+    if (!Array.isArray(rows)) {
+      prizeBreakdownRequested.current.delete(seasonId);
+      return;
+    }
+    setPrizeBreakdownRows((prev) => ({ ...prev, [seasonId]: rows }));
   }
 
   // #9447 (kontrol 17/12): præmierne i Historik følger sæsonvælgeren. En anden
@@ -674,7 +700,7 @@ export default function FinancePage() {
   const balanceNow = team?.balance ?? 0;
   const balancePoints = balanceSeries(seasonTxs.rows, balanceNow, seasonTxs.at);
   const lastDay = lastDayChange(seasonTxs.rows, seasonTxs.at);
-  const currentLedger = thisSeasonLedger(seasonSwitch, prizeSummary.rows, seasonTxs.rows, forecast?.inputs ?? null);
+  const currentLedger = thisSeasonLedger(seasonSwitch, (prizeSummary.seasonId && prizeBreakdownRows[prizeSummary.seasonId]) || prizeSummary.rows, seasonTxs.rows, forecast?.inputs ?? null);
   // Den nyeste løbspræmie (kun posteringer med et løb), som listen viste øverst før.
   /** @type {any[]} */
   const prizeRowsAny = prizeSummary.rows;
@@ -689,8 +715,12 @@ export default function FinancePage() {
   const nextLedger = nextSeasonLedger(forecast, seasonSwitch?.season?.next_number ?? null);
   // #4025: Overblikkets målinger går gennem financeEvents.ts, så den nye form
   // sender de samme hændelser som den gamle. Fold-ud har ingen hændelse i
-  // kataloget endnu, så de sendes ikke.
+  // kataloget endnu, så de sendes ikke; præmielinjens udfoldning henter dog
+  // rytteropdelingen (#9523).
   const trackOverview = (event, props) => {
+    if (event === "line_open" && props?.line === "prize" && props?.season === "current") {
+      loadPrizeBreakdown(prizeSummary.seasonId);
+    }
     if (event === "season_switch") {
       trackFinanceColumnToggled(props?.season === "current" ? "this_season" : "next_season");
     }
@@ -763,7 +793,6 @@ export default function FinancePage() {
                 points={balancePoints}
                 lastDay={lastDay}
                 lockedSales={lockedSales}
-                afterSwitch={afterSwitch(seasonSwitch)}
                 txLabel={txName}
                 lastRace={lastRace}
                 onTrack={trackOverview}

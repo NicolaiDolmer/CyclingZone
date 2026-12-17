@@ -52,8 +52,6 @@
     "curveAria": "Saldo denne sæson: fra {start} til {end} CZ$, lavest {low}, højest {high}",
     "lastDay": "Seneste døgn",
     "lockedSalesLine": "Penge fra låste salg",
-    "afterSwitch": "Efter sæsonskiftet {date}",
-    "approx": "cirka {value}",
     "lastRace": "Seneste løb"
   },
   "lockedSalesBox": {

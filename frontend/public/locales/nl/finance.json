@@ -52,8 +52,6 @@
     "curveAria": "Saldo dit seizoen: van {start} naar {end} CZ$, laagst {low}, hoogst {high}",
     "lastDay": "Afgelopen 24 uur",
     "lockedSalesLine": "Geld uit vastgezette verkopen",
-    "afterSwitch": "Na de seizoenswissel op {date}",
-    "approx": "ongeveer {value}",
     "lastRace": "Laatste koers"
   },
   "lockedSalesBox": {

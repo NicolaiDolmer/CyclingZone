@@ -18,7 +18,7 @@ import IconBase from "../ui/icons/IconBase.jsx";
 import { AlertTriangleIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon } from "../ui/icons/index.jsx";
 import RiderNameCell from "../rider/RiderNameCell.jsx";
 import RaceLink from "../RaceLink.jsx";
-import { formatDate, formatNumber } from "../../lib/intl.js";
+import { formatNumber } from "../../lib/intl.js";
 import { computeAvailableBalance } from "../../lib/availableBalance.js";
 import { renderBackendMessage } from "../../lib/backendMessage";
 import { endsInKey, type LockedSales } from "./lockedSalesModel.ts";
@@ -197,14 +197,13 @@ export function BalanceSparkline({ points, label }: { points: BalancePoint[]; la
 // ── Kort 1: Balance ─────────────────────────────────────────────────────────
 
 export function FinanceBalanceCard({
-  balance, reserved, points, lastDay, lockedSales, afterSwitch, txLabel, onTrack, lastRace = null,
+  balance, reserved, points, lastDay, lockedSales, txLabel, onTrack, lastRace = null,
 }: {
   balance: number;
   reserved: number;
   points: BalancePoint[];
   lastDay: LastDay | null;
   lockedSales: LockedSales;
-  afterSwitch: { at: string; balance: number } | null;
   txLabel: (tx: FinanceTx) => ReactNode;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;
   /** Seneste loebspraemie: stod foer fremme paa Overblik (loebspraemie-listen). */
@@ -304,14 +303,6 @@ export function FinanceBalanceCard({
           <SubNote>{t("finance:lockedSalesBox.payout")}</SubNote>
         </FoldRow>
       )}
-      {afterSwitch && (
-        <FoldRow
-          label={t("finance:balance.afterSwitch", {
-            date: (formatDate as unknown as (d: string, style: null, o: Record<string, string>) => string)(afterSwitch.at, null, { day: "numeric", month: "long" }),
-          })}
-          value={t("finance:balance.approx", { value: formatNumber(afterSwitch.balance) })}
-        />
-      )}
     </Card>
   );
 }
@@ -330,6 +321,19 @@ type ForecastRow = {
   ending_balance?: number | null;
   risk_tier?: string | null;
 };
+
+/**
+ * Et tal, serveren ikke kender (null), vises som en streg, aldrig som 0 og aldrig
+ * som et maerke (#9526). Skaermlaesere hoerer "Ikke forecastet".
+ */
+function Dash({ t }: { t: T }) {
+  return (
+    <span className="font-normal text-cz-2">
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">{t("dashboard:forecast.missing.notForecast")}</span>
+    </span>
+  );
+}
 
 const TIER_TEXT: Record<string, string> = {
   green: "text-cz-success-t",
@@ -388,13 +392,15 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
   horizon: number;
   onHorizon: (n: number) => void;
   rows: ForecastRow[];
-  summary: { total_net?: number; ending_balance?: number } | null;
+  summary: { total_net?: number | null; ending_balance?: number | null } | null;
   /** Mens prognosen hentes, staar det her (som foer), ikke en tom tabel. */
   loading: boolean;
 }) {
   const selectId = useId();
   const cell = (value: number | null | undefined) =>
-    typeof value === "number" ? signed(value) : t("dashboard:forecast.missing.notForecast");
+    typeof value === "number" ? signed(value) : <Dash t={t} />;
+  const plain = (value: number | null | undefined) =>
+    typeof value === "number" ? formatNumber(value) : <Dash t={t} />;
   return (
     <div className="pb-2 ps-3 pe-0 text-[13px]">
       <div className="flex items-center gap-2 py-1">
@@ -425,7 +431,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
             </thead>
             <tbody>
               {rows.map((row) => {
-                const tier = row.risk_tier && TIER_TEXT[row.risk_tier] ? row.risk_tier : "yellow";
+                const tier = row.risk_tier && TIER_TEXT[row.risk_tier] ? row.risk_tier : null;
                 return (
                   <tr key={row.season_number} className="border-t border-cz-border tabular-nums">
                     <td className="py-1 pe-2 text-cz-1 font-medium whitespace-nowrap">
@@ -440,13 +446,15 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
                     <td className="py-1 px-2 text-end whitespace-nowrap">
                       {typeof row.prize_low === "number" && typeof row.prize_high === "number"
                         ? `${formatNumber(row.prize_low)}–${formatNumber(row.prize_high)}`
-                        : t("dashboard:forecast.missing.notForecast")}
+                        : <Dash t={t} />}
                     </td>
                     <td className="py-1 px-2 text-end">{cell(row.projected_salary)}</td>
                     <td className="py-1 px-2 text-end">{cell(row.projected_loan_interest)}</td>
                     <td className={`py-1 px-2 text-end font-semibold ${amountTone(Number(row.projected_net) || 0)}`}>{cell(row.projected_net)}</td>
-                    <td className="py-1 px-2 text-end text-cz-1">{formatNumber(Number(row.ending_balance) || 0)}</td>
-                    <td className={`py-1 ps-2 text-end ${TIER_TEXT[tier]}`}>{t(`dashboard:forecast.tier.${tier}.label`)}</td>
+                    <td className="py-1 px-2 text-end text-cz-1">{plain(row.ending_balance)}</td>
+                    <td className={`py-1 ps-2 text-end ${tier ? TIER_TEXT[tier] : ""}`}>
+                      {tier ? t(`dashboard:forecast.tier.${tier}.label`) : <Dash t={t} />}
+                    </td>
                   </tr>
                 );
               })}
@@ -456,8 +464,8 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
                 <tr className="border-t border-cz-border font-semibold tabular-nums">
                   <td className="py-1 pe-2 text-cz-1">{t("dashboard:forecast.multiSeason.total")}</td>
                   <td colSpan={4}></td>
-                  <td className={`py-1 px-2 text-end ${amountTone(Number(summary.total_net) || 0)}`}>{signed(Number(summary.total_net) || 0)}</td>
-                  <td className="py-1 px-2 text-end text-cz-1">{formatNumber(Number(summary.ending_balance) || 0)}</td>
+                  <td className={`py-1 px-2 text-end ${amountTone(Number(summary.total_net) || 0)}`}>{cell(summary.total_net)}</td>
+                  <td className="py-1 px-2 text-end text-cz-1">{plain(summary.ending_balance)}</td>
                   <td></td>
                 </tr>
               </tfoot>
@@ -493,7 +501,7 @@ function LedgerLines({ t, lines, onOpen }: { t: T; lines: LedgerLine[]; onOpen?:
             </>
           ) : t(line.label)}
           value={line.amount == null
-            ? <span className="font-normal text-cz-2">{line.valueText ? t(line.valueText) : null}</span>
+            ? (line.valueText ? <span className="font-normal text-cz-2">{t(line.valueText)}</span> : <Dash t={t} />)
             : signed(line.amount)}
           onOpen={() => onOpen?.(line.id)}
         >
@@ -527,7 +535,8 @@ export type LedgerLayout = "switch" | "both";
 function TotalFold({ t, label, total, range, tier, onOpen }: {
   t: T;
   label: string;
-  total: number;
+  /** null = serveren kender ikke summen (#9526): en streg. */
+  total: number | null;
   range: { low: number; high: number } | null;
   tier: "green" | "yellow" | "red" | null;
   onOpen?: () => void;
@@ -556,7 +565,9 @@ function TotalFold({ t, label, total, range, tier, onOpen }: {
           )}
         </span>
         <span className="flex flex-col items-end">
-          <span className={`font-bold tabular-nums ${amountTone(total)}`}>{signed(total)}</span>
+          {total == null
+            ? <Dash t={t} />
+            : <span className={`font-bold tabular-nums ${amountTone(total)}`}>{signed(total)}</span>}
           {tier && (
             <span className={`text-[13px] leading-[18px] font-medium ${TIER_TEXT[tier]}`}>
               {t(`dashboard:forecast.tier.${tier}.label`)}
@@ -599,7 +610,7 @@ function LedgerColumn({ t, season, ledger, loading, onTrack, heading }: {
       {ledger ? (
         <>
           <LedgerLines t={t} lines={ledger.lines} onOpen={(id) => onTrack?.("line_open", { line: id, season })} />
-          {ledger.total != null && (
+          {(ledger.total != null || ledger.totalUnknown) && (
             <TotalFold
               t={t}
               label={totalLabel}
@@ -630,7 +641,7 @@ export function FinanceLedgerCard({
   horizon: number;
   onHorizon: (n: number) => void;
   forecastRows: ForecastRow[];
-  forecastSummary: { total_net?: number; ending_balance?: number } | null;
+  forecastSummary: { total_net?: number | null; ending_balance?: number | null } | null;
   /** Kaldes, naar "Flere saesoner" foldes ud (henter 2 saesoner frem). */
   onMoreSeasons?: () => void;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;

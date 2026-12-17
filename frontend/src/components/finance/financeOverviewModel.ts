@@ -132,6 +132,8 @@ export interface Ledger {
   seasonNumber: number | null;
   lines: LedgerLine[];
   total: number | null;
+  /** Naeste saeson: summen findes, men serveren kender den ikke (#9526); vises som en streg. */
+  totalUnknown?: boolean;
   range: { low: number; high: number } | null;
   tier: "green" | "yellow" | "red" | null;
 }
@@ -392,18 +394,25 @@ export interface Forecast {
     sponsor_stage_pool?: number | null;
     salary_basis?: string | null;
     prize_basis?: string | null;
+    /** #9526: true = sponsoren kendes ikke; sponsor, divisionstillaeg, netto, interval og risiko er null. */
+    sponsor_unavailable?: boolean | null;
   } & UpkeepInputs | null;
 }
 
 /** Naeste saeson: prognosen fra /api/me/finance-forecast (foerste saeson). */
 export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumber: number | null | undefined): Ledger | null {
-  if (!forecast || !isNum(forecast.projected_net)) return null;
+  if (!forecast) return null;
   const inputs = forecast.inputs ?? {};
+  // #9526: kendes sponsoren ikke, staar linjerne stadig, og de ukendte tal er en streg.
+  const sponsorUnknown = inputs.sponsor_unavailable === true;
+  if (!isNum(forecast.projected_net) && !sponsorUnknown) return null;
   const breakdown = inputs.sponsor_breakdown ?? null;
   const contractMode = breakdown?.mode === "contract" && inputs.sponsor_source != null;
   const sponsorTotal = isNum(forecast.projected_sponsor)
     ? forecast.projected_sponsor
-    : num(forecast.projected_sponsor_base) + num(forecast.projected_sponsor_variable);
+    : isNum(forecast.projected_sponsor_base) || isNum(forecast.projected_sponsor_variable)
+      ? num(forecast.projected_sponsor_base) + num(forecast.projected_sponsor_variable)
+      : null;
 
   const sponsorDetails: DetailRow[] = [];
   if (contractMode) {
@@ -460,14 +469,16 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
     ? "dashboard:forecast.prizeDetail.realizedFloor"
     : "dashboard:forecast.prizeDetail.divisionInterval";
   const lines: LedgerLine[] = [
-    {
-      id: "sponsor",
-      label: "finance:ledger.sponsor.label",
-      amount: sponsorTotal,
-      details: sponsorDetails,
-      // Er ingen aftale valgt, regnes med den sikre aftale; det staar ved siden af.
-      ...(inputs.sponsor_source === "default" ? { badge: "dashboard:forecast.sponsorDetail.notChosen" } : {}),
-    },
+    sponsorUnknown || !isNum(sponsorTotal)
+      ? { id: "sponsor", label: "finance:ledger.sponsor.label", amount: null, details: [] }
+      : {
+          id: "sponsor",
+          label: "finance:ledger.sponsor.label",
+          amount: sponsorTotal,
+          details: sponsorDetails,
+          // Er ingen aftale valgt, regnes med den sikre aftale; det staar ved siden af.
+          ...(inputs.sponsor_source === "default" ? { badge: "dashboard:forecast.sponsorDetail.notChosen" } : {}),
+        },
     {
       id: "prize",
       label: "finance:ledger.prize.estimate",
@@ -510,7 +521,9 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
   }
   // Prognosens divisions-tillaeg indgaar i projected_net; uden linjen gaar tallene ikke op.
   const divisionAdjustment = num(forecast.projected_division_adjustment);
-  if (divisionAdjustment !== 0) {
+  if (sponsorUnknown && !isNum(forecast.projected_division_adjustment)) {
+    lines.push({ id: "divisionAdjustment", label: "finance:transactions.type.division_adjustment", amount: null, details: [] });
+  } else if (divisionAdjustment !== 0) {
     lines.push({ id: "divisionAdjustment", label: "finance:transactions.type.division_adjustment", amount: divisionAdjustment, details: [] });
   }
 
@@ -520,7 +533,8 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
   return {
     seasonNumber: isNum(nextNumber) ? nextNumber : null,
     lines,
-    total: forecast.projected_net as number,
+    total: isNum(forecast.projected_net) ? forecast.projected_net : null,
+    totalUnknown: !isNum(forecast.projected_net),
     range: isNum(forecast.confidence_low) && isNum(forecast.confidence_high)
       ? { low: forecast.confidence_low, high: forecast.confidence_high }
       : null,
@@ -528,15 +542,3 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
   };
 }
 
-/**
- * "Efter saesonskiftet": dato og tal laeses af felterne; mangler et af dem, ingen
- * linje. Tallet vises foerst, naar trin 1 har rettet det og sender
- * `settlement.complete === true` (primaer session 17/12); ellers ingen linje.
- */
-export function afterSwitch(seasonSwitch: SeasonSwitch | null | undefined): { at: string; balance: number } | null {
-  if (seasonSwitch?.settlement?.complete !== true) return null;
-  const at = seasonSwitch.settlement.transition_at;
-  const balance = seasonSwitch.settlement.ending_balance;
-  if (typeof at !== "string" || !Number.isFinite(Date.parse(at)) || !isNum(balance)) return null;
-  return { at, balance };
-}

@@ -52,8 +52,6 @@
     "curveAria": "Balance this season: from {start} to {end} CZ$, lowest {low}, highest {high}",
     "lastDay": "Last 24 hours",
     "lockedSalesLine": "Money from locked sales",
-    "afterSwitch": "After the season switch on {date}",
-    "approx": "about {value}",
     "lastRace": "Last race"
   },
   "lockedSalesBox": {
