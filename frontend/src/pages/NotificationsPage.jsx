@@ -386,7 +386,7 @@ function UnreadDot() {
   return <span aria-hidden="true" className="me-2 inline-block h-2 w-2 rounded-full bg-cz-accent align-middle" />;
 }
 
-/** @type {Map<string, {top: number, expanded: Set<string>}>} */
+/** @type {Map<string, {top: number, expanded: Set<string>, opened: Set<string>}>} */
 const inboxScrollByEntry = new Map();
 
 export default function NotificationsPage() {
