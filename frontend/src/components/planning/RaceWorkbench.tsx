@@ -6,7 +6,7 @@
 // #8419 (ejer 26/11): fanerne er Trup · Taktik · Formtop · Startlister (punkt 6). I et etapeloeb har Match en
 // vaelger (Hele loebet / Etape N, punkt 7), og ruteprofilen foelger den valgte etape (punkt 8). Ingen
 // forklaringstekst over tabellen: kolonnerne forklares med et ?-ikon, resten i Hjaelp (punkt 9).
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Button,
@@ -191,7 +191,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 ) {
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
-  const clearHintId = useId();
+  const clearHintId = `planning-clear-hint-${race.id}`;
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
   const [saved, setSaved] = useState<Selection>(EMPTY_SELECTION);
