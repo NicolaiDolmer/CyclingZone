@@ -1,7 +1,10 @@
 # Forslag: ryddet-mærket gemmes i samme transaktion som truppen (#9504)
 
-Status: **forslag, ikke kørt.** Ligger under `docs/` med vilje: `auto-migrate.yml` kører kun `database/2026-*.sql`.
-Ejeren/den primære session beslutter, om det bygges.
+Status: **godkendt som teknisk retning og bygget, ikke kørt.**
+- Trin 1, migrationen `database/2026-12-17-9504-clear-mark-in-selection-rpc.sql`: PR #9533 (kladde) med prøver på en rigtig PostgreSQL.
+- Trin 2, oprydningen i de to PUT-ruter: denne gren (#9506).
+
+**Trin 2 må først merges, når #9533 er kørt og efterprøvet på prod.** Ellers gemmes en ryddet trup uden mærke.
 
 ## Hvorfor
 

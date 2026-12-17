@@ -2,7 +2,8 @@
 // #2599: eksplicitte "ryd"-markeringer. En række i `race_entry_clears` betyder at
 // spilleren har trykket "Ryd dag"/"Ryd alt" og bekræftet dialogen, eller har ryddet og gemt
 // på den nye planlægningsside (#9504), og dermed sagt at netop denne (race, team)-enhed skal stå tom. Markeringen slettes automatisk igen
-// når spilleren selv udtager manuelt (raceSelection.js) eller selv beder om
+// når spilleren selv udtager manuelt (replace_manager_race_selections, i samme transaktion
+// som truppen, #9504) eller selv beder om
 // auto-fill/udfyld-manglende (/races/distribution/regenerate) — først da må en
 // assistent-sti fylde ud igen.
 //
@@ -77,7 +78,9 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
 }
 
 /**
- * #9504: gem en trup, hvor nogle løb er ryddet. Rytterne fjernes i RPC'ens egen transaktion, og
+ * #9504: "Ryd dag/alt" (/races/distribution/clear). Holdudtagelsens to PUT-ruter bruger den ikke længere:
+ * dér skriver replace_manager_race_selections mærket i samme transaktion som truppen.
+ * Rytterne fjernes i `save`, og
  * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
  *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
  *   2. `save` fjerner rytterne.
@@ -106,7 +109,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
     // assistenten fylde løbet igen, uden at spilleren fik at vide, at noget gik galt.
     onError(err);
     const unmarked = await findEmptyUnmarkedRaces({ supabase, teamId, raceIds });
-    if (unmarked.length) throw new Error(`race_entry_clears: ${unmarked.length} ryddede løb står tomme uden markering`);
+    if (unmarked.length) throw new Error(`race_entry_clears: ${unmarked.length} ryddede løb står tomme uden markering`, { cause: err });
   }
 }
 
@@ -142,16 +145,6 @@ async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError }
     // best-effort: spilleren skal se gemmets egen fejl. Ruterne sender denne til Sentry via onError.
     onError(new Error(`race_entry_clears undo: ${err.message}`));
   }
-}
-
-/**
- * Løbet har fået ryttere igen, så den gamle markering er forældet. Kun markeringer fra før gemmet
- * begyndte slettes: en nyere kommer fra en anden fane, der har ryddet løbet i mellemtiden.
- */
-export async function dropClearMarks({ supabase, teamId, raceId, before }) {
-  const { error } = await supabase.from("race_entry_clears")
-    .delete().eq("race_id", raceId).eq("team_id", teamId).lt("cleared_at", before.toISOString());
-  return { error };
 }
 
 // GET /selection: er løbet ryddet nu? Kun når truppen er tom (se øverst). Kan mærket ikke læses,
