@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.637",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Roadmap",
+      "area": "interface",
+      "en": {
+        "title": "The roadmap now shows months",
+        "body": "Each plan on the roadmap now has a month. The ones that were late have moved, so you can see what comes in December, January and February."
+      },
+      "da": {
+        "title": "Roadmappet viser nu måneder",
+        "body": "Hver plan på roadmappet har nu en måned. De forsinkede er flyttet, så du kan se, hvad der kommer i december, januar og februar."
+      },
+      "refs": [
+        9136
+      ]
+    }
+  ]
+},
+{
   "version": "7.636",
   "date": "2026-12-17",
   "changes": [

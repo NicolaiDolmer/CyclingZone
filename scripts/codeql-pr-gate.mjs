@@ -11,6 +11,10 @@
 //   extract    Laeser CodeQL's SARIF og skriver de high/critical-fund
 //              (security-severity >= 7.0), med en noegle der overlever at
 //              linjen flytter sig: regel + fil + linjens normaliserede tekst.
+//   prefilter  Spring base-analysen over, naar hvert fund i PR'en allerede staar
+//              som alarm paa main (aaben eller afvist) med samme regel, fil og
+//              linje. Saa skrives base-filen ud fra PR'ens egne fund. Ellers (ogsaa
+//              naar alarmerne ikke kunne hentes) analyseres base-commit'en.
 //   gate       Samlejobbet. Fejler ved NYE high/critical-fund i PR'en
 //              (fund i PR'ens HEAD som ikke ogsaa findes i base-commit'en),
 //              ikke ved gamle fund paa main. Fejler ogsaa, hvis en noedvendig
@@ -20,7 +24,7 @@
 //   node scripts/codeql-pr-gate.mjs languages --all
 //   node scripts/codeql-pr-gate.mjs languages --files <fil-liste.txt> --expected <antal>
 //   node scripts/codeql-pr-gate.mjs extract --sarif-dir <dir> --root <kildemappe> --out <fil.json>
-//   node scripts/codeql-pr-gate.mjs count --in <fil.json>
+//   node scripts/codeql-pr-gate.mjs prefilter --head <head.json> --alerts <mains-alarmer.tsv> --out <base.json>
 //   node scripts/codeql-pr-gate.mjs gate --languages <json> --changes <result> \
 //        --analyze <result> --baseline <result> --dir <findings-mappe>
 
@@ -131,6 +135,32 @@ export function newFindings(head, base) {
   return fresh;
 }
 
+/** Fund i head der ikke daekkes af mains alarmer (multiset paa regel|fil|linje). */
+export function uncoveredByAlerts(head, alerts) {
+  const left = new Map();
+  for (const a of alerts) {
+    const key = `${a.rule}|${a.path}|${a.line}`;
+    left.set(key, (left.get(key) ?? 0) + 1);
+  }
+  return head.filter((f) => {
+    const key = `${f.ruleId}|${f.file}|${f.line}`;
+    const n = left.get(key) ?? 0;
+    if (n > 0) {
+      left.set(key, n - 1);
+      return false;
+    }
+    return true;
+  });
+}
+
+export function parseAlertsTsv(text) {
+  return String(text ?? '')
+    .split(/\r?\n/)
+    .map((l) => l.split('\t'))
+    .filter((c) => c.length >= 3 && c[0] && c[1])
+    .map(([rule, path, line]) => ({ rule, path, line: Number.parseInt(line, 10) }));
+}
+
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
@@ -181,7 +211,8 @@ export function decideGate({ languages, changes, analyze, baseline, readFindings
     }
     const fresh = newFindings(head, base);
     if (fresh.length === 0) {
-      lines.push(`- ${lang}: ${head.length} high/critical-fund, alle findes allerede paa base (ikke nye).`);
+      const viaAlerts = base.length > 0 && base.every((f) => f.source === 'main-alerts');
+      lines.push(`- ${lang}: ${head.length} high/critical-fund, alle findes allerede ${viaAlerts ? 'som alarmer paa main' : 'paa base'} (ikke nye).`);
       continue;
     }
     ok = false;
@@ -240,9 +271,20 @@ function cmdExtract(args) {
   console.log(`${findings.length} high/critical-fund skrevet til ${args.out}`);
 }
 
-function cmdCount(args) {
-  const { findings } = readJson(args.in);
-  process.stdout.write(`high=${findings.length}\n`);
+function cmdPrefilter(args) {
+  const { findings } = readJson(args.head);
+  let analyzeBase = findings.length > 0;
+  if (analyzeBase && args.alerts && fs.existsSync(args.alerts)) {
+    const alerts = parseAlertsTsv(fs.readFileSync(args.alerts, 'utf8'));
+    if (alerts.length > 0 && uncoveredByAlerts(findings, alerts).length === 0) {
+      analyzeBase = false;
+      const known = findings.map((f) => ({ ...f, source: 'main-alerts' }));
+      fs.mkdirSync(path.dirname(args.out), { recursive: true });
+      fs.writeFileSync(args.out, `${JSON.stringify({ findings: known }, null, 2)}\n`);
+      console.error(`Alle ${findings.length} fund staar allerede som alarmer paa main; base-analysen springes over.`);
+    }
+  }
+  process.stdout.write(`high=${findings.length}\nanalyze_base=${analyzeBase}\n`);
 }
 
 function cmdGate(args) {
@@ -270,9 +312,9 @@ function main() {
   const [cmd] = args._;
   if (cmd === 'languages') return cmdLanguages(args);
   if (cmd === 'extract') return cmdExtract(args);
-  if (cmd === 'count') return cmdCount(args);
+  if (cmd === 'prefilter') return cmdPrefilter(args);
   if (cmd === 'gate') return cmdGate(args);
-  console.error('Brug: codeql-pr-gate.mjs languages|extract|count|gate ...');
+  console.error('Brug: codeql-pr-gate.mjs languages|extract|prefilter|gate ...');
   process.exitCode = 2;
 }
 

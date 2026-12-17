@@ -359,6 +359,9 @@ const COMPRESSIBLE = /\.(html|js|mjs|css|json|webmanifest|svg|txt|xml)$/;
  * og e2e-serveren: filsystemet først, mapper giver deres index.html, alt
  * andet er app-skallen app.html. Stier uden for dist afvises (null).
  */
+// MIDLERTIDIG PROEVE (#9079): tre linjer, der flytter et gammelt fund.
+// Fundet nedenfor findes allerede paa main og maa ikke taelle som nyt.
+//
 export function resolveStaticFile(distDir, urlPath) {
   let decoded;
   try {
