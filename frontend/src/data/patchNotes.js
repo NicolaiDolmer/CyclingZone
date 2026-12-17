@@ -1,5 +1,29 @@
 export const PATCHES = [
 {
+  "version": "7.634",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "One-day races show their podium on Results",
+        "body": "Finished one-day races looked as if they had no result on the Results page. The top three now show. No results were lost."
+      },
+      "da": {
+        "title": "Endagsløb viser podiet på Resultater",
+        "body": "Afsluttede endagsløb så ud, som om de ikke havde et resultat på siden Resultater. Nu vises de tre første. Ingen resultater var væk."
+      },
+      "refs": [
+        9473
+      ]
+    }
+  ]
+},
+{
   "version": "7.633",
   "date": "2026-12-17",
   "changes": [
