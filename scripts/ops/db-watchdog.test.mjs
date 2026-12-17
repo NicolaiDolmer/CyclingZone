@@ -650,7 +650,8 @@ test("#9056 langsom: kendt baggrundsjob på normalt niveau advarer ikke", () => 
 
 test("#9056 langsom: kendt baggrundsjob der bliver tydeligt langsommere advarer stadig", () => {
   const name = "verify_race_result_duplicates";
-  const limit = Math.round(KNOWN_SLOW_JOBS[name].normalMs * SLOW_KNOWN_FACTOR);
+  const limit = slowLimit(rpcRow("v", name, 1, 1)).limitMs;
+  assert.ok(limit < KNOWN_SLOW_JOBS[name].timeoutMs, "grænsen skal kunne nås før timeouten");
   const s = evaluateSlowQueries(emptyState(), [rpcRow("v", name, 0, 0)], t(0)).state;
   const under = evaluateSlowQueries(s, [rpcRow("v", name, 3, 3 * (limit - 1))], t(60));
   assert.deepEqual(under.messages, [], "lige under grænsen");
@@ -688,10 +689,22 @@ test("#9056 langsom: grænserne står samlet, er målt og ligger over den faste 
   assert.ok(Object.isFrozen(KNOWN_SLOW_JOBS));
   assert.ok(SLOW_KNOWN_FACTOR > 1);
   for (const name of names) {
-    const { normalMs } = KNOWN_SLOW_JOBS[name];
+    const { normalMs, timeoutMs } = KNOWN_SLOW_JOBS[name];
     assert.ok(Number.isInteger(normalMs) && normalMs > SLOW_MEAN_MS, name);
+    assert.ok(Number.isInteger(timeoutMs) && timeoutMs > normalMs, name);
     assert.ok(slowLimit(rpcRow("k", name, 1, 1)).limitMs > normalMs, name);
   }
+});
+
+test("#9056 langsom: enhver kendt grænse ligger under jobbets egen timeout", () => {
+  // Et kald, der afbrydes af statement_timeout, tælles ikke i pg_stat_statements, så et
+  // snit kan aldrig nå timeouten. En grænse på eller over den kan aldrig advare.
+  for (const [name, job] of Object.entries(KNOWN_SLOW_JOBS)) {
+    const { limitMs } = slowLimit(rpcRow("k", name, 1, 1));
+    assert.ok(limitMs < job.timeoutMs, `${name}: grænse ${limitMs} ms >= timeout ${job.timeoutMs} ms`);
+  }
+  // Dublet-invariantens højeste interval-snit i digest 5.-17/12 (17.011 ms) må ikke advare.
+  assert.ok(slowLimit(rpcRow("v", "verify_race_result_duplicates", 1, 1)).limitMs > 17_011);
 });
 
 test("#9056 langsom: SQL'en henter navn og RPC-markering", () => {

@@ -101,16 +101,25 @@ export const SLOW_FETCH_LIMIT = 500;
 // normalMs = målt gennemsnit i pg_stat_statements fra 8/11 til 17/12-2026 (kun læsning,
 // queryid'ets samlede total_exec_time / calls). Største enkeltkald i samme periode står
 // i kommentaren. Mål igen og opdatér her, hvis et job bevidst ændres.
+//
+// timeoutMs = det statement_timeout, der binder jobbets kald (læst i prod 17/12). Et kald,
+// der afbrydes af timeout, tælles IKKE i pg_stat_statements, så et interval-snit kan aldrig
+// nå timeouten. Grænsen skal derfor ligge et godt stykke under den; ellers kan jobbet aldrig
+// advare. Hvor normalMs × SLOW_KNOWN_FACTOR ikke gør det, sættes limitMs eksplicit.
 export const SLOW_KNOWN_FACTOR = 2;
 export const KNOWN_SLOW_JOBS = Object.freeze({
   // backend/cron.js -> lib/refreshRankingMatviews.js. 908 kald, største 6.244 ms.
-  refresh_team_race_points_mv: { normalMs: 2836 },
+  // Timeout: service_role statement_timeout=60s (#4866).
+  refresh_team_race_points_mv: { normalMs: 2836, timeoutMs: 60_000 },
   // Samme kørsel. 908 kald, største 6.723 ms.
-  refresh_team_standings_ext_mv: { normalMs: 2431 },
+  refresh_team_standings_ext_mv: { normalMs: 2431, timeoutMs: 60_000 },
   // Samme kørsel. 908 kald, største 6.191 ms.
-  refresh_rider_rankings_mv: { normalMs: 2203 },
+  refresh_rider_rankings_mv: { normalMs: 2203, timeoutMs: 60_000 },
   // backend/scripts/verify-invariants.js (dublet-invarianten, #4204). 80 kald, største 23.996 ms.
-  verify_race_result_duplicates: { normalMs: 16029 },
+  // Timeout: funktionens egen statement_timeout=25s (#4507). 2 × normalt (32 s) ville ligge
+  // over timeouten, så grænsen er sat til 21 s: over spidserne i digest (15,5-17 s) og 4 s
+  // under timeouten. #4507 forventede under 3 s; 16 s i snit er en forværring for sig.
+  verify_race_result_duplicates: { normalMs: 16029, timeoutMs: 25_000, limitMs: 21_000 },
 });
 
 export const DEFAULT_PROJECT_REF = "ghwvkxzhsbbltzfnuhhz";
@@ -338,7 +347,8 @@ export function slowLimit(row) {
   const known = row?.rpc === true && typeof row.name === "string" && Object.hasOwn(KNOWN_SLOW_JOBS, row.name);
   const job = known ? KNOWN_SLOW_JOBS[row.name] : undefined;
   if (!job) return { limitMs: SLOW_MEAN_MS, normalMs: null };
-  return { limitMs: Math.max(SLOW_MEAN_MS, Math.round(job.normalMs * SLOW_KNOWN_FACTOR)), normalMs: job.normalMs };
+  const limitMs = job.limitMs ?? Math.round(job.normalMs * SLOW_KNOWN_FACTOR);
+  return { limitMs: Math.max(SLOW_MEAN_MS, limitMs), normalMs: job.normalMs };
 }
 
 /**
@@ -514,7 +524,7 @@ export function buildEmbed(message, { runUrl = "" } = {}) {
           title: "Databasevagt: langsomme forespørgsler gentager sig",
           description:
             `Kaldt mindst ${SLOW_MIN_CALLS} gange siden forrige kørsel med gennemsnitstid over grænsen ` +
-            `(${SLOW_MEAN_MS} ms; kendte baggrundsjob ${SLOW_KNOWN_FACTOR} gange deres normale niveau).\n` +
+            `(${SLOW_MEAN_MS} ms; kendte baggrundsjob har egen grænse over deres normale niveau).\n` +
             `\`\`\`\n${lines}\n\`\`\`` +
             (message.omitted > 0 ? `\n+ ${message.omitted} flere` : "") +
             link,
