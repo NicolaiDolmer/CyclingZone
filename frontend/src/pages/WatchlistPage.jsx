@@ -435,7 +435,7 @@ export default function WatchlistPage() {
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
       // #9447 Fælles 4 (ejer 17/12): naturlig rolle er almindelig tekst på standarden.
-      render: (entry) => <RiderTypeBadge primaryType={entry.rider.primary_type} secondaryType={entry.rider.secondary_type} appearance={standard ? "text" : "badge"} />,
+      render: (entry) => <RiderTypeBadge primaryType={entry.rider.primary_type} secondaryType={entry.rider.secondary_type} appearance={standard ? "text" : "badge"} oneLine={standard} />,
     },
     {
       key: "value", header: t("thValue"), numeric: true, sortKey: "value",

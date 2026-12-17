@@ -167,11 +167,10 @@ test.describe("computer", () => {
         actionRight: box(action).right,
         headTop: box(document.querySelector("thead th")!).top,
         railBottom: box(railEl).bottom,
-        // Rækker med én rolle. Den fælles tekstform for rollen (RiderTypeBadge
-        // appearance="text") stabler en anden rolle på sin egen linje; det er
-        // meldt som fælles hul på #9329 og måles ikke her.
-        rowHeights: rows.slice(0, 10).filter((row) => !row.querySelector("span[title] > span.block")).map((row) => box(row).height),
-        twoRoleHeights: rows.slice(0, 10).filter((row) => row.querySelector("span[title] > span.block")).map((row) => box(row).height),
+        // Alle rækker måles. #9329 (ejer valg A): to roller står på én linje
+        // ("Bjergrytter / Rouleur", oneLine), så de gør ikke rækken højere.
+        rowHeights: rows.slice(0, 10).map((row) => box(row).height),
+        twoRoleHeights: rows.slice(0, 10).filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).map((row) => box(row).height),
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
@@ -195,9 +194,12 @@ test.describe("computer", () => {
     expect(Math.round(scrolled.actionRight)).toBe(Math.round(scrolled.scrollerRight));
 
     // Lodret rul af siden: overskriften står fast i toppen, skinnen i bunden.
-    // 400 px: tabellens bund er stadig under skærmen (ved bunden står skinnen
-    // under sidste række i stedet).
-    await page.evaluate(() => window.scrollTo(0, 400));
+    // Rul lige forbi tabellens top, så dens bund stadig er under skærmen (ved
+    // bunden står skinnen under sidste række i stedet).
+    await page.evaluate(() => {
+      const top = document.querySelector("[data-table-frame] thead")!.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo(0, top + 120);
+    });
     await expect.poll(async () => Math.round((await measure()).headTop)).toBe(0);
     expect(Math.round((await measure()).railBottom)).toBe(viewport.height);
   });
