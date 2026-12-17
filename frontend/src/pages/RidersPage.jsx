@@ -13,7 +13,7 @@ import { supabase } from "../lib/supabase";
 import { loadRiderNationalities } from "../lib/riderNationalities.ts";
 import { statPlateStyle } from "../lib/statColor";
 import AbilityValue from "../components/ui/AbilityValue.tsx";
-import { riderOverallRating } from "../lib/riderRating";
+import { riderBestRole, riderOverallRating } from "../lib/riderRating";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { WithBestRole } from "../components/rider/BestRoleTag.jsx";
@@ -649,17 +649,27 @@ export default function RidersPage() {
       compact: true,
       render: (r) => {
         const ovr = riderOverallRating(r);
-        // #5435: bedste rolle nu ved tallet når kontakten er tændt.
-        return Number.isFinite(ovr) ? (
-          <WithBestRole rider={r}>
-            <span className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"
-              style={statPlateStyle(ovr)}>
-              {ovr}
-            </span>
-          </WithBestRole>
-        ) : <span className="text-cz-3">—</span>;
+        if (!Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
+        const plate = (
+          <span className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"
+            style={statPlateStyle(ovr)}>
+            {ovr}
+          </span>
+        );
+        // #5435: bedste rolle nu ved tallet når kontakten er tændt. #9329: i den færdige
+        // tabel har rollen sin egen kolonne (én værdi pr. celle, ordret).
+        return standardOn ? plate : <WithBestRole rider={r}>{plate}</WithBestRole>;
       },
     },
+    ...(standardOn ? [{
+      key: "best_role",
+      sheetLabel: tTypes("bestRole.label"),
+      header: tTypes("bestRole.label"),
+      render: (r) => {
+        const { role } = riderBestRole(r);
+        return role ? <span className="text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+      },
+    }] : []),
     // #5292: keep value and the shared scout action beside rating, before
     // secondary identity columns, so desktop scouting is not off-screen.
     {
@@ -908,8 +918,7 @@ export default function RidersPage() {
               showAiToggle={true}
               contractSeasonNumber={seasonNumberFromReferenceYear(seasonYear)}
               columnsControl={columnsControl ?? abilityColumnsControl}
-              activeChips={standardOn}
-              desktopActiveChips={standardOn}
+              filterChipRow={standardOn}
               sheetExtra={
                 <>
                   {/* #9: mobil-sortering — nation/hold/status er foldet ind i navnecellen

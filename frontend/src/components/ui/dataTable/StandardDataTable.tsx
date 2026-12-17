@@ -50,7 +50,7 @@ import {
   pinnedColumns,
   type StandardSlot,
 } from "./standardColumns.ts";
-import { bodyCellClass, headCellClass, headTextClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
+import { HEAD_TEXT, bodyCellClass, headCellClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
 import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, frameBoxed, sortingStateFor } from "./tanstackTableModel.ts";
 import { useColumnWidths } from "./useColumnWidths.ts";
 import { useReorderDrag } from "./useReorderDrag.ts";
@@ -385,7 +385,10 @@ export function StandardDataTable({
                 : undefined
             }
           >
-            {col.renderHeader ? (
+            {col.slot === "nation" && form !== "table" ? (
+              // Telefonen: flaget er hele kolonnen, så overskriften er kun for skærmlæsere.
+              <span className="sr-only">{col.sheetLabel}</span>
+            ) : col.renderHeader ? (
               col.renderHeader({ sort, sortDir, onSort, form })
             ) : sortable ? (
               <button
@@ -395,13 +398,13 @@ export function StandardDataTable({
                 aria-keyshortcuts={movable ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
                 className={`${SORT_BUTTON} ${matrix ? "relative" : ""} ${movable ? "cursor-[inherit]!" : ""} ${active ? "text-cz-1" : "hover:text-cz-2"}`}
               >
-                <span className={headTextClass(form)}>
+                <span className={HEAD_TEXT}>
                   {col.header}
                   <SortIndicator active={active} dir={sortDir} below={matrix} />
                 </span>
               </button>
             ) : (
-              <span className={headTextClass(form)}>{col.header}</span>
+              <span className={HEAD_TEXT}>{col.header}</span>
             )}
           </th>
         );
@@ -485,8 +488,9 @@ export function StandardDataTable({
       if (!el) return;
       el.focus({ preventScroll: true });
       row.scrollIntoView({ block: "nearest" });
-      // Den faste overskrift dækker toppen: rul rækken fri af den.
-      const head = body.parentElement?.querySelector("thead")?.getBoundingClientRect().bottom ?? 0;
+      // Den faste overskrift dækker toppen: rul rækken fri af den. Det er <th>, der står
+      // fast; <thead> selv ruller med væk.
+      const head = body.parentElement?.querySelector("thead th")?.getBoundingClientRect().bottom ?? 0;
       const top = row.getBoundingClientRect().top;
       if (top < head) (boxed ? scrollerRef.current : window)?.scrollBy(0, top - head);
     };
@@ -565,6 +569,8 @@ export function StandardDataTable({
     <TableTitleBar page={tableId} {...titleBar} columns={columnsControl} />
   );
 
+  // `relative` på tabellerne: skjult tekst til skærmlæsere (absolut placeret) bliver inde i
+  // rulleområdet. Uden den gør den siden bredere end skærmen i Safari.
   const tableProps = {
     "aria-label": label,
     "aria-rowcount": ariaRowCount(modelRows.length, Boolean(empty)),
@@ -580,7 +586,7 @@ export function StandardDataTable({
         {form === "table" && (
           <div ref={wrapRef} className="relative">
             <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={layoutKey}>
-              <table ref={tableRef} className="w-max min-w-full border-collapse" {...tableProps}>
+              <table ref={tableRef} className="relative w-max min-w-full border-collapse" {...tableProps}>
                 <thead>{headerRow(visibleCols, true)}</thead>
                 {body(visibleCols, "all")}
               </table>
@@ -597,7 +603,7 @@ export function StandardDataTable({
         )}
         {form === "phone" && (
           <div ref={phoneFrameRef} className={MOBILE_SCROLLER}>
-            <table className="w-full border-collapse" {...tableProps}>
+            <table className="relative w-full border-collapse" {...tableProps}>
               <thead>{headerRow(visibleCols, true)}</thead>
               {body(visibleCols, "all")}
             </table>
@@ -606,14 +612,14 @@ export function StandardDataTable({
         {form === "full" && (
           <div className="flex">
             <div className="flex-none border-r border-cz-border">
-              <table className="border-collapse" {...tableProps}>
+              <table className="relative border-collapse" {...tableProps}>
                 <thead>{headerRow(lead, pageHead)}</thead>
                 {body(lead, "names")}
               </table>
             </div>
             <div className="min-w-0 flex-1">
               <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={t("table.moreRight")} tallViewport={false} layoutKey={layoutKey}>
-                <table className="w-max min-w-full border-collapse" {...tableProps}>
+                <table className="relative w-max min-w-full border-collapse" {...tableProps}>
                   <thead>{headerRow(data, pageHead)}</thead>
                   {body(data, "data")}
                 </table>

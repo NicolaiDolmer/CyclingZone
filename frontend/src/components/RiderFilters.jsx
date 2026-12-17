@@ -294,8 +294,8 @@ export default function RiderFilters({
   barChoices = true,
   chips = /** @type {any[] | null} */ (null),
   activeChips = false,
-  // #9329: samme chips også på computeren (den færdige tabel), så ét klik fjerner et filter.
-  desktopActiveChips = false,
+  // #9329: aktive filtre i en egen linje på alle bredder (den færdige tabel); ét klik fjerner et filter.
+  filterChipRow = false,
   saved = /** @type {any} */ (null),
   trailing = /** @type {any} */ (null),
 }) {
@@ -630,7 +630,7 @@ export default function RiderFilters({
         framed={framed}
         choices={titleChoices}
         chips={titleChips}
-        desktopChips={desktopActiveChips ? removableChips : null}
+        filterChips={filterChipRow ? removableChips : null}
         saved={saved}
         trailing={trailing}
         search={{

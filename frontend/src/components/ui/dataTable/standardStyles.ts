@@ -45,11 +45,12 @@ export const pinStyle = ({ form, pin }: Pick<CellOptions, "form" | "pin">): CSSP
 export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: boolean; fixedHead?: boolean }): string {
   const sticky = o.fixedHead !== false;
   return join(
-    "align-bottom bg-cz-card py-2 font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3",
+    "bg-cz-card font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3",
     SENTENCE_CASE,
     gutter(o),
     align(o),
-    o.form === "full" && "h-[45px] align-middle",
+    // Fuld tabel er to lag: to linjer tekst skal kunne være inden for samme faste højde.
+    o.form === "full" ? "h-[45px] py-1 align-middle leading-tight" : "py-2 align-bottom",
     sticky && `sticky top-0 ${o.form === "table" && o.pin ? "z-table-corner" : "z-table-head"}`,
     pinned(o).replace("sticky ", ""),
     o.movable && "cursor-grab select-none",
@@ -58,11 +59,11 @@ export function headCellClass(o: CellOptions & { movable?: boolean; dragging?: b
 }
 
 /**
- * En lang overskrift brydes i stedet for at gøre kolonnen bred ("NATUURLIJKE ROL").
- * Telefonen er smallere, så dér må den også brydes inde i et ord.
+ * En lang overskrift brydes mellem ord i stedet for at gøre kolonnen bred ("NATUURLIJKE
+ * ROL"). Inde i et ord kun, når ét ord alene er længere end loftet; er der ikke plads på
+ * telefonen, vises én kolonne færre.
  */
-export const headTextClass = (form: TableForm): string =>
-  join("inline-block max-w-[6.5rem] text-balance hyphens-auto whitespace-normal align-bottom", form === "phone" ? "wrap-anywhere" : "wrap-break-word");
+export const HEAD_TEXT = "inline-block max-w-[6.5rem] text-balance wrap-break-word whitespace-normal align-bottom";
 
 export function bodyCellClass(o: CellOptions & { zone?: string | null; edgeTop?: boolean; edgeBottom?: boolean }): string {
   const z = o.zone ? ZONES[o.zone as keyof typeof ZONES] : undefined;

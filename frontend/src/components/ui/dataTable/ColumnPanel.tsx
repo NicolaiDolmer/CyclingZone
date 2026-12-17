@@ -109,6 +109,14 @@ export function ColumnPanel({
       <p className="mb-2 text-xs text-cz-3">
         {phoneCount === null ? t("table.columns.hintDrag") : t("table.columns.hintPhone", { shown: phoneCount })}
       </p>
+      <button type="button" data-testid="columns-reset" className={`${TEXT_BUTTON} mb-1 px-0!`} disabled={!canReset}
+        onClick={() => {
+          onReset();
+          setMessage(t("table.columns.resetDone"));
+        }}>
+        <UndoIcon size={16} aria-hidden="true" />
+        {t("table.columns.reset")}
+      </button>
       {groups.map((group) => {
         const keys = movable.filter((c) => c.group === group.key && !c.locked).map((c) => c.key);
         if (keys.length < 2) return null;
@@ -190,14 +198,6 @@ export function ColumnPanel({
           <li aria-hidden="true" data-testid="column-drop-line" className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 bg-cz-1" style={{ top: drag.drop.at - top }} />
         )}
       </ul>
-      <button type="button" data-testid="columns-reset" className={`${TEXT_BUTTON} mt-2 px-1!`} disabled={!canReset}
-        onClick={() => {
-          onReset();
-          setMessage(t("table.columns.resetDone"));
-        }}>
-        <UndoIcon size={16} aria-hidden="true" />
-        {t("table.columns.reset")}
-      </button>
       <div role="status" className="sr-only">{message}</div>
     </div>
   );

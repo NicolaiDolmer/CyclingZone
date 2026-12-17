@@ -73,3 +73,35 @@
 7. `<Table>`-primitiven og de håndrullede tabeller (spiller-sider før admin).
 
 Tabeller med fast faglig rækkefølge beholder `data-sort-exempt`. Hver PR måler rækker over folden og scrollbarens position før og efter.
+
+## 6. Låst af ejeren 17/12 (#9329, #9466)
+
+- Spilleren kan flytte, vise og skjule kolonner i **alle** tabeller, gemt på kontoen. Navnet står altid først. Computer: træk og tastatur. Telefon: pile i kolonnearket. Én knap sætter alt tilbage.
+- Standardrækkefølge: Navn, Rating, Potentiale, Type, Alder, Værdi, Løn, Kontrakt, Form, Træthed, Status, Evner. En side må udelade kolonner, aldrig bytte om. Kolonner uden for listen (Hold, Omdømme, Sammenlign) står efter Status.
+- Hver tabel har sin **egen** kontakt, `table_<id>_9329`. Beta får den én dag før alle.
+
+## 7. Den færdige komponent: `StandardDataTable`
+
+Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataTable/`:
+
+| Fil | Ansvar |
+|---|---|
+| `StandardDataTable.tsx` | Tabellen: TanStacks `columnOrder`, `columnVisibility`, `columnPinning`; tre former efter rammens bredde |
+| `standardColumns.ts` | Standardrækkefølgen og telefonens kolonner (rene regler) |
+| `standardStyles.ts` | Rækkehøjde (33 px, 45 px ved touch), fast flag og navn |
+| `ColumnPanel.tsx`, `useReorderDrag.ts`, `reorderModel.ts` | Kolonnevælgeren og træk |
+| `useColumnWidths.ts`, `StandardVirtualRows.tsx` | Stabil bredde; kun synlige rækker tegnes over 100 |
+| `lib/tableColumnChoice.ts` | Valget på kontoen (`table_hidden_columns_<id>`, `table_column_order_<id>`) |
+| `lib/tableRegistry.ts` + `backend/lib/tableRegistry.js` | Listen over tabeller, kontakter og nøgler |
+
+**Sådan skifter en side:**
+
+1. `const tableEngine = useTableEngine("<id>")` (Trup og Rytterdatabasen: `{ shared: true }`), og `<EngineDataTable engine={tableEngine} standardProps={{ tableId, phoneDefaults, legacyColumns, columnGroups }} ...>`. Slukket kontakt tegner præcis det, siden tegner i dag.
+2. Hver kolonne får `sheetLabel` (navnet som tekst) og `slot` (`rating`, `age` ...), hvis den er i standardrækkefølgen. Rækkefølgen i sidens liste er uden betydning for slots.
+3. Én værdi pr. celle. `render(row, i, ctx)` får `ctx.form` (`table`, `phone`, `full`), så telefonen kan bryde teksten.
+4. Slet sidens egen rækkehøjde, breddeberegning, kolonnevælger og tastaturkode. Det gamle valg på enheden læses med `legacyVisibleList` eller `legacyShownMap`.
+5. Sidens prøver: standardrækkefølgen, 33 px, og at en slukket kontakt er uændret.
+
+`TanstackDataTable`, `accountColumnChoice.ts` og `columnSheet.ts` arkiveres, når den sidste tabel er skiftet.
+
+**Kendt grænse:** Safari og Firefox har ikke single-axis scroll. Computeren får derfor den målte boks, og i telefonens «Fuld tabel» står overskriften ikke fast dér.
