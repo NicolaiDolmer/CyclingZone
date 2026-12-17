@@ -35,8 +35,9 @@ test("kortet står i hovedgridet, parret med \"Løb\" (docs/DASHBOARD_RULES.md �
 
 // #dashboard-layout-25/8 — advarsler (trup + kontrakt-fornyelse) flyttet til
 // ALLERØVERST i indholdsflowet, over TodayStagesStrip (ejer-go 25/8, #3915
-// justeret). Trup- og kontraktadvarsler er de eneste ting på dashboardet der
-// koster point hvis de overses (Clarity 94,65% scroll-dybde).
+// justeret). #9447 (ejer 17/12): advarslerne står nu i "Næste træk"; boksene
+// og linjen her er kun reserven, når kortet er skjult i Tilpas, og står stadig
+// over dagens etaper.
 test("advarsler (trup + kontrakt-fornyelse) står FØR TodayStagesStrip", () => {
   const squadWarningIdx = src.indexOf("squadWarning &&");
   const contractWarningIdx = src.indexOf("expiringContractCount > 0 &&");
@@ -76,7 +77,8 @@ test("[TeamSelectionCtaCard|Sæsonstatus]-parret står FØR DevTransitionCard og
   assert.ok(teamSelectionCtaIdx < devTransitionIdx, "TeamSelectionCtaCard skal stå FØR DevTransitionCard");
   // Kollaps-mønster: hver halvdel af parret får lg:col-span-2 når partneren mangler.
   assert.match(src, /className=\{nextActionsVisible \? undefined : "lg:col-span-2"\}/);
-  assert.match(src, /className=\{myLatestResultPaired \? undefined : "lg:col-span-2"\}/);
+  // #9447: "Næste træk" kan stå først på telefon og får derfor også lg:order-last.
+  assert.match(src, /className=\{\[myLatestResultPaired \? "" : "lg:col-span-2", nextActionsFirst \? "lg:order-last" : ""\]/);
   assert.match(src, /className=\{seasonInfo \? undefined : "lg:col-span-2"\}/);
   // #9181: sæsonkortet deler række med kortet eller dets reserverede skelet.
   assert.match(src, /className=\{teamSelectionSlot \? undefined : "lg:col-span-2"\}/);
@@ -162,4 +164,21 @@ test("ingen modul-komponent er forsvundet fra render-træet", () => {
   for (const marker of mustContain) {
     assert.ok(src.includes(marker), `modul-markør mangler fra render-træet: ${marker}`);
   }
+});
+
+// #9447 (ejer 17/12): advarslerne er samlet i "Næste træk". Trup og seniorstart er
+// røde rækker øverst, kontraktfristen en neutral række nederst. På telefon står
+// kortet før resultatkortet i DOM'en, KUN når der er en rød række.
+test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en rød række", () => {
+  assert.match(src, /blockingRows=\{warningsInNextActions \? blockingRows : \[\]\}/);
+  assert.match(src, /contractRow=\{warningsInNextActions \? contractRow : null\}/);
+  assert.match(src, /const nextActionsFirst = warningsInNextActions && blockingRows\.length > 0;/);
+  const firstIdx = src.indexOf("{nextActionsFirst && nextActionsSlot}");
+  const resultIdx = src.indexOf('data-dashboard-card="myLatestResult"', firstIdx);
+  const lastIdx = src.indexOf("{!nextActionsFirst && nextActionsSlot}");
+  assert.ok(firstIdx !== -1 && firstIdx < resultIdx && resultIdx < lastIdx);
+  // Reserven: boksene og linjen under holdnavnet står kun, når kortet er skjult.
+  assert.match(src, /\{!warningsInNextActions && seniorStartWarning && \(/);
+  assert.match(src, /\{!warningsInNextActions && squadWarning && \(/);
+  assert.match(src, /\{!warningsInNextActions && expiringContractCount > 0 && \(/);
 });

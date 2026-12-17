@@ -7,12 +7,12 @@
       "topic": "Dashboard",
       "area": "interface",
       "en": {
-        "title": "Dashboard: balance in the menu only, expiring contracts as one line",
-        "body": "I removed the balance from the top of the dashboard, because the menu already shows it on every page. Expiring contracts are now one line under your team name instead of a box. Click the line to open My Team and extend them. The line stays until no contract is about to expire."
+        "title": "Dashboard: every warning is now a row in Next move",
+        "body": "I removed the balance from the top of the dashboard, because the menu already shows it on every page. The warnings that sat in boxes above the cards are now rows in Next move. A squad that is too large, or too few senior riders to start a race, is a red row at the top. Expiring contracts are a plain row at the bottom, because that deadline is further away. Click a row to fix it. On a phone, Next move moves above your latest result when a red row needs you."
       },
       "da": {
-        "title": "Dashboard: saldoen står kun i menuen, og kontrakter der udløber er én linje",
-        "body": "Jeg har fjernet saldoen fra toppen af dashboardet, fordi menuen allerede viser den på alle sider. Kontrakter, der udløber, står nu som én linje under dit holdnavn i stedet for en kasse. Klik på linjen for at åbne Mit Hold og forlænge dem. Linjen bliver stående, indtil ingen kontrakt er ved at udløbe."
+        "title": "Dashboard: alle advarsler står nu som rækker i Næste træk",
+        "body": "Jeg har fjernet saldoen fra toppen af dashboardet, fordi menuen allerede viser den på alle sider. Advarslerne, der stod i kasser over kortene, er nu rækker i Næste træk. Et hold, der er for stort, eller for få seniorryttere til at stille til start, er en rød række øverst. Kontrakter, der udløber, er en almindelig række nederst, fordi den frist ligger længere ude. Klik på en række for at ordne det. På telefonen rykker Næste træk op over dit seneste resultat, når en rød række venter på dig."
       },
       "refs": [
         9447

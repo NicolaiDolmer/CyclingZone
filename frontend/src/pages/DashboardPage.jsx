@@ -484,6 +484,32 @@ export default function DashboardPage() {
   // ovenfor (#3310) ejer toppen alene og deltager ikke i parringen.
   // #1140: paret styres af myLatestResultPaired nedenfor, efter firstRaceCardModel.
   const nextActionsVisible = isVisible("nextActions");
+  // #9447 (ejer 17/12): advarslerne er samlet i "Næste træk". Trup og seniorstart står
+  // røde øverst, fordi de koster en start; kontraktfristen står neutral nederst. Teksterne
+  // er de samme som i de gamle bokse og linjen under holdnavnet.
+  // Midlertidigt, til ejeren har valgt (17/12): har manageren skjult "Næste træk" i Tilpas,
+  // står advarslerne som før (bokse over kortene og linjen under holdnavnet), så en
+  // blokerende advarsel aldrig forsvinder.
+  const warningsInNextActions = nextActionsVisible;
+  // Én tekst til både rækken og reserve-boksen.
+  const squadWarningLabel = squadWarning
+    ? t(`dashboard:squadWarning.${squadWarning.type}`, { count: squadWarning.count, limit: squadWarning.limit, division: squadWarning.division })
+    : null;
+  const blockingRows = [];
+  if (seniorStartWarning)
+    blockingRows.push({ key: "seniorStart", card: "seniorStartsWarning", label: t("dashboard:seniorStartWarning.message", seniorStartWarning), to: "/auctions" });
+  if (squadWarning)
+    blockingRows.push({
+      key: "squad", card: "squadWarning", to: "/team",
+      label: squadWarningLabel,
+    });
+  const contractRow = expiringContractCount > 0
+    ? { label: t("dashboard:header.contractsExpiring", { count: expiringContractCount }), to: "/team?tab=contracts" }
+    : null;
+  // #9447 (ejer 17/12): på telefon står "Næste træk" over resultatkortet, KUN når der er en
+  // rød række. Truppen er hentet, før kortene tegnes (initialDataReady venter på kernen), så
+  // pladsen er afgjort ved første visning og intet hopper. Fra lg står parret som før.
+  const nextActionsFirst = warningsInNextActions && blockingRows.length > 0;
   // TeamSelectionCtaCard afgør selv om den renderer (kræver nextRace) — vi
   // spejler samme betingelse her for at vide hvornår kollaps-col-span skal på.
   // #1140: "Your first race"-kortet ejer toppen for et nyt hold uden resultat.
@@ -559,6 +585,29 @@ export default function DashboardPage() {
     })
     : [];
 
+  // #9447 (ejer 17/12): "Næste træk" ligger i en variabel, så det kan stå FØR
+  // resultatkortet i DOM'en, når en rød række kræver det (telefonen læser i DOM-orden,
+  // også med skærmlæser og tastatur). Fra lg står det stadig til højre (lg:order-last).
+  const nextActionsSlot = nextActionsVisible ? (
+    <div data-dashboard-card="nextActions" className={[myLatestResultPaired ? "" : "lg:col-span-2", nextActionsFirst ? "lg:order-last" : ""].filter(Boolean).join(" ") || undefined}>
+      {/* #8019: listen kan faa et bestyrelsespunkt, saa kortet bliver i sin
+          reserverede ventetilstand til bestyrelsen er afklaret i stedet for
+          at skifte indhold efter foerste visning. */}
+      <NextActionsCard
+        pending={actionSummary}
+        urgentAuctionCount={urgentAuctionCount}
+        loading={actionLoading || !cardReady.auctions || !selectionReady || dashboard.boardPending}
+        squadSelectionMissingRace={squadSelectionMissingRace}
+        notTrainedToday={notTrainedToday}
+        boardPlanMissing={boardPlanMissing}
+        lockWarnings={lockWarnings}
+        nowMs={nowMs}
+        blockingRows={warningsInNextActions ? blockingRows : []}
+        contractRow={warningsInNextActions ? contractRow : null}
+      />
+    </div>
+  ) : null;
+
   return (
     // #2253: translate="no" — dashboardet re-committer hyppigt tekst-noder (live
     // race-data, countdowns); browser-oversættere muterede dem og udløste
@@ -567,10 +616,9 @@ export default function DashboardPage() {
       {/* Header — #2849 bølge 1: kanonisk PageHeader (docs/design/PAGE_TEMPLATES.md).
           #9447 (ejer 17/12, Fælles 1): saldoen står kun i menuen og ikke en gang til
           her. Handlingsrækken bærer kun customize-menuen.
-          Kontraktfristen er én linje i undertitlen, ikke en boks under hovedet
-          (PAGE_TEMPLATES "No banners", ejer 12/11). På telefon står den på sin egen
-          linje uden "·" foran, samme greb som fristen i løbshovedet (#7866), og
-          er 44 px høj som trykflade (TASTE P16). */}
+          Kontraktfristen står siden 17/12 som række i "Næste træk". Kun når kortet er
+          skjult i Tilpas, står den her som én linje i undertitlen (PAGE_TEMPLATES "No
+          banners"); på telefon på sin egen linje og 44 px høj som trykflade (TASTE P16). */}
       <PageHeader
         title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
         subtitle={loading ? <Skeleton className="h-4 w-28 max-w-full" /> :
@@ -578,7 +626,7 @@ export default function DashboardPage() {
             {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
             {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
             {outgoingCount > 0 && <span className="text-cz-danger"> {t("dashboard:header.outgoing", { count: outgoingCount })}</span>}
-            {expiringContractCount > 0 && (
+            {!warningsInNextActions && expiringContractCount > 0 && (
               <>
                 <span aria-hidden="true" className="hidden sm:inline"> · </span>
                 <Link to="/team?tab=contracts" data-dashboard-card="contractWarning" className="flex min-h-11 w-fit items-center text-cz-warning-t hover:underline sm:inline sm:min-h-0">
@@ -615,9 +663,10 @@ export default function DashboardPage() {
           25/8 at KUN advarsler må stå over dem: en trup under minimum og
           udløbende kontrakter er de eneste ting på siden der koster point hvis
           de overses (Clarity: 94,65% scroll-dybde — synlighed er ikke problemet,
-          punktér de dyre ting). Kontraktfristen står siden #9447 som én linje i
-          sidehovedet ovenfor, stadig over dagens etaper. */}
-      {seniorStartWarning && (
+          punktér de dyre ting). #9447 (ejer 17/12): advarslerne er flyttet ind i
+          "Næste træk" (trup og seniorstart røde øverst, kontrakter nederst). Boksene
+          her står kun, når "Næste træk" er skjult i Tilpas. */}
+      {!warningsInNextActions && seniorStartWarning && (
         <div data-dashboard-card="seniorStartsWarning" className="mb-4 px-4 py-3 rounded-cz text-sm border flex flex-wrap items-center gap-2 bg-cz-danger-bg text-cz-danger border-cz-danger/30">
           <AlertTriangleIcon size={16} className="shrink-0" />
           <span className="flex-1 min-w-[200px]">{t("dashboard:seniorStartWarning.message", seniorStartWarning)}</span>
@@ -627,17 +676,13 @@ export default function DashboardPage() {
           </Link>
         </div>
       )}
-      {squadWarning && (
+      {!warningsInNextActions && squadWarning && (
         <div data-dashboard-card="squadWarning" className={`mb-4 px-4 py-3 rounded-cz text-sm border flex items-center gap-2
           ${squadWarning.color === "red"
             ? "bg-cz-danger-bg text-cz-danger border-cz-danger/30"
             : "bg-cz-warning-bg text-cz-warning border-cz-warning/30"}`}>
           <AlertTriangleIcon size={16} className="shrink-0" />
-          <span>{t(`dashboard:squadWarning.${squadWarning.type}`, {
-            count: squadWarning.count,
-            limit: squadWarning.limit,
-            division: squadWarning.division,
-          })}</span>
+          <span>{squadWarningLabel}</span>
           <Link to="/team" className="ms-auto inline-flex items-center gap-0.5 text-xs underline opacity-70 hover:opacity-100">
             {t("dashboard:squadWarning.ctaMyTeam")}
             <ChevronRightIcon size={13} aria-hidden="true" />
@@ -713,28 +758,13 @@ export default function DashboardPage() {
           en tom celle. */}
       {(myLatestResultPaired || nextActionsVisible) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-4">
+          {nextActionsFirst && nextActionsSlot}
           {myLatestResultPaired && (
             <div data-dashboard-card="myLatestResult" className={nextActionsVisible ? undefined : "lg:col-span-2"}>
               <MyLatestResultCard data={myLatestResult} />
             </div>
           )}
-          {nextActionsVisible && (
-            <div data-dashboard-card="nextActions" className={myLatestResultPaired ? undefined : "lg:col-span-2"}>
-              {/* #8019: listen kan faa et bestyrelsespunkt, saa kortet bliver i sin
-                  reserverede ventetilstand til bestyrelsen er afklaret i stedet for
-                  at skifte indhold efter foerste visning. */}
-              <NextActionsCard
-                pending={actionSummary}
-                urgentAuctionCount={urgentAuctionCount}
-                loading={actionLoading || !cardReady.auctions || !selectionReady || dashboard.boardPending}
-                squadSelectionMissingRace={squadSelectionMissingRace}
-                notTrainedToday={notTrainedToday}
-                boardPlanMissing={boardPlanMissing}
-                lockWarnings={lockWarnings}
-                nowMs={nowMs}
-              />
-            </div>
-          )}
+          {!nextActionsFirst && nextActionsSlot}
         </div>
       )}
 

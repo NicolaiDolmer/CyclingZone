@@ -33,3 +33,17 @@ test("NextActionsCard: de 3 nye items pushes FØR de eksisterende transfer/swap/
   assert.ok(trainingIdx < boardIdx, "training skal komme før boardPlan");
   assert.ok(boardIdx < transfersIdx, "de 3 nye items skal komme før de eksisterende transfer-items");
 });
+
+// #9447 (ejer 17/12): trup- og seniorstart-advarsler er røde rækker allerøverst,
+// kontraktfristen en neutral række allernederst.
+test("#9447 blockingRows står øverst og røde, contractRow nederst og neutral", () => {
+  const blockingIdx = source.indexOf("for (const row of blockingRows)");
+  const lockIdx = source.indexOf("for (const w of lockWarnings)");
+  const auctionsIdx = source.indexOf('key: "auctions"');
+  const contractIdx = source.indexOf('key: "contracts"');
+  assert.ok(blockingIdx !== -1 && blockingIdx < lockIdx, "røde rækker skal stå før låse-advarslerne");
+  assert.ok(contractIdx > auctionsIdx, "kontraktrækken skal stå sidst");
+  assert.match(source, /tone: "danger"/);
+  assert.match(source, /bg-cz-danger-bg border-cz-danger\/30/);
+  assert.match(source, /data-dashboard-card=\{item\.card\}/);
+});
