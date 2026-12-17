@@ -204,6 +204,8 @@ export async function sortScoutedRiderPage(supabase, { teamId, riderIds, page, p
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_ESTIMATE = Object.freeze({ hidden: true, reason: "noEstimate" });
 const PAST_PEAK = Object.freeze({ hidden: true, reason: "pastPeak" });
+// #9230: skønnet er der, men timekørslen har ikke regnet rytteren endnu (nykøbt eller nyt hold).
+const PENDING = Object.freeze({ hidden: true, reason: "pending" });
 
 const isoDay = (date) => date.toISOString().slice(0, 10);
 const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
@@ -281,6 +283,13 @@ function loadOwnTrend(supabase, { teamId, context }) {
   return loadTrendPrognoses(supabase, { teamId, riderIds, ratings: context.ratings });
 }
 
+// Hvorfor en egen rytter mangler sin trend-række: har han skøn, evner og alder, regner
+// timekørslen ham snart; ellers mangler den selve grundlaget.
+function missingTrendView(rider, context) {
+  const view = context.views.get(rider.id);
+  return view && !view.hidden && context.abilities.has(rider.id) && rider.birthdate ? PENDING : NO_ESTIMATE;
+}
+
 // prognosisView pr. egen rytter. Andres ryttere er ikke med i resultatet.
 // `preloaded` (valgfri): evne-billeder der allerede er hentet, så rapporten ikke læser dem to gange.
 // `preloadedTrend` (valgfri): loadOwnTrend's svar, så rapporten ikke læser rækken to gange.
@@ -292,7 +301,7 @@ async function loadPrognosisViews(supabase, { teamId, context, clock = new Date(
   // ellers kunne to flader vise tal fra to beregninger.
   const trend = preloadedTrend ?? await loadOwnTrend(supabase, { teamId, context });
   if (trend.enabled) {
-    for (const rider of own) out.set(rider.id, trend.views.get(rider.id) ?? NO_ESTIMATE);
+    for (const rider of own) out.set(rider.id, trend.views.get(rider.id) ?? missingTrendView(rider, context));
     return out;
   }
   const ready = own.filter((rider) => {

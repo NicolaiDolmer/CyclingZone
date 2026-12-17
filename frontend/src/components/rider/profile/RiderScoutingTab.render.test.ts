@@ -198,3 +198,34 @@ test("#9230: forbi toppen er både det store tal og typelisten mærket \"om et �
     assert.ok(!top.includes(scouting.typesLegendYear.replaceAll("'", "&#x27;")), lng);
   }
 });
+
+test("#9230: uden træningsdage siger listen normal træning, aldrig hans egen træning", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const scouting = locale(lng, "rider").profile.scouting;
+    const esc = (text: string) => text.replaceAll("'", "&#x27;");
+    for (const extra of [{}, { horizon: "year" }]) {
+      const html = render(await i18nFor(lng), { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend", untrained: true, ...extra } });
+      assert.ok(html.includes(esc(scouting.typesSubtitleNormal)) && html.includes(esc(scouting.typesPaceNoteNormal)), lng);
+      assert.ok(!html.includes(esc(scouting.typesSubtitleNoLoft)) && !html.includes(esc(scouting.typesPaceNote)), lng);
+    }
+  }
+});
+
+test("#9230: en nykøbt rytter får synlig besked om, hvornår prognosen er klar", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const number = locale(lng, "riders").potentialNumber;
+    const html = render(await i18nFor(lng), { own: true, types: undefined, prognosisView: { hidden: true, reason: "pending" } });
+    assert.match(html, /data-testid="scouting-prognosis-pending"/);
+    assert.ok(html.includes(number.prognosisPendingTitle.replaceAll("'", "&#x27;")), lng);
+    assert.ok(!html.includes(number.prognosisNoEstimateTitle.replaceAll("'", "&#x27;")), lng);
+  }
+});
+
+test("#9230: samme ord for prognosen på hele kortet, på alle fem sprog", () => {
+  const other = { en: /projec/i, da: /projek/i, es: /proyec/i, fr: /projec|projet/i, nl: /(?<!naar )verwachting|rennertype/i };
+  for (const [lng, pattern] of Object.entries(other)) {
+    for (const [key, text] of Object.entries(locale(lng, "rider").profile.scouting)) {
+      if (typeof text === "string") assert.doesNotMatch(text, pattern, `${lng}.${key}`);
+    }
+  }
+});

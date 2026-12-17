@@ -98,20 +98,27 @@ const OWN_IDS = new Set([
 // Opdigtet prognose: lidt under skønnet, så tallet ikke ligner skønnet selv.
 const PAST_PEAK_VALUE = 27;
 
+// ?prognosis=pending viser en nykøbt rytter, ?prognosis=untrained en uden træningsdage (#9230).
 // ?prognosisHorizon=year viser ryttere forbi toppen: alle tal er niveauet om et år (#9230).
 function prognosisFor(view: PotentialView): PrognosisView {
   if (view.hidden) return { hidden: true, reason: "noEstimate" };
+  if (previewParam("prognosis") === "pending") return { hidden: true, reason: "pending" };
+  if (previewParam("prognosis") === "untrained") return { hidden: false, value: Math.max(0, view.value - 4), basis: "trend", learning: true, untrained: true };
   // Forbi toppen falder niveauet: lidt under seedets primære niveau i dag.
   if (yearHorizon()) return { hidden: false, value: PAST_PEAK_VALUE, basis: "trend", horizon: "year" };
   return { hidden: false, value: Math.max(0, view.value - 4), basis: "trend" };
 }
 
-function yearHorizon(): boolean {
+function previewParam(name: string): string | null {
   try {
-    return new URLSearchParams(window.location.search).get("prognosisHorizon") === "year";
+    return new URLSearchParams(window.location.search).get(name);
   } catch {
-    return false; // Node (fixtures og enhedstests) har intet vindue.
+    return null; // Node (fixtures og enhedstests) har intet vindue.
   }
+}
+
+function yearHorizon(): boolean {
+  return previewParam("prognosisHorizon") === "year";
 }
 
 // #9065: som i prod (buildEstimatesFromViews) bærer estimatet intet niveau; det står

@@ -19,7 +19,7 @@ import { apiFetch } from "../../../lib/apiFetch.ts"; // #5242: Retry-After-respe
 import { statPlateStyle } from "../../../lib/statColor";
 import { useScoutCountdown, scoutReadyClock } from "../../../lib/scoutCountdown";
 import PotentialEstimate, { CertaintyMeter, PotentialLabel, PrognosisValue } from "../PotentialEstimate";
-import { isYearPrognosis, potentialViewOf, prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
+import { isUntrainedPrognosis, isYearPrognosis, potentialViewOf, prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import I18nReadyGate from "../../I18nReadyGate";
 import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import { SENTENCE_CASE } from "../../ui/sentenceCase.ts"; // #8816
@@ -169,7 +169,7 @@ function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel
 // træningsgrundlag) eller "prognosis" (egne ryttere med grundlag, som før).
 // #9230 (ejer 17/12): `year` = rytteren er forbi toppen, og alle typer viser niveauet om et år,
 // ligesom det store tal.
-function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", year = false, fallback = null, children = /** @type {import("react").ReactNode} */ (null) }) {
+function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", year = false, untrained = false, fallback = null, children = /** @type {import("react").ReactNode} */ (null) }) {
   const { t } = useTranslation("rider");
   const { t: tTypes } = useTranslation("riderTypes");
   const orderedTypes = TYPE_ORDER
@@ -194,11 +194,12 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", y
     ? orderedTypes.filter((r) => r.key !== primaryRow.key && r.key !== naturalSecondaryRow?.key)
     : orderedTypes;
   const potential = basis === "potential";
+  const trainedSubtitle = untrained ? "typesSubtitleNormal" : "typesSubtitleNoLoft";
   const copy = potential
     ? { title: "typesTitlePotential", subtitle: "typesSubtitlePotential", primary: "primaryPotentialLabel", legend: "typesLegendPotential" }
     : year
-      ? { title: "typesTitleYear", subtitle: "typesSubtitleNoLoft", primary: "primaryYearLabel", legend: "typesLegendYear" }
-      : { title: "typesTitle", subtitle: "typesSubtitleNoLoft", primary: "primaryProgressionLabel", legend: "typesLegendNoLoft" };
+      ? { title: "typesTitleYear", subtitle: trainedSubtitle, primary: "primaryYearLabel", legend: "typesLegendYear" }
+      : { title: "typesTitle", subtitle: trainedSubtitle, primary: "primaryProgressionLabel", legend: "typesLegendNoLoft" };
   return (
     <SectionCard>
       <div className="flex items-baseline justify-between gap-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis} data-types-horizon={year ? "year" : "top"}>
@@ -346,6 +347,10 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
             </div>
           )}
         </dl>
+        {/* Uden række er der heller ingen typeliste: sig hvorfor, også på telefon uden tooltip (#9230). */}
+        {prognosisView?.hidden && prognosisView.reason === "pending" && (
+          <p className="text-cz-2 text-[12.5px] mt-1 mb-0" data-testid="scouting-prognosis-pending">{t(prognosisTitleKey(prognosisView))}</p>
+        )}
         {canLookAgain && <div className="mt-1.5">{scoutAction}</div>}
         <p className="text-cz-3 text-3xs mt-3 mb-0">{t("scouting:potentialEstimate.notAFactLong")}</p>
       </div>
@@ -357,14 +362,16 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
 // scoutede ryttere: ét tal pr. type med samme regel som den samlede prognose. Serveren
 // sender kun listen, når der er noget at vise; uscoutede, skjulte og AI-holdets ryttere har ingen.
 export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, t, lang }) {
+  const prognosis = prognosisViewOf(report);
+  const untrained = isUntrainedPrognosis(prognosis);
   return (
     <div className="space-y-3">
       <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
       {report.types?.length > 0 && (
         <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}
-          basis={report.typesBasis ?? "prognosis"} year={isYearPrognosis(prognosisViewOf(report))} fallback={report.typesFallback ?? null}>
+          basis={report.typesBasis ?? "prognosis"} year={isYearPrognosis(prognosis)} untrained={untrained} fallback={report.typesFallback ?? null}>
           {report.typesBasis !== "potential" && (
-            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t("profile.scouting.typesPaceNote")}</p>
+            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t(untrained ? "profile.scouting.typesPaceNoteNormal" : "profile.scouting.typesPaceNote")}</p>
           )}
           {report.precision && <PrecisionNote precision={report.precision} t={t} lang={lang} />}
         </RolePrognosis>

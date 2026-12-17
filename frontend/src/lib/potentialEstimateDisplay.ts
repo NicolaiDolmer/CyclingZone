@@ -73,8 +73,8 @@ export function potentialViewOf(source: unknown): PotentialView | null {
 // mens det læres på eget hold) og `horizon: "year"` (forbi toppen: forventet rating om et år).
 // Ingen bånd. Uden felterne er visningen som før.
 export type PrognosisView =
-  | { hidden: false; value: number; basis?: "trend"; learning?: true; horizon?: "year" }
-  | { hidden: true; reason: "noEstimate" | "pastPeak" };
+  | { hidden: false; value: number; basis?: "trend"; learning?: true; untrained?: true; horizon?: "year" }
+  | { hidden: true; reason: "noEstimate" | "pastPeak" | "pending" };
 
 /** Læser `prognosisView`. null = feltet mangler (andres rytter eller slukket flag). */
 export function prognosisViewOf(source: unknown): PrognosisView | null {
@@ -87,10 +87,11 @@ export function prognosisViewOf(source: unknown): PrognosisView | null {
       value: view.value,
       ...(view.basis === "trend" ? { basis: "trend" as const } : {}),
       ...(view.learning === true ? { learning: true as const } : {}),
+      ...(view.untrained === true ? { untrained: true as const } : {}),
       ...(view.horizon === "year" ? { horizon: "year" as const } : {}),
     };
   }
-  if (view.hidden === true && (view.reason === "noEstimate" || view.reason === "pastPeak")) {
+  if (view.hidden === true && (view.reason === "noEstimate" || view.reason === "pastPeak" || view.reason === "pending")) {
     return { hidden: true, reason: view.reason };
   }
   return null;
@@ -99,9 +100,11 @@ export function prognosisViewOf(source: unknown): PrognosisView | null {
 /** Tooltip-nøglen til prognosen. Den gamle fart-prognose beholder sin tekst. */
 export function prognosisTitleKey(view: PrognosisView): string {
   if (view.hidden) {
+    if (view.reason === "pending") return "riders:potentialNumber.prognosisPendingTitle";
     return view.reason === "pastPeak" ? "riders:potentialNumber.prognosisPastPeakTitle" : "riders:potentialNumber.prognosisNoEstimateTitle";
   }
   if (view.horizon === "year") return "riders:potentialNumber.prognosisYearTitle";
+  if (view.untrained) return "riders:potentialNumber.prognosisNormalTitle";
   if (view.learning) return "riders:potentialNumber.prognosisLearningTitle";
   return view.basis === "trend" ? "riders:potentialNumber.prognosisTrendTitle" : "riders:potentialNumber.prognosisTitle";
 }
@@ -113,6 +116,11 @@ export function prognosisLabelKey(view: PrognosisView | null | undefined): strin
 
 export function isYearPrognosis(view: PrognosisView | null | undefined): boolean {
   return Boolean(view && !view.hidden && view.horizon === "year");
+}
+
+/** Rytteren har ingen træningsdage, så prognosen bygger alene på normal træning (#9230). */
+export function isUntrainedPrognosis(view: PrognosisView | null | undefined): boolean {
+  return Boolean(view && !view.hidden && view.untrained);
 }
 
 /** Prognosen som sorteringsværdi. null for begge tomme tilstande, så de falder sidst. */

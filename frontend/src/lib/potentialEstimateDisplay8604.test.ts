@@ -24,6 +24,15 @@ test("tooltip-teksten følger tilstanden; den gamle prognose beholder sin", () =
   assert.equal(prognosisTitleKey({ hidden: true, reason: "noEstimate" }), "riders:potentialNumber.prognosisNoEstimateTitle");
 });
 
+test("#9230: nykøbt rytter og rytter uden træningsdage får hver deres sande tekst", () => {
+  const pending = prognosisViewOf({ prognosisView: { hidden: true, reason: "pending" } });
+  assert.deepEqual(pending, { hidden: true, reason: "pending" });
+  assert.equal(prognosisTitleKey({ hidden: true, reason: "pending" }), "riders:potentialNumber.prognosisPendingTitle");
+  const untrained = prognosisViewOf({ prognosisView: { hidden: false, value: 61, basis: "trend", learning: true, untrained: true } });
+  assert.deepEqual(untrained, { hidden: false, value: 61, basis: "trend", learning: true, untrained: true });
+  assert.equal(prognosisTitleKey({ hidden: false, value: 61, basis: "trend", learning: true, untrained: true }), "riders:potentialNumber.prognosisNormalTitle");
+});
+
 test("#9230: forbi toppen hedder tallet \"Prognose om et år\", også mens det læres", () => {
   const year = { hidden: false, value: 61, basis: "trend", learning: true, horizon: "year" } as const;
   assert.equal(prognosisLabelKey(year), "riders:potentialNumber.prognosisYear");

@@ -171,7 +171,8 @@ export async function publishTeam({ io, summary, season, params, factor, persist
     if (!result) { counts.skipped += 1; continue; }
     rows.push({
       rider_id: s.rider.id, team_id: summary.teamId, value: result.value, types: result.types, learning: result.learning,
-      horizon: result.horizon, own_dates: Math.min(32767, result.ownDates), model_version: PROGNOSIS_TREND_VERSION,
+      horizon: result.horizon, own_dates: Math.min(32767, result.ownDates),
+      career_dates: Math.min(32767, result.careerDates), model_version: PROGNOSIS_TREND_VERSION,
       input_hash: hash, computed_at: now.toISOString(),
     });
   }

@@ -554,6 +554,8 @@ export function trendView(row, { currentRating = null } = {}) {
     value,
     basis: "trend",
     ...(row.learning === true ? { learning: true } : {}),
+    // Ingen træningsdage på noget hold: tallet bygger alene på normal træning, og det siger teksten.
+    ...(row.career_dates === 0 ? { untrained: true } : {}),
     ...(top ? {} : { horizon: "year" }),
   };
 }
@@ -576,7 +578,7 @@ export function trendTypes(row, nowByType) {
 const TREND_COLUMNS = "rider_id, value, learning, horizon, model_version";
 // Kolonnen kommer fra 2026-12-17-9230-prognosis-types.sql, der køres lige efter deploy. I
 // minutterne imellem vises det store tal uden typelisten.
-const isMissingTypesColumn = (error) => ["42703", "PGRST204"].includes(error?.code) && /\btypes\b/.test(error?.message ?? "");
+const isMissingTypesColumn = (error) => ["42703", "PGRST204"].includes(error?.code) && /\b(types|career_dates)\b/.test(error?.message ?? "");
 
 /**
  * Trend-prognoserne for holdets egne ryttere. Kontakten læses først; slukket (også "beta",
@@ -593,7 +595,7 @@ export async function loadTrendPrognoses(supabase, { teamId, riderIds, ratings =
     .select(columns).eq("team_id", teamId).in("rider_id", chunk).order("rider_id"));
   let rows;
   try {
-    rows = await read(`${TREND_COLUMNS}, types`);
+    rows = await read(`${TREND_COLUMNS}, types, career_dates`);
   } catch (err) {
     if (!isMissingTypesColumn(err)) throw err;
     rows = await read(TREND_COLUMNS);

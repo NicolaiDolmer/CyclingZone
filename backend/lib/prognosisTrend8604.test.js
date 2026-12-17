@@ -325,10 +325,11 @@ test("prognosen må overstige potentialet: ingen lofter", () => {
 
 const nowTypes = (abilities) => Object.fromEntries(DISPLAY_RECIPE_KEYS.map((type) => [type, Math.round(roleOutputRaw(abilities, type))]));
 
-async function reportFor(row, { missingColumn = false } = {}) {
+async function reportFor(row, { missingColumn = false, noEstimate = false } = {}) {
   clearFlagStageCache();
   const tables = goldenTables("on");
   tables.rider_prognosis_trend = row ? [{ rider_id: "young", team_id: GOLDEN_TEAM, learning: false, horizon: "top", ...row }] : [];
+  if (noEstimate) tables.rider_potential_estimates = tables.rider_potential_estimates.filter((r) => r.rider_id !== "young");
   const supabase = goldenSupabase(tables);
   if (missingColumn) {
     const from = supabase.from.bind(supabase);
@@ -348,9 +349,9 @@ async function reportFor(row, { missingColumn = false } = {}) {
   const rider = tables.riders.find((r) => r.id === "young");
   const report = await buildScoutingReportFromView(supabase, {
     teamId: GOLDEN_TEAM, rider, own: true, level: 3, maxLevel: 3, looks: 1, age: 21, scout: null,
-    generatedAt: clock.toISOString(), bandScout: null, clock,
+    generatedAt: clock.toISOString(), bandScout: null, clock, fillMissing: null,
   });
-  const estimates = await buildEstimatesFromViews(supabase, { teamId: GOLDEN_TEAM, riderIds: ["young"], clock });
+  const estimates = await buildEstimatesFromViews(supabase, { teamId: GOLDEN_TEAM, riderIds: ["young"], clock, fillMissing: null });
   return { report, estimate: estimates.young, abilities: tables.rider_derived_abilities.find((r) => r.rider_id === "young"), supabase };
 }
 
@@ -377,11 +378,21 @@ test("overgangen: en række fra den gamle beregning viser det store tal, men ing
   assert.equal(early.report.types, undefined);
 });
 
-test("tændt uden række: ingen prognose fra den gamle model, hverken stort tal eller typer", async () => {
-  const { report, estimate } = await reportFor(null);
-  assert.deepEqual(report.prognosisView, { hidden: true, reason: "noEstimate" });
-  assert.equal(report.types, undefined);
-  assert.deepEqual(estimate.prognosisView, report.prognosisView);
+test("tændt uden række: nykøbt rytter med skøn venter på kørslen, uden skøn mangler skønnet; aldrig den gamle model", async () => {
+  for (const [options, reason] of [[{}, "pending"], [{ noEstimate: true }, "noEstimate"]]) {
+    const { report, estimate } = await reportFor(null, options);
+    assert.deepEqual(report.prognosisView, { hidden: true, reason });
+    assert.equal(report.types, undefined);
+    assert.deepEqual(estimate.prognosisView, report.prognosisView);
+  }
+});
+
+test("uden træningsdage på noget hold mærkes prognosen, så teksten kan sige normal træning", async () => {
+  const row = { value: 81, types: { climber: 81 }, model_version: PROGNOSIS_TREND_VERSION };
+  assert.equal((await reportFor({ ...row, career_dates: 0 })).report.prognosisView.untrained, true);
+  for (const career_dates of [1, null]) {
+    assert.equal("untrained" in (await reportFor({ ...row, career_dates })).report.prognosisView, false);
+  }
 });
 
 test("normal træning for potentialet: højere potentiale = mere XP, faktoren måles på alle ryttere", () => {
@@ -471,6 +482,7 @@ test("batchen publicerer idempotent pr. (rytter, hold), uden bånd, og fjerner r
   assert.equal(row.team_id, "own");
   assert.equal(row.learning, true);
   assert.equal(row.own_dates, 6);
+  assert.equal(row.career_dates, 12, "også dagene på det gamle hold");
   assert.ok(["top", "year"].includes(row.horizon));
   assert.ok(!Object.keys(row).some((key) => key.startsWith("band")));
   assert.equal(row.value, Math.max(...Object.values(row.types)));
