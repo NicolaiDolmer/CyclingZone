@@ -149,6 +149,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
   // #9074 (TASTE P22): rytterdatabasen på den fælles TanStack-tabel. Kun visning, seedet off.
   { key: "tanstack_table_9074", area: "squad", label: "Design: rytterdatabasen og Trup på den nye fælles tabel (TanStack)" },
+  // #9514: ens beskeder samles til én linje i Indbakken. Kun visning, seedet off.
+  { key: "calm_inbox_9514", area: "notifications", label: "Indbakken: ens beskeder samles (underskrifter med akademiet)" },
   // #7535: den nye planlægningsside (løbsliste, ugeoversigt, trup-tabel, ruteprofil). Kun visning, beta først.
   { key: "planning_workbench", area: "race-day", label: "Ny planlægningsside (/planning/workbench)" },
   // #8419: den samlede planlægningsside som standard på /planning (kræver planning_workbench). Kun visning, seedet off.
@@ -429,6 +431,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "player_ideas_6923",
   // #9074: rytterdatabasen vaelger den faelles TanStack-tabel paa dette flag (kun visning; beta = beta-testerne).
   "tanstack_table_9074",
+  // #9514: Indbakken og menuens ulaest-tal samler ens beskeder paa dette flag (kun visning).
+  "calm_inbox_9514",
   // #3854: patch-noten 7.597 laeser spejderkapacitetens kontakt herfra (binaert som motoren: "beta" = slukket).
   "scout_per_staff_3854",
   // #9357: Hjaelp skifter forklaringen af holdklassementet paa denne kontakt (binaert som motoren: "beta" = slukket).

@@ -52,6 +52,18 @@
     "noFeedHint": "Empieza subastas y operaciones para ver actividad aquí",
     "goToAuctionsCta": "Ir a subastas"
   },
+  "digest": {
+    "details": "Ver detalles",
+    "academy": {
+      "title": "{count, plural, one {# ciclista fichó} other {# ciclistas ficharon}} por la academia",
+      "names": "{names}.",
+      "sameEnd": "{names}. {count, plural, one {Su contrato dura} other {Sus contratos duran}} hasta el final de la temporada {season}.",
+      "mixedEnd": "{names}. Sus contratos caducan como pronto después de la temporada {season}.",
+      "contract": "Contrato hasta el final de la temporada {season}",
+      "extendHint": "Renueva los contratos en la pestaña Contratos de Mi equipo.",
+      "cta": "Abrir contratos"
+    }
+  },
   "aggregate": {
     "countSuffix": "(×{count})",
     "raceResultTitle": "{race}: ya está el resultado",

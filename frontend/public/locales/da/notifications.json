@@ -52,6 +52,18 @@
     "noFeedHint": "Start auktioner og handler for at se aktivitet her",
     "goToAuctionsCta": "Gå til auktioner"
   },
+  "digest": {
+    "details": "Vis detaljer",
+    "academy": {
+      "title": "{count, plural, one {# rytter} other {# ryttere}} skrev under med akademiet",
+      "names": "{names}.",
+      "sameEnd": "{names}. {count, plural, one {Hans kontrakt} other {Deres kontrakter}} løber til og med sæson {season}.",
+      "mixedEnd": "{names}. Deres kontrakter udløber tidligst efter sæson {season}.",
+      "contract": "Kontrakt til og med sæson {season}",
+      "extendHint": "Forlæng kontrakterne på fanen Kontrakter under Mit hold.",
+      "cta": "Åbn kontrakter"
+    }
+  },
   "aggregate": {
     "countSuffix": "(×{count})",
     "raceResultTitle": "{race}: resultatet er klar",

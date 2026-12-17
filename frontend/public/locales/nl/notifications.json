@@ -52,6 +52,18 @@
     "noFeedHint": "Start veilingen en transfers om hier activiteit te zien",
     "goToAuctionsCta": "Naar de veilingen"
   },
+  "digest": {
+    "details": "Details tonen",
+    "academy": {
+      "title": "{count, plural, one {# renner tekende} other {# renners tekenden}} bij de academie",
+      "names": "{names}.",
+      "sameEnd": "{names}. {count, plural, one {Zijn contract loopt} other {Hun contracten lopen}} tot en met seizoen {season}.",
+      "mixedEnd": "{names}. Hun contracten lopen op zijn vroegst af na seizoen {season}.",
+      "contract": "Contract tot en met seizoen {season}",
+      "extendHint": "Verleng de contracten op het tabblad Contracten bij Mijn ploeg.",
+      "cta": "Contracten openen"
+    }
+  },
   "aggregate": {
     "countSuffix": "(×{count})",
     "raceResultTitle": "{race}: de uitslag is binnen",

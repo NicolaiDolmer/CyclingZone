@@ -52,6 +52,18 @@
     "noFeedHint": "Start auctions and trades to see activity here",
     "goToAuctionsCta": "Go to auctions"
   },
+  "digest": {
+    "details": "Show details",
+    "academy": {
+      "title": "{count, plural, one {# rider} other {# riders}} signed with the academy",
+      "names": "{names}.",
+      "sameEnd": "{names}. {count, plural, one {His contract runs} other {Their contracts run}} through season {season}.",
+      "mixedEnd": "{names}. Their contracts expire after season {season} at the earliest.",
+      "contract": "Contract through season {season}",
+      "extendHint": "Extend the contracts on the Contracts tab on My Team.",
+      "cta": "Open contracts"
+    }
+  },
   "aggregate": {
     "countSuffix": "(×{count})",
     "raceResultTitle": "{race}: result is in",

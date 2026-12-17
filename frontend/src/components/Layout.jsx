@@ -70,6 +70,7 @@ import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSen
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
+import { countUnreadMessages } from "./notifications/unreadMessages.ts"; // #9514
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 
 const API = import.meta.env.VITE_API_URL;
@@ -353,7 +354,7 @@ async function fetchUnreadCount(userId) {
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("is_read", false);
-  return count || 0;
+  return countUnreadMessages(userId, count || 0); // #9514: en samlet linje tæller som én
 }
 
 // #4118/#3451: nav-prikkens kilde — ÉT let kald, ikke et N+1-opslag pr.
