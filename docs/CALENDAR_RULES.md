@@ -1093,7 +1093,7 @@ Loftet er **bevidst optimistisk**: det ser bort fra den grådige prestige-række
 
 **Fra S7 er der kun den strenge dom ([#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** `tierCompositionTolerancePp` giver ±2 pp, dog mindst ±2 løbsdage, til både gen-trækket, terræntrinnet, `gatePlan` og scorecardet, og intet flag lemper det. Den løse tabel ovenfor dømmer kun S3-S6 og må derfor ikke slettes endnu. Terræn-kvoten sigter siden #8259 efter 22 % flad og 35 % kuperet, altså på kanten af båndet om 24 og 33, og kendte kun den løse tolerance. En division kunne derfor ende én etape forbi. Fra S7 koster det for kvoten at komme inden for én etape af kanten (`S7_QUOTA_STRICT_MARGIN_STAGES`); sigtet er ellers uændret.
 
-> ⚠ **To ejermål står ved siden af hinanden.** Tabellen ovenfor siger 24 % flad og 33 % kuperet (ejer 6/8, 31/8). Ejeren besluttede 26/11 ([#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), punkt c), at målet for flad flyttes til ca. 22 %, og kuperet op tilsvarende. Kun kvotens sigte blev flyttet, ikke portens mål. Porten dømmer efter tabellen, indtil ejeren har afgjort hvilket tal den skal bruge.
+> **Afgjort for S7 (ejer 17/12, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)):** målet er 24 % flad og 33 % kuperet, altså tabellen ovenfor. Ejerens beslutning 26/11 om ca. 22 % flad ([#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), punkt c) gælder fra S8 og bygges i [#9503](https://github.com/NicolaiDolmer/CyclingZone/issues/9503). Kvotens sigte (22/35) blev flyttet allerede 26/11; porten dømmer S7 efter 24/33.
 
 **Målt på live sæson 3, 30/8, mod det stramme ±2 pp** (én repræsentativ pulje pr. division; nævneren er divisionens egne etaper):
 
