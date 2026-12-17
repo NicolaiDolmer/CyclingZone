@@ -64,7 +64,7 @@ test("#9447 tælleren i Næste træk er den neutrale Badge", () => {
 // #9447 kontrol af 901a33c2: står den røde advarsel som boks over kortene, siger kortet ikke
 // "Intet kræver din handling lige nu". Kontraktrækken har forklaring og en separat knap.
 test("#9447 kortet siger ikke 'alt klart', mens en rød boks står over det", () => {
-  assert.match(source, /const allClear = !busy && count === 0 && !blockingShownAbove;/);
+  assert.match(source, /const allClear = !busy && count === 0 && !actionShownAbove;/);
   assert.match(source, /\{item\.hint && <span className="block text-\[13px\] text-cz-2">\{item\.hint\}<\/span>\}/);
   const rowEnd = source.indexOf("</Link>", source.indexOf("const renderRow"));
   const button = source.indexOf('data-testid="contract-let-expire"');

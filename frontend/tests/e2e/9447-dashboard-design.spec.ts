@@ -421,7 +421,7 @@ test("#9447 a squad over the limit is a red row that opens My Team", async ({ pa
   }
 });
 
-test("#9447 with Next move hidden in Customize, the warnings fall back to the boxes and the header line", async ({ page }) => {
+test("#9447 with Next move hidden in Customize, the warnings fall back to boxes, the contract box keeps its hint and button", async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await mockSquad(page, () => 2, () => 5);
@@ -434,7 +434,18 @@ test("#9447 with Next move hidden in Customize, the warnings fall back to the bo
   await expect(box).toBeVisible();
   await expect(box).toContainText(SENIOR_ROW);
   await expect(box.getByRole("link", { name: DA.seniorStartWarning.cta })).toHaveAttribute("href", "/auctions");
-  const line = page.locator("main header").getByRole("link", { name: CONTRACT_ROW });
-  await expect(line).toBeVisible();
-  await expect(line).toHaveAttribute("href", "/team?tab=contracts");
+  await expect(page.locator("main header").getByText(CONTRACT_ROW)).toHaveCount(0);
+  const contract = page.locator('[data-dashboard-card="contractWarning"]');
+  await expect(contract).toHaveCount(1);
+  await expect(contract).toContainText(DA.contractWarning.message.replace(/\{count, plural.*?\}\} /, "2 rytteres kontrakter udløber "));
+  await expect(contract).not.toContainText(CONTRACT_HINT_2);
+  await expect(contract.getByRole("button", { name: DA.contractWarning.dismissAria })).toHaveCount(0);
+  await expect(contract.getByRole("link", { name: DA.contractWarning.cta })).toHaveAttribute("href", "/team?tab=contracts");
+  const letExpire = contract.getByRole("button", { name: LET_EXPIRE_2 });
+  expect((await letExpire.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(page.viewportSize()!.width < 640 ? 44 : 0);
+  await letExpire.click();
+  await expect(contract).toHaveCount(0);
+  await page.reload();
+  await expect(box).toBeVisible();
+  await expect(page.locator('[data-dashboard-card="contractWarning"]')).toHaveCount(0);
 });

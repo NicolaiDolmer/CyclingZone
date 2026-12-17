@@ -158,7 +158,7 @@ test("kontakten slukket: Hjaelp viser dagens tekst, aldrig tvillingen; taendt: o
   assert.equal(isHelpBlockVisible("transfers", "midRaceTransfers", {}), true);
 });
 
-test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er laast; dashboardet gentager det ikke", () => {
+test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er laast; dashboardet kun paa telefon", () => {
   const component = src("./LockedSaleEscrows.tsx");
   assert.match(component, /if \(total <= 0\) return null;/, "linjen under saldoen skjules uden laaste salg");
   assert.match(component, /if \(data\.total <= 0\) return null;/, "boksen skjules uden laaste salg");
@@ -166,9 +166,12 @@ test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er la
   const dashboard = src("../../pages/DashboardPage.jsx");
   const finance = src("../../pages/FinancePage.jsx");
   assert.match(layout, /<LockedSalesLine refreshKey=\{balance\}/);
-  // #9447 (ejer 17/12): saldoen staar kun i menuen, saa dashboardet gentager hverken
-  // den eller linjen under den.
-  assert.doesNotMatch(dashboard, /LockedSalesLine/);
+  // #9447 (ejer 17/12 aften): paa telefon staar saldoen ogsaa paa dashboardet med linjen
+  // under den, uden at vente paa resten af siden; fra md kun i menuen.
+  assert.match(dashboard, /\n\s*<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} className="text-\[13px\] text-cz-2" \/>/);
+  assert.doesNotMatch(dashboard, /!loading && <LockedSalesLine/);
+  // Et nyt sted paa skaermen starter med det kendte svar, saa siden ikke hopper.
+  assert.match(component, /useState<LockedSales>\(\(\) => latest\?\.data \?\? NO_LOCKED_SALES\)/);
   assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
   assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.

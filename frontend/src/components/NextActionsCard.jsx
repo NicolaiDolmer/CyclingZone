@@ -30,8 +30,8 @@ import { buttonClass } from "./ui/buttonStyles.js";
  * - nowMs: #7866, til minutterne til låsning (gives altid sammen med lockWarnings).
  * - blockingRows: #9447 (ejer 17/12), trup- og seniorstart-advarslerne. Røde og øverst,
  *   fordi de koster en start; kalderen bygger teksten (samme tekster som de gamle bokse).
- * - blockingShownAbove: #9447, en rød advarsel står som boks over kortene; så vises
- *   "Intet kræver din handling lige nu" ikke.
+ * - actionShownAbove: #9447, en rød advarsel står som boks over kortene, eller
+ *   tilmeldingskortet viser sin røde fejl; så vises "Intet kræver din handling lige nu" ikke.
  * - contractRow: #9447 (ejer 17/12), kontrakter der udløber ved sæsonskiftet. Neutral og
  *   nederst, fordi fristen er længere væk. Ejer 17/12 aften: under første linje står
  *   forklaringen (hint), og under rækken knappen "Forstået, lad dem udløbe" (onLetExpire),
@@ -47,14 +47,14 @@ import { buttonClass } from "./ui/buttonStyles.js";
  *   lockWarnings?: Array<{ raceId: string, raceName: string, stageNumber: number | null, isStageRace: boolean, locksAtMs: number }>,
  *   nowMs?: number,
  *   blockingRows?: Array<{ key: string, card: string, label: string, to: string }>,
- *   blockingShownAbove?: boolean,
+ *   actionShownAbove?: boolean,
  *   contractRow?: { label: string, to: string, hint?: string, letExpireLabel?: string, onLetExpire?: () => void } | null,
  * }} props
  */
 export default function NextActionsCard({
   pending, urgentAuctionCount = 0, loading = false,
   squadSelectionMissingRace = null, notTrainedToday = false, boardPlanMissing = false,
-  lockWarnings = [], nowMs = 0, blockingRows = [], contractRow = null, blockingShownAbove = false,
+  lockWarnings = [], nowMs = 0, blockingRows = [], contractRow = null, actionShownAbove = false,
 }) {
   const { t, i18n } = useTranslation("dashboard");
   const [hasLoaded, setHasLoaded] = useState(!loading);
@@ -130,9 +130,10 @@ export default function NextActionsCard({
   // færre pladsholder-rækker ville lade rækkerne skubbe kontraktrækken ned, når de kommer.
   const middleRows = Math.max(1, RESERVE_ROWS - blockingItems.length - (contractItem ? 1 : 0) - 2);
   const count = blockingItems.length + items.length + (contractItem ? 1 : 0);
-  // Kontrol af 901a33c2: står en rød advarsel som boks over kortene (kom den sent på
-  // telefon), må kortet ikke samtidig sige, at intet kræver handling.
-  const allClear = !busy && count === 0 && !blockingShownAbove;
+  // Kontrol af 901a33c2 og b976a32a: står en rød advarsel som boks over kortene (kom den
+  // sent på telefon), eller viser tilmeldingskortet sin røde fejl, må kortet ikke samtidig
+  // sige, at intet kræver handling.
+  const allClear = !busy && count === 0 && !actionShownAbove;
 
   /** @param {any} item @param {import("react").ReactNode} [extra] */
   const renderRow = (item, extra = null) => (

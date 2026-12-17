@@ -82,7 +82,9 @@ const refreshFreshShared = coalesceLatest((refreshKey: unknown) => loadLockedSal
  *   ved hvert sideskift, naar fanen faar fokus, og naar en ny besked ankommer.
  */
 export function useLockedSales(refreshKey: unknown): LockedSales {
-  const [state, setState] = useState<LockedSales>(NO_LOCKED_SALES);
+  // #9447: en linje, der monteres efter sidemenuens, starter med det kendte svar i stedet
+  // for "intet laast" og vokser derfor ikke bagefter (siden hopper ikke).
+  const [state, setState] = useState<LockedSales>(() => latest?.data ?? NO_LOCKED_SALES);
   const { pathname } = useLocation();
   useEffect(() => {
     listeners.add(setState);

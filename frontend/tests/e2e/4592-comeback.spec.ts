@@ -153,4 +153,6 @@ test("fejlet comeback: fejltekst, og knappen bliver stående", async ({ page }) 
   await expect(card.getByRole("button", { name: /Return to the league/ })).toBeVisible();
   await expect(card).toContainText(/Your team was parked/);
   expect(calls.comeback).toBe(1);
+  // #9447: Next move siger ikke "intet kræver din handling", mens fejlen står.
+  await expect(page.locator('[data-dashboard-card="nextActions"]')).not.toContainText(/Nothing needs your action right now/);
 });

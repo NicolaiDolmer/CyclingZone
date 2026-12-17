@@ -202,6 +202,8 @@ export default function DashboardPage() {
   const [contractExpiryDismissedLocal, setContractExpiryDismissedLocal] = useState(/** @type {{ key: string, ids: string[] } | null} */ (null));
   // [epic #4592 del 3] #452: ingen optimistisk tilmelding, knappen viser sin egen loading.
   const [seasonSignupSubmitting, setSeasonSignupSubmitting] = useState(false);
+  // #9447 (kontrol af b976a32a): tilmeldingskortets røde fejl står over "Næste træk".
+  const [seasonSignupError, setSeasonSignupError] = useState(false);
 
   // The page stays untyped JS: the typed data layer is cast once at this boundary.
   const dashboard = /** @type {any} */ (useDashboardData({
@@ -672,7 +674,7 @@ export default function DashboardPage() {
         lockWarnings={lockWarnings}
         nowMs={nowMs}
         blockingRows={warningsInNextActions && !lateBlockingBoxes ? blockingRows : []}
-        blockingShownAbove={lateBlockingBoxes}
+        actionShownAbove={lateBlockingBoxes || (showSeasonSignupCard && seasonSignupError)}
         contractRow={warningsInNextActions ? contractRow : null}
       />
     </div>
@@ -684,11 +686,11 @@ export default function DashboardPage() {
     // NotFoundError-crashes (Sentry-events med url=/dashboard). Se PR #2272.
     <div ref={setCardTrackingRoot} data-dashboard-card-root translate="no" className="max-w-5xl mx-auto">
       {/* Header — #2849 bølge 1: kanonisk PageHeader (docs/design/PAGE_TEMPLATES.md).
-          #9447 (ejer 17/12, Fælles 1): saldoen står kun i menuen og ikke en gang til
-          her. Handlingsrækken bærer kun customize-menuen.
-          Kontraktfristen står siden 17/12 som række i "Næste træk". Kun når kortet er
-          skjult i Tilpas, står den her som én linje i undertitlen (PAGE_TEMPLATES "No
-          banners"); på telefon på sin egen linje og 44 px høj som trykflade (TASTE P16). */}
+          #9447 (ejer 17/12, Fælles 1): fra md står saldoen kun i menuen; på telefon
+          står den som én linje under sidehovedet (ejer 17/12 aften). Handlingsrækken
+          bærer kun customize-menuen.
+          Kontraktfristen står siden 17/12 som række i "Næste træk". Er kortet skjult i
+          Tilpas, står den som boksen ved trupadvarslerne (kontrol af b976a32a). */}
       <PageHeader
         className="max-md:mb-1"
         title={team?.name || (loading ? <Skeleton className="h-7 w-28 max-w-full" /> : t("common:nav.item.dashboard"))}
@@ -701,14 +703,6 @@ export default function DashboardPage() {
             {t("dashboard:header.subtitle", { division: team?.division, count: ownedNow })}
             {pendingIncomingCount > 0 && <span className="text-cz-success"> {t("dashboard:header.incoming", { count: pendingIncomingCount })}</span>}
             {outgoingCount > 0 && <span className="text-cz-danger"> {t("dashboard:header.outgoing", { count: outgoingCount })}</span>}
-            {!warningsInNextActions && expiringContractCount > 0 && showContractExpiryNotice && (
-              <>
-                <span aria-hidden="true" className="hidden sm:inline"> · </span>
-                <Link to="/team?tab=contracts" data-dashboard-card="contractWarning" className="flex min-h-11 w-fit items-center text-cz-warning-t hover:underline sm:inline sm:min-h-0">
-                  {t("dashboard:header.contractsExpiring", { count: expiringContractCount })}
-                </Link>
-              </>
-            )}
           </>
         }
         actions={
@@ -745,7 +739,9 @@ export default function DashboardPage() {
               {t("finance:balance.lockedInBids", { value: formatNumber(marketBalance.locked) })}
             </p>
           )}
-          {!loading && <LockedSalesLine refreshKey={/** @type {any} */ (team)?.balance} className="text-[13px] text-cz-2" />}
+          {/* Kontrol af b976a32a: venter ikke på resten af Dashboard (samme delte hold og
+              samme hentning som sidemenuen), så linjen står fra første visning. */}
+          <LockedSalesLine refreshKey={/** @type {any} */ (team)?.balance} className="text-[13px] text-cz-2" />
         </div>
         <ChevronRightIcon size={16} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
       </Link>
@@ -790,6 +786,27 @@ export default function DashboardPage() {
           </Link>
         </div>
       )}
+      {/* #9447 (kontrol af b976a32a): er "Næste træk" skjult i Tilpas, står kontraktfristen
+          som boksen fra main, samme sted som trupadvarslerne, med mains tekst og virkning:
+          link til kontrakterne og "Forstået, lad dem udløbe" (lukker for sæsonen, #4387).
+          Knappen bruger rækkens bøjede tekst; mains "lad den udløbe" stod også ved flere ryttere.
+          Er kortet synligt, står den kun som rækken i kortet. Trykfladerne er 44 px på telefon. */}
+      {!warningsInNextActions && contractRow && (
+        <div data-dashboard-card="contractWarning" className="mb-4 px-4 py-3 rounded-cz text-sm border flex flex-wrap items-center gap-2 bg-cz-warning-bg text-cz-warning border-cz-warning/30">
+          <AlertTriangleIcon size={16} className="shrink-0" />
+          <span className="flex-1 min-w-[200px]">{t("dashboard:contractWarning.message", { count: expiringContractCount })}</span>
+          <div className="flex items-center gap-3 shrink-0 ms-auto">
+            <Link to={contractRow.to} className="inline-flex min-h-11 items-center gap-0.5 text-xs underline opacity-70 hover:opacity-100 sm:min-h-0">
+              {t("dashboard:contractWarning.cta")}
+              <ChevronRightIcon size={13} aria-hidden="true" />
+            </Link>
+            <button type="button" onClick={contractRow.onLetExpire}
+              className="min-h-11 text-xs underline opacity-70 hover:opacity-100 sm:min-h-0">
+              {contractRow.letExpireLabel}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* [epic #4592 del 3] "Tilmeld dig næste sæson" (#452) — lige under
           trup-/kontrakt-advarslerne, over dagens etaper (ejer-go 23/9: kortet
@@ -814,6 +831,7 @@ export default function DashboardPage() {
             primary={seasonSignupPrimary}
             onSignUp={handleSeasonSignup}
             onComeback={dashboard.refreshAfterComeback}
+            onErrorChange={setSeasonSignupError}
           />
         </div>
       )}

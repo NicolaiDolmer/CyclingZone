@@ -179,7 +179,8 @@ test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en
   assert.match(src, /if \(nextActionsFirstLatched !== nextActionsFirstLatch\) setNextActionsFirstLatch\(nextActionsFirstLatched\);/);
   // Kontrol af 901a33c2: under "første løb"-øjeblikket står advarslen som boksen.
   assert.match(src, /const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched\.first && !firstRaceMomentActive;/);
-  assert.match(src, /blockingShownAbove=\{lateBlockingBoxes\}/);
+  assert.match(src, /actionShownAbove=\{lateBlockingBoxes \|\| \(showSeasonSignupCard && seasonSignupError\)\}/);
+  assert.match(src, /onErrorChange=\{setSeasonSignupError\}/);
   // Anden kontrol 17/12: en sen rød række står som rød boks øverst på telefon, aldrig skjult.
   assert.match(src, /const lateBlockingBoxes = warningsInNextActions && !pairedSideBySide && !nextActionsFirst && blockingRows\.length > 0;/);
   assert.match(src, /const pairedSideBySide = useMediaQuery\("\(min-width: 1024px\)"\);/);
@@ -191,7 +192,17 @@ test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en
   // holdnavnet kun, når kortet er skjult.
   assert.match(src, /\{\(!warningsInNextActions \|\| lateBlockingBoxes\) && seniorStartWarning && \(/);
   assert.match(src, /\{\(!warningsInNextActions \|\| lateBlockingBoxes\) && squadWarning && \(/);
-  assert.match(src, /\{!warningsInNextActions && expiringContractCount > 0 && showContractExpiryNotice && \(/);
+  // Kontrol af b976a32a: skjult kort = kontraktboksen ved trupadvarslerne, ingen linje i sidehovedet.
+  assert.match(src, /\{!warningsInNextActions && contractRow && \(/);
+  assert.doesNotMatch(src, /!warningsInNextActions && expiringContractCount > 0/);
+  assert.ok(src.indexOf("lateBlockingBoxes) && squadWarning") < src.indexOf("{!warningsInNextActions && contractRow && ("));
+  assert.ok(src.indexOf("{!warningsInNextActions && contractRow && (") < src.indexOf('data-dashboard-card="todayStages"'));
+  // Samme tekst og virkning som mains boks; X-knappen kommer ikke igen.
+  const boxSrc = src.slice(src.indexOf("{!warningsInNextActions && contractRow && ("), src.indexOf('data-dashboard-card="todayStages"'));
+  assert.ok(boxSrc.includes('t("dashboard:contractWarning.message", { count: expiringContractCount })'));
+  assert.ok(boxSrc.includes('t("dashboard:contractWarning.cta")'));
+  assert.ok(boxSrc.includes("onClick={contractRow.onLetExpire}"));
+  assert.ok(!boxSrc.includes("dismissAria") && !boxSrc.includes("contractRow.hint"));
   // Boksene står før dagens etaper og kortene, altså øverst.
   assert.ok(src.indexOf("lateBlockingBoxes) && seniorStartWarning") < src.indexOf('data-dashboard-card="todayStages"'));
 });
