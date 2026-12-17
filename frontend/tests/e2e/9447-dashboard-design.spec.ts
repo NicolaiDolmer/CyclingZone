@@ -205,12 +205,47 @@ test("#9447 with 300 ms answers, the contract row sits right under the row above
   expect(await gapAboveContract(page)).toBeLessThanOrEqual(7);
 });
 
-// #9447 kontrol 17/12: vises siden (efter 1,5 s), før truppen er hentet, må "Næste træk"
-// ikke flytte op over resultatkortet bagefter. Rækkefølgen låses ved første visning.
-test("#9447 a squad that arrives after the page shows never moves Next move above the result", async ({ page }) => {
+/** A day with stages: the strip above the cards pushes everything down (kontrol 17/12). */
+async function mockTodayStages(page: import("@playwright/test").Page) {
+  await page.route("**/rest/v1/race_stage_schedule?**", (route) => {
+    if (!new URL(route.request().url()).searchParams.has("scheduled_at")) return route.fallback();
+    return json(route, [{ race_id: "race-live-1", stage_number: 4, scheduled_at: "2026-11-11T11:00:00Z" }]);
+  });
+  await page.route("**/rest/v1/race_results?**", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.searchParams.get("select")?.includes("finish_time")) return route.fallback();
+    return json(route, Array.from({ length: 22 }, (_, i) => ({ race_id: "race-live-1", stage_number: 3, result_type: "team_day", rank: i + 1, team_id: i === 6 ? TEST_TEAM.id : `other-${i}`, finish_time: null })));
+  });
+}
+
+/** The red warning is on screen: above the phone's bottom bar, and at most one copy. */
+async function expectRedWarningOnScreen(page: import("@playwright/test").Page) {
+  const red = page.locator('[data-dashboard-card="seniorStartsWarning"]');
+  await expect(red).toHaveCount(1);
+  await expect(red).toContainText(SENIOR_ROW);
+  const box = (await red.boundingBox())!;
+  const visibleBottom = await page.evaluate(() => {
+    const vh = window.innerHeight;
+    const bar = Array.from(document.querySelectorAll("nav")).map((n) => n.getBoundingClientRect())
+      .find((b) => b.bottom >= vh - 1 && b.top > vh / 2 && b.width > 300);
+    return bar ? bar.top : vh;
+  });
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(visibleBottom);
+  return red;
+}
+
+// #9447 kontrol 17/12: vises siden (efter 1,5 s), før truppen er hentet, flytter "Næste træk"
+// sig ikke op over resultatet. Anden kontrol 17/12: den sene røde advarsel må aldrig ende
+// bag bundmenuen, heller ikke på en dag med etaper; på telefon står den som den røde boks
+// øverst, på en bred skærm som rækken øverst i kortet til højre.
+test("#9447 a red warning that arrives after the page shows is on screen at the top", async ({ page }) => {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await mockSquad(page, () => 0, () => 5);
+  await mockTodayStages(page);
+  // Etapen kører i dag (11/11): dagens etaper står over kortene.
+  await page.clock.install({ time: new Date("2026-11-11T12:00:00Z") });
   await page.route("**/rest/v1/riders?*", async (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("team_id") !== `eq.${TEST_TEAM.id}` ||
@@ -220,18 +255,49 @@ test("#9447 a squad that arrives after the page shows never moves Next move abov
   });
   await login(page);
   await page.goto("/dashboard");
-  const result = page.locator('[data-dashboard-card="myLatestResult"]');
-  await expect(result).toBeVisible();
-  const before = await result.boundingBox();
-  const card = page.locator('[data-dashboard-card="nextActions"]');
-  await expect(card.getByRole("link", { name: SENIOR_ROW })).toBeVisible({ timeout: 10_000 });
-  const after = await result.boundingBox();
-  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
+  await expect(page.locator('[data-dashboard-card="myLatestResult"]')).toBeVisible();
+  await expect(page.locator('[data-dashboard-card="todayStages"] a[href="/race-centre"]')).toBeVisible();
+  await expect(page.getByText(SENIOR_ROW)).toBeVisible({ timeout: 10_000 });
+  const red = await expectRedWarningOnScreen(page);
   const order = await page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll("[data-dashboard-card]")).map((el) => el.getAttribute("data-dashboard-card"));
-    return cards.indexOf("myLatestResult") < cards.indexOf("nextActions");
+    return { red: cards.indexOf("seniorStartsWarning"), result: cards.indexOf("myLatestResult"), next: cards.indexOf("nextActions") };
   });
-  expect(order).toBe(true);
+  // "Næste træk" flytter sig ikke op over resultatet.
+  expect(order.result).toBeLessThan(order.next);
+  if (page.viewportSize()!.width < 1024) {
+    // Telefon: den røde boks står over kortene, med sit link til auktionerne.
+    expect(order.red).toBeLessThan(order.result);
+    await expect(red.getByRole("link", { name: DA.seniorStartWarning.cta })).toHaveAttribute("href", "/auctions");
+  } else {
+    // Bred skærm: rækken øverst i "Næste træk".
+    await expect(page.locator('[data-dashboard-card="nextActions"] li').first()).toHaveAttribute("data-dashboard-card", "seniorStartsWarning");
+  }
+});
+
+// Anden kontrol 17/12: væk fra siden i over 30 s, truppen bliver for lille, tilbage med
+// browserens tilbage-knap. Den gamle cache vises først; advarslen skal stadig ses øverst.
+test("#9447 back on the dashboard after the squad shrank, the red warning is on screen", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  let seniors = 6;
+  await mockSquad(page, () => 0, () => seniors);
+  await page.clock.install();
+  await login(page);
+  await page.goto("/dashboard");
+  await expect(page.locator('[data-dashboard-card="myLatestResult"]')).toBeVisible();
+  await expect(page.getByText(SENIOR_ROW)).toHaveCount(0);
+  await page.locator('a[href="/team"]:visible').first().click();
+  await page.waitForURL("**/team");
+  // Mit Hold læser selv truppen; lad den lande, før uret springer, så cachen er gammel ved tilbage.
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1000);
+  seniors = 5;
+  await page.clock.fastForward("00:31");
+  await page.goBack();
+  await page.waitForURL("**/dashboard");
+  await expect(page.getByText(SENIOR_ROW)).toBeVisible({ timeout: 10_000 });
+  await expectRedWarningOnScreen(page);
 });
 
 test("#9447 a squad over the limit is a red row that opens My Team", async ({ page }) => {

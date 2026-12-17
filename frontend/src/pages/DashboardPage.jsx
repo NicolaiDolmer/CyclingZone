@@ -124,6 +124,21 @@ const STAT_LABEL = `font-data text-2xs uppercase tracking-[.08em] text-cz-3 ${SE
 // #6494: the stable empty list for core-derived values before the first read.
 const EMPTY_LIST = /** @type {any[]} */ ([]);
 
+/**
+ * #9447 (kontrol 17/12): om "Næste træk" står først på telefon, afgøres første gang siden
+ * vises for et hold, og ændres ikke bagefter (kortet flytter sig ikke). Et skift til et
+ * andet hold afgør det på ny; at holdet først bliver kendt, ændrer intet.
+ * @param {{ team: string | null, first: boolean } | null} latch
+ * @param {string | null} team
+ * @param {boolean} firstNow
+ */
+function latchNextActionsFirst(latch, team, firstNow) {
+  if (latch === null) return { team, first: firstNow };
+  if (team === null || latch.team === team) return latch;
+  if (latch.team === null) return { team, first: latch.first };
+  return { team, first: firstNow };
+}
+
 export default function DashboardPage() {
   const [cardTrackingRoot, setCardTrackingRoot] = useState(/** @type {HTMLDivElement | null} */ (null));
   const navigate = useNavigate();
@@ -162,7 +177,7 @@ export default function DashboardPage() {
   // det synlige (tastatur og skærmlæser), så kortet kun står først på smalle skærme.
   const pairedSideBySide = useMediaQuery("(min-width: 1024px)");
   // #9447 (kontrol 17/12): om "Næste træk" står først på telefon, låses ved første visning.
-  const [nextActionsFirstLatch, setNextActionsFirstLatch] = useState(/** @type {boolean | null} */ (null));
+  const [nextActionsFirstLatch, setNextActionsFirstLatch] = useState(/** @type {{ team: string | null, first: boolean } | null} */ (null));
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const recentResultsVisible = isVisible("recentResults");
   const riderRankingVisible = isVisible("riderRanking");
@@ -513,14 +528,18 @@ export default function DashboardPage() {
     ? { label: t("dashboard:header.contractsExpiring", { count: expiringContractCount }), to: "/team?tab=contracts" }
     : null;
   // #9447 (ejer 17/12): på telefon står "Næste træk" over resultatkortet, KUN når der er en
-  // rød række. Rækkefølgen låses, første gang siden vises (kontrol 17/12): siden kan vises
-  // efter 1,5 s, før truppen er hentet, og et kort, der bagefter flyttede op, skubbede
-  // resultatkortet ned (CLS). Er truppen ikke hentet ved første visning, står kortet under
-  // resultatet som før, og en sen rød række vises inde i kortet. Fra lg står parret som før,
-  // og DOM-rækkefølgen er den samme som den synlige (ingen CSS-order).
+  // rød række. Rækkefølgen afgøres første gang siden vises for holdet, så kortet aldrig
+  // flytter sig bagefter (kontrol 17/12: et kort, der rykkede op, skubbede resultatkortet ned).
+  // Kommer en rød række efter første visning (truppen hentet efter 1,5 s, eller en gammel
+  // cache efter 30 s væk), står den i stedet som den eksisterende røde boks øverst på telefon,
+  // så den altid kan ses (kontrol 17/12: rækken i kortet kunne stå bag bundmenuen). Målt med
+  // eksempeldata: boksen hopper mindre end et kort, der flytter op. Fra lg står parret som
+  // før, rækken øverst i kortet til højre, og DOM-rækkefølgen er den synlige (ingen CSS-order).
   const nextActionsFirstNow = !loading && blockingRows.length > 0;
-  if (nextActionsFirstLatch === null) setNextActionsFirstLatch(nextActionsFirstNow);
-  const nextActionsFirst = warningsInNextActions && (nextActionsFirstLatch ?? nextActionsFirstNow) && !pairedSideBySide;
+  const nextActionsFirstLatched = latchNextActionsFirst(nextActionsFirstLatch, team?.id ?? null, nextActionsFirstNow);
+  if (nextActionsFirstLatched !== nextActionsFirstLatch) setNextActionsFirstLatch(nextActionsFirstLatched);
+  const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched.first;
+  const lateBlockingBoxes = warningsInNextActions && !pairedSideBySide && !nextActionsFirst && blockingRows.length > 0;
   // TeamSelectionCtaCard afgør selv om den renderer (kræver nextRace) — vi
   // spejler samme betingelse her for at vide hvornår kollaps-col-span skal på.
   // #1140: "Your first race"-kortet ejer toppen for et nyt hold uden resultat.
@@ -613,7 +632,7 @@ export default function DashboardPage() {
         boardPlanMissing={boardPlanMissing}
         lockWarnings={lockWarnings}
         nowMs={nowMs}
-        blockingRows={warningsInNextActions ? blockingRows : []}
+        blockingRows={warningsInNextActions && !lateBlockingBoxes ? blockingRows : []}
         contractRow={warningsInNextActions ? contractRow : null}
       />
     </div>
@@ -680,8 +699,9 @@ export default function DashboardPage() {
           de overses (Clarity: 94,65% scroll-dybde — synlighed er ikke problemet,
           punktér de dyre ting). #9447 (ejer 17/12): advarslerne er flyttet ind i
           "Næste træk" (trup og seniorstart røde øverst, kontrakter nederst). Boksene
-          her står kun, når "Næste træk" er skjult i Tilpas. */}
-      {!warningsInNextActions && seniorStartWarning && (
+          her står kun, når "Næste træk" er skjult i Tilpas, eller på telefon, når en
+          rød advarsel kommer efter første visning (lateBlockingBoxes, kontrol 17/12). */}
+      {(!warningsInNextActions || lateBlockingBoxes) && seniorStartWarning && (
         <div data-dashboard-card="seniorStartsWarning" className="mb-4 px-4 py-3 rounded-cz text-sm border flex flex-wrap items-center gap-2 bg-cz-danger-bg text-cz-danger border-cz-danger/30">
           <AlertTriangleIcon size={16} className="shrink-0" />
           <span className="flex-1 min-w-[200px]">{t("dashboard:seniorStartWarning.message", seniorStartWarning)}</span>
@@ -691,7 +711,7 @@ export default function DashboardPage() {
           </Link>
         </div>
       )}
-      {!warningsInNextActions && squadWarning && (
+      {(!warningsInNextActions || lateBlockingBoxes) && squadWarning && (
         <div data-dashboard-card="squadWarning" className={`mb-4 px-4 py-3 rounded-cz text-sm border flex items-center gap-2
           ${squadWarning.color === "red"
             ? "bg-cz-danger-bg text-cz-danger border-cz-danger/30"

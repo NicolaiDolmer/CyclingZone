@@ -171,19 +171,42 @@ test("ingen modul-komponent er forsvundet fra render-træet", () => {
 // røde rækker øverst, kontraktfristen en neutral række nederst. På telefon står
 // kortet før resultatkortet i DOM'en, KUN når der er en rød række.
 test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en rød række", () => {
-  assert.match(src, /blockingRows=\{warningsInNextActions \? blockingRows : \[\]\}/);
+  assert.match(src, /blockingRows=\{warningsInNextActions && !lateBlockingBoxes \? blockingRows : \[\]\}/);
   assert.match(src, /contractRow=\{warningsInNextActions \? contractRow : null\}/);
-  // Kontrol 17/12: rækkefølgen låses ved første visning, så en sen trup ikke flytter kortet op.
+  // Kontrol 17/12: rækkefølgen afgøres ved første visning for holdet, så kortet ikke flytter op.
   assert.match(src, /const nextActionsFirstNow = !loading && blockingRows\.length > 0;/);
-  assert.match(src, /if \(nextActionsFirstLatch === null\) setNextActionsFirstLatch\(nextActionsFirstNow\);/);
-  assert.match(src, /const nextActionsFirst = warningsInNextActions && \(nextActionsFirstLatch \?\? nextActionsFirstNow\) && !pairedSideBySide;/);
+  assert.match(src, /const nextActionsFirstLatched = latchNextActionsFirst\(nextActionsFirstLatch, team\?\.id \?\? null, nextActionsFirstNow\);/);
+  assert.match(src, /if \(nextActionsFirstLatched !== nextActionsFirstLatch\) setNextActionsFirstLatch\(nextActionsFirstLatched\);/);
+  assert.match(src, /const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched\.first;/);
+  // Anden kontrol 17/12: en sen rød række står som rød boks øverst på telefon, aldrig skjult.
+  assert.match(src, /const lateBlockingBoxes = warningsInNextActions && !pairedSideBySide && !nextActionsFirst && blockingRows\.length > 0;/);
   assert.match(src, /const pairedSideBySide = useMediaQuery\("\(min-width: 1024px\)"\);/);
   const firstIdx = src.indexOf("{nextActionsFirst && nextActionsSlot}");
   const resultIdx = src.indexOf('data-dashboard-card="myLatestResult"', firstIdx);
   const lastIdx = src.indexOf("{!nextActionsFirst && nextActionsSlot}");
   assert.ok(firstIdx !== -1 && firstIdx < resultIdx && resultIdx < lastIdx);
-  // Reserven: boksene og linjen under holdnavnet står kun, når kortet er skjult.
-  assert.match(src, /\{!warningsInNextActions && seniorStartWarning && \(/);
-  assert.match(src, /\{!warningsInNextActions && squadWarning && \(/);
+  // Boksene står, når kortet er skjult, eller når en rød advarsel kom sent; linjen under
+  // holdnavnet kun, når kortet er skjult.
+  assert.match(src, /\{\(!warningsInNextActions \|\| lateBlockingBoxes\) && seniorStartWarning && \(/);
+  assert.match(src, /\{\(!warningsInNextActions \|\| lateBlockingBoxes\) && squadWarning && \(/);
   assert.match(src, /\{!warningsInNextActions && expiringContractCount > 0 && \(/);
+  // Boksene står før dagens etaper og kortene, altså øverst.
+  assert.ok(src.indexOf("lateBlockingBoxes) && seniorStartWarning") < src.indexOf('data-dashboard-card="todayStages"'));
+});
+
+// Anden kontrol 17/12: låsen afgøres én gang pr. hold. At holdet først bliver kendt, ændrer
+// intet; et skift til et andet hold afgør det på ny.
+test("#9447 latchNextActionsFirst låser pr. hold", () => {
+  const fnSrc = src.slice(src.indexOf("function latchNextActionsFirst("), src.indexOf("export default function DashboardPage()"));
+  const latch = new Function(`${fnSrc}; return latchNextActionsFirst;`)();
+  const a = latch(null, null, false);
+  assert.deepEqual(a, { team: null, first: false });
+  // Truppen kommer sent med en rød række: samme hold, låsen holder.
+  const b = latch(a, "t1", true);
+  assert.deepEqual(b, { team: "t1", first: false });
+  assert.equal(latch(b, "t1", true), b);
+  // Andet hold: afgøres på ny.
+  assert.deepEqual(latch(b, "t2", true), { team: "t2", first: true });
+  // Holdet forsvinder et øjeblik (fx under skift): låsen holder.
+  assert.equal(latch(b, null, true), b);
 });
