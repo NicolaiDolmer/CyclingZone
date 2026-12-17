@@ -549,7 +549,7 @@ export default function StandingsPage() {
   // kant (også i hvile) + udfyldt accent-kant + CheckIcon ved valg gør den
   // genkendelig som en checkbox, ikke som statisk tekst.
   function renderTeamCell(s) {
-    const i = rankIndexByTeam.get(s.team_id);
+    const i = rankIndexByTeam.get(s.team_id) ?? -1;
     const isSelected = selected.includes(s.team_id);
     const isLeader = lens === LENS_STANDINGS && i === 0;
     // #5471 (ejer 21/9: "Dette maa aldrig kunne ske"): paa mobil var navne-
@@ -630,7 +630,7 @@ export default function StandingsPage() {
   // OVEN PÅ <tr>'ens baggrund — leder-guld vinder aldrig over en zone (uændret
   // fra før migreringen: "gold never overrides a zone bar").
   function rowProps(s) {
-    const i = rankIndexByTeam.get(s.team_id);
+    const i = rankIndexByTeam.get(s.team_id) ?? -1;
     const isMe = s.team_id === myTeamId;
     const isSelected = selected.includes(s.team_id);
     const isLeader = lens === LENS_STANDINGS && i === 0;
