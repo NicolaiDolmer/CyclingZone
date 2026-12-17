@@ -304,8 +304,8 @@
       "goTeam": "Mi equipo",
       "goTraining": "Entrenamiento diario",
       "goPlanning": "Planificación",
-      "goMarket": "Mercado",
-      "goResults": "Resultados"
+      "goRiders": "Ciclistas",
+      "goResults": "Vista general"
     },
     "singleKeys": {
       "label": "Atajos de una sola tecla",

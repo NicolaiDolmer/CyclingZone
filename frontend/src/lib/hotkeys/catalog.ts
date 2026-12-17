@@ -49,9 +49,9 @@ export const appHotkeys = defineAppHotkeys({
     hotkey: ["G", "P"],
     meta: { name: "shortcuts.items.goPlanning", group: "navigation" },
   },
-  "go.market": {
+  "go.riders": {
     hotkey: ["G", "M"],
-    meta: { name: "shortcuts.items.goMarket", group: "navigation" },
+    meta: { name: "shortcuts.items.goRiders", group: "navigation" },
   },
   "go.results": {
     hotkey: ["G", "R"],
@@ -72,7 +72,7 @@ export const GO_TO_ROUTES = {
   "go.training": "/training",
   "go.planning": "/planning",
   // TODO(#8440): flyt G M til den samlede markedsside, når #8440 lander.
-  "go.market": "/riders",
+  "go.riders": "/riders",
   "go.results": "/resultater",
 } as const satisfies Partial<Record<ShortcutId, string>>;
 

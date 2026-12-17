@@ -56,7 +56,7 @@ test("trin 1 har ? til oversigten, / til søgning og G + bogstav (specs §3)", (
     "go.team": "G H",
     "go.training": "G T",
     "go.planning": "G P",
-    "go.market": "G M",
+    "go.riders": "G M",
     "go.results": "G R",
   });
 });
@@ -148,4 +148,21 @@ test("kun lib/hotkeys importerer TanStack Hotkeys (specs §4: ét sted at skifte
     if (/from\s+["']@tanstack\/(react-)?hotkeys/.test(readFileSync(file, "utf8"))) offenders.push(rel);
   }
   assert.deepEqual(offenders, []);
+});
+
+test("G-genvejens tekst er menuens ord for siden på alle fem sprog (valg 19)", () => {
+  const layout = readFileSync(join(srcDir, "components", "Layout.jsx"), "utf8");
+  for (const id of GO_TO_IDS) {
+    const path = GO_TO_ROUTES[id];
+    const m = layout.match(new RegExp(`to: "${path.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}",\\s*label: t\\("([^"]+)"\\)`));
+    assert.ok(m, `${path}: fandt ikke menupunktets tekstnøgle i Layout.jsx`);
+    for (const lang of LANGS) {
+      const json = readLocale(lang);
+      assert.equal(
+        lookup(json, String(appHotkeys[id].meta?.name)),
+        lookup(json, m[1]),
+        `${lang}: ${id} skal hedde det samme som menuen (${m[1]})`,
+      );
+    }
+  }
 });

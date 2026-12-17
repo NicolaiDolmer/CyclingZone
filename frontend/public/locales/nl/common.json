@@ -304,8 +304,8 @@
       "goTeam": "Mijn team",
       "goTraining": "Dagelijkse training",
       "goPlanning": "Planning",
-      "goMarket": "Markt",
-      "goResults": "Uitslagen"
+      "goRiders": "Renners",
+      "goResults": "Overzicht"
     },
     "singleKeys": {
       "label": "Sneltoetsen met één toets",

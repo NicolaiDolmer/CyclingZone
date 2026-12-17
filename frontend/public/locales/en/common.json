@@ -304,8 +304,8 @@
       "goTeam": "My Team",
       "goTraining": "Daily Training",
       "goPlanning": "Planning",
-      "goMarket": "Market",
-      "goResults": "Results"
+      "goRiders": "Riders",
+      "goResults": "Overview"
     },
     "singleKeys": {
       "label": "Shortcuts with a single key",

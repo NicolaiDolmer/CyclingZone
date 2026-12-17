@@ -304,8 +304,8 @@
       "goTeam": "Mit Hold",
       "goTraining": "Daglig træning",
       "goPlanning": "Planlægning",
-      "goMarket": "Marked",
-      "goResults": "Resultater"
+      "goRiders": "Ryttere",
+      "goResults": "Overblik"
     },
     "singleKeys": {
       "label": "Genveje med én tast",
