@@ -423,7 +423,7 @@ export default function SquadTable({
                 <td className="hidden px-1.5 py-[7px] text-left text-[13px] text-cz-2 sm:table-cell">
                   {type ? (
                     // Ryttertypen som almindelig tekst som i de andre tabeller (#9447); aldrig afkortet.
-                    <RiderTypeBadge primaryType={row.type} secondaryType={null} appearance="text" />
+                    <RiderTypeBadge primaryType={row.type} secondaryType={null} appearance="text" wrap />
                   ) : (
                     <span className="text-cz-3">-</span>
                   )}

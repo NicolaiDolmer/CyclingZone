@@ -20,6 +20,11 @@ const TABLES: Array<[file: string, uses: number]> = [
   ["../training/DevelopmentTabXp.tsx", 2],
 ];
 
+// #9447 (kontrol 17/12): tabellernes rolletekst maa bryde og orddeles paa telefon (`wrap`), saa
+// rollen aldrig goer en tabel bredere end sin plads. Undtagelse: traeningens tabelcelle staar paa
+// een linje (#7947, ejer 23/11); dens kolonne vokser i stedet til det laengste navn.
+const ONE_LINE = /primaryType=\{line\.primary\} secondaryType=\{null\}/;
+
 for (const [file, uses] of TABLES) {
   test(`#9447 natural role is plain text in ${file.slice(3)}`, () => {
     const found = badges(read(file));
@@ -27,9 +32,23 @@ for (const [file, uses] of TABLES) {
     for (const tag of found) {
       assert.match(tag, /\bappearance="text"/, `the gold box is back: ${tag}`);
       assert.doesNotMatch(tag, /\bstacked\b/, `stacked belongs to the gold box and does nothing for text: ${tag}`);
+      if (ONE_LINE.test(tag)) assert.doesNotMatch(tag, /\bwrap\b/, `the training table cell stays on one line (#7947): ${tag}`);
+      else assert.match(tag, /\bwrap\b/, `the role must be allowed to wrap in a table: ${tag}`);
     }
   });
 }
+
+test("#9447 scout reports show the secondary role too", () => {
+  const [tag] = badges(read("../ScoutReportsTable.tsx"));
+  assert.match(tag ?? "", /secondaryType=\{r\.rider\.secondary_type\}/);
+});
+
+test("#9447 training: the natural column grows to the widest name instead of a fixed 128 px", () => {
+  const src = read("../training/DevelopmentTabXp.tsx");
+  assert.doesNotMatch(src, /k="natural"[^\n]*w-\[128px\]/, "a fixed width lets French and Spanish run into the age column");
+  assert.match(src, /k="natural"[^\n]*style=\{\{ width: natural\.width \}\}/);
+  assert.match(src, /function useNaturalColumnWidth/);
+});
 
 test("#9447 the badge still has the plain-text appearance the tables rely on", () => {
   const src = read("./RiderTypeBadge.jsx");
@@ -38,16 +57,16 @@ test("#9447 the badge still has the plain-text appearance the tables rely on", (
   assert.doesNotMatch(text, /bg-cz-accent|text-cz-accent/, "the text appearance must not be gold");
 });
 
-test("#9447 race selection: the phone card shows the role as short plain text like the rider database on phone", () => {
+test("#9447 race selection: the phone card shows the full role names as plain text (no abbreviations)", () => {
   const src = read("../race/RaceSelectionPanel.jsx");
   const card = src.slice(src.indexOf('<ul className="sm:hidden'), src.indexOf('<div className="hidden sm:block'));
   assert.ok(card.length > 0, "the phone card list is missing");
   assert.doesNotMatch(card, /<RiderTypeBadge\b/, "no badge in the phone card");
-  assert.match(card, /<RiderTypeShortText primaryType=\{rider\.primaryType\} secondaryType=\{rider\.secondaryType\} \/>/);
-  const short = src.slice(src.indexOf("function RiderTypeShortText"), src.indexOf("function TrainNowRiderBadge"));
-  assert.match(short, /t\(`short\.\$\{k\}`\)/, "the short names from riderTypes.short");
-  assert.match(short, /className="whitespace-normal text-xs text-cz-2"/, "same plain text as the rider database on phone");
-  assert.doesNotMatch(short, /bg-cz-accent|text-cz-accent|rounded/, "no box, no gold");
-  // Samme udseende som Rytterdatabasen paa telefon: de to maa ikke drive fra hinanden.
-  assert.match(read("../../pages/RidersPage.jsx"), /<span className="whitespace-normal text-xs text-cz-2">\{\[r\.primary_type[^\n]*tTypes\(`short\.\$\{k\}`\)/);
+  assert.match(card, /<RiderTypeCardText primaryType=\{rider\.primaryType\} secondaryType=\{rider\.secondaryType\} \/>/);
+  const helper = read("../race/RiderTypeCardText.jsx");
+  assert.doesNotMatch(helper, /short\./, "the short names are abbreviations (ejer: ingen forkortelser i spillet)");
+  assert.match(helper, /t\(`types\.\$\{primaryType\}`\)/);
+  assert.doesNotMatch(helper, /bg-cz-accent|text-cz-accent|rounded/, "no box, no gold");
+  // #6139-kommentaren staar igen ved sin egen funktion.
+  assert.match(src, /\/\/ #6139: rytteren traenede i dag \("Train now"\) og er derfor afgjort for dagens loeb\.\nfunction TrainNowRiderBadge/);
 });

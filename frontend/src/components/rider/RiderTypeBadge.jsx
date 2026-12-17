@@ -23,7 +23,10 @@ const VALID = new Set(RIDER_TYPE_KEYS);
 // #2888 (Discord 24/7): `stacked` sætter sekundærtypen på sin EGEN linje. To
 // sammensatte typenavne ("Etapeløbsrytter / Bjergrytter") er ~180px på én
 // nowrap-linje og var den enkeltkolonne der trak trup-tabellen bredest.
-export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm", stacked = false, appearance = "badge", className = "" }) {
+// #9447 (kontrol 17/12): `wrap` lader tekstudgaven bryde ved mellemrum og orddele lange
+// enkeltord (hyphens efter <html lang>), saa en rollekolonne aldrig goer en tabel bredere end
+// sin plads paa telefon. Uden `wrap` staar teksten paa een linje som i rytterdatabasen.
+export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm", stacked = false, appearance = "badge", wrap = false, className = "" }) {
   const { t } = useTranslation("riderTypes");
   if (!primaryType || !VALID.has(primaryType)) return null;
 
@@ -53,7 +56,7 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
     return (
       // Ingen aria-label på en rolleløs span (axe aria-prohibited-attr); skærmlæseren
       // får den fulde tekst via sr-only, de synlige linjer er aria-hidden.
-      <span title={full} className={`inline-block whitespace-nowrap text-cz-2 ${className}`}>
+      <span title={full} className={`inline-block ${wrap ? "whitespace-normal break-words hyphens-auto max-sm:text-xs" : "whitespace-nowrap"} text-cz-2 ${className}`}>
         <span className="sr-only">{full}</span>
         <span aria-hidden="true">{primaryLabel}</span>
         {secondaryLabel && (

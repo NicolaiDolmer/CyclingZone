@@ -123,6 +123,6 @@ test("compareDevRows: primary_type sorterer alfabetisk paa noeglen, null sidst",
 test("Type-kolonnen findes, sorterer paa primary_type og bruger den kanoniske RiderTypeBadge", () => {
   assert.match(src, /key: "type"[\s\S]{0,200}?sortKey: "primary_type"/, "type-kolonnen skal sortere paa primary_type");
   // #9447 (ejer 17/12): almindelig tekst som i Rytterdatabasen, ikke den guldtonede boks.
-  assert.match(src, /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" \/>/,
+  assert.match(src, /<RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="text" wrap \/>/,
     "typen skal renderes af RiderTypeBadge som tekst (ejer 25/7: aldrig i navnecellen)");
 });
