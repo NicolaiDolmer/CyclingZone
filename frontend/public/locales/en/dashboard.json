@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Today's stages",
     "winner": "Winner: {name}",
-    "standing": "#{rank} of {total} overall",
+    "standing": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {total} overall",
     "standingPending": "Overall position not settled yet",
     "entries": "{count, plural, one {# rider entered} other {# riders entered}}"
   },
@@ -101,7 +101,7 @@
       "relegated": "Relegated",
       "maintained": "Held Division {division}"
     },
-    "rankLine": "You finished #{rank} of {size} in Division {division}",
+    "rankLine": "You finished {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {size} in Division {division}",
     "boardConfidence": "Board confidence {percent}%",
     "statsLine": "{points} points · {wins, plural, one {# win} other {# wins}}",
     "cta": "View your season recap",
@@ -234,10 +234,10 @@
         "breakaway_survived": "{rider} made the breakaway stick and won from out front.",
         "gc_takeover_won": "{rider} took over the race lead from {previousLeader}.",
         "gc_takeover_lost": "{rider} lost the race lead to {newLeader}.",
-        "final_gc": "{rider} finished #{rank} overall.",
-        "favorite_off_day": "{rider} entered the stage as the pre-race favourite but finished #{rank}: {reason, select, jour_sans {an off day} incident {a crash or mechanical} helper_work {a shift spent working for a teammate} other {no clear reason}}.",
+        "final_gc": "{rider} finished {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} overall.",
+        "favorite_off_day": "{rider} entered the stage as the pre-race favourite but finished {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}: {reason, select, jour_sans {an off day} incident {a crash or mechanical} helper_work {a shift spent working for a teammate} other {no clear reason}}.",
         "helper_shift": "{count, plural, one {One teammate gave} other {# teammates gave}} up their own chances to bring {captain} to the front.",
-        "tag_helper_sacrifice": "{rider} gave up his own result, finishing #{rank}, to work for {captain}.",
+        "tag_helper_sacrifice": "{rider} gave up his own result, finishing {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}, to work for {captain}.",
         "form_peak": "{rider} arrived in top form and delivered.",
         "tag_perfect_peak": "{rider} won on the exact stage he peaked for.",
         "tag_peak_day": "{rider} timed his form to peak for this stage.",
@@ -252,7 +252,7 @@
         "tag_gave_everything": "{rider} held nothing back, full effort all the way.",
         "team_day": "{team} put {count} riders in the top 10 today.",
         "breakaway_effort": "{rider} spent the stage in the breakaway, caught just before the line.",
-        "plain_result": "{rider} crossed the line in #{rank}."
+        "plain_result": "{rider} crossed the line in {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}."
       }
     },
     "auctions": {

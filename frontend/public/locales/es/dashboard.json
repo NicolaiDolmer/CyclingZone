@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Etapas de hoy",
     "winner": "Ganador: {name}",
-    "standing": "n.º {rank} de {total} en la general",
+    "standing": "{rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}} de {total} en la general",
     "standingPending": "La posición en la general aún no está decidida",
     "entries": "{count, plural, one {# ciclista inscrito} other {# ciclistas inscritos}}"
   },
@@ -101,7 +101,7 @@
       "relegated": "Descenso",
       "maintained": "Mantienes la División {division}"
     },
-    "rankLine": "Has terminado n.º {rank} de {size} en la División {division}",
+    "rankLine": "Has terminado {rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}} de {size} en la División {division}",
     "boardConfidence": "Confianza de la directiva {percent} %",
     "statsLine": "{points} puntos · {wins, plural, one {# victoria} other {# victorias}}",
     "cta": "Ver el resumen de tu temporada",
@@ -234,10 +234,10 @@
         "breakaway_survived": "{rider} hizo que la escapada llegara y ganó desde la cabeza.",
         "gc_takeover_won": "{rider} le quitó el liderato de la carrera a {previousLeader}.",
         "gc_takeover_lost": "{rider} perdió el liderato de la carrera a manos de {newLeader}.",
-        "final_gc": "{rider} terminó n.º {rank} en la general.",
-        "favorite_off_day": "{rider} llegó a la etapa como favorito previo pero terminó n.º {rank}: {reason, select, jour_sans {un mal día} incident {una caída o un problema mecánico} helper_work {una jornada trabajando para un compañero} other {sin una razón clara}}.",
+        "final_gc": "{rider} terminó {rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}} en la general.",
+        "favorite_off_day": "{rider} llegó a la etapa como favorito previo pero terminó {rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}}: {reason, select, jour_sans {un mal día} incident {una caída o un problema mecánico} helper_work {una jornada trabajando para un compañero} other {sin una razón clara}}.",
         "helper_shift": "{count, plural, one {Un compañero renunció} other {# compañeros renunciaron}} a sus propias opciones para llevar a {captain} a la cabeza.",
-        "tag_helper_sacrifice": "{rider} renunció a su propio resultado, terminando n.º {rank}, para trabajar para {captain}.",
+        "tag_helper_sacrifice": "{rider} renunció a su propio resultado, terminando {rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}}, para trabajar para {captain}.",
         "form_peak": "{rider} llegó en pico de forma y cumplió.",
         "tag_perfect_peak": "{rider} ganó justo en la etapa para la que había preparado su pico.",
         "tag_peak_day": "{rider} afinó su forma para llegar en pico a esta etapa.",
@@ -252,7 +252,7 @@
         "tag_gave_everything": "{rider} no se guardó nada, esfuerzo total hasta el final.",
         "team_day": "{team} puso a {count} ciclistas en el top 10 hoy.",
         "breakaway_effort": "{rider} pasó la etapa en la escapada, neutralizado justo antes de la meta.",
-        "plain_result": "{rider} cruzó la meta en el puesto n.º {rank}."
+        "plain_result": "{rider} cruzó la meta en el puesto {rank, selectordinal, one {#.º} two {#.º} few {#.º} other {#.º}}."
       }
     },
     "auctions": {

@@ -35,6 +35,7 @@ import { formatCountdown } from "../lib/stageScheduleConfig.js";
 import { useRealtimeRefetch } from "../hooks/useRealtimeRefetch";
 import { useActionSummary } from "../hooks/useActionSummary";
 import NextActionsCard from "../components/NextActionsCard";
+import { useMediaQuery } from "../hooks/useMediaQuery.ts"; // #9447
 // Forum-synlighed (#3199, variant B): kompakt to-rækkers "From the forum"-
 // kort. Selv-hentende komponentfil (ingen props), samme isolations-princip
 // som HeroAgonyCard/TodayStagesStrip nedenfor — se komponentfilens kommentar.
@@ -157,6 +158,9 @@ export default function DashboardPage() {
 
   // Dashboard-customize (#1005): vis/skjul moduler, persisteret i localStorage.
   const { isVisible, toggleModule, resetToDefault } = useDashboardLayout();
+  // #9447: fra lg står resultat og "Næste træk" side om side; DOM-rækkefølgen følger
+  // det synlige (tastatur og skærmlæser), så kortet kun står først på smalle skærme.
+  const pairedSideBySide = useMediaQuery("(min-width: 1024px)");
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const recentResultsVisible = isVisible("recentResults");
   const riderRankingVisible = isVisible("riderRanking");
@@ -508,8 +512,9 @@ export default function DashboardPage() {
     : null;
   // #9447 (ejer 17/12): på telefon står "Næste træk" over resultatkortet, KUN når der er en
   // rød række. Truppen er hentet, før kortene tegnes (initialDataReady venter på kernen), så
-  // pladsen er afgjort ved første visning og intet hopper. Fra lg står parret som før.
-  const nextActionsFirst = warningsInNextActions && blockingRows.length > 0;
+  // pladsen er afgjort ved første visning og intet hopper. Fra lg står parret som før, og
+  // DOM-rækkefølgen er den samme som den synlige (ingen CSS-order).
+  const nextActionsFirst = warningsInNextActions && blockingRows.length > 0 && !pairedSideBySide;
   // TeamSelectionCtaCard afgør selv om den renderer (kræver nextRace) — vi
   // spejler samme betingelse her for at vide hvornår kollaps-col-span skal på.
   // #1140: "Your first race"-kortet ejer toppen for et nyt hold uden resultat.
@@ -587,9 +592,9 @@ export default function DashboardPage() {
 
   // #9447 (ejer 17/12): "Næste træk" ligger i en variabel, så det kan stå FØR
   // resultatkortet i DOM'en, når en rød række kræver det (telefonen læser i DOM-orden,
-  // også med skærmlæser og tastatur). Fra lg står det stadig til højre (lg:order-last).
+  // også med skærmlæser og tastatur). Fra lg står det til højre, også i DOM'en.
   const nextActionsSlot = nextActionsVisible ? (
-    <div data-dashboard-card="nextActions" className={[myLatestResultPaired ? "" : "lg:col-span-2", nextActionsFirst ? "lg:order-last" : ""].filter(Boolean).join(" ") || undefined}>
+    <div data-dashboard-card="nextActions" className={myLatestResultPaired ? undefined : "lg:col-span-2"}>
       {/* #8019: listen kan faa et bestyrelsespunkt, saa kortet bliver i sin
           reserverede ventetilstand til bestyrelsen er afklaret i stedet for
           at skifte indhold efter foerste visning. */}

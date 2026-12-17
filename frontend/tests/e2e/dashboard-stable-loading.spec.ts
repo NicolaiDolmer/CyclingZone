@@ -752,14 +752,14 @@ for (const change of ['progress', 'state']) {
     const stage = page.locator('a[href="/races/race-live-1?stage=4"]');
     try {
       await expect(stage.getByText(/Previous Winner/)).toBeVisible();
-      await expect(stage.getByText('#2 af 2 samlet', { exact: true })).toBeVisible();
+      await expect(stage.getByText('Nr. 2 af 2 samlet', { exact: true })).toBeVisible();
       await page.clock.fastForward(60_000);
       await expect.poll(() => winnerReads).toBe(2);
       await expect(stage.locator('.cz-skeleton-static')).toHaveCount(change === 'progress' ? 2 : 1);
       await expect(stage.getByText(/Previous Winner/)).toHaveCount(0);
-      await expect(stage.getByText('#2 af 2 samlet', { exact: true })).toHaveCount(0);
+      await expect(stage.getByText('Nr. 2 af 2 samlet', { exact: true })).toHaveCount(0);
       release();
-      await expect(stage.getByText('#1 af 2 samlet', { exact: true })).toBeVisible();
+      await expect(stage.getByText('Nr. 1 af 2 samlet', { exact: true })).toBeVisible();
       if (change === 'progress') await expect(stage.getByText(/Current Winner/)).toBeVisible();
     } finally { release(); }
   });

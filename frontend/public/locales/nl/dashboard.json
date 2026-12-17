@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Etappes van vandaag",
     "winner": "Winnaar: {name}",
-    "standing": "#{rank} van {total} in het algemeen klassement",
+    "standing": "{rank, selectordinal, one {#e} two {#e} few {#e} other {#e}} van {total} in het algemeen klassement",
     "standingPending": "Positie in het algemeen klassement nog niet vastgesteld",
     "entries": "{count, plural, one {# renner ingeschreven} other {# renners ingeschreven}}"
   },
@@ -101,7 +101,7 @@
       "relegated": "Gedegradeerd",
       "maintained": "Divisie {division} behouden"
     },
-    "rankLine": "Je eindigde als #{rank} van {size} in Divisie {division}",
+    "rankLine": "Je eindigde als {rank, selectordinal, one {#e} two {#e} few {#e} other {#e}} van {size} in Divisie {division}",
     "boardConfidence": "Vertrouwen van het bestuur {percent}%",
     "statsLine": "{points} punten · {wins, plural, one {# zege} other {# zeges}}",
     "cta": "Bekijk je seizoensoverzicht",
@@ -234,10 +234,10 @@
         "breakaway_survived": "{rider} hield de ontsnapping vol en won vanuit de kop.",
         "gc_takeover_won": "{rider} nam de leiding in de koers over van {previousLeader}.",
         "gc_takeover_lost": "{rider} raakte de leiding in de koers kwijt aan {newLeader}.",
-        "final_gc": "{rider} eindigde als #{rank} in het algemeen klassement.",
-        "favorite_off_day": "{rider} startte de etappe als favoriet vooraf maar eindigde als #{rank}: {reason, select, jour_sans {een slechte dag} incident {een valpartij of materiaalpech} helper_work {een dag werken voor een ploeggenoot} other {geen duidelijke reden}}.",
+        "final_gc": "{rider} eindigde als {rank, selectordinal, one {#e} two {#e} few {#e} other {#e}} in het algemeen klassement.",
+        "favorite_off_day": "{rider} startte de etappe als favoriet vooraf maar eindigde als {rank, selectordinal, one {#e} two {#e} few {#e} other {#e}}: {reason, select, jour_sans {een slechte dag} incident {een valpartij of materiaalpech} helper_work {een dag werken voor een ploeggenoot} other {geen duidelijke reden}}.",
         "helper_shift": "{count, plural, one {Eén ploeggenoot gaf} other {# ploeggenoten gaven}} hun eigen kansen op om {captain} naar voren te brengen.",
-        "tag_helper_sacrifice": "{rider} gaf zijn eigen resultaat op, eindigde als #{rank}, om te werken voor {captain}.",
+        "tag_helper_sacrifice": "{rider} gaf zijn eigen resultaat op, eindigde als {rank, selectordinal, one {#e} two {#e} few {#e} other {#e}}, om te werken voor {captain}.",
         "form_peak": "{rider} kwam in topvorm aan de start en leverde.",
         "tag_perfect_peak": "{rider} won precies in de etappe waarvoor hij piekte.",
         "tag_peak_day": "{rider} had zijn vorm getimed om te pieken voor deze etappe.",
@@ -252,7 +252,7 @@
         "tag_gave_everything": "{rider} hield niets achter, volle inzet tot het einde.",
         "team_day": "{team} zette vandaag {count} renners in de top 10.",
         "breakaway_effort": "{rider} zat de hele etappe in de ontsnapping en werd vlak voor de streep gegrepen.",
-        "plain_result": "{rider} kwam als #{rank} over de streep."
+        "plain_result": "{rider} kwam als {rank, selectordinal, one {#e} two {#e} few {#e} other {#e}} over de streep."
       }
     },
     "auctions": {

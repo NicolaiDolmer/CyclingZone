@@ -5,7 +5,7 @@ import { fetchActiveOpsNotices, pickNoticeCopy, pickSeasonChangeNotice } from ".
 import { formatDate } from "../lib/intl.js";
 import { Card, ExchangeIcon, TagIcon, CheckIcon, FlagIcon, BikeIcon, BriefcaseIcon, ChevronRightIcon, AlertTriangleIcon, CalendarIcon } from "./ui";
 import { minutesToLock } from "../lib/lockWarning7866.ts"; // #7866
-import ReservedBody from "./ui/ReservedBody.tsx";
+import Skeleton from "./ui/Skeleton.jsx";
 
 /**
  * "Næste træk" — prioriteret liste over hvad der venter på manageren, samlet
@@ -68,10 +68,15 @@ export default function NextActionsCard({
 
   // #2288 D — mest presserende øverst: holdudtagelse (deadline-følsomt) → ikke
   // trænet i dag (dagligt vindue) → bestyrelsesplan (langsigtet, ingen deadline).
+  // #9447 (ejer 17/12): trup- og seniorstart-advarslerne står røde allerøverst, og
+  // kontraktfristen neutral nederst. Begge kendes, så snart truppen er hentet, og står
+  // derfor uden for pladsholderen: et hængende kald (bestyrelse, indbakke, auktioner)
+  // må aldrig skjule en advarsel, der koster en start.
+  const blockingItems = blockingRows.map((row) => ({ key: row.key, card: row.card, Icon: AlertTriangleIcon, tone: "danger", label: row.label, to: row.to }));
+  const contractItem = contractRow
+    ? { key: "contracts", card: "contractWarning", Icon: CalendarIcon, label: contractRow.label, to: contractRow.to }
+    : null;
   const items = [];
-  // #9447 (ejer 17/12): trup- og seniorstart-advarslerne står røde allerøverst.
-  for (const row of blockingRows)
-    items.push({ key: row.key, card: row.card, Icon: AlertTriangleIcon, tone: "danger", label: row.label, to: row.to });
   // #7866 (ejer 5/12): en etape, der låser om højst 30 min uden gemt plan og uden kaptajn, står øverst.
   for (const w of lockWarnings)
     items.push({
@@ -97,9 +102,6 @@ export default function NextActionsCard({
     items.push({ key: "swaps", Icon: ExchangeIcon, label: t("nextActions.swapOffers", { count: counts.swap_offers }), to: "/transfers" });
   if (urgentAuctionCount > 0)
     items.push({ key: "auctions", Icon: TagIcon, label: t("nextActions.urgentAuctions", { count: urgentAuctionCount }), to: "/auctions" });
-  // #9447 (ejer 17/12): kontraktfristen er neutral og nederst; fristen er længere væk.
-  if (contractRow)
-    items.push({ key: "contracts", card: "contractWarning", Icon: CalendarIcon, label: contractRow.label, to: contractRow.to });
 
   // #6962: næste ugentlige opdateringer (serverens tider, vist i dansk tid).
   const fmtWhen = (iso) => formatDate(iso, /** @type {any} */ (null), {
@@ -107,6 +109,37 @@ export default function NextActionsCard({
   });
   const valueWhen = fmtWhen(pending?.next_updates?.value_update_at);
   const intakeWhen = fmtWhen(pending?.next_updates?.academy_intake_at);
+
+  const busy = loading && !hasLoaded;
+  // Pladsen holdes som før (6 rækker á 52 px), også efter indlæsningen, så intet
+  // under kortet hopper. Midterrækkerne har deres egen reserverede plads, så
+  // kontraktrækken under dem står stille, når pladsholderen bliver til rækker; de
+  // sidste 2 rækkers plads er til fodnoten om de næste opdateringer.
+  const [reserved, setReserved] = useState(busy);
+  useEffect(() => { if (busy) setReserved(true); }, [busy]);
+  const RESERVE_ROWS = 6;
+  const ROW_HEIGHT = 52;
+  const middleRows = Math.max(1, RESERVE_ROWS - blockingItems.length - (contractItem ? 1 : 0) - 2);
+  const count = blockingItems.length + items.length + (contractItem ? 1 : 0);
+  const allClear = !busy && count === 0;
+
+  const renderRow = (item) => (
+    <li key={item.key} data-dashboard-card={item.card}>
+      <Link
+        to={item.to}
+        className={`flex min-h-11 items-center gap-3 px-3 py-2 rounded-cz border transition-colors group sm:min-h-0 ${item.tone === "danger"
+          ? "bg-cz-danger-bg border-cz-danger/30 hover:border-cz-danger/60"
+          : "bg-cz-subtle border-cz-border hover:bg-cz-accent/10 hover:border-cz-accent/30"}`}>
+        <item.Icon size={16} aria-hidden="true" className={`shrink-0 ${item.tone === "danger" ? "text-cz-danger" : item.warn ? "text-cz-warning-t" : "text-cz-2"}`} />
+        <span className={`text-cz-1 text-sm flex-1 ${item.tone === "danger" ? "font-medium" : ""}`}>
+          {/* #9447: den røde farve bærer betydning; skærmlæseren får den som tekst. */}
+          {item.tone === "danger" && <span className="sr-only">{t("cards.transfers.needsAction")}: </span>}
+          {item.label}
+        </span>
+        <ChevronRightIcon size={13} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
+      </Link>
+    </li>
+  );
 
   return (
     <Card className="p-4">
@@ -116,40 +149,47 @@ export default function NextActionsCard({
           bruges ikke direkte: højre-slotten her er et antalsbadge, ikke en
           quiet action/uppercase meta-label (SectionHeader's action/meta er
           gensidigt udelukkende og passer ikke badge-formen 1:1). */}
-      <div className="mb-4 flex items-center justify-between">
+      {/* #9447: min-h-6 = tællerens højde, så titlen ikke rykker, når tælleren kommer. */}
+      <div className="mb-4 flex min-h-6 items-center justify-between">
         <h2 className="text-[15px] font-semibold text-cz-1">{t("nextActions.title")}</h2>
-        {items.length > 0 && (
+        {!busy && count > 0 && (
           <span className="text-3xs font-mono bg-cz-accent/15 text-cz-accent-t rounded-full px-2 py-0.5 leading-5">
-            {items.length}
+            {count}
           </span>
         )}
       </div>
 
-      <ReservedBody name="nextActions" loading={loading && !hasLoaded} rows={6} rowHeight={52}>
-      {items.length === 0 ? (
+      {blockingItems.length > 0 && (
+        <ul data-testid="next-actions-blocking" className="space-y-1.5 mb-1.5">{blockingItems.map(renderRow)}</ul>
+      )}
+
+      <div data-loading-region="nextActions" aria-busy={busy}
+        style={{ minHeight: busy || reserved ? (RESERVE_ROWS - blockingItems.length) * ROW_HEIGHT : undefined }}>
+      <div style={{ minHeight: busy || reserved ? middleRows * ROW_HEIGHT : undefined }}>
+      {busy ? (
+        <div aria-hidden="true">
+          {Array.from({ length: middleRows }, (_, i) => (
+            <div key={i} className="flex flex-col justify-center gap-2" style={{ height: ROW_HEIGHT }}>
+              <Skeleton className="h-3 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : allClear ? (
         <p className="text-cz-3 text-sm flex items-center gap-2">
           <CheckIcon size={14} className="text-cz-success" />
           {t("nextActions.allClear")}
         </p>
-      ) : (
-        <ul className="space-y-1.5">
-          {items.map(item => (
-            <li key={item.key} data-dashboard-card={item.card}>
-              <Link
-                to={item.to}
-                className={`flex items-center gap-3 px-3 py-2 rounded-cz border transition-colors group ${item.tone === "danger"
-                  ? "bg-cz-danger-bg border-cz-danger/30 hover:border-cz-danger/60"
-                  : "bg-cz-subtle border-cz-border hover:bg-cz-accent/10 hover:border-cz-accent/30"}`}>
-                <item.Icon size={16} className={`shrink-0 ${item.tone === "danger" ? "text-cz-danger" : item.warn ? "text-cz-warning-t" : "text-cz-2"}`} />
-                <span className={`text-cz-1 text-sm flex-1 ${item.tone === "danger" ? "font-medium" : ""}`}>{item.label}</span>
-                <ChevronRightIcon size={13} className="text-cz-3 group-hover:text-cz-accent-t transition-colors shrink-0" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      ) : items.length > 0 ? (
+        <ul className="space-y-1.5">{items.map(renderRow)}</ul>
+      ) : null}
+      </div>
+
+      {contractItem && (
+        <ul className={busy || reserved || items.length > 0 ? "mt-1.5" : undefined}>{renderRow(contractItem)}</ul>
       )}
 
-      {(seasonCopy || valueWhen || intakeWhen) && (
+      {!busy && (seasonCopy || valueWhen || intakeWhen) && (
         <div className="mt-3 space-y-0.5 border-t border-cz-border pt-3 text-xs text-cz-3">
           {seasonCopy && (
             <p data-testid="next-actions-season-change">
@@ -161,7 +201,7 @@ export default function NextActionsCard({
           {intakeWhen && <p>{t("nextActions.nextAcademyIntake", { when: intakeWhen })}</p>}
         </div>
       )}
-      </ReservedBody>
+      </div>
     </Card>
   );
 }

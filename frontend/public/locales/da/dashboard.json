@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Dagens etaper",
     "winner": "Vinder: {name}",
-    "standing": "#{rank} af {total} samlet",
+    "standing": "Nr. {rank} af {total} samlet",
     "standingPending": "Samlet stilling er endnu ikke afgjort",
     "entries": "{count, plural, one {# rytter tilmeldt} other {# ryttere tilmeldt}}"
   },

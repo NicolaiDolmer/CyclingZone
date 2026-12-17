@@ -36,14 +36,18 @@ test("NextActionsCard: de 3 nye items pushes FØR de eksisterende transfer/swap/
 
 // #9447 (ejer 17/12): trup- og seniorstart-advarsler er røde rækker allerøverst,
 // kontraktfristen en neutral række allernederst.
-test("#9447 blockingRows står øverst og røde, contractRow nederst og neutral", () => {
-  const blockingIdx = source.indexOf("for (const row of blockingRows)");
-  const lockIdx = source.indexOf("for (const w of lockWarnings)");
-  const auctionsIdx = source.indexOf('key: "auctions"');
-  const contractIdx = source.indexOf('key: "contracts"');
-  assert.ok(blockingIdx !== -1 && blockingIdx < lockIdx, "røde rækker skal stå før låse-advarslerne");
-  assert.ok(contractIdx > auctionsIdx, "kontraktrækken skal stå sidst");
+test("#9447 blockingRows står øverst og røde, contractRow nederst og neutral, begge uden for pladsholderen", () => {
+  const blockingList = source.indexOf('data-testid="next-actions-blocking"');
+  const region = source.indexOf('data-loading-region="nextActions"');
+  const skeleton = source.indexOf("{busy ? (");
+  const contractList = source.indexOf("renderRow(contractItem)");
+  const footer = source.indexOf("{!busy && (seasonCopy");
+  assert.ok(blockingList !== -1 && blockingList < region, "røde rækker står over den ventende region");
+  assert.ok(skeleton < contractList && contractList < footer, "kontraktrækken står efter pladsholderen og før fodnoten");
+  assert.doesNotMatch(source.slice(skeleton, source.indexOf(") : allClear")), /renderRow/, "pladsholderen rummer ingen advarsler");
   assert.match(source, /tone: "danger"/);
   assert.match(source, /bg-cz-danger-bg border-cz-danger\/30/);
   assert.match(source, /data-dashboard-card=\{item\.card\}/);
+  assert.match(source, /min-h-11/, "rækkerne er 44 px trykflader på telefon");
+  assert.match(source, /className="sr-only">\{t\("cards\.transfers\.needsAction"\)\}/, "rød status har tekst til skærmlæser");
 });

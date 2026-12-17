@@ -77,8 +77,9 @@ test("[TeamSelectionCtaCard|Sæsonstatus]-parret står FØR DevTransitionCard og
   assert.ok(teamSelectionCtaIdx < devTransitionIdx, "TeamSelectionCtaCard skal stå FØR DevTransitionCard");
   // Kollaps-mønster: hver halvdel af parret får lg:col-span-2 når partneren mangler.
   assert.match(src, /className=\{nextActionsVisible \? undefined : "lg:col-span-2"\}/);
-  // #9447: "Næste træk" kan stå først på telefon og får derfor også lg:order-last.
-  assert.match(src, /className=\{\[myLatestResultPaired \? "" : "lg:col-span-2", nextActionsFirst \? "lg:order-last" : ""\]/);
+  // #9447: "Næste træk" står kun først på smalle skærme; fra lg følger DOM'en det synlige (ingen CSS-order).
+  assert.match(src, /className=\{myLatestResultPaired \? undefined : "lg:col-span-2"\}/);
+  assert.doesNotMatch(src, /lg:order-last/);
   assert.match(src, /className=\{seasonInfo \? undefined : "lg:col-span-2"\}/);
   // #9181: sæsonkortet deler række med kortet eller dets reserverede skelet.
   assert.match(src, /className=\{teamSelectionSlot \? undefined : "lg:col-span-2"\}/);
@@ -172,7 +173,8 @@ test("ingen modul-komponent er forsvundet fra render-træet", () => {
 test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en rød række", () => {
   assert.match(src, /blockingRows=\{warningsInNextActions \? blockingRows : \[\]\}/);
   assert.match(src, /contractRow=\{warningsInNextActions \? contractRow : null\}/);
-  assert.match(src, /const nextActionsFirst = warningsInNextActions && blockingRows\.length > 0;/);
+  assert.match(src, /const nextActionsFirst = warningsInNextActions && blockingRows\.length > 0 && !pairedSideBySide;/);
+  assert.match(src, /const pairedSideBySide = useMediaQuery\("\(min-width: 1024px\)"\);/);
   const firstIdx = src.indexOf("{nextActionsFirst && nextActionsSlot}");
   const resultIdx = src.indexOf('data-dashboard-card="myLatestResult"', firstIdx);
   const lastIdx = src.indexOf("{!nextActionsFirst && nextActionsSlot}");

@@ -9,8 +9,9 @@ import { installNetworkMocks, login, stabilizePage, json, TEST_TEAM, RIDERS, ACT
 const DA = JSON.parse(readFileSync(new URL("../../public/locales/da/dashboard.json", import.meta.url), "utf8"));
 const CONTRACT_ROW = "2 rytteres kontrakter udløber ved sæsonskiftet";
 const SENIOR_ROW = "Seniortrup: 5 af 6. Du mangler 1 rytter for at stille til start.";
+const SQUAD_ROW = "Hold er for stort. Max 30 i Division 2. Sælg 1 rytter.";
 
-async function mockSquad(page: import("@playwright/test").Page, expiring: () => number, seniors: () => number = () => 6) {
+async function mockSquad(page: import("@playwright/test").Page, expiring: () => number, seniors: () => number = () => 6, u23: () => number = () => 0) {
   await page.route("**/rest/v1/teams?*", (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("user_id") !== `eq.${TEST_TEAM.user_id}`) return route.fallback();
@@ -20,8 +21,8 @@ async function mockSquad(page: import("@playwright/test").Page, expiring: () => 
     const url = new URL(route.request().url());
     if (url.searchParams.get("team_id") !== `eq.${TEST_TEAM.id}` ||
       !url.searchParams.get("select")?.includes("contract_end_season")) return route.fallback();
-    return json(route, Array.from({ length: seniors() }, (_, i) => ({
-      ...RIDERS[0], id: `senior-${i + 1}`, squad: "senior", is_academy: false, is_retired: false,
+    return json(route, Array.from({ length: seniors() + u23() }, (_, i) => ({
+      ...RIDERS[0], id: `rider-${i + 1}`, squad: i < seniors() ? "senior" : "u23", is_academy: false, is_retired: false,
       contract_end_season: i < expiring() ? ACTIVE_SEASON.season_number : ACTIVE_SEASON.season_number + 2,
     })));
   });
@@ -121,4 +122,85 @@ test("#9447 the balance is in the menu only, and placings carry no hash sign", a
     await expect(region).toBeVisible();
     await expect(region).not.toContainText(/#\d/);
   }
+});
+
+// #9447 kontrol 17/12: rækkerne kendes, så snart truppen er hentet. Et hængende kald for
+// bestyrelse, indbakke eller auktioner må aldrig skjule dem eller flytte dem bagefter.
+const SLOW_CALLS: Array<{ name: string; pattern: string; match?: (url: URL) => boolean }> = [
+  { name: "board status", pattern: "**/api/board/status**" },
+  { name: "inbox pending", pattern: "**/api/inbox/pending**" },
+  { name: "auctions", pattern: "**/rest/v1/auctions?**", match: (url) => !!url.searchParams.get("select")?.includes("rider:rider_id") },
+];
+for (const call of SLOW_CALLS) {
+  test(`#9447 the warning rows show while ${call.name} hangs, and stay put after it answers`, async ({ page }) => {
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    await mockSquad(page, () => 2, () => 5);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(call.pattern, async (route) => {
+      if (call.match && !call.match(new URL(route.request().url()))) return route.fallback();
+      await gate;
+      await route.fallback();
+    });
+    try {
+      await login(page);
+      await page.goto("/dashboard");
+      const card = page.locator('[data-dashboard-card="nextActions"]');
+      const senior = card.getByRole("link", { name: SENIOR_ROW });
+      const contract = card.getByRole("link", { name: CONTRACT_ROW });
+      await expect(senior).toBeVisible();
+      await expect(contract).toBeVisible();
+      await expect(card.locator('[data-loading-region="nextActions"]')).toHaveAttribute("aria-busy", "true");
+      const before = { senior: await senior.boundingBox(), contract: await contract.boundingBox(), card: await card.boundingBox() };
+      release();
+      await expect(card.locator('[data-loading-region="nextActions"]')).toHaveAttribute("aria-busy", "false");
+      const after = { senior: await senior.boundingBox(), contract: await contract.boundingBox(), card: await card.boundingBox() };
+      expect(Math.abs(after.senior!.y - before.senior!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(after.contract!.y - before.contract!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(after.card!.height - before.card!.height)).toBeLessThanOrEqual(1);
+    } finally { release(); }
+  });
+}
+
+test("#9447 a squad over the limit is a red row that opens My Team", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await mockSquad(page, () => 0, () => 6, () => 25);
+
+  await login(page);
+  await page.goto("/dashboard");
+  const card = page.locator('[data-dashboard-card="nextActions"]');
+  const row = card.getByRole("link", { name: SQUAD_ROW });
+  await expect(row).toBeVisible();
+  await expect(row).toHaveAttribute("href", "/team");
+  await expect(row).toHaveClass(/bg-cz-danger-bg/);
+  await expect(card.locator("li").first()).toHaveAttribute("data-dashboard-card", "squadWarning");
+  // The red status is also text for a screen reader.
+  await expect(row).toContainText(DA.cards.transfers.needsAction);
+  // The old box is gone: the row is the only squad warning.
+  await expect(page.locator('[data-dashboard-card="squadWarning"]')).toHaveCount(1);
+  // Every row is a 44 px touch target on a phone, short text included.
+  const viewport = page.viewportSize();
+  if (viewport!.width < 640) {
+    for (const link of await card.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("#9447 with Next move hidden in Customize, the warnings fall back to the boxes and the header line", async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await mockSquad(page, () => 2, () => 5);
+  await page.addInitScript(() => localStorage.setItem("cz-dashboard-layout", JSON.stringify({ nextActions: false })));
+
+  await login(page);
+  await page.goto("/dashboard");
+  await expect(page.locator('[data-dashboard-card="nextActions"]')).toHaveCount(0);
+  const box = page.locator('[data-dashboard-card="seniorStartsWarning"]');
+  await expect(box).toBeVisible();
+  await expect(box).toContainText(SENIOR_ROW);
+  await expect(box.getByRole("link", { name: DA.seniorStartWarning.cta })).toHaveAttribute("href", "/auctions");
+  const line = page.locator("main header").getByRole("link", { name: CONTRACT_ROW });
+  await expect(line).toBeVisible();
+  await expect(line).toHaveAttribute("href", "/team?tab=contracts");
 });
