@@ -133,7 +133,9 @@ test("Startlister har et fast link til andre divisioner (#9504)", async ({ page 
   await expect(page).toHaveURL(/scope=others/);
   const board = page.getByTestId("planning-distribute");
   // Sidens egen overskrift ved siden af "Tilbage til ugen", ikke den inde i tavlen.
-  await expect(board.locator(":scope > div > h2")).toHaveText("Startlister");
+  const heading = board.locator(":scope > div > h2");
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveText("Startlister");
   await board.getByRole("button", { name: "Tilbage til ugen" }).click();
   await expect(page).not.toHaveURL(/scope=/);
 });
