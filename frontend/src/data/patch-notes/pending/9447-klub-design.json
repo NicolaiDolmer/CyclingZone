@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Club page: amounts in CZ$ and no extra balance line",
+        "body": "Prices and upkeep on the Club page now carry CZ$. I removed the line with wages and balance above the facilities, because your balance already stands in the menu. You still see each salary on the Staff tab."
+      },
+      "da": {
+        "title": "Klub: beløb i CZ$ og ingen ekstra saldolinje",
+        "body": "Priser og drift på Klub-siden står nu med CZ$. Jeg har fjernet linjen med løn og saldo over faciliteterne, fordi din saldo allerede står i menuen. Du ser stadig hver løn på fanen Personale."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

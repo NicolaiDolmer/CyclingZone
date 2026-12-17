@@ -22,6 +22,7 @@ import {
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
+import { SENTENCE_CASE } from "../components/ui/sentenceCase.ts";
 import ReleaseStaffModal from "../components/staff/ReleaseStaffModal.jsx";
 
 const ROLES = ["training", "scouting", "medical", "academy", "commercial"];
@@ -32,7 +33,7 @@ const TIERS = [1, 2, 3, 4, 5];
 function OverallBadge({ value }) {
   return (
     <span
-      className="inline-block min-w-[30px] rounded px-1.5 py-0.5 text-center font-data text-xs tabular-nums"
+      className="inline-block min-w-[30px] rounded-cz px-1.5 py-0.5 text-center font-data text-xs tabular-nums"
       style={statStyle(value, { scale: "staffRating" })}
     >
       {value ?? "—"}
@@ -125,7 +126,7 @@ export default function StaffOverviewPage() {
           <span>{row.name}</span>
           {row.teamId === myTeamId && (
             <span
-              className="ms-2 shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-bold uppercase"
+              className={`ms-2 shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-bold uppercase ${SENTENCE_CASE}`}
               style={{ backgroundColor: "rgb(var(--me-badge-bg))", color: "rgb(var(--me-badge-fg))" }}
             >
               {t("table.mine")}
@@ -194,10 +195,9 @@ export default function StaffOverviewPage() {
 
   return (
     <div>
-      {/* #3104 etape C: antal-konteksten fra det tidligere PageHeader-subtitle
-          som fane-intro — hubbens sidehoved er fælles og kan ikke bære den. */}
-      <p className="mb-3 text-[13px] text-cz-2">{t("page.subtitle", { count: formatNumber(filtered.length) })}</p>
-
+      {/* #9447: antal-linjen mellem fanerne og filtrene er væk (TASTE P9: ingen
+          tekst mellem sidehoved og indhold). Antallet står i tællelinjen under
+          tabellen, så det ikke vises to gange (TASTE §4 spørgsmål 6). */}
       {/* Filter-bar (T2-recept): search Input + op til 3 Selects + Checkbox */}
       <Card className="mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div>
