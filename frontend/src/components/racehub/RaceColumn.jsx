@@ -32,12 +32,10 @@ const STATUS_CLASS = {
 // opslagssti som de øvrige roller i udtagelses-panelet).
 const ROLE_KEY = { captain: "captain", sprint_captain: "sprintCaptain", hunter: "hunter", free_role: "freeRole" };
 
-// #9447: sidste kolonne bærer fjern-knappen. På telefon (P16: op til 640 px eller grov
-// pointer) er kolonnen 44 px, så knappen har en ægte trykflade; på pc er den 24 px som før.
-const RIDER_GRID = "grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr)_minmax(0,.55fr)_1.5rem] [@media(max-width:640px),(pointer:coarse)]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr)_minmax(0,.55fr)_2.75rem] items-center gap-1 px-3";
-// #9447: krydset er kittets stroke-ikon, ikke et gangetegn som tekst (TASTE §3: ingen tekst-glyffer
-// som ikoner). Trykfladen er knappens egen størrelse, aldrig et usynligt lag ovenpå.
-const REMOVE_BUTTON = "inline-flex w-6 items-center justify-center text-cz-3 hover:text-cz-danger disabled:opacity-50 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:w-11";
+const RIDER_GRID = "grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,.75fr)_minmax(0,.55fr)_1.5rem] items-center gap-1 px-3";
+// #9483: Bevar navnebredden og krydsets placering. De ekstra 20 px går ud i kortets
+// 12 px indryk og mellemrummet mellem kortene. Knappens højde udvider selve rækken.
+const REMOVE_BUTTON = "inline-flex w-6 justify-self-start items-center justify-center text-cz-3 hover:text-cz-danger disabled:opacity-50 [@media(max-width:640px),(pointer:coarse)]:min-h-11 [@media(max-width:640px),(pointer:coarse)]:w-11 [@media(max-width:640px),(pointer:coarse)]:pe-5";
 
 // #6740: en udtaget rytter der er skadet starter ikke (raceRunner fjerner ham ved start).
 // Mærket står ved navnet i både den låste og den redigerbare række, så manageren ser det

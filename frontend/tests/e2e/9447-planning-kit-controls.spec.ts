@@ -105,7 +105,7 @@ for (const language of ["en", "da"] as const) {
     expect(overflow.right).toBeLessThanOrEqual(0);
 
     // Fund 3: fjern-knappen i både låst og redigerbar række er et stroke-ikon, ikke et tegn.
-    const phone = (page.viewportSize()?.width ?? 1280) <= 640;
+    const touch = await page.evaluate(() => matchMedia("(max-width: 640px), (pointer: coarse)").matches);
     for (const id of ["locked-stage", "editable-one-day"]) {
       const column = page.locator(`#race-col-${id}`);
       const removes = column.getByRole("button", { name: labels.remove, exact: true });
@@ -113,16 +113,37 @@ for (const language of ["en", "da"] as const) {
       const remove = removes.first();
       await expect(remove.locator("svg")).toHaveCount(1);
       await expect(remove).toHaveText("");
+      await remove.scrollIntoViewIfNeeded();
       const box = (await remove.boundingBox())!;
-      const card = (await column.boundingBox())!;
-      if (phone) {
+      if (touch) {
         expect(box.width, `${id}: trykflade bredde`).toBeGreaterThanOrEqual(44);
         expect(box.height, `${id}: trykflade højde`).toBeGreaterThanOrEqual(44);
+        const nextBox = (await removes.nth(1).boundingBox())!;
+        expect(box.y + box.height, `${id}: trykfladerne overlapper ikke mellem rækker`).toBeLessThanOrEqual(nextBox.y);
+        const limit = await column.evaluate((card) => {
+          const next = card.nextElementSibling?.getBoundingClientRect();
+          return next && next.top === card.getBoundingClientRect().top ? next.left : document.documentElement.clientWidth;
+        });
+        expect(box.x + box.width, `${id}: trykfladen når ikke ind i nabokortet eller ud af skærmen`).toBeLessThanOrEqual(limit);
+        const edgeHitsRemove = await remove.evaluate((button) => {
+          const rect = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(rect.right - 1, rect.top + rect.height / 2));
+        });
+        expect(edgeHitsRemove, `${id}: tappet i yderkanten rammer fjern-knappen`).toBe(true);
       } else {
         // Pc-opskriften er uændret: 24 px kolonne.
         expect(Math.round(box.width)).toBe(24);
       }
-      expect(box.x + box.width, `${id}: knappen ligger inde i kortet`).toBeLessThanOrEqual(card.x + card.width + 0.5);
+      const nameWidths = await column.getByTestId("race-rider-name").first().evaluate((name) => {
+        const row = name.closest<HTMLElement>(".grid")!;
+        const width = name.getBoundingClientRect().width;
+        // Samme gitter som på main før ændringen af fjern-knappen (#9483).
+        row.style.gridTemplateColumns = "minmax(0,1.2fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.55fr) 1.5rem";
+        const baseline = name.getBoundingClientRect().width;
+        row.style.removeProperty("grid-template-columns");
+        return { width, baseline };
+      });
+      expect(nameWidths.width, `${id}: mindst samme navnebredde som på main`).toBeGreaterThanOrEqual(nameWidths.baseline);
       // Kolonnerne står stadig under deres overskrifter (overskriftsrækken har samme gitter).
       const formHead = (await column.getByTestId("race-number-headings").locator("span").nth(3).boundingBox())!;
       const formCell = (await column.getByTestId("race-rider-form").first().boundingBox())!;
