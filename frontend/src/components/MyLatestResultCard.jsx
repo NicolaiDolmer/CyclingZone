@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Card, ChevronRightIcon, SkeletonLines } from "./ui";
 import ReservedBody from "./ui/ReservedBody.tsx";
+import Badge from "./ui/Badge.tsx"; // #9447: kittets ene mærke (6A)
 import { buttonClass } from "./ui/buttonStyles.js";
 import { SENTENCE_CASE } from "./ui/sentenceCase.ts"; // #9447
 import RiderLink from "./RiderLink";
@@ -17,8 +18,8 @@ import { ConfettiModal } from "./ConfettiModal";
 
 // #2466 — "How your team did": resultat-push for holdets seneste finaliserede
 // løb. Modsat "Seneste resultater"-kortet (løbets VINDER) viser dette kort DINE
-// rytteres placeringer: topresultatet fremhævet (Bebas-placeringstal, samme
-// display-font som rytter-profilen), resten kompakt, plus løbs-recap-momentet
+// rytteres placeringer: topresultatet fremhævet (stort placeringstal i kortets
+// tal-skrift, #9447), resten kompakt, plus løbs-recap-momentet
 // fra den eksisterende buildRaceRecap() og totaler (point/præmie).
 //
 // #2886 (spillerønske, Discord 24/7 — "Any chance we can get the results like
@@ -254,10 +255,10 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
           <h2 className="font-semibold text-cz-1 text-sm">
             {firstRaceMoment ? t("dashboard:cards.myResult.firstRaceTitle") : t("dashboard:cards.myResult.title")}
           </h2>
+          {/* #9447 (ejer 17/12, valg 6A): neutralt mærke med hårstreg og 5 px
+              hjørner i stedet for den runde guld-pille (TASTE P3: guld kun fire steder). */}
           {race && isNew && (
-            <span className={`text-3xs uppercase tracking-wide px-2 py-0.5 rounded-full border bg-cz-accent/10 text-cz-accent-t border-cz-accent/30 shrink-0 ${SENTENCE_CASE}`}>
-              {t("dashboard:cards.myResult.newBadge")}
-            </span>
+            <Badge tone="neutral">{t("dashboard:cards.myResult.newBadge")}</Badge>
           )}
         </div>
         {race && !firstRaceMoment && (
@@ -333,13 +334,14 @@ export default function MyLatestResultCard({ data, nextRace = null, nextRaceStar
 
           {placements.length > 0 && (
             <div className="flex flex-col">
-              {/* Topresultat — fremhævet med Bebas-placeringstal (ægte cykel-
-                  resultat-æstetik, samme font-display som rytter-profilen).
+              {/* Topresultat — fremhævet med et stort placeringstal.
                   #9447: tallet står i --text-1 også ved sejr (TASTE P3: aldrig
-                  guld-tal); størrelsen bærer fremhævningen. */}
+                  guld-tal), og i kortets egen tal-skrift, halvfed med tabulære
+                  cifre, ikke Bebas (TASTE P4, ejer 17/12 valg 5A); størrelsen
+                  bærer fremhævningen. */}
               {placements.slice(0, 1).map((p) => (
                 <div key={`top-${p.rider_id ?? p.rider_name ?? "0"}`} className="flex items-baseline gap-3 pb-2.5 border-b border-cz-border">
-                  <span className="font-display text-3xl leading-none text-cz-1">
+                  <span className="font-mono text-3xl font-bold leading-none tabular-nums text-cz-1">
                     {p.rank ?? "—"}
                   </span>
                   <div className="flex-1 min-w-0">

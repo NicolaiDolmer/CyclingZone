@@ -581,7 +581,7 @@ export default function DashboardPage() {
             {expiringContractCount > 0 && (
               <>
                 <span aria-hidden="true" className="hidden sm:inline"> · </span>
-                <Link to="/team" data-dashboard-card="contractWarning" className="flex min-h-11 w-fit items-center text-cz-warning-t hover:underline sm:inline sm:min-h-0">
+                <Link to="/team?tab=contracts" data-dashboard-card="contractWarning" className="flex min-h-11 w-fit items-center text-cz-warning-t hover:underline sm:inline sm:min-h-0">
                   {t("dashboard:header.contractsExpiring", { count: expiringContractCount })}
                 </Link>
               </>

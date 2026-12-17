@@ -35,7 +35,8 @@ test("#9447 the contract deadline is one line in the page header, not a box", as
   const header = page.locator("main header");
   const line = header.getByRole("link", { name: "2 rytteres kontrakter udløber ved sæsonskiftet" });
   await expect(line).toBeVisible();
-  await expect(line).toHaveAttribute("href", "/team");
+  // Owner 17/12 (choice 3A): the line opens the contracts tab on My Team.
+  await expect(line).toHaveAttribute("href", "/team?tab=contracts");
 
   // The line is the only contract warning: the box with its buttons is gone.
   await expect(page.locator('[data-dashboard-card="contractWarning"]')).toHaveCount(1);
