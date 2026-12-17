@@ -35,7 +35,7 @@ test("slukket som standard: uden etiket eller uden rækker er der ingen sumlinje
 });
 
 // Sider, ejeren har sagt ja til. Mit hold føjes til i sin egen PR (#9492).
-const SUMMARY_PAGES: string[] = [];
+const SUMMARY_PAGES: string[] = ["pages/TeamPage.jsx"];
 
 test("kun sider på listen tænder sumlinjen", () => {
   // Nye sider føjes til listen i samme PR som ejerens ja til dem (#9447: «Gælder Mit hold først»).
