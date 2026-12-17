@@ -5,8 +5,9 @@
 -- Each change in p_changes may carry an optional "cleared": true. Signature, owner rights
 -- (service_role only) and behaviour for callers without the field are unchanged.
 -- Idempotent: create or replace + revoke/grant. No table change, no data repair.
--- Rollout: (1) this migration, while the app still writes the mark itself (harmless
--- double write); (2) the app sends "cleared" and stops writing the mark.
+-- Rollout: (1) this migration; the current app never sends "cleared", and its own delete
+-- after a save with riders repeats the one done here (harmless); (2) in the same release
+-- window, the app sends "cleared" and stops touching the mark itself (#9506).
 BEGIN;
 SET LOCAL lock_timeout = '3s';
 create or replace function public.replace_manager_race_selections(

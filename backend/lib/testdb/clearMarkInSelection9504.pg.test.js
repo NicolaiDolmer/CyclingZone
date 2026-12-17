@@ -12,6 +12,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { performance } from "node:perf_hooks";
 import pg from "pg";
 import { sanitizeForPglite } from "./sanitizeForPglite.js";
 
@@ -25,13 +26,13 @@ const FN = "public.replace_manager_race_selections(uuid,jsonb,jsonb,timestamptz)
 
 const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const TEAM = id(1), SEASON = id(4), RIDER = id(2), OTHER = id(3);
-const A = id(10), B = id(11);
+const A = id(10), B = id(11), C = id(12);
 const NOW = "2026-12-17T10:00:00.000Z";
 const LATER = "2026-12-17T10:05:00.000Z";
 
 // Same prerequisite chain as managerSelectionRejoin.integration.test.js (#7153).
 const BASE_DDL = `
-CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; -- som Supabase
 CREATE TABLE teams (id UUID PRIMARY KEY);
 CREATE TABLE races (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -108,9 +109,12 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
   await base.query(raw("2026-10-28-7153-manager-selection-rejoin.sql"));
   // The live version today; the migration under test is applied per case below.
   await base.query(`INSERT INTO teams VALUES ('${TEAM}');
-    INSERT INTO races (id, season_id) VALUES ('${A}', '${SEASON}'), ('${B}', '${SEASON}');
+    INSERT INTO races (id, season_id) VALUES ('${A}', '${SEASON}'), ('${B}', '${SEASON}'), ('${C}', '${SEASON}');
     INSERT INTO race_stage_schedule (race_id, game_day, scheduled_at)
-      VALUES ('${A}', 3, '2026-12-18T10:00:00Z'), ('${B}', 5, '2026-12-20T10:00:00Z');`);
+      VALUES ('${A}', 3, '2026-12-18T10:00:00Z'), ('${B}', 5, '2026-12-20T10:00:00Z'), ('${C}', 5, '2026-12-20T10:00:00Z');
+    -- Som Supabase: service_role har tabelrettigheder; funktionen er SECURITY INVOKER.
+    GRANT USAGE ON SCHEMA public TO service_role, authenticated, anon;
+    GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;`);
   await base.end();
 
   let seq = 0;
@@ -253,14 +257,47 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     assert.deepEqual(await state(tabA), { riders: [], mark: null });
   });
 
+  await t.test("as service_role (as the backend calls it): works; authenticated and anon may not call it", async () => {
+    const [db] = await sessions(1);
+    await db.query("SET ROLE service_role");
+    await save(db, [change(A, [], { cleared: true })]);
+    assert.deepEqual(await state(db), { riders: [], mark: NOW });
+    await save(db, [change(A, [RIDER])], LATER);
+    assert.deepEqual(await state(db), { riders: [RIDER], mark: null });
+    for (const role of ["authenticated", "anon"]) {
+      await db.query(`SET ROLE ${role}`);
+      await assert.rejects(save(db, [change(A, [], { cleared: true })]), /permission denied for function/, role);
+    }
+    await db.query("RESET ROLE");
+    assert.deepEqual(await state(db), { riders: [RIDER], mark: null });
+  });
+
+  await t.test("a late failure after the first mark write rolls the mark back", async () => {
+    const [db] = await sessions(1);
+    await db.query("SET ROLE service_role");
+    await save(db, [change(A, [RIDER])]);
+    // In the replace loop: A is cleared and marked first, then B is found closed.
+    await db.query("RESET ROLE");
+    await db.query("UPDATE races SET status = 'cancelled' WHERE id = $1", [B]);
+    await db.query("SET ROLE service_role");
+    await assert.rejects(save(db, [change(A, [], { cleared: true }), change(B, [OTHER])]), /selection_race_not_open/);
+    assert.deepEqual(await state(db), { riders: [RIDER], mark: null });
+    // At the very end: the deferred double-booking check fails after every mark is written.
+    await db.query("RESET ROLE");
+    await db.query("UPDATE races SET status = 'scheduled' WHERE id = $1", [B]);
+    await db.query("SET ROLE service_role");
+    await assert.rejects(save(db, [change(A, [], { cleared: true }), change(C, [OTHER]), change(B, [OTHER])]), /selection_rider_bound/);
+    assert.deepEqual(await state(db), { riders: [RIDER], mark: null });
+  });
+
   await t.test("the migration gives up after lock_timeout instead of queueing behind a lock", async () => {
     const [deploy, holder, watch] = await sessions(3, { migrate: false });
     await holder.query("BEGIN");
     await holder.query(raw("2026-10-28-7153-manager-selection-rejoin.sql").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
-    const started = Date.now();
+    const started = performance.now(); // monotont ur (regel 16)
     const result = await startBlocked(watch, deploy, raw(MIGRATION));
     assert.match(result.error?.message ?? "", /lock timeout/);
-    const waited = Date.now() - started;
+    const waited = performance.now() - started;
     assert.ok(waited >= 2500 && waited < 10_000, `waited ${waited} ms`);
     await deploy.query("ROLLBACK");
     await holder.query("ROLLBACK");
