@@ -4,10 +4,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import {
   BUDGET_PATH,
   METRICS,
+  buildStaticIndex,
   calibrateSlowdown,
   evaluate,
   formatValue,
@@ -19,6 +20,7 @@ import {
   renderMarkdown,
   resolveStaticFile,
   roundUp,
+  startStaticServer,
   summarizeRuns,
   tighten,
   validateBudget,
@@ -196,20 +198,62 @@ test("report shows value, ceiling and targets side by side and marks breaches", 
   assert.equal(formatValue("cls", null), "ikke målt");
 });
 
-test("static file lookup serves files, folders and the app shell, and refuses escapes", () => {
-  const dist = mkdtempSync(join(tmpdir(), "perf-budget-test-"));
-  mkdirSync(join(dist, "assets"));
+// dist ligger i en undermappe, så "secret.txt" er en ægte fil lige uden for den.
+function makeDist() {
+  const parent = mkdtempSync(join(tmpdir(), "perf-budget-test-"));
+  const dist = join(parent, "dist");
+  mkdirSync(join(dist, "assets"), { recursive: true });
   mkdirSync(join(dist, "help"));
+  writeFileSync(join(parent, "secret.txt"), "secret");
   writeFileSync(join(dist, "app.html"), "app");
   writeFileSync(join(dist, "index.html"), "landing");
   writeFileSync(join(dist, "help", "index.html"), "help");
   writeFileSync(join(dist, "assets", "a.js"), "js");
-  assert.equal(resolveStaticFile(dist, "/assets/a.js?v=1"), join(dist, "assets", "a.js"));
-  assert.equal(resolveStaticFile(dist, "/help"), join(dist, "help", "index.html"));
-  assert.equal(resolveStaticFile(dist, "/riders"), join(dist, "app.html"));
-  assert.equal(resolveStaticFile(dist, "/assets/missing.js"), null, "et manglende stykke er 404, ikke app-skallen");
-  assert.equal(resolveStaticFile(dist, "/../../etc/passwd"), null, "kan ikke forlade dist");
-  assert.equal(resolveStaticFile(dist, "/%E0%A4%A"), null);
+  return dist;
+}
+
+test("static file lookup serves files, folders and the app shell, and refuses escapes", () => {
+  const dist = makeDist();
+  const index = buildStaticIndex(dist);
+  assert.equal(resolveStaticFile(index, "/assets/a.js?v=1"), join(dist, "assets", "a.js"));
+  assert.equal(resolveStaticFile(index, "/help"), join(dist, "help", "index.html"));
+  assert.equal(resolveStaticFile(index, "/help/"), join(dist, "help", "index.html"));
+  assert.equal(resolveStaticFile(index, "/"), join(dist, "index.html"));
+  assert.equal(resolveStaticFile(index, "/riders"), join(dist, "app.html"));
+  assert.equal(resolveStaticFile(index, "/assets"), join(dist, "app.html"), "en mappe uden index.html giver app-skallen");
+  assert.equal(resolveStaticFile(index, "/assets/missing.js"), null, "et manglende stykke er 404, ikke app-skallen");
+  assert.equal(resolveStaticFile(index, "/../../etc/passwd"), null, "kan ikke forlade dist");
+  assert.equal(resolveStaticFile(index, "/%E0%A4%A"), null);
+});
+
+test("static file lookup never leaves dist through dot segments, encoding or backslashes", () => {
+  const dist = makeDist();
+  const index = buildStaticIndex(dist);
+  for (const url of ["/../secret.txt", "../secret.txt", "/%2e%2e%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"]) {
+    assert.equal(resolveStaticFile(index, url), null, url);
+  }
+  // Bagudskråstreg deler kun stier på Windows; andre steder er det et ukendt navn, som giver app-skallen.
+  const backslash = sep === "\\" ? null : join(dist, "app.html");
+  for (const url of ["/..\\secret.txt", "/%2e%2e%5csecret.txt"]) {
+    assert.equal(resolveStaticFile(index, url), backslash, url);
+  }
+  assert.equal(resolveStaticFile(index, "/assets/../help"), join(dist, "help", "index.html"), ".. inden for dist virker stadig");
+});
+
+test("the static server answers 200 and 404 from the lookup", async () => {
+  const server = await startStaticServer(makeDist(), { http2Enabled: false });
+  try {
+    const get = async (path) => {
+      const res = await fetch(server.origin + path);
+      return [res.status, await res.text()];
+    };
+    assert.deepEqual(await get("/assets/a.js"), [200, "js"]);
+    assert.deepEqual(await get("/riders"), [200, "app"]);
+    assert.deepEqual(await get("/assets/missing.js"), [404, "not found"]);
+    assert.deepEqual(await get("/..%2fsecret.txt"), [404, "not found"]);
+  } finally {
+    await server.close();
+  }
 });
 
 test("argument parsing rejects unknown flags and bad combinations", () => {

@@ -6,6 +6,7 @@ import {
   SkeletonLines, Textarea, MessageIcon, MoreIcon, ChevronLeftIcon,
 } from "../ui/index.js";
 import { buttonClass } from "../ui/buttonStyles.js";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts"; // #9447
 import { combineThreadMessages } from "../../lib/messageThreadMerge.js";
 import MessageBody from "./MessageBody.jsx";
 import MessageQuote from "./MessageQuote.jsx";
@@ -53,7 +54,7 @@ function ConversationRow({ conversation, active, onOpen, t }) {
           )}
         </span>
         {conversation.otherTeamName && conversation.otherManagerName && (
-          <span className="block truncate font-data text-2xs uppercase tracking-[.06em] text-cz-3">
+          <span className={`block truncate font-data text-2xs uppercase tracking-[.06em] text-cz-3 ${SENTENCE_CASE}`}>
             {conversation.otherTeamName}
           </span>
         )}
@@ -402,7 +403,7 @@ export default function MessagesPanel({ conversationId, onSelectConversation, on
                   {thread.conversation.otherTeamId && (
                     <Link
                       to={`/managers/${thread.conversation.otherTeamId}`}
-                      className="font-data text-2xs uppercase tracking-[.06em] text-cz-3 transition-colors hover:text-cz-accent-t"
+                      className={`font-data text-2xs uppercase tracking-[.06em] text-cz-3 transition-colors hover:text-cz-accent-t ${SENTENCE_CASE}`}
                     >
                       {thread.conversation.otherTeamName || t("thread.openProfile")}
                     </Link>

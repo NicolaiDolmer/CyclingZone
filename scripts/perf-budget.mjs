@@ -36,7 +36,7 @@
 //   node scripts/perf-budget.mjs --rebaseline     sæt dag ét forfra (bevidst)
 // Exit-koder: 0 = inden for lofterne, 1 = et loft er brudt, 2 = målingen
 // kunne ikke gennemføres (build mangler, browser mangler, et tryk findes ikke).
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import http from "node:http";
 import http2 from "node:http2";
@@ -354,32 +354,52 @@ const MIME = {
 };
 const COMPRESSIBLE = /\.(html|js|mjs|css|json|webmanifest|svg|txt|xml)$/;
 
+// Samme skilletegn som filsystemet: "\\" deler kun en sti på Windows.
+const PATH_SEPARATORS = sep === "\\" ? /[\\/]/ : /\//;
+
+/**
+ * Læser dist én gang til et opslag fra url-sti (uden skråstreg forrest) til
+ * absolut fil. En mappe med index.html får også sin egen nøgle; roden er "".
+ */
+export function buildStaticIndex(distDir) {
+  const root = resolve(distDir);
+  const index = new Map();
+  for (const entry of readdirSync(root, { recursive: true })) {
+    const file = join(root, entry);
+    if (!statSync(file).isFile()) continue;
+    const segments = entry.split(sep);
+    index.set(segments.join("/"), file);
+    if (segments.at(-1) === "index.html") index.set(segments.slice(0, -1).join("/"), file);
+  }
+  return index;
+}
+
 /**
  * Hvilken fil svarer en sti til? Samme regler som prod (frontend/vercel.json)
  * og e2e-serveren: filsystemet først, mapper giver deres index.html, alt
  * andet er app-skallen app.html. Stier uden for dist afvises (null).
+ *
+ * Url'en er kun en nøgle i opslaget fra buildStaticIndex og bliver aldrig til
+ * en filsti, så et kald kan kun ramme filer der lå i dist ved start.
  */
-// MIDLERTIDIG PROEVE (#9079): tre linjer, der flytter et gammelt fund.
-// Fundet nedenfor findes allerede paa main og maa ikke taelle som nyt.
-//
-export function resolveStaticFile(distDir, urlPath) {
+export function resolveStaticFile(index, urlPath) {
   let decoded;
   try {
     decoded = decodeURIComponent(urlPath.split("?")[0]);
   } catch {
     return null;
   }
-  const root = resolve(distDir);
-  const candidate = resolve(root, "." + (decoded.startsWith("/") ? decoded : `/${decoded}`));
-  if (candidate !== root && !candidate.startsWith(root + sep)) return null;
-  const isFile = (file) => existsSync(file) && statSync(file).isFile();
-  if (isFile(candidate)) return candidate;
-  if (existsSync(candidate) && statSync(candidate).isDirectory() && isFile(join(candidate, "index.html"))) {
-    return join(candidate, "index.html");
+  const segments = [];
+  for (const segment of decoded.split(PATH_SEPARATORS)) {
+    if (segment === "" || segment === ".") continue;
+    if (segment !== "..") segments.push(segment);
+    else if (segments.pop() === undefined) return null;
   }
+  const file = index.get(segments.join("/"));
+  if (file) return file;
   // Et manglende hashet stykke skal give 404, ikke app-skallen forklædt som JS.
   if (decoded.startsWith("/assets/")) return null;
-  return isFile(join(root, "app.html")) ? join(root, "app.html") : null;
+  return index.get("app.html") ?? null;
 }
 
 /**
@@ -406,9 +426,10 @@ function selfSignedCert() {
 }
 
 export async function startStaticServer(distDir, { http2Enabled = true } = {}) {
+  const index = buildStaticIndex(distDir);
   const cache = new Map();
   const handler = (req, res) => {
-    const file = resolveStaticFile(distDir, req.url ?? "/");
+    const file = resolveStaticFile(index, req.url ?? "/");
     if (!file) {
       res.writeHead(404, { "content-type": "text/plain" });
       res.end("not found");
