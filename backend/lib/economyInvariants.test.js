@@ -734,6 +734,7 @@ test("processSeasonStart bruger variabel sponsor fra forrige sæsons standings f
 
   const result = await processSeasonStart("season-2", {
     supabase,
+    loadRiderIdsWaitingForRelease: async () => new Set(), // #9258
     runSeasonPayroll: async () => [],
   });
 

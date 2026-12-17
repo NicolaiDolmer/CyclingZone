@@ -44,7 +44,7 @@ import {
 } from "./stageProfileTypes.js";
 import { regionOf } from "./raceRouteGenerator.js";
 import { GRAND_TOUR_MIN_STAGES } from "./grandTourRestDays.js";
-import { s6RouteRulesApply } from "./calendarTierCaps.js";
+import { s6RouteRulesApply, s7CalendarRulesApply } from "./calendarTierCaps.js";
 import { checkElevationProfile, ELEVATION_PROFILE_MIN_GENERATOR_VERSION } from "./routeElevationProfile.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -194,10 +194,11 @@ function checkFinishRamp(stage, finish) {
 /**
  * Del (1) for EN etape. Returnerer terraenet efter B+, afslutningen, og bruddene.
  * @param {object} stage  genereret etape: profile_type, finale_type, distance_km, climbs, sprints
- * @param {{ s6?: boolean }} [opts]  S6-nedkoerselsvinduet, kun fra S6 (8830)
+ * @param {{ s6?: boolean, s7?: boolean }} [opts]  S6-nedkoerselsvinduet, kun fra S6 (8830);
+ *   s7: vinduet foelger ogsaa etapens type, kun fra S7 (#9431)
  * @returns {{ terrain: string, finish: string|null, isTimeTrial: boolean, violations: string[] }}
  */
-export function checkStage(stage, { s6 = false } = {}) {
+export function checkStage(stage, { s6 = false, s7 = false } = {}) {
   const violations = [];
   const terrain = deriveTerrainTypeBPlus(stage?.climbs);
   const pt = stage?.profile_type ?? null;
@@ -240,7 +241,7 @@ export function checkStage(stage, { s6 = false } = {}) {
   } else if (finish === "descent") {
     const toGo = last && Number.isFinite(distance) ? distance - Number(last.crest_km) : NaN;
     // #8259/#8830: fra S6 kort vindue undtagen bjerg/hoejbjerg; S3-S5 doemmes uaendret.
-    const [lo, hi] = s6 ? descentTopWindowFor(terrain) : S5_DESCENT_TOP_WINDOW_KM;
+    const [lo, hi] = s6 ? descentTopWindowFor(terrain, s7 ? pt : undefined) : S5_DESCENT_TOP_WINDOW_KM;
     if (!last || !(String(last.category) in CAT_RANK) || CAT_RANK[String(last.category)] > CAT_RANK["3"]) {
       violations.push(`nedkørsel kræver at sidste top er kat. 3 eller hårdere (er ${last ? `kat. ${last.category}` : "ingen stigning"})`);
     } else if (!Number.isFinite(toGo) || toGo < lo - GEOMETRY_EPS || toGo > hi + GEOMETRY_EPS) {
@@ -352,9 +353,9 @@ const TERRAIN_RANK = Object.freeze({ flat: 0, rolling: 1, hilly: 2, medium_mount
  *   tredjedel) og en sent (sidste tredjedel), kun naar kvoten har 2+ tidskoersler (junior-mini-GT'en
  *   har een, paa sidste etape, #8830) · sidste dag flad eller tidskoersel.
  * @param {{name?: string, race_class?: string, squad?: string|null, stages: object[]}} race
- * @param {{ s6?: boolean }} [opts]  mini-GT-tredjedele og S6-etapetjek, kun fra S6 (8830)
+ * @param {{ s6?: boolean, s7?: boolean }} [opts]  mini-GT-tredjedele og S6-etapetjek, kun fra S6 (8830); s7 som i checkStage
  */
-export function checkGrandTour(race, { s6 = false } = {}) {
+export function checkGrandTour(race, { s6 = false, s7 = false } = {}) {
   const stages = Array.isArray(race?.stages) ? race.stages : [];
   const n = stages.length;
   const gtType = grandTourTypeOf({ ...race, stages: n });
@@ -371,7 +372,7 @@ export function checkGrandTour(race, { s6 = false } = {}) {
   const tol = S5_GT_QUOTA_TOLERANCE;
   const violations = [];
 
-  const checked = stages.map((s) => checkStage(s, { s6 }));
+  const checked = stages.map((s) => checkStage(s, { s6, s7 }));
   const terrains = Object.fromEntries(S5_GT_ROAD_TERRAINS.map((t) => [t, 0]));
   let summits = 0;
   let timeTrials = 0;
@@ -658,6 +659,7 @@ function raceKey(r, i) {
  */
 export function evaluateS5BenchmarkGate({ races = [], benchmark, motor = null, seasonNumber = null }) {
   const s6 = s6RouteRulesApply(seasonNumber); // #8830: S6-parcoursreglerne kun fra S6
+  const s7 = s7CalendarRulesApply(seasonNumber); // #9431: nedkoerselsvinduet efter etapens type
   if (!Array.isArray(benchmark) || benchmark.length === 0) throw new Error("evaluateS5BenchmarkGate: benchmark mangler");
   const seen = new Set();
   const unique = [];
@@ -675,14 +677,14 @@ export function evaluateS5BenchmarkGate({ races = [], benchmark, motor = null, s
   for (const r of unique) {
     for (const s of r.stages ?? []) {
       stageCount += 1;
-      const c = checkStage(s, { s6 });
+      const c = checkStage(s, { s6, s7 });
       if (c.violations.some((v) => v.startsWith("type "))) mismatchedType += 1;
       for (const v of c.violations) stageViolations.push(`${r.name ?? raceKey(r, 0)} etape ${s.stage_number ?? "?"}: ${v}`);
     }
   }
 
   // (2) pr. GT
-  const gts = unique.filter(isGrandTourRace).map((r) => checkGrandTour(r, { s6 }));
+  const gts = unique.filter(isGrandTourRace).map((r) => checkGrandTour(r, { s6, s7 }));
   const gtViolations = gts.flatMap((g) => g.violations.map((v) => `${g.name ?? "GT"} (${g.gtType}-typen, ${g.stageCount} etaper): ${v}`));
 
   // (3) saeson

@@ -41,7 +41,7 @@ import {
   compositionCategory, toleranceFor,
 } from "./calendarCompositionTargets.js";
 import { TERRAIN_FAMILY_BY_PROFILE_TYPE, TIER_TERRAIN_FAMILY_MIN, TIER_TERRAIN_FAMILY_MAX } from "./tierCalendarGuarantees.js";
-import { isS6Race } from "./calendarTierCaps.js";
+import { isS6Race, isS7Race } from "./calendarTierCaps.js";
 
 // K-B-kategorierne generatoren kan flytte (TTT genereres ikke, #2411).
 const KB_CATEGORIES = Object.freeze(["flat", "hilly", "mountain", "itt", "cobbles"]);
@@ -64,11 +64,17 @@ export const S5_QUOTA_CHANGE_COST = 0.01;
 export const S5_QUOTA_FAMILY_PENALTY = 4;
 // Gated bånd går forud for de bløde mål: straf pr. pp en andel ligger uden for en GATES
 // tolerance (minus margin). Rækkefølgen følger gatesne: §6b (±2 pp, gated i alle
-// divisioner) og §6's pr.-division-tolerance stopper --apply; §6's strenge ±2 pp pr.
-// division er rapport (CALENDAR_RULES §6, §10 modsigelse 2) og er derfor kun det bløde mål.
+// divisioner) og §6's pr.-division-tolerance stopper --apply. Til og med S6 er §6's strenge
+// ±2 pp pr. division kun rapport og derfor det bløde mål; fra S7 se S7_QUOTA_STRICT_MARGIN_STAGES.
 export const S5_QUOTA_GATE_PENALTY_PER_PP = 10;
 export const S5_QUOTA_UNIFORM_MARGIN_PP = 0.5;
 export const S5_QUOTA_TIER_KB_MARGIN_PP = 1;
+// #9431 (ejer 24/8, CALENDAR_RULES §6): fra S7 er §6's strenge mål pr. division en port.
+// Kvoten sigter siden #8259 efter 22 % flad og 35 % kuperet, altså præcis på KANTEN af det strenge
+// bånd om 24 og 33, og kendte kun den løse tolerance. Den stoppede derfor, når sigtet var ramt,
+// også når porten lå én etape væk. Fra S7 koster det at ligge uden for det strenge bånd; sigtet
+// inden for båndet er uændret. Marginen er i etaper, så den betyder det samme i alle divisioner.
+export const S7_QUOTA_STRICT_MARGIN_STAGES = 1;
 
 /** @param {Record<string, number>} counts @param {string[]} types */
 const sumOf = (counts, types) => types.reduce((s, t) => s + (counts[t] ?? 0), 0);
@@ -77,8 +83,9 @@ const sumOf = (counts, types) => types.reduce((s, t) => s + (counts[t] ?? 0), 0)
  * Tabet for én divisions type-tal. Lavere er bedre; 0 = alle mål ramt præcist.
  * @param {Record<string, number>} counts  profile_type → antal etaper i divisionen
  * @param {number} tier
+ * @param {{ s6?: boolean, s7?: boolean }} [rules]  s7 = §6's strenge bånd pr. division koster (#9431)
  */
-export function tierTerrainLoss(counts, tier, { s6 = false } = {}) {
+export function tierTerrainLoss(counts, tier, { s6 = false, s7 = false } = {}) {
   const n = Object.values(counts).reduce((s, c) => s + c, 0);
   if (!n) return 0;
   /** @type {Record<string, number>} */
@@ -94,6 +101,10 @@ export function tierTerrainLoss(counts, tier, { s6 = false } = {}) {
     // #8830: S6-maalet (faerre flade, flere kuperede) kun fra S6; S5 bruger K-B-maalet uaendret.
     const dev = (100 * (kb[cat] ?? 0)) / n - /** @type {any} */ (s6 ? S5_QUOTA_KB_TARGET : ACTIVE_TARGET)[cat];
     loss += (dev / COMPOSITION_TOLERANCE_PP) ** 2 + hinge(dev, tierTol - S5_QUOTA_TIER_KB_MARGIN_PP);
+    if (s7) {
+      const strictDev = (100 * (kb[cat] ?? 0)) / n - /** @type {any} */ (ACTIVE_TARGET)[cat];
+      loss += hinge(strictDev, toleranceFor(n) - (100 * S7_QUOTA_STRICT_MARGIN_STAGES) / n);
+    }
   }
   for (const [axis, types] of Object.entries(UNIFORM_AXIS_TYPES)) {
     const dev = (100 * sumOf(counts, types)) / n - 100 * /** @type {any} */ (TIER_UNIFORM_TARGET_FRACTIONS)[axis];
@@ -119,12 +130,12 @@ const S6_NO_EXTRA_ITT_TYPES = Object.freeze(new Set(["gravel", "cobbles_benelux"
  * Fordel én divisions filler-pladser efter kvote.
  *
  * @param {{ tier: number, counts: Record<string, number>,
- *   slots: Array<{ id: string, guaranteed: string[], natural: string[], options: string[], ttCap: number, orderArchetype?: string }>, s6?: boolean }} args
+ *   slots: Array<{ id: string, guaranteed: string[], natural: string[], options: string[], ttCap: number, orderArchetype?: string }>, s6?: boolean, s7?: boolean }} args
  *   counts  divisionens type-tal med det NATURLIGE træk (alle løb, alle etaper)
  *   slots   arketype-etapeløbenes filler-pladser (s5StageRaceFillerSlots), i løbssættets rækkefølge
  * @returns {{ fillerById: Map<string, string[]>, changes: number, lossBefore: number, lossAfter: number }}
  */
-export function allocateS5TierFillers({ tier, counts, slots: inputSlots, s6 = false }) {
+export function allocateS5TierFillers({ tier, counts, slots: inputSlots, s6 = false, s7 = false }) {
   const cur = { ...counts };
   // #8830 (ejer 27/11: "flere enkeltstarter nu" i D3): fra S6 maa en filler-plads ogsaa blive
   // enkeltstart. TT-loftet og ordnings-arketypen holdes; tabet afgoer om det sker.
@@ -143,7 +154,7 @@ export function allocateS5TierFillers({ tier, counts, slots: inputSlots, s6 = fa
   const mountainFree = slots.map((s) => !s.identityType && ![...s.guaranteed, ...s.natural].some((t) => MOUNTAIN_FAMILY_TYPES.has(t)));
   // Ordnings-arketypen må ikke blive umulig hvis det naturlige træk kunne bære den.
   const keepFeasible = slots.map((s) => Boolean(s.orderArchetype) && isOrderArchetypeFeasible(/** @type {string} */ (s.orderArchetype), [...s.guaranteed, ...s.natural]));
-  const lossBefore = tierTerrainLoss(cur, tier, { s6 });
+  const lossBefore = tierTerrainLoss(cur, tier, { s6, s7 });
   let loss = lossBefore;
   let changes = 0;
   const changedFrom = (/** @type {number} */ i, /** @type {number} */ j) => fillers[i][j] !== slots[i].natural[j];
@@ -166,7 +177,7 @@ export function allocateS5TierFillers({ tier, counts, slots: inputSlots, s6 = fa
           cur[from] -= 1; cur[to] = (cur[to] ?? 0) + 1;
           const wasChanged = changedFrom(i, j);
           const willChange = to !== s.natural[j];
-          const delta = tierTerrainLoss(cur, tier, { s6 }) - loss + S5_QUOTA_CHANGE_COST * ((willChange ? 1 : 0) - (wasChanged ? 1 : 0));
+          const delta = tierTerrainLoss(cur, tier, { s6, s7 }) - loss + S5_QUOTA_CHANGE_COST * ((willChange ? 1 : 0) - (wasChanged ? 1 : 0));
           cur[to] -= 1; cur[from] += 1;
           if (delta < -1e-9 && (best == null || delta < best.delta - 1e-12)) best = { i, j, to, delta };
         }
@@ -178,7 +189,7 @@ export function allocateS5TierFillers({ tier, counts, slots: inputSlots, s6 = fa
     cur[from] -= 1; cur[best.to] = (cur[best.to] ?? 0) + 1;
     fillers[best.i][best.j] = best.to;
     changes += (best.to !== slots[best.i].natural[best.j] ? 1 : 0) - (wasChanged ? 1 : 0);
-    loss = tierTerrainLoss(cur, tier, { s6 });
+    loss = tierTerrainLoss(cur, tier, { s6, s7 });
   }
   return { fillerById: new Map(slots.map((s, i) => [s.id, fillers[i]])), changes, lossBefore, lossAfter: loss };
 }
@@ -213,7 +224,7 @@ export function makeS5TierProfileGenerator({ tier, seedRaces, archetypeProfiles 
       const s = s5StageRaceFillerSlots(race, opts);
       if (s && s.natural.length) slots.push({ id: race.id, ...s });
     }
-    const result = allocateS5TierFillers({ tier, counts, slots, s6: seedRaces.some(isS6Race) });
+    const result = allocateS5TierFillers({ tier, counts, slots, s6: seedRaces.some(isS6Race), s7: seedRaces.some(isS7Race) });
     onAllocate({ tier, variant, changes: result.changes, lossBefore: result.lossBefore, lossAfter: result.lossAfter });
     byVariant.set(variant, result.fillerById);
     return result.fillerById;

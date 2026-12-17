@@ -67,7 +67,7 @@ export function raceStageDates(scheduleRows) {
 
 // Lock rows on the given dates, optionally only for some riders. Rider-scoped, not
 // team-scoped: a rider who trained today cannot race today, whichever team pressed.
-async function loadLockRows({ supabase, dates, riderIds = null }) {
+async function loadLockRows({ supabase, dates, riderIds = null, withSnapshot = false }) {
   const uniqueDates = [...new Set((dates ?? []).filter(Boolean))];
   const uniqueRiders = riderIds ? [...new Set(riderIds.filter(Boolean))] : null;
   if (!uniqueDates.length || (uniqueRiders && !uniqueRiders.length)) return [];
@@ -75,7 +75,8 @@ async function loadLockRows({ supabase, dates, riderIds = null }) {
     // One row per rider + date: several pressing teams can exceed the 1000-row cap.
     return await fetchAllRows(() => {
       let query = supabase.from(TRAIN_NOW_LOCK_TABLE)
-        .select("rider_id, tick_date, team_id, pressed_at").in("tick_date", uniqueDates);
+        .select(withSnapshot ? "rider_id, tick_date, team_id, pressed_at, instant_entry_snapshot" : "rider_id, tick_date, team_id, pressed_at")
+        .in("tick_date", uniqueDates);
       if (uniqueRiders) query = query.in("rider_id", uniqueRiders);
       return query.order("tick_date").order("rider_id");
     });
@@ -112,11 +113,15 @@ export function lockedRidersOnDates(lockedRidersByDate, dates) {
  * `riderIds` narrows the read (a team's roster); without it every locked rider on the
  * races' dates is returned (race-start autofill). `pressedAt` is the team's own first
  * press on those dates, for the "locked since" line in the UI (null without `teamId`).
- * @param {{ supabase: any, raceIds: string[], riderIds?: string[] | null, teamId?: string | null }} args
+ * #9499: `withRejoin` also returns `rejoinableRiderIds`: locked riders who stood in the race at
+ * the press. A caller may let such a rider take back a lost place (same rule as the database
+ * guard race_entries_train_now_instant_guard: every press on the race's dates must know the race),
+ * and only for the team that pressed, so `withRejoin` needs `teamId`.
+ * @param {{ supabase: any, raceIds: string[], riderIds?: string[] | null, teamId?: string | null, withRejoin?: boolean }} args
  */
-export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = null, teamId = null }) {
+export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = null, teamId = null, withRejoin = false }) {
   const ids = [...new Set((raceIds ?? []).filter(Boolean))];
-  const out = new Map(ids.map((id) => [id, { riderIds: new Set(), pressedAt: null }]));
+  const out = new Map(ids.map((id) => [id, { riderIds: new Set(), pressedAt: null, ...(withRejoin ? { rejoinableRiderIds: new Set() } : {}) }]));
   if (!ids.length || (riderIds && !riderIds.length)) return out;
   const schedule = [];
   // pagination-safe: chunks of 40 races; a grand tour is ~21 stages, so a chunk stays
@@ -128,23 +133,41 @@ export async function loadTrainNowLocksForRaces({ supabase, raceIds, riderIds = 
     schedule.push(...(data ?? []));
   }
   const datesByRace = new Map(ids.map((id) => [id, raceStageDates(schedule.filter((row) => row.race_id === id))]));
-  const rows = await loadLockRows({ supabase, dates: [...datesByRace.values()].flat(), riderIds });
+  const rows = await loadLockRows({ supabase, dates: [...datesByRace.values()].flat(), riderIds, withSnapshot: withRejoin });
   for (const [raceId, dates] of datesByRace) {
     const entry = out.get(raceId);
+    const pressedWithoutRace = new Set();
     for (const row of rows) {
       if (!dates.includes(row.tick_date)) continue;
       entry.riderIds.add(row.rider_id);
+      if (withRejoin) {
+        const known = row.instant_entry_snapshot?.raceIds;
+        // Et andet holds tryk (solgt rytter) giver ikke køberen ret til pladsen (#9500).
+        if (row.team_id === teamId && Array.isArray(known) && known.includes(raceId)) entry.rejoinableRiderIds.add(row.rider_id);
+        else pressedWithoutRace.add(row.rider_id);
+      }
       if (teamId && row.team_id === teamId && row.pressed_at
         && (!entry.pressedAt || row.pressed_at < entry.pressedAt)) entry.pressedAt = row.pressed_at;
     }
+    if (withRejoin) for (const id of pressedWithoutRace) entry.rejoinableRiderIds.delete(id);
   }
   return out;
 }
 
 /** #6139: the lock for one race (see loadTrainNowLocksForRaces). */
-export async function loadRaceTrainNowLock({ supabase, raceId, riderIds = null, teamId = null }) {
-  const byRace = await loadTrainNowLocksForRaces({ supabase, raceIds: [raceId], riderIds, teamId });
-  return byRace.get(raceId) ?? { riderIds: new Set(), pressedAt: null };
+export async function loadRaceTrainNowLock({ supabase, raceId, riderIds = null, teamId = null, withRejoin = false }) {
+  const byRace = await loadTrainNowLocksForRaces({ supabase, raceIds: [raceId], riderIds, teamId, withRejoin });
+  return byRace.get(raceId) ?? { riderIds: new Set(), pressedAt: null, ...(withRejoin ? { rejoinableRiderIds: new Set() } : {}) };
+}
+
+/**
+ * PURE (#9499, owner 17/12): the locked riders a manager cannot move in this race. A rider who
+ * stood in the race at the press but has lost the place is free to be picked again; once he is
+ * back in the race he is locked like everyone else.
+ */
+export function lockedRidersForSelection({ lock, enteredRiderIds = [] }) {
+  const entered = new Set(enteredRiderIds);
+  return [...(lock?.riderIds ?? [])].filter((id) => entered.has(id) || !lock?.rejoinableRiderIds?.has(id)).sort();
 }
 
 /**

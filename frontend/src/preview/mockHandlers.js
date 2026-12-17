@@ -984,6 +984,8 @@ const SEASON_MATRIX_SEED = {
 // filtrerer server-side (feedback-indbakken) læser den.
 export function apiResponse(pathname, search = "") {
   const rankingQuery = new URLSearchParams(search);
+  // #9499: flyt-dialogen spærrer, hvis løbene ikke kan hentes; standard er ingen løb at miste.
+  if (pathname.endsWith("/move-race-impact")) return { locked: null, minRiders: 6, races: [] };
   if (pathname.endsWith("/api/rankings/honours")) return { data: SEED_SEASON_HONOURS };
   if (pathname.endsWith("/api/rankings/global")) {
     const teamId = rankingQuery.get("team_id");

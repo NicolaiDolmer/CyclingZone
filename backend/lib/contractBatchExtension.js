@@ -33,6 +33,7 @@ import {
   contractExtensionCapInfo,
   resolveContractSeasonNumber,
 } from "./contractSeed.js";
+import { getPendingReleaseForRider, pendingReleaseTradeIssue } from "./riderReleaseDefer8153.js";
 import {
   assertSalaryIncreaseAllowed as defaultAssertSalaryIncreaseAllowed,
   getActiveConsequencesForTeam as defaultGetActiveConsequences,
@@ -208,7 +209,14 @@ async function prepareBatch({ supabase, teamId, body, deps }) {
     loadActiveSeasonNumber(supabase),
     loadTeamSalaryTotal(supabase, teamId),
   ]);
-  const plan = planBatchExtension({ riders, items, teamId, currentSeason });
+  // #9258/#8153: hans frigivelse er endelig, så en forlængelse ville gå tabt, når løbet er slut.
+  const leaving = new Map();
+  for (const rider of riders.filter((r) => r.team_id === teamId)) {
+    const pending = await getPendingReleaseForRider(supabase, rider.id);
+    if (pending) leaving.set(rider.id, pendingReleaseTradeIssue(pending.raceName).body);
+  }
+  const plan = planBatchExtension({ riders, items: items.filter((i) => !leaving.has(i.riderId)), teamId, currentSeason });
+  for (const [riderId, { errorCode, errorParams }] of leaving) plan.errors.push({ riderId, errorCode, errorParams });
   const teamSalaryAfter = teamSalaryBefore - plan.oldSalarySum + plan.newSalarySum;
 
   const assertCap = deps?.assertSalaryIncreaseAllowed ?? defaultAssertSalaryIncreaseAllowed;
