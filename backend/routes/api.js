@@ -6315,10 +6315,10 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
     const saveStartedAt = new Date();
     await saveWithClearMarks({
       supabase, teamId: req.team.id, raceIds: isConfirmedClear(req.body, riderIds) ? [race.id] : [], onError: captureException,
-      save: () => saveSelection({
+      save: async () => { await saveSelection({
         supabase, race, teamId: req.team.id, riderIds, captainId, sprintCaptainId, hunterId, freeRoleIds, coCaptainId, luxuryHelperId,
         managerSave: true, autoReleases: releasable.map((r) => ({ race_id: r.race_id, rider_id: r.rider_id })), now: new Date(),
-      }),
+      }); },
     });
     // #2599: en manuel udtagelse med ≥1 rytter er en aktiv genindtræden — en evt. tidligere
     // "Ryd dag/alt"-markering for netop dette (race,team)-par er nu forældet. Best-effort:
