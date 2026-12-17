@@ -8,6 +8,7 @@ import TeamCell from "../../src/components/rider/TeamCell";
 import AbilityValue from "../../src/components/ui/AbilityValue";
 import SortableTh from "../../src/components/ui/SortableTh";
 import { CategoryTag, Checkbox, DataTable, FilterBar, JerseyDot, Segmented, Table, Td, Th, Tr, ZonePill } from "../../src/components/ui";
+import { TanstackDataTable } from "../../src/components/ui/dataTable/TanstackDataTable";
 
 const meta = { title: "TASTE/Table", excludeStories: ["RiderTable"] } satisfies Meta;
 export default meta;
@@ -74,6 +75,46 @@ export function RiderTable({ empty = false, dense = false }) {
 export const Riders: Story = { render: () => <RiderTable /> };
 export const Dense: Story = { render: () => <RiderTable dense /> };
 export const Empty: Story = { render: () => <RiderTable empty /> };
+
+// #9447: sumlinjen er en valgfri del af tabellen (summaryLabel + kolonnens summary).
+const squad = Array.from({ length: 24 }, (_, i) => ({
+  ...roster[i % roster.length],
+  id: `catalog-squad-${i}`,
+  age: 19 + (i % 12),
+  value: 120_000 + i * 18_250,
+  salary: 4_000 + i * 310,
+}));
+type SquadRow = typeof squad[number];
+const amount = (value: number) => `${value.toLocaleString("en-GB")} CZ$`;
+const sum = (rows: SquadRow[], key: "value" | "salary") => amount(rows.reduce((total, r) => total + r[key], 0));
+
+function SummaryTable({ engine: Engine }: { engine: typeof TanstackDataTable }) {
+  const [onlyListed, setOnlyListed] = useState(false);
+  const rows = onlyListed ? squad.filter((r) => r.status === "Listed") : squad;
+  return (
+    <Engine
+      label="Squad"
+      dense
+      rows={rows}
+      rowKey={(r) => r.id}
+      summaryLabel={`Total · ${rows.length} riders`}
+      mobileDefaults={["rating", "value", "status"]}
+      toolbar={<Checkbox id="summary-listed" label="Listed only" checked={onlyListed} onChange={(event) => setOnlyListed(event.target.checked)} />}
+      columns={[
+        { key: "nation", header: "Nation", fold: true, foldValue: (r) => r.nation, render: (r) => <NationCell code={r.nation} /> },
+        { key: "name", header: "Rider", sticky: true, render: (r) => <RiderNameCell {...r} /> },
+        { key: "rating", header: "Rating", numeric: true, compact: true, render: (r) => <AbilityValue value={r.rating} /> },
+        { key: "age", header: "Age", numeric: true, compact: true, fold: true, summary: (shown) => <span className="font-normal text-cz-2">{`${(shown.reduce((total, r) => total + r.age, 0) / shown.length).toFixed(1)} years`}</span> },
+        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => amount(r.value), summary: (shown) => sum(shown, "value") },
+        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => amount(r.salary), summary: (shown) => sum(shown, "salary") },
+        { key: "status", header: "Status", compact: true, render: (r) => <ZonePill>{r.status}</ZonePill> },
+      ]}
+    />
+  );
+}
+
+export const Summary: Story = { render: () => <SummaryTable engine={TanstackDataTable} /> };
+export const SummaryClassic: Story = { render: () => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} /> };
 
 export const Cells: Story = {
   render: () => (

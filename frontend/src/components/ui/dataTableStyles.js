@@ -197,6 +197,34 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
     .join(" ");
 }
 
+// #9447: sumlinjens celle (dataTable/SummaryRow.tsx). Flade og topkant tegnes af
+// ::before, fordi en celles egne kanter og runde hjørner ikke følger med en sticky
+// celle i en tabel med `border-collapse`. Topkanten er en hairline, ingen skygge.
+// Telefonen: 40 px høj, runde hjørner kun øverst, hairline hele vejen rundt.
+/** @param {{ label?: boolean, numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix", placement?: "page" | "box" | "static", mobile?: boolean, first?: boolean, last?: boolean }} [opts] */
+export function summaryCellClass({ label = false, numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, placement = "static", mobile = false, first = false, last = false } = {}) {
+  const fixed = placement !== "static";
+  const floating = mobile && fixed;
+  return [
+    label ? `text-left text-xs font-semibold leading-5 text-cz-2 font-data ${mobile ? "max-w-0 px-2" : "px-4"} ${sticky ? "whitespace-nowrap" : ""}` : `text-sm font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
+    "py-2.5",
+    numeric ? "whitespace-nowrap font-data tabular-nums" : "",
+    fixed ? "sticky" : "relative",
+    sticky || stickyEnd ? "z-table-corner" : "z-table-head",
+    stickyEnd ? "right-0" : "",
+    "before:absolute before:inset-0 before:-z-10 before:border-t before:border-cz-table-sum-rule before:bg-cz-table-sum before:content-['']",
+    floating && first ? "before:rounded-tl-cz before:border-l" : "",
+    floating && last ? "before:rounded-tr-cz before:border-r" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// #9447: links og knapper i rækkerne må ikke ende bag den faste sumlinje, når de får
+// fokus (Tab eller piletaster). 60 px = linjen (40 px) og luft til skinnen.
+export const SUMMARY_FOCUS_ROOM =
+  "[&_:is(a,button)]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_60px)]";
+
 // Zone-tintede rækker har ingen hover-highlight (spec: no hover on tinted rows).
 export function trClass(zone = null) {
   return zone ? "" : "group transition-colors duration-150 hover:bg-cz-subtle";

@@ -51,6 +51,8 @@ async function compareScreenshot(page: Page, testInfo: TestInfo, name: string) {
 test("indexes the catalog and both wireframes", () => {
   expect(stories.map(({ id }) => id)).toEqual(expect.arrayContaining([
     "taste-table--riders",
+    "taste-table--summary",
+    "taste-table--summary-classic",
     "taste-controls--form-fields",
     "taste-controls--navigation",
     "taste-controls--rider-hover-card",
@@ -184,4 +186,72 @@ for (const { id } of stories) {
       expect(findings).toEqual(existing);
     });
   }
+}
+
+// #9447 · Sumlinjen (docs/design/TABLE_STANDARD.md §6): målt i browseren, i begge tabeller.
+for (const id of ["taste-table--summary", "taste-table--summary-classic"]) {
+  test(`${id} / sumlinjen står fast, følger filteret og flugter med kolonnerne`, async ({ page }, testInfo) => {
+    const phone = testInfo.project.name.startsWith("mobile-");
+    const navOffset = phone ? 56 : 0;
+    await page.goto(`/iframe.html?id=${id}&viewMode=story&globals=theme:light;locale:en`);
+    await page.evaluate((px) => document.documentElement.style.setProperty("--cz-mobile-nav-offset", `${px}px`), navOffset);
+    const label = page.getByRole("rowheader", { name: "Total · 24 riders" });
+    await expect(label).toBeVisible();
+    const foot = page.locator("tfoot[data-table-summary]");
+    await expect(foot).toContainText("7,917,000 CZ$");
+    await page.evaluate(() => document.fonts.ready);
+
+    // Tallet står i sin egen kolonne: samme højre kant som kolonnens celler.
+    const rightEdges = await page.evaluate(() => {
+      const right = (cell: Element | undefined) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell!);
+        return Math.round(range.getBoundingClientRect().right);
+      };
+      const inColumn = (row: Element) => [...row.children].find((cell) => /CZ\$/.test(cell.textContent ?? ""));
+      return [right(inColumn(document.querySelector("#storybook-root tbody tr")!)), right(inColumn(document.querySelector("#storybook-root tfoot tr")!))];
+    });
+    expect(Math.abs(rightEdges[0] - rightEdges[1])).toBeLessThanOrEqual(1);
+
+    // Fast nederst (over bundmenuen på telefon), før og efter der er rullet.
+    const bottomGap = () => label.evaluate((cell, offset) => {
+      const scroller = cell.closest("table")!.parentElement!;
+      const boxed = getComputedStyle(scroller).overflowY === "auto" && scroller.scrollHeight > scroller.clientHeight;
+      const floor = boxed ? scroller.getBoundingClientRect().bottom : window.innerHeight - offset;
+      const rail = scroller.parentElement?.querySelector<HTMLElement>("[data-table-rail]")?.offsetHeight ?? 0;
+      return Math.abs(floor - rail - cell.getBoundingClientRect().bottom);
+    }, navOffset);
+    expect(await bottomGap()).toBeLessThanOrEqual(1);
+    await page.locator("#storybook-root tbody tr").nth(6).hover();
+    await page.evaluate(() => {
+      const scroller = document.querySelector("tfoot")!.closest("table")!.parentElement!;
+      if (scroller.scrollHeight > scroller.clientHeight) scroller.scrollTop += 120;
+      window.scrollBy(0, 120);
+    });
+    expect(await bottomGap()).toBeLessThanOrEqual(1);
+
+    if (phone) {
+      // Telefonen viser kun tal for de valgte kolonner. Løn er ikke valgt fra start.
+      await expect(foot).not.toContainText("181,560 CZ$");
+      const bar = await label.boundingBox();
+      expect(Math.round(bar!.height)).toBe(40);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole("button", { name: "Salary" }).click();
+      await expect(foot).toContainText("181,560 CZ$");
+      await page.getByRole("button", { name: /full table/i }).click();
+      await expect(page.locator("tfoot[data-table-summary=static]")).toHaveCount(2);
+      const heights = await page.locator("tfoot tr").evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().top)));
+      expect(heights[0]).toBe(heights[1]);
+      await page.getByRole("button", { name: /full table/i }).click();
+    } else {
+      await expect(foot).toContainText("181,560 CZ$");
+      await expect(foot).toContainText("years");
+    }
+
+    // Tallene regnes på de viste rækker.
+    await page.getByLabel("Listed only").check();
+    await expect(page.getByRole("rowheader", { name: "Total · 8 riders" })).toBeVisible();
+    await expect(foot).not.toContainText("7,917,000 CZ$");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
+  });
 }

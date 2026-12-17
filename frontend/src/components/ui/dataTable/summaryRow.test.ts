@@ -1,0 +1,104 @@
+// #9447 · Sumlinjen (TABLE_STANDARD §6): slukket som standard, tal under egen kolonne,
+// fast nederst. Selve fastlåsningen måles i browseren: tests/storybook/catalog.spec.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { RAIL_HEIGHT_VAR, summaryBottomCss, summaryCells, summaryShown } from "./summaryRowModel.ts";
+import { ariaRowCount } from "./tanstackTableModel.ts";
+import { summaryCellClass } from "../dataTableStyles.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (file: string) => readFileSync(join(here, file), "utf8");
+const tanstack = read("TanstackDataTable.tsx");
+const classic = read("../DataTable.jsx");
+const row = read("SummaryRow.tsx");
+const frame = read("TableFrame.tsx");
+
+const sum = () => 1;
+const COLS = [
+  { key: "nation" },
+  { key: "name", sticky: true },
+  { key: "rating" },
+  { key: "age", summary: sum },
+  { key: "value", summary: sum },
+  { key: "status" },
+];
+
+test("slukket som standard: uden etiket eller uden rækker er der ingen sumlinje", () => {
+  for (const label of [null, undefined, false, ""]) assert.equal(summaryShown(label, 25), false);
+  assert.equal(summaryShown("I alt · 0 ryttere", 0), false);
+  assert.equal(summaryShown("I alt · 25 ryttere", 25), true);
+  assert.match(tanstack, /summaryLabel = null,/);
+  assert.match(classic, /summaryLabel = \/\*\* @type \{any\} \*\/ \(null\),/);
+});
+
+test("ingen anden side end Mit hold tænder sumlinjen uden at det ses her", () => {
+  // Nye sider føjes til listen i samme PR som ejerens ja til dem (#9447: «Gælder Mit hold først»).
+  assert.doesNotMatch(read("../../../pages/RidersPage.jsx"), /summaryLabel/);
+});
+
+test("etiketten står over kolonnerne til og med navnet; resten får én celle pr. kolonne", () => {
+  const { labelSpan, leadCount, pinned, cells } = summaryCells(COLS);
+  assert.equal(labelSpan, 2);
+  assert.equal(leadCount, 1);
+  assert.equal(pinned, true);
+  assert.deepEqual(cells.map((c) => c.key), ["rating", "age", "value", "status"]);
+});
+
+test("telefonen: etiketten breder sig over tomme kolonner, men aldrig over et tal", () => {
+  const phone = [{ key: "name", sticky: true }, { key: "rating" }, { key: "value", summary: sum }, { key: "status" }];
+  const spread = summaryCells(phone, { spanEmpty: true });
+  assert.equal(spread.labelSpan, 2);
+  assert.deepEqual(spread.cells.map((c) => c.key), ["value", "status"]);
+  const valueFirst = summaryCells([phone[0], phone[2], phone[1]], { spanEmpty: true });
+  assert.equal(valueFirst.labelSpan, 1);
+  const nothing = summaryCells([phone[0], phone[1], phone[3]], { spanEmpty: true });
+  assert.equal(nothing.labelSpan, 3);
+  assert.deepEqual(nothing.cells, []);
+});
+
+test("uden navnekolonne står etiketten over den første kolonne; «Fuld tabel»s datablok har ingen etiket", () => {
+  const plain = summaryCells([{ key: "a" }, { key: "b", summary: sum }]);
+  assert.deepEqual([plain.labelSpan, plain.pinned], [1, false]);
+  const data = summaryCells(COLS.slice(2), { labelled: false });
+  assert.equal(data.labelSpan, 0);
+  assert.equal(data.cells.length, 4);
+});
+
+test("pladsen: over bundmenuen og over skinnen, når siden ruller; i boksens bund ellers", () => {
+  assert.equal(summaryBottomCss("page"), `calc(var(--cz-mobile-nav-offset, 0px) + var(${RAIL_HEIGHT_VAR}, 0px))`);
+  assert.equal(summaryBottomCss("box"), "0px");
+  assert.match(frame, /setRailHeight\(rail && track \? track\.offsetHeight : 0\)/);
+  assert.match(frame, /\[RAIL_HEIGHT_VAR\]/);
+});
+
+test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på telefonens faste linje", () => {
+  const desktop = summaryCellClass({ numeric: true, compact: true, placement: "page", last: true });
+  assert.match(desktop, /\bsticky\b/);
+  assert.match(desktop, /text-right/);
+  assert.match(desktop, /tabular-nums/);
+  assert.match(desktop, /before:bg-cz-table-sum\b/);
+  assert.doesNotMatch(desktop, /shadow|rounded/);
+  const phone = summaryCellClass({ label: true, placement: "page", mobile: true, first: true });
+  assert.match(phone, /before:rounded-tl-cz/);
+  assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true, first: true }), /rounded|\bsticky\b/);
+});
+
+test("aria-rowcount tæller sumlinjen med", () => {
+  assert.equal(ariaRowCount(25, false), 26);
+  assert.equal(ariaRowCount(25, false, true), 27);
+});
+
+test("kontrakt: linjen er <tfoot>, kalder selv summary med de viste rækker, og står i begge tabeller", () => {
+  assert.match(row, /<tfoot data-table-summary=\{placement\}>/);
+  assert.match(row, /scope="row"/);
+  assert.match(row, /col\.summary \? col\.summary\(rows\) : null/);
+  assert.match(tanstack, /<SummaryRow\s+columns=\{visibleCols\}\s+rows=\{data\}/);
+  // Gammel tabel: computer, telefon og de to lag i «Fuld tabel».
+  assert.equal((classic.match(/<SummaryRow\b/g) ?? []).length, 4);
+  // Fokus må ikke lande bag den faste linje (WCAG 2.4.11).
+  assert.match(tanstack, /hasSummary \? SUMMARY_FOCUS_ROOM : ""/);
+  assert.equal((classic.match(/hasSummary \? SUMMARY_FOCUS_ROOM : undefined/g) ?? []).length, 2);
+});

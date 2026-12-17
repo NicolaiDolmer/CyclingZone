@@ -73,3 +73,25 @@
 7. `<Table>`-primitiven og de håndrullede tabeller (spiller-sider før admin).
 
 Tabeller med fast faglig rækkefølge beholder `data-sort-exempt`. Hver PR måler rækker over folden og scrollbarens position før og efter.
+
+## 6. Sumlinjen (ejer 17/12, #9447 valg 3: Forslag 1)
+
+En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter rækken med store tal over tabellen. **Slukket som standard; gælder Mit hold først.** En ny side får den først efter ejerens ja.
+
+```jsx
+<EngineDataTable summaryLabel={t("…", { count: rows.length })} columns={[
+  { key: "value", …, summary: (rows) => formatCz(sum(rows)) },
+]} />
+```
+
+| Regel | Computer | Telefon |
+|---|---|---|
+| Hvad | Etiketten står over kolonnerne til og med navnet, hvert tal under sin egen kolonne | Samme række; kun de kolonner, spilleren har valgt. Etiketten må brede sig over kolonner uden tal |
+| Hvilke rækker | Altid de viste. Tabellen kalder selv `summary(rows)`, så tallene følger filteret | Som computer |
+| Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), 40 px, runde hjørner kun øverst |
+| «Fuld tabel» | | Sidste række i begge lag, ikke fast (overskriften er heller ikke låst der) |
+| Ingen rækker | Ingen sumlinje | Ingen sumlinje |
+
+- **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder uden måling. Den virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
+- **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
+- **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.
