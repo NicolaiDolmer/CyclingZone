@@ -105,7 +105,8 @@
       "repayBtn": "Pagar",
       "repayingBtn": "...",
       "cancelRepayAria": "Cancelar",
-      "repayAmountLabel": "Importe a devolver (CZ$)"
+      "repayAmountLabel": "Importe a devolver (CZ$)",
+      "repayExceedsMax": "Es más de lo que puedes pagar ahora. Puedes pagar como máximo {value} CZ$."
     },
     "take": {
       "title": "Contratar un préstamo",
@@ -349,7 +350,8 @@
     "notCounted": "Los fichajes, los préstamos y los pagos únicos no están incluidos. Todo el flujo de dinero está en Historial.",
     "contractSalary": "Salarios por contrato de la plantilla actual en una temporada completa",
     "totalToDateSeason": "Total hasta hoy, temporada {number}",
-    "totalSeason": "Total, temporada {number}"
+    "totalSeason": "Total, temporada {number}",
+    "forecastError": "No pude cargar la previsión."
   },
   "amountUnknown": "Importe desconocido"
 }

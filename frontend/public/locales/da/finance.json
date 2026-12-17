@@ -105,7 +105,8 @@
       "repayBtn": "Betal",
       "repayingBtn": "...",
       "cancelRepayAria": "Annullér",
-      "repayAmountLabel": "Beløb at afdrage (CZ$)"
+      "repayAmountLabel": "Beløb at afdrage (CZ$)",
+      "repayExceedsMax": "Det er mere, end du kan betale lige nu. Du kan højst betale {value} CZ$."
     },
     "take": {
       "title": "Optag lån",
@@ -349,7 +350,8 @@
     "notCounted": "Handler, lån og engangsbeløb er ikke med. Hele pengestrømmen står under Historik.",
     "contractSalary": "Den nuværende trups kontraktløn for en hel sæson",
     "totalToDateSeason": "I alt til i dag, sæson {number}",
-    "totalSeason": "I alt, sæson {number}"
+    "totalSeason": "I alt, sæson {number}",
+    "forecastError": "Jeg kunne ikke hente prognosen."
   },
   "amountUnknown": "Beløb ukendt"
 }

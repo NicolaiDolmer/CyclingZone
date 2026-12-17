@@ -406,6 +406,26 @@ export function thisSeasonLedger(
 ): Ledger | null {
   const s2 = seasonSwitch?.s2;
   if (!s2) return null;
+  // Kontrol af e4c14870: uden aktiv saeson (eller naar saesonopslaget fejler) regner
+  // serveren paa nul posteringer, saa alle tal bliver 0 og "Ingen loen bogfoert".
+  // Kendes saesonen ikke, er tallene ukendte: streger, ingen forklaring, ingen total.
+  const current = seasonSwitch?.season?.current_number;
+  if (!isNum(current)) {
+    const unknownLine = (id: LedgerLineId, label: string): LedgerLine => ({ id, label, amount: null, details: [] });
+    return {
+      seasonNumber: null,
+      lines: [
+        unknownLine("sponsor", "finance:ledger.sponsor.label"),
+        unknownLine("prize", "finance:ledger.prize.label"),
+        unknownLine("riderSalary", "finance:ledger.riderSalary"),
+        unknownLine("staffSalary", "finance:ledger.staffSalary"),
+      ],
+      total: null,
+      totalUnknown: true,
+      range: null,
+      tier: null,
+    };
+  }
   const sponsorStart = known(s2.sponsor_season_start);
   const inSeason = s2.sponsor_in_season_bonus === undefined ? 0 : known(s2.sponsor_in_season_bonus);
   const board = s2.sponsor_board_effect as { contractBase?: number; bonus?: number; pct?: number } | null | undefined;
@@ -472,8 +492,7 @@ export function thisSeasonLedger(
   // season-switch-preview: net_to_date); mangler det, staar linjen ikke.
   const totalField = isNum(s2.total_to_date) ? s2.total_to_date : s2.net_to_date;
   const total = isNum(totalField) ? (totalField as number) : null;
-  const current = seasonSwitch?.season?.current_number;
-  return { seasonNumber: isNum(current) ? current : null, lines, total, range: null, tier: null };
+  return { seasonNumber: current, lines, total, range: null, tier: null };
 }
 
 export interface Forecast {
@@ -485,6 +504,8 @@ export interface Forecast {
   prize_high?: number | null;
   projected_salary?: number | null;
   projected_staff_salary?: number | null;
+  /** Stab og faciliteter samlet (stabens loen plus facilitets-upkeep), som mains prognose viste. */
+  projected_staff_facilities?: number | null;
   projected_upkeep?: number | null;
   projected_facility_upkeep?: number | null;
   projected_academy_drift?: number | null;
@@ -604,7 +625,15 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
       amount: known(forecast.projected_salary),
       details: [{ key: "basis", label: "", note: { key: "dashboard:forecast.salaryDetail.seasonSwitch", params: { next: nextNumber ?? "" } } }],
     },
-    { id: "staffSalary", label: "finance:ledger.staffSalary", amount: known(forecast.projected_staff_salary), details: [] },
+    {
+      id: "staffSalary",
+      label: "finance:ledger.staffSalary",
+      amount: known(forecast.projected_staff_salary),
+      // Kontrol af e4c14870: mains prognose viste stab og faciliteter samlet; summen staar her.
+      details: isNum(forecast.projected_staff_facilities) && forecast.projected_staff_facilities !== 0
+        ? [{ key: "staffFacilities", label: "dashboard:forecast.row.staffFacilities", amount: forecast.projected_staff_facilities }]
+        : [],
+    },
   ];
   const upkeepInputs = forecast.inputs ?? null;
   const running = runningLine([

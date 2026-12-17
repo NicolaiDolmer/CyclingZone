@@ -105,7 +105,8 @@
       "repayBtn": "Pay",
       "repayingBtn": "...",
       "cancelRepayAria": "Cancel",
-      "repayAmountLabel": "Amount to repay (CZ$)"
+      "repayAmountLabel": "Amount to repay (CZ$)",
+      "repayExceedsMax": "That's more than you can pay right now. You can pay at most {value} CZ$."
     },
     "take": {
       "title": "Take out a loan",
@@ -349,7 +350,8 @@
     "notCounted": "Transfers, loans and one-off payments are not included. The full cash flow is under History.",
     "contractSalary": "Current squad's contract wages for a full season",
     "totalToDateSeason": "Total so far, season {number}",
-    "totalSeason": "Total, season {number}"
+    "totalSeason": "Total, season {number}",
+    "forecastError": "I couldn't load the forecast."
   },
   "amountUnknown": "Amount unknown"
 }

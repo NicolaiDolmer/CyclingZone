@@ -105,7 +105,8 @@
       "repayBtn": "Payer",
       "repayingBtn": "...",
       "cancelRepayAria": "Annuler",
-      "repayAmountLabel": "Montant à rembourser (CZ$)"
+      "repayAmountLabel": "Montant à rembourser (CZ$)",
+      "repayExceedsMax": "C'est plus que ce que tu peux payer maintenant. Tu peux payer au maximum {value} CZ$."
     },
     "take": {
       "title": "Souscrire un emprunt",
@@ -349,7 +350,8 @@
     "notCounted": "Les transferts, les emprunts et les paiements ponctuels ne sont pas inclus. Tout le flux d'argent est dans Historique.",
     "contractSalary": "Salaires sous contrat de l'effectif actuel pour une saison complète",
     "totalToDateSeason": "Total à ce jour, saison {number}",
-    "totalSeason": "Total, saison {number}"
+    "totalSeason": "Total, saison {number}",
+    "forecastError": "Je n'ai pas pu charger la prévision."
   },
   "amountUnknown": "Montant inconnu"
 }

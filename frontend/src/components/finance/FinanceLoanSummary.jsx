@@ -24,10 +24,16 @@ export function UnknownAmount({ className = "" }) {
   );
 }
 
-/** Aktive lån, eller null når lånedata ikke er hentet. */
+/**
+ * Aktive lån, eller null når de ikke kendes. Kontrol af e4c14870: serveren svarer
+ * med en tom liste, når selve låneopslaget fejler (gælden hentes for sig), så en tom
+ * liste med gæld over 0 er ukendt, ikke "ingen aktive lån".
+ */
 export function activeLoansOf(loanData) {
-  if (!loanData) return null;
-  return (loanData.loans || []).filter((l) => l.status === "active");
+  if (!loanData || !Array.isArray(loanData.loans)) return null;
+  const active = loanData.loans.filter((l) => l.status === "active");
+  if (active.length === 0 && isAmount(loanData.total_debt) && loanData.total_debt > 0) return null;
+  return active;
 }
 
 /** Gældskortets store tal. */
@@ -56,7 +62,15 @@ export function DebtAmount({ loanData }) {
 export default function FinanceLoanSummary({ loanData, accruedInterest = 0, maxLoan = /** @type {number | null} */ (null), onOpenTab }) {
   const { t } = useTranslation("finance");
   const activeLoans = activeLoansOf(loanData);
-  if (activeLoans == null) return null;
+  // Kontrol af e4c14870: kendes lånene ikke, siger kortet det (aldrig "Ingen lån"), og vejen til Lån står.
+  if (activeLoans == null) {
+    return (
+      <Card className="p-[14px] flex items-center justify-between gap-3" data-testid="finance-loan-summary">
+        <p className="min-w-0 break-words text-cz-2 text-sm">{t("debt.unavailable")}</p>
+        <Button variant="secondary" className="shrink-0" onClick={() => onOpenTab("loans")}>{t("loanSummary.see")}</Button>
+      </Card>
+    );
+  }
   const none = activeLoans.length === 0;
   const owedKnown = isAmount(loanData.total_debt);
   const owed = owedKnown ? formatNumber(loanData.total_debt) : null;

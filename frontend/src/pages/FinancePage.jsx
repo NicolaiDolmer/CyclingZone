@@ -34,6 +34,7 @@ import {
 } from "../components/ui";
 import FinanceLoanSummary, { DebtAmount, UnknownAmount, activeLoansOf, isAmount } from "../components/finance/FinanceLoanSummary.jsx"; // #9447
 import FinancePrizeTable from "../components/finance/FinancePrizeTable.tsx"; // #9447: flyttet til Historik
+import { loadLoanGate } from "../components/finance/loanGate.js"; // kontrol af e4c14870
 import {
   FinanceBalanceCard, FinanceLedgerCard, FinanceWarnings, HelpCircleIcon,
 } from "../components/finance/FinanceOverview.tsx"; // #9447: ejerens tegning okon2
@@ -168,7 +169,7 @@ export default function FinancePage() {
   const marketBalance = useMarketBalance(team?.balance ?? null);
   // #2305: sæson-scoped præmie-resumé, server-beregnet via finance-report.
   const [prizeSummary, setPrizeSummary] = useState(
-    /** @type {{ seasonId: string | null, seasonNumber: number | null, total: number | null, raceCount: number, allTimeTotal: number | null, rows: any[] }} */
+    /** @type {{ seasonId: string | null, seasonNumber: number | null, total: number | null, raceCount: number | null, allTimeTotal: number | null, rows: any[] }} */
     ({ seasonId: null, seasonNumber: null, total: 0, raceCount: 0, allTimeTotal: 0, rows: [] }),
   );
   const [forecast, setForecast] = useState(/** @type {any} */ (null));
@@ -187,6 +188,10 @@ export default function FinancePage() {
   const [dayTxs, setDayTxs] = useState({ rows: [], at: 0 });
   /** true = markedet er lukket (market_pause_level "all"); null = ukendt. */
   const [marketClosed, setMarketClosed] = useState(/** @type {boolean | null} */ (null));
+  // Kontrol af e4c14870: serverens lånespærre for nye hold, spejlet (loanGate.js).
+  const [loanGate, setLoanGate] = useState(/** @type {any} */ ({ status: "unknown" }));
+  // Kontrol af e4c14870: det nyeste prognoseopslag fejlede; det gamle svar vises ikke.
+  const [forecastError, setForecastError] = useState(false);
 
   // Onboarding v2 Slice 3 — tour-trin på /finance. #8069 T07: aktiveres fra
   // sidehovedets "Vis mig rundt" (første-besøgs-kortet over indholdet er væk, TASTE
@@ -240,8 +245,15 @@ export default function FinancePage() {
         { headers: { Authorization: `Bearer ${session.access_token}` } },
       );
       if (seq !== forecastSeq.current) return;
-      if (res.ok) {
-        setForecast(res.data);
+      // Kontrol af e4c14870: fejler det nyeste opslag, står det gamle svar ikke
+      // under den nye horisont; siden siger, at prognosen ikke kunne hentes.
+      setForecast(res.ok ? res.data : null);
+      setForecastError(!res.ok);
+    } catch (e) {
+      console.error("FinancePage forecast refetch failed", e);
+      if (seq === forecastSeq.current) {
+        setForecast(null);
+        setForecastError(true);
       }
     } finally {
       if (seq === forecastSeq.current) setForecastLoading(false);
@@ -321,14 +333,14 @@ export default function FinancePage() {
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (finally rydder loading)
     if (!user) { return; }
     const { data: teamData } = await supabase.from("teams")
-      .select("id, name, balance, division, transfer_frozen").eq("user_id", user.id).maybeSingle();
+      .select("id, name, balance, division, transfer_frozen, created_at").eq("user_id", user.id).maybeSingle();
     if (!teamData) { return; }
     setTeam(teamData);
 
     const { data: { session } } = await supabase.auth.getSession();
     const authHeaders = { Authorization: `Bearer ${session.access_token}` };
     forecastSeqAt = ++forecastSeq.current;
-    const [loanRes, forecastRes, seasonSwitchRes, seasonsRes, pauseRes] = await Promise.all([
+    const [loanRes, forecastRes, seasonSwitchRes, seasonsRes, pauseRes, gate] = await Promise.all([
       apiFetch(`${API}/api/finance/loans`, { headers: authHeaders }),
       apiFetch(`${API}/api/me/finance-forecast?seasonsAhead=${seasonsAheadRef.current}`, { headers: authHeaders }),
       // #4011: S2/S3-opgørelsen — kilde til forecast-kortets
@@ -342,7 +354,10 @@ export default function FinancePage() {
       // #9479 (kontrol 17/12): samme kilde som serverens assertMarketOpen. Er markedet
       // lukket, kan der ikke lånes, og "Max lån lige nu" står ikke.
       supabase.from("auction_timing_config").select("market_pause_level").eq("id", 1).maybeSingle(),
+      // Kontrol af e4c14870: serverens lånespærre for nye hold (alder eller løbsdage).
+      loadLoanGate(supabase, teamData.id, teamData.created_at),
     ]);
+    setLoanGate(gate);
     // Som serveren: ingen række = intet stop. Et fejlet opslag = ukendt, så tallet skjules.
     setMarketClosed(pauseRes.error ? null : (pauseRes.data?.market_pause_level || "none") === "all");
 
@@ -371,6 +386,7 @@ export default function FinancePage() {
     // Et nyere horisontskift under genindlæsningen vinder (kontrol af f28a0093).
     if (forecastSeqAt === forecastSeq.current) {
       setForecast(forecastRes.ok ? forecastRes.data : null);
+      setForecastError(!forecastRes.ok);
     }
     if (seasonSwitchRes.ok) {
       setSeasonSwitch(seasonSwitchRes.data);
@@ -460,16 +476,17 @@ export default function FinancePage() {
         return;
       }
       const report = reportRes.data;
-      const prizes = report.prizes || { season_total: 0, race_count: 0, all_time_total: 0, rows: [] };
+      // Kontrol af e4c14870: mangler præmieblokken, er tallene ukendte (streger), ikke 0.
+      const prizes = report.prizes || null;
       setPrizeSummary({
         seasonId: prizeSeason.id,
         seasonNumber: prizeSeason.number,
-        total: isAmount(prizes.season_total) ? prizes.season_total : null,
+        total: isAmount(prizes?.season_total) ? prizes.season_total : null,
         // Kontrol af f28a0093: løbene tælles af rækkerne (hvert løb én gang); serverens
         // race_count tæller også bonusposter uden løb.
-        raceCount: raceCountOf(prizes.rows),
-        allTimeTotal: isAmount(prizes.all_time_total) ? prizes.all_time_total : null,
-        rows: prizes.rows || [],
+        raceCount: Array.isArray(prizes?.rows) ? raceCountOf(prizes.rows) : null,
+        allTimeTotal: isAmount(prizes?.all_time_total) ? prizes.all_time_total : null,
+        rows: Array.isArray(prizes?.rows) ? prizes.rows : [],
       });
     }
     } catch (e) {
@@ -602,9 +619,9 @@ export default function FinancePage() {
           ? {
               seasonNumber: seasonList.find((s) => s.id === prizeSeasonKey)?.number ?? null,
               total: isAmount(prizes.season_total) ? prizes.season_total : null,
-              raceCount: raceCountOf(prizes.rows),
+              raceCount: Array.isArray(prizes.rows) ? raceCountOf(prizes.rows) : null,
               allTimeTotal: isAmount(prizes.all_time_total) ? prizes.all_time_total : null,
-              rows: prizes.rows || [],
+              rows: Array.isArray(prizes.rows) ? prizes.rows : [],
             }
           : null,
       });
@@ -744,7 +761,9 @@ export default function FinancePage() {
 
   // #9447: tom liste, når lånedata ikke er hentet; visningerne tjekker selv
   // loanData, så siden aldrig siger "ingen aktive lån" uden at vide det.
-  const activeLoans = activeLoansOf(loanData) ?? [];
+  // Kontrol af e4c14870: kendes lånene ikke (opslaget fejlede), står der aldrig "Ingen aktive lån".
+  const knownLoans = activeLoansOf(loanData);
+  const activeLoans = knownLoans ?? [];
   // #2304: total livstids-akkumuleret rente på tværs af aktive lån (gældskort-synlighed).
   // Kontrol af f28a0093: en ukendt rente på et lån gør summen ukendt (null), aldrig 0.
   const totalAccruedInterest = activeLoans.some((l) => !isAmount(l.accrued_interest))
@@ -762,11 +781,18 @@ export default function FinancePage() {
   // kan der ikke lånes lige nu, og tallet står ikke (serveren afviser lånet).
   /** @type {any} */
   const teamInfo = team;
-  const canBorrowNow = marketClosed === false && !teamInfo?.transfer_frozen;
-  // Kendt stop: årsagen står ved knappen. Ukendt markedsstatus blokerer ikke (serveren afgør).
+  // Kontrol af e4c14870: også serverens lånespærre for nye hold (alder eller løbsdage)
+  // skal være klaret, før "Max lån lige nu" står.
+  const canBorrowNow = marketClosed === false && !teamInfo?.transfer_frozen && loanGate?.status === "allowed";
+  // Kendt stop: årsagen står ved knappen. Ukendt status blokerer ikke (serveren afgør).
+  // Spærren for nye hold bruger serverens egen besked (backendMessages), så teksten er den samme.
   const loanBlockReason = teamInfo?.transfer_frozen
     ? t("loans.take.blockedFrozen")
-    : marketClosed === true ? t("loans.take.blockedMarketClosed") : null;
+    : marketClosed === true
+      ? t("loans.take.blockedMarketClosed")
+      : loanGate?.status === "blocked"
+        ? renderBackendMessage({ code: `error.loanGate${loanGate.reason === "raceDaysOnly" ? "RaceDaysOnly" : loanGate.reason === "accountAgeOnly" ? "AccountAgeOnly" : "Either"}`, params: loanGate.params }, /** @type {any} */ (tBackend), "")
+        : null;
   const maxPrincipal = canBorrowNow ? selectedConfig?.max_principal ?? null : null;
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
@@ -776,7 +802,7 @@ export default function FinancePage() {
   const debtHeadroom = isAmount(loanInfo?.debt_ceiling) && isAmount(loanInfo?.total_debt)
     ? Math.max(0, loanInfo.debt_ceiling - loanInfo.total_debt)
     : null;
-  const loanFeeNum = selectedConfig ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
+  const loanFeeNum = selectedConfig && isAmount(selectedConfig.origination_fee_pct) ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
   // #2815: risk-summary for det INDTASTEDE beløb — driver LoanConfirmModal
   // (isHighDebt). #6935: rente-prognosen er fjernet (kunne vise forkerte tal).
   const loanRisk = computeLoanRiskSummary({
@@ -841,6 +867,8 @@ export default function FinancePage() {
 
       <PageHeader
         title={t("page.title")}
+        // Kontrol af e4c14870: undertitlen fra main er tilbage (T1-skabelonen har en undertitel).
+        subtitle={t("page.subtitle")}
         actionsInTitleRow
         actions={
           // #9447 (okon2): kun titlen og spørgsmålstegnet, der starter rundvisningen.
@@ -914,6 +942,8 @@ export default function FinancePage() {
                     }}
                     onTrack={trackOverview}
                     forecastLoading={forecastLoading}
+                    forecastError={forecastError}
+                    onForecastRetry={() => loadHorizon(seasonsAheadRef.current)}
                     layout={LEDGER_LAYOUT}
                     initialSeason={LEDGER_START}
                   />
@@ -933,7 +963,7 @@ export default function FinancePage() {
           <Card data-tour="finance-debt-ceiling" className="p-[14px] mb-4">
             <h2 className="text-cz-1 text-[15px] leading-[22px] font-semibold">{t("debt.label")}</h2>
             <DebtAmount loanData={loanData} />
-            {loanData?.debt_ceiling && (
+            {isAmount(loanData?.debt_ceiling) && (
               <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums mt-1">
                 {t("debt.ceiling", { value: formatNumber(loanData.debt_ceiling) })}
               </p>
@@ -969,7 +999,7 @@ export default function FinancePage() {
           {/* Aktive lån */}
           <Card className="p-5 mb-4">
             <h2 className="text-cz-1 font-semibold text-sm mb-4">{t("loans.active.title")}</h2>
-            {!loanData ? (
+            {knownLoans == null ? (
               <p className="text-cz-3 text-sm">{t("debt.unavailable")}</p>
             ) : activeLoans.length === 0 ? (
               <p className="text-cz-3 text-sm">{t("loans.active.empty")}</p>
@@ -987,6 +1017,9 @@ export default function FinancePage() {
                   const maxRepay = spendable == null || loan.amount_remaining == null
                     ? null
                     : Math.min(spendable, loan.amount_remaining);
+                  // Kontrol af e4c14870: et beløb over et kendt maksimum afvises i feltet.
+                  const repayTooHigh = repayId === loan.id && maxRepay != null && repayAmount != null && repayAmount > maxRepay;
+                  const repayErrorId = `finance-repay-error-${loan.id}`;
                   const repayPct = isAmount(loan.amount_remaining) && isAmount(loan.principal)
                     ? Math.min(100, Math.round((loan.amount_remaining / ((loan.principal || 1) + (loan.origination_fee || 0))) * 100))
                     : null;
@@ -1048,13 +1081,15 @@ export default function FinancePage() {
                         <div className="flex gap-2 items-start">
                           <AmountInput id={`finance-repay-${loan.id}`} value={repayAmount}
                             onValueChange={v => setRepayAmount(v)}
+                            aria-invalid={repayTooHigh || undefined}
+                            aria-describedby={repayTooHigh ? repayErrorId : undefined}
                             placeholder={maxRepay != null && maxRepay > 0
                               ? t("loans.active.startRepayMaxPlaceholder", { value: formatNumber(maxRepay) })
                               : t("loans.active.repayPlaceholder")}
                             wrapperClassName="flex-1"
                             className={`${controlClass({ size: "sm" })} w-full`} />
                           <Button variant="primary" size="sm" onClick={() => handleRepay(loan.id, repayAmount)}
-                            disabled={repaying || repayAmount == null || repayAmount < 1}>
+                            disabled={repaying || repayAmount == null || repayAmount < 1 || repayTooHigh}>
                             {repaying ? t("loans.active.repayingBtn") : t("loans.active.repayBtn")}
                           </Button>
                           <Button variant="ghost" size="sm"
@@ -1063,6 +1098,11 @@ export default function FinancePage() {
                             <XIcon size={14} aria-hidden />
                           </Button>
                         </div>
+                        {repayTooHigh && (
+                          <p id={repayErrorId} role="alert" className="text-cz-danger text-xs mt-1 break-words">
+                            {t("loans.active.repayExceedsMax", { value: formatNumber(maxRepay) })}
+                          </p>
+                        )}
                         </div>
                       ) : (
                         <RepayButton
@@ -1118,10 +1158,11 @@ export default function FinancePage() {
                         {t("loans.take.maxForType", { value: formatNumber(maxPrincipal) })}
                         <br />
                         <span className="text-cz-2">
+                          {/* Kontrol af e4c14870: ukendt gebyr, gæld eller loft er en streg, aldrig 0. */}
                           {t("loans.take.maxBorrowableDetail", {
-                            fee: formatNumber(selectedConfig.max_fee || 0),
-                            total: formatNumber(selectedConfig.max_total_debt || 0),
-                            ceiling: formatNumber(selectedConfig.debt_ceiling || 0),
+                            fee: isAmount(selectedConfig.max_fee) ? formatNumber(selectedConfig.max_fee) : "–",
+                            total: isAmount(selectedConfig.max_total_debt) ? formatNumber(selectedConfig.max_total_debt) : "–",
+                            ceiling: isAmount(selectedConfig.debt_ceiling) ? formatNumber(selectedConfig.debt_ceiling) : "–",
                           })}
                         </span>
                       </p>
@@ -1138,7 +1179,7 @@ export default function FinancePage() {
                     </div>
                   ) : (
                     <p className="text-cz-danger text-xs -mt-2 mb-4 leading-snug">
-                      {t("loans.take.maxZero", { ceiling: formatNumber(selectedConfig.debt_ceiling || 0) })}
+                      {t("loans.take.maxZero", { ceiling: isAmount(selectedConfig.debt_ceiling) ? formatNumber(selectedConfig.debt_ceiling) : "–" })}
                     </p>
                   )
                 )}
@@ -1147,19 +1188,27 @@ export default function FinancePage() {
                   <div className="bg-cz-subtle border border-cz-border rounded-cz p-3 mb-4">
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div>
+                        {isAmount(selectedConfig.origination_fee_pct) ? (
                         <p className="text-cz-3">{t("loans.take.feeLabel", { pct: (selectedConfig.origination_fee_pct * 100).toFixed(0) })}</p>
+                        ) : (
+                          <p className="text-cz-3">{t("loans.take.feeLabel", { pct: "–" })}</p>
+                        )}
                         <p className="text-cz-2 font-mono mt-0.5">
-                          {t("loans.take.feeValue", { value: formatNumber(loanFeeNum) })}
+                          {isAmount(selectedConfig.origination_fee_pct) ? t("loans.take.feeValue", { value: formatNumber(loanFeeNum) }) : <UnknownAmount />}
                         </p>
                       </div>
                       <div>
                         <p className="text-cz-3">{t("loans.take.interestLabel")}</p>
+                        {isAmount(selectedConfig.interest_rate_pct) ? (
                         <p className="text-cz-2 font-mono mt-0.5">{t("loans.take.interestValue", { pct: (selectedConfig.interest_rate_pct * 100).toFixed(0) })}</p>
+                        ) : (
+                          <p className="text-cz-2 font-mono mt-0.5"><UnknownAmount /></p>
+                        )}
                       </div>
                       <div>
                         <p className="text-cz-3">{t("loans.take.totalLabel")}</p>
                         <p className="text-cz-accent-t font-mono mt-0.5">
-                          {t("loans.take.totalValue", { value: formatNumber(loanRisk.totalOwed) })}
+                          {isAmount(selectedConfig.origination_fee_pct) ? t("loans.take.totalValue", { value: formatNumber(loanRisk.totalOwed) }) : <UnknownAmount />}
                         </p>
                       </div>
                     </div>
@@ -1206,10 +1255,10 @@ export default function FinancePage() {
                 rowKey={(/** @type {any} */ c) => `${c.division}-${c.loan_type}`}
                 columns={[
                   { key: "loan_type", header: t("loans.terms.headers.type"), sticky: true, render: (/** @type {any} */ c) => <span className="font-medium text-cz-1">{loanLabel(c.loan_type)}</span> },
-                  { key: "origination_fee_pct", header: t("loans.terms.headers.fee"), numeric: true, render: (/** @type {any} */ c) => formatNumber(c.origination_fee_pct, { style: "percent", maximumFractionDigits: 0 }) },
-                  { key: "interest_rate_pct", header: t("loans.terms.headers.interest"), numeric: true, render: (/** @type {any} */ c) => formatNumber(c.interest_rate_pct, { style: "percent", maximumFractionDigits: 0 }) },
+                  { key: "origination_fee_pct", header: t("loans.terms.headers.fee"), numeric: true, render: (/** @type {any} */ c) => isAmount(c.origination_fee_pct) ? formatNumber(c.origination_fee_pct, { style: "percent", maximumFractionDigits: 0 }) : <UnknownAmount /> },
+                  { key: "interest_rate_pct", header: t("loans.terms.headers.interest"), numeric: true, render: (/** @type {any} */ c) => isAmount(c.interest_rate_pct) ? formatNumber(c.interest_rate_pct, { style: "percent", maximumFractionDigits: 0 }) : <UnknownAmount /> },
                   { key: "seasons", header: t("loans.terms.headers.seasons"), numeric: true },
-                  { key: "debt_ceiling", header: t("loans.terms.headers.debtCeiling"), numeric: true, render: (/** @type {any} */ c) => `${formatNumber(c.debt_ceiling || 0)} CZ$` },
+                  { key: "debt_ceiling", header: t("loans.terms.headers.debtCeiling"), numeric: true, render: (/** @type {any} */ c) => isAmount(c.debt_ceiling) ? `${formatNumber(c.debt_ceiling)} CZ$` : <UnknownAmount /> },
                 ]}
               />
             </Card>
@@ -1308,10 +1357,12 @@ export default function FinancePage() {
             ) : (
               <div className="flex flex-col divide-y divide-cz-border">
                 {transactions.map(tx => {
+                  const txAmount = /** @type {any} */ (tx).amount;
                   const rowInner = (
                     <>
                       <div className="flex-1 min-w-0 pe-3">
-                        <p className="text-cz-2 text-xs truncate">{(() => {
+                        {/* Kontrol af e4c14870: lange navne brydes, de afkortes ikke. */}
+                        <p className="text-cz-2 text-xs [overflow-wrap:anywhere]">{(() => {
                           const resolved = resolveLegacyFinanceMessage(tx);
                           if (resolved.code) {
                             return renderBackendMessage(resolved, tBackend, txLabel(tx.type));
@@ -1333,9 +1384,14 @@ export default function FinancePage() {
                         )}
                         <p className="text-cz-3 text-xs mt-0.5">{timeAgo(tx.created_at)}</p>
                       </div>
-                      <p className={`font-mono text-sm font-bold shrink-0 ${tx.amount >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
-                        {tx.amount >= 0 ? "+" : ""}{formatNumber(tx.amount || 0)} CZ$
-                      </p>
+                      {/* Kontrol af e4c14870: et ukendt beløb er en streg, aldrig +0. */}
+                      {isAmount(txAmount) ? (
+                        <p className={`font-mono text-sm font-bold shrink-0 whitespace-nowrap ${txAmount >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
+                          {txAmount >= 0 ? "+" : ""}{formatNumber(txAmount)} CZ$
+                        </p>
+                      ) : (
+                        <p className="font-mono text-sm shrink-0 text-cz-2"><UnknownAmount /></p>
+                      )}
                     </>
                   );
                   // #1131: samme klikmål-mønster som løbspræmie-listen — transaktioner

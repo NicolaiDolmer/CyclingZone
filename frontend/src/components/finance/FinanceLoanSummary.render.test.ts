@@ -91,10 +91,21 @@ test("#9447 aktive lån: antal, gæld og rente, og samme knap", () => {
   assert.match(render(mod.default, { loanData: data, onOpenTab: () => {} }), /100,000 CZ\$ remaining</, "uden rente kun gælden");
 });
 
-test("#9447 lånene ikke hentet: intet resumé og ingen tom tilstand", () => {
+test("#9447 lånene ikke hentet: kortet siger det og har vejen til Lån, men aldrig \"No loans\"", () => {
+  // Kontrol af e4c14870: før forsvandt kortet; nu står grunden og knappen.
   const html = render(mod.default, { loanData: null, onOpenTab: () => {} });
-  assert.equal(html, "");
-  assert.equal(clicks.length, 0);
+  assert.ok(html.includes(en.debt.unavailable));
+  assert.equal(html.includes(en.loanSummary.none), false);
+  assert.equal(clicks.length, 1);
+  assert.equal(clicks[0].label, en.loanSummary.see);
+});
+
+test("#9479 tom låneliste med gæld over 0 er ukendt (serveren svarer [] når opslaget fejler)", () => {
+  const html = render(mod.default, { loanData: { loans: [], total_debt: 80000 }, onOpenTab: () => {} });
+  assert.ok(html.includes(en.debt.unavailable));
+  assert.equal(html.includes(en.loanSummary.none), false);
+  // Uden gæld er en tom liste stadig "No loans".
+  assert.match(render(mod.default, { loanData: { loans: [], total_debt: 0 }, onOpenTab: () => {} }), /No loans/);
 });
 
 test("#9447 gælden: et tal, når lånene er hentet, ellers en grund og aldrig 0 CZ$", () => {

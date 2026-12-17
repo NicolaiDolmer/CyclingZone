@@ -18,7 +18,7 @@ const PRIZE_SORT_ACCESSORS = {
 };
 
 export default function FinancePrizeTable({ summary, timeAgo }: {
-  summary: { seasonNumber: number | null; total: number | null; raceCount: number; allTimeTotal: number | null; rows: PrizeTx[] };
+  summary: { seasonNumber: number | null; total: number | null; raceCount: number | null; allTimeTotal: number | null; rows: PrizeTx[] };
   timeAgo: (iso: string) => string;
 }) {
   const { t } = useTranslation("finance");
@@ -39,8 +39,8 @@ export default function FinancePrizeTable({ summary, timeAgo }: {
           {summary.seasonNumber != null
             ? t("prize.label", { season: summary.seasonNumber })
             : t("prize.labelNoSeason")}
-          {", "}
-          {t("prize.raceCount", { count: summary.raceCount })}
+          {/* Kontrol af e4c14870: kendes løbene ikke, står intet antal (aldrig "0 løb"). */}
+          {summary.raceCount != null && <>{", "}{t("prize.raceCount", { count: summary.raceCount })}</>}
         </dt>
         <dd className="text-end tabular-nums text-cz-1">{isAmount(summary.total) ? `${formatNumber(summary.total)} CZ$` : <UnknownAmount />}</dd>
         <dt className="text-cz-2">{t("history.allSeasons")}</dt>
@@ -78,7 +78,7 @@ export default function FinancePrizeTable({ summary, timeAgo }: {
                       ? "cursor-pointer hover:bg-cz-subtle/60 focus-visible:bg-cz-subtle/60 focus-visible:outline-hidden"
                       : ""}`}
                   >
-                    <td className="px-3 py-2 text-cz-2 font-medium max-w-0 w-full break-words">
+                    <td className="px-3 py-2 text-cz-2 font-medium max-w-0 w-full [overflow-wrap:anywhere]">
                       {tx.race_name || tx.description || t("prizeList.fallbackName")}
                     </td>
                     <td className="px-3 py-2 text-cz-3 whitespace-nowrap">{timeAgo(tx.created_at)}</td>

@@ -52,22 +52,22 @@ test("denne saeson: bogfoert loen, divisions-tillaeg og I alt kun fra feltet", (
     salary: -999999, salary_booked: -180000, salary_is_booked: true,
     staff_salary: -24910, upkeep: 0, facility_upkeep: 0, academy_drift: 0, division_adjustment: 0,
   };
-  const ledger = thisSeasonLedger({ s2, season: { next_number: 3 } }, []);
+  const ledger = thisSeasonLedger({ s2, season: { current_number: 2, next_number: 3 } }, []);
   assert.ok(ledger);
   assert.deepEqual(ledger.lines.map((l) => [l.id, l.amount]), [
     ["sponsor", 220800], ["prize", 115000], ["riderSalary", -180000], ["staffSalary", -24910],
   ]);
   assert.equal(ledger.lines.find((l) => l.id === "riderSalary")?.badge, undefined);
   assert.equal(ledger.total, null, "uden total_to_date eller net_to_date ingen I alt");
-  assert.equal(thisSeasonLedger({ s2: { ...s2, total_to_date: 130890 } }, [])?.total, 130890);
-  assert.equal(thisSeasonLedger({ s2: { ...s2, net_to_date: 130890 } }, [])?.total, 130890);
+  assert.equal(thisSeasonLedger({ season: { current_number: 2 }, s2: { ...s2, total_to_date: 130890 } }, [])?.total, 130890);
+  assert.equal(thisSeasonLedger({ season: { current_number: 2 }, s2: { ...s2, net_to_date: 130890 } }, [])?.total, 130890);
 
-  const noWages = thisSeasonLedger({ s2: { ...s2, salary_booked: null, salary_is_booked: false } }, []);
+  const noWages = thisSeasonLedger({ season: { current_number: 2 }, s2: { ...s2, salary_booked: null, salary_is_booked: false } }, []);
   const salaryLine = noWages?.lines.find((l) => l.id === "riderSalary");
   assert.equal(salaryLine?.amount, null, "null = ingen loen, aldrig 0");
   assert.equal(salaryLine?.valueText, "dashboard:forecast.chip.noWagesBooked");
 
-  const adjusted = thisSeasonLedger({ s2: { ...s2, division_adjustment: 15000, net_to_date: 145890 } }, []);
+  const adjusted = thisSeasonLedger({ season: { current_number: 2 }, s2: { ...s2, division_adjustment: 15000, net_to_date: 145890 } }, []);
   assert.ok(adjusted);
   assert.equal(adjusted.lines.find((l) => l.id === "divisionAdjustment")?.amount, 15000);
   assert.equal(adjusted.lines.reduce((sum, l) => sum + (l.amount ?? 0), 0), adjusted.total, "linjerne gaar op i totalen");
@@ -75,10 +75,10 @@ test("denne saeson: bogfoert loen, divisions-tillaeg og I alt kun fra feltet", (
 
 test("drift: en linje kun, naar summen ikke er 0", () => {
   const s2 = { sponsor_season_start: 1, prize: 0, salary: 0, staff_salary: 0, upkeep: -140000, facility_upkeep: -9000, academy_drift: 0 };
-  const running = thisSeasonLedger({ s2 }, [])?.lines.find((l) => l.id === "running");
+  const running = thisSeasonLedger({ season: { current_number: 2 }, s2 }, [])?.lines.find((l) => l.id === "running");
   assert.equal(running?.amount, -149000);
   assert.equal(running?.details.length, 2);
-  assert.equal(thisSeasonLedger({ s2: { ...s2, upkeep: 0, facility_upkeep: 0 } }, [])?.lines.some((l) => l.id === "running"), false);
+  assert.equal(thisSeasonLedger({ season: { current_number: 2 }, s2: { ...s2, upkeep: 0, facility_upkeep: 0 } }, [])?.lines.some((l) => l.id === "running"), false);
 });
 
 const ptx = (id: string, amount: number, reason: string, race: string | null): FinanceTx => ({
@@ -133,7 +133,7 @@ test("praemier: giver posteringerne ikke linjens tal, vises ingen fold (aldrig e
 
 test("denne saeson: kontraktloennen for truppen staar i loenfolden under sit eget navn", () => {
   const s2 = { sponsor_season_start: 1, prize: 0, salary: -210000, salary_booked: -180000, staff_salary: 0 };
-  const line = thisSeasonLedger({ s2 }, [])?.lines.find((l) => l.id === "riderSalary");
+  const line = thisSeasonLedger({ season: { current_number: 2 }, s2 }, [])?.lines.find((l) => l.id === "riderSalary");
   assert.equal(line?.amount, -180000, "linjen er det bogfoerte");
   assert.deepEqual(line?.details.map((d) => [d.label, d.amount]), [["finance:ledger.contractSalary", -210000]]);
 });
@@ -240,7 +240,7 @@ test("praemier: rytterne vises kun, naar de giver loebets udbetalte beloeb; elle
 
 test("denne og naeste saeson: null i praemie, loen og drift giver en streg, aldrig 0", () => {
   const s2 = { sponsor_season_start: 1, prize: null, salary_booked: -1000, staff_salary: null, upkeep: null, facility_upkeep: -500 };
-  const lines = thisSeasonLedger({ s2 }, [])?.lines ?? [];
+  const lines = thisSeasonLedger({ season: { current_number: 2 }, s2 }, [])?.lines ?? [];
   assert.equal(lines.find((l) => l.id === "prize")?.amount, null);
   assert.equal(lines.find((l) => l.id === "staffSalary")?.amount, null);
   assert.equal(lines.find((l) => l.id === "running")?.amount, null, "en ukendt del giver en ukendt sum");
@@ -286,4 +286,24 @@ test("seneste loeb: loebet med den nyeste post og hele loebets beloeb, ikke kun 
   assert.deepEqual(race, { raceId: "r1", name: "Giro Demo", amount: 62000 });
   assert.equal(latestRace([{ race_id: "r1", created_at: iso(1), amount: null }])?.amount, null, "ukendt beloeb: streg");
   assert.equal(latestRace([{ race_id: null, created_at: iso(1), amount: 5 }]), null, "kun bonus: intet loeb");
+});
+
+test("#9479 kontrol af e4c14870: ukendt saeson giver streger, ingen loenforklaring og ingen total", () => {
+  const s2 = { sponsor_season_start: 0, sponsor_in_season_bonus: 0, prize: 0, salary_booked: null, salary_is_booked: false, staff_salary: 0, net_to_date: 0 };
+  for (const season of [{ current_number: null, next_number: null }, undefined]) {
+    const ledger = thisSeasonLedger({ s2, season }, []);
+    assert.ok(ledger);
+    assert.deepEqual(ledger.lines.map((l) => [l.id, l.amount]), [["sponsor", null], ["prize", null], ["riderSalary", null], ["staffSalary", null]]);
+    assert.equal(ledger.lines.some((l) => l.valueText), false, "ingen \"Ingen loen bogfoert\"");
+    assert.equal(ledger.total, null);
+    assert.equal(ledger.totalUnknown, true);
+    assert.equal(ledger.seasonNumber, null);
+  }
+});
+
+test("#9479 kontrol af e4c14870: stab og faciliteter samlet staar under Loen til stab (som main)", () => {
+  const forecast = { projected_net: 1000, projected_staff_salary: -24910, projected_facility_upkeep: -8000, projected_staff_facilities: -32910 };
+  const staff = nextSeasonLedger(forecast, 3)?.lines.find((l) => l.id === "staffSalary");
+  assert.deepEqual(staff?.details.map((d) => [d.label, d.amount]), [["dashboard:forecast.row.staffFacilities", -32910]]);
+  assert.deepEqual(nextSeasonLedger({ ...forecast, projected_staff_facilities: null }, 3)?.lines.find((l) => l.id === "staffSalary")?.details, []);
 });

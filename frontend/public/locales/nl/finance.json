@@ -105,7 +105,8 @@
       "repayBtn": "Betalen",
       "repayingBtn": "...",
       "cancelRepayAria": "Annuleren",
-      "repayAmountLabel": "Bedrag om af te lossen (CZ$)"
+      "repayAmountLabel": "Bedrag om af te lossen (CZ$)",
+      "repayExceedsMax": "Dat is meer dan je nu kunt betalen. Je kunt maximaal {value} CZ$ betalen."
     },
     "take": {
       "title": "Een lening afsluiten",
@@ -349,7 +350,8 @@
     "notCounted": "Transfers, leningen en eenmalige bedragen tellen niet mee. De hele geldstroom staat onder Geschiedenis.",
     "contractSalary": "Contractsalarissen van de huidige selectie voor een heel seizoen",
     "totalToDateSeason": "Totaal tot nu toe, seizoen {number}",
-    "totalSeason": "Totaal, seizoen {number}"
+    "totalSeason": "Totaal, seizoen {number}",
+    "forecastError": "Ik kon de prognose niet laden."
   },
   "amountUnknown": "Bedrag onbekend"
 }

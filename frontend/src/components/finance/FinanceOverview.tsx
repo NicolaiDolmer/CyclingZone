@@ -119,11 +119,11 @@ function noteParams(params: Record<string, unknown> | undefined): Record<string,
 function translateDetail(t: T, row: DetailRow): { label: string; value: string | null; note: string | null } {
   const params: Record<string, unknown> = { ...(row.params ?? {}) };
   if (typeof params.classificationKey === "string") params.classification = t(params.classificationKey);
+  const displayAmount = row.display?.params?.amount;
   const value = row.display
-    ? t(row.display.key, {
-        ...row.display.params,
-        amount: formatNumber(Number(row.display.params?.amount ?? 0)),
-      })
+    ? (typeof displayAmount === "number" && Number.isFinite(displayAmount)
+      ? t(row.display.key, { ...row.display.params, amount: formatNumber(displayAmount) })
+      : null)
     : typeof row.amount === "number"
       ? signed(row.amount)
       : null;
@@ -145,7 +145,7 @@ function DetailRows({ t, rows }: { t: T; rows: DetailRow[] }) {
         const { label, value, note } = translateDetail(t, row);
         return (
           <div key={row.key}>
-            {label && <SubRow label={label} value={row.amount === null && !row.display ? <Dash t={t} /> : value} level={row.level} />}
+            {label && <SubRow label={label} value={value == null && (row.amount === null || row.display) ? <Dash t={t} /> : value} level={row.level} />}
             {note && <SubNote>{note}</SubNote>}
           </div>
         );
@@ -249,7 +249,8 @@ export function FinanceBalanceCard({
           onOpen={() => onTrack?.("last_day")}
         >
           {lastDay.postings.map((tx) => (
-            <SubRow key={tx.id} label={txLabel(tx)} value={signed(Number(tx.amount) || 0)} />
+            // Kontrol af e4c14870: et ukendt beløb er en streg, aldrig +0.
+            <SubRow key={tx.id} label={txLabel(tx)} value={typeof tx.amount === "number" && Number.isFinite(tx.amount) ? signed(tx.amount) : <Dash t={t} />} />
           ))}
         </FoldRow>
       )}
@@ -289,7 +290,8 @@ export function FinanceBalanceCard({
             const endsText = ends ? t(`finance:${ends.key}`, ends.count == null ? undefined : { count: ends.count }) : null;
             return (
               <div key={sale.id} className="flex items-start gap-3 py-1 pe-6 ps-3 text-[13px] leading-[18px]">
-                <span className="flex-1 text-cz-1">
+                {/* Kontrol af e4c14870: lange ubrudte navne brydes i rækken, de løber ikke ud. */}
+                <span className="flex-1 min-w-0 text-cz-1 [overflow-wrap:anywhere]">
                   {sale.riders.map((r, i) => (
                     <span key={r.id}>
                       {i > 0 ? ", " : null}
@@ -304,7 +306,7 @@ export function FinanceBalanceCard({
                     </span>
                   )}
                 </span>
-                <span className="tabular-nums text-cz-1">{formatNumber(sale.amount)}</span>
+                <span className="shrink-0 whitespace-nowrap tabular-nums text-cz-1">{typeof sale.amount === "number" && Number.isFinite(sale.amount) ? formatNumber(sale.amount) : <Dash t={t} />}</span>
               </div>
             );
           })}
@@ -394,7 +396,21 @@ function ScrollRegion({ label, moreLabel, children }: { label: string; moreLabel
 }
 
 /** "Flere saesoner": samme fremskrivning som foer (2-5 saesoner), nu i udfoldningen. */
-function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading }: {
+function ForecastError({ t, onRetry }: { t: T; onRetry?: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-cz-2" role="alert" data-testid="finance-forecast-error">
+      <span className="min-w-0 break-words">{t("finance:ledger.forecastError")}</span>
+      {onRetry && (
+        <button type="button" onClick={onRetry}
+          className="min-h-11 text-cz-accent-t hover:underline focus-visible:outline-2 focus-visible:outline-cz-accent">
+          {t("finance:loadError.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading, error = false, onRetry }: {
   t: T;
   nextNumber: number | null;
   horizon: number;
@@ -403,6 +419,9 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
   summary: { total_net?: number | null; ending_balance?: number | null; worst_risk_tier?: string | null; from_season?: number | null; to_season?: number | null } | null;
   /** Mens prognosen hentes, staar det her (som foer), ikke en tom tabel. */
   loading: boolean;
+  /** Kontrol af e4c14870: det nyeste opslag fejlede; det gamle svar staar ikke under den nye horisont. */
+  error?: boolean;
+  onRetry?: () => void;
 }) {
   const selectId = useId();
   const cell = (value: number | null | undefined) =>
@@ -421,7 +440,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
           ))}
         </Select>
         {/* Som main (kontrol af f28a0093): horisontens sæsoner står ved vælgeren. */}
-        {!loading && typeof summary?.from_season === "number" && typeof summary?.to_season === "number" && (
+        {!loading && !error && typeof summary?.from_season === "number" && typeof summary?.to_season === "number" && (
           <span className="text-cz-3 text-xs tabular-nums" data-testid="finance-horizon-range">
             {t("dashboard:forecast.horizon.rangeSuffix", { from: summary.from_season, to: summary.to_season })}
           </span>
@@ -430,7 +449,8 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
       {loading && (
         <p className="py-1 text-cz-2" role="status" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
       )}
-      {!loading && rows.length > 1 && (
+      {!loading && error && <ForecastError t={t} onRetry={onRetry} />}
+      {!loading && !error && rows.length > 1 && (
         <ScrollRegion label={t("finance:ledger.moreSeasons")} moreLabel={t("common:table.moreRight")}>
           <table data-sort-exempt="Multi-saeson fremskrivning i kronologisk orden (2-5 raekker)" className="w-full text-xs">
             <thead>
@@ -617,11 +637,14 @@ function TotalFold({ t, label, total, range, tier, onOpen }: {
 }
 
 /** Een saesons linjer og "I alt". */
-function LedgerColumn({ t, season, ledger, loading, onTrack, heading }: {
+function LedgerColumn({ t, season, ledger, loading, onTrack, heading, error = false, onRetry }: {
   t: T;
   season: LedgerSeason;
   ledger: Ledger | null;
   loading: boolean;
+  /** Naeste saeson: prognosen kunne ikke hentes. */
+  error?: boolean;
+  onRetry?: () => void;
   onTrack?: (event: string, props?: Record<string, unknown>) => void;
   /** Overskrift over kolonnen, kun naar begge saesoner staar side om side. */
   heading?: string;
@@ -649,6 +672,8 @@ function LedgerColumn({ t, season, ledger, loading, onTrack, heading }: {
         </>
       ) : season === "next" && loading ? (
         <p className="border-t border-cz-border py-3 text-sm text-cz-2" role="status">{t("dashboard:forecast.loading")}</p>
+      ) : season === "next" && error ? (
+        <div className="border-t border-cz-border py-2 text-sm"><ForecastError t={t} onRetry={onRetry} /></div>
       ) : (
         <p className="border-t border-cz-border py-3 text-sm text-cz-2">
           {season === "current" ? t("dashboard:forecast.missing.notTallied") : t("dashboard:forecast.missing.notForecast")}
@@ -660,7 +685,7 @@ function LedgerColumn({ t, season, ledger, loading, onTrack, heading }: {
 
 export function FinanceLedgerCard({
   current, next, horizon, onHorizon, forecastRows, forecastSummary, onMoreSeasons, onTrack, nextSeasonNumber,
-  forecastLoading = false, layout = "switch", initialSeason = "next",
+  forecastLoading = false, layout = "switch", initialSeason = "next", forecastError = false, onForecastRetry,
 }: {
   current: Ledger | null;
   next: Ledger | null;
@@ -678,11 +703,14 @@ export function FinanceLedgerCard({
   layout?: LedgerLayout;
   /** Hvilken saeson skifteren viser, naar siden aabner (ejeren vaelger, 17/12). */
   initialSeason?: LedgerSeason;
+  /** Det nyeste prognoseopslag fejlede (kontrol af e4c14870). */
+  forecastError?: boolean;
+  onForecastRetry?: () => void;
 }) {
   const { t: rawT } = useTranslation(["finance", "dashboard", "common"]);
   const t = rawT as unknown as T;
   const [season, setSeason] = useState<LedgerSeason>(initialSeason);
-  if (!current && !next) return null;
+  if (!current && !next && !forecastError) return null;
   const both = layout === "both";
   const columns: Array<{ key: LedgerSeason; ledger: Ledger | null; heading: string }> = [
     { key: "current", ledger: current, heading: t("finance:ledger.thisSeason") },
@@ -714,6 +742,8 @@ export function FinanceLedgerCard({
                 season={col.key}
                 ledger={col.ledger}
                 loading={forecastLoading}
+                error={col.key === "next" && forecastError}
+                onRetry={onForecastRetry}
                 onTrack={onTrack}
                 heading={both ? col.heading : undefined}
               />
@@ -737,6 +767,8 @@ export function FinanceLedgerCard({
           summary={forecastSummary}
           nextNumber={nextSeasonNumber ?? null}
           loading={forecastLoading}
+          error={forecastError}
+          onRetry={onForecastRetry}
         />
       </FoldRow>
     </Card>
