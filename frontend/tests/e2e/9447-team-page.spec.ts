@@ -137,3 +137,67 @@ test("#9447 linjen er væk, når der intet er at gøre noget ved", async ({ page
   await expect(bodyRows(page)).toHaveCount(30);
   await expect(page.getByTestId("squad-action-line")).toHaveCount(0);
 });
+
+// Måler sumlinjen på den rigtige side: etiketten og hver sum skal stå inde i deres egen
+// celle og inde i tabellens ramme, og et synligt tal må aldrig ligge bag den låste etiket.
+async function measureSums(page: Page) {
+  return page.locator("main table:visible").first().evaluate((table) => {
+    const box = (el: Element) => { const { left, right, top, bottom, width } = el.getBoundingClientRect(); return { left, right, top, bottom, width }; };
+    const frame = box(table.parentElement as Element);
+    const row = (table as HTMLTableElement).tFoot?.rows[0] as HTMLTableRowElement;
+    const texts = [...row.querySelectorAll<HTMLElement>("[data-sum-text]")].map((el) => ({ ...box(el), text: el.innerText.replace(/\s+/g, " "), cell: box(el.closest("th, td") as Element) }));
+    return { frame, table: box(table), height: box(row).bottom - box(row).top, fit: row.dataset.fit ?? "", texts, rows: [...table.querySelectorAll("tbody tr")].slice(0, 1).map((r) => [...r.children].map((c) => Math.round(box(c).width))) };
+  });
+}
+
+// TABLE_STANDARD §6: kan tabellen rulle vandret, fylder summen aldrig mere end sin kolonne.
+// På telefon må den bruge luft til venstre for kolonnen, men aldrig nærmere naboen end 8 px.
+function expectSumsInPlace({ texts, table }: Awaited<ReturnType<typeof measureSums>>, note: string, phone: boolean) {
+  texts.forEach(({ text, left, right, top, bottom, cell }, i) => {
+    expect(right, `${note}: ${text}`).toBeLessThanOrEqual(cell.right + 0.5);
+    expect(left, `${note}: ${text}`).toBeGreaterThanOrEqual((phone ? table.left : cell.left) - 0.5);
+    const before = texts[i - 1];
+    if (phone && before && top < before.bottom && before.top < bottom) expect(left - before.right, `${note}: ${text}`).toBeGreaterThanOrEqual(7.5);
+  });
+}
+
+// Beløb i samme størrelse som et rigtigt hold (syvcifret sum), og én rytter uden løn.
+const BIG = SQUAD.map((r, i) => ({ ...r, market_value: 432_000, salary: i === 0 ? null : 41_000 }));
+const LABELS = { en: "Total · 25 riders", da: "I alt · 25 ryttere", es: "Total · 25 ciclistas", fr: "Total · 25 coureurs", nl: "Totaal · 25 renners" };
+
+for (const tanstack of [false, true]) {
+  test(`#9447 sumlinjen på siden, tabelkontakten ${tanstack ? "tændt" : "slukket"}: hel etiket og summer i egen kolonne`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const phone = (page.viewportSize()?.width ?? 1280) <= 640;
+    if (phone) await page.setViewportSize({ width: 360, height: 740 });
+    await openTeam(page, { tanstack, riders: BIG });
+    await expect(bodyRows(page)).toHaveCount(25);
+
+    if (!phone) {
+      for (const width of [1000, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const frame = page.locator("main table:visible").first().locator("xpath=..");
+        for (const end of [false, true]) {
+          await frame.evaluate((el, toEnd) => { el.scrollLeft = toEnd ? el.scrollWidth : 0; }, end);
+          const sums = await measureSums(page);
+          expect(sums.texts.map((s) => s.text).join(" ")).toMatch(/10\.800\.000 CZ\$.*984\.000 CZ\$/);
+          expectSumsInPlace(sums, `${width} px`, false);
+        }
+      }
+      return;
+    }
+
+    await revealMobileTableColumn(page, /^Værdi$/);
+    await revealMobileTableColumn(page, /^Løn$/);
+    for (const [lang, label] of Object.entries(LABELS)) {
+      await page.addInitScript((lng) => window.localStorage.setItem("cz_lang", lng), lang);
+      await page.goto("/team");
+      await expect(sumRow(page)).toContainText(label, { timeout: 20_000 });
+      const sums = await measureSums(page);
+      expect(sums.texts.map((s) => s.text).join(" ")).not.toContain("NaN");
+      expect(digits(sums.texts.map((s) => s.text).join(" "))).toContain("10800000");
+      expectSumsInPlace(sums, lang, true);
+      expect(sums.table.right, lang).toBeLessThanOrEqual(sums.frame.right + 0.5);
+    }
+  });
+}

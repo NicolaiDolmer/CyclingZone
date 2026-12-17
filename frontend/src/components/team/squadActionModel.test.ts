@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  activeSquadAction, averageAge, matchesSquadAction, squadActions,
+  activeSquadAction, averageAge, matchesSquadAction, squadActions, sumOf,
   type SquadActionContext, type SquadActionRider,
 } from "./squadActionModel.ts";
 
@@ -63,6 +63,13 @@ test("filteret slipper, når dets punkt forsvinder", () => {
   assert.equal(activeSquadAction("contracts", actions), "contracts");
   assert.equal(activeSquadAction("listed", actions), null);
   assert.equal(activeSquadAction(null, actions), null);
+});
+
+test("summen tåler manglende beløb og bliver aldrig NaN eller sat sammen som tekst", () => {
+  assert.equal(sumOf([100, null, undefined, 50]), 150);
+  assert.equal(sumOf(["100", 50, "", Number.NaN]), 150);
+  assert.equal(sumOf([null, undefined]), 0);
+  assert.equal(sumOf([]), 0);
 });
 
 test("gennemsnitsalderen springer ukendte aldre over", () => {

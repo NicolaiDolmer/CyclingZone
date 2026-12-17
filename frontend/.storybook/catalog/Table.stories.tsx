@@ -77,7 +77,7 @@ export const Dense: Story = { render: () => <RiderTable dense /> };
 export const Empty: Story = { render: () => <RiderTable empty /> };
 
 // #9447: sumlinjen er en valgfri del af tabellen (summaryLabel + kolonnens summary).
-const squad = Array.from({ length: 24 }, (_, i) => ({
+const squad = Array.from({ length: 160 }, (_, i) => ({
   ...roster[i % roster.length],
   id: `catalog-squad-${i}`,
   age: 19 + (i % 12),
@@ -88,33 +88,52 @@ type SquadRow = typeof squad[number];
 const amount = (value: number) => `${value.toLocaleString("en-GB")} CZ$`;
 const sum = (rows: SquadRow[], key: "value" | "salary") => amount(rows.reduce((total, r) => total + r[key], 0));
 
-function SummaryTable({ engine: Engine }: { engine: typeof TanstackDataTable }) {
+// Kolonnesæt, der presser sumlinjen (tests/storybook/catalog.spec.ts): "lead" = flag og
+// alder fast om navnet, "four" = fire tal i 13 px, "wide" = Mit holds antal kolonner.
+type SummaryLayout = "standard" | "lead" | "four" | "wide";
+// `count` over 100 giver den virtualiserede krop, `total: false` den samme tabel uden sumlinje.
+interface SummaryArgs { layout: SummaryLayout; count: number; label: "short" | "long"; total: boolean }
+const SUMMARY_ARGS: SummaryArgs = { layout: "standard", count: 24, label: "short", total: true };
+
+function SummaryTable({ engine: Engine, layout, count, label, total: withTotal }: { engine: typeof TanstackDataTable } & SummaryArgs) {
   const [onlyListed, setOnlyListed] = useState(false);
-  const rows = onlyListed ? squad.filter((r) => r.status === "Listed") : squad;
+  const squadRows = squad.slice(0, count);
+  const rows = onlyListed ? squadRows.filter((r) => r.status === "Listed") : squadRows;
+  const lead = layout === "lead";
+  const total = (shown: SquadRow[], key: "value" | "salary") =>
+    layout === "four" ? <span className="text-[13px]">{sum(shown, key)}</span> : sum(shown, key);
+  const extra = layout === "wide"
+    ? ["Potential", "Type", "Popularity", "Role", "Contract", "Race days", "Form", "Programme", "Next race"].map((header, i) => ({
+        key: `extra-${i}`, header, compact: true, render: () => <span className="whitespace-nowrap">{i % 2 ? "Until season 4" : "Climber"}</span>,
+      }))
+    : [];
   return (
     <Engine
       label="Squad"
       dense
       rows={rows}
       rowKey={(r) => r.id}
-      summaryLabel={`Total · ${rows.length} riders`}
-      mobileDefaults={["rating", "value", "status"]}
+      summaryLabel={withTotal ? `Total · ${rows.length} ${label === "long" ? "riders in the whole squad" : "riders"}` : null}
+      mobileDefaults={layout === "four" ? ["rating", "value", "salary", "status"] : lead ? ["rating", "value", "salary"] : ["rating", "value", "status"]}
+      mobileColumnCount={layout === "four" ? 4 : undefined}
       toolbar={<Checkbox id="summary-listed" label="Listed only" checked={onlyListed} onChange={(event) => setOnlyListed(event.target.checked)} />}
       columns={[
-        { key: "nation", header: "Nation", fold: true, foldValue: (r) => r.nation, render: (r) => <NationCell code={r.nation} /> },
+        { key: "nation", header: lead ? "" : "Nation", fold: !lead, mobileLead: lead, foldValue: (r) => r.nation, render: (r) => <NationCell code={r.nation} flagOnly={lead} /> },
         { key: "name", header: "Rider", sticky: true, render: (r) => <RiderNameCell {...r} /> },
         { key: "rating", header: "Rating", numeric: true, compact: true, render: (r) => <AbilityValue value={r.rating} /> },
-        { key: "age", header: "Age", numeric: true, compact: true, fold: true, summary: (shown) => <span className="font-normal text-cz-2">{`${(shown.reduce((total, r) => total + r.age, 0) / shown.length).toFixed(1)} years`}</span> },
-        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => amount(r.value), summary: (shown) => sum(shown, "value") },
-        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => amount(r.salary), summary: (shown) => sum(shown, "salary") },
+        { key: "age", header: "Age", numeric: true, compact: true, fold: !lead, mobilePinned: lead, summary: (shown) => <span className="font-normal text-cz-2">{`${(shown.reduce((total, r) => total + r.age, 0) / shown.length).toFixed(1)} years`}</span> },
+        { key: "value", header: "Value", numeric: true, compact: true, render: (r) => r.value.toLocaleString("en-GB"), summary: (shown) => total(shown, "value") },
+        { key: "salary", header: "Salary", numeric: true, compact: true, render: (r) => r.salary.toLocaleString("en-GB"), summary: (shown) => total(shown, "salary") },
         { key: "status", header: "Status", compact: true, render: (r) => <ZonePill>{r.status}</ZonePill> },
+        ...extra,
       ]}
     />
   );
 }
 
-export const Summary: Story = { render: () => <SummaryTable engine={TanstackDataTable} /> };
-export const SummaryClassic: Story = { render: () => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} /> };
+type SummaryStory = StoryObj<SummaryArgs>;
+export const Summary: SummaryStory = { args: SUMMARY_ARGS, render: (args) => <SummaryTable engine={TanstackDataTable} {...args} /> };
+export const SummaryClassic: SummaryStory = { args: SUMMARY_ARGS, render: (args) => <SummaryTable engine={DataTable as unknown as typeof TanstackDataTable} {...args} /> };
 
 export const Cells: Story = {
   render: () => (

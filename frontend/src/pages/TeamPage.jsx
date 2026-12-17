@@ -51,7 +51,7 @@ import ContractsTab from "../components/team/ContractsTab.tsx"; // #6855
 import { readSquadSort, writeSortParams, SQUAD_SORT_PARAM, SQUAD_DIR_PARAM } from "../components/team/contractsTabModel.ts"; // #6855
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
-import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions } from "../components/team/squadActionModel.ts"; // #9447
+import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationProgress, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -869,9 +869,9 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: "value",
       numeric: true,
       compact: true,
-      // #9447: aldrig guld-tal (TASTE P3), og beløb med CZ$ (P13).
+      // #9447: aldrig guld-tal (TASTE P3). CZ$ står kun i sumlinjen (ejer 17/12).
       render: (r) => <span className="text-cz-1 font-semibold">{formatNumber(getRiderMarketValue(r))}</span>,
-      summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(rows.reduce((sum, r) => sum + getRiderMarketValue(r), 0))}</span>,
+      summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</span>,
     },
     {
       key: "salary",
@@ -880,7 +880,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       numeric: true,
       compact: true,
       render: (r) => <span className="text-cz-2">{formatNumber(r.salary || 0)}</span>,
-      summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(rows.reduce((sum, r) => sum + (r.salary || 0), 0))}</span>,
+      summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(sumOf(rows.map((r) => r.salary)))}</span>,
     },
     // #3956: popularitet var kun synlig på markedet/rytterprofilen (#3622) —
     // spillere efterspurgte den på holdoversigten (samme rå riders.popularity-

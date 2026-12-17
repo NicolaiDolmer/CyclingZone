@@ -2,12 +2,12 @@
 // fast nederst. Selve fastlåsningen måles i browseren: tests/storybook/catalog.spec.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RAIL_HEIGHT_VAR, summaryBottomCss, summaryCells, summaryShown } from "./summaryRowModel.ts";
+import { RAIL_HEIGHT_VAR, SUM_GAP, summaryBottomCss, summaryCells, summaryShown, sumLines, sumsCollide, withoutSums } from "./summaryRowModel.ts";
 import { ariaRowCount } from "./tanstackTableModel.ts";
-import { summaryCellClass } from "../dataTableStyles.js";
+import { summaryCellClass, summaryTextClass } from "../dataTableStyles.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (file: string) => readFileSync(join(here, file), "utf8");
@@ -34,9 +34,20 @@ test("slukket som standard: uden etiket eller uden rækker er der ingen sumlinje
   assert.match(classic, /summaryLabel = \/\*\* @type \{any\} \*\/ \(null\),/);
 });
 
-test("ingen anden side end Mit hold tænder sumlinjen uden at det ses her", () => {
+// Sider, ejeren har sagt ja til. Mit hold føjes til i sin egen PR (#9492).
+const SUMMARY_PAGES: string[] = [];
+
+test("kun sider på listen tænder sumlinjen", () => {
   // Nye sider føjes til listen i samme PR som ejerens ja til dem (#9447: «Gælder Mit hold først»).
-  assert.doesNotMatch(read("../../../pages/RidersPage.jsx"), /summaryLabel/);
+  const src = join(here, "../../..");
+  const users = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /\.(jsx?|tsx?)$/.test(file) && !/\.test\./.test(file) && !file.startsWith("components/ui/dataTable/") && file !== "components/ui/DataTable.jsx")
+    .filter((file) => {
+      const code = readFileSync(join(src, file), "utf8");
+      return /DataTable/.test(code) && /\bsummaryLabel\b/.test(code);
+    });
+  assert.deepEqual(users.sort(), SUMMARY_PAGES);
 });
 
 test("etiketten står over kolonnerne til og med navnet; resten får én celle pr. kolonne", () => {
@@ -81,9 +92,62 @@ test("cellens stil: hairline og fast flade uden skygge; runde hjørner kun på t
   assert.match(desktop, /tabular-nums/);
   assert.match(desktop, /before:bg-cz-table-sum\b/);
   assert.doesNotMatch(desktop, /shadow|rounded/);
+  // Den faste linje kræver ingen bredde, og teksten brydes hellere, end den skjules.
+  for (const label of [true, false]) {
+    const text = summaryCellClass({ label, numeric: !label, placement: "page", mobile: true });
+    assert.doesNotMatch(text, /truncate|overflow-hidden|nowrap/);
+  }
+  // En kolonne, der står fast i højre kant, har sin sum fast samme sted.
+  assert.match(summaryCellClass({ stickyEnd: true, placement: "page" }), /\bz-table-corner\b.*\bright-0\b/);
+  assert.match(row, /stickyEnd: !mobile && col\.stickyEnd,/);
   const phone = summaryCellClass({ label: true, placement: "page", mobile: true, first: true });
   assert.match(phone, /before:rounded-tl-cz/);
   assert.doesNotMatch(summaryCellClass({ label: true, placement: "static", mobile: true, first: true }), /rounded|\bsticky\b/);
+});
+
+test("pladsen er almindelig CSS: teksten ønsker sin bredde, men kræver den kun ved vandret rul", () => {
+  const sumText = summaryTextClass({ numeric: true });
+  assert.match(sumText, /(^| )grid-cols-\[minmax\(0,max-content\)\]/);
+  assert.match(sumText, /group-data-\[fit=wide\]\/sum:grid-cols-\[max-content\]/);
+  // Etiketten brydes altid; den gør aldrig navnekolonnen bredere ved rul.
+  assert.doesNotMatch(summaryTextClass({ label: true }), /fit=wide|nowrap/);
+  // To gennemsnit i matrix-kolonner (4 px imellem) får også 8 px luft.
+  assert.match(summaryTextClass({ numeric: true, tight: "matrix" }), /\bpx-0\.5\b/);
+  // Kun én målt nødform ("rows"); "wide" er vandret rul, "none" er låsens egen måling.
+  const styles = read("../dataTableStyles.js") + row;
+  assert.match(summaryCellClass({ placement: "box" }), /group-data-\[fit=none\]\/sum:max-w-0/);
+  assert.deepEqual([...new Set([...styles.matchAll(/data-\[fit=(\w+)\]/g)].map((m) => m[1]))].sort(), ["none", "rows", "wide"]);
+});
+
+test("den virtualiserede krop låser kolonnerne uden sumlinjens egen bredde", () => {
+  for (const before of [{ fit: "wide" }, {}] as Record<string, string>[]) {
+    const dataset = { ...before };
+    const table = { tFoot: { rows: [{ dataset }] } } as unknown as HTMLTableElement;
+    let during: string | undefined;
+    withoutSums(table, () => { during = dataset.fit; });
+    assert.equal(during, "none");
+    assert.deepEqual(dataset, before);
+  }
+  // Uden sumlinje kører låsen stadig, præcis én gang.
+  let runs = 0;
+  withoutSums(null, () => { runs += 1; });
+  assert.equal(runs, 1);
+});
+
+test("to summer støder kun sammen på samme linje", () => {
+  const box = (left: number, right: number, top = 0) => ({ left, right, top, bottom: top + 16 });
+  assert.equal(sumsCollide([box(0, 50), box(50 + SUM_GAP, 90)]), false);
+  assert.equal(sumsCollide([box(0, 50), box(50 + SUM_GAP - 1, 90)]), true);
+  assert.equal(sumsCollide([box(0, 50), box(30, 90, 16)]), false);
+  assert.equal(sumsCollide([]), false);
+});
+
+test("sidste udvej: summer uden plads fordeles på så få linjer som muligt", () => {
+  const spans = [{ left: 0, right: 80 }, { left: 140, right: 190 }, { left: 160, right: 250 }, { left: 230, right: 300 }];
+  assert.deepEqual(sumLines(spans), [0, 0, 1, 0]);
+  assert.deepEqual(sumLines([{ left: 0, right: 90 }, { left: 10, right: 95 }, { left: 20, right: 99 }]), [0, 1, 2]);
+  // En etiket i to linjer optager begge; en sum uden for den må stadig stå øverst.
+  assert.deepEqual(sumLines([{ left: 0, right: 90, lines: 2 }, { left: 60, right: 120 }, { left: 130, right: 190 }]), [0, 2, 0]);
 });
 
 test("aria-rowcount tæller sumlinjen med", () => {

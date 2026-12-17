@@ -26,6 +26,46 @@ export interface SummaryColumn<Row = any, Node = any> {
 /** Skinnens målte højde (TableFrame); 0 når der ingen skinne er. */
 export const RAIL_HEIGHT_VAR = "--table-rail-height";
 
+/** Mindste luft mellem to tekster på linjen. Tættere på kan to summer læses som ét tal. */
+export const SUM_GAP = 8;
+
+interface SumSpan { left: number; right: number; /** Linjer, teksten selv fylder (etiketten må brydes). */ lines?: number }
+interface SumBox extends SumSpan { top: number; bottom: number }
+
+/** Nødformen "rows": den øverste linje, hvor teksten har SUM_GAP til alt, der allerede står der. */
+export function sumLines(boxes: readonly SumSpan[]): number[] {
+  const ends: number[] = [];
+  return boxes.map(({ left, right, lines = 1 }) => {
+    let line = 0;
+    while (ends.slice(line, line + lines).some((end) => left < end + SUM_GAP)) line += 1;
+    for (let i = line; i < line + lines; i += 1) ends[i] = right;
+    return line;
+  });
+}
+
+/** Står to nabotekster på samme linje med mindre end SUM_GAP imellem? */
+export function sumsCollide(boxes: readonly SumBox[]): boolean {
+  return boxes.some((box, i) => {
+    const before = boxes[i - 1];
+    return i > 0 && box.top < before.bottom && before.top < box.bottom && box.left < before.right + SUM_GAP;
+  });
+}
+
+/**
+ * Kører `lock` med kolonnernes bredder, som de er uden sumlinjen. Den virtualiserede krop
+ * låser overskrifterne til deres største bredde; summerne må ikke låses med, ellers bliver
+ * tabellen bredere end rækkerne gør den. Rækken bliver stående, så intet ruller.
+ */
+export function withoutSums(table: HTMLTableElement | null | undefined, lock: () => void): void {
+  const row = table?.tFoot?.rows[0];
+  if (!row) return lock();
+  const fit = row.dataset.fit;
+  row.dataset.fit = "none";
+  lock();
+  if (fit === undefined) delete row.dataset.fit;
+  else row.dataset.fit = fit;
+}
+
 /** Er sumlinjen tændt? Kun når siden har givet en etiket, og der er rækker at lægge sammen. */
 export function summaryShown(label: unknown, rowCount: number): boolean {
   return label != null && label !== false && label !== "" && rowCount > 0;

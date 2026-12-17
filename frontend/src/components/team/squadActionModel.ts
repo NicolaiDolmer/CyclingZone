@@ -71,6 +71,11 @@ export function activeSquadAction(picked: SquadFilterKey | null, actions: SquadA
   return picked && actions.some((action) => action.key === picked) ? picked : null;
 }
 
+/** Sumlinjens tal: en rytter uden kendt beløb tæller 0, så der aldrig står NaN. */
+export function sumOf(values: unknown[]): number {
+  return values.reduce<number>((sum, value) => sum + (Number.isFinite(Number(value)) ? Number(value) : 0), 0);
+}
+
 /** Gennemsnitsalderen af de viste ryttere; ryttere uden kendt alder tæller ikke med. */
 export function averageAge(ages: (number | null | undefined)[]): number | null {
   const known = ages.filter((age): age is number => typeof age === "number" && Number.isFinite(age));

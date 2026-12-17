@@ -43,6 +43,24 @@ test("#9447 vaerdi og loen: rene tal i raekkerne, CZ$ kun i sumlinjen, aldrig gu
   }
 });
 
+test("#9447 sumlinjen: tal efter navnet, sand etiket og ingen NaN", () => {
+  const columns = teamPageSource.match(/const overviewColumns = \[\n[\s\S]*?\n {2}\];/)?.[0] ?? "";
+  const nameAt = columns.indexOf("\n    nameColumn,");
+  const firstSum = columns.indexOf("summary:");
+  // En sum i en kolonne før navnet ville stå under etiketten og forsvinde uden advarsel.
+  assert.ok(nameAt > 0 && firstSum > nameAt, "kolonner med en sum skal stå efter navnet");
+  for (const column of ["nationColumn", "nameColumn"]) {
+    const block = teamPageSource.match(new RegExp(`const ${column} = \\{\\n[\\s\\S]*?\\n {2}\\};`))?.[0] ?? "";
+    assert.ok(block, column);
+    assert.doesNotMatch(block, /\bsummary:/, column);
+  }
+  // Etiketten tæller de samme rækker, som tabellen viser og lægger sammen; ingen sideinddeling.
+  assert.match(teamPageSource, /rows=\{tableEngine\.ready \? displayRiders : \[\]\}/);
+  assert.match(teamPageSource, /summaryLabel=\{[^}]*t\("squad\.summary\.total", \{ count: displayRiders\.length \}/);
+  assert.doesNotMatch(teamPageSource, /pagination|pageSize/i);
+  assert.equal(columns.match(/formatCz\(sumOf\(rows\.map\(/g)?.length, 2, "summerne tåler manglende beløb");
+});
+
 // #4498: begge sprog. Hintet staar mellem to rigtige prev/next-knapper, saa en
 // glyf-pil dér er ikke bare et forbudsliste-brud men en falsk knap.
 for (const lang of ["en", "da"]) {
