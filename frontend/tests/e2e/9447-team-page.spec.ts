@@ -170,7 +170,8 @@ for (const tanstack of [false, true]) {
     test.setTimeout(120_000);
     const phone = (page.viewportSize()?.width ?? 1280) <= 640;
     if (phone) await page.setViewportSize({ width: 360, height: 740 });
-    await openTeam(page, { tanstack, riders: BIG });
+    // Som hos spillerne i dag: små bogstaver i overskrifterne.
+    await openTeam(page, { tanstack, riders: BIG, extraFlags: { sentence_case_8725: true } });
     await expect(bodyRows(page)).toHaveCount(25);
 
     if (!phone) {
@@ -246,6 +247,17 @@ for (const tanstack of [false, true]) {
     await expect(stacked).toHaveCount(0);
     const wide = await measureSums(page);
     expect(wide.table.right, "bred skærm: én linje uden vandret rul").toBeLessThanOrEqual(wide.frame.right + 0.5);
+
+    // Bedste rolle nu sorteres efter det viste ord: første tryk A til Å, næste vender.
+    const roleWords = () => page.locator("[data-best-role]").allInnerTexts();
+    const roleHeader = page.getByRole("columnheader", { name: /^Best role now/ });
+    await roleHeader.getByRole("button").click();
+    await expect(roleHeader).toHaveAttribute("aria-sort", "ascending");
+    const words = await roleWords();
+    expect(words).toEqual([...words].sort((a, b) => a.localeCompare(b, "en")));
+    await roleHeader.getByRole("button").click();
+    await expect(roleHeader).toHaveAttribute("aria-sort", "descending");
+    await expect.poll(roleWords).toEqual([...words].reverse());
 
     // Sortering efter nation findes i Evner, og den bliver stående tilbage i Overblik.
     await page.getByRole("button", { name: "Abilities" }).click();
@@ -324,5 +336,11 @@ for (const tanstack of [false, true]) {
     await revealMobileTableColumn(page, /^Bedste rolle nu$/);
     await expect(bodyRows(page).first().getByText("Etapeløbsrytter").filter({ visible: true })).toHaveCount(1);
     await expect(bodyRows(page).first().getByRole("cell").first()).toHaveText(/\d+ år$/, { useInnerText: true });
+
+    // Og så kan der sorteres efter den.
+    const roleHeader = page.getByRole("columnheader", { name: /^Bedste rolle nu/ });
+    await roleHeader.getByRole("button").click();
+    await expect(roleHeader).toHaveAttribute("aria-sort", "ascending");
+    await expect(bodyRows(page).first()).toContainText("Bjergrytter");
   });
 }

@@ -51,6 +51,7 @@ import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { useRiderReputation } from "../lib/useRiderReputation.ts";
 import { useRolesFit } from "../components/team/useRolesFit.ts"; // #9447
 import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
+import { bestRoleRanks } from "../components/team/bestRoleRank.ts"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
 import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
@@ -679,6 +680,11 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   const viewRiders = squadView === "upcoming"
     ? riders.filter(r => !r._isOutgoing)
     : riders.filter(r => !r._isIncoming);
+  const bestRoleWord = (r) => {
+    const { role } = riderBestRole(r);
+    return role ? tTypes(`types.${role}`) : null;
+  };
+  const roleRanks = bestRoleRanks(viewRiders.map(bestRoleWord), i18n.language);
   const displayRidersBase = viewRiders
     .filter(r => squadFilter.isVisible(r))
     .filter(r => !activeAction || matchesSquadAction(activeAction, r, actionContext))
@@ -692,6 +698,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       _scoutMid: scoutSortValue(scouting.estimateFor(r.id)),
       _progValue: prognosisViewValue(prognosisViewOf(scouting.estimateFor(r.id))), // #8523
       _ovr: riderOverallRating(r),
+      _bestRoleRank: roleRanks.get(bestRoleWord(r)) ?? null, // #9447
     }));
   // #8523: tændt potential_estimate_display får Potentiale en egen kolonne lige efter Rating,
   // og Prognose (egne ryttere, samlet rating) står ved siden af. Slukket er alt som i dag.
@@ -764,6 +771,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     key: "best_role",
     header: tTypes("bestRole.label"),
     mobileLabel: tTypes("bestRole.label"),
+    sortKey: "_bestRoleRank", // efter det viste ord
     compact: true,
     render: (r) => {
       const { role } = riderBestRole(r);
