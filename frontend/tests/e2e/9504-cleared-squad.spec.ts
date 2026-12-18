@@ -459,9 +459,13 @@ test("Massegem med trupper og afmeldinger, svaret på afmeldingerne går tabt: t
   await page.getByTestId("planning-bulk-withdraw").click();
   await page.getByTestId("planning-bulk-save").click();
   const draft = page.getByTestId("planning-bulk-draft");
-  await expect(draft).toContainText("Trupperne blev gemt. Vi fik intet svar om afmeldingerne. Listen viser nu, om de blev gemt.");
+  await expect(draft).toContainText("Trupperne blev gemt. Der kom intet svar om afmeldingerne, så listen viser nu, om de blev gemt.");
   await expect(draft).not.toContainText("Afmeldingerne blev ikke gemt");
-  await shot(page, "massegem-afmeld-uden-svar", [draft]);
+  // Serveren har ikke afmeldt løbet: efter genlæsningen viser listen dens status, ikke kladdens "Afmeldt".
+  const next = page.getByTestId("planning-race-row").filter({ hasText: "Giro del Piceno" });
+  await expect(next).not.toContainText("Afmeldt");
+  await expect(next).not.toContainText("Kladde", { ignoreCase: true });
+  await shot(page, "massegem-afmeld-uden-svar", [draft, next]);
 });
 
 test("Ryd og gem nåede aldrig serveren, derefter Kassér: den gemte trup er der stadig (#9504)", async ({ page }) => {

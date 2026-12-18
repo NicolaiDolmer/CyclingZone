@@ -41,6 +41,14 @@ import { indexGeneratorBindings, generatorBindingLocks } from "./raceEntryGenera
  * `floor` når løbet allerede har manuelle ryttere (gulvet minus dem). Ellers gulvet,
  * dog aldrig over løbets max.
  */
+// #9504: apply_race_entry_unit_batch findes ikke (PGRST202 / 42883 / "does not exist").
+function isMissingUnitBatchRpc(err) {
+  if (!err) return false;
+  const message = String(err.message ?? "");
+  return (err.code === "PGRST202" || err.code === "42883" || /could not find the function|does not exist/i.test(message))
+    && message.includes("apply_race_entry_unit_batch");
+}
+
 export function raceEntryFloor(race) {
   if (Number.isFinite(race?.floor)) return Math.max(0, race.floor);
   const max = race?.sizeRule?.max;
@@ -1150,6 +1158,37 @@ export async function runRaceEntryGenerator({
     return { toInsert, toDelete, toVacate, promotions, vacateNetHelper };
   }
 
+  // #9504: per-enheds-vejens indsaetning under holdlaasen. RPC'en tjekker ryddet-maerket og
+  // frysningen i samme transaktion som skrivningen. Findes den ikke, eller kan den ikke koere
+  // (#4163: constrainten er ikke deferrable), skrives der direkte som foer: skrivningen maa ikke
+  // stoppe, og tjekket ved afvist batch (trin 10b) har allerede fjernet de kendte rydninger.
+  // Returnerer { error } som en direkte skrivning; onCleared kaldes, naar RPC'en sprang over.
+  async function insertUnitUnderTeamLock({ raceId, teamId, payload, onCleared }) {
+    const direct = () => supabase.from("race_entries").upsert(payload, { onConflict: "race_id,rider_id", ignoreDuplicates: true });
+    if (typeof supabase.rpc !== "function") return direct();
+    let res;
+    try {
+      res = await supabase.rpc("apply_race_entry_unit_batch", {
+        p_team_id: teamId,
+        p_units: [{
+          race_id: raceId, vacate: [], deletes: [], promotions: [],
+          inserts: payload.map((r) => ({
+            rider_id: r.rider_id, race_role: r.race_role,
+            ...(r.auto_filled_source !== undefined ? { auto_filled_source: r.auto_filled_source } : {}),
+          })),
+        }],
+      });
+    } catch (thrown) {
+      return { error: thrown }; // best-effort: behandles som en {error}-afvisning af kalderen.
+    }
+    const error = res?.error ?? null;
+    if (isMissingUnitBatchRpc(error) || isConstraintNotDeferrable(error)) return direct();
+    if (error) return { error };
+    const skippedCleared = res?.data?.skipped_cleared;
+    if (Array.isArray(skippedCleared) && skippedCleared.includes(raceId)) onCleared();
+    return { error: null };
+  }
+
   // Anvend diff'et (vacate → insert → delete → promote) for ÉN (race,team)-enhed mod
   // det givne desired/existing-rollekort. Ekstraheret (#2436) så retry'en efter en
   // uq_race_entries_*-kollision kan kalde PRÆCIS samme skrivelogik igen med et frisk
@@ -1189,10 +1228,23 @@ export async function runRaceEntryGenerator({
     if (toInsert.length) {
       // #5246: tolerant hvis auto_filled_source ikke findes endnu (deploy-vinduet).
       // #9231 fund 3: dropRejectedRiders — en rytter afregnet efter sweepens laesning tages ud.
-      const { error: insErr, writtenRows } = await writeRaceEntriesWithSource({
+      // #9504: indsaetningen gaar gennem apply_race_entry_unit_batch (kun denne enheds inserts),
+      // saa ryddet-tjekket sker under holdlaasen, som replace_manager_race_selections ogsaa tager.
+      // Et direkte insert kunne lande, efter at manageren havde ryddet og gemt.
+      let clearedNow = false;
+      const { error: rawInsErr, writtenRows } = await writeRaceEntriesWithSource({
         supabase, rows: toInsert, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
         dropRejectedRiders: true,
+        writeRows: (payload) => insertUnitUnderTeamLock({ raceId, teamId, payload, onCleared: () => { clearedNow = true; } }),
       });
+      if (clearedNow) {
+        const clearedErr = new Error(`race ${raceId}/team ${teamId} was cleared by the manager during the sweep (#9504)`);
+        clearedErr.clearedByManager = true; // applyUnitWithRecovery springer enheden over
+        throw clearedErr;
+      }
+      const insErr = rawInsErr && /sweep_rider_bound/.test(String(rawInsErr.message || ""))
+        ? { ...rawInsErr, message: `no_rider_double_booking (sweep_rider_bound): ${rawInsErr.message}` }
+        : rawInsErr;
       if (insErr) {
         // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
         // sweepets egen kronologiske binding-tildeling (findManualOverlapConflicts/
@@ -1427,6 +1479,17 @@ export async function runRaceEntryGenerator({
       // afviste rækkerne. Udfaldet ER det ønskede — et drænende hold skal ikke have
       // flere tilmeldinger — så enheden springes over som enhver anden ikke-egnet
       // enhed i stedet for at tælle som en fejlet enhed og fyre en Sentry-alarm.
+      // #9504: manageren ryddede løbet efter vores læsning (tjekket under holdlåsen) —
+      // intet er indsat, og løbet skal stå tomt. Sprunget over, ikke en fejl.
+      if (err?.clearedByManager) {
+        skipped += 1;
+        return false;
+      }
+      // #9504: insert-RPC'en afviser et løb, der er frosset siden genlæsningen (som #7445).
+      if (/sweep_race_lineup_frozen/.test(String(err?.message || ""))) {
+        skipped += 1;
+        return false;
+      }
       if (isDrainingAiObligation(err)) {
         skipped += 1;
         console.warn(

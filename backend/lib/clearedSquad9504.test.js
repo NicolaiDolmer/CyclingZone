@@ -30,9 +30,10 @@ async function database(t) {
 }
 
 /** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler; `failUndo`: det samme for oprydningen;
- *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses; `failCheck`: mærket kan ikke læses. */
+ *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses (eller `failRiders(n)`: den n'te læsning fejler); `failCheck`: mærket kan ikke læses. */
 function client(db, { failMark = () => false, failUndo = false, lostMark = () => false, failRiders = false, failCheck = false } = {}) {
   let marks = 0;
+  let riderReads = 0;
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
   return {
     db,
@@ -41,7 +42,7 @@ function client(db, { failMark = () => false, failUndo = false, lostMark = () =>
         const params = [], where = [];
         const add = (sql) => (column, value) => { params.push(value); where.push(`${column} ${sql.replace("?", `$${params.length}`)}`); return q; };
         const q = { select: () => q, order: () => q, range: () => q, eq: add("= ?"), in: add("= ANY(?)"),
-          then: (ok, no) => (failRiders ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
+          then: (ok, no) => ((typeof failRiders === "function" ? failRiders(++riderReads) : failRiders) ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
             : run(`SELECT race_id FROM race_entries WHERE ${where.join(" AND ")}`, params)).then(ok, no) };
         return q;
       }
@@ -283,6 +284,25 @@ test("Ryd dag/alt: afvises gemmet, får løb, der var tomme i forvejen, ikke en 
 test("Ryd dag/alt: afvises gemmet, bliver en markering, der fandtes før på et tomt løb, stående", async (t) => {
   const supabase = client(await database(t));
   await single(supabase, CLEAR); // løb 0 er ryddet i forvejen
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: fails }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+});
+
+// #9504 (kontrol 2): kan rytterne ikke genlæses under oprydningen, fjernes alle de mærker, dette gem
+// skrev (kendt på tidspunktet), også på løb, der stadig har ryttere. Spilleren ser gemmets fejl.
+test("Ryd dag/alt: afvises gemmet, og kan rytterne ikke genlæses, fjernes alle gemmets nye mærker", async (t) => {
+  const supabase = client(await database(t), { failRiders: (n) => n >= 2 }); // 1. læsning før gemmet lykkes
+  await addRiders(supabase.db, ...RACE);
+  const errors = [];
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: fails, onError: (e) => errors.push(e.message) }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
+  assert.ok(errors.some((m) => /race_entry_clears undo/.test(m)), "genlæsningsfejlen meldes");
+});
+
+test("Ryd dag/alt: afvises gemmet, og kan rytterne ikke genlæses, bliver en markering, der fandtes før, stående", async (t) => {
+  const supabase = client(await database(t), { failRiders: (n) => n >= 2 });
+  await single(supabase, CLEAR); // løb 0 er ryddet i forvejen
+  await addRiders(supabase.db, ...RACE);
   await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: fails }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
 });

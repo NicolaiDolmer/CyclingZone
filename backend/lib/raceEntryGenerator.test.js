@@ -2784,6 +2784,38 @@ test("#9504: et løb, der ryddes midt i tick'et, røres ikke af per-enheds-fallb
   assert.ok(res.skipped >= 1, "det ryddede løb tælles som sprunget over");
 });
 
+// #9504 (kontrol 2): rydningen lander EFTER fallbackens genlæsning af mærkerne, lige før
+// skrivningen. Fallbackens indsættelse går gennem RPC'en under holdlåsen, som springer det
+// ryddede løb over; et direkte insert ville give løbet nye ryttere.
+test("#9504: en rydning mellem fallbackens genlæsning og skrivning holder løbet fri for nye ryttere", async () => {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const beforeA = new Set(crossed.filter((e) => e.race_id === "A").map((e) => e.rider_id));
+  const supabase = makeSupabase(state, { batchRpc: true });
+  const realRpc = supabase.rpc.bind(supabase);
+  let call = 0;
+  const unitCalls = [];
+  supabase.rpc = async (name, params) => {
+    call += 1;
+    if (call === 1) return { data: null, error: { message: "sweep_rider_bound" } }; // batchen afvises
+    unitCalls.push(params.p_units.map((u) => u.race_id));
+    if (params.p_units.length === 1 && params.p_units[0].race_id === "A") {
+      state.race_entry_clears.push({ race_id: "A", team_id: params.p_team_id }); // ryddet før låsen
+      return { data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: ["A"] }, error: null };
+    }
+    return realRpc(name, params);
+  };
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  const nowA = state.race_entries.filter((e) => e.race_id === "A").map((e) => e.rider_id);
+  assert.ok(unitCalls.some((ids) => ids.length === 1 && ids[0] === "A"), "fallbacken indsatte A gennem RPC'en");
+  assert.deepEqual(nowA.filter((id) => !beforeA.has(id)), [], "det ryddede løb fik ingen nye ryttere");
+  assert.ok(res.skipped >= 1, "det ryddede løb tælles som sprunget over");
+  // Det ryddede løb selv er ikke en fejlet enhed. (Krydsscenariets #5693-genskabelse i B kan
+  // stadig kollidere på kaptajnrollen, når målet A ikke lander; det er uafhængigt af #9504.)
+  assert.ok(!res.errors.some((e) => e.startsWith("A/")), "en rydning er ikke en fejl: " + JSON.stringify(res.errors));
+});
+
 // #9504: batchen lykkes, men RPC'en sprang ryddede løb over: de tælles som sprunget over, ikke som skrevet.
 test("#9504: et løb, RPC'en springer over som ryddet, tælles som sprunget over", async () => {
   const { crossed } = await crossedSeedFromDesired();

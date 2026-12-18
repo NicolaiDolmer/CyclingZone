@@ -92,6 +92,7 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  *   spilleren har ryddet løbet. Undtagelsen er løb, der var tomme uden markering FØR gemmet: dem har
  *   gemmet intet fjernet fra, så deres nye markering fjernes også. Ellers fik spilleren en fejl, mens
  *   assistenten alligevel sprang løbene over. En markering, der fandtes før, er spillerens egen og bliver stående.
+ *   Kan rytterne ikke genlæses, fjernes alle dette gems markeringer (kendt på tidspunktet, ikke ved en genlæsning).
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
  *      2, ville truppen ellers ende tom uden markering. Fejler det, og står et løb tomt uden markering,
  *      får spilleren en fejl (Gem igen retter det); ellers er løbet gemt.
@@ -135,18 +136,20 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 
 // Kun præcis de markeringer, dette gem skrev: en ældre, eller en fra en anden fane, har et andet
 // tidspunkt og bliver stående. Og kun for løb, der stadig har ryttere, eller som var tomme uden
-// markering før gemmet (`emptyBefore`). Kan rytterne ikke læses, fjernes kun dem i `emptyBefore`:
-// hellere et løb, spilleren har bedt om at få tomt, end en ryddet trup, der fyldes op.
+// markering før gemmet (`emptyBefore`). Kan rytterne ikke læses, fjernes alle dette gems mærker
+// (#9504, kontrol 2): ellers kunne et nyt mærke blive stående på et løb med ryttere og holde holdet
+// hjemme. Spilleren har fået gemmets fejl og kan trykke Gem igen.
 async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, emptyBefore = [], onError }) {
   if (!raceIds.length) return;
   try {
-    let withRiders = [];
+    let withRiders;
     try {
       const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
         .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
       withRiders = [...new Set(entries.map((r) => r.race_id))];
     } catch (err) {
       onError(new Error(`race_entry_clears undo: ${err.message}`));
+      withRiders = raceIds; // ukendt: fjern alt, dette gem skrev (cleared_at nedenfor)
     }
     const undo = [...new Set([...withRiders, ...emptyBefore])];
     if (!undo.length) return;

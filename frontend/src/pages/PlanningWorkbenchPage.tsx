@@ -596,6 +596,11 @@ function Workbench() {
       await Promise.all([fetchSeason({ quiet: true, signal: deadline.signal }), workbenchRef.current?.reread()]);
       deadline.dispose();
     });
+    // Blandet gem, intet svar paa afmeldingerne: trupperne er gemt, og kladden har kun afmeldingerne tilbage.
+    // Er saesonen hentet, viser listen serverens status (teksten lover det), ikke kladdens "afmeldt".
+    if (bulk.get().failure?.partial && !seasonUnsure.current) {
+      bulk.drop([...bulk.draft().kinds].filter(([, k]) => k === "withdraw").map(([id]) => id));
+    }
   };
   const undoDraft = () => {
     if (bulk.undo() && seasonUnsure.current) void fetchSeason();
