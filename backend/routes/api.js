@@ -51,6 +51,7 @@ import { handleAluntaWebhook } from "../lib/aluntaWebhook.js";
 import { handleEmailUnsubscribe } from "../lib/emailUnsubRoute.js";
 import { handleResendWebhook } from "../lib/resendWebhook.js";
 import { createCheckoutHandler } from "../lib/billingCheckout.js";
+import { rejectPlayAppPurchase } from "../lib/playAppPurchase.ts"; // #6584
 import { createPortalHandler } from "../lib/billingPortal.js";
 import { createAluntaClient } from "../lib/alunta.js"; // #4648 — scopet reconcile-for-team efter checkout.completed
 import { getFounderSeats } from "../lib/founderSeats.js";
@@ -1135,7 +1136,7 @@ const billingPortal = createPortalHandler({ supabase });
 // samme mønster som cron.js's modul-niveau aluntaClient.
 const aluntaClient = createAluntaClient();
 router.post("/billing/alunta-webhook", (req, res) => handleAluntaWebhook({ req, res, supabase, client: aluntaClient }));
-router.post("/billing/checkout", requireAuth, billingLimiter, (req, res) => billingCheckout(req, res));
+router.post("/billing/checkout", requireAuth, billingLimiter, rejectPlayAppPurchase, (req, res) => billingCheckout(req, res));
 // #2813: self-service opsigelse — signeret auto-login-link til Alunta-portalen.
 router.post("/billing/portal", requireAuth, billingLimiter, (req, res) => billingPortal(req, res));
 // Offentligt (ikke-sensitivt) — live seat-counter til /pro-siden (#1903).

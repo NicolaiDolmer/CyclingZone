@@ -45,7 +45,7 @@ test("recent dækker de seneste 6 uger; index har resten; månederne har alt", (
 
 test("punkterne bærer ingen interne noter og ingen ukendte felter", () => {
   const { items } = buildLangFiles(PATCHES, "da")["recent.da.json"];
-  const allowed = new Set(["k", "v", "d", "s", "a", "c", "r", "f", "ti", "b", "fb", "img", "hl", "rp"]);
+  const allowed = new Set(["k", "v", "d", "s", "a", "c", "r", "f", "ti", "b", "fb", "img", "hl", "rp", "pro"]);
   for (const it of items) {
     for (const key of Object.keys(it)) assert.ok(allowed.has(key), `${it.k}: ${key}`);
     assert.ok(it.a, `${it.k} mangler område`);

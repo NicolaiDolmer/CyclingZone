@@ -334,5 +334,13 @@
     "email_prefs_read_failed": "Je n’ai pas pu lire tes choix d’e-mail. Réessaie.",
     "email_prefs_invalid": "Ces choix d’e-mail ne sont pas valides.",
     "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie."
+  },
+  "dataState": {
+    "title": "Le chargement a échoué",
+    "description": "Rien n'a été perdu. Réessaie ou reviens en arrière.",
+    "network": "Impossible de joindre le serveur. Rien n'a été perdu. Vérifie ta connexion et réessaie.",
+    "waiting": "Le serveur a demandé une courte pause. Réessaie dans un instant.",
+    "retry": "Réessayer",
+    "back": "Retour"
   }
 }
