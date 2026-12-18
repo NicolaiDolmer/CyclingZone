@@ -75,7 +75,7 @@ const CHANNEL_NAME = "cz_consent_v1";
 const externalListeners = new Set();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL_NAME) : null;
 // Holder ikke processen i live (Node/test); i browseren er det en no-op.
-channel?.unref?.();
+/** @type {any} */ (channel)?.unref?.();
 
 function isAtLeastAsNew(next, current) {
   if (!current?.updated_at) return true;
