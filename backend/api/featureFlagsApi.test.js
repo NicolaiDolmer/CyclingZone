@@ -6,7 +6,7 @@ import test from "node:test";
 import express from "express";
 
 import { createFeatureFlagsRouter, readPlayerFeatureFlags } from "./featureFlagsApi.js";
-import { PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS, isStageFlagKey } from "../lib/stageFlagCatalog.js";
+import { PLAYER_DERIVED_FLAG_KEYS, PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS, isStageFlagKey } from "../lib/stageFlagCatalog.js";
 import { TABLE_FLAG_KEYS } from "../lib/tableRegistry.js";
 
 // #9329: én kontakt pr. tabel; alle er off, når rækken mangler.
@@ -133,10 +133,11 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
   assert.equal(res.headers.get("cache-control"), "no-store");
   const body = await res.json();
   assert.deepEqual(Object.keys(body).sort(), ["flags"]);
-  assert.deepEqual(Object.keys(body.flags).sort(), [...PLAYER_VISIBLE_FLAG_KEYS].sort());
+  assert.deepEqual(Object.keys(body.flags).sort(), [...PLAYER_VISIBLE_FLAG_KEYS, ...PLAYER_DERIVED_FLAG_KEYS].sort());
   assert.deepEqual(body.flags, {
     auto_accept_enabled: false,
     training_week_forecast: false,
+    training_midnight_settlement: false, // #9435 afledt
     race_engine_v4: false,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: false,
@@ -206,7 +207,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
 test("laeser KUN allowlistens noegler i app_config, aldrig resten af tabellen", async (t) => {
   const f = await fixture(t);
   const body = await (await f.call(null)).json();
-  assert.deepEqual(f.supabase.reads, [{ table: "app_config", columns: "key,value", column: "key", keys: [...PLAYER_VISIBLE_FLAG_KEYS] }]);
+  assert.deepEqual(f.supabase.reads, [{ table: "app_config", columns: "key,value", column: "key", keys: [...PLAYER_VISIBLE_FLAG_KEYS, "training_midnight_from"] }]);
   for (const secret of ["market_value_weekly_cap", "email_loop_enabled", "stage_scheduler_enabled"]) {
     assert.equal(Object.hasOwn(body.flags, secret), false, `${secret} laekkede ud af endpointet`);
   }
@@ -234,6 +235,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
   assert.deepEqual(body.flags, {
     auto_accept_enabled: false,
     training_week_forecast: false,
+    training_midnight_settlement: false, // #9435 afledt
     race_engine_v4: false,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: false,
@@ -339,6 +341,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
   assert.deepEqual(await readPlayerFeatureFlags(supabase), {
     auto_accept_enabled: false,
     training_week_forecast: false,
+    training_midnight_settlement: false, // #9435 afledt
     race_engine_v4: false,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: true,
@@ -405,6 +408,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
     training_week_forecast: false,
+    training_midnight_settlement: false, // #9435 afledt
     race_engine_v4: true,
     board_mandate_model_enabled: false,
     training_tick_per_race_day: true,
@@ -727,4 +731,22 @@ test("#8959: Train now flags accept only trigger stages and respect beta access"
       }
     });
   }
+});
+
+// #9435 pakke 0: det afledte flag foelger afregningens egen regel, og datoen forlader aldrig serveren.
+test("#9435 training_midnight_settlement: on fra og med tændingsdatoen, off før, ugyldig og slukket", async () => {
+  const flagFor = async (value, day) => {
+    const errors = [];
+    const flags = await readPlayerFeatureFlags(fakeSupabase(value === undefined ? {} : { training_midnight_from: value }), {
+      today: () => day, reportError: (error) => errors.push(error),
+    });
+    assert.equal(Object.hasOwn(flags, "training_midnight_from"), false, "datoen må ikke sendes");
+    return { on: flags.training_midnight_settlement, errors: errors.length };
+  };
+  assert.deepEqual(await flagFor("2026-12-22", "2026-12-22"), { on: true, errors: 0 });
+  assert.deepEqual(await flagFor("2026-12-22", "2026-12-23"), { on: true, errors: 0 });
+  assert.deepEqual(await flagFor("2026-12-22", "2026-12-21"), { on: false, errors: 0 });
+  assert.deepEqual(await flagFor("off", "2026-12-23"), { on: false, errors: 0 });
+  assert.deepEqual(await flagFor(undefined, "2026-12-23"), { on: false, errors: 0 });
+  assert.deepEqual(await flagFor("on", "2026-12-23"), { on: false, errors: 1 });
 });

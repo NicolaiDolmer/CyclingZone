@@ -47,8 +47,10 @@ const BETA_SENTENCE: Record<(typeof LANGS)[number], RegExp> = {
 
 test("tvillingerne er gatet paa Traen nu-kontakten, og kontakten er spiller-synlig", () => {
   const gates = HELP_BLOCK_FLAGS.dailytraining as Record<string, { flag: string; when: boolean }>;
-  assert.deepEqual(gates.trainNowBeta, { flag: FLAG, when: false });
-  assert.deepEqual(gates.trainNowInstant, { flag: FLAG, when: true });
+  // #9435: begge foelger ogsaa kl. 24-kontakten (off = disse, on = "<blok>Midnight").
+  const midnightOff = { flag: "training_midnight_settlement", when: false };
+  assert.deepEqual(gates.trainNowBeta, { flag: FLAG, when: false, and: midnightOff });
+  assert.deepEqual(gates.trainNowInstant, { flag: FLAG, when: true, and: midnightOff });
   const gateKeys: string[] = helpGateFlagKeys();
   assert.ok(gateKeys.includes(FLAG));
 });
@@ -72,7 +74,8 @@ test("ikke-beta ser beta-teksten, beta-tester og 'on' ser teksten for alle, aldr
 });
 
 test("tvillingerne staar lige efter runDayNow", () => {
-  const ids = [...source.matchAll(/\{ id: "(\w+)", kind: "text"/g)].map((m) => m[1]);
+  // #9435: kl. 24-tvillingerne staar hver lige efter sin blok og taeller ikke her.
+  const ids = [...source.matchAll(/\{ id: "(\w+)", kind: "text"/g)].map((m) => m[1]).filter((id) => !id.endsWith("Midnight"));
   const i = ids.indexOf("runDayNow");
   assert.deepEqual(ids.slice(i, i + 3), ["runDayNow", "trainNowBeta", "trainNowInstant"]);
 });

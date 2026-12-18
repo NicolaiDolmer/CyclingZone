@@ -333,6 +333,7 @@
     "saved_filters_invalid_payload": "Il n'y avait aucun filtre à déplacer",
     "email_prefs_read_failed": "Je n’ai pas pu lire tes choix d’e-mail. Réessaie.",
     "email_prefs_invalid": "Ces choix d’e-mail ne sont pas valides.",
-    "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie."
+    "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie.",
+    "previous_date_settling": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé."
   }
 }

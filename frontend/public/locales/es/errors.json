@@ -333,6 +333,7 @@
     "saved_filters_invalid_payload": "No había filtros que mover",
     "email_prefs_read_failed": "No pude leer tus opciones de correo. Inténtalo de nuevo.",
     "email_prefs_invalid": "Esas opciones de correo no son válidas.",
-    "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo."
+    "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo.",
+    "previous_date_settling": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine."
   }
 }

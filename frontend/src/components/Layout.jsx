@@ -20,6 +20,7 @@ import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 const FeedbackModal = lazyWithRetry(() => import("./FeedbackModal.jsx"));
 import MobileQuickNav from "./MobileQuickNav";
 import RaceControlBanner from "./RaceControlBanner";
+import PreviousDateSettlingNotice from "./PreviousDateSettlingNotice.tsx"; // #9435
 import RacePauseInfoBar from "./RacePauseInfoBar.tsx";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { Wordmark } from "./Brand";
@@ -1237,6 +1238,7 @@ export default function Layout({ viewerId } = {}) {
             intet når der ingen aktive ops_notices er (fetch fejler stille). */}
         <RaceControlBanner />
         <RacePauseInfoBar />{/* #7335 */}
+        <PreviousDateSettlingNotice />{/* #9435: et gem venter, mens gårsdagen tælles op */}
 
         {/* Mobile topbar — bevidst IKKE sticky: den skal scrolle med indholdet
             og ikke "følge med op" og stjæle plads på små skærme (#1007). */}

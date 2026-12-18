@@ -13,7 +13,7 @@ import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels } 
 import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
-import { betaAccessMockRoute } from "./betaAccessMock.js"; // #5259
+import { betaAccessMockRoute, previewMidnightSettlementEnabled } from "./betaAccessMock.js"; // #5259, #9435
 import { spoilerShieldPreviewRoute } from "./spoilerShieldPreviewMock.ts"; // #8388
 import { trainingProgramsMockRoute, previewSingleRaceDay, PREVIEW_TRAINING_PROGRAMS } from "./trainingProgramsMock.js"; // #4629
 import { trainingGroupsMockRoute } from "../components/training/groups/trainingGroupsPreviewMock.ts"; // #6000
@@ -417,6 +417,10 @@ export function installPreviewMock() {
         if (previewSingleRaceDay()) {
           const { dayClose: _dayClose, ...singleDay } = SEED_TRAINING;
           return jsonResponse(singleDay);
+        }
+        // #9435: ?midnight=1 svarer som backenden med afregning kl. 24 (ventetallet 24).
+        if (previewMidnightSettlementEnabled() && SEED_TRAINING.dayClose) {
+          return jsonResponse({ ...SEED_TRAINING, dayClose: { ...SEED_TRAINING.dayClose, opensAtHour: 24 } });
         }
         return jsonResponse(SEED_TRAINING);
       }

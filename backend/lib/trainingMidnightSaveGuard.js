@@ -64,7 +64,7 @@ export function createMidnightSaveGuard({ supabase, now = () => new Date(), capt
     if (!req.team?.id) return next();
     try {
       if (await isPreviousDateSettling(supabase, { teamId: req.team.id, now: now() })) {
-        return res.status(409).json({ error: PREVIOUS_DATE_SETTLING });
+        return res.status(409).json({ error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING });
       }
     } catch (error) {
       captureExceptionFn(error, { tags: { guard: "training_midnight_save" } });

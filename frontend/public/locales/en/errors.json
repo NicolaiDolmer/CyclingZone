@@ -333,6 +333,7 @@
     "saved_filters_invalid_payload": "There were no filters to move",
     "email_prefs_read_failed": "I could not read your email choices. Try again.",
     "email_prefs_invalid": "Those email choices are not valid.",
-    "email_prefs_failed": "I could not save your email choices. Try again."
+    "email_prefs_failed": "I could not save your email choices. Try again.",
+    "previous_date_settling": "Yesterday's training is being counted. You can save again once it's done."
   }
 }

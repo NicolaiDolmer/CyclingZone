@@ -71,3 +71,24 @@ export function isTrainingDateDue({ tickDate, today, hour, midnightFrom }) {
   if (tickDate > today) return false;
   return hour >= EVENING_SETTLEMENT_HOUR && !isMidnightSettledDate(tickDate, midnightFrom);
 }
+
+/** Kl. 24 dansk tid: afregningen for datoer fra og med tændingsdatoen. */
+export const MIDNIGHT_SETTLEMENT_HOUR = 24;
+
+/**
+ * Timen, dagens automatiske træning tidligst kører, til siden ("Opens at {hour}:00"). 24, når
+ * dagens dato afregnes ved midnat, ellers `eveningHour`. Kun en visning: en læsefejl giver
+ * dagens regel og meldes, så siden aldrig fejler på teksten.
+ * @param {any} supabase
+ * @param {{ today: string, eveningHour?: number, reportError?: (error: unknown) => void }} args
+ * @returns {Promise<number>}
+ */
+export async function trainingDayOpensAtHour(supabase, { today, eveningHour = EVENING_SETTLEMENT_HOUR, reportError = () => {} }) {
+  try {
+    return isMidnightSettledDate(today, await readTrainingMidnightFrom(supabase)) ? MIDNIGHT_SETTLEMENT_HOUR : eveningHour;
+  } catch (error) {
+    // best-effort: kun ventelinjens tal; fejlen sendes til kalderens Sentry via reportError.
+    reportError(error);
+    return eveningHour;
+  }
+}
