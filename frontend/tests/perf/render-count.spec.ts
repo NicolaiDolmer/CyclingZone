@@ -5,74 +5,28 @@
 // faste tryk. Tallet er det React Compiler skal sænke: en memoiseret komponent
 // springes over, når dens props er uændrede.
 //
-// Sådan tælles: en stub af React DevTools' globale hook (som også prod-buildet
-// kalder) får hver commit. Kun de fibre React faktisk arbejdede på i commit'en
-// besøges (et urørt undertræ genbruger forældrens gamle child-fiber), og en
-// komponent tæller når React satte PerformedWork-flaget (= render kørt).
+// Selve tælleren ligger i renderCounter.ts og er prøvet mod kendte renderantal
+// i renderCounter.test.ts.
 //
-// Kør (bygger og starter e2e-serveren selv, kun desktop-chromium):
-//   npx playwright test -c playwright.render-count.config.js
-// Resultatet skrives som JSON til RENDER_COUNT_OUT (standard: test-results/render-count.json).
+// Kør (bygger altid frisk med den aktuelle CZ_REACT_COMPILER, kun desktop-chromium):
+//   CZ_REACT_COMPILER=off npx playwright test -c playwright.render-count.config.js --repeat-each 3
+// Resultatet skrives som JSON til RENDER_COUNT_OUT (standard:
+// test-results/render-count-<tilstand>.json), og hver kørsel gemmer tilstanden.
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import process from "node:process";
+import { installRenderCounter, type Stats } from "./renderCounter.ts";
+import { reactCompilerMode } from "../../vite-plugins/react-compiler.js";
 import { installNetworkMocks, login, stabilizePage, json, raceResultsRoute } from "../e2e/fixtures.js";
 
-const OUT = process.env.RENDER_COUNT_OUT || "test-results/render-count.json";
-
-// Fibre er React-interne objekter uden offentlige typer.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Fiber = any;
-type Stats = { commits: number; renders: number; byName: Record<string, number> };
-
-function installRenderCounter() {
-  const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15]); // Function, Class, ForwardRef, Memo, SimpleMemo
-  const PERFORMED_WORK = 1;
-  const stats: Stats = { commits: 0, renders: 0, byName: {} };
-  const w = window as unknown as Record<string, unknown>;
-  const nameOf = (fiber: Fiber): string => {
-    let type = fiber.type;
-    if (type && typeof type === "object") type = type.render || type.type || type;
-    if (type && typeof type === "object" && type.render) type = type.render;
-    return (type && (type.displayName || type.name)) || "anonymous";
-  };
-  const visit = (fiber: Fiber): void => {
-    if (COMPONENT_TAGS.has(fiber.tag) && (fiber.flags & PERFORMED_WORK) === PERFORMED_WORK) {
-      stats.renders += 1;
-      const name = nameOf(fiber);
-      stats.byName[name] = (stats.byName[name] || 0) + 1;
-    }
-    // Urørt undertræ: forælderen beholdt sin gamle child-fiber.
-    if (fiber.alternate && fiber.child === fiber.alternate.child) return;
-    for (let child = fiber.child; child; child = child.sibling) visit(child);
-  };
-  w.__czRenders = {
-    stats,
-    reset() {
-      stats.commits = 0;
-      stats.renders = 0;
-      stats.byName = {};
-    },
-  };
-  w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
-    supportsFiber: true,
-    renderers: new Map(),
-    inject(this: { renderers: Map<number, unknown> }, renderer: unknown) {
-      const id = this.renderers.size + 1;
-      this.renderers.set(id, renderer);
-      return id;
-    },
-    onCommitFiberRoot(_id: number, root: { current: Fiber }) {
-      stats.commits += 1;
-      const current = root.current;
-      if (current.alternate && current.child === current.alternate.child) return;
-      for (let child = current.child; child; child = child.sibling) visit(child);
-    },
-    onCommitFiberUnmount() {},
-    onPostCommitFiberRoot() {},
-  };
-}
+// Bygget og målingen læser samme miljøvariabel; serveren genbruges aldrig
+// (playwright.render-count.config.js), så tilstanden passer til bygget.
+const COMPILER = reactCompilerMode(process.env);
+const OUT = process.env.RENDER_COUNT_OUT || `test-results/render-count-${COMPILER}.json`;
+// Fast ur (regel 16): samme dato i alle målinger, så datoafhængig tekst og
+// sortering ikke flytter tallene mellem to kørsler.
+const FROZEN_NOW = new Date("2026-12-18T12:00:00Z");
 
 async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
@@ -164,10 +118,11 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-const results: Record<string, { label: string; path: string; runs: unknown[] }> = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
+const results: Record<string, { label: string; path: string; runs: Array<{ compiler: string }> }> = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
 
 for (const scenario of SCENARIOS) {
   test(`render count: ${scenario.label}`, async ({ page }) => {
+    await page.clock.setFixedTime(FROZEN_NOW);
     await stabilizePage(page);
     await installNetworkMocks(page);
     if (scenario.mocks) await scenario.mocks(page);
@@ -182,10 +137,11 @@ for (const scenario of SCENARIOS) {
     await settle(page);
     const interaction = await snapshot(page);
     expect(load.commits, "tælleren fik ingen commits; hook-stubben virker ikke").toBeGreaterThan(0);
-    const runs = (results[scenario.id]?.runs ?? []).concat([{ load, interaction }]);
+    const previous = (results[scenario.id]?.runs ?? []).filter((run) => run.compiler === COMPILER);
+    const runs = [...previous, { compiler: COMPILER, load, interaction }];
     results[scenario.id] = { label: scenario.label, path: scenario.path, runs };
     mkdirSync(dirname(OUT), { recursive: true });
     writeFileSync(OUT, JSON.stringify(results, null, 2));
-    console.log(`${scenario.label}: indlæsning ${load.renders} gengivelser / ${load.commits} commits · tryk ${interaction.renders} / ${interaction.commits}`);
+    console.log(`[${COMPILER}] ${scenario.label}: indlæsning ${load.renders} gengivelser / ${load.commits} commits · tryk ${interaction.renders} / ${interaction.commits}`);
   });
 }
