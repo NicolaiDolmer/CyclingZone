@@ -167,3 +167,27 @@ test("#8878: på stadie beta følger serveren holdets ejer, som skærmen gør", 
   assert.equal((await start(db, NOW)).ok, true);
   assert.deepEqual(await start(db, NOW, PLAIN_TEAM), { ok: false, error: "max_level" });
 });
+
+test("#8878 (genkontrol 18/12): fejler både kigget og tilbagesætningen, betaler spilleren aldrig igen", async (t) => {
+  const db = await setup(t);
+  const first = await start(db, NOW);
+  await assert.rejects(mature(db, LATER, { beforeLook: async () => { throw new Error("afbrudt"); } }), /afbrudt/);
+  // Tilbagesætningen fejlede også: opgaven står som færdig uden kig.
+  await db.query("UPDATE scout_assignments SET status = 'completed', completed_at = $1 WHERE id = $2", [LATER.toISOString(), first.assignment.id]);
+  assert.equal((await start(db, new Date(LATER.getTime() + 60_000))).alreadyActive, true, "inden for vinduet: i gang");
+  const muchLater = new Date(LATER.getTime() + 60 * 60_000);
+  assert.deepEqual(await start(db, muchLater), { ok: false, error: "max_level" }, "efter vinduet skrives det betalte kig, og faldet er nulstillet");
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
+});
+
+test("#8878 (genkontrol 18/12): kontakten slukket, et dubletkald, mens kigget skrives, betaler ikke for samme niveau", async (t) => {
+  const db = await setup(t, { display: "off" });
+  // To kig i stedet for tre, så et normalt kig kan starte med kontakten slukket.
+  await db.query("DELETE FROM scout_actions WHERE id = (SELECT max(id) FROM scout_actions WHERE team_id = $1)", [TEAM]);
+  const first = await start(db, NOW);
+  assert.equal(first.ok, true);
+  let during;
+  await mature(db, LATER, { beforeLook: async () => { during = await start(db, LATER); } });
+  assert.deepEqual(during, { ok: false, error: "failed" });
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 3 });
+});

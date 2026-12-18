@@ -12,7 +12,7 @@ import { checkAvailableSpend } from "./availableBalance.js";
 import { createScoutAssignmentBeta2176 } from "./marketPurchase2176.ts";
 import { FINANCE_REASON } from "./economyConstants.js";
 import { hydrateCompletedVisibility } from "./scoutReportVisibility.js";
-import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
+import { lazyCompleteDueTargetAssignments, recordTargetLook } from "./scoutTargetMaturation.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { SCOUTING_CONFIG } from "./scouting.js";
 import { isPotentialEstimateDisplayEnabled } from "./potentialEstimateFlag.js"; // #8878
@@ -429,7 +429,8 @@ async function lostActiveLookRace(teamId, riderId, supabaseClient, refusal = { o
 // #8878: modningen melder opgaven færdig, FØR kigget er skrevet (scoutTargetMaturation).
 // I det vindue er der intet aktivt kig, men viden ser stadig gammel ud, så et klik ville
 // betale for det samme kig igen. Opgaven tæller derfor som i gang, til kigget er skrevet.
-// Vinduet er begrænset, så en afbrudt modning aldrig kan låse rytteren for altid.
+// Vinduet er begrænset, så en afbrudt modning aldrig låser rytteren: efter vinduet skriver
+// starten selv det betalte kig (findLookBeingRecorded), og der betales aldrig to gange.
 const LOOK_RECORDING_WINDOW_MS = 5 * 60_000;
 
 async function findLookBeingRecorded(teamId, riderId, supabaseClient, now) {
@@ -444,7 +445,7 @@ async function findLookBeingRecorded(teamId, riderId, supabaseClient, now) {
     .limit(1);
   if (error) throw new Error(`scoutAssignmentService: could not load the latest look for ${teamId}/${riderId}: ${error.message}`);
   const row = data?.[0];
-  if (!row || !(now.getTime() - Date.parse(row.completed_at) < LOOK_RECORDING_WINDOW_MS)) return null;
+  if (!row) return null;
   // Læses EFTER opgaven: er kigget skrevet imens, ser resten af starten det også.
   const { data: looks, error: lookError } = await supabaseClient
     .from("scout_actions")
@@ -455,7 +456,14 @@ async function findLookBeingRecorded(teamId, riderId, supabaseClient, now) {
     .limit(1);
   if (lookError) throw new Error(`scoutAssignmentService: could not load looks for ${teamId}/${riderId}: ${lookError.message}`);
   const recorded = looks?.[0] != null && Date.parse(looks[0].created_at) >= Date.parse(row.created_at);
-  return recorded ? null : activeLookResult(withReadyAt([row]), riderId);
+  if (recorded) return null;
+  // Inden for vinduet skriver modningen formentlig kigget lige nu: det tæller som i gang.
+  if (now.getTime() - Date.parse(row.completed_at) < LOOK_RECORDING_WINDOW_MS) return activeLookResult(withReadyAt([row]), riderId);
+  // Efter vinduet er modningen gået i stå (genkontrol 18/12): kigget er betalt, så det
+  // skrives nu, og starten fortsætter med det skrevne kig (typisk max_level). Rytteren
+  // låses aldrig, og der betales aldrig to gange for samme kig.
+  await recordTargetLook({ supabase: supabaseClient, assignment: row, now });
+  return null;
 }
 
 export async function startTargetAssignment({ teamId, riderId, seasonId }, supabaseClient, now = new Date()) {
@@ -493,7 +501,9 @@ export async function startTargetAssignment({ teamId, riderId, seasonId }, supab
     if (!plan.scout) return { ok: false, error: "capacity" };
   } else {
     // Kontakten slukket: som main, capacity før max_level. Et kig, der allerede er i gang
-    // på rytteren, er et afslag ("failed"), ikke en succes.
+    // på rytteren, også et, modningen er ved at skrive (genkontrol 18/12), er et afslag
+    // ("failed"), ikke en succes og aldrig en ny betaling for samme niveau.
+    if (await findLookBeingRecorded(teamId, riderId, supabaseClient, now)) return { ok: false, error: "failed" };
     level = await loadCurrentLevel(teamId, riderId, supabaseClient);
     plan = planAssignmentScout({ perStaff, scouts, active });
     if (!plan.scout) return { ok: false, error: "capacity" };

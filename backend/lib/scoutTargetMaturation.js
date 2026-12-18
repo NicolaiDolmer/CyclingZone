@@ -75,6 +75,14 @@ export async function completeTargetAssignment({ supabase, assignment, notify = 
   await notify({ supabase, assignment: { ...assignment, status: "completed" } });
 }
 
+// #8878 (genkontrol 18/12): skriv kigget for en opgave, der står som færdig uden kig
+// (modningen fejlede, og tilbagesætningen fejlede også). Kaldes af startTargetAssignment,
+// før et nyt kig kan starte, så spilleren aldrig betaler igen for et kig, der er betalt.
+// Samme genberegning som modningen: skriver kun det, der mangler.
+export async function recordTargetLook({ supabase, assignment, now = new Date() }) {
+  await insertTargetActions({ supabase, assignment, now });
+}
+
 // Giv en claimet opgave tilbage, når kigget ikke blev skrevet. Kun hvis den stadig står
 // som denne claim satte den; en fejl her logges ikke væk, men den oprindelige fejl vinder.
 async function releaseTargetClaim({ supabase, assignment }) {
