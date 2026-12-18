@@ -20,6 +20,9 @@ on:
       - 'backend/lib/**'
       - 'scripts/i18n-check-keys.mjs'
       - 'scripts/i18n-check-keys.test.mjs'
+      - 'scripts/check-i18n-keys.mjs'
+      - 'scripts/check-i18n-keys.test.mjs'
+      - 'scripts/check-i18n-keys-baseline.json'
       - 'scripts/i18n-check-key-parity.mjs'
       - 'scripts/i18n-check-key-parity.test.mjs'
       - 'scripts/i18n-check-delta-pending.mjs'
@@ -92,6 +95,15 @@ jobs:
 
       - name: Run i18n key-coverage check
         run: node scripts/i18n-check-keys.mjs
+
+      # #9088: en t()-noegle, der ikke findes i en, fejler her i stedet for at vise
+      # en raa noegle i spillet. Baseline-skralde (scripts/check-i18n-keys-baseline.json,
+      # maa kun skrumpe). Dynamiske noegler kan ikke tjekkes; de taelles i loggen.
+      - name: Test t()-key existence guard
+        run: node --test scripts/check-i18n-keys.test.mjs
+
+      - name: Run t()-key existence guard
+        run: node scripts/check-i18n-keys.mjs
 
       - name: Test i18n key-parity gate
         run: node --test scripts/i18n-check-key-parity.test.mjs

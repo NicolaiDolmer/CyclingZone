@@ -1,0 +1,23 @@
+{
+  "version": "4.04",
+  "date": "2026-05-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Rider value header no longer breaks awkwardly on mobile",
+      "en": {
+        "title": "Rider value reads cleanly on mobile",
+        "body": "The rider detail header no longer uses character-by-character wrapping for the value number on narrow screens. Long locale-formatted values now stay on one tidy line with overflow protection, while the full CZ$ value remains available on hover/title."
+      },
+      "da": {
+        "title": "Rytterværdi vises pænt på mobil",
+        "body": "Rytter-detail-headeren bruger ikke længere tegn-for-tegn linjeskift for værdien på smalle skærme. Lange locale-formaterede værdier bliver nu på én ryddelig linje med overflow-beskyttelse, mens den fulde CZ$-værdi stadig findes i hover/title."
+      },
+      "refs": [
+        655
+      ]
+    }
+  ]
+}

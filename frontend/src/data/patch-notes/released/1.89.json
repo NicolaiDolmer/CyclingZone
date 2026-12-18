@@ -1,0 +1,15 @@
+{
+  "version": "1.89",
+  "date": "2026-05-01",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Erstattet xlsx-biblioteket (afviklet",
+        "body": "Erstattet xlsx-biblioteket (afviklet, to kendte sårbarheder) med exceljs. XLSX-import af løbsresultater er upåvirket"
+      }
+    }
+  ]
+}

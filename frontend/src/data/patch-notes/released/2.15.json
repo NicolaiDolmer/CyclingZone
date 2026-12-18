@@ -1,0 +1,39 @@
+{
+  "version": "2.15",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Bestyrelse",
+        "body": "Bestyrelse: nyt explainer-kort øverst på /board for managers uden plan. Forklarer kort hvad bestyrelsen er, hvordan 1yr/3yr/5yr-strukturen virker, og hvilke KPI'er de vurderer på (resultater, økonomi, identitet, rangering)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tilfredshed → sponsor-modifier-tabellen vises i empty…",
+        "body": "Tilfredshed → sponsor-modifier-tabellen vises i empty-state så du forstår hvordan din indsats slår igennem på indkomsten allerede inden første forhandling"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "CTA 'Forhandl din første plan med bestyrelsen' åbner…",
+        "body": "CTA 'Forhandl din første plan med bestyrelsen' åbner wizardens 5-årsplan-trin. Og første gangs setup tvinger ikke længere wizarden op før du har set explaineren"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Kom-i-gang-kortets 'Vis mig hvordan' fungerer nu også…",
+        "body": "Kom-i-gang-kortets 'Vis mig hvordan' fungerer nu også på det fjerde trin (vælg bestyrelsesplan). Touren peger på de tre planer, sponsor-modifier og KPI-listen"
+      }
+    }
+  ]
+}

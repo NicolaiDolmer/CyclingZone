@@ -1,0 +1,55 @@
+{
+  "version": "5.27",
+  "date": "2026-06-12",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Form and fatigue in racing (activates at the season relaunch on 20 June)",
+      "en": {
+        "title": "Form and fatigue tweak race scores",
+        "body": "A rider's form and fatigue now affect race scores: good form gives a small edge, high fatigue a small penalty, capped at about ±3% so favorites still win on ability."
+      },
+      "da": {
+        "title": "Form og træthed påvirker løbsscoren",
+        "body": "En rytters form og træthed påvirker nu løbsscorer: god form giver en lille fordel, høj træthed en lille straf, begrænset til ca. ±3% så favoritterne stadig vinder på evne."
+      },
+      "refs": [
+        1306
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Form and fatigue in racing (activates at the season relaunch on 20 June)",
+      "en": {
+        "title": "Tough races drain your squad",
+        "body": "Race days build fatigue: mountain stages cost the most, flat stages the least. Riding harder races means your squad arrives at the next stage with less in the tank."
+      },
+      "da": {
+        "title": "Hårde løb dræner din trup",
+        "body": "Løbsdage opbygger træthed: bjergeetaper koster mest, flad etaper mindst. Hårdere løb betyder at din trup ankommer til næste etape med færre kræfter."
+      },
+      "refs": [
+        1306
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Form and fatigue in racing (activates at the season relaunch on 20 June)",
+      "en": {
+        "title": "Injured riders sit races out",
+        "body": "Injured riders are not auto-entered into races. If a rider is injured, they sit out until they recover."
+      },
+      "da": {
+        "title": "Skadede ryttere sidder løb over",
+        "body": "Skadede ryttere deltager ikke automatisk i løb. Er en rytter skadet, sidder de over til de er restituerede."
+      },
+      "refs": [
+        1306
+      ]
+    }
+  ]
+}

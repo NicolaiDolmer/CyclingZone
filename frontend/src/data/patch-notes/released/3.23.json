@@ -1,0 +1,16 @@
+{
+  "version": "3.23",
+  "date": "2026-05-12",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Klikbare holdnavne overalt (#316)",
+      "da": {
+        "title": "Klikbare holdnavne overalt (#316)",
+        "body": "Manager · Holdnavne er nu klikbare links på alle sider: Rangliste, Auktionshistorik, Rytterstatistik (holdnavn, bud-historik, handelshistorik), Indbakke/Ligaen-feed, Hall of Fame, Rytterrangliste, Løbshistorik (vinderhold) og Transfermarked (sælger + Fra/Til-mønstrene). Klik på et holdnavn navigerer direkte til holdets side."
+      }
+    }
+  ]
+}

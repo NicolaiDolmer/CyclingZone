@@ -1675,6 +1675,10 @@
       "contractWarnings": {
         "title": "¿Qué ciclistas reciben avisos de contrato?",
         "text": "Los avisos cubren a tus ciclistas sénior, sub-23, júnior y de la academia. Al cambiar de temporada, recibes un único mensaje con los ciclistas cuyos contratos caducan durante la nueva temporada, su plantilla y su valor. También recibes un aviso al fichar un ciclista o cambiarlo de plantilla si su contrato caduca en la temporada actual. Puedes renovar contratos de todas las plantillas en la pestaña Contratos de Mi equipo. Los ciclistas liberados al cambiar de temporada se agrupan en otro mensaje. Cambiar de plantilla no modifica el contrato, y la duración del contrato inicial de los fichajes de la academia se mantiene."
+      },
+      "seasonChangeReminder": {
+        "title": "Recordatorio antes del cambio de temporada",
+        "text": "Recibes un recordatorio en tu bandeja de entrada 7 días antes del cambio de temporada y otro 2 días antes, si pierdes ciclistas por contratos que caducan o por retirada. Indica los ciclistas y la fecha. Los equipos en pausa no lo reciben."
       }
     },
     "academy": {

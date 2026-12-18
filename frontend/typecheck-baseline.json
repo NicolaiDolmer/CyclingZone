@@ -2,8 +2,8 @@
   "../backend/lib/academyGraduation.js": {
     "TS18046": 4,
     "TS18047": 1,
-    "TS2322": 6,
-    "TS2339": 50,
+    "TS2322": 5,
+    "TS2339": 38,
     "TS2353": 3,
     "TS2741": 1,
     "TS8032": 1
@@ -205,8 +205,7 @@
   },
   "../backend/lib/i18nServer.js": {
     "TS2322": 1,
-    "TS2345": 2,
-    "TS2769": 1
+    "TS2345": 2
   },
   "../backend/lib/loanEngine.js": {
     "TS2339": 14,
@@ -438,7 +437,6 @@
     "TS2345": 2
   },
   "../backend/lib/tierRaceSelection.js": {
-    "TS18048": 1,
     "TS2322": 2,
     "TS2339": 4,
     "TS2345": 5,
@@ -2115,7 +2113,7 @@
   },
   "src/pages/KlubPage.jsx": {
     "TS2322": 3,
-    "TS2339": 5,
+    "TS2339": 2,
     "TS2345": 2,
     "TS2741": 1
   },

@@ -167,7 +167,8 @@ Den varsler kun ved udløb i indeværende sæson; leveringsfejl ændrer ikke han
 Sæsonskiftet samler udløbsvarsler og faktisk frigivne ryttere i én besked pr. hold og type,
 med navn, trup og eksisterende markedsværdi. Kontrakter-fanen omfatter alle ejede trupper,
 opdelt efter udløb og trup, med samme forlængelsesflow. Intake-kontraktens længde er urørt.
-Automatisk planlægning af før-skifte-påmindelsen hører til #7250.
+Før-skifte-påmindelsen (#7250) sendes automatisk 7 dage og 48 timer før skiftet, når ejeren tænder
+`season_transition_reminder_enabled` (`backend/lib/seasonTransitionReminder7250.js`). Alle trupper tæller med.
 
 | Regel | Beslutning | Hvad der ændres |
 |---|---|---|
