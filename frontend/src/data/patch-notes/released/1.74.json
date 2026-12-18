@@ -1,0 +1,15 @@
+{
+  "version": "1.74",
+  "date": "2026-04-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "/profil-siden viser nu korrekt Profil & Indstillinger.",
+        "body": "/profil-siden viser nu korrekt Profil & Indstillinger. Holdnavn og managernavn kan redigeres direkte her"
+      }
+    }
+  ]
+}

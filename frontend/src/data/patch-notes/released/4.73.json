@@ -1,0 +1,23 @@
+{
+  "version": "4.73",
+  "date": "2026-06-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Interface",
+      "en": {
+        "title": "Mobile logo links to your dashboard",
+        "body": "The Cycling Zone logo in the mobile top bar now links to your dashboard, matching the desktop sidebar and the usual web convention. The navigation item for the page you are already on is now marked as the current page and no longer looks clickable, so it is clear where you are. Based on click-data from the UI audit."
+      },
+      "da": {
+        "title": "Mobil-logo linker til dit dashboard",
+        "body": "Cycling Zone-logoet i den mobile topbar linker nu til dit dashboard, så det matcher desktop-sidebaren og den almindelige web-konvention. Nav-punktet for den side, du allerede er på, markeres nu som den aktuelle side og ser ikke længere klikbart ud, så det er tydeligt, hvor du befinder dig. Baseret på klikdata fra UI-auditten."
+      },
+      "refs": [
+        864
+      ]
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "version": "1.0",
+  "date": "2026-04-17",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler.",
+        "body": "Hjælp & Regler. Komplet regeloversigt med søgefunktion og FAQ"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Talentspejder / Ønskeliste.",
+        "body": "Talentspejder / Ønskeliste. Gem ryttere privat med ★ stjerne og noter"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Min Aktivitet.",
+        "body": "Min Aktivitet. Samlet overblik over bud, auktioner og transfers"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Discord integration.",
+        "body": "Discord integration. Notifikationer ved ny auktion og andre events"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Manuel override i admin.",
+        "body": "Manuel override i admin. Flyt ryttere direkte til hold"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Min Profil.",
+        "body": "Min Profil. Tilknyt Discord bruger-ID"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktionskort opdateres øjeblikkeligt efter bud",
+        "body": "Auktionskort opdateres øjeblikkeligt efter bud"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "'Andre managers' fane på auktionssiden",
+        "body": "'Andre managers' fane på auktionssiden"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Holdstørrelsesgræ nser per division med advarsel",
+        "body": "Holdstørrelsesgræ nser per division med advarsel"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Balance skjult for andre managers",
+        "body": "Balance skjult for andre managers"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sæsonstart lukker transfervindue og genberegner lønni…",
+        "body": "Sæsonstart lukker transfervindue og genberegner lønninger automatisk"
+      }
+    }
+  ]
+}

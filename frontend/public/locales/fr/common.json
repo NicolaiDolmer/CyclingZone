@@ -172,7 +172,8 @@
     "unreadForum": "Nouvelle activité sur le forum",
     "unreadRoadmap": "Nouveaux points sur la feuille de route",
     "selectionReminder": "Sélection de l'effectif manquante avant la date limite",
-    "selectionReminderUrgent": "Ton équipe ne prendra pas le départ"
+    "selectionReminderUrgent": "Ton équipe ne prendra pas le départ",
+    "scrollableContent": "Contenu défilant"
   },
   "leaderBadge": "Leader",
   "betaBadge": "Bêta",
@@ -286,6 +287,30 @@
         "pending": "Signature du contrat de sponsoring",
         "done": "Contrat de sponsoring signé"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "description": "Déplace-toi plus vite dans le jeu. Tout fonctionne toujours à la souris et au toucher.",
+    "then": "puis",
+    "groups": {
+      "general": "Général",
+      "navigation": "Aller à une page"
+    },
+    "items": {
+      "overview": "Afficher tous les raccourcis",
+      "search": "Rechercher sur cette page",
+      "searchNote": "Uniquement sur les pages avec un champ de recherche. Dans Firefox, il remplace la recherche rapide.",
+      "goDashboard": "Tableau de bord",
+      "goTeam": "Mon équipe",
+      "goTraining": "Entraînement quotidien",
+      "goPlanning": "Planification",
+      "goRiders": "Coureurs",
+      "goResults": "Aperçu"
+    },
+    "singleKeys": {
+      "label": "Raccourcis à une seule touche",
+      "hint": "Désactive-les si tu utilises un lecteur d'écran ou la commande vocale. <key>Ctrl</key> ou <key>Cmd</key> avec <key>/</key> ouvre toujours cette liste."
     }
   }
 }

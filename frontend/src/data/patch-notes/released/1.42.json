@@ -1,0 +1,31 @@
+{
+  "version": "1.42",
+  "date": "2026-04-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "internal",
+      "da": {
+        "title": "Ny Brugere-sektion i Admin",
+        "body": "Ny Brugere-sektion i Admin: se alle brugere med hold og rolle, skift rolle mellem admin og manager, og slet brugere permanent"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Sletning af bruger fjerner Supabase-login og notifika…",
+        "body": "Sletning af bruger fjerner Supabase-login og notifikationer. Holdet bevares men mister sin ejer"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Løbskalender har nu Slet-knap.",
+        "body": "Løbskalender har nu Slet-knap. Sletter løbet og alle tilknyttede resultater"
+      }
+    }
+  ]
+}

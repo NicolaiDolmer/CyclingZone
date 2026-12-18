@@ -1,0 +1,39 @@
+{
+  "version": "1.52",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Google Sheets-import af løbsresultater.",
+        "body": "Google Sheets-import af løbsresultater. Admin kan nu importere sæsonresultater direkte fra et Google Sheet med kolonnerne Rank, Name, Team, Benævnelse, Løb, Sæson"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Understøtter alle 8 benævnelse-typer",
+        "body": "Understøtter alle 8 benævnelse-typer: Etapeplacering, Klassement, Klassiker, Pointtrøje, Bjergtrøje, Ungdomstrøje, Etapeløb Hold, Klassiker Hold"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Automatisk etape-detektion (rank-nulstilling = ny eta…",
+        "body": "Automatisk etape-detektion (rank-nulstilling = ny etape) og standings-genberegning efter import"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Re-import er idempotent.",
+        "body": "Re-import er idempotent. Eksisterende resultater for matchede løb erstattes"
+      }
+    }
+  ]
+}

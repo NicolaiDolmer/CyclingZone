@@ -1,0 +1,24 @@
+{
+  "version": "7.526",
+  "date": "2026-11-27",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "area": "mobile",
+      "en": {
+        "title": "Rider comparison fits on your phone",
+        "body": "On narrow screens the comparison stacks, so you no longer scroll sideways."
+      },
+      "da": {
+        "title": "Rytter-sammenligningen passer på telefonen",
+        "body": "På smalle skærme stables sammenligningen, så du ikke længere skal scrolle til siden."
+      },
+      "refs": [
+        7925
+      ]
+    }
+  ]
+}

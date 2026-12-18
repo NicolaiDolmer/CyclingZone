@@ -1,0 +1,39 @@
+{
+  "version": "1.14",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Bestyrelsens mål og forhandlede kompromiser genereres…",
+        "body": "Bestyrelsens mål og forhandlede kompromiser genereres nu via backend, så Board-siden og season-end bruger samme kanoniske board-logik"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Forny kontrakt går nu gennem en rigtig API-route i st…",
+        "body": "Forny kontrakt går nu gennem en rigtig API-route i stedet for direkte database-write fra browseren"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Board-flowet er nu dækket af en direkte backend-regre…",
+        "body": "Board-flowet er nu dækket af en direkte backend-regressionstest for season-end, så fælles board-ændringer bliver fanget før deploy"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Board-wizarden kan ikke længere sende vilkårlige mål…",
+        "body": "Board-wizarden kan ikke længere sende vilkårlige mål til serveren; backend validerer nu kun de tilladte server-genererede mål og forhandlinger"
+      }
+    }
+  ]
+}

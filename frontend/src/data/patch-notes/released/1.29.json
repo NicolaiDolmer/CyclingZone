@@ -1,0 +1,23 @@
+{
+  "version": "1.29",
+  "date": "2026-04-23",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Standings gemmer nu også divisionens interne placerin…",
+        "body": "Standings gemmer nu også divisionens interne placering (`rank_in_division`), så board-evaluering og sæsonruntime ikke længere mangler rangeringsdata ved season-end"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Admin har nu en direkte '↻ Standings'-rebuild på sæsoner",
+        "body": "Admin har nu en direkte '↻ Standings'-rebuild på sæsoner, så en aktiv eller afsluttet sæson kan genberegnes sikkert ud fra gemte løbsresultater, hvis live-data tidligere er drevet"
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": "7.639",
+  "date": "2026-12-18",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "Dashboard: warnings are now rows in Next move",
+        "body": "On a computer, I removed the balance from the top of the dashboard, because the menu already shows it. On a phone, it stands under the team name and opens Finance. It takes up to three lines when money is locked in bids or sales. Most warnings that sat in boxes above the cards are now rows in Next move. On a phone, a red warning still stands as a box above the cards if it appears late, or while your first result is shown at the top. A squad that is too large, or too few senior riders to start a race, is a red row at the top. Expiring contracts are a plain row at the bottom, because that deadline is further away. If you want to let them expire, tap \"I understand, let them expire\", and the row is gone for the rest of the season, unless another contract is about to expire. If you hide Next move, the contract deadline stands as a box at the top instead, with the same button. Click a row to fix it. On a phone, Next move moves above your latest result when a red row needs you."
+      },
+      "da": {
+        "title": "Dashboard: advarsler står nu som rækker i Næste træk",
+        "body": "På computeren har jeg fjernet saldoen fra toppen af dashboardet, fordi menuen allerede viser den. På telefonen står den under holdnavnet og fører til Økonomi. Den fylder op til tre linjer, når der er penge låst i bud eller salg. De fleste advarsler, der stod i kasser over kortene, er nu rækker i Næste træk. På telefonen står en rød advarsel stadig som en kasse over kortene, hvis den kommer sent, eller mens dit første resultat står øverst. Et hold, der er for stort, eller for få seniorryttere til at stille til start, er en rød række øverst. Kontrakter, der udløber, er en almindelig række nederst, fordi den frist ligger længere ude. Vil du lade dem udløbe, trykker du på \"Forstået, lad dem udløbe\", så forsvinder rækken resten af sæsonen, medmindre endnu en kontrakt er ved at udløbe. Skjuler du Næste træk, står kontraktfristen i stedet som en kasse øverst med samme knap. Klik på en række for at ordne det. På telefonen rykker Næste træk op over dit seneste resultat, når en rød række venter på dig."
+      },
+      "refs": [
+        9447
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Dashboard",
+      "area": "interface",
+      "en": {
+        "title": "Dashboard: placings are plain numbers",
+        "body": "Placings on the dashboard are now written without the hash sign, and prices, points and prize money are no longer gold. The numbers are the same as before."
+      },
+      "da": {
+        "title": "Dashboard: placeringer er rene tal",
+        "body": "Placeringer på dashboardet står nu uden havelåge, og priser, point og præmiepenge er ikke længere guld. Tallene er de samme som før."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

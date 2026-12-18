@@ -169,7 +169,7 @@ Billeder, vi beslutter ud fra, følger samme krav som spillet: ægte data fra sp
 
 På computeren ligger hover-kortet ved udløseren (384 px, §5a), og højreklik åbner rækkemenuen. På telefon samles opslag og menu i ét bundark fra den synlige knap til flere handlinger eller langt tryk. Opslagskortet står øverst, derefter "Compare" / "Sammenlign" og "Wishlist" / "Ønskeliste". Arkets ene guld-knap er "Open profile" / "Åbn profil". Brug spillets fonte, mærker, hairline og 5 px radius. Escape lukker, og fokus vender tilbage til udløseren. [Mobilstandarden](MOBILE_TASTE.md) beskriver arkets adfærd og test.
 
-Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt. Brug Modern Web Guidance og ét fælles ark i `components/ui` baseret på native `<dialog>` og `showModal()`.
+Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt. Brug Modern Web Guidance og ét fælles ark i `components/ui`: `Sheet` i `components/ui/overlay/`, bygget på React Aria `Modal` og `Dialog` som Menu, Popover, Dialog og Tooltip (ejer 17/12, #9073: React Aria er ét fundament og erstatter det tidligere krav om native `<dialog>`). Skygge (`shadow-overlay`) kun på svævende flader: hover-kort/popover, menu og tooltip. Dialog- og arkpanelet har ingen skygge; det mørke lag bagved bærer dybden.
 
 ### P19 · Ruteprofilen: én tegning, to størrelser (ejer 7/11, valg A)
 
