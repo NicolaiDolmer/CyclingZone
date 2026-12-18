@@ -741,8 +741,8 @@ test("bunden afhænger ikke af det skjulte potentiale, og løftet læser det ald
 test("bunden: slukket skrivning eller ingen XP-model retter intet", async () => {
   const rows = { [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", 1)] };
   const off = xpClient({ ...rows, app_config: [{ key: "potential_estimate_writes", value: "off" }] });
-  assert.deepEqual(await raiseEstimatesToLowest({ supabase: off, developmentXp: XP, seasonNumber: XP_SEASON }), { checked: 0, raised: 0 });
-  assert.deepEqual(await raiseEstimatesToLowest({ supabase: xpClient(rows), developmentXp: null, seasonNumber: XP_SEASON }), { checked: 0, raised: 0 });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: off, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 0, raised: 0 });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: xpClient(rows), developmentXp: null, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 0, raised: 0 });
 });
 
 test("bunden: et samtidigt kig, der ændrer ordet og beholder tallet, får ikke historikken overskrevet (#9511 P1)", async () => {
