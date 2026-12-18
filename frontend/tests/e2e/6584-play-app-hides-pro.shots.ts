@@ -19,6 +19,7 @@ import sirv from "sirv";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const { installNetworkMocks, TEST_USER, json } = await import(pathToFileURL(resolve(__dirname, "fixtures.js")).href);
+const { installSurveyRoutes } = await import(pathToFileURL(resolve(__dirname, "../../src/preview/surveyMock.js")).href);
 const { PURCHASE_PATHS } = await import(pathToFileURL(resolve(__dirname, "../../src/pwa/playApp.ts")).href);
 
 const OUT = resolve(process.argv[2] || resolve(__dirname, "../../../pr-screens/6584"));
@@ -39,6 +40,10 @@ interface Shot {
   menu?: boolean;
   /** Kun et bånd under ankeret, højde i px (forsidens bund er lav og bred). */
   band?: number;
+  /** Spørgeskemaets mock (#6584, bølge-review 18/12). */
+  survey?: boolean;
+  /** Ram også tabellens egen knap "Gemte filtre" ind (#6584, bølge-review 18/12). */
+  tableSaved?: boolean;
 }
 
 const SHOTS: Shot[] = [
@@ -48,7 +53,14 @@ const SHOTS: Shot[] = [
   { key: "udvikling", title: "Rytterprofil, Udvikling, spiller uden Pro: evnehistorik", path: "/riders/rider-1?tab=development", login: true, focus: "main", anchor: "text=Udviklingslog" },
   { key: "forside", title: "Forsiden: bunden", path: "/", login: false, focus: "footer a[href='/founder-supporter']", anchor: "footer", band: 300 },
   { key: "login", title: "Login: bunden", path: "/login", login: false, focus: "#auth-password" },
+  // 18/12 (bølge-review): tabellens egen knap og spørgeskemaets Pro-afsnit.
+  { key: "auktioner", title: "Auktioner, spiller uden Pro: tabellens Gemte filtre", path: "/auctions", login: true, focus: "[data-testid=table-saved-open], [data-testid=table-chip-saved]", tableSaved: true },
+  { key: "spoergeskema", title: "Spørgeskemaet: Pro-afsnittet og svaret om Pro", path: "/survey/2026-09-features", login: true, survey: true, focus: "main",
+    anchor: "text=Hvad ville få dig til at invitere en ven med?",
+    extra: /^(Pro|En belønning til os begge, for eksempel Pro i en periode|Hvad hører hjemme i Pro.*|Er der noget der ikke skal ind i Pro.*|Ville du betale for Pro.*)$/ },
 ];
+// SHOTS_ONLY=auktioner,spoergeskema tager kun de nævnte billeder.
+const ONLY = (process.env.SHOTS_ONLY ?? "").split(",").filter(Boolean);
 
 const ANCHOR_TOP = 96;
 
@@ -57,8 +69,8 @@ const SIZES = [
   { name: "computer", width: 1280, height: 900, clip: 574 },
 ];
 
-async function frameTargets(page: Page, extra: RegExp | undefined) {
-  await page.evaluate(({ paths, extra }) => {
+async function frameTargets(page: Page, extra: RegExp | undefined, tableSaved = false) {
+  await page.evaluate(({ paths, extra, tableSaved }) => {
     const re = extra ? new RegExp(extra) : null;
     const targets = new Set<Element>();
     for (const a of document.querySelectorAll("a[href]")) {
@@ -68,7 +80,8 @@ async function frameTargets(page: Page, extra: RegExp | undefined) {
     for (const b of document.querySelectorAll("button")) {
       if (/^(?:Gemte filtre|Saved filters)$/.test(b.textContent?.trim() ?? "") && !(b.dataset.testid ?? "").startsWith("table-")) targets.add(b);
     }
-    if (re) for (const el of document.querySelectorAll("button, p, span")) if (re.test(el.textContent?.trim() ?? "")) targets.add(el);
+    if (tableSaved) for (const b of document.querySelectorAll("[data-testid=table-saved-open], [data-testid=table-chip-saved]")) targets.add(b);
+    if (re) for (const el of document.querySelectorAll("button, p, span, h2, legend, label")) if (re.test(el.textContent?.trim() ?? "")) targets.add(el);
     // Hele opsalgskortet på Udvikling-fanen: rammen om kortet, ikke kun linket.
     for (const a of [...targets]) {
       const section = a.closest("section");
@@ -84,7 +97,7 @@ async function frameTargets(page: Page, extra: RegExp | undefined) {
       });
       document.body.appendChild(box);
     }
-  }, { paths: [...PURCHASE_PATHS], extra: extra?.source });
+  }, { paths: [...PURCHASE_PATHS], extra: extra?.source, tableSaved });
 }
 
 interface View { x: number }
@@ -95,6 +108,7 @@ async function capture(browser: Browser, base: string, shot: Shot, size: (typeof
   const context = await browser.newContext({ baseURL: base, viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1, locale: "da-DK", isMobile: size.width < 768, hasTouch: size.width < 768 });
   const page = await context.newPage();
   await installNetworkMocks(page);
+  if (shot.survey) await installSurveyRoutes(page);
   if (shot.pro) {
     await page.route("**/rest/v1/subscriptions**", (route) =>
       json(route, { status: "active", current_period_end: "2099-01-01T00:00:00.000Z", is_founder: false, last_event_at: "2026-12-01T00:00:00.000Z" }));
@@ -134,7 +148,11 @@ async function capture(browser: Browser, base: string, shot: Shot, size: (typeof
     await page.evaluate(({ sel, top }) => {
       // Luft under siden, så en kortere side (efter) kan rulles lige så langt som før.
       document.body.style.paddingBottom = "2000px";
-      const el = sel.startsWith("text=") ? [...document.querySelectorAll("main h2, main h3")].find((h) => h.textContent?.includes(sel.slice(5))) : document.querySelector(sel);
+      const text = sel.slice(5);
+      const el = sel.startsWith("text=")
+        ? [...document.querySelectorAll("main h2, main h3")].find((h) => h.textContent?.includes(text))
+          ?? [...document.querySelectorAll("main legend, main label, main p, main span")].find((h) => h.textContent?.trim().startsWith(text))
+        : document.querySelector(sel);
       if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - top);
     }, { sel: shot.anchor, top: ANCHOR_TOP });
     // Forsiden viser sine afsnit, når de ruller ind: giv dem tid til at komme frem.
@@ -144,7 +162,7 @@ async function capture(browser: Browser, base: string, shot: Shot, size: (typeof
   if (same) {
     view = same;
   } else {
-    await frameTargets(page, shot.extra);
+    await frameTargets(page, shot.extra, shot.tableSaved);
     const focus = page.locator(shot.focus).first();
     const box = (await focus.count()) ? await focus.boundingBox() : null;
     // "main": venstrestillet ved indholdets start; ellers centreret om elementet.
@@ -182,7 +200,7 @@ async function main() {
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const browser = await chromium.launch();
   try {
-    for (const shot of SHOTS) {
+    for (const shot of SHOTS.filter((s) => !ONLY.length || ONLY.includes(s.key))) {
       for (const size of SIZES) {
         const before = await capture(browser, base, shot, size);
         const after = await capture(browser, base, shot, size, before.view);

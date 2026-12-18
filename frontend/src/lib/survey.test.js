@@ -505,3 +505,25 @@ test("SurveyInviteCard skjuler kortet når closes_at er passeret (bælte og sele
   assert.ok(guardIdx !== -1 && setSurveyIdx !== -1, "begge linjer skal findes");
   assert.ok(guardIdx < setSurveyIdx, "closes_at-tjekket skal ske FØR kortet vises");
 });
+
+test("#6584 withoutProQuestions: hele Pro-afsnittet og svar, der nævner Pro, fjernes i appen", async () => {
+  const { withoutProQuestions, missingRequired } = await import("./survey.js");
+  const invite = { key: "invite_friend", required: false, options: [
+    { key: "reward_both", label_en: "A reward for both of us, for example Pro for a period", label_da: "En belønning til os begge, for eksempel Pro i en periode" },
+    { key: "duel", label_en: "A head to head duel against a friend", label_da: "En direkte duel mod en ven" },
+    { key: "progress", label_en: "Seeing my progress", label_da: "At se mine fremskridt" },
+  ] };
+  const questions = [
+    { key: "satisfaction", required: true },
+    invite,
+    { key: "pro_contents", required: false },
+    { key: "pro_exclusions", required: false },
+    { key: "pro_would_pay", required: true },
+    { key: "one_thing", required: false },
+  ];
+  const shown = withoutProQuestions(questions);
+  assert.deepEqual(shown.map((q) => q.key), ["satisfaction", "invite_friend", "one_thing"]);
+  assert.deepEqual(shown[1].options.map((o) => o.key), ["duel", "progress"], "kun hele ordet Pro, ikke 'progress'");
+  assert.equal(invite.options.length, 3, "originalen er urørt");
+  assert.deepEqual(missingRequired(shown, { satisfaction: 4 }), [], "det skjulte påkrævede spørgsmål blokerer ikke");
+});

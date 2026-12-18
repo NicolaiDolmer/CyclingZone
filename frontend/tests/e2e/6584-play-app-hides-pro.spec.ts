@@ -12,9 +12,10 @@ import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import { ROUTES, RIDER_ID } from "./4624-audit-routes.mjs";
 import { isPurchasePath } from "../../src/pwa/playApp.ts";
+import { installSurveyRoutes } from "../../src/preview/surveyMock.js";
 
 type Mode = "play" | "web";
-interface Seen { url: string; links: string[]; words: string[] }
+interface Seen { url: string; links: string[]; words: string[]; savedButton: boolean }
 
 // Tekster, der kun findes om køb af Pro (pro.json, auth.json, landing.json, profile.json).
 const PURCHASE_TEXT = /CZ Pro|\bSee Pro\b|\bSe Pro\b|Founder Supporter|terms of sale|handelsbetingelse|Opgradér til|Upgrade to/i;
@@ -25,7 +26,14 @@ const PRO_WORD = /\bPro\b(?! (?:Cycling|Team)\b)/;
 const LOCKED_CHIP = "Låst: gemte filtre";
 
 // Sider, hvor Pro-opsalget sidder bag en fane eller en sekundær visning.
-const EXTRA_PATHS = [`/riders/${RIDER_ID}?tab=development`, "/pro/success", "/founder-supporter"];
+// Bølge-review 17/12: side-inventaret mangler syv rigtige sider; de står her, så alle spillets ruter besøges.
+const SURVEY_PATH = "/survey/2026-09-features";
+const EXTRA_PATHS = [
+  `/riders/${RIDER_ID}?tab=development`, "/pro/success", "/founder-supporter",
+  "/sponsors", "/board/meeting", "/planning/workbench", "/squads/u23", "/youth-races", SURVEY_PATH, "/roadmap/contributions",
+];
+// Tabellens "Gemte filtre"-knap: i appen uden Pro må den ikke stå og åbne et tomt ark.
+const SAVED_BUTTON = "[data-testid=table-saved-open], [data-testid=table-chip-saved]";
 
 const publicPaths = ROUTES.filter((r) => r.auth === "public").map((r) => r.path);
 const protectedPaths = [...ROUTES.filter((r) => r.auth === "protected").map((r) => r.path), ...EXTRA_PATHS];
@@ -44,7 +52,7 @@ async function settle(page: Page): Promise<void> {
 
 /** Hvad siden viser: links til en købsside og linjer med et købsord. */
 async function scan(page: Page): Promise<Seen> {
-  const { url, hrefs, text, locked } = await page.evaluate(() => ({
+  const { url, hrefs, text, locked, savedButton } = await page.evaluate((savedSelector) => ({
     url: location.pathname,
     hrefs: [...document.querySelectorAll("a[href]")].map((a) => {
       const u = new URL(a.getAttribute("href") ?? "", location.href);
@@ -53,11 +61,12 @@ async function scan(page: Page): Promise<Seen> {
     text: document.body.innerText,
     locked: [...document.querySelectorAll("button")].some((b) =>
       /^(?:Gemte filtre|Saved filters)$/.test(b.textContent?.trim() ?? "") && !(b.dataset.testid ?? "").startsWith("table-")),
-  }));
+    savedButton: [...document.querySelectorAll(savedSelector)].some((el) => (el as HTMLElement).offsetParent !== null),
+  }), SAVED_BUTTON);
   const links = [...new Set(hrefs.filter((h) => h && isPurchasePath(h.split("?")[0])))];
   const words = text.split("\n").map((l) => l.trim()).filter((l) => PURCHASE_TEXT.test(l) || PRO_WORD.test(l));
   if (locked) words.push(LOCKED_CHIP);
-  return { url, links, words: [...new Set(words)] };
+  return { url, links, words: [...new Set(words)], savedButton };
 }
 
 async function visit(page: Page, path: string): Promise<Seen> {
@@ -69,6 +78,7 @@ async function visit(page: Page, path: string): Promise<Seen> {
 async function start(page: Page, mode: Mode, auth: "public" | "protected"): Promise<void> {
   await stabilizePage(page);
   await installNetworkMocks(page);
+  await installSurveyRoutes(page);
   // Appen åbner på sin startadresse med mærket; derefter navigerer spilleren uden det.
   if (mode === "play") await page.goto("/login?app=play");
   if (auth === "protected") await login(page);
@@ -78,6 +88,7 @@ function assertPlayClean(path: string, seen: Seen): void {
   expect(isPurchasePath(seen.url), `${path} blev stående på en købsside (${seen.url})`).toBe(false);
   expect(seen.links, `${path} linker til køb i appen`).toEqual([]);
   expect(seen.words, `${path} viser købsord i appen`).toEqual([]);
+  expect(seen.savedButton, `${path} viser knappen Gemte filtre uden Pro i appen`).toBe(false);
 }
 
 for (const mode of ["play", "web"] as const) {
@@ -119,6 +130,10 @@ for (const mode of ["play", "web"] as const) {
         const development = `/riders/${RIDER_ID}?tab=development`;
         if (seen.has(development)) expect(seen.get(development)?.links, "opsalg af evnehistorik").toContain("/pro?benefit=history");
         if (seen.has("/dashboard")) expect(seen.get("/dashboard")?.links, "menuen linker til Pro").toContain("/pro");
+        for (const table of ["/auctions", "/transfers"]) {
+          if (seen.has(table)) expect(seen.get(table)?.savedButton, `${table}: Gemte filtre står på nettet`).toBe(true);
+        }
+        if (seen.has(SURVEY_PATH)) expect(seen.get(SURVEY_PATH)?.words, "skemaets Pro-afsnit står på nettet").toContain("Pro");
       });
     });
   });

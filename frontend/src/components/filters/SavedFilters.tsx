@@ -73,6 +73,21 @@ function sameFilters(a: FilterValues, b: FilterValues) {
   return ka.length === Object.keys(b).length && ka.every((k) => b[k] === a[k]);
 }
 
+/**
+ * #6584: skal tabellens "Gemte filtre"-knap skjules? Kun i Play-appen for en spiller uden Pro,
+ * og mens svaret mangler, så knappen aldrig åbner et tomt ark. Uden for appen slås intet op
+ * (teamId = null), så nettets sider laver ingen ekstra forespørgsel. Fejler opslaget, vises
+ * knappen, fordi arket så har "Prøv igen" (samme regel som SavedFilters selv).
+ */
+export function useHideSavedFilters(teamId: string | null | undefined): boolean {
+  const play = isPlayApp();
+  const { isPro, isFounder, loading, error } = useSubscription(play ? teamId ?? null : null);
+  if (!play) return false;
+  if (!teamId || loading) return true;
+  if (error) return false;
+  return !hasProFeatureAccess({ isPro, isFounder });
+}
+
 export default function SavedFilters({ filters, onApply, defaults = null, userId: givenUserId, teamId: givenTeamId, className = "" }: SavedFiltersProps) {
   const { t } = useTranslation("pro");
   const { teamId: lookedUpTeamId, resolved: teamResolved } = useMyTeamId();

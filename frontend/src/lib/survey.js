@@ -329,6 +329,22 @@ export function sectionForQuestion(question) {
   return SECTION_BY_KEY[question?.key] ?? "other";
 }
 
+/**
+ * #6584: i Play-appen vises intet om køb af CZ Pro: hverken skemaets Pro-afsnit (også det
+ * påkrævede spørgsmål) eller svarmuligheder, der nævner Pro. Påkrævet håndhæves kun her i
+ * klienten (missingRequired over de viste spørgsmål), så besvarelsen kan stadig sendes.
+ */
+const PRO_WORD = /\bPro\b/;
+const mentionsPro = (option) => PRO_WORD.test(option?.label_en ?? "") || PRO_WORD.test(option?.label_da ?? "");
+
+export function withoutProQuestions(questions) {
+  return questions
+    .filter((question) => sectionForQuestion(question) !== "pro")
+    .map((question) => (Array.isArray(question?.options) && question.options.some(mentionsPro)
+      ? { ...question, options: question.options.filter((option) => !mentionsPro(option)) }
+      : question));
+}
+
 /** [{ id, questions }] i SECTION_ORDER; tomme sektioner udelades. */
 export function groupQuestionsIntoSections(questions) {
   const buckets = new Map(SECTION_ORDER.map((id) => [id, []]));

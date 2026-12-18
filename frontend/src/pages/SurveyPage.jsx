@@ -42,8 +42,10 @@ import {
   questionLabel,
   resolveSurveyView,
   sortQuestions,
+  withoutProQuestions,
 } from "../lib/survey.js";
 import SurveyQuestion from "../components/survey/SurveyQuestion.jsx";
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import {
   Button,
   EmptyState,
@@ -368,9 +370,11 @@ export default function SurveyPage() {
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   }
 
-  const sections = useMemo(() => groupQuestionsIntoSections(questions), [questions]);
-  const progress = useMemo(() => computeProgress(questions, answers), [questions, answers]);
-  const missing = useMemo(() => missingRequired(questions, answers), [questions, answers]);
+  // #6584: Play-appen viser ikke Pro-afsnittet (isPlayApp() er fast for hele besøget).
+  const shownQuestions = useMemo(() => (isPlayApp() ? withoutProQuestions(questions) : questions), [questions]);
+  const sections = useMemo(() => groupQuestionsIntoSections(shownQuestions), [shownQuestions]);
+  const progress = useMemo(() => computeProgress(shownQuestions, answers), [shownQuestions, answers]);
+  const missing = useMemo(() => missingRequired(shownQuestions, answers), [shownQuestions, answers]);
 
   const title = survey ? (language?.startsWith("da") ? survey.title_da : survey.title_en) : "";
   const closeLabel = useMemo(() => formatCloseDate(survey?.closes_at, language), [survey, language]);
