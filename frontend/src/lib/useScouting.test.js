@@ -72,6 +72,8 @@ test("scout()-dispatcheren vælger mellem de to uden selv at duplikere netværks
 test("Scouting-fanens rapport giver profilhovedet samme prognose (én kilde pr. side)", () => {
   const tab = readFileSync(join(dir, "../components/rider/profile/RiderScoutingTab.jsx"), "utf8");
   assert.match(src, /adoptReport/, "hooket kan tage rapportens prognose ind i den delte state");
+  assert.match(src, /const estimates = useMemo\(\(\) => mergeReportPrognoses\(fetchedEstimates, reportPrognoses\)/, "estimateFor læser skøn og rapport lagt sammen");
+  assert.match(src, /setReportPrognoses\(\(prev\) => rememberReportPrognosis\(prev, riderId, report\)\)/, "rapporten huskes for sig, så et senere skøn ikke kasserer den");
   assert.match(tab, /adoptReport,\n {2}\} = scouting;/, "fanen tager adoptReport fra den delte state");
   assert.match(tab, /adoptReport\?\.\(riderId, /, "fanen giver rapporten videre, når den er hentet");
 });

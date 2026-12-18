@@ -65,14 +65,27 @@ export function scoutSortValue(estimate) {
 }
 
 /**
- * #9511: profilhovedet og Scouting-fanen viser samme prognose. Fanen henter sin egen rapport,
- * og den er den nyeste læsning på siden; dens prognose erstatter den, siden hentede ved start.
- * Kun for en rytter, hvis skøn allerede er hentet, og kun når rapporten har et prognose-felt.
- * Ren funktion; returnerer det samme objekt, når intet ændres.
+ * #9511: profilhovedet og Scouting-fanen viser samme prognose, uanset hvad der kommer først.
+ * Fanens rapport er sidens nyeste læsning. Dens prognose huskes for sig (`reportPrognoses`)
+ * og lægges oven på skønnet, når det er hentet, også når skønnet kommer efter rapporten.
+ * Rene funktioner; begge returnerer det samme objekt, når intet ændres.
  */
-export function withReportPrognosis(estimates, riderId, report) {
-  const current = riderId ? estimates?.[riderId] : undefined;
-  if (!current || typeof current !== "object" || !report || !("prognosisView" in report)) return estimates;
-  if (JSON.stringify(current.prognosisView ?? null) === JSON.stringify(report.prognosisView ?? null)) return estimates;
-  return { ...estimates, [riderId]: { ...current, prognosisView: report.prognosisView } };
+export function rememberReportPrognosis(reportPrognoses, riderId, report) {
+  if (!riderId || !report || typeof report !== "object" || !("prognosisView" in report)) return reportPrognoses;
+  const next = report.prognosisView ?? null;
+  if (riderId in reportPrognoses && JSON.stringify(reportPrognoses[riderId]) === JSON.stringify(next)) return reportPrognoses;
+  return { ...reportPrognoses, [riderId]: next };
+}
+
+export function mergeReportPrognoses(estimates, reportPrognoses) {
+  let out = estimates;
+  for (const [riderId, prognosisView] of Object.entries(reportPrognoses ?? {})) {
+    const current = estimates?.[riderId];
+    // Et skøn, der ikke er hentet (eller ikke findes), opfindes ikke; rapporten venter på det.
+    if (!current || typeof current !== "object") continue;
+    if (JSON.stringify(current.prognosisView ?? null) === JSON.stringify(prognosisView)) continue;
+    if (out === estimates) out = { ...estimates };
+    out[riderId] = { ...current, prognosisView };
+  }
+  return out;
 }
