@@ -111,8 +111,9 @@ const TRANSLATED_PAGE_SMOKE = [
   },
   {
     path: "/team",
-    en: [/Squad \(/i],
-    da: [/Trup \(/i],
+    // #9447: antallet mod truploftet står i fanen ("Squad 1/30").
+    en: [/Squad \d+\/\d+/i],
+    da: [/Trup \d+\/\d+/i],
     rawKeys: ["tabs.squad"],
   },
   {

@@ -46,7 +46,7 @@ test("de døde nøgler er slettet i en og da", () => {
     for (const key of dead) assert.equal(rider.scouting?.[key], undefined, `${lng}: scouting.${key} skal være slettet`);
     assert.equal(rider.profile?.scouting?.notScoutedTitle, undefined, `${lng}: profile.scouting.notScoutedTitle skal være slettet`);
     const team = JSON.parse(readFileSync(join(locales, lng, "team.json"), "utf8"));
-    assert.doesNotMatch(team.page.youthSquadCountsTooltip, /\b(12|10)\b/, `${lng}: trupgrænse-tallene må ikke stå direkte i teksten`);
+    assert.doesNotMatch(team.page.seniorCapTooltip, /\b30\b/, `${lng}: trupgrænse-tallet må ikke stå direkte i teksten`);
     assert.doesNotMatch(team.squad.headers.potentialTitle, /ceiling|loft/i, `${lng}: potentialTitle har intet loft-sprog`);
   }
 });
