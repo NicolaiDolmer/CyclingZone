@@ -46,11 +46,32 @@ test("#4025 lukket marked, fastfrosset hold og nyt hold giver 0 og en årsag", a
 
   const young = await loadLoanBlock({ now: NOW,
     supabase: client({
-      app_config: [{ key: "loan_gate_min_race_days", value: 3 }],
-      teams: [{ created_at: NOW.toISOString() }],
+      app_config: [{ key: "loan_gate_min_race_days", value: 3 }, { key: "loan_gate_min_account_age_days", value: 7 }],
+      teams: [{ created_at: new Date(NOW.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString() }],
     }),
     team,
   });
-  assert.equal(young?.code, "error.loanGateRaceDaysOnly");
+  // Begge grænser er slået til: kontoens alder regnes fra det faste ur (2 dage).
+  assert.equal(young?.code, "error.loanGateEither");
   assert.equal(young?.params.minRaceDays, 3);
+  assert.equal(young?.params.accountAgeDays, 2);
+
+  // Samme konto, en uge senere på det faste ur: alderen er nået, og spærringen er væk.
+  const later = await loadLoanBlock({ now: new Date(NOW.getTime() + 5 * 24 * 60 * 60 * 1000),
+    supabase: client({
+      app_config: [{ key: "loan_gate_min_race_days", value: 3 }, { key: "loan_gate_min_account_age_days", value: 7 }],
+      teams: [{ created_at: new Date(NOW.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString() }],
+    }),
+    team,
+  });
+  assert.equal(later, null);
+});
+
+test("#4025 uden et ur kaster lånespærringen i stedet for at læse væguret (regel 16)", async () => {
+  await assert.rejects(
+    loadLoanBlock({
+      supabase: client({ app_config: [{ key: "loan_gate_min_account_age_days", value: 7 }] }), team,
+    } as any),
+    /now must be a Date/,
+  );
 });

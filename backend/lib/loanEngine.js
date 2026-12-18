@@ -190,7 +190,9 @@ export function buildLoanGateError(gate) {
 
 // #4025 · Holdets ung-konto-lånespærre lige nu. Delt af createLoan og GET /finance/loans.
 // 0/0-tærskler (default) skipper helt uden DB-opslag på team/race-dage.
-export async function evaluateTeamLoanGate(teamId, client, now = new Date()) {
+// `now` er påkrævet (regel 16): ruten giver væguret, prøverne et fast ur.
+export async function evaluateTeamLoanGate(teamId, client, now) {
+  if (!(now instanceof Date)) throw new TypeError("evaluateTeamLoanGate: now must be a Date");
   const gateConfig = await readNewAccountGateConfig(client);
   if (!(gateConfig.loanMinRaceDays > 0 || gateConfig.loanMinAccountAgeDays > 0)) return { allowed: true };
   const { data: team, error: teamError } = await client.from("teams").select("created_at").eq("id", teamId).single();
@@ -207,14 +209,14 @@ export async function evaluateTeamLoanGate(teamId, client, now = new Date()) {
 
 // ── Opret lån (manager-initieret: short eller long) ───────────────────────────
 
-export async function createLoan(teamId, loanType, principalAmount, supabaseClient = null, auditCtx = null) {
+export async function createLoan(teamId, loanType, principalAmount, supabaseClient = null, auditCtx = null, now) {
   const client = supabaseClient ?? await getDefaultSupabaseClient();
 
   // #3134 · ung-konto-lånespærre — tjekkes FØR config/RPC/insert, server-side,
   // ikke kun i UI. Kun manager-initierede lån gates; createEmergencyLoan
   // (automatisk nødlån ved manglende løndækning) er UDENFOR scope — en ny
   // konto skal stadig kunne betale sine ryttere.
-  const gate = await evaluateTeamLoanGate(teamId, client);
+  const gate = await evaluateTeamLoanGate(teamId, client, now);
   if (!gate.allowed) throw buildLoanGateError(gate);
 
   const configs = await getLoanConfig(teamId, client);

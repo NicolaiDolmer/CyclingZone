@@ -64,7 +64,7 @@
       "emergencyLoan": "Nødlån",
       "bonus": "Divisionsbonus",
       "interest": "Renter",
-      "adminAdjustment": "Admin justering"
+      "adminAdjustment": "Saldokorrektion fra spillets administratorer"
     },
     "divisionAdjustment": "Divisions-tillæg · aftale prissat til Division {signedDivision}, kører i Division {currentDivision}"
   },
@@ -785,8 +785,8 @@
     "debtCapReached": "Gældsloft på {ceiling} CZ$ nået for denne division",
     "loanMarketPaused": "Markedet er sat på pause, så du kan ikke tage et lån lige nu.",
     "loanTeamFrozen": "Dit hold er fastfrosset, så du kan ikke tage et nyt lån lige nu.",
-    "loanTeamFrozenDebt": "Dit hold er fastfrosset, fordi gælden er over divisionens loft. Ved hvert sæsonskifte ophæves frysningen, hvis gælden er på eller under loftet, uden den sæsons lånerente, og holdet ikke har haft brug for et nødlån to sæsoner i træk.",
-    "loanTeamFrozenEmergency": "Dit hold er fastfrosset, fordi det har haft brug for et nødlån to sæsoner i træk. Frysningen ophæves ved et sæsonskifte, hvor holdet betaler lønnen uden nødlån, og gælden er på eller under divisionens loft, uden den sæsons lånerente.",
+    "loanTeamFrozenDebt": "Dit hold blev fastfrosset ved sidste sæsonskifte, fordi gælden var over divisionens loft. Frysningen ophæves ved et sæsonskifte, hvor gælden er på eller under loftet, uden den sæsons lånerente, medmindre saldoen også har været for lav til lønnen ved to sæsonskifter i træk.",
+    "loanTeamFrozenEmergency": "Dit hold blev fastfrosset, fordi saldoen var for lav til lønnen ved to sæsonskifter i træk. Frysningen ophæves ved et sæsonskifte, hvor saldoen dækker lønnen, og gælden er på eller under divisionens loft, uden den sæsons lånerente.",
     "loanGateRaceDaysOnly": "Nye hold skal have kørt {minRaceDays} løbsdag(e) før de kan optage lån. I har kørt {raceDaysRun} indtil videre.",
     "loanGateAccountAgeOnly": "Nye hold skal være {minAccountAgeDays} dag(e) gamle før de kan optage lån. Jeres hold er lige nu {accountAgeDays} dag(e) gammelt.",
     "loanGateEither": "Nye hold skal have kørt {minRaceDays} løbsdag(e) eller være {minAccountAgeDays} dag(e) gamle før de kan optage lån. I har kørt {raceDaysRun} indtil videre, og jeres hold er {accountAgeDays} dag(e) gammelt."

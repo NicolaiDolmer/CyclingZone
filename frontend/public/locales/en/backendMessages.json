@@ -64,7 +64,7 @@
       "emergencyLoan": "Emergency loan",
       "bonus": "Division bonus",
       "interest": "Interest",
-      "adminAdjustment": "Admin adjustment"
+      "adminAdjustment": "Correction by the game's administrators"
     },
     "divisionAdjustment": "Division adjustment · deal priced for Division {signedDivision}, racing in Division {currentDivision}"
   },
@@ -785,8 +785,8 @@
     "debtCapReached": "Debt cap of {ceiling} CZ$ reached for this division",
     "loanMarketPaused": "The market is paused, so you can't take a loan right now.",
     "loanTeamFrozen": "Your team is frozen, so you can't take a new loan right now.",
-    "loanTeamFrozenDebt": "Your team is frozen because its debt is over the division ceiling. At each season change, the freeze lifts if your debt is at or under the ceiling, not counting that season's loan interest, and your team has not needed an emergency loan two seasons in a row.",
-    "loanTeamFrozenEmergency": "Your team is frozen because it needed an emergency loan two seasons in a row. The freeze lifts at a season change where your team pays its wages without an emergency loan and its debt is at or under the division ceiling, not counting that season's loan interest.",
+    "loanTeamFrozenDebt": "Your team was frozen at the last season change because its debt was over the division ceiling. The freeze lifts at a season change where your debt is at or under the ceiling, not counting that season's loan interest, unless your balance has also been too low for the wages at two season changes in a row.",
+    "loanTeamFrozenEmergency": "Your team was frozen because its balance was too low for the wages at two season changes in a row. The freeze lifts at a season change where your balance covers the wages and your debt is at or under the division ceiling, not counting that season's loan interest.",
     "loanGateRaceDaysOnly": "New teams must run {minRaceDays} race day(s) before taking a loan. You've run {raceDaysRun} so far.",
     "loanGateAccountAgeOnly": "New teams must be {minAccountAgeDays} day(s) old before taking a loan. Your team is currently {accountAgeDays} day(s) old.",
     "loanGateEither": "New teams must run {minRaceDays} race day(s) or be {minAccountAgeDays} day(s) old before taking a loan. You've run {raceDaysRun} so far, and your team is {accountAgeDays} day(s) old."

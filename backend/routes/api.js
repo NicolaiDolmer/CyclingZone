@@ -14696,7 +14696,7 @@ router.get("/finance/loans", requireAuth, async (req, res) => {
       supabase.from("loans").select("*").eq("team_id", req.team.id).order("created_at", { ascending: false }),
       getLoanConfig(req.team.id),
       getTotalDebt(req.team.id),
-      loadLoanBlock({ supabase, team: req.team }),
+      loadLoanBlock({ supabase, team: req.team, now: new Date() }),
     ]);
     // #1012: berig hver config med max-lånbart lige nu (gebyr-inkl.) via SAMME
     // formel som createLoans loft-validering — UI'et viser tallet 1:1.
@@ -14761,7 +14761,7 @@ router.post("/finance/loans", requireAuth, marketWriteLimiter, async (req, res) 
     const loan = await createLoan(req.team.id, loan_type, amount, null, {
       actorType: FINANCE_ACTOR_TYPE.API,
       actorId: req.user.id,
-    });
+    }, new Date());
 
     // #3132: identitets-telemetri for værdibærende handling (fair-play-bevis).
     // Fire-and-forget, fail-open — må aldrig blokere svaret til klienten.

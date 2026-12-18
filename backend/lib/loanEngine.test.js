@@ -1,4 +1,7 @@
 import test from "node:test";
+
+// Fast ur (regel 16): kontoens alder må ikke afhænge af, hvornår prøven kører.
+const NOW = new Date("2026-12-18T12:00:00Z");
 import assert from "node:assert/strict";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
@@ -399,7 +402,7 @@ test("createLoan rejects when principal+fee would exceed debt ceiling (off-by-fe
   // #666: error.message er nu EN ("Debt cap of ... reached"); assert i stedet
   // på den stabile err.code som frontend-i18n-mappet er nøglet på.
   await assert.rejects(
-    () => createLoan("team-1", "long", 1500, supabase.client),
+    () => createLoan("team-1", "long", 1500, supabase.client, null, NOW),
     (err) => {
       assert.equal(err.code, "error.debtCapReached");
       assert.equal(err.params?.ceiling, 600000);
@@ -413,7 +416,7 @@ test("createLoan accepts when principal+fee fits exactly within remaining headro
   // Headroom = 1575. Loan of 1500 (+75 fee) = 1575 exactly hits ceiling, must be allowed.
   const supabase = createCeilingSupabase({ existingDebt: 600000 - 1575 });
 
-  const loan = await createLoan("team-1", "long", 1500, supabase.client);
+  const loan = await createLoan("team-1", "long", 1500, supabase.client, null, NOW);
   assert.equal(loan.amount_remaining, 1575);
   assert.equal(supabase.state.loans.length, 1);
 });
@@ -423,10 +426,10 @@ test("createLoan accepts when principal+fee fits exactly within remaining headro
 test("createLoan: 0/0-tærskler (default) → gaten er en no-op, selv for en helt ny konto", async () => {
   const supabase = createCeilingSupabase({
     gateConfigRows: [], // ingen rows → begge tærskler 0 → disabled
-    accountCreatedAt: new Date().toISOString(), // brand new — ville fejle enhver rigtig gate
+    accountCreatedAt: NOW.toISOString(), // brand new — ville fejle enhver rigtig gate
     raceDaysRun: 0,
   });
-  const loan = await createLoan("team-1", "long", 1000, supabase.client);
+  const loan = await createLoan("team-1", "long", 1000, supabase.client, null, NOW);
   assert.equal(loan.amount_remaining > 0, true);
 });
 
@@ -436,12 +439,12 @@ test("createLoan: afviser et lån fra en konto der hverken har kørt nok løbsda
       { key: "loan_gate_min_race_days", value: 3 },
       { key: "loan_gate_min_account_age_days", value: 3 },
     ],
-    accountCreatedAt: new Date().toISOString(), // oprettet lige nu
+    accountCreatedAt: NOW.toISOString(), // oprettet lige nu
     raceDaysRun: 0,
   });
 
   await assert.rejects(
-    () => createLoan("team-1", "long", 1000, supabase.client),
+    () => createLoan("team-1", "long", 1000, supabase.client, null, NOW),
     (err) => {
       assert.equal(err.code, "error.loanGateEither");
       assert.equal(err.params.minRaceDays, 3);
@@ -459,16 +462,16 @@ test("createLoan: tillader lånet så snart race-dage-betingelsen er opfyldt, se
       { key: "loan_gate_min_race_days", value: 3 },
       { key: "loan_gate_min_account_age_days", value: 3 },
     ],
-    accountCreatedAt: new Date().toISOString(), // stadig helt ny — ville fejle age-betingelsen
+    accountCreatedAt: NOW.toISOString(), // stadig helt ny — ville fejle age-betingelsen
     raceDaysRun: 3, // men har kørt nok løbsdage → OR-semantik lukker gaten op
   });
 
-  const loan = await createLoan("team-1", "long", 1000, supabase.client);
+  const loan = await createLoan("team-1", "long", 1000, supabase.client, null, NOW);
   assert.equal(loan.amount_remaining > 0, true);
 });
 
 test("createLoan: tillader lånet så snart alders-betingelsen er opfyldt, selvom kontoen aldrig har kørt et løb", async () => {
-  const fourDaysAgo = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
+  const fourDaysAgo = new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000).toISOString();
   const supabase = createCeilingSupabase({
     gateConfigRows: [
       { key: "loan_gate_min_race_days", value: 3 },
@@ -478,12 +481,12 @@ test("createLoan: tillader lånet så snart alders-betingelsen er opfyldt, selvo
     raceDaysRun: 0,
   });
 
-  const loan = await createLoan("team-1", "long", 1000, supabase.client);
+  const loan = await createLoan("team-1", "long", 1000, supabase.client, null, NOW);
   assert.equal(loan.amount_remaining > 0, true);
 });
 
 test("createLoan: kun race-days-tærsklen sat (0 på alder) — en gammel konto med 0 løbsdage blokeres stadig", async () => {
-  const veryOld = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  const veryOld = new Date(NOW.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString();
   const supabase = createCeilingSupabase({
     gateConfigRows: [
       { key: "loan_gate_min_race_days", value: 2 },
@@ -494,7 +497,7 @@ test("createLoan: kun race-days-tærsklen sat (0 på alder) — en gammel konto 
   });
 
   await assert.rejects(
-    () => createLoan("team-1", "long", 1000, supabase.client),
+    () => createLoan("team-1", "long", 1000, supabase.client, null, NOW),
     (err) => {
       assert.equal(err.code, "error.loanGateRaceDaysOnly");
       assert.equal(err.params.minAccountAgeDays, null);
@@ -551,13 +554,13 @@ test("createLoan accepterer præcist computeMaxLoanPrincipal og afviser +1 (inge
 
   // Max accepteres.
   const okSupabase = createCeilingSupabase({ existingDebt });
-  const loan = await createLoan("team-1", "long", max.principal, okSupabase.client);
+  const loan = await createLoan("team-1", "long", max.principal, okSupabase.client, null, NOW);
   assert.equal(loan.amount_remaining, max.totalDebt);
 
   // Max + 1 afvises af serverens loft-tjek.
   const rejectSupabase = createCeilingSupabase({ existingDebt });
   await assert.rejects(
-    () => createLoan("team-1", "long", max.principal + 1, rejectSupabase.client),
+    () => createLoan("team-1", "long", max.principal + 1, rejectSupabase.client, null, NOW),
     (err) => {
       assert.equal(err.code, "error.debtCapReached");
       return true;

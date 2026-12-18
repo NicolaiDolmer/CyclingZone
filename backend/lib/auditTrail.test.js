@@ -289,7 +289,7 @@ test("createLoan respekterer api auditCtx (actor_id propageres)", async () => {
   await createLoan("team-L", "short", 50000, fixture.client, {
     actorType: FINANCE_ACTOR_TYPE.API,
     actorId: "user-xyz",
-  });
+  }, new Date("2026-12-18T12:00:00Z"));
 
   assert.equal(fixture.captures.length, 1);
   const payload = fixture.captures[0];
