@@ -53,7 +53,12 @@ function checkOptions(options: ReadAllOptions) {
   if ((options as { orderBy?: unknown }).orderBy !== undefined) {
     throw new TypeError("readAll: orderBy findes ikke. Svaret kommer i nøglens orden; sortér bagefter eller brug et view/RPC (se readAll.ts).");
   }
-  checkPageSize(options.pageSize ?? READ_PAGE_SIZE);
+  // Kun et udeladt felt får standardværdien (kontrol 4): null slap før igennem valideringen,
+  // fordi `??` gav standarden her, mens destruktureringen sendte null videre til .limit()/.order().
+  if (options.key !== undefined && (typeof options.key !== "string" || options.key === "")) {
+    throw new TypeError(`readAll: key skal være et kolonnenavn (fik ${String(options.key)}).`);
+  }
+  checkPageSize(options.pageSize === undefined ? READ_PAGE_SIZE : options.pageSize);
 }
 
 /** Tilføjer rækker, hvis nøgle ikke er set; returnerer antallet af nye rækker. */
@@ -69,10 +74,10 @@ function collect(rows: Row[], seen: Set<Key>, data: readonly Row[], key: string)
   return added;
 }
 
-function checkPageSize(pageSize: number) {
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > READ_PAGE_SIZE) {
+function checkPageSize(pageSize: unknown) {
+  if (typeof pageSize !== "number" || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > READ_PAGE_SIZE) {
     // Over 1.000 ville PostgREST tavst afkorte hver side, og laget ville tro, at det var den sidste.
-    throw new RangeError(`readAll: pageSize skal være et heltal mellem 1 og ${READ_PAGE_SIZE} (fik ${pageSize}).`);
+    throw new RangeError(`readAll: pageSize skal være et heltal mellem 1 og ${READ_PAGE_SIZE} (fik ${String(pageSize)}).`);
   }
 }
 

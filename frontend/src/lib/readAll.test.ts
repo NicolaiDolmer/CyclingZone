@@ -100,6 +100,29 @@ test("pageSize must be an integer from 1 to 1,000 and chunkSize a positive integ
   assert.equal((await readAll<Row>(t.build, { pageSize: 1000 })).length, 1500);
 });
 
+test("null and non-integer options are rejected, never replaced by the default (kontrol 4)", async () => {
+  // Kontrol 4 (#9547): pageSize: null slap gennem valideringen og gav .limit(null), og
+  // readAllIn([]) returnerede uden fejl. Kun et udeladt felt får standardværdien.
+  const t = table(ids(5));
+  for (const pageSize of [null, "10", true, 10.5, Infinity]) {
+    const options = { pageSize } as never;
+    await assert.rejects(readAll(t.build, options), RangeError, `readAll pageSize ${String(pageSize)}`);
+    await assert.rejects(readAllIn([1], "id", t.build, options), RangeError, `readAllIn pageSize ${String(pageSize)}`);
+    await assert.rejects(readAllIn([], "id", t.build, options), RangeError, `empty list, pageSize ${String(pageSize)}`);
+  }
+  for (const chunkSize of [null, "3"]) {
+    const options = { chunkSize } as never;
+    await assert.rejects(readAllIn([], "id", t.build, options), RangeError, `empty list, chunkSize ${String(chunkSize)}`);
+  }
+  for (const key of [null, "", 7]) {
+    const options = { key } as never;
+    await assert.rejects(readAll(t.build, options), TypeError, `key ${String(key)}`);
+    await assert.rejects(readAllIn([], "id", t.build, options), TypeError, `empty list, key ${String(key)}`);
+  }
+  assert.equal(t.pages(), 0, "nothing is read before the options are valid");
+  assert.equal((await readAll<Row>(t.build, { pageSize: undefined })).length, 5, "undefined still means the default");
+});
+
 test("a bigint key beyond 2^53 is an error, never two rows collapsed into one", async () => {
   // Kontrol-fund 3 (#9547): 9007199254740993 og 9007199254740992 bliver samme JavaScript-tal.
   const t = table([{ id: 9007199254740992 }, { id: 9007199254740993 }]);
