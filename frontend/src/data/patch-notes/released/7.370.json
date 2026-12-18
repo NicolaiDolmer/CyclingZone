@@ -1,0 +1,60 @@
+{
+  "version": "7.370",
+  "date": "2026-10-19",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "Debt goal shows the right target",
+        "body": "The board's debt goal now shows its real target: no outstanding debt at season end. Before, it showed a wage-bill figure that was never the requirement."
+      },
+      "da": {
+        "title": "Gældsmålet viser det rigtige mål",
+        "body": "Bestyrelsens gældsmål viser nu det rigtige mål: ingen udestående gæld ved sæsonens slutning. Før stod der et tal for lønsummen, som aldrig var kravet."
+      },
+      "refs": [
+        6906,
+        6903
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Tidier side menu",
+        "body": "The side menu no longer shows a sideways scrollbar, and the fixed links at the bottom now sit under their own heading, Account & help."
+      },
+      "da": {
+        "title": "Pænere sidemenu",
+        "body": "Sidemenuen viser ikke længere en vandret scrollbar, og de faste links nederst står nu under deres egen overskrift, Konto & hjælp."
+      },
+      "refs": [
+        6911,
+        6904
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Riders",
+      "en": {
+        "title": "Reputation you can read",
+        "body": "A rider's reputation now shows as a level with a bar towards the next one. Tap it to see what moved it and how much each result counted."
+      },
+      "da": {
+        "title": "Omdømme du kan læse",
+        "body": "En rytters omdømme vises nu som et niveau med en bjælke mod det næste. Tryk på det for at se, hvad der flyttede det, og hvor meget hvert resultat talte."
+      },
+      "refs": [
+        6910,
+        6905
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": "1.32",
+  "date": "2026-04-23",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Notifikationer er omdøbt til Indbakke.",
+        "body": "Notifikationer er omdøbt til Indbakke. Siden samler alle systemhændelser ét sted"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Klik på en besked i Indbakken fører nu direkte til de…",
+        "body": "Klik på en besked i Indbakken fører nu direkte til den relevante side (auktioner, transfers, løb osv.) i stedet for blot at markere som læst"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Holdoversigten viser nu en grøn online-indikator ved…",
+        "body": "Holdoversigten viser nu en grøn online-indikator ved managere der er aktive lige nu"
+      }
+    }
+  ]
+}

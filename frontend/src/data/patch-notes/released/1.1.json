@@ -1,0 +1,95 @@
+{
+  "version": "1.1",
+  "date": "2026-04-17",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Fold-ud navigation.",
+        "body": "Fold-ud navigation. Menuen organiseret i grupper: Overblik, Marked, Mit Hold, Liga"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Auto-åbner aktiv gruppe ved navigation",
+        "body": "Auto-åbner aktiv gruppe ved navigation"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Balance og division vist direkte i sidebaren",
+        "body": "Balance og division vist direkte i sidebaren"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Hall of Fame.",
+        "body": "Hall of Fame. Rekorder, manager niveau-rangering, divisionshistorik"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Sæson Preview.",
+        "body": "Sæson Preview. Holdstyrker og topstjerner"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Head-to-Head.",
+        "body": "Head-to-Head. Sammenlign to managers statistik og transfers"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Rytter sæsonhistorik.",
+        "body": "Rytter sæsonhistorik. Holdskifte og resultater på rytterens side"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Manager XP system.",
+        "body": "Manager XP system. Optjen XP og stig i niveau (Rookie → Legende)"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Patch Notes side",
+        "body": "Patch Notes side"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Dashboard viser nu løb korrekt uanset status",
+        "body": "Dashboard viser nu løb korrekt uanset status"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Alle sideoverskrifter ensrettet",
+        "body": "Alle sideoverskrifter ensrettet"
+      }
+    }
+  ]
+}

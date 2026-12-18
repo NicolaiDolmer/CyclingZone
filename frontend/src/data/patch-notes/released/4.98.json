@@ -1,0 +1,23 @@
+{
+  "version": "4.98",
+  "date": "2026-06-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "English results, season & founder pages",
+      "en": {
+        "title": "Results and season pages now in English",
+        "body": "Three more pages now display fully in English when your language is set to English: the Results hub, the Season snapshot (calendar, final standings and season winners) and the public Founder waitlist landing page. They previously showed Danish regardless of your language setting. The Founder page now also follows your chosen app language instead of always opening in Danish."
+      },
+      "da": {
+        "title": "Resultater og sæson nu på engelsk",
+        "body": "Tre sider mere vises nu fuldt på engelsk når dit sprog er sat til engelsk: Resultater-hubben, Sæson-snapshot (kalender, slutstilling og sæsonens vindere) og den offentlige Founder-waitlist-landingsside. Tidligere viste de dansk uanset sprogvalg. Founder-siden følger nu også dit valgte sprog i appen i stedet for altid at åbne på dansk."
+      },
+      "refs": [
+        678
+      ]
+    }
+  ]
+}

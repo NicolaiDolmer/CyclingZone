@@ -7,12 +7,15 @@
 //
 // - ProUpsellSection: kort i Udvikling-fanen paa rytterprofilen.
 // - ProUpsellInline: raekke under filterlinjen i rytterdatabasen.
+//
+// #6584: tegnes aldrig i Play-appen.
 
 import type { ComponentType, ReactNode } from "react";
 import { Link } from "react-router";
 import { Section as SectionBase, SectionHeader as SectionHeaderBase } from "../ui/index.js";
 import { buttonClass } from "../ui/buttonStyles.js";
 import { proBenefitPath, type ProBenefit } from "../../lib/pro/proAccess.ts";
+import { isPlayApp } from "../../pwa/playApp.ts";
 
 interface SectionHeaderProps { title: ReactNode; as?: string; className?: string }
 const Section = SectionBase as unknown as ComponentType<{ className?: string; children?: ReactNode }>;
@@ -27,6 +30,7 @@ interface UpsellProps {
 }
 
 export function ProUpsellSection({ benefit, title, body, cta }: UpsellProps & { title: string }) {
+  if (isPlayApp()) return null;
   return (
     <Section>
       <SectionHeader as="h3" title={title} className="mb-2" />
@@ -37,6 +41,7 @@ export function ProUpsellSection({ benefit, title, body, cta }: UpsellProps & { 
 }
 
 export function ProUpsellInline({ benefit, body, cta }: UpsellProps) {
+  if (isPlayApp()) return null;
   return (
     <div className="mb-4 flex items-center justify-between gap-3 flex-wrap rounded-cz border border-cz-border bg-cz-card px-3 py-2">
       <span className="text-xs text-cz-2">{body}</span>

@@ -145,7 +145,10 @@
   },
   "leader": {
     "line": "Aan de leiding: {name}",
-    "none": "Nog geen biedingen"
+    "none": "Nog geen biedingen",
+    "wonByYou": "Jij hebt gewonnen",
+    "wonBy": "Gewonnen door {name}",
+    "endedNoBids": "Afgelopen zonder biedingen"
   },
   "overbidHidden": {
     "hideTitle": "Deze veiling uit je lijst verbergen",

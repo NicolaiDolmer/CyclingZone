@@ -1,0 +1,20 @@
+{
+  "version": "4.63",
+  "date": "2026-06-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Notifications",
+      "en": {
+        "title": "Discord notifications working again",
+        "body": "Discord direct messages are working again. Notifications for outbids, won auctions, and transfer offers had quietly stopped sending; they now arrive as expected for managers who have linked their Discord."
+      },
+      "da": {
+        "title": "Discord-beskeder virker igen",
+        "body": "Discord-beskeder virker igen. Notifikationer ved overbud, vundne auktioner og transfertilbud var holdt op med at blive sendt; de leveres nu som forventet til managers der har forbundet deres Discord."
+      }
+    }
+  ]
+}

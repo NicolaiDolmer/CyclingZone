@@ -1,0 +1,39 @@
+{
+  "version": "1.98",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Præmieudbetaling adskilt fra løbsresultat-import.",
+        "body": "Præmieudbetaling adskilt fra løbsresultat-import. Resultater kan nu re-importeres uden at påvirke allerede udbetalte præmier"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "da": {
+        "title": "Ny admin-sektion 'Præmieudbetaling'",
+        "body": "Ny admin-sektion 'Præmieudbetaling': se hvad der er udbetalt og hvad der mangler for hele sæsonen"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Knap til at udbetale alle udestående præmier på én ga…",
+        "body": "Knap til at udbetale alle udestående præmier på én gang med komplet løb-for-løb oversigt"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Præmier udbetales kun når admin godkender.",
+        "body": "Præmier udbetales kun når admin godkender. Aldrig automatisk ved import"
+      }
+    }
+  ]
+}

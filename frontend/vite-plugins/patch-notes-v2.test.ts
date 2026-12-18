@@ -7,13 +7,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PATCHES } from "../src/data/patchNotes.js";
-import { buildPatchNotesV2Files, buildLangFiles, buildSeenKeys, latestSeenKeyOf, RECENT_WEEKS } from "./patch-notes-v2.ts";
+import { buildPatchNotesV2Files, buildLangFiles, buildSeenKeys, buildByIssue, latestSeenKeyOf, RECENT_WEEKS } from "./patch-notes-v2.ts";
 import patchNotesV2Plugin from "./patch-notes-v2.ts";
 // @ts-expect-error nummereringsscriptet er ren .mjs uden typer
-import { numberFragments, parsePatchesSource, validateFragment } from "../../scripts/patch-notes-number.mjs";
+import { numberFragments, validateFragment } from "../../scripts/patch-notes-number.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DATA_FILE = join(HERE, "..", "src", "data", "patchNotes.js");
 const PENDING_DIR = join(HERE, "..", "src", "data", "patch-notes", "pending");
 
 const RECENT_GZIP_BUDGET = 40 * 1024;
@@ -46,7 +45,7 @@ test("recent dækker de seneste 6 uger; index har resten; månederne har alt", (
 
 test("punkterne bærer ingen interne noter og ingen ukendte felter", () => {
   const { items } = buildLangFiles(PATCHES, "da")["recent.da.json"];
-  const allowed = new Set(["k", "v", "d", "s", "a", "c", "r", "f", "ti", "b", "fb", "img", "hl", "rp"]);
+  const allowed = new Set(["k", "v", "d", "s", "a", "c", "r", "f", "ti", "b", "fb", "img", "hl", "rp", "pro"]);
   for (const it of items) {
     for (const key of Object.keys(it)) assert.ok(allowed.has(key), `${it.k}: ${key}`);
     assert.ok(it.a, `${it.k} mangler område`);
@@ -68,7 +67,7 @@ test("seenKey = dato + løbenummer inden for dagen, stigende med versionen", () 
 });
 
 // #8346 + #8049: fragmenter (ventende noter) og den nye side skal virke sammen.
-// 1) Et fragment, når merge-toget har nummereret det ind i den RIGTIGE patchNotes.js, havner på den
+// 1) Et fragment, når merge-toget har nummereret det oven på de RIGTIGE udgaver i released/, havner på den
 //    nye side med sit eget område. 2) Før det har fået nummer, når det aldrig spillerne.
 test("et nummereret fragment ender i recent med sit område og sit løbenummer", () => {
   const fragment = {
@@ -81,12 +80,11 @@ test("et nummereret fragment ender i recent med sit område og sit løbenummer",
   };
   const checked = validateFragment("8049-fragment-test.json", JSON.stringify(fragment));
   assert.deepEqual(checked.errors, []);
-  const source = readFileSync(DATA_FILE, "utf8");
-  const before = parsePatchesSource(source);
-  const { source: numbered, assigned } = numberFragments(source, [
+  const before = PATCHES as Array<{ version: string }>;
+  const { files, assigned } = numberFragments(before.map((p) => p.version), [
     { path: "pending/8049-fragment-test.json", data: checked.data, order: 1, date: "2026-12-01" },
   ]);
-  const after = parsePatchesSource(numbered);
+  const after = [JSON.parse(files[0].text), ...before];
   assert.equal(after.length, before.length + 1);
   assert.equal(after[0].version, assigned[0].version);
 
@@ -103,7 +101,7 @@ test("et nummereret fragment ender i recent med sit område og sit løbenummer",
 test("ventende fragmenter i pending/ udsendes aldrig til spillerne", async () => {
   const fragments = readdirSync(PENDING_DIR).filter((f) => f.endsWith(".json"))
     .map((f) => JSON.parse(readFileSync(join(PENDING_DIR, f), "utf8")));
-  // Pluginet læser kun den nummererede patchNotes.js; ingen kode peger på pending/.
+  // Pluginet læser kun de nummererede udgaver i released/; ingen kode peger på pending/.
   const pluginSource = readFileSync(join(HERE, "patch-notes-v2.ts"), "utf8");
   assert.doesNotMatch(pluginSource, /patch-notes[\\/]pending|PENDING_DIR/);
   assert.doesNotMatch(readFileSync(join(HERE, "patch-notes-json.js"), "utf8"), /patch-notes[\\/]pending|PENDING_DIR/);
@@ -125,4 +123,17 @@ test("ventende fragmenter i pending/ udsendes aldrig til spillerne", async () =>
       }
     }
   }
+});
+
+// Roadmappets Done-fane henter by-issue.json i stedet for hele patch-notes.json. Koblingen fra
+// issue til note skal give præcis det samme som den fulde liste (lib/roadmapModel.ts).
+test("by-issue.json giver samme kobling som hele listen og er mindre", async () => {
+  const { patchNotesByIssue } = await import("../src/lib/roadmapModel.ts");
+  const slim = buildByIssue(PATCHES);
+  const fromAll = patchNotesByIssue(PATCHES);
+  const fromSlim = patchNotesByIssue(JSON.parse(JSON.stringify(slim)));
+  assert.deepEqual([...fromSlim.entries()], [...fromAll.entries()]);
+  assert.ok(fromAll.size > 100);
+  assert.ok(JSON.stringify(slim).length < JSON.stringify(PATCHES).length * 0.8);
+  assert.ok(buildPatchNotesV2Files(PATCHES)["patch-notes-data/by-issue.json"], "by-issue.json bygges med de andre filer");
 });

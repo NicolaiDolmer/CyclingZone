@@ -205,12 +205,22 @@ function findCallEnd(code, openIdx) {
 }
 
 /**
+ * Fuld escaping af et navn, der indsaettes i et RegExp (CodeQL
+ * js/incomplete-sanitization, #405-#407, Refs #9079). Navnene er i dag altid
+ * identifikatorer (evt. med `.t`), men det er kun sikkert, saa laenge ingen
+ * kalder med andet: alle metategn og backslash escapes derfor.
+ */
+export function escapeRegExp(text) {
+  return String(text).replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+}
+
+/**
  * Omraader, hvor "name" er en funktionsparameter (`({ t }) => ...`, `function f(t) {}`).
  * Forsigtig: naevnes navnet i parameterlisten, taeller det som parameter.
  */
 function paramScopes(code, pairs, name) {
   const scopes = [];
-  const id = name.replace(/\$/g, "\\$&");
+  const id = escapeRegExp(name);
   const mention = new RegExp(String.raw`(?<![\w$.])${id}(?![\w$(])`);
   const body = (start, at) => {
     const from = at + /^\s*/.exec(code.slice(at))[0].length;
@@ -463,7 +473,7 @@ export function analyzeSource(rawSrc, resources, { jsx = true } = {}) {
   const idOf = (b) => JSON.stringify([b.namespaces?.[0], b.keyPrefix, b.prefixUnknown]);
   let exportedRanges = null;
   const inExported = (at) => (exportedRanges ??= exportedStatements(code, pairs)).some((st) => st.start <= at && at <= st.end);
-  const valueRe = (name) => new RegExp("(?<![\\w$.])" + name.replace(/[$.]/g, "\\$&") + "(?![\\w$]|\\s*[(=.])", "g");
+  const valueRe = (name) => new RegExp("(?<![\\w$.])" + escapeRegExp(name) + "(?![\\w$]|\\s*[(=.])", "g");
   // Hjaelpere, der faar en t med et ANDET namespace end "name" (`<Row t={tRaces}>`,
   // `row(tRaces)`), ogsaa naar de faar den gennem en anden hjaelper. Kun dem er uafklarede.
   const foreignCache = new Map();
@@ -471,7 +481,7 @@ export function analyzeSource(rawSrc, resources, { jsx = true } = {}) {
     if (foreignCache.has(name)) return foreignCache.get(name);
     const found = new Set();
     const base = name.split(".")[0];
-    const asProp = new RegExp(`(?<![\\w$])${base.replace(/\$/g, "\\$&")}\\s*=\\s*$`);
+    const asProp = new RegExp(`(?<![\\w$])${escapeRegExp(base)}\\s*=\\s*$`);
     const add = (value, keepName, scope = null) => {
       for (const m of code.matchAll(valueRe(value))) {
         if (scope && !inside(scope, m.index)) continue;

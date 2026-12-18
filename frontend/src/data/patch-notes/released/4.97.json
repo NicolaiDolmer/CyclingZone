@@ -1,0 +1,23 @@
+{
+  "version": "4.97",
+  "date": "2026-06-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "English race pages",
+      "en": {
+        "title": "Race pages now in English",
+        "body": "The race pages (calendar, library, world calendar, points & prizes, result submission and per-race results) now display fully in English when your language is set to English. They previously showed Danish regardless of your language setting. Result classifications and jerseys now use consistent English names (general classification, points jersey, mountains jersey, young rider jersey). A raw server error that could pop up when approving a submission is now a friendly message."
+      },
+      "da": {
+        "title": "Løbssider nu på engelsk",
+        "body": "Løbssiderne (kalender, bibliotek, verdens-kalender, point & præmier, resultat-indberetning og resultater pr. løb) vises nu fuldt på engelsk når dit sprog er sat til engelsk. Tidligere viste de dansk uanset sprogvalg. Klassementer og trøjer bruger nu konsistente navne, og en rå server-fejl ved godkendelse af en indberetning er nu en venlig besked."
+      },
+      "refs": [
+        678
+      ]
+    }
+  ]
+}

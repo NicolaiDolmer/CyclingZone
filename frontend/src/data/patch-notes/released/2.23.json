@@ -1,0 +1,55 @@
+{
+  "version": "2.23",
+  "date": "2026-05-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ny deelbar URL `/seasons/",
+        "body": "Ny deelbar URL `/seasons/:seasonId` samler kalender, slutstilling og sæsonens vindere på ét skærmbillede. Eksisterende `SeasonEndPage` udvidet (ikke ny side). Bevarer slutstilling pr. division, op/ned-rykning og pointudviklings-charts uændret"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nyt",
+        "body": "Nyt: 4 vinder-kort øverst. 💰 Præmie-leader (mest CZ$ tjent fra løb), 💸 Største enkelt-transfer (køb/salg), 🔄 Mest aktive transfer-marked-hold, 🚴 Stage-king (flest etapesejre). Klikbare → hold-/rytter-profil"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nyt",
+        "body": "Nyt: Kalender-sektion lister alle løb i sæsonen med dato, type, præmiepulje og status (afsluttet/igang/kommende). Klik åbner løbets historikside"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sidebar",
+        "body": "Sidebar: `Resultater → Sæsonresultater` omdøbt til `Sæson-snapshot` og peger nu på `/seasons` (auto-vælger aktiv eller seneste). Den gamle URL `/season-end` redirecter automatisk"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Bibliotek-tab",
+        "body": "Bibliotek-tab: `Sæson N`-cellen er nu en klikbar genvej til snapshot-siden. Drill-down fra et konkret løb til \"hvilken sæson-kontekst spillede dette i?\""
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dropdown-skift opdaterer URL så snapshottet kan deles…",
+        "body": "Dropdown-skift opdaterer URL så snapshottet kan deles via link, og siden er forudsigelig deeplinkbar"
+      }
+    }
+  ]
+}

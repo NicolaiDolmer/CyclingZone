@@ -1,0 +1,119 @@
+{
+  "version": "5.61",
+  "date": "2026-06-19",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Daily training",
+      "en": {
+        "title": "Daily training works again",
+        "body": "Daily training works again. The 'Train today' button was blocked by an error and would not run; it now trains your squad as expected."
+      },
+      "da": {
+        "title": "Daglig træning virker igen",
+        "body": "Daglig træning virker igen. 'Træn i dag'-knappen blev blokeret af en fejl og ville ikke køre; den træner nu dit hold som forventet."
+      },
+      "refs": [
+        1479
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Academy",
+      "en": {
+        "title": "Four academy bugs fixed",
+        "body": "Fixed four academy issues: real riders and stars no longer show up as free academy signings, academy riders now get a rider type and the new ability stats instead of old data, and academy riders now train together with the rest of your squad during automatic training."
+      },
+      "da": {
+        "title": "Fire akademi-fejl rettet",
+        "body": "Rettede fire akademi-fejl: rigtige ryttere og stjerner optræder ikke længere som gratis akademi-signinger, akademiryttere får nu en ryttertype og de nye evne-stats i stedet for gamle data, og akademiryttere træner nu sammen med resten af holdet ved automatisk træning."
+      },
+      "refs": [
+        1478
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Finance",
+      "en": {
+        "title": "Rider names in finance history",
+        "body": "The finance history now shows the rider's name on transfer, auction and academy transactions, instead of a generic 'Transfer' label."
+      },
+      "da": {
+        "title": "Rytternavne i økonomi-historikken",
+        "body": "Økonomi-historikken viser nu rytterens navn på transfer-, auktions- og akademi-transaktioner i stedet for en generisk 'Transfer'-label."
+      },
+      "refs": [
+        1483
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Dashboard",
+      "en": {
+        "title": "Board card hidden until set up",
+        "body": "The dashboard no longer shows the board card before your board has been set up."
+      },
+      "da": {
+        "title": "Bestyrelses-kort skjult til oprettelse",
+        "body": "Dashboardet viser ikke længere bestyrelses-kortet, før din bestyrelse er oprettet."
+      },
+      "refs": [
+        1488
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Team page",
+      "en": {
+        "title": "Sortable squad table columns",
+        "body": "The squad table now has its own columns for status badges, rider type and contract end, and you can sort by rider type and contract."
+      },
+      "da": {
+        "title": "Sortérbare kolonner i trup-tabellen",
+        "body": "Trup-tabellen har nu egne kolonner for status-badges, ryttertype og kontraktudløb, og du kan sortere på ryttertype og kontrakt."
+      },
+      "refs": [
+        1482
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Daily training",
+      "en": {
+        "title": "Train several riders at once",
+        "body": "The training page now shows each rider's type, lets you group the roster by type, and lets you set a focus and intensity for several riders at once."
+      },
+      "da": {
+        "title": "Træn flere ryttere ad gangen",
+        "body": "Træningssiden viser nu hver rytters type, lader dig gruppere truppen efter type, og lader dig sætte fokus og intensitet på flere ryttere ad gangen."
+      },
+      "refs": [
+        1480
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Season relaunch",
+      "en": {
+        "title": "Cleaner season relaunch reset",
+        "body": "When a season is relaunched, incoming transfers and watchlists are now cleared along with the rest of the reset, so no stale entries carry over."
+      },
+      "da": {
+        "title": "Renere nulstilling ved sæson-relancering",
+        "body": "Når en sæson relanceres, ryddes indkommende transfers og ønskelister nu sammen med resten af nulstillingen, så ingen gamle poster føres med over."
+      },
+      "refs": [
+        1481
+      ]
+    }
+  ]
+}

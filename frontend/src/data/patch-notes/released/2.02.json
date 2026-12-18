@@ -1,0 +1,23 @@
+{
+  "version": "2.02",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Flash Auktion (30 min).",
+        "body": "Flash Auktion (30 min). Ny auktionstype tilgængelig under Deadline Day. Afsluttes præcis 30 minutter efter start, uanset aktivt vindue"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hastebudsignal.",
+        "body": "Hastebudsignal. 🚨-badge på transfertilbud når sælgerholdet er under eller på divisions-minimum. Vises hos sælger (modtagne tilbud) og køber (sendte tilbud)"
+      }
+    }
+  ]
+}

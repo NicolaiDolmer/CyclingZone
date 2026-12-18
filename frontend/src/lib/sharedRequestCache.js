@@ -24,6 +24,8 @@
 //   saa modulet kan unit-testes uden supabase-klienten (repoet har bevidst
 //   ingen jsdom/loader — se App.authRestore.test.js m.fl.).
 
+import { registerViewerCache } from "./viewerCacheRegistry.ts";
+
 const DEFAULT_TTL_MS = 30_000;
 
 /**
@@ -166,6 +168,9 @@ sharedRequestCache.get = async (key, loader, ttlMs = DEFAULT_TTL_MS) => {
   return legacyGet(key, loader, ttlMs);
 };
 sharedRequestCache.clear = () => { legacyClear(); transferListingsOwner?.clear(); };
+// #6494: holdbundne TTL-kopier toemmes ved ethvert reelt kontoskift (ikke kun SIGNED_OUT i
+// App.jsx), ogsaa login som en anden konto uden logud imellem.
+registerViewerCache(() => sharedRequestCache.clear());
 
 /** A lazy migrated owner replaces the listing memo cache, leaving unrelated GETs alone.
  * @param {NonNullable<typeof transferListingsOwner>} owner

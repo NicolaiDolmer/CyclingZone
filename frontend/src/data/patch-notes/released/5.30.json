@@ -1,0 +1,36 @@
+{
+  "version": "5.30",
+  "date": "2026-06-12",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Race tactics",
+      "en": {
+        "title": "Pick your race squad and captains",
+        "body": "Team selection: pick 6-8 riders per race with a captain, optional sprint captain and breakaway hunter. Your assistant picks automatically if you don't. Goes live with the season relaunch on 20 June."
+      },
+      "da": {
+        "title": "Udtag holdet og dine kaptajner",
+        "body": "Holdudtagelse: udtag 6-8 ryttere pr. løb med kaptajn, valgfri spurt-kaptajn og udbruds-jæger. Assistenten vælger automatisk hvis du ikke gør. Aktiveres ved sæson-relaunchet 20. juni."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Race tactics",
+      "en": {
+        "title": "Breakaways can now stay away",
+        "body": "Breakaways: on flat, rolling and medium mountain stages a breakaway can now stay away and win."
+      },
+      "da": {
+        "title": "Udbrud kan nu holde hjem",
+        "body": "Udbrud: på flade, kuperede og mellembjergs-etaper kan et udbrud nu holde hjem og vinde."
+      },
+      "refs": [
+        1307
+      ]
+    }
+  ]
+}
