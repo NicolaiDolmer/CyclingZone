@@ -241,6 +241,24 @@ jobs:
           cd ..
           node --test --test-reporter=spec scripts/seasonTransitionRank9302.pg.test.mjs
 
+      # Bruger PostgreSQL 17 fra trinnet ovenfor. To forbindelser paa samme tid (PGlite har kun een).
+      - name: Run system release concurrency on PostgreSQL 17 (#9258)
+        if: matrix.shard == 2
+        env:
+          CZ9258_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9258_PG_PORT: "54835"
+          CZ9258_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/systemRelease9258.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Ryddet-maerket i holdudtagelsens RPC under rigtige laase (#9504).
+      - name: Run selection clear-mark locking on PostgreSQL 17 (#9504)
+        if: matrix.shard == 2
+        env:
+          CZ9504_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9504_PG_PORT: auto
+          CZ9504_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/clearMarkInSelection9504.pg.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint
@@ -491,6 +509,19 @@ jobs:
         if: matrix.variant == 'standard'
         run: npm test -- --test-reporter=spec
 
+      # #9085: proever af skaermdele (komponenter og hooks) i en DOM med Vitest +
+      # Testing Library + MSW. `npm test` ovenfor er stadig ren logik (node --test);
+      # Vitest tager kun frontend/tests/ui/**/*.vitest.{ts,tsx} (vitest.config.ts).
+      # Typetjekket staar foerst: det fanger et API, der har skiftet navn i en ny
+      # version af Vitest, Testing Library eller MSW, foer en proeve koerer forkert.
+      - name: Type-check UI component tests (#9085)
+        if: matrix.variant == 'standard'
+        run: npm run typecheck:ui
+
+      - name: Run UI component tests (Vitest, #9085)
+        if: matrix.variant == 'standard'
+        run: npm run test:ui
+
       # #4595: buildet koeres med MARKOER-env, saa det naeste trin kan bevise at
       # ingen deploy-unik streng endte i en hashet asset. Vaerdierne skal matche
       # MARKERS i scripts/check-build-determinism.mjs (guarden fejler hvis de
@@ -517,6 +548,13 @@ jobs:
         if: matrix.variant == 'standard'
         working-directory: .
         run: node scripts/check-build-determinism.mjs
+
+      # #9093: browser-gulvet (Baseline Widely available, ejer 3/12 #9073).
+      # Ny CSS/JS uden for gulvet uden fallback faelder; tallene maa kun falde.
+      - name: Browser floor gate (#9093)
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/check-browser-baseline.test.mjs && node scripts/check-browser-baseline.mjs
 
       # #2423: gaten maaler det BYGGEDE output, ikke konfigurationen. Den fejler
       # hvis nogen bygget URL baerer "?dpl=" — praecis den omskrivning der
@@ -1344,6 +1382,9 @@ jobs:
         run: |
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
+
+      - name: Test CodeQL PR gate + kraevede checks i toget (#9079)
+        run: node --test scripts/codeql-pr-gate.test.mjs scripts/lib/pr-checks.test.mjs
 
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.

@@ -1,0 +1,39 @@
+{
+  "version": "1.96",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ny tidsregel",
+        "body": "Ny tidsregel: auktioner løber i 6 aktive timer. Nattimer tæller ikke med (hverdage 22-16, weekender 23-8)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Eksempel",
+        "body": "Eksempel: auktion startet tirsdag 19:40 udløber onsdag 19:40. Auktion startet lørdag 19:40 udløber søndag 10:40"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Forlængelsesregel",
+        "body": "Forlængelsesregel: bud inden for de sidste 10 minutter forlænger auktionen med 10 minutter fra budtidspunktet"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Admin",
+        "body": "Admin: ny sektion 'Auktionsregler' i admin-panelet. Rediger varighed, aktive vinduer og forlængelsesfrist"
+      }
+    }
+  ]
+}

@@ -146,6 +146,12 @@ export function patchNotesIndexUrl(lang) {
 export function patchNotesMonthUrl(month, lang) {
   return `/${PATCH_NOTES_DATA_DIR}/${month}.${lang}.json`;
 }
+/**
+ * Roadmappets Done-fane kobler leverede punkter til deres patch note via refs. Den fil
+ * har kun spillervendte ændringer med refs (titel og tekst på begge sprog), samme form som
+ * hele listen, så patchNotesByIssue giver samme resultat for en brøkdel af størrelsen.
+ */
+export const PATCH_NOTES_BY_ISSUE_URL = `/${PATCH_NOTES_DATA_DIR}/by-issue.json`;
 
 /** Henter én af de små filer. Kaster ved HTTP-fejl, så kalderen kan vise en fejl. */
 export async function loadPatchNotesFile(url, fetchImpl = fetch) {

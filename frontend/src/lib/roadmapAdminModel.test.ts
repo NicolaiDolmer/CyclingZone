@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   SPLIT_SD, IDEA_TARGET, rankPlan, rankIdeas, rankIssues, isSplit, nextSortOrder, statusPatch,
   issueStatusPatch, ownOrder, movePatches, ideaPool, visibleIdeaCount, mergeItemRows,
-  latestUpdateByIssue, validateTitles, fmtScore, ADMIN_TABS, HORIZONS, HORIZON_LABELS, DEFAULT_SORT, isAdminTab,
+  latestUpdateByIssue, validateTitles, fmtScore, ADMIN_TABS, horizonChoices, horizonLabel, DEFAULT_SORT, isAdminTab,
   tabRows, filterItems, filterIssueRows, sortRows, nextSort, tabCounts, dontKnowTotal,
   parseVotePayload, voterDivisions, filterVotes, itemPoints, categoryPoints, plottable, chartRows, categoryOf,
   ROADMAP_CATEGORIES, categoryLabel, isCategoryKey, totalScore, patchRows,
@@ -137,13 +137,21 @@ test("fanerne er de syv aftalte, og isAdminTab afviser andet", () => {
   assert.equal(isAdminTab(null), false);
 });
 test("horisont-vælgeren tilbyder faste milepæle og uden tid", () => {
-  assert.equal(HORIZON_LABELS.season_6_start, "Starten af sæson 6");
-  assert.equal(HORIZON_LABELS.q1_2027, "Q1 2027");
-  assert.ok(!(HORIZONS as readonly string[]).includes("later"));
+  const horizons = horizonChoices(new Date("2026-12-17T12:00:00Z"));
+  assert.equal(horizonLabel("season_6_start"), "Starten af sæson 6");
+  assert.equal(horizonLabel("q1_2027"), "Q1 2027");
+  assert.ok(!horizons.includes("later"));
   for (const h of ["season_6_start", "season_6", "q1_2027", "unscheduled"]) {
-    assert.ok((HORIZONS as readonly string[]).includes(h), h);
-    assert.ok(HORIZON_LABELS[h], h);
+    assert.ok(horizons.includes(h), h);
+    assert.ok(horizonLabel(h), h);
   }
+});
+test("horisont-vælgeren tilbyder de kommende måneder først, også over et årsskift (#9136)", () => {
+  assert.deepEqual(horizonChoices(new Date("2026-12-31T12:00:00Z")).slice(0, 5), ["2026-12", "2027-01", "2027-02", "2027-03", "season_6_start"]);
+  assert.equal(horizonLabel("2027-01"), "Januar 2027");
+  // En måned i 2027 er et nært løfte og står under Planlagt, ikke under 2027-fanen.
+  const jan = [{ item_id: "m", status: "planned", title_en: "M", horizon: "2027-01" }];
+  assert.deepEqual([ids(tabRows(jan, "planned")), ids(tabRows(jan, "y2027"))], [["m"], []]);
 });
 test("tabRows: hver fane får sine rækker, 2027 på tværs af status uden færdige", () => {
   assert.deepEqual(ids(tabRows(mix, "ideas")), ["i1", "i2"]);

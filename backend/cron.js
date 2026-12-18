@@ -82,6 +82,7 @@ import { runStarterSquadHealSweep } from "./lib/starterSquadHealSweep.js";
 import { runAcademyHealSweep } from "./lib/academyHealSweep.js";
 import { runRiderDeriveHealSweep } from "./lib/riderDeriveHealSweep.js";
 import { runAiTeamTrimHealSweep } from "./lib/aiTeamTrimHealSweep.js";
+import { singleFlight } from "./lib/singleFlight.js";
 import { runDeferredTransferHealSweep } from "./lib/deferredTransferHealSweep.js"; // #3330
 import { runRaceEntryGeneratorSweep } from "./lib/raceEntryGeneratorSweep.js";
 import { runIntakeOfferExpirySweep } from "./lib/academyIntakeExpirySweep.js";
@@ -89,6 +90,7 @@ import { runSundayIntakeTick } from "./lib/sundayIntakeTick.js";
 import { isAcademyIntakePullEnabled } from "./lib/academyIntakePullFlag.ts";
 import { runAcademyWeeklyPullSweep } from "./lib/academyWeeklyPull.ts";
 import { runAcademyPullReminderSweep } from "./lib/academyReminder.ts";
+import { runSeasonTransitionReminder } from "./lib/seasonTransitionReminder7250.js"; // #7250
 import { runChampionTitlesTick } from "./lib/championTitles7824.js"; // #7824
 import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCorrectionGate.js"; // #3449
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
@@ -145,6 +147,7 @@ import {
   CRON_MONITOR_EMAIL_HEALTH,
   CRON_MONITOR_EMAIL_RACE_DIGEST,
   CRON_MONITOR_DISCORD_RACE_DIGEST,
+  CRON_MONITOR_SEASON_TRANSITION_REMINDER,
   CRON_MONITOR_ACADEMY_REMINDER,
   CRON_MONITOR_POTENTIAL_ESTIMATE_SUNDAY,
   ALL_CRON_MONITORS,
@@ -1018,6 +1021,11 @@ export function buildStaleAlertSignature(staleList) {
   );
 }
 
+// #9307: fælles overlap-vagt for time-kørslen og boot-kørslen.
+const runAiTrimHealSweepGuarded = singleFlight(runAiTeamTrimHealSweepCron, {
+  onSkip: () => console.warn("AI-trim heal-sweep: forrige kørsel er stadig i gang, springer over"),
+});
+
 async function runAiTeamTrimHealSweepCron() {
   const result = await runAiTeamTrimHealSweep({ supabase, now: new Date() });
   if (result.healed) {
@@ -1245,6 +1253,47 @@ async function runAcademyPullReminderCron() {
   } catch (err) {
     console.error("Cron error (academy pull reminder):", err.message);
     sentryCapture(err, { tags: { cron: "academy pull reminder" } });
+  }
+}
+
+// ─── Påmindelsen før sæsonskiftet (#7250) ──────────────────────────────────────
+// Sender intet, før ejeren tænder season_transition_reminder_enabled. Reglerne og
+// de lukkede fejlveje bor i modulet; her meldes kun resultatet til log og drift.
+async function runSeasonTransitionReminderCron() {
+  const now = new Date();
+  try {
+    const r = await runSeasonTransitionReminder({ supabase, now });
+    // Hver kørsel: udskudte hold skal kunne ses, også når ingen fik beskeden.
+    if (r.ran) console.log(`Sæsonskifte-påmindelse (${r.step}): ${r.delivered} sendt, ${r.postponed} udskudt, ${r.duplicate} fik den før, ${r.not_first_run} kom til senere, sæson ${r.seasonNumber}`);
+    if (!r.warning) return;
+    const { alert } = await shouldAlertOnChange({
+      supabase,
+      alertKey: "season-transition-reminder",
+      signature: buildAlertSignature([r.warning, `season-${r.seasonNumber ?? "unknown"}`, r.step ?? "no-step"]),
+      now,
+      reAlertAfterMs: 24 * 60 * 60 * 1000,
+      captureExceptionFn: sentryCapture,
+    });
+    if (!alert) return;
+    console.error(`Sæsonskifte-påmindelse: ${r.warning} (#7250)`);
+    sentryCapture(new Error(`season transition reminder: ${r.warning} (#7250)`), {
+      tags: { cron: "season-transition-reminder", reason: r.warning },
+      fingerprint: ["season-transition-reminder", r.warning],
+      extra: { step: r.step ?? null, seasonNumber: r.seasonNumber ?? null, errors: r.errors ?? [] },
+    });
+    const url = await getOpsWebhook();
+    if (url) {
+      await sendOpsWebhook(url, {
+        embeds: [{
+          title: "⚠️ Påmindelsen før sæsonskiftet kræver et kig",
+          description: `Årsag: ${r.warning}. Sæson ${r.seasonNumber ?? "ukendt"}, trin ${r.step ?? "intet"}, fejlede hold: ${r.errors?.length ?? 0}. Se season_transition_planned_at og season_transition_reminder_enabled (#7250).`,
+          color: 0xe74c3c,
+        }],
+      });
+    }
+  } catch (err) {
+    console.error("Cron error (season transition reminder):", err.message);
+    sentryCapture(err, { tags: { cron: "season-transition-reminder" } });
   }
 }
 
@@ -2174,8 +2223,15 @@ export function startCron() {
   // hold. Kører hver time (ikke hvert 5. min som de andre heal-sweeps): jobbet
   // scanner alle puljer og kostede uforholdsmæssigt meget databasetid (#7659).
   setInterval(
-    trackedTick("ai-trim heal sweep", monitorCron("ai-trim-heal", runAiTeamTrimHealSweepCron, CRON_MONITOR_60MIN)),
+    trackedTick("ai-trim heal sweep", monitorCron("ai-trim-heal", runAiTrimHealSweepGuarded, CRON_MONITOR_60MIN)),
     60 * 60 * 1000
+  );
+  // #9307: intervallet starter forfra ved hver deploy, så hyppige deploys kunne
+  // udskyde oprydningen på ubestemt tid. Én ekstra kørsel efter boot, først når den
+  // gamle proces er drænet (drainingSeconds=150), så to instanser ikke overlapper.
+  setTimeout(
+    trackedTick("ai-trim heal sweep", monitorCron("ai-trim-heal", runAiTrimHealSweepGuarded, CRON_MONITOR_60MIN)),
+    DEPLOY_OVERLAP_GRACE_MS
   );
 
   // Udskudt-holdskifte heal: flush parkerede ryttere (pending_team_id) der ikke
@@ -2339,6 +2395,14 @@ export function startCron() {
     trackedTick("academy-pull-reminder", runAcademyPullReminderCron),
     CRON_MONITOR_ACADEMY_REMINDER.wallClock,
     { label: "academy-pull-reminder", startupGraceMs: DEPLOY_OVERLAP_GRACE_MS, shouldStop: isCronSchedulingStopped }
+  );
+
+  // #7250: påmindelsen før sæsonskiftet, hver hele time fra 10:00 (modulets gate:
+  // til og med 19:00). Dedup er databasens kvittering pr. (sæson, hold, trin).
+  startWallClockSchedule(
+    trackedTick("season-transition-reminder", runSeasonTransitionReminderCron),
+    CRON_MONITOR_SEASON_TRANSITION_REMINDER.wallClock,
+    { label: "season-transition-reminder", startupGraceMs: DEPLOY_OVERLAP_GRACE_MS, shouldStop: isCronSchedulingStopped }
   );
 
   // Niveau-korrektionens søndags-gate (#3449/#3750): søndag 00:00 + hver hele time

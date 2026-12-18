@@ -1,0 +1,120 @@
+{
+  "version": "7.30",
+  "date": "2026-07-19",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Team",
+      "en": {
+        "title": "See your riders' live auctions on your team page",
+        "body": "When one of your own riders is up for auction, your team page now shows it directly: a badge on the rider with the current highest bid and time left, linking straight to the auction. No more finding out too late that your rider was under the hammer."
+      },
+      "da": {
+        "title": "Se dine rytteres aktive auktioner på holdsiden",
+        "body": "Når en af dine egne ryttere er på auktion, viser holdsiden det nu direkte: et badge på rytteren med det aktuelle højeste bud og tid tilbage, med link til auktionen. Du opdager ikke længere for sent at din rytter var under hammeren."
+      },
+      "refs": [
+        2183
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Auctions",
+      "en": {
+        "title": "One clear message when a rider sells at auction",
+        "body": "Selling a rider at auction used to trigger several overlapping notifications. Buyer and seller now each get one clear message per sale, and duplicates are grouped away."
+      },
+      "da": {
+        "title": "Én klar besked når en rytter sælges på auktion",
+        "body": "Et auktionssalg udløste før flere overlappende beskeder. Køber og sælger får nu hver én klar besked pr. salg, og dubletter grupperes væk."
+      },
+      "refs": [
+        2401,
+        2208
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Staff",
+      "en": {
+        "title": "Coaches show the right specialty again",
+        "body": "Coaches hired before the U23 band change could show a wrong specialty like \"senior\" instead of their actual strongest skill. The headline now only considers real skills, not age bands. Display-only fix, no coach was actually changed."
+      },
+      "da": {
+        "title": "Trænere viser det rigtige speciale igen",
+        "body": "Trænere hyret før U23-ændringen kunne vise et forkert speciale som \"senior\" i stedet for deres reelt stærkeste færdighed. Overskriften kigger nu kun på ægte færdigheder, ikke alders-bånd. Ren visningsfejl, ingen træner er reelt ændret."
+      },
+      "refs": [
+        2695
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Staff",
+      "en": {
+        "title": "Every staff member now has a unique name",
+        "body": "Staff names are now generated from a much larger first/last name combination pool, and existing duplicates were renamed. Seeing the \"same person\" employed by several teams at once is gone."
+      },
+      "da": {
+        "title": "Alle staff-medlemmer har nu unikke navne",
+        "body": "Staff-navne genereres nu fra en langt større kombination af for- og efternavne, og eksisterende dubletter er omdøbt. Oplevelsen af \"samme person\" ansat på flere hold samtidig er væk."
+      },
+      "refs": [
+        2657
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Rider profile",
+      "en": {
+        "title": "Stage-race results now link to the correct stage page",
+        "body": "On the rider profile Results tab, stage-race rows had dead links and the race name pointed to the wrong place. The race name now opens the race, and each stage result links straight to that stage's page. Only the chevron expands the row."
+      },
+      "da": {
+        "title": "Etapeløbs-resultater linker nu til den rigtige etapeside",
+        "body": "På rytterprofilens Resultater-fane havde etapeløbs-rækker døde links, og løbsnavnet pegede det forkerte sted hen. Løbsnavnet åbner nu løbet, og hvert etape-resultat linker direkte til den etapes side. Kun chevronen folder rækken ud."
+      },
+      "refs": [
+        2526
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Dashboard",
+      "en": {
+        "title": "The dashboard rider ranking loads faster",
+        "body": "The top-5 rider ranking on your dashboard is now calculated in one go instead of paging through every result in your division. The card appears noticeably quicker, and the numbers are unchanged."
+      },
+      "da": {
+        "title": "Rytter-ranglisten på dashboardet loader hurtigere",
+        "body": "Top-5-ranglisten på dit dashboard beregnes nu i ét hug i stedet for at bladre gennem hvert eneste resultat i din division. Kortet dukker mærkbart hurtigere op, og tallene er de samme."
+      },
+      "refs": [
+        2692
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Races",
+      "en": {
+        "title": "Team classification now needs at least 3 finishers",
+        "body": "A team could win the team classification with only one or two finishing riders. The team classification now requires at least 3 finishing riders to be ranked, matching real cycling. Teams below that are no longer listed."
+      },
+      "da": {
+        "title": "Holdklassementet kræver nu mindst 3 gennemførende ryttere",
+        "body": "Et hold kunne vinde holdklassementet med kun én eller to gennemførende ryttere. Holdklassementet kræver nu mindst 3 gennemførende ryttere for at blive rangeret, som i rigtig cykling. Hold under den grænse vises ikke længere."
+      },
+      "refs": [
+        2694
+      ]
+    }
+  ]
+}

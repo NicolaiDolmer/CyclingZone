@@ -1,0 +1,39 @@
+{
+  "version": "1.47",
+  "date": "2026-04-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sort-dropdown viser nu 'Værdi' i stedet for 'UCI Point'.",
+        "body": "Sort-dropdown viser nu 'Værdi' i stedet for 'UCI Point'. Mere præcist navn"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ny 'Løn'-kolonne i rytterlisten.",
+        "body": "Ny 'Løn'-kolonne i rytterlisten. Viser årsløn i CZ$, sorterbar ligesom Værdi"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nyt lønfilter.",
+        "body": "Nyt lønfilter. Filtrer ryttere på løn-interval (min/max CZ$) med filter-chip"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hold B viser nu automatisk holdforslag ved fokus i sø…",
+        "body": "Hold B viser nu automatisk holdforslag ved fokus i søgefeltet. Ingen typing nødvendig"
+      }
+    }
+  ]
+}

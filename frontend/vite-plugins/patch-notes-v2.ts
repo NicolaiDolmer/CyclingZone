@@ -1,6 +1,6 @@
 // #8049 · Vite-plugin: den nye patch notes-side henter små filer i stedet for hele
-// changelog'en. SSOT er stadig src/data/patchNotes.js; alt her genereres i build og
-// committes aldrig.
+// changelog'en. SSOT er src/data/patch-notes/released/<version>.json (én fil pr. udgave,
+// læst via src/data/patchNotes.js); alt her genereres i build og committes aldrig.
 //
 // Pr. sprog (en, da; manglende sprog falder tilbage som i dag):
 //   patch-notes-data/recent.<lang>.json   de seneste 6 uger + listen over arkivmåneder
@@ -164,9 +164,30 @@ export function buildLangFiles(patches: PatchEntry[], lang: string): Record<stri
   return files;
 }
 
+/**
+ * Roadmappets kobling fra issue til patch note (lib/roadmapModel.ts patchNotesByIssue).
+ * Samme form som PATCHES, men kun spillervendte ændringer med refs og kun de felter,
+ * koblingen læser. Udgaver uden sådanne ændringer udelades.
+ */
+export function buildByIssue(patches: PatchEntry[]): Array<{ version: string; date: string; changes: unknown[] }> {
+  const out: Array<{ version: string; date: string; changes: unknown[] }> = [];
+  for (const p of patches) {
+    const changes = (p.changes ?? [])
+      .filter((c) => c?.audience === "player" && Array.isArray((c as { refs?: unknown }).refs))
+      .map((c) => ({
+        audience: c.audience,
+        refs: (c as { refs?: unknown }).refs,
+        en: { title: c.en?.title ?? "", body: c.en?.body ?? "" },
+        da: { title: c.da?.title ?? "", body: c.da?.body ?? "" },
+      }));
+    if (changes.length) out.push({ version: p.version, date: p.date, changes });
+  }
+  return out;
+}
+
 /** Alle filer for alle sprog: { "patch-notes-data/<navn>": JSON-streng }. */
 export function buildPatchNotesV2Files(patches: PatchEntry[], langs: readonly string[] = PATCH_NOTES_V2_LANGS): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = { [`${PATCH_NOTES_DATA_DIR}/by-issue.json`]: JSON.stringify(buildByIssue(patches)) };
   for (const lang of langs) {
     for (const [name, value] of Object.entries(buildLangFiles(patches, lang))) {
       out[`${PATCH_NOTES_DATA_DIR}/${name}`] = JSON.stringify(value);

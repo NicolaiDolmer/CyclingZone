@@ -173,6 +173,10 @@
     },
     "confirmNone": "Mover",
     "moveNote": "Solo cambia la plantilla. El salario y el contrato se quedan exactamente como están.",
+    "races": {
+      "tooFew": "Tienes {count} de al menos {min} ciclistas en {race}. {missing, plural, one {Elige uno más} other {Elige # más}} antes de la salida.",
+      "more": "y {count} más"
+    },
     "errors": {
       "same_squad": "El ciclista ya está en esa plantilla.",
       "too_old_for_squad": "El ciclista es demasiado mayor para la plantilla {short}.",

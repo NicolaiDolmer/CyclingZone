@@ -1,0 +1,23 @@
+{
+  "version": "2.06",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dark mode S2.",
+        "body": "Dark mode S2. Alle resterende sider og komponenter er nu fuldt tokeniseret. Transfers, Standings, Board, Notifikationer, Watchlist, Hall of Fame, Løb, Admin, Rytterstatistik og alle øvrige sider understøtter nu mørkt tema korrekt"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Komponenter opdateret",
+        "body": "Komponenter opdateret: ConfettiModal, DeadlineDayBanner, DeadlineDayTicker, OnboardingModal, RiderDevelopmentTab, RiderFilters og SetupWizardModal"
+      }
+    }
+  ]
+}

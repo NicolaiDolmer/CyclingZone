@@ -1,0 +1,31 @@
+{
+  "version": "1.63",
+  "date": "2026-04-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Season-end preview bruger nu samme board-evaluering o…",
+        "body": "Season-end preview bruger nu samme board-evaluering og sponsor-modifier som den rigtige sæsonafslutning"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Preview viser både nuværende og forventet board-tilfr…",
+        "body": "Preview viser både nuværende og forventet board-tilfredshed, målstatus og forventet sponsorudbetaling for næste sæsonstart"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Løn",
+        "body": "Løn, renter, nødlånsbehov og sponsor-preview beregnes samlet i backendens economy engine, så admin-preview ikke driver fra runtime"
+      }
+    }
+  ]
+}
