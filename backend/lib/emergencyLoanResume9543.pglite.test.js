@@ -10,7 +10,7 @@ import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
 
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_KEY ??= "test-service-key";
-const { createEmergencyLoan } = await import("./loanEngine.js");
+const { createEmergencyLoan, resumeEmergencyLoanCredit } = await import("./loanEngine.js");
 
 const SEASON = "00000000-0000-4000-8000-0000000000a1";
 const TEAM = "00000000-0000-4000-8000-0000000000b1";
@@ -43,7 +43,8 @@ async function fixture(t) {
     );
     CREATE TABLE notifications (
       id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      user_id uuid, type text, title text, message text, related_id uuid, metadata jsonb
+      user_id uuid, type text, title text, message text, related_id uuid, metadata jsonb,
+      created_at timestamptz DEFAULT now(), read boolean DEFAULT false
     );
     INSERT INTO seasons VALUES ('${SEASON}', 6);
     INSERT INTO teams (id, name, division, balance) VALUES ('${TEAM}', 'Fixture', 2, -100);
@@ -81,7 +82,7 @@ async function fixture(t) {
     const { rows: [team] } = await db.query("SELECT balance FROM teams WHERE id = $1", [TEAM]);
     return { loans: loans.map((l) => Number(l.principal)), credits: credits.map((c) => Number(c.amount)), balance: Number(team.balance) };
   };
-  return { client, crashingClient, ledger };
+  return { db, client, crashingClient, ledger };
 }
 
 test("#9543 nedbrud mellem lån og kreditering: genkørslen krediterer det eksisterende lån", async (t) => {
@@ -107,4 +108,43 @@ test("#9543 genkørsel krediterer aldrig to gange", async (t) => {
   await assert.rejects(createEmergencyLoan(TEAM, NEEDED, second.crashingClient(), SEASON));
   for (let run = 0; run < 3; run += 1) await createEmergencyLoan(TEAM, NEEDED, second.client(), SEASON);
   assert.deepEqual(await second.ledger(), { loans: [NEEDED], credits: [NEEDED], balance: -100 + NEEDED });
+});
+
+test("#9543 genkørslen bruger lånets gemte vilkår, også når satserne er ændret eller mangler", async (t) => {
+  const { db, client, crashingClient, ledger } = await fixture(t);
+  await assert.rejects(createEmergencyLoan(TEAM, NEEDED, crashingClient(), SEASON));
+  const { rows: [stored] } = await db.query("SELECT principal, origination_fee, interest_rate FROM loans");
+
+  // Holdet har en manager, så beskeden kan tjekkes.
+  await db.query("UPDATE teams SET user_id = '00000000-0000-4000-8000-0000000000c1' WHERE id = $1", [TEAM]);
+  // Satserne ændres, og nødlånsrækken forsvinder helt, før genkørslen.
+  await db.exec("UPDATE loan_config SET origination_fee_pct = 0.5, interest_rate_pct = 0.9; DELETE FROM loan_config WHERE loan_type = 'emergency';");
+  await createEmergencyLoan(TEAM, NEEDED, client(), SEASON);
+
+  assert.deepEqual(await ledger(), { loans: [NEEDED], credits: [NEEDED], balance: -100 + NEEDED });
+  const { rows: [credit] } = await db.query("SELECT metadata FROM finance_transactions WHERE type = 'emergency_loan'");
+  const feeRate = Math.round((Number(stored.origination_fee) / Number(stored.principal)) * 100);
+  assert.deepEqual(credit.metadata.params, { feeRate, interestRate: Math.round(Number(stored.interest_rate) * 100) });
+  assert.equal(feeRate, 8, "gebyret fra oprettelsen, ikke de nye 50 %");
+  const { rows: [note] } = await db.query("SELECT metadata FROM notifications WHERE type = 'emergency_loan'");
+  assert.equal(note.metadata.messageParams.totalOwed, Number(stored.principal) + Number(stored.origination_fee));
+});
+
+test("#9543 nedbrud, saldoen stiger, genkørslen udbetaler stadig lånet før saldotjekket", async (t) => {
+  const { db, client, crashingClient, ledger } = await fixture(t);
+  await assert.rejects(createEmergencyLoan(TEAM, NEEDED, crashingClient(), SEASON));
+  // Holdet får penge ind (fx et salg), så næste kørsel ikke selv ville oprette et lån.
+  await db.query("UPDATE teams SET balance = balance + 1000000 WHERE id = $1", [TEAM]);
+
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), true);
+  assert.deepEqual(await ledger(), { loans: [NEEDED], credits: [NEEDED], balance: -100 + 1_000_000 + NEEDED });
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), false, "anden gang: intet");
+  assert.deepEqual(await ledger(), { loans: [NEEDED], credits: [NEEDED], balance: -100 + 1_000_000 + NEEDED });
+});
+
+test("#9543 genoptagelsen er en no-op uden lån eller uden sæson", async (t) => {
+  const { client, ledger } = await fixture(t);
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), false);
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, null, client()), false);
+  assert.deepEqual(await ledger(), { loans: [], credits: [], balance: -100 });
 });

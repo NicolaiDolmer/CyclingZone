@@ -1283,6 +1283,8 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
           eq(col, val) { eqFilters[col] = val; return query; },
           or(expr) { orFilter = expr; return query; },
           then: (r) => Promise.resolve({ data: [loan], error: null }).then(r),
+          // #9543 · genoptagelsen spørger efter sæsonens nødlån: holdet har intet.
+          maybeSingle: () => Promise.resolve({ data: null, error: null }),
           update(payload) {
             eqFilters = {};
             orFilter = null;

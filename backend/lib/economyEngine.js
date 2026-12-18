@@ -15,6 +15,7 @@ import {
   createEmergencyLoan,
   getTotalDebt,
   repayLoansFromForcedSale,
+  resumeEmergencyLoanCredit,
 } from "./loanEngine.js";
 import {
   BOARD_IDENTITY_RIDER_SELECT,
@@ -731,6 +732,7 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
       noUpkeep,
       processLoanInterest: processLoanInterestFn,
       createEmergencyLoan: createEmergencyLoanFn,
+      resumeEmergencyLoanCredit: deps.resumeEmergencyLoanCredit,
       // #2976 · observabilitets-seam for notifyManagerSafe. Uden den kan en
       // fejlet notifikation ikke asserteres fra loop-niveau, og det er præcis
       // loop-niveauet der beviser at ét holds fejl ikke koster de øvrige deres
@@ -824,6 +826,11 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const supabaseClient = deps.supabase ?? await getDefaultSupabaseClient();
   const processLoanInterestFn = deps.processLoanInterest ?? processLoanInterest;
   const createEmergencyLoanFn = deps.createEmergencyLoan ?? createEmergencyLoan;
+  // #9543 · Genoptagelsen hører sammen med den rigtige låneoprettelse: en
+  // injiceret createEmergencyLoan (prøver) styrer selv lånene og får ingen.
+  // (defaultRunSeasonPayroll sender den rigtige videre, så sammenlign identitet.)
+  const resumeEmergencyLoanCreditFn = deps.resumeEmergencyLoanCredit
+    ?? (createEmergencyLoanFn === createEmergencyLoan ? resumeEmergencyLoanCredit : async () => false);
   const getTotalDebtFn = deps.getTotalDebt ?? getTotalDebt;
   const repayLoansFromForcedSaleFn = deps.repayLoansFromForcedSale ?? repayLoansFromForcedSale;
   // #1678 · sæson-nummer (threades fra processSeasonStart → defaultRunSeasonPayroll)
@@ -865,6 +872,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   let emergencyLoanAmount = 0;
 
   if (!isDailyWageMode && totalSalary > 0) {
+    // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
+    // gælden aldrig står uden pengene, heller ikke når saldoen siden er steget.
+    await resumeEmergencyLoanCreditFn(team.id, seasonId, supabaseClient);
     const { data: freshTeam, error: freshTeamError } = await supabaseClient
       .from("teams").select("balance").eq("id", team.id).single();
     throwIfSupabaseError(freshTeamError, `Could not load balance for ${team.name}`);

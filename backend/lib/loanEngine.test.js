@@ -135,6 +135,25 @@ function createEmergencyLoanSupabase({
           };
         }
 
+        // #9543 · Opslag af en allerede skrevet nødlånsudbetaling (idempotency-nøglen).
+        if (table === "finance_transactions") {
+          return {
+            select(columns) {
+              assert.equal(columns, "id");
+              return {
+                eq(column, value) {
+                  assert.equal(column, "idempotency_key");
+                  return {
+                    maybeSingle() {
+                      const hit = (state.writtenKeys || []).includes(value);
+                      return Promise.resolve({ data: hit ? { id: 1 } : null, error: null });
+                    },
+                  };
+                },
+              };
+            },
+          };
+        }
         if (table === "notifications") {
           return {
             select(columns) {
@@ -214,6 +233,8 @@ test("createEmergencyLoan er idempotent: andet kald samme sæson returnerer eksi
     loan_type: "emergency",
     season_id: "season-6",
     principal: 100,
+    origination_fee: 15,
+    interest_rate: 0.15,
     amount_remaining: 115,
     status: "active",
   };
@@ -235,6 +256,8 @@ test("#9543 createEmergencyLoan krediterer et eksisterende lån, hvis krediterin
     loan_type: "emergency",
     season_id: "season-6",
     principal: 100,
+    origination_fee: 15,
+    interest_rate: 0.15,
     amount_remaining: 115,
     status: "active",
   };
