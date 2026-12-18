@@ -78,6 +78,23 @@ test("under Ulæste bliver en udfoldet samlet linje stående, til filteret skift
   await expect(page.getByText("Nyt transfertilbud")).toBeVisible();
 });
 
+test("slukket kontakt: en læst auktionsgruppe forsvinder fra Ulæste som før", async ({ page }) => {
+  const older = [
+    row("bid-1", "auction_outbid", 30, { related_id: "9514-auktion", title: "Overbudt", message: "Første bud" }),
+    row("bid-2", "auction_outbid", 25, { related_id: "9514-auktion", title: "Overbudt", message: "Andet bud" }),
+  ];
+  await installNetworkMocks(page);
+  await installInbox(page, [...older, ...OTHER_ROWS], {});
+  await stabilizePage(page);
+  await login(page);
+  await page.goto("/notifications?mineFilter=unread");
+  const list = page.locator("main div.divide-y > div");
+  await expect(list).toHaveCount(2);
+  await page.getByText("Overbudt").first().click();
+  await expect(list).toHaveCount(1);
+  await expect(page.getByText("Nyt transfertilbud")).toBeVisible();
+});
+
 test("slukket kontakt: otte beskeder som før", async ({ page }) => {
   await open(page, {});
   await expect(page.getByText(TITLE)).toHaveCount(0);

@@ -1046,7 +1046,9 @@ export default function NotificationsPage() {
                 const isOneEvent = isRaceCompleted || Boolean(digest);
                 const toggleEntry = () => {
                   if (entry.any_unread) markManyRead(ids);
-                  setOpenedIds(prev => new Set([...prev, ...ids]));
+                  // #9514: med kontakten tændt bliver en udfoldet samlet linje stående
+                  // under "Ulæste". Slukket opfører alle grupper sig som før.
+                  if (digestOptions.academy) setOpenedIds(prev => new Set([...prev, ...ids]));
                   toggleAggregate(entry.key);
                 };
                 return (
