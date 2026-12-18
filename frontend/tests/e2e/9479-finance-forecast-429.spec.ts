@@ -21,13 +21,23 @@ test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet
   await stabilizePage(page);
   await installNetworkMocks(page);
   let calls = 0;
-  await page.route(FORECAST, (route) => {
+  let tooManySent = false;
+  // Kontrol af 52799bae: alle svar efter 429'et holdes tilbage, til tjekket er gjort,
+  // saa et svar ikke kan fjerne teksten midt i det.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(FORECAST, async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
     // Kontrol af bbc4df76: kun økonomisidens egne opslag (med antal sæsoner); dashboardets
     // opslag under login må ikke bruge testens første 429.
     if (!route.request().url().includes('seasonsAhead=')) return json(route, null);
     calls += 1;
-    if (calls === 1) return tooMany(route, 1);
+    if (calls === 1) {
+      await tooMany(route, 1);
+      tooManySent = true;
+      return;
+    }
+    await held;
     return json(route, { projected_net: 1000, forecasts: [], summary: null });
   });
   // Uden sæsonoverblik må kortet ikke forsvinde under ventetiden.
@@ -36,8 +46,18 @@ test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet
   await page.goto('/finance');
   const card = page.getByTestId('finance-ledger-card');
   await card.waitFor();
-  // Kontrol af 9d5ae95c: den fælles statuslinje står uden for sæsonkolonnerne og er
-  // synlig, før der skiftes til Næste sæson (mobil åbner på Denne sæson).
+  // Vent på 429-svaret og på genforsøget, som siden selv sender efter vinduet (1 s).
+  await expect.poll(() => tooManySent, { timeout: 10000 }).toBe(true);
+  await expect.poll(() => calls, { timeout: 5000 }).toBe(2);
+  // Denne sæson er aktiv (telefon: valgt i skifteren; computer: begge kolonner står).
+  await expect(card.getByTestId('finance-ledger-current')).toBeVisible();
+  const thisSeason = card.getByRole('button', { name: 'Denne sæson', exact: true });
+  if (await thisSeason.isVisible()) await expect(thisSeason).toHaveAttribute('aria-pressed', 'true');
+  // Flere sæsoner åbnes; det henter 2 sæsoner (tredje opslag, også holdt tilbage).
+  await card.getByRole('button', { name: /^Flere sæsoner/ }).click();
+  await expect.poll(() => calls, { timeout: 5000 }).toBe(3);
+  // Den fælles statuslinje står uden for kolonnerne, er rigtigt synlig og er det eneste sted
+  // med teksten, også med folden åben (den læses ikke op to gange).
   const status = card.getByTestId('finance-forecast-status');
   await expect(status).toHaveAttribute('aria-live', 'polite');
   await expect(status).toHaveAttribute('role', 'status');
@@ -46,18 +66,15 @@ test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet
   // Rigtigt synlig, ikke en sr-only-boks på 1 px (som toBeVisible også godtager).
   await expect(status).not.toHaveClass(/sr-only/);
   expect((await status.boundingBox())?.height ?? 0).toBeGreaterThan(16);
-  // Teksten står kun ét sted i kortet (den læses ikke op to gange).
-  await expect(card.getByText('Beregner prognosen…', { exact: true })).toHaveCount(1);
-  const next = card.getByRole('button', { name: 'Næste sæson', exact: true });
-  if (await next.isVisible()) await next.click();
-  await expect(status).toBeVisible();
   await expect(card.getByText('Beregner prognosen…', { exact: true })).toHaveCount(1);
   await expect(card.getByTestId('finance-forecast-error')).toHaveCount(0);
-  await expect.poll(() => calls, { timeout: 5000 }).toBe(2);
-  // Regionen bliver stående; kun teksten tømmes.
+  // Frigiv svarene: teksten forsvinder, og den tomme statuslinje fylder intet.
+  release();
   await expect(status).toHaveText('');
+  expect((await status.boundingBox())?.height ?? -1).toBe(0);
+  await expect(card.getByTestId('finance-forecast-error')).toHaveCount(0);
   await page.waitForTimeout(1500);
-  expect(calls).toBe(2);
+  expect(calls).toBe(3);
 });
 
 test('#9479: et sent 429 efter at siden er forladt giver 0 ekstra kald', async ({ page }) => {

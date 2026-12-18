@@ -446,9 +446,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
           </span>
         )}
       </div>
-      {loading && (
-        <p className="py-1 text-cz-2" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
-      )}
+      {/* Ventetiden staar kun i kortets faelles statuslinje (kontrol af 52799bae). */}
       {!loading && error && <ForecastError t={t} onRetry={onRetry} />}
       {!loading && !error && rows.length > 1 && (
         <ScrollRegion label={t("finance:ledger.moreSeasons")} moreLabel={t("common:table.moreRight")}>
