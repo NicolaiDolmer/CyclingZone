@@ -32,7 +32,7 @@ function preflight(route: Route): boolean {
   return true;
 }
 
-async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED, extraFlags = {} }: { tanstack: boolean; riders?: RiderRow[]; listed?: string[]; extraFlags?: Record<string, boolean> }) {
+async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED, extraFlags = {}, incoming = [], leading = [] }: { tanstack: boolean; riders?: RiderRow[]; listed?: string[]; extraFlags?: Record<string, boolean>; incoming?: RiderRow[]; leading?: Record<string, unknown>[] }) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   const flags = { tanstack_table_9074: tanstack, ...extraFlags };
@@ -42,8 +42,13 @@ async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED,
   await page.route("**/rest/v1/riders**", (route) => {
     if (preflight(route)) return undefined;
     const url = route.request().url();
-    const rows = url.includes("pending_team_id=eq.") ? [] : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? riders : RIDERS;
+    const rows = url.includes("pending_team_id=eq.") ? incoming : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? riders : RIDERS;
     return json(route, wantsObject(route.request().headers().accept || "") ? (rows[0] || {}) : rows);
+  });
+  // #9492: de auktioner, holdet fører (ledige pladser). Andre auktionsopslag går videre til mocken.
+  await page.route("**/rest/v1/auctions**", (route) => {
+    if (preflight(route)) return undefined;
+    return route.request().url().includes(`current_bidder_id=eq.${TEST_TEAM.id}`) ? json(route, leading) : route.fallback();
   });
   await login(page);
   await page.goto("/team");
@@ -135,6 +140,25 @@ for (const tanstack of [false, true]) {
     await expect(page).toHaveURL(/\/auctions$/);
   });
 }
+
+// #9492: ledige pladser regner som backendens budtjek: en indgående rytter og et førende
+// bud optager hver en plads, så linjen aldrig sender til Auktioner, når et bud ville blive afvist.
+test("#9492 ledige pladser tæller indgående ryttere og førende bud med", async ({ page }) => {
+  const incoming = [{ ...SQUAD[24], id: "rider-9492-ind", pending_team_id: TEST_TEAM.id }];
+  const leading = [{ id: "auction-9492-a", is_youth: false, reservation_squad: null }, { id: "auction-9492-b", is_youth: true, reservation_squad: "u23" }];
+  await openTeam(page, { tanstack: false, incoming, leading });
+  await expect(page.getByRole("tab", { name: "Trup 25/30" })).toBeVisible();
+  // 30 - 25 egne - 1 indgående - 1 førende seniorbud = 3 (buddet reserveret til U23 tæller ikke).
+  await expect(page.getByTestId("squad-action-line").getByRole("link")).toContainText("3");
+});
+
+test("#9492 ingen ledige pladser, når indgående ryttere og førende bud fylder truppen", async ({ page }) => {
+  const incoming = [{ ...SQUAD[24], id: "rider-9492-ind", pending_team_id: TEST_TEAM.id }];
+  const fourLeading = Array.from({ length: 4 }, (_, i) => ({ id: `auction-9492-${i}`, is_youth: false, reservation_squad: "senior" }));
+  await openTeam(page, { tanstack: false, incoming, leading: fourLeading });
+  await expect(page.getByTestId("squad-action-line")).toBeVisible();
+  await expect(page.getByTestId("squad-action-line").getByRole("link")).toHaveCount(0);
+});
 
 test("#9447 linjen er væk, når der intet er at gøre noget ved", async ({ page }) => {
   const full = Array.from({ length: 30 }, (_, i) => ({ ...SQUAD[24], id: `rider-9447-fuld-${i}` }));

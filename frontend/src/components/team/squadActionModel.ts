@@ -14,8 +14,10 @@ export type SquadActionKey = "places" | SquadFilterKey;
 export interface SquadActionRider {
   id: string;
   is_academy?: boolean | null;
+  squad?: string | null;
   contract_end_season?: number | null;
   _isIncoming?: boolean;
+  _isOutgoing?: boolean | string | null;
 }
 
 export interface SquadActionContext {
@@ -25,6 +27,28 @@ export interface SquadActionContext {
   squadCap: number;
   /** Egne ryttere med en åben annonce: { [riderId]: annonce }. */
   listings: Record<string, unknown>;
+  /**
+   * Aktive auktioner, holdet fører, der kan tage en seniorplads (leadingSeniorSeats).
+   * null = ukendt (opslaget fejlede): så nævnes ledige pladser ikke.
+   */
+  leadingSeats?: number | null;
+}
+
+/** Auktion som holdet fører: kolonnerne fra auctions, som Mit hold henter. */
+export interface LeadingAuction {
+  is_youth?: boolean | null;
+  reservation_squad?: string | null;
+}
+
+/**
+ * Førende auktioner, der kan tage en seniorplads. Samme regel som databasen
+ * (auction_effective_reservation_squad_8034): et bud er senior, medmindre det er
+ * reserveret til U23/junior. En ungdomsauktion uden reservation tager en seniorplads,
+ * så længe der er en; ellers går den til ungdomstruppen. Derfor tæller den med her,
+ * og freeSeniorSeats stopper ved 0.
+ */
+export function leadingSeniorSeats(auctions: LeadingAuction[]): number {
+  return auctions.filter((a) => a.reservation_squad == null || a.reservation_squad === "senior").length;
 }
 
 export interface SquadAction {
@@ -35,6 +59,23 @@ export interface SquadAction {
 /** Ryttere der tæller mod truploftet: egne seniorer nu. Samme tal som i fanen ("25/30"). */
 export function countsTowardCap(rider: SquadActionRider): boolean {
   return !rider._isIncoming && !rider.is_academy;
+}
+
+// En seniorplads i backendens regel (team_seat_commitment): senior-truppen, ikke akademi.
+const holdsSeniorSeat = (rider: SquadActionRider) => !rider.is_academy && (rider.squad ?? "senior") === "senior";
+
+/**
+ * #9492: ledige pladser, som backenden ser dem, når et nyt seniorbud tjekkes
+ * (getAuctionBidSquadBlock): egne seniorer, eller fremtidens trup (minus udgående, plus
+ * indgående) hvis den er større, plus de auktioner holdet fører. Så kan et tryk på
+ * "ledige pladser" aldrig føre til et bud, der afvises med squad_full_bid.
+ */
+export function freeSeniorSeats(riders: SquadActionRider[], squadCap: number, leadingSeats: number): number {
+  const own = riders.filter((r) => !r._isIncoming && holdsSeniorSeat(r));
+  const outgoing = own.filter((r) => r._isOutgoing).length;
+  const incoming = riders.filter((r) => r._isIncoming && holdsSeniorSeat(r)).length;
+  const base = Math.max(own.length, own.length - outgoing + incoming);
+  return Math.max(0, squadCap - base - leadingSeats);
 }
 
 /** Kontrakten udløber efter denne sæson: mærket "Udløber", men ikke den, der allerede er udløbet. */
@@ -59,7 +100,7 @@ export function squadActions(riders: SquadActionRider[], ctx: SquadActionContext
   // En helt tom trup har sin egen tomme tilstand med knapper til markedet.
   if (riders.length === 0) return [];
   const all: SquadAction[] = [
-    { key: "places", count: ctx.squadCap - riders.filter(countsTowardCap).length },
+    { key: "places", count: ctx.leadingSeats == null ? 0 : freeSeniorSeats(riders, ctx.squadCap, ctx.leadingSeats) },
     { key: "contracts", count: riders.filter((r) => expiresAfterSeason(r, ctx.seasonNumber)).length },
     { key: "listed", count: riders.filter((r) => isOnTransferList(r, ctx.listings)).length },
   ];

@@ -5,22 +5,45 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  activeSquadAction, averageAge, matchesSquadAction, squadActions, sumOf,
+  activeSquadAction, averageAge, freeSeniorSeats, leadingSeniorSeats, matchesSquadAction, squadActions, sumOf,
   type SquadActionContext, type SquadActionRider,
 } from "./squadActionModel.ts";
 
-const ctx: SquadActionContext = { seasonNumber: 6, squadCap: 30, listings: {} };
+const ctx: SquadActionContext = { seasonNumber: 6, squadCap: 30, listings: {}, leadingSeats: 0 };
 const rider = (id: string, extra: Partial<SquadActionRider> = {}): SquadActionRider => ({ id, contract_end_season: 8, ...extra });
 const seniors = (n: number, extra: Partial<SquadActionRider> = {}) => Array.from({ length: n }, (_, i) => rider(`s${i}`, extra));
 const countOf = (riders: SquadActionRider[], key: string, c = ctx) => squadActions(riders, c).find((a) => a.key === key)?.count;
 
-test("ledige pladser: divisionens loft minus egne seniorer nu", () => {
+test("ledige pladser: divisionens loft minus egne seniorer", () => {
   assert.equal(countOf(seniors(25), "places"), 5);
   const mixed = [...seniors(25), rider("u", { is_academy: true }), rider("ind", { _isIncoming: true })];
-  assert.equal(countOf(mixed, "places"), 5, "ungdom og indgående tæller ikke mod loftet");
+  assert.equal(countOf(mixed, "places"), 4, "ungdom tæller ikke; en indgående senior optager en plads (#9492)");
   assert.equal(countOf(seniors(30), "places"), undefined, "fuld trup: punktet er væk");
   assert.equal(countOf(seniors(32), "places"), undefined, "over loftet: aldrig et negativt tal");
 });
+
+// #9492: samme regel som backendens budtjek (getAuctionBidSquadBlock + team_seat_commitment).
+test("ledige pladser: indgående ryttere optager en plads", () => {
+  const riders = [...seniors(25), rider("ind1", { _isIncoming: true }), rider("ind2", { _isIncoming: true })];
+  assert.equal(countOf(riders, "places"), 3);
+  assert.equal(countOf([...seniors(28), rider("ind1", { _isIncoming: true }), rider("ind2", { _isIncoming: true })], "places"), undefined, "fyldt af indgående: punktet er væk");
+  const swap = [...seniors(29, {}), rider("ud", { _isOutgoing: "andet-hold" }), rider("ind", { _isIncoming: true })];
+  assert.equal(freeSeniorSeats(swap, 30, 0), 0, "udgående frigiver først pladsen, når handlen er gennemført");
+  const youngIn = [...seniors(25), rider("ind-u23", { _isIncoming: true, is_academy: true, squad: "u23" })];
+  assert.equal(countOf(youngIn, "places"), 5, "en indgående akademirytter tager ingen seniorplads");
+});
+
+test("ledige pladser: førende bud reserverer en plads", () => {
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: 2 }), 3);
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: 5 }), undefined, "fyldt af førende bud: punktet er væk");
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: 9 }), undefined, "aldrig negativt");
+  assert.equal(countOf(seniors(25), "places", { ...ctx, leadingSeats: null }), undefined, "ukendt antal bud: intet påstås");
+  assert.equal(leadingSeniorSeats([
+    { is_youth: false, reservation_squad: null }, { is_youth: false, reservation_squad: "senior" },
+    { is_youth: true, reservation_squad: null }, { is_youth: true, reservation_squad: "u23" }, { is_youth: true, reservation_squad: "junior" },
+  ]), 3, "et bud reserveret til U23 eller junior tager ingen seniorplads");
+});
+
 
 test("kontrakter der udløber: kun seniorer, hvis sidste sæson er denne", () => {
   const riders = [

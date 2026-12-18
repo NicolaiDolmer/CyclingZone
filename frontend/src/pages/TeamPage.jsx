@@ -53,7 +53,7 @@ import { useRolesFit } from "../components/team/useRolesFit.ts"; // #9447
 import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
 import { bestRoleRanks } from "../components/team/bestRoleRank.ts"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
-import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
+import { activeSquadAction, averageAge, countsTowardCap, leadingSeniorSeats, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -630,7 +630,7 @@ function SumCz({ value }) {
 // Kolonnerne yderst i Overblik og navnet holder 8 px luft; resten holder 4 px på hver side.
 const OVERVIEW_EDGE_COLUMNS = new Set(["name", "action"]);
 
-function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadCap, squadFilter, reputationOn }) {
+function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, ownTransferListings, pendingReleases = {}, seasonYear, activeSeasonNumber, squadCap, leadingSeats, squadFilter, reputationOn }) {
   const { t, i18n } = useTranslation("team");
   // #1131: fulde stat-navne som native tooltip på de forkortede kolonne-headers.
   const { t: tRider } = useTranslation("rider");
@@ -667,7 +667,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   // #9447 (ejer 17/12): linjen med det, manageren kan gøre noget ved. Et tryk viser
   // netop de ryttere, punktet tæller: nuværende trup med alle grupper slået til.
   const [pickedAction, setPickedAction] = useState(null);
-  const actionContext = { seasonNumber: activeSeasonNumber, squadCap, listings: ownTransferListings };
+  const actionContext = { seasonNumber: activeSeasonNumber, squadCap, listings: ownTransferListings, leadingSeats };
   const actions = squadActions(riders, actionContext);
   const activeAction = activeSquadAction(pickedAction, actions);
   function pickAction(key) {
@@ -1201,6 +1201,8 @@ export function TeamPage() {
   // asking_price ændrer sig ikke live som et bud, kun via managerens egen
   // handling (som allerede trigger loadAll() via RiderActionModal's onAction).
   const [ownTransferListings, setOwnTransferListings] = useState({});
+  // #9492: førende auktioner, der kan tage en seniorplads (leadingSeniorSeats); null = ukendt.
+  const [leadingSeats, setLeadingSeats] = useState(/** @type {number | null} */ (null));
   // #8153: ventende frigivelser ("Leaves after {race}"); hentes igen, naar truppen genindlaeses.
   const pendingReleases = usePendingReleases8153(riders);
   // Ref'en holder ID'erne på nuværende (ikke-indgående) egne ryttere, så
@@ -1302,6 +1304,23 @@ export function TeamPage() {
     }
   }, []);
 
+  // #9492: de auktioner, holdet fører, tæller som optagne pladser i "ledige pladser"
+  // (samme regel som backendens budtjek). auctions er offentligt læsbar (RLS "Public read
+  // auctions"). Fejler opslaget, nævnes ledige pladser ikke, i stedet for et forkert tal.
+  const loadLeadingSeats = useCallback(async (teamId) => {
+    try {
+      // pagination-safe: et hold kan kun føre så mange auktioner, som klubloftet tillader (CLUB_RIDER_CAP).
+      const { data, error } = await supabase
+        .from("auctions")
+        .select("id, is_youth, reservation_squad")
+        .eq("current_bidder_id", teamId)
+        .in("status", ["active", "extended"]);
+      setLeadingSeats(error ? null : leadingSeniorSeats(data || []));
+    } catch {
+      setLeadingSeats(null);
+    }
+  }, []);
+
   // #4068: loadAll memoized — deps er de to loadere den kalder (selv memoized
   // ovenfor med tomme deps, altså i praksis stabile), så identiteten er stabil
   // på tværs af renders og mount-effekten nedenfor kan liste den korrekt.
@@ -1354,11 +1373,11 @@ export function TeamPage() {
     // Loft: et opslag der aldrig svarer må ikke holde truppen tilbage.
     let capTimer;
     const cap = new Promise(resolve => { capTimer = setTimeout(resolve, OWN_LISTINGS_FIRST_WAIT_MS); });
-    await Promise.race([Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds)]), cap]);
+    await Promise.race([Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds), loadLeadingSeats(myTeam.id)]), cap]);
     clearTimeout(capTimer);
     setRiders([...currentRiders, ...incomingRiders]);
     setLoading(false);
-  }, [loadOwnAuctions, loadOwnTransferListings]);
+  }, [loadOwnAuctions, loadOwnTransferListings, loadLeadingSeats]);
 
   useEffect(() => { loadAll(); loadDdStatus(); }, [loadAll, loadDdStatus]);
 
@@ -1446,7 +1465,7 @@ export function TeamPage() {
       </Tabs>
 
       {activeTab === "squad" && (
-        <SquadTab tableEngine={tableEngine} riders={riders} scouting={scouting} onSelectRider={setSelectedRider} ownAuctions={ownAuctions} ownTransferListings={ownTransferListings} pendingReleases={pendingReleases} seasonYear={seasonYear} activeSeasonNumber={activeSeasonNumber} squadCap={squadCap}
+        <SquadTab tableEngine={tableEngine} riders={riders} scouting={scouting} onSelectRider={setSelectedRider} ownAuctions={ownAuctions} ownTransferListings={ownTransferListings} pendingReleases={pendingReleases} seasonYear={seasonYear} activeSeasonNumber={activeSeasonNumber} squadCap={squadCap} leadingSeats={leadingSeats}
           squadFilter={squadFilter} reputationOn={reputationOn} />
       )}
       {activeTab === "contracts" && (
