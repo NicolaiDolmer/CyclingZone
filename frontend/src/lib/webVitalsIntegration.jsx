@@ -63,7 +63,7 @@ function registerWebVitals() {
 // den rigtige afsender og tjekker browserens faktiske headers. Fjernes af
 // bygget i prod (import.meta.env.VITE_E2E er en konstant).
 if (import.meta.env.VITE_E2E && typeof window !== "undefined") {
-  window.__czAnonVitalSend = makeAnonVitalReporter({ apiKey: "e2e-key", isAllowed: () => true });
+  Object.assign(window, { __czAnonVitalSend: makeAnonVitalReporter({ apiKey: "e2e-key", isAllowed: () => true }) });
 }
 
 // Mounted inside ConsentProvider. Sender field Core Web Vitals (LCP/INP/
