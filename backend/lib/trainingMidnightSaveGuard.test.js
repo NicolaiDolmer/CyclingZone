@@ -61,12 +61,28 @@ test("#9435 vagten: tændt afviser gem, når funktionen mangler eller kontakten 
     const out = await run(createMidnightSaveGuard({ supabase: client({ data: null, error: { code, message: "missing" } }), now: () => NOW }), { team: { id: "t1" } });
     assert.deepEqual([out.nexted, out.code, out.body], [false, 503, { error: "training_state_unavailable" }], code);
   }
-  const unreadable = client({ data: false, error: null }, { flag: { data: null, error: { message: "timeout" } } });
-  const out = await run(createMidnightSaveGuard({ supabase: unreadable, now: () => NOW }), { team: { id: "t1" } });
+  // Cachet dato, men den friske læsning fejler: fail-closed.
+  let reads = 0;
+  const flaky = client({ data: false, error: null }, { flag: () => (++reads === 1 ? { data: { value: "2026-12-22" }, error: null } : { data: null, error: { message: "timeout" } }) });
+  const out = await run(createMidnightSaveGuard({ supabase: flaky, now: () => NOW }), { team: { id: "t1" } });
   assert.deepEqual([out.nexted, out.code], [false, 503]);
-  assert.equal(unreadable.asked.length, 0);
-  const invalid = client({ data: false, error: null }, { flag: { data: { value: null }, error: null } });
-  assert.equal((await run(createMidnightSaveGuard({ supabase: invalid, now: () => NOW }), { team: { id: "t1" } })).code, 503);
+  assert.equal(flaky.asked.length, 0);
+});
+
+// Genkontrol 18/12 (P1): slukket via en manglende række må aldrig blokere gem, heller ikke
+// når app_config ikke svarer. Kun en cachet dato udløser den strenge læsning.
+test("#9435 vagten: manglende række, og app_config svarer ikke: gem passerer uden RPC", async () => {
+  let reads = 0;
+  const supabase = client({ data: null, error: { code: "57014", message: "timeout" } },
+    { flag: () => (++reads === 1 ? { data: null, error: null } : { data: null, error: { message: "timeout" } }) });
+  const guard = createMidnightSaveGuard({ supabase, now: () => NOW });
+  for (let i = 0; i < 3; i++) assert.deepEqual(Object.values(await run(guard, { team: { id: "t1" } })).slice(0, 2), [true, null], `gem ${i}`);
+  assert.equal(reads, 1, "den manglende række caches; ingen ny læsning ved hvert gem");
+  assert.equal(supabase.asked.length, 0);
+  // Et koldt opslag, der fejler, blokerer heller ikke.
+  const cold = client({ data: true, error: null }, { flag: { data: null, error: { message: "timeout" } } });
+  assert.equal((await run(createMidnightSaveGuard({ supabase: cold, now: () => NOW }), { team: { id: "t1" } })).nexted, true);
+  assert.equal(cold.asked.length, 0);
 });
 
 test("#9435 vagten: en læsefejl lader intet gem slippe igennem (503) og meldes", async () => {

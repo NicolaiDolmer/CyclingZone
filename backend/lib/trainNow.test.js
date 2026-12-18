@@ -901,7 +901,7 @@ test("#9435 status: waits while the database says yesterday is open; a registere
 
 test("#9435 status: switched off asks no RPC (kontrol 18/12); switched on fails closed", async () => {
   const state = baseState();
-  const supabase = fakeSupabase(state);
+  let supabase = fakeSupabase(state);
   const asked = [];
   const answer = (error) => { supabase.rpc = async (name) => {
     if (name !== "training_previous_date_open") return { data: [], error: null };
@@ -912,7 +912,9 @@ test("#9435 status: switched off asks no RPC (kontrol 18/12); switched on fails 
   assert.equal((await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING })).reason, null);
   assert.equal(asked.length, 0);
   // On for yesterday: a missing function or a read error is not "settled"; the status throws.
+  // A new client: the switch is read through the 60 s flag cache, which still holds "off" above.
   state.app_config.push({ key: "training_midnight_from", value: "2026-09-30" });
+  supabase = fakeSupabase(state);
   for (const error of [{ code: "PGRST202", message: "not found" }, { code: "57014", message: "timeout" }]) {
     answer(error);
     await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date settling/, error.code);
