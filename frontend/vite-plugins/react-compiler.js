@@ -18,7 +18,7 @@
 // LCP op til 0,5 s langsommere på mellemklasse-Android, uden målbar INP-gevinst.
 // Derfor er standarden "annotation": kun en komponent eller hook med direktivet
 // "use memo" øverst kompileres. Slå den til dér, hvor en måling viser for mange
-// gengivelser (tests/perf/render-count.spec.js), og mål før og efter.
+// gengivelser (tests/perf/render-count.spec.ts), og mål før og efter.
 //
 // CZ_REACT_COMPILER (kun bygge-tid, til måling og nødstop):
 //   off  ingen compiler (samme pakker, samme kode)
