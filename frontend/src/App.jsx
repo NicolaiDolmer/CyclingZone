@@ -267,7 +267,7 @@ export default function App({ initialSession = undefined }) {
         // #621 item 2 — tag Sentry-events med user.id (UUID, ingen PII) så
         // "Affected users"-counter virker. Initial session-restore-path.
         setSentryUser(session.user?.id);
-        logSessionStart();
+        logSessionStart(session.user?.id);
       }
     }).catch((err) => {
       // #1347 — getSession() kan reject ved offline/network-fejl eller en

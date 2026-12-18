@@ -69,3 +69,8 @@ test("#9537 the auth listener clears the account caches before session_started i
   const startAt = listener.indexOf("logSessionStart(session?.user?.id)");
   assert.ok(observeAt > 0 && startAt > observeAt, "observe must run before logSessionStart, with the event's own account");
 });
+
+test("#9537 every session_started carries the session's own account (dedup per account and session)", () => {
+  assert.doesNotMatch(appSource, /logSessionStart\(\s*\)/, "logSessionStart() without an account is not allowed");
+  assert.match(appSource, /logSessionStart\(session\.user\?\.id\)/);
+});

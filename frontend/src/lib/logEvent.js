@@ -71,6 +71,32 @@ async function lookupIdentity() {
  */
 export function ensureIdentity(expectedUserId) {
   if (expectedUserId && cachedUserId && cachedUserId !== expectedUserId) resetLogEventIdentity();
+  const identity = lookupCachedOrShared();
+  if (!expectedUserId) return identity;
+  // Et opslag, der lander på en anden konto end den forventede, udleveres aldrig (#9537-kontrol 3).
+  return identity.then((found) => (found && found.userId !== expectedUserId ? null : found));
+}
+
+/**
+ * Identiteten til ét event, plus et sidste tjek lige før afsendelsen: har kontoen skiftet, efter
+ * identiteten blev fundet (også ved et cachehit), sendes eventet ikke (#9537-kontrol 3).
+ * @param {string | null} [expectedUserId]
+ */
+async function identityForSend(expectedUserId) {
+  if (expectedUserId && cachedUserId && cachedUserId !== expectedUserId) resetLogEventIdentity();
+  const generation = identityGeneration;
+  const identity = await ensureIdentity(expectedUserId);
+  if (!identity?.userId) return null;
+  return {
+    identity,
+    /** Sandt, så længe kontoen ikke har skiftet siden opslaget. Kaldes lige før hver afsendelse. */
+    current: () => generation === identityGeneration
+      && (!expectedUserId || identity.userId === expectedUserId),
+  };
+}
+
+/** @returns {Promise<{ userId: string, teamId: string | null } | null>} */
+function lookupCachedOrShared() {
   if (cachedUserId) return Promise.resolve({ userId: cachedUserId, teamId: cachedTeamId });
   if (identityInFlight) return identityInFlight;
   const started = identityGeneration;
@@ -279,10 +305,12 @@ function activeSinks() {
 async function _logEvent(name, data, expectedUserId) {
   const { toPostgres, toPosthog } = activeSinks();
   if (!toPostgres && !toPosthog) return;
-  const identity = await ensureIdentity(expectedUserId);
-  if (!identity?.userId) return;
+  const found = await identityForSend(expectedUserId);
+  if (!found || !found.current()) return;
+  const { identity } = found;
   mirrorToPosthog(name, data, identity.userId);
   if (!toPostgres) return;
+  if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
   await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
@@ -320,13 +348,17 @@ export function logEvent(name, data = {}, expectedUserId) {
 // session_started fyrede før ved HVER getSession() + HVER SIGNED_IN → 25.280
 // events fra 50 brugere (#2040). Dedup pr. ægte session-id (30-min vindue) så
 // reloads/auth-re-init/token-refresh ikke fragmenterer én session i tusindvis.
-let lastSessionStartId = null;
+// #9537-kontrol 3: dedup på (konto, session), så B's start ikke undertrykkes, fordi A startede
+// samme browser-session.
+/** @type {string | null} */
+let lastSessionStartKey = null;
 /** @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A. */
 export function logSessionStart(userId) {
   let sid;
   try { sid = getSessionId(); } catch { sid = null; }
-  if (sid && sid === lastSessionStartId) return;
-  lastSessionStartId = sid;
+  const dedupKey = sid ? `${userId ?? ""}:${sid}` : null;
+  if (dedupKey && dedupKey === lastSessionStartKey) return;
+  lastSessionStartKey = dedupKey;
   logEvent("session_started", sid ? { sid } : {}, userId);
 }
 
@@ -351,8 +383,9 @@ const mirroredFirstEvents = new Set();
 async function _logFirstEvent(name, data) {
   const { toPostgres, toPosthog } = activeSinks();
   if (!toPostgres && !toPosthog) return;
-  const identity = await ensureIdentity();
-  if (!identity?.userId) return;
+  const found = await identityForSend();
+  if (!found || !found.current()) return;
+  const { identity } = found;
   const flagKey = `${FIRST_EVENT_PREFIX}${name}:${identity.userId}`;
   try {
     if (localStorage.getItem(flagKey)) return;
@@ -364,6 +397,7 @@ async function _logFirstEvent(name, data) {
     mirrorToPosthog(name, data, identity.userId);
   }
   if (!toPostgres) return;
+  if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
   await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
@@ -443,8 +477,9 @@ async function _flushPendingSignup() {
   const { toPostgres, toPosthog } = activeSinks();
   const posthogDue = toPosthog && pending === PENDING_SIGNUP;
   if (!toPostgres && !posthogDue) return;
-  const identity = await ensureIdentity();
-  if (!identity?.userId) return;
+  const found = await identityForSend();
+  if (!found || !found.current()) return;
+  const { identity } = found;
   if (posthogDue) {
     mirrorToPosthog("signup", {}, identity.userId);
     if (!toPostgres) {
@@ -456,6 +491,7 @@ async function _flushPendingSignup() {
       return;
     }
   }
+  if (!found.current()) return;
   await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,

@@ -1,14 +1,14 @@
 // #6494 trin 1 · Kontoskift: hver konto-bundne modul-cache er meldt ind i registret og tømmes,
 // når kontoen skifter (UserProfileProvider melder bruger-id'et ind med viewerCaches.observe).
 // Én prøve pr. cache: fyld den, skift konto, og se at næste opslag henter forfra for den nye konto.
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw/http";
 import { API, DB, server } from "./support/server.ts";
 import { viewerCaches } from "../../src/lib/viewerCacheRegistry.ts";
 import { sharedRequestCache } from "../../src/lib/sharedRequestCache.js";
 import useMentionableManagers from "../../src/hooks/useMentionableManagers.js";
-import { ensureIdentity } from "../../src/lib/logEvent.js";
+import { ensureIdentity, logEvent, logSessionStart } from "../../src/lib/logEvent.js";
 import { loadFatigueNow, loadRiderCard } from "../../src/components/ui/RiderHoverCard.tsx";
 import { loadSeasonFit } from "../../src/components/calendar/RacePeekCard.tsx";
 import { useMyTeamId } from "../../src/hooks/useMyTeamId.js";
@@ -81,6 +81,50 @@ describe("kontoskift tømmer modul-caches", () => {
     currentUser = "user-b"; // ingen observe endnu
     expect(await ensureIdentity("user-b")).toEqual({ userId: "user-b", teamId: "team-of-user-b" });
     expect(await ensureIdentity()).toEqual({ userId: "user-b", teamId: "team-of-user-b" });
+  });
+
+  it("logEvent: et opslag med forventet A, der lander på B, udleveres ikke", async () => {
+    server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ id: "team-b" })));
+    currentUser = "user-b";
+    expect(await ensureIdentity("user-a")).toBeNull();
+  });
+
+  describe("afsendelse (samtykke givet)", () => {
+    const sent: Array<{ user_id: string; event_name: string; event_data: Record<string, unknown> }> = [];
+    beforeEach(() => {
+      sent.length = 0;
+      localStorage.setItem("cz_consent_v1", JSON.stringify({ analytics: true }));
+      server.use(
+        http.get(`${DB}/rest/v1/teams`, ({ request }) => {
+          const userId = new URL(request.url).searchParams.get("user_id")?.replace("eq.", "");
+          return HttpResponse.json({ id: `team-of-${userId}` });
+        }),
+        http.post(`${DB}/rest/v1/player_events`, async ({ request }) => {
+          const body = await request.json() as typeof sent[number] | Array<typeof sent[number]>;
+          sent.push(...(Array.isArray(body) ? body : [body]));
+          return new HttpResponse(null, { status: 201 });
+        }),
+      );
+    });
+    afterEach(() => { localStorage.removeItem("cz_consent_v1"); });
+
+    it("et cachehit for A sendes ikke, når kontoen skifter til B inden afsendelsen", async () => {
+      expect(await ensureIdentity()).toEqual({ userId: "user-a", teamId: "team-of-user-a" });
+      logEvent("cache_hit_probe");
+      switchAccount("user-b"); // samme tick: før afsenderen er kommet videre efter opslaget
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sent.filter((e) => e.user_id === "user-a")).toEqual([]);
+    });
+
+    it("session_started dedupliker på (konto, session): B's start undertrykkes ikke af A's", async () => {
+      logSessionStart("user-a");
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-a"]));
+      logSessionStart("user-a"); // samme konto og session: ingen ny
+      switchAccount("user-b");
+      logSessionStart("user-b");
+      await waitFor(() => expect(sent.map((e) => `${e.event_name}:${e.user_id}`))
+        .toEqual(["session_started:user-a", "session_started:user-b"]));
+    });
   });
 
   it("logEvent: et opslag der lander efter skiftet huskes ikke", async () => {
