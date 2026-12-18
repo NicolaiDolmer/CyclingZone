@@ -31,6 +31,7 @@ async function database() {
     ALTER TABLE riders ADD COLUMN IF NOT EXISTS created_at timestamptz, ADD COLUMN IF NOT EXISTS acquired_at timestamptz;
     INSERT INTO teams(id, created_at) VALUES('${TEAM}', '2026-01-01T00:00:00Z');
     CREATE TABLE IF NOT EXISTS seasons(id uuid PRIMARY KEY, number integer, status text, start_date date, end_date date);
+    CREATE TABLE IF NOT EXISTS season_standings(season_id uuid, team_id uuid, league_division_id uuid);
     ALTER TABLE teams ADD COLUMN IF NOT EXISTS league_division_id uuid;
     ALTER TABLE races ADD COLUMN IF NOT EXISTS league_division_id uuid;
     INSERT INTO seasons(id,number,status,start_date,end_date) VALUES('${SEASON}',6,'active','2026-11-01','2027-01-31');
@@ -200,6 +201,33 @@ test('#9435 PGlite: en brodag uden etaper giver alle divisioner løbsdage; eller
   assert.equal(await previousOpen(db), true, 'søndagen');
   await db.exec(`UPDATE seasons SET start_date='2026-12-20' WHERE id='${SEASON}'`);
   assert.equal(await previousOpen(db), false, 'ikke søndagen');
+});
+
+// Opus-dom 18/12 (P1): sæsonskiftet sker på finaldagen før midnat. Kl. 00.00 er den nye
+// sæson aktiv og har ingen etape på finaldagen, men natten afregner den stadig for holdene
+// i den afsluttede sæson. Et tryk kl. 00.02 skal vente, ellers går finaldagens træning tabt.
+test('#9435 PGlite: sæsonskifte før midnat: finaldagen i den afsluttede sæson holder holdet tilbage', async () => {
+  const db = await database();
+  await setFlag(db, DATE);
+  const NEXT = '00000000-0000-0000-0000-000000000007';
+  // Sæson 6 sluttede på finaldagen 22/12 (etapen kl. 15), sæson 7 starter søndag 23/12.
+  await db.exec(`UPDATE seasons SET status='completed', end_date='${DATE}' WHERE id='${SEASON}';
+    INSERT INTO seasons(id,number,status,start_date,end_date) VALUES('${NEXT}',7,'active','2026-12-23','2027-03-31')`);
+  assert.equal(await previousOpen(db), true, 'finaldagen afregnes stadig for holdet');
+  await assert.rejects(registerNext(db), /training_previous_date_open/);
+  // Divisionen fra sæsonens stilling gælder, også efter op- og nedrykning.
+  await db.exec(`UPDATE teams SET league_division_id='${OTHER_DIVISION}' WHERE id='${TEAM}';
+    INSERT INTO season_standings(season_id,team_id,league_division_id) VALUES('${SEASON}','${TEAM}','${DIVISION}')`);
+  assert.equal(await previousOpen(db), true, 'sæsonens division');
+  // Kørte holdets division ikke på finaldagen, er der intet at vente på.
+  await db.exec(`UPDATE season_standings SET league_division_id='${OTHER_DIVISION}'`);
+  assert.equal(await previousOpen(db), false, 'divisionen kørte ikke finaldagen');
+  // Et hold, der først blev parkeret af sæsonslut efter datoens start, kørte stadig dagen.
+  await db.exec(`UPDATE season_standings SET league_division_id='${DIVISION}';
+    UPDATE teams SET parked_at='2026-12-22T22:00:00Z' WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(db), true, 'parkeret ved sæsonslut');  // Er den næste sæson ikke aktiv endnu, afregner natten ikke finaldagen; intet at vente på her.
+  await db.exec(`UPDATE seasons SET status='upcoming' WHERE id='${NEXT}'`);
+  assert.equal(await previousOpen(db), false, 'næste sæson ikke aktiv');
 });
 
 test('#9435 PGlite: en åben gårsdag i en anden sæson holder også den nye dato tilbage', async () => {
