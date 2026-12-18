@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Tabs, TabList, Tab, ChevronLeftIcon } from "../components/ui";
@@ -28,6 +28,9 @@ import { useSelectionReminder } from "../hooks/useSelectionReminder.js"; // #498
 // selvstændige kalender-indgang nedlagt). Sidst i rækken så de tre oprindelige
 // faners rækkefølge (og muskelhukommelse) står urørt.
 const VALID_TABS = ["selection", "form", "strategy", "calendar"];
+
+// #9504: kommer kontakternes svar senere end dette, flytter det ikke en spiller, der er i gang på den gamle side.
+const FLAG_WAIT_MS = 2000;
 
 // #2819 — guidet tour for onboarding-trin 3 (first_squad_selected). Flyttet med
 // fra RacesPage: ankrene bor i Race Hub-brættet (Holdudtagelse-fanen), og
@@ -60,6 +63,14 @@ export default function PlanningHubPage() {
   // hvilke trupper der mangler og hvor lang tid der er til fristen.
   const { reminder: selectionReminder } = useSelectionReminder();
   const planningFlags = usePlanningFlags();
+  // #9504: kendes svaret allerede (appens faelles laesning), aabnes den rigtige side straks. Ellers vises den gamle
+  // side med det samme som foer (aldrig en ventetid), og et svar efter FLAG_WAIT_MS flytter ikke spilleren.
+  const [flagsLate, setFlagsLate] = useState(false);
+  useEffect(() => {
+    if (planningFlags) return undefined;
+    const id = setTimeout(() => setFlagsLate(true), FLAG_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [planningFlags]);
   const workbenchEnabled = planningFlags ? planningFlags.workbench : null;
 
   // URL'en ER fane-tilstanden (#3102 etape 2-læringen) — ingen useState-kopi,
@@ -121,7 +132,7 @@ export default function PlanningHubPage() {
 
   // #8419: med kontakten planning_v2_default_8419 er den nye side standard for Holdudtagelse. Formplan,
   // Strategi og Kalender-fanerne bliver her uaendret (Holdstrategi-linket peger paa ?tab=strategy).
-  if (planningFlags?.v2Default && tab === "selection") {
+  if (planningFlags?.v2Default && !flagsLate && tab === "selection") {
     const next = new URLSearchParams(searchParams);
     if (next.get("view") === "season") next.set("mode", "season");
     next.delete("view");
