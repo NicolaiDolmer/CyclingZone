@@ -6,7 +6,7 @@
 // cz-overlay-*-klasser i index.css, som respekterer reduceret bevægelse.
 
 /** Svævende flade under en udløser: hairline, 5 px radius, kort-baggrund. */
-const FLOATING = "rounded-cz border border-cz-border bg-cz-card text-cz-1 shadow-overlay outline-none";
+const FLOATING = "rounded-cz border border-cz-border bg-cz-card text-cz-1 shadow-overlay outline-hidden";
 
 /** Højst skærmbredden minus 1 rem, så en flade aldrig gør siden bredere (#6728). */
 const VIEWPORT_CAP = "max-w-[calc(100vw-1rem)]";
@@ -16,7 +16,7 @@ export function menuPopoverClass(): string {
 }
 
 export function menuListClass(): string {
-  return "py-1 outline-none";
+  return "py-1 outline-hidden";
 }
 
 /**
@@ -29,7 +29,7 @@ export function menuItemClass({ danger = false }: { danger?: boolean } = {}): st
     ? "text-cz-danger data-[focused]:bg-cz-danger/10"
     : "text-cz-1 data-[focused]:bg-cz-subtle";
   return (
-    "flex min-h-9 w-full cursor-default select-none items-center gap-2 px-3 py-1.5 text-start text-sm outline-none " +
+    "flex min-h-9 w-full cursor-default select-none items-center gap-2 px-3 py-1.5 text-start text-sm outline-hidden " +
     // Samme touch-regel som kittets knapper (buttonStyles.js): telefonbredde eller grov pointer.
     "[@media(max-width:640px),(pointer:coarse)]:min-h-11 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 " +
     tone
@@ -75,7 +75,7 @@ export type DialogSize = keyof typeof DIALOG_SIZES;
 export function dialogPanelClass({ size = "md" }: { size?: DialogSize } = {}): string {
   return (
     "cz-overlay-panel flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-cz border border-cz-border " +
-    `bg-cz-card text-cz-1 outline-none ${DIALOG_SIZES[size] ?? DIALOG_SIZES.md}`
+    `bg-cz-card text-cz-1 outline-hidden ${DIALOG_SIZES[size] ?? DIALOG_SIZES.md}`
   );
 }
 
@@ -85,7 +85,7 @@ export function dialogPanelClass({ size = "md" }: { size?: DialogSize } = {}): s
  */
 export function sheetPanelClass({ size = "md" }: { size?: DialogSize } = {}): string {
   return (
-    "cz-overlay-panel flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-cz border-t border-cz-border bg-cz-card text-cz-1 outline-none " +
+    "cz-overlay-panel flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-cz border-t border-cz-border bg-cz-card text-cz-1 outline-hidden " +
     "pb-[env(safe-area-inset-bottom)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-cz sm:border sm:pb-0 " +
     (DIALOG_SIZES[size] ?? DIALOG_SIZES.md)
   );

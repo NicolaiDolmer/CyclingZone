@@ -40,6 +40,12 @@ function createEmergencyLoanSupabase({
         }
         assert.equal(name, "increment_balance_with_audit");
         assert.equal(params.p_team_id, teamId);
+        // Som databasens unikke idempotency_key: en allerede skrevet kreditering afvises.
+        const key = params.p_finance_payload?.idempotency_key;
+        if (key && (state.writtenKeys || []).includes(key)) {
+          return Promise.resolve({ data: null, error: { code: "23505", message: "duplicate key value" } });
+        }
+        if (key) state.writtenKeys = [...(state.writtenKeys || []), key];
         state.balance = state.balance + params.p_delta;
         state.financeRows.push({
           team_id: params.p_team_id,
@@ -129,6 +135,25 @@ function createEmergencyLoanSupabase({
           };
         }
 
+        // #9543 · Opslag af en allerede skrevet nødlånsudbetaling (idempotency-nøglen).
+        if (table === "finance_transactions") {
+          return {
+            select(columns) {
+              assert.equal(columns, "id");
+              return {
+                eq(column, value) {
+                  assert.equal(column, "idempotency_key");
+                  return {
+                    maybeSingle() {
+                      const hit = (state.writtenKeys || []).includes(value);
+                      return Promise.resolve({ data: hit ? { id: 1 } : null, error: null });
+                    },
+                  };
+                },
+              };
+            },
+          };
+        }
         if (table === "notifications") {
           return {
             select(columns) {
@@ -198,14 +223,18 @@ test("createEmergencyLoan tags the finance transaction with the season id", asyn
 
 // #2301 · App-guard: andet kald samme (team, season) er no-op — ingen ny loans-row,
 // ingen ny balance-kreditering.
-test("createEmergencyLoan er idempotent — andet kald samme sæson returnerer eksisterende lån uden ny kreditering", async () => {
+test("createEmergencyLoan er idempotent: andet kald samme sæson returnerer eksisterende lån uden ny kreditering", async () => {
   const supabase = createEmergencyLoanSupabase();
+  // Krediteringen fra første kørsel står allerede (#9543: kun så er et nyt kald en no-op).
+  supabase.state.writtenKeys = ["emergency_loan:team-1:season-6"];
   supabase.state.existingEmergencyLoan = {
     id: "loan-existing",
     team_id: "team-1",
     loan_type: "emergency",
     season_id: "season-6",
     principal: 100,
+    origination_fee: 15,
+    interest_rate: 0.15,
     amount_remaining: 115,
     status: "active",
   };
@@ -217,6 +246,34 @@ test("createEmergencyLoan er idempotent — andet kald samme sæson returnerer e
   assert.equal(supabase.state.loans.length, 0, "ingen ny loans-row indsat");
   assert.equal(supabase.state.financeRows.length, 0, "ingen ny finance_transactions-row");
   assert.equal(supabase.state.notifications.length, 0, "ingen ny notifikation ved no-op");
+});
+
+test("#9543 createEmergencyLoan krediterer et eksisterende lån, hvis krediteringen mangler", async () => {
+  const supabase = createEmergencyLoanSupabase();
+  supabase.state.existingEmergencyLoan = {
+    id: "loan-existing",
+    team_id: "team-1",
+    loan_type: "emergency",
+    season_id: "season-6",
+    principal: 100,
+    origination_fee: 15,
+    interest_rate: 0.15,
+    amount_remaining: 115,
+    status: "active",
+  };
+
+  const loan = await createEmergencyLoan("team-1", 100, supabase.client, "season-6");
+
+  assert.equal(loan.id, "loan-existing");
+  assert.equal(supabase.state.loans.length, 0, "intet nyt lån");
+  assert.equal(supabase.state.balance, 110, "lånet udbetales nu");
+  assert.equal(supabase.state.financeRows.length, 1);
+  assert.equal(supabase.state.financeRows[0].idempotency_key, "emergency_loan:team-1:season-6");
+  assert.equal(supabase.state.financeRows[0].related_entity_id, "loan-existing");
+
+  await createEmergencyLoan("team-1", 100, supabase.client, "season-6");
+  assert.equal(supabase.state.balance, 110, "aldrig to gange");
+  assert.equal(supabase.state.financeRows.length, 1);
 });
 
 function createCeilingSupabase({

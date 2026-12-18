@@ -10,6 +10,7 @@ import LanguageSwitcher from "../components/LanguageSwitcher";
 import { Wordmark } from "../components/Brand";
 import { Card, Button, Input, CheckIcon, AlertTriangleIcon } from "../components/ui";
 import { labelClass, helperClass } from "../components/ui/fieldStyles.js";
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 
 export default function ResetPasswordPage({ session }) {
   const navigate = useNavigate();
@@ -251,10 +252,14 @@ export default function ResetPasswordPage({ session }) {
           <Link to={language === "da" ? "/privatlivspolitik" : "/privacy-policy"} className="underline hover:text-cz-1">
             {t("auth:footer.privacyPolicy")}
           </Link>
-          <span className="mx-2" aria-hidden="true">·</span>
-          <Link to={language === "da" ? "/handelsbetingelser" : "/terms"} className="underline hover:text-cz-1">
-            {t("auth:footer.terms")}
-          </Link>
+          {!isPlayApp() && ( // #6584: intet om køb i Play-appen
+            <>
+              <span className="mx-2" aria-hidden="true">·</span>
+              <Link to={language === "da" ? "/handelsbetingelser" : "/terms"} className="underline hover:text-cz-1">
+                {t("auth:footer.terms")}
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </div>

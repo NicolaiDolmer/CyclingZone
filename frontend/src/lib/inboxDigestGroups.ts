@@ -10,10 +10,8 @@
 // En samlet linje har samme form som bøtterne i groupNotifications.js
 // (kind: "aggregate") plus `digest`, så siden tegner den med samme række.
 //
-// FILEN FINDES TO STEDER og skal være ens: frontend/src/lib/ og backend/lib/.
-// Push sætter app-ikonets tal, så backenden skal tælle linjer præcis som
-// Indbakken, og i drift findes kun backend/. Derfor ingen imports her. Ret
-// frontendens fil og kopiér den; backend/lib/inboxDigestGroups.test.js fejler ellers.
+// App-ikonets tal sættes af push efter "Skal handles" (#8784, ejer 5/12), ikke efter
+// Indbakkens linjer, så samlingen findes kun her i frontenden.
 
 export type InboxRow = {
   id: string;
