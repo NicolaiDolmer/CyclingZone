@@ -82,6 +82,7 @@ export async function trainingDayOpensAtHour(supabase, { today, eveningHour = EV
   try {
     return isMidnightSettledDate(today, await readTrainingMidnightFrom(supabase)) ? MIDNIGHT_SETTLEMENT_HOUR : eveningHour;
   } catch (error) {
+    // best-effort: kun ventelinjens tal; fejlen sendes til kalderens Sentry via reportError.
     reportError(error);
     return eveningHour;
   }
