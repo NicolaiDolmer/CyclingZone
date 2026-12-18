@@ -230,3 +230,22 @@ test("#8878 (genkontrol 3, 18/12): før migrationen er kørt, skrives kigget som
   await mature(db, LATER);
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
+
+test("#8878 (genkontrol 4, 18/12): migrationen kan køres igen, også når en dublet nåede at blive gemt mellem kolonne og indeks", async (t) => {
+  const db = await setup(t);
+  // Vinduet: kolonnerne findes, indekset gør ikke, og samme nøgle gemmes to gange.
+  await db.exec("DROP INDEX scout_actions_one_look_per_assignment_uq;");
+  const assignment = "00000000-0000-4000-8000-000000008878";
+  for (let i = 0; i < 2; i++) {
+    await db.query("INSERT INTO scout_actions(team_id, rider_id, created_at, assignment_id, look_no) VALUES ($1, $2, $3, $4, 0)", [TEAM, RIDER, LATER.toISOString(), assignment]);
+  }
+  const looksBefore = (await books(db)).looks;
+  // Hele filen, to gange: første kørsel bygger indekset, anden er en genkørsel.
+  for (let run = 0; run < 2; run++) await db.exec(await source("2026-12-18-8878-one-look-per-assignment.sql"));
+  const { rows: [index] } = await db.query(`SELECT i.indisvalid, i.indisunique FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+    WHERE c.relname = 'scout_actions_one_look_per_assignment_uq'`);
+  assert.deepEqual(index, { indisvalid: true, indisunique: true });
+  const { rows } = await db.query("SELECT id, assignment_id FROM scout_actions WHERE team_id = $1 AND created_at = $2 ORDER BY id", [TEAM, LATER.toISOString()]);
+  assert.deepEqual(rows.map((r) => r.assignment_id), [assignment, null], "den ældste beholder nøglen");
+  assert.equal((await books(db)).looks, looksBefore, "intet kig er slettet");
+});

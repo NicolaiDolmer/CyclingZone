@@ -6,12 +6,29 @@
 -- indeks lader kun den første skrivning lykkes. Den anden får 23505 og stopper stille.
 --
 -- Additivt og idempotent: to nye kolonner (null for alle eksisterende kig) og et delvist
--- indeks. Intet slettes eller omskrives. Koden tåler, at migrationen endnu ikke er kørt.
+-- indeks. Intet slettes. Koden tåler, at migrationen endnu ikke er kørt.
+--
+-- auto-migrate kører filen med `psql -f` (autocommit, hver sætning for sig), så
+-- CONCURRENTLY virker, og lint-migration-locks kræver det for et indeks på en eksisterende
+-- tabel. Mellem kolonnerne og indekset kan den nye kode nå at gemme samme nøgle to gange
+-- (genkontrol 18/12). Så ville indekset og enhver genkørsel fejle. Derfor nulstilles
+-- nøglen på dubletterne lige før indekset, så kun den ældste række bærer den. Kiggene
+-- selv bliver stående; kun den netop tilføjede nøgle på dubletten ryddes.
 SET lock_timeout = '3s';
 
 ALTER TABLE public.scout_actions
   ADD COLUMN IF NOT EXISTS assignment_id uuid,
   ADD COLUMN IF NOT EXISTS look_no smallint;
+
+UPDATE public.scout_actions AS sa
+SET assignment_id = NULL, look_no = NULL
+WHERE sa.assignment_id IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM public.scout_actions AS older
+    WHERE older.assignment_id = sa.assignment_id
+      AND older.look_no IS NOT DISTINCT FROM sa.look_no
+      AND older.id < sa.id
+  );
 
 -- Et afbrudt CONCURRENTLY-byg efterlader et ugyldigt indeks med samme navn. Kun det fjernes.
 DO $$
