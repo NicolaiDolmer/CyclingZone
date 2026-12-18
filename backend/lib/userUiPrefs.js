@@ -6,22 +6,30 @@
 //
 // Kun nøgler i UI_PREF_SCHEMA kan gemmes, og kun med den type de er erklæret med.
 // Alt andet afvises med 400, så tabellen aldrig bliver et frit lager.
+//
+// #9466: hver tabel har to nøgler, de skjulte kolonner og rækkefølgen
+// (tableRegistry.js). Serveren kender ikke tabellernes kolonner og tjekker kun
+// formen; klienten springer ukendte kolonner over og sætter nye på deres
+// standardplads. `prefs` er jsonb, så nye nøgler kræver ingen databaseændring.
+import { TABLE_PREF_KEYS } from "./tableRegistry.js";
 
 /** Nøgle → forventet JS-type. Tilføj kun en nøgle når en flade faktisk læser den. */
 export const UI_PREF_SCHEMA = Object.freeze({
   // #7778: løbssidens ruteprofil skjult (true) eller vist (false/ingen række).
   race_route_hidden: "boolean",
-  // #9074: rytterdatabasens kolonnevælger, de SKJULTE kolonnenøgler kommasepareret
-  // ("" = alle vises). Valget følger spilleren på alle enheder (TASTE P22).
-  table_hidden_columns_rider_database: "string",
+  // #9074/#9466: tabellernes kolonnevalg. Valget følger spilleren på alle enheder (TASTE P22).
+  ...Object.fromEntries(TABLE_PREF_KEYS.map((key) => [key, "string"])),
 });
 
-/** Loft for tekst-værdier, så rækken aldrig bliver et frit lager. */
-export const UI_PREF_STRING_MAX = 500;
+/** Loft for tekst-værdier, så rækken aldrig bliver et frit lager. Rummer ca. 80 kolonnenøgler. */
+export const UI_PREF_STRING_MAX = 1000;
+
+/** Kommaseparerede kolonnenøgler. "+nøgle" = en kolonne, der er skjult som standard, er vist. */
+const COLUMN_LIST = /^(?:\+?[A-Za-z0-9_.:-]{1,60}(?:,\+?[A-Za-z0-9_.:-]{1,60})*)?$/;
 
 function isValidPrefValue(key, value) {
   if (typeof value !== UI_PREF_SCHEMA[key]) return false;
-  return typeof value !== "string" || value.length <= UI_PREF_STRING_MAX;
+  return typeof value !== "string" || (value.length <= UI_PREF_STRING_MAX && COLUMN_LIST.test(value));
 }
 
 export const UI_PREF_KEYS = Object.freeze(Object.keys(UI_PREF_SCHEMA));
@@ -82,6 +90,17 @@ export function isMissingUiPrefsTable(error) {
  * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean }>}
  */
 export async function readUiPrefs(supabase, userId) {
+  const { stored, available } = await readStoredPrefs(supabase, userId);
+  return { prefs: publicUiPrefs(stored), available };
+}
+
+/**
+ * Den rå gemte række (kun til fletning i writeUiPrefs; forlader aldrig serveren).
+ * @param {any} supabase service-role klient
+ * @param {string} userId
+ * @returns {Promise<{ stored: Record<string, unknown>, available: boolean }>}
+ */
+async function readStoredPrefs(supabase, userId) {
   // user_id er tabellens primærnøgle, så der er højst én række.
   const { data, error } = await supabase
     .from("user_ui_prefs")
@@ -89,16 +108,18 @@ export async function readUiPrefs(supabase, userId) {
     .eq("user_id", userId)
     .limit(1);
   if (error) {
-    if (isMissingUiPrefsTable(error)) return { prefs: {}, available: false };
+    if (isMissingUiPrefsTable(error)) return { stored: {}, available: false };
     throw error;
   }
-  const row = Array.isArray(data) ? data[0] : null;
-  return { prefs: publicUiPrefs(row?.prefs), available: true };
+  const prefs = (Array.isArray(data) ? data[0] : null)?.prefs;
+  return { stored: prefs && typeof prefs === "object" && !Array.isArray(prefs) ? prefs : {}, available: true };
 }
 
 /**
  * Læs, flet og skriv. Én bruger skriver kun sin egen række, så flet-i-klienten
  * er nok; samtidige skrivninger fra to enheder giver "sidste vinder" pr. række.
+ * Der flettes med den RÅ række (#9466): en nøgle, som denne version af serveren
+ * ikke kender (en tabel under udrulning eller en rullet tilbage), bliver stående.
  * @param {any} supabase service-role klient
  * @param {string} userId
  * @param {Record<string, unknown>} patch allerede tjekket af sanitizeUiPrefsPatch
@@ -106,9 +127,9 @@ export async function readUiPrefs(supabase, userId) {
  * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean }>}
  */
 export async function writeUiPrefs(supabase, userId, patch, nowIso = () => new Date().toISOString()) {
-  const current = await readUiPrefs(supabase, userId);
-  if (!current.available) return current;
-  const merged = { ...current.prefs, ...patch };
+  const current = await readStoredPrefs(supabase, userId);
+  if (!current.available) return { prefs: {}, available: false };
+  const merged = { ...current.stored, ...patch };
   const { error } = await supabase
     .from("user_ui_prefs")
     .upsert({ user_id: userId, prefs: merged, updated_at: nowIso() }, { onConflict: "user_id" });

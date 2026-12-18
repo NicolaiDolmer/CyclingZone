@@ -9,6 +9,8 @@ import { stagePlanPreviewActive } from "../components/race/StagePlanPreviewMock.
 // svarene fra /api/me/beta-access* og /api/admin/beta-* + /api/admin/feature-flags,
 // og (#4948) spiller-svaret GET /api/feature-flags, afledt af SAMME tavle.
 
+import { TABLE_FLAG_IDS, tableFlagKey } from "../lib/tableRegistry.ts"; // #9329
+import { UI_PREF_SCHEMA } from "../lib/userUiPrefs.ts"; // #9466
 import { previewPotentialEstimateEnabled } from "./potentialEstimateMock.ts";
 import { previewXpLinesActive } from "./xpLinesPreviewMock.ts"; // #8540
 import "../components/training/r5/todayR5PreviewSeed.ts"; // #7947: ?trainingR5=1 giver I dag R5 et fuldt hold
@@ -126,6 +128,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
+  ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
@@ -293,6 +296,19 @@ export function previewTanstackTableEnabled() {
   }
 }
 
+// #9329: hver tabels egen kontakt. Alle OFF paa preview (som i prod). ?newTables=rider_database
+// (kommasepareret, eller "all") taender dem og huskes i localStorage; ?newTables=off slukker alle.
+export function previewNewTables() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("newTables");
+    if (param !== null) localStorage.setItem("cz_mock_new_tables", param === "off" || param === "0" ? "" : param);
+    const ids = (localStorage.getItem("cz_mock_new_tables") ?? "").split(",").filter(Boolean);
+    return ids.includes("all") ? [...TABLE_FLAG_IDS] : TABLE_FLAG_IDS.filter((id) => ids.includes(id));
+  } catch {
+    return [];
+  }
+}
+
 export function previewTrainingW1Enabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("trainingW1");
@@ -305,9 +321,12 @@ export function previewTrainingW1Enabled() {
 }
 previewSentenceCaseEnabled();
 previewTrainingW1Enabled();
+previewNewTables();
 
 // #7778: visningsvalg på brugeren (GET/PUT /api/me/ui-prefs), i hukommelsen.
 let uiPrefs = {};
+
+const NEW_TABLE_KEYS = new Set(TABLE_FLAG_IDS.map((id) => tableFlagKey(id)));
 
 function playerFlags() {
   return Object.fromEntries(PLAYER_VISIBLE_FLAG_KEYS.map((key) => {
@@ -323,6 +342,7 @@ function playerFlags() {
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
+    if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];
@@ -343,10 +363,12 @@ export function betaAccessMockRoute(url, method, init) {
   if (/\/api\/me\/ui-prefs$/.test(url) && method === "GET") return json({ prefs: uiPrefs, available: true });
   if (/\/api\/me\/ui-prefs$/.test(url) && method === "PUT") {
     const prefs = readBody(init).prefs;
-    if (!prefs || typeof prefs !== "object" || typeof prefs.race_route_hidden !== "boolean") {
-      return json({ error: "Invalid value for: race_route_hidden", errorCode: "ui_prefs_invalid_value" }, 400);
+    const entries = prefs && typeof prefs === "object" ? Object.entries(prefs) : [];
+    const invalid = entries.filter(([key, value]) => typeof value !== UI_PREF_SCHEMA[key]).map(([key]) => key);
+    if (!entries.length || invalid.length) {
+      return json({ error: `Invalid value for: ${invalid.join(", ")}`, errorCode: "ui_prefs_invalid_value" }, 400);
     }
-    uiPrefs = { ...uiPrefs, race_route_hidden: prefs.race_route_hidden };
+    uiPrefs = { ...uiPrefs, ...prefs };
     return json({ ok: true, prefs: uiPrefs, available: true });
   }
 

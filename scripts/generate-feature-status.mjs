@@ -247,7 +247,7 @@ function liveEntry(e) {
  * registrets egen nyeste dato, ikke "i dag", saa output er deterministisk og
  * --check ikke driver med kalenderen. Titel/dato/flag staar stadig i registret.
  */
-export const LIVE_ARCHIVE_AFTER_DAYS = 14; // 30 -> 14 (7/11): mange nye poster samme aften ramte 3.000-loftet
+export const LIVE_ARCHIVE_AFTER_DAYS = 7; // 30 -> 14 (7/11), 14 -> 7 (17/12): nye poster ramte igen 3.000-loftet
 
 function dayNumber(isoDate) {
   const t = Date.parse(`${isoDate}T00:00:00Z`);
@@ -290,7 +290,7 @@ export function render(entries) {
   out.push("");
   out.push("Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.");
   out.push("Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).");
-  out.push(`Arkiv = live verificeret over ${LIVE_ARCHIVE_AFTER_DAYS} dage foer registrets nyeste dato: kun id (#5319).`);
+  out.push(`Arkiv = live verificeret over ${LIVE_ARCHIVE_AFTER_DAYS} dage foer registrets nyeste dato, og retired: kun id (#5319).`);
   out.push("");
 
   const referenceDay = sorted.reduce((max, e) => {
@@ -332,6 +332,12 @@ export function render(entries) {
       nonLiveRows = [];
       out.push(`## ${currentArea}`);
       out.push("");
+    }
+    // Afviklede poster er afsluttede: kun id i arkivet, ligesom gamle live-poster.
+    // Titel, note og epic staar stadig i registret.
+    if (e.state === "retired") {
+      archiveBuffer.push(`\`${e.id}\``);
+      continue;
     }
     if (e.state === "live") {
       if (isArchivedLive(e, referenceDay)) archiveBuffer.push(`\`${e.id}\``);
