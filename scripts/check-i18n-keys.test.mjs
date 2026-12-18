@@ -401,10 +401,10 @@ test("escapeRegExp: alle metategn escapes (CodeQL #405-#407, Refs #9079)", () =>
   assert.ok(re.test(nasty), "navnet matcher sig selv bogstaveligt");
   assert.ok(!re.test("aXb$c^d*e+f?g(h)i[j]k{l}m|n\\o"), ". er ikke et joker-tegn");
   // Den gamle, delvise escaping (kun $ og .) lod metategn igennem: "t+" matchede "tt".
-  const partial = (s) => s.replace(/[$.]/g, "\\$&");
-  assert.ok(new RegExp(`^${partial("t+")}$`).test("tt"), "gammel escaping: + virker som kvantor");
+  // Skrevet som faste moenstre, saa proeven ikke selv indeholder en delvis escaping (CodeQL #408).
+  assert.ok(new RegExp("^t+$").test("tt"), "gammel escaping: + virker som kvantor");
   assert.ok(!new RegExp(`^${escapeRegExp("t+")}$`).test("tt"), "ny escaping: + er bogstaveligt");
-  assert.throws(() => new RegExp(partial("t(")), "gammel escaping: ( giver ugyldigt RegExp");
+  assert.throws(() => new RegExp("t("), "gammel escaping: ( giver ugyldigt RegExp");
   assert.doesNotThrow(() => new RegExp(escapeRegExp("t(")));
   assert.equal(escapeRegExp("tRaces.t"), "tRaces\\.t", "almindelige navne er uaendrede bortset fra punktum");
 });
