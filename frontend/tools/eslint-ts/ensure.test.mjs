@@ -96,11 +96,15 @@ test("en efterladt lås fra en død proces blokerer ikke", () => {
   assert.equal(existsSync(join(dir, ".install-lock")), false);
 });
 
-// To rigtige processer på samme tid: kun én kører installationen, den anden venter og
+// Tre rigtige processer på samme tid: kun én kører installationen, de andre venter og
 // finder markøren. Installationen tager 400 ms, så de overlapper med sikkerhed.
-function child(dir, logFile) {
+// Fast ur (regel 16): hvert barn får CHILD_CLOCK ind som `lock.now`. Uret står stille før
+// låsens mtime, så en ventende kørsel aldrig ser låsen som efterladt og aldrig rammer
+// sin deadline, uanset maskinens hastighed. Barnet skriver, hvor mange gange uret blev læst.
+const CHILD_CLOCK = Date.parse("2000-01-01T00:00:00Z");
+function child(dir, logFile, readyFile, clockFile) {
   const code = `
-    import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+    import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
     import { join } from "node:path";
     const { ensureInstalled } = await import(${JSON.stringify(ENSURE_URL)});
     const dir = ${JSON.stringify(dir)};
@@ -116,7 +120,15 @@ function child(dir, logFile) {
       pkg("@typescript-eslint/parser", "8.75.0");
       pkg("typescript", "6.0.2");
     };
-    ensureInstalled({ dir, run, log: () => {}, lock: { pollMs: 20 } });
+    // Startlinje: alle tre børn er klar, før nogen af dem tjekker markøren.
+    appendFileSync(${JSON.stringify(readyFile)}, "ready\\n");
+    while (readFileSync(${JSON.stringify(readyFile)}, "utf8").split("\\n").length <= 3) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+    let reads = 0;
+    const now = () => (reads++, ${CHILD_CLOCK});
+    ensureInstalled({ dir, run, log: () => {}, lock: { pollMs: 20, now } });
+    writeFileSync(${JSON.stringify(clockFile)}, String(reads));
   `;
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: ["ignore", "ignore", "pipe"] });
@@ -127,12 +139,17 @@ function child(dir, logFile) {
   });
 }
 
-test("to samtidige lint-kørsler installerer kun én gang", async () => {
+test("tre samtidige lint-kørsler installerer kun én gang", { timeout: 60_000 }, async () => {
   const dir = fixture();
   const logFile = join(dir, "installs.log");
   writeFileSync(logFile, "");
-  await Promise.all([child(dir, logFile), child(dir, logFile), child(dir, logFile)]);
+  const readyFile = join(dir, "ready.log");
+  writeFileSync(readyFile, "");
+  const clocks = [1, 2, 3].map((i) => join(dir, `clock-${i}.txt`));
+  await Promise.all(clocks.map((clockFile) => child(dir, logFile, readyFile, clockFile)));
   assert.equal(readFileSync(logFile, "utf8"), "install\n");
+  // Alle tre børn tog låsen med det faste ur, ikke væguret.
+  for (const clockFile of clocks) assert.ok(Number(readFileSync(clockFile, "utf8")) > 0, clockFile);
   assert.equal(isInstalled(dir), true);
   assert.equal(existsSync(join(dir, ".install-lock")), false);
 });
