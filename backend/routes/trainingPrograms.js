@@ -80,8 +80,6 @@ export function createTrainingProgramsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter = PASS, readLimiter = PASS, captureExceptionFn = () => {},
   // #4847: "Train now" laaser dagens felter (backend/lib/trainNow.js). Default = ingen laas.
   planLock = () => PASS,
-  // #9435 (valg A): gem venter, mens holdets kl. 24-gårsdag tælles op. Default = ingen vagt.
-  saveGuard = PASS,
   // Codex P1 paa #8532 (AGENTS: tests laeser aldrig vaegurets tid): tidsstempler fra en injicerbar klokke.
   clock = () => new Date(),
 }) {
@@ -112,7 +110,7 @@ export function createTrainingProgramsRouter({
     const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(todayStr) ?? null;
     return fatigueRuleMarksFor(req, now, await loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider }));
   }
-  router.use("/day-overrides", createDayOverrideRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter, readLimiter, captureExceptionFn, clock, fatigueRuleAhead, saveGuard }));
+  router.use("/day-overrides", createDayOverrideRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter, readLimiter, captureExceptionFn, clock, fatigueRuleAhead }));
   async function dayOverridesFor(req, now) {
     if (!(await isDayOverrideEnabledForRequest(supabase, req, isViewerBetaTester))) return null; // #8834 Fable 4: ejer som motoren
     return loadWeekDateOverrides({ supabase, teamId: req.team.id, today: copenhagenDateString(now) });

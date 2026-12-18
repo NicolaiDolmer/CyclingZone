@@ -52,7 +52,6 @@ import { loadTrainNowDateContext } from "./trainNowDateContext.js"; // #7982
 import { loadTrainNowStartFloor } from "./trainNowStartFloor.js"; // #8933 (status only)
 import { CACHE_OWNER_CLIENT } from "./privateConfig.ts"; // #7982 step 2
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
-import { isPreviousDateSettling, PREVIOUS_DATE_SETTLING } from "./trainingMidnightSaveGuard.js"; // #9435
 import { randomUUID } from "node:crypto";
 
 export { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
@@ -140,7 +139,10 @@ async function hasUnregisteredEarlierBridgeDate({ supabase, team, season, tickDa
 // register_training_date_work refuse the press. Before auto-migrate has created the
 // function, the answer is no, as before #9435. Other errors throw (fail closed).
 async function isMidnightYesterdayOpen({ supabase, teamId, tickDate }) {
-  return isPreviousDateSettling(supabase, { teamId, now: trainingDateBounds(tickDate).start });
+  const { data, error } = await supabase.rpc("training_previous_date_open", { p_team_id: teamId, p_tick_date: tickDate });
+  if (error?.code === "PGRST202" || error?.code === "42883") return false;
+  if (error) throw new Error(`previous date open: ${error.message ?? error}`);
+  return data === true;
 }
 
 async function hasOpenEarlierDate({ supabase, teamId, seasonId, tickDate }) {
@@ -709,11 +711,6 @@ export function createTrainNowPlanLock({ supabase, now = () => new Date(), captu
     try {
       if (!req.team?.id) return next();
       const at = now();
-      // #9435 (ejer 18/12, valg A): while the team's midnight-settled yesterday is being
-      // counted, no plan is saved; it would change yesterday's training.
-      if (await isPreviousDateSettling(supabase, { teamId: req.team.id, now: at })) {
-        return res.status(409).json({ error: PREVIOUS_DATE_SETTLING });
-      }
       if (!await isTodayPlanLocked({ supabase, teamId: req.team.id, now: at })) return next();
       const todayKey = copenhagenWeekdayKey(copenhagenDateString(at));
       if (kind === "programCell" && req.body?.weekday !== todayKey) return next();

@@ -333,7 +333,6 @@ const PASS = (_req, _res, next) => next();
 export function createDayOverrideRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter = PASS, readLimiter = PASS, captureExceptionFn = () => {},
   clock = () => new Date(), fatigueRuleAhead = async () => new Map(),
-  saveGuard = (_req, _res, next) => next(), // #9435 (valg A)
 }) {
   const router = express.Router();
   const today = () => copenhagenDateString(clock());
@@ -380,7 +379,7 @@ export function createDayOverrideRouter({
   });
 
   // PUT body { riderIds?: string[], groupId?: string, date: "YYYY-MM-DD", session }
-  router.put("/", requireAuth, writeLimiter, saveGuard, async (req, res) => {
+  router.put("/", requireAuth, writeLimiter, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     try {
       if (!(await enabled(req))) return res.status(409).json({ error: "feature_disabled" });
@@ -414,7 +413,7 @@ export function createDayOverrideRouter({
   });
 
   // DELETE body { riderIds?: string[], groupId?: string, date } ("Tilbage til planen", DO-6)
-  router.delete("/", requireAuth, writeLimiter, saveGuard, async (req, res) => {
+  router.delete("/", requireAuth, writeLimiter, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     try {
       if (!(await enabled(req))) return res.status(409).json({ error: "feature_disabled" });
