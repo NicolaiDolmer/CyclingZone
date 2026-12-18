@@ -248,3 +248,12 @@ test('#6765 Codex P1: clean ticks and pre-migration SQL keep the M1.5 soft budge
   assert.equal(await rawRun(client,{...LEASED,clock:bad.clock,logger:bad.logger,captureExceptionFn:e=>{errors.push(e.message);}}),false);
   assert.deepEqual(errors,['Invalid ranking shadow queue watermark']);
 });
+test('Sentry CYCLINGZONE-BJ: a busy writer (55P03) waits for the next pass without a Sentry error',async()=>{
+  const errors:unknown[]=[];const logs:unknown[]=[];
+  const busy={rpc:async(name:string)=>name==='apply_ranking_deltas'
+    ?{data:null,error:{code:'55P03',message:'Ranking refresh writer busy'}}
+    :{data:{queue_length:3},error:null}};
+  assert.equal(await runRankingShadowPass(busy,{now:0,captureExceptionFn:(e:unknown)=>{errors.push(e);},logger:{info:(_m:string,d:unknown)=>{logs.push(d);}}}),true);
+  assert.equal(errors.length,0);
+  assert.equal((logs.at(-1) as {status?:string}).status,'busy');
+});

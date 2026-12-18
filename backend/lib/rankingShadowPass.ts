@@ -99,6 +99,10 @@ export async function runRankingShadowPass(client: Client, {
       });
       // Additive migration and Node deployment can arrive in either order.
       if(error?.code==='PGRST202'||error?.code==='42883') return false;
+      // Sentry CYCLINGZONE-BJ: another writer holds the lock (55P03). The work
+      // stays queued for the next pass; a queue that keeps growing still trips
+      // the operational-budget alarm below.
+      if(error?.code==='55P03') {status='busy';return true;}
       if(error) throw new Error(error.message);
       batches++;
       const result=data as {status?:string;pending?:boolean;next_id?:unknown;rebuild_from?:unknown;rebuild_through?:unknown}|null;
