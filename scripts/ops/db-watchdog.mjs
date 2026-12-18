@@ -120,6 +120,10 @@ export const KNOWN_SLOW_JOBS = Object.freeze({
   // over timeouten, så grænsen er sat til 21 s: over spidserne i digest (15,5-17 s) og 4 s
   // under timeouten. #4507 forventede under 3 s; 16 s i snit er en forværring for sig.
   verify_race_result_duplicates: { normalMs: 16029, timeoutMs: 25_000, limitMs: 21_000 },
+  // backend/cron.js -> lib/talentMarks7879.js (natligt talent-tick, setof-RPC i bidder).
+  // 129 kald, største 5.999 ms. Først synlig efter PostgREST-filterrettelsen nedenfor.
+  // Timeout: service_role statement_timeout=60s; funktionen har ingen egen.
+  talent_marks_junior_gains: { normalMs: 2178, timeoutMs: 60_000 },
 });
 
 export const DEFAULT_PROJECT_REF = "ghwvkxzhsbbltzfnuhhz";
@@ -685,6 +689,12 @@ export async function fetchApi5xxSample(fetchFn, token, ref, nowDate) {
 // ---------------------------------------------------------------------------
 
 // Intern støj og bevidste vedligeholdelseskommandoer ekskluderes (samme idé som scripts/db-health.sql).
+// #9056: PostgREST skriver `pg_catalog.count(_postgrest_t)` i hver tabellæsning og hvert
+// setof-RPC, så et filter på ordet pg_catalog skjulte dem alle. Det kald fjernes, før
+// filteret testes; systemkatalogets egne forespørgsler (pg_class, pg_proc ...) holdes ude.
+export const SLOW_EXCLUDE_SQL =
+  "regexp_replace(query, 'pg_catalog\\.count\\(', '', 'gi') " +
+  "!~* '(pg_stat_statements|pg_proc|information_schema|pg_catalog|pg_class|pg_attribute|pg_namespace)'";
 export const SLOW_SQL =
   "select coalesce(json_agg(t), '[]'::json) from (" +
   "select queryid::text as id, sum(calls)::bigint as calls, round(sum(total_exec_time))::bigint as total_ms, " +
@@ -695,7 +705,7 @@ export const SLOW_SQL =
   "(max(query) ~ 'pgrst_call') as rpc " +
   "from pg_stat_statements " +
   "where calls > 0 and queryid is not null " +
-  "and query !~* '(pg_stat_statements|pg_proc|information_schema|pg_catalog|pg_class|pg_attribute|pg_namespace)' " +
+  `and ${SLOW_EXCLUDE_SQL} ` +
   "and query !~* '^\\s*(VACUUM|REINDEX|CLUSTER|ANALYZE|COPY|CREATE|ALTER)' " +
   // Samme queryid kan optræde pr. bruger/database: tællerne lægges sammen, så
   // snapshot-nøglen er stabil. Bred grænse, så nye regressioner ikke falder uden for listen.
