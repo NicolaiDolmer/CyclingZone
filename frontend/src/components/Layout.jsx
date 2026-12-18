@@ -354,7 +354,18 @@ async function fetchUnreadCount(userId) {
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("is_read", false);
-  return countUnreadMessages(userId, count || 0); // #9514: en samlet linje tæller som én
+  return count || 0;
+}
+
+// #9514: tallet vises straks som på main; er beskeder samlet, rettes det bagefter,
+// så en samlet linje tæller som én. Intet venter på kontaktens svar.
+let unreadRefineSeq = 0;
+function applyUnread(userId, raw, setUnread) {
+  setUnread(raw);
+  const seq = ++unreadRefineSeq;
+  void countUnreadMessages(userId, raw).then((n) => {
+    if (seq === unreadRefineSeq && n !== raw) setUnread(n);
+  }).catch(() => {}); // catch-ok: uden svar står tallet som på main
 }
 
 // #4118/#3451: nav-prikkens kilde — ÉT let kald, ikke et N+1-opslag pr.
@@ -931,7 +942,7 @@ export default function Layout({ viewerId } = {}) {
         });
       }
       setTeamLoaded(true);
-      setUnread(await fetchUnreadCount(session.user.id));
+      applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
 
       if (!API) { console.error("VITE_API_URL is not set — presence/streak calls skipped"); return; }
       const h = await authHeaders();
@@ -981,7 +992,7 @@ export default function Layout({ viewerId } = {}) {
             window.dispatchEvent(new Event(LOCKED_SALES_REFRESH_EVENT));
             refreshMarketBalance();
           }
-          setUnread(await fetchUnreadCount(session.user.id));
+          applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
           const { data: t } = await supabase.from("teams").select("balance").eq("user_id", session.user.id).maybeSingle();
           if (t) setBalance(t.balance);
         })
@@ -1029,7 +1040,7 @@ export default function Layout({ viewerId } = {}) {
   useEffect(() => {
     if (!session) return;
     return subscribeUnreadSync(async () => {
-      setUnread(await fetchUnreadCount(session.user.id));
+      applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
     });
   }, [session]);
 

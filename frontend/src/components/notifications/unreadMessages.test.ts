@@ -10,7 +10,9 @@ const src = readFileSync(new URL("./unreadMessages.ts", import.meta.url), "utf8"
 const layout = readFileSync(new URL("../Layout.jsx", import.meta.url), "utf8");
 
 test("menuens tal og Indbakken bruger samme optælling og samme udsnit", () => {
-  assert.match(layout, /return countUnreadMessages\(userId, count \|\| 0\);/);
+  // Tallet vises straks som på main; den samlede optælling kommer bagefter (kontrol 6).
+  assert.match(layout, /setUnread\(raw\);\s*const seq = \+\+unreadRefineSeq;\s*void countUnreadMessages\(userId, raw\)/);
+  assert.doesNotMatch(layout, /setUnread\(await fetchUnreadCount/);
   assert.match(src, /\.limit\(INBOX_LIMIT\)/);
   assert.match(src, /return unreadAsMessages\(unreadRows, /);
   assert.equal(INBOX_LIMIT, 200);
