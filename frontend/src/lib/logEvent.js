@@ -303,10 +303,8 @@ function activeSinks() {
 }
 
 /**
- * @param {string} name
- * @param {Record<string, unknown> | undefined} data
- * @param {string | null | undefined} expectedUserId
- * @param {() => void} [onSent] kaldes, når eventet faktisk er afleveret til mindst én sink (#9537-kontrol 4)
+ * onSent kaldes, når eventet faktisk er afleveret til mindst én sink (#9537-kontrol 4).
+ * @param {() => void} [onSent]
  */
 async function _logEvent(name, data, expectedUserId, onSent) {
   const { toPostgres, toPosthog } = activeSinks();
