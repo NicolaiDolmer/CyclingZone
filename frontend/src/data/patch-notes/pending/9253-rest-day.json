@@ -8,11 +8,11 @@
       "area": "training",
       "en": {
         "title": "A rider who rests all day shows Rest day",
-        "body": "On the Today tab, Day load said Easy day for a rider resting on all 5 sessions. It now says Rest day. Easy day is only for riders who actually train lightly."
+        "body": "On the Today tab, Day load said Easy day for a rider resting on all 5 sessions. It now says Rest day. Sessions lost to an injury count as rest too."
       },
       "da": {
         "title": "En rytter, der hviler hele dagen, viser Hviledag",
-        "body": "På fanen I dag stod der Let dag under Dagens belastning for en rytter, der hviler på alle 5 pas. Nu står der Hviledag. Let dag bruges kun til ryttere, der faktisk træner let."
+        "body": "På fanen I dag stod der Let dag under Dagens belastning for en rytter, der hviler på alle 5 pas. Nu står der Hviledag. Pas, en skade tager, tæller også som hvile."
       },
       "refs": [9253]
     }

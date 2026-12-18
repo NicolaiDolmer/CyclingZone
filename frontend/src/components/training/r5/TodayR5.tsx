@@ -53,7 +53,7 @@ import { formatDate } from "../../../lib/intl.js";
 import {
   AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
-  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, showsInjuryRisk,
+  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
@@ -740,7 +740,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       ? { kind: "program" as const, name: programName(r5.programCatalog.find((p) => p.key === programKey) ?? null, i18n.language) || null }
       : groupName ? { kind: "group" as const, name: groupName }
         : weekDays != null ? { kind: "own" as const, name: null } : { kind: "none" as const, name: null };
-    const injury = injuryTimeLeft(cond, r5.today) as { count: number };
+    const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
     const injuryMsg = injury.count > 0 ? (injuryBadgeMessage(injury, { compact: true }) as { key: string; days?: number } | null) : null;
     const daysOver70 = daysOverLimit(r5.fatigueDays70, id);
     const age = ageForSeason(rider.birthdate, r5.seasonYear) as number | null;
@@ -793,6 +793,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       yourDay: rowYourDay,
       effective: dayEffort(fields, efforts),
       efforts,
+      injuredSlots: injuredSlots(injury, fields, r5.settledToday?.[id], r5.settledGameDays),
       ownEffort: rowYourDay ? (levelsOn ? ownLevel : effortOf(rowYourDay.session)) : null,
       risk: typeof cond.risk === "number" ? cond.risk : null,
       verdict: assistantVerdict({
@@ -1012,7 +1013,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
             {g.rows.map((row) => {
               const o = isOpen(row.id);
               const sel = selected.has(row.id);
-              const load = dayLoad(row.fields, row.efforts);
+              const load = dayLoad(row.fields, row.efforts, row.injuredSlots);
               const w = rowWrites(row, r5, choices);
               const busy = r5.savingIds.has(row.id) || r5.bulkApplying;
               const noteId = `r5-note-${row.id}`;
@@ -1152,7 +1153,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       <div><dt className={LABEL}>{tR5("col.dayLoad")}</dt>
                         <dd className="mt-0.5 [&>span]:whitespace-normal [&>span]:text-2xs [&>span]:leading-tight">
                           {/* #9157: med vaelgeren i kortet staar loebets navn her (ellers kun i detaljerne) */}
-                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
+                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={dayLoad(row.fields, row.efforts, row.injuredSlots)} label={(l) => tR5(`load.${l}`)} />}
                         </dd>
                       </div>
                       {row.status.length > 0 && (

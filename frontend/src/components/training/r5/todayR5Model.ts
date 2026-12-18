@@ -342,6 +342,8 @@ export type SettledActivity = {
   intensity?: string | null;
   race_day?: boolean | null;
   game_day?: number | null;
+  /** Felt rytteren ikke kunne traene, fordi han var skadet (motoren skriver hvile). */
+  injured?: boolean | null;
 };
 export type SettledRow = SettledActivity & { activities?: readonly SettledActivity[] | null };
 
@@ -434,12 +436,66 @@ const BAND_LOADS: readonly DayLoad[] = Object.freeze(["easy", "light", "normal",
 // tæller som haard) og deles i fem baand. Ord, ikke et tal for aftenen.
 const LOAD_BANDS: readonly number[] = [2, 5, 8, 11];
 
-/** Dagens belastning, eller null naar rytteren ingen dag har (aldrig et opdigtet ord). */
-export function dayLoad(fields: readonly Field[], efforts?: readonly (Effort | null)[]): DayLoad | null {
+/**
+ * #9253 (Codex P1 paa #9550): felter rytteren ikke kan traene paa grund af skade. Et afregnet
+ * felt laeses fra kvitteringen (`injured`). Et ukoert felt er skadet, naar skaden stadig
+ * daekker det: en skade i loebsdage daekker de naeste `count` ukoerte felter (inkl. det
+ * naeste), en skade i kalenderdage hele dagen.
+ */
+export function injuredSlots(
+  injury: { count: number; unit?: string | null },
+  fields: readonly Field[],
+  receipt?: SettledRow | null,
+  gameDays?: readonly number[] | null,
+): Set<number> {
+  const out = new Set<number>();
+  const settled = new Set<number>();
+  if (receipt) {
+    const acts = settledActivities(receipt);
+    if (acts.length === 0) {
+      fields.forEach((f, slot) => {
+        if (f === STAGE || f === PENDING) return;
+        settled.add(slot);
+        if (receipt.injured === true) out.add(slot);
+      });
+    } else {
+      activitiesBySlot(acts, fields.length, gameDays).forEach((a, slot) => {
+        if (!a) return;
+        settled.add(slot);
+        if (a.injured === true) out.add(slot);
+      });
+    }
+  }
+  if (injury.count > 0) {
+    let left = injury.unit === "race_day" ? injury.count : fields.length;
+    fields.forEach((f, slot) => {
+      if (left <= 0 || settled.has(slot) || f === STAGE || f === PENDING || f === null) return;
+      out.add(slot);
+      left -= 1;
+    });
+  }
+  return out;
+}
+
+/**
+ * Dagens belastning, eller null naar rytteren ingen dag har (aldrig et opdigtet ord).
+ * Et skadet felt er hvile, uanset planen (#9253): kun skade giver et tomt felt, skade og
+ * hvile giver Hviledag.
+ */
+export function dayLoad(
+  fields: readonly Field[],
+  efforts?: readonly (Effort | null)[],
+  injured: ReadonlySet<number> = new Set(),
+): DayLoad | null {
   if (fields.every((f) => f === null || f === PENDING)) return null;
-  if (fields.every((f) => f === REST_SESSION)) return "rest";
+  const isInjured = (f: Field, slot: number) => injured.has(slot) && f !== STAGE && f !== PENDING && f !== null;
+  if (fields.every((f, slot) => isInjured(f, slot) || f === null || f === PENDING)) return null;
+  if (fields.every((f, slot) => isInjured(f, slot) || f === REST_SESSION)) return "rest";
   let sum = 0;
-  fields.forEach((f, i) => { sum += f === STAGE ? EFFORT_RANK.hard : EFFORT_RANK[(efforts ? efforts[i] : null) ?? effortOf(f) ?? "rest"]; });
+  fields.forEach((f, i) => {
+    if (isInjured(f, i)) return;
+    sum += f === STAGE ? EFFORT_RANK.hard : EFFORT_RANK[(efforts ? efforts[i] : null) ?? effortOf(f) ?? "rest"];
+  });
   const band = LOAD_BANDS.findIndex((max) => sum <= max);
   return BAND_LOADS[band === -1 ? BAND_LOADS.length - 1 : band];
 }
@@ -554,6 +610,8 @@ export type R5Row = {
   fields: Field[];
   /** Indsatsen hvert felt koerer paa (indsatsvaelgeren); uden den gaelder sessionens eget niveau. */
   efforts?: (Effort | null)[];
+  /** #9253: felter rytteren ikke kan traene, fordi han er skadet. */
+  injuredSlots?: ReadonlySet<number>;
   /** Har rytteren en gemt dag (noget "Back to team program" kan fjerne)? */
   ownDay: boolean;
   /** #9157: har prognosen vist en loebsrytters loebsfelter (ellers kendes hans frie felter ikke)? */

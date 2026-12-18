@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE,
-  dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
+  dayEffort, dayFields, dayLoad, daysOverLimit, injuredSlots, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
   bulkPlan, readStoredFlag, settledDayFields, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForTraining, writeStoredFlag, yourDay,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
@@ -541,4 +541,28 @@ test("Dage 70+: manglende felt = null, manglende rytter = 0, tal passerer", () =
   assert.equal(daysOverLimit({}, "a"), 0);
   assert.equal(daysOverLimit({ a: 4 }, "a"), 4);
   assert.equal(daysOverLimit({ a: -1 }, "a"), 0);
+});
+
+test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Codex P1 paa #9550)", () => {
+  const plan = ["vo2max", "vo2max", "rest", "rest", "rest"];
+  // Foer afregning: skaden daekker de to naeste loebsdage, saa de haarde pas koeres ikke.
+  const before = injuredSlots({ count: 2, unit: "race_day" }, plan, null, null);
+  assert.deepEqual([...before], [0, 1]);
+  assert.equal(dayLoad(plan, undefined, before), "rest");
+  assert.equal(dayLoad(plan), "normal", "uden skade taeller planen som foer");
+  // Skade paa alle fem pas: feltet er tomt, ikke Hviledag.
+  const allDay = injuredSlots({ count: 3, unit: "calendar_day" }, plan, null, null);
+  assert.equal(dayLoad(plan, undefined, allDay), null);
+  // Efter afregning: kvitteringens tvungne skadespauser er hvile-felter med injured.
+  const rest5 = ["rest", "rest", "rest", "rest", "rest"];
+  const receipt = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: true, game_day: g })) };
+  const after = injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4]);
+  assert.equal(after.size, 5);
+  assert.equal(dayLoad(rest5, undefined, after), null);
+  // To skadespauser og tre valgte hvilepas efter afregning: Hviledag.
+  const mixed = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: g < 2, game_day: g })) };
+  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, mixed, [0, 1, 2, 3, 4])), "rest");
+  // Skade og et traeningspas: skaden taeller som hvile, passet som traening.
+  const partly = ["tempo", "tempo", "tempo", "tempo", "tempo"];
+  assert.equal(dayLoad(partly, undefined, new Set([0, 1, 2])), "light");
 });
