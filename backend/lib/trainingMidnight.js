@@ -41,7 +41,12 @@ export async function readTrainingMidnightFrom(supabase) {
   const { data, error } = await supabase.from("app_config").select("value")
     .eq("key", TRAINING_MIDNIGHT_FROM_KEY).maybeSingle();
   if (error) throw new Error(`${TRAINING_MIDNIGHT_FROM_KEY} read: ${error.message ?? error}`);
-  return parseTrainingMidnightFrom(data?.value ?? null);
+  // Kun en manglende række betyder slukket. En række med null eller en anden type er ugyldig.
+  if (!data) return null;
+  if (typeof data.value !== "string") {
+    throw new Error(`${TRAINING_MIDNIGHT_FROM_KEY} must be YYYY-MM-DD or "off", got ${JSON.stringify(data.value)}`);
+  }
+  return parseTrainingMidnightFrom(data.value);
 }
 
 /**

@@ -708,13 +708,15 @@ test('#9435: ranglisten opdateres, når natten har afregnet gårsdagen', async (
     const { db, options, settled } = cutoverWorld();
     if (midnightFrom) db.app_config.push({ key: 'training_midnight_from', value: midnightFrom });
     const refreshes = [];
-    await runNormalizedTrainingDateSweep({ ...options, now: at('2026-10-25T23:05:00Z'), refreshRankings: async () => { refreshes.push(true); } });
-    return { refreshes: refreshes.length, finalSettled: settled.some(row => row.key.includes(':2026-10-25:')) };
+    await runNormalizedTrainingDateSweep({ ...options, now: at('2026-10-25T23:05:00Z'), refreshRankings: async args => { refreshes.push(args.settlementDates); } });
+    return { refreshes: refreshes.length, finalSettled: settled.some(row => row.key.includes(':2026-10-25:')), dates: refreshes[0] };
   };
-  // Tændt: 00.05 den 26/10 afregner 25/10, og ranglisten opdateres én gang.
-  assert.deepEqual(await run('2026-10-22'), { refreshes: 1, finalSettled: true });
+  // Tændt: 00.05 den 26/10 afregner 25/10, og ranglisten opdateres én gang. Kontrol 18/12
+  // (P1): ranglistevagten får afregningsdatoen 25/10 med, så et hold med gårsdagens
+  // partial-rækker holder refreshen tilbage.
+  assert.deepEqual(await run('2026-10-22'), { refreshes: 1, finalSettled: true, dates: ['2026-10-25'] });
   // Slukket: en efterslæbende gårsdag opdaterer ikke ranglisten (uændret).
-  assert.deepEqual(await run(null), { refreshes: 0, finalSettled: true });
+  assert.deepEqual(await run(null), { refreshes: 0, finalSettled: true, dates: undefined });
 });
 
 test('#9435: sæsonslut på en kl. 24-dato udskyder hele dagen, ikke kun før kl. 20', async () => {
