@@ -105,14 +105,14 @@ test("write: fletter med den gemte raekke og upserter paa user_id", async () => 
 test("#9466 write: en gemt nøgle serveren ikke kender bliver stående, men sendes ikke ud", async () => {
   const stored = { race_route_hidden: true, table_column_order_future_table: "a,b" };
   const sb = fakeSupabase({ row: { prefs: stored } });
-  const out = await writeUiPrefs(sb, "u1", { table_column_order_team: "age,rating" });
+  const out = await writeUiPrefs(sb, "u1", { table_column_order_team: "age,rating" }, () => "2026-11-12T20:00:00.000Z");
   assert.deepEqual(sb.calls.upserts[0].value.prefs, { ...stored, table_column_order_team: "age,rating" });
   assert.deepEqual(out.prefs, { race_route_hidden: true, table_column_order_team: "age,rating" });
 });
 
 test("write: manglende tabel skriver intet", async () => {
   const sb = fakeSupabase({ readError: { code: "42P01" } });
-  assert.deepEqual(await writeUiPrefs(sb, "u1", { race_route_hidden: true }), { prefs: {}, available: false });
+  assert.deepEqual(await writeUiPrefs(sb, "u1", { race_route_hidden: true }, () => "2026-11-12T20:00:00.000Z"), { prefs: {}, available: false });
   assert.equal(sb.calls.upserts.length, 0);
 });
 

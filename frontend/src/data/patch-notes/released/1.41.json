@@ -1,0 +1,55 @@
+{
+  "version": "1.41",
+  "date": "2026-04-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hvert bestyrelsesmål viser nu om det er et obligatori…",
+        "body": "Hvert bestyrelsesmål viser nu om det er et obligatorisk krav eller ej. Tydeligt markeret i måloversigten"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Mål der er bagud vises med advarselsstatus (I fare /…",
+        "body": "Mål der er bagud vises med advarselsstatus (I fare / Tæt på / På sporet) baseret på aktuelle holddata"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Aktuelle fremskridt vises direkte på hvert mål",
+        "body": "Aktuelle fremskridt vises direkte på hvert mål, f.eks. nuværende placering vs. mål for top N-finish"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Bestyrelsens karakter (sportsambition",
+        "body": "Bestyrelsens karakter (sportsambition, økonomirisiko, identitetsstyrke) vises nu i plankortet under bestyrelsens vurdering"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ny advarselsbanner hvis tilfredshed falder under 25%.",
+        "body": "Ny advarselsbanner hvis tilfredshed falder under 25%. Ingen fyring, men skærpede krav ved næste planforhandling"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Forhandlingswizarden viser nu tydeligt hvilke mål der…",
+        "body": "Forhandlingswizarden viser nu tydeligt hvilke mål der er obligatoriske krav"
+      }
+    }
+  ]
+}

@@ -17,7 +17,8 @@
 //   1. frontend/public/locales/**/*.json + marketing/locales/**/*.json
 //      (alle string-værdier rekursivt).
 //   2. docs/TONE_OF_VOICE.md + docs/COMMS_PLAYBOOK.md (linje for linje).
-//   3. frontend/src/data/patchNotes.js, men KUN patch notes med dato >= FREEZE_DATE.
+//   3. De udgivne patch notes (patch-notes/released/, læst via data/patchNotes.js),
+//      men KUN patch notes med dato >= FREEZE_DATE.
 //      Historikken indeholder legitime omtaler af de gamle tiers (fx v3.x's
 //      4-tier-landingsside) og omskrives ikke bagud.
 //

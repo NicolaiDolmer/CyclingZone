@@ -11,4 +11,5 @@
 **Læring:**
 - Et nyt eller ændret planlagt tjek køres én gang med `workflow_dispatch`, før opgaven kaldes færdig. En PR-test beviser ikke, at runneren har pakker, miljø og rettigheder.
 - En migration, der giver `anon`/`authenticated` EXECUTE på en SECURITY DEFINER-funktion, opdaterer `scripts/security-grants.sql` i samme PR med begrundelse.
-- Et tjek, der er rødt to gange i træk, skal rettes eller slettes. Ellers drukner det næste rigtige fund.
+- Et tjek, der er rødt to gange i træk, skal rettes eller slettes. Ellers drukner det næste rigtige fund. Det tjekkes nu automatisk: `.github/workflows/scheduled-red-twice.yml` samler dem dagligt i ét issue (label `scheduled-red-twice`).
+- Et rapport-tjek, der leverer sine fund til et issue eller digest, er grønt, når leveringen lykkes. Rødt betyder, at tjekket selv er i stykker (18/12: Weekly Engine Drift og Feature-liveness var røde hver uge af kendte fund).

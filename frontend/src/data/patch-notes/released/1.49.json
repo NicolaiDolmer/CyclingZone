@@ -1,0 +1,55 @@
+{
+  "version": "1.49",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Online-status er nu live.",
+        "body": "Online-status er nu live. Grøn indikator vises på managerprofiler og holdlisten når en manager har været aktiv inden for de seneste 5 minutter"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sidst set vises på managerprofiler (fx '12 min siden'…",
+        "body": "Sidst set vises på managerprofiler (fx '12 min siden') når manageren er offline"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Login-streak tæller daglig aktivitet og vises på mana…",
+        "body": "Login-streak tæller daglig aktivitet og vises på managerprofilen (🔥)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Online-tæller i sidebaren viser antal aktive managere…",
+        "body": "Online-tæller i sidebaren viser antal aktive managere lige nu"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ulæste-badge på 'Indbakke' i navigationssidebaren.",
+        "body": "Ulæste-badge på 'Indbakke' i navigationssidebaren. Viser antal ulæste notifikationer (maks 9+)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Mobilvisning",
+        "body": "Mobilvisning: klokkebadge øverst til højre viser ulæste i realtid"
+      }
+    }
+  ]
+}

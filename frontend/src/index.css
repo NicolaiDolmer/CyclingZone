@@ -382,6 +382,8 @@ video {
   /* #6768: kontrol-tokens med >= 3:1 (WCAG 1.4.11). --border forbliver hairline
      (TASTE); disse bruges kun hvor kanten/fladen ER kontrollen. */
   --color-cz-border-strong: var(--border-strong);
+  --color-cz-table-sum: var(--table-sum);
+  --color-cz-table-sum-rule: var(--table-sum-rule);
   --color-cz-toggle-off: var(--toggle-off);
   --color-cz-toggle-thumb: var(--toggle-thumb);
   --color-cz-day-cell: var(--day-cell);
@@ -606,6 +608,8 @@ video {
   /* #6768: kontrol-kontrast (>= 3:1 mod body/card/elevated/subtle). Se
      frontend/src/theme/contrast.test.js. */
   --border-strong: #827f96;  /* kontakt-/kontrolkant */
+  --table-sum:      #f3efe4; /* #9447: sumlinjen nederst i en tabel */
+  --table-sum-rule: #cfc8b8; /* #9447: sumlinjens topkant */
   --toggle-off:    #827f96;  /* slukket kontaktspor */
   --toggle-thumb:  #ffffff;  /* slukket tommel (>= 3:1 mod sporet) */
   --day-cell:       #827f96; /* dagsbaand: dag uden eget loeb */
@@ -740,6 +744,8 @@ video {
   --bg-subtle:   #14161e;   /* recessed inset / hover */
   --border:      #2a2d3a;
   --border-strong: #6a6e86;  /* #6768: >= 3:1 mod alle flader */
+  --table-sum:      #1c1f2e;
+  --table-sum-rule: #3a3e4f;
   --toggle-off:    #6a6e86;
   --toggle-thumb:  #ededf2;
   --day-cell:       #5f6380;

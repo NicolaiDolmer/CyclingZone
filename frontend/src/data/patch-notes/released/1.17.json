@@ -1,0 +1,31 @@
+{
+  "version": "1.17",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Signup og Min Profil gemmer nu holdnavn og managernav…",
+        "body": "Signup og Min Profil gemmer nu holdnavn og managernavn via samme backend-route i stedet for direkte browser-writes til `teams`"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Managers med en tidligere halv-oprettet konto kan nu…",
+        "body": "Managers med en tidligere halv-oprettet konto kan nu initialisere deres hold fra Min Profil, hvis team-rækken mangler"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Hold-bootstrap sikrer nu også",
+        "body": "Hold-bootstrap sikrer nu også, at et manglende board-profile bliver oprettet sammen med holdet"
+      }
+    }
+  ]
+}

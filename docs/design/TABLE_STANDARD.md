@@ -74,7 +74,37 @@
 
 Tabeller med fast faglig rækkefølge beholder `data-sort-exempt`. Hver PR måler rækker over folden og scrollbarens position før og efter.
 
-## 6. Låst af ejeren 17/12 (#9329, #9466)
+## 6. Sumlinjen (ejer 17/12, #9447 valg 3: Forslag 1)
+
+En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter rækken med store tal over tabellen. **Slukket som standard; gælder Mit hold først.** En ny side får den først efter ejerens ja.
+
+```jsx
+<EngineDataTable summaryLabel={t("…", { count: rows.length })} columns={[
+  { key: "value", …, summary: (rows) => formatCz(sum(rows)) },
+]} />
+```
+
+| Regel | Computer | Telefon |
+|---|---|---|
+| Hvad | Etiketten står over kolonnerne til og med navnet og flugter med den første kolonne, hvert tal under sin egen kolonne | Samme række; kun de kolonner, spilleren har valgt. Etiketten må brede sig over kolonner uden tal |
+| Hvilke rækker | Altid de viste. Tabellen kalder selv `summary(rows)`, så tallene følger filteret | Som computer |
+| Hvor | Fast nederst på skærmen, over skinnen. I fallback-boksen: fast i boksens bund | Fast lige over bundmenuen (`--cz-mobile-nav-offset`), runde hjørner kun øverst |
+| «Fuld tabel» | | Sidste række i begge lag, ikke fast (overskriften er heller ikke låst der) |
+| Bredde, når tabellen ikke kan rulle vandret | Linjen gør aldrig tabellen bredere. Kolonnerne deler pladsen, så summen står på én linje, når der er plads; ellers falder CZ$ ned under tallet. Prisen: navnekolonnen kan blive smallere end uden linjen (målt op til 37 px med mange kolonner; op til 155 px på en bred skærm med få kolonner, hvor den ellers får al luften), og i et smalt bånd af bredder kan kolonner med tekst, der må brydes, give højere rækker | Linjen ændrer hverken tabellens bredde, navnekolonnen eller rækkernes højde. CZ$ falder ned under tallet. Er summen bredere end sin kolonne, stikker den ud til venstre for den (målt op til 24 px ved summer under 10 mio., 35 px ved 108.000.000 CZ$) |
+| Bredde, når tabellen kan rulle vandret | En sum står aldrig uden for sin egen kolonne: hele tallet tæller med i kolonnens bredde. CZ$ må falde ned under tallet, så linjen ikke skubber de sidste kolonner ud (ejer 17/12). Uden tallets plads kunne 10.800.000 CZ$ læses som 0,000 CZ$ bag den fastlåste etiket | Standardtabellen ruller ikke. I «Fuld tabel» tæller summen også fuldt med |
+| Nødform | Ville to tekster stå under 8 px fra hinanden, får hver sum sin egen linje i 11 px, stadig under sin egen kolonne. Den eneste målte nødform | Som computer. Almindelig på telefon, når både værdi og løn er valgt |
+| Højde | 40 px på én linje, 52 px når CZ$ eller etiketten brydes | 52 px. 68 px med en lang etiket og tre summer på 320 px; højst 84 px (fire linjer) |
+| Etiket | Brydes hellere, end den skæres. Rullet vandret bliver den stående inden for navnets bredde | Brydes hellere, end den skæres |
+| Beløb | Rene tal i rækkerne, CZ$ kun i sumlinjen (ejer 17/12) | Som computer |
+| Ingen rækker | Ingen sumlinje | Ingen sumlinje |
+
+- **Teknik:** linjen er tabellens `<tfoot>` (`dataTable/SummaryRow.tsx`), så den har rækkernes kolonnebredder. Pladsen er almindelig CSS (`summaryTextClass`): feltet er `minmax(0, max-content)`, altså et ønske om bredde uden et krav. Kun to spørgsmål måles: kan tabellen rulle vandret (`data-fit="wide"`), og støder to tekster sammen (`data-fit="rows"`)? Der måles, når kolonnesættet skifter, og når rammen, en overskrift eller en tekst på linjen får en ny størrelse, ikke ved hver gentegning. Linjen virker i både `TanstackDataTable` og den gamle `DataTable`, altså med `tanstack_table_9074` både tændt og slukket.
+- **Over 100 rækker:** den virtualiserede krop låser kolonnerne til deres målte bredde. Den måler uden summerne (`withoutSums`), så linjen aldrig låses med. Kolonnerne læses og låses én ad gangen; uden sumlinje er tabellen derfor den samme som før, uanset antal rækker.
+- **Afviger fra tegningen:** tegningen viser telefonens linje på 40 px med tal og CZ$ på samme linje. Den er 52 px, fordi navnekolonnen og rækkerne skal være uændrede.
+- **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
+- **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links, knapper og felter i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.
+
+## 7. Låst af ejeren 17/12 (#9329, #9466)
 
 - Spilleren kan flytte, vise og skjule kolonner i **alle** tabeller, gemt på kontoen. Telefon og computer har hver sin rækkefølge og hvert sit valg. Navnet står altid først. Computer: træk og tastatur. Telefon: pile i kolonnearket. Én knap sætter alt tilbage.
 - Standardrækkefølge: Navn, Rating (kun tallet, også på telefon), Bedste rolle nu (én rolle, hele ordet), Potentiale, Naturlig rolle (på én linje), Alder, Værdi, Løn, Kontrakt, Form, Træthed, Status, Evner. Begge roller er synlige fra start på computer. En side må udelade kolonner, aldrig bytte om. Ønskestjernen og Sammenlign er smalle kolonner lige efter navnet, Hold står efter Alder; andre kolonner uden for listen (Omdømme) står efter Status. Ved 1440 px kan de ses uden rul på dansk, engelsk og hollandsk; på spansk og fransk skubber de lange rollenavne Hold ud.
@@ -86,7 +116,7 @@ Tabeller med fast faglig rækkefølge beholder `data-sort-exempt`. Hver PR måle
 - Et valg skrives aldrig, før kontoens eget er læst; ændringen flettes ind. Kan det ikke gemmes, siger tabellen det, prøver igen og melder ikke «skjult» til skærmlæseren.
 - Hver tabel har sin **egen** kontakt, `table_<id>_9329`. Beta får den én dag før alle.
 
-## 7. Den færdige komponent: `StandardDataTable`
+## 8. Den færdige komponent: `StandardDataTable`
 
 Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataTable/`:
 

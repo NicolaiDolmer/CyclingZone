@@ -1,0 +1,31 @@
+{
+  "version": "1.8",
+  "date": "2026-04-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "AI- og frirytter-auktioner betaler ikke længere salgs…",
+        "body": "AI- og frirytter-auktioner betaler ikke længere salgsprovenu til manageren, der blot startede auktionen"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Auktionsfinalisering bruger nu samme backend-logik i…",
+        "body": "Auktionsfinalisering bruger nu samme backend-logik i både cron og admin/API, så payout, squad-limit og transfer-window vurderes ens"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler præciserer nu",
+        "body": "Hjælp & Regler præciserer nu, at initiatoren af en fri rytter-auktion ikke automatisk er sælgeren"
+      }
+    }
+  ]
+}
