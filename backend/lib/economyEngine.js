@@ -57,22 +57,15 @@ import {
   MAX_DIVISION,
   MIN_DIVISION,
   INITIAL_BALANCE,
-  NEGATIVE_BALANCE_INTEREST_RATE,
   PROMOTION_SLOTS,
   RELEGATION_SLOTS,
-  SEASON1_SKIP_SPONSOR_IF_STARTING_CAPITAL,
   SEASON_RIDER_PROGRESSION_ENABLED,
   SEASON_VALUE_RECALC_ENABLED,
-  PARACHUTE_FACTOR,
   SPONSOR_INCOME_BASE,
-  SPONSOR_INCOME_BY_DIVISION,
   UPKEEP_BEFORE_FIRST_RACE_ENABLED,
   UPKEEP_BY_DIVISION,
 } from "./economyConstants.js";
-import {
-  resolveDivisionAdjustment,
-  divisionAdjustmentIdempotencyKey,
-} from "./divisionAdjustment.js";
+import { divisionAdjustmentIdempotencyKey } from "./divisionAdjustment.js";
 import { reconcileAiTeamsForPool } from "./aiTeamGenerator.js";
 import { isSeasonEndDivisionMovementSkipped } from "./seasonEndMovementFlag.js";
 import { isSeasonSignupEnabled } from "./seasonSignupFlag.js";
@@ -86,6 +79,14 @@ import { incrementBalanceWithAudit } from "./balanceRpc.js";
 import { closeTransferListingsForRiders } from "./marketUtils.js";
 import { getRidersInActiveStageRace, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 import { ACADEMY } from "./academyFlag.js";
+import {
+  academyDriftCharge,
+  negativeBalanceInterest,
+  resolveSeasonStartIncome,
+  ridersOnSeasonPayroll,
+  seasonStartUpkeep,
+  sumSeasonWages,
+} from "./seasonStartCash.ts";
 import { isAcademyDriftEnabled } from "./academyDriftFlag.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "./economyNoUpkeepFlag.ts";
@@ -94,9 +95,6 @@ import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { getFacilityUpkeepTotal } from "./facilityEngine.js";
 import {
   buildSponsorStandingsContext,
-  computeBoardBaseModifier,
-  computeSponsorForSeason,
-  resolveSponsorPayout,
   FIRST_VARIABLE_SPONSOR_SEASON,
 } from "./sponsorEngine.js";
 import { getActiveContract } from "./sponsorContractsService.js";
@@ -338,47 +336,37 @@ export async function processSeasonStart(seasonId, deps = {}) {
     // #2753 · modifier/loft-regnestykket bor i sponsorEngine, så transition-
     // previewet (buildTransitionPlan) og denne udbetaling ikke kan drive fra
     // hinanden igen.
-    const baseModifier = computeBoardBaseModifier(boards);
     const pulloutFactor = pulloutFactorByTeamId.get(team.id) ?? 1.0;
     const lastSeasonStanding = sponsorStandingsContext.standingByTeamId.get(team.id) || null;
     // #1663: en aktiv (forhandlet) kontrakt definerer den låste garanterede base.
     const activeContract = await getActiveContract({ supabase: supabaseClient, teamId: team.id });
-    const sponsorBreakdown = computeSponsorForSeason({
-      seasonNumber,
+    // #8966: sponsor (modifier × pullout × loft), faldskærm og divisions-tillæg regnes
+    // i seasonStartCash, som "balancen efter skiftet" på Økonomi-siden også bruger.
+    const income = resolveSeasonStartIncome({
       team,
+      seasonNumber,
+      contract: activeContract,
       lastSeasonStanding,
       divisionStandings: lastSeasonStanding
         ? sponsorStandingsContext.divisionStandingsByDivision.get(lastSeasonStanding.division) || []
         : [],
-      activeContract,
-    });
-    // #1663: loft afledt af den (låste) garanterede base × maks board-modifier — capper
-    // board-modifier-bypass, men ikke legitim renown-skalering. Selve regnestykket
-    // (modifier × pullout × loft) er delt med previewet via resolveSponsorPayout.
-    const { modifier, payout: sponsorPayout } = resolveSponsorPayout({
-      grossSponsor: sponsorBreakdown.gross_sponsor,
-      activeContract,
-      baseModifier,
+      boards,
       pulloutFactor,
       boardTestMode,
     });
+    const { breakdown: sponsorBreakdown, modifier, sponsorPayout, skipSponsor } = income;
 
     // #666: description holdes null for nye rows — frontend renderer fra
     // metadata via backendMessages-i18n. Legacy rows beholder DA-description
     // som fallback.
     const sponsorMetadata = buildSponsorMetadata(sponsorBreakdown, modifier, pulloutFactor < 1.0);
 
-    // #1678 · Sæson-1-opstarts-gate: spring sponsor over for hold der ALLEREDE har
+    // #1678 · Sæson-1-opstarts-gate (income.skipSponsor): spring sponsor over for hold der ALLEREDE har
     // fået startkapital (INITIAL_BALANCE, uberørt). Ejer-direktiv: undgå dobbelt-
     // indtægt ved opstart (800k start + sponsor i samme øjeblik). Gælder KUN sæson 1
     // og kun ved uberørt balance — har holdet brugt/tjent penge er det ikke længere
     // "lige fået startkapital", og sponsor udbetales normalt. Rør IKKE sæson 2+
     // (renown-/variabel-sponsor-stien) eller scorecardens steady-state-net.
-    const skipSponsor =
-      SEASON1_SKIP_SPONSOR_IF_STARTING_CAPITAL &&
-      seasonNumber === 1 &&
-      Number(team.balance) === INITIAL_BALANCE;
-
     // Pay sponsor income (idempotent: cron-retry må ikke double-pay)
     if (!skipSponsor) {
       const sponsorCreditResult = await creditTeam(
@@ -432,20 +420,7 @@ export async function processSeasonStart(seasonId, deps = {}) {
     // teams.division (sat af processDivisionEnd ved sæson-slut). Nedrykket =
     // ny_div > gammel_div. Faldskærm KUN når gammel_div ∈ {1,2} (låst kontrakt,
     // economyConstants.PARACHUTE_FACTOR) — D3→D4 er bevidst ekskluderet.
-    const oldDivision = lastSeasonStanding?.division ?? null;
-    const newDivision = team.division;
-    const wasRelegated =
-      Number.isInteger(oldDivision) &&
-      Number.isInteger(newDivision) &&
-      newDivision > oldDivision;
-    const parachuteEligible = wasRelegated && (oldDivision === 1 || oldDivision === 2);
-    const parachuteAmount = parachuteEligible
-      ? Math.round(
-          PARACHUTE_FACTOR *
-            ((SPONSOR_INCOME_BY_DIVISION[oldDivision] ?? 0) -
-              (SPONSOR_INCOME_BY_DIVISION[newDivision] ?? 0))
-        )
-      : 0;
+    const { oldDivision, newDivision, parachute: parachuteAmount } = income;
 
     if (parachuteAmount > 0) {
       const { skipped: parachuteSkipped } = await creditTeam(
@@ -486,12 +461,7 @@ export async function processSeasonStart(seasonId, deps = {}) {
     // sin EGEN finance-linje så spilleren kan se korrektionen for sig selv.
     // Idempotent pr. (hold, sæson) — S3-efterbetalingsscriptet bruger nøjagtig samme nøgle
     // og samme funktioner, så de to stier ikke kan dobbeltbetale eller drive fra hinanden.
-    const divisionAdjustment = resolveDivisionAdjustment({
-      team,
-      contract: activeContract,
-      seasonNumber,
-      modifier,
-    });
+    const { divisionAdjustment } = income;
 
     if (divisionAdjustment.applies) {
       const { skipped: adjustmentSkipped } = await creditTeam(
@@ -799,19 +769,6 @@ function toRiderIdSet(input) {
 }
 
 /**
- * #4153 · Ryttere der lønnes ved sæsonstart: alle undtagen dem som motoren
- * pensionerer i samme skifte.
- *
- * @template {{ id?: unknown, salary?: number | null }} R
- * @param {R[]} riders
- * @param {Set<unknown>} retiringRiderIds
- * @returns {R[]}
- */
-function ridersOnSeasonPayroll(riders, retiringRiderIds) {
-  return riders.filter((rider) => !retiringRiderIds.has(rider.id));
-}
-
-/**
  * #9543 · Nødlånstælleren afledt af bogførte data: antal sammenhængende sæsoner
  * (efter seasons.number), der slutter i seasonId, hvor holdet har et nødlån
  * (loans.season_id) eller udækket løn. Samme svar uanset hvor mange gange
@@ -942,7 +899,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
 
   const totalSalary = isDailyWageMode
     ? 0
-    : payrollRiders.reduce((sum, r) => sum + (r.salary || 0), 0);
+    : sumSeasonWages(payrollRiders);
   let emergencyLoanAmount = 0;
   // #9543 · Har holdet et nødlån for sæsonen? Udledes af det bogførte lån og
   // denne kørsels lønmangel, så en genkørsel efter udbetalingen (saldoen dækker nu
@@ -1327,7 +1284,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   throwIfSupabaseError(postSalaryError, `Could not load post-salary balance for ${team.name}`);
   let negativeInterestCharged = 0;
   if (postSalaryTeam && postSalaryTeam.balance < 0) {
-    negativeInterestCharged = Math.round(Math.abs(postSalaryTeam.balance) * NEGATIVE_BALANCE_INTEREST_RATE);
+    negativeInterestCharged = negativeBalanceInterest(postSalaryTeam.balance);
     await debitTeam(
       team.id,
       negativeInterestCharged,
@@ -1370,9 +1327,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     .eq("team_id", team.id)
     .eq("is_academy", true);
   throwIfSupabaseError(academyCountError, `Could not count academy riders for ${team.name}`);
-  const academyDriftCharged = (academyDriftEnabled && !noUpkeep && (academyCount || 0) > 0)
-    ? (academyCount || 0) * ACADEMY.DRIFT_PER_SEASON
-    : 0;
+  const academyDriftCharged = academyDriftCharge({ count: academyCount || 0, enabled: academyDriftEnabled, noUpkeep });
   if (!academyDriftEnabled && (academyCount || 0) > 0) {
     console.log(`  🎓 ${team.name}: akademi-drift sprunget over, academy_drift_enabled=off, ${academyCount} pladser`);
   } else if (noUpkeep && (academyCount || 0) > 0) {
@@ -1420,7 +1375,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const upkeepPerRaceDay = /** @type {{ upkeepPerRaceDay?: boolean }} */ (deps).upkeepPerRaceDay === true;
   const deferUpkeep = !UPKEEP_BEFORE_FIRST_RACE_ENABLED && seasonNumber === 1;
   // #6936 · med economy_no_upkeep_v1 on trækkes intet upkeep ved sæsonstart.
-  const upkeepCharged = (deferUpkeep || upkeepPerRaceDay || noUpkeep) ? 0 : (UPKEEP_BY_DIVISION[team.division] || 0);
+  const upkeepCharged = seasonStartUpkeep({ division: team.division, seasonNumber, upkeepPerRaceDay, noUpkeep });
   if (deferUpkeep) {
     console.log(`  ⏭️  ${team.name}: upkeep udskudt i sæson 1 (før første løb)`);
   } else if (noUpkeep) {
@@ -1538,7 +1493,7 @@ export async function chargeFacilityCosts({ team, seasonId, supabaseClient, enab
     .eq("team_id", team.id)
     .eq("status", "active");
   throwIfSupabaseError(staffError, `Could not load staff for ${team.name}`);
-  staffSalaryCharged = (staff || []).reduce((sum, row) => sum + (row.salary || 0), 0);
+  staffSalaryCharged = sumSeasonWages(staff || []);
   if (staffSalaryCharged > 0) {
     await debitTeam(team.id, staffSalaryCharged, "staff_salary", null, seasonId, supabaseClient, {
       idempotent: true,
