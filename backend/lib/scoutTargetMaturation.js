@@ -20,6 +20,11 @@ import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 // ét kig, holdet har betalt for, og det er kiggets tidspunkt, der nulstiller faldet.
 // Det skrives derfor også på øverste niveau, medmindre holdet allerede har fået et kig,
 // siden opgaven startede (så et re-kald ikke skriver det to gange).
+// Kolonnerne fra 2026-12-18-8878-one-look-per-assignment.sql findes ikke endnu.
+function isMissingLookKeyColumn(error) {
+  return (error?.code === "42703" || error?.code === "PGRST204") && /assignment_id|look_no/.test(error?.message ?? "");
+}
+
 async function insertTargetActions({ supabase, assignment, now }) {
   const { data: existing, error } = await supabase
     .from("scout_actions")
@@ -38,12 +43,23 @@ async function insertTargetActions({ supabase, assignment, now }) {
   const look = needed > 0 ? await scoutLookContext(supabase, assignment) : null;
 
   for (let i = 0; i < needed; i++) {
-    const { error: insErr } = await supabase
+    const row = {
+      team_id: assignment.team_id, rider_id: assignment.rider_id, season_id: assignment.season_id ?? null,
+      ...(look?.staffId ? { staff_id: look.staffId } : {}),
+    };
+    // #8878 (genkontrol 18/12): opgavens id og løbenummer gør skrivningen unik
+    // (scout_actions_one_look_per_assignment_uq). Har en anden skrivning af samme opgave
+    // allerede gemt kigget, fejler denne med 23505 og stopper stille.
+    // schema-columns-ok: assignment_id/look_no tilføjes af
+    // database/2026-12-18-8878-one-look-per-assignment.sql, kørt efter merge.
+    let { error: insErr } = await supabase
       .from("scout_actions")
-      .insert({
-        team_id: assignment.team_id, rider_id: assignment.rider_id, season_id: assignment.season_id ?? null,
-        ...(look?.staffId ? { staff_id: look.staffId } : {}),
-      });
+      .insert({ ...row, assignment_id: assignment.id, look_no: i });
+    if (insErr && isMissingLookKeyColumn(insErr)) {
+      // Før migrationen er kørt: som før, uden nøglen.
+      ({ error: insErr } = await supabase.from("scout_actions").insert(row));
+    }
+    if (insErr?.code === "23505") return;
     if (insErr) throw new Error(`scout_actions insert: ${insErr.message}`);
   }
   // #7685: nyt kig = ny viden. Flag-gated, og kaster aldrig.

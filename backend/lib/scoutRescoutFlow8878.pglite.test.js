@@ -54,6 +54,7 @@ async function setup(t, { display = "on", market = "off", balance = START_BALANC
   `);
   await db.exec(await source("2026-12-04-3854-scout-capacity-per-staff.sql"));
   await db.exec(await source("2026-12-16-8878-one-active-look-per-rider.sql"));
+  await db.exec(await source("2026-12-18-8878-one-look-per-assignment.sql"));
   await db.query("INSERT INTO app_config(key, value) VALUES ('potential_estimate_display', $1::jsonb)", [JSON.stringify(display)]);
   await db.query("UPDATE app_config SET value = $1::jsonb WHERE key IN ('market_commitment_6181', 'auto_accept_enabled')", [JSON.stringify(market)]);
   await db.query("UPDATE teams SET balance = $1 WHERE id = $2", [balance, TEAM]);
@@ -90,8 +91,14 @@ function clientFor(db, clock, { beforeLook } = {}) {
       query.insert = async (row) => {
         assert.equal(table, "scout_actions");
         await beforeLook?.();
-        await db.query("INSERT INTO scout_actions(team_id, rider_id, season_id, created_at) VALUES ($1, $2, $3, $4)",
-          [row.team_id, row.rider_id, row.season_id, clock.toISOString()]);
+        try {
+          // Kun de kolonner, koden sender: uden nøglen (før migrationen) nævnes den ikke.
+          const keyed = "assignment_id" in row;
+          await db.query(`INSERT INTO scout_actions(team_id, rider_id, season_id, created_at${keyed ? ", assignment_id, look_no" : ""}) VALUES ($1, $2, $3, $4${keyed ? ", $5, $6" : ""})`,
+            [row.team_id, row.rider_id, row.season_id, clock.toISOString(), ...(keyed ? [row.assignment_id, row.look_no] : [])]);
+        } catch (err) {
+          return { error: { code: err.code, message: err.message } };
+        }
         return { error: null };
       };
       return query;
@@ -202,4 +209,24 @@ test("#8878 (genkontrol 2, 18/12): to samtidige genopretningskald skriver det be
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 }, "ét kig for én betaling");
   for (const r of results) assert.ok(r.alreadyActive === true || r.error === "max_level", JSON.stringify(r));
   assert.deepEqual(await start(db, muchLater), { ok: false, error: "max_level" });
+});
+
+test("#8878 (genkontrol 3, 18/12): en forsinket skrivning, der overhales af genopretningen, gemmer ikke kigget igen", async (t) => {
+  const db = await setup(t);
+  await start(db, NOW);
+  const muchLater = new Date(LATER.getTime() + 60 * 60_000);
+  let takeover;
+  // Modningen har regnet ud, hvad der mangler, og pauses forbi vinduet. Imens overtager
+  // genopretningen og skriver kigget; så genoptages modningen.
+  await mature(db, LATER, { beforeLook: async () => { takeover = await start(db, muchLater); } });
+  assert.deepEqual(takeover, { ok: false, error: "max_level" }, "genopretningen skrev kigget");
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 }, "ét kig for én betaling");
+});
+
+test("#8878 (genkontrol 3, 18/12): før migrationen er kørt, skrives kigget som før", async (t) => {
+  const db = await setup(t);
+  await db.exec("DROP INDEX scout_actions_one_look_per_assignment_uq; ALTER TABLE scout_actions DROP COLUMN assignment_id, DROP COLUMN look_no;");
+  await start(db, NOW);
+  await mature(db, LATER);
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
