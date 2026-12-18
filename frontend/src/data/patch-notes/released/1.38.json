@@ -1,0 +1,15 @@
+{
+  "version": "1.38",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Gennemførte transfers og byttehandler sendes nu autom…",
+        "body": "Gennemførte transfers og byttehandler sendes nu automatisk til en dedikeret Discord-kanal. Konfigureres via Admin under Discord webhooks med typen 'Transferhistorik'"
+      }
+    }
+  ]
+}

@@ -304,7 +304,8 @@ test("ejer 28/11: ventende patch note-fragmenter og pr-screens udløser ikke bac
   const refs = [{ ref: "frontend/src", cut: false }];
   assert.equal(relevanceOf("frontend/src/data/patch-notes/pending/8719-s6-start.json", refs), null);
   assert.equal(relevanceOf("pr-screens/8853/before.png", refs), null);
-  assert.ok(relevanceOf("frontend/src/data/patchNotes.js", refs), "den nummererede patchNotes.js læses stadig af backend-tests");
+  assert.equal(relevanceOf("frontend/src/data/patch-notes/released/7.638.json", refs), null);
+  assert.ok(relevanceOf("frontend/src/data/patchNotes.js", refs), "kode under frontend/src scannes stadig af backend-tests");
   assert.ok(relevanceOf("backend/lib/a.js", refs));
 });
 

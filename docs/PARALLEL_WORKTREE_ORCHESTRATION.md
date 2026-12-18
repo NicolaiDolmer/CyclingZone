@@ -290,7 +290,7 @@ Vaelger du `FULL` til mere end een samtidig worker, har du lavet fejlen fra 25/8
 
 List de filer hver aktiv branch roerer. Ved overlap: enten **sekventielt** (den ene venter), eller **eksplicit ejerskab** (prompten navngiver hvem der ejer filen, og hvad den anden ikke maa roere). Naevn altid hvilke PR'er der er undervejs i samme filer.
 
-Filer der naesten altid konflikter: `frontend/src/data/patchNotes.js`, i18n-namespaces, `Layout.jsx`, `docs/NOW.md`.
+Filer der naesten altid konflikter: i18n-namespaces, `Layout.jsx`, `docs/NOW.md`.
 
 ### 3. Kadence - og retten til at committe rod
 
@@ -503,7 +503,7 @@ START med: `cd "<path>"` ELLER brug `git -C "<path>"`. Arbejd ALDRIG i C:\dev\Cy
 # DU MÅ IKKE
 - Starte en watcher eller dev-server der overlever dig (`gh pr checks --watch`, `gh run watch`, `npm run dev`/`vite`, `playwright` i baggrunden, `node --test --watch`). Læs CI-status med enkelte `gh pr checks`-kald i stedet. Efterladte watchers/preview-servere aad CPU og saa ud som "CI tager 3 timer" ved en session-close-out 6/9 (#4920, `scripts/close-out-cleanup.ps1` finder + fjerner dem).
 - Rør docs/NOW.md (centralkoordineret af master-session)
-- Rør frontend/src/data/patchNotes.js. INGEN undtagelser, heller ikke cat:user-feature (ejer-beslutning 27/8 efter #4308: undtagelsen lod PR #4294 røre filen direkte og udløse konfliktkæden). Er ændringen brugervendt: aflever patch note-tekst (EN først, DA under) i din rapport/PR-body i stedet. Orkestratoren skriver ÉN samlet commit til filen efter bølgen (undgår merge-konflikter).
+- Rør frontend/src/data/patchNotes.js eller patch-notes/released/ (en note er et fragment i patch-notes/pending/). INGEN undtagelser, heller ikke cat:user-feature (ejer-beslutning 27/8 efter #4308: undtagelsen lod PR #4294 røre filen direkte og udløse konfliktkæden). Er ændringen brugervendt: aflever patch note-tekst (EN først, DA under) i din rapport/PR-body i stedet. Orkestratoren skriver ÉN samlet commit til filen efter bølgen (undgår merge-konflikter).
 - Rør MEMORY.md eller andre memory-filer
 - Bruge PowerShell heredoc — ALTID Write→fil + `git commit -F`
 - Arbejde i C:\dev\CyclingZone (main worktree)

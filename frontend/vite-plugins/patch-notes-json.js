@@ -1,6 +1,6 @@
 // Vite-plugin: emitér patch-notes-prosaen som en STATISK JSON i stedet for at
-// bundte den ind i JS (#2108/#2060). SSOT er fortsat src/data/patchNotes.js —
-// dette plugin læser PATCHES derfra ved build-tid og skriver dist/patch-notes.json,
+// bundte den ind i JS (#2108/#2060). SSOT er src/data/patch-notes/released/<version>.json
+// (én fil pr. udgave); dette plugin læser PATCHES via src/data/patchNotes.js ved build-tid og skriver dist/patch-notes.json,
 // som PatchNotesPage henter on-demand via src/lib/patchNotes.js-loaderen.
 //
 // Hvorfor: hele changelog-prosaen (~945 KB rå / ~215 KB gzipped) lå i den route-
@@ -17,7 +17,7 @@
 //
 // SSOT-disciplin: JSON'en genereres altid fra PATCHES — der committes ALDRIG en
 // håndredigeret patch-notes.json. CI-gaten scripts/check-patch-notes-version.js
-// læser stadig src/data/patchNotes.js direkte, så version-bump-gaten er uændret.
+// læser de samme filer i released/, så version-bump-gaten er uændret.
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { latestSeenKeyOf } from "./patch-notes-v2.ts";
