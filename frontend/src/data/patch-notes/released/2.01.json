@@ -1,0 +1,31 @@
+{
+  "version": "2.01",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Live Ticker.",
+        "body": "Live Ticker. Horisontal nyhedsstribe i bunden af alle sider under Deadline Day med seneste bud, salg og transfers"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Panic Board (/deadline-day).",
+        "body": "Panic Board (/deadline-day). Overblik over alle holds truppestørrelse vs. divisions-minimum med grøn/gul/rød status"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Automatisk opdatering hvert 10.",
+        "body": "Automatisk opdatering hvert 10. sekund (ticker) og 30. sekund (Panic Board)"
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // Engangs-runner (Task 3): læser den immutable snapshot og skriver struktureret
 // data til frontend/src/data/patchNotes.js. Efter første kørsel er output source
 // of truth (håndskrevne overskrifter + audience-rettelser redigeres DER, ikke her).
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
@@ -11,6 +11,12 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT = join(__dirname, "patch-notes-source-snapshot.json");
 const OUT = join(__dirname, "..", "frontend", "src", "data", "patchNotes.js");
+// Flytningen til én fil pr. udgave er sket: en ny kørsel ville overskrive lageret med
+// det gamle snapshot. Ret noter i frontend/src/data/patch-notes/released/ i stedet.
+if (existsSync(join(__dirname, "..", "frontend", "src", "data", "patch-notes", "released"))) {
+  console.error("transform-patch-notes: engangskørslen er overstået; noterne bor i frontend/src/data/patch-notes/released/.");
+  process.exit(1);
+}
 
 const source = JSON.parse(readFileSync(SNAPSHOT, "utf8"));
 

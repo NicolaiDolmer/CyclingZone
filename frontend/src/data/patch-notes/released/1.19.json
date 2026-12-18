@@ -1,0 +1,23 @@
+{
+  "version": "1.19",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "AI- og andre non-user-ejede auktioner krediterer nu d…",
+        "body": "AI- og andre non-user-ejede auktioner krediterer nu den faktiske ejer ved afslutning i stedet for at lade provenuet følge auktionsinitiatoren"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Stale auktioner annulleres nu sikkert",
+        "body": "Stale auktioner annulleres nu sikkert, hvis rytteren i mellemtiden ejes af en anden menneskelig manager, så der ikke bogføres forkert payout eller falsk salgs-historik"
+      }
+    }
+  ]
+}
