@@ -26,10 +26,21 @@ export function parseHiddenColumns(raw: string | null | undefined, allKeys: read
   );
 }
 
-/** Skjulte nøgler → gemt tekst, i kolonnesættets orden (stabil, så samme valg giver samme tekst). */
-export function serializeHiddenColumns(hidden: Set<string>, allKeys: readonly string[]): string {
-  const text = allKeys.filter((key) => hidden.has(key)).join(",");
-  return text.length <= UI_PREF_STRING_MAX ? text : "";
+/**
+ * #9516: den nye tekst for de nøgler, denne tabel ejer (i kolonnesættets orden, så samme
+ * valg giver samme tekst), med alt andet i den gemte tekst
+ * urørt. Nøglen deles med den færdige tabel (#9329), som også gemmer kolonner, den gamle
+ * tabel ikke kender (fx "salary" og "+jersey_days"); dem må et klik her aldrig fjerne.
+ * Kan resultatet ikke gemmes (for langt), beholdes den gemte tekst.
+ */
+export function mergeOwnedHiddenColumns(stored: string | undefined, hidden: Set<string>, allKeys: readonly string[]): string {
+  const own = new Set(allKeys);
+  const others = String(stored ?? "")
+    .split(",")
+    .map((token) => token.trim())
+    .filter((token) => token && !own.has(token));
+  const text = [...allKeys.filter((key) => hidden.has(key)), ...new Set(others)].join(",");
+  return text.length <= UI_PREF_STRING_MAX ? text : (stored ?? "");
 }
 
 /** Det gamle enheds-valg (liste over SYNLIGE nøgler) som skjulte nøgler, eller null hvis intet er gemt. */
@@ -88,11 +99,12 @@ export function useAccountColumnChoice(
   const visible = useMemo(() => new Set(keysSignature.split(",").filter((key) => key && !hidden.has(key))), [hidden, keysSignature]);
 
   // #9329: skrives først, når kontoens valg er læst, og kun den ene ændring flettes ind.
+  // #9516: kun denne tabels egne nøgler ændres; resten af teksten bliver stående.
   const change = useCallback(
     (next: (hidden: Set<string>) => Set<string>) => {
       const all = keysSignature.split(",");
       void updateUiPref(prefKey, (text) =>
-        serializeHiddenColumns(next(text === undefined ? new Set(legacy ?? []) : parseHiddenColumns(text, all)), all));
+        mergeOwnedHiddenColumns(text, next(text === undefined ? new Set(legacy ?? []) : parseHiddenColumns(text, all)), all));
     },
     [prefKey, keysSignature, legacy],
   );

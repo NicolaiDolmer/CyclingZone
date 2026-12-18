@@ -103,13 +103,22 @@ export function useTanstackTableEngine(enabled = true): TableEngine {
 // ── #9329 · Den færdige tabel bag tabellens EGEN kontakt ─────────────────────
 
 let LoadedStandardDataTable: ComponentType<AnyProps> | null = null;
+let standardLoading: Promise<void> | null = null;
 
+/** Henter den færdige tabel én gang (et husket svar og det friske deler samme hentning). */
 function loadStandardDataTable(): Promise<void> {
-  return loadWithRetry(() =>
+  standardLoading ??= loadWithRetry(() =>
     import("./StandardDataTable.tsx").then((m) => ({ default: m.StandardDataTable as unknown as ComponentType<AnyProps> })),
-  ).then((m: { default: ComponentType<AnyProps> }) => {
-    LoadedStandardDataTable = m.default;
-  });
+  ).then(
+    (m: { default: ComponentType<AnyProps> }) => {
+      LoadedStandardDataTable = m.default;
+    },
+    (err: unknown) => {
+      standardLoading = null;
+      throw err;
+    },
+  );
+  return standardLoading;
 }
 
 export interface StandardTableEngine extends TableEngine {
@@ -122,8 +131,12 @@ export interface StandardTableEngine extends TableEngine {
  *
  * Slukket kontakt = præcis som før: rytterdatabasen og Trup følger den fælles
  * `tanstack_table_9074` (`shared: true`); alle andre tegner den nuværende tabel uden
- * at vente på noget. Tændt huskes på enheden, så næste besøg går direkte til den
- * færdige tabel; første gang skiftes kun, hvis rækkerne ikke allerede står der.
+ * at vente på noget.
+ *
+ * #9516: kun det friske svar for den indloggede spiller kan tænde den færdige tabel.
+ * Et husket "tændt" på enheden henter kun modulet i forvejen og venter højst
+ * FLAG_WAIT_CAP_MS på svaret. Enheden kan deles af flere spillere, og kontakten kan
+ * være slukket siden sidst; et husket svar må derfor aldrig låse tabellen.
  */
 export function useTableEngine(id: TableId, { shared = false }: { shared?: boolean } = {}): StandardTableEngine {
   const base = useTanstackTableEngine(shared);
@@ -131,26 +144,27 @@ export function useTableEngine(id: TableId, { shared = false }: { shared?: boole
   const [standard, setStandard] = useState<boolean | null>(() => (readStandardOn(defaultEngineStorage(), id) ? null : false));
   useEffect(() => {
     let current = true;
-    // Et friskt "slukket" må ikke overhales af et husket "tændt", der henter færdig bagefter.
-    let answer: boolean | null = null;
     const choose = (on: boolean) => {
       if (current) setStandard((prev) => decideEngine(prev, on, rowsShown.current));
     };
-    const load = () =>
-      loadStandardDataTable().then(
-        () => choose(answer !== false),
-        () => choose(false),
-      );
-    if (readStandardOn(defaultEngineStorage(), id)) void load();
+    // Kun en forhåndshentning: valget venter på det friske svar herunder.
+    if (readStandardOn(defaultEngineStorage(), id)) {
+      loadStandardDataTable().catch(() => {
+        // catch-ok: det friske svar henter igen, hvis kontakten er tændt.
+      });
+    }
     const cap = setTimeout(() => {
       if (current) setStandard((prev) => engineAfterCap(prev));
     }, FLAG_WAIT_CAP_MS);
     void fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
       if (!current) return;
-      answer = flags[tableFlagKey(id)] === true;
-      writeStandardOn(defaultEngineStorage(), id, answer);
-      if (answer) void load();
-      else choose(false);
+      const on = flags[tableFlagKey(id)] === true;
+      writeStandardOn(defaultEngineStorage(), id, on);
+      if (!on) return choose(false);
+      return loadStandardDataTable().then(
+        () => choose(true),
+        () => choose(false),
+      );
     });
     return () => {
       current = false;

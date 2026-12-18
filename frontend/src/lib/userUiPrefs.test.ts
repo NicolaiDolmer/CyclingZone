@@ -205,7 +205,10 @@ const server = (text?: string) => ({ ok: true, available: true, prefs: text === 
 
 /** En server, hvor prøven selv bestemmer, hvornår hentning og skrivning lykkes. */
 function accountBackend(stored: string | undefined, storage = memoryStorage()) {
-  const account = { text: stored, userId: "user-a" as string | null, getFails: 0, putFails: 0, gets: 0, puts: [] as string[] };
+  const account = {
+    text: stored, userId: "user-a" as string | null, getFails: 0, putFails: 0, gets: 0, puts: [] as string[],
+    expected: [] as unknown[],
+  };
   const backend: UiPrefsBackend = {
     storage,
     getUserId: async () => account.userId,
@@ -214,8 +217,11 @@ function accountBackend(stored: string | undefined, storage = memoryStorage()) {
       if (account.getFails > 0) { account.getFails -= 1; return null; }
       return server(account.text);
     },
-    putPref: async (_key, value) => {
+    // Som serveren efter #9516: en skrivning bygget på en anden værdi end kontoens afvises.
+    putPref: async (_key, value, expected) => {
       if (account.putFails > 0) { account.putFails -= 1; return "failed"; }
+      account.expected.push(expected);
+      if (expected !== undefined && (account.text ?? null) !== expected) return { conflict: server(account.text).prefs };
       account.text = String(value);
       account.puts.push(String(value));
       return "saved";
@@ -295,6 +301,38 @@ test("#9329: en andens kopi på enheden kommer ikke med, men brugerens eget klik
   const { account, store } = accountBackend(undefined, storage);
   assert.equal(await store.update(HIDDEN, add("age")), "saved");
   assert.equal(account.text, "age");
+});
+
+test("#9516: et klik på en enhed med en forældet kopi lægges oven på det, en anden enhed har gemt", async () => {
+  // Codex' fund: A skjulte Alder, B gemte bagefter "salary,sprint" og fjernede A's valg.
+  const { account, store } = accountBackend("salary");
+  await store.ensureLoaded();
+  account.text = "salary,age"; // enhed A gemmer imens
+  assert.equal(await store.update(HIDDEN, add("sprint")), "saved");
+  assert.equal(account.text, "salary,age,sprint");
+  assert.equal(store.getState().prefs[HIDDEN], "salary,age,sprint", "skærmen viser begge enheders valg");
+  assert.deepEqual(account.expected, ["salary", "salary,age"], "hver skrivning siger, hvad den bygger på");
+});
+
+test("#9516: et valg, der aldrig er gemt, sendes med null som forventning", async () => {
+  const { account, store } = accountBackend(undefined);
+  await store.ensureLoaded();
+  assert.equal(await store.update(HIDDEN, add("age")), "saved");
+  assert.deepEqual(account.expected, [null]);
+});
+
+test("#9516: bliver valget ved med at ændre sig et andet sted, gives der op uden at overskrive", async () => {
+  const { account, store } = accountBackend("salary");
+  await store.ensureLoaded();
+  let other = 0;
+  // En anden enhed gemmer før hver eneste skrivning herfra.
+  Object.defineProperty(account, "text", {
+    get: () => `salary,other${(other += 1)}`,
+    set: () => assert.fail("må aldrig skrive oven i en anden enheds valg"),
+    configurable: true,
+  });
+  assert.equal(await store.update(HIDDEN, add("age")), "failed");
+  assert.equal(store.getState().saveState[HIDDEN], "failed");
 });
 
 test("#9466: klienten og serveren har samme nøgler, typer og loft", async () => {
