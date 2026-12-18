@@ -1,0 +1,23 @@
+{
+  "version": "5.64",
+  "date": "2026-06-19",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Academy",
+      "en": {
+        "title": "Open any academy rider's profile",
+        "body": "Academy riders are now clickable. Open any rider on the Academy page (squad, intake, free agents and graduates) to view their full profile and stats, just like first-team riders."
+      },
+      "da": {
+        "title": "Åbn enhver akademirytters profil",
+        "body": "Akademiryttere er nu klikbare. Åbn enhver rytter på Akademi-siden (trup, intake, frie agenter og graduerede) for at se deres fulde profil og stats, præcis som førsteholdsryttere."
+      },
+      "refs": [
+        1524
+      ]
+    }
+  ]
+}

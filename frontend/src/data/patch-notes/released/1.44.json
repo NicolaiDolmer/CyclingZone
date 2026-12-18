@@ -1,0 +1,55 @@
+{
+  "version": "1.44",
+  "date": "2026-04-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Rytterværdi er nu dynamisk",
+        "body": "Rytterværdi er nu dynamisk: UCI-point × 4000 CZ$ + gennemsnit af seneste op til 3 sæsoners præmiepenge fra spillet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Lønnen er ændret fra 10% til 15% af rytterens effekti…",
+        "body": "Lønnen er ændret fra 10% til 15% af rytterens effektive markedsværdi"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Alle eksisterende rytterlønninger er genberegnet med…",
+        "body": "Alle eksisterende rytterlønninger er genberegnet med den nye 15%-model"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Minimum-regel",
+        "body": "Minimum-regel: ryttere med færre end 5 UCI point tildeles automatisk 5 UCI point (20.000 CZ$ minimumsværdi)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Præmiebonus opdateres ved sæsonslut for alle ryttere.",
+        "body": "Præmiebonus opdateres ved sæsonslut for alle ryttere. Værdien vokser med holdsuccesen"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Køb via auktion eller transfer sætter straks ny løn b…",
+        "body": "Køb via auktion eller transfer sætter straks ny løn baseret på køberens præmiebonus + handelspris"
+      }
+    }
+  ]
+}

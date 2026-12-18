@@ -170,6 +170,28 @@ test("#5789: fejler mål-løbets insert, genskabes den sluppede rytter i sit ur�
   assert.deepEqual(supabase.state.entries.filter((r) => r.race_id === "S1").map((r) => r.rider_id).sort(), ["a", "b"]);
 });
 
+// #9506 (kontrol 7-forberedelse): en rytter flytter paa TO loebsdage (A->B dag 1, C->D dag 2).
+// findCrossUnitMoves gemmer kun eet maal pr. rytter. Lander B, men D afvises, skal x blive i B og
+// genskabes i C (dag 2). Ikke i A: dag 1's flytning landede.
+test("#9506: flytninger paa to loebsdage genskabes pr. maal; en landet flytning genskabes ikke", async () => {
+  const dayByRace = { A: [1], B: [1], C: [2], D: [2] };
+  const entries = [e("A", "a", "captain"), e("A", "x"), e("B", "b", "captain"), e("C", "c", "captain"), e("C", "x"), e("D", "d", "captain")];
+  const picksByRace = {
+    A: [{ rider_id: "a", race_role: "captain" }],
+    B: [{ rider_id: "b", race_role: "captain" }, { rider_id: "x", race_role: "helper" }],
+    C: [{ rider_id: "c", race_role: "captain" }],
+    D: [{ rider_id: "d", race_role: "captain" }, { rider_id: "x", race_role: "helper" }],
+  };
+  const supabase = makeFakeSupabase({
+    entries, dayByRace, failInsert: (rows) => rows.some((r) => r.race_id === "D" && r.rider_id === "x"),
+  });
+  await assert.rejects(
+    writeRegeneratedLineups({ supabase, teamId: "T", target: [race("B"), race("D"), race("A"), race("C")], picksByRace, existingEntries: entries }),
+    /race_entries insert \(D\): injected failure/,
+  );
+  assert.deepEqual(raceIdsOf(supabase.state, "x"), ["B", "C"], "x staar i B (landet) og er genskabt i C");
+});
+
 test("#9231 (Codex P1 på #9247): afvises et løbs erstatning, står holdets tidligere startliste for løbet urørt", async () => {
   const entries = [e("S1", "a", "captain"), e("S1", "b")];
   const supabase = makeFakeSupabase({ entries, dayByRace: { S1: [25] }, failInsert: (rows) => rows.some((r) => r.rider_id === "n") });

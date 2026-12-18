@@ -1,0 +1,20 @@
+{
+  "version": "5.68",
+  "date": "2026-06-20",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Accessibility",
+      "en": {
+        "title": "Better screen reader support",
+        "body": "Accessibility improvements: screen readers now skip decorative icons and read meaningful names on icon-only buttons, the page language is announced correctly, and search and filter fields have proper labels. No visual change."
+      },
+      "da": {
+        "title": "Bedre understøttelse af skærmlæsere",
+        "body": "Tilgængelighedsforbedringer: skærmlæsere springer nu dekorative ikoner over og læser meningsfulde navne på ikon-knapper, sidens sprog annonceres korrekt, og søge- og filterfelter har korrekte etiketter. Ingen visuel ændring."
+      }
+    }
+  ]
+}

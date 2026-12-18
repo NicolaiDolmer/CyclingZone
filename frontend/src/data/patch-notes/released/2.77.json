@@ -1,0 +1,34 @@
+{
+  "version": "2.77",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Dependabot-hærdning pre-launch",
+      "da": {
+        "title": "Dependabot-hærdning pre-launch",
+        "body": "Dependabot kan ikke længere auto-merge afhængigheds-bumps (heller ikke patch/minor med grøn CI). Workflow'en kommenterer nu kun klassifikation og risiko-vurdering. Manuel `auto-merge` label kræves for hver PR. Pre-launch beskyttelse mod runtime-regressioner og supply-chain-overraskelser."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Dependabot-hærdning pre-launch",
+      "da": {
+        "title": "Dependabot-hærdning pre-launch",
+        "body": "Vercel preview-builds skippes på `dependabot/*` branches (sparer build minutes og forhindrer kø-stuvning som blokerede main-deploys 2026-05-08)."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "topic": "Dependabot-hærdning pre-launch",
+      "da": {
+        "title": "Dependabot-hærdning pre-launch",
+        "body": "`react-router-dom` v7 og `@vitejs/plugin-react` v6 tilføjet til ignore-listen. Major-bumps åbnes ikke som PRs igen før manuel un-ignore."
+      }
+    }
+  ]
+}
