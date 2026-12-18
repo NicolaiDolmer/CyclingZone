@@ -900,5 +900,5 @@ test("#9435 status: before the migration the function is missing and nothing wai
   assert.equal((await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING })).reason, null);
   supabase.rpc = async (name) => (name === "training_previous_date_open"
     ? { data: null, error: { code: "57014", message: "timeout" } } : { data: [], error: null });
-  await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date open: timeout/);
+  await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date settling: timeout/);
 });
