@@ -482,6 +482,9 @@ export async function runNormalizedTrainingDateSweep({
   // in this pass; a later row would stop the late RPC from keeping its snapshot.
   const deferredLateTeams = new Set();
   let settledToday = false, currentTeams = null;
+  // #9435 kontrol 18/12: the dates whose closing triggered the refresh. At midnight that is
+  // yesterday, so the ranking guard must look at yesterday's work, not only today's.
+  const closingDates = new Set();
   for (const job of index.jobs) {
     const dateKey = `${job.season.id}:${job.tickDate}`;
     const cached = completedDates.get(dateKey);
@@ -692,10 +695,10 @@ export async function runNormalizedTrainingDateSweep({
     // #9435: at midnight the date just closed is yesterday.
     const closingDate = job.tickDate === index.today ||
       (job.tickDate === previousCivilDate(index.today) && isMidnightSettledDate(job.tickDate, index.midnightFrom));
-    if (closingDate && summary.swept > sweptBeforeDate) settledToday = true;
+    if (closingDate && summary.swept > sweptBeforeDate) { settledToday = true; closingDates.add(job.tickDate); }
   }
   // #5911: one ranking refresh once the closing date's last team has settled (best-effort).
-  if (settledToday) await refreshRankings({ supabase, now, logger });
+  if (settledToday) await refreshRankings({ supabase, now, logger, settlementDates: [...closingDates].sort() });
   summary.gameDays = [...allDays].sort((a, b) => a - b);
   summary.divisions = divisions.size;
   summary.alarms = await dispatchAlarms({ supabase, now, onAlarm, logger });
