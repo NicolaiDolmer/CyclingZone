@@ -11,6 +11,7 @@ import { ADMIN_ACTION_TYPE } from './economyConstants.js';
 import { TRANSITION_PHASE_LOG_SOURCE, TRANSITION_PHASE_STATUS } from './seasonTransitionPhaseLog.js';
 import { createTrainNowPressMemory } from './trainNowPressMemory.js';
 import { evaluateFlagStage } from './featureStage.js';
+import { isMidnightSettledDate, readTrainingMidnightFrom } from './trainingMidnight.js';
 
 /**
  * #6490 B: the evening run settles a team's five race days with the train-now press's
@@ -158,19 +159,23 @@ function existedAt(row, cutoff, keys) {
 
 export async function loadTrainingDateIndex({ supabase, now }) {
   const today = copenhagenDateString(now);
-  const [active, activation, unfinished] = await Promise.all([
+  const [active, activation, unfinished, midnightFrom] = await Promise.all([
     checked(supabase.from('seasons').select('id,number,start_date,end_date').eq('status', 'active').maybeSingle(), 'active season'),
     checked(supabase.from('app_config').select('value').eq('key', 'training_condition_activation_date').maybeSingle(), 'condition activation date'),
     fetchAllRows(() => supabase.from('training_date_work').select('team_id,season_id,tick_date,status').in('status', ['pending', 'partial']).order('season_id').order('tick_date').order('team_id')),
+    // #9435: strict; a failed read retries in 5 min instead of closing a 24.00 date at 20.
+    readTrainingMidnightFrom(supabase),
   ]);
   const jobs = new Map();
   const seasons = new Map(active ? [[active.id, active]] : []);
   for (const id of new Set(unfinished.map(row => row.season_id))) {
     if (!seasons.has(id)) seasons.set(id, await checked(supabase.from('seasons').select('id,number,start_date,end_date').eq('id', id).single(), 'unfinished season'));
   }
-  const due = copenhagenHour(now) >= TRAINING_DATE_SETTLEMENT_HOUR;
+  // #9435: a date settled at midnight is never due on its own day; it settles from 00.01
+  // as yesterday. Dates before training_midnight_from keep the evening run at 20.
+  const due = copenhagenHour(now) >= TRAINING_DATE_SETTLEMENT_HOUR && !isMidnightSettledDate(today, midnightFrom);
   for (const row of unfinished) {
-    if (row.tick_date < today || due) jobs.set(`${row.season_id}:${row.tick_date}`, { season: seasons.get(row.season_id), tickDate: row.tick_date, forceRetry: true });
+    if (row.tick_date < today || (due && !isMidnightSettledDate(row.tick_date, midnightFrom))) jobs.set(`${row.season_id}:${row.tick_date}`, { season: seasons.get(row.season_id), tickDate: row.tick_date, forceRetry: true });
   }
   const end = due ? today : previousCivilDate(today);
   if (active) {
@@ -206,7 +211,7 @@ export async function loadTrainingDateIndex({ supabase, now }) {
     const job = jobs.get(key) ?? { season: final.season, tickDate: final.tickDate };
     jobs.set(key, { ...job, finalSeasonDate: { cutoff: final.cutoff } });
   }
-  return { jobs: [...jobs.values()].sort((a, b) => a.tickDate.localeCompare(b.tickDate)), today, activeSeasonId: active?.id ?? null };
+  return { jobs: [...jobs.values()].sort((a, b) => a.tickDate.localeCompare(b.tickDate)), today, activeSeasonId: active?.id ?? null, midnightFrom };
 }
 
 export async function registerTrainingDateWork({ supabase, teamId, seasonId, tickDate, gameDays, riderIds, now, nonBlocking = false, lateBridge = false, lateDate = false }) {
@@ -684,9 +689,12 @@ export async function runNormalizedTrainingDateSweep({
     }
     // Failures without durable work are only found again by a full pass.
     if (!untrackedFailure) fullPassDates.add(dateKey);
-    if (job.tickDate === index.today && summary.swept > sweptBeforeDate) settledToday = true;
+    // #9435: at midnight the date just closed is yesterday.
+    const closingDate = job.tickDate === index.today ||
+      (job.tickDate === previousCivilDate(index.today) && isMidnightSettledDate(job.tickDate, index.midnightFrom));
+    if (closingDate && summary.swept > sweptBeforeDate) settledToday = true;
   }
-  // #5911: one ranking refresh once today's last team has settled (best-effort).
+  // #5911: one ranking refresh once the closing date's last team has settled (best-effort).
   if (settledToday) await refreshRankings({ supabase, now, logger });
   summary.gameDays = [...allDays].sort((a, b) => a - b);
   summary.divisions = divisions.size;
