@@ -35,8 +35,9 @@ test("kortet står i hovedgridet, parret med \"Løb\" (docs/DASHBOARD_RULES.md �
 
 // #dashboard-layout-25/8 — advarsler (trup + kontrakt-fornyelse) flyttet til
 // ALLERØVERST i indholdsflowet, over TodayStagesStrip (ejer-go 25/8, #3915
-// justeret). Trup- og kontraktadvarsler er de eneste ting på dashboardet der
-// koster point hvis de overses (Clarity 94,65% scroll-dybde).
+// justeret). #9447 (ejer 17/12): advarslerne står nu i "Næste træk"; boksene
+// og linjen her er kun reserven, når kortet er skjult i Tilpas, og står stadig
+// over dagens etaper.
 test("advarsler (trup + kontrakt-fornyelse) står FØR TodayStagesStrip", () => {
   const squadWarningIdx = src.indexOf("squadWarning &&");
   const contractWarningIdx = src.indexOf("expiringContractCount > 0 &&");
@@ -77,7 +78,9 @@ test("[TeamSelectionCtaCard|Sæsonstatus]-parret står FØR onboarding-kortet og
   assert.ok(teamSelectionCtaIdx < anchorIdx, "TeamSelectionCtaCard skal stå FØR onboarding-kortet");
   // Kollaps-mønster: hver halvdel af parret får lg:col-span-2 når partneren mangler.
   assert.match(src, /className=\{nextActionsVisible \? undefined : "lg:col-span-2"\}/);
+  // #9447: "Næste træk" står kun først på smalle skærme; fra lg følger DOM'en det synlige (ingen CSS-order).
   assert.match(src, /className=\{myLatestResultPaired \? undefined : "lg:col-span-2"\}/);
+  assert.doesNotMatch(src, /lg:order-last/);
   assert.match(src, /className=\{seasonInfo \? undefined : "lg:col-span-2"\}/);
   // #9181: sæsonkortet deler række med kortet eller dets reserverede skelet.
   assert.match(src, /className=\{teamSelectionSlot \? undefined : "lg:col-span-2"\}/);
@@ -162,4 +165,76 @@ test("ingen modul-komponent er forsvundet fra render-træet", () => {
   for (const marker of mustContain) {
     assert.ok(src.includes(marker), `modul-markør mangler fra render-træet: ${marker}`);
   }
+});
+
+// #9447 (ejer 17/12): advarslerne er samlet i "Næste træk". Trup og seniorstart er
+// røde rækker øverst, kontraktfristen en neutral række nederst. På telefon står
+// kortet før resultatkortet i DOM'en, KUN når der er en rød række.
+test("#9447 advarslerne er rækker i Næste træk, og kortet står først ved en rød række", () => {
+  assert.match(src, /blockingRows=\{warningsInNextActions && !lateBlockingBoxes \? blockingRows : \[\]\}/);
+  assert.match(src, /contractRow=\{warningsInNextActions \? contractRow : null\}/);
+  // Kontrol 17/12: rækkefølgen afgøres ved første visning for holdet, så kortet ikke flytter op.
+  assert.match(src, /const nextActionsFirstNow = !loading && blockingRows\.length > 0;/);
+  assert.match(src, /const nextActionsFirstLatched = latchNextActionsFirst\(nextActionsFirstLatch, team\?\.id \?\? null, nextActionsFirstNow\);/);
+  assert.match(src, /if \(nextActionsFirstLatched !== nextActionsFirstLatch\) setNextActionsFirstLatch\(nextActionsFirstLatched\);/);
+  // Kontrol af 901a33c2: under "første løb"-øjeblikket står advarslen som boksen.
+  assert.match(src, /const nextActionsFirst = warningsInNextActions && !pairedSideBySide && nextActionsFirstLatched\.first && !firstRaceMomentActive;/);
+  // Kontrol af cd4dfc74, punkt 3: kun en rød boks over kortene undertrykker "Intet kræver
+  // din handling". Tilmeldingskortets egen fejl står ikke som en række og gør det ikke.
+  assert.match(src, /actionShownAbove=\{lateBlockingBoxes\}/);
+  assert.doesNotMatch(src, /seasonSignupError|onErrorChange/);
+  // Anden kontrol 17/12: en sen rød række står som rød boks øverst på telefon, aldrig skjult.
+  assert.match(src, /const lateBlockingBoxes = warningsInNextActions && !pairedSideBySide && !nextActionsFirst && blockingRows\.length > 0;/);
+  assert.match(src, /const pairedSideBySide = useMediaQuery\("\(min-width: 1024px\)"\);/);
+  const firstIdx = src.indexOf("{nextActionsFirst && nextActionsSlot}");
+  const resultIdx = src.indexOf('data-dashboard-card="myLatestResult"', firstIdx);
+  const lastIdx = src.indexOf("{!nextActionsFirst && nextActionsSlot}");
+  assert.ok(firstIdx !== -1 && firstIdx < resultIdx && resultIdx < lastIdx);
+  // Boksene står, når kortet er skjult, eller når en rød advarsel kom sent; linjen under
+  // holdnavnet kun, når kortet er skjult.
+  assert.match(src, /\{\(!warningsInNextActions \|\| lateBlockingBoxes\) && seniorStartWarning && \(/);
+  assert.match(src, /\{\(!warningsInNextActions \|\| lateBlockingBoxes\) && squadWarning && \(/);
+  // Kontrol af b976a32a: skjult kort = kontraktboksen ved trupadvarslerne, ingen linje i sidehovedet.
+  assert.match(src, /\{!warningsInNextActions && contractRow && \(/);
+  assert.doesNotMatch(src, /!warningsInNextActions && expiringContractCount > 0/);
+  assert.ok(src.indexOf("lateBlockingBoxes) && squadWarning") < src.indexOf("{!warningsInNextActions && contractRow && ("));
+  assert.ok(src.indexOf("{!warningsInNextActions && contractRow && (") < src.indexOf('data-dashboard-card="todayStages"'));
+  // Samme tekst og virkning som mains boks; X-knappen kommer ikke igen.
+  const boxSrc = src.slice(src.indexOf("{!warningsInNextActions && contractRow && ("), src.indexOf('data-dashboard-card="todayStages"'));
+  assert.ok(boxSrc.includes('t("dashboard:contractWarning.message", { count: expiringContractCount })'));
+  assert.ok(boxSrc.includes('t("dashboard:contractWarning.cta")'));
+  assert.ok(boxSrc.includes("onClick={contractRow.onLetExpire}"));
+  assert.ok(!boxSrc.includes("dismissAria") && !boxSrc.includes("contractRow.hint"));
+  // Boksene står før dagens etaper og kortene, altså øverst.
+  assert.ok(src.indexOf("lateBlockingBoxes) && seniorStartWarning") < src.indexOf('data-dashboard-card="todayStages"'));
+});
+
+// Anden kontrol 17/12: låsen afgøres én gang pr. hold. At holdet først bliver kendt, ændrer
+// intet; et skift til et andet hold afgør det på ny.
+test("#9447 latchNextActionsFirst låser pr. hold", () => {
+  const fnSrc = src.slice(src.indexOf("function latchNextActionsFirst("), src.indexOf("export default function DashboardPage()"));
+  const latch = new Function(`${fnSrc}; return latchNextActionsFirst;`)();
+  const a = latch(null, null, false);
+  assert.deepEqual(a, { team: null, first: false });
+  // Truppen kommer sent med en rød række: samme hold, låsen holder.
+  const b = latch(a, "t1", true);
+  assert.deepEqual(b, { team: "t1", first: false });
+  assert.equal(latch(b, "t1", true), b);
+  // Andet hold: afgøres på ny.
+  assert.deepEqual(latch(b, "t2", true), { team: "t2", first: true });
+  // Holdet forsvinder et øjeblik (fx under skift): låsen holder.
+  assert.equal(latch(b, null, true), b);
+});
+
+// Ejer 17/12 aften: kontraktrækken kan lukkes for sæsonen med "Forstået, lad dem udløbe",
+// samme virkning som main (#4387, contractExpiryDismissKey). Lukningen læses straks
+// (ingen effekt), så rækken ikke blinker frem ved genindlæsning.
+test("#9447 kontraktrækken kan lukkes for sæsonen som på main", () => {
+  assert.match(src, /readContractExpiryDismissed, writeContractExpiryDismissed, shouldShowContractExpiryNotice,/);
+  assert.match(src, /useMemo\(\s*\(\) => readContractExpiryDismissed\(team\?\.id, seasonInfo\?\.number\),\s*\[team\?\.id, seasonInfo\?\.number\],\s*\)/);
+  assert.match(src, /writeContractExpiryDismissed\(team\?\.id, seasonInfo\?\.number, ids\);/);
+  assert.match(src, /const contractRow = expiringContractCount > 0 && showContractExpiryNotice/);
+  assert.match(src, /hint: t\("dashboard:contractRow\.hint", \{ count: expiringContractCount \}\)/);
+  assert.match(src, /letExpireLabel: t\("dashboard:contractRow\.letExpire", \{ count: expiringContractCount \}\)/);
+  assert.match(src, /onLetExpire: dismissContractExpiryNotice,/);
 });

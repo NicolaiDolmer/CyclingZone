@@ -1,7 +1,7 @@
 // Tests for scripts/check-patch-notes-version.js hardening (#2535).
 // 1) Opt-out token skal stå ALENE på sin egen linje — en besked der blot
 //    CITERER token'en (fx i en anden fejlbesked/postmortem-tekst) må ikke opte ud.
-// 2) patchNotes.js-ændringer der ikke rører den PARSEDE versionsliste (samme
+// 2) patch notes-ændringer der ikke rører den PARSEDE versionsliste (samme
 //    versioner, samme rækkefølge) skal ikke kræve version-bump.
 
 const test = require("node:test");
@@ -11,9 +11,10 @@ const os = require("node:os");
 const path = require("node:path");
 const {
   parseVersions,
+  invalidVersions,
+  futureDated,
   hasOptOutToken,
   arraysEqual,
-  importCheck,
   missingRollout,
   missingFlag,
   missingArea,
@@ -116,9 +117,9 @@ test("arraysEqual: tom mod tom er identisk", () => {
 });
 
 // End-to-end af "versionsliste-identisk"-reglen: en kommentar-/typo-rettelse i
-// patchNotes.js (samme versioner, samme rækkefølge, andet indhold ændret)
+// patch notes (samme versioner, samme rækkefølge, andet indhold ændret)
 // skal parse'e til identiske lister, selvom rå fil-indhold differs.
-test("kommentar-only ændring i patchNotes.js giver identisk parsed versionsliste", () => {
+test("tekst-only ændring i en note giver identisk parsed versionsliste", () => {
   const before = `
     // Patch notes
     export const patchNotes = [
@@ -202,35 +203,8 @@ test("todayInCopenhagen giver en ISO-dato, ikke UTC-formatteret tekst", () => {
   assert.match(todayInCopenhagen(), /^\d{4}-\d{2}-\d{2}$/);
 });
 
-// #4308: importCheck fanger syntaksfejl i patchNotes.js som regex-parsingen
-// ovenfor ikke kan se (den læser rå tekst, ikke gyldig JS). .mjs-extension
-// bruges så fixturen altid importeres som ESM, uanset ambient package.json
-// "type" i den mappe testen kører fra.
-test("importCheck: gyldig ESM-data-fil giver ok:true", async () => {
-  const tmpFile = path.join(os.tmpdir(), `patch-notes-import-check-valid-${process.pid}-${Date.now()}.mjs`);
-  fs.writeFileSync(tmpFile, `export const PATCHES = [{ version: "1.0.0", date: "2026-01-01" }];\n`, "utf8");
-  try {
-    const result = await importCheck(tmpFile);
-    assert.equal(result.ok, true);
-  } finally {
-    fs.unlinkSync(tmpFile);
-  }
-});
-
-test("importCheck: fil med uafsluttet klamme giver ok:false og SyntaxError", async () => {
-  const tmpFile = path.join(os.tmpdir(), `patch-notes-import-check-broken-${process.pid}-${Date.now()}.mjs`);
-  fs.writeFileSync(tmpFile, `export const PATCHES = [{ version: "1.0.0", date: "2026-01-01" };\n`, "utf8");
-  try {
-    const result = await importCheck(tmpFile);
-    assert.equal(result.ok, false);
-    assert.ok(result.error instanceof SyntaxError, `expected SyntaxError, got ${result.error && result.error.constructor.name}`);
-  } finally {
-    fs.unlinkSync(tmpFile);
-  }
-});
-
 // #8346: ventende fragmenter valideres af den required vagt med samme regler som en ny post.
-function runGuardIn(fragments) {
+function runGuardIn(fragments, { released = { "1.2.json": '{\n  "version": "1.2",\n  "date": "2026-01-02",\n  "changes": []\n}\n' } } = {}) {
   const { spawnSync } = require("node:child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "patch-notes-fragment-guard-"));
   const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
@@ -239,7 +213,10 @@ function runGuardIn(fragments) {
     git("config", "user.email", "test@example.invalid");
     git("config", "user.name", "test");
     fs.mkdirSync(path.join(dir, "frontend/src/data/patch-notes/pending"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "frontend/src/data/patchNotes.js"), 'export const PATCHES = [\n{\n  "version": "1.2",\n  "date": "2026-01-02",\n  "changes": []\n}\n];\n');
+    fs.mkdirSync(path.join(dir, "frontend/src/data/patch-notes/released"), { recursive: true });
+    for (const [name, text] of Object.entries(released)) {
+      fs.writeFileSync(path.join(dir, "frontend/src/data/patch-notes/released", name), text);
+    }
     git("add", ".");
     git("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "base");
     for (const [name, data] of Object.entries(fragments)) {
@@ -298,9 +275,37 @@ test("#8049: et fragment uden gyldigt område fejler vagten; med område består
   assert.equal(ok.status, 0, ok.stderr);
 });
 
-test("#8049: fragmentets område overlever nummereringen (hele posten skrives til patchNotes.js)", async () => {
+test("#8049: fragmentets område overlever nummereringen (hele posten skrives til released/)", async () => {
   const { validateFragment } = await import(require("node:url").pathToFileURL(path.join(__dirname, "patch-notes-number.mjs")).href);
   const { data, errors } = validateFragment("8049-area.json", JSON.stringify({ changes: [goodChange] }));
   assert.deepEqual(errors, []);
   assert.equal(data.changes[0].area, "races");
+});
+
+// #4308: en ødelagt eller forkert navngivet fil i released/ stopper vagten med filens navn.
+test("en ugyldig fil i released/ fejler vagten med filnavnet", () => {
+  const broken = runGuardIn({}, { released: { "1.2.json": '{ "version": "1.2", ' } });
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /1\.2\.json: invalid JSON/);
+  const misnamed = runGuardIn({}, { released: { "1.3.json": '{ "version": "1.2", "date": "2026-01-02", "changes": [] }' } });
+  assert.equal(misnamed.status, 1);
+  assert.match(misnamed.stderr, /file name must be 1\.2\.json/);
+});
+
+test("en note dateret i fremtiden i released/ fejler vagten", () => {
+  const res = runGuardIn({}, { released: { "1.2.json": '{ "version": "1.2", "date": "2999-01-01", "changes": [] }' } });
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /dated in the future/);
+});
+
+test("#8346: version og dato læses fra objekterne, også 7.638.0.1 og dato før version", () => {
+  const patches = [
+    { date: "2099-01-01", version: "7.639" },
+    { version: "7.638.0.1", date: "2099-01-02" },
+    { version: "7.637", date: "2026-12-01" },
+  ];
+  assert.deepEqual(invalidVersions(patches), ["7.638.0.1"]);
+  assert.deepEqual(futureDated(patches, "2026-12-18").map(e => e.version), ["7.639", "7.638.0.1"]);
+  assert.deepEqual(futureDated([{ version: "7.1", date: "18/12" }], "2026-12-18").map(e => e.version), ["7.1"], "ugyldig dato fanges også");
+  assert.deepEqual(invalidVersions([{ version: "7.1" }, { version: "7.1.2" }]), []);
 });

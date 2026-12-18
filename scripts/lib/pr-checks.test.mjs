@@ -15,10 +15,14 @@ const run = (id, extra = {}) => ({
 });
 const EVENTS_RE = /issues\/42\/events/;
 const STATUSES_RE = /\/commits\/[0-9a-f]{40}\/statuses\?/;
-// Default: no review-gate status on HEAD. Tests that cover the gate pass their own json.
-function readLatestPrChecks({ json, ...rest }) {
+const BRANCH_RE = /^repos\/o\/r\/branches\/main$/;
+// Default: no review-gate status on HEAD and no branch protection. Tests that cover
+// the gate or required contexts pass their own json.
+const UNPROTECTED = { protection: { enabled: false } };
+function readLatestPrChecks({ json, branch = UNPROTECTED, ...rest }) {
   return readChecks({ ...rest, json(args, options) {
     if (STATUSES_RE.test(args.at(-1))) return [[]];
+    if (BRANCH_RE.test(args.at(-1))) return branch;
     return json(args, options);
   } });
 }
@@ -103,6 +107,7 @@ function readGate({ statuses, runRow = gateRun(), jobs = [gateJob()], required =
   return readChecks({ repo, number: 42, headSha: head, json(args) {
     calls.push(args.at(-1));
     if (args[0] === 'pr') return args.includes('--required') ? required : all;
+    if (BRANCH_RE.test(args.at(-1))) return UNPROTECTED;
     if (STATUSES_RE.test(args.at(-1))) return [statuses];
     if (/actions\/runs\/77\/jobs/.test(args.at(-1))) return [{ jobs }];
     if (/actions\/runs\/77$/.test(args.at(-1))) return runRow;
@@ -154,6 +159,7 @@ test('a required review-gate context is replaced by the verified row, or pending
 test('an unreadable status response fails closed', () => {
   assert.throws(() => readChecks({ repo, number: 42, headSha: head, json(args) {
     if (args[0] === 'pr') return [];
+    if (BRANCH_RE.test(args.at(-1))) return UNPROTECTED;
     return [{ message: 'rate limited' }];
   } }), /incomplete review-gate response/);
 });
@@ -210,4 +216,49 @@ test('an unreadable PR event response fails closed', () => {
     if (EVENTS_RE.test(args.at(-1))) return [{message:'rate limited'}];
     return [{workflow_runs:[run(11)]}];
   }}), /incomplete PR event response/);
+});
+
+// #9079: et kraevet job der oprettes sent (CodeQL PR gate efter analyserne) staar ikke i
+// `gh pr checks --required`, foer det er rapporteret. Det skal taelle som ventende.
+const protectedMain = (contexts) => ({ protection: { enabled: true, required_status_checks: { contexts, checks: contexts.map(context => ({ context, app_id: 1 })) } } });
+function readProtected({ contexts, required, all = required, runs = [run(11)], events = [], requiredOnly = false }) {
+  return readLatestPrChecks({ repo, number: 42, headSha: head, requiredOnly, branch: protectedMain(contexts), json(args) {
+    if (args[0] === 'pr') return args.includes('--required') ? required : all;
+    if (EVENTS_RE.test(args.at(-1))) return [events];
+    return [{ workflow_runs: runs }];
+  } });
+}
+
+test('a required check that is not reported yet counts as pending, never as green (#9079)', () => {
+  const tests = job(11, 1, 'backend-tests', 'pass');
+  for (const requiredOnly of [false, true]) {
+    const result = readProtected({ contexts: ['backend-tests', 'CodeQL PR gate'], required: [tests], requiredOnly });
+    assert.deepEqual(result.required, [tests, { name: 'CodeQL PR gate', bucket: 'pending', missing: true }]);
+  }
+});
+
+test('a docs-only PR is not held: once every required check has reported, nothing is added (#9079)', () => {
+  const tests = job(11, 1, 'backend-tests', 'pass');
+  const gate = job(11, 2, 'CodeQL PR gate', 'pass');
+  const result = readProtected({ contexts: ['backend-tests', 'CodeQL PR gate'], required: [tests, gate] });
+  assert.deepEqual(result.required, [tests, gate]);
+  assert.ok(result.required.every(row => row.bucket === 'pass'));
+});
+
+test('a draft PR is not held by a missing required check: skipped checks still count as reported (#9079)', () => {
+  const skipped = job(11, 1, 'CodeQL PR gate', 'skipping');
+  const result = readProtected({ contexts: ['CodeQL PR gate'], required: [skipped] });
+  assert.deepEqual(result.required, [skipped]);
+});
+
+test('a required review-gate context in branch protection is handled by the verified gate row (#9079)', () => {
+  const result = readProtected({ contexts: ['review-gate'], required: [] });
+  assert.deepEqual(result.required, [{ name: 'review-gate', bucket: 'pending' }]);
+});
+
+test('an unreadable branch response fails closed (#9079)', () => {
+  assert.throws(() => readChecks({ repo, number: 42, headSha: head, json(args) {
+    if (BRANCH_RE.test(args.at(-1))) return [{ message: 'rate limited' }];
+    return [];
+  } }), /invalid branch response/);
 });

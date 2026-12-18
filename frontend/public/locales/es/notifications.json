@@ -22,6 +22,10 @@
     "viewAuction": "Ver subasta",
     "viewDetails": "Ver detalles"
   },
+  "confirmDeleteRead": {
+    "title": "¿Borrar las notificaciones leídas?",
+    "body": "Borraré todas tus notificaciones leídas. No podrás recuperarlas."
+  },
   "tabs": {
     "mine": "Mías",
     "handle": "Por gestionar",

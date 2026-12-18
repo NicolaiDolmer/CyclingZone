@@ -1,0 +1,46 @@
+{
+  "version": "3.62",
+  "date": "2026-05-19",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Sæson 1 kalender-balancering (stage race quota)",
+      "en": {
+        "title": "The race calendar generator now guarantees a minimum…",
+        "body": "The race calendar generator now guarantees a minimum number of stage races so that GC riders (climbers, time-trialists, all-rounders) have meaningful action across a season. Previously the alphabetic sort pushed most stage races out. For season 1 only 6 of 26 available stage races were picked."
+      },
+      "da": {
+        "title": "Løbskalender-generatoren garanterer nu et minimum ant…",
+        "body": "Løbskalender-generatoren garanterer nu et minimum antal etapeløb, så GC-ryttere (bjergryttere, enkeltstart-folk, all-roundere) har relevant action gennem en sæson. Tidligere skubbede alfabetisk sortering de fleste etapeløb ud. Sæson 1 fik kun 6 ud af 26 mulige."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Sæson 1 kalender-balancering (stage race quota)",
+      "en": {
+        "title": "A curated priority list ensures the prestigious Conti…",
+        "body": "A curated priority list ensures the prestigious Continental-Circuit stage races land first (Tour of Oman, Volta ao Algarve, Tour of the Alps, Vuelta a Burgos, Tour of Slovenia, Tour of Britain, etc.) before the algorithm fills the rest. Italian/Asian autumn one-day classics (Tre Valli Varesine, Trofeo Laigueglia, Veneto Classic, Japan Cup) also get a guaranteed boost."
+      },
+      "da": {
+        "title": "En kurateret prioritets-liste sikrer at de prestigiou…",
+        "body": "En kurateret prioritets-liste sikrer at de prestigious Continental-Circuit etapeløb lander først (Tour of Oman, Volta ao Algarve, Tour of the Alps, Vuelta a Burgos, Tour of Slovenia, Tour of Britain, m.fl.) før resten af kalenderen fyldes. Italienske/asiatiske efterårsklassikere (Tre Valli Varesine, Trofeo Laigueglia, Veneto Classic, Japan Cup) får også garanteret plads."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "topic": "Sæson 1 kalender-balancering (stage race quota)",
+      "en": {
+        "title": "Admin · Race-katalog has a new input 'Min.",
+        "body": "Admin · Race-katalog has a new input 'Min. etapeløb (garanteret)', default 8. Set 0 to fall back to the old alphabetic behaviour. Pure backend change to selectSeasonRaces(). Fully backward compatible."
+      },
+      "da": {
+        "title": "Admin · Race-katalog har et nyt felt 'Min.",
+        "body": "Admin · Race-katalog har et nyt felt 'Min. etapeløb (garanteret)', default 8. Sæt 0 for at falde tilbage til den gamle alfabetiske adfærd. Ren backend-ændring i selectSeasonRaces(). Fuldt backward kompatibel."
+      }
+    }
+  ]
+}

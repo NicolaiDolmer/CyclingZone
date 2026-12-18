@@ -1031,6 +1031,7 @@ it('en PR fra en fork er altid ejer-go, ogsaa naar den ligner docs eller Dependa
       const target = args.at(-1);
       if (/\/files\?/.test(target)) return [[{ filename: overrides.file ?? 'docs/x.md', status: 'modified' }]];
       if (args[0] === 'pr') return args.includes('--required') ? GREEN_REQUIRED : GREEN_ALL;
+      if (/\/branches\/main$/.test(target)) return { protection: { enabled: false } };
       return [[]];
     },
   } });

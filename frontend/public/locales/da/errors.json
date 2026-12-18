@@ -37,6 +37,8 @@
     "rider_pending_transfer_release": "Rytteren er solgt og venter på at skifte hold, så du kan ikke fyre rytteren",
     "rider_pending_transfer_trade": "Rytteren er allerede solgt og venter på at skifte hold, så rytteren kan ikke sælges igen",
     "rider_pending_release_trade": "Rytteren forlader dit hold efter {race} og kan ikke handles.",
+    "rider_locked_for_race_move": "{rider} kører {race} i dag kl. {time} og er låst, fordi du har trykket på Træn nu. Du kan flytte rytteren, når løbet er slut.",
+    "rider_locked_for_race_release": "{rider} kører {race} i dag kl. {time} og er låst, fordi du har trykket på Træn nu. Du kan fyre rytteren, når løbet er slut.",
     "rider_pending_release_squad": "Rytteren forlader dit hold efter {race} og kan ikke skifte trup.",
     "rider_release_already_pending": "Frigivelsen af rytteren er allerede bestilt. Han forlader dit hold efter {race}.",
     "selection_rider_leaving": "Rytterens frigivelse er bestilt. Han kan ikke udtages til løb efter sit igangværende etapeløb.",
@@ -332,5 +334,13 @@
     "email_prefs_read_failed": "Jeg kunne ikke hente dine mailvalg. Prøv igen.",
     "email_prefs_invalid": "De mailvalg er ikke gyldige.",
     "email_prefs_failed": "Jeg kunne ikke gemme dine mailvalg. Prøv igen."
+  },
+  "dataState": {
+    "title": "Det blev ikke hentet",
+    "description": "Intet er gået tabt. Prøv igen, eller gå tilbage.",
+    "network": "Kunne ikke nå serveren. Intet er gået tabt. Tjek din forbindelse, og prøv igen.",
+    "waiting": "Serveren bad om en kort pause. Prøv igen om et øjeblik.",
+    "retry": "Prøv igen",
+    "back": "Gå tilbage"
   }
 }

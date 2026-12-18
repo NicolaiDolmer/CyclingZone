@@ -1,0 +1,95 @@
+{
+  "version": "1.3",
+  "date": "2026-04-17",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Transfersystem v2.",
+        "body": "Transfersystem v2. Football Manager-stil forhandling direkte mellem managers"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Send tilbud på enhver rytter fra rytterens side.",
+        "body": "Send tilbud på enhver rytter fra rytterens side. Ingen listing nødvendig"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Modtagne tilbud.",
+        "body": "Modtagne tilbud. Accepter, afvis eller send modbud med din pris"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Sendte tilbud.",
+        "body": "Sendte tilbud. Accepter modbud, send nyt bud eller træk tilbud tilbage"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ubegrænset forhandlingsrunder frem og tilbage.",
+        "body": "Ubegrænset forhandlingsrunder frem og tilbage. Runde-tæller viser fremgang"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Tilbud er private.",
+        "body": "Tilbud er private. Kun køber og sælger ser deres forhandling"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Besked-felt på alle tilbud og modbud",
+        "body": "Besked-felt på alle tilbud og modbud"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Rytter skifter hold ved næste vindueåbning",
+        "body": "Rytter skifter hold ved næste vindueåbning, forhandling kan ske hele sæsonen"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler opdateret med transfersystem v2",
+        "body": "Hjælp & Regler opdateret med transfersystem v2"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Transfers-siden omstruktureret med faner",
+        "body": "Transfers-siden omstruktureret med faner: Marked, Modtagne tilbud, Sendte tilbud"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Konfetti-animation ved accepteret transfer",
+        "body": "Konfetti-animation ved accepteret transfer"
+      }
+    }
+  ]
+}

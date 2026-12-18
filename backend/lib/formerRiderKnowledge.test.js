@@ -59,6 +59,12 @@ test("#7455 applyFormerRiderStepsToEstimates: kun tidligere ryttere med tabte tr
   const out = applyFormerRiderStepsToEstimates(estimates, new Map([["r1", 2], ["r3", 1]]));
   assert.equal(out.r1.potentialView.certainty, "unsure");
   assert.equal(out.r1.potentialView.value, 70);
+  // #8878: kun et ord, der faktisk er faldet, åbner for et nyt kig.
+  assert.equal(out.r1.rescoutable, true);
+  assert.equal("rescoutable" in out.r2, false);
+  assert.equal("rescoutable" in out.r3, false);
+  const lowest = { r1: { potentialView: { hidden: false, value: 70, certainty: "unsure" } } };
+  assert.equal(applyFormerRiderStepsToEstimates(lowest, new Map([["r1", 2]])).r1, lowest.r1);
   assert.equal(out.r2, estimates.r2);
   assert.equal(out.r3.potentialView, estimates.r3.potentialView);
   assert.equal(estimates.r1.potentialView.certainty, "sure", "input må ikke ændres");
@@ -73,7 +79,7 @@ test("#7455 applyFormerRiderStepsToReport: rapportens tillid følger ordet", () 
   assert.equal(out.verdict.key, "x");
   assert.equal(applyFormerRiderStepsToReport(report, 0), report);
   const projection = { potentialView: { hidden: false, value: 70, certainty: "fair" }, now: 50 };
-  assert.deepEqual(applyFormerRiderStepsToReport(projection, 1), { ...projection, potentialView: { ...projection.potentialView, certainty: "unsure" } });
+  assert.deepEqual(applyFormerRiderStepsToReport(projection, 1), { ...projection, potentialView: { ...projection.potentialView, certainty: "unsure" }, rescoutable: true });
 });
 
 test("#7455 formerRidersByTeam: kun menneskehold, og en rytter på holdet nu er ikke tidligere", () => {

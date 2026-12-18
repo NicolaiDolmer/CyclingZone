@@ -145,7 +145,10 @@
   },
   "leader": {
     "line": "Líder: {name}",
-    "none": "Aún sin pujas"
+    "none": "Aún sin pujas",
+    "wonByYou": "Has ganado",
+    "wonBy": "Ganada por {name}",
+    "endedNoBids": "Terminó sin pujas"
   },
   "overbidHidden": {
     "hideTitle": "Ocultar esta subasta de tu lista",

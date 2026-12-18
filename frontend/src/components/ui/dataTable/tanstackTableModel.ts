@@ -186,7 +186,8 @@ export function withoutLocked(columns: SheetColumn[], hidden: ReadonlySet<string
  * aria-rowcount for tabellen: overskriftsrækken + datarækkerne (eller den ene
  * tomme-/indlæsningsrække). Sættes altid, ikke kun ved virtualisering, så
  * skærmlæsere får de samme tal uanset listens længde (#9074 tjekliste F).
+ * Sumlinjen (#9447) tæller med som den sidste række.
  */
-export function ariaRowCount(rowCount: number, hasEmptyRow: boolean): number {
-  return 1 + (rowCount > 0 ? rowCount : hasEmptyRow ? 1 : 0);
+export function ariaRowCount(rowCount: number, hasEmptyRow: boolean, hasSummary = false): number {
+  return 1 + (rowCount > 0 ? rowCount : hasEmptyRow ? 1 : 0) + (hasSummary ? 1 : 0);
 }

@@ -63,15 +63,40 @@ function withTrustedGate({ required, all, gateRequired, requiredOnly, gate }) {
   return { required: req, all: rest };
 }
 
+/**
+ * #9079: de checks base-grenens beskyttelse kraever. `gh pr checks --required` viser kun
+ * kraevede checks der allerede er rapporteret; et kraevet job der oprettes sent (fx
+ * "CodeQL PR gate", der foerst oprettes efter analyserne) ville ellers ikke taelle med.
+ */
+export function readRequiredContexts({ json, repo, base = 'main' }) {
+  const branch = json(['api', 'repos/' + repo + '/branches/' + encodeURIComponent(base)]);
+  if (!branch || typeof branch !== 'object' || Array.isArray(branch)) throw new Error('GitHub returned an invalid branch response');
+  const checks = branch.protection?.required_status_checks;
+  if (!branch.protection?.enabled || !checks) return [];
+  const names = [...(checks.contexts ?? []), ...(checks.checks ?? []).map(c => c?.context)];
+  return [...new Set(names.filter(name => typeof name === 'string' && name))];
+}
+
+/** Kraevede contexts uden nogen raekke paa HEAD er ventende, aldrig groenne (#9079). */
+export function addMissingRequired(required, contexts) {
+  const present = new Set(required.map(row => row?.name));
+  const missing = contexts.filter(name => name !== GATE_CONTEXT && !present.has(name));
+  return [...required, ...missing.map(name => ({ name, bucket: 'pending', missing: true }))];
+}
+
 /** Use Actions run creation (not job start times) on the exact PR head. */
-export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly = false }) {
+export function readLatestPrChecks({ repo, number, headSha, json, requiredOnly = false, base = 'main' }) {
   if (!SHA_RE.test(headSha)) throw new Error('Missing PR head for check lookup');
   let gateRow;
   const gate = () => (gateRow === undefined
     ? (gateRow = readTrustedGateStatus({ json, repo, pr: number, headSha }))
     : gateRow);
+  const contexts = readRequiredContexts({ json, repo, base });
   const snapshot = readActionChecks({ repo, number, headSha, json, requiredOnly });
-  return withTrustedGate({ ...snapshot, requiredOnly, gate });
+  const required = addMissingRequired(snapshot.required, contexts);
+  const all = requiredOnly ? required : snapshot.all;
+  const gateRequired = snapshot.gateRequired || contexts.includes(GATE_CONTEXT);
+  return withTrustedGate({ required, all, gateRequired, requiredOnly, gate });
 }
 
 function readActionChecks({ repo, number, headSha, json, requiredOnly }) {

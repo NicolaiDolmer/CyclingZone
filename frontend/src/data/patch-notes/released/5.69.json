@@ -1,0 +1,39 @@
+{
+  "version": "5.69",
+  "date": "2026-06-20",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Academy",
+      "en": {
+        "title": "Academy signings can't charge without delivering",
+        "body": "Youth-academy acquisitions are now fully atomic. A rare timing window where an auction win or a signing could charge a team without delivering the rider, or push the academy past its 8-rider cap, is now closed."
+      },
+      "da": {
+        "title": "Akademi-signeringer debiterer ikke uden levering",
+        "body": "Ungdomsakademi-optagelser er nu fuldt atomiske. Et sjældent timing-vindue, hvor en auktionsgevinst eller en signering kunne debitere et hold uden at levere rytteren, eller skubbe akademiet forbi 8-rytter-loftet, er nu lukket."
+      },
+      "refs": [
+        1558
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Onboarding",
+      "en": {
+        "title": "New teams get a squad instantly",
+        "body": "New teams now receive their starting squad automatically when created, so a team is ready to race from the start."
+      },
+      "da": {
+        "title": "Nye hold får trup med det samme",
+        "body": "Nye hold får nu automatisk deres start-trup ved oprettelse, så holdet er klar til at køre løb fra start."
+      },
+      "refs": [
+        1560
+      ]
+    }
+  ]
+}

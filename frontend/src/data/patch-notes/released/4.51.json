@@ -1,0 +1,23 @@
+{
+  "version": "4.51",
+  "date": "2026-06-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Language menu",
+      "en": {
+        "title": "Language menu no longer cut off",
+        "body": "The language menu could be cut off at the bottom of the screen, so you couldn't see or pick the other language. It now always opens fully on screen and flips upward when there isn't room below."
+      },
+      "da": {
+        "title": "Sprog-menuen bliver ikke skåret af",
+        "body": "Sprog-menuen kunne blive skåret af i bunden af skærmen, så du ikke kunne se eller vælge det andet sprog. Den åbner nu altid helt på skærmen og vender opad når der ikke er plads nedenunder."
+      },
+      "refs": [
+        787
+      ]
+    }
+  ]
+}

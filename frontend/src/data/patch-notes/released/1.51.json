@@ -1,0 +1,23 @@
+{
+  "version": "1.51",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Evne-filtre (slidere) virker nu korrekt.",
+        "body": "Evne-filtre (slidere) virker nu korrekt. Min og max er to separate, synlige slidere i stedet for overlappende (grå = minimum, amber = maximum)"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Webhook-routing rettet.",
+        "body": "Webhook-routing rettet. Gennemførte transfers og swaps sendes nu korrekt til 'Transferhistorik'-webhook, øvrige notifikationer til '#auktioner'"
+      }
+    }
+  ]
+}
