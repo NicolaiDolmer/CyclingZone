@@ -434,11 +434,17 @@ test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er la
   // Et nyt sted paa skaermen starter med det kendte svar, saa siden ikke hopper.
   // (kendte svar ligger i lageret og laeses direkte i render)
   assert.match(component, /data: visibleLockedSales\(store, viewerId, refreshKey, nextLine\.minSeq\),\n\s*known: lockedSalesKnown\(store, viewerId, refreshKey, nextLine\.minSeq\),/);
-  assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
-  assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
+  // #9447 (okon2): Oekonomi viser de laaste salg som een linje i balancekortet,
+  // der kan foldes ud; uden laaste salg ingen linje.
+  assert.match(finance, /const lockedSales = useLockedSales\(\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\);/);
+  const overview = src("./FinanceOverview.tsx");
+  assert.match(overview, /\{lockedSales\.total > 0 && \(/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.
   assert.match(layout, /t\("finance:balance\.available", \{ value: formatNumber\(marketBalance\.value\) \}\)/);
-  assert.match(finance, /\{formatNumber\(team\?\.balance \|\| 0\)\} CZ\$/);
+  // Kontrol af 6fda5967: samme saldo som sidebaren (delt hold-data), og en
+  // ukendt saldo er en streg, aldrig 0.
+  assert.match(finance, /const balanceNow = sharedTeam\?\.balance \?\? team\?\.balance \?\? null;/);
+  assert.match(overview, /\{balance == null \? <Dash t=\{t\} \/> : `\$\{formatNumber\(balance\)\} CZ\$`\}/);
 });
 
 test("ejerens ord (EN + DA) staar ordret i oversaettelserne", () => {

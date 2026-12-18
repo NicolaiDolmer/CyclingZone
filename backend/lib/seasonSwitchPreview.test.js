@@ -8,6 +8,7 @@ import {
   buildSeasonSwitchPreview,
   summarizeRiderSalaryRows,
 } from "./seasonSwitchPreview.js";
+import { computeSeasonTransitionBoundary } from "./seasonTransitionBoundary.js";
 
 const tx = (reason_code, amount) => ({ reason_code, amount });
 
@@ -258,4 +259,52 @@ test("buildSeasonSwitchPreview — combines s2/s3/settlement/riders into one pay
   assert.equal(result.riders.rows.length, 2);
   assert.equal(result.riders.summary.total_contract_salary, 18000);
   assert.equal(result.riders.summary.total_s3_salary_projection, 92610 + 83790);
+});
+
+// ─── #4025 · trin 1: bogført løn og summen til i dag ──────────────────────────
+
+const previewWith = (transactions, riders = [{ id: "r1", salary: 18000, current_production_value: 40000 }]) =>
+  buildSeasonSwitchPreview({ transactions, riders, startingBalance: 0, s3: {} });
+
+test("#4025 s2.salary_booked is the wage the ledger holds, never the current contracts", () => {
+  const { s2 } = previewWith([tx("season_start_sponsor", 100000), tx("season_end_salary", -25000)]);
+  assert.equal(s2.salary_booked, -25000);
+  assert.equal(s2.salary_is_booked, true);
+  // Det gamle felt står uændret for ældre klienter.
+  assert.equal(s2.salary, -18000);
+});
+
+test("#4025 s2.salary_booked sums several wage rows (daily wages)", () => {
+  const { s2 } = previewWith([tx("season_end_salary", -1000), tx("season_end_salary", -1500)]);
+  assert.equal(s2.salary_booked, -2500);
+});
+
+test("#4025 no booked wage is said out loud: null, never 0 and never the contracts", () => {
+  const { s2 } = previewWith([tx("season_start_sponsor", 100000)]);
+  assert.equal(s2.salary_booked, null);
+  assert.equal(s2.salary_is_booked, false);
+  assert.equal(s2.net_to_date, 100000);
+});
+
+test("#4025 s2.net_to_date is the sum of the booked operating lines, loans and transfers excluded", () => {
+  const { s2 } = previewWith([
+    tx("season_start_sponsor", 100000),
+    tx("season_start_division_adjustment", -8000),
+    tx("sponsor_race_day", 5000),
+    tx("race_prize_payout", 30000),
+    tx("season_end_salary", -25000),
+    tx("season_start_staff_salary", -4000),
+    tx("transfer_purchase", -50000),
+    tx("loan_principal_received", 60000),
+  ]);
+  assert.equal(s2.division_adjustment, -8000);
+  assert.equal(s2.net_to_date, 100000 - 8000 + 5000 + 30000 - 25000 - 4000);
+});
+
+test("#4025 settlement.transition_at er ISO-tidspunktet, null når det ikke er kendt", () => {
+  const base = { transactions: [], riders: [], startingBalance: 0, s3: {} };
+  const transitionAt = computeSeasonTransitionBoundary({ upcomingSeasonStartDate: "2026-08-24" });
+  assert.equal(buildSeasonSwitchPreview({ ...base, transitionAt }).settlement.transition_at, "2026-08-23T16:00:00.000Z");
+  assert.equal(buildSeasonSwitchPreview({ ...base, transitionAt: null }).settlement.transition_at, null);
+  assert.equal(buildSeasonSwitchPreview(base).settlement.transition_at, null);
 });

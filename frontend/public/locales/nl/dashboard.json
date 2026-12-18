@@ -404,7 +404,7 @@
       "toggleAria": "Kies welke seizoenskolom je wilt zien"
     },
     "chip": {
-      "signedContracts": "Getekende contracten"
+      "noWagesBooked": "Geen lonen geboekt dit seizoen"
     },
     "row": {
       "sponsorBase": "Sponsor (basis)",
@@ -412,7 +412,7 @@
       "sponsorInSeasonBonus": "Sponsor (bonussen tijdens het seizoen)",
       "prize": "Prijzengeld",
       "salary": "Salaris",
-      "upkeep": "Divisieonderhoud",
+      "upkeep": "Vaste kosten van de divisie",
       "travelStaff": "Reis & staf",
       "staffFacilities": "Staf en faciliteiten",
       "facilityUpkeep": "Faciliteitenonderhoud",
@@ -431,7 +431,7 @@
       "intro": "Introductieseizoen: variabele sponsor begint vanaf seizoen 2",
       "fallback": "Terugval: ranglijst van het vorige seizoen ontbreekt",
       "s2Combined": "Dit seizoen toont het volledige bedrag dat in één betaling is bijgeschreven, basis en prestatiebonus samen. Volgend seizoen splitst beide hieronder.",
-      "inSeasonBonus": "Bonussen voor koersdagen, resultaten, doelen en tekenen die dit seizoen echt zijn verdiend. Niet geprognosticeerd voor volgend seizoen, omdat dat afhangt van resultaten die nog niet zijn gereden.",
+      "inSeasonBonus": "Bonussen voor koersdagen, resultaten, doelen en tekenen die je dit seizoen echt hebt verdiend. Ik tel ze niet mee voor volgend seizoen, omdat ze afhangen van koersen die nog niet zijn gereden.",
       "notChosen": "Nog niet gekozen",
       "defaultDeal": "Gerekend met {sponsor}, de deal die je krijgt als je niet kiest.",
       "chooseLink": "Kies sponsor",
@@ -478,9 +478,16 @@
         "risk": "Risico"
       },
       "estimateMark": "~",
-      "estimateTooltip": "Schatting, gaat uit van status quo",
+      "estimateTooltip": "Schatting, als er niets verandert",
       "total": "Totaal",
-      "estimateNote": "~ = schatting op basis van een status-quo-aanname (dezelfde selectie, sponsor en 25% aflossing van leningen per seizoen). Rente wordt bij je openstaande schuld opgeteld, niet van het netto afgetrokken."
+      "estimateNote": "~ = schatting als er niets verandert: dezelfde selectie, dezelfde sponsor en elk seizoen een kwart van je leningen afgelost. Rente komt bij wat je schuldig bent, het gaat niet van het totaal af."
+    },
+    "missing": {
+      "includedAbove": "Hierboven meegeteld",
+      "includedBelow": "Hieronder meegeteld",
+      "notForecast": "Geen prognose",
+      "notTallied": "Niet opgenomen",
+      "removed": "Afgeschaft"
     }
   },
   "onboardingProgress": {

@@ -54,6 +54,7 @@ type ForecastTeam = {
   sponsor_income?: number | null;
 };
 type ForecastRider = {
+  id?: string | null;
   salary?: number | null;
   prize_earnings_bonus?: number | null;
   contract_end_season?: NumericInput;
@@ -102,6 +103,7 @@ type ForecastOptions = {
   upkeepPerRaceDay?: boolean;
   upkeepRaceDays?: NumericInput;
   noUpkeep?: boolean;
+  retiringRiderIds?: ReadonlySet<unknown>;
 };
 // API-kaldere sender fortsat totalDebt; beregningen udleder gaelden fra activeLoans.
 type MultiSeasonOptions = Omit<ForecastOptions, "targetSeasonNumber" | "upkeepRaceDays"> & {
@@ -268,6 +270,10 @@ export function computeFinanceForecast({
   // personale), facilitets-upkeep og akademi-drift opkræves ikke længere, så
   // prognosen regner dem som 0. Caller læser flaget (fail-safe false).
   noUpkeep = false,
+  // #4025: ryttere der går på pension ved det næste skifte. Lønkørslen trækker
+  // ikke løn for dem (#4153), så de tæller ikke i prognosens løn. Caller henter
+  // dem med loadTeamRetiringRiderIds (samme regel som lønkørslen).
+  retiringRiderIds = new Set(),
 }: ForecastOptions = {}) {
   const seasonNumber = Number.isInteger(targetSeasonNumber)
     ? targetSeasonNumber!
@@ -364,9 +370,10 @@ export function computeFinanceForecast({
     }
     return Number(r.salary) || 0;
   };
+  const payrollRiders = (riders || []).filter((r) => !retiringRiderIds.has(r?.id));
   const totalSalary = usesNewWageSystem
-    ? (riders || []).reduce((sum, r) => sum + riderSalaryForSeason(r), 0)
-    : (riders || []).reduce((sum, r) => sum + (r?.salary || 0), 0);
+    ? payrollRiders.reduce((sum, r) => sum + riderSalaryForSeason(r), 0)
+    : payrollRiders.reduce((sum, r) => sum + (r?.salary || 0), 0);
   const projectedSalary = -totalSalary || 0;
 
   // Lånerente = sum(amount_remaining × interest_rate). Forudsætter at lånet
@@ -565,6 +572,8 @@ export function computeFinanceForecast({
       debt_ceiling: debtCeiling,
       debt_ratio: debtRatio,
       rider_count: (riders || []).length,
+      // #4025: hvor mange af dem der ikke er med i lønnen, fordi de stopper.
+      retiring_rider_count: (riders || []).length - payrollRiders.length,
       active_loan_count: (activeLoans || []).length,
       current_season_number: currentSeasonNumber,
       target_season_number: seasonNumber,
@@ -743,6 +752,9 @@ export function computeMultiSeasonForecast({
   upkeepPerRaceDay = false,
   // #6936: samme no-upkeep-tilstand over hele horisonten.
   noUpkeep = false,
+  // #4025: den, der stopper ved det næste skifte, er væk i alle sæsonerne.
+  // Senere pensioner er ikke varslet endnu og gættes ikke.
+  retiringRiderIds = new Set(),
 }: MultiSeasonOptions = {}) {
   const clamped = Math.max(1, Math.min(MAX_SEASONS_AHEAD, Math.round(Number(seasonsAhead) || 1)));
   const forecasts: Array<ReturnType<typeof computeFinanceForecast> & {
@@ -792,6 +804,7 @@ export function computeMultiSeasonForecast({
       facilitiesEnabled,
       upkeepPerRaceDay,
       noUpkeep,
+      retiringRiderIds,
     });
 
     const endingBalance = rollingBalance + forecast.projected_net;

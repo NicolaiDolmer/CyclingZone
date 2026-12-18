@@ -1,3 +1,4 @@
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { PUBLIC_ROADMAP_CATEGORY_FILTER } from "../lib/roadmapVoting.js";
 import { useState, useEffect, useLayoutEffect, useId, useRef, Suspense } from "react";
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
@@ -422,7 +423,7 @@ function NavItem({ to, label, badge, beta, dot, dotLabel, dotLabelUrgent, onClic
   // som current page, selv om kun én var fremhævet visuelt. Vi ejer allerede
   // isActive her, så Link + vores eget aria-current er den ene sandhed.
   return (
-    <Link to={to} onClick={onClick} title={title} aria-current={isActive ? "page" : undefined}
+    <Link to={to} state={to === "/finance" ? financeLinkState("menu") : undefined} onClick={onClick} title={title} aria-current={isActive ? "page" : undefined}
       className={`group relative flex items-center justify-between mx-2 px-3 py-2 rounded-cz text-[13px] ${NAV_ITEM_TOUCH_9153} transition-all duration-150
         ${isActive
           ? "bg-cz-accent/12 text-cz-accent font-medium cursor-default"

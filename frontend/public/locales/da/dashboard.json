@@ -376,7 +376,7 @@
     }
   },
   "forecast": {
-    "loading": "Beregner forecast…",
+    "loading": "Beregner prognosen…",
     "title": "Næste sæson · prognose",
     "subtitle": "Forventet pengestrøm ud fra løn, lån, sponsor og præmier",
     "tier": {
@@ -404,7 +404,7 @@
       "toggleAria": "Vælg hvilken sæsons kolonne der skal vises"
     },
     "chip": {
-      "signedContracts": "Underskrevne kontrakter"
+      "noWagesBooked": "Ingen løn bogført i denne sæson"
     },
     "row": {
       "sponsorBase": "Sponsor (base)",
@@ -412,7 +412,7 @@
       "sponsorInSeasonBonus": "Sponsor (løbende bonusser)",
       "prize": "Præmiepenge",
       "salary": "Løn",
-      "upkeep": "Divisions-upkeep",
+      "upkeep": "Driftsudgift for divisionen",
       "travelStaff": "Rejse og personale",
       "staffFacilities": "Stab og faciliteter",
       "facilityUpkeep": "Facilitets-upkeep",
@@ -431,7 +431,7 @@
       "intro": "Introsæson: variabel sponsor starter fra sæson 2",
       "fallback": "Fallback: mangler standings for forrige sæson",
       "s2Combined": "Denne sæson viser hele beløbet krediteret i én betaling, base og performance-bonus samlet. Næste sæson splitter de to nedenfor.",
-      "inSeasonBonus": "Løbsdags-, resultat-, mål- og underskriftsbonusser rent faktisk tjent denne sæson. Ikke forecastet for næste sæson, da det afhænger af resultater der endnu ikke er kørt.",
+      "inSeasonBonus": "Løbsdags-, resultat-, mål- og underskriftsbonusser, du rent faktisk har tjent i denne sæson. Jeg regner dem ikke med for næste sæson, fordi de afhænger af løb, der ikke er kørt endnu.",
       "notChosen": "Ikke valgt endnu",
       "defaultDeal": "Regnet med {sponsor}, som du får, hvis du ikke vælger.",
       "chooseLink": "Vælg sponsor",
@@ -454,8 +454,8 @@
       "seasonSwitch": "Lønnen i sæson {next} er lønnen i dine kontrakter. En rytter, hvis kontrakt udløber, står med den løn, han får, hvis du forlænger ham."
     },
     "loanInterestDetail": "Rente tilskrevet dine aktive låns udestående gæld. Lægges oveni lånet, trækkes ikke fra nettoet.",
-    "assumption": "Forudsætter din nuværende trup, ingen transfers og sæson {next}'s lønsystem.",
-    "footnote": "Prognose, ikke kontrakt. Tal kan ændre sig pga. salg, lån eller bestyrelsens nye plan.",
+    "assumption": "Forudsætter din nuværende trup, ingen handler og lønsystemet i sæson {next}.",
+    "footnote": "Prognose, ikke kontrakt. Tallene kan ændre sig, hvis du sælger, låner, eller bestyrelsen laver en ny plan.",
     "footnoteLink": "Hvordan beregnes prognosen?",
     "badge": {
       "label": "Forecast næste sæson"
@@ -478,9 +478,16 @@
         "risk": "Risiko"
       },
       "estimateMark": "~",
-      "estimateTooltip": "Estimat, antager status quo",
+      "estimateTooltip": "Skøn, hvis intet ændrer sig",
       "total": "Total",
-      "estimateNote": "~ = estimat baseret på en status quo-antagelse (samme roster, sponsor og 25% lån-decay per sæson). Rente lægges oveni din udestående gæld, trækkes ikke fra nettoet."
+      "estimateNote": "~ = skøn, hvis intet ændrer sig: samme trup, samme sponsor, og en fjerdedel af dine lån betalt tilbage hver sæson. Renten lægges oveni din gæld, den trækkes ikke fra summen."
+    },
+    "missing": {
+      "includedAbove": "Talt med ovenfor",
+      "includedBelow": "Talt med nedenfor",
+      "notForecast": "Ingen prognose",
+      "notTallied": "Ikke opgjort",
+      "removed": "Fjernet"
     }
   },
   "onboardingProgress": {

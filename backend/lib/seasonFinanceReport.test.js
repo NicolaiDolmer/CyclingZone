@@ -12,6 +12,7 @@ import {
   summarizePrizes,
   topTransactions,
 } from "./seasonFinanceReport.js";
+import { buildSeasonSwitchPreview } from "./seasonSwitchPreview.js";
 
 const tx = (overrides) => ({
   id: "tx-id",
@@ -313,4 +314,49 @@ test("REASON_LABEL — every FINANCE_REASON value has a Danish label", async () 
       `Mangler label for reason_code: ${code}`
     );
   }
+});
+
+// ── #4025: summen til i dag og præmieopdelingen ──────────────────────────────
+
+test("#4025 s2.total_to_date er summen af linjerne og samme tal som season-switch-preview", () => {
+  const transactions = [
+    tx({ type: "sponsor", amount: 240000, reason_code: "season_start_sponsor" }),
+    tx({ type: "sponsor", amount: 6000, reason_code: "sponsor_race_day" }),
+    tx({ type: "prize", amount: 34000, reason_code: "race_prize_payout" }),
+    tx({ type: "sponsor", amount: -8000, reason_code: "season_start_division_adjustment" }),
+    tx({ type: "salary", amount: -160000, reason_code: "season_end_salary" }),
+    tx({ type: "staff", amount: -24910, reason_code: "season_start_staff_salary" }),
+    tx({ type: "loan_received", amount: 500000, reason_code: "loan_principal_received" }),
+    tx({ amount: -70000, reason_code: "transfer_purchase" }),
+  ];
+  const { total_to_date, salary_is_booked, ...lines } = buildSeasonFinanceReport({ transactions }).s2;
+  assert.equal(lines.salary_booked, -160000);
+  assert.equal(salary_is_booked, true);
+  assert.equal(total_to_date, Object.values(lines).reduce((sum, value) => sum + value, 0));
+  assert.equal(total_to_date, 87090);
+  assert.equal(Number.isInteger(total_to_date), true);
+  const preview = buildSeasonSwitchPreview({ transactions, riders: [], startingBalance: 0, s3: {} });
+  assert.equal(total_to_date, preview.s2.net_to_date);
+});
+
+test("#4025 s2 uden bogført løn siger det og regner resten sammen", () => {
+  const { s2 } = buildSeasonFinanceReport({ transactions: [tx({ amount: 1000, reason_code: "race_prize_payout" })] });
+  assert.equal(s2.salary_booked, null);
+  assert.equal(s2.salary_is_booked, false);
+  assert.equal(s2.total_to_date, 1000);
+});
+
+test("#4025 summarizePrizes sætter opdelingen på rækkens løb, null uden løb eller opdeling", () => {
+  const breakdown = { prize_total: 900 };
+  const { rows } = summarizePrizes(
+    [{ id: "1", amount: 900, race_id: "r1" }, { id: "2", amount: 50, race_id: "r2" }, { id: "3", amount: 10, race_id: null }],
+    [],
+    new Map([["r1", breakdown]]),
+  );
+  assert.deepEqual(rows.map((row) => row.prize_breakdown), [breakdown, null, null]);
+});
+
+test("#4025 summarizePrizes udelader feltet, når opdelingen ikke er hentet", () => {
+  const { rows } = summarizePrizes([{ id: "1", amount: 900, race_id: "r1" }], []);
+  assert.equal("prize_breakdown" in rows[0], false);
 });

@@ -1,9 +1,9 @@
 {
   "page": {
-    "title": "Finanser",
+    "title": "Økonomi",
     "subtitle": "Balance, lån og transaktionshistorik",
     "seasonReport": "Sæsonsrapport",
-    "loadingAria": "Henter finanser"
+    "loadingAria": "Henter økonomi"
   },
   "tabs": {
     "overview": "Overblik",
@@ -14,8 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 aktivt lån} other {# aktive lån}}",
     "owed": "{value} CZ$ tilbage",
-    "none": "Ingen aktive lån",
-    "view": "Administrér lån"
+    "none": "Ingen lån",
+    "see": "Se lån",
+    "owedWithInterest": "{owed} CZ$ tilbage, heraf {interest} CZ$ rente"
   },
   "history": {
     "interestSplit": "Rente {interest} CZ$ · Hovedstol {principal} CZ$",
@@ -38,7 +39,7 @@
     "txLoadError": "Kunne ikke hente transaktioner. Prøv igen."
   },
   "loadError": {
-    "message": "Kunne ikke hente dine finanser. Prøv igen.",
+    "message": "Kunne ikke hente din økonomi. Prøv igen.",
     "retry": "Prøv igen"
   },
   "balance": {
@@ -46,7 +47,12 @@
     "division": "Division {division}",
     "available": "{value} CZ$ til rådighed",
     "lockedInBids": "{value} CZ$ låst i bud",
-    "lockedSales": "+{value} CZ$ låst"
+    "lockedSales": "+{value} CZ$ låst",
+    "availableLocked": "{available} til rådighed, {locked} låst i bud",
+    "curveAria": "Saldo denne sæson: fra {start} til {end} CZ$, lavest {low}, højest {high}",
+    "lastDay": "Seneste døgn",
+    "lockedSalesLine": "Penge fra låste salg",
+    "lastRace": "Seneste løb"
   },
   "lockedSalesBox": {
     "heading": "Låst til holdskifte",
@@ -58,7 +64,8 @@
     "label": "Total gæld",
     "ceiling": "Loft: {value} CZ$",
     "headroom": "Plads under loftet: {value} CZ$",
-    "accruedInterest": "Heraf {value} CZ$ påløbet rente"
+    "accruedInterest": "Heraf {value} CZ$ påløbet rente",
+    "unavailable": "Kunne ikke hente dine lån"
   },
   "prize": {
     "label": "Præmiepenge (sæson {season})",
@@ -97,7 +104,9 @@
       "repayPlaceholder": "0",
       "repayBtn": "Betal",
       "repayingBtn": "...",
-      "cancelRepayAria": "Annullér"
+      "cancelRepayAria": "Annullér",
+      "repayAmountLabel": "Beløb at afdrage (CZ$)",
+      "repayExceedsMax": "Det er mere, end du kan betale lige nu. Du kan højst betale {value} CZ$."
     },
     "take": {
       "title": "Optag lån",
@@ -112,12 +121,15 @@
       "totalLabel": "Total tilbagebetaling",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Max lån lige nu: {value} CZ$",
+      "maxForType": "Max med denne lånetype: {value} CZ$",
       "maxBorrowableDetail": "Gebyret på {fee} CZ$ lægges oveni din gæld, så den rammer {total} CZ$ af loftet på {ceiling} CZ$.",
       "useMax": "Brug max",
       "maxZero": "Ikke plads til et nyt lån. Din gæld er på divisionens loft på {ceiling} CZ$.",
       "exceedsMax": "Dette vil skubbe dig over gældsloftet, fordi gebyret tæller med. Max lån lige nu: {value} CZ$.",
       "submit": "Optag lån",
-      "processing": "Behandler..."
+      "processing": "Behandler...",
+      "blockedMarketClosed": "Markedet er lukket lige nu, så du kan ikke låne, før det åbner igen.",
+      "blockedFrozen": "Transfers er frosset for dit hold, så du kan ikke låne lige nu."
     },
     "confirmModal": {
       "title": "Bekræft stort lån",
@@ -193,11 +205,11 @@
   "tour": {
     "balance": {
       "title": "Din balance og pengestrømme",
-      "body": "Balance ændrer sig ved sponsor (ind, ved sæsonstart), løn (ud, ved næste sæsonstart efter sponsor), transfers og præmier (løbende). Røde tal = negativ balance, og nødlån-mekanismen kicker ind ved næste sæsonstart hvis sponsor og balance ikke dækker løn og renter."
+      "body": "Din balance ændrer sig med sponsorpenge (ved sæsonstart), løn (ved næste sæsonstart, efter sponsorpengene), handler og præmiepenge (løbende). Røde tal betyder negativ balance. Kan sponsorpenge og balance ikke dække løn og renter ved næste sæsonstart, får du automatisk et nødlån."
     },
     "debtCeiling": {
-      "title": "Gældsloft pr. division",
-      "body": "Hver division har et loft for total gæld (D1 1.200K · D2 900K · D3 600K · D4 400K). Når loftet er nået, spærres nye lån, og bestyrelsen straffer også overforbrug ved sæsonevaluering."
+      "title": "Lån og dit gældsloft",
+      "body": "Hver division har et loft for den samlede gæld. Under Lån ser du dit loft, hvor meget du kan låne lige nu, og renten. Når loftet er nået, spærres nye lån, og bestyrelsen straffer også overforbrug ved sæsonevalueringen."
     },
     "txHistory": {
       "title": "Følg pengestrømmene",
@@ -307,5 +319,40 @@
       "scout_travel": "Scout-rejser",
       "unknown": "Andet"
     }
-  }
+  },
+  "ledger": {
+    "thisSeason": "Denne sæson",
+    "nextSeason": "Næste sæson",
+    "sponsor": {
+      "label": "Sponsorer"
+    },
+    "prize": {
+      "label": "Præmiepenge",
+      "estimate": "Præmiepenge, skøn",
+      "stageWin": "{rider}, vandt {stage}. etape",
+      "stagePlace": "{rider}, {rank}. plads på {stage}. etape",
+      "classificationPlace": "{rider}, {rank}. plads, {classification}",
+      "classification": {
+        "gc": "Samlet klassement",
+        "points": "Pointkonkurrence",
+        "mountain": "Bjergkonkurrence",
+        "young": "Ungdomskonkurrence",
+        "team": "Holdkonkurrence"
+      }
+    },
+    "riderSalary": "Løn til ryttere",
+    "staffSalary": "Løn til stab",
+    "running": "Drift",
+    "staffFacilitiesNote": "Løn til stab og facilitetsdrift lagt sammen. Det er allerede regnet med ovenfor, så det lægges ikke til igen.",
+    "total": "I alt",
+    "totalToDate": "I alt til i dag",
+    "range": "Mellem {low} og {high}",
+    "moreSeasons": "Flere sæsoner",
+    "notCounted": "Handler, lån og engangsbeløb er ikke med. Hele pengestrømmen står under Historik.",
+    "contractSalary": "Den nuværende trups kontraktløn for en hel sæson",
+    "totalToDateSeason": "I alt til i dag, sæson {number}",
+    "totalSeason": "I alt, sæson {number}",
+    "forecastError": "Jeg kunne ikke hente prognosen."
+  },
+  "amountUnknown": "Beløb ukendt"
 }

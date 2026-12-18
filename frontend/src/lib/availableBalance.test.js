@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeReservedBalance, computeAvailableBalance, fetchReservedBalance, resolveBalanceDisplay } from "./availableBalance.js";
+import { computeReservedBalance, computeAvailableBalance, fetchReservedBalance, isReservationKnown, resolveBalanceDisplay } from "./availableBalance.js";
 
 // #3508 — dashboard-headeren viste rå team.balance mens FinancePage viste
 // disponibel saldo (rå minus bundet i førende auktionsbud + proxy-max).
@@ -139,4 +139,17 @@ test("#8357 resolveBalanceDisplay: a cleared reservation cannot make an unconfir
 test("#8357 resolveBalanceDisplay: no balance at all renders nothing", () => {
   assert.equal(resolveBalanceDisplay(null, 300), null);
   assert.equal(resolveBalanceDisplay(undefined, null, { failed: true }), null);
+});
+
+test("#9479 isReservationKnown: en kendt binding paa 0 er kendt, et fejlet eller ubekraeftet opslag er ukendt", () => {
+  assert.equal(isReservationKnown(0), true, "ingen bud: kendt 0");
+  assert.equal(isReservationKnown(300), true);
+  assert.equal(isReservationKnown(null), false, "endnu ikke hentet");
+  assert.equal(isReservationKnown(undefined), false);
+  assert.equal(isReservationKnown(0, { failed: true }), false, "fejlet opslag");
+  assert.equal(isReservationKnown(300, { failed: true }), false, "gammelt tal efter en fejl");
+  assert.equal(isReservationKnown(0, { balanceUnconfirmed: true }), false, "ubekraeftet saldo");
+  assert.equal(isReservationKnown(Number.NaN), false);
+  // resolveBalanceDisplay er uaendret: begge tilfaelde ser ens ud dér.
+  assert.deepEqual(resolveBalanceDisplay(1000, 0), resolveBalanceDisplay(1000, null, { failed: true }));
 });

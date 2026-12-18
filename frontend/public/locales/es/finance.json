@@ -14,8 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 préstamo activo} other {# préstamos activos}}",
     "owed": "{value} CZ$ pendientes",
-    "none": "Sin préstamos activos",
-    "view": "Gestionar préstamos"
+    "none": "Sin préstamos",
+    "see": "Ver préstamos",
+    "owedWithInterest": "{owed} CZ$ pendientes, de ellos {interest} CZ$ de intereses"
   },
   "history": {
     "interestSplit": "Intereses {interest} CZ$ · Capital {principal} CZ$",
@@ -46,7 +47,12 @@
     "division": "División {division}",
     "available": "{value} CZ$ disponibles",
     "lockedInBids": "{value} CZ$ bloqueados en pujas",
-    "lockedSales": "+{value} CZ$ bloqueados"
+    "lockedSales": "+{value} CZ$ bloqueados",
+    "availableLocked": "{available} disponibles, {locked} bloqueados en pujas",
+    "curveAria": "Saldo esta temporada: de {start} a {end} CZ$, mínimo {low}, máximo {high}",
+    "lastDay": "Últimas 24 horas",
+    "lockedSalesLine": "Dinero de ventas bloqueadas",
+    "lastRace": "Última carrera"
   },
   "lockedSalesBox": {
     "heading": "Bloqueado hasta el cambio de equipo",
@@ -58,7 +64,8 @@
     "label": "Deuda total",
     "ceiling": "Tope: {value} CZ$",
     "headroom": "Margen bajo el tope: {value} CZ$",
-    "accruedInterest": "Incl. {value} CZ$ de intereses acumulados"
+    "accruedInterest": "Incl. {value} CZ$ de intereses acumulados",
+    "unavailable": "No se pudieron cargar tus préstamos"
   },
   "prize": {
     "label": "Premios en metálico (temporada {season})",
@@ -97,7 +104,9 @@
       "repayPlaceholder": "0",
       "repayBtn": "Pagar",
       "repayingBtn": "...",
-      "cancelRepayAria": "Cancelar"
+      "cancelRepayAria": "Cancelar",
+      "repayAmountLabel": "Importe a devolver (CZ$)",
+      "repayExceedsMax": "Es más de lo que puedes pagar ahora. Puedes pagar como máximo {value} CZ$."
     },
     "take": {
       "title": "Contratar un préstamo",
@@ -112,12 +121,15 @@
       "totalLabel": "Devolución total",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Préstamo máximo ahora mismo: {value} CZ$",
+      "maxForType": "Máximo con este tipo de préstamo: {value} CZ$",
       "maxBorrowableDetail": "La comisión de {fee} CZ$ se suma a tu deuda, que llega a {total} CZ$ del tope de {ceiling} CZ$.",
       "useMax": "Usar el máximo",
       "maxZero": "No hay margen para un préstamo nuevo. Tu deuda está en el tope de la división, de {ceiling} CZ$.",
       "exceedsMax": "Esto te haría superar el tope de deuda, porque la comisión cuenta para él. Préstamo máximo ahora mismo: {value} CZ$.",
       "submit": "Contratar préstamo",
-      "processing": "Procesando..."
+      "processing": "Procesando...",
+      "blockedMarketClosed": "El mercado está cerrado ahora mismo, así que no puedes pedir un préstamo hasta que vuelva a abrir.",
+      "blockedFrozen": "Los fichajes de tu equipo están congelados, así que no puedes pedir un préstamo ahora mismo."
     },
     "confirmModal": {
       "title": "Confirmar préstamo grande",
@@ -193,11 +205,11 @@
   "tour": {
     "balance": {
       "title": "Tu saldo y tu flujo de caja",
-      "body": "El saldo cambia con el patrocinio (ingreso al inicio de la temporada), los salarios (se pagan al inicio de la temporada siguiente, después de que llegue el patrocinio), los fichajes y los premios en metálico (continuos). Los números rojos indican saldo negativo, y el mecanismo de préstamo de emergencia entra en juego al inicio de la próxima temporada si el patrocinio y el saldo no cubren el salario y los intereses."
+      "body": "Tu saldo cambia con el dinero del patrocinio (al inicio de la temporada), los salarios (al inicio de la temporada siguiente, después del patrocinio), los fichajes y los premios (a lo largo de la temporada). Los números rojos indican saldo negativo. Si el patrocinio y el saldo no cubren los salarios y los intereses al inicio de la próxima temporada, recibes automáticamente un préstamo de emergencia."
     },
     "debtCeiling": {
-      "title": "Tope de deuda por división",
-      "body": "Cada división tiene un tope de deuda total (D1 1.200K · D2 900K · D3 600K · D4 400K). Cuando se alcanza el tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
+      "title": "Préstamos y tu tope de deuda",
+      "body": "Cada división tiene un tope de deuda total. En Préstamos ves tu tope, cuánto puedes pedir prestado ahora y los intereses. Al llegar al tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
     },
     "txHistory": {
       "title": "Sigue el flujo de caja",
@@ -307,5 +319,40 @@
       "scout_travel": "Viajes del ojeador",
       "unknown": "Otros"
     }
-  }
+  },
+  "ledger": {
+    "thisSeason": "Esta temporada",
+    "nextSeason": "Próxima temporada",
+    "sponsor": {
+      "label": "Patrocinadores"
+    },
+    "prize": {
+      "label": "Premios",
+      "estimate": "Premios, estimación",
+      "stageWin": "{rider}, ganó la etapa {stage}",
+      "stagePlace": "{rider}, puesto {rank} en la etapa {stage}",
+      "classificationPlace": "{rider}, puesto {rank}, {classification}",
+      "classification": {
+        "gc": "Clasificación general",
+        "points": "Clasificación por puntos",
+        "mountain": "Clasificación de la montaña",
+        "young": "Clasificación de jóvenes",
+        "team": "Clasificación por equipos"
+      }
+    },
+    "riderSalary": "Salarios de los ciclistas",
+    "staffSalary": "Salarios del personal",
+    "running": "Gastos de funcionamiento",
+    "staffFacilitiesNote": "Sueldos del personal y mantenimiento de instalaciones sumados. Ya está contado arriba, así que no se suma otra vez.",
+    "total": "Total",
+    "totalToDate": "Total hasta hoy",
+    "range": "Entre {low} y {high}",
+    "moreSeasons": "Más temporadas",
+    "notCounted": "Los fichajes, los préstamos y los pagos únicos no están incluidos. Todo el flujo de dinero está en Historial.",
+    "contractSalary": "Salarios por contrato de la plantilla actual en una temporada completa",
+    "totalToDateSeason": "Total hasta hoy, temporada {number}",
+    "totalSeason": "Total, temporada {number}",
+    "forecastError": "No pude cargar la previsión."
+  },
+  "amountUnknown": "Importe desconocido"
 }

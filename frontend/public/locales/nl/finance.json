@@ -14,8 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {1 actieve lening} other {# actieve leningen}}",
     "owed": "{value} CZ$ resterend",
-    "none": "Geen actieve leningen",
-    "view": "Leningen beheren"
+    "none": "Geen leningen",
+    "see": "Leningen bekijken",
+    "owedWithInterest": "{owed} CZ$ resterend, waarvan {interest} CZ$ rente"
   },
   "history": {
     "interestSplit": "Rente {interest} CZ$ · Hoofdsom {principal} CZ$",
@@ -46,7 +47,12 @@
     "division": "Divisie {division}",
     "available": "{value} CZ$ beschikbaar",
     "lockedInBids": "{value} CZ$ vast in biedingen",
-    "lockedSales": "+{value} CZ$ vast"
+    "lockedSales": "+{value} CZ$ vast",
+    "availableLocked": "{available} beschikbaar, {locked} vast in biedingen",
+    "curveAria": "Saldo dit seizoen: van {start} naar {end} CZ$, laagst {low}, hoogst {high}",
+    "lastDay": "Afgelopen 24 uur",
+    "lockedSalesLine": "Geld uit vastgezette verkopen",
+    "lastRace": "Laatste koers"
   },
   "lockedSalesBox": {
     "heading": "Vast tot de ploegwissel",
@@ -58,7 +64,8 @@
     "label": "Totale schuld",
     "ceiling": "Plafond: {value} CZ$",
     "headroom": "Ruimte onder het plafond: {value} CZ$",
-    "accruedInterest": "Incl. {value} CZ$ opgebouwde rente"
+    "accruedInterest": "Incl. {value} CZ$ opgebouwde rente",
+    "unavailable": "Je leningen konden niet worden geladen"
   },
   "prize": {
     "label": "Prijzengeld (seizoen {season})",
@@ -97,7 +104,9 @@
       "repayPlaceholder": "0",
       "repayBtn": "Betalen",
       "repayingBtn": "...",
-      "cancelRepayAria": "Annuleren"
+      "cancelRepayAria": "Annuleren",
+      "repayAmountLabel": "Bedrag om af te lossen (CZ$)",
+      "repayExceedsMax": "Dat is meer dan je nu kunt betalen. Je kunt maximaal {value} CZ$ betalen."
     },
     "take": {
       "title": "Een lening afsluiten",
@@ -112,12 +121,15 @@
       "totalLabel": "Totale terugbetaling",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Maximale lening nu: {value} CZ$",
+      "maxForType": "Maximum met dit type lening: {value} CZ$",
       "maxBorrowableDetail": "De kosten van {fee} CZ$ worden bij je schuld opgeteld, zodat die {total} CZ$ van het plafond van {ceiling} CZ$ bereikt.",
       "useMax": "Maximum gebruiken",
       "maxZero": "Geen ruimte voor een nieuwe lening. Je schuld zit op het plafond van de divisie van {ceiling} CZ$.",
       "exceedsMax": "Hiermee kom je boven het schuldenplafond, omdat de kosten meetellen. Maximale lening nu: {value} CZ$.",
       "submit": "Lening afsluiten",
-      "processing": "Verwerken..."
+      "processing": "Verwerken...",
+      "blockedMarketClosed": "De markt is nu gesloten, dus je kunt pas weer lenen als hij opengaat.",
+      "blockedFrozen": "De transfers van je ploeg zijn bevroren, dus je kunt nu niet lenen."
     },
     "confirmModal": {
       "title": "Grote lening bevestigen",
@@ -193,11 +205,11 @@
   "tour": {
     "balance": {
       "title": "Je saldo en cashflow",
-      "body": "Het saldo verandert door sponsor (inkomsten bij de seizoensstart), salarissen (betaald aan het begin van het volgende seizoen nadat de sponsor is binnengekomen), transfers en prijzengeld (doorlopend). Rode getallen betekenen een negatief saldo, en het noodleningmechanisme springt bij de volgende seizoensstart in als sponsor en saldo salaris en rente niet kunnen dekken."
+      "body": "Je saldo verandert door sponsorgeld (bij de seizoensstart), salarissen (bij de start van het volgende seizoen, na het sponsorgeld), transfers en prijzengeld (gaandeweg). Rode getallen betekenen een negatief saldo. Kunnen sponsorgeld en saldo bij de volgende seizoensstart salaris en rente niet dekken, dan krijg je automatisch een noodlening."
     },
     "debtCeiling": {
-      "title": "Schuldenplafond per divisie",
-      "body": "Elke divisie heeft een plafond op de totale schuld (D1 1.200K · D2 900K · D3 600K · D4 400K). Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
+      "title": "Leningen en je schuldenplafond",
+      "body": "Elke divisie heeft een plafond op de totale schuld. Onder Leningen zie je je plafond, hoeveel je nu kunt lenen en de rente. Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
     },
     "txHistory": {
       "title": "Volg de cashflow",
@@ -307,5 +319,40 @@
       "scout_travel": "Reizen van de scout",
       "unknown": "Overig"
     }
-  }
+  },
+  "ledger": {
+    "thisSeason": "Dit seizoen",
+    "nextSeason": "Volgend seizoen",
+    "sponsor": {
+      "label": "Sponsoren"
+    },
+    "prize": {
+      "label": "Prijzengeld",
+      "estimate": "Prijzengeld, schatting",
+      "stageWin": "{rider}, won etappe {stage}",
+      "stagePlace": "{rider}, plaats {rank} in etappe {stage}",
+      "classificationPlace": "{rider}, plaats {rank}, {classification}",
+      "classification": {
+        "gc": "Algemeen klassement",
+        "points": "Puntenklassement",
+        "mountain": "Bergklassement",
+        "young": "Jongerenklassement",
+        "team": "Ploegenklassement"
+      }
+    },
+    "riderSalary": "Salarissen van renners",
+    "staffSalary": "Salarissen van de staf",
+    "running": "Bedrijfskosten",
+    "staffFacilitiesNote": "Stafsalarissen en onderhoud van faciliteiten bij elkaar opgeteld. Dit is hierboven al meegeteld, dus het wordt niet nog een keer opgeteld.",
+    "total": "Totaal",
+    "totalToDate": "Totaal tot nu toe",
+    "range": "Tussen {low} en {high}",
+    "moreSeasons": "Meer seizoenen",
+    "notCounted": "Transfers, leningen en eenmalige bedragen tellen niet mee. De hele geldstroom staat onder Geschiedenis.",
+    "contractSalary": "Contractsalarissen van de huidige selectie voor een heel seizoen",
+    "totalToDateSeason": "Totaal tot nu toe, seizoen {number}",
+    "totalSeason": "Totaal, seizoen {number}",
+    "forecastError": "Ik kon de prognose niet laden."
+  },
+  "amountUnknown": "Bedrag onbekend"
 }

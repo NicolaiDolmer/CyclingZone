@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Finance",
+      "area": "economy",
+      "en": {
+        "title": "Finance shows the wages you paid and the loan you can take",
+        "body": "Wages under This season are now the amount charged to your balance, not the sum of your current contracts. The forecast leaves out riders who retire at the season change. The debt card shows your max loan right now, with the fee counted in."
+      },
+      "da": {
+        "title": "Økonomi viser den løn, du har betalt, og det lån, du kan tage",
+        "body": "Løn under Denne sæson er nu det beløb, der er trukket fra din saldo, ikke summen af dine nuværende kontrakter. Prognosen tæller ikke ryttere med, som går på pension ved sæsonskiftet. Gældskortet viser dit maksimale lån lige nu, hvor gebyret er regnet med."
+      },
+      "refs": [
+        4025
+      ]
+    }
+  ]
+}
