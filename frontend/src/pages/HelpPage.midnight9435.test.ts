@@ -22,7 +22,7 @@ const visible = (id: string, flags: Flags) => isHelpBlockVisible("dailytraining"
 const help = (lng: string) => JSON.parse(readFileSync(join(localesDir, lng, "help.json"), "utf8")).sections.dailytraining;
 
 test("#9435 kontakten er med i krydstjekket mod backendens svar", () => {
-  assert.ok(helpGateFlagKeys().includes(MIDNIGHT));
+  assert.ok((helpGateFlagKeys() as readonly string[]).includes(MIDNIGHT));
 });
 
 test("#9435 off viser dagens tekst, on viser tvillingen, aldrig begge", () => {
@@ -38,7 +38,8 @@ test("#9435 off viser dagens tekst, on viser tvillingen, aldrig begge", () => {
       assert.equal(visible(`${base}Midnight`, on), true, `${base}Midnight on`);
     }
   }
-  for (const flags of [null, {}, { [TICK]: true }, { [TICK]: false, [MIDNIGHT]: true }]) {
+  const cases: Flags[] = [null, {}, { [TICK]: true }, { [TICK]: false, [MIDNIGHT]: true }];
+  for (const flags of cases) {
     for (const base of BASES) {
       assert.ok(!(visible(base, flags) && visible(`${base}Midnight`, flags)), `${base} ${JSON.stringify(flags)}`);
     }
