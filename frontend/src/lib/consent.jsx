@@ -116,9 +116,15 @@ export function mergeExternalConsent(next, current) {
 }
 
 function adoptExternalConsent(raw) {
-  const next = mergeExternalConsent(normalize(raw), liveConsent);
+  const incoming = normalize(raw);
+  const next = mergeExternalConsent(incoming, liveConsent);
   if (!next) return;
   liveConsent = next;
+  // Kontrol 6b: et flettet resultat (nej vandt over denne fanes ja) gemmes også
+  // her. Ellers kunne denne fanes seneste gemte ja stå tilbage i localStorage,
+  // og en genindlæsning tænde telemetrien igen. Et uændret valg fra den anden
+  // fane skrives ikke igen (den har selv gemt det), så fanerne ikke pinger.
+  if (next !== incoming) writeStored(next);
   for (const listener of externalListeners) listener(next);
 }
 

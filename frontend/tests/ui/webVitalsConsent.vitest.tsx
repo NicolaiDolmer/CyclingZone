@@ -89,20 +89,25 @@ const FIXED_NOW = "2026-12-18T12:00:00.000Z";
 
 type ConsentModule = {
   ConsentProvider: ComponentType<{ children: ReactNode }>;
-  useConsent: () => { rejectAll: () => Promise<unknown> };
+  useConsent: () => { rejectAll: () => Promise<unknown>; saveConsent: (partial: Record<string, boolean>) => Promise<unknown> };
 };
 
 // Samtykket læses ved modulindlæsning, så localStorage sættes før importen.
-async function loadApp(stored: Record<string, unknown>) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+// stored = null: brug det, der allerede står (en genindlæsning af fanen).
+async function loadApp(stored: Record<string, unknown> | null) {
+  if (stored) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   vi.resetModules();
   vi.stubEnv("PROD", true);
   vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
   const consent = (await import("../../src/lib/consent.jsx")) as unknown as ConsentModule;
   const WebVitalsIntegration = (await import("../../src/lib/webVitalsIntegration.jsx")).default as ComponentType;
   function WithdrawAndMeasure() {
-    const { rejectAll } = consent.useConsent();
+    const { rejectAll, saveConsent } = consent.useConsent();
     return (
+      <>
+      <button type="button" onClick={() => void saveConsent({ marketing: true })}>
+        save-preference
+      </button>
       <button
         type="button"
         onClick={() => {
@@ -113,6 +118,7 @@ async function loadApp(stored: Record<string, unknown>) {
       >
         withdraw
       </button>
+      </>
     );
   }
   return render(
@@ -323,6 +329,38 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     fire("INP", 90);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(gtag).toHaveBeenCalledTimes(1);
+  });
+
+  it("et nej fra en anden fane gemmes også her, så en genindlæsning ikke tænder telemetrien igen", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    const view = await loadApp({ version: 1, analytics: true, updated_at: OLD_YES.updated_at });
+
+    // Fane A gemmer en anden præference med sit analytics-ja.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "save-preference" }));
+    });
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}")).toMatchObject({ analytics: true, marketing: true });
+
+    // Fane B trækker samtykket tilbage.
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    otherTab.postMessage({ version: 1, analytics: false, marketing: false, email_marketing: false, updated_at: FIXED_NOW });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    otherTab.close();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}")).toMatchObject({ analytics: false, marketing: false });
+
+    // Genindlæs fane A: intet observeres, intet sendes.
+    view.unmount();
+    for (const key of Object.keys(callbacks)) delete callbacks[key];
+    await loadApp(null);
+    expect(Object.keys(callbacks)).toEqual([]);
+    fire("LCP", 1800);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(gtag).not.toHaveBeenCalled();
   });
 
   it("afvist fra start: ingen observatører og nul kald", async () => {
