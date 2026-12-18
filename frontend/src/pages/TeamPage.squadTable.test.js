@@ -117,6 +117,17 @@ test("Omdømme viser kun ordet og sorterer efter tallet (#9447, ejer 17/12)", ()
   assert.match(src, /sortKey: reputationOn \? "reputation" : "popularity"/);
 });
 
+test("forklaringen til Omdømme taler ikke om et tal, når kun ordet vises (#9447)", () => {
+  assert.match(src, /"squad\.headers\.reputationWordTitle"/);
+  const words = { en: /number/i, da: /tal/i, es: /número/i, fr: /chiffre/i, nl: /getal/i };
+  for (const [lng, numberWord] of Object.entries(words)) {
+    const team = JSON.parse(readFileSync(join(localesDir, lng, "team.json"), "utf8"));
+    const title = team.squad.headers.reputationWordTitle;
+    assert.ok(title, `${lng} mangler reputationWordTitle`);
+    assert.doesNotMatch(title, numberWord, `${lng}: ${title}`);
+  }
+});
+
 test("de naturlige roller står på én linje, når der er plads, ellers under hinanden (#9447, ejer 17/12)", () => {
   assert.match(
     src,

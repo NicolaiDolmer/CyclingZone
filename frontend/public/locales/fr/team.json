@@ -85,6 +85,7 @@
       "popularityTitle": "Popularité auprès des fans (0-100). Utilisée par l'objectif de coureurs stars de la direction.",
       "reputationLabel": "Réputation",
       "reputationTitle": "Réputation de course acquise. C'est le chiffre que la direction lit pour les coureurs à profil.",
+      "reputationWordTitle": "Réputation de course acquise. La direction la lit pour les coureurs à profil.",
       "contract": "Contrat",
       "contractUntil": "Jusqu'à la saison {season}",
       "contractExpired": "Expiré",

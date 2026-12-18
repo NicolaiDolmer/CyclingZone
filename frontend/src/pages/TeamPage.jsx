@@ -915,7 +915,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     // halvdelen af issuet: uden det kan tallet slet ikke findes på mobil.
     {
       key: "popularity",
-      header: <span title={t(reputationOn ? "squad.headers.reputationTitle" : "squad.headers.popularityTitle")}>{t(reputationOn ? "squad.headers.reputationLabel" : "squad.headers.popularity")}</span>,
+      header: <span title={t(reputationOn ? "squad.headers.reputationWordTitle" /* #9447: kun ordet vises */ : "squad.headers.popularityTitle")}>{t(reputationOn ? "squad.headers.reputationLabel" : "squad.headers.popularity")}</span>,
       mobileLabel: t(reputationOn ? "squad.headers.reputationLabel" : "squad.headers.popularity"),
       sortKey: reputationOn ? "reputation" : "popularity",
       numeric: !reputationOn, // ordet står til venstre som anden tekst

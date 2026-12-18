@@ -85,6 +85,7 @@
       "popularityTitle": "Fan popularity (0-100). Used by the board's star-rider goal.",
       "reputationLabel": "Reputation",
       "reputationTitle": "Earned race reputation. This is the number the board reads for profile riders.",
+      "reputationWordTitle": "Earned race reputation. The board reads it for profile riders.",
       "contract": "Contract",
       "contractUntil": "Until season {season}",
       "contractExpired": "Expired",

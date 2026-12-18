@@ -85,6 +85,7 @@
       "popularityTitle": "Fan-popularitet (0-100). Bruges af bestyrelsens mål om stjerneryttere.",
       "reputationLabel": "Omdømme",
       "reputationTitle": "Optjent løbsomdømme. Det er tallet bestyrelsen læser for profilryttere.",
+      "reputationWordTitle": "Optjent løbsomdømme. Bestyrelsen læser det for profilryttere.",
       "contract": "Kontrakt",
       "contractUntil": "Til sæson {season}",
       "contractExpired": "Udløbet",

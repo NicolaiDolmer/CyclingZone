@@ -85,6 +85,7 @@
       "popularityTitle": "Popularidad entre los aficionados (0-100). La usa el objetivo de ciclistas estrella de la directiva.",
       "reputationLabel": "Reputación",
       "reputationTitle": "Reputación en carrera ganada. Es el número que lee la directiva para los ciclistas con perfil.",
+      "reputationWordTitle": "Reputación en carrera ganada. La directiva la lee para los ciclistas con perfil.",
       "contract": "Contrato",
       "contractUntil": "Hasta la temporada {season}",
       "contractExpired": "Caducado",
