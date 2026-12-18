@@ -404,7 +404,7 @@
       "toggleAria": "Choisir la colonne de saison à afficher"
     },
     "chip": {
-      "signedContracts": "Contrats signés"
+      "noWagesBooked": "Aucun salaire comptabilisé cette saison"
     },
     "row": {
       "sponsorBase": "Sponsor (base)",

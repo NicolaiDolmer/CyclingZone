@@ -1318,11 +1318,17 @@ export function apiResponse(pathname, search = "") {
         facility_upkeep: 0,
         staff_salary: 0,
         academy_drift: 0,
+        division_adjustment: 0,
+        // #4025: bogført ved sæsonens start; holdet har siden købt én rytter.
+        salary_booked: -160000,
+        salary_is_booked: true,
+        net_to_date: 200000 + 6000 + 34000 - 160000,
         salary: -totalContract,
         salary_is_contract: true,
       },
       s3: s3Mapped,
       settlement: {
+        transition_at: "2026-12-26T16:00:00.000Z",
         starting_balance: startingBalance,
         ending_balance: running,
         steps,
@@ -1342,9 +1348,10 @@ export function apiResponse(pathname, search = "") {
   if (pathname.endsWith("/api/finance/loans")) {
     return {
       loans: [],
-      config: [
-        { loan_type: "short", principal_amount: 100000, interest_rate: 0.05, term_seasons: 1 },
-        { loan_type: "long", principal_amount: 250000, interest_rate: 0.08, term_seasons: 3 },
+      // Samme form som GET /api/finance/loans: max_principal har gebyret med.
+      configs: [
+        { division: 2, loan_type: "short", origination_fee_pct: 0.03, interest_rate_pct: 0.1, seasons: 1, debt_ceiling: 900000, max_principal: 873786, max_fee: 26214, max_total_debt: 900000 },
+        { division: 2, loan_type: "long", origination_fee_pct: 0.05, interest_rate_pct: 0.08, seasons: 3, debt_ceiling: 900000, max_principal: 857143, max_fee: 42857, max_total_debt: 900000 },
       ],
       debt_ceiling: 900000,
       total_debt: 0,

@@ -208,7 +208,17 @@ Navne med præfikset `feature_` grupperes af `get_sprint_metrics` som "top featu
 | `feature_rider_palmares_tab_opened` | ja | `RiderStatsPage.jsx:1979` | Palmares-fanen |
 | `feature_rider_interest_tab_opened` | ja | `RiderStatsPage.jsx:1980` | Interesse-fanen |
 | `feature_board_consequences_panel_viewed` | ja | `BoardPage.jsx:1382` | Bestyrelsens konsekvens-panel set |
-| `feature_finance_forecast_card_viewed` | ja | `FinancePage.jsx:145` | Økonomi-prognosekortet set |
+| `feature_finance_forecast_card_viewed` | ja | `FinancePage.jsx` | Økonomi-prognosekortet hentet. Fyrer igen ved hver ny horisont |
+| `finance_viewed` | ja | `financeEvents.ts` | Økonomi åbnet, én gang pr. besøg. Bærer `{device, tab, from[, notification]}`. `from`: `menu`, `dashboard`, `inbox`, `team`, `board`, `season_end`, `other` (andet klik i spillet) eller `direct` (genindlæst, tilbage eller link udefra). Ved `inbox` er `notification` beskedens type, fx `sponsor_paid` (Sponsorudbetaling) ([#4025](https://github.com/NicolaiDolmer/CyclingZone/issues/4025)) |
+| `finance_tab_opened` | ja | `financeEvents.ts` | Spilleren skiftede fane på Økonomi. Bærer `{tab, device}`. Den første fane står i `finance_viewed` |
+| `finance_forecast_viewed` | ja | `financeEvents.ts` | Prognosekortet vist, én gang pr. besøg. Bærer `{device}`. Brug denne til før og efter; `feature_finance_forecast_card_viewed` tæller hver hentning |
+| `finance_horizon_changed` | ja | `financeEvents.ts` | Antal sæsoner i prognosen ændret. Bærer `{seasons, device}` |
+| `finance_column_toggled` | ja | `financeEvents.ts` | Skift mellem denne og næste sæson i prognosen (kun på telefon). Bærer `{column}` |
+| `finance_tour_started` | ja | `financeEvents.ts` | "Vis mig rundt" trykket på Økonomi. Bærer `{device}` |
+| `finance_tour_finished` | ja | `financeEvents.ts` | Rundvisningen på Økonomi sluttede. Bærer `{outcome, step, device}`, hvor `outcome` er `completed` eller `skipped` |
+| `finance_history_filtered` | ja | `financeEvents.ts` | Filter brugt på fanen Historik. Bærer `{filter, value}`: sæson som `all`, `active` eller `past`, ellers kategoriens nøgle |
+| `finance_loan_started` | ja | `financeEvents.ts` | Første beløb skrevet i låneformularen. Bærer `{type}` |
+| `finance_loan_confirmed` | ja | `financeEvents.ts` | Lånet er oprettet. Bærer `{type}`, aldrig beløbet |
 | `feature_dayform_line_viewed` | ja | `RaceDetailPage.jsx:1609` | Etaperesultat set med mindst én egen dagsform-replik synlig |
 | `feature_hall_of_fame_opened` | ja | `HallOfFamePage.jsx:103` | Hall of Fame åbnet. **Ingen events siden 19/6** |
 | `feature_board_meeting_opened` | ja | `AnnualMeetingPage.jsx:63` | Årsmødet åbnet med et mandat |

@@ -21,8 +21,15 @@ export const SUPABASE_PAGE_SIZE = 1000;
 // gateway-hikke (Cloudflare 5xx foran *.supabase.co) ikke vælter en hel cron.
 // Den rå fejl kastes uændret ind i retry-laget, så transient-detekteringen kan
 // se HTML-signalet; ved endelig opgivelse normaliseres beskeden til én linje.
-export async function fetchAllRows(buildQuery, pageSize = SUPABASE_PAGE_SIZE) {
+//
+// En række, der indsættes foran den læste side mellem to kald, skubber resten én
+// plads ned, så næste side starter med en række, der allerede er hentet. Med
+// `{ dedupeKey: "id" }` springes en række med en allerede set nøgle over (samme
+// primærnøgle = samme række). Kun for selects, hvor nøglen er unik pr. række: et
+// view kan have samme id i flere rækker med vilje, derfor er det et valg.
+export async function fetchAllRows(buildQuery, pageSize = SUPABASE_PAGE_SIZE, { dedupeKey = null } = {}) {
   const rows = [];
+  const seen = new Set();
   for (let from = 0; ; from += pageSize) {
     const to = from + pageSize - 1;
     const data = await withSupabaseRetry(async () => {
@@ -30,7 +37,14 @@ export async function fetchAllRows(buildQuery, pageSize = SUPABASE_PAGE_SIZE) {
       if (error) throw error;
       return data;
     });
-    rows.push(...(data || []));
+    for (const row of data || []) {
+      const id = dedupeKey ? row?.[dedupeKey] : null;
+      if (id != null) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      rows.push(row);
+    }
     if (!data || data.length < pageSize) break;
   }
   return rows;

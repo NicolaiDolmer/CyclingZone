@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { getSeasonHonours } from "../lib/rankingsApi.ts";
 import { supabase, authHeaders } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts";
@@ -721,7 +722,7 @@ export default function SeasonEndPage() {
             {selectedSeason && myTeamId && (
               <Button
                 variant="secondary" size="sm"
-                onClick={() => navigate(`/finance?tab=history&season=${selectedSeason.id}`)}>
+                onClick={() => navigate(`/finance?tab=history&season=${selectedSeason.id}`, { state: financeLinkState("season_end") })}>
                 {t("financeReport")}
               </Button>
             )}
