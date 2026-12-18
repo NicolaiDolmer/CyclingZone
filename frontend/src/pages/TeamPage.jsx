@@ -63,6 +63,23 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
 const OWN_LISTINGS_FIRST_WAIT_MS = 1_500;
 
+// #9492: de auktioner, holdet fører, tæller som optagne pladser i "ledige pladser" (samme
+// regel som backendens budtjek). auctions er offentligt læsbar (RLS "Public read auctions").
+// null = ukendt: så nævnes ledige pladser ikke, i stedet for et forkert tal.
+async function fetchLeadingSeats(teamId) {
+  try {
+    // pagination-safe: et hold kan kun føre så mange auktioner, som klubloftet tillader (CLUB_RIDER_CAP).
+    const { data, error } = await supabase
+      .from("auctions")
+      .select("id, is_youth, reservation_squad")
+      .eq("current_bidder_id", teamId)
+      .in("status", ["active", "extended"]);
+    return error ? null : leadingSeniorSeats(data || []);
+  } catch {
+    return null;
+  }
+}
+
 // #9447 (ejer 17/12): omdømme vises kun som ordet. Kolonnen sorterer stadig efter tallet.
 function ReputationValue({ rider, enabled, t }) {
   const bandKey = enabled ? riderReputationBandKey(rider, enabled) : null;
@@ -1304,23 +1321,6 @@ export function TeamPage() {
     }
   }, []);
 
-  // #9492: de auktioner, holdet fører, tæller som optagne pladser i "ledige pladser"
-  // (samme regel som backendens budtjek). auctions er offentligt læsbar (RLS "Public read
-  // auctions"). Fejler opslaget, nævnes ledige pladser ikke, i stedet for et forkert tal.
-  const loadLeadingSeats = useCallback(async (teamId) => {
-    try {
-      // pagination-safe: et hold kan kun føre så mange auktioner, som klubloftet tillader (CLUB_RIDER_CAP).
-      const { data, error } = await supabase
-        .from("auctions")
-        .select("id, is_youth, reservation_squad")
-        .eq("current_bidder_id", teamId)
-        .in("status", ["active", "extended"]);
-      setLeadingSeats(error ? null : leadingSeniorSeats(data || []));
-    } catch {
-      setLeadingSeats(null);
-    }
-  }, []);
-
   // #4068: loadAll memoized — deps er de to loadere den kalder (selv memoized
   // ovenfor med tomme deps, altså i praksis stabile), så identiteten er stabil
   // på tværs af renders og mount-effekten nedenfor kan liste den korrekt.
@@ -1334,6 +1334,18 @@ export function TeamPage() {
     const { data: myTeam } = await supabase.from("teams").select("*").eq("user_id", user.id).maybeSingle();
     if (!myTeam) { setLoading(false); return; }
     setTeam(myTeam);
+
+    // #9492: buddene læses FØR truppen. Backenden flytter rytteren, før den lukker
+    // auktionen (auctionFinalization.js), så en auktion, der lukker imellem de to opslag,
+    // tælles mindst én gang: højst for få ledige pladser, aldrig for mange. Svarer
+    // opslaget ikke inden loftet, nævnes ledige pladser ikke, for et senere svar kunne
+    // være læst efter truppen.
+    let leadingTimer;
+    const leadingSeatsNow = await Promise.race([
+      fetchLeadingSeats(myTeam.id),
+      new Promise(resolve => { leadingTimer = setTimeout(() => resolve(null), OWN_LISTINGS_FIRST_WAIT_MS); }),
+    ]);
+    clearTimeout(leadingTimer);
 
     // #2748: pensionerede ryttere vises ikke i truppen — de frigives ved
     // sæsonskiftet (retirementRelease.js) og kan hverken køre løb eller sælges.
@@ -1373,11 +1385,12 @@ export function TeamPage() {
     // Loft: et opslag der aldrig svarer må ikke holde truppen tilbage.
     let capTimer;
     const cap = new Promise(resolve => { capTimer = setTimeout(resolve, OWN_LISTINGS_FIRST_WAIT_MS); });
-    await Promise.race([Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds), loadLeadingSeats(myTeam.id)]), cap]);
+    await Promise.race([Promise.all([loadOwnAuctions(riderIds), loadOwnTransferListings(riderIds)]), cap]);
     clearTimeout(capTimer);
+    setLeadingSeats(leadingSeatsNow);
     setRiders([...currentRiders, ...incomingRiders]);
     setLoading(false);
-  }, [loadOwnAuctions, loadOwnTransferListings, loadLeadingSeats]);
+  }, [loadOwnAuctions, loadOwnTransferListings]);
 
   useEffect(() => { loadAll(); loadDdStatus(); }, [loadAll, loadDdStatus]);
 

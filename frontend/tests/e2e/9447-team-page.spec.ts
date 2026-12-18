@@ -32,7 +32,7 @@ function preflight(route: Route): boolean {
   return true;
 }
 
-async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED, extraFlags = {}, incoming = [], leading = [] }: { tanstack: boolean; riders?: RiderRow[]; listed?: string[]; extraFlags?: Record<string, boolean>; incoming?: RiderRow[]; leading?: Record<string, unknown>[] }) {
+async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED, extraFlags = {}, incoming = [], leading = [], onSquadRead }: { tanstack: boolean; riders?: RiderRow[]; listed?: string[]; extraFlags?: Record<string, boolean>; incoming?: RiderRow[]; leading?: Record<string, unknown>[] | (() => Record<string, unknown>[]); onSquadRead?: () => void }) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   const flags = { tanstack_table_9074: tanstack, ...extraFlags };
@@ -42,13 +42,17 @@ async function openTeam(page: Page, { tanstack, riders = SQUAD, listed = LISTED,
   await page.route("**/rest/v1/riders**", (route) => {
     if (preflight(route)) return undefined;
     const url = route.request().url();
-    const rows = url.includes("pending_team_id=eq.") ? incoming : url.includes(`team_id=eq.${TEST_TEAM.id}`) ? riders : RIDERS;
-    return json(route, wantsObject(route.request().headers().accept || "") ? (rows[0] || {}) : rows);
+    const squad = !url.includes("pending_team_id=eq.") && url.includes(`team_id=eq.${TEST_TEAM.id}`);
+    const rows = url.includes("pending_team_id=eq.") ? incoming : squad ? riders : RIDERS;
+    const served = json(route, wantsObject(route.request().headers().accept || "") ? (rows[0] || {}) : rows);
+    if (squad) onSquadRead?.();
+    return served;
   });
   // #9492: de auktioner, holdet fører (ledige pladser). Andre auktionsopslag går videre til mocken.
   await page.route("**/rest/v1/auctions**", (route) => {
     if (preflight(route)) return undefined;
-    return route.request().url().includes(`current_bidder_id=eq.${TEST_TEAM.id}`) ? json(route, leading) : route.fallback();
+    if (!route.request().url().includes(`current_bidder_id=eq.${TEST_TEAM.id}`)) return route.fallback();
+    return json(route, typeof leading === "function" ? leading() : leading);
   });
   await login(page);
   await page.goto("/team");
@@ -158,6 +162,18 @@ test("#9492 ingen ledige pladser, når indgående ryttere og førende bud fylder
   await openTeam(page, { tanstack: false, incoming, leading: fourLeading });
   await expect(page.getByTestId("squad-action-line")).toBeVisible();
   await expect(page.getByTestId("squad-action-line").getByRole("link")).toHaveCount(0);
+});
+
+// #9492 (genkontrol): en auktion, holdet fører, lukker lige efter, at truppen er læst.
+// Rytteren er så ikke i truppen, og buddet er ikke længere førende. Læses buddene efter
+// truppen, mangler rytteren i begge og siden viser en plads for meget. Buddene læses
+// derfor først: 30 - 25 egne - 1 førende bud = 4.
+test("#9492 en auktion, der lukker mellem opslagene, giver aldrig en plads for meget", async ({ page }) => {
+  let finalized = false;
+  const leading = () => (finalized ? [] : [{ id: "auction-9492-won", is_youth: false, reservation_squad: null }]);
+  await openTeam(page, { tanstack: false, leading, onSquadRead: () => { finalized = true; } });
+  await expect(page.getByRole("tab", { name: "Trup 25/30" })).toBeVisible();
+  await expect(page.getByTestId("squad-action-line").getByRole("link")).toContainText("4");
 });
 
 test("#9447 linjen er væk, når der intet er at gøre noget ved", async ({ page }) => {
