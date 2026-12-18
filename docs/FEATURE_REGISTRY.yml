@@ -842,11 +842,11 @@ features:
     area: squad
     title_en: Keyboard shortcuts
     title_da: Tastaturgenveje
-    state: building
+    state: beta
     flag: keyboard_shortcuts_6915
     epic: 6915
-    verified: 2026-12-17
-    note: "Seedes off efter merge. Trin 1: genveje og React Aria-kit. Ejeren flipper."
+    verified: 2026-12-18
+    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
     decision: ejer-beslutning
     decide_by: 2027-01-17
 

@@ -67,6 +67,8 @@ const SECTION_DEFS = [
       // show name + 3 chip-selectable stat columns instead of horizontal
       // scroll; "Full table" opens all columns with the name column locked.
       { id: "mobileTables", kind: "text" },
+      // #6915: kun for spillere med tastaturgenvejene taendt (beta foerst, ejer 18/12).
+      { id: "keyboardShortcuts", kind: "text", flag: "keyboard_shortcuts_6915" },
     ],
   },
   {

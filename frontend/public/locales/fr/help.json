@@ -38,6 +38,10 @@
       "mobileTables": {
         "title": "Tableaux sur mobile",
         "text": "Sur mobile, les tableaux comme ton effectif, les classements et la base des coureurs affichent ta colonne de noms plus trois stats clés à la fois, au lieu d'un large tableau qu'on fait défiler sur le côté. Des pastilles au-dessus du tableau te permettent de choisir quelles trois stats s'affichent, et ton choix est mémorisé séparément pour chaque tableau. Touche “Tableau complet” pour ouvrir toutes les colonnes d'un coup, la colonne des noms restant fixe pendant que tu fais défiler le reste."
+      },
+      "keyboardShortcuts": {
+        "title": "Raccourcis clavier",
+        "text": "Sur un ordinateur, tu peux te déplacer au clavier. Appuie sur ? pour voir tous les raccourcis, sur / pour aller au champ de recherche de la page et sur G suivi d'une lettre pour aller à une page, par exemple G puis H pour Mon équipe. Rien ne se passe pendant que tu écris dans un champ. Si tu utilises un lecteur d'écran ou la commande vocale, tu peux désactiver les raccourcis à une touche dans la liste."
       }
     },
     "board": {
