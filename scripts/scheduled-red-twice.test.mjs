@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildIssueBody, classify, LABEL_DESC, main, MARKER_LABEL, scheduledWorkflows } from './scheduled-red-twice.mjs';
+import { buildIssueBody, classify, isGateOnly, LABEL_DESC, main, MARKER_LABEL, scheduledWorkflows } from './scheduled-red-twice.mjs';
+
+const NOW = new Date('2026-12-18T07:30:00Z');
 
 const run = (createdAt, conclusion, id = createdAt) => ({ createdAt, conclusion, databaseId: id, url: `https://x/${id}` });
 
@@ -56,10 +58,11 @@ test('buildIssueBody: begge sektioner med links', () => {
   assert.match(body, /\| Beta \| .* \| \[2026-12-15\]\(https:\/\/x\/5\) \|/);
 });
 
-function fakeGh({ runs, issue = null }) {
+function fakeGh({ runs, issue = null, jobs = {} }) {
   const calls = [];
   const gh = (args) => {
     calls.push(args);
+    if (args[0] === 'run' && args[1] === 'view') return JSON.stringify({ jobs: jobs[args[2]] || [] });
     if (args[0] === 'run') {
       const file = args[args.indexOf('--workflow') + 1];
       const event = args[args.indexOf('--event') + 1];
@@ -79,7 +82,7 @@ function workflowsDir() {
 
 test('main: fund opretter label og issue', () => {
   const { gh, calls } = fakeGh({ runs: { 'a.yml:schedule': [run('2026-12-14', 'failure'), run('2026-12-07', 'failure')] } });
-  const res = main(['--repo', 'o/r'], { gh, log: () => {}, workflowsDir: workflowsDir() });
+  const res = main(['--repo', 'o/r'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
   assert.equal(res.findings.length, 1);
   assert.ok(calls.some((c) => c[0] === 'label' && c.includes(MARKER_LABEL) && c.includes('--force')));
   assert.ok(calls.some((c) => c[0] === 'issue' && c[1] === 'create' && c.includes(MARKER_LABEL)));
@@ -87,7 +90,7 @@ test('main: fund opretter label og issue', () => {
 
 test('main: fund opdaterer et åbent issue i stedet for at lave et nyt', () => {
   const { gh, calls } = fakeGh({ runs: { 'a.yml:schedule': [run('2026-12-14', 'failure'), run('2026-12-07', 'failure')] }, issue: 42 });
-  main(['--repo', 'o/r'], { gh, log: () => {}, workflowsDir: workflowsDir() });
+  main(['--repo', 'o/r'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
   assert.ok(calls.some((c) => c[0] === 'issue' && c[1] === 'edit' && c[2] === '42'));
   assert.ok(!calls.some((c) => c[1] === 'create'));
 });
@@ -95,13 +98,36 @@ test('main: fund opdaterer et åbent issue i stedet for at lave et nyt', () => {
 test('main: ingen fund lukker et åbent issue; dry-run skriver intet', () => {
   const green = { runs: { 'a.yml:schedule': [run('2026-12-14', 'success'), run('2026-12-07', 'failure')] }, issue: 42 };
   const a = fakeGh(green);
-  main(['--repo', 'o/r'], { gh: a.gh, log: () => {}, workflowsDir: workflowsDir() });
+  main(['--repo', 'o/r'], { gh: a.gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
   assert.ok(a.calls.some((c) => c[0] === 'issue' && c[1] === 'close' && c[2] === '42'));
   const b = fakeGh({ runs: { 'a.yml:schedule': [run('2026-12-14', 'failure'), run('2026-12-07', 'failure')] } });
-  main(['--repo', 'o/r', '--dry-run'], { gh: b.gh, log: () => {}, workflowsDir: workflowsDir() });
+  main(['--repo', 'o/r', '--dry-run'], { gh: b.gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
   assert.ok(b.calls.every((c) => c[0] === 'run'));
 });
 
 test('main: ugyldigt repo afvises', () => {
-  assert.throws(() => main(['--repo', 'bad repo'], { gh: () => '[]', log: () => {} }), /owner\/name/);
+  assert.throws(() => main(['--repo', 'bad repo'], { gh: () => '[]', log: () => {}, now: NOW }), /owner\/name/);
+});
+
+test('isGateOnly: kun gate kørte, resten sprunget over', () => {
+  assert.equal(isGateOnly([{ name: 'gate', conclusion: 'success' }, { name: 'report', conclusion: 'skipped' }]), true);
+  assert.equal(isGateOnly([{ name: 'gate', conclusion: 'success' }, { name: 'report', conclusion: 'success' }]), false);
+  assert.equal(isGateOnly([{ name: 'audit', conclusion: 'success' }, { name: 'comment', conclusion: 'skipped' }]), false);
+  assert.equal(isGateOnly([{ name: 'gate', conclusion: 'success' }]), false);
+  assert.equal(isGateOnly([]), false);
+});
+
+test('main: grønne gate-only-kørsler imellem skjuler ikke to røde rapporter i træk (Weekly Engine Drift)', () => {
+  const sched = [run('2026-12-15T00:18', 'failure', 11), run('2026-12-14T21:48', 'success', 12), run('2026-12-07T18:16', 'failure', 13), run('2026-12-07T16:29', 'success', 14)];
+  const gateOnly = [{ name: 'gate', conclusion: 'success' }, { name: 'report', conclusion: 'skipped' }];
+  const { gh } = fakeGh({ runs: { 'a.yml:schedule': sched }, jobs: { 12: gateOnly, 14: gateOnly } });
+  const res = main(['--repo', 'o/r', '--dry-run'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
+  assert.equal(res.findings.length, 1);
+  assert.deepEqual(res.findings[0].runs.map((r) => r.databaseId), [11, 13]);
+});
+
+test('main: en grøn kørsel, hvor rapporten faktisk kørte, bryder rækken', () => {
+  const sched = [run('2026-12-15', 'failure', 21), run('2026-12-14', 'success', 22), run('2026-12-07', 'failure', 23)];
+  const { gh } = fakeGh({ runs: { 'a.yml:schedule': sched }, jobs: { 22: [{ name: 'gate', conclusion: 'success' }, { name: 'report', conclusion: 'success' }] } });
+  assert.equal(main(['--repo', 'o/r', '--dry-run'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() }).findings.length, 0);
 });

@@ -7,6 +7,9 @@
 // der fejlede begge gange, i ÉT stabilt issue (label `scheduled-red-twice`). Er der en
 // grøn manuel kørsel efter den seneste fejl, står tjekket som "rettet, afventer næste
 // planlagte kørsel". Ingen fund: et åbent issue lukkes med en kommentar.
+// En grøn kørsel, hvor kun et "gate"-job kørte og resten blev sprunget over (fx Weekly
+// Engine Drifts to crons, hvor den ene altid springer rapporten over), tæller ikke: den
+// har ikke kørt selve tjekket.
 //
 // Workflowet bliver kun rødt, hvis selve tjekket ikke kan køre (API-fejl), ikke af fund:
 // fundene står i issuet, så de ikke drukner i ugentlig rød støj.
@@ -39,11 +42,22 @@ export function scheduledWorkflows(dir) {
 const newestFirst = (runs) => [...runs].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
 /**
+ * En grøn kørsel, hvor kun gate-job kørte, og alle andre job blev sprunget over.
+ * @param {{ name: string, conclusion: string }[]} jobs
+ */
+export function isGateOnly(jobs) {
+  if (!Array.isArray(jobs) || !jobs.length) return false;
+  const ran = jobs.filter((j) => j.conclusion !== 'skipped');
+  return ran.length > 0 && ran.length < jobs.length && ran.every((j) => /gate/i.test(String(j.name)) && j.conclusion === 'success');
+}
+
+/**
  * Status for ét workflow ud fra dets planlagte og manuelle kørsler.
+ * En kørsel med `gateOnly: true` tæller som oversprunget.
  * @returns {null | { state: 'red-twice' | 'fixed-pending', runs: object[], fix?: object }}
  */
 export function classify(scheduleRuns, dispatchRuns = []) {
-  const settled = newestFirst(scheduleRuns).filter((r) => !IGNORED.has(r.conclusion));
+  const settled = newestFirst(scheduleRuns).filter((r) => !IGNORED.has(r.conclusion) && !r.gateOnly);
   const lastTwo = settled.slice(0, 2);
   if (lastTwo.length < 2 || !lastTwo.every((r) => RED.has(r.conclusion))) return null;
   const fix = newestFirst(dispatchRuns).find((r) => r.conclusion === 'success' && String(r.createdAt) > String(lastTwo[0].createdAt));
@@ -80,9 +94,26 @@ function defaultGh(args) {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-export function listRuns(gh, repo, file, event) {
-  const raw = gh(['run', 'list', '--repo', repo, '--workflow', file, '--event', event, '--status', 'completed', '--limit', '5', '--json', 'conclusion,createdAt,databaseId,url']);
+export function listRuns(gh, repo, file, event, limit = 5) {
+  const raw = gh(['run', 'list', '--repo', repo, '--workflow', file, '--event', event, '--status', 'completed', '--limit', String(limit), '--json', 'conclusion,createdAt,databaseId,url']);
   return JSON.parse(raw || '[]');
+}
+
+/** Planlagte kørsler; grønne kørsler med kun gate-job markeres `gateOnly`. */
+export function listScheduleRuns(gh, repo, file) {
+  const out = [];
+  let settled = 0;
+  for (const run of newestFirst(listRuns(gh, repo, file, 'schedule', 10))) {
+    if (settled >= 2) break;
+    if (IGNORED.has(run.conclusion)) continue;
+    if (run.conclusion === 'success') {
+      const raw = gh(['run', 'view', String(run.databaseId), '--repo', repo, '--json', 'jobs']);
+      if (isGateOnly(JSON.parse(raw || '{}').jobs)) { out.push({ ...run, gateOnly: true }); continue; }
+    }
+    out.push(run);
+    settled += 1;
+  }
+  return out;
 }
 
 export function findExistingIssueNumber(gh, repo) {
@@ -107,7 +138,7 @@ export function main(argv = process.argv.slice(2), { gh = defaultGh, log = conso
   const dir = workflowsDir || fileURLToPath(new URL('../.github/workflows/', import.meta.url));
   const findings = [];
   for (const wf of scheduledWorkflows(dir)) {
-    const status = classify(listRuns(gh, opts.repo, wf.file, 'schedule'), listRuns(gh, opts.repo, wf.file, 'workflow_dispatch'));
+    const status = classify(listScheduleRuns(gh, opts.repo, wf.file), listRuns(gh, opts.repo, wf.file, 'workflow_dispatch'));
     if (status) findings.push({ ...wf, ...status });
   }
   const red = findings.filter((f) => f.state === 'red-twice').length;
