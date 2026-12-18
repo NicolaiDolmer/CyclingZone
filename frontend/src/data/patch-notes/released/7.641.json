@@ -1,4 +1,6 @@
 {
+  "version": "7.641",
+  "date": "2026-12-18",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "En rytter, der hviler hele dagen, viser Hviledag",
         "body": "På fanen I dag stod der Let dag under Dagens belastning for en rytter, der hviler på alle 5 pas. Nu står der Hviledag. Pas, en skade tager, tæller også som hvile."
       },
-      "refs": [9253]
+      "refs": [
+        9253
+      ]
     }
   ]
 }
