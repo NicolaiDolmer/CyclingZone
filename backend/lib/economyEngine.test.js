@@ -15,12 +15,22 @@ const {
   processSeasonEnd,
   processSeasonStart,
   chargeFacilityCosts,
-  defaultRunSeasonPayroll,
-  processTeamSeasonPayroll,
+  defaultRunSeasonPayroll: realDefaultRunSeasonPayroll,
+  processTeamSeasonPayroll: realProcessTeamSeasonPayroll,
   repairSeasonEndFinanceAndBoard,
   updateRiderValues,
   updateStandings,
 } = await import("./economyEngine.js");
+
+// #9543 · Disse prøver dækker lønkørslen fra før sæsonmarkøren for
+// nødlånstælleren. Deres mocks kender ikke den betingede UPDATE, så de kører med
+// den gamle skrivning (samme vej som før migrationen er applied). Markøren selv
+// er dækket i emergencyLoanStreakSeason9543.pglite.test.js.
+const legacyStreakRecorder = async (_client, _teamId, _seasonId, streak) => ({ status: "no_season_column", streak });
+const processTeamSeasonPayroll = (team, seasonId, deps = {}) =>
+  realProcessTeamSeasonPayroll(team, seasonId, { recordSeasonEmergencyLoanStreak: legacyStreakRecorder, ...deps });
+const defaultRunSeasonPayroll = (client, seasonId, deps = {}) =>
+  realDefaultRunSeasonPayroll(client, seasonId, { recordSeasonEmergencyLoanStreak: legacyStreakRecorder, ...deps });
 
 const {
   MAX_BOARD_MODIFIER,
@@ -5126,6 +5136,80 @@ test("#9543 · et nødlån, der udbetales ved genoptagelsen, tæller i nødlåns
   assert.ok(streakUpdate, "tælleren skal skrives");
   assert.equal(streakUpdate.payload.emergency_loan_streak, 2, "det genoptagne lån tæller som sæsonens nødlån");
   assert.ok(teamUpdates.some(u => u.payload.transfer_frozen === true), "to sæsoner i træk fryser");
+});
+
+test("#9543 · genkørsel i samme sæson bruger den allerede skrevne tæller (ingen nulstilling, frysningen står)", async () => {
+  const recorderCalls = [];
+  const seasonId = "season-emergency-recovered";
+  const teamId = "team-recovered-salary";
+
+  const teamUpdates = [];
+  const supabase = {
+    rpc(_name, _params) {
+      return Promise.resolve({ data: 0, error: null });
+    },
+    from(table) {
+      if (table === "teams") {
+        return {
+          select(_cols) {
+            return {
+              eq(_col, _val) {
+                return {
+                  single() {
+                    return Promise.resolve({ data: { balance: 999_999 }, error: null });
+                  },
+                };
+              },
+            };
+          },
+          update(payload) {
+            return {
+              eq(col, val) {
+                teamUpdates.push({ id: val, payload: { ...payload } });
+                return Promise.resolve({ error: null });
+              },
+            };
+          },
+        };
+      }
+      if (table === "riders") {
+        return {
+          select(_cols, opts) {
+            if (opts && opts.count === "exact" && opts.head === true) {
+              return { eq() { return { eq() { return Promise.resolve({ count: 0, error: null }); } }; } };
+            }
+            return { in() { return Promise.resolve({ data: [], error: null }); } };
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+
+  const team = {
+    id: teamId,
+    name: "Recovered Salary FC",
+    division: null,
+    balance: 999_999,
+    emergency_loan_streak: 1, // havde streak sidste sæson
+    riders: [{ id: "rider-1", salary: 500 }], // rigelig balance dækker lønnen
+  };
+
+  await processTeamSeasonPayroll(team, seasonId, {
+    supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => { throw new Error("skal IKKE kaldes: lånet findes allerede"); },
+    // Genkørsel: intet underskud nu, intet at genoptage. Første kørsel skrev 2.
+    resumeEmergencyLoanCredit: async () => 0,
+    recordSeasonEmergencyLoanStreak: async (_client, id, season, streak) => {
+      recorderCalls.push({ id, season, streak });
+      return { status: "already_recorded", streak: 2 };
+    },
+  });
+
+  assert.deepEqual(recorderCalls, [{ id: teamId, season: seasonId, streak: 0 }]);
+  assert.equal(teamUpdates.find(u => "emergency_loan_streak" in u.payload), undefined, "genkørslen skriver ikke tælleren");
+  assert.ok(teamUpdates.some(u => u.payload.transfer_frozen === true), "frysningen fra første kørsel står");
 });
 
 test("#9543 · processTeamSeasonPayroll udbetaler et ukrediteret nødlån før saldotjekket, også ved høj saldo", async () => {
