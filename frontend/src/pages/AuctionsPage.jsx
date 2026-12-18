@@ -12,7 +12,7 @@ import { RacePriceModal } from "../components/RacePriceModal";
 import NationCell from "../components/rider/NationCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import RiderNameCell from "../components/rider/RiderNameCell";
-import SavedFilters from "../components/filters/SavedFilters.tsx";
+import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
 import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
@@ -638,6 +638,7 @@ export default function AuctionsPage() {
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
   const { auctions, myTeamId, userId, watchlist, myBalance, currentRiderCount, academySquadCounts, loading, loadError, loadAll, request: apiFetch, getHeaders, setWatchlist, saveWatchlist, recentBids, teamNamesById, moneyPending, realtime } = useAuctionData();
+  const hideSavedFilters = useHideSavedFilters(myTeamId); // #6584
   // #1351: lokaliseret feedback når en optimistisk watchlist-toggle rulles tilbage
   // efter en fejlet Supabase-write. { text } | null, auto-dismisses.
   const [watchlistError, setWatchlistError] = useState(null);
@@ -1396,7 +1397,8 @@ export default function AuctionsPage() {
                   ))}
                 </span>
               }
-              saved={{
+              // #6584: i Play-appen uden Pro findes knappen ikke, så den aldrig åbner et tomt ark.
+              saved={hideSavedFilters ? null : {
                 children: (
                   <SavedFilters
                     userId={userId}
