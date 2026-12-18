@@ -141,7 +141,7 @@ import { POOL_TARGET_SIZE } from "./economyConstants.js";
 import { loadWithdrawnTeamIds, releaseTeamsThatDidNotStart, reconcileDidNotStartReleases } from "./raceWithdrawal.js";
 import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
-import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
+import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.ts";
 import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
