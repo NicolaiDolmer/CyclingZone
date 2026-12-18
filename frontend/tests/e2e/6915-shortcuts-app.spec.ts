@@ -32,6 +32,18 @@ async function openDashboard(page: Page, on: boolean) {
   await page.locator("main h1").first().click();
 }
 
+// Genvejslaget hentes doven efter flag-svaret. Efter en ny side-indlæsning
+// ventes, til laget svarer (? åbner listen), før selve tastetrykket prøves,
+// ellers kan et tryk gå tabt (fejl) eller et "intet sker" bestå af sig selv.
+async function waitForShortcuts(page: Page) {
+  await page.locator("main h1").first().click();
+  await page.keyboard.press("Shift+Slash");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+
 test.describe("Tastaturgenveje i spillet (#6915)", () => {
   test.beforeEach(({ isMobile }) => {
     test.skip(isMobile, "Tastaturgenveje findes kun på computer.");
@@ -61,6 +73,7 @@ test.describe("Tastaturgenveje i spillet (#6915)", () => {
     await page.goto("/patch-notes");
     const search = page.locator('main input[type="search"], [data-shortcut-search]').first();
     await search.waitFor({ state: "visible" });
+    await waitForShortcuts(page);
     await page.locator("main h1").first().click();
     await page.keyboard.press("Slash");
     await expect(search).toBeFocused();
@@ -70,6 +83,8 @@ test.describe("Tastaturgenveje i spillet (#6915)", () => {
     await openDashboard(page, true);
     await page.goto("/patch-notes");
     const search = page.locator('main input[type="search"], [data-shortcut-search]').first();
+    await search.waitFor({ state: "visible" });
+    await waitForShortcuts(page);
     await search.click();
     await page.keyboard.type("gh?");
     await expect(page.getByRole("dialog")).toHaveCount(0);
