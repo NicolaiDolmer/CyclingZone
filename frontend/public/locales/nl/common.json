@@ -300,6 +300,7 @@
     "items": {
       "overview": "Alle sneltoetsen tonen",
       "search": "Zoeken op deze pagina",
+      "searchNote": "Alleen op pagina's met een zoekveld. In Firefox vervangt dit snel zoeken.",
       "goDashboard": "Dashboard",
       "goTeam": "Mijn team",
       "goTraining": "Dagelijkse training",
@@ -309,7 +310,7 @@
     },
     "singleKeys": {
       "label": "Sneltoetsen met één toets",
-      "hint": "Zet dit uit als je een schermlezer of spraakbesturing gebruikt. Ctrl of Cmd met / opent deze lijst nog steeds."
+      "hint": "Zet dit uit als je een schermlezer of spraakbesturing gebruikt. <key>Ctrl</key> of <key>Cmd</key> met <key>/</key> opent deze lijst nog steeds."
     }
   }
 }

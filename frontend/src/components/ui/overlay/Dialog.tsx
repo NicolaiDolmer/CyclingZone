@@ -1,7 +1,7 @@
 // #9073 punkt 2 · Dialog og Sheet på React Aria (ejer 17/12: React Aria er
 // det ene fundament for vinduer). React Aria giver modal semantik, fokus-fælde,
 // inaktiv baggrund, Escape, fokus tilbage til knappen og scroll-lås på siden
-// bagved. Tilbage-gestus på telefon lukker via CloseWatcher, hvor den findes. Laget og panelet har `overscroll-behavior: contain` (TASTE §3a).
+// bagved. Tilbage-knap og tilbage-gestus lukker via et historikpunkt. Laget og panelet har `overscroll-behavior: contain` (TASTE §3a).
 //
 // - Dialog: midterstillet vindue på alle skærme.
 // - Sheet: bundark på telefon (fuld bredde, højst 85 % højde, sikkert område),
@@ -69,39 +69,71 @@ function useScrollableBody() {
   return { ref, scrollable };
 }
 
-/** Kun de dele af CloseWatcher, vi bruger (ikke i alle TS-DOM-libs endnu). */
-interface CloseWatcherLike {
-  onclose: (() => void) | null;
-  destroy: () => void;
+const HISTORY_KEY = "czOverlay";
+let nextToken = 0;
+/** Et tilbage-skridt, vi selv har sat i gang; nye vinduer venter på det. */
+let pendingBack: Promise<void> | null = null;
+
+function topToken(): unknown {
+  return (window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY];
+}
+
+/** Fjern vores historikpunkt, hvis det stadig ligger øverst (et link kan have navigeret videre). */
+function removeEntry(token: string) {
+  if (topToken() !== token) return;
+  pendingBack = new Promise<void>((resolve) => {
+    const done = () => {
+      window.removeEventListener("popstate", done);
+      clearTimeout(timer);
+      pendingBack = null;
+      resolve();
+    };
+    const timer = setTimeout(done, 500);
+    window.addEventListener("popstate", done);
+    window.history.back();
+  });
 }
 
 /**
- * Tilbage-knap og tilbage-gestus på telefonen lukker vinduet, som et native
- * modalt <dialog> gør (Modern Web Guidance: platform-controls-dismiss-dialog).
- * React Aria håndterer Escape selv og annullerer tastetrykket, så CloseWatcher
- * fyrer ikke dobbelt. Progressiv forbedring: findes CloseWatcher ikke (Safari),
- * lukker vinduet stadig med lukkeknappen, Escape og tryk på laget.
+ * Tilbage-knap og tilbage-gestus (Android) lukker vinduet i stedet for at
+ * forlade siden. Ved åbning lægges et historikpunkt med samme adresse og et
+ * mærke; tilbage fjerner punktet, og vinduet lukker. Lukker spilleren på anden
+ * vis (knap, Escape, tryk på laget), fjernes punktet igen, så historikken er som
+ * før. Åbnes et vindue, mens et punkt er ved at blive fjernet, venter det, så de
+ * to ikke krydser hinanden. Virker i alle browsere, også uden CloseWatcher
+ * (Firefox, Samsung Internet). Router-tilstanden i history.state bevares, så
+ * React Router ser samme side.
  */
-function CloseOnPlatformBack({ close }: { close: () => void }) {
-  // Én watcher pr. åbning: uden brugeraktivering grupperer browseren nye
-  // watchers, så den må ikke genskabes ved hver render.
+function CloseOnHistoryBack({ close }: { close: () => void }) {
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;
   }, [close]);
   useEffect(() => {
-    const Ctor = (globalThis as { CloseWatcher?: new () => CloseWatcherLike }).CloseWatcher;
-    if (!Ctor) return;
-    let watcher: CloseWatcherLike;
-    try {
-      watcher = new Ctor();
-    } catch {
-      return;
-    }
-    watcher.onclose = () => closeRef.current();
+    const token = `overlay-${++nextToken}`;
+    let cancelled = false;
+    let pushed = false;
+    let closedByBack = false;
+    const onPop = (event: PopStateEvent) => {
+      const state = event.state as Record<string, unknown> | null;
+      if (state?.[HISTORY_KEY] === token) return;
+      closedByBack = true;
+      closeRef.current();
+    };
+    const push = () => {
+      if (cancelled) return;
+      const base = (window.history.state ?? {}) as Record<string, unknown>;
+      window.history.pushState({ ...base, [HISTORY_KEY]: token }, "", window.location.href);
+      window.addEventListener("popstate", onPop);
+      pushed = true;
+    };
+    if (pendingBack) void pendingBack.then(push);
+    else push();
     return () => {
-      watcher.onclose = null;
-      watcher.destroy();
+      cancelled = true;
+      if (!pushed) return;
+      window.removeEventListener("popstate", onPop);
+      if (!closedByBack) removeEntry(token);
     };
   }, []);
   return null;
@@ -129,7 +161,7 @@ function Surface({
         <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-none">
           {({ close }) => (
             <>
-              <CloseOnPlatformBack close={close} />
+              <CloseOnHistoryBack close={close} />
               {sheet && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-cz-pill bg-cz-3/40 sm:hidden" />}
               <div className="flex shrink-0 items-start gap-3 border-b border-cz-border px-5 py-4">
                 <div className="min-w-0 flex-1">

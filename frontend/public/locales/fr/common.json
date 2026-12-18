@@ -300,6 +300,7 @@
     "items": {
       "overview": "Afficher tous les raccourcis",
       "search": "Rechercher sur cette page",
+      "searchNote": "Uniquement sur les pages avec un champ de recherche. Dans Firefox, il remplace la recherche rapide.",
       "goDashboard": "Tableau de bord",
       "goTeam": "Mon équipe",
       "goTraining": "Entraînement quotidien",
@@ -309,7 +310,7 @@
     },
     "singleKeys": {
       "label": "Raccourcis à une seule touche",
-      "hint": "Désactive-les si tu utilises un lecteur d'écran ou la commande vocale. Ctrl ou Cmd avec / ouvre toujours cette liste."
+      "hint": "Désactive-les si tu utilises un lecteur d'écran ou la commande vocale. <key>Ctrl</key> ou <key>Cmd</key> avec <key>/</key> ouvre toujours cette liste."
     }
   }
 }

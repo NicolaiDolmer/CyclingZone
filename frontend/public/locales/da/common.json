@@ -300,6 +300,7 @@
     "items": {
       "overview": "Vis alle genveje",
       "search": "Søg på siden",
+      "searchNote": "Kun på sider med et søgefelt. I Firefox erstatter den hurtigsøgningen.",
       "goDashboard": "Dashboard",
       "goTeam": "Mit Hold",
       "goTraining": "Daglig træning",
@@ -309,7 +310,7 @@
     },
     "singleKeys": {
       "label": "Genveje med én tast",
-      "hint": "Slå det fra, hvis du bruger skærmlæser eller stemmestyring. Ctrl eller Cmd med / åbner stadig listen."
+      "hint": "Slå det fra, hvis du bruger skærmlæser eller stemmestyring. <key>Ctrl</key> eller <key>Cmd</key> med <key>/</key> åbner stadig listen."
     }
   }
 }

@@ -17,9 +17,9 @@ test.describe("genvejslaget", () => {
   });
 
   test("? åbner oversigten, Escape lukker den og fokus vender tilbage", async ({ page }) => {
-    const before = page.getByRole("searchbox", { name: "Search riders" });
+    // Fokus står på en knap, når genvejen trykkes; den skal have fokus igen bagefter.
+    const before = page.getByRole("button", { name: "Rider profile" });
     await before.focus();
-    await before.blur();
     await page.keyboard.press("Shift+Slash");
     const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(dialog).toBeVisible();
@@ -36,15 +36,76 @@ test.describe("genvejslaget", () => {
     await expect(page.getByTestId("current-path")).toHaveText("/");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(before).toBeFocused();
   });
 
-  test("genveje fyrer aldrig i tekstfelter", async ({ page }) => {
+  // Alle fire slags skrivefelter. Ctrl/Cmd + / og G + T skal heller ikke fyre derfra.
+  const fields = [
+    { name: "input", get: (page: Page) => page.getByRole("textbox", { name: "Team name" }) },
+    { name: "textarea", get: (page: Page) => page.getByRole("textbox", { name: "Notes" }) },
+    { name: "contenteditable (tom)", get: (page: Page) => page.getByTestId("raw-editable") },
+    { name: "combobox", get: (page: Page) => page.getByRole("combobox", { name: "Pick a rider" }) },
+  ];
+  for (const f of fields) {
+    test(`ingen genvej fyrer fra et skrivefelt: ${f.name}`, async ({ page }) => {
+      const el = f.get(page);
+      await el.focus();
+      await expect(el).toBeFocused();
+      await page.keyboard.press("ControlOrMeta+Slash");
+      await page.keyboard.press("Shift+Slash");
+      await page.keyboard.press("g");
+      await page.keyboard.press("t");
+      await page.keyboard.press("Slash");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByTestId("current-path")).toHaveText("/");
+      await expect(el).toBeFocused();
+    });
+  }
+
+  test("tekst skrevet i et felt bliver i feltet", async ({ page }) => {
     const field = page.getByRole("textbox", { name: "Team name" });
     await field.click();
     await page.keyboard.type("?/gt");
     await expect(field).toHaveValue("?/gt");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const editable = page.getByTestId("raw-editable");
+    await editable.click();
+    await page.keyboard.type("gt?");
+    await expect(editable).toHaveText("gt?");
     await expect(page.getByTestId("current-path")).toHaveText("/");
+  });
+
+  test("ingen genvej fyrer bag et åbent modalt vindue", async ({ page }) => {
+    await page.getByRole("button", { name: "Team settings" }).click();
+    const modal = page.getByRole("dialog", { name: "Team settings" });
+    await expect(modal).toBeVisible();
+    await page.keyboard.press("Shift+Slash");
+    await page.keyboard.press("ControlOrMeta+Slash");
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toHaveCount(0);
+    await expect(page.getByTestId("current-path")).toHaveText("/");
+    await expect(modal).toBeVisible();
+  });
+
+  test("/ uden søgefelt på siden: browseren får tasten", async ({ page }) => {
+    await page.evaluate(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.closest("label")?.remove());
+    const before = page.getByRole("button", { name: "Rider profile" });
+    await before.focus();
+    const result = page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          // Lyt i capture-fasen, så intet kan stoppe hændelsen før os; læs svaret efter afsendelsen.
+          window.addEventListener("keydown", (e) => setTimeout(() => resolve(e.defaultPrevented), 0), { once: true, capture: true });
+        }),
+    );
+    await page.keyboard.press("Slash");
+    expect(await result).toBe(false);
+    await expect(before).toBeFocused();
+  });
+
+  test("oversigten fortæller, at / tager over for Firefox' hurtigsøgning", async ({ page }) => {
+    await page.keyboard.press("Shift+Slash");
+    await expect(page.getByTestId("shortcuts-overview")).toContainText("In Firefox it replaces quick find.");
   });
 
   test("/ sætter fokus i sidens søgefelt uden at skrive en skråstreg", async ({ page }) => {
@@ -153,25 +214,6 @@ test.describe("tastaturfokus i kittets overlays", () => {
 // Kører i alle projekter, også mobile-chromium og mobile-webkit (390 px, touch).
 test.describe("bundarket", () => {
   test.beforeEach(async ({ page }) => {
-    // Falsk CloseWatcher, så prøven kan udløse tilbage-gestussen i alle browsere
-    // (WebKit har ingen CloseWatcher, og Playwright kan ikke trykke Androids tilbage).
-    await page.addInitScript(() => {
-      const w = window as unknown as { __watchers: Array<{ onclose: (() => void) | null; destroyed: boolean }>; CloseWatcher: unknown };
-      w.__watchers = [];
-      w.CloseWatcher = class {
-        onclose: (() => void) | null = null;
-        destroyed = false;
-        constructor() {
-          w.__watchers.push(this);
-        }
-        requestClose() {
-          if (!this.destroyed) this.onclose?.();
-        }
-        destroy() {
-          this.destroyed = true;
-        }
-      };
-    });
     await story(page, "taste-overlay-dialog--bottom-sheet");
     const sheet = page.getByRole("dialog", { name: "A. Pedersen" });
     await expect(sheet).toBeVisible();
@@ -182,12 +224,10 @@ test.describe("bundarket", () => {
     await expect(sheet).toBeVisible();
   });
 
-  const backGesture = (page: Page) =>
-    page.evaluate(() => {
-      const live = (window as unknown as { __watchers: Array<{ destroyed: boolean; requestClose: () => void }> }).__watchers.filter((x) => !x.destroyed);
-      if (live.length !== 1) throw new Error(`forventede én aktiv CloseWatcher, fandt ${live.length}`);
-      live[0].requestClose();
-    });
+  // Androids tilbage-gestus og browserens tilbage-knap gør det samme: history.back().
+  const backGesture = (page: Page) => page.evaluate(() => window.history.back());
+  const overlayMark = (page: Page) =>
+    page.evaluate(() => (window.history.state as Record<string, unknown> | null)?.czOverlay ?? null);
 
   test("baggrunden er inaktiv, mens arket er åbent", async ({ page }) => {
     // React Aria sætter `inert` på alt uden for arket: udløseren kan hverken
@@ -207,18 +247,21 @@ test.describe("bundarket", () => {
     expect(state).toEqual({ inert: true, focused: false, hitTrigger: false });
   });
 
-  test("tilbage-gestussen lukker arket, og fokus vender tilbage til udløseren", async ({ page }) => {
+  test("tilbage-gestussen lukker arket, siden bliver, og fokus vender tilbage", async ({ page }) => {
+    const url = page.url();
+    expect(await overlayMark(page)).not.toBeNull();
     await backGesture(page);
     await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
-    // Watcheren er nedlagt med arket; der hænger ingen tilbage, der kan sluge næste tilbage-tryk.
-    const live = await page.evaluate(() => (window as unknown as { __watchers: Array<{ destroyed: boolean }> }).__watchers.filter((x) => !x.destroyed).length);
-    expect(live).toBe(0);
+    expect(page.url()).toBe(url);
+    expect(await overlayMark(page)).toBeNull();
   });
 
-  test("Escape lukker arket, og fokus vender tilbage til udløseren", async ({ page }) => {
+  test("Escape lukker arket, fokus vender tilbage, og historikpunktet fjernes igen", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
+    // Ingen ekstra tilbage-tryk tilbage: punktet er fjernet, så næste tilbage forlader arket-siden som før.
+    await expect.poll(() => overlayMark(page)).toBeNull();
   });
 });

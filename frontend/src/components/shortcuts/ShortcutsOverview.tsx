@@ -6,9 +6,10 @@
 // fyrer bag det.
 
 import { useId } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Dialog } from "../ui/overlay/Dialog.tsx";
 import Kbd from "../ui/overlay/Kbd.tsx";
+import { kbdClass } from "../ui/overlay/overlayStyles.ts";
 import Toggle from "../ui/Toggle.jsx";
 import { appHotkeys, groupedShortcuts, HotkeysProvider } from "../../lib/hotkeys/index.ts";
 
@@ -43,7 +44,13 @@ export default function ShortcutsOverview({ isOpen, onOpenChange, singleKeysOn, 
                   const hotkey = appHotkeys[id].hotkey;
                   return (
                     <div key={id} className="flex items-center justify-between gap-4 py-2">
-                      <dt className="min-w-0 text-sm text-cz-1">{t(String(appHotkeys[id].meta?.name))}</dt>
+                      <dt className="min-w-0 text-sm text-cz-1">
+                        {t(String(appHotkeys[id].meta?.name))}
+                        {/* `/` tager over for browserens egen tast (Firefox' hurtigsøgning); det skal spilleren vide. */}
+                        {id === "search.focus" && (
+                          <span className="mt-0.5 block text-xs text-cz-2">{t("shortcuts.items.searchNote")}</span>
+                        )}
+                      </dt>
                       <dd className="shrink-0">{hotkey && <Kbd hotkey={hotkey as never} />}</dd>
                     </div>
                   );
@@ -51,14 +58,18 @@ export default function ShortcutsOverview({ isOpen, onOpenChange, singleKeysOn, 
               </dl>
             </section>
           ))}
-          <div className="border-t border-cz-border pt-4">
+          {/* Hele rækken med kontakten er mindst 44 px høj på touch (TASTE: trykflader).
+              Kun her: kittets Toggle bruges på tændte sider og ændres ikke i trin 1. */}
+          <div className="border-t border-cz-border pt-4 [&>label]:flex [@media(max-width:640px),(pointer:coarse)]:[&>label]:min-h-11">
             <Toggle
               id={toggleId}
               checked={singleKeysOn}
               onChange={(e: { target: { checked: boolean } }) => onSingleKeysChange(e.target.checked)}
               label={t("shortcuts.singleKeys.label")}
             />
-            <p className="mt-1.5 text-xs text-cz-2">{t("shortcuts.singleKeys.hint")}</p>
+            <p className="mt-1.5 text-xs leading-5 text-cz-2">
+              <Trans i18nKey="shortcuts.singleKeys.hint" ns="common" components={{ key: <kbd className={kbdClass()} /> }} />
+            </p>
           </div>
         </div>
       </Dialog>

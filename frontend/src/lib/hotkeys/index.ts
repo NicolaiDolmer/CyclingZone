@@ -28,3 +28,4 @@ export {
   readSingleKeysEnabled,
   writeSingleKeysEnabled,
 } from "./singleKeysPreference.ts";
+export { isModalOpen, isTypingTarget, shouldSkipShortcut } from "./guard.ts";

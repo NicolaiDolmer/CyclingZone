@@ -10,19 +10,25 @@ import { popoverClass } from "./overlayStyles.ts";
 
 type Placement = "bottom" | "bottom start" | "bottom end" | "top" | "top start" | "top end" | "start" | "end";
 
-export interface PopoverProps {
+interface PopoverBaseProps {
   /** Knappen, der åbner panelet: en React Aria <Button>. */
   trigger: ReactElement;
-  /** Dialogens navn for skærmlæsere, når panelet ikke har en synlig overskrift. */
-  "aria-label"?: string;
-  /** Id på panelets synlige overskrift (foretrækkes frem for aria-label). */
-  "aria-labelledby"?: string;
   children: ReactNode | ((opts: { close: () => void }) => ReactNode);
   placement?: Placement;
   /** "card" = 384 px opslagskort (TASTE §5a), "auto" = så bredt som indholdet. */
   width?: "card" | "auto";
   defaultOpen?: boolean;
 }
+
+/**
+ * Panelet skal have et navn: enten id på dets synlige overskrift (foretrækkes)
+ * eller en aria-label, når der ingen overskrift er. Typen tillader ikke ingen af dem.
+ */
+export type PopoverProps = PopoverBaseProps &
+  (
+    | { "aria-labelledby": string; "aria-label"?: never }
+    | { "aria-label": string; "aria-labelledby"?: never }
+  );
 
 export default function Popover({
   trigger,

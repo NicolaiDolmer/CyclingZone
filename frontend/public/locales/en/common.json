@@ -300,6 +300,7 @@
     "items": {
       "overview": "Show all shortcuts",
       "search": "Search this page",
+      "searchNote": "Only on pages with a search field. In Firefox it replaces quick find.",
       "goDashboard": "Dashboard",
       "goTeam": "My Team",
       "goTraining": "Daily Training",
@@ -309,7 +310,7 @@
     },
     "singleKeys": {
       "label": "Shortcuts with a single key",
-      "hint": "Turn this off if you use a screen reader or voice control. Ctrl or Cmd with / still opens this list."
+      "hint": "Turn this off if you use a screen reader or voice control. <key>Ctrl</key> or <key>Cmd</key> with <key>/</key> still opens this list."
     }
   }
 }

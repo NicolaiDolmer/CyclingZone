@@ -300,6 +300,7 @@
     "items": {
       "overview": "Ver todos los atajos",
       "search": "Buscar en esta página",
+      "searchNote": "Solo en páginas con un campo de búsqueda. En Firefox sustituye a la búsqueda rápida.",
       "goDashboard": "Panel",
       "goTeam": "Mi equipo",
       "goTraining": "Entrenamiento diario",
@@ -309,7 +310,7 @@
     },
     "singleKeys": {
       "label": "Atajos de una sola tecla",
-      "hint": "Desactívalos si usas un lector de pantalla o control por voz. Ctrl o Cmd con / sigue abriendo esta lista."
+      "hint": "Desactívalos si usas un lector de pantalla o control por voz. <key>Ctrl</key> o <key>Cmd</key> con <key>/</key> sigue abriendo esta lista."
     }
   }
 }
