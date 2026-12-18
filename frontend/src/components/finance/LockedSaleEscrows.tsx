@@ -21,7 +21,7 @@ import { apiFetch } from "../../lib/apiFetch.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
   canReuseShared, coalesceLatest, createLockedSalesStore, endsInKey, finishLockedSalesLookup, NEW_LOCKED_SALES_LINE,
-  lockedSalesFromResponse, lockedSalesKnown, lockedSalesShareKey, lookupInCurrentRun, shouldResetLockedSales,
+  lockedSalesFromResponse, lockedSalesKnown, lockedSalesShareKey, shouldResetLockedSales,
   startLockedSalesLookup, trackLockedSalesLine, visibleLockedSales, type LockedSales, type LockedSalesLine,
   type LockedSalesSnapshot,
 } from "./lockedSalesModel.ts";
@@ -77,7 +77,10 @@ async function fetchLockedSales(headers: Record<string, string>): Promise<Locked
 // Kun det nyeste opslag for en noegle maa gemme sit svar: et forsinket svar fra et aeldre
 // opslag (fx en bruger, der lige er logget ud) maa aldrig overskrive det nyere (lokal
 // Codex P1). Svar gemmes pr. noegle, saa et sent svar for B aldrig fjerner svaret for A.
-async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
+// minSeq: den kaldende linjes minimum; et delt kald, startet foer linjens skift, genbruges ikke.
+async function loadLockedSales(
+  refreshKey: unknown, { fresh = false, minSeq = 0 }: { fresh?: boolean; minSeq?: number } = {},
+): Promise<void> {
   const [{ data }, headers] = await Promise.all([supabase.auth.getSession(), authHeaders({ json: false })]);
   const userId = data.session?.user?.id;
   if (!userId || !headers) return;
@@ -85,7 +88,7 @@ async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?:
   const target = store;
   const seq = startLockedSalesLookup(target, key);
   const now = Date.now();
-  const entry = shared && canReuseShared(shared, key, now, SHARE_WINDOW_MS, fresh) && lookupInCurrentRun(target, key, shared.seq)
+  const entry = shared && canReuseShared(shared, key, now, SHARE_WINDOW_MS, fresh) && shared.seq >= minSeq
     ? shared
     : { key, at: now, seq, promise: fetchLockedSales(headers) };
   shared = entry;
@@ -93,7 +96,7 @@ async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?:
   const { data: current } = await supabase.auth.getSession();
   if (target !== store || current.session?.user?.id !== userId) return;
   viewerId = userId;
-  const stored = finishLockedSalesLookup(target, userId, key, seq, fetched);
+  const stored = finishLockedSalesLookup(target, userId, key, seq, fetched, entry.seq);
   if (stored === null) return;
   latest = stored;
   for (const listener of listeners) listener();
@@ -115,10 +118,11 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   // 9864365f, P1: kun naar holdet er kendt og svaret er hentet for den konto, der er
   // logget ind nu (visibleLockedSales).
   const [, setVersion] = useState(0);
-  // Kontrol af d6428685 og 5179e7ba: skifter linjens noegle (ogsaa A -> ukendt saldo -> A),
-  // eller monteres den paa en anden noegle end den, en linje senest skiftede til, faar
-  // noeglen synkront, i denne render og foer noget asynkront kald, et nyt loebenummer.
-  // Svaret er saa ukendt, til et opslag fra efter skiftet har svaret.
+  // Kontrol af d6428685, 5179e7ba og cf788de4: skifter linjens noegle (ogsaa A -> ukendt
+  // saldo -> A), eller monteres den paa en anden noegle end den, en linje senest skiftede
+  // til, faar linjen synkront, i denne render og foer noget asynkront kald, et nyt
+  // minimumsloebenummer. Den viser saa kun svar hentet efter skiftet; andre linjer paa samme
+  // noegle beholder deres kendte beloeb, ogsaa hvis et nyt opslag fejler (#6181).
   const [line, setLine] = useState<LockedSalesLine>(NEW_LOCKED_SALES_LINE);
   const currentKey = viewerId !== null && refreshKey != null ? lockedSalesShareKey(viewerId, refreshKey) : null;
   const nextLine = trackLockedSalesLine(store, line, currentKey);
@@ -132,7 +136,7 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   }, []);
   useEffect(() => {
     if (refreshKey == null) return undefined;
-    const refresh = () => { void loadLockedSales(refreshKey); };
+    const refresh = () => { void loadLockedSales(refreshKey, { minSeq: line.minSeq }); };
     // En ny besked kan betyde et nyt laast salg eller en refusion: hent altid paa ny.
     const refreshFresh = () => { void refreshFreshShared(refreshKey); };
     refresh();
@@ -146,8 +150,8 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   // bliver staaende som ukendt.
   }, [refreshKey, pathname, line]);
   return {
-    data: visibleLockedSales(store, viewerId, refreshKey),
-    known: lockedSalesKnown(store, viewerId, refreshKey),
+    data: visibleLockedSales(store, viewerId, refreshKey, nextLine.minSeq),
+    known: lockedSalesKnown(store, viewerId, refreshKey, nextLine.minSeq),
   };
 }
 

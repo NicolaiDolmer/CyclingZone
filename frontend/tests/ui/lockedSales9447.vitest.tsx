@@ -2,7 +2,8 @@
 // beloeb efter et skift af konto eller saldo, heller ikke naar loginopslaget er forsinket.
 // Kontrol af 5179e7ba: (1) A -> ukendt saldo -> A, og (2) en ny montering paa A, efter et
 // opslag for B er gennemfoert. Begge skal vise "ukendt", til et nyt svar for A er kommet.
-// #6181 bevares: en fejl inden for samme overgang beholder det sidst kendte beloeb.
+// #6181 bevares: en fejl inden for samme overgang beholder det sidst kendte beloeb, og
+// (kontrol af cf788de4) en ny linje paa A maa aldrig goere en eksisterende A-linje ukendt.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import { renderUi } from "./support/render.tsx";
@@ -54,11 +55,14 @@ async function load() {
     const { data, known } = useLockedSalesStatus(balance);
     return <p data-testid={id}>{known ? String(data.total) : "unknown"}</p>;
   }
-  function Screen({ menu, dashboard }: { menu: number | null; dashboard?: number | null }) {
+  function Screen({ menu, dashboard, extra = [] }: {
+    menu: number | null; dashboard?: number | null; extra?: Array<[string, number | null]>;
+  }) {
     return (
       <>
         <Line id="menu" balance={menu} />
         {dashboard !== undefined ? <Line id="dashboard" balance={dashboard} /> : null}
+        {extra.map(([id, balance]) => <Line key={id} id={id} balance={balance} />)}
       </>
     );
   }
@@ -138,5 +142,41 @@ describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginop
     await releaseLogin();
     await settle();
     expect(screen.getByTestId("dashboard")).toHaveTextContent("75000");
+  });
+  it("A og B aktive, ny A-linje og et fejlet opslag: den eksisterende A-linje beholder sit beloeb (#6181)", async () => {
+    const Screen = await load();
+    api.total = 75000;
+    const view = renderUi(<Screen menu={500000} />);
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("75000");
+
+    // En linje paa B (fx dashboardet med en nyere saldo) er aktiv samtidig.
+    api.total = 10000;
+    view.rerender(<Screen menu={500000} extra={[["lineB", 425000]]} />);
+    await settle();
+    expect(screen.getByTestId("lineB")).toHaveTextContent("10000");
+    expect(screen.getByTestId("menu")).toHaveTextContent("75000");
+
+    // En ny A-linje monteres, mens loginopslaget venter; opslaget fejler bagefter.
+    holdLogin();
+    api.fail = true;
+    view.rerender(<Screen menu={500000} extra={[["lineB", 425000], ["newA", 500000]]} />);
+    await settle();
+    expect(screen.getByTestId("newA"), "den nye A-linje venter paa et friskt svar").toHaveTextContent("unknown");
+    expect(screen.getByTestId("menu"), "den eksisterende A-linje er uroert").toHaveTextContent("75000");
+
+    await releaseLogin();
+    await settle();
+    expect(screen.getByTestId("menu"), "fejlen fjerner ikke det kendte beloeb").toHaveTextContent("75000");
+    expect(screen.getByTestId("newA")).toHaveTextContent("unknown");
+    expect(screen.getByTestId("lineB")).toHaveTextContent("10000");
+
+    // Naeste gyldige svar gaar til begge A-linjer.
+    api.fail = false;
+    api.total = 20000;
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await settle();
+    expect(screen.getByTestId("newA")).toHaveTextContent("20000");
+    expect(screen.getByTestId("menu")).toHaveTextContent("20000");
   });
 });
