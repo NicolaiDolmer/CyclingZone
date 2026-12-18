@@ -7,7 +7,7 @@
 // aabne kendte fejl med samme issue_ref til fixed. Moenster fra
 // roadmap-sync-registry.mjs: ren planlaegger, dry-run som default, --apply
 // skriver, idempotent. Koeres efter merge til main af
-// .github/workflows/known-issues-sync.yml (push paa patchNotes.js).
+// .github/workflows/known-issues-sync.yml (efter deploy; PR'er der roerer patch notes).
 //
 // Regler:
 //   - Kun patch-noter med rollout "live" taeller. beta, beta_to_live,
@@ -26,25 +26,16 @@
 // Env:   SUPABASE_URL + SUPABASE_SERVICE_KEY (print aldrig vaerdierne).
 // ============================================================
 
-import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-export const PATCH_NOTES_PATH = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../frontend/src/data/patchNotes.js",
-);
+import { REPO_ROOT, readReleased } from "../frontend/src/data/patch-notes/store.mjs";
 
 /** Status for en kendt fejl der stadig er aaben. */
 export const OPEN_STATUSES = ["checking", "confirmed", "fixing"];
 
-/** Laeser PATCHES ud af patchNotes.js uden at afhaenge af package-type. */
-export async function loadPatches(path = PATCH_NOTES_PATH) {
-  const source = readFileSync(path, "utf8");
-  const url = `data:text/javascript;base64,${Buffer.from(source, "utf8").toString("base64")}`;
-  const mod = await import(url);
-  if (!Array.isArray(mod.PATCHES)) throw new Error("patchNotes.js eksporterer ikke PATCHES");
-  return mod.PATCHES;
+/** De udgivne patch notes (een fil pr. udgave i frontend/src/data/patch-notes/released/). */
+export async function loadPatches(root = REPO_ROOT) {
+  return readReleased(root);
 }
 
 /** Udrulninger hvor aendringen er naaet spillerne (ikke kun beta-gruppen). */

@@ -1,0 +1,23 @@
+{
+  "version": "1.95",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Fix",
+        "body": "Fix: Præmieformlen rettet til 1 UCI-point = 1.500 CZ$ (var fejlagtigt sat til 15.000 CZ$)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Alle fremtidige løbsresultater beregnes med den korre…",
+        "body": "Alle fremtidige løbsresultater beregnes med den korrekte faktor"
+      }
+    }
+  ]
+}

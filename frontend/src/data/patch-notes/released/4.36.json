@@ -1,0 +1,23 @@
+{
+  "version": "4.36",
+  "date": "2026-05-31",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "First meeting sequence is clearer",
+      "en": {
+        "title": "Clearer order for your first board meeting",
+        "body": "The board setup wizard now states the first meeting order directly: 5-year plan first, then 3-year plan and finally 1-year plan."
+      },
+      "da": {
+        "title": "Tydeligere rækkefølge på første bestyrelsesmøde",
+        "body": "Bestyrelses-wizard'en siger nu direkte, hvilken rækkefølge første møde følger: først 5-årsplan, derefter 3-årsplan og til sidst 1-årsplan."
+      },
+      "refs": [
+        818
+      ]
+    }
+  ]
+}

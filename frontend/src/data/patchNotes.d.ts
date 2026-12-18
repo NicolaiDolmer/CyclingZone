@@ -1,8 +1,7 @@
-// Typen for patchNotes.js. Datafilen er ~2 MB JSON bag `export const PATCHES = [`
-// (scripts/patch-notes-number.mjs kraever den header, saa en JSDoc-type kan ikke staa
-// oeverst). Uden denne fil infererede tsc en literal-union over alle noter og ramte
-// TS2590 ("union type that is too complex") paa main 26/11, da 7.521-7.525 kom med.
-// Formen valideres af scripts/check-patch-notes-*.mjs og lib/patchNotes.data.test.js.
+// Typen for patchNotes.js, der eksporterer de udgivne noter fra patch-notes/released/
+// (een JSON-fil pr. udgave, patch-notes/store.mjs). Typen staar her, saa tsc aldrig
+// infererer en literal-union over alle noter (TS2590 paa main 26/11, da noterne var een
+// stor literal). Formen valideres af scripts/check-patch-notes-*.mjs og lib/patchNotes.data.test.js.
 
 export interface PatchNoteText {
   title: string;

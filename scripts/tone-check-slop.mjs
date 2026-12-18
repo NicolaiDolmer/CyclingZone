@@ -8,8 +8,9 @@
 //
 // Scope (spillertekst):
 //   1. frontend/public/locales/**/*.json + marketing/locales/**/*.json
-//      (inkl. help.json). Kun vaerdier, ikke noegler.
-//   2. backend/lib/emailTemplates.js, frontend/src/data/patchNotes.js,
+//      (inkl. help.json) + frontend/src/data/patch-notes/released/*.json.
+//      Kun vaerdier, ikke noegler.
+//   2. backend/lib/emailTemplates.js,
 //      frontend/src/pages/PatchNotesPage.jsx: kun string-literals,
 //      kommentarer strippes.
 //
@@ -36,10 +37,10 @@ import { execFileSync } from "node:child_process";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const PATTERNS_FILE = "scripts/tone-slop-patterns.json";
-const LOCALE_DIRS = ["frontend/public/locales", "marketing/locales"];
+// JSON-mapper med spillertekst: sprogfilerne og de udgivne patch notes (een fil pr. udgave).
+const LOCALE_DIRS = ["frontend/public/locales", "marketing/locales", "frontend/src/data/patch-notes/released"];
 const SOURCE_FILES = [
   "backend/lib/emailTemplates.js",
-  "frontend/src/data/patchNotes.js",
   "frontend/src/pages/PatchNotesPage.jsx",
 ];
 const DISABLE_LINE = "tone-check-slop:disable-line";
