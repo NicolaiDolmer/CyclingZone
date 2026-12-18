@@ -821,6 +821,7 @@ function ridersOnSeasonPayroll(riders, retiringRiderIds) {
  * @returns {Promise<number>}
  */
 export async function deriveEmergencyLoanStreak(client, teamId, seasonId) {
+  // pagination-safe: højst ét nødlån pr. hold og sæson (uniq_emergency_loan_per_team_season), så rækkerne er begrænset af antal sæsoner.
   const { data: loans, error } = await client
     .from("loans")
     .select("season_id")
