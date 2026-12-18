@@ -1147,6 +1147,11 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
       }
       if (table === "finance_transactions") {
         return {
+          // #9543 · salaryAlreadyBooked: sæsonens løn er ikke bogført endnu.
+          select() {
+            const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
+            return query;
+          },
           insert(row) {
             // #2304: processLoanInterest skriver IKKE længere til
             // finance_transactions (renten er ikke-kontant, se loanEngine.js).
@@ -1314,6 +1319,11 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
       }
       if (table === "finance_transactions") {
         return {
+          // #9543 · salaryAlreadyBooked: sæsonens løn er ikke bogført endnu.
+          select() {
+            const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
+            return query;
+          },
           insert(row) {
             // #2304: loan_interest skriver ikke længere en row her — andre
             // payroll-trin (fx salary) bruger ikke denne sti (går via RPC),

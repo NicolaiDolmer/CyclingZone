@@ -869,6 +869,23 @@ export async function deriveEmergencyLoanStreak(client, teamId, seasonId, {
 }
 
 /**
+ * #9543 · Er sæsonens løn allerede trukket (idempotency-nøglen salary:<hold>:<sæson>)?
+ * @param {any} client
+ * @param {string} teamId
+ * @param {string} seasonId
+ * @returns {Promise<boolean>}
+ */
+export async function salaryAlreadyBooked(client, teamId, seasonId) {
+  const { data, error } = await client
+    .from("finance_transactions")
+    .select("id")
+    .eq("idempotency_key", `salary:${teamId}:${seasonId}`)
+    .maybeSingle();
+  throwIfSupabaseError(error, `Could not check booked salary for team ${teamId}`);
+  return Boolean(data);
+}
+
+/**
  * Sæson-payroll: lånerenter + lønninger (+ emergency-lån hvis shortfall) +
  * resterende negativ-balance-rente. Kører ved sæson-START efter sponsor er
  * udbetalt. Idempotent via finance_transactions partial unique-indices.
@@ -953,7 +970,14 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       .from("teams").select("balance").eq("id", team.id).single();
     throwIfSupabaseError(freshTeamError, `Could not load balance for ${team.name}`);
     if (!freshTeam) throw new Error(`Could not load balance for ${team.name}`);
-    const shortfall = totalSalary - freshTeam.balance;
+    // #9543 · Kontrol 6: er sæsonens løn allerede bogført (en tidligere kørsel nåede
+    // løntrækket), er der ingen lønmangel at låne til. Ellers ville den lavere saldo
+    // efter lønnen udløse et nødlån til løn, der allerede er betalt.
+    // Prøver med en injiceret createEmergencyLoan styrer selv lånene og slår ikke op.
+    const salaryAlreadyBookedFn = deps.salaryAlreadyBooked
+      ?? (createEmergencyLoanFn === createEmergencyLoan ? salaryAlreadyBooked : async () => false);
+    const bookedSalary = Boolean(seasonId) && await salaryAlreadyBookedFn(supabaseClient, team.id, seasonId);
+    const shortfall = bookedSalary ? 0 : totalSalary - freshTeam.balance;
     // #9543 · Rapporten viser det, der faktisk blev udbetalt i denne kørsel (0 ved
     // en idempotent genkørsel), ikke underskuddet. Lønmanglen styrer tælleren.
     emergencyLoanAmount = recoveredPrincipal;
