@@ -157,6 +157,7 @@ const SECTION_DEFS = [
       { id: "extendContract", kind: "text" },
       { id: "freeAgents", kind: "text" },
       { id: "contractWarnings", kind: "text" },
+      { id: "seasonChangeReminder", kind: "text" },
     ],
   },
   {

@@ -34,7 +34,7 @@
 #   verified  YYYY-MM-DD — hvornår tilstanden sidst blev verificeret mod kode/prod
 #   note      max 1 linje. Kun det der ikke kan udledes af felterne ovenfor.
 #             Obligatorisk ved state: dormant.
-#   roadmap_en / roadmap_da / roadmap_horizon (this_week|next_week|season_N|qN_YYYY|yYYYY, valgfri; #7895) - spillerens
+#   roadmap_en / roadmap_da / roadmap_horizon (YYYY-MM for nye loefter, #9136; ogsaa this_week|next_week|season_N|qN_YYYY|yYYYY, valgfri; #7895) - spillerens
 #             roadmap-tekst (#6693), godkendt af ejeren. Kraeves for spillervendte
 #             flag (flag + area ikke ops) naar state er beta; building/dormant giver
 #             kun en advarsel. scripts/roadmap-sync-registry.mjs opretter punktet
@@ -242,7 +242,7 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motoren tilsluttet bag startstempel og 'Angrib på'-vælgeren bygget (#8828); jagten (trin 5) og kalibreringen mangler før tænding."
+    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget (#8828); jagten (trin 5) og kalibreringen mangler."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
@@ -254,7 +254,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
     verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 fødes som off af migrationen (2026-12-16-9357), der også tilføjer stempelkolonnen på races; før migrationen findes rækken ikke, og koden læser det som slukket. Reglen er bygget bag startstempel (kun etapeløb der starter efter tænding); migration og tænding er ejerens, omregning af kørte løb er et særskilt skridt."
+    note: "Nøgle team_class_per_stage_9357 off (migration 2026-12-16-9357). Kun etapeløb, der starter efter tænding. Ejeren tænder; omregning af kørte løb er et særskilt skridt."
     decision: taend
     decide_by: 2026-12-31
 
@@ -824,9 +824,21 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    note: "Seedes off efter merge. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
     decision: ejer-beslutning
     decide_by: 2027-01-05
+
+  - id: table-foundation-9329
+    area: squad
+    title_en: "Shared table"
+    title_da: "Fælles tabel"
+    state: building
+    flag: table_rider_database_9329
+    epic: 9329
+    verified: 2026-12-17
+    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
 
   - id: contracts
     area: squad
@@ -1335,7 +1347,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 5841
     verified: 2026-11-25
-    note: "Ejer 25/11: S6 materialiseres manuelt. Automatisk kalender fra S7. Kontakten har ingen række i prod 25/11 (= off)."
+    note: "Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
@@ -1347,6 +1359,18 @@ features:
     ssot: docs/SEASON_TRANSITION_CHECKLIST.md
     verified: 2026-10-17
     note: Manuelt admin-skift efter runbooken (#1155).
+
+  - id: season-transition-reminder
+    area: season
+    title_en: Reminder before the season change
+    title_da: Påmindelse før sæsonskiftet
+    state: building
+    ssot: docs/COMMS_PLAYBOOK.md
+    epic: 7250
+    verified: 2026-12-17
+    note: "Nøgle season_transition_reminder_enabled, off; ejeren tænder."
+    decision: taend
+    decide_by: 2026-12-19
 
   - id: season-auto-transition
     area: season

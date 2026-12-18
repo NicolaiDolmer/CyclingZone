@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { runOfflineSeasonGates, makeFixtureSupabase } from "../scripts/dev/seasonCalendarGatesOffline.mjs";
 import { seniorAnchorsFromPlan, buildMiniEditionRow } from "./youthMiniEditions7471.js";
 import { materializeTierCalendars } from "./tierCalendarMaterializer.js";
+import { loadIdentityCatalogFixture } from "../scripts/dev/lib/identityCatalogFixture.mjs";
 import { S6_FINISH_TARGETS, S6_FINISH_TOLERANCE_PP, s6FinishShares } from "./stageFinaleMetrics.js";
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), "__fixtures__");
@@ -15,11 +16,13 @@ const SEEDS = [1, 2, 3, 4, 5];
 
 test("#8830 S6: hver division og hvert ungdomsniveau ligger i afslutningsmaalet (+-2 point)", { timeout: 600000 }, async () => {
   const youthFx = JSON.parse(readFileSync(join(FIX, "youthMiniEditions7471.json"), "utf8"));
-  const catalog = JSON.parse(readFileSync(join(FIX, "racePoolCatalog.prod.json"), "utf8")).catalog;
+  // #9431: kataloget med de typer og faste ruter, prod har. Uden dem måltes D1 på et forældet katalog.
+  const fixture = loadIdentityCatalogFixture();
+  const { catalog } = fixture;
   /** @type {Record<string, any[]>} */
   const stagesBy = {};
   for (const seed of SEEDS) {
-    const r = await runOfflineSeasonGates({ seasonNumber: 6, firstDay: "2026-11-30", lastDay: "2026-12-26", raceDayTarget: 140, baseSeed: seed });
+    const r = await runOfflineSeasonGates({ seasonNumber: 6, firstDay: "2026-11-30", lastDay: "2026-12-26", raceDayTarget: 140, baseSeed: seed, fixture });
     for (const t of r.plan.planTiers) for (const [, st] of t.profilesByPoolRaceId) (stagesBy[`D${t.tier}`] ??= []).push(...st);
     const d1 = r.plan.planTiers.find((t) => t.tier === 1);
     const anchors = seniorAnchorsFromPlan({ tierPlan: d1, catalog });
@@ -50,9 +53,6 @@ test("#8830 S6: hver division og hvert ungdomsniveau ligger i afslutningsmaalet 
     lines.push(`${level}: opad ${sh.up.toFixed(1)} % · flad spurt ${sh.flatSprint.toFixed(1)} % (n=${sh.n})`);
     for (const [key, [lo, hi]] of /** @type {Array<[string, number[]]>} */ (Object.entries(target))) {
       const v = /** @type {any} */ (sh)[key];
-      // #8870: testkataloget er forældet i forhold til prod. Offline doemmes D1 derfor kun i den
-      // retning, ejeren bad om (nok opad, ikke for meget spurt). Fjernes, naar fixturen er genopfrisket.
-      if (level === "D1" && key === "up" && v > hi + tol) continue;
       if (v < lo - tol || v > hi + tol) brud.push(`${level} ${key} ${v.toFixed(1)} % uden for ${lo}-${hi} ±${tol}`);
     }
   }

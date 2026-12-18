@@ -1675,6 +1675,10 @@
       "contractWarnings": {
         "title": "Voor welke renners krijg je contractwaarschuwingen?",
         "text": "Contractwaarschuwingen gelden voor je senioren, U23-renners, junioren en academierenners. Bij de seizoenswissel krijg je één bericht met de renners van wie het contract in het nieuwe seizoen afloopt, met hun selectie en waarde. Je krijgt ook een waarschuwing als je een renner aantrekt of van selectie verandert en zijn contract dit seizoen afloopt. Je kunt contracten voor alle selecties verlengen op het tabblad Contracten bij Mijn ploeg. Renners die bij de seizoenswissel worden vrijgegeven, staan samen in een apart bericht. Een selectiewissel verandert het contract niet en de bestaande looptijd van het eerste contract van academierekruten blijft gelijk."
+      },
+      "seasonChangeReminder": {
+        "title": "Herinnering voor de seizoenswissel",
+        "text": "Je krijgt 7 dagen voor de seizoenswissel een herinnering in je inbox en 2 dagen ervoor nog een, als je renners verliest door aflopende contracten of omdat ze stoppen. Daarin staan de renners en de datum. Ploegen op pauze krijgen die niet."
       }
     },
     "academy": {
