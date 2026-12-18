@@ -8,6 +8,7 @@ import {
   executedStagesInWindow, wonFromBreakaway,
   ENGINE_TIMELINE_VERSION, REALISM_DRIFT_METRICS, buildRealismRaces, evaluateRealism, gapSeconds, realismSummaryLine, renderRealismSection,
   EXIT_DEVIATIONS,
+  EXIT_DRY_RUN_DEVIATIONS,
 } from "./weeklyEngineDrift2557.mjs";
 import { DRIFT_GROUPS, DRIFT_MEASURE_KEYS, parseWeeklyEngineDriftThresholds } from "../../lib/weeklyEngineDriftThresholds.ts";
 import { parseRealismGateBands } from "../../lib/realismGateBands.ts";
@@ -751,3 +752,17 @@ function fakeDb(data, { thresholds, configError, realismBands } = {}) {
     },
   });
 }
+
+test("main: dry-run med afvigelser giver exit 5, ikke 4, fordi intet er leveret (#8331)", async () => {
+  let sent = 0;
+  const code = await main({
+    env: { ...ENV, WEEKLY_DRIFT_DRY_RUN: "1" },
+    makeDb: () => fakeDb(oneDayRaw(), { thresholds: THRESHOLDS }),
+    loadModules: async () => fakeModules(),
+    fetchFn: async () => { sent += 1; return { ok: true }; },
+    log: () => {}, errorLog: () => {}, now: NOW,
+  });
+  assert.equal(code, EXIT_DRY_RUN_DEVIATIONS);
+  assert.notEqual(EXIT_DRY_RUN_DEVIATIONS, EXIT_DEVIATIONS);
+  assert.equal(sent, 0);
+});

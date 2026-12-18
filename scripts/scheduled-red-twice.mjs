@@ -11,6 +11,10 @@
 // Engine Drifts to crons, hvor den ene altid springer rapporten over), tæller ikke: den
 // har ikke kørt selve tjekket.
 //
+// Kan et workflow ikke afgøres (for mange ignorerede kørsler) eller ikke læses (API-fejl),
+// står det i issuet som "uafgjort" eller "kunne ikke læses", og issuet lukkes aldrig på
+// et ufuldstændigt grundlag (#8331). Deaktiverede workflows læses med `gh run list --all`.
+//
 // Workflowet bliver kun rødt, hvis selve tjekket ikke kan køre (API-fejl), ikke af fund:
 // fundene står i issuet, så de ikke drukner i ugentlig rød støj.
 //
@@ -52,18 +56,24 @@ export function isGateOnly(jobs) {
 }
 
 /**
- * Status for ét workflow ud fra dets planlagte og manuelle kørsler.
+ * Status for ét workflow ud fra dets planlagte og manuelle kørsler. `scheduleComplete` og
+ * `dispatchComplete` er falske, når der kan findes flere kørsler end dem, der blev hentet:
+ * så bliver et resultat, der ellers ville være "intet fund" eller "rød", til 'undecided'.
  * En kørsel med `gateOnly: true` tæller som oversprunget. Kun en grøn manuel kørsel på main,
  * hvor mere end gate-jobbet kørte, markerer tjekket som rettet (#8331).
- * @returns {null | { state: 'red-twice' | 'fixed-pending', runs: object[], fix?: object }}
+ * @returns {null | { state: 'red-twice' | 'fixed-pending' | 'undecided', runs: object[], fix?: object, reason?: string }}
  */
-export function classify(scheduleRuns, dispatchRuns = []) {
+export function classify(scheduleRuns, dispatchRuns = [], { scheduleComplete = true, dispatchComplete = true } = {}) {
   const settled = newestFirst(scheduleRuns).filter((r) => !IGNORED.has(r.conclusion) && !r.gateOnly);
   const lastTwo = settled.slice(0, 2);
-  if (lastTwo.length < 2 || !lastTwo.every((r) => RED.has(r.conclusion))) return null;
+  if (lastTwo.some((r) => !RED.has(r.conclusion))) return null;
+  if (lastTwo.length < 2) {
+    return scheduleComplete ? null : { state: 'undecided', runs: lastTwo, reason: 'for få afgjorte planlagte kørsler blandt de hentede' };
+  }
   const fix = newestFirst(dispatchRuns).find((r) => r.conclusion === 'success' && !r.gateOnly
     && (r.headBranch ?? 'main') === 'main' && String(r.createdAt) > String(lastTwo[0].createdAt));
-  return fix ? { state: 'fixed-pending', runs: lastTwo, fix } : { state: 'red-twice', runs: lastTwo };
+  if (fix) return { state: 'fixed-pending', runs: lastTwo, fix };
+  return dispatchComplete ? { state: 'red-twice', runs: lastTwo } : { state: 'undecided', runs: lastTwo, reason: 'for mange manuelle kørsler efter den seneste fejl til at se dem alle' };
 }
 
 const day = (iso) => String(iso).slice(0, 10);
@@ -72,6 +82,8 @@ const runLink = (r) => `[${day(r.createdAt)}](${r.url})`;
 export function buildIssueBody(findings, now, repo) {
   const red = findings.filter((f) => f.state === 'red-twice');
   const pending = findings.filter((f) => f.state === 'fixed-pending');
+  const undecided = findings.filter((f) => f.state === 'undecided');
+  const errors = findings.filter((f) => f.state === 'error');
   const lines = [
     `Opdateret ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC af \`scripts/scheduled-red-twice.mjs\` (#8331).`,
     '',
@@ -88,6 +100,16 @@ export function buildIssueBody(findings, now, repo) {
     for (const f of pending) lines.push(`| ${f.name} | ${f.runs.map(runLink).join(', ')} | ${runLink(f.fix)} |`);
     lines.push('');
   }
+  if (undecided.length) {
+    lines.push(`### Uafgjort (${undecided.length})`, '', 'Tjekket kunne ikke afgøres ud fra de hentede kørsler, så issuet lukkes ikke.', '', '| Tjek | Røde kørsler fundet | Hvorfor |', '|---|---|---|');
+    for (const f of undecided) lines.push(`| ${f.name} | ${f.runs.length ? f.runs.map(runLink).join(', ') : 'ingen'} | ${f.reason} |`);
+    lines.push('');
+  }
+  if (errors.length) {
+    lines.push(`### Kunne ikke læses (${errors.length})`, '', '| Tjek | Fil | Fejl |', '|---|---|---|');
+    for (const f of errors) lines.push(`| ${f.name} | \`${f.file}\` | ${f.error} |`);
+    lines.push('');
+  }
   lines.push('Et rettet tjek køres én gang med `workflow_dispatch`, før opgaven kaldes færdig.');
   return lines.join('\n');
 }
@@ -96,9 +118,9 @@ function defaultGh(args) {
   return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Afsluttede kørsler på main for én event. */
-export function listRuns(gh, repo, file, event, limit = 5) {
-  const raw = gh(['run', 'list', '--repo', repo, '--workflow', file, '--event', event, '--branch', 'main', '--status', 'completed', '--limit', String(limit), '--json', 'conclusion,createdAt,databaseId,headBranch,url']);
+/** Afsluttede kørsler på main for én event; `--all` tager deaktiverede workflows med. */
+export function listRuns(gh, repo, file, event, limit = 5, extra = []) {
+  const raw = gh(['run', 'list', '--repo', repo, '--workflow', file, '--all', '--event', event, '--branch', 'main', '--status', 'completed', ...extra, '--limit', String(limit), '--json', 'conclusion,createdAt,databaseId,headBranch,url']);
   return JSON.parse(raw || '[]');
 }
 
@@ -114,11 +136,14 @@ export const SCHEDULE_LIMITS = [10, 40, 100];
 /**
  * Planlagte kørsler på main, nyeste først, til og med de to seneste afgjorte.
  * Grønne kørsler med kun gate-job markeres `gateOnly`. Loftet gælder før filtreringen,
- * så er der for få afgjorte kørsler, hentes der flere (#8331).
+ * så er der for få afgjorte kørsler, hentes der flere (#8331). `complete` er falsk, hvis
+ * også det højeste loft var fyldt uden to afgjorte kørsler.
+ * @returns {{ runs: object[], complete: boolean }}
  */
 export function listScheduleRuns(gh, repo, file) {
   const gateOnly = new Map();
   let out = [];
+  let complete = false;
   for (const limit of SCHEDULE_LIMITS) {
     const runs = listRuns(gh, repo, file, 'schedule', limit);
     out = [];
@@ -131,15 +156,37 @@ export function listScheduleRuns(gh, repo, file) {
       out.push(run);
       settled += 1;
     }
-    if (settled >= 2 || runs.length < limit) break;
+    complete = settled >= 2 || runs.length < limit;
+    if (complete) break;
   }
-  return out;
+  return { runs: out, complete };
 }
 
-/** Manuelle kørsler på main; grønne kørsler med kun gate-job markeres `gateOnly`. */
-export function listDispatchRuns(gh, repo, file) {
-  return listRuns(gh, repo, file, 'workflow_dispatch', 5)
+export const DISPATCH_LIMIT = 100;
+
+/**
+ * Manuelle kørsler på main oprettet efter `after` (ISO-tid); grønne med kun gate-job
+ * markeres `gateOnly`. `complete` er falsk, hvis loftet var fyldt.
+ * @returns {{ runs: object[], complete: boolean }}
+ */
+export function listDispatchRuns(gh, repo, file, after) {
+  const runs = listRuns(gh, repo, file, 'workflow_dispatch', DISPATCH_LIMIT, ['--created', `>=${String(after).slice(0, 10)}`])
+    .filter((r) => String(r.createdAt) > String(after))
     .map((run) => (gateOnlyRun(gh, repo, run) ? { ...run, gateOnly: true } : run));
+  return { runs, complete: runs.length < DISPATCH_LIMIT };
+}
+
+/** Status for ét workflow; en læsefejl bliver til et fund i stedet for at vælte rapporten. */
+export function checkWorkflow(gh, repo, wf) {
+  try {
+    const schedule = listScheduleRuns(gh, repo, wf.file);
+    const first = classify(schedule.runs, [], { scheduleComplete: schedule.complete });
+    if (!first || first.state !== 'red-twice') return first;
+    const dispatch = listDispatchRuns(gh, repo, wf.file, first.runs[0].createdAt);
+    return classify(schedule.runs, dispatch.runs, { dispatchComplete: dispatch.complete });
+  } catch (err) {
+    return { state: 'error', runs: [], error: String(err?.message || err).split('\n')[0].slice(0, 200) };
+  }
 }
 
 export function findExistingIssueNumber(gh, repo) {
@@ -164,11 +211,11 @@ export function main(argv = process.argv.slice(2), { gh = defaultGh, log = conso
   const dir = workflowsDir || fileURLToPath(new URL('../.github/workflows/', import.meta.url));
   const findings = [];
   for (const wf of scheduledWorkflows(dir)) {
-    const status = classify(listScheduleRuns(gh, opts.repo, wf.file), listDispatchRuns(gh, opts.repo, wf.file));
+    const status = checkWorkflow(gh, opts.repo, wf);
     if (status) findings.push({ ...wf, ...status });
   }
-  const red = findings.filter((f) => f.state === 'red-twice').length;
-  log(`scheduled-red-twice: ${red} rød(e) to gange i træk, ${findings.length - red} rettet og afventer planlagt kørsel.`);
+  const count = (s) => findings.filter((f) => f.state === s).length;
+  log(`scheduled-red-twice: ${count('red-twice')} rød(e) to gange i træk, ${count('fixed-pending')} rettet og afventer planlagt kørsel, ${count('undecided')} uafgjort, ${count('error')} kunne ikke læses.`);
   for (const f of findings) log(`  ${f.state}: ${f.name} (${f.file})`);
   const body = buildIssueBody(findings, now, opts.repo);
   if (opts.dryRun) {
@@ -191,7 +238,8 @@ export function main(argv = process.argv.slice(2), { gh = defaultGh, log = conso
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
-    main();
+    // Læsefejl står i issuet, men gør også jobbet rødt: så er selve tjekket ikke kørt helt.
+    if (main().findings.some((f) => f.state === 'error')) process.exitCode = 1;
   } catch (err) {
     console.error(`scheduled-red-twice: ${err.message}`);
     process.exit(1);

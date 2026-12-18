@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildIssueBody, classify, isGateOnly, LABEL_DESC, main, MARKER_LABEL, SCHEDULE_LIMITS, scheduledWorkflows } from './scheduled-red-twice.mjs';
+import { buildIssueBody, classify, DISPATCH_LIMIT, isGateOnly, LABEL_DESC, main, MARKER_LABEL, SCHEDULE_LIMITS, scheduledWorkflows } from './scheduled-red-twice.mjs';
 
 const NOW = new Date('2026-12-18T07:30:00Z');
 
@@ -58,10 +58,11 @@ test('buildIssueBody: begge sektioner med links', () => {
   assert.match(body, /\| Beta \| .* \| \[2026-12-15\]\(https:\/\/x\/5\) \|/);
 });
 
-function fakeGh({ runs, issue = null, jobs = {} }) {
+function fakeGh({ runs, issue = null, jobs = {}, fail = [] }) {
   const calls = [];
   const gh = (args) => {
     calls.push(args);
+    if (args[0] === 'run' && fail.includes(args[args.indexOf('--workflow') + 1])) throw new Error('HTTP 404: workflow not found\nmere');
     if (args[0] === 'run' && args[1] === 'view') return JSON.stringify({ jobs: jobs[args[2]] || [] });
     if (args[0] === 'run') {
       // Som gh: filtrér på --branch, nyeste først, og hold --limit.
@@ -154,4 +155,47 @@ test('main: loftet gælder før filtreringen, så der hentes flere, til to afgjo
   assert.deepEqual(res.findings[0].runs.map((r) => r.databaseId), [41, 42]);
   const limits = calls.filter((a) => a[0] === 'run' && a[1] === 'list' && a.includes('schedule')).map((a) => a[a.indexOf('--limit') + 1]);
   assert.deepEqual(limits, ['10', '40']);
+});
+
+test('classify: ufuldstændigt grundlag giver uafgjort, aldrig intet fund', () => {
+  assert.equal(classify([run('2026-12-14', 'failure')], [], { scheduleComplete: false }).state, 'undecided');
+  assert.equal(classify([], [], { scheduleComplete: false }).state, 'undecided');
+  assert.equal(classify([run('2026-12-14', 'success')], [], { scheduleComplete: false }), null, 'en grøn seneste kørsel afgør det');
+  const sched = [run('2026-12-14', 'failure'), run('2026-12-07', 'failure')];
+  assert.equal(classify(sched, [], { dispatchComplete: false }).state, 'undecided');
+  assert.equal(classify(sched, [{ ...run('2026-12-15', 'success'), headBranch: 'main' }], { dispatchComplete: false }).state, 'fixed-pending');
+});
+
+const many = (n, conclusion, start) => Array.from({ length: n }, (_, i) => run(new Date(Date.parse(start) - i * 60000).toISOString(), conclusion, `${conclusion}-${i}`));
+
+test('main: over 100 ignorerede planlagte kørsler = uafgjort, og et åbent issue lukkes ikke', () => {
+  const limit = SCHEDULE_LIMITS.at(-1);
+  const { gh, calls } = fakeGh({ issue: 7, runs: { 'a.yml:schedule': [...many(limit, 'cancelled', '2026-12-14T23:00:00Z'), run('2026-12-07', 'failure', 1), run('2026-11-30', 'failure', 2)] } });
+  const res = main(['--repo', 'o/r'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
+  assert.equal(res.findings[0].state, 'undecided');
+  assert.ok(!calls.some((a) => a[0] === 'issue' && a[1] === 'close'), 'issuet må ikke lukkes');
+  assert.ok(calls.some((a) => a[0] === 'issue' && a[1] === 'edit'));
+  assert.match(res.body, /### Uafgjort \(1\)/);
+});
+
+test('main: fyldt loft af manuelle kørsler uden en gyldig grøn = uafgjort, ikke rød', () => {
+  const { gh, calls } = fakeGh({ runs: {
+    'a.yml:schedule': [run('2026-12-14', 'failure', 1), run('2026-12-07', 'failure', 2)],
+    'a.yml:workflow_dispatch': many(DISPATCH_LIMIT, 'cancelled', '2026-12-17T23:00:00Z'),
+  } });
+  const res = main(['--repo', 'o/r', '--dry-run'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
+  assert.equal(res.findings[0].state, 'undecided');
+  const dispatch = calls.find((a) => a.includes('workflow_dispatch'));
+  assert.equal(dispatch[dispatch.indexOf('--created') + 1], '>=2026-12-14', 'kun kørsler efter den seneste fejl hentes');
+});
+
+test('main: et workflow, der ikke kan læses, vælter ikke rapporten og lukker ikke issuet; --all tager deaktiverede med', () => {
+  const dir = workflowsDir();
+  writeFileSync(join(dir, 'b.yml'), "name: Beta\non:\n  schedule:\n    - cron: '0 5 * * 1'\n");
+  const { gh, calls } = fakeGh({ issue: 7, fail: ['b.yml'], runs: { 'a.yml:schedule': [run('2026-12-14', 'success')] } });
+  const res = main(['--repo', 'o/r'], { gh, log: () => {}, now: NOW, workflowsDir: dir });
+  assert.deepEqual(res.findings.map((f) => [f.name, f.state, f.error]), [['Beta', 'error', 'HTTP 404: workflow not found']]);
+  assert.ok(!calls.some((a) => a[0] === 'issue' && a[1] === 'close'));
+  assert.match(res.body, /### Kunne ikke læses \(1\)/);
+  assert.ok(calls.filter((a) => a[0] === 'run' && a[1] === 'list').every((a) => a.includes('--all')));
 });

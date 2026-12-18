@@ -106,8 +106,9 @@ jobs:
           WEEKLY_DRIFT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         # #8331: exit 4 = maalte afvigelser, og rapporten ER leveret til digest-issuet (#9031).
         # Det er rapportens indhold, ikke en fejl i tjekket, saa den er groen med en notits.
-        # Alt andet end 0 og 4 er roedt: 2 (konfiguration), 3 (data/levering) og 1, som er
-        # Nodes egen kode, naar scriptet aldrig kom i gang (fx en manglende import).
+        # Alt andet end 0 og 4 er roedt: 2 (konfiguration), 3 (data/levering), 5 (dry-run med
+        # afvigelser: intet leveret) og 1, som er Nodes egen kode, naar scriptet aldrig kom i
+        # gang (fx en manglende import).
         run: |
           set +e
           node scripts/ops/weeklyEngineDrift2557.mjs
@@ -115,6 +116,9 @@ jobs:
           if [ "$code" -eq 4 ]; then
             echo "::notice::Ugerapporten fandt afvigelser; de staar i digest-issuet (#9031)."
             exit 0
+          fi
+          if [ "$code" -eq 5 ]; then
+            echo "::error::Dry-run fandt afvigelser; intet er leveret til digest-issuet."
           fi
           exit "$code"
         working-directory: backend
