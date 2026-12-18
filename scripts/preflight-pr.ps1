@@ -347,7 +347,7 @@ try {
 
   # Spejler .github/workflows/frontend-typecheck.yml's scope-trin (required check).
   Write-Host "== frontend-typecheck-baseline (checkJs-budget pr. fil og kode, #7148/#7582) ==" -ForegroundColor Cyan
-  if (Test-ChangedMatch '^(frontend/|backend/|package\.json$|package-lock\.json$|scripts/ci/typecheck-baseline|scripts/ci/tsc7|\.github/workflows/frontend-typecheck\.yml$)') {
+  if (Test-ChangedMatch '^(frontend/|backend/|package\.json$|package-lock\.json$|scripts/ci/typecheck-baseline|\.github/workflows/frontend-typecheck\.yml$)') {
     node scripts/ci/typecheck-baseline.mjs
     if ($LASTEXITCODE -ne 0) { $failed += "frontend-typecheck-baseline" }
   } else {

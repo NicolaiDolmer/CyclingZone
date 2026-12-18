@@ -2,12 +2,13 @@ import js from "@eslint/js";
 import globals from "globals";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
-import tseslint from "typescript-eslint";
+import { loadTypescriptEslint } from "./tools/eslint-ts/ensure.mjs";
 
-// #5271: typescript-eslint kan kun parse med TypeScript 6-API'et. Derfor peger pakken
-// `typescript` i package.json på @typescript/typescript6, mens `tsc` kommer fra
-// `@typescript/native` (TypeScript 7.0). Det er Microsofts anbefalede side om side-
-// opsætning for 7.0. Ryd op, når typescript-eslint understøtter TypeScript 7.
+// #5271: typescript-eslint kan kun parse med TypeScript 6-API'et, mens frontend (og
+// Vercels build) bruger TypeScript 7. Derfor bor typescript-eslint og TypeScript 6 i
+// tools/eslint-ts med egen lock; ensure.mjs installerer mappen ved behov. Se README'en
+// dér, også for hvornår mappen kan fjernes.
+const tseslint = loadTypescriptEslint();
 const ALL_SOURCE = ["**/*.{js,jsx,ts,tsx}"];
 const TS_SOURCE = ["**/*.{ts,tsx}"];
 

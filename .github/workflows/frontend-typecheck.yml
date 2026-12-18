@@ -51,7 +51,7 @@ jobs:
           fi
           mapfile -t FILES < <(
             git diff --name-only "origin/$BASE_REF...HEAD" \
-              | grep -E '^(frontend/|backend/|package\.json$|package-lock\.json$|scripts/ci/typecheck-baseline|scripts/ci/tsc7|\.github/workflows/frontend-typecheck\.yml$)' || true
+              | grep -E '^(frontend/|backend/|package\.json$|package-lock\.json$|scripts/ci/typecheck-baseline|\.github/workflows/frontend-typecheck\.yml$)' || true
           )
           if [ ${#FILES[@]} -eq 0 ]; then
             echo "relevant=false" >> "$GITHUB_OUTPUT"
@@ -78,6 +78,6 @@ jobs:
       - if: steps.scope.outputs.relevant == 'true'
         run: npm ci --prefix frontend
       - if: steps.scope.outputs.relevant == 'true'
-        run: node --test scripts/ci/typecheck-baseline.test.mjs scripts/ci/tsc7.test.mjs scripts/verify-affected.test.mjs
+        run: node --test scripts/ci/typecheck-baseline.test.mjs scripts/verify-affected.test.mjs
       - if: steps.scope.outputs.relevant == 'true'
         run: node scripts/ci/typecheck-baseline.mjs

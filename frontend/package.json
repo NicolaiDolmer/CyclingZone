@@ -20,7 +20,7 @@
     "test:e2e:update": "node ../scripts/run-verification.mjs node node_modules/@playwright/test/cli.js test --update-snapshots",
     "test:ui": "node ../scripts/run-verification.mjs node node_modules/vitest/vitest.mjs run",
     "test:ui:watch": "vitest",
-    "typecheck:ui": "node ../scripts/ci/tsc7.mjs -p tests/ui",
+    "typecheck:ui": "tsc -p tests/ui",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build -o storybook-static --quiet",
     "lint": "node ../scripts/run-verification.mjs npm-script verify:lint",
@@ -28,7 +28,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write --ignore-unknown .",
     "format:check": "prettier --check --ignore-unknown .",
-    "typecheck": "node ../scripts/ci/tsc7.mjs -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
     "types:gen": "supabase gen types typescript --project-id ghwvkxzhsbbltzfnuhhz > src/types/database.types.ts && node ../scripts/strip-backup-tables-from-types.mjs"
   },
   "dependencies": {
@@ -74,7 +74,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "^6.3.1",
     "browserslist": "^4.29.6",
     "eslint": "^10.16.0",
@@ -87,8 +86,7 @@
     "sirv": "^3.0.2",
     "storybook": "11.0.3",
     "tailwindcss": "4.3.5",
-    "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.75.0",
+    "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "5.1.2",
     "web-features": "^3.50.0"
