@@ -13,7 +13,7 @@
 //      begrænsning som den oprindelige PR-body dokumenterede for
 //      transfer_windows) — nøglen er fremadrettet forberedt, ikke aktivt sat.
 //   2. Ellers: den kommende sæson (seasons.status='upcoming') sin start_date
-//      MINUS én dag kl. 18:00 dansk tid — transitionen kører aftenen FØR
+//      MINUS én dag kl. 17:00 dansk tid — transitionen kører aftenen FØR
 //      sæsonstart (auto-skifte-cron'en er fjernet, #6796; transitionen er en
 //      manuel admin-handling, typisk kørt aftenen før, se
 //      docs/NIGHT_WAVE_RUNBOOK.md).
@@ -29,7 +29,7 @@ export const SEASON_TRANSITION_PLANNED_AT_KEY = "season_transition_planned_at";
 // Fallback-klokkeslættet (dansk tid) transitionen typisk køres på, aftenen
 // før sæsonstart. Ren dokumentation/test-værdi — selve beregningen sker via
 // copenhagenHourToUTC.
-export const TRANSITION_FALLBACK_HOUR_COPENHAGEN = 18;
+export const TRANSITION_FALLBACK_HOUR_COPENHAGEN = 17;
 
 /**
  * Ren beregning — intet DB-kald, fuldt testbar uden supabase-mock.
@@ -192,11 +192,11 @@ export async function fetchSeasonTransitionBoundary(supabase, { now = new Date()
 // er et bevidst senere skifte (eller en anomali), og begge dele skal et menneske se,
 // ikke en stille overskrivning. Før #5592 blev en senere værdi der stadig lå før
 // sæsonens start_date (fx 27/9 kl. 21 for en sæson der starter 28/9) overskrevet med
-// konventionens kl. 18.
+// konventionens kl. 17.
 //
 // `target` (#5592): det skifte kalenderen er planlagt mod (buildSeasonCalendar.js sender
 // resolveEarliestSeasonTransition's værdi), så app_config og kalender aldrig kommer ud af
-// trit. Uden `target` bruges konventionen (aftenen før start_date kl. 18), som før.
+// trit. Uden `target` bruges konventionen (aftenen før start_date kl. 17), som før.
 export async function ensureSeasonTransitionPlannedAt({ supabase, seasonStartDate, target: targetInput = null, now = new Date() } = {}) {
   if (!supabase?.from) return { updated: false, reason: "no-supabase" };
 

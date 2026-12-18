@@ -1,4 +1,6 @@
 {
+  "version": "7.642",
+  "date": "2026-12-18",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Auktionsbeskeder starter med rytteren og åbner hans auktion",
         "body": "En push om en auktion starter nu med rytterens navn og tiden tilbage, fx \"Mikkel Hansen: du er overbudt, 4 min. tilbage\". Byd igen åbner netop den auktion med budfeltet klar, og der bydes ikke, før du trykker Byd. Et tryk på beskeden åbner selve auktionen, også når den er slut. Tallet på app-ikonet tæller nu kun det, der står under Skal handles."
       },
-      "refs": [8784]
+      "refs": [
+        8784
+      ]
     }
   ]
 }

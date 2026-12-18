@@ -1584,7 +1584,7 @@
     "navLabel": "Løbscenter",
     "stageLabel": "Etape {number} af {total}",
     "oneDayLabel": "Endagsløb",
-    "divisionLabel": "Div {tier} pulje {pool}",
+    "divisionLabel": "Division {tier} pulje {pool}",
     "state": {
       "live": "Live",
       "upcoming": "Kommende",

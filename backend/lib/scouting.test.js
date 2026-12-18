@@ -92,6 +92,7 @@ test("deriveScoutState: niveau = antal rows pr. rytter (capped på maxLevel)", (
   ];
   const s = deriveScoutState(rows, "s2");
   assert.equal(s.levels.r1, SCOUTING_CONFIG.maxLevel);
+  assert.equal(s.looks.r1, 4, "#8878: antal kig er ikke capped");
   assert.equal(s.levels.r2, 1);
 });
 
