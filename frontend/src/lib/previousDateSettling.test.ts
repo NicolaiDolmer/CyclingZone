@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { apiFetch, type ApiFetchImpl } from "./apiFetch.ts";
 import {
   announcePreviousDateSettling, isPreviousDateSettlingError, isPreviousDateSettlingResponse,
-  PREVIOUS_DATE_SETTLING, PREVIOUS_DATE_SETTLING_EVENT, refusedForSettlingSince, settlingRefusalMark,
+  PREVIOUS_DATE_SETTLING, PREVIOUS_DATE_SETTLING_EVENT, saveResultOf, showsOwnSaveError, unlessSettling,
 } from "./previousDateSettling.ts";
 
 const json = (status: number, body: unknown): ReturnType<ApiFetchImpl> => {
@@ -56,16 +56,32 @@ test("#9435 isPreviousDateSettlingError genkender koden og resultater med den", 
   assert.equal(isPreviousDateSettlingError(undefined), false);
 });
 
-test("#9435 mærket fortæller true/false-flader, at gemmet blev afvist af denne grund", async () => {
-  const mark = settlingRefusalMark();
-  assert.equal(refusedForSettlingSince(mark), false);
-  await apiFetch("/api/training/fatigue-rules/team", { method: "PUT" }, {
-    retries: 0, fetchImpl: () => json(500, { error: "boom" }),
-  });
-  assert.equal(refusedForSettlingSince(mark), false, "en anden fejl tæller ikke");
-  await apiFetch("/api/training/fatigue-rules/team", { method: "PUT" }, {
-    retries: 0, fetchImpl: () => json(409, { error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING }),
-  });
-  assert.equal(refusedForSettlingSince(mark), true);
-  assert.equal(refusedForSettlingSince(settlingRefusalMark()), false, "et nyt mærke starter forfra");
+// Genkontrol 8a3d0ee0 (P1): afgørelsen hører til hvert kald for sig. Et samtidigt 409 på ét
+// gem må ikke skjule et 500 på et andet.
+test("#9435 samtidigt 409 og 500: 500-fejlen vises stadig", async () => {
+  const [refused, broken] = await Promise.all([
+    apiFetch("https://api.test/api/training/fatigue-rules/team", { method: "PUT" }, {
+      fetchImpl: () => json(409, { error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING }),
+    }),
+    apiFetch("https://api.test/api/training/day-overrides", { method: "PUT" }, {
+      fetchImpl: () => json(500, { error: "boom" }),
+    }),
+  ]);
+  const refusedResult = saveResultOf(refused);
+  const brokenResult = saveResultOf(broken);
+  assert.deepEqual(refusedResult, { ok: false, error: PREVIOUS_DATE_SETTLING });
+  assert.deepEqual(brokenResult, { ok: false, error: "boom" });
+  // Hver flade spørger om sit eget kald: 500-fladen viser sin besked, 409-fladen ikke.
+  assert.equal(unlessSettling(brokenResult, "error"), "error");
+  assert.equal(unlessSettling(refusedResult, "error"), null);
+  // En handling med flere gem: én 500 blandt afvisninger giver stadig den egne besked.
+  assert.equal(showsOwnSaveError([refusedResult, brokenResult]), true);
+  assert.equal(showsOwnSaveError([refusedResult, refusedResult]), false);
+});
+
+test("#9435 saveResultOf: gemt, kode fra errorCode eller error, ellers failed", () => {
+  assert.deepEqual(saveResultOf({ ok: true, data: { ok: true } }), { ok: true });
+  assert.deepEqual(saveResultOf({ ok: false, data: { errorCode: PREVIOUS_DATE_SETTLING, error: "x" } }), { ok: false, error: PREVIOUS_DATE_SETTLING });
+  assert.deepEqual(saveResultOf({ ok: false, data: { error: "train_now_locked" } }), { ok: false, error: "train_now_locked" });
+  assert.deepEqual(saveResultOf({ ok: false, data: null }), { ok: false, error: "failed" });
 });

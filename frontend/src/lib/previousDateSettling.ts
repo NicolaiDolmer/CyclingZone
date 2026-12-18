@@ -22,32 +22,26 @@ export function isPreviousDateSettlingError(value: unknown): boolean {
   return !!value && typeof value === "object" && (value as { error?: unknown }).error === PREVIOUS_DATE_SETTLING;
 }
 
-// Gem-flader, der kun får true/false tilbage, kan ikke se koden. De tager et mærke før gem
-// og spørger bagefter, om en afvisning er meldt siden. Tælleren stiger kun i apiFetch.
-let settlingRefusals = 0;
-
-/** Mærket før et gem: antal afvisninger meldt indtil nu. */
-export function settlingRefusalMark(): number {
-  return settlingRefusals;
+/** Én egen fejlbesked for ét gem: null, hvis netop dette kald blev afvist af denne grund. */
+export function unlessSettling<T>(result: unknown, value: T): T | null {
+  return isPreviousDateSettlingError(result) ? null : value;
 }
 
-/** Er en afvisning meldt efter mærket? Så viser fladen ingen egen fejlbesked. */
-export function refusedForSettlingSince(mark: number): boolean {
-  return settlingRefusals > mark;
+/** Flere gem i én handling: egen fejlbesked, hvis mindst ét gem fejlede af en anden grund. */
+export function showsOwnSaveError(failures: readonly unknown[]): boolean {
+  return failures.some((failure) => !isPreviousDateSettlingError(failure));
 }
 
-/**
- * Til en gem-handling: tag mærket ved start, og send hver egen fejlbesked gennem den
- * returnerede funktion. Blev gemmet afvist af denne grund, bliver beskeden til null.
- */
-export function settlingGuard(): <T>(value: T) => T | null {
-  const mark = settlingRefusalMark();
-  return (value) => (refusedForSettlingSince(mark) ? null : value);
+/** Et apiFetch-svar som gem-resultat, så kalderen kan se sin egen fejlkode. */
+export function saveResultOf(res: { ok: boolean; data?: unknown }): { ok: boolean; error?: string } {
+  if (res.ok) return { ok: true };
+  const body = res.data && typeof res.data === "object" ? res.data as { errorCode?: unknown; error?: unknown } : {};
+  const code = body.errorCode ?? body.error;
+  return { ok: false, error: typeof code === "string" ? code : "failed" };
 }
 
-/** Meld afvisningen til striben. Uden window (SSR, node-tests) sker kun optællingen. */
+/** Meld afvisningen til striben. Uden window (SSR, node-tests) sker intet. */
 export function announcePreviousDateSettling(target: EventTarget | undefined = globalThis.window): void {
-  settlingRefusals += 1;
   if (!target || typeof target.dispatchEvent !== "function") return;
   try { target.dispatchEvent(new Event(PREVIOUS_DATE_SETTLING_EVENT)); } catch { /* ingen Event-konstruktør */ }
 }

@@ -14,12 +14,12 @@ const read = (rel: string) => readFileSync(join(src, rel), "utf8");
 // Flader, hvis gem rammer en rute bag midnightSaveGuard / plan-låsen.
 const SURFACES: Record<string, RegExp> = {
   "pages/TrainingPage.jsx": /isPreviousDateSettlingError/,
-  "components/training/r5/ProgramR5.tsx": /settlingGuard\(\)/,
-  "components/training/r5/ProgramWeekV2.tsx": /settlingGuard\(\)/,
-  "components/training/r5/GroupsTabV2.tsx": /settlingGuard\(\)/,
-  "components/training/groups/TrainingGroupDialog.tsx": /settlingGuard\(\)/,
-  "components/training/r5/DayOverrideV1.tsx": /settlingGuard\(\)/,
-  "components/training/FatigueRulePanel.tsx": /settlingGuard\(\)/,
+  "components/training/r5/ProgramR5.tsx": /isPreviousDateSettlingError|unlessSettling/,
+  "components/training/r5/ProgramWeekV2.tsx": /isPreviousDateSettlingError|unlessSettling/,
+  "components/training/r5/GroupsTabV2.tsx": /isPreviousDateSettlingError|unlessSettling/,
+  "components/training/groups/TrainingGroupDialog.tsx": /unlessSettling/,
+  "components/training/r5/DayOverrideV1.tsx": /isPreviousDateSettlingError/,
+  "components/training/FatigueRulePanel.tsx": /unlessSettling/,
   "components/planning/SeasonMatrixView.tsx": /isPreviousDateSettlingError/,
   "pages/SeasonPlannerPage.jsx": /isPreviousDateSettlingError/,
   "components/klub/StaffPanel.jsx": /isPreviousDateSettlingError/,
@@ -31,12 +31,13 @@ test("#9435 hver gem-flade bag gem-vagten tier ved previous_date_settling", () =
   for (const [rel, guard] of Object.entries(SURFACES)) assert.match(read(rel), guard, rel);
 });
 
-test("#9435 programfanerne sender hver egen gem-fejl gennem vagten", () => {
+test("#9435 programfanerne afgør hver egen gem-fejl ud fra kaldets eget svar", () => {
   for (const rel of ["components/training/r5/ProgramR5.tsx", "components/training/r5/ProgramWeekV2.tsx", "components/training/r5/GroupsTabV2.tsx"]) {
     const text = read(rel);
-    assert.doesNotMatch(text, /setDialogError\(true\)/, `${rel}: dialogfejl uden vagt`);
-    assert.doesNotMatch(text, /(?<!quiet\()\{ tone: "error", text: tR5\("programR5\.saveError"\) \}/, `${rel}: note uden vagt`);
+    // Et afvist kald giver dialogfejl kun, når koden ikke er previous_date_settling; catch (undtagelse) viser altid.
+    assert.doesNotMatch(text, /if \(!result\.ok\) \{ setDialogError\(true\)/, `${rel}: dialogfejl uden vagt`);
     assert.doesNotMatch(text, /setNote\(tR5\("programR5\.saveError"\)\)/, `${rel}: note uden vagt`);
+    assert.doesNotMatch(text, /settlingGuard/, `${rel}: den globale tæller er væk (genkontrol 8a3d0ee0)`);
   }
 });
 
@@ -46,4 +47,10 @@ test("#9435 den lokale ventetekst er væk fra træningssiden", () => {
     assert.equal(training.planActionError_previous_date_settling, undefined, lng);
     assert.equal(training.trainNow?.previousSettling, undefined, lng);
   }
+});
+
+test("#9435 ingen global tæller: afgørelsen hører til hvert kald (genkontrol 8a3d0ee0)", () => {
+  const lib = read("lib/previousDateSettling.ts");
+  assert.doesNotMatch(lib, /^let /m, "ingen modul-tilstand");
+  assert.doesNotMatch(lib, /settlingGuard|settlingRefusal/);
 });

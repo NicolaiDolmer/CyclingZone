@@ -55,7 +55,7 @@ import { ProgramAssignmentConfirmation } from "./ProgramR5.tsx";
 import RotationEditor, { type RotationPreviewDay } from "./RotationEditor.tsx";
 import { useTrainingWeek } from "./useTrainingWeek.ts";
 import WeekBlockEditor from "./WeekBlockEditor.tsx";
-import { settlingGuard } from "../../../lib/previousDateSettling.ts"; // #9435
+import { isPreviousDateSettlingError, showsOwnSaveError, unlessSettling } from "../../../lib/previousDateSettling.ts"; // #9435
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsClient = {
@@ -303,7 +303,6 @@ export default function ProgramWeekV2({
     return next;
   });
   const saveRotation = async () => {
-    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     if (!subject) return;
     setSaving(true);
     try {
@@ -316,7 +315,7 @@ export default function ProgramWeekV2({
         clearRotationDraft();
         await Promise.all([groups.reload(), reloadTrainingWeek(), subject.kind === "group" ? programs.reload?.() : undefined]);
       }
-      setNote(result.ok ? { tone: "ok", text: tR5("programR5.saved") } : quiet({ tone: "error", text: tR5("programR5.saveError") }));
+      setNote(result.ok ? { tone: "ok", text: tR5("programR5.saved") } : unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") }));
     } finally {
       setSaving(false);
     }
@@ -383,9 +382,9 @@ export default function ProgramWeekV2({
   // Gem plan: hver rettelse er en felt-skrivning til den eksisterende API (rytter eller gruppe).
   // Indsatsen sendes kun, naar den er rettet og training_effort_levels er on.
   const savePlan = async () => {
-    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     setSaving(true);
     let failed = false;
+    const failures: unknown[] = []; // #9435: hvert kalds egen fejl
     let groupChanged = false;
     const saveCell = async (target: Subject, weekday: string, slotIndex: number, session: string, write?: WeekCellWrite) => {
       if (target.kind !== "group") return programs.setCell(target.id, weekday, slotIndex, session, write);
@@ -404,6 +403,7 @@ export default function ProgramWeekV2({
         const result = await saveCell(target, weekday, 0, block.slots[0], { planKind: "week", weekBlock: block });
         if (!result.ok) {
           failed = true;
+          failures.push(result);
           (unsavedDays[key] ??= {})[weekday] = block;
         }
       }
@@ -417,14 +417,16 @@ export default function ProgramWeekV2({
         if (unsavedDays[key]?.[step.weekday]) continue;
         const write = step.effort === undefined ? undefined : ({ effort: step.effort } as unknown as WeekCellWrite);
         const result = await saveCell(target, step.weekday, step.slotIndex, step.session, write);
-        if (!result.ok) { failed = true; break; }
+        if (!result.ok) { failed = true; failures.push(result); break; }
         delete rest[`${step.weekday}:${step.slotIndex}`];
       }
       if (Object.keys(rest).length) left[key] = rest;
     }
     for (const target of leaving) {
       if (failed) break;
-      failed = !(await leaveRotation(target)).ok;
+      const leaveResult = await leaveRotation(target);
+      failed = !leaveResult.ok;
+      if (failed) failures.push(leaveResult);
       if (!failed && target.kind === "group") groupChanged = true;
     }
     if ([...Object.keys(drafts), ...Object.keys(weekDrafts)].some((key) => parseSubjectKey(key)?.kind === "rider")) await groups.reload();
@@ -432,7 +434,7 @@ export default function ProgramWeekV2({
     setWeekDrafts(unsavedDays);
     await Promise.all([groupChanged ? programs.reload?.() : undefined, weekPriority ? reloadTrainingWeek() : undefined]);
     setSaving(false);
-    setNote(failed ? quiet({ tone: "error", text: tR5("programR5.saveError") }) : { tone: "ok", text: tR5("programR5.saved") });
+    setNote(failed ? (showsOwnSaveError(failures) ? { tone: "error", text: tR5("programR5.saveError") } : null) : { tone: "ok", text: tR5("programR5.saved") });
   };
 
   const discardDrafts = () => {
@@ -444,7 +446,6 @@ export default function ProgramWeekV2({
 
   // --- Skift program: programmet paa den valgte gruppe eller rytter -----------------------
   const putProgram = async () => {
-    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     if (!subject || !putTarget || busy) return;
     setSaving(true);
     setDialogError(false);
@@ -454,7 +455,7 @@ export default function ProgramWeekV2({
         : await programs.applyProgram(putTarget, subject.id);
       const result = applied.ok ? await leaveRotation(subject) : applied;
       if (subject.kind === "rider") await groups.reload();
-      if (!result.ok) { setDialogError(quiet(true) ?? false); return; }
+      if (!result.ok) { setDialogError(!isPreviousDateSettlingError(result)); return; }
       // Den nye uge erstatter den gamle; kladder til den gamle uge gaelder ikke laengere.
       setDrafts((prev) => dropDrafts(prev, [sKey]));
       setWeekDrafts((prev) => dropDrafts(prev, [sKey]));
@@ -462,7 +463,7 @@ export default function ProgramWeekV2({
       setChangeOpen(false);
       setNote({ tone: "ok", text: tR5("programR5.saved") });
     } catch {
-      setDialogError(quiet(true) ?? false);
+      setDialogError(true);
     } finally {
       setSaving(false);
     }
@@ -473,14 +474,13 @@ export default function ProgramWeekV2({
     : null;
   const canRemoveOwn = subject?.kind === "rider" && riderSource?.via === "own" && ownPlanIds.has(subject.id);
   const removeOwnPlan = async () => {
-    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     if (subject?.kind !== "rider") return;
     setSaving(true);
     try {
       const result = await onClearRider(subject.id);
       await groups.reload();
       setDrafts((prev) => dropDrafts(prev, [sKey]));
-      setNote(result.ok ? null : quiet({ tone: "error", text: tR5("programR5.saveError") }));
+      setNote(result.ok ? null : unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") }));
     } finally {
       setSaving(false);
     }
@@ -488,10 +488,9 @@ export default function ProgramWeekV2({
 
   const follow = groups.enabled ? followAgainTarget(subject, groupList) : null;
   const followAgain = async () => {
-    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     if (!follow) return;
     const result = await groups.follow(follow.groupId, follow.riderIds);
-    if (!result.ok) { setNote(quiet({ tone: "error", text: tR5("programR5.saveError") })); return; }
+    if (!result.ok) { setNote(unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") })); return; }
     const keys = follow.riderIds.map((id) => subjectKey({ kind: "rider", id }));
     setDrafts((prev) => dropDrafts(prev, keys));
     setRotationDrafts((prev) => dropDrafts(prev, keys));
@@ -685,23 +684,24 @@ export default function ProgramWeekV2({
       saving={saving}
       onClose={() => { if (!saving) setCopyOpen(false); }}
       onCopy={async (ids, keepPlace) => {
-        const quiet = settlingGuard(); // #9435 "Én besked øverst"
-        if (busy) return;
+            if (busy) return;
         setSaving(true);
         let done = 0;
+        const failures: unknown[] = []; // #9435: hvert kalds egen fejl
         try {
           for (const id of ids) {
             const result = isRotation
               ? await programs.setRotation(id, { planKind: "rotation", passes: rotationPasses, keepPlace })
               : await programs.applyProgram(program!.key, id);
-            if (result.ok && (isRotation || (await leaveRotation({ kind: "rider", id })).ok)) done += 1;
+            const final = result.ok && !isRotation ? await leaveRotation({ kind: "rider", id }) : result;
+            if (final.ok) done += 1; else failures.push(final);
           }
           await groups.reload();
           setNote(done === ids.length
             ? { tone: "ok", text: tR5("programR5.copyDone", { n: done }) }
-            : quiet({ tone: "error", text: tR5("programR5.saveError") }));
+            : showsOwnSaveError(failures) ? { tone: "error", text: tR5("programR5.saveError") } : null);
         } catch {
-          setNote(quiet({ tone: "error", text: tR5("programR5.saveError") }));
+          setNote({ tone: "error", text: tR5("programR5.saveError") });
         } finally {
           setCopyOpen(false);
           setSaving(false);
