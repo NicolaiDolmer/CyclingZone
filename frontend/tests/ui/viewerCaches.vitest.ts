@@ -17,6 +17,9 @@ import { __resetPosthogCaptureForTests, registerPosthogCapture } from "../../src
 vi.mock("../../src/lib/supabase.ts", async (original) =>
   (await import("./support/session.ts")).signedIn(await original()));
 
+/** Fast ur til sessionsvinduet (AGENTS 16): prøverne læser aldrig vægur-tiden. */
+const NOW = Date.UTC(2026, 11, 18, 12, 0, 0);
+
 let currentUser = "user-a";
 vi.mock("../../src/lib/getAuthedUser.js", () => ({
   getAuthedUser: async () => ({ id: currentUser }),
@@ -118,11 +121,11 @@ describe("kontoskift tømmer modul-caches", () => {
     });
 
     it("session_started dedupliker på (konto, session): B's start undertrykkes ikke af A's", async () => {
-      logSessionStart("user-a");
+      logSessionStart("user-a", NOW);
       await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-a"]));
-      logSessionStart("user-a"); // samme konto og session: ingen ny
+      logSessionStart("user-a", NOW); // samme konto og session: ingen ny
       switchAccount("user-b");
-      logSessionStart("user-b");
+      logSessionStart("user-b", NOW);
       await waitFor(() => expect(sent.map((e) => `${e.event_name}:${e.user_id}`))
         .toEqual(["session_started:user-a", "session_started:user-b"]));
     });
@@ -130,24 +133,24 @@ describe("kontoskift tømmer modul-caches", () => {
     // #9537-kontrol 4. Egne konto-id'er, fordi dedupen husker sendte starter for hele modulet.
     it("session_started: A → B → A sender A's start én gang i samme session", async () => {
       switchAccount("user-e");
-      logSessionStart("user-e");
+      logSessionStart("user-e", NOW);
       await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-e"]));
       switchAccount("user-f");
-      logSessionStart("user-f");
+      logSessionStart("user-f", NOW);
       await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-e", "user-f"]));
       switchAccount("user-e");
-      logSessionStart("user-e");
+      logSessionStart("user-e", NOW);
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(sent.map((e) => e.user_id)).toEqual(["user-e", "user-f"]);
     });
 
     it("session_started: et forsøg, som konto-tjekket afviser, spærrer ikke for det næste", async () => {
       switchAccount("user-d"); // auth-hændelsen siger user-c, men den aktuelle konto er user-d
-      logSessionStart("user-c");
+      logSessionStart("user-c", NOW);
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(sent).toEqual([]);
       switchAccount("user-c");
-      logSessionStart("user-c");
+      logSessionStart("user-c", NOW);
       await waitFor(() => expect(sent.map((e) => `${e.event_name}:${e.user_id}`))
         .toEqual(["session_started:user-c"]));
     });
@@ -163,11 +166,11 @@ describe("kontoskift tømmer modul-caches", () => {
         return HttpResponse.json({ id: `team-of-${userId}` });
       }));
       switchAccount("user-h");
-      logSessionStart("user-h");
+      logSessionStart("user-h", NOW);
       await waitFor(() => expect(teamCalls).toBe(1));
       switchAccount("user-i");
       switchAccount("user-h");
-      logSessionStart("user-h");
+      logSessionStart("user-h", NOW);
       await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-h"]));
       release();
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -193,14 +196,14 @@ describe("kontoskift tømmer modul-caches", () => {
       }));
       try {
         switchAccount("user-j");
-        logSessionStart("user-j");
+        logSessionStart("user-j", NOW);
         await waitFor(() => expect(teamCalls).toBe(1));
         capturing = false;
         release();
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(captured).toEqual([]);
         capturing = true;
-        logSessionStart("user-j");
+        logSessionStart("user-j", NOW);
         await waitFor(() => expect(captured).toEqual(["session_started:user-j"]));
       } finally {
         __resetPosthogCaptureForTests();
@@ -209,11 +212,24 @@ describe("kontoskift tømmer modul-caches", () => {
 
     it("session_started: to kald, mens det første er undervejs, sender kun én", async () => {
       switchAccount("user-g");
-      logSessionStart("user-g");
-      logSessionStart("user-g");
+      logSessionStart("user-g", NOW);
+      logSessionStart("user-g", NOW);
       await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-g"]));
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(sent.map((e) => e.user_id)).toEqual(["user-g"]);
+    });
+
+    it("session_started: uret styrer sessionsvinduet, så en ny session efter 30 min sender igen", async () => {
+      // Codex-P1 (#9537): sessionen afgøres af det injicerede ur, ikke af vægur-tiden.
+      switchAccount("user-k");
+      logSessionStart("user-k", NOW);
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-k"]));
+      logSessionStart("user-k", NOW + 29 * 60 * 1000); // samme vindue: ingen ny
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sent).toHaveLength(1);
+      logSessionStart("user-k", NOW + 29 * 60 * 1000 + 31 * 60 * 1000); // vinduet er udløbet: ny session
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-k", "user-k"]));
+      expect(sent[0].event_data.sid).not.toBe(sent[1].event_data.sid);
     });
   });
 

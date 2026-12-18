@@ -365,10 +365,13 @@ export function logEvent(name, data = {}, expectedUserId) {
 const sentSessionStarts = new Set();
 /** @type {Map<string, { generation: number }>} */
 const pendingSessionStarts = new Map();
-/** @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A. */
-export function logSessionStart(userId) {
+/**
+ * @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A.
+ * @param {number} [now] uret til sessionsvinduet; tests giver et fast tidspunkt (AGENTS 16).
+ */
+export function logSessionStart(userId, now) {
   let sid;
-  try { sid = getSessionId(); } catch { sid = null; }
+  try { sid = getSessionId(undefined, now); } catch { sid = null; }
   if (!sid) {
     logEvent("session_started", {}, userId);
     return;
