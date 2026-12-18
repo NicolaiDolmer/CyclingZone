@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from "web-vitals";
 import { useConsent } from "./consent.jsx";
+import { makeAnonVitalReporter } from "./webVitalsAnon.ts";
 
 const ENABLED = import.meta.env.PROD;
 
@@ -34,6 +35,17 @@ function registerWebVitals() {
   onLCP(sendToGa);
   onFCP(sendToGa);
   onTTFB(sendToGa);
+  // #9020: LCP/INP/CLS også anonymt til PostHog (ejer 17/12, "A: Anonymt til
+  // PostHog (Anbefalet)"). Direkte event uden SDK: tilfældigt id pr. måling,
+  // ingen person, session eller fuld adresse, kun rute-skabelon. Se
+  // webVitalsAnon.ts og docs/ANALYTICS_STACK.md.
+  const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
+  if (posthogKey) {
+    const report = makeAnonVitalReporter({ apiKey: posthogKey });
+    onLCP(report);
+    onINP(report);
+    onCLS(report);
+  }
 }
 
 // Mounted inside ConsentProvider. Sender field Core Web Vitals (LCP/INP/

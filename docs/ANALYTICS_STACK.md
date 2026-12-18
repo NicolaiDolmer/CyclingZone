@@ -29,6 +29,7 @@ Hvert værktøj ejer ÉT tal. Er to værktøjer uenige om "det samme", så slå 
 | **Traffic beacon** | Anonym engagement på offentlige sider (`traffic_events`) | Indloggede brugere; identitet | 📄 i drift, cookie-fri og storage-less, ikke samtykke-gatet |
 | **Lighthouse-CI** | LAB Core Web Vitals + bundle-budget som CI-gate | Field-CWV; trafik; ranking | 📄 i drift |
 | **web-vitals til GA4** | FIELD Core Web Vitals fra rigtige brugere (LCP/INP/CLS/FCP/TTFB) | Lab-scores | 📄 i drift, gratis erstatning for betalt Speed Insights |
+| **web-vitals anonymt til PostHog** | FIELD LCP/INP/CLS pr. rute-skabelon og enhedstype (`web_vital_sample`) | Person, session, fuld adresse | 📄 #9020, samme samtykke som GA4-strømmen |
 | **Ahrefs (gratis)** | Backlinks + uafhængig teknisk site-audit | Keyword-volumen (betalt-only), GSC-data | ❓ MCP'en svarer "Insufficient plan" på keywords-explorer og GSC-værktøjerne |
 | **Alunta** | MRR, ARPU, churn, fakturaer | Spilleradfærd | ✅ i drift, se `docs/BILLING_STACK.md` |
 
@@ -83,6 +84,7 @@ Valget gemmes to steder: `localStorage["cz_consent_v1"]` og `users.consent_prefe
 | Clarity | samme, plus `VITE_CLARITY_PROJECT_ID` | `frontend/src/lib/clarityIntegration.jsx` |
 | Vercel Web Analytics | samme, uden env-nøgle | `frontend/src/lib/vercelAnalyticsIntegration.jsx` |
 | web-vitals til GA4 | samme | `frontend/src/lib/webVitalsIntegration.jsx` |
+| web-vitals anonymt til PostHog | samme, plus `VITE_POSTHOG_KEY` | `frontend/src/lib/webVitalsIntegration.jsx`, `frontend/src/lib/webVitalsAnon.ts` |
 | **PostHog** (klient) | **Kører for alle UNDTAGEN aktivt afviste, admin og testkonti** (ejer 6/10, #7811; `isInternalPosthogUser` kræver rolle og holdopslag før identify): `isPosthogAllowed()` er falsk kun når et BESVARET samtykke har `analytics !== true`. Ubesvaret banner = kører, cookieløst. Den mest restriktive af lokal værdi og DB-værdi (`users.consent_preferences`) gælder: en afvisning ét af stederne lukker, også mens DB-skrivningen efter et klik på "afvis" stadig er undervejs. Afvisning undervejs = `optOut()` med det samme. Plus `import.meta.env.PROD` og `VITE_POSTHOG_KEY`. Intet nyt banner | `frontend/src/lib/posthogClient.js`, `frontend/src/lib/posthogIntegration.jsx` |
 | `player_events` (klient) | `hasAnalyticsConsent()` læser `localStorage["cz_consent_v1"]` direkte. **Uændret af PostHog-gaten:** Postgres-skrivningen kræver stadig et aktivt ja; kun PostHog-spejlingen i `logEvent.js` følger PostHog-gaten | `frontend/src/lib/logEvent.js` (`activeSinks()`) |
 | PostHog (server, `first_race_with_own_squad`) | Env `POSTHOG_PROJECT_KEY` på backend ([#6278](https://github.com/NicolaiDolmer/CyclingZone/issues/6278)), aktiv afvisning filtreres før afsendelse | `backend/lib/posthogServer.ts` læser konti med en ny milepæl i `signup_attribution` og spejler source/medium/campaign/content som event-properties og `$set_once`. Uden en række eller ved læsefejl sendes milepælen uden kampagne. |
@@ -234,7 +236,17 @@ Navne med præfikset `feature_` grupperes af `get_sprint_metrics` som "top featu
 
 PR #9035 fjerner browserens PostHog-afsendelse af `web_vital_measured`. PostHog-klienten afviser også eventet før netværksafsendelse. Den tidligere transport tilføjede selv konto- eller klient-id og sessions-id, også med en begrænset payload. Historiske PostHog-målinger kan derfor være knyttet til en konto.
 
-Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side og filter- eller kolonnenavn. Med de felter kan et nyt event ikke måle p75 for LCP, INP eller CLS. Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
+Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side, filter- eller kolonnenavn og **målt værdi** (tilføjet 17/12, ejer ordret "A: Anonymt til PostHog (Anbefalet)", [#9020](https://github.com/NicolaiDolmer/CyclingZone/issues/9020)). Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
+
+**`web_vital_sample` (#9020):** `webVitalsAnon.ts` sender LCP, INP og CLS direkte til `/ingest/i/v0/e/` uden PostHog-SDK'en. `web_vital_measured` er stadig spærret i `posthogClient.js`.
+- **Hvornår:** kun med analytics-samtykke og i prod, samme gate som web-vitals til GA4 (`webVitalsIntegration.jsx`).
+- **Felter:** `metric`, `value` (ms som heltal, CLS med 3 decimaler), `rating`, `route`, `device` (`mobile`/`desktop`) og `load` (`first_load`).
+- **`route`:** rute-skabelonen for den side, besøget startede på, normaliseret med `normalizeUnknownPath` (aldrig query, hash, navne eller id'er).
+- **Anonymitet:**
+  - `distinct_id` er et nyt tilfældigt UUID pr. måling.
+  - `$process_person_profile: false` og `$geoip_disable: true`.
+  - Ingen session, ingen konto og ingen fuld adresse. En test (`webVitalsAnon.test.ts`) fejler, hvis et af disse felter sendes.
+- **p75:** måles pr. `metric`, `route` og `device`.
 
 ### Kun PostHog (`POSTHOG_ONLY_EVENTS`)
 
