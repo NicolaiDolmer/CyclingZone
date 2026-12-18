@@ -289,6 +289,13 @@
     "achievements": "achievements",
     "recentlyUnlocked": "Recently unlocked",
     "noRecentAchievements": "Nothing unlocked yet. Race, bid and build a squad to start collecting.",
+    "achievementCategory": {
+      "auction": "Auctions",
+      "transfer": "Transfers",
+      "team": "Team",
+      "season": "Season",
+      "secret": "Secret"
+    },
     "inProgress": "In progress",
     "progressTowards": "{title}: {current} of {target}",
     "tabOverview": "Overview",

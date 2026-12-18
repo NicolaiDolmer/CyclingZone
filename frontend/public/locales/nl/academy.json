@@ -173,6 +173,10 @@
     },
     "confirmNone": "Verplaatsen",
     "moveNote": "Alleen de selectie verandert. Loon en contract blijven precies zoals ze zijn.",
+    "races": {
+      "tooFew": "Je hebt {count} van minstens {min} renners in {race}. {missing, plural, one {Kies er nog een} other {Kies er nog #}} voor de start.",
+      "more": "en nog {count}"
+    },
     "errors": {
       "same_squad": "De renner zit al in die selectie.",
       "too_old_for_squad": "De renner is te oud voor de selectie {short}.",

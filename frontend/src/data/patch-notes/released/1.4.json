@@ -1,0 +1,87 @@
+{
+  "version": "1.4",
+  "date": "2026-04-17",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Aktivitetsfeed.",
+        "body": "Aktivitetsfeed. Offentlig realtidsstrøm af auktioner, transfers og sæsonhændelser"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Transferrygter.",
+        "body": "Transferrygter. Anonym notifikation når en manager kigger på din rytter (max 1/time per rytter)"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Deadline Day.",
+        "body": "Deadline Day. Rødt countdown-banner på Dashboard de sidste 48 timer inden transfervinduet lukker"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Onboarding guide · 3-trins velkomstguide til nye spil…",
+        "body": "Onboarding guide · 3-trins velkomstguide til nye spillere der endnu ikke har ryttere"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Fejringsanimation.",
+        "body": "Fejringsanimation. Konfetti-modal med animation når du vinder en auktion eller en transfer accepteres"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Mobil forbedringer.",
+        "body": "Mobil forbedringer. RidersPage med horisontal scroll, bedre padding på alle sider"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler.",
+        "body": "Hjælp & Regler. Ny sektion om Aktivitetsfeed og Transferrygter"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "FAQ opdateret med 4 nye spørgsmål",
+        "body": "FAQ opdateret med 4 nye spørgsmål"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner logger automatisk til aktivitetsfeed ved st…",
+        "body": "Auktioner logger automatisk til aktivitetsfeed ved start og sejr"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Transfers logger automatisk til aktivitetsfeed ved ge…",
+        "body": "Transfers logger automatisk til aktivitetsfeed ved gennemførelse"
+      }
+    }
+  ]
+}

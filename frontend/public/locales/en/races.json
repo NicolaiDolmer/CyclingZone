@@ -1008,6 +1008,9 @@
     "partialHint": "{open, plural, one {1 spot open. Your assistant fills it when the race runs.} other {# spots open. Your assistant fills them when the race runs.}}",
     "partialHintShort": "{open, plural, one {1 spot open} other {# spots open}}, {free, plural, one {1 rider free} other {# riders free}} for this race. Your assistant fills what it can.",
     "assistantFillsEmpty": "No riders selected. Your assistant picks the squad when the race runs.",
+    "clearedOutcome": "{count, plural, one {Your team will not start the race, and your assistant will not fill it.} other {Your team will not start # races, and your assistant will not fill them.}}",
+    "clearHint": "Clear selection: your team will not start the race, and your assistant will not fill it.",
+    "clearedUnknown": "This page can't tell right now whether you cleared this race. Reload it to check.",
     "willNotStart": "Fewer than {min} riders. Your team will not start this race.",
     "willNotStartEmpty": "Fewer than {min} riders free for this race. Your team will not start.",
     "willNotStartShort": "Under {min} riders. Does not start.",
@@ -1581,7 +1584,7 @@
     "navLabel": "Race Centre",
     "stageLabel": "Stage {number} of {total}",
     "oneDayLabel": "One day race",
-    "divisionLabel": "Div {tier} pool {pool}",
+    "divisionLabel": "Division {tier} pool {pool}",
     "state": {
       "live": "Live",
       "upcoming": "Upcoming",
@@ -2298,19 +2301,72 @@
     },
     "backToLibrary": "Race library",
     "editionsCount": "{count, plural, one {# edition} other {# editions}}",
-    "editions": "Editions",
     "season": "Season {number}",
+    "bestRiders": "Most successful",
     "noResults": "No results",
-    "bestRiders": "Best riders",
-    "bestRidersSub": "Accumulated across all editions",
     "noResultsYet": "No results yet",
-    "statGc": "{count, plural, one {# overall win} other {# overall wins}}",
-    "statPoints": "{count, plural, one {# point} other {# points}}",
-    "statStageWins": "{count, plural, one {# stage win} other {# stage wins}}",
-    "statTop3": "{count} top-3",
-    "noWins": "No wins",
     "accumulatedTitle": "Accumulated points total",
-    "accumulatedSub": "Top riders by total points across all editions"
+    "accumulatedSub": "Top riders by total points across all editions",
+    "palmares": "Palmarès",
+    "winnersBySeason": "Winners by season",
+    "scrollHint": "Swipe for more columns",
+    "teams": "Teams",
+    "stageWinners": "Stage winners",
+    "winnersShort": "Winners",
+    "teamsHint": "Team names are the teams' names today. Teams without a team page keep the name from the race.",
+    "teamsTop3": {
+      "stageRace": "\"Editions with top 3\" also counts a top 3 on a stage, in a jersey classification or in the team classification. That is why a team can have zeros in the other columns.",
+      "oneDay": "\"Editions with top 3\" also counts a top 3 in the team classification. That is why a team can have zeros in the other columns."
+    },
+    "group": "Group {letter}",
+    "prevEdition": "Previous edition",
+    "nextEdition": "Next edition",
+    "tabsError": "Could not load this tab. Nothing was lost.",
+    "tabsEmpty": {
+      "teams": "No team has a top 3 in this race yet.",
+      "stages": "No stage results for this race yet."
+    },
+    "stage": "Stage {number}",
+    "prevSeason": "Previous season",
+    "nextSeason": "Next season",
+    "viewLabel": "Show history as",
+    "matrixHint": "Point at a rider to light up every place they own.",
+    "bestRidersAcross": "{count, plural, one {Across # edition} other {Across # editions}}",
+    "podium": {
+      "1": "Winner",
+      "2": "2nd",
+      "3": "3rd"
+    },
+    "jersey": {
+      "points": "Points",
+      "mountain": "Mountains",
+      "young": "Youth"
+    },
+    "col": {
+      "teamWins": "Team classification",
+      "seasonsTop3": "Editions with top 3",
+      "stage": "Stage",
+      "season": "Season",
+      "team": "Team",
+      "rider": "Rider",
+      "wins": "Overall wins",
+      "podiums": "Podiums",
+      "stageWins": "Stage wins",
+      "stageTop3": "Stage top 3",
+      "jerseys": "Jersey wins",
+      "points": "Points"
+    },
+    "records": {
+      "mostWins": "Most overall wins",
+      "mostStageWins": "Most stage wins",
+      "overallAndYouth": "Won overall and youth",
+      "strongestNation": "Strongest nation",
+      "shared": "{count} riders share it",
+      "riders": "{count} riders",
+      "times": "{count, plural, one {# time} other {# times}}",
+      "nationLine": "{podiums, plural, one {# podium} other {# podiums}} · {jerseys, plural, one {# jersey} other {# jerseys}}",
+      "nationBasis": "Based on {known} of {total} podium places"
+    }
   },
   "browse": {
     "error": {

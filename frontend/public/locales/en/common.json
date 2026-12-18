@@ -172,12 +172,14 @@
     "unreadForum": "New forum activity",
     "unreadRoadmap": "New roadmap items",
     "selectionReminder": "Squad selection missing before the deadline",
-    "selectionReminderUrgent": "Your team will not start"
+    "selectionReminderUrgent": "Your team will not start",
+    "scrollableContent": "Scrollable content"
   },
   "leaderBadge": "Leader",
   "betaBadge": "Beta",
   "amountInput": {
     "invalid": "Enter a whole number, e.g. 150000 or 150.000",
+    "tooLarge": "The amount is too large. The maximum is {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
@@ -249,10 +251,6 @@
       "later": "Not now",
       "done": "Done. Change it any time under Profile, Notifications."
     },
-    "inboxCard": {
-      "title": "Get a ping when you're outbid",
-      "body": "I'll ping you if someone outbids you in the last minute of an auction, or sends you a transfer offer. By default, nothing between 22:00 and 08:00."
-    },
     "colTopic": "Topic",
     "colPush": "Push",
     "colEmail": "Email",
@@ -289,6 +287,30 @@
         "pending": "Signing your sponsor deal",
         "done": "Sponsor deal signed"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Get around the game faster. Everything still works with mouse and touch.",
+    "then": "then",
+    "groups": {
+      "general": "General",
+      "navigation": "Go to a page"
+    },
+    "items": {
+      "overview": "Show all shortcuts",
+      "search": "Search this page",
+      "searchNote": "Only on pages with a search field. In Firefox it replaces quick find.",
+      "goDashboard": "Dashboard",
+      "goTeam": "My Team",
+      "goTraining": "Daily Training",
+      "goPlanning": "Planning",
+      "goRiders": "Riders",
+      "goResults": "Overview"
+    },
+    "singleKeys": {
+      "label": "Shortcuts with a single key",
+      "hint": "Turn this off if you use a screen reader or voice control. <key>Ctrl</key> or <key>Cmd</key> with <key>/</key> still opens this list."
     }
   }
 }

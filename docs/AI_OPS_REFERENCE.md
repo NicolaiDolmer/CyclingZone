@@ -143,6 +143,18 @@ Hvis valgfri CodeRabbit CLI-review bruges, kan det fx køres med `coderabbit rev
 
 ---
 
+## Backend-tests: fordeling efter målt køretid ([#6864](https://github.com/NicolaiDolmer/CyclingZone/issues/6864))
+
+Det påkrævede check `backend-tests` er et samle-job over tre dele (`backend-test-shard 1/3`..`3/3`). Filerne fordeles ikke efter antal, men efter en committet tidsliste:
+
+- **Tidslisten** er `scripts/ci/backend-test-durations.json` (ms pr. testfil, `defaultMs` til filer uden post, `overheadMs` for de ekstra CI-trin pr. del, `parallelism` = hvor mange filer node:test kører ad gangen, når tiderne er rå CI-målinger). Fordelingen er en simpel, deterministisk greedy i `scripts/ci/backend-test-assign.mjs`: tungeste fil først til den letteste del (node:test sorterer selv filerne i en del efter navn, så rækkefølgen inden for en del styres ikke).
+- **Nye og ukendte filer** får `defaultMs` (gennemsnittet) og falder aldrig ud: alle tre dele udregner den samme fordeling af hele listen af testfiler.
+- **Beviset** står på hver kørsel: `backend-tests` er rødt, hvis en testfil mangler, kører to gange, kører i en anden del end tidslisten tildeler den, eller hvis en del-log mangler. Job-summary viser forventet og målt filtid pr. del.
+- **Fornyelse:** hent artefakterne `backend-test-files-*` fra en grøn main-kørsel (de bærer nu filtiden) og kør `node scripts/ci/backend-test-shards.mjs durations --logs-dir <mappe> --write`. Gør det, når job-summary viser, at en del afviger tydeligt fra de to andre, eller når mange nye testfiler er kommet til. En forældet liste er aldrig farlig, kun mindre balanceret.
+- **Lokalt:** `npm test` kører hele suiten som før; `npm test -- --backend-shard=2/3` kører kun del 2 (samme fordeling som CI).
+
+---
+
 ## Dependency-sync efter git pull
 
 _Flyttet hertil fra `CLAUDE.md` 2026-08-31 per [#2682](https://github.com/NicolaiDolmer/CyclingZone/issues/2682)._

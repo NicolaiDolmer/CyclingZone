@@ -1,0 +1,15 @@
+{
+  "version": "1.45",
+  "date": "2026-04-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Rettet",
+        "body": "Rettet: man kan nu købe en AI/fri rytter på auktion, selvom man er den eneste byder. Fejlen skyldtes at en mislykket budplacering blev vist som succes uden feedback"
+      }
+    }
+  ]
+}

@@ -1,10 +1,11 @@
 {
   "mergeBase": "0b98ff75a9b18a9d267482f3101fd130358ef8d1",
+  "_note9339": "Regenereret #9339 (9/12): kun noeglerne full/training (rider_condition.injury_race_days_left, taeller ikke den koerte dag) er opdateret fra den nye formel; on = off som paa basen. Bevis: med den gamle formel giver koden praecis de gamle tal; alt andet er urort.",
   "scenarios": {
     "noPlanAndRhythm": {
       "missing": {
-        "full": "1dc887fbde87b4934118",
-        "training": "1dc887fbde87b4934118",
+        "full": "227844911482008b0fdd",
+        "training": "227844911482008b0fdd",
         "brake": {
           "00000000-0000-4000-8000-000000001000": "01ac7db41556e381af6e",
           "00000000-0000-4000-8000-000000001001": "832997ba0e1f5f2a51f4",
@@ -19,8 +20,8 @@
         }
       },
       "off": {
-        "full": "1dc887fbde87b4934118",
-        "training": "1dc887fbde87b4934118",
+        "full": "227844911482008b0fdd",
+        "training": "227844911482008b0fdd",
         "brake": {
           "00000000-0000-4000-8000-000000001000": "01ac7db41556e381af6e",
           "00000000-0000-4000-8000-000000001001": "832997ba0e1f5f2a51f4",
@@ -35,8 +36,8 @@
         }
       },
       "on": {
-        "full": "1dc887fbde87b4934118",
-        "training": "1dc887fbde87b4934118",
+        "full": "227844911482008b0fdd",
+        "training": "227844911482008b0fdd",
         "brake": {
           "00000000-0000-4000-8000-000000001000": "01ac7db41556e381af6e",
           "00000000-0000-4000-8000-000000001001": "832997ba0e1f5f2a51f4",

@@ -62,14 +62,14 @@ const ENGINE_V4_RE = /^backend\/lib\/engine\/v4\//;
 const MIGRATION_RE = /^database\/.*\.sql$/i;
 const LOCKFILE_RE = /(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$/;
 const FRONTEND_UI_RE = /^frontend\/(src|index\.html|public\/(?!locales\/))/;
-const PLAYER_TEXT_RE = /^(frontend\/public\/locales\/|backend\/locales\/|frontend\/src\/data\/patchNotes\.js$|frontend\/src\/data\/patch-notes\/pending\/|frontend\/src\/pages\/(PatchNotesPage|PrivacyPolicyPage|TermsPage|TermsPageEn)\.jsx$|frontend\/index\.html$|docs\/TONE_OF_VOICE\.md$)/;
+const PLAYER_TEXT_RE = /^(frontend\/public\/locales\/|backend\/locales\/|frontend\/src\/data\/patchNotes\.js$|frontend\/src\/data\/patch-notes\/(?:pending|released)\/|frontend\/src\/pages\/(PatchNotesPage|PrivacyPolicyPage|TermsPage|TermsPageEn)\.jsx$|frontend\/index\.html$|docs\/TONE_OF_VOICE\.md$)/;
 const PLAYER_NUMBER_FILE_RE = /^backend\/lib\/(economy|salary|prize|sponsor|training|dailyTraining|raceDayYield|riderProgression|riderCondition|weights\/|balance)/i;
 const FLAG_FLIP_RE = /(flip|taend|tænd|slaa .* til|slå .* til|enable|turn(s|ed)? on)\b/i;
 const FLAG_FILE_RE = /(app_config|feature[-_ ]?flag|stageFlagCatalog)/i;
 // Release-tjek, deploy og overvaagning er ejerens (hard rule 35, ejer 4/10): #6135
 // aendrede baade deploy-verify og hvad uptime-monitoren paa /health ser. Gaelder
 // ogsaa merge-reglernes egen klassifikator. Rene testfiler er undtaget.
-const RELEASE_OPS_RE = /^(\.github\/workflows\/(deploy-verify|auto-migrate|auto-merge|dependabot-auto-merge|railway-log-watch|supabase-log-watch|drift-monitor|db-health)\.ya?ml$|backend\/railway\.json$|(frontend\/)?vercel\.json$|backend\/instrument\.mjs$|backend\/lib\/(healthRoutes|sentry|stallWatchdog|raceFinalizeWatch|opsAlert)[^/]*$|backend\/scripts\/checkBackendReadiness\.[jt]s$|scripts\/(verify-deploy\.ps1|merge-queue[^/]*)$)/;
+const RELEASE_OPS_RE = /^(\.github\/workflows\/(deploy-verify|auto-migrate|auto-merge|railway-log-watch|supabase-log-watch|drift-monitor|db-health)\.ya?ml$|backend\/railway\.json$|(frontend\/)?vercel\.json$|backend\/instrument\.mjs$|backend\/lib\/(healthRoutes|sentry|stallWatchdog|raceFinalizeWatch|opsAlert)[^/]*$|backend\/scripts\/checkBackendReadiness\.[jt]s$|scripts\/(verify-deploy\.ps1|merge-queue[^/]*)$)/;
 const PROD_WRITE_RE =/(^|\s)(--execute|--apply)(\s|$)|\b(OWNER_GO=1|backfill|prod-skrivning|prod write)\b/i;
 
 // Under produktionskode (frontend/src, backend/lib) taeller kun *.test.* / *.spec.* som
@@ -547,7 +547,7 @@ export function parseCliArgs(argv) {
 }
 
 export function fetchPrFromGh(pr, repo, runGh = defaultRunGh) {
-  const json = runGh(["pr", "view", String(pr), "--repo", repo, "--json", "number,title,body,labels,files,author,comments,headRefOid,baseRefOid"]);
+  const json = runGh(["pr", "view", String(pr), "--repo", repo, "--json", "number,title,body,labels,files,author,comments,headRefOid,baseRefOid,isCrossRepository"]);
   return JSON.parse(json);
 }
 

@@ -346,7 +346,7 @@
       },
       "terrain": {
         "flat_sprint": "Fladt",
-        "long_sprint_classic": "Rullende",
+        "long_sprint_classic": "Bølget",
         "cobbled_classic": "Brosten",
         "gravel_classic": "Grus",
         "puncheur": "Bakket",
@@ -550,6 +550,7 @@
         "delta": "{delta} rating",
         "note": "fremgang på {days} af de seneste {window} dage",
         "noTraining": "ingen træning registreret",
+        "trainingLoadError": "Træningshistorikken kunne ikke hentes",
         "scoutingHidden": "Den træningsdrevne udviklingslog er skjult for fremmede ryttere. Du ser kun den registrerede trend ovenfor."
       },
       "projection": {

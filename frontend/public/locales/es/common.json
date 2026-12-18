@@ -172,12 +172,14 @@
     "unreadForum": "Nueva actividad en el foro",
     "unreadRoadmap": "Nuevos puntos de la hoja de ruta",
     "selectionReminder": "Falta la selección de la plantilla antes del plazo",
-    "selectionReminderUrgent": "Tu equipo no saldrá"
+    "selectionReminderUrgent": "Tu equipo no saldrá",
+    "scrollableContent": "Contenido desplazable"
   },
   "leaderBadge": "Líder",
   "betaBadge": "Beta",
   "amountInput": {
     "invalid": "Introduce un número entero, p. ej. 150000 o 150.000",
+    "tooLarge": "El importe es demasiado alto. El máximo es {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
@@ -249,10 +251,6 @@
       "later": "Ahora no",
       "done": "Hecho. Cámbialo cuando quieras en Perfil, Notificaciones."
     },
-    "inboxCard": {
-      "title": "Recibe un aviso cuando te superen la puja",
-      "body": "Te aviso si alguien supera tu puja en el último minuto de una subasta o te envía una oferta de traspaso. Por defecto, nada entre las 22:00 y las 08:00."
-    },
     "colTopic": "Tema",
     "colPush": "Push",
     "colEmail": "Correo",
@@ -289,6 +287,30 @@
         "pending": "Firmando el contrato de patrocinio",
         "done": "Contrato de patrocinio firmado"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "description": "Muévete más rápido por el juego. Todo sigue funcionando con ratón y pantalla táctil.",
+    "then": "luego",
+    "groups": {
+      "general": "General",
+      "navigation": "Ir a una página"
+    },
+    "items": {
+      "overview": "Ver todos los atajos",
+      "search": "Buscar en esta página",
+      "searchNote": "Solo en páginas con un campo de búsqueda. En Firefox sustituye a la búsqueda rápida.",
+      "goDashboard": "Panel",
+      "goTeam": "Mi equipo",
+      "goTraining": "Entrenamiento diario",
+      "goPlanning": "Planificación",
+      "goRiders": "Ciclistas",
+      "goResults": "Vista general"
+    },
+    "singleKeys": {
+      "label": "Atajos de una sola tecla",
+      "hint": "Desactívalos si usas un lector de pantalla o control por voz. <key>Ctrl</key> o <key>Cmd</key> con <key>/</key> sigue abriendo esta lista."
     }
   }
 }

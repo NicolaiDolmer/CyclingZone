@@ -1323,10 +1323,14 @@ async function finalizeAuctionRecord({
         ? await getMarketYouthLandingViolation(supabase, auction, effectiveBidderId, buyer, marketYouthSquad)
         : await getAuctionIncomingSquadViolation(supabase, auction, effectiveBidderId, buyer);
     if (squadViolation) {
+      // #9390: handlen faldt — ingen betaling, rytteren bliver. Lukkes som
+      // "cancelled" (samme som saldo-afslaget ovenfor), så historik, statistik
+      // og bedrifter, der læser status="completed" + current_bidder_id som et
+      // køb, ikke viser et køb, der aldrig skete.
       await closeAuction({
         supabase,
         auction,
-        status: "completed",
+        status: "cancelled",
         actualEnd,
         sellerOwned,
       });
@@ -1395,10 +1399,11 @@ async function finalizeAuctionRecord({
         getSquadRiskViolation(sellerState, { outgoingCount: 1 });
 
       if (sellerFloorViolation) {
+        // #9390: samme som trup-fuld-grenen — en faldet handel lukkes "cancelled".
         await closeAuction({
           supabase,
           auction,
-          status: "completed",
+          status: "cancelled",
           actualEnd,
           sellerOwned,
         });

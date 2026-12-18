@@ -5,6 +5,7 @@ import {
   fetchAllPages,
   findOrphanIssues,
   findSalaryIssues,
+  findSquadSizeIssues,
   PRODUCTION_VALUE_RUNAWAY,
   SALARY_RUNAWAY_CEILING,
 } from './driftMonitorChecks.js';
@@ -87,4 +88,70 @@ test('forældreløse ryttere findes mod den fulde holdliste', () => {
     ['t1'],
   );
   assert.deepEqual(issues, ['Orphan Rider: G O (r2) points to non-existent team gone']);
+});
+
+const squadOf = (teamId, squad, n, extra = {}) =>
+  Array.from({ length: n }, () => ({ team_id: teamId, squad, is_retired: false, ...extra }));
+
+test('#9289: præcis 30 pr. trup og 60 i klubben er lovligt, og der er intet minimum', () => {
+  const riders = [...squadOf('a', 'senior', 30), ...squadOf('a', 'u23', 30)];
+  assert.deepEqual(findSquadSizeIssues([{ id: 'a' }, { id: 'tom' }], riders), []);
+});
+
+test('#9289: 31 i hver trup og 61 i klubben giver alarm', () => {
+  for (const squad of ['senior', 'u23', 'junior']) {
+    const issues = findSquadSizeIssues([{ id: 'a' }], squadOf('a', squad, 31));
+    assert.equal(issues.length, 1);
+    assert.match(issues[0], new RegExp(`31 ryttere i ${squad} \\(maks 30\\)`));
+  }
+  const club = [...squadOf('b', 'senior', 25), ...squadOf('b', 'u23', 20), ...squadOf('b', 'junior', 16)];
+  const issues = findSquadSizeIssues([{ id: 'b' }], club);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /61 ryttere i klubben \(maks 60\)/);
+});
+
+test('#9289: squad=null er senior; pensionerede og hold uden for listen tælles ikke', () => {
+  const riders = [
+    ...squadOf('a', null, 31),
+    ...squadOf('b', 'senior', 30),
+    ...squadOf('b', 'senior', 5, { is_retired: true }),
+    ...squadOf('parkeret', 'senior', 40),
+  ];
+  const issues = findSquadSizeIssues([{ id: 'a' }, { id: 'b' }], riders);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /Team a har 31 ryttere i senior/);
+});
+
+test('#9289: et udskudt holdskift tæller hos køberen, ikke hos sælgeren', () => {
+  const teams = [{ id: 'koeber' }, { id: 'saelger' }];
+  const onTheWay = squadOf('saelger', 'senior', 1, { pending_team_id: 'koeber' });
+  // Sælgeren har 30 + en solgt rytter, der kører sit løb færdigt: lovligt.
+  assert.deepEqual(findSquadSizeIssues(teams, [...squadOf('saelger', 'senior', 30), ...onTheWay]), []);
+  // Køberen har 30 og får én til: over loftet.
+  const issues = findSquadSizeIssues(teams, [...squadOf('koeber', 'senior', 30), ...onTheWay]);
+  assert.equal(issues.length, 1);
+  assert.match(issues[0], /Team koeber har 31 ryttere i senior/);
+});
+
+test('#9289: automatisk oprykkede ryttere giver ikke alarm, men andre over 30 gør', () => {
+  const teams = [{ id: 'a' }];
+  const promoted = ['p1', 'p2'].map((id) => ({ id, team_id: 'a', squad: 'senior', is_retired: false }));
+  const promotions = promoted.map(({ id }) => ({ rider_id: id, team_id: 'a', to_squad: 'senior' }));
+  const riders = [...squadOf('a', 'senior', 30), ...promoted];
+  assert.deepEqual(findSquadSizeIssues(teams, riders, promotions), []);
+  // Uden oprykningen er 32 et brud, og én ekstra købt rytter er det også.
+  assert.equal(findSquadSizeIssues(teams, riders).length, 1);
+  assert.match(findSquadSizeIssues(teams, [...riders, ...squadOf('a', 'senior', 1)], promotions)[0], /33 ryttere i senior/);
+  // En oprykning til et andet hold eller en anden trup tæller ikke.
+  const elsewhere = promotions.map((p) => ({ ...p, team_id: 'b' }));
+  const otherSquad = promotions.map((p) => ({ ...p, to_squad: 'u23' }));
+  assert.equal(findSquadSizeIssues(teams, riders, elsewhere).length, 1);
+  assert.equal(findSquadSizeIssues(teams, riders, otherSquad).length, 1);
+});
+
+test('#9289: oprykkede ryttere løfter ikke klubbens loft på 60', () => {
+  const promoted = { id: 'p1', team_id: 'a', squad: 'u23', is_retired: false };
+  const riders = [...squadOf('a', 'senior', 30), ...squadOf('a', 'u23', 30), promoted];
+  const issues = findSquadSizeIssues([{ id: 'a' }], riders, [{ rider_id: 'p1', team_id: 'a', to_squad: 'u23' }]);
+  assert.deepEqual(issues, ['Squad Limit Violation: Team a har 61 ryttere i klubben (maks 60)']);
 });

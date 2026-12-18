@@ -37,11 +37,14 @@
     "rider_pending_transfer_release": "This rider is sold and waiting to join the new team, so you can't release the rider",
     "rider_pending_transfer_trade": "This rider is already sold and waiting to join the new team, so the rider can't be sold again",
     "rider_pending_release_trade": "This rider is leaving your team after {race} and cannot be traded.",
+    "rider_locked_for_race_move": "{rider} is racing {race} today at {time} and is locked because you pressed Train now. You can move the rider when the race is over.",
+    "rider_locked_for_race_release": "{rider} is racing {race} today at {time} and is locked because you pressed Train now. You can release the rider when the race is over.",
     "rider_pending_release_squad": "This rider is leaving your team after {race} and can't change squad.",
     "rider_release_already_pending": "This rider's release is already ordered. He leaves your team after {race}.",
     "selection_rider_leaving": "This rider's release is ordered. He can't be selected for races after his current stage race.",
     "invalid_start_price": "Invalid starting price",
     "invalid_offer_amount": "Invalid amount",
+    "amount_too_large": "The amount is too large. The maximum is {max} CZ$",
     "invalid_loan_amount": "Invalid amount",
     "start_price_own_range": "Starting price must be between 0 and the rider's Value ({value} CZ$)",
     "start_price_min_value": "Starting price must at least match the rider's Value ({value} CZ$)",
@@ -331,5 +334,13 @@
     "email_prefs_read_failed": "I could not read your email choices. Try again.",
     "email_prefs_invalid": "Those email choices are not valid.",
     "email_prefs_failed": "I could not save your email choices. Try again."
+  },
+  "dataState": {
+    "title": "This didn't load",
+    "description": "Nothing was lost. Try again, or go back.",
+    "network": "Couldn't reach the server. Nothing was lost. Check your connection and try again.",
+    "waiting": "The server asked for a short pause. Try again in a moment.",
+    "retry": "Try again",
+    "back": "Go back"
   }
 }

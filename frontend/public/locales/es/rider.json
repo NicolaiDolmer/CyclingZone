@@ -549,6 +549,7 @@
         "delta": "{delta} de valoración",
         "note": "ganancias en {days} de los últimos {window} días",
         "noTraining": "sin entrenamiento registrado",
+        "trainingLoadError": "No se pudo cargar el historial de entrenamiento",
         "scoutingHidden": "El registro de desarrollo basado en el entrenamiento está oculto para los ciclistas rivales. Solo ves la tendencia registrada de arriba."
       },
       "projection": {

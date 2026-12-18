@@ -188,10 +188,14 @@ export function makePlayerFacingChanged({ repo, prFiles, base = 'main', gh = def
   };
 }
 
-export function checkPr({ pr, repo, head, classification, gh = defaultGh }) {
+export function checkPr({ pr, repo, head, classification, gh = defaultGh, fork = pr?.isCrossRepository === true }) {
   const headSha = String(pr?.headRefOid ?? '').toLowerCase();
   if (head && head !== headSha) {
     return { valid: false, code: 'moved', reason: `PR'ens hoved er ${headSha.slice(0, 7)}, ikke det ventede ${head.slice(0, 7)}` };
+  }
+  // En PR fra en fork kraever altid ejerens markoer paa praecis dette hoved, uanset kategori og filer.
+  if (fork && !ownerMarkers(pr?.comments, repo.split('/')[0]).some((m) => headSha && m.sha === headSha)) {
+    return { valid: false, code: 'fork', reason: 'PR fra en fork (eller ukendt oprindelse) uden ejer-markoer paa hovedet' };
   }
   if (classification?.category !== CATEGORY.OWNER) {
     return { valid: true, code: 'not-owner-go', reason: `ikke ejer-go (kategori ${classification?.category ?? '?'})` };
@@ -216,7 +220,7 @@ export function main(argv = process.argv.slice(2), { gh = defaultGh, log = (s) =
   Object.assign(pr, fetchMigrationFacts(pr, o.repo, { runGh: (args) => gh(args) }));
   let classification;
   try { classification = classifyPr(pr); } catch { classification = { category: CATEGORY.OWNER }; }
-  const verdict = checkPr({ pr, repo: o.repo, head: o.head, classification, gh });
+  const verdict = checkPr({ pr, repo: o.repo, head: o.head, classification, gh, fork: pr.isCrossRepository !== false });
   if (o.notifyStale) {
     const headSha = String(pr.headRefOid ?? '').toLowerCase();
     if (verdict.code === 'stale' && !alreadyWarned(pr.comments, verdict.markerSha)) {

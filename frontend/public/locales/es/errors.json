@@ -37,11 +37,14 @@
     "rider_pending_transfer_release": "Este ciclista está vendido y espera para unirse a su nuevo equipo, así que no puedes liberarlo",
     "rider_pending_transfer_trade": "Este ciclista ya está vendido y espera para unirse a su nuevo equipo, así que no se puede volver a vender",
     "rider_pending_release_trade": "Este ciclista dejará tu equipo después de {race} y no se puede traspasar.",
+    "rider_locked_for_race_move": "{rider} corre {race} hoy a las {time} y está bloqueado porque has pulsado Entrenar ahora. Podrás mover al ciclista cuando termine la carrera.",
+    "rider_locked_for_race_release": "{rider} corre {race} hoy a las {time} y está bloqueado porque has pulsado Entrenar ahora. Podrás liberar al ciclista cuando termine la carrera.",
     "rider_pending_release_squad": "Este ciclista dejará tu equipo después de {race} y no puede cambiar de plantilla.",
     "rider_release_already_pending": "La liberación de este ciclista ya está solicitada. Dejará tu equipo después de {race}.",
     "selection_rider_leaving": "La liberación de este ciclista está solicitada. No puede ser seleccionado para carreras posteriores a su vuelta por etapas actual.",
     "invalid_start_price": "Precio de salida no válido",
     "invalid_offer_amount": "Importe no válido",
+    "amount_too_large": "El importe es demasiado alto. El máximo es {max} CZ$",
     "invalid_loan_amount": "Importe no válido",
     "start_price_own_range": "El precio de salida debe estar entre 0 y el Valor del ciclista ({value} CZ$)",
     "start_price_min_value": "El precio de salida debe igualar al menos el Valor del ciclista ({value} CZ$)",
@@ -331,5 +334,13 @@
     "email_prefs_read_failed": "No pude leer tus opciones de correo. Inténtalo de nuevo.",
     "email_prefs_invalid": "Esas opciones de correo no son válidas.",
     "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo."
+  },
+  "dataState": {
+    "title": "No se ha cargado",
+    "description": "No se ha perdido nada. Inténtalo de nuevo o vuelve atrás.",
+    "network": "No se pudo conectar con el servidor. No se ha perdido nada. Comprueba tu conexión e inténtalo de nuevo.",
+    "waiting": "El servidor pidió una breve pausa. Inténtalo de nuevo en un momento.",
+    "retry": "Intentar de nuevo",
+    "back": "Volver"
   }
 }

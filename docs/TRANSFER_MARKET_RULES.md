@@ -482,7 +482,7 @@ Ved annullering: `pending_team_id` ryddes defensivt, **alle** unikke budgivere f
 **Ingen penge bevæger sig** - bud reserverer aldrig faktisk saldo (§8), de binder kun
 disponibel balance logisk.
 
-Finaliseringen kan **også** ende i `cancelled` uden admin, i tre tilfælde (§7).
+Finaliseringen kan **også** ende i `cancelled` uden admin, i fem tilfælde (§7): #2, #4, #5, #6 og #7. En faldet handel (ingen betaling, intet ejerskifte) lukkes altid `cancelled`, aldrig `completed`. Historik og statistik læser `completed` + `current_bidder_id` som et køb (#9390).
 
 ---
 
@@ -498,8 +498,8 @@ guards ligger bevidst før pengeflytning.
 | 3 | ungdomsgrenen | `is_youth` → `finalizeYouthAuctionRecord` | `:924-936` |
 | 4 | `cancelled_stale_owner` | rytteren skiftede ejer bag om auktionen | `:947-983` |
 | 5 | `cancelled_insufficient_balance` | vinderen har ikke råd ved hammerslag | `:996-1030` |
-| 6 | `squad_full` | vinderens trup er fuld ved tildeling (hard cap, ingen buffer) | `:1037-1077` |
-| 7 | `seller_squad_floor` | historisk kompatibilitet for eksplicit positivt RPC-gulv; normale kald sender nul (#8015) | `marketUtils.js` |
+| 6 | `squad_full` | vinderens trup er fuld ved tildeling (hard cap, ingen buffer). Status `cancelled` (#9390) | `:1037-1077` |
+| 7 | `seller_squad_floor` | historisk kompatibilitet for eksplicit positivt RPC-gulv; normale kald sender nul (#8015). Status `cancelled` (#9390) | `marketUtils.js` |
 | 8 | `completed` / `no_bids` / `guaranteed_sale` | normalen | `:1392`, `:1510` |
 
 **Ungdomsgrenen, senior-først (ejer-regel 19/7, #2701):** har vinderen plads på
@@ -775,6 +775,8 @@ Slukket (seed `off`; kun `on` tænder, `beta` tæller som slukket) frigives en r
 | Sikkerhedsnet | heal-sweepet (hvert 300. sekund) udfører enhver bestilling, hvis løb er slut, også med kontakten slukket. Har rytteren forladt holdet ad en anden vej, lukkes rækken som `cancelled_by_system` uden at røre ham | `runPendingReleaseHealSweep` |
 | Spærret imens | salg, transferliste, tilbud, bytte og auktion (409 `rider_pending_release_trade`); trupskifte, fx nedrykning til akademiet (409 `rider_pending_release_squad`); udtagelse til løb efter det igangværende (409 `selection_rider_leaving`). Ved bestillingen lukkes åbne opslag og tilbud på ham | `getPendingReleaseTradeIssue`, `getPendingReleaseSquadIssue`, `getPendingReleaseSelectionIssue` |
 | Hård grænse | triggeren `riders_pending_release_guard_8153` afviser ethvert skift af `team_id`, `pending_team_id`, `is_academy` eller `squad`, mens rytteren har en aktiv række, uanset sti | `database/2026-11-15-8153-pending-rider-releases.sql` |
+| Uafhængigt af kontakten (#9258) | kontakten styrer kun, om manageren kan bestille. Systemets egne ventende frigivelser (pension, kontraktudløb, akademi) afviser også handel, auktion, bud, autobud, trupskifte og udtagelse til senere løb, når den er slukket | `riderReleaseDefer8153.js`, `riderRelease8153.js` |
+| Auktion (#9258) | triggeren `zz_pending_release_auction_guard_9258` afviser en ny auktion på en ventende rytter, og en frigivelse oprettes ikke, mens han er på en aktiv auktion | `database/2026-12-16-9258-atomic-system-release.sql` |
 | Sæsonskifte | venter på ventende frigivelser; `force` afvises med 409 `pending_rider_releases`, så længe der står nogen | `seasonTransitionReadiness.js`, `countPendingReleasesForTransition` |
 | Visning | `GET /api/me/pending-releases` giver holdets ventende frigivelser med løbets navn | `loadPendingReleasesForTeam` |
 | Beta-nulstilling | tømmer tabellen, før rytterne flyttes | `betaResetService.js` |

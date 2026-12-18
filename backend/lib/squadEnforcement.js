@@ -26,6 +26,7 @@
  * skift til per-team squad_enforcement_records-tabel med in_progress/completed states.
  */
 
+import { createEmergencyLoan, resumeEmergencyLoanCredit } from "./loanEngine.js";
 import {
   closeTransferListingsForRiders,
   ensureNoError,
@@ -176,10 +177,19 @@ async function executeAutoPurchase({
   rider,
   seasonId,
   createEmergencyLoanFn,
+  resumeEmergencyLoanCreditFn,
   now,
   notifyTeamOwner,
 }) {
   const price = Math.round((rider.market_value || 0) * SQUAD_PURCHASE_MARKUP);
+
+  // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
+  // gælden aldrig står uden pengene, heller ikke når saldoen siden er steget.
+  // Genoptagelsen hører sammen med den rigtige låneoprettelse (cron.js giver
+  // createEmergencyLoan); en prøve med egen låne-mock får ingen.
+  const resumeFn = resumeEmergencyLoanCreditFn
+    ?? (createEmergencyLoanFn === createEmergencyLoan ? resumeEmergencyLoanCredit : null);
+  if (resumeFn) await resumeFn(team.id, seasonId, supabase);
 
   // Frisk balance — hvis foregående køb i denne kørsel har drænet kontoen.
   const freshTeam = await expectSingle(
@@ -398,6 +408,7 @@ export async function enforceTeamSquadCompliance({
   windowId = null,
   notifyTeamOwner = NOOP,
   createEmergencyLoanFn,
+  resumeEmergencyLoanCreditFn,
   now = new Date(),
   // Injicerbar limits-override (default = division-konfigurationen). I prod er
   // min=0 (intet trup-floor) → under-min-grenen er inert og kun over-max
@@ -454,6 +465,7 @@ export async function enforceTeamSquadCompliance({
         rider,
         seasonId,
         createEmergencyLoanFn,
+        resumeEmergencyLoanCreditFn,
         now,
         notifyTeamOwner,
       });
@@ -552,6 +564,7 @@ export async function processSquadEnforcementCron({
   supabase,
   notifyTeamOwner = NOOP,
   createEmergencyLoanFn,
+  resumeEmergencyLoanCreditFn,
   now = new Date(),
   onError = () => {},
   captureExceptionFn,
@@ -633,6 +646,7 @@ export async function processSquadEnforcementCron({
         windowId: window.id,
         notifyTeamOwner,
         createEmergencyLoanFn,
+        resumeEmergencyLoanCreditFn,
         now,
         limitsOverride,
       });

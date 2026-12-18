@@ -332,6 +332,15 @@ test.describe("race_library_v2 TIL", () => {
 
   test("Resultater: Arkiv hedder Loebshistorik, viser vindere og soeger paa 'Tour de l' og 'Vuelta'", async ({ page }) => {
     await setup(page, true);
+    // Som i prod: navnet er gemt med en lang tankestreg.
+    await page.route("**/rest/v1/league_divisions**", (route: Route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([
+        { id: 1, tier: 1, pool_index: 0, label: "Division 1" },
+        { id: 2, tier: 2, pool_index: 0, label: "Division 2 — A" },
+        { id: 3, tier: 2, pool_index: 1, label: "Division 2 — B" },
+      ]),
+    }));
     await gotoArchive(page);
 
     await expect(page.getByRole("tab", { name: "Løbshistorik" })).toBeVisible();
@@ -339,6 +348,8 @@ test.describe("race_library_v2 TIL", () => {
     const library = page.getByTestId("race-history-library");
     await expect(library).toBeVisible();
     await expect(library.getByText("6 løb")).toBeVisible();
+    // Ejer 16/12: divisionsnavnet vises uden tankestregen, som på løbssiden.
+    await expect(library.getByRole("combobox").first().locator("option")).toHaveText(["Division 1", "Division 2 A", "Division 2 B"]);
 
     // Navnet fører til loebets egen side, en udgave til sit resultat.
     await expect(library.getByRole("link", { name: "Vuelta a Burgos" }).first())

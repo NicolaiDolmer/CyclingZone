@@ -33,7 +33,7 @@
 //     eventet (`${{ github.event.pull_request.title }}`) - aldrig gaettet
 //     ud fra commit-beskeder.
 //   - AKTOER: GITHUB_ACTOR (sat automatisk af GitHub Actions-runneren for
-//     enhver step, samme kilde `dependabot-auto-merge.yml` bruger).
+//     enhver step).
 //
 // Lokalt (preflight, uden en aaben PR endnu) er PR_TITLE typisk usat. Roerer
 // arbejdstraeet docs/NOW.md i det tilfaelde, ADVARER scriptet uden at fejle -

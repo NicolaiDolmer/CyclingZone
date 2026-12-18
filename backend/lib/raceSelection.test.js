@@ -1140,6 +1140,24 @@ for(const code of ['selection_withdrawn','selection_withdrawn_locked'])test('#71
  await assert.rejects(saveSelectionBulk({supabase:{rpc:async()=>({error:{message:code}})},teamId:'t',changes:[],managerSave:true,now:new Date('2026-10-28T10:00:00Z')}),err=>err.code===code);
 });
 
+for (const [known, presser, ok] of [[["race1"], "t1", true], [["race2"], "t1", false], [["race1"], "t2", false]]) {
+  test(`#9499 prepareSelectionChange: låst rytter uden plads, trykket kendte ${known}, trykket af ${presser}: ${ok ? "kan sættes ind" : "afvises"}`, async () => {
+    const state = { seasons: ACTIVE_SEASONS, riders: ["lost", "stays"].map((id) => ({ id, team_id: "t1", is_academy: false, is_retired: false, firstname: id, lastname: "X" })),
+      race_stage_profiles: [], rider_derived_abilities: [], rider_condition: [],
+      race_entries: [{ race_id: "race1", team_id: "t1", rider_id: "stays", race_role: "captain", is_auto_filled: false }],
+      race_stage_schedule: [{ race_id: "race1", stage_number: 1, game_day: 3, scheduled_at: "2026-10-29T13:00:00Z" }],
+      training_train_now_locks: [
+        { rider_id: "lost", team_id: presser, tick_date: "2026-10-29", pressed_at: "2026-10-29T10:00:00Z", instant_entry_snapshot: { raceIds: known } },
+        { rider_id: "stays", team_id: "t1", tick_date: "2026-10-29", pressed_at: "2026-10-29T10:00:00Z", instant_entry_snapshot: { raceIds: ["race1"] } }] };
+    const race = { id: "race1", status: "scheduled", stages_completed: 0, league_division_id: "d1", race_class: "Class2", season_id: ACTIVE_SEASON_ID };
+    const save = (rider_ids) => prepareSelectionChange({ supabase: makeSelectionSupabase(state), race, teamId: "t1", teamDivisionId: "d1", body: { rider_ids, captain_id: rider_ids[0] }, now: TEST_NOW_6959 });
+    const result = await save(["stays", "lost"]);
+    assert.equal(result.ok, ok, JSON.stringify(result));
+    if (!ok) assert.deepEqual([result.error, result.locked_rider_ids], ["selection_train_now_locked", ["lost"]]);
+    assert.equal((await save(["lost"])).error, "selection_train_now_locked", "den, der stadig står i løbet, kan ikke byttes ud");
+  });
+}
+
 for(const chooseOld of [false,true])test('#7153 withdrawn history is inactive for Train now: choose old='+chooseOld,async()=>{
  const state={seasons:ACTIVE_SEASONS,riders:['old','fresh'].map(id=>({id,team_id:'t1',is_academy:false,is_retired:false,firstname:id,lastname:'X'})),race_stage_profiles:[],rider_derived_abilities:[],rider_condition:[],
  race_entries:[{race_id:'race1',team_id:'t1',rider_id:'old',race_role:'captain',is_auto_filled:false}],

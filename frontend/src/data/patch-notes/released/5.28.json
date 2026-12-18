@@ -1,0 +1,23 @@
+{
+  "version": "5.28",
+  "date": "2026-06-12",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Updates and page loading",
+      "en": {
+        "title": "Pages recover smoothly after updates",
+        "body": "Pages opened across a new deploy now recover cleanly when an old cached code file is no longer valid, instead of showing an error screen."
+      },
+      "da": {
+        "title": "Sider genindlæses pænt efter opdatering",
+        "body": "Sider, der er åbne under en ny deploy, genindlæses nu korrekt, når en gammel cachet kodefil ikke længere er gyldig, i stedet for at vise en fejlskærm."
+      },
+      "refs": [
+        906
+      ]
+    }
+  ]
+}

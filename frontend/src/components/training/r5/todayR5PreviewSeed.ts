@@ -78,6 +78,10 @@ export function seedTodayR5Preview(): void {
     "rider-r5-6": week({ mon: "vo2max", tue: "threshold", wed: "vo2max_climb", thu: "recovery", fri: "vo2max", sat: "endurance", sun: "rest" }),
   };
   seed.racingToday = { "rider-r5-2": { race: "Ronde van Preview" }, "rider-r5-4": { race: "Ronde van Preview" } };
+  // #9253: ?restDay9253=1 giver Kenji hvile paa sine raske pas (skadet i pas 1-2), saa dagen er en hviledag.
+  if (new URLSearchParams(window.location.search).get("restDay9253") === "1") {
+    seed.plans["rider-r5-7"] = { focus: "tempo", intensity: "rest" };
+  }
   seed.decisionCard = true;
   seed.fatigueDays70 = { "rider-r5-3": 2, "rider-r5-6": 1 };
   seedEffortPickerPreview(seed as Parameters<typeof seedEffortPickerPreview>[0]); // #8530: ?trainingR5Levels=1

@@ -1008,6 +1008,9 @@
     "partialHint": "{open, plural, one {1 plads står åben. Assistenten fylder den når løbet køres.} other {# pladser står åbne. Assistenten fylder dem når løbet køres.}}",
     "partialHintShort": "{open, plural, one {1 plads står åben} other {# pladser står åbne}}, {free, plural, one {1 rytter er fri} other {# ryttere er frie}} til dette løb. Assistenten fylder hvad den kan.",
     "assistantFillsEmpty": "Ingen ryttere udtaget. Assistenten udtager en hel trup, når løbet køres.",
+    "clearedOutcome": "{count, plural, one {Holdet stiller ikke op i løbet, og assistenten fylder det ikke.} other {Holdet stiller ikke op i # løb, og assistenten fylder dem ikke.}}",
+    "clearHint": "Ryd udtagelse: holdet stiller ikke op i løbet, og assistenten fylder det ikke.",
+    "clearedUnknown": "Siden kan ikke se lige nu, om du har ryddet løbet. Genindlæs den for at tjekke det.",
     "willNotStart": "Færre end {min} ryttere. Dit hold stiller ikke op i dette løb.",
     "willNotStartEmpty": "Færre end {min} ryttere er fri til dette løb. Dit hold stiller ikke op.",
     "willNotStartShort": "Under {min} ryttere. Stiller ikke op.",
@@ -1581,7 +1584,7 @@
     "navLabel": "Løbscenter",
     "stageLabel": "Etape {number} af {total}",
     "oneDayLabel": "Endagsløb",
-    "divisionLabel": "Div {tier} pulje {pool}",
+    "divisionLabel": "Division {tier} pulje {pool}",
     "state": {
       "live": "Live",
       "upcoming": "Kommende",
@@ -2298,19 +2301,72 @@
     },
     "backToLibrary": "Løbsbibliotek",
     "editionsCount": "{count, plural, one {# udgave} other {# udgaver}}",
-    "editions": "Udgaver",
     "season": "Sæson {number}",
+    "bestRiders": "Mest succesfulde",
     "noResults": "Ingen resultater",
-    "bestRiders": "Bedste ryttere",
-    "bestRidersSub": "Akkumuleret på tværs af alle udgaver",
     "noResultsYet": "Ingen resultater endnu",
-    "statGc": "{count, plural, one {# samlet sejr} other {# samlede sejre}}",
-    "statPoints": "{count, plural, one {# point} other {# point}}",
-    "statStageWins": "{count, plural, one {# etapesejr} other {# etapesejre}}",
-    "statTop3": "{count} top-3",
-    "noWins": "Ingen sejre",
     "accumulatedTitle": "Akkumuleret point-total",
-    "accumulatedSub": "Top ryttere efter samlede point på tværs af alle udgaver"
+    "accumulatedSub": "Top ryttere efter samlede point på tværs af alle udgaver",
+    "palmares": "Palmarès",
+    "winnersBySeason": "Vindere pr. sæson",
+    "scrollHint": "Stryg til siden for flere kolonner",
+    "teams": "Hold",
+    "stageWinners": "Etapevindere",
+    "winnersShort": "Vindere",
+    "teamsHint": "Holdnavnene er holdenes navne i dag. Hold uden en holdside står med navnet fra løbet.",
+    "teamsTop3": {
+      "stageRace": "\"Udgaver med top-3\" tæller også en top-3 på en etape, i en trøjekonkurrence eller i holdkonkurrencen. Derfor kan et hold have nul i de andre kolonner.",
+      "oneDay": "\"Udgaver med top-3\" tæller også en top-3 i holdkonkurrencen. Derfor kan et hold have nul i de andre kolonner."
+    },
+    "group": "Gruppe {letter}",
+    "prevEdition": "Forrige udgave",
+    "nextEdition": "Næste udgave",
+    "tabsError": "Kunne ikke hente fanen. Intet er gået tabt.",
+    "tabsEmpty": {
+      "teams": "Intet hold har en top-3 i løbet endnu.",
+      "stages": "Løbet har ingen etaperesultater endnu."
+    },
+    "stage": "Etape {number}",
+    "prevSeason": "Forrige sæson",
+    "nextSeason": "Næste sæson",
+    "viewLabel": "Vis historikken som",
+    "matrixHint": "Peg på en rytter for at fremhæve alle rytterens pladser.",
+    "bestRidersAcross": "{count, plural, one {På tværs af # udgave} other {På tværs af # udgaver}}",
+    "podium": {
+      "1": "Vinder",
+      "2": "Nr. 2",
+      "3": "Nr. 3"
+    },
+    "jersey": {
+      "points": "Point",
+      "mountain": "Bjerg",
+      "young": "Ungdom"
+    },
+    "col": {
+      "teamWins": "Holdkonkurrence",
+      "seasonsTop3": "Udgaver med top-3",
+      "stage": "Etape",
+      "season": "Sæson",
+      "team": "Hold",
+      "rider": "Rytter",
+      "wins": "Samlede sejre",
+      "podiums": "Podier",
+      "stageWins": "Etapesejre",
+      "stageTop3": "Etape-top-3",
+      "jerseys": "Trøjer",
+      "points": "Point"
+    },
+    "records": {
+      "mostWins": "Flest samlede sejre",
+      "mostStageWins": "Flest etapesejre",
+      "overallAndYouth": "Vandt samlet og ungdom",
+      "strongestNation": "Stærkeste nation",
+      "shared": "{count} ryttere deler den",
+      "riders": "{count} ryttere",
+      "times": "{count, plural, one {# gang} other {# gange}}",
+      "nationLine": "{podiums, plural, one {# podie} other {# podier}} · {jerseys, plural, one {# trøje} other {# trøjer}}",
+      "nationBasis": "Bygger på {known} af {total} podiepladser"
+    }
   },
   "browse": {
     "error": {

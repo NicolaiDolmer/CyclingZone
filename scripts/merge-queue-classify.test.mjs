@@ -60,6 +60,7 @@ test("docs MED spillertekst er ejer-go: patch notes, locales, TONE-flader", () =
   for (const f of [
     "frontend/src/data/patchNotes.js",
     "frontend/src/data/patch-notes/pending/8346-x.json",
+    "frontend/src/data/patch-notes/released/7.638.json",
     "frontend/public/locales/en/help.json",
     "frontend/public/locales/da/help.json",
     "backend/locales/en.json",
@@ -396,7 +397,7 @@ test("parseCliArgs og fetchPrFromGh (gh-kaldet er injiceret)", () => {
   const calls = [];
   const out = fetchPrFromGh(7, "o/r", (args) => { calls.push(args); return JSON.stringify({ number: 7, title: "t", files: [] }); });
   assert.equal(out.number, 7);
-  assert.deepEqual(calls[0], ["pr", "view", "7", "--repo", "o/r", "--json", "number,title,body,labels,files,author,comments,headRefOid,baseRefOid"]);
+  assert.deepEqual(calls[0], ["pr", "view", "7", "--repo", "o/r", "--json", "number,title,body,labels,files,author,comments,headRefOid,baseRefOid,isCrossRepository"]);
 });
 
 test("CLI end-to-end med --input (ingen gh): tekst og --json", (t) => {

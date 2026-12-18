@@ -386,6 +386,8 @@ export default function RaceDetailPage() {
   // #9205: et loeb uden felt ved foerste start er aflyst (races.cancelled_at). Hentes for sig
   // og fejl-bloedt: foer migrationen findes kolonnen ikke, og siden maa ikke vaelte af det.
   const [cancelledAt, setCancelledAt] = useState(/** @type {string | null} */ (null));
+  // #9357: løbets stempel for holdklassementet pr. etape (afgør kun hvordan holdgabet regnes).
+  const [teamClassPerStage, setTeamClassPerStage] = useState(false);
   // #9231: grunden ('no_field' eller 'missed_date'), saa teksten i boksen altid er sand.
   const [cancelReason, setCancelReason] = useState(/** @type {string | null} */ (null));
   const [allResults, setResults] = useState([]);
@@ -508,6 +510,15 @@ export default function RaceDetailPage() {
       const { data, error: cancelError } = await supabase.from("races").select("cancelled_at, cancel_reason").eq("id", raceId).maybeSingle();
       const row = /** @type {{ cancelled_at?: string | null, cancel_reason?: string | null } | null} */ (data);
       return cancelError || !row?.cancelled_at ? null : { at: row.cancelled_at, reason: row.cancel_reason ?? null };
+    })();
+    // #9357: fejl-bloed som ovenfor (kolonnen kommer med database/2026-12-16-9357-team-class-per-stage.sql).
+    // Fejl eller manglende kolonne = ikke stemplet = den hidtidige udregning af holdgabet.
+    const teamClassPerStagePromise = (async () => {
+      if (!raceId) return false;
+      // schema-columns-ok: team_class_per_stage_9357 tilfoejes af database/2026-12-16-9357-team-class-per-stage.sql, applied post-merge.
+      const { data, error: stampError } = await supabase.from("races").select("team_class_per_stage_9357").eq("id", raceId).maybeSingle();
+      const row = /** @type {{ team_class_per_stage_9357?: boolean | null } | null} */ (data);
+      return !stampError && row?.team_class_per_stage_9357 === true;
     })();
     const myTeamPromise = (async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -663,6 +674,7 @@ export default function RaceDetailPage() {
     setMyTeamId(myTeamId);
     const cancelled = await cancelledPromise;
     setCancelledAt(cancelled?.at ?? null);
+    setTeamClassPerStage(await teamClassPerStagePromise);
     setCancelReason(cancelled?.reason ?? null);
     setRace(raceRow);
     setResults(withFinishSafetyNet(rows)); // #6185
@@ -910,12 +922,12 @@ export default function RaceDetailPage() {
   // #6384: tidsforskel i ungdoms- og holdklassementet (afledt, se raceClassificationGaps.js).
   const rulesRevision = race?.engine_rules_revision ?? null;
   const liveByTypeWithGaps = useMemo(
-    () => (liveStandings ? withClassificationGaps(liveStandings.byType, { stageRows: stagePointsRows, uptoStage: liveStandings.stage, revision: rulesRevision }) : null),
-    [liveStandings, stagePointsRows, rulesRevision],
+    () => (liveStandings ? withClassificationGaps(liveStandings.byType, { stageRows: stagePointsRows, uptoStage: liveStandings.stage, revision: rulesRevision, teamClassPerStage }) : null),
+    [liveStandings, stagePointsRows, rulesRevision, teamClassPerStage],
   );
   const finalByTypeWithGaps = useMemo(
-    () => withClassificationGaps(finalByType, { stageRows: stagePointsRows, uptoStage: null, revision: rulesRevision }),
-    [finalByType, stagePointsRows, rulesRevision],
+    () => withClassificationGaps(finalByType, { stageRows: stagePointsRows, uptoStage: null, revision: rulesRevision, teamClassPerStage }),
+    [finalByType, stagePointsRows, rulesRevision, teamClassPerStage],
   );
 
   // #2081: "mit hold" løses til den faktiske team_id (kan være ukendt hvis ikke logget
@@ -1326,7 +1338,7 @@ export default function RaceDetailPage() {
                   ? <StageTab key={n} stage={n} results={results} stagePointsRows={stagePointsRows} profile={profileByStage[n]} profileByStage={profileByStage}
                       filterRows={filterRowsByTeam} myTeamId={resolvedTeamFilter} myOwnTeamId={myTeamId} incidents={incidents}
                       moments={moments} riderNameById={riderNameById} teamNameById={teamNameById}
-                      raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} t={t} hideOrdersRecap={hideOrdersRecap} hideFilm={hideFilm} />
+                      raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} teamClassPerStage={teamClassPerStage} t={t} hideOrdersRecap={hideOrdersRecap} hideFilm={hideFilm} />
                   : <Section key={n}><SkeletonLines lines={6} /></Section>
               ))}
             </div>
@@ -1441,7 +1453,7 @@ export default function RaceDetailPage() {
       : <StageTab key={n} stage={n} results={results} stagePointsRows={stagePointsRows} profile={profileByStage[n]} profileByStage={profileByStage}
           filterRows={filterRowsByTeam} myTeamId={resolvedTeamFilter} myOwnTeamId={myTeamId} incidents={incidents}
           moments={moments} riderNameById={riderNameById} teamNameById={teamNameById}
-          raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} t={t}
+          raceId={race.id} raceName={race.name} raceSquad={race.squad} passages={passages} stageRoles={stageRoles} rulesRevision={rulesRevision} teamClassPerStage={teamClassPerStage} t={t}
           v6Layout={{
             profileSlot,
             sideSlot,
@@ -2068,7 +2080,7 @@ function LiveOverallTab({ byType, stage, filterRows, myTeamId, myOwnTeamId, mome
  * #7778: v6-layoutet (layout B) for Resultater på en kørt etape. null = etapefanen som i dag.
  * @typedef {{ profileSlot: any, sideSlot: any, loaded: boolean, teamFilter: any, mine?: { on: boolean, set: (on: boolean) => void } | null }} StageTabV6Layout
  */
-function StageTab({ stage, results, stagePointsRows, profile, profileByStage, filterRows, myTeamId, myOwnTeamId, incidents, moments, riderNameById, teamNameById, raceId, raceName, raceSquad = /** @type {string | undefined} */ (undefined), passages, stageRoles = null, rulesRevision = /** @type {string | null} */ (null), t, v6Layout = /** @type {StageTabV6Layout | null} */ (null), hideOrdersRecap = false, hideFilm = false }) {
+function StageTab({ stage, results, stagePointsRows, profile, profileByStage, filterRows, myTeamId, myOwnTeamId, incidents, moments, riderNameById, teamNameById, raceId, raceName, raceSquad = /** @type {string | undefined} */ (undefined), passages, stageRoles = null, teamClassPerStage = false, rulesRevision = /** @type {string | null} */ (null), t, v6Layout = /** @type {StageTabV6Layout | null} */ (null), hideOrdersRecap = false, hideFilm = false }) {
   // #7031: U23-/juniorløb har ingen Ungdom-fane.
   const classTabs = raceHasYouthClassification(raceSquad) ? STAGE_CLASS_TABS : STAGE_CLASS_TABS.filter((k) => k !== "young");
   const [classTab, setClassTab] = useState("stage");
@@ -2105,10 +2117,10 @@ function StageTab({ stage, results, stagePointsRows, profile, profileByStage, fi
     if (classTab !== "young" && classTab !== "team") return base;
     const byType = withClassificationGaps(
       { gc: classificationRowsForStage(results, stage, "gc"), young: classTab === "young" ? base : [], team: classTab === "team" ? base : [] },
-      { stageRows: stagePointsRows, uptoStage: stage, revision: rulesRevision },
+      { stageRows: stagePointsRows, uptoStage: stage, revision: rulesRevision, teamClassPerStage },
     );
     return classTab === "young" ? byType.young : byType.team;
-  }, [results, stage, classTab, stagePointsRows, rulesRevision]);
+  }, [results, stage, classTab, stagePointsRows, rulesRevision, teamClassPerStage]);
   const rows = filterRows(classRows);
 
   // #7411: etapens udgaaede (race_incidents) nederst i etapens maaltavle som DNF,

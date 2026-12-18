@@ -172,12 +172,14 @@
     "unreadForum": "Nieuwe activiteit op het forum",
     "unreadRoadmap": "Nieuwe roadmap-items",
     "selectionReminder": "Selectie ontbreekt voor de deadline",
-    "selectionReminderUrgent": "Je team start niet"
+    "selectionReminderUrgent": "Je team start niet",
+    "scrollableContent": "Scrollbare inhoud"
   },
   "leaderBadge": "Leider",
   "betaBadge": "Beta",
   "amountInput": {
     "invalid": "Vul een heel getal in, bijvoorbeeld 150000 of 150.000",
+    "tooLarge": "Het bedrag is te hoog. Het maximum is {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
@@ -249,10 +251,6 @@
       "later": "Niet nu",
       "done": "Klaar. Wijzig het altijd onder Profiel, Meldingen."
     },
-    "inboxCard": {
-      "title": "Krijg een melding als je overboden wordt",
-      "body": "Ik stuur je een melding als iemand je overbiedt in de laatste minuut van een veiling, of je een transferbod stuurt. Standaard niets tussen 22:00 en 08:00."
-    },
     "colTopic": "Onderwerp",
     "colPush": "Push",
     "colEmail": "E-mail",
@@ -289,6 +287,30 @@
         "pending": "Sponsorcontract wordt getekend",
         "done": "Sponsorcontract getekend"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Sneltoetsen",
+    "description": "Beweeg sneller door het spel. Alles werkt nog steeds met muis en aanraken.",
+    "then": "dan",
+    "groups": {
+      "general": "Algemeen",
+      "navigation": "Naar een pagina"
+    },
+    "items": {
+      "overview": "Alle sneltoetsen tonen",
+      "search": "Zoeken op deze pagina",
+      "searchNote": "Alleen op pagina's met een zoekveld. In Firefox vervangt dit snel zoeken.",
+      "goDashboard": "Dashboard",
+      "goTeam": "Mijn team",
+      "goTraining": "Dagelijkse training",
+      "goPlanning": "Planning",
+      "goRiders": "Renners",
+      "goResults": "Overzicht"
+    },
+    "singleKeys": {
+      "label": "Sneltoetsen met één toets",
+      "hint": "Zet dit uit als je een schermlezer of spraakbesturing gebruikt. <key>Ctrl</key> of <key>Cmd</key> met <key>/</key> opent deze lijst nog steeds."
     }
   }
 }

@@ -1,0 +1,24 @@
+{
+  "version": "7.446",
+  "date": "2026-11-14",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "Rankings update sooner after a stage",
+        "body": "The rider rankings, team standings and the dashboard's top 5 now update sooner after a stage finishes. The team standings also show when they were last updated."
+      },
+      "da": {
+        "title": "Ranglisterne opdateres hurtigere efter en etape",
+        "body": "Rytterranglisten, holdranglisten og forsidens top 5 opdateres nu hurtigere efter en etape. Holdranglisten viser også, hvornår den sidst blev opdateret."
+      },
+      "refs": [
+        7664,
+        7139
+      ]
+    }
+  ]
+}
