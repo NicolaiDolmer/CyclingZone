@@ -1,0 +1,23 @@
+{
+  "version": "5.10",
+  "date": "2026-06-10",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Race points naming",
+      "en": {
+        "title": "Race scoring renamed to points",
+        "body": "Race scoring is now simply called points everywhere in the game. The points and prizes pages, help sections and table headers no longer use the UCI name, as part of making Cycling Zone's world fully independent of real-world cycling bodies. Nothing changes functionally: the points tables, the leaderboard and the prize formula (1 point = 1,500 CZ$) are exactly as before."
+      },
+      "da": {
+        "title": "Løbsscoring hedder nu bare point",
+        "body": "Løbsscoring hedder nu bare point overalt i spillet. Point- og præmiesiderne, hjælpesektionerne og tabel-headers bruger ikke længere UCI-navnet, som led i at gøre Cycling Zones verden fuldt uafhængig af virkelighedens cykelforbund. Intet ændrer sig funktionelt: pointtabellerne, ranglisten og præmieformlen (1 point = 1.500 CZ$) er præcis som før."
+      },
+      "refs": [
+        1105
+      ]
+    }
+  ]
+}

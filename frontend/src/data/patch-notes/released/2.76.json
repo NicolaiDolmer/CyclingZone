@@ -1,0 +1,42 @@
+{
+  "version": "2.76",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Live bud-feed på desktop",
+        "body": "Auktioner · Live bud-feed på desktop: ny sidebar viser bud i realtid på de auktioner du selv deltager i (manuelt bud eller autobud). Andre managers' moves på fremmede auktioner forbliver private. Kun \"din side af bordet\" feeder din skærm (#196)."
+      },
+      "refs": [
+        196
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Pris-cellen pulser kort i guld når curren…",
+        "body": "Auktioner · Pris-cellen pulser kort i guld når current_price ændrer sig. Så du kan se hvilken auktion lige fik et bud uden at skanne hele tabellen."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Du får nu en toast i hjørnet \"Du er overb…",
+        "body": "Auktioner · Du får nu en toast i hjørnet \"Du er overbudt på X\" når en anden manager overhaler dig. Også hvis du allerede ser auktionen. Toasten fyrer aldrig på dit eget bud eller på dit autobuds eskalering."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Aggregat-ticker i header viser \"X nye bud…",
+        "body": "Auktioner · Aggregat-ticker i header viser \"X nye bud i sidste 30s\". Uden navne eller beløb. Et hurtigt puls-tjek på markedet uden at lække andre managers' specifikke moves."
+      }
+    }
+  ]
+}

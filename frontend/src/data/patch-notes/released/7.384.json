@@ -1,0 +1,23 @@
+{
+  "version": "7.384",
+  "date": "2026-10-26",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "Training every day, also between seasons",
+        "body": "What changed: Training continues every day between seasons, using the program you chose.\n\nWhat it means for you: Keep planning your training before the first race. Missed training is picked up automatically."
+      },
+      "da": {
+        "title": "Træning hver dag, også mellem sæsoner",
+        "body": "Hvad er ændret: Træningen fortsætter hver dag mellem sæsonerne med det program, du har valgt.\n\nHvad betyder det for dig: Planlæg også træningen før det første løb. Manglende træning bliver indhentet automatisk."
+      },
+      "refs": [
+        7282
+      ]
+    }
+  ]
+}

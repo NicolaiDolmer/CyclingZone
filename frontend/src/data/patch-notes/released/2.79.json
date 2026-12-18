@@ -1,0 +1,23 @@
+{
+  "version": "2.79",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · BYD-kolonnen på desktop har nu solid bagg…",
+        "body": "Auktioner · BYD-kolonnen på desktop har nu solid baggrund, også når rækken er markeret som vundet, så statistik og tekst ikke skinner igennem under den sticky bud-celle."
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · '+ Autobud loft' er gjort tydeligere",
+        "body": "Autobud · '+ Autobud loft' er gjort tydeligere, og når du sætter autobud på en auktion du ikke fører, placerer systemet nu samtidig minimumsbuddet. Autobud fungerer dermed som et rigtigt første bud. Du behøver ikke byde manuelt først."
+      }
+    }
+  ]
+}

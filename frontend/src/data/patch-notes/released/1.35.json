@@ -1,0 +1,71 @@
+{
+  "version": "1.35",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "'UCI Point' er omdøbt til 'Værdi' i hele UI.",
+        "body": "'UCI Point' er omdøbt til 'Værdi' i hele UI. Rytterliste, auktioner, transfers og ønskeliste bruger nu det samme begreb"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktionsformularen håndhæver nu minimum Værdi som sta…",
+        "body": "Auktionsformularen håndhæver nu minimum Værdi som startpris. Du kan ikke sætte en lavere pris end rytterens Værdi"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "'Garanteret salg' er nu tydeligt markeret som undtage…",
+        "body": "'Garanteret salg' er nu tydeligt markeret som undtagelse i auktionsformularen. Afkrydses for at sætte startpris til 50% af Værdi"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Rytterliste og rytterside viser nu en '⚡ Auktion'-bad…",
+        "body": "Rytterliste og rytterside viser nu en '⚡ Auktion'-badge hvis rytteren er i en aktiv auktion"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Transferlisten viser nu hvornår en rytter blev sat ti…",
+        "body": "Transferlisten viser nu hvornår en rytter blev sat til salg"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ryttertype vises nu som et tydeliggjort badge på rytt…",
+        "body": "Ryttertype vises nu som et tydeliggjort badge på ryttersiden"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nationalitetsflag vises nu på rytterlisten og rytters…",
+        "body": "Nationalitetsflag vises nu på rytterlisten og ryttersiden"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Du får nu notifikation i indbakken når en rytter på d…",
+        "body": "Du får nu notifikation i indbakken når en rytter på din ønskeliste sættes til auktion eller salg"
+      }
+    }
+  ]
+}
