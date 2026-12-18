@@ -857,3 +857,48 @@ test("#7982 timing: a failed press still logs its steps; a broken logger never c
   const result = await runTrainNow({ ...harness(baseState()).deps, logger: { info: () => { throw new Error("log down"); } } });
   assert.equal(result.status, 200);
 });
+
+// ── #9435: en kl. 24-gårsdag, der ikke er lukket, holder dagens tryk tilbage ─────────────────
+test("#9435 press: the database refuses today while the team's midnight yesterday is open (409, nothing written)", async () => {
+  const state = baseState();
+  const { deps, calls, supabase } = harness(state);
+  deps.registerWork = async () => { throw new Error("register training date work: training_previous_date_open"); };
+  const result = await runTrainNow(deps);
+  assert.deepEqual([result.status, result.body.error, result.body.tickDate], [409, "previous_date_open", TODAY]);
+  assert.equal(calls.length + supabase.writes.length, 0);
+  assert.equal(state[TRAIN_NOW_LOCK_TABLE].length, 0, "no lock behind a refused registration");
+});
+
+test("#9435 press: any other registration error still throws", async () => {
+  const { deps } = harness(baseState());
+  deps.registerWork = async () => { throw new Error("register training date work: boom"); };
+  await assert.rejects(runTrainNow(deps), /boom/);
+});
+
+test("#9435 status: waits while the database says yesterday is open; a registered date does not wait", async () => {
+  const state = baseState();
+  const supabase = fakeSupabase(state);
+  const asked = [];
+  supabase.rpc = async (name, args) => {
+    if (name !== "training_previous_date_open") return { data: [], error: null };
+    asked.push(args);
+    return { data: true, error: null };
+  };
+  const waiting = await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING });
+  assert.deepEqual([waiting.available, waiting.reason], [false, "previous_date_open"]);
+  assert.deepEqual(asked, [{ p_team_id: TEAM.id, p_tick_date: TODAY }]);
+  state.training_date_work.push({ team_id: TEAM.id, season_id: SEASON.id, tick_date: TODAY, status: "pending", game_days: [31, 32, 33, 34, 35], expected_rider_ids: ["r1"] });
+  const registered = await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING });
+  assert.equal(registered.reason, null);
+});
+
+test("#9435 status: before the migration the function is missing and nothing waits; other errors throw", async () => {
+  const state = baseState();
+  const supabase = fakeSupabase(state);
+  supabase.rpc = async (name) => (name === "training_previous_date_open"
+    ? { data: null, error: { code: "PGRST202", message: "not found" } } : { data: [], error: null });
+  assert.equal((await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING })).reason, null);
+  supabase.rpc = async (name) => (name === "training_previous_date_open"
+    ? { data: null, error: { code: "57014", message: "timeout" } } : { data: [], error: null });
+  await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date open: timeout/);
+});
