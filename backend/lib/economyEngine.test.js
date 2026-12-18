@@ -5410,7 +5410,11 @@ test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlå
           select() {
             return {
               eq(_col, key) {
-                return { maybeSingle: () => Promise.resolve({ data: usedIdempotencyKeys.has(key) ? { id: 1 } : null, error: null }) };
+                return {
+                  maybeSingle: () => Promise.resolve({ data: usedIdempotencyKeys.has(key) ? { id: 1 } : null, error: null }),
+                  // deriveEmergencyLoanStreak: nødlånet dækker lønnen, så intet løntræk endte i minus.
+                  eq: () => ({ lt: () => Promise.resolve({ data: [], error: null }) }),
+                };
               },
             };
           },

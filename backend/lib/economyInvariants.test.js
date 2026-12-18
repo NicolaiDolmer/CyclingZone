@@ -1148,8 +1148,13 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
       if (table === "finance_transactions") {
         return {
           // #9543 · salaryAlreadyBooked: sæsonens løn er ikke bogført endnu.
+          // deriveEmergencyLoanStreak: intet løntræk endte i minus.
           select() {
-            const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
+            const query = {
+              eq() { return query; },
+              lt() { return Promise.resolve({ data: [], error: null }); },
+              maybeSingle() { return Promise.resolve({ data: null, error: null }); },
+            };
             return query;
           },
           insert(row) {
@@ -1320,8 +1325,13 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
       if (table === "finance_transactions") {
         return {
           // #9543 · salaryAlreadyBooked: sæsonens løn er ikke bogført endnu.
+          // deriveEmergencyLoanStreak: intet løntræk endte i minus.
           select() {
-            const query = { eq() { return query; }, maybeSingle() { return Promise.resolve({ data: null, error: null }); } };
+            const query = {
+              eq() { return query; },
+              lt() { return Promise.resolve({ data: [], error: null }); },
+              maybeSingle() { return Promise.resolve({ data: null, error: null }); },
+            };
             return query;
           },
           insert(row) {
