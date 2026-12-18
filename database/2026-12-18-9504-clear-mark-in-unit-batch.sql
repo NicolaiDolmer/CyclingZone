@@ -2,9 +2,10 @@
 -- team lock. Before: a tick that read race_entry_clears before the manager cleared and saved
 -- could still insert riders into the race afterwards; the JS check runs outside the lock.
 -- Base: database/2026-09-23-5246-late-fill-log.sql, section 6 (the latest file that defines
--- this function; checked on main @ b02f8534). Body unchanged apart from the #9504 block, the
--- v_skipped_cleared variable and the extra "skipped_cleared" key in the result (race ids of
--- units skipped because they are cleared; callers that ignore the key are unaffected).
+-- this function; checked on main @ b02f8534). Body unchanged apart from the #9504 blocks, their
+-- variables and two extra keys in the result: "skipped_cleared" (race ids of units skipped
+-- because they are cleared) and "skipped_moves" (race ids of units skipped because they would
+-- move a rider into a skipped unit). Callers that ignore the keys are unaffected.
 -- Signature, language, search_path and SECURITY INVOKER are unchanged; create or replace keeps
 -- the existing grants.
 -- Idempotent: create or replace. No table change, no data repair.
@@ -26,6 +27,10 @@ declare
   v_removed int := 0;
   v_role_updated int := 0;
   v_skipped_cleared uuid[] := '{}'::uuid[];
+  v_skipped_moves uuid[] := '{}'::uuid[];
+  v_skip uuid[];
+  v_skip_riders uuid[];
+  v_new uuid[];
 begin
   if p_units is null or jsonb_typeof(p_units) <> 'array' then
     raise exception 'sweep_invalid_batch' using errcode = 'check_violation';
@@ -37,6 +42,44 @@ begin
   -- gerne eksistere FOER dens delete inden for DENNE transaktion. Alle andre
   -- transaktioner ser stadig kun lovlige committede tilstande.
   set constraints no_rider_double_booking_day deferred;
+
+  -- #9504: has the manager cleared a race since the assistant read the marks? Checked under the
+  -- team lock that replace_manager_race_selections also takes, so a clear that committed before
+  -- this point always wins: the unit is skipped and nothing is written in it.
+  -- Same rule as the assistant (raceEntryGenerator.js, #2599): a mark counts only while the
+  -- team has no manual rider in the race; a manual selection overrides a stale mark.
+  select coalesce(array_agg(distinct (u->>'race_id')::uuid), '{}'::uuid[])
+    into v_skipped_cleared
+    from jsonb_array_elements(p_units) u
+   where exists (
+           select 1 from public.race_entry_clears c
+            where c.race_id = (u->>'race_id')::uuid and c.team_id = p_team_id)
+     and not exists (
+           select 1 from public.race_entries e
+            where e.race_id = (u->>'race_id')::uuid and e.team_id = p_team_id
+              and e.is_auto_filled = false);
+  -- A unit that deletes a rider whom a skipped unit would insert is a move into a skipped race:
+  -- the rider would vanish from both races. Reject the whole move: skip the source unit too,
+  -- and repeat until no unit is added (chains of moves). Same rule as unitsFeedingDroppedUnits.
+  v_skip := v_skipped_cleared;
+  loop
+    select coalesce(array_agg(distinct (i->>'rider_id')::uuid), '{}'::uuid[])
+      into v_skip_riders
+      from jsonb_array_elements(p_units) u
+     cross join lateral jsonb_array_elements(coalesce(u->'inserts', '[]'::jsonb)) i
+     where (u->>'race_id')::uuid = any (v_skip);
+    select coalesce(array_agg(distinct (u->>'race_id')::uuid), '{}'::uuid[])
+      into v_new
+      from jsonb_array_elements(p_units) u
+     where not ((u->>'race_id')::uuid = any (v_skip))
+       and exists (
+             select 1 from jsonb_array_elements_text(coalesce(u->'deletes', '[]'::jsonb)) d(x)
+              where d.x::uuid = any (v_skip_riders));
+    exit when cardinality(v_new) = 0;
+    v_skipped_moves := v_skipped_moves || v_new;
+    v_skip := v_skip || v_new;
+  end loop;
+  -- end #9504
 
   for v_unit in select * from jsonb_array_elements(p_units) loop
     v_race_id := (v_unit->>'race_id')::uuid;
@@ -51,22 +94,11 @@ begin
       raise exception 'sweep_race_lineup_frozen' using errcode = 'check_violation';
     end if;
 
-    -- #9504: has the manager cleared this race since the assistant read the marks? Checked
-    -- under the team lock that replace_manager_race_selections also takes, so a clear that
-    -- committed before this point always wins: the unit is skipped and nothing is written.
-    -- Same rule as the assistant (raceEntryGenerator.js, #2599): a mark counts only while the
-    -- team has no manual rider in the race; a manual selection overrides a stale mark.
-    if exists (
-      select 1 from public.race_entry_clears c
-       where c.race_id = v_race_id and c.team_id = p_team_id
-    ) and not exists (
-      select 1 from public.race_entries e
-       where e.race_id = v_race_id and e.team_id = p_team_id and e.is_auto_filled = false
-    ) then
-      v_skipped_cleared := v_skipped_cleared || v_race_id;
+    -- #9504: skip units the manager has cleared, and units that would move a rider into them
+    -- (computed once above, under the team lock).
+    if v_race_id = any (v_skip) then
       continue;
     end if;
-    -- end #9504
 
     v_vacate := coalesce(
       (select array_agg(x::uuid) from jsonb_array_elements_text(coalesce(v_unit->'vacate', '[]'::jsonb)) t(x)),
@@ -126,7 +158,8 @@ begin
     'inserted', v_inserted,
     'removed', v_removed,
     'role_updated', v_role_updated,
-    'skipped_cleared', to_jsonb(v_skipped_cleared)
+    'skipped_cleared', to_jsonb(v_skipped_cleared),
+    'skipped_moves', to_jsonb(v_skipped_moves)
   );
 end;
 $batch$;

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseFetchWithRetry } from "./supabaseFetchRetry.js";
-import { isConfirmedClear, isRaceClearedForTeam, loadClearedTeamIds, saveWithClearMarks } from "./raceEntryClears.js";
+import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, loadClearedTeamIds, saveWithClearMarks } from "./raceEntryClears.js";
 import { saveSelection } from "./raceSelection.js";
 
 const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -358,6 +358,23 @@ test("Ryd dag/alt sletter også først rytterne, når mærket er skrevet", () =>
   const body = route.slice(0, route.indexOf("\n});\n"));
   const wrap = body.indexOf("await saveWithClearMarks({");
   assert.ok(wrap > 0 && body.indexOf('from("race_entries")') > wrap);
-  // #9504 (kontrol 3): kun et svar fra serveren bekræfter afvisningen; et tabt svar er ukendt udfald.
-  assert.match(body, /\.rejected = !isLostResponse\(delStatus\)/);
+  // #9504 (kontrol 4): kun databasens egen fejlkode bekræfter afvisningen; gateway-fejl og tabte svar er ukendt udfald.
+  assert.match(body, /\.rejected = isConfirmedDbRejection\(delErr, delStatus\)/);
+});
+
+test("kun databasens egen fejlkode tæller som bekræftet afvisning, aldrig et gateway-svar (#9504, kontrol 4)", () => {
+  // Gateway og tabte svar: databasen kan have slettet, før svaret gik tabt.
+  for (const status of [502, 503, 504, 0, 520, 522]) {
+    assert.equal(isConfirmedDbRejection({ message: "Bad Gateway", code: "" }, status), false, `status ${status}`);
+    assert.equal(isConfirmedDbRejection({ message: "x", code: "57014" }, status), false, `status ${status} med kode`);
+  }
+  // Databasen svarede selv med en SQLSTATE: sætningen er rullet tilbage.
+  assert.equal(isConfirmedDbRejection({ message: "denied", code: "42501" }, 403), true);
+  assert.equal(isConfirmedDbRejection({ message: "raise", code: "P0001" }, 400), true);
+  assert.equal(isConfirmedDbRejection({ message: "timeout", code: "57014" }, 500), true);
+  // Ingen kode, PostgRESTs egne koder og en tabt forbindelse (klasse 08) bekræfter intet.
+  assert.equal(isConfirmedDbRejection({ message: "fetch failed" }, 500), false);
+  assert.equal(isConfirmedDbRejection({ message: "x", code: "PGRST000" }, 400), false);
+  assert.equal(isConfirmedDbRejection({ message: "x", code: "08006" }, 500), false);
+  assert.equal(isConfirmedDbRejection(null, 400), false);
 });

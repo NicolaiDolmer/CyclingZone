@@ -48,6 +48,17 @@ export function isConfirmedClear(body, riderIds) {
 // om, hvorvidt databasen nåede at skrive.
 export const isLostResponse = (status) => status === 0 || (status >= 520 && status <= 525);
 const MARK_RETRY_DELAYS_MS = [300, 1000];
+
+// #9504 (kontrol 4): kun en fejlkode fra databasen selv (SQLSTATE, fem tegn) bekræfter, at en
+// sætning blev afvist og rullet tilbage. Et gateway-svar (502/503/504) kan komme, efter at
+// databasen har skrevet, og et tabt svar siger intet; begge er ukendt udfald. Det samme gælder
+// SQLSTATE-klasse 08 (forbindelsen røg), og koder fra PostgREST selv (PGRST...), der ikke er databasens.
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+export function isConfirmedDbRejection(error, status) {
+  if (!error || isLostResponse(status) || GATEWAY_STATUSES.has(status)) return false;
+  const code = typeof error.code === "string" ? error.code : "";
+  return /^[0-9A-Z]{5}$/.test(code) && !code.startsWith("08");
+}
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Skriver markeringen, hvor der ingen er; en, der fandtes før (også fra en anden fane), røres ikke.

@@ -365,8 +365,13 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     assert.deepEqual(await facts(db), old);
     const strip = (x) => x.replace(/\s+/g, " ").trim();
     const body = (await db.query(`SELECT prosrc FROM pg_proc WHERE oid = '${BATCH_FN}'::regprocedure`)).rows[0].prosrc;
-    const block = raw(BATCH_MIGRATION).match(/ {4}-- #9504:[\s\S]*?-- end #9504\n/)[0];
-    const added = [block, "  v_skipped_cleared uuid[] := '{}'::uuid[];\n", ",\n    'skipped_cleared', to_jsonb(v_skipped_cleared)"];
+    const src = raw(BATCH_MIGRATION);
+    const added = [
+      src.match(/\n {2}-- #9504: has the manager[\s\S]*?-- end #9504\n/)[0],
+      src.match(/ {4}-- #9504: skip units[\s\S]*?end if;\n/)[0],
+      "  v_skipped_cleared uuid[] := '{}'::uuid[];\n  v_skipped_moves uuid[] := '{}'::uuid[];\n  v_skip uuid[];\n  v_skip_riders uuid[];\n  v_new uuid[];\n",
+      ",\n    'skipped_cleared', to_jsonb(v_skipped_cleared),\n    'skipped_moves', to_jsonb(v_skipped_moves)",
+    ];
     for (const piece of added) assert.ok(body.includes(piece), piece);
     const base = raw("2026-09-23-5246-late-fill-log.sql").match(/\$batch\$([\s\S]*)\$batch\$/)[1];
     assert.equal(strip(added.reduce((b, piece) => b.replace(piece, ""), body)), strip(base));
@@ -376,7 +381,7 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     const [db] = await batchSessions(1);
     await save(db, [change(A, [], { cleared: true })]);
     const result = await batch(db, [unit(A, RIDER), unit(B, OTHER)]);
-    assert.deepEqual(result, { inserted: 1, removed: 0, role_updated: 0, skipped_cleared: [A] });
+    assert.deepEqual(result, { inserted: 1, removed: 0, role_updated: 0, skipped_cleared: [A], skipped_moves: [] });
     assert.deepEqual(await state(db, A), { riders: [], mark: NOW });
     assert.deepEqual((await state(db, B)).riders, [OTHER]);
   });
@@ -386,7 +391,36 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     await db.query("INSERT INTO race_entry_clears (race_id, team_id, cleared_at) VALUES ($1, $2, $3)", [A, TEAM, NOW]);
     await db.query("INSERT INTO race_entries (race_id, rider_id, team_id, is_auto_filled) VALUES ($1, $2, $3, false)", [A, OTHER, TEAM]);
     const result = await batch(db, [unit(A, RIDER)]);
-    assert.deepEqual(result, { inserted: 1, removed: 0, role_updated: 0, skipped_cleared: [] });
+    assert.deepEqual(result, { inserted: 1, removed: 0, role_updated: 0, skipped_cleared: [], skipped_moves: [] });
+  });
+
+  // #9504, review round 4: a move into a cleared race must not take the rider out of the source race.
+  const move = (race, { del = [], ins = [] }) => ({
+    race_id: race, vacate: [], deletes: del, inserts: ins.map((r) => ({ rider_id: r, race_role: "helper" })), promotions: [],
+  });
+  const seedAuto = (db, race, rider) =>
+    db.query("INSERT INTO race_entries (race_id, rider_id, team_id, is_auto_filled) VALUES ($1, $2, $3, true)", [race, rider, TEAM]);
+
+  await t.test("unit batch: a move into a cleared race is rejected whole; the rider stays in the source race", async () => {
+    const [db] = await batchSessions(1);
+    await save(db, [change(A, [], { cleared: true })]);
+    await seedAuto(db, B, RIDER);
+    await seedAuto(db, C, OTHER);
+    // B -> A moves RIDER (A is cleared); C -> B moves OTHER (B is now skipped): a chain.
+    const result = await batch(db, [move(A, { ins: [RIDER] }), move(B, { del: [RIDER], ins: [OTHER] }), move(C, { del: [OTHER] })]);
+    assert.deepEqual(result, { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: [A], skipped_moves: [B, C].sort() });
+    assert.deepEqual((await state(db, A)).riders, []);
+    assert.deepEqual((await state(db, B)).riders, [RIDER]);
+    assert.deepEqual((await state(db, C)).riders, [OTHER]);
+  });
+
+  await t.test("unit batch: the same move into a race that is not cleared is written", async () => {
+    const [db] = await batchSessions(1);
+    await seedAuto(db, B, RIDER);
+    const result = await batch(db, [move(A, { ins: [RIDER] }), move(B, { del: [RIDER] })]);
+    assert.deepEqual(result, { inserted: 1, removed: 1, role_updated: 0, skipped_cleared: [], skipped_moves: [] });
+    assert.deepEqual((await state(db, A)).riders, [RIDER]);
+    assert.deepEqual((await state(db, B)).riders, []);
   });
 
   await t.test("unit batch: a clear that commits while the batch waits for the team lock keeps the race empty", async () => {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignTeamAcrossRaces, runRaceEntryGenerator } from "./raceEntryGenerator.js";
+import { assignTeamAcrossRaces, runRaceEntryGenerator, unitsFeedingDroppedUnits } from "./raceEntryGenerator.js";
 import { raceTerrainBucket } from "./raceTerrain.js";
 import { raceBindingWindow, windowsOverlap } from "./raceBinding.js";
 import { runRaceEntryGeneratorSweep } from "./raceEntryGeneratorSweep.js";
@@ -273,8 +273,36 @@ function makeSupabase(state, { failUpsert = null, enforceDayInvariant = false, b
         error: { code: "42809", message: 'constraint "no_rider_double_booking" is not deferrable' },
       });
     }
-    if (name !== "apply_race_entry_unit_batch" || !batchRpc) {
+    if (name !== "apply_race_entry_unit_batch" || batchRpc === "missing") {
       return Promise.resolve({ data: null, error: { message: `function ${name} does not exist` } });
+    }
+    // #9504: default (batchRpc falsk): batchen afvises af en generisk grund, saa testene koerer
+    // per-enheds-vejen som hidtil. Per-enheds-vejens indsaetning (EEN enhed, kun inserts) gaar
+    // gennem RPC'en under holdlaasen; mocken tjekker frysning og ryddet-maerket som RPC'en og
+    // skriver via mockens upsert (failUpsert, day-invarianten og __calls virker som foer).
+    if (!batchRpc) {
+      const units = params.p_units || [];
+      const u = units[0] || {};
+      const insertOnly = units.length === 1 && !(u.vacate || []).length && !(u.deletes || []).length && !(u.promotions || []).length;
+      if (!insertOnly) return Promise.resolve({ data: null, error: { message: "batch rejected (mock default: per-unit path)" } });
+      const race = (state.races || []).find((r) => r.id === u.race_id);
+      if (race && ((race.stages_completed ?? 0) > 0 || (race.status ?? "scheduled") !== "scheduled")) {
+        return Promise.resolve({ data: null, error: { message: "sweep_race_lineup_frozen" } });
+      }
+      const teamId = params.p_team_id;
+      const cleared = (state.race_entry_clears || []).some((c) => c.race_id === u.race_id && c.team_id === teamId)
+        && !(state.race_entries || []).some((e) => e.race_id === u.race_id && e.team_id === teamId && e.is_auto_filled === false);
+      if (cleared) {
+        return Promise.resolve({ data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: [u.race_id], skipped_moves: [] }, error: null });
+      }
+      const rows = (u.inserts || []).map((i) => ({
+        race_id: u.race_id, rider_id: i.rider_id, team_id: teamId, race_role: i.race_role, is_auto_filled: true,
+        ...(i.auto_filled_source !== undefined ? { auto_filled_source: i.auto_filled_source } : {}),
+      }));
+      return builder("race_entries").upsert(rows, { onConflict: "race_id,rider_id", ignoreDuplicates: true })
+        .then((res) => (res?.error
+          ? { data: null, error: res.error }
+          : { data: { inserted: rows.length, removed: 0, role_updated: 0, skipped_cleared: [], skipped_moves: [] }, error: null }));
     }
     const { p_team_id, p_units } = params;
     // Afviste batches logges for sig (ikke i __calls, som kun er lykkede writes), så en
@@ -1321,11 +1349,12 @@ test("#3482: rytter slettet i skrive-vinduet → enheden køres om uden ham → 
   let injected = false;
   const supabase = makeSupabase(state, {
     failUpsert: ({ table, rows }) => {
-      if (table !== "race_entries" || injected) return false;
+      if (table !== "race_entries") return false;
       if (!rows.some((r) => deleted.includes(r.rider_id))) return false;
       injected = true;
       // Holdets to bedste ryttere slettes PRÆCIS her. FK'en er ON DELETE CASCADE, så
       // de forsvinder fra riders — næste insert-forsøg må ikke referere dem.
+      // #9504: FK'en afviser hvert forsøg med dem (ogsaa batchen, der nu kan vaere foerste skrivning).
       state.riders = state.riders.filter((r) => !deleted.includes(r.id));
       return RIDER_FK_ERROR;
     },
@@ -1895,11 +1924,13 @@ test("#4163: RPC afvist med 42809 → systemisk diagnose foerst i errors + flag 
     res.errors[0].includes("ikke deferrable") && res.errors[0].includes("#4163"),
     `foerste fejl skal navngive skema-driften, fik: ${res.errors[0]}`
   );
-  // #5693: fallback-loopets pre-sletning af cross-enheds-flytninger redder nu
-  // swappen ALLIGEVEL, selv når batch-RPC'en er ude af drift — den systemiske
-  // diagnose ovenfor er stadig værdifuld (RPC'en er den robuste, atomiske vej;
-  // fallbacken dækker kun den simple swap-klasse), men enheds-symptomet er væk.
-  assert.equal(res.failed_units, 0, "#5693: fallback-loopets pre-sletning redder swappen alligevel");
+  // #9504 (kontrol 4): uden en brugbar RPC findes ingen skrivning under holdlaasen. Enhederne med
+  // nye ryttere fejler, foer noget skrives (ogsaa foer #5693's forudgaaende sletning), saa ingen
+  // rytter forsvinder, og ingen skrivning kan lande efter en rydning. Trupperne staar som foer.
+  assert.equal(res.failed_units, 2, "begge swap-enheder fejler i stedet for at skrive uden laasen");
+  assert.ok(res.errors.some((e) => e.includes("#9504")), res.errors.join("; "));
+  const ids = (rows, race) => rows.filter((e) => e.race_id === race).map((e) => e.rider_id).sort();
+  for (const race of ["A", "B"]) assert.deepEqual(ids(state.race_entries, race), ids(crossed, race), `${race} er uroert`);
 });
 
 test("#4163: en RASK batch-RPC saetter ikke flaget", async () => {
@@ -2487,6 +2518,17 @@ function withMissingSourceColumn(supabase) {
   return {
     ...supabase,
     get rejected() { return rejected; },
+    // #9504: per-enheds-indsaetningen gaar nu gennem RPC'en; uden kolonnen afvises den ogsaa (42703).
+    rpc(name, params) {
+      const withSource = (params?.p_units || []).some((u) => (u.inserts || []).some((i) => "auto_filled_source" in i));
+      if (name === "apply_race_entry_unit_batch" && withSource) {
+        rejected += 1;
+        return Promise.resolve({
+          data: null, error: { code: "42703", message: 'column "auto_filled_source" of relation "race_entries" does not exist' },
+        });
+      }
+      return supabase.rpc(name, params);
+    },
     from(table) {
       const b = supabase.from(table);
       if (table !== "race_entries") return b;
@@ -2848,32 +2890,63 @@ test("#9504: genskabelsen lægger ikke ryttere tilbage i et kildeløb, der er ry
   assert.ok(!res.errors.some((e) => /genskabelse/.test(e)), "en ryddet kilde er ikke en fejlet genskabelse: " + JSON.stringify(res.errors));
 });
 
-// #9504 (kontrol 3): findes RPC'en ikke, skrives der direkte, men først efter et frisk tjek af mærket.
-// Rydningen lander efter fallbackens genlæsning (trin 10b) og før skrivningen.
-test("#9504: uden RPC tjekkes mærket lige før den direkte skrivning", async () => {
+// #9504 (kontrol 4): uden RPC'en findes ingen skrivning under holdlaasen, og der skrives ikke direkte.
+// Enhederne med nye ryttere fejler foer nogen skrivning, ogsaa foer #5693's forudgaaende sletning.
+test("#9504: uden RPC skrives intet nyt, og ingen rytter forsvinder fra sit loeb", async () => {
   const { crossed } = await crossedSeedFromDesired();
   const { state, seasonId } = seedSwapScenario();
   state.race_entries = crossed.map((r) => ({ ...r }));
-  const beforeA = new Set(crossed.filter((e) => e.race_id === "A").map((e) => e.rider_id));
-  const supabase = makeSupabase(state); // rpc() svarer "does not exist"
-  const realFrom = supabase.from.bind(supabase);
-  supabase.from = (table) => {
-    const q = realFrom(table);
-    if (table !== "race_entry_clears") return q;
-    const realEq = q.eq.bind(q);
-    q.eq = (column, value) => {
-      // Tjekket lige før den direkte skrivning læser ét løb (eq race_id); genlæsningen bruger in().
-      if (column === "race_id" && value === "A" && !state.race_entry_clears.some((c) => c.race_id === "A")) {
-        state.race_entry_clears.push({ race_id: "A", team_id: "t1" });
-      }
-      return realEq(column, value);
-    };
-    return q;
+  const supabase = makeSupabase(state, { batchRpc: "missing" });
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  const ids = (rows, race) => rows.filter((e) => e.race_id === race).map((e) => e.rider_id).sort();
+  for (const race of ["A", "B"]) assert.deepEqual(ids(state.race_entries, race), ids(crossed, race), `${race} er uroert`);
+  assert.equal(res.failed_units, 2);
+  assert.ok(res.errors.some((e) => e.includes("#9504")), res.errors.join("; "));
+  assert.ok(!supabase.__calls.some((c) => c.table === "race_entries" && (c.upsert || c.insert || c.delete)), "ingen skrivning i race_entries");
+});
+
+// #9504 (kontrol 4): ryddes et maalloeb, inden fallbacken skriver, maa kildeloebet ikke miste
+// rytteren, der skulle flyttes dertil. Hele flytningen afvises: kildeenheden springes ogsaa over.
+test("#9504: en flytning til et loeb, der ryddes midt i tick'et, afvises helt; kilden beholder rytteren", async () => {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const supabase = makeSupabase(state); // batchen afvises af en generisk grund -> per-enheds-vejen
+  const realRpc = supabase.rpc;
+  supabase.rpc = (name, params) => {
+    // Manageren rydder A, mens batchen koerer (efter tick'ets egen laesning af maerkerne).
+    if (!state.race_entry_clears.some((c) => c.race_id === "A")) state.race_entry_clears.push({ race_id: "A", team_id: "t1" });
+    return realRpc(name, params);
   };
   const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
-  const nowA = state.race_entries.filter((e) => e.race_id === "A").map((e) => e.rider_id);
-  assert.deepEqual(nowA.filter((id) => !beforeA.has(id)), [], "det ryddede løb fik ingen nye ryttere");
-  assert.ok(res.skipped >= 1, "det ryddede løb tælles som sprunget over");
+  const ids = (rows, race) => rows.filter((e) => e.race_id === race).map((e) => e.rider_id).sort();
+  assert.deepEqual(ids(state.race_entries, "B"), ids(crossed, "B"), "B beholder sine ryttere (ingen forsvinder)");
+  assert.deepEqual(ids(state.race_entries, "A"), ids(crossed, "A"), "det ryddede A faar ingen nye ryttere");
+  assert.ok(res.skipped >= 2, `A og B tælles som sprunget over (skipped ${res.skipped})`);
+  assert.equal(res.failed_units, 0, res.errors.join("; "));
+});
+
+test("#9504: unitsFeedingDroppedUnits afviser hele kaeder af flytninger til et oversprunget loeb", () => {
+  const units = [
+    { race_id: "A", toInsert: ["r1"], toDelete: [] },
+    { race_id: "B", toInsert: ["r2"], toDelete: ["r1"] }, // flytter r1 til A
+    { race_id: "C", toInsert: [], toDelete: ["r2"] }, // flytter r2 til B
+    { race_id: "D", toInsert: ["r9"], toDelete: ["r8"] }, // uafhaengig
+  ];
+  assert.deepEqual([...unitsFeedingDroppedUnits(units, ["A"])].sort(), ["B", "C"]);
+  assert.deepEqual([...unitsFeedingDroppedUnits(units, [])], []);
+  assert.deepEqual([...unitsFeedingDroppedUnits(units, ["D"])], []);
+});
+
+// #9504 (kontrol 4): RPC'ens skipped_moves (flytninger til et ryddet loeb) taeller ogsaa som sprunget over.
+test("#9504: enheder, RPC'en afviser som flytning til et ryddet loeb, taelles som sprunget over", async () => {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const supabase = makeSupabase(state, { batchRpc: true });
+  supabase.rpc = async () => ({ data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: ["A"], skipped_moves: ["B"] }, error: null });
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  assert.equal(res.skipped, 2);
 });
 
 // #9504: batchen lykkes, men RPC'en sprang ryddede løb over: de tælles som sprunget over, ikke som skrevet.

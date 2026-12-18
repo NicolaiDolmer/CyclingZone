@@ -49,6 +49,48 @@ function isMissingUnitBatchRpc(err) {
     && message.includes("apply_race_entry_unit_batch");
 }
 
+// #9504: uden apply_race_entry_unit_batch (mangler, eller #4163: constrainten er ikke deferrable)
+// findes ingen skrivning under holdlaasen. Assistenten skriver saa ingen nye ryttere i dette tick.
+function isTeamLockUnavailable(err) {
+  return isMissingUnitBatchRpc(err) || isConstraintNotDeferrable(err);
+}
+function teamLockUnavailableError(cause) {
+  const reason = cause?.message ? ` (${cause.message})` : "";
+  const err = new Error(`apply_race_entry_unit_batch unavailable${reason}: no insert without the team lock (#9504)`);
+  err.teamLockUnavailable = true;
+  return err;
+}
+
+/**
+ * #9504: enheder, der ikke maa skrives, fordi deres sletning fodrer en enhed, der er sprunget over.
+ * Flytter en enhed en rytter (sletter ham) til en enhed, der ikke skrives (ryddet eller fejlet),
+ * ville rytteren forsvinde fra begge loeb. Saa afvises hele flytningen: kildeenheden springes ogsaa
+ * over, og det gentages, til ingen ny enhed kommer til (kaeder af flytninger).
+ * Samme regel som apply_race_entry_unit_batch (skipped_moves).
+ * @param {{ race_id: string, toInsert?: string[], toDelete?: string[] }[]} units  alle enheder,
+ *   ogsaa de oversprungne. toInsert/toDelete er rider_ids.
+ * @param {Iterable<string>} droppedRaceIds  race_id for enheder, der ikke skrives.
+ * @returns {Set<string>} race_id for de enheder, der ogsaa skal springes over.
+ */
+export function unitsFeedingDroppedUnits(units = [], droppedRaceIds = []) {
+  const dropped = new Set(droppedRaceIds);
+  const extra = new Set();
+  for (;;) {
+    const blocked = new Set();
+    for (const u of units) if (dropped.has(u.race_id)) for (const r of u.toInsert || []) blocked.add(r);
+    let grew = false;
+    for (const u of units) {
+      if (dropped.has(u.race_id)) continue;
+      if ((u.toDelete || []).some((r) => blocked.has(r))) {
+        dropped.add(u.race_id);
+        extra.add(u.race_id);
+        grew = true;
+      }
+    }
+    if (!grew) return extra;
+  }
+}
+
 export function raceEntryFloor(race) {
   if (Number.isFinite(race?.floor)) return Math.max(0, race.floor);
   const max = race?.sizeRule?.max;
@@ -1159,34 +1201,13 @@ export async function runRaceEntryGenerator({
   }
 
   // #9504: per-enheds-vejens indsaetning under holdlaasen. RPC'en tjekker ryddet-maerket og
-  // frysningen i samme transaktion som skrivningen. Kun hvis RPC'en ikke kan bruges (findes ikke
-  // endnu, eller #4163: constrainten er ikke deferrable, saa RPC'en altid afvises), skrives der
-  // direkte, og saa foerst efter et frisk tjek af maerket lige foer (samme regel som 7b, #2599).
-  // Alle andre RPC-fejl returneres til kalderen; de omgaar aldrig laasen.
+  // frysningen i samme transaktion som skrivningen. Kan RPC'en ikke bruges (findes ikke endnu,
+  // eller #4163: constrainten er ikke deferrable), fejler indsaetningen: en direkte skrivning
+  // kunne lande efter en rydning, der committede mellem et maerketjek og skrivningen.
+  // Alle andre RPC-fejl returneres ogsaa til kalderen; intet omgaar laasen.
   // Returnerer { error } som en direkte skrivning; onCleared kaldes, naar loebet er ryddet.
   async function insertUnitUnderTeamLock({ raceId, teamId, payload, onCleared }) {
-    const direct = async () => {
-      let cleared;
-      try {
-        const [marks, manual] = await Promise.all([
-          supabase.from("race_entry_clears").select("race_id").eq("team_id", teamId).eq("race_id", raceId),
-          supabase.from("race_entries").select("race_id").eq("team_id", teamId).eq("race_id", raceId).eq("is_auto_filled", false),
-        ]);
-        const readErr = marks?.error ?? manual?.error ?? null;
-        if (readErr || !Array.isArray(marks?.data) || !Array.isArray(manual?.data)) {
-          return { error: readErr ?? new Error("race_entry_clears: kunne ikke laeses foer direkte skrivning (#9504)") };
-        }
-        cleared = marks.data.length > 0 && manual.data.length === 0;
-      } catch (thrown) {
-        return { error: thrown }; // best-effort: behandles som en {error}-afvisning af kalderen.
-      }
-      if (cleared) {
-        onCleared();
-        return { error: null };
-      }
-      return supabase.from("race_entries").upsert(payload, { onConflict: "race_id,rider_id", ignoreDuplicates: true });
-    };
-    if (typeof supabase.rpc !== "function") return direct();
+    if (typeof supabase.rpc !== "function") return { error: teamLockUnavailableError(null) };
     let res;
     try {
       res = await supabase.rpc("apply_race_entry_unit_batch", {
@@ -1203,7 +1224,7 @@ export async function runRaceEntryGenerator({
       return { error: thrown }; // best-effort: behandles som en {error}-afvisning af kalderen.
     }
     const error = res?.error ?? null;
-    if (isMissingUnitBatchRpc(error) || isConstraintNotDeferrable(error)) return direct();
+    if (isMissingUnitBatchRpc(error) || isConstraintNotDeferrable(error)) return { error: teamLockUnavailableError(error) };
     if (error) return { error };
     const skippedCleared = res?.data?.skipped_cleared;
     if (Array.isArray(skippedCleared) && skippedCleared.includes(raceId)) onCleared();
@@ -1708,7 +1729,11 @@ export async function runRaceEntryGenerator({
       // skrevet, inkl. eventuelle assistantNotifyCandidates iblandt dem.
       // #9504: RPC'en springer enheder over, som manageren har ryddet efter vores læsning
       // (tjekket under holdlåsen). De er ikke skrevet og skal ikke give en assistent-besked.
-      const skippedCleared = new Set(Array.isArray(batchResult?.skipped_cleared) ? batchResult.skipped_cleared : []);
+      // skipped_moves: enheder, der ville have flyttet en rytter til et ryddet loeb (hele flytningen afvist).
+      const skippedCleared = new Set([
+        ...(Array.isArray(batchResult?.skipped_cleared) ? batchResult.skipped_cleared : []),
+        ...(Array.isArray(batchResult?.skipped_moves) ? batchResult.skipped_moves : []),
+      ]);
       skipped += skippedCleared.size;
       for (const { unit } of changed) {
         if (skippedCleared.has(unit.race_id)) continue;
@@ -1734,6 +1759,25 @@ export async function runRaceEntryGenerator({
       console.warn(
         `⚠️  Entry-generator ${team_id}: batch-RPC afvist (${batchErr.message}) — falder tilbage til per-enheds-skrivning (#3934)`
       );
+    }
+    // #9504: uden RPC'en (mangler, eller #4163) findes ingen skrivning under holdlaasen. Enheder
+    // med nye ryttere fejler her, foer nogen skrivning (ogsaa foer #5693's forudgaaende sletning),
+    // og det samme goer enheder, der flytter en rytter til dem, saa rytteren bliver, hvor han er.
+    // Enheder, der kun sletter eller skifter roller, skrives stadig: de kan ikke fylde et ryddet loeb.
+    if (typeof supabase.rpc !== "function" || isTeamLockUnavailable(batchErr)) {
+      const unitIds = (list) => list.map(({ unit, diff }) => ({
+        race_id: unit.race_id, toInsert: diff.toInsert.map((i) => i.rider_id), toDelete: diff.toDelete,
+      }));
+      const withInserts = changed.filter(({ diff }) => diff.toInsert.length).map(({ unit }) => unit.race_id);
+      const blocked = new Set([...withInserts, ...unitsFeedingDroppedUnits(unitIds(changed), withInserts)]);
+      if (blocked.size) {
+        for (let i = changed.length - 1; i >= 0; i--) if (blocked.has(changed[i].unit.race_id)) changed.splice(i, 1);
+        failedUnits += blocked.size;
+        if (errors.length < 5) {
+          errors.push(`${team_id}: ${blocked.size} enhed(er) ikke skrevet - apply_race_entry_unit_batch kan ikke bruges, ingen skrivning uden holdlaasen (#9504)`);
+        }
+      }
+      if (!changed.length) continue;
     }
     // #7389: per-enheds-fallbacken skriver direkte i race_entries uden RPC'ens
     // frysnings-guard, og startedRaceIds er læst ved tick-start. Et løb kan være gået
@@ -1800,8 +1844,17 @@ export async function runRaceEntryGenerator({
         continue;
       }
       const nowCleared = new Set(clearRows.map((r) => r.race_id));
+      // En enhed, der flytter en rytter til et ryddet loeb, springes ogsaa over: ellers ville
+      // rytteren forsvinde fra kildeloebet uden at lande nogen steder (samme regel som RPC'en).
+      const feeding = unitsFeedingDroppedUnits(
+        changed.map(({ unit, diff }) => ({
+          race_id: unit.race_id, toInsert: diff.toInsert.map((i) => i.rider_id), toDelete: diff.toDelete,
+        })),
+        [...nowCleared],
+      );
       for (let i = changed.length - 1; i >= 0; i--) {
-        if (!nowCleared.has(changed[i].unit.race_id)) continue;
+        const raceId = changed[i].unit.race_id;
+        if (!nowCleared.has(raceId) && !feeding.has(raceId)) continue;
         changed.splice(i, 1);
         skipped += 1;
       }
