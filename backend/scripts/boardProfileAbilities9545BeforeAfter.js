@@ -33,6 +33,7 @@ import {
   boardIdentityRiderSelectFor,
   readBoardAbilities,
   legacyStatsFromAbilities,
+  isNearTie,
 } from "../lib/boardProfileAbilities9545.js";
 import { CALIBRATION } from "../lib/abilityDerivation.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "../lib/supabasePagination.js";
@@ -154,9 +155,9 @@ async function main() {
     const normalized = s.riders.map(normalizeBoardRider);
     const u25Share = normalized.filter((r) => r.is_u25).length / Math.max(normalized.length, 1);
     const sorted = Object.values(calculateTeamSpecializationScores(normalized, u25Share)).sort((a, b) => b - a);
-    const k = (nearTie[s.kind] ??= { teams: 0, within1: 0 });
+    const k = (nearTie[s.kind] ??= { teams: 0, within: 0 });
     k.teams += 1;
-    if (sorted.length > 1 && sorted[0] - sorted[1] <= 1) k.within1 += 1;
+    if (sorted.length > 1 && isNearTie(sorted[0], sorted[1])) k.within += 1;
   }
 
   const lines = [];
@@ -164,9 +165,9 @@ async function main() {
   lines.push("");
   lines.push(`Kørt ${new Date().toISOString()} mod prod, kun læsning. "Før" = i dag (stat_*, NULL→0). "Efter" = kontakten tændt (gamle tal bevares; kun manglende felter udfyldes ved at regne evnen baglæns gennem afledningen).`);
   lines.push("");
-  lines.push("Følsomhed efter tænding: hold hvor de to bedste grupper ligger inden for ét point (profilen afgøres af små forskelle):");
+  lines.push("Følsomhed efter tænding: hold hvor de to bedste grupper ligger inden for grænsen i CALIBRATION.boardProfileNearTieMargin (profilen afgøres af små forskelle):");
   lines.push("");
-  lines.push(Object.entries(nearTie).map(([kind, k]) => `${kind} ${k.within1}/${k.teams}`).join(" · "));
+  lines.push(Object.entries(nearTie).map(([kind, k]) => `${kind} ${k.within}/${k.teams}`).join(" · "));
   lines.push("");
   lines.push(`Alle ægte hold med ryttere: ${summary.length} (uden gamle tal ${totals.uden}, blandet ${totals.blandet}, kun gamle tal ${totals.kun}). Primær profil skifter på ${changedAll} af dem.`);
   lines.push("");

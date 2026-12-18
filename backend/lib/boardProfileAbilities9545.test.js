@@ -15,6 +15,7 @@ import {
   LEGACY_STAT_TO_ABILITY,
   abilityToLegacyScale,
   applyNearTieBalanced,
+  isNearTie,
   boardIdentityRiderSelectFor,
   evaluateBoardProfileAbilitiesFlag,
   isBoardProfileAbilitiesEnabled,
@@ -30,7 +31,7 @@ import {
   calculateTeamSpecializationScores,
 } from "./boardIdentity.js";
 import { computeU25StatSum, U25_ABILITY_KEYS } from "./boardGoals.js";
-import { deriveAbilities } from "./abilityDerivation.js";
+import { CALIBRATION, deriveAbilities } from "./abilityDerivation.js";
 import { loadHumanSeasonEndTeams } from "./economyEngine.js";
 import { STAGE_FLAGS } from "./stageFlagCatalog.js";
 
@@ -231,7 +232,7 @@ test("kun gamle tal: tændt giver præcis samme scorer og profil, også når evn
 });
 
 test("trup tæt på et profilskift (sprint lige over klassement) skifter ikke ved tænding", () => {
-  // Sprintere og klatrere afstemt, så sprint og gc ligger inden for ét point.
+  // Sprintere og klatrere afstemt, så sprint og gc ligger tæt på hinanden.
   const nearTie = [
     ...Array.from({ length: 5 }, () => legacyRider({ ...SPRINTER, stat_sp: 79, stat_acc: 77 })),
     ...Array.from({ length: 5 }, () => legacyRider({ ...CLIMBER, stat_bj: 78, stat_kb: 73, stat_tt: 76 })),
@@ -275,6 +276,21 @@ test("1A: tydelig margen eller slukket kontakt ændrer intet", () => {
   assert.deepEqual(applyNearTieBalanced([["gc", 70], ["sprint", 69.5]], [withAlias(withoutStats(legacyRider(CLIMBER)))]), { primary: "balanced", secondary: "gc" });
   assert.deepEqual(applyNearTieBalanced([["balanced", 70], ["gc", 69.5]], [withAlias(withoutStats(legacyRider(CLIMBER)))]), { primary: "balanced", secondary: "gc" });
   assert.equal(riderUsesFilledStats(withAlias(legacyRider(CLIMBER))), false);
+});
+
+test("1A: en forskel på præcis grænsen tæller som inden for, trods flydende komma", () => {
+  const filled = [withAlias(withoutStats(legacyRider(CLIMBER)))];
+  const next = 63.4;
+  const top = Math.round((next + BOARD_PROFILE_NEAR_TIE_MARGIN) * 10) / 10; // 64.4 − 63.4 > 1 i flydende komma
+  assert.ok(top - next > BOARD_PROFILE_NEAR_TIE_MARGIN, "prøven skal ramme flydende komma-fejlen");
+  assert.equal(isNearTie(top, next), true);
+  assert.deepEqual(applyNearTieBalanced([["sprint", top], ["gc", next]], filled), { primary: "balanced", secondary: "sprint" });
+  // Lige over grænsen: uændret.
+  const over = Math.round((top + 0.1) * 10) / 10;
+  assert.equal(isNearTie(over, next), false);
+  assert.deepEqual(applyNearTieBalanced([["sprint", over], ["gc", next]], filled), { primary: "sprint", secondary: "gc" });
+  // Grænsen bor i CALIBRATION.
+  assert.equal(BOARD_PROFILE_NEAR_TIE_MARGIN, CALIBRATION.boardProfileNearTieMargin);
 });
 
 // ── Hold uden gamle tal og blandede hold ───────────────────────────────────

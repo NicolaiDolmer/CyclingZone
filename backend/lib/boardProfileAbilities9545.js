@@ -208,7 +208,16 @@ export function riderUsesFilledStats(rider) {
 // Ejer 18/12 (1A): ligger holdets to bedste grupper så tæt, at profilen ellers afgøres af
 // små forskelle, kaldes holdet balanceret. Gælder kun hold, hvor kontakten faktisk ændrer
 // tallene (mindst én rytter med udfyldte felter); hold med kun gamle tal er uændrede.
-export const BOARD_PROFILE_NEAR_TIE_MARGIN = 1;
+// Grænsen bor i CALIBRATION (runtime-kilden); her kun et alias.
+export const BOARD_PROFILE_NEAR_TIE_MARGIN = CALIBRATION.boardProfileNearTieMargin;
+// Scorerne er afrundede decimaltal; en lille tolerance gør, at en forskel på præcis
+// grænsen tæller som inden for, uanset flydende komma.
+const NEAR_TIE_EPSILON = 1e-6;
+
+/** Sand når forskellen mellem to scorer er inden for grænsen (inklusive grænsen). */
+export function isNearTie(topScore, nextScore) {
+  return Number(topScore) - Number(nextScore) <= BOARD_PROFILE_NEAR_TIE_MARGIN + NEAR_TIE_EPSILON;
+}
 
 /**
  * Primær/sekundær efter 1A. `ranked` er [[gruppe, score], ...] sorteret faldende.
@@ -221,6 +230,6 @@ export function applyNearTieBalanced(ranked, riders = []) {
   const secondary = second?.[0];
   if (!first || !second || primary === "balanced") return { primary, secondary };
   if (!riders.some(riderUsesFilledStats)) return { primary, secondary };
-  if (first[1] - second[1] > BOARD_PROFILE_NEAR_TIE_MARGIN) return { primary, secondary };
+  if (!isNearTie(first[1], second[1])) return { primary, secondary };
   return { primary: "balanced", secondary: primary };
 }
