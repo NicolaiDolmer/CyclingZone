@@ -52,13 +52,38 @@ function isMissingUnitBatchRpc(err) {
 // #9504: uden apply_race_entry_unit_batch (mangler, eller #4163: constrainten er ikke deferrable)
 // findes ingen skrivning under holdlaasen. Assistenten skriver saa ingen nye ryttere i dette tick.
 function isTeamLockUnavailable(err) {
-  return isMissingUnitBatchRpc(err) || isConstraintNotDeferrable(err);
+  return err?.teamLockUnavailable === true || isMissingUnitBatchRpc(err) || isConstraintNotDeferrable(err);
 }
-function teamLockUnavailableError(cause) {
-  const reason = cause?.message ? ` (${cause.message})` : "";
-  const err = new Error(`apply_race_entry_unit_batch unavailable${reason}: no insert without the team lock (#9504)`);
+function teamLockUnavailableError(cause, reason = "unavailable") {
+  const detail = cause?.message ? ` (${cause.message})` : "";
+  const err = new Error(`apply_race_entry_unit_batch ${reason}${detail}: no insert without the team lock (#9504)`);
   err.teamLockUnavailable = true;
+  if (cause) err.cause = cause;
   return err;
+}
+
+// #9504 (kontrol 6): deploy-vinduet. Backend deployes ca. 3 min FOER auto-migrate.yml koerer
+// 2026-12-18-9504-clear-mark-in-unit-batch.sql. Den gamle RPC tjekker ikke ryddet-maerket under
+// holdlaasen og kan fylde et ryddet loeb igen. Den nye svarer altid med skipped_cleared og
+// skipped_moves (ogsaa paa en tom batch), saa et tomt kald viser, hvilken version der koerer.
+// Er det ikke den nye (gammel, mangler, #4163, eller svaret kan ikke laeses), skriver koerslen
+// ingen nye ryttere: hver enhed med inserts fejler foer nogen skrivning, som naar RPC'en mangler.
+// Et tomt p_units-kald laaser kun en nul-holdnoegle og skriver intet.
+const UNIT_BATCH_PROBE_TEAM_ID = "00000000-0000-0000-0000-000000000000";
+export async function probeUnitBatchRpc(supabase) {
+  if (typeof supabase?.rpc !== "function") return teamLockUnavailableError(null);
+  let res;
+  try {
+    res = await supabase.rpc("apply_race_entry_unit_batch", { p_team_id: UNIT_BATCH_PROBE_TEAM_ID, p_units: [] });
+  } catch (thrown) {
+    return teamLockUnavailableError(thrown, "could not be checked");
+  }
+  if (res?.error) return teamLockUnavailableError(res.error, isTeamLockUnavailable(res.error) ? "unavailable" : "could not be checked");
+  const data = res?.data;
+  if (!data || !Array.isArray(data.skipped_cleared) || !Array.isArray(data.skipped_moves)) {
+    return teamLockUnavailableError(null, "is the old version without the clear check (migration pending)");
+  }
+  return null;
 }
 
 /**
@@ -1686,6 +1711,7 @@ export async function runRaceEntryGenerator({
   // tildelingen, eller RPC'en findes endnu ikke fordi migrationen ikke er applied),
   // falder holdet tilbage til per-enheds-vejen med de eksisterende recovery-grene —
   // én enheds fejl koster så aldrig hele holdets tick.
+  let unitBatchProbe; // #9504 (kontrol 6): undefined = ikke tjekket endnu, null = ny RPC, Error = maa ikke skrive
   for (const [team_id, units] of preparedByTeam) {
     const changed = [];
     let batchVacateNetHelper = 0;
@@ -1709,7 +1735,11 @@ export async function runRaceEntryGenerator({
 
     let batchResult = null;
     let batchErr = null;
-    try {
+    // #9504 (kontrol 6): kun den nye RPC (med ryddet-tjek under holdlaasen) maa skrive. Tjekkes
+    // EEN gang pr. koersel; ellers gaar holdet direkte til fallbacken som "laasen kan ikke bruges".
+    if (unitBatchProbe === undefined) unitBatchProbe = await probeUnitBatchRpc(supabase);
+    if (unitBatchProbe) batchErr = unitBatchProbe;
+    else try {
       const rpcRes = await supabase.rpc("apply_race_entry_unit_batch", {
         p_team_id: team_id,
         p_units: changed.map(unitBatchPayload),
@@ -1744,7 +1774,7 @@ export async function runRaceEntryGenerator({
       }
       continue;
     }
-    if (isConstraintNotDeferrable(batchErr) && !constraintNotDeferrable) {
+    if ((isConstraintNotDeferrable(batchErr) || isConstraintNotDeferrable(batchErr?.cause)) && !constraintNotDeferrable) {
       constraintNotDeferrable = true;
       console.error(
         "🚨 Entry-generator: no_rider_double_booking er IKKE deferrable i DB — batch-RPC'en (#3934) " +
@@ -1776,7 +1806,7 @@ export async function runRaceEntryGenerator({
         for (let i = changed.length - 1; i >= 0; i--) if (blocked.has(changed[i].unit.race_id)) changed.splice(i, 1);
         failedUnits += blocked.size;
         if (errors.length < 5) {
-          errors.push(`${team_id}: ${blocked.size} enhed(er) ikke skrevet - apply_race_entry_unit_batch kan ikke bruges, ingen skrivning uden holdlaasen (#9504)`);
+          errors.push(`${team_id}: ${blocked.size} enhed(er) ikke skrevet - apply_race_entry_unit_batch kan ikke bruges, ingen skrivning uden holdlaasen (#9504): ${batchErr?.message ?? "ingen rpc"}`);
         }
       }
       if (!changed.length) continue;
@@ -1811,10 +1841,18 @@ export async function runRaceEntryGenerator({
       const nowFrozen = new Set(
         frozenRows.filter((r) => (r.stages_completed ?? 0) > 0 || (r.status ?? "scheduled") !== "scheduled").map((r) => r.id)
       );
+      // #9504 (kontrol 6): en enhed, der flytter en rytter til et loeb, der er frosset siden
+      // tick-start, springes ogsaa over: ellers mistede kilden rytteren uden at han landede.
+      const feedingFrozen = unitsFeedingDroppedUnits(
+        changed.map(({ unit, diff }) => ({
+          race_id: unit.race_id, toInsert: diff.toInsert.map((i) => i.rider_id), toDelete: diff.toDelete,
+        })),
+        [...nowFrozen],
+      );
       for (let i = changed.length - 1; i >= 0; i--) {
         const raceId = changed[i].unit.race_id;
-        if (!nowFrozen.has(raceId)) continue;
-        startedRaceIds.add(raceId);
+        if (!nowFrozen.has(raceId) && !feedingFrozen.has(raceId)) continue;
+        if (nowFrozen.has(raceId)) startedRaceIds.add(raceId);
         changed.splice(i, 1);
         skipped += 1;
       }
@@ -1873,26 +1911,35 @@ export async function runRaceEntryGenerator({
     // gruppen, er intet skrevet, og rytteren staar, hvor han stod. Den tidligere forudgaaende
     // sletning + genskabelse kunne efterlade rytteren uden startplads (fx naar kildens kaptajn var
     // erstattet, og kaptajnindekset blokerede genskabelsen).
-    // #5789: praedikatet er findCrossUnitMoves, samme regel som Race Hubs "Auto-udfyld igen".
-    const { deleteRidersByRace: moveSources, targetRaceByRider: moveTargets } =
-      findCrossUnitMoves(changed.map(({ unit, diff }) => ({
-        race_id: unit.race_id,
-        toDelete: diff.toDelete,
-        toInsert: diff.toInsert.map((i) => i.rider_id),
-      })));
+    // #5789: samme flytningsbegreb som findCrossUnitMoves (Race Hubs "Auto-udfyld igen").
+    // #9504 (kontrol 6): ALLE kilder og ALLE maal pr. rytter bindes sammen (en rytter kan flyttes
+    // mellem flere enheder paa forskellige loebsdage), saa ingen kilde skrives uden sine maal.
+    const sourcesByRider = new Map();
+    const targetsByRider = new Map();
+    for (const { unit, diff } of changed) {
+      for (const riderId of diff.toDelete) {
+        if (!sourcesByRider.has(riderId)) sourcesByRider.set(riderId, new Set());
+        sourcesByRider.get(riderId).add(unit.race_id);
+      }
+      for (const { rider_id: riderId } of diff.toInsert) {
+        if (!targetsByRider.has(riderId)) targetsByRider.set(riderId, new Set());
+        targetsByRider.get(riderId).add(unit.race_id);
+      }
+    }
     const groupOf = new Map(changed.map(({ unit }) => [unit.race_id, unit.race_id]));
     const root = (raceId) => {
       let r = raceId;
       while (groupOf.get(r) !== r) r = groupOf.get(r);
       return r;
     };
-    for (const [sourceRaceId, riderIds] of moveSources) {
-      for (const riderId of riderIds) {
-        const targetRaceId = moveTargets.get(riderId);
-        if (!groupOf.has(sourceRaceId) || !groupOf.has(targetRaceId)) continue;
-        const a = root(sourceRaceId);
-        const b = root(targetRaceId);
-        if (a !== b) groupOf.set(a, b);
+    for (const [riderId, sourceRaceIds] of sourcesByRider) {
+      for (const sourceRaceId of sourceRaceIds) {
+        for (const targetRaceId of targetsByRider.get(riderId) || []) {
+          if (targetRaceId === sourceRaceId) continue;
+          const a = root(sourceRaceId);
+          const b = root(targetRaceId);
+          if (a !== b) groupOf.set(a, b);
+        }
       }
     }
     const groups = new Map();

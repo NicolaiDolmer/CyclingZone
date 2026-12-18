@@ -17,6 +17,7 @@ import { createServer } from "node:net";
 import { performance } from "node:perf_hooks";
 import pg from "pg";
 import { sanitizeForPglite } from "./sanitizeForPglite.js";
+import { probeUnitBatchRpc } from "../raceEntryGenerator.js";
 
 const bin = process.env.CZ9504_PG_BIN;
 const portSetting = process.env.CZ9504_PG_PORT;
@@ -442,6 +443,25 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
       const final = await state(watch, A);
       // Without the migration the old body writes the rider after the clear (the bug).
       assert.deepEqual(final, migrate ? { riders: [], mark: NOW } : { riders: [RIDER], mark: NOW }, migrate ? "with the migration" : "without it");
+    }
+  });
+
+  // #9506, check 6: the backend deploys before auto-migrate applies this migration. The generator
+  // probes the RPC with an empty batch and writes no new riders until the new version answers.
+  await t.test("unit batch: the version probe tells the old RPC from the new one", async () => {
+    for (const migrate of [false, true]) {
+      const [db] = await batchSessions(1, { migrate });
+      const client = {
+        rpc: (name, params) => db.query(`SELECT public.${name}($1::uuid, $2::jsonb) AS r`, [params.p_team_id, JSON.stringify(params.p_units)])
+          .then((res) => ({ data: res.rows[0].r, error: null }), (e) => ({ data: null, error: { code: e.code, message: e.message } })),
+      };
+      const probe = await probeUnitBatchRpc(client);
+      if (migrate) assert.equal(probe, null, "the new RPC passes the probe");
+      else {
+        assert.ok(probe?.teamLockUnavailable, "the old RPC fails the probe");
+        assert.match(probe.message, /migration pending/);
+      }
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM race_entries")).rows[0].n, 0, "the probe writes nothing");
     }
   });
 });

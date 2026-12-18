@@ -31,6 +31,8 @@ function fakeSupabase(state, { failTable = null } = {}) {
     // her skriver den som en almindelig upsert.
     rpc: async (name, params) => {
       const units = params?.p_units || [];
+      // #9504 (kontrol 6): generatorens versionstjek (tom batch) svarer som den nye RPC.
+      if (!units.length) return { data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: [], skipped_moves: [] }, error: null };
       const u = units[0] || {};
       const insertOnly = units.length === 1 && !(u.vacate || []).length && !(u.deletes || []).length && !(u.promotions || []).length;
       if (name !== "apply_race_entry_unit_batch" || !insertOnly) {
