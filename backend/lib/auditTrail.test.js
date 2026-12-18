@@ -506,7 +506,7 @@ const CALLSITE_FILES = [
   // atomic repay_loan_atomic RPC (database/2026-07-10-repay-loan-atomic.sql).
   // #1994: rider-loan season fees (processLoanAgreementSeasonFees.payer/
   // .receiver) removed entirely — only createLoan + createEmergencyLoan remain.
-  { rel: "./loanEngine.js", expectedCalls: 2 },
+  { rel: "./loanEngine.js", expectedCalls: 3 },
   { rel: "./economyEngine.js", expectedCalls: 2 },
   // #1558: youth-stiens debit flyttede til finalize_academy_acquisition-RPC'en,
   // så incrementBalanceWithAudit-callsites faldt fra 4 til 3 (senior buyer/seller

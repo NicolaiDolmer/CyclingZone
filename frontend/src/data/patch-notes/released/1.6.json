@@ -1,0 +1,55 @@
+{
+  "version": "1.6",
+  "date": "2026-04-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Admin-sæsonflowet er stabiliseret",
+        "body": "Admin-sæsonflowet er stabiliseret, så sæsoner og løb kan oprettes igen via backend-routes"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Godkendte løbsresultater gemmes nu med korrekt holdti…",
+        "body": "Godkendte løbsresultater gemmes nu med korrekt holdtilknytning, så point og præmier følger det rigtige hold"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Sæsonstillingen recalculeres nu fra gemte løbsresulta…",
+        "body": "Sæsonstillingen recalculeres nu fra gemte løbsresultater i stedet for kun inkrementelle writes"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Sæsonafslutning stopper nu",
+        "body": "Sæsonafslutning stopper nu, hvis der stadig ligger afventende løbsresultater i sæsonen"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler er præciseret omkring hvornår sæsonsti…",
+        "body": "Hjælp & Regler er præciseret omkring hvornår sæsonstillingen opdateres"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "FAQ er opdateret med svar om result-godkendelse og sæ…",
+        "body": "FAQ er opdateret med svar om result-godkendelse og sæsonafslutning"
+      }
+    }
+  ]
+}

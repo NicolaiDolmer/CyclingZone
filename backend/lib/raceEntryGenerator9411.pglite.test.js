@@ -48,6 +48,11 @@ CREATE TABLE race_entries (
 CREATE UNIQUE INDEX uq_race_entries_captain ON public.race_entries(race_id, team_id) WHERE race_role = 'captain';
 CREATE UNIQUE INDEX uq_race_entries_sprint_captain ON public.race_entries(race_id, team_id) WHERE race_role = 'sprint_captain';
 CREATE UNIQUE INDEX uq_race_entries_hunter ON public.race_entries(race_id, team_id) WHERE race_role = 'hunter';
+-- database/2026-07-17-race-entry-clears.sql, kun tabellen (uden teams-FK, RLS og grants): #9504's RPC læser den.
+CREATE TABLE race_entry_clears (
+  race_id UUID NOT NULL REFERENCES races(id) ON DELETE CASCADE, team_id UUID NOT NULL,
+  cleared_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (race_id, team_id)
+);
 `;
 
 // Prod-rækkefølgen for alt, der skriver og vogter race_entries.
@@ -62,6 +67,7 @@ const MIGRATIONS = [
   "2026-09-30-5860-spent-race-days.sql",
   "2026-10-28-7153-manager-selection-rejoin.sql",
   "2026-11-01-7445-race-entries-inflight-guard.sql",
+  "2026-12-18-9504-clear-mark-in-unit-batch.sql",
 ];
 const REAL_TABLES = new Set(["races", "race_stage_schedule", "race_entries", "race_day_participation"]);
 

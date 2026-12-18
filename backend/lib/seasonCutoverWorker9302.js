@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { resolveFixedCalendarAnchor } from './calendarStartDate.js';
-import { assessFinalTrainingDateSettlement, assessSeasonEndBlockers, countPendingRaceResults } from './seasonTransitionReadiness.js';
+import { assessFinalTrainingDateSettlement } from './seasonTransitionReadiness.js';
+import { assertSeasonCutoverDue, cutoverBlocked as blocked, listSeasonCutoverBlockers } from './seasonCutoverStart9435.js';
 import { saleEscrowTransitionGuard } from './saleEscrowView6181.js';
-import { countActivePendingReleases } from './riderReleaseDefer8153.js';
-import { fetchAllRows } from './supabasePagination.js';
 import { ensureSeasonStandings } from './seasonStandingsBootstrap.js';
 import { processSeasonEnd, updateStandings } from './economyEngine.js';
 
@@ -18,17 +17,17 @@ async function rpc(supabase, name, args) {
   return data;
 }
 
-function blocked(detail, code = 'season_end_incomplete') {
-  return Object.assign(new Error(detail), { code });
-}
-
 /** Run preparation with the same source, destination and persistent claim on retry. */
 export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, now, clock, beforeTransitionWrites, work }) {
   const pair = { p_from_season_id: fromSeason.id, p_to_season_id: toSeason.id };
   const existing = await rpc(supabase, 'read_season_cutover_preparation', pair);
   if (existing?.finalization_completed_at) return { status: 'already_published', from_season_id: fromSeason.id, to_season_id: toSeason.id };
 
-  if (!existing?.opened_at) {
+  // #9435: every caller (cron and the admin buttons) passes this gate. A cutover that
+  // already holds a receipt has started and must be able to resume.
+  if (!existing?.from_season_id) await assertSeasonCutoverDue({ supabase, fromSeason, now });
+
+  if (existing?.from_season_id && !existing.opened_at) {
     const escrow = await saleEscrowTransitionGuard(supabase, { execute: true });
     if (escrow.blocked) throw blocked('Season cutover is waiting for held sales', 'held_sale_escrows');
   }
@@ -37,22 +36,9 @@ export async function withSeasonCutoverWorker({ supabase, fromSeason, toSeason, 
   // have moved teams. Rechecking the original training population would then
   // read the wrong roster.
   if (!existing?.from_season_id) {
-    const races = await assessSeasonEndBlockers({ supabase, seasonId: fromSeason.id });
-    if (races.blocked) throw blocked(races.detail);
-    const seasonRaces = await fetchAllRows(() =>
-      supabase.from('races').select('id').eq('season_id', fromSeason.id).order('id'));
-    if (await countPendingRaceResults(supabase, seasonRaces.map(({ id }) => id))) {
-      throw blocked('Season cutover is waiting for race results');
-    }
-    const [transfers, auctions, pendingReleases] = await Promise.all([
-      supabase.from('riders').select('id', { count: 'exact', head: true }).not('pending_team_id', 'is', null),
-      supabase.from('auctions').select('id', { count: 'exact', head: true }).in('status', ['active', 'extended']),
-      countActivePendingReleases(supabase),
-    ]);
-    if (transfers.error) throw new Error(transfers.error.message);
-    if (auctions.error) throw new Error(auctions.error.message);
-    if (transfers.count || auctions.count || pendingReleases) {
-      throw blocked('Season cutover is waiting for open market settlements');
+    const blockers = await listSeasonCutoverBlockers({ supabase, fromSeason, now });
+    if (blockers.length) {
+      throw blocked(blockers.map(({ detail }) => detail).join('; '), blockers[0].code, blockers.map(({ reason }) => reason));
     }
     const training = await assessFinalTrainingDateSettlement({ supabase, season: fromSeason, now, strictCutover: true });
     if (training.blocked) throw blocked(training.detail, 'training_settlement_blocked');

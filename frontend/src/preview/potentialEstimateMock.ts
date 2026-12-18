@@ -3,6 +3,7 @@
 // slår den fra (huskes i localStorage). Uden browser (Node: Playwright-fixtures og
 // enhedstests) er den off, så fixtures og snapshots er uændrede. ?potentialState=unsure|fair|sure|learning|unscouted
 // viser den tilstand på alle ryttere, =mix går tilbage til blandingen.
+// #8878: =full er fuldt scoutet, =faded er fuldt scoutet med et ord, der siden er faldet.
 //
 // Svarene følger kontrakten: tændt = `potentialView`, og lo/hi/prog/ceil/loft og
 // prognosen er fjernet, så et preview ikke kan se rigtigt ud på gamle felter.
@@ -76,7 +77,15 @@ const FORCED: Record<string, PotentialView> = {
   learning: LEARNING,
   unscouted: UNSCOUTED,
   aiTeam: AI_TEAM,
+  full: shown(61, "sure"),
+  faded: shown(61, "fair"),
 };
+
+// #8878: de tilstande, hvor holdet har taget alle kig på andres ryttere.
+const FULL_LEVEL = 3;
+const fullyScouted = () => ["full", "faded"].includes(forcedState() ?? "");
+// Som backend: feltet er kun med, når ordet er faldet, og aldrig på egne ryttere.
+const rescoutableFor = (own: boolean) => (!own && forcedState() === "faded" ? { rescoutable: true } : {});
 
 function hash(id: string): number {
   let sum = 0;
@@ -108,6 +117,7 @@ export function previewEstimate(id: string, seed?: SeedEstimate) {
     role: seed?.role ?? null,
     now: seed?.now ?? null,
     potentialView: view,
+    ...rescoutableFor(OWN_IDS.has(id)),
     ...(OWN_IDS.has(id) ? { prognosisView: prognosisFor(view) } : {}),
   };
 }
@@ -118,7 +128,7 @@ export function previewScoutLevels(seeds: Record<string, SeedEstimate> = {}): Re
   const levels: Record<string, number> = {};
   for (const rider of RIDERS as Array<{ id: string }>) {
     if (OWN_IDS.has(rider.id) || viewFor(rider.id).hidden) continue;
-    levels[rider.id] = seeds[rider.id]?.level || 1;
+    levels[rider.id] = fullyScouted() ? FULL_LEVEL : seeds[rider.id]?.level || 1;
   }
   return levels;
 }
@@ -161,12 +171,13 @@ export function previewReport(id: string, seed: SeedReport, own: boolean) {
     : null;
   return {
     ...(types ? { primaryKey: seed.primaryKey ?? null, types } : {}),
-    level: view.hidden ? 0 : own ? seed.maxLevel : 1,
+    level: view.hidden ? 0 : own || fullyScouted() ? seed.maxLevel : 1,
     maxLevel: seed.maxLevel,
     own,
-    looks: view.hidden ? 0 : 1,
+    looks: view.hidden ? 0 : fullyScouted() ? FULL_LEVEL : 1,
     scout: seed.scout,
     potentialView: view,
+    ...rescoutableFor(own),
     ...(prognosis ? { prognosisView: prognosis } : {}),
   };
 }

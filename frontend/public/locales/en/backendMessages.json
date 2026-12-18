@@ -341,7 +341,12 @@
       "messageExpiringOnly": "Your squad is affected by the upcoming season change: {expiringCount} rider(s) will be released as free agents because their contract expires. Extend them before the change on the Contracts tab on My Team, where you can extend several riders by 1 or 2 seasons at once.",
       "messageRetirementOnly": "Your squad is affected by the upcoming season change: {retirementRiskCount} rider(s) (age 36+) are at risk of retiring. Retirement can't be prevented, but you can bid for replacements once the season changes.",
       "messageBothWithRoster": "{expiringCount} contracts expire at the season change, and {retirementRiskCount} other riders may retire. Extend contracts on the Contracts tab on My Team.\n{contractRiders}",
-      "messageExpiringOnlyWithRoster": "{expiringCount} contracts expire at the season change. Extend them on the Contracts tab on My Team.\n{contractRiders}"
+      "messageExpiringOnlyWithRoster": "{expiringCount} contracts expire at the season change. Extend them on the Contracts tab on My Team.\n{contractRiders}",
+      "reminderTitle": "You lose {count, plural, one {a rider} other {riders}} at the season change",
+      "lastReminderTitle": "Last reminder: you lose {count, plural, one {a rider} other {riders}} at the season change",
+      "reminderExpiring": "{expiringCount, plural, one {1 contract expires} other {# contracts expire}} at the season change on {changeDate}: {expiringNames}{expiringMore, plural, =0 {} other { and # more}}. If you do nothing, {expiringCount, plural, one {the rider leaves} other {the riders leave}} your team. Before then, you can extend on the Contracts tab on My Team.",
+      "reminderRetiring": "{retiringCount, plural, one {1 rider retires} other {# riders retire}} at the season change on {changeDate}: {retiringNames}{retiringMore, plural, =0 {} other { and # more}}. This cannot be prevented.",
+      "reminderBoth": "{expiringCount, plural, one {1 contract expires} other {# contracts expire}} at the season change on {changeDate}: {expiringNames}{expiringMore, plural, =0 {} other { and # more}}. If you do nothing, {expiringCount, plural, one {the rider leaves} other {the riders leave}} your team. Before then, you can extend on the Contracts tab on My Team.\n{retiringCount, plural, one {1 rider retires} other {# riders retire}} on the same day: {retiringNames}{retiringMore, plural, =0 {} other { and # more}}. This cannot be prevented."
     },
     "watchlistDeparted": {
       "title": "Rider has left the game",
@@ -875,11 +880,24 @@
       "title": "Test from Cycling Zone",
       "body": "Push works on this device."
     },
+    "auction": {
+      "riderFirst": "{rider}: {title}",
+      "outbid": {
+        "title": "{rider}: you've been outbid, {time} left",
+        "titleNoTime": "{rider}: you've been outbid",
+        "body": "{bidder} bids {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Bid again",
+        "open": "Open auction"
+      }
+    },
     "deadline": {
       "more": "{count} more",
       "contract_expiring": {
         "title": "{count, plural, one {# contract expiring} other {# contracts expiring}}",
-        "body": "Contracts for {names} end soon."
+        "body": "Contracts for {names} end soon.",
+        "bodyDated": "Contracts for {names} end on {changeDate}."
       },
       "selection_warning": {
         "title": "{count, plural, one {# race needs a squad} other {# races need a squad}}",

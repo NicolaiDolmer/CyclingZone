@@ -1,0 +1,31 @@
+{
+  "version": "2.00",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Deadline Day-banner.",
+        "body": "Deadline Day-banner. Fase-bevidst countdown (anticipation/pressure/chaos) med dynamisk farve og puls"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Admin",
+        "body": "Admin: toggle til at aktivere/deaktivere Deadline Day manuelt + input til lukketidspunkt for transfervinduet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Supabase-klient opgraderet til fuld TypeScript-typesi…",
+        "body": "Supabase-klient opgraderet til fuld TypeScript-typesikkerhed via genereret Database-type"
+      }
+    }
+  ]
+}

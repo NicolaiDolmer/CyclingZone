@@ -71,7 +71,11 @@ import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSen
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
+import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
+// #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
+const ShortcutsLayer = lazyWithRetry(() => import("./shortcuts/ShortcutsLayer.tsx"));
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -193,7 +197,7 @@ function buildBottomItems(t, team) {
   return [
     ...(team?.id ? [{ to: `/managers/${team.id}`, label: t("nav.item.managerProfile") }] : []),
     { to: "/profile",     label: t("nav.item.profile") },
-    { to: "/pro",         label: t("nav.item.pro") },
+    ...(isPlayApp() ? [] : [{ to: "/pro", label: t("nav.item.pro") }]), // #6584: intet køb i Play-appen
     { to: "/help",        label: t("nav.item.help") },
     { to: "/rules",       label: t("nav.item.rules") },
     // #5673: guld-prik når nyeste roadmap_items.created_at er nyere end
@@ -810,6 +814,7 @@ export default function Layout({ viewerId } = {}) {
   // så den gamle menu ikke tegnes først og skiftes ud med den nye (menuen hoppede).
   const [cachedSentenceCase] = useState(() => readCachedSentenceCase());
   const sentenceCaseOn = resolveSentenceCase(flagStages, cachedSentenceCase);
+  const shortcutsOn = isKeyboardShortcutsOn(/** @type {Record<string, string>} */ (flagStages)[KEYBOARD_SHORTCUTS_FLAG_KEY]); // #6915
   useEffect(() => {
     if (Object.keys(flagStages).length === 0) return; // ikke hentet endnu, eller fejlet: behold det huskede
     if (!session) return; // logget ud: overskriv ikke en beta-testers huskede svar
@@ -829,9 +834,9 @@ export default function Layout({ viewerId } = {}) {
   // /api/inbox/pending), IKKE en ny beregning; hooket polyfetcher + realtime-
   // opdaterer sig selv (useRealtimeRefetch), så badgen forsvinder automatisk
   // når alle tilbud er besvaret uden ekstra wiring her.
-  const { pending: pendingActions } = useActionSummary();
+  const { pending: pendingActions, confirmed: actionsConfirmed } = useActionSummary();
   const badgeCounts = buildNavBadgeCounts({ unread, pendingOffersCount: pendingActions.counts.total });
-  useAppBadge(unread); // #6584: app-ikonets badge = samme ulæst-tal som menuen
+  useAppBadge(actionsConfirmed ? pendingActions.counts.total : null); // #8784: app-ikonets tal = "Skal handles"
   // #4983: den synlige paamindelse foer udtagelsesfristen. Read-only og
   // fail-safe: uden svar er tonen "none", og navigationen ser ud som foer.
   const { reminder: selectionReminder } = useSelectionReminder();
@@ -1191,6 +1196,11 @@ export default function Layout({ viewerId } = {}) {
 
   return (
     <div className="min-h-screen bg-cz-body flex">
+      {shortcutsOn && session && (
+        <Suspense fallback={null}>
+          <ShortcutsLayer />
+        </Suspense>
+      )}
       {/* Desktop sidebar — persistent nav chrome (like MobileQuickNav), NOT a
           transient overlay: it's always mounted, main content is pushed right
           via md:ms-52 so nothing legitimately competes with it spatially.

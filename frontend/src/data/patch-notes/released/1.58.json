@@ -1,0 +1,23 @@
+{
+  "version": "1.58",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "UCI-point synkroniseres nu automatisk hver mandag fra…",
+        "body": "UCI-point synkroniseres nu automatisk hver mandag fra den officielle UCI-rangliste (top 3000 ryttere)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Historisk log af UCI-points og rytterstats gemmes ved…",
+        "body": "Historisk log af UCI-points og rytterstats gemmes ved hver synkronisering. Danner grundlag for 'udvikling over tid'-visning på rytterprofilen (kommer i næste version)"
+      }
+    }
+  ]
+}

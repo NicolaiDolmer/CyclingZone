@@ -300,13 +300,126 @@ export async function createLoan(teamId, loanType, principalAmount, supabaseClie
 
 // ── Nødlån — oprettes automatisk hvis holdet ikke kan betale løn ───────────────
 
+// #9543 · Nøglen, der sikrer én nødlånsudbetaling pr. hold og sæson.
+function emergencyLoanCreditKey(teamId, seasonId) {
+  return `emergency_loan:${teamId}:${seasonId}`;
+}
+
+/**
+ * #9543 · Krediterer et gemt nødlån, hvis udbetalingen mangler, med lånets egne
+ * vilkår (hovedstol, gebyr, rente), ikke dagens loan_config. Allerede udbetalt
+ * = no-op; samtidige kald fanges af den unikke idempotency-nøgle.
+ * @param {any} client
+ * @param {{ teamId: string, seasonId: string, loan: any, auditCtx?: any }} args
+ * @returns {Promise<number>} den udbetalte hovedstol, eller 0 hvis intet blev skrevet nu.
+ */
+async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, auditCtx = null }) {
+  const key = emergencyLoanCreditKey(teamId, seasonId);
+  const { data: credited, error: creditedError } = await client
+    .from("finance_transactions")
+    .select("id")
+    .eq("idempotency_key", key)
+    .maybeSingle();
+  if (creditedError) throw creditedError;
+  if (credited) return 0;
+
+  const principal = Number(loan.principal) || 0;
+  if (principal <= 0) return 0;
+  const fee = Number(loan.origination_fee) || 0;
+  const feeRate = fee / principal;
+  const interestRate = Number(loan.interest_rate) || 0;
+  console.warn(`  ⚠️  Emergency-lån ${loan.id} for team ${teamId} sæson ${seasonId} manglede udbetaling: krediterer nu`);
+  const creditResult = await incrementBalanceWithAudit(client, {
+    teamId,
+    delta: principal,
+    payload: {
+      type: "emergency_loan",
+      amount: principal,
+      description: null,
+      season_id: seasonId,
+      actor_type: auditCtx?.actorType || FINANCE_ACTOR_TYPE.CRON,
+      actor_id: auditCtx?.actorId || null,
+      source_path: "loanEngine.creditStoredEmergencyLoan",
+      reason_code: FINANCE_REASON.EMERGENCY_LOAN_RECEIVED,
+      related_entity_type: FINANCE_RELATED_ENTITY.LOAN,
+      related_entity_id: loan.id,
+      idempotency_key: key,
+      metadata: {
+        code: "tx.emergencyLoan",
+        params: { feeRate: Math.round(feeRate * 100), interestRate: Math.round(interestRate * 100) },
+      },
+    },
+  }, { allowDuplicate: true });
+  if (creditResult.skipped) return 0;
+
+  await notifyManager(teamId, "emergency_loan",
+    "⚠️ Emergency loan opened",
+    `Your team couldn't cover wages. An emergency loan of ${principal} CZ$ was opened automatically with a ${(feeRate * 100).toFixed(0)}% fee and ${(interestRate * 100).toFixed(0)}% interest. Total debt: ${principal + fee} CZ$.`,
+    client,
+    {
+      titleCode: "notif.emergencyLoan.title",
+      titleParams: {},
+      messageCode: "notif.emergencyLoan.message",
+      messageParams: {
+        amount: principal,
+        feeRate: Math.round(feeRate * 100),
+        interestRate: Math.round(interestRate * 100),
+        totalOwed: principal + fee,
+      },
+    }
+  );
+  return principal;
+}
+
+/**
+ * #9543 · Kaldes af løn- og trupkørslen FØR saldotjekket: et nødlån fra en
+ * nedbrudt kørsel udbetales, også hvis saldoen siden er blevet høj nok til, at
+ * der ikke skal oprettes et nyt lån. Intet lån, ingen sæson eller allerede
+ * udbetalt = no-op.
+ * @param {string} teamId
+ * @param {string | null | undefined} seasonId
+ * @param {any} [supabaseClient]
+ * @param {any} [auditCtx]
+ * @returns {Promise<number>} hovedstolen, hvis en manglende udbetaling blev skrevet nu, ellers 0.
+ *   Lønkørslen tæller den med i sæsonens nødlånstæller, fordi den nedbrudte kørsel
+ *   aldrig nåede at gøre det.
+ */
+export async function resumeEmergencyLoanCredit(teamId, seasonId, supabaseClient = null, auditCtx = null) {
+  return (await resumeSeasonEmergencyLoan(teamId, seasonId, supabaseClient, auditCtx)).credited;
+}
+
+/**
+ * #9543 · Som resumeEmergencyLoanCredit, men fortæller også, om holdet har et
+ * nødlån for sæsonen. Lønkørslen tæller sæsonens nødlån ud fra det bogførte lån,
+ * ikke ud fra saldoen i en genkørsel (der allerede har fået lånets penge).
+ * @returns {Promise<{ loan: any, credited: number }>}
+ */
+export async function resumeSeasonEmergencyLoan(teamId, seasonId, supabaseClient = null, auditCtx = null) {
+  if (!seasonId) return { loan: null, credited: 0 };
+  const client = supabaseClient ?? await getDefaultSupabaseClient();
+  const { data: loan, error } = await client
+    .from("loans")
+    .select("*")
+    .eq("team_id", teamId)
+    .eq("loan_type", "emergency")
+    .eq("season_id", seasonId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!loan) return { loan: null, credited: 0 };
+  const credited = await creditStoredEmergencyLoan(client, { teamId, seasonId, loan, auditCtx });
+  return { loan, credited };
+}
+
 export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient = null, seasonId = null, auditCtx = null) {
   const client = supabaseClient ?? await getDefaultSupabaseClient();
 
   // #2301 · App-guard: maks ét emergency-lån pr. (team, season). Tjekkes FØR
   // config/RPC/balance-kreditering — cron-genkørsel af season-start (fx løn
   // sprunget over pga. idempotent debitTeam, men balance stadig < løn) må
-  // IKKE udstede et nyt lån oveni. No-op: returnér det eksisterende lån.
+  // IKKE udstede et nyt lån oveni.
+  // #9543 · Et eksisterende lån er ikke bevis for, at holdet fik pengene: gik
+  // kørslen ned mellem låneindsættelsen og krediteringen, krediteres det nu med
+  // lånets egne gemte vilkår (aldrig dagens loan_config) og samme idempotency-nøgle.
   // Kun håndhævet når seasonId er kendt — ældre/manuelle call-sites uden
   // seasonId falder tilbage til gammel adfærd (ingen per-sæson-nøgle at tjekke mod).
   if (seasonId) {
@@ -319,8 +432,9 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
       .maybeSingle();
     if (existingError) throw existingError;
     if (existingLoan) {
-      console.log(`  ↩️  Emergency-lån for team ${teamId} sæson ${seasonId} findes allerede — no-op (idempotent)`);
-      return existingLoan;
+      console.log(`  ↩️  Emergency-lån for team ${teamId} sæson ${seasonId} findes allerede: intet nyt lån, krediteringen tjekkes`);
+      const creditedNow = await creditStoredEmergencyLoan(client, { teamId, seasonId, loan: existingLoan, auditCtx });
+      return { ...existingLoan, credited_principal: creditedNow };
     }
   }
 
@@ -433,7 +547,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
       reason_code: FINANCE_REASON.EMERGENCY_LOAN_RECEIVED,
       related_entity_type: FINANCE_RELATED_ENTITY.LOAN,
       related_entity_id: loan.id,
-      idempotency_key: seasonId ? `emergency_loan:${teamId}:${seasonId}` : null,
+      idempotency_key: seasonId ? emergencyLoanCreditKey(teamId, seasonId) : null,
       metadata: {
         code: "tx.emergencyLoan",
         params: {
@@ -446,7 +560,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
 
   if (creditResult.skipped) {
     console.warn(`  ↩️  emergency_loan-kreditering allerede skrevet for team ${teamId} sæson ${seasonId} — skip (race-defense)`);
-    return loan;
+    return { ...loan, credited_principal: 0 };
   }
 
   await notifyManager(teamId, "emergency_loan",
@@ -482,7 +596,9 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
     );
   }
 
-  return loan;
+  // #9543 · credited_principal = hvad holdet faktisk fik udbetalt i DETTE kald
+  // (0 ved en idempotent genkørsel). Lønrapporten bruger det i stedet for underskuddet.
+  return { ...loan, credited_principal: issuedPrincipal };
 }
 
 // ── Betal rate på et lån ──────────────────────────────────────────────────────
@@ -693,6 +809,10 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
   const charged = [];
 
   for (const loan of loans || []) {
+    // #9543 · Et lån fra den sæson, der køres (sæsonens nødlån), har ingen rente
+    // til gode endnu. Første kørsel oprettede det efter rentetrinnet; en genkørsel
+    // må ikke tilskrive rente på det.
+    if (seasonId && loan.season_id === seasonId) continue;
     const interest = Math.round(loan.amount_remaining * loan.interest_rate);
     const newRemaining = loan.amount_remaining + interest;
     const newAccruedInterest = (loan.accrued_interest || 0) + interest;
@@ -733,6 +853,7 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
 
 // ── Intern helper ─────────────────────────────────────────────────────────────
 
+/** @param {any} [supabaseClient] @param {any} [metadata] */
 async function notifyManager(teamId, type, title, message, supabaseClient = null, metadata = null) {
   const client = supabaseClient ?? await getDefaultSupabaseClient();
   await notifyTeamOwnerShared({
