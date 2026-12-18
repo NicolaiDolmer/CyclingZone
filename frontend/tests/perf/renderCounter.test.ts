@@ -1,4 +1,4 @@
-// Kontrol af gengivelsestælleren mod kendte renderantal (#9089, kontrol 18/12).
+// Kontrol af tælleren for komponentarbejde mod kendte renderantal (#9089, kontrol 18/12).
 // Her kalder hver komponent render én gang pr. commit, så komponentarbejde pr.
 // commit og antal kald er det samme. Det er de ikke altid (se renderCounter.ts).
 //
@@ -69,7 +69,7 @@ test("tælleren giver samme antal som komponenternes egne kald", async () => {
     for (const key of Object.keys(calls)) delete calls[key];
     counter.reset();
     flushSync(fn);
-    return { counted: { ...counter.stats.byName }, actual: { ...calls }, renders: counter.stats.renders };
+    return { counted: { ...counter.stats.byName }, actual: { ...calls }, commitWork: counter.stats.commitWork };
   };
 
   const mount = step(() => root.render(h(Parent)));
@@ -80,12 +80,12 @@ test("tælleren giver samme antal som komponenternes egne kald", async () => {
   const same = step(() => setState({ n: 1, v: 0 }));
   assert.deepEqual(same.counted, same.actual);
   assert.deepEqual(same.actual, { Parent: 1, Plain: 1, Forward: 1, Klass: 1 });
-  assert.equal(same.renders, 4);
+  assert.equal(same.commitWork, 4);
 
   // Nyt v: memo-komponenterne kører igen, én gang hver.
   const changed = step(() => setState({ n: 1, v: 1 }));
   assert.deepEqual(changed.counted, changed.actual);
-  assert.equal(changed.renders, 6);
+  assert.equal(changed.commitWork, 6);
 
   flushSync(() => root.unmount());
 });

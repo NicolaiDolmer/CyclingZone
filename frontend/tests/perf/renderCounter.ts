@@ -16,7 +16,7 @@
 // Den del af Reacts interne fiber, tælleren læser (ingen offentlig type).
 type Fiber = { tag: number; flags: number; type: unknown; child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null };
 type Named = { displayName?: string; name?: string; render?: unknown; type?: unknown };
-export type Stats = { commits: number; renders: number; byName: Record<string, number> };
+export type Stats = { commits: number; commitWork: number; byName: Record<string, number> };
 
 export function installRenderCounter() {
   // Function, Class, ForwardRef og SimpleMemo. MemoComponent (tag 14) tælles
@@ -25,7 +25,7 @@ export function installRenderCounter() {
   // som tælles. Kontrol 18/12, se renderCounter.test.ts.
   const COMPONENT_TAGS = new Set([0, 1, 11, 15]);
   const PERFORMED_WORK = 1;
-  const stats: Stats = { commits: 0, renders: 0, byName: {} };
+  const stats: Stats = { commits: 0, commitWork: 0, byName: {} };
   const w = window as unknown as Record<string, unknown>;
   const nameOf = (fiber: Fiber): string => {
     let type = fiber.type as Named | null;
@@ -35,7 +35,7 @@ export function installRenderCounter() {
   };
   const visit = (fiber: Fiber): void => {
     if (COMPONENT_TAGS.has(fiber.tag) && (fiber.flags & PERFORMED_WORK) === PERFORMED_WORK) {
-      stats.renders += 1;
+      stats.commitWork += 1;
       const name = nameOf(fiber);
       stats.byName[name] = (stats.byName[name] || 0) + 1;
     }
@@ -47,7 +47,7 @@ export function installRenderCounter() {
     stats,
     reset() {
       stats.commits = 0;
-      stats.renders = 0;
+      stats.commitWork = 0;
       stats.byName = {};
     },
   };

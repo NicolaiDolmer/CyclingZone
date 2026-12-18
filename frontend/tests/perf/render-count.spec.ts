@@ -1,4 +1,4 @@
-// Gengivelsestæller for tunge sider (#9089, React Compiler før/efter).
+// Tæller for komponentarbejde ved commit på tunge sider (#9089, React Compiler før/efter).
 //
 // Tæller komponentarbejde registreret ved commit (se renderCounter.ts) på
 // Mit hold, rytterdatabasen og løbssiden: først indlæsningen, derefter et par
@@ -8,8 +8,8 @@
 // Selve tælleren ligger i renderCounter.ts og er prøvet mod kendte renderantal
 // i renderCounter.test.ts.
 //
-// Kør (bygger altid frisk med den aktuelle CZ_REACT_COMPILER, kun desktop-chromium):
-//   CZ_REACT_COMPILER=off npx playwright test -c playwright.render-count.config.js --repeat-each 3
+// Kør (bygger først med den aktuelle CZ_REACT_COMPILER, så Playwright, kun desktop-chromium):
+//   CZ_REACT_COMPILER=off node scripts/render-count.mjs --repeat-each 3
 // Resultatet skrives som JSON til RENDER_COUNT_OUT (standard:
 // test-results/render-count-<tilstand>.json), og hver kørsel gemmer tilstanden.
 import { test, expect, type Page } from "@playwright/test";
@@ -20,8 +20,8 @@ import { installRenderCounter, type Stats } from "./renderCounter.ts";
 import { REACT_COMPILER_MODE_FILE, reactCompilerMode } from "../../vite-plugins/react-compiler.js";
 import { installNetworkMocks, login, stabilizePage, json, raceResultsRoute } from "../e2e/fixtures.js";
 
-// Bygget og målingen læser samme miljøvariabel; serveren genbruges aldrig
-// (playwright.render-count.config.js), så tilstanden passer til bygget.
+// Bygget og målingen læser samme miljøvariabel; tilstanden i dist tjekkes før
+// hver måling (REACT_COMPILER_MODE_FILE).
 const COMPILER = reactCompilerMode(process.env);
 const OUT = process.env.RENDER_COUNT_OUT || `test-results/render-count-${COMPILER}.json`;
 // Fast ur (regel 16): samme dato i alle målinger, så datoafhængig tekst og
@@ -40,7 +40,7 @@ async function snapshot(page: Page) {
     const top = Object.entries(stats.byName)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8);
-    return { commits: stats.commits, renders: stats.renders, top };
+    return { commits: stats.commits, commitWork: stats.commitWork, top };
   });
 }
 
@@ -146,6 +146,6 @@ for (const scenario of SCENARIOS) {
     results[scenario.id] = { label: scenario.label, path: scenario.path, runs };
     mkdirSync(dirname(OUT), { recursive: true });
     writeFileSync(OUT, JSON.stringify(results, null, 2));
-    console.log(`[${COMPILER}] ${scenario.label}: indlæsning ${load.renders} gengivelser / ${load.commits} commits · tryk ${interaction.renders} / ${interaction.commits}`);
+    console.log(`[${COMPILER}] ${scenario.label}: indlæsning ${load.commitWork} komponentarbejde ved commit / ${load.commits} commits · tryk ${interaction.commitWork} / ${interaction.commits}`);
   });
 }
