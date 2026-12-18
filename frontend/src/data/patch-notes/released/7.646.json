@@ -1,4 +1,6 @@
 {
+  "version": "7.646",
+  "date": "2026-12-18",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Fanerækker viser, når der er mere",
         "body": "På telefonen viser en lille pil, hvor der er flere faner at rulle til, til venstre eller højre. Pilene ligger ved siden af fanerne, og den valgte fane rulles helt frem."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     }
   ]
 }
