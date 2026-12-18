@@ -424,6 +424,79 @@ for (const withdraw of [true, false]) {
   });
 }
 
+test("Afmeld uden svar, og serveren har ikke afmeldt: løbet bliver i Handlinger-kladden (#9504)", async ({ page }) => {
+  await openPage(page);
+  await page.route("**/api/races/*/withdrawal", (route) => route.request().method() === "OPTIONS" ? route.fallback() : route.abort("connectionreset"));
+  const row = page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME });
+  await expect(row).toContainText("Klar");
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  const draft = page.getByTestId("planning-bulk-draft");
+  const before = (await draft.textContent()) ?? "";
+  expect(before).toContain("fjernet i");
+  const bench = await openRace(page, RACE_NAME);
+  await bench.getByTestId("planning-withdraw").click();
+  await expect(bench.getByRole("alert")).toBeVisible();
+  if (isMobile()) await page.keyboard.press("Escape");
+  // Serverens status er uaendret (ikke afmeldt): kladden og Fortryd skal stadig have loebet.
+  await expect(row).not.toContainText("Afmeldt");
+  await expect(draft).toHaveText(before);
+});
+
+test("Massegem med trupper og afmeldinger, svaret på afmeldingerne går tabt: teksten siger ikke, at de ikke blev gemt (#9504)", async ({ page }) => {
+  await openPage(page);
+  await page.route("**/api/races/withdrawals/bulk", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const body = route.request().postDataJSON() as { dry_run?: boolean };
+    return body.dry_run ? json(route, { ok: true }) : route.abort("connectionreset");
+  });
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-next").click();
+  await page.getByTestId("planning-bulk-withdraw").click();
+  await page.getByTestId("planning-bulk-save").click();
+  const draft = page.getByTestId("planning-bulk-draft");
+  await expect(draft).toContainText("Trupperne blev gemt. Der kom intet svar om afmeldingerne, så listen viser nu, om de blev gemt.");
+  await expect(draft).not.toContainText("Afmeldingerne blev ikke gemt");
+  // Serveren har ikke afmeldt løbet: efter genlæsningen viser listen dens status, ikke kladdens "Afmeldt".
+  const next = page.getByTestId("planning-race-row").filter({ hasText: "Giro del Piceno" });
+  await expect(next).not.toContainText("Afmeldt");
+  await expect(next).not.toContainText("Kladde", { ignoreCase: true });
+  await shot(page, "massegem-afmeld-uden-svar", [draft, next]);
+});
+
+test("Massegem med trupper og afmeldinger uden svar, og sæsonen kan ikke hentes: teksten siger, at det er uvist (#9504)", async ({ page }) => {
+  await openPage(page);
+  let lost = false;
+  await page.route("**/api/races/withdrawals/bulk", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const body = route.request().postDataJSON() as { dry_run?: boolean };
+    if (body.dry_run) return json(route, { ok: true });
+    lost = true;
+    return route.abort("connectionreset");
+  });
+  await page.route("**/api/races/selection/season**", (route) => {
+    if (route.request().method() === "OPTIONS" || !lost) return route.fallback();
+    return route.abort("connectionreset");
+  });
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-next").click();
+  await page.getByTestId("planning-bulk-withdraw").click();
+  await page.getByTestId("planning-bulk-save").click();
+  const draft = page.getByTestId("planning-bulk-draft");
+  await expect(draft).toContainText("Trupperne blev gemt. Der kom intet svar om afmeldingerne, så det er uvist, om de blev gemt. Genindlæs siden for at se det.");
+  await expect(draft).not.toContainText("listen viser nu");
+  // Listen viser stadig kladdens afmelding; teksten påstår ikke, at det er serverens status.
+  await expect(page.getByTestId("planning-race-row").filter({ hasText: "Giro del Piceno" })).toContainText("Afmeldt");
+  await shot(page, "massegem-afmeld-uden-svar-uden-liste", [draft]);
+});
+
 test("Ryd og gem nåede aldrig serveren, derefter Kassér: den gemte trup er der stadig (#9504)", async ({ page }) => {
   const bench = await clearAndLose(page, { committed: false, reads: true });
   await expect(bench.getByRole("alert")).toBeVisible();

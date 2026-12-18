@@ -578,10 +578,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // En afmelding smider en ugemt kladde (som tavlen), og fladen genindlaeses fra serveren bagefter.
   // Kaldet holder sidens skrive-laas, til fladen er hentet igen (saa intet anvendes paa en gammel flade).
   // Intet svar paa Afmeld eller Deltag igen: noget kan vaere gemt alligevel. Loebet hentes igen, og listen
-  // faar serverens afmelding at vide (#9504).
-  const rereadWithdrawal = async () => {
+  // faar serverens afmelding at vide (#9504). Kun hvis den faktisk skiftede: en uaendret status maa ikke
+  // tage loebet ud af Handlinger-kladden og Fortryd.
+  const rereadWithdrawal = async (withdraw: boolean) => {
     const next = await fetchSaved({ keepEdits: true });
-    if (next) onWithdrawnChange?.(race.id, next.withdrawn);
+    if (next && next.withdrawn === withdraw) onWithdrawnChange?.(race.id, next.withdrawn);
   };
   const toggleWithdrawal = (withdraw: boolean) =>
     gate.run("withdraw", async () => {
@@ -598,7 +599,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               ? { code: "selection_rider_bound_named", params: { rider: conflict.rider_name ?? "", race: conflict.race_name ?? conflict.bound_race_name ?? "" } }
               : { code: body.error || "generic", params: { min: size.min, max: size.max } },
           );
-          if (writeOutcomeUnknown(res)) await rereadWithdrawal();
+          if (writeOutcomeUnknown(res)) await rereadWithdrawal(withdraw);
           return;
         }
         if (withdraw) forgetSelectionDraft(race.id);
@@ -607,7 +608,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       } catch {
         setSaveState("error");
         setSaveError({ code: "generic", params: {} });
-        await rereadWithdrawal();
+        await rereadWithdrawal(withdraw);
       }
     });
 

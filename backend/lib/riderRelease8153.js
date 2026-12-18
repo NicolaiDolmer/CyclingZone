@@ -8,15 +8,14 @@
 // Fable-dom 15/11, fund 2: udtagelsesspaerren daekkede kun den manuelle vej
 // (raceSelection.js). Dette modul er den delte kilde for auto-vejene.
 //
-// Bag kontakten release_defer_8153: slukket = tomt saet uden opslag i tabellen, saa
-// auto-vejene er uaendrede mod main. Igangvaerende etapeloeb er frosset i alle
+// Ikke bag kontakten release_defer_8153: den styrer kun, om manageren kan bestille.
+// Systemets egne frigivelser (#9258) venter ogsaa, naar den er slukket. Igangvaerende etapeloeb er frosset i alle
 // auto-veje (stages_completed > 0), saa "udeluk ham helt" rammer kun senere loeb.
 
-import { isReleaseDeferEnabled, PENDING_RELEASES_TABLE, isMissingPendingReleasesTable, pendingReleaseErrorMessage } from "./riderReleaseDefer8153.js";
+import { PENDING_RELEASES_TABLE, isMissingPendingReleasesTable, pendingReleaseErrorMessage } from "./riderReleaseDefer8153.js";
 
 /**
- * Rytter-id'er med en aktiv bestilt frigivelse. Slukket kontakt: tomt saet uden
- * opslag. En laesefejl giver et tomt saet (logget): auto-udtagelsen maa ikke staa
+ * Rytter-id'er med en ventende frigivelse (managerens eller systemets). En laesefejl giver et tomt saet (logget): auto-udtagelsen maa ikke staa
  * stille for hele spillet, og vagten paa riders holder stadig ejerskabet fast.
  *
  * @param {any} supabase
@@ -25,7 +24,6 @@ import { isReleaseDeferEnabled, PENDING_RELEASES_TABLE, isMissingPendingReleases
  */
 export async function loadLeavingRiderIds8153(supabase, { pageSize = 1000 } = {}) {
   try {
-    if (!(await isReleaseDeferEnabled(supabase, { fresh: false }))) return new Set();
     const ids = new Set();
     // Ordnet paginering paa den unikke noegle: hele spillets aktive bestillinger, uanset raekkeloftet.
     for (let from = 0; ; from += pageSize) {

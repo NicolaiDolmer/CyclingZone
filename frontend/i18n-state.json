@@ -30045,6 +30045,10 @@
           "srcHash": "dc0e224f568d1238",
           "status": "reviewed"
         },
+        "table.totalSalary": {
+          "srcHash": "d5f7f3c7a48be895",
+          "status": "reviewed"
+        },
         "table.emptyFiltered": {
           "srcHash": "7c2551bc7f8ae9cf",
           "status": "reviewed"

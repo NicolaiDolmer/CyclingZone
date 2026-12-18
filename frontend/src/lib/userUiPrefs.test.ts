@@ -190,3 +190,18 @@ test("uden tabel (available: false) beholdes den lokale kopi, og hentningen proe
   await store.ensureLoaded();
   assert.equal(f.gets.length, 1);
 });
+
+test("#9466: hver tabels skjulte kolonner og rækkefølge læses; for lang tekst springes over", () => {
+  const prefs = { table_hidden_columns_team: "salary", table_column_order_team: "age,rating" };
+  assert.deepEqual(parseUiPrefs({ ...prefs, table_column_order_unknown: "a" }), prefs);
+  assert.deepEqual(parseUiPrefs({ table_column_order_team: "x".repeat(1001) }), {});
+});
+
+test("#9466: klienten og serveren har samme nøgler, typer og loft", async () => {
+  const [{ UI_PREF_SCHEMA, UI_PREF_STRING_MAX }, server] = await Promise.all([
+    import("./userUiPrefs.ts"),
+    import("../../../backend/lib/userUiPrefs.js"),
+  ]);
+  assert.deepEqual({ ...UI_PREF_SCHEMA }, { ...server.UI_PREF_SCHEMA });
+  assert.equal(UI_PREF_STRING_MAX, server.UI_PREF_STRING_MAX);
+});

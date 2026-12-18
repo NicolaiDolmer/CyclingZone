@@ -25,7 +25,7 @@
 // GET /selection ser bort fra den, så snart holdet har ryttere i løbet. Generatoren
 // (raceEntryGenerator.js, isCleared) ser kun bort fra den ved MANUELT udtagne ryttere: står der kun
 // assistentens egne, springer den stadig enheden over og lader rækkerne stå. Derfor kan markeringen
-// skrives FØR rytterne fjernes; fejler gemmet, fjerner saveWithClearMarks den igen, hvor der stadig er ryttere.
+// skrives FØR rytterne fjernes; fejler gemmet, fjerner saveWithClearMarks den igen, men kun når databasen har bekræftet afvisningen.
 
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
@@ -46,8 +46,19 @@ export function isConfirmedClear(body, riderIds) {
 
 // Cloudflare-fejl (520-525) og netværksfejl (PostgREST-klienten svarer med status 0): svaret siger intet
 // om, hvorvidt databasen nåede at skrive.
-const isLostResponse = (status) => status === 0 || (status >= 520 && status <= 525);
+export const isLostResponse = (status) => status === 0 || (status >= 520 && status <= 525);
 const MARK_RETRY_DELAYS_MS = [300, 1000];
+
+// #9504 (kontrol 4): kun en fejlkode fra databasen selv (SQLSTATE, fem tegn) bekræfter, at en
+// sætning blev afvist og rullet tilbage. Et gateway-svar (502/503/504) kan komme, efter at
+// databasen har skrevet, og et tabt svar siger intet; begge er ukendt udfald. Det samme gælder
+// SQLSTATE-klasse 08 (forbindelsen røg), og koder fra PostgREST selv (PGRST...), der ikke er databasens.
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+export function isConfirmedDbRejection(error, status) {
+  if (!error || isLostResponse(status) || GATEWAY_STATUSES.has(status)) return false;
+  const code = typeof error.code === "string" ? error.code : "";
+  return /^[0-9A-Z]{5}$/.test(code) && !code.startsWith("08");
+}
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Skriver markeringen, hvor der ingen er; en, der fandtes før (også fra en anden fane), røres ikke.
@@ -84,21 +95,30 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
  *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
  *   2. `save` fjerner rytterne.
- *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev, for de løb, der STADIG har ryttere:
- *   ellers stod de og ventede på, at rytterne blev taget ud én for én, og holdt så holdet hjemme. Er
- *   løbet tomt, kan rytterne være fjernet og kun svaret gået tabt; så bliver markeringen stående, for
- *   spilleren har ryddet løbet. En markering, der fandtes før, er spillerens egen og bliver stående.
+ *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev (se undoClearMarks):
+ *   - Afvisningen er bekræftet (1 fejlede, eller `save` kaster en fejl med `rejected: true`): intet er
+ *     fjernet, så alle dette gems nye markeringer fjernes. Ellers stod de og holdt holdet hjemme.
+ *   - Udfaldet er ukendt (svaret gik tabt, gateway-fejl): markeringerne bliver stående. En genlæsning
+ *     kan se rytterne, mens sletningen endnu ikke er committet, og må derfor ikke fjerne noget (kontrol 5).
+ *     Undtagen løb, der var tomme FØR gemmet (læst før trin 1): dem kan sletningen ikke ændre, så mærket
+ *     er det eneste, gemmet skrev, og spilleren fik en fejl (Codex P1 på #9507).
+ *   En markering, der fandtes før, er spillerens egen og bliver stående.
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
  *      2, ville truppen ellers ende tom uden markering. Fejler det, og står et løb tomt uden markering,
  *      får spilleren en fejl (Gem igen retter det); ellers er løbet gemt.
  */
 export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), sleep = wait, onError = () => {} }) {
   const cleared_at = clock().toISOString();
+  // Hvilke løb var tomme før? Kan det ikke læses, er intet skrevet endnu, og spilleren ser fejlen.
+  const emptyBefore = raceIds.length ? await racesWithoutRiders({ supabase, teamId, raceIds }) : [];
+  let saveRan = false;
   try {
     await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
+    saveRan = true;
     await save();
   } catch (err) {
-    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError });
+    // Afvisningen er bekræftet, hvis gemmet aldrig kørte, eller hvis `save` siger det (err.rejected).
+    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed: !saveRan || err?.rejected === true, emptyBefore, onError });
     throw err;
   }
   try {
@@ -109,7 +129,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
     // assistenten fylde løbet igen, uden at spilleren fik at vide, at noget gik galt.
     onError(err);
     const unmarked = await findEmptyUnmarkedRaces({ supabase, teamId, raceIds });
-    if (unmarked.length) throw new Error(`race_entry_clears: ${unmarked.length} ryddede løb står tomme uden markering`, { cause: err });
+    if (unmarked.length) throw new Error(`race_entry_clears: ${unmarked.length} cleared race(s) left empty without a mark`, { cause: err });
   }
 }
 
@@ -129,22 +149,32 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 }
 
 // Kun præcis de markeringer, dette gem skrev: en ældre, eller en fra en anden fane, har et andet
-// tidspunkt og bliver stående. Og kun for løb, der stadig har ryttere. Kan rytterne ikke læses, bliver
-// alle stående: hellere et løb, spilleren har bedt om at få tomt, end en ryddet trup, der fyldes op.
-async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError }) {
-  if (!raceIds.length) return;
+// tidspunkt og bliver stående (#9504, kontrol 3).
+// - Bekræftet afvisning (`confirmed`, databasen afviste): intet er fjernet, så dette gems markeringer fjernes.
+// - Ukendt udfald: intet fjernes. Sletningen kan stadig være i gang og committe efter en genlæsning,
+//   så et mærke fjernet på grundlag af den ville efterlade et tomt løb uden mærke (kontrol 5).
+//   Det sikre valg er, at løbet forbliver ryddet. Spilleren har fået gemmets fejl og kan gemme igen.
+// - Løb, der var tomme FØR gemmet (`emptyBefore`), mister altid dette gems markering: sletningen kan ikke
+//   have ændret dem, så et ukendt udfald er her kendt (Codex P1 på #9507).
+async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, emptyBefore = [], onError }) {
+  const drop = confirmed ? raceIds : emptyBefore;
+  if (!drop.length) return;
   try {
-    const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
-      .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
-    const withRiders = [...new Set(entries.map((r) => r.race_id))];
-    if (!withRiders.length) return;
     const { error } = await supabase.from("race_entry_clears")
-      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", withRiders);
+      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", drop);
     if (error) throw new Error(error.message);
   } catch (err) {
     // best-effort: spilleren skal se gemmets egen fejl. Ruterne sender denne til Sentry via onError.
     onError(new Error(`race_entry_clears undo: ${err.message}`));
   }
+}
+
+// Løb uden ryttere fra holdet lige nu. Kaster, hvis det ikke kan læses.
+async function racesWithoutRiders({ supabase, teamId, raceIds }) {
+  const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
+    .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+  const withRiders = new Set(entries.map((r) => r.race_id));
+  return raceIds.filter((id) => !withRiders.has(id));
 }
 
 // GET /selection: er løbet ryddet nu? Kun når truppen er tom (se øverst). Kan mærket ikke læses,

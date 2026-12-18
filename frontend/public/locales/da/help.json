@@ -1675,6 +1675,10 @@
       "contractWarnings": {
         "title": "Hvilke ryttere får kontraktvarsler?",
         "text": "Kontraktvarsler dækker dine senior-, U23-, junior- og akademiryttere. Ved sæsonskiftet får du én besked med de ryttere, hvis kontrakt udløber i den nye sæson, med trup og værdi. Du får også et varsel, når du signer eller henter en rytter, eller flytter ham mellem trupper, hvis hans kontrakt udløber i indeværende sæson. Forlæng kontrakter for alle trupper på fanen Kontrakter under Mit hold. Ryttere frigivet ved sæsonskiftet samles i en særskilt besked. Trupflyt ændrer ikke kontrakten, og et signeret intake beholder sin nuværende intro-kontraktlængde."
+      },
+      "seasonChangeReminder": {
+        "title": "Påmindelse før sæsonskiftet",
+        "text": "Du får en påmindelse i indbakken 7 dage før sæsonskiftet og igen 2 dage før, hvis du mister ryttere på grund af udløbne kontrakter eller pension. Den nævner rytterne og datoen. Hold på pause får den ikke."
       }
     },
     "academy": {

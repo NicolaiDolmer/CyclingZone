@@ -195,9 +195,17 @@ export function translate(key, params = {}, { language = DEFAULT_LANGUAGE, fallb
   const resolved = { ...params };
   // Contract notices carry structured rows so both the inbox and existing push
   // renderer can use the recipient's language without serializing raw objects.
-  if (key.startsWith("notif.contract") || key.startsWith("notif.seasonTransitionRisk.")) {
+  if (key.startsWith("notif.contract") || key.startsWith("notif.seasonTransitionRisk.") || key.startsWith("push.deadline.contract_expiring.")) {
     if (typeof resolved.squadKey === "string" && resolved.squadKey.startsWith("notif.contractSquad.")) {
       resolved.squad = translate(resolved.squadKey, {}, { language: usedLng });
+    }
+    // #7250: skiftets danske kalenderdag som ren dato; middag UTC, saa dagen ikke kan flytte sig.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(resolved.changeDate ?? "")) {
+      // Ugedag og dato hver for sig: sammen skifter Intl's skilletegn ("lørdag den", "Saturday,") med ICU-versionen.
+      const locale = usedLng === "en" ? "en-GB" : usedLng;
+      const day = new Date(`${resolved.changeDate}T12:00:00Z`);
+      resolved.changeDate = [{ weekday: "long" }, { day: "numeric", month: "long" }]
+        .map((part) => new Intl.DateTimeFormat(locale, /** @type {Intl.DateTimeFormatOptions} */ ({ ...part, timeZone: "UTC" })).format(day)).join(" ");
     }
     if (Array.isArray(resolved.contractRiders)) {
       resolved.contractRiders = resolved.contractRiders.map((row) => translate(
@@ -219,7 +227,7 @@ export function hasKey(key) {
 
 /** Alle sprog i bundlen (til tests der skal daekke hvert sprog). */
 export function bundledLanguages() {
-  return Object.keys(loadBundle());
+  return Object.keys(loadBundle() ?? {});
 }
 
 /**

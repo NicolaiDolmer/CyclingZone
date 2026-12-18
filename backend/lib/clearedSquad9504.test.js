@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseFetchWithRetry } from "./supabaseFetchRetry.js";
-import { isConfirmedClear, isRaceClearedForTeam, loadClearedTeamIds, saveWithClearMarks } from "./raceEntryClears.js";
+import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, loadClearedTeamIds, saveWithClearMarks } from "./raceEntryClears.js";
 import { saveSelection } from "./raceSelection.js";
 
 const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -30,9 +30,10 @@ async function database(t) {
 }
 
 /** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler; `failUndo`: det samme for oprydningen;
- *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses; `failCheck`: mærket kan ikke læses. */
+ *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses (eller `failRiders(n)`: den n'te læsning fejler); `failCheck`: mærket kan ikke læses. */
 function client(db, { failMark = () => false, failUndo = false, lostMark = () => false, failRiders = false, failCheck = false } = {}) {
   let marks = 0;
+  let riderReads = 0;
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
   return {
     db,
@@ -41,7 +42,7 @@ function client(db, { failMark = () => false, failUndo = false, lostMark = () =>
         const params = [], where = [];
         const add = (sql) => (column, value) => { params.push(value); where.push(`${column} ${sql.replace("?", `$${params.length}`)}`); return q; };
         const q = { select: () => q, order: () => q, range: () => q, eq: add("= ?"), in: add("= ANY(?)"),
-          then: (ok, no) => (failRiders ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
+          then: (ok, no) => ((typeof failRiders === "function" ? failRiders(++riderReads) : failRiders) ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
             : run(`SELECT race_id FROM race_entries WHERE ${where.join(" AND ")}`, params)).then(ok, no) };
         return q;
       }
@@ -265,12 +266,70 @@ test("mange løb: et afvist gem ruller alle løb tilbage, og et mærke, der fand
   assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [0, 1, 1]);
 });
 
-test("Ryd dag/alt: går svaret tabt, beholder de tømte løb mærket, og kun løb med ryttere mister det", async (t) => {
+// #9504 (kontrol 5): ukendt udfald fjerner intet mærke. Løb 2 har stadig ryttere set udefra, fordi
+// sletningen endnu ikke er committet; den kan committe bagefter, så mærket skal blive stående.
+test("Ryd dag/alt: går svaret tabt, bliver alle mærker stående, også på løb, der stadig ser ud til at have ryttere", async (t) => {
   const supabase = client(await database(t));
   await addRiders(supabase.db, ...RACE);
   const save = async () => { await removeRiders(supabase.db, RACE[0], RACE[1]); await fails(); };
   await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save }), /gemmet fejlede/);
-  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, false]);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
+});
+
+// En bekræftet afvisning (serveren svarede): intet er slettet, så alle gemmets nye mærker fjernes.
+const denied = async () => { const e = new Error("gemmet fejlede"); e.rejected = true; throw e; };
+
+test("Ryd dag/alt: afvises gemmet, får løb, der var tomme i forvejen, ikke en ny markering", async (t) => {
+  const supabase = client(await database(t));
+  await addRiders(supabase.db, RACE[0]); // løb 1 og 2 er tomme uden markering
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
+});
+
+test("Ryd dag/alt: afvises gemmet, bliver en markering, der fandtes før på et tomt løb, stående", async (t) => {
+  const supabase = client(await database(t));
+  await single(supabase, CLEAR); // løb 0 er ryddet i forvejen
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+});
+
+// #9504 (kontrol 2/3): en bekræftet afvisning kræver ingen genlæsning; alle gemmets nye mærker fjernes,
+// også når rytterne ikke kan læses.
+test("Ryd dag/alt: bekræftet afvisning: alle gemmets nye mærker fjernes, uden at rytterne genlæses", async (t) => {
+  const supabase = client(await database(t), { failRiders: (n) => n > 1 }); // kun læsningen før gemmet lykkes
+  await addRiders(supabase.db, ...RACE);
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
+});
+
+// #9504 (kontrol 3/5): rytterne blev fjernet, og svaret gik tabt. Udfaldet er ukendt, så mærkerne bliver
+// stående uden nogen genlæsning (den kunne se en sletning, der endnu ikke er committet).
+test("Ryd dag/alt: ukendt udfald: alle mærker bliver stående, og rytterne genlæses ikke", async (t) => {
+  const supabase = client(await database(t), { failRiders: (n) => n > 1 }); // kun læsningen før gemmet lykkes
+  await addRiders(supabase.db, ...RACE);
+  const errors = [];
+  const lost = async () => { await removeRiders(supabase.db, ...RACE); await fails(); };
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: lost, onError: (e) => errors.push(e.message) }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
+  assert.deepEqual(errors, [], "ingen genlæsning, så ingen genlæsningsfejl");
+});
+
+// Codex P1 på #9507: et løb, der var tomt FØR gemmet, kan sletningen ikke ændre. Ved ukendt udfald mister
+// det derfor dette gems nye mærke; ellers sprang assistenten løbet over, selv om spilleren fik en fejl.
+test("Ryd dag/alt: ukendt udfald: løb, der var tomme i forvejen, mister det nye mærke; de andre beholder det", async (t) => {
+  const supabase = client(await database(t), { failRiders: (n) => n > 1 });
+  await addRiders(supabase.db, RACE[1]); // løb 0 og 2 er tomme før gemmet
+  const lost = async () => { await removeRiders(supabase.db, RACE[1]); await fails(); };
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, true, false]);
+});
+
+test("Ryd dag/alt: kan holdets ryttere ikke læses før gemmet, skrives intet", async (t) => {
+  const supabase = client(await database(t), { failRiders: true });
+  let saves = 0;
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: async () => { saves += 1; } }));
+  assert.equal(saves, 0);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
 });
 
 test("gennem den rigtige klient: et 522 på mærket prøves igen, højst 3 gange og aldrig som overskrivning; andre fejl prøves ikke igen", async () => {
@@ -319,4 +378,23 @@ test("Ryd dag/alt sletter også først rytterne, når mærket er skrevet", () =>
   const body = route.slice(0, route.indexOf("\n});\n"));
   const wrap = body.indexOf("await saveWithClearMarks({");
   assert.ok(wrap > 0 && body.indexOf('from("race_entries")') > wrap);
+  // #9504 (kontrol 4): kun databasens egen fejlkode bekræfter afvisningen; gateway-fejl og tabte svar er ukendt udfald.
+  assert.match(body, /\.rejected = isConfirmedDbRejection\(delErr, delStatus\)/);
+});
+
+test("kun databasens egen fejlkode tæller som bekræftet afvisning, aldrig et gateway-svar (#9504, kontrol 4)", () => {
+  // Gateway og tabte svar: databasen kan have slettet, før svaret gik tabt.
+  for (const status of [502, 503, 504, 0, 520, 522]) {
+    assert.equal(isConfirmedDbRejection({ message: "Bad Gateway", code: "" }, status), false, `status ${status}`);
+    assert.equal(isConfirmedDbRejection({ message: "x", code: "57014" }, status), false, `status ${status} med kode`);
+  }
+  // Databasen svarede selv med en SQLSTATE: sætningen er rullet tilbage.
+  assert.equal(isConfirmedDbRejection({ message: "denied", code: "42501" }, 403), true);
+  assert.equal(isConfirmedDbRejection({ message: "raise", code: "P0001" }, 400), true);
+  assert.equal(isConfirmedDbRejection({ message: "timeout", code: "57014" }, 500), true);
+  // Ingen kode, PostgRESTs egne koder og en tabt forbindelse (klasse 08) bekræfter intet.
+  assert.equal(isConfirmedDbRejection({ message: "fetch failed" }, 500), false);
+  assert.equal(isConfirmedDbRejection({ message: "x", code: "PGRST000" }, 400), false);
+  assert.equal(isConfirmedDbRejection({ message: "x", code: "08006" }, 500), false);
+  assert.equal(isConfirmedDbRejection(null, 400), false);
 });

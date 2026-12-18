@@ -55,7 +55,7 @@ export function stripAutoFillSource(rows) {
  *
  * @param {{ supabase: object, rows: Array<object>, upsertOptions?: object,
  *   dropRejectedRiders?: boolean, busyRetries?: number, sleep?: (ms: number) => Promise<void> }} args
- *   upsertOptions sat → .upsert(rows, upsertOptions), ellers .insert(rows).
+ *   upsertOptions sat → .upsert(rows, upsertOptions), ellers .insert(rows); writeRows sat → den.
  *   #9231 fund 3: startliste-triggeren svarer "optaget", mens en rytters dato afregnes; det
  *   proeves igen op til busyRetries gange (kort pause). dropRejectedRiders (kun systemets egne
  *   skrivere: loebsstart og generator) tager en rytter, triggeren afviser paa en afregnet dato,
@@ -65,9 +65,11 @@ export function stripAutoFillSource(rows) {
  */
 export async function writeRaceEntriesWithSource({
   supabase, rows, upsertOptions, dropRejectedRiders = false, busyRetries = 3,
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), writeRows = null,
 }) {
-  const write = (payload) => (upsertOptions
+  // #9504: writeRows (valgfri) erstatter selve skrivningen, fx en RPC under holdlaasen;
+  // genforsoeg og afregnede ryttere haandteres ens for begge veje. Svarer { error }.
+  const write = (payload) => (writeRows ? writeRows(payload) : upsertOptions
     ? supabase.from("race_entries").upsert(payload, upsertOptions)
     : supabase.from("race_entries").insert(payload));
   let sourceDropped = false;
