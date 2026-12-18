@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from "web-vitals";
-import { useConsent } from "./consent.jsx";
+import { consentAllowsNow, useConsent } from "./consent.jsx";
 import { makeAnonVitalReporter } from "./webVitalsAnon.ts";
 
 const ENABLED = import.meta.env.PROD;
@@ -27,14 +27,12 @@ function sendToGa({ name, delta, value, id }) {
   });
 }
 
-// #9020: providerens aktuelle analytics-samtykke, spejlet af komponenten
-// herunder. Den anonyme afsender spørger ved hver afsendelse. Providerens
-// tilstand (ikke localStorage) er sandheden: afviser browseren at gemme en
-// tilbagetrækning, gælder den alligevel straks (kontrol 18/12).
-let analyticsConsentNow = false;
-
+// #9020: den anonyme afsender spørger providerens samtykke synkront ved hver
+// afsendelse (consentAllowsNow sættes i samme handler som ændringen, ikke i en
+// effect), så et callback efter en tilbagetrækning aldrig sender med det gamle
+// ja (kontrol 18/12).
 function analyticsAllowedNow() {
-  return analyticsConsentNow;
+  return consentAllowsNow("analytics");
 }
 
 // #9020: LCP/INP/CLS også anonymt til PostHog (ejer 17/12, "A: Anonymt til
@@ -81,7 +79,6 @@ export default function WebVitalsIntegration() {
   const analyticsOn = hasConsent("analytics");
 
   useEffect(() => {
-    analyticsConsentNow = analyticsOn;
     if (!analyticsOn) return;
     registerWebVitals();
   }, [analyticsOn]);

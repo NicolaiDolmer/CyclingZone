@@ -239,13 +239,14 @@ PR #9035 fjerner browserens PostHog-afsendelse af `web_vital_measured`. PostHog-
 Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side, filter- eller kolonnenavn og **målt værdi** (tilføjet 17/12, ejer ordret "A: Anonymt til PostHog (Anbefalet)", [#9020](https://github.com/NicolaiDolmer/CyclingZone/issues/9020)). Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
 
 **`web_vital_sample` (#9020):** `webVitalsAnon.ts` sender LCP, INP og CLS direkte til `/ingest/i/v0/e/` uden PostHog-SDK'en. `web_vital_measured` er stadig spærret i `posthogClient.js`.
-- **Hvornår:** kun i prod og kun med analytics-samtykke. Ved hver afsendelse spørges providerens aktuelle samtykke (ikke localStorage), så en tilbagetrækning i samme fane stopper næste måletal, også hvis browseren afviser at gemme den. Bruger de samme web-vitals-callbacks som GA4-strømmen (ingen ekstra observatører).
+- **Hvornår:** kun i prod og kun med analytics-samtykke. Ved hver afsendelse spørges providerens samtykke synkront (`consentAllowsNow`, sat i samme handler som ændringen, ikke i en effect og ikke fra localStorage). Et måletal lige efter en tilbagetrækning sendes derfor ikke, heller ikke hvis browseren afviser at gemme den. Bruger de samme web-vitals-callbacks som GA4-strømmen (ingen ekstra observatører).
 - **Felter:** `metric`, `value` (ms som heltal, CLS med 3 decimaler), `rating`, `route`, `device` (`mobile`/`desktop`) og `load` (`first_load`, kun når indgangssiden kendes fra Navigation Timing; ellers udelades feltet, og ruten er den aktuelle).
 - **`route`:** rute-skabelonen for den adresse, appen startede på (dokumentets navigation, ikke den aktuelle adresse), normaliseret med `normalizeUnknownPath`. Aldrig query, hash, navne eller id'er.
 - **Transport:** kun `fetch` med `keepalive`, `credentials: "omit"` og `referrerPolicy: "no-referrer"`. Ingen `sendBeacon`, fordi den altid sender appens cookies med til `/ingest`.
 - **Anonymitet:**
   - `distinct_id` kræves af PostHogs capture-endpoint. Det er et nyt tilfældigt UUID pr. måling fra `crypto.randomUUID`, som ikke gemmes nogen steder. Uden `crypto.randomUUID` sendes intet. Det var med i ejerens valg 17/12 (tilfældigt id, ingen person).
   - `$process_person_profile: false` og `$geoip_disable: true`.
+  - **Klient-IP:** `/ingest`-proxyen (vercel.json) sender klientens IP videre til PostHog EU, og det kan den ikke lade være med. Den gemmes ikke, fordi projektet har "Discard client IP data" slået til (`anonymize_ips: true`): PostHog fjerner `$ip` før lagring. `$geoip_disable: true` gør, at der heller ikke afledes land eller by af den. Verificeret 18/12: projektindstillingen via PostHogs API, og 0 af 30.385 gemte events de seneste 7 dage har en IP (`$ip` findes slet ikke i projektets egenskaber). Ikke verificeret: PostHogs bot-detektion ser IP'en kortvarigt før den kasseres (PostHogs egen dokumentation). Slås indstillingen fra, gemmes IP igen; derfor står den her som en betingelse for den anonyme måling.
   - Ingen session, konto, cookie, Referer eller fuld adresse.
 - **Prøver:**
   - `webVitalsAnon.test.ts` fejler, hvis et af felterne sendes.

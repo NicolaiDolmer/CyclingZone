@@ -53,6 +53,25 @@ export function readStoredConsent() {
   }
 }
 
+// #9020 (kontrol 18/12): providerens samtykke, sat synkront i samme handler som
+// ændringen, før React når at gengive. Den anonyme Web Vitals-afsender spørger
+// her ved hvert kald, så et callback lige efter en tilbagetrækning aldrig sender
+// med det gamle ja, og en tilbagetrækning gælder, også hvis localStorage afviser
+// at gemme den.
+let liveConsent = readStoredConsent();
+
+/** Det aktuelle samtykke til en kategori, læst synkront (ikke fra localStorage). */
+export function consentAllowsNow(category) {
+  if (category === "necessary") return true;
+  return liveConsent?.[category] === true;
+}
+
+function applyConsent(next, setConsent) {
+  liveConsent = next;
+  setConsent(next);
+  writeStored(next);
+}
+
 function writeStored(value) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* private mode / quota — runtime state still authoritative */ }
 }
@@ -75,8 +94,7 @@ export function ConsentProvider({ children }) {
     // milepaele) respekterer den. Se consentSync.ts.
     const action = resolveConsentSync(local, remote);
     if (action === "use-remote") {
-      setConsent(remote);
-      writeStored(remote);
+      applyConsent(remote, setConsent);
       setBannerOpen(false);
     } else if (action === "push-local") {
       let cancelled = false;
@@ -93,8 +111,7 @@ export function ConsentProvider({ children }) {
 
   const saveConsent = useCallback(async (partial) => {
     const next = normalize({ ...(consent || DEFAULT_DENIED), ...partial, updated_at: nowIso() });
-    setConsent(next);
-    writeStored(next);
+    applyConsent(next, setConsent);
     setBannerOpen(false);
     if (userId) {
       const { error } = await supabase
