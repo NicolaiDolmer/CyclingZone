@@ -13,6 +13,7 @@ import {
 } from "./webVitalsAnon.ts";
 
 const NOW = new Date("2026-12-18T10:00:00.000Z");
+const NOW_FIXED = () => new Date("2026-12-18T10:00:00.000Z");
 const base = { apiKey: "phc_test", landingPath: "/riders/123", device: "mobile" as const, uuid: "u-1", now: NOW };
 
 test("payload bærer kun de tilladte felter og ingen identitet", () => {
@@ -98,11 +99,48 @@ test("ruten er den, appen startede på, også efter et sideskift", () => {
     performance: { getEntriesByType: (type: string) => (type === "navigation" ? [{ name }] : []) },
   });
   assert.equal(landingPathOf(nav("https://cyclingzone.org/riders/77?tab=x#y", "/team")), "/riders/77");
-  assert.equal(landingPathOf({ location: { pathname: "/team" } }), "/team");
-  assert.equal(landingPathOf(undefined), "/");
+  assert.equal(landingPathOf({ location: { pathname: "/team" } }), null);
+  assert.equal(landingPathOf(undefined), null);
 });
 
-const NOW_FIXED = () => new Date("2026-12-18T10:00:00.000Z");
+test("uden Navigation Timing: aktuel rute og intet first_load", () => {
+  const payload = buildAnonVitalPayload({ name: "LCP", value: 900 }, { ...base, landingPath: null, currentPath: "/team" });
+  assert.equal(payload?.properties.route, "/team");
+  assert.equal("load" in (payload?.properties ?? {}), false);
+
+  const sent: Array<{ properties: Record<string, unknown> }> = [];
+  const report = makeAnonVitalReporter({
+    apiKey: "phc_test",
+    isAllowed: () => true,
+    win: { location: { pathname: "/riders/5" }, crypto: { randomUUID: () => "id-x" } as unknown as Crypto },
+    now: NOW_FIXED,
+    fetcher: (_url, init) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Promise.resolve();
+    },
+  });
+  report({ name: "LCP", value: 900 });
+  assert.equal(sent[0].properties.route, "/riders/:id");
+  assert.equal("load" in sent[0].properties, false);
+});
+
+test("uden crypto.randomUUID sendes intet (ingen ur- eller Math.random-id)", () => {
+  assert.equal(buildAnonVitalPayload({ name: "LCP", value: 900 }, { ...base, uuid: null }), null);
+  let calls = 0;
+  const report = makeAnonVitalReporter({
+    apiKey: "phc_test",
+    isAllowed: () => true,
+    win: { location: { pathname: "/team" } },
+    now: NOW_FIXED,
+    fetcher: () => {
+      calls += 1;
+      return Promise.resolve();
+    },
+  });
+  assert.equal(report({ name: "LCP", value: 900 }), false);
+  assert.equal(calls, 0);
+});
+
 
 function reporterWorld(allowed: { value: boolean }) {
   const sent: Array<Record<string, unknown>> = [];

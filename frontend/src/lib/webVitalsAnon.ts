@@ -15,9 +15,11 @@
 //            bliver :text). Læses fra dokumentets navigation, ikke fra den
 //            aktuelle adresse, så et sideskift før samtykke ikke flytter ruten.
 //   device   "mobile" | "desktop" (groft: berøringsskærm eller smal skærm)
-//   load     "first_load" (sidens første indlæsning). "page_change" (sideskift
-//            inde i appen) er reserveret: web-vitals har endnu ingen stabil
-//            måling af bløde sideskift, så den værdi sendes ikke i dag.
+//   load     "first_load", når ruten kendes fra dokumentets navigation. Uden
+//            Navigation Timing er det ukendt, om ruten er indgangssiden, og
+//            så udelades feltet, og ruten er den aktuelle (kontrol 18/12).
+//            "page_change" (sideskift i appen) er reserveret: web-vitals har
+//            endnu ingen stabil måling af bløde sideskift.
 // Hvad der IKKE sendes: spiller-, hold-, konto- eller sessions-id, URL med
 // query, referrer, cookies, DOM-tekst, selectors eller attribution-strenge.
 //   · distinct_id kræves af PostHogs capture-endpoint. Det er et nyt tilfældigt
@@ -56,7 +58,7 @@ export type AnonVitalPayload = {
     rating: string | null;
     route: string;
     device: Device;
-    load: "first_load";
+    load?: "first_load";
     $process_person_profile: false;
     $geoip_disable: true;
   };
@@ -85,9 +87,16 @@ export function deviceClass(win: MediaWindow | undefined): Device {
  */
 export function buildAnonVitalPayload(
   metric: Metric,
-  { apiKey, landingPath, device, uuid, now }: { apiKey: string; landingPath: string; device: Device; uuid: string; now: Date },
+  {
+    apiKey,
+    landingPath,
+    currentPath = "/",
+    device,
+    uuid,
+    now,
+  }: { apiKey: string; landingPath: string | null; currentPath?: string; device: Device; uuid: string | null; now: Date },
 ): AnonVitalPayload | null {
-  if (!apiKey || !ANON_VITAL_METRICS.includes(metric?.name)) return null;
+  if (!apiKey || !uuid || !ANON_VITAL_METRICS.includes(metric?.name)) return null;
   const rating = metric.rating === "good" || metric.rating === "needs-improvement" || metric.rating === "poor" ? metric.rating : null;
   return {
     api_key: apiKey,
@@ -98,9 +107,9 @@ export function buildAnonVitalPayload(
       metric: metric.name,
       value: roundVital(metric.name, metric.value),
       rating,
-      route: normalizeUnknownPath(landingPath),
+      route: normalizeUnknownPath(landingPath ?? currentPath),
       device,
-      load: "first_load",
+      ...(landingPath !== null ? { load: "first_load" as const } : {}),
       $process_person_profile: false,
       $geoip_disable: true,
     },
@@ -144,25 +153,27 @@ type NavWindow = {
 
 /**
  * Stien appen startede på: dokumentets navigation (samme for hele besøget,
- * uanset senere sideskift i appen). Falder tilbage til den aktuelle sti.
+ * uanset senere sideskift i appen). null, når browseren ikke har Navigation
+ * Timing; så er indgangssiden ukendt.
  */
-export function landingPathOf(win: NavWindow | undefined): string {
+export function landingPathOf(win: NavWindow | undefined): string | null {
   try {
     const entry = win?.performance?.getEntriesByType?.("navigation")?.[0];
     if (entry?.name) return new URL(entry.name).pathname || "/";
   } catch {
-    // ingen Navigation Timing: brug den aktuelle sti
+    // ingen Navigation Timing
   }
-  return win?.location?.pathname ?? "/";
+  return null;
 }
 
-function randomId(win: { crypto?: Crypto } | undefined): string {
+/** Et tilfældigt UUID fra browserens kryptografi. null uden crypto.randomUUID: så sendes intet. */
+function randomId(win: { crypto?: Crypto } | undefined): string | null {
   try {
     if (win?.crypto?.randomUUID) return win.crypto.randomUUID();
   } catch {
     // falder igennem
   }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return null;
 }
 
 /**
@@ -193,7 +204,14 @@ export function makeAnonVitalReporter({
       allowed = false;
     }
     if (!allowed) return false;
-    const payload = buildAnonVitalPayload(metric, { apiKey, landingPath, device, uuid: randomId(win), now: now() });
+    const payload = buildAnonVitalPayload(metric, {
+      apiKey,
+      landingPath,
+      currentPath: win?.location?.pathname ?? "/",
+      device,
+      uuid: randomId(win),
+      now: now(),
+    });
     return sendAnonVital(payload, fetcher);
   };
 }

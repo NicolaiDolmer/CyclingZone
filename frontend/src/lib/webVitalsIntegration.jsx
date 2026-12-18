@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from "web-vitals";
-import { readStoredConsent, useConsent } from "./consent.jsx";
+import { useConsent } from "./consent.jsx";
 import { makeAnonVitalReporter } from "./webVitalsAnon.ts";
 
 const ENABLED = import.meta.env.PROD;
@@ -27,10 +27,14 @@ function sendToGa({ name, delta, value, id }) {
   });
 }
 
-// #9020: samtykket læses igen ved hver anonym afsendelse. saveConsent skriver
-// localStorage synkront, så en tilbagetrækning i samme fane slår igennem straks.
+// #9020: providerens aktuelle analytics-samtykke, spejlet af komponenten
+// herunder. Den anonyme afsender spørger ved hver afsendelse. Providerens
+// tilstand (ikke localStorage) er sandheden: afviser browseren at gemme en
+// tilbagetrækning, gælder den alligevel straks (kontrol 18/12).
+let analyticsConsentNow = false;
+
 function analyticsAllowedNow() {
-  return readStoredConsent()?.analytics === true;
+  return analyticsConsentNow;
 }
 
 // #9020: LCP/INP/CLS også anonymt til PostHog (ejer 17/12, "A: Anonymt til
@@ -60,9 +64,9 @@ function registerWebVitals() {
 }
 
 // Kun e2e-bygget: prøven 9020-anon-web-vitals-transport.spec.ts sender gennem
-// den rigtige afsender og tjekker browserens faktiske headers. Fjernes af
-// bygget i prod (import.meta.env.VITE_E2E er en konstant).
-if (import.meta.env.VITE_E2E && typeof window !== "undefined") {
+// den rigtige afsender og tjekker browserens faktiske headers. Kun præcis "1"
+// tæller. Fjernes af bygget i prod (import.meta.env.VITE_E2E er en konstant).
+if (import.meta.env.VITE_E2E === "1" && typeof window !== "undefined") {
   Object.assign(window, { __czAnonVitalSend: makeAnonVitalReporter({ apiKey: "e2e-key", isAllowed: () => true }) });
 }
 
@@ -77,6 +81,7 @@ export default function WebVitalsIntegration() {
   const analyticsOn = hasConsent("analytics");
 
   useEffect(() => {
+    analyticsConsentNow = analyticsOn;
     if (!analyticsOn) return;
     registerWebVitals();
   }, [analyticsOn]);
