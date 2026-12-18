@@ -344,6 +344,20 @@ test('#7247 readAllIn(...) tæller som delegering', () => {
   assert.equal(scan(src, 'x.ts').length, 0);
 });
 
+test('#7247 readAll<T>(...) med typeargument tæller som delegering (kontrol-fund #9547)', () => {
+  for (const call of ['readAll<Rider>', 'readAll<Array<{ id: string; team_id: string | null }>>', 'readAllIn<RaceResult>', 'fetchAllRows<Row>']) {
+    const src = `const rows = await ${call}(() => supabase.from("riders").select("id, team_id"));`;
+    assert.equal(scan(src, 'x.ts').length, 0, call);
+  }
+  const multiline = `const rows = await readAllIn<\n  RaceResult\n>(ids, "rider_id", () => supabase.from("race_results").select("id"));`;
+  assert.equal(scan(multiline, 'x.ts').length, 0, 'typeargument over flere linjer');
+});
+
+test('#7247 en sammenligning med readAll er ikke et kald', () => {
+  const src = `if (readAll < limit) { const rows = await supabase.from("riders").select("id"); }`;
+  assert.equal(scan(src, 'x.ts').length, 1);
+});
+
 test('#7247 et navn der blot starter med readAll er ikke laget', () => {
   const src = `const rows = await readAllTheThings(() => supabase.from("riders").select("id"));`;
   assert.equal(scan(src, 'x.ts').length, 1);

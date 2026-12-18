@@ -17,7 +17,6 @@ export interface PagedQuery {
   in(column: string, values: readonly unknown[]): PagedQuery;
   order(column: string, options?: { ascending?: boolean }): PagedQuery;
   limit(count: number): PromiseLike<{ data: unknown[] | null; error: unknown }>;
-  range(from: number, to: number): PromiseLike<{ data: unknown[] | null; error: unknown }>;
 }
 export interface OrderBy { column: string; ascending?: boolean }
 export interface ReadAllOptions { key?: string; orderBy?: readonly OrderBy[] | null; pageSize?: number }
@@ -58,43 +57,68 @@ function collect(rows: Row[], seen: Set<Key>, data: readonly Row[], key: string)
   return added;
 }
 
+/** Postgres' standardorden for NULL: sidst ved stigende, først ved faldende sortering. */
+function compareValues(a: unknown, b: unknown, ascending: boolean): number {
+  const aNull = a === null || a === undefined;
+  const bNull = b === null || b === undefined;
+  if (aNull || bNull) {
+    if (aNull && bNull) return 0;
+    return (aNull ? 1 : -1) * (ascending ? 1 : -1);
+  }
+  const x = a as string | number; const y = b as string | number;
+  const order = x < y ? -1 : x > y ? 1 : 0;
+  return ascending ? order : -order;
+}
+
+function checkPageSize(pageSize: number) {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > READ_PAGE_SIZE) {
+    // Over 1.000 ville PostgREST tavst afkorte hver side, og laget ville tro, at det var den sidste.
+    throw new RangeError(`readAll: pageSize skal være et heltal mellem 1 og ${READ_PAGE_SIZE} (fik ${pageSize}).`);
+  }
+}
+
 /** Alle rækker for en query, stabilt pagineret og dedupet på `key`. buildQuery: select og
- * filtre, uden order/range/limit. */
+ * filtre, uden order/range/limit.
+ *
+ * Siderne læses ALTID med keyset på `key` (stigende), så en række, der indsættes eller
+ * slettes mellem to sidekald, hverken tælles to gange eller får en anden til at forsvinde.
+ * `orderBy` sorterer det samlede svar bagefter i hukommelsen (nøglen som sidste tiebreak,
+ * NULL som i Postgres). Offset bruges aldrig: med offset kan en sletning mellem to sider
+ * skubbe en eksisterende række forbi sidegrænsen, så den mangler i svaret. */
 export async function readAll<T = Row>(
   buildQuery: () => PagedQuery,
   { key = "id", orderBy = null, pageSize = READ_PAGE_SIZE }: ReadAllOptions = {},
 ): Promise<T[]> {
+  checkPageSize(pageSize);
   const rows: Row[] = [];
   const seen = new Set<Key>();
 
-  if (!orderBy || orderBy.length === 0) {
-    let after: Key | null = null;
-    for (;;) {
-      const data = await page(() => {
-        let query = buildQuery();
-        if (after !== null) query = query.gt(key, after);
-        return query.order(key, { ascending: true }).limit(pageSize);
-      });
-      collect(rows, seen, data, key);
-      if (data.length < pageSize) return rows as T[];
-      const last = keyOf(data[data.length - 1], key);
-      if (after !== null && last <= after) {
-        throw new Error(`readAll: "${key}" steg ikke mellem to sider. Er nøglen unik og sorterbar?`);
-      }
-      after = last;
-    }
-  }
-
-  for (let from = 0; ; from += pageSize) {
+  let after: Key | null = null;
+  for (;;) {
     const data = await page(() => {
       let query = buildQuery();
-      for (const { column, ascending = true } of orderBy) query = query.order(column, { ascending });
-      if (!orderBy.some((o) => o.column === key)) query = query.order(key, { ascending: true });
-      return query.range(from, from + pageSize - 1);
+      if (after !== null) query = query.gt(key, after);
+      return query.order(key, { ascending: true }).limit(pageSize);
     });
     collect(rows, seen, data, key);
-    if (data.length < pageSize) return rows as T[];
+    if (data.length < pageSize) break;
+    const last = keyOf(data[data.length - 1], key);
+    if (after !== null && last <= after) {
+      throw new Error(`readAll: "${key}" steg ikke mellem to sider. Er nøglen unik og sorterbar?`);
+    }
+    after = last;
   }
+
+  if (orderBy && orderBy.length > 0) {
+    rows.sort((a, b) => {
+      for (const { column, ascending = true } of orderBy) {
+        const order = compareValues(a[column], b[column], ascending);
+        if (order !== 0) return order;
+      }
+      return compareValues(a[key], b[key], true);
+    });
+  }
+  return rows as T[];
 }
 
 /** Alle rækker hvor `column` er i `ids`. Listen dedupes og deles i bidder (URL-loftet, #3030);
@@ -106,6 +130,10 @@ export async function readAllIn<T = Row>(
   buildQuery: () => PagedQuery,
   { chunkSize = READ_IN_CHUNK_SIZE, ...options }: ReadAllOptions & { chunkSize?: number } = {},
 ): Promise<T[]> {
+  if (!Number.isInteger(chunkSize) || chunkSize < 1) {
+    throw new RangeError(`readAllIn: chunkSize skal være et positivt heltal (fik ${chunkSize}).`);
+  }
+  checkPageSize(options.pageSize ?? READ_PAGE_SIZE);
   const unique = [...new Set(ids.filter((id) => id !== null && id !== undefined))];
   const key = options.key ?? "id";
   const rows: Row[] = [];

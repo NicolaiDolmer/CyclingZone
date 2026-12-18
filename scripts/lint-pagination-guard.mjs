@@ -159,7 +159,9 @@ function matchingClose(code, openIdx) {
 // fetchAllRaceRows, fetchAllScheduleRows, fetchAllStageProfiles, fetchAll, …).
 // #7247: readAll(...)/readAllIn(...) (backend/lib/readAll.ts, frontend/src/lib/readAll.ts) er det
 // fælles læselag og tæller også som delegering.
-const FETCH_ALL_CALL = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)\s*\(/g;
+// TypeScript-typeargumenter tæller med: readAll<Rider>(...), readAll<Array<{ id: string }>>(...)
+// (kontrol-fund #9547: den dokumenterede TS-brug blev afvist).
+const FETCH_ALL_CALL = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)(?:\s*<[^()=]*>)?\s*\(/g;
 
 // #8797 (audit 26/11): vagten tjekkede kun DENY_TABLES, så loftet bed igen i
 // tabeller ingen havde skrevet på listen (board_satisfaction_events, teams,
