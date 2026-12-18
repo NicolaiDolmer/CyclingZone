@@ -23,7 +23,11 @@ async function database() {
   for (const name of ['2026-09-30-5860-shared-race-day-recovery.sql', '2026-10-10-6439-training-follows-rider.sql',
     '2026-10-12-6490-rider-training-seen.sql']) await db.exec(await file(name));
   await db.exec(`CREATE TABLE IF NOT EXISTS training_race_loads(rider_id uuid);
-    ALTER TABLE app_config ADD COLUMN IF NOT EXISTS description text;`);
+    ALTER TABLE app_config ADD COLUMN IF NOT EXISTS description text;
+    CREATE TABLE IF NOT EXISTS teams(id uuid PRIMARY KEY, is_bank boolean, is_frozen boolean, is_test_account boolean,
+      parked_at timestamptz, comeback_at timestamptz, created_at timestamptz);
+    ALTER TABLE riders ADD COLUMN IF NOT EXISTS created_at timestamptz, ADD COLUMN IF NOT EXISTS acquired_at timestamptz;
+    INSERT INTO teams(id, created_at) VALUES('${TEAM}', '2026-01-01T00:00:00Z');`);
   const migration = await file(MIGRATION);
   await db.exec(migration); await db.exec(migration); // idempotent
   // En ny rytter uden nogen træningstilstand: han skal have den fælles start.
@@ -93,4 +97,73 @@ test('#9435 PGlite: dagen før tændingsdatoen følger stadig kl. 20-reglen', as
   await setFlag(db, '2026-12-23');
   await register(db, AT.afterMidnight);
   assert.equal(await condition(db), null);
+});
+
+// ── #9435: en ny dato venter, til holdets kl. 24-dag før er lukket ─────────────────────────────
+const NEXT = '2026-12-23', NEXT_DAYS = 'ARRAY[-4,-3,-2,-1,0]';
+// 23/12 kl. 00.00.30 dansk tid: et tryk lige efter midnat, før natten har lukket 22/12.
+const JUST_AFTER_MIDNIGHT = "'2026-12-22T23:00:30Z'";
+const registerNext = db => db.query(
+  `SELECT register_training_date_work('${TEAM}','${SEASON}','${NEXT}',${NEXT_DAYS},ARRAY['${RIDER}']::uuid[],NULL,${JUST_AFTER_MIDNIGHT}) AS w`);
+const previousOpen = async db => (await db.query(`SELECT training_previous_date_open('${TEAM}','${NEXT}') AS open`)).rows[0].open;
+const addWork = (db, status, season = SEASON) => db.exec(`INSERT INTO training_date_work(team_id,season_id,tick_date,game_days,expected_rider_ids,deadline_at,status)
+  VALUES('${TEAM}','${season}','${DATE}',ARRAY[-5,-4,-3,-2,-1],ARRAY['${RIDER}']::uuid[],'2026-12-23T01:00:00Z','${status}')`);
+
+test('#9435 PGlite: med en åben kl. 24-gårsdag afvises den nye dato; lukket går den igennem', async () => {
+  const db = await database();
+  await setFlag(db, DATE);
+  await addWork(db, 'pending');
+  assert.equal(await previousOpen(db), true);
+  await assert.rejects(registerNext(db), /training_previous_date_open/);
+  assert.equal((await db.query(`SELECT count(*)::int n FROM training_date_work WHERE tick_date='${NEXT}'`)).rows[0].n, 0, 'intet registreret');
+  for (const status of ['complete', 'needs_reconciliation']) {
+    await db.exec(`UPDATE training_date_work SET status='${status}' WHERE tick_date='${DATE}'`);
+    assert.equal(await previousOpen(db), false, status);
+  }
+  assert.equal((await registerNext(db)).rows[0].w.status, 'pending');
+});
+
+test('#9435 PGlite: ingen række for gårsdagen: holdet venter kun, hvis natten registrerer det', async () => {
+  const db = await database();
+  await setFlag(db, DATE);
+  // Holdet ejede rytteren før datoens slutning: natten registrerer det, så det venter.
+  assert.equal(await previousOpen(db), true);
+  await assert.rejects(registerNext(db), /training_previous_date_open/);
+  // Rytteren kom først efter 24.00: holdet trænede ikke i går og venter ikke.
+  await db.exec(`UPDATE riders SET acquired_at='2026-12-22T23:00:10Z' WHERE id='${RIDER}'`);
+  assert.equal(await previousOpen(db), false);
+  await db.exec(`UPDATE riders SET acquired_at=NULL WHERE id='${RIDER}'`);
+  // Parkeret, bank eller testhold registreres aldrig af natten.
+  for (const column of ['is_bank', 'is_frozen', 'is_test_account']) {
+    await db.exec(`UPDATE teams SET ${column}=true WHERE id='${TEAM}'`);
+    assert.equal(await previousOpen(db), false, column);
+    await db.exec(`UPDATE teams SET ${column}=NULL WHERE id='${TEAM}'`);
+  }
+  await db.exec(`UPDATE teams SET parked_at='2026-12-20T10:00:00Z' WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(db), false, 'parkeret');
+});
+
+test('#9435 PGlite: en åben gårsdag i en anden sæson holder også den nye dato tilbage', async () => {
+  const db = await database();
+  await setFlag(db, DATE);
+  await addWork(db, 'partial', '00000000-0000-0000-0000-000000000009');
+  await assert.rejects(registerNext(db), /training_previous_date_open/);
+});
+
+test('#9435 PGlite: slukket, eller gårsdagen før tændingsdatoen: registreringen er som i dag', async () => {
+  for (const flag of ['off', NEXT]) {
+    const db = await database();
+    await setFlag(db, flag);
+    await addWork(db, 'pending');
+    assert.equal(await previousOpen(db), false, flag);
+    assert.equal((await registerNext(db)).rows[0].w.status, 'pending', flag);
+  }
+});
+
+test('#9435 PGlite: en allerede registreret dato returneres uændret, også med åben gårsdag', async () => {
+  const db = await database();
+  const first = (await registerNext(db)).rows[0].w;
+  await setFlag(db, DATE);
+  await addWork(db, 'pending');
+  assert.deepEqual((await registerNext(db)).rows[0].w, first);
 });
