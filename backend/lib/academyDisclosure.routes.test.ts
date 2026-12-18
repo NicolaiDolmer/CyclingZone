@@ -22,7 +22,7 @@ function route(method: string, path: string, extra: Record<string, unknown> = {}
         maybeSingle: async () => ({ data: rider }), then: (resolve: any) => resolve({ data: [rider] }) };
       return query;
     } },
-    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {}, looks: {} } }),
     loadScout: async () => ({}), getActiveSeasonNumber: async () => 4,
     // #3854 A2: kontakten slukket → holdets stærkeste for alle ryttere.
     loadReportScoutsForRiders: async () => ({ fallback: {}, scoutFor: () => ({}) }),

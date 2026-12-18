@@ -3094,7 +3094,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
     const level = own ? state.maxLevel : (state.levels[rider.id] ?? 0);
     if (await isPotentialEstimateOn(req)) {
       return res.json(await withFormerRiderDecay(supabase, req.team.id, rider, own, await buildScoutingReportFromView(supabase, { // #7455
-        teamId: req.team.id, rider, own, level, maxLevel: state.maxLevel, looks: state.levels[rider.id] ?? 0,
+        teamId: req.team.id, rider, own, level, maxLevel: state.maxLevel, looks: state.looks[rider.id] ?? 0, // #8878: antal kig, ikke niveauet
         age: ageForSeason(rider.birthdate, await getActiveSeasonNumber()), scout: scoutMeta, generatedAt,
         bandScout: scout, loadDevelopmentXp: () => loadEstimateDevelopmentXp(supabase), // #6110: prognose pr. ryttertype
       })));

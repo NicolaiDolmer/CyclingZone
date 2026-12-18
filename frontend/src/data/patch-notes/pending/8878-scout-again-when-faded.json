@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "market",
+      "en": {
+        "title": "Scout a rider again when your knowledge has faded",
+        "body": "When a rider who is not on your team, on another team or a free agent, is fully scouted and the word on his potential has dropped, Scout again is back on his profile. The look costs the same as any other and gives you full knowledge again for the rest of that season."
+      },
+      "da": {
+        "title": "Scout en rytter igen, når din viden er faldet",
+        "body": "Når en rytter, der ikke er på dit hold, altså på et andet hold eller kontraktfri, er fuldt scoutet, og ordet om hans potentiale er faldet, er Scout igen tilbage på profilen. Kigget koster det samme som andre kig og giver dig fuld viden igen resten af den sæson."
+      },
+      "refs": [8878, 7455]
+    }
+  ]
+}
