@@ -462,6 +462,19 @@ async function findLookBeingRecorded(teamId, riderId, supabaseClient, now) {
   // Efter vinduet er modningen gået i stå (genkontrol 18/12): kigget er betalt, så det
   // skrives nu, og starten fortsætter med det skrevne kig (typisk max_level). Rytteren
   // låses aldrig, og der betales aldrig to gange for samme kig.
+  // Atomisk (genkontrol 2, 18/12): kun det kald, der flytter completed_at fra den læste
+  // værdi, må skrive kigget. Et samtidigt kald finder 0 rækker og ser kigget som i gang.
+  // Fejler skrivningen bagefter, er vinduet åbent igen fra det nye tidspunkt, og et
+  // senere kald prøver igen.
+  const { data: claimed, error: claimError } = await supabaseClient
+    .from("scout_assignments")
+    .update({ completed_at: now.toISOString() })
+    .eq("id", row.id)
+    .eq("status", "completed")
+    .eq("completed_at", row.completed_at)
+    .select("id");
+  if (claimError) throw new Error(`scoutAssignmentService: could not claim the look for ${teamId}/${riderId}: ${claimError.message}`);
+  if (!claimed?.length) return activeLookResult(withReadyAt([row]), riderId);
   await recordTargetLook({ supabase: supabaseClient, assignment: row, now });
   return null;
 }

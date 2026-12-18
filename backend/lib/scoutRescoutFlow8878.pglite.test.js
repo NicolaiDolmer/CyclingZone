@@ -191,3 +191,15 @@ test("#8878 (genkontrol 18/12): kontakten slukket, et dubletkald, mens kigget sk
   assert.deepEqual(during, { ok: false, error: "failed" });
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 3 });
 });
+
+test("#8878 (genkontrol 2, 18/12): to samtidige genopretningskald skriver det betalte kig én gang", async (t) => {
+  const db = await setup(t);
+  const first = await start(db, NOW);
+  await assert.rejects(mature(db, LATER, { beforeLook: async () => { throw new Error("afbrudt"); } }), /afbrudt/);
+  await db.query("UPDATE scout_assignments SET status = 'completed', completed_at = $1 WHERE id = $2", [LATER.toISOString(), first.assignment.id]);
+  const muchLater = new Date(LATER.getTime() + 60 * 60_000);
+  const results = await Promise.all([start(db, muchLater), start(db, muchLater)]);
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 }, "ét kig for én betaling");
+  for (const r of results) assert.ok(r.alreadyActive === true || r.error === "max_level", JSON.stringify(r));
+  assert.deepEqual(await start(db, muchLater), { ok: false, error: "max_level" });
+});
