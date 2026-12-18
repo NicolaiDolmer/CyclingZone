@@ -30,7 +30,7 @@ import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import RiderBadges from "../rider/RiderBadges.jsx";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
 import { PrognosisValue } from "../rider/PotentialEstimate.tsx";
-import { prognosisViewOf } from "../../lib/potentialEstimateDisplay.ts";
+import { prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../lib/potentialEstimateDisplay.ts";
 import { useScouting } from "../../lib/useScouting.js";
 import { ABILITY_SELECT } from "../../lib/abilities.js";
 import { statPlateStyle, statStyle } from "../../lib/statColor.js";
@@ -327,7 +327,7 @@ function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) 
       </div>
       {prognosis && (
         <div className="mt-2 flex items-center justify-between gap-3" data-rider-hover-prognosis="">
-          <span className={LABEL} title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</span>
+          <span className={LABEL} title={t(prognosisTitleKey(prognosis))}>{t(prognosisLabelKey(prognosis))}</span>
           <PrognosisValue view={prognosis} />
         </div>
       )}

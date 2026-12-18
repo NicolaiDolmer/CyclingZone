@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "keyboard_shortcuts_6915",
+      "topic": "Keyboard shortcuts",
+      "area": "interface",
+      "en": {
+        "title": "Get around the game with your keyboard",
+        "body": "On a computer, press ? to see every shortcut, / to jump to search, and G then a letter to go to a page."
+      },
+      "da": {
+        "title": "Kom rundt i spillet med tastaturet",
+        "body": "På en computer viser ? alle genveje, / hopper til søgning, og G og så et bogstav går til en side."
+      },
+      "refs": [
+        6915
+      ]
+    }
+  ]
+}
