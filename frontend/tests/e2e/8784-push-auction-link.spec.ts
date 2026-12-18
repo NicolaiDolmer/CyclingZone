@@ -23,7 +23,20 @@ const FINISHED_MINE = {
   current_bidder_id: TEST_TEAM.id,
   current_bidder: { id: TEST_TEAM.id, name: TEST_TEAM.name },
 };
-const FINISHED_ROWS = [FINISHED, FINISHED_MINE];
+// Kontrol 18/12: afsluttet uden bud, og rytteren er siden skiftet hold. Sælgeren må
+// aldrig udpeges som vinder, og udbudsprisen er intet højeste bud.
+const FINISHED_NO_BIDS = {
+  ...FINISHED,
+  id: "auction-finished-nobids-8784",
+  current_price: 150000,
+  current_bidder_id: null,
+  current_bidder: null,
+  is_guaranteed_sale: false,
+  seller_team_id: RIVAL_TEAM.id,
+  seller: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name },
+  rider: { ...AUCTIONS[0].rider, team_id: "team-elsewhere-8784" },
+};
+const FINISHED_ROWS = [FINISHED, FINISHED_MINE, FINISHED_NO_BIDS];
 // Vores eget højeste bud på den afsluttede auktion, vi tabte.
 const MY_FINISHED_BID = 180000;
 
@@ -107,6 +120,21 @@ test("afsluttet auktion, vi vandt: arket siger Du vandt, ikke Du fører", async 
   await expect(sheet.getByTestId("auction-sheet-bid-input")).toHaveCount(0);
 });
 
+test("afsluttet uden bud, rytteren er siden skiftet hold: ingen vinder og intet højeste bud", async ({ page }) => {
+  await login(page);
+  await page.goto(`/auctions?auction=${FINISHED_NO_BIDS.id}`);
+  const sheet = page.getByTestId("auction-sheet");
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText("Sluttede uden bud");
+  await expect(sheet).not.toContainText("Vundet af");
+  await expect(sheet).not.toContainText("150.000");
+  await expect(sheet).not.toContainText("—");
+  await expect(sheet.getByTestId("auction-sheet-bid-input")).toHaveCount(0);
+});
+
+// Fast ur til billedprøven (AGENTS regel 16): auktionen slutter 4 min. efter.
+const SHOT_NOW = new Date("2026-10-13T12:00:00.000Z");
+
 // Bevisbilleder til PR'en: før åbnede beskeden auktionslisten (/auctions), nu åbner
 // den netop sin auktion. Skrives under test-results/evidence (fixtures.evidenceShotPath).
 test("bevisbilleder: listen før, Byd igen og en afsluttet auktion efter", async ({ page }, testInfo) => {
@@ -115,11 +143,12 @@ test("bevisbilleder: listen før, Byd igen og en afsluttet auktion efter", async
   // Kun arket eller listens række: mockens saldolinje i toppen følger ikke budstillingen.
   const shot = (state: string) => page.getByRole("dialog").screenshot({ path: file(state) });
   if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(SHOT_NOW);
   // Byd igen sendes, når man er overbudt: Regression VC fører med 214.000, vores bud var 200.000, 4 min. tilbage.
   await page.route("**/rest/v1/auctions?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     if (params.has("id")) return route.fallback();
-    return json(route, [{ ...AUCTIONS[0], current_price: 214000, current_bidder_id: RIVAL_TEAM.id, current_bidder: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name }, calculated_end: new Date(Date.now() + 4 * 60 * 1000).toISOString() }]);
+    return json(route, [{ ...AUCTIONS[0], current_price: 214000, current_bidder_id: RIVAL_TEAM.id, current_bidder: { id: RIVAL_TEAM.id, name: RIVAL_TEAM.name }, calculated_end: new Date(SHOT_NOW.getTime() + 4 * 60 * 1000).toISOString() }]);
   });
   await page.route("**/rest/v1/auction_bids?**", (route) => {
     const params = new URL(route.request().url()).searchParams;

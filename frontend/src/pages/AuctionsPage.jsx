@@ -42,6 +42,7 @@ import {
   isManagerSeller,
   getAuctionLeaderId,
   getAuctionLeaderName,
+  getFinishedAuctionWinner,
   getAuctionSellerLabel,
   computeWorstCaseReservation,
   isOverbidForMe,
@@ -225,8 +226,7 @@ function TimeLeft({ end, status }) {
 function AuctionStatusLine({ auction, myTeamId, t, className = "" }) {
   // #8784: en push kan åbne en afsluttet auktion. Den har en vinder, ikke en fører.
   if (auction.status === "completed") {
-    const winnerId = getAuctionLeaderId(auction);
-    const winnerName = getAuctionLeaderName(auction);
+    const { id: winnerId, name: winnerName } = getFinishedAuctionWinner(auction);
     if (winnerId && winnerId === myTeamId) {
       return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:leader.wonByYou")}</span>;
     }
@@ -546,7 +546,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
         </p>
         <dl className="border-y border-cz-border py-1">
           <SheetFact label={t("auctions:table.highestBid")}>
-            {formatCz(auction.current_price ?? 0)}
+            {/* Kontrol 18/12: en afsluttet auktion uden bud har intet højeste bud, kun en udbudspris; linjen under siger det. */}
+            {auction.status === "completed" && !getFinishedAuctionWinner(auction).id ? null : formatCz(auction.current_price ?? 0)}
             <AuctionStatusLine auction={auction} myTeamId={ctx.myTeamId} t={t} className="text-2xs" />
           </SheetFact>
           {auction.myHighestBid ? (

@@ -437,7 +437,22 @@ export function formatTimeLeft(endIso, now, language) {
  * beskeden "du er overbudt" og de to knapper; et autobud der holdt foeringen
  * eller en vundet auktion beholder sin egen titel efter navnet.
  */
-function buildAuctionPayload({ category, notification, language, badge, auction, now }) {
+// Auktioner man stadig kan byde paa (samme to statusser som resten af backend).
+const OPEN_AUCTION_STATUSES = new Set(["active", "extended"]);
+
+/**
+ * Kan spilleren byde igen lige nu? Kontrol 18/12: sluttidspunktet alene er ikke nok.
+ * En annulleret eller afsluttet auktion har intet at byde paa, og foerer spilleren
+ * igen (et senere bud eller autobud), er der intet at gentage. Kendes holdet ikke,
+ * vises knappen ikke.
+ */
+export function canBidAgain(auction, viewerTeamId) {
+  if (!auction || !OPEN_AUCTION_STATUSES.has(auction.status)) return false;
+  if (!viewerTeamId) return false;
+  return auction.current_bidder_id !== viewerTeamId;
+}
+
+function buildAuctionPayload({ category, notification, language, badge, auction, now, viewerTeamId }) {
   const lang = normalizeLanguage(language);
   const own = renderNotificationText(notification, lang);
   const params = messageParams(notification);
@@ -448,7 +463,7 @@ function buildAuctionPayload({ category, notification, language, badge, auction,
   if (!OUTBID_TITLE_CODES.has(notification.metadata.titleCode)) {
     return { title: translate("push.auction.riderFirst", { rider, title: own.title }, { language: lang }).slice(0, 120), body: own.body, ...base };
   }
-  const time = formatTimeLeft(auction?.calculated_end, now, lang);
+  const time = canBidAgain(auction, viewerTeamId) ? formatTimeLeft(auction.calculated_end, now, lang) : null;
   const amount = Number(params.amount);
   const hasBid = typeof params.bidderName === "string" && params.bidderName && Number.isFinite(amount) && amount > 0;
   return {
@@ -470,10 +485,10 @@ function buildAuctionPayload({ category, notification, language, badge, auction,
 }
 
 /** Ét push for én kategori: den nyeste notifikations egen tekst. */
-export function buildInstantPayload({ category, notifications, language, badge = null, auctions = new Map(), now = new Date() }) {
+export function buildInstantPayload({ category, notifications, language, badge = null, auctions = new Map(), now = new Date(), viewerTeamId = null }) {
   const latest = notifications[notifications.length - 1];
   if (AUCTION_PUSH_CATEGORIES.has(category.key)) {
-    return buildAuctionPayload({ category, notification: latest, language, badge, auction: auctions.get(latest.related_id), now });
+    return buildAuctionPayload({ category, notification: latest, language, badge, auction: auctions.get(latest.related_id), now, viewerTeamId });
   }
   const { title, body } = renderNotificationText(latest, language);
   return { title, body, tag: category.key, url: category.url, badge, renotify: true };
@@ -872,9 +887,18 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
   ];
   const auctions = new Map();
   if (auctionIds.length) {
-    const { data, error } = await supabase.from("auctions").select("id, calculated_end").in("id", auctionIds);
+    const { data, error } = await supabase.from("auctions").select("id, calculated_end, status, current_bidder_id").in("id", auctionIds);
     if (error) throw new Error(`auctions: ${error.message}`);
     for (const a of data ?? []) auctions.set(a.id, a);
+  }
+  // Hvert overbudt holds id, saa beskeden kan se, om spilleren foerer igen (kontrol 18/12).
+  const teamByUser = new Map();
+  const outbidUserIds = [...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type)).map((r) => r.user_id))];
+  if (outbidUserIds.length) {
+    // Ét hold pr. spiller; loftet holder svaret under PostgREST's 1000 raekker (#3331).
+    const { data, error } = await supabase.from("teams").select("id, user_id").in("user_id", outbidUserIds).order("id").limit(outbidUserIds.length);
+    if (error) throw new Error(`teams: ${error.message}`);
+    for (const t of data ?? []) teamByUser.set(t.user_id, t.id);
   }
 
   const queueRows = [];
@@ -912,7 +936,7 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
           payload = buildDeadlinePayload({ type: deadlineType, notifications: today, language: user.language, badge, renotify });
           if (!renotify) deliveryCategory = DEADLINE_UPDATE_CATEGORY;
         } else {
-          payload = buildInstantPayload({ category, notifications: items, language: user.language, badge, auctions, now });
+          payload = buildInstantPayload({ category, notifications: items, language: user.language, badge, auctions, now, viewerTeamId: teamByUser.get(userId) ?? null });
         }
         const status = await deliverToUser({ supabase, subscriptions: userSubs, payload, category, vapid, now, send });
         await recordDelivery(supabase, { userId, category: deliveryCategory, notificationIds: items.map((n) => n.id), status, now });
