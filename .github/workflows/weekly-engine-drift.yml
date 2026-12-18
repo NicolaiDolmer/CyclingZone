@@ -104,5 +104,16 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}   # digest-kommentar (#9031), ingen Discord-ping
           WEEKLY_DRIFT_DAYS: ${{ github.event.inputs.days }}
           WEEKLY_DRIFT_DRY_RUN: ${{ github.event.inputs.dry_run }}
-        run: node scripts/ops/weeklyEngineDrift2557.mjs
+        # #8331: exit 1 = maalte afvigelser, og de ER leveret til digest-issuet (#9031).
+        # Det er rapportens indhold, ikke en fejl i tjekket, saa kun exit 2 (konfiguration)
+        # og 3 (data/levering) farver koerslen roed. Ellers var den roed hver uge.
+        run: |
+          set +e
+          node scripts/ops/weeklyEngineDrift2557.mjs
+          code=$?
+          if [ "$code" -eq 1 ]; then
+            echo "::notice::Ugerapporten fandt afvigelser; de staar i digest-issuet (#9031)."
+            exit 0
+          fi
+          exit "$code"
         working-directory: backend
