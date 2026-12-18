@@ -42,7 +42,7 @@ export default function Popover({
     <DialogTrigger defaultOpen={defaultOpen}>
       {trigger}
       <AriaPopover placement={placement} offset={8} className={popoverClass({ width })}>
-        <AriaDialog {...labels} className="outline-none">
+        <AriaDialog {...labels} className="outline-hidden">
           {({ close }) => (typeof children === "function" ? children({ close }) : children)}
         </AriaDialog>
       </AriaPopover>
