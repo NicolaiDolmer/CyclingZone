@@ -10,6 +10,7 @@
     "hard": "Hård"
   },
   "load": {
+    "rest": "Hviledag",
     "easy": "Let dag",
     "light": "Rolig dag",
     "normal": "Normal dag",

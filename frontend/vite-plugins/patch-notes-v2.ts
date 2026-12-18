@@ -17,6 +17,7 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveArea, resolveImage } from "../src/lib/patchNotesArea.ts";
+import { isProPatchNote } from "../src/lib/pro/hiddenInPlayApp.ts";
 import { PATCH_NOTES_DATA_DIR, weekStartOf, addDaysIso, pickLang } from "../src/lib/patchNotes.js";
 
 interface ChangeText { title?: string; body?: string }
@@ -28,7 +29,7 @@ interface PatchEntry { version: string; date: string; changes?: PatchChange[] }
 /** Et punkt i filerne (kompakte nøgler, se lib/patchNotes.js). */
 export interface PatchItem {
   k: string; v: string; d: string; s: string; a: string; c?: string; ti: string; b: string;
-  r?: string; f?: string; fb?: string; img?: string; hl?: boolean; rp?: string;
+  r?: string; f?: string; fb?: string; img?: string; hl?: boolean; rp?: string; pro?: 1;
 }
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -108,6 +109,7 @@ export function buildItems(patches: PatchEntry[], lang: string): PatchItem[] {
       if (img) item.img = img;
       if (c.highlight === true) item.hl = true;
       if (typeof c.replaces === "string") item.rp = c.replaces;
+      if (isProPatchNote(c)) item.pro = 1; // #6584: skjules i Play-appen
       items.push(item);
     });
   }
@@ -127,14 +129,16 @@ export function buildLangFiles(patches: PatchEntry[], lang: string): Record<stri
   const older = recentStart ? items.filter((it) => it.d < recentStart) : items;
 
   const monthCounts = new Map<string, number>();
+  const proCounts = new Map<string, number>();
   const byMonth = new Map<string, PatchItem[]>();
   for (const it of items) {
     const m = it.d.slice(0, 7);
     monthCounts.set(m, (monthCounts.get(m) || 0) + 1);
+    if (it.pro) proCounts.set(m, (proCounts.get(m) || 0) + 1);
     if (!byMonth.has(m)) byMonth.set(m, []);
     byMonth.get(m)?.push(it);
   }
-  const months = [...monthCounts.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([m, n]) => ({ m, n }));
+  const months = [...monthCounts.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([m, n]) => ({ m, n, ...(proCounts.has(m) ? { pro: proCounts.get(m) } : {}) }));
 
   const files: Record<string, unknown> = {
     [`recent.${lang}.json`]: {
@@ -146,11 +150,12 @@ export function buildLangFiles(patches: PatchEntry[], lang: string): Record<stri
     },
     [`index.${lang}.json`]: {
       // Kun det der ikke allerede ligger i recent: titel, dato, område og mærke-felter.
-      items: older.map(({ k, d, a, c, r, f, ti, fb }) => {
+      items: older.map(({ k, d, a, c, r, f, ti, fb, pro }) => {
         const row: Partial<PatchItem> = { k, d, a, c, ti };
         if (r) row.r = r;
         if (f) row.f = f;
         if (fb) row.fb = fb;
+        if (pro) row.pro = pro;
         return row;
       }),
     },

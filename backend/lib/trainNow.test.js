@@ -621,6 +621,12 @@ test("trainNowShortRaces: fuld trup, startede, afmeldte og ryddede loeb giver in
   assert.deepEqual(out, []);
 });
 
+test("trainNowShortRaces: en gammel ryd-markering skjuler ikke advarslen for et loeb med ryttere (#9504)", () => {
+  const entries = ["a", "b"].map((rider_id) => ({ race_id: "r", rider_id }));
+  assert.deepEqual(trainNowShortRaces({ races: [{ id: "r", name: "R", stages_completed: 0 }], entries, clearedIds: new Set(["r"]) }),
+    [{ id: "r", name: "R", fit: 2, entered: 2, min: 6, startsShort: false }]);
+});
+
 test("trainNowShortRaces: ingen udtagelse -> advarsel (assistenten kan ikke fylde op efter trykket)", () => {
   assert.deepEqual(trainNowShortRaces({ races: [{ id: "r", name: "R", stages_completed: 0 }], entries: [] }),
     [{ id: "r", name: "R", fit: 0, entered: 0, min: 6, startsShort: false }]);

@@ -151,7 +151,7 @@ function Surface({
   return (
     <ModalOverlay {...controlled} isDismissable={isDismissable} className={modalOverlayClass({ sheet })}>
       <Modal className={sheet ? sheetPanelClass({ size }) : dialogPanelClass({ size })}>
-        <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-none">
+        <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-hidden">
           {({ close }) => (
             <>
               <CloseOnPlatformBack close={close} />
