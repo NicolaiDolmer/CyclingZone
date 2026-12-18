@@ -9,6 +9,7 @@
  *   /api/admin      — season, races, overrides
  */
 
+import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { advanceSeasonCutover } from "../lib/seasonTransition.js";
 import { countPendingRaceResults } from "../lib/seasonTransitionReadiness.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "../lib/calendarStartDate.js";
@@ -457,7 +458,6 @@ import {
   resolveRetirementNoticeForDisplay,
 } from "../lib/retirementNotice.js";
 import {
-  BOARD_IDENTITY_RIDER_SELECT,
   annotateGoalWithIdentityBasis,
   buildBoardEvalContext,
   buildBoardRequestOptions,
@@ -18025,7 +18025,7 @@ async function loadBoardPlanningContext(teamId) {
   const [seasonRes, teamRes, ridersRes, standingRes, boardsRes] = await Promise.all([
     supabase.from("seasons").select("id, number, race_days_completed, race_days_total").eq("status", "active").single(),
     supabase.from("teams").select("id, balance, sponsor_income, division, season_1_identity_basis, team_dna_key").eq("id", teamId).single(),
-    supabase.from("riders").select(BOARD_IDENTITY_RIDER_SELECT).eq("team_id", teamId),
+    supabase.from("riders").select(await resolveBoardIdentityRiderSelect(supabase)).eq("team_id", teamId),
     supabase.from("season_standings").select("*").eq("team_id", teamId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("board_profiles").select("*").eq("team_id", teamId),
@@ -18117,7 +18117,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
       // #2463 · created_at er anker-fallbacken resolveNegotiationOpenedAt bruger
       // for helt nye hold uden board-historik endnu.
       supabase.from("teams").select("id, balance, sponsor_income, division, season_1_identity_basis, consecutive_low_satisfaction_expirations, team_dna_key, team_dna_chosen_at, created_at").eq("id", teamId).single(),
-      supabase.from("riders").select(BOARD_IDENTITY_RIDER_SELECT).eq("team_id", teamId),
+      supabase.from("riders").select(await resolveBoardIdentityRiderSelect(supabase)).eq("team_id", teamId),
       supabase.from("season_standings").select("*").eq("team_id", teamId)
         .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       // #1237 · amount_remaining tilføjet (droppet head:true): activeDebt-input til
