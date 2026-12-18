@@ -115,16 +115,22 @@ export function mergeExternalConsent(next, current) {
   return revoked ? merged : null;
 }
 
+function sameStoredConsent(a, b) {
+  if (!a || !b) return false;
+  return a.updated_at === b.updated_at
+    && OPTIONAL_CATEGORIES.every((category) => a[category] === b[category]);
+}
+
 function adoptExternalConsent(raw) {
-  const incoming = normalize(raw);
-  const next = mergeExternalConsent(incoming, liveConsent);
+  const next = mergeExternalConsent(normalize(raw), liveConsent);
   if (!next) return;
   liveConsent = next;
-  // Kontrol 6b: et flettet resultat (nej vandt over denne fanes ja) gemmes også
-  // her. Ellers kunne denne fanes seneste gemte ja stå tilbage i localStorage,
-  // og en genindlæsning tænde telemetrien igen. Et uændret valg fra den anden
-  // fane skrives ikke igen (den har selv gemt det), så fanerne ikke pinger.
-  if (next !== incoming) writeStored(next);
+  // Kontrol 6b og 8: det, fanen nu bruger, gemmes også, når localStorage siger
+  // noget andet. Ellers kunne et gammelt ja stå tilbage (fanens egen seneste
+  // gemning, eller fordi afsenderens skrivning fejlede) og tænde telemetrien
+  // igen ved genindlæsning. Står samme valg allerede gemt, skrives intet, så
+  // fanerne ikke sender storage-events frem og tilbage.
+  if (!sameStoredConsent(readStoredConsent(), next)) writeStored(next);
   for (const listener of externalListeners) listener(next);
 }
 

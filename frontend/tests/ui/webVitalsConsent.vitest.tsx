@@ -363,6 +363,39 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     expect(gtag).not.toHaveBeenCalled();
   });
 
+  it("et nej fra en anden fane gemmes her, også når afsenderens egen skrivning fejlede", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    const view = await loadApp({ version: 1, analytics: true, updated_at: OLD_YES.updated_at });
+
+    // Fane A trækker tilbage, men browseren afviser at gemme: localStorage siger ja.
+    const blocked = rejectStorageWrites();
+    fireEvent.click(screen.getByRole("button", { name: "withdraw" }));
+    await act(async () => {});
+    blocked.mockRestore();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}").analytics).toBe(true);
+
+    // Fane B sender samme nej; dens egen skrivning fejlede også.
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    otherTab.postMessage({ version: 1, analytics: false, marketing: false, email_marketing: false, updated_at: FIXED_NOW });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    otherTab.close();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}").analytics).toBe(false);
+
+    // Genindlæs fane A: intet observeres, intet sendes.
+    view.unmount();
+    for (const key of Object.keys(callbacks)) delete callbacks[key];
+    await loadApp(null);
+    expect(Object.keys(callbacks)).toEqual([]);
+    fire("LCP", 1800);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(gtag).not.toHaveBeenCalled();
+  });
+
   it("afvist fra start: ingen observatører og nul kald", async () => {
     const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
     vi.stubGlobal("fetch", fetchSpy);
