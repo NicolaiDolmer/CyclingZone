@@ -1,0 +1,90 @@
+{
+  "version": "5.62",
+  "date": "2026-06-19",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Rider search",
+      "en": {
+        "title": "Search now matches full names",
+        "body": "Searching riders now matches the full name. Typing a first name plus the start of a last name (for example 'Tadej Pog') finds the rider, instead of returning nothing."
+      },
+      "da": {
+        "title": "Søgning matcher nu fulde navne",
+        "body": "Ryttersøgning matcher nu det fulde navn. At skrive et fornavn plus starten af et efternavn (for eksempel 'Tadej Pog') finder nu rytteren i stedet for at give nul resultater."
+      },
+      "refs": [
+        47
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Auctions",
+      "en": {
+        "title": "Sort auctions by ability",
+        "body": "In the 'My situation' tab you can now sort by ability and stat columns, not just price. On desktop the 'Remove auto-bid' control is now a clear labelled button instead of a bare cross."
+      },
+      "da": {
+        "title": "Sortér auktioner efter evne",
+        "body": "I fanen 'Min situation' kan du nu sortere på evne- og stat-kolonner, ikke kun pris. På desktop er 'Fjern autobud' nu en tydelig knap med tekst i stedet for et bart kryds."
+      },
+      "refs": [
+        248,
+        265
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Riders list",
+      "en": {
+        "title": "Smoother rider list browsing",
+        "body": "Changing page in the rider list now scrolls back to the top. The ability sliders no longer make the list jump while you drag; the filter applies when you release. A rider's profile now shows the correct age badge (U23 for under 23, U25 for 23 to 24)."
+      },
+      "da": {
+        "title": "Mere flydende rytteroversigt",
+        "body": "Skift af side i rytteroversigten scroller nu tilbage til toppen. Evne-skyderne får ikke længere listen til at hoppe mens du trækker; filteret slår til når du slipper. En rytters profil viser nu det rigtige alders-badge (U23 for under 23, U25 for 23 til 24)."
+      },
+      "refs": [
+        229,
+        164,
+        42
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Notifications",
+      "en": {
+        "title": "Notification badge shows 9+",
+        "body": "The notification badge now correctly shows '9+' when you have more than nine unread notifications, instead of stopping at 9."
+      },
+      "da": {
+        "title": "Notifikations-badge viser 9+",
+        "body": "Notifikations-badgen viser nu korrekt '9+' når du har mere end ni ulæste notifikationer i stedet for at stoppe ved 9."
+      },
+      "refs": [
+        64
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Team results",
+      "en": {
+        "title": "Click into races from team results",
+        "body": "On a team's results page you can now click a race name to open that race, and stage results link straight to the right stage."
+      },
+      "da": {
+        "title": "Klik ind i løb fra holdresultater",
+        "body": "På et holds resultatside kan du nu klikke på et løbsnavn for at åbne løbet, og etape-resultater linker direkte til den rigtige etape."
+      },
+      "refs": [
+        1500
+      ]
+    }
+  ]
+}

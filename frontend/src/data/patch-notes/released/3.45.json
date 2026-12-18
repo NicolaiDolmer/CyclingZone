@@ -1,0 +1,76 @@
+{
+  "version": "3.45",
+  "date": "2026-05-16",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "Feature · `/founder-supporter` er nu en fuld landing page i stedet for kun en form-side. Hero med tagline + non-pay-to-win-løfte øverst, fair-premium-løftet i fremhævet boks, 4-tier pris-sammenligning (Free/Supporter/Pro Analyst/Patron) og separat \"hvad må sælges vs IKKE sælges\"-tabel direkte fra brand-løftet."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "Feature · Founder Supporter benefits-sektion (badge, Discord-rolle, profil-tema, Founder Wall, dev-opdateringer, roadmap-stemmer på non-balance) + FAQ med 6 spørgsmål (pay-to-win, free-konkurrence, betaling-live osv.)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "Feature · Sprog-toggle øverst (DA/EN). Synkroniseres med `?lang=en` i URL'en så delte links bevarer sproget. Hele siden + waitlist-formen oversættes inkl. radio-options, country-dropdown, fejlbeskeder og success-state."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "Feature · `?variant=A|B|C` (kombineret med `utm_campaign=launch_29dkk|49dkk|69dkk`) ændrer Supporter-prisen direkte i pris-sammenligningen. Så 3 landing-varianter kan dele samme URL men vise forskellige priser. Annual-pris (490 DKK/år) udregnes nu dynamisk fra månedlig × 10 i stedet for hardcoded."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "SEO · OpenGraph + Twitter Card-metadata tilføjet i `index.html` (title, description, og:image på 1200×630 SVG, canonical URL). Discord/Slack/Twitter viser nu pænt preview-kort når landing-URL'en deles."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "Tests · 2 nye unit-tests for `validateForm(state, lang)` + `mapInsertError(error, lang)`. Verificerer at engelske brugere får engelske fejlbeskeder. Backwards-compat: default `lang=\"da\"` så eksisterende kald uden lang-param fortsætter på dansk. 35/35 grønne."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Founder Supporter landing page (#361)",
+      "da": {
+        "title": "Founder Supporter landing page (#361)",
+        "body": "Sprint-validation unblocker #3 af 3. #361 lukker sammen med #362 (form) + #363 (admin-dashboard), så Monetization Validation Sprint kan starte 2026-05-18 med fuld stack."
+      },
+      "refs": [
+        3,
+        361,
+        362,
+        363
+      ]
+    }
+  ]
+}

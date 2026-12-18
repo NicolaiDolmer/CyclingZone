@@ -1,0 +1,25 @@
+{
+  "version": "3.07",
+  "date": "2026-05-10",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Fjern-knappen virker nu rigtigt (#270 follow-up)",
+      "da": {
+        "title": "Manager · '🗑️ Fjern fra transferlisten'-knappen virk…",
+        "body": "Manager · '🗑️ Fjern fra transferlisten'-knappen virker nu reelt. Tidligere klikkede knappen, viste en grøn 'fjernet'-toast, men listingen forblev i markedet. Bag kulisserne fejlede DB-skrivningen lydløst, og frontend troede den var lykkedes."
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Fjern-knappen virker nu rigtigt (#270 follow-up)",
+      "da": {
+        "title": "Backend · Endpointet skrev `status='closed'` til `tra…",
+        "body": "Backend · Endpointet skrev `status='closed'` til `transfer_listings`, men kolonnens CHECK-constraint tillader kun `open|negotiating|sold|withdrawn`. Så UPDATE'en blev afvist af Postgres uden at backend tjekkede returkoden. Nu bruges `'withdrawn'` (samme værdi som transfer_offers/swap_offers withdraw-flows) og UPDATE-fejl propageres som 500 i stedet for at blive ignoreret."
+      }
+    }
+  ]
+}

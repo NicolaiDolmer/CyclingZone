@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
+import { registerViewerCache } from "../lib/viewerCacheRegistry.ts";
 
 // #3200 · "Hvilket hold er MIT?" — det eneste MessageManagerButton behøver for
 // at kunne skjule sig selv på egne opslag og på sin egen profil.
@@ -9,7 +10,6 @@ import { supabase } from "../lib/supabase.js";
 // en session. Uden cachen ville en tråd med 30 svar lave 30 identiske
 // forespørgsler. `inFlight` sikrer at samtidige mounts deler ÉT kald.
 let cachedTeamId;
-let cachedUserId = null;
 let inFlight = null;
 // Generationstæller. `resetMyTeamIdCache` kan rydde `inFlight`, men den kan ikke
 // annullere det opslag der allerede er undervejs — og dets success-handler ville
@@ -20,7 +20,7 @@ let generation = 0;
 
 // CodeRabbit 8/9: cachen overlevede et bruger-skifte. Logger man ud og ind som
 // en anden, ville knappen skjule sig på den FORRIGE brugers profil og vise sig
-// på ens egen. Cachen bærer derfor nu bruger-id'et den blev fyldt for, og
+// på ens egen. Cachen ryddes derfor ved kontoskift (registret nedenfor), og
 // abonnenterne får besked når den ryddes — et modul-lokalt mikro-store frem for
 // en context, af samme grund som cachen selv findes.
 const subscribers = new Set();
@@ -43,31 +43,15 @@ async function loadMyTeamId() {
 
 export function resetMyTeamIdCache() {
   cachedTeamId = undefined;
-  cachedUserId = null;
   inFlight = null;
   generation += 1;
   notify();
 }
 
-// Abonnementet oprettes ved FØRSTE mount og rives ned ved den sidste — ikke ved
-// import. En side-effekt på modul-niveau ville køre i SSR-/prerender-bundlen og
-// efterlade et abonnement ingen ejer, og landingssiden prerenderes.
-let authSubscription = null;
-
-function ensureAuthSubscription() {
-  if (authSubscription) return;
-  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-    const nextUserId = session?.user?.id ?? null;
-    if (nextUserId !== cachedUserId) resetMyTeamIdCache();
-  });
-  authSubscription = data?.subscription ?? null;
-}
-
-function releaseAuthSubscription() {
-  if (subscribers.size > 0 || !authSubscription) return;
-  authSubscription.unsubscribe();
-  authSubscription = null;
-}
+// #6494: kontoskift meldes af det fælles register (viewerCacheRegistry.ts), ikke af en egen
+// auth-lytter. Registret får bruger-id'et synkront fra UserProfileProvider, så et skift ikke kan
+// smutte forbi. Registreringen er en ren Set.add og sikker i SSR-/prerender-bundlen.
+registerViewerCache(resetMyTeamIdCache);
 
 /**
  * @returns {{ teamId: string|null, resolved: boolean }}
@@ -98,10 +82,9 @@ export function useMyTeamId() {
       // egne opslag, og backenden ville afvise klikket med 400.
       const startedAt = generation;
       inFlight = inFlight || loadMyTeamId().then(
-        ({ userId, teamId }) => {
+        ({ teamId }) => {
           if (startedAt !== generation) return null;
           cachedTeamId = teamId;
-          cachedUserId = userId;
           return teamId;
         },
         () => null,
@@ -117,12 +100,10 @@ export function useMyTeamId() {
     }
 
     subscribers.add(sync);
-    ensureAuthSubscription();
     sync();
     return () => {
       alive = false;
       subscribers.delete(sync);
-      releaseAuthSubscription();
     };
   }, []);
 

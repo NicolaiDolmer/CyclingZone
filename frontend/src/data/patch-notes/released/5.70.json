@@ -1,0 +1,39 @@
+{
+  "version": "5.70",
+  "date": "2026-06-20",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Getting started",
+      "en": {
+        "title": "Homepage leads with Create your team",
+        "body": "The homepage now leads with a clear \"Create your team\" button, so you can jump straight into the game. Discord and the launch email are still there as secondary options."
+      },
+      "da": {
+        "title": "Forsiden fører med Opret dit hold",
+        "body": "Forsiden fører nu med en tydelig \"Opret dit hold\"-knap, så du kan hoppe direkte ind i spillet. Discord og launch-mailen er der stadig som sekundære valg."
+      },
+      "refs": [
+        1570
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Sign-up",
+      "en": {
+        "title": "Clearer sign-up and login messages",
+        "body": "The sign-up flow is clearer: when your account is ready you go straight to your team, and if email confirmation is needed you get one clear message showing exactly which address to check. Trying to log in before confirming now explains why, instead of looking like a wrong password."
+      },
+      "da": {
+        "title": "Tydeligere opret-bruger og login",
+        "body": "Opret-bruger-flowet er tydeligere: når din konto er klar ryger du direkte ind til dit hold, og hvis email-bekræftelse kræves får du én klar besked med præcis hvilken adresse du skal tjekke. At logge ind før bekræftelse forklarer nu hvorfor, i stedet for at ligne en forkert adgangskode."
+      },
+      "refs": [
+        1570
+      ]
+    }
+  ]
+}

@@ -10,6 +10,8 @@ const RACE_LINK = 'a[href="/races/wb-preview"]';
 const TODAY_SHOWN = 201;
 const LOCKED = "wb-r02";
 const mobile = () => test.info().project.name.startsWith("mobile");
+// Fast ur (Codex P1): samme dato som prøvedataens "i dag" (København), kl. 12, både i svaret og i browseren.
+const FIXED_NOW = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}T11:00:00Z`);
 
 async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) {
   const answer = (pattern: string, body: (url: URL) => unknown, delay = 0) => page.route(pattern, async (route: Route) => {
@@ -20,11 +22,12 @@ async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) 
   });
   await answer("**/api/races/*/selection", (url) => ({
     ...planningSelectionSeed(url.pathname.split("/").at(-2)!),
-    trainNowLock: { riderIds: [LOCKED], pressedAt: new Date().toISOString() },
+    trainNowLock: { riderIds: [LOCKED], pressedAt: FIXED_NOW.toISOString() },
   }));
   await answer("**/api/races/selection/season**", () => PLANNING_SEASON_SEED);
   await answer("**/api/races/distribution/browse**", () => planningBrowseSeed());
   await answer("**/api/feature-flags**", () => ({ flags }), flagDelay);
+  await page.clock.setFixedTime(FIXED_NOW);
   await login(page);
 }
 
@@ -370,7 +373,7 @@ const LEAVE = "Du har ugemte ændringer. Forlad uden at gemme?";
 
 /** Startlister > Andre divisioner > Mine løb: dags-tavlen, åbnet som et nyt trin på samme side. */
 async function openBoardViaLink(page: Page) {
-  const riders = planningSelectionSeed("wb-dender").riders.slice(0, 12);
+  const riders = planningSelectionSeed("wb-dender")!.riders.slice(0, 12);
   const race = PLANNING_SEASON_SEED.races.find((r) => r.id === "wb-dender")!;
   const start = race.gameDayStart;
   const day = PLANNING_SEASON_SEED.dayDates.findIndex((d) => d.gameDay === start) + 1;

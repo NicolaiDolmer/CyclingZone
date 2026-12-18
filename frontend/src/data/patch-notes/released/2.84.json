@@ -1,0 +1,43 @@
+{
+  "version": "2.84",
+  "date": "2026-05-09",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Byttehandel & Lejeaftale",
+      "da": {
+        "title": "Byttehandel & Lejeaftale",
+        "body": "Rytter-profil · Du kan nu foreslå byttehandel og lejeaftale direkte fra en anden managers rytter-profil. Ligesom transferbud (#158). Knapperne 'Foreslå byttehandel' og 'Foreslå lejeaftale' vises under transferbud-knappen."
+      },
+      "refs": [
+        158
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Byttehandel & Lejeaftale",
+      "da": {
+        "title": "Byttehandel & Lejeaftale",
+        "body": "Byttehandel · Forhandlings-loop virker nu korrekt: du kan sende modbud igen og igen til den anden part accepterer eller trækker sig. Tidligere stoppede loop'et efter første modbud (#159)."
+      },
+      "refs": [
+        159
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Byttehandel & Lejeaftale",
+      "da": {
+        "title": "Byttehandel & Lejeaftale",
+        "body": "Lejeaftale · Lejeaftaler kan kun oprettes for 1 sæson ad gangen (spilleregel). Formularen beder nu kun om ét sæsonnummer, og backend afviser forsøg på lejer i flere sæsoner (#160)."
+      },
+      "refs": [
+        160
+      ]
+    }
+  ]
+}

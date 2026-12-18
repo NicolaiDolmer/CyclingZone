@@ -1,0 +1,25 @@
+{
+  "version": "3.14",
+  "date": "2026-05-11",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "internal",
+      "topic": "Upload-fejl håndteres kontrolleret (#295 follow-up)",
+      "da": {
+        "title": "Admin · Hvis en resultatfil er over 10 MB",
+        "body": "Admin · Hvis en resultatfil er over 10 MB, svarer backend nu med kontrolleret JSON-fejl (`upload_file_too_large`) i stedet for at lade multer/Express sende en generisk parser-fejl. Det gør fejlen lettere at vise og debugge i admin-flowet."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Upload-fejl håndteres kontrolleret (#295 follow-up)",
+      "da": {
+        "title": "Backend · Multipart-regressionstesten dækker nu også…",
+        "body": "Backend · Multipart-regressionstesten dækker nu også upload-limit edge casen oven på `file`, `race_id`, `stage_number`, `.xls` accept og non-Excel rejection. Backend-testpakken er nu 581/581 grøn."
+      }
+    }
+  ]
+}

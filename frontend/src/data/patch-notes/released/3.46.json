@@ -1,0 +1,82 @@
+{
+  "version": "3.46",
+  "date": "2026-05-16",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Feature · Ny 🇩🇰/🇬🇧 sprog-dropdown i sidebar-bunde…",
+        "body": "Feature · Ny 🇩🇰/🇬🇧 sprog-dropdown i sidebar-bunden (desktop) + mobile topbar. Lever-skift uden reload. Vælg sprog én gang og det huskes både i din profil (DB) og lokalt i browseren."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Feature · Eksisterende brugere er backfilled til dans…",
+        "body": "Feature · Eksisterende brugere er backfilled til dansk (du ser ingen ændring). Nye signups starter på engelsk som default."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Infra · `users.language`-kolonne tilføjet med EN/DA-v…",
+        "body": "Infra · `users.language`-kolonne tilføjet med EN/DA-validering + sync-trigger til Supabase auth-metadata (klar til at email-templates og Edge Functions kan læse sproget)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Infra · `react-i18next` + `ICU MessageFormat` (plural…",
+        "body": "Infra · `react-i18next` + `ICU MessageFormat` (plural-håndtering) + HTTP backend (lazy-loaded namespaces). Common-strings (NavBar + switcher) bundles inline → ingen flash ved første sidevisning."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Infra · `Intl.NumberFormat` / `DateTimeFormat`-wrappe…",
+        "body": "Infra · `Intl.NumberFormat` / `DateTimeFormat`-wrappers i `lib/intl.js` så valuta og datoer formateres efter brugerens sprog (fx \"1.500,00 kr.\" på dansk, \"DKK 1,500.00\" på engelsk)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Dev · Pseudo-locale `en-XA` aktiveres med `?pseudo=1`…",
+        "body": "Dev · Pseudo-locale `en-XA` aktiveres med `?pseudo=1` i URL'en. Alle tekster wrappes i `[...]` så hardcoded strings (der endnu ikke er oversat) bliver synlige under udvikling."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Docs · `docs/i18n/GLOSSARY.md` med 20+ domæne-termer…",
+        "body": "Docs · `docs/i18n/GLOSSARY.md` med 20+ domæne-termer (Squad, Bid, Manager, Patch Notes, CZ$, ...). CI-check fejler PR'er hvis en/da har forskellige nøgler."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n foundation. EN/DA sprog-switcher (#410)",
+      "da": {
+        "title": "Næste · Fase 2 (#411) oversætter Login + onboarding-t…",
+        "body": "Næste · Fase 2 (#411) oversætter Login + onboarding-tekster, så hele appen ikke kun NavBar er flersproget."
+      },
+      "refs": [
+        411
+      ]
+    }
+  ]
+}

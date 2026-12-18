@@ -1,0 +1,47 @@
+{
+  "version": "1.46",
+  "date": "2026-04-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Startkapital for nye hold er sænket fra 2.000.000 til…",
+        "body": "Startkapital for nye hold er sænket fra 2.000.000 til 800.000 CZ$"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Standard sponsor-indkomst er sænket fra 400.000 til 2…",
+        "body": "Standard sponsor-indkomst er sænket fra 400.000 til 240.000 CZ$ pr. sæson"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Alle eksisterende hold er opdateret til de nye værdier",
+        "body": "Alle eksisterende hold er opdateret til de nye værdier"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Garanteret salg er nu låst til egne ryttere.",
+        "body": "Garanteret salg er nu låst til egne ryttere. Exploit der tillod køb af AI-ejede ryttere til 50% af Værdi via Garanteret salg er lukket"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Bestyrelses-outlook og category-scores på Dashboard v…",
+        "body": "Bestyrelses-outlook og category-scores på Dashboard vises nu korrekt igen efter boardEngine-refactor"
+      }
+    }
+  ]
+}
