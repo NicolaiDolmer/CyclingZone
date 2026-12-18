@@ -10,8 +10,9 @@
 // registreringen. Kontrol 18/12 (to P1):
 // - Slukket er præcis som før #9435: kontakten læses (cachet), og der kaldes ingen RPC.
 //   Kun når gårsdagen afregnes kl. 24, spørges databasen.
-// - Tændt er fail-closed: en manglende funktion (PGRST202/42883) eller en læsefejl
-//   afviser gemmet med en tydelig fejl (503). Et gem må ikke slippe igennem på et gæt.
+// - Tændt: når kontakten er læst som en dato, er vagten fail-closed. En manglende funktion
+//   (PGRST202/42883) eller en læsefejl afviser gemmet med en tydelig fejl (503).
+//   Kan kontakten slet ikke læses, passerer gemmet (se loadMidnightFrom).
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { readFlagStage } from "./featureStage.js";
 import { isMidnightSettledDate, parseTrainingMidnightFrom, readTrainingMidnightFrom, TRAINING_MIDNIGHT_FROM_KEY } from "./trainingMidnight.js";
@@ -27,6 +28,10 @@ export const PREVIOUS_DATE_SETTLING = "previous_date_settling";
 //   tændingsdatoen sættes altid før midnat, og cachen er udløbet længe før gårsdagen
 //   bliver åben kl. 24.
 // - Er en dato cachet, er vagten fail-closed: den friske læsning og RPC'en kaster ved fejl.
+// - Kendt hul (Opus-dom 18/12, P2, opfølgning #9588): med kontakten tændt kan et opslag,
+//   der fejler, efter at cachen er udløbet, ikke skelnes fra en manglende række
+//   (readFlagStage giver null). Så passerer gemmet (fail-open) i det minut. Registreringen
+//   i databasen afviser stadig en ny dato, mens gårsdagen er åben.
 async function loadMidnightFrom(supabase) {
   const cached = await readFlagStage(supabase, TRAINING_MIDNIGHT_FROM_KEY);
   if (typeof cached !== "string" || parseTrainingMidnightFrom(cached) === null) return null;
