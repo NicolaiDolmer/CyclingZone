@@ -18,8 +18,13 @@ const TEAM = "00000000-0000-4000-8000-0000000000b1";
 const SALARY = 200_000;
 const sql = (name) => readFile(new URL(`../../database/${name}`, import.meta.url), "utf8");
 
-/** previousLoan: holdet havde et nødlån i sæsonen før (tæller 1 bag sig). */
-async function fixture(t, { previousLoan = true } = {}) {
+/**
+ * previousLoan: holdet havde et nødlån i sæsonen før (tæller 1 bag sig).
+ * previousUncovered: i sæsonen før blokerede loftet lånet, og løntrækket endte i minus.
+ * atCeiling: holdets gæld står allerede på divisionens loft (900.000), så loftet
+ * blokerer hele sæsonens nødlån.
+ */
+async function fixture(t, { previousLoan = true, previousUncovered = false, atCeiling = false } = {}) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
@@ -68,6 +73,17 @@ async function fixture(t, { previousLoan = true } = {}) {
       VALUES ($1, 'emergency', 1000, 80, 0.2, 1, 0, 0, 'paid', $2)`, [TEAM, PREVIOUS]);
     await db.query("UPDATE teams SET emergency_loan_streak = 1 WHERE id = $1", [TEAM]);
   }
+  if (previousUncovered) {
+    await db.query(`INSERT INTO finance_transactions (team_id, type, amount, season_id, before_balance, after_balance, idempotency_key)
+      VALUES ($1, 'salary', $2, $3, 0, $4, $5)`, [TEAM, -SALARY, PREVIOUS, -SALARY, `salary:${TEAM}:${PREVIOUS}`]);
+    await db.query("UPDATE teams SET emergency_loan_streak = 1 WHERE id = $1", [TEAM]);
+  }
+  if (atCeiling) {
+    // Rentefrit for denne sæson (renten er allerede kørt), så kun loftet virker.
+    await db.query(`INSERT INTO loans (team_id, loan_type, principal, origination_fee, interest_rate,
+      seasons_total, seasons_remaining, amount_remaining, status, last_interest_season_id)
+      VALUES ($1, 'short', 900000, 0, 0, 3, 2, 900000, 'active', $2)`, [TEAM, SEASON]);
+  }
 
   const rpcQueries = {
     create_emergency_loan_atomic: (p) => [
@@ -113,23 +129,32 @@ async function fixture(t, { previousLoan = true } = {}) {
     const { rows: riders } = await db.query("SELECT id, salary FROM riders WHERE team_id = $1", [TEAM]);
     return { ...team, riders: riders.map((r) => ({ id: r.id, salary: Number(r.salary) })) };
   };
-  const run = async (c = client()) => processTeamSeasonPayroll(await loadTeam(), SEASON, {
+  const run = async (c = client(), extraDeps = {}) => processTeamSeasonPayroll(await loadTeam(), SEASON, {
+    ...extraDeps,
     supabase: c,
     readWageDeductionMode: async () => "season_upfront",
     academyDriftEnabled: false,
     noUpkeep: true,
     facilitiesEnabled: false,
   });
-  const state = async () => {
+  const fullState = async () => {
     const { rows: [team] } = await db.query("SELECT emergency_loan_streak, transfer_frozen FROM teams WHERE id = $1", [TEAM]);
     const { rows: loans } = await db.query("SELECT amount_remaining, accrued_interest FROM loans WHERE season_id = $1", [SEASON]);
+    const { rows: [salary] } = await db.query(
+      "SELECT after_balance FROM finance_transactions WHERE idempotency_key = $1", [`salary:${TEAM}:${SEASON}`]);
     return {
+      salaryAfter: salary ? Number(salary.after_balance) : null,
       streak: team.emergency_loan_streak,
       frozen: team.transfer_frozen,
       loans: loans.map((l) => ({ remaining: Number(l.amount_remaining), interest: Number(l.accrued_interest) })),
     };
   };
-  return { db, run, crashBeforeSalary, crashAtStreak, state };
+  /** Tæller, frysning og sæsonens nødlån (uden løntrækket). */
+  const state = async () => {
+    const { salaryAfter: _salaryAfter, ...rest } = await fullState();
+    return rest;
+  };
+  return { db, client, run, crashBeforeSalary, crashAtStreak, state, fullState };
 }
 
 // Nødlånet: underskud 150.000, gebyr 8 % (12.000), samlet gæld 162.000.
@@ -178,4 +203,52 @@ test("#9543 ét nødlån fryser aldrig, heller ikke når en færdig kørsel genk
   await run();
   await run();
   assert.deepEqual(await state(), { streak: 1, frozen: false, loans: [LOAN] }, "genkørslen tæller ikke sæsonen to gange");
+});
+
+// Punkt 2 (ejerens valg): en sæson med lønmangel, hvor gældsloftet blokerede hele
+// nødlånet. Lønnen trækkes uden lån, og saldoen ender i minus (50.000 - 200.000).
+// Udfald A: sæsonen tæller ikke (der er intet nødlån), tælleren nulstilles.
+// Udfald B: sæsonen tæller (som før rettelsen, hvor lønmanglen alene talte).
+const BLOCKED = { salaryAfter: 50_000 - SALARY, loans: [] };
+
+for (const rerun of [false, true]) {
+  const label = rerun ? " (også efter en genkørsel)" : "";
+
+  test(`#9543 punkt 2, udfald A: en sæson, hvor loftet blokerede lånet, tæller ikke${label}`, async (t) => {
+    const { run, fullState } = await fixture(t, { atCeiling: true });
+    await run(undefined, { countUncoveredSalarySeasons: false });
+    if (rerun) await run(undefined, { countUncoveredSalarySeasons: false });
+    assert.deepEqual(await fullState(), { ...BLOCKED, streak: 0, frozen: false });
+  });
+
+  test(`#9543 punkt 2, udfald B: en sæson, hvor loftet blokerede lånet, tæller med${label}`, async (t) => {
+    const { run, fullState } = await fixture(t, { atCeiling: true });
+    await run(undefined, { countUncoveredSalarySeasons: true });
+    if (rerun) await run(undefined, { countUncoveredSalarySeasons: true });
+    assert.deepEqual(await fullState(), { ...BLOCKED, streak: 2, frozen: true });
+  });
+
+  test(`#9543 punkt 2, to blokerede sæsoner i træk: A tæller 0, B tæller 2${label}`, async (t) => {
+    for (const [countUncoveredSalarySeasons, expected] of [[false, { streak: 0, frozen: false }], [true, { streak: 2, frozen: true }]]) {
+      const { run, fullState } = await fixture(t, { previousLoan: false, previousUncovered: true, atCeiling: true });
+      await run(undefined, { countUncoveredSalarySeasons });
+      if (rerun) await run(undefined, { countUncoveredSalarySeasons });
+      assert.deepEqual(await fullState(), { ...BLOCKED, ...expected }, `countUncoveredSalarySeasons=${countUncoveredSalarySeasons}`);
+    }
+  });
+}
+
+test("#9543 punkt 2: standarden er udfald A, indtil ejeren vælger", async (t) => {
+  const { EMERGENCY_STREAK_COUNTS_UNCOVERED_SALARY } = await import("./economyEngine.js");
+  assert.equal(EMERGENCY_STREAK_COUNTS_UNCOVERED_SALARY, false);
+  const { run, state } = await fixture(t, { atCeiling: true });
+  await run();
+  assert.deepEqual(await state(), { streak: 0, frozen: false, loans: [] });
+});
+
+test("#9543 punkt 2, udfald B: et dækket nødlån tæller stadig én gang, også ved genkørsel", async (t) => {
+  const { run, state } = await fixture(t);
+  await run(undefined, { countUncoveredSalarySeasons: true });
+  await run(undefined, { countUncoveredSalarySeasons: true });
+  assert.deepEqual(await state(), { streak: 2, frozen: true, loans: [LOAN] });
 });

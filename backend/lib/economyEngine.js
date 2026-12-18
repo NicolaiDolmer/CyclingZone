@@ -812,15 +812,28 @@ function ridersOnSeasonPayroll(riders, retiringRiderIds) {
 }
 
 /**
+ * #9543 · Ejerbeslutning (afventer): tæller en sæson, hvor gældsloftet blokerede
+ * hele nødlånet (lønnen trukket uden lån, saldoen endte i minus), med i
+ * nødlånstælleren? false = kun sæsoner med et bogført nødlån tæller (rettelsens
+ * adfærd). true = også sæsoner med udækket løn tæller (som før rettelsen, hvor
+ * lønmanglen alene talte), aflæst af løntrækkets after_balance.
+ */
+export const EMERGENCY_STREAK_COUNTS_UNCOVERED_SALARY = false;
+
+/**
  * #9543 · Nødlånstælleren afledt af bogførte data: antal sammenhængende sæsoner
  * (efter seasons.number), der slutter i seasonId, hvor holdet har et nødlån
  * (loans.season_id). Samme svar uanset hvor mange gange kørslen gentages.
+ * Med countUncoveredSalary tæller også sæsoner, hvor løntrækket endte i minus.
  * @param {any} client
  * @param {string} teamId
  * @param {string} seasonId
+ * @param {{ countUncoveredSalary?: boolean }} [options]
  * @returns {Promise<number>}
  */
-export async function deriveEmergencyLoanStreak(client, teamId, seasonId) {
+export async function deriveEmergencyLoanStreak(client, teamId, seasonId, {
+  countUncoveredSalary = EMERGENCY_STREAK_COUNTS_UNCOVERED_SALARY,
+} = {}) {
   // pagination-safe: højst ét nødlån pr. hold og sæson (uniq_emergency_loan_per_team_season), så rækkerne er begrænset af antal sæsoner.
   const { data: loans, error } = await client
     .from("loans")
@@ -828,7 +841,19 @@ export async function deriveEmergencyLoanStreak(client, teamId, seasonId) {
     .eq("team_id", teamId)
     .eq("loan_type", "emergency");
   throwIfSupabaseError(error, `Could not load emergency loans for team ${teamId}`);
-  const loanSeasonIds = [...new Set((loans || []).map((l) => l.season_id).filter(Boolean))];
+  const countedSeasonIds = (loans || []).map((l) => l.season_id);
+  if (countUncoveredSalary) {
+    // pagination-safe: kun løntræk, der endte i minus; ét pr. hold og sæson (idempotency-nøglen salary:<hold>:<sæson>).
+    const { data: uncovered, error: uncoveredError } = await client
+      .from("finance_transactions")
+      .select("season_id")
+      .eq("team_id", teamId)
+      .eq("type", "salary")
+      .lt("after_balance", 0);
+    throwIfSupabaseError(uncoveredError, `Could not load uncovered salary for team ${teamId}`);
+    countedSeasonIds.push(...(uncovered || []).map((tx) => tx.season_id));
+  }
+  const loanSeasonIds = [...new Set(countedSeasonIds.filter(Boolean))];
   if (!loanSeasonIds.includes(seasonId)) return 0;
   const { data: seasons, error: seasonsError } = await client
     .from("seasons")
@@ -985,8 +1010,11 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // createEmergencyLoan styrer selv lånene og tæller op som før.
   const deriveStreakFn = deps.deriveEmergencyLoanStreak
     ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
+  const streakOptions = deps.countUncoveredSalarySeasons === undefined
+    ? undefined
+    : { countUncoveredSalary: Boolean(deps.countUncoveredSalarySeasons) };
   const emergencyLoanStreak = seasonId && deriveStreakFn
-    ? await deriveStreakFn(supabaseClient, team.id, seasonId)
+    ? await deriveStreakFn(supabaseClient, team.id, seasonId, streakOptions)
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
   if (emergencyLoanStreakChanged) {
