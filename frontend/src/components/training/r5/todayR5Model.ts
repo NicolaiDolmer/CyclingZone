@@ -450,8 +450,9 @@ export function injuredSlots(
   planned: readonly Field[] = fields,
 ): Set<number> {
   const out = new Set<number>();
-  // Et planlagt hvilepas er spillerens eget valg, ogsaa naar skaden kommer (#9550 kontrol 3): det er hvile,
-  // ikke et skadespas, saa fem planlagte hvilepas forbliver Hviledag.
+  // Et UKOERT planlagt hvilepas er spillerens eget valg, ogsaa naar skaden kommer (#9550 kontrol 3).
+  // Et AFREGNET pas laeses kun fra kvitteringen (#9550 kontrol 4): planen kan aendres efter afregningen,
+  // og kvitteringen gemmer ikke det planlagte pas, saa samme regel som DailyTrainingReceipt.
   const chosenRest = (slot: number) => planned[slot] === REST_SESSION;
   const settled = new Set<number>();
   // Motoren saetter ogsaa `injured`, naar skaden kom EFTER et gennemfoert pas (#9550 kontrol 2); kun et pas,
@@ -463,13 +464,13 @@ export function injuredSlots(
       fields.forEach((f, slot) => {
         if (f === STAGE || f === PENDING) return;
         settled.add(slot);
-        if (lostToInjury(receipt) && !chosenRest(slot)) out.add(slot);
+        if (lostToInjury(receipt)) out.add(slot);
       });
     } else {
       activitiesBySlot(acts, fields.length, gameDays).forEach((a, slot) => {
         if (!a) return;
         settled.add(slot);
-        if (lostToInjury(a) && !chosenRest(slot)) out.add(slot);
+        if (lostToInjury(a)) out.add(slot);
       });
     }
   }

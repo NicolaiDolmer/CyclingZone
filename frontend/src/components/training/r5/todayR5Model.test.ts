@@ -565,7 +565,9 @@ test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Cod
   assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, mixed, [0, 1, 2, 3, 4], train5)), "rest");
   // Planlagt hvile hele dagen og skadet: stadig Hviledag, ikke tomt (#9550 kontrol 3), foer og efter afregning.
   assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 5, unit: "calendar_day" }, rest5, null, null)), "rest");
-  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4], rest5)), "rest");
+  // Afregnede pas foelger kvitteringen, ikke planen nu (#9550 kontrol 4): skift til hvile efter afregning
+  // goer ikke et skadespas til valgt hvile.
+  assert.equal(injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4], rest5).size, 5);
   // To haarde pas planlagt, tre hvile: skaden tager de to haarde, dagen er Hviledag.
   assert.deepEqual([...injuredSlots({ count: 5, unit: "calendar_day" }, plan, null, null)], [0, 1]);
   // Skaden kom efter et gennemfoert haardt pas: passet taeller stadig (#9550 kontrol 2).
