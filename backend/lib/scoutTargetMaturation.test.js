@@ -51,7 +51,8 @@ function makeMock({ assignments = [], actions = [] } = {}) {
     return q;
   }
 
-  return { supabase: { from: query }, state };
+  // #8878 (kontrol 4): før nøglen skrives, spørges om kig-indekset står (scout_look_key_ready).
+  return { supabase: { from: query, rpc: async () => ({ data: false, error: null }) }, state };
 }
 
 const NOW = new Date("2026-07-18T12:00:00Z");

@@ -5,32 +5,22 @@
 -- begge kan gennemføre. Hvert kig bærer derfor opgavens id og sit løbenummer, og det unikke
 -- indeks lader kun den første skrivning lykkes. Den anden får 23505 og stopper stille.
 --
--- Additivt og idempotent: to nye kolonner (null for alle eksisterende kig) og et delvist
--- indeks. Intet slettes. Koden tåler, at migrationen endnu ikke er kørt.
+-- Additivt og idempotent: to nye kolonner (null for alle eksisterende kig), et delvist
+-- unikt indeks og en lille læsefunktion. Intet slettes eller omskrives.
 --
--- auto-migrate kører filen med `psql -f` (autocommit, hver sætning for sig), så
--- CONCURRENTLY virker, og lint-migration-locks kræver det for et indeks på en eksisterende
--- tabel. Mellem kolonnerne og indekset kan den nye kode nå at gemme samme nøgle to gange
--- (genkontrol 18/12). Så ville indekset og enhver genkørsel fejle. Derfor nulstilles
--- nøglen på dubletterne lige før indekset, så kun den ældste række bærer den. Kiggene
--- selv bliver stående; kun den netop tilføjede nøgle på dubletten ryddes.
+-- Rækkefølgen er værnet (kontrol 4, 18/12): auto-migrate kører filen med `psql -f`
+-- (autocommit, hver sætning for sig), og lint-migration-locks kræver CONCURRENTLY. Koden
+-- skriver derfor kun nøglen, når scout_look_key_ready() siger, at det unikke indeks findes
+-- og er gyldigt. Funktionen oprettes til sidst. Før det skrives kig uden nøgle, så der
+-- ingen nøgler er at lave dubletter med, mens indekset bygges.
 SET lock_timeout = '3s';
 
 ALTER TABLE public.scout_actions
   ADD COLUMN IF NOT EXISTS assignment_id uuid,
   ADD COLUMN IF NOT EXISTS look_no smallint;
 
-UPDATE public.scout_actions AS sa
-SET assignment_id = NULL, look_no = NULL
-WHERE sa.assignment_id IS NOT NULL
-  AND EXISTS (
-    SELECT 1 FROM public.scout_actions AS older
-    WHERE older.assignment_id = sa.assignment_id
-      AND older.look_no IS NOT DISTINCT FROM sa.look_no
-      AND older.id < sa.id
-  );
-
--- Et afbrudt CONCURRENTLY-byg efterlader et ugyldigt indeks med samme navn. Kun det fjernes.
+-- Et afbrudt CONCURRENTLY-byg efterlader et ugyldigt indeks med samme navn. Kun det fjernes,
+-- så genkørslen bygger det igen.
 DO $$
 BEGIN
   IF EXISTS (
@@ -48,8 +38,29 @@ END $$;
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS scout_actions_one_look_per_assignment_uq
   ON public.scout_actions (assignment_id, look_no) WHERE assignment_id IS NOT NULL;
 
+-- Sand kun, når det unikke indeks findes og er gyldigt. Backend spørger, før den skriver nøglen.
+-- Funktion og rettigheder i én transaktion, så den aldrig står åben for alle.
+BEGIN;
+CREATE OR REPLACE FUNCTION public.scout_look_key_ready()
+RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index AS idx
+    JOIN pg_catalog.pg_class AS index_class ON index_class.oid = idx.indexrelid
+    WHERE index_class.relnamespace = 'public'::regnamespace
+      AND index_class.relname = 'scout_actions_one_look_per_assignment_uq'
+      AND idx.indisvalid AND idx.indisready
+  );
+$$;
+REVOKE ALL ON FUNCTION public.scout_look_key_ready() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.scout_look_key_ready() TO service_role;
+COMMIT;
+
 -- Post-verify (read-only):
 --   SELECT column_name FROM information_schema.columns
 --     WHERE table_name = 'scout_actions' AND column_name IN ('assignment_id', 'look_no');  -- 2 rækker
 --   SELECT i.indisvalid, i.indisunique FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
 --     WHERE c.relname = 'scout_actions_one_look_per_assignment_uq';  -- true, true
+--   SELECT public.scout_look_key_ready();  -- true

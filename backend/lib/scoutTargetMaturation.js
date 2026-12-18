@@ -12,6 +12,20 @@ import { captureException } from "./sentry.js";
 import { recordScoutLooks } from "./potentialEstimateWriter.js"; // #7685
 import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 
+// #8878 (kontrol 4, 18/12): nøglen skrives kun, når det unikke indeks findes og er gyldigt
+// (scout_look_key_ready() fra 2026-12-18-8878-one-look-per-assignment.sql). Før det skrives
+// kig uden nøgle, så der ingen nøgler er at lave dubletter med, mens indekset bygges.
+// Et ja huskes pr. klient: et gyldigt indeks forsvinder ikke. Et nej spørges om igen.
+const lookKeyReady = new WeakSet();
+async function canKeyLooks(supabase) {
+  if (lookKeyReady.has(supabase)) return true;
+  // Fejl = funktionen findes ikke endnu (migrationen er ikke kørt): skriv uden nøgle.
+  const { data, error } = await supabase.rpc("scout_look_key_ready", {});
+  if (error || data !== true) return false;
+  lookKeyReady.add(supabase);
+  return true;
+}
+
 // scout_actions op til assignmentens target_level (bevarer den eksisterende
 // level=COUNT-derivation fra scouting.js). Genberegner behovet fra DB hver gang
 // — et re-kald efter delvis indsættelse indsætter kun det manglende.
@@ -20,11 +34,6 @@ import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 // ét kig, holdet har betalt for, og det er kiggets tidspunkt, der nulstiller faldet.
 // Det skrives derfor også på øverste niveau, medmindre holdet allerede har fået et kig,
 // siden opgaven startede (så et re-kald ikke skriver det to gange).
-// Kolonnerne fra 2026-12-18-8878-one-look-per-assignment.sql findes ikke endnu.
-function isMissingLookKeyColumn(error) {
-  return (error?.code === "42703" || error?.code === "PGRST204") && /assignment_id|look_no/.test(error?.message ?? "");
-}
-
 async function insertTargetActions({ supabase, assignment, now }) {
   const { data: existing, error } = await supabase
     .from("scout_actions")
@@ -42,6 +51,7 @@ async function insertTargetActions({ supabase, assignment, now }) {
   // #3854 A2: kigget husker spejderen (kun med kontakten tændt).
   const look = needed > 0 ? await scoutLookContext(supabase, assignment) : null;
 
+  const keyed = needed > 0 && await canKeyLooks(supabase);
   for (let i = 0; i < needed; i++) {
     const row = {
       team_id: assignment.team_id, rider_id: assignment.rider_id, season_id: assignment.season_id ?? null,
@@ -51,14 +61,10 @@ async function insertTargetActions({ supabase, assignment, now }) {
     // (scout_actions_one_look_per_assignment_uq). Har en anden skrivning af samme opgave
     // allerede gemt kigget, fejler denne med 23505 og stopper stille.
     // schema-columns-ok: assignment_id/look_no tilføjes af
-    // database/2026-12-18-8878-one-look-per-assignment.sql, kørt efter merge.
-    let { error: insErr } = await supabase
+    // database/2026-12-18-8878-one-look-per-assignment.sql og skrives kun, når indekset står.
+    const { error: insErr } = await supabase
       .from("scout_actions")
-      .insert({ ...row, assignment_id: assignment.id, look_no: i });
-    if (insErr && isMissingLookKeyColumn(insErr)) {
-      // Før migrationen er kørt: som før, uden nøglen.
-      ({ error: insErr } = await supabase.from("scout_actions").insert(row));
-    }
+      .insert(keyed ? { ...row, assignment_id: assignment.id, look_no: i } : row);
     if (insErr?.code === "23505") return;
     if (insErr) throw new Error(`scout_actions insert: ${insErr.message}`);
   }

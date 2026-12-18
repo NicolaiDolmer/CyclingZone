@@ -225,27 +225,36 @@ test("#8878 (genkontrol 3, 18/12): en forsinket skrivning, der overhales af geno
 
 test("#8878 (genkontrol 3, 18/12): før migrationen er kørt, skrives kigget som før", async (t) => {
   const db = await setup(t);
-  await db.exec("DROP INDEX scout_actions_one_look_per_assignment_uq; ALTER TABLE scout_actions DROP COLUMN assignment_id, DROP COLUMN look_no;");
+  await db.exec("DROP FUNCTION scout_look_key_ready(); DROP INDEX scout_actions_one_look_per_assignment_uq; ALTER TABLE scout_actions DROP COLUMN assignment_id, DROP COLUMN look_no;");
   await start(db, NOW);
   await mature(db, LATER);
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
 
-test("#8878 (genkontrol 4, 18/12): migrationen kan køres igen, også når en dublet nåede at blive gemt mellem kolonne og indeks", async (t) => {
+test("#8878 (kontrol 4, 18/12): kolonnerne findes, men indekset mangler: kigget skrives uden nøgle", async (t) => {
   const db = await setup(t);
-  // Vinduet: kolonnerne findes, indekset gør ikke, og samme nøgle gemmes to gange.
+  // Vinduet under migrationen: kolonnerne er tilføjet, det unikke indeks er ikke bygget endnu.
   await db.exec("DROP INDEX scout_actions_one_look_per_assignment_uq;");
-  const assignment = "00000000-0000-4000-8000-000000008878";
-  for (let i = 0; i < 2; i++) {
-    await db.query("INSERT INTO scout_actions(team_id, rider_id, created_at, assignment_id, look_no) VALUES ($1, $2, $3, $4, 0)", [TEAM, RIDER, LATER.toISOString(), assignment]);
-  }
-  const looksBefore = (await books(db)).looks;
-  // Hele filen, to gange: første kørsel bygger indekset, anden er en genkørsel.
+  await start(db, NOW);
+  await mature(db, LATER);
+  const { rows: [keys] } = await db.query("SELECT count(*)::int AS total, count(assignment_id)::int AS keyed FROM scout_actions WHERE team_id = $1", [TEAM]);
+  assert.deepEqual(keys, { total: 4, keyed: 0 }, "ingen nøgle at lave dubletter med, før indekset står");
+});
+
+test("#8878 (kontrol 4, 18/12): et ugyldigt indeks fra et afbrudt byg giver ingen nøgle og bygges igen ved genkørsel", async (t) => {
+  const db = await setup(t);
+  const ready = async () => (await db.query("SELECT public.scout_look_key_ready() AS ok")).rows[0].ok;
+  assert.equal(await ready(), true);
+  await db.exec(`UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'scout_actions_one_look_per_assignment_uq'::regclass;`);
+  assert.equal(await ready(), false, "et ugyldigt indeks tæller ikke");
+  await start(db, NOW);
+  await mature(db, LATER);
+  const { rows: [keys] } = await db.query("SELECT count(assignment_id)::int AS keyed FROM scout_actions WHERE team_id = $1", [TEAM]);
+  assert.equal(keys.keyed, 0, "ingen nøgle, mens indekset er ugyldigt");
+  // Genkørsel: det ugyldige indeks fjernes og bygges igen; derefter igen gyldigt.
   for (let run = 0; run < 2; run++) await db.exec(await source("2026-12-18-8878-one-look-per-assignment.sql"));
+  assert.equal(await ready(), true);
   const { rows: [index] } = await db.query(`SELECT i.indisvalid, i.indisunique FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
     WHERE c.relname = 'scout_actions_one_look_per_assignment_uq'`);
   assert.deepEqual(index, { indisvalid: true, indisunique: true });
-  const { rows } = await db.query("SELECT id, assignment_id FROM scout_actions WHERE team_id = $1 AND created_at = $2 ORDER BY id", [TEAM, LATER.toISOString()]);
-  assert.deepEqual(rows.map((r) => r.assignment_id), [assignment, null], "den ældste beholder nøglen");
-  assert.equal((await books(db)).looks, looksBefore, "intet kig er slettet");
 });
