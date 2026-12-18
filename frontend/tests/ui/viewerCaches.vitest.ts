@@ -125,6 +125,40 @@ describe("kontoskift tømmer modul-caches", () => {
       await waitFor(() => expect(sent.map((e) => `${e.event_name}:${e.user_id}`))
         .toEqual(["session_started:user-a", "session_started:user-b"]));
     });
+
+    // #9537-kontrol 4. Egne konto-id'er, fordi dedupen husker sendte starter for hele modulet.
+    it("session_started: A → B → A sender A's start én gang i samme session", async () => {
+      switchAccount("user-e");
+      logSessionStart("user-e");
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-e"]));
+      switchAccount("user-f");
+      logSessionStart("user-f");
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-e", "user-f"]));
+      switchAccount("user-e");
+      logSessionStart("user-e");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sent.map((e) => e.user_id)).toEqual(["user-e", "user-f"]);
+    });
+
+    it("session_started: et forsøg, som konto-tjekket afviser, spærrer ikke for det næste", async () => {
+      switchAccount("user-d"); // auth-hændelsen siger user-c, men den aktuelle konto er user-d
+      logSessionStart("user-c");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sent).toEqual([]);
+      switchAccount("user-c");
+      logSessionStart("user-c");
+      await waitFor(() => expect(sent.map((e) => `${e.event_name}:${e.user_id}`))
+        .toEqual(["session_started:user-c"]));
+    });
+
+    it("session_started: to kald, mens det første er undervejs, sender kun én", async () => {
+      switchAccount("user-g");
+      logSessionStart("user-g");
+      logSessionStart("user-g");
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-g"]));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sent.map((e) => e.user_id)).toEqual(["user-g"]);
+    });
   });
 
   it("logEvent: et opslag der lander efter skiftet huskes ikke", async () => {

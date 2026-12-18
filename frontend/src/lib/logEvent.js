@@ -302,21 +302,29 @@ function activeSinks() {
   return { toPostgres: hasAnalyticsConsent(), toPosthog: isPosthogCapturing() };
 }
 
-async function _logEvent(name, data, expectedUserId) {
+/**
+ * @param {string} name
+ * @param {Record<string, unknown> | undefined} data
+ * @param {string | null | undefined} expectedUserId
+ * @param {() => void} [onSent] kaldes, når eventet faktisk er afleveret til mindst én sink (#9537-kontrol 4)
+ */
+async function _logEvent(name, data, expectedUserId, onSent) {
   const { toPostgres, toPosthog } = activeSinks();
   if (!toPostgres && !toPosthog) return;
   const found = await identityForSend(expectedUserId);
   if (!found || !found.current()) return;
   const { identity } = found;
   mirrorToPosthog(name, data, identity.userId);
+  if (toPosthog) onSent?.();
   if (!toPostgres) return;
   if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
-  await supabase.from("player_events").insert({
+  const { error } = await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
     event_name: name,
     event_data: data || {},
   });
+  if (!error) onSent?.();
 }
 
 // Kerne-rejsens "første træning" (#4321): enhver af disse handlinger tæller.
@@ -348,18 +356,34 @@ export function logEvent(name, data = {}, expectedUserId) {
 // session_started fyrede før ved HVER getSession() + HVER SIGNED_IN → 25.280
 // events fra 50 brugere (#2040). Dedup pr. ægte session-id (30-min vindue) så
 // reloads/auth-re-init/token-refresh ikke fragmenterer én session i tusindvis.
-// #9537-kontrol 3: dedup på (konto, session), så B's start ikke undertrykkes, fordi A startede
-// samme browser-session.
-/** @type {string | null} */
-let lastSessionStartKey = null;
+// #9537-kontrol 3+4: dedup på (konto, session) på tværs af kontoskift, så A → B → A ikke
+// sender A's start to gange, og B's start ikke undertrykkes af A's. En nøgle markeres
+// først som sendt, når eventet faktisk er afleveret: et forsøg, som konto-tjekket afviser
+// (eller som fejler), spærrer ikke for det næste. Et forsøg undervejs spærrer for dubletter.
+/** @type {Set<string>} */
+const sentSessionStarts = new Set();
+/** @type {Set<string>} */
+const pendingSessionStarts = new Set();
 /** @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A. */
 export function logSessionStart(userId) {
   let sid;
   try { sid = getSessionId(); } catch { sid = null; }
-  const dedupKey = sid ? `${userId ?? ""}:${sid}` : null;
-  if (dedupKey && dedupKey === lastSessionStartKey) return;
-  lastSessionStartKey = dedupKey;
-  logEvent("session_started", sid ? { sid } : {}, userId);
+  if (!sid) {
+    logEvent("session_started", {}, userId);
+    return;
+  }
+  const dedupKey = `${userId ?? ""}:${sid}`;
+  if (sentSessionStarts.has(dedupKey) || pendingSessionStarts.has(dedupKey)) return;
+  pendingSessionStarts.add(dedupKey);
+  let delivered = false;
+  _logEvent("session_started", { sid }, userId, () => { delivered = true; })
+    .catch(() => {
+      // Instrumentation must never break the user flow.
+    })
+    .finally(() => {
+      pendingSessionStarts.delete(dedupKey);
+      if (delivered) sentSessionStarts.add(dedupKey);
+    });
 }
 
 // --- Funnel "first"-events (#1583) ---------------------------------------
