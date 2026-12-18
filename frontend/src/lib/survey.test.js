@@ -527,3 +527,21 @@ test("#6584 withoutProQuestions: hele Pro-afsnittet og svar, der nævner Pro, fj
   assert.equal(invite.options.length, 3, "originalen er urørt");
   assert.deepEqual(missingRequired(shown, { satisfaction: 4 }), [], "det skjulte påkrævede spørgsmål blokerer ikke");
 });
+
+test("#6584 keepHiddenSelections: et svar fra nettet mister ikke den skjulte mulighed, når det redigeres i appen", async () => {
+  const { withoutProQuestions, keepHiddenSelections, normalizeAnswer } = await import("./survey.js");
+  const full = { key: "invite_friend", kind: "multi", options: [
+    { key: "reward_both", label_en: "A reward for both of us, for example Pro for a period", label_da: "x" },
+    { key: "duel", label_en: "A duel", label_da: "y" },
+    { key: "share_link", label_en: "A link", label_da: "z" },
+  ] };
+  const [shown] = withoutProQuestions([full]);
+  const previous = { selected: ["reward_both", "duel"] };
+  // Spilleren slår "share_link" til i appen; kontrollen kender kun de viste muligheder.
+  const raw = ["duel", "share_link"];
+  const value = normalizeAnswer(full, keepHiddenSelections(shown, full, raw, previous));
+  assert.deepEqual(value, { selected: ["duel", "share_link", "reward_both"] });
+  // Uden skjulte valg er svaret uændret, og på nettet (samme spørgsmål) gør den intet.
+  assert.deepEqual(keepHiddenSelections(shown, full, raw, { selected: ["duel"] }), raw);
+  assert.deepEqual(keepHiddenSelections(full, full, raw, previous), raw);
+});

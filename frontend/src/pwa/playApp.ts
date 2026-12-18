@@ -7,7 +7,9 @@
 //   2. `document.referrer` = android-app://org.cyclingzone.app, når appen åbnes fra et link.
 //
 // Mærket gemmes i FANENS hukommelse (sessionStorage), aldrig i localStorage: appen deler
-// localStorage med Chrome, så et mærke dér ville også skjule Pro på nettet.
+// localStorage med Chrome, så et mærke dér ville også skjule Pro på nettet. Er sessionStorage
+// blokeret, holder fanens window.name mærket (kontrol 18/12): det overlever en genindlæsning
+// i samme fane og deles heller ikke med Chrome.
 //
 // Det er IKKE en sikkerhedsgrænse. Alle kan sætte eller fjerne mærket; det styrer kun visning.
 //
@@ -49,7 +51,14 @@ export function detectPlayApp(): boolean {
     if (found) sessionStorage.setItem("cz_play_app", "1");
     else found = sessionStorage.getItem("cz_play_app") === "1";
   } catch {
-    /* Blokeret lager: isPlayApp() husker svaret, så længe siden ikke genindlæses. */
+    /* Blokeret lager: fanens navn nedenfor holder mærket. */
+  }
+  try {
+    const marked = /(^|;)cz_play_app=1(;|$)/.test(window.name);
+    if (found && !marked) window.name = window.name ? `${window.name};cz_play_app=1` : "cz_play_app=1";
+    else if (!found) found = marked;
+  } catch {
+    /* Intet fanenavn: isPlayApp() husker svaret, så længe siden ikke genindlæses. */
   }
   return found;
 }

@@ -43,6 +43,7 @@ import {
   resolveSurveyView,
   sortQuestions,
   withoutProQuestions,
+  keepHiddenSelections,
 } from "../lib/survey.js";
 import SurveyQuestion from "../components/survey/SurveyQuestion.jsx";
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
@@ -287,10 +288,14 @@ export default function SurveyPage() {
   );
 
   const handleChange = useCallback(
-    (question, raw) => {
+    (shownQuestion, raw) => {
+      // #6584: i appen kan spørgsmålet vises uden en svarmulighed. Svaret gemmes mod det
+      // fulde spørgsmål, med de skjulte valg fra nettet bevaret (kontrol 18/12).
+      const question = /** @type {any[]} */ (questions).find((q) => q.key === shownQuestion.key) ?? shownQuestion;
+      const input = question === shownQuestion ? raw : keepHiddenSelections(shownQuestion, question, raw, answers[question.key]);
       let value = null;
       try {
-        value = normalizeAnswer(question, raw);
+        value = normalizeAnswer(question, input);
       } catch {
         // En ugyldig værdi kan kun komme fra en kontrol der er ude af trit med
         // spørgsmålets type. Behold det viste svar, skriv ikke skrald.
@@ -300,7 +305,7 @@ export default function SurveyPage() {
       // forsvinder et afsluttende mellemrum igen før næste bogstav kan
       // skrives (#4943-hotfix). `value` (normaliseret/trimmet) er stadig det
       // der autosaves nedenfor — kun visningen i `answers` bruger den rå tekst.
-      const displayValue = question.kind === "text" ? displayTextAnswer(raw) : value;
+      const displayValue = question.kind === "text" ? displayTextAnswer(input) : value;
       setAnswers((prev) => {
         const next = { ...prev };
         if (displayValue) next[question.key] = displayValue;
@@ -322,7 +327,7 @@ export default function SurveyPage() {
         }, AUTOSAVE_DEBOUNCE_MS)
       );
     },
-    [isPreview, persist]
+    [isPreview, persist, questions, answers]
   );
 
   async function handleSubmit() {

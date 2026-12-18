@@ -7,7 +7,7 @@
 // mærket på, før noget tegnes. Nettet er uændret: uden mærket gør scriptet intet.
 //
 // Genkendelsen er den samme som frontend/src/pwa/playApp.ts (detectPlayApp): ?app=play,
-// referrer android-app://org.cyclingzone.app eller mærket i fanens sessionStorage.
+// referrer android-app://org.cyclingzone.app eller mærket i fanens sessionStorage eller window.name.
 // lib/playApp.test.ts holder de to enige. Det er ingen sikkerhedsgrænse, kun visning.
 
 /** Hvor appen skal hen, eller null for nettet. Selvstændig: køres som inline-script. */
@@ -15,7 +15,8 @@ export function leaveMarketingForPlayApp(
   loc: { search: string; pathname: string; replace?: (url: string) => void },
   referrer: string,
   store: { getItem(key: string): string | null; setItem(key: string, value: string): void } | null,
-  root?: { style: { visibility: string } } | null
+  root?: { style: { visibility: string } } | null,
+  tab?: { name: string } | null
 ): string | null {
   let found = false;
   try {
@@ -29,7 +30,16 @@ export function leaveMarketingForPlayApp(
     if (found) store?.setItem("cz_play_app", "1");
     else found = store?.getItem("cz_play_app") === "1";
   } catch {
-    /* Blokeret lager. */
+    /* Blokeret lager: fanens navn nedenfor holder mærket. */
+  }
+  try {
+    if (tab) {
+      const marked = /(^|;)cz_play_app=1(;|$)/.test(tab.name);
+      if (found && !marked) tab.name = tab.name ? `${tab.name};cz_play_app=1` : "cz_play_app=1";
+      else if (!found) found = marked;
+    }
+  } catch {
+    /* Intet fanenavn. */
   }
   if (!found) return null;
   const target = (/^\/da(\/|$)/.test(loc.pathname) ? "/da" : "/") + "?app=play";
@@ -39,4 +49,4 @@ export function leaveMarketingForPlayApp(
 }
 
 /** Inline-scriptet, som begge root-layouts lægger forrest i <body>. */
-export const PLAY_APP_LEAVE_SCRIPT = `(${leaveMarketingForPlayApp.toString()})(location,document.referrer,(function(){try{return sessionStorage}catch(e){return null}})(),document.documentElement);`;
+export const PLAY_APP_LEAVE_SCRIPT = `(${leaveMarketingForPlayApp.toString()})(location,document.referrer,(function(){try{return sessionStorage}catch(e){return null}})(),document.documentElement,window);`;

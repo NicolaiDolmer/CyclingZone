@@ -139,12 +139,17 @@ for (const mode of ["play", "web"] as const) {
   });
 }
 
+const PRO_NOW = new Date("2026-12-18T12:00:00Z");
+
 test.describe("Play-appen med Pro købt på nettet (#6584)", () => {
   test("Pro virker og står som aktivt, uden knapper til køb eller opsigelse", async ({ page, isMobile }) => {
+    // AGENTS regel 16: et fast ur, så "aktivt" aldrig afhænger af dags dato. Perioden løber
+    // en måned frem fra uret (kontrol 18/12).
+    await page.clock.setFixedTime(PRO_NOW);
     await start(page, "play", "public");
     // Seneste route vinder i Playwright: abonnementet er aktivt resten af testen.
     await page.route("**/rest/v1/subscriptions**", (route) =>
-      json(route, { status: "active", current_period_end: "2099-01-01T00:00:00.000Z", is_founder: false, last_event_at: "2026-12-01T00:00:00.000Z" }));
+      json(route, { status: "active", current_period_end: "2027-01-18T12:00:00.000Z", is_founder: false, last_event_at: "2026-12-01T00:00:00.000Z" }));
     await login(page);
 
     await page.goto("/profile?tab=account");

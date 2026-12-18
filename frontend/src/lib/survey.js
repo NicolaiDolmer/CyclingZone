@@ -345,6 +345,21 @@ export function withoutProQuestions(questions) {
       : question));
 }
 
+/**
+ * #6584 (kontrol 18/12): en svarmulighed, appen skjuler, må ikke forsvinde fra et svar,
+ * spilleren gav på nettet, når det samme spørgsmål redigeres i appen. Lægger de skjulte,
+ * allerede valgte muligheder fra `previous` til det nye svar. Normaliseres derefter mod
+ * det fulde spørgsmål (`full`), ikke det viste.
+ */
+export function keepHiddenSelections(shown, full, raw, previous) {
+  if (full?.kind !== "multi" && full?.kind !== "multi_max3") return raw;
+  const shownKeys = new Set(questionOptions(shown).map((option) => option.key));
+  const hidden = (Array.isArray(previous?.selected) ? previous.selected : []).filter((key) => !shownKeys.has(key));
+  if (!hidden.length) return raw;
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.selected) ? raw.selected : [];
+  return [...list, ...hidden];
+}
+
 /** [{ id, questions }] i SECTION_ORDER; tomme sektioner udelades. */
 export function groupQuestionsIntoSections(questions) {
   const buckets = new Map(SECTION_ORDER.map((id) => [id, []]));

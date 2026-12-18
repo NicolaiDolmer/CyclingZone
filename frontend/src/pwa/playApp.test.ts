@@ -11,10 +11,10 @@ import { loadPatches, loadPatchNotesFile } from "../lib/patchNotes.js";
 import { PATCHES } from "../data/patchNotes.js";
 import middleware from "../../middleware.ts";
 
-interface Visit { search?: string; referrer?: string; path?: string; store?: Map<string, string>; blocked?: boolean }
+interface Visit { search?: string; referrer?: string; path?: string; store?: Map<string, string>; blocked?: boolean; tab?: { name: string } }
 
 /** Kør head-scriptet, som browseren gør det, og se hvad det gjorde ved siden. */
-function open({ search = "", referrer = "", path = "/dashboard", store = new Map(), blocked = false }: Visit = {}) {
+function open({ search = "", referrer = "", path = "/dashboard", store = new Map(), blocked = false, tab = { name: "" } }: Visit = {}) {
   const destinations: string[] = [];
   const styles: { id?: string; textContent?: string }[] = [];
   const root: { visibility?: string } = {};
@@ -31,8 +31,9 @@ function open({ search = "", referrer = "", path = "/dashboard", store = new Map
       setItem: (k: string, v: string) => { if (blocked) throw Error("blocked"); store.set(k, v); },
     },
     URLSearchParams,
+    window: tab,
   });
-  return { play: styles.length > 0 || destinations.length > 0, destinations, styles, root, store };
+  return { play: styles.length > 0 || destinations.length > 0, destinations, styles, root, store, tab };
 }
 
 test("the app is known on its start address, and stays known in the same tab", () => {
@@ -179,4 +180,18 @@ test("the app gets the same patch note files without the Pro notes, and the web 
   } finally {
     setPlayAppForTests(false);
   }
+});
+
+test("blocked storage: a reload in the same tab without ?app=play still knows the app (kontrol 18/12)", () => {
+  const tab = { name: "" };
+  assert.equal(open({ search: "?app=play", blocked: true, tab }).play, true);
+  assert.equal(tab.name, "cz_play_app=1");
+  assert.equal(open({ path: "/dashboard", blocked: true, tab }).play, true, "genindlæsning uden mærket i adressen");
+  assert.equal(open({ path: "/pro", blocked: true, tab }).destinations[0], "/dashboard?app=play");
+  // Et eksisterende fanenavn bevares, og nettet (ny fane) kendes aldrig som appen.
+  const named = { name: "other" };
+  open({ search: "?app=play", blocked: true, tab: named });
+  assert.equal(named.name, "other;cz_play_app=1");
+  assert.equal(open({ blocked: true, tab: { name: "" } }).play, false);
+  assert.equal(open({ blocked: true, tab: { name: "xcz_play_app=12" } }).play, false);
 });

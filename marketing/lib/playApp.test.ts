@@ -47,3 +47,12 @@ test("inline-scriptet er selve funktionen og kan køres", () => {
   assert.match(PLAY_APP_LEAVE_SCRIPT, /^\(function leaveMarketingForPlayApp/);
   assert.doesNotThrow(() => new Function(PLAY_APP_LEAVE_SCRIPT));
 });
+
+test("blokeret lager: fanens navn holder mærket ved næste side (kontrol 18/12)", () => {
+  const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+  const tab = { name: "" };
+  assert.equal(leaveMarketingForPlayApp(fakeLoc("/how-it-works", "?app=play"), "", blocked, null, tab), "/?app=play");
+  assert.equal(tab.name, "cz_play_app=1");
+  assert.equal(leaveMarketingForPlayApp(fakeLoc("/da/saadan-fungerer-det"), "", blocked, null, tab), "/da?app=play");
+  assert.equal(leaveMarketingForPlayApp(fakeLoc("/how-it-works"), "", blocked, null, { name: "" }), null);
+});
