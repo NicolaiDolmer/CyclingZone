@@ -70,37 +70,6 @@ export function useCareerFirstsData(): Row[] | null {
   return query.data ?? null;
 }
 
-/** #3746/#3803: one-off development transition panel. null = inactive/loading. */
-export function useDevTransitionData() {
-  const { runtime, scope } = useDataScope();
-  const key = viewerKey(scope, "dashboard:dev-transition");
-  const query = useQuery({
-    queryKey: key,
-    enabled: scope.ready && scope.viewerId !== null,
-    queryFn: async ({ signal }): Promise<Row | null> => {
-      const revision = await runtime.beforeRead(signal);
-      const res = await apiFetch("/api/development/transition", { signal, headers: await scopedHeaders(runtime, scope, false) });
-      runtime.assertReadCurrent(scope, revision);
-      // Any failure (limited/unauthorized/network) renders nothing: it is an explanation, not a function.
-      return res.ok && (res.data as Row | null)?.active ? res.data as Row : null;
-    },
-  }, runtime.client);
-  const dismiss = useCallback(async () => {
-    // Hiding an explanation panel is UI state, not money: hide now, persist in the background.
-    // The barrier first: its cancel reverts in-flight reads, which must not restore the panel.
-    const finish = runtime.beginWrite(scope);
-    runtime.client.setQueryData(key, null);
-    try {
-      await apiFetch("/api/development/transition/dismiss", { method: "POST", headers: await scopedHeaders(runtime, scope, false) });
-    } catch { /* best-effort: at worst the panel shows again */ } finally {
-      finish();
-      // The barrier cancelled the scope's in-flight reads; restart those that had no data yet.
-      void runtime.client.invalidateQueries({ predicate: (query) => cancelledWithoutData(query, scope) });
-    }
-  }, [runtime, scope, key]);
-  return { data: query.isError ? null : query.data ?? null, dismiss };
-}
-
 /** #4943: the newest open survey the viewer has neither completed nor dismissed. `hide` clears
  * the cached invite too, so a dismissed card does not return from cache on the next visit. */
 export function useSurveyInviteData(): { survey: Row | null; settled: boolean; hide: () => void } {

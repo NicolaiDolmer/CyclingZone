@@ -107,6 +107,7 @@
   "potentialEstimate": {
     "learningBody": "Det første skøn kommer efter hans første træninger på dit hold.",
     "builtOnLabel": "Bygger på",
+    "learnOwnRiders": "Du lærer dine egne ryttere bedre at kende, når de træner hos dig.",
     "builtOnNamed": "{count, plural, one {# kig} other {# kig}} af {name} (tier {tier}-spejder)",
     "builtOnDefault": "{count, plural, one {# kig} other {# kig}} af holdets standard-spejder (rating {overall})",
     "nextLookLabel": "Endnu et kig",

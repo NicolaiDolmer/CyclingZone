@@ -49,6 +49,21 @@ function forcedState(): string | null {
 }
 forcedState();
 
+// #8024 · ?boughtKnowledge=on viser egne ryttere som med kontakten
+// bought_keeps_knowledge_8024 tændt (huskes i localStorage; =off slukker igen).
+const BOUGHT_KEY = "cz_mock_bought_knowledge";
+export function previewOwnRidersLearnOnly(): boolean {
+  try {
+    const param = new URLSearchParams(window.location.search).get("boughtKnowledge");
+    if (param === "on") localStorage.setItem(BOUGHT_KEY, "1");
+    if (param === "off") localStorage.removeItem(BOUGHT_KEY);
+    return localStorage.getItem(BOUGHT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+previewOwnRidersLearnOnly();
+
 const shown = (value: number, certainty: Certainty): PotentialViewShown => ({
   hidden: false, value, certainty, previousValue: null, previousCertainty: null, changedAt: null,
 });

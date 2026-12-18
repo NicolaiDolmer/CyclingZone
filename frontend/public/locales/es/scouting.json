@@ -107,6 +107,7 @@
   "potentialEstimate": {
     "learningBody": "Su primera estimación llega tras sus primeros entrenamientos en tu equipo.",
     "builtOnLabel": "Se basa en",
+    "learnOwnRiders": "Conoces mejor a tus propios corredores a medida que entrenan contigo.",
     "builtOnNamed": "{count, plural, one {# vistazo} other {# vistazos}} de {name} (ojeador de nivel {tier})",
     "builtOnDefault": "{count, plural, one {# vistazo} other {# vistazos}} del ojeador por defecto de tu equipo (valoración {overall})",
     "nextLookLabel": "Un vistazo más",
