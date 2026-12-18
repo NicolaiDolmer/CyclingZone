@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildIssueBody, classify, isGateOnly, LABEL_DESC, main, MARKER_LABEL, scheduledWorkflows } from './scheduled-red-twice.mjs';
+import { buildIssueBody, classify, isGateOnly, LABEL_DESC, main, MARKER_LABEL, SCHEDULE_LIMITS, scheduledWorkflows } from './scheduled-red-twice.mjs';
 
 const NOW = new Date('2026-12-18T07:30:00Z');
 
@@ -64,9 +64,13 @@ function fakeGh({ runs, issue = null, jobs = {} }) {
     calls.push(args);
     if (args[0] === 'run' && args[1] === 'view') return JSON.stringify({ jobs: jobs[args[2]] || [] });
     if (args[0] === 'run') {
+      // Som gh: filtrér på --branch, nyeste først, og hold --limit.
       const file = args[args.indexOf('--workflow') + 1];
       const event = args[args.indexOf('--event') + 1];
-      return JSON.stringify(runs[`${file}:${event}`] || []);
+      const branch = args.includes('--branch') ? args[args.indexOf('--branch') + 1] : null;
+      const limit = Number(args[args.indexOf('--limit') + 1]);
+      const all = (runs[`${file}:${event}`] || []).filter((r) => !branch || (r.headBranch ?? 'main') === branch);
+      return JSON.stringify([...all].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit));
     }
     if (args[0] === 'issue' && args[1] === 'list') return JSON.stringify(issue ? [{ number: issue }] : []);
     return '';
@@ -130,4 +134,24 @@ test('main: en grøn kørsel, hvor rapporten faktisk kørte, bryder rækken', ()
   const sched = [run('2026-12-15', 'failure', 21), run('2026-12-14', 'success', 22), run('2026-12-07', 'failure', 23)];
   const { gh } = fakeGh({ runs: { 'a.yml:schedule': sched }, jobs: { 22: [{ name: 'gate', conclusion: 'success' }, { name: 'report', conclusion: 'success' }] } });
   assert.equal(main(['--repo', 'o/r', '--dry-run'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() }).findings.length, 0);
+});
+
+test('main: grøn manuel kørsel fra en anden branch eller med kun gate-jobbet retter intet', () => {
+  const sched = { 'a.yml:schedule': [run('2026-12-14', 'failure', 31), run('2026-12-07', 'failure', 32)] };
+  const gateOnly = [{ name: 'gate', conclusion: 'success' }, { name: 'report', conclusion: 'skipped' }];
+  const other = { ...run('2026-12-15', 'success', 33), headBranch: 'fix/x' };
+  const gate = { ...run('2026-12-16', 'success', 34), headBranch: 'main' };
+  const opts = (dispatch) => { const { gh } = fakeGh({ runs: { ...sched, 'a.yml:workflow_dispatch': dispatch }, jobs: { 34: gateOnly } }); return { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() }; };
+  assert.equal(main(['--repo', 'o/r', '--dry-run'], opts([other, gate])).findings[0].state, 'red-twice');
+  const real = { ...run('2026-12-17', 'success', 35), headBranch: 'main' };
+  assert.equal(main(['--repo', 'o/r', '--dry-run'], opts([other, gate, real])).findings[0].state, 'fixed-pending');
+});
+
+test('main: loftet gælder før filtreringen, så der hentes flere, til to afgjorte kørsler er fundet', () => {
+  const cancelled = Array.from({ length: SCHEDULE_LIMITS[0] }, (_, i) => run(`2026-12-14T${String(10 + i).padStart(2, '0')}:00`, 'cancelled', 100 + i));
+  const { gh, calls } = fakeGh({ runs: { 'a.yml:schedule': [...cancelled, run('2026-12-07', 'failure', 41), run('2026-11-30', 'failure', 42)] } });
+  const res = main(['--repo', 'o/r', '--dry-run'], { gh, log: () => {}, now: NOW, workflowsDir: workflowsDir() });
+  assert.deepEqual(res.findings[0].runs.map((r) => r.databaseId), [41, 42]);
+  const limits = calls.filter((a) => a[0] === 'run' && a[1] === 'list' && a.includes('schedule')).map((a) => a[a.indexOf('--limit') + 1]);
+  assert.deepEqual(limits, ['10', '40']);
 });

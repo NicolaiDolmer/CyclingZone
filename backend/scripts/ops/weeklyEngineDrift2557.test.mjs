@@ -7,6 +7,7 @@ import {
   makeReadOnlyClient, raceGroupOfRace, renderReport, splitReport, summaryLine, windowOf, missingEnv, fetchRaw,
   executedStagesInWindow, wonFromBreakaway,
   ENGINE_TIMELINE_VERSION, REALISM_DRIFT_METRICS, buildRealismRaces, evaluateRealism, gapSeconds, realismSummaryLine, renderRealismSection,
+  EXIT_DEVIATIONS,
 } from "./weeklyEngineDrift2557.mjs";
 import { DRIFT_GROUPS, DRIFT_MEASURE_KEYS, parseWeeklyEngineDriftThresholds } from "../../lib/weeklyEngineDriftThresholds.ts";
 import { parseRealismGateBands } from "../../lib/realismGateBands.ts";
@@ -294,7 +295,8 @@ test("summaryLine og logfilen indeholder aldrig maalte tal", async () => {
     errorLog: (s) => logs.push(s),
     now: NOW,
   });
-  assert.equal(code, 1);
+  assert.equal(code, EXIT_DEVIATIONS);
+  assert.equal(EXIT_DEVIATIONS, 4, "exit 1 er Nodes nedbrudskode og må ikke betyde 'rapport leveret med fund' (#8331)");
   // #7588: realisme-linjen er kun en optaelling; uden baand er alle maalte realisme-maal manglende.
   assert.deepEqual(logs, [
     "weekly-engine-drift: 2 gates OK / 1 afvigelser, 1 uden nok data",
@@ -606,7 +608,7 @@ test("renderRealismSection: kvalitativ dansk tekst uden tal; manglende baand er 
   assert.doesNotMatch(missing, /\[OK\]/);
 });
 
-test("main: realisme-afvigelse giver exit 1 og alarm, selv naar andels-maalene er OK; Discord-teksten for realisme har ingen tal", async () => {
+test("main: realisme-afvigelse giver exit 4 og alarm, selv naar andels-maalene er OK; Discord-teksten for realisme har ingen tal", async () => {
   const logs = [];
   const sent = [];
   const code = await main({
@@ -616,7 +618,7 @@ test("main: realisme-afvigelse giver exit 1 og alarm, selv naar andels-maalene e
     fetchFn: async (url, init) => { sent.push(JSON.parse(init.body)); return { ok: true }; },
     log: (s) => logs.push(s), errorLog: (s) => logs.push(s), now: NOW,
   });
-  assert.equal(code, 1);
+  assert.equal(code, EXIT_DEVIATIONS);
   assert.deepEqual(logs, [
     "weekly-engine-drift: 1 gates OK / 0 afvigelser",
     "weekly-engine-drift: realisme 2 OK / 2 afvigelser, 1 uden nok data, 4 manglende",

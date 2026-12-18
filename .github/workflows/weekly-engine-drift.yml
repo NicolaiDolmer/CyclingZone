@@ -4,8 +4,8 @@ name: Weekly Engine Drift
 # Hver mandag 07:00 dansk tid maaler backend/scripts/ops/weeklyEngineDrift2557.mjs
 # ugens afviklede etaper pr. loebsgruppe (korte etapeloeb, Grand Tours, endagsloeb,
 # monumenter, U23/junior) og sammenligner med graenserne i den lukkede tabel private_config.
-# Rapporten er privat og gaar kun til Discord-ops. Ved afvigelse faar jobbet exit 1
-# og en alarm med @mention sendes foerst. Actions-loggen viser kun
+# Rapporten er privat og gaar kun til Discord-ops. Ved afvigelse returnerer scriptet
+# exit 4 (#8331: rapport leveret, jobbet groent med notits), og en alarm med @mention sendes foerst. Actions-loggen viser kun
 # "N gates OK / M afvigelser" (ingen maalte tal, ingen graenser).
 #
 # READ-ONLY mod prod: scriptet bruger en klient der kun kan SELECT.
@@ -104,14 +104,15 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}   # digest-kommentar (#9031), ingen Discord-ping
           WEEKLY_DRIFT_DAYS: ${{ github.event.inputs.days }}
           WEEKLY_DRIFT_DRY_RUN: ${{ github.event.inputs.dry_run }}
-        # #8331: exit 1 = maalte afvigelser, og de ER leveret til digest-issuet (#9031).
-        # Det er rapportens indhold, ikke en fejl i tjekket, saa kun exit 2 (konfiguration)
-        # og 3 (data/levering) farver koerslen roed. Ellers var den roed hver uge.
+        # #8331: exit 4 = maalte afvigelser, og rapporten ER leveret til digest-issuet (#9031).
+        # Det er rapportens indhold, ikke en fejl i tjekket, saa den er groen med en notits.
+        # Alt andet end 0 og 4 er roedt: 2 (konfiguration), 3 (data/levering) og 1, som er
+        # Nodes egen kode, naar scriptet aldrig kom i gang (fx en manglende import).
         run: |
           set +e
           node scripts/ops/weeklyEngineDrift2557.mjs
           code=$?
-          if [ "$code" -eq 1 ]; then
+          if [ "$code" -eq 4 ]; then
             echo "::notice::Ugerapporten fandt afvigelser; de staar i digest-issuet (#9031)."
             exit 0
           fi

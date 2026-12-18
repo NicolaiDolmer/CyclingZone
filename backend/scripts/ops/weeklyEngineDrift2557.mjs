@@ -63,9 +63,11 @@
  * intet baand, staar maalingen som "manglende", aldrig som OK. Realisme-afsnittet i rapporten
  * er kvalitativt: celle, maal og retning, ingen tal. Andels-maalene ovenfor er uaendrede.
  *
- * Exit: 0 = alt inden for graenserne (eller for lidt data) · 1 = mindst en afvigelse ·
- *       2 = konfigurationsfejl · 3 = data- eller leveringsfejl.
- *       Manglende realisme-baand giver ikke exit 1, men rapporten er aldrig groen saa laenge
+ * Exit: 0 = alt inden for graenserne (eller for lidt data) · 4 = mindst en afvigelse, og
+ *       rapporten ER leveret · 2 = konfigurationsfejl · 3 = data- eller leveringsfejl.
+ *       Exit 1 bruges ikke: det er Nodes egen kode for et nedbrud (fx en manglende import),
+ *       saa workflowet kan skelne "rapport leveret med fund" fra "scriptet startede aldrig"
+ *       (#8331). Manglende realisme-baand giver ikke exit 4, men rapporten er aldrig groen saa laenge
  *       en realisme-maaling mangler (gul farve og "manglende" i resumeet).
  */
 
@@ -790,6 +792,9 @@ function isMain() {
 /**
  * Kører rapporten. Alt IO kan injiceres (tests). Returnerer exit-koden; logger kun resumeet.
  */
+/** Rapporten er leveret og har mindst en afvigelse (#8331: ikke 1, som er Nodes nedbrudskode). */
+export const EXIT_DEVIATIONS = 4;
+
 export async function main({
   env = process.env,
   fetchFn = fetch,
@@ -881,7 +886,7 @@ export async function main({
       }
     }
   }
-  return totalDeviations(result) > 0 ? 1 : 0;
+  return totalDeviations(result) > 0 ? EXIT_DEVIATIONS : 0;
 }
 
 if (isMain()) {
