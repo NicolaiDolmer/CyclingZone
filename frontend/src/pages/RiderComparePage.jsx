@@ -43,7 +43,7 @@ const COMPARE_RIDER_COLUMNS = `id, firstname, lastname, birthdate, market_value,
 const STATS = ABILITY_STATS;
 
 function CompareRiderHeading({ rider, onRemove, t }) {
-  const ageBadge = rider.is_u25 ? t("compare.under25") : null;
+  const ageBadge = rider.is_u25 ? t("compare.u25") : null;
   return (
     <Section className="text-center">
       {/* P16 (#9447): krydset har en trykflade på 44 × 44 px på telefon og ved grov
