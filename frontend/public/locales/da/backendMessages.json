@@ -876,6 +876,18 @@
       "title": "Test fra Cycling Zone",
       "body": "Push virker på denne enhed."
     },
+    "auction": {
+      "riderFirst": "{rider}: {title}",
+      "outbid": {
+        "title": "{rider}: du er overbudt, {time} tilbage",
+        "titleNoTime": "{rider}: du er overbudt",
+        "body": "{bidder} byder {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Byd igen",
+        "open": "Åbn auktion"
+      }
+    },
     "deadline": {
       "more": "{count} til",
       "contract_expiring": {

@@ -46,6 +46,16 @@ export function isOverbidForMe(auction, teamId) {
   return Boolean(auction?.myHighestBid) && leaderId !== null && leaderId !== teamId;
 }
 
+/**
+ * #8784 (kontrol 18/12): vinderen af en AFSLUTTET auktion. Kun auktionens egne data:
+ * finaliseringen skriver vinderen i current_bidder_id. Rytterens nuværende hold tæller
+ * aldrig med, så et senere holdskifte kan ikke gøre sælgeren til vinder.
+ */
+export function getFinishedAuctionWinner(auction) {
+  const id = auction?.current_bidder_id ?? null;
+  return { id, name: id ? auction?.current_bidder?.name ?? null : null };
+}
+
 export function getAuctionLeaderName(auction) {
   if (auction?.current_bidder?.name) return auction.current_bidder.name;
   if (getAuctionLeaderId(auction) === auction?.seller_team_id) return auction?.seller?.name;
