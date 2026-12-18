@@ -19,12 +19,17 @@ import { previousCivilDate } from "./trainingDateReadiness.js";
 
 export const PREVIOUS_DATE_SETTLING = "previous_date_settling";
 
-// Kontakten: den cachede læsning (ingen ekstra kald i de fleste gem). Et cachet "off"
-// eller en dato bruges direkte. Svarer cachen intet (manglende række eller fejlet opslag),
-// læses frisk og strengt: manglende række = slukket, en fejl kaster (fail-closed).
+// Kontakten læses gennem flag-cachen (readFlagStage, 60 s). Genkontrol 18/12:
+// - Kun en cachet dato udløser den strenge, friske læsning og RPC'en. "off", en manglende
+//   række (caches også i 60 s) og et fejlet opslag lader gemmet passere som før #9435, så
+//   en timeout i app_config aldrig blokerer gem, mens kontakten er slukket.
+// - En cachet "off" kan lade gem passere op til 60 s efter tænding (P2, accepteret):
+//   tændingsdatoen sættes altid før midnat, og cachen er udløbet længe før gårsdagen
+//   bliver åben kl. 24.
+// - Er en dato cachet, er vagten fail-closed: den friske læsning og RPC'en kaster ved fejl.
 async function loadMidnightFrom(supabase) {
   const cached = await readFlagStage(supabase, TRAINING_MIDNIGHT_FROM_KEY);
-  if (typeof cached === "string") return parseTrainingMidnightFrom(cached);
+  if (typeof cached !== "string" || parseTrainingMidnightFrom(cached) === null) return null;
   return readTrainingMidnightFrom(supabase);
 }
 
