@@ -1841,13 +1841,12 @@ features:
     area: onboarding
     title_en: Smart signup league placement
     title_da: Smart ligaplacering ved tilmelding
-    state: building
+    state: live
     ssot: docs/GAME_INVARIANTS.md
+    flag: smart_signup_placement_enabled
     epic: 9307
-    verified: 2026-12-08
-    decision: ejer-beslutning
-    decide_by: 2026-12-27
-    note: Kontakt smart_signup_placement_enabled mangler i prod. Ejer-go efter verifikation og staging.
+    verified: 2026-12-18
+    note: "Tændt 18/12 (ejer-go, efter prøve på kopi 18/18)."
   - id: onboarding-first-session
     area: onboarding
     title_en: First session onboarding
