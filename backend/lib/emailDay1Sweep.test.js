@@ -465,7 +465,7 @@ test("no race on the calendar and a known next season: the pause mail with the s
 });
 
 test("no race on the calendar and no known next season: the pause mail without a date", async () => {
-  for (const seasons of [[ACTIVE], [ACTIVE, { id: "season-2", status: "upcoming", start_date: null }], []]) {
+  for (const seasons of [[ACTIVE], [ACTIVE, { id: "season-2", status: "upcoming", start_date: null }]]) {
     const { sendCalls } = await runPauseSweep(
       [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons, races: [] },
     );
@@ -519,15 +519,16 @@ test("only the team's own pool and the active season count as its calendar", asy
   assert.ok(sendCalls[0].text.includes("The next season starts on Monday, January 4,"));
 });
 
-test("no single active season, or a team without a pool, reads as a pause (the dashboard shows no races either)", async () => {
+test("no single active season: no day-1 mail, since no one trains (kontrol 18/12); a team without a pool reads as a pause", async () => {
   const twoActive = [ACTIVE, { id: "season-x", status: "active", start_date: "2026-08-01" }, UPCOMING];
-  for (const seasons of [[UPCOMING], twoActive]) {
+  for (const seasons of [[UPCOMING], twoActive, []]) {
     const calls = {};
     const { sendCalls } = await runPauseSweep(
       [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons, races: [OPEN_RACE], calls },
     );
-    assert.equal(sendCalls[0].subject, "Day 1: get your team ready");
-    assert.ok(sendCalls[0].text.includes("The next season starts on Monday, January 4,"));
+    // The pause mail promises daily training that counts in the new season. Without an
+    // active season that is not true, so the team gets no mail.
+    assert.equal(sendCalls.length, 0, `seasons: ${seasons.map((x) => x.status).join(",") || "none"}`);
     assert.equal(calls.races, undefined, "without an active season there is no calendar to read");
   }
   const calls = {};
@@ -610,7 +611,7 @@ test("which day-1 variant a team gets: results > open calendar > season pause wi
     ["no results, stage race under way without the team, date known", false, [STAGE_RACE_UNDER_WAY], [], [ACTIVE, UPCOMING], PAUSE, DATE],
     ["no results, empty calendar, date known", false, [], [], [ACTIVE, UPCOMING], PAUSE, DATE],
     ["no results, empty calendar, no upcoming season", false, [], [], [ACTIVE], PAUSE, NO_DATE],
-    ["no results, no active season, date known", false, [OPEN_RACE], [], [UPCOMING], PAUSE, DATE],
+    ["no results, no active season: no mail", false, [OPEN_RACE], [], [UPCOMING], null, null],
   ];
   for (const [label, hasResults, races, enteredRaceIds, seasons, subjects, sentences] of cases) {
     const rows = [mk("en", { created_at: PAUSE_CREATED }), mk("da", { created_at: PAUSE_CREATED })];
@@ -625,6 +626,7 @@ test("which day-1 variant a team gets: results > open calendar > season pause wi
       },
     );
     const byTeam = Object.fromEntries(sendCalls.map((c) => [c.teamId, c]));
+    if (!subjects) { assert.equal(sendCalls.length, 0, label); continue; }
     assert.deepEqual({ en: byTeam.en.subject, da: byTeam.da.subject }, { en: subjects[0], da: subjects[1] }, label);
     if (sentences) {
       assert.ok(byTeam.en.text.includes(`Team en is ready. ${sentences[0]}`), `${label}: EN body`);
@@ -649,6 +651,38 @@ test("a next season whose start date has passed is sent without the date (#8681)
     [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [ACTIVE, today], races: [] },
   );
   assert.ok(todayCalls[0].text.includes("The next season starts on Thursday, December 17,"), "today still counts");
+});
+
+test("the mail with a date carries its no-date version for a retry after the date (kontrol 18/12)", async () => {
+  const today = { id: "season-2", status: "upcoming", start_date: "2026-12-17" };
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [ACTIVE, today], races: [] },
+  );
+  const { retryFallback } = sendCalls[0];
+  assert.equal(retryFallback.validThrough, "2026-12-17");
+  assert.equal(retryFallback.subject, sendCalls[0].subject);
+  assert.ok(!retryFallback.text.includes("The next season starts on"));
+  assert.ok(!retryFallback.html.includes("The next season starts on"));
+  assert.ok(retryFallback.text.includes("Team t1 is ready. Your first race shows up on your dashboard"));
+  // Without a date there is nothing to go stale, so no fallback.
+  const { sendCalls: noDate } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [ACTIVE], races: [] },
+  );
+  assert.equal(noDate[0].retryFallback, undefined);
+});
+
+test("a pause mail without a date alarms Sentry once per run; with a date it does not (ejer 4/12, kontrol 18/12)", async () => {
+  const two = [mk("t1", { created_at: PAUSE_CREATED }), mk("t2", { created_at: PAUSE_CREATED })];
+  const emails = { "user-t1": "t1@example.com", "user-t2": "t2@example.com" };
+  const stale = { id: "season-2", status: "upcoming", start_date: "2026-12-16" };
+  for (const seasons of [[ACTIVE], [ACTIVE, stale]]) {
+    const { sendCalls, captured } = await runPauseSweep(two, emails, { seasons, races: [] });
+    assert.equal(sendCalls.length, 2);
+    assert.equal(captured.length, 1, "one alarm for the run, not one per mail");
+    assert.match(captured[0].message, /without a date to 2 team/);
+  }
+  const { captured } = await runPauseSweep(two, emails, { seasons: [ACTIVE, UPCOMING], races: [] });
+  assert.equal(captured.length, 0);
 });
 
 test("copenhagenDate reads the calendar day in Copenhagen, not UTC (#8681)", () => {

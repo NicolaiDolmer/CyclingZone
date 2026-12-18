@@ -315,3 +315,28 @@ test("readRetryStage: s6_season follows winback_send_enabled, not the legacy loo
   assert.equal(await readRetryStage(fake({ winback_send_enabled: false, email_loop_enabled: "on" }), "s6_season"), "off");
   assert.equal(await readRetryStage(fake({}), "s6_season"), "off");
 });
+
+test("#8681 (kontrol 18/12): a retry after the date has passed in Copenhagen sends the stored mail without the date", () =>
+  withResendKey(async () => {
+    const fallback = { validThrough: "2026-12-17", subject: "Day 1", html: "<p>no date</p>", text: "no date" };
+    const dated = { ...PAYLOAD, subject: "Day 1", html: "<p>starts 17 Dec</p>", text: "starts 17 Dec", fallback };
+    const rows = (payload) => [{ id: 1, dedupe_key: "day1:u", attempts: 1, retry_payload: payload, email_type: "day1" }];
+    const sentAt = async (now) => {
+      const { supabase } = makeSupabaseMock({ failedRows: rows(dated) });
+      const deps = { ...makeDeps(), now };
+      await processEmailRetryDrain({ supabase, ...deps });
+      return deps._sendCalls[0].payload;
+    };
+    // 23:59 Danish time on the start date: the date is still true.
+    assert.equal((await sentAt(new Date("2026-12-17T22:59:00Z"))).text, "starts 17 Dec");
+    // Just after Danish midnight: the stored mail without the date.
+    const after = await sentAt(new Date("2026-12-17T23:00:00Z"));
+    assert.equal(after.text, "no date");
+    assert.equal(after.html, "<p>no date</p>");
+    assert.deepEqual(after.to, [PAYLOAD.to]);
+    // A payload without a fallback is sent as stored, whatever the date.
+    const { supabase } = makeSupabaseMock({ failedRows: rows(PAYLOAD) });
+    const deps = { ...makeDeps(), now: new Date("2027-03-01T12:00:00Z") };
+    await processEmailRetryDrain({ supabase, ...deps });
+    assert.equal(deps._sendCalls[0].payload.text, PAYLOAD.text);
+  }));

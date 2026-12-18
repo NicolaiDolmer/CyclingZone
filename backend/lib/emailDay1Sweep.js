@@ -61,6 +61,7 @@ import { unsubscribeUrlForStage, assertUnsubSecretForStage } from "./emailUnsubU
 import { createEmailFailureCollector, postPermanentFailureAlert } from "./emailOpsAlert.js";
 import { recordEmailSweepRun } from "./emailHealthReport.js";
 import { captureException } from "./sentry.js";
+import { copenhagenDate } from "./copenhagenDate.js";
 
 export const DAY1_WINDOW_MIN_MS = 20 * 60 * 60 * 1000;
 export const DAY1_WINDOW_MAX_MS = 30 * 60 * 60 * 1000;
@@ -106,13 +107,8 @@ function raceView(race) {
 // read once and only when a team without results needs them; only the team's
 // own entries are read per team. A failed read is not kept: it throws for
 // that team, and the next team asks again.
-// Today's calendar date in Copenhagen as YYYY-MM-DD, to compare with
-// seasons.start_date (a date with no clock).
-export function copenhagenDate(now) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(now);
-}
+// Today's calendar date in Copenhagen as YYYY-MM-DD (lib/copenhagenDate.js).
+export { copenhagenDate };
 
 function createSeasonPauseReader(supabase, now) {
   const today = copenhagenDate(now);
@@ -165,7 +161,7 @@ function createSeasonPauseReader(supabase, now) {
     return nextSeasonStart;
   }
 
-  /** @returns {Promise<{seasonPause: boolean, nextSeasonStart: string|null}>} */
+  /** @returns {Promise<{seasonPause: boolean, nextSeasonStart: string|null, activeSeason: boolean}>} */
   return async function readSeasonPause(team) {
     const races = await readPoolRaces(team.league_division_id);
     let seasonPause = isSeasonPauseForTeam({ races, enteredRaceIds: new Set() });
@@ -184,7 +180,10 @@ function createSeasonPauseReader(supabase, now) {
       const enteredRaceIds = new Set((data || []).map((entry) => entry.race_id));
       seasonPause = isSeasonPauseForTeam({ races, enteredRaceIds });
     }
-    return { seasonPause, nextSeasonStart: seasonPause ? await readNextSeasonStart() : null };
+    // #8681 (kontrol 18/12): uden én aktiv sæson træner ingen, så pausens løfte om daglig
+    // træning er ikke sandt. Kalderen sender så ingen pausemail.
+    const activeSeason = (await readActiveSeasonId()) != null;
+    return { seasonPause, nextSeasonStart: seasonPause ? await readNextSeasonStart() : null, activeSeason };
   };
 }
 
@@ -229,6 +228,10 @@ export async function runEmailDay1Sweep({
   let failed = 0;
   const failureCollector = createEmailFailureCollector();
   const readSeasonPause = createSeasonPauseReader(supabase, now);
+  // Ejer 4/12 (#8681): næste sæsons dato skal altid være kendt. Går en pausemail ud uden
+  // dato (ingen kommende sæson, ingen dato eller en passeret dato), er det en fejl, der
+  // meldes til Sentry én gang pr. kørsel, så datoen bliver sat (kontrol 18/12).
+  let sentWithoutDate = 0;
 
   for (const team of candidates) {
     try {
@@ -247,14 +250,27 @@ export async function runEmailDay1Sweep({
 
       // #8681: a team with results gets the results mail whatever the calendar
       // says, so the pause is only read for a team without any.
-      const { seasonPause, nextSeasonStart } = hasResults
-        ? { seasonPause: false, nextSeasonStart: null }
+      const { seasonPause, nextSeasonStart, activeSeason } = hasResults
+        ? { seasonPause: false, nextSeasonStart: null, activeSeason: true }
         : await readSeasonPause(team);
+      // Pausemailen lover daglig træning, der tæller i den nye sæson. Uden aktiv sæson er
+      // det ikke sandt, og der er ingen anden sand dag 1-mail: holdet får ingen (kontrol 18/12).
+      if (seasonPause && !activeSeason) { skipped += 1; continue; }
 
       const unsubscribeUrl = unsubscribeUrlForStage({ userId: team.user_id, secret: unsubSecret, stage });
       const { subject, html, text } = buildDay1Email({
         teamName: team.name, hasResults, seasonPause, nextSeasonStart, unsubscribeUrl, language: userRow.language,
       });
+      // En mail med dato må ikke sendes igen, efter datoen er passeret (kontrol 18/12): et
+      // gensend gemmer derfor også mailen uden dato, som bruges fra dagen efter startdatoen.
+      const retryFallback = seasonPause && nextSeasonStart
+        ? {
+          validThrough: String(nextSeasonStart).slice(0, 10),
+          ...buildDay1Email({
+            teamName: team.name, hasResults, seasonPause, nextSeasonStart: null, unsubscribeUrl, language: userRow.language,
+          }),
+        }
+        : null;
       const result = await send({
         supabase,
         userId: team.user_id,
@@ -268,9 +284,12 @@ export async function runEmailDay1Sweep({
         unsubscribeUrl,
         stage,
         failureCollector,
+        ...(retryFallback ? { retryFallback } : {}),
       });
-      if (result?.status === "sent" || result?.status === "dry_run") sent += 1;
-      else skipped += 1;
+      if (result?.status === "sent" || result?.status === "dry_run") {
+        sent += 1;
+        if (seasonPause && !nextSeasonStart) sentWithoutDate += 1;
+      } else skipped += 1;
     } catch (err) {
       failed += 1;
       console.error(`  ❌ day1-email fejlede for hold ${team.id}:`, err?.message || err);
@@ -279,6 +298,13 @@ export async function runEmailDay1Sweep({
         extra: { teamId: team.id, userId: team.user_id },
       });
     }
+  }
+
+  if (sentWithoutDate > 0) {
+    captureExceptionFn(
+      new Error(`day1 season-pause mail sent without a date to ${sentWithoutDate} team(s): the next season start date is missing or has passed`),
+      { tags: { cron: "email-day1", reason: "next-season-date-missing" }, extra: { teams: sentWithoutDate } },
+    );
   }
 
   // ÉN samlet ops-alarm for koerslen (#2853) + tal til sundhedsrapporten.

@@ -48,6 +48,7 @@ import { readEmailLoopStage, EMAIL_LOOP_TYPE_KEYS } from "./emailLoopFlag.js";
 import { buildRetryDeadEmbed, postOpsEmbed } from "./emailOpsAlert.js";
 import { normalizeSupabaseErrorMessage } from "./supabaseErrorNormalize.js";
 import { captureException } from "./sentry.js";
+import { copenhagenDate } from "./copenhagenDate.js";
 
 const DRAIN_BATCH_SIZE = 25;
 const EMAIL_LOOP_TYPES = Object.keys(EMAIL_LOOP_TYPE_KEYS);
@@ -172,7 +173,11 @@ export async function processEmailRetryDrain({
       continue;
     }
 
-    const { to, subject, html, text, unsubscribeUrl } = row.retry_payload;
+    // #8681 (kontrol 18/12): en mail med en dato, der er passeret (dansk tid), sendes i sin
+    // gemte version uden dato. Uden fallback er gensendet uændret.
+    const { to, unsubscribeUrl, fallback } = row.retry_payload;
+    const stale = Boolean(fallback?.validThrough) && copenhagenDate(now) > fallback.validThrough;
+    const { subject, html, text } = stale ? fallback : row.retry_payload;
     const { data, error: sendError } = await sendViaResend({
       resend, to, subject, html, text, unsubscribeUrl, dedupeKey: row.dedupe_key,
     });
