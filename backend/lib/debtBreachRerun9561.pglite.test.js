@@ -99,3 +99,17 @@ test("#9561 før migrationen er lagt på, kører kørslen som før uden markør"
   const { streak, frozen } = await state();
   assert.deepEqual({ streak, frozen }, { streak: 1, frozen: true });
 });
+
+test("#9561 nulstillet tæller rydder markøren: et nyt brud i samme sæson tæller igen", async (t) => {
+  const { db, run, state } = await fixture(t);
+  await run();
+  assert.deepEqual(await state(), { streak: 1, frozen: true, marker: SEASON });
+  // Holdet afdrager under loftet, og sæsonstarten køres igen: tælleren nulstilles.
+  await db.query("UPDATE loans SET amount_remaining = 500000 WHERE team_id = $1", [TEAM]);
+  await run();
+  assert.deepEqual(await state(), { streak: 0, frozen: false, marker: null }, "markøren følger tælleren");
+  // Gælden stiger igen over loftet i samme sæson: bruddet tælles, så tælleren og frysningen passer sammen.
+  await db.query("UPDATE loans SET amount_remaining = 1000000 WHERE team_id = $1", [TEAM]);
+  await run();
+  assert.deepEqual(await state(), { streak: 1, frozen: true, marker: SEASON });
+});

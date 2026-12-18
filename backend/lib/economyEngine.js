@@ -1151,13 +1151,16 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     }
 
     // #9561 · Tæller og markør i samme UPDATE, så de aldrig kan skilles ad ved et nedbrud.
+    // Over loftet: markøren er sæsonen. Under loftet nulstilles begge, så et nyt brud
+    // i samme sæson tælles igen og frysning og tæller altid passer sammen.
     const breachUpdate = { debt_breach_streak: breachStreak, transfer_frozen: transferFrozen };
-    const markBreachSeason = interestExcludedDebt > debtCeiling && Boolean(seasonId);
+    const writeBreachMarker = Boolean(seasonId) || breachCountedSeasonId != null;
+    const breachMarker = interestExcludedDebt > debtCeiling && seasonId ? seasonId : null;
     let { error: breachUpdateError } = await supabaseClient
       .from("teams")
-      .update(markBreachSeason ? { ...breachUpdate, debt_breach_season_id: seasonId } : breachUpdate)
+      .update(writeBreachMarker ? { ...breachUpdate, debt_breach_season_id: breachMarker } : breachUpdate)
       .eq("id", team.id);
-    if (breachUpdateError && markBreachSeason && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
+    if (breachUpdateError && writeBreachMarker && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
       // Migrationen lægges på efter merge: indtil da skrives tælleren som før.
       ({ error: breachUpdateError } = await supabaseClient.from("teams").update(breachUpdate).eq("id", team.id));
     }
