@@ -244,6 +244,10 @@ function startLock(dir, flags, command, extraEnv = {}) {
     ["-NoProfile", "-File", SCRIPT, ...flags, "-SlotDir", dir, "--", ...command],
     { env: { ...baseEnv, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] },
   );
+  return trackRun(child);
+}
+
+function trackRun(child) {
   const run = { child, stdout: "", stderr: "" };
   child.stdout.setEncoding("utf8");
   child.stderr.setEncoding("utf8");
@@ -295,10 +299,13 @@ async function releaseHolders(runs) {
 // CI-flaken i wave-prioritetsproeven: holderen kom aldrig ind, og senere pwsh-kald i samme
 // koersel endte med status null (signal). entered() saa kun exitCode, der forbliver null for
 // en draebt proces, ventede 30 s og meldte ingen aarsag. Nu stopper den straks og navngiver den.
-test('a holder killed by a signal fails entered() at once and names the signal', { skip: !hasPwsh }, async () => {
+test('a holder killed by a signal fails entered() at once and names the signal', async t => {
+  // Fixture uden underprocesser: SIGKILL rammer selve processen, og intet barn kan holde stdio aabent.
   const dir = freshDir('killed-holder');
-  const run = runtimeHolder(dir, 'claude', 'killed', 1);
-  run.child.kill('SIGKILL');
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const run = Object.assign(trackRun(child), { marker: join(dir, 'entered-killed') });
+  t.after(() => withTimeout(run.done, 10000, 'killed holder'));
+  child.kill('SIGKILL');
   const started = performance.now();
   await assert.rejects(entered(run), /signal=SIGKILL/);
   assert.ok(performance.now() - started < 10000, 'a killed holder must not be awaited for the full process wait');
