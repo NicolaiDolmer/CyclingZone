@@ -307,6 +307,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
   // allerede står (aldrig to gange).
   // Kun håndhævet når seasonId er kendt — ældre/manuelle call-sites uden
   // seasonId falder tilbage til gammel adfærd (ingen per-sæson-nøgle at tjekke mod).
+  /** @type {Record<string, any> | null} */
   let existingSeasonLoan = null;
   if (seasonId) {
     const { data: existingLoan, error: existingError } = await client
@@ -347,6 +348,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
   // Prøv atomisk RPC først (serialiserer concurrent calls via pg_advisory_xact_lock).
   // RPC returnerer clamped loans-row, eller NULL hvis ingen headroom.
   // Falder tilbage til JS-clamp ved PGRST202 / "function does not exist" (legacy/test-mocks).
+  /** @type {any} */
   let loan = existingSeasonLoan;
   if (!loan && typeof client.rpc === "function") {
     const { data: rpcLoan, error: rpcError } = await client.rpc("create_emergency_loan_atomic", {
