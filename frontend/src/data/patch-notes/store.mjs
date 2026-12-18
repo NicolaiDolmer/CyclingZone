@@ -33,7 +33,10 @@ import { readReleased } from "./patch-notes/store.mjs";
 export const PATCHES = readReleased();
 `;
 export const RELEASED_FILE_RE = /^frontend\/src\/data\/patch-notes\/released\/[^/]+\.json$/;
-const VERSION_RE = /^\d+(?:\.\d+)+$/;
+// Samme format som CI's versionstjek (check-patch-notes-version.js): 2 eller 3 dele. Et
+// fjerde led (7.638.0.1) ville sortere og vises, men CI ville ikke se det (#8346).
+export const VERSION_RE = /^\d+(?:\.\d+){1,2}$/;
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HEADER = "export const PATCHES = [";
 
 export function isReleasedPath(file) {
@@ -74,6 +77,7 @@ export function parseEntry(name, text) {
   }
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`${name}: must be one JSON object`);
   if (typeof entry.version !== "string" || !VERSION_RE.test(entry.version)) throw new Error(`${name}: needs a valid "version"`);
+  if (typeof entry.date !== "string" || !DATE_RE.test(entry.date)) throw new Error(`${name}: needs a "date" as YYYY-MM-DD`);
   if (name !== releasedFileName(entry.version)) throw new Error(`${name}: file name must be ${releasedFileName(entry.version)}`);
   return entry;
 }

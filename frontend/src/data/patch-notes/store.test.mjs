@@ -46,6 +46,10 @@ test("parseEntry: ugyldig JSON, forkert form og forkert filnavn afvises", () => 
   assert.throws(() => parseEntry("1.2.json", "{ nope"), /1\.2\.json: invalid JSON/);
   assert.throws(() => parseEntry("1.2.json", "[]"), /one JSON object/);
   assert.throws(() => parseEntry("1.2.json", JSON.stringify({ version: "x" })), /valid "version"/);
+  // #8346: et fjerde led og en manglende/ugyldig dato afvises, ellers overser CI noten.
+  assert.throws(() => parseEntry("7.638.0.1.json", JSON.stringify({ ...entry("7.638"), version: "7.638.0.1" })), /valid "version"/);
+  assert.throws(() => parseEntry("1.2.json", JSON.stringify({ ...entry("1.2"), date: undefined })), /"date" as YYYY-MM-DD/);
+  assert.throws(() => parseEntry("1.2.json", JSON.stringify({ ...entry("1.2"), date: "18-12-2026" })), /"date" as YYYY-MM-DD/);
   assert.throws(() => parseEntry("1.3.json", JSON.stringify(entry("1.2"))), /file name must be 1\.2\.json/);
   assert.deepEqual(parseEntry("1.2.json", serializeEntry(entry("1.2"))), entry("1.2"));
 });

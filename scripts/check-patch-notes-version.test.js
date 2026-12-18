@@ -11,6 +11,8 @@ const os = require("node:os");
 const path = require("node:path");
 const {
   parseVersions,
+  invalidVersions,
+  futureDated,
   hasOptOutToken,
   arraysEqual,
   missingRollout,
@@ -294,4 +296,16 @@ test("en note dateret i fremtiden i released/ fejler vagten", () => {
   const res = runGuardIn({}, { released: { "1.2.json": '{ "version": "1.2", "date": "2999-01-01", "changes": [] }' } });
   assert.equal(res.status, 1);
   assert.match(res.stderr, /dated in the future/);
+});
+
+test("#8346: version og dato læses fra objekterne, også 7.638.0.1 og dato før version", () => {
+  const patches = [
+    { date: "2099-01-01", version: "7.639" },
+    { version: "7.638.0.1", date: "2099-01-02" },
+    { version: "7.637", date: "2026-12-01" },
+  ];
+  assert.deepEqual(invalidVersions(patches), ["7.638.0.1"]);
+  assert.deepEqual(futureDated(patches, "2026-12-18").map(e => e.version), ["7.639", "7.638.0.1"]);
+  assert.deepEqual(futureDated([{ version: "7.1", date: "18/12" }], "2026-12-18").map(e => e.version), ["7.1"], "ugyldig dato fanges også");
+  assert.deepEqual(invalidVersions([{ version: "7.1" }, { version: "7.1.2" }]), []);
 });

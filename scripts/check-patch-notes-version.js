@@ -69,6 +69,21 @@ function todayInCopenhagen() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Copenhagen" }).format(new Date());
 }
 
+// #8346: version og dato læses fra de parsede objekter, ikke med regex fra teksten. Regexen
+// ovenfor overså 7.638.0.1 (og dermed både versionen og datoen) og en dato, der står før
+// version i JSON'en.
+const VERSION_FORMAT = /^\d+(?:\.\d+){1,2}$/;
+function invalidVersions(patches) {
+  return (patches || []).map(p => p && p.version).filter(v => typeof v !== "string" || !VERSION_FORMAT.test(v)).map(String);
+}
+
+/** Noter med en dato efter `today` (YYYY-MM-DD), eller uden en gyldig dato. */
+function futureDated(patches, today) {
+  return (patches || [])
+    .map(p => ({ version: String(p.version), date: String(p.date) }))
+    .filter(entry => !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || entry.date > today);
+}
+
 function compareVersion(a, b) {
   const left = a.split(".").map(Number);
   const right = b.split(".").map(Number);
@@ -218,8 +233,12 @@ async function main() {
     fail(`${RELEASED_DIR} could not be read: ${error && /** @type {any} */ (error).message}`);
     return;
   }
-  const content = store.renderPatchesSource(patches);
-  const versions = parseVersions(content);
+  const versions = patches.map(p => p.version);
+  const badVersions = invalidVersions(patches);
+  if (badVersions.length > 0) {
+    fail(`Invalid PatchNotes versions (use 2 or 3 numeric parts): ${badVersions.join(", ")}.`);
+    return;
+  }
 
   if (versions.length === 0) {
     fail(`No version entries found in ${RELEASED_DIR}.`);
@@ -239,7 +258,7 @@ async function main() {
   }
 
   const today = todayInCopenhagen();
-  const future = parseDatedVersions(content).filter(entry => entry.date > today);
+  const future = futureDated(patches, today);
   if (future.length > 0) {
     fail(
       `PatchNotes dated in the future (today is ${today} in Europe/Copenhagen): `
@@ -259,7 +278,7 @@ async function main() {
   } catch {
     baseEntries = [];
   }
-  const baseVersions = parseVersions(store.renderPatchesSource(baseEntries));
+  const baseVersions = baseEntries.map(e => e.version);
 
   // Ændringer der IKKE rører den parsede versionsliste (kommentarer, typos,
   // formattering) skal ikke tvinge et version-bump (#2535). Enhver reel
@@ -336,6 +355,8 @@ async function main() {
 module.exports = {
   parseVersions,
   parseDatedVersions,
+  invalidVersions,
+  futureDated,
   todayInCopenhagen,
   compareVersion,
   hasOptOutToken,

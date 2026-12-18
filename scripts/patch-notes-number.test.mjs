@@ -190,9 +190,9 @@ test('bumpVersion og copenhagenDay', () => {
 
 test('assertNumbered: fanger dubletter, eksisterende versioner og forkert filnavn', () => {
   assert.throws(() => assertNumbered(['7.456', '7.456'], [], []), /dublet/);
-  const clash = { path: releasedPath('7.456'), text: serializeEntry({ version: '7.456', date: 'd', changes: [] }) };
+  const clash = { path: releasedPath('7.456'), text: serializeEntry({ version: '7.456', date: '2026-12-01', changes: [] }) };
   assert.throws(() => assertNumbered(BASE_VERSIONS, [clash], []), /findes allerede/);
-  const misnamed = { path: releasedPath('7.460'), text: serializeEntry({ version: '7.457', date: 'd', changes: [] }) };
+  const misnamed = { path: releasedPath('7.460'), text: serializeEntry({ version: '7.457', date: '2026-12-01', changes: [] }) };
   assert.throws(() => assertNumbered(BASE_VERSIONS, [misnamed], []), /file name must be/);
 });
 
