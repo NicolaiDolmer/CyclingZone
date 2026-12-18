@@ -66,6 +66,18 @@ test("scout()-dispatcheren vælger mellem de to uden selv at duplikere netværks
   );
 });
 
+// #9511 P1: profilhovedet læser prognosen fra den delte side-state (estimateFor), Scouting-fanen
+// fra sin egen rapport. Henter fanen en nyere række end hovedet, skal hovedet få samme tal,
+// ellers står to forskellige prognoser på samme side.
+test("Scouting-fanens rapport giver profilhovedet samme prognose (én kilde pr. side)", () => {
+  const tab = readFileSync(join(dir, "../components/rider/profile/RiderScoutingTab.jsx"), "utf8");
+  assert.match(src, /adoptReport/, "hooket kan tage rapportens prognose ind i den delte state");
+  assert.match(src, /const estimates = useMemo\(\(\) => mergeReportPrognoses\(fetchedEstimates, reportPrognoses\)/, "estimateFor læser skøn og rapport lagt sammen");
+  assert.match(src, /setReportPrognoses\(\(prev\) => rememberReportPrognosis\(prev, riderId, report\)\)/, "rapporten huskes for sig, så et senere skøn ikke kasserer den");
+  assert.match(tab, /adoptReport,\n {2}\} = scouting;/, "fanen tager adoptReport fra den delte state");
+  assert.match(tab, /adoptReport\?\.\(riderId, /, "fanen giver rapporten videre, når den er hentet");
+});
+
 test("#8878 startTargetJob(): dobbelttryk giver ét kald, og vagten slippes altid igen", () => {
   const body = src.slice(src.indexOf(HANDLERS[0].start), src.indexOf(HANDLERS[0].end));
   const has = body.indexOf("if (inFlightRef.current.has(riderId)) return { ok: true };");

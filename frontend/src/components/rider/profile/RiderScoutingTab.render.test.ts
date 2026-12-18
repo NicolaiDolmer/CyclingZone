@@ -101,13 +101,13 @@ test("#6110: hver type viser ét prognosetal og ét mærke, intet bånd og intet
   assert.match(html, /<span class="text-cz-1 font-bold">40<\/span><span class="text-cz-3"> · 50<\/span>/);
   assert.equal((html.match(/data-prognosis-mark/g) ?? []).length, TYPE_KEYS.length, "ét mærke pr. type");
   assert.doesNotMatch(html, /bg-cz-accent\/25/, "det skraverede bånd er væk");
-  assert.ok(html.includes(en.typesPaceNote), "noten forklarer den samme regel som prognosen");
-  assert.ok(!/shaded|band\b|range/i.test(`${en.typesLegendNoLoft} ${en.typesPaceNote}`), "teksterne taler ikke om bånd eller interval");
+  assert.ok(html.includes(en.typesLegendNoLoft), "linjen siger, hvad baren og mærket er");
+  assert.ok(!/shaded|band\b|range/i.test(en.typesLegendNoLoft), "teksten taler ikke om bånd eller interval");
 });
 
 test("#6110: dansk tekst under listen nævner hverken skraveret bånd eller interval", () => {
   const da = locale("da", "rider").profile.scouting;
-  for (const key of ["typesLegendNoLoft", "typesPaceNote", "recalcNote", "precisionNext", "precisionAtMax", "precisionUseless"]) {
+  for (const key of ["typesLegendNoLoft", "typesPaceNoteNormal", "recalcNote", "precisionNext", "precisionAtMax", "precisionUseless"]) {
     assert.ok(!/skraver|bånd|interval/i.test(da[key]), key);
     assert.ok(!da[key].includes("—"), `${key}: ingen tankestreg`);
   }
@@ -144,7 +144,7 @@ test("#6110: uden typer i rapporten er der ingen liste (uscoutet, AI-hold, akade
 
 // #9106 (ejer 3/12, retning B): andres og frie ryttere får potentiale pr. type, egne
 // ryttere uden træningsgrundlag også, med en forklaring. Egne med grundlag er uændrede.
-test("#9106: potentiale pr. type har egen overskrift, eget mærke og ingen fart-note", async () => {
+test("#9106: potentiale pr. type har egen overskrift, eget mærke og ingen note om træning", async () => {
   const html = render(await i18nFor("en"), { own: false, typesBasis: "potential" });
   const en = locale("en", "rider").profile.scouting;
   assert.ok(html.includes(en.typesTitlePotential), "overskriften siger potentiale");
@@ -152,7 +152,7 @@ test("#9106: potentiale pr. type har egen overskrift, eget mærke og ingen fart-
   assert.ok(html.includes(`>${en.primaryPotentialLabel}<`));
   assert.ok(html.includes(en.typesLegendPotential.split("'")[0]), "legenden om potentiale");
   assert.equal((html.match(/data-mark-kind="potential"/g) ?? []).length, TYPE_KEYS.length, "stiplet mærke pr. type");
-  assert.doesNotMatch(html, /scouting-types-pace-note/, "fart-noten hører til prognosen");
+  assert.doesNotMatch(html, /scouting-types-untrained-note/, "noten om træning hører til prognosen");
   assert.doesNotMatch(html, /scouting-types-no-basis/, "ingen forklaring på andres ryttere");
   assert.doesNotMatch(html, /profile\.scouting\./, "alle nøgler har en tekst");
 });
@@ -164,11 +164,10 @@ test("#9106: egen rytter uden træningsgrundlag får forklaringen over listen", 
   assert.ok(html.includes(da.typesTitlePotential));
 });
 
-test("#9106: egen rytter med grundlag er uændret (prognose-overskrift og fart-note)", async () => {
+test("#9106: egen rytter med grundlag viser prognose-overskriften", async () => {
   const html = render(await i18nFor("en"), { own: true, typesBasis: "prognosis" });
   const en = locale("en", "rider").profile.scouting;
   assert.ok(html.includes(`>${en.typesTitle}<`));
-  assert.match(html, /scouting-types-pace-note/);
   assert.equal((html.match(/data-mark-kind="prognosis"/g) ?? []).length, TYPE_KEYS.length);
 });
 
@@ -179,5 +178,117 @@ test("#9106: de nye tekster findes på alle sprog uden tankestreg", () => {
       assert.ok(typeof s[key] === "string" && s[key].length > 0, `${lang}.${key}`);
       assert.ok(!s[key].includes("—"), `${lang}.${key}: ingen tankestreg`);
     }
+  }
+});
+
+test("#9511: forbi toppen hedder tallet og listen bare \"Prognose\"; ingen tidsangivelse, på alle fem sprog", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const i18n = await i18nFor(lng);
+    const scouting = locale(lng, "rider").profile.scouting;
+    const number = locale(lng, "riders").potentialNumber;
+    const esc = (text: string) => text.replaceAll("'", "&#x27;");
+    const year = render(i18n, { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend", horizon: "year" } });
+    assert.match(year, /data-types-horizon="year"/);
+    for (const text of [number.prognosis, scouting.typesTitle, scouting.primaryProgressionLabel, scouting.typesLegendPastPeak]) {
+      assert.ok(year.includes(esc(text)), `${lng}: ${text}`);
+    }
+    assert.ok(!year.includes(esc(scouting.typesLegendNoLoft)), `${lng}: "ved toppen" passer ikke forbi toppen`);
+    for (const gone of ["prognosisYear", "prognosisYearTitle"]) assert.equal(number[gone], undefined, `${lng}: ${gone}`);
+    for (const gone of ["typesTitleYear", "primaryYearLabel", "typesLegendYear", "barYear"]) assert.equal(scouting[gone], undefined, `${lng}: ${gone}`);
+    const top = render(i18n, { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend" } });
+    assert.match(top, /data-types-horizon="top"/);
+    assert.ok(!top.includes(esc(scouting.typesLegendPastPeak)), lng);
+  }
+});
+
+test("#9230: uden træningsdage siger listen normal træning, aldrig hans egen træning", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const scouting = locale(lng, "rider").profile.scouting;
+    const esc = (text: string) => text.replaceAll("'", "&#x27;");
+    for (const extra of [{}, { horizon: "year" }]) {
+      const html = render(await i18nFor(lng), { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend", untrained: true, ...extra } });
+      assert.ok(html.includes(esc(scouting.typesSubtitleNormal)) && html.includes(esc(scouting.typesPaceNoteNormal)), lng);
+      assert.ok(!html.includes(esc(scouting.typesSubtitleNoLoft)), lng);
+      assert.ok(html.includes(esc(extra.horizon ? scouting.typesLegendPastPeak : scouting.typesLegendNoLoft)), lng);
+    }
+    const trained = render(await i18nFor(lng), { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend" } });
+    assert.doesNotMatch(trained, /scouting-types-untrained-note/, lng);
+  }
+});
+
+test("#9230: det store tal uden typeliste giver en kort linje, kun for egne ryttere", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const i18n = await i18nFor(lng);
+    const scouting = locale(lng, "rider").profile.scouting;
+    for (const horizon of [undefined, "year"]) {
+      const html = render(i18n, { own: true, types: undefined, typesPending: true, prognosisView: { hidden: false, value: 57, basis: "trend", horizon } });
+      assert.match(html, /data-testid="scouting-types-pending"/, lng);
+      assert.ok(html.includes(`>${scouting.typesPending}<`), lng);
+      assert.ok(html.includes(`>${scouting.typesTitle}<`), lng);
+    }
+    for (const over of [
+      { own: false, types: undefined, typesPending: true },
+      { own: true, types: undefined, prognosisView: { hidden: false, value: 57, basis: "trend" } },
+      { own: true, types: undefined, prognosisView: { hidden: true, reason: "pending" } },
+      { own: true, typesPending: true, prognosisView: { hidden: false, value: 57, basis: "trend" } },
+    ]) assert.doesNotMatch(render(i18n, over), /scouting-types-pending/, lng);
+  }
+});
+
+test("#9230: hver bar siger sin betydning til skærmlæsere, på alle fem sprog", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const i18n = await i18nFor(lng);
+    const scouting = locale(lng, "rider").profile.scouting;
+    const trend = { hidden: false, value: 57, basis: "trend" };
+    for (const [key, over] of [
+      ["barTop", { own: true, typesBasis: "prognosis", prognosisView: trend }],
+      ["barPrognosis", { own: true, typesBasis: "prognosis", prognosisView: { ...trend, horizon: "year" } }],
+      ["barPotential", { own: false, typesBasis: "potential" }],
+    ] as const) {
+      const html = render(i18n, over);
+      for (const row of types) {
+        const label = scouting[key].replace("{now}", row.now).replace("{prog}", row.prog);
+        assert.ok(html.includes(`role="img" aria-label="${label}"`), `${lng}.${key}: ${label}`);
+      }
+    }
+  }
+});
+
+test("#9230: Hjælp beskriver kun det, fanen viser", () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const text = locale(lng, "help").sections.riders.potentialBestRoleEstimate.text;
+    assert.doesNotMatch(text, /(approx\.|ca\.|aprox\.|env\.) 74|74 ·/, `${lng}: tallet står alene`);
+  }
+});
+
+test("#9230: en nykøbt rytter får synlig besked om, hvornår prognosen er klar", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const number = locale(lng, "riders").potentialNumber;
+    const html = render(await i18nFor(lng), { own: true, types: undefined, prognosisView: { hidden: true, reason: "pending" } });
+    assert.match(html, /data-testid="scouting-prognosis-pending"/);
+    assert.ok(html.includes(number.prognosisPendingTitle.replaceAll("'", "&#x27;")), lng);
+    assert.ok(!html.includes(number.prognosisNoEstimateTitle.replaceAll("'", "&#x27;")), lng);
+  }
+});
+
+test("#9230: samme ord for prognosen på hele kortet, på alle fem sprog", () => {
+  const other = { en: /projec/i, da: /projek/i, es: /proyec/i, fr: /projec|projet/i, nl: /(?<!naar )verwachting|rennertype/i };
+  for (const [lng, pattern] of Object.entries(other)) {
+    for (const [key, text] of Object.entries(locale(lng, "rider").profile.scouting)) {
+      if (typeof text === "string") assert.doesNotMatch(text, pattern, `${lng}.${key}`);
+    }
+  }
+});
+
+test("#9230: \"Bygger på\" vises kun for andres ryttere, for et eget skøn kan komme fra spejderens kig", async () => {
+  for (const lng of ["en", "da", "es", "fr", "nl"]) {
+    const i18n = await i18nFor(lng);
+    const label = locale(lng, "scouting").potentialEstimate.builtOnLabel;
+    const own = render(i18n, { own: true });
+    assert.doesNotMatch(own, /data-testid="scouting-built-on-row"/, lng);
+    assert.ok(!own.includes(`>${label}<`), lng);
+    const other = render(i18n, { own: false });
+    assert.match(other, /data-testid="scouting-built-on-row"/, lng);
+    assert.ok(other.includes(`>${label}<`), lng);
   }
 });

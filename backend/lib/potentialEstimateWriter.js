@@ -28,7 +28,7 @@ import {
   DEVELOPMENT_XP_FLAG_KEY, DEVELOPMENT_XP_PARAMS_KEY,
   isDevelopmentXpEnabled, readDevelopmentXpFromDate, readDevelopmentXpParams,
 } from "./developmentXpFlag.ts";
-import { expectedTopRating } from "./developmentXpExpectedTop.ts";
+import { expectedTopRating, lowestTopRating } from "./developmentXpExpectedTop.ts";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { ageForSeason } from "./riderSeasonAge.js";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
@@ -170,10 +170,11 @@ export function scoutKnowledgeForWrite({ stored = null, looks = 0, scoutTier = n
  * forventede topniveau. Uden den er det sande tal talent_ceiling som før. En rytter
  * uden sandt tal springes over og tælles i noCeiling. `originByRider` er krogen for
  * ejervalget 12/11 (knowledgeForOrigin) og er kun aktiv med `params.origin`.
+ * `lowestByRider` er den lavest mulige top pr. rytter; skønnet skrives aldrig under den (#9230).
  */
 export function planTeamEstimates({
   teamId, riders, storedByRider, looksByRider, datesByRider, staffSpeed = 0, scoutTier = null,
-  trigger, params, paramsVersion, now, truthByRider = null, originByRider = null,
+  trigger, params, paramsVersion, now, truthByRider = null, lowestByRider = null, originByRider = null,
 }) {
   const rows = [];
   const counts = { written: 0, changed: 0, kept: 0, noKnowledge: 0, noCeiling: 0 };
@@ -193,6 +194,7 @@ export function planTeamEstimates({
     const plan = planEstimateWrite({
       stored,
       truePot,
+      lowestTop: lowestByRider?.get(rider.id) ?? null,
       riderId: rider.id,
       teamId,
       knowledge: originByRider && params.origin
@@ -301,10 +303,11 @@ async function loadStaffSpeed(supabase, teamId) {
 const XP_ABILITY_COLUMNS = `rider_id, ${REGISTRY_ABILITY_KEYS.join(", ")}`;
 
 /**
- * Det sande tal pr. rytter under XP: forventet topniveau (spec 2026-11-06 §6).
+ * Rytterens to tal under XP: { top, lowest }. `top` er det sande tal, forventet topniveau
+ * (spec 2026-11-06 §6); `lowest` er den lavest mulige top, som skønnet aldrig må ligge under.
  * Kun når XP-modellen gælder for datoen. En rytter uden evner, alder eller aktiv
- * sæson får null og springes over: hellere intet skøn end et gættet.
- * Tallet bliver på serveren: det skrives kun som ceiling_at_write i den server-only
+ * sæson får null i begge og springes over: hellere intet skøn end et gættet.
+ * Det sande tal bliver på serveren: det skrives kun som ceiling_at_write i den server-only
  * tabel og vises aldrig, kun skønnet over det.
  *
  * `cache` (valgfri Map) gælder én kørsel over mange hold: det forventede topniveau
@@ -312,14 +315,15 @@ const XP_ABILITY_COLUMNS = `rider_id, ${REGISTRY_ABILITY_KEYS.join(", ")}`;
  * scoutet, regnes og læses kun én gang (søndagskørslen og tændingens backfill).
  */
 export async function loadExpectedTops(supabase, riderIds, developmentXp, { cache = null } = {}) {
+  const none = { top: null, lowest: null };
   const wanted = [...new Set((riderIds ?? []).filter(Boolean))];
   if (cache) {
     const missing = wanted.filter((id) => !cache.has(id));
     if (missing.length) for (const [id, top] of await loadExpectedTops(supabase, missing, developmentXp)) cache.set(id, top);
-    return new Map(wanted.map((id) => [id, cache.get(id) ?? null]));
+    return new Map(wanted.map((id) => [id, cache.get(id) ?? none]));
   }
   const ids = wanted;
-  const truth = new Map(ids.map((id) => [id, null]));
+  const truth = new Map(ids.map((id) => [id, none]));
   if (!ids.length) return truth;
   const [riderRows, abilityRows, season] = await Promise.all([
     fetchAllRowsChunkedIn(ids, (chunk) => supabase
@@ -333,16 +337,16 @@ export async function loadExpectedTops(supabase, riderIds, developmentXp, { cach
   if (!Number.isFinite(seasonNumber)) return truth;
   const abilities = new Map(abilityRows.map((row) => [row.rider_id, row]));
   for (const rider of riderRows) {
-    const top = expectedTopRating({
+    const input = {
       id: rider.id,
       abilities: abilities.get(rider.id) ?? null,
       age: ageForSeason(rider.birthdate, seasonNumber),
-      potentiale: rider.potentiale,
       primaryType: rider.primary_type,
       secondaryType: rider.secondary_type,
-    }, developmentXp);
+    };
+    const top = expectedTopRating({ ...input, potentiale: rider.potentiale }, developmentXp);
     // planEstimateWrite kræver 1-99; en rating på 0 er ikke et tal at skønne over.
-    truth.set(rider.id, top != null && top >= 1 ? top : null);
+    truth.set(rider.id, top != null && top >= 1 ? { top, lowest: lowestTopRating(input, developmentXp) } : none);
   }
   return truth;
 }
@@ -397,7 +401,7 @@ export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigge
   if (!candidates.length) return { rows: [], counts: emptyCounts(), context: null };
   const riderIds = candidates.map((rider) => rider.id);
   const ownIds = candidates.filter((rider) => rider.team_id === teamId).map((rider) => rider.id);
-  const [storedByRider, looksByRider, datesByRider, scoutTier, staffSpeed, truthByRider] = await Promise.all([
+  const [storedByRider, looksByRider, datesByRider, scoutTier, staffSpeed, tops] = await Promise.all([
     loadStoredEstimates(supabase, teamId, riderIds),
     loadLooks(supabase, teamId, riderIds),
     ownIds.length ? loadTrainingDates(supabase, teamId, ownIds) : new Map(),
@@ -406,9 +410,11 @@ export async function planTeamEstimatesFromDb({ supabase, teamId, riders, trigge
     // XP slukket: ingen ekstra opslag, og det sande tal er talent_ceiling som før.
     config.developmentXp ? loadExpectedTops(supabase, riderIds, config.developmentXp, { cache: config.truthCache ?? null }) : null,
   ]);
+  const pick = (key) => (tops ? new Map([...tops].map(([id, entry]) => [id, entry[key]])) : null);
   const context = {
     teamId, riders: candidates, storedByRider, looksByRider, datesByRider, staffSpeed, scoutTier,
-    params: config.params, paramsVersion: config.paramsVersion, now: now.toISOString(), truthByRider,
+    params: config.params, paramsVersion: config.paramsVersion, now: now.toISOString(),
+    truthByRider: pick("top"), lowestByRider: pick("lowest"),
   };
   const { rows, counts } = planTeamEstimates({ ...context, trigger });
   return { rows, counts, context };
@@ -434,6 +440,59 @@ export async function writeTeamEstimates({ supabase, teamId, riders, trigger, co
     supabase, teamId, riders: candidates.filter((rider) => lost.has(rider.id)), trigger, config, now, retryLost: false, scoutTier,
   });
   return { ...counts, written: counts.written + retried.written, kept: counts.kept + retried.kept };
+}
+
+// Så mange ryttere pr. portion, når bunden regnes; event-loopet får fri imellem.
+const RAISE_CHUNK_SIZE = 50;
+
+/**
+ * Den daglige kontrol af bunden (#9230): evnerne flytter sig hver dag, men skønnene skrives kun
+ * ved nyt kig, holdskifte og om søndagen. Hvert gemt skøn under rytterens lavest mulige top
+ * løftes til den. Kun tallet ændres, aldrig ordet, viden eller det loft, skønnet blev skrevet
+ * med. Idempotent. Læser ikke det skjulte potentiale.
+ * Returnerer { checked, raised }. Kaster ved databasefejl.
+ */
+export async function raiseEstimatesToLowest({ supabase, developmentXp, seasonNumber, now = new Date() }) {
+  if (!developmentXp || !Number.isFinite(seasonNumber) || !(await isPotentialEstimateWritesEnabled(supabase))) return { checked: 0, raised: 0 };
+  const stored = await fetchAllRows(() => supabase.from(POTENTIAL_ESTIMATES_TABLE)
+    .select("rider_id, team_id, value, certainty").order("rider_id").order("team_id"));
+  const byRider = new Map();
+  for (const row of stored) {
+    if (!byRider.has(row.rider_id)) byRider.set(row.rider_id, []);
+    byRider.get(row.rider_id).push(row);
+  }
+  const ids = [...byRider.keys()];
+  let raised = 0;
+  for (let i = 0; i < ids.length; i += RAISE_CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + RAISE_CHUNK_SIZE);
+    const [riders, abilityRows] = await Promise.all([
+      fetchAllRows(() => supabase.from("riders").select("id, birthdate, primary_type, secondary_type, is_retired").in("id", chunk).order("id")),
+      fetchAllRows(() => supabase.from("rider_derived_abilities").select(XP_ABILITY_COLUMNS).in("rider_id", chunk).order("rider_id")),
+    ]);
+    const abilities = new Map(abilityRows.map((row) => [row.rider_id, row]));
+    for (const rider of riders) {
+      if (rider.is_retired === true) continue;
+      const lowest = lowestTopRating({
+        id: rider.id, abilities: abilities.get(rider.id) ?? null, age: ageForSeason(rider.birthdate, seasonNumber),
+        primaryType: rider.primary_type, secondaryType: rider.secondary_type,
+      }, developmentXp);
+      if (lowest == null) continue;
+      const floor = Math.min(99, lowest);
+      for (const row of byRider.get(rider.id)) {
+        if (Number(row.value) >= floor) continue;
+        // Betinget på det læste tal OG ord: et nyt kig, der nåede at skrive imens, står, også når
+        // det kun skiftede ordet (#9511); ellers fik historikken et forældet ord. Løftet tages næste dag.
+        const { data, error } = await supabase.from(POTENTIAL_ESTIMATES_TABLE)
+          .update({ value: floor, previous_value: row.value, previous_certainty: row.certainty, changed_at: now.toISOString() })
+          .eq("rider_id", row.rider_id).eq("team_id", row.team_id).eq("value", row.value)
+          .eq("certainty", row.certainty).select("rider_id");
+        if (error) throw new Error(`${POTENTIAL_ESTIMATES_TABLE} raise: ${error.message}`);
+        raised += data?.length ?? 0;
+      }
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return { checked: stored.length, raised };
 }
 
 /** Hold der kan se et skøn: alle undtagen AI-hold og banken. */

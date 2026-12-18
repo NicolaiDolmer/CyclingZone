@@ -63,3 +63,29 @@ export function scoutSortValue(estimate) {
   if (!Number.isFinite(estimate.lo) || !Number.isFinite(estimate.hi)) return null;
   return (estimate.lo + estimate.hi) / 2;
 }
+
+/**
+ * #9511: profilhovedet og Scouting-fanen viser samme prognose, uanset hvad der kommer først.
+ * Fanens rapport er sidens nyeste læsning. Dens prognose huskes for sig (`reportPrognoses`)
+ * og lægges oven på skønnet, når det er hentet, også når skønnet kommer efter rapporten.
+ * Rene funktioner; begge returnerer det samme objekt, når intet ændres.
+ */
+export function rememberReportPrognosis(reportPrognoses, riderId, report) {
+  if (!riderId || !report || typeof report !== "object" || !("prognosisView" in report)) return reportPrognoses;
+  const next = report.prognosisView ?? null;
+  if (riderId in reportPrognoses && JSON.stringify(reportPrognoses[riderId]) === JSON.stringify(next)) return reportPrognoses;
+  return { ...reportPrognoses, [riderId]: next };
+}
+
+export function mergeReportPrognoses(estimates, reportPrognoses) {
+  let out = estimates;
+  for (const [riderId, prognosisView] of Object.entries(reportPrognoses ?? {})) {
+    const current = estimates?.[riderId];
+    // Et skøn, der ikke er hentet (eller ikke findes), opfindes ikke; rapporten venter på det.
+    if (!current || typeof current !== "object") continue;
+    if (JSON.stringify(current.prognosisView ?? null) === JSON.stringify(prognosisView)) continue;
+    if (out === estimates) out = { ...estimates };
+    out[riderId] = { ...current, prognosisView };
+  }
+  return out;
+}
