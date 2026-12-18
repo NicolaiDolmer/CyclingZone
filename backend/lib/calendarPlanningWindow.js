@@ -30,7 +30,7 @@
 //      SEASON_TRANSITION_PROCESSING_BUFFER_MINUTES. Skiftet kan ikke ske før, fordi
 //      sæsonafslutningen er spærret til sidste løb er afviklet. Er
 //      app_config.season_transition_planned_at sat og SENERE, vinder den. Kendes forrige
-//      sæsons etaper ikke, gælder konventionen (aftenen før første løbsdag kl. 18,
+//      sæsons etaper ikke, gælder konventionen (aftenen før første løbsdag kl. 17,
 //      seasonTransitionBoundary.js). Divisionens egen sidste etape tæller også (spiller-
 //      teksten lover 24 t fra den gamle sæsons sidste løb), men den ligger aldrig senere
 //      end det globale anker.
@@ -215,7 +215,7 @@ function validInstant(value, label) {
  * Hvornår en ny sæsons første etape tidligst må ligge (sæsonskifte-reglen).
  *
  * @param {{ from: Date, seasonTransitionAt?: Date|string|null, previousSeasonLastStageAt?: Date|string|null }} args
- *   seasonTransitionAt: undefined = udled konventionen (aftenen før første kalenderdag kl. 18,
+ *   seasonTransitionAt: undefined = udled konventionen (aftenen før første kalenderdag kl. 17,
  *     computeSeasonTransitionBoundary); null = reglen er slået fra (en pulje der aktiveres midt
  *     i en sæson er ikke en sæsonstart, §2e); en værdi = det faktiske sæsonskifte.
  *   previousSeasonLastStageAt: divisionens sidste etape i forrige sæson, hvis kendt.
@@ -255,7 +255,7 @@ export function latestInstant(values = []) {
  * (app_config.season_transition_planned_at) der ligger SENERE, vinder. Et planlagt skifte
  * der ligger tidligere, er umuligt (eller en efterladenskab fra en tidligere sæson) og taber.
  * Kendes forrige sæsons etaper ikke (første sæson, tom sæson), gælder den planlagte værdi,
- * og ellers konventionen: aftenen før første løbsdag kl. 18.
+ * og ellers konventionen: aftenen før første løbsdag kl. 17.
  *
  * Samme værdi sendes til kalenderen (seasonTransitionAt) og skrives til app_config ved
  * --apply, så de to aldrig kan komme ud af trit.
@@ -293,7 +293,7 @@ export function resolveEarliestSeasonTransition({
   }
   return {
     at: derived,
-    source: "konvention: aftenen før første løbsdag kl. 18" + (plannedValid ? " (app_config-værdien er ældre)" : ""),
+    source: "konvention: aftenen før første løbsdag kl. 17" + (plannedValid ? " (app_config-værdien er ældre)" : ""),
     earliestPossibleAt: null, plannedAt: plannedValid,
   };
 }

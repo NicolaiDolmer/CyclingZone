@@ -7,6 +7,7 @@ import { parseProBenefit } from "../lib/pro/proAccess.ts";
 import ProBenefitsSection from "../components/pro/ProBenefitsSection.tsx";
 import { resolveApiError } from "../lib/apiError";
 import { TERMS_VERSION } from "../lib/termsVersion.js";
+import { playAppHeaders } from "../pwa/playApp.ts"; // #6584
 import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import {
   PageHeader,
@@ -118,7 +119,7 @@ export default function ProUpgradePage() {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(`${API}/api/billing/checkout`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token}`, ...playAppHeaders() },
         body: JSON.stringify({
           interval: selectedInterval,
           currency,

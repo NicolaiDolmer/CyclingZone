@@ -332,4 +332,7 @@ export const UNMONITORED_CRON_TICKS = [
   // user_milestones. En ny Sentry-cron-monitor er en ny loebende udgift; fejl naar
   // Sentry via sweepens egen captureException.
   "journey-milestones",
+  // #9435: saesonskiftet er flag-gated, og en ny Sentry-cron-monitor er en ny loebende
+  // udgift. Jobbet sender selv status kl. 16.45 og 16.55 og alarm, naar det venter.
+  "season cutover",
 ];

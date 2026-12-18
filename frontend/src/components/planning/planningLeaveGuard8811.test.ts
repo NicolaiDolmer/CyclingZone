@@ -61,7 +61,7 @@ test("ledninger: siden spoerger foer vaelgeren, 'Tilbage til ugen' og et loeb fr
   assert.match(page, /window\.confirm\(tr\(key\)\)/);
   // Fladerne melder deres kladde op.
   assert.match(page, /<SeasonMatrixView onOpenRace=\{openRaceFromSeason\} onDirtyChange=\{setSeasonDirty\} needSquadCount=\{upcomingNeed\} \/>/);
-  assert.match(page, /<RaceHubBoard onDirtyChange=\{setBoardDirty\} \/>/);
+  assert.match(page, /<RaceHubBoard onDirtyChange=\{setBoardDirty\} rememberClears \/>/);
   // Den gamle Saeson-visning (uden linser) er ikke laengere monteret paa den nye side.
   assert.doesNotMatch(page, /racehub\/SeasonView\.jsx/);
 });
@@ -71,7 +71,7 @@ test("ledninger: matrixen og dags-tavlen melder kladden og nulstiller den, naar 
   assert.match(view, /onDirtyChange\?\.\(matrixDirty\);\s*\}, \[matrixDirty, onDirtyChange\]\);/);
   assert.match(view, /useEffect\(\(\) => \(\) => onDirtyChange\?\.\(false\), \[onDirtyChange\]\);/);
   const board = read("../racehub/RaceHubBoard.jsx");
-  assert.match(board, /export default function RaceHubBoard\(\{ onDirtyChange \} = \{\}\)/);
+  assert.match(board, /export default function RaceHubBoard\(\{ onDirtyChange, rememberClears = false \} = \{\}\)/);
   assert.match(board, /useEffect\(\(\) => \{ onDirtyChange\?\.\(boardDirty\); \}, \[boardDirty, onDirtyChange\]\);/);
   assert.match(board, /useEffect\(\(\) => \(\) => onDirtyChange\?\.\(false\), \[onDirtyChange\]\);/);
 });

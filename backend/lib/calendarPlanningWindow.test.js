@@ -118,13 +118,13 @@ test("#5592 gaten: en sidste løbsdag der slutter efter kl. 15 fældes; almindel
   assert.deepEqual(detectPlanningWindowViolations({ tier: 2, stageRows: rows }), [], "uden sidste løbsdag: intet at dømme");
 });
 
-test("#5592 sæsonskiftet: konventionen er aftenen før første kalenderdag kl. 18 → første etape tidligst kl. 18 dagen efter", () => {
+test("#5592 sæsonskiftet: konventionen er aftenen før første kalenderdag kl. 17 → første etape tidligst kl. 17 dagen efter", () => {
   const from = S4_FROM;
   assert.equal(firstCalendarDay(from), "2026-09-28");
   assert.equal(lastCalendarDay(from, 28), S4_LAST, "S4's 28 løbsdatoer slutter søndag 25/10");
   assert.equal(resolveSeasonWindow({ firstRaceDay: "2026-09-28", raceDays: 28 }).lastRaceDay, S4_LAST, "§2-vinduet (buildSeasonCalendar) = kalenderens sidste dato");
   const nb = resolveSeasonStartNotBefore({ from });
-  assert.equal(nb.toISOString(), "2026-09-28T16:00:00.000Z", "28/9 kl. 18 dansk tid (CEST)");
+  assert.equal(nb.toISOString(), "2026-09-28T15:00:00.000Z", "28/9 kl. 17 dansk tid (CEST)");
   assert.equal(resolveSeasonStartNotBefore({ from, seasonTransitionAt: null }), null, "null = slået fra (§2e)");
   assert.equal(
     resolveSeasonStartNotBefore({ from, seasonTransitionAt: "2026-09-27T18:30:00Z" }).toISOString(),
@@ -132,7 +132,7 @@ test("#5592 sæsonskiftet: konventionen er aftenen før første kalenderdag kl. 
   );
   assert.equal(
     resolveSeasonStartNotBefore({ from, previousSeasonLastStageAt: "2026-09-27T17:00:00Z" }).toISOString(),
-    "2026-09-28T17:00:00.000Z", "forrige sæsons sidste etape (19:00) er senere end skiftet (18:00) → den vinder",
+    "2026-09-28T17:00:00.000Z", "forrige sæsons sidste etape (19:00) er senere end skiftet (17:00) → den vinder",
   );
   assert.equal(
     resolveSeasonStartNotBefore({ from, seasonTransitionAt: null, previousSeasonLastStageAt: "2026-09-27T17:00:00Z" }).toISOString(),
@@ -233,19 +233,19 @@ test("#5592 et SENERE planlagt skifte (app_config) vinder; et tidligere kan ikke
   assert.equal(stale.at.toISOString(), "2026-09-27T17:30:00.000Z", "S3's efterladte skifte taber");
 });
 
-test("#5592 uden forrige sæsons etaper: det seneste af app_config og konventionen (aftenen før kl. 18)", () => {
+test("#5592 uden forrige sæsons etaper: det seneste af app_config og konventionen (aftenen før kl. 17)", () => {
   const firstRaceDay = "2026-09-28";
   const none = resolveEarliestSeasonTransition({ firstRaceDay });
-  assert.equal(none.at.toISOString(), "2026-09-27T16:00:00.000Z");
+  assert.equal(none.at.toISOString(), "2026-09-27T15:00:00.000Z");
   assert.match(none.source, /konvention/);
   const stale = resolveEarliestSeasonTransition({ plannedAt: "2026-08-27T16:00:00Z", firstRaceDay });
-  assert.equal(stale.at.toISOString(), "2026-09-27T16:00:00.000Z", "en efterladt værdi taber");
+  assert.equal(stale.at.toISOString(), "2026-09-27T15:00:00.000Z", "en efterladt værdi taber");
   assert.match(stale.source, /ældre/);
   const later = resolveEarliestSeasonTransition({ plannedAt: "2026-09-27T18:00:00Z", firstRaceDay });
   assert.equal(later.at.toISOString(), "2026-09-27T18:00:00.000Z");
   assert.equal(later.source, "app_config");
   const garbage = resolveEarliestSeasonTransition({ plannedAt: "ikke en dato", firstRaceDay });
-  assert.equal(garbage.at.toISOString(), "2026-09-27T16:00:00.000Z");
+  assert.equal(garbage.at.toISOString(), "2026-09-27T15:00:00.000Z");
   assert.throws(() => resolveEarliestSeasonTransition({ previousSeasonLastStageAt: "ikke en dato" }), /not a valid timestamp/);
 });
 
