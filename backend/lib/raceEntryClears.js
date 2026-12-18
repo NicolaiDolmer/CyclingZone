@@ -94,6 +94,8 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  * Rytterne fjernes i `save`, og
  * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
  *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
+ *   1b. I løb, der var tomme ved læsningen, slettes assistentens auto-rækker fra før mærket
+ *       (purgeAutoFillBeforeMark); løb med en manuel rytter røres ikke.
  *   2. `save` fjerner rytterne.
  *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev (se undoClearMarks):
  *   - Afvisningen er bekræftet (1 fejlede, eller `save` kaster en fejl med `rejected: true`): intet er
@@ -112,8 +114,16 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
   // Hvilke løb var tomme før? Kan det ikke læses, er intet skrevet endnu, og spilleren ser fejlen.
   const emptyBefore = raceIds.length ? await racesWithoutRiders({ supabase, teamId, raceIds }) : [];
   let saveRan = false;
+  let touched = []; // tomme-før-løb, hvor assistentens rester kan være slettet (se purgeAutoFillBeforeMark)
   try {
     await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
+    try {
+      ({ purged: touched } = await purgeAutoFillBeforeMark({ supabase, teamId, raceIds: emptyBefore }));
+    } catch (err) {
+      // Ukendt udfald af sletningen: alle målløbene kan være tømt, så deres mærker bliver stående.
+      if (Array.isArray(err?.purgeTargets) && err.rejected !== true) touched = err.purgeTargets;
+      throw err;
+    }
     saveRan = true;
     // Løb, der var tomme før, sendes ikke med i sletningen (Codex P1 på #9506, kontrol 9): så kan gemmet
     // ikke fjerne ryttere, en anden fane har sat ind siden læsningen, og oprydningen nedenfor er sikker.
@@ -121,7 +131,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
     await save(toEmpty);
   } catch (err) {
     // Afvisningen er bekræftet, hvis gemmet aldrig kørte, eller hvis `save` siger det (err.rejected).
-    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed: !saveRan || err?.rejected === true, emptyBefore, onError });
+    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed: !saveRan || err?.rejected === true, emptyBefore, touched, onError });
     throw err;
   }
   try {
@@ -134,6 +144,30 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
     const unmarked = await findEmptyUnmarkedRaces({ supabase, teamId, raceIds });
     if (unmarked.length) throw new Error(`race_entry_clears: ${unmarked.length} cleared race(s) left empty without a mark`, { cause: err });
   }
+}
+
+// Codex P1 på #9506 (69c9972e): assistenten kan indsætte ryttere i et løb, der var tomt ved læsningen,
+// før mærket er skrevet. Når mærket står, afviser apply_race_entry_unit_batch nye inserts under holdlåsen,
+// så auto-rækker i de løb er rester fra før mærket. De slettes, medmindre løbet nu har en manuel rytter: så
+// har en anden fane udtaget holdet, og det valg vinder over mærket (assistenten må top-fylde).
+// Læse- og sletningsfejl kaster, så Ryd aldrig svarer ok på et gæt. `purged`: løb, hvor noget blev slettet.
+async function purgeAutoFillBeforeMark({ supabase, teamId, raceIds }) {
+  if (!raceIds.length) return { purged: [] };
+  const manual = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
+    .select("race_id").eq("team_id", teamId).eq("is_auto_filled", false).in("race_id", ids).order("race_id").order("rider_id"));
+  const withManual = new Set(manual.map((r) => r.race_id));
+  const targets = raceIds.filter((id) => !withManual.has(id));
+  if (!targets.length) return { purged: [] };
+  // pagination-safe: sletning; svaret er kun de slettede rækkers race_id (hoejst holdets auto-ryttere i targets).
+  const { data, error, status } = await supabase.from("race_entries").delete()
+    .eq("team_id", teamId).eq("is_auto_filled", true).in("race_id", targets).select("race_id");
+  if (error) {
+    const err = new Error(`race_entries purge (clear): ${error.message}`);
+    err.rejected = isConfirmedDbRejection(error, status);
+    err.purgeTargets = targets;
+    throw err;
+  }
+  return { purged: [...new Set((data || []).map((r) => r.race_id))] };
 }
 
 // Løb, der hverken har markering eller ryttere. Kaster, hvis det ikke kan læses: så kan gemmet ikke
@@ -160,8 +194,9 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 //   Det sikre valg er, at løbet forbliver ryddet. Spilleren har fået gemmets fejl og kan gemme igen.
 // - Løb, der var tomme FØR gemmet (`emptyBefore`), mister altid dette gems markering: sletningen kan ikke
 //   have ændret dem (de sendes ikke med i sletningen), så et ukendt udfald er her kendt (Codex P1 på #9507).
-async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, emptyBefore = [], onError }) {
-  const drop = confirmed ? raceIds : emptyBefore;
+// - Løb, hvor assistentens rester kan være slettet (`touched`), beholder altid mærket: de kan stå tomme nu.
+async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, emptyBefore = [], touched = [], onError }) {
+  const drop = (confirmed ? raceIds : emptyBefore).filter((id) => !touched.includes(id));
   if (!drop.length) return;
   try {
     const { error } = await supabase.from("race_entry_clears")
