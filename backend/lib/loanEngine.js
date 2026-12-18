@@ -299,9 +299,15 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
   // #2301 · App-guard: maks ét emergency-lån pr. (team, season). Tjekkes FØR
   // config/RPC/balance-kreditering — cron-genkørsel af season-start (fx løn
   // sprunget over pga. idempotent debitTeam, men balance stadig < løn) må
-  // IKKE udstede et nyt lån oveni. No-op: returnér det eksisterende lån.
+  // IKKE udstede et nyt lån oveni.
+  // #9543 · Men et eksisterende lån er ikke bevis for, at holdet fik pengene: går
+  // kørslen ned mellem låneindsættelsen og krediteringen, ville genkørslen ellers
+  // efterlade gæld uden udbetaling. Det eksisterende lån går derfor videre til
+  // krediteringen nedenfor, hvis idempotency-nøgle springer over, når krediteringen
+  // allerede står (aldrig to gange).
   // Kun håndhævet når seasonId er kendt — ældre/manuelle call-sites uden
   // seasonId falder tilbage til gammel adfærd (ingen per-sæson-nøgle at tjekke mod).
+  let existingSeasonLoan = null;
   if (seasonId) {
     const { data: existingLoan, error: existingError } = await client
       .from("loans")
@@ -312,8 +318,8 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
       .maybeSingle();
     if (existingError) throw existingError;
     if (existingLoan) {
-      console.log(`  ↩️  Emergency-lån for team ${teamId} sæson ${seasonId} findes allerede — no-op (idempotent)`);
-      return existingLoan;
+      console.log(`  ↩️  Emergency-lån for team ${teamId} sæson ${seasonId} findes allerede: intet nyt lån, krediteringen tjekkes`);
+      existingSeasonLoan = existingLoan;
     }
   }
 
@@ -341,8 +347,8 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
   // Prøv atomisk RPC først (serialiserer concurrent calls via pg_advisory_xact_lock).
   // RPC returnerer clamped loans-row, eller NULL hvis ingen headroom.
   // Falder tilbage til JS-clamp ved PGRST202 / "function does not exist" (legacy/test-mocks).
-  let loan;
-  if (typeof client.rpc === "function") {
+  let loan = existingSeasonLoan;
+  if (!loan && typeof client.rpc === "function") {
     const { data: rpcLoan, error: rpcError } = await client.rpc("create_emergency_loan_atomic", {
       p_team_id: teamId,
       p_amount_needed: amountNeeded,
