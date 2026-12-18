@@ -8,6 +8,7 @@
 import { SCOUT_JOB_CONFIG } from "./scoutEngine.js";
 import { SCOUTING_CONFIG } from "./scouting.js";
 import { notifyScoutReportReady } from "./notificationService.js"; // #2945
+import { captureException } from "./sentry.js";
 import { recordScoutLooks } from "./potentialEstimateWriter.js"; // #7685
 import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 
@@ -74,6 +75,22 @@ export async function completeTargetAssignment({ supabase, assignment, notify = 
   await notify({ supabase, assignment: { ...assignment, status: "completed" } });
 }
 
+// Giv en claimet opgave tilbage, når kigget ikke blev skrevet. Kun hvis den stadig står
+// som denne claim satte den; en fejl her logges ikke væk, men den oprindelige fejl vinder.
+async function releaseTargetClaim({ supabase, assignment }) {
+  try {
+    const { error } = await supabase
+      .from("scout_assignments")
+      .update({ status: "active", completed_at: null, result: null })
+      .eq("id", assignment.id)
+      .eq("status", "completed");
+    if (error) throw new Error(`scout_assignments release: ${error.message}`);
+  } catch (releaseErr) {
+    // Den oprindelige fejl kastes af kalderen; denne meldes til Sentry.
+    captureException(releaseErr, { tags: { area: "scoutTargetMaturation", step: "releaseClaim" }, assignmentId: assignment.id });
+  }
+}
+
 // Lazy-stien (kaldes ved hver visning af Scouting-centralen): claim FØRST via
 // status-conditional update — ved samtidige kald (dashboard + central åbnes
 // parallelt, dobbelt Railway-boot) vinder præcis én, og kun vinderen indsætter
@@ -111,7 +128,15 @@ export async function lazyCompleteDueTargetAssignments({
     if (claimErr) throw new Error(`scout_assignments claim: ${claimErr.message}`);
     if (!claimed || claimed.length === 0) continue;
 
-    await insertTargetActions({ supabase, assignment, now });
+    // #8878 (kontrol 18/12): claim'en melder opgaven færdig, før kigget er skrevet.
+    // Fejler skrivningen, sættes opgaven tilbage til aktiv, så den stadig tæller som
+    // i gang (ingen ny betaling for samme kig) og næste kald skriver kigget.
+    try {
+      await insertTargetActions({ supabase, assignment, now });
+    } catch (err) {
+      await releaseTargetClaim({ supabase, assignment });
+      throw err;
+    }
     // #2945: dette er hovedstien (#2644 ~30 min) — kaldt inde i en GET-request,
     // så notify() må ALDRIG kaste (notifyScoutReportReady isolerer selv sine fejl).
     await notify({ supabase, assignment: { ...assignment, status: "completed" }, now });

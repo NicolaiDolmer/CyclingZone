@@ -137,15 +137,22 @@ test("#8878: et klik, mens modningen er ved at skrive kigget, betaler ikke igen"
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
 
-test("#8878: går modningen i stå før kigget, er rytteren kun låst kortvarigt", async (t) => {
+test("#8878: fejler skrivningen af kigget, er opgaven stadig i gang, og spilleren betaler ikke igen", async (t) => {
   const db = await setup(t);
-  await start(db, NOW);
+  const first = await start(db, NOW);
   await assert.rejects(mature(db, LATER, { beforeLook: async () => { throw new Error("afbrudt"); } }), /afbrudt/);
-  assert.equal((await start(db, LATER)).alreadyActive, true);
+  const { rows: [job] } = await db.query("SELECT status, completed_at FROM scout_assignments WHERE id = $1", [first.assignment.id]);
+  assert.deepEqual({ status: job.status, completed_at: job.completed_at }, { status: "active", completed_at: null }, "claim'en er givet tilbage");
   const muchLater = new Date(LATER.getTime() + 60 * 60_000);
-  const again = await start(db, muchLater);
-  assert.equal(again.ok, true);
-  assert.equal(again.alreadyActive, undefined);
+  for (const clock of [LATER, muchLater]) {
+    const again = await start(db, clock);
+    assert.equal(again.alreadyActive, true, "samme kig, ikke et nyt");
+    assert.equal(again.assignment.id, first.assignment.id);
+  }
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 3 });
+  assert.equal((await mature(db, muchLater)).completed, 1, "næste modning skriver kigget");
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
+  assert.deepEqual(await start(db, muchLater), { ok: false, error: "max_level" }, "kigget har nulstillet faldet");
 });
 
 test("#8878: det første kald tog de sidste penge → det næste får samme kig, ikke et afslag", async (t) => {

@@ -1209,3 +1209,25 @@ test("#3854 loadReportScoutsForRiders: slukket → holdets stærkeste for alle (
   assert.equal(scoutFor("rider-a").id, "staff-strong");
   assert.equal(scoutFor("rider-b").id, "staff-strong");
 });
+
+test("#8878 (kontrol 18/12): kontakten slukket → capacity før max_level, dubletkald er et afslag, egne ryttere afvises stadig", async () => {
+  // Ejer 18/12: "man skal aldrig kunne spejde egne ryttere", også med kontakten slukket.
+  const own = fullyScouted({ riderTeam: "team-1", scoutActions: [], estimateStage: "off" });
+  assert.deepEqual(await startTargetAssignment(START, own, NOW), { ok: false, error: "own_rider" });
+  assert.equal(own.state.finance_transactions.length, 0);
+  // Fuldt scoutet og spejderen optaget: main svarer capacity, ikke max_level.
+  const busy = [1, 2].map((n) => ({ id: `m${n}`, team_id: "team-1", status: "active", kind: "mission", staff_id: "staff-1" }));
+  assert.equal((await startTargetAssignment(START, fullyScouted({ estimateStage: "off", scoutPerStaff: "on", assignments: busy }), NOW)).error, "capacity");
+  // Fuldt scoutet med ledig spejder: max_level, også når ordet er faldet.
+  const faded = fullyScouted({ estimateStage: "off" });
+  assert.deepEqual(await startTargetAssignment(START, faded, NOW), { ok: false, error: "max_level" });
+  assert.equal(faded.state.finance_transactions.length, 0);
+  // Dubletkald: det første starter og betaler, de andre får afslag, ingen succes.
+  const twice = fullyScouted({ estimateStage: "off", scoutActions: [] });
+  const results = await Promise.all([1, 2, 3].map(() => startTargetAssignment(START, twice, NOW)));
+  const late = await startTargetAssignment(START, twice, NOW);
+  assert.equal(results.filter((r) => r.ok).length, 1, JSON.stringify(results));
+  assert.ok([...results.filter((r) => !r.ok), late].every((r) => r.ok === false && r.alreadyActive === undefined), JSON.stringify(late));
+  assert.equal(twice.state.assignments.length, 1);
+  assert.equal(twice.state.finance_transactions.length, 1);
+});
