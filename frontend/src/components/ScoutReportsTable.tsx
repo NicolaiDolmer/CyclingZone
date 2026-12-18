@@ -235,7 +235,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       header: t("reports.headers.type"),
       sortKey: "_type",
       compact: true,
-      render: (r: (typeof rows)[number]) => <RiderTypeBadge primaryType={r.rider.primary_type} secondaryType={r.rider.secondary_type} stacked />,
+      render: (r: (typeof rows)[number]) => <RiderTypeBadge primaryType={r.rider.primary_type} secondaryType={r.rider.secondary_type} appearance="text" wrap />,
     },
     {
       key: "age",

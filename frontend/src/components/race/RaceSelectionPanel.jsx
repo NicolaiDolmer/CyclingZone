@@ -24,6 +24,7 @@ import {
 } from "../../lib/raceSelectionDraft.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "../../lib/reloadGate.js";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
+import RiderTypeCardText from "./RiderTypeCardText.tsx"; // #9447
 import TimeLimitRiskMark from "./TimeLimitRiskMark.tsx"; // #7715
 import { selectionTimeLimitRisk } from "../../lib/timeLimitRisk7715.ts"; // #7715
 import FitBar from "../racehub/FitBar.jsx";
@@ -742,7 +743,7 @@ export default function RaceSelectionPanel({
                         {t("selection.freeRole")}
                       </span>
                     )}
-                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
+                    <RiderTypeCardText primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
                   </div>
                   {/* #7715: i begge visninger, ligesom ved navnet på desktop. */}
                   {selectionTimeLimitRisk(rider, selectedStageIndex) && <div className="mt-1.5"><TimeLimitRiskMark /></div>}
@@ -887,7 +888,8 @@ export default function RaceSelectionPanel({
                     </div>
                   </td>
                   <td className="px-4 py-2.5">
-                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
+                    {/* #9447 (ejer 17/12): naturlig rolle er almindelig tekst i alle tabeller. */}
+                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} appearance="text" wrap />
                   </td>
                   {viewMode === "abilities" ? (
                     STATS.map(({ key }) => (
