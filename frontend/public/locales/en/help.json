@@ -38,6 +38,10 @@
       "mobileTables": {
         "title": "Tables on mobile",
         "text": "On mobile, tables like your squad, rankings and the rider database show your name column plus three key stats at a time instead of a wide table you scroll sideways through. Chips above the table let you swap which three stats are shown, and your choice is remembered separately for each table. Tap \"Full table\" to open every column at once, with the name column locked in place while you scroll through the rest."
+      },
+      "keyboardShortcuts": {
+        "title": "Keyboard shortcuts",
+        "text": "On a computer you can get around with the keyboard. Press ? to see every shortcut, / to jump to the search field on the page, and G followed by a letter to go to a page, for example G then H for My Team. Nothing happens while you type in a field. If you use a screen reader or voice control, you can switch off the single-key shortcuts in the list."
       }
     },
     "board": {

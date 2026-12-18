@@ -38,6 +38,10 @@
       "mobileTables": {
         "title": "Tablas en el móvil",
         "text": "En el móvil, las tablas como tu plantilla, los rankings y la base de datos de ciclistas muestran la columna del nombre más tres estadísticas clave a la vez, en lugar de una tabla ancha por la que te desplazas de lado. Unas etiquetas encima de la tabla te permiten cambiar qué tres estadísticas se muestran, y tu elección se recuerda por separado para cada tabla. Toca “Tabla completa” para abrir todas las columnas a la vez, con la columna del nombre fija mientras recorres el resto."
+      },
+      "keyboardShortcuts": {
+        "title": "Atajos de teclado",
+        "text": "En un ordenador puedes moverte con el teclado. Pulsa ? para ver todos los atajos, / para ir al campo de búsqueda de la página y G seguida de una letra para ir a una página, por ejemplo G y luego H para Mi equipo. No pasa nada mientras escribes en un campo. Si usas un lector de pantalla o control por voz, puedes desactivar los atajos de una sola tecla en la lista."
       }
     },
     "board": {
