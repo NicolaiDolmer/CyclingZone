@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "interface",
+      "en": {
+        "title": "Easier to remove a rider on your phone",
+        "body": "The button that removes a rider from a race is now big enough for your thumb, and the switches on Planning match the rest of the game."
+      },
+      "da": {
+        "title": "Nemmere at fjerne en rytter på telefon",
+        "body": "Knappen, der fjerner en rytter fra et løb, er nu stor nok til tommelfingeren, og skifterne på Planlægning ligner resten af spillet."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}
