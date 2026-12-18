@@ -45,6 +45,8 @@ const D3 = [4, 5, 6, 7]; // tier 3-puljer
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("da-DK");
 
 async function main() {
+  // Ét ur for hele kørslen (regel 16): lånespærringen regner kontoalder fra det.
+  const now = new Date();
   const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
 
   const { data: season, error: sErr } = await supabase.from("seasons").select("id, number, start_date").eq("status", "active").maybeSingle();
@@ -147,7 +149,7 @@ async function main() {
   for (const t of negatives) {
     const { data: existingLoan } = await supabase.from("loans").select("id").eq("team_id", t.id).eq("loan_type", "reset").eq("status", "active").limit(1);
     if (existingLoan && existingLoan.length) { console.log(`   reset-lån findes allerede for ${t.name} — springer over`); continue; }
-    await createLoan(t.id, "reset", t.loan, supabase, { actorType: "system", actorId: null });
+    await createLoan(t.id, "reset", t.loan, supabase, { actorType: "system", actorId: null }, now);
   }
   // 9. Materialisér den nye D3-kalender.
   const applied = await materializeTierCalendars({
