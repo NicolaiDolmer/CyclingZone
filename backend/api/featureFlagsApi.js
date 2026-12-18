@@ -31,6 +31,7 @@ import { evaluateFlagStage } from "../lib/featureStage.js";
 import { TRAIN_NOW_BONUS_FLAG_KEY } from "../lib/trainNowBonus7737.ts";
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "../lib/trainNowFlagStages.js";
 import { PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS } from "../lib/stageFlagCatalog.js";
+import { isMidnightSettledDate, parseTrainingMidnightFrom, TRAINING_MIDNIGHT_FROM_KEY } from "../lib/trainingMidnight.js";
 import { DEVELOPMENT_CURVE_B_FLAG_KEY, readDevelopmentCurveBParams } from "../lib/developmentCurveBFlag.ts";
 import { DEVELOPMENT_XP_FLAG_KEY, loadDevelopmentXp } from "../lib/developmentXpFlag.ts";
 import { copenhagenDateString } from "../lib/copenhagenTime.js";
@@ -54,7 +55,8 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
   const keys = PLAYER_VISIBLE_FLAG_KEYS;
   let stages;
   try {
-    const { data, error } = await supabase.from("app_config").select("key,value").in("key", keys);
+    // #9435: training_midnight_from laeses i samme opslag; kun det afledte ja/nej forlader serveren.
+    const { data, error } = await supabase.from("app_config").select("key,value").in("key", [...keys, TRAINING_MIDNIGHT_FROM_KEY]);
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error("feature flags: invalid app_config response");
     stages = new Map(data.map(({ key, value }) => [key, value]));
@@ -124,6 +126,14 @@ export async function readPlayerFeatureFlags(supabase, { isBetaTester = false, r
         reportError(error, { tags: { route: "/feature-flags", read: "condition_model_v2" } });
       }
     }
+  }
+  // #9435 pakke 0: Hjaelp beskriver afregningen kl. 24 fra og med tændingsdatoen, samme regel som
+  // afregningen selv (isMidnightSettledDate). En ugyldig værdi er off og meldes; datoen sendes aldrig.
+  try {
+    flags.training_midnight_settlement = isMidnightSettledDate(today(), parseTrainingMidnightFrom(stages.get(TRAINING_MIDNIGHT_FROM_KEY) ?? null));
+  } catch (error) {
+    flags.training_midnight_settlement = false;
+    reportError(error, { tags: { route: "/feature-flags", read: TRAINING_MIDNIGHT_FROM_KEY } });
   }
   if (flags.auto_accept_enabled) {
     try { flags.auto_accept_enabled = await isMarketTransportEnabled2176(supabase); }

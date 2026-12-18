@@ -96,7 +96,8 @@ const faqVisible = (id: string, flags: Flags) => isHelpFaqVisible(id, flags);
 type Gate = { flag: string; when: boolean };
 const BLOCK_GATES = HELP_BLOCK_FLAGS.dailytraining as Record<string, Gate>;
 const FAQ_GATES = HELP_FAQ_FLAGS as Record<string, Gate>;
-const otherBlockGate = (id: string) => Object.hasOwn(BLOCK_GATES, id) && BLOCK_GATES[id].flag !== FLAG;
+// #9435: kl. 24-tvillingerne ("<blok>Midnight") vogtes af HelpPage.midnight9435.test.ts.
+const otherBlockGate = (id: string) => id.endsWith("Midnight") || (Object.hasOwn(BLOCK_GATES, id) && BLOCK_GATES[id].flag !== FLAG);
 const otherFaqGate = (id: string) => Object.hasOwn(FAQ_GATES, id) && FAQ_GATES[id].flag !== FLAG;
 
 test("flag off: dailytraining viser praecis de blokke den viser i dag", () => {

@@ -6,6 +6,7 @@ import {
   parseTrainingMidnightFrom,
   readTrainingMidnightFrom,
   TRAINING_MIDNIGHT_FROM_KEY,
+  trainingDayOpensAtHour,
 } from "./trainingMidnight.js";
 
 test("#9435 kontakten: manglende nøgle og off er slukket, en dato er tændt", () => {
@@ -55,4 +56,17 @@ test("#9435 læsningen er streng: en læsefejl kaster", async () => {
   assert.equal(await readTrainingMidnightFrom(client({ data: null, error: null })), null);
   assert.equal(await readTrainingMidnightFrom(client({ data: { value: "2026-12-22" }, error: null })), "2026-12-22");
   await assert.rejects(readTrainingMidnightFrom(client({ data: null, error: { message: "timeout" } })), /training_midnight_from read: timeout/);
+});
+
+test("#9435 ventetallet: 24 fra og med tændingsdatoen, ellers aftenens time; læsefejl giver aftenens time", async () => {
+  const client = (result) => ({ from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => result }; return q; } });
+  const on = client({ data: { value: "2026-12-22" }, error: null });
+  assert.equal(await trainingDayOpensAtHour(on, { today: "2026-12-22", eveningHour: 20 }), 24);
+  assert.equal(await trainingDayOpensAtHour(on, { today: "2026-12-21", eveningHour: 20 }), 20);
+  assert.equal(await trainingDayOpensAtHour(client({ data: null, error: null }), { today: "2026-12-23", eveningHour: 20 }), 20);
+  const reported = [];
+  assert.equal(await trainingDayOpensAtHour(client({ data: null, error: { message: "timeout" } }), {
+    today: "2026-12-23", eveningHour: 20, reportError: (error) => reported.push(error),
+  }), 20);
+  assert.equal(reported.length, 1);
 });

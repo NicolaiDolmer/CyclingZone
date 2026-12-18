@@ -133,6 +133,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
   "season_transition_reminder_enabled", // #7250 Hjaelp: paamindelsen foer saesonskiftet (binaert, off)
+  "training_midnight_settlement", // #9435 afledt: afregning kl. 24 (off; ?midnight=1 viser kl. 24-teksterne)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -271,6 +272,19 @@ export function previewPlayerIdeasEnabled() {
   }
 }
 
+// #9435: daglig afregning kl. 24 (afledt flag). OFF paa preview (som i prod indtil taendingen);
+// ?midnight=1 viser kl. 24-teksterne og huskes i localStorage, ?midnight=0 slukker.
+export function previewMidnightSettlementEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("midnight");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_midnight_9435", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_midnight_9435", "0");
+    return localStorage.getItem("cz_mock_midnight_9435") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
 // #6915: tastaturgenvejene er off som i prod; ?shortcuts=1 taender dem paa preview (huskes).
@@ -341,6 +355,7 @@ function playerFlags() {
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "training_midnight_settlement") return [key, previewMidnightSettlementEnabled()];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
