@@ -242,7 +242,7 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motoren tilsluttet bag startstempel og 'Angrib på'-vælgeren bygget (#8828); jagten (trin 5) og kalibreringen mangler før tænding."
+    note: "Nøgle long_attack_7884, off. Jagten (trin 5) og kalibreringen mangler før tænding."
     decision: goer-faerdigt
     decide_by: 2026-11-30
 
@@ -254,7 +254,7 @@ features:
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
     verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 fødes som off af migrationen (2026-12-16-9357), der også tilføjer stempelkolonnen på races; før migrationen findes rækken ikke, og koden læser det som slukket. Reglen er bygget bag startstempel (kun etapeløb der starter efter tænding); migration og tænding er ejerens, omregning af kørte løb er et særskilt skridt."
+    note: "Nøgle team_class_per_stage_9357, off. Bag startstempel; tænding er ejerens, omregning af kørte løb er et særskilt skridt."
     decision: taend
     decide_by: 2026-12-31
 
@@ -824,7 +824,7 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    note: "Kontakt tanstack_table_9074, off. Fase 1: rytterdatabasen og Trup på computer. Ejeren flipper."
     decision: ejer-beslutning
     decide_by: 2027-01-05
 
@@ -1733,6 +1733,19 @@ features:
     epic: 3514
     verified: 2026-11-13
     note: On i prod (læst 13/11); mandat, vision, tillid, bonus og DNA. Halvsæson-tjek (#8103) og årsmandat plus to andre veje (#8128) springer parkerede hold over.
+
+  - id: board-profile-abilities
+    area: board
+    title_en: Board team profile from abilities
+    title_da: Bestyrelsens holdprofil fra evnerne
+    state: building
+    flag: board_profile_abilities_9545
+    ssot: docs/BOARD_RULES.md
+    epic: 9545
+    verified: 2026-12-18
+    note: "Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12."
+    decision: taend
+    decide_by: 2026-12-25
 
   - id: board-firing-and-review
     area: board

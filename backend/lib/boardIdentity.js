@@ -12,6 +12,7 @@ import {
 } from "./boardConstants.js";
 import { clamp, roundNumber, averageNumbers, averageTopScores } from "./boardUtils.js";
 import { STAR_BAND_THRESHOLD } from "./reputationConstants.js";
+import { legacyStatsFromAbilities } from "./boardProfileAbilities9545.js";
 
 export function deriveBoardPersonality({ focus = "balanced", planType = "1yr" } = {}) {
   const basePersonality = PERSONALITY_BY_FOCUS[focus] || PERSONALITY_BY_FOCUS.balanced;
@@ -216,6 +217,13 @@ export function normalizeBoardRider(rider = {}) {
   numericKeys.forEach((key) => {
     normalizedRider[key] = Number(rider?.[key] || 0);
   });
+
+  // #9545 · Med kontakten tændt bærer rækken evnerne under aliaset `board_abilities`
+  // (kun da). De oversættes til den gamle skala, så profilens gruppering og tærskler
+  // er uændrede. Uden evne-række (eller slukket) læses stat_* præcis som før.
+  const fromAbilities = legacyStatsFromAbilities(rider);
+  if (fromAbilities) Object.assign(normalizedRider, fromAbilities);
+  normalizedRider.profile_source = fromAbilities ? "abilities" : "legacy";
 
   return normalizedRider;
 }
@@ -427,7 +435,9 @@ export function countTeamStarRiders(riders = [], { reputationEnabled = false } =
   return (riders || []).filter((rider) => calculateRiderStarScore(rider, { reputationEnabled }) >= threshold).length;
 }
 
-function calculateTeamSpecializationScores(riders = [], u25Share = 0) {
+// #9545 · Eksporteret til før/efter-scriptet (scripts/boardProfileAbilities9545BeforeAfter.js),
+// så ejeren ser selve scorerne bag profilen. Tager normaliserede ryttere.
+export function calculateTeamSpecializationScores(riders = [], u25Share = 0) {
   if (!riders.length) {
     return {
       gc: 0,

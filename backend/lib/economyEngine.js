@@ -44,6 +44,7 @@ import { isBoardTestModeActive } from "./boardTestMode.js";
 import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgressionEngine.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { U25_ABILITY_KEYS } from "./boardGoals.js";
+import { isBoardProfileAbilitiesEnabled, boardIdentityRiderSelectFor } from "./boardProfileAbilities9545.js";
 // #4148: bag flag, default OFF — se riderValuesBulkWriteFlag.js.
 import { isRiderValuesBulkWriteEnabled } from "./riderValuesBulkWriteFlag.js";
 import {
@@ -192,11 +193,17 @@ export async function loadHumanSeasonEndTeams(supabaseClient) {
   // første side, så payroll og bestyrelsesdom kørte på ~38% af feltet for hold
   // hvis ryttere faldt uden for side 1 (ingen fejl, ingen nulrække — ingenting).
   // fetchAllRows paginerer; .order("id") gør siderne stabile (supabasePagination.js).
+  // #9545 · Tændt: evnerne joines under aliaset board_abilities (dækker U25-nøglerne),
+  // så holdprofilen og U25-målet læser evnerne. Slukket: præcis samme select som før.
+  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabaseClient);
+  const seasonEndRiderSelect = boardAbilitiesOn
+    ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
+    : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;
   const riders = await fetchAllRowsOrThrow(() => (
     supabaseClient
       .from("riders")
       // #1137 · join abilities så u25_development_delta måles på det motoren udvikler.
-      .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`)
+      .select(seasonEndRiderSelect)
       .in("team_id", teamIds)
       .order("id", { ascending: true })
   ), "Could not load riders for season end");
