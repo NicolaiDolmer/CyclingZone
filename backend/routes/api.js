@@ -291,7 +291,7 @@ import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
-import { dropClearMarks, isConfirmedClear, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
+import { isConfirmedClear, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
@@ -6310,24 +6310,14 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
       }
       return res.status(409).json({ error: withdrawal ? "selection_withdrawn_locked" : "selection_race_started" });
     }
-    // #9504: ryddet og gemt på den nye planlægningsside = samme markering som "Ryd dag/alt",
-    // skrevet FØR rytterne fjernes, så en fejl midtvejs aldrig efterlader en tom trup uden markering.
-    const saveStartedAt = new Date();
-    await saveWithClearMarks({
-      supabase, teamId: req.team.id, raceIds: isConfirmedClear(req.body, riderIds) ? [race.id] : [], onError: captureException,
-      save: async () => { await saveSelection({
-        supabase, race, teamId: req.team.id, riderIds, captainId, sprintCaptainId, hunterId, freeRoleIds, coCaptainId, luxuryHelperId,
-        managerSave: true, autoReleases: releasable.map((r) => ({ race_id: r.race_id, rider_id: r.rider_id })), now: new Date(),
-      }); },
+    // #9504/#2599: ryddet-mærket skrives af RPC'en i samme transaktion og under samme holdlås som
+    // truppen (database/2026-12-17-9504-clear-mark-in-selection-rpc.sql): ryddet og gemt sætter det,
+    // et gem med ryttere fjerner det, og et afvist gem ruller det tilbage.
+    await saveSelection({
+      supabase, race, teamId: req.team.id, riderIds, captainId, sprintCaptainId, hunterId, freeRoleIds, coCaptainId, luxuryHelperId,
+      managerSave: true, autoReleases: releasable.map((r) => ({ race_id: r.race_id, rider_id: r.rider_id })), now: new Date(),
+      cleared: isConfirmedClear(req.body, riderIds),
     });
-    // #2599: en manuel udtagelse med ≥1 rytter er en aktiv genindtræden — en evt. tidligere
-    // "Ryd dag/alt"-markering for netop dette (race,team)-par er nu forældet. Best-effort:
-    // gemningen ovenfor er allerede lykkedes, så en oprydningsfejl her må ALDRIG kunne gøre
-    // et vellykket gem til en 500 for spilleren — kun capture'es.
-    if (riderIds.length > 0) {
-      const { error: clearCleanupErr } = await dropClearMarks({ supabase, teamId: req.team.id, raceId: race.id, before: saveStartedAt });
-      if (clearCleanupErr) captureException(new Error(`race_entry_clears cleanup (manual save): ${clearCleanupErr.message}`));
-    }
     // #7508: holdet har nu ryttere i løbet → den gamle "Holdudtagelse mangler" for netop dette løb er forældet (best-effort, kaster aldrig).
     if (riderIds.length > 0) await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: race.id });
     // #9081: first_lineup_set registreres i selve gemmet (race_entries er foranderlige). Fire-and-forget, kaster aldrig.
@@ -6536,6 +6526,8 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
         race_id: c.raceId,
         rider_ids: riderIds,
         roles: riderIds.map((riderId) => selectionRoleFor(riderId, { captainId, sprintCaptainId, hunterId, freeRoleIdSet, coCaptainId, luxuryHelperId })),
+        // #9504: ryddet og gemt (Handlinger, sæsonvisningen); RPC'en skriver mærket i samme transaktion.
+        ...(isConfirmedClear(c, riderIds) ? { cleared: true } : {}),
       };
     });
 
@@ -6552,22 +6544,11 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     if (lockedSource.length) {
       return res.status(409).json({ error: "selection_rider_bound", conflicts: lockedSource });
     }
-    // #9504: løb spilleren har ryddet (Handlinger, sæsonvisningen) markeres FØR gemmet, som i single-endpointet.
-    const saveStartedAt = new Date();
-    await saveWithClearMarks({
-      supabase, teamId: req.team.id, onError: captureException,
-      raceIds: changes.filter((c) => isConfirmedClear(c, prepared.get(c.raceId).riderIds)).map((c) => c.raceId),
-      save: () => saveSelectionBulk({ supabase, teamId: req.team.id, changes: rpcChanges, autoReleases, managerSave: true, now: new Date() }),
-    });
+    // #9504/#2599: ryddet-mærket følger hver trup i RPC'ens egen transaktion, som i single-endpointet.
+    await saveSelectionBulk({ supabase, teamId: req.team.id, changes: rpcChanges, autoReleases, managerSave: true, now: new Date() });
 
-    // #2599-oprydning pr. løb (samme som single-endpointet): en manuel udtagelse med ≥1
-    // rytter gør en evt. tidligere "Ryd dag/alt"-markering forældet. Best-effort — gemningen
-    // ovenfor er allerede lykkedes, en oprydningsfejl her må aldrig blive en 500.
     for (const change of changes) {
-      const { riderIds } = prepared.get(change.raceId);
-      if (riderIds.length > 0) {
-        const { error: clearErr } = await dropClearMarks({ supabase, teamId: req.team.id, raceId: change.raceId, before: saveStartedAt });
-        if (clearErr) captureException(new Error(`race_entry_clears cleanup (bulk save, ${change.raceId}): ${clearErr.message}`));
+      if (prepared.get(change.raceId).riderIds.length > 0) {
         await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: change.raceId }); // #7508 (best-effort, kaster aldrig)
       }
     }
