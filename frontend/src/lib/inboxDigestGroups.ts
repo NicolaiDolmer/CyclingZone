@@ -122,9 +122,16 @@ function academyDigests(rows: InboxRow[]): DigestEntry[] {
     .filter((row) => row.type === "academy_signed" && row.related_id && row.metadata?.messageCode === ACADEMY_SIGNED_CODE)
     .sort((a, b) => at(a) - at(b));
   for (const row of signed) {
-    const contract = contracts.find((candidate) => !usedContracts.has(candidate.id)
-      && candidate.related_id === row.related_id
-      && Math.abs(at(candidate) - at(row)) <= CONTRACT_PAIR_MS);
+    // Kun varslet fra selve underskriften: samme rytter, samme udløbssæson (når
+    // den kendes), og det tidsmæssigt nærmeste. Et senere varsel (fx ved
+    // oprykning til seniorholdet) bliver stående som sin egen linje.
+    const endSeason = wholeNumber(row.metadata?.contractEndSeason);
+    const contract = contracts
+      .filter((candidate) => !usedContracts.has(candidate.id)
+        && candidate.related_id === row.related_id
+        && Math.abs(at(candidate) - at(row)) <= CONTRACT_PAIR_MS
+        && (endSeason == null || wholeNumber(params(candidate).season) === endSeason))
+      .sort((a, b) => Math.abs(at(a) - at(row)) - Math.abs(at(b) - at(row)))[0];
     const name = text(row.metadata?.riderName) ?? (contract ? text(params(contract).rider) : null);
     if (!name) continue;
     if (contract) usedContracts.add(contract.id);
