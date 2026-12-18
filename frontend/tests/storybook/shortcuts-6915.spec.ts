@@ -91,15 +91,22 @@ test.describe("genvejslaget", () => {
     await page.evaluate(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.closest("label")?.remove());
     const before = page.getByRole("button", { name: "Rider profile" });
     await before.focus();
-    const result = page.evaluate(
-      () =>
-        new Promise<boolean>((resolve) => {
-          // Lyt i capture-fasen, så intet kan stoppe hændelsen før os; læs svaret efter afsendelsen.
-          window.addEventListener("keydown", (e) => setTimeout(() => resolve(e.defaultPrevented), 0), { once: true, capture: true });
-        }),
-    );
+    // Lytteren sættes færdig (await), FØR tasten trykkes; ellers kan trykket nå
+    // frem først, og prøven venter forgæves (CI-run 50248453984). Capture-fasen,
+    // så intet stopper hændelsen før os; svaret læses efter afsendelsen.
+    await page.evaluate(() => {
+      const w = window as unknown as { __czSlashPrevented?: boolean };
+      delete w.__czSlashPrevented;
+      window.addEventListener(
+        "keydown",
+        (e) => setTimeout(() => (w.__czSlashPrevented = e.defaultPrevented), 0),
+        { once: true, capture: true },
+      );
+    });
     await page.keyboard.press("Slash");
-    expect(await result).toBe(false);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __czSlashPrevented?: boolean }).__czSlashPrevented))
+      .toBe(false);
     await expect(before).toBeFocused();
   });
 
@@ -191,6 +198,53 @@ test.describe("tastaturfokus i kittets overlays", () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  // #9538 · Panelerne bruger outline-hidden (Tailwind v4): ingen ring på selve
+  // panelet, men knapperne inde i det har den globale fokusring, og i
+  // tvungne farver (Windows høj kontrast) får panelet en synlig kant.
+  const outline = (el: import("@playwright/test").Locator) =>
+    el.evaluate((node) => {
+      const s = getComputedStyle(node);
+      return { style: s.outlineStyle, width: s.outlineWidth };
+    });
+
+  test("fokus kan ses på knapperne i vinduet og popoveren", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name.startsWith("mobile-"), "tastaturfokus er til computer");
+    await story(page, "taste-overlay-dialog--confirm");
+    const dialog = page.getByRole("alertdialog", { name: /Bid 1,400,000/ });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Tab");
+    const inDialog = dialog.locator(":focus");
+    await expect(inDialog).toHaveCount(1);
+    expect(await inDialog.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    expect(await outline(inDialog)).toEqual({ style: "solid", width: "2px" });
+
+    // Kort-historien er åben fra start og har knapper i panelet.
+    await story(page, "taste-overlay-popover--card");
+    const panel = page.getByRole("dialog", { name: "Filters" });
+    await expect(panel).toBeVisible();
+    await panel.focus();
+    await page.keyboard.press("Tab");
+    const inPanel = panel.locator(":focus");
+    await expect(inPanel).toHaveCount(1);
+    expect(await inPanel.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    expect(await outline(inPanel)).toEqual({ style: "solid", width: "2px" });
+  });
+
+  test("i tvungne farver har vindues- og popoverpanelet en kant", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "forced-colors emuleres kun i Chromium");
+    await page.emulateMedia({ forcedColors: "active" });
+    await story(page, "taste-overlay-dialog--confirm");
+    const dialog = page.getByRole("alertdialog", { name: /Bid 1,400,000/ });
+    await expect(dialog).toBeVisible();
+    expect((await outline(dialog)).style).not.toBe("none");
+
+    await story(page, "taste-overlay-popover--closed");
+    await page.getByRole("button", { name: "Filters" }).click();
+    const panel = page.getByRole("dialog", { name: "Filters" });
+    await expect(panel).toBeVisible();
+    expect((await outline(panel)).style).not.toBe("none");
   });
 
   test("tooltip vises ved tastaturfokus med genvejen og lukker på Escape", async ({ page }, testInfo) => {
