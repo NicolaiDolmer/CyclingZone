@@ -90,65 +90,83 @@ export interface LockedSalesSnapshot {
 }
 
 /**
- * Den noegle, der slaas op nu, og loebenummeret for det opslag, hvor den blev aktuel.
- * Kontrol af cd4dfc74, punkt 2 (A->B->A): et svar hentet for A, foer saldoen var B, er
- * ikke laengere kendt, naar saldoen bliver A igen; kun svar fra efter skiftet tilbage er.
+ * Kontrol af cd4dfc74 og d6428685 (A->B->A): svarene gemmes pr. noegle (konto + saldo),
+ * og hver noegle har sit loebenummer "since". Skifter en linje noegle, faar den nye
+ * noegle synkront i samme render et nyt loebenummer (enterLockedSalesKey), foer noget
+ * asynkront kald, saa et svar fra foer skiftet er ukendt med det samme. Kun det seneste
+ * opslag for en noegle maa gemme sit svar, og kun svar fra opslag startet efter "since"
+ * regnes som kendt.
  */
-export interface LockedSalesRun { key: string; since: number }
-
-/** Et nyt opslag med loebenummer seq for noeglen key. Samme noegle: samme forloeb. */
-export function noteLockedSalesLookup(run: LockedSalesRun | null, key: string, seq: number): LockedSalesRun {
-  return run !== null && run.key === key ? run : { key, since: seq };
+export interface LockedSalesStore {
+  lookups: number;
+  since: Map<string, number>;
+  latestFor: Map<string, number>;
+  answers: Map<string, LockedSalesSnapshot>;
 }
 
-/** Et svar maa kun bruges, naar dets noegle er den aktuelle, og det er det seneste opslag. */
-export function acceptLockedSalesAnswer(run: LockedSalesRun | null, latestSeq: number, key: string, seq: number): boolean {
-  return run !== null && run.key === key && seq === latestSeq;
+export function createLockedSalesStore(): LockedSalesStore {
+  return { lookups: 0, since: new Map(), latestFor: new Map(), answers: new Map() };
 }
 
-function sameRun(snapshot: LockedSalesSnapshot, run: LockedSalesRun | null): boolean {
-  return run !== null && snapshot.key === run.key && snapshot.seq >= run.since;
+/** En linje skifter til noeglen key (synkront, i render): aeldre svar for key er ukendte. */
+export function enterLockedSalesKey(store: LockedSalesStore, key: string): number {
+  store.lookups += 1;
+  store.since.set(key, store.lookups);
+  return store.lookups;
+}
+
+/** Et nyt opslag for key; dets loebenummer. */
+export function startLockedSalesLookup(store: LockedSalesStore, key: string): number {
+  store.lookups += 1;
+  store.latestFor.set(key, store.lookups);
+  return store.lookups;
+}
+
+/** Hoerer et opslag til det nuvaerende forloeb for key (startet efter det seneste skift)? */
+export function lookupInCurrentRun(store: LockedSalesStore, key: string, seq: number): boolean {
+  return seq >= (store.since.get(key) ?? 0);
 }
 
 /**
- * Det, skaermen ved efter et kald: svaret for netop denne konto og saldo. Et gyldigt
- * svar, ogsaa et tomt, er kendt. #6181: en fejl (429, 500, netvaerk) beholder det sidst
- * kendte beloeb, naar noeglen (konto + saldo) er den samme og ikke har skiftet imellem.
- * Kontrol af dbb0aa3d og cd4dfc74: skifter noeglen (konto- eller saldoskift, ogsaa A->B->A),
- * er beloebet ukendt, ikke det gamle.
+ * Svaret fra opslag seq. Kun det seneste opslag for noeglen gemmes. Et gyldigt svar, ogsaa
+ * et tomt, er kendt. #6181: en fejl (429, 500, netvaerk) beholder det sidst kendte beloeb
+ * for samme noegle, hvis det er fra det nuvaerende forloeb; ellers er beloebet ukendt.
+ * Returnerer det gemte svar, eller null hvis svaret kasseres.
  */
-export function nextLockedSales(
-  previous: LockedSalesSnapshot | null, run: LockedSalesRun | null,
-  userId: string, key: string, seq: number, fetched: LockedSales | null,
-): LockedSalesSnapshot {
-  if (fetched === null && previous !== null && previous.userId === userId && previous.key === key && sameRun(previous, run)) {
-    return previous;
-  }
-  return { userId, key, seq, data: fetched };
+export function finishLockedSalesLookup(
+  store: LockedSalesStore, userId: string, key: string, seq: number, fetched: LockedSales | null,
+): LockedSalesSnapshot | null {
+  if (store.latestFor.get(key) !== seq) return null;
+  const previous = store.answers.get(key) ?? null;
+  const keep = fetched === null && previous !== null && previous.userId === userId
+    && lookupInCurrentRun(store, key, previous.seq);
+  const next = keep && previous ? previous : { userId, key, seq, data: fetched };
+  store.answers.set(key, next);
+  return next;
 }
 
 /**
- * Er svaret kendt for den konto og den saldo, der vises nu? Efter et saldoskift (ogsaa
- * tilbage til en tidligere saldo) er det ukendt, til et nyt svar er hentet. Uden hold
- * (ingen saldo) eller uden konto er det aldrig kendt.
+ * Det kendte svar for den konto og saldo, der vises nu, eller null. Uden hold (ingen
+ * saldo) eller uden konto er intet kendt; efter et skift (ogsaa tilbage til en tidligere
+ * saldo) er intet kendt, til et nyt svar er hentet.
  */
-export function lockedSalesKnown(
-  snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown, run: LockedSalesRun | null,
-): boolean {
-  return refreshKey != null && viewerId !== null && snapshot !== null && snapshot.data !== null
-    && snapshot.userId === viewerId && snapshot.key === lockedSalesShareKey(viewerId, refreshKey)
-    && sameRun(snapshot, run);
+export function knownLockedSales(store: LockedSalesStore, viewerId: string | null, refreshKey: unknown): LockedSalesSnapshot | null {
+  if (refreshKey == null || viewerId === null) return null;
+  const snapshot = store.answers.get(lockedSalesShareKey(viewerId, refreshKey)) ?? null;
+  if (snapshot === null || snapshot.data === null || snapshot.userId !== viewerId) return null;
+  return lookupInCurrentRun(store, snapshot.key, snapshot.seq) ? snapshot : null;
+}
+
+export function lockedSalesKnown(store: LockedSalesStore, viewerId: string | null, refreshKey: unknown): boolean {
+  return knownLockedSales(store, viewerId, refreshKey) !== null;
 }
 
 /**
- * Det, en linje maa vise: kun et kendt svar (se lockedSalesKnown). Saa ser en ny konto
- * aldrig forrige kontos beloeb (kontrol af 9864365f, P1), og et gammelt beloeb staar
- * aldrig efter et saldoskift (kontrol af dbb0aa3d og cd4dfc74).
+ * Det, en linje maa vise: kun et kendt svar. Saa ser en ny konto aldrig forrige kontos
+ * beloeb (kontrol af 9864365f, P1), og et gammelt beloeb staar aldrig efter et skift.
  */
-export function visibleLockedSales(
-  snapshot: LockedSalesSnapshot | null, viewerId: string | null, refreshKey: unknown, run: LockedSalesRun | null,
-): LockedSales {
-  return lockedSalesKnown(snapshot, viewerId, refreshKey, run) && snapshot?.data ? snapshot.data : NO_LOCKED_SALES;
+export function visibleLockedSales(store: LockedSalesStore, viewerId: string | null, refreshKey: unknown): LockedSales {
+  return knownLockedSales(store, viewerId, refreshKey)?.data ?? NO_LOCKED_SALES;
 }
 
 /** Skal cachen toemmes? Ja ved logud og ved skift til en anden konto. */

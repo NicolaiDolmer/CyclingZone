@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, acceptLockedSalesAnswer, lockedSalesKnown, nextLockedSales, noteLockedSalesLookup, shouldResetLockedSales, visibleLockedSales } from "./lockedSalesModel.ts";
+import { NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, createLockedSalesStore, enterLockedSalesKey, finishLockedSalesLookup, lockedSalesKnown, shouldResetLockedSales, startLockedSalesLookup, visibleLockedSales } from "./lockedSalesModel.ts";
 import { isHelpBlockVisible } from "../../pages/helpFlagGates.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -59,13 +59,20 @@ test("canReuseShared: kun samme noegle inden for vinduet, og aldrig ved en ny be
   assert.equal(canReuseShared(null, shared.key, 2_000, 5_000, false), false);
 });
 
-test("nextLockedSales: svaret gaelder kun den konto og saldo, det er hentet med", () => {
+test("finishLockedSalesLookup: svaret gaelder kun den konto og saldo, det er hentet med", () => {
+  const store = createLockedSalesStore();
   const locked = lockedSalesFromResponse({ sales: [SALE] });
   const key = lockedSalesShareKey("bruger-a", 500000);
-  const run = noteLockedSalesLookup(null, key, 1);
-  assert.deepEqual(nextLockedSales(null, run, "bruger-a", key, 1, locked), { userId: "bruger-a", key, seq: 1, data: locked });
-  assert.deepEqual(nextLockedSales(null, run, "bruger-a", key, 1, null), { userId: "bruger-a", key, seq: 1, data: null }, "intet kendt foer: ukendt");
-  assert.deepEqual(nextLockedSales(null, run, "bruger-a", key, 1, NO_LOCKED_SALES).data, NO_LOCKED_SALES, "et gyldigt tomt svar er kendt");
+  const seq = startLockedSalesLookup(store, key);
+  assert.deepEqual(finishLockedSalesLookup(store, "bruger-a", key, seq, locked), { userId: "bruger-a", key, seq, data: locked });
+  const failedFirst = createLockedSalesStore();
+  const s2 = startLockedSalesLookup(failedFirst, key);
+  assert.deepEqual(finishLockedSalesLookup(failedFirst, "bruger-a", key, s2, null)?.data, null, "intet kendt foer: ukendt");
+  assert.equal(lockedSalesKnown(failedFirst, "bruger-a", 500000), false);
+  const empty = createLockedSalesStore();
+  const s3 = startLockedSalesLookup(empty, key);
+  assert.equal(finishLockedSalesLookup(empty, "bruger-a", key, s3, NO_LOCKED_SALES)?.data, NO_LOCKED_SALES, "et gyldigt tomt svar er kendt");
+  assert.equal(lockedSalesKnown(empty, "bruger-a", 500000), true);
 });
 
 test("menuen opdaterer sig selv: ved sideskift, fokus og ny besked, og alle steder faar samme svar", () => {
@@ -75,109 +82,128 @@ test("menuen opdaterer sig selv: ved sideskift, fokus og ny besked, og alle sted
   assert.match(component, /window\.addEventListener\(LOCKED_SALES_REFRESH_EVENT, refreshFresh\);/);
   assert.match(component, /const refreshFreshShared = coalesceLatest\(\(refreshKey: unknown\) => loadLockedSales\(refreshKey, \{ fresh: true \}\)\);/, "en ny besked genbruger aldrig det delte svar, men samles for hele skaermen");
   assert.match(component, /const refreshFresh = \(\) => \{ void refreshFreshShared\(refreshKey\); \};/, "hvert sted paa skaermen gaar gennem den samme samler");
-  assert.match(component, /if \(!acceptLockedSalesAnswer\(run, lookups, key, seq\) \|\| current\.session\?\.user\?\.id !== userId\) return;/, "et forsinket svar fra en anden session vises aldrig");
-  assert.match(component, /for \(const listener of listeners\) listener\(latest\);/, "hvert svar gaar til alle steder paa skaermen");
+  assert.match(component, /if \(target !== store \|\| current\.session\?\.user\?\.id !== userId\) return;/, "et forsinket svar fra en anden session vises aldrig");
+  assert.match(component, /latest = stored;\n\s*for \(const listener of listeners\) listener\(\);/, "hvert svar gaar til alle steder paa skaermen");
   assert.match(component, /return res\.ok \? lockedSalesFromResponse\(res\.data\) : null;/, "en fejl er ikke 'intet laast'");
   const layout = src("../Layout.jsx").replace(/\r\n/g, "\n");
   assert.match(layout, /channel\.on\("postgres_changes", \{ event: "\*", schema: "public", table: "notifications"[^\n]*\n\s*async \(payload\) => \{\n[^\n]*\n\s*if \(payload\?\.eventType === "INSERT"\) \{\s*window\.dispatchEvent\(new Event\(LOCKED_SALES_REFRESH_EVENT\)\);/, "kun en ny besked henter de laaste salg igen, ikke 'markeret som laest'");
 });
 
+// Et lager med eet kendt svar for (userId, balance), hentet i det nuvaerende forloeb.
+function storeWith(userId: string, balance: unknown, data: { total: number; sales: [] } | null) {
+  const store = createLockedSalesStore();
+  const key = lockedSalesShareKey(userId, balance);
+  finishLockedSalesLookup(store, userId, key, startLockedSalesLookup(store, key), data);
+  return store;
+}
+
 // Kontrol af 9864365f, P1: en ny konto i samme fane saa forrige kontos laaste beloeb,
 // fordi en linje uden hold startede med det cachede svar og ikke hentede igen.
-const snap = (userId: string, balance: unknown, data: { total: number; sales: [] } | null) =>
-  ({ userId, key: lockedSalesShareKey(userId, balance), seq: 1, data });
-// Forloebet for den noegle, der vises nu (startet ved opslag 1, samme som snap).
-const runOf = (userId: string | null, balance: unknown) => ({ key: lockedSalesShareKey(userId ?? "", balance), since: 1 });
-
 test("P1: linjen viser kun svaret for den konto, der er logget ind, og kun naar holdet er kendt", () => {
-  const a = snap("user-a", 500000, { total: 75000, sales: [] });
-  assert.equal(visibleLockedSales(a, "user-a", 500000, runOf("user-a", 500000)), a.data);
-  assert.equal(visibleLockedSales(a, "user-b", 500000, runOf("user-b", 500000)), NO_LOCKED_SALES, "en anden konto ser aldrig A's beloeb");
-  assert.equal(visibleLockedSales(a, null, 500000, runOf(null, 500000)), NO_LOCKED_SALES, "logget ud: intet");
-  assert.equal(visibleLockedSales(a, "user-a", undefined, runOf("user-a", undefined)), NO_LOCKED_SALES, "uden hold: intet, ogsaa for samme konto");
-  assert.equal(visibleLockedSales(a, "user-a", null, runOf("user-a", null)), NO_LOCKED_SALES);
-  assert.equal(visibleLockedSales(null, "user-a", 500000, runOf("user-a", 500000)), NO_LOCKED_SALES);
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 75000);
+  assert.equal(visibleLockedSales(store, "user-b", 500000), NO_LOCKED_SALES, "en anden konto ser aldrig A's beloeb");
+  assert.equal(visibleLockedSales(store, null, 500000), NO_LOCKED_SALES, "logget ud: intet");
+  assert.equal(visibleLockedSales(store, "user-a", undefined), NO_LOCKED_SALES, "uden hold: intet, ogsaa for samme konto");
+  assert.equal(visibleLockedSales(store, "user-a", null), NO_LOCKED_SALES);
+  assert.equal(visibleLockedSales(createLockedSalesStore(), "user-a", 500000), NO_LOCKED_SALES);
 });
 
 // Kontrol af dbb0aa3d, punkt 2 og 1616e884, b: samme kontos gamle beloeb regnedes som
 // kendt efter et saldoskift. Nu er det ukendt, naar noeglen skifter; en fejl med samme
 // noegle beholder det sidst kendte (#6181).
 test("punkt 2: efter et saldoskift er beloebet ukendt, ikke det gamle", () => {
-  const before = snap("user-a", 500000, { total: 75000, sales: [] });
-  assert.equal(lockedSalesKnown(before, "user-a", 500000, runOf("user-a", 500000)), true);
-  assert.equal(lockedSalesKnown(before, "user-a", 425000, runOf("user-a", 425000)), false, "ny saldo: ukendt, til et nyt svar er hentet");
-  assert.equal(visibleLockedSales(before, "user-a", 425000, runOf("user-a", 425000)), NO_LOCKED_SALES, "det gamle beloeb vises ikke");
-  const after = nextLockedSales(before, noteLockedSalesLookup(runOf("user-a", 500000), lockedSalesShareKey("user-a", 425000), 2), "user-a", lockedSalesShareKey("user-a", 425000), 2, { total: 0, sales: [] });
-  assert.equal(lockedSalesKnown(after, "user-a", 425000, runOf("user-a", 425000)), true);
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), true);
+  enterLockedSalesKey(store, lockedSalesShareKey("user-a", 425000));
+  assert.equal(lockedSalesKnown(store, "user-a", 425000), false, "ny saldo: ukendt, til et nyt svar er hentet");
+  assert.equal(visibleLockedSales(store, "user-a", 425000), NO_LOCKED_SALES, "det gamle beloeb vises ikke");
+  const B = lockedSalesShareKey("user-a", 425000);
+  finishLockedSalesLookup(store, "user-a", B, startLockedSalesLookup(store, B), { total: 0, sales: [] });
+  assert.equal(lockedSalesKnown(store, "user-a", 425000), true);
 });
 
 test("#6181: et fejlet svar med samme noegle beholder det sidst kendte beloeb", () => {
-  const known = snap("user-a", 500000, { total: 75000, sales: [] });
-  const failed = nextLockedSales(known, noteLockedSalesLookup(runOf("user-a", 500000), known.key, 2), "user-a", known.key, 2, null);
-  assert.equal(failed, known, "429, 500 eller netvaerk: beloebet bliver staaende");
-  assert.equal(lockedSalesKnown(failed, "user-a", 500000, runOf("user-a", 500000)), true);
-  assert.equal(visibleLockedSales(failed, "user-a", 500000, runOf("user-a", 500000)).total, 75000);
-  const switchRun = noteLockedSalesLookup(runOf("user-a", 500000), lockedSalesShareKey("user-a", 425000), 2);
-  const afterSwitch = nextLockedSales(known, switchRun, "user-a", lockedSalesShareKey("user-a", 425000), 2, null);
-  assert.equal(lockedSalesKnown(afterSwitch, "user-a", 425000, runOf("user-a", 425000)), false, "fejl efter saldoskift: ukendt, ikke det gamle");
-  assert.equal(visibleLockedSales(afterSwitch, "user-a", 425000, runOf("user-a", 425000)), NO_LOCKED_SALES);
-  const otherRun = noteLockedSalesLookup(runOf("user-a", 500000), lockedSalesShareKey("user-b", 500000), 2);
-  const otherAccount = nextLockedSales(known, otherRun, "user-b", lockedSalesShareKey("user-b", 500000), 2, null);
-  assert.equal(lockedSalesKnown(otherAccount, "user-b", 500000, runOf("user-b", 500000)), false, "fejl efter kontoskift: ukendt");
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  const A = lockedSalesShareKey("user-a", 500000);
+  finishLockedSalesLookup(store, "user-a", A, startLockedSalesLookup(store, A), null);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), true, "429, 500 eller netvaerk: beloebet bliver staaende");
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 75000);
+  // Fejl efter et skift: ukendt, ikke det gamle.
+  enterLockedSalesKey(store, A);
+  finishLockedSalesLookup(store, "user-a", A, startLockedSalesLookup(store, A), null);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), false, "fejl efter et skift: ukendt");
+  // En anden konto ser aldrig A's svar, heller ikke ved en fejl.
+  const other = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  const Bk = lockedSalesShareKey("user-b", 500000);
+  finishLockedSalesLookup(other, "user-b", Bk, startLockedSalesLookup(other, Bk), null);
+  assert.equal(lockedSalesKnown(other, "user-b", 500000), false, "fejl efter kontoskift: ukendt");
 });
 
 test("lockedSalesKnown: et tomt svar er kendt, men kun for samme konto og saldo", () => {
-  const empty = snap("user-a", 500000, { total: 0, sales: [] });
-  assert.equal(lockedSalesKnown(empty, "user-a", 500000, runOf("user-a", 500000)), true, "et tomt svar er ogsaa et kendt svar");
-  assert.equal(lockedSalesKnown(empty, "user-b", 500000, runOf("user-b", 500000)), false);
-  assert.equal(lockedSalesKnown(empty, "user-a", undefined, runOf("user-a", undefined)), false);
-  assert.equal(lockedSalesKnown(empty, null, 500000, runOf(null, 500000)), false);
-  assert.equal(lockedSalesKnown(null, "user-a", 500000, runOf("user-a", 500000)), false);
+  const empty = storeWith("user-a", 500000, { total: 0, sales: [] });
+  assert.equal(lockedSalesKnown(empty, "user-a", 500000), true, "et tomt svar er ogsaa et kendt svar");
+  assert.equal(lockedSalesKnown(empty, "user-b", 500000), false);
+  assert.equal(lockedSalesKnown(empty, "user-a", undefined), false);
+  assert.equal(lockedSalesKnown(empty, null, 500000), false);
+  assert.equal(lockedSalesKnown(createLockedSalesStore(), "user-a", 500000), false);
 });
 
-// Kontrol af cd4dfc74, punkt 2: A->B->A med B undervejs. Et svar bruges kun, naar dets
-// noegle er den aktuelle, og det er det seneste opslag; et svar fra foer skiftet til B
-// regnes ikke som kendt, naar saldoen bliver A igen, heller ikke ved en fejl.
-test("punkt 2: A->B->A med B undervejs bruger kun det nyeste svar for A", () => {
+// Kontrol af cd4dfc74 og d6428685: A->B->A med et forsinket loginopslag. Linjen skifter
+// noegle synkront i render (enterLockedSalesKey), foer noget asynkront kald; opslagene
+// starter foerst, naar loginopslaget svarer. A's gamle beloeb maa ikke vises imens.
+test("d6428685: A->B->A med forsinket loginopslag viser aldrig A's gamle beloeb", () => {
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
   const A = lockedSalesShareKey("user-a", 500000);
   const B = lockedSalesShareKey("user-a", 425000);
-  // Opslag 1 for A svarer: kendt.
-  let run = noteLockedSalesLookup(null, A, 1);
-  assert.equal(acceptLockedSalesAnswer(run, 1, A, 1), true);
-  const a1 = nextLockedSales(null, run, "user-a", A, 1, { total: 75000, sales: [] });
-  assert.equal(lockedSalesKnown(a1, "user-a", 500000, run), true);
-  // Saldoen bliver B; opslag 2 for B er undervejs.
-  run = noteLockedSalesLookup(run, B, 2);
-  assert.equal(lockedSalesKnown(a1, "user-a", 425000, run), false);
-  // Saldoen bliver A igen, foer B svarer; opslag 3 for A starter.
-  assert.equal(lockedSalesKnown(a1, "user-a", 500000, run), false, "foer opslag 3: A's gamle svar er ikke kendt");
-  run = noteLockedSalesLookup(run, A, 3);
-  assert.deepEqual(run, { key: A, since: 3 });
-  assert.equal(lockedSalesKnown(a1, "user-a", 500000, run), false, "svaret fra foer B er ikke kendt");
-  assert.equal(visibleLockedSales(a1, "user-a", 500000, run), NO_LOCKED_SALES);
-  // B's sene svar og A's gamle opslag kasseres; kun opslag 3 maa bruges.
-  assert.equal(acceptLockedSalesAnswer(run, 3, B, 2), false, "B's svar kommer for sent");
-  assert.equal(acceptLockedSalesAnswer(run, 3, A, 1), false, "et aeldre opslag for A");
-  assert.equal(acceptLockedSalesAnswer(run, 3, A, 3), true);
-  // Fejler opslag 3, er beloebet ukendt (noeglen skiftede imellem), ikke A's gamle.
-  const failed = nextLockedSales(a1, run, "user-a", A, 3, null);
-  assert.equal(lockedSalesKnown(failed, "user-a", 500000, run), false);
-  // Svarer opslag 3, er det kendt; fejler et senere opslag for A, staar det (#6181).
-  const a3 = nextLockedSales(a1, run, "user-a", A, 3, { total: 30000, sales: [] });
-  assert.equal(visibleLockedSales(a3, "user-a", 500000, run).total, 30000);
-  assert.equal(nextLockedSales(a3, noteLockedSalesLookup(run, A, 4), "user-a", A, 4, null), a3);
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 75000);
+  // Render med saldo B: noeglen skifter synkront. B's opslag venter paa login.
+  enterLockedSalesKey(store, B);
+  assert.equal(lockedSalesKnown(store, "user-a", 425000), false);
+  // Render med saldo A igen, foer noget login- eller saldoopslag har svaret.
+  enterLockedSalesKey(store, A);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), false, "samme render: A's gamle svar er ukendt");
+  assert.equal(visibleLockedSales(store, "user-a", 500000), NO_LOCKED_SALES);
+  // Loginopslaget for A svarer foerst; A's opslag starter. Saa svarer B's login, og B's
+  // opslag starter og svarer; det rammer kun B's plads og aendrer intet for A.
+  const seqA = startLockedSalesLookup(store, A);
+  const seqB = startLockedSalesLookup(store, B);
+  finishLockedSalesLookup(store, "user-a", B, seqB, { total: 10000, sales: [] });
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), false, "B's sene svar goer ikke A kendt");
+  // A's opslag fejler: ukendt (noeglen skiftede imellem), ikke A's gamle 75.000.
+  finishLockedSalesLookup(store, "user-a", A, seqA, null);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), false);
+  // Et nyt opslag for A svarer: kendt; et aeldre opslag for A, der svarer sent, kasseres.
+  const seqA2 = startLockedSalesLookup(store, A);
+  const seqA3 = startLockedSalesLookup(store, A);
+  assert.equal(finishLockedSalesLookup(store, "user-a", A, seqA2, { total: 99999, sales: [] }), null, "ikke det seneste opslag");
+  finishLockedSalesLookup(store, "user-a", A, seqA3, { total: 30000, sales: [] });
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 30000);
+  // Fejler et senere opslag for A uden skift, staar det (#6181).
+  finishLockedSalesLookup(store, "user-a", A, startLockedSalesLookup(store, A), null);
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 30000);
+});
+
+test("d6428685: linjen skifter noegle i render, foer noget asynkront kald, og genbruger intet kald fra foer skiftet", () => {
+  const component = src("./LockedSaleEscrows.tsx");
+  const hook = component.slice(component.indexOf("export function useLockedSalesStatus"), component.indexOf("export function useLockedSales("));
+  const enterAt = hook.indexOf("if (seenKey !== null) enterKey(currentKey);");
+  assert.ok(enterAt !== -1 && enterAt < hook.indexOf("useEffect("), "skiftet sker i render, foer effekterne");
+  assert.match(hook, /const currentKey = viewerId !== null && refreshKey != null \? lockedSalesShareKey\(viewerId, refreshKey\) : null;/);
+  assert.match(component, /function enterKey\(key: string\): void \{\n\s*enterLockedSalesKey\(store, key\);\n\s*if \(shared\?\.key === key\) shared = null;/);
+  assert.match(component, /canReuseShared\(shared, key, now, SHARE_WINDOW_MS, fresh\) && lookupInCurrentRun\(target, key, shared\.seq\)/);
 });
 
 test("P1: cachen toemmes ved logud og kontoskift, ikke ved samme konto", () => {
-  const a = snap("user-a", 500000, { total: 75000, sales: [] });
+  const a = { userId: "user-a", key: lockedSalesShareKey("user-a", 500000), seq: 1, data: { total: 75000, sales: [] } };
   assert.equal(shouldResetLockedSales(a, null), true);
   assert.equal(shouldResetLockedSales(a, "user-b"), true);
   assert.equal(shouldResetLockedSales(a, "user-a"), false);
   assert.equal(shouldResetLockedSales(null, "user-b"), false);
   const component = src("./LockedSaleEscrows.tsx");
   assert.match(component, /supabase\.auth\.onAuthStateChange\(\(_event, session\) => \{ setViewer\(session\?\.user\?\.id \?\? null\); \}\);/);
-  assert.match(component, /latest = null;\n\s*shared = null;\n\s*run = null;\n\s*lookups \+= 1;/, "et svar undervejs til den forrige konto kasseres");
-  assert.match(component, /latest = nextLockedSales\(latest, run, userId, key, seq, fetched\);/);
+  assert.match(component, /latest = null;\n\s*shared = null;\n[^\n]*\n\s*store = \{ \.\.\.createLockedSalesStore\(\), lookups: store\.lookups \+ 1 \};/, "et svar undervejs til den forrige konto kasseres");
+  assert.match(component, /const stored = finishLockedSalesLookup\(target, userId, key, seq, fetched\);/);
 });
 
 /** Et kald, der koerer, til proeven siger stop. */
@@ -271,8 +297,8 @@ test("kontakten slukket: menu og Oekonomi viser kun det ekstra, naar noget er la
   assert.match(dashboard, /\{balanceReady && lockedSales\.data\.total > 0\n\s*\? <LockedSalesAmount total=\{lockedSales\.data\.total\} className="text-\[13px\] text-cz-2" \/>/);
   assert.doesNotMatch(dashboard, /!loading && <Locked/);
   // Et nyt sted paa skaermen starter med det kendte svar, saa siden ikke hopper.
-  assert.match(component, /useState<LockedSalesSnapshot \| null>\(\(\) => latest\)/);
-  assert.match(component, /data: visibleLockedSales\(snapshot, viewerId, refreshKey, run\),\n\s*known: lockedSalesKnown\(snapshot, viewerId, refreshKey, run\),/);
+  // (kendte svar ligger i lageret og laeses direkte i render)
+  assert.match(component, /data: visibleLockedSales\(store, viewerId, refreshKey\),\n\s*known: lockedSalesKnown\(store, viewerId, refreshKey\),/);
   assert.match(finance, /<LockedSalesLine refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\}/);
   assert.match(finance, /<LockedSaleEscrows refreshKey=\{\/\*\* @type \{any\} \*\/ \(team\)\?\.balance\} \/>/);
   // Saldo-tallet selv er uroert: det er stadig det, holdet kan bruge.

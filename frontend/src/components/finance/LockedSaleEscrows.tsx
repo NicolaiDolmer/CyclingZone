@@ -20,9 +20,9 @@ import { authHeaders, supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
-  acceptLockedSalesAnswer, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey,
-  nextLockedSales, noteLockedSalesLookup, lockedSalesKnown, shouldResetLockedSales, visibleLockedSales,
-  type LockedSales, type LockedSalesRun, type LockedSalesSnapshot,
+  canReuseShared, coalesceLatest, createLockedSalesStore, endsInKey, enterLockedSalesKey, finishLockedSalesLookup,
+  lockedSalesFromResponse, lockedSalesKnown, lockedSalesShareKey, lookupInCurrentRun, shouldResetLockedSales,
+  startLockedSalesLookup, visibleLockedSales, type LockedSales, type LockedSalesSnapshot,
 } from "./lockedSalesModel.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -34,9 +34,12 @@ const API = import.meta.env.VITE_API_URL;
 const SHARE_WINDOW_MS = 5000;
 /** Sendes, naar et salg kan vaere laast eller afregnet uden at saldoen aendrer sig (fx en ny besked). */
 export const LOCKED_SALES_REFRESH_EVENT = "cz:locked-sales-refresh";
-let shared: { key: string; at: number; promise: Promise<LockedSales | null> } | null = null;
+let shared: { key: string; at: number; seq: number; promise: Promise<LockedSales | null> } | null = null;
+/** Det senest gemte svar; bruges kun til at se, om kontoen er skiftet. */
 let latest: LockedSalesSnapshot | null = null;
-const listeners = new Set<(snapshot: LockedSalesSnapshot | null) => void>();
+const listeners = new Set<() => void>();
+// Kontrol af cd4dfc74 og d6428685: svarene pr. noegle (konto + saldo) og deres loebenumre.
+let store = createLockedSalesStore();
 // Kontrol af 9864365f, P1: cachen er bundet til kontoen. Den, der er logget ind nu,
 // foelges her; ved logud eller kontoskift toemmes cachen, og et svar undervejs til den
 // forrige konto kasseres (loebenummeret), saa en ny konto aldrig ser forrige kontos beloeb.
@@ -48,9 +51,9 @@ function setViewer(nextViewerId: string | null): void {
   if (!shouldResetLockedSales(latest, nextViewerId)) return;
   latest = null;
   shared = null;
-  run = null;
-  lookups += 1;
-  for (const listener of listeners) listener(null);
+  // Loebenumrene fortsaetter, saa et svar undervejs til den forrige konto aldrig passer ind.
+  store = { ...createLockedSalesStore(), lookups: store.lookups + 1 };
+  for (const listener of listeners) listener();
 }
 
 function watchAuth(): void {
@@ -70,32 +73,39 @@ async function fetchLockedSales(headers: Record<string, string>): Promise<Locked
   }
 }
 
-// Kun det nyeste kald maa vise sit svar: et forsinket svar fra et aeldre kald (fx en
-// bruger, der lige er logget ud) maa aldrig overskrive det nyere (lokal Codex P1).
-// Kontrol af cd4dfc74, punkt 2: hvert opslag har et loebenummer, og run husker, hvornaar
-// den aktuelle noegle blev aktuel, saa et svar fra foer A->B->A aldrig regnes som kendt.
-let lookups = 0;
-let run: LockedSalesRun | null = null;
+/**
+ * En linje skifter noegle (konto eller saldo): synkront, i samme render, faar den nye
+ * noegle et nyt loebenummer, og et delt kald fra foer skiftet genbruges ikke. Kontrol af
+ * d6428685: sker det foerst efter loginopslaget, kan A->B->A vise A's gamle beloeb.
+ */
+function enterKey(key: string): void {
+  enterLockedSalesKey(store, key);
+  if (shared?.key === key) shared = null;
+}
 
+// Kun det nyeste opslag for en noegle maa gemme sit svar: et forsinket svar fra et aeldre
+// opslag (fx en bruger, der lige er logget ud) maa aldrig overskrive det nyere (lokal
+// Codex P1). Svar gemmes pr. noegle, saa et sent svar for B aldrig fjerner svaret for A.
 async function loadLockedSales(refreshKey: unknown, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
   const [{ data }, headers] = await Promise.all([supabase.auth.getSession(), authHeaders({ json: false })]);
   const userId = data.session?.user?.id;
   if (!userId || !headers) return;
   const key = lockedSalesShareKey(userId, refreshKey);
+  const target = store;
+  const seq = startLockedSalesLookup(target, key);
   const now = Date.now();
-  const entry = shared && canReuseShared(shared, key, now, SHARE_WINDOW_MS, fresh)
+  const entry = shared && canReuseShared(shared, key, now, SHARE_WINDOW_MS, fresh) && lookupInCurrentRun(target, key, shared.seq)
     ? shared
-    : { key, at: now, promise: fetchLockedSales(headers) };
+    : { key, at: now, seq, promise: fetchLockedSales(headers) };
   shared = entry;
-  const seq = ++lookups;
-  run = noteLockedSalesLookup(run, key, seq);
   const fetched = await entry.promise;
-  if (!acceptLockedSalesAnswer(run, lookups, key, seq)) return;
   const { data: current } = await supabase.auth.getSession();
-  if (!acceptLockedSalesAnswer(run, lookups, key, seq) || current.session?.user?.id !== userId) return;
+  if (target !== store || current.session?.user?.id !== userId) return;
   viewerId = userId;
-  latest = nextLockedSales(latest, run, userId, key, seq, fetched);
-  for (const listener of listeners) listener(latest);
+  const stored = finishLockedSalesLookup(target, userId, key, seq, fetched);
+  if (stored === null) return;
+  latest = stored;
+  for (const listener of listeners) listener();
 }
 
 // En ny besked henter altid paa ny, men samlet for hele skaermen: en byge af beskeder
@@ -113,12 +123,21 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   // for "intet laast" og vokser derfor ikke bagefter (siden hopper ikke). Kontrol af
   // 9864365f, P1: kun naar holdet er kendt og svaret er hentet for den konto, der er
   // logget ind nu (visibleLockedSales).
-  const [snapshot, setSnapshot] = useState<LockedSalesSnapshot | null>(() => latest);
+  const [, setVersion] = useState(0);
+  // Kontrol af d6428685: den sidst viste noegle. Skifter den (ogsaa via en tom saldo),
+  // faar den nye noegle synkront et nyt loebenummer, saa intet gammelt svar vises.
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  const currentKey = viewerId !== null && refreshKey != null ? lockedSalesShareKey(viewerId, refreshKey) : null;
+  if (currentKey !== null && currentKey !== seenKey) {
+    if (seenKey !== null) enterKey(currentKey);
+    setSeenKey(currentKey);
+  }
   const { pathname } = useLocation();
   useEffect(() => {
     watchAuth();
-    listeners.add(setSnapshot);
-    return () => { listeners.delete(setSnapshot); };
+    const listener = () => { setVersion((v) => v + 1); };
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
   }, []);
   useEffect(() => {
     if (refreshKey == null) return undefined;
@@ -134,8 +153,8 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
     };
   }, [refreshKey, pathname]);
   return {
-    data: visibleLockedSales(snapshot, viewerId, refreshKey, run),
-    known: lockedSalesKnown(snapshot, viewerId, refreshKey, run),
+    data: visibleLockedSales(store, viewerId, refreshKey),
+    known: lockedSalesKnown(store, viewerId, refreshKey),
   };
 }
 
