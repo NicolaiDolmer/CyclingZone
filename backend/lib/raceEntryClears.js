@@ -25,7 +25,7 @@
 // GET /selection ser bort fra den, så snart holdet har ryttere i løbet. Generatoren
 // (raceEntryGenerator.js, isCleared) ser kun bort fra den ved MANUELT udtagne ryttere: står der kun
 // assistentens egne, springer den stadig enheden over og lader rækkerne stå. Derfor kan markeringen
-// skrives FØR rytterne fjernes; fejler gemmet, fjerner saveWithClearMarks den igen, hvor afvisningen er bekræftet eller der stadig er ryttere.
+// skrives FØR rytterne fjernes; fejler gemmet, fjerner saveWithClearMarks den igen, men kun når databasen har bekræftet afvisningen.
 
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 
@@ -98,8 +98,8 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev (se undoClearMarks):
  *   - Afvisningen er bekræftet (1 fejlede, eller `save` kaster en fejl med `rejected: true`): intet er
  *     fjernet, så alle dette gems nye markeringer fjernes. Ellers stod de og holdt holdet hjemme.
- *   - Udfaldet er ukendt (svaret gik tabt): kun løb, der STADIG har ryttere, mister markeringen. Et tomt
- *     løb kan være ryddet, så det beholder den; kan rytterne ikke læses, bliver alle stående.
+ *   - Udfaldet er ukendt (svaret gik tabt, gateway-fejl): alle markeringer bliver stående. En genlæsning
+ *     kan se rytterne, mens sletningen endnu ikke er committet, og må derfor ikke fjerne noget (kontrol 5).
  *   En markering, der fandtes før, er spillerens egen og bliver stående.
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
  *      2, ville truppen ellers ende tom uden markering. Fejler det, og står et løb tomt uden markering,
@@ -146,27 +146,15 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 
 // Kun præcis de markeringer, dette gem skrev: en ældre, eller en fra en anden fane, har et andet
 // tidspunkt og bliver stående (#9504, kontrol 3).
-// - Bekræftet afvisning (`confirmed`): intet er fjernet, så alle dette gems markeringer fjernes.
-// - Ukendt udfald (svaret gik tabt): rytterne kan være fjernet. Kun løb, der stadig har ryttere,
-//   mister markeringen; et tomt løb er ryddet og beholder den. Kan rytterne ikke læses, fjernes
-//   intet: det sikre valg er, at løbet forbliver ryddet. Spilleren har fået gemmets fejl.
+// - Bekræftet afvisning (`confirmed`, databasen afviste): intet er fjernet, så dette gems markeringer fjernes.
+// - Ukendt udfald: intet fjernes. Sletningen kan stadig være i gang og committe efter en genlæsning,
+//   så et mærke fjernet på grundlag af den ville efterlade et tomt løb uden mærke (kontrol 5).
+//   Det sikre valg er, at løbet forbliver ryddet. Spilleren har fået gemmets fejl og kan gemme igen.
 async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, onError }) {
-  if (!raceIds.length) return;
+  if (!raceIds.length || !confirmed) return;
   try {
-    let undo = raceIds;
-    if (!confirmed) {
-      try {
-        const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
-          .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
-        undo = [...new Set(entries.map((r) => r.race_id))];
-      } catch (err) {
-        onError(new Error(`race_entry_clears undo: ${err.message}`));
-        return;
-      }
-    }
-    if (!undo.length) return;
     const { error } = await supabase.from("race_entry_clears")
-      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", undo);
+      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", raceIds);
     if (error) throw new Error(error.message);
   } catch (err) {
     // best-effort: spilleren skal se gemmets egen fejl. Ruterne sender denne til Sentry via onError.

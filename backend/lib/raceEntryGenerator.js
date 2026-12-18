@@ -1696,21 +1696,23 @@ export async function runRaceEntryGenerator({
       changed.push({ unit, diff });
     }
     if (!changed.length) continue;
+    // Enhedens del af apply_race_entry_unit_batch-payloaden (hele holdets batch og #5693's flytninger).
+    const unitBatchPayload = ({ unit, diff }) => ({
+      race_id: unit.race_id,
+      vacate: diff.toVacate,
+      deletes: diff.toDelete,
+      // #5246: kilden pr. ny raekke. RPC'en fra foer migrationen ignorerer noeglen,
+      // saa payloaden er sikker i deploy-vinduet (apply_race_entry_unit_batch).
+      inserts: diff.toInsert.map((i) => ({ ...i, auto_filled_source: sourceForTeam(team_id) })),
+      promotions: diff.promotions,
+    });
 
     let batchResult = null;
     let batchErr = null;
     try {
       const rpcRes = await supabase.rpc("apply_race_entry_unit_batch", {
         p_team_id: team_id,
-        p_units: changed.map(({ unit, diff }) => ({
-          race_id: unit.race_id,
-          vacate: diff.toVacate,
-          deletes: diff.toDelete,
-          // #5246: kilden pr. ny raekke. RPC'en fra foer migrationen ignorerer noeglen,
-          // saa payloaden er sikker i deploy-vinduet (apply_race_entry_unit_batch).
-          inserts: diff.toInsert.map((i) => ({ ...i, auto_filled_source: sourceForTeam(team_id) })),
-          promotions: diff.promotions,
-        })),
+        p_units: changed.map(unitBatchPayload),
       });
       batchResult = rpcRes?.data ?? null;
       batchErr = rpcRes?.error ?? null;
@@ -1860,121 +1862,92 @@ export async function runRaceEntryGenerator({
       }
       if (!changed.length) continue;
     }
-    // #5693 (CYCLINGZONE-32, Sentry-regression 24/9): fallback-loopet nedenfor
-    // skriver ÉN enhed ad gangen med insert-FØR-delete (#3934's "aldrig-tommere"-
-    // garanti). En rytter der skal FLYTTES mellem to af DETTE holds enheder i
-    // SAMME batch (fx to same-day-løb i samme pulje, #3420) rammer derfor lige
-    // netop det insert-før-delete-dødvande batch-RPC'en normalt gør lovligt via
-    // et deferred check: den nye enheds insert kolliderer med den gamle enheds
-    // endnu-ikke-slettede række, fordi den slettes i en SENERE, separat enheds-
-    // skrivning. Prod-formen (#5693): et AI-hold med to senior-løb samme spilledag
-    // i samme pulje — rytteren stod allerede i det FØRSTE løb, og enhedens insert
-    // i det ANDET blev afvist af rider-day-invarianten.
-    //
-    // Fix: find de rytter-rækker der er en ÆGTE cross-enheds-flytning (rytteren
-    // findes i én enheds toDelete OG en ANDEN enheds toInsert i SAMME batch) og
-    // slet dem FØR fallback-loopet kører. De resterende ændringer (rene prunes
-    // eller inserts uden søsterkonflikt) beholder deres normale insert-før-
-    // delete-rækkefølge uændret.
-    //
-    // CodeRabbit-fund (#5693, samme runde): en pre-slettet rytters MÅL-enhed kan
-    // stadig fejle bagefter (uq-kollision der ikke reddes af retry, FK-brud, en
-    // afvist drænende-AI-guard) — uden en modvægt ville rytteren simpelthen
-    // forsvinde fra BEGGE løb i stedet for at blive i det gamle, hvilket er
-    // værre end dødvandet vi retter. Derfor: husk hver pre-slettet rækkes
-    // oprindelige rolle + hvilken enhed den skulle lande i, og GENSKAB den i
-    // kilde-løbet hvis mål-enheden ikke lykkedes. Pre-sletningens eget
-    // Supabase-kald er desuden try/catch'et — en transportfejl (kastet, ikke
-    // returneret som `{error}`) må aldrig vælte resten af sweepet.
-    // #5789: prædikatet er trukket ud i findCrossUnitMoves (nedenfor), så Race Hubs
-    // "Auto-udfyld igen" (raceHubAutofill.js) bruger PRÆCIS samme regel.
-    const { deleteRidersByRace: swapDeleteRidersByRace, targetRaceByRider: swapTargetRaceByRider } =
+    // #5693 (CYCLINGZONE-32, Sentry-regression 24/9): fallback-loopet nedenfor skriver EEN enhed ad
+    // gangen med insert-FOER-delete (#3934's "aldrig-tommere"-garanti). En rytter, der skal FLYTTES
+    // mellem to af DETTE holds enheder i SAMME batch (fx to same-day-loeb i samme pulje, #3420),
+    // rammer saa det dødvande, batch-RPC'en normalt goer lovligt via det udskudte check: maalets
+    // insert kolliderer med kildens endnu-ikke-slettede raekke.
+    // #9504 (kontrol 5): enhederne, der er bundet sammen af saadanne flytninger, skrives derfor
+    // samlet i EEN apply_race_entry_unit_batch-transaktion pr. gruppe (under holdlaasen, med
+    // ryddet-tjek og skipped_moves). Kilden roeres aldrig, foer maalets insert er lykkedes: afvises
+    // gruppen, er intet skrevet, og rytteren staar, hvor han stod. Den tidligere forudgaaende
+    // sletning + genskabelse kunne efterlade rytteren uden startplads (fx naar kildens kaptajn var
+    // erstattet, og kaptajnindekset blokerede genskabelsen).
+    // #5789: praedikatet er findCrossUnitMoves, samme regel som Race Hubs "Auto-udfyld igen".
+    const { deleteRidersByRace: moveSources, targetRaceByRider: moveTargets } =
       findCrossUnitMoves(changed.map(({ unit, diff }) => ({
         race_id: unit.race_id,
         toDelete: diff.toDelete,
         toInsert: diff.toInsert.map((i) => i.rider_id),
       })));
-    const unitByRaceId = new Map(changed.map(({ unit }) => [unit.race_id, unit]));
-    const preDeletedRows = []; // { sourceRaceId, riderId, role, targetRaceId }
-    for (const [sourceRaceId, riderIds] of swapDeleteRidersByRace) {
-      let preDelErr = null;
-      try {
-        const preDelRes = await supabase
-          .from("race_entries").delete()
-          .eq("race_id", sourceRaceId).eq("team_id", team_id).eq("is_auto_filled", true)
-          .in("rider_id", riderIds);
-        preDelErr = preDelRes?.error ?? null;
-      } catch (thrown) {
-        // best-effort: en kastet transportfejl her behandles som en almindelig
-        // {error}-afvisning (haandteres nedenfor) i stedet for at vaelte resten
-        // af sweepet for de OEVRIGE hold (CodeRabbit-fund, #5693).
-        preDelErr = thrown;
-      }
-      if (preDelErr) {
-        // #5693: bevidst uden danske specialtegn på denne linje (æ/ø/å) —
-        // scripts/i18n-check-leaks.mjs's backend-detektor slår ned på danske
-        // strenge på linjer med "message"/"error"/"throw"/"reason" (#1068's
-        // ratchet), og denne log-linje refererer netop preDelErr.message.
-        const preDelMsg = preDelErr.message || String(preDelErr);
-        console.warn(
-          `⚠️  Entry-generator ${team_id}/${sourceRaceId}: pre-sletning af cross-enheds rytter-flytning fejlede (${preDelMsg}) - falder tilbage til normal raekkefoelge (#5693)`
-        );
-        continue; // intet blev slettet — ingen restore-kandidater herfra.
-      }
-      const sourceUnit = unitByRaceId.get(sourceRaceId);
+    const groupOf = new Map(changed.map(({ unit }) => [unit.race_id, unit.race_id]));
+    const root = (raceId) => {
+      let r = raceId;
+      while (groupOf.get(r) !== r) r = groupOf.get(r);
+      return r;
+    };
+    for (const [sourceRaceId, riderIds] of moveSources) {
       for (const riderId of riderIds) {
-        const role = sourceUnit?.existing?.get(riderId) ?? "helper";
-        preDeletedRows.push({
-          sourceRaceId, riderId, role, targetRaceId: swapTargetRaceByRider.get(riderId),
-        });
+        const targetRaceId = moveTargets.get(riderId);
+        if (!groupOf.has(sourceRaceId) || !groupOf.has(targetRaceId)) continue;
+        const a = root(sourceRaceId);
+        const b = root(targetRaceId);
+        if (a !== b) groupOf.set(a, b);
       }
     }
-    const unitOkByRaceId = new Map();
-    for (const { unit } of changed) {
-      const ok = await applyUnitWithRecovery(unit);
-      unitOkByRaceId.set(unit.race_id, ok);
-      if (ok) {
+    const groups = new Map();
+    for (const entry of changed) {
+      const key = root(entry.unit.race_id);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    }
+    const moveGroups = [...groups.values()].filter((group) => group.length > 1);
+    const inMoveGroup = new Set(moveGroups.flat().map(({ unit }) => unit.race_id));
+    for (const group of moveGroups) {
+      let groupResult = null;
+      let groupErr = null;
+      try {
+        const rpcRes = await supabase.rpc("apply_race_entry_unit_batch", { p_team_id: team_id, p_units: group.map(unitBatchPayload) });
+        groupResult = rpcRes?.data ?? null;
+        groupErr = rpcRes?.error ?? null;
+      } catch (thrown) {
+        groupErr = thrown; // best-effort: en kastet transportfejl behandles som en afvisning.
+      }
+      if (groupErr) {
+        if (isDrainingAiObligation(groupErr)) {
+          skipped += group.length;
+          continue;
+        }
+        failedUnits += group.length;
+        const groupErrMsg = groupErr.message || String(groupErr);
+        if (errors.length < 5) {
+          errors.push(`${team_id}: rytterflytning mellem ${group.length} loeb afvist (${groupErrMsg}) - intet skrevet (#5693/#9504)`);
+        }
+        continue;
+      }
+      inserted += groupResult?.inserted ?? 0;
+      if ((groupResult?.inserted ?? 0) > 0) teamsWrittenIds.add(team_id); // #5246
+      removed += groupResult?.removed ?? 0;
+      const groupSkipped = new Set([
+        ...(Array.isArray(groupResult?.skipped_cleared) ? groupResult.skipped_cleared : []),
+        ...(Array.isArray(groupResult?.skipped_moves) ? groupResult.skipped_moves : []),
+      ]);
+      skipped += groupSkipped.size;
+      roleUpdated += (groupResult?.role_updated ?? 0) + group
+        .filter(({ unit }) => !groupSkipped.has(unit.race_id))
+        .reduce((n, { diff }) => n + diff.vacateNetHelper, 0);
+      for (const { unit } of group) {
+        if (groupSkipped.has(unit.race_id)) continue;
         const unitKey = `${unit.race_id}|${unit.team_id}`;
         if (assistantNotifyCandidates.has(unitKey)) writtenNotifyUnitKeys.add(unitKey);
       }
     }
-    // Genskab pre-slettede rækker hvis MÅL-enheden ikke landede (se begrundelse
-    // ovenfor) — en rytter må ALDRIG forsvinde fra begge løb pga. denne rettelse.
-    const toRestore = preDeletedRows.filter((r) => unitOkByRaceId.get(r.targetRaceId) !== true);
-    if (toRestore.length) {
-      // #9504: genskabelsen gaar ogsaa gennem RPC'en under holdlaasen (pr. kildeloeb): et kildeloeb,
-      // manageren har ryddet imens, faar ikke rytterne tilbage. Det er ingen fejl: loebet skal staa tomt.
-      const bySource = new Map();
-      for (const r of toRestore) {
-        if (!bySource.has(r.sourceRaceId)) bySource.set(r.sourceRaceId, []);
-        bySource.get(r.sourceRaceId).push(r);
-      }
-      let restoreErr = null;
-      let restoredCount = 0;
-      for (const [sourceRaceId, group] of bySource) {
-        let clearedNow = false;
-        const restoreRows = group.map((r) => ({
-          race_id: sourceRaceId, rider_id: r.riderId, team_id, race_role: r.role, is_auto_filled: true,
-          auto_filled_source: sourceForTeam(team_id),
-        }));
-        const { error } = await writeRaceEntriesWithSource({
-          supabase, rows: restoreRows, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
-          writeRows: (payload) => insertUnitUnderTeamLock({
-            raceId: sourceRaceId, teamId: team_id, payload, onCleared: () => { clearedNow = true; },
-          }),
-        });
-        if (error) restoreErr = restoreErr ?? error;
-        else if (!clearedNow) restoredCount += group.length;
-      }
-      removed -= restoredCount; // #5693: de genskabte er ingen reel fjernelse.
-      if (restoreErr) {
-        // Dobbelt uheld (pre-sletning OG genskabelse fejlede) — rytteren er nu
-        // faktisk væk fra kilde-løbet. Dette SKAL rapporteres, ikke sluges.
-        failedUnits += 1;
-        const restoreErrMsg = restoreErr.message || String(restoreErr);
-        if (errors.length < 5) {
-          errors.push(`${team_id}: genskabelse af ${toRestore.length} pre-slettet(e) raekke(r) fejlede (${restoreErrMsg}) - #5693`);
-        }
+    for (const { unit } of changed) {
+      if (inMoveGroup.has(unit.race_id)) continue;
+      const ok = await applyUnitWithRecovery(unit);
+      if (ok) {
+        const unitKey = `${unit.race_id}|${unit.team_id}`;
+        if (assistantNotifyCandidates.has(unitKey)) writtenNotifyUnitKeys.add(unitKey);
       }
     }
   }
