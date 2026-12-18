@@ -10,6 +10,8 @@ import { PGlite } from '@electric-sql/pglite';
 const file = async name => (await readFile(new URL(`../../database/${name}`, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const MIGRATION = '2026-12-18-9435-training-midnight-from.sql';
 const TEAM = '00000000-0000-0000-0000-000000000001', RIDER = '00000000-0000-0000-0000-000000000002', SEASON = '00000000-0000-0000-0000-000000000003';
+const DIVISION = '00000000-0000-0000-0000-000000000004', OTHER_DIVISION = '00000000-0000-0000-0000-000000000005';
+const RACE = '00000000-0000-0000-0000-000000000006';
 const DATE = '2026-12-22', DAYS = 'ARRAY[-5,-4,-3,-2,-1]';
 // Dansk tid er UTC+1 i december: 23.00Z = 00.00 dagen efter, 00.30Z = 01.30, 01.30Z = 02.30.
 const AT = { evening: "'2026-12-22T18:00:00Z'", afterMidnight: "'2026-12-22T23:30:00Z'", afterDeadline: "'2026-12-23T01:30:00Z'" };
@@ -27,7 +29,15 @@ async function database() {
     CREATE TABLE IF NOT EXISTS teams(id uuid PRIMARY KEY, is_bank boolean, is_frozen boolean, is_test_account boolean,
       parked_at timestamptz, comeback_at timestamptz, created_at timestamptz);
     ALTER TABLE riders ADD COLUMN IF NOT EXISTS created_at timestamptz, ADD COLUMN IF NOT EXISTS acquired_at timestamptz;
-    INSERT INTO teams(id, created_at) VALUES('${TEAM}', '2026-01-01T00:00:00Z');`);
+    INSERT INTO teams(id, created_at) VALUES('${TEAM}', '2026-01-01T00:00:00Z');
+    CREATE TABLE IF NOT EXISTS seasons(id uuid PRIMARY KEY, number integer, status text, start_date date, end_date date);
+    ALTER TABLE teams ADD COLUMN IF NOT EXISTS league_division_id uuid;
+    ALTER TABLE races ADD COLUMN IF NOT EXISTS league_division_id uuid;
+    INSERT INTO seasons(id,number,status,start_date,end_date) VALUES('${SEASON}',6,'active','2026-11-01','2027-01-31');
+    UPDATE teams SET league_division_id='${DIVISION}' WHERE id='${TEAM}';
+    -- Holdets division har en etape 22/12, så natten registrerer holdet for datoen.
+    INSERT INTO races(id,season_id,league_division_id) VALUES('${RACE}','${SEASON}','${DIVISION}');
+    INSERT INTO race_stage_schedule(race_id,stage_number,game_day,scheduled_at) VALUES('${RACE}',1,-1,'2026-12-22T14:00:00Z');`);
   const migration = await file(MIGRATION);
   await db.exec(migration); await db.exec(migration); // idempotent
   // En ny rytter uden nogen træningstilstand: han skal have den fælles start.
@@ -58,6 +68,16 @@ test('#9435 PGlite: datoer fra tændingsdatoen afregnes kl. 24; en ugyldig værd
     await setFlag(db, bad);
     await assert.rejects(db.query(`SELECT training_midnight_settled_date('${DATE}')`), /training_midnight_from/);
   }
+  // Kontrol 18/12 (P1): en række med JSON null eller en anden type er ugyldig, ikke slukket.
+  for (const bad of [null, 20261222, true, ['2026-12-22']]) {
+    await db.query("UPDATE app_config SET value=$1::jsonb WHERE key='training_midnight_from'", [JSON.stringify(bad)]);
+    await assert.rejects(db.query(`SELECT training_midnight_settled_date('${DATE}')`), /training_midnight_from/, JSON.stringify(bad));
+  }
+  await db.query("UPDATE app_config SET value=NULL WHERE key='training_midnight_from'");
+  await assert.rejects(db.query(`SELECT training_midnight_settled_date('${DATE}')`), /training_midnight_from/, 'SQL NULL');
+  // Kun en manglende række betyder slukket.
+  await db.exec("DELETE FROM app_config WHERE key='training_midnight_from'");
+  assert.equal(await settled(DATE), false);
 });
 
 test('#9435 PGlite: registreret samme dag får den nye rytter start, uanset kontakten', async () => {
@@ -141,6 +161,45 @@ test('#9435 PGlite: ingen række for gårsdagen: holdet venter kun, hvis natten 
   }
   await db.exec(`UPDATE teams SET parked_at='2026-12-20T10:00:00Z' WHERE id='${TEAM}'`);
   assert.equal(await previousOpen(db), false, 'parkeret');
+});
+
+// Kontrol 18/12 (P1): natten opretter ingen række for et hold, hvis division ikke har
+// løbsdage på datoen. Så må vagten ikke vente på den, ellers blokeres alle senere datoer.
+test('#9435 PGlite: ingen løbsdage for divisionen i går: holdet venter ikke', async () => {
+  const db = await database();
+  await setFlag(db, DATE);
+  await db.exec(`UPDATE races SET league_division_id='${OTHER_DIVISION}' WHERE id='${RACE}'`);
+  assert.equal(await previousOpen(db), false, 'en anden division kørte; holdets division havde ingen løbsdage');
+  assert.equal((await registerNext(db)).rows[0].w.status, 'pending');
+});
+
+test('#9435 PGlite: hold uden division, eller uden aktiv sæson, venter ikke', async () => {
+  const noDivision = await database();
+  await setFlag(noDivision, DATE);
+  await noDivision.exec(`UPDATE teams SET league_division_id=NULL WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(noDivision), false, 'uden division: natten bruger kalenderdagen, ingen række');
+  const noSeason = await database();
+  await setFlag(noSeason, DATE);
+  await noSeason.exec(`UPDATE seasons SET status='completed'`);
+  assert.equal(await previousOpen(noSeason), false);
+});
+
+test('#9435 PGlite: en brodag uden etaper giver alle divisioner løbsdage; ellers ingen', async () => {
+  const db = await database();
+  await setFlag(db, DATE);
+  await db.exec(`DELETE FROM race_stage_schedule`);
+  // Sæson 6 starter 23/12, sæson 5 sluttede 20/12: 22/12 er en brodag, holdet venter.
+  await db.exec(`UPDATE seasons SET start_date='2026-12-23' WHERE id='${SEASON}';
+    INSERT INTO seasons(id,number,status,start_date,end_date) VALUES(gen_random_uuid(),5,'completed','2026-09-01','2026-12-20')`);
+  assert.equal(await previousOpen(db), true, 'brodag');
+  // Inde i sæsonen uden etaper den dag: ingen løbsdage, ingen række.
+  await db.exec(`UPDATE seasons SET start_date='2026-11-01' WHERE id='${SEASON}'`);
+  assert.equal(await previousOpen(db), false, 'dag uden etaper i sæsonen');
+  // Søndagsovergangen (sæson 7+): kun selve søndagen er brodag.
+  await db.exec(`UPDATE seasons SET number=7, start_date='2026-12-22' WHERE id='${SEASON}'`);
+  assert.equal(await previousOpen(db), true, 'søndagen');
+  await db.exec(`UPDATE seasons SET start_date='2026-12-20' WHERE id='${SEASON}'`);
+  assert.equal(await previousOpen(db), false, 'ikke søndagen');
 });
 
 test('#9435 PGlite: en åben gårsdag i en anden sæson holder også den nye dato tilbage', async () => {
