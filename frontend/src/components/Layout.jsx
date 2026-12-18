@@ -70,6 +70,7 @@ import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSen
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 // #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
@@ -195,7 +196,7 @@ function buildBottomItems(t, team) {
   return [
     ...(team?.id ? [{ to: `/managers/${team.id}`, label: t("nav.item.managerProfile") }] : []),
     { to: "/profile",     label: t("nav.item.profile") },
-    { to: "/pro",         label: t("nav.item.pro") },
+    ...(isPlayApp() ? [] : [{ to: "/pro", label: t("nav.item.pro") }]), // #6584: intet køb i Play-appen
     { to: "/help",        label: t("nav.item.help") },
     { to: "/rules",       label: t("nav.item.rules") },
     // #5673: guld-prik når nyeste roadmap_items.created_at er nyere end
