@@ -122,9 +122,18 @@ function academyDigests(rows: InboxRow[]): DigestEntry[] {
     .filter((row) => row.type === "academy_signed" && row.related_id && row.metadata?.messageCode === ACADEMY_SIGNED_CODE)
     .sort((a, b) => at(a) - at(b));
   for (const row of signed) {
-    const contract = contracts.find((candidate) => !usedContracts.has(candidate.id)
-      && candidate.related_id === row.related_id
-      && Math.abs(at(candidate) - at(row)) <= CONTRACT_PAIR_MS);
+    // Kun varslet fra selve underskriften: samme rytter og samme udløbssæson,
+    // det tidsmæssigt nærmeste. Mangler underskriften sin udløbssæson (ældre
+    // rækker), parres kun, når der er præcis ét muligt varsel; ellers kunne et
+    // senere varsel (fx ved oprykning) blive slugt og slettet med linjen.
+    const endSeason = wholeNumber(row.metadata?.contractEndSeason);
+    const candidates = contracts
+      .filter((candidate) => !usedContracts.has(candidate.id)
+        && candidate.related_id === row.related_id
+        && Math.abs(at(candidate) - at(row)) <= CONTRACT_PAIR_MS
+        && (endSeason == null || wholeNumber(params(candidate).season) === endSeason))
+      .sort((a, b) => Math.abs(at(a) - at(row)) - Math.abs(at(b) - at(row)));
+    const contract = endSeason == null && candidates.length > 1 ? undefined : candidates[0];
     const name = text(row.metadata?.riderName) ?? (contract ? text(params(contract).rider) : null);
     if (!name) continue;
     if (contract) usedContracts.add(contract.id);
