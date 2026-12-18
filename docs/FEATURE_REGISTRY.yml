@@ -250,13 +250,11 @@ features:
     area: race-engine
     title_en: Team classification from the three best times on each stage
     title_da: Holdklassement af de tre bedste tider pr. etape
-    state: building
+    state: live
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
-    verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 off (migration 2026-12-16-9357). Kun etapeløb, der starter efter tænding. Ejeren tænder; omregning af kørte løb er et særskilt skridt."
-    decision: taend
-    decide_by: 2026-12-31
+    verified: 2026-12-18
+    note: "Nøgle team_class_per_stage_9357 tændt 18/12 (ejer-ja \"Nu\"). Kun etapeløb, der starter efter tænding; kørte løb omregnes ikke."
 
   - id: race-official-times-v1
     area: race-engine
