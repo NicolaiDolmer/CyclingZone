@@ -100,6 +100,13 @@
     "winningBid": "Puja ganadora",
     "fairPlayNote": "Aquí solo se muestran las pujas realizadas. Los topes de las pujas automáticas y las estrategias activas siguen siendo privados, incluso cuando la subasta se cierra."
   },
+  "columnGroups": {
+    "rider": "Ciclista",
+    "auction": "Subasta",
+    "level": "Nivel",
+    "economy": "Economía",
+    "abilities": "Habilidades"
+  },
   "table": {
     "rider": "Ciclista",
     "nation": "País",
