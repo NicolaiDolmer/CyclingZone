@@ -1,0 +1,23 @@
+{
+  "version": "4.07",
+  "date": "2026-05-27",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Club DNA text now follows EN/DA on the board page",
+      "en": {
+        "title": "Club DNA text now respects your language",
+        "body": "Club DNA names, descriptions, suggestion rationales and tradition-goal labels on the Board page now render through the board translation namespace instead of backend Danish strings. English mode now shows the season-2 DNA choices fully in English while Danish keeps the original tone."
+      },
+      "da": {
+        "title": "Klub-DNA-tekst følger nu dit sprog",
+        "body": "Klub-DNA-navne, beskrivelser, forslagstekster og tradition-mål på Bestyrelse-siden renderes nu via board-oversættelser i stedet for danske backend-strenge. Engelsk mode viser nu sæson-2 DNA-valgene fuldt på engelsk, mens dansk bevarer den oprindelige tone."
+      },
+      "refs": [
+        695
+      ]
+    }
+  ]
+}

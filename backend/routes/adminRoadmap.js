@@ -8,6 +8,7 @@ const DEFAULT_HORIZON = 'unscheduled';
 function validHorizon(value) {
   if (typeof value !== 'string') return false;
   if (/^(unscheduled|season_[1-9]\d?(_start)?|q[1-4]_20\d{2})$/.test(value)) return true;
+  if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(value)) return true; // #9136: måned
   if (/^20\d{2}-\d{2}-\d{2}$/.test(value)) {
     const date = new Date(value);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;

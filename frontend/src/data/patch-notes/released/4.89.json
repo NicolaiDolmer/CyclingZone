@@ -1,0 +1,55 @@
+{
+  "version": "4.89",
+  "date": "2026-06-05",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "The board",
+      "en": {
+        "title": "Board dialogs now keyboard and screen-reader friendly",
+        "body": "The board's pop-up dialogs (board member portraits, your club DNA, and the plan-negotiation steps) can now be used fully with a keyboard and screen reader: focus stays inside the open dialog, Escape closes it, the close buttons are properly labelled, and the goal status icons now read out their meaning."
+      },
+      "da": {
+        "title": "Bestyrelsens dialoger virker nu med tastatur",
+        "body": "Bestyrelsens pop op-dialoger (portrætter af bestyrelsesmedlemmer, dit klub-DNA og trinene i plan-forhandlingen) kan nu bruges fuldt ud med tastatur og skærmlæser: fokus bliver inde i den åbne dialog, Escape lukker den, luk-knapperne er korrekt mærket, og mål-status-ikonerne læses nu op med deres betydning."
+      },
+      "refs": [
+        1073
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "The board",
+      "en": {
+        "title": "Board page styling matches the app",
+        "body": "The board page now matches the rest of the app's look: the satisfaction figure uses readable, theme-correct colors (fixing a hard-to-read gold on the light theme), numbers line up neatly, and the division leader is highlighted in gold in your season history."
+      },
+      "da": {
+        "title": "Bestyrelsessiden følger appens udseende",
+        "body": "Bestyrelsessiden følger nu resten af appens udseende: tilfredsheds-tallet bruger læsbare, tema-korrekte farver (retter en svært læselig guld på det lyse tema), tal står pænt på linje, og division-føreren fremhæves med guld i din sæson-historik."
+      },
+      "refs": [
+        1072
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Profiles",
+      "en": {
+        "title": "Offline dot now visible on profiles",
+        "body": "The offline indicator dot on manager and team profile pages was invisible due to a missing color. Offline managers now show a clear grey dot next to their last-seen time."
+      },
+      "da": {
+        "title": "Offline-prik er nu synlig på profiler",
+        "body": "Den grå offline-prik på manager- og holdprofiler var usynlig på grund af en manglende farve. Offline-managere viser nu en tydelig grå prik ved siden af deres sidst set-tidspunkt."
+      },
+      "refs": [
+        1072
+      ]
+    }
+  ]
+}

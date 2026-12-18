@@ -1,0 +1,23 @@
+{
+  "version": "4.77",
+  "date": "2026-06-05",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Auctions",
+      "en": {
+        "title": "Auction errors now read in English",
+        "body": "Error messages in the auction flow now appear in English for English players. Bidding, auto-bids and the \"too many actions\" rate-limit notices previously fell back to Danish even in English mode. They are now fully localised, with amounts formatted to your language."
+      },
+      "da": {
+        "title": "Auktions-fejlbeskeder oversat til engelsk",
+        "body": "Fejlbeskeder i auktions-flowet vises nu på dansk for danske spillere uden ændringer. Men engelske spillere så tidligere dansk tekst ved bud, autobud og \"for mange handlinger\"-beskeder. Det er nu fuldt oversat, med beløb formateret efter dit sprog."
+      },
+      "refs": [
+        678
+      ]
+    }
+  ]
+}

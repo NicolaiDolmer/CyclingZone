@@ -1,0 +1,23 @@
+{
+  "version": "4.13",
+  "date": "2026-05-29",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "More pages now switch fully to English",
+      "en": {
+        "title": "More pages now fully in English",
+        "body": "Profile, Activity, Watchlist, Standings, Head-to-Head, the team and manager pages, rider rankings and comparison, and the season finance report now display fully in English when the app language is set to English. Previously these pages showed Danish labels regardless of the selected language."
+      },
+      "da": {
+        "title": "Flere sider nu helt på engelsk",
+        "body": "Profil, Aktivitet, Ønskeliste, Rangliste, Head-to-Head, hold- og managersiderne, rytterrangliste og -sammenligning samt sæson-finansrapporten vises nu fuldt på engelsk når appens sprog er sat til engelsk. Tidligere viste disse sider danske labels uanset det valgte sprog."
+      },
+      "refs": [
+        678
+      ]
+    }
+  ]
+}

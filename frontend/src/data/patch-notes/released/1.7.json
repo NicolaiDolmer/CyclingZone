@@ -1,0 +1,23 @@
+{
+  "version": "1.7",
+  "date": "2026-04-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Finance-siden kan igen oprette manager-lån uden at ko…",
+        "body": "Finance-siden kan igen oprette manager-lån uden at kollidere med rider-låneflowet"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Finance-lån og rider-lån kører nu på adskilte API-routes",
+        "body": "Finance-lån og rider-lån kører nu på adskilte API-routes, så lån og lejeaftaler ikke blander domæner"
+      }
+    }
+  ]
+}

@@ -239,6 +239,22 @@ test("gamle live-poster arkiveres til kun id; reference = registrets nyeste dato
   assert.match(markdown, /\|Old Building \(`old-building`\)\|building\|/);
 });
 
+test("afviklede poster staar kun med id i arkivet; registret beholder resten", () => {
+  const entries = parseRegistry(`features:
+  - id: gone
+    area: ops
+    title_en: Gone Feature
+    title_da: Gone Feature
+    state: retired
+    verified: 2026-12-01
+    note: Afloest af noget andet.
+`);
+  const markdown = render(entries);
+  assert.match(markdown, /\*\*arkiv:\*\* `gone`/);
+  assert.doesNotMatch(markdown, /Gone Feature|Afloest/);
+  assert.match(markdown, /retired 1/);
+});
+
 test("render er stabil (samme input giver samme output)", () => {
   const entries = parseRegistry(MINIMAL);
   assert.equal(render(entries), render(entries));

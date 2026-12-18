@@ -1,0 +1,31 @@
+{
+  "version": "1.16",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Admin-import af løbsresultater og admin-godkendelse a…",
+        "body": "Admin-import af løbsresultater og admin-godkendelse af pending resultater bruger nu samme backend execution path, så præmiepenge og standings opdateres ens"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Godkendelse af pending resultater markerer nu submiss…",
+        "body": "Godkendelse af pending resultater markerer nu submissionen som approved på serveren i stedet for at afhænge af en efterfølgende browser-write"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Race-præmier bogføres nu konsekvent som gyldige `priz…",
+        "body": "Race-præmier bogføres nu konsekvent som gyldige `prize`-transaktioner i det fælles result-flow"
+      }
+    }
+  ]
+}
