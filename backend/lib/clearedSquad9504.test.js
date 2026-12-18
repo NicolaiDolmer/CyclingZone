@@ -14,6 +14,9 @@ import { createSupabaseFetchWithRetry } from "./supabaseFetchRetry.js";
 import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, loadClearedTeamIds, saveWithClearMarks } from "./raceEntryClears.js";
 import { saveSelection } from "./raceSelection.js";
 
+// AGENTS regel 16: proever laeser aldrig vaeguret.
+const FIXED_CLOCK = () => new Date("2026-12-18T09:00:00Z");
+
 const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const migration = readFileSync(new URL("../../database/2026-07-17-race-entry-clears.sql", import.meta.url), "utf8");
 const TEAM = "00000000-0000-4000-8000-0000000000aa";
@@ -272,7 +275,7 @@ test("Ryd dag/alt: går svaret tabt, bliver alle mærker stående, også på lø
   const supabase = client(await database(t));
   await addRiders(supabase.db, ...RACE);
   const save = async () => { await removeRiders(supabase.db, RACE[0], RACE[1]); await fails(); };
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
 });
 
@@ -282,14 +285,14 @@ const denied = async () => { const e = new Error("gemmet fejlede"); e.rejected =
 test("Ryd dag/alt: afvises gemmet, får løb, der var tomme i forvejen, ikke en ny markering", async (t) => {
   const supabase = client(await database(t));
   await addRiders(supabase.db, RACE[0]); // løb 1 og 2 er tomme uden markering
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
 });
 
 test("Ryd dag/alt: afvises gemmet, bliver en markering, der fandtes før på et tomt løb, stående", async (t) => {
   const supabase = client(await database(t));
   await single(supabase, CLEAR); // løb 0 er ryddet i forvejen
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
 });
 
@@ -298,7 +301,7 @@ test("Ryd dag/alt: afvises gemmet, bliver en markering, der fandtes før på et 
 test("Ryd dag/alt: bekræftet afvisning: alle gemmets nye mærker fjernes, uden at rytterne genlæses", async (t) => {
   const supabase = client(await database(t), { failRiders: (n) => n > 1 }); // kun læsningen før gemmet lykkes
   await addRiders(supabase.db, ...RACE);
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: denied }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
 });
 
@@ -309,7 +312,7 @@ test("Ryd dag/alt: ukendt udfald: alle mærker bliver stående, og rytterne genl
   await addRiders(supabase.db, ...RACE);
   const errors = [];
   const lost = async () => { await removeRiders(supabase.db, ...RACE); await fails(); };
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: lost, onError: (e) => errors.push(e.message) }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: lost, onError: (e) => errors.push(e.message) }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
   assert.deepEqual(errors, [], "ingen genlæsning, så ingen genlæsningsfejl");
 });
@@ -320,7 +323,7 @@ test("Ryd dag/alt: ukendt udfald: løb, der var tomme i forvejen, mister det nye
   const supabase = client(await database(t), { failRiders: (n) => n > 1 });
   await addRiders(supabase.db, RACE[1]); // løb 0 og 2 er tomme før gemmet
   const lost = async () => { await removeRiders(supabase.db, RACE[1]); await fails(); };
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, true, false]);
 });
 
@@ -331,7 +334,7 @@ test("Ryd dag/alt: et løb, der var tomt ved læsningen, sendes ikke til sletnin
   await addRiders(supabase.db, RACE[1]);
   let sent = null;
   const lost = async (ids) => { sent = ids; await addRiders(supabase.db, RACE[0]); await fails(); };
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
   assert.deepEqual(sent, [RACE[1]]);
   assert.equal(await riderCount(supabase, RACE[0]), 1, "den anden fanes rytter er ikke slettet");
 });
@@ -339,7 +342,7 @@ test("Ryd dag/alt: et løb, der var tomt ved læsningen, sendes ikke til sletnin
 test("Ryd dag/alt: kan holdets ryttere ikke læses før gemmet, skrives intet", async (t) => {
   const supabase = client(await database(t), { failRiders: true });
   let saves = 0;
-  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: async () => { saves += 1; } }));
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: async () => { saves += 1; } }));
   assert.equal(saves, 0);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
 });
@@ -355,7 +358,7 @@ test("gennem den rigtige klient: et 522 på mærket prøves igen, højst 3 gange
       return saves === 0 && first.length <= failures ? new Response('{"message":"nede"}', { status }) : new Response(null, { status: 201 });
     };
     const supabase = createClient("https://x.supabase.co", "service-key", { global: { fetch: createSupabaseFetchWithRetry(baseFetch) } });
-    const result = await saveWithClearMarks({ supabase, teamId: TEAM, raceIds: [RACE[0]], save: async () => { saves += 1; }, sleep: async (ms) => { waits.push(ms); } })
+    const result = await saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: [RACE[0]], save: async () => { saves += 1; }, sleep: async (ms) => { waits.push(ms); } })
       .then(() => "gemt", () => "fejl");
     assert.ok(first.every((p) => p.includes("resolution=ignore-duplicates")), first.join(" | "));
     return { result, saves, waits, tries: first.length };

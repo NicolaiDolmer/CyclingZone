@@ -30,6 +30,7 @@ import { notifyAssistantFilledSquad } from "./assistantFilledSquadNotification.j
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
 import { loadLeavingRiderIds8153 } from "./riderRelease8153.js"; // #8153
 import { captureException } from "./sentry.js";
+import { fetchAllRowsChunkedIn } from "./supabasePagination.js"; // #9504
 import { invalidateNamespace } from "./responseCache.js"; // #6680
 import { loadOptedOutKeys, optOutKey } from "./youthRaceOptOut.ts";
 import { loadTrainNowLockedRidersByDate, lockedRidersOnDates, raceStageDates } from "./trainNowLock.js"; // #6006/#6139
@@ -76,6 +77,7 @@ export async function probeUnitBatchRpc(supabase) {
   try {
     res = await supabase.rpc("apply_race_entry_unit_batch", { p_team_id: UNIT_BATCH_PROBE_TEAM_ID, p_units: [] });
   } catch (thrown) {
+    // swallow-ok: fejlen sluges ikke. Den returneres som teamLockUnavailable, og koerslen skriver ingen ryttere.
     return teamLockUnavailableError(thrown, "could not be checked");
   }
   if (res?.error) return teamLockUnavailableError(res.error, isTeamLockUnavailable(res.error) ? "unavailable" : "could not be checked");
@@ -1867,13 +1869,16 @@ export async function runRaceEntryGenerator({
       let clearRows = null;
       try {
         const raceIds = changed.map(({ unit }) => unit.race_id);
-        const [marks, manual] = await Promise.all([
+        // Manuelle ryttere hentes i sider (flere pr. loeb). En laesefejl kaster og rammer clearsErr nedenfor.
+        const [marks, manualRows] = await Promise.all([
+          // pagination-safe: hoejst en raekke pr. raceId (team_id+race_id er unik i race_entry_clears).
           supabase.from("race_entry_clears").select("race_id").eq("team_id", team_id).in("race_id", raceIds),
-          supabase.from("race_entries").select("race_id").eq("team_id", team_id).eq("is_auto_filled", false).in("race_id", raceIds),
+          fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries").select("race_id")
+            .eq("team_id", team_id).eq("is_auto_filled", false).in("race_id", ids).order("race_id").order("rider_id")),
         ]);
-        clearsErr = marks?.error ?? manual?.error ?? null;
-        const manualRaces = new Set((manual?.data || []).map((r) => r.race_id));
-        clearRows = Array.isArray(marks?.data) && Array.isArray(manual?.data)
+        clearsErr = marks?.error ?? null;
+        const manualRaces = new Set((manualRows || []).map((r) => r.race_id));
+        clearRows = Array.isArray(marks?.data) && Array.isArray(manualRows)
           ? marks.data.filter((r) => !manualRaces.has(r.race_id)) : null;
       } catch (thrown) {
         clearsErr = thrown; // best-effort: behandles som en {error}-afvisning nedenfor.
