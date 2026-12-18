@@ -783,7 +783,7 @@ export default function NotificationsPage() {
   const messageCount = countInboxMessages(notifications, digestOptions).total;
 
   const mineEntries = /** @type {any[]} */ (buildInboxEntries(notifications, digestOptions, n => {
-    if (mineFilter === "unread") return !n.is_read || openedIds.has(n.id);
+    if (mineFilter === "unread") return !n.is_read || (Boolean(digestOptions.academy) && openedIds.has(n.id));
     const types = MINE_FILTER_TYPES[mineFilter];
     if (!types) return true;
     const matchesType = types.includes(n.type);
