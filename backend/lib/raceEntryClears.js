@@ -115,7 +115,10 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
   try {
     await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
     saveRan = true;
-    await save();
+    // Løb, der var tomme før, sendes ikke med i sletningen (Codex P1 på #9506, kontrol 9): så kan gemmet
+    // ikke fjerne ryttere, en anden fane har sat ind siden læsningen, og oprydningen nedenfor er sikker.
+    const toEmpty = raceIds.filter((id) => !emptyBefore.includes(id));
+    await save(toEmpty);
   } catch (err) {
     // Afvisningen er bekræftet, hvis gemmet aldrig kørte, eller hvis `save` siger det (err.rejected).
     await undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed: !saveRan || err?.rejected === true, emptyBefore, onError });
@@ -155,7 +158,7 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 //   så et mærke fjernet på grundlag af den ville efterlade et tomt løb uden mærke (kontrol 5).
 //   Det sikre valg er, at løbet forbliver ryddet. Spilleren har fået gemmets fejl og kan gemme igen.
 // - Løb, der var tomme FØR gemmet (`emptyBefore`), mister altid dette gems markering: sletningen kan ikke
-//   have ændret dem, så et ukendt udfald er her kendt (Codex P1 på #9507).
+//   have ændret dem (de sendes ikke med i sletningen), så et ukendt udfald er her kendt (Codex P1 på #9507).
 async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, emptyBefore = [], onError }) {
   const drop = confirmed ? raceIds : emptyBefore;
   if (!drop.length) return;
