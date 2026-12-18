@@ -1,0 +1,74 @@
+import type { Route } from '@playwright/test';
+import { test, expect } from './e2e-base.js';
+import { installNetworkMocks, login, json, stabilizePage, corsHeaders } from './fixtures.js';
+
+// #9479 kontrol af d4382897 og 53618492: et 429 fra prognosen er ikke en fejl. Siden
+// venter på apiFetch' vindue og spørger så igen selv, uden Prøv igen-knap. Forlades
+// siden, mens et opslag er i gang, starter et sent 429 ingen ny timer.
+
+const FORECAST = '**/api/me/finance-forecast*';
+
+function tooMany(route: Route, retryAfterSeconds: number) {
+  return route.fulfill({
+    status: 429,
+    headers: { ...corsHeaders(route.request()), 'content-type': 'application/json', 'retry-after': String(retryAfterSeconds) },
+    body: JSON.stringify({ error: 'Too many requests', retryAfter: retryAfterSeconds }),
+  });
+}
+
+test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet', async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  let calls = 0;
+  await page.route(FORECAST, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    calls += 1;
+    if (calls === 1) return tooMany(route, 1);
+    return json(route, { projected_net: 1000, forecasts: [], summary: null });
+  });
+  // Uden sæsonoverblik må kortet ikke forsvinde under ventetiden.
+  await page.route('**/api/finance/season-switch-preview*', (route) => json(route, null));
+  await login(page);
+  await page.goto('/finance');
+  const card = page.getByTestId('finance-ledger-card');
+  await card.waitFor();
+  const next = card.getByRole('button', { name: 'Næste sæson', exact: true });
+  if (await next.isVisible()) await next.click();
+  const waiting = card.getByTestId('finance-forecast-loading-next');
+  await expect(waiting).toBeVisible();
+  await expect(waiting).toHaveAttribute('aria-live', 'polite');
+  await expect(card.getByTestId('finance-forecast-error')).toHaveCount(0);
+  await expect.poll(() => calls, { timeout: 5000 }).toBe(2);
+  await expect(waiting).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  expect(calls).toBe(2);
+});
+
+test('#9479: et sent 429 efter at siden er forladt giver 0 ekstra kald', async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  let calls = 0;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(FORECAST, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    // Kun økonomisidens egne opslag (med antal sæsoner); dashboardet henter prognosen uden.
+    if (!route.request().url().includes('seasonsAhead=')) return json(route, null);
+    calls += 1;
+    await held;
+    return tooMany(route, 1);
+  });
+  await login(page);
+  await page.goto('/finance');
+  await expect.poll(() => calls, { timeout: 10000 }).toBe(1);
+  // Forlad økonomisiden i appen (ingen genindlæsning), mens opslaget står og venter.
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/dashboard');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.getByTestId('finance-ledger-card')).toHaveCount(0);
+  release();
+  // Vinduet er 1 sekund; et genforsøg ville komme kort efter.
+  await page.waitForTimeout(3000);
+  expect(calls).toBe(1);
+});

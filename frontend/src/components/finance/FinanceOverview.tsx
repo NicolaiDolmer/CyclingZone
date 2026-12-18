@@ -447,7 +447,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
         )}
       </div>
       {loading && (
-        <p className="py-1 text-cz-2" role="status" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
+        <p className="py-1 text-cz-2" role="status" aria-live="polite" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
       )}
       {!loading && error && <ForecastError t={t} onRetry={onRetry} />}
       {!loading && !error && rows.length > 1 && (
@@ -671,7 +671,7 @@ function LedgerColumn({ t, season, ledger, loading, onTrack, heading, error = fa
           )}
         </>
       ) : season === "next" && loading ? (
-        <p className="border-t border-cz-border py-3 text-sm text-cz-2" role="status">{t("dashboard:forecast.loading")}</p>
+        <p className="border-t border-cz-border py-3 text-sm text-cz-2" role="status" aria-live="polite" data-testid="finance-forecast-loading-next">{t("dashboard:forecast.loading")}</p>
       ) : season === "next" && error ? (
         <div className="border-t border-cz-border py-2 text-sm"><ForecastError t={t} onRetry={onRetry} /></div>
       ) : (
@@ -710,7 +710,9 @@ export function FinanceLedgerCard({
   const { t: rawT } = useTranslation(["finance", "dashboard", "common"]);
   const t = rawT as unknown as T;
   const [season, setSeason] = useState<LedgerSeason>(initialSeason);
-  if (!current && !next && !forecastError) return null;
+  // Kontrol af 53618492: kortet staar ogsaa under ventetiden (fx efter et 429), selv
+  // naar saesonoverblikket mangler, saa "Beregner prognosen..." kan ses og hoeres.
+  if (!current && !next && !forecastError && !forecastLoading) return null;
   const both = layout === "both";
   const columns: Array<{ key: LedgerSeason; ledger: Ledger | null; heading: string }> = [
     { key: "current", ledger: current, heading: t("finance:ledger.thisSeason") },

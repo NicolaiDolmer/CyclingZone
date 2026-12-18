@@ -39,7 +39,7 @@ import {
   FinanceBalanceCard, FinanceLedgerCard, FinanceWarnings, HelpCircleIcon,
 } from "../components/finance/FinanceOverview.tsx"; // #9447: ejerens tegning okon2
 import {
-  balanceSeries, forecastRetryDelay, lastDayChange, latestRace, nextSeasonLedger, raceCountOf, thisSeasonLedger,
+  balanceSeries, createForecastRetry, lastDayChange, latestRace, nextSeasonLedger, raceCountOf, thisSeasonLedger,
 } from "../components/finance/financeOverviewModel.ts";
 import { controlClass } from "../components/ui/fieldStyles.js";
 
@@ -238,33 +238,38 @@ export default function FinancePage() {
 
   // Kontrol af d4382897: et 429 er ikke en fejl. Siden venter på apiFetch' vindue og
   // spørger så igen selv; der står ingen Prøv igen-knap imens, så der ikke kommer flere 429.
-  const forecastRetryTimer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
+  // Kontrol af 53618492: styringen lukkes ved unmount, og igangværende opslag ugyldiggøres,
+  // så et sent 429 ikke starter en ny timer.
+  const [forecastRetry] = useState(() => createForecastRetry({
+    now: () => Date.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (handle) => clearTimeout(/** @type {any} */ (handle)),
+  }));
   const deferForecastRef = useRef(/** @type {null | ((res: any, seq: number, horizon: number) => boolean)} */ (null));
-  function clearForecastRetry() {
-    if (forecastRetryTimer.current) clearTimeout(forecastRetryTimer.current);
-    forecastRetryTimer.current = null;
-  }
   function deferForecastOn429(res, seq, horizon) {
-    const delay = forecastRetryDelay(res, Date.now());
-    if (delay == null) return false;
-    clearForecastRetry();
-    setForecast(null);
-    setForecastError(false);
-    setForecastLoading(true);
-    forecastRetryTimer.current = setTimeout(() => {
-      forecastRetryTimer.current = null;
+    const handled = forecastRetry.schedule(res, () => {
       if (seq === forecastSeq.current) refetchForecast(horizon);
-    }, delay);
+    });
+    if (!handled) return false;
+    if (forecastRetry.isAlive()) {
+      setForecast(null);
+      setForecastError(false);
+      setForecastLoading(true);
+    }
     return true;
   }
   useEffect(() => { deferForecastRef.current = deferForecastOn429; });
   useEffect(() => {
-    const timer = forecastRetryTimer;
-    return () => { if (timer.current) clearTimeout(timer.current); };
-  }, []);
+    const seqRef = forecastSeq;
+    forecastRetry.revive();
+    return () => {
+      seqRef.current += 1;
+      forecastRetry.dispose();
+    };
+  }, [forecastRetry]);
 
   async function refetchForecast(nextSeasonsAhead) {
-    clearForecastRetry();
+    forecastRetry.cancel();
     const seq = ++forecastSeq.current;
     let waiting = false;
     setForecastLoading(true);

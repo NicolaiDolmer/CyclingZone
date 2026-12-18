@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  createForecastRetry,
   forecastRetryDelay,
   FORECAST_RETRY_FALLBACK_MS,
   balanceSeries, lastDayChange, latestRace, nextSeasonLedger, prizeDetails, raceCountOf, thisSeasonLedger,
@@ -318,8 +319,70 @@ test("#9479 kontrol af d4382897: stab og faciliteter samlet staar under Drift me
 
 test("prognose 429: venter til apiFetch' vindue er gaaet; andre svar er ikke begraensede (kontrol af d4382897)", () => {
   assert.equal(forecastRetryDelay({ limited: true, retryAt: 10_000 }, 4_000), 6_050);
-  assert.equal(forecastRetryDelay({ limited: true, retryAt: 1_000 }, 4_000), 50);
+  // Kontrol af 53618492: et udloebet vindue giver standardpausen, ikke et kald hvert 50. ms.
+  assert.equal(forecastRetryDelay({ limited: true, retryAt: 1_000 }, 4_000), FORECAST_RETRY_FALLBACK_MS);
+  assert.equal(forecastRetryDelay({ limited: true, retryAt: 4_000 }, 4_000), FORECAST_RETRY_FALLBACK_MS);
   assert.equal(forecastRetryDelay({ limited: true, retryAt: null }, 4_000), FORECAST_RETRY_FALLBACK_MS);
   assert.equal(forecastRetryDelay({ limited: false }, 4_000), null);
   assert.equal(forecastRetryDelay(null, 4_000), null);
+});
+
+function fakeClock() {
+  let t = 0;
+  let nextId = 1;
+  const timers = new Map<number, { at: number; fn: () => void }>();
+  return {
+    now: () => t,
+    setTimer: (fn: () => void, ms: number) => { const id = nextId++; timers.set(id, { at: t + ms, fn }); return id; },
+    clearTimer: (id: unknown) => { timers.delete(id as number); },
+    advance(ms: number) {
+      t += ms;
+      for (const [id, timer] of [...timers]) {
+        if (timer.at <= t) { timers.delete(id); timer.fn(); }
+      }
+    },
+    pending: () => timers.size,
+  };
+}
+
+test("prognose 429: genforsoeget koerer een gang efter vinduet, og et nyt opslag fjerner det (kontrol af 53618492)", () => {
+  const clock = fakeClock();
+  const retry = createForecastRetry(clock);
+  let calls = 0;
+  assert.equal(retry.schedule({ limited: true, retryAt: 5_000 }, () => { calls += 1; }), true);
+  assert.equal(retry.schedule({ limited: false }, () => { calls += 1; }), false);
+  clock.advance(4_000);
+  assert.equal(calls, 0);
+  clock.advance(1_100);
+  assert.equal(calls, 1);
+  assert.equal(clock.pending(), 0);
+  retry.schedule({ limited: true, retryAt: null }, () => { calls += 1; });
+  retry.cancel();
+  clock.advance(FORECAST_RETRY_FALLBACK_MS * 2);
+  assert.equal(calls, 1);
+});
+
+test("prognose 429: et sent 429 efter unmount starter ingen timer og giver 0 ekstra kald (kontrol af 53618492)", () => {
+  const clock = fakeClock();
+  const retry = createForecastRetry(clock);
+  let calls = 0;
+  // Et 429 med en ventende timer, og saa forlades siden: timeren fjernes.
+  retry.schedule({ limited: true, retryAt: 5_000 }, () => { calls += 1; });
+  retry.dispose();
+  assert.equal(clock.pending(), 0);
+  // Svaret paa et opslag, der var i gang, kommer foerst nu og er et 429.
+  assert.equal(retry.schedule({ limited: true, retryAt: 8_000 }, () => { calls += 1; }), true);
+  assert.equal(retry.isAlive(), false);
+  assert.equal(clock.pending(), 0);
+  clock.advance(60_000);
+  assert.equal(calls, 0);
+});
+
+test("stab og faciliteter: staar under Loen til stab, naar driften er 0 og der ingen Drift-linje er (kontrol af 53618492)", () => {
+  const forecast = { projected_net: 1000, projected_staff_salary: -24910, projected_upkeep: 0, projected_facility_upkeep: 0, projected_academy_drift: 0, projected_staff_facilities: -24910 };
+  const ledger = nextSeasonLedger(forecast, 3);
+  assert.equal(ledger?.lines.some((l) => l.id === "running"), false);
+  const sum = ledger?.lines.find((l) => l.id === "staffSalary")?.details.find((d) => d.key === "staffFacilities");
+  assert.equal(sum?.amount, -24910);
+  assert.equal(sum?.note?.key, "finance:ledger.staffFacilitiesNote");
 });

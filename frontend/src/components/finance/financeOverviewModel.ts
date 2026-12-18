@@ -649,17 +649,19 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
           }
         : { key: "dashboard:forecast.upkeepDetail.byDivision" };
     }
-    // Kontrol af d4382897: mains prognose viste stab og faciliteter samlet. Faciliteterne
-    // staar under driften, saa summen staar her, med en note om, at den ikke laegges til igen.
-    if (isNum(forecast.projected_staff_facilities) && forecast.projected_staff_facilities !== 0) {
-      running.details.push({
-        key: "staffFacilities",
-        label: "dashboard:forecast.row.staffFacilities",
-        amount: forecast.projected_staff_facilities,
-        note: { key: "finance:ledger.staffFacilitiesNote" },
-      });
-    }
     lines.push(running);
+  }
+  // Kontrol af d4382897 og 53618492: mains prognose viste stab og faciliteter samlet.
+  // Summen staar under Drift, hvor faciliteterne staar, med en note om, at den ikke
+  // laegges til igen. Er driften 0 (ingen Drift-linje), staar den under Loen til stab.
+  if (isNum(forecast.projected_staff_facilities) && forecast.projected_staff_facilities !== 0) {
+    const home = running ?? lines.find((line) => line.id === "staffSalary");
+    home?.details.push({
+      key: "staffFacilities",
+      label: "dashboard:forecast.row.staffFacilities",
+      amount: forecast.projected_staff_facilities,
+      note: { key: "finance:ledger.staffFacilitiesNote" },
+    });
   }
   // Prognosens divisions-tillaeg indgaar i projected_net; uden linjen gaar tallene ikke op.
   const divisionAdjustment = num(forecast.projected_division_adjustment);
@@ -741,6 +743,59 @@ export const FORECAST_RETRY_FALLBACK_MS = 15_000;
 export function forecastRetryDelay(res: LimitedResult | null | undefined, now: number): number | null {
   if (!res?.limited) return null;
   const at = res.retryAt;
-  if (typeof at === "number" && Number.isFinite(at)) return Math.max(0, at - now) + 50;
+  // Kontrol af 53618492: et udloebet vindue (et nyt 429 uden Retry-After giver det gamle
+  // tidspunkt tilbage) faar standardpausen, ellers kunne der komme et kald hvert 50. ms.
+  if (typeof at === "number" && Number.isFinite(at) && at > now) return at - now + 50;
   return FORECAST_RETRY_FALLBACK_MS;
+}
+
+export interface ForecastRetry {
+  /** Planlaegger et nyt forsoeg efter et 429. Giver false, naar svaret ikke er begraenset. */
+  schedule: (res: LimitedResult | null | undefined, run: () => void) => boolean;
+  /** Fjerner et planlagt forsoeg (et nyere opslag er paa vej). */
+  cancel: () => void;
+  /** Siden er vaek: intet planlagt forsoeg koerer, og et sent 429 planlaegger intet. */
+  dispose: () => void;
+  /** Siden er der (igen); StrictMode monterer to gange. */
+  revive: () => void;
+  isAlive: () => boolean;
+}
+
+/**
+ * Kontrol af 53618492: styrer genforsoeget efter et 429, saa det kan lukkes helt ved
+ * unmount. Uret og timerne kommer udefra, saa det kan proeves uden en browser.
+ */
+export function createForecastRetry(deps: {
+  now: () => number;
+  setTimer: (fn: () => void, ms: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+}): ForecastRetry {
+  let alive = true;
+  let timer: unknown = null;
+  const cancel = () => {
+    if (timer != null) deps.clearTimer(timer);
+    timer = null;
+  };
+  return {
+    schedule(res, run) {
+      const delay = forecastRetryDelay(res, deps.now());
+      if (delay == null) return false;
+      cancel();
+      if (!alive) return true;
+      timer = deps.setTimer(() => {
+        timer = null;
+        if (alive) run();
+      }, delay);
+      return true;
+    },
+    cancel,
+    dispose() {
+      alive = false;
+      cancel();
+    },
+    revive() {
+      alive = true;
+    },
+    isAlive: () => alive,
+  };
 }
