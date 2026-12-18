@@ -1,0 +1,23 @@
+{
+  "version": "7.430",
+  "date": "2026-11-11",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "Straight to your dashboard",
+        "body": "When you are logged in, Cycling Zone opens straight on your dashboard. The public front page no longer flashes first."
+      },
+      "da": {
+        "title": "Direkte til dit dashboard",
+        "body": "Når du er logget ind, åbner Cycling Zone direkte på dit dashboard. Den offentlige forside blinker ikke længere forbi først."
+      },
+      "refs": [
+        5250
+      ]
+    }
+  ]
+}

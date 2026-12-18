@@ -1,0 +1,25 @@
+{
+  "version": "2.86",
+  "date": "2026-05-09",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Ønskeliste-filter",
+      "da": {
+        "title": "Ønskeliste-filter",
+        "body": "Auktioner · Ny 'Kun ønskeliste'-knap ved siden af filter-tabsene. Slå til for at se kun aktive auktioner på ryttere du har stjernemarkeret. Kombineres oven på den aktive tab (Min situation / Alle / Andre managers)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Ønskeliste-filter",
+      "da": {
+        "title": "Ønskeliste-filter",
+        "body": "Valget huskes på tværs af sessions, så hvis du primært jagter et udvalg af ryttere, behøver du ikke slå filteret til hver gang du åbner siden."
+      }
+    }
+  ]
+}

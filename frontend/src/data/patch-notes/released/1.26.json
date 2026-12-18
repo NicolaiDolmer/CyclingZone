@@ -1,0 +1,31 @@
+{
+  "version": "1.26",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Board-siden viser nu også national kerne og stjernepr…",
+        "body": "Board-siden viser nu også national kerne og stjerneprofil, så bestyrelsens læsning af holdets identitet går dybere end kun specialisering, U25-andel og trupstatus"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Balancerede hold med en tydelig national kerne kan nu…",
+        "body": "Balancerede hold med en tydelig national kerne kan nu få et nationalt identitetsmål direkte i bestyrelsesplanen, så board-krav bedre matcher holdets faktiske DNA"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Board-status og season-end-evaluering bruger nu samme…",
+        "body": "Board-status og season-end-evaluering bruger nu samme board-riderfelter til identitetslæsningen, så national/stjerneprofil ikke driver mellem UI og runtime"
+      }
+    }
+  ]
+}

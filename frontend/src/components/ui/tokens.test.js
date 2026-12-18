@@ -58,7 +58,7 @@ test("cz-{status}-bg0-aliaset er væk fra både tema og source", async () => {
       const full = join(dir, e.name);
       if (e.isDirectory()) { await walk(full); continue; }
       if (!/\.jsx?$/.test(e.name)) continue;
-      if (e.name === "patchNotes.js" || e.name.endsWith(".test.js")) continue; // historik / denne fil
+      if (e.name.endsWith(".test.js")) continue; // denne fil (patch notes-historikken er JSON og scannes ikke)
       if (/cz-(?:success|danger|warning|info)-bg0/.test(readFileSync(full, "utf8"))) {
         offenders.push(full.slice(srcRoot.length));
       }
