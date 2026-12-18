@@ -117,7 +117,9 @@ export async function loadSameDaySiblingNeeds({ supabase, race, thisWindow, team
       const key = `${e.race_id}|${e.team_id}`;
       countByUnit.set(key, (countByUnit.get(key) || 0) + 1);
     }
-    const skipped = new Set([...withdrawals, ...clears].map((r) => `${r.race_id}|${r.team_id}`));
+    const unitKey = (r) => `${r.race_id}|${r.team_id}`;
+    // #9504: en ryd-markering gælder kun en tom trup (raceEntryClears.js).
+    const skipped = new Set([...withdrawals.map(unitKey), ...clears.map(unitKey).filter((key) => !countByUnit.get(key))]);
     for (const teamId of teamIds) {
       const needs = [];
       for (const s of siblings) {

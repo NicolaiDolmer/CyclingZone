@@ -35,6 +35,7 @@ import StartListsView from "./StartListsView.tsx";
 import { matchForScope, PLANNING_VIEWS, type MatchScope, type PlanningView } from "./planningViews.ts";
 import { ReadinessMark } from "./planningUi.tsx";
 import { loadRaceSelection, saveRaceSelection, setRaceWithdrawal, loadStageProfiles, loadExpectedLoad, type StageProfileRow, type RiderDetail, type SeasonLoad } from "../../lib/planningWorkbenchData.ts";
+import { timeoutSignal } from "../../lib/timeoutSignal.ts";
 import { deadlineCountdown } from "../../lib/selectionReminder.ts";
 import AnchoredPanel from "../ui/AnchoredPanel.tsx";
 import {
@@ -42,9 +43,11 @@ import {
   EMPTY_SELECTION,
   buildSquadRows,
   clearSquad,
+  dropStaleClear,
   copySquadFrom,
   settleBulkSave,
   entriesFromSelection,
+  isClearedSquad,
   nextSort,
   overlappingRaces,
   nextPeakByRider,
@@ -53,13 +56,16 @@ import {
   selectionDirty,
   selectionFromServer,
   saveSelectionWithReadback,
+  writeOutcomeUnknown,
   setRiderRole,
+  squadSaveErrors,
   sortSquadRows,
   suggestSquad,
   toPutBody,
   saveLabelKey,
   withLoad,
   workbenchUnsaved,
+  type BulkKind,
   type MobileColumn,
   type RoleKey,
   type Selection,
@@ -93,9 +99,13 @@ function hoursUntil(iso: string | null | undefined, nowMs: number): number | nul
   return (ms - nowMs) / 3_600_000;
 }
 
+/** Loebet, som serveren har det efter en genlaesning: truppen og om holdet er meldt fra (#9504). */
+export type RereadRace = { entries: SeasonEntry[]; withdrawn: boolean };
+
 export interface RaceWorkbenchHandle {
   save: () => Promise<boolean>;
-  discard: () => void;
+  /** Kassér kladden. Fik et gem intet svar, loeses foerst, hvad serveren har; loftet holder, til listen er afstemt. */
+  discard: () => Promise<void>;
   /**
    * Sidens Handlinger-kladde er gemt for `raceId` med den SENDTE udtagelse. Svarer true, naar det er
    * fladens eget loeb (fladen styrer saa selv sin huskede kladde); et andet loeb roeres ikke.
@@ -103,6 +113,8 @@ export interface RaceWorkbenchHandle {
   markSaved: (raceId: string, submitted: Selection) => boolean;
   /** Hent rytternes tilgaengelighed (bindinger) igen efter et gem andetsteds; kladden roeres ikke. */
   refreshAvailability: () => Promise<void>;
+  /** Hent loebets gemte trup igen, naar et gem kan vaere gaaet igennem uden svar; spillerens egne aendringer bliver. */
+  reread: () => Promise<RereadRace | null>;
   /** Har fladen ugemte aendringer lige nu? */
   isDirty: () => boolean;
 }
@@ -130,6 +142,8 @@ interface RaceWorkbenchProps {
    * eget valg vinder; fladen viser altid den gemte trup plus spillerens egne aendringer).
    */
   onEdit?: (raceId: string) => void;
+  /** Loebets handling i sidens Handlinger-kladde (null = ingen). */
+  draftKind?: BulkKind | null;
   /**
    * Sidens skrive-laas (ét sted ejer "der er et kald i gang"). Fladens gem og afmelding koerer
    * gennem den, og mens den holdes, er fladen laast.
@@ -137,6 +151,8 @@ interface RaceWorkbenchProps {
   gate: WriteGate;
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: (raceId: string, entries: SeasonEntry[]) => void;
+  /** Loebets trup hentet igen efter Kassér; null = den kunne ikke hentes, saa sidens egne tal er heller ikke sikre. */
+  onReread?: (raceId: string, next: RereadRace | null) => void | Promise<void>;
   onWithdrawnChange?: (raceId: string, withdrawn: boolean) => void;
   /** Visningen under ruteprofilen: Trup | Taktik | Formtop | Startlister (siden husker valget). */
   view?: PlanningView;
@@ -153,6 +169,12 @@ interface RaceWorkbenchProps {
 interface SaveError {
   code: string;
   params: Record<string, unknown>;
+}
+
+/** Serverens trup som gemt udtagelse. En tilbagetrukket trup er ikke holdets udtagelse: samme regel som udtagelsespanelet. */
+function savedFromResponse(body: SelectionResponse): Selection {
+  const server = body.withdrawn && !body.did_not_start && !body.lineup_locked ? null : body.selection;
+  return selectionFromServer(server, body.cleared === true && !body.withdrawn);
 }
 
 // Serverens svar fra GET /api/races/:id/selection; siden laeser kun de felter den kender.
@@ -173,9 +195,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     mobileColumns,
     onMobileColumns,
     onEdit,
+    draftKind = null,
     gate,
     onDirtyChange,
     onSaved,
+    onReread,
     onWithdrawnChange,
     view = "squad",
     onView,
@@ -188,10 +212,14 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 ) {
   const { t, i18n } = useTranslation("planning");
   const { t: tr } = useTranslation("races");
+  const clearHintId = `planning-clear-hint-${race.id}`;
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [data, setData] = useState<SelectionResponse>(null);
   const [saved, setSaved] = useState<Selection>(EMPTY_SELECTION);
   const [sel, setSel] = useState<Selection>(EMPTY_SELECTION);
+  // #9504: et gem fik intet svar, saa `saved` er maaske ikke laengere det, serveren har. Fladen er ugemt, til
+  // et nyt gem lykkes, eller loebet er hentet igen.
+  const [unsure, setUnsure] = useState(false);
   const [sort, setSort] = useState(DEFAULT_SQUAD_SORT);
   // Visningen af sidste gem (besked). "Gemmer" er IKKE en visnings-tilstand: det er sidens skrive-laas,
   // som kun det kald der tog den kan slippe (en anvendt kladde kan derfor aldrig loese noget op).
@@ -227,9 +255,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   // Taeller op ved hvert gemt trup, saa taktik-fanen henter den nye trup.
   const [squadVersion, setSquadVersion] = useState(0);
   const generation = useRef(0);
-  const latest = useRef<{ ready: boolean; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
+  const latest = useRef<{ ready: boolean; unsure: boolean; sel: Selection; saved: Selection; readOnly: boolean; clientErrors: string[]; sprintLeaderAllowed: boolean; size: { min: number; max: number } } | null>(null);
 
-  const dirty = state === "ready" && selectionDirty(sel, saved);
+  const dirty = state === "ready" && (unsure || selectionDirty(sel, saved));
   useReloadBlock(dirty || locked, RELOAD_BLOCK_REASONS.DIRTY);
 
   const load = useCallback(async () => {
@@ -237,6 +265,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setState("loading");
     setSaveState("idle");
     setSaveError(null);
+    setUnsure(false);
     setNote(null);
     setCopyOpen(false);
     setSort(DEFAULT_SQUAD_SORT);
@@ -262,9 +291,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         return;
       }
       const body = res.data ?? {};
-      // En tilbagetrukket trup er ikke holdets udtagelse: samme regel som udtagelsespanelet.
-      const server = body.withdrawn && !body.did_not_start && !body.lineup_locked ? null : body.selection;
-      const initial = selectionFromServer(server);
+      const initial = savedFromResponse(body);
       // Et ugemt udkast overlever en navigation vaek fra siden (kladden er ikke gemt, men heller ikke tabt).
       const draft = readSelectionDraft(race.id);
       const restored: Selection = draft ? reconcileSelectionDraft(draft, body.riders) : initial;
@@ -325,7 +352,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     data?.lineup_locked === true ||
     data?.race?.status !== "scheduled";
   const clientErrors = state === "ready" && data?.size
-    ? validateSelectionClient({ ...sel, size: data.size, sprintLeaderAllowed })
+    ? squadSaveErrors(sel, () => validateSelectionClient({ ...sel, size: data.size, sprintLeaderAllowed }))
     : [];
   const selectedRows = rows.filter((r) => sel.riderIds.includes(r.id));
   const fitSelected = selectedRows.filter((r) => !r.injured).length;
@@ -335,8 +362,20 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     state === "ready" && !readOnly
       ? partialSquadOutlook({ selected: fitSelected, injured: selectedRows.length - fitSelected, free: freeLeft, fieldMax: size.max })
       : null;
-  const outlookWarns = outlook?.kind === "willNotStart" || outlook?.kind === "startsShort";
-  const outlookText = !outlook
+  // #9504: et ryddet loeb siger konsekvensen af rydningen, aldrig at assistenten fylder det.
+  const cleared = state === "ready" && !readOnly && data?.withdrawn !== true && isClearedSquad(sel, saved);
+  const outlookWarns = cleared || outlook?.kind === "willNotStart" || outlook?.kind === "startsShort";
+  // Kunne serveren ikke laese, om et tomt loeb er ryddet, siger fladen det i stedet for at gaette.
+  const clearedUnknown = state === "ready" && !readOnly && !cleared && data?.withdrawn !== true && data?.cleared === null &&
+    sel.riderIds.length === 0 && saved.riderIds.length === 0;
+  // Ligger loebet i Handlinger-kladden, gaelder udsagnet den gamle trup: kladdens egen linje siger, hvad der sker.
+  const outlookText = draftKind
+    ? null
+    : cleared
+    ? tr("selection.clearedOutcome", { count: 1 })
+    : clearedUnknown
+    ? tr("selection.clearedUnknown")
+    : !outlook
     ? null
     : outlook.kind === "willNotStart"
       ? tr(outlook.emptySelection ? "selection.willNotStartEmpty" : "selection.willNotStart", { min: outlook.min })
@@ -344,14 +383,16 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
         ? tr("selection.startsShort", { injured: outlook.injured, starters: outlook.starters })
         : sel.riderIds.length > 0
           ? tr(outlook.kind === "assistantFills" ? "selection.partialHint" : "selection.partialHintShort", { open: outlook.open, free: outlook.free })
-          : null;
+          : dirty && outlook.kind === "assistantFills"
+            ? tr("selection.assistantFillsEmpty") // alle taget ud ét for ét: ikke ryddet, assistenten udtager
+            : null;
   const blockReason = dirty && clientErrors.length ? tr(`selection.errors.${clientErrors[0]}`, { min: size.min, max: size.max }) : null;
 
   const edit = (next: Selection) => {
     // Mens et kald koerer, aendres kladden ikke: svaret afstemmes altid mod det, der blev sendt.
     if (gate.current()) return;
     onEdit?.(race.id);
-    setSel(next);
+    setSel(dropStaleClear(next));
     setSaveState("idle");
     setSaveError(null);
     setNote(null);
@@ -377,7 +418,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const current = latest.current;
     if (!current || current.readOnly || current.clientErrors.length > 0) return false;
     // Kun en taktik-kladde er ugemt: den gemmes med fanens egen knap, aldrig af et trup-gem ("Gem og aabn").
-    if (!selectionDirty(current.sel, current.saved) && tacticsMountedRef.current && !gate.current() && !isReloadAllowed()) {
+    if (!current.unsure && !selectionDirty(current.sel, current.saved) && tacticsMountedRef.current && !gate.current() && !isReloadAllowed()) {
       setNote(t("tactics.saveInTab"));
       onView?.("tactics");
       return false;
@@ -393,15 +434,18 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       const submitted = toPutBody(current.sel, current.sprintLeaderAllowed);
       setSaveError(null);
       try {
-        const res = await saveSelectionWithReadback(
+        const write = () => saveRaceSelection(race.id, submitted);
+        // #9504: en ryddet trup er kun gemt, naar serveren ogsaa husker loebet som ryddet.
+        const res: { ok: boolean; status?: number; data?: any } = await saveSelectionWithReadback(
           submitted,
-          () => saveRaceSelection(race.id, submitted),
+          write,
           (signal) => gen === generation.current
             ? loadRaceSelection(race.id, { cache: "no-store", signal })
             : Promise.resolve({ ok: false }),
         );
         if (gen !== generation.current) return false;
         if (!res.ok) {
+          if (writeOutcomeUnknown(res)) setUnsure(true);
           const body = res.data ?? {};
           const conflict = Array.isArray(body.conflicts) ? body.conflicts[0] : null;
           setSaveState("error");
@@ -413,13 +457,15 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
           return false;
         }
         setSaved(current.sel);
+        setUnsure(false);
         setSquadVersion((v) => v + 1);
-        setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false } : d)); // et gem melder holdet til igen
+        setData((d: SelectionResponse) => (d ? { ...d, withdrawn: false, cleared: false } : d)); // et gem melder holdet til igen
         setSaveState("saved");
         onSaved?.(race.id, entriesFromSelection(race.id, current.sel)); // siden tager loebet ud af sin kladde
         return true;
       } catch {
         if (gen !== generation.current) return false;
+        setUnsure(true);
         setSaveState("error");
         setSaveError({ code: "generic", params: {} });
         return false;
@@ -428,14 +474,46 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     return result.ran ? result.value : false;
   }, [gate, race.id, onSaved, onView, t]);
 
-  const discard = useCallback(() => {
+  const fetchSaved = useCallback(async ({ keepEdits }: { keepEdits: boolean }): Promise<RereadRace | null> => {
+    const gen = generation.current;
+    const deadline = timeoutSignal(4000);
+    let body: SelectionResponse = null;
+    try {
+      const res = await loadRaceSelection(race.id, { cache: "no-store", signal: deadline.signal });
+      if (res.ok) body = res.data ?? null;
+    } catch {
+      // catch-ok: intet svar behandles herunder som "kan ikke hentes"; fladen siger det selv.
+    } finally {
+      deadline.dispose();
+    }
+    const server = body ? savedFromResponse(body) : null;
+    const current = latest.current;
+    if (gen === generation.current && current?.ready) {
+      const edited = keepEdits && (current.unsure || selectionDirty(current.sel, current.saved));
+      if (server) {
+        setData(body);
+        setSaved(server);
+        if (!edited) setSel(server);
+        setUnsure(false);
+        if (!tacticsDraftRef.current) setSquadVersion((v) => v + 1);
+      } else if (edited || (keepEdits && tacticsDraftRef.current)) setUnsure(true);
+      else setState("error"); // den gamle trup maa ikke staa som den gemte
+    }
+    return server && body ? { entries: entriesFromSelection(race.id, server), withdrawn: body.withdrawn === true } : null;
+  }, [race.id]);
+  const reread = useCallback(() => fetchSaved({ keepEdits: true }), [fetchSaved]);
+
+  const discard = useCallback(async () => {
     if (!latest.current || gate.current()) return;
     forgetSelectionDraft(race.id);
-    setSel(latest.current.saved);
     setSaveState("idle");
     setSaveError(null);
     setNote(null);
-  }, [gate, race.id]);
+    // Fik gemmet intet svar, hentes loebet, foer fladen viser en gemt trup (#9504).
+    // Kassér og aabn/luk venter paa genlaesningen, saa listen er afstemt (trup og afmelding), foer siden gaar videre.
+    if (latest.current.unsure) await gate.run("read", async () => { await onReread?.(race.id, await fetchSaved({ keepEdits: false })); });
+    else setSel(latest.current.saved);
+  }, [gate, race.id, fetchSaved, onReread]);
 
   // Afstemningen sker mod det SENDTE (loebs-id + udtagelse), ikke mod det fladen viser nu: et andet
   // loeb roeres ikke, og aendringer lavet mens kaldet koerte, forbliver en ugemt kladde.
@@ -445,6 +523,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     const result = settleBulkSave({ raceId: race.id, sel: current.sel, saved: current.saved }, { raceId, sel: submitted });
     if (!result.mine) return false;
     setSaved(result.saved);
+    setUnsure(false);
     setSel(result.sel);
     setSaveError(null);
     if (!result.dirty) {
@@ -471,16 +550,23 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
   const isDirty = useCallback(() => {
     const current = latest.current;
     if (!current || !current.ready) return false;
-    if (selectionDirty(current.sel, current.saved) || tacticsDraftRef.current) return true;
+    if (current.unsure || selectionDirty(current.sel, current.saved) || tacticsDraftRef.current) return true;
     return tacticsMountedRef.current && !gate.current() && !isReloadAllowed();
   }, [gate]);
 
-  latest.current = { ready: state === "ready", sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
-  useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, isDirty }), [save, discard, markSaved, refreshAvailability, isDirty]);
+  latest.current = { ready: state === "ready", unsure, sel, saved, readOnly, clientErrors, sprintLeaderAllowed, size };
+  useImperativeHandle(ref, () => ({ save, discard, markSaved, refreshAvailability, reread, isDirty }), [save, discard, markSaved, refreshAvailability, reread, isDirty]);
 
   // Afmeld / deltag igen: samme endpoint, samme guards og samme tekster som loebstavlen paa /planning.
   // En afmelding smider en ugemt kladde (som tavlen), og fladen genindlaeses fra serveren bagefter.
   // Kaldet holder sidens skrive-laas, til fladen er hentet igen (saa intet anvendes paa en gammel flade).
+  // Intet svar paa Afmeld eller Deltag igen: noget kan vaere gemt alligevel. Loebet hentes igen, og listen
+  // faar serverens afmelding at vide (#9504). Kun hvis den faktisk skiftede: en uaendret status maa ikke
+  // tage loebet ud af Handlinger-kladden og Fortryd.
+  const rereadWithdrawal = async (withdraw: boolean) => {
+    const next = await fetchSaved({ keepEdits: true });
+    if (next && next.withdrawn === withdraw) onWithdrawnChange?.(race.id, next.withdrawn);
+  };
   const toggleWithdrawal = (withdraw: boolean) =>
     gate.run("withdraw", async () => {
       setSaveError(null);
@@ -496,6 +582,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
               ? { code: "selection_rider_bound_named", params: { rider: conflict.rider_name ?? "", race: conflict.race_name ?? conflict.bound_race_name ?? "" } }
               : { code: body.error || "generic", params: { min: size.min, max: size.max } },
           );
+          if (writeOutcomeUnknown(res)) await rereadWithdrawal(withdraw);
           return;
         }
         if (withdraw) forgetSelectionDraft(race.id);
@@ -504,6 +591,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
       } catch {
         setSaveState("error");
         setSaveError({ code: "generic", params: {} });
+        await rereadWithdrawal(withdraw);
       }
     });
 
@@ -541,12 +629,18 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
     setNote(skipped > 0 ? t("race.copied", { name: source.race.name, skipped }) : t("race.copiedAll", { name: source.race.name }));
   };
 
+  // Ogsaa et loeb, der er tomt uden at vaere ryddet, kan ryddes (#9504). Konsekvensen staar ved knappen, foer
+  // spilleren trykker; efter rydningen staar den i beskeden oeverst. En Train now-laast rytter bliver i
+  // truppen, saa dér passer saetningen ikke.
+  const canClear = canWithdraw && (sel.riderIds.length > 0 || !cleared);
+  const clearHint = canClear && !rows.some((r) => r.trainNowLocked && sel.riderIds.includes(r.id));
+
   // Samme to handlinger som loebstavlens fod paa /planning: ryd udtagelsen og afmeld / deltag igen.
   const raceActions =
     canWithdraw || (isWithdrawn && !readOnly) ? (
       <div className="flex flex-wrap items-center gap-1">
-        {canWithdraw && sel.riderIds.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={clearSelection} disabled={locked}>
+        {canClear && (
+          <Button variant="ghost" size="sm" onClick={clearSelection} disabled={locked} aria-describedby={clearHint ? clearHintId : undefined}>
             {tr("racehub.column.clearSelection")}
           </Button>
         )}
@@ -821,6 +915,11 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
                 {t("squad.count", { shown: rows.length, selected: sel.riderIds.length, max: size.max })}
               </p>
               {raceActions}
+              {clearHint && (
+                <p id={clearHintId} className="w-full pb-1 text-xs text-cz-3 sm:text-end" data-testid="planning-clear-hint">
+                  {tr("selection.clearHint")}
+                </p>
+              )}
             </div>
           </>
         )}
@@ -880,7 +979,7 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
             )}
             {!inSheet && primaryButton}
             {dirty && (
-              <Button variant="ghost" size="sm" onClick={discard} disabled={locked}>
+              <Button variant="ghost" size="sm" onClick={() => void discard()} disabled={locked}>
                 {t("race.discard")}
               </Button>
             )}
