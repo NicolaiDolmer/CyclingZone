@@ -91,15 +91,22 @@ test.describe("genvejslaget", () => {
     await page.evaluate(() => document.querySelector<HTMLInputElement>('input[type="search"]')?.closest("label")?.remove());
     const before = page.getByRole("button", { name: "Rider profile" });
     await before.focus();
-    const result = page.evaluate(
-      () =>
-        new Promise<boolean>((resolve) => {
-          // Lyt i capture-fasen, så intet kan stoppe hændelsen før os; læs svaret efter afsendelsen.
-          window.addEventListener("keydown", (e) => setTimeout(() => resolve(e.defaultPrevented), 0), { once: true, capture: true });
-        }),
-    );
+    // Lytteren sættes færdig (await), FØR tasten trykkes; ellers kan trykket nå
+    // frem først, og prøven venter forgæves (CI-run 50248453984). Capture-fasen,
+    // så intet stopper hændelsen før os; svaret læses efter afsendelsen.
+    await page.evaluate(() => {
+      const w = window as unknown as { __czSlashPrevented?: boolean };
+      delete w.__czSlashPrevented;
+      window.addEventListener(
+        "keydown",
+        (e) => setTimeout(() => (w.__czSlashPrevented = e.defaultPrevented), 0),
+        { once: true, capture: true },
+      );
+    });
     await page.keyboard.press("Slash");
-    expect(await result).toBe(false);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __czSlashPrevented?: boolean }).__czSlashPrevented))
+      .toBe(false);
     await expect(before).toBeFocused();
   });
 
