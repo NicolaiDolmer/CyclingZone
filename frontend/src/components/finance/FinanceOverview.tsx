@@ -637,15 +637,21 @@ function TotalFold({ t, label, total, range, tier, onOpen }: {
 }
 
 /**
- * Kontrol af bbc4df76: fast live-region for prognosens ventetid. Den staar uden for
- * saesonkolonnerne (ogsaa naar mobilen viser Denne saeson), monteres tom, og kun
- * teksten skifter, saa skaermlaesere laeser "Beregner prognosen..." op.
+ * Kontrol af bbc4df76 og 9d5ae95c: faelles, synlig statuslinje for prognosens ventetid.
+ * Den staar uden for saesonkolonnerne, saa "Beregner prognosen..." ses og hoeres, ogsaa
+ * naar mobilen viser Denne saeson. Den monteres tom, og kun teksten skifter; uden tekst
+ * fylder den intet. Kolonnen gentager ikke teksten.
  */
 function ForecastLiveStatus({ text }: { text: string }) {
   const [shown, setShown] = useState("");
   useEffect(() => { setShown(text); }, [text]);
   return (
-    <p className="sr-only" role="status" aria-live="polite" data-testid="finance-forecast-status">{shown}</p>
+    <p
+      className={shown ? "border-t border-cz-border py-3 text-sm text-cz-2" : undefined}
+      role="status" aria-live="polite" data-testid="finance-forecast-status"
+    >
+      {shown}
+    </p>
   );
 }
 
@@ -684,7 +690,8 @@ function LedgerColumn({ t, season, ledger, loading, onTrack, heading, error = fa
           )}
         </>
       ) : season === "next" && loading ? (
-        <p className="border-t border-cz-border py-3 text-sm text-cz-2" data-testid="finance-forecast-loading-next">{t("dashboard:forecast.loading")}</p>
+        // Ventetiden staar i kortets faelles statuslinje under kolonnerne (kontrol af 9d5ae95c).
+        null
       ) : season === "next" && error ? (
         <div className="border-t border-cz-border py-2 text-sm"><ForecastError t={t} onRetry={onRetry} /></div>
       ) : (
@@ -733,7 +740,6 @@ export function FinanceLedgerCard({
   ];
   return (
     <Card className="px-[14px] pt-[14px] pb-1" data-testid="finance-ledger-card" data-layout={layout}>
-      <ForecastLiveStatus text={forecastLoading ? t("dashboard:forecast.loading") : ""} />
       <Segmented
         label={t("dashboard:forecast.columns.toggleAria")}
         value={season}
@@ -767,6 +773,7 @@ export function FinanceLedgerCard({
           );
         })}
       </div>
+      <ForecastLiveStatus text={forecastLoading ? t("dashboard:forecast.loading") : ""} />
       {/* Et tryk fra begge saesoner (kontrol 17/12): fremskrivningen staar under kortets linjer. */}
       <FoldRow
         label={t("finance:ledger.moreSeasons")}

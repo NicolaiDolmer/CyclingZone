@@ -5,7 +5,7 @@ import { installNetworkMocks, login, json, stabilizePage, corsHeaders } from './
 // #9479 kontrol af d4382897 og 53618492: et 429 fra prognosen er ikke en fejl. Siden
 // venter på apiFetch' vindue og spørger så igen selv, uden Prøv igen-knap. Forlades
 // siden, mens et opslag er i gang, starter et sent 429 ingen ny timer. Ventetiden
-// meldes i en fast live-region, der monteres tom (kontrol af bbc4df76).
+// står i en fast, synlig statuslinje, der monteres tom (kontrol af bbc4df76 og 9d5ae95c).
 
 const FORECAST = '**/api/me/finance-forecast*';
 
@@ -36,19 +36,24 @@ test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet
   await page.goto('/finance');
   const card = page.getByTestId('finance-ledger-card');
   await card.waitFor();
-  // Den faste live-region står uden for sæsonkolonnerne, så ventetiden læses op,
-  // også før Næste sæson er valgt (mobil).
+  // Kontrol af 9d5ae95c: den fælles statuslinje står uden for sæsonkolonnerne og er
+  // synlig, før der skiftes til Næste sæson (mobil åbner på Denne sæson).
   const status = card.getByTestId('finance-forecast-status');
   await expect(status).toHaveAttribute('aria-live', 'polite');
   await expect(status).toHaveAttribute('role', 'status');
   await expect(status).toHaveText('Beregner prognosen…');
+  await expect(status).toBeVisible();
+  // Rigtigt synlig, ikke en sr-only-boks på 1 px (som toBeVisible også godtager).
+  await expect(status).not.toHaveClass(/sr-only/);
+  expect((await status.boundingBox())?.height ?? 0).toBeGreaterThan(16);
+  // Teksten står kun ét sted i kortet (den læses ikke op to gange).
+  await expect(card.getByText('Beregner prognosen…', { exact: true })).toHaveCount(1);
   const next = card.getByRole('button', { name: 'Næste sæson', exact: true });
   if (await next.isVisible()) await next.click();
-  const waiting = card.getByTestId('finance-forecast-loading-next');
-  await expect(waiting).toBeVisible();
+  await expect(status).toBeVisible();
+  await expect(card.getByText('Beregner prognosen…', { exact: true })).toHaveCount(1);
   await expect(card.getByTestId('finance-forecast-error')).toHaveCount(0);
   await expect.poll(() => calls, { timeout: 5000 }).toBe(2);
-  await expect(waiting).toHaveCount(0);
   // Regionen bliver stående; kun teksten tømmes.
   await expect(status).toHaveText('');
   await page.waitForTimeout(1500);
