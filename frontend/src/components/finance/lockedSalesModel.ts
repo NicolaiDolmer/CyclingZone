@@ -116,6 +116,22 @@ export function createLockedSalesStore(): LockedSalesStore {
   return { lookups: 0, latestFor: new Map(), answers: new Map(), confirmed: null };
 }
 
+/**
+ * Kontrol af 1b846040: den bekraeftede saldo, som den gaelder i denne render. Effekten skriver
+ * den foerst bagefter; indtil da udledes den rent af den aktuelle bekraeftede noegle (eller den
+ * gemte, hvis den aktuelle er ukendt), med samme loebenummer, som effekten vil give et skift.
+ */
+export function confirmedLockedSalesNow(
+  store: LockedSalesStore,
+  confirmedKey: string | null,
+): { key: string; since: number } | null {
+  const stored = store.confirmed;
+  if (confirmedKey === null) return stored;
+  if (stored === null) return { key: confirmedKey, since: 0 };
+  if (stored.key === confirmedKey) return stored;
+  return { key: confirmedKey, since: store.lookups + 1 };
+}
+
 /** Den faelles saldo er bekraeftet som key (kaldes fra en effekt). Et skift giver et nyt loebenummer. */
 export function noteConfirmedLockedSalesKey(store: LockedSalesStore, key: string): void {
   if (store.confirmed === null) { store.confirmed = { key, since: 0 }; return; }
@@ -144,16 +160,23 @@ export const NEW_LOCKED_SALES_LINE: LockedSalesLine = Object.freeze({ lastKey: n
  *  - en ny montering paa den bekraeftede saldo: svar hentet efter saldoens seneste skift,
  *    saa det kendte beloeb staar straks og bliver staaende ved en fejl (kontrol af 2577c811);
  *  - en ny montering paa en anden saldo end den bekraeftede (punkt 2): kun friske svar.
+ * confirmedKey er den bekraeftede saldo i denne render (kontrol af 1b846040): er den allerede
+ * skiftet til B, foer effekten har skrevet det, viser en ny A-linje aldrig A's gamle beloeb.
  * Andre linjer paa samme noegle beholder deres kendte beloeb (kontrol af cf788de4).
  * Returnerer linjens nye tilstand; samme objekt, hvis intet er sket.
  */
-export function trackLockedSalesLine(store: LockedSalesStore, line: LockedSalesLine, key: string | null): LockedSalesLine {
+export function trackLockedSalesLine(
+  store: LockedSalesStore,
+  line: LockedSalesLine,
+  key: string | null,
+  confirmedKey: string | null = null,
+): LockedSalesLine {
   if (key === null) {
     if (line.lastKey === null || line.viaUnknown) return line;
     return { ...line, viaUnknown: true };
   }
   if (line.lastKey === null) {
-    const confirmed = store.confirmed;
+    const confirmed = confirmedLockedSalesNow(store, confirmedKey);
     const minSeq = confirmed === null ? 0 : confirmed.key === key ? confirmed.since : store.lookups + 1;
     return { lastKey: key, viaUnknown: false, minSeq };
   }

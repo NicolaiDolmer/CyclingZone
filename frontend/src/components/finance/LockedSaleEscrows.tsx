@@ -127,8 +127,6 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   // noegle beholder deres kendte beloeb, ogsaa hvis et nyt opslag fejler (#6181).
   const [line, setLine] = useState<LockedSalesLine>(NEW_LOCKED_SALES_LINE);
   const currentKey = viewerId !== null && refreshKey != null ? lockedSalesShareKey(viewerId, refreshKey) : null;
-  const nextLine = trackLockedSalesLine(store, line, currentKey);
-  if (nextLine !== line) setLine(nextLine);
   // Kontrol af 2577c811, punkt 1: saldoskift paa tvaers af linjer udledes af den faelles,
   // bekraeftede holdsaldo (#8357: samme holdlaesning som menuens og dashboardets saldo), og
   // den skrives kun her, i en effekt. En linje med en anden, maaske forsinket saldo (fx den
@@ -139,6 +137,10 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   const confirmedKey = teamScope.scope.viewerId != null && confirmedBalance != null
     ? lockedSalesShareKey(teamScope.scope.viewerId, confirmedBalance)
     : null;
+  // Kontrol af 1b846040: linjens minimum udledes i render af den bekraeftede saldo, som den er
+  // nu (ren beregning), ikke af lageret, som effekten nedenfor foerst opdaterer bagefter.
+  const nextLine = trackLockedSalesLine(store, line, currentKey, confirmedKey);
+  if (nextLine !== line) setLine(nextLine);
   useEffect(() => {
     if (confirmedKey !== null) noteConfirmedLockedSalesKey(store, confirmedKey);
   }, [confirmedKey]);

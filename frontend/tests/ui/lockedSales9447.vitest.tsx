@@ -7,6 +7,8 @@
 // Kontrol af 2577c811: saldoskiftet udledes af den faelles, bekraeftede saldo (useDataScope),
 // ikke af den linje, der tilfaeldigvis renderes sidst. En skjult B-visning (fx menuen i
 // sidepanelet med en aeldre saldo) maa derfor aldrig goere en ny A-linje ukendt.
+// Kontrol af 1b846040: bliver den faelles saldo B i samme render, som en ny A-linje monteres,
+// maa A-linjen aldrig vise A's gamle beloeb, heller ikke efter et fejlet opslag.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import { renderUi } from "./support/render.tsx";
@@ -217,5 +219,30 @@ describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginop
     await settle();
     expect(screen.getByTestId("newA"), "efter netvaerksfejlen staar A-linjen ikke tom").toHaveTextContent("75000");
     expect(screen.getByTestId("menu")).toHaveTextContent("75000");
+  });
+
+  it("kontrol af 1b846040: den faelles saldo bliver B i samme render, som en ny A-linje monteres", async () => {
+    const Screen = await load();
+    api.total = 75000;
+    const view = renderUi(<Screen menu={500000} />);
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("75000");
+
+    // Den faelles saldo er nu bekraeftet som B; i samme render monteres en linje med A.
+    holdLogin();
+    api.fail = true;
+    shared.balance = 425000;
+    view.rerender(<Screen menu={500000} extra={[["newA", 500000]]} />);
+    expect(screen.getByTestId("newA"), "A's gamle 75000 maa ikke vises under B").toHaveTextContent("unknown");
+    await releaseLogin();
+    await settle();
+    expect(screen.getByTestId("newA"), "heller ikke efter et fejlet opslag").toHaveTextContent("unknown");
+
+    // En ny besked henter altid friskt (fokus inden for delevinduet genbruger det fejlede kald, B1).
+    api.fail = false;
+    api.total = 20000;
+    await act(async () => { window.dispatchEvent(new Event("cz:locked-sales-refresh")); });
+    await settle();
+    expect(screen.getByTestId("newA")).toHaveTextContent("20000");
   });
 });
