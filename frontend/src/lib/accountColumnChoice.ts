@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { UI_PREF_STRING_MAX, useUiPref, useUiPrefKnown } from "./userUiPrefs.ts";
 import type { UiPrefKey } from "./userUiPrefs.ts";
 
-type StringPrefKey = Extract<UiPrefKey, "table_hidden_columns_rider_database">;
+type StringPrefKey = Extract<UiPrefKey, "table_hidden_columns_rider_database" | "table_hidden_columns_team_profile">;
 
 /** Gemt tekst → skjulte nøgler, kun dem der findes i kolonnesættet. */
 export function parseHiddenColumns(raw: string | null | undefined, allKeys: readonly string[]): Set<string> {
