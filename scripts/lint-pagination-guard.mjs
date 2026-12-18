@@ -159,9 +159,42 @@ function matchingClose(code, openIdx) {
 // fetchAllRaceRows, fetchAllScheduleRows, fetchAllStageProfiles, fetchAll, …).
 // #7247: readAll(...)/readAllIn(...) (backend/lib/readAll.ts, frontend/src/lib/readAll.ts) er det
 // fælles læselag og tæller også som delegering.
-// TypeScript-typeargumenter tæller med: readAll<Rider>(...), readAll<Array<{ id: string }>>(...)
-// (kontrol-fund #9547: den dokumenterede TS-brug blev afvist).
-const FETCH_ALL_CALL = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)(?:\s*<[^()=]*>)?\s*\(/g;
+// TypeScript-typeargumenter tæller med: readAll<Rider>(...), readAll<Array<{ id: string }>>(...),
+// readAll<ReturnType<() => Row>>(...) (kontrol-fund #9547). Et regulært udtryk kan ikke matche
+// indlejrede <>, () og =>, så callOpenParens scanner typeargumentet med en lille tæller.
+const FETCH_ALL_NAME = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)\b/g;
+
+/**
+ * Positionerne af "(" for hvert KALD til et navn, der matcher `nameRe` (global), med eller uden
+ * TypeScript-typeargumenter. `readAll < limit` er en sammenligning og tæller ikke.
+ */
+export function callOpenParens(code, nameRe) {
+  const out = [];
+  nameRe.lastIndex = 0;
+  let m;
+  while ((m = nameRe.exec(code)) !== null) {
+    let j = m.index + m[0].length;
+    while (/\s/.test(code[j] ?? '')) j++;
+    if (code[j] === '<') {
+      let angle = 0, paren = 0, brace = 0, k = j;
+      for (; k < code.length && k - j < 2000; k++) {
+        const c = code[k];
+        if (c === '<') angle++;
+        else if (c === '>' && code[k - 1] !== '=') { angle--; if (angle === 0) break; }
+        else if (c === '(') paren++;
+        else if (c === ')') { paren--; if (paren < 0) break; }
+        else if (c === '{') brace++;
+        else if (c === '}') { brace--; if (brace < 0) break; }
+        else if (c === ';' && brace === 0) break;
+      }
+      if (angle !== 0 || code[k] !== '>') continue;
+      j = k + 1;
+      while (/\s/.test(code[j] ?? '')) j++;
+    }
+    if (code[j] === '(') out.push(j);
+  }
+  return out;
+}
 
 // #8797 (audit 26/11): vagten tjekkede kun DENY_TABLES, så loftet bed igen i
 // tabeller ingen havde skrevet på listen (board_satisfaction_events, teams,
@@ -199,10 +232,7 @@ export function scan(source, filename = '<source>') {
 
   // Pre-compute fetchAll*(...) argument ranges once per file.
   const fetchAllRanges = [];
-  FETCH_ALL_CALL.lastIndex = 0;
-  let fm;
-  while ((fm = FETCH_ALL_CALL.exec(code)) !== null) {
-    const openIdx = fm.index + fm[0].length - 1; // position of the '('
+  for (const openIdx of callOpenParens(code, FETCH_ALL_NAME)) {
     const closeIdx = matchingClose(code, openIdx);
     if (closeIdx !== -1) fetchAllRanges.push([openIdx, closeIdx]);
   }
@@ -425,7 +455,7 @@ function buildBaseline(findings) {
 // gange, når en ny række kommer ind mellem to sider (Codex 17/12). Antallet af kald pr. fil står i
 // HELPER_BASELINE_PATH og må kun falde; flyt gamle steder over i små PR'er.
 const HELPER_BASELINE_PATH = 'scripts/pagination-helper-baseline.json';
-const LEGACY_HELPER_CALL = /\bfetchAllRows[A-Za-z]*\s*\(/g;
+const LEGACY_HELPER_NAME = /\bfetchAllRows[A-Za-z]*\b/g;
 // Selve lagene (definitioner og den gamle implementering) og prøver tælles ikke.
 export const HELPER_LAYER_FILES = new Set([
   'backend/lib/supabasePagination.js',
@@ -442,10 +472,7 @@ export function isHelperCountedFile(file) {
 /** Tæller direkte kald til de gamle hjælpere i én kilde (kommentarer tæller ikke). */
 export function countLegacyHelperCalls(source) {
   const code = stripCommentsKeepStrings(source);
-  LEGACY_HELPER_CALL.lastIndex = 0;
-  let n = 0;
-  // En lokal kopi (`async function fetchAllRows(`) tæller også: den er netop det, laget erstatter.
-  while (LEGACY_HELPER_CALL.exec(code) !== null) n++;
+  const n = callOpenParens(code, LEGACY_HELPER_NAME).length;
   return n;
 }
 

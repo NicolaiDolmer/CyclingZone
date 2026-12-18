@@ -11,9 +11,8 @@
 //   - standard er KEYSET på en unik nøgle (`id`): hver side starter efter sidste sete nøgle,
 //     så en indsat eller slettet række hverken dobbelttælles eller får en anden til at
 //     forsvinde, og prisen er lineær (#4010);
-//   - skal svaret sorteres på andet end nøglen, læses der stadig med keyset, og det samlede
-//     svar sorteres bagefter (nøglen som TIEBREAK); offset bruges aldrig, fordi en sletning
-//     mellem to sider ellers kan skubbe en eksisterende række ud af svaret;
+//   - svaret kommer i nøglens orden, og laget sammenligner aldrig værdier i JavaScript
+//     (JavaScripts tekstorden kan afvige fra Postgres' kollation); der er ingen orderBy;
 //   - pageSize valideres (heltal 1-1.000): over loftet ville PostgREST tavst afkorte siderne;
 //   - en række uden nøglen er en fejl (nøglen skal med i select), aldrig en tavs dublet;
 //   - .in()-lister deles i bidder (URL-loftet, #3030), og dubletter på tværs af bidder fjernes.
@@ -21,8 +20,6 @@
 //
 // Brug:
 //   const rows = await readAll(() => supabase.from("riders").select("id, team_id").eq("team_id", t));
-//   const rows = await readAll(() => supabase.from("race_results").select("id, points, race_id"),
-//     { orderBy: [{ column: "points", ascending: false }] });
 //   const rows = await readAllIn(riderIds, "rider_id",
 //     () => supabase.from("race_results").select("id, rider_id, points"));
 // buildQuery returnerer en query med filtre og select, UDEN .order()/.range()/.limit().
@@ -42,8 +39,7 @@ export interface PagedQuery {
   order(column: string, options?: { ascending?: boolean }): PagedQuery;
   limit(count: number): PromiseLike<{ data: unknown[] | null; error: unknown }>;
 }
-export interface OrderBy { column: string; ascending?: boolean }
-export interface ReadAllOptions { key?: string; orderBy?: readonly OrderBy[] | null; pageSize?: number }
+export interface ReadAllOptions { key?: string; pageSize?: number }
 
 async function page(run: () => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<Row[]> {
   return withSupabaseRetry(async () => {
@@ -74,19 +70,6 @@ function collect(rows: Row[], seen: Set<Key>, data: readonly Row[], key: string)
   return added;
 }
 
-/** Postgres' standardorden for NULL: sidst ved stigende, først ved faldende sortering. */
-function compareValues(a: unknown, b: unknown, ascending: boolean): number {
-  const aNull = a === null || a === undefined;
-  const bNull = b === null || b === undefined;
-  if (aNull || bNull) {
-    if (aNull && bNull) return 0;
-    return (aNull ? 1 : -1) * (ascending ? 1 : -1);
-  }
-  const x = a as string | number; const y = b as string | number;
-  const order = x < y ? -1 : x > y ? 1 : 0;
-  return ascending ? order : -order;
-}
-
 function checkPageSize(pageSize: number) {
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > READ_PAGE_SIZE) {
     // Over 1.000 ville PostgREST tavst afkorte hver side, og laget ville tro, at det var den sidste.
@@ -97,15 +80,24 @@ function checkPageSize(pageSize: number) {
 /** Alle rækker for en query, stabilt pagineret og dedupet på `key`. buildQuery: select og
  * filtre, uden order/range/limit.
  *
- * Siderne læses ALTID med keyset på `key` (stigende), så en række, der indsættes eller
- * slettes mellem to sidekald, hverken tælles to gange eller får en anden til at forsvinde.
- * `orderBy` sorterer det samlede svar bagefter i hukommelsen (nøglen som sidste tiebreak,
- * NULL som i Postgres). Offset bruges aldrig: med offset kan en sletning mellem to sider
- * skubbe en eksisterende række forbi sidegrænsen, så den mangler i svaret. */
+ * Siderne læses med keyset på `key` (stigende), så en række, der indsættes eller slettes mellem
+ * to sidekald, hverken tælles to gange eller får en anden til at forsvinde. Svaret kommer i
+ * nøglens rækkefølge. Al sammenligning sker i Postgres: laget sammenligner aldrig værdier i
+ * JavaScript, fordi JavaScripts tekstorden kan afvige fra databasens kollation (kontrol-fund
+ * #9547). Brug en unik nøgle (uuid eller heltal).
+ *
+ * Der er bevidst ingen `orderBy`: en sortering i hukommelsen ville bruge JavaScripts orden, ikke
+ * Postgres'. Har kaldstedet brug for en anden orden, sorterer det selv bagefter med en
+ * sammenligning, der passer til feltet (tal, datoer), eller bruger et view/RPC, når orden efter
+ * tekst skal følge databasens kollation. */
 export async function readAll<T = Row>(
   buildQuery: () => PagedQuery,
-  { key = "id", orderBy = null, pageSize = READ_PAGE_SIZE }: ReadAllOptions = {},
+  options: ReadAllOptions = {},
 ): Promise<T[]> {
+  if ((options as { orderBy?: unknown }).orderBy !== undefined) {
+    throw new TypeError("readAll: orderBy findes ikke. Svaret kommer i nøglens orden; sortér bagefter eller brug et view/RPC (se readAll.ts).");
+  }
+  const { key = "id", pageSize = READ_PAGE_SIZE } = options;
   checkPageSize(pageSize);
   const rows: Row[] = [];
   const seen = new Set<Key>();
@@ -117,25 +109,15 @@ export async function readAll<T = Row>(
       if (after !== null) query = query.gt(key, after);
       return query.order(key, { ascending: true }).limit(pageSize);
     });
-    collect(rows, seen, data, key);
-    if (data.length < pageSize) break;
-    const last = keyOf(data[data.length - 1], key);
-    if (after !== null && last <= after) {
-      throw new Error(`readAll: "${key}" steg ikke mellem to sider. Er nøglen unik og sorterbar?`);
+    const added = collect(rows, seen, data, key);
+    if (data.length < pageSize) return rows as T[];
+    // Hel side uden en eneste ny nøgle: nøglen er ikke unik, eller filteret virker ikke. Stop i
+    // stedet for at løbe i ring (sammenligningen sker via sete nøgler, ikke JavaScripts orden).
+    if (added === 0) {
+      throw new Error(`readAll: en hel side gav ingen nye "${key}". Er nøglen unik?`);
     }
-    after = last;
+    after = keyOf(data[data.length - 1], key);
   }
-
-  if (orderBy && orderBy.length > 0) {
-    rows.sort((a, b) => {
-      for (const { column, ascending = true } of orderBy) {
-        const order = compareValues(a[column], b[column], ascending);
-        if (order !== 0) return order;
-      }
-      return compareValues(a[key], b[key], true);
-    });
-  }
-  return rows as T[];
 }
 
 /** Alle rækker hvor `column` er i `ids`. Listen dedupes og deles i bidder (URL-loftet, #3030);

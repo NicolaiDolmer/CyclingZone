@@ -6,7 +6,7 @@ type Row = { id: number | string | null; group?: string; points?: number };
 
 /** En lille PostgREST-lignende tabel. `afterPage` kører efter hvert sidekald, så en prøve kan
  * indsætte eller slette en række mellem to sider, præcis som i drift. */
-function table(initial: Row[], { cap = Infinity, afterPage = (_n: number, _rows: Row[]) => {} } = {}) {
+function table(initial: Row[], { cap = Infinity, afterPage = (_n: number, _rows: Row[]) => {}, compare = (x: never, y: never): number => (x < y ? -1 : x > y ? 1 : 0) } = {}) {
   const rows = [...initial];
   const calls: string[] = [];
   let pages = 0;
@@ -17,9 +17,8 @@ function table(initial: Row[], { cap = Infinity, afterPage = (_n: number, _rows:
       let out = rows.filter((r) => filters.every((f) => f(r)));
       out.sort((a, b) => {
         for (const { column, ascending } of orders) {
-          const x = a[column] as never; const y = b[column] as never;
-          if (x < y) return ascending ? -1 : 1;
-          if (x > y) return ascending ? 1 : -1;
+          const order = compare(a[column] as never, b[column] as never);
+          if (order !== 0) return ascending ? order : -order;
         }
         return 0;
       });
@@ -30,7 +29,7 @@ function table(initial: Row[], { cap = Infinity, afterPage = (_n: number, _rows:
       return Promise.resolve({ data: snapshot, error: null });
     };
     const q: PagedQuery = {
-      gt(column, value) { calls.push(`gt:${column}`); filters.push((r) => (r[column as keyof Row] as never) > (value as never)); return q; },
+      gt(column, value) { calls.push(`gt:${column}`); filters.push((r) => compare(r[column as keyof Row] as never, value as never) > 0); return q; },
       in(column, values) { filters.push((r) => values.includes(r[column as keyof Row])); return q; },
       order(column, options) { calls.push(`order:${column}`); orders.push({ column: column as keyof Row, ascending: options?.ascending !== false }); return q; },
       limit(count) { calls.push(`limit:${count}`); return run(0, count - 1); },
@@ -66,37 +65,23 @@ test("a row deleted between pages never makes the next row disappear", async () 
   assert.deepEqual(rows.map((r) => r.id), [1, 2, 3, 4, 5, 6]);
 });
 
-test("custom sort reads with keyset and sorts afterwards, id as tiebreak", async () => {
-  const t = table(ids(7), { cap: 1000 });
-  const rows = await readAll<Row>(t.build, { orderBy: [{ column: "points", ascending: false }], pageSize: 3 });
-  assert.deepEqual(rows.map((r) => r.points), [6, 5, 4, 3, 2, 1, 0]);
-  assert.ok(!t.calls.some((c) => c.startsWith("range:")), "offset is never used");
-  assert.ok(!t.calls.includes("order:points"), "pages are read in key order, the sort happens afterwards");
-  const tie = await readAll<Row>(table([{ id: 3, points: 1 }, { id: 1, points: 1 }, { id: 2, points: 2 }]).build,
-    { orderBy: [{ column: "points" }] });
-  assert.deepEqual(tie.map((r) => r.id), [1, 3, 2]);
+test("keyset never compares values in JavaScript: a text key in Danish collation is read completely", async () => {
+  // Kontrol-fund 2 (#9547): i dansk kollation kommer "aa" (= å) efter "z", i JavaScript før.
+  // En JavaScript-sammenligning af nøglen afbrød før opslaget midt i tabellen.
+  const da = new Intl.Collator("da");
+  const keys = ["aa1", "aa2", "b1", "b2", "z1", "z2", "æ1", "ø1", "å1"];
+  const t = table(keys.map((id) => ({ id })), { cap: 1000, compare: (x, y) => da.compare(String(x), String(y)) });
+  const rows = await readAll<Row>(t.build, { pageSize: 2 });
+  assert.equal(rows.length, keys.length);
+  assert.deepEqual(new Set(rows.map((r) => r.id)), new Set(keys));
+  assert.deepEqual(rows.map((r) => r.id), [...keys].sort(da.compare), "the order is the database's own");
 });
 
-test("with orderBy, a row deleted between pages never makes an existing row disappear", async () => {
-  // Kontrol-fund (#9547): offset + sletning skubbede en eksisterende række forbi sidegrænsen.
-  const t = table(ids(6), { afterPage: (n, rows) => { if (n === 1) rows.splice(0, 1); } });
-  const rows = await readAll<Row>(t.build, { orderBy: [{ column: "points", ascending: false }], pageSize: 3 });
-  assert.deepEqual(rows.map((r) => r.id).sort((a, b) => Number(a) - Number(b)), [1, 2, 3, 4, 5, 6]);
-});
-
-test("with orderBy, a row inserted between pages is counted once", async () => {
-  const t = table(ids(6, 10), { afterPage: (n, rows) => { if (n === 1) rows.push({ id: 1, group: "a", points: 99 }); } });
-  const rows = await readAll<Row>(t.build, { orderBy: [{ column: "points", ascending: false }], pageSize: 3 });
-  const seen = rows.map((r) => r.id);
-  assert.equal(new Set(seen).size, seen.length);
-});
-
-test("NULL sorts like Postgres: last ascending, first descending", async () => {
-  const data = [{ id: 1, points: 2 }, { id: 2 } as Row, { id: 3, points: 1 }];
-  const asc = await readAll<Row>(table(data).build, { orderBy: [{ column: "points" }] });
-  assert.deepEqual(asc.map((r) => r.id), [3, 1, 2]);
-  const desc = await readAll<Row>(table(data).build, { orderBy: [{ column: "points", ascending: false }] });
-  assert.deepEqual(desc.map((r) => r.id), [2, 1, 3]);
+test("orderBy does not exist: passing it is an error, never a silent JavaScript sort", async () => {
+  const t = table(ids(3));
+  await assert.rejects(readAll(t.build, { orderBy: [{ column: "points" }] } as never), TypeError);
+  await assert.rejects(readAllIn([1], "id", t.build, { orderBy: [{ column: "points" }] } as never), TypeError);
+  assert.equal(t.pages(), 0);
 });
 
 test("pageSize must be an integer from 1 to 1,000 and chunkSize a positive integer", async () => {
@@ -118,12 +103,12 @@ test("a row without the key is an error, never a silent duplicate", async () => 
   await assert.rejects(readAll<Row>(t.build), /mangler "id"/);
 });
 
-test("a key that does not increase between pages stops instead of looping", async () => {
+test("a full page with no new key stops instead of looping", async () => {
   const fake: PagedQuery = {
     gt() { return fake; }, in() { return fake; }, order() { return fake; },
     limit: () => Promise.resolve({ data: [{ id: 1 }, { id: 1 }], error: null }),
   };
-  await assert.rejects(readAll(() => fake, { pageSize: 2 }), /steg ikke/);
+  await assert.rejects(readAll(() => fake, { pageSize: 2 }), /ingen nye/);
 });
 
 test("a supabase error is thrown, never an empty or partial list", async () => {
