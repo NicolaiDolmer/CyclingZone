@@ -70,7 +70,7 @@ import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSen
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
-import { countUnreadMessages } from "./notifications/unreadMessages.ts"; // #9514
+import { countUnreadMessages } from "../data/unreadMessages.ts"; // #9514
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
