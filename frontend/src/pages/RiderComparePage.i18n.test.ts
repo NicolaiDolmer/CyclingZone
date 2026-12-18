@@ -25,5 +25,5 @@ for (const [language, [under25, searchPrompt]] of Object.entries(expectedCopy)) 
 }
 
 test("da: comparison subtitle calls rider abilities evner", () => {
-  assert.equal(readRiderLocale("da").compare.subtitle, "Tilføj op til 3 ryttere for at sammenligne evner");
+  assert.equal(readRiderLocale("da").compare.subtitle, "Tilføj op til 3 ryttere, og sammenlign deres evner");
 });

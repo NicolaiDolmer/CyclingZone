@@ -954,7 +954,7 @@
   },
   "compare": {
     "title": "Comparer des coureurs",
-    "subtitle": "Ajoute jusqu'à 3 coureurs pour comparer les stats",
+    "subtitle": "Ajoute jusqu'à 3 coureurs et compare leurs capacités",
     "searchPlaceholder": "Rechercher un coureur à ajouter...",
     "searching": "Recherche...",
     "teamFree": "Agent libre",

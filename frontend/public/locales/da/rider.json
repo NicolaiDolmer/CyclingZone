@@ -954,7 +954,7 @@
   },
   "compare": {
     "title": "Sammenlign ryttere",
-    "subtitle": "Tilføj op til 3 ryttere for at sammenligne evner",
+    "subtitle": "Tilføj op til 3 ryttere, og sammenlign deres evner",
     "searchPlaceholder": "Søg rytter at tilføje...",
     "searching": "Søger...",
     "teamFree": "Fri agent",

@@ -954,7 +954,7 @@
   },
   "compare": {
     "title": "Compare riders",
-    "subtitle": "Add up to 3 riders to compare stats",
+    "subtitle": "Add up to 3 riders and compare their abilities",
     "searchPlaceholder": "Search rider to add...",
     "searching": "Searching...",
     "teamFree": "Free agent",
