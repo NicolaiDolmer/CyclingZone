@@ -66,6 +66,7 @@ CREATE OR REPLACE FUNCTION public.training_previous_date_open(p_team_id uuid, p_
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE v_prev date:=p_tick_date-1; v_start timestamptz; v_end timestamptz; v_season public.seasons%ROWTYPE; v_prev_end date;
+  v_done public.seasons%ROWTYPE; v_final date;
 BEGIN
   IF NOT public.training_midnight_settled_date(v_prev) THEN RETURN false; END IF;
   IF EXISTS(SELECT 1 FROM public.training_date_work w WHERE w.team_id=p_team_id AND w.tick_date=v_prev) THEN
@@ -80,6 +81,30 @@ BEGIN
   -- there is nothing to wait for (kontrol 18/12, P1).
   v_start:=v_prev::timestamp AT TIME ZONE 'Europe/Copenhagen';
   v_end:=(v_prev+1)::timestamp AT TIME ZONE 'Europe/Copenhagen';
+  -- The final date of the latest completed season (Opus-dom 18/12, P1). When the season
+  -- ends on its final date, the next season is active from 00.00 and holds no stage that
+  -- date, yet the night still settles it (trainingDateClose.loadJustCompletedFinalTrainingDate)
+  -- for the teams that raced in it: the division in season_standings, else the team's own,
+  -- including teams parked by the season-end sweep after the date began.
+  -- Like the night, only once the next season is active (the cutover barrier).
+  SELECT * INTO v_done FROM public.seasons WHERE status='completed' ORDER BY number DESC LIMIT 1;
+  IF FOUND AND EXISTS(SELECT 1 FROM public.seasons n WHERE n.number=v_done.number+1 AND n.status='active') THEN
+    SELECT (max(s.scheduled_at) AT TIME ZONE 'Europe/Copenhagen')::date INTO v_final
+      FROM public.race_stage_schedule s JOIN public.races r ON r.id=s.race_id
+      WHERE r.season_id=v_done.id AND s.scheduled_at IS NOT NULL;
+    IF v_final=v_prev THEN
+      RETURN EXISTS(SELECT 1 FROM public.teams t
+        LEFT JOIN public.season_standings ss ON ss.team_id=t.id AND ss.season_id=v_done.id
+        WHERE t.id=p_team_id
+          AND t.is_bank IS NOT TRUE AND t.is_frozen IS NOT TRUE AND t.is_test_account IS NOT TRUE
+          AND (t.parked_at IS NULL OR t.parked_at>=v_start) AND (t.created_at IS NULL OR t.created_at<v_end)
+          AND EXISTS(SELECT 1 FROM public.riders rr WHERE rr.team_id=t.id AND rr.is_retired IS NOT TRUE
+            AND (rr.created_at IS NULL OR rr.created_at<v_end) AND (rr.acquired_at IS NULL OR rr.acquired_at<v_end))
+          AND EXISTS(SELECT 1 FROM public.race_stage_schedule s JOIN public.races r ON r.id=s.race_id
+            WHERE r.season_id=v_done.id AND r.league_division_id=COALESCE(ss.league_division_id,t.league_division_id)
+              AND s.scheduled_at>=v_start AND s.scheduled_at<v_end));
+    END IF;
+  END IF;
   IF NOT EXISTS(SELECT 1 FROM public.teams t
     WHERE t.id=p_team_id AND t.league_division_id IS NOT NULL
       AND t.is_bank IS NOT TRUE AND t.is_frozen IS NOT TRUE AND t.is_test_account IS NOT TRUE
