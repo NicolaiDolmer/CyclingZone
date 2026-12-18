@@ -187,6 +187,8 @@
       "remove": "Remove",
       "cost": "{cost, number} CZ$",
       "empty": "No jobs yet. Start a mission to send a scout out.",
+      "emptyTitle": "Send your scout on a mission",
+      "emptyBody": "A mission costs {cost, number} CZ$, and the report comes back about {hours} hours later.",
       "note": "When a scout is free, they take the next job you can afford. Travel costs are paid when a job starts. Up to {max} jobs in the queue.",
       "shortIn": "{minutes, plural, one {1 min} other {# min}}",
       "shortToday": "Today {time}",
