@@ -1,4 +1,6 @@
 {
+  "version": "7.648",
+  "date": "2026-12-18",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Mit hold viser summer i tabellen",
         "body": "Værdi, løn og gennemsnitsalder står nu i en linje nederst i trup-tabellen, regnet for de ryttere, du ser. Over tabellen ser du ledige pladser, kontrakter, der udløber, og ryttere på transferlisten. Ledige pladser åbner Auktioner. De to andre viser de ryttere. Din saldo står i menuen."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     },
     {
       "category": "improved",
@@ -30,7 +34,9 @@
         "title": "Se hver rytters bedste rolle nu på Mit hold",
         "body": "På computer har bedste rolle nu og naturlig rolle hver sin kolonne, og flaget står ved navnet. På telefon står alder og bedste rolle nu under navnet. Omdømme vises som et ord."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     }
   ]
 }
