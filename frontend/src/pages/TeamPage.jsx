@@ -771,6 +771,10 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
   };
   // #9447 (ejer 17/12): to rollekolonner. Her den rolle, ratingen gælder for lige nu;
   // typeColumn er den naturlige rolle.
+  // #9447: kan tabellen stadig ikke stå uden vandret rul, efter at de naturlige roller er sat
+  // under hinanden (data-wrap="tight", useRolesFit), må de lange tekster bryde mellem ordene
+  // i stedet for at blive forkortet. Ellers én linje.
+  const WRAP_WHEN_TIGHT = "sm:whitespace-nowrap group-data-[wrap=tight]/squad:whitespace-normal";
   const bestRoleColumn = {
     key: "best_role",
     header: tTypes("bestRole.label"),
@@ -779,7 +783,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
     compact: true,
     render: (r) => {
       const { role } = riderBestRole(r);
-      return role ? <span data-best-role="" className="sm:whitespace-nowrap text-cz-2">{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
+      return role ? <span data-best-role="" className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>{tTypes(`types.${role}`)}</span> : <span className="text-cz-3">—</span>;
     },
   };
 
@@ -802,7 +806,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
           <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="sm:whitespace-nowrap" />
         </span>
         <span className="hidden group-data-[roles=stacked]/squad:inline">
-          <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" />
+          <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" className="group-data-[wrap=tight]/squad:whitespace-normal!" />
         </span>
       </>
     ),
@@ -877,9 +881,10 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: "birthdate",
       numeric: true,
       compact: true,
-      fold: true,
-      foldValue: () => null, // alderen står i telefonens linje 2 (nationColumn)
-      render: (r) => <span className="text-cz-2">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
+      // #9447: alderen står i telefonens linje 2 (nationColumn), men kolonnen foldes ikke:
+      // så kan den vælges til og står i Fuld tabel, og gennemsnitsalderen står i
+      // sumlinjen. `data-age` skjuler alderen i linje 2, når kolonnen vises.
+      render: (r) => <span data-age="" className="text-cz-2">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
       summary: (rows) => {
         const age = averageAge(rows.map((r) => getRiderAge(r.birthdate, seasonYear)));
         return age == null ? null : (
@@ -965,7 +970,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       sortKey: "contract_end_season",
       compact: true,
       render: (r) => (
-        <span className="text-cz-2 whitespace-nowrap">
+        <span className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>
           {r.contract_end_season == null ? "—"
             : isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? t("squad.headers.contractExpired") /* #6638 */
             : t("squad.headers.contractUntil", { season: r.contract_end_season })}
@@ -982,7 +987,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         // navnet brød midt i et ord. "Navnet er helligt" (ejer 25/7) vinder
         // over knappens een-linjes-form.
         <button onClick={(e) => { e.stopPropagation(); onSelectRider(r); }}
-          className="px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px] bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal sm:whitespace-nowrap">
+          className={`px-2 sm:px-3 py-1 min-h-[44px] sm:min-h-[30px] bg-cz-subtle hover:bg-cz-subtle text-cz-2 hover:text-cz-1 rounded text-xs transition-all border border-cz-border whitespace-normal ${WRAP_WHEN_TIGHT}`}>
           {t("squad.actionButton")}
         </button>
       ) : null),

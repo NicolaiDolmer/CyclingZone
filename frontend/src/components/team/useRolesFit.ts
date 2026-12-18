@@ -6,6 +6,9 @@ import { useLayoutEffect, useRef } from "react";
  * Det måles, fordi behovet følger sprog, navne og beløb og ikke kun skærmens bredde.
  *
  * Svaret står som `data-roles="stacked"` på boksen, og cellerne følger med i ren CSS.
+ * Er tabellen stadig for bred bagefter (lange ord på es, fr og nl), sættes også
+ * `data-wrap="tight"`: så må rollerne og kontrakten bryde mellem ordene. Det er et trin for
+ * sig, fordi browseren klemmer alle kolonner, der må bryde, så snart én tekst må bryde.
  * Der begyndes altid forfra uden den, og alt sker, før browseren tegner.
  */
 export function useRolesFit<T extends HTMLElement = HTMLDivElement>(enabled: boolean, shape: string) {
@@ -16,13 +19,17 @@ export function useRolesFit<T extends HTMLElement = HTMLDivElement>(enabled: boo
     const frame = table?.parentElement;
     if (!box || !table || !frame) return undefined;
     delete box.dataset.roles;
+    delete box.dataset.wrap;
     if (!enabled) return undefined;
     const widthOf = (el: Element) => el.getBoundingClientRect().width;
     const watched = [frame, table, ...(table.tHead?.rows[0]?.cells ?? [])];
     const sizes = () => [frame.clientWidth, ...watched.map(widthOf)].join();
+    const tooWide = () => widthOf(table) > frame.clientWidth + 1;
     const fit = () => {
       delete box.dataset.roles;
-      if (widthOf(table) > frame.clientWidth + 1) box.dataset.roles = "stacked";
+      delete box.dataset.wrap;
+      if (tooWide()) box.dataset.roles = "stacked";
+      if (box.dataset.roles && tooWide()) box.dataset.wrap = "tight";
       return sizes();
     };
     let fitted = fit();

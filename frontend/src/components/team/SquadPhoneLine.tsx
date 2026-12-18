@@ -8,8 +8,8 @@ import { getCountryName } from "../../lib/countryUtils";
  * Bedste rolle nu med hele ordet. Et tryk på flaget viser landets navn, og flaget bærer
  * det selv til skærmlæsere.
  *
- * Står Bedste rolle nu også som kolonne (valgt til, eller i Fuld tabel), skjules den her,
- * så den kun står ét sted. Kolonnens celler bærer `data-best-role`.
+ * Står Bedste rolle nu eller Alder også som kolonne (valgt til, eller i Fuld tabel), skjules
+ * den her, så den kun står ét sted. Kolonnernes celler bærer `data-best-role` og `data-age`.
  */
 export default function SquadPhoneLine({ code, age, role }: { code?: string | null; age: number | null; role: string | null }) {
   const { t, i18n } = useTranslation(["team", "riderTypes"]);
@@ -31,13 +31,9 @@ export default function SquadPhoneLine({ code, age, role }: { code?: string | nu
         </Tooltip>
       )}
       <span className="min-w-0">
-        {age != null && t("squad.summary.averageAge", { age: String(age) })}
-        {role && (
-          <span className="group-has-[[data-best-role]]/squad:hidden">
-            {age != null && " · "}
-            {t(`riderTypes:types.${role}`)}
-          </span>
-        )}
+        {age != null && <span className="group-has-[[data-age]]/squad:hidden">{t("squad.summary.averageAge", { age: String(age) })}</span>}
+        {age != null && role && <span className="group-has-[[data-age]]/squad:hidden group-has-[[data-best-role]]/squad:hidden"> · </span>}
+        {role && <span className="group-has-[[data-best-role]]/squad:hidden">{t(`riderTypes:types.${role}`)}</span>}
       </span>
     </span>
   );
