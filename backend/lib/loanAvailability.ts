@@ -25,11 +25,13 @@ export async function loadLoanBlock({ supabase, team, now }: {
   return { code, params };
 }
 
-// Sæsonskiftet fryser af to grunde (economyEngine): gæld over loftet ved skiftet
-// (debt_breach_streak), eller en saldo for lav til lønnen ved to skifter i træk
-// (emergency_loan_streak tæller underskuddet, også når loftet forhindrer nødlånet).
-// Begge ophæves først ved et senere skifte. Gælden står først, fordi manageren selv
-// kan gøre noget ved den.
+// Sæsonskiftet fryser af to grunde (economyEngine.processTeamSeasonPayroll):
+// gæld over loftet uden skiftets bogførte lånerente (debt_breach_streak), eller
+// lønmangel ved to skifter i træk (emergency_loan_streak tæller manglen, også når
+// loftet forhindrer nødlånet; daglig løn eller ingen løn nulstiller den).
+// Frysningen ophæves kun i gældsgrenen: gælden på eller under loftet ved skiftet,
+// og ingen lønmangel ved både dette og forrige skifte. Gælden står først, fordi
+// manageren selv kan gøre noget ved den.
 const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
 function frozenReason(team: { debt_breach_streak?: number | null; emergency_loan_streak?: number | null }): string {
   if ((team.debt_breach_streak ?? 0) >= 1) return "error.loanTeamFrozenDebt";
