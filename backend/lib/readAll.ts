@@ -36,7 +36,7 @@ type Key = string | number;
 export interface PagedQuery {
   gt(column: string, value: unknown): PagedQuery;
   in(column: string, values: readonly unknown[]): PagedQuery;
-  order(column: string, options?: { ascending?: boolean }): PagedQuery;
+  order(column: string, options?: { ascending?: boolean; nullsFirst?: boolean }): PagedQuery;
   limit(count: number): PromiseLike<{ data: unknown[] | null; error: unknown }>;
 }
 export interface ReadAllOptions { key?: string; pageSize?: number }
@@ -52,7 +52,10 @@ async function page(run: () => PromiseLike<{ data: unknown[] | null; error: unkn
 function keyOf(row: Row, key: string): Key {
   const value = row?.[key];
   if (value === null || value === undefined) {
-    throw new Error(`readAll: en række mangler "${key}". Tag nøglen med i select(), ellers kan rækker ikke dedupes eller pagineres stabilt.`);
+    // NULL i nøglekolonnen afvises (kontrol 5): `gt` udelukker NULL, så rækken ville forsvinde
+    // lydløst efter første side. Siderne sorteres med NULL først, så en NULL-nøgle altid står
+    // på første side og bliver set her, uanset hvor stor tabellen er.
+    throw new Error(`readAll: en række har NULL i eller mangler "${key}". Brug en nøglekolonne uden NULL (fx id), og tag den med i select(); ellers kan rækker ikke dedupes eller pagineres stabilt.`);
   }
   // En bigint over 2^53 kommer som et afrundet JavaScript-tal: to forskellige nøgler kan blive det
   // samme tal, og en række ville blive tabt som "dublet" (kontrol-fund 3, #9547). Afvis i stedet
@@ -122,7 +125,7 @@ export async function readAll<T = Row>(
     const data = await page(() => {
       let query = buildQuery();
       if (after !== null) query = query.gt(key, after);
-      return query.order(key, { ascending: true }).limit(pageSize);
+      return query.order(key, { ascending: true, nullsFirst: true }).limit(pageSize);
     });
     const added = collect(rows, seen, data, key);
     if (data.length < pageSize) return rows as T[];
@@ -145,7 +148,7 @@ export async function readAllIn<T = Row>(
   { chunkSize = READ_IN_CHUNK_SIZE, ...options }: ReadAllOptions & { chunkSize?: number } = {},
 ): Promise<T[]> {
   if (!Number.isInteger(chunkSize) || chunkSize < 1) {
-    throw new RangeError(`readAllIn: chunkSize skal være et positivt heltal (fik ${chunkSize}).`);
+    throw new RangeError(`readAllIn: chunkSize skal være et positivt heltal (fik ${String(chunkSize)}).`);
   }
   // Valideres også for en tom liste, så en ugyldig indstilling aldrig skjules af data (kontrol 3).
   checkOptions(options);

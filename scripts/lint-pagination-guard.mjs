@@ -163,6 +163,35 @@ function matchingClose(code, openIdx) {
 // readAll<ReturnType<() => Row>>(...) (kontrol-fund #9547). Et regulært udtryk kan ikke matche
 // indlejrede <>, () og =>, så callOpenParens scanner typeargumentet med en lille tæller.
 const FETCH_ALL_NAME = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)\b/g;
+// Hvilket argument der er query-funktionen i lagets kald: readAll(buildQuery, options) og
+// readAllIn(ids, column, buildQuery, options). De gamle fetchAll*-hjælpere har forskellige
+// signaturer og beholder hele argumentlisten som fritagelse.
+const QUERY_ARGUMENT = { readAll: 0, readAllIn: 2 };
+
+/**
+ * Argumenterne i kaldet mellem `open` og `close` som [før, efter]-par: indekset for skilletegnet
+ * før argumentet ("(" eller ",") og efter (",", eller ")"). Kommaer i (), [], {} og strenge tæller ikke.
+ */
+export function argumentBounds(code, open, close) {
+  const out = [];
+  let depth = 0;
+  let start = open;
+  for (let k = open + 1; k < close; k++) {
+    const c = code[k];
+    if (c === '"' || c === "'" || c === '`') {
+      const end = closingQuote(code, k);
+      if (end === -1 || end > close) break;
+      k = end;
+    } else if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (c === ',' && depth === 0) {
+      out.push([start, k]);
+      start = k;
+    }
+  }
+  if (code.slice(start + 1, close).trim() !== '') out.push([start, close]);
+  return out;
+}
 
 /**
  * Positionerne af "(" for hvert KALD til et navn, der matcher `nameRe` (global), med eller uden
@@ -180,6 +209,11 @@ function closingQuote(code, start) {
 }
 
 export function callOpenParens(code, nameRe) {
+  return callSites(code, nameRe).map((site) => site.open);
+}
+
+/** Som callOpenParens, men med det kaldte navn: `{ name, open }` for hvert kald. */
+export function callSites(code, nameRe) {
   const out = [];
   nameRe.lastIndex = 0;
   let m;
@@ -209,7 +243,7 @@ export function callOpenParens(code, nameRe) {
       j = k + 1;
       while (/\s/.test(code[j] ?? '')) j++;
     }
-    if (code[j] === '(') out.push(j);
+    if (code[j] === '(') out.push({ name: m[0], open: j });
   }
   return out;
 }
@@ -249,10 +283,19 @@ export function scan(source, filename = '<source>') {
   const findings = [];
 
   // Pre-compute fetchAll*(...) argument ranges once per file.
+  // For laget selv dækker fritagelsen kun query-funktionen (kontrol 5, #9547): et upagineret opslag
+  // i et andet argument, fx id-listen til readAllIn, læses ikke af laget og skal stadig fanges.
   const fetchAllRanges = [];
-  for (const openIdx of callOpenParens(code, FETCH_ALL_NAME)) {
-    const closeIdx = matchingClose(code, openIdx);
-    if (closeIdx !== -1) fetchAllRanges.push([openIdx, closeIdx]);
+  for (const { name, open } of callSites(code, FETCH_ALL_NAME)) {
+    const closeIdx = matchingClose(code, open);
+    if (closeIdx === -1) continue;
+    const queryArg = QUERY_ARGUMENT[name];
+    if (queryArg === undefined) {
+      fetchAllRanges.push([open, closeIdx]);
+      continue;
+    }
+    const bounds = argumentBounds(code, open, closeIdx)[queryArg];
+    if (bounds) fetchAllRanges.push(bounds);
   }
   const isWrappedByFetchAll = (idx) =>
     fetchAllRanges.some(([s, e]) => idx > s && idx < e);

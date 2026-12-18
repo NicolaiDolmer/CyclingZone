@@ -12,11 +12,18 @@ function table(initial: Row[], { cap = Infinity, afterPage = (_n: number, _rows:
   let pages = 0;
   const build = (): PagedQuery => {
     const filters: Array<(r: Row) => boolean> = [];
-    const orders: Array<{ column: keyof Row; ascending: boolean }> = [];
+    const orders: Array<{ column: keyof Row; ascending: boolean; nullsFirst: boolean }> = [];
     const run = (from: number, to: number) => {
       let out = rows.filter((r) => filters.every((f) => f(r)));
       out.sort((a, b) => {
-        for (const { column, ascending } of orders) {
+        for (const { column, ascending, nullsFirst } of orders) {
+          // Som Postgres: NULL sidst ved stigende orden, medmindre nullsFirst er sat.
+          const an = a[column] === null || a[column] === undefined;
+          const bn = b[column] === null || b[column] === undefined;
+          if (an || bn) {
+            if (an && bn) continue;
+            return an === nullsFirst ? -1 : 1;
+          }
           const order = compare(a[column] as never, b[column] as never);
           if (order !== 0) return ascending ? order : -order;
         }
@@ -29,9 +36,9 @@ function table(initial: Row[], { cap = Infinity, afterPage = (_n: number, _rows:
       return Promise.resolve({ data: snapshot, error: null });
     };
     const q: PagedQuery = {
-      gt(column, value) { calls.push(`gt:${column}`); filters.push((r) => compare(r[column as keyof Row] as never, value as never) > 0); return q; },
+      gt(column, value) { calls.push(`gt:${column}`); filters.push((r) => r[column as keyof Row] !== null && r[column as keyof Row] !== undefined && compare(r[column as keyof Row] as never, value as never) > 0); return q; },
       in(column, values) { filters.push((r) => values.includes(r[column as keyof Row])); return q; },
-      order(column, options) { calls.push(`order:${column}`); orders.push({ column: column as keyof Row, ascending: options?.ascending !== false }); return q; },
+      order(column, options) { calls.push(`order:${column}`); orders.push({ column: column as keyof Row, ascending: options?.ascending !== false, nullsFirst: options?.nullsFirst ?? options?.ascending === false }); return q; },
       limit(count) { calls.push(`limit:${count}`); return run(0, count - 1); },
     };
     return q;
@@ -169,5 +176,25 @@ test("readAllIn chunks the id list, skips duplicate ids and counts a row once ac
 test("an empty id list makes no call", async () => {
   const t = table(ids(3));
   assert.deepEqual(await readAllIn([], "id", t.build), []);
+  assert.equal(t.pages(), 0);
+});
+
+test("a NULL key is rejected, never dropped silently after the first page (kontrol 5)", async () => {
+  // Kontrol 5 (#9547): gt udelukker NULL, så med Postgres' standard (NULL sidst ved stigende orden)
+  // forsvandt rækken lydløst efter en fuld første side. NULL sorteres nu først og afvises.
+  const t = table([...ids(4), { id: null, group: "a", points: 0 }]);
+  await assert.rejects(readAll<Row>(t.build, { pageSize: 2 }), /NULL/);
+  assert.equal(t.pages(), 1, "the NULL row is on the first page");
+  const big = table([...ids(2500), { id: null }], { cap: 1000 });
+  await assert.rejects(readAll<Row>(big.build), /NULL/, "also when the table spans several pages");
+  await assert.rejects(readAllIn(["a", "b"], "group", t.build, { pageSize: 2 }), /NULL/, "readAllIn too");
+});
+
+test("a non-number chunkSize or pageSize gives a RangeError, not a TypeError from the message (kontrol 5)", async () => {
+  const t = table(ids(3));
+  await assert.rejects(readAllIn([], "id", t.build, { chunkSize: Symbol("x") } as never), RangeError);
+  await assert.rejects(readAllIn([1], "id", t.build, { chunkSize: Symbol("x") } as never), RangeError);
+  await assert.rejects(readAll(t.build, { pageSize: Symbol("x") } as never), RangeError);
+  await assert.rejects(readAll(t.build, { key: Symbol("x") } as never), TypeError);
   assert.equal(t.pages(), 0);
 });

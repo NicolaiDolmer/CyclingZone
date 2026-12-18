@@ -345,10 +345,11 @@ test('#7247 readAllIn(...) tæller som delegering', () => {
 });
 
 test('#7247 readAll<T>(...) med typeargument tæller som delegering (kontrol-fund #9547)', () => {
-  for (const call of ['readAll<Rider>', 'readAll<Array<{ id: string; team_id: string | null }>>', 'readAllIn<RaceResult>', 'fetchAllRows<Row>', 'readAll<ReturnType<() => Row>>', 'readAll<Awaited<ReturnType<typeof load>>[number]>', 'readAll<(row: Row) => boolean>', 'readAll<Record<"a<b", Row>>', "readAll<Pick<Row, 'x>y'>>", 'readAll<Tagged<`${Kind}>`>>', 'fetchAllRows<Extract<Row, { op: "<=" }>>']) {
+  for (const call of ['readAll<Rider>', 'readAll<Array<{ id: string; team_id: string | null }>>', 'fetchAllRows<Row>', 'readAll<ReturnType<() => Row>>', 'readAll<Awaited<ReturnType<typeof load>>[number]>', 'readAll<(row: Row) => boolean>', 'readAll<Record<"a<b", Row>>', "readAll<Pick<Row, 'x>y'>>", 'readAll<Tagged<`${Kind}>`>>', 'fetchAllRows<Extract<Row, { op: "<=" }>>']) {
     const src = `const rows = await ${call}(() => supabase.from("riders").select("id, team_id"));`;
     assert.equal(scan(src, 'x.ts').length, 0, call);
   }
+  // readAllIn tages med sin rigtige signatur (ids, column, query): fritagelsen dækker kun query-funktionen.
   const multiline = `const rows = await readAllIn<\n  RaceResult\n>(ids, "rider_id", () => supabase.from("race_results").select("id"));`;
   assert.equal(scan(multiline, 'x.ts').length, 0, 'typeargument over flere linjer');
 });
@@ -429,4 +430,17 @@ test('#7247 --update-baseline nægter, når et nyt kald ville vokse baselinen', 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('#7247 fritagelsen dækker kun lagets query-funktion, ikke de andre argumenter (kontrol 5, #9547)', () => {
+  // Et upagineret opslag i id-listen til readAllIn læses ikke af laget og skal fanges.
+  const inIds = `const rows = await readAllIn((await supabase.from("riders").select("id")).data, "rider_id", () => supabase.from("race_results").select("id"));`;
+  assert.deepEqual(scan(inIds, 'x.ts').map((f) => f.table), ['riders']);
+  const inColumn = `const rows = await readAllIn<Row>(ids, pick(await supabase.from("teams").select("id")), () => supabase.from("race_results").select("id"));`;
+  assert.deepEqual(scan(inColumn, 'x.ts').map((f) => f.table), ['teams']);
+  const inOptions = `const rows = await readAll(() => supabase.from("race_results").select("id"), { key: await supabase.from("riders").select("id") });`;
+  assert.deepEqual(scan(inOptions, 'x.ts').map((f) => f.table), ['riders']);
+  // Query-funktionen selv er stadig fritaget, også med komma i strenge og objekter.
+  const ok = `const rows = await readAllIn(ids, "rider_id, team_id", () => supabase.from("race_results").select("id, points").match({ a: 1, b: 2 }), { pageSize: 500 });`;
+  assert.equal(scan(ok, 'x.ts').length, 0);
 });
