@@ -25,27 +25,31 @@
 //   ui   alt i src/components/ui kompileres (måling)
 //   all  alt i src kompileres (måling; hele e2e-suiten gav ingen nye fejl 18/12)
 import process from "node:process";
+import type { Plugin } from "vite";
 import babel from "@rolldown/plugin-babel";
 import { reactCompilerPreset } from "@vitejs/plugin-react";
+
+type Env = Record<string, string | undefined>;
+export type ReactCompilerMode = "off" | "ui" | "all" | "annotation";
 
 const SRC = /\/src\/.*\.[jt]sx?$/;
 const UI = /\/src\/components\/ui\/.*\.[jt]sx?$/;
 // Prøver, stories og mocks kommer aldrig i appen og skal ikke kompileres.
 const NEVER = /\.(test|spec|stories)\.[jt]sx?$|\/__tests__\/|\/node_modules\//;
 
-export function reactCompilerMode(env = process.env) {
+export function reactCompilerMode(env: Env = process.env): ReactCompilerMode {
   const mode = env.CZ_REACT_COMPILER;
   return mode === "off" || mode === "ui" || mode === "all" ? mode : "annotation";
 }
 
-export function reactCompilerPlugin({ env = process.env } = {}) {
+export function reactCompilerPlugin({ env = process.env }: { env?: Env } = {}) {
   const mode = reactCompilerMode(env);
   if (mode === "off") return null;
   const preset = reactCompilerPreset({
     panicThreshold: "none",
     ...(mode === "annotation" ? { compilationMode: "annotation" } : {}),
   });
-  preset.rolldown.filter.id = { include: mode === "ui" ? UI : SRC, exclude: NEVER };
+  preset.rolldown.filter = { ...preset.rolldown.filter, id: { include: mode === "ui" ? UI : SRC, exclude: NEVER } };
   return babel({ presets: [preset] });
 }
 
@@ -55,7 +59,7 @@ export function reactCompilerPlugin({ env = process.env } = {}) {
 // står i resultatet (kontrol 18/12). Prod-bygget får ingen fil.
 export const REACT_COMPILER_MODE_FILE = "react-compiler-mode.txt";
 
-export function reactCompilerModeMarker({ env = process.env } = {}) {
+export function reactCompilerModeMarker({ env = process.env }: { env?: Env } = {}): Plugin | null {
   if (env.VITE_E2E !== "1") return null;
   const mode = reactCompilerMode(env);
   return {
