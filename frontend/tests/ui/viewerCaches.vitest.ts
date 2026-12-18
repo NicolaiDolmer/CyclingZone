@@ -12,6 +12,7 @@ import { ensureIdentity, logEvent, logSessionStart } from "../../src/lib/logEven
 import { loadFatigueNow, loadRiderCard } from "../../src/components/ui/RiderHoverCard.tsx";
 import { loadSeasonFit } from "../../src/components/calendar/RacePeekCard.tsx";
 import { useMyTeamId } from "../../src/hooks/useMyTeamId.js";
+import { __resetPosthogCaptureForTests, registerPosthogCapture } from "../../src/lib/posthogCapture.ts";
 
 vi.mock("../../src/lib/supabase.ts", async (original) =>
   (await import("./support/session.ts")).signedIn(await original()));
@@ -149,6 +150,61 @@ describe("kontoskift tømmer modul-caches", () => {
       logSessionStart("user-c");
       await waitFor(() => expect(sent.map((e) => `${e.event_name}:${e.user_id}`))
         .toEqual(["session_started:user-c"]));
+    });
+
+    it("session_started: A → B → A, mens A's første opslag kører, sender den nye A-generation selv", async () => {
+      // Kontrol 5: det første forsøg afvises efter skiftet; det må ikke blokere det nye.
+      let release: () => void = () => {};
+      let teamCalls = 0;
+      server.use(http.get(`${DB}/rest/v1/teams`, async ({ request }) => {
+        teamCalls += 1;
+        const userId = new URL(request.url).searchParams.get("user_id")?.replace("eq.", "");
+        if (teamCalls === 1) await new Promise<void>((resolve) => { release = resolve; });
+        return HttpResponse.json({ id: `team-of-${userId}` });
+      }));
+      switchAccount("user-h");
+      logSessionStart("user-h");
+      await waitFor(() => expect(teamCalls).toBe(1));
+      switchAccount("user-i");
+      switchAccount("user-h");
+      logSessionStart("user-h");
+      await waitFor(() => expect(sent.map((e) => e.user_id)).toEqual(["user-h"]));
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(sent.map((e) => e.user_id)).toEqual(["user-h"]);
+    });
+
+    it("session_started: lukker PostHog under opslaget, markeres starten ikke som sendt", async () => {
+      // Kontrol 5: kun PostHog er åben (intet databasesamtykke), og den lukker, mens
+      // identiteten slås op. Eventet er ikke afleveret, så næste forsøg skal sende.
+      localStorage.removeItem("cz_consent_v1");
+      let capturing = true;
+      const captured: string[] = [];
+      registerPosthogCapture({
+        isCapturing: () => capturing,
+        capture: (name, _properties, options) => { captured.push(`${name}:${options?.userId}`); },
+      });
+      let release: () => void = () => {};
+      let teamCalls = 0;
+      server.use(http.get(`${DB}/rest/v1/teams`, async () => {
+        teamCalls += 1;
+        if (teamCalls === 1) await new Promise<void>((resolve) => { release = resolve; });
+        return HttpResponse.json({ id: "team-of-user-j" });
+      }));
+      try {
+        switchAccount("user-j");
+        logSessionStart("user-j");
+        await waitFor(() => expect(teamCalls).toBe(1));
+        capturing = false;
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(captured).toEqual([]);
+        capturing = true;
+        logSessionStart("user-j");
+        await waitFor(() => expect(captured).toEqual(["session_started:user-j"]));
+      } finally {
+        __resetPosthogCaptureForTests();
+      }
     });
 
     it("session_started: to kald, mens det første er undervejs, sender kun én", async () => {

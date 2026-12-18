@@ -293,7 +293,7 @@ export const KNOWN_EVENTS = Object.freeze([
 // hverken kaste eller blokere — spejlingen må aldrig påvirke instrumenteringen.
 // userId sendes med, så eventet venter på identify og lander på personen.
 function mirrorToPosthog(name, data, userId) {
-  capturePosthogEvent(name, data || {}, { userId });
+  return capturePosthogEvent(name, data || {}, { userId });
 }
 
 // Hvilke af de to sinks der skal have eventet lige nu. Begge lukkede = ingen
@@ -312,8 +312,9 @@ async function _logEvent(name, data, expectedUserId, onSent) {
   const found = await identityForSend(expectedUserId);
   if (!found || !found.current()) return;
   const { identity } = found;
-  mirrorToPosthog(name, data, identity.userId);
-  if (toPosthog) onSent?.();
+  // Gaten tjekkes i selve afleveringen: lukker PostHog under identitetsopslaget, er eventet
+  // ikke sendt og markeres ikke som sendt (#9537-kontrol 5).
+  if (mirrorToPosthog(name, data, identity.userId)) onSent?.();
   if (!toPostgres) return;
   if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
   const { error } = await supabase.from("player_events").insert({
@@ -357,11 +358,13 @@ export function logEvent(name, data = {}, expectedUserId) {
 // #9537-kontrol 3+4: dedup på (konto, session) på tværs af kontoskift, så A → B → A ikke
 // sender A's start to gange, og B's start ikke undertrykkes af A's. En nøgle markeres
 // først som sendt, når eventet faktisk er afleveret: et forsøg, som konto-tjekket afviser
-// (eller som fejler), spærrer ikke for det næste. Et forsøg undervejs spærrer for dubletter.
+// (eller som fejler), spærrer ikke for det næste. Et forsøg undervejs spærrer for dubletter,
+// men kun inden for sin egen identitets-generation (kontrol 5): ved A → B → A, mens A's første
+// opslag kører, bliver det første afvist efter skiftet, så den nye A-generation skal selv sende.
 /** @type {Set<string>} */
 const sentSessionStarts = new Set();
-/** @type {Set<string>} */
-const pendingSessionStarts = new Set();
+/** @type {Map<string, { generation: number }>} */
+const pendingSessionStarts = new Map();
 /** @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A. */
 export function logSessionStart(userId) {
   let sid;
@@ -371,15 +374,20 @@ export function logSessionStart(userId) {
     return;
   }
   const dedupKey = `${userId ?? ""}:${sid}`;
-  if (sentSessionStarts.has(dedupKey) || pendingSessionStarts.has(dedupKey)) return;
-  pendingSessionStarts.add(dedupKey);
+  if (sentSessionStarts.has(dedupKey)) return;
+  // Samme glemsel som identityForSend laver, så generationen herunder er den, forsøget kører i.
+  if (userId && cachedUserId && cachedUserId !== userId) resetLogEventIdentity();
+  const inFlight = pendingSessionStarts.get(dedupKey);
+  if (inFlight && inFlight.generation === identityGeneration) return;
+  const attempt = { generation: identityGeneration };
+  pendingSessionStarts.set(dedupKey, attempt);
   let delivered = false;
   _logEvent("session_started", { sid }, userId, () => { delivered = true; })
     .catch(() => {
       // Instrumentation must never break the user flow.
     })
     .finally(() => {
-      pendingSessionStarts.delete(dedupKey);
+      if (pendingSessionStarts.get(dedupKey) === attempt) pendingSessionStarts.delete(dedupKey);
       if (delivered) sentSessionStarts.add(dedupKey);
     });
 }
