@@ -21,9 +21,12 @@ import { registerViewerCache } from "./viewerCacheRegistry.ts";
 
 const CONSENT_KEY = "cz_consent_v1";
 
+/** @type {string | null} */
 let cachedUserId = null;
+/** @type {string | null} */
 let cachedTeamId = null;
 // #9537-kontrol: parallelle kald (flere events ved samme sideindlæsning) deler ét opslag.
+/** @type {Promise<{ userId: string, teamId: string | null } | null> | null} */
 let identityInFlight = null;
 // #6494: et identitets-opslag startet foer et kontoskift maa ikke gemme den forrige kontos id.
 let identityGeneration = 0;
