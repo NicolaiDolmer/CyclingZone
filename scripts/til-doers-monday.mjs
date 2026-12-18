@@ -37,6 +37,7 @@ import {
   missingKrav,
   resolveMainRef,
 } from './lib/til-doers.mjs';
+import { readPatchesSource } from '../frontend/src/data/patch-notes/store.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 export const REPORT_ISSUE = 7336;
@@ -138,7 +139,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   }
   const now = opts.now || deps.now || new Date();
   const registry = deps.registry || parseRegistry(readFileSync(join(ROOT, 'docs', 'FEATURE_REGISTRY.yml'), 'utf8'));
-  const patchNotesText = deps.patchNotesText ?? readFileSync(join(ROOT, 'frontend', 'src', 'data', 'patchNotes.js'), 'utf8');
+  const patchNotesText = deps.patchNotesText ?? readPatchesSource(ROOT);
   const brandList = deps.brandList || loadBuildStop().brandList;
 
   let rows;

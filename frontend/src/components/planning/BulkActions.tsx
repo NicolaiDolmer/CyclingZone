@@ -42,6 +42,8 @@ export interface BulkPlan {
   count: number;
   /** Der var flere loeb, end ét gem kan rumme. */
   capped: boolean;
+  /** "Fjern udtagelser": antal loeb, der ender helt tomme, saa holdet ikke stiller op i dem (#9504). */
+  emptied?: number;
 }
 
 export interface BulkMenuProps {
@@ -71,6 +73,7 @@ const ICONS: Record<BulkKind, (size: number) => ReactNode> = {
 
 export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, locked, assisting, onRun, defaultOpen = false }: BulkMenuProps) {
   const { t } = useTranslation("planning");
+  const { t: tr } = useTranslation("races");
   const [open, setOpen] = useState(defaultOpen);
   const sheet = useSheetLayout();
   const ref = useRef<HTMLDivElement>(null);
@@ -90,6 +93,8 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
 
   const item = (kind: BulkKind, danger = false) => {
     const n = plans[kind].count;
+    const emptied = plans[kind].emptied ?? 0;
+    const hint = kind === "clear" && emptied > 0 ? tr("selection.clearedOutcome", { count: emptied }) : t(`bulk.${kind}Hint`);
     return (
       <MenuItem
         danger={danger}
@@ -102,7 +107,7 @@ export function BulkMenu({ scope, onScope, scopeCounts, nextName, plans, max, lo
         <span className="mt-0.5 shrink-0">{ICONS[kind](15)}</span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{t(`bulk.${kind}`)}</span>
-          <span className={`block text-2xs leading-snug ${danger ? "text-cz-danger" : "text-cz-3"}`}>{t(`bulk.${kind}Hint`)}</span>
+          <span className={`block text-2xs leading-snug ${danger ? "text-cz-danger" : "text-cz-3"}`}>{hint}</span>
         </span>
         <span className="font-data text-xs tabular-nums">{n}</span>
       </MenuItem>
@@ -234,6 +239,8 @@ export interface BulkSummary {
   auto: number;
   added: number;
   clear: number;
+  /** Af de ryddede loeb: dem der ender helt tomme (#9504). */
+  emptied?: number;
   withdraw: number;
 }
 
@@ -260,6 +267,7 @@ export function BulkDraftBar({
   onSave: () => void;
 }) {
   const { t } = useTranslation("planning");
+  const { t: tr } = useTranslation("races");
   if (!hasDraft && !message) return null;
   return (
     <div
@@ -295,6 +303,11 @@ export function BulkDraftBar({
                 </li>
               )}
             </ul>
+            {(summary.emptied ?? 0) > 0 && (
+              <p className="mt-1 text-xs tabular-nums text-cz-warning" data-testid="planning-bulk-clear-outcome">
+                {tr("selection.clearedOutcome", { count: summary.emptied })}
+              </p>
+            )}
           </>
         )}
         {message && (

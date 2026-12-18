@@ -144,12 +144,16 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
   const level = estimate.level ?? scouting.levelFor?.(riderId) ?? 0;
   const busy = scoutingId === riderId;
   const remaining = scoutSystemEnabled ? Math.max(0, jobCapacity - jobActiveCount) : (slots?.remaining ?? 0);
-  const canScout = remaining > 0 && level < maxLevel && !busy && !pending;
+  // #8878 (ejer 27/11): på øverste niveau kan der kigges igen, når det ord, spilleren
+  // ser, er faldet. Serveren afgør det (`rescoutable` på estimatet) med samme regel, som
+  // den selv håndhæver; komponenten regner aldrig på sæsoner eller sikkerhed.
+  const lookOpen = level < maxLevel || (scoutSystemEnabled && estimate.rescoutable === true);
+  const canScout = remaining > 0 && lookOpen && !busy && !pending;
   const riderTeamId = rider?.team_id ?? rider?.team?.id ?? null;
   const ownRider = Boolean(scouting.teamId && riderTeamId === scouting.teamId);
   // Ejer 3/12 (#9065): en knap, der ikke kan bruges, vises ikke. Fuldt scoutede og
   // egne ryttere har ingen Scout-knap; en optaget spejder forklares stadig i tooltip'en.
-  const scoutable = !ownRider && level < maxLevel;
+  const scoutable = !ownRider && lookOpen;
 
   // Kompakt kontekst (kort/tabelrække) → et lille fejl-mærke i stedet for en
   // fuld banner (samme kontrakt som RiderScoutingTab.jsx).
@@ -232,7 +236,7 @@ export default function ScoutablePotentiale({ rider, scouting, showScout = false
       <PotentialEstimate
         view={view}
         size={estimateSize}
-        sub={showLooks && !view.hidden && level > 0 ? t("rider:potentialEstimate.scoutedTimes", { count: level }) : null}
+        sub={showLooks && !view.hidden && level > 0 ? t("rider:potentialEstimate.scoutedTimes", { count: scouting.looksFor?.(riderId) || level }) : null}
         action={view.hidden && view.reason === "learning"
           ? null
           : hasAction || scoutErrorBadge ? <>{pendingBadge}{scoutButton}{scoutErrorBadge}</> : null}

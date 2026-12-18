@@ -27,7 +27,7 @@ test("normalizes to a non-negative integer", () => {
   assert.equal(normalizeBadgeCount(undefined), 0);
 });
 
-test("sets the badge for unread > 0 and clears it at 0", () => {
+test("sets the badge for a count > 0 and clears it at 0", () => {
   const nav = fakeNav();
   assert.equal(syncAppBadge(5, nav), "set");
   assert.equal(syncAppBadge(0, nav), "cleared");

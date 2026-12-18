@@ -1,0 +1,24 @@
+{
+  "version": "7.625",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Achievement groups on the manager profile are translated",
+        "body": "The achievement groups on a manager profile were always shown in Danish. They now follow your language. In Danish, the Rolling profile is now called Bølget everywhere."
+      },
+      "da": {
+        "title": "Achievement-grupperne på managerprofilen er oversat",
+        "body": "Achievement-grupperne på en managerprofil stod altid på dansk. Nu følger de dit sprog. Profiltypen Rullende hedder nu Bølget overalt på dansk."
+      },
+      "refs": [
+        9358
+      ]
+    }
+  ]
+}

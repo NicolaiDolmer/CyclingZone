@@ -1,0 +1,23 @@
+{
+  "version": "1.66",
+  "date": "2026-04-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Frontend-routes lazy-loades nu per side",
+        "body": "Frontend-routes lazy-loades nu per side, så appens første JavaScript-bundle er mindre og Vite-build ikke længere advarer om en stor initial chunk"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Sideindlæsning bruger en fælles loading-state",
+        "body": "Sideindlæsning bruger en fælles loading-state, så navigationen stadig føles stabil mens en tung side hentes første gang"
+      }
+    }
+  ]
+}

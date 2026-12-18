@@ -1028,7 +1028,7 @@ if (isMain) {
       tierPlans: plan.planTiers ?? [],
       profilesByTier,
       archetypeByPoolRace: plan.archetypeByPoolRace ?? new Map(),
-      firstRaceDay, realDays,
+      seasonNumber, firstRaceDay, realDays,
     });
     for (const line of formatScorecard(rapport, {
       heading: `SÆSON ${seasonNumber} — KALENDER-SCORECARD (planlagt, docs/CALENDAR_RULES.md §1-§7)`,

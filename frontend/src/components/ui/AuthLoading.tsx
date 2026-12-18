@@ -7,7 +7,7 @@ export default function AuthLoading({ fullPage = false }: { fullPage?: boolean }
   return (
     <div
       role="status"
-      aria-label={t("loading")}
+      aria-label={t("actions.loading")}
       className={`bg-cz-body flex items-center justify-center ${fullPage ? "min-h-screen" : "min-h-[50vh]"}`}
     >
       <div className="w-48 space-y-3" data-auth-loading="static">

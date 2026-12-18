@@ -5,7 +5,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const PATCH_FILE = "frontend/src/data/patchNotes.js";
+// Udgivne patch notes: én fil pr. udgave i RELEASED_DIR (frontend/src/data/patch-notes/store.mjs).
+const STORE_MODULE = path.join(__dirname, "..", "frontend", "src", "data", "patch-notes", "store.mjs");
+const RELEASED_DIR = "frontend/src/data/patch-notes/released";
+const LEGACY_FILE = "frontend/src/data/patchNotes.js";
 const NOW_FILE = "docs/NOW.md";
 // Forward-guard mod stille core-smoke patch-notes-snapshot-drift (#1853→#1862,
 // #1864→#1874): /patch-notes åbner nyeste entry by default, så en ny top-version
@@ -46,10 +49,6 @@ function readFile(root, file) {
   return fs.readFileSync(path.join(root, file), "utf8");
 }
 
-function readGitFile(ref, file) {
-  return tryRun("git", ["show", `${ref}:${file}`]);
-}
-
 function parseVersions(content) {
   return [...content.matchAll(/"?version"?:\s*["'](\d+(?:\.\d+){1,2})["']/g)].map(match => match[1]);
 }
@@ -68,6 +67,21 @@ function parseDatedVersions(content) {
 // det vindue).
 function todayInCopenhagen() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Copenhagen" }).format(new Date());
+}
+
+// #8346: version og dato læses fra de parsede objekter, ikke med regex fra teksten. Regexen
+// ovenfor overså 7.638.0.1 (og dermed både versionen og datoen) og en dato, der står før
+// version i JSON'en.
+const VERSION_FORMAT = /^\d+(?:\.\d+){1,2}$/;
+function invalidVersions(patches) {
+  return (patches || []).map(p => p && p.version).filter(v => typeof v !== "string" || !VERSION_FORMAT.test(v)).map(String);
+}
+
+/** Noter med en dato efter `today` (YYYY-MM-DD), eller uden en gyldig dato. */
+function futureDated(patches, today) {
+  return (patches || [])
+    .map(p => ({ version: String(p.version), date: String(p.date) }))
+    .filter(entry => !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || entry.date > today);
 }
 
 function compareVersion(a, b) {
@@ -138,20 +152,21 @@ async function checkPendingFragments() {
   return fragments.length;
 }
 
-// #4308: regex-parsingen ovenfor (parseVersions/parseDatedVersions) læser rå
-// tekst og opdager derfor ALDRIG en syntaksfejl (fx en uafsluttet klamme) i
-// patchNotes.js. Den slags brækker kun frontend-build senere i samme CI-run,
-// efter denne guard allerede har sagt "ok". Antagelse denne funktion bygger på:
-// filen er ren ESM-data uden sideeffekter (ingen DOM/network/env-afhængige
-// imports), så et dynamisk import() blot EKSEKVERER dens top-level-kode og
-// kaster SyntaxError hvis den ikke parser, uden at kræve en fuld testrunner.
-async function importCheck(absPath) {
-  try {
-    const mod = await import(pathToFileURL(absPath).href);
-    return { ok: true, mod };
-  } catch (error) {
-    return { ok: false, error };
-  }
+// #4308: en syntaksfejl i en note maa fanges her, ikke foerst i frontend-build. Lageret
+// parser hver fil og kontrollerer, at filnavnet er versionen (store.mjs parseEntry), saa
+// en fejl i een fil stopper vagten med filens navn.
+function loadStore() {
+  return import(pathToFileURL(STORE_MODULE).href);
+}
+
+function gitIn(root) {
+  return (args, input) => execFileSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    input,
+    stdio: ["pipe", "pipe", "pipe"],
+    maxBuffer: 512 * 1024 * 1024,
+  });
 }
 
 // #6014: hver spillervendt change i en NY version skal bære en udrulnings-markering
@@ -209,21 +224,24 @@ async function main() {
   const root = repoRoot();
   const baseRef = process.env.PATCH_NOTES_BASE_REF || "origin/main";
   const eventName = process.env.GITHUB_EVENT_NAME || "";
-  const patchFilePath = path.join(root, PATCH_FILE);
+  const store = await loadStore();
 
-  const importResult = await importCheck(patchFilePath);
-  if (!importResult.ok) {
-    fail(
-      `${PATCH_FILE} could not be imported (syntax error?): `
-      + `${importResult.error && /** @type {any} */ (importResult.error).message}`
-    );
+  let patches;
+  try {
+    patches = store.readReleased(root);
+  } catch (error) {
+    fail(`${RELEASED_DIR} could not be read: ${error && /** @type {any} */ (error).message}`);
+    return;
+  }
+  const versions = patches.map(p => p.version);
+  const badVersions = invalidVersions(patches);
+  if (badVersions.length > 0) {
+    fail(`Invalid PatchNotes versions (use 2 or 3 numeric parts): ${badVersions.join(", ")}.`);
     return;
   }
 
-  const versions = parseVersions(readFile(root, PATCH_FILE));
-
   if (versions.length === 0) {
-    fail(`No version entries found in ${PATCH_FILE}.`);
+    fail(`No version entries found in ${RELEASED_DIR}.`);
     return;
   }
 
@@ -240,7 +258,7 @@ async function main() {
   }
 
   const today = todayInCopenhagen();
-  const future = parseDatedVersions(readFile(root, PATCH_FILE)).filter(entry => entry.date > today);
+  const future = futureDated(patches, today);
   if (future.length > 0) {
     fail(
       `PatchNotes dated in the future (today is ${today} in Europe/Copenhagen): `
@@ -251,10 +269,16 @@ async function main() {
   }
 
   const changed = changedFiles(baseRef);
-  const patchNotesChanged = changed.includes(PATCH_FILE);
+  const patchNotesChanged = changed.some(file => store.isReleasedPath(file) || file === LEGACY_FILE);
   const nowChanged = changed.includes(NOW_FILE);
-  const baseContent = readGitFile(baseRef, PATCH_FILE);
-  const baseVersions = baseContent ? parseVersions(baseContent) : [];
+  // Base-ref'en kan vaere fra foer flytningen til released/ (een fil); lageret laeser begge.
+  let baseEntries = [];
+  try {
+    baseEntries = store.readEntriesAtRef(gitIn(root), baseRef);
+  } catch {
+    baseEntries = [];
+  }
+  const baseVersions = baseEntries.map(e => e.version);
 
   // Ændringer der IKKE rører den parsede versionsliste (kommentarer, typos,
   // formattering) skal ikke tvinge et version-bump (#2535). Enhver reel
@@ -262,7 +286,7 @@ async function main() {
   // stadig bump-kravet nedenfor (#154-beskyttelsen).
   const versionsUnchanged = baseVersions.length > 0 && arraysEqual(versions, baseVersions);
 
-  const noRollout = baseVersions.length > 0 ? missingRollout(importResult.mod.PATCHES, baseVersions) : [];
+  const noRollout = baseVersions.length > 0 ? missingRollout(patches, baseVersions) : [];
   if (noRollout.length > 0) {
     fail(
       `New player changes without a valid "rollout" (${ROLLOUTS.join("|")}): ${noRollout.join(", ")}. `
@@ -270,7 +294,7 @@ async function main() {
     );
   }
 
-  const noArea = baseVersions.length > 0 ? missingArea(importResult.mod.PATCHES, baseVersions) : [];
+  const noArea = baseVersions.length > 0 ? missingArea(patches, baseVersions) : [];
   if (noArea.length > 0) {
     fail(
       `New player changes without a valid "area" (${PATCH_NOTE_AREAS.join("|")}): ${noArea.join(", ")}. `
@@ -278,7 +302,7 @@ async function main() {
     );
   }
 
-  const noFlag = baseVersions.length > 0 ? missingFlag(importResult.mod.PATCHES, baseVersions) : [];
+  const noFlag = baseVersions.length > 0 ? missingFlag(patches, baseVersions) : [];
   if (noFlag.length > 0) {
     fail(
       `New beta changes without a "flag" (the feature flag key): ${noFlag.join(", ")}. `
@@ -295,12 +319,12 @@ async function main() {
     }
     if (addedNewTopVersion && eventName === "pull_request") {
       console.log(
-        `patch-notes-check: note: new versions in ${PATCH_FILE} still work, but a fragment in `
+        `patch-notes-check: note: new files in ${RELEASED_DIR} still work, but a fragment in `
         + `frontend/src/data/patch-notes/pending/ avoids conflicts; the merge train numbers it (#8346).`
       );
     }
     if (!nowChanged && eventName === "pull_request") {
-      fail(`${NOW_FILE} must be updated when ${PATCH_FILE} changes.`);
+      fail(`${NOW_FILE} must be updated when a new version lands in ${RELEASED_DIR}.`);
     }
     // En ny top-version flytter /patch-notes' first paint → core-smoke-snapshots
     // SKAL refreshes i samme PR, ellers driver de stille (advisory frontend-smoke).
@@ -331,12 +355,13 @@ async function main() {
 module.exports = {
   parseVersions,
   parseDatedVersions,
+  invalidVersions,
+  futureDated,
   todayInCopenhagen,
   compareVersion,
   hasOptOutToken,
   arraysEqual,
   patchNotesRouteIsSnapshotted,
-  importCheck,
   missingRollout,
   missingFlag,
   missingArea,

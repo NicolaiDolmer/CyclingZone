@@ -72,6 +72,7 @@ import { publishReadySeasonCutover } from "./seasonCutover9302.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { prepareSeasonStartResets } from "./seasonCutoverPreparation9302.js";
 import { withSeasonCutoverWorker } from "./seasonCutoverWorker9302.js";
+import { CUTOVER_WAITING_CODES } from "./seasonCutoverStart9435.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { captureException } from "./sentry.js";
 import { isAutoEntryGeneratorEnabled } from "./autoEntryGeneratorFlag.js";
@@ -1169,7 +1170,7 @@ export async function transitionToNextSeason({
   return runSeasonTransitionSteps({ supabase, fromSeasonId, transitionAt, transitionAtIso, adminUserId, deps, plan });
 }
 
-async function runSeasonTransitionSteps({
+export async function runSeasonTransitionSteps({
   supabase, fromSeasonId, transitionAt, transitionAtIso, adminUserId, deps, plan, publish = null,
   renewCutover = null, sponsorObjectivesCompleted = false, recordSponsorObjectives = null,
 }) {
@@ -1369,6 +1370,9 @@ async function runSeasonTransitionSteps({
   // FØRSTE gang mekanikken kører (S1 → S2, 196 ryttere i prod 23/7). Additivt +
   // isoleret: en fejl her må ALDRIG vælte resten af sæson-transitionen (samme
   // disciplin som contract_expiring_notifications/global_rank_decay).
+  // #9258: den nye kæde stopper ved den første fejl FØR ryttere frigives og løn trækkes.
+  // Lønnen har en nøgle pr. hold og sæson, så en genkørsel kan ikke rette en forkert løn.
+  if (publish) throwOnFailedCutoverPhase(log);
   const releaseExpiredContractRidersFn =
     deps.releaseExpiredContractRiders ?? defaultReleaseExpiredContractRiders;
   try {
@@ -1390,6 +1394,8 @@ async function runSeasonTransitionSteps({
       extra: { fromSeasonId, fromSeasonNumber: plan.from_season.number, partialStats: err.partialStats ?? null },
     });
   }
+
+  if (publish) throwOnFailedCutoverPhase(log);
 
   // Phase 6: sponsor-payout + payroll (idempotent via partial UNIQUE-indices
   // på sponsor:team:season + salary/negative_interest:team:season +
@@ -1466,7 +1472,7 @@ async function runSeasonTransitionSteps({
   try {
     log.push({
       phase: "retirement_release",
-      ...(await releaseRetiredRidersFn({ supabase })),
+      ...(await releaseRetiredRidersFn({ supabase, seasonId: plan.to_season.id })),
     });
   } catch (err) {
     log.push({ phase: "retirement_release", error: err.message, ...(err.partialStats || {}) });
@@ -1594,7 +1600,7 @@ async function runSeasonTransitionSteps({
         dryRun: true,
         raceDayTarget: seasonRaceDayTarget,
         // #5592: første etape mindst 24 timer efter det FAKTISKE sæsonskifte, ikke
-        // konventionens kl. 18. Kan dagen ikke nå det inden kl. 22, kaster planen og
+        // konventionens kl. 17. Kan dagen ikke nå det inden kl. 22, kaster planen og
         // fanges af catch'en nedenfor (ingen kalender hellere end natte-etaper).
         seasonTransitionAt: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
       });
@@ -1700,8 +1706,7 @@ async function runSeasonTransitionSteps({
 
   await renewCutover?.();
   if (publish) {
-    const failure = log.find(phase => phase.error || phase.errors?.length || phase.reason === "gate_blocked");
-    if (failure) throw new Error(`Season cutover phase failed: ${failure.phase}: ${failure.error ?? failure.errors?.join("; ") ?? failure.reason}`);
+    throwOnFailedCutoverPhase(log);
     cutover = await publish();
     if (cutover.status === 'waiting') return { ok: false, plan, cutover, log };
   }
@@ -1710,6 +1715,19 @@ async function runSeasonTransitionSteps({
     supabase, fromSeasonId, transitionAtIso, adminUserId, deps, plan, log, promotions, atomicCutover: Boolean(publish),
   });
   return { ok: true, dryRun: false, plan, log, ...(cutover ? { cutover } : {}) };
+}
+
+// Den fase, der skal standse offentliggørelsen, så skiftet køres igen (alle faser er idempotente).
+// #9258: en fejlet frigivelse (failed > 0) står kun i dette skiftes log; åbnede sæsonen alligevel,
+// blev rytteren på holdet uden en ventende frigivelse.
+function throwOnFailedCutoverPhase(log) {
+  const failure = findFailedCutoverPhase(log);
+  if (failure) throw new Error(`Season cutover phase failed: ${failure.phase}: ${failure.error ?? failure.errors?.join("; ") ?? failure.reason ?? `${failure.failed} rider(s) failed`}`);
+}
+
+export function findFailedCutoverPhase(log) {
+  return log.find((phase) => phase.error || phase.errors?.length || phase.reason === "gate_blocked"
+    || (["contract_expiry_release", "retirement_release"].includes(phase.phase) && phase.failed > 0));
 }
 
 async function finalizeSeasonTransition({
@@ -1870,8 +1888,8 @@ export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSe
     });
     return result.cutover;
   } catch (error) {
-    if (['season_end_incomplete', 'training_settlement_blocked', 'held_sale_escrows'].includes(error.code)) {
-      return { status: 'waiting', code: error.code };
+    if (CUTOVER_WAITING_CODES.includes(error.code)) {
+      return { status: 'waiting', code: error.code, detail: error.message, blockers: error.blockers ?? [] };
     }
     throw error;
   }

@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
 
 import {
+  BLOCKING_FK_BASELINE,
+  RESET_DELETE_TARGETS,
   allocateLeaguePools,
   cancelBetaMarket,
   resetBetaAchievements,
@@ -16,6 +20,7 @@ import {
   resetBetaWishlist,
   runFullBetaReset,
 } from "./betaResetService.js";
+import { classifyResetFkFindings } from "./resetFkAudit.js";
 import { FOUNDER_BADGE_KEY } from "./founderBadge.js";
 import { MANAGER_ENTRY_DIVISION, POOL_TARGET_SIZE } from "./economyConstants.js";
 
@@ -167,8 +172,14 @@ function createBetaResetSupabase(initialState, fkConstraints = []) {
   return {
     state,
     rpcCalls: [],
-    async rpc(name) {
+    async rpc(name, params) {
       this.rpcCalls.push(name);
+      // #9407: sletter seasons (med samme FK-tjek som et direkte delete) og giver antallet.
+      if (name === "delete_seasons_for_beta_reset") {
+        if (params?.p_check_only) return { data: state.seasons?.length ?? 0, error: null };
+        const result = await this.from("seasons").delete().not("id", "is", null);
+        return result.error ? result : { data: result.data.length, error: null };
+      }
       return { data: {}, error: null };
     },
     from(table) {
@@ -759,4 +770,254 @@ test("resetBetaSeasons håndterer ALLE NO ACTION season-FK'er (board-anchor + ac
   assert.deepEqual(supabase.state.academy_graduation, [], "academy_graduation ryddet før season-delete");
   assert.deepEqual(supabase.state.academy_intake, [], "academy_intake ryddet før season-delete");
   assert.deepEqual(supabase.state.board_plan_snapshots, [], "board_plan_snapshots ryddet før season-delete");
+});
+
+// --- #9407: sæsonskiftets kvitteringstabeller mod en rigtig Postgres (PGlite) -------------
+//
+// Tabellerne oprettes med den rigtige DDL fra migrationerne, så både fremmednøglerne og de
+// lukkede rettigheder er dem fra prod. Nulstillingen kører som service_role, præcis som
+// backenden gør.
+const CUTOVER_MIGRATIONS = [
+  "2026-12-08-9302-global-rank-rollover-claim.sql",
+  "2026-12-08-9302-season-cutover.sql",
+  "2026-12-08-9302-board-season-end.sql",
+  "2026-12-08-9302-season-resume.sql",
+];
+const RECEIPTS_MIGRATION = "2026-12-16-9407-beta-reset-cutover-receipts.sql";
+const SEASONS_RPC = "delete_seasons_for_beta_reset";
+const FIXED_TIME = "2026-12-01T12:00:00Z";
+const CUTOVER_TABLES = ["global_rank_rollover_claims", "season_cutover_board_replay", "season_cutover_readiness"];
+const uuid = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+const OUTGOING = uuid(6);
+const INCOMING = uuid(7);
+const BOARD = uuid(31);
+const migrationSql = (name) => readFileSync(new URL(`../../database/${name}`, import.meta.url), "utf8");
+// Alt før filens første funktion: tabel, kolonner, RLS og REVOKE. Funktionerne kræver resten
+// af skemaet og er uden betydning her.
+function tableDdl(name) {
+  const sql = migrationSql(name);
+  const end = sql.search(/^(CREATE OR REPLACE FUNCTION|DO \$\$)/m);
+  assert.ok(end > 0, `${name}: fandt ikke tabel-delen`);
+  return `${sql.slice(0, end)}\nCOMMIT;`;
+}
+
+async function cutoverDatabase(t, { withReceiptsRpc = true } = {}) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+    CREATE TABLE seasons (id uuid PRIMARY KEY, number integer NOT NULL, status text NOT NULL);
+    CREATE TABLE board_profiles (id uuid PRIMARY KEY, season_id uuid REFERENCES seasons(id),
+      season_start_anchor_season_id uuid REFERENCES seasons(id));
+    CREATE TABLE board_plan_snapshots (id uuid PRIMARY KEY, team_id uuid, board_id uuid REFERENCES board_profiles(id),
+      season_id uuid NOT NULL REFERENCES seasons(id));
+    CREATE TABLE academy_intake (id uuid PRIMARY KEY, season_id uuid NOT NULL REFERENCES seasons(id));
+    CREATE TABLE academy_graduation (id uuid PRIMARY KEY, season_id uuid NOT NULL REFERENCES seasons(id));
+    CREATE TABLE finance_transactions (id uuid PRIMARY KEY, season_id uuid REFERENCES seasons(id));
+    CREATE TABLE loans (id uuid PRIMARY KEY, season_id uuid REFERENCES seasons(id),
+      last_interest_season_id uuid REFERENCES seasons(id));
+    CREATE TABLE scout_assignments (id uuid PRIMARY KEY, season_id uuid REFERENCES seasons(id));
+    CREATE TABLE season_end_claims (season_id uuid PRIMARY KEY REFERENCES seasons(id), claimed_at timestamptz);
+  `);
+  for (const name of CUTOVER_MIGRATIONS) await db.exec(tableDdl(name));
+  if (withReceiptsRpc) {
+    // To gange: migrationen skal kunne genafspilles.
+    await db.exec(migrationSql(RECEIPTS_MIGRATION));
+    await db.exec(migrationSql(RECEIPTS_MIGRATION));
+  }
+  return db;
+}
+
+// Sæsonskiftets spor: to sæsoner, en kvittering i hver af de tre tabeller og de
+// øvrige sæson-rækker, der også skal ryddes eller nulles.
+async function seedCutover(db) {
+  await db.exec(`
+    INSERT INTO seasons VALUES ('${OUTGOING}', 6, 'completed'), ('${INCOMING}', 7, 'active');
+    INSERT INTO board_profiles VALUES ('${BOARD}', '${INCOMING}', '${INCOMING}') ON CONFLICT (id) DO UPDATE
+      SET season_id = EXCLUDED.season_id, season_start_anchor_season_id = EXCLUDED.season_start_anchor_season_id;
+    INSERT INTO board_plan_snapshots (id, board_id, season_id) VALUES ('${uuid(41)}', '${BOARD}', '${OUTGOING}');
+    INSERT INTO season_end_claims VALUES ('${OUTGOING}', '${FIXED_TIME}');
+    INSERT INTO global_rank_rollover_claims VALUES ('${OUTGOING}');
+    INSERT INTO season_cutover_board_replay (board_id, season_id, basis) VALUES ('${BOARD}', '${OUTGOING}', '{}');
+    INSERT INTO season_cutover_readiness (from_season_id, to_season_id, opened_at)
+      VALUES ('${OUTGOING}', '${INCOMING}', '${FIXED_TIME}');
+  `);
+}
+
+// En udgivet sæson har en kvittering med opened_at; uden den lukker træningen.
+const publishedReceipts = async (db) => (await db.query(
+  `SELECT count(*)::int AS n FROM season_cutover_readiness WHERE to_season_id = $1 AND opened_at IS NOT NULL`, [INCOMING],
+)).rows[0].n;
+
+async function asServiceRole(db, sql, params = []) {
+  await db.exec("SET ROLE service_role");
+  try {
+    const result = await db.query(sql, params);
+    return { data: result.rows, error: null };
+  } catch (error) {
+    return { data: null, error: { code: error.code, message: error.message } };
+  } finally {
+    await db.exec("RESET ROLE");
+  }
+}
+
+// Kun de kald resetBetaSeasons laver. `log` viser den faktiske rækkefølge.
+function serviceRoleClient(db) {
+  const log = [];
+  const run = (label, sql, params) => {
+    log.push(label);
+    return asServiceRole(db, sql, params);
+  };
+  const filtered = (label, sql, params = []) => ({
+    not(column, operator, value) {
+      assert.deepEqual([operator, value], ["is", null]);
+      const pending = run(label, `${sql} WHERE ${column} IS NOT NULL RETURNING *`, params);
+      return { select: () => pending, then: (resolve, reject) => pending.then(resolve, reject) };
+    },
+  });
+  return {
+    log,
+    // Som PostgREST: en skalar-funktion giver værdien som data.
+    rpc: async (name, params = {}) => {
+      const checkOnly = params.p_check_only === true;
+      const result = await run(`rpc ${name}${checkOnly ? " check" : ""}`,
+        `SELECT public.${name}(${checkOnly ? "p_check_only => true" : ""}) AS value`);
+      return result.error ? result : { data: result.data[0].value, error: null };
+    },
+    from: (table) => ({
+      delete: () => filtered(`delete ${table}`, `DELETE FROM public.${table}`),
+      update: (patch) => {
+        const [[column, value]] = Object.entries(patch);
+        return filtered(`update ${table}.${column}`, `UPDATE public.${table} SET ${column} = $1`, [value]);
+      },
+    }),
+  };
+}
+
+const rowCount = async (db, table) => (await db.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
+
+test("#9407 resetBetaSeasons sletter sæsonskiftets kvitteringer sammen med seasons, og kørsel nr. 2 går igennem", async (t) => {
+  const db = await cutoverDatabase(t);
+  await seedCutover(db);
+
+  const first = serviceRoleClient(db);
+  assert.deepEqual(await resetBetaSeasons(first), { seasons: 2 });
+  assert.equal(first.log[0], `rpc ${SEASONS_RPC} check`, "funktionen tjekkes, før noget røres");
+  assert.equal(first.log.at(-1), `rpc ${SEASONS_RPC}`, "kvitteringer og seasons slettes sidst, i ét kald");
+  assert.equal(first.log.filter((label) => label === `rpc ${SEASONS_RPC}`).length, 1);
+  for (const table of [...CUTOVER_TABLES, "season_end_claims", "board_plan_snapshots", "seasons"]) {
+    assert.equal(await rowCount(db, table), 0, `${table} er tom`);
+  }
+  assert.equal(await rowCount(db, "board_profiles"), 1, "bestyrelsen selv bevares");
+
+  // Kørsel nr. 2 på tomme tabeller.
+  assert.deepEqual(await resetBetaSeasons(serviceRoleClient(db)), { seasons: 0 });
+
+  // Og igen efter et nyt sæsonskifte.
+  await seedCutover(db);
+  assert.deepEqual(await resetBetaSeasons(serviceRoleClient(db)), { seasons: 2 });
+  for (const table of CUTOVER_TABLES) assert.equal(await rowCount(db, table), 0, `${table} er tom igen`);
+});
+
+test("#9407 hver af de tre tabeller blokerer sletning af seasons, hvis den ikke ryddes", async (t) => {
+  for (const table of CUTOVER_TABLES) {
+    const db = await cutoverDatabase(t, { withReceiptsRpc: false });
+    await seedCutover(db);
+    // En nulstilling, der glemmer netop denne tabel.
+    const others = CUTOVER_TABLES.filter((name) => name !== table);
+    await db.exec(`CREATE FUNCTION public.${SEASONS_RPC}(p_check_only boolean DEFAULT false) RETURNS integer
+      LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN
+        IF p_check_only THEN RETURN 0; END IF;
+        ${others.map((name) => `DELETE FROM public.${name};`).join(" ")}
+        DELETE FROM public.seasons;
+        RETURN 0;
+      END $$`);
+    await assert.rejects(resetBetaSeasons(serviceRoleClient(db)), new RegExp(`foreign key constraint.*on table "${table}"`));
+    assert.equal(await rowCount(db, "seasons"), 2, "sæsonerne står urørt");
+    // Samme transaktion: de to andre kvitteringer er rullet tilbage, ikke slettet.
+    for (const name of CUTOVER_TABLES) assert.equal(await rowCount(db, name), 1, `${name} er rullet tilbage`);
+  }
+});
+
+test("#9407 fejler sletningen af seasons, overlever kvitteringen, så træningen ikke lukker", async (t) => {
+  const db = await cutoverDatabase(t);
+  await seedCutover(db);
+  // En ukendt nøgle til seasons, som nulstillingen ikke kender, får den sidste sletning til at fejle.
+  await db.exec(`CREATE TABLE unknown_season_child (season_id uuid NOT NULL REFERENCES seasons(id));
+    GRANT ALL ON unknown_season_child TO service_role;
+    INSERT INTO unknown_season_child VALUES ('${INCOMING}');`);
+
+  await assert.rejects(resetBetaSeasons(serviceRoleClient(db)), /foreign key constraint.*on table "unknown_season_child"/);
+  assert.equal(await rowCount(db, "seasons"), 2, "sæsonerne står");
+  assert.equal(await publishedReceipts(db), 1, "den udgivne sæson har stadig sin kvittering");
+  for (const table of CUTOVER_TABLES) assert.equal(await rowCount(db, table), 1, `${table} er urørt`);
+
+  // Når blokeringen er væk, går en ny kørsel igennem.
+  await db.exec("DELETE FROM unknown_season_child");
+  assert.deepEqual(await resetBetaSeasons(serviceRoleClient(db)), { seasons: 2 });
+  for (const table of [...CUTOVER_TABLES, "seasons"]) assert.equal(await rowCount(db, table), 0, `${table} er tom`);
+});
+
+test("#9407 tabellerne er lukket for service_role, og kun backenden må kalde funktionen", async (t) => {
+  const db = await cutoverDatabase(t);
+  for (const table of CUTOVER_TABLES) {
+    const direct = await asServiceRole(db, `DELETE FROM public.${table}`);
+    assert.equal(direct.error?.code, "42501", `${table}: direkte sletning afvises, også når den er tom`);
+  }
+  const { rows } = await db.query(`SELECT role, has_function_privilege(role, 'public.${SEASONS_RPC}(boolean)', 'EXECUTE') AS allowed
+    FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) AS role`);
+  assert.deepEqual(rows, [
+    { role: "anon", allowed: false },
+    { role: "authenticated", allowed: false },
+    { role: "service_role", allowed: true },
+  ]);
+});
+
+test("#9407 tjekket læser kun: p_check_only sletter intet", async (t) => {
+  const db = await cutoverDatabase(t);
+  await seedCutover(db);
+  const result = await serviceRoleClient(db).rpc(SEASONS_RPC, { p_check_only: true });
+  assert.deepEqual(result, { data: 2, error: null });
+  for (const table of [...CUTOVER_TABLES, "seasons"]) assert.ok(await rowCount(db, table) > 0, `${table} er urørt`);
+});
+
+test("#9407 mangler funktionen, stopper resetBetaSeasons før sæsondata er rørt", async (t) => {
+  const db = await cutoverDatabase(t, { withReceiptsRpc: false });
+  await seedCutover(db);
+  const client = serviceRoleClient(db);
+  await assert.rejects(resetBetaSeasons(client), new RegExp(SEASONS_RPC));
+  assert.deepEqual(client.log, [`rpc ${SEASONS_RPC} check`]);
+  assert.equal(await rowCount(db, "board_plan_snapshots"), 1);
+  assert.equal(await rowCount(db, "seasons"), 2);
+});
+
+test("#9407 mangler funktionen, stopper runFullBetaReset før marked, saldoer og kalender røres", async () => {
+  const supabase = createBetaResetSupabase(createInitialState());
+  supabase.rpc = async (name) => {
+    supabase.rpcCalls.push(name);
+    return { data: null, error: { message: `Could not find the function public.${name}` } };
+  };
+  const before = structuredClone(supabase.state);
+  await assert.rejects(runFullBetaReset(supabase, { clearTransactions: true }), new RegExp(SEASONS_RPC));
+  assert.deepEqual(supabase.rpcCalls, [SEASONS_RPC]);
+  // Mocken opretter tomme tabeller ved opslag; kun indholdet tæller.
+  for (const [table, rows] of Object.entries(supabase.state)) {
+    assert.deepEqual(rows, before[table] ?? [], `${table} er uændret`);
+  }
+});
+
+test("#9407 sæsonskiftets fire nøgler findes i den rigtige DDL og står i BLOCKING_FK_BASELINE", async (t) => {
+  const db = await cutoverDatabase(t);
+  const { rows: fkRows } = await db.query(`
+    SELECT c.conname AS constraint_name, c.conrelid::regclass::text AS child_table, a.attname AS child_column,
+      c.confrelid::regclass::text AS parent_table,
+      CASE c.confdeltype WHEN 'a' THEN 'NO ACTION' WHEN 'r' THEN 'RESTRICT' ELSE 'OTHER' END AS delete_action
+    FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+    WHERE c.contype = 'f' AND c.confrelid = 'seasons'::regclass`);
+  const { blocking, critical } = classifyResetFkFindings({
+    fkRows, deleteTargets: RESET_DELETE_TARGETS, baseline: BLOCKING_FK_BASELINE,
+  });
+  assert.equal(blocking.filter((row) => CUTOVER_TABLES.includes(row.child_table)).length, 4);
+  assert.deepEqual(critical, []);
 });

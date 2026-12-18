@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { inflightReleaseByTeam } from './aiTeamRaceObligations.js';
+import { inflightReleaseByTeam, racesFinishedSince } from './aiTeamRaceObligations.js';
 
 // Minimal PostgREST-mock: thenable builder over et state-objekt, med .range() saa
 // fetchAllRows kan paginere. Kun de filtre modulet faktisk bruger er implementeret.
@@ -16,6 +16,7 @@ function makeSupabase(state) {
         if (op === 'eq') out = out.filter((r) => r[col] === val);
         if (op === 'neq') out = out.filter((r) => r[col] !== val);
         if (op === 'gt') out = out.filter((r) => (r[col] ?? 0) > val);
+        if (op === 'gte') out = out.filter((r) => r[col] >= val);
         if (op === 'in') out = out.filter((r) => val.includes(r[col]));
       }
       return out;
@@ -25,6 +26,7 @@ function makeSupabase(state) {
       eq(c, v) { filters.push(['eq', c, v]); return api; },
       neq(c, v) { filters.push(['neq', c, v]); return api; },
       gt(c, v) { filters.push(['gt', c, v]); return api; },
+      gte(c, v) { filters.push(['gte', c, v]); return api; },
       in(c, v) {
         currentQuery = { table, column: c, ids: v, orderBy: [] };
         queries.push(currentQuery);
@@ -153,4 +155,21 @@ test('#4959 ublokerede hold og tom holdliste laver ingen opslag', async () => {
   assert.equal(supabase.__queries.length, 0);
   const noRaces = makeSupabase({ teams: [{ id: 'ai2' }], riders: [], race_entries: [], races: [] });
   assert.equal((await inflightReleaseByTeam(noRaces, ['ai2'])).size, 0);
+});
+
+test('#9307 racesFinishedSince: only completed races whose last stage was claimed in the window', async () => {
+  const claim = (race_id, stage_index, claimed_at) => ({ race_id, stage_index, claimed_at });
+  const state = {
+    races: [{ id: 'ended', status: 'completed' }, { id: 'running', status: 'scheduled' }, { id: 'old', status: 'completed' }],
+    race_stage_claims: [claim('ended', 0, '2026-12-16T14:00:00.000Z'), claim('ended', 1, '2026-12-17T14:00:00.000Z'),
+      claim('running', 0, '2026-12-17T14:05:00.000Z'), claim('old', 0, '2026-12-17T10:00:00.000Z')],
+  };
+  assert.deepEqual(await racesFinishedSince(makeSupabase(state), new Date('2026-12-17T13:30:00Z')), ['ended']);
+  assert.deepEqual(await racesFinishedSince(makeSupabase(state), new Date('2026-12-17T14:30:00Z')), []);
+});
+
+test('#9307 racesFinishedSince throws on a database error', async () => {
+  const query = { select: () => query, gte: () => query, order: () => query,
+    range: async () => ({ data: null, error: new Error('db down') }) };
+  await assert.rejects(racesFinishedSince({ from: () => query }, new Date('2026-12-17T14:00:00Z')), /db down/);
 });

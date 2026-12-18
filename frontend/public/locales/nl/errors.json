@@ -37,6 +37,8 @@
     "rider_pending_transfer_release": "Deze renner is verkocht en wacht op de overstap naar zijn nieuwe ploeg, dus je kunt hem niet vrijgeven",
     "rider_pending_transfer_trade": "Deze renner is al verkocht en wacht op de overstap naar zijn nieuwe ploeg, dus hij kan niet opnieuw worden verkocht",
     "rider_pending_release_trade": "Deze renner verlaat je ploeg na {race} en kan niet worden verhandeld.",
+    "rider_locked_for_race_move": "{rider} rijdt vandaag om {time} {race} en staat vast omdat je op Nu trainen hebt gedrukt. Je kunt de renner verplaatsen als de koers voorbij is.",
+    "rider_locked_for_race_release": "{rider} rijdt vandaag om {time} {race} en staat vast omdat je op Nu trainen hebt gedrukt. Je kunt de renner vrijgeven als de koers voorbij is.",
     "rider_pending_release_squad": "Deze renner verlaat je ploeg na {race} en kan niet van selectie wisselen.",
     "rider_release_already_pending": "De vrijgave van deze renner is al aangevraagd. Hij verlaat je ploeg na {race}.",
     "selection_rider_leaving": "De vrijgave van deze renner is aangevraagd. Hij kan niet worden geselecteerd voor koersen na zijn huidige etappekoers.",
@@ -332,5 +334,13 @@
     "email_prefs_read_failed": "Ik kon je e-mailkeuzes niet lezen. Probeer het opnieuw.",
     "email_prefs_invalid": "Die e-mailkeuzes zijn niet geldig.",
     "email_prefs_failed": "Ik kon je e-mailkeuzes niet opslaan. Probeer het opnieuw."
+  },
+  "dataState": {
+    "title": "Dit is niet geladen",
+    "description": "Er is niets verloren. Probeer het opnieuw of ga terug.",
+    "network": "Kan de server niet bereiken. Er is niets verloren. Controleer je verbinding en probeer het opnieuw.",
+    "waiting": "De server vroeg om een korte pauze. Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen",
+    "back": "Terug"
   }
 }

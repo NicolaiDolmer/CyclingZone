@@ -1,0 +1,70 @@
+{
+  "version": "2.81",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Min situation · Ny default-tab på /auctions samler alle auktioner du er involveret i. Opdelt i tre scanbare sektioner: 🟢 Du leder, 🔴 Du er overbudt, 🔵 Du sælger. Tomme sektioner skjules automatisk. Erstatter 'Mine'- og 'Vinder'-tabs."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Stats-toggle · Default vises ingen evne-kolonner i tabellen. Det giver markant bedre overblik. Tryk 'Vis stats' øverst for at slå alle 14 evner til, eller vælg enkelt-evner via popover-menuen. Valget huskes på tværs af sessions (også på mobil-cards)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Wishlist-stjerne · Ⓘ-knappen er flyttet ind i rytter-cellen på auktionssiden. Du kan tilføje/fjerne ryttere til din ønskeliste direkte fra auktioner uden at gå over på rytter-siden."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Løn vises i stedet for Værdi · Auktionssiden viser nu rytternes løn (relevant for dine økonomi-beslutninger) i stedet for markedsværdi. Værdi er stadig synlig på Ryttere-siden og rytter-profilen."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Kolonner omarrangeret · Ny rækkefølge på desktop: Rytter (sticky venstre) | Højeste bud | Tid tilbage | Alder | Løn | Potentiale | Sælger | Stats | Byd (sticky højre). Rytter-navnet bliver synligt selv når du scroller horisontalt gennem evner."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Pris-filter · Nyt min/max-felt på 'Højeste bud CZ$' i filter-baren. Find fx kun ryttere under 100.000 CZ$ i auktionspris."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Stort overblik-overhaul",
+      "da": {
+        "title": "Stort overblik-overhaul",
+        "body": "Bekræftelses-popup · Alle bud (auktion, autobud-loft, transferbud) viser nu en 'Er du sikker?'-dialog inden de afgives, så du ikke kommer til at sende et bud ved et uheld."
+      }
+    }
+  ]
+}

@@ -96,7 +96,7 @@ function context(supabase, extra = {}) {
     buildScoutingReportFromView: (c, o) => buildScoutingReportFromView(c, { ...o, clock: ROUTE_NOW }),
     SCOUTING_CONFIG: { maxLevel: 3 },
     PEAK_AGE: 28,
-    loadScoutState: async () => ({ state: { maxLevel: 3, levels: { scouted: 2 } } }),
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: { scouted: 2 }, looks: { scouted: 2 } } }),
     loadScout: async () => ({ isDefault: false, name: "Scout A", tier: 3, overall: 70, hiredAt: null }),
     // #3854 A2: kontakten slukket i disse tests → holdets stærkeste for alle ryttere.
     loadReportScoutsForRiders: async () => {
@@ -218,7 +218,7 @@ test("#3854 scouting-rapport: own sendes til scoutFor (andres rytter → false)"
 test("scouting-rapport slukket: uscoutet rytter er dagens skjulte svar uden opslag", async () => {
   const supabase = fakeSupabase("off");
   const out = await route("get", "/riders/:id/scouting-report", supabase, {
-    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {}, looks: {} } }),
   })();
   assert.deepEqual(out, { hidden: true, level: 0, maxLevel: 3, own: false });
   assert.deepEqual(touchedEstimates(supabase), []);
@@ -226,7 +226,7 @@ test("scouting-rapport slukket: uscoutet rytter er dagens skjulte svar uden opsl
 
 test("scouting-rapport tændt: et gemt skøn vinder, også uden kig i scout_actions", async () => {
   const out = await route("get", "/riders/:id/scouting-report", fakeSupabase("on"), {
-    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {}, looks: {} } }),
   })();
   assert.equal(Object.keys(out)[0], "potentialView");
   assert.equal(out.potentialView.value, 74);
@@ -252,7 +252,7 @@ test("scouting-rapport tændt: en scoutet rytter får prognosen pr. ryttertype, 
 
 test("scouting-rapport tændt: uden kig er der ingen liste og intet XP-opslag (#6110)", async () => {
   const out = await route("get", "/riders/:id/scouting-report", fakeSupabase("on"), {
-    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {}, looks: {} } }),
   })();
   assert.ok(!("types" in out));
 });
@@ -260,7 +260,7 @@ test("scouting-rapport tændt: uden kig er der ingen liste og intet XP-opslag (#
 test("development-projection slukket: uscoutet rytter er dagens skjulte svar uden opslag", async () => {
   const supabase = fakeSupabase("off");
   const out = await route("get", "/riders/:id/development-projection", supabase, {
-    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {} } }),
+    loadScoutState: async () => ({ state: { maxLevel: 3, levels: {}, looks: {} } }),
   })();
   assert.deepEqual(out, { hidden: true, level: 0, maxLevel: 3, own: false });
   assert.deepEqual(touchedEstimates(supabase), []);
