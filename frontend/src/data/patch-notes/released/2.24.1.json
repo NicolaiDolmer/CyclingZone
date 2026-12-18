@@ -1,0 +1,31 @@
+{
+  "version": "2.24.1",
+  "date": "2026-05-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Frontend lint stod på 0 errors / 41 warnings i flere…",
+        "body": "Frontend lint stod på 0 errors / 41 warnings i flere måneder, hvor ~24 af dem var ren død kode (ubrugte imports, dead state, dead funktioner) efterladt fra refactors. Hver ship-rapport måtte verificere \"samme baseline\" i stedet for \"0/0\", hvilket gjorde det svært at opdage hvis en ny warning sneg sig ind"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ryddet alle 24 unused-vars warnings",
+        "body": "Ryddet alle 24 unused-vars warnings: fjernet dead `ProfileRedirect` (App), `FormBadge` (Standings), `formatSignalDelta` (Board), gammel `prizes`-state + `savePrize` + `prizeGroups` + `prize_tables`-load (Admin), `myStanding`/`isNewUser` (Dashboard), `myUserId`/`myTeamId` (HallOfFame), `uploadedRows` duplikat-state (Races) og 10 andre dead identifiers"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Baseline er nu 0 errors / 17 warnings.",
+        "body": "Baseline er nu 0 errors / 17 warnings. Alle resterende er bevidste `react-hooks/exhaustive-deps` på load-once mønstre der ville kræve case-by-case analyse for at \"fixe\" sikkert. Build uændret (8.46s)"
+      }
+    }
+  ]
+}

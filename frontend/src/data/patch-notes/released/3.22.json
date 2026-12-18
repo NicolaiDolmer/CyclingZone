@@ -1,0 +1,16 @@
+{
+  "version": "3.22",
+  "date": "2026-05-12",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Gitleaks som required check (#303)",
+      "da": {
+        "title": "Gitleaks som required check (#303)",
+        "body": "Infra · `gitleaks` secret-scanner er nu en *required* status check på `main` (efter 6 grønne PR-runs siden 2026-05-11). En PR kan ikke længere merges hvis gitleaks finder en hardcoded API-nøgle eller token. Ingen synlig ændring for managers. Det er et ekstra net under enhver kode-ændring."
+      }
+    }
+  ]
+}

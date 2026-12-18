@@ -457,9 +457,17 @@ af en faktisk deployment-/probe-fejl.
 - Fejler hvis PR'en introducerer high+ vulnerabilities i dependency diff
 
 **CodeQL** (`.github/workflows/codeql.yml`) — statisk sikkerhedsanalyse:
-- Kører på hvert push til `main`
-- Kører desuden ugentligt (mandag 04:00 UTC) uanset commits
-- Sprog: `javascript-typescript` (dækker både backend og frontend)
+- Kører på hvert push til `main` og ugentligt (mandag 04:00 UTC); uploader til Code scanning (kun dette job har `security-events: write`)
+- Sprog: `javascript-typescript` (backend og frontend), `actions` og `python`
+- **PR'er mod `main` (#9079):** analyseres uden upload og med kun læseadgang, så det virker for Dependabot og forks. Kun sprog hvis filer er ændret (`javascript-typescript` altid); kladder springes over. Samlejobbet **`CodeQL PR gate`** rapporterer altid (også på docs-PR'er) og fejler kun ved NYE high/critical-fund (security-severity ≥ 7). "Nyt" = findes ikke i base, hvor base er merge-commit'ens første forælder. Står alle fund allerede som åbne/afviste alarmer på main (samme regel, fil og linje, uden `fixed_at`), springes base-analysen over.
+- **Varighed og status (målt 17/12):** kode-PR ca. 14 min (#9510: analyse 10 min, baseline 33 s, fordi alle fund var kendt på main); ren docs-PR ca. 1½ min (#9525: ingen analyse, gaten grøn efter 1 min 18 s). `CodeQL PR gate` bliver påkrævet på `main`, når beviset er samlet (docs-, kode- og Dependabot-PR; tabel på #9079).
+
+#### Falske positiver i PR-gaten (forslag, ikke bygget — afventer ejer-svar, #9079)
+
+- **Hvem afgør:** ejeren. Claude/Codex må foreslå en undtagelse med begrundelse, men aldrig selv godkende den, og en PR med ny undtagelse må ikke merges automatisk.
+- **Mindste sikre løsning:** en fil `.github/codeql/pr-gate-exceptions.json`, som gaten læser. Hver undtagelse = præcis `ruleId` + sti + linjens tekst (samme nøgle som gaten bruger), begrundelse, issue-nr., godkendt af og udløbsdato. Den er synlig i PR-diffen, gælder kun det ene fund og udløber af sig selv. Ingen brede mønstre (hel regel eller hel mappe).
+- **Indtil da:** fejler gaten på et falsk fund, stopper PR'en, og ejeren afgør sagen. Gaten slås ikke fra, og fundet afvises ikke i GitHub for at få den grøn: en afvisning på main skjuler også fremtidige fund på samme linje.
+- **Kendt udløser:** når en fil omdøbes eller flyttes, skifter stien i nøglen. Gamle fund i filen tæller derfor som nye, også når koden er uændret. Det samme gælder, hvis linjens tekst ændres. Det er en forventet falsk positiv og håndteres efter samme procedure.
 
 ### Security settings
 

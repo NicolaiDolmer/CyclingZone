@@ -13,6 +13,7 @@ import {
   countFindings,
   compareBaseline,
   findingId,
+  escapeRegExp,
   main,
 } from "./check-i18n-keys.mjs";
 
@@ -392,4 +393,18 @@ test("repoet er groent mod baseline", () => {
   const lines = [];
   assert.equal(main([], (l) => lines.push(l)), 0, lines.join("\n"));
   assert.match(lines.join("\n"), /dynamiske noegler/);
+});
+
+test("escapeRegExp: alle metategn escapes (CodeQL #405-#407, Refs #9079)", () => {
+  const nasty = "a.b$c^d*e+f?g(h)i[j]k{l}m|n\\o";
+  const re = new RegExp(`^${escapeRegExp(nasty)}$`);
+  assert.ok(re.test(nasty), "navnet matcher sig selv bogstaveligt");
+  assert.ok(!re.test("aXb$c^d*e+f?g(h)i[j]k{l}m|n\\o"), ". er ikke et joker-tegn");
+  // Den gamle, delvise escaping (kun $ og .) lod metategn igennem: "t+" matchede "tt".
+  // Skrevet som faste moenstre, saa proeven ikke selv indeholder en delvis escaping (CodeQL #408).
+  assert.ok(new RegExp("^t+$").test("tt"), "gammel escaping: + virker som kvantor");
+  assert.ok(!new RegExp(`^${escapeRegExp("t+")}$`).test("tt"), "ny escaping: + er bogstaveligt");
+  assert.throws(() => new RegExp("t("), "gammel escaping: ( giver ugyldigt RegExp");
+  assert.doesNotThrow(() => new RegExp(escapeRegExp("t(")));
+  assert.equal(escapeRegExp("tRaces.t"), "tRaces\\.t", "almindelige navne er uaendrede bortset fra punktum");
 });

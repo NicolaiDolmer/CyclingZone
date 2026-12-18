@@ -145,7 +145,10 @@
   },
   "leader": {
     "line": "En tête : {name}",
-    "none": "Aucune enchère pour l'instant"
+    "none": "Aucune enchère pour l'instant",
+    "wonByYou": "Tu as gagné",
+    "wonBy": "Remportée par {name}",
+    "endedNoBids": "Terminée sans enchère"
   },
   "overbidHidden": {
     "hideTitle": "Masquer cette enchère de ta liste",

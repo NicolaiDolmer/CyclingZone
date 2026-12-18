@@ -250,6 +250,15 @@ jobs:
           CZ9258_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/systemRelease9258.pg17.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Ryddet-maerket i holdudtagelsens RPC under rigtige laase (#9504).
+      - name: Run selection clear-mark locking on PostgreSQL 17 (#9504)
+        if: matrix.shard == 2
+        env:
+          CZ9504_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9504_PG_PORT: auto
+          CZ9504_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/clearMarkInSelection9504.pg.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint
@@ -1373,6 +1382,12 @@ jobs:
         run: |
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
+
+      - name: Test CodeQL PR gate + kraevede checks i toget (#9079)
+        run: node --test scripts/codeql-pr-gate.test.mjs scripts/lib/pr-checks.test.mjs
+
+      - name: Test planlagte tjek roede to gange i traek (#8331)
+        run: node --test scripts/scheduled-red-twice.test.mjs
 
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.

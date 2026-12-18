@@ -1,0 +1,99 @@
+{
+  "version": "7.435",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta_to_live",
+      "topic": "Transfers",
+      "en": {
+        "title": "Bid money is now locked for every team",
+        "body": "Money you have bid is now locked while you lead the auction or still have automatic bids in it, for every team. It has run in beta since 11 November."
+      },
+      "da": {
+        "title": "Budt beløb er nu låst for alle hold",
+        "body": "Penge, du har budt, er nu låst, mens du fører auktionen eller stadig har automatiske bud i den, for alle hold. Det har kørt i beta siden 11. november."
+      },
+      "refs": [
+        6181,
+        2176
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "The assistant no longer enters a team that cannot start",
+        "body": "In stage races, the assistant no longer puts a small team into a race it cannot start. Before, you could get the message that the assistant picked your squad and then see the team taken out again at the start."
+      },
+      "da": {
+        "title": "Assistenten sætter ikke længere et hold, der ikke kan starte",
+        "body": "I etapeløb sætter assistenten ikke længere et lille hold på et løb, det ikke kan starte. Før kunne du få beskeden om, at assistenten udtog dit hold, og så se holdet blive taget ud igen ved starten."
+      },
+      "refs": [
+        8029,
+        7339
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Transfers",
+      "en": {
+        "title": "TWK and LDR show on the Transfer list",
+        "body": "The Transfer list showed dashes for Teamwork (TWK) and Leadership (LDR). It now shows the real values, also under offers, swaps and auctions."
+      },
+      "da": {
+        "title": "TWK og LDR vises på Transferlisten",
+        "body": "Transferlisten viste streger for Holdarbejde (TWK) og Lederskab (LDR). Den viser nu de rigtige værdier, også under tilbud, bytter og auktioner."
+      },
+      "refs": [
+        8028,
+        7962
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "beta",
+      "topic": "Training",
+      "flag": "training_train_now_instant",
+      "en": {
+        "title": "Train now receipt agrees with itself (beta)",
+        "body": "After Train now, the receipt says training is applied and form and fatigue are updated, and that the final change shows after the evening settlement."
+      },
+      "da": {
+        "title": "Træn nu-kvitteringen modsiger ikke sig selv (beta)",
+        "body": "Efter Træn nu siger kvitteringen, at træningen er gennemført, og at form og træthed er opdateret. Den siger også, at den endelige ændring vises efter aftenens afregning."
+      },
+      "refs": [
+        8031,
+        8025,
+        7987
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "Filter renamed to No plan today",
+        "body": "The Training filter Needs a day is now called No plan today. It shows riders without a plan today, not riders who rest."
+      },
+      "da": {
+        "title": "Filteret hedder Mangler plan i dag",
+        "body": "Filteret på Træning hedder nu Mangler plan i dag. Det viser ryttere uden plan i dag, ikke ryttere der hviler."
+      },
+      "refs": [
+        8031,
+        8025,
+        7987
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "version": "3.99",
+  "date": "2026-05-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "RTL-readiness foundation (no visible LTR change)",
+      "en": {
+        "title": "Internal refactor",
+        "body": "Internal refactor: 88 Tailwind `ml-*/mr-*` margin classes across 43 files migrated to logical-property equivalents `ms-*/me-*` (margin-inline-start/end). In English and Danish (left-to-right) the layout is pixel-identical. No user-visible change. This is a foundation step that lets future right-to-left languages (Arabic, Hebrew) mirror correctly without per-component fixes. An ESLint rule blocks future regressions back to the old left/right classes."
+      },
+      "da": {
+        "title": "Intern refaktor",
+        "body": "Intern refaktor: 88 Tailwind `ml-*/mr-*` margin-klasser på tværs af 43 filer migreret til logical-property-varianterne `ms-*/me-*` (margin-inline-start/end). På engelsk og dansk (venstre-til-højre) er layoutet pixel-identisk. Ingen brugerrettet ændring. Det er et fundamentsskridt der gør at fremtidige højre-til-venstre-sprog (arabisk, hebraisk) kan spejles korrekt uden per-komponent-fixes. En ESLint-regel blokerer fremtidig regression tilbage til de gamle venstre/højre-klasser."
+      },
+      "refs": [
+        438,
+        409
+      ]
+    }
+  ]
+}

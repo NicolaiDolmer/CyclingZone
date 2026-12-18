@@ -57,6 +57,8 @@ import { countStaleActiveMandates } from "./lib/boardMandateEngine.js"; // #6773
 import { processMidSeasonReviewCron } from "./lib/boardMidSeason.js";
 import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
 import { advanceSeasonCutover } from "./lib/seasonTransition.js";
+import { listSeasonCutoverBlockers, readPlannedCutoverAt } from "./lib/seasonCutoverStart9435.js";
+import { createSeasonCutoverTick } from "./lib/seasonCutoverTick9435.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
@@ -90,6 +92,7 @@ import { runSundayIntakeTick } from "./lib/sundayIntakeTick.js";
 import { isAcademyIntakePullEnabled } from "./lib/academyIntakePullFlag.ts";
 import { runAcademyWeeklyPullSweep } from "./lib/academyWeeklyPull.ts";
 import { runAcademyPullReminderSweep } from "./lib/academyReminder.ts";
+import { runSeasonTransitionReminder } from "./lib/seasonTransitionReminder7250.js"; // #7250
 import { runChampionTitlesTick } from "./lib/championTitles7824.js"; // #7824
 import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCorrectionGate.js"; // #3449
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
@@ -146,6 +149,7 @@ import {
   CRON_MONITOR_EMAIL_HEALTH,
   CRON_MONITOR_EMAIL_RACE_DIGEST,
   CRON_MONITOR_DISCORD_RACE_DIGEST,
+  CRON_MONITOR_SEASON_TRANSITION_REMINDER,
   CRON_MONITOR_ACADEMY_REMINDER,
   CRON_MONITOR_POTENTIAL_ESTIMATE_SUNDAY,
   ALL_CRON_MONITORS,
@@ -765,16 +769,47 @@ async function runTrainingDayCloseCron() {
       extra: { swept: result.swept, failed: result.failed, failures: tracked.failures },
     });
   }
-  // Cron re-enters the same publication step after each sweep. The database
-  // returns waiting until the outgoing season and next-season preparations are proven.
+}
+
+// ─── Sæsonskiftet (#9302, #9435) ──────────────────────────────────────────────
+// Eget minutjob: en fejl i træningens afregning må ikke holde skiftet tilbage. Porten
+// (tidligst kl. 17 på sæsonens sidste dag) sidder i withSeasonCutoverWorker og gælder også
+// adminknapperne. Alarmen gentages højst hvert 10. minut for samme årsag, også over deploys.
+const SEASON_CUTOVER_REALERT_MS = 10 * 60 * 1000;
+async function reportSeasonCutover({ key, title, detail, ok = false, error = null, now }) {
+  const check = key.startsWith("check:");
+  const { alert } = await shouldAlertOnChange({
+    supabase, alertKey: check ? "season-cutover-check" : "season-cutover", signature: key, now,
+    reAlertAfterMs: check || ok ? null : SEASON_CUTOVER_REALERT_MS, captureExceptionFn: sentryCapture,
+  });
+  if (!alert) return;
+  console.log(`🏁 ${title}: ${detail}`);
+  if (!ok) {
+    sentryCapture(error ?? new Error(title), {
+      level: check ? "warning" : "error",
+      tags: { cron: "season-cutover", code: error?.code ?? key.split(":")[1] },
+      extra: { detail },
+    });
+  }
   try {
-    if (await isAutomaticSeasonCutoverEnabled(supabase)) {
-      await advanceSeasonCutover({ supabase, now });
-    }
-  } catch (error) {
-    sentryCapture(error, { tags: { cron: 'season-cutover', code: error.code ?? 'unknown' } });
+    const url = await getOpsWebhook();
+    if (url) await sendOpsWebhook(url, { embeds: [{ title, description: detail.slice(0, 3500), color: ok ? 0x2ecc71 : 0xe74c3c }] });
+  } catch (err) {
+    // best-effort: Sentry har allerede fået alarmen; en fejlende webhook må ikke stoppe skiftet.
+    sentryCapture(err, { tags: { cron: "season-cutover", step: "ops-webhook" } });
   }
 }
+const runSeasonCutoverCron = createSeasonCutoverTick({
+  isEnabled: () => isAutomaticSeasonCutoverEnabled(supabase),
+  readPlannedAt: () => readPlannedCutoverAt(supabase),
+  advance: (now) => advanceSeasonCutover({ supabase, now }),
+  listBlockers: async (now) => {
+    const { data: fromSeason, error } = await supabase.from("seasons").select("id,number").eq("status", "active").single();
+    if (error) throw new Error(error.message);
+    return listSeasonCutoverBlockers({ supabase, fromSeason, now });
+  },
+  report: reportSeasonCutover,
+});
 
 // ─── Varsel for morgendagens træningsdato (#8914, ejer 30/11 punkt 4) ─────────
 // Prøver morgendagens træningsdato af som aftenens sweep vil se den (samme loader),
@@ -1251,6 +1286,47 @@ async function runAcademyPullReminderCron() {
   } catch (err) {
     console.error("Cron error (academy pull reminder):", err.message);
     sentryCapture(err, { tags: { cron: "academy pull reminder" } });
+  }
+}
+
+// ─── Påmindelsen før sæsonskiftet (#7250) ──────────────────────────────────────
+// Sender intet, før ejeren tænder season_transition_reminder_enabled. Reglerne og
+// de lukkede fejlveje bor i modulet; her meldes kun resultatet til log og drift.
+async function runSeasonTransitionReminderCron() {
+  const now = new Date();
+  try {
+    const r = await runSeasonTransitionReminder({ supabase, now });
+    // Hver kørsel: udskudte hold skal kunne ses, også når ingen fik beskeden.
+    if (r.ran) console.log(`Sæsonskifte-påmindelse (${r.step}): ${r.delivered} sendt, ${r.postponed} udskudt, ${r.duplicate} fik den før, ${r.not_first_run} kom til senere, sæson ${r.seasonNumber}`);
+    if (!r.warning) return;
+    const { alert } = await shouldAlertOnChange({
+      supabase,
+      alertKey: "season-transition-reminder",
+      signature: buildAlertSignature([r.warning, `season-${r.seasonNumber ?? "unknown"}`, r.step ?? "no-step"]),
+      now,
+      reAlertAfterMs: 24 * 60 * 60 * 1000,
+      captureExceptionFn: sentryCapture,
+    });
+    if (!alert) return;
+    console.error(`Sæsonskifte-påmindelse: ${r.warning} (#7250)`);
+    sentryCapture(new Error(`season transition reminder: ${r.warning} (#7250)`), {
+      tags: { cron: "season-transition-reminder", reason: r.warning },
+      fingerprint: ["season-transition-reminder", r.warning],
+      extra: { step: r.step ?? null, seasonNumber: r.seasonNumber ?? null, errors: r.errors ?? [] },
+    });
+    const url = await getOpsWebhook();
+    if (url) {
+      await sendOpsWebhook(url, {
+        embeds: [{
+          title: "⚠️ Påmindelsen før sæsonskiftet kræver et kig",
+          description: `Årsag: ${r.warning}. Sæson ${r.seasonNumber ?? "ukendt"}, trin ${r.step ?? "intet"}, fejlede hold: ${r.errors?.length ?? 0}. Se season_transition_planned_at og season_transition_reminder_enabled (#7250).`,
+          color: 0xe74c3c,
+        }],
+      });
+    }
+  } catch (err) {
+    console.error("Cron error (season transition reminder):", err.message);
+    sentryCapture(err, { tags: { cron: "season-transition-reminder" } });
   }
 }
 
@@ -2127,6 +2203,12 @@ export function startCron() {
     { offsetMs: 25 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
   );
 
+  // #9435: sæsonskiftet har sit eget minutjob og starter derfor kl. 17 på minuttet.
+  startClockAlignedInterval(
+    trackedTick("season cutover", runSeasonCutoverCron),
+    { periodMs: 60 * 1000, offsetMs: 2 * 1000, minFirstDelayMs: 60 * 1000 }
+  );
+
   // #8914: varsel for morgendagens træningsdato (read-only dry-run), hver time.
   setInterval(
     trackedTick("training-date-forecast", monitorCron("training-date-forecast", runTrainingDateForecastWatchCron, CRON_MONITOR_60MIN)),
@@ -2352,6 +2434,14 @@ export function startCron() {
     trackedTick("academy-pull-reminder", runAcademyPullReminderCron),
     CRON_MONITOR_ACADEMY_REMINDER.wallClock,
     { label: "academy-pull-reminder", startupGraceMs: DEPLOY_OVERLAP_GRACE_MS, shouldStop: isCronSchedulingStopped }
+  );
+
+  // #7250: påmindelsen før sæsonskiftet, hver hele time fra 10:00 (modulets gate:
+  // til og med 19:00). Dedup er databasens kvittering pr. (sæson, hold, trin).
+  startWallClockSchedule(
+    trackedTick("season-transition-reminder", runSeasonTransitionReminderCron),
+    CRON_MONITOR_SEASON_TRANSITION_REMINDER.wallClock,
+    { label: "season-transition-reminder", startupGraceMs: DEPLOY_OVERLAP_GRACE_MS, shouldStop: isCronSchedulingStopped }
   );
 
   // Niveau-korrektionens søndags-gate (#3449/#3750): søndag 00:00 + hver hele time

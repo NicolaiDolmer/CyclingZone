@@ -1,0 +1,103 @@
+{
+  "version": "6.32",
+  "date": "2026-06-29",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Races",
+      "en": {
+        "title": "See who won the team competition in race results",
+        "body": "Finished races now show the team classification winner by name, highlighted at the top of the team standings. The team competition was already scored, but the winning team was not shown, so you could not tell who had won it."
+      },
+      "da": {
+        "title": "Se hvem der vandt holdkonkurrencen i løbsresultaterne",
+        "body": "Afsluttede løb viser nu holdkonkurrencens vinder ved navn, fremhævet øverst i holdklassementet. Holdkonkurrencen blev allerede afgjort, men det vindende hold blev ikke vist, så man kunne ikke se hvem der havde vundet den."
+      },
+      "refs": [
+        1485
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Races",
+      "en": {
+        "title": "Race recaps: a short story of how each race unfolded",
+        "body": "Each finished race and stage now opens with a short recap that pulls the key moments out of the result: how the winner took it, whether a breakaway stayed away or was caught, and which team had the best day. It is built from the existing race data, so there is no change to how races are decided."
+      },
+      "da": {
+        "title": "Løbsreferater: en kort fortælling om hvordan løbet udspillede sig",
+        "body": "Hvert afsluttet løb og hver etape åbner nu med et kort referat der trækker nøglemomenterne ud af resultatet: hvordan vinderen tog den, om et udbrud holdt hjem eller blev hentet, og hvilket hold der havde den bedste dag. Det bygger på de eksisterende løbsdata, så der er ingen ændring i hvordan løb afgøres."
+      },
+      "refs": [
+        1311
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Riders",
+      "en": {
+        "title": "Removed the misleading \"best skill\" line from rider profiles",
+        "body": "The rider profile's top-right corner showed a \"Best: …\" line that was still derived from the old skill ratings, not the current Cycling Zone abilities, so it could be outdated and misleading. We removed the line entirely (the abilities tab is the accurate source) with no replacement, to keep the profile uncluttered."
+      },
+      "da": {
+        "title": "Fjernet det misvisende \"bedste evne\"-felt fra rytterprofilen",
+        "body": "Rytterprofilens øverste højre hjørne viste en \"Bedste: …\"-linje der stadig var udledt af de gamle evne-tal, ikke de nuværende Cycling Zone-evner, så den kunne være forældet og misvisende. Vi har fjernet linjen helt (Evner-fanen er den korrekte kilde) uden erstatning, så profilen ikke bliver overfyldt."
+      },
+      "refs": [
+        1781
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Help",
+      "en": {
+        "title": "Help page now shows only the current rider abilities",
+        "body": "The Riders section of the help page still listed the old 14 skill abbreviations (FL, BJ, KB …) above the 15 current Cycling Zone abilities, which was confusing. We removed the outdated list: the help page now explains only the 15 abilities the game actually uses."
+      },
+      "da": {
+        "title": "Hjælp-siden viser nu kun de nuværende rytter-evner",
+        "body": "Rytter-sektionen på hjælp-siden listede stadig de gamle 14 evne-forkortelser (FL, BJ, KB …) oven over de 15 nuværende Cycling Zone-evner, hvilket var forvirrende. Vi har fjernet den forældede liste: hjælp-siden forklarer nu kun de 15 evner spillet faktisk bruger."
+      },
+      "refs": [
+        1832
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Training",
+      "en": {
+        "title": "Rest days no longer look like a lost training focus",
+        "body": "In the daily training report, riders on a rest day were shown as \"No focus set\" in the Next +1 column even though a focus was still selected, which made it look like the focus had been lost. Rest days now read \"Rest day\" there, and the focus column keeps showing the chosen focus."
+      },
+      "da": {
+        "title": "Hviledage ligner ikke længere et tabt træningsfokus",
+        "body": "I den daglige træningsrapport blev ryttere på en hviledag vist som \"Intet fokus valgt\" i Næste +1-kolonnen, selvom et fokus stadig var valgt. Det fik det til at se ud som om fokusset var gået tabt. Hviledage står nu som \"Hviledag\" der, og fokus-kolonnen viser fortsat det valgte fokus."
+      },
+      "refs": [
+        1937
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Races",
+      "en": {
+        "title": "Races in other divisions no longer offer a line-up that fails on save",
+        "body": "Opening a scheduled race from another division used to show a full, selectable line-up panel that only failed once you tried to save it. That race now shows a short read-only note explaining it belongs to another division, so you don't build a line-up that can't be saved."
+      },
+      "da": {
+        "title": "Løb i andre divisioner tilbyder ikke længere en opstilling der fejler ved gem",
+        "body": "Når man åbnede et planlagt løb i en anden division, viste det et fuldt udtageligt opstillings-panel der først fejlede når man forsøgte at gemme. Sådan et løb viser nu en kort read-only besked om at det hører til en anden division, så du ikke bygger en opstilling der ikke kan gemmes."
+      },
+      "refs": [
+        1954
+      ]
+    }
+  ]
+}

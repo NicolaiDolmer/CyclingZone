@@ -1,0 +1,39 @@
+{
+  "version": "5.21",
+  "date": "2026-06-11",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Board",
+      "en": {
+        "title": "Board mood now updates every weekend",
+        "body": "Board satisfaction is now alive during the season: it updates after every race weekend and moves at most 5 points per weekend towards what a full season evaluation would give. The sponsor modifier follows satisfaction live, so the Board page and the finance forecast always reflect your current standing."
+      },
+      "da": {
+        "title": "Bestyrelsens humør opdateres nu hver weekend",
+        "body": "Bestyrelsens tilfredshed lever nu i sæsonen: den opdateres efter hver løbsweekend og flytter sig højst 5 point pr. weekend mod det en fuld sæson-evaluering ville give. Sponsor-modifieren følger tilfredsheden live, så Bestyrelse-siden og økonomi-prognosen altid afspejler din aktuelle placering."
+      },
+      "refs": [
+        1187
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Board",
+      "en": {
+        "title": "Board penalties limited to fixed checkpoints",
+        "body": "Hard board consequences (salary cap, signing restriction, forced sale) are now evaluated at two predictable checkpoints, mid-season and season end, instead of only at season end. A single bad weekend can never alone trigger them."
+      },
+      "da": {
+        "title": "Bestyrelses-straffe kun ved faste checkpoints",
+        "body": "Hårde bestyrelses-konsekvenser (lønloft, signing-restriktion, tvunget salg) evalueres nu ved to forudsigelige checkpoints, mid-season og sæson-slut, i stedet for kun ved sæson-slut. En enkelt dårlig weekend kan aldrig alene udløse dem."
+      },
+      "refs": [
+        1187
+      ]
+    }
+  ]
+}
