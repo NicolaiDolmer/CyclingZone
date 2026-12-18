@@ -10,10 +10,10 @@ type LoanConfig = { loan_type?: string; max_principal?: number | null; max_fee?:
 const PLAYER_LOAN_TYPES = new Set(["short", "long"]);
 
 /** Årsagen til, at et nyt lån ville blive afvist, eller null. Rækkefølgen er rutens egen. */
-export async function loadLoanBlock({ supabase, team, now = new Date() }: {
+export async function loadLoanBlock({ supabase, team, now }: {
   supabase: any;
-  /** Uret for kontoens alder (prøverne giver et fast ur). */
-  now?: Date;
+  /** Uret for kontoens alder: ruten giver væguret, prøverne et fast ur (regel 16). */
+  now: Date;
   team: { id: string; transfer_frozen?: boolean | null; debt_breach_streak?: number | null; emergency_loan_streak?: number | null };
 }): Promise<LoanBlock | null> {
   const market = await getMarketPauseState(supabase);
@@ -25,9 +25,11 @@ export async function loadLoanBlock({ supabase, team, now = new Date() }: {
   return { code, params };
 }
 
-// Sæsonskiftet fryser af to grunde (economyEngine): gæld over loftet, eller nødlån to
-// sæsoner i træk. Begge ophæves først ved et senere skifte. Gælden står først, fordi
-// manageren selv kan gøre noget ved den.
+// Sæsonskiftet fryser af to grunde (economyEngine): gæld over loftet ved skiftet
+// (debt_breach_streak), eller en saldo for lav til lønnen ved to skifter i træk
+// (emergency_loan_streak tæller underskuddet, også når loftet forhindrer nødlånet).
+// Begge ophæves først ved et senere skifte. Gælden står først, fordi manageren selv
+// kan gøre noget ved den.
 const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
 function frozenReason(team: { debt_breach_streak?: number | null; emergency_loan_streak?: number | null }): string {
   if ((team.debt_breach_streak ?? 0) >= 1) return "error.loanTeamFrozenDebt";
