@@ -1,0 +1,24 @@
+{
+  "version": "7.629",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "races",
+      "en": {
+        "title": "Completed races load faster",
+        "body": "The list of completed races on the Results page now loads only your division's races and a result count, instead of every result row in the game. The list looks the same, just faster."
+      },
+      "da": {
+        "title": "Afsluttede løb indlæses hurtigere",
+        "body": "Listen over afsluttede løb på Resultater-siden henter nu kun din divisions løb og antallet af resultater i stedet for alle spillets resultatrækker. Listen ser ens ud, bare hurtigere."
+      },
+      "refs": [
+        9395
+      ]
+    }
+  ]
+}

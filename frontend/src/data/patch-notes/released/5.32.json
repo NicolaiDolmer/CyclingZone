@@ -1,0 +1,23 @@
+{
+  "version": "5.32",
+  "date": "2026-06-13",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Academy",
+      "en": {
+        "title": "The Academy opens for young prospects",
+        "body": "The Academy is live (flag-gated, launches with the relaunch). Sign young prospects from your intake list, see their potential range, and track the 8-place squad. Reject a candidate to pass on them."
+      },
+      "da": {
+        "title": "Akademiet åbner for unge talenter",
+        "body": "Akademiet er klar (flag-gated, lanceres ved relaunch). Signer unge kandidater fra dit intake, se deres potentiale-interval og hold overblik over de 8 pladser. Afvis en kandidat for at sende dem videre."
+      },
+      "refs": [
+        1308
+      ]
+    }
+  ]
+}

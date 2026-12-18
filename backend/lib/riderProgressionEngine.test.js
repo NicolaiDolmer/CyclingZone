@@ -41,6 +41,9 @@ function createMockSupabase(state) {
         return builder(table, op, nf, patch);
       },
       order() { return builder(table, op, filters, patch); },
+      // #9258: opslaget af aktive etapeløb (tomt i disse prøver).
+      neq() { return builder(table, op, filters, patch); },
+      gt() { return builder(table, op, filters, patch); },
       update(p) { return builder(table, "update", filters, p); },
       range(from, to) {
         return Promise.resolve({ data: state[table].filter(matches).slice(from, to + 1), error: null });
@@ -853,6 +856,7 @@ test("#8522 golden: sæsonskiftet med XP slukket er bit-identisk med merge-basen
   const summary = await developRidersForSeasonEngine({
     supabase: spy, seasonId: "s5", seasonNumber: 5, notify: false, now: new Date("2026-11-28T10:00:00Z"),
     seasonLoadByRider: load, loadAgingCfgFn: async () => null, detectGraduatesFn: async () => {},
+    ridersInActiveStageRaceFn: async () => [], // #9258: ingen i et etapeløb, saa skal skiftet vaere uaendret
   });
   for (const c of calls) if (c.p_rider_patch?.retirement_notice_given_at) c.p_rider_patch.retirement_notice_given_at = "<set>";
   assert.equal(tables.has("academy_graduation"), false);

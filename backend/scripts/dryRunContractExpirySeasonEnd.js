@@ -11,6 +11,9 @@
 //
 //   node scripts/dryRunContractExpirySeasonEnd.js
 //
+// Alle trupper tælles med (senior, U23, junior, akademi), som ved selve skiftet,
+// og hold vises som "Hold 1", "Hold 2" (#7250, rest fra #6774).
+//
 // (ingen --live-variant — dette script skriver aldrig noget, uanset flag.)
 
 import { createClient } from "@supabase/supabase-js";
@@ -24,6 +27,7 @@ import { fetchAllRows, fetchAllRowsChunkedIn } from "../lib/supabasePagination.j
 // havde), og klassificerer selv via t.is_ai. Bank/test/frosne filtreres fra i
 // fetchRealTeams — samme diskriminator som UI'et, minus is_ai.
 import { isContractExpiringAtTransition } from "../lib/squadRiskGuard.js";
+import { isSeniorSquadRider } from "../lib/squads.js";
 import { MIN_RIDERS_FOR_RACE } from "../lib/marketUtils.js";
 import { DIVISION_SQUAD_LIMITS } from "../lib/boardConstants.js";
 
@@ -40,7 +44,7 @@ async function fetchActiveSeasonNumber(supabase) {
 async function fetchRealTeams(supabase) {
   const rows = await fetchAllRows(() =>
     supabase.from("teams")
-      .select("id, name, is_ai, is_bank, is_frozen, is_test_account, division")
+      .select("id, is_ai, is_bank, is_frozen, is_test_account, division")
       .eq("is_bank", false).eq("is_test_account", false).eq("is_frozen", false)
       .order("id")
   );
@@ -51,9 +55,8 @@ async function fetchSquadRows(supabase, teamIds) {
   if (!teamIds.length) return [];
   return fetchAllRowsChunkedIn(teamIds, (chunk) =>
     supabase.from("riders")
-      .select("id, team_id, contract_end_season")
+      .select("id, team_id, squad, is_academy, contract_end_season")
       .in("team_id", chunk)
-      .eq("is_academy", false)
       .eq("is_retired", false)
       .order("id")
   );
@@ -65,18 +68,19 @@ function summarize(teams, ridersByTeam, activeSeasonNumber) {
     const currentActive = riders.length;
     const expiring = riders.filter((r) => isContractExpiringAtTransition(r, activeSeasonNumber));
     const projectedNoAction = currentActive - expiring.length;
+    // Løbs- og divisionsminimum gælder seniortruppen, ikke hele klubben.
+    const seniorsNoAction = riders.filter(isSeniorSquadRider).length - expiring.filter(isSeniorSquadRider).length;
     const divMin = DIVISION_SQUAD_LIMITS[t.division]?.min ?? MIN_RIDERS_FOR_RACE;
     return {
       teamId: t.id,
-      name: t.name,
       isAi: t.is_ai === true,
       division: t.division,
       currentActive,
       expiringCount: expiring.length,
       projectedNoAction,
       lossShare: currentActive > 0 ? expiring.length / currentActive : 0,
-      belowRaceMinNoAction: projectedNoAction < MIN_RIDERS_FOR_RACE,
-      belowDivisionMinNoAction: projectedNoAction < divMin,
+      belowRaceMinNoAction: seniorsNoAction < MIN_RIDERS_FOR_RACE,
+      belowDivisionMinNoAction: seniorsNoAction < divMin,
       divisionMin: divMin,
     };
   });
@@ -130,9 +134,9 @@ async function main() {
 
   console.log("\n── Top 20 mest udsatte MENNESKEHOLD (størst tab, sorteret efter andel af trup) ──");
   const topHuman = [...human].sort((a, b) => b.lossShare - a.lossShare || b.expiringCount - a.expiringCount).slice(0, 20);
-  for (const r of topHuman) {
+  for (const [index, r] of topHuman.entries()) {
     const flag = r.belowDivisionMinNoAction ? "  ⚠ UNDER DIV-MIN" : (r.belowRaceMinNoAction ? "  ⚠ under løbs-min" : "");
-    console.log(`  ${r.name.padEnd(34)} div${r.division}  ${String(r.currentActive).padStart(3)} → ${String(r.projectedNoAction).padStart(3)}  (−${r.expiringCount}, ${(r.lossShare * 100).toFixed(0)}%)${flag}`);
+    console.log(`  ${`Hold ${index + 1}`.padEnd(10)} div${r.division}  ${String(r.currentActive).padStart(3)} → ${String(r.projectedNoAction).padStart(3)}  (−${r.expiringCount}, ${(r.lossShare * 100).toFixed(0)}%)${flag}`);
   }
 
   console.log("\n── Fordeling: hvor stor en ANDEL af truppen mister menneskehold hvis intet fornys ──");

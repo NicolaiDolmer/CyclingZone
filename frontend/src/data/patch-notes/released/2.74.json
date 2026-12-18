@@ -1,0 +1,29 @@
+{
+  "version": "2.74",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · Hvis dit autobud-loft afvises (fx ved forsø…",
+        "body": "Autobud · Hvis dit autobud-loft afvises (fx ved forsøg på egen rytter, for lavt loft eller utilstrækkelig balance), vises nu en konkret dansk fejlbesked under Gem-knappen. Ikke længere bare en tom \"Fejl\"-knap (#174)."
+      },
+      "refs": [
+        174
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · Når du byder manuelt over dit eget autobud-…",
+        "body": "Autobud · Når du byder manuelt over dit eget autobud-loft, slettes det stale loft nu fra dit auktions-overblik. Tidligere blev \"Autobud max ...\"-mærkatet hængende selvom autobud reelt var udmattet (#183)."
+      },
+      "refs": [
+        183
+      ]
+    }
+  ]
+}

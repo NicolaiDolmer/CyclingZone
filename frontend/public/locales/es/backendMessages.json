@@ -341,7 +341,12 @@
       "messageExpiringOnly": "Tu plantilla se ve afectada por el próximo cambio de temporada: {expiringCount} ciclista(s) serán liberados como agentes libres porque su contrato caduca. Amplíalos antes del cambio en la pestaña Contratos de Mi equipo, donde puedes ampliar varios ciclistas de 1 a 3 temporadas a la vez.",
       "messageRetirementOnly": "Tu plantilla se ve afectada por el próximo cambio de temporada: {retirementRiskCount} ciclista(s) (36 años o más) corren riesgo de retirarse. La retirada no se puede evitar, pero podrás pujar por sustitutos cuando cambie la temporada.",
       "messageBothWithRoster": "{expiringCount} contratos caducan al cambiar de temporada y otros {retirementRiskCount} ciclistas podrían retirarse. Renueva los contratos en la pestaña Contratos de Mi equipo.\n{contractRiders}",
-      "messageExpiringOnlyWithRoster": "{expiringCount} contratos caducan al cambiar de temporada. Renuévalos en la pestaña Contratos de Mi equipo.\n{contractRiders}"
+      "messageExpiringOnlyWithRoster": "{expiringCount} contratos caducan al cambiar de temporada. Renuévalos en la pestaña Contratos de Mi equipo.\n{contractRiders}",
+      "reminderTitle": "Pierdes {count, plural, one {un ciclista} other {ciclistas}} en el cambio de temporada",
+      "lastReminderTitle": "Último recordatorio: pierdes {count, plural, one {un ciclista} other {ciclistas}} en el cambio de temporada",
+      "reminderExpiring": "{expiringCount, plural, one {1 contrato caduca} other {# contratos caducan}} en el cambio de temporada del {changeDate}: {expiringNames}{expiringMore, plural, =0 {} other { y # más}}. Si no haces nada, {expiringCount, plural, one {el ciclista deja} other {los ciclistas dejan}} tu equipo. Antes de esa fecha puedes renovar en la pestaña Contratos de Mi equipo.",
+      "reminderRetiring": "{retiringCount, plural, one {1 ciclista se retira} other {# ciclistas se retiran}} en el cambio de temporada del {changeDate}: {retiringNames}{retiringMore, plural, =0 {} other { y # más}}. No se puede evitar.",
+      "reminderBoth": "{expiringCount, plural, one {1 contrato caduca} other {# contratos caducan}} en el cambio de temporada del {changeDate}: {expiringNames}{expiringMore, plural, =0 {} other { y # más}}. Si no haces nada, {expiringCount, plural, one {el ciclista deja} other {los ciclistas dejan}} tu equipo. Antes de esa fecha puedes renovar en la pestaña Contratos de Mi equipo.\n{retiringCount, plural, one {1 ciclista se retira} other {# ciclistas se retiran}} el mismo día: {retiringNames}{retiringMore, plural, =0 {} other { y # más}}. No se puede evitar."
     },
     "watchlistDeparted": {
       "title": "El ciclista ha dejado el juego",
@@ -887,7 +892,8 @@
       "more": "{count} más",
       "contract_expiring": {
         "title": "{count, plural, one {# contrato vence} other {# contratos vencen}}",
-        "body": "Los contratos de {names} vencen pronto."
+        "body": "Los contratos de {names} vencen pronto.",
+        "bodyDated": "Los contratos de {names} vencen el {changeDate}."
       },
       "selection_warning": {
         "title": "{count, plural, one {# carrera necesita equipo} other {# carreras necesitan equipo}}",

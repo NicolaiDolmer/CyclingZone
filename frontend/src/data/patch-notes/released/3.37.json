@@ -1,0 +1,16 @@
+{
+  "version": "3.37",
+  "date": "2026-05-15",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Manager-navn synligt på holdsiden (#255)",
+      "da": {
+        "title": "Manager-navn synligt på holdsiden (#255)",
+        "body": "Feature · Holdoversigten og Mit Hold viser nu manager-navnet som undertekst under holdnavnet, så det er nemt at se hvem der manager hvert hold."
+      }
+    }
+  ]
+}

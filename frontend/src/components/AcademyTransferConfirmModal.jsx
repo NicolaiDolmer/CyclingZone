@@ -26,6 +26,7 @@
 import { useTranslation, Trans } from "react-i18next";
 import { formatNumber } from "../lib/intl";
 import { useModalA11y } from "../hooks/useModalA11y.js";
+import { moveRaceRows, raceStartLabel } from "../lib/moveRaceImpact9499.ts";
 import { panelClass, backdropClass } from "./ui/modalStyles.js";
 
 function placesText(used, max) {
@@ -50,6 +51,10 @@ export function AcademyTransferConfirmModal({
   racesCleared = null,  // demote: antal KOMMENDE løb der ryddes (entries slettes; kan være 0/null)
   racesOngoing = null,  // #3805: demote: antal IGANGVÆRENDE løb rytteren falder ud af (entry
                          // bevares, men rytteren er ikke længere løbsberettiget, kan være 0/null)
+  // #9499: løbene flytningen koster (navn, start, ryttere tilbage), i alle retninger.
+  raceImpact = null,
+  raceImpactLoading = false, // bekræft venter, så advarslen altid er set først
+  lockedText = null,         // rytteren er låst af "Træn nu" og kører i dag: kan ikke flyttes
   // Rytteren har allerede en komplet kontrakt, så flytningen arver den UÆNDRET
   // i stedet for at skrive en ny. Gælder BEGGE retninger: promote siden #3620,
   // demote siden #4589/#4582 (én regel begge veje, ejer-beslutning 4/9).
@@ -69,7 +74,7 @@ export function AcademyTransferConfirmModal({
   onConfirm,
   busy = false,
 }) {
-  const { t } = useTranslation(["academy", "common"]);
+  const { t, i18n } = useTranslation(["academy", "common"]);
   const dialogRef = useModalA11y(busy ? null : onCancel, show);
 
   if (!show) return null;
@@ -96,13 +101,15 @@ export function AcademyTransferConfirmModal({
   const keepsContractOnDemote = isDemote && keepsContract;
   const hasSalaryDelta = isDemote && curSalaryNum != null && Number.isFinite(newSalaryNum) && !keepsContractOnDemote;
   const racesNum = Number(racesCleared);
-  const showRaces = isDemote && Number.isFinite(racesNum) && racesNum > 0;
+  const lostRaces = moveRaceRows(raceImpact);
+  // Uden svar fra serveren står det gamle antal (demote-quoten) som reserve.
+  const showRaces = !raceImpact && isDemote && Number.isFinite(racesNum) && racesNum > 0;
   const ongoingNum = Number(racesOngoing);
   const showOngoing = isDemote && Number.isFinite(ongoingNum) && ongoingNum > 0;
   const capKind = capSquad ?? (isPromote ? "senior" : null);
   const capLabelKey = capKind === "senior" ? "seniorCapLabel" : capKind === "u23" ? "u23CapLabel" : "juniorCapLabel";
 
-  const confirmBlocked = busy || loading || salaryLoading || (hasPicker && !selectedSquad);
+  const confirmBlocked = busy || loading || salaryLoading || raceImpactLoading || Boolean(lockedText) || (hasPicker && !selectedSquad);
 
   function rowHint(row) {
     const rowName = t(`academy:moveSquad.rowName.${row.squad}`);
@@ -284,8 +291,41 @@ export function AcademyTransferConfirmModal({
           </dl>
         )}
 
-        {(!hasPicker || selectedSquad) && (
+        {/* #9499: de løb rytteren mister sin plads i. Nævnt ved navn og start, så
+            manageren kan nå at udtage en anden. */}
+        {lostRaces.total > 0 && (
+          <section data-testid="move-lost-races" className="mb-4 rounded-cz border border-cz-border text-left text-sm">
+            <div className="flex items-center justify-between px-3 py-2">
+              <h3 className="text-cz-3">{t("academy:transferModal.racesClearedLabel")}</h3>
+              <span className="font-mono font-bold tabular-nums text-cz-warning">{formatNumber(lostRaces.total)}</span>
+            </div>
+            <ul className="border-t border-cz-border px-3 py-2">
+              {lostRaces.shown.map((race) => (
+                <li key={race.raceId} className="py-0.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 break-words text-cz-1">{race.name}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-cz-2">{raceStartLabel(race.startsAt, i18n.language)}</span>
+                  </div>
+                  {lostRaces.short.includes(race) && (
+                    <p className="text-xs text-cz-danger">
+                      {t("academy:moveSquad.races.tooFew", { count: race.ridersLeft, min: lostRaces.min, missing: lostRaces.min - race.ridersLeft, race: race.name ?? "" })}
+                    </p>
+                  )}
+                </li>
+              ))}
+              {lostRaces.more > 0 && <li className="py-0.5 text-xs text-cz-3">{t("academy:moveSquad.races.more", { count: lostRaces.more })}</li>}
+            </ul>
+          </section>
+        )}
+
+        {(!hasPicker || selectedSquad) && !lockedText && (
           <p className="text-cz-3 text-xs mb-4 text-left">{note}</p>
+        )}
+
+        {lockedText && (
+          <p role="status" data-testid="move-locked" className="mb-4 rounded-cz border border-cz-warning/30 bg-cz-warning-bg px-3 py-2 text-left text-xs text-cz-warning">
+            {lockedText}
+          </p>
         )}
 
         {/* #5748: backend afviste flytningen (fx en trup blev fuld imens).

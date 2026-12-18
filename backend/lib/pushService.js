@@ -507,6 +507,22 @@ function deadlineNames(type, notifications) {
   return uniqueNames(values);
 }
 
+/**
+ * #7250: en paamindelse med dato (changeDate) er den fulde liste over kontrakter, der
+ * udloeber ved skiftet. Derfor: kun advarsler om samme saeson som den nyeste, og fra
+ * paamindelsen og frem. En aeldre enkeltadvarsel er enten med i listen eller forlaenget
+ * siden. Advarsler om samme saeson udloeber ved samme skifte, saa datoen gaelder dem alle.
+ */
+function contractDeadlineScope(notifications) {
+  const params = (n) => n.metadata?.messageParams ?? {};
+  const season = params(notifications[notifications.length - 1]).season ?? null;
+  const sameSeason = notifications.filter((n) => (params(n).season ?? null) === season);
+  const dated = sameSeason.findLastIndex((n) => params(n).changeDate);
+  return dated === -1
+    ? { notifications, changeDate: null }
+    : { notifications: sameSeason.slice(dated), changeDate: params(sameSeason[dated]).changeDate };
+}
+
 function formatNameList(names, language) {
   const shown = names.slice(0, DEADLINE_NAMES_SHOWN);
   const rest = names.length - shown.length;
@@ -529,13 +545,14 @@ export function buildDeadlinePayload({ type, notifications, language, badge = nu
   const category = CATEGORY_BY_KEY.get(DEADLINE_CATEGORY);
   const base = { tag: deadlineTag(type), url: category.url, badge, renotify };
   const latest = notifications[notifications.length - 1];
-  const names = deadlineNames(type, notifications);
+  const scope = type === "contract_expiring" ? contractDeadlineScope(notifications) : { notifications, changeDate: null };
+  const names = deadlineNames(type, scope.notifications);
   const summarised = type === "contract_expiring" || type === "selection_warning";
   // En enkelt advarsel (eller en type uden navne at samle) viser sin egen tekst.
   if (!summarised || names.length < 2) return { ...renderNotificationText(latest, lang), ...base };
   return {
     title: translate(`push.deadline.${type}.title`, { count: names.length }, { language: lang }).slice(0, 120),
-    body: translate(`push.deadline.${type}.body`, { names: formatNameList(names, lang) }, { language: lang }).slice(0, 300),
+    body: translate(`push.deadline.${type}.${scope.changeDate ? "bodyDated" : "body"}`, { names: formatNameList(names, lang), changeDate: scope.changeDate }, { language: lang }).slice(0, 300),
     ...base,
   };
 }

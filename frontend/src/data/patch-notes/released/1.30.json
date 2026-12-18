@@ -1,0 +1,23 @@
+{
+  "version": "1.30",
+  "date": "2026-04-23",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Hemmelige achievements afslører ikke længere navn ell…",
+        "body": "Hemmelige achievements afslører ikke længere navn eller beskrivelse i tooltip-hover, før de er låst op. Låste hemmelige achievements viser nu '???' i stedet"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Discord-webhooks sendes nu korrekt ved nye auktioner",
+        "body": "Discord-webhooks sendes nu korrekt ved nye auktioner, overbud, transfer-tilbud, transfer-svar og sæsonstart/-slut. Notifier-modulet var tidligere koblet fra alle event-sites"
+      }
+    }
+  ]
+}

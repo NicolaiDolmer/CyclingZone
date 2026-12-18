@@ -1,0 +1,23 @@
+{
+  "version": "4.54",
+  "date": "2026-06-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Dashboard",
+      "en": {
+        "title": "New Next move panel on dashboard",
+        "body": "The dashboard now opens with a \"Next move\" panel at the top that gathers what's waiting for your decision (transfer offers, swap proposals, loan requests and auctions ending within the hour) each linking straight to where you act. When nothing needs you, it simply says you're all caught up."
+      },
+      "da": {
+        "title": "Nyt Næste træk-panel på dashboardet",
+        "body": "Dashboardet åbner nu med et \"Næste træk\"-panel øverst der samler det der venter på din beslutning (transfertilbud, bytteforslag, leje-anmodninger og auktioner der slutter inden for en time) hver med direkte link til hvor du handler. Når intet kræver dig, står der bare at du er på forkant."
+      },
+      "refs": [
+        271
+      ]
+    }
+  ]
+}

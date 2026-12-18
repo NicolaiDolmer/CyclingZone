@@ -1,0 +1,119 @@
+{
+  "version": "1.2",
+  "date": "2026-04-17",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Løbskalender.",
+        "body": "Løbskalender. Dedikeret side med alle løb, detaljer og resultater"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Resultatindberetning.",
+        "body": "Resultatindberetning. Managers uploader PCM Excel-filer til admin-godkendelse"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Admin godkendelse.",
+        "body": "Admin godkendelse. Gennemgå og godkend/afvis indberetninger"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Sæsonresultater.",
+        "body": "Sæsonresultater. Slutstillinger med op/nedrykning markeret, altid tilgængelig"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Pointudviklingsgraf.",
+        "body": "Pointudviklingsgraf. SVG-linjegraf for dit holds kumulative point løb for løb"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Delt RiderFilters komponent.",
+        "body": "Delt RiderFilters komponent. Samme filtrering på alle sider med ryttere"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Filtrer på navn",
+        "body": "Filtrer på navn, Værdi, alder, U25, U23, fri agent og hold"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Sortering på alle stats med retningspil",
+        "body": "Sortering på alle stats med retningspil"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Aktive filter-chips der kan fjernes enkeltvis",
+        "body": "Aktive filter-chips der kan fjernes enkeltvis"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dashboard.",
+        "body": "Dashboard. Holdstørrelse-advarsel, transfers & tilbud sektion, divisions-stilling"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Rangliste.",
+        "body": "Rangliste. Mini sparkline-graf, progress-bars, op/nedrykning zoner"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Transfers.",
+        "body": "Transfers. RiderFilters på markedet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Bestyrelse.",
+        "body": "Bestyrelse. Mål progress-bar, tilfredshedsniveauer forklaret"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Alle sideoverskrifter ensrettet til samme størrelse",
+        "body": "Alle sideoverskrifter ensrettet til samme størrelse"
+      }
+    }
+  ]
+}

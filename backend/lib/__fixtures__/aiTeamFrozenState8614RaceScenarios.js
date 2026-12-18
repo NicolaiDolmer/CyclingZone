@@ -210,6 +210,10 @@ export async function runCrashStageScenario({ simulateStageByIndex, flags }) {
     processBoardWeekend: async () => ({}),
     applyFatigue: async () => ({ updated: 0 }),
     checkV3Enabled: async () => true,
+    // #9357: holdklassementets startstempel laeses pr. etape (ét opslag paa races). Scenariet maaler
+    // #8614's egne laesninger mod merge-basen, saa stemplet injiceres som "ikke stemplet" (den hidtidige
+    // regel) i stedet for at flytte golden-filen. Stemplets egne laesninger proeves i teamClassPerStage9357.test.js.
+    resolveTeamClassPerStage: async () => false,
     applyStageResult: async (_client, { resultRows }) => {
       stageRows = resultRows;
       return { lockWon: true, rowsImported: resultRows.length };

@@ -215,6 +215,11 @@ function makeMock({ auctions = [], riders = [], intake = [], races = [], raceEnt
         const b = { select() { return b; }, eq() { return b; }, order() { return Promise.resolve({ data: saleEscrows, error: null }); } };
         return b;
       }
+      // #9258: ingen ventende frigivelser i disse fixtures (forloebet: systemRelease9258.pglite.test.js).
+      if (table === "pending_rider_releases") {
+        const b = { select: () => b, eq: () => b, order: () => b, range: async () => ({ data: [], error: null }) };
+        return b;
+      }
       throw new Error(`uventet tabel: ${table}`);
     },
   };
