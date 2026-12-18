@@ -36,10 +36,13 @@ async function openDashboard(page: Page, on: boolean) {
 // ventes, til laget svarer (? åbner listen), før selve tastetrykket prøves,
 // ellers kan et tryk gå tabt (fejl) eller et "intet sker" bestå af sig selv.
 async function waitForShortcuts(page: Page) {
-  await page.locator("main h1").first().click();
-  await page.keyboard.press("Shift+Slash");
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  // Trykket gentages, til laget svarer (afgrænset: 10 s).
+  await expect(async () => {
+    await page.locator("main h1").first().click();
+    await page.keyboard.press("Shift+Slash");
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 }
@@ -52,10 +55,12 @@ test.describe("Tastaturgenveje i spillet (#6915)", () => {
   test("beta: ? åbner oversigten, og G + bogstav går til de rigtige sider", async ({ page }) => {
     await openDashboard(page, true);
 
-    await page.keyboard.press("Shift+Slash");
+    // ? åbner listen (afgrænset gentagelse, til laget er hentet).
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId("shortcuts-overview")).toBeVisible();
+    await expect(async () => {
+      await page.keyboard.press("Shift+Slash");
+      await expect(dialog.getByTestId("shortcuts-overview")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
