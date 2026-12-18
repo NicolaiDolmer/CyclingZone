@@ -83,6 +83,11 @@ export function isMissingRetryColumnError(error) {
   return /column .*next_attempt_at.* does not exist|could not find.*column/i.test(String(error.message || ""));
 }
 
+/** Resend: samme idempotensnøgle, anden tekst (409). */
+export function isIdempotencyMismatch(error) {
+  return error?.statusCode === 409 && error?.name === "invalid_idempotent_request";
+}
+
 export async function processEmailRetryDrain({
   supabase,
   readStage = readRetryStage,
@@ -178,9 +183,19 @@ export async function processEmailRetryDrain({
     const { to, unsubscribeUrl, fallback } = row.retry_payload;
     const stale = Boolean(fallback?.validThrough) && copenhagenDate(now) > fallback.validThrough;
     const { subject, html, text } = stale ? fallback : row.retry_payload;
-    const { data, error: sendError } = await sendViaResend({
+    let { data, error: sendError } = await sendViaResend({
       resend, to, subject, html, text, unsubscribeUrl, dedupeKey: row.dedupe_key,
     });
+    // Genkontrol 18/12: 409 "invalid_idempotent_request" betyder, at Resend allerede har
+    // modtaget nøglen med den oprindelige tekst (første forsøg kom igennem, men svaret gik
+    // tabt). Samme nøgle med den oprindelige tekst sender ikke igen, men giver det gemte
+    // svar, så mailen registreres som sendt med sit provider_id.
+    if (stale && isIdempotencyMismatch(sendError)) {
+      ({ data, error: sendError } = await sendViaResend({
+        resend, to, subject: row.retry_payload.subject, html: row.retry_payload.html, text: row.retry_payload.text,
+        unsubscribeUrl, dedupeKey: row.dedupe_key,
+      }));
+    }
 
     if (!sendError) {
       const { error: updateError } = await supabase

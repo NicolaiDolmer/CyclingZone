@@ -340,3 +340,26 @@ test("#8681 (kontrol 18/12): a retry after the date has passed in Copenhagen sen
     await processEmailRetryDrain({ supabase, ...deps });
     assert.equal(deps._sendCalls[0].payload.text, PAYLOAD.text);
   }));
+
+test("#8681 (genkontrol 18/12): 409 på samme nøgle efter datoen = første forsøg var sendt; registreres som sendt med provider_id", () =>
+  withResendKey(async () => {
+    const fallback = { validThrough: "2026-12-17", subject: "Day 1", html: "<p>no date</p>", text: "no date" };
+    const dated = { ...PAYLOAD, subject: "Day 1", html: "<p>starts 17 Dec</p>", text: "starts 17 Dec", fallback };
+    const { supabase, writes } = makeSupabaseMock({ failedRows: [{ id: 1, dedupe_key: "day1:u", attempts: 1, retry_payload: dated, email_type: "day1" }] });
+    const deps = {
+      ...makeDeps({ sendResults: [
+        { data: null, error: { statusCode: 409, name: "invalid_idempotent_request", message: "Same idempotency key used with a different request payload" } },
+        { data: { id: "provider-original" }, error: null },
+      ] }),
+      now: new Date("2026-12-17T23:30:00Z"),
+    };
+    const result = await processEmailRetryDrain({ supabase, ...deps });
+    assert.equal(result.sent, 1);
+    assert.equal(result.dead ?? 0, 0);
+    assert.equal(deps._sendCalls.length, 2);
+    assert.equal(deps._sendCalls[1].payload.text, "starts 17 Dec", "oprindelig tekst: Resend giver det gemte svar");
+    assert.deepEqual(deps._sendCalls.map((c) => c.opts.idempotencyKey), ["day1:u", "day1:u"]);
+    const update = writes.updates.find((u) => u.id === 1).values;
+    assert.equal(update.status, "sent");
+    assert.equal(update.provider_id, "provider-original");
+  }));
