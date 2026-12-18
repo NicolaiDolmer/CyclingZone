@@ -136,15 +136,15 @@ test("#9543 nedbrud, saldoen stiger, genkørslen udbetaler stadig lånet før sa
   // Holdet får penge ind (fx et salg), så næste kørsel ikke selv ville oprette et lån.
   await db.query("UPDATE teams SET balance = balance + 1000000 WHERE id = $1", [TEAM]);
 
-  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), true);
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), NEEDED);
   assert.deepEqual(await ledger(), { loans: [NEEDED], credits: [NEEDED], balance: -100 + 1_000_000 + NEEDED });
-  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), false, "anden gang: intet");
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), 0, "anden gang: intet");
   assert.deepEqual(await ledger(), { loans: [NEEDED], credits: [NEEDED], balance: -100 + 1_000_000 + NEEDED });
 });
 
 test("#9543 genoptagelsen er en no-op uden lån eller uden sæson", async (t) => {
   const { client, ledger } = await fixture(t);
-  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), false);
-  assert.equal(await resumeEmergencyLoanCredit(TEAM, null, client()), false);
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, SEASON, client()), 0);
+  assert.equal(await resumeEmergencyLoanCredit(TEAM, null, client()), 0);
   assert.deepEqual(await ledger(), { loans: [], credits: [], balance: -100 });
 });

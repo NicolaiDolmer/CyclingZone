@@ -830,7 +830,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // injiceret createEmergencyLoan (prøver) styrer selv lånene og får ingen.
   // (defaultRunSeasonPayroll sender den rigtige videre, så sammenlign identitet.)
   const resumeEmergencyLoanCreditFn = deps.resumeEmergencyLoanCredit
-    ?? (createEmergencyLoanFn === createEmergencyLoan ? resumeEmergencyLoanCredit : async () => false);
+    ?? (createEmergencyLoanFn === createEmergencyLoan ? resumeEmergencyLoanCredit : async () => 0);
   const getTotalDebtFn = deps.getTotalDebt ?? getTotalDebt;
   const repayLoansFromForcedSaleFn = deps.repayLoansFromForcedSale ?? repayLoansFromForcedSale;
   // #1678 · sæson-nummer (threades fra processSeasonStart → defaultRunSeasonPayroll)
@@ -874,7 +874,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   if (!isDailyWageMode && totalSalary > 0) {
     // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
     // gælden aldrig står uden pengene, heller ikke når saldoen siden er steget.
-    await resumeEmergencyLoanCreditFn(team.id, seasonId, supabaseClient);
+    // Den nedbrudte kørsel nåede aldrig nødlånstælleren: et lån, der udbetales
+    // nu, tæller som sæsonens nødlån, også når det selv dækker lønnen.
+    const recoveredPrincipal = Number(await resumeEmergencyLoanCreditFn(team.id, seasonId, supabaseClient)) || 0;
     const { data: freshTeam, error: freshTeamError } = await supabaseClient
       .from("teams").select("balance").eq("id", team.id).single();
     throwIfSupabaseError(freshTeamError, `Could not load balance for ${team.name}`);
@@ -885,6 +887,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       await createEmergencyLoanFn(team.id, shortfall, supabaseClient, seasonId);
       emergencyLoanAmount = shortfall;
     }
+    if (recoveredPrincipal > 0) emergencyLoanAmount = Math.max(emergencyLoanAmount, recoveredPrincipal);
     await debitTeam(
       team.id,
       totalSalary,

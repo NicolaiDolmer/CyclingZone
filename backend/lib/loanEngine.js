@@ -304,7 +304,7 @@ function emergencyLoanCreditKey(teamId, seasonId) {
  * = no-op; samtidige kald fanges af den unikke idempotency-nøgle.
  * @param {any} client
  * @param {{ teamId: string, seasonId: string, loan: any, auditCtx?: any }} args
- * @returns {Promise<boolean>} true hvis udbetalingen blev skrevet nu.
+ * @returns {Promise<number>} den udbetalte hovedstol, eller 0 hvis intet blev skrevet nu.
  */
 async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, auditCtx = null }) {
   const key = emergencyLoanCreditKey(teamId, seasonId);
@@ -314,10 +314,10 @@ async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, audit
     .eq("idempotency_key", key)
     .maybeSingle();
   if (creditedError) throw creditedError;
-  if (credited) return false;
+  if (credited) return 0;
 
   const principal = Number(loan.principal) || 0;
-  if (principal <= 0) return false;
+  if (principal <= 0) return 0;
   const fee = Number(loan.origination_fee) || 0;
   const feeRate = fee / principal;
   const interestRate = Number(loan.interest_rate) || 0;
@@ -343,7 +343,7 @@ async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, audit
       },
     },
   }, { allowDuplicate: true });
-  if (creditResult.skipped) return false;
+  if (creditResult.skipped) return 0;
 
   await notifyManager(teamId, "emergency_loan",
     "⚠️ Emergency loan opened",
@@ -361,7 +361,7 @@ async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, audit
       },
     }
   );
-  return true;
+  return principal;
 }
 
 /**
@@ -373,10 +373,12 @@ async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, audit
  * @param {string | null | undefined} seasonId
  * @param {any} [supabaseClient]
  * @param {any} [auditCtx]
- * @returns {Promise<boolean>} true hvis en manglende udbetaling blev skrevet nu.
+ * @returns {Promise<number>} hovedstolen, hvis en manglende udbetaling blev skrevet nu, ellers 0.
+ *   Lønkørslen tæller den med i sæsonens nødlånstæller, fordi den nedbrudte kørsel
+ *   aldrig nåede at gøre det.
  */
 export async function resumeEmergencyLoanCredit(teamId, seasonId, supabaseClient = null, auditCtx = null) {
-  if (!seasonId) return false;
+  if (!seasonId) return 0;
   const client = supabaseClient ?? await getDefaultSupabaseClient();
   const { data: loan, error } = await client
     .from("loans")
@@ -386,7 +388,7 @@ export async function resumeEmergencyLoanCredit(teamId, seasonId, supabaseClient
     .eq("season_id", seasonId)
     .maybeSingle();
   if (error) throw error;
-  if (!loan) return false;
+  if (!loan) return 0;
   return creditStoredEmergencyLoan(client, { teamId, seasonId, loan, auditCtx });
 }
 

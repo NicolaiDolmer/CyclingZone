@@ -576,7 +576,7 @@ test("#9543 enforceTeamSquadCompliance: et ukrediteret nødlån udbetales før h
       notifications.push({ teamId, type, title, message });
     },
     createEmergencyLoanFn: async () => { throw new Error("Should not be called — balance is sufficient"); },
-    resumeEmergencyLoanCreditFn: async (teamId, seasonId) => { resumed.push(`${teamId}:${seasonId}`); return false; },
+    resumeEmergencyLoanCreditFn: async (teamId, seasonId) => { resumed.push(`${teamId}:${seasonId}`); return 0; },
     now: new Date("2026-05-04T12:00:00Z"),
     // Prod har min=0 (intet floor); injicér min>0 for at dække auto-køb-maskineriet.
     limitsOverride: { min: 8, max: 10 },
