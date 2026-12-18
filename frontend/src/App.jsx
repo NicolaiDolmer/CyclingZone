@@ -352,8 +352,12 @@ export default function App({ initialSession = undefined }) {
 
           {/* App-flader: pathless protected layout-route — URL'erne (/dashboard, /riders ...)
               er uændrede, men "/" er ikke længere forælder, så landing kan eje roden. */}
+          {/* #6494 (#9537-kontrol): nøglen er viewerens bruger-id. Logger en anden konto ind
+              uden log-ud-side imellem, monteres hele manager-skallen forfra, så ingen side
+              (indbakke, låste salg, ...) bliver stående med den forrige kontos private data.
+              Token-refresh og faneskift for samme konto bevarer id'et og monterer intet. */}
           <Route element={
-            <ProtectedRoute session={session}><ManagerShell session={session} /></ProtectedRoute>
+            <ProtectedRoute session={session}><ManagerShell key={session?.user?.id ?? "anon"} session={session} /></ProtectedRoute>
           }>
             <Route path="dashboard" element={<Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense>} />
             <Route path="riders" element={<RidersPage />} />

@@ -23,27 +23,22 @@ const CONSENT_KEY = "cz_consent_v1";
 
 let cachedUserId = null;
 let cachedTeamId = null;
-let authListenerInstalled = false;
+// #9537-kontrol: parallelle kald (flere events ved samme sideindlæsning) deler ét opslag.
+let identityInFlight = null;
 // #6494: et identitets-opslag startet foer et kontoskift maa ikke gemme den forrige kontos id.
 let identityGeneration = 0;
 
-/** Glem den huskede bruger/hold (kontoskift via registret, samt auth-lytteren nedenfor). */
+/**
+ * Glem den huskede bruger/hold. Kaldes af registret ved et reelt kontoskift
+ * (viewerCacheRegistry.ts, meldt ind af UserProfileProvider); ingen egen auth-lytter.
+ */
 export function resetLogEventIdentity() {
   cachedUserId = null;
   cachedTeamId = null;
+  identityInFlight = null;
   identityGeneration += 1;
 }
 registerViewerCache(resetLogEventIdentity);
-
-function installAuthListener() {
-  if (authListenerInstalled) return;
-  authListenerInstalled = true;
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") {
-      resetLogEventIdentity();
-    }
-  });
-}
 
 function hasAnalyticsConsent() {
   try {
@@ -56,10 +51,7 @@ function hasAnalyticsConsent() {
   }
 }
 
-export async function ensureIdentity() {
-  installAuthListener();
-  if (cachedUserId) return { userId: cachedUserId, teamId: cachedTeamId };
-  const started = identityGeneration;
+async function lookupIdentity() {
   const user = await getAuthedUser();
   if (!user) return null;
   const { data: team } = await supabase
@@ -67,13 +59,27 @@ export async function ensureIdentity() {
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle();
-  const identity = { userId: user.id, teamId: team?.id ?? null };
-  // Et kontoskift undervejs: svaret gaelder den forrige konto og huskes ikke.
-  if (started === identityGeneration) {
-    cachedUserId = identity.userId;
-    cachedTeamId = identity.teamId;
-  }
-  return identity;
+  return { userId: user.id, teamId: team?.id ?? null };
+}
+
+export function ensureIdentity() {
+  if (cachedUserId) return Promise.resolve({ userId: cachedUserId, teamId: cachedTeamId });
+  if (identityInFlight) return identityInFlight;
+  const started = identityGeneration;
+  const pending = lookupIdentity()
+    .then((identity) => {
+      // Et kontoskift undervejs: svaret gaelder den forrige konto og huskes ikke.
+      if (identity && started === identityGeneration) {
+        cachedUserId = identity.userId;
+        cachedTeamId = identity.teamId;
+      }
+      return identity;
+    })
+    .finally(() => {
+      if (identityInFlight === pending) identityInFlight = null;
+    });
+  identityInFlight = pending;
+  return pending;
 }
 
 export const KNOWN_EVENTS = Object.freeze([

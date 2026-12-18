@@ -76,7 +76,18 @@ if (firstLoadFiles.size === 0) {
 }
 
 const byFile = new Map(all.map((x) => [x.file, x]));
-const firstLoad = [...firstLoadFiles].map((f) => byFile.get(f)).filter(Boolean).sort((a, b) => b.kb - a.kb);
+// #9537-kontrol: en entry/modulepreload-fil som HTML peger paa, men som ikke findes i dist/assets,
+// betyder et halvt byg (eller en forkert sti). Foer blev den stille sorteret fra, saa maalingen saa
+// for let ud og gaten gav exit 0. Det er en fejl, ikke et fund at springe over.
+const missingFirstLoad = [...firstLoadFiles].filter((f) => !byFile.has(f));
+if (missingFirstLoad.length > 0) {
+  console.error(
+    `❌ frontend/dist/index.html peger paa ${missingFirstLoad.length} JS-fil(er), der ikke findes i dist/assets: ` +
+      `${missingFirstLoad.join(", ")}. Byg igen (npm run build i frontend/).`
+  );
+  process.exit(2);
+}
+const firstLoad = [...firstLoadFiles].map((f) => byFile.get(f)).sort((a, b) => b.kb - a.kb);
 const firstLoadOptional = firstLoad.filter((x) => optionalChunkLang(x.file));
 const firstLoadKB =
   firstLoad.filter((x) => !optionalChunkLang(x.file)).reduce((s, x) => s + x.kb, 0) +

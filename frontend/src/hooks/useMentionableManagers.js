@@ -57,7 +57,10 @@ function loadOnce() {
     const started = generation;
     inflight = fetchMentionableManagers()
       .then((managers) => {
-        if (started === generation) cache = managers;
+        // #9537-kontrol: et svar fra foer en rydning hoerer til den forrige konto. Det maa
+        // hverken caches eller naa en komponent; listen hentes forfra for den nye konto.
+        if (started !== generation) return loadOnce();
+        cache = managers;
         return managers;
       })
       .catch((e) => {
@@ -66,7 +69,8 @@ function loadOnce() {
         // manglende hjælpeliste er ikke en fejl på fladen.
         console.warn("useMentionableManagers failed:", e?.message || e);
         // Cach ALDRIG en fejl: næste montering skal have lov at prøve igen.
-        if (started === generation) inflight = null;
+        if (started !== generation) return loadOnce();
+        inflight = null;
         return EMPTY;
       });
   }
