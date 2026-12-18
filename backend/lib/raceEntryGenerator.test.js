@@ -3680,3 +3680,15 @@ test("CYCLINGZONE-32: løbet fryser mellem læsning og skrivning — søster-enh
   assert.deepEqual(inRace("TOUR"), tourBefore, "det frosne løbs felt er urørt");
   assert.deepEqual(inRace("ONEDAY"), ["t1-r0", "t1-r1", "t1-r2", "t1-r3", "t1-r4", "t1-r5"], "endagsløbet fyldes med de 6 frie ryttere");
 });
+
+test("#9283 (Codex 18/12): manuelle rækker i et aflyst løb samme dag låser ikke rytterne fra det åbne løb", async () => {
+  const control = seedFrozenScenario({ withFrozen: false });
+  await runRaceEntryGenerator({ supabase: makeSupabase(control.state, { batchRpc: true }), seasonId: control.seasonId, dryRun: false, now: FROZEN_NOW });
+  const { state, seasonId } = seedFrozenScenario({ sameDay: true });
+  // Spilleren havde selv sat 6 ryttere i løbet, før det blev aflyst. Databasen binder dem ikke længere.
+  state.race_entries = [0, 1, 2, 3, 4, 5].map((i) => ({ race_id: "X", rider_id: `t1-r${i}`, team_id: "t1", race_role: i ? "helper" : "captain", is_auto_filled: false }));
+  const result = await runRaceEntryGenerator({ supabase: makeSupabase(state, { batchRpc: true }), seasonId, dryRun: false, now: FROZEN_NOW });
+  assert.equal(result.failed_units, 0);
+  assert.equal(rowsOf(state, "X").length, 6, "det aflyste løbs rækker røres ikke");
+  assert.deepEqual(rowsOf(state, "N"), rowsOf(control.state, "N"), "det åbne løb får samme udtagelse som uden det aflyste løb");
+});

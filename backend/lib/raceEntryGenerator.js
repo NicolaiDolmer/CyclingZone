@@ -544,6 +544,11 @@ export async function runRaceEntryGenerator({
   // startet: det planlægges aldrig, men låser heller ikke sine ryttere, fordi databasen
   // ikke binder dem (race_entries_binding_span er NULL for et afsluttet løb).
   const frozenRaceIds = new Set(races.filter(isFrozenForSweep).map((r) => r.id));
+  // #9283 (Codex-kontrol 18/12): et afsluttet løb (også aflyst) binder ikke længere sine
+  // ryttere i databasen (binding_span er NULL). Dets efterladte rækker må derfor ikke låse
+  // rytterne i sweepen, heller ikke på tværs af trupper. Kørte løbsdage binder stadig via
+  // race_day_participation (#9411).
+  const releasedRaceIds = new Set(races.filter((r) => r.status === "completed").map((r) => r.id));
 
   // 2. Tidsvinduer pr. løb (fra race_stage_schedule). Løb uden vindue kan ikke binde.
   // #3119: game_day SKAL med i selecten, så raceBindingWindow binder i in-game-dag-
@@ -1111,7 +1116,7 @@ export async function runRaceEntryGenerator({
           // udtagne ryttere er frie til det overlappende løb. Entries bevares kun så en gen-
           // tilmelding giver samme trup. Samme semantik som loadTeamBindingContext og
           // /races/distribution/regenerate; sweep'en var den ene kaldevej der stadig låste.
-          if (!isWithdrawn) {
+          if (!isWithdrawn && !releasedRaceIds.has(race.id)) {
             const lockedRiderIds = new Set();
             if (hasManual) for (const rid of manualRiders) lockedRiderIds.add(rid);
             if (isStarted) for (const rid of startedRidersByRaceTeam.get(key) || []) lockedRiderIds.add(rid);
@@ -1446,6 +1451,7 @@ export async function runRaceEntryGenerator({
     }
     let committedLockedRiders = 0;
     for (const [otherRaceId, riderIds] of otherRidersByRace) {
+      if (releasedRaceIds.has(otherRaceId)) continue; // #9283: afsluttet løb binder ikke
       const otherWindow = windowByRace.get(otherRaceId);
       if (!otherWindow || !windowsOverlap(window, otherWindow)) continue;
       locked.push({ window: otherWindow, riderIds });
