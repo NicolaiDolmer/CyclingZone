@@ -173,9 +173,10 @@ function runThroughLock(id) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Monotont ur (regel 16): et vaegur-spring maa hverken forlaenge eller afkorte ventetiden.
 async function waitFor(predicate, timeoutMs, stepMs = 50) {
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
+  const until = performance.now() + timeoutMs;
+  while (performance.now() < until) {
     if (predicate()) return true;
     await sleep(stepMs);
   }
@@ -248,8 +249,16 @@ function startLock(dir, flags, command, extraEnv = {}) {
   child.stderr.setEncoding("utf8");
   child.stdout.on("data", (d) => { run.stdout += d; });
   child.stderr.on("data", (d) => { run.stderr += d; });
-  run.done = new Promise((resolve) => child.on("close", (code) => resolve(code)));
+  // "close" kommer foerst naar stdout/stderr er droenet, saa fejlteksten har hele outputtet.
+  // signal er sat (og code null) naar processen blev draebt udefra.
+  run.ended = null;
+  run.done = new Promise((resolve) => child.on("close", (code, signal) => { run.ended = { code, signal }; resolve(code); }));
   return run;
+}
+
+function describeRun(run) {
+  const { code, signal } = run.ended ?? { code: run.child.exitCode, signal: run.child.signalCode };
+  return `exit=${code} signal=${signal} stderr=${JSON.stringify(run.stderr)} stdout=${JSON.stringify(run.stdout)}`;
 }
 
 // Lock-timeouten skal daekke tre serielle procesventetider (PROCESS_WAIT_MS) plus margin,
@@ -267,13 +276,14 @@ function runtimeHolder(dir, runtime, id, max = 2) {
 const PROCESS_WAIT_MS = 30000;
 
 async function entered(run) {
-  assert.ok(await waitFor(() => existsSync(run.marker) || run.child.exitCode !== null, PROCESS_WAIT_MS));
-  assert.ok(existsSync(run.marker), `holder failed: ${run.stderr}`);
+  // Afsluttet = "close" (ogsaa ved signal); exitCode alene forbliver null for en draebt proces.
+  assert.ok(await waitFor(() => existsSync(run.marker) || run.ended !== null, PROCESS_WAIT_MS), `holder neither entered nor ended: ${describeRun(run)}`);
+  assert.ok(existsSync(run.marker), `holder failed: ${describeRun(run)}`);
 }
 
 async function waiting(run) {
-  assert.ok(await waitFor(() => run.stdout.includes('venter paa slot') || existsSync(run.marker) || run.child.exitCode !== null, PROCESS_WAIT_MS));
-  assert.ok(run.stdout.includes('venter paa slot'), `expected waiting admission: ${run.stderr}`);
+  assert.ok(await waitFor(() => run.stdout.includes('venter paa slot') || existsSync(run.marker) || run.ended !== null, PROCESS_WAIT_MS), `holder neither queued nor ended: ${describeRun(run)}`);
+  assert.ok(run.stdout.includes('venter paa slot'), `expected waiting admission: ${describeRun(run)}`);
   assert.equal(existsSync(run.marker), false);
 }
 
@@ -281,6 +291,18 @@ async function releaseHolders(runs) {
   for (const run of runs) writeFileSync(run.stop, 'stop');
   await withTimeout(Promise.all(runs.map(run => run.done)), 40000, 'runtime holders');
 }
+
+// CI-flaken i wave-prioritetsproeven: holderen kom aldrig ind, og senere pwsh-kald i samme
+// koersel endte med status null (signal). entered() saa kun exitCode, der forbliver null for
+// en draebt proces, ventede 30 s og meldte ingen aarsag. Nu stopper den straks og navngiver den.
+test('a holder killed by a signal fails entered() at once and names the signal', { skip: !hasPwsh }, async () => {
+  const dir = freshDir('killed-holder');
+  const run = runtimeHolder(dir, 'claude', 'killed', 1);
+  run.child.kill('SIGKILL');
+  const started = performance.now();
+  await assert.rejects(entered(run), /signal=SIGKILL/);
+  assert.ok(performance.now() - started < 10000, 'a killed holder must not be awaited for the full process wait');
+});
 
 test('Codex can use two places when no other runtime is active or waiting', { skip: !hasPwsh }, async t => {
   const dir = freshDir('codex-one'); const runs = [];
