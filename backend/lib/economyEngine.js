@@ -808,6 +808,18 @@ function ridersOnSeasonPayroll(riders, retiringRiderIds) {
 }
 
 /**
+ * #9561 · Fejl fra en kolonne, der ikke findes endnu (Postgres 42703, PostgREST PGRST204).
+ * @param {any} error
+ * @param {string} column
+ * @returns {boolean}
+ */
+function isMissingColumnError(error, column) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return (code === "42703" || code === "PGRST204") && message.includes(column);
+}
+
+/**
  * Sæson-payroll: lånerenter + lønninger (+ emergency-lån hvis shortfall) +
  * resterende negativ-balance-rente. Kører ved sæson-START efter sponsor er
  * udbetalt. Idempotent via finance_transactions partial unique-indices.
@@ -984,8 +996,16 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     const forcedSaleRiderNames = [];
     let debtAfterForcedSales = interestExcludedDebt;
 
+    // #9561 · Sæsonmarkøren (teams.debt_breach_season_id) viser, hvilken sæson
+    // tælleren sidst blev talt op i. En genkørsel af samme sæson (cron eller efter
+    // et nedbrud) tæller ikke igen, så ét brud aldrig bliver til et tvangssalg.
+    // Tom markør (hold fra før kolonnen, eller kolonnen ikke lagt på endnu) tæller som før.
+    const { debt_breach_season_id: breachCountedSeasonId } =
+      /** @type {{ debt_breach_season_id?: string | null }} */ (team);
+    const breachAlreadyCounted = Boolean(seasonId) && breachCountedSeasonId === seasonId;
+
     if (interestExcludedDebt > debtCeiling) {
-      breachStreak += 1;
+      if (!breachAlreadyCounted) breachStreak += 1;
       transferFrozen = true; // streak >= 1 → fryser transfer
 
       if (breachStreak >= 2) {
@@ -1130,10 +1150,17 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       transferFrozen = frozenEarlierThisRun;
     }
 
-    const { error: breachUpdateError } = await supabaseClient
+    // #9561 · Tæller og markør i samme UPDATE, så de aldrig kan skilles ad ved et nedbrud.
+    const breachUpdate = { debt_breach_streak: breachStreak, transfer_frozen: transferFrozen };
+    const markBreachSeason = interestExcludedDebt > debtCeiling && Boolean(seasonId);
+    let { error: breachUpdateError } = await supabaseClient
       .from("teams")
-      .update({ debt_breach_streak: breachStreak, transfer_frozen: transferFrozen })
+      .update(markBreachSeason ? { ...breachUpdate, debt_breach_season_id: seasonId } : breachUpdate)
       .eq("id", team.id);
+    if (breachUpdateError && markBreachSeason && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
+      // Migrationen lægges på efter merge: indtil da skrives tælleren som før.
+      ({ error: breachUpdateError } = await supabaseClient.from("teams").update(breachUpdate).eq("id", team.id));
+    }
     throwIfSupabaseError(breachUpdateError, `Could not update debt_breach_streak/transfer_frozen for team ${team.id}`);
 
     // #2912/#2976 · Gældseskaleringen sender PRÆCIS ÉN besked pr. kørsel, valgt
