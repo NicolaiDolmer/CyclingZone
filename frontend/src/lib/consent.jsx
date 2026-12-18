@@ -89,7 +89,11 @@ export function ConsentProvider({ children }) {
   useEffect(() => {
     if (!userId) return;
     const remote = normalize(profile?.consent_preferences);
-    const local = readStoredConsent();
+    // #9020 (kontrol 4, 18/12): hukommelsen er den lokale sandhed. Afviste
+    // localStorage at gemme en tilbagetrækning, står der stadig et gammelt ja
+    // dér; med det ville en senere synk af et ældre ja fra profilen genoptage
+    // afsendelsen. Den nyere tilbagetrækning vinder nu og skubbes til DB.
+    const local = liveConsent ?? readStoredConsent();
     // #9081: en lokal afvisning skal altid naa DB, saa server-events (PostHog-
     // milepaele) respekterer den. Se consentSync.ts.
     const action = resolveConsentSync(local, remote);
