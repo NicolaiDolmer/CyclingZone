@@ -63,5 +63,9 @@
     "title": "Las carreras están en pausa.",
     "newStart": "Nuevo inicio {time}.",
     "newStartUnknown": "Anunciaré aquí la nueva hora de inicio."
+  },
+  "previousDateSettling": {
+    "text": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine.",
+    "dismissAriaLabel": "Cerrar mensaje"
   }
 }

@@ -42,7 +42,7 @@
     "pressResultAll": "{trained, plural, one {# coureur entraîné maintenant.} other {# coureurs entraînés maintenant.}}",
     "pressResultInstant": "{trained, plural, one {# coureur entraîné} other {# coureurs entraînés}} maintenant.{waiting, plural, =0 {} one { # d'entre eux court aujourd'hui ; la course est réglée après l'étape.} other { # d'entre eux courent aujourd'hui ; la course est réglée après l'étape.}}",
     "settled": "L'entraînement du jour est réglé.",
-    "previousOpen": "L'entraînement d'hier est encore en cours de règlement. Réessaie dans un instant.",
+    "previousOpen": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé.",
     "noRaceDay": "Il n'y a pas de jour de course aujourd'hui, donc rien à verrouiller.",
     "error": "Impossible de verrouiller aujourd'hui. Réessaie.",
     "errorInstant": "S'entraîner maintenant n'a pas abouti. Réessaie.",
@@ -58,7 +58,8 @@
       "titleInstant": "S'entraîner avant les courses du jour ?",
       "bodyInstant": "L'entraînement modifie dès maintenant la forme et la fatigue de tes coureurs. Cette fatigue passe dans les courses du jour. Les coureurs inclus dans cet entraînement ne peuvent pas être inscrits à de nouvelles courses aujourd'hui. Tes sélections de course existantes sont conservées.",
       "goNow": "S'entraîner maintenant"
-    }
+    },
+    "previousSettling": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé."
   },
   "trainedToday_you": "Entraîné aujourd'hui (par toi)",
   "trainedToday_assistant": "Entraîné aujourd'hui (par l'assistant)",
@@ -276,6 +277,7 @@
   "weekRhythmSaveFailed": "Impossible d'enregistrer. Réessaie dans un instant.",
   "planActionErrorGeneric": "Impossible d'enregistrer. Réessaie dans un instant.",
   "planActionError_train_now_locked": "Les champs du jour sont verrouillés. Tu peux encore modifier demain.",
+  "planActionError_previous_date_settling": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé.",
   "planActionError_no_slots": "Plus de places d'entraînement.",
   "planActionError_not_own_rider": "Tu ne peux entraîner que tes propres coureurs.",
   "planActionError_auth": "Ta session a expiré. Reconnecte-toi.",
