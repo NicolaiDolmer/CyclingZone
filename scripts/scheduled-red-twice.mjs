@@ -11,6 +11,10 @@
 // Engine Drifts to crons, hvor den ene altid springer rapporten over), tæller ikke: den
 // har ikke kørt selve tjekket.
 //
+// En manuel kørsel af et workflow med en `dry_run`-input beviser kun en rettelse, hvis
+// workflowets `run-name` skriver "(dry-run)" i titlen, og kørslen ikke var en dry-run: en
+// dry-run leverer intet og må ikke ligne en grøn rettelse (#8331).
+//
 // Kan et workflow ikke afgøres (for mange ignorerede kørsler) eller ikke læses (API-fejl),
 // står det i issuet som "uafgjort" eller "kunne ikke læses", og issuet lukkes aldrig på
 // et ufuldstændigt grundlag (#8331). Deaktiverede workflows læses med `gh run list --all`.
@@ -33,13 +37,17 @@ export const ISSUE_TITLE = '[bot] Planlagte tjek røde to gange i træk: ret ell
 const RED = new Set(['failure', 'timed_out', 'startup_failure']);
 const IGNORED = new Set(['cancelled', 'skipped', 'neutral', 'stale', '', null, undefined]);
 
-/** Workflows med en `schedule:`-trigger: [{ file, name }]. */
+/** Workflows med en `schedule:`-trigger: [{ file, name, dryRun }]. `dryRun`: 'none' | 'marked' | 'unmarked'. */
 export function scheduledWorkflows(dir) {
   return readdirSync(dir)
     .filter((f) => /\.ya?ml$/.test(f))
     .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }))
     .filter(({ text }) => /^\s+schedule:\s*$/m.test(text))
-    .map(({ file, text }) => ({ file, name: (/^name:\s*['"]?(.+?)['"]?\s*$/m.exec(text) || [])[1] || file }))
+    .map(({ file, text }) => ({
+      file,
+      name: (/^name:\s*['"]?(.+?)['"]?\s*$/m.exec(text) || [])[1] || file,
+      dryRun: !/^\s+dry_run:\s*$/m.test(text) ? 'none' : /^run-name:.*\(dry-run\)/m.test(text) ? 'marked' : 'unmarked',
+    }))
     .sort((a, b) => a.file.localeCompare(b.file));
 }
 
@@ -63,14 +71,21 @@ export function isGateOnly(jobs) {
  * hvor mere end gate-jobbet kørte, markerer tjekket som rettet (#8331).
  * @returns {null | { state: 'red-twice' | 'fixed-pending' | 'undecided', runs: object[], fix?: object, reason?: string }}
  */
-export function classify(scheduleRuns, dispatchRuns = [], { scheduleComplete = true, dispatchComplete = true } = {}) {
+/** Kan en grøn manuel kørsel bevise en rettelse? Ikke en dry-run, og ikke når det ikke kan ses. */
+export function provesFix(run, dryRun = 'none') {
+  if (dryRun === 'unmarked') return false;
+  if (dryRun === 'marked' && /dry-run/i.test(String(run.displayTitle ?? ''))) return false;
+  return true;
+}
+
+export function classify(scheduleRuns, dispatchRuns = [], { scheduleComplete = true, dispatchComplete = true, dryRun = 'none' } = {}) {
   const settled = newestFirst(scheduleRuns).filter((r) => !IGNORED.has(r.conclusion) && !r.gateOnly);
   const lastTwo = settled.slice(0, 2);
   if (lastTwo.some((r) => !RED.has(r.conclusion))) return null;
   if (lastTwo.length < 2) {
     return scheduleComplete ? null : { state: 'undecided', runs: lastTwo, reason: 'for få afgjorte planlagte kørsler blandt de hentede' };
   }
-  const fix = newestFirst(dispatchRuns).find((r) => r.conclusion === 'success' && !r.gateOnly
+  const fix = newestFirst(dispatchRuns).find((r) => r.conclusion === 'success' && !r.gateOnly && provesFix(r, dryRun)
     && (r.headBranch ?? 'main') === 'main' && String(r.createdAt) > String(lastTwo[0].createdAt));
   if (fix) return { state: 'fixed-pending', runs: lastTwo, fix };
   return dispatchComplete ? { state: 'red-twice', runs: lastTwo } : { state: 'undecided', runs: lastTwo, reason: 'for mange manuelle kørsler efter den seneste fejl til at se dem alle' };
@@ -120,7 +135,7 @@ function defaultGh(args) {
 
 /** Afsluttede kørsler på main for én event; `--all` tager deaktiverede workflows med. */
 export function listRuns(gh, repo, file, event, limit = 5, extra = []) {
-  const raw = gh(['run', 'list', '--repo', repo, '--workflow', file, '--all', '--event', event, '--branch', 'main', '--status', 'completed', ...extra, '--limit', String(limit), '--json', 'conclusion,createdAt,databaseId,headBranch,url']);
+  const raw = gh(['run', 'list', '--repo', repo, '--workflow', file, '--all', '--event', event, '--branch', 'main', '--status', 'completed', ...extra, '--limit', String(limit), '--json', 'conclusion,createdAt,databaseId,displayTitle,headBranch,url']);
   return JSON.parse(raw || '[]');
 }
 
@@ -183,7 +198,7 @@ export function checkWorkflow(gh, repo, wf) {
     const first = classify(schedule.runs, [], { scheduleComplete: schedule.complete });
     if (!first || first.state !== 'red-twice') return first;
     const dispatch = listDispatchRuns(gh, repo, wf.file, first.runs[0].createdAt);
-    return classify(schedule.runs, dispatch.runs, { dispatchComplete: dispatch.complete });
+    return classify(schedule.runs, dispatch.runs, { dispatchComplete: dispatch.complete, dryRun: wf.dryRun });
   } catch (err) {
     return { state: 'error', runs: [], error: String(err?.message || err).split('\n')[0].slice(0, 200) };
   }

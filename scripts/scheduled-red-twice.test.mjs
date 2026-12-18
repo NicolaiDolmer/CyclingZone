@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildIssueBody, classify, DISPATCH_LIMIT, isGateOnly, LABEL_DESC, main, MARKER_LABEL, SCHEDULE_LIMITS, scheduledWorkflows } from './scheduled-red-twice.mjs';
+import { buildIssueBody, classify, DISPATCH_LIMIT, provesFix, isGateOnly, LABEL_DESC, main, MARKER_LABEL, SCHEDULE_LIMITS, scheduledWorkflows } from './scheduled-red-twice.mjs';
 
 const NOW = new Date('2026-12-18T07:30:00Z');
 
@@ -40,7 +40,7 @@ test('scheduledWorkflows: kun filer med schedule-trigger, navn fra name:', () =>
   writeFileSync(join(dir, 'b.yml'), 'name: Beta\non:\n  push:\n    branches: [main]\n');
   writeFileSync(join(dir, 'c.yaml'), "on:\n  workflow_dispatch:\n  schedule:\n    - cron: '0 1 * * *'\n");
   writeFileSync(join(dir, 'notes.md'), 'schedule:\n');
-  assert.deepEqual(scheduledWorkflows(dir), [{ file: 'a.yml', name: 'Alpha check' }, { file: 'c.yaml', name: 'c.yaml' }]);
+  assert.deepEqual(scheduledWorkflows(dir), [{ file: 'a.yml', name: 'Alpha check', dryRun: 'none' }, { file: 'c.yaml', name: 'c.yaml', dryRun: 'none' }]);
 });
 
 test('label-beskrivelsen holder sig under GitHubs loft på 100 tegn', () => {
@@ -198,4 +198,29 @@ test('main: et workflow, der ikke kan læses, vælter ikke rapporten og lukker i
   assert.ok(!calls.some((a) => a[0] === 'issue' && a[1] === 'close'));
   assert.match(res.body, /### Kunne ikke læses \(1\)/);
   assert.ok(calls.filter((a) => a[0] === 'run' && a[1] === 'list').every((a) => a.includes('--all')));
+});
+
+test('provesFix: en dry-run beviser ingen rettelse, og det gør en kørsel heller ikke, når titlen ikke kan vise det', () => {
+  assert.equal(provesFix({ displayTitle: 'X' }), true);
+  assert.equal(provesFix({ displayTitle: 'Weekly Engine Drift (dry-run)' }, 'marked'), false);
+  assert.equal(provesFix({ displayTitle: 'Weekly Engine Drift' }, 'marked'), true);
+  assert.equal(provesFix({ displayTitle: 'Beta' }, 'unmarked'), false);
+});
+
+test('main: grøn dry-run efter to røde planlagte kørsler retter intet (Weekly Engine Drift)', () => {
+  const DRIFT = "name: Drift\nrun-name: ${{ inputs.dry_run == 'true' && 'Drift (dry-run)' || 'Drift' }}\non:\n  schedule:\n    - cron: '0 5 * * 1'\n  workflow_dispatch:\n    inputs:\n      dry_run:\n        default: 'false'\n";
+  const UNMARKED = "name: Uden titel\non:\n  schedule:\n    - cron: '0 5 * * 1'\n  workflow_dispatch:\n    inputs:\n      dry_run:\n        default: 'false'\n";
+  const both = mkdtempSync(join(tmpdir(), 'srt-'));
+  writeFileSync(join(both, 'd.yml'), DRIFT);
+  writeFileSync(join(both, 'u.yml'), UNMARKED);
+  const sched = [run('2026-12-14', 'failure', 1), run('2026-12-07', 'failure', 2)];
+  const dry = { ...run('2026-12-15', 'success', 3), headBranch: 'main', displayTitle: 'Drift (dry-run)' };
+  const { gh } = fakeGh({ runs: { 'd.yml:schedule': sched, 'd.yml:workflow_dispatch': [dry], 'u.yml:schedule': sched, 'u.yml:workflow_dispatch': [{ ...dry, displayTitle: 'Uden titel' }] } });
+  const res = main(['--repo', 'o/r', '--dry-run'], { gh, log: () => {}, now: NOW, workflowsDir: both });
+  assert.deepEqual(res.findings.map((f) => [f.name, f.state]), [['Drift', 'red-twice'], ['Uden titel', 'red-twice']]);
+  const onlyDrift = mkdtempSync(join(tmpdir(), 'srt-'));
+  writeFileSync(join(onlyDrift, 'd.yml'), DRIFT);
+  const real = { ...run('2026-12-16', 'success', 4), headBranch: 'main', displayTitle: 'Drift' };
+  const { gh: gh2 } = fakeGh({ runs: { 'd.yml:schedule': sched, 'd.yml:workflow_dispatch': [dry, real] } });
+  assert.equal(main(['--repo', 'o/r', '--dry-run'], { gh: gh2, log: () => {}, now: NOW, workflowsDir: onlyDrift }).findings[0].state, 'fixed-pending');
 });
