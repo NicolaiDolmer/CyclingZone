@@ -157,7 +157,7 @@ function useLiveFatigue(riderId: string, data: RiderCardData | null): number | n
 }
 
 async function fetchRiderCard(riderId: string, viewerTeamId: string | null): Promise<RiderCardData | null> {
-  let userId: string | null = null;
+  let userId: string | null;
   try {
     const { data } = await db.auth.getSession();
     userId = data?.session?.user?.id ?? null;

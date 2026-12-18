@@ -133,7 +133,7 @@ test("space-x, negative, responsive and reverse variants are rewritten the same 
     margin-block-end: calc(-1px * calc(1 - var(--tw-space-y-reverse)));
   }
   @media (width >= 40rem) {
-    :where(.sm\:space-y-0 > :not(:last-child)) {
+    :where(.sm\\:space-y-0 > :not(:last-child)) {
       --tw-space-y-reverse: 0;
       margin-block-start: 0;
       margin-block-end: 0;
@@ -147,7 +147,8 @@ test("space-x, negative, responsive and reverse variants are rewritten the same 
   assert.ok(!out.includes(":where("));
   assert.match(out, /\.space-x-2 > :not\(\[hidden\]\) ~ :not\(\[hidden\]\) \{[^}]*margin-inline-start: calc\(calc\(0\.25rem \* 2\) \* calc\(1 - var\(--tw-space-x-reverse\)\)\);/);
   assert.match(out, /\.-space-y-px > :not\(\[hidden\]\) ~ :not\(\[hidden\]\) \{[^}]*margin-block-start: calc\(-1px \* calc\(1 - var\(--tw-space-y-reverse\)\)\);/);
-  assert.match(out, /\.sm\:space-y-0 > :not\(\[hidden\]\) ~ :not\(\[hidden\]\) \{/);
+  // Tailwind skriver `.sm\:space-y-0` med escape-tegnet; det skal bevares.
+  assert.match(out, /\.sm\\:space-y-0 > :not\(\[hidden\]\) ~ :not\(\[hidden\]\) \{/);
   assert.match(out, /\.space-y-reverse > :not\(\[hidden\]\) ~ :not\(\[hidden\]\) \{\s*--tw-space-y-reverse: 1;/);
 });
 
