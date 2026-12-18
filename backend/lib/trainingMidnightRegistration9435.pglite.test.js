@@ -32,6 +32,8 @@ async function database() {
     INSERT INTO teams(id, created_at) VALUES('${TEAM}', '2026-01-01T00:00:00Z');
     CREATE TABLE IF NOT EXISTS seasons(id uuid PRIMARY KEY, number integer, status text, start_date date, end_date date);
     CREATE TABLE IF NOT EXISTS season_standings(season_id uuid, team_id uuid, league_division_id uuid);
+    CREATE TABLE IF NOT EXISTS season_end_claims(season_id uuid, claimed_at timestamptz);
+    CREATE TABLE IF NOT EXISTS admin_log(id uuid DEFAULT gen_random_uuid(), action_type text, meta jsonb, created_at timestamptz DEFAULT now());
     ALTER TABLE teams ADD COLUMN IF NOT EXISTS league_division_id uuid;
     ALTER TABLE races ADD COLUMN IF NOT EXISTS league_division_id uuid;
     INSERT INTO seasons(id,number,status,start_date,end_date) VALUES('${SEASON}',6,'active','2026-11-01','2027-01-31');
@@ -222,10 +224,29 @@ test('#9435 PGlite: sæsonskifte før midnat: finaldagen i den afsluttede sæson
   // Kørte holdets division ikke på finaldagen, er der intet at vente på.
   await db.exec(`UPDATE season_standings SET league_division_id='${OTHER_DIVISION}'`);
   assert.equal(await previousOpen(db), false, 'divisionen kørte ikke finaldagen');
-  // Et hold, der først blev parkeret af sæsonslut efter datoens start, kørte stadig dagen.
-  await db.exec(`UPDATE season_standings SET league_division_id='${DIVISION}';
-    UPDATE teams SET parked_at='2026-12-22T22:00:00Z' WHERE id='${TEAM}'`);
-  assert.equal(await previousOpen(db), true, 'parkeret ved sæsonslut');  // Er den næste sæson ikke aktiv endnu, afregner natten ikke finaldagen; intet at vente på her.
+  await db.exec(`UPDATE season_standings SET league_division_id='${DIVISION}'`);
+  // Opus-genkontrol 18/12 (P1): samme skæringstid som natten. Skiftet sker kl. 18 (17Z);
+  // et hold oprettet eller vendt tilbage kl. 21 hørte til den nye sæson og venter ikke.
+  await db.exec(`INSERT INTO admin_log(action_type,meta) VALUES('season_transition',
+      jsonb_build_object('from_season_id','${SEASON}','transition_at','2026-12-22T17:00:00Z'))`);
+  assert.equal(await previousOpen(db), true, 'holdet fandtes før skiftet');
+  await db.exec(`UPDATE teams SET created_at='2026-12-22T20:00:00Z' WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(db), false, 'hold oprettet efter skiftet');
+  await db.exec(`UPDATE teams SET created_at='2026-01-01T00:00:00Z', comeback_at='2026-12-22T20:00:00Z' WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(db), false, 'comeback efter skiftet');
+  await db.exec(`UPDATE teams SET comeback_at=NULL WHERE id='${TEAM}'`);
+  // Parkeret efter skiftet tæller med; parkeret før skiftet (samme dag) gør ikke.
+  await db.exec(`UPDATE teams SET parked_at='2026-12-22T17:30:00Z' WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(db), true, 'parkeret efter skiftet');
+  await db.exec(`UPDATE teams SET parked_at='2026-12-22T16:00:00Z' WHERE id='${TEAM}'`);
+  assert.equal(await previousOpen(db), false, 'parkeret før skiftet');
+  await db.exec(`UPDATE teams SET parked_at=NULL WHERE id='${TEAM}'`);
+  // Et tidligere sæsonslut-krav kl. 16 er skæringstiden; en rytter oprettet kl. 17 tæller ikke.
+  await db.exec(`INSERT INTO season_end_claims(season_id,claimed_at) VALUES('${SEASON}','2026-12-22T15:00:00Z');
+    UPDATE riders SET created_at='2026-12-22T16:00:00Z' WHERE id='${RIDER}'`);
+  assert.equal(await previousOpen(db), false, 'kun rytter oprettet efter skæringstiden');
+  await db.exec(`UPDATE riders SET created_at=NULL WHERE id='${RIDER}'`);
+  // Er den næste sæson ikke aktiv endnu, afregner natten ikke finaldagen; intet at vente på.
   await db.exec(`UPDATE seasons SET status='upcoming' WHERE id='${NEXT}'`);
   assert.equal(await previousOpen(db), false, 'næste sæson ikke aktiv');
 });
