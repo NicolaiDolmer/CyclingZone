@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRankingShadowPass as rawRun, SHADOW_DRAIN_MAX_BATCHES, SHADOW_DRAIN_BUDGET_MS, SHADOW_QUEUE_STALL_ALARM_S,
+import { runRankingShadowPass as rawRun, SHADOW_DRAIN_MAX_BATCHES, SHADOW_BUSY_ALARM_PASSES, SHADOW_DRAIN_BUDGET_MS, SHADOW_QUEUE_STALL_ALARM_S,
   SHADOW_VERSION_DRAIN_MAX_BATCHES, SHADOW_VERSION_DRAIN_BUDGET_MS } from './rankingShadowPass.ts';
 type Client=Parameters<typeof rawRun>[0];
 type Options=Omit<Parameters<typeof rawRun>[1],'clock'>&{clock?:()=>number};
@@ -256,4 +256,21 @@ test('Sentry CYCLINGZONE-BJ: a busy writer (55P03) waits for the next pass witho
   assert.equal(await runRankingShadowPass(busy,{now:0,captureExceptionFn:(e:unknown)=>{errors.push(e);},logger:{info:(_m:string,d:unknown)=>{logs.push(d);}}}),true);
   assert.equal(errors.length,0);
   assert.equal((logs.at(-1) as {status?:string}).status,'busy');
+});
+test('Sentry CYCLINGZONE-BJ: a writer that stays busy alarms, other 55P03 errors still report',async()=>{
+  const errors:unknown[]=[];
+  const capture=(e:unknown)=>{errors.push(e);};
+  const busy={rpc:async(name:string)=>name==='apply_ranking_deltas'
+    ?{data:null,error:{code:'55P03',message:'Ranking refresh writer busy'}}
+    :{data:{queue_length:0},error:null}};
+  for(let i=1;i<SHADOW_BUSY_ALARM_PASSES;i++) await runRankingShadowPass(busy,{now:0,captureExceptionFn:capture});
+  assert.equal(errors.length,0,'short collisions stay quiet');
+  assert.equal(await runRankingShadowPass(busy,{now:0,captureExceptionFn:capture}),false);
+  assert.match(String((errors[0] as Error).message),/busy for 6 passes/);
+  const otherLock={rpc:async(name:string)=>name==='apply_ranking_deltas'
+    ?{data:null,error:{code:'55P03',message:'canceling statement due to lock timeout'}}
+    :{data:{queue_length:0},error:null}};
+  errors.length=0;
+  assert.equal(await runRankingShadowPass(otherLock,{now:0,captureExceptionFn:capture}),false);
+  assert.equal(errors.length,1,'an unknown lock timeout is still an error');
 });

@@ -15,6 +15,9 @@ type Options = {
   captureExceptionFn?: (error: Error, context: { tags: Record<string,string>; extra: Record<string,unknown> }) => void;
 };
 const lastParity = new WeakMap<object,number>();
+// Sentry CYCLINGZONE-BJ: consecutive passes that met a busy writer (55P03).
+const busyStreak = new WeakMap<object,number>();
+export const SHADOW_BUSY_ALARM_PASSES = 6;
 const DAY_MS=24*60*60*1000;
 // #6765 M1.5: one statement can enqueue more than one 200-item batch. Drain
 // within a bounded budget per pass (below the 20 s operational alarm), so a
@@ -102,8 +105,14 @@ export async function runRankingShadowPass(client: Client, {
       // Sentry CYCLINGZONE-BJ: another writer holds the lock (55P03). The work
       // stays queued for the next pass; a queue that keeps growing still trips
       // the operational-budget alarm below.
-      if(error?.code==='55P03') {status='busy';return true;}
+      if(error?.code==='55P03'&&/writer busy/i.test(error.message??'')){
+        const streak=(busyStreak.get(client)??0)+1;busyStreak.set(client,streak);
+        // A writer that stays busy is no longer a passing collision: alarm.
+        if(streak>=SHADOW_BUSY_ALARM_PASSES) throw new Error(`Ranking refresh writer busy for ${streak} passes in a row`);
+        status='busy';return true;
+      }
       if(error) throw new Error(error.message);
+      busyStreak.delete(client);
       batches++;
       const result=data as {status?:string;pending?:boolean;next_id?:unknown;rebuild_from?:unknown;rebuild_through?:unknown}|null;
       if(result?.status==='disabled') {status='disabled';return false;}
