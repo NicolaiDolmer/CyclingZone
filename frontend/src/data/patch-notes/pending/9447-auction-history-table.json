@@ -1,0 +1,42 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auction history shows Bought and Sold correctly",
+        "body": "I fixed four errors in auction history. An auction of yours that ended without a sale could show as Bought after the rider left your team. Most of your real sales did not show as Sold. No bids could show on a rider who was sold. The Sold filter also listed your auctions that ended without a sale."
+      },
+      "da": {
+        "title": "Auktionshistorik viser Købt og Solgt rigtigt",
+        "body": "Jeg har rettet fire fejl i auktionshistorikken. En af dine auktioner, der sluttede uden salg, kunne stå som Købt, efter rytteren havde forladt dit hold. De fleste af dine rigtige salg stod ikke som Solgt. Ingen bud kunne stå på en rytter, der blev solgt. Filteret Solgt viste også dine auktioner, der sluttede uden salg."
+      },
+      "refs": [
+        9447,
+        9329
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auction history shows more on a phone",
+        "body": "On a phone, auction history now shows the rider, price, time and the bid war, and Full table shows every column. Where a value is missing, a short reason stands instead of a dash. The Active and History tabs are now one Active auctions button."
+      },
+      "da": {
+        "title": "Auktionshistorik viser mere på telefonen",
+        "body": "På telefonen viser auktionshistorikken nu rytter, pris, tid og budkrigen, og Fuld tabel viser alle kolonner. Hvor en værdi mangler, står der en kort grund i stedet for en streg. Fanerne Aktive og Historik er nu én knap, Aktive auktioner."
+      },
+      "refs": [
+        9447,
+        9329
+      ]
+    }
+  ]
+}
