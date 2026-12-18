@@ -82,6 +82,19 @@ const fire = (name: string, value: number) => {
   for (const cb of callbacks[name] ?? []) cb({ name, value, rating: "good" });
 };
 
+// Hver prøve genindlæser consent.jsx, og hver indlæsning åbner sin egen kanal.
+// Kanalerne lukkes efter hver prøve, så tidligere prøvers moduler ikke modtager
+// beskeder og skriver i det fælles localStorage (det skjulte et fund i kontrol 10).
+const openChannels: BroadcastChannel[] = [];
+const RealBroadcastChannel = globalThis.BroadcastChannel;
+class TrackedBroadcastChannel extends RealBroadcastChannel {
+  constructor(name: string) {
+    super(name);
+    openChannels.push(this);
+  }
+}
+globalThis.BroadcastChannel = TrackedBroadcastChannel;
+
 const STORAGE_KEY = "cz_consent_v1";
 const OLD_YES = { version: 1, analytics: true, updated_at: "2026-12-01T10:00:00.000Z" };
 // Fast "nu" for saveConsent (nowIso) og for beskeder fra andre faner.
@@ -148,6 +161,7 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    for (const channel of openChannels.splice(0)) channel.close();
   });
 
   it("sender med samtykke og intet efter tilbagetrækning, heller ikke i samme handler eller med et ja i localStorage", async () => {
@@ -444,6 +458,26 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
 
     // Denne fane bliver ved sit nej i hukommelsen, men overskriver ikke accepten.
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}").analytics).toBe(true);
+  });
+
+  it("et nej fra en anden fane slukker kun i lageret og tænder aldrig en anden kategori", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}"))));
+    // Fanen siger ja til analytics og marketing i hukommelsen.
+    await loadApp({ version: 1, analytics: true, marketing: true, updated_at: OLD_YES.updated_at });
+
+    // Lageret siger allerede nej til analytics (gemt af en tredje fane).
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, necessary: true, analytics: false, marketing: true, email_marketing: false, updated_at: FIXED_NOW }));
+
+    // En anden fane siger nej til marketing, men stadig ja til analytics.
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    otherTab.postMessage({ version: 1, analytics: true, marketing: false, email_marketing: false, updated_at: FIXED_NOW });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    otherTab.close();
+
+    // Marketing er slukket i lageret; analytics er IKKE tændt igen.
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}")).toMatchObject({ analytics: false, marketing: false });
   });
 
   it("afvist fra start: ingen observatører og nul kald", async () => {

@@ -115,16 +115,10 @@ export function mergeExternalConsent(next, current) {
   return revoked ? merged : null;
 }
 
-function sameStoredConsent(a, b) {
-  if (!a || !b) return false;
-  return a.updated_at === b.updated_at
-    && OPTIONAL_CATEGORIES.every((category) => a[category] === b[category]);
-}
-
-/** Siger beskeden nej til en kategori, som det gemte valg stadig siger ja til? */
-function deniesStoredGrant(incoming, stored) {
-  if (!incoming || !stored) return false;
-  return OPTIONAL_CATEGORIES.some((category) => stored[category] === true && incoming[category] !== true);
+/** Kategorierne, som beskeden siger nej til, mens det gemte valg stadig siger ja. */
+function deniedStoredGrants(incoming, stored) {
+  if (!incoming || !stored) return [];
+  return OPTIONAL_CATEGORIES.filter((category) => stored[category] === true && incoming[category] !== true);
 }
 
 function adoptExternalConsent(raw) {
@@ -134,16 +128,18 @@ function adoptExternalConsent(raw) {
     liveConsent = next;
     for (const listener of externalListeners) listener(next);
   }
-  // Kontrol 6b, 8 og 9: siger beskeden nej, mens localStorage stadig siger ja
-  // (fanens egen eller afsenderens skrivning fejlede), gemmes det, fanen nu
-  // bruger, også når beskeden ikke ændrede noget i hukommelsen. Ellers tænder
-  // en genindlæsning telemetrien igen. Et ja fra en anden fane rører aldrig
-  // lageret her: så ville en fane med et gammelt nej rulle brugerens friske
-  // accept tilbage. Står samme valg allerede gemt, skrives intet (ingen ping-pong).
+  // Kontrol 6b-10: et nej fra en anden fane må kun SLUKKE i det gemte, aldrig
+  // tænde. Står der stadig ja i localStorage til noget, beskeden siger nej til
+  // (fx fordi en skrivning fejlede), sættes netop de kategorier til false; alle
+  // andre bliver som i det gemte, ikke som i fanen. Så kan et nej hverken rulle
+  // en accept tilbage eller genaktivere en anden kategori, og en genindlæsning
+  // tænder aldrig telemetrien igen. Intet at slukke: ingen skrivning (ingen ping-pong).
   const stored = readStoredConsent();
-  const desired = next ?? liveConsent;
-  if (desired && deniesStoredGrant(incoming, stored) && !sameStoredConsent(stored, desired)) {
-    writeStored(desired);
+  const denied = deniedStoredGrants(incoming, stored);
+  if (stored && denied.length > 0) {
+    const turnedOff = { ...stored, updated_at: newerTimestamp(incoming?.updated_at, stored.updated_at) };
+    for (const category of denied) turnedOff[category] = false;
+    writeStored(turnedOff);
   }
 }
 
