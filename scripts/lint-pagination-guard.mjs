@@ -168,6 +168,17 @@ const FETCH_ALL_NAME = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)\b/g;
  * Positionerne af "(" for hvert KALD til et navn, der matcher `nameRe` (global), med eller uden
  * TypeScript-typeargumenter. `readAll < limit` er en sammenligning og tæller ikke.
  */
+/** Indekset for det citationstegn, der lukker strengen, der starter ved `start` (-1 hvis ingen). */
+function closingQuote(code, start) {
+  const quote = code[start];
+  for (let k = start + 1; k < code.length; k++) {
+    if (code[k] === '\\') { k++; continue; }
+    if (code[k] === quote) return k;
+    if (code[k] === '\n' && quote !== '`') return -1;
+  }
+  return -1;
+}
+
 export function callOpenParens(code, nameRe) {
   const out = [];
   nameRe.lastIndex = 0;
@@ -179,6 +190,13 @@ export function callOpenParens(code, nameRe) {
       let angle = 0, paren = 0, brace = 0, k = j;
       for (; k < code.length && k - j < 2000; k++) {
         const c = code[k];
+        // Tekst-literaltyper ("a<b", 'x>y', `${A}>`) tæller ikke som klammer (kontrol 3, #9547).
+        if (c === '"' || c === "'" || c === '`') {
+          const end = closingQuote(code, k);
+          if (end === -1) break;
+          k = end;
+          continue;
+        }
         if (c === '<') angle++;
         else if (c === '>' && code[k - 1] !== '=') { angle--; if (angle === 0) break; }
         else if (c === '(') paren++;

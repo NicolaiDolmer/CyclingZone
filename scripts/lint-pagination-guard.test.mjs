@@ -345,7 +345,7 @@ test('#7247 readAllIn(...) tæller som delegering', () => {
 });
 
 test('#7247 readAll<T>(...) med typeargument tæller som delegering (kontrol-fund #9547)', () => {
-  for (const call of ['readAll<Rider>', 'readAll<Array<{ id: string; team_id: string | null }>>', 'readAllIn<RaceResult>', 'fetchAllRows<Row>', 'readAll<ReturnType<() => Row>>', 'readAll<Awaited<ReturnType<typeof load>>[number]>', 'readAll<(row: Row) => boolean>']) {
+  for (const call of ['readAll<Rider>', 'readAll<Array<{ id: string; team_id: string | null }>>', 'readAllIn<RaceResult>', 'fetchAllRows<Row>', 'readAll<ReturnType<() => Row>>', 'readAll<Awaited<ReturnType<typeof load>>[number]>', 'readAll<(row: Row) => boolean>', 'readAll<Record<"a<b", Row>>', "readAll<Pick<Row, 'x>y'>>", 'readAll<Tagged<`${Kind}>`>>', 'fetchAllRows<Extract<Row, { op: "<=" }>>']) {
     const src = `const rows = await ${call}(() => supabase.from("riders").select("id, team_id"));`;
     assert.equal(scan(src, 'x.ts').length, 0, call);
   }

@@ -81,6 +81,8 @@ test("orderBy does not exist: passing it is an error, never a silent JavaScript 
   const t = table(ids(3));
   await assert.rejects(readAll(t.build, { orderBy: [{ column: "points" }] } as never), TypeError);
   await assert.rejects(readAllIn([1], "id", t.build, { orderBy: [{ column: "points" }] } as never), TypeError);
+  await assert.rejects(readAllIn([], "id", t.build, { orderBy: [{ column: "points" }] } as never), TypeError, "also for an empty list");
+  await assert.rejects(readAllIn([], "id", t.build, { pageSize: 5000 }), RangeError, "also for an empty list");
   assert.equal(t.pages(), 0);
 });
 
@@ -96,6 +98,20 @@ test("pageSize must be an integer from 1 to 1,000 and chunkSize a positive integ
   await assert.rejects(readAllIn([1], "id", t.build, { pageSize: 5000 }), RangeError);
   assert.equal(t.pages(), 0, "nothing is read before the options are valid");
   assert.equal((await readAll<Row>(t.build, { pageSize: 1000 })).length, 1500);
+});
+
+test("a bigint key beyond 2^53 is an error, never two rows collapsed into one", async () => {
+  // Kontrol-fund 3 (#9547): 9007199254740993 og 9007199254740992 bliver samme JavaScript-tal.
+  const t = table([{ id: 9007199254740992 }, { id: 9007199254740993 }]);
+  await assert.rejects(readAll<Row>(t.build), RangeError);
+  await assert.rejects(readAll<Row>(table([{ id: 1.5 }]).build), RangeError, "a fractional key is not a key");
+});
+
+test("a bigint key selected as text is read exactly", async () => {
+  const big = ["9007199254740992", "9007199254740993", "9007199254740994"];
+  const t = table(big.map((id) => ({ id })), { compare: (x, y) => { const d = BigInt(String(x)) - BigInt(String(y)); return d < 0n ? -1 : d > 0n ? 1 : 0; } });
+  const rows = await readAll<Row>(t.build, { pageSize: 2 });
+  assert.deepEqual(rows.map((r) => r.id), big);
 });
 
 test("a row without the key is an error, never a silent duplicate", async () => {

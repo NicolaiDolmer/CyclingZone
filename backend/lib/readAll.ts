@@ -54,7 +54,20 @@ function keyOf(row: Row, key: string): Key {
   if (value === null || value === undefined) {
     throw new Error(`readAll: en række mangler "${key}". Tag nøglen med i select(), ellers kan rækker ikke dedupes eller pagineres stabilt.`);
   }
+  // En bigint over 2^53 kommer som et afrundet JavaScript-tal: to forskellige nøgler kan blive det
+  // samme tal, og en række ville blive tabt som "dublet" (kontrol-fund 3, #9547). Afvis i stedet
+  // for at gætte; vælg nøglen som tekst (fx "id::text") eller brug en uuid-nøgle.
+  if (typeof value === "number" && !Number.isSafeInteger(value)) {
+    throw new RangeError(`readAll: "${key}" er ${value}, som ikke kan gengives præcist i JavaScript (over 2^53 eller ikke et heltal). Vælg nøglen som tekst i select(), fx "${key}::text".`);
+  }
   return value as Key;
+}
+
+function checkOptions(options: ReadAllOptions) {
+  if ((options as { orderBy?: unknown }).orderBy !== undefined) {
+    throw new TypeError("readAll: orderBy findes ikke. Svaret kommer i nøglens orden; sortér bagefter eller brug et view/RPC (se readAll.ts).");
+  }
+  checkPageSize(options.pageSize ?? READ_PAGE_SIZE);
 }
 
 /** Tilføjer rækker, hvis nøgle ikke er set; returnerer antallet af nye rækker. */
@@ -94,11 +107,8 @@ export async function readAll<T = Row>(
   buildQuery: () => PagedQuery,
   options: ReadAllOptions = {},
 ): Promise<T[]> {
-  if ((options as { orderBy?: unknown }).orderBy !== undefined) {
-    throw new TypeError("readAll: orderBy findes ikke. Svaret kommer i nøglens orden; sortér bagefter eller brug et view/RPC (se readAll.ts).");
-  }
+  checkOptions(options);
   const { key = "id", pageSize = READ_PAGE_SIZE } = options;
-  checkPageSize(pageSize);
   const rows: Row[] = [];
   const seen = new Set<Key>();
 
@@ -132,7 +142,8 @@ export async function readAllIn<T = Row>(
   if (!Number.isInteger(chunkSize) || chunkSize < 1) {
     throw new RangeError(`readAllIn: chunkSize skal være et positivt heltal (fik ${chunkSize}).`);
   }
-  checkPageSize(options.pageSize ?? READ_PAGE_SIZE);
+  // Valideres også for en tom liste, så en ugyldig indstilling aldrig skjules af data (kontrol 3).
+  checkOptions(options);
   const unique = [...new Set(ids.filter((id) => id !== null && id !== undefined))];
   const key = options.key ?? "id";
   const rows: Row[] = [];
