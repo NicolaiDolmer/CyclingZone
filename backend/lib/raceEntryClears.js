@@ -98,8 +98,10 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev (se undoClearMarks):
  *   - Afvisningen er bekræftet (1 fejlede, eller `save` kaster en fejl med `rejected: true`): intet er
  *     fjernet, så alle dette gems nye markeringer fjernes. Ellers stod de og holdt holdet hjemme.
- *   - Udfaldet er ukendt (svaret gik tabt, gateway-fejl): alle markeringer bliver stående. En genlæsning
+ *   - Udfaldet er ukendt (svaret gik tabt, gateway-fejl): markeringerne bliver stående. En genlæsning
  *     kan se rytterne, mens sletningen endnu ikke er committet, og må derfor ikke fjerne noget (kontrol 5).
+ *     Undtagen løb, der var tomme FØR gemmet (læst før trin 1): dem kan sletningen ikke ændre, så mærket
+ *     er det eneste, gemmet skrev, og spilleren fik en fejl (Codex P1 på #9507).
  *   En markering, der fandtes før, er spillerens egen og bliver stående.
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
  *      2, ville truppen ellers ende tom uden markering. Fejler det, og står et løb tomt uden markering,
@@ -107,6 +109,8 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  */
 export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), sleep = wait, onError = () => {} }) {
   const cleared_at = clock().toISOString();
+  // Hvilke løb var tomme før? Kan det ikke læses, er intet skrevet endnu, og spilleren ser fejlen.
+  const emptyBefore = raceIds.length ? await racesWithoutRiders({ supabase, teamId, raceIds }) : [];
   let saveRan = false;
   try {
     await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
@@ -114,7 +118,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
     await save();
   } catch (err) {
     // Afvisningen er bekræftet, hvis gemmet aldrig kørte, eller hvis `save` siger det (err.rejected).
-    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed: !saveRan || err?.rejected === true, onError });
+    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed: !saveRan || err?.rejected === true, emptyBefore, onError });
     throw err;
   }
   try {
@@ -150,16 +154,27 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 // - Ukendt udfald: intet fjernes. Sletningen kan stadig være i gang og committe efter en genlæsning,
 //   så et mærke fjernet på grundlag af den ville efterlade et tomt løb uden mærke (kontrol 5).
 //   Det sikre valg er, at løbet forbliver ryddet. Spilleren har fået gemmets fejl og kan gemme igen.
-async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, onError }) {
-  if (!raceIds.length || !confirmed) return;
+// - Løb, der var tomme FØR gemmet (`emptyBefore`), mister altid dette gems markering: sletningen kan ikke
+//   have ændret dem, så et ukendt udfald er her kendt (Codex P1 på #9507).
+async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, confirmed, emptyBefore = [], onError }) {
+  const drop = confirmed ? raceIds : emptyBefore;
+  if (!drop.length) return;
   try {
     const { error } = await supabase.from("race_entry_clears")
-      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", raceIds);
+      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", drop);
     if (error) throw new Error(error.message);
   } catch (err) {
     // best-effort: spilleren skal se gemmets egen fejl. Ruterne sender denne til Sentry via onError.
     onError(new Error(`race_entry_clears undo: ${err.message}`));
   }
+}
+
+// Løb uden ryttere fra holdet lige nu. Kaster, hvis det ikke kan læses.
+async function racesWithoutRiders({ supabase, teamId, raceIds }) {
+  const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
+    .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+  const withRiders = new Set(entries.map((r) => r.race_id));
+  return raceIds.filter((id) => !withRiders.has(id));
 }
 
 // GET /selection: er løbet ryddet nu? Kun når truppen er tom (se øverst). Kan mærket ikke læses,
