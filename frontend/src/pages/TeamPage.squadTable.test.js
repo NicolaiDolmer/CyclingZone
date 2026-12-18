@@ -247,3 +247,12 @@ test("kompakt trup-overblik viser Rating, Værdi og Status som standard (#7233)"
   assert.match(src, /const mobileDefaults = tableMode === "abilities"\s*\?[^\r\n]*\s*:\s*\["rating", "value", "badges"\]/);
   assert.match(src, /key: "badges",[\s\S]{0,650}squadBadgeKey\(r\.squad\)/);
 });
+
+// #9447 (ejer 18/12): tal og enhed i sumlinjen står på én linje; kun i nødtrinnet
+// data-sums="split" (useRolesFit) må enheden falde ned under tallet.
+test("sumlinjen holder tal og enhed sammen og bryder kun i nødtrinnet", () => {
+  assert.equal((src.match(/summaryKeep: true/g) ?? []).length, 3, "alder, værdi og løn");
+  assert.match(src, /const SUM_ONE_LINE = "whitespace-nowrap group-data-\[sums=split\]\/squad:whitespace-normal";/);
+  const fit = readFileSync(new URL("../components/team/useRolesFit.ts", import.meta.url), "utf8");
+  assert.match(fit, /if \(box\.dataset\.wrap && tooWide\(\)\) box\.dataset\.sums = "split";/);
+});

@@ -115,6 +115,11 @@ test("pladsen er almindelig CSS: teksten ønsker sin bredde, men kræver den kun
   // Ved vandret rul kræver summen plads til hele tallet, men CZ$ må falde ned under det.
   assert.match(sumText, /group-data-\[fit=wide\]\/sum:grid-cols-\[minmax\(min-content,max-content\)\]/);
   assert.doesNotMatch(sumText, /fit=wide\]\/sum:whitespace-nowrap/);
+  // `keep` (Mit hold, ejer 18/12): på computer kræver kolonnen hele summen; telefonen er uændret.
+  const kept = summaryTextClass({ numeric: true, keep: true });
+  assert.match(kept, /(^| )grid-cols-\[minmax\(0,max-content\)\]/);
+  assert.match(kept, /(^| )sm:grid-cols-\[minmax\(min-content,max-content\)\]/);
+  assert.doesNotMatch(sumText, /sm:grid-cols-\[minmax\(min-content/);
   // Etiketten brydes altid; den gør aldrig navnekolonnen bredere ved rul.
   assert.doesNotMatch(summaryTextClass({ label: true }), /fit=wide|nowrap/);
   // To gennemsnit i matrix-kolonner (4 px imellem) får også 8 px luft.

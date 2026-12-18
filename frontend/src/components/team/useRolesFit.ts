@@ -9,6 +9,9 @@ import { useLayoutEffect, useRef } from "react";
  * Er tabellen stadig for bred bagefter (lange ord på es, fr og nl), sættes også
  * `data-wrap="tight"`: så må rollerne og kontrakten bryde mellem ordene. Det er et trin for
  * sig, fordi browseren klemmer alle kolonner, der må bryde, så snart én tekst må bryde.
+ * Rækker det stadig ikke, sættes `data-sums="split"`: så må enheden i sumlinjen (år, CZ$)
+ * falde ned under tallet, men tallet brydes aldrig (ejer 18/12). Tal og enhed står ellers
+ * på én linje.
  * Der begyndes altid forfra uden den, og alt sker, før browseren tegner.
  */
 export function useRolesFit<T extends HTMLElement = HTMLDivElement>(enabled: boolean, shape: string) {
@@ -18,18 +21,22 @@ export function useRolesFit<T extends HTMLElement = HTMLDivElement>(enabled: boo
     const table = box?.querySelector("table");
     const frame = table?.parentElement;
     if (!box || !table || !frame) return undefined;
-    delete box.dataset.roles;
-    delete box.dataset.wrap;
+    const reset = () => {
+      delete box.dataset.roles;
+      delete box.dataset.wrap;
+      delete box.dataset.sums;
+    };
+    reset();
     if (!enabled) return undefined;
     const widthOf = (el: Element) => el.getBoundingClientRect().width;
     const watched = [frame, table, ...(table.tHead?.rows[0]?.cells ?? [])];
     const sizes = () => [frame.clientWidth, ...watched.map(widthOf)].join();
     const tooWide = () => widthOf(table) > frame.clientWidth + 1;
     const fit = () => {
-      delete box.dataset.roles;
-      delete box.dataset.wrap;
+      reset();
       if (tooWide()) box.dataset.roles = "stacked";
       if (box.dataset.roles && tooWide()) box.dataset.wrap = "tight";
+      if (box.dataset.wrap && tooWide()) box.dataset.sums = "split";
       return sizes();
     };
     let fitted = fit();

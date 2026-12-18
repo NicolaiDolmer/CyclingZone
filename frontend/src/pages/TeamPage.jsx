@@ -18,7 +18,7 @@ import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import { getRiderAge, retirementRiskBadgeKey, contractExpiringBadgeKey, seasonNumberFromReferenceYear } from "../lib/riderAge.js";
 import { isContractAwaitingRelease } from "../../../backend/lib/contractOfferEligibility.js"; // #6638
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
-import { getRiderMarketValue, detectStartPriceTypo, formatCz } from "../lib/marketValues.js";
+import { getRiderMarketValue, detectStartPriceTypo } from "../lib/marketValues.js";
 import { formatHour } from "../lib/auctionEndTime.js";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
@@ -588,7 +588,7 @@ function OwnAuctionBadge({ auction }) {
       to="/auctions?tab=my-situation"
       onClick={e => e.stopPropagation()}
       title={t("team:squad.ownAuctionTooltip", { price: formatNumber(auction.current_price), timeLeft })}
-      className="inline-flex items-center gap-1 max-sm:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
+      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
     >
       {t("rider:badges.label.auction")}
       <span className="font-mono normal-case tracking-normal">{formatNumber(auction.current_price)}</span>
@@ -598,8 +598,8 @@ function OwnAuctionBadge({ auction }) {
 
 // #3810 (spillerforslag @thelamba/@jeppek): samme kompakte badge-mønster som
 // OwnAuctionBadge ovenfor, men for egne ryttere der er sat på transferlisten.
-// #9447: på telefon rykker prisen ned under ordet, når kolonnen er for smal, så den
-// aldrig klippes af rammen (begge mærker).
+// #9447: på telefon, og på computer når tabellen er trang (data-wrap="tight"), rykker
+// prisen ned under ordet, når kolonnen er for smal, så den aldrig klippes (begge mærker).
 // Udbudsprisen er med direkte i badget (@jeppek: "maybe price on the team
 // sheet too") — prisen er den information der gør markøren handlingsbar uden
 // at klikke ind på hver rytter. Ingen live-countdown (asking_price ændrer sig
@@ -611,12 +611,20 @@ function OwnTransferListingBadge({ listing }) {
       to="/transfers?tab=market"
       onClick={e => e.stopPropagation()}
       title={t("team:squad.ownTransferListingTooltip", { price: formatNumber(listing.asking_price) })}
-      className="inline-flex items-center gap-1 max-sm:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
+      className="inline-flex items-center gap-1 max-sm:flex-wrap group-data-[wrap=tight]/squad:flex-wrap text-3xs font-semibold uppercase tracking-wide leading-none px-1.5 py-0.5 rounded shrink-0 max-sm:shrink group-data-[wrap=tight]/squad:shrink bg-cz-accent/15 text-cz-accent-t hover:bg-cz-accent/25 transition-colors"
     >
       {t("rider:badges.label.listed")}
       <span className="font-mono normal-case tracking-normal">{formatNumber(listing.asking_price)}</span>
     </Link>
   );
+}
+
+// #9447 (ejer 18/12): tal og enhed står på samme linje i sumlinjen. Kun når tabellen ellers
+// ville rulle vandret (data-sums="split", useRolesFit), må enheden falde ned under tallet.
+// Selve tallet har ingen mellemrum, der kan brydes ved, så det står altid i ét stykke.
+const SUM_ONE_LINE = "whitespace-nowrap group-data-[sums=split]/squad:whitespace-normal";
+function SumCz({ value }) {
+  return <span className={`max-sm:text-[13px] ${SUM_ONE_LINE}`}>{formatNumber(value)} CZ$</span>;
 }
 
 // Kolonnerne yderst i Overblik og navnet holder 8 px luft; resten holder 4 px på hver side.
@@ -885,10 +893,11 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       // så kan den vælges til og står i Fuld tabel, og gennemsnitsalderen står i
       // sumlinjen. `data-age` skjuler alderen i linje 2, når kolonnen vises.
       render: (r) => <span data-age="" className="text-cz-2">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
+      summaryKeep: true,
       summary: (rows) => {
         const age = averageAge(rows.map((r) => getRiderAge(r.birthdate, seasonYear)));
         return age == null ? null : (
-          <span className="font-normal text-cz-2">
+          <span className={`font-normal text-cz-2 ${SUM_ONE_LINE}`}>
             {t("squad.summary.averageAge", { age: formatNumber(age, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}
           </span>
         );
@@ -903,7 +912,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       compact: true,
       // #9447: aldrig guld-tal (TASTE P3). CZ$ står kun i sumlinjen (ejer 17/12).
       render: (r) => <span className="text-cz-1 font-semibold">{formatNumber(getRiderMarketValue(r))}</span>,
-      summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</span>,
+      summaryKeep: true,
+      summary: (rows) => <SumCz value={sumOf(rows.map((r) => getRiderMarketValue(r)))} />,
     },
     {
       key: "salary",
@@ -912,7 +922,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       numeric: true,
       compact: true,
       render: (r) => <span className="text-cz-2">{formatNumber(r.salary || 0)}</span>,
-      summary: (rows) => <span className="max-sm:text-[13px]">{formatCz(sumOf(rows.map((r) => r.salary)))}</span>,
+      summaryKeep: true,
+      summary: (rows) => <SumCz value={sumOf(rows.map((r) => r.salary))} />,
     },
     // #3956: popularitet var kun synlig på markedet/rytterprofilen (#3622) —
     // spillere efterspurgte den på holdoversigten (samme rå riders.popularity-
@@ -973,7 +984,8 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
         <span className={`text-cz-2 ${WRAP_WHEN_TIGHT}`}>
           {r.contract_end_season == null ? "—"
             : isContractAwaitingRelease(r.contract_end_season, activeSeasonNumber) ? t("squad.headers.contractExpired") /* #6638 */
-            : t("squad.headers.contractUntil", { season: r.contract_end_season })}
+            // Brydes kontrakten, bliver sæsonnummeret hos ordet foran ("Til / sæson 7").
+            : t("squad.headers.contractUntil", { season: r.contract_end_season }).replace(/ (\S+)$/, "\u00a0$1")}
         </span>
       ),
     },

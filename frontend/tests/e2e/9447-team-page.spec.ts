@@ -151,7 +151,24 @@ async function measureSums(page: Page) {
     const box = (el: Element) => { const { left, right, top, bottom, width } = el.getBoundingClientRect(); return { left, right, top, bottom, width }; };
     const frame = box(table.parentElement as Element);
     const row = (table as HTMLTableElement).tFoot?.rows[0] as HTMLTableRowElement;
-    const texts = [...row.querySelectorAll<HTMLElement>("[data-sum-text]")].map((el) => ({ ...box(el), text: el.innerText.replace(/\s+/g, " "), cell: box(el.closest("th, td") as Element) }));
+    const texts = [...row.querySelectorAll<HTMLElement>("[data-sum-text]")].map((el) => ({
+      ...box(el), text: el.innerText.replace(/\s+/g, " "), cell: box(el.closest("th, td") as Element), label: el.closest("th") != null,
+      // Linjer i summen (#9447, ejer 18/12: tal og enhed på samme linje).
+      lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+      // Linjer i selve tallet: et udsnit af teksten omkring cifrene.
+      numberLines: (() => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const m = /\d[\d.,\u202f\u00a0]*\d|\d/.exec(node.textContent ?? "");
+          if (!m) continue;
+          const range = document.createRange();
+          range.setStart(node, m.index);
+          range.setEnd(node, m.index + m[0].length);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        }
+        return 1;
+      })(),
+    }));
     return { frame, table: box(table), height: box(row).bottom - box(row).top, fit: row.dataset.fit ?? "", texts, rows: [...table.querySelectorAll("tbody tr")].slice(0, 1).map((r) => [...r.children].map((c) => Math.round(box(c).width))) };
   });
 }
@@ -205,6 +222,9 @@ for (const tanstack of [false, true]) {
       expect(digits(sums.texts.map((s) => s.text).join(" "))).toContain("10800000");
       expectSumsInPlace(sums, lang, true);
       expect(sums.table.right, lang).toBeLessThanOrEqual(sums.frame.right + 0.5);
+      // Tal og enhed står på én linje (ejer 18/12). Er der ikke plads ved siden af hinanden,
+      // står summerne i hver sin række.
+      for (const sum of sums.texts.filter((x) => !x.label)) expect(sum.lines, `${lang} telefon: "${sum.text}" på én linje`).toBe(1);
     }
   });
 }
@@ -236,6 +256,14 @@ for (const tanstack of [false, true]) {
       await page.evaluate(() => document.fonts.ready);
       const sums = await measureSums(page);
       expect(sums.table.right, `${lang}: tabellen ruller ikke`).toBeLessThanOrEqual(sums.frame.right + 0.5);
+      // Tal og enhed på én linje. Kun hvis tabellen ellers ville rulle (data-sums="split"),
+      // må enheden falde ned under tallet; selve tallet står altid i ét stykke (ejer 18/12).
+      const split = await page.locator('[data-sums="split"]').count();
+      for (const sum of sums.texts.filter((x) => !x.label)) {
+        expect(sum.numberLines, `${lang} 1440: tallet i "${sum.text}" i ét stykke`).toBe(1);
+        if (!split || lang === "da" || lang === "en") expect(sum.lines, `${lang} 1440: "${sum.text}" på én linje`).toBe(1);
+      }
+      if (lang === "da" || lang === "en") expect(split, `${lang}: sumlinjen brydes ikke`).toBe(0);
       for (const cell of [page.getByRole("columnheader", { name: contract }), page.getByRole("button", { name: action }).first()]) {
         const box = await cell.boundingBox();
         expect(box!.x + box!.width, `${lang}: inde i rammen`).toBeLessThanOrEqual(sums.frame.right);
@@ -243,8 +271,8 @@ for (const tanstack of [false, true]) {
       expectSumsInPlace(sums, lang, true);
       // Ejer 17/12: flaget står ved navnet med landets navn, og omdømme er kun ordet.
       if (lang !== "da" && lang !== "en") continue;
-      // På dansk og engelsk er der plads nok: kontrakt og roller står på én linje.
-      await expect(page.locator('[data-wrap="tight"]'), lang).toHaveCount(0);
+      // Ejer 18/12: tal og enhed i sumlinjen står på én linje, også når det koster, at kontrakt
+      // og knap brydes over to linjer på dansk og engelsk. Intet ruller vandret (tjekket ovenfor).
       const row = bodyRows(page).first();
       await expect(row.getByRole("img", { name: lang === "da" ? "Danmark" : "Denmark" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Nation" })).toHaveCount(0);
