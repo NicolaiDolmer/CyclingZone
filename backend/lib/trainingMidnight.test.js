@@ -52,7 +52,11 @@ test("#9435 læsningen er streng: en læsefejl kaster", async () => {
       return query;
     },
   });
-  assert.equal(await readTrainingMidnightFrom(client({ data: null, error: null })), null);
+  assert.equal(await readTrainingMidnightFrom(client({ data: null, error: null })), null, "manglende række = slukket");
+  // Kontrol 18/12 (P1): en række med null eller en anden type er ugyldig og kaster.
+  for (const value of [null, undefined, 20261222, true, {}]) {
+    await assert.rejects(readTrainingMidnightFrom(client({ data: { value }, error: null })), /training_midnight_from must be/, String(value));
+  }
   assert.equal(await readTrainingMidnightFrom(client({ data: { value: "2026-12-22" }, error: null })), "2026-12-22");
   await assert.rejects(readTrainingMidnightFrom(client({ data: null, error: { message: "timeout" } })), /training_midnight_from read: timeout/);
 });
