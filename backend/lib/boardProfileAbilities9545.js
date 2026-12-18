@@ -195,3 +195,32 @@ export function legacyStatsFromAbilities(rider) {
 
   return out;
 }
+
+/**
+ * Sand når rytteren har evne-rækken (kontakten tændt) og mindst ét gammelt felt mangler,
+ * dvs. profilen bruger mindst ét tal udfyldt fra evnerne.
+ */
+export function riderUsesFilledStats(rider) {
+  if (!readBoardAbilities(rider)) return false;
+  return Object.keys(LEGACY_STAT_TO_ABILITY).some((k) => finiteOrNull(rider?.[k]) == null);
+}
+
+// Ejer 18/12 (1A): ligger holdets to bedste grupper så tæt, at profilen ellers afgøres af
+// små forskelle, kaldes holdet balanceret. Gælder kun hold, hvor kontakten faktisk ændrer
+// tallene (mindst én rytter med udfyldte felter); hold med kun gamle tal er uændrede.
+export const BOARD_PROFILE_NEAR_TIE_MARGIN = 1;
+
+/**
+ * Primær/sekundær efter 1A. `ranked` er [[gruppe, score], ...] sorteret faldende.
+ * Uændret, medmindre holdet bruger udfyldte tal og de to bedste ligger inden for margenen;
+ * da bliver primær "balanced" og den hidtil bedste gruppe sekundær.
+ */
+export function applyNearTieBalanced(ranked, riders = []) {
+  const [first, second] = ranked;
+  const primary = first?.[0];
+  const secondary = second?.[0];
+  if (!first || !second || primary === "balanced") return { primary, secondary };
+  if (!riders.some(riderUsesFilledStats)) return { primary, secondary };
+  if (first[1] - second[1] > BOARD_PROFILE_NEAR_TIE_MARGIN) return { primary, secondary };
+  return { primary: "balanced", secondary: primary };
+}

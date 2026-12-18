@@ -11,13 +11,16 @@ import {
   BOARD_ABILITIES_ALIAS,
   BOARD_ABILITY_KEYS,
   BOARD_PROFILE_ABILITIES_FLAG_KEY,
+  BOARD_PROFILE_NEAR_TIE_MARGIN,
   LEGACY_STAT_TO_ABILITY,
   abilityToLegacyScale,
+  applyNearTieBalanced,
   boardIdentityRiderSelectFor,
   evaluateBoardProfileAbilitiesFlag,
   isBoardProfileAbilitiesEnabled,
   legacyStatsFromAbilities,
   resolveBoardIdentityRiderSelect,
+  riderUsesFilledStats,
 } from "./boardProfileAbilities9545.js";
 import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import {
@@ -76,8 +79,10 @@ const sprintSquad = () => [
   ...Array.from({ length: 4 }, () => legacyRider(CLIMBER, { u25: true })),
   ...Array.from({ length: 2 }, () => legacyRider(PUNCHEUR)),
 ];
+// Klatrere med tydelig klassementsmargen, så 1A (næsten lige grupper) ikke rammer.
+const CLEAR_CLIMBER = { ...CLIMBER, stat_tt: 80, stat_mod: 76, stat_res: 78 };
 const climbSquad = () => [
-  ...Array.from({ length: 7 }, () => legacyRider(CLIMBER)),
+  ...Array.from({ length: 7 }, () => legacyRider(CLEAR_CLIMBER)),
   ...Array.from({ length: 3 }, () => legacyRider(SPRINTER, { u25: true })),
 ];
 
@@ -243,6 +248,33 @@ test("trup tæt på et profilskift (sprint lige over klassement) skifter ikke ve
   assert.equal(after.primary_specialization, before.primary_specialization);
   assert.equal(after.secondary_specialization, before.secondary_specialization);
   assert.deepEqual(scoresOf(onRows), off);
+});
+
+test("1A: næsten lige grupper på et hold med udfyldte tal kaldes balanceret", () => {
+  const nearTie = [
+    ...Array.from({ length: 5 }, () => legacyRider({ ...SPRINTER, stat_sp: 79, stat_acc: 77 })),
+    ...Array.from({ length: 5 }, () => legacyRider({ ...CLIMBER, stat_bj: 78, stat_kb: 73, stat_tt: 76 })),
+  ];
+  const legacyProfile = deriveTeamIdentityProfile({ team: team(nearTie) });
+  const ranked = Object.entries(scoresOf(nearTie)).sort((a, b) => b[1] - a[1]);
+  assert.ok(ranked[0][1] - ranked[1][1] <= BOARD_PROFILE_NEAR_TIE_MARGIN, "prøven skal være inden for margenen");
+  // Samme ryttere, men uden gamle tal: profilen bygger på udfyldte tal.
+  const filled = nearTie.map((r) => withAlias(withoutStats(r), abilitiesFromStats(r)));
+  const on = deriveTeamIdentityProfile({ team: team(filled) });
+  assert.equal(on.primary_specialization, "balanced");
+  assert.equal(on.secondary_specialization, legacyProfile.primary_specialization);
+  // Kun gamle tal (også med evne-rækken på): uændret, ingen balanceret.
+  const legacyOn = deriveTeamIdentityProfile({ team: team(nearTie.map((r) => withAlias(r))) });
+  assert.equal(legacyOn.primary_specialization, legacyProfile.primary_specialization);
+  assert.notEqual(legacyOn.primary_specialization, "balanced");
+});
+
+test("1A: tydelig margen eller slukket kontakt ændrer intet", () => {
+  assert.deepEqual(applyNearTieBalanced([["gc", 70], ["sprint", 68]], [withAlias(withoutStats(legacyRider(CLIMBER)))]), { primary: "gc", secondary: "sprint" });
+  assert.deepEqual(applyNearTieBalanced([["gc", 70], ["sprint", 69.5]], [withoutStats(legacyRider(CLIMBER))]), { primary: "gc", secondary: "sprint" });
+  assert.deepEqual(applyNearTieBalanced([["gc", 70], ["sprint", 69.5]], [withAlias(withoutStats(legacyRider(CLIMBER)))]), { primary: "balanced", secondary: "gc" });
+  assert.deepEqual(applyNearTieBalanced([["balanced", 70], ["gc", 69.5]], [withAlias(withoutStats(legacyRider(CLIMBER)))]), { primary: "balanced", secondary: "gc" });
+  assert.equal(riderUsesFilledStats(withAlias(legacyRider(CLIMBER))), false);
 });
 
 // ── Hold uden gamle tal og blandede hold ───────────────────────────────────

@@ -117,10 +117,12 @@ async function main() {
   for (const s of summary) {
     const b = deriveTeamIdentityProfile({ team: { ...s.team, riders: s.riders.map(withoutAlias) } });
     const a = deriveTeamIdentityProfile({ team: { ...s.team, riders: s.riders } });
-    const k = (byKind[s.kind] ??= { teams: 0, primary: 0, secondary: 0, focus: 0 });
+    const k = (byKind[s.kind] ??= { teams: 0, primary: 0, secondary: 0, focus: 0, balanced: 0 });
     k.teams += 1;
     if (b.primary_specialization !== a.primary_specialization) { changedAll += 1; k.primary += 1; }
     if (b.secondary_specialization !== a.secondary_specialization) k.secondary += 1;
+    // 1A: næsten lige grupper på hold med udfyldte tal kaldes balanceret.
+    if (a.primary_specialization === "balanced" && b.primary_specialization !== "balanced") k.balanced += 1;
     // Sæsonskiftets standard-fokus (auto-accept) følger profilen; tæl hvor det skifter.
     const fb = deriveDefaultFocusFromIdentity({ ...b, youth_level: b.youth_level });
     const fa = deriveDefaultFocusFromIdentity({ ...a, youth_level: a.youth_level });
@@ -168,10 +170,10 @@ async function main() {
   lines.push("");
   lines.push(`Alle ægte hold med ryttere: ${summary.length} (uden gamle tal ${totals.uden}, blandet ${totals.blandet}, kun gamle tal ${totals.kun}). Primær profil skifter på ${changedAll} af dem.`);
   lines.push("");
-  lines.push("| Type | Hold | Primær skifter | Sekundær skifter | Standard-fokus skifter |");
-  lines.push("|---|---|---|---|---|");
+  lines.push("| Type | Hold | Primær skifter | heraf til balanceret | Sekundær skifter | Standard-fokus skifter |");
+  lines.push("|---|---|---|---|---|---|");
   for (const [kind, k] of Object.entries(byKind)) {
-    lines.push(`| ${kind} | ${k.teams} | ${k.primary} | ${k.secondary} | ${k.focus} |`);
+    lines.push(`| ${kind} | ${k.teams} | ${k.primary} | ${k.balanced} | ${k.secondary} | ${k.focus} |`);
   }
   lines.push("");
   lines.push(`Drift, ${bothCount} ryttere med både gamle tal og evner. Gennemsnitlig forskel (evne regnet baglæns − gammelt tal). Bruges IKKE af profilen, der beholder de gamle tal; vises kun for at se, hvor meget evnerne er drevet:`);
