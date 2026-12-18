@@ -24,15 +24,18 @@ function writeCached(flags: Record<string, unknown>): void {
   }
 }
 
-export function useInboxDigestOptions(): InboxDigestOptions {
-  const [options, setOptions] = useState(readCached);
+// `settled` er sand, når serverens svar er kommet. Indtil da er det gemte svar
+// kun til visning: en handling, der rammer flere beskeder end på main (fx at
+// markere en samlet linje som læst), må først ske, når serveren har svaret.
+export function useInboxDigestOptions(): { options: InboxDigestOptions; settled: boolean } {
+  const [state, setState] = useState(() => ({ options: readCached(), settled: false }));
   useEffect(() => {
     let alive = true;
     void fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
       writeCached(flags);
-      if (alive) setOptions(digestOptionsFromFlags(flags));
+      if (alive) setState({ options: digestOptionsFromFlags(flags), settled: true });
     });
     return () => { alive = false; };
   }, []);
-  return options;
+  return state;
 }

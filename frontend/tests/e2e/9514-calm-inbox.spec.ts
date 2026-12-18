@@ -95,6 +95,30 @@ test("slukket kontakt: en læst auktionsgruppe forsvinder fra Ulæste som før",
   await expect(page.getByText("Nyt transfertilbud")).toBeVisible();
 });
 
+test("gemt \"tændt\", men serveren siger slukket: en samlet linje markeres ikke læst før svaret", async ({ page }) => {
+  await installNetworkMocks(page);
+  const inbox = await installInbox(page, [...ACADEMY_ROWS, ...OTHER_ROWS], {});
+  // Serverens svar holdes tilbage, til prøven slipper det (seneste route vinder).
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/feature-flags**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    await held;
+    return route.fallback();
+  });
+  await page.addInitScript(() => localStorage.setItem("cz_inbox_digests_9514", JSON.stringify({ calm_inbox_9514: true })));
+  await stabilizePage(page);
+  await login(page);
+  await page.goto("/notifications");
+  await expect(page.getByText(TITLE)).toBeVisible();
+  await page.getByText(TITLE).click();
+  expect(inbox.writes).toHaveLength(0);
+  release();
+  // Serveren vinder: otte beskeder som på main, og intet er markeret læst.
+  await expect(page.getByText("Akademi-signing gennemført")).toHaveCount(4);
+  expect(inbox.writes).toHaveLength(0);
+});
+
 test("slukket kontakt: otte beskeder som før", async ({ page }) => {
   await open(page, {});
   await expect(page.getByText(TITLE)).toHaveCount(0);
