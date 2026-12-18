@@ -550,18 +550,24 @@ test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Cod
   assert.deepEqual([...before], [0, 1]);
   assert.equal(dayLoad(plan, undefined, before), "rest");
   assert.equal(dayLoad(plan), "normal", "uden skade taeller planen som foer");
-  // Skade paa alle fem pas: feltet er tomt, ikke Hviledag.
-  const allDay = injuredSlots({ count: 3, unit: "calendar_day" }, plan, null, null);
-  assert.equal(dayLoad(plan, undefined, allDay), null);
+  // Skade paa alle fem traeningspas: feltet er tomt, ikke Hviledag. Planlagt hvile forbliver hvile.
+  const train5 = ["tempo", "tempo", "vo2max", "tempo", "tempo"];
+  assert.equal(dayLoad(train5, undefined, injuredSlots({ count: 3, unit: "calendar_day" }, train5, null, null)), null);
+  assert.equal(dayLoad(plan, undefined, injuredSlots({ count: 3, unit: "calendar_day" }, plan, null, null)), "rest");
   // Efter afregning: kvitteringens tvungne skadespauser er hvile-felter med injured.
   const rest5 = ["rest", "rest", "rest", "rest", "rest"];
   const receipt = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: true, game_day: g })) };
-  const after = injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4]);
+  const after = injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4], train5);
   assert.equal(after.size, 5);
   assert.equal(dayLoad(rest5, undefined, after), null);
   // To skadespauser og tre valgte hvilepas efter afregning: Hviledag.
   const mixed = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: g < 2, game_day: g })) };
-  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, mixed, [0, 1, 2, 3, 4])), "rest");
+  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, mixed, [0, 1, 2, 3, 4], train5)), "rest");
+  // Planlagt hvile hele dagen og skadet: stadig Hviledag, ikke tomt (#9550 kontrol 3), foer og efter afregning.
+  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 5, unit: "calendar_day" }, rest5, null, null)), "rest");
+  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4], rest5)), "rest");
+  // To haarde pas planlagt, tre hvile: skaden tager de to haarde, dagen er Hviledag.
+  assert.deepEqual([...injuredSlots({ count: 5, unit: "calendar_day" }, plan, null, null)], [0, 1]);
   // Skaden kom efter et gennemfoert haardt pas: passet taeller stadig (#9550 kontrol 2).
   const late = ["vo2max", "rest", "rest", "rest", "rest"];
   const lateReceipt = { activities: [

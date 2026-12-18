@@ -793,7 +793,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       yourDay: rowYourDay,
       effective: dayEffort(fields, efforts),
       efforts,
-      injuredSlots: injuredSlots(injury, fields, r5.settledToday?.[id], r5.settledGameDays),
+      injuredSlots: injuredSlots(injury, fields, r5.settledToday?.[id], r5.settledGameDays, planned),
       ownEffort: rowYourDay ? (levelsOn ? ownLevel : effortOf(rowYourDay.session)) : null,
       risk: typeof cond.risk === "number" ? cond.risk : null,
       verdict: assistantVerdict({
