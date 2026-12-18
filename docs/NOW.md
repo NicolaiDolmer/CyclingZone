@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (17/12 nat):** S7 åbner 26/12. **Nyt (ejer 17/12, #9435): træthed, form, skader og evner skifter SAMTIDIG, hurtigst muligt efter løbene; træning til kl. 24; etape + holdskifte: det nye hold træner; "Træn nu" låst mens S7 åbner.** Delt forløb forældet: nyt design + dom + prøve på kopi FØR byg; tidspunkt ikke valgt. S7-kalender #9432: krav ikke bestået, vises ejeren FØR skrivning; så ungdom #9164. Før skiftet: #9258 · #8931 · #8531 · #9357 · #9390 · backup-prøve. **Design (ejer 17/12, #9447):** saldo kun i menuen · filtre i tabellens ramme · nøgletal = sumlinje + antal i fanen + handlingslinje · naturlig rolle = tekst overalt. "I dag" venter på spillerne (#9173). **Fast ja fra 17/12 kl. 9 (#9447):** side rettet ind efter godkendt regel uden ny tekst merges efter grønne prøver + uafhængig kontrol + daglig før/efter-liste. **Natten: intet merges; alt er kladder.** Hold: #9388 #9397.
+> **🎯 Next action (18/12 nat):** 1) Tog: #9533 (ejer-ja, apply+verify på prod efter merge) → #9506 → #9507; #9536 deps; #9534 registret (main over 3.000-loftet, låser #9519/#9442/#9538). 2) Kontroller kører: #9479 (4), #9475 (4), #9538 (10 rettelser). 3) **Før 26/12:** #9545 bestyrelsens holdprofil fra evner (session afventer ejerens start) · prognosen #9511 → #8810 · S7-kalender på ejerens "kør" senest 19/12. 4) **I dag 18/12 m. ejeren:** Postgres-tidspunkt #6528 · testdatabase #5069 · økonomihistorik #9535 · slet konto · sæsonskiftet · XP fra P #8545 · potentiale #8855 · Liang/Koch kl. 8-10 (kopi først). **Mandag 21/12:** #8086 spillerbeskeder · #9322 priskurve · #4511/#8712/#720. **Efter 26/12:** #9143 · #9238 · #6923 · #8696 · #8923 · #9133 (B). Beslutninger 18/12 står på sagerne.
 >
-> **🤖 Working agent:** ÉN primær session (NDolmerPC, Fable) styrer alt (ejer 16/12). Status: `private-handoffs/primaer-2026-12-16/STATUS.md`. **Ejer 17/12: ingen nye sessioner uden ejerens ja; byggere aldrig på Fable; byg i skyen, pc kun til private filer.** Bølge gør #9439 #9438 #9441 #9440 færdige (kø tømt). Sky: 20 kladdespor, fordeling på #9447. Senere: #9427 · #9436 (ændres, se #9435) · #9422.
+> **🤖 Working agent:** ÉN primær session (NDolmerPC, Opus) styrer alt. Start i `private-handoffs/primaer-2026-12-16/FORTSAET-HER.md`. **Ejer 17/12 (#9470):** højst 6 åbne kladder · design på pc (højst 2-3), test/værktøjer i skyen · Opus bygger, Fable kun store domme · ingen nye sessioner uden ejerens ja. Senere: #9436 (ændres, se #9435).
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -16,7 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
-- **16/12** · merget: løbssiden #9340 #9406 #9346 · #9408 · #9391 #9399 #9412 #9410 (7.630) #9421 #9401 (7.631) #9428 #9430 (7.632) #9424 #9437 #9429.
+- **17/12** · merget: #9510 #9517 #9513 #9508 #9498 #9432 #9422 #9476 m.fl., se git-log.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

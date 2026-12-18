@@ -157,6 +157,7 @@ const SECTION_DEFS = [
       { id: "extendContract", kind: "text" },
       { id: "freeAgents", kind: "text" },
       { id: "contractWarnings", kind: "text" },
+      { id: "seasonChangeReminder", kind: "text" },
     ],
   },
   {
@@ -627,6 +628,7 @@ const FAQ_KEYS = [
   "academyIntakeExpiryFaq",
   "academySigningMidRaceFaq",
   "howToWinRace",
+  "howToWinRacePerStage", // #9357 (HELP_FAQ_FLAGS)
   "whyReportFaq",
   "riderAbilities",
   "riderRating",

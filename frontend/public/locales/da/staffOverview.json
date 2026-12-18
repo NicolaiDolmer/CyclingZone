@@ -22,6 +22,7 @@
     "ai": "AI",
     "actions": "Handlinger",
     "count": "Viser {filtered} af {total} ansatte",
+    "totalSalary": "Løn i alt for dit hold: {amount} CZ$/sæson",
     "emptyFiltered": "Ingen ansatte matcher dine filtre"
   },
   "disabled": { "title": "Ikke tilgængelig endnu", "description": "Personale-området er ikke åbnet endnu." },

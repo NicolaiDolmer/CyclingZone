@@ -38,6 +38,7 @@ test("itemFromEntry: skjult idé med kategori, publish_on_beta og epic -> issue_
   const later = itemFromEntry(entry({ roadmap_horizon: "q1_2027" }));
   assert.equal(later.horizon, "q1_2027");
   assert.equal(later.status, "active");
+  assert.equal(itemFromEntry(entry({ roadmap_horizon: "2027-01" })).horizon, "2027-01");
   assert.equal(itemFromEntry(entry({ roadmap_horizon: "next_week" })).horizon, "unscheduled");
   assert.equal(later.issue_ref, null);
 });

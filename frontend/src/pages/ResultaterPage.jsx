@@ -300,7 +300,7 @@ export default function ResultaterPage() {
     setLatestRaces(windowRaces);
 
     if (windowRaces.length) {
-      // Podiet (rank ≤ 3) hentes for 'gc' (færdige etapeløb) og 'stage' (endagsløb).
+      // Podiet (rank ≤ 3) hentes for 'gc' (færdige etapeløb og endagsløb) og 'stage' (ældre importerede endagsløb).
       // 'leader' er med for igangværende etapeløb — deres endelige 'gc'-række
       // findes først ved finalization, så podiumFor falder tilbage til seneste
       // 'leader'-snapshot (se lib/raceResultsPodium.js, #3333). Uden .lte("rank", 3)

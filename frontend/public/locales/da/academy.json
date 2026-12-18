@@ -161,6 +161,10 @@
     "confirm": { "senior": "Flyt til senior-truppen", "u23": "Flyt til U23", "junior": "Flyt til junior" },
     "confirmNone": "Flyt",
     "moveNote": "Kun truppen skifter. Løn og kontrakt forbliver præcis som nu.",
+    "races": {
+      "tooFew": "Du har {count} af mindst {min} ryttere i {race}. {missing, plural, one {Udtag en mere} other {Udtag # mere}} før start.",
+      "more": "og {count} mere"
+    },
     "errors": {
       "same_squad": "Rytteren er allerede i den trup.",
       "too_old_for_squad": "Rytteren er for gammel til {short}-truppen.",

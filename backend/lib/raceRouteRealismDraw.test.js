@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { resolveTierDraw, resolveSeasonDraw, resolveSeasonDrawVariants, resolveVariantByRaceId, drawTierAttempt, MAX_REALISM_DRAW_ATTEMPTS } from "./raceRouteRealismDraw.js";
+import { resolveTierDraw, resolveSeasonDraw, resolveSeasonDrawVariants, resolveVariantByRaceId, drawTierAttempt, seasonTargetFailures, MAX_REALISM_DRAW_ATTEMPTS, S7_MAX_DRAW_ATTEMPTS } from "./raceRouteRealismDraw.js";
 import { generateRaceStageProfiles } from "./raceStageProfileGenerator.js";
 import { scoreSeason } from "./raceRouteRealismMetrics.js";
 
@@ -157,6 +157,31 @@ test("gaten forbliver HÅRD: alle forsøg brugt → attempt 0 + exhausted + atte
 // trukket om. Nu har begge divisioner rigtige bånd — et vedvarende brud (fakeGenerator
 // der aldrig rammer et summit-finish) opfører sig derfor nøjagtig som tier 3/4 altid har:
 // alle forsøg brugt, exhausted, fald tilbage til det kanoniske træk.
+test("#9431: ekstra krav til trækket afgør hvilket forsøg der vinder; uden dem er intet ændret", () => {
+  const args = { tier: 3, seedRaces: tier3SeedRaces(), generateProfiles: fakeGenerator(0), maxAttempts: S7_MAX_DRAW_ATTEMPTS };
+  let calls = 0;
+  const passFrom = (n) => () => (calls++ < n ? ["målet er brudt"] : []);
+  const late = resolveTierDraw({ ...args, extraFailures: passFrom(40) });
+  assert.equal(late.attempt, 40, "søgningen skal række længere end de gamle 12 forsøg");
+  assert.deepEqual(late.firstDrawFailures, ["målet er brudt"]);
+  calls = 0;
+  const never = resolveTierDraw({ ...args, extraFailures: passFrom(Infinity) });
+  assert.equal(never.exhausted, true);
+  assert.equal(never.attemptsTried, S7_MAX_DRAW_ATTEMPTS);
+  assert.equal(S7_MAX_DRAW_ATTEMPTS, 60, "loftet er ejerens (16/12)");
+  assert.deepEqual(resolveTierDraw({ ...args, extraFailures: null }), resolveTierDraw(args));
+});
+
+test("#9431: seasonTargetFailures dømmer terræn, afslutninger og hver etape", () => {
+  const stage = { profile_type: "flat", finale_type: "flat_sprint", distance_km: 170, climbs: [], sectors: [], sprints: [] };
+  const seedRace = { id: "a", name: "Kun fladt", race_type: "stage_race", race_class: "ProSeries", stages: 20 };
+  const failures = seasonTargetFailures({ tier: 3, seasonNumber: 7, drawn: [{ seedRace, stages: Array.from({ length: 20 }, (_, i) => ({ ...stage, stage_number: i + 1 })) }] });
+  const has = (pattern) => assert.ok(failures.some((f) => pattern.test(f)), `${pattern} mangler i:\n${failures.join("\n")}`);
+  has(/finish share "up"/);
+  has(/finish share "flatSprint"/);
+  has(/high_mountain/);
+});
+
 test("#3469: tier 1/2 er nu REALISME-GATEDE ligesom tier 3/4 — et vedvarende brud udtømmer alle forsøg", () => {
   const draw = resolveTierDraw({ tier: 2, seedRaces: tier3SeedRaces(), generateProfiles: fakeGenerator(Infinity) });
   assert.equal(draw.exhausted, true);
