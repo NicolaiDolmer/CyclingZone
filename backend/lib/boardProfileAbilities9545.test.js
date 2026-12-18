@@ -281,7 +281,7 @@ test("1A: tydelig margen eller slukket kontakt ændrer intet", () => {
 test("1A: en forskel på præcis grænsen tæller som inden for, trods flydende komma", () => {
   const filled = [withAlias(withoutStats(legacyRider(CLIMBER)))];
   const next = 63.4;
-  const top = Math.round((next + BOARD_PROFILE_NEAR_TIE_MARGIN) * 10) / 10; // 64.4 − 63.4 > 1 i flydende komma
+  const top = Math.round((next + BOARD_PROFILE_NEAR_TIE_MARGIN) * 10) / 10; // differencen ligger lidt over grænsen i flydende komma
   assert.ok(top - next > BOARD_PROFILE_NEAR_TIE_MARGIN, "prøven skal ramme flydende komma-fejlen");
   assert.equal(isNearTie(top, next), true);
   assert.deepEqual(applyNearTieBalanced([["sprint", top], ["gc", next]], filled), { primary: "balanced", secondary: "sprint" });
