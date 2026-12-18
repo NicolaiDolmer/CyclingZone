@@ -320,6 +320,7 @@
     "ui_prefs_read_failed": "Tes choix d'affichage n'ont pas pu être chargés. La page utilise ses réglages par défaut.",
     "ui_prefs_unavailable": "Pour l'instant, ton choix d'affichage est gardé sur cet appareil seulement.",
     "ui_prefs_write_failed": "Ton choix d'affichage n'a pas pu être enregistré. Réessaie dans un instant.",
+    "ui_prefs_conflict": "Ton choix d'affichage a été modifié sur un autre appareil. Ta modification a été ajoutée par-dessus.",
     "saved_filter_name_empty": "Donne un nom au filtre",
     "saved_filter_name_too_long": "Le nom peut contenir jusqu'à 50 caractères",
     "saved_filter_too_large": "Ce filtre a trop de réglages pour être enregistré",
