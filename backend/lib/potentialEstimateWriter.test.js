@@ -10,7 +10,7 @@ import { PRIVATE_CONFIG_KEYS, privateConfigHash, validatePrivateConfigValue } fr
 import {
   POTENTIAL_ESTIMATE_PARAMS_KEY, POTENTIAL_ESTIMATES_TABLE, formerRiderKnowledgeSteps, knowledgeForOrigin,
   loadEstimateDevelopmentXp, loadEstimateTeamIds, loadEstimateWriteConfig, loadExpectedTops,
-  planTeamEstimates, planTeamEstimatesFromDb, recordScoutLooks, scoutKnowledgeForWrite, writeTeamEstimates,
+  planTeamEstimates, planTeamEstimatesFromDb, raiseEstimatesToLowest, recordScoutLooks, scoutKnowledgeForWrite, writeTeamEstimates,
 } from "./potentialEstimateWriter.js";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import { expectedTopRating } from "./developmentXpExpectedTop.ts";
@@ -862,11 +862,12 @@ test("XP: cachen regner og læser en rytter én gang på tværs af hold, med sam
   const cache = new Map();
   const first = await loadExpectedTops(sb, ["r1"], XP, { cache });
   const second = await loadExpectedTops(sb, ["r1", "r1"], XP, { cache });
-  assert.equal(first.get("r1"), xpTruth());
-  assert.deepEqual([...second], [["r1", xpTruth()]]);
+  const { lowest } = first.get("r1");
+  assert.ok(lowest < xpTruth(), "bunden er lavere end det sande tal");
+  assert.deepEqual([...second], [["r1", { top: xpTruth(), lowest }]]);
   assert.deepEqual(reads, { riders: 1, rider_derived_abilities: 1 });
   const uncached = await loadExpectedTops(sb, ["r1"], XP);
-  assert.equal(uncached.get("r1"), xpTruth());
+  assert.deepEqual(uncached.get("r1"), { top: xpTruth(), lowest });
   assert.equal(reads.riders, 2, "uden cache læses der som før");
 });
 
@@ -883,4 +884,58 @@ test("planTeamEstimatesFromDb planlægger uden at skrive, og writeTeamEstimates 
   assert.deepEqual(sb.state[POTENTIAL_ESTIMATES_TABLE].map(({ id: _id, ...row }) => row), plan.rows);
   const empty = await planTeamEstimatesFromDb({ supabase: sb, teamId: "t1", riders: [], trigger: "backfill", config });
   assert.deepEqual(empty, { rows: [], counts: { written: 0, changed: 0, kept: 0, noKnowledge: 0, noCeiling: 0 }, context: null });
+});
+
+// ── Bunden (#9230) ─────────────────────────────────────────────────────────
+
+const estimateRow = (team_id, value, patch = {}) => ({
+  rider_id: "r1", team_id, value, certainty: "unsure", uncertainty: 8, knowledge_key: "s1t1", ceiling_at_write: 70, previous_value: null, previous_certainty: null, changed_at: null, ...patch,
+});
+
+test("bunden: det daglige løft retter kun skøn under rytterens lavest mulige top, og kun tallet", async () => {
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9), estimateRow("t2", probe), estimateRow("t3", probe + 4)] });
+  const run = () => raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) });
+  assert.deepEqual(await run(), { checked: 3, raised: 1 });
+  const [low, at, over] = sb.state[POTENTIAL_ESTIMATES_TABLE];
+  assert.deepEqual(low, estimateRow("t1", probe, { previous_value: probe - 9, previous_certainty: "unsure", changed_at: NOW }));
+  assert.deepEqual(at, estimateRow("t2", probe));
+  assert.deepEqual(over, estimateRow("t3", probe + 4));
+  assert.deepEqual(await run(), { checked: 3, raised: 0 }, "anden kørsel retter intet");
+});
+
+test("bunden afhænger ikke af det skjulte potentiale, og løftet læser det aldrig", async () => {
+  const lowest = async (potentiale) => (await loadExpectedTops(xpClient({ riders: [{ ...XP_RIDER, potentiale }] }), ["r1"], XP)).get("r1").lowest;
+  assert.equal(await lowest(1), await lowest(6));
+  const src = readFileSync(new URL("./potentialEstimateWriter.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("export async function raiseEstimatesToLowest"), src.indexOf("/** Hold der kan se et skøn"));
+  assert.ok(body.length > 500 && !/potentiale|talent_ceiling/.test(body));
+});
+
+test("bunden: slukket skrivning eller ingen XP-model retter intet", async () => {
+  const rows = { [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", 1)] };
+  const off = xpClient({ ...rows, app_config: [{ key: "potential_estimate_writes", value: "off" }] });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: off, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 0, raised: 0 });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: xpClient(rows), developmentXp: null, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 0, raised: 0 });
+});
+
+test("bunden: et samtidigt kig, der ændrer ordet og beholder tallet, får ikke historikken overskrevet (#9511 P1)", async () => {
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9)] });
+  // Kigget lander mellem løftets læsning og dets skrivning: nyt ord, samme tal.
+  const from = sb.from.bind(sb);
+  sb.from = (table) => {
+    const query = from(table);
+    if (table !== POTENTIAL_ESTIMATES_TABLE) return query;
+    const update = query.update.bind(query);
+    query.update = (patch) => {
+      Object.assign(sb.state[POTENTIAL_ESTIMATES_TABLE][0], { certainty: "fair", previous_certainty: "unsure", changed_at: "2026-11-08T13:00:00.000Z" });
+      return update(patch);
+    };
+    return query;
+  };
+  await raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) });
+  const [row] = sb.state[POTENTIAL_ESTIMATES_TABLE];
+  assert.equal(row.certainty, "fair");
+  assert.notEqual(row.previous_certainty === "unsure" && row.changed_at === NOW, true, "historikken siger, at ordet skiftede ved løftet, men det var kigget");
 });

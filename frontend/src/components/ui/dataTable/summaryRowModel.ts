@@ -20,6 +20,8 @@ export interface SummaryColumn<Row = any, Node = any> {
   fold?: boolean;
   /** Kolonnens tal i sumlinjen, regnet på de viste rækker. Udeladt = tom celle. */
   summary?: (rows: Row[]) => Node;
+  /** Kolonnen får altid plads til hele summen (tal og enhed på én linje). */
+  summaryKeep?: boolean;
   [extra: string]: any;
 }
 

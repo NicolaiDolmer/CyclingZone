@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import type { DevelopmentXpParams } from "./developmentXp.ts";
 import {
-  STANDARD_CAREER, expectedCareer, expectedTopRating, standardCareerShares,
+  STANDARD_CAREER, expectedCareer, expectedTopRating, lowestTopRating, standardCareerShares,
 } from "./developmentXpExpectedTop.ts";
 import type { ExpectedTopRider } from "./developmentXpExpectedTop.ts";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
@@ -183,4 +183,15 @@ test("samme sande tal som 10-sæsoners-kørslen måler sine gates på", async ()
 test("ukendt potentiale giver aldrig mere end bundens potentiale", () => {
   const r = rider({ age: 19, abilities: flat(40) });
   assert.equal(expectedTopRating({ ...r, potentiale: null }, params), expectedTopRating({ ...r, potentiale: 1 }, params));
+});
+
+test("den lavest mulige top: aldrig over toppen for noget potentiale, og uafhængig af det skjulte (#9230)", () => {
+  for (const age of [17, 21, 28, 34]) {
+    const low = lowestTopRating(rider({ age }), params) as number;
+    assert.ok(low >= ratingNow(rider({ age })));
+    for (const potentiale of [1, 2.5, 4, 6]) {
+      assert.ok((expectedTopRating(rider({ age, potentiale }), params) as number) >= low);
+      assert.equal(lowestTopRating(rider({ age, potentiale }), params), low);
+    }
+  }
 });

@@ -61,7 +61,8 @@ export function compareRidersByFilter(a, b, filters) {
   // placeres `null` EKSPLICIT sidst, uanset sorteringsretning (samme kontrakt
   // som useTableSort.js's sortRows for de tabeller der ikke driver herfra).
   // #8523: prognosen (_progValue) er null for forbi toppen og uden skøn og følger samme kontrakt.
-  if (filters.sort === "_scoutMid" || filters.sort === "_progValue") {
+  // #9447: Bedste rolle nu (_bestRoleRank, det viste ords plads i alfabetet) ligeså: uden rolle = sidst.
+  if (filters.sort === "_scoutMid" || filters.sort === "_progValue" || filters.sort === "_bestRoleRank") {
     const aVal = a[filters.sort];
     const bVal = b[filters.sort];
     const aNil = aVal == null;

@@ -1196,7 +1196,7 @@ features:
     ssot: docs/PROGRESSION_RULES.md
     epic: 6110
     verified: 2026-11-29
-    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05."
+    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05. #9230 (ejer 17/12): samme beregning giver også prognosen pr. ryttertype."
     decision: goer-faerdigt
     decide_by: 2026-12-06
 

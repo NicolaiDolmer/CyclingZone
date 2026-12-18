@@ -106,9 +106,7 @@
   },
   "potentialEstimate": {
     "learningBody": "His first estimate comes after his first trainings on your team.",
-    "notAFactLong": "An estimate, not a fact. Even a confident read can land slightly off.",
     "builtOnLabel": "Built on",
-    "builtOnOwn": "His training on your team",
     "learnOwnRiders": "You learn more about your own riders as they train with you.",
     "builtOnNamed": "{count, plural, one {# look} other {# looks}} by {name} (tier {tier} scout)",
     "builtOnDefault": "{count, plural, one {# look} other {# looks}} by your default scout (rating {overall})",

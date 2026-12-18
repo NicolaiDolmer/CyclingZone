@@ -1,13 +1,10 @@
 // #4500 / #4498 forward-guard: de to elementer der baerte appens taetteste
 // rage-click-klynger maa ikke falde tilbage til inert tekst.
 //
-// #4500 (/team): meta-linjen under holdnavnet stod med balancen i
-// `text-cz-accent-t`. Guld-tekst er per TASTE §6 fork 3 forbeholdt quiet
-// actions og aktiv fane — altsaa appens eget link-signal — men elementet var et
-// <span> uden destination. Clarity 25/8-5/9 maalte 225 doede klik og 42 rage
-// clicks paa netop den linje. Samme klasse som #1421 ("Loen-tal paa /team —
-// rage + dead clicks, forventet drill-down") og samme svar som #3188 gav
-// holdnavnet: destinationen findes, saa link i stedet for at fjerne signalet.
+// #4500 (/team): balancen stod i guld uden destination (225 doede klik, 42 rage
+// clicks 25/8-5/9). Ejerens valg 17/12 (#9447) fjernede hele raekken med store
+// tal: saldoen staar kun i menuen, loen og vaerdi som sum under deres kolonner.
+// Vagten holder raekken vaek og forbyder guld-tal i tabellen.
 //
 // #4498 (/riders/:id): switcher-barens hint var strengen "‹ › skift rytter".
 // De to glyffer laeste som endnu et par pile-knapper ved siden af de RIGTIGE
@@ -27,38 +24,41 @@ const teamPageSource = readFileSync(join(here, "TeamPage.jsx"), "utf8")
   .replace(/\r\n/g, "\n");
 const localesDir = join(here, "..", "..", "public", "locales");
 
-// #8278: meta-linjen er nu kittets HeroStats (rettelse 8). Blokken er fra
-// `<HeroStats` til næste `/>` på egen linje efter items-arrayet.
-function metaLineBlock(): string {
-  const start = teamPageSource.indexOf("<HeroStats");
-  assert.notEqual(start, -1, "holdets tal skal stå i HeroStats i TeamPage.jsx");
-  const end = teamPageSource.indexOf("]}\n      />", start);
-  assert.notEqual(end, -1);
-  return teamPageSource.slice(start, end);
-}
-
-test("#4500 balancen paa /team er et link, ikke guld-tekst uden destination", () => {
-  const block = metaLineBlock();
-  assert.match(
-    block,
-    /label: t\("auctions:stats\.balance"\),\s*value: <Link to="\/finance" className="text-cz-accent-t/,
-    "guld-balancen skal foere til /finance — guld-tekst uden destination var 42 rage clicks",
-  );
+test("#9447 Mit hold har ingen raekke med store tal og ingen saldo over fanerne", () => {
+  assert.doesNotMatch(teamPageSource, /HeroStats/, "noegletallene staar i fanen, sumlinjen og undertitlen");
+  assert.doesNotMatch(teamPageSource, /auctions:stats\.balance/, "saldoen staar kun i menuen (ejer 17/12, valg 1)");
+  assert.match(teamPageSource, /t\("manager\.division", \{ n: team\.division \}\)/, "divisionen staar i undertitlen");
 });
 
-test("#4500 loen pr. saeson og division paa /team har hver sin destination", () => {
-  const block = metaLineBlock();
-  assert.match(block, /label: t\("page\.stats\.salaryPerSeason"\),\s*value: <Link to="\/finance"/, "loen/saeson skal foere til /finance");
-  assert.match(block, /label: t\("manager\.thDivision"\),\s*value: <Link to="\/standings"/, "division skal foere til /standings");
+test("#9447 vaerdi og loen: rene tal i raekkerne, CZ$ kun i sumlinjen, aldrig guld", () => {
+  const value = teamPageSource.match(/key: "value",[\s\S]*?\n {4}\},/)?.[0] ?? "";
+  const salary = teamPageSource.match(/key: "salary",[\s\S]*?\n {4}\},/)?.[0] ?? "";
+  for (const block of [value, salary]) {
+    const cell = block.match(/render: .*/)?.[0] ?? "";
+    const sum = block.match(/summary: \(rows\) =>.*/)?.[0] ?? "";
+    assert.match(cell, /formatNumber\(/);
+    assert.doesNotMatch(cell, /formatCz|CZ\$/, "ejer 17/12: CZ$ kun i sumlinjen");
+    assert.match(sum, /formatCz\(/, "summen staar under sin egen kolonne med CZ$");
+    assert.doesNotMatch(block, /text-cz-accent/);
+  }
 });
 
-test("#4500 meta-linjen har ingen tilbagevendende guld-span uden destination", () => {
-  const block = metaLineBlock();
-  assert.doesNotMatch(
-    block,
-    /<span className="text-cz-accent-t/,
-    "guld-tekst i meta-linjen skal vaere et link — et guld-<span> er en doed affordance",
-  );
+test("#9447 sumlinjen: tal efter navnet, sand etiket og ingen NaN", () => {
+  const columns = teamPageSource.match(/const overviewColumns = \[\n[\s\S]*?\n {2}\];/)?.[0] ?? "";
+  const nameAt = columns.indexOf("\n    nameColumn,");
+  const firstSum = columns.indexOf("summary:");
+  // En sum i en kolonne før navnet ville stå under etiketten og forsvinde uden advarsel.
+  assert.ok(nameAt > 0 && firstSum > nameAt, "kolonner med en sum skal stå efter navnet");
+  for (const column of ["nationColumn", "nameColumn"]) {
+    const block = teamPageSource.match(new RegExp(`const ${column} = \\{\\n[\\s\\S]*?\\n {2}\\};`))?.[0] ?? "";
+    assert.ok(block, column);
+    assert.doesNotMatch(block, /\bsummary:/, column);
+  }
+  // Etiketten tæller de samme rækker, som tabellen viser og lægger sammen; ingen sideinddeling.
+  assert.match(teamPageSource, /rows=\{tableEngine\.ready \? displayRiders : \[\]\}/);
+  assert.match(teamPageSource, /summaryLabel=\{[^}]*t\("squad\.summary\.total", \{ count: displayRiders\.length \}/);
+  assert.doesNotMatch(teamPageSource, /pagination|pageSize/i);
+  assert.equal(columns.match(/formatCz\(sumOf\(rows\.map\(/g)?.length, 2, "summerne tåler manglende beløb");
 });
 
 // #4498: begge sprog. Hintet staar mellem to rigtige prev/next-knapper, saa en
