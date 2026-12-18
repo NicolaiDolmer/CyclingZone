@@ -2,7 +2,7 @@ import { authLandingPlugin } from "./vite-plugins/auth-landing.ts";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // #9089: React Compiler (automatisk memoisering), se vite-plugins/react-compiler.js.
-import { reactCompilerPlugin } from "./vite-plugins/react-compiler.js";
+import { reactCompilerModeMarker, reactCompilerPlugin } from "./vite-plugins/react-compiler.js";
 import tailwindcss from "@tailwindcss/vite";
 import { tailwindV3CompatPlugin } from "./vite-plugins/tailwind-v3-compat.ts";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
@@ -152,6 +152,7 @@ export default defineConfig({
     authLandingPlugin(),
     react(),
     reactCompilerPlugin(),
+    reactCompilerModeMarker(),
     // #6271: Tailwind 4 via its Vite plugin (replaces the PostCSS plugin +
     // autoprefixer + postcss.config.js). Config lives in src/index.css @theme.
     // optimize:false + tailwindV3CompatPlugin right after it: see that file —

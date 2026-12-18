@@ -1,10 +1,14 @@
 // Gengivelsestælleren (#9089) som eget modul, så den kan prøves mod kendte
 // renderantal (renderCounter.test.ts) og bruges af render-count.spec.ts.
 //
-// Sådan tælles: en stub af React DevTools' globale hook (som også prod-buildet
-// kalder) får hver commit. Kun de fibre React faktisk arbejdede på i commit'en
-// besøges (et urørt undertræ genbruger forældrens gamle child-fiber), og en
-// komponent tæller, når React satte PerformedWork-flaget (= render kørt).
+// Hvad tallet er: KOMPONENTARBEJDE REGISTRERET VED COMMIT, ikke antal kald af
+// render-funktionen. En stub af React DevTools' globale hook (som også
+// prod-buildet kalder) får hver commit, og en komponent tæller én gang pr.
+// commit, hvis React satte PerformedWork-flaget på dens fiber. Kun de fibre,
+// React arbejdede på i commit'en, besøges (et urørt undertræ genbruger
+// forældrens gamle child-fiber). Kalder React render to gange i samme commit
+// (fx en state-opdatering under render eller en afbrudt og genstartet
+// gengivelse), tæller det stadig som én (kontrol 18/12).
 //
 // Funktionen sendes til browseren med page.addInitScript og må derfor ikke
 // bruge noget uden for sin egen krop.

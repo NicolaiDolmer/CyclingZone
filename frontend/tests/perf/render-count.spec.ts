@@ -1,6 +1,6 @@
 // Gengivelsestæller for tunge sider (#9089, React Compiler før/efter).
 //
-// Tæller hvor mange gange React-komponenter køres (render-funktionen kaldt) på
+// Tæller komponentarbejde registreret ved commit (se renderCounter.ts) på
 // Mit hold, rytterdatabasen og løbssiden: først indlæsningen, derefter et par
 // faste tryk. Tallet er det React Compiler skal sænke: en memoiseret komponent
 // springes over, når dens props er uændrede.
@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import process from "node:process";
 import { installRenderCounter, type Stats } from "./renderCounter.ts";
-import { reactCompilerMode } from "../../vite-plugins/react-compiler.js";
+import { REACT_COMPILER_MODE_FILE, reactCompilerMode } from "../../vite-plugins/react-compiler.js";
 import { installNetworkMocks, login, stabilizePage, json, raceResultsRoute } from "../e2e/fixtures.js";
 
 // Bygget og målingen læser samme miljøvariabel; serveren genbruges aldrig
@@ -122,6 +122,10 @@ const results: Record<string, { label: string; path: string; runs: Array<{ compi
 
 for (const scenario of SCENARIOS) {
   test(`render count: ${scenario.label}`, async ({ page }) => {
+    // Bygget skal have samme tilstand som den, resultatet gemmes under.
+    const built = await page.request.get(`/${REACT_COMPILER_MODE_FILE}`);
+    expect(built.ok(), "bygget mangler react-compiler-mode.txt (VITE_E2E=1?)").toBe(true);
+    expect((await built.text()).trim(), "bygget har en anden compiler-tilstand end målingen").toBe(COMPILER);
     await page.clock.setFixedTime(FROZEN_NOW);
     await stabilizePage(page);
     await installNetworkMocks(page);

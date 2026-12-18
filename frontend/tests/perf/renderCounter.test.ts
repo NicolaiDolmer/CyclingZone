@@ -1,4 +1,6 @@
 // Kontrol af gengivelsestælleren mod kendte renderantal (#9089, kontrol 18/12).
+// Her kalder hver komponent render én gang pr. commit, så komponentarbejde pr.
+// commit og antal kald er det samme. Det er de ikke altid (se renderCounter.ts).
 //
 // Komponenterne tæller selv, hvor mange gange deres render-funktion kaldes, og
 // tælleren skal give præcis samme tal. Prøven bruger Reacts prod-build (som

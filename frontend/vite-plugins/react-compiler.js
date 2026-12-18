@@ -48,3 +48,22 @@ export function reactCompilerPlugin({ env = process.env } = {}) {
   preset.rolldown.filter.id = { include: mode === "ui" ? UI : SRC, exclude: NEVER };
   return babel({ presets: [preset] });
 }
+
+// Kun e2e-bygget (VITE_E2E=1): skriver den byggede tilstand som
+// dist/react-compiler-mode.txt. Gengivelsestælleren læser filen fra den kørende
+// server og afviser målingen, hvis bygget har en anden tilstand end den, der
+// står i resultatet (kontrol 18/12). Prod-bygget får ingen fil.
+export const REACT_COMPILER_MODE_FILE = "react-compiler-mode.txt";
+
+export function reactCompilerModeMarker({ env = process.env } = {}) {
+  if (env.VITE_E2E !== "1") return null;
+  const mode = reactCompilerMode(env);
+  return {
+    name: "cz-react-compiler-mode",
+    apply: "build",
+    applyToEnvironment: (environment) => environment.name === "client",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: REACT_COMPILER_MODE_FILE, source: mode });
+    },
+  };
+}
