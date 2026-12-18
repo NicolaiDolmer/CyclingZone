@@ -410,5 +410,14 @@
     "all": "Alle opslag",
     "mine": "Mine opslag",
     "others": "Andre managere"
+  },
+  "marketColumns": {
+    "groups": {
+      "rider": "Rytter",
+      "level": "Niveau",
+      "economy": "Økonomi",
+      "abilities": "Evner",
+      "action": "Handling"
+    }
   }
 }

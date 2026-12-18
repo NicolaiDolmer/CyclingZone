@@ -1,0 +1,294 @@
+// #9329 · Transfers (Marked) på tabelstandarden (TASTE P25, variant B) bag
+// `tanstack_table_9074`.
+//
+// Kontakten slukket: den hidtidige tabel, intet nyt netværkskald.
+// Kontakten tændt på computer: den fælles TanstackDataTable tegner tabellen
+// (ejerens krav 17/12), rækkerne er 33 px, kontroller 26 px, flag og navn står
+// fast til venstre, rækkehandlingen til højre, og scrollbaren står nederst på
+// skærmen. Kolonnearket skjuler kolonner gennem tabellens model og gemmer valget.
+// Telefon: præcis samme DOM med kontakten tændt som slukket.
+import type { Page, Route } from "@playwright/test";
+import { test, expect } from "./e2e-base.js";
+import { corsHeaders, installNetworkMocks, json, stabilizePage, TEST_USER } from "./fixtures.js";
+import { ABILITY_KEYS, buildListings } from "./9329-transfers-table.fixture.ts";
+
+const LISTINGS = buildListings(40);
+const LEGACY_KEY = "cz-market-visible-stats";
+const PREF_KEY = "table_hidden_columns_transfers";
+
+interface Setup {
+  flagOn: boolean;
+  /** Kontoens gemte valg (GET /api/me/ui-prefs). Udeladt = intet gemt. */
+  storedPrefs?: Record<string, unknown>;
+  /** Det gamle valg på enheden: de SYNLIGE evner (useStatsToggle). */
+  legacyVisible?: string[];
+}
+
+async function setup(page: Page, { flagOn, storedPrefs, legacyVisible }: Setup) {
+  const prefCalls: { method: string; body: unknown }[] = [];
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.addInitScript(
+    ({ user, legacyKey, legacy }) => {
+      localStorage.setItem("sb-cycling-zone-e2e-auth-token", JSON.stringify({
+        access_token: "e2e-access-token", refresh_token: "e2e-refresh-token", token_type: "bearer", expires_at: 1893456000, user,
+      }));
+      if (legacy) localStorage.setItem(legacyKey, JSON.stringify(legacy));
+    },
+    { user: TEST_USER, legacyKey: LEGACY_KEY, legacy: legacyVisible ?? null },
+  );
+  const preflight = (route: Route) => route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+  await page.route("**/api/transfers", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : route.request().method() === "GET" ? json(route, LISTINGS) : route.fallback()));
+  await page.route("**/api/transfers/swaps", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : json(route, { sent: [], received: [] })));
+  if (flagOn) {
+    await page.route("**/api/feature-flags", (route) => (route.request().method() === "OPTIONS" ? preflight(route) : json(route, { flags: { tanstack_table_9074: true } })));
+  }
+  await page.route("**/api/me/ui-prefs", (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return preflight(route);
+    prefCalls.push({ method: request.method(), body: request.method() === "PUT" ? JSON.parse(request.postData() || "{}") : null });
+    return json(route, request.method() === "PUT" ? { ok: true } : { prefs: storedPrefs ?? {} });
+  });
+  return { prefCalls };
+}
+
+async function openMarket(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto("/transfers?tab=market");
+  await expect(page.locator("table[data-sortable] tbody tr").first()).toBeVisible();
+  await expect(page.locator("table[data-sortable] tbody tr")).toHaveCount(LISTINGS.length);
+}
+
+/** Tabellens mål, læst i browseren. */
+function measure(page: Page) {
+  return page.evaluate(() => {
+    const table = document.querySelector("table[data-sortable]") as HTMLTableElement;
+    const rows = [...table.querySelectorAll("tbody tr")];
+    const scroller = table.parentElement as HTMLElement;
+    const rail = document.querySelector("[data-table-rail]");
+    const viewport = window.innerHeight;
+    return {
+      engine: table.closest("[data-table-engine]")?.getAttribute("data-table-engine") ?? null,
+      frame: table.closest("[data-table-frame]")?.getAttribute("data-table-frame") ?? null,
+      tablesInMain: document.querySelectorAll("main table").length,
+      tablesInEngine: document.querySelectorAll("[data-table-engine='tanstack'] table").length,
+      scrollerClass: scroller.className,
+      // Sidste række står på tabellens kant og er en halv pixel lavere; alle andre er ens.
+      rowHeights: [...new Set(rows.slice(0, -1).map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10))],
+      lastRowHeight: Math.round(rows[rows.length - 1].getBoundingClientRect().height * 10) / 10,
+      wholeRowsAboveFold: rows.filter((r) => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= viewport; }).length,
+      controlHeights: [...new Set([...table.querySelectorAll("tbody button")].map((b) => Math.round(b.getBoundingClientRect().height)))],
+      overflows: scroller.scrollWidth > scroller.clientWidth + 1,
+      scrollerBottom: Math.round(scroller.getBoundingClientRect().bottom),
+      railBottom: rail ? Math.round(rail.getBoundingClientRect().bottom) : null,
+      viewport,
+    };
+  });
+}
+
+const headerNames = (page: Page) => page.locator("table[data-sortable] thead th").allInnerTexts();
+
+test.describe("computer 1440 x 900", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
+  });
+
+  test("kontakten slukket: den hidtidige tabel tegnes, og kontoens valg hentes ikke", async ({ page }) => {
+    const { prefCalls } = await setup(page, { flagOn: false });
+    await openMarket(page, 1440, 900);
+    const m = await measure(page);
+    expect(m.engine).toBeNull();
+    expect(m.frame).toBeNull();
+    await expect(page.locator("[data-table-engine]")).toHaveCount(0);
+    await expect(page.locator("[data-table-rail]")).toHaveCount(0);
+    // Den hidtidige rulleboks (100dvh minus den faste --table-sticky-offset).
+    expect(m.scrollerClass).toContain("table-sticky-offset");
+    // Som i dag: 45 px rækker og 30 px knap.
+    expect(m.rowHeights).toEqual([45]);
+    expect(m.controlHeights).toContain(30);
+    // Nation er sin egen kolonne (ingen flag i navnecellen), og evnevælgeren er den gamle.
+    await expect(page.locator("[data-market-name-cell]")).toHaveCount(0);
+    await expect(page.getByTestId("table-columns-open")).toContainText(`${ABILITY_KEYS.length}/${ABILITY_KEYS.length}`);
+    // Intet nyt netværkskald, og intet nyt gemt valg.
+    expect(prefCalls).toEqual([]);
+  });
+
+  test("kontakten tændt: TanstackDataTable tegner tabellen, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const m = await measure(page);
+    // Ejerens krav 17/12: tabellen SKAL køre på TanStack.
+    expect(m.engine).toBe("tanstack");
+    expect(m.frame === "page" || m.frame === "box").toBe(true);
+    // Sidens eneste tabel er den fælles TanStack-tabel.
+    expect(m.tablesInMain).toBe(1);
+    expect(m.tablesInEngine).toBe(1);
+    // Den gamle rulleboks med den faste 240 px bruges ikke.
+    expect(m.scrollerClass).not.toContain("table-sticky-offset");
+    await expect(page.locator("table[data-sortable]")).toHaveAttribute("aria-rowcount", String(LISTINGS.length + 1));
+  });
+
+  test("kontakten tændt: rækker 33 px, kontroller 26 px, og scrollbaren står nederst på skærmen", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const m = await measure(page);
+    expect(m.rowHeights).toEqual([33]);
+    expect(m.lastRowHeight).toBeGreaterThanOrEqual(32.5);
+    expect(m.lastRowHeight).toBeLessThanOrEqual(33);
+    expect(Math.max(...m.controlHeights)).toBeLessThanOrEqual(26);
+    await expect(page.locator("[data-testid^='market-action-']").first()).toHaveJSProperty("offsetHeight", 26);
+    // Tabellen er bredere end rammen, så der er noget at rulle.
+    expect(m.overflows).toBe(true);
+    if (m.frame === "page") {
+      // Siden ruller; skinnen med scrollbaren står fast på skærmens nederste kant.
+      expect(m.railBottom).toBe(m.viewport);
+    } else {
+      // Fallback: boksen er målt fra sin egen top, så dens bund står på skærmen.
+      expect(m.scrollerBottom).toBeLessThanOrEqual(m.viewport);
+    }
+  });
+
+  test("kontakten tændt: overskriften følger siden, flag og navn står fast til venstre og handlingen til højre", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const frame = page.locator("[data-table-frame] [role='region']");
+    const firstRow = page.locator("table[data-sortable] tbody tr").first();
+    const nameCell = firstRow.locator("td", { has: page.locator("[data-market-name-cell]") });
+    const actionCell = firstRow.locator("td").last();
+    // Flaget står i den faste navnecelle (nation og navn står fast sammen).
+    await expect(nameCell.locator("[data-market-name-cell] [role='img']").first()).toBeVisible();
+
+    // Vandret rul: navnet bliver ved rammens venstre kant, handlingen ved den højre.
+    await frame.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    await expect.poll(() => frame.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+    const box = await frame.boundingBox();
+    const name = await nameCell.boundingBox();
+    const action = await actionCell.boundingBox();
+    expect(Math.round(name!.x)).toBe(Math.round(box!.x));
+    expect(Math.round(action!.x + action!.width)).toBe(Math.round(box!.x + box!.width));
+    await expect(nameCell).toContainText(/\S/);
+
+    // Lodret rul på siden: overskriften står øverst på skærmen (i sidens form).
+    const mode = await page.locator("[data-table-frame]").getAttribute("data-table-frame");
+    if (mode === "page") {
+      await page.evaluate(() => window.scrollTo(0, 500));
+      await expect.poll(() => page.evaluate(() => Math.round(document.querySelector("table[data-sortable] thead th")!.getBoundingClientRect().top))).toBe(0);
+    }
+  });
+
+  test("kontakten tændt: kolonnearket viser alle kolonner i grupper og skjuler gennem tabellens model", async ({ page }) => {
+    const { prefCalls } = await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    const total = 1 + 8 + ABILITY_KEYS.length + 1; // navn, 8 faste, evnerne, handling
+    const open = page.getByTestId("table-columns-open");
+    await expect(open).toContainText(`${total}/${total}`);
+    await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(1);
+
+    await open.click();
+    const sheet = page.getByRole("dialog");
+    for (const group of ["Rytter", "Niveau", "Økonomi", "Evner", "Handling"]) {
+      await expect(sheet.getByRole("heading", { name: group, exact: true })).toBeVisible();
+    }
+    // Navnet og rækkehandlingen er låst.
+    await expect(sheet.locator("section[aria-labelledby='cols-group-rider'] li button").first()).toBeDisabled();
+    await expect(sheet.locator("section[aria-labelledby='cols-group-action'] li button")).toBeDisabled();
+
+    // Én kolonne fra: den forsvinder fra tabellen, og valget sendes til kontoen.
+    await sheet.getByRole("button", { name: "Sælger", exact: true }).click();
+    await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(0);
+    await expect(open).toContainText(`${total - 1}/${total}`);
+    await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ prefs: { [PREF_KEY]: "seller" } });
+
+    // «Skjul alle» i gruppen Evner fjerner alle evnekolonner.
+    await sheet.locator("section[aria-labelledby='cols-group-abilities']").getByRole("button", { name: "Skjul alle" }).click();
+    await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
+    expect((await headerNames(page)).some((h) => /^CLM/.test(h.trim()))).toBe(false);
+    // Rækkerne er stadig 33 px, og handlingen står der endnu.
+    expect((await measure(page)).rowHeights).toEqual([33]);
+    await expect(page.locator("[data-testid^='market-action-']")).toHaveCount(LISTINGS.length);
+    // Den gamle nøgle på enheden er ikke kolonnevalgets lager længere.
+    await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
+      prefs: { [PREF_KEY]: ["seller", ...ABILITY_KEYS].join(",") },
+    });
+  });
+
+  test("kontakten tændt: det gamle valg på enheden er startpunktet, og kontoens valg vinder", async ({ page }) => {
+    // Gammelt valg: alle evner undtagen de to første var synlige.
+    const [first, second, ...rest] = ABILITY_KEYS as string[];
+    const total = 1 + 8 + ABILITY_KEYS.length + 1;
+    await setup(page, { flagOn: true, legacyVisible: rest });
+    await openMarket(page, 1440, 900);
+    await expect(page.getByTestId("table-columns-open")).toContainText(`${total - 2}/${total}`);
+    await page.getByTestId("table-columns-open").click();
+    const abilities = page.getByRole("dialog").locator("section[aria-labelledby='cols-group-abilities'] li button");
+    await expect(abilities).toHaveCount(ABILITY_KEYS.length);
+    await expect(abilities.nth(ABILITY_KEYS.indexOf(first))).toHaveAttribute("aria-pressed", "false");
+    await expect(abilities.nth(ABILITY_KEYS.indexOf(second))).toHaveAttribute("aria-pressed", "false");
+
+    // Samme enhed, men kontoen har et valg: det gamle valg bruges ikke.
+    const other = await page.context().newPage();
+    await setup(other, { flagOn: true, legacyVisible: rest, storedPrefs: { [PREF_KEY]: "salary" } });
+    await openMarket(other, 1440, 900);
+    await expect(other.getByTestId("table-columns-open")).toContainText(`${total - 1}/${total}`);
+    await expect(other.getByRole("columnheader", { name: "Løn" })).toHaveCount(0);
+    await other.close();
+  });
+
+  test("kontakten tændt: sortering og rækkehandling virker som før", async ({ page }) => {
+    await setup(page, { flagOn: true });
+    await openMarket(page, 1440, 900);
+    // Udbudspris: første klik sorterer faldende (dyrest øverst), næste stigende.
+    const price = page.getByRole("columnheader", { name: /Udbudspris/ });
+    await price.getByRole("button").click();
+    await expect(price).toHaveAttribute("aria-sort", "descending");
+    const prices = LISTINGS.map((l) => Number(l.asking_price));
+    const firstPrice = async () => Number((await page.locator("table[data-sortable] tbody tr").first().locator("td .font-semibold.text-cz-1").first().innerText()).replace(/\D/g, ""));
+    await expect.poll(firstPrice).toBe(Math.max(...prices));
+    await price.getByRole("button").click();
+    await expect(price).toHaveAttribute("aria-sort", "ascending");
+    await expect.poll(firstPrice).toBe(Math.min(...prices));
+
+    // Rækkens knap åbner arket med tilbuddet.
+    await page.locator("[data-testid^='market-action-']").first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
+});
+
+test("telefon 390 x 844: tabellen er præcis den samme med kontakten tændt som slukket", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium", "Telefonens tabel.");
+  const snapshot = async (target: Page, flagOn: boolean) => {
+    const { prefCalls } = await setup(target, { flagOn });
+    await target.setViewportSize({ width: 390, height: 844 });
+    await target.goto("/transfers?tab=market");
+    await expect(target.locator("table[data-sortable] tbody tr").first()).toBeVisible();
+    if (flagOn) {
+      // Vent til kontakten er læst, og kontoens valg er hentet (så tabellen er i sin endelige form).
+      await expect.poll(() => prefCalls.length).toBeGreaterThan(0);
+    }
+    return target.evaluate(() => {
+      const table = document.querySelector("table[data-sortable]") as HTMLElement;
+      // Tabellens kort: titellinje, chips, tabel og tællelinje.
+      const card = (table.closest("[data-table-engine]") ?? table.closest("div.rounded-cz")?.parentElement ?? table.parentElement) as HTMLElement;
+      const rows = [...table.querySelectorAll("tbody tr")];
+      return {
+        html: (table.closest("div.rounded-cz") as HTMLElement).outerHTML,
+        engine: card.getAttribute("data-table-engine"),
+        frames: document.querySelectorAll("[data-table-frame], [data-table-rail]").length,
+        rowHeights: [...new Set(rows.map((r) => Math.round(r.getBoundingClientRect().height)))],
+        tableWidth: Math.round(table.getBoundingClientRect().width),
+        pageScrolls: document.scrollingElement!.scrollWidth > document.scrollingElement!.clientWidth + 1,
+      };
+    });
+  };
+  const off = await snapshot(page, false);
+  const second = await context.newPage();
+  const on = await snapshot(second, true);
+  // Telefonen får hverken TanStacks ramme eller skinne; DOM'en er den samme.
+  expect(on.engine).toBeNull();
+  expect(on.frames).toBe(0);
+  expect(on.rowHeights).toEqual(off.rowHeights);
+  expect(on.tableWidth).toBe(off.tableWidth);
+  expect(on.pageScrolls).toBe(false);
+  expect(on.html).toBe(off.html);
+  await second.close();
+});

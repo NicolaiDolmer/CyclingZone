@@ -1,0 +1,75 @@
+// #9329 · Transferlistens kolonneark: grupper, låste kolonner og det gamle valg.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ABILITY_KEYS } from "../../lib/abilities.js";
+import { UI_PREF_SCHEMA, UI_PREF_STRING_MAX } from "../../lib/userUiPrefs.ts";
+import { serializeHiddenColumns } from "../../lib/accountColumnChoice.ts";
+import { columnCounts, columnSheetGroups } from "../ui/dataTable/tanstackTableModel.ts";
+import {
+  MARKET_COLUMN_GROUPS,
+  MARKET_COLUMN_PREF,
+  MARKET_HIDEABLE_KEYS,
+  MARKET_LEGACY_VISIBLE_KEY,
+  legacyMarketHidden,
+  marketSheetColumns,
+  resolveMarketHidden,
+} from "./marketColumnChoice.ts";
+
+const label = (key: string) => `label:${key}`;
+const storage = (value: string | null) => ({ getItem: (key: string) => (key === MARKET_LEGACY_VISIBLE_KEY ? value : null) });
+
+test("arket har alle tabellens kolonner i fem grupper, i tabellens rækkefølge", () => {
+  const columns = marketSheetColumns(label, { autoPrice: true });
+  assert.deepEqual(columns.map((c) => c.key), [
+    "name", "seller", "age", "listed", "rating", "potential", "value", "salary", "price", "autoPrice",
+    ...ABILITY_KEYS,
+    "action",
+  ]);
+  const groups = columnSheetGroups(columns, new Set());
+  assert.deepEqual(groups.map((g) => g.key), [...MARKET_COLUMN_GROUPS]);
+  assert.equal(groups.find((g) => g.key === "abilities")?.items.length, ABILITY_KEYS.length);
+  // Teksten kommer fra siden (kolonnens egen overskrift, evnens fulde navn).
+  assert.equal(columns.find((c) => c.key === "climbing")?.label, "label:climbing");
+});
+
+test("navnet og rækkehandlingen er låst; alle andre kolonner kan skjules", () => {
+  const columns = marketSheetColumns(label, { autoPrice: true });
+  assert.deepEqual(columns.filter((c) => c.locked).map((c) => c.key), ["name", "action"]);
+  assert.deepEqual(columns.filter((c) => !c.locked).map((c) => c.key), [...MARKET_HIDEABLE_KEYS]);
+});
+
+test("auto-prisen står kun i arket, når auto-accept er tændt, men kan altid gemmes", () => {
+  const off = marketSheetColumns(label, { autoPrice: false });
+  assert.equal(off.some((c) => c.key === "autoPrice"), false);
+  // Navn, 8 valgbare faste kolonner, alle evner og rækkehandlingen.
+  assert.equal(columnCounts(off, new Set()).total, 1 + 8 + ABILITY_KEYS.length + 1);
+  assert.equal(columnCounts(marketSheetColumns(label, { autoPrice: true }), new Set()).total, 1 + 9 + ABILITY_KEYS.length + 1);
+  assert.ok(MARKET_HIDEABLE_KEYS.includes("autoPrice"));
+});
+
+test("det gamle valg på enheden (synlige evner) bliver til skjulte evner og intet andet", () => {
+  const visible = ABILITY_KEYS.filter((key) => key !== "climbing" && key !== "tactics");
+  const hidden = legacyMarketHidden(storage(JSON.stringify(visible)));
+  assert.deepEqual([...(hidden ?? [])].sort(), ["climbing", "tactics"]);
+  // Det gamle valg kendte ikke de øvrige kolonner: de vises.
+  assert.equal(hidden?.has("seller"), false);
+  assert.equal(legacyMarketHidden(storage(null)), null);
+  assert.equal(legacyMarketHidden(storage("ikke json")), null);
+});
+
+test("kontoens valg vinder, når det kendes; ellers bruges det gamle valg én gang som startpunkt", () => {
+  const legacy = new Set(["climbing"]);
+  assert.deepEqual([...resolveMarketHidden(false, "", legacy)], ["climbing"]);
+  assert.deepEqual([...resolveMarketHidden(false, "", null)], []);
+  // Kendt valg på kontoen: det gamle valg bruges ikke længere, heller ikke når alt vises ("").
+  assert.deepEqual([...resolveMarketHidden(true, "", legacy)], []);
+  assert.deepEqual([...resolveMarketHidden(true, "seller,sprint", legacy)].sort(), ["seller", "sprint"]);
+  // Ukendte og låste nøgler i den gemte tekst smides væk.
+  assert.deepEqual([...resolveMarketHidden(true, "name,action,findes_ikke,age", null)], ["age"]);
+});
+
+test("nøglen findes i frontendens allowliste, og alle kolonner skjult kan gemmes", () => {
+  assert.equal(UI_PREF_SCHEMA[MARKET_COLUMN_PREF], "string");
+  const all = serializeHiddenColumns(new Set(MARKET_HIDEABLE_KEYS), MARKET_HIDEABLE_KEYS);
+  assert.ok(all.length > 0 && all.length <= UI_PREF_STRING_MAX, `længde ${all.length}`);
+});
