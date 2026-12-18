@@ -332,8 +332,9 @@ const RaceWorkbench = forwardRef<RaceWorkbenchHandle, RaceWorkbenchProps>(functi
 
   // Siden faar ogsaa taktik-kladden at vide, saa luk-advarslen vogter den (#8306).
   useEffect(() => {
-    onDirtyChange?.(workbenchUnsaved({ squadDirty: dirty, tacticsDraft: tacticsCanSave }));
-  }, [dirty, tacticsCanSave, onDirtyChange]);
+    // Codex P1 paa #9507: en taktik-kladde uden aktiv Gem-knap (gemmekonflikt) er stadig ugemt.
+    onDirtyChange?.(workbenchUnsaved({ squadDirty: dirty, tacticsDraft: tacticsCanSave || tacticsDirty }));
+  }, [dirty, tacticsCanSave, tacticsDirty, onDirtyChange]);
 
   // Et ugemt udkast huskes (overlever en navigation); en ren flade glemmer det.
   useEffect(() => {
