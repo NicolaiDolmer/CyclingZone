@@ -224,7 +224,8 @@
       },
       "error": "Nothing was saved. {error}",
       "errorIn": "Nothing was saved because of {race}: {error}",
-      "errorWithdraw": "The squads were saved. The withdrawals were not saved: {error}"
+      "errorWithdraw": "The squads were saved. The withdrawals were not saved: {error}",
+      "errorWithdrawUnsure": "The squads were saved. We got no answer about the withdrawals. The list now shows whether they were saved."
     }
   },
   "error": {

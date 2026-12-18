@@ -273,6 +273,20 @@ test("Ryd dag/alt: går svaret tabt, beholder de tømte løb mærket, og kun lø
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, false]);
 });
 
+test("Ryd dag/alt: afvises gemmet, får løb, der var tomme i forvejen, ikke en ny markering", async (t) => {
+  const supabase = client(await database(t));
+  await addRiders(supabase.db, RACE[0]); // løb 1 og 2 er tomme uden markering
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: fails }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
+});
+
+test("Ryd dag/alt: afvises gemmet, bliver en markering, der fandtes før på et tomt løb, stående", async (t) => {
+  const supabase = client(await database(t));
+  await single(supabase, CLEAR); // løb 0 er ryddet i forvejen
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: fails }), /gemmet fejlede/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+});
+
 test("gennem den rigtige klient: et 522 på mærket prøves igen, højst 3 gange og aldrig som overskrivning; andre fejl prøves ikke igen", async () => {
   const run = async (failures, status = 522) => {
     const first = [], waits = [];

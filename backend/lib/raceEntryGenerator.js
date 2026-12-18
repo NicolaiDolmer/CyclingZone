@@ -1622,7 +1622,12 @@ export async function runRaceEntryGenerator({
       roleUpdated += (batchResult?.role_updated ?? 0) + batchVacateNetHelper;
       // #4759: batchen er ÉN transaktion — lykkedes den, blev ALLE dens enheder
       // skrevet, inkl. eventuelle assistantNotifyCandidates iblandt dem.
+      // #9504: RPC'en springer enheder over, som manageren har ryddet efter vores læsning
+      // (tjekket under holdlåsen). De er ikke skrevet og skal ikke give en assistent-besked.
+      const skippedCleared = new Set(Array.isArray(batchResult?.skipped_cleared) ? batchResult.skipped_cleared : []);
+      skipped += skippedCleared.size;
       for (const { unit } of changed) {
+        if (skippedCleared.has(unit.race_id)) continue;
         const unitKey = `${unit.race_id}|${unit.team_id}`;
         if (assistantNotifyCandidates.has(unitKey)) writtenNotifyUnitKeys.add(unitKey);
       }
@@ -1680,6 +1685,39 @@ export async function runRaceEntryGenerator({
         const raceId = changed[i].unit.race_id;
         if (!nowFrozen.has(raceId)) continue;
         startedRaceIds.add(raceId);
+        changed.splice(i, 1);
+        skipped += 1;
+      }
+      if (!changed.length) continue;
+    }
+    // #9504: fallbacken skriver uden RPC'ens holdlås og dens tjek af ryddet-mærket. Genlæs
+    // mærkerne, og fjern de løb, manageren har ryddet siden tick-start. Samme regel som 7b
+    // (#2599): et mærke tæller kun, når holdet ingen manuelle ryttere har i løbet. Kan det ikke
+    // læses, springes holdet over i dette tick (som frysnings-genlæsningen ovenfor).
+    {
+      let clearsErr = null;
+      let clearRows = null;
+      try {
+        const raceIds = changed.map(({ unit }) => unit.race_id);
+        const [marks, manual] = await Promise.all([
+          supabase.from("race_entry_clears").select("race_id").eq("team_id", team_id).in("race_id", raceIds),
+          supabase.from("race_entries").select("race_id").eq("team_id", team_id).eq("is_auto_filled", false).in("race_id", raceIds),
+        ]);
+        clearsErr = marks?.error ?? manual?.error ?? null;
+        const manualRaces = new Set((manual?.data || []).map((r) => r.race_id));
+        clearRows = Array.isArray(marks?.data) && Array.isArray(manual?.data)
+          ? marks.data.filter((r) => !manualRaces.has(r.race_id)) : null;
+      } catch (thrown) {
+        clearsErr = thrown; // best-effort: behandles som en {error}-afvisning nedenfor.
+      }
+      if (clearsErr || !Array.isArray(clearRows)) {
+        failedUnits += changed.length;
+        if (errors.length < 5) errors.push(`${team_id}: kunne ikke genlaese ryddet-maerker efter afvist batch - holdet springes over (#9504)`);
+        continue;
+      }
+      const nowCleared = new Set(clearRows.map((r) => r.race_id));
+      for (let i = changed.length - 1; i >= 0; i--) {
+        if (!nowCleared.has(changed[i].unit.race_id)) continue;
         changed.splice(i, 1);
         skipped += 1;
       }

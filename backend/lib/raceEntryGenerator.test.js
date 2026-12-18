@@ -2766,6 +2766,35 @@ test("#7389/#8115: løb der starter midt i tick'et røres ikke af per-enheds-fal
   assert.ok(desiredA.length && desiredB.length);
 });
 
+// #9504: manageren rydder løb A efter tick-starten. Afvises batchen, skriver fallbacken uden
+// RPC'ens holdlås og mærke-tjek; den skal genlæse mærkerne og lade det ryddede løb være.
+test("#9504: et løb, der ryddes midt i tick'et, røres ikke af per-enheds-fallbacken", async () => {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const before = (raceId) => crossed.filter((e) => e.race_id === raceId).map((e) => e.rider_id).sort();
+  const supabase = makeSupabase(state, { batchRpc: true });
+  supabase.rpc = async () => {
+    state.race_entry_clears.push({ race_id: "A", team_id: "t1" }); // ryddet efter læsningen
+    return { data: null, error: { message: "sweep_rider_bound" } };
+  };
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  const ids = (raceId) => state.race_entries.filter((e) => e.race_id === raceId).map((e) => e.rider_id).sort();
+  assert.deepEqual(ids("A"), before("A"), "det ryddede løb får ingen nye ryttere");
+  assert.ok(res.skipped >= 1, "det ryddede løb tælles som sprunget over");
+});
+
+// #9504: batchen lykkes, men RPC'en sprang ryddede løb over: de tælles som sprunget over, ikke som skrevet.
+test("#9504: et løb, RPC'en springer over som ryddet, tælles som sprunget over", async () => {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const supabase = makeSupabase(state, { batchRpc: true });
+  supabase.rpc = async () => ({ data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: ["A", "B"] }, error: null });
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  assert.equal(res.skipped, 2);
+});
+
 // ── #7339: gulv-bevidst fordeling over løb samme løbsdag ─────────────────────
 // Ejer-beslutning 1/11: hele løb fyldes til gulvet først. En rytter kan kun køre ét
 // løb pr. løbsdag, og et løb under gulvet starter ikke; de tal i testene er fixtures.

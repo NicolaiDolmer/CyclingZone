@@ -608,7 +608,8 @@ function Workbench() {
       ? tr("selection.errors.selection_rider_bound_named", { rider: conflict.rider_name ?? "", race: conflict.race_name ?? conflict.bound_race_name ?? "" })
       : tr([`selection.errors.${body.error || "generic"}`, "selection.errors.generic"]);
     if (failure.step === "assist") return t("bulk.assistError", { error: message });
-    if (failure.partial) return t("bulk.draft.errorWithdraw", { error: message });
+    // Intet svar paa afmeldingerne: de kan vaere gemt. Genlaesningen viser det, saa teksten maa ikke sige "ikke gemt".
+    if (failure.partial) return failure.unsure ? t("bulk.draft.errorWithdrawUnsure") : t("bulk.draft.errorWithdraw", { error: message });
     if (failure.unsure) return message; // intet svar: "Intet blev gemt" ville vaere et gaet
     const failed = allRaces.find((r) => r.id === body.race_id);
     return failed ? t("bulk.draft.errorIn", { race: failed.name, error: message }) : t("bulk.draft.error", { error: message });

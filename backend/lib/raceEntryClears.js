@@ -82,23 +82,28 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  * dér skriver replace_manager_race_selections mærket i samme transaktion som truppen.
  * Rytterne fjernes i `save`, og
  * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
+ *   0. Først læses, hvilke løb der allerede er tomme uden markering. Kan det ikke læses, er intet
+ *      skrevet, og spilleren ser fejlen.
  *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
  *   2. `save` fjerner rytterne.
  *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev, for de løb, der STADIG har ryttere:
  *   ellers stod de og ventede på, at rytterne blev taget ud én for én, og holdt så holdet hjemme. Er
  *   løbet tomt, kan rytterne være fjernet og kun svaret gået tabt; så bliver markeringen stående, for
- *   spilleren har ryddet løbet. En markering, der fandtes før, er spillerens egen og bliver stående.
+ *   spilleren har ryddet løbet. Undtagelsen er løb, der var tomme uden markering FØR gemmet: dem har
+ *   gemmet intet fjernet fra, så deres nye markering fjernes også. Ellers fik spilleren en fejl, mens
+ *   assistenten alligevel sprang løbene over. En markering, der fandtes før, er spillerens egen og bliver stående.
  *   3. Markeringen skrives igen. Har en anden fane gemt ryttere og fjernet markeringen mellem 1 og
  *      2, ville truppen ellers ende tom uden markering. Fejler det, og står et løb tomt uden markering,
  *      får spilleren en fejl (Gem igen retter det); ellers er løbet gemt.
  */
 export async function saveWithClearMarks({ supabase, teamId, raceIds, save, clock = () => new Date(), sleep = wait, onError = () => {} }) {
   const cleared_at = clock().toISOString();
+  const emptyBefore = await findEmptyUnmarkedRaces({ supabase, teamId, raceIds });
   try {
     await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
     await save();
   } catch (err) {
-    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError });
+    await undoClearMarks({ supabase, teamId, raceIds, cleared_at, emptyBefore, onError });
     throw err;
   }
   try {
@@ -129,17 +134,24 @@ async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
 }
 
 // Kun præcis de markeringer, dette gem skrev: en ældre, eller en fra en anden fane, har et andet
-// tidspunkt og bliver stående. Og kun for løb, der stadig har ryttere. Kan rytterne ikke læses, bliver
-// alle stående: hellere et løb, spilleren har bedt om at få tomt, end en ryddet trup, der fyldes op.
-async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, onError }) {
+// tidspunkt og bliver stående. Og kun for løb, der stadig har ryttere, eller som var tomme uden
+// markering før gemmet (`emptyBefore`). Kan rytterne ikke læses, fjernes kun dem i `emptyBefore`:
+// hellere et løb, spilleren har bedt om at få tomt, end en ryddet trup, der fyldes op.
+async function undoClearMarks({ supabase, teamId, raceIds, cleared_at, emptyBefore = [], onError }) {
   if (!raceIds.length) return;
   try {
-    const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
-      .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
-    const withRiders = [...new Set(entries.map((r) => r.race_id))];
-    if (!withRiders.length) return;
+    let withRiders = [];
+    try {
+      const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
+        .select("race_id").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+      withRiders = [...new Set(entries.map((r) => r.race_id))];
+    } catch (err) {
+      onError(new Error(`race_entry_clears undo: ${err.message}`));
+    }
+    const undo = [...new Set([...withRiders, ...emptyBefore])];
+    if (!undo.length) return;
     const { error } = await supabase.from("race_entry_clears")
-      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", withRiders);
+      .delete().eq("team_id", teamId).eq("cleared_at", cleared_at).in("race_id", undo);
     if (error) throw new Error(error.message);
   } catch (err) {
     // best-effort: spilleren skal se gemmets egen fejl. Ruterne sender denne til Sentry via onError.

@@ -224,7 +224,8 @@
       },
       "error": "No se guardó nada. {error}",
       "errorIn": "No se guardó nada por {race}: {error}",
-      "errorWithdraw": "Los equipos se guardaron. Las retiradas no se guardaron: {error}"
+      "errorWithdraw": "Los equipos se guardaron. Las retiradas no se guardaron: {error}",
+      "errorWithdrawUnsure": "Los equipos se guardaron. No recibimos respuesta sobre las retiradas. La lista muestra ahora si se guardaron."
     }
   },
   "error": {

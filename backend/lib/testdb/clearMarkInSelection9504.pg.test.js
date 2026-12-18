@@ -335,4 +335,79 @@ test("#9504 PG: the cleared mark follows the squad in one transaction", { skip: 
     await save(deploy, [change(A, [], { cleared: true })], LATER);
     assert.deepEqual(await state(deploy), { riders: [], mark: LATER });
   });
+
+  // #9504, review round 2: the assistant's write RPC checks the mark again under the team lock.
+  const BATCH_MIGRATION = "2026-12-18-9504-clear-mark-in-unit-batch.sql";
+  const BATCH_FN = "public.apply_race_entry_unit_batch(uuid,jsonb)";
+  const unit = (race, rider) => ({ race_id: race, vacate: [], deletes: [], inserts: [{ rider_id: rider, race_role: "helper" }], promotions: [] });
+  const batch = (db, units) => db.query("SELECT public.apply_race_entry_unit_batch($1::uuid, $2::jsonb) AS r", [TEAM, JSON.stringify(units)])
+    .then((res) => res.rows[0].r);
+  async function batchSessions(n, { migrate = true } = {}) {
+    const dbs = await sessions(n);
+    if (migrate) {
+      await dbs[0].query(raw(BATCH_MIGRATION));
+      await dbs[0].query(raw(BATCH_MIGRATION));
+    }
+    return dbs;
+  }
+
+  await t.test("unit batch: signature, rights and body are unchanged apart from the #9504 check", async () => {
+    const [before] = await batchSessions(1, { migrate: false });
+    const facts = (db) => db.query(`SELECT pg_get_function_identity_arguments('${BATCH_FN}'::regprocedure) AS args,
+      pg_get_function_result('${BATCH_FN}'::regprocedure) AS result, p.prosecdef AS definer, p.proconfig AS config,
+      has_function_privilege('anon', '${BATCH_FN}', 'EXECUTE') AS anon,
+      has_function_privilege('authenticated', '${BATCH_FN}', 'EXECUTE') AS authed,
+      has_function_privilege('service_role', '${BATCH_FN}', 'EXECUTE') AS service,
+      (SELECT count(*)::int FROM pg_proc WHERE proname = 'apply_race_entry_unit_batch') AS overloads
+      FROM pg_proc p WHERE p.oid = '${BATCH_FN}'::regprocedure`).then((res) => res.rows[0]);
+    const old = await facts(before);
+    const [db] = await batchSessions(1);
+    assert.deepEqual(await facts(db), old);
+    const strip = (x) => x.replace(/\s+/g, " ").trim();
+    const body = (await db.query(`SELECT prosrc FROM pg_proc WHERE oid = '${BATCH_FN}'::regprocedure`)).rows[0].prosrc;
+    const block = raw(BATCH_MIGRATION).match(/ {4}-- #9504:[\s\S]*?-- end #9504\n/)[0];
+    const added = [block, "  v_skipped_cleared uuid[] := '{}'::uuid[];\n", ",\n    'skipped_cleared', to_jsonb(v_skipped_cleared)"];
+    for (const piece of added) assert.ok(body.includes(piece), piece);
+    const base = raw("2026-09-23-5246-late-fill-log.sql").match(/\$batch\$([\s\S]*)\$batch\$/)[1];
+    assert.equal(strip(added.reduce((b, piece) => b.replace(piece, ""), body)), strip(base));
+  });
+
+  await t.test("unit batch: a cleared race is skipped and reported; other units are still written", async () => {
+    const [db] = await batchSessions(1);
+    await save(db, [change(A, [], { cleared: true })]);
+    const result = await batch(db, [unit(A, RIDER), unit(B, OTHER)]);
+    assert.deepEqual(result, { inserted: 1, removed: 0, role_updated: 0, skipped_cleared: [A] });
+    assert.deepEqual(await state(db, A), { riders: [], mark: NOW });
+    assert.deepEqual((await state(db, B)).riders, [OTHER]);
+  });
+
+  await t.test("unit batch: a manual rider overrides a stale mark (same rule as the assistant, #2599)", async () => {
+    const [db] = await batchSessions(1);
+    await db.query("INSERT INTO race_entry_clears (race_id, team_id, cleared_at) VALUES ($1, $2, $3)", [A, TEAM, NOW]);
+    await db.query("INSERT INTO race_entries (race_id, rider_id, team_id, is_auto_filled) VALUES ($1, $2, $3, false)", [A, OTHER, TEAM]);
+    const result = await batch(db, [unit(A, RIDER)]);
+    assert.deepEqual(result, { inserted: 1, removed: 0, role_updated: 0, skipped_cleared: [] });
+  });
+
+  await t.test("unit batch: a clear that commits while the batch waits for the team lock keeps the race empty", async () => {
+    for (const migrate of [true, false]) {
+      const [tab, tick, watch] = await batchSessions(3, { migrate });
+      // The assistant read the marks before this point: none. The manager clears and saves.
+      await tab.query("BEGIN");
+      await save(tab, [change(A, [], { cleared: true })]);
+      // The tick's batch starts now and waits for the team lock the save holds.
+      let settled = false;
+      const pending = batch(tick, [unit(A, RIDER)]).then((value) => ({ value }), (error) => ({ error })).finally(() => { settled = true; });
+      while ((await watch.query("SELECT cardinality(pg_blocking_pids($1)) AS n", [tick.processID])).rows[0].n === 0) {
+        assert.equal(settled, false, "the batch should wait for the save's team lock");
+      }
+      await tab.query("COMMIT");
+      const done = await pending;
+      assert.equal(done.error, undefined, done.error?.message);
+      assert.deepEqual(done.value.skipped_cleared ?? [], migrate ? [A] : []);
+      const final = await state(watch, A);
+      // Without the migration the old body writes the rider after the clear (the bug).
+      assert.deepEqual(final, migrate ? { riders: [], mark: NOW } : { riders: [RIDER], mark: NOW }, migrate ? "with the migration" : "without it");
+    }
+  });
 });

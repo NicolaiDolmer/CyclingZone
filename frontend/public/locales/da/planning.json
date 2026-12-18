@@ -224,7 +224,8 @@
       },
       "error": "Intet blev gemt. {error}",
       "errorIn": "Intet blev gemt på grund af {race}: {error}",
-      "errorWithdraw": "Trupperne blev gemt. Afmeldingerne blev ikke gemt: {error}"
+      "errorWithdraw": "Trupperne blev gemt. Afmeldingerne blev ikke gemt: {error}",
+      "errorWithdrawUnsure": "Trupperne blev gemt. Vi fik intet svar om afmeldingerne. Listen viser nu, om de blev gemt."
     }
   },
   "error": {
