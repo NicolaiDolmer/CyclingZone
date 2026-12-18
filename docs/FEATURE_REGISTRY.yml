@@ -1277,6 +1277,17 @@ features:
     verified: 2026-12-08
     note: Tændt 8/12. Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
 
+  - id: bought-rider-knowledge-8024
+    area: academy
+    title_en: A bought rider keeps your knowledge, own riders cannot be scouted
+    title_da: En købt rytter beholder din viden, egne ryttere kan ikke scoutes
+    state: building
+    epic: 8024
+    verified: 2026-12-17
+    note: "Nøgle bought_keeps_knowledge_8024 uden række (off); migration database/2026-12-17-8024-acquired-basis.sql køres før tænding."
+    decision: ejer-beslutning
+    decide_by: 2027-01-15
+
   - id: academy-sunday-drip
     area: academy
     title_en: Sunday talent drip
