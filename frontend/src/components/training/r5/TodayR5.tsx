@@ -809,7 +809,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
         retirementRisk: !!retirementRiskBadgeKey(rider, r5.seasonYear),
       }),
     };
-  }), [r5, groupNames, groupIdByRider, i18n.language, t, decided, recoveryIds]);
+  }), [r5, levelsOn, groupNames, groupIdByRider, i18n.language, t, decided, recoveryIds]);
 
   const counts = overviewCounts(rows, TIRED_FATIGUE_FROM);
   const filtered = rows.filter((r) => (overview ? matchesOverview(r, overview, TIRED_FATIGUE_FROM) : true) && matchesFilters(r, filters));
