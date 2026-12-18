@@ -65,7 +65,12 @@ async function lookupIdentity() {
   return { userId: user.id, teamId: team?.id ?? null };
 }
 
-export function ensureIdentity() {
+/**
+ * @param {string | null} [expectedUserId] Kalderen kender den aktuelle konto (fx auth-hændelsen):
+ *   en cache for en anden konto glemmes, før der svares (#9537-kontrol 2).
+ */
+export function ensureIdentity(expectedUserId) {
+  if (expectedUserId && cachedUserId && cachedUserId !== expectedUserId) resetLogEventIdentity();
   if (cachedUserId) return Promise.resolve({ userId: cachedUserId, teamId: cachedTeamId });
   if (identityInFlight) return identityInFlight;
   const started = identityGeneration;
@@ -271,10 +276,10 @@ function activeSinks() {
   return { toPostgres: hasAnalyticsConsent(), toPosthog: isPosthogCapturing() };
 }
 
-async function _logEvent(name, data) {
+async function _logEvent(name, data, expectedUserId) {
   const { toPostgres, toPosthog } = activeSinks();
   if (!toPostgres && !toPosthog) return;
-  const identity = await ensureIdentity();
+  const identity = await ensureIdentity(expectedUserId);
   if (!identity?.userId) return;
   mirrorToPosthog(name, data, identity.userId);
   if (!toPostgres) return;
@@ -298,8 +303,13 @@ export const TRAINING_ACTION_EVENTS = Object.freeze([
   "onboarding_step2_one_click",
 ]);
 
-export function logEvent(name, data = {}) {
-  _logEvent(name, data).catch(() => {
+/**
+ * @param {string} name
+ * @param {Record<string, unknown>} [data]
+ * @param {string | null} [expectedUserId] den konto, eventet hører til, når kalderen kender den
+ */
+export function logEvent(name, data = {}, expectedUserId) {
+  _logEvent(name, data, expectedUserId).catch(() => {
     // Instrumentation must never break the user flow.
   });
   if (TRAINING_ACTION_EVENTS.includes(name)) {
@@ -311,12 +321,13 @@ export function logEvent(name, data = {}) {
 // events fra 50 brugere (#2040). Dedup pr. ægte session-id (30-min vindue) så
 // reloads/auth-re-init/token-refresh ikke fragmenterer én session i tusindvis.
 let lastSessionStartId = null;
-export function logSessionStart() {
+/** @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A. */
+export function logSessionStart(userId) {
   let sid;
   try { sid = getSessionId(); } catch { sid = null; }
   if (sid && sid === lastSessionStartId) return;
   lastSessionStartId = sid;
-  logEvent("session_started", sid ? { sid } : {});
+  logEvent("session_started", sid ? { sid } : {}, userId);
 }
 
 // --- Funnel "first"-events (#1583) ---------------------------------------

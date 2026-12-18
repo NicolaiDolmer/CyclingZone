@@ -70,6 +70,19 @@ describe("kontoskift tømmer modul-caches", () => {
     expect(await ensureIdentity()).toEqual({ userId: "user-b", teamId: "team-of-user-b" });
   });
 
+  it("logEvent: B's session_started bruger aldrig A's cachede identitet, før registret har set skiftet", async () => {
+    // #9537-kontrol 2: ved et direkte kontoskift kan App's SIGNED_IN-lytter køre før
+    // UserProfileProviders observe. Auth-hændelsens konto skal vinde over cachen.
+    server.use(http.get(`${DB}/rest/v1/teams`, ({ request }) => {
+      const userId = new URL(request.url).searchParams.get("user_id")?.replace("eq.", "");
+      return HttpResponse.json({ id: `team-of-${userId}` });
+    }));
+    expect(await ensureIdentity()).toEqual({ userId: "user-a", teamId: "team-of-user-a" });
+    currentUser = "user-b"; // ingen observe endnu
+    expect(await ensureIdentity("user-b")).toEqual({ userId: "user-b", teamId: "team-of-user-b" });
+    expect(await ensureIdentity()).toEqual({ userId: "user-b", teamId: "team-of-user-b" });
+  });
+
   it("logEvent: et opslag der lander efter skiftet huskes ikke", async () => {
     server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ id: "team-a" })));
     const pending = ensureIdentity();

@@ -17,6 +17,7 @@ import ReleaseUpdateBanner from "./components/ReleaseUpdateBanner.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import { PrerenderHydrationMarker } from "./lib/prerenderHydration.ts";
 import { logSessionStart } from "./lib/logEvent";
+import { viewerCaches } from "./lib/viewerCacheRegistry.ts";
 import { setSentryUser, clearSentryUser, AnalyticsBoundary } from "./lib/sentry.jsx";
 import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
@@ -278,10 +279,14 @@ export default function App({ initialSession = undefined }) {
       setSession(null);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // #9537-kontrol 2: ryd alle konto-caches SYNKRONT, før noget event sendes. Ved et direkte
+      // kontoskift kan denne lytter køre før UserProfileProviders, og så hentede session_started
+      // den forrige kontos identitet fra logEvent-cachen. observe er idempotent (samme id = intet).
+      viewerCaches.observe(session?.user?.id ?? null);
       setSession(session);
       if (event === "SIGNED_IN") {
         setSentryUser(session?.user?.id);
-        logSessionStart();
+        logSessionStart(session?.user?.id);
       } else if (event === "TOKEN_REFRESHED" && session?.user?.id) {
         // Token-refresh kan ske efter cold-start uden SIGNED_IN — sørg for at
         // user-context aldrig taber sig pga. en refresh.

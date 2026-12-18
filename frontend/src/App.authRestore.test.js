@@ -62,3 +62,10 @@ test("#6494 both manager-shell and public layout are keyed on the viewer's user 
   assert.match(appSource, /<ManagerShell key=\{session\?\.user\?\.id \?\? "anon"\} session=\{session\} \/>/);
   assert.match(appSource, /<Layout key=\{session\?\.user\?\.id \?\? "guest"\} viewerId=\{session\?\.user\?\.id\} \/>/);
 });
+
+test("#9537 the auth listener clears the account caches before session_started is sent", () => {
+  const listener = appSource.slice(appSource.indexOf("supabase.auth.onAuthStateChange((event, session) =>"));
+  const observeAt = listener.indexOf("viewerCaches.observe(session?.user?.id ?? null)");
+  const startAt = listener.indexOf("logSessionStart(session?.user?.id)");
+  assert.ok(observeAt > 0 && startAt > observeAt, "observe must run before logSessionStart, with the event's own account");
+});
