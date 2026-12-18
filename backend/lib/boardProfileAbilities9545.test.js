@@ -192,6 +192,21 @@ test("brosten og aggression: rytter uden gamle tal løses med egen holdbarhed og
   assert.ok(Math.abs(back.stat_ftr - PUNCHEUR.stat_ftr) <= 1, `ftr ${back.stat_ftr}`);
 });
 
+test("delvise gamle tal: et gammelt stat_mod skævvrider ikke udfyldningen af manglende brosten", () => {
+  const source = legacyRider(PUNCHEUR);
+  const abilities = abilitiesFromStats(source);
+  const noStats = withoutStats(source);
+  const reference = legacyStatsFromAbilities(withAlias(noStats, abilities)).stat_bro;
+  // Samme evner, men rytteren har et gammelt stat_mod langt fra holdbarhedsevnen og intet stat_bro.
+  for (const oldMod of [50, 60, 85]) {
+    const partial = withAlias({ ...noStats, stat_mod: oldMod }, abilities);
+    const back = legacyStatsFromAbilities(partial);
+    assert.equal(back.stat_mod, oldMod, "det gamle felt beholdes");
+    assert.equal(back.stat_bro, reference, `stat_mod ${oldMod} flyttede brostenen`);
+  }
+  assert.ok(Math.abs(reference - PUNCHEUR.stat_bro) <= 0.25, `bro ${reference}`);
+});
+
 // ── Kun gamle tal: ingen ændring, heller ikke tæt på et profilskift ────────
 
 test("kun gamle tal: tændt giver præcis samme scorer og profil, også når evnerne afviger", () => {

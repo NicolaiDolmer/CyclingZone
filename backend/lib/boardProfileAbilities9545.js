@@ -176,11 +176,14 @@ export function legacyStatsFromAbilities(rider) {
     out[statKey] = own ?? abilityToLegacyScale(abilities[abilityKey], statKey) ?? 0;
   }
 
-  // Brosten: afledningen blander holdbarhed ind, så den løses med rytterens stat_mod.
+  // Brosten: afledningen blander holdbarhed ind. Holdbarheden tages fra samme evne-række
+  // som brostenen, så samme evner altid giver samme brostenstal, uanset om rytteren har
+  // et gammelt stat_mod. Kun uden holdbarhedsevne bruges det (udfyldte) gamle felt.
   const ownBro = resolved("stat_bro");
   const cobble = finiteOrNull(abilities.cobblestone);
-  out.stat_bro = ownBro ?? (cobble == null ? 0 : memoInverse(`stat_bro:${cobble}:${out.stat_mod}`, () => invertThroughDerivation(
-    "cobblestone", cobble, (stat) => ({ stat_bro: stat, stat_mod: out.stat_mod }),
+  const modInput = abilityToLegacyScale(abilities.durability, "stat_mod") ?? out.stat_mod;
+  out.stat_bro = ownBro ?? (cobble == null ? 0 : memoInverse(`stat_bro:${cobble}:${modInput}`, () => invertThroughDerivation(
+    "cobblestone", cobble, (stat) => ({ stat_bro: stat, stat_mod: modInput }),
   )));
 
   // Aggression: afledningen lægger rytter-bestemt støj oveni, så den løses med rytterens id.

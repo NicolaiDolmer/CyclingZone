@@ -32,8 +32,9 @@ import {
   LEGACY_STAT_TO_ABILITY,
   boardIdentityRiderSelectFor,
   readBoardAbilities,
-  abilityToLegacyScale,
+  legacyStatsFromAbilities,
 } from "../lib/boardProfileAbilities9545.js";
+import { CALIBRATION } from "../lib/abilityDerivation.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "../lib/supabasePagination.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -126,25 +127,44 @@ async function main() {
     if (fb !== fa) k.focus += 1;
   }
 
-  // Kalibrerings-tjek: ryttere med BÅDE gamle tal og evner. Forskel pr. felt mellem det
-  // gamle tal (clampet 50-85 som i afledningen) og evnen omregnet. 0 = ingen skalafejl;
-  // resten er udvikling siden de gamle tal blev frosset.
+  // Drift-tjek: ryttere med BÅDE gamle tal og evner. Forskel pr. felt mellem det gamle tal
+  // (clampet til afledningens spænd) og runtime-omregningen af evnen (samme funktion som
+  // profilen bruger, med rytterens id og holdbarhed). Kun diagnostik: profilen beholder de
+  // gamle tal. 0 = ingen skalafejl; resten er udvikling siden de gamle tal blev frosset.
   const fieldDelta = {};
   let bothCount = 0;
   for (const r of riders) {
     const ab = readBoardAbilities(r);
     if (!ab || !STAT_KEYS.every((k) => r[k] != null)) continue;
     bothCount += 1;
-    for (const [statKey, abilityKey] of Object.entries(LEGACY_STAT_TO_ABILITY)) {
-      const stat = Math.min(Math.max(Number(r[statKey]), 50), 85);
-      fieldDelta[statKey] = (fieldDelta[statKey] || 0) + (abilityToLegacyScale(ab[abilityKey], statKey) - stat);
+    const strippedRow = { ...r };
+    for (const k of STAT_KEYS) strippedRow[k] = null;
+    const fromAbilities = legacyStatsFromAbilities(strippedRow);
+    for (const statKey of STAT_KEYS) {
+      const stat = Math.min(Math.max(Number(r[statKey]), CALIBRATION.pcmFloor), CALIBRATION.pcmCeil);
+      fieldDelta[statKey] = (fieldDelta[statKey] || 0) + (fromAbilities[statKey] - stat);
     }
+  }
+
+  // Hvor tæt de to bedste grupper ligger efter tænding (afgør hvor følsom profilen er).
+  const nearTie = {};
+  for (const s of summary) {
+    const normalized = s.riders.map(normalizeBoardRider);
+    const u25Share = normalized.filter((r) => r.is_u25).length / Math.max(normalized.length, 1);
+    const sorted = Object.values(calculateTeamSpecializationScores(normalized, u25Share)).sort((a, b) => b - a);
+    const k = (nearTie[s.kind] ??= { teams: 0, within1: 0 });
+    k.teams += 1;
+    if (sorted.length > 1 && sorted[0] - sorted[1] <= 1) k.within1 += 1;
   }
 
   const lines = [];
   lines.push(`# #9545 før/efter: bestyrelsens holdprofil (PRIVAT, spillertal)`);
   lines.push("");
-  lines.push(`Kørt ${new Date().toISOString()} mod prod, kun læsning. "Før" = i dag (stat_*, NULL→0). "Efter" = kontakten tændt (gamle tal bevares; kun manglende felter udfyldes ved at regne evnen baglæns gennem afledningen). Forbehold: hold uden gamle tal har ofte grupper inden for ét point af hinanden, så deres profil afgøres af små forskelle; se scorerne nedenfor.`);
+  lines.push(`Kørt ${new Date().toISOString()} mod prod, kun læsning. "Før" = i dag (stat_*, NULL→0). "Efter" = kontakten tændt (gamle tal bevares; kun manglende felter udfyldes ved at regne evnen baglæns gennem afledningen).`);
+  lines.push("");
+  lines.push("Følsomhed efter tænding: hold hvor de to bedste grupper ligger inden for ét point (profilen afgøres af små forskelle):");
+  lines.push("");
+  lines.push(Object.entries(nearTie).map(([kind, k]) => `${kind} ${k.within1}/${k.teams}`).join(" · "));
   lines.push("");
   lines.push(`Alle ægte hold med ryttere: ${summary.length} (uden gamle tal ${totals.uden}, blandet ${totals.blandet}, kun gamle tal ${totals.kun}). Primær profil skifter på ${changedAll} af dem.`);
   lines.push("");
@@ -154,7 +174,7 @@ async function main() {
     lines.push(`| ${kind} | ${k.teams} | ${k.primary} | ${k.secondary} | ${k.focus} |`);
   }
   lines.push("");
-  lines.push(`Kalibrering, ${bothCount} ryttere med både gamle tal og evner. Gennemsnitlig forskel (evne regnet baglæns − gammelt tal). Bruges IKKE af profilen, der beholder de gamle tal; vises kun for at se, hvor meget evnerne er drevet:`);
+  lines.push(`Drift, ${bothCount} ryttere med både gamle tal og evner. Gennemsnitlig forskel (evne regnet baglæns − gammelt tal). Bruges IKKE af profilen, der beholder de gamle tal; vises kun for at se, hvor meget evnerne er drevet:`);
   lines.push("");
   lines.push(Object.entries(fieldDelta).map(([k, v]) => `${k} ${(v / Math.max(bothCount, 1)).toFixed(1)}`).join(" · "));
   lines.push("");
