@@ -113,7 +113,9 @@ async function compiledInBuild(mode) {
     // Compilerens cache-funktion importeres som `c` (evt. omdøbt) fra
     // react/compiler-runtime; en kompileret komponent kalder den i sin krop.
     const runtime = code.match(/import\s*\{\s*c(?:\s+as\s+([\w$]+))?\s*\}\s*from\s*["']react\/compiler-runtime["']/);
-    const cache = runtime ? new RegExp(`\\b${(runtime[1] || "c").replace("$", "\\$")}\\(`) : null;
+    // Alle regex-specialtegn escapes (et omdøbt navn kan indeholde flere $).
+    const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const cache = runtime ? new RegExp(`\\b${escapeRegExp(runtime[1] || "c")}\\(`) : null;
     result[target] = COMPONENTS.filter((name) => cache !== null && cache.test(componentBody(code, name)));
   }
   return result;
