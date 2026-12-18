@@ -20,6 +20,11 @@
   "thPotential": "Potentiel",
   "thNote": "Note",
   "thAction": "Action",
+  "columnGroups": {
+    "level": "Niveau",
+    "economy": "Économie",
+    "abilities": "Aptitudes"
+  },
   "teamFree": "Agent libre",
   "notePlaceholder": "Note...",
   "addNote": "+ note",
