@@ -54,17 +54,9 @@ const bodyRows = (page: Page) => page.locator("main table tbody tr:visible");
 const sumRow = (page: Page) => page.locator("main table tfoot:visible").first();
 const digits = (text: string) => text.replace(/[^\d]/g, "");
 
-// Sproget skiftes med ét init-script pr. side, der læser det ønskede sprog fra sessionStorage.
-// Et nyt init-script pr. sprog ville hobe sig op og køre alle sammen ved hver navigation.
-const languageScript = new WeakSet<Page>();
+// Sproget vælges via sessionStorage "e2e_lang", som stabilizePage læser i sit init-script.
+// Så skriver kun ét init-script cz_lang, og der kommer ikke et nyt til for hvert sprog.
 async function useLanguage(page: Page, lng: string) {
-  if (!languageScript.has(page)) {
-    languageScript.add(page);
-    await page.addInitScript(() => {
-      const wanted = window.sessionStorage.getItem("e2e_lang");
-      if (wanted) window.localStorage.setItem("cz_lang", wanted);
-    });
-  }
   await page.evaluate((l) => window.sessionStorage.setItem("e2e_lang", l), lng);
 }
 
@@ -342,7 +334,11 @@ for (const tanstack of [false, true]) {
     await useLanguage(page, "da");
     await page.setViewportSize({ width: 640, height: 800 });
     await page.goto("/team");
-    await expect(bodyRows(page).first().getByRole("cell").first()).toContainText(/\d+ år · Etapeløbsrytter/, { timeout: 20_000 });
+    // toContainText læser også skjult tekst, så hver del af linjen skal være synlig.
+    const nameCell640 = bodyRows(page).first().getByRole("cell").first();
+    await expect(nameCell640.getByText(/^\d+ år$/)).toBeVisible({ timeout: 20_000 });
+    await expect(nameCell640.getByText("Etapeløbsrytter", { exact: true })).toBeVisible();
+    await expect(nameCell640.getByRole("button", { name: "Frankrig" })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 800 });
 
     // Et tryk på flaget viser landets navn og åbner ikke rytteren.

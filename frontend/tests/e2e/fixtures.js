@@ -401,7 +401,9 @@ export async function stabilizePage(page) {
     // placeholders/button-navne matcher. Uden dette ville i18n-detection
     // falde tilbage til navigator.language → EN (fallbackLng) → fixture
     // ville lede efter "din@email.dk" mens UI rendered "you@email.com".
-    window.localStorage.setItem("cz_lang", "da");
+    // En prøve kan vælge et andet sprog via sessionStorage "e2e_lang" (#9447). Så er dette
+    // det eneste init-script, der skriver cz_lang, og sprogvalget hober sig ikke op.
+    window.localStorage.setItem("cz_lang", window.sessionStorage.getItem("e2e_lang") || "da");
 
     window.localStorage.setItem("cz_consent_v1", JSON.stringify({
       version: 1,
