@@ -1376,13 +1376,11 @@ features:
     area: season
     title_en: Reminder before the season change
     title_da: Påmindelse før sæsonskiftet
-    state: building
+    state: live
     ssot: docs/COMMS_PLAYBOOK.md
     epic: 7250
-    verified: 2026-12-17
-    note: "Nøgle season_transition_reminder_enabled, off; ejeren tænder."
-    decision: taend
-    decide_by: 2026-12-19
+    verified: 2026-12-18
+    note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
 
   - id: season-auto-transition
     area: season

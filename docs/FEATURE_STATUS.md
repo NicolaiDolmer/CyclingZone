@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-182 poster: live 148 · dormant 7 · building 17 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+182 poster: live 149 · dormant 7 · building 16 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -74,6 +74,8 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 ## season
 
+**live:** Reminder before the season change (`season-transition-reminder`) 2026-12-18
+
 **arkiv:** `ai-pool-retirement-v2` · `ai-team-retire` · `development-v2-aging` · `planning-workbench` · `season-end-recap` · `season-matrix-mobile` · `season-signup` · `season-transition`
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
@@ -82,7 +84,6 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |New planning page as default (`planning-v2-default-8419`)|building|-|[PLANNING_CENTER_RULES](PLANNING_CENTER_RULES.md)|#8419|2026-11-26|Off; tændes efter ejerens billede-go.|
 |Automatic season transition cron (`season-auto-transition`)|building|-|[CALENDAR_RULES](CALENDAR_RULES.md)|#9302|2026-12-09|#9304 genindfører cron fra S7 bag season_cutover_enabled. Slukket ved fravær, off, beta eller læsefejl. Aktivering kræver ejer-go.|
 |Season documentary (LLM) (`season-documentary-llm`)|building|`season_documentary_llm_enabled`|-|-|2026-09-06|-|
-|Reminder before the season change (`season-transition-reminder`)|building|-|[COMMS_PLAYBOOK](COMMS_PLAYBOOK.md)|#7250|2026-12-17|Nøgle season_transition_reminder_enabled, off; ejeren tænder.|
 
 ## economy
 

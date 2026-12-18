@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Season change",
+      "area": "economy",
+      "en": {
+        "title": "A reminder before you lose riders at the season change.",
+        "body": "If contracts expire or riders retire at the season change, your Inbox tells you 7 days before and again 48 hours before, so you have time to extend on the Contracts tab."
+      },
+      "da": {
+        "title": "En påmindelse, før du mister ryttere ved sæsonskiftet.",
+        "body": "Udløber kontrakter, eller stopper ryttere karrieren ved sæsonskiftet, får du besked i Indbakken 7 dage før og igen 48 timer før, så du kan nå at forlænge på fanen Kontrakter."
+      },
+      "refs": [
+        7250
+      ]
+    }
+  ]
+}
