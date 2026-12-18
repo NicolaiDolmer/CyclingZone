@@ -8,18 +8,19 @@
 //    kort undertekst, staff-linjen, niveau-trappen (TierStair) og nederst drift ved
 //    næste niveau + opgrader-knap. Kun ÉT kort på siden får den gyldne knap
 //    (`primary`, afgjort af KlubPage); resten er neutrale sekundære knapper.
+//    #9447: status-mærket er kittets ENE `Badge` (#9065), og beløb skrives med
+//    CZ$ gennem formatCz (TASTE P13).
 //    Kun live-kort wirer onUpgrade/onOpenStaff, så confirm/staff-modaler kan kun
 //    nås for live spor.
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button, Card } from "../ui/index.js";
-import { formatNumber } from "../../lib/intl.js";
+import Badge from "../ui/Badge.tsx";
+import { formatCz } from "../../lib/marketValues.js";
 import { formatTrackEffect } from "../../lib/facilityDisplay.js";
 import { ladderRow } from "../../lib/klubFacilityModel.ts";
 import type { Facility } from "../../lib/klubFacilityModel.ts";
 import TierStair from "./TierStair.tsx";
-
-const BADGE = "shrink-0 text-3xs uppercase tracking-wide rounded-cz px-[6px] py-[2px]";
 
 interface Props {
   facility: Facility;
@@ -40,7 +41,7 @@ export default function FacilityTrackCard({ facility, onUpgrade, onOpenStaff, bu
       <Card borderClass="border-dashed border-cz-border" className="p-4 sm:p-5 bg-transparent">
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-[15px] font-semibold text-cz-2">{t(`tracks.${track}.name`)}</h3>
-          <span className={`${BADGE} text-cz-3 border border-cz-border`}>{t("facilities.comingSoon")}</span>
+          <Badge>{t("facilities.comingSoon")}</Badge>
         </div>
         <p className="mt-3 text-xs text-cz-3 leading-relaxed">{t(`tracks.${track}.teaser`)}</p>
       </Card>
@@ -80,9 +81,9 @@ export default function FacilityTrackCard({ facility, onUpgrade, onOpenStaff, bu
       <div className="flex items-start justify-between gap-3">
         <h3 className="text-[15px] font-semibold text-cz-1">{t(`tracks.${track}.name`)}</h3>
         {tier === 0 ? (
-          <span className={`${BADGE} text-cz-2 border border-cz-border`}>{t("facilities.notBuilt")}</span>
+          <Badge>{t("facilities.notBuilt")}</Badge>
         ) : (
-          <span className={`${BADGE} text-cz-success bg-cz-success/10`}>{t("badge.active")}</span>
+          <Badge tone="success">{t("badge.active")}</Badge>
         )}
       </div>
 
@@ -125,17 +126,17 @@ export default function FacilityTrackCard({ facility, onUpgrade, onOpenStaff, bu
           {showUpkeep && (
             <p className="text-xs text-cz-2 leading-snug">
               {maxed
-                ? t("facilities.upkeepNow", { amount: formatNumber(tierUpkeep) })
+                ? t("facilities.upkeepNow", { amount: formatCz(tierUpkeep) })
                 : nextUpkeep != null
-                  ? t("facilities.upkeepAt", { tier: nextTier, amount: formatNumber(nextUpkeep) })
-                  : t("facilities.upkeepNow", { amount: formatNumber(tierUpkeep) })}
+                  ? t("facilities.upkeepAt", { tier: nextTier, amount: formatCz(nextUpkeep) })
+                  : t("facilities.upkeepNow", { amount: formatCz(tierUpkeep) })}
             </p>
           )}
           {maxed ? (
             <span className={`text-xs text-cz-3${showUpkeep ? "" : " ml-auto"}`}>{t("facilities.maxed")}</span>
           ) : (
             <Button className={showUpkeep ? undefined : "ml-auto"} variant={primary ? "primary" : "secondary"} size="sm" loading={busy} onClick={() => onUpgrade(track)}>
-              {tier === 0 ? t("facilities.build") : t("facilities.upgrade")} · <span className="font-data tabular-nums">{formatNumber(upgradePrice)}</span>
+              {tier === 0 ? t("facilities.build") : t("facilities.upgrade")} · <span className="font-data tabular-nums">{formatCz(upgradePrice)}</span>
             </Button>
           )}
         </div>

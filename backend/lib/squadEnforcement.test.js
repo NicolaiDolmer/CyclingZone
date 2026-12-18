@@ -547,6 +547,45 @@ test("enforceTeamSquadCompliance: hold inden for limits → no-op", async () => 
   assert.equal(supabase.state.notifications.length, 0);
 });
 
+test("#9543 enforceTeamSquadCompliance: et ukrediteret nødlån udbetales før hvert auto-køb, også ved høj saldo", async () => {
+  const resumed = [];
+  const supabase = createMockSupabase({
+    teams: [{ id: "t1", name: "Test", balance: 5_000_000, division: 3, user_id: "u1", is_ai: false, is_bank: false }],
+    riders: [
+      ...Array.from({ length: 5 }, (_, i) => ({
+        id: `r${i}`, firstname: "Owned", lastname: `R${i}`, team_id: "t1",
+        market_value: 50_000, ai_team_id: null, acquired_at: null, created_at: "2026-01-01",
+      })),
+      // Fri agents — sorteres efter market_value ASC (#1205)
+      { id: "fa1", firstname: "Cheap", lastname: "Filler1", team_id: null, market_value: 20_000, ai_team_id: null },
+      { id: "fa2", firstname: "Cheap", lastname: "Filler2", team_id: null, market_value: 20_100, ai_team_id: null },
+      { id: "fa3", firstname: "Cheap", lastname: "Filler3", team_id: null, market_value: 20_200, ai_team_id: null },
+      { id: "fa4", firstname: "Skip", lastname: "Me", team_id: null, market_value: 60_000, ai_team_id: null },
+    ],
+    seasonStandings: [
+      { id: "s1", season_id: "season-1", team_id: "t1", division: 3, total_points: 1000, penalty_points: 0 },
+    ],
+  });
+
+  const notifications = [];
+  const result = await enforceTeamSquadCompliance({
+    supabase,
+    teamId: "t1",
+    seasonId: "season-1",
+    notifyTeamOwner: async (teamId, type, title, message) => {
+      notifications.push({ teamId, type, title, message });
+    },
+    createEmergencyLoanFn: async () => { throw new Error("Should not be called — balance is sufficient"); },
+    resumeEmergencyLoanCreditFn: async (teamId, seasonId) => { resumed.push(`${teamId}:${seasonId}`); return 0; },
+    now: new Date("2026-05-04T12:00:00Z"),
+    // Prod har min=0 (intet floor); injicér min>0 for at dække auto-køb-maskineriet.
+    limitsOverride: { min: 8, max: 10 },
+  });
+
+  assert.equal(result.purchases.length, 3);
+  assert.deepEqual(resumed, ["t1:season-1", "t1:season-1", "t1:season-1"]);
+});
+
 test("enforceTeamSquadCompliance: D3 hold med 5 ryttere → auto-køb 3 + 300K bøde + 600p fradrag", async () => {
   const supabase = createMockSupabase({
     teams: [{ id: "t1", name: "Test", balance: 5_000_000, division: 3, user_id: "u1", is_ai: false, is_bank: false }],

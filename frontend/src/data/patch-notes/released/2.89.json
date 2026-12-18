@@ -1,0 +1,34 @@
+{
+  "version": "2.89",
+  "date": "2026-05-09",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Lås rytter under afventende overførsel",
+      "da": {
+        "title": "Lås rytter under afventende overførsel",
+        "body": "Auktioner · Når en rytter har vundet en auktion men endnu ikke er overført til vinderens hold (fordi transfervinduet er lukket og rytteren står som 'indgående'), kan ingen nu starte en ny auktion på rytteren. Tidligere kunne andre managere flash-auktionere rytteren væk fra den retmæssige vinder, hvilket fik den oprindelige finalisering til at annullere overførslen. Bud bundet, ingen rytter til nogen."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Lås rytter under afventende overførsel",
+      "da": {
+        "title": "Lås rytter under afventende overførsel",
+        "body": "Rytter-profil · Profilen viser nu en lås-besked '🔒 Rytteren er vundet på auktion og afventer overførsel' og skjuler 'Start auktion'-, transferbud-, byttehandel- og lejeaftale-knapperne så længe rytteren er i transit."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Lås rytter under afventende overførsel",
+      "da": {
+        "title": "Lås rytter under afventende overførsel",
+        "body": "Backend · POST /api/auctions returnerer 409 'Rytteren er vundet på en auktion og afventer overførsel' hvis nogen forsøger at omgå UI-låsen. Ny pure-funktion `getAuctionStartIssue` med 2 unit-tests."
+      }
+    }
+  ]
+}

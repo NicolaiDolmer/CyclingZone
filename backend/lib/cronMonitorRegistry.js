@@ -127,6 +127,7 @@ export const EMAIL_HEALTH_WALL_CLOCK = Object.freeze({ hour: 8, minute: 0, repea
 export const EMAIL_RACE_DIGEST_WALL_CLOCK = Object.freeze({ hour: 19, minute: 0, repeatHourly: true }); // DIGEST_HOUR_COPENHAGEN
 export const DISCORD_RACE_DIGEST_WALL_CLOCK = Object.freeze({ hour: 20, minute: 0, repeatHourly: true }); // DISCORD_DIGEST_HOUR_COPENHAGEN
 export const ACADEMY_REMINDER_WALL_CLOCK = Object.freeze({ weekdays: ["sun", "sat"], hour: 10, minute: 0, repeatHourly: true }); // #7177: REMINDER_READY_HOUR; loerdagens kl. 18 er modulets egen gate
+export const SEASON_TRANSITION_REMINDER_WALL_CLOCK = Object.freeze({ hour: 10, minute: 0, repeatHourly: true }); // #7250: REMINDER_FROM_HOUR; aftengrænsen er modulets egen gate
 export const POTENTIAL_ESTIMATE_SUNDAY_WALL_CLOCK = Object.freeze({ weekdays: ["sun"], hour: SUNDAY_VALUE_FROM_HOUR, minute: 30, repeatHourly: true }); // #7685: efter vaerdierne, ikke oven i dem
 
 // Sentry-crontab-monitor for et vaegur-skema. Udebliver det faste tidspunkt, fyrer
@@ -151,6 +152,7 @@ export const CRON_MONITOR_EMAIL_HEALTH = wallClockMonitorConfig(EMAIL_HEALTH_WAL
 export const CRON_MONITOR_EMAIL_RACE_DIGEST = wallClockMonitorConfig(EMAIL_RACE_DIGEST_WALL_CLOCK); // "0 19 * * *"
 export const CRON_MONITOR_DISCORD_RACE_DIGEST = wallClockMonitorConfig(DISCORD_RACE_DIGEST_WALL_CLOCK); // "0 20 * * *"
 export const CRON_MONITOR_ACADEMY_REMINDER = wallClockMonitorConfig(ACADEMY_REMINDER_WALL_CLOCK); // "0 10 * * 0,6", kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
+export const CRON_MONITOR_SEASON_TRANSITION_REMINDER = wallClockMonitorConfig(SEASON_TRANSITION_REMINDER_WALL_CLOCK); // kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
 export const CRON_MONITOR_POTENTIAL_ESTIMATE_SUNDAY = wallClockMonitorConfig(POTENTIAL_ESTIMATE_SUNDAY_WALL_CLOCK); // kun skema (ingen Sentry-monitor, se UNMONITORED_CRON_TICKS)
 
 // ─── ALL_CRON_MONITORS ─────────────────────────────────────────────────────
@@ -309,6 +311,10 @@ export const UNMONITORED_CRON_TICKS = [
   // uge. En ny Sentry-cron-monitor er en ny løbende udgift; fejl når Sentry via
   // trackedTick + captureException i cron-funktionen.
   "academy-pull-reminder",
+  // #7250: påmindelsen før sæsonskiftet er flag-gated (startstadie off) og
+  // databasen sikrer højst én pr. hold, sæson og trin. Samme begrundelse; jobbet
+  // advarer selv driften, hvis 7-dages-trinnet mangler 6 dage før skiftet.
+  "season-transition-reminder",
   // #7824: mestertitlerne er flag-gated (startstadie off) og idempotente pr. sæson.
   // Samme begrundelse; fejl når Sentry via captureException i tick-funktionen.
   "champion-titles",
@@ -326,4 +332,7 @@ export const UNMONITORED_CRON_TICKS = [
   // user_milestones. En ny Sentry-cron-monitor er en ny loebende udgift; fejl naar
   // Sentry via sweepens egen captureException.
   "journey-milestones",
+  // #9435: saesonskiftet er flag-gated, og en ny Sentry-cron-monitor er en ny loebende
+  // udgift. Jobbet sender selv status kl. 16.45 og 16.55 og alarm, naar det venter.
+  "season cutover",
 ];

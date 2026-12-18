@@ -232,8 +232,9 @@ export function trainNowShortRaces({ races, entries, injuredIds = new Set(), wit
   const out = [];
   for (const race of races ?? []) {
     if ((Number(race.stages_completed) || 0) > 0 || race.status === "completed") continue;
-    if (withdrawnIds.has(race.id) || clearedIds.has(race.id)) continue;
+    if (withdrawnIds.has(race.id)) continue;
     const raceEntries = (entries ?? []).filter((e) => e.race_id === race.id);
+    if (clearedIds.has(race.id) && !raceEntries.length) continue; // #9504: kun en tom trup er ryddet
     const fit = raceEntries.filter((e) => !injuredIds.has(e.rider_id)).length;
     // `entered` skelner "ingen udtaget" fra "udtaget, men skadet" i advarslens tekst.
     if (fit >= min) continue;

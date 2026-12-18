@@ -1,0 +1,31 @@
+{
+  "version": "1.36",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Resultater-hub tilføjet som samlet indgang til result…",
+        "body": "Resultater-hub tilføjet som samlet indgang til resultatområdet. Viser tophold, topscorere og links til alle resultat-sider"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Rytterrangliste er nu tilgængelig under Resultater.",
+        "body": "Rytterrangliste er nu tilgængelig under Resultater. Vis alle rytteres sæsonresultater med etapesejre, GC-sejre, pointklassement, bjergklassement og ungdomsklassement"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Rytterranglisten inkluderer både manager-ejede og AI-…",
+        "body": "Rytterranglisten inkluderer både manager-ejede og AI-ejede ryttere og kan filtreres og sorteres på alle kolonner"
+      }
+    }
+  ]
+}

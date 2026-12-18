@@ -334,5 +334,13 @@
     "email_prefs_read_failed": "Jeg kunne ikke hente dine mailvalg. Prøv igen.",
     "email_prefs_invalid": "De mailvalg er ikke gyldige.",
     "email_prefs_failed": "Jeg kunne ikke gemme dine mailvalg. Prøv igen."
+  },
+  "dataState": {
+    "title": "Det blev ikke hentet",
+    "description": "Intet er gået tabt. Prøv igen, eller gå tilbage.",
+    "network": "Kunne ikke nå serveren. Intet er gået tabt. Tjek din forbindelse, og prøv igen.",
+    "waiting": "Serveren bad om en kort pause. Prøv igen om et øjeblik.",
+    "retry": "Prøv igen",
+    "back": "Gå tilbage"
   }
 }

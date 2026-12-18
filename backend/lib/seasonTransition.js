@@ -72,6 +72,7 @@ import { publishReadySeasonCutover } from "./seasonCutover9302.js";
 import { resolveFixedCalendarAnchor, SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { prepareSeasonStartResets } from "./seasonCutoverPreparation9302.js";
 import { withSeasonCutoverWorker } from "./seasonCutoverWorker9302.js";
+import { CUTOVER_WAITING_CODES } from "./seasonCutoverStart9435.js";
 import { SEASON_RACE_DAY_TARGET } from "./calendarRaceDayTargets.js";
 import { captureException } from "./sentry.js";
 import { isAutoEntryGeneratorEnabled } from "./autoEntryGeneratorFlag.js";
@@ -1599,7 +1600,7 @@ export async function runSeasonTransitionSteps({
         dryRun: true,
         raceDayTarget: seasonRaceDayTarget,
         // #5592: første etape mindst 24 timer efter det FAKTISKE sæsonskifte, ikke
-        // konventionens kl. 18. Kan dagen ikke nå det inden kl. 22, kaster planen og
+        // konventionens kl. 17. Kan dagen ikke nå det inden kl. 22, kaster planen og
         // fanges af catch'en nedenfor (ingen kalender hellere end natte-etaper).
         seasonTransitionAt: transitionAt instanceof Date ? transitionAt : new Date(transitionAtIso),
       });
@@ -1887,8 +1888,8 @@ export async function advanceSeasonCutover({ supabase, fromSeasonId = null, toSe
     });
     return result.cutover;
   } catch (error) {
-    if (['season_end_incomplete', 'training_settlement_blocked', 'held_sale_escrows'].includes(error.code)) {
-      return { status: 'waiting', code: error.code };
+    if (CUTOVER_WAITING_CODES.includes(error.code)) {
+      return { status: 'waiting', code: error.code, detail: error.message, blockers: error.blockers ?? [] };
     }
     throw error;
   }

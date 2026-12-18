@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 // patch-notes-number.mjs: patch notes som fragmenter pr. PR, nummer ved merge (#8346).
 //
-// Problem: hver spillerrettet PR skrev sin note oeverst i frontend/src/data/patchNotes.js
+// Problem: hver spillerrettet PR skrev sin note oeverst i frontend/src/data/patchNotes.js (dengang een fil)
 // med et versionsnummer. Alle aabne PR'er ramte derfor de samme linjer og de samme numre
 // (17/11: seks PR'er i konflikt paa filen, to med samme version).
 //
 // Nu: en PR tilfoejer EEN ny fil frontend/src/data/patch-notes/pending/<issue>-<slug>.json
 // med samme felter som en post i dag, men uden `version` og `date`. Ingen importerer
 // mappen, saa ventende noter er usynlige for spillerne (siden og patch-notes.json laeser
-// kun PATCHES). Efter et VERIFICERET merge-tog kalder scripts/merge-queue-closeout.mjs
+// kun released/). Efter et VERIFICERET merge-tog kalder scripts/merge-queue-closeout.mjs
 // `numberPendingOnMain`, som:
 //   1. henter origin/main og finder alle ventende fragmenter,
 //   2. ordner dem i merge-raekkefoelge (de commits paa main, first-parent, der tilfoejede
 //      dem; samme commit sorteres paa filnavn) og giver dato = merge-dagen i
 //      Europe/Copenhagen,
-//   3. giver dem top-version + 1, + 2 ... og saetter posterne oeverst i patchNotes.js,
+//   3. giver dem top-version + 1, + 2 ... og skriver hver som sin egen fil
+//      frontend/src/data/patch-notes/released/<version>.json (gamle filer roeres ikke),
 //   4. sletter fragmenterne og skriver det hele som eet chore-commit paa main via
 //      GitHubs Git Data API oven paa den hentede SHA (ref-opdatering uden force; er
 //      main flyttet, proeves een gang til fra frisk main),
@@ -39,13 +40,19 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  RELEASED_DIR,
+  compareVersion,
+  parseEntry,
+  releasedPath,
+  serializeEntry,
+} from '../frontend/src/data/patch-notes/store.mjs';
 
 export const DEFAULT_REPO = 'NicolaiDolmer/CyclingZone';
-export const PATCH_FILE = 'frontend/src/data/patchNotes.js';
+export { RELEASED_DIR };
 export const PENDING_DIR = 'frontend/src/data/patch-notes/pending';
 export const FRAGMENT_PATH_RE = /^frontend\/src\/data\/patch-notes\/pending\/[^/]+\.json$/;
 const FRAGMENT_NAME_RE = /^[a-z0-9][a-z0-9-]{2,79}\.json$/;
-const HEADER = 'export const PATCHES = [';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 const CATEGORIES = ['new', 'improved', 'fixed'];
@@ -162,16 +169,11 @@ export async function validatePendingDir(root = ROOT, { newEntryChecks = [] } = 
 }
 
 // ---------------------------------------------------------------- nummerering
+// Udgivne noter bor i frontend/src/data/patch-notes/released/<version>.json, een fil pr.
+// udgave (frontend/src/data/patch-notes/store.mjs). Nummereringen TILFOEJER nye filer og
+// roerer aldrig de gamle, saa to tog kan ikke ramme de samme linjer.
 
-export function compareVersion(a, b) {
-  const left = String(a).split('.').map(Number);
-  const right = String(b).split('.').map(Number);
-  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
-    const diff = (left[i] || 0) - (right[i] || 0);
-    if (diff) return diff;
-  }
-  return 0;
-}
+export { compareVersion };
 
 export function bumpVersion(version) {
   const parts = String(version).split('.').map(Number);
@@ -179,8 +181,24 @@ export function bumpVersion(version) {
   return parts.join('.');
 }
 
-export function topVersion(source) {
-  return String(source).match(/"version":\s*"(\d+(?:\.\d+)+)"/)?.[1] ?? null;
+/** Hoejeste version i en liste af versioner (null naar listen er tom). */
+export function topVersion(versions) {
+  let top = null;
+  for (const v of versions) if (top === null || compareVersion(v, top) > 0) top = v;
+  return top;
+}
+
+/** Versionerne i released/ ved en git-ref (kun filnavne; ingen filer laeses). */
+export function releasedVersionsAtRef(git, ref) {
+  const listed = String(git(['ls-tree', '--name-only', `${ref}:${RELEASED_DIR}`])).split(/\r?\n/).map((l) => l.trim());
+  return listed.filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -'.json'.length));
+}
+
+/** Versionerne i released/ i et arbejdstrae. */
+export function releasedVersionsLocal(root = ROOT) {
+  const dir = join(root, ...RELEASED_DIR.split('/'));
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -'.json'.length));
 }
 
 /** ISO-tidspunkt -> YYYY-MM-DD i Europe/Copenhagen (projektets tidszone). */
@@ -188,44 +206,39 @@ export function copenhagenDay(when = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Copenhagen' }).format(new Date(when));
 }
 
-/** PATCHES-kilden som data (filen er JSON efter `export const PATCHES = `). */
-export function parsePatchesSource(source) {
-  const text = String(source);
-  if (!text.startsWith(HEADER)) throw new Error(`${PATCH_FILE} starter ikke med "${HEADER}"`);
-  return JSON.parse(text.slice(HEADER.length - 1).trim().replace(/;\s*$/, ''));
-}
-
 /**
- * Saet fragmenterne ind oeverst. fragments: [{ path, data, order, date }], hvor lavere
- * order = merget foerst. Returnerer { source, assigned: [{ path, version, date }] }.
+ * Giv fragmenterne numre efter de eksisterende versioner. fragments: [{ path, data, order,
+ * date }], hvor lavere order = merget foerst. Returnerer { files: [{ path, text }],
+ * assigned: [{ path, version, date }] }: een ny fil i released/ pr. fragment.
  */
-export function numberFragments(source, fragments) {
-  if (!fragments.length) return { source, assigned: [] };
-  const eol = String(source).includes('\r\n') ? '\r\n' : '\n';
-  const head = HEADER + eol;
-  if (!source.startsWith(head)) throw new Error(`${PATCH_FILE} starter ikke med "${HEADER}"`);
-  let version = topVersion(source);
-  if (!version) throw new Error(`ingen version fundet i ${PATCH_FILE}`);
+export function numberFragments(versions, fragments) {
+  if (!fragments.length) return { files: [], assigned: [] };
+  let version = topVersion(versions);
+  if (!version) throw new Error(`ingen udgivne versioner i ${RELEASED_DIR}`);
   const ordered = [...fragments].sort((a, b) => a.order - b.order || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const assigned = ordered.map((f) => {
     version = bumpVersion(version);
     const entry = { version, date: f.date, ...(f.data.label ? { label: f.data.label } : {}), changes: f.data.changes };
     return { path: f.path, version, date: f.date, entry };
   });
-  const text = [...assigned].reverse().map((a) => `${JSON.stringify(a.entry, null, 2).replace(/\n/g, eol)},${eol}`).join('');
-  return { source: head + text + source.slice(head.length), assigned: assigned.map(({ path, version: v, date }) => ({ path, version: v, date })) };
+  return {
+    files: assigned.map((a) => ({ path: releasedPath(a.version), text: serializeEntry(a.entry) })),
+    assigned: assigned.map(({ path, version: v, date }) => ({ path, version: v, date })),
+  };
 }
 
-/** Sikkerhedsnet foer noget skrives: filen parser, versionerne er unikke og faldende, og de nye er med. */
-export function assertNumbered(source, assigned) {
-  const patches = parsePatchesSource(source);
-  const versions = patches.map((p) => p.version);
-  if (new Set(versions).size !== versions.length) throw new Error('dublet-versioner efter nummerering');
-  for (let i = 1; i < versions.length; i += 1) {
-    if (compareVersion(versions[i - 1], versions[i]) <= 0) throw new Error(`versioner ikke faldende: ${versions[i - 1]} foer ${versions[i]}`);
+/** Sikkerhedsnet foer noget skrives: de nye filer parser, er nye og giver unikke versioner. Returnerer antal udgaver bagefter. */
+export function assertNumbered(versions, files, assigned) {
+  const existing = new Set(versions);
+  if (existing.size !== versions.length) throw new Error('dublet-versioner foer nummerering');
+  for (const f of files) {
+    const name = f.path.slice(RELEASED_DIR.length + 1);
+    const entry = parseEntry(name, f.text);
+    if (existing.has(entry.version)) throw new Error(`version ${entry.version} findes allerede`);
+    existing.add(entry.version);
   }
-  for (const a of assigned) if (!versions.includes(a.version)) throw new Error(`version ${a.version} mangler efter nummerering`);
-  return patches.length;
+  for (const a of assigned) if (!existing.has(a.version)) throw new Error(`version ${a.version} mangler efter nummerering`);
+  return existing.size;
 }
 
 /**
@@ -302,14 +315,17 @@ export function isNumberingCommit({ git, before, after }) {
   if (!Number.isFinite(now.getTime())) return false;
   const { fragments } = planFromGit({ git, ref: before, now });
   if (!fragments.length) return false;
-  const { source, assigned } = numberFragments(String(git(['show', before + ':' + PATCH_FILE])), fragments);
+  const versions = releasedVersionsAtRef(git, before);
+  const { files, assigned } = numberFragments(versions, fragments);
   const changes = String(git(['diff', '--name-status', '--no-renames', before, after, '--'])).trimEnd().split(/\r?\n/);
-  const expected = ['M\t' + PATCH_FILE, ...assigned.map(({ path }) => 'D\t' + path)];
+  const expected = [...files.map(({ path }) => 'A\t' + path), ...assigned.map(({ path }) => 'D\t' + path)];
   if (changes.sort().join('\n') !== expected.sort().join('\n')) return false;
-  if (String(git(['diff', '--summary', before, after, '--', PATCH_FILE])).trim()) return false;
+  // Nye filer skal vaere almindelige filer (100644), ikke eksekverbare eller symlinks.
+  const summary = String(git(['diff', '--summary', before, after, '--', `${RELEASED_DIR}/`])).trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (summary.sort().join('\n') !== files.map(({ path }) => `create mode 100644 ${path}`).sort().join('\n')) return false;
   if (String(git(['show', '-s', '--format=%B', after])).trimEnd() !== commitMessage(assigned)) return false;
-  if (String(git(['show', after + ':' + PATCH_FILE])) !== source) return false;
-  assertNumbered(source, assigned);
+  for (const f of files) if (String(git(['show', `${after}:${f.path}`])) !== f.text) return false;
+  assertNumbered(versions, files, assigned);
   return true;
 }
 
@@ -329,14 +345,13 @@ function runGhJson(gh, args, body) {
   }
 }
 
-/** Eet commit oven paa baseSha: ny patchNotes.js, fragmenterne slettet, ref uden force. */
-export function writeCommitViaApi({ gh, repo, baseSha, baseTree, source, removed, message }) {
-  const blob = runGhJson(gh, ['api', `repos/${repo}/git/blobs`, '--method', 'POST'], { content: Buffer.from(source, 'utf8').toString('base64'), encoding: 'base64' });
-  if (blob.status !== 0 || !blob.json?.sha) return { ok: false, error: `blob fejlede: ${blob.text.trim().slice(0, 300)}` };
+/** Eet commit oven paa baseSha: nye filer i released/, fragmenterne slettet, ref uden force. */
+export function writeCommitViaApi({ gh, repo, baseSha, baseTree, files, removed, message }) {
+  // Trees-API'et laver selv blobs ud fra `content` (UTF-8), saa det er eet kald uanset antal filer.
   const tree = runGhJson(gh, ['api', `repos/${repo}/git/trees`, '--method', 'POST'], {
     base_tree: baseTree,
     tree: [
-      { path: PATCH_FILE, mode: '100644', type: 'blob', sha: blob.json.sha },
+      ...files.map(({ path, text }) => ({ path, mode: '100644', type: 'blob', content: text })),
       ...removed.map((path) => ({ path, mode: '100644', type: 'blob', sha: null })),
     ],
   });
@@ -386,15 +401,16 @@ export function numberPendingOnMain({ repo = DEFAULT_REPO, dryRun = false, git =
       lines.push('patch notes: ingen ventende fragmenter paa main.');
       return lines;
     }
-    const { source, assigned } = numberFragments(String(git(['show', `${baseSha}:${PATCH_FILE}`])), plan.fragments);
-    assertNumbered(source, assigned);
+    const versions = releasedVersionsAtRef(git, baseSha);
+    const { files, assigned } = numberFragments(versions, plan.fragments);
+    assertNumbered(versions, files, assigned);
     const summary = assigned.map((a) => `${a.version} <- ${a.path.slice(PENDING_DIR.length + 1)}`).join(', ');
     if (dryRun) {
       lines.push(`[dry-run] patch notes: ville nummerere ${assigned.length} fragment(er) paa main: ${summary}.`);
       return lines;
     }
     const baseTree = String(git(['rev-parse', `${baseSha}^{tree}`])).trim();
-    const res = writeCommitViaApi({ gh, repo, baseSha, baseTree, source, removed: assigned.map((a) => a.path), message: commitMessage(assigned) });
+    const res = writeCommitViaApi({ gh, repo, baseSha, baseTree, files, removed: assigned.map((a) => a.path), message: commitMessage(assigned) });
     if (res.ok) {
       lines.push(`patch notes: ${assigned.length} fragment(er) nummereret paa main som ${String(res.sha).slice(0, 8)}: ${summary}.`);
       // Codex P1 (PR #8353): commit'et er nyt efter togets verifikation. Maskinlinjen giver
@@ -411,10 +427,10 @@ export function numberPendingOnMain({ repo = DEFAULT_REPO, dryRun = false, git =
 
 /** Nummerer i et arbejdstrae (manuel fallback og lokal proeve). Committer intet. */
 export function numberLocal({ root = ROOT, git = defaultGit(root), now = new Date() } = {}) {
-  const files = readPendingDir(root);
+  const pending = readPendingDir(root);
   const errors = [];
   const valid = [];
-  for (const f of files) {
+  for (const f of pending) {
     const res = validateFragment(f.name, f.text);
     if (res.data) valid.push({ ...f, data: res.data });
     else errors.push(...res.errors);
@@ -427,10 +443,10 @@ export function numberLocal({ root = ROOT, git = defaultGit(root), now = new Dat
     const info = added.get(f.path);
     return { path: f.path, data: f.data, order: info ? -info.index : Number.MAX_SAFE_INTEGER, date: copenhagenDay(info ? info.iso : now) };
   });
-  const patchPath = join(root, ...PATCH_FILE.split('/'));
-  const { source, assigned } = numberFragments(readFileSync(patchPath, 'utf8'), fragments);
-  assertNumbered(source, assigned);
-  writeFileSync(patchPath, source);
+  const versions = releasedVersionsLocal(root);
+  const { files, assigned } = numberFragments(versions, fragments);
+  assertNumbered(versions, files, assigned);
+  for (const f of files) writeFileSync(join(root, ...f.path.split('/')), f.text);
   for (const a of assigned) unlinkSync(join(root, ...a.path.split('/')));
   return { assigned };
 }
@@ -471,7 +487,7 @@ export async function main(argv = process.argv.slice(2), { out = (l) => process.
     const plan = planFromGit({ git, ref });
     for (const s of plan.skipped) err(`patch-notes-number: ${s}`);
     if (!plan.fragments.length) { out('patch-notes-number: ingen ventende fragmenter.'); return 0; }
-    const { assigned } = numberFragments(String(git(['show', `${ref}:${PATCH_FILE}`])), plan.fragments);
+    const { assigned } = numberFragments(releasedVersionsAtRef(git, ref), plan.fragments);
     for (const a of assigned) out(`${a.version} (${a.date}) <- ${a.path}`);
     return 0;
   }
@@ -479,7 +495,7 @@ export async function main(argv = process.argv.slice(2), { out = (l) => process.
     const { assigned } = numberLocal();
     if (!assigned.length) { out('patch-notes-number: ingen ventende fragmenter.'); return 0; }
     for (const a of assigned) out(`${a.version} (${a.date}) <- ${a.path}`);
-    out(`patch-notes-number: ${PATCH_FILE} opdateret og ${assigned.length} fragment(er) slettet i arbejdstraeet (intet committet).`);
+    out(`patch-notes-number: ${assigned.length} ny(e) fil(er) i ${RELEASED_DIR}/ og ${assigned.length} fragment(er) slettet i arbejdstraeet (intet committet).`);
     return 0;
   }
   if (cmd === 'push') {

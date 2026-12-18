@@ -110,6 +110,10 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     scouting: POTENTIAL_ESTIMATE_OFF,
     scoutingEstimate: POTENTIAL_ESTIMATE_ON,
   }),
+  // #7250: påmindelsen før sæsonskiftet nævnes først, når den sendes.
+  contracts: Object.freeze({
+    seasonChangeReminder: Object.freeze({ flag: "season_transition_reminder_enabled", when: true }),
+  }),
   // #6923: spillernes roadmap-idéer. Teksten ligger klar og vises foerst ved taendingen.
   forum: Object.freeze({
     playerIdeas: Object.freeze({ flag: "player_ideas_6923", when: true }),

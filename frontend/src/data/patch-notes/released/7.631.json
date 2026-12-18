@@ -1,0 +1,24 @@
+{
+  "version": "7.631",
+  "date": "2026-12-16",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Auctions",
+      "area": "market",
+      "en": {
+        "title": "Auctions that fall through no longer show as purchases",
+        "body": "If the winner's squad is full, nothing is paid and the rider stays. The auction no longer shows as a purchase."
+      },
+      "da": {
+        "title": "Auktioner, der falder, vises ikke længere som køb",
+        "body": "Er vinderens trup fuld, betales der intet, og rytteren bliver. Auktionen står ikke længere som et køb."
+      },
+      "refs": [
+        9390
+      ]
+    }
+  ]
+}

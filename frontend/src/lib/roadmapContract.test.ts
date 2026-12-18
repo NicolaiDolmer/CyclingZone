@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { categoryCounts, itemCategories, resolveRoadmapCategory, roadmapCategoryLabel } from "./roadmapVoting.js";
-import { parseHorizon, horizonRank, splitIdeaDeck } from "./roadmapModel.ts";
+import { parseHorizon, horizonRank, isFoldedHorizon, splitIdeaDeck } from "./roadmapModel.ts";
 import { ROADMAP_CATEGORIES, validRoadmapPlan } from "./roadmapAdminModel.ts";
 import { formatRoadmapHorizon } from "../components/roadmap/roadmapFormat.ts";
 
@@ -29,6 +29,17 @@ test("ISO dates and weeks are stable and real calendar dates", () => {
   assert.equal(formatRoadmapHorizon("2026-W49", "da"), "Uge 49 (30/11-6/12)");
 });
 
+test("a month (#9136) parses, sorts after its own weeks and reads in all five languages", () => {
+  assert.deepEqual(parseHorizon("2026-12"), { kind: "month", year: 2026, month: 12 });
+  for (const bad of ["2026-00", "2026-13", "2026-1", "2026-12-"]) assert.equal(parseHorizon(bad).kind, "unscheduled", bad);
+  const order = ["2026-W49", "2026-12-24", "2026-W53", "2026-12", "2027-W02", "2027-01", "2027-02", "season_7", "q1_2027", "y2027", "unscheduled"];
+  assert.deepEqual([...order].reverse().sort((a, b) => horizonRank(a) - horizonRank(b)), order);
+  assert.equal(isFoldedHorizon("2026-12"), false);
+  assert.deepEqual(["en", "da", "es", "fr", "nl"].map((l) => formatRoadmapHorizon("2026-12", l)),
+    ["December 2026", "December 2026", "Diciembre de 2026", "Décembre 2026", "December 2026"]);
+  assert.equal(formatRoadmapHorizon("2027-01", "da-DK"), "Januar 2027");
+});
+
 test("headings and categories stay translated in all five languages", () => {
   assert.equal(formatRoadmapHorizon("season_6", "fr"), "Saison 6");
   assert.equal(formatRoadmapHorizon("season_6_start", "es"), "Inicio de la temporada 6");
@@ -47,6 +58,7 @@ test("headings and categories stay translated in all five languages", () => {
 test("planned needs an issue and a fixed horizon", () => {
   assert.equal(validRoadmapPlan("planned", 8584, "2026-W49"), true);
   assert.equal(validRoadmapPlan("planned", 8584, "season_6_start"), true);
+  assert.equal(validRoadmapPlan("planned", 9136, "2026-12"), true);
   assert.equal(validRoadmapPlan("planned", null, "season_6"), false);
   assert.equal(validRoadmapPlan("planned", 8584, "unscheduled"), false);
   assert.equal(validRoadmapPlan("planned", 8584, "next_week"), false);

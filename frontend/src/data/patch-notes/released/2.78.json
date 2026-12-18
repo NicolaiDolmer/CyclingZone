@@ -1,0 +1,18 @@
+{
+  "version": "2.78",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Mobile auktioner · Bedre tap-targets og scroll-håndte…",
+        "body": "Mobile auktioner · Bedre tap-targets og scroll-håndtering: alle bud-, autobud- og annuller-knapper på telefon er nu mindst 44×44px (Apple HIG-standard for komfortabel berøring) og bud-felter bruger 16px-skrift, så iOS ikke længere zoomer ind når du fokuserer feltet. Skærmlæsere får nu konkrete labels på alle knapper og indlæsnings-spinneren (#197)."
+      },
+      "refs": [
+        197
+      ]
+    }
+  ]
+}

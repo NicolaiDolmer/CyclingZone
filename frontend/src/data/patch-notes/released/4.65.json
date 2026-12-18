@@ -1,0 +1,33 @@
+{
+  "version": "4.65",
+  "date": "2026-06-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Dashboard",
+      "en": {
+        "title": "Customize which dashboard modules show",
+        "body": "You can now customize your dashboard. A new Customize button lets you show or hide each module (auctions, transfers, races, standings, board) and your choice is remembered on this device."
+      },
+      "da": {
+        "title": "Tilpas hvilke dashboard-moduler du ser",
+        "body": "Du kan nu tilpasse dit dashboard. En ny Tilpas-knap lader dig vise eller skjule hvert modul (auktioner, transfers, løb, rangliste, bestyrelse), og dit valg huskes på denne enhed."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Dashboard",
+      "en": {
+        "title": "New recent results and rider ranking modules",
+        "body": "Two new dashboard modules: Recent results (the latest finished races and their winners) and Rider ranking (this season's top scorers)."
+      },
+      "da": {
+        "title": "Nye moduler: resultater og rytterrangliste",
+        "body": "To nye dashboard-moduler: Seneste resultater (de senest afsluttede løb og deres vindere) og Rytterrangliste (sæsonens topscorere)."
+      }
+    }
+  ]
+}
