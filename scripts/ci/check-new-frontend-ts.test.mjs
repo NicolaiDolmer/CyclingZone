@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { main, newFrontendJsFiles } from "./check-new-frontend-ts.mjs";
+import { main, newFrontendJsFiles, parseNameStatusZ } from "./check-new-frontend-ts.mjs";
 
 test("nye JS-filer afvises overalt i frontend/, også uden for src og tests", () => {
   const added = [
@@ -90,4 +90,41 @@ test("mangler base-ref, springes vagten over i stedet for at fejle", (t) => {
   const messages = [];
   assert.equal(main({ baseRef: "origin/findes-ikke", cwd: repo, log: (m) => messages.push(m), error: () => {} }), 0);
   assert.match(messages.join("\n"), /sprunget over/);
+});
+
+test("-z-output: R/C-poster har to stier, og stier står ordret", () => {
+  const out = "A\0frontend/æble.js\0R100\0frontend/a.ts\0frontend/a.js\0C080\0frontend/b.ts\0frontend/c.js\0";
+  assert.deepEqual(parseNameStatusZ(out), [
+    "A\tfrontend/æble.js",
+    "R100\tfrontend/a.ts\tfrontend/a.js",
+    "C080\tfrontend/b.ts\tfrontend/c.js",
+  ]);
+});
+
+test("en ny .js med æ i navnet afvises (git citerer ikke-ASCII-stier uden -z)", (t) => {
+  const repo = repoWith("frontend/vite-plugins/æble.js");
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  git(repo, "config", "core.quotePath", "true");
+  const messages = [];
+  const capture = { log: (m) => messages.push(m), error: (m) => messages.push(m) };
+  assert.equal(main({ baseRef: "main", cwd: repo, ...capture }), 1);
+  assert.ok(messages.some((m) => m.includes("frontend/vite-plugins/æble.js")), messages.join("\n"));
+});
+
+test("--strict (CI): mangler base-ref, fejler vagten i stedet for at springe over", (t) => {
+  const repo = repoWith("frontend/vite-plugins/ny.ts");
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const messages = [];
+  const capture = { log: (m) => messages.push(m), error: (m) => messages.push(m) };
+  assert.equal(main({ baseRef: "origin/findes-ikke", strict: true, cwd: repo, ...capture }), 1);
+  assert.doesNotMatch(messages.join("\n"), /sprunget over/);
+});
+
+test("CI-formen HEAD^1 finder PR'ens nye JS-fil", (t) => {
+  const repo = repoWith("frontend/vite-plugins/ny.js");
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const messages = [];
+  const capture = { log: (m) => messages.push(m), error: (m) => messages.push(m) };
+  assert.equal(main({ baseRef: "HEAD^1", strict: true, cwd: repo, ...capture }), 1);
+  assert.ok(messages.some((m) => m.includes("frontend/vite-plugins/ny.js")));
 });

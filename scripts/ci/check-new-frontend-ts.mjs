@@ -7,10 +7,12 @@
 // worker), og en eksisterende JS-fil, der kun flyttes eller omdøbes til et
 // andet JS-navn. En .ts/.tsx, der omdøbes til JS, tæller som ny.
 //
-//   node scripts/ci/check-new-frontend-ts.mjs [base-ref]   (standard: origin/main)
+//   node scripts/ci/check-new-frontend-ts.mjs [base-ref] [--strict]   (standard: origin/main)
 //
-// Kaldes af scripts/preflight-pr.ps1. Mangler base-ref lokalt, springes vagten
-// over i stedet for at fejle på git-infrastruktur.
+// Kaldes af scripts/preflight-pr.ps1 og af static-guards i CI (mod HEAD^1, så
+// en PR med en ny JS-fil afvises i CI, ikke kun lokalt). Mangler base-ref lokalt,
+// springes vagten over i stedet for at fejle på git-infrastruktur. Med --strict
+// (CI) fejler den i stedet, så en manglende base aldrig giver et falsk grønt.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
@@ -37,22 +39,48 @@ export function newFrontendJsFiles(nameStatusLines) {
   return offenders;
 }
 
+// `git diff --name-status -z`: felterne er NUL-adskilte og stierne står ordret.
+// Uden -z sætter git stier med fx "æ" i anførselstegn og escapes, og så ville
+// en ny "frontend/æble.js" slippe forbi. R/C-poster har to stier, resten én.
+export function parseNameStatusZ(out) {
+  const fields = out.split("\0");
+  const entries = [];
+  for (let i = 0; i < fields.length; ) {
+    const status = fields[i++];
+    if (!status) continue;
+    const count = /^[RC]/.test(status) ? 2 : 1;
+    entries.push([status, ...fields.slice(i, i + count)].join("\t"));
+    i += count;
+  }
+  return entries;
+}
+
 function changedSince(baseRef, cwd) {
   try {
     const out = execFileSync(
       "git",
-      ["--no-pager", "diff", "--name-status", "--find-renames", "--diff-filter=ACR", `${baseRef}...HEAD`, "--", "frontend"],
+      ["--no-pager", "diff", "-z", "--name-status", "--find-renames", "--diff-filter=ACR", `${baseRef}...HEAD`, "--", "frontend"],
       { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     );
-    return out.split(/\r?\n/).filter(Boolean);
+    return parseNameStatusZ(out);
   } catch {
     return null;
   }
 }
 
-export function main({ baseRef = "origin/main", cwd = process.cwd(), log = console.log, error = console.error } = {}) {
+export function main({
+  baseRef = "origin/main",
+  strict = false,
+  cwd = process.cwd(),
+  log = console.log,
+  error = console.error,
+} = {}) {
   const changed = changedSince(baseRef, cwd);
   if (changed === null) {
+    if (strict) {
+      error(`  ${baseRef} kan ikke diffes mod HEAD (--strict) - vagten kan ikke tjekke PR'en`);
+      return 1;
+    }
     log(`  (${baseRef} mangler lokalt - sprunget over)`);
     return 0;
   }
@@ -66,5 +94,7 @@ export function main({ baseRef = "origin/main", cwd = process.cwd(), log = conso
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  process.exitCode = main({ baseRef: process.argv[2] || undefined });
+  const args = process.argv.slice(2);
+  const baseRef = args.find((arg) => !arg.startsWith("--"));
+  process.exitCode = main({ baseRef: baseRef || undefined, strict: args.includes("--strict") });
 }
