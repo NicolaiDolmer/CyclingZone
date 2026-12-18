@@ -7514,9 +7514,11 @@ router.post("/races/distribution/clear", requireAuth, marketWriteLimiter, async 
     // #9504: markeringen først, så en fejl midtvejs aldrig efterlader tomme løb uden markering.
     await saveWithClearMarks({
       supabase, teamId: req.team.id, raceIds: targetIds, onError: captureException,
-      save: async () => {
+      // Kun løb, der havde ryttere ved læsningen før gemmet (saveWithClearMarks, #9506 kontrol 9).
+      save: async (idsToEmpty) => {
+        if (!idsToEmpty.length) return;
         const { error: delErr, status: delStatus } = await supabase.from("race_entries")
-          .delete().eq("team_id", req.team.id).in("race_id", targetIds);
+          .delete().eq("team_id", req.team.id).in("race_id", idsToEmpty);
         if (delErr) {
           // #9504: kun databasens egen fejlkode bekræfter, at intet blev slettet. Et tabt svar eller en
           // gateway-fejl (502/503/504) kan komme efter commit og er ukendt udfald.

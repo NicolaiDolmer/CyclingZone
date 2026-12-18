@@ -324,6 +324,18 @@ test("Ryd dag/alt: ukendt udfald: løb, der var tomme i forvejen, mister det nye
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, true, false]);
 });
 
+// Codex P1 på #9506 (kontrol 9): en anden fane sætter ryttere ind i et løb, der var tomt ved læsningen. Gemmet
+// sender kun løb med ryttere til sletningen, så de ryttere bliver; mister løbet sit nye mærke, er truppen intakt.
+test("Ryd dag/alt: et løb, der var tomt ved læsningen, sendes ikke til sletningen", async (t) => {
+  const supabase = client(await database(t), { failRiders: (n) => n > 1 });
+  await addRiders(supabase.db, RACE[1]);
+  let sent = null;
+  const lost = async (ids) => { sent = ids; await addRiders(supabase.db, RACE[0]); await fails(); };
+  await assert.rejects(saveWithClearMarks({ supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
+  assert.deepEqual(sent, [RACE[1]]);
+  assert.equal(await riderCount(supabase, RACE[0]), 1, "den anden fanes rytter er ikke slettet");
+});
+
 test("Ryd dag/alt: kan holdets ryttere ikke læses før gemmet, skrives intet", async (t) => {
   const supabase = client(await database(t), { failRiders: true });
   let saves = 0;
@@ -380,6 +392,8 @@ test("Ryd dag/alt sletter også først rytterne, når mærket er skrevet", () =>
   assert.ok(wrap > 0 && body.indexOf('from("race_entries")') > wrap);
   // #9504 (kontrol 4): kun databasens egen fejlkode bekræfter afvisningen; gateway-fejl og tabte svar er ukendt udfald.
   assert.match(body, /\.rejected = isConfirmedDbRejection\(delErr, delStatus\)/);
+  // #9506 kontrol 9: sletningen gælder kun de løb, saveWithClearMarks sender (dem med ryttere før gemmet).
+  assert.match(body, /\.in\("race_id", idsToEmpty\)/);
 });
 
 test("kun databasens egen fejlkode tæller som bekræftet afvisning, aldrig et gateway-svar (#9504, kontrol 4)", () => {
