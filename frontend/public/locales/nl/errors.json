@@ -320,6 +320,7 @@
     "ui_prefs_read_failed": "Je weergavekeuzes konden niet worden geladen. De pagina gebruikt de standaardinstellingen.",
     "ui_prefs_unavailable": "Je weergavekeuze wordt voorlopig alleen op dit apparaat bewaard.",
     "ui_prefs_write_failed": "Je weergavekeuze kon niet worden opgeslagen. Probeer het zo opnieuw.",
+    "ui_prefs_conflict": "Je weergavekeuze is op een ander apparaat gewijzigd. Je wijziging is daaraan toegevoegd.",
     "saved_filter_name_empty": "Geef het filter een naam",
     "saved_filter_name_too_long": "De naam mag maximaal 50 tekens zijn",
     "saved_filter_too_large": "Dit filter heeft te veel instellingen om op te slaan",
