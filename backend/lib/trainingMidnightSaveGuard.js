@@ -7,24 +7,41 @@
 // "Yesterday's training is being counted". Det tager normalt få minutter.
 //
 // Databasen afgør det (`training_previous_date_open`), samme regel som Træn nu og
-// registreringen. Før migrationen findes funktionen ikke, og intet venter. Andre
-// læsefejl svarer 503: et gem må ikke slippe igennem på et gæt.
+// registreringen. Kontrol 18/12 (to P1):
+// - Slukket er præcis som før #9435: kontakten læses (cachet), og der kaldes ingen RPC.
+//   Kun når gårsdagen afregnes kl. 24, spørges databasen.
+// - Tændt er fail-closed: en manglende funktion (PGRST202/42883) eller en læsefejl
+//   afviser gemmet med en tydelig fejl (503). Et gem må ikke slippe igennem på et gæt.
 import { copenhagenDateString } from "./copenhagenTime.js";
+import { readFlagStage } from "./featureStage.js";
+import { isMidnightSettledDate, parseTrainingMidnightFrom, readTrainingMidnightFrom, TRAINING_MIDNIGHT_FROM_KEY } from "./trainingMidnight.js";
+import { previousCivilDate } from "./trainingDateReadiness.js";
 
 export const PREVIOUS_DATE_SETTLING = "previous_date_settling";
 
+// Kontakten: den cachede læsning (ingen ekstra kald i de fleste gem). Et cachet "off"
+// eller en dato bruges direkte. Svarer cachen intet (manglende række eller fejlet opslag),
+// læses frisk og strengt: manglende række = slukket, en fejl kaster (fail-closed).
+async function loadMidnightFrom(supabase) {
+  const cached = await readFlagStage(supabase, TRAINING_MIDNIGHT_FROM_KEY);
+  if (typeof cached === "string") return parseTrainingMidnightFrom(cached);
+  return readTrainingMidnightFrom(supabase);
+}
+
 /**
- * Er holdets kl. 24-gårsdag stadig åben? Kaster ved læsefejl.
+ * Er holdets kl. 24-gårsdag stadig åben? Kaster ved læsefejl, når kontakten er tændt.
  * @param {any} supabase
  * @param {{ teamId: string, now: Date }} args
  * @returns {Promise<boolean>}
  */
 export async function isPreviousDateSettling(supabase, { teamId, now }) {
+  const tickDate = copenhagenDateString(now);
+  const midnightFrom = await loadMidnightFrom(supabase);
+  if (!isMidnightSettledDate(previousCivilDate(tickDate), midnightFrom)) return false;
   const { data, error } = await supabase.rpc("training_previous_date_open", {
-    p_team_id: teamId, p_tick_date: copenhagenDateString(now),
+    p_team_id: teamId, p_tick_date: tickDate,
   });
-  if (error?.code === "PGRST202" || error?.code === "42883") return false;
-  if (error) throw new Error(`previous date settling: ${error.message ?? error}`);
+  if (error) throw new Error(`previous date settling: ${error.message ?? error.code ?? error}`);
   return data === true;
 }
 

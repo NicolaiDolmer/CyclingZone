@@ -883,6 +883,7 @@ test("#9435 press: any other registration error still throws", async () => {
 
 test("#9435 status: waits while the database says yesterday is open; a registered date does not wait", async () => {
   const state = baseState();
+  state.app_config.push({ key: "training_midnight_from", value: "2026-09-30" }); // yesterday settles at 24
   const supabase = fakeSupabase(state);
   const asked = [];
   supabase.rpc = async (name, args) => {
@@ -898,13 +899,22 @@ test("#9435 status: waits while the database says yesterday is open; a registere
   assert.equal(registered.reason, null);
 });
 
-test("#9435 status: before the migration the function is missing and nothing waits; other errors throw", async () => {
+test("#9435 status: switched off asks no RPC (kontrol 18/12); switched on fails closed", async () => {
   const state = baseState();
   const supabase = fakeSupabase(state);
-  supabase.rpc = async (name) => (name === "training_previous_date_open"
-    ? { data: null, error: { code: "PGRST202", message: "not found" } } : { data: [], error: null });
+  const asked = [];
+  const answer = (error) => { supabase.rpc = async (name) => {
+    if (name !== "training_previous_date_open") return { data: [], error: null };
+    asked.push(name); return { data: null, error };
+  }; };
+  // Off (no row): exactly as before #9435, the function is never called, even if it would time out.
+  answer({ code: "57014", message: "timeout" });
   assert.equal((await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING })).reason, null);
-  supabase.rpc = async (name) => (name === "training_previous_date_open"
-    ? { data: null, error: { code: "57014", message: "timeout" } } : { data: [], error: null });
-  await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date settling: timeout/);
+  assert.equal(asked.length, 0);
+  // On for yesterday: a missing function or a read error is not "settled"; the status throws.
+  state.app_config.push({ key: "training_midnight_from", value: "2026-09-30" });
+  for (const error of [{ code: "PGRST202", message: "not found" }, { code: "57014", message: "timeout" }]) {
+    answer(error);
+    await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date settling/, error.code);
+  }
 });
