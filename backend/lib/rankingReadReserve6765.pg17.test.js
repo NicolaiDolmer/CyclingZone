@@ -6,7 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { PGlite } from '@electric-sql/pglite';
-import { resolveRankingReadSource, rankingTableFor } from './rankingRead7664.js';
+import {
+  resolveRankingReadSource, rankingTableFor, readDashboardTopRiders7664, resolveRankingBatchSource6765,
+  __durableFallbackWriteForTests, __resetRankingReadCacheForTests, SHADOW_FALLBACK_WINDOW_MS,
+} from './rankingRead7664.js';
 
 const bin = process.env.RANKING_RESERVE_PG_BIN;
 const port = process.env.RANKING_RESERVE_PG_PORT ?? '56675';
@@ -136,6 +139,228 @@ async function checkPublication(sql, t) {
   }));
 }
 
+// ── #6765 PR 1: reservens vagt mod rigtig SQL ──────────────────────────────
+// Fable-dommens punkt 7 (lokal del): fremtvunget rebuild, fejlet refresh og
+// skygge-laesefejl, med nul EXCEPT ALL-forskelle mellem skygge og reserve, naar
+// begge er kvitteret. Kildevalget er produktionskoden; adapteren oversaetter
+// kun klientkaldene til SQL som service_role (ingen PostgREST i fixturen).
+const reserveMigration = '2026-12-15-6765-ranking-reserve-guard.sql';
+const guardKey = 'ranking_reserve_guard_6765';
+const pairs = [
+  ['rider_rankings_mv', 'ranking_rider_season'],
+  ['youth_rider_rankings_mv', 'ranking_youth_rider_season'],
+  ['team_standings_ext_mv', 'ranking_team_season_ext'],
+  ['team_race_points_mv', 'ranking_team_race_points'],
+];
+const literal = value => "'" + String(value).replaceAll("'", "''") + "'";
+const shifted = (iso, ms) => new Date(Date.parse(iso) + ms).toISOString();
+// Databasens ur for laesefejl-holdets loft (AGENTS regel 16): testene saetter
+// det eksplicit pr. transaktion; prod bruger clock_timestamp().
+const dbClockKey = 'cz.ranking_reserve_db_clock_6765';
+const withDbClock = dbClock => (dbClock ? 'SET LOCAL ' + dbClockKey + '=' + literal(dbClock) + '; ' : '');
+
+function serviceClient(sql, readAt, { dbClock = null } = {}) {
+  const run = async query => {
+    try {
+      const text = await sql('BEGIN; ' + withDbClock(dbClock) + 'SET LOCAL ROLE service_role; ' + query + ' COMMIT;');
+      return { data: text === '' ? null : JSON.parse(text), error: null };
+    } catch (error) {
+      await sql('ROLLBACK;');
+      return { data: null, error: { message: String(error.stderr || error.message) } };
+    }
+  };
+  return {
+    from(table) {
+      if (table === 'app_config') {
+        return { select: () => ({ eq: (_column, key) => ({ maybeSingle: async () => {
+          const value = await sql("SELECT coalesce((SELECT value::text FROM app_config WHERE key=" + literal(key) + "),'null');");
+          return { data: value === 'null' ? null : { value: JSON.parse(value) }, error: null };
+        } }) }) };
+      }
+      // Rangliste-laesninger: kolonnerne fra .select(), filtre ignoreres (fixturen er lille).
+      const builder = {
+        select: columns => { builder.columns = columns; return builder; },
+        eq: () => builder, in: () => builder, order: () => builder, range: () => builder, limit: () => builder, abortSignal: () => builder,
+        then: (resolve, reject) => run("SELECT coalesce(json_agg(t),'[]')::text FROM (SELECT " + builder.columns + ' FROM public.' + table + ') t;').then(resolve, reject),
+      };
+      return builder;
+    },
+    async rpc(name, args = {}) {
+      if (name === 'get_ranking_shadow_metrics') return run('SELECT public.get_ranking_shadow_metrics(' + literal(readAt) + '::timestamptz)::text;');
+      if (name === 'get_ranking_shadow_read_ready') return run('SELECT public.get_ranking_shadow_read_ready()::text;');
+      if (name === 'get_ranking_reserve_state_6765') return run('SELECT public.get_ranking_reserve_state_6765(' + literal(args.p_now) + '::timestamptz)::text;');
+      if (name === 'note_ranking_shadow_read_failure_6765') {
+        return run('SELECT public.note_ranking_shadow_read_failure_6765(' + literal(args.p_path) + ',' + Number(args.p_hold_seconds) + ',' + literal(args.p_now) + '::timestamptz)::text;');
+      }
+      throw new Error('unexpected rpc ' + name);
+    },
+  };
+}
+
+async function checkReserveGuard(sql, t, { measure = false } = {}) {
+  __resetRankingReadCacheForTests();
+  // Fixturens koordinator-raekke faar de kolonner, prod har (database/schema-snapshot.json).
+  await sql(`ALTER TABLE ranking_refresh_work_state ADD COLUMN IF NOT EXISTS dirty_since timestamptz,
+    ADD COLUMN IF NOT EXISTS last_completed_at timestamptz;
+    GRANT SELECT,INSERT,UPDATE ON TABLE ranking_refresh_work_state TO service_role; -- as 2026-10-06-5692`);
+  await sql(read(reserveMigration));
+  await sql(read(reserveMigration));
+  assert.equal(await sql("SELECT value::text FROM app_config WHERE key='" + guardKey + "';"), '"off"', 'seeded off');
+  for (const fn of ['public.get_ranking_reserve_state_6765(timestamptz)', 'public.note_ranking_shadow_read_failure_6765(text,integer,timestamptz)']) {
+    assert.equal(await sql("SELECT has_function_privilege('anon','" + fn + "','EXECUTE')::text;"), 'false', fn);
+    assert.equal(await sql("SELECT has_function_privilege('authenticated','" + fn + "','EXECUTE')::text;"), 'false', fn);
+    assert.equal(await sql("SELECT has_function_privilege('service_role','" + fn + "','EXECUTE')::text;"), 'true', fn);
+  }
+  const setGuard = value => sql("UPDATE app_config SET value='\"" + value + "\"' WHERE key='" + guardKey + "';");
+  const source = (readAt = at) => resolveRankingReadSource(serviceClient(sql, readAt), {
+    now: () => Date.parse(readAt), captureExceptionFn: error => { throw error; },
+  });
+  const refreshViews = () => sql(pairs.map(([view]) => 'REFRESH MATERIALIZED VIEW CONCURRENTLY public.' + view + ';').join(' '));
+  // The coordinator's own bookkeeping (5692 triggers are outside this fixture).
+  const legacyDirty = since => sql("UPDATE ranking_refresh_work_state SET requested_version=requested_version+1, dirty_since=coalesce(dirty_since," + literal(since) + "::timestamptz) WHERE matview_group='ranking';");
+  const legacyAcknowledged = async completedAt => {
+    await refreshViews();
+    await sql("UPDATE ranking_refresh_work_state SET completed_version=requested_version, dirty_since=NULL, last_completed_at=" + literal(completedAt) + "::timestamptz WHERE matview_group='ranking';");
+  };
+  const differences = async () => {
+    const out = {};
+    for (const [view, shadow] of pairs) {
+      out[view] = Number(await sql(`SELECT count(*) FROM (
+        (SELECT * FROM public.${shadow} EXCEPT ALL SELECT * FROM public.${view})
+        UNION ALL (SELECT * FROM public.${view} EXCEPT ALL SELECT * FROM public.${shadow})) AS difference;`));
+    }
+    return out;
+  };
+  const noDifferences = Object.fromEntries(pairs.map(([view]) => [view, 0]));
+  const drain = async () => {
+    for (let i = 0; i < 40; i++) {
+      if (!JSON.parse(await sql('SET ROLE service_role; SELECT public.apply_ranking_deltas(200); RESET ROLE;')).pending) return;
+    }
+    assert.fail('shadow queue did not drain');
+  };
+  const points = async (choice, rider = 21) => sql('SELECT points FROM public.' + rankingTableFor('rider_rankings_mv', choice.source) + ' WHERE rider_id=fid(' + rider + ');');
+
+  // Slukket vagt: dagens kildevalg, ingen ny tabel laest.
+  await drain();
+  await legacyAcknowledged(at);
+  assert.deepEqual(await source(), { source: 'shadow', currentAsOf: new Date(at).toISOString() });
+  await setGuard('on');
+  assert.deepEqual(await source(), { source: 'shadow', currentAsOf: new Date(at).toISOString() });
+  assert.deepEqual(await differences(), noDifferences, 'baseline');
+
+  // 1) Fremtvunget rebuild med en reserve, der har ventende aendringer.
+  const twoHoursAgo = shifted(at, -2 * 3600_000);
+  await sql('UPDATE race_results SET points_earned=14 WHERE rider_id=fid(21);');
+  await legacyDirty(twoHoursAgo);
+  await sql("INSERT INTO ranking_dirty_log(kind) VALUES ('rebuild');");
+  const duringRebuild = await source();
+  assert.deepEqual(duringRebuild, { source: 'legacy', currentAsOf: twoHoursAgo }, 'rebuild: the reserve carries its own time');
+  assert.equal(await points(duringRebuild), '12', 'the reserve has not seen the change yet, and says so');
+  await legacyAcknowledged(at);
+  const acknowledged = await source();
+  assert.deepEqual(acknowledged, { source: 'legacy', currentAsOf: new Date(at).toISOString() });
+  assert.equal(await points(acknowledged), '14');
+  const rebuildStarted = performance.now();
+  await drain();
+  const rebuildMs = performance.now() - rebuildStarted;
+  assert.deepEqual(await source(), { source: 'shadow', currentAsOf: new Date(at).toISOString() });
+  assert.deepEqual(await differences(), noDifferences, 'after rebuild');
+
+  // 2) Fejlet refresh mens skyggen halter: reserven er ikke kvitteret, saa den
+  //    vaelges ikke; skyggen serveres med sit eget (aeldre) tidsstempel.
+  const lagStart = shifted(at, -31 * 60_000);
+  await sql('UPDATE race_results SET points_earned=16 WHERE rider_id=fid(21); UPDATE race_results SET points_earned=9 WHERE rider_id=fid(22);');
+  await sql("UPDATE ranking_dirty_log SET enqueued_at=" + literal(lagStart) + "::timestamptz;");
+  await legacyDirty(lagStart); // the refresh RPC failed: nothing acknowledged
+  const lagging = await source();
+  assert.deepEqual(lagging, { source: 'shadow', currentAsOf: lagStart });
+  assert.equal(await points(lagging), '14');
+  await setGuard('off');
+  assert.deepEqual(await source(), { source: 'legacy', currentAsOf: null }, 'today: the reserve is served without a time');
+  await setGuard('on');
+  assert.deepEqual(await resolveRankingBatchSource6765(serviceClient(sql, at), { now: () => Date.parse(at) }),
+    { source: 'shadow', complete: false, currentAsOf: lagStart }, 'batch readers wait: no source has every change');
+  await legacyAcknowledged(at); // the next refresh succeeds
+  const clean = await source();
+  assert.deepEqual(clean, { source: 'legacy', currentAsOf: new Date(at).toISOString() });
+  assert.equal(await points(clean), '16');
+  await drain();
+  assert.deepEqual(await source(), { source: 'shadow', currentAsOf: new Date(at).toISOString() });
+  assert.deepEqual(await differences(), noDifferences, 'after failed and repeated refresh');
+
+  // 3) Skygge-laesefejl: en rigtig fejlet SELECT i den nye tabel skriver det
+  //    varige signal, og en anden klient (cron) ser det. Klientens ur og
+  //    databasens (styrede) ur staar paa samme instant; intet vaegur laeses.
+  const failAt = shifted(at, 60_000);
+  const noteFailure = (path, holdSeconds, clientNow, dbClock) => sql('BEGIN; ' + withDbClock(dbClock)
+    + 'SET LOCAL ROLE service_role; SELECT public.note_ranking_shadow_read_failure_6765(' + literal(path) + ',' + holdSeconds + ','
+    + literal(clientNow) + '::timestamptz); COMMIT;');
+  const holdUntilMs = async () => Number(await sql('SELECT (extract(epoch FROM hold_until) * 1000)::bigint::text FROM ranking_shadow_read_failures_6765;'));
+  await sql('REVOKE SELECT ON public.ranking_rider_season FROM service_role;');
+  const api = serviceClient(sql, failAt, { dbClock: failAt });
+  const captured = [];
+  let top;
+  try {
+    top = await readDashboardTopRiders7664(api, { seasonId: '00000000-0000-0000-0000-000000000000', leagueDivisionId: null, source: { source: 'shadow', currentAsOf: null },
+      now: () => Date.parse(failAt), captureExceptionFn: (error, context) => captured.push({ error, context }) });
+    await __durableFallbackWriteForTests();
+  } finally {
+    await sql('GRANT SELECT ON public.ranking_rider_season TO service_role;');
+  }
+  assert.equal(top, null);
+  assert.deepEqual(captured.map(({ context }) => context.tags.path), ['dashboard-top']);
+  assert.match(captured[0].error.message, /permission denied/);
+  const stored = JSON.parse(await sql("SELECT row_to_json(f)::text FROM ranking_shadow_read_failures_6765 f;"));
+  assert.equal(stored.failure_count, 1);
+  assert.equal(stored.last_path, 'dashboard-top');
+  assert.equal(Date.parse(stored.hold_until), Date.parse(failAt) + SHADOW_FALLBACK_WINDOW_MS);
+  assert.equal(await holdUntilMs(), Date.parse(failAt) + SHADOW_FALLBACK_WINDOW_MS);
+  assert.deepEqual(await source(failAt), { source: 'legacy', currentAsOf: failAt }, 'cron client sees the durable signal');
+  // Et senere kald med kortere hold forkorter aldrig det aktive hold.
+  await noteFailure('route', 0, failAt, failAt);
+  assert.equal(await sql('SELECT failure_count::text FROM ranking_shadow_read_failures_6765;'), '2');
+  assert.equal(await holdUntilMs(), Date.parse(failAt) + SHADOW_FALLBACK_WINDOW_MS);
+  const afterHold = shifted(failAt, SHADOW_FALLBACK_WINDOW_MS + 1000);
+  assert.deepEqual(await source(afterHold), { source: 'shadow', currentAsOf: afterHold }, 'the hold expires');
+
+  // 4) Klient-uret langt i fremtiden: holdet laases til databasens (styrede) ur
+  //    + 1 time, baade naar et hold allerede findes og naar raekken skrives
+  //    forfra, og et enormt hold-tal kan heller ikke skubbe det laengere.
+  //    Databasens ur staar bevidst et andet sted end klientens, saa loftet
+  //    beviseligt foelger databasen.
+  const capClock = shifted(failAt, 10 * 60_000);
+  const capMs = Date.parse(capClock) + 3600_000;
+  const farFuture = '2099-06-01T00:00:00Z';
+  for (const holdSeconds of [300, 2147483647]) {
+    await noteFailure('route', holdSeconds, farFuture, capClock);
+    assert.equal(await holdUntilMs(), capMs, 'existing row, hold ' + holdSeconds + ' s: hold_until = database clock + 1 h');
+  }
+  await sql('DELETE FROM ranking_shadow_read_failures_6765;');
+  await noteFailure('route', 300, farFuture, capClock);
+  assert.equal(await holdUntilMs(), capMs, 'new row: hold_until = database clock + 1 h');
+  // Kildevalget med det fremtidige ur ser derfor intet aktivt hold.
+  assert.deepEqual(await source(farFuture), { source: 'shadow', currentAsOf: new Date(farFuture).toISOString() }, 'a far-future client clock cannot pin the reserve');
+  // Uden testens ur (prod) er loftet clock_timestamp(): et uendeligt klient-ur
+  // giver stadig et endeligt hold. Intet vaegur laeses af testen.
+  await sql('DELETE FROM ranking_shadow_read_failures_6765;');
+  await noteFailure('route', 300, 'infinity', null);
+  assert.equal(await sql('SELECT (isfinite(hold_until) AND NOT isfinite(last_failed_at))::text FROM ranking_shadow_read_failures_6765;'), 'true',
+    'production clock: the cap ignores the client clock');
+  await sql('DELETE FROM ranking_shadow_read_failures_6765;');
+  assert.deepEqual(await differences(), noDifferences, 'final');
+
+  const diagnostic = { fixtureRebuildDrainMs: Math.round(rebuildMs) };
+  if (measure) {
+    const explain = "SET ROLE service_role; EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) SELECT public.get_ranking_reserve_state_6765(" + literal(at) + "::timestamptz); RESET ROLE;";
+    await sql(explain);
+    const samples = [];
+    for (let i = 0; i < 7; i++) samples.push(JSON.parse(await sql(explain))[0]['Execution Time']);
+    samples.sort((a, b) => a - b);
+    diagnostic.reserveStateSql = { samples: samples.length, medianMs: samples[3], maxMs: samples.at(-1) };
+  }
+  t.diagnostic(JSON.stringify(diagnostic));
+}
+
 test('PGlite publishes rebuild readiness in the writer and serves fresh independent fallback', async t => {
   const db = await PGlite.create();
   try {
@@ -149,6 +374,7 @@ test('PGlite publishes rebuild readiness in the writer and serves fresh independ
     t.diagnostic('PGlite PostgreSQL ' + await sql('SHOW server_version;'));
     await initialize(sql);
     await checkPublication(sql, t);
+    await checkReserveGuard(sql, t);
   } finally {
     await db.close();
   }
@@ -221,6 +447,7 @@ test('PG17 publishes rebuild readiness in the writer and serves fresh independen
     const beforeLock = await measureContention(() => assert.throws(boundedRead, { stderr: /lock timeout/ }));
     assert.ok(beforeLock.waitReports > 0);
     await checkPublication(sql, t);
+    await checkReserveGuard(sql, t, { measure: true });
     // Compare the same queued state on both sides. The previous checkpoint is
     // invalidated by a genuine rebuild request, not by mutating the marker row.
     sql("INSERT INTO ranking_dirty_log(kind) VALUES ('rebuild');");
