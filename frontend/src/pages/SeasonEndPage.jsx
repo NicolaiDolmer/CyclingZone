@@ -157,6 +157,8 @@ export default function SeasonEndPage() {
   const [selectedSeason, setSelectedSeason] = useState(null);
   const [standings, setStandings] = useState([]);
   const [races, setRaces] = useState([]);
+  // #9447: "Kræver 2 løb" må kun stå, når kalenderen faktisk er hentet.
+  const [racesLoaded, setRacesLoaded] = useState(false);
   const [racePoints, setRacePoints] = useState([]);
   const [pointsByTeam, setPointsByTeam] = useState({});
   // #6961 · trøjevindere pr. hold. null = ikke hentet / fejlet → kolonnen skjules
@@ -338,6 +340,7 @@ export default function SeasonEndPage() {
     loadHonours(season);
     loadDocumentary(season);
     loadBoardVerdict(season);
+    setRacesLoaded(false);
     try {
       const [standingsRes, racesRes, racePointsRes] = await Promise.all([
         supabase.from("season_standings")
@@ -370,6 +373,7 @@ export default function SeasonEndPage() {
         (a, b) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text)
       );
       setRaces(sortedRaces);
+      setRacesLoaded(!racesRes.error);
 
       // #2891: aggregeringen sker server-side. Før hentede vi HELE race_results
       // for sæsonen med fetchAllRows (459.347 rækker = 459 OFFSET-sider, hvor
@@ -1033,7 +1037,7 @@ export default function SeasonEndPage() {
                               </span>
                             </Td>
                             <Td numeric className="hidden md:table-cell">
-                              <MiniLineChart data={prog} color={color} emptyLabel={t("table.progressionEmpty")} />
+                              <MiniLineChart data={prog} color={color} emptyLabel={racesLoaded ? t("table.progressionEmpty") : null} />
                             </Td>
                           </tr>
                           {/* Separator after promotion zone */}
