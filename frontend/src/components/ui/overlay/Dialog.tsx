@@ -75,13 +75,42 @@ interface CloseWatcherLike {
 }
 type CloseWatcherCtor = new () => CloseWatcherLike;
 
+/** Åbne vinduer, nederst først. Kun det øverste har en CloseWatcher. */
+const openStack: { close: () => void }[] = [];
+let activeWatcher: CloseWatcherLike | null = null;
+
 /**
- * Tilbage-gestus og tilbage-knap på telefonen lukker vinduet via browserens
- * CloseWatcher, hvor browseren har den (blandt andet Chrome, Edge og Samsung
- * Internet). Historikken røres ikke, så
- * Tilbage og Frem er de samme efter åbn og luk. Browsere uden CloseWatcher går
- * tilbage som i dag; lukkeknappen, Escape og tryk på laget virker altid
- * (modern-web-guidance: tilbage-gestus er en progressiv forbedring).
+ * Giv kun det øverste vindue en watcher. Stablede vinduer, der åbnes uden ny
+ * brugeraktivering, kan ellers havne i samme CloseWatcher-gruppe, så ét Tilbage
+ * lukker dem alle. Lukker det øverste, får vinduet under en ny watcher.
+ */
+function armTopWatcher() {
+  activeWatcher?.destroy();
+  activeWatcher = null;
+  const top = openStack[openStack.length - 1];
+  const Watcher = (window as unknown as { CloseWatcher?: CloseWatcherCtor }).CloseWatcher;
+  if (!top || !Watcher) return;
+  let watcher: CloseWatcherLike;
+  try {
+    watcher = new Watcher();
+  } catch {
+    return;
+  }
+  watcher.onclose = () => {
+    if (activeWatcher === watcher) activeWatcher = null;
+    watcher.destroy();
+    top.close();
+  };
+  activeWatcher = watcher;
+}
+
+/**
+ * Tilbage-gestus og tilbage-knap på telefonen lukker det øverste vindue via
+ * browserens CloseWatcher, hvor browseren har den (blandt andet Chrome, Edge og
+ * Samsung Internet). Historikken røres ikke, så Tilbage og Frem er de samme
+ * efter åbn og luk. Browsere uden CloseWatcher går tilbage som i dag;
+ * lukkeknappen, Escape og tryk på laget virker altid (modern-web-guidance:
+ * tilbage-gestus er en progressiv forbedring).
  */
 function CloseOnPlatformBack({ close }: { close: () => void }) {
   const closeRef = useRef(close);
@@ -89,16 +118,16 @@ function CloseOnPlatformBack({ close }: { close: () => void }) {
     closeRef.current = close;
   }, [close]);
   useEffect(() => {
-    const Watcher = (window as unknown as { CloseWatcher?: CloseWatcherCtor }).CloseWatcher;
-    if (!Watcher) return;
-    let watcher: CloseWatcherLike;
-    try {
-      watcher = new Watcher();
-    } catch {
-      return;
-    }
-    watcher.onclose = () => closeRef.current();
-    return () => watcher.destroy();
+    const entry = { close: () => closeRef.current() };
+    openStack.push(entry);
+    armTopWatcher();
+    return () => {
+      const i = openStack.indexOf(entry);
+      if (i < 0) return;
+      const wasTop = i === openStack.length - 1;
+      openStack.splice(i, 1);
+      if (wasTop) armTopWatcher();
+    };
   }, []);
   return null;
 }

@@ -210,33 +210,43 @@ test.describe("tastaturfokus i kittets overlays", () => {
   });
 });
 
+// Registrér browserens CloseWatcher-objekter, så prøven kan sende den samme
+// lukkeanmodning som Androids tilbage-gestus (requestClose).
+const recordCloseWatchers = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as {
+      CloseWatcher?: new () => { destroy(): void };
+      __czWatchers?: unknown[];
+    };
+    const Native = w.CloseWatcher;
+    if (!Native) return;
+    const live: unknown[] = [];
+    w.__czWatchers = live;
+    w.CloseWatcher = class extends Native {
+      constructor() {
+        super();
+        live.push(this);
+      }
+      destroy() {
+        const i = live.indexOf(this);
+        if (i >= 0) live.splice(i, 1);
+        super.destroy();
+      }
+    };
+  });
+const liveWatchers = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __czWatchers?: unknown[] }).__czWatchers?.length ?? null);
+const backGesture = (page: Page) =>
+  page.evaluate(() => {
+    const watchers = (window as unknown as { __czWatchers: { requestClose(): void }[] }).__czWatchers;
+    watchers[watchers.length - 1].requestClose();
+  });
+
 // #9073 · Bundarket på telefon (ejer 17/12: React Aria for både Dialog og Sheet).
 // Kører i alle projekter, også mobile-chromium og mobile-webkit (390 px, touch).
 test.describe("bundarket", () => {
   test.beforeEach(async ({ page }) => {
-    // Registrér browserens CloseWatcher-objekter, så prøven kan sende den samme
-    // lukkeanmodning som Androids tilbage-gestus (requestClose).
-    await page.addInitScript(() => {
-      const w = window as unknown as {
-        CloseWatcher?: new () => { destroy(): void };
-        __czWatchers?: unknown[];
-      };
-      const Native = w.CloseWatcher;
-      if (!Native) return;
-      const live: unknown[] = [];
-      w.__czWatchers = live;
-      w.CloseWatcher = class extends Native {
-        constructor() {
-          super();
-          live.push(this);
-        }
-        destroy() {
-          const i = live.indexOf(this);
-          if (i >= 0) live.splice(i, 1);
-          super.destroy();
-        }
-      };
-    });
+    await recordCloseWatchers(page);
     await story(page, "taste-overlay-dialog--bottom-sheet");
     const sheet = page.getByRole("dialog", { name: "A. Pedersen" });
     await expect(sheet).toBeVisible();
@@ -246,9 +256,6 @@ test.describe("bundarket", () => {
     await page.getByRole("button", { name: "Actions" }).click();
     await expect(sheet).toBeVisible();
   });
-
-  const liveWatchers = (page: Page) =>
-    page.evaluate(() => (window as unknown as { __czWatchers?: unknown[] }).__czWatchers?.length ?? null);
 
   test("baggrunden er inaktiv, mens arket er åbent", async ({ page }) => {
     // React Aria sætter `inert` på alt uden for arket: udløseren kan hverken
@@ -273,10 +280,7 @@ test.describe("bundarket", () => {
     const url = page.url();
     const length = await page.evaluate(() => window.history.length);
     expect(await liveWatchers(page)).toBe(1);
-    await page.evaluate(() => {
-      const watchers = (window as unknown as { __czWatchers: { requestClose(): void }[] }).__czWatchers;
-      watchers[watchers.length - 1].requestClose();
-    });
+    await backGesture(page);
     await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
     expect(page.url()).toBe(url);
@@ -311,5 +315,44 @@ test.describe("bundarket", () => {
         }),
     );
     expect(forward).toBe(1);
+  });
+});
+
+// Stablede vinduer: Tilbage lukker kun det øverste, og kun det øverste har en watcher.
+test.describe("stablede vinduer", () => {
+  test.beforeEach(async ({ page }) => {
+    await recordCloseWatchers(page);
+    await story(page, "taste-overlay-dialog--stacked");
+  });
+
+  test("Tilbage lukker kun det øverste vindue, næste Tilbage det nederste", async ({ page }) => {
+    test.skip((await liveWatchers(page)) === null, "browseren har ikke CloseWatcher");
+    await page.getByRole("button", { name: "Team settings" }).click();
+    const outer = page.getByRole("dialog", { name: "Team settings" });
+    await expect(outer).toBeVisible();
+    await outer.getByRole("button", { name: "Rename team" }).click();
+    const inner = page.getByRole("dialog", { name: "Rename team" });
+    await expect(inner).toBeVisible();
+    expect(await liveWatchers(page)).toBe(1);
+
+    await backGesture(page);
+    await expect(inner).toBeHidden();
+    await expect(outer).toBeVisible();
+    await expect(outer.getByRole("button", { name: "Rename team" })).toBeFocused();
+    expect(await liveWatchers(page)).toBe(1);
+
+    await backGesture(page);
+    await expect(outer).toBeHidden();
+    await expect(page.getByRole("button", { name: "Team settings" })).toBeFocused();
+    expect(await liveWatchers(page)).toBe(0);
+  });
+
+  test("Escape lukker kun det øverste vindue", async ({ page }) => {
+    await page.getByRole("button", { name: "Team settings" }).click();
+    await page.getByRole("dialog", { name: "Team settings" }).getByRole("button", { name: "Rename team" }).click();
+    await expect(page.getByRole("dialog", { name: "Rename team" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Rename team" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Team settings" })).toBeVisible();
   });
 });

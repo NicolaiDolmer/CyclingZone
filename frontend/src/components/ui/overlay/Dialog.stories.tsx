@@ -38,6 +38,22 @@ export const Confirm: Story = {
 };
 
 /** Bundark: på telefon fra bunden med greb, på computer som vindue. Arkets ene guld-knap er tilladt. */
+// Et vindue oven på et andet: Tilbage og Escape lukker kun det øverste.
+export const Stacked: Story = {
+  render: () => (
+    <Dialog trigger={openButton("Team settings")} title="Team settings" size="sm">
+      <p className="mb-3">Change the name, colours and home country of your team.</p>
+      <Dialog
+        trigger={openButton("Rename team")}
+        title="Rename team"
+        size="sm"
+      >
+        <p>The new name is shown from the next race.</p>
+      </Dialog>
+    </Dialog>
+  ),
+};
+
 export const BottomSheet: Story = {
   render: () => (
     <Sheet
