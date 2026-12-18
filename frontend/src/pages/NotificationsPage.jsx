@@ -457,7 +457,7 @@ export default function NotificationsPage() {
   const [pendingNotificationChanges, setPendingNotificationChanges] = useState([]);
   const notifications = /** @type {any[]} */ (applyNotificationChanges(confirmedNotifications, pendingNotificationChanges));
   const raceSquads = useNotificationRaceSquads(notifications); // #8853
-  const { options: digestOptions, settled: digestSettled } = useInboxDigestOptions(); // #9514
+  const { options: digestOptions } = useInboxDigestOptions(); // #9514 (tom, indtil serveren har svaret)
   const incomingNotifications = useRef(new Map());
   const insertSequence = useRef(0);
   const [notifLoading, setNotifLoading] = useState(true);
@@ -1045,10 +1045,7 @@ export default function NotificationsPage() {
                 const digestId = digest ? `digest-${entry.items[entry.items.length - 1].id}` : "";
                 const isOneEvent = isRaceCompleted || Boolean(digest);
                 const toggleEntry = () => {
-                  // #9514: en samlet linje fra det gemte svar markeres først som
-                  // læst, når serveren har bekræftet kontakten (ellers kan et
-                  // forældet "tændt" markere flere beskeder end på main).
-                  if (entry.any_unread && (!entry.digest || digestSettled)) markManyRead(ids);
+                  if (entry.any_unread) markManyRead(ids);
                   // #9514: med kontakten tændt bliver en udfoldet samlet linje stående
                   // under "Ulæste". Slukket opfører alle grupper sig som før.
                   if (digestOptions.academy) setOpenedIds(prev => new Set([...prev, ...ids]));

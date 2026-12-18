@@ -95,7 +95,7 @@ test("slukket kontakt: en læst auktionsgruppe forsvinder fra Ulæste som før",
   await expect(page.getByText("Nyt transfertilbud")).toBeVisible();
 });
 
-test("gemt \"tændt\", men serveren siger slukket: en samlet linje markeres ikke læst før svaret", async ({ page }) => {
+test("et gammelt gemt \"tændt\" samler intet, mens serveren svarer \"slukket\"", async ({ page }) => {
   await installNetworkMocks(page);
   const inbox = await installInbox(page, [...ACADEMY_ROWS, ...OTHER_ROWS], {});
   // Serverens svar holdes tilbage, til prøven slipper det (seneste route vinder).
@@ -110,13 +110,14 @@ test("gemt \"tændt\", men serveren siger slukket: en samlet linje markeres ikke
   await stabilizePage(page);
   await login(page);
   await page.goto("/notifications");
-  await expect(page.getByText(TITLE)).toBeVisible();
-  await page.getByText(TITLE).click();
-  expect(inbox.writes).toHaveLength(0);
-  release();
-  // Serveren vinder: otte beskeder som på main, og intet er markeret læst.
+  // Mens svaret venter: listen som på main, ingen samlet linje at markere eller slette.
   await expect(page.getByText("Akademi-signing gennemført")).toHaveCount(4);
+  await expect(page.getByText(TITLE)).toHaveCount(0);
+  release();
+  await expect(page.getByText("Akademi-signing gennemført")).toHaveCount(4);
+  await expect(page.getByText(TITLE)).toHaveCount(0);
   expect(inbox.writes).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.getItem("cz_inbox_digests_9514"))).toBeNull();
 });
 
 test("slukket kontakt: otte beskeder som før", async ({ page }) => {
