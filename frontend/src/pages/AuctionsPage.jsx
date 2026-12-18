@@ -223,6 +223,19 @@ function TimeLeft({ end, status }) {
 
 // Status under højeste bud i arket: Du fører (grøn), Overbudt (rød), ellers føreren.
 function AuctionStatusLine({ auction, myTeamId, t, className = "" }) {
+  // #8784: en push kan åbne en afsluttet auktion. Den har en vinder, ikke en fører.
+  if (auction.status === "completed") {
+    const winnerId = getAuctionLeaderId(auction);
+    const winnerName = getAuctionLeaderName(auction);
+    if (winnerId && winnerId === myTeamId) {
+      return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:leader.wonByYou")}</span>;
+    }
+    return (
+      <span className={`block truncate text-3xs leading-tight text-cz-3 ${className}`}>
+        {winnerName ? t("auctions:leader.wonBy", { name: winnerName }) : winnerId ? <Skeleton className="h-3 w-20" /> : t("auctions:leader.endedNoBids")}
+      </span>
+    );
+  }
   if (getAuctionLeaderId(auction) === myTeamId) {
     return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:status.leading")}</span>;
   }
@@ -609,7 +622,10 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             </div>
           )
         ) : (
-          <p className="text-xs text-cz-3">{isSeller ? t("auctions:bid.sellerLabel") : "—"}</p>
+          // #8784: en afsluttet auktion har intet budfelt og heller ingen tom streg.
+          isSeller ? <p className="text-xs text-cz-3">{t("auctions:bid.sellerLabel")}</p>
+            : auction.status === "completed" ? null
+            : <p className="text-xs text-cz-3">—</p>
         )}
         {r?.id && (
           <Link to={`/riders/${r.id}`} className={`${buttonClass({ variant: "secondary", size: "sm" })} w-full justify-center`} data-testid="auction-open-profile">

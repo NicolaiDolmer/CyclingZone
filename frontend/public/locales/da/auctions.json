@@ -145,7 +145,10 @@
   },
   "leader": {
     "line": "Fører: {name}",
-    "none": "Ingen bud endnu"
+    "none": "Ingen bud endnu",
+    "wonByYou": "Du vandt",
+    "wonBy": "Vundet af {name}",
+    "endedNoBids": "Sluttede uden bud"
   },
   "overbidHidden": {
     "hideTitle": "Skjul denne auktion fra din liste",

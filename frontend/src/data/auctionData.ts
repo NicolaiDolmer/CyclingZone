@@ -150,7 +150,13 @@ export function useFinishedAuction(id: string | null): AuctionView | null {
       runtime.assertCurrent(scope);
       if (error) throw error;
       const auction = data;
-      return auction ? { ...auction, rider: flattenAbilities(auction.rider) } as AuctionView : null;
+      if (!auction) return null;
+      // #8784: som listen sætter arket dit eget højeste bud, så "Dit bud" også står ved en afsluttet auktion.
+      const mine = await supabase.from("auction_bids").select("amount").eq("auction_id", auction.id).eq("team_id", team!.id)
+        .order("amount", { ascending: false }).limit(1).abortSignal(signal);
+      runtime.assertCurrent(scope);
+      if (mine.error) throw mine.error;
+      return { ...auction, rider: flattenAbilities(auction.rider), myHighestBid: mine.data?.[0]?.amount ?? null } as AuctionView;
     },
   }, runtime.client);
   return id ? query.data ?? null : null;
