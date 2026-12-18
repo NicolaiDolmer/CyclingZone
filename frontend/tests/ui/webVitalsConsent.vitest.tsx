@@ -10,8 +10,11 @@
 // - Kontrol 5: et ældre nej i profilen erstatter ikke tilbagetrækningen; synken
 //   venter på, at profilen er indlæst; GA4-modtageren stopper også; og en
 //   tilbagetrækning i en anden fane (BroadcastChannel og storage-event) gælder her.
+// - Kontrol 6: et nej fra en anden fane vinder over et ja, også når den fanes ur
+//   går bagud, og et ja derfra genindfører aldrig samtykket. Prøverne bruger et
+//   fast ur (kun Date er falsk; timere er ægte), aldrig væguret (regel 16).
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 
@@ -81,6 +84,8 @@ const fire = (name: string, value: number) => {
 
 const STORAGE_KEY = "cz_consent_v1";
 const OLD_YES = { version: 1, analytics: true, updated_at: "2026-12-01T10:00:00.000Z" };
+// Fast "nu" for saveConsent (nowIso) og for beskeder fra andre faner.
+const FIXED_NOW = "2026-12-18T12:00:00.000Z";
 
 type ConsentModule = {
   ConsentProvider: ComponentType<{ children: ReactNode }>;
@@ -131,6 +136,12 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     delete (window as { gtag?: unknown }).gtag;
     vi.restoreAllMocks();
     window.localStorage.clear();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(FIXED_NOW));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("sender med samtykke og intet efter tilbagetrækning, heller ikke i samme handler eller med et ja i localStorage", async () => {
@@ -250,7 +261,7 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     const otherTab = new BroadcastChannel("cz_consent_v1");
-    otherTab.postMessage({ version: 1, analytics: false, updated_at: new Date().toISOString() });
+    otherTab.postMessage({ version: 1, analytics: false, updated_at: FIXED_NOW });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
@@ -273,11 +284,45 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     act(() => {
       window.dispatchEvent(new StorageEvent("storage", {
         key: STORAGE_KEY,
-        newValue: JSON.stringify({ version: 1, analytics: false, updated_at: new Date().toISOString() }),
+        newValue: JSON.stringify({ version: 1, analytics: false, updated_at: FIXED_NOW }),
       }));
     });
     fire("CLS", 0.02);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("et nej fra en fane med et ur, der går bagud, vinder over et nyere ja, og et ja derfra genindfører det ikke", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    // Denne fanes ja er stemplet senere end den anden fanes ur viser.
+    await loadApp({ version: 1, analytics: true, updated_at: "2026-12-20T09:00:00.000Z" });
+
+    fire("LCP", 1800);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(gtag).toHaveBeenCalledTimes(1);
+
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    const deliver = async (message: Record<string, unknown>) => {
+      otherTab.postMessage(message);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+    };
+    // Tilbagetrækningen i den anden fane: ældre tidsstempel, fordi uret går bagud.
+    await deliver({ version: 1, analytics: false, updated_at: FIXED_NOW });
+    fire("CLS", 0.02);
+    fire("FCP", 900);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(gtag).toHaveBeenCalledTimes(1);
+
+    // Et ja derfra, selv med et nyere tidsstempel, genindfører ikke samtykket her.
+    await deliver({ version: 1, analytics: true, updated_at: "2026-12-21T09:00:00.000Z" });
+    otherTab.close();
+    fire("INP", 90);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(gtag).toHaveBeenCalledTimes(1);
   });
 
   it("afvist fra start: ingen observatører og nul kald", async () => {

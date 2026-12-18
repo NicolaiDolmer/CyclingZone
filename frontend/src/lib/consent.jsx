@@ -69,13 +69,17 @@ export function consentAllowsNow(category) {
 // #9020 (kontrol 5, GDPR art. 7(3)): en tilbagetrækning gælder også i andre
 // åbne faner. Ændringen sendes på en BroadcastChannel (virker, også når
 // localStorage afviser at gemme), og storage-eventet fanger faner med en ældre
-// browser. Den modtagende fane tager kun et valg, der er mindst lige så nyt som
-// sit eget, så en forsinket besked aldrig genindfører et gammelt ja.
+// browser. Et nej vinder altid over et ja, uanset tidsstempel (kontrol 6): et
+// ur, der går bagud i en af fanerne, må aldrig holde afsendelsen i gang efter en
+// tilbagetrækning, og en forsinket besked genindfører aldrig et ja. Tidsstempler
+// afgør kun mellem to ens valg.
 const CHANNEL_NAME = "cz_consent_v1";
 const externalListeners = new Set();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL_NAME) : null;
 // Holder ikke processen i live (Node/test); i browseren er det en no-op.
 /** @type {any} */ (channel)?.unref?.();
+
+const OPTIONAL_CATEGORIES = CONSENT_CATEGORIES.filter((category) => category !== "necessary");
 
 function isAtLeastAsNew(next, current) {
   if (!current?.updated_at) return true;
@@ -83,9 +87,37 @@ function isAtLeastAsNew(next, current) {
   return Date.parse(next.updated_at) >= Date.parse(current.updated_at);
 }
 
+function newerTimestamp(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
+}
+
+/**
+ * Hvad denne fane skal bruge, når en anden fane melder et valg. null = intet.
+ * Ens valg: det nyeste tidsstempel. Forskellige valg: hver kategori er kun ja,
+ * hvis begge siger ja, så et nej aldrig tabes til et ja på grund af uret.
+ */
+export function mergeExternalConsent(next, current) {
+  if (!next) return null;
+  if (!current) return next;
+  if (OPTIONAL_CATEGORIES.every((category) => next[category] === current[category])) {
+    return isAtLeastAsNew(next, current) ? next : null;
+  }
+  const merged = { ...current, updated_at: newerTimestamp(next.updated_at, current.updated_at) };
+  let revoked = false;
+  for (const category of OPTIONAL_CATEGORIES) {
+    if (current[category] === true && next[category] !== true) {
+      merged[category] = false;
+      revoked = true;
+    }
+  }
+  return revoked ? merged : null;
+}
+
 function adoptExternalConsent(raw) {
-  const next = normalize(raw);
-  if (!next || !isAtLeastAsNew(next, liveConsent)) return;
+  const next = mergeExternalConsent(normalize(raw), liveConsent);
+  if (!next) return;
   liveConsent = next;
   for (const listener of externalListeners) listener(next);
 }
