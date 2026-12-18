@@ -1,4 +1,5 @@
 import { authLandingPlugin } from "./vite-plugins/auth-landing.ts";
+import { playAppPlugin } from "./vite-plugins/play-app.ts"; // #6584
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // #9089: React Compiler (automatisk memoisering), se vite-plugins/react-compiler.js.
@@ -148,6 +149,7 @@ export default defineConfig({
   },
   plugins: [
     authLandingPlugin(),
+    playAppPlugin(),
     react(),
     reactCompilerPlugin(),
     reactCompilerModeMarker(),

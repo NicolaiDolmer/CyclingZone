@@ -2149,7 +2149,7 @@
     "TS2741": 1
   },
   "src/pages/PatchNotesPage.jsx": {
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2741": 1
   },
   "src/pages/PlanningHubPage.jsx": {
