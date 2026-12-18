@@ -18,7 +18,7 @@ import RiderTypeBadge from "../components/rider/RiderTypeBadge";
 import { getRiderAge, retirementRiskBadgeKey, contractExpiringBadgeKey, seasonNumberFromReferenceYear } from "../lib/riderAge.js";
 import { isContractAwaitingRelease } from "../../../backend/lib/contractOfferEligibility.js"; // #6638
 import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
-import { getRiderMarketValue, detectStartPriceTypo } from "../lib/marketValues.js";
+import { getRiderMarketValue, detectStartPriceTypo, formatCz } from "../lib/marketValues.js";
 import { formatHour } from "../lib/auctionEndTime.js";
 import { useAuctionEndTimeSelector } from "../lib/useAuctionEndTimeSelector.js";
 import { StartPriceTypoGuardModal } from "../components/StartPriceTypoGuardModal";
@@ -53,7 +53,8 @@ import { useRolesFit } from "../components/team/useRolesFit.ts"; // #9447
 import SquadPhoneLine from "../components/team/SquadPhoneLine.tsx"; // #9447
 import { bestRoleRanks } from "../components/team/bestRoleRank.ts"; // #9447
 import SquadActionLine from "../components/team/SquadActionLine.tsx"; // #9447
-import { activeSquadAction, averageAge, countsTowardCap, leadingSeniorSeats, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
+import { fetchLeadingSeats } from "../data/leadingSeats.ts"; // #9492
+import { activeSquadAction, averageAge, countsTowardCap, matchesSquadAction, squadActions, sumOf } from "../components/team/squadActionModel.ts"; // #9447
 import { riderReputationBandKey, riderReputationValue } from "../lib/riderReputationView.ts";
 import { AmountInput, PageHeader, Button, BikeIcon, ChevronRightIcon, PageLoader, EmptyState, SkeletonLines, Tabs, TabList, Tab, Segmented } from "../components/ui";
 import { controlClass } from "../components/ui/fieldStyles.js";
@@ -62,23 +63,6 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 
 // #9156: højst så længe venter Mit hold på auktion-/transferliste-opslagene før visning.
 const OWN_LISTINGS_FIRST_WAIT_MS = 1_500;
-
-// #9492: de auktioner, holdet fører, tæller som optagne pladser i "ledige pladser" (samme
-// regel som backendens budtjek). auctions er offentligt læsbar (RLS "Public read auctions").
-// null = ukendt: så nævnes ledige pladser ikke, i stedet for et forkert tal.
-async function fetchLeadingSeats(teamId) {
-  try {
-    // pagination-safe: et hold kan kun føre så mange auktioner, som klubloftet tillader (CLUB_RIDER_CAP).
-    const { data, error } = await supabase
-      .from("auctions")
-      .select("id, is_youth, reservation_squad")
-      .eq("current_bidder_id", teamId)
-      .in("status", ["active", "extended"]);
-    return error ? null : leadingSeniorSeats(data || []);
-  } catch {
-    return null;
-  }
-}
 
 // #9447 (ejer 17/12): omdømme vises kun som ordet. Kolonnen sorterer stadig efter tallet.
 function ReputationValue({ rider, enabled, t }) {
@@ -640,8 +624,8 @@ function OwnTransferListingBadge({ listing }) {
 // ville rulle vandret (data-sums="split", useRolesFit), må enheden falde ned under tallet.
 // Selve tallet har ingen mellemrum, der kan brydes ved, så det står altid i ét stykke.
 const SUM_ONE_LINE = "whitespace-nowrap group-data-[sums=split]/squad:whitespace-normal";
-function SumCz({ value }) {
-  return <span className={`max-sm:text-[13px] ${SUM_ONE_LINE}`}>{formatNumber(value)} CZ$</span>;
+function SumCz({ children }) {
+  return <span className={`max-sm:text-[13px] ${SUM_ONE_LINE}`}>{children}</span>;
 }
 
 // Kolonnerne yderst i Overblik og navnet holder 8 px luft; resten holder 4 px på hver side.
@@ -930,7 +914,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       // #9447: aldrig guld-tal (TASTE P3). CZ$ står kun i sumlinjen (ejer 17/12).
       render: (r) => <span className="text-cz-1 font-semibold">{formatNumber(getRiderMarketValue(r))}</span>,
       summaryKeep: true,
-      summary: (rows) => <SumCz value={sumOf(rows.map((r) => getRiderMarketValue(r)))} />,
+      summary: (rows) => <SumCz>{formatCz(sumOf(rows.map((r) => getRiderMarketValue(r))))}</SumCz>,
     },
     {
       key: "salary",
@@ -940,7 +924,7 @@ function SquadTab({ tableEngine, riders, scouting, onSelectRider, ownAuctions, o
       compact: true,
       render: (r) => <span className="text-cz-2">{formatNumber(r.salary || 0)}</span>,
       summaryKeep: true,
-      summary: (rows) => <SumCz value={sumOf(rows.map((r) => r.salary))} />,
+      summary: (rows) => <SumCz>{formatCz(sumOf(rows.map((r) => r.salary)))}</SumCz>,
     },
     // #3956: popularitet var kun synlig på markedet/rytterprofilen (#3622) —
     // spillere efterspurgte den på holdoversigten (samme rå riders.popularity-
