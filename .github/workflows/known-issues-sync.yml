@@ -21,6 +21,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'frontend/src/data/patchNotes.js'
+      - 'frontend/src/data/patch-notes/released/**'
+      - 'frontend/src/data/patch-notes/store.mjs'
       - 'scripts/known-issues-sync*'
       - '.github/workflows/known-issues-sync.yml'
   workflow_run:

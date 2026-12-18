@@ -1,0 +1,18 @@
+{
+  "version": "2.70",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Indbakke · Ulæste-tælleren i headeren opdateres nu st…",
+        "body": "Indbakke · Ulæste-tælleren i headeren opdateres nu straks når du sletter beskeder. Ingen F5 nødvendig (#176)."
+      },
+      "refs": [
+        176
+      ]
+    }
+  ]
+}

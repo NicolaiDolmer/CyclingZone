@@ -6,7 +6,7 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (18/12 nat):** 1) Tog: #9533 (ejer-ja, apply+verify på prod efter merge) → #9506 → #9507; #9536 deps; #9534 registret (main over 3.000-loftet, låser #9519/#9442/#9538). 2) Kontroller kører: #9479 (4), #9475 (4), #9538 (10 rettelser). 3) **Før 26/12:** #9545 bestyrelsens holdprofil fra evner (session afventer ejerens start) · prognosen #9511 → #8810 · S7-kalender på ejerens "kør" senest 19/12. 4) **I dag 18/12 m. ejeren:** Postgres-tidspunkt #6528 · testdatabase #5069 · økonomihistorik #9535 · slet konto · sæsonskiftet · XP fra P #8545 · potentiale #8855 · Liang/Koch kl. 8-10 (kopi først). **Mandag 21/12:** #8086 spillerbeskeder · #9322 priskurve · #4511/#8712/#720. **Efter 26/12:** #9143 · #9238 · #6923 · #8696 · #8923 · #9133 (B). Beslutninger 18/12 står på sagerne.
+> **🎯 Next action (18/12):** **Aften 18/12:** smart tilmelding #9307 tændt (on, 4390072, verificér ved næste tilmelding); genveje roadmap-tekst f0bbb4b (main grøn igen); #9480-valg alle A; ejer-merge #9589 #9549 #9548 #9547; spor: Mit hold-hop, #9516 P1, #9388 dry-run. Merget 18/12: #9475 #9506 #9567 #9439 #9546 #9550. Ejer-go i toget: #9438 #9441 #9492 #9507 #9511 #9519 #9537 #9544 #9549 #9551 #9562 #9579; CodeQL #408/#409 = #9528/#9585. #9441+#9562 migration post-merge (Claude); #9511 kun "Prognose"; kl. 24 A m. én besked øverst; TS 7.1/Hotkeys 1.0 tidligst 24/12. 1) #9436 må merges når Codex KLAR + Fable uden fund + prøver grønne. 2) **I dag m. ejeren:** én billedside (#9519/#9520 · #9550 · #9492 · #9475 · #9506) → "merge" pr. PR · #9549 grænsen for balanceret · #9388 · #9474 · Mit hold a-d · #6528 · #5069 · #9535 · slet konto · #8545 · #8855 · S7 "kør" senest 19/12. **Pause til efter 26/12:** #9479 #9523 #9526 #9326. **Mandag 21/12:** #8086 · #9322 · #8331 · #4511/#8712/#720. **Efter 26/12:** #9143 · #9238 · #6923 · #8696 · #8923 · #9133 (B) · #9558.
 >
 > **🤖 Working agent:** ÉN primær session (NDolmerPC, Opus) styrer alt. Start i `private-handoffs/primaer-2026-12-16/FORTSAET-HER.md`. **Ejer 17/12 (#9470):** højst 6 åbne kladder · design på pc (højst 2-3), test/værktøjer i skyen · Opus bygger, Fable kun store domme · ingen nye sessioner uden ejerens ja. Senere: #9436 (ændres, se #9435).
 
@@ -16,6 +16,7 @@
 > **🔴 Åbne fund:** #7832 sent hold mister træningsdato (ingen efterbetaling, ejer 12/11) · #6490 aftenspids · #7139 ranglisten halter · #6504 frigivelse. **📊 Triage:** `infisical run --env=dev --silent -- node scripts/sentry-issues.mjs --period=24h`.
 
 ## Senest leveret
+- **18/12** · merget: #9533 `5e876b1c` · #9536 · #9534 `b02f8534`. Lukket: #9341 #9334 (erstattet af #9550/#9553).
 - **17/12** · merget: #9510 #9517 #9513 #9508 #9498 #9432 #9422 #9476 m.fl., se git-log.
 ## Standing context (forever-relaunch)
 

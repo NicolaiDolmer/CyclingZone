@@ -1,0 +1,24 @@
+{
+  "version": "7.640",
+  "date": "2026-12-18",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "Clear a squad and keep it cleared",
+        "body": "On the new planning page, press Clear selection and save, and your team will not start the race: your assistant leaves it empty. Remove squads under Actions does the same for several races. If you only take the riders out one by one, your assistant still picks a squad for you."
+      },
+      "da": {
+        "title": "Ryd en trup, og den forbliver ryddet",
+        "body": "På den nye planlægningsside kan du trykke Ryd udtagelse og gemme, så stiller holdet ikke op i løbet, og assistenten lader det stå tomt. Fjern udtagelser under Handlinger gør det samme for flere løb. Tager du kun rytterne ud én for én, udtager assistenten stadig et hold for dig."
+      },
+      "refs": [
+        9504
+      ]
+    }
+  ]
+}

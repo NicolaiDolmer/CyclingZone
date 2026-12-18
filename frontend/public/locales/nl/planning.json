@@ -224,7 +224,9 @@
       },
       "error": "Er is niets opgeslagen. {error}",
       "errorIn": "Er is niets opgeslagen door {race}: {error}",
-      "errorWithdraw": "De selecties zijn opgeslagen. De afmeldingen zijn niet opgeslagen: {error}"
+      "errorWithdraw": "De selecties zijn opgeslagen. De afmeldingen zijn niet opgeslagen: {error}",
+      "errorWithdrawUnsure": "De selecties zijn opgeslagen. Er kwam geen antwoord over de afmeldingen, dus de lijst toont nu of ze zijn opgeslagen.",
+      "errorWithdrawUnknown": "De selecties zijn opgeslagen. Er kwam geen antwoord over de afmeldingen, dus het is onduidelijk of ze zijn opgeslagen. Laad de pagina opnieuw om het te controleren."
     }
   },
   "error": {

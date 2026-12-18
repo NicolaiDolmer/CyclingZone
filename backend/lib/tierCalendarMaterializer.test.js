@@ -1429,17 +1429,17 @@ test("#5592 plan: KUN sæsonens første og sidste løbsdag afviger; alle andre d
 });
 
 test("#5592 plan: sæsonens første dag starter tidligst 24 t efter sæsonskiftet — og efter forrige sæsons sidste etape", () => {
-  // FROM = søn 28/6 00:00Z → første kalenderdag er mandag 29/6; konventionens skifte er 28/6 kl. 18.
+  // FROM = søn 28/6 00:00Z → første kalenderdag er mandag 29/6; konventionens skifte er 28/6 kl. 17.
   const byTier = (args) => Object.fromEntries(buildTierMaterializationPlan({ pools: fullPools, catalog: fullCatalog(), from: FROM, ...args }).tierPlans.map((t) => [t.tier, t]));
   const derived = byTier({});
   for (const tp of Object.values(derived)) {
-    assert.equal(tp.planningWindow.notBefore, "2026-06-29T16:00:00.000Z", `tier ${tp.tier}: 29/6 kl. 18`);
-    assert.ok(tp.planningWindow.firstStageAt >= "2026-06-29T16:00:00.000Z", `tier ${tp.tier}: ${tp.planningWindow.firstStageAt}`);
+    assert.equal(tp.planningWindow.notBefore, "2026-06-29T15:00:00.000Z", `tier ${tp.tier}: 29/6 kl. 17`);
+    assert.ok(tp.planningWindow.firstStageAt >= "2026-06-29T15:00:00.000Z", `tier ${tp.tier}: ${tp.planningWindow.firstStageAt}`);
   }
   const withPrev = byTier({ previousSeasonLastStageAtByTier: { 1: "2026-06-28T17:00:00Z" } });
   assert.equal(withPrev[1].planningWindow.notBefore, "2026-06-29T17:00:00.000Z", "D1: 24 t efter forrige sæsons 19:00");
   assert.equal(withPrev[1].planningWindow.firstStageAt, "2026-06-29T17:00:00.000Z");
-  assert.equal(withPrev[2].planningWindow.notBefore, "2026-06-29T16:00:00.000Z", "D2 har intet eget anker → sæsonskiftet");
+  assert.equal(withPrev[2].planningWindow.notBefore, "2026-06-29T15:00:00.000Z", "D2 har intet eget anker → sæsonskiftet");
   const off = byTier({ seasonTransitionAt: null });
   for (const tp of Object.values(off)) {
     assert.equal(tp.planningWindow.notBefore, null);

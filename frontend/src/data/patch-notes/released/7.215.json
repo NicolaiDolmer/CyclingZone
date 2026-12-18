@@ -1,0 +1,23 @@
+{
+  "version": "7.215",
+  "date": "2026-08-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Privacy",
+      "en": {
+        "title": "Privacy policy updated",
+        "body": "Anonymous visit stats now note which site a visit came from. Nothing is tied to your account."
+      },
+      "da": {
+        "title": "Privatlivspolitikken er opdateret",
+        "body": "Anonyme besøgstal noterer nu hvilken side et besøg kom fra. Intet kobles til din konto."
+      },
+      "refs": [
+        4320
+      ]
+    }
+  ]
+}

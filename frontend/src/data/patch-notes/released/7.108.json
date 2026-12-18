@@ -1,0 +1,59 @@
+{
+  "version": "7.108",
+  "date": "2026-08-09",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Academy",
+      "en": {
+        "title": "Academy prospects were far too strong, so the cohort was withdrawn and the money refunded",
+        "body": "A change to how youth prospects are generated made this weekend's academy intake wildly overpowered: the average candidate was stronger than the 50 most valuable riders in the game, which also pushed signing fees into the millions. Every affected prospect has been removed, and the four managers who had already signed or won one on auction have had the full amount refunded. The academy is temporarily closed while the generator is corrected. No other riders or results were affected."
+      },
+      "da": {
+        "title": "Akademi-emner var alt for stærke, så kuldet er trukket tilbage og pengene refunderet",
+        "body": "En ændring i måden ungdomsemner genereres på gjorde weekendens akademi-intake vildt overpowered: den gennemsnitlige kandidat var stærkere end spillets 50 mest værdifulde ryttere, hvilket også sendte signing fees op i millionklassen. Alle berørte emner er fjernet, og de fire managere der allerede havde skrevet kontrakt eller vundet en på auktion har fået hele beløbet retur. Akademiet er midlertidigt lukket mens generatoren rettes. Ingen andre ryttere eller resultater er påvirket."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Board",
+      "en": {
+        "title": "More time to negotiate your plan, and a heads-up before the clock starts",
+        "body": "When a plan is waiting for you, the board now opens with a plain message that it's ready to talk, instead of going straight to a countdown. If you've been active recently you also get twice as long to negotiate: ten days instead of five, with reminders along the way. The short deadline still applies to teams nobody is managing, so dormant squads don't sit unresolved. This follows a period where the reminders were broken and never reached you at all."
+      },
+      "da": {
+        "title": "Mere tid til at forhandle din plan, og et varsel før uret går i gang",
+        "body": "Når en plan venter på dig, åbner bestyrelsen nu med en almindelig besked om, at den er klar til at tale, i stedet for at gå direkte til en nedtælling. Har du været aktiv for nylig, får du samtidig dobbelt så lang tid til at forhandle: ti dage i stedet for fem, med påmindelser undervejs. Den korte frist gælder stadig hold, ingen styrer, så inaktive trupper ikke bliver hængende uafklarede. Det følger en periode, hvor påmindelserne var i stykker og aldrig nåede frem til dig."
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Board",
+      "en": {
+        "title": "Your board now checks in halfway through the season",
+        "body": "The mid-season review, where the board reacts if you are falling behind on your goals, never ran in production: it queried a column that does not exist, so the job failed every time it started. The query is fixed, and the review now runs from the midpoint of the season onwards."
+      },
+      "da": {
+        "title": "Din bestyrelse melder sig nu midtvejs i sæsonen",
+        "body": "Midtvejs-gennemgangen, hvor bestyrelsen reagerer hvis du er bagud på dine mål, har aldrig kørt i produktion: den spurgte efter en kolonne der ikke findes, så jobbet fejlede hver gang det startede. Forespørgslen er rettet, og gennemgangen kører nu fra midten af sæsonen og frem."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Training",
+      "en": {
+        "title": "Training page shows who belongs to the academy",
+        "body": "Academy riders follow their own growth rules and cap, but looked identical to seniors on the training page. Each rider row now shows an Academy badge in the status column, and the individual weekly plan button has its own column, so both are visible at a glance on desktop and mobile."
+      },
+      "da": {
+        "title": "Træningssiden viser hvem der hører til akademiet",
+        "body": "Akademiryttere følger deres egne vækstregler og eget loft, men så identiske ud med seniorer på træningssiden. Hver rytter-række viser nu et Akademi-badge i status-kolonnen, og knappen til den individuelle ugeplan har fået sin egen kolonne, så begge dele ses med ét blik på desktop og mobil."
+      }
+    }
+  ]
+}

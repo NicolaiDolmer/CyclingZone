@@ -45,10 +45,10 @@ const OPACITY_USE = new RegExp(
   "g",
 );
 
-// patchNotes.js er changelog-PROSA, ikke markup: den citerer klassenavne
-// (fx `bg-cz-info-bg0/20`) i beskrivelsen af tidligere rettelser. Den ville
-// ellers rapportere sin egen historik som en fejl.
-const SKIP_FILES = new Set(["src/data/patchNotes.js"]);
+// Patch notes er changelog-PROSA, ikke markup: de citerer klassenavne (fx
+// `bg-cz-info-bg0/20`) i beskrivelsen af tidligere rettelser. De bor som JSON i
+// src/data/patch-notes/released/ og scannes derfor ikke (kun .js/.jsx/.ts/.tsx).
+const PATCH_NOTES_PROSE_DIR = "src/data/patch-notes/";
 
 // Kendte typo-klasser der peger på et token der ALDRIG har eksisteret
 // (`cz-warning` og `cz-card`/`cz-elevated` er de rigtige navne). De renderer
@@ -90,7 +90,6 @@ test("#5150: hver cz-token/NN i frontend/src rammer et token der findes og gener
 
   for (const file of collectFiles(SRC)) {
     const rel = relative(HERE, file).replace(/\\/g, "/");
-    if (SKIP_FILES.has(rel)) continue;
     const source = readFileSync(file, "utf8");
     for (const match of source.matchAll(OPACITY_USE)) {
       if (KNOWN_DEAD_CLASSES.has(match[0])) continue;
@@ -232,6 +231,8 @@ test("#5449: @source-globben dækker hver filendelse under src der bærer klasse
   for (const file of collectAllFiles(SRC)) {
     if (file === CSS_PATH) continue; // stylesheetet selv (dets kommentarer nævner className)
     const rel = relative(HERE, file).replace(/\\/g, "/");
+    // Patch notes er prosa om tidligere rettelser (de citerer className og klasser), ikke markup.
+    if (rel.startsWith(PATCH_NOTES_PROSE_DIR)) continue;
     if (!MARKUP_HINT.test(readFileSync(file, "utf8"))) continue;
     if (matchers.some((re) => re.test(rel))) continue;
     const ext = rel.slice(rel.lastIndexOf(".")) || "(uden endelse)";

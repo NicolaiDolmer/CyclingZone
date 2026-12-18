@@ -63,6 +63,15 @@ test("#6110: egen rytters primære type har samme tal som den samlede prognose",
   assert.equal(primary.prog, Math.max(primary.now, prognosis.value));
 });
 
+test("#9230: som i prod er den højeste type det store tal for egne ryttere", () => {
+  for (const id of ["rider-1", "rider-2"]) {
+    const report = previewReport(id, SEED_SCOUTING_REPORT, true) as { types?: { prog: number }[] };
+    const overall = prognosisViewOf(report);
+    assert.ok(overall && !overall.hidden && report.types);
+    assert.equal(Math.max(...report.types.map((type) => type.prog)), overall.value, id);
+  }
+});
+
 test("#8523: egne ryttere har samme prognose på alle svar, andres ingen", () => {
   const own = previewEstimate("rider-1", SEED_SCOUT_ESTIMATES["rider-1"]);
   const report = previewReport("rider-1", SEED_SCOUTING_REPORT, true);

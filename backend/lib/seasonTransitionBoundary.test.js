@@ -26,22 +26,22 @@ test("gren a: ugyldig plannedAt-værdi falder tilbage til gren b (upcoming seaso
     plannedAt: "ikke en dato",
     upcomingSeasonStartDate: "2026-08-24",
   });
-  assert.equal(boundary.toISOString(), "2026-08-23T16:00:00.000Z");
+  assert.equal(boundary.toISOString(), "2026-08-23T15:00:00.000Z");
 });
 
-test("gren b: ingen app_config-nøgle → upcoming season start_date minus én dag kl 18 dansk tid (CEST)", () => {
+test("gren b: ingen app_config-nøgle → upcoming season start_date minus én dag kl 17 dansk tid (CEST)", () => {
   const boundary = computeSeasonTransitionBoundary({ upcomingSeasonStartDate: "2026-08-24" });
-  assert.equal(boundary.toISOString(), "2026-08-23T16:00:00.000Z"); // 18:00 CEST = 16:00Z
+  assert.equal(boundary.toISOString(), "2026-08-23T15:00:00.000Z"); // 17:00 CEST = 15:00Z
 });
 
-test("gren b: DST-sikker over vinteren (CET) — start_date minus én dag kl 18 dansk tid", () => {
+test("gren b: DST-sikker over vinteren (CET) — start_date minus én dag kl 17 dansk tid", () => {
   const boundary = computeSeasonTransitionBoundary({ upcomingSeasonStartDate: "2027-01-05" });
-  assert.equal(boundary.toISOString(), "2027-01-04T17:00:00.000Z"); // 18:00 CET = 17:00Z
+  assert.equal(boundary.toISOString(), "2027-01-04T16:00:00.000Z"); // 17:00 CET = 16:00Z
 });
 
 test("gren b: månedsskift håndteres korrekt (1. i måneden minus én dag → forrige måned)", () => {
   const boundary = computeSeasonTransitionBoundary({ upcomingSeasonStartDate: "2027-01-01" });
-  assert.equal(boundary.toISOString(), "2026-12-31T17:00:00.000Z");
+  assert.equal(boundary.toISOString(), "2026-12-31T16:00:00.000Z");
 });
 
 test("gren c: hverken app_config-nøgle eller upcoming season → null (ingen blokering)", () => {
@@ -51,7 +51,7 @@ test("gren c: hverken app_config-nøgle eller upcoming season → null (ingen bl
 
 test("konstanter er stabile (dokumentation/test-værdier)", () => {
   assert.equal(SEASON_TRANSITION_PLANNED_AT_KEY, "season_transition_planned_at");
-  assert.equal(TRANSITION_FALLBACK_HOUR_COPENHAGEN, 18);
+  assert.equal(TRANSITION_FALLBACK_HOUR_COPENHAGEN, 17);
 });
 
 // ── fetchSeasonTransitionBoundary — DB-opslag + fail-open ─────────────────────
@@ -83,7 +83,7 @@ test("fetchSeasonTransitionBoundary: gren a via DB (app_config-værdi vinder)", 
 test("fetchSeasonTransitionBoundary: gren b via DB (ingen app_config-række, upcoming season findes)", async () => {
   const supabase = makeSupabase({ appConfigRow: null, upcomingSeason: { start_date: "2026-08-24" } });
   const boundary = await fetchSeasonTransitionBoundary(supabase, { now: new Date("2026-08-20T10:00:00Z") });
-  assert.equal(boundary.toISOString(), "2026-08-23T16:00:00.000Z");
+  assert.equal(boundary.toISOString(), "2026-08-23T15:00:00.000Z");
 });
 
 test("fetchSeasonTransitionBoundary: gren c via DB (hverken app_config eller upcoming season) → null", async () => {
@@ -193,7 +193,7 @@ test("#5846 fallback fra upcoming season følger samme regel (fremtid gælder, b
   const before = resolveActiveSeasonTransitionBoundary({
     upcomingSeasonStartDate: "2026-10-26", lastCompletedAt: S4_COMPLETED, now: new Date("2026-10-20T10:00:00Z"),
   });
-  assert.equal(before.toISOString(), "2026-10-25T17:00:00.000Z"); // 18:00 CET (vintertid fra 25/10)
+  assert.equal(before.toISOString(), "2026-10-25T16:00:00.000Z"); // 17:00 CET (vintertid fra 25/10)
   const after = resolveActiveSeasonTransitionBoundary({
     upcomingSeasonStartDate: "2026-10-26", lastCompletedAt: "2026-10-25T17:00:00Z", now: new Date("2026-10-26T08:00:00Z"),
   });
@@ -282,15 +282,15 @@ test("ensureSeasonTransitionPlannedAt: nøgle mangler → skriver den beregnede 
   const result = await ensureSeasonTransitionPlannedAt({ supabase, seasonStartDate: "2026-08-24" });
   assert.equal(result.updated, true);
   assert.equal(result.reason, "missing");
-  assert.equal(result.value, "2026-08-23T16:00:00.000Z");
+  assert.equal(result.value, "2026-08-23T15:00:00.000Z");
   assert.equal(supabase.upsertCalls.length, 1);
   assert.equal(supabase.upsertCalls[0].payload.key, SEASON_TRANSITION_PLANNED_AT_KEY);
-  assert.equal(supabase.upsertCalls[0].payload.value, "2026-08-23T16:00:00.000Z");
+  assert.equal(supabase.upsertCalls[0].payload.value, "2026-08-23T15:00:00.000Z");
   assert.deepEqual(supabase.upsertCalls[0].opts, { onConflict: "key" });
 });
 
 test("ensureSeasonTransitionPlannedAt: værdien er allerede korrekt → ingen skrivning", async () => {
-  const supabase = makeWritableSupabase({ appConfigRow: { value: "2026-08-23T16:00:00.000Z" } });
+  const supabase = makeWritableSupabase({ appConfigRow: { value: "2026-08-23T15:00:00.000Z" } });
   const result = await ensureSeasonTransitionPlannedAt({ supabase, seasonStartDate: "2026-08-24" });
   assert.equal(result.updated, false);
   assert.equal(result.reason, "already-correct");
@@ -320,7 +320,7 @@ test("ensureSeasonTransitionPlannedAt: eksisterende værdi PÅ/EFTER ny sæsons 
 // ── #5592 (diff-tjek 24/9): et bevidst SENERE skifte bevares, og værdien der skrives er
 // den kalenderen er planlagt mod ─────────────────────────────────────────────────────
 
-test("#5592 ensureSeasonTransitionPlannedAt: senere skifte FØR start_date (27/9 kl. 21) bevares — blev før overskrevet med kl. 18", async () => {
+test("#5592 ensureSeasonTransitionPlannedAt: senere skifte FØR start_date (27/9 kl. 21) bevares — blev før overskrevet med konventionen", async () => {
   const supabase = makeWritableSupabase({ appConfigRow: { value: "2026-09-27T19:00:00.000Z" } });
   const result = await ensureSeasonTransitionPlannedAt({ supabase, seasonStartDate: "2026-09-28" });
   assert.equal(result.updated, false);
@@ -336,10 +336,10 @@ test("#5592 ensureSeasonTransitionPlannedAt: target = det skifte kalenderen er b
   const r1 = await ensureSeasonTransitionPlannedAt({ supabase: missing, seasonStartDate: "2026-09-28", target });
   assert.equal(r1.updated, true);
   assert.equal(r1.value, "2026-09-27T17:30:00.000Z");
-  assert.equal(missing.upsertCalls[0].payload.value, "2026-09-27T17:30:00.000Z", "ikke konventionens kl. 18");
+  assert.equal(missing.upsertCalls[0].payload.value, "2026-09-27T17:30:00.000Z", "ikke konventionens kl. 17");
 
-  // Et tidligere skifte (konventionens kl. 18) kan ikke nås og overskrives med kalenderens.
-  const earlier = makeWritableSupabase({ appConfigRow: { value: "2026-09-27T16:00:00.000Z" } });
+  // Et tidligere skifte (konventionens kl. 17) kan ikke nås og overskrives med kalenderens.
+  const earlier = makeWritableSupabase({ appConfigRow: { value: "2026-09-27T15:00:00.000Z" } });
   const r2 = await ensureSeasonTransitionPlannedAt({ supabase: earlier, seasonStartDate: "2026-09-28", target });
   assert.equal(r2.updated, true);
   assert.equal(r2.reason, "stale");

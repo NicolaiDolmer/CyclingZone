@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase.ts";
 import { createDataRuntime, createServerDataRuntime, frameScheduler, viewerKey, type DataRuntime, type DataScope } from "./queryRuntime.ts";
 import { DataError } from "./apiQuery.ts";
 import { installTransferListingsQueryOwner } from "./transferListingsOwner.ts";
+import { createApiRead } from "./apiRead.ts";
 
 // #6494: one lazily created browser runtime shared by every migrated page. It is only
 // created when a migrated page renders, so the public landing/prerender graph never loads
@@ -78,6 +79,10 @@ export async function scopedHeaders(runtime: DataRuntime, captured: DataScope, j
   if (!session?.access_token || session.user.id !== captured.viewerId) throw new DataError("unauthorized", 401);
   return json ? { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" } : { Authorization: `Bearer ${session.access_token}` };
 }
+
+/** #6494: fælles queryFn for backend-læsninger (auth for den fangede viewer, afbrydelse,
+ * skrivebarriere). Se apiRead.ts. */
+export const apiRead = createApiRead({ headers: (runtime, captured) => scopedHeaders(runtime, captured, false) });
 
 export function invalidateScope(runtime: DataRuntime, scope: DataScope) {
   runtime.assertCurrent(scope);

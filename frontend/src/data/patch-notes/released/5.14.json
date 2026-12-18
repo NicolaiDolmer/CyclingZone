@@ -1,0 +1,23 @@
+{
+  "version": "5.14",
+  "date": "2026-06-10",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "English completeness",
+      "en": {
+        "title": "Cookie banner follows your language",
+        "body": "The cookie consent banner is now fully in English when playing in English (it was Danish-only for everyone). The squad warning when leading many auctions and the auto-bid error fallback are also translated. Part of the full-site English audit."
+      },
+      "da": {
+        "title": "Cookie-banner følger dit sprog",
+        "body": "Cookie-samtykke-banneret følger nu dit sprogvalg (det var kun på dansk for alle). Trup-advarslen når du leder mange auktioner og autobud-fejlbeskeden er også oversat. Del af den fulde engelsk-audit af sitet."
+      },
+      "refs": [
+        1170
+      ]
+    }
+  ]
+}

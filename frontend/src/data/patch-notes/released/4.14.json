@@ -1,0 +1,23 @@
+{
+  "version": "4.14",
+  "date": "2026-05-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Hall of Fame now switches fully to English",
+      "en": {
+        "title": "Hall of Fame fully in English",
+        "body": "The Hall of Fame page (record categories, manager titles, the division-history view and all table labels) now displays fully in English when the app language is set to English. Previously these showed Danish text regardless of the selected language."
+      },
+      "da": {
+        "title": "Hall of Fame helt på engelsk",
+        "body": "Hall of Fame-siden (rekordkategorier, manager-titler, divisionshistorik-visningen og alle tabel-labels) vises nu fuldt på engelsk når appens sprog er sat til engelsk. Tidligere viste disse dansk tekst uanset det valgte sprog."
+      },
+      "refs": [
+        678
+      ]
+    }
+  ]
+}

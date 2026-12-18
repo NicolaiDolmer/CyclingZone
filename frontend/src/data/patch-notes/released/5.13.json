@@ -1,0 +1,23 @@
+{
+  "version": "5.13",
+  "date": "2026-06-10",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Dashboard",
+      "en": {
+        "title": "One-day races labelled simply Winner",
+        "body": "One-day race winners on the dashboard's Recent results are now labelled \"Winner\" instead of \"Overall winner\". A one-day race has no general classification, so the old label was misleading. Stage races keep the \"Overall winner\" label."
+      },
+      "da": {
+        "title": "Endagsløb hedder nu bare Vinder",
+        "body": "Vindere af endagsløb på dashboardets Seneste resultater hedder nu \"Vinder\" i stedet for \"Samlet vinder\". Et endagsløb har intet samlet klassement, så den gamle label var misvisende. Etapeløb beholder \"Samlet vinder\"."
+      },
+      "refs": [
+        1188
+      ]
+    }
+  ]
+}
