@@ -38,6 +38,10 @@
       "mobileTables": {
         "title": "Tabeller på mobil",
         "text": "På mobil viser tabeller som din trup, ranglister og rytterdatabasen navnekolonnen plus tre centrale tal ad gangen i stedet for en bred tabel du skal scrolle sidelæns i. Chips over tabellen lader dig skifte hvilke tre tal der vises, og dit valg huskes separat for hver tabel. Tryk på \"Fuld tabel\" for at åbne alle kolonner på én gang, med navnekolonnen låst mens du scroller gennem resten."
+      },
+      "keyboardShortcuts": {
+        "title": "Tastaturgenveje",
+        "text": "På en computer kan du komme rundt med tastaturet. Tryk ? for at se alle genveje, / for at hoppe til sidens søgefelt og G efterfulgt af et bogstav for at gå til en side, fx G og så H for Mit Hold. Der sker intet, mens du skriver i et felt. Bruger du skærmlæser eller stemmestyring, kan du slå genvejene med én tast fra i listen."
       }
     },
     "board": {
