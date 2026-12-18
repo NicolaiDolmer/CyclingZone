@@ -6,9 +6,17 @@
 --    Backend læser kontakten strengt (backend/lib/trainingMidnight.js).
 -- 2. `training_midnight_settled_date(date)`: samme regel i databasen. En ugyldig værdi
 --    kaster, så en dato aldrig afregnes efter et gæt.
--- 3. `register_training_date_work`: nye ryttere får fælles start (50/20) også når datoen
---    først registreres efter 24.00 og før fristen 02.00, men kun for datoer, der
---    afregnes kl. 24. Med kontakten slukket er funktionen uændret (#8089).
+-- 3. `training_previous_date_open(team, date)`: er holdets dag før `date` en kl. 24-dato,
+--    som endnu ikke er lukket? Holdet har en åben række for dagen, eller ingen række
+--    selv om natten registrerer det (samme hold- og trupregel som afregningen,
+--    trainingDateReadiness.isTrainingDateTeam). Træn nu viser ventetiden ud fra den.
+-- 4. `register_training_date_work`:
+--    a. Ny dato for et hold, hvis kl. 24-dag før endnu ikke er lukket, afvises med
+--       `training_previous_date_open`. Ellers ville et tryk lige efter midnat fryse dagens
+--       udgangspunkt, før gårsdagens ene opdatering af form og træthed er skrevet.
+--    b. Nye ryttere får fælles start (50/20) også når en kl. 24-dato først registreres
+--       efter 24.00 og før fristen 02.00.
+--    Med kontakten slukket er funktionen uændret (#8089).
 --
 -- Idempotent: ON CONFLICT DO NOTHING og CREATE OR REPLACE. Én transaktion, så
 -- funktionerne og deres rettigheder skiftes samlet.
@@ -47,6 +55,32 @@ $function$;
 REVOKE ALL ON FUNCTION public.training_midnight_settled_date(date) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.training_midnight_settled_date(date) TO service_role;
 
+CREATE OR REPLACE FUNCTION public.training_previous_date_open(p_team_id uuid, p_tick_date date)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE v_prev date:=p_tick_date-1; v_end timestamptz;
+BEGIN
+  IF NOT public.training_midnight_settled_date(v_prev) THEN RETURN false; END IF;
+  IF EXISTS(SELECT 1 FROM public.training_date_work w WHERE w.team_id=p_team_id AND w.tick_date=v_prev) THEN
+    RETURN EXISTS(SELECT 1 FROM public.training_date_work w WHERE w.team_id=p_team_id AND w.tick_date=v_prev
+      AND w.status NOT IN ('complete','needs_reconciliation'));
+  END IF;
+  -- No row yet: open only when the night will register the team for the date.
+  v_end:=(v_prev+1)::timestamp AT TIME ZONE 'Europe/Copenhagen';
+  RETURN EXISTS(SELECT 1 FROM public.teams t
+    WHERE t.id=p_team_id AND t.is_bank IS NOT TRUE AND t.is_frozen IS NOT TRUE AND t.is_test_account IS NOT TRUE
+      AND t.parked_at IS NULL AND (t.comeback_at IS NULL OR t.comeback_at<v_end) AND (t.created_at IS NULL OR t.created_at<v_end)
+      AND EXISTS(SELECT 1 FROM public.riders r WHERE r.team_id=t.id AND r.is_retired IS NOT TRUE
+        AND (r.created_at IS NULL OR r.created_at<v_end) AND (r.acquired_at IS NULL OR r.acquired_at<v_end)));
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.training_previous_date_open(uuid,date) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.training_previous_date_open(uuid,date) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.register_training_date_work(p_team_id uuid, p_season_id uuid, p_tick_date date, p_game_days integer[], p_expected_rider_ids uuid[], p_deadline_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_registered_at timestamp with time zone DEFAULT clock_timestamp())
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -75,6 +109,8 @@ BEGIN
     IF v_work.game_days<>v_days OR v_work.deadline_at<>v_deadline THEN RAISE EXCEPTION 'Registered date contract changed'; END IF;
     RETURN to_jsonb(v_work);
   END IF;
+  -- #9435: a new date waits until the team's midnight-settled day before is closed.
+  IF public.training_previous_date_open(p_team_id,p_tick_date) THEN RAISE EXCEPTION 'training_previous_date_open'; END IF;
   -- #6439: the team that opened the date keeps a rider who moves mid-date. Do not
   -- register him a second time for the same date on his new team.
   SELECT COALESCE(array_agg(rider ORDER BY rider),'{}'::uuid[]) INTO v_riders FROM unnest(v_riders) rider
