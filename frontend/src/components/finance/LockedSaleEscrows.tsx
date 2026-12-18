@@ -18,9 +18,11 @@ import RiderLink from "../RiderLink.jsx";
 import RaceLink from "../RaceLink.jsx";
 import { authHeaders, supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
+import { useDataScope } from "../../data/useDataScope.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
   canReuseShared, coalesceLatest, createLockedSalesStore, endsInKey, finishLockedSalesLookup, NEW_LOCKED_SALES_LINE,
+  noteConfirmedLockedSalesKey,
   lockedSalesFromResponse, lockedSalesKnown, lockedSalesShareKey, shouldResetLockedSales,
   startLockedSalesLookup, trackLockedSalesLine, visibleLockedSales, type LockedSales, type LockedSalesLine,
   type LockedSalesSnapshot,
@@ -127,6 +129,19 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   const currentKey = viewerId !== null && refreshKey != null ? lockedSalesShareKey(viewerId, refreshKey) : null;
   const nextLine = trackLockedSalesLine(store, line, currentKey);
   if (nextLine !== line) setLine(nextLine);
+  // Kontrol af 2577c811, punkt 1: saldoskift paa tvaers af linjer udledes af den faelles,
+  // bekraeftede holdsaldo (#8357: samme holdlaesning som menuens og dashboardets saldo), og
+  // den skrives kun her, i en effekt. En linje med en anden, maaske forsinket saldo (fx den
+  // skjulte sidemenu paa telefon) flytter intet.
+  const teamScope = useDataScope();
+  const sharedTeam = teamScope.team as { balance?: unknown } | null;
+  const confirmedBalance = teamScope.ready && !teamScope.teamRefreshing && !teamScope.error ? sharedTeam?.balance ?? null : null;
+  const confirmedKey = teamScope.scope.viewerId != null && confirmedBalance != null
+    ? lockedSalesShareKey(teamScope.scope.viewerId, confirmedBalance)
+    : null;
+  useEffect(() => {
+    if (confirmedKey !== null) noteConfirmedLockedSalesKey(store, confirmedKey);
+  }, [confirmedKey]);
   const { pathname } = useLocation();
   useEffect(() => {
     watchAuth();

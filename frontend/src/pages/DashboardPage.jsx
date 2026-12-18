@@ -470,6 +470,9 @@ export default function DashboardPage() {
   // #2230: resolve conditional top-strip presence before placing the dashboard.
   // Once revealed, background refresh never replaces it with a page loader.
   // Punkt 2 (svar A): på telefon står sidehovedet og saldoen over ventepladsholderen.
+  // Skallen skal være en <div> forrest, ligesom den klare sides rod, med sidehoved og saldo
+  // som de to første børn: så genbruger React dem, når siden bliver klar, og fokus på Tilpas
+  // og saldolinket bevares (vagt: 9447-dashboard-design.spec.ts, "stay mounted").
   if (!dashboardCopyReady) return <AuthLoading />;
   if (!initialWaitExpired && !initialDataReady && !error) return (
     <>

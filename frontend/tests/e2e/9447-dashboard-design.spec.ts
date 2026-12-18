@@ -544,6 +544,60 @@ test("#9447 the phone balance shows while the dashboard waits, all at once, and 
   } finally { releaseResult(); releaseLocked(); }
 });
 
+// Kontrol af 2577c811, punkt 2: når siden bliver klar, bliver sidehovedet og saldolinket
+// stående (samme elementer), så tastaturfokus på Tilpas eller saldolinket ikke mistes.
+// Kun indholdet under dem skiftes.
+for (const [target, via] of [["balance link", "data"], ["Customize", "data"], ["balance link", "wait"], ["Customize", "wait"]] as const) {
+  test(`#9447 the phone header and balance link stay mounted when the page is ready (focus on ${target}, ready by ${via})`, async ({ page }) => {
+    const phone = await ownerViewport(page);
+    test.skip(!phone, "fra md står saldoen kun i menuen, og ventetiden ser ud som før");
+    await stabilizePage(page);
+    await installNetworkMocks(page);
+    // "data": siden bliver klar, naar svaret kommer; "wait": naar ventetiden (1,5 s) udloeber.
+    let releaseWait = () => {};
+    if (via === "data") {
+      await page.addInitScript(() => {
+        const real = window.setTimeout.bind(window);
+        window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) =>
+          ms === 1500 ? 0 : real(fn, ms, ...args)) as typeof window.setTimeout;
+      });
+    } else {
+      await page.addInitScript(() => {
+        const real = window.setTimeout.bind(window);
+        const held: Array<() => void> = [];
+        Reflect.set(window, "__releaseWait", () => { for (const run of held.splice(0)) run(); });
+        window.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+          if (ms !== 1500 || typeof fn !== "function") return real(fn, ms, ...args);
+          held.push(() => { (fn as (...a: unknown[]) => void)(...args); });
+          return 0;
+        }) as typeof window.setTimeout;
+      });
+      releaseWait = () => { void page.evaluate(() => (Reflect.get(window, "__releaseWait") as () => void)()); };
+    }
+    let releaseResult!: () => void;
+    const resultGate = new Promise<void>((resolve) => { releaseResult = resolve; });
+    await page.route("**/api/dashboard/my-latest-result", async (route) => { await resultGate; await route.fallback(); });
+    try {
+      await login(page);
+      const link = page.locator('[data-dashboard-card="balance"]');
+      const customize = page.getByRole("button", { name: "Tilpas" });
+      await expect(link).toBeVisible();
+      await expect(customize).toBeVisible();
+      await expect(page.locator("[data-dashboard-card-root]")).toHaveCount(0);
+      await link.evaluate((el) => { Reflect.set(el, "__mark", "link"); });
+      await customize.evaluate((el) => { Reflect.set(el, "__mark", "customize"); });
+      const focused = target === "balance link" ? link : customize;
+      await focused.focus();
+      await expect(focused).toBeFocused();
+      if (via === "data") releaseResult(); else releaseWait();
+      await expect(page.locator("[data-dashboard-card-root]")).toBeVisible();
+      expect(await link.evaluate((el) => Reflect.get(el, "__mark"))).toBe("link");
+      expect(await customize.evaluate((el) => Reflect.get(el, "__mark"))).toBe("customize");
+      await expect(focused).toBeFocused();
+    } finally { releaseResult(); }
+  });
+}
+
 // Toppen af det første kort under saldoen (indpakninger med display: contents har ingen
 // boks, så der ledes videre ind i dem).
 function cardsTopBelow(link: import("@playwright/test").Locator) {

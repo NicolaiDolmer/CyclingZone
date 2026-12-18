@@ -4,6 +4,9 @@
 // opslag for B er gennemfoert. Begge skal vise "ukendt", til et nyt svar for A er kommet.
 // #6181 bevares: en fejl inden for samme overgang beholder det sidst kendte beloeb, og
 // (kontrol af cf788de4) en ny linje paa A maa aldrig goere en eksisterende A-linje ukendt.
+// Kontrol af 2577c811: saldoskiftet udledes af den faelles, bekraeftede saldo (useDataScope),
+// ikke af den linje, der tilfaeldigvis renderes sidst. En skjult B-visning (fx menuen i
+// sidepanelet med en aeldre saldo) maa derfor aldrig goere en ny A-linje ukendt.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import { renderUi } from "./support/render.tsx";
@@ -11,6 +14,18 @@ import { renderUi } from "./support/render.tsx";
 type Waiter = () => void;
 const auth = vi.hoisted(() => ({ hold: false, waiting: [] as Array<() => void> }));
 const api = vi.hoisted(() => ({ total: 0, fail: false, calls: 0 }));
+/** Den faelles, bekraeftede holdlaesning (#8357); proeven styrer saldoen. */
+const shared = vi.hoisted(() => ({ balance: null as number | null }));
+
+vi.mock("../../src/data/useDataScope.ts", () => ({
+  useDataScope: () => ({
+    scope: { viewerId: shared.balance === null ? null : "user-1" },
+    team: shared.balance === null ? null : { balance: shared.balance },
+    ready: shared.balance !== null,
+    teamRefreshing: false,
+    error: null,
+  }),
+}));
 
 vi.mock("../../src/lib/supabase.ts", async (original) => {
   const real = await original<Record<string, unknown>>();
@@ -76,6 +91,7 @@ beforeEach(() => {
   api.total = 0;
   api.fail = false;
   api.calls = 0;
+  shared.balance = 500000;
 });
 
 describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginopslag)", () => {
@@ -112,8 +128,9 @@ describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginop
     await settle();
     expect(screen.getByTestId("dashboard")).toHaveTextContent("75000");
 
-    // Dashboardet lukkes; menuen gaar til B, og opslaget for B gennemfoeres.
+    // Dashboardet lukkes; den faelles saldo og menuen gaar til B, og opslaget for B gennemfoeres.
     api.total = 10000;
+    shared.balance = 425000;
     view.rerender(<Screen menu={425000} />);
     await settle();
     expect(screen.getByTestId("menu")).toHaveTextContent("10000");
@@ -143,14 +160,14 @@ describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginop
     await settle();
     expect(screen.getByTestId("dashboard")).toHaveTextContent("75000");
   });
-  it("A og B aktive, ny A-linje og et fejlet opslag: den eksisterende A-linje beholder sit beloeb (#6181)", async () => {
+  it("A og B aktive, ny A-linje og et fejlet opslag: begge A-linjer viser det kendte beloeb (#6181)", async () => {
     const Screen = await load();
     api.total = 75000;
     const view = renderUi(<Screen menu={500000} />);
     await settle();
     expect(screen.getByTestId("menu")).toHaveTextContent("75000");
 
-    // En linje paa B (fx dashboardet med en nyere saldo) er aktiv samtidig.
+    // En linje paa B (en visning med en anden saldo end den bekraeftede A) er aktiv samtidig.
     api.total = 10000;
     view.rerender(<Screen menu={500000} extra={[["lineB", 425000]]} />);
     await settle();
@@ -161,14 +178,14 @@ describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginop
     holdLogin();
     api.fail = true;
     view.rerender(<Screen menu={500000} extra={[["lineB", 425000], ["newA", 500000]]} />);
+    expect(screen.getByTestId("newA"), "den bekraeftede saldo er stadig A").toHaveTextContent("75000");
     await settle();
-    expect(screen.getByTestId("newA"), "den nye A-linje venter paa et friskt svar").toHaveTextContent("unknown");
     expect(screen.getByTestId("menu"), "den eksisterende A-linje er uroert").toHaveTextContent("75000");
 
     await releaseLogin();
     await settle();
     expect(screen.getByTestId("menu"), "fejlen fjerner ikke det kendte beloeb").toHaveTextContent("75000");
-    expect(screen.getByTestId("newA")).toHaveTextContent("unknown");
+    expect(screen.getByTestId("newA"), "fejlen fjerner ikke det kendte beloeb").toHaveTextContent("75000");
     expect(screen.getByTestId("lineB")).toHaveTextContent("10000");
 
     // Naeste gyldige svar gaar til begge A-linjer.
@@ -178,5 +195,27 @@ describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginop
     await settle();
     expect(screen.getByTestId("newA")).toHaveTextContent("20000");
     expect(screen.getByTestId("menu")).toHaveTextContent("20000");
+  });
+
+  it("kontrol af 2577c811: en skjult B-visning renderet efter A goer ikke en ny A-linje ukendt efter en netvaerksfejl", async () => {
+    const Screen = await load();
+    api.total = 75000;
+    // Menuen (A, bekraeftet) og en skjult visning med en aeldre saldo (B) renderes samtidig;
+    // B renderes sidst.
+    const view = renderUi(<Screen menu={500000} extra={[["hiddenB", 425000]]} />);
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("75000");
+    expect(screen.getByTestId("hiddenB")).toHaveTextContent("75000");
+
+    // B-visningen renderes igen (fx en ny render af sidepanelet), og en ny A-linje monteres,
+    // mens netvaerket fejler.
+    holdLogin();
+    api.fail = true;
+    view.rerender(<Screen menu={500000} extra={[["hiddenB", 425000], ["newA", 500000]]} />);
+    expect(screen.getByTestId("newA"), "den bekraeftede saldo er A, ikke B").toHaveTextContent("75000");
+    await releaseLogin();
+    await settle();
+    expect(screen.getByTestId("newA"), "efter netvaerksfejlen staar A-linjen ikke tom").toHaveTextContent("75000");
+    expect(screen.getByTestId("menu")).toHaveTextContent("75000");
   });
 });

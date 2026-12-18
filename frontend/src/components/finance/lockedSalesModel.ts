@@ -90,12 +90,13 @@ export interface LockedSalesSnapshot {
 }
 
 /**
- * Kontrol af cd4dfc74, d6428685, 5179e7ba og cf788de4: svarene gemmes pr. noegle (konto +
- * saldo), og hvert svar har loebenummeret for det opslag, der hentede det. Hver linje
- * (montering) har sit eget minimumsloebenummer: skifter linjen noegle eller monteres den
- * efter et skift, faar den synkront i samme render et nyt minimum, foer noget asynkront kald,
- * og viser kun svar hentet efter det. Saa venter en ny linje paa et friskt svar, mens en
- * linje, der allerede kender beloebet, beholder det ved en fejl (#6181).
+ * Kontrol af cd4dfc74, d6428685, 5179e7ba, cf788de4 og 2577c811: svarene gemmes pr. noegle
+ * (konto + saldo), og hvert svar har loebenummeret for det opslag, der hentede det. Hver
+ * linje (montering) har sit eget minimumsloebenummer og viser kun svar hentet efter det. Saa
+ * venter en linje, der skifter, paa et friskt svar, mens en linje, der allerede kender
+ * beloebet, beholder det ved en fejl (#6181). Linjen udregner sit minimum i render uden at
+ * skrive til lageret; saldoskift paa tvaers af linjer udledes af den faelles, bekraeftede
+ * holdsaldo, som kun skrives fra en effekt.
  */
 export interface LockedSalesStore {
   lookups: number;
@@ -103,22 +104,24 @@ export interface LockedSalesStore {
   /** Det seneste gyldige svar pr. noegle. En fejl overskriver det aldrig (#6181). */
   answers: Map<string, LockedSalesSnapshot>;
   /**
-   * Kontrol af 5179e7ba, punkt 2: den noegle, en linje senest skiftede til, paa tvaers af
-   * alle linjer og monteringer (null = en linje gik til ukendt saldo; undefined = ingen
-   * endnu). En ny linje, der monteres paa en anden noegle, er ogsaa et skift.
+   * Kontrol af 2577c811, punkt 1: den faelles, bekraeftede saldo (konto + holdets saldo fra
+   * den delte holdlaesning) og loebenummeret, da den sidst skiftede (0 = ingen skift endnu).
+   * Skrives kun fra en effekt, aldrig fra render, saa en skjult eller forkastet visning med
+   * en anden saldo ikke flytter noget.
    */
-  current: string | null | undefined;
+  confirmed: { key: string; since: number } | null;
 }
 
 export function createLockedSalesStore(): LockedSalesStore {
-  return { lookups: 0, latestFor: new Map(), answers: new Map(), current: undefined };
+  return { lookups: 0, latestFor: new Map(), answers: new Map(), confirmed: null };
 }
 
-/** En linje skifter til noeglen key (synkront, i render); linjens nye minimumsloebenummer. */
-export function enterLockedSalesKey(store: LockedSalesStore, key: string): number {
+/** Den faelles saldo er bekraeftet som key (kaldes fra en effekt). Et skift giver et nyt loebenummer. */
+export function noteConfirmedLockedSalesKey(store: LockedSalesStore, key: string): void {
+  if (store.confirmed === null) { store.confirmed = { key, since: 0 }; return; }
+  if (store.confirmed.key === key) return;
   store.lookups += 1;
-  store.current = key;
-  return store.lookups;
+  store.confirmed = { key, since: store.lookups };
 }
 
 /**
@@ -134,34 +137,34 @@ export interface LockedSalesLine {
 export const NEW_LOCKED_SALES_LINE: LockedSalesLine = Object.freeze({ lastKey: null, viaUnknown: false, minSeq: 0 }) as LockedSalesLine;
 
 /**
- * Kaldes i render med linjens noegle nu (null = saldo eller konto ukendt). Et skift
- * registreres synkront, foer noget asynkront kald, og giver kun denne linje et nyt minimum:
- *  - en ny noegle, ogsaa A -> ukendt saldo -> A (kontrol af 5179e7ba, punkt 1);
- *  - en ny montering paa en anden noegle end den, en linje senest skiftede til (punkt 2).
- * Monteres en linje paa samme noegle, viser den straks det kendte svar (siden hopper ikke).
+ * Kaldes i render med linjens noegle nu (null = saldo eller konto ukendt). Ren: laeser
+ * lageret, skriver aldrig. Linjens nye minimum:
+ *  - skifter linjen noegle, ogsaa A -> ukendt saldo -> A (kontrol af 5179e7ba, punkt 1):
+ *    kun svar fra opslag startet efter nu;
+ *  - en ny montering paa den bekraeftede saldo: svar hentet efter saldoens seneste skift,
+ *    saa det kendte beloeb staar straks og bliver staaende ved en fejl (kontrol af 2577c811);
+ *  - en ny montering paa en anden saldo end den bekraeftede (punkt 2): kun friske svar.
  * Andre linjer paa samme noegle beholder deres kendte beloeb (kontrol af cf788de4).
  * Returnerer linjens nye tilstand; samme objekt, hvis intet er sket.
  */
 export function trackLockedSalesLine(store: LockedSalesStore, line: LockedSalesLine, key: string | null): LockedSalesLine {
   if (key === null) {
     if (line.lastKey === null || line.viaUnknown) return line;
-    store.current = null;
     return { ...line, viaUnknown: true };
   }
   if (line.lastKey === null) {
-    const minSeq = store.current !== key ? enterLockedSalesKey(store, key) : line.minSeq;
+    const confirmed = store.confirmed;
+    const minSeq = confirmed === null ? 0 : confirmed.key === key ? confirmed.since : store.lookups + 1;
     return { lastKey: key, viaUnknown: false, minSeq };
   }
   if (line.lastKey !== key || line.viaUnknown) {
-    return { lastKey: key, viaUnknown: false, minSeq: enterLockedSalesKey(store, key) };
+    return { lastKey: key, viaUnknown: false, minSeq: store.lookups + 1 };
   }
   return line;
 }
 
 /** Et nyt opslag for key; dets loebenummer. */
 export function startLockedSalesLookup(store: LockedSalesStore, key: string): number {
-  // Det foerste opslag i et nyt lager er ogsaa den noegle, linjerne staar paa.
-  if (store.current === undefined) store.current = key;
   store.lookups += 1;
   store.latestFor.set(key, store.lookups);
   return store.lookups;
