@@ -450,19 +450,22 @@ export function injuredSlots(
 ): Set<number> {
   const out = new Set<number>();
   const settled = new Set<number>();
+  // Motoren saetter ogsaa `injured`, naar skaden kom EFTER et gennemfoert pas (#9550 kontrol 2); kun et pas,
+  // skaden gjorde til hvile, er et skadespas (samme regel som DailyTrainingReceipt).
+  const lostToInjury = (a: SettledActivity) => a.injured === true && a.race_day !== true && a.intensity === "rest";
   if (receipt) {
     const acts = settledActivities(receipt);
     if (acts.length === 0) {
       fields.forEach((f, slot) => {
         if (f === STAGE || f === PENDING) return;
         settled.add(slot);
-        if (receipt.injured === true) out.add(slot);
+        if (lostToInjury(receipt)) out.add(slot);
       });
     } else {
       activitiesBySlot(acts, fields.length, gameDays).forEach((a, slot) => {
         if (!a) return;
         settled.add(slot);
-        if (a.injured === true) out.add(slot);
+        if (lostToInjury(a)) out.add(slot);
       });
     }
   }

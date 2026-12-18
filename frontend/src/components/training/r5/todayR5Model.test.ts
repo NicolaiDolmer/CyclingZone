@@ -562,6 +562,15 @@ test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Cod
   // To skadespauser og tre valgte hvilepas efter afregning: Hviledag.
   const mixed = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: g < 2, game_day: g })) };
   assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, mixed, [0, 1, 2, 3, 4])), "rest");
+  // Skaden kom efter et gennemfoert haardt pas: passet taeller stadig (#9550 kontrol 2).
+  const late = ["vo2max", "rest", "rest", "rest", "rest"];
+  const lateReceipt = { activities: [
+    { intensity: "hard", focus: "vo2max", injured: true, game_day: 0 },
+    ...[1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: false, game_day: g })),
+  ] };
+  const lateSlots = injuredSlots({ count: 0, unit: "race_day" }, late, lateReceipt, [0, 1, 2, 3, 4]);
+  assert.equal(lateSlots.size, 0);
+  assert.notEqual(dayLoad(late, undefined, lateSlots), "rest");
   // Skade og et traeningspas: skaden taeller som hvile, passet som traening.
   const partly = ["tempo", "tempo", "tempo", "tempo", "tempo"];
   assert.equal(dayLoad(partly, undefined, new Set([0, 1, 2])), "light");
