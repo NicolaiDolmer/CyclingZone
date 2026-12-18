@@ -378,7 +378,17 @@ async function creditStoredEmergencyLoan(client, { teamId, seasonId, loan, audit
  *   aldrig nåede at gøre det.
  */
 export async function resumeEmergencyLoanCredit(teamId, seasonId, supabaseClient = null, auditCtx = null) {
-  if (!seasonId) return 0;
+  return (await resumeSeasonEmergencyLoan(teamId, seasonId, supabaseClient, auditCtx)).credited;
+}
+
+/**
+ * #9543 · Som resumeEmergencyLoanCredit, men fortæller også, om holdet har et
+ * nødlån for sæsonen. Lønkørslen tæller sæsonens nødlån ud fra det bogførte lån,
+ * ikke ud fra saldoen i en genkørsel (der allerede har fået lånets penge).
+ * @returns {Promise<{ loan: any, credited: number }>}
+ */
+export async function resumeSeasonEmergencyLoan(teamId, seasonId, supabaseClient = null, auditCtx = null) {
+  if (!seasonId) return { loan: null, credited: 0 };
   const client = supabaseClient ?? await getDefaultSupabaseClient();
   const { data: loan, error } = await client
     .from("loans")
@@ -388,8 +398,9 @@ export async function resumeEmergencyLoanCredit(teamId, seasonId, supabaseClient
     .eq("season_id", seasonId)
     .maybeSingle();
   if (error) throw error;
-  if (!loan) return 0;
-  return creditStoredEmergencyLoan(client, { teamId, seasonId, loan, auditCtx });
+  if (!loan) return { loan: null, credited: 0 };
+  const credited = await creditStoredEmergencyLoan(client, { teamId, seasonId, loan, auditCtx });
+  return { loan, credited };
 }
 
 export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient = null, seasonId = null, auditCtx = null) {
@@ -791,6 +802,10 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
   const charged = [];
 
   for (const loan of loans || []) {
+    // #9543 · Et lån fra den sæson, der køres (sæsonens nødlån), har ingen rente
+    // til gode endnu. Første kørsel oprettede det efter rentetrinnet; en genkørsel
+    // må ikke tilskrive rente på det.
+    if (seasonId && loan.season_id === seasonId) continue;
     const interest = Math.round(loan.amount_remaining * loan.interest_rate);
     const newRemaining = loan.amount_remaining + interest;
     const newAccruedInterest = (loan.accrued_interest || 0) + interest;
