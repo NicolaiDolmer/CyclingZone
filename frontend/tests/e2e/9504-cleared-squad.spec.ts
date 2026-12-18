@@ -160,7 +160,7 @@ test("Sæson: den sidste rytter taget ud af et løb sendes ikke som en rydning (
 });
 
 async function openBoard(page: Page) {
-  const riders = planningSelectionSeed("wb-dender").riders.slice(0, 12);
+  const riders = planningSelectionSeed("wb-dender")!.riders.slice(0, 12);
   // Navn, klasse, etaper og datoer er sidens egne prøvedata, så kolonnerne aldrig siger noget andet end resten af siden.
   const column = (id: string, rider_ids: string[]) => {
     const race = PLANNING_SEASON_SEED.races.find((r) => r.id === id)!;

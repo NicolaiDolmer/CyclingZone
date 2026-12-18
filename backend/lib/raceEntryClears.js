@@ -139,6 +139,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
 // Løb, der hverken har markering eller ryttere. Kaster, hvis det ikke kan læses: så kan gemmet ikke
 // love, at løbet bliver tomt, og spilleren skal se en fejl og kan trykke Gem igen.
 async function findEmptyUnmarkedRaces({ supabase, teamId, raceIds }) {
+  // pagination-safe: hoejst en raekke pr. raceId (team_id+race_id er unik i race_entry_clears).
   const { data: marks, error } = await supabase.from("race_entry_clears")
     .select("race_id").eq("team_id", teamId).in("race_id", raceIds);
   if (error) throw new Error(`race_entry_clears check: ${error.message}`);
