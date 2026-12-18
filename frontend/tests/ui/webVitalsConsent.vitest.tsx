@@ -396,6 +396,56 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     expect(gtag).not.toHaveBeenCalled();
   });
 
+  it("står samme nej allerede i hukommelsen, gemmes det alligevel, når localStorage siger ja", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    const view = await loadApp({ version: 1, analytics: true, updated_at: OLD_YES.updated_at });
+
+    // Fane A har nejet i hukommelsen, men localStorage afviste det og siger ja.
+    const blocked = rejectStorageWrites();
+    fireEvent.click(screen.getByRole("button", { name: "withdraw" }));
+    await act(async () => {});
+    blocked.mockRestore();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}").analytics).toBe(true);
+
+    // Fane B sender et ældre nej: fletningen giver intet nyt, men lageret skal rettes.
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    otherTab.postMessage({ version: 1, analytics: false, marketing: false, email_marketing: false, updated_at: "2026-12-10T10:00:00.000Z" });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    otherTab.close();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}").analytics).toBe(false);
+
+    view.unmount();
+    for (const key of Object.keys(callbacks)) delete callbacks[key];
+    await loadApp(null);
+    expect(Object.keys(callbacks)).toEqual([]);
+    fire("LCP", 1800);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(gtag).not.toHaveBeenCalled();
+  });
+
+  it("en fane med et nej ruller ikke en frisk accept i en anden fane tilbage i lageret", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}"))));
+    await loadApp({ version: 1, analytics: false, updated_at: OLD_YES.updated_at });
+
+    // Fane B accepterer: gemmer ja og sender det.
+    const accepted = { version: 1, necessary: true, analytics: true, marketing: false, email_marketing: false, updated_at: FIXED_NOW };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(accepted));
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    otherTab.postMessage(accepted);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    otherTab.close();
+
+    // Denne fane bliver ved sit nej i hukommelsen, men overskriver ikke accepten.
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}").analytics).toBe(true);
+  });
+
   it("afvist fra start: ingen observatører og nul kald", async () => {
     const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
     vi.stubGlobal("fetch", fetchSpy);

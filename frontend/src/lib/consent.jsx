@@ -121,17 +121,30 @@ function sameStoredConsent(a, b) {
     && OPTIONAL_CATEGORIES.every((category) => a[category] === b[category]);
 }
 
+/** Siger beskeden nej til en kategori, som det gemte valg stadig siger ja til? */
+function deniesStoredGrant(incoming, stored) {
+  if (!incoming || !stored) return false;
+  return OPTIONAL_CATEGORIES.some((category) => stored[category] === true && incoming[category] !== true);
+}
+
 function adoptExternalConsent(raw) {
-  const next = mergeExternalConsent(normalize(raw), liveConsent);
-  if (!next) return;
-  liveConsent = next;
-  // Kontrol 6b og 8: det, fanen nu bruger, gemmes også, når localStorage siger
-  // noget andet. Ellers kunne et gammelt ja stå tilbage (fanens egen seneste
-  // gemning, eller fordi afsenderens skrivning fejlede) og tænde telemetrien
-  // igen ved genindlæsning. Står samme valg allerede gemt, skrives intet, så
-  // fanerne ikke sender storage-events frem og tilbage.
-  if (!sameStoredConsent(readStoredConsent(), next)) writeStored(next);
-  for (const listener of externalListeners) listener(next);
+  const incoming = normalize(raw);
+  const next = mergeExternalConsent(incoming, liveConsent);
+  if (next) {
+    liveConsent = next;
+    for (const listener of externalListeners) listener(next);
+  }
+  // Kontrol 6b, 8 og 9: siger beskeden nej, mens localStorage stadig siger ja
+  // (fanens egen eller afsenderens skrivning fejlede), gemmes det, fanen nu
+  // bruger, også når beskeden ikke ændrede noget i hukommelsen. Ellers tænder
+  // en genindlæsning telemetrien igen. Et ja fra en anden fane rører aldrig
+  // lageret her: så ville en fane med et gammelt nej rulle brugerens friske
+  // accept tilbage. Står samme valg allerede gemt, skrives intet (ingen ping-pong).
+  const stored = readStoredConsent();
+  const desired = next ?? liveConsent;
+  if (desired && deniesStoredGrant(incoming, stored) && !sameStoredConsent(stored, desired)) {
+    writeStored(desired);
+  }
 }
 
 channel?.addEventListener("message", (event) => adoptExternalConsent(event.data));
