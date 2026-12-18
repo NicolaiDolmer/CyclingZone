@@ -7,6 +7,9 @@
 //   tilbagetrækningen, sendes der alligevel intet.
 // - En senere profilsynk med et ældre ja genindfører ikke samtykket: den nyere
 //   tilbagetrækning i hukommelsen vinder og skubbes til databasen (kontrol 4).
+// - Kontrol 5: et ældre nej i profilen erstatter ikke tilbagetrækningen; synken
+//   venter på, at profilen er indlæst; GA4-modtageren stopper også; og en
+//   tilbagetrækning i en anden fane (BroadcastChannel og storage-event) gælder her.
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -17,7 +20,7 @@ type Profile = { consent_preferences?: Record<string, unknown> } | null;
 // Profilen som en lille store, så prøven kan sende en ny synk ind, mens
 // providerens effect kører med de rigtige afhængigheder.
 const profileStore = vi.hoisted(() => {
-  let state: { userId: string | null; profile: Profile } = { userId: null, profile: null };
+  let state: { userId: string | null; profile: Profile; loading: boolean } = { userId: null, profile: null, loading: false };
   const listeners = new Set<() => void>();
   return {
     get: () => state,
@@ -124,7 +127,8 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
   beforeEach(() => {
     for (const key of Object.keys(callbacks)) delete callbacks[key];
     dbWrites.length = 0;
-    profileStore.set({ userId: null, profile: null });
+    profileStore.set({ userId: null, profile: null, loading: false });
+    delete (window as { gtag?: unknown }).gtag;
     vi.restoreAllMocks();
     window.localStorage.clear();
   });
@@ -177,6 +181,103 @@ describe("WebVitalsIntegration: anonymt samtykke pr. afsendelse", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     // Den nyere tilbagetrækning skubbes til databasen i stedet for at blive overskrevet.
     expect(dbWrites).toEqual([{ consent_preferences: expect.objectContaining({ analytics: false }) }]);
+  });
+
+  it("et ældre nej fra profilen erstatter ikke tilbagetrækningen, så et senere gammelt ja heller ikke vinder", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    profileStore.set({ userId: "u1", profile: { consent_preferences: OLD_YES } });
+    await loadApp(OLD_YES);
+
+    rejectStorageWrites();
+    fireEvent.click(screen.getByRole("button", { name: "withdraw" }));
+    await act(async () => {});
+
+    // Først et ældre nej, så et ja, der er nyere end det nej men ældre end tilbagetrækningen.
+    await act(async () => {
+      profileStore.set({ profile: { consent_preferences: { version: 1, analytics: false, updated_at: "2026-12-02T10:00:00.000Z" } } });
+    });
+    await act(async () => {
+      profileStore.set({ profile: { consent_preferences: { version: 1, analytics: true, updated_at: "2026-12-03T10:00:00.000Z" } } });
+    });
+
+    fire("CLS", 0.02);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(dbWrites.every((write) => (write.consent_preferences as { analytics: boolean }).analytics === false)).toBe(true);
+  });
+
+  it("synken skriver intet til databasen, mens profilen indlæses", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    // Logget ind, profilen er ikke hentet endnu. Lokalt står et ældre ja.
+    profileStore.set({ userId: "u1", profile: null, loading: true });
+    await loadApp(OLD_YES);
+    await act(async () => {});
+    expect(dbWrites).toEqual([]);
+
+    // Profilen kommer med et nyere nej fra en anden enhed: det gælder, og intet overskrives.
+    await act(async () => {
+      profileStore.set({ loading: false, profile: { consent_preferences: { version: 1, analytics: false, updated_at: "2026-12-10T10:00:00.000Z" } } });
+    });
+    expect(dbWrites).toEqual([]);
+    fire("CLS", 0.02);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("GA4-modtageren sender heller ikke efter tilbagetrækning i samme fane", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}"))));
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    await loadApp({ version: 1, analytics: true });
+
+    fire("FCP", 900);
+    expect(gtag).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "withdraw" }));
+    fire("FCP", 900);
+    fire("LCP", 1800);
+    expect(gtag).toHaveBeenCalledTimes(1);
+  });
+
+  it("en tilbagetrækning i en anden fane stopper afsendelsen her (BroadcastChannel)", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    await loadApp({ version: 1, analytics: true });
+
+    fire("LCP", 1800);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const otherTab = new BroadcastChannel("cz_consent_v1");
+    otherTab.postMessage({ version: 1, analytics: false, updated_at: new Date().toISOString() });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    otherTab.close();
+
+    fire("CLS", 0.02);
+    fire("FCP", 900);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(gtag).toHaveBeenCalledTimes(1);
+  });
+
+  it("en tilbagetrækning i en anden fane stopper afsendelsen her (storage-event)", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("{}")));
+    vi.stubGlobal("fetch", fetchSpy);
+    await loadApp({ version: 1, analytics: true });
+
+    fire("LCP", 1800);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", {
+        key: STORAGE_KEY,
+        newValue: JSON.stringify({ version: 1, analytics: false, updated_at: new Date().toISOString() }),
+      }));
+    });
+    fire("CLS", 0.02);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("afvist fra start: ingen observatører og nul kald", async () => {

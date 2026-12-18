@@ -66,10 +66,43 @@ export function consentAllowsNow(category) {
   return liveConsent?.[category] === true;
 }
 
+// #9020 (kontrol 5, GDPR art. 7(3)): en tilbagetrækning gælder også i andre
+// åbne faner. Ændringen sendes på en BroadcastChannel (virker, også når
+// localStorage afviser at gemme), og storage-eventet fanger faner med en ældre
+// browser. Den modtagende fane tager kun et valg, der er mindst lige så nyt som
+// sit eget, så en forsinket besked aldrig genindfører et gammelt ja.
+const CHANNEL_NAME = "cz_consent_v1";
+const externalListeners = new Set();
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL_NAME) : null;
+// Holder ikke processen i live (Node/test); i browseren er det en no-op.
+channel?.unref?.();
+
+function isAtLeastAsNew(next, current) {
+  if (!current?.updated_at) return true;
+  if (!next?.updated_at) return false;
+  return Date.parse(next.updated_at) >= Date.parse(current.updated_at);
+}
+
+function adoptExternalConsent(raw) {
+  const next = normalize(raw);
+  if (!next || !isAtLeastAsNew(next, liveConsent)) return;
+  liveConsent = next;
+  for (const listener of externalListeners) listener(next);
+}
+
+channel?.addEventListener("message", (event) => adoptExternalConsent(event.data));
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    try { adoptExternalConsent(JSON.parse(event.newValue)); } catch { /* ugyldig værdi fra en anden fane */ }
+  });
+}
+
 function applyConsent(next, setConsent) {
   liveConsent = next;
   setConsent(next);
   writeStored(next);
+  try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
 }
 
 function writeStored(value) {
@@ -84,10 +117,25 @@ export function ConsentProvider({ children }) {
   // #3034: userId + consent_preferences kommer fra den delte
   // UserProfileProvider i stedet for providerens egen session-lytter og eget
   // users-opslag (se filens toppe-kommentar).
-  const { userId, profile, updateProfile } = useUserProfile();
+  const { userId, profile, loading: profileLoading, updateProfile } = useUserProfile();
+
+  // Et valg fra en anden fane opdaterer også denne fanes provider.
+  useEffect(() => {
+    const listener = (next) => {
+      setConsent(next);
+      setBannerOpen(false);
+    };
+    externalListeners.add(listener);
+    return () => { externalListeners.delete(listener); };
+  }, []);
+
+  // #9020 (kontrol 5): synk først, når profilen er indlæst. Mens den hentes
+  // (eller hvis hentningen fejlede), er profile null, og "intet i DB" ville
+  // skrive det lokale valg over et nyere valg fra en anden enhed.
+  const profileReady = !profileLoading && profile != null;
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !profileReady) return;
     const remote = normalize(profile?.consent_preferences);
     // #9020 (kontrol 4, 18/12): hukommelsen er den lokale sandhed. Afviste
     // localStorage at gemme en tilbagetrækning, står der stadig et gammelt ja
@@ -111,7 +159,7 @@ export function ConsentProvider({ children }) {
       })();
       return () => { cancelled = true; };
     }
-  }, [userId, profile?.consent_preferences, updateProfile]);
+  }, [userId, profileReady, profile?.consent_preferences, updateProfile]);
 
   const saveConsent = useCallback(async (partial) => {
     const next = normalize({ ...(consent || DEFAULT_DENIED), ...partial, updated_at: nowIso() });

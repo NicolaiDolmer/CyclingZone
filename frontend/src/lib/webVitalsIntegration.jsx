@@ -16,7 +16,11 @@ let registered = false;
 // bounce/engagement-tallene. Guard på window.gtag: hvis GA endnu ikke er startet
 // (rækkefølge mellem de to consent-gatede komponenter er ikke garanteret) droppes
 // målingen hellere end at fejle — næste metrik/page load fanger den.
+// #9020 (kontrol 5): samtykket spørges ved hver afsendelse, også her. Ellers
+// fortsatte GA4-callbacks efter en tilbagetrækning i samme eller en anden fane,
+// fordi web-vitals ikke kan afmelde en lytter.
 function sendToGa({ name, delta, value, id }) {
+  if (!analyticsAllowedNow()) return;
   if (typeof window.gtag !== "function") return;
   window.gtag("event", name, {
     value: Math.round(name === "CLS" ? delta * 1000 : delta),
@@ -73,7 +77,9 @@ if (import.meta.env.VITE_E2E === "1" && typeof window !== "undefined") {
 // GA4/Clarity/Vercel Analytics, så "Kun nødvendige" tavsgør alle vendors. Gratis
 // erstatning for den betalte Vercel Speed Insights (vi router gennem GA4-streamen
 // vi i forvejen ikke betaler for). Ingen teardown ved revoke: web-vitals har ingen
-// unsubscribe, og næste page load respekterer det nye valg.
+// unsubscribe, så begge modtagere spørger samtykket synkront ved hver afsendelse
+// (consentAllowsNow), og en tilbagetrækning i en anden fane når hertil via
+// consent.jsx's BroadcastChannel og storage-event.
 export default function WebVitalsIntegration() {
   const { hasConsent } = useConsent();
   const analyticsOn = hasConsent("analytics");
