@@ -293,7 +293,7 @@ import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
-import { isConfirmedClear, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
+import { isConfirmedClear, isLostResponse, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
@@ -7515,9 +7515,14 @@ router.post("/races/distribution/clear", requireAuth, marketWriteLimiter, async 
     await saveWithClearMarks({
       supabase, teamId: req.team.id, raceIds: targetIds, onError: captureException,
       save: async () => {
-        const { error: delErr } = await supabase.from("race_entries")
+        const { error: delErr, status: delStatus } = await supabase.from("race_entries")
           .delete().eq("team_id", req.team.id).in("race_id", targetIds);
-        if (delErr) throw new Error(`race_entries delete (clear): ${delErr.message}`);
+        if (delErr) {
+          // #9504: kun et svar fra serveren bekræfter, at intet blev slettet; et tabt svar er ukendt udfald.
+          const e = new Error(`race_entries delete (clear): ${delErr.message}`);
+          e.rejected = !isLostResponse(delStatus);
+          throw e;
+        }
       },
     });
 

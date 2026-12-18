@@ -1159,12 +1159,33 @@ export async function runRaceEntryGenerator({
   }
 
   // #9504: per-enheds-vejens indsaetning under holdlaasen. RPC'en tjekker ryddet-maerket og
-  // frysningen i samme transaktion som skrivningen. Findes den ikke, eller kan den ikke koere
-  // (#4163: constrainten er ikke deferrable), skrives der direkte som foer: skrivningen maa ikke
-  // stoppe, og tjekket ved afvist batch (trin 10b) har allerede fjernet de kendte rydninger.
-  // Returnerer { error } som en direkte skrivning; onCleared kaldes, naar RPC'en sprang over.
+  // frysningen i samme transaktion som skrivningen. Kun hvis RPC'en ikke kan bruges (findes ikke
+  // endnu, eller #4163: constrainten er ikke deferrable, saa RPC'en altid afvises), skrives der
+  // direkte, og saa foerst efter et frisk tjek af maerket lige foer (samme regel som 7b, #2599).
+  // Alle andre RPC-fejl returneres til kalderen; de omgaar aldrig laasen.
+  // Returnerer { error } som en direkte skrivning; onCleared kaldes, naar loebet er ryddet.
   async function insertUnitUnderTeamLock({ raceId, teamId, payload, onCleared }) {
-    const direct = () => supabase.from("race_entries").upsert(payload, { onConflict: "race_id,rider_id", ignoreDuplicates: true });
+    const direct = async () => {
+      let cleared;
+      try {
+        const [marks, manual] = await Promise.all([
+          supabase.from("race_entry_clears").select("race_id").eq("team_id", teamId).eq("race_id", raceId),
+          supabase.from("race_entries").select("race_id").eq("team_id", teamId).eq("race_id", raceId).eq("is_auto_filled", false),
+        ]);
+        const readErr = marks?.error ?? manual?.error ?? null;
+        if (readErr || !Array.isArray(marks?.data) || !Array.isArray(manual?.data)) {
+          return { error: readErr ?? new Error("race_entry_clears: kunne ikke laeses foer direkte skrivning (#9504)") };
+        }
+        cleared = marks.data.length > 0 && manual.data.length === 0;
+      } catch (thrown) {
+        return { error: thrown }; // best-effort: behandles som en {error}-afvisning af kalderen.
+      }
+      if (cleared) {
+        onCleared();
+        return { error: null };
+      }
+      return supabase.from("race_entries").upsert(payload, { onConflict: "race_id,rider_id", ignoreDuplicates: true });
+    };
     if (typeof supabase.rpc !== "function") return direct();
     let res;
     try {
@@ -1868,13 +1889,31 @@ export async function runRaceEntryGenerator({
     // ovenfor) — en rytter må ALDRIG forsvinde fra begge løb pga. denne rettelse.
     const toRestore = preDeletedRows.filter((r) => unitOkByRaceId.get(r.targetRaceId) !== true);
     if (toRestore.length) {
-      const restoreRows = toRestore.map((r) => ({
-        race_id: r.sourceRaceId, rider_id: r.riderId, team_id, race_role: r.role, is_auto_filled: true,
-        auto_filled_source: sourceForTeam(team_id),
-      }));
-      const { error: restoreErr } = await writeRaceEntriesWithSource({
-        supabase, rows: restoreRows, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
-      });
+      // #9504: genskabelsen gaar ogsaa gennem RPC'en under holdlaasen (pr. kildeloeb): et kildeloeb,
+      // manageren har ryddet imens, faar ikke rytterne tilbage. Det er ingen fejl: loebet skal staa tomt.
+      const bySource = new Map();
+      for (const r of toRestore) {
+        if (!bySource.has(r.sourceRaceId)) bySource.set(r.sourceRaceId, []);
+        bySource.get(r.sourceRaceId).push(r);
+      }
+      let restoreErr = null;
+      let restoredCount = 0;
+      for (const [sourceRaceId, group] of bySource) {
+        let clearedNow = false;
+        const restoreRows = group.map((r) => ({
+          race_id: sourceRaceId, rider_id: r.riderId, team_id, race_role: r.role, is_auto_filled: true,
+          auto_filled_source: sourceForTeam(team_id),
+        }));
+        const { error } = await writeRaceEntriesWithSource({
+          supabase, rows: restoreRows, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
+          writeRows: (payload) => insertUnitUnderTeamLock({
+            raceId: sourceRaceId, teamId: team_id, payload, onCleared: () => { clearedNow = true; },
+          }),
+        });
+        if (error) restoreErr = restoreErr ?? error;
+        else if (!clearedNow) restoredCount += group.length;
+      }
+      removed -= restoredCount; // #5693: de genskabte er ingen reel fjernelse.
       if (restoreErr) {
         // Dobbelt uheld (pre-sletning OG genskabelse fejlede) — rytteren er nu
         // faktisk væk fra kilde-løbet. Dette SKAL rapporteres, ikke sluges.
@@ -1883,8 +1922,6 @@ export async function runRaceEntryGenerator({
         if (errors.length < 5) {
           errors.push(`${team_id}: genskabelse af ${toRestore.length} pre-slettet(e) raekke(r) fejlede (${restoreErrMsg}) - #5693`);
         }
-      } else {
-        removed -= toRestore.length; // #5693: nettoeffekten er uaendret — ingen reel fjernelse.
       }
     }
   }

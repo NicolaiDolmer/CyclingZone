@@ -2816,6 +2816,66 @@ test("#9504: en rydning mellem fallbackens genlæsning og skrivning holder løbe
   assert.ok(!res.errors.some((e) => e.startsWith("A/")), "en rydning er ikke en fejl: " + JSON.stringify(res.errors));
 });
 
+// #9504 (kontrol 3): genskabelsen efter en fejlet rytterflytning går også gennem RPC'en under
+// holdlåsen. Kildeløbet B ryddes, før rytterne lægges tilbage: de må ikke komme ind i B igen.
+test("#9504: genskabelsen lægger ikke ryttere tilbage i et kildeløb, der er ryddet imens", async () => {
+  const { desiredA, crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const toA = new Set(desiredA.map((p) => p.rider_id)); // står i B, skal flyttes til A
+  const supabase = makeSupabase(state, { batchRpc: true });
+  const realRpc = supabase.rpc.bind(supabase);
+  let call = 0;
+  let restoreCalls = 0;
+  supabase.rpc = async (name, params) => {
+    call += 1;
+    if (call === 1) return { data: null, error: { message: "sweep_rider_bound" } }; // batchen afvises
+    const [unit] = params.p_units;
+    if (params.p_units.length === 1 && unit.race_id === "A") {
+      return { data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: [] }, error: { message: "sweep_rider_bound" } };
+    }
+    if (params.p_units.length === 1 && unit.race_id === "B" && unit.inserts.some((i) => toA.has(i.rider_id))) {
+      restoreCalls += 1;
+      state.race_entry_clears.push({ race_id: "B", team_id: params.p_team_id }); // B ryddet før låsen
+      return { data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: ["B"] }, error: null };
+    }
+    return realRpc(name, params);
+  };
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  const inB = state.race_entries.filter((e) => e.race_id === "B").map((e) => e.rider_id);
+  assert.ok(restoreCalls >= 1, "genskabelsen i B gik gennem RPC'en");
+  assert.deepEqual(inB.filter((id) => toA.has(id)), [], "det ryddede kildeløb fik ikke rytterne tilbage");
+  assert.ok(!res.errors.some((e) => /genskabelse/.test(e)), "en ryddet kilde er ikke en fejlet genskabelse: " + JSON.stringify(res.errors));
+});
+
+// #9504 (kontrol 3): findes RPC'en ikke, skrives der direkte, men først efter et frisk tjek af mærket.
+// Rydningen lander efter fallbackens genlæsning (trin 10b) og før skrivningen.
+test("#9504: uden RPC tjekkes mærket lige før den direkte skrivning", async () => {
+  const { crossed } = await crossedSeedFromDesired();
+  const { state, seasonId } = seedSwapScenario();
+  state.race_entries = crossed.map((r) => ({ ...r }));
+  const beforeA = new Set(crossed.filter((e) => e.race_id === "A").map((e) => e.rider_id));
+  const supabase = makeSupabase(state); // rpc() svarer "does not exist"
+  const realFrom = supabase.from.bind(supabase);
+  supabase.from = (table) => {
+    const q = realFrom(table);
+    if (table !== "race_entry_clears") return q;
+    const realEq = q.eq.bind(q);
+    q.eq = (column, value) => {
+      // Tjekket lige før den direkte skrivning læser ét løb (eq race_id); genlæsningen bruger in().
+      if (column === "race_id" && value === "A" && !state.race_entry_clears.some((c) => c.race_id === "A")) {
+        state.race_entry_clears.push({ race_id: "A", team_id: "t1" });
+      }
+      return realEq(column, value);
+    };
+    return q;
+  };
+  const res = await runRaceEntryGenerator({ supabase, seasonId, dryRun: false, now: SWAP_SCENARIO_NOW });
+  const nowA = state.race_entries.filter((e) => e.race_id === "A").map((e) => e.rider_id);
+  assert.deepEqual(nowA.filter((id) => !beforeA.has(id)), [], "det ryddede løb fik ingen nye ryttere");
+  assert.ok(res.skipped >= 1, "det ryddede løb tælles som sprunget over");
+});
+
 // #9504: batchen lykkes, men RPC'en sprang ryddede løb over: de tælles som sprunget over, ikke som skrevet.
 test("#9504: et løb, RPC'en springer over som ryddet, tælles som sprunget over", async () => {
   const { crossed } = await crossedSeedFromDesired();

@@ -225,7 +225,8 @@
       "error": "Rien n'a été enregistré. {error}",
       "errorIn": "Rien n'a été enregistré à cause de {race} : {error}",
       "errorWithdraw": "Les sélections ont été enregistrées. Les désinscriptions n'ont pas été enregistrées : {error}",
-      "errorWithdrawUnsure": "Les sélections ont été enregistrées. Aucune réponse n'est arrivée pour les désinscriptions, donc la liste indique maintenant si elles ont été enregistrées."
+      "errorWithdrawUnsure": "Les sélections ont été enregistrées. Aucune réponse n'est arrivée pour les désinscriptions, donc la liste indique maintenant si elles ont été enregistrées.",
+      "errorWithdrawUnknown": "Les sélections ont été enregistrées. Aucune réponse n'est arrivée pour les désinscriptions, donc on ne sait pas si elles ont été enregistrées. Recharge la page pour vérifier."
     }
   },
   "error": {

@@ -468,6 +468,35 @@ test("Massegem med trupper og afmeldinger, svaret på afmeldingerne går tabt: t
   await shot(page, "massegem-afmeld-uden-svar", [draft, next]);
 });
 
+test("Massegem med trupper og afmeldinger uden svar, og sæsonen kan ikke hentes: teksten siger, at det er uvist (#9504)", async ({ page }) => {
+  await openPage(page);
+  let lost = false;
+  await page.route("**/api/races/withdrawals/bulk", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const body = route.request().postDataJSON() as { dry_run?: boolean };
+    if (body.dry_run) return json(route, { ok: true });
+    lost = true;
+    return route.abort("connectionreset");
+  });
+  await page.route("**/api/races/selection/season**", (route) => {
+    if (route.request().method() === "OPTIONS" || !lost) return route.fallback();
+    return route.abort("connectionreset");
+  });
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-season").click();
+  await page.getByTestId("planning-bulk-clear").click();
+  await page.getByTestId("planning-bulk-menu").click();
+  await page.getByTestId("planning-bulk-scope-next").click();
+  await page.getByTestId("planning-bulk-withdraw").click();
+  await page.getByTestId("planning-bulk-save").click();
+  const draft = page.getByTestId("planning-bulk-draft");
+  await expect(draft).toContainText("Trupperne blev gemt. Der kom intet svar om afmeldingerne, så det er uvist, om de blev gemt. Genindlæs siden for at se det.");
+  await expect(draft).not.toContainText("listen viser nu");
+  // Listen viser stadig kladdens afmelding; teksten påstår ikke, at det er serverens status.
+  await expect(page.getByTestId("planning-race-row").filter({ hasText: "Giro del Piceno" })).toContainText("Afmeldt");
+  await shot(page, "massegem-afmeld-uden-svar-uden-liste", [draft]);
+});
+
 test("Ryd og gem nåede aldrig serveren, derefter Kassér: den gemte trup er der stadig (#9504)", async ({ page }) => {
   const bench = await clearAndLose(page, { committed: false, reads: true });
   await expect(bench.getByRole("alert")).toBeVisible();

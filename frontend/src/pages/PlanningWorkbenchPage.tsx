@@ -254,6 +254,9 @@ function Workbench() {
   const [withdrawnHere, setWithdrawnHere] = useState<Set<string>>(() => new Set());
   // #9504: et masse-gem fik intet svar, og saesonen er ikke hentet siden: tallene er maaske de gamle.
   const seasonUnsure = useRef(false);
+  // #9504: blandet masse-gem uden svar paa afmeldingerne: er saesonen hentet igen bagefter? Kun saa viser
+  // listen serverens status, og kun saa maa teksten sige det.
+  const [withdrawReread, setWithdrawReread] = useState(false);
   const fetchSeason = useCallback(async ({ quiet = false, signal }: { quiet?: boolean; signal?: AbortSignal } = {}) => {
     if (!quiet) setLoad({ state: "loading", payload: null });
     try {
@@ -568,6 +571,7 @@ function Workbench() {
   // Gem kladden: trupperne i ét atomisk kald og afmeldingerne i ét (alt eller intet, PLANNING_CENTER_RULES
   // §1). Kaldet holder sidens skrive-laas, til den aabne flade har afstemt og hentet sin tilgaengelighed.
   const saveDraft = async () => {
+    setWithdrawReread(false);
     await bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
       setEntries((cur) => {
         let next = cur;
@@ -600,6 +604,7 @@ function Workbench() {
     // Er saesonen hentet, viser listen serverens status (teksten lover det), ikke kladdens "afmeldt".
     if (bulk.get().failure?.partial && !seasonUnsure.current) {
       bulk.drop([...bulk.draft().kinds].filter(([, k]) => k === "withdraw").map(([id]) => id));
+      setWithdrawReread(true);
     }
   };
   const undoDraft = () => {
@@ -614,7 +619,9 @@ function Workbench() {
       : tr([`selection.errors.${body.error || "generic"}`, "selection.errors.generic"]);
     if (failure.step === "assist") return t("bulk.assistError", { error: message });
     // Intet svar paa afmeldingerne: de kan vaere gemt. Genlaesningen viser det, saa teksten maa ikke sige "ikke gemt".
-    if (failure.partial) return failure.unsure ? t("bulk.draft.errorWithdrawUnsure") : t("bulk.draft.errorWithdraw", { error: message });
+    // Er saesonen ikke hentet (endnu, eller det fejlede), viser listen kladden: saa siger teksten, at det er uvist.
+    if (failure.partial && failure.unsure) return t(withdrawReread ? "bulk.draft.errorWithdrawUnsure" : "bulk.draft.errorWithdrawUnknown");
+    if (failure.partial) return t("bulk.draft.errorWithdraw", { error: message });
     if (failure.unsure) return message; // intet svar: "Intet blev gemt" ville vaere et gaet
     const failed = allRaces.find((r) => r.id === body.race_id);
     return failed ? t("bulk.draft.errorIn", { race: failed.name, error: message }) : t("bulk.draft.error", { error: message });
