@@ -23,7 +23,7 @@ test("#9435 vagten: spørger databasen for holdet og dagens danske dato", async 
 
 test("#9435 vagten: åben gårsdag giver 409 previous_date_settling; lukket slipper gem igennem", async () => {
   const open = await run(createMidnightSaveGuard({ supabase: client({ data: true, error: null }), now: () => NOW }), { team: { id: "t1" } });
-  assert.deepEqual([open.nexted, open.code, open.body], [false, 409, { error: PREVIOUS_DATE_SETTLING }]);
+  assert.deepEqual([open.nexted, open.code, open.body], [false, 409, { error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING }]);
   const closed = await run(createMidnightSaveGuard({ supabase: client({ data: false, error: null }), now: () => NOW }), { team: { id: "t1" } });
   assert.deepEqual([closed.nexted, closed.code], [true, null]);
 });

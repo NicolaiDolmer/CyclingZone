@@ -82,6 +82,7 @@ test("#6139: lock time in game time and the plan-lock save message", () => {
   assert.equal(trainNowClock("nope"), null);
   assert.equal(trainNowSaveErrorKey("train_now_locked", "weekRhythmSaveFailed"), "trainNow.planLocked");
   assert.equal(trainNowSaveErrorKey("failed", "weekRhythmSaveFailed"), "weekRhythmSaveFailed");
+  assert.equal(trainNowSaveErrorKey("previous_date_settling", "weekRhythmSaveFailed"), "trainNow.previousSettling"); // #9435
 });
 
 // #6740: warn (and ask) before a press that costs one of today's race starts.

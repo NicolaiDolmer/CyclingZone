@@ -208,7 +208,10 @@ export function trainNowRaceNames(status: TrainNowStatus): string {
  * you can still change tomorrow") instead of the generic "could not save".
  */
 export function trainNowSaveErrorKey(error: string | null | undefined, fallbackKey: string): string {
-  return error === "train_now_locked" ? "trainNow.planLocked" : fallbackKey;
+  if (error === "train_now_locked") return "trainNow.planLocked";
+  // #9435: a save waits while the team's midnight-settled yesterday is being counted.
+  if (error === "previous_date_settling") return "trainNow.previousSettling";
+  return fallbackKey;
 }
 
 /**
