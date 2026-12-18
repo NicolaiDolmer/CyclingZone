@@ -1101,8 +1101,7 @@
   },
   "src/hooks/useMyTeamId.js": {
     "TS18047": 1,
-    "TS2322": 3,
-    "TS2339": 1
+    "TS2322": 1
   },
   "src/hooks/useNpsPrompt.js": {
     "TS2322": 1,
@@ -1398,9 +1397,6 @@
   },
   "src/lib/loanRisk.test.js": {
     "TS2739": 1
-  },
-  "src/lib/logEvent.js": {
-    "TS2322": 2
   },
   "src/lib/marketValues.test.js": {
     "TS18047": 1,
