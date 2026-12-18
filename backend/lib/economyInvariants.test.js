@@ -292,12 +292,6 @@ function matchUniqueViolation(row, uniqueViolations, existingRows) {
 // 1. payDivisionBonuses — eksisterende app-niveau check (skal PASS allerede)
 // ───────────────────────────────────────────────────────────────────────────────
 
-// #9543 · Disse prøver dækker lønkørslen fra før sæsonmarkøren for
-// nødlånstælleren. Deres mocks kender ikke den betingede UPDATE, så de kører med
-// den gamle skrivning (samme vej som før migrationen er applied). Markøren selv
-// er dækket i emergencyLoanStreakSeason9543.pglite.test.js.
-const legacyStreakRecorder = async (_client, _teamId, _seasonId, streak) => ({ status: "no_season_column", streak });
-
 test("payDivisionBonuses skipper team der allerede har bonus-row for sæsonen", async () => {
   const supabase = createIdempotencySupabase({
     existingFinanceRows: [
@@ -1008,7 +1002,6 @@ test("processTeamSeasonPayroll er idempotent for negative-interest — gentaget 
     supabase: mockSupabase,
     processLoanInterest: async () => {},
     createEmergencyLoan: async () => {},
-    recordSeasonEmergencyLoanStreak: legacyStreakRecorder,
   };
 
   // Første kørsel: rente debiteres (10% af 100 = 10).
@@ -1188,6 +1181,10 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
           },
         };
       }
+      if (table === "seasons") {
+        // #9543 · nødlånstælleren afledes af de bogførte lån pr. sæson.
+        return { select() { return { in: () => Promise.resolve({ data: [{ id: "season-1", number: 1 }], error: null }) }; } };
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -1196,7 +1193,7 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
   const { processTeamSeasonPayroll: payrollFn } = await import("./economyEngine.js");
   const perTeamResults = [];
   for (const team of teams.values()) {
-    perTeamResults.push(await payrollFn(team, "season-1", { supabase: mockSupabase, recordSeasonEmergencyLoanStreak: legacyStreakRecorder }));
+    perTeamResults.push(await payrollFn(team, "season-1", { supabase: mockSupabase }));
   }
 
   // Aggregér summary (matcher defaultRunSeasonPayroll's reduce-step)
@@ -1348,14 +1345,14 @@ test("payroll-summary: skipped (idempotent-retry) loan_interest tæller IKKE i c
   const { processTeamSeasonPayroll: payrollFn } = await import("./economyEngine.js");
 
   // Første kørsel: loans-state opdateres, last_interest_season_id sættes.
-  const first = await payrollFn(team, "season-1", { supabase: mockSupabase, recordSeasonEmergencyLoanStreak: legacyStreakRecorder });
+  const first = await payrollFn(team, "season-1", { supabase: mockSupabase });
   assert.equal(first.loan_interest_count, 1, "første kørsel: 1 loan_interest tilskrevet");
   assert.equal(first.salary_count, 1, "første kørsel: 1 salary debiteret");
   assert.equal(loan.accrued_interest, 100, "accrued_interest akkumulerer den tilskrevne rente");
   assert.equal(loan.last_interest_season_id, "season-1");
 
   // Anden kørsel (cron-retry): betinget UPDATE rammer 0 rows → skip.
-  const second = await payrollFn(team, "season-1", { supabase: mockSupabase, recordSeasonEmergencyLoanStreak: legacyStreakRecorder });
+  const second = await payrollFn(team, "season-1", { supabase: mockSupabase });
   assert.equal(second.loan_interest_count, 0,
     "anden kørsel: 0 nye loan_interest tilskrevet (idempotency-guard skippede)");
   assert.equal(loan.accrued_interest, 100, "accrued_interest må ikke ændres ved dobbelt-charge");

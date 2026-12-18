@@ -8,21 +8,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  processTeamSeasonPayroll as realProcessTeamSeasonPayroll,
-  defaultRunSeasonPayroll as realDefaultRunSeasonPayroll,
+  processTeamSeasonPayroll,
+  defaultRunSeasonPayroll,
   chargeFacilityCosts,
   buildSeasonEndPreviewRows,
 } from "./economyEngine.js";
-
-// #9543 · Disse prøver dækker lønkørslen fra før sæsonmarkøren for
-// nødlånstælleren. Deres mocks kender ikke den betingede UPDATE, så de kører med
-// den gamle skrivning (samme vej som før migrationen er applied). Markøren selv
-// er dækket i emergencyLoanStreakSeason9543.pglite.test.js.
-const legacyStreakRecorder = async (_client, _teamId, _seasonId, streak) => ({ status: "no_season_column", streak });
-const processTeamSeasonPayroll = (team, seasonId, deps = {}) =>
-  realProcessTeamSeasonPayroll(team, seasonId, { recordSeasonEmergencyLoanStreak: legacyStreakRecorder, ...deps });
-const defaultRunSeasonPayroll = (client, seasonId, deps = {}) =>
-  realDefaultRunSeasonPayroll(client, seasonId, { recordSeasonEmergencyLoanStreak: legacyStreakRecorder, ...deps });
 import { computeFinanceForecast, computeMultiSeasonForecast } from "./financeForecast.ts";
 import { buildSeasonSwitchPreview } from "./seasonSwitchPreview.js";
 import {

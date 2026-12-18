@@ -15,22 +15,12 @@ const {
   processSeasonEnd,
   processSeasonStart,
   chargeFacilityCosts,
-  defaultRunSeasonPayroll: realDefaultRunSeasonPayroll,
-  processTeamSeasonPayroll: realProcessTeamSeasonPayroll,
+  defaultRunSeasonPayroll,
+  processTeamSeasonPayroll,
   repairSeasonEndFinanceAndBoard,
   updateRiderValues,
   updateStandings,
 } = await import("./economyEngine.js");
-
-// #9543 · Disse prøver dækker lønkørslen fra før sæsonmarkøren for
-// nødlånstælleren. Deres mocks kender ikke den betingede UPDATE, så de kører med
-// den gamle skrivning (samme vej som før migrationen er applied). Markøren selv
-// er dækket i emergencyLoanStreakSeason9543.pglite.test.js.
-const legacyStreakRecorder = async (_client, _teamId, _seasonId, streak) => ({ status: "no_season_column", streak });
-const processTeamSeasonPayroll = (team, seasonId, deps = {}) =>
-  realProcessTeamSeasonPayroll(team, seasonId, { recordSeasonEmergencyLoanStreak: legacyStreakRecorder, ...deps });
-const defaultRunSeasonPayroll = (client, seasonId, deps = {}) =>
-  realDefaultRunSeasonPayroll(client, seasonId, { recordSeasonEmergencyLoanStreak: legacyStreakRecorder, ...deps });
 
 const {
   MAX_BOARD_MODIFIER,
@@ -5138,8 +5128,8 @@ test("#9543 · et nødlån, der udbetales ved genoptagelsen, tæller i nødlåns
   assert.ok(teamUpdates.some(u => u.payload.transfer_frozen === true), "to sæsoner i træk fryser");
 });
 
-test("#9543 · genkørsel i samme sæson bruger den allerede skrevne tæller (ingen nulstilling, frysningen står)", async () => {
-  const recorderCalls = [];
+test("#9543 · tælleren afledes af de bogførte nødlån: en genkørsel med samme tal skriver og varsler ikke igen", async () => {
+  const deriveCalls = [];
   const seasonId = "season-emergency-recovered";
   const teamId = "team-recovered-salary";
 
@@ -5191,7 +5181,7 @@ test("#9543 · genkørsel i samme sæson bruger den allerede skrevne tæller (in
     name: "Recovered Salary FC",
     division: null,
     balance: 999_999,
-    emergency_loan_streak: 1, // havde streak sidste sæson
+    emergency_loan_streak: 2, // første kørsel skrev 2
     riders: [{ id: "rider-1", salary: 500 }], // rigelig balance dækker lønnen
   };
 
@@ -5199,15 +5189,16 @@ test("#9543 · genkørsel i samme sæson bruger den allerede skrevne tæller (in
     supabase,
     processLoanInterest: async () => ({ charged: [] }),
     createEmergencyLoan: async () => { throw new Error("skal IKKE kaldes: lånet findes allerede"); },
-    // Genkørsel: intet underskud nu, intet at genoptage. Første kørsel skrev 2.
+    // Genkørsel: intet underskud nu, intet at genoptage. Bogført: nødlån i to sæsoner i træk.
     resumeEmergencyLoanCredit: async () => 0,
-    recordSeasonEmergencyLoanStreak: async (_client, id, season, streak) => {
-      recorderCalls.push({ id, season, streak });
-      return { status: "already_recorded", streak: 2 };
+    deriveEmergencyLoanStreak: async (_client, id, season) => {
+      deriveCalls.push({ id, season });
+      return 2;
     },
+    captureException: () => {},
   });
 
-  assert.deepEqual(recorderCalls, [{ id: teamId, season: seasonId, streak: 0 }]);
+  assert.deepEqual(deriveCalls, [{ id: teamId, season: seasonId }]);
   assert.equal(teamUpdates.find(u => "emergency_loan_streak" in u.payload), undefined, "genkørslen skriver ikke tælleren");
   assert.ok(teamUpdates.some(u => u.payload.transfer_frozen === true), "frysningen fra første kørsel står");
 });

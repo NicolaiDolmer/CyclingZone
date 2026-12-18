@@ -734,7 +734,7 @@ export async function defaultRunSeasonPayroll(supabaseClient, seasonId, deps = {
       createEmergencyLoan: createEmergencyLoanFn,
       resumeEmergencyLoanCredit: deps.resumeEmergencyLoanCredit,
       resumeSeasonEmergencyLoan: deps.resumeSeasonEmergencyLoan,
-      recordSeasonEmergencyLoanStreak: deps.recordSeasonEmergencyLoanStreak,
+      deriveEmergencyLoanStreak: deps.deriveEmergencyLoanStreak,
       // #2976 · observabilitets-seam for notifyManagerSafe. Uden den kan en
       // fejlet notifikation ikke asserteres fra loop-niveau, og det er præcis
       // loop-niveauet der beviser at ét holds fejl ikke koster de øvrige deres
@@ -811,43 +811,35 @@ function ridersOnSeasonPayroll(riders, retiringRiderIds) {
   return riders.filter((rider) => !retiringRiderIds.has(rider.id));
 }
 
-// #9543 · Mangler teams.emergency_loan_streak_season_id (før migrationen
-// 2026-12-18-9543 er applied), svarer databasen 42703 eller PostgREST PGRST204.
-/** @param {unknown} error */
-function isMissingStreakSeasonColumn(error) {
-  return error != null && typeof error === "object"
-    && "code" in error && (error.code === "42703" || error.code === "PGRST204")
-    && "message" in error && typeof error.message === "string"
-    && /\bemergency_loan_streak_season_id\b/.test(error.message);
-}
-
 /**
- * #9543 · Skriver nødlånstælleren for sæsonen, men kun hvis den ikke allerede er
- * skrevet for netop den sæson. Tæller og markør sættes i én betinget UPDATE, så
- * to samtidige kørsler ikke begge kan skrive.
+ * #9543 · Nødlånstælleren afledt af bogførte data: antal sammenhængende sæsoner
+ * (efter seasons.number), der slutter i seasonId, hvor holdet har et nødlån
+ * (loans.season_id). Samme svar uanset hvor mange gange kørslen gentages.
  * @param {any} client
  * @param {string} teamId
  * @param {string} seasonId
- * @param {number} streak
- * @returns {Promise<{ status: "recorded" | "already_recorded" | "no_season_column", streak: number }>}
+ * @returns {Promise<number>}
  */
-export async function recordSeasonEmergencyLoanStreak(client, teamId, seasonId, streak) {
-  const { data, error } = await client
-    .from("teams")
-    .update({ emergency_loan_streak: streak, emergency_loan_streak_season_id: seasonId })
-    .eq("id", teamId)
-    .or(`emergency_loan_streak_season_id.is.null,emergency_loan_streak_season_id.neq.${seasonId}`)
-    .select("id");
-  if (error) {
-    if (isMissingStreakSeasonColumn(error)) return { status: "no_season_column", streak };
-    throwIfSupabaseError(error, `Could not update emergency_loan_streak for team ${teamId}`);
-  }
-  if (Array.isArray(data) && data.length > 0) return { status: "recorded", streak };
-  // Allerede skrevet for sæsonen: brug den gemte værdi, ikke snapshottets.
-  const { data: current, error: readError } = await client
-    .from("teams").select("emergency_loan_streak").eq("id", teamId).single();
-  throwIfSupabaseError(readError, `Could not read emergency_loan_streak for team ${teamId}`);
-  return { status: "already_recorded", streak: Number(current?.emergency_loan_streak) || 0 };
+export async function deriveEmergencyLoanStreak(client, teamId, seasonId) {
+  const { data: loans, error } = await client
+    .from("loans")
+    .select("season_id")
+    .eq("team_id", teamId)
+    .eq("loan_type", "emergency");
+  throwIfSupabaseError(error, `Could not load emergency loans for team ${teamId}`);
+  const loanSeasonIds = [...new Set((loans || []).map((l) => l.season_id).filter(Boolean))];
+  if (!loanSeasonIds.includes(seasonId)) return 0;
+  const { data: seasons, error: seasonsError } = await client
+    .from("seasons")
+    .select("id, number")
+    .in("id", loanSeasonIds);
+  throwIfSupabaseError(seasonsError, `Could not load seasons for team ${teamId}`);
+  const current = (seasons || []).find((season) => season.id === seasonId);
+  if (!current) return 0;
+  const loanSeasonNumbers = new Set((seasons || []).map((season) => Number(season.number)));
+  let streak = 0;
+  for (let number = Number(current.number); loanSeasonNumbers.has(number); number -= 1) streak += 1;
+  return streak;
 }
 
 /**
@@ -923,8 +915,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // denne kørsels lønmangel, så en genkørsel efter udbetalingen (saldoen dækker nu
   // lønnen) stadig tæller sæsonens nødlån.
   let hadSeasonEmergencyLoan = false;
-  // #9543 · Lønposten fandtes allerede: kørslen er en genkørsel efter løntrækket.
-  let salaryAlreadyBooked = false;
 
   if (!isDailyWageMode && totalSalary > 0) {
     // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
@@ -947,7 +937,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       emergencyLoanAmount += Number(emergencyLoan?.credited_principal) || 0;
     }
     hadSeasonEmergencyLoan = shortfall > 0 || Boolean(resumed?.loan);
-    const salaryDebit = await debitTeam(
+    await debitTeam(
       team.id,
       totalSalary,
       "salary",
@@ -967,7 +957,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
         },
       }
     );
-    salaryAlreadyBooked = Boolean(salaryDebit?.skipped);
   }
 
   // 2b. #2301 · Eskalering: sammenhængende sæsoner med nødlån. board_consequences
@@ -989,27 +978,22 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
   let frozenEarlierThisRun = false;
   const previousEmergencyLoanStreak = team.emergency_loan_streak || 0;
-  let emergencyLoanStreak = hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0;
-  // #9543 · Tælleren skrives kun af sæsonens første kørsel: tæller og sæsonmarkør
-  // i én betinget UPDATE. En genkørsel bruger den allerede skrevne værdi i stedet
-  // for at nulstille eller tælle op igen.
-  const recordStreakFn = deps.recordSeasonEmergencyLoanStreak ?? recordSeasonEmergencyLoanStreak;
-  const recordedStreak = seasonId
-    ? await recordStreakFn(supabaseClient, team.id, seasonId, emergencyLoanStreak)
-    : null;
-  if (recordedStreak?.status === "already_recorded") {
-    emergencyLoanStreak = recordedStreak.streak;
-  } else if (!recordedStreak || recordedStreak.status === "no_season_column") {
-    // Uden sæson eller før migrationen: den gamle skrivning. #9543 · Var lønposten
-    // der allerede, nåede en tidligere kørsel tælleren: den står, som den er.
-    if (salaryAlreadyBooked) emergencyLoanStreak = previousEmergencyLoanStreak;
-    if (emergencyLoanStreak !== previousEmergencyLoanStreak) {
-      const { error: streakUpdateError } = await supabaseClient
-        .from("teams")
-        .update({ emergency_loan_streak: emergencyLoanStreak })
-        .eq("id", team.id);
-      throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
-    }
+  // #9543 · Tælleren afledes af bogførte data, så en genkørsel altid giver samme
+  // tal (også efter et nedbrud midt i kørslen): antal sammenhængende sæsoner, der
+  // slutter i denne, hvor holdet har et nødlån. Prøver med en injiceret
+  // createEmergencyLoan styrer selv lånene og tæller op som før.
+  const deriveStreakFn = deps.deriveEmergencyLoanStreak
+    ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
+  const emergencyLoanStreak = seasonId && deriveStreakFn
+    ? await deriveStreakFn(supabaseClient, team.id, seasonId)
+    : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
+  const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
+  if (emergencyLoanStreakChanged) {
+    const { error: streakUpdateError } = await supabaseClient
+      .from("teams")
+      .update({ emergency_loan_streak: emergencyLoanStreak })
+      .eq("id", team.id);
+    throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
   }
   if (emergencyLoanStreak >= EMERGENCY_LOAN_ESCALATION_STREAK) {
     const { error: freezeError } = await supabaseClient
@@ -1022,7 +1006,8 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #2976: notifikationen må ikke kunne vælte payroll for de resterende hold.
     // Pengene (nødlånet) er allerede bogført og frysningen allerede skrevet på
     // dette punkt, så en throw redder ingenting.
-    await notifyManagerSafe(team.id, "board_critical",
+    // #9543 · En genkørsel med samme tæller sender ikke beskeden igen.
+    if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
       "The board freezes transfers",
       `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
       { supabase: supabaseClient },
