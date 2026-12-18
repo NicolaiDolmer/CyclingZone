@@ -135,7 +135,10 @@ export function loadFatigueNow(riderId: string): Promise<FatigueNowResult> {
     fetcher: (url, init) => apiFetch(url, init),
   });
   // Kun et tal huskes; en streg proeves igen ved naeste aabning.
-  void promise.then((r) => { if (!r || r.fatigue === null) fatigueNowCache.delete(riderId); });
+  // Kun egen post slettes: efter et kontoskift kan id'et allerede pege på den nye kontos løfte.
+  void promise.then((r) => {
+    if ((!r || r.fatigue === null) && fatigueNowCache.get(riderId)?.promise === promise) fatigueNowCache.delete(riderId);
+  });
   fatigueNowCache.set(riderId, { at: Date.now(), promise });
   return promise;
 }
@@ -243,7 +246,8 @@ export function loadRiderCard(riderId: string, viewerTeamId: string | null): Pro
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.promise;
   const promise = fetchRiderCard(riderId, viewerTeamId);
   // En fejl huskes ikke: naeste aabning proever igen.
-  promise.catch(() => cardCache.delete(key));
+  // Kun egen post slettes: efter et kontoskift kan nøglen allerede pege på den nye kontos løfte.
+  promise.catch(() => { if (cardCache.get(key)?.promise === promise) cardCache.delete(key); });
   cardCache.set(key, { at: Date.now(), promise });
   return promise;
 }

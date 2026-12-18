@@ -74,7 +74,8 @@ describe("kontoskift tømmer modul-caches", () => {
     server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ id: "team-a" })));
     const pending = ensureIdentity();
     switchAccount("user-b");
-    await pending;
+    // Et svar fra foer skiftet udleveres ikke: eventet maa ikke sendes under konto A.
+    expect(await pending).toBeNull();
     server.use(http.get(`${DB}/rest/v1/teams`, () => HttpResponse.json({ id: "team-b" })));
     expect(await ensureIdentity()).toEqual({ userId: "user-b", teamId: "team-b" });
   });
@@ -163,5 +164,77 @@ describe("kontoskift tømmer modul-caches", () => {
     const first = await sharedRequestCache.get("GET /api/x", async () => ({ n: 1 }));
     switchAccount("user-a");
     expect(await sharedRequestCache.get("GET /api/x", async () => ({ n: 2 }))).toBe(first);
+  });
+
+  // #9537-kontrol: et sent FEJLsvar fra konto A må ikke slette konto B's nye cachepost
+  // (og dermed udløse et ekstra kald). Hver cache sletter kun sin egen post.
+  it("løbskortets sæsonmatch: et sent fejlsvar fra A sletter ikke B's post", async () => {
+    let release: () => void = () => {};
+    let calls = 0;
+    server.use(http.get(`${API}/api/races/selection/season`, async () => {
+      calls += 1;
+      if (calls === 1) {
+        await new Promise<void>((resolve) => { release = resolve; });
+        return HttpResponse.json({ enabled: false });
+      }
+      return HttpResponse.json({ enabled: true, races: [], riders: [] });
+    }));
+    const fromA = loadSeasonFit(8);
+    await waitFor(() => expect(calls).toBe(1));
+    switchAccount("user-b");
+    const fromB = loadSeasonFit(8);
+    expect(await fromB).not.toBeNull();
+    release();
+    expect(await fromA).toBeNull();
+    expect(loadSeasonFit(8)).toBe(fromB);
+    expect(calls).toBe(2);
+  });
+
+  it("rytterkortet: et sent fejlsvar fra A sletter ikke B's kort", async () => {
+    let release: () => void = () => {};
+    let riderCalls = 0;
+    server.use(
+      http.get(`${DB}/rest/v1/riders`, async () => {
+        riderCalls += 1;
+        if (riderCalls === 1) {
+          await new Promise<void>((resolve) => { release = resolve; });
+          return HttpResponse.json({ message: "boom" }, { status: 500 });
+        }
+        return HttpResponse.json({ id: "rider-9", team_id: null });
+      }),
+      http.all(`${DB}/*`, () => HttpResponse.json([])),
+    );
+    const fromA = loadRiderCard("rider-9", "team-x");
+    fromA.catch(() => {});
+    await waitFor(() => expect(riderCalls).toBe(1));
+    switchAccount("user-b");
+    const fromB = loadRiderCard("rider-9", "team-x");
+    fromB.catch(() => {});
+    release();
+    await expect(fromA).rejects.toBeTruthy();
+    expect(loadRiderCard("rider-9", "team-x")).toBe(fromB);
+  });
+
+  it("egne rytteres træthed: et sent tomt svar fra A sletter ikke B's post", async () => {
+    let release: () => void = () => {};
+    let calls = 0;
+    server.use(http.get(`${API}/api/riders/:id/fatigue-now`, async () => {
+      calls += 1;
+      if (calls === 1) {
+        await new Promise<void>((resolve) => { release = resolve; });
+        return HttpResponse.json({ enabled: true, own: false });
+      }
+      return HttpResponse.json({ enabled: true, own: true, fatigue: 12 });
+    }));
+    const fromA = loadFatigueNow("rider-7");
+    await waitFor(() => expect(calls).toBe(1));
+    switchAccount("user-b");
+    const fromB = loadFatigueNow("rider-7");
+    await waitFor(() => expect(calls).toBe(2));
+    release();
+    expect(await fromA).toEqual({ fatigue: null });
+    expect(await fromB).toEqual({ fatigue: 12 });
+    expect(loadFatigueNow("rider-7")).toBe(fromB);
+    expect(calls).toBe(2);
   });
 });

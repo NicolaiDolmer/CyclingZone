@@ -500,8 +500,11 @@ export default function App({ initialSession = undefined }) {
               wall. Layout itself already tolerates session === null (dashboard-only
               widgets — balance, online-count, admin group — simply stay hidden); no
               RLS was touched (roadmap_items/roadmap_votes stay `authenticated`-only,
-              see PR body). Deliberately NOT wrapped in ProtectedRoute. */}
-          <Route element={<Layout viewerId={session?.user?.id} />}>
+              see PR body). Deliberately NOT wrapped in ProtectedRoute.
+              #6494: same viewer key as the manager shell above. A login as another account
+              on /roadmap or /help remounts the sidebar, so it never keeps the previous
+              account's balance or locked sales. */}
+          <Route element={<Layout key={session?.user?.id ?? "guest"} viewerId={session?.user?.id} />}>
             <Route path="help" element={<HelpPage />} />
             <Route path="rules" element={<RulesPage />} />
             {ContributionLeaderboard && <Route path="roadmap/contributions" element={<I18nReadyGate ns="roadmap"><ContributionLeaderboard /></I18nReadyGate>} />}

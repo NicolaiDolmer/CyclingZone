@@ -71,8 +71,10 @@ export function ensureIdentity() {
   const started = identityGeneration;
   const pending = lookupIdentity()
     .then((identity) => {
-      // Et kontoskift undervejs: svaret gaelder den forrige konto og huskes ikke.
-      if (identity && started === identityGeneration) {
+      // Et kontoskift undervejs: svaret gaelder den forrige konto. Det huskes ikke og
+      // udleveres ikke, saa et event aldrig sendes under den forrige konto (#9537-kontrol).
+      if (started !== identityGeneration) return null;
+      if (identity) {
         cachedUserId = identity.userId;
         cachedTeamId = identity.teamId;
       }

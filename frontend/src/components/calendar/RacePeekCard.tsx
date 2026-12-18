@@ -71,7 +71,8 @@ export function loadSeasonFit(seasonNumber: number | null | undefined): Promise<
     const data = res.data as SeasonFitData | null;
     return res.ok && data?.enabled ? data : null;
   })().catch(() => null);
-  p.then((v) => { if (!v) seasonFitCache.delete(key); });
+  // Kun egen post slettes: efter et kontoskift kan nøglen allerede pege på den nye kontos løfte.
+  p.then((v) => { if (!v && seasonFitCache.get(key) === p) seasonFitCache.delete(key); });
   seasonFitCache.set(key, p);
   return p;
 }

@@ -53,6 +53,12 @@ test("loader-gaten er session === undefined → LoadingScreen (#1347)", () => {
 
 
 test("Layout gets the restored account on its first protected render", () => {
-  const layoutRoutes = [...appSource.matchAll(/<Layout\s+viewerId=\{session\?\.user\?\.id\}\s*\/>/g)];
+  // #6494: the public layout route also carries a viewer key, so it remounts on an account switch.
+  const layoutRoutes = [...appSource.matchAll(/<Layout\s+(?:key=\{session\?\.user\?\.id \?\? "guest"\}\s+)?viewerId=\{session\?\.user\?\.id\}\s*\/>/g)];
   assert.equal(layoutRoutes.length, 2, "the protected and public layout routes must both receive the current session's account");
+});
+
+test("#6494 both manager-shell and public layout are keyed on the viewer's user id", () => {
+  assert.match(appSource, /<ManagerShell key=\{session\?\.user\?\.id \?\? "anon"\} session=\{session\} \/>/);
+  assert.match(appSource, /<Layout key=\{session\?\.user\?\.id \?\? "guest"\} viewerId=\{session\?\.user\?\.id\} \/>/);
 });
