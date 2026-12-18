@@ -770,6 +770,7 @@ test("#8784 (kontrol 18/12): annulleret, afsluttet, foerer igen eller ukendt hol
     ["afsluttet", openAuction({ status: "completed" }), MY_TEAM],
     ["foerer igen", openAuction({ current_bidder_id: MY_TEAM }), MY_TEAM],
     ["ukendt hold", openAuction(), null],
+    ["ingen aktuel budgiver", openAuction({ current_bidder_id: null }), MY_TEAM],
   ];
   for (const [label, auction, viewerTeamId] of cases) {
     const p = auctionPayload(outbidNote(), { auctions: new Map([[AUCTION_ID, auction]]), viewerTeamId });

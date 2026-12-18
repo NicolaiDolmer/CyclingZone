@@ -449,7 +449,8 @@ const OPEN_AUCTION_STATUSES = new Set(["active", "extended"]);
 export function canBidAgain(auction, viewerTeamId) {
   if (!auction || !OPEN_AUCTION_STATUSES.has(auction.status)) return false;
   if (!viewerTeamId) return false;
-  return auction.current_bidder_id !== viewerTeamId;
+  // Genkontrol 18/12: overbudt kræver en aktuel budgiver, der ikke er spilleren selv.
+  return Boolean(auction.current_bidder_id) && auction.current_bidder_id !== viewerTeamId;
 }
 
 function buildAuctionPayload({ category, notification, language, badge, auction, now, viewerTeamId }) {
