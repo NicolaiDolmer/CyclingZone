@@ -343,6 +343,7 @@
     "riderSalary": "Løn til ryttere",
     "staffSalary": "Løn til stab",
     "running": "Drift",
+    "staffFacilitiesNote": "Løn til stab og facilitetsdrift lagt sammen. Det er allerede regnet med ovenfor, så det lægges ikke til igen.",
     "total": "I alt",
     "totalToDate": "I alt til i dag",
     "range": "Mellem {low} og {high}",

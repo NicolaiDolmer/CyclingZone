@@ -343,6 +343,7 @@
     "riderSalary": "Salarissen van renners",
     "staffSalary": "Salarissen van de staf",
     "running": "Bedrijfskosten",
+    "staffFacilitiesNote": "Stafsalarissen en onderhoud van faciliteiten bij elkaar opgeteld. Dit is hierboven al meegeteld, dus het wordt niet nog een keer opgeteld.",
     "total": "Totaal",
     "totalToDate": "Totaal tot nu toe",
     "range": "Tussen {low} en {high}",

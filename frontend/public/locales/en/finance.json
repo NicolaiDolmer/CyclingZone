@@ -343,6 +343,7 @@
     "riderSalary": "Rider wages",
     "staffSalary": "Staff wages",
     "running": "Running costs",
+    "staffFacilitiesNote": "Staff wages and facility upkeep added together. It's already counted above, so it isn't added again.",
     "total": "Total",
     "totalToDate": "Total so far",
     "range": "Between {low} and {high}",

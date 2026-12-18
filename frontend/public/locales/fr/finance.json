@@ -343,6 +343,7 @@
     "riderSalary": "Salaires des coureurs",
     "staffSalary": "Salaires du staff",
     "running": "Frais de fonctionnement",
+    "staffFacilitiesNote": "Salaires du staff et entretien des installations additionnés. C'est déjà compté plus haut, donc ce n'est pas ajouté une deuxième fois.",
     "total": "Total",
     "totalToDate": "Total à ce jour",
     "range": "Entre {low} et {high}",

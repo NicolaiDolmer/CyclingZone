@@ -629,10 +629,7 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
       id: "staffSalary",
       label: "finance:ledger.staffSalary",
       amount: known(forecast.projected_staff_salary),
-      // Kontrol af e4c14870: mains prognose viste stab og faciliteter samlet; summen staar her.
-      details: isNum(forecast.projected_staff_facilities) && forecast.projected_staff_facilities !== 0
-        ? [{ key: "staffFacilities", label: "dashboard:forecast.row.staffFacilities", amount: forecast.projected_staff_facilities }]
-        : [],
+      details: [],
     },
   ];
   const upkeepInputs = forecast.inputs ?? null;
@@ -651,6 +648,16 @@ export function nextSeasonLedger(forecast: Forecast | null | undefined, nextNumb
             params: { rate: num(upkeepInputs.upkeep_per_race_day), days: num(upkeepInputs.upkeep_race_days) },
           }
         : { key: "dashboard:forecast.upkeepDetail.byDivision" };
+    }
+    // Kontrol af d4382897: mains prognose viste stab og faciliteter samlet. Faciliteterne
+    // staar under driften, saa summen staar her, med en note om, at den ikke laegges til igen.
+    if (isNum(forecast.projected_staff_facilities) && forecast.projected_staff_facilities !== 0) {
+      running.details.push({
+        key: "staffFacilities",
+        label: "dashboard:forecast.row.staffFacilities",
+        amount: forecast.projected_staff_facilities,
+        note: { key: "finance:ledger.staffFacilitiesNote" },
+      });
     }
     lines.push(running);
   }
@@ -715,4 +722,25 @@ export function latestRace(rows: PrizeRowLike[] | null | undefined): LatestRace 
     }
   }
   return best;
+}
+
+/** Det apiFetch giver tilbage ved et 429 (eller stille backoff): `limited` og evt. `retryAt`. */
+export interface LimitedResult {
+  limited?: boolean;
+  retryAt?: number | null;
+}
+
+/** Ventetid, naar 429 ikke giver et tidspunkt: en rolig pause, ikke et nyt kald med det samme. */
+export const FORECAST_RETRY_FALLBACK_MS = 15_000;
+
+/**
+ * Kontrol af d4382897: et 429 fra prognosen er ikke en fejl. Siden venter, til apiFetch'
+ * vindue er gaaet (`retryAt`), og spoerger saa igen. Ingen Proev igen-knap i mellemtiden,
+ * saa der ikke kommer flere 429. Giver null, naar svaret ikke er begraenset.
+ */
+export function forecastRetryDelay(res: LimitedResult | null | undefined, now: number): number | null {
+  if (!res?.limited) return null;
+  const at = res.retryAt;
+  if (typeof at === "number" && Number.isFinite(at)) return Math.max(0, at - now) + 50;
+  return FORECAST_RETRY_FALLBACK_MS;
 }

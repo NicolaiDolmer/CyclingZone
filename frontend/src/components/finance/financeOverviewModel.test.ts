@@ -3,6 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  forecastRetryDelay,
+  FORECAST_RETRY_FALLBACK_MS,
   balanceSeries, lastDayChange, latestRace, nextSeasonLedger, prizeDetails, raceCountOf, thisSeasonLedger,
   type FinanceTx,
 } from "./financeOverviewModel.ts";
@@ -301,9 +303,23 @@ test("#9479 kontrol af e4c14870: ukendt saeson giver streger, ingen loenforklari
   }
 });
 
-test("#9479 kontrol af e4c14870: stab og faciliteter samlet staar under Loen til stab (som main)", () => {
-  const forecast = { projected_net: 1000, projected_staff_salary: -24910, projected_facility_upkeep: -8000, projected_staff_facilities: -32910 };
-  const staff = nextSeasonLedger(forecast, 3)?.lines.find((l) => l.id === "staffSalary");
-  assert.deepEqual(staff?.details.map((d) => [d.label, d.amount]), [["dashboard:forecast.row.staffFacilities", -32910]]);
-  assert.deepEqual(nextSeasonLedger({ ...forecast, projected_staff_facilities: null }, 3)?.lines.find((l) => l.id === "staffSalary")?.details, []);
+test("#9479 kontrol af d4382897: stab og faciliteter samlet staar under Drift med note, ikke under Loen til stab", () => {
+  const forecast = { projected_net: 1000, projected_staff_salary: -24910, projected_upkeep: 0, projected_facility_upkeep: -8000, projected_academy_drift: 0, projected_staff_facilities: -32910 };
+  const ledger = nextSeasonLedger(forecast, 3);
+  assert.deepEqual(ledger?.lines.find((l) => l.id === "staffSalary")?.details, []);
+  const running = ledger?.lines.find((l) => l.id === "running");
+  assert.equal(running?.amount, -8000);
+  const sum = running?.details.find((d) => d.key === "staffFacilities");
+  assert.equal(sum?.amount, -32910);
+  assert.equal(sum?.note?.key, "finance:ledger.staffFacilitiesNote");
+  const without = nextSeasonLedger({ ...forecast, projected_staff_facilities: null }, 3);
+  assert.equal(without?.lines.find((l) => l.id === "running")?.details.some((d) => d.key === "staffFacilities"), false);
+});
+
+test("prognose 429: venter til apiFetch' vindue er gaaet; andre svar er ikke begraensede (kontrol af d4382897)", () => {
+  assert.equal(forecastRetryDelay({ limited: true, retryAt: 10_000 }, 4_000), 6_050);
+  assert.equal(forecastRetryDelay({ limited: true, retryAt: 1_000 }, 4_000), 50);
+  assert.equal(forecastRetryDelay({ limited: true, retryAt: null }, 4_000), FORECAST_RETRY_FALLBACK_MS);
+  assert.equal(forecastRetryDelay({ limited: false }, 4_000), null);
+  assert.equal(forecastRetryDelay(null, 4_000), null);
 });

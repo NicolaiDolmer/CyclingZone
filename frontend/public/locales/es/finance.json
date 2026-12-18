@@ -343,6 +343,7 @@
     "riderSalary": "Salarios de los ciclistas",
     "staffSalary": "Salarios del personal",
     "running": "Gastos de funcionamiento",
+    "staffFacilitiesNote": "Sueldos del personal y mantenimiento de instalaciones sumados. Ya está contado arriba, así que no se suma otra vez.",
     "total": "Total",
     "totalToDate": "Total hasta hoy",
     "range": "Entre {low} y {high}",

@@ -39,7 +39,7 @@ import {
   FinanceBalanceCard, FinanceLedgerCard, FinanceWarnings, HelpCircleIcon,
 } from "../components/finance/FinanceOverview.tsx"; // #9447: ejerens tegning okon2
 import {
-  balanceSeries, lastDayChange, latestRace, nextSeasonLedger, raceCountOf, thisSeasonLedger,
+  balanceSeries, forecastRetryDelay, lastDayChange, latestRace, nextSeasonLedger, raceCountOf, thisSeasonLedger,
 } from "../components/finance/financeOverviewModel.ts";
 import { controlClass } from "../components/ui/fieldStyles.js";
 
@@ -170,7 +170,8 @@ export default function FinancePage() {
   // #2305: sæson-scoped præmie-resumé, server-beregnet via finance-report.
   const [prizeSummary, setPrizeSummary] = useState(
     /** @type {{ seasonId: string | null, seasonNumber: number | null, total: number | null, raceCount: number | null, allTimeTotal: number | null, rows: any[] }} */
-    ({ seasonId: null, seasonNumber: null, total: 0, raceCount: 0, allTimeTotal: 0, rows: [] }),
+    // Kontrol af d4382897: uden nogen sæson er præmietallene ukendte (streger), aldrig 0.
+    ({ seasonId: null, seasonNumber: null, total: null, raceCount: null, allTimeTotal: null, rows: [] }),
   );
   const [forecast, setForecast] = useState(/** @type {any} */ (null));
   const [forecastLoading, setForecastLoading] = useState(true);
@@ -235,8 +236,37 @@ export default function FinancePage() {
     trackFinanceForecastViewed();
   }, [forecastLoading, forecast, activeTab]);
 
+  // Kontrol af d4382897: et 429 er ikke en fejl. Siden venter på apiFetch' vindue og
+  // spørger så igen selv; der står ingen Prøv igen-knap imens, så der ikke kommer flere 429.
+  const forecastRetryTimer = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
+  const deferForecastRef = useRef(/** @type {null | ((res: any, seq: number, horizon: number) => boolean)} */ (null));
+  function clearForecastRetry() {
+    if (forecastRetryTimer.current) clearTimeout(forecastRetryTimer.current);
+    forecastRetryTimer.current = null;
+  }
+  function deferForecastOn429(res, seq, horizon) {
+    const delay = forecastRetryDelay(res, Date.now());
+    if (delay == null) return false;
+    clearForecastRetry();
+    setForecast(null);
+    setForecastError(false);
+    setForecastLoading(true);
+    forecastRetryTimer.current = setTimeout(() => {
+      forecastRetryTimer.current = null;
+      if (seq === forecastSeq.current) refetchForecast(horizon);
+    }, delay);
+    return true;
+  }
+  useEffect(() => { deferForecastRef.current = deferForecastOn429; });
+  useEffect(() => {
+    const timer = forecastRetryTimer;
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, []);
+
   async function refetchForecast(nextSeasonsAhead) {
+    clearForecastRetry();
     const seq = ++forecastSeq.current;
+    let waiting = false;
     setForecastLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -245,6 +275,8 @@ export default function FinancePage() {
         { headers: { Authorization: `Bearer ${session.access_token}` } },
       );
       if (seq !== forecastSeq.current) return;
+      waiting = deferForecastOn429(res, seq, nextSeasonsAhead);
+      if (waiting) return;
       // Kontrol af e4c14870: fejler det nyeste opslag, står det gamle svar ikke
       // under den nye horisont; siden siger, at prognosen ikke kunne hentes.
       setForecast(res.ok ? res.data : null);
@@ -256,7 +288,7 @@ export default function FinancePage() {
         setForecastError(true);
       }
     } finally {
-      if (seq === forecastSeq.current) setForecastLoading(false);
+      if (!waiting && seq === forecastSeq.current) setForecastLoading(false);
     }
   }
   const [seasons, setSeasons] = useState([]);
@@ -328,6 +360,7 @@ export default function FinancePage() {
     setLoading(true);
     setLoadError(false);
     let forecastSeqAt = -1;
+    let forecastDeferred = false;
     try {
     const { data: { user } } = await supabase.auth.getUser();
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (finally rydder loading)
@@ -385,8 +418,11 @@ export default function FinancePage() {
     setLoanData(loanRes.ok ? loanRes.data : null);
     // Et nyere horisontskift under genindlæsningen vinder (kontrol af f28a0093).
     if (forecastSeqAt === forecastSeq.current) {
-      setForecast(forecastRes.ok ? forecastRes.data : null);
-      setForecastError(!forecastRes.ok);
+      forecastDeferred = deferForecastRef.current?.(forecastRes, forecastSeqAt, seasonsAheadRef.current) ?? false;
+      if (!forecastDeferred) {
+        setForecast(forecastRes.ok ? forecastRes.data : null);
+        setForecastError(!forecastRes.ok);
+      }
     }
     if (seasonSwitchRes.ok) {
       setSeasonSwitch(seasonSwitchRes.data);
@@ -496,7 +532,7 @@ export default function FinancePage() {
       setLoadError(true);
     } finally {
       // Et nyere horisont-opslag slukker selv sin indlæsning.
-      if (forecastSeqAt === -1 || forecastSeqAt === forecastSeq.current) setForecastLoading(false);
+      if (!forecastDeferred && (forecastSeqAt === -1 || forecastSeqAt === forecastSeq.current)) setForecastLoading(false);
       setLoading(false);
     }
   }, []);
@@ -674,7 +710,7 @@ export default function FinancePage() {
         const errText = result.errorCode
           ? renderBackendMessage({ code: result.errorCode, params: result.errorParams }, tBackend, result.error)
           : result.error || t("errors:generic.unknown");
-        showMsg(`${t("msg.errorPrefix")}${errText}`, "error");
+        showMsg(errText, "error"); // Kontrol af d4382897: tom errorPrefix viste nøglen rå
         setShowLoanConfirm(false);
       }
     } catch {
@@ -734,7 +770,7 @@ export default function FinancePage() {
         const errText = result.errorCode
           ? renderBackendMessage({ code: result.errorCode, params: result.errorParams }, tBackend, result.error)
           : result.error || t("errors:generic.unknown");
-        showMsg(`${t("msg.errorPrefix")}${errText}`, "error");
+        showMsg(errText, "error"); // Kontrol af d4382897: tom errorPrefix viste nøglen rå
       }
     } catch {
       showMsg(t("auth:error.connectionFailed"), "error");
@@ -782,17 +818,17 @@ export default function FinancePage() {
   /** @type {any} */
   const teamInfo = team;
   // Kontrol af e4c14870: også serverens lånespærre for nye hold (alder eller løbsdage)
-  // skal være klaret, før "Max lån lige nu" står.
+  // skal være klaret, før "Max lån lige nu" står (kun visningen; knappen blokeres ikke).
   const canBorrowNow = marketClosed === false && !teamInfo?.transfer_frozen && loanGate?.status === "allowed";
   // Kendt stop: årsagen står ved knappen. Ukendt status blokerer ikke (serveren afgør).
-  // Spærren for nye hold bruger serverens egen besked (backendMessages), så teksten er den samme.
+  // Kontrol af d4382897: lånespærren for nye hold blokerer aldrig knappen. Klienten skjuler
+  // kun "Max lån lige nu"; serveren afgør lånet og sender sin egen besked (error.loanGate*),
+  // som vises i submitLoan, når den afviser.
   const loanBlockReason = teamInfo?.transfer_frozen
     ? t("loans.take.blockedFrozen")
     : marketClosed === true
       ? t("loans.take.blockedMarketClosed")
-      : loanGate?.status === "blocked"
-        ? renderBackendMessage({ code: `error.loanGate${loanGate.reason === "raceDaysOnly" ? "RaceDaysOnly" : loanGate.reason === "accountAgeOnly" ? "AccountAgeOnly" : "Either"}`, params: loanGate.params }, /** @type {any} */ (tBackend), "")
-        : null;
+      : null;
   const maxPrincipal = canBorrowNow ? selectedConfig?.max_principal ?? null : null;
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
   // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
@@ -1161,7 +1197,11 @@ export default function FinancePage() {
                           {/* Kontrol af e4c14870: ukendt gebyr, gæld eller loft er en streg, aldrig 0. */}
                           {t("loans.take.maxBorrowableDetail", {
                             fee: isAmount(selectedConfig.max_fee) ? formatNumber(selectedConfig.max_fee) : "–",
-                            total: isAmount(selectedConfig.max_total_debt) ? formatNumber(selectedConfig.max_total_debt) : "–",
+                            // Kontrol af d4382897: serverens max_total_debt er kun det nye lån med
+                            // gebyr. Teksten siger, hvad gælden rammer, så den nuværende gæld lægges til.
+                            total: isAmount(selectedConfig.max_total_debt) && isAmount(loanInfo?.total_debt)
+                              ? formatNumber(loanInfo.total_debt + selectedConfig.max_total_debt)
+                              : "–",
                             ceiling: isAmount(selectedConfig.debt_ceiling) ? formatNumber(selectedConfig.debt_ceiling) : "–",
                           })}
                         </span>
