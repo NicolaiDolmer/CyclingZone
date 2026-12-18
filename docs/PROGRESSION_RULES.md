@@ -186,6 +186,8 @@ Ejer-beslutning 13/8, "tredje vej" (**historisk: potentialet vises nu altid som 
 
 **Scoutingrapportens liste pr. ryttertype (#9106, ejer 3/12, retning B; afløser #8900-særreglen):** Andres ryttere og frie ryttere viser **potentiale pr. type**: holdets skøn flyttet med typens afstand til den type, der har det højeste skøn, så intet typetal overstiger potentialet. Tallet vises aldrig under niveauet i dag, og efter peak-alderen er det lig niveauet i dag. Egne ryttere viser **prognose pr. type** (samme anker). Har en egen rytter intet træningsgrundlag endnu, vises potentiale pr. type med en forklaringslinje. "Intet grundlag" betyder, at alle typer står stille i fart-vinduet, mens potentialet giver plads til mere. En fri rytter er altid "en andens", så tilfældet med frie ryttere fra parkerede hold (#8900) kræver ingen særregel.
 
+**Nyt kig på en fuldt scoutet rytter (#8878, ejer 27/11: "Ja, når den er faldet"):** På øverste scoutingniveau må et hold kun kigge igen, når sikkerhedsordet, det selv ser, er faldet (#7455). Serveren afgør det med samme beregning som visningen, og knappen følger serverens svar. Kigget koster og varer som ét almindeligt kig og nulstiller faldet resten af kiggets sæson. Niveauet stiger ikke, men kigget tæller med, så antallet af kig kan overstige niveauet. Et hold har højst ét kig i gang på samme rytter og betaler kun for det. Egne ryttere kan ikke scoutes.
+
 **Rytterdatabasens potentialesortering (#7924):** Med det gemte holdskøn i visningen sorteres hele det filtrerede sæt efter det viste skøn inklusive ratinggulvet, før siden afgrænses. Skjulte skøn ligger sidst i begge retninger. Sorteringen bruger kun det aktuelle holds skøn.
 
 **Nyere beslutning har afløst støjkravet nedenfor:** TRAINING_RULES §13, ejer 6/9,

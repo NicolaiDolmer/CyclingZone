@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race Centre",
+      "area": "interface",
+      "en": {
+        "title": "Race Centre cards now match the rest of the game",
+        "body": "The small lines on each race card use normal case instead of capitals, and the division reads \"Division 2 A\" without the long dash. Live, Upcoming and Finished use the same badge as elsewhere, and only Live is coloured. Your first live race gets the gold button. \"Watch the race film\" uses a quieter button."
+      },
+      "da": {
+        "title": "Løbscentrets kort følger nu resten af spillet",
+        "body": "De små linjer på hvert løbskort står med almindelige bogstaver i stedet for versaler, og divisionen skrives \"Division 2 A\" uden den lange streg. Live, Kommende og Afsluttet bruger samme mærke som resten af spillet, og kun Live har farve. Dit første løb, der kører live, får guldknappen. \"Se løbsfilmen\" har en mere diskret knap."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

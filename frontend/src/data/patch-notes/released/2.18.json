@@ -1,0 +1,39 @@
+{
+  "version": "2.18",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tidligere",
+        "body": "Tidligere: flag blev rendret som Unicode-emoji. Virker fint på macOS/iOS/Android og Firefox, men Chrome på Windows viste landekoder som tekst (DK, FR, ES) i stedet for flag, fordi Windows ikke har flag-emoji indbygget"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nu",
+        "body": "Nu: ny <Flag>-komponent baseret på flag-icons (SVG-sprite). Viser rigtige flag på tværs af alle browsere og OS, scalerer crisp ved enhver størrelse, virker offline"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "22 callsites opdateret.",
+        "body": "22 callsites opdateret. Auktioner, Auktionshistorik, Transfers, Ryttere, Watchlist, Holdside, Hold-profil, Race-historik, Resultater, Rytterrangliste, Rytter-sammenligning, Rytter-stats, Head-to-Head, Bestyrelse"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Land-filter dropdown viser nu kun landenavn (uden emo…",
+        "body": "Land-filter dropdown viser nu kun landenavn (uden emoji-prefix). Chip-visning og rytter-detaljer viser SVG-flag"
+      }
+    }
+  ]
+}

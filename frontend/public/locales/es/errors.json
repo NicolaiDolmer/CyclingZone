@@ -334,5 +334,13 @@
     "email_prefs_read_failed": "No pude leer tus opciones de correo. Inténtalo de nuevo.",
     "email_prefs_invalid": "Esas opciones de correo no son válidas.",
     "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo."
+  },
+  "dataState": {
+    "title": "No se ha cargado",
+    "description": "No se ha perdido nada. Inténtalo de nuevo o vuelve atrás.",
+    "network": "No se pudo conectar con el servidor. No se ha perdido nada. Comprueba tu conexión e inténtalo de nuevo.",
+    "waiting": "El servidor pidió una breve pausa. Inténtalo de nuevo en un momento.",
+    "retry": "Intentar de nuevo",
+    "back": "Volver"
   }
 }

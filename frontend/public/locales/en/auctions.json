@@ -145,7 +145,10 @@
   },
   "leader": {
     "line": "Leading: {name}",
-    "none": "No bids yet"
+    "none": "No bids yet",
+    "wonByYou": "You won",
+    "wonBy": "Won by {name}",
+    "endedNoBids": "Ended without bids"
   },
   "overbidHidden": {
     "hideTitle": "Hide this auction from your list",

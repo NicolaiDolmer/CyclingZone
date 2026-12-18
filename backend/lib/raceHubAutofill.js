@@ -84,9 +84,9 @@ export function withEntryRaceWindows({ windowByRace, scheduleRows = [] }) {
  * mellem to af dem rammer rider-day-invarianten midt i skrivningen.
  *
  * Rækkefølge:
- *   1. Slip flyttede ryttere i deres kilde-løb (findCrossUnitMoves).
+ *   1. Slip flyttede ryttere i deres kilde-løb (findCrossUnitMoves; alle mål pr. rytter, #9506).
  *   2. Pr. løb: slet holdets rækker, indsæt de nye picks (uændret semantik).
- *   3. Fejler et løb: genskab de sluppede rækker hvis mål-løbet ikke landede OG
+ *   3. Fejler et løb: genskab de sluppede rækker hvis ikke alle rytterens mål landede OG
  *      kilde-løbet ikke selv nåede at blive skrevet om, så en rytter aldrig forsvinder
  *      fra begge løb pga. trin 1. Fejlen kastes derefter videre.
  *
@@ -126,7 +126,7 @@ export async function writeRegeneratedLineups({ supabase, teamId, target = [], p
     existingByRace.get(e.race_id).set(e.rider_id, e);
   }
 
-  const { deleteRidersByRace, targetRaceByRider } = findCrossUnitMoves(planned.map(({ race, picks }) => {
+  const units = planned.map(({ race, picks }) => {
     const existing = existingByRace.get(race.id) || new Map();
     const pickIds = new Set(picks.map((p) => p.rider_id));
     return {
@@ -134,21 +134,34 @@ export async function writeRegeneratedLineups({ supabase, teamId, target = [], p
       toDelete: [...existing.keys()].filter((rid) => !pickIds.has(rid)),
       toInsert: [...pickIds].filter((rid) => !existing.has(rid)),
     };
-  }));
+  });
+  const { deleteRidersByRace } = findCrossUnitMoves(units);
+  // #9506: ALLE maal pr. rytter. findCrossUnitMoves' targetRaceByRider har kun det sidste, saa en
+  // rytter med flytninger paa to loebsdage (A->B, C->D) fik genskabelsen styret af det forkerte maal.
+  const movedRiders = new Set([...deleteRidersByRace.values()].flat());
+  const targetsByRider = new Map();
+  for (const { race_id: raceId, toInsert } of units) {
+    for (const riderId of toInsert) {
+      if (!movedRiders.has(riderId)) continue;
+      if (!targetsByRider.has(riderId)) targetsByRider.set(riderId, new Set());
+      targetsByRider.get(riderId).add(raceId);
+    }
+  }
 
   const released = []; // { sourceRaceId, row, targetRaceId }
   const touched = new Set(); // løb hvis rækker er slettet i trin 2
   const written = new Set(); // løb hvis nye picks landede
   let regenerated = 0;
   try {
-    for (const [sourceRaceId, riderIds] of deleteRidersByRace) {
+    for (const [sourceRaceId, riderIdList] of deleteRidersByRace) {
+      const riderIds = [...new Set(riderIdList)]; // en rytter med flere maal staar her een gang pr. maal
       const { error: relErr } = await supabase.from("race_entries").delete()
         .eq("race_id", sourceRaceId).eq("team_id", teamId).in("rider_id", riderIds);
       if (relErr) throw new Error(`race_entries release (${sourceRaceId}): ${relErr.message}`);
       const existing = existingByRace.get(sourceRaceId) || new Map();
       for (const riderId of riderIds) {
         const row = existing.get(riderId);
-        if (row) released.push({ sourceRaceId, row, targetRaceId: targetRaceByRider.get(riderId) });
+        if (row) released.push({ sourceRaceId, row, targetRaceIds: [...(targetsByRider.get(riderId) || [])] });
       }
     }
 
@@ -191,24 +204,33 @@ export async function writeRegeneratedLineups({ supabase, teamId, target = [], p
   return { regenerated, released: released.length };
 }
 
-// Genskab sluppede rækker hvis mål-løbet ikke landede og kilde-løbet står urørt.
-// Best-effort: en fejlet genskabelse logges højlydt, men den oprindelige fejl vinder.
+// Genskab sluppede rækker, hvis ikke alle rytterens mål landede, og kilde-løbet står urørt.
+// #9506: hver række skrives for sig. En rytter med flytninger på to løbsdage (A->B, C->D), hvor B
+// landede og D ikke, genskabes i C; rækken til A afvises af dag-invarianten (han står i B samme
+// dag), og det er det rigtige udfald, ikke en fejl. Best-effort: en anden fejlet genskabelse
+// logges højlydt, men den oprindelige fejl vinder.
 async function restoreReleased({ supabase, teamId, released, touched, written }) {
   const rows = released
-    .filter((r) => !written.has(r.targetRaceId) && !touched.has(r.sourceRaceId))
-    .map(({ row }) => ({
-      race_id: row.race_id, rider_id: row.rider_id, team_id: teamId,
-      race_role: row.race_role ?? "helper", is_auto_filled: row.is_auto_filled !== false,
+    .filter((r) => !touched.has(r.sourceRaceId) && !(r.targetRaceIds.length && r.targetRaceIds.every((id) => written.has(id))))
+    .map(({ row, targetRaceIds }) => ({
+      landedElsewhere: targetRaceIds.some((id) => written.has(id)),
+      row: {
+        race_id: row.race_id, rider_id: row.rider_id, team_id: teamId,
+        race_role: row.race_role ?? "helper", is_auto_filled: row.is_auto_filled !== false,
+      },
     }));
-  if (!rows.length) return;
-  try {
-    const { error: restoreErr } = await writeRaceEntriesWithSource({
-      supabase, rows, upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
-    });
-    if (restoreErr) throw new Error(`race_entries restore (#5789, ${rows.length} rows): ${restoreErr.message}`);
-  } catch (thrown) {
-    // Dobbelt uheld: rytteren er nu reelt ude af kilde-loebet. Rapportér, men lad den
-    // oprindelige fejl (som kalderen kaster videre) vaere den spilleren faar.
-    captureException(thrown instanceof Error ? thrown : new Error(String(thrown)));
+  for (const { row, landedElsewhere } of rows) {
+    try {
+      const { error: restoreErr } = await writeRaceEntriesWithSource({
+        supabase, rows: [row], upsertOptions: { onConflict: "race_id,rider_id", ignoreDuplicates: true },
+      });
+      // Rytteren landede i et af sine skrevne mål samme dag: rækken skal ikke tilbage.
+      if (restoreErr && landedElsewhere && isRiderDayInvariantViolation(restoreErr)) continue;
+      if (restoreErr) throw new Error(`race_entries restore (#5789, ${row.race_id}/${row.rider_id}): ${restoreErr.message}`);
+    } catch (thrown) {
+      // Dobbelt uheld: rytteren er nu reelt ude af kilde-loebet. Rapportér, men lad den
+      // oprindelige fejl (som kalderen kaster videre) vaere den spilleren faar.
+      captureException(thrown instanceof Error ? thrown : new Error(String(thrown)));
+    }
   }
 }

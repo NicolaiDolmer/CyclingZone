@@ -1,0 +1,19 @@
+{
+  "version": "3.56",
+  "date": "2026-05-18",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Revert: Google Fonts async loading (negativ effekt på Performance)",
+      "da": {
+        "title": "Reverteret commit f166f87 (font-async eksperiment).",
+        "body": "Reverteret commit f166f87 (font-async eksperiment). Loadcss-pattern (`rel=\"preload\" as=\"style\" onload=\"this.rel='stylesheet'\"`) reducerede ikke FCP som forventet og introducerede CLS 0 → 0.092 fra FOUT-swap. Mobile Performance: 78 → 74-75 (-3 til -4 point). Tilbage til render-blocking `<link rel=\"stylesheet\">` indtil bundle-perf battle gribes med bedre pattern (font-display: optional + size-adjust fallback). Learning dokumenteret i #479 follow-up."
+      },
+      "refs": [
+        479
+      ]
+    }
+  ]
+}

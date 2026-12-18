@@ -32,6 +32,7 @@ import { authHeaders } from "../../../lib/supabase.js";
 import { apiFetch } from "../../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import { useSubscription } from "../../../lib/useSubscription.js";
 import { hasProFeatureAccess } from "../../../lib/pro/proAccess.ts";
+import { isPlayApp } from "../../../pwa/playApp.ts";
 import { ABILITY_CATEGORIES } from "../../../lib/abilities.js";
 import { abilitySeries } from "../../../lib/proAbilityHistory.js";
 import { AbilityRow, SeasonAxis } from "../../pro/AbilityHistoryRows.tsx";
@@ -73,12 +74,16 @@ export default function RiderAbilityHistoryPro({ riderId, myTeamId }) {
   // Holdet er ikke kendt endnu, eller abonnementet indlæses: vis intet, aldrig reklamen.
   if (!myTeamId || subLoading) return null;
 
+  // #6584: i Play-appen ser en spiller uden Pro intet om Pro. Fejler opslaget, kan spilleren have
+  // Pro, så "Prøv igen" bliver, men uden at nævne Pro.
+  if (!subError && !eligible && isPlayApp()) return null;
+
   const retryHistory = () => setAttempt((n) => n + 1);
 
   if (subError) {
     return (
       <ErrorState
-        title={t("riderHistory.statusErrorTitle")}
+        title={t(isPlayApp() ? "riderHistory.errorTitle" : "riderHistory.statusErrorTitle")}
         description={t("riderHistory.errorBody")}
         action={<Button size="sm" variant="secondary" onClick={reloadSub}>{t("riderHistory.retry")}</Button>}
       />

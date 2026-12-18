@@ -250,13 +250,11 @@ features:
     area: race-engine
     title_en: Team classification from the three best times on each stage
     title_da: Holdklassement af de tre bedste tider pr. etape
-    state: building
+    state: live
     ssot: docs/RACE_ENGINE_RULES.md
     epic: 9357
-    verified: 2026-12-16
-    note: "Nøgle team_class_per_stage_9357 off (migration 2026-12-16-9357). Kun etapeløb, der starter efter tænding. Ejeren tænder; omregning af kørte løb er et særskilt skridt."
-    decision: taend
-    decide_by: 2026-12-31
+    verified: 2026-12-18
+    note: "Nøgle team_class_per_stage_9357 tændt 18/12 (ejer-ja \"Nu\"). Kun etapeløb, der starter efter tænding; kørte løb omregnes ikke."
 
   - id: race-official-times-v1
     area: race-engine
@@ -840,6 +838,18 @@ features:
     decision: ejer-beslutning
     decide_by: 2027-01-31
 
+  - id: keyboard-shortcuts-6915
+    area: squad
+    title_en: Keyboard shortcuts
+    title_da: Tastaturgenveje
+    state: building
+    flag: keyboard_shortcuts_6915
+    epic: 6915
+    verified: 2026-12-17
+    note: "Seedes off efter merge. Trin 1: genveje og React Aria-kit. Ejeren flipper."
+    decision: ejer-beslutning
+    decide_by: 2027-01-17
+
   - id: contracts
     area: squad
     title_en: Contracts, renewal and expiry
@@ -1364,13 +1374,11 @@ features:
     area: season
     title_en: Reminder before the season change
     title_da: Påmindelse før sæsonskiftet
-    state: building
+    state: live
     ssot: docs/COMMS_PLAYBOOK.md
     epic: 7250
-    verified: 2026-12-17
-    note: "Nøgle season_transition_reminder_enabled, off; ejeren tænder."
-    decision: taend
-    decide_by: 2026-12-19
+    verified: 2026-12-18
+    note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
 
   - id: season-auto-transition
     area: season
