@@ -447,7 +447,7 @@ function MultiSeason({ t, horizon, onHorizon, rows, summary, nextNumber, loading
         )}
       </div>
       {loading && (
-        <p className="py-1 text-cz-2" role="status" aria-live="polite" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
+        <p className="py-1 text-cz-2" data-testid="finance-forecast-loading">{t("dashboard:forecast.loading")}</p>
       )}
       {!loading && error && <ForecastError t={t} onRetry={onRetry} />}
       {!loading && !error && rows.length > 1 && (
@@ -636,6 +636,19 @@ function TotalFold({ t, label, total, range, tier, onOpen }: {
   );
 }
 
+/**
+ * Kontrol af bbc4df76: fast live-region for prognosens ventetid. Den staar uden for
+ * saesonkolonnerne (ogsaa naar mobilen viser Denne saeson), monteres tom, og kun
+ * teksten skifter, saa skaermlaesere laeser "Beregner prognosen..." op.
+ */
+function ForecastLiveStatus({ text }: { text: string }) {
+  const [shown, setShown] = useState("");
+  useEffect(() => { setShown(text); }, [text]);
+  return (
+    <p className="sr-only" role="status" aria-live="polite" data-testid="finance-forecast-status">{shown}</p>
+  );
+}
+
 /** Een saesons linjer og "I alt". */
 function LedgerColumn({ t, season, ledger, loading, onTrack, heading, error = false, onRetry }: {
   t: T;
@@ -671,7 +684,7 @@ function LedgerColumn({ t, season, ledger, loading, onTrack, heading, error = fa
           )}
         </>
       ) : season === "next" && loading ? (
-        <p className="border-t border-cz-border py-3 text-sm text-cz-2" role="status" aria-live="polite" data-testid="finance-forecast-loading-next">{t("dashboard:forecast.loading")}</p>
+        <p className="border-t border-cz-border py-3 text-sm text-cz-2" data-testid="finance-forecast-loading-next">{t("dashboard:forecast.loading")}</p>
       ) : season === "next" && error ? (
         <div className="border-t border-cz-border py-2 text-sm"><ForecastError t={t} onRetry={onRetry} /></div>
       ) : (
@@ -720,6 +733,7 @@ export function FinanceLedgerCard({
   ];
   return (
     <Card className="px-[14px] pt-[14px] pb-1" data-testid="finance-ledger-card" data-layout={layout}>
+      <ForecastLiveStatus text={forecastLoading ? t("dashboard:forecast.loading") : ""} />
       <Segmented
         label={t("dashboard:forecast.columns.toggleAria")}
         value={season}

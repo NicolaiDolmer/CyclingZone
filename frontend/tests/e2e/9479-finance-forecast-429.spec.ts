@@ -4,7 +4,8 @@ import { installNetworkMocks, login, json, stabilizePage, corsHeaders } from './
 
 // #9479 kontrol af d4382897 og 53618492: et 429 fra prognosen er ikke en fejl. Siden
 // venter på apiFetch' vindue og spørger så igen selv, uden Prøv igen-knap. Forlades
-// siden, mens et opslag er i gang, starter et sent 429 ingen ny timer.
+// siden, mens et opslag er i gang, starter et sent 429 ingen ny timer. Ventetiden
+// meldes i en fast live-region, der monteres tom (kontrol af bbc4df76).
 
 const FORECAST = '**/api/me/finance-forecast*';
 
@@ -22,6 +23,9 @@ test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet
   let calls = 0;
   await page.route(FORECAST, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders(route.request()) });
+    // Kontrol af bbc4df76: kun økonomisidens egne opslag (med antal sæsoner); dashboardets
+    // opslag under login må ikke bruge testens første 429.
+    if (!route.request().url().includes('seasonsAhead=')) return json(route, null);
     calls += 1;
     if (calls === 1) return tooMany(route, 1);
     return json(route, { projected_net: 1000, forecasts: [], summary: null });
@@ -32,14 +36,21 @@ test('#9479: et 429 viser ventetekst uden fejl og henter selv igen efter vinduet
   await page.goto('/finance');
   const card = page.getByTestId('finance-ledger-card');
   await card.waitFor();
+  // Den faste live-region står uden for sæsonkolonnerne, så ventetiden læses op,
+  // også før Næste sæson er valgt (mobil).
+  const status = card.getByTestId('finance-forecast-status');
+  await expect(status).toHaveAttribute('aria-live', 'polite');
+  await expect(status).toHaveAttribute('role', 'status');
+  await expect(status).toHaveText('Beregner prognosen…');
   const next = card.getByRole('button', { name: 'Næste sæson', exact: true });
   if (await next.isVisible()) await next.click();
   const waiting = card.getByTestId('finance-forecast-loading-next');
   await expect(waiting).toBeVisible();
-  await expect(waiting).toHaveAttribute('aria-live', 'polite');
   await expect(card.getByTestId('finance-forecast-error')).toHaveCount(0);
   await expect.poll(() => calls, { timeout: 5000 }).toBe(2);
   await expect(waiting).toHaveCount(0);
+  // Regionen bliver stående; kun teksten tømmes.
+  await expect(status).toHaveText('');
   await page.waitForTimeout(1500);
   expect(calls).toBe(2);
 });

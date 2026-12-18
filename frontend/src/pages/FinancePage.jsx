@@ -364,7 +364,9 @@ export default function FinancePage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
-    let forecastSeqAt = -1;
+    // Kontrol af bbc4df76: nummeret tages før første await. Ellers kunne et gammelt
+    // kald (fx StrictMode-oprydning) få et højere nummer end det nye og vinde.
+    const forecastSeqAt = ++forecastSeq.current;
     let forecastDeferred = false;
     try {
     const { data: { user } } = await supabase.auth.getUser();
@@ -377,10 +379,14 @@ export default function FinancePage() {
 
     const { data: { session } } = await supabase.auth.getSession();
     const authHeaders = { Authorization: `Bearer ${session.access_token}` };
-    forecastSeqAt = ++forecastSeq.current;
+    // Tjekkes igen før prognosekaldet (som refetchForecast): er et nyere opslag
+    // startet under auth-opslagene, hentes prognosen ikke her.
+    const forecastCurrent = forecastSeqAt === forecastSeq.current;
     const [loanRes, forecastRes, seasonSwitchRes, seasonsRes, pauseRes, gate] = await Promise.all([
       apiFetch(`${API}/api/finance/loans`, { headers: authHeaders }),
-      apiFetch(`${API}/api/me/finance-forecast?seasonsAhead=${seasonsAheadRef.current}`, { headers: authHeaders }),
+      forecastCurrent
+        ? apiFetch(`${API}/api/me/finance-forecast?seasonsAhead=${seasonsAheadRef.current}`, { headers: authHeaders })
+        : Promise.resolve(null),
       // #4011: S2/S3-opgørelsen — kilde til forecast-kortets
       // to-kolonne-visning (Overblik).
       apiFetch(`${API}/api/finance/season-switch-preview`, { headers: authHeaders }),
@@ -416,13 +422,13 @@ export default function FinancePage() {
     // tre GET-kald blev FOER kastet videre til den ydre catch (setLoadError(true),
     // fuld side-fejl med retry) — grenen genindfoeres eksplicit, ellers ville en
     // offline-tilstand nu bare rendere en tavst tom side i stedet.
-    if (loanRes.networkError || forecastRes.networkError || seasonSwitchRes.networkError) {
+    if (loanRes.networkError || forecastRes?.networkError || seasonSwitchRes.networkError) {
       throw new Error("network");
     }
     // En fejlet genindlæsning må ikke lade de gamle lånetal stå (kontrol 17/12).
     setLoanData(loanRes.ok ? loanRes.data : null);
     // Et nyere horisontskift under genindlæsningen vinder (kontrol af f28a0093).
-    if (forecastSeqAt === forecastSeq.current) {
+    if (forecastRes && forecastSeqAt === forecastSeq.current) {
       forecastDeferred = deferForecastRef.current?.(forecastRes, forecastSeqAt, seasonsAheadRef.current) ?? false;
       if (!forecastDeferred) {
         setForecast(forecastRes.ok ? forecastRes.data : null);
@@ -537,7 +543,7 @@ export default function FinancePage() {
       setLoadError(true);
     } finally {
       // Et nyere horisont-opslag slukker selv sin indlæsning.
-      if (!forecastDeferred && (forecastSeqAt === -1 || forecastSeqAt === forecastSeq.current)) setForecastLoading(false);
+      if (!forecastDeferred && forecastSeqAt === forecastSeq.current) setForecastLoading(false);
       setLoading(false);
     }
   }, []);
