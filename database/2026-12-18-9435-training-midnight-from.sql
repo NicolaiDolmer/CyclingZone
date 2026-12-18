@@ -66,7 +66,7 @@ CREATE OR REPLACE FUNCTION public.training_previous_date_open(p_team_id uuid, p_
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE v_prev date:=p_tick_date-1; v_start timestamptz; v_end timestamptz; v_season public.seasons%ROWTYPE; v_prev_end date;
-  v_done public.seasons%ROWTYPE; v_final date;
+  v_done public.seasons%ROWTYPE; v_final date; v_cutoff timestamptz;
 BEGIN
   IF NOT public.training_midnight_settled_date(v_prev) THEN RETURN false; END IF;
   IF EXISTS(SELECT 1 FROM public.training_date_work w WHERE w.team_id=p_team_id AND w.tick_date=v_prev) THEN
@@ -93,13 +93,24 @@ BEGIN
       FROM public.race_stage_schedule s JOIN public.races r ON r.id=s.race_id
       WHERE r.season_id=v_done.id AND s.scheduled_at IS NOT NULL;
     IF v_final=v_prev THEN
+      -- The night's cutoff (Opus-genkontrol 18/12, P1): the earliest of the season-end claim
+      -- and the transition's own instant within the date, else the date's end. Teams created
+      -- or back after it, and riders created after it, belong to the next season.
+      SELECT COALESCE(min(m.at),v_end) INTO v_cutoff FROM (
+        SELECT c.claimed_at AS at FROM public.season_end_claims c WHERE c.season_id=v_done.id
+        UNION ALL
+        SELECT (l.meta->>'transition_at')::timestamptz FROM public.admin_log l
+          WHERE l.meta @> jsonb_build_object('from_season_id',v_done.id)
+            AND l.meta->>'transition_at' ~ '^\d{4}-\d{2}-\d{2}T'
+      ) m WHERE m.at>=v_start AND m.at<v_end;
       RETURN EXISTS(SELECT 1 FROM public.teams t
         LEFT JOIN public.season_standings ss ON ss.team_id=t.id AND ss.season_id=v_done.id
         WHERE t.id=p_team_id
           AND t.is_bank IS NOT TRUE AND t.is_frozen IS NOT TRUE AND t.is_test_account IS NOT TRUE
-          AND (t.parked_at IS NULL OR t.parked_at>=v_start) AND (t.created_at IS NULL OR t.created_at<v_end)
+          AND (t.parked_at IS NULL OR t.parked_at>=v_cutoff)
+          AND (t.created_at IS NULL OR t.created_at<v_cutoff) AND (t.comeback_at IS NULL OR t.comeback_at<v_cutoff)
           AND EXISTS(SELECT 1 FROM public.riders rr WHERE rr.team_id=t.id AND rr.is_retired IS NOT TRUE
-            AND (rr.created_at IS NULL OR rr.created_at<v_end) AND (rr.acquired_at IS NULL OR rr.acquired_at<v_end))
+            AND (rr.created_at IS NULL OR rr.created_at<v_cutoff) AND (rr.acquired_at IS NULL OR rr.acquired_at<v_end))
           AND EXISTS(SELECT 1 FROM public.race_stage_schedule s JOIN public.races r ON r.id=s.race_id
             WHERE r.season_id=v_done.id AND r.league_division_id=COALESCE(ss.league_division_id,t.league_division_id)
               AND s.scheduled_at>=v_start AND s.scheduled_at<v_end));
