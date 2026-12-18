@@ -415,8 +415,8 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
     if (existingError) throw existingError;
     if (existingLoan) {
       console.log(`  ↩️  Emergency-lån for team ${teamId} sæson ${seasonId} findes allerede: intet nyt lån, krediteringen tjekkes`);
-      await creditStoredEmergencyLoan(client, { teamId, seasonId, loan: existingLoan, auditCtx });
-      return existingLoan;
+      const creditedNow = await creditStoredEmergencyLoan(client, { teamId, seasonId, loan: existingLoan, auditCtx });
+      return { ...existingLoan, credited_principal: creditedNow };
     }
   }
 
@@ -542,7 +542,7 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
 
   if (creditResult.skipped) {
     console.warn(`  ↩️  emergency_loan-kreditering allerede skrevet for team ${teamId} sæson ${seasonId} — skip (race-defense)`);
-    return loan;
+    return { ...loan, credited_principal: 0 };
   }
 
   await notifyManager(teamId, "emergency_loan",
@@ -578,7 +578,9 @@ export async function createEmergencyLoan(teamId, amountNeeded, supabaseClient =
     );
   }
 
-  return loan;
+  // #9543 · credited_principal = hvad holdet faktisk fik udbetalt i DETTE kald
+  // (0 ved en idempotent genkørsel). Lønrapporten bruger det i stedet for underskuddet.
+  return { ...loan, credited_principal: issuedPrincipal };
 }
 
 // ── Betal rate på et lån ──────────────────────────────────────────────────────

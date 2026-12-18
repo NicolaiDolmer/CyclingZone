@@ -870,6 +870,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     ? 0
     : payrollRiders.reduce((sum, r) => sum + (r.salary || 0), 0);
   let emergencyLoanAmount = 0;
+  let hadWageShortfall = false;
 
   if (!isDailyWageMode && totalSalary > 0) {
     // #9543 · Et nødlån fra en nedbrudt kørsel udbetales før saldotjekket, så
@@ -882,12 +883,15 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     throwIfSupabaseError(freshTeamError, `Could not load balance for ${team.name}`);
     if (!freshTeam) throw new Error(`Could not load balance for ${team.name}`);
     const shortfall = totalSalary - freshTeam.balance;
+    // #9543 · Rapporten viser det, der faktisk blev udbetalt i denne kørsel (0 ved
+    // en idempotent genkørsel), ikke underskuddet. Lønmanglen styrer tælleren.
+    emergencyLoanAmount = recoveredPrincipal;
     if (shortfall > 0) {
       console.log(`  ⚠️  ${team.name}: mangler ${shortfall} pts til løn — opretter nødlån`);
-      await createEmergencyLoanFn(team.id, shortfall, supabaseClient, seasonId);
-      emergencyLoanAmount = shortfall;
+      const emergencyLoan = await createEmergencyLoanFn(team.id, shortfall, supabaseClient, seasonId);
+      emergencyLoanAmount += Number(emergencyLoan?.credited_principal) || 0;
     }
-    if (recoveredPrincipal > 0) emergencyLoanAmount = Math.max(emergencyLoanAmount, recoveredPrincipal);
+    hadWageShortfall = shortfall > 0 || recoveredPrincipal > 0;
     await debitTeam(
       team.id,
       totalSalary,
@@ -929,7 +933,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   const EMERGENCY_LOAN_ESCALATION_STREAK = 2;
   let frozenEarlierThisRun = false;
   const previousEmergencyLoanStreak = team.emergency_loan_streak || 0;
-  const emergencyLoanStreak = emergencyLoanAmount > 0 ? previousEmergencyLoanStreak + 1 : 0;
+  const emergencyLoanStreak = hadWageShortfall ? previousEmergencyLoanStreak + 1 : 0;
   if (emergencyLoanStreak !== previousEmergencyLoanStreak) {
     const { error: streakUpdateError } = await supabaseClient
       .from("teams")

@@ -5355,14 +5355,20 @@ test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlå
 
   // #2301: bruger IKKE createEmergencyLoan-stub — kalder den ægte loanEngine-funktion
   // (default via deps ?? import i economyEngine.js) for at teste hele idempotens-kæden.
-  await processTeamSeasonPayroll(team, seasonId, {
+  const first = await processTeamSeasonPayroll(team, seasonId, {
     supabase,
     processLoanInterest: async () => ({ charged: [] }),
   });
-  await processTeamSeasonPayroll(team, seasonId, {
+  const second = await processTeamSeasonPayroll(team, seasonId, {
     supabase,
     processLoanInterest: async () => ({ charged: [] }),
   });
+
+  // #9543 · rapporten viser det udbetalte beløb i kørslen, og 0 ved genkørslen.
+  assert.equal(first.emergency_loan_amount, 1000);
+  assert.equal(first.emergency_loan_count, 1);
+  assert.equal(second.emergency_loan_amount, 0, "genkørslen udbetalte intet");
+  assert.equal(second.emergency_loan_count, 0);
 
   assert.equal(loansStore.length, 1, "præcis ét emergency-lån skal være oprettet på tværs af begge kørsler");
 
