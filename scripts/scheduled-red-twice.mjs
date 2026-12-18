@@ -12,8 +12,9 @@
 // har ikke kørt selve tjekket.
 //
 // En manuel kørsel af et workflow med en `dry_run`-input beviser kun en rettelse, hvis
-// workflowets `run-name` skriver "(dry-run)" i titlen, og kørslen ikke var en dry-run: en
-// dry-run leverer intet og må ikke ligne en grøn rettelse (#8331).
+// workflowets `run-name` giver rigtige kørsler den eksplicitte markør "(live)", og
+// kørslens titel bærer den. En dry-run leverer intet, og en kørsel uden markør (fx fra før
+// markøren fandtes) kan have været en dry-run; ingen af dem må ligne en rettelse (#8331).
 //
 // Kan et workflow ikke afgøres (for mange ignorerede kørsler) eller ikke læses (API-fejl),
 // står det i issuet som "uafgjort" eller "kunne ikke læses", og issuet lukkes aldrig på
@@ -46,7 +47,7 @@ export function scheduledWorkflows(dir) {
     .map(({ file, text }) => ({
       file,
       name: (/^name:\s*['"]?(.+?)['"]?\s*$/m.exec(text) || [])[1] || file,
-      dryRun: !/^\s+dry_run:\s*$/m.test(text) ? 'none' : /^run-name:.*\(dry-run\)/m.test(text) ? 'marked' : 'unmarked',
+      dryRun: !/^\s+dry_run:\s*$/m.test(text) ? 'none' : /^run-name:.*\(live\)/m.test(text) ? 'marked' : 'unmarked',
     }))
     .sort((a, b) => a.file.localeCompare(b.file));
 }
@@ -71,11 +72,12 @@ export function isGateOnly(jobs) {
  * hvor mere end gate-jobbet kørte, markerer tjekket som rettet (#8331).
  * @returns {null | { state: 'red-twice' | 'fixed-pending' | 'undecided', runs: object[], fix?: object, reason?: string }}
  */
-/** Kan en grøn manuel kørsel bevise en rettelse? Ikke en dry-run, og ikke når det ikke kan ses. */
+/** Kan en grøn manuel kørsel bevise en rettelse? Kun med markøren "(live)" i titlen, når workflowet har dry-run. */
 export function provesFix(run, dryRun = 'none') {
+  if (dryRun === 'none') return true;
   if (dryRun === 'unmarked') return false;
-  if (dryRun === 'marked' && /dry-run/i.test(String(run.displayTitle ?? ''))) return false;
-  return true;
+  const title = String(run.displayTitle ?? '');
+  return title.includes('(live)') && !/dry-run/i.test(title);
 }
 
 export function classify(scheduleRuns, dispatchRuns = [], { scheduleComplete = true, dispatchComplete = true, dryRun = 'none' } = {}) {

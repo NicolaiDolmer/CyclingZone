@@ -1,7 +1,8 @@
 name: Weekly Engine Drift
-# #8331: en dry-run leverer intet, saa den maa ikke ligne en grøn rettelse. Titlen viser
-# det, og scripts/scheduled-red-twice.mjs taeller kun manuelle koersler uden "(dry-run)".
-run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run == 'true' || inputs.dry_run == '1') && 'Weekly Engine Drift (dry-run)' || 'Weekly Engine Drift' }}
+# #8331: en dry-run leverer intet, saa den maa ikke ligne en grøn rettelse. En rigtig manuel
+# koersel faar markoeren "(live)", og scripts/scheduled-red-twice.mjs taeller kun manuelle
+# koersler med den (aeldre koersler uden markoer kan have vaeret dry-runs).
+run-name: ${{ github.event_name != 'workflow_dispatch' && 'Weekly Engine Drift' || ((inputs.dry_run == 'true' || inputs.dry_run == '1') && 'Weekly Engine Drift (dry-run)' || 'Weekly Engine Drift (live)') }}
 
 # Ugentlig motor-rapport paa rigtige loeb mod gates + alarm (#2557, S14).
 # Hver mandag 07:00 dansk tid maaler backend/scripts/ops/weeklyEngineDrift2557.mjs

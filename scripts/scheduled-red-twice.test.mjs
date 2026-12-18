@@ -200,15 +200,17 @@ test('main: et workflow, der ikke kan læses, vælter ikke rapporten og lukker i
   assert.ok(calls.filter((a) => a[0] === 'run' && a[1] === 'list').every((a) => a.includes('--all')));
 });
 
-test('provesFix: en dry-run beviser ingen rettelse, og det gør en kørsel heller ikke, når titlen ikke kan vise det', () => {
+test('provesFix: kun en kørsel med markøren "(live)" beviser en rettelse, når workflowet har dry-run', () => {
   assert.equal(provesFix({ displayTitle: 'X' }), true);
   assert.equal(provesFix({ displayTitle: 'Weekly Engine Drift (dry-run)' }, 'marked'), false);
-  assert.equal(provesFix({ displayTitle: 'Weekly Engine Drift' }, 'marked'), true);
+  assert.equal(provesFix({ displayTitle: 'Weekly Engine Drift (live)' }, 'marked'), true);
+  // En ældre manuel kørsel fra før markøren: kan have været en dry-run, så den beviser intet.
+  assert.equal(provesFix({ displayTitle: 'Weekly Engine Drift' }, 'marked'), false);
   assert.equal(provesFix({ displayTitle: 'Beta' }, 'unmarked'), false);
 });
 
 test('main: grøn dry-run efter to røde planlagte kørsler retter intet (Weekly Engine Drift)', () => {
-  const DRIFT = "name: Drift\nrun-name: ${{ inputs.dry_run == 'true' && 'Drift (dry-run)' || 'Drift' }}\non:\n  schedule:\n    - cron: '0 5 * * 1'\n  workflow_dispatch:\n    inputs:\n      dry_run:\n        default: 'false'\n";
+  const DRIFT = "name: Drift\nrun-name: ${{ github.event_name != 'workflow_dispatch' && 'Drift' || (inputs.dry_run == 'true' && 'Drift (dry-run)' || 'Drift (live)') }}\non:\n  schedule:\n    - cron: '0 5 * * 1'\n  workflow_dispatch:\n    inputs:\n      dry_run:\n        default: 'false'\n";
   const UNMARKED = "name: Uden titel\non:\n  schedule:\n    - cron: '0 5 * * 1'\n  workflow_dispatch:\n    inputs:\n      dry_run:\n        default: 'false'\n";
   const both = mkdtempSync(join(tmpdir(), 'srt-'));
   writeFileSync(join(both, 'd.yml'), DRIFT);
@@ -220,7 +222,11 @@ test('main: grøn dry-run efter to røde planlagte kørsler retter intet (Weekly
   assert.deepEqual(res.findings.map((f) => [f.name, f.state]), [['Drift', 'red-twice'], ['Uden titel', 'red-twice']]);
   const onlyDrift = mkdtempSync(join(tmpdir(), 'srt-'));
   writeFileSync(join(onlyDrift, 'd.yml'), DRIFT);
-  const real = { ...run('2026-12-16', 'success', 4), headBranch: 'main', displayTitle: 'Drift' };
+  // En ældre grøn manuel kørsel uden markør (fra før run-name) retter intet.
+  const old = { ...run('2026-12-15', 'success', 5), headBranch: 'main', displayTitle: 'Drift' };
+  const { gh: gh3 } = fakeGh({ runs: { 'd.yml:schedule': sched, 'd.yml:workflow_dispatch': [old] } });
+  assert.equal(main(['--repo', 'o/r', '--dry-run'], { gh: gh3, log: () => {}, now: NOW, workflowsDir: onlyDrift }).findings[0].state, 'red-twice');
+  const real = { ...run('2026-12-16', 'success', 4), headBranch: 'main', displayTitle: 'Drift (live)' };
   const { gh: gh2 } = fakeGh({ runs: { 'd.yml:schedule': sched, 'd.yml:workflow_dispatch': [dry, real] } });
   assert.equal(main(['--repo', 'o/r', '--dry-run'], { gh: gh2, log: () => {}, now: NOW, workflowsDir: onlyDrift }).findings[0].state, 'fixed-pending');
 });
