@@ -137,14 +137,14 @@ async function main() {
     bothCount += 1;
     for (const [statKey, abilityKey] of Object.entries(LEGACY_STAT_TO_ABILITY)) {
       const stat = Math.min(Math.max(Number(r[statKey]), 50), 85);
-      fieldDelta[statKey] = (fieldDelta[statKey] || 0) + (abilityToLegacyScale(ab[abilityKey]) - stat);
+      fieldDelta[statKey] = (fieldDelta[statKey] || 0) + (abilityToLegacyScale(ab[abilityKey], statKey) - stat);
     }
   }
 
   const lines = [];
   lines.push(`# #9545 før/efter: bestyrelsens holdprofil (PRIVAT, spillertal)`);
   lines.push("");
-  lines.push(`Kørt ${new Date().toISOString()} mod prod, kun læsning. "Før" = i dag (stat_*, NULL→0). "Efter" = kontakten tændt (evnerne omregnet til den gamle skala).`);
+  lines.push(`Kørt ${new Date().toISOString()} mod prod, kun læsning. "Før" = i dag (stat_*, NULL→0). "Efter" = kontakten tændt (gamle tal bevares; kun manglende felter udfyldes ved at regne evnen baglæns gennem afledningen). Forbehold: hold uden gamle tal har ofte grupper inden for ét point af hinanden, så deres profil afgøres af små forskelle; se scorerne nedenfor.`);
   lines.push("");
   lines.push(`Alle ægte hold med ryttere: ${summary.length} (uden gamle tal ${totals.uden}, blandet ${totals.blandet}, kun gamle tal ${totals.kun}). Primær profil skifter på ${changedAll} af dem.`);
   lines.push("");
@@ -154,7 +154,7 @@ async function main() {
     lines.push(`| ${kind} | ${k.teams} | ${k.primary} | ${k.secondary} | ${k.focus} |`);
   }
   lines.push("");
-  lines.push(`Kalibrering, ${bothCount} ryttere med både gamle tal og evner. Gennemsnitlig forskel (evne omregnet − gammelt tal); 0 ville betyde ingen udvikling:`);
+  lines.push(`Kalibrering, ${bothCount} ryttere med både gamle tal og evner. Gennemsnitlig forskel (evne regnet baglæns − gammelt tal). Bruges IKKE af profilen, der beholder de gamle tal; vises kun for at se, hvor meget evnerne er drevet:`);
   lines.push("");
   lines.push(Object.entries(fieldDelta).map(([k, v]) => `${k} ${(v / Math.max(bothCount, 1)).toFixed(1)}`).join(" · "));
   lines.push("");

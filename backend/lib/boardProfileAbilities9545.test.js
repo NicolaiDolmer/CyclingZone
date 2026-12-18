@@ -1,7 +1,8 @@
-// #9545 · Bestyrelsens holdprofil fra evnerne 1-99, bag board_profile_abilities_9545.
+// #9545 · Bestyrelsens holdprofil tæller ryttere uden gamle tal, bag board_profile_abilities_9545.
 //
-// Dækker: hold uden gamle tal, blandede hold og hold med kun gamle tal; slukket kontakt =
-// uændret adfærd; kalibreringen (hold med gamle tal beholder deres profil).
+// Dækker: hold uden gamle tal, blandede hold og hold med kun gamle tal (også tæt på et
+// profilskift); slukket = uændret returkontrakt; sæsonskiftets læsesti slukket og tændt.
+// Alle flagopslag får et fast ur (AGENTS regel 16).
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -19,11 +20,19 @@ import {
   resolveBoardIdentityRiderSelect,
 } from "./boardProfileAbilities9545.js";
 import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
-import { deriveTeamIdentityProfile, computeSeasonOneIdentity } from "./boardIdentity.js";
+import {
+  deriveTeamIdentityProfile,
+  computeSeasonOneIdentity,
+  normalizeBoardRider,
+  calculateTeamSpecializationScores,
+} from "./boardIdentity.js";
 import { computeU25StatSum, U25_ABILITY_KEYS } from "./boardGoals.js";
 import { deriveAbilities } from "./abilityDerivation.js";
+import { loadHumanSeasonEndTeams } from "./economyEngine.js";
 import { STAGE_FLAGS } from "./stageFlagCatalog.js";
 
+const FIXED_NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
+const now = () => FIXED_NOW;
 const STAT_KEYS = Object.keys(LEGACY_STAT_TO_ABILITY);
 
 const SPRINTER = { stat_fl: 72, stat_bj: 55, stat_kb: 60, stat_bk: 64, stat_tt: 58, stat_bro: 60, stat_sp: 80, stat_acc: 78, stat_udh: 62, stat_mod: 62, stat_res: 68, stat_ftr: 60 };
@@ -31,13 +40,17 @@ const CLIMBER = { stat_fl: 62, stat_bj: 80, stat_kb: 76, stat_bk: 68, stat_tt: 7
 const PUNCHEUR = { stat_fl: 70, stat_bj: 62, stat_kb: 66, stat_bk: 78, stat_tt: 60, stat_bro: 76, stat_sp: 66, stat_acc: 70, stat_udh: 66, stat_mod: 74, stat_res: 64, stat_ftr: 70 };
 
 let seq = 0;
-function legacyRider(stats, { u25 = false, nation = "DK" } = {}) {
+function legacyRider(stats, { u25 = false, nation = "DK", prl = null } = {}) {
   seq += 1;
-  return { id: `r${seq}`, firstname: "R", lastname: String(seq), is_u25: u25, nationality_code: nation, popularity: 30, uci_points: 40, ...stats };
+  return {
+    id: `r${seq}`, firstname: "R", lastname: String(seq), is_u25: u25, nationality_code: nation,
+    popularity: 30, uci_points: 40, reputation: 0, stat_prl: prl, ...stats,
+  };
 }
 function withoutStats(rider) {
   const out = { ...rider };
   for (const k of STAT_KEYS) out[k] = null;
+  out.stat_prl = null;
   return out;
 }
 /** Evnerne præcis som afledningen giver dem fra de gamle tal (PCM-stien, uden fysiologi). */
@@ -52,6 +65,11 @@ function withAlias(rider, abilities = abilitiesFromStats(rider)) {
 function team(riders) {
   return { id: "t1", division: 2, riders };
 }
+function scoresOf(riders) {
+  const normalized = riders.map(normalizeBoardRider);
+  const u25Share = normalized.filter((r) => r.is_u25).length / Math.max(normalized.length, 1);
+  return calculateTeamSpecializationScores(normalized, u25Share);
+}
 
 const sprintSquad = () => [
   ...Array.from({ length: 6 }, () => legacyRider(SPRINTER)),
@@ -63,7 +81,7 @@ const climbSquad = () => [
   ...Array.from({ length: 3 }, () => legacyRider(SPRINTER, { u25: true })),
 ];
 
-function fakeSupabase(flagValue, { fail = false } = {}) {
+function fakeFlagClient(flagValue, { fail = false } = {}) {
   return {
     from(table) {
       assert.equal(table, "app_config");
@@ -95,20 +113,19 @@ test("kontakten står i stage-kataloget under bestyrelsen", () => {
   assert.equal(entry.area, "board");
 });
 
-test("slukket, manglende række eller opslagsfejl giver præcis den gamle select-streng", async () => {
-  assert.equal(await resolveBoardIdentityRiderSelect(fakeSupabase("off")), BOARD_IDENTITY_RIDER_SELECT);
-  assert.equal(await resolveBoardIdentityRiderSelect(fakeSupabase(undefined)), BOARD_IDENTITY_RIDER_SELECT);
-  assert.equal(await resolveBoardIdentityRiderSelect(fakeSupabase("on", { fail: true })), BOARD_IDENTITY_RIDER_SELECT);
-  assert.equal(await resolveBoardIdentityRiderSelect(fakeSupabase("beta")), BOARD_IDENTITY_RIDER_SELECT);
+test("slukket, manglende række, beta eller opslagsfejl giver præcis den gamle select-streng", async () => {
+  for (const client of [fakeFlagClient("off"), fakeFlagClient(undefined), fakeFlagClient("beta"), fakeFlagClient("on", { fail: true })]) {
+    assert.equal(await resolveBoardIdentityRiderSelect(client, { now }), BOARD_IDENTITY_RIDER_SELECT);
+  }
   assert.equal(
-    await resolveBoardIdentityRiderSelect(fakeSupabase("off"), { prefix: "team_id" }),
+    await resolveBoardIdentityRiderSelect(fakeFlagClient("off"), { prefix: "team_id", now }),
     `team_id, ${BOARD_IDENTITY_RIDER_SELECT}`,
   );
-  assert.equal(await isBoardProfileAbilitiesEnabled(null), false);
+  assert.equal(await isBoardProfileAbilitiesEnabled(null, { now }), false);
 });
 
 test("tændt: select-strengen joiner evnerne under aliaset og dækker U25-nøglerne", async () => {
-  const select = await resolveBoardIdentityRiderSelect(fakeSupabase("on"), { prefix: "team_id" });
+  const select = await resolveBoardIdentityRiderSelect(fakeFlagClient("on"), { prefix: "team_id", now });
   assert.ok(select.startsWith(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}, `));
   assert.match(select, /board_abilities:rider_derived_abilities\(/);
   for (const k of U25_ABILITY_KEYS) assert.ok(BOARD_ABILITY_KEYS.includes(k), k);
@@ -116,48 +133,106 @@ test("tændt: select-strengen joiner evnerne under aliaset og dækker U25-nøgle
   assert.equal(boardIdentityRiderSelectFor(false), BOARD_IDENTITY_RIDER_SELECT);
 });
 
-// ── Kalibreringen ─────────────────────────────────────────────────────────
+// ── Slukket = uændret kontrakt ─────────────────────────────────────────────
 
-test("omregningen er den omvendte af afledningen (50→1, 85→99)", () => {
-  assert.equal(abilityToLegacyScale(1), 50);
-  assert.equal(abilityToLegacyScale(99), 85);
-  assert.equal(abilityToLegacyScale(50), 67.5);
+test("slukket: normalizeBoardRider returnerer præcis den gamle kontrakt", () => {
+  const rider = legacyRider(SPRINTER);
+  assert.deepEqual(normalizeBoardRider(rider), {
+    id: rider.id,
+    firstname: "R",
+    lastname: rider.lastname,
+    name: `R ${rider.lastname}`,
+    is_u25: false,
+    nationality_code: "DK",
+    uci_points: 40,
+    popularity: 30,
+    reputation: 0,
+    ...SPRINTER,
+  });
+  // En rytter uden gamle tal og uden alias får 0 som før.
+  const bare = normalizeBoardRider(withoutStats(rider));
+  for (const k of STAT_KEYS) assert.equal(bare[k], 0, k);
+  assert.deepEqual(Object.keys(bare).sort(), Object.keys(normalizeBoardRider(rider)).sort());
+});
+
+test("tændt: returformen er den samme som slukket, kun tallene udfyldes", () => {
+  const rider = legacyRider(CLIMBER);
+  const off = normalizeBoardRider(withoutStats(rider));
+  const on = normalizeBoardRider(withAlias(withoutStats(rider), abilitiesFromStats(rider)));
+  assert.deepEqual(Object.keys(on).sort(), Object.keys(off).sort());
+});
+
+// ── Baglæns gennem afledningen ─────────────────────────────────────────────
+
+test("hvert felt regnes tilbage gennem afledningen, også de tre blandede", () => {
+  for (let i = 0; i < 400; i += 1) {
+    const stats = { id: `rt${i}` };
+    for (const k of STAT_KEYS) stats[k] = 50 + ((i * 7 + k.length * 13 + k.charCodeAt(5) * 3) % 36);
+    const back = legacyStatsFromAbilities({ id: stats.id, [BOARD_ABILITIES_ALIAS]: abilitiesFromStats(stats) });
+    for (const k of STAT_KEYS) {
+      // Aggression mister information, hvor afledningen clamper støjen; højst ét trin.
+      const tolerance = k === "stat_ftr" ? 1 : 0.25;
+      assert.ok(Math.abs(back[k] - stats[k]) <= tolerance, `${k}: ${stats[k]} → ${back[k]}`);
+    }
+  }
   assert.equal(abilityToLegacyScale(null), null);
   assert.equal(abilityToLegacyScale("x"), null);
-  assert.equal(abilityToLegacyScale(140), 85);
-  // Gamle tal inden for 50-85 kommer tilbage inden for afrundingen (35/98 ≈ 0,36 pr. evne-point).
-  for (const stat of [50, 55, 61, 68, 74, 80, 85]) {
-    const ability = deriveAbilities({}, { stat_fl: stat }).flat;
-    assert.ok(Math.abs(abilityToLegacyScale(ability) - stat) <= 0.2, `${stat} → ${ability}`);
+});
+
+test("enkeltstart: en prolog-styrke på en gammel rytter flytter ikke hans enkeltstartstal", () => {
+  const rider = legacyRider({ ...SPRINTER, stat_tt: 58 }, { prl: 80 });
+  const onRow = withAlias(rider); // evnen time_trial bærer prologen
+  assert.equal(normalizeBoardRider(onRow).stat_tt, 58);
+});
+
+test("brosten og aggression: rytter uden gamle tal løses med egen holdbarhed og eget id", () => {
+  const source = legacyRider(PUNCHEUR);
+  const back = legacyStatsFromAbilities(withAlias(withoutStats(source), abilitiesFromStats(source)));
+  assert.ok(Math.abs(back.stat_bro - PUNCHEUR.stat_bro) <= 0.25, `bro ${back.stat_bro}`);
+  assert.ok(Math.abs(back.stat_ftr - PUNCHEUR.stat_ftr) <= 1, `ftr ${back.stat_ftr}`);
+});
+
+// ── Kun gamle tal: ingen ændring, heller ikke tæt på et profilskift ────────
+
+test("kun gamle tal: tændt giver præcis samme scorer og profil, også når evnerne afviger", () => {
+  for (const squad of [sprintSquad(), climbSquad()]) {
+    // Evner der IKKE svarer til de gamle tal (fx fysiologi-afledte eller udviklede).
+    const drifted = squad.map((r) => {
+      const ab = abilitiesFromStats(r);
+      return withAlias(r, { ...ab, climbing: Math.min(99, ab.climbing + 20), tempo: Math.min(99, ab.tempo + 20), endurance: Math.min(99, ab.endurance + 20) });
+    });
+    assert.deepEqual(scoresOf(drifted), scoresOf(squad));
+    assert.deepEqual(deriveTeamIdentityProfile({ team: team(drifted) }), deriveTeamIdentityProfile({ team: team(squad) }));
+    assert.deepEqual(
+      computeSeasonOneIdentity({ team: team(squad), riders: drifted }),
+      computeSeasonOneIdentity({ team: team(squad), riders: squad }),
+    );
   }
 });
 
-test("rytter uden evne-række (eller slukket) læses fra stat_* som før", () => {
-  assert.equal(legacyStatsFromAbilities(legacyRider(SPRINTER)), null);
-  assert.equal(legacyStatsFromAbilities({ [BOARD_ABILITIES_ALIAS]: [] }), null);
-  const partial = legacyStatsFromAbilities({ ...legacyRider(SPRINTER), [BOARD_ABILITIES_ALIAS]: { sprint: 99 } });
-  assert.equal(partial.stat_sp, 85);
-  assert.equal(partial.stat_fl, SPRINTER.stat_fl, "manglende evne falder tilbage til det gamle tal");
+test("trup tæt på et profilskift (sprint lige over klassement) skifter ikke ved tænding", () => {
+  // Sprintere og klatrere afstemt, så sprint og gc ligger inden for ét point.
+  const nearTie = [
+    ...Array.from({ length: 5 }, () => legacyRider({ ...SPRINTER, stat_sp: 79, stat_acc: 77 })),
+    ...Array.from({ length: 5 }, () => legacyRider({ ...CLIMBER, stat_bj: 78, stat_kb: 73, stat_tt: 76 })),
+  ];
+  const off = scoresOf(nearTie);
+  assert.ok(Math.abs(off.sprint - off.gc) <= 1.5, `ikke tæt nok: sprint ${off.sprint}, gc ${off.gc}`);
+  // Evnerne med prolog og udvikling, der på en ren omregning ville vippe profilen.
+  const onRows = nearTie.map((r) => {
+    const ab = abilitiesFromStats({ ...r, stat_prl: 85 });
+    return withAlias(r, { ...ab, climbing: Math.min(99, ab.climbing + 6) });
+  });
+  const before = deriveTeamIdentityProfile({ team: team(nearTie) });
+  const after = deriveTeamIdentityProfile({ team: team(onRows) });
+  assert.equal(after.primary_specialization, before.primary_specialization);
+  assert.equal(after.secondary_specialization, before.secondary_specialization);
+  assert.deepEqual(scoresOf(onRows), off);
 });
 
-// ── Slukket = uændret ──────────────────────────────────────────────────────
+// ── Hold uden gamle tal og blandede hold ───────────────────────────────────
 
-test("slukket: rækker uden alias giver samme profil, også med sæsonskiftets egen evne-join", () => {
-  const riders = sprintSquad();
-  const before = deriveTeamIdentityProfile({ team: team(riders) });
-  // economyEngine/weekendFinalization joiner rider_derived_abilities (U25-målet) uden alias.
-  const withSeasonEndJoin = riders.map((r) => ({ ...r, rider_derived_abilities: abilitiesFromStats(withoutStats(r)) }));
-  const after = deriveTeamIdentityProfile({ team: team(withSeasonEndJoin) });
-  assert.deepEqual(after, before);
-  assert.equal(before.primary_specialization, "sprint");
-  // U25-summen er uændret for rækker uden alias.
-  const noJoin = riders.map((r) => ({ ...r }));
-  assert.equal(computeU25StatSum(noJoin), computeU25StatSum(riders));
-});
-
-// ── Hold uden gamle tal ────────────────────────────────────────────────────
-
-test("hold uden gamle tal: slukket ser nuller, tændt ser den rigtige profil", () => {
+test("hold uden gamle tal: slukket ser nuller, tændt ser holdets rigtige profil", () => {
   const legacy = climbSquad();
   const offRows = legacy.map(withoutStats);
   const onRows = legacy.map((r) => withAlias(withoutStats(r), abilitiesFromStats(r)));
@@ -166,45 +241,83 @@ test("hold uden gamle tal: slukket ser nuller, tændt ser den rigtige profil", (
   const on = deriveTeamIdentityProfile({ team: team(onRows) });
   const truth = deriveTeamIdentityProfile({ team: team(legacy) });
 
-  // Fejlen (slukket): alle evne-scorer er 0, så kun U25-andelen tæller.
   assert.equal(off.primary_specialization, "youth");
-  // Rettelsen (tændt): samme profil som holdets rigtige evner giver.
   assert.equal(on.primary_specialization, truth.primary_specialization);
   assert.equal(on.primary_specialization, "gc");
   assert.equal(on.secondary_specialization, truth.secondary_specialization);
 });
 
-test("hold uden gamle tal: U25-målet tæller evnerne via aliaset", () => {
-  const riders = climbSquad().map((r) => withAlias(withoutStats(r), Object.fromEntries(BOARD_ABILITY_KEYS.map((k) => [k, 40]))));
-  const u25 = riders.filter((r) => r.is_u25).length;
-  assert.equal(computeU25StatSum(riders), u25 * U25_ABILITY_KEYS.length * 40);
-  assert.equal(computeU25StatSum(riders.map(({ [BOARD_ABILITIES_ALIAS]: _drop, ...r }) => r)), 0);
-});
-
-// ── Blandet hold ───────────────────────────────────────────────────────────
-
 test("blandet hold: ryttere med og uden gamle tal tæller på samme skala", () => {
   const legacy = sprintSquad();
-  // Halvdelen født med de nye evner (ingen stat_*), resten gamle ryttere uden evne-række.
-  const mixed = legacy.map((r, i) => (i % 2 === 0 ? withAlias(withoutStats(r), abilitiesFromStats(r)) : r));
-
+  const mixed = legacy.map((r, i) => (i % 2 === 0 ? withAlias(withoutStats(r), abilitiesFromStats(r)) : withAlias(r)));
   const truth = deriveTeamIdentityProfile({ team: team(legacy) });
   const on = deriveTeamIdentityProfile({ team: team(mixed) });
   assert.equal(on.primary_specialization, truth.primary_specialization);
   assert.equal(on.secondary_specialization, truth.secondary_specialization);
 });
 
-// ── Kun gamle tal (kalibreringen) ──────────────────────────────────────────
+// ── Sæsonskiftets læsesti (economyEngine.loadHumanSeasonEndTeams) ─────────
 
-test("kun gamle tal: tændt giver samme profil og næsten samme scorer som slukket", () => {
-  for (const squad of [sprintSquad(), climbSquad()]) {
-    const off = deriveTeamIdentityProfile({ team: team(squad) });
-    const on = deriveTeamIdentityProfile({ team: team(squad.map((r) => withAlias(r))) });
-    assert.equal(on.primary_specialization, off.primary_specialization);
-    assert.equal(on.secondary_specialization, off.secondary_specialization);
-    assert.equal(on.youth_level, off.youth_level);
-    const s1Off = computeSeasonOneIdentity({ team: team(squad), riders: squad });
-    const s1On = computeSeasonOneIdentity({ team: team(squad), riders: squad.map((r) => withAlias(r)) });
-    assert.deepEqual(s1On, s1Off);
-  }
+function seasonEndClient({ flagValue, riders }) {
+  const seen = { riderSelect: null };
+  const ranged = (rows) => ({
+    eq() { return this; },
+    in() { return this; },
+    order() { return this; },
+    range(from, to) { return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); },
+  });
+  const embed = (select, rider) => {
+    const out = { ...rider.row };
+    const aliased = select.includes(`${BOARD_ABILITIES_ALIAS}:rider_derived_abilities(`);
+    const plain = /(^|[ ,])rider_derived_abilities\(/.test(select);
+    if (aliased) out[BOARD_ABILITIES_ALIAS] = { ...rider.abilities };
+    if (plain) out.rider_derived_abilities = { ...rider.abilities };
+    return out;
+  };
+  const client = {
+    from(table) {
+      if (table === "app_config") return fakeFlagClient(flagValue).from(table);
+      if (table === "teams") return { select() { return ranged([{ id: "t1", division: 2, is_ai: false }]); } };
+      if (table === "board_profiles") return { select() { return ranged([]); } };
+      if (table === "riders") {
+        return {
+          select(select) {
+            seen.riderSelect = select;
+            return ranged(riders.map((r) => embed(select, r)));
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+  return { client, seen };
+}
+
+test("sæsonskiftet: slukket bruger den gamle select og U25-join; tændt aliaset; U25 ens", async () => {
+  const source = climbSquad();
+  const riders = source.map((r) => ({ row: { team_id: "t1", ...withoutStats(r) }, abilities: abilitiesFromStats(r) }));
+
+  const off = seasonEndClient({ flagValue: "off", riders });
+  const [offTeam] = await loadHumanSeasonEndTeams(off.client, { now });
+  assert.equal(
+    off.seen.riderSelect,
+    `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`,
+  );
+  assert.ok(offTeam.riders.every((r) => !(BOARD_ABILITIES_ALIAS in r)));
+
+  const on = seasonEndClient({ flagValue: "on", riders });
+  const [onTeam] = await loadHumanSeasonEndTeams(on.client, { now });
+  assert.equal(on.seen.riderSelect, boardIdentityRiderSelectFor(true, { prefix: "team_id" }));
+  assert.ok(onTeam.riders.every((r) => BOARD_ABILITIES_ALIAS in r && !("rider_derived_abilities" in r)));
+
+  // U25-målet: samme evner før og efter, nu via aliaset.
+  assert.ok(computeU25StatSum(offTeam.riders) > 0);
+  assert.equal(computeU25StatSum(onTeam.riders), computeU25StatSum(offTeam.riders));
+
+  // Profilen: slukket ser nuller, tændt holdets rigtige profil.
+  assert.equal(deriveTeamIdentityProfile({ team: offTeam }).primary_specialization, "youth");
+  assert.equal(
+    deriveTeamIdentityProfile({ team: onTeam }).primary_specialization,
+    deriveTeamIdentityProfile({ team: team(source) }).primary_specialization,
+  );
 });

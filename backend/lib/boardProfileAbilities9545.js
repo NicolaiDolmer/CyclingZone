@@ -1,4 +1,4 @@
-// #9545 · Bestyrelsens holdprofil læser evnerne 1-99 i stedet for de gamle stat_*.
+// #9545 · Bestyrelsens holdprofil tæller også ryttere uden de gamle stat_*.
 //
 // Fejlen: boardIdentity.normalizeBoardRider og calculateTeamSpecializationScores læste
 // stat_* med NULL → 0. Ryttere født med de nye evner har ingen stat_*, så bestyrelsen
@@ -8,26 +8,22 @@
 //  1. Rytterforespørgslerne joiner rider_derived_abilities under aliaset `board_abilities`.
 //     Aliaset findes KUN når kontakten er tændt, så de rene funktioner kan afgøre kilden ud
 //     fra data alene. Slukket = samme select-streng som før, og intet nyt felt på rækkerne.
-//  2. normalizeBoardRider oversætter evnerne til den gamle skala, felt for felt, med den
-//     samme kobling som evnerne blev afledt med (abilityDerivation.js fallback-stien).
-//     Grupperingen i calculateTeamSpecializationScores er derfor uændret.
-//  3. computeU25StatSum (U25-målet) læser også aliaset, så U25-målet ikke falder tilbage
+//  2. normalizeBoardRider udfylder KUN de gamle felter, der mangler (NULL), ud fra evnerne.
+//     Et felt med et gammelt tal beholder det uændret. Et hold med gamle tal får derfor
+//     præcis samme profil som i dag; kun ryttere uden gamle tal skifter fra 0 til et tal.
+//  3. Hvert manglende felt regnes baglæns gennem selve afledningen (deriveAbilities): det
+//     gamle tal, der ville have givet den observerede evne. Felter, hvor afledningen blander
+//     andet ind (brosten, aggression), løses hver for sig med samme input som afledningen
+//     bruger. Ingen afledningskonstanter kopieres hertil.
+//  4. computeU25StatSum (U25-målet) læser også aliaset, så U25-målet ikke falder tilbage
 //     til stat_* (→ 0) for ryttere uden gamle tal.
 //
-// Kalibrering (hvorfor tilbage til den gamle skala og ikke 1-99 direkte):
-//   Profilen er argmax over seks tal. Fire af dem er rene gennemsnit og er skala-frie, men
-//   `youth` = U25-andel·100 + 0,15·score og `balanced` = 0,92·score blander en fast andel
-//   ind. På 1-99-skalaen (median langt under PCM's ~65-75) ville U25-andelen veje relativt
-//   tungere, og mange hold ville springe til "ungdom" uden at holdet havde ændret sig.
-//   Evnerne er afledt lineært af PCM: pcmFrac = (stat − 50) / 35, evne = 1 + 98·pcmFrac
-//   (CALIBRATION.pcmFloor/pcmCeil). Den omvendte funktion giver en rytter med gamle tal
-//   præcis hans gamle tal tilbage (± afrunding, ± den udvikling han har fået siden), så
-//   tærsklerne beholder deres betydning. Grænser: stat under 50 og over 85 er clampet i
-//   afledningen og kommer tilbage som 50 og 85. Ryttere med fysiologi-afledte evner (v3)
-//   lander på samme skala som alle andre.
+// Hvorfor den gamle skala og ikke 1-99 direkte: profilens tærskler er sat på den gamle
+// skala og blander en fast andel ind, så en anden skala ville flytte hold uden grund.
+// Målinger og kalibrering ligger i den private før/efter-rapport (#9545), ikke her.
 
 import { readFlagStage } from "./featureStage.js";
-import { CALIBRATION } from "./abilityDerivation.js";
+import { CALIBRATION, deriveAbilities } from "./abilityDerivation.js";
 import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 
 export const BOARD_PROFILE_ABILITIES_FLAG_KEY = "board_profile_abilities_9545";
@@ -37,9 +33,15 @@ export function evaluateBoardProfileAbilitiesFlag(value) {
   return value === "on";
 }
 
-/** Fejl i opslaget = slukket (readFlagStage giver null ved fejl). */
-export async function isBoardProfileAbilitiesEnabled(supabase) {
-  return evaluateBoardProfileAbilitiesFlag(await readFlagStage(supabase, BOARD_PROFILE_ABILITIES_FLAG_KEY));
+/**
+ * Fejl i opslaget = slukket (readFlagStage giver null ved fejl).
+ * `now` sendes videre til flagcachen (AGENTS regel 16: prøver bruger et fast ur).
+ * @param {any} supabase
+ * @param {{ now?: () => number }} [options]
+ */
+export async function isBoardProfileAbilitiesEnabled(supabase, { now } = {}) {
+  const opts = now ? { now } : undefined;
+  return evaluateBoardProfileAbilitiesFlag(await readFlagStage(supabase, BOARD_PROFILE_ABILITIES_FLAG_KEY, opts));
 }
 
 /** Aliaset på den joinede evne-række. Kun til stede når kontakten er tændt. */
@@ -53,11 +55,14 @@ export const BOARD_ABILITY_KEYS = Object.freeze([
   "punch", "endurance", "recovery", "durability", "descending", "cobblestone", "positioning", "aggression",
 ]);
 
-// Gammelt felt → evne. Samme kobling som abilityDerivation.deriveAbilities' PCM-sti:
-//   stat_sp→sprint, stat_acc→acceleration, stat_bk→punch, stat_kb→tempo, stat_bj→climbing,
-//   stat_tt→time_trial, stat_fl→flat, stat_udh→endurance, stat_res→recovery,
-//   stat_mod→durability, stat_bro→cobblestone (0,85·bro + 0,15·durability),
-//   stat_ftr→aggression (0,85·ftr + egen støj).
+// Gammelt felt → den evne, afledningen (abilityDerivation.deriveAbilities, PCM-stien)
+// bygger af det. Tre felter er ikke en ren omskalering og løses særskilt nedenfor:
+//   stat_tt  → time_trial: afledningen tager det bedste af enkeltstart og prolog. En rytter
+//              uden gamle tal har ingen prolog, så evnen svarer til enkeltstarten alene.
+//   stat_bro → cobblestone: afledningen blander holdbarhed ind; løses med rytterens egen
+//              (udfyldte) stat_mod som input.
+//   stat_ftr → aggression: afledningen lægger rytter-bestemt støj oveni; løses med
+//              rytterens id som input, så støjen trækkes præcis fra.
 export const LEGACY_STAT_TO_ABILITY = Object.freeze({
   stat_fl: "flat",
   stat_bj: "climbing",
@@ -81,9 +86,11 @@ export function withBoardAbilitiesEmbed(baseSelect) {
 /**
  * Bestyrelsens rytter-select efter kontakten. Slukket (eller opslagsfejl) = præcis
  * BOARD_IDENTITY_RIDER_SELECT. `prefix` (fx "team_id") sættes foran i begge tilfælde.
+ * @param {any} supabase
+ * @param {{ prefix?: string, now?: () => number }} [options]
  */
-export async function resolveBoardIdentityRiderSelect(supabase, { prefix = "" } = {}) {
-  const enabled = await isBoardProfileAbilitiesEnabled(supabase);
+export async function resolveBoardIdentityRiderSelect(supabase, { prefix = "", now } = {}) {
+  const enabled = await isBoardProfileAbilitiesEnabled(supabase, { now });
   return boardIdentityRiderSelectFor(enabled, { prefix });
 }
 
@@ -100,27 +107,88 @@ export function readBoardAbilities(rider) {
   return value && typeof value === "object" ? value : null;
 }
 
-/** Evne 1-99 → den gamle skala (omvendt af afledningen). Ikke-tal → null. */
-export function abilityToLegacyScale(value) {
+function finiteOrNull(value) {
   if (value == null || value === "") return null;
   const v = Number(value);
-  if (!Number.isFinite(v)) return null;
-  const frac = (Math.min(Math.max(v, 1), 99) - 1) / 98;
-  const legacy = CALIBRATION.pcmFloor + frac * (CALIBRATION.pcmCeil - CALIBRATION.pcmFloor);
-  return Math.round(legacy * 10) / 10;
+  return Number.isFinite(v) ? v : null;
 }
 
 /**
- * De gamle felter udfyldt fra evnerne, eller null hvis rytteren ingen evne-række har.
- * Et felt hvis evne mangler (null) får det gamle tal, hvis det findes, ellers 0 som før.
+ * Det gamle tal, der gennem afledningen giver evnen `target`. Afledningen er ikke-faldende
+ * i det gamle tal; afrundingen gør den trappeformet, så svaret er midten af det interval,
+ * der giver præcis `target`. Udenfor afledningens spænd clampes til gulv/loft.
+ */
+function invertThroughDerivation(abilityKey, target, rowFor) {
+  const lo = CALIBRATION.pcmFloor;
+  const hi = CALIBRATION.pcmCeil;
+  const abilityAt = (stat) => Number(deriveAbilities({}, rowFor(stat))[abilityKey]);
+  if (target <= abilityAt(lo)) return lo;
+  if (target >= abilityAt(hi)) return hi;
+  // Mindste stat med evne >= t.
+  const firstAtLeast = (t) => {
+    /** @type {number} */
+    let a = lo;
+    /** @type {number} */
+    let b = hi;
+    for (let i = 0; i < 20; i += 1) {
+      const mid = (a + b) / 2;
+      if (abilityAt(mid) >= t) b = mid; else a = mid;
+    }
+    return b;
+  };
+  const start = firstAtLeast(target);
+  const end = target + 1 > abilityAt(hi) ? hi : firstAtLeast(target + 1);
+  return Math.round(((start + end) / 2) * 10) / 10;
+}
+
+// Svar for felter, der ikke afhænger af rytteren, huskes (afledningen er deterministisk).
+const inverseMemo = new Map();
+function memoInverse(key, compute) {
+  if (inverseMemo.has(key)) return inverseMemo.get(key);
+  const value = compute();
+  if (inverseMemo.size > 50_000) inverseMemo.clear();
+  inverseMemo.set(key, value);
+  return value;
+}
+
+/** Evne 1-99 → det gamle tal for et felt uden blanding (ren omskalering i afledningen). */
+export function abilityToLegacyScale(value, statKey = "stat_fl") {
+  const v = finiteOrNull(value);
+  if (v == null) return null;
+  const abilityKey = LEGACY_STAT_TO_ABILITY[statKey];
+  return memoInverse(`${statKey}:${v}`, () => invertThroughDerivation(abilityKey, v, (stat) => ({ [statKey]: stat })));
+}
+
+/**
+ * De gamle felter for en rytter med evne-række: et felt med et gammelt tal beholder det;
+ * et manglende felt udfyldes baglæns fra evnen. Null hvis rytteren ingen evne-række har.
+ * Et felt hvis evne også mangler forbliver 0 som før.
  */
 export function legacyStatsFromAbilities(rider) {
   const abilities = readBoardAbilities(rider);
   if (!abilities) return null;
   const out = {};
+  const resolved = (statKey) => finiteOrNull(rider?.[statKey]);
+
   for (const [statKey, abilityKey] of Object.entries(LEGACY_STAT_TO_ABILITY)) {
-    const mapped = abilityToLegacyScale(abilities[abilityKey]);
-    out[statKey] = mapped ?? Number(rider?.[statKey] || 0);
+    if (statKey === "stat_bro" || statKey === "stat_ftr") continue;
+    const own = resolved(statKey);
+    out[statKey] = own ?? abilityToLegacyScale(abilities[abilityKey], statKey) ?? 0;
   }
+
+  // Brosten: afledningen blander holdbarhed ind, så den løses med rytterens stat_mod.
+  const ownBro = resolved("stat_bro");
+  const cobble = finiteOrNull(abilities.cobblestone);
+  out.stat_bro = ownBro ?? (cobble == null ? 0 : memoInverse(`stat_bro:${cobble}:${out.stat_mod}`, () => invertThroughDerivation(
+    "cobblestone", cobble, (stat) => ({ stat_bro: stat, stat_mod: out.stat_mod }),
+  )));
+
+  // Aggression: afledningen lægger rytter-bestemt støj oveni, så den løses med rytterens id.
+  const ownFtr = resolved("stat_ftr");
+  const aggression = finiteOrNull(abilities.aggression);
+  out.stat_ftr = ownFtr ?? (aggression == null ? 0 : invertThroughDerivation(
+    "aggression", aggression, (stat) => ({ id: rider?.id ?? null, stat_ftr: stat }),
+  ));
+
   return out;
 }

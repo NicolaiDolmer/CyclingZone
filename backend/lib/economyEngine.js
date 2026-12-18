@@ -164,7 +164,11 @@ async function fetchAllRowsOrThrow(buildQuery, message) {
   }
 }
 
-export async function loadHumanSeasonEndTeams(supabaseClient) {
+/**
+ * @param {any} supabaseClient
+ * @param {{ now?: () => number }} [options] fast ur til flagopslaget (prøver, #9545)
+ */
+export async function loadHumanSeasonEndTeams(supabaseClient, { now } = {}) {
   // #2951 (opfølgning på #2907/#2932): teams-filtret er på 156 menneskehold
   // 25/7 og vokser med hver signup — samme vækstdriver, langsommere end riders,
   // men samme bug-klasse hvis den passerer 1000 rækker. Pagineret via
@@ -195,7 +199,7 @@ export async function loadHumanSeasonEndTeams(supabaseClient) {
   // fetchAllRows paginerer; .order("id") gør siderne stabile (supabasePagination.js).
   // #9545 · Tændt: evnerne joines under aliaset board_abilities (dækker U25-nøglerne),
   // så holdprofilen og U25-målet læser evnerne. Slukket: præcis samme select som før.
-  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabaseClient);
+  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
   const seasonEndRiderSelect = boardAbilitiesOn
     ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
     : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;

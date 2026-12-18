@@ -219,11 +219,11 @@ export function normalizeBoardRider(rider = {}) {
   });
 
   // #9545 · Med kontakten tændt bærer rækken evnerne under aliaset `board_abilities`
-  // (kun da). De oversættes til den gamle skala, så profilens gruppering og tærskler
-  // er uændrede. Uden evne-række (eller slukket) læses stat_* præcis som før.
+  // (kun da). Manglende gamle felter udfyldes fra evnerne; felter med et gammelt tal er
+  // uændrede. Uden evne-række (eller slukket) læses stat_* præcis som før, og
+  // returværdien har samme form.
   const fromAbilities = legacyStatsFromAbilities(rider);
   if (fromAbilities) Object.assign(normalizedRider, fromAbilities);
-  normalizedRider.profile_source = fromAbilities ? "abilities" : "legacy";
 
   return normalizedRider;
 }
