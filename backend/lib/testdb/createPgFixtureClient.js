@@ -60,8 +60,12 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       is(key, value) { assert.equal(value, null); where.push("t." + identifier(key) + " IS NULL"); return this; },
       in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
       or(value) {
+        const nullOrNot = /^(\w+)\.is\.null,\1\.neq\.(.+)$/u.exec(value);
         if (value === "squad.is.null,squad.eq.senior") {
           where.push("(t.squad IS NULL OR t.squad = 'senior')");
+        } else if (nullOrNot) {
+          // #9543: "<kolonne> er NULL eller forskellig fra <værdi>" (IS DISTINCT FROM).
+          where.push("(t." + identifier(nullOrNot[1]) + " IS NULL OR t." + identifier(nullOrNot[1]) + " <> " + param(nullOrNot[2]) + ")");
         } else {
           const match = /^and\(starter_squad_allocated_at\.is\.null,created_at\.lt\.([^,]+)\),and\(smart_signup_bootstrap_pending\.eq\.true,smart_signup_bootstrap_claimed_at\.lt\.([^,]+)\)$/u.exec(value);
           assert.ok(match, "Unsupported OR fixture filter");
