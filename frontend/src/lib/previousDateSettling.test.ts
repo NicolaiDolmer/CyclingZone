@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { apiFetch, type ApiFetchImpl } from "./apiFetch.ts";
 import {
-  announcePreviousDateSettling, isPreviousDateSettlingResponse,
-  PREVIOUS_DATE_SETTLING, PREVIOUS_DATE_SETTLING_EVENT,
+  announcePreviousDateSettling, isPreviousDateSettlingError, isPreviousDateSettlingResponse,
+  PREVIOUS_DATE_SETTLING, PREVIOUS_DATE_SETTLING_EVENT, refusedForSettlingSince, settlingRefusalMark,
 } from "./previousDateSettling.ts";
 
 const json = (status: number, body: unknown): ReturnType<ApiFetchImpl> => {
@@ -44,4 +44,28 @@ test("#9435 apiFetch melder et afvist gem til striben, ellers intet", async () =
   } finally {
     (globalThis as { window?: unknown }).window = original;
   }
+});
+
+// "Én besked øverst" (ejer 18/12): en flade viser ingen egen fejlbesked ved netop denne afvisning.
+test("#9435 isPreviousDateSettlingError genkender koden og resultater med den", () => {
+  assert.equal(isPreviousDateSettlingError(PREVIOUS_DATE_SETTLING), true);
+  assert.equal(isPreviousDateSettlingError({ ok: false, error: PREVIOUS_DATE_SETTLING }), true);
+  assert.equal(isPreviousDateSettlingError("failed"), false);
+  assert.equal(isPreviousDateSettlingError({ ok: false, error: "network" }), false);
+  assert.equal(isPreviousDateSettlingError(null), false);
+  assert.equal(isPreviousDateSettlingError(undefined), false);
+});
+
+test("#9435 mærket fortæller true/false-flader, at gemmet blev afvist af denne grund", async () => {
+  const mark = settlingRefusalMark();
+  assert.equal(refusedForSettlingSince(mark), false);
+  await apiFetch("/api/training/fatigue-rules/team", { method: "PUT" }, {
+    retries: 0, fetchImpl: () => json(500, { error: "boom" }),
+  });
+  assert.equal(refusedForSettlingSince(mark), false, "en anden fejl tæller ikke");
+  await apiFetch("/api/training/fatigue-rules/team", { method: "PUT" }, {
+    retries: 0, fetchImpl: () => json(409, { error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING }),
+  });
+  assert.equal(refusedForSettlingSince(mark), true);
+  assert.equal(refusedForSettlingSince(settlingRefusalMark()), false, "et nyt mærke starter forfra");
 });

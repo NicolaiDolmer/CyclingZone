@@ -32,6 +32,7 @@ import {
 } from "./programR5Model.ts";
 import { MoveRiderDialog } from "./ProgramR5.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
+import { settlingGuard } from "../../../lib/previousDateSettling.ts"; // #9435
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsLike = {
@@ -144,15 +145,17 @@ export default function GroupsTabV2({
     return true;
   };
   const deleteGroup = async () => {
+    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     if (!deleting) return;
     const key = subjectKey({ kind: "group", id: deleting.id });
     const result = await groups.remove(deleting.id);
     setDeleting(null);
-    if (!result.ok) { setNote(tR5("programR5.saveError")); return; }
+    if (!result.ok) { setNote(quiet(tR5("programR5.saveError"))); return; }
     dropPlanDrafts([key]);
     setNote(null);
   };
   const moveToGroup = async (groupId: string) => {
+    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     if (!moveRider || busy) return;
     const target = groupList.find((g) => g.id === groupId);
     const patch = target && groupMovePatch(target, moveRider.id);
@@ -161,23 +164,24 @@ export default function GroupsTabV2({
     setDialogError(false);
     try {
       const result = await groups.update(groupId, patch);
-      if (!result.ok) { setDialogError(true); return; }
+      if (!result.ok) { setDialogError(quiet(true) ?? false); return; }
       if (planKindMatters) {
         dropPlanDrafts([subjectKey({ kind: "rider", id: moveRider.id })]);
         await programs.reload?.();
       }
       setMoveRider(null);
     } catch {
-      setDialogError(true);
+      setDialogError(quiet(true) ?? false);
     } finally {
       setSaving(false);
     }
   };
   const followAgain = async (subject: Subject) => {
+    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     const follow = followAgainTarget(subject, groupList);
     if (!follow) return;
     const result = await groups.follow(follow.groupId, follow.riderIds);
-    if (!result.ok) { setNote(tR5("programR5.saveError")); return; }
+    if (!result.ok) { setNote(quiet(tR5("programR5.saveError"))); return; }
     // Rytterens egne rettelser gaelder ikke laengere: han koerer gruppens uge igen.
     dropPlanDrafts(follow.riderIds.map((id) => subjectKey({ kind: "rider", id })));
     await programs.reload?.();

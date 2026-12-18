@@ -18,6 +18,7 @@ import {
   outcomeLineKey, overrideSessionGroups, recentByDate, selectedRiderIds, todayOverrides,
   type DayOverride, type RecentOverride, type RuleMark, type TodayOverride,
 } from "./dayOverrideModel.ts";
+import { settlingGuard } from "../../../lib/previousDateSettling.ts"; // #9435
 
 const API = "/api/training/programs/day-overrides";
 const HEAD = "font-data text-2xs font-semibold uppercase tracking-[.06em] text-cz-3";
@@ -98,9 +99,10 @@ export function DayOverrideRowNote({
   const back = async () => {
     setBusy(true);
     setFailed(false);
+    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     const ok = await send("DELETE", { riderIds: [riderId], date });
     setBusy(false);
-    if (ok) onChanged?.(); else setFailed(true);
+    if (ok) onChanged?.(); else setFailed(quiet(true) ?? false);
   };
   return (
     <span className="mt-0.5 block text-xs text-cz-2" data-testid="r5-day-override-note">
@@ -230,9 +232,10 @@ function DayOverrideDialog({
     if (!session || ids.length === 0) return;
     setSaving(true);
     setFailed(false);
+    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     const ok = await send("PUT", { riderIds: ids, date, session });
     setSaving(false);
-    if (ok) onSaved(); else setFailed(true);
+    if (ok) onSaved(); else setFailed(quiet(true) ?? false);
   };
   const footer = (
     <>

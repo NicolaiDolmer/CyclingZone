@@ -11,6 +11,7 @@ import Modal from "../../ui/Modal.jsx";
 import Button from "../../ui/Button.jsx";
 import { CheckIcon } from "../../ui/icons/index.jsx";
 import { riderTypesInSquad, type TrainingGroup } from "./trainingGroupsModel.ts";
+import { settlingGuard } from "../../../lib/previousDateSettling.ts"; // #9435
 
 export type GroupRider = { id: string; name: string; type: string | null };
 
@@ -73,8 +74,9 @@ export default function TrainingGroupDialog({
   async function save() {
     if (!valid) return;
     setError(null);
+    const quiet = settlingGuard(); // #9435 "Én besked øverst"
     const ok = await onSave(trimmed, [...selected]);
-    if (!ok) setError(t("groups.error"));
+    if (!ok) setError(quiet(t("groups.error")));
   }
 
   const chip = (active: boolean) =>
@@ -98,7 +100,7 @@ export default function TrainingGroupDialog({
             <button
               type="button"
               disabled={busy}
-              onClick={async () => { if (!(await onDelete())) setError(t("groups.error")); }}
+              onClick={async () => { const quiet = settlingGuard(); if (!(await onDelete())) setError(quiet(t("groups.error"))); }}
               className="me-auto text-xs font-medium text-cz-danger hover:underline disabled:opacity-50"
               data-testid="training-group-delete"
             >

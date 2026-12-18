@@ -58,8 +58,7 @@
       "titleInstant": "¿Entrenar antes de las carreras de hoy?",
       "bodyInstant": "El entrenamiento cambia ahora la forma y la fatiga de tus ciclistas. Esa fatiga pasa a las carreras de hoy. Los ciclistas incluidos en este entrenamiento no pueden inscribirse en carreras nuevas hoy. Tus selecciones de carrera existentes se mantienen.",
       "goNow": "Entrenar ahora"
-    },
-    "previousSettling": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine."
+    }
   },
   "trainedToday_you": "Entrenado hoy (por ti)",
   "trainedToday_assistant": "Entrenado hoy (por el asistente)",
@@ -277,7 +276,6 @@
   "weekRhythmSaveFailed": "No se pudo guardar. Inténtalo de nuevo en un momento.",
   "planActionErrorGeneric": "No se pudo guardar. Inténtalo de nuevo en un momento.",
   "planActionError_train_now_locked": "Los campos de hoy están bloqueados. Todavía puedes cambiar mañana.",
-  "planActionError_previous_date_settling": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine.",
   "planActionError_no_slots": "No quedan plazas de entrenamiento.",
   "planActionError_not_own_rider": "Solo puedes entrenar a tus propios ciclistas.",
   "planActionError_auth": "Tu sesión ha caducado. Vuelve a iniciar sesión.",

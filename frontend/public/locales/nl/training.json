@@ -58,8 +58,7 @@
       "titleInstant": "Trainen vóór de koersen van vandaag?",
       "bodyInstant": "De training verandert nu de vorm en vermoeidheid van je renners. Die vermoeidheid neem je mee de koersen van vandaag in. Renners die in deze training zitten, kunnen vandaag niet worden ingeschreven voor nieuwe koersen. Je bestaande koersselecties blijven staan.",
       "goNow": "Nu trainen"
-    },
-    "previousSettling": "De training van gisteren wordt geteld. Je kunt weer opslaan zodra dat klaar is."
+    }
   },
   "trainedToday_you": "Vandaag getraind (door jou)",
   "trainedToday_assistant": "Vandaag getraind (door de assistent)",
@@ -277,7 +276,6 @@
   "weekRhythmSaveFailed": "Opslaan is niet gelukt. Probeer het over een moment opnieuw.",
   "planActionErrorGeneric": "Opslaan is niet gelukt. Probeer het over een moment opnieuw.",
   "planActionError_train_now_locked": "De velden van vandaag zijn vergrendeld. Je kunt morgen nog wel wijzigen.",
-  "planActionError_previous_date_settling": "De training van gisteren wordt geteld. Je kunt weer opslaan zodra dat klaar is.",
   "planActionError_no_slots": "Geen trainingsplekken meer.",
   "planActionError_not_own_rider": "Je kunt alleen je eigen renners trainen.",
   "planActionError_auth": "Je sessie is verlopen. Log opnieuw in.",

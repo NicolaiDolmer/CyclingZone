@@ -58,8 +58,7 @@
       "titleInstant": "Train before today's races?",
       "bodyInstant": "Training changes your riders' form and fatigue now. That fatigue carries into today's races. Riders included in this training cannot be entered in new races today. Your existing race selections stay in place.",
       "goNow": "Train now"
-    },
-    "previousSettling": "Yesterday's training is being counted. You can save again once it's done."
+    }
   },
   "trainedToday_you": "Trained today (by you)",
   "trainedToday_assistant": "Trained today (by assistant)",
@@ -277,7 +276,6 @@
   "weekRhythmSaveFailed": "Could not save. Try again in a moment.",
   "planActionErrorGeneric": "Could not save. Try again in a moment.",
   "planActionError_train_now_locked": "Today's fields are locked. You can still change tomorrow.",
-  "planActionError_previous_date_settling": "Yesterday's training is being counted. You can save again once it's done.",
   "planActionError_no_slots": "No training slots left.",
   "planActionError_not_own_rider": "You can only train your own riders.",
   "planActionError_auth": "Your session expired. Sign in again.",

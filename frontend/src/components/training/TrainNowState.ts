@@ -5,6 +5,8 @@
 // ONE gold button becomes "Train now": it is available the whole date until the
 // press or the evening settlement, not only after the last race.
 
+import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts";
+
 export type TrainNowStatus = {
   enabled: boolean;
   available: boolean;
@@ -207,10 +209,10 @@ export function trainNowRaceNames(status: TrainNowStatus): string {
  * #6139: a save refused by the Train now plan lock says so ("today's fields are locked,
  * you can still change tomorrow") instead of the generic "could not save".
  */
-export function trainNowSaveErrorKey(error: string | null | undefined, fallbackKey: string): string {
+export function trainNowSaveErrorKey(error: string | null | undefined, fallbackKey: string): string | null {
   if (error === "train_now_locked") return "trainNow.planLocked";
-  // #9435: a save waits while the team's midnight-settled yesterday is being counted.
-  if (error === "previous_date_settling") return "trainNow.previousSettling";
+  // #9435 ("Én besked øverst"): the stripe at the top says it; the surface shows nothing.
+  if (isPreviousDateSettlingError(error)) return null;
   return fallbackKey;
 }
 

@@ -58,8 +58,7 @@
       "titleInstant": "Træn før dagens løb?",
       "bodyInstant": "Træningen ændrer rytternes form og træthed nu. De tager trætheden med ind i dagens løb. Ryttere, der er med i træningen, kan ikke tilmeldes nye løb i dag. Dine eksisterende udtagelser bevares.",
       "goNow": "Træn nu"
-    },
-    "previousSettling": "Gårsdagens træning tælles op. Du kan gemme igen, når den er færdig."
+    }
   },
   "trainedToday_you": "Trænet i dag (af dig)",
   "trainedToday_assistant": "Trænet i dag (af assistenten)",
@@ -277,7 +276,6 @@
   "weekRhythmSaveFailed": "Kunne ikke gemme. Prøv igen om lidt.",
   "planActionErrorGeneric": "Kunne ikke gemme. Prøv igen om lidt.",
   "planActionError_train_now_locked": "Dagens felter er låst. Du kan stadig ændre i morgen.",
-  "planActionError_previous_date_settling": "Gårsdagens træning tælles op. Du kan gemme igen, når den er færdig.",
   "planActionError_no_slots": "Ingen trænings-slots tilbage.",
   "planActionError_not_own_rider": "Du kan kun træne dine egne ryttere.",
   "planActionError_auth": "Din session er udløbet. Log ind igen.",

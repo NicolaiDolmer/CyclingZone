@@ -12,6 +12,7 @@ import StaffAbilityColumns from "../components/staff/profile/StaffAbilityColumns
 import StaffScoutHistoryTab from "../components/staff/profile/StaffScoutHistoryTab.jsx";
 import ReleaseStaffModal from "../components/staff/ReleaseStaffModal.jsx";
 import { formatNumber } from "../lib/intl";
+import { isPreviousDateSettlingError } from "../lib/previousDateSettling.ts"; // #9435
 
 export default function StaffProfilePage() {
   const { id } = useParams();
@@ -34,6 +35,7 @@ export default function StaffProfilePage() {
       navigate(-1);
       return;
     }
+    if (isPreviousDateSettlingError(r)) return; // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
     if (r.error === "insufficient_funds") {
       setReleaseError(t("release.errors.insufficient_funds", { amount: formatNumber(r.severance) }));
       return;
