@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { resolveRuntimePort } from "./playwright.ports.js";
 import { assertE2eNeeded } from "./playwright.noDiffGate.ts";
-import { e2eBuildEnv } from "./playwright.e2eEnv.js";
+import { e2eBuildEnv } from "./playwright.e2eEnv.ts";
 
 // Port pr. worktree: main-checkout = 4173 (CI uændret), linked worktrees får en
 // deterministisk hash-afledt port, PW_PORT overrider. Se playwright.ports.js
@@ -195,7 +195,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180000,
-    // Samme kilde som gengivelsesmålingens build (scripts/render-count.mjs).
+    // Samme kilde som gengivelsesmålingens build (scripts/render-count.ts).
     env: e2eBuildEnv(PORT),
   },
 });

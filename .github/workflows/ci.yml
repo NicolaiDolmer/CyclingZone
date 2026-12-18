@@ -1295,6 +1295,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test scripts/preflight-static-guard-parity.test.mjs
 
+      # #9574: preflights ny-fil-regel (nye frontend-filer er .ts/.tsx) skal
+      # kunne stoles paa; dens proever koerer her, kun med node og git.
+      - name: Test new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node --test scripts/ci/check-new-frontend-ts.test.mjs
+
   ops-script-tests:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}

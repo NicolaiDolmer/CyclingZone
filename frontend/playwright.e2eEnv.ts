@@ -1,6 +1,6 @@
 // Den ene kilde til e2e-buildets miljø (#1342, #9089). Hovedsuitens webServer
 // (playwright.config.js) og gengivelsesmålingens separate build
-// (scripts/render-count.mjs) bruger begge denne funktion. CI-workflowene sætter
+// (scripts/render-count.ts) bruger begge denne funktion. CI-workflowene sætter
 // samme VITE_-værdier i deres build-trin (playwright-smoke.yml,
 // update-snapshots.yml).
 //
@@ -9,7 +9,7 @@
 // - VITE_-værdierne peger på e2e-mocks, ikke den rigtige Supabase.
 // - Release-lageret er slået fra og tømt (scripts/lib/releaseAssetsStore.mjs),
 //   så `npm run build` hverken henter fra eller uploader til prod-bucketen.
-// - Sentry-credentials er tømt; vite-plugins/sentry-upload.js afviser desuden
+// - Sentry-credentials er tømt; vite-plugins/sentry-upload.ts afviser desuden
 //   upload, når VITE_E2E=1.
 export const E2E_CLEARED_ENV = Object.freeze([
   "CZ_RELEASE_ASSETS_LOCAL_DIR",
@@ -23,7 +23,7 @@ export const E2E_CLEARED_ENV = Object.freeze([
   "SENTRY_PROJECT",
 ]);
 
-export function e2eBuildEnv(port) {
+export function e2eBuildEnv(port: number | string): Record<string, string> {
   const origin = `http://127.0.0.1:${port}`;
   return {
     ...Object.fromEntries(E2E_CLEARED_ENV.map((key) => [key, ""])),

@@ -4,11 +4,12 @@
 // kommando må heller ikke afvises af spærren mod fuld e2e uden frontend-diff.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { e2eBuildEnv } from "../playwright.e2eEnv.js";
-import { renderCountBuildEnv } from "./render-count.mjs";
+import type { PlaywrightTestConfig } from "@playwright/test";
+import { e2eBuildEnv } from "../playwright.e2eEnv.ts";
+import { renderCountBuildEnv } from "./render-count.ts";
 import { resolveStoreConfig } from "../../scripts/lib/releaseAssetsStore.mjs";
 import { uploadDecision } from "../../scripts/upload-release-assets.mjs";
-import { sentryUploadEnabled } from "../vite-plugins/sentry-upload.js";
+import { sentryUploadEnabled } from "../vite-plugins/sentry-upload.ts";
 import { decide } from "../playwright.noDiffGate.ts";
 
 // Et udviklermiljø med rigtige prod-værdier arvet fra shell eller .env.
@@ -39,15 +40,23 @@ test("målebygget overskriver arvede VITE_-værdier med e2e-værdierne", () => {
   assert.equal(env.CZ_REACT_COMPILER, "off");
 });
 
+function singleServer(config: PlaywrightTestConfig) {
+  const server = config.webServer;
+  assert.ok(server && !Array.isArray(server), "præcis én webServer");
+  return server;
+}
+
 test("hovedsuiten og målingen starter serveren med de samme e2e-værdier", async () => {
   // Workers genindlæser configen uden no-diff-gaten; samme gren her.
   process.env.TEST_WORKER_INDEX ??= "0";
   const { default: main } = await import("../playwright.config.js");
-  const { default: renderCount } = await import("../playwright.render-count.config.js");
-  const port = new URL(main.webServer.url).port;
-  assert.deepEqual(main.webServer.env, e2eBuildEnv(port));
-  assert.deepEqual(renderCount.webServer.env, e2eBuildEnv(port));
-  assert.equal(new URL(renderCount.webServer.url).port, port);
+  const { default: renderCount } = await import("../playwright.render-count.config.ts");
+  const mainServer = singleServer(main);
+  const renderServer = singleServer(renderCount);
+  const port = new URL(mainServer.url ?? "").port;
+  assert.deepEqual(mainServer.env, e2eBuildEnv(port));
+  assert.deepEqual(renderServer.env, e2eBuildEnv(port));
+  assert.equal(new URL(renderServer.url ?? "").port, port);
 });
 
 test("målebygget slår release-lageret fra, også med arvede prod-værdier", () => {
@@ -68,7 +77,7 @@ test("målebygget uploader aldrig til Sentry, også med arvede credentials", () 
 });
 
 test("den dokumenterede kommando afvises ikke af spærren på en ren main", () => {
-  const argv = ["node", "cli.js", "test", "-c", "playwright.render-count.config.js", "--repeat-each", "3"];
+  const argv = ["node", "cli.js", "test", "-c", "playwright.render-count.config.ts", "--repeat-each", "3"];
   assert.equal(decide({ env: { PATH: "/usr/bin" }, argv, changedFiles: [] }).block, true);
   assert.equal(decide({ env: renderCountBuildEnv({ PATH: "/usr/bin" }, 4567), argv, changedFiles: [] }).block, false);
 });
