@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, createLockedSalesStore, enterLockedSalesKey, finishLockedSalesLookup, lockedSalesKnown, shouldResetLockedSales, startLockedSalesLookup, visibleLockedSales } from "./lockedSalesModel.ts";
+import { NO_LOCKED_SALES, canReuseShared, coalesceLatest, endsInKey, lockedSalesFromResponse, lockedSalesShareKey, createLockedSalesStore, enterLockedSalesKey, finishLockedSalesLookup, lockedSalesKnown, shouldResetLockedSales, startLockedSalesLookup, trackLockedSalesLine, NEW_LOCKED_SALES_LINE, visibleLockedSales } from "./lockedSalesModel.ts";
 import { isHelpBlockVisible } from "../../pages/helpFlagGates.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -77,7 +77,7 @@ test("finishLockedSalesLookup: svaret gaelder kun den konto og saldo, det er hen
 
 test("menuen opdaterer sig selv: ved sideskift, fokus og ny besked, og alle steder faar samme svar", () => {
   const component = src("./LockedSaleEscrows.tsx");
-  assert.match(component, /\}, \[refreshKey, pathname\]\);/, "sideskift henter igen");
+  assert.match(component, /\}, \[refreshKey, pathname, line\]\);/, "sideskift henter igen");
   assert.match(component, /window\.addEventListener\("focus", refresh\);/);
   assert.match(component, /window\.addEventListener\(LOCKED_SALES_REFRESH_EVENT, refreshFresh\);/);
   assert.match(component, /const refreshFreshShared = coalesceLatest\(\(refreshKey: unknown\) => loadLockedSales\(refreshKey, \{ fresh: true \}\)\);/, "en ny besked genbruger aldrig det delte svar, men samles for hele skaermen");
@@ -187,11 +187,59 @@ test("d6428685: A->B->A med forsinket loginopslag viser aldrig A's gamle beloeb"
 test("d6428685: linjen skifter noegle i render, foer noget asynkront kald, og genbruger intet kald fra foer skiftet", () => {
   const component = src("./LockedSaleEscrows.tsx");
   const hook = component.slice(component.indexOf("export function useLockedSalesStatus"), component.indexOf("export function useLockedSales("));
-  const enterAt = hook.indexOf("if (seenKey !== null) enterKey(currentKey);");
-  assert.ok(enterAt !== -1 && enterAt < hook.indexOf("useEffect("), "skiftet sker i render, foer effekterne");
+  const trackAt = hook.indexOf("const nextLine = trackLockedSalesLine(store, line, currentKey);");
+  assert.ok(trackAt !== -1 && trackAt < hook.indexOf("useEffect("), "skiftet sker i render, foer effekterne");
+  assert.match(hook, /if \(nextLine !== line\) setLine\(nextLine\);/);
   assert.match(hook, /const currentKey = viewerId !== null && refreshKey != null \? lockedSalesShareKey\(viewerId, refreshKey\) : null;/);
-  assert.match(component, /function enterKey\(key: string\): void \{\n\s*enterLockedSalesKey\(store, key\);\n\s*if \(shared\?\.key === key\) shared = null;/);
+  assert.match(hook, /\}, \[refreshKey, pathname, line\]\);/, "hvert skift foelges af et nyt opslag");
   assert.match(component, /canReuseShared\(shared, key, now, SHARE_WINDOW_MS, fresh\) && lookupInCurrentRun\(target, key, shared\.seq\)/);
+});
+
+// Kontrol af 5179e7ba, punkt 1: A -> ukendt saldo -> A er ogsaa et skift.
+test("5179e7ba punkt 1: A -> ukendt saldo -> A giver A et nyt loebenummer", () => {
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  const A = lockedSalesShareKey("user-a", 500000);
+  let line = trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, A);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), true, "foerste montering paa samme noegle: det kendte svar staar");
+  assert.equal(trackLockedSalesLine(store, line, A), line, "samme noegle igen: intet skift");
+  line = trackLockedSalesLine(store, line, null);
+  assert.equal(line.viaUnknown, true);
+  assert.equal(trackLockedSalesLine(store, line, null), line, "stadig ukendt: intet nyt");
+  line = trackLockedSalesLine(store, line, A);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), false, "tilbage paa A: A's gamle beloeb er ukendt");
+  // #6181 inden for samme overgang: nyt svar, saa en fejl, beholder beloebet.
+  finishLockedSalesLookup(store, "user-a", A, startLockedSalesLookup(store, A), { total: 30000, sales: [] });
+  finishLockedSalesLookup(store, "user-a", A, startLockedSalesLookup(store, A), null);
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 30000);
+  assert.equal(trackLockedSalesLine(store, line, A), line);
+});
+
+// Kontrol af 5179e7ba, punkt 2: en ny montering kender ikke kun sin egen fortid.
+test("5179e7ba punkt 2: en ny linje paa A efter et skift til B viser ikke A's gamle beloeb", () => {
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  const A = lockedSalesShareKey("user-a", 500000);
+  const B = lockedSalesShareKey("user-a", 425000);
+  let menu = trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, A);
+  menu = trackLockedSalesLine(store, menu, B);
+  finishLockedSalesLookup(store, "user-a", B, startLockedSalesLookup(store, B), { total: 10000, sales: [] });
+  assert.equal(lockedSalesKnown(store, "user-a", 425000), true);
+  trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, A);
+  assert.equal(lockedSalesKnown(store, "user-a", 500000), false, "ny montering paa A efter B: ukendt");
+  assert.equal(lockedSalesKnown(store, "user-a", 425000), true, "B's svar er uroert");
+  assert.equal(trackLockedSalesLine(store, menu, B), menu, "menuen, der bliver paa B, skifter ikke");
+});
+
+test("5179e7ba punkt 2: en ny montering paa samme noegle beholder det kendte svar (siden hopper ikke)", () => {
+  const store = storeWith("user-a", 500000, { total: 75000, sales: [] });
+  const A = lockedSalesShareKey("user-a", 500000);
+  trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, A);
+  trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, A);
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 75000);
+  // En ny linje, der foerst kender saldoen senere (null -> A), er heller ikke et skift.
+  let late = trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, null);
+  assert.equal(late, NEW_LOCKED_SALES_LINE);
+  late = trackLockedSalesLine(store, late, A);
+  assert.equal(visibleLockedSales(store, "user-a", 500000).total, 75000);
 });
 
 test("P1: cachen toemmes ved logud og kontoskift, ikke ved samme konto", () => {

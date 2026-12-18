@@ -102,21 +102,62 @@ export interface LockedSalesStore {
   since: Map<string, number>;
   latestFor: Map<string, number>;
   answers: Map<string, LockedSalesSnapshot>;
+  /**
+   * Kontrol af 5179e7ba, punkt 2: den noegle, en linje senest skiftede til, paa tvaers af
+   * alle linjer og monteringer (null = en linje gik til ukendt saldo; undefined = ingen
+   * endnu). En ny linje, der monteres paa en anden noegle, er ogsaa et skift.
+   */
+  current: string | null | undefined;
 }
 
 export function createLockedSalesStore(): LockedSalesStore {
-  return { lookups: 0, since: new Map(), latestFor: new Map(), answers: new Map() };
+  return { lookups: 0, since: new Map(), latestFor: new Map(), answers: new Map(), current: undefined };
 }
 
 /** En linje skifter til noeglen key (synkront, i render): aeldre svar for key er ukendte. */
 export function enterLockedSalesKey(store: LockedSalesStore, key: string): number {
   store.lookups += 1;
   store.since.set(key, store.lookups);
+  store.current = key;
   return store.lookups;
+}
+
+/** Hvad en linje (een montering) sidst saa: sin seneste kendte noegle, og om saldoen siden var ukendt. */
+export interface LockedSalesLine {
+  lastKey: string | null;
+  viaUnknown: boolean;
+}
+
+export const NEW_LOCKED_SALES_LINE: LockedSalesLine = Object.freeze({ lastKey: null, viaUnknown: false }) as LockedSalesLine;
+
+/**
+ * Kaldes i render med linjens noegle nu (null = saldo eller konto ukendt). Et skift
+ * registreres synkront, foer noget asynkront kald (kontrol af d6428685 og 5179e7ba):
+ *  - en ny noegle, ogsaa A -> ukendt saldo -> A (punkt 1), giver et nyt loebenummer;
+ *  - en ny montering paa en anden noegle end den, en linje senest skiftede til (punkt 2),
+ *    ogsaa; monteres den paa samme noegle, beholder den det kendte svar (siden hopper ikke).
+ * Returnerer linjens nye tilstand; samme objekt, hvis intet er sket.
+ */
+export function trackLockedSalesLine(store: LockedSalesStore, line: LockedSalesLine, key: string | null): LockedSalesLine {
+  if (key === null) {
+    if (line.lastKey === null || line.viaUnknown) return line;
+    store.current = null;
+    return { lastKey: line.lastKey, viaUnknown: true };
+  }
+  if (line.lastKey === null) {
+    if (store.current !== key) enterLockedSalesKey(store, key);
+  } else if (line.lastKey !== key || line.viaUnknown) {
+    enterLockedSalesKey(store, key);
+  } else {
+    return line;
+  }
+  return { lastKey: key, viaUnknown: false };
 }
 
 /** Et nyt opslag for key; dets loebenummer. */
 export function startLockedSalesLookup(store: LockedSalesStore, key: string): number {
+  // Det foerste opslag i et nyt lager er ogsaa den noegle, linjerne staar paa.
+  if (store.current === undefined) store.current = key;
   store.lookups += 1;
   store.latestFor.set(key, store.lookups);
   return store.lookups;

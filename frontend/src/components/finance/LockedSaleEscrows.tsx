@@ -20,9 +20,10 @@ import { authHeaders, supabase } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
 import { formatNumber } from "../../lib/intl.js";
 import {
-  canReuseShared, coalesceLatest, createLockedSalesStore, endsInKey, enterLockedSalesKey, finishLockedSalesLookup,
+  canReuseShared, coalesceLatest, createLockedSalesStore, endsInKey, finishLockedSalesLookup, NEW_LOCKED_SALES_LINE,
   lockedSalesFromResponse, lockedSalesKnown, lockedSalesShareKey, lookupInCurrentRun, shouldResetLockedSales,
-  startLockedSalesLookup, visibleLockedSales, type LockedSales, type LockedSalesSnapshot,
+  startLockedSalesLookup, trackLockedSalesLine, visibleLockedSales, type LockedSales, type LockedSalesLine,
+  type LockedSalesSnapshot,
 } from "./lockedSalesModel.ts";
 
 const API = import.meta.env.VITE_API_URL;
@@ -73,16 +74,6 @@ async function fetchLockedSales(headers: Record<string, string>): Promise<Locked
   }
 }
 
-/**
- * En linje skifter noegle (konto eller saldo): synkront, i samme render, faar den nye
- * noegle et nyt loebenummer, og et delt kald fra foer skiftet genbruges ikke. Kontrol af
- * d6428685: sker det foerst efter loginopslaget, kan A->B->A vise A's gamle beloeb.
- */
-function enterKey(key: string): void {
-  enterLockedSalesKey(store, key);
-  if (shared?.key === key) shared = null;
-}
-
 // Kun det nyeste opslag for en noegle maa gemme sit svar: et forsinket svar fra et aeldre
 // opslag (fx en bruger, der lige er logget ud) maa aldrig overskrive det nyere (lokal
 // Codex P1). Svar gemmes pr. noegle, saa et sent svar for B aldrig fjerner svaret for A.
@@ -124,14 +115,14 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
   // 9864365f, P1: kun naar holdet er kendt og svaret er hentet for den konto, der er
   // logget ind nu (visibleLockedSales).
   const [, setVersion] = useState(0);
-  // Kontrol af d6428685: den sidst viste noegle. Skifter den (ogsaa via en tom saldo),
-  // faar den nye noegle synkront et nyt loebenummer, saa intet gammelt svar vises.
-  const [seenKey, setSeenKey] = useState<string | null>(null);
+  // Kontrol af d6428685 og 5179e7ba: skifter linjens noegle (ogsaa A -> ukendt saldo -> A),
+  // eller monteres den paa en anden noegle end den, en linje senest skiftede til, faar
+  // noeglen synkront, i denne render og foer noget asynkront kald, et nyt loebenummer.
+  // Svaret er saa ukendt, til et opslag fra efter skiftet har svaret.
+  const [line, setLine] = useState<LockedSalesLine>(NEW_LOCKED_SALES_LINE);
   const currentKey = viewerId !== null && refreshKey != null ? lockedSalesShareKey(viewerId, refreshKey) : null;
-  if (currentKey !== null && currentKey !== seenKey) {
-    if (seenKey !== null) enterKey(currentKey);
-    setSeenKey(currentKey);
-  }
+  const nextLine = trackLockedSalesLine(store, line, currentKey);
+  if (nextLine !== line) setLine(nextLine);
   const { pathname } = useLocation();
   useEffect(() => {
     watchAuth();
@@ -151,7 +142,9 @@ export function useLockedSalesStatus(refreshKey: unknown): { data: LockedSales; 
       window.removeEventListener("focus", refresh);
       window.removeEventListener(LOCKED_SALES_REFRESH_EVENT, refreshFresh);
     };
-  }, [refreshKey, pathname]);
+  // `line` med: hvert skift (nyt loebenummer) foelges af et nyt opslag, saa linjen aldrig
+  // bliver staaende som ukendt.
+  }, [refreshKey, pathname, line]);
   return {
     data: visibleLockedSales(store, viewerId, refreshKey),
     known: lockedSalesKnown(store, viewerId, refreshKey),

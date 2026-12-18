@@ -1,0 +1,142 @@
+// #9447 · Saelgers laaste salg under saldoen (#6181): en linje maa aldrig vise et gammelt
+// beloeb efter et skift af konto eller saldo, heller ikke naar loginopslaget er forsinket.
+// Kontrol af 5179e7ba: (1) A -> ukendt saldo -> A, og (2) en ny montering paa A, efter et
+// opslag for B er gennemfoert. Begge skal vise "ukendt", til et nyt svar for A er kommet.
+// #6181 bevares: en fejl inden for samme overgang beholder det sidst kendte beloeb.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { renderUi } from "./support/render.tsx";
+
+type Waiter = () => void;
+const auth = vi.hoisted(() => ({ hold: false, waiting: [] as Array<() => void> }));
+const api = vi.hoisted(() => ({ total: 0, fail: false, calls: 0 }));
+
+vi.mock("../../src/lib/supabase.ts", async (original) => {
+  const real = await original<Record<string, unknown>>();
+  const session = { access_token: "t", user: { id: "user-1" } };
+  const getSession = async () => {
+    if (auth.hold) await new Promise<void>((resolve) => { auth.waiting.push(resolve); });
+    return { data: { session }, error: null };
+  };
+  return {
+    ...real,
+    supabase: { auth: { getSession, onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } },
+    authHeaders: async () => ({ Authorization: "Bearer t" }),
+  };
+});
+
+vi.mock("../../src/lib/apiFetch.ts", () => ({
+  apiFetch: async () => {
+    api.calls += 1;
+    if (api.fail) return { ok: false, status: 500, data: null };
+    const sales = api.total > 0
+      ? [{ id: "e1", dealType: "transfer", riders: [], race: null, endsAt: null, daysLeft: 2, amount: api.total }]
+      : [];
+    return { ok: true, status: 200, data: { sales } };
+  },
+}));
+
+/** Loginopslaget svarer foerst, naar proeven siger til. */
+function holdLogin(): void { auth.hold = true; }
+async function releaseLogin(): Promise<void> {
+  auth.hold = false;
+  const waiting: Waiter[] = auth.waiting.splice(0);
+  await act(async () => { for (const resolve of waiting) resolve(); });
+}
+/** Lad alle ventende svar lande. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+
+async function load() {
+  const { useLockedSalesStatus } = await import("../../src/components/finance/LockedSaleEscrows.tsx");
+  function Line({ id, balance }: { id: string; balance: number | null }) {
+    const { data, known } = useLockedSalesStatus(balance);
+    return <p data-testid={id}>{known ? String(data.total) : "unknown"}</p>;
+  }
+  function Screen({ menu, dashboard }: { menu: number | null; dashboard?: number | null }) {
+    return (
+      <>
+        <Line id="menu" balance={menu} />
+        {dashboard !== undefined ? <Line id="dashboard" balance={dashboard} /> : null}
+      </>
+    );
+  }
+  return Screen;
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  auth.hold = false;
+  auth.waiting.length = 0;
+  api.total = 0;
+  api.fail = false;
+  api.calls = 0;
+});
+
+describe("Laaste salg: et skift viser aldrig det gamle beloeb (forsinket loginopslag)", () => {
+  it("A -> ukendt saldo -> A: ukendt, til det nye svar for A er kommet; en fejl derefter beholder det", async () => {
+    const Screen = await load();
+    api.total = 75000;
+    const view = renderUi(<Screen menu={500000} />);
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("75000");
+
+    holdLogin();
+    api.total = 30000;
+    view.rerender(<Screen menu={null} />);
+    expect(screen.getByTestId("menu")).toHaveTextContent("unknown");
+    view.rerender(<Screen menu={500000} />);
+    await settle();
+    expect(screen.getByTestId("menu"), "A's gamle 75000 maa ikke vises igen").toHaveTextContent("unknown");
+
+    await releaseLogin();
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("30000");
+
+    // #6181: en fejl inden for samme overgang beholder det sidst kendte beloeb.
+    api.fail = true;
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("30000");
+  });
+
+  it("ny montering paa A efter et gennemfoert opslag for B: ukendt, til det nye svar for A er kommet", async () => {
+    const Screen = await load();
+    api.total = 75000;
+    const view = renderUi(<Screen menu={500000} dashboard={500000} />);
+    await settle();
+    expect(screen.getByTestId("dashboard")).toHaveTextContent("75000");
+
+    // Dashboardet lukkes; menuen gaar til B, og opslaget for B gennemfoeres.
+    api.total = 10000;
+    view.rerender(<Screen menu={425000} />);
+    await settle();
+    expect(screen.getByTestId("menu")).toHaveTextContent("10000");
+
+    // En ny linje monteres paa A (fx dashboardet med en aeldre saldo), mens loginopslaget venter.
+    holdLogin();
+    api.total = 20000;
+    view.rerender(<Screen menu={425000} dashboard={500000} />);
+    await settle();
+    expect(screen.getByTestId("dashboard"), "A's gamle 75000 maa ikke vises").toHaveTextContent("unknown");
+    expect(screen.getByTestId("menu"), "B's svar er uroert").toHaveTextContent("10000");
+
+    await releaseLogin();
+    await settle();
+    expect(screen.getByTestId("dashboard")).toHaveTextContent("20000");
+  });
+
+  it("en ny montering paa samme noegle starter med det kendte svar (siden hopper ikke)", async () => {
+    const Screen = await load();
+    api.total = 75000;
+    const view = renderUi(<Screen menu={500000} />);
+    await settle();
+    holdLogin();
+    view.rerender(<Screen menu={500000} dashboard={500000} />);
+    expect(screen.getByTestId("dashboard")).toHaveTextContent("75000");
+    await releaseLogin();
+    await settle();
+    expect(screen.getByTestId("dashboard")).toHaveTextContent("75000");
+  });
+});
