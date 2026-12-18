@@ -821,3 +821,32 @@ test("batchen: slukket kontakt læser intet ud over kontakten", async () => {
   assert.deepEqual(result, { ran: false, skipped: "flag_off" });
   assert.deepEqual(supabase.reads.map((read) => read.table), ["app_config"]);
 });
+
+test("springes kørslen over (ingen aktiv sæson, XP slukket), loves \"klar inden for en time\" ikke længere (#9511 P1)", async () => {
+  const { trendRunsNow } = await import("./prognosisTrend8604.js");
+  for (const stop of ["no_season", "xp_off"]) {
+    const memory = { fullRunDate: "2026-11-27", factor: 1, failedTeamIds: [], modelVersion: PROGNOSIS_TREND_VERSION };
+    const io = batchIo();
+    if (stop === "no_season") io.activeSeason = async () => null;
+    else io.xpFromDate = async () => null;
+    const now = new Date("2026-11-28T10:00:00Z");
+    const result = await runPrognosisTrendBatch({ supabase: onSupabase(), io, state: memory, params, now });
+    assert.equal(result.skipped, stop);
+    assert.equal(trendRunsNow({ full_run_date: memory.fullRunDate, model_version: memory.modelVersion }, now), false, stop);
+  }
+});
+
+test("faldets første sæson: \"om et år\" aflæses præcis én sæson frem, aldrig færre datoer (#9511 P1)", () => {
+  const per = TREND_CAREER.datesPerSeason;
+  const wrong = [];
+  for (const progress of [0, 0.04, 0.1, 0.25, 0.5, 0.75, 0.9, 0.96]) for (const age of [30, 31, 33]) {
+    const sim = simulateTrend({ ...baseRider({ abilities: flat(65) }), seasonAge: age, seasonProgress: progress }, {}, params);
+    const points = prognosisPoints(sim);
+    if (points.horizon !== "year") continue;
+    const at = Math.min(sim.ratings.length - 1, per);
+    for (const [type, value] of Object.entries(points.types)) {
+      if (value !== sim.byType[type].series[at]) { wrong.push(`${age}/${progress}`); break; }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});

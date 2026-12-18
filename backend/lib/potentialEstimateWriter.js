@@ -480,10 +480,12 @@ export async function raiseEstimatesToLowest({ supabase, developmentXp, seasonNu
       const floor = Math.min(99, lowest);
       for (const row of byRider.get(rider.id)) {
         if (Number(row.value) >= floor) continue;
-        // Betinget på det læste tal: et nyt kig, der nåede at skrive imens, står.
+        // Betinget på det læste tal OG ord: et nyt kig, der nåede at skrive imens, står, også når
+        // det kun skiftede ordet (#9511); ellers fik historikken et forældet ord. Løftet tages næste dag.
         const { data, error } = await supabase.from(POTENTIAL_ESTIMATES_TABLE)
           .update({ value: floor, previous_value: row.value, previous_certainty: row.certainty, changed_at: now.toISOString() })
-          .eq("rider_id", row.rider_id).eq("team_id", row.team_id).eq("value", row.value).select("rider_id");
+          .eq("rider_id", row.rider_id).eq("team_id", row.team_id).eq("value", row.value)
+          .eq("certainty", row.certainty).select("rider_id");
         if (error) throw new Error(`${POTENTIAL_ESTIMATES_TABLE} raise: ${error.message}`);
         raised += data?.length ?? 0;
       }

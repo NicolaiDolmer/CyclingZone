@@ -100,7 +100,7 @@ const PAST_PEAK_VALUE = 27;
 
 // ?prognosis=pending viser en nykøbt rytter, ?prognosis=untrained en uden træningsdage (#9230).
 // ?prognosis=typesPending viser det store tal uden typeliste, som lige efter skiftet (#9230).
-// ?prognosisHorizon=year viser ryttere forbi toppen: alle tal er niveauet om et år (#9230).
+// ?prognosisHorizon=year viser ryttere forbi toppen: alle tal er niveauet næste sæson (#9230).
 function prognosisFor(view: PotentialView): PrognosisView {
   if (view.hidden) return { hidden: true, reason: "noEstimate" };
   if (previewParam("prognosis") === "pending") return { hidden: true, reason: "pending" };

@@ -63,3 +63,16 @@ export function scoutSortValue(estimate) {
   if (!Number.isFinite(estimate.lo) || !Number.isFinite(estimate.hi)) return null;
   return (estimate.lo + estimate.hi) / 2;
 }
+
+/**
+ * #9511: profilhovedet og Scouting-fanen viser samme prognose. Fanen henter sin egen rapport,
+ * og den er den nyeste læsning på siden; dens prognose erstatter den, siden hentede ved start.
+ * Kun for en rytter, hvis skøn allerede er hentet, og kun når rapporten har et prognose-felt.
+ * Ren funktion; returnerer det samme objekt, når intet ændres.
+ */
+export function withReportPrognosis(estimates, riderId, report) {
+  const current = riderId ? estimates?.[riderId] : undefined;
+  if (!current || typeof current !== "object" || !report || !("prognosisView" in report)) return estimates;
+  if (JSON.stringify(current.prognosisView ?? null) === JSON.stringify(report.prognosisView ?? null)) return estimates;
+  return { ...estimates, [riderId]: { ...current, prognosisView: report.prognosisView } };
+}

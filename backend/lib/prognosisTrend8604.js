@@ -485,7 +485,10 @@ export function simulateTrend(rider, pace, params, career = TREND_CAREER, drift 
   const age0 = Math.round(rider.seasonAge);
   const declineSeasonAge = declineStartNewAge(primaryType, cfg) - 1;
   const declineDays = age0 >= declineSeasonAge ? (age0 - declineSeasonAge + progress) * perSeason : -Infinity;
-  const horizonIndex = Math.round(clamp(declineDays, 0, perSeason));
+  // Forbi toppen (#9511, ejer 18/12): prognosen er niveauet næste sæson, altid præcis én sæson
+  // frem. Tallet falder én gang, ved det sæsonskifte hvor faldet begynder, og aldrig glidende,
+  // for en kortere horisont ville ikke være næste sæson.
+  const horizonIndex = age0 >= declineSeasonAge ? perSeason : 0;
 
   // Skiftets fald regnes ÉN gang pr. sæson og fordeles over sæsonens datoer. Regnet dato for
   // dato fra de allerede sænkede evner ville procent-aldring forrente sig, og faldet blev for
@@ -559,8 +562,8 @@ export function simulateTrend(rider, pace, params, career = TREND_CAREER, drift 
 
 /**
  * De viste punkter på simuleringen, ét pr. type. Før faldet: hver types egen top. Når faldet er
- * begyndt: alle typer på samme dato, toppen for den bedste type eller "om et år". Horisonten
- * vokser glidende fra faldets start, så tallet ikke springer.
+ * begyndt: alle typer på samme dato, toppen for den bedste type eller niveauet næste sæson
+ * (præcis én sæson frem).
  * Returnerer { types: { type: urundet rating }, horizon } eller null.
  */
 export function prognosisPoints(sim) {

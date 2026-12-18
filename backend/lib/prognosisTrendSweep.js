@@ -249,7 +249,6 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
   if (!(await isPrognosisTrendEnabled(supabase))) return { ran: false, skipped: "flag_off" };
   // `given` er kun til testene (de private tal ligger ikke i repoet).
   const params = given ?? await loadEstimateDevelopmentXp(supabase, { now, log });
-  if (!params) return { ran: false, skipped: "xp_off" };
   const dataIo = io ?? supabaseTrendIo(supabase);
   const memory = store ?? (state ? memoryTrendStateStore(state) : supabaseTrendStateStore(supabase));
   let remembered;
@@ -259,9 +258,16 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
     if (!isSchemaPending(err)) throw err;
     return { ran: false, skipped: "schema_pending" };
   }
+  // Står kørslen stille, glemmes den fulde kørsels dato (#9511), så skærmen ikke lover
+  // "klar inden for en time" ud fra gårsdagens kørsel. Starter den igen, kører den fulde kørsel straks.
+  const stop = async (skipped) => {
+    if (remembered.fullRunDate) await memory.write({ ...remembered, fullRunDate: null }, now);
+    return { ran: false, skipped };
+  };
+  if (!params) return stop("xp_off");
   const [season, seasons, since] = await Promise.all([dataIo.activeSeason(), dataIo.seasons(), dataIo.xpFromDate()]);
-  if (!season?.id || !Number.isFinite(Number(season.number))) return { ran: false, skipped: "no_season" };
-  if (!since) return { ran: false, skipped: "xp_off" };
+  if (!season?.id || !Number.isFinite(Number(season.number))) return stop("no_season");
+  if (!since) return stop("xp_off");
   const today = copenhagenDateString(now);
   const sameModel = remembered.modelVersion === PROGNOSIS_TREND_VERSION;
   const full = (remembered.fullRunDate !== today || !sameModel) && copenhagenHour(now) >= TREND_DAILY_FROM_HOUR;

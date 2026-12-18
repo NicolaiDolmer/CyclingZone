@@ -70,7 +70,7 @@ export function potentialViewOf(source: unknown): PotentialView | null {
 // den nuværende fart, ender du omkring her ved toppen". Serveren regner den; feltet
 // findes kun for egne ryttere med tændt flag.
 // #8604: trend-prognosen bag sin kontakt bærer `basis: "trend"`, `learning` (tallet er usikkert,
-// mens det læres på eget hold) og `horizon: "year"` (forbi toppen: forventet rating om et år).
+// mens det læres på eget hold) og `horizon: "year"` (forbi toppen: forventet rating næste sæson).
 // Ingen bånd. Uden felterne er visningen som før.
 export type PrognosisView =
   | { hidden: false; value: number; basis?: "trend"; learning?: true; untrained?: true; horizon?: "year" }
@@ -103,15 +103,18 @@ export function prognosisTitleKey(view: PrognosisView): string {
     if (view.reason === "pending") return "riders:potentialNumber.prognosisPendingTitle";
     return view.reason === "pastPeak" ? "riders:potentialNumber.prognosisPastPeakTitle" : "riders:potentialNumber.prognosisNoEstimateTitle";
   }
-  if (view.horizon === "year") return "riders:potentialNumber.prognosisYearTitle";
+  if (view.horizon === "year") return "riders:potentialNumber.prognosisNextSeasonTitle";
   if (view.untrained) return "riders:potentialNumber.prognosisNormalTitle";
   if (view.learning) return "riders:potentialNumber.prognosisLearningTitle";
   return view.basis === "trend" ? "riders:potentialNumber.prognosisTrendTitle" : "riders:potentialNumber.prognosisTitle";
 }
 
-/** Navnet ved tallet (#9230, ejer 17/12): "Prognose", eller "Prognose om et år" forbi toppen. */
-export function prognosisLabelKey(view: PrognosisView | null | undefined): string {
-  return isYearPrognosis(view) ? "riders:potentialNumber.prognosisYear" : "riders:potentialNumber.prognosis";
+/**
+ * Navnet ved tallet: altid "Prognose" (ejer 18/12, #9511), også forbi toppen, hvor tallet er
+ * niveauet næste sæson. Tidsangivelsen står kun i tooltippen og i Hjælp.
+ */
+export function prognosisLabelKey(_view?: PrognosisView | null): string {
+  return "riders:potentialNumber.prognosis";
 }
 
 export function isYearPrognosis(view: PrognosisView | null | undefined): boolean {

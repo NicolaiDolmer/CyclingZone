@@ -93,7 +93,8 @@ function typePrognosis(row) {
 // Bar: fyldt til niveauet i dag og ét mærke ved prognosen. #9106: potentiale pr. type
 // har et stiplet mærke, så de to tal aldrig ligner hinanden. #9230: `mark` ("top", "year"
 // eller "potential") giver skærmlæsere barens betydning, fordi teksten under listen er kort.
-const BAR_LABEL = { top: "barTop", year: "barYear", potential: "barPotential" };
+// "year" (forbi toppen) siger bare "prognose" (ejer 18/12, #9511).
+const BAR_LABEL = { top: "barTop", year: "barPrognosis", potential: "barPotential" };
 
 function PrognosisBar({ now, prog, height, mark }) {
   const { t } = useTranslation("rider");
@@ -174,7 +175,7 @@ function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel
 
 // #9106 (ejer 3/12, retning B): `basis` = "potential" (andres og frie ryttere, og egne uden
 // træningsgrundlag) eller "prognosis" (egne ryttere med grundlag, som før).
-// #9230 (ejer 17/12): `year` = rytteren er forbi toppen, og alle typer viser niveauet om et år,
+// #9230 (ejer 17/12): `year` = rytteren er forbi toppen, og alle typer viser niveauet næste sæson,
 // ligesom det store tal.
 function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", year = false, untrained = false, fallback = null, children = /** @type {import("react").ReactNode} */ (null) }) {
   const { t } = useTranslation("rider");
@@ -205,9 +206,7 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", y
   const trainedSubtitle = untrained ? "typesSubtitleNormal" : "typesSubtitleNoLoft";
   const copy = potential
     ? { title: "typesTitlePotential", subtitle: "typesSubtitlePotential", primary: "primaryPotentialLabel", legend: "typesLegendPotential" }
-    : year
-      ? { title: "typesTitleYear", subtitle: trainedSubtitle, primary: "primaryYearLabel", legend: "typesLegendYear" }
-      : { title: "typesTitle", subtitle: trainedSubtitle, primary: "primaryProgressionLabel", legend: "typesLegendNoLoft" };
+    : { title: "typesTitle", subtitle: trainedSubtitle, primary: "primaryProgressionLabel", legend: year ? "typesLegendPastPeak" : "typesLegendNoLoft" };
   return (
     <SectionCard>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis} data-types-horizon={year ? "year" : "top"}>
@@ -368,12 +367,12 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
 
 // #9230: lige efter skiftet findes det store tal, men typerne er ikke regnet endnu. Serveren
 // siger `typesPending`, kun når listen er på vej; ellers vises ingenting.
-function TypesPending({ year, t }) {
+function TypesPending({ t }) {
   return (
     <SectionCard>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2" data-testid="scouting-types-pending">
         <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
-          {t(year ? "profile.scouting.typesTitleYear" : "profile.scouting.typesTitle")}
+          {t("profile.scouting.typesTitle")}
         </h3>
         <span className="text-cz-2 text-[12.5px]">{t("profile.scouting.typesPending")}</span>
       </div>
@@ -392,7 +391,7 @@ export function EstimateReport({ view, report, rider, canLookAgain, scoutAction,
   return (
     <div className="space-y-3">
       <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
-      {typesPending && <TypesPending year={isYearPrognosis(prognosis)} t={t} />}
+      {typesPending && <TypesPending t={t} />}
       {hasTypes && (
         <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}
           basis={report.typesBasis ?? "prognosis"} year={isYearPrognosis(prognosis)} untrained={untrained} fallback={report.typesFallback ?? null}>
@@ -417,7 +416,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
   const riderId = rider?.id;
   const {
     maxLevel, scout, scoutingId, slots, levels,
-    scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor,
+    scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor, adoptReport,
   } = scouting;
   // Scout-niveauet kan også stige via hero'ens scout-knap (useScouting er delt
   // side-state) — genindlæs rapporten når niveauet ændrer sig, uanset hvor der
@@ -447,10 +446,12 @@ export default function RiderScoutingTab({ rider, scouting }) {
       if (!res.ok) throw new Error("report_failed");
       setReport(res.data ?? null);
       setFailed(false);
+      // #9511: profilhovedet viser samme prognose som rapporten, ikke et ældre tal.
+      if (res.data) adoptReport?.(riderId, res.data);
     } catch {
       setFailed(true);
     }
-  }, [riderId]);
+  }, [riderId, adoptReport]);
 
   useEffect(() => { setReport(null); load(); }, [load]);
   useEffect(() => { if (hookLevel > 0) load(); }, [hookLevel, load]);

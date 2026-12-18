@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { potentialLabelKey, scoutSortValue } from "./scouting.js";
+import { potentialLabelKey, scoutSortValue, withReportPrognosis } from "./scouting.js";
 
 // Estimat-beregningen (seededUnit/estimatePotentialRange) er flyttet til
 // backend/lib/scouting.js (#1162) og testes i backend/lib/scouting.test.js.
@@ -90,4 +90,18 @@ test("scoutSortValue: potentialView slår alle andre felter", () => {
   assert.equal(scoutSortValue({ prog, potentialView: { hidden: true, reason: "unscouted" } }), null);
   assert.equal(scoutSortValue({ prog, potentialView: { hidden: true, reason: "learning", trainings: 2, trainingsNeeded: 5 } }), null);
   assert.equal(scoutSortValue({ prog }), 44);
+});
+
+test("#9511: Scouting-fanens rapport giver profilhovedet sin prognose, og kun den", () => {
+  const old = { r1: { level: 2, value: 74, prognosisView: { hidden: false, value: 74, basis: "trend" } } };
+  const report = { level: 2, value: 74, prognosisView: { hidden: false, value: 75, basis: "trend" } };
+  const next = withReportPrognosis(old, "r1", report);
+  assert.deepEqual(next.r1, { level: 2, value: 74, prognosisView: report.prognosisView });
+  assert.equal(old.r1.prognosisView.value, 74, "den gamle state ændres ikke");
+  assert.equal(withReportPrognosis(next, "r1", report), next, "samme tal: samme objekt, ingen ny render");
+  assert.equal(withReportPrognosis(old, "r2", report), old, "et skøn, der ikke er hentet, opfindes ikke");
+  assert.equal(withReportPrognosis(old, "r1", { level: 2 }), old, "rapport uden prognose-felt rører intet");
+  assert.equal(withReportPrognosis(old, "r1", null), old);
+  const hidden = withReportPrognosis(old, "r1", { prognosisView: null });
+  assert.equal(hidden.r1.prognosisView, null, "rapporten siger ingen prognose: hovedet heller ikke");
 });

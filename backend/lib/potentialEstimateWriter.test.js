@@ -744,3 +744,24 @@ test("bunden: slukket skrivning eller ingen XP-model retter intet", async () => 
   assert.deepEqual(await raiseEstimatesToLowest({ supabase: off, developmentXp: XP, seasonNumber: XP_SEASON }), { checked: 0, raised: 0 });
   assert.deepEqual(await raiseEstimatesToLowest({ supabase: xpClient(rows), developmentXp: null, seasonNumber: XP_SEASON }), { checked: 0, raised: 0 });
 });
+
+test("bunden: et samtidigt kig, der ændrer ordet og beholder tallet, får ikke historikken overskrevet (#9511 P1)", async () => {
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9)] });
+  // Kigget lander mellem løftets læsning og dets skrivning: nyt ord, samme tal.
+  const from = sb.from.bind(sb);
+  sb.from = (table) => {
+    const query = from(table);
+    if (table !== POTENTIAL_ESTIMATES_TABLE) return query;
+    const update = query.update.bind(query);
+    query.update = (patch) => {
+      Object.assign(sb.state[POTENTIAL_ESTIMATES_TABLE][0], { certainty: "fair", previous_certainty: "unsure", changed_at: "2026-11-08T13:00:00.000Z" });
+      return update(patch);
+    };
+    return query;
+  };
+  await raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) });
+  const [row] = sb.state[POTENTIAL_ESTIMATES_TABLE];
+  assert.equal(row.certainty, "fair");
+  assert.notEqual(row.previous_certainty === "unsure" && row.changed_at === NOW, true, "historikken siger, at ordet skiftede ved løftet, men det var kigget");
+});

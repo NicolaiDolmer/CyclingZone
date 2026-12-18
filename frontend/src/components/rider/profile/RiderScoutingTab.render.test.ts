@@ -181,20 +181,23 @@ test("#9106: de nye tekster findes på alle sprog uden tankestreg", () => {
   }
 });
 
-test("#9230: forbi toppen er både det store tal og typelisten mærket \"om et år\", på alle fem sprog", async () => {
+test("#9511: forbi toppen hedder tallet og listen bare \"Prognose\"; ingen tidsangivelse, på alle fem sprog", async () => {
   for (const lng of ["en", "da", "es", "fr", "nl"]) {
     const i18n = await i18nFor(lng);
     const scouting = locale(lng, "rider").profile.scouting;
     const number = locale(lng, "riders").potentialNumber;
+    const esc = (text: string) => text.replaceAll("'", "&#x27;");
     const year = render(i18n, { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend", horizon: "year" } });
     assert.match(year, /data-types-horizon="year"/);
-    for (const text of [number.prognosisYear, scouting.typesTitleYear, scouting.typesLegendYear]) {
-      assert.ok(year.includes(text.replaceAll("'", "&#x27;")), `${lng}: ${text}`);
+    for (const text of [number.prognosis, scouting.typesTitle, scouting.primaryProgressionLabel, scouting.typesLegendPastPeak]) {
+      assert.ok(year.includes(esc(text)), `${lng}: ${text}`);
     }
+    assert.ok(!year.includes(esc(scouting.typesLegendNoLoft)), `${lng}: "ved toppen" passer ikke forbi toppen`);
+    for (const gone of ["prognosisYear", "prognosisYearTitle"]) assert.equal(number[gone], undefined, `${lng}: ${gone}`);
+    for (const gone of ["typesTitleYear", "primaryYearLabel", "typesLegendYear", "barYear"]) assert.equal(scouting[gone], undefined, `${lng}: ${gone}`);
     const top = render(i18n, { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend" } });
     assert.match(top, /data-types-horizon="top"/);
-    assert.ok(!top.includes(number.prognosisYear), lng);
-    assert.ok(!top.includes(scouting.typesLegendYear.replaceAll("'", "&#x27;")), lng);
+    assert.ok(!top.includes(esc(scouting.typesLegendPastPeak)), lng);
   }
 });
 
@@ -206,7 +209,7 @@ test("#9230: uden træningsdage siger listen normal træning, aldrig hans egen t
       const html = render(await i18nFor(lng), { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend", untrained: true, ...extra } });
       assert.ok(html.includes(esc(scouting.typesSubtitleNormal)) && html.includes(esc(scouting.typesPaceNoteNormal)), lng);
       assert.ok(!html.includes(esc(scouting.typesSubtitleNoLoft)), lng);
-      assert.ok(html.includes(esc(extra.horizon ? scouting.typesLegendYear : scouting.typesLegendNoLoft)), lng);
+      assert.ok(html.includes(esc(extra.horizon ? scouting.typesLegendPastPeak : scouting.typesLegendNoLoft)), lng);
     }
     const trained = render(await i18nFor(lng), { own: true, typesBasis: "prognosis", prognosisView: { hidden: false, value: 57, basis: "trend" } });
     assert.doesNotMatch(trained, /scouting-types-untrained-note/, lng);
@@ -221,7 +224,7 @@ test("#9230: det store tal uden typeliste giver en kort linje, kun for egne rytt
       const html = render(i18n, { own: true, types: undefined, typesPending: true, prognosisView: { hidden: false, value: 57, basis: "trend", horizon } });
       assert.match(html, /data-testid="scouting-types-pending"/, lng);
       assert.ok(html.includes(`>${scouting.typesPending}<`), lng);
-      assert.ok(html.includes(`>${horizon ? scouting.typesTitleYear : scouting.typesTitle}<`), lng);
+      assert.ok(html.includes(`>${scouting.typesTitle}<`), lng);
     }
     for (const over of [
       { own: false, types: undefined, typesPending: true },
@@ -239,7 +242,7 @@ test("#9230: hver bar siger sin betydning til skærmlæsere, på alle fem sprog"
     const trend = { hidden: false, value: 57, basis: "trend" };
     for (const [key, over] of [
       ["barTop", { own: true, typesBasis: "prognosis", prognosisView: trend }],
-      ["barYear", { own: true, typesBasis: "prognosis", prognosisView: { ...trend, horizon: "year" } }],
+      ["barPrognosis", { own: true, typesBasis: "prognosis", prognosisView: { ...trend, horizon: "year" } }],
       ["barPotential", { own: false, typesBasis: "potential" }],
     ] as const) {
       const html = render(i18n, over);

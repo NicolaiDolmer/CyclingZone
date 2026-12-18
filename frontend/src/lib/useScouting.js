@@ -28,6 +28,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { daysUntil } from "./scoutingCentralDisplay.js";
+import { withReportPrognosis } from "./scouting.js"; // #9511
 import { earliestReadyAt } from "./scoutCountdown.js";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "./sharedRequestCache.js";
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt paa 429 + centraliseret 401-vej
@@ -238,6 +239,11 @@ export function useScouting() {
     scoutSystemEnabled ? startTargetJob(riderId) : scoutLegacy(riderId)
   ), [scoutSystemEnabled, startTargetJob, scoutLegacy]);
 
+  // #9511: Scouting-fanens rapport er sidens nyeste læsning; profilhovedet viser dens prognose.
+  const adoptReport = useCallback((riderId, report) => {
+    setEstimates((prev) => withReportPrognosis(prev, riderId, report));
+  }, []);
+
   const levelFor = useCallback((riderId) => levels[riderId] ?? 0, [levels]);
 
   // Aktiv målrettet job-model-opgave på en rytter, eller undefined. `days` er et
@@ -253,6 +259,6 @@ export function useScouting() {
     slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled,
     jobCapacity, jobActiveCount, jobConfig,
     nextFreeAt, // #5852
-    scout, refresh, levelFor, pendingFor, requestEstimates, estimateFor, estimates,
+    scout, refresh, levelFor, pendingFor, requestEstimates, estimateFor, estimates, adoptReport,
   };
 }

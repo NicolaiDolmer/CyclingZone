@@ -19,7 +19,7 @@ test("tooltip-teksten følger tilstanden; den gamle prognose beholder sin", () =
   assert.equal(prognosisTitleKey({ hidden: false, value: 61 }), "riders:potentialNumber.prognosisTitle");
   assert.equal(prognosisTitleKey({ hidden: false, value: 61, basis: "trend" }), "riders:potentialNumber.prognosisTrendTitle");
   assert.equal(prognosisTitleKey({ hidden: false, value: 61, basis: "trend", learning: true }), "riders:potentialNumber.prognosisLearningTitle");
-  assert.equal(prognosisTitleKey({ hidden: false, value: 61, basis: "trend", horizon: "year" }), "riders:potentialNumber.prognosisYearTitle");
+  assert.equal(prognosisTitleKey({ hidden: false, value: 61, basis: "trend", horizon: "year" }), "riders:potentialNumber.prognosisNextSeasonTitle");
   assert.equal(prognosisTitleKey({ hidden: true, reason: "pastPeak" }), "riders:potentialNumber.prognosisPastPeakTitle");
   assert.equal(prognosisTitleKey({ hidden: true, reason: "noEstimate" }), "riders:potentialNumber.prognosisNoEstimateTitle");
 });
@@ -33,10 +33,10 @@ test("#9230: nykøbt rytter og rytter uden træningsdage får hver deres sande t
   assert.equal(prognosisTitleKey({ hidden: false, value: 61, basis: "trend", learning: true, untrained: true }), "riders:potentialNumber.prognosisNormalTitle");
 });
 
-test("#9230: forbi toppen hedder tallet \"Prognose om et år\", også mens det læres", () => {
+test("#9511: forbi toppen hedder tallet bare \"Prognose\"; tooltippen siger næste sæson", () => {
   const year = { hidden: false, value: 61, basis: "trend", learning: true, horizon: "year" } as const;
-  assert.equal(prognosisLabelKey(year), "riders:potentialNumber.prognosisYear");
-  assert.equal(prognosisTitleKey(year), "riders:potentialNumber.prognosisYearTitle");
+  assert.equal(prognosisLabelKey(year), "riders:potentialNumber.prognosis");
+  assert.equal(prognosisTitleKey(year), "riders:potentialNumber.prognosisNextSeasonTitle");
   assert.equal(prognosisLabelKey({ hidden: false, value: 61, basis: "trend" }), "riders:potentialNumber.prognosis");
   assert.equal(prognosisLabelKey({ hidden: true, reason: "noEstimate" }), "riders:potentialNumber.prognosis");
 });
