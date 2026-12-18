@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  runEmailDay1Sweep, isSeasonPauseForTeam, DAY1_WINDOW_MIN_MS, DAY1_WINDOW_MAX_MS, DASHBOARD_RACE_LIMIT,
+  runEmailDay1Sweep, isSeasonPauseForTeam, copenhagenDate, DAY1_WINDOW_MIN_MS, DAY1_WINDOW_MAX_MS, DASHBOARD_RACE_LIMIT,
 } from "./emailDay1Sweep.js";
 // #8681: the dashboard's own pause rule, imported here only to hold the
 // server's rule to it (the server cannot import frontend code at runtime).
@@ -632,4 +632,28 @@ test("which day-1 variant a team gets: results > open calendar > season pause wi
       if (sentences === NO_DATE) assert.ok(!byTeam.en.text.includes(DATE[0]) && !byTeam.da.text.includes(DATE[1]), `${label}: no date`);
     }
   }
+});
+
+test("a next season whose start date has passed is sent without the date (#8681)", async () => {
+  // PAUSE_NOW is 17 December 2026: a start date the day before is in the past.
+  const stale = { id: "season-2", status: "upcoming", start_date: "2026-12-16" };
+  const { sendCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [ACTIVE, stale], races: [] },
+  );
+  assert.equal(sendCalls[0].subject, "Day 1: get your team ready");
+  assert.ok(!sendCalls[0].text.includes("The next season starts on"), "no date in the past");
+  assert.ok(sendCalls[0].text.includes("Team t1 is ready. Your first race shows up on your dashboard as soon as it is on the calendar."));
+
+  const today = { id: "season-2", status: "upcoming", start_date: "2026-12-17" };
+  const { sendCalls: todayCalls } = await runPauseSweep(
+    [mk("t1", { created_at: PAUSE_CREATED })], { "user-t1": "t1@example.com" }, { seasons: [ACTIVE, today], races: [] },
+  );
+  assert.ok(todayCalls[0].text.includes("The next season starts on Thursday, December 17,"), "today still counts");
+});
+
+test("copenhagenDate reads the calendar day in Copenhagen, not UTC (#8681)", () => {
+  assert.equal(copenhagenDate(new Date("2026-12-17T22:59:00Z")), "2026-12-17");
+  assert.equal(copenhagenDate(new Date("2026-12-17T23:00:00Z")), "2026-12-18");
+  assert.equal(copenhagenDate(new Date("2026-07-20T21:59:00Z")), "2026-07-20");
+  assert.equal(copenhagenDate(new Date("2026-07-20T22:00:00Z")), "2026-07-21");
 });

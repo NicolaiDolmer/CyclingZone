@@ -106,7 +106,16 @@ function raceView(race) {
 // read once and only when a team without results needs them; only the team's
 // own entries are read per team. A failed read is not kept: it throws for
 // that team, and the next team asks again.
-function createSeasonPauseReader(supabase) {
+// Today's calendar date in Copenhagen as YYYY-MM-DD, to compare with
+// seasons.start_date (a date with no clock).
+export function copenhagenDate(now) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(now);
+}
+
+function createSeasonPauseReader(supabase, now) {
+  const today = copenhagenDate(now);
   let activeSeasonId; // undefined = not read yet, null = no single active season
   let nextSeasonStart; // undefined = not read yet, null = unknown
   const racesByPool = new Map();
@@ -148,7 +157,11 @@ function createSeasonPauseReader(supabase) {
       .order("start_date", { ascending: true })
       .limit(1);
     if (error) throw new Error(`upcoming season lookup: ${error.message}`);
-    nextSeasonStart = data?.[0]?.start_date ?? null;
+    const start = data?.[0]?.start_date ?? null;
+    // An upcoming season whose start date has already passed (the season
+    // change has not run yet) would make "the next season starts on <date>"
+    // name a day in the past: then the mail is sent without the date.
+    nextSeasonStart = start && String(start).slice(0, 10) >= today ? start : null;
     return nextSeasonStart;
   }
 
@@ -215,7 +228,7 @@ export async function runEmailDay1Sweep({
   let skipped = 0;
   let failed = 0;
   const failureCollector = createEmailFailureCollector();
-  const readSeasonPause = createSeasonPauseReader(supabase);
+  const readSeasonPause = createSeasonPauseReader(supabase, now);
 
   for (const team of candidates) {
     try {
