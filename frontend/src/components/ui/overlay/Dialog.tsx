@@ -69,72 +69,36 @@ function useScrollableBody() {
   return { ref, scrollable };
 }
 
-const HISTORY_KEY = "czOverlay";
-let nextToken = 0;
-/** Et tilbage-skridt, vi selv har sat i gang; nye vinduer venter på det. */
-let pendingBack: Promise<void> | null = null;
-
-function topToken(): unknown {
-  return (window.history.state as Record<string, unknown> | null)?.[HISTORY_KEY];
+interface CloseWatcherLike {
+  onclose: ((event: Event) => void) | null;
+  destroy(): void;
 }
-
-/** Fjern vores historikpunkt, hvis det stadig ligger øverst (et link kan have navigeret videre). */
-function removeEntry(token: string) {
-  if (topToken() !== token) return;
-  pendingBack = new Promise<void>((resolve) => {
-    const done = () => {
-      window.removeEventListener("popstate", done);
-      clearTimeout(timer);
-      pendingBack = null;
-      resolve();
-    };
-    const timer = setTimeout(done, 500);
-    window.addEventListener("popstate", done);
-    window.history.back();
-  });
-}
+type CloseWatcherCtor = new () => CloseWatcherLike;
 
 /**
- * Tilbage-knap og tilbage-gestus (Android) lukker vinduet i stedet for at
- * forlade siden. Ved åbning lægges et historikpunkt med samme adresse og et
- * mærke; tilbage fjerner punktet, og vinduet lukker. Lukker spilleren på anden
- * vis (knap, Escape, tryk på laget), fjernes punktet igen, så historikken er som
- * før. Åbnes et vindue, mens et punkt er ved at blive fjernet, venter det, så de
- * to ikke krydser hinanden. Virker i alle browsere, også uden CloseWatcher
- * (Firefox, Samsung Internet). Router-tilstanden i history.state bevares, så
- * React Router ser samme side.
+ * Tilbage-gestus og tilbage-knap på telefonen lukker vinduet via browserens
+ * CloseWatcher, hvor browseren har den (blandt andet Chrome, Edge og Samsung
+ * Internet). Historikken røres ikke, så
+ * Tilbage og Frem er de samme efter åbn og luk. Browsere uden CloseWatcher går
+ * tilbage som i dag; lukkeknappen, Escape og tryk på laget virker altid
+ * (modern-web-guidance: tilbage-gestus er en progressiv forbedring).
  */
-function CloseOnHistoryBack({ close }: { close: () => void }) {
+function CloseOnPlatformBack({ close }: { close: () => void }) {
   const closeRef = useRef(close);
   useEffect(() => {
     closeRef.current = close;
   }, [close]);
   useEffect(() => {
-    const token = `overlay-${++nextToken}`;
-    let cancelled = false;
-    let pushed = false;
-    let closedByBack = false;
-    const onPop = (event: PopStateEvent) => {
-      const state = event.state as Record<string, unknown> | null;
-      if (state?.[HISTORY_KEY] === token) return;
-      closedByBack = true;
-      closeRef.current();
-    };
-    const push = () => {
-      if (cancelled) return;
-      const base = (window.history.state ?? {}) as Record<string, unknown>;
-      window.history.pushState({ ...base, [HISTORY_KEY]: token }, "", window.location.href);
-      window.addEventListener("popstate", onPop);
-      pushed = true;
-    };
-    if (pendingBack) void pendingBack.then(push);
-    else push();
-    return () => {
-      cancelled = true;
-      if (!pushed) return;
-      window.removeEventListener("popstate", onPop);
-      if (!closedByBack) removeEntry(token);
-    };
+    const Watcher = (window as unknown as { CloseWatcher?: CloseWatcherCtor }).CloseWatcher;
+    if (!Watcher) return;
+    let watcher: CloseWatcherLike;
+    try {
+      watcher = new Watcher();
+    } catch {
+      return;
+    }
+    watcher.onclose = () => closeRef.current();
+    return () => watcher.destroy();
   }, []);
   return null;
 }
@@ -161,7 +125,7 @@ function Surface({
         <AriaDialog role={role} className="flex min-h-0 flex-1 flex-col outline-none">
           {({ close }) => (
             <>
-              <CloseOnHistoryBack close={close} />
+              <CloseOnPlatformBack close={close} />
               {sheet && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-cz-pill bg-cz-3/40 sm:hidden" />}
               <div className="flex shrink-0 items-start gap-3 border-b border-cz-border px-5 py-4">
                 <div className="min-w-0 flex-1">

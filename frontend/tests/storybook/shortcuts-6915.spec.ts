@@ -214,6 +214,29 @@ test.describe("tastaturfokus i kittets overlays", () => {
 // Kører i alle projekter, også mobile-chromium og mobile-webkit (390 px, touch).
 test.describe("bundarket", () => {
   test.beforeEach(async ({ page }) => {
+    // Registrér browserens CloseWatcher-objekter, så prøven kan sende den samme
+    // lukkeanmodning som Androids tilbage-gestus (requestClose).
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        CloseWatcher?: new () => { destroy(): void };
+        __czWatchers?: unknown[];
+      };
+      const Native = w.CloseWatcher;
+      if (!Native) return;
+      const live: unknown[] = [];
+      w.__czWatchers = live;
+      w.CloseWatcher = class extends Native {
+        constructor() {
+          super();
+          live.push(this);
+        }
+        destroy() {
+          const i = live.indexOf(this);
+          if (i >= 0) live.splice(i, 1);
+          super.destroy();
+        }
+      };
+    });
     await story(page, "taste-overlay-dialog--bottom-sheet");
     const sheet = page.getByRole("dialog", { name: "A. Pedersen" });
     await expect(sheet).toBeVisible();
@@ -224,10 +247,8 @@ test.describe("bundarket", () => {
     await expect(sheet).toBeVisible();
   });
 
-  // Androids tilbage-gestus og browserens tilbage-knap gør det samme: history.back().
-  const backGesture = (page: Page) => page.evaluate(() => window.history.back());
-  const overlayMark = (page: Page) =>
-    page.evaluate(() => (window.history.state as Record<string, unknown> | null)?.czOverlay ?? null);
+  const liveWatchers = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __czWatchers?: unknown[] }).__czWatchers?.length ?? null);
 
   test("baggrunden er inaktiv, mens arket er åbent", async ({ page }) => {
     // React Aria sætter `inert` på alt uden for arket: udløseren kan hverken
@@ -247,21 +268,48 @@ test.describe("bundarket", () => {
     expect(state).toEqual({ inert: true, focused: false, hitTrigger: false });
   });
 
-  test("tilbage-gestussen lukker arket, siden bliver, og fokus vender tilbage", async ({ page }) => {
+  test("tilbage-gestussen lukker arket via CloseWatcher, siden og historikken bliver", async ({ page }) => {
+    test.skip((await liveWatchers(page)) === null, "browseren har ikke CloseWatcher; tilbage går til forrige side som i dag");
     const url = page.url();
-    expect(await overlayMark(page)).not.toBeNull();
-    await backGesture(page);
+    const length = await page.evaluate(() => window.history.length);
+    expect(await liveWatchers(page)).toBe(1);
+    await page.evaluate(() => {
+      const watchers = (window as unknown as { __czWatchers: { requestClose(): void }[] }).__czWatchers;
+      watchers[watchers.length - 1].requestClose();
+    });
     await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
     expect(page.url()).toBe(url);
-    expect(await overlayMark(page)).toBeNull();
+    expect(await page.evaluate(() => window.history.length)).toBe(length);
+    expect(await liveWatchers(page)).toBe(0);
   });
 
-  test("Escape lukker arket, fokus vender tilbage, og historikpunktet fjernes igen", async ({ page }) => {
+  test("åbn og luk efter Tilbage: Frem-historikken er uændret", async ({ page }) => {
+    await page.getByRole("button", { name: "Close" }).click();
+    // Læg et Frem-trin: et punkt frem og tilbage igen.
+    await page.evaluate(async () => {
+      window.history.pushState({ czForwardProbe: 1 }, "", window.location.href);
+      await new Promise<void>((resolve) => {
+        window.addEventListener("popstate", () => resolve(), { once: true });
+        window.history.back();
+      });
+    });
+    const length = await page.evaluate(() => window.history.length);
+    await page.getByRole("button", { name: "Actions" }).click();
+    await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "A. Pedersen" })).toBeHidden();
     await expect(page.getByRole("button", { name: "Actions" })).toBeFocused();
-    // Ingen ekstra tilbage-tryk tilbage: punktet er fjernet, så næste tilbage forlader arket-siden som før.
-    await expect.poll(() => overlayMark(page)).toBeNull();
+    expect(await page.evaluate(() => window.history.length)).toBe(length);
+    const forward = await page.evaluate(
+      () =>
+        new Promise<unknown>((resolve) => {
+          window.addEventListener("popstate", (e) => resolve((e.state as { czForwardProbe?: number } | null)?.czForwardProbe ?? null), {
+            once: true,
+          });
+          window.history.forward();
+        }),
+    );
+    expect(forward).toBe(1);
   });
 });

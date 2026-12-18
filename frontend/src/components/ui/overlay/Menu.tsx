@@ -2,8 +2,9 @@
 // højreklik- og rækkemenuer). React Aria giver menu-rollerne, piletaster,
 // Home/End, søgning på første bogstav, Escape og fokus tilbage til knappen.
 // Tab forlader menuen (modern-web-guidance `menu`). Hvert punkt kan have et
-// stroke-ikon i en fast plads og vise sin tastaturgenvej til højre; genvejen
-// er aria-hidden, fordi den allerede står som aria-keyshortcuts på punktet.
+// stroke-ikon i en fast plads og vise en tastaturgenvej til højre. Menuen
+// registrerer ikke selv genvejen og annoncerer den ikke (ingen aria-keyshortcuts):
+// vis kun en genvej, som siden faktisk binder til den samme handling.
 
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -17,7 +18,6 @@ import {
   type MenuItemProps as AriaMenuItemProps,
   type MenuProps as AriaMenuProps,
 } from "react-aria-components";
-import { useFormatForAria } from "../../../lib/hotkeys/index.ts";
 import Kbd, { type KbdHotkey } from "./Kbd.tsx";
 import {
   MENU_ICON_SLOT,
@@ -58,20 +58,17 @@ export interface MenuItemProps extends Omit<AriaMenuItemProps, "children" | "cla
   children: ReactNode;
   /** Stroke-ikon fra kittet (16 px). */
   icon?: ReactNode;
-  /** Tastaturgenvej, vist til højre. */
+  /** Tastaturgenvej, kun vist (til højre). Brug den kun, når siden selv binder tasten til handlingen. */
   shortcut?: KbdHotkey;
   /** Farlig handling (slet, fyr, sælg): rød tekst, aldrig guld. */
   danger?: boolean;
 }
 
 export function MenuItem({ children, icon, shortcut, danger = false, textValue, ...rest }: MenuItemProps) {
-  const formatForAria = useFormatForAria();
-  const ariaShortcut = shortcut ? formatForAria(shortcut as never) : undefined;
   return (
     <AriaMenuItem
       {...rest}
       textValue={textValue ?? (typeof children === "string" ? children : undefined)}
-      aria-keyshortcuts={ariaShortcut}
       className={menuItemClass({ danger })}
     >
       {icon !== undefined && <span aria-hidden="true" className={MENU_ICON_SLOT}>{icon}</span>}

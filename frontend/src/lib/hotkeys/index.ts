@@ -6,7 +6,6 @@ export {
   HotkeysProvider,
   useHotkey,
   useFormatForDisplay,
-  useFormatForAria,
   formatForDisplay,
   detectPlatform,
 } from "@tanstack/react-hotkeys";
