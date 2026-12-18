@@ -974,7 +974,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // løntrækket), er der ingen lønmangel at låne til. Ellers ville den lavere saldo
     // efter lønnen udløse et nødlån til løn, der allerede er betalt.
     // Prøver med en injiceret createEmergencyLoan styrer selv lånene og slår ikke op.
-    const salaryAlreadyBookedFn = deps.salaryAlreadyBooked
+    const { salaryAlreadyBooked: injectedSalaryAlreadyBooked } =
+      /** @type {{ salaryAlreadyBooked?: (client: any, teamId: string, seasonId: string) => Promise<boolean> }} */ (deps);
+    const salaryAlreadyBookedFn = injectedSalaryAlreadyBooked
       ?? (createEmergencyLoanFn === createEmergencyLoan ? salaryAlreadyBooked : async () => false);
     const bookedSalary = Boolean(seasonId) && await salaryAlreadyBookedFn(supabaseClient, team.id, seasonId);
     const shortfall = bookedSalary ? 0 : totalSalary - freshTeam.balance;
@@ -1034,9 +1036,10 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
   // createEmergencyLoan styrer selv lånene og tæller op som før.
   const deriveStreakFn = deps.deriveEmergencyLoanStreak
     ?? (createEmergencyLoanFn === createEmergencyLoan ? deriveEmergencyLoanStreak : null);
-  const streakOptions = deps.countUncoveredSalarySeasons === undefined
+  const { countUncoveredSalarySeasons } = /** @type {{ countUncoveredSalarySeasons?: boolean }} */ (deps);
+  const streakOptions = countUncoveredSalarySeasons === undefined
     ? undefined
-    : { countUncoveredSalary: Boolean(deps.countUncoveredSalarySeasons) };
+    : { countUncoveredSalary: Boolean(countUncoveredSalarySeasons) };
   const emergencyLoanStreak = seasonId && deriveStreakFn
     ? await deriveStreakFn(supabaseClient, team.id, seasonId, streakOptions)
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
