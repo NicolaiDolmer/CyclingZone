@@ -1,0 +1,23 @@
+{
+  "version": "1.20",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Udløbne AI-",
+        "body": "Udløbne AI-, free- og andre non-user-auktionsflows kan nu blive afsluttet igen, fordi auktionsschemaet matcher backendens delte finalizer"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Auktionshistorikken kan nu sikkert rydde `seller_team…",
+        "body": "Auktionshistorikken kan nu sikkert rydde `seller_team_id` på ikke-ejede auktioner uden at live-databasen stopper finaliseringen"
+      }
+    }
+  ]
+}

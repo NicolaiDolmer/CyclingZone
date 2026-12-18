@@ -1,0 +1,20 @@
+{
+  "version": "4.64",
+  "date": "2026-06-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Riders",
+      "en": {
+        "title": "See how many managers view a rider",
+        "body": "Each rider profile now shows how many unique managers have visited it in the last 24 hours and the last 7 days. Once enough history has built up, a trend arrow shows whether interest is rising or falling."
+      },
+      "da": {
+        "title": "Se hvor mange kigger på en rytter",
+        "body": "Hver rytterprofil viser nu hvor mange unikke managers der har besøgt den de seneste 24 timer og de seneste 7 dage. Når der er nok historik, viser en trend-pil om interessen stiger eller falder."
+      }
+    }
+  ]
+}

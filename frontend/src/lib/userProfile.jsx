@@ -32,6 +32,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { invalidatePlayerReads } from "./featureFlagRequests.ts";
 import { supabase } from "./supabase";
+import { viewerCaches } from "./viewerCacheRegistry.ts";
 import { PROFILE_COLUMNS, shouldClearProfileOnAuthChange, mergeProfilePatch } from "./userProfileCache.js";
 
 // Re-eksporteret for bagudkompatibilitet/bekvemmelighed for forbrugere der
@@ -100,6 +101,11 @@ export function UserProfileProvider({ children }) {
       // resultat asynkront — ellers kunne et render nå at ske imellem med
       // forrige brugers profile stadig i state.
       if (shouldClearProfileOnAuthChange(uid)) setProfile(null);
+      // #6494: ét register tømmer alle konto-bundne modul-caches, når kontoen reelt skifter
+      // (også login som en anden konto uden logud imellem). Synkront og uden egen lytter, så et
+      // skift ikke kan smutte forbi en forsinket eller fejlet indlæsning (se viewerCaches.ts).
+      // Supabase sender INITIAL_SESSION ved abonnement; det er udgangspunktet.
+      viewerCaches.observe(uid);
       fetchProfile(uid);
     });
 

@@ -1,0 +1,79 @@
+{
+  "version": "1.62",
+  "date": "2026-04-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "UCI-sync er hardenet til top 3000 med pagination-safety",
+        "body": "UCI-sync er hardenet til top 3000 med pagination-safety, så syncen fejler før write hvis datadækningen ikke er komplet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "UCI-værdier og rytterlønninger opdateres nu i samme k…",
+        "body": "UCI-værdier og rytterlønninger opdateres nu i samme kontrollerede flow, så løn følger den nyeste værdi efter en godkendt UCI-sync"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Den ugentlige UCI-workflow kører nu salary recalculat…",
+        "body": "Den ugentlige UCI-workflow kører nu salary recalculation automatisk efter pointopdateringen"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Rytterlønninger genberegnes med den eksisterende økon…",
+        "body": "Rytterlønninger genberegnes med den eksisterende økonomiformel: 15% af max(5 UCI-point × 4.000 CZ$ + præmiebonus)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Salary update læser hele ryttertabellen pagineret og…",
+        "body": "Salary update læser hele ryttertabellen pagineret og skriver i kontrollerede batches, så store opdateringer ikke stopper efter de første 1000 ryttere"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Der er tilføjet et manuelt backend-script til kontrol…",
+        "body": "Der er tilføjet et manuelt backend-script til kontrolleret løngenberegning ved behov"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "UCI-sync stopper nu ved mistænkelig massenedskrivning…",
+        "body": "UCI-sync stopper nu ved mistænkelig massenedskrivning til 5 UCI-point i stedet for at skrive dårlige værdier live"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Dry-run for UCI-sync må ikke skrive til Sheets eller…",
+        "body": "Dry-run for UCI-sync må ikke skrive til Sheets eller Supabase og bruges som safety-check før live write"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Regressionstests dækker både scraper coverage",
+        "body": "Regressionstests dækker både scraper coverage, salary recalculation og økonomiformlen bag lønningerne"
+      }
+    }
+  ]
+}

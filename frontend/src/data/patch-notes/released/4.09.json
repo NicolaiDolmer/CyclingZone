@@ -1,0 +1,23 @@
+{
+  "version": "4.09",
+  "date": "2026-05-27",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Blank crash screens now explain what happened",
+      "en": {
+        "title": "Crash screen now explains what happened",
+        "body": "If the frontend crashes, Cycling Zone no longer leaves you on an empty beige screen. The global error screen now explains that something went wrong, gives you a reload action, and includes an error ID when Sentry provides one. Stale-tab deploy errors are handled separately: if your browser still has an older app version open and a lazy-loaded page chunk can no longer be fetched, the app attempts one safe reload instead of trapping you on a blank page."
+      },
+      "da": {
+        "title": "Crash-skærm forklarer nu hvad der skete",
+        "body": "Hvis frontend'en crasher, efterlader Cycling Zone dig ikke længere på en tom beige skærm. Den globale fejlside forklarer nu at noget gik galt, giver dig en genindlæs-knap, og viser et fejl-id når Sentry leverer et. Stale-tab deploy-fejl håndteres særskilt: hvis din browser stadig har en ældre app-version åben og en lazy-loaded side-chunk ikke længere kan hentes, prøver appen én sikker genindlæsning i stedet for at fange dig på en blank side."
+      },
+      "refs": [
+        711
+      ]
+    }
+  ]
+}

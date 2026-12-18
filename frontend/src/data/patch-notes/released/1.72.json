@@ -1,0 +1,23 @@
+{
+  "version": "1.72",
+  "date": "2026-04-29",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktionsafslutningen har nu en ekstra sikring for akt…",
+        "body": "Auktionsafslutningen har nu en ekstra sikring for aktive fri-/AI-/bankauktioner, der blev startet uden registreret førende budgiver: initiatoren behandles som første budgiver og køber rytteren, hvis ingen overbyder"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner",
+        "body": "Auktioner, Min Aktivitet, Dashboard og historik viser nu også implicitte første bud som en føring, så du kan se at du står til at vinde rytteren"
+      }
+    }
+  ]
+}

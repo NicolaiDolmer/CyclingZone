@@ -341,7 +341,12 @@
       "messageExpiringOnly": "Ton effectif est concerné par le prochain changement de saison : {expiringCount} coureur(s) seront libérés comme agents libres car leur contrat expire. Prolonge-les avant le changement dans l'onglet Contrats de Mon équipe, où tu peux prolonger plusieurs coureurs de 1 à 3 saisons à la fois.",
       "messageRetirementOnly": "Ton effectif est concerné par le prochain changement de saison : {retirementRiskCount} coureur(s) (36 ans et plus) risquent de prendre leur retraite. La retraite ne peut pas être évitée, mais tu pourras enchérir sur des remplaçants une fois la saison changée.",
       "messageBothWithRoster": "{expiringCount} contrats expirent au changement de saison et {retirementRiskCount} autres coureurs pourraient prendre leur retraite. Prolonge les contrats dans l'onglet Contrats de Mon équipe.\n{contractRiders}",
-      "messageExpiringOnlyWithRoster": "{expiringCount} contrats expirent au changement de saison. Prolonge-les dans l'onglet Contrats de Mon équipe.\n{contractRiders}"
+      "messageExpiringOnlyWithRoster": "{expiringCount} contrats expirent au changement de saison. Prolonge-les dans l'onglet Contrats de Mon équipe.\n{contractRiders}",
+      "reminderTitle": "Tu perds {count, plural, one {un coureur} other {des coureurs}} au changement de saison",
+      "lastReminderTitle": "Dernier rappel : tu perds {count, plural, one {un coureur} other {des coureurs}} au changement de saison",
+      "reminderExpiring": "{expiringCount, plural, one {# contrat expire} other {# contrats expirent}} au changement de saison du {changeDate} : {expiringNames}{expiringMore, plural, =0 {} other { et # de plus}}. Si tu ne fais rien, {expiringCount, plural, one {le coureur quitte} other {les coureurs quittent}} ton équipe. D'ici là, tu peux prolonger dans l'onglet Contrats de Mon équipe.",
+      "reminderRetiring": "{retiringCount, plural, one {# coureur prend sa retraite} other {# coureurs prennent leur retraite}} au changement de saison du {changeDate} : {retiringNames}{retiringMore, plural, =0 {} other { et # de plus}}. Cela ne peut pas être évité.",
+      "reminderBoth": "{expiringCount, plural, one {# contrat expire} other {# contrats expirent}} au changement de saison du {changeDate} : {expiringNames}{expiringMore, plural, =0 {} other { et # de plus}}. Si tu ne fais rien, {expiringCount, plural, one {le coureur quitte} other {les coureurs quittent}} ton équipe. D'ici là, tu peux prolonger dans l'onglet Contrats de Mon équipe.\n{retiringCount, plural, one {# coureur prend sa retraite} other {# coureurs prennent leur retraite}} le même jour : {retiringNames}{retiringMore, plural, =0 {} other { et # de plus}}. Cela ne peut pas être évité."
     },
     "watchlistDeparted": {
       "title": "Un coureur a quitté le jeu",
@@ -875,11 +880,24 @@
       "title": "Test de Cycling Zone",
       "body": "Les notifications push fonctionnent sur cet appareil."
     },
+    "auction": {
+      "riderFirst": "{rider} : {title}",
+      "outbid": {
+        "title": "{rider} : tu as été surenchéri, il reste {time}",
+        "titleNoTime": "{rider} : tu as été surenchéri",
+        "body": "{bidder} enchérit à {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Enchérir à nouveau",
+        "open": "Ouvrir l'enchère"
+      }
+    },
     "deadline": {
       "more": "{count} autres",
       "contract_expiring": {
         "title": "{count, plural, one {# contrat expire} other {# contrats expirent}}",
-        "body": "Les contrats de {names} se terminent bientôt."
+        "body": "Les contrats de {names} se terminent bientôt.",
+        "bodyDated": "Les contrats de {names} se terminent le {changeDate}."
       },
       "selection_warning": {
         "title": "{count, plural, one {# course attend ta sélection} other {# courses attendent ta sélection}}",

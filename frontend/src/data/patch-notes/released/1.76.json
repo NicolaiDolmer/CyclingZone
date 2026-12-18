@@ -1,0 +1,55 @@
+{
+  "version": "1.76",
+  "date": "2026-04-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Finanssiden viser nu præmiepenge tydeligt",
+        "body": "Finanssiden viser nu præmiepenge tydeligt: et dedikeret kort med samlet totalbeløb og en løb-for-løb oversigt med løbsnavn og beløb"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Præmiepenge-transaktioner viser nu løbsnavn (f.eks.",
+        "body": "Præmiepenge-transaktioner viser nu løbsnavn (f.eks. 'Præmiepenge. Tour de France') i stedet for generisk tekst"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Divisionsbonus (type",
+        "body": "Divisionsbonus (type: bonus) vises nu korrekt i transaktionshistorik med grøn farve"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Lønsats sænket fra 15% til 10% af rytterens effektive…",
+        "body": "Lønsats sænket fra 15% til 10% af rytterens effektive markedsværdi. Giver mere holdbar økonomi med store hold"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Gældslofter hævet markant",
+        "body": "Gældslofter hævet markant: D1 360K→1.200K · D2 300K→900K · D3 240K→600K. Bedre buffer ved svære sæsoner"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Startsponsoren for nye hold hævet fra 240K til 260K C…",
+        "body": "Startsponsoren for nye hold hævet fra 240K til 260K CZ$/sæson"
+      }
+    }
+  ]
+}

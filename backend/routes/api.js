@@ -51,6 +51,7 @@ import { handleAluntaWebhook } from "../lib/aluntaWebhook.js";
 import { handleEmailUnsubscribe } from "../lib/emailUnsubRoute.js";
 import { handleResendWebhook } from "../lib/resendWebhook.js";
 import { createCheckoutHandler } from "../lib/billingCheckout.js";
+import { rejectPlayAppPurchase } from "../lib/playAppPurchase.ts"; // #6584
 import { createPortalHandler } from "../lib/billingPortal.js";
 import { createAluntaClient } from "../lib/alunta.js"; // #4648 — scopet reconcile-for-team efter checkout.completed
 import { getFounderSeats } from "../lib/founderSeats.js";
@@ -294,6 +295,7 @@ import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
+import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
@@ -1143,7 +1145,7 @@ const billingPortal = createPortalHandler({ supabase });
 // samme mønster som cron.js's modul-niveau aluntaClient.
 const aluntaClient = createAluntaClient();
 router.post("/billing/alunta-webhook", (req, res) => handleAluntaWebhook({ req, res, supabase, client: aluntaClient }));
-router.post("/billing/checkout", requireAuth, billingLimiter, (req, res) => billingCheckout(req, res));
+router.post("/billing/checkout", requireAuth, billingLimiter, rejectPlayAppPurchase, (req, res) => billingCheckout(req, res));
 // #2813: self-service opsigelse — signeret auto-login-link til Alunta-portalen.
 router.post("/billing/portal", requireAuth, billingLimiter, (req, res) => billingPortal(req, res));
 // Offentligt (ikke-sensitivt) — live seat-counter til /pro-siden (#1903).
@@ -3101,7 +3103,7 @@ router.get("/riders/:id/scouting-report", requireAuth, async (req, res) => {
     const level = own ? state.maxLevel : (state.levels[rider.id] ?? 0);
     if (await isPotentialEstimateOn(req)) {
       return res.json(await withFormerRiderDecay(supabase, req.team.id, rider, own, await buildScoutingReportFromView(supabase, { // #7455
-        teamId: req.team.id, rider, own, level, maxLevel: state.maxLevel, looks: state.levels[rider.id] ?? 0,
+        teamId: req.team.id, rider, own, level, maxLevel: state.maxLevel, looks: state.looks[rider.id] ?? 0, // #8878: antal kig, ikke niveauet
         age: ageForSeason(rider.birthdate, await getActiveSeasonNumber()), scout: scoutMeta, generatedAt,
         bandScout: scout, loadDevelopmentXp: () => loadEstimateDevelopmentXp(supabase), // #6110: prognose pr. ryttertype
       })));
@@ -5227,8 +5229,10 @@ router.get("/races/:raceId/selection", requireAuth, async (req, res) => {
     const doctor = eligible ? await loadDoctorReportForSelection({ supabase, race, teamId: req.team.id, riders: ridersAtOpeningFatigue(ctx) }) : null;
     // #6959: trup-låsen (samme regel som taktikken) så panelet kan vise den, også i en pause.
     const lineupLocked = await isRaceLineupLockedNow({ supabase, race, now: new Date() });
+    // #9504: har spilleren selv ryddet løbet? Så stiller holdet ikke op, og assistenten fylder det ikke.
+    const cleared = await isRaceClearedForTeam({ supabase, teamId: req.team.id, raceId: race.id, riderCount: ctx.selection?.rider_ids?.length ?? 0, onError: captureException });
     // #6321: klienten skal kende v3-gaten, saa den aldrig afviser et gem serveren accepterer (#4295).
-    res.json({ enabled: true, eligible, withdrawn, did_not_start: didNotStart, race, lineup_locked: lineupLocked, ...ctx, bound_riders: boundRiders, race_v3_enabled: raceV3Enabled, doctor, sprint_leader_allowed: raceAllowsCoCaptain(race) });
+    res.json({ enabled: true, eligible, withdrawn, did_not_start: didNotStart, race, lineup_locked: lineupLocked, cleared, ...ctx, bound_riders: boundRiders, race_v3_enabled: raceV3Enabled, doctor, sprint_leader_allowed: raceAllowsCoCaptain(race) });
   } catch (err) {
     captureException(err);
     res.status(500).json({ error: err.message });
@@ -6325,19 +6329,14 @@ router.put("/races/:raceId/selection", requireAuth, marketWriteLimiter, async (r
       }
       return res.status(409).json({ error: withdrawal ? "selection_withdrawn_locked" : "selection_race_started" });
     }
+    // #9504/#2599: ryddet-mærket skrives af RPC'en i samme transaktion og under samme holdlås som
+    // truppen (database/2026-12-17-9504-clear-mark-in-selection-rpc.sql): ryddet og gemt sætter det,
+    // et gem med ryttere fjerner det, og et afvist gem ruller det tilbage.
     await saveSelection({
       supabase, race, teamId: req.team.id, riderIds, captainId, sprintCaptainId, hunterId, freeRoleIds, coCaptainId, luxuryHelperId,
       managerSave: true, autoReleases: releasable.map((r) => ({ race_id: r.race_id, rider_id: r.rider_id })), now: new Date(),
+      cleared: isConfirmedClear(req.body, riderIds),
     });
-    // #2599: en manuel udtagelse med ≥1 rytter er en aktiv genindtræden — en evt. tidligere
-    // "Ryd dag/alt"-markering for netop dette (race,team)-par er nu forældet. Best-effort:
-    // gemningen ovenfor er allerede lykkedes, så en oprydningsfejl her må ALDRIG kunne gøre
-    // et vellykket gem til en 500 for spilleren — kun capture'es.
-    if (riderIds.length > 0) {
-      const { error: clearCleanupErr } = await supabase.from("race_entry_clears")
-        .delete().eq("race_id", race.id).eq("team_id", req.team.id);
-      if (clearCleanupErr) captureException(new Error(`race_entry_clears cleanup (manual save): ${clearCleanupErr.message}`));
-    }
     // #7508: holdet har nu ryttere i løbet → den gamle "Holdudtagelse mangler" for netop dette løb er forældet (best-effort, kaster aldrig).
     if (riderIds.length > 0) await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: race.id });
     // #9081: first_lineup_set registreres i selve gemmet (race_entries er foranderlige). Fire-and-forget, kaster aldrig.
@@ -6546,6 +6545,8 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
         race_id: c.raceId,
         rider_ids: riderIds,
         roles: riderIds.map((riderId) => selectionRoleFor(riderId, { captainId, sprintCaptainId, hunterId, freeRoleIdSet, coCaptainId, luxuryHelperId })),
+        // #9504: ryddet og gemt (Handlinger, sæsonvisningen); RPC'en skriver mærket i samme transaktion.
+        ...(isConfirmedClear(c, riderIds) ? { cleared: true } : {}),
       };
     });
 
@@ -6562,17 +6563,11 @@ router.put("/races/selection/bulk", requireAuth, marketWriteLimiter, async (req,
     if (lockedSource.length) {
       return res.status(409).json({ error: "selection_rider_bound", conflicts: lockedSource });
     }
+    // #9504/#2599: ryddet-mærket følger hver trup i RPC'ens egen transaktion, som i single-endpointet.
     await saveSelectionBulk({ supabase, teamId: req.team.id, changes: rpcChanges, autoReleases, managerSave: true, now: new Date() });
 
-    // #2599-oprydning pr. løb (samme som single-endpointet): en manuel udtagelse med ≥1
-    // rytter gør en evt. tidligere "Ryd dag/alt"-markering forældet. Best-effort — gemningen
-    // ovenfor er allerede lykkedes, en oprydningsfejl her må aldrig blive en 500.
     for (const change of changes) {
-      const { riderIds } = prepared.get(change.raceId);
-      if (riderIds.length > 0) {
-        const { error: clearErr } = await supabase.from("race_entry_clears")
-          .delete().eq("race_id", change.raceId).eq("team_id", req.team.id);
-        if (clearErr) captureException(new Error(`race_entry_clears cleanup (bulk save, ${change.raceId}): ${clearErr.message}`));
+      if (prepared.get(change.raceId).riderIds.length > 0) {
         await resolveSelectionWarnings({ supabase, userId: req.user.id, raceId: change.raceId }); // #7508 (best-effort, kaster aldrig)
       }
     }
@@ -7464,7 +7459,7 @@ router.get("/races/distribution/clear-preview", requireAuth, async (req, res) =>
 
 // Race Hub Fase 1 — POST /api/races/distribution/clear?day=N&scope=day|all (#2599)
 // Eksplicit "Ryd dag" / "Ryd alt" — UI'et kræver en bekræftelses-dialog før kaldet.
-// I MODSÆTNING til en tom PUT /selection (som fortsat betyder "auto-udtag mig", uændret)
+// I MODSÆTNING til en tom PUT /selection uden `cleared: true` (betyder "auto-udtag mig", #9504)
 // rydder dette ALLE entries for målet (inkl. manuelle — det er netop pointen med den
 // bekræftede handling) OG skriver en race_entry_clears-markering pr. (race,team), så
 // hverken den periodiske entry-generator-sweep (kører hver time + ved hvert deploy) eller
@@ -7526,14 +7521,23 @@ router.post("/races/distribution/clear", requireAuth, marketWriteLimiter, async 
     if (!target.length) return res.json({ ok: true, cleared: 0, skipped, scope });
 
     const targetIds = target.map((r) => r.id);
-    const { error: delErr } = await supabase.from("race_entries")
-      .delete().eq("team_id", req.team.id).in("race_id", targetIds);
-    if (delErr) throw new Error(`race_entries delete (clear): ${delErr.message}`);
-
-    const markerRows = targetIds.map((race_id) => ({ race_id, team_id: req.team.id }));
-    const { error: markErr } = await supabase.from("race_entry_clears")
-      .upsert(markerRows, { onConflict: "race_id,team_id" });
-    if (markErr) throw new Error(`race_entry_clears upsert: ${markErr.message}`);
+    // #9504: markeringen først, så en fejl midtvejs aldrig efterlader tomme løb uden markering.
+    await saveWithClearMarks({
+      supabase, teamId: req.team.id, raceIds: targetIds, onError: captureException,
+      // Kun løb, der havde ryttere ved læsningen før gemmet (saveWithClearMarks, #9506 kontrol 9).
+      save: async (idsToEmpty) => {
+        if (!idsToEmpty.length) return;
+        const { error: delErr, status: delStatus } = await supabase.from("race_entries")
+          .delete().eq("team_id", req.team.id).in("race_id", idsToEmpty);
+        if (delErr) {
+          // #9504: kun databasens egen fejlkode bekræfter, at intet blev slettet. Et tabt svar eller en
+          // gateway-fejl (502/503/504) kan komme efter commit og er ukendt udfald.
+          const e = new Error(`race_entries delete (clear): ${delErr.message}`);
+          e.rejected = isConfirmedDbRejection(delErr, delStatus);
+          throw e;
+        }
+      },
+    });
 
     invalidateNamespace("calendar"); // #6514
     res.json({ ok: true, cleared: targetIds.length, skipped, scope });

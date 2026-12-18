@@ -1,0 +1,23 @@
+{
+  "version": "4.10",
+  "date": "2026-05-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "UCI safety-gate also catches zero-point matches",
+      "en": {
+        "title": "The weekly UCI value sync now protects high-value rid…",
+        "body": "The weekly UCI value sync now protects high-value riders even when the upstream ranking matches their name but reports 0 points. That case now reuses the existing safety-gate instead of overwriting stars to the minimum value, adding another guard after the May 27 PCS decimal-points incident."
+      },
+      "da": {
+        "title": "Den ugentlige UCI-værdi-sync beskytter nu high-value…",
+        "body": "Den ugentlige UCI-værdi-sync beskytter nu high-value ryttere selv når upstream-ranglisten matcher navnet men returnerer 0 point. Den situation genbruger nu den eksisterende safety-gate i stedet for at overskrive stjerner til minimumsværdi, som ekstra værn efter PCS-decimaltal-hændelsen 27. maj."
+      },
+      "refs": [
+        702
+      ]
+    }
+  ]
+}

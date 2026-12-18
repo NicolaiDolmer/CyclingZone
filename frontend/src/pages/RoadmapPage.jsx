@@ -47,7 +47,7 @@ import {
   roadmapRowId,
   SEARCH_MIN_CHARS,
 } from "../lib/roadmapModel.ts";
-import { loadPatches } from "../lib/patchNotes.js";
+import { loadPatches, PATCH_NOTES_BY_ISSUE_URL } from "../lib/patchNotes.js";
 import {
   isRoadmapItemNew, latestRoadmapCreatedAt, readLastSeenRoadmap, writeLastSeenRoadmap,
 } from "../lib/roadmapUnread.ts"; // #5673: gul prik ved nye punkter
@@ -174,7 +174,7 @@ export default function RoadmapPage({ isGuest }) {
   useEffect(() => {
     if (tab !== "done" || patchIndex) return;
     let cancelled = false;
-    loadPatches()
+    loadPatches(PATCH_NOTES_BY_ISSUE_URL)
       .then((data) => { if (!cancelled) setPatchIndex(patchNotesByIssue(data)); })
       .catch(() => { if (!cancelled) setPatchIndex(new Map()); });
     return () => {
