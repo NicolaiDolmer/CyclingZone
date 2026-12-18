@@ -594,7 +594,8 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
     INSERT INTO app_config(key,value) VALUES
       ('season_end_skip_division_movement','"off"'),('season_fatigue_reset_enabled','"on"'),
       ('season_injury_reset_mode','"clear"'),('season_form_reset_mode','"baseline"'),
-      ('wage_deduction_mode','"season_upfront"');
+      ('wage_deduction_mode','"season_upfront"'),
+      ('season_transition_planned_at','"2026-12-26T14:30:00.000Z"');
     INSERT INTO riders(id) VALUES ('00000000-0000-0000-0000-000000000900');
     INSERT INTO rider_condition VALUES
       ('00000000-0000-0000-0000-000000000900','2026-12-26T14:00:00Z',18,72,'2027-01-03','stroke',6,NULL,4);
@@ -805,6 +806,16 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
       return JSON.stringify(Object.values(row)[0]);
     });
     const { advanceSeasonCutover } = await import('../backend/lib/seasonTransition.js');
+    const early = new Date('2026-12-26T15:59:00Z');
+    const held = await advanceSeasonCutover({ supabase, fromSeasonId: former, now: early, clock: () => early });
+    assert.equal(held.code, 'season_cutover_not_due');
+    await db.query("INSERT INTO auctions(id,status) VALUES ('00000000-0000-0000-0000-000000000901','active')");
+    const start = new Date('2026-12-26T16:00:00Z');
+    const waiting = await advanceSeasonCutover({ supabase, fromSeasonId: former, now: start, clock: () => start });
+    assert.deepEqual([waiting.status, waiting.code, waiting.blockers], ['waiting', 'season_end_incomplete', ['auctions']]);
+    assert.match(waiting.detail, /1/);
+    assert.equal((await db.query('SELECT 1 FROM season_cutover_readiness')).rows.length, 0);
+    await db.query('DELETE FROM auctions');
     const now = new Date('2026-12-27T01:00:00Z');
     const result = await advanceSeasonCutover({ supabase, fromSeasonId: former, now, clock: () => now });
     assert.equal(result.status, 'published');
@@ -911,6 +922,17 @@ test('S6 to S7 production chain resumes from a committed season end in a new pro
   t.diagnostic('PostgreSQL ' + (await db.query('SHOW server_version')).rows[0].server_version);
 
   const boardCount = async () => (await db.query("SELECT seasons_completed FROM board_profiles WHERE plan_type='3yr'")).rows[0].seasons_completed;
+  // #9435: stored time is 15:30, the gate opens at 17:00, and an open auction makes it wait.
+  const early = invoke('2026-12-26T15:59:00Z');
+  assert.equal(early.status, 0, early.error?.message ?? early.stderr + early.stdout);
+  assert.equal(JSON.parse(early.stdout.trim().split('\n').at(-1)).code, 'season_cutover_not_due');
+  await db.query("INSERT INTO auctions(id,status) VALUES ('00000000-0000-0000-0000-000000000901','active')");
+  const held = invoke('2026-12-26T16:00:00Z');
+  assert.equal(held.status, 0, held.error?.message ?? held.stderr + held.stdout);
+  const heldResult = JSON.parse(held.stdout.trim().split('\n').at(-1));
+  assert.deepEqual([heldResult.status, heldResult.code, heldResult.blockers], ['waiting', 'season_end_incomplete', ['auctions']]);
+  assert.equal((await db.query('SELECT 1 FROM season_cutover_readiness')).rows.length, 0);
+  await db.query('DELETE FROM auctions');
   const auditError = invoke('2026-12-26T22:00:00Z', 'audit');
   assert.equal(auditError.status, 1, auditError.error?.message ?? auditError.stderr + auditError.stdout);
   assert.match(auditError.stderr, /injected cutover audit failure/);
