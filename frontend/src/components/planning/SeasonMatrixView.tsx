@@ -126,6 +126,7 @@ export default function SeasonMatrixView({
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const seasons: SeasonOption[] = planner.availableSeasons || [];
   const activeNumber = activeSeasonNumber(seasons);
   const pickerSeasons = useMemo(() => neighborSeasons(seasons, activeNumber), [seasons, activeNumber]);

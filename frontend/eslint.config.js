@@ -11,28 +11,6 @@ import tseslint from "typescript-eslint";
 const ALL_SOURCE = ["**/*.{js,jsx,ts,tsx}"];
 const TS_SOURCE = ["**/*.{ts,tsx}"];
 
-// #9539: hooks-fund i .ts/.tsx, der fandtes, da #5271 udvidede ESLint til TypeScript.
-// De kan ikke rettes mekanisk uden adfærdsændring. Baselinen gælder kun disse filer og
-// regler og må kun skrumpe: ret en fil, slet dens linje, kør `npm run lint`.
-const TS_HOOKS_BASELINE_5271 = {
-  "src/components/TeamReadyGate.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/planning/SeasonMatrixView.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/race/v6/RacePageV6.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/race/v6/V6EditionSwitch.tsx": ["react-hooks/refs", "react-hooks/purity"],
-  "src/components/rider/RiderNameIcon.tsx": ["react-hooks/refs"],
-  "src/components/roadmap/VoteTab.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/spoiler/useSpoilerShield.ts": ["react-hooks/refs"],
-  "src/components/team/ContractsTab.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/training/DevelopmentTabXp.tsx": ["react-hooks/purity"],
-  "src/components/training/TrainNowClient.ts": ["react-hooks/exhaustive-deps"],
-  "src/components/training/r5/TodayR5.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/ui/dataTable/EngineDataTable.tsx": ["react-hooks/immutability"],
-  "src/components/ui/dataTable/TanstackDataTable.tsx": ["react-hooks/exhaustive-deps"],
-  "src/components/ui/dataTable/VirtualRows.tsx": ["react-hooks/incompatible-library"],
-  "src/data/auctionData.ts": ["react-hooks/exhaustive-deps"],
-  "src/lib/racePeek.test.ts": ["@typescript-eslint/no-unused-vars"],
-  "src/pages/PlanningWorkbenchPage.tsx": ["react-hooks/refs", "react-hooks/immutability"],
-};
 
 export default [
   // v2.11: react-rules løftet fra .js-only til .{js,jsx} efter sanity-pass af 71 pre-
@@ -85,10 +63,6 @@ export default [
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
-  ...Object.entries(TS_HOOKS_BASELINE_5271).map(([file, rules]) => ({
-    files: [file],
-    rules: Object.fromEntries(rules.map((rule) => [rule, "off"])),
-  })),
   {
     files: ["playwright.*.{js,ts}", "vite.config.{js,ts}", "tests/e2e/**/*.{js,ts}"],
     languageOptions: {

@@ -29,6 +29,7 @@ interface VirtualRowsProps {
 }
 
 export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, estimateSize, overscan, colSpan, columnsKey, apiRef, renderRow }: VirtualRowsProps) {
+  // eslint-disable-next-line react-hooks/incompatible-library -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollerRef.current,

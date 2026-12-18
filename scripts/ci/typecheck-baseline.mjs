@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Refs #7002. Budgets are per file AND code. Run --update after fixing errors;
 // increases are never accepted by --update. Initial creation needs --update.
-import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolveTsc7, runTsc7 } from './tsc7.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const frontend = join(root, 'frontend');
@@ -52,13 +52,10 @@ function validateBaseline(value) {
 function executeCompiler() {
   // Resolve the installed compiler entrypoint, avoiding shell/npx downloads and
   // Windows .cmd spawning. cwd keeps diagnostics relative and platform-stable.
-  // #5271: `typescript` er TypeScript 6-API'et til typescript-eslint; tsc (7.0) bor i
-  // @typescript/native (frontend/package.json).
-  const pkg = join(frontend, 'node_modules/@typescript/native');
-  const manifest = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
-  const compiler = join(pkg, manifest.bin.tsc);
-  return spawnSync(process.execPath, [compiler, '-p', 'tsconfig.checkjs.json', '--pretty', 'false'],
-    { cwd: frontend, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // #5271: `typescript` er TypeScript 6-API'et til typescript-eslint; tsc (7.x) bor i
+  // @typescript/native. tsc7.mjs afviser alt andet end 7.x.
+  console.error(`typecheck-baseline: TypeScript ${resolveTsc7().version} (@typescript/native)`);
+  return runTsc7(['-p', 'tsconfig.checkjs.json', '--pretty', 'false'], { spawn: { cwd: frontend } });
 }
 
 export function run({

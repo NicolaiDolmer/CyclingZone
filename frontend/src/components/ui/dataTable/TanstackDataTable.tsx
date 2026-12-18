@@ -172,6 +172,7 @@ function DesktopTable({
     () => Object.fromEntries(hiddenKey.split("|").filter(Boolean).map((key) => [key, false])),
     [hiddenKey],
   );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const sorting = useMemo(() => sortingStateFor(columns, sort, sortDir), [signature, sort, sortDir]); // signaturen ER kolonnesættet
 
   const data = rows.length ? rows : EMPTY_ROWS;

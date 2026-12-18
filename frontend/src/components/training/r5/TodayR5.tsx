@@ -809,6 +809,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
         retirementRisk: !!retirementRiskBadgeKey(rider, r5.seasonYear),
       }),
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }), [r5, groupNames, groupIdByRider, i18n.language, t, decided, recoveryIds]);
 
   const counts = overviewCounts(rows, TIRED_FATIGUE_FROM);

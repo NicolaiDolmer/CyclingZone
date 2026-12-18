@@ -318,9 +318,11 @@ export function useRiderNameOverlay(riderId: string | number | null | undefined,
 
   const overlays = active && id !== null && (mode !== "closed" || menu) ? (
     <Suspense fallback={null}>
+      {/* eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript */}
       {mode !== "closed" && iconRef.current && (
         <RiderCardOverlay
           riderId={id}
+          // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
           anchor={iconRef.current}
           variant={mode === "sheet" ? "sheet" : "popover"}
           pinned={mode === "pinned"}
