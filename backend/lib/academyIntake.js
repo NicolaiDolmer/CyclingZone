@@ -690,6 +690,10 @@ export async function signAcademyCandidate(supabase, { teamId, riderId, seasonNu
         : {
             titleCode: "notif.academySigned.title",
             messageCode: "notif.academySigned.message",
+            // #9514: navn og kontraktlængde, så indbakken kan samle flere
+            // underskrifter i én linje (frontend/src/lib/inboxDigests.ts).
+            ...(riderName ? { riderName } : {}),
+            contractEndSeason,
           },
   });
 

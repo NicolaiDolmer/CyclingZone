@@ -153,6 +153,8 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "sentence_case_8725", area: "squad", label: "Design: små labels uden versaler (sentence case)" },
   // #9074 (TASTE P22): rytterdatabasen på den fælles TanStack-tabel. Kun visning, seedet off.
   { key: "tanstack_table_9074", area: "squad", label: "Design: rytterdatabasen og Trup på den nye fælles tabel (TanStack)" },
+  // #9514: ens beskeder samles til én linje i Indbakken. Kun visning, seedet off.
+  { key: "calm_inbox_9514", area: "notifications", label: "Indbakken: ens beskeder samles (underskrifter med akademiet)" },
   // #9329: hver tabel har sin egen kontakt til den færdige fælles tabel. Kun visning, seedet off; beta en dag før alle.
   ...TABLE_STAGE_FLAGS,
   // #6915/#9073: tastaturgenveje (? oversigt, / søgning, G + bogstav) og kittets React Aria-overlays. Kun visning, seedet off.
@@ -437,6 +439,8 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
   "player_ideas_6923",
   // #9074: rytterdatabasen vaelger den faelles TanStack-tabel paa dette flag (kun visning; beta = beta-testerne).
   "tanstack_table_9074",
+  // #9514: Indbakken og menuens ulaest-tal samler ens beskeder paa dette flag (kun visning).
+  "calm_inbox_9514",
   // #9329: hver tabel vaelger den faerdige faelles tabel paa sin egen kontakt (kun visning; beta = beta-testerne).
   ...TABLE_FLAG_KEYS,
   // #6915: Layout henter tastaturgenvejene paa dette flag (kun visning; beta = beta-testerne).

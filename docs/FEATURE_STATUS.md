@@ -126,6 +126,10 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 **arkiv:** `discord-welcome-inbox` · `email-loop` · `in-app-survey` · `manager-dm-v1` · `patch-notes-v2` · `push-notifications` · `roadmap-hub`
 
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|Nøgle calm_inbox_9514, off; kun visning. Ejeren tænder.|
+
 ## billing
 
 **arkiv:** `alunta-reconcile` · `cz-pro`

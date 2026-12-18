@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Inbox",
+      "area": "interface",
+      "en": {
+        "title": "Grouped notifications stay in place under Unread.",
+        "body": "Open a grouped notification while the Unread filter is on, and it stays in the list until you change the filter, so you can read it to the end."
+      },
+      "da": {
+        "title": "Samlede notifikationer bliver stående under Ulæste.",
+        "body": "Folder du en samlet notifikation ud, mens filteret Ulæste er valgt, bliver den stående på listen, til du skifter filter, så du kan læse den færdig."
+      },
+      "refs": [
+        9514
+      ]
+    }
+  ]
+}

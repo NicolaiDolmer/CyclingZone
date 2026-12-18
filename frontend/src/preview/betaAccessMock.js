@@ -127,6 +127,7 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
+  "calm_inbox_9514", // #9514 ens beskeder samles i Indbakken (off; ?calmInbox=1 viser det)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
   "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
@@ -296,6 +297,19 @@ export function previewTanstackTableEnabled() {
   }
 }
 
+// #9514: samlede beskeder i Indbakken. OFF paa preview (som i prod); ?calmInbox=1 taender,
+// ?calmInbox=0 slukker. Huskes i localStorage.
+export function previewCalmInboxEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("calmInbox");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_calm_inbox", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_calm_inbox", "0");
+    return localStorage.getItem("cz_mock_calm_inbox") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #9329: hver tabels egen kontakt. Alle OFF paa preview (som i prod). ?newTables=rider_database
 // (kommasepareret, eller "all") taender dem og huskes i localStorage; ?newTables=off slukker alle.
 export function previewNewTables() {
@@ -341,6 +355,7 @@ function playerFlags() {
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "calm_inbox_9514") return [key, previewCalmInboxEnabled()];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
     if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
