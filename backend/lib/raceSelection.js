@@ -183,7 +183,7 @@ export function roleFor(riderId, { captainId, sprintCaptainId, hunterId, freeRol
 // Gem udtagelsen atomisk: erstat holdets entries for løbet i ÉN transaktion via
 // replace_race_selection-RPC'en (#2173). Enten gemmes hele truppen, eller intet
 // ændres — ingen delete-uden-insert-degradering, ingen delvist gemt trup.
-export async function saveSelection({ supabase, race, teamId, riderIds, captainId, sprintCaptainId = null, hunterId = null, freeRoleIds = [], coCaptainId = null, luxuryHelperId = null, managerSave = false, autoReleases = [], now = null }) {
+export async function saveSelection({ supabase, race, teamId, riderIds, captainId, sprintCaptainId = null, hunterId = null, freeRoleIds = [], coCaptainId = null, luxuryHelperId = null, managerSave = false, autoReleases = [], now = null, cleared = false }) {
   // Forward-guard (#2074): nægt delete-then-insert hvis løbets felt er LÅST
   // (stages_completed>0). Rute-laget gater allerede, men guarden gør invarianten lokal
   // til mutationen så en fremtidig kalder ikke kan nulstille et aktivt startfelt.
@@ -204,7 +204,9 @@ export async function saveSelection({ supabase, race, teamId, riderIds, captainI
     is_auto_filled: false,
   }));
   if (managerSave) {
-    await saveSelectionBulk({ supabase, teamId, changes: [{ race_id: race.id, rider_ids: riderIds, roles: rows.map((r) => r.race_role) }], autoReleases, managerSave, now });
+    // #9504: `cleared` = spilleren har ryddet og gemt; RPC'en skriver mærket i samme transaktion.
+    const change = { race_id: race.id, rider_ids: riderIds, roles: rows.map((r) => r.race_role), ...(cleared ? { cleared: true } : {}) };
+    await saveSelectionBulk({ supabase, teamId, changes: [change], autoReleases, managerSave, now });
     return rows;
   }
   const { error: rpcErr } = await supabase.rpc("replace_race_selection", {
@@ -461,7 +463,7 @@ export function classifyBulkSelectionConflicts({ changes, otherRacesByRace }) {
 // #3934) — en lovlig swap mellem to `changes`-løb er rækkefølge-uafhængig, i modsætning til
 // at kalde saveSelection (replace_race_selection) N gange i separate kald.
 //
-// `changes`: [{ race_id, rider_ids, roles }] — pr.-løb-payloaden api.js allerede har bygget
+// `changes`: [{ race_id, rider_ids, roles, cleared? }] — pr.-løb-payloaden api.js allerede har bygget
 // via prepareSelectionChange + roleFor. `autoReleases`: [{ race_id, rider_id }] — #2637-
 // frigivelser i løb UDENFOR denne batch (klassificeret af api.js via
 // resolveBindingConflictDetails), udført i SAMME transaktion som selve erstatningen.

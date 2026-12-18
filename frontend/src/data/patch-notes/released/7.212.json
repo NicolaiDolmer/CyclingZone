@@ -1,0 +1,25 @@
+{
+  "version": "7.212",
+  "date": "2026-08-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Race selection",
+      "en": {
+        "title": "You can save a squad that is not full",
+        "body": "Setting a lineup for the first time, or setting one again after you cleared the race, still refused to save unless you filled every spot. Any number of riders up to the field size now saves.\n\nInstead of blocking you, the panel tells you how many spots are open. If you do not have enough free riders to fill them, it also tells you how many are actually free for that race. Your assistant fills the open spots when the race runs."
+      },
+      "da": {
+        "title": "Du kan gemme en trup der ikke er fuld",
+        "body": "Udtog du hold til et løb første gang, eller igen efter du havde ryddet løbet, kunne du stadig ikke gemme uden at fylde alle pladser. Nu kan du gemme et hvilket som helst antal ryttere op til feltstørrelsen.\n\nI stedet for at blokere dig fortæller panelet hvor mange pladser der står åbne. Har du ikke frie ryttere nok til at fylde dem, skriver det også hvor mange der reelt er frie til det løb. Assistenten fylder de åbne pladser når løbet køres."
+      },
+      "refs": [
+        4295,
+        4175,
+        1906
+      ]
+    }
+  ]
+}

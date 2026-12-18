@@ -205,8 +205,7 @@
   },
   "../backend/lib/i18nServer.js": {
     "TS2322": 1,
-    "TS2345": 2,
-    "TS2769": 1
+    "TS2345": 2
   },
   "../backend/lib/loanEngine.js": {
     "TS2339": 14,
@@ -2049,7 +2048,7 @@
   "src/pages/DashboardPage.jsx": {
     "TS2322": 17,
     "TS2339": 6,
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2362": 3,
     "TS2363": 3,
     "TS2741": 8
@@ -2150,7 +2149,7 @@
     "TS2741": 1
   },
   "src/pages/PatchNotesPage.jsx": {
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2741": 1
   },
   "src/pages/PlanningHubPage.jsx": {

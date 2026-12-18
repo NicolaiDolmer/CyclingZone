@@ -1,0 +1,39 @@
+{
+  "version": "2.24",
+  "date": "2026-05-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sheets-import havde indtil nu ingen synlig matchrapport",
+        "body": "Sheets-import havde indtil nu ingen synlig matchrapport: når admin trykkede `Importer`, blev resultater committet med det samme. Uden at vise hvilke ryttere/hold der matchede, hvilke der blev droppet, eller hvilke løb der ikke fandtes i DB. Det førte til Sæson 6-fejlen hvor forkerte sæsondata blev indlæst og måtte rulles tilbage manuelt"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ny flow",
+        "body": "Ny flow: `Forhåndsvis`-knap kalder backend i dry-run mode (ingen DB writes) og viser per-løb tabel med: sæson-nummer, sheet-navn vs. DB-navn, antal rækker, matched/unmatched ryttere (✓/⚠), matched/unmatched hold, total points der ville blive tildelt. Hover over ⚠-tal viser de konkrete navne der ikke kunne resolves"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "`Bekræft import`-knap (grøn) kører den rigtige import",
+        "body": "`Bekræft import`-knap (grøn) kører den rigtige import; `Annullér` rydder forhåndsvisningen. Skipped løb (race-navne uden DB-match) vises som separat advarsel øverst i preview"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "da": {
+        "title": "Backend",
+        "body": "Backend: `POST /api/admin/import-results-sheets` accepterer nu `dry_run: true` i body. Dry-run springer alle DB-writes over (`race_results.delete/insert`, `races.update`, `import_log.insert`, standings-recompute) og returnerer kun `preview`-array. Singular execution path bevares. Kun ét nyt parameter, ingen ny endpoint"
+      }
+    }
+  ]
+}

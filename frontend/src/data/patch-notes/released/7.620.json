@@ -1,0 +1,24 @@
+{
+  "version": "7.620",
+  "date": "2026-12-15",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Rider database",
+      "area": "market",
+      "en": {
+        "title": "Rider database sorting works with ability filters",
+        "body": "The rider database no longer errors when I sort by salary or potential with ability filters on."
+      },
+      "da": {
+        "title": "Rytterdatabasen kan sorteres med evnefiltre",
+        "body": "Rytterdatabasen fejler ikke længere, når jeg sorterer efter løn eller potentiale med evnefiltre."
+      },
+      "refs": [
+        9376
+      ]
+    }
+  ]
+}

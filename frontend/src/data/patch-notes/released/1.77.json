@@ -1,0 +1,47 @@
+{
+  "version": "1.77",
+  "date": "2026-04-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Rytterværdi viser nu dynamisk markedsværdi",
+        "body": "Rytterværdi viser nu dynamisk markedsværdi: baseværdi plus gennemsnit af seneste op til 3 sæsoners præmiepenge"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktionsbudsfeltet udfyldes nu med laveste gyldige bud",
+        "body": "Auktionsbudsfeltet udfyldes nu med laveste gyldige bud: mindst 10% over nuværende pris, afrundet op til nærmeste 1.000 CZ$"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktionslisten viser nu sælger tydeligt som AI eller…",
+        "body": "Auktionslisten viser nu sælger tydeligt som AI eller managerhold"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sendte og modtagne tilbud kan arkiveres",
+        "body": "Sendte og modtagne tilbud kan arkiveres, når de er afsluttede"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dashboardets Transfers & Tilbud viser nu konkrete tilbud",
+        "body": "Dashboardets Transfers & Tilbud viser nu konkrete tilbud, modpart, beløb og om noget kræver handling"
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "version": "3.38",
+  "date": "2026-05-15",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Indbakke aggregerer overbud-notifikationer (#312)",
+      "da": {
+        "title": "Feature · Flere `Du er blevet overbudt!`-notifikation…",
+        "body": "Feature · Flere `Du er blevet overbudt!`-notifikationer på samme auktion stables nu til én boble med tæller (`Du er blevet overbudt! (×17)`) i stedet for at fylde indbakken med 17 separate rækker. Boblen viser både første og seneste tidspunkt, bumpes til toppen ved nyt overbud, og forbliver ulæst indtil mindst ét klik."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Indbakke aggregerer overbud-notifikationer (#312)",
+      "da": {
+        "title": "Feature · Klik på aggregat-boblen folder historikken…",
+        "body": "Feature · Klik på aggregat-boblen folder historikken ud (kronologisk liste af alle bud) og markerer alle som læst. `Vis auktion →`-knap dyb-linker til auktionssiden."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Indbakke aggregerer overbud-notifikationer (#312)",
+      "da": {
+        "title": "Feature · Når auktionen afsluttes (`auction_won`/`auc…",
+        "body": "Feature · Når auktionen afsluttes (`auction_won`/`auction_lost`) skjules outbid-aggregatet automatisk i UI'et, så kun afslutnings-notifikationen står tilbage. Underliggende rækker bevares i databasen."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Indbakke aggregerer overbud-notifikationer (#312)",
+      "da": {
+        "title": "Infra · Aggregering sker client-side i [`groupNotific…",
+        "body": "Infra · Aggregering sker client-side i [`groupNotifications.js`](frontend/src/lib/groupNotifications.js) med 12 unit-tests. Ingen DB-migration eller backend-ændringer. Eksisterende 24-timers dedup-vindue i `notificationService.js` påvirkes ikke."
+      }
+    }
+  ]
+}

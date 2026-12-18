@@ -10,6 +10,7 @@
     "hard": "Hard"
   },
   "load": {
+    "rest": "Rest day",
     "easy": "Easy day",
     "light": "Light day",
     "normal": "Normal day",

@@ -187,7 +187,7 @@ jobs:
             const body = [
               '## Feature-liveness drift detected',
               '',
-              `Trigger: ${trigger} fandt **${data.total_findings}** finding(s) — A=${data.by_detector.A} B=${data.by_detector.B} C=${data.by_detector.C} D=${data.by_detector.D}.`,
+              `Trigger: ${trigger} fandt **${data.total_findings}** finding(s) — A=${data.by_detector.A} B=${data.by_detector.B} C=${data.by_detector.C} D=${data.by_detector.D} E=${data.by_detector.E ?? 0}.`,
               '',
               'Mest sandsynligt: schema/route/frontend-drift introduceret uden om de normale guard-rails (Studio-änding, migration uden push, eller dead code-akkumulering).',
               '',
@@ -221,8 +221,16 @@ jobs:
               });
             }
 
+      # #8331: den ugentlige koersel leverer sine fund til tracking-issuet ovenfor. Fundene er
+      # rapportens indhold, ikke en fejl i tjekket, saa cron-koerslen er groen med en notits;
+      # var den roed, var den roed hver uge, og et nyt rigtigt fund druknede. PR-koersler
+      # blokerer stadig nye fund, og en post-migration-koersel (Detector C) er stadig roed.
+      - name: Note findings (weekly cron, delivered to the tracking issue)
+        if: github.event_name == 'schedule' && steps.audit.outputs.total != '0'
+        run: echo "::notice::Feature-liveness audit found ${{ steps.audit.outputs.total }} finding(s); see the quality-drift tracking issue."
+
       - name: Fail if findings
-        if: steps.audit.outputs.total != '0'
+        if: github.event_name != 'schedule' && steps.audit.outputs.total != '0'
         run: |
           echo "::error::Feature-liveness audit found ${{ steps.audit.outputs.total }} finding(s). See report artifact."
           exit 1

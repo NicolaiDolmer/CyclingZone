@@ -1675,6 +1675,10 @@
       "contractWarnings": {
         "title": "Quels coureurs sont concernés par les alertes de contrat ?",
         "text": "Les alertes couvrent tes seniors, U23, juniors et coureurs de l'académie. Au changement de saison, un seul message liste les coureurs dont le contrat expire pendant la nouvelle saison, avec leur groupe et leur valeur. Tu reçois aussi une alerte quand tu recrutes un coureur ou le changes de groupe si son contrat expire pendant la saison en cours. Tu peux prolonger les contrats de tous les groupes dans l'onglet Contrats de Mon équipe. Les coureurs libérés au changement de saison sont regroupés dans un message distinct. Un changement de groupe ne modifie pas le contrat, et la durée du contrat initial des recrues de l'académie reste inchangée."
+      },
+      "seasonChangeReminder": {
+        "title": "Rappel avant le changement de saison",
+        "text": "Tu reçois un rappel dans ta boîte de réception 7 jours avant le changement de saison, puis 2 jours avant, si tu perds des coureurs à cause de contrats qui expirent ou de départs à la retraite. Il indique les coureurs et la date. Les équipes en pause ne le reçoivent pas."
       }
     },
     "academy": {

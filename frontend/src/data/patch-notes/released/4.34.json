@@ -1,0 +1,23 @@
+{
+  "version": "4.34",
+  "date": "2026-05-31",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Create-team step no longer hangs on a connection error",
+      "en": {
+        "title": "Create-team button no longer hangs",
+        "body": "When you set up your team for the first time, the 'Create team and start' button could get stuck on 'Saving…' with no message if the request failed to reach the server (for example on a flaky connection). It now shows a clear error and lets you try again instead of hanging."
+      },
+      "da": {
+        "title": "Opret hold-knappen hænger ikke længere",
+        "body": "Når du opretter dit hold første gang, kunne 'Opret hold og start'-knappen sætte sig fast på 'Gemmer…' uden besked, hvis forespørgslen ikke nåede frem til serveren (for eksempel på en ustabil forbindelse). Den viser nu en tydelig fejl og lader dig prøve igen i stedet for at gå i stå."
+      },
+      "refs": [
+        792
+      ]
+    }
+  ]
+}
