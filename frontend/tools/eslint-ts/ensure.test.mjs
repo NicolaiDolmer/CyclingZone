@@ -88,9 +88,11 @@ test("omit=dev: dev-pakkerne tages med, og uden parser eller TS6 skrives ingen m
 test("en efterladt lås fra en død proces blokerer ikke", () => {
   const dir = fixture();
   mkdirSync(join(dir, ".install-lock"));
-  const old = new Date(Date.now() - 60_000);
-  utimesSync(join(dir, ".install-lock"), old, old);
-  assert.equal(ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: { waitMs: 1000, pollMs: 10 } }), true);
+  // Fast ur (regel 16): låsen er sat 60 s før "nu", langt over waitMs.
+  const LOCKED_AT = Date.parse("2026-12-01T12:00:00Z");
+  utimesSync(join(dir, ".install-lock"), new Date(LOCKED_AT), new Date(LOCKED_AT));
+  const now = () => LOCKED_AT + 60_000;
+  assert.equal(ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: { waitMs: 1000, pollMs: 10, now } }), true);
   assert.equal(existsSync(join(dir, ".install-lock")), false);
 });
 
