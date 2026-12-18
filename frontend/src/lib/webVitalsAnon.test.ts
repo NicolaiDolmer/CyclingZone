@@ -5,9 +5,11 @@ import {
   ANON_VITAL_EVENT,
   buildAnonVitalPayload,
   deviceClass,
+  landingPathOf,
   makeAnonVitalReporter,
   roundVital,
   sendAnonVital,
+  type Fetcher,
 } from "./webVitalsAnon.ts";
 
 const NOW = new Date("2026-12-18T10:00:00.000Z");
@@ -67,51 +69,95 @@ test("enhedsfelt: berøring eller smal skærm er mobil, ellers computer", () => 
   assert.equal(deviceClass({ matchMedia: () => { throw new Error("nope"); } }), "desktop");
 });
 
-test("afsendelse: sendBeacon til /ingest, fetch uden cookies som reserve", () => {
+test("afsendelse: kun fetch, med keepalive, uden cookies og uden Referer", () => {
   const payload = buildAnonVitalPayload({ name: "LCP", value: 1000 }, base);
-  const beacons: string[] = [];
-  assert.equal(sendAnonVital(payload, { sendBeacon: (url) => { beacons.push(url); return true; } }), true);
-  assert.deepEqual(beacons, [ANON_VITAL_CAPTURE_PATH]);
-
   const fetches: Array<{ url: string; init: RequestInit }> = [];
-  const sent = sendAnonVital(payload, {
-    sendBeacon: () => false,
-    fetch: (url, init) => { fetches.push({ url, init }); return Promise.resolve(); },
-  });
-  assert.equal(sent, true);
-  assert.equal(fetches[0].url, ANON_VITAL_CAPTURE_PATH);
-  assert.equal(fetches[0].init.credentials, "omit");
-  assert.equal(fetches[0].init.keepalive, true);
-  assert.deepEqual(JSON.parse(String(fetches[0].init.body)), payload);
+  const fetcher: Fetcher = (url, init) => {
+    fetches.push({ url, init });
+    return Promise.resolve();
+  };
+  assert.equal(sendAnonVital(payload, fetcher), true);
+  assert.equal(fetches.length, 1);
+  const { url, init } = fetches[0];
+  assert.equal(url, ANON_VITAL_CAPTURE_PATH);
+  assert.equal(init.method, "POST");
+  assert.equal(init.keepalive, true);
+  assert.equal(init.credentials, "omit");
+  assert.equal(init.referrerPolicy, "no-referrer");
+  assert.deepEqual(JSON.parse(String(init.body)), payload);
 
-  assert.equal(sendAnonVital(null, { sendBeacon: () => true }), false);
-  assert.equal(sendAnonVital(payload, { sendBeacon: () => { throw new Error("x"); } }), false);
+  assert.equal(sendAnonVital(null, fetcher), false);
+  assert.equal(sendAnonVital(payload, null), false);
+  assert.equal(sendAnonVital(payload, () => { throw new Error("x"); }), false);
+  assert.equal(fetches.length, 1);
 });
 
-test("reporteren låser ruten ved indlæsningen og giver hvert måletal sit eget id", () => {
-  const bodies: string[] = [];
+test("ruten er den, appen startede på, også efter et sideskift", () => {
+  const nav = (name: string, pathname: string) => ({
+    location: { pathname },
+    performance: { getEntriesByType: (type: string) => (type === "navigation" ? [{ name }] : []) },
+  });
+  assert.equal(landingPathOf(nav("https://cyclingzone.org/riders/77?tab=x#y", "/team")), "/riders/77");
+  assert.equal(landingPathOf({ location: { pathname: "/team" } }), "/team");
+  assert.equal(landingPathOf(undefined), "/");
+});
+
+const NOW_FIXED = () => new Date("2026-12-18T10:00:00.000Z");
+
+function reporterWorld(allowed: { value: boolean }) {
+  const sent: Array<Record<string, unknown>> = [];
+  let n = 0;
   const win = {
     location: { pathname: "/dashboard" },
+    performance: { getEntriesByType: () => [{ name: "https://cyclingzone.org/dashboard" }] },
     matchMedia: () => ({ matches: false }),
-    crypto: { randomUUID: (() => { let n = 0; return () => `id-${++n}`; })() } as unknown as Crypto,
+    crypto: { randomUUID: () => `id-${++n}` } as unknown as Crypto,
   };
   const report = makeAnonVitalReporter({
     apiKey: "phc_test",
+    isAllowed: () => allowed.value,
     win,
-    transport: { sendBeacon: (_url, blob) => { bodies.push(String((blob as Blob).size)); return true; }, fetch: undefined },
+    now: NOW_FIXED,
+    fetcher: (_url, init) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Promise.resolve();
+    },
   });
-  win.location.pathname = "/riders/9"; // et senere sideskift ændrer ikke ruten
-  const captured: Array<Record<string, unknown>> = [];
-  const capture = makeAnonVitalReporter({
+  return { report, sent, win };
+}
+
+test("reporteren: ruten låst ved start, fast ur, eget id pr. måletal", () => {
+  const allowed = { value: true };
+  const { report, sent, win } = reporterWorld(allowed);
+  win.location.pathname = "/riders/9"; // sideskift i appen efter start
+  report({ name: "LCP", value: 1200 });
+  report({ name: "CLS", value: 0.02 });
+  assert.equal(sent.length, 2);
+  assert.notEqual(sent[0].distinct_id, sent[1].distinct_id);
+  for (const event of sent) {
+    assert.equal((event.properties as { route: string }).route, "/dashboard");
+    assert.equal(event.timestamp, "2026-12-18T10:00:00.000Z");
+  }
+});
+
+test("reporteren: samtykke tjekkes ved hver afsendelse (afvisning og tilbagetrækning i samme fane)", () => {
+  const denied = reporterWorld({ value: false });
+  denied.report({ name: "LCP", value: 1200 });
+  assert.equal(denied.sent.length, 0, "afvist samtykke: nul kald");
+
+  const allowed = { value: true };
+  const world = reporterWorld(allowed);
+  world.report({ name: "LCP", value: 1200 });
+  allowed.value = false; // spilleren trækker samtykket tilbage i samme fane
+  world.report({ name: "INP", value: 80 });
+  world.report({ name: "CLS", value: 0.01 });
+  assert.equal(world.sent.length, 1);
+
+  const throwing = makeAnonVitalReporter({
     apiKey: "phc_test",
-    win: { ...win, location: { pathname: "/dashboard" } },
-    transport: { fetch: (_url, init) => { captured.push(JSON.parse(String(init.body))); return Promise.resolve(); } },
+    isAllowed: () => { throw new Error("storage"); },
+    win: undefined,
+    fetcher: () => { throw new Error("må ikke kaldes"); },
   });
-  report({ name: "LCP", value: 1 });
-  capture({ name: "LCP", value: 1200 });
-  capture({ name: "CLS", value: 0.02 });
-  assert.equal(bodies.length, 1);
-  assert.equal(captured.length, 2);
-  assert.notEqual(captured[0].distinct_id, captured[1].distinct_id);
-  for (const event of captured) assert.equal((event.properties as { route: string }).route, "/dashboard");
+  assert.equal(throwing({ name: "LCP", value: 1 }), false);
 });

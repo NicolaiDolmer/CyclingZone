@@ -29,7 +29,7 @@ Hvert værktøj ejer ÉT tal. Er to værktøjer uenige om "det samme", så slå 
 | **Traffic beacon** | Anonym engagement på offentlige sider (`traffic_events`) | Indloggede brugere; identitet | 📄 i drift, cookie-fri og storage-less, ikke samtykke-gatet |
 | **Lighthouse-CI** | LAB Core Web Vitals + bundle-budget som CI-gate | Field-CWV; trafik; ranking | 📄 i drift |
 | **web-vitals til GA4** | FIELD Core Web Vitals fra rigtige brugere (LCP/INP/CLS/FCP/TTFB) | Lab-scores | 📄 i drift, gratis erstatning for betalt Speed Insights |
-| **web-vitals anonymt til PostHog** | FIELD LCP/INP/CLS pr. rute-skabelon og enhedstype (`web_vital_sample`) | Person, session, fuld adresse | 📄 #9020, samme samtykke som GA4-strømmen |
+| **web-vitals anonymt til PostHog** | FIELD LCP/INP/CLS pr. rute-skabelon og enhedstype (`web_vital_sample`) | Person, session, cookie, Referer, fuld adresse | 📄 #9020, samme samtykke som GA4-strømmen, tjekket ved hver afsendelse |
 | **Ahrefs (gratis)** | Backlinks + uafhængig teknisk site-audit | Keyword-volumen (betalt-only), GSC-data | ❓ MCP'en svarer "Insufficient plan" på keywords-explorer og GSC-værktøjerne |
 | **Alunta** | MRR, ARPU, churn, fakturaer | Spilleradfærd | ✅ i drift, se `docs/BILLING_STACK.md` |
 
@@ -239,13 +239,17 @@ PR #9035 fjerner browserens PostHog-afsendelse af `web_vital_measured`. PostHog-
 Ejerens feltliste for anonym telemetri omfatter hændelsesnavn, enhedstype, side, filter- eller kolonnenavn og **målt værdi** (tilføjet 17/12, ejer ordret "A: Anonymt til PostHog (Anbefalet)", [#9020](https://github.com/NicolaiDolmer/CyclingZone/issues/9020)). Den eksisterende GA4-strøm fortsætter under sit hidtidige samtykke.
 
 **`web_vital_sample` (#9020):** `webVitalsAnon.ts` sender LCP, INP og CLS direkte til `/ingest/i/v0/e/` uden PostHog-SDK'en. `web_vital_measured` er stadig spærret i `posthogClient.js`.
-- **Hvornår:** kun med analytics-samtykke og i prod, samme gate som web-vitals til GA4 (`webVitalsIntegration.jsx`).
+- **Hvornår:** kun i prod og kun med analytics-samtykke. Samtykket læses igen ved hver afsendelse, så en tilbagetrækning i samme fane stopper næste måletal. Bruger de samme web-vitals-callbacks som GA4-strømmen (ingen ekstra observatører).
 - **Felter:** `metric`, `value` (ms som heltal, CLS med 3 decimaler), `rating`, `route`, `device` (`mobile`/`desktop`) og `load` (`first_load`).
-- **`route`:** rute-skabelonen for den side, besøget startede på, normaliseret med `normalizeUnknownPath` (aldrig query, hash, navne eller id'er).
+- **`route`:** rute-skabelonen for den adresse, appen startede på (dokumentets navigation, ikke den aktuelle adresse), normaliseret med `normalizeUnknownPath`. Aldrig query, hash, navne eller id'er.
+- **Transport:** kun `fetch` med `keepalive`, `credentials: "omit"` og `referrerPolicy: "no-referrer"`. Ingen `sendBeacon`, fordi den altid sender appens cookies med til `/ingest`.
 - **Anonymitet:**
-  - `distinct_id` er et nyt tilfældigt UUID pr. måling.
+  - `distinct_id` kræves af PostHogs capture-endpoint. Det er et nyt tilfældigt UUID pr. måling, som ikke gemmes nogen steder. Det var med i ejerens valg 17/12 (tilfældigt id, ingen person).
   - `$process_person_profile: false` og `$geoip_disable: true`.
-  - Ingen session, ingen konto og ingen fuld adresse. En test (`webVitalsAnon.test.ts`) fejler, hvis et af disse felter sendes.
+  - Ingen session, konto, cookie, Referer eller fuld adresse.
+- **Prøver:**
+  - `webVitalsAnon.test.ts` fejler, hvis et af felterne sendes.
+  - `9020-anon-web-vitals-transport.spec.ts` tjekker browserens faktiske headers: ingen cookie og ingen Referer.
 - **p75:** måles pr. `metric`, `route` og `device`.
 
 ### Kun PostHog (`POSTHOG_ONLY_EVENTS`)

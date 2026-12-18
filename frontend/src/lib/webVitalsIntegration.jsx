@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from "web-vitals";
-import { useConsent } from "./consent.jsx";
+import { readStoredConsent, useConsent } from "./consent.jsx";
 import { makeAnonVitalReporter } from "./webVitalsAnon.ts";
 
 const ENABLED = import.meta.env.PROD;
@@ -27,25 +27,43 @@ function sendToGa({ name, delta, value, id }) {
   });
 }
 
+// #9020: samtykket læses igen ved hver anonym afsendelse. saveConsent skriver
+// localStorage synkront, så en tilbagetrækning i samme fane slår igennem straks.
+function analyticsAllowedNow() {
+  return readStoredConsent()?.analytics === true;
+}
+
+// #9020: LCP/INP/CLS også anonymt til PostHog (ejer 17/12, "A: Anonymt til
+// PostHog (Anbefalet)"). Direkte event uden SDK: tilfældigt id pr. måling,
+// ingen person, session, cookie eller fuld adresse, kun rute-skabelon. Se
+// webVitalsAnon.ts og docs/ANALYTICS_STACK.md. Samme fem web-vitals-callbacks
+// som før: ingen ekstra observatører, kun en ekstra modtager på tre af dem.
+function makeReporter() {
+  const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
+  if (!posthogKey) return sendToGa;
+  const anon = makeAnonVitalReporter({ apiKey: posthogKey, isAllowed: analyticsAllowedNow });
+  return (metric) => {
+    sendToGa(metric);
+    anon(metric);
+  };
+}
+
 function registerWebVitals() {
   if (registered || !ENABLED) return;
   registered = true;
-  onCLS(sendToGa);
-  onINP(sendToGa);
-  onLCP(sendToGa);
+  const report = makeReporter();
+  onCLS(report);
+  onINP(report);
+  onLCP(report);
   onFCP(sendToGa);
   onTTFB(sendToGa);
-  // #9020: LCP/INP/CLS også anonymt til PostHog (ejer 17/12, "A: Anonymt til
-  // PostHog (Anbefalet)"). Direkte event uden SDK: tilfældigt id pr. måling,
-  // ingen person, session eller fuld adresse, kun rute-skabelon. Se
-  // webVitalsAnon.ts og docs/ANALYTICS_STACK.md.
-  const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
-  if (posthogKey) {
-    const report = makeAnonVitalReporter({ apiKey: posthogKey });
-    onLCP(report);
-    onINP(report);
-    onCLS(report);
-  }
+}
+
+// Kun e2e-bygget: prøven 9020-anon-web-vitals-transport.spec.ts sender gennem
+// den rigtige afsender og tjekker browserens faktiske headers. Fjernes af
+// bygget i prod (import.meta.env.VITE_E2E er en konstant).
+if (import.meta.env.VITE_E2E && typeof window !== "undefined") {
+  window.__czAnonVitalSend = makeAnonVitalReporter({ apiKey: "e2e-key", isAllowed: () => true });
 }
 
 // Mounted inside ConsentProvider. Sender field Core Web Vitals (LCP/INP/

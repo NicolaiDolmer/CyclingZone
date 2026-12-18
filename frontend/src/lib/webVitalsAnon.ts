@@ -10,24 +10,31 @@
 //   metric   "LCP" | "INP" | "CLS"
 //   value    LCP/INP i hele ms, CLS med 3 decimaler (dimensionsløst tal)
 //   rating   web-vitals' egen "good" | "needs-improvement" | "poor"
-//   route    sidens skabelon ved indlæsningen, fx /riders/:id (routeNotFound.ts:
-//            allowlist; id'er bliver :id, alt andet ukendt bliver :text)
+//   route    skabelonen for den adresse, appen startede på, fx /riders/:id
+//            (routeNotFound.ts: allowlist; id'er bliver :id, alt andet ukendt
+//            bliver :text). Læses fra dokumentets navigation, ikke fra den
+//            aktuelle adresse, så et sideskift før samtykke ikke flytter ruten.
 //   device   "mobile" | "desktop" (groft: berøringsskærm eller smal skærm)
 //   load     "first_load" (sidens første indlæsning). "page_change" (sideskift
 //            inde i appen) er reserveret: web-vitals har endnu ingen stabil
 //            måling af bløde sideskift, så den værdi sendes ikke i dag.
 // Hvad der IKKE sendes: spiller-, hold-, konto- eller sessions-id, URL med
-// query, referrer, DOM-tekst, selectors eller attribution-strenge.
-//   · distinct_id er et nyt tilfældigt UUID for HVER besked, så to måletal
-//     fra samme sidebesøg ikke kan kobles sammen.
+// query, referrer, cookies, DOM-tekst, selectors eller attribution-strenge.
+//   · distinct_id kræves af PostHogs capture-endpoint. Det er et nyt tilfældigt
+//     UUID for HVER besked (ejerens valg 17/12: tilfældigt id, ingen person),
+//     gemmes ingen steder, og to måletal fra samme besøg kan ikke kobles.
 //   · $process_person_profile: false opretter ingen person i PostHog.
 //   · $geoip_disable: true slår PostHogs land/by-opslag fra.
 //   · Projektet har anonymize_ips slået til (PostHog-projektindstilling,
 //     verificeret 18/12), så IP-adressen gemmes ikke.
 //
-// Samtykke: samme gate som web-vitals til GA4 (analytics-ja + prod), se
-// webVitalsIntegration.jsx. Målingen gælder sidens første indlæsning:
-// LCP, INP og CLS knyttes til den rute, siden blev åbnet på.
+// Transport (kontrol 18/12): kun fetch med keepalive, credentials "omit" og
+// referrerPolicy "no-referrer". Ingen sendBeacon: den sender altid cookies
+// med til samme domæne, og /ingest ligger på appens domæne.
+//
+// Samtykke: registreringen sker bag samme gate som web-vitals til GA4
+// (analytics-ja + prod), og reporteren spørger igen ved HVER afsendelse
+// (isAllowed), så en tilbagetrækning i samme fane stopper næste måletal.
 import { normalizeUnknownPath } from "./routeNotFound.ts";
 
 export const ANON_VITAL_EVENT = "web_vital_sample";
@@ -100,41 +107,53 @@ export function buildAnonVitalPayload(
   };
 }
 
-type Transport = {
-  sendBeacon?: (url: string, data: Blob) => boolean;
-  fetch?: (url: string, init: RequestInit) => Promise<unknown>;
-};
+export type Fetcher = (url: string, init: RequestInit) => Promise<unknown>;
+
+/** Det eneste sæt fetch-indstillinger, der bruges: ingen cookies, ingen Referer. */
+export const ANON_VITAL_FETCH_INIT: Readonly<Omit<RequestInit, "body">> = Object.freeze({
+  method: "POST",
+  keepalive: true,
+  credentials: "omit",
+  referrerPolicy: "no-referrer",
+  headers: { "Content-Type": "text/plain" },
+});
 
 /**
- * Sender med sendBeacon (overlever at fanen lukkes, hvor CLS og INP typisk
- * rapporteres) og fetch keepalive som reserve. Ingen cookies. Fejl sluges:
- * målingen må aldrig vælte appen.
+ * Sender én besked med fetch. keepalive lader den overleve, at fanen lukkes,
+ * hvor CLS og INP typisk rapporteres. Fejl sluges: målingen må aldrig vælte
+ * appen.
  */
-export function sendAnonVital(payload: AnonVitalPayload | null, transport: Transport = defaultTransport()): boolean {
-  if (!payload) return false;
-  const body = JSON.stringify(payload);
+export function sendAnonVital(payload: AnonVitalPayload | null, fetcher: Fetcher | null = defaultFetcher()): boolean {
+  if (!payload || !fetcher) return false;
   try {
-    if (transport.sendBeacon?.(ANON_VITAL_CAPTURE_PATH, new Blob([body], { type: "text/plain" }))) return true;
-  } catch {
-    // falder igennem til fetch
-  }
-  try {
-    if (!transport.fetch) return false;
-    void transport
-      .fetch(ANON_VITAL_CAPTURE_PATH, { method: "POST", body, keepalive: true, credentials: "omit", headers: { "Content-Type": "text/plain" } })
-      .catch(() => {});
+    void Promise.resolve(fetcher(ANON_VITAL_CAPTURE_PATH, { ...ANON_VITAL_FETCH_INIT, body: JSON.stringify(payload) })).catch(() => {});
     return true;
   } catch {
     return false;
   }
 }
 
-function defaultTransport(): Transport {
-  if (typeof navigator === "undefined") return {};
-  return {
-    sendBeacon: navigator.sendBeacon ? (url, data) => navigator.sendBeacon(url, data) : undefined,
-    fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : undefined,
-  };
+function defaultFetcher(): Fetcher | null {
+  return typeof fetch === "function" ? (url, init) => fetch(url, init) : null;
+}
+
+type NavWindow = {
+  location?: { pathname?: string };
+  performance?: { getEntriesByType?: (type: string) => Array<{ name?: string }> };
+};
+
+/**
+ * Stien appen startede på: dokumentets navigation (samme for hele besøget,
+ * uanset senere sideskift i appen). Falder tilbage til den aktuelle sti.
+ */
+export function landingPathOf(win: NavWindow | undefined): string {
+  try {
+    const entry = win?.performance?.getEntriesByType?.("navigation")?.[0];
+    if (entry?.name) return new URL(entry.name).pathname || "/";
+  } catch {
+    // ingen Navigation Timing: brug den aktuelle sti
+  }
+  return win?.location?.pathname ?? "/";
 }
 
 function randomId(win: { crypto?: Crypto } | undefined): string {
@@ -146,16 +165,35 @@ function randomId(win: { crypto?: Crypto } | undefined): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-/** Laver afsenderen til web-vitals' callbacks. Ruten og enheden låses ved indlæsningen. */
+/**
+ * Laver afsenderen, som web-vitals' eksisterende callbacks kalder. Ruten låses
+ * til appens start og enheden ved oprettelsen. isAllowed spørges ved hver
+ * afsendelse; et nej sender intet.
+ */
 export function makeAnonVitalReporter({
   apiKey,
+  isAllowed,
   win = typeof window === "undefined" ? undefined : window,
-  transport,
-}: { apiKey: string; win?: (MediaWindow & { location?: { pathname?: string }; crypto?: Crypto }) | undefined; transport?: Transport }) {
-  const landingPath = win?.location?.pathname ?? "/";
+  fetcher = defaultFetcher(),
+  now = () => new Date(),
+}: {
+  apiKey: string;
+  isAllowed: () => boolean;
+  win?: (MediaWindow & NavWindow & { crypto?: Crypto }) | undefined;
+  fetcher?: Fetcher | null;
+  now?: () => Date;
+}) {
+  const landingPath = landingPathOf(win);
   const device = deviceClass(win);
   return (metric: Metric) => {
-    const payload = buildAnonVitalPayload(metric, { apiKey, landingPath, device, uuid: randomId(win), now: new Date() });
-    sendAnonVital(payload, transport ?? defaultTransport());
+    let allowed = false;
+    try {
+      allowed = isAllowed();
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) return false;
+    const payload = buildAnonVitalPayload(metric, { apiKey, landingPath, device, uuid: randomId(win), now: now() });
+    return sendAnonVital(payload, fetcher);
   };
 }
