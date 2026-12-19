@@ -11427,8 +11427,10 @@ router.put("/me/ui-prefs", requireAuth, marketWriteLimiter, async (req, res) => 
   const checked = sanitizeUiPrefsPatch(req.body);
   if (!checked.ok) return res.status(400).json({ error: checked.error, errorCode: checked.errorCode });
   try {
-    const out = await writeUiPrefs(supabase, req.user.id, checked.patch);
+    const out = await writeUiPrefs(supabase, req.user.id, checked.patch, checked.expected);
     if (!out.available) return res.status(503).json({ error: "Display choices are not available yet", errorCode: "ui_prefs_unavailable" });
+    // #9516: valget er ændret et andet sted siden; klienten lægger sin ændring oven på dette.
+    if (out.conflict) return res.status(409).json({ error: "Display choices changed elsewhere", errorCode: "ui_prefs_conflict", prefs: out.prefs });
     res.json({ ok: true, ...out });
   } catch (err) {
     captureException(err, { tags: { route: "me_ui_prefs_put" } });
