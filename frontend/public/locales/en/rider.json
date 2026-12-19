@@ -959,12 +959,15 @@
     "subtitle": "The rider is now on your team"
   },
   "compare": {
-    "title": "Compare Riders",
-    "subtitle": "Add up to 3 riders to compare stats",
+    "title": "Compare riders",
+    "subtitle": "Add up to 3 riders and compare their abilities",
     "searchPlaceholder": "Search rider to add...",
     "searching": "Searching...",
     "teamFree": "Free agent",
-    "empty": "Search for a rider above to start comparing",
+    "u25": "U25",
+    "emptyTitle": "Search for a rider above to start comparing",
+    "emptyBody": "I set the riders' abilities against each other and mark the best value for each ability.",
+    "emptyCta": "Open the rider database",
     "potential": "Potential",
     "loadingAria": "Loading comparison",
     "loadErrorTitle": "Couldn't load comparison",
