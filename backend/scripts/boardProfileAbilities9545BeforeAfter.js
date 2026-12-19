@@ -36,7 +36,7 @@ import {
   isNearTie,
 } from "../lib/boardProfileAbilities9545.js";
 import { CALIBRATION } from "../lib/abilityDerivation.js";
-import { fetchAllRows, fetchAllRowsChunkedIn } from "../lib/supabasePagination.js";
+import { readAll, readAllIn } from "../lib/readAll.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, "../..");
@@ -72,17 +72,16 @@ function withoutAlias(rider) {
 }
 
 async function main() {
-  const teams = await fetchAllRows(() => supabase
+  const teams = await readAll(() => supabase
     .from("teams")
     .select("id, name, division")
     .eq("is_ai", false).eq("is_bank", false).eq("is_frozen", false).eq("is_test_account", false)
-    .not("user_id", "is", null)
-    .order("id", { ascending: true }));
+    .not("user_id", "is", null));
   if (!teams.length) throw new Error("Ingen ægte hold fundet");
 
   const select = boardIdentityRiderSelectFor(true, { prefix: "team_id" });
-  const riders = await fetchAllRowsChunkedIn(teams.map((t) => t.id), (chunk) => supabase
-    .from("riders").select(select).in("team_id", chunk).order("id", { ascending: true }));
+  const riders = await readAllIn(teams.map((t) => t.id), "team_id", () => supabase
+    .from("riders").select(select));
 
   const byTeam = new Map(teams.map((t) => [t.id, []]));
   for (const r of riders) byTeam.get(r.team_id)?.push(r);
