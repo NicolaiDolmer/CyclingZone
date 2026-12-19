@@ -842,13 +842,15 @@ features:
     area: squad
     title_en: Keyboard shortcuts
     title_da: Tastaturgenveje
-    state: building
+    state: beta
     flag: keyboard_shortcuts_6915
     epic: 6915
-    verified: 2026-12-17
-    note: "Seedes off efter merge. Trin 1: genveje og React Aria-kit. Ejeren flipper."
+    verified: 2026-12-18
+    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
     decision: ejer-beslutning
     decide_by: 2027-01-17
+    roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
+    roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
 
   - id: contracts
     area: squad
@@ -1196,7 +1198,7 @@ features:
     ssot: docs/PROGRESSION_RULES.md
     epic: 6110
     verified: 2026-11-29
-    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05."
+    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05. #9230 (ejer 17/12): samme beregning giver også prognosen pr. ryttertype."
     decision: goer-faerdigt
     decide_by: 2026-12-06
 
@@ -1274,6 +1276,16 @@ features:
     epic: 9160
     verified: 2026-12-08
     note: Tændt 8/12. Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
+
+  - id: bought-rider-knowledge-8024
+    area: academy
+    title_en: A bought rider keeps your knowledge, own riders cannot be scouted
+    title_da: En købt rytter beholder din viden, egne ryttere kan ikke scoutes
+    state: live
+    ssot: docs/PROGRESSION_RULES.md
+    epic: 8024
+    verified: 2026-12-19
+    note: "Tændt 19/12 (ejer-go), from 2026-12-19T15:57:52Z; nøgle bought_keeps_knowledge_8024 (mode on)."
 
   - id: academy-sunday-drip
     area: academy
@@ -1851,13 +1863,12 @@ features:
     area: onboarding
     title_en: Smart signup league placement
     title_da: Smart ligaplacering ved tilmelding
-    state: building
+    state: live
     ssot: docs/GAME_INVARIANTS.md
+    flag: smart_signup_placement_enabled
     epic: 9307
-    verified: 2026-12-08
-    decision: ejer-beslutning
-    decide_by: 2026-12-27
-    note: Kontakt smart_signup_placement_enabled mangler i prod. Ejer-go efter verifikation og staging.
+    verified: 2026-12-18
+    note: "Tændt 18/12 (ejer-go, efter prøve på kopi 18/18)."
   - id: onboarding-first-session
     area: onboarding
     title_en: First session onboarding

@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-183 poster: live 150 · dormant 7 · building 16 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+184 poster: live 152 · beta 1 · dormant 7 · building 14 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -45,7 +45,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Keyboard shortcuts (`keyboard-shortcuts-6915`)|building|`keyboard_shortcuts_6915`|-|#6915|2026-12-17|Seedes off efter merge. Trin 1: genveje og React Aria-kit. Ejeren flipper.|
+|Keyboard shortcuts (`keyboard-shortcuts-6915`)|beta|`keyboard_shortcuts_6915`|-|#6915|2026-12-18|Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[holdarbejde-og-lederskab-evner-design](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
 |New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[RIDER_GENERATION](RIDER_GENERATION.md)|#8696|2026-11-25|Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke.|
 |Shared table (`table-foundation-9329`)|building|`table_rider_database_9329`|-|#9329|2026-12-17|Ni kontakter, table_<id>_9329 (tableRegistry.js)|
@@ -64,6 +64,8 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |One race day, one use (`training-race-slot-guard`)|building|-|[TRAINING_RULES](TRAINING_RULES.md)|#9248|2026-12-17|Nøgle training_race_slot_guard_9248, seedet off. Tændes efter ejerens ja (#9472).|
 
 ## academy
+
+**live:** A bought rider keeps your knowledge, own riders cannot be scouted (`bought-rider-knowledge-8024`) 2026-12-19
 
 **arkiv:** `academy` · `academy-intake-pull` · `academy-page-v2-8081` · `academy-pull-reminder` · `academy-sunday-drip` · `intake-offer-expiry` · `scout-per-staff-capacity` · `scout-queue` · `scout-system` · `scouting-v2` · `promotion-pending`
 
@@ -117,11 +119,9 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 ## onboarding
 
-**arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide`
+**live:** Smart signup league placement (`smart-signup-placement`) 2026-12-18
 
-|Feature|State|Flag|SSOT|Epic|Verified|Note|
-|-|-|-|-|-|-|-|
-|Smart signup league placement (`smart-signup-placement`)|building|-|[GAME_INVARIANTS](GAME_INVARIANTS.md)|#9307|2026-12-08|Kontakt smart_signup_placement_enabled mangler i prod. Ejer-go efter verifikation og staging.|
+**arkiv:** `first-race-card` · `onboarding-first-session` · `season-start-guide`
 
 ## comms
 

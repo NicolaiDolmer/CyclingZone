@@ -461,19 +461,20 @@ test("forslag og kopier: en Train now-laast rytter der allerede er valgt bliver 
 });
 
 test("begge akser: loebsdags-spaendet vises ved siden af datoen, ogsaa naar datoen findes", () => {
-  assert.equal(gameDaySpan(41), "41");
-  assert.equal(gameDaySpan(41, 43), "41-43");
-  assert.equal(gameDaySpan(43, 41), "41-43");
+  // game_day taeller fra 0 i databasen; alle flader viser dagen fra 1 (#4296, #9504).
+  assert.equal(gameDaySpan(0), "1");
+  assert.equal(gameDaySpan(41, 43), "42-44");
+  assert.equal(gameDaySpan(43, 41), "42-44");
   const dates = dateIndex([
     { gameDay: 41, date: "2026-11-12" },
     { gameDay: 42, date: "2026-11-12" },
     { gameDay: 43, date: "2026-11-13" },
   ]);
-  assert.equal(gameDaysOnDate(dates, "2026-11-12"), "41-42");
-  assert.equal(gameDaysOnDate(dates, "2026-11-13"), "43");
+  assert.equal(gameDaysOnDate(dates, "2026-11-12"), "42-43");
+  assert.equal(gameDaysOnDate(dates, "2026-11-13"), "44");
   assert.equal(gameDaysOnDate(dates, "2026-11-14"), null);
-  assert.equal(raceDayLabelKey(race("a", 41, 41)), "raceList.raceDay");
-  assert.equal(raceDayLabelKey(race("a", 41, 43)), "raceList.raceDays");
+  assert.equal(raceDayLabelKey(gameDaySpan(41)), "raceList.raceDay");
+  assert.equal(raceDayLabelKey(gameDaySpan(41, 43)), "raceList.raceDays");
 });
 
 test("forslag: en Train now-laast jaeger med hoejest rute-match beholder rollen, og truppen faar stadig en kaptajn", () => {

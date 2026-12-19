@@ -147,7 +147,7 @@ export function SummaryRow({
             style={bottom}
           >
             {fixed && sums[i] != null ? (
-              <span className={summaryTextClass({ numeric: col.numeric, tight: col.tight })}>
+              <span className={summaryTextClass({ numeric: col.numeric, tight: col.tight, keep: col.summaryKeep })}>
                 <span data-sum-text="" className="min-w-min group-data-[fit=rows]/sum:mt-[calc(var(--sum-line,0)*1rem)]">{sums[i]}</span>
               </span>
             ) : sums[i]}

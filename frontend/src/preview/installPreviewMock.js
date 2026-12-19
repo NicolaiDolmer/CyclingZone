@@ -9,7 +9,7 @@ import { parseTable, parseRpc, rpcResponse, wantsObject, restRows, restObject, a
 import { clubMockRoute } from "./clubMock.js";
 import { plannerMockRoute } from "./plannerMock.js";
 import { scoutingMockRoute } from "./scoutingMock.js";
-import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels } from "./potentialEstimateMock.ts";
+import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels, previewOwnRidersLearnOnly } from "./potentialEstimateMock.ts";
 import { contractsBatchMockRoute } from "./contractsBatchMock.ts"; // #6855
 import { previewLockedSalesPayload } from "./lockedSalesMock.ts"; // #6181
 import { boardMeetingMockRoute } from "./boardMeetingMock.js";
@@ -29,7 +29,7 @@ import {
   TEST_USER, TEST_TEAM, SEED_ONBOARDING_PROGRESS, SEED_TRAINING, SEED_SCOUT_ESTIMATES,
   SEED_TEAM_ORDERS,
   SEED_TEAM_ORDERS_BY_RACE,
-  SEED_DEV_TRANSITION, ACTIVE_SEASON, SEED_TEAM_RACE_POINTS_MV,
+  ACTIVE_SEASON, SEED_TEAM_RACE_POINTS_MV,
 } from "./seedData.js";
 import { SEED_SURVEY } from "./surveyMock.js";
 import { previewYouthSquadsPayload, previewYouthRiderRows } from "./youthSquadsMock.ts"; // #5519
@@ -360,18 +360,6 @@ export function installPreviewMock() {
         return jsonResponse({ teamId: TEST_TEAM.id, maxLevel: 3, estimates });
       }
 
-      // Trin 7-overgangspanelet (#3746/#3803, ejer-design 18/8). Bevidst KUN
-      // her og ikke i mockHandlers: Playwright-fixtures deler den fil, og et
-      // synligt panel ville flytte dashboard-snapshots (samme lagdeling som
-      // onboarding-mocken nedenfor). Dismiss svarer ok uden state — panelet
-      // dukker op igen ved reload på preview, hvilket er en FEATURE her: ejeren
-      // skal kunne vise det frem flere gange.
-      if (method === "GET" && /\/api\/development\/transition$/.test(url)) {
-        return jsonResponse(SEED_DEV_TRANSITION);
-      }
-      if (method === "POST" && /\/api\/development\/transition\/dismiss$/.test(url)) {
-        return jsonResponse({ ok: true });
-      }
 
       // #6181: saelgers laaste salg (tomt som standard; ?lockedSales=on viser to).
       if (method === "GET" && /\/api\/me\/locked-sales$/.test(url)) return jsonResponse(previewLockedSalesPayload());
@@ -395,7 +383,7 @@ export function installPreviewMock() {
         const res = scoutingMockRoute(method, u.pathname, body);
         // #9065: tændt estimat-visning henter niveauet her, som i prod.
         if (res && method === "GET" && u.pathname.endsWith("/api/scouting/me") && previewPotentialEstimateEnabled()) {
-          return jsonResponse({ ...res.body, levels: { ...previewScoutLevels(SEED_SCOUT_ESTIMATES), ...res.body.levels } }, res.status);
+          return jsonResponse({ ...res.body, ownRidersLearnOnly: previewOwnRidersLearnOnly(), levels: { ...previewScoutLevels(SEED_SCOUT_ESTIMATES), ...res.body.levels } }, res.status);
         }
         if (res) return jsonResponse(res.body, res.status);
       }
