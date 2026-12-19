@@ -197,6 +197,33 @@
       "showAll": "Alles tonen",
       "hideAll": "Alles verbergen",
       "otherGroup": "Overig"
+    },
+    "columns": {
+      "reset": "Terug naar standaard",
+      "shownTitle": "Zichtbaar",
+      "hiddenTitle": "Verborgen",
+      "alwaysFirst": "Altijd eerst",
+      "done": "Klaar",
+      "hide": "{column} verbergen",
+      "show": "{column} tonen",
+      "nowHidden": "{column} is verborgen",
+      "nowShown": "{column} is zichtbaar",
+      "hintDrag": "Sleep een kolom om die te verplaatsen, of gebruik de pijltoetsen.",
+      "hintPhone": "De eerste {shown} kolommen staan naast de naam. Wat je hier kiest, verandert alleen de tabel op je telefoon.",
+      "move": "{column} verplaatsen",
+      "moveUp": "{column} omhoog",
+      "moveDown": "{column} omlaag",
+      "moved": "{column} is nu nummer {position} van {total}",
+      "moveKeys": "Shift met de linker- of rechterpijl verplaatst de kolom",
+      "resetDone": "De kolommen staan weer in de standaardvolgorde",
+      "notSaved": "Je kolomkeuze is niet opgeslagen.",
+      "notSavedFull": "Er is geen ruimte om meer kolomkeuzes op te slaan. Zet terug naar standaard en probeer het opnieuw.",
+      "retry": "Probeer opnieuw"
+    },
+    "view": {
+      "label": "Tabelkolommen",
+      "overview": "Overzicht",
+      "abilities": "Vaardigheden"
     }
   },
   "expectedDivision": {

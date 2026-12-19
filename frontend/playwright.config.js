@@ -6,6 +6,10 @@ import { resolveRuntimePort } from "./playwright.ports.js";
 import { assertE2eNeeded } from "./playwright.noDiffGate.ts";
 import { e2eBuildEnv } from "./playwright.e2eEnv.js";
 
+// Planlægningens prøvedata regner "i dag" ud fra datoen; en fast onsdag holder ugedagen ens i alle
+// kørsler (#9504). Prøverne sætter browserens ur til samme dag (PLANNING_PREVIEW_TODAY).
+process.env.PLANNING_PREVIEW_TODAY ??= "2026-12-16";
+
 // Port pr. worktree: main-checkout = 4173 (CI uændret), linked worktrees får en
 // deterministisk hash-afledt port, PW_PORT overrider. Se playwright.ports.js
 // for hvorfor (false-green via delt port, bidt 2026-05-31 + 2026-06-10).
