@@ -175,7 +175,7 @@ function RiderSheet({ row, position, total, onPrev, onNext, onClose }: { row: Ta
         {row.parts?.map((part) => (
           <div key={part.label} className="flex flex-col gap-1">
             <span className="text-xs text-cz-2">{part.label}</span>
-            <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ml-auto">{part.control}</div>
+            <div className="[&>div]:block [&_button[aria-haspopup]]:w-full [&_button[aria-haspopup]>svg]:ms-auto">{part.control}</div>
           </div>
         ))}
         {row.steps && <div className="flex flex-col gap-1">{label("orders.steps")}{row.steps}</div>}

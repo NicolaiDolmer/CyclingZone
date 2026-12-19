@@ -295,7 +295,7 @@ export default function FinaleView({ story, data, cast, lines, series, stageLabe
             {finishers.map((f, i) => (
               <li key={f.riderId} className={cast.mine.has(f.riderId) ? "font-semibold text-cz-1" : "text-cz-1"}>
                 {`${f.rank}. ${cast.nameOf(f.riderId) ?? ""}`}
-                {i > 0 && f.gap ? <span className="ml-1.5 text-cz-2">{f.gap.startsWith("+") ? f.gap : ""}</span> : null}
+                {i > 0 && f.gap ? <span className="ms-1.5 text-cz-2">{f.gap.startsWith("+") ? f.gap : ""}</span> : null}
               </li>
             ))}
           </ol>

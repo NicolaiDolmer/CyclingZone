@@ -95,9 +95,9 @@ function StageMeta({ profile, className }: { profile: StageProfileRow | null; cl
   if (Number.isFinite(km) && km > 0) parts.push(["km", t("profile.km", { km: formatNumber(Math.round(km)) })]);
   if (Number.isFinite(gain) && gain > 0) parts.push(["gain", t("profile.gain", { gain: formatNumber(Math.round(gain)) })]);
   if (profile.profile_type) {
-    parts.push(["terrain", <TerrainTypeGlyph profileType={profile.profile_type} size={14} showLabel labelClassName="text-cz-2" className="gap-1" />]);
+    parts.push(["terrain", <TerrainTypeGlyph key="terrain" profileType={profile.profile_type} size={14} showLabel labelClassName="text-cz-2" className="gap-1" />]);
   }
-  if (finaleKey) parts.push(["finish", <span className="text-cz-2">{tr(`detail.${finaleKey}`)}</span>]);
+  if (finaleKey) parts.push(["finish", <span key="finish" className="text-cz-2">{tr(`detail.${finaleKey}`)}</span>]);
   if (!parts.length) return null;
   return (
     <span className={`min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-data text-xs tabular-nums text-cz-3 ${className}`} data-testid="planning-stage-meta">
