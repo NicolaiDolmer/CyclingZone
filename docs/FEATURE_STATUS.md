@@ -106,6 +106,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|Board team profile from abilities (`board-profile-abilities`)|building|`board_profile_abilities_9545`|[BOARD_RULES](BOARD_RULES.md)|#9545|2026-12-18|Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12.|
 |Firing and season review (`board-firing-and-review`)|idea|-|[BOARD_RULES](BOARD_RULES.md)|-|2026-09-06|Findes ikke i kode.|
 
 ## social
