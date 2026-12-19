@@ -1,0 +1,34 @@
+{
+  "version": "2.64",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Autobud med max-loft (proxy-bidding)",
+        "body": "Auktioner · Autobud med max-loft (proxy-bidding): sæt et max-loft på en auktion, og systemet byder automatisk +10% over modbudene op til dit loft (#10). Aktiveres via '+ Autobud loft' under bud-feltet."
+      },
+      "refs": [
+        10
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Autobud stopper automatisk når loftet er nået eller d…",
+        "body": "Autobud stopper automatisk når loftet er nået eller du vinder. Du får en notifikation i indbakken hvis du er overbudt over dit max."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Opdatér eller fjern dit max-loft når som helst mens a…",
+        "body": "Opdatér eller fjern dit max-loft når som helst mens auktionen er aktiv via 'Ændr' / 'Fjern' knapperne."
+      }
+    }
+  ]
+}

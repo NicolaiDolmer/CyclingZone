@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "../globals.css";
 import { FIRST_TOUCH_SCRIPT } from "@/lib/attribution";
+import { PLAY_APP_LEAVE_SCRIPT } from "@/lib/playApp";
 import { AhrefsAnalytics } from "@/components/ahrefs-analytics";
 
 // EN-root-layout (route-group). DA har sit eget root-layout i app/(da)/ så
@@ -65,6 +66,8 @@ export default function EnRootLayout({ children }: LayoutProps<"/">) {
         {/* #5310: first-touch attribution FØR noget link kan klikkes. Samme nøgle
             og format som SPA'ens attribution.js; skriver kun hvis nøglen mangler. */}
         <script dangerouslySetInnerHTML={{ __html: FIRST_TOUCH_SCRIPT }} />
+        {/* #6584: Play-appen ser intet om køb af Pro; et link udefra sendes til spillets forside. */}
+        <script dangerouslySetInnerHTML={{ __html: PLAY_APP_LEAVE_SCRIPT }} />
         <link
           rel="preload"
           href="/fonts/dm-sans-latin-wght-normal.woff2"

@@ -1,0 +1,23 @@
+{
+  "version": "1.81",
+  "date": "2026-04-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Alle 8.699 ryttere har nu korrekt nationalitetsflag b…",
+        "body": "Alle 8.699 ryttere har nu korrekt nationalitetsflag baseret på PCM-regiondata. Vises overalt: rytterliste, holdside, auktioner, transfers og rytterdetalje"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "138 lande repræsenteret fra PCM's fulde region-databa…",
+        "body": "138 lande repræsenteret fra PCM's fulde region-database (inkl. Kosovo, Timor-Leste, Ghana, Senegal m.fl.)"
+      }
+    }
+  ]
+}

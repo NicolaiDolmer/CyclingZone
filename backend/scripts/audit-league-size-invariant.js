@@ -40,7 +40,7 @@ import dotenv from "dotenv";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formatSupabaseAuditError } from "./audit-error-classifier.js";
-import { getStalledInflightRaceIds, teamInflightRaceIds } from '../lib/aiTeamRaceObligations.js';
+import { getStalledInflightRaceIds, racesFinishedSince, teamInflightRaceIds } from '../lib/aiTeamRaceObligations.js';
 import { evaluateFlagStage } from '../lib/featureStage.js';
 import { STAGE_SCHEDULER_FLAG_KEY } from '../lib/stageSchedulerFlag.ts';
 
@@ -71,6 +71,13 @@ const PAGE_SIZE = 1000;
 // nedenfor: scriptet er bevidst et selvstændigt CLI-værktøj uden runtime-
 // afhængighed på backend/lib.
 export const PENDING_REMOVAL_GRACE_HOURS = 120;
+
+// #9307: et markeret hold, hvis sidste forpligtelse lige er slut, er frit, men står i
+// puljen indtil aiTeamTrimHealSweep (hver time) fjerner det. Uden en frist blev auditten
+// rød på alle PR'er i op til en time, hver gang et løb sluttede (målt i prod 17/12).
+// 90 min = ét oprydnings-interval + margin. Fristen måles fra FRIGIVELSEN, ikke fra
+// markøren, så et frit hold som oprydningen ikke får fjernet, stadig bliver et fund.
+export const CLEANUP_GRACE_MINUTES = 90;
 
 // Kanonisk paginering (spejler backend/lib/supabasePagination.js — dupliceret
 // lokalt i stedet for importeret, så scriptet forbliver et selvstændigt,
@@ -148,6 +155,26 @@ function toCandidate(team, riderCountByTeam) {
   };
 }
 
+// #9307: blev et markeret, nu frit hold frit inden for fristen? Kun positivt bevis
+// giver frist. Hvert tidspunkt er en NEDRE grænse for frigivelsen:
+//   • markøren selv (før den var der intet at rydde op),
+//   • pending_removal_blocked_since, når den gemte årsag ikke er NULL: da var holdet
+//     stadig blokeret. Er årsagen NULL, har oprydningen allerede set holdet frit, og så
+//     er tidspunktet ikke bevis for en frisk frigivelse,
+//   • et af holdets egne løb, der er afsluttet inden for vinduet (racesFinishedSince).
+// Transfers, bud og auktioner har intet pålideligt sluttidspunkt; uden et af beviserne
+// ovenfor tæller holdet som overskud (fail-loud), og læsefejl kaster.
+async function wasFreedWithinGrace({ supabase, team, now, graceMs, finishedRaceIds, teamRaceIds }) {
+  const isRecent = (value) => {
+    const at = value == null ? NaN : new Date(value).getTime();
+    return Number.isFinite(at) && at <= now.getTime() && at >= now.getTime() - graceMs;
+  };
+  if (isRecent(team.pending_removal_at)) return true;
+  if (team.pending_removal_blocked_reason != null && isRecent(team.pending_removal_blocked_since)) return true;
+  const raceIds = await finishedRaceIds();
+  return raceIds.length > 0 && (await teamRaceIds(supabase, team.id, raceIds)).length > 0;
+}
+
 // REN orkestrering (DB injiceres) — testbar uden createClient.
 export async function runLeagueSizeAudit({
   supabase,
@@ -157,6 +184,8 @@ export async function runLeagueSizeAudit({
   pendingGraceHours = PENDING_REMOVAL_GRACE_HOURS,
   getStalledIds = getStalledInflightRaceIds,
   teamBlockingRaceIds = teamInflightRaceIds,
+  cleanupGraceMinutes = CLEANUP_GRACE_MINUTES,
+  getFinishedIds = racesFinishedSince,
 }) {
   const [divisions, teams, riderRows] = await Promise.all([
     fetchDivisions(supabase).catch((error) => {
@@ -165,7 +194,7 @@ export async function runLeagueSizeAudit({
     fetchAllRows(() =>
       supabase
         .from("teams")
-        .select("id, name, user_id, retired_at, is_ai, is_frozen, is_bank, is_test_account, created_at, league_division_id, u23_league_division_id, junior_league_division_id, pending_removal_at")
+        .select("id, name, user_id, retired_at, is_ai, is_frozen, is_bank, is_test_account, created_at, league_division_id, u23_league_division_id, junior_league_division_id, pending_removal_at, pending_removal_blocked_reason, pending_removal_blocked_since")
         .order("id", { ascending: true })
     ).catch((error) => {
       throw new Error(formatSupabaseAuditError("teams select", error));
@@ -209,11 +238,34 @@ export async function runLeagueSizeAudit({
   const raceBoundWaitingIds = new Set();
   let stalledIds;
   let schedulerEnabled;
+  // #9307: frie hold, der kun venter på den næste oprydning (eller burde være ryddet op).
+  const cleanupPendingIds = new Set();
+  const cleanupOverdue = [];
+  const cleanupGraceMs = cleanupGraceMinutes * 60 * 1000;
+  let finishedIds;
+  const finishedRaceIds = async () => {
+    finishedIds ??= await getFinishedIds(supabase, new Date(now.getTime() - cleanupGraceMs));
+    return finishedIds;
+  };
   for (const team of teams) {
     if (!team.is_ai || team.is_bank || team.is_frozen || team.is_test_account ||
         team.user_id != null || team.retired_at != null || !isWithinPendingGrace(team)) continue;
     const { data: reason, error } = await supabase.rpc('ai_team_retirement_reason', { p_team_id: team.id });
     if (error) throw new Error('League audit obligation check: ' + error.message);
+    if (reason === null) {
+      const entry = { team_id: team.id, pool_id: team.league_division_id, pending_since: team.pending_removal_at };
+      const fresh = await wasFreedWithinGrace({ supabase, team, now, graceMs: cleanupGraceMs,
+        finishedRaceIds, teamRaceIds: teamBlockingRaceIds }).catch((lookupError) => {
+        throw new Error(formatSupabaseAuditError('League audit release-time lookup', lookupError));
+      });
+      if (fresh) {
+        waiting.push({ ...entry, reason: 'cleanup_pending' });
+        cleanupPendingIds.add(team.id);
+      } else {
+        cleanupOverdue.push(entry);
+      }
+      continue;
+    }
     if (reason === 'inflight_entries') {
       // #6098: only an explicit disabled scheduler proves a planned pause.
       // The runtime helper fails off on read errors; an audit must instead fail
@@ -276,13 +328,22 @@ export async function runLeagueSizeAudit({
   // senior-afvigelser er stadig findings.
   const youthShort = [];
   for (const div of sortedDivisions) {
-    const groupTeams = teamsByDivision.get(div.id) || [];
-    const count = groupTeams.length;
+    const allTeams = teamsByDivision.get(div.id) || [];
     // Samme diskriminator som enginens isRealManager (aiTeamGenerator.js).
-    const realManagers = groupTeams.filter(
+    const realManagers = allTeams.filter(
       (t) => t.is_ai === false && !t.is_bank && !t.is_frozen && !t.is_test_account,
     ).length;
     const expected = expectedTeamCount(div, realManagers, requiredCount);
+    // #9307: hold der venter på oprydning, trækkes kun fra et OVERSKUD. En forældet
+    // markør i en pulje på 24 må ikke ligne en mangel (oprydningen rydder markøren, ikke
+    // holdet). Kun seniorpladsen: i ungdomsgrupperne står holdet, til det er pensioneret.
+    let surplus = Math.max(0, allTeams.length - expected);
+    const groupTeams = allTeams.filter((t) => {
+      if (surplus === 0 || t.league_division_id !== div.id || !cleanupPendingIds.has(t.id)) return true;
+      surplus -= 1;
+      return false;
+    });
+    const count = groupTeams.length;
     if (count === expected) continue;
     const delta = count - expected;
     if (delta < 0 && youthDivisionIds.has(div.id)) {
@@ -308,6 +369,7 @@ export async function runLeagueSizeAudit({
   return {
     generated_at: now.toISOString(),
     waiting,
+    cleanup_overdue: cleanupOverdue,
     youth_short: youthShort,
     required_team_count: requiredCount,
     groups_checked: sortedDivisions.length,
@@ -333,12 +395,16 @@ function printHuman(summary) {
   for (const wait of summary.waiting ?? []) {
     console.log('WAIT: pool ' + wait.pool_id + ', AI ' + wait.team_id + ': ' + wait.reason);
   }
+  for (const late of summary.cleanup_overdue ?? []) {
+    console.log('CLEANUP OVERDUE: pool ' + late.pool_id + ', AI ' + late.team_id + ': frit, men ikke fjernet inden for '
+      + CLEANUP_GRACE_MINUTES + ' min (eller frigivelsen kan ikke fastslås); tælles med i puljen');
+  }
   if (summary.total_findings === 0) {
     for (const short of summary.youth_short ?? []) {
       console.log("YOUTH SHORT (advarsel, #7039): " + short.label + ": " + short.count + " hold (krav " + short.required + ") indtil næste regroup");
     }
     console.log(summary.waiting?.length
-      ? "Ingen uforklarede afvigelser; de viste AI-hold afventer afslutning af eksisterende forpligtelser."
+      ? "Ingen uforklarede afvigelser; de viste AI-hold afventer afslutning af eksisterende forpligtelser eller næste oprydning (cleanup_pending)."
       : "OK: alle aktive puljer har præcis 24 hold (dormant og pensionerede puljer 0).\n");
     return;
   }

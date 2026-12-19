@@ -1,0 +1,63 @@
+{
+  "version": "1.31",
+  "date": "2026-04-23",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Navigationen er omstruktureret med fire tydelige grupper",
+        "body": "Navigationen er omstruktureret med fire tydelige grupper: Overblik, Marked, Resultater og Liga. Tidligere var sider spredt på kryds og tværs"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ranglisten",
+        "body": "Ranglisten, Sæsonresultater og Hall of Fame er samlet i en ny 'Resultater'-gruppe"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Min Aktivitet og Ønskeliste (tidligere Talentspejder)…",
+        "body": "Min Aktivitet og Ønskeliste (tidligere Talentspejder) er nu under Marked"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Løbskalender og Sæson Preview er flyttet under Liga",
+        "body": "Løbskalender og Sæson Preview er flyttet under Liga"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Notifikationer og Min Managerprofil er rykket op unde…",
+        "body": "Notifikationer og Min Managerprofil er rykket op under Overblik"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Klik på Cycling Zone-logoet fører nu direkte til Dash…",
+        "body": "Klik på Cycling Zone-logoet fører nu direkte til Dashboard"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Min Profil er foldet ind i managerprofilen.",
+        "body": "Min Profil er foldet ind i managerprofilen. /profil-siden redirecter automatisk"
+      }
+    }
+  ]
+}

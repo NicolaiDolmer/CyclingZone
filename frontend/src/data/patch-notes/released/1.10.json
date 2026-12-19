@@ -1,0 +1,23 @@
+{
+  "version": "1.10",
+  "date": "2026-04-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Auktions-cron kan igen starte korrekt på Railway",
+        "body": "Auktions-cron kan igen starte korrekt på Railway, så udløbne auktioner ikke længere crasher ved bootstrap"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Expired auction-finalisering er nu dækket af en direk…",
+        "body": "Expired auction-finalisering er nu dækket af en direkte backend-regressionstest, så helper-regressioner bliver fanget før deploy"
+      }
+    }
+  ]
+}

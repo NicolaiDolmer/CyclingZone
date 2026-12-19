@@ -1,0 +1,39 @@
+{
+  "version": "1.12",
+  "date": "2026-04-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Squad-limit tæller nu også aktive lejeaftaler med i d…",
+        "body": "Squad-limit tæller nu også aktive lejeaftaler med i den delte market-state, så lån, transfers og auktioner vurderer holdstørrelse ud fra samme runtime-sandhed"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Lejeforslag",
+        "body": "Lejeforslag, låneaktivering og auktionsfinalisering stopper nu korrekt, hvis holdet allerede er fyldt op af indgående handler eller lånte ryttere"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dashboardets holdstørrelse-advarsel tæller nu både in…",
+        "body": "Dashboardets holdstørrelse-advarsel tæller nu både indgående handler og aktive lejede ryttere med, så UI og backend viser samme squad-status"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler præciserer nu",
+        "body": "Hjælp & Regler præciserer nu, at lejede ryttere tæller mod din divisions holdgrænse"
+      }
+    }
+  ]
+}

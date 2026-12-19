@@ -1,0 +1,24 @@
+{
+  "version": "5.73",
+  "date": "2026-06-20",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Mobile",
+      "en": {
+        "title": "Wide tables readable on phones",
+        "body": "Two tables no longer clip on narrow phones: the rider comparison now scrolls sideways instead of squeezing each rider into an unreadable column, and the loan-terms table on the finance page can reach its last column."
+      },
+      "da": {
+        "title": "Brede tabeller læsbare på telefon",
+        "body": "To tabeller klipper ikke længere på smalle telefoner: rytter-sammenligningen scroller nu vandret i stedet for at klemme hver rytter ned i en ulæselig kolonne, og lånebetingelses-tabellen på økonomi-siden kan nå sin sidste kolonne."
+      },
+      "refs": [
+        1603,
+        1602
+      ]
+    }
+  ]
+}

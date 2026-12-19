@@ -10,6 +10,7 @@
 // egen top, så bunden og scrollbaren står på skærmen.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
 import { FRAME_BOX, FRAME_FLAT, FRAME_PAGE, RAIL } from "../dataTableStyles.js";
+import { RAIL_HEIGHT_VAR } from "./summaryRowModel.ts";
 import { boxMaxHeightCss, frameBoxed, frameModeFor, showRail, type FrameMode } from "./tanstackTableModel.ts";
 
 function supportsCss(): ((condition: string) => boolean) | null {
@@ -39,6 +40,8 @@ export function TableFrame({ mode, scrollerRef, label, tallViewport, layoutKey, 
   const railRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [rail, setRail] = useState(false);
+  // #9447: den faste sumlinje står over skinnen, så skinnens højde skal kendes.
+  const [railHeight, setRailHeight] = useState(0);
   const [frameTop, setFrameTop] = useState<number | null>(null);
 
   // Bredden (skinne) og toppen (boks) måles ved hver ændring af layoutet.
@@ -66,6 +69,7 @@ export function TableFrame({ mode, scrollerRef, label, tallViewport, layoutKey, 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const track = railRef.current;
+    setRailHeight(rail && track ? track.offsetHeight : 0);
     if (!rail || !scroller || !track) return undefined;
     track.scrollLeft = scroller.scrollLeft;
     let echo: HTMLElement | null = null;
@@ -93,7 +97,7 @@ export function TableFrame({ mode, scrollerRef, label, tallViewport, layoutKey, 
   const boxStyle: CSSProperties | undefined = boxed ? { maxHeight: boxMaxHeightCss(frameTop) } : undefined;
 
   return (
-    <div data-table-frame={mode}>
+    <div data-table-frame={mode} style={{ [RAIL_HEIGHT_VAR]: `${railHeight}px` } as CSSProperties}>
       <div
         ref={scrollerRef}
         className={mode === "page" ? FRAME_PAGE : boxed ? FRAME_BOX : FRAME_FLAT}

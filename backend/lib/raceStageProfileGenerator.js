@@ -28,9 +28,9 @@ import { attachSegmentsAndWeather } from "./routeSegments.js";
 import { buildElevationProfile, elevationSeedKey } from "./routeElevationProfile.js";
 import { GRAND_TOUR_MIN_STAGES } from "./grandTourRestDays.js";
 import { isAscendingOrder, REAL_STAGE_RACES, positionBucket, coarseClassOf } from "./stageOrderVariationGate.js";
-import { STAGE_PROFILE_TYPES, STAGE_FINALE_TYPES, TERRAIN_TYPES, FINISH_MATRIX, withS5ProfilePlaceholders, canonicalFinaleType, isFinishAllowed, roadFinishWeightsFor, youthFinishWeightsFor, GT_FINISH_WEIGHTS_S6 } from "./stageProfileTypes.js";
+import { STAGE_PROFILE_TYPES, STAGE_FINALE_TYPES, TERRAIN_TYPES, FINISH_MATRIX, withS5ProfilePlaceholders, canonicalFinaleType, isFinishAllowed, roadFinishWeightsFor, youthFinishWeightsFor, GT_FINISH_WEIGHTS_S6, gtFinishQuotaFor } from "./stageProfileTypes.js";
 import { isFixedIconicRouteRace } from "./iconicRoutes8259.js";
-import { isS6Race } from "./calendarTierCaps.js";
+import { isS6Race, isS7Race } from "./calendarTierCaps.js";
 // #5405: ejerens bånd (ren data, ingen imports tilbage hertil) — kvote-fordelingens
 // afrunding holder sig inden for dem, se chooseRoundingsWithinBands.
 import { FINALE_CLASS_BY_TYPE, FINALE_CLASSES, OVERALL_FINALE_BAND, TERRAIN_FINALE_BANDS } from "./stageFinaleMetrics.js";
@@ -1494,7 +1494,7 @@ function toStageS5(rng, targetType, stageNumber, race, isStageRace, { finish = n
   const merged = { ...base, ...route };
   const { segments, weather } = attachSegmentsAndWeather(merged, race, stageNumber);
   // #6594: højdeprofilen har sin egen rng-strøm; alle felter ovenfor er uændrede.
-  const elevation_profile = buildElevationProfile({ ...merged, segments }, elevationSeedKey(race, stageNumber));
+  const elevation_profile = buildElevationProfile({ ...merged, segments }, elevationSeedKey(race, stageNumber), { bumpDescents: isS7Race(race) });
   return { ...merged, segments, weather, elevation_profile, generator_version: S5_GENERATOR_VERSION };
 }
 
@@ -1620,9 +1620,13 @@ export function orderGrandTourS5(rng, types, { s6 = false, lastTtOnly = false } 
  * @param {S5Rng} rng
  * @param {string[]} ordered
  * @param {number} summits
+ * @param {string | null} [squad]
+ * @param {{ s6?: boolean, quotaType?: string | null }} [opts]
+ *   quotaType  #9431 (senior-GT fra S7): GT-typen, hvis etaperne uden bjergtop faar faste
+ *              afslutninger (GT_FINISH_QUOTAS_S7) paa tilfaeldige pladser i stedet for frie traek.
  * @returns {Array<string | null>}
  */
-export function assignGrandTourFinishes(rng, ordered, summits, squad = null, { s6 = false } = {}) {
+export function assignGrandTourFinishes(rng, ordered, summits, squad = null, { s6 = false, quotaType = null } = {}) {
   /** @type {Array<string | null>} */
   const finishes = ordered.map(() => null);
   // #8830: en ungdoms-mini-GT bruger ungdommens vaegte paa de terraener der har en raekke;
@@ -1647,6 +1651,17 @@ export function assignGrandTourFinishes(rng, ordered, summits, squad = null, { s
     const total = items.reduce((s, it) => s + it.weight, 0);
     chosen.add(total > 0 ? weightedPick(rng, items) : remaining[0]);
   }
+  if (quotaType) {
+    chosen.forEach((i) => { finishes[i] = "long_climb"; });
+    for (const terrain of new Set(ordered.filter((t) => !isTimeTrial(t)))) {
+      const slots = ordered.map((t, i) => (t === terrain && !chosen.has(i) ? i : -1)).filter((i) => i >= 0);
+      const quota = gtFinishQuotaFor(quotaType, terrain, slots.length);
+      // Fisher-Yates paa pladserne: antallet er fast, placeringen er tilfaeldig.
+      for (let k = slots.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [slots[k], slots[j]] = [slots[j], slots[k]]; }
+      slots.forEach((slot, k) => { finishes[slot] = quota[k]; });
+    }
+    return finishes;
+  }
   ordered.forEach((t, i) => {
     if (isTimeTrial(t)) return;
     if (chosen.has(i)) { finishes[i] = "long_climb"; return; }
@@ -1660,9 +1675,13 @@ export function assignGrandTourFinishes(rng, ordered, summits, squad = null, { s
 function buildGrandTourS5(rng, stages, race, { allowTtt = false } = {}) {
   const s6 = isS6Race(race); // #8830: mini-GT, S6-GT-vaegte og ungdommens vaegte kun fra S6
   const juniorMini = s6 && race?.squad === "junior" && stages < GRAND_TOUR_MIN_STAGES;
-  const { types, summits } = grandTourQuotaTypes(grandTourTypeFor(race), stages, { allowTtt, maxTimeTrials: juniorMini ? 1 : null });
+  const gtType = grandTourTypeFor(race);
+  const { types, summits } = grandTourQuotaTypes(gtType, stages, { allowTtt, maxTimeTrials: juniorMini ? 1 : null });
   const ordered = orderGrandTourS5(rng, types, { s6, lastTtOnly: juniorMini });
-  const finishes = assignGrandTourFinishes(rng, ordered, summits, s6 && youthFinishWeightsFor("hilly", race?.squad) ? race.squad : null, { s6 });
+  const youthSquad = s6 && youthFinishWeightsFor("hilly", race?.squad) ? race.squad : null;
+  // #9431: faste afslutninger kun i seniorens GT'er fra S7; ungdommen har sine egne vaegte.
+  const quotaType = isS7Race(race) && !youthSquad ? gtType : null;
+  const finishes = assignGrandTourFinishes(rng, ordered, summits, youthSquad, { s6, quotaType });
   return ordered.map((t, i) => toStageS5(rng, t, i + 1, race, true, {
     finish: finishes[i],
     shortItt: i === 0 && t === "itt",

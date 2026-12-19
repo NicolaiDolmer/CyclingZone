@@ -1,0 +1,41 @@
+{
+  "version": "7.385",
+  "date": "2026-10-27",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "A little fatigue at the start of a new season",
+        "body": "What changed: New seasons now start with every rider at a small base fatigue instead of zero.\n\nWhat it means for you: You decide the form before the first race: rest lowers it, normal training holds it, hard training raises it."
+      },
+      "da": {
+        "title": "Lidt træthed ved starten af en ny sæson",
+        "body": "Hvad er ændret: Nye sæsoner starter nu med lidt grundtræthed hos alle ryttere i stedet for nul.\n\nHvad betyder det for dig: Du styrer formen før det første løb: hvile sænker den, normal træning holder den, og hård træning hæver den."
+      },
+      "refs": [
+        7288
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Races",
+      "en": {
+        "title": "Orders that agree",
+        "body": "What changed: Conflicting orders can no longer be selected together. A short line explains why.\n\nWhat it means for you: Choose one of the conflicting orders before you save."
+      },
+      "da": {
+        "title": "Ordrer der passer sammen",
+        "body": "Hvad er ændret: Modsatte ordrer kan ikke længere vælges sammen. En kort linje forklarer hvorfor.\n\nHvad betyder det for dig: Vælg én af de modsatte ordrer, før du gemmer."
+      },
+      "refs": [
+        7003,
+        7281
+      ]
+    }
+  ]
+}

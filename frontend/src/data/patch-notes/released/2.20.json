@@ -1,0 +1,31 @@
+{
+  "version": "2.20",
+  "date": "2026-05-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Banneret øverst i siden under Deadline Day havde en b…",
+        "body": "Banneret øverst i siden under Deadline Day havde en bug i 'pressure'-fasen (sidste timer): den røde indikator-prik var transparent fordi en CSS-token (`cz-danger-bg0`) brugt 20+ steder ikke var defineret i tailwind config. Silently dropped"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Fix",
+        "body": "Fix: tilføjet 4 aliases i `tailwind.config.js` for de 4 status-farve-varianter (`cz-{danger,success,warning,info}-bg0` → peger på base-farven). Lukker også samme typo på Notifikationer, Bestyrelse, Admin og flere andre alert-cards"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Verificeret runtime via Claude Preview",
+        "body": "Verificeret runtime via Claude Preview: pressure-dot er nu `rgb(185, 28, 28)` (rød) som forventet. Final Whistle Discord-embed format auto-testet mod Discord limits. Alle felter inden for spec"
+      }
+    }
+  ]
+}

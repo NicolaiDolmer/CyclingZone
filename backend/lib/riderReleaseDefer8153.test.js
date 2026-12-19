@@ -233,7 +233,7 @@ test("SQL: kun service_role kan kalde funktionerne; tabellen er lukket for klien
 
 function fakeSupabase(seed = {}) {
   const tables = {
-    app_config: [], races: [], race_entries: [], race_withdrawals: [], pending_rider_releases: [], riders: [],
+    app_config: [], races: [], race_entries: [], race_withdrawals: [], pending_rider_releases: [], riders: [], rider_development_log: [],
     ...structuredClone(seed),
   };
   const log = { from: [], rpc: [] };
@@ -263,6 +263,7 @@ function fakeSupabase(seed = {}) {
       in(c, vs) { filters.push((r) => vs.includes(r[c])); return b; },
       not(c, op, v) { filters.push((r) => !(op === "is" && v === null ? r[c] == null : false)); return b; },
       order() { return b; },
+      limit() { return b; },
       range() { return Promise.resolve(run()); },
       delete() { mode = "delete"; return b; },
       update(p) { mode = "update"; patch = p; return b; },
@@ -281,17 +282,22 @@ function fakeSupabase(seed = {}) {
 const flagOn = { app_config: [{ key: RELEASE_DEFER_FLAG_KEY, value: "on" }] };
 const activeRace = { races: [{ id: RACE, name: "Tour Test", race_type: "stage_race", status: "scheduled", stages_completed: 2 }] };
 const entered = { race_entries: [{ race_id: RACE, rider_id: RIDER, team_id: TEAM }] };
-const pendingRow = (extra = {}) => ({ id: id(9001), rider_id: RIDER, team_id: TEAM, race_id: RACE, status: "pending", ordered_at: NOW, ...extra });
+const pendingRow = (extra = {}) => ({ id: id(9001), rider_id: RIDER, team_id: TEAM, race_id: RACE, status: "pending", ordered_at: NOW, ordered_by: id(77), ...extra });
 
 test.beforeEach(() => clearFlagStageCache());
 
-test("JS: slukket kontakt = intet opslag i tabellen, ruterne svarer som i dag", async () => {
-  const sb = fakeSupabase({ ...activeRace, ...entered, pending_rider_releases: [pendingRow()] });
+test("JS: slukket kontakt = manageren kan ikke bestille; loebet slaas ikke op", async () => {
+  const sb = fakeSupabase({ ...activeRace, ...entered });
   assert.equal(await releaseDeferContext8153(sb, RIDER), null);
-  assert.equal(await getPendingReleaseTradeIssue(sb, RIDER), null);
-  assert.equal(await getPendingReleaseSelectionIssue(sb, { race: { id: LATER_RACE }, riderIds: [RIDER] }), null);
-  assert.ok(!sb.log.from.includes("pending_rider_releases"), "slukket laeser aldrig tabellen");
-  assert.ok(!sb.log.from.includes("races"), "slukket slaar heller ikke loebet op");
+  assert.ok(!sb.log.from.includes("races"));
+});
+
+test("JS: slukket kontakt, men systemets frigivelse venter (#9258): alle vagter ser den", async () => {
+  const sb = fakeSupabase({ ...activeRace, ...entered, pending_rider_releases: [pendingRow({ ordered_by: null })] });
+  assert.equal((await releaseDeferContext8153(sb, RIDER)).issue.body.errorCode, "rider_release_already_pending");
+  assert.equal((await getPendingReleaseTradeIssue(sb, RIDER)).body.errorCode, "rider_pending_release_trade");
+  assert.equal((await getPendingReleaseSelectionIssue(sb, { race: { id: LATER_RACE }, riderIds: [RIDER] })).error, "selection_rider_leaving");
+  assert.equal(await getPendingReleaseSelectionIssue(sb, { race: { id: RACE }, riderIds: [RIDER] }), null, "det igangvaerende loeb er stadig tilladt");
 });
 
 test("JS: kontakten taendt, rytteren koerer et etapeloeb -> pendingRace", async () => {
@@ -459,21 +465,22 @@ test("JS: GET /me/pending-releases-kontrakten og saesonskifte-spaerren", async (
 
 // ── Trupskifte (nedrykning) med en ventende frigivelse ───────────────────────
 
-test("JS: trup-ruten afviser et trupskifte, mens frigivelsen venter; slukket kontakt flytter som i dag", async () => {
+test("JS: trup-ruten afviser et trupskifte, mens frigivelsen venter, uanset kontakten", async () => {
   let moved = 0;
   const move = async () => { moved += 1; return { riderId: RIDER, action: "demoted" }; };
-  const on = fakeSupabase({ ...flagOn, ...activeRace, pending_rider_releases: [pendingRow()] });
-  const blocked = await handleMoveSquadRequest(on, { teamId: TEAM, riderId: RIDER, body: { squad: "u23" }, seasonNumber: 2, move });
-  assert.equal(blocked.status, 409);
-  assert.equal(blocked.body.errorCode, "rider_pending_release_squad");
-  assert.deepEqual(blocked.body.errorParams, { race: "Tour Test" });
-  assert.equal(moved, 0, "flytningen koeres aldrig");
-  // Slukket: ingen opslag i tabellen, og flytningen koerer som i dag.
-  const off = fakeSupabase({ ...activeRace, pending_rider_releases: [pendingRow()] });
-  const ok = await handleMoveSquadRequest(off, { teamId: TEAM, riderId: RIDER, body: { squad: "u23" }, seasonNumber: 2, move });
+  for (const flag of [flagOn, {}]) {
+    const sb = fakeSupabase({ ...flag, ...activeRace, pending_rider_releases: [pendingRow()] });
+    const blocked = await handleMoveSquadRequest(sb, { teamId: TEAM, riderId: RIDER, body: { squad: "u23" }, seasonNumber: 2, move });
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.body.errorCode, "rider_pending_release_squad");
+    assert.deepEqual(blocked.body.errorParams, { race: "Tour Test" });
+    assert.equal(moved, 0, "flytningen koeres aldrig");
+  }
+  // Ingen ventende frigivelse: flytningen koerer som foer.
+  const free = fakeSupabase({ ...activeRace });
+  const ok = await handleMoveSquadRequest(free, { teamId: TEAM, riderId: RIDER, body: { squad: "u23" }, seasonNumber: 2, move });
   assert.equal(ok.status, 200);
   assert.equal(moved, 1);
-  assert.ok(!off.log.from.includes("pending_rider_releases"), "slukket laeser aldrig tabellen");
 });
 
 test("JS: afviser vagten i databasen nedrykningen, bliver det til 409 med loebets navn (ikke 500)", async () => {

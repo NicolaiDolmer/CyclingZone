@@ -12,10 +12,13 @@ import {
   PUSH_DAILY_CAP,
   PUSH_PREFS_VERSION,
   RACE_DIGEST_SETTLE_MS,
+  auctionUrl,
   buildDeadlinePayload,
   buildDigestPayload,
   buildInstantPayload,
+  canBidAgain,
   deadlineTag,
+  formatTimeLeft,
   categoryForType,
   isDigestDue,
   isLastMinuteOutbid,
@@ -24,6 +27,7 @@ import {
   normalizeTimeZone,
   parseSubscription,
   planUserNotifications,
+  PUSH_CATEGORIES,
   resolveCategoryPrefs,
   resolveQuietHours,
   runPushSweep,
@@ -695,4 +699,176 @@ test("#8784 sweep: ny kontrakt-advarsel 5 min efter erstatter pushen lydloest me
   assert.equal(b.calls.length, 1);
   assert.equal(b.calls[0].payload.renotify, true);
   assert.equal(next.push_deliveries.find((d) => d.id !== "d0").category, "deadlines");
+});
+
+// ── #8784 · Rytteren foerst, to knapper, og "Skal handles" paa ikonet ────────
+
+const AUCTION_ID = "3f2b8c1e-1111-4222-8333-944445555666";
+const categoryByKey = (key) => PUSH_CATEGORIES.find((c) => c.key === key);
+const MY_TEAM = "team-me";
+const openAuction = (extra = {}) => ({ id: AUCTION_ID, calculated_end: "2026-10-13T12:04:20.000Z", status: "active", current_bidder_id: "team-other", ...extra });
+const inFourMinutes = new Map([[AUCTION_ID, openAuction()]]);
+const outbidNote = (extra = {}) => freshNote("o1", "auction_outbid", {
+  related_id: AUCTION_ID,
+  metadata: {
+    titleCode: "notif.transfer.auctionOutbid.title",
+    messageCode: "notif.transfer.bidReceived.message",
+    messageParams: { riderName: "Anna Berg", bidderName: "Example Cycling", amount: 214000 },
+  },
+  ...extra,
+});
+const auctionPayload = (notification, { language = "en", key = "auctions", auctions = inFourMinutes, viewerTeamId = MY_TEAM } = {}) =>
+  buildInstantPayload({ category: categoryByKey(key), notifications: [notification], language, badge: 2, auctions, now: SWEEP_NOW, viewerTeamId });
+
+test("#8784 overbudt: rytterens navn foerst, tid tilbage og budet, EN og DA", () => {
+  const en = auctionPayload(outbidNote());
+  assert.equal(en.title, "Anna Berg: you've been outbid, 4 min left");
+  assert.equal(en.body, "Example Cycling bids 214,000 CZ$.");
+  const da = auctionPayload(outbidNote(), { language: "da" });
+  assert.equal(da.title, "Anna Berg: du er overbudt, 4 min. tilbage");
+  assert.equal(da.body, "Example Cycling byder 214.000 CZ$.");
+  assert.equal(en.tag, "auctions");
+  assert.equal(en.badge, 2);
+  assert.equal("unread" in en, false);
+});
+
+test("#8784 alle fem sprog starter med rytteren og har to korte knapper", () => {
+  for (const language of ["en", "da", "fr", "es", "nl"]) {
+    const p = auctionPayload(outbidNote(), { language });
+    assert.ok(p.title.startsWith("Anna Berg"), `${language}: ${p.title}`);
+    assert.match(p.title, /4/, language);
+    assert.doesNotMatch(p.title + p.body, /[{}]|push\./, `${language}: ingen raa noegler`);
+    assert.deepEqual(p.actions.map((a) => a.action), ["bid", "open"]);
+    for (const a of p.actions) assert.ok(a.title.length > 0 && !a.title.includes("push."), `${language}: ${a.title}`);
+  }
+});
+
+test("#8784 knapperne aabner kun auktionen: intet beloeb, intet bud i linket", () => {
+  const p = auctionPayload(outbidNote());
+  assert.deepEqual(p.actions, [
+    { action: "bid", title: "Bid again", url: `/auctions?auction=${AUCTION_ID}&bid=1` },
+    { action: "open", title: "Open auction", url: `/auctions?auction=${AUCTION_ID}` },
+  ]);
+  assert.equal(p.url, `/auctions?auction=${AUCTION_ID}`, "telefoner uden knapper aabner auktionen");
+  for (const url of [p.url, ...p.actions.map((a) => a.url)]) assert.doesNotMatch(url, /214|amount/);
+  assert.equal(auctionUrl("a&b=c"), "/auctions?auction=a%26b%3Dc");
+});
+
+test("#8784 auktionen er slut eller ukendt: ingen tid og ingen knapper, men stadig et link", () => {
+  const ended = new Map([[AUCTION_ID, { id: AUCTION_ID, calculated_end: "2026-10-13T11:59:59.000Z" }]]);
+  for (const auctions of [ended, new Map()]) {
+    const p = auctionPayload(outbidNote(), { auctions });
+    assert.equal(p.title, "Anna Berg: you've been outbid");
+    assert.equal("actions" in p, false);
+    assert.equal(p.url, `/auctions?auction=${AUCTION_ID}`);
+  }
+});
+
+test("#8784 (kontrol 18/12): annulleret, afsluttet, foerer igen eller ukendt hold: ingen tid og ingen 'Byd igen'", () => {
+  const cases = [
+    ["annulleret", openAuction({ status: "cancelled" }), MY_TEAM],
+    ["afsluttet", openAuction({ status: "completed" }), MY_TEAM],
+    ["foerer igen", openAuction({ current_bidder_id: MY_TEAM }), MY_TEAM],
+    ["ukendt hold", openAuction(), null],
+    ["ingen aktuel budgiver", openAuction({ current_bidder_id: null }), MY_TEAM],
+  ];
+  for (const [label, auction, viewerTeamId] of cases) {
+    const p = auctionPayload(outbidNote(), { auctions: new Map([[AUCTION_ID, auction]]), viewerTeamId });
+    assert.equal(p.title, "Anna Berg: you've been outbid", label);
+    assert.equal("actions" in p, false, label);
+    assert.equal(p.url, `/auctions?auction=${AUCTION_ID}`, label);
+  }
+  // Forlaenget og stadig overbudt: tid og knapper.
+  const extended = auctionPayload(outbidNote(), { auctions: new Map([[AUCTION_ID, openAuction({ status: "extended" })]]) });
+  assert.equal(extended.actions.length, 2);
+  assert.equal(canBidAgain(openAuction(), MY_TEAM), true);
+});
+
+test("#8784 et autobud der holdt foeringen kaldes aldrig overbudt og faar ingen knapper", () => {
+  const raised = outbidNote({
+    type: "auction_proxy_outbid",
+    metadata: { titleCode: "notif.autoBidRaised.title", messageCode: "notif.autoBidRaised.message", messageParams: { riderName: "Anna Berg", amount: 220000 } },
+  });
+  const p = auctionPayload(raised);
+  assert.ok(p.title.startsWith("Anna Berg: "), p.title);
+  assert.doesNotMatch(p.title, /you've been outbid/);
+  assert.equal("actions" in p, false);
+
+  const exhausted = auctionPayload(outbidNote({
+    type: "auction_proxy_outbid",
+    metadata: { titleCode: "notif.autoBidExhausted.title", messageCode: "notif.autoBidExhausted.message", messageParams: { riderName: "Anna Berg" } },
+  }));
+  assert.equal(exhausted.title, "Anna Berg: you've been outbid, 4 min left");
+  assert.equal(exhausted.actions.length, 2);
+  assert.doesNotMatch(exhausted.body, /NaN|undefined/);
+});
+
+test("#8784 vundet auktion og oenskeliste: rytteren foerst, egen tekst, link til auktionen", () => {
+  const won = auctionPayload(freshNote("w1", "auction_won", {
+    related_id: AUCTION_ID,
+    metadata: { titleCode: "notif.auction.wonTitle", messageParams: { rider: "Anna Berg" } },
+  }));
+  assert.ok(won.title.startsWith("Anna Berg: "), won.title);
+  assert.equal("actions" in won, false);
+  const watch = auctionPayload(freshNote("w2", "watchlist_rider_auction", {
+    related_id: AUCTION_ID, metadata: { messageParams: { riderName: "Bo Dahl" } },
+  }), { key: "watchlist" });
+  assert.equal(watch.title, "Bo Dahl: T w2");
+  assert.equal(watch.tag, "watchlist");
+  assert.equal(watch.url, `/auctions?auction=${AUCTION_ID}`);
+  const nameless = auctionPayload(freshNote("w3", "auction_won"));
+  assert.equal(nameless.title, "T w3", "uden navn: beskedens egen titel");
+  assert.equal(nameless.url, "/auctions");
+});
+
+test("#8784 formatTimeLeft: minutter, sekunder under et minut, null naar tiden er gaaet", () => {
+  assert.equal(formatTimeLeft("2026-10-13T12:04:59.000Z", SWEEP_NOW, "en"), "4 min");
+  assert.equal(formatTimeLeft("2026-10-13T12:00:40.000Z", SWEEP_NOW, "en"), "40 sec");
+  assert.equal(formatTimeLeft("2026-10-13T12:00:00.000Z", SWEEP_NOW, "en"), null);
+  assert.equal(formatTimeLeft(null, SWEEP_NOW, "en"), null);
+});
+
+// Faelles-fake'en kender ikke PostgREST' .or(); her laegges den til paa de to
+// tabeller, "Skal handles" laeser, saa selve getPendingInboxItems koeres.
+function withOr(supabase, rows, { fail = false } = {}) {
+  return {
+    ...supabase,
+    from(table) {
+      if (table !== "transfer_offers" && table !== "swap_offers") return supabase.from(table);
+      let filter = "";
+      const q = {
+        select: () => q,
+        or: (value) => { filter = value; return q; },
+        in: () => q,
+        order: async () => fail
+          ? { data: null, error: new Error("nede") }
+          : { data: (rows[table] ?? []).filter((r) => Object.entries(r).some(([k, v]) => filter.includes(`${k}.eq.${v}`))), error: null },
+      };
+      return q;
+    },
+  };
+}
+
+test("#8784 sweep: ikonets tal er 'Skal handles', ikke ulaeste; fejler opslaget, sendes beskeden stadig", async () => {
+  const build = () => {
+    const state = baseState({ notifications: [outbidNote(), freshNote("x1", "race_result"), freshNote("x2", "race_result")] });
+    state.teams = [{ id: "team-1", user_id: "u1" }];
+    state.auctions = [{ id: AUCTION_ID, calculated_end: "2026-10-13T12:00:40.000Z", status: "active", current_bidder_id: "team-2" }];
+    return state;
+  };
+  const offers = { transfer_offers: [
+    { id: "t1", status: "pending", seller_team_id: "team-1", buyer_team_id: "team-2" },
+    { id: "t2", status: "pending", seller_team_id: "team-2", buyer_team_id: "team-1" },
+    { id: "t3", status: "pending", seller_team_id: "team-3", buyer_team_id: "team-2" },
+  ] };
+  const a = sentRecorder();
+  await runPushSweep({ supabase: withOr(createFakeSupabase(build()), offers), now: SWEEP_NOW, env: makeVapidEnv(), send: a.send });
+  const push = a.calls.find((c) => c.payload.tag === "auctions");
+  assert.equal(push.payload.badge, 1, "ét tilbud venter paa spillerens svar; de ulaeste taeller ikke");
+  assert.equal(push.payload.title, "Anna Berg: you've been outbid, 40 sec left");
+
+  const b = sentRecorder();
+  await runPushSweep({ supabase: withOr(createFakeSupabase(build()), offers, { fail: true }), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });
+  const failed = b.calls.find((c) => c.payload.tag === "auctions");
+  assert.equal(failed.payload.badge, null, "ukendt tal: ikonet roeres ikke");
 });

@@ -17,7 +17,7 @@ import { apiFetch } from "../../../lib/apiFetch.ts";
 import { useAdminAuth } from "../shared/useAdminAuth";
 import { resolveRoadmapCategory, roadmapCategoryEngine } from "../../../lib/roadmapVoting.js";
 import {
-  HORIZONS, HORIZON_LABELS, ISSUE_AREAS, ROADMAP_CATEGORIES, ISSUE_STATUSES, ROADMAP_STATUSES, issueStatusPatch, nextSortOrder, statusPatch, validRoadmapPlan, validateTitles,
+  horizonChoices, horizonLabel, ISSUE_AREAS, ROADMAP_CATEGORIES, ISSUE_STATUSES, ROADMAP_STATUSES, issueStatusPatch, nextSortOrder, statusPatch, validRoadmapPlan, validateTitles,
 } from "../../../lib/roadmapAdminModel.ts";
 import { isFixedRoadmapHorizon, UNSCHEDULED } from "../../../lib/roadmapModel.ts";
 import { Button, Checkbox, Field, Input, Modal, Select, Textarea } from "../../ui";
@@ -60,16 +60,17 @@ const nowIso = () => new Date().toISOString();
 const PLAN_ERROR = "Planlagt kræver et GitHub-issue og et fast tidspunkt.";
 
 function HorizonField({ uid, value, onChange }) {
-  const custom = !HORIZONS.includes(value);
+  const [horizons] = useState(() => horizonChoices(new Date()));
+  const custom = !horizons.includes(value);
   return (
     <Field label="Tidspunkt" htmlFor={uid}>
       <Select id={uid} size="sm" value={custom ? "fixed" : value}
         onChange={(e) => onChange(e.target.value === "fixed" ? "" : e.target.value)}>
-        {HORIZONS.map((key) => <option key={key} value={key}>{HORIZON_LABELS[key]}</option>)}
-        <option value="fixed">ISO-uge eller dato</option>
+        {horizons.map((key) => <option key={key} value={key}>{horizonLabel(key)}</option>)}
+        <option value="fixed">Anden måned, uge eller dato</option>
       </Select>
       {custom && (
-        <Input size="sm" aria-label="ISO-uge eller dato" placeholder="2026-W49 / 2026-12-01"
+        <Input size="sm" aria-label="Måned, uge eller dato" placeholder="2027-05 / 2027-W18 / 2027-05-01"
           value={value} onChange={(e) => onChange(e.target.value)} />
       )}
     </Field>
@@ -127,7 +128,7 @@ export function ItemFormModal({ open, item, initialStatus, flags, planned, onClo
     const planChanged = !item || form.status !== item.status || horizon !== item.horizon
       || issueRef !== (item.issue_ref ?? null) || (form.approved && !item.approved);
     if (planChanged && !validRoadmapPlan(form.status, issueRef, horizon)) { setError(PLAN_ERROR); return; }
-    if (horizon !== item?.horizon && !validHorizon(horizon)) { setError("Angiv en gyldig ISO-uge eller dato."); return; }
+    if (horizon !== item?.horizon && !validHorizon(horizon)) { setError("Angiv en gyldig måned, uge eller dato."); return; }
     setSaving(true);
     setError("");
     const now = nowIso();
@@ -259,7 +260,7 @@ export function SplitItemModal({ open, item, onClose, onSaved }) {
     const issueRef = parseIssueRef(form.issue_ref);
     const horizon = form.horizon.trim();
     if (!validRoadmapPlan(form.status, issueRef, horizon)) { setError(PLAN_ERROR); return; }
-    if (!validHorizon(horizon)) { setError("Angiv en gyldig ISO-uge eller dato."); return; }
+    if (!validHorizon(horizon)) { setError("Angiv en gyldig måned, uge eller dato."); return; }
     setSaving(true);
     setError("");
     try {

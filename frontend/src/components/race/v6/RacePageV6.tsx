@@ -195,12 +195,14 @@ export default function RacePageV6(props: RacePageV6Props) {
     !raceFinished && activeRiders(riders).length > 0,
     v6SavedStagesRefreshKey({ activeTab, tacticsStage, saves: tacticsSaves }),
   );
+  // #9089: funktionen trækkes ud, så React Compiler kan bevare memoiseringen (den kan ikke afhænge af en metode på et objekt).
+  const spoilerVisible = spoiler.visible;
   const stripCells = useMemo(() => v6StripCells({
     totalStages, stagesCompleted, raceFinished, schedule, nowMs,
     profileTypeByStage: Object.fromEntries(Object.entries(profileByStage).map(([n, p]) => [n, p && profileLabelKey(p.profile_type) ? p.profile_type : null])),
-    winners: spoiler.visible(winners), myBest: spoiler.visible(bestByStage), riders, overrides, savedStages, // #7859
+    winners: spoilerVisible(winners), myBest: spoilerVisible(bestByStage), riders, overrides, savedStages, // #7859
     whenFor: whenLabelFor ?? timeLabelFor,
-  }), [totalStages, stagesCompleted, raceFinished, schedule, nowMs, profileByStage, winners, bestByStage, riders, overrides, savedStages, whenLabelFor, timeLabelFor, spoiler.visible]);
+  }), [totalStages, stagesCompleted, raceFinished, schedule, nowMs, profileByStage, winners, bestByStage, riders, overrides, savedStages, whenLabelFor, timeLabelFor, spoilerVisible]);
   // #7865 (punkt 2): én etapestribe. På Taktik styrer den editoren (som ingen egen vælger har).
   // #7866 (ejer 5/12): 30 min før låsning, kun når den åbne etape står "Ikke gemt" (ingen gemt plan, ingen kaptajn).
   const lockWarningOn = openTactics != null && showLockWarning({

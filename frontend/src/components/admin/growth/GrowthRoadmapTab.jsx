@@ -27,7 +27,7 @@ import { supabase } from "../../../lib/supabase";
 import { apiFetch } from "../../../lib/apiFetch.ts";
 import { useAdminAuth } from "../shared/useAdminAuth";
 import {
-  ADMIN_TABS, DEFAULT_ADMIN_TAB, DEFAULT_SORT, HORIZONS, HORIZON_LABELS, IDEA_TARGET, ISSUE_STATUSES,
+  ADMIN_TABS, DEFAULT_ADMIN_TAB, DEFAULT_SORT, horizonChoices, IDEA_TARGET, ISSUE_STATUSES,
   dontKnowTotal, fmtScore, filterIssueRows, filterItems, isAdminTab, isSplit, latestUpdateByIssue, mergeItemRows, movePatches,
   nextSort, ownOrder, patchRows, sortRows, statusPatch, tabCounts, tabRows, visibleIdeaCount, ROADMAP_STATUSES,
   CHART_SCOPES, UNKNOWN_DIVISION, categoryPoints, chartRows, filterVotes, itemPoints, mergeCategories, mergeSecondaryRows, parseVotePayload,
@@ -140,6 +140,7 @@ function PointStats({ point, votersLabel = "Stemmere" }) {
 }
 
 function RoadmapChartSection({ rows, votePayload, loading, busy, onMoveHorizon, onToPlan, onEdit }) {
+  const [horizons] = useState(() => horizonChoices(new Date()));
   const [view, setView] = useState("items");
   const [f, setF] = useState(EMPTY_CHART_FILTERS);
   const [selected, setSelected] = useState(/** @type {string | null} */ (null));
@@ -230,14 +231,14 @@ function RoadmapChartSection({ rows, votePayload, loading, busy, onMoveHorizon, 
         <div className="space-y-2">
           <p className="text-3xs uppercase tracking-[.08em] text-cz-3">Flyt horisont</p>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Horisont for ${point.label}`}>
-            {HORIZONS.map((h) => {
+            {horizons.map((h) => {
               const current = (row.horizon ?? "unscheduled") === h;
               return (
                 <Button key={h} variant="secondary" size="sm" type="button" aria-pressed={current}
                   className={current ? "border-cz-accent text-cz-accent-t" : ""}
                   disabled={busy !== null || current}
                   onClick={() => onMoveHorizon(row, h)}>
-                  {HORIZON_LABELS[h]}
+                  {horizonLabel(h)}
                 </Button>
               );
             })}
@@ -331,6 +332,7 @@ function RoadmapChartSection({ rows, votePayload, loading, busy, onMoveHorizon, 
 
 export default function GrowthRoadmapTab() {
   const { getAuth } = useAdminAuth();
+  const [horizons] = useState(() => horizonChoices(new Date()));
   const [stats, setStats] = useState(null);
   const [baseRows, setRows] = useState(/** @type {any[]} */ ([]));
   const [votePayload, setVotePayload] = useState(/** @type {import("../../../lib/roadmapAdminModel.ts").VotePayload | null} */ (null));
@@ -467,7 +469,7 @@ export default function GrowthRoadmapTab() {
     return sortRows(filterItems(tabRows(rows, tab), filters), sort);
   }, [isIssues, issues, rows, tab, filters, sort]);
 
-  const horizonFilters = [...new Set([...HORIZONS, ...rows.map((r) => r.horizon).filter(Boolean)])];
+  const horizonFilters = [...new Set([...horizons, ...rows.map((r) => r.horizon).filter(Boolean)])];
   const closeModal = () => setModal(null);
   const savedModal = () => { setModal(null); load(); };
 
@@ -497,9 +499,9 @@ export default function GrowthRoadmapTab() {
       disabled={busy !== null}
       onChange={(e) => e.target.value === "fixed" ? setModal({ kind: "item", row }) : moveHorizon(row, e.target.value)}
     >
-      {row.horizon && !HORIZONS.includes(row.horizon) && <option value={row.horizon}>{horizonLabel(row.horizon)}</option>}
-      {HORIZONS.filter((h) => validRoadmapPlan(row.status, row.issue_ref, h)).map((h) => <option key={h} value={h}>{HORIZON_LABELS[h]}</option>)}
-      <option value="fixed">ISO-uge eller dato</option>
+      {row.horizon && !horizons.includes(row.horizon) && <option value={row.horizon}>{horizonLabel(row.horizon)}</option>}
+      {horizons.filter((h) => validRoadmapPlan(row.status, row.issue_ref, h)).map((h) => <option key={h} value={h}>{horizonLabel(h)}</option>)}
+      <option value="fixed">Anden måned, uge eller dato</option>
     </Select>
   );
 

@@ -197,6 +197,69 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
     .join(" ");
 }
 
+// #9447: den faste sumlinjes tekst (TABLE_STANDARD §6). Standarden er ren CSS: feltet
+// ønsker tekstens fulde bredde, men kræver ingen (minmax(0, max-content)). Er der plads,
+// står summen på én linje; ellers falder CZ$ ned under tallet. Et tal brydes aldrig.
+// På telefon tager navnekolonnen al overskydende plads (w-full), så ønsket intet ændrer der.
+// `data-fit` sættes af SummaryRow.tsx:
+//   wide: tabellen kan rulle vandret, så hele tallet tæller med i kolonnens bredde. CZ$ må stadig
+//         falde ned under det, så summerne ikke skubber de sidste kolonner ud (ejer 17/12).
+//   none: kun mens den virtualiserede krop måler rækkernes egne bredder (withoutSums).
+//   rows: nødform, når to tekster ellers ville støde sammen: 11 px på hver sin linje.
+/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix", keep?: boolean }} [opts] */
+export function summaryTextClass({ label = false, numeric = false, tight = false, keep = false } = {}) {
+  return [
+    // `keep` (#9447, ejer 18/12): på computer kræver kolonnen altid hele summens bredde, så tal
+    // og enhed ikke brydes. På telefon gør kolonnen ikke navnene smallere; summen må i stedet
+    // bruge luften til venstre, og støder den ind i en anden, står de i hver sin række.
+    // Uden `keep` ønsker summen kun sin bredde og kræver den først ved vandret rul.
+    `grid grid-cols-[minmax(0,max-content)] ${keep ? "sm:grid-cols-[minmax(min-content,max-content)]" : ""}`,
+    // Matrix-kolonner har kun 4 px imellem sig; to gennemsnit skal have 8.
+    tight === "matrix" ? "justify-center justify-items-center px-0.5" : numeric ? "justify-end justify-items-end" : "justify-start justify-items-start",
+    label ? "" : "group-data-[fit=wide]/sum:grid-cols-[minmax(min-content,max-content)] group-data-[fit=rows]/sum:whitespace-nowrap",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// Nødformens celle. Også en side, der selv har sat en størrelse inde i summen, følger med ned.
+const SUMMARY_ROWS =
+  "group-data-[fit=rows]/sum:align-top group-data-[fit=rows]/sum:[&_[data-sum-text]]:text-2xs group-data-[fit=rows]/sum:[&_[data-sum-text]_*]:text-[length:inherit] group-data-[fit=rows]/sum:[&_[data-sum-text]]:leading-4";
+
+// #9447: sumlinjens celle (dataTable/SummaryRow.tsx). Flade og topkant tegnes af
+// ::before, fordi en celles egne kanter og runde hjørner ikke følger med en sticky
+// celle i en tabel med `border-collapse`. Topkanten er en hairline, ingen skygge.
+// 40 px høj på én linje. Telefonen: runde hjørner kun øverst, hairline hele vejen rundt.
+/** @param {{ label?: boolean, numeric?: boolean, sticky?: boolean, stickyEnd?: boolean, compact?: boolean, tight?: boolean | "matrix", placement?: "page" | "box" | "static", mobile?: boolean, first?: boolean, last?: boolean }} [opts] */
+export function summaryCellClass({ label = false, numeric = false, sticky = false, stickyEnd = false, compact = false, tight = false, placement = "static", mobile = false, first = false, last = false } = {}) {
+  const fixed = placement !== "static";
+  const floating = mobile && fixed;
+  return [
+    label ? `text-left text-xs font-semibold ${fixed ? "" : "leading-5"} text-cz-2 font-data ${mobile || compact ? "px-2" : "px-4"}` : `${floating ? "text-xs" : "text-sm"} font-[650] text-cz-1 ${gutter(compact, tight)} ${align(numeric, tight)}`,
+    "py-2.5",
+    !fixed && (label || numeric) ? "whitespace-nowrap" : "",
+    fixed ? `h-10 leading-4 group-data-[fit=none]/sum:max-w-0 ${SUMMARY_ROWS}` : "",
+    numeric ? "font-data tabular-nums" : "",
+    fixed ? "sticky" : "relative",
+    // Etiketten ligger kun over tallene, når de ruller ind under den.
+    stickyEnd ? "z-table-corner" : "z-table-head",
+    sticky ? "group-data-[fit=wide]/sum:z-table-corner" : "",
+    stickyEnd ? "right-0" : "",
+    "before:absolute before:inset-0 before:-z-10 before:border-t before:border-cz-table-sum-rule before:bg-cz-table-sum before:content-['']",
+    floating && first ? "before:rounded-tl-cz before:border-l" : "",
+    floating && last ? "before:rounded-tr-cz before:border-r" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// #9447: links og knapper i rækkerne må ikke ende bag den faste sumlinje, når de får
+// fokus (Tab eller piletaster). Linjen er 40 px, 52 px når CZ$ står under tallet, og 16 px
+// mere pr. linje i nødformen: 68 px med en lang etiket på 320 px, højst 84 px (fire linjer).
+// 6rem dækker det og luft til skinnen, også med stor tekst.
+export const SUMMARY_FOCUS_ROOM =
+  "[&_:is(a,button,input,select,textarea,[tabindex])]:[scroll-margin-bottom:calc(var(--cz-mobile-nav-offset,0px)_+_6rem)]";
+
 // Zone-tintede rækker har ingen hover-highlight (spec: no hover on tinted rows).
 export function trClass(zone = null) {
   return zone ? "" : "group transition-colors duration-150 hover:bg-cz-subtle";

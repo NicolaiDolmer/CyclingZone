@@ -34,7 +34,7 @@
 #   verified  YYYY-MM-DD — hvornår tilstanden sidst blev verificeret mod kode/prod
 #   note      max 1 linje. Kun det der ikke kan udledes af felterne ovenfor.
 #             Obligatorisk ved state: dormant.
-#   roadmap_en / roadmap_da / roadmap_horizon (this_week|next_week|season_N|qN_YYYY|yYYYY, valgfri; #7895) - spillerens
+#   roadmap_en / roadmap_da / roadmap_horizon (YYYY-MM for nye loefter, #9136; ogsaa this_week|next_week|season_N|qN_YYYY|yYYYY, valgfri; #7895) - spillerens
 #             roadmap-tekst (#6693), godkendt af ejeren. Kraeves for spillervendte
 #             flag (flag + area ikke ops) naar state er beta; building/dormant giver
 #             kun en advarsel. scripts/roadmap-sync-registry.mjs opretter punktet
@@ -242,9 +242,19 @@ features:
     ssot: docs/superpowers/specs/2026-11-12-7884-langt-angreb-design.md
     epic: 7884
     verified: 2026-11-26
-    note: "Nøgle long_attack_7884 uden række (off). Motoren tilsluttet bag startstempel og 'Angrib på'-vælgeren bygget (#8828); jagten (trin 5) og kalibreringen mangler før tænding."
+    note: "Nøgle long_attack_7884 uden række (off). Motor og vælger bygget (#8828); jagten (trin 5) og kalibreringen mangler."
     decision: goer-faerdigt
     decide_by: 2026-11-30
+
+  - id: race-team-class-per-stage-9357
+    area: race-engine
+    title_en: Team classification from the three best times on each stage
+    title_da: Holdklassement af de tre bedste tider pr. etape
+    state: live
+    ssot: docs/RACE_ENGINE_RULES.md
+    epic: 9357
+    verified: 2026-12-18
+    note: "Nøgle team_class_per_stage_9357 tændt 18/12 (ejer-ja \"Nu\"). Kun etapeløb, der starter efter tænding; kørte løb omregnes ikke."
 
   - id: race-official-times-v1
     area: race-engine
@@ -812,9 +822,35 @@ features:
     flag: tanstack_table_9074
     epic: 9074
     verified: 2026-12-05
-    note: "Kontakt tanstack_table_9074 (off, beta, on), seedes off af database/2026-12-05-9074-tanstack-table-flag.sql efter merge. Fase 1: rytterdatabasen og Trup (holdsiden) på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
+    note: "Seedes off efter merge. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen. Ejeren flipper."
     decision: ejer-beslutning
     decide_by: 2027-01-05
+
+  - id: table-foundation-9329
+    area: squad
+    title_en: "Shared table"
+    title_da: "Fælles tabel"
+    state: building
+    flag: table_rider_database_9329
+    epic: 9329
+    verified: 2026-12-17
+    note: "Ni kontakter, table_<id>_9329 (tableRegistry.js)"
+    decision: ejer-beslutning
+    decide_by: 2027-01-31
+
+  - id: keyboard-shortcuts-6915
+    area: squad
+    title_en: Keyboard shortcuts
+    title_da: Tastaturgenveje
+    state: beta
+    flag: keyboard_shortcuts_6915
+    epic: 6915
+    verified: 2026-12-18
+    note: "Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12."
+    decision: ejer-beslutning
+    decide_by: 2027-01-17
+    roadmap_en: "Get around the game with your keyboard: ? shows every shortcut, / jumps to search."
+    roadmap_da: "Kom rundt i spillet med tastaturet: ? viser alle genveje, / hopper til søgning."
 
   - id: contracts
     area: squad
@@ -1162,7 +1198,7 @@ features:
     ssot: docs/PROGRESSION_RULES.md
     epic: 6110
     verified: 2026-11-29
-    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05."
+    note: "Tændt 29/11 19:38 (ejer-go efter tør kørsel med FØR/EFTER + Fable-gentjek). Første fulde kørsel inden for en time; derefter én pr. dag efter kl. 05. #9230 (ejer 17/12): samme beregning giver også prognosen pr. ryttertype."
     decision: goer-faerdigt
     decide_by: 2026-12-06
 
@@ -1240,6 +1276,17 @@ features:
     epic: 9160
     verified: 2026-12-08
     note: Tændt 8/12. Næste ledige spejder tager næste opgave; rejsepenge trækkes ved start; 5 i kø, 25 med Pro; en opgave uden penge blokerer ikke køen (ejer 7/12).
+
+  - id: bought-rider-knowledge-8024
+    area: academy
+    title_en: A bought rider keeps your knowledge, own riders cannot be scouted
+    title_da: En købt rytter beholder din viden, egne ryttere kan ikke scoutes
+    state: building
+    epic: 8024
+    verified: 2026-12-17
+    note: "Nøgle bought_keeps_knowledge_8024 uden række (off); migration database/2026-12-17-8024-acquired-basis.sql køres før tænding."
+    decision: ejer-beslutning
+    decide_by: 2027-01-15
 
   - id: academy-sunday-drip
     area: academy
@@ -1323,7 +1370,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 5841
     verified: 2026-11-25
-    note: "Ejer 25/11: S6 materialiseres manuelt. Automatisk kalender fra S7. Kontakten har ingen række i prod 25/11 (= off)."
+    note: "Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off)."
     decision: goer-faerdigt
     decide_by: 2026-11-28
 
@@ -1335,6 +1382,16 @@ features:
     ssot: docs/SEASON_TRANSITION_CHECKLIST.md
     verified: 2026-10-17
     note: Manuelt admin-skift efter runbooken (#1155).
+
+  - id: season-transition-reminder
+    area: season
+    title_en: Reminder before the season change
+    title_da: Påmindelse før sæsonskiftet
+    state: live
+    ssot: docs/COMMS_PLAYBOOK.md
+    epic: 7250
+    verified: 2026-12-18
+    note: "Nøgle season_transition_reminder_enabled tændt 18/12 (ejer-ja). Første besked 19/12, prod-tjek 19/12."
 
   - id: season-auto-transition
     area: season
@@ -1795,13 +1852,12 @@ features:
     area: onboarding
     title_en: Smart signup league placement
     title_da: Smart ligaplacering ved tilmelding
-    state: building
+    state: live
     ssot: docs/GAME_INVARIANTS.md
+    flag: smart_signup_placement_enabled
     epic: 9307
-    verified: 2026-12-08
-    decision: ejer-beslutning
-    decide_by: 2026-12-27
-    note: Kontakt smart_signup_placement_enabled mangler i prod. Ejer-go efter verifikation og staging.
+    verified: 2026-12-18
+    note: "Tændt 18/12 (ejer-go, efter prøve på kopi 18/18)."
   - id: onboarding-first-session
     area: onboarding
     title_en: First session onboarding

@@ -426,7 +426,6 @@ test('fetchRoadmap: ikke-godkendte roadmap-punkter og ikke-udgivne kendte fejl k
 
 test('runDraft: dry-run skriver intet; --apply opretter én kommentar, naeste koersel opdaterer den', async () => {
   const files = {
-    'frontend/src/data/patchNotes.js': PATCH_NOTES,
     'docs/MASTERPLAN.md': '## Rækkefølge\n1. Træning #7801\n',
     'docs/NOW.md': 'slet `backup_1` ~15/11',
     'frontend/public/locales/en/help.json': '{"sections":{"dailytraining":{"label":"Daily training"}}}',
@@ -435,7 +434,7 @@ test('runDraft: dry-run skriver intet; --apply opretter én kommentar, naeste ko
   const read = (p) => files[p] || '';
   const state = { prs: [pr()], issues: { 7801: { state: 'open', labels: [{ name: 'claude:done' }] } }, comments: [] };
   const now = new Date('2026-11-16T12:00:00Z');
-  const opts = { repo: 'o/n', now, env: {}, read, log: () => {} };
+  const opts = { repo: 'o/n', now, env: {}, read, readNotes: () => PATCH_NOTES, log: () => {} };
 
   const dry = fakeGh(state);
   const r1 = await runDraft({ ...opts, execGh: dry.exec });
@@ -476,7 +475,7 @@ test('runDraft: intern PR med Refs til et lukket issue udenfor masterplanen tjek
     seen.push(url);
     return { ok: true, json: async () => (url.includes('roadmap_items') ? [{ id: 'r', issue_ref: 7801, status: 'planned', title_en: 'Levering', approved: true }] : []) };
   };
-  const r = await runDraft({ execGh: gh.exec, repo: 'o/n', now: new Date('2026-11-16T12:00:00Z'), env: { SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_KEY: 'k' }, fetchImpl, read: () => '', log: () => {} });
+  const r = await runDraft({ execGh: gh.exec, repo: 'o/n', now: new Date('2026-11-16T12:00:00Z'), env: { SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_KEY: 'k' }, fetchImpl, read: () => '', readNotes: () => '', log: () => {} });
   assert.ok(seen.some((u) => /issue_ref=in\.\(7801\)/.test(u)));
   assert.match(r.body, /#7801 roadmap-punkt "Levering" står som planned/);
   // Kommentarer hentes ikke for en intern PR (kun #7911-traaden).

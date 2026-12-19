@@ -63,6 +63,20 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
     );
   }
 
+  // #9329: begge roller på én linje i den færdige tabel, så en rytter med to roller
+  // ikke gør rækken højere end 33 px. Telefonen må bryde mellem rollerne.
+  if (appearance === "line") {
+    return (
+      <span title={full} className={`text-cz-2 ${className}`}>
+        <span className="sr-only">{full}</span>
+        <span aria-hidden="true">
+          {primaryLabel}
+          {secondaryLabel && <span className="text-cz-3"> / {secondaryLabel}</span>}
+        </span>
+      </span>
+    );
+  }
+
   if (stacked) {
     return (
       <span

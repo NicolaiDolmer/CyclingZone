@@ -54,11 +54,17 @@ import {
   titleScopeIssues,
 } from './lib/til-doers.mjs';
 import { isBehindSwitch, parseIssueRefs } from './merge-queue-closeout.mjs';
+import { isReleasedPath, readPatchesSource } from '../frontend/src/data/patch-notes/store.mjs';
 
 const require = createRequire(import.meta.url);
 const { hasOptOut, PATCH_NOTES_DATA_FILE } = require('./check-patch-notes-coverage.js');
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+
+/** Udgivne patch notes: een fil pr. udgave i released/ (og den gamle enkeltfil i aeldre PR'er). */
+function isPatchNotesData(file) {
+  return file === PATCH_NOTES_DATA_FILE || isReleasedPath(file);
+}
 
 export const DRAFT_ISSUE = 7911;
 export const MARKER_PREFIX = '<!-- til-doers-draft:v1';
@@ -100,7 +106,7 @@ function addDays(day, n) {
 // ---------------------------------------------------------------- patch notes
 
 /**
- * Hver note i patchNotes.js som {version, date, refs}. Filen laeses som tekst
+ * Hver udgivet note som {version, date, refs}. Listen laeses som tekst (readPatchesSource)
  * (den er data), samme tilgang som patchNoteVersionsFor i til-doers.mjs, men
  * med datoen, saa en gammel note paa et issue ikke daekker en ny PR.
  */
@@ -228,7 +234,7 @@ export function guessTopic(title) {
   return 'TODO';
 }
 
-/** patchNotes.js-post udfyldt fra PR'en. Titler skal skrives af et menneske. */
+/** Patch note-change udfyldt fra PR'en (til et fragment i pending/). Titler skal skrives af et menneske. */
 export function patchNoteTemplate(pr, numbers) {
   const { type } = parseTitle(pr.title);
   const draft = extractPatchNoteDraft(pr.body);
@@ -369,13 +375,13 @@ function prFiles(pr) {
 
 /**
  * Alle filer kendt og alle interne? Ufuldstaendig liste = spillervendt (fail-safe).
- * patchNotes.js selv taeller som internt her: en PR der kun skriver patch notes
+ * Udgivne patch notes taeller som internt her: en PR der kun skriver patch notes
  * (og docs) er selve leverancen af kravet, ikke noget nyt der mangler en note.
  */
 export function isInternalPr(pr) {
   const files = prFiles(pr);
   if (!files.length || Number(pr.changedFiles) > files.length) return false;
-  const rest = files.filter((f) => f !== PATCH_NOTES_DATA_FILE);
+  const rest = files.filter((f) => !isPatchNotesData(f));
   return rest.length === 0 || isInternalChange(rest);
 }
 
@@ -423,7 +429,7 @@ export function evaluatePr({ pr, notes, issues = new Map(), helpIndex = [] }) {
   if (PATCH_TYPES.has(type)) {
     const marked7 = refs.map((r) => markedSince(issues.get(r.issue), 7, pr.createdAt)).find(Boolean);
     const note = coveringNote(notes, [...numbers, pr.number], mergedDay);
-    if (files.includes(PATCH_NOTES_DATA_FILE)) res.patch = { status: 'ok', kilde: 'PR’en ændrede patchNotes.js' };
+    if (files.some(isPatchNotesData)) res.patch = { status: 'ok', kilde: 'PR’en ændrede de udgivne patch notes' };
     else if (note) res.patch = { status: 'ok', kilde: `patch note v${note.version}` };
     else if (hasOptOut(pr.body)) res.patch = { status: 'ok', kilde: 'patch-notes: n/a i PR-body' };
     else if (marked7) res.patch = { status: 'ok', kilde: `Til dørs: 7 ${marked7.status}` };
@@ -592,7 +598,7 @@ export function renderDraft({ day, days, results, masterplan, roadmap, backups, 
     L.push(`#### PR #${r.pr.number}: ${oneLine(r.pr.title, 110)} (merget ${merged}; ${issueList(r.refs)})`, '');
     if (r.patch?.status === 'mangler') {
       const src = r.patch.draft?.en || r.patch.draft?.da ? 'EN/DA fra PR’ens patch note-afsnit' : 'ingen patch note-tekst i PR-body; skriv EN/DA';
-      L.push(`- **Patch note mangler** (${src}). Skabelon til \`${PATCH_NOTES_DATA_FILE}\`:`, '', '```json', JSON.stringify(r.patch.entry, null, 2), '```', '');
+      L.push(`- **Patch note mangler** (${src}). Skabelon til en change i et fragment i \`frontend/src/data/patch-notes/pending/\`:`, '', '```json', JSON.stringify(r.patch.entry, null, 2), '```', '');
     } else if (r.patch) {
       L.push(`- Patch note: ok (${r.patch.kilde}).`);
     }
@@ -756,11 +762,11 @@ function readJson(rel) {
 
 // ---------------------------------------------------------------- kommandoer
 
-export async function runDraft({ execGh = defaultExecGh, repo = DEFAULT_REPO, days = 3, issue = DRAFT_ISSUE, apply = false, now = new Date(), env = process.env, fetchImpl, read = readText, log = console.log }) {
+export async function runDraft({ execGh = defaultExecGh, repo = DEFAULT_REPO, days = 3, issue = DRAFT_ISSUE, apply = false, now = new Date(), env = process.env, fetchImpl, read = readText, readNotes = () => readPatchesSource(ROOT), log = console.log }) {
   const day = copenhagenDay(now);
   const since = addDays(day, -(days - 1));
   const prs = fetchMergedPrs(execGh, repo, since);
-  const notes = parsePatchNotes(read(PATCH_NOTES_DATA_FILE));
+  const notes = parsePatchNotes(readNotes());
   const masterplanText = read(MASTERPLAN_FILE);
   const helpIndex = buildHelpIndex(JSON.parse(read(HELP_FILE) || '{}'), JSON.parse(read(HELP_FILE_DA) || '{}'));
 

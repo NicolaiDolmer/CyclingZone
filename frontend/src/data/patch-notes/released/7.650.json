@@ -1,0 +1,24 @@
+{
+  "version": "7.650",
+  "date": "2026-12-18",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Results",
+      "area": "interface",
+      "en": {
+        "title": "Season page: full prize amounts and calmer cards",
+        "body": "I tidied up the Season page so it matches the rest of the game. The calendar now shows the expected prize pool as a full amount in CZ$ instead of a rounded short form. Race status uses the same badge as the rest of the game, the gold line on the Season's best riders card is gone, and rank and points are no longer coloured. An empty winner card now shows only the reason, without a dash."
+      },
+      "da": {
+        "title": "Sæson-siden: fulde præmiebeløb og roligere kort",
+        "body": "Jeg har ryddet op på Sæson-siden, så den ligner resten af spillet. Kalenderen viser nu den forventede præmiepulje som et fuldt beløb i CZ$ i stedet for en afrundet kortform. Løbenes status bruger samme mærke som resten af spillet, guldstregen på kortet Sæsonens bedste ryttere er væk, og placering og point er ikke længere farvede. Et tomt vinderkort viser nu kun grunden, uden en streg."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

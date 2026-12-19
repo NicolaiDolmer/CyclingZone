@@ -1,5 +1,5 @@
 // #6150 · Plan-fanen (spec §3.1): det besluttede, i ejerens rækkefølge.
-// #8584: hvert tidsvindue er en fast uge, dato eller milepæl. Det der bygges nu, står øverst i sin horisont med et "I gang"-
+// #8584: hvert tidsvindue er en fast måned (#9136), uge, dato eller milepæl. Det der bygges nu, står øverst i sin horisont med et "I gang"-
 // mærke og har ingen skala (det der er i beta, står kun på Beta-fanen, #6160);
 // planlagte punkter har én ("Important to you?"). Kvartaler og år er foldet.
 import { CommunityIdeaDetails } from "./PlayerIdeas.tsx";

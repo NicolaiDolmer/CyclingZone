@@ -68,7 +68,7 @@ function RiderNumbers({ rider }) {
 // #2819: dataTour sættes kun på brættets FØRSTE kolonne, så onboarding-touren
 // på /races har et stabilt anker at pege på (samme "kun første række"-mønster som
 // AuctionsPage's data-tour="auctions-bid-input").
-export default function RaceColumn({ column, onRemoveRider, onClearSelection, onToggleWithdraw, onSetRole, busy, onDropRider, raceV3Enabled = false, paybackFormPoints = null, dataTour, boardState = null, roster = [], bindingMap = null, overlaps = [], clashes = [], onFocusRace, flash = false }) {
+export default function RaceColumn({ column, onRemoveRider, onClearSelection, onToggleWithdraw, onSetRole, busy, onDropRider, raceV3Enabled = false, paybackFormPoints = null, dataTour, boardState = null, roster = [], bindingMap = null, overlaps = [], clashes = [], onFocusRace, flash = false, clearedDraft = false }) {
   const { t, i18n } = useTranslation("races");
   const [roleMenuFor, setRoleMenuFor] = useState(null);
   const [dragOver, setDragOver] = useState(false); // #1925: kolonne-drop-zone
@@ -165,7 +165,7 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
     fieldMax: column.size?.max,
     raceLive: locked,
   });
-  const willNotStart = outlook?.kind === "willNotStart" ? outlook : null;
+  const willNotStart = !clearedDraft && outlook?.kind === "willNotStart" ? outlook : null;
   // #6740 regel B: skade efter udtagelsen, holdet starter med færre end gulvet.
   const startsShort = outlook?.kind === "startsShort" ? outlook : null;
 
@@ -217,6 +217,12 @@ export default function RaceColumn({ column, onRemoveRider, onClearSelection, on
         </span>
         {/* Konsekvens, ikke fejl: text-cz-warning som "mangler ryttere"-chippen, aldrig
             text-cz-danger — en delvis trup er stadig lovlig at gemme. */}
+        {/* #9504: kun den nye side. Kolonnen er ryddet i kladden, og et Gem husker det. */}
+        {clearedDraft && !inactive && (
+          <p data-testid="column-cleared" className="mt-1.5 text-3xs text-cz-warning">
+            {t("selection.clearedOutcome", { count: 1 })}
+          </p>
+        )}
         {willNotStart && (
           <p data-testid="column-will-not-start" className="mt-1.5 text-3xs text-cz-warning">
             {t("selection.willNotStartShort", willNotStart)}
