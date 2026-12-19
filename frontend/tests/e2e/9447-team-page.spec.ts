@@ -65,7 +65,7 @@ const digits = (text: string) => text.replace(/[^\d]/g, "");
 
 // Sproget vælges via sessionStorage "e2e_lang", som stabilizePage læser i sit init-script.
 // Så skriver kun ét init-script cz_lang, og der kommer ikke et nyt til for hvert sprog.
-async function useLanguage(page: Page, lng: string) {
+async function setLanguage(page: Page, lng: string) {
   await page.evaluate((l) => window.sessionStorage.setItem("e2e_lang", l), lng);
 }
 
@@ -254,7 +254,7 @@ for (const tanstack of [false, true]) {
     await revealMobileTableColumn(page, /^Værdi$/);
     await revealMobileTableColumn(page, /^Løn$/);
     for (const [lang, label] of Object.entries(LABELS)) {
-      await useLanguage(page, lang);
+      await setLanguage(page, lang);
       await page.goto("/team");
       await expect(sumRow(page)).toContainText(label, { timeout: 20_000 });
       const sums = await measureSums(page);
@@ -289,7 +289,7 @@ for (const tanstack of [false, true]) {
       ["da", "Kontrakt", "Sælg / Auktion", "Prognose"], ["en", "Contract", "Sell / Auction", "Prognosis"],
       ["es", "Contrato", "Vender / Subastar", "Pronóstico"], ["fr", "Contrat", "Vendre / Enchère", "Pronostic"], ["nl", "Contract", "Verkopen / Veilen", "Prognose"],
     ] as const) {
-      await useLanguage(page, lang);
+      await setLanguage(page, lang);
       await page.goto("/team");
       await expect(sumRow(page)).toContainText(LABELS[lang], { timeout: 20_000 });
       await expect(page.getByRole("columnheader", { name: new RegExp(`^${prognosis}`) })).toBeVisible();
@@ -329,7 +329,7 @@ for (const tanstack of [false, true]) {
     expect(wide.table.right, "bred skærm: én linje uden vandret rul").toBeLessThanOrEqual(wide.frame.right + 0.5);
 
     // Bedste rolle nu sorteres efter det viste ord: første tryk A til Å, næste vender.
-    await useLanguage(page, "en");
+    await setLanguage(page, "en");
     await page.goto("/team");
     await expect(sumRow(page)).toContainText(LABELS.en, { timeout: 20_000 });
     const roleWords = () => page.locator("[data-best-role]").allInnerTexts();
@@ -374,7 +374,7 @@ for (const tanstack of [false, true]) {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 800 });
       for (const [lang, [years, ...roles]] of Object.entries(PHONE_LINE)) {
-        await useLanguage(page, lang);
+        await setLanguage(page, lang);
         await page.goto("/team");
         await expect(bodyRows(page).first()).toContainText(years, { timeout: 20_000 });
         await page.evaluate(() => document.fonts.ready);
@@ -399,7 +399,7 @@ for (const tanstack of [false, true]) {
     }
 
     // Ved præcis 640 px vises telefonens tabel, og linjen under navnet skal stå med.
-    await useLanguage(page, "da");
+    await setLanguage(page, "da");
     await page.setViewportSize({ width: 640, height: 800 });
     await page.goto("/team");
     // toContainText læser også skjult tekst, så hver del af linjen skal være synlig.

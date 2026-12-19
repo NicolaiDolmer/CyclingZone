@@ -3,7 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { scan, stripCommentsKeepStrings, DENY_TABLES, SMALL_TABLE_EXCEPTIONS, compareAgainstBaseline } from './lint-pagination-guard.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  scan, stripCommentsKeepStrings, DENY_TABLES, SMALL_TABLE_EXCEPTIONS, compareAgainstBaseline,
+  countLegacyHelperCalls, compareHelperBaseline, isHelperCountedFile,
+} from './lint-pagination-guard.mjs';
 
 test('flags a naive unpaginated select against a deny-listed table (synthetic #3315 shape)', () => {
   const src = `const { data, error } = await supabase
@@ -323,4 +330,117 @@ test('#3331 compareAgainstBaseline matcher ikke paa tvaers af separator-stil', (
   const windowsBaseline = { files: { 'backend\\lib\\a.js': { riders: 1 } } };
   const { newViolations } = compareAgainstBaseline(findings, windowsBaseline);
   assert.equal(newViolations.length, 1, 'en backslash-baseline daekker IKKE et posix-fund');
+});
+
+// ── #7247: det fælles læselag readAll/readAllIn ─────────────────────────────────
+
+test('#7247 readAll(...) tæller som delegering, ligesom fetchAll*(...)', () => {
+  const src = `const rows = await readAll(() => supabase.from("race_results").select("id").eq("race_id", id));`;
+  assert.equal(scan(src, 'x.ts').length, 0);
+});
+
+test('#7247 readAllIn(...) tæller som delegering', () => {
+  const src = `const rows = await readAllIn(ids, "rider_id", (chunk) => supabase.from("riders").select("id"));`;
+  assert.equal(scan(src, 'x.ts').length, 0);
+});
+
+test('#7247 readAll<T>(...) med typeargument tæller som delegering (kontrol-fund #9547)', () => {
+  for (const call of ['readAll<Rider>', 'readAll<Array<{ id: string; team_id: string | null }>>', 'fetchAllRows<Row>', 'readAll<ReturnType<() => Row>>', 'readAll<Awaited<ReturnType<typeof load>>[number]>', 'readAll<(row: Row) => boolean>', 'readAll<Record<"a<b", Row>>', "readAll<Pick<Row, 'x>y'>>", 'readAll<Tagged<`${Kind}>`>>', 'fetchAllRows<Extract<Row, { op: "<=" }>>']) {
+    const src = `const rows = await ${call}(() => supabase.from("riders").select("id, team_id"));`;
+    assert.equal(scan(src, 'x.ts').length, 0, call);
+  }
+  // readAllIn tages med sin rigtige signatur (ids, column, query): fritagelsen dækker kun query-funktionen.
+  const multiline = `const rows = await readAllIn<\n  RaceResult\n>(ids, "rider_id", () => supabase.from("race_results").select("id"));`;
+  assert.equal(scan(multiline, 'x.ts').length, 0, 'typeargument over flere linjer');
+});
+
+test('#7247 generiske kald til de gamle hjælpere tælles også (kontrol-fund #9547)', () => {
+  const src = `await fetchAllRows<Row>(() => q);\nawait fetchAllRowsChunkedIn<Array<{ id: string }>>(ids, () => q);\nawait fetchAllRows(() => q);\nif (fetchAllRows < 3) {}`;
+  assert.equal(countLegacyHelperCalls(src), 3);
+});
+
+test('#7247 en sammenligning med readAll er ikke et kald', () => {
+  const src = `if (readAll < limit) { const rows = await supabase.from("riders").select("id"); }`;
+  assert.equal(scan(src, 'x.ts').length, 1);
+});
+
+test('#7247 et navn der blot starter med readAll er ikke laget', () => {
+  const src = `const rows = await readAllTheThings(() => supabase.from("riders").select("id"));`;
+  assert.equal(scan(src, 'x.ts').length, 1);
+});
+
+test('#7247 tæller direkte kald til de gamle hjælpere, men ikke import eller kommentar', () => {
+  const src = `import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+// fetchAllRows(() => x) i en kommentar tæller ikke
+const a = await fetchAllRows(() => supabase.from("riders").select("id"));
+const b = await fetchAllRowsChunkedIn(ids, "id", (c) => q(c));
+const c = await fetchAllRowsKeyset(() => q());`;
+  assert.equal(countLegacyHelperCalls(src), 3);
+});
+
+test('#7247 en lokal håndrullet kopi af fetchAllRows tæller med', () => {
+  assert.equal(countLegacyHelperCalls('async function fetchAllRows(buildQuery) { return []; }'), 1);
+});
+
+test('#7247 lagene selv og prøver tælles ikke', () => {
+  assert.equal(isHelperCountedFile('backend/lib/supabasePagination.js'), false);
+  assert.equal(isHelperCountedFile('backend/lib/readAll.ts'), false);
+  assert.equal(isHelperCountedFile('frontend/src/lib/readAll.ts'), false);
+  assert.equal(isHelperCountedFile('backend/lib/x.test.js'), false);
+  assert.equal(isHelperCountedFile('frontend/tests/ui/a.vitest.tsx'), false);
+  assert.equal(isHelperCountedFile('backend/lib/economyEngine.js'), true);
+});
+
+test('#7247 hjælper-baselinen: vækst fejler, fald rapporteres', () => {
+  const baseline = { files: { 'a.js': 2, 'b.js': 1 } };
+  const { grown, shrunk } = compareHelperBaseline({ 'a.js': 3, 'c.js': 1 }, baseline);
+  assert.deepEqual(grown.map((g) => g.split(':')[0]), ['a.js', 'c.js']);
+  assert.deepEqual(shrunk.map((s) => s.split(':')[0]), ['b.js']);
+});
+
+test('#7247 hjælper-baseline-filen har posix-stier og kun positive tal', () => {
+  const raw = readFileSync(new URL('./pagination-helper-baseline.json', import.meta.url), 'utf8');
+  const files = JSON.parse(raw).files || {};
+  assert.ok(Object.keys(files).length > 0);
+  for (const [k, n] of Object.entries(files)) {
+    assert.ok(!k.includes('\\'), `backslash i ${k}`);
+    assert.ok(Number.isInteger(n) && n > 0, `${k}: ${n}`);
+  }
+});
+
+test('#7247 --update-baseline nægter, når et nyt kald ville vokse baselinen', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pg-guard-'));
+  try {
+    mkdirSync(join(dir, 'scripts'));
+    mkdirSync(join(dir, 'backend'));
+    copyFileSync(new URL('./lint-pagination-guard.mjs', import.meta.url), join(dir, 'scripts', 'lint-pagination-guard.mjs'));
+    writeFileSync(join(dir, 'scripts', 'pagination-guard-baseline.json'), JSON.stringify({ files: {} }));
+    writeFileSync(join(dir, 'scripts', 'pagination-helper-baseline.json'), JSON.stringify({ files: {} }));
+    writeFileSync(join(dir, 'backend', 'new.js'), 'const r = await fetchAllRows(() => q());\n');
+    const run = (...args) => {
+      try {
+        execFileSync(process.execPath, ['scripts/lint-pagination-guard.mjs', ...args], { cwd: dir, stdio: 'pipe' });
+        return 0;
+      } catch (err) { return err.status; }
+    };
+    assert.equal(run(), 1, 'almindelig kørsel fejler på nyt kald');
+    assert.equal(run('--update-baseline'), 1, '--update-baseline må ikke optage nye kald');
+    const after = JSON.parse(readFileSync(join(dir, 'scripts', 'pagination-helper-baseline.json'), 'utf8'));
+    assert.deepEqual(after.files, {}, 'baselinen er urørt');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('#7247 fritagelsen dækker kun lagets query-funktion, ikke de andre argumenter (kontrol 5, #9547)', () => {
+  // Et upagineret opslag i id-listen til readAllIn læses ikke af laget og skal fanges.
+  const inIds = `const rows = await readAllIn((await supabase.from("riders").select("id")).data, "rider_id", () => supabase.from("race_results").select("id"));`;
+  assert.deepEqual(scan(inIds, 'x.ts').map((f) => f.table), ['riders']);
+  const inColumn = `const rows = await readAllIn<Row>(ids, pick(await supabase.from("teams").select("id")), () => supabase.from("race_results").select("id"));`;
+  assert.deepEqual(scan(inColumn, 'x.ts').map((f) => f.table), ['teams']);
+  const inOptions = `const rows = await readAll(() => supabase.from("race_results").select("id"), { key: await supabase.from("riders").select("id") });`;
+  assert.deepEqual(scan(inOptions, 'x.ts').map((f) => f.table), ['riders']);
+  // Query-funktionen selv er stadig fritaget, også med komma i strenge og objekter.
+  const ok = `const rows = await readAllIn(ids, "rider_id, team_id", () => supabase.from("race_results").select("id, points").match({ a: 1, b: 2 }), { pageSize: 500 });`;
+  assert.equal(scan(ok, 'x.ts').length, 0);
 });

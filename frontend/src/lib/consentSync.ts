@@ -6,7 +6,8 @@
 // afvisningen her).
 //
 //   "use-remote": DB-vaerdien gaelder og skrives ned lokalt (som foer).
-//   "push-local": den lokale vaerdi skrives til DB.
+//   "push-local": den lokale vaerdi skrives til DB (en lokal afvisning, der er
+//                 nyere end DB-vaerdien, uanset om DB siger ja eller et aeldre nej).
 //   "none": intet at synke.
 
 export type ConsentShape = { analytics?: boolean; updated_at?: string | null } | null | undefined;
@@ -22,13 +23,22 @@ function isNewer(a: string | null | undefined, b: string | null | undefined): bo
   return ta >= tb;
 }
 
+function isStrictlyNewer(a: string | null | undefined, b: string | null | undefined): boolean {
+  return isNewer(a, b) && !isNewer(b, a);
+}
+
 export function resolveConsentSync(local: ConsentShape, remote: ConsentShape): ConsentSyncAction {
   if (!remote) return local ? "push-local" : "none";
   if (!local) return "use-remote";
-  // En lokal afvisning, der er nyere end (eller lige saa ny som) en accept i DB,
-  // maa ikke overskrives: den skubbes op, saa serveren ogsaa respekterer den.
-  if (local.analytics === false && remote.analytics === true && isNewer(local.updated_at, remote.updated_at)) {
-    return "push-local";
+  if (local.analytics === false) {
+    // En lokal afvisning, der er nyere end (eller lige saa ny som) en accept i DB,
+    // maa ikke overskrives: den skubbes op, saa serveren ogsaa respekterer den.
+    if (remote.analytics === true && isNewer(local.updated_at, remote.updated_at)) return "push-local";
+    // #9020 (kontrol 5): heller ikke et AELDRE nej maa erstatte den seneste
+    // afvisning. Ellers faar den lokale afvisning DB'ens gamle tidsstempel, og
+    // et ja, der er nyere end det men aeldre end tilbagetraekningen, vinder ved
+    // naeste synk. Kun strengt nyere, saa en ens vaerdi ikke skubbes i ring.
+    if (remote.analytics === false && isStrictlyNewer(local.updated_at, remote.updated_at)) return "push-local";
   }
   return "use-remote";
 }

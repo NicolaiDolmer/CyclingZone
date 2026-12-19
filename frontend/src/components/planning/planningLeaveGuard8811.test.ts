@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { embeddedSurface, leaveConfirmKey, paramsForMode } from "./planningViews.ts";
+import { embeddedSurface, leaveConfirmKey, moveConfirmKey, paramsForMode, type PlanningPlace } from "./planningViews.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const clean = { season: false, board: false };
@@ -41,6 +41,39 @@ test("fra Uge og Maaned spoerges aldrig her (Uge staar monteret, Maaned har inge
   assert.equal(leaveConfirmKey(null, null, all), null);
 });
 
+test("#9504: et nyt trin på siden spørger kun, når en kladde går tabt eller forlades", () => {
+  const none = { season: false, board: false, race: false, draft: false };
+  const week: PlanningPlace = { surface: null, day: null, scope: "mine", raceId: "a" };
+  const board: PlanningPlace = { ...week, surface: "distribute", day: 4 };
+  const ask = "racehub.leaveUnsaved";
+  assert.equal(moveConfirmKey(board, week, { ...none, board: true }), ask, "tilbage fra dags-tavlen");
+  assert.equal(moveConfirmKey(board, { ...board, scope: "others" }, { ...none, board: true }), ask);
+  assert.equal(moveConfirmKey(board, { ...board, day: 5 }, { ...none, board: true }), ask);
+  assert.equal(moveConfirmKey(week, board, { ...none, race: true }), ask, "Andre divisioner med en ugemt trup");
+  assert.equal(moveConfirmKey(week, board, { ...none, draft: true }), ask);
+  assert.equal(moveConfirmKey(week, { ...week, raceId: "b" }, { ...none, race: true }), ask, "et andet løb");
+  assert.equal(moveConfirmKey({ ...week, surface: "season" }, board, { ...none, season: true }), "matrix.leaveUnsaved");
+  // Intet dobbelt: løbets kladde står stadig i Uge, når spilleren går tilbage til samme løb.
+  assert.equal(moveConfirmKey(board, week, { ...none, race: true, draft: true }), null);
+  assert.equal(moveConfirmKey(board, board, { season: true, board: true, race: true, draft: true }), null);
+  assert.equal(moveConfirmKey(week, board, none), null);
+});
+
+test("#9504: på telefonen lukker arket, når Uge forlades: en taktik-kladde spørger også med samme løb", () => {
+  const none = { season: false, board: false, race: false, draft: false };
+  const week: PlanningPlace = { surface: null, day: null, scope: "mine", raceId: "a" };
+  const ask = "racehub.leaveUnsaved";
+  const season: PlanningPlace = { ...week, surface: "season", week: false };
+  const month: PlanningPlace = { ...week, week: false };
+  const board: PlanningPlace = { ...week, surface: "distribute", day: 4, week: false };
+  for (const [name, to] of [["Sæson", season], ["Måned", month], ["dags-tavlen", board]] as const) {
+    assert.equal(moveConfirmKey({ ...week, week: true }, to, { ...none, sheet: true }), ask, name);
+  }
+  // Arket bliver staaende inden for Uge, og på computeren er der intet ark.
+  assert.equal(moveConfirmKey(week, { ...week, raceId: "a" }, { ...none, sheet: true }), null);
+  assert.equal(moveConfirmKey(week, month, none), null);
+});
+
 test("adressen for en visning rydder dags-tavlens parametre og beholder loebet", () => {
   const prev = new URLSearchParams("mode=season&race=r1&day=4&returnView=season&scope=mine");
   assert.equal(paramsForMode(prev, "week").toString(), "race=r1");
@@ -68,11 +101,11 @@ test("ledninger: siden spoerger foer vaelgeren, 'Tilbage til ugen' og et loeb fr
 
 test("ledninger: matrixen og dags-tavlen melder kladden og nulstiller den, naar de afmonteres", () => {
   const view = read("./SeasonMatrixView.tsx");
-  assert.match(view, /onDirtyChange\?\.\(matrixDirty\);\s*\}, \[matrixDirty, onDirtyChange\]\);/);
+  assert.match(view, /useLayoutEffect\(\(\) => \{\s*onDirtyChange\?\.\(matrixDirty\);\s*\}, \[matrixDirty, onDirtyChange\]\);/);
   assert.match(view, /useEffect\(\(\) => \(\) => onDirtyChange\?\.\(false\), \[onDirtyChange\]\);/);
   const board = read("../racehub/RaceHubBoard.jsx");
   assert.match(board, /export default function RaceHubBoard\(\{ onDirtyChange, rememberClears = false \} = \{\}\)/);
-  assert.match(board, /useEffect\(\(\) => \{ onDirtyChange\?\.\(boardDirty\); \}, \[boardDirty, onDirtyChange\]\);/);
+  assert.match(board, /useLayoutEffect\(\(\) => \{ onDirtyChange\?\.\(boardDirty\); \}, \[boardDirty, onDirtyChange\]\);/);
   assert.match(board, /useEffect\(\(\) => \(\) => onDirtyChange\?\.\(false\), \[onDirtyChange\]\);/);
 });
 
@@ -82,4 +115,15 @@ test("spoergsmaalene findes paa engelsk og dansk", () => {
     assert.equal(typeof races.matrix?.leaveUnsaved, "string", `${lang} matrix.leaveUnsaved`);
     assert.equal(typeof races.racehub?.leaveUnsaved, "string", `${lang} racehub.leaveUnsaved`);
   }
+});
+
+test("#9504: et trup-gem eller en genlæsning genmonterer aldrig taktik-fanen, mens den har en kladde", () => {
+  const src = read("./RaceWorkbench.tsx");
+  assert.match(src, /const hasTacticsDraft = \(\) => tacticsDraftRef\.current \|\| tacticsDirtyRef\.current;/);
+  assert.match(src, /if \(hasTacticsDraft\(\) && !gate\.current\(\)\) \{\s*setNote\(t\("tactics\.saveFirst"\)\);/);
+  assert.match(src, /if \(!hasTacticsDraft\(\)\) setSquadVersion\(\(v\) => v \+ 1\);/);
+  const page = read("../../pages/PlanningWorkbenchPage.tsx");
+  assert.match(page, /sheet: useSheet && sheetOpen && tacticsDraft,/);
+  assert.match(page, /if \(useSheet !== wantSheet && !tacticsDraft\) setUseSheet\(wantSheet\);/);
+  assert.match(page, /onTacticsDraftChange=\{setTacticsDraft\}/);
 });

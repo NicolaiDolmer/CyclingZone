@@ -157,7 +157,96 @@ function matchingClose(code, openIdx) {
 // established pagination-delegation convention across the codebase
 // (fetchAllRows, fetchAllRowsChunkedIn, fetchAllRowsOrThrow, fetchAllPaged,
 // fetchAllRaceRows, fetchAllScheduleRows, fetchAllStageProfiles, fetchAll, …).
-const FETCH_ALL_CALL = /\bfetchAll[A-Za-z]*\s*\(/g;
+// #7247: readAll(...)/readAllIn(...) (backend/lib/readAll.ts, frontend/src/lib/readAll.ts) er det
+// fælles læselag og tæller også som delegering.
+// TypeScript-typeargumenter tæller med: readAll<Rider>(...), readAll<Array<{ id: string }>>(...),
+// readAll<ReturnType<() => Row>>(...) (kontrol-fund #9547). Et regulært udtryk kan ikke matche
+// indlejrede <>, () og =>, så callOpenParens scanner typeargumentet med en lille tæller.
+const FETCH_ALL_NAME = /\b(?:fetchAll[A-Za-z]*|readAll(?:In)?)\b/g;
+// Hvilket argument der er query-funktionen i lagets kald: readAll(buildQuery, options) og
+// readAllIn(ids, column, buildQuery, options). De gamle fetchAll*-hjælpere har forskellige
+// signaturer og beholder hele argumentlisten som fritagelse.
+const QUERY_ARGUMENT = { readAll: 0, readAllIn: 2 };
+
+/**
+ * Argumenterne i kaldet mellem `open` og `close` som [før, efter]-par: indekset for skilletegnet
+ * før argumentet ("(" eller ",") og efter (",", eller ")"). Kommaer i (), [], {} og strenge tæller ikke.
+ */
+export function argumentBounds(code, open, close) {
+  const out = [];
+  let depth = 0;
+  let start = open;
+  for (let k = open + 1; k < close; k++) {
+    const c = code[k];
+    if (c === '"' || c === "'" || c === '`') {
+      const end = closingQuote(code, k);
+      if (end === -1 || end > close) break;
+      k = end;
+    } else if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (c === ',' && depth === 0) {
+      out.push([start, k]);
+      start = k;
+    }
+  }
+  if (code.slice(start + 1, close).trim() !== '') out.push([start, close]);
+  return out;
+}
+
+/**
+ * Positionerne af "(" for hvert KALD til et navn, der matcher `nameRe` (global), med eller uden
+ * TypeScript-typeargumenter. `readAll < limit` er en sammenligning og tæller ikke.
+ */
+/** Indekset for det citationstegn, der lukker strengen, der starter ved `start` (-1 hvis ingen). */
+function closingQuote(code, start) {
+  const quote = code[start];
+  for (let k = start + 1; k < code.length; k++) {
+    if (code[k] === '\\') { k++; continue; }
+    if (code[k] === quote) return k;
+    if (code[k] === '\n' && quote !== '`') return -1;
+  }
+  return -1;
+}
+
+export function callOpenParens(code, nameRe) {
+  return callSites(code, nameRe).map((site) => site.open);
+}
+
+/** Som callOpenParens, men med det kaldte navn: `{ name, open }` for hvert kald. */
+export function callSites(code, nameRe) {
+  const out = [];
+  nameRe.lastIndex = 0;
+  let m;
+  while ((m = nameRe.exec(code)) !== null) {
+    let j = m.index + m[0].length;
+    while (/\s/.test(code[j] ?? '')) j++;
+    if (code[j] === '<') {
+      let angle = 0, paren = 0, brace = 0, k = j;
+      for (; k < code.length && k - j < 2000; k++) {
+        const c = code[k];
+        // Tekst-literaltyper ("a<b", 'x>y', `${A}>`) tæller ikke som klammer (kontrol 3, #9547).
+        if (c === '"' || c === "'" || c === '`') {
+          const end = closingQuote(code, k);
+          if (end === -1) break;
+          k = end;
+          continue;
+        }
+        if (c === '<') angle++;
+        else if (c === '>' && code[k - 1] !== '=') { angle--; if (angle === 0) break; }
+        else if (c === '(') paren++;
+        else if (c === ')') { paren--; if (paren < 0) break; }
+        else if (c === '{') brace++;
+        else if (c === '}') { brace--; if (brace < 0) break; }
+        else if (c === ';' && brace === 0) break;
+      }
+      if (angle !== 0 || code[k] !== '>') continue;
+      j = k + 1;
+      while (/\s/.test(code[j] ?? '')) j++;
+    }
+    if (code[j] === '(') out.push({ name: m[0], open: j });
+  }
+  return out;
+}
 
 // #8797 (audit 26/11): vagten tjekkede kun DENY_TABLES, så loftet bed igen i
 // tabeller ingen havde skrevet på listen (board_satisfaction_events, teams,
@@ -194,13 +283,19 @@ export function scan(source, filename = '<source>') {
   const findings = [];
 
   // Pre-compute fetchAll*(...) argument ranges once per file.
+  // For laget selv dækker fritagelsen kun query-funktionen (kontrol 5, #9547): et upagineret opslag
+  // i et andet argument, fx id-listen til readAllIn, læses ikke af laget og skal stadig fanges.
   const fetchAllRanges = [];
-  FETCH_ALL_CALL.lastIndex = 0;
-  let fm;
-  while ((fm = FETCH_ALL_CALL.exec(code)) !== null) {
-    const openIdx = fm.index + fm[0].length - 1; // position of the '('
-    const closeIdx = matchingClose(code, openIdx);
-    if (closeIdx !== -1) fetchAllRanges.push([openIdx, closeIdx]);
+  for (const { name, open } of callSites(code, FETCH_ALL_NAME)) {
+    const closeIdx = matchingClose(code, open);
+    if (closeIdx === -1) continue;
+    const queryArg = QUERY_ARGUMENT[name];
+    if (queryArg === undefined) {
+      fetchAllRanges.push([open, closeIdx]);
+      continue;
+    }
+    const bounds = argumentBounds(code, open, closeIdx)[queryArg];
+    if (bounds) fetchAllRanges.push(bounds);
   }
   const isWrappedByFetchAll = (idx) =>
     fetchAllRanges.some(([s, e]) => idx > s && idx < e);
@@ -407,9 +502,65 @@ function buildBaseline(findings) {
       + 'De fleste er verificeret sikre pr. 2026-08-05 (single-team/single-race-scoping, se PR-body '
       + 'for #3331-audittens rækketal), men ikke alle er annoteret inline endnu. '
       + 'Genereret af scripts/lint-pagination-guard.mjs --update-baseline. Refs #3331. '
-      + 'Nye overtrædelser må IKKE tilføjes her — paginér med fetchAllRows, eller tilføj en '
+      + 'Nye overtrædelser må IKKE tilføjes her — paginér med readAll/readAllIn (#7247), eller tilføj en '
       + '"pagination-safe: <begrundelse>"-kommentar og fjern entryen herfra.',
     files: sorted,
+  };
+}
+
+// --- #7247: direkte kald til de gamle hjælpere (ratchet, må kun falde) -------
+//
+// Nye opslag skal gå gennem det fælles læselag readAll/readAllIn, der paginerer med stabil
+// rækkefølge og dedupliker på id. De gamle hjælpere (fetchAllRows og slægtninge, inkl. lokale
+// håndrullede kopier med samme navn) paginerer med offset uden tiebreak og kan tælle en række to
+// gange, når en ny række kommer ind mellem to sider (Codex 17/12). Antallet af kald pr. fil står i
+// HELPER_BASELINE_PATH og må kun falde; flyt gamle steder over i små PR'er.
+const HELPER_BASELINE_PATH = 'scripts/pagination-helper-baseline.json';
+const LEGACY_HELPER_NAME = /\bfetchAllRows[A-Za-z]*\b/g;
+// Selve lagene (definitioner og den gamle implementering) og prøver tælles ikke.
+export const HELPER_LAYER_FILES = new Set([
+  'backend/lib/supabasePagination.js',
+  'backend/lib/readAll.ts',
+  'frontend/src/lib/supabasePagination.js',
+  'frontend/src/lib/readAll.ts',
+]);
+const TEST_FILE = /(?:\.test\.|\.spec\.|\.vitest\.|(?:^|\/)__tests__\/|(?:^|\/)tests?\/)/;
+
+export function isHelperCountedFile(file) {
+  return !HELPER_LAYER_FILES.has(file) && !TEST_FILE.test(file);
+}
+
+/** Tæller direkte kald til de gamle hjælpere i én kilde (kommentarer tæller ikke). */
+export function countLegacyHelperCalls(source) {
+  const code = stripCommentsKeepStrings(source);
+  const n = callOpenParens(code, LEGACY_HELPER_NAME).length;
+  return n;
+}
+
+export function compareHelperBaseline(counts, baseline) {
+  const base = baseline.files || {};
+  const grown = [];
+  const shrunk = [];
+  for (const [file, n] of Object.entries(counts)) {
+    const max = base[file] || 0;
+    if (n > max) grown.push(`${file}: ${n} kald (baseline tillader ${max}, +${n - max})`);
+  }
+  for (const [file, max] of Object.entries(base)) {
+    const n = counts[file] || 0;
+    if (n < max) shrunk.push(`${file}: ${n}/${max}`);
+  }
+  return { grown, shrunk };
+}
+
+function buildHelperBaseline(counts) {
+  const files = {};
+  for (const file of Object.keys(counts).sort()) if (counts[file] > 0) files[file] = counts[file];
+  return {
+    $comment:
+      'Direkte kald til de gamle pagineringshjælpere (fetchAllRows*) pr. fil (ratchet, må kun falde). '
+      + 'Nye opslag går gennem readAll/readAllIn (backend/lib/readAll.ts, frontend/src/lib/readAll.ts). '
+      + 'Genereret af scripts/lint-pagination-guard.mjs --update-baseline. Refs #7247.',
+    files,
   };
 }
 
@@ -421,10 +572,15 @@ function run() {
   const files = usingDefaultDirs ? DEFAULT_DIRS.flatMap((d) => walk(d, [])) : explicitFiles;
 
   const findings = [];
+  const helperCounts = {};
   for (const f of files) {
     let src;
     try { src = readFileSync(f, 'utf8'); } catch { continue; }
     findings.push(...scan(src, f));
+    if (isHelperCountedFile(f)) {
+      const n = countLegacyHelperCalls(src);
+      if (n > 0) helperCounts[f] = n;
+    }
   }
 
   // Baseline only applies to the default whole-repo scan (mirrors
@@ -438,16 +594,49 @@ function run() {
     process.exit(0);
   }
 
+  let baseline = { files: {} };
+  if (existsSync(BASELINE_PATH)) baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+  let helperBaseline = { files: {} };
+  if (existsSync(HELPER_BASELINE_PATH)) helperBaseline = JSON.parse(readFileSync(HELPER_BASELINE_PATH, 'utf8'));
+
+  const { newViolations, stale } = compareAgainstBaseline(findings, baseline);
+  const { grown, shrunk } = compareHelperBaseline(helperCounts, helperBaseline);
+
   if (updateBaseline) {
+    // #7247: baselinen må kun falde. Første gang (ingen hjælper-baseline endnu) må den skrives.
+    const helperGrowth = existsSync(HELPER_BASELINE_PATH) ? grown : [];
+    const blocked = [...newViolations, ...helperGrowth];
+    if (blocked.length > 0) {
+      process.stderr.write(`🔴 --update-baseline nægtet: baselinen må kun falde, men ${blocked.length} sted(er) er vokset:\n`);
+      for (const b of blocked) process.stderr.write(`   - ${b}\n`);
+      process.exit(1);
+    }
     writeFileSync(BASELINE_PATH, JSON.stringify(buildBaseline(findings), null, 2) + '\n');
-    console.log(`✅ Baseline skrevet til ${BASELINE_PATH} (${findings.length} kendte overtrædelser).`);
+    writeFileSync(HELPER_BASELINE_PATH, JSON.stringify(buildHelperBaseline(helperCounts), null, 2) + '\n');
+    const helperTotal = Object.values(helperCounts).reduce((a, b) => a + b, 0);
+    console.log(`✅ Baseline skrevet til ${BASELINE_PATH} (${findings.length} kendte overtrædelser) og ${HELPER_BASELINE_PATH} (${helperTotal} hjælper-kald).`);
     return;
   }
 
-  let baseline = { files: {} };
-  if (existsSync(BASELINE_PATH)) baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+  if (shrunk.length) {
+    console.log(`ℹ️  ${shrunk.length} fil(er) bruger færre gamle hjælper-kald end baselinen — stram den:`);
+    for (const s of shrunk.slice(0, 12)) console.log(`   - ${s}`);
+    console.log('   → node scripts/lint-pagination-guard.mjs --update-baseline');
+  }
 
-  const { newViolations, stale } = compareAgainstBaseline(findings, baseline);
+  if (grown.length > 0) {
+    process.stderr.write(`\n🔴 Pagination guard blocked: ${grown.length} fil(er) har NYE direkte kald til fetchAllRows* (#7247):\n`);
+    for (const g of grown) process.stderr.write(`   - ${g}\n`);
+    process.stderr.write(`
+Nye opslag går gennem det fælles læselag: readAll / readAllIn
+(backend/lib/readAll.ts, frontend/src/lib/readAll.ts). Det paginerer med stabil
+rækkefølge og tæller hver række én gang, også når der kommer nye rækker til
+mellem to sider. Baselinen (${HELPER_BASELINE_PATH}) må kun falde.
+
+Refs #7247.
+`);
+    process.exit(1);
+  }
 
   if (stale.length) {
     console.log(`ℹ️  ${stale.length} baseline-entr${stale.length === 1 ? 'y' : 'ies'} skrumpet (fixet) — stram ratchet'en i en dedikeret commit:`);
@@ -465,8 +654,8 @@ shipped twice (PCM rider-matcher 2026-05-30, sponsor race-results #3315
 
 Scope: every table except the small-table exceptions (${SMALL_TABLE_EXCEPTIONS.join(", ")}), #8797.
 
-Fix: paginate with fetchAllRows / fetchAllRowsChunkedIn
-(backend/lib/supabasePagination.js), or add .limit()/.single()/.maybeSingle()
+Fix: paginate with readAll / readAllIn (backend/lib/readAll.ts,
+frontend/src/lib/readAll.ts, #7247), or add .limit()/.single()/.maybeSingle()
 if the result is provably bounded.
 
 Provably safe some other way (e.g. filtered to a unique row by a key the DB

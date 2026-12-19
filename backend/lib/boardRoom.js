@@ -118,8 +118,8 @@
  * eksisterende formands-adfærd (se afvigelse 4/5/7).
  */
 
+import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import { getArchetypeByKey } from "./boardArchetypes.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import { generateBoardMemberNames } from "./boardMandateNames.js";
 import { resolveGoalOwnerArchetypeKey } from "./boardMembers.js";
 import { buildGoalKey, countU25RidersForBoard, evaluateGoalProgress, parseBoardGoals } from "./boardGoals.js";
@@ -674,7 +674,7 @@ export async function buildBoardRoomPayload({
     supabase.from("seasons").select("number, start_date").order("number", { ascending: true }),
     supabase.from("season_standings").select("*").eq("team_id", teamId)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("riders").select(BOARD_IDENTITY_RIDER_SELECT).eq("team_id", teamId),
+    supabase.from("riders").select(await resolveBoardIdentityRiderSelect(supabase)).eq("team_id", teamId),
     // #1237 · amount_remaining tilføjet (droppet head:true): activeDebt-input til
     // nettostillingen (scoreFinanceHealthGoal).
     supabase.from("loans").select("id, amount_remaining")

@@ -1033,7 +1033,7 @@ function LibraryPanel({
   onGroupAction?: (groupId: string, action: GroupMenuAction) => void;
   onMoveRider?: (riderId: string, add: boolean) => void;
 }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7456: lazy namespace (I18nReadyGate i TrainingPage)
   const nameOf = (key: string | null) => {
     const p = catalog.find((c) => c.key === key);
@@ -1253,7 +1253,7 @@ function AppliedTo({
   onAdd: (value: string) => void;
   onRemoveRider: (riderId: string) => void;
 }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7456: lazy namespace (I18nReadyGate i TrainingPage)
   const entry = library.programs.find((p) => p.key === programKey);
   const h = touch ? "h-11" : "h-7";
@@ -1625,7 +1625,7 @@ function CopyToRiders({
   onClose: () => void;
   onCopy: (riderIds: string[], keepPlace: boolean) => void;
 }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7456: lazy namespace (I18nReadyGate i TrainingPage)
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [recipients, setRecipients] = useState<R5Rider[] | null>(null);
