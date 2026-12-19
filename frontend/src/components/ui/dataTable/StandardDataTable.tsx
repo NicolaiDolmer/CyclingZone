@@ -50,6 +50,7 @@ import {
   phoneKeys,
   phoneOrder,
   pinnedColumns,
+  sortChoices,
   type StandardSlot,
 } from "./standardColumns.ts";
 import { HEAD_TEXT, headWrap, bodyCellClass, headCellClass, pinStyle, type Pin, type TableForm } from "./standardStyles.ts";
@@ -634,10 +635,8 @@ export function StandardDataTable({
       ? { label: t("table.fullTable"), checked: fullTable, onToggle: () => setFullTable((on) => !on) }
       : null,
     view: narrow && views ? { label: views.label, value: views.value, options: views.options, onChange: views.onChange } : null,
-    // Navnet først, så alle viste kolonner i spillerens rækkefølge (uanset visning), med hele ordet.
-    sortable: [...columns.filter(isLead), ...order.map((key) => byKey.get(key)), ...columns.filter((c) => c.stickyEnd)]
-      .filter((c): c is StandardColumn => Boolean(c?.sortKey) && !choice.hidden.has((c as StandardColumn).key))
-      .map((c) => ({ key: c.sortKey as string, label: c.sheetLabel })),
+    // #9516: alle sorterbare kolonner med hele ordet, også de skjulte (de står sidst).
+    sortable: sortChoices(columns, order, choice.hidden),
   };
   const bar = !titleBar ? null : typeof titleBar === "function" ? (
     titleBar(columnsControl)

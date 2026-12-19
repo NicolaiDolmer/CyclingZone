@@ -90,6 +90,26 @@ export function phoneKeys(order: readonly string[], hidden: ReadonlySet<string>,
 }
 
 /** Fejl i en sides kolonnesæt, der skal ses under udvikling og i prøver, ikke af spilleren. */
+/**
+ * #9516: sorteringens valg. Alle sorterbare kolonner, også dem spilleren har skjult, så
+ * tabellen aldrig kan mindre end før (i dag kan alle evner vælges i telefonens sortering).
+ * Navnet først, så de viste kolonner i spillerens rækkefølge, de faste i højre kant, og til
+ * sidst de skjulte i samme rækkefølge.
+ */
+export function sortChoices<C extends StandardColumnShape & { sortKey?: string | null; sheetLabel?: string }>(
+  columns: readonly C[],
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+): { key: string; label: string }[] {
+  const byKey = new Map(columns.map((c) => [c.key, c]));
+  const all = [...columns.filter(isLead), ...order.map((key) => byKey.get(key)), ...columns.filter((c) => c.stickyEnd)]
+    .filter((c): c is C => Boolean(c?.sortKey));
+  const seen = new Set<string>();
+  return [...all.filter((c) => !hidden.has(c.key)), ...all.filter((c) => hidden.has(c.key))]
+    .filter((c) => !seen.has(c.key) && Boolean(seen.add(c.key)))
+    .map((c) => ({ key: c.sortKey as string, label: c.sheetLabel ?? c.key }));
+}
+
 export function columnProblems(columns: readonly (StandardColumnShape & { sheetLabel?: string })[]): string[] {
   const problems: string[] = [];
   const keys = columns.map((c) => c.key);

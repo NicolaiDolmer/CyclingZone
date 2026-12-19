@@ -354,6 +354,15 @@ test.describe("telefon", () => {
     await expect.poll(() => keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
   });
 
+  test("#9516 sorteringen har alle sorterbare kolonner, også dem spilleren har skjult", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON, prefs: { table_phone_hidden_columns_rider_database: "climbing" } });
+    await expect.poll(() => keys(page)).not.toContain("climbing");
+    await page.getByTestId("table-filters-open").click();
+    const options = await page.getByRole("dialog").getByLabel("Sortér efter").locator("option").allInnerTexts();
+    expect(options).toEqual(expect.arrayContaining(["Rating", "Klatring", "Sprint", "Tempo"]));
+    expect(options.at(-1)).toBe("Klatring");
+  });
+
   test("hele navnet kan læses ved 360 og 390 px, også i Fuld tabel og efter en drejning", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await openRiders(page, { flags: STANDARD_ON });

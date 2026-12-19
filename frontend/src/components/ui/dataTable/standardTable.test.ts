@@ -11,6 +11,7 @@ import {
   phoneKeys,
   phoneOrder,
   pinnedColumns,
+  sortChoices,
   type StandardColumnShape,
 } from "./standardColumns.ts";
 import { dropTarget, edgeScroll } from "./reorderModel.ts";
@@ -145,4 +146,18 @@ test("teksterne findes på alle fem sprog med de samme pladsholdere", () => {
     assert.deepEqual(Object.keys(other), Object.keys(en), lang);
     for (const key of Object.keys(en)) assert.deepEqual(holes(other[key]), holes(en[key]), `${lang}.${key}`);
   }
+});
+
+test("#9516: sorteringen har alle sorterbare kolonner, også dem spilleren har skjult", () => {
+  const cols = [
+    { key: "nation", slot: "nation" as const, sortKey: "nationality_code", sheetLabel: "Nation" },
+    { key: "name", slot: "name" as const, sortKey: "firstname", sheetLabel: "Rytter" },
+    { key: "watch", slot: "watch" as const, sheetLabel: "Ønskeliste" },
+    { key: "rating", slot: "rating" as const, sortKey: "rating", sheetLabel: "Rating" },
+    { key: "climbing", slot: "abilities" as const, sortKey: "climbing", sheetLabel: "Klatring" },
+    { key: "sprint", slot: "abilities" as const, sortKey: "sprint", sheetLabel: "Sprint" },
+  ];
+  const choices = sortChoices(cols, ["watch", "rating", "climbing", "sprint"], new Set(["climbing"]));
+  assert.deepEqual(choices.map((c) => c.key), ["nationality_code", "firstname", "rating", "sprint", "climbing"]);
+  assert.equal(choices.at(-1)?.label, "Klatring");
 });
