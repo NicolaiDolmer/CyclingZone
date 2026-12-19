@@ -7,7 +7,7 @@ import { ABILITY_KEYS } from "../../src/lib/abilities.js";
 
 const table = (page: Page) => page.locator("[data-table-engine='standard']");
 const keys = (page: Page) =>
-  table(page).locator("thead th[data-col-key]").evaluateAll((ths) => ths.map((th) => (th as HTMLElement).dataset.colKey));
+  table(page).locator("thead th[data-col-key]").evaluateAll((ths) => ths.map((th) => (th as HTMLElement).dataset.colKey ?? ""));
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 640;
 /** Siden uden Reacts løbenumre (id'er), som skifter for hver tegning. */
 const pageHtml = async (page: Page) =>
