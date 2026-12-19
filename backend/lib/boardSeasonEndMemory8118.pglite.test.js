@@ -91,7 +91,7 @@ test("#8118 · sæsonslut læser ikke en søsterplans snapshot fra samme sæson"
     `fejlen: ${seasonEndLegacy.feedback.satisfaction_delta} < ${weekendLike.feedback.satisfaction_delta}`);
 });
 
-test("#8118 · historikken er de 3 nyeste TIDLIGERE sæsoner, uanset plan", async (t) => {
+test("#8118 · historikken er de 3 nyeste snapshots fra tidligere sæsoner, uanset plan", async (t) => {
   const { client } = await fixture(t, [
     { board_id: "1yr-a", season: 2, goals_met: 1, goals_total: 4, satisfaction_delta: -5, created_at: "2026-08-23T18:00:00Z" },
     { board_id: "1yr-b", season: 3, goals_met: 2, goals_total: 4, satisfaction_delta: 1, created_at: "2026-09-27T18:00:00Z" },
