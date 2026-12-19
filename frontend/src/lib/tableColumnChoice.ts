@@ -263,16 +263,20 @@ export function useTableColumnChoice(
 
   const signature = columns.map((c) => `${c.key}${c.locked ? "!" : ""}${c.defaultHidden ? "-" : ""}`).join(",");
   const orderSignature = defaultOrder.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const hidden = useMemo(() => parseHidden(hiddenText, columns), [hiddenText, signature]); // signaturen ER kolonnesættet
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const order = useMemo(() => parseOrder(storedOrder, defaultOrder), [storedOrder, orderSignature]);
 
   const setHidden = useCallback(
     (keys: readonly string[], hide: boolean) =>
       updateUiPref(hiddenKey, changeHidden(keys, hide, columns, deviceText)).then(isSaved),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
     [hiddenKey, signature, deviceText],
   );
   const move = useCallback(
     (key: string, shown: readonly string[]) => updateUiPref(orderKey, changeOrder(key, shown, defaultOrder)).then(isSaved),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
     [orderKey, orderSignature],
   );
   const reset = useCallback(

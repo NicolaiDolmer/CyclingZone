@@ -91,7 +91,9 @@ function BoxRows(props: StandardVirtualRowsProps) {
   const { scrollerRef, bodyRef, count } = props;
   const [head, setHead] = useState(0);
   // Overskriften kan blive højere, når kolonnerne skifter; samme tal tegner ikke om.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   useLayoutEffect(() => setHead(headHeight(bodyRef.current)));
+  // eslint-disable-next-line react-hooks/incompatible-library -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const virtualizer = useVirtualizer({
     ...useShared(props),
     count,

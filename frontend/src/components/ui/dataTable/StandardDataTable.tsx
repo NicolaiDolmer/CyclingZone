@@ -212,6 +212,7 @@ const PHONE_STEPS = [
 function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, resetKey: string): (typeof PHONE_STEPS)[number] {
   const [fit, setFit] = useState({ resetKey, step: 0 });
   const step = fit.resetKey === resetKey ? fit.step : 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   useLayoutEffect(() => {
     const el = frameRef.current;
     if (!active || !el || step >= PHONE_STEPS.length - 1) return;
@@ -225,6 +226,7 @@ function usePhoneFit(frameRef: RefObject<HTMLElement | null>, active: boolean, r
 function useNameRoom(layerRef: RefObject<HTMLElement | null>, active: boolean, resetKey: string): string {
   const [room, setRoom] = useState({ resetKey, step: 0 });
   const step = room.resetKey === resetKey ? room.step : 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   useLayoutEffect(() => {
     if (!active || step >= NAME_ROOM.length - 1) return;
     const names = Array.from(layerRef.current?.querySelectorAll<HTMLElement>("[data-name-stack]") ?? []);
@@ -275,6 +277,7 @@ export function StandardDataTable({
   const defaultOrder = useMemo(() => {
     const standard = columns.filter((c) => !isFixed(c)).map((c) => c.key);
     return narrow ? phoneOrder(standard, phoneFirst.split(",")) : standard;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [signature, narrow, phoneFirst]);
   const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, { phone: narrow, legacy: legacyColumns });
   const { order } = choice;
@@ -303,12 +306,12 @@ export function StandardDataTable({
   };
 
   // ── TanStack ──────────────────────────────────────────────────────────────
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const defs = useMemo(
     () => columns.map((c) => ({ id: c.key, accessorFn: () => null, enableSorting: Boolean(c.sortKey) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
     [signature],
   );
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const columnPinning = useMemo(() => pinnedColumns(columns), [signature]);
   /* eslint-disable react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript */
   const columnVisibility = useMemo(
@@ -317,6 +320,7 @@ export function StandardDataTable({
   );
   /* eslint-enable react-hooks/preserve-manual-memoization */
   const columnOrder = useMemo(() => orderKey.split(","), [orderKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const sorting = useMemo(() => sortingStateFor(columns, sort, sortDir), [signature, sort, sortDir]);
   const getRowId = useCallback((row: Row, i: number) => (rowKey ? String(rowKey(row, i)) : String(i)), [rowKey]);
   const table = useTable({
