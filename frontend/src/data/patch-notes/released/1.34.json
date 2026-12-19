@@ -1,0 +1,63 @@
+{
+  "version": "1.34",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Min Aktivitet er ombygget til seks faner",
+        "body": "Min Aktivitet er ombygget til seks faner: Kræver handling, Auktioner, Transfers, Lån, Ønskeliste og Historik"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Siden åbner nu på 'Kræver handling' som default.",
+        "body": "Siden åbner nu på 'Kræver handling' som default. Tilbud du skal svare på, modbud og afventende lejeforslag samles øverst"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner der slutter inden for 1 time vises i 'Kræve…",
+        "body": "Auktioner der slutter inden for 1 time vises i 'Kræver handling' med live-nedtæller"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Lån (lejeaftaler) har fået sin egen fane med adskille…",
+        "body": "Lån (lejeaftaler) har fået sin egen fane med adskillelse af 'Jeg udlåner' og 'Jeg låner'"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ønskeliste-fanen viser dine gemte ryttere kompakt med…",
+        "body": "Ønskeliste-fanen viser dine gemte ryttere kompakt med markedsstatus-badge hvis en rytter er i aktiv auktion"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Historik-fanen samler afsluttede auktioner",
+        "body": "Historik-fanen samler afsluttede auktioner, lukkede transfers og færdige lejeaftaler"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Klik på rytternavn i alle rækker åbner rytterens stat…",
+        "body": "Klik på rytternavn i alle rækker åbner rytterens statistikside direkte"
+      }
+    }
+  ]
+}

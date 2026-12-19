@@ -4,7 +4,8 @@ import type { Page, Route } from "@playwright/test";
 import { corsHeaders, TEST_USER } from "./fixtures.js";
 
 const MINUTE = 60_000;
-const NOW = Date.now();
+// Fast ur (regel 16): browserens ur stilles til samme tidspunkt i installInbox.
+export const NOW = Date.parse("2026-12-18T10:00:00.000Z");
 export const ago = (minutes: number) => new Date(NOW - minutes * MINUTE).toISOString();
 
 export type Row = Record<string, unknown> & { id: string; type: string; is_read: boolean; created_at: string };
@@ -90,6 +91,7 @@ export const OTHER_ROWS: Row[] = [
 
 /** Indbakkens kald mod prøvedata. "Markér læst" og "slet" ændrer rækkerne, som i databasen. */
 export async function installInbox(page: Page, seed: Row[], flags: Record<string, boolean>) {
+  await page.clock.setSystemTime(NOW);
   let rows = [...seed].map((item) => ({ ...item })).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const writes: { method: string; ids: string[] }[] = [];
   await page.route("**/api/feature-flags**", (route: Route) => {

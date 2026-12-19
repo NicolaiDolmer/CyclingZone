@@ -457,7 +457,7 @@ export default function NotificationsPage() {
   const [pendingNotificationChanges, setPendingNotificationChanges] = useState([]);
   const notifications = /** @type {any[]} */ (applyNotificationChanges(confirmedNotifications, pendingNotificationChanges));
   const raceSquads = useNotificationRaceSquads(notifications); // #8853
-  const digestOptions = useInboxDigestOptions(); // #9514
+  const { options: digestOptions } = useInboxDigestOptions(); // #9514 (tom, indtil serveren har svaret)
   const incomingNotifications = useRef(new Map());
   const insertSequence = useRef(0);
   const [notifLoading, setNotifLoading] = useState(true);
@@ -783,7 +783,7 @@ export default function NotificationsPage() {
   const messageCount = countInboxMessages(notifications, digestOptions).total;
 
   const mineEntries = /** @type {any[]} */ (buildInboxEntries(notifications, digestOptions, n => {
-    if (mineFilter === "unread") return !n.is_read || openedIds.has(n.id);
+    if (mineFilter === "unread") return !n.is_read || (Boolean(digestOptions.academy) && openedIds.has(n.id));
     const types = MINE_FILTER_TYPES[mineFilter];
     if (!types) return true;
     const matchesType = types.includes(n.type);
@@ -1046,7 +1046,9 @@ export default function NotificationsPage() {
                 const isOneEvent = isRaceCompleted || Boolean(digest);
                 const toggleEntry = () => {
                   if (entry.any_unread) markManyRead(ids);
-                  setOpenedIds(prev => new Set([...prev, ...ids]));
+                  // #9514: med kontakten tændt bliver en udfoldet samlet linje stående
+                  // under "Ulæste". Slukket opfører alle grupper sig som før.
+                  if (digestOptions.academy) setOpenedIds(prev => new Set([...prev, ...ids]));
                   toggleAggregate(entry.key);
                 };
                 return (

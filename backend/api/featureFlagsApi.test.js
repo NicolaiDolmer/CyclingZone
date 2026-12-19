@@ -7,6 +7,10 @@ import express from "express";
 
 import { createFeatureFlagsRouter, readPlayerFeatureFlags } from "./featureFlagsApi.js";
 import { PLAYER_VISIBLE_BINARY_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS, isStageFlagKey } from "../lib/stageFlagCatalog.js";
+import { TABLE_FLAG_KEYS } from "../lib/tableRegistry.js";
+
+// #9329: én kontakt pr. tabel; alle er off, når rækken mangler.
+const TABLE_FLAGS_OFF = Object.fromEntries(TABLE_FLAG_KEYS.map((key) => [key, false]));
 
 // app_config-raekker. Ogsaa noegler der ALDRIG maa forlade serveren ad denne
 // vej: et tal, en anden tre-tilstand og et ops-flag.
@@ -192,8 +196,11 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    ...TABLE_FLAGS_OFF, // #9329
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
+    season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
   });
   assert.equal(f.betaLookups(), 0, "en anonym forespoergsel maa ikke slaa en bruger op");
 });
@@ -288,8 +295,11 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    ...TABLE_FLAGS_OFF, // #9329
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
+    season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
   });
 });
 
@@ -392,8 +402,11 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    ...TABLE_FLAGS_OFF, // #9329
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
+    season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
   });
   assert.deepEqual(await readPlayerFeatureFlags(supabase, { isBetaTester: true }), {
     auto_accept_enabled: false,
@@ -457,8 +470,11 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
     season_digest_9514: false, // #9514
+    ...TABLE_FLAGS_OFF, // #9329
+    keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
     team_class_per_stage_9357: false, // #9357 binaert: "beta" = slukket
+    season_transition_reminder_enabled: false, // #7250 binaert: "beta" = slukket
   });
 });
 

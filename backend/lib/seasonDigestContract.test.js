@@ -9,6 +9,12 @@ import { buildSquadBelowMinimumNotification } from "./squadBelowMinimumCheck.js"
 import { buildMandateOpeningNotice } from "./boardMandateEngine.js";
 import { buildInboxEntries } from "../../frontend/src/lib/inboxDigests.ts";
 import { resolveAggregateLink } from "../../frontend/src/components/notifications/aggregateLink.ts";
+import { SEASON_BOARD_CODES as INBOX_SEASON_BOARD_CODES } from "../../frontend/src/lib/inboxDigestGroups.ts";
+import { SEASON_BOARD_CODES } from "./seasonDigestText.js";
+
+test("#9514: push og Indbakken regner de samme bestyrelsesbeskeder til skiftet", () => {
+  assert.deepEqual([...SEASON_BOARD_CODES].sort(), [...INBOX_SEASON_BOARD_CODES].sort());
+});
 
 const team = { id: "team-1", user_id: "user-1", division: 3 };
 const rider = (firstname, squad = "senior") => ({ firstname, lastname: "Prøve", squad, market_value: 1000 });

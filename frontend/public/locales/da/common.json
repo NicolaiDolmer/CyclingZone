@@ -172,7 +172,8 @@
     "unreadForum": "Ny forum-aktivitet",
     "unreadRoadmap": "Nye roadmap-punkter",
     "selectionReminder": "Trup mangler før fristen",
-    "selectionReminderUrgent": "Holdet stiller ikke op"
+    "selectionReminderUrgent": "Holdet stiller ikke op",
+    "scrollableContent": "Indhold, der kan rulles"
   },
   "leaderBadge": "Fører",
   "betaBadge": "Beta",
@@ -286,6 +287,30 @@
         "pending": "Underskriver sponsoraftalen",
         "done": "Sponsoraftale underskrevet"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Tastaturgenveje",
+    "description": "Kom hurtigere rundt i spillet. Alt virker stadig med mus og tryk.",
+    "then": "så",
+    "groups": {
+      "general": "Generelt",
+      "navigation": "Gå til en side"
+    },
+    "items": {
+      "overview": "Vis alle genveje",
+      "search": "Søg på siden",
+      "searchNote": "Kun på sider med et søgefelt. I Firefox erstatter den hurtigsøgningen.",
+      "goDashboard": "Dashboard",
+      "goTeam": "Mit Hold",
+      "goTraining": "Daglig træning",
+      "goPlanning": "Planlægning",
+      "goRiders": "Ryttere",
+      "goResults": "Overblik"
+    },
+    "singleKeys": {
+      "label": "Genveje med én tast",
+      "hint": "Slå det fra, hvis du bruger skærmlæser eller stemmestyring. <key>Ctrl</key> eller <key>Cmd</key> med <key>/</key> åbner stadig listen."
     }
   }
 }

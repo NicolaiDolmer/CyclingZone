@@ -48,10 +48,11 @@ test("#4295 panelet fodrer reglen med ryttere der er frie til NETOP dette løb",
 });
 
 test("#4295 panelet viser konsekvensen som en linje i panelet, aldrig som en toast", () => {
-  assert.match(panel, /data-outlook=\{outlook\.kind\}/, "linjen bærer hvilken af de tre sætninger der vises");
+  // #9504: et ryddet løb har sin egen sætning og vises også som en konsekvens.
+  assert.match(panel, /data-outlook=\{isCleared \? "cleared" : clearedUnknown \? "unknown" : outlook\.kind\}/, "linjen bærer hvilken af sætningerne der vises");
   assert.match(
     panel,
-    /\(outlook\.kind === "willNotStart" \|\| outlook\.kind === "startsShort"\) \? "text-cz-warning" : "text-cz-3"/,
+    /\(isCleared \|\| clearedUnknown \|\| outlook\.kind === "willNotStart" \|\| outlook\.kind === "startsShort"\) \? "text-cz-warning" : "text-cz-3"/,
     "konsekvens er text-cz-warning (ikke text-cz-danger: en delvis trup er stadig lovlig at gemme)",
   );
   assert.match(panel, /t\(`selection\.\$\{outlook\.kind === "startsShort" \? "startsShort" : outlook\.kind === "willNotStart"/);

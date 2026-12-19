@@ -1,0 +1,47 @@
+{
+  "version": "1.83",
+  "date": "2026-05-01",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nyt",
+        "body": "Nyt: Potentiale-felt på alle ryttere. Vises med guldstjerner (½–6 stjerner) på alle oversigter, rytterdetalje, auktioner, hold og ønskeliste"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ryttere over 30 år vises med sølvstjerner i stedet fo…",
+        "body": "Ryttere over 30 år vises med sølvstjerner i stedet for guld. Alder afgør fremtidigt potentiale"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sortering på Potentiale tilgængelig via kolonneoversk…",
+        "body": "Sortering på Potentiale tilgængelig via kolonneoverskrift på alle lister"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nyt filter",
+        "body": "Nyt filter: Potentiale (min–max) i filterpanelet på alle rytteroversigter"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Potentiale synkroniseres automatisk fra PCM-data (dyn…",
+        "body": "Potentiale synkroniseres automatisk fra PCM-data (dyn_cyclist.value_f_potentiel) ved næste dataopdatering"
+      }
+    }
+  ]
+}

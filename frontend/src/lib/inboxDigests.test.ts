@@ -66,6 +66,34 @@ test("andre kontraktvarsler bliver stående: anden rytter, anden tid og samlet o
   assert.deepEqual(new Set(singles), new Set([other.id, later.id, roster.id]));
 });
 
+test("et nyere varsel om samme rytter (fx oprykning) bliver ikke slugt af underskriften", () => {
+  // Kontrol 7: oprykningens varsel kom få minutter senere med en anden udløbssæson.
+  const promotion = contract("Ada", 5, 8);
+  const rows = [...four, promotion];
+  const singles = buildInboxEntries(rows, ON).flatMap((entry) => (entry.kind === "single" ? [entry.notification.id] : []));
+  assert.deepEqual(singles, [promotion.id]);
+  const [entry] = digestsOf(rows);
+  assert.ok(!entry.items.some((item) => item.id === promotion.id), "Slet alle må ikke ramme oprykningens varsel");
+});
+
+test("underskrift uden udløbssæson og to mulige varsler: intet parres, intet slettes med linjen", () => {
+  const own = contract("Ada", 0.02, 6, { id: "own" });
+  const promotion = contract("Ada", 0.03, 8, { id: "promotion" });
+  const rows = [signed("Ada", 0.01, { season: null }), own, promotion, signed("Bo", 3.01), contract("Bo", 3)];
+  const ids = digestsOf(rows).flatMap((digest) => digest.items.map((item) => item.id));
+  assert.ok(!ids.includes("promotion"));
+  assert.ok(!ids.includes("own"));
+});
+
+test("samme sæson, to varsler: kun det nærmeste parres med underskriften", () => {
+  const near = contract("Bo", 3.02, 6, { id: "near" });
+  const far = contract("Bo", 9, 6, { id: "far" });
+  const rows = [signed("Ada", 0), contract("Ada", 0), signed("Bo", 3.01), far, near];
+  const ids = digestsOf(rows).flatMap((digest) => digest.items.map((item) => item.id));
+  assert.ok(ids.includes("near"));
+  assert.ok(!ids.includes("far"));
+});
+
 test("ældre rækker: navnet læses fra kontraktvarslet, og uden navn samles der ikke", () => {
   const withContract = [contract("Ada", 0), signed("Ada", 0, { name: null, season: null })];
   assert.deepEqual(digestsOf(withContract)[0].digest.riders[0].name, "Ada");

@@ -70,8 +70,12 @@ import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSen
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
-import { countUnreadMessages } from "./notifications/unreadMessages.ts"; // #9514
+import { countUnreadMessages } from "../data/unreadMessages.ts"; // #9514
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
+import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
+// #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
+const ShortcutsLayer = lazyWithRetry(() => import("./shortcuts/ShortcutsLayer.tsx"));
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -193,7 +197,7 @@ function buildBottomItems(t, team) {
   return [
     ...(team?.id ? [{ to: `/managers/${team.id}`, label: t("nav.item.managerProfile") }] : []),
     { to: "/profile",     label: t("nav.item.profile") },
-    { to: "/pro",         label: t("nav.item.pro") },
+    ...(isPlayApp() ? [] : [{ to: "/pro", label: t("nav.item.pro") }]), // #6584: intet køb i Play-appen
     { to: "/help",        label: t("nav.item.help") },
     { to: "/rules",       label: t("nav.item.rules") },
     // #5673: guld-prik når nyeste roadmap_items.created_at er nyere end
@@ -354,7 +358,18 @@ async function fetchUnreadCount(userId) {
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("is_read", false);
-  return countUnreadMessages(userId, count || 0); // #9514: en samlet linje tæller som én
+  return count || 0;
+}
+
+// #9514: tallet vises straks som på main; er beskeder samlet, rettes det bagefter,
+// så en samlet linje tæller som én. Intet venter på kontaktens svar.
+let unreadRefineSeq = 0;
+function applyUnread(userId, raw, setUnread) {
+  setUnread(raw);
+  const seq = ++unreadRefineSeq;
+  void countUnreadMessages(userId, raw).then((n) => {
+    if (seq === unreadRefineSeq && n !== raw) setUnread(n);
+  }).catch(() => {}); // catch-ok: uden svar står tallet som på main
 }
 
 // #4118/#3451: nav-prikkens kilde — ÉT let kald, ikke et N+1-opslag pr.
@@ -810,6 +825,7 @@ export default function Layout({ viewerId } = {}) {
   // så den gamle menu ikke tegnes først og skiftes ud med den nye (menuen hoppede).
   const [cachedSentenceCase] = useState(() => readCachedSentenceCase());
   const sentenceCaseOn = resolveSentenceCase(flagStages, cachedSentenceCase);
+  const shortcutsOn = isKeyboardShortcutsOn(/** @type {Record<string, string>} */ (flagStages)[KEYBOARD_SHORTCUTS_FLAG_KEY]); // #6915
   useEffect(() => {
     if (Object.keys(flagStages).length === 0) return; // ikke hentet endnu, eller fejlet: behold det huskede
     if (!session) return; // logget ud: overskriv ikke en beta-testers huskede svar
@@ -829,9 +845,9 @@ export default function Layout({ viewerId } = {}) {
   // /api/inbox/pending), IKKE en ny beregning; hooket polyfetcher + realtime-
   // opdaterer sig selv (useRealtimeRefetch), så badgen forsvinder automatisk
   // når alle tilbud er besvaret uden ekstra wiring her.
-  const { pending: pendingActions } = useActionSummary();
+  const { pending: pendingActions, confirmed: actionsConfirmed } = useActionSummary();
   const badgeCounts = buildNavBadgeCounts({ unread, pendingOffersCount: pendingActions.counts.total });
-  useAppBadge(unread); // #6584: app-ikonets badge = samme ulæst-tal som menuen
+  useAppBadge(actionsConfirmed ? pendingActions.counts.total : null); // #8784: app-ikonets tal = "Skal handles"
   // #4983: den synlige paamindelse foer udtagelsesfristen. Read-only og
   // fail-safe: uden svar er tonen "none", og navigationen ser ud som foer.
   const { reminder: selectionReminder } = useSelectionReminder();
@@ -931,7 +947,7 @@ export default function Layout({ viewerId } = {}) {
         });
       }
       setTeamLoaded(true);
-      setUnread(await fetchUnreadCount(session.user.id));
+      applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
 
       if (!API) { console.error("VITE_API_URL is not set — presence/streak calls skipped"); return; }
       const h = await authHeaders();
@@ -981,7 +997,7 @@ export default function Layout({ viewerId } = {}) {
             window.dispatchEvent(new Event(LOCKED_SALES_REFRESH_EVENT));
             refreshMarketBalance();
           }
-          setUnread(await fetchUnreadCount(session.user.id));
+          applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
           const { data: t } = await supabase.from("teams").select("balance").eq("user_id", session.user.id).maybeSingle();
           if (t) setBalance(t.balance);
         })
@@ -1029,7 +1045,7 @@ export default function Layout({ viewerId } = {}) {
   useEffect(() => {
     if (!session) return;
     return subscribeUnreadSync(async () => {
-      setUnread(await fetchUnreadCount(session.user.id));
+      applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
     });
   }, [session]);
 
@@ -1191,6 +1207,11 @@ export default function Layout({ viewerId } = {}) {
 
   return (
     <div className="min-h-screen bg-cz-body flex">
+      {shortcutsOn && session && (
+        <Suspense fallback={null}>
+          <ShortcutsLayer />
+        </Suspense>
+      )}
       {/* Desktop sidebar — persistent nav chrome (like MobileQuickNav), NOT a
           transient overlay: it's always mounted, main content is pushed right
           via md:ms-52 so nothing legitimately competes with it spatially.

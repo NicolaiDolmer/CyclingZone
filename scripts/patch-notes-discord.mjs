@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // patch-notes-discord.mjs - laver copy-paste-klar Discord-tekst (EN) fra
-// frontend/src/data/patchNotes.js i det format, de bedste opslag har (7.295-7.308):
+// de udgivne patch notes (frontend/src/data/patch-notes/released/) i det format, de bedste opslag har (7.295-7.308):
 //
 //   **Patch 7.341** (5 Oct)
 //

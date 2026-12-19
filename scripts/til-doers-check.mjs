@@ -55,6 +55,7 @@ import {
   trustedMarkerComments,
   DUP_BODY,
 } from './lib/til-doers.mjs';
+import { readPatchesSource } from '../frontend/src/data/patch-notes/store.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -196,7 +197,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   }
 
   const registry = deps.registry || parseRegistry(readFileSync(join(ROOT, 'docs', 'FEATURE_REGISTRY.yml'), 'utf8'));
-  const patchNotesText = deps.patchNotesText ?? readFileSync(join(ROOT, 'frontend', 'src', 'data', 'patchNotes.js'), 'utf8');
+  const patchNotesText = deps.patchNotesText ?? readPatchesSource(ROOT);
   const brandList = deps.brandList || loadBuildStop().brandList;
   const mainRef = deps.mainRef || resolveMainRef(execGit);
 

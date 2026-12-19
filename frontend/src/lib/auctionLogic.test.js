@@ -7,6 +7,7 @@ import {
   getAuctionLeaderId,
   getAuctionLeaderName,
   getAuctionSellerLabel,
+  getFinishedAuctionWinner,
   isAuctionTimeExpired,
   isManagerSeller,
 } from "./auctionLogic.js";
@@ -229,4 +230,13 @@ test("computeAvailableForBid — klamper til 0 og tåler manglende input", () =>
     computeAvailableForBid({ balance: null, reservedBalance: null, auction: target, myTeamId: BUYER }),
     0,
   );
+});
+
+test("#8784 (kontrol 18/12): vinderen af en afsluttet auktion kommer kun fra auktionens egne data", () => {
+  // Uden bud: ingen vinder, heller ikke sælgeren, uanset hvor rytteren er nu.
+  for (const teamId of [BUYER, RIVAL, null, SELLER]) {
+    assert.deepEqual(getFinishedAuctionWinner(auction({ status: "completed", current_bidder_id: null, rider: { team_id: teamId } })), { id: null, name: null });
+  }
+  const won = auction({ status: "completed", current_bidder_id: RIVAL, current_bidder: { id: RIVAL, name: "Rival CC" }, rider: { team_id: BUYER } });
+  assert.deepEqual(getFinishedAuctionWinner(won), { id: RIVAL, name: "Rival CC" });
 });

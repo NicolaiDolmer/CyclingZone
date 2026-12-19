@@ -1,0 +1,24 @@
+{
+  "version": "7.645",
+  "date": "2026-12-18",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "area": "races",
+      "en": {
+        "title": "The team classification counts your three fastest riders on every stage.",
+        "body": "In stage races starting from today, each stage adds the times of your three fastest riders that day, as in real cycling. Races already under way keep the old rule."
+      },
+      "da": {
+        "title": "Holdklassementet tæller dine tre hurtigste ryttere på hver etape.",
+        "body": "I etapeløb, der starter fra i dag, lægges tiderne for dagens tre hurtigste ryttere sammen på hver etape, som i rigtigt cykelløb. Løb, der allerede er i gang, beholder den gamle regel."
+      },
+      "refs": [
+        9357
+      ]
+    }
+  ]
+}

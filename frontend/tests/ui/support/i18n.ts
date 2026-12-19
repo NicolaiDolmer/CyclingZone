@@ -6,10 +6,11 @@ import { createInstance, type i18n as I18n } from "i18next";
 import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
 import common from "../../../public/locales/en/common.json";
+import errors from "../../../public/locales/en/errors.json";
 import pro from "../../../public/locales/en/pro.json";
 import squad from "../../../public/locales/en/squad.json";
 
-export const en = { common, pro, squad };
+export const en = { common, errors, pro, squad };
 
 export function createTestI18n(): I18n {
   const instance = createInstance();

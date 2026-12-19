@@ -1,0 +1,71 @@
+{
+  "version": "4.41",
+  "date": "2026-06-01",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Offers work while the window is closed",
+      "en": {
+        "title": "Negotiate offers with the window closed",
+        "body": "Direct transfer offers, listed-rider offers and swap proposals are no longer hidden behind a disabled 'transfer window closed' button. You can negotiate now; if both sides agree while the window is closed, the rider move is parked until the next opening. Loan agreements remain locked until the loan follow-up lands."
+      },
+      "da": {
+        "title": "Forhandl tilbud mens vinduet er lukket",
+        "body": "Direkte transfertilbud, tilbud på transferlistede ryttere og bytteforslag er ikke længere gemt bag en deaktiveret 'transfervindue lukket'-knap. Du kan forhandle nu; hvis begge parter bliver enige mens vinduet er lukket, parkeres rytterskiftet til næste åbning. Lejeaftaler er stadig låst indtil loan-opfølgningen er leveret."
+      },
+      "refs": [
+        19
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "AI-Autopilot Phase 2: Mandatory AI Review",
+      "en": {
+        "title": "AI review now required on every PR",
+        "body": "AI-Autopilot Phase 2 is now live. Loop D (Auto-PR-review) is upgraded from advisory to mandatory: every pull request must pass an automated AI review before merging. This ensures no code ships without checking for contract violations, secret leaks, and release hygiene. Loop F (Subagent-orchestration) is established for strategic coordination of large features."
+      },
+      "da": {
+        "title": "AI-review nu obligatorisk på hver PR",
+        "body": "AI-Autopilot Fase 2 er nu live. Loop D (Auto-PR-review) er opgraderet fra rådgivende til obligatorisk: hver pull request skal passere et automatiseret AI-review før merge. Dette sikrer, at ingen kode udgives uden tjek for kontrakt-overtrædelser, secret-leaks og udgivelses-hygiejne. Loop F (Subagent-orkestrering) er etableret til strategisk koordinering af store features."
+      },
+      "refs": [
+        8
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Club DNA now comes before board members",
+      "en": {
+        "title": "Pick Club DNA before your board",
+        "body": "After season 1, Club DNA is now the required first step before board members appear or the first board plan can be negotiated. Board members are assigned from both your season-1 identity snapshot and chosen DNA, so voices like the Classics Purist only become a strong fit when your club direction supports it. If auto-accept has to step in, it now picks the best-matching DNA first."
+      },
+      "da": {
+        "title": "Vælg Klub-DNA før din bestyrelse",
+        "body": "Efter sæson 1 er Klub-DNA nu det obligatoriske første trin, før bestyrelsesmedlemmer vises, eller den første bestyrelsesplan kan forhandles. Bestyrelsen sammensættes ud fra både dit sæson-1 identity-snapshot og dit valgte DNA, så stemmer som Klassiker-purist kun bliver et stærkt match når klubretningen understøtter det. Hvis auto-accept må tage over, vælger den nu først det bedst matchede DNA."
+      },
+      "refs": [
+        820
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Choosing Club DNA can no longer lock you out",
+      "en": {
+        "title": "Club DNA choice can't lock you out",
+        "body": "Choosing your Club DNA is now safe even if something fails halfway through. Previously, a hiccup while building your board could leave you marked as having chosen a DNA but with no board members and no way to retry. The step is now atomic and self-healing: if board setup fails it rolls back so you can choose again, and if a club was already stuck it automatically rebuilds the board on your next attempt."
+      },
+      "da": {
+        "title": "Klub-DNA-valg kan ikke låse dig ude",
+        "body": "Det er nu sikkert at vælge dit Klub-DNA, selv hvis noget fejler undervejs. Før kunne en fejl midt i opbygningen af din bestyrelse efterlade dig som havende valgt DNA, men uden bestyrelsesmedlemmer og uden mulighed for at prøve igen. Trinnet er nu atomisk og selv-helende: fejler opsætningen, rulles den tilbage så du kan vælge igen, og var en klub allerede låst fast, genopbygges bestyrelsen automatisk ved næste forsøg."
+      },
+      "refs": [
+        878
+      ]
+    }
+  ]
+}

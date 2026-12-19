@@ -10,10 +10,8 @@
 // En samlet linje har samme form som bøtterne i groupNotifications.js
 // (kind: "aggregate") plus `digest`, så siden tegner den med samme række.
 //
-// FILEN FINDES TO STEDER og skal være ens: frontend/src/lib/ og backend/lib/.
-// Push sætter app-ikonets tal, så backenden skal tælle linjer præcis som
-// Indbakken, og i drift findes kun backend/. Derfor ingen imports her. Ret
-// frontendens fil og kopiér den; backend/lib/inboxDigestGroups.test.js fejler ellers.
+// App-ikonets tal sættes af push efter "Skal handles" (#8784, ejer 5/12), ikke efter
+// Indbakkens linjer, så samlingen findes kun her i frontenden.
 
 export type InboxRow = {
   id: string;
@@ -175,9 +173,18 @@ function academyDigests(rows: InboxRow[]): DigestEntry[] {
     .filter((row) => row.type === "academy_signed" && row.related_id && row.metadata?.messageCode === ACADEMY_SIGNED_CODE)
     .sort((a, b) => at(a) - at(b));
   for (const row of signed) {
-    const contract = contracts.find((candidate) => !usedContracts.has(candidate.id)
-      && candidate.related_id === row.related_id
-      && Math.abs(at(candidate) - at(row)) <= CONTRACT_PAIR_MS);
+    // Kun varslet fra selve underskriften: samme rytter og samme udløbssæson,
+    // det tidsmæssigt nærmeste. Mangler underskriften sin udløbssæson (ældre
+    // rækker), parres kun, når der er præcis ét muligt varsel; ellers kunne et
+    // senere varsel (fx ved oprykning) blive slugt og slettet med linjen.
+    const endSeason = wholeNumber(row.metadata?.contractEndSeason);
+    const candidates = contracts
+      .filter((candidate) => !usedContracts.has(candidate.id)
+        && candidate.related_id === row.related_id
+        && Math.abs(at(candidate) - at(row)) <= CONTRACT_PAIR_MS
+        && (endSeason == null || wholeNumber(params(candidate).season) === endSeason))
+      .sort((a, b) => Math.abs(at(a) - at(row)) - Math.abs(at(b) - at(row)));
+    const contract = endSeason == null && candidates.length > 1 ? undefined : candidates[0];
     const name = text(row.metadata?.riderName) ?? (contract ? text(params(contract).rider) : null);
     if (!name) continue;
     if (contract) usedContracts.add(contract.id);

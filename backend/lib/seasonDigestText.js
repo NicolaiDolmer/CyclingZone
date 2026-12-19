@@ -6,7 +6,6 @@
 
 import { translate } from "./i18nServer.js";
 import { MANDATE_OPENED_MESSAGE_CODES } from "./boardMandateEngine.js";
-import { SEASON_BOARD_CODES } from "./inboxDigestGroups.ts";
 
 export const SEASON_DIGEST_FLAG_KEY = "season_digest_9514";
 /** Push-typer, hvis tekst kan ændre sig med kontakten (ellers læses den ikke). */
@@ -14,6 +13,20 @@ export const SEASON_DIGEST_PUSH_TYPES = new Set(["squad_below_minimum", "board_u
 
 const SQUADS = ["senior", "u23", "junior"];
 const MEETING_CODES = new Set(Object.values(MANDATE_OPENED_MESSAGE_CODES));
+/**
+ * Bestyrelsens beskeder, der hører til skiftet. Samme sæt som Indbakkens
+ * SEASON_BOARD_CODES (frontend/src/lib/inboxDigestGroups.ts); i drift findes kun
+ * backend/, så det står her, og seasonDigestContract.test.js holder dem ens.
+ */
+export const SEASON_BOARD_CODES = new Set([
+  "notif.divisionPromoted.message",
+  "notif.divisionRelegated.message",
+  "notif.poolReseeded.message",
+  "notif.boardSeasonReport.messageGain",
+  "notif.boardSeasonReport.messageLoss",
+  "notif.boardMidReview.message",
+  "notif.boardPlanExpired.message",
+]);
 
 const paramsOf = (notification) => notification?.metadata?.messageParams ?? {};
 
