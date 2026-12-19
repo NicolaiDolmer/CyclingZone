@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board verdict at season end matches the season",
+        "body": "At season end the board could count one of your other plans' results from the same season as past form. That sometimes cost a point of trust even with every goal met. It now looks only at earlier seasons, the same as during the season."
+      },
+      "da": {
+        "title": "Bestyrelsens dom ved sæsonslut passer til sæsonen",
+        "body": "Ved sæsonslut kunne bestyrelsen tælle en af dine andre planers resultat fra samme sæson med som tidligere form. Det kunne koste et point tillid, selvom alle mål var nået. Nu ser den kun på tidligere sæsoner, ligesom i løbet af sæsonen."
+      },
+      "refs": [8118]
+    }
+  ]
+}

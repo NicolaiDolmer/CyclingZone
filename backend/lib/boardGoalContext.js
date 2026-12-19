@@ -134,6 +134,31 @@ function onlySeniorRaceRows(rows) {
 // /board/status (#2308-kommentaren: ækvivalent med den uncappede sammenligning
 // for isFinalSeason-flaget) og er no-op for weekend/season-end, hvor completed
 // planer altid har seasons_completed < planDuration.
+/**
+ * #8118 · Bestyrelsens hukommelse (`applyBoardMemory`, boardEvaluation.js) ved
+ * sæsonslut: holdets 3 seneste snapshots fra TIDLIGERE sæsoner.
+ *
+ * Sæsonslut evaluerer holdets planer én ad gangen og skriver hver plans snapshot
+ * for sæsonen, før den næste plan evalueres. Uden sæsonfilteret læste plan nr. 2
+ * og 3 plan nr. 1's snapshot fra SAMME sæson som "historik". Dommen afhang så af
+ * rækkefølgen af holdets planer og afveg fra weekend-kørslerne, som kun ser
+ * tidligere sæsoner (der skrives ingen snapshots midt i en sæson). Målt i prod
+ * 19/12: et hold med alle mål nået faldt 1 point i tillid ved S5-slut, fordi
+ * 5-årsplanens S5-snapshot trak 1-årsplanens dom ned. Filteret gør også en
+ * genkørsel af sæsonslut idempotent (planens eget snapshot tæller aldrig med).
+ */
+export async function loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId, limit = 3 } = {}) {
+  let query = supabase
+    .from("board_plan_snapshots")
+    .select("goals_met, goals_total, satisfaction_delta")
+    .eq("team_id", teamId);
+  if (seasonId != null) query = query.neq("season_id", seasonId);
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return { data: data ?? [], error: error ?? null };
+}
+
 export function buildBoardEvalContext({
   board,
   standing = null,
