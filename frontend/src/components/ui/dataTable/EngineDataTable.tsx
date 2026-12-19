@@ -103,7 +103,7 @@ export function EngineDataTable({
   const hasRows = Array.isArray(props.rows) && props.rows.length > 0;
   // Låsen sættes i samme commit, som rækkerne tegnes i (før browseren maler).
   useLayoutEffect(() => {
-    if (hasRows) engine.rowsShown.current = true;
+    if (hasRows) engine.rowsShown.current = true; // eslint-disable-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [hasRows, engine.rowsShown]);
   const Tanstack = engine.on ? LoadedTanstackDataTable : null;
   if (!Tanstack) return <DataTable {...props} />;

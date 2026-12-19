@@ -1754,6 +1754,19 @@ features:
     verified: 2026-11-13
     note: On i prod (læst 13/11); mandat, vision, tillid, bonus og DNA. Halvsæson-tjek (#8103) og årsmandat plus to andre veje (#8128) springer parkerede hold over.
 
+  - id: board-profile-abilities
+    area: board
+    title_en: Board team profile from abilities
+    title_da: Bestyrelsens holdprofil fra evnerne
+    state: building
+    flag: board_profile_abilities_9545
+    ssot: docs/BOARD_RULES.md
+    epic: 9545
+    verified: 2026-12-18
+    note: "Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12."
+    decision: taend
+    decide_by: 2026-12-25
+
   - id: board-firing-and-review
     area: board
     title_en: Firing and season review
@@ -1955,6 +1968,17 @@ features:
     note: On for alle 24/10 efter ejer-ja (#7153). VAPID-nøgler i Infisical + Railway.
     roadmap_en: "Push notifications on your phone: outbid in the last minute, one race summary per race day, and offers waiting for you. Never between 22:00 and 08:00, at most 6 a day."
     roadmap_da: "Push-notifikationer på telefonen: overbudt i sidste minut, ét løbsresumé pr. løbsdag og tilbud, der venter på dig. Aldrig mellem 22 og 08, højst 6 om dagen."
+
+  - id: calm-inbox
+    area: comms
+    title_en: Alike messages become one in the inbox
+    title_da: Ens beskeder samles i indbakken
+    state: building
+    epic: 9514
+    verified: 2026-12-17
+    note: "Nøgle calm_inbox_9514, off; kun visning. Ejeren tænder."
+    decision: taend
+    decide_by: 2026-12-25
 
   - id: discord-player-dm-switch
     area: ops

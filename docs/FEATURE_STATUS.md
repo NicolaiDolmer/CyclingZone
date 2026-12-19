@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-183 poster: live 152 · beta 1 · dormant 7 · building 13 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+184 poster: live 152 · beta 1 · dormant 7 · building 14 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -106,6 +106,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|Board team profile from abilities (`board-profile-abilities`)|building|`board_profile_abilities_9545`|[BOARD_RULES](BOARD_RULES.md)|#9545|2026-12-18|Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12.|
 |Firing and season review (`board-firing-and-review`)|idea|-|[BOARD_RULES](BOARD_RULES.md)|-|2026-09-06|Findes ikke i kode.|
 
 ## social
@@ -125,6 +126,10 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 ## comms
 
 **arkiv:** `discord-welcome-inbox` · `email-loop` · `in-app-survey` · `manager-dm-v1` · `patch-notes-v2` · `push-notifications` · `roadmap-hub`
+
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|Nøgle calm_inbox_9514, off; kun visning. Ejeren tænder.|
 
 ## billing
 
