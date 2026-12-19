@@ -1,4 +1,6 @@
 {
+  "version": "7.655",
+  "date": "2026-12-19",
   "changes": [
     {
       "category": "improved",
@@ -14,7 +16,9 @@
         "title": "Sammenlign-siden viser, hvor du starter",
         "body": "Søg efter en rytter direkte på Sammenlign-siden, eller åbn rytterdatabasen. Søgefeltet ligner resten af spillet, mærket viser Under 25, og rytternes værdi i søgeresultaterne står med almindelig tekstfarve. På telefon er krydset, der fjerner en rytter, nemmere at ramme."
       },
-      "refs": [9447]
+      "refs": [
+        9447
+      ]
     }
   ]
 }
