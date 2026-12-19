@@ -27,6 +27,7 @@
 //   5. Determinisme: to kørsler samme seed → identisk output.
 // Følsomhed: clamp ±3 / ±5 / ±10 køres på SAMME performance-timeline.
 
+import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +41,6 @@ import {
 } from "../lib/boardWeekendUpdate.js";
 import { generateBoardGoals, getPlanDuration } from "../lib/boardGoals.js";
 import { CONSEQUENCE_CONSTANTS, getLayerLabel } from "../lib/boardConsequences.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "../lib/boardConstants.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_FIXTURE_PATH = join(__dirname, "fixtures", "boardSatisfactionPopulation.json");
@@ -100,7 +100,7 @@ async function refreshFixture() {
       .order("id"),
     supabase
       .from("riders")
-      .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}`)
+      .select(await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" }))
       .in("team_id", teamIds)
       .order("id"),
     supabase.from("loans").select("id, team_id").eq("status", "active").in("team_id", teamIds),

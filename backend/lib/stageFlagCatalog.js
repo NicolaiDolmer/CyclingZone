@@ -39,6 +39,9 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "intake_offer_expiry_enabled", area: "academy", label: "Akademi — udløb på tilbud" },
   { key: "season_academy_intake_enabled", area: "academy", label: "Akademi — sæsonoptag" },
   { key: "board_mandate_model_enabled", area: "board", label: "Bestyrelse — mandat-modellen" },
+  // #9545: holdprofil og U25-mål læser evnerne 1-99 (omregnet til den gamle skala) i stedet for stat_*. Seedet off;
+  // kun "on" tænder ("beta" = slukket, cron uden viewer). Ejer-only flip, før sæsonskiftet 26/12.
+  { key: "board_profile_abilities_9545", area: "board", label: "Bestyrelse — holdprofil fra evnerne" },
   // #7250: indbakke-påmindelsen 7 dage og 48 timer før sæsonskiftet. Seedet off; kun "on" tænder (cron uden viewer). Ejer-only flip.
   { key: "season_transition_reminder_enabled", area: "economy", label: "Påmindelse før sæsonskiftet (7 dage / 48 timer)" },
   { key: "daily_training_enabled", area: "training", label: "Daglig træning" },
