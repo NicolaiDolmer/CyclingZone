@@ -2,12 +2,17 @@
 // traeningsfelter. Fejler med fil · rytter · dato · regel: besked, saa en umulig mock aldrig
 // naar et wireframe, et preview-billede eller en spiller. Reglerne og deres kilder staar i
 // previewFixtureRules.ts. Ny mock med loebsdage/felter? Tilfoej den her.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import {
   checkForecastFields, checkInjuryAxes, checkRacingCount, checkRiderDate, formatViolation,
   injuredSlotsOn, type SlotActivity, type Violation,
 } from "./previewFixtureRules.ts";
+
+// AGENTS regel 16: ét fast "nu" for hele filen. Seed, mock-ruter og forventninger laeser samme ur,
+// saa en koersel over midnat ikke kan give skaeve skadeakser, og et fund kan genskabes.
+const FIXED_NOW = new Date("2026-12-19T12:00:00Z").getTime();
+mock.timers.enable({ apis: ["Date"], now: FIXED_NOW });
 
 const report = (violations: Violation[]) => violations.map(formatViolation).join("\n");
 const assertClean = (violations: Violation[]) => assert.equal(report(violations), "", `\n${report(violations)}`);
@@ -105,7 +110,7 @@ async function checkTrainingPreview(label: string, search: string): Promise<Viol
     const { trainingProgramsMockRoute } = await import("./trainingProgramsMock.js");
     const seed = SEED_TRAINING as unknown as Seed;
     const file = `trainingProgramsMock.js + ${label}`;
-    const today = new Date();
+    const today = new Date(FIXED_NOW);
     const date = today.toISOString().slice(0, 10);
     const out: Violation[] = [];
     const forecast = trainingProgramsMockRoute("GET", "/api/training/programs/forecast", null, seed)?.body as { riders: Record<string, ForecastRider> };
@@ -159,7 +164,7 @@ test("I dag viser hvile paa en skadet rytters felter (produkthul, opfoelgning #9
     (await import("../components/training/r5/todayR5PreviewSeed.ts")).seedTodayR5Preview();
     const { trainingProgramsMockRoute } = await import("./trainingProgramsMock.js");
     const seed = SEED_TRAINING as unknown as Seed;
-    const today = new Date();
+    const today = new Date(FIXED_NOW);
     const forecast = trainingProgramsMockRoute("GET", "/api/training/programs/forecast", null, seed)?.body as { riders: Record<string, ForecastRider> };
     assertClean(Object.entries(seed.condition).flatMap(([id, cond]) =>
       checkForecastFields({ file: "I dag (dagsprognose)", rider: id, date: today.toISOString().slice(0, 10) }, forecast.riders[id] ?? {}, injuredSlotsOn(cond, today), true)));
