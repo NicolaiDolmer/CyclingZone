@@ -260,12 +260,13 @@ import { meanPhysiology, BENCHMARK_FIELDS } from "../lib/physiologyBenchmark.js"
 import { SCOUTING_CONFIG, deriveScoutState, canScout, buildScoutEstimate, estimatePotentialRange } from "../lib/scouting.js";
 import { isScoutPerStaffEnabled } from "../lib/scoutPerStaffFlag.js"; // #3854
 import { getScoutState, startTargetAssignment, startMission, cancelAssignment, loadScout, loadReportScoutsForRiders, loadScoutHistory } from "../lib/scoutAssignmentService.js";
+import { refuseOwnRiderScout, readBoughtKnowledgeSwitch } from "../lib/boughtRiderKnowledge8024.js";
 import { isScoutQueueEnabled, loadQueue, enqueueScoutJob, removeQueued, moveQueued, promoteScoutQueue, queueMaxFor, isUuid, sanitizeMissionCriteria } from "../lib/scoutQueue.js";
 import { recordScoutLooks, loadEstimateDevelopmentXp } from "../lib/potentialEstimateWriter.js"; // #7685, #6110 F1
 import { trainingProgressView } from "../lib/trainingProgressView.js"; // #2578 + #6110 taendingsliste pkt. 2
 import {
   buildTypeCeilingBands, buildVerdict, scoutPrecisionInfo,
-  buildTypePrognosisBands, roleCeilRating, ratingFromAbilities,
+  buildTypePrognosisBands, ratingFromAbilities,
 } from "../lib/scoutingReport.js";
 import { projectCeilingBand, ceilingTiming, DISPLAY_SEASONS } from "../lib/developmentProjection.js";
 import { agingCfgForXp, loadPastPeakAging, pastPeakFromAging } from "../lib/pastPeakView.js"; // #7947 / #8476 pkt. 5
@@ -2583,14 +2584,17 @@ async function loadScoutState(teamId) {
 router.get("/scouting/me", requireAuth, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   try {
-    const [{ state }, scoutSystemEnabled] = await Promise.all([
+    const [{ state }, scoutSystemEnabled, boughtSwitch] = await Promise.all([
       loadScoutState(req.team.id),
       isScoutSystemEnabled(req),
+      readBoughtKnowledgeSwitch(supabase),
     ]);
     // #2244: mens job-modellen er 'on' rapporteres den ved siden af den gamle
     // slots-state (slots-tal er da uændrede/historiske — job-modellen er sandheden).
     const jobModel = scoutSystemEnabled ? await getScoutState(req.team.id, supabase) : null;
-    res.json({ ...state, teamId: req.team.id, scoutSystemEnabled, ...(jobModel ? { jobModel } : {}) });
+    // #8024: med kontakten tændt kan egne ryttere ikke scoutes; UI'et viser da
+    // "lær dem at kende"-linjen i stedet for kig og "x of 3".
+    res.json({ ...state, teamId: req.team.id, scoutSystemEnabled, ownRidersLearnOnly: boughtSwitch.on, ...(jobModel ? { jobModel } : {}) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2739,120 +2743,6 @@ router.post("/scouting/estimates", requireAuth, presencePulseLimiter, async (req
   }
 });
 
-// ═══ Overgangs-panelet (trin 7-udrulningen, ejer-design 18/8) ════════════════
-// "Udviklingsvisningen er lagt om" — engangspanel på dashboardet efter loft-
-// backfillen (#3803). FØR-tallet kommer fra backup-tabellen som backfillen
-// fylder inden den skriver (database/2026-08-16-3746-recompute-ability-caps.sql)
-// — panelet er altså KUN aktivt når backfillen faktisk har kørt for holdets
-// ryttere; før da findes der ingen overgang at forklare, og responsen er
-// { active: false } uden fejl (samme gælder hvis tabellen slet ikke findes,
-// 42P01). Dismiss er server-persisteret pr. hold (#2439-mønsteret:
-// sessionStorage nulstiller sig selv, localStorage følger ikke spilleren på
-// tværs af devices); manglende kolonne (42703) er graceful indtil migrationen
-// er applied.
-const DEV_TRANSITION_BACKUP_TABLE = "rider_caps_3746_backup_20260816";
-// #6935: slået fra. FØR-tallet (august-backup) blev blandet med dagens alder/type,
-// så panelet kunne vise forkerte før/nu-tal. Rigtig løsning designes bagefter.
-const DEV_TRANSITION_PANEL_ENABLED = false;
-router.get("/development/transition", requireAuth, async (req, res) => {
-  if (!req.team) return res.status(400).json({ error: "No team found" });
-  if (!DEV_TRANSITION_PANEL_ENABLED) return res.json({ active: false });
-  try {
-    // schema-columns-ok: kolonnen tilføjes af database/2026-08-18-3746-dev-
-    // transition-dismiss.sql (applies post-merge under #2642); 42703-graceful indtil da
-    const { data: teamRow, error: teamErr } = await supabase
-      .from("teams").select("dev_transition_dismissed_at").eq("id", req.team.id).maybeSingle();
-    if (teamErr && teamErr.code !== "42703") throw new Error(`teams (transition dismiss): ${teamErr.message}`);
-    if (teamRow?.dev_transition_dismissed_at) return res.json({ active: false, dismissed: true });
-
-    const { data: riders, error: rErr } = await supabase
-      .from("riders")
-      // pagination-safe: ét holds trup er bounded af rostergrænsen (~30 ryttere)
-      .select("id, potentiale, firstname, lastname, birthdate, primary_type, secondary_type")
-      .eq("team_id", req.team.id);
-    if (rErr) throw new Error(`riders (transition): ${rErr.message}`);
-    const ids = (riders ?? []).map((r) => r.id);
-    if (!ids.length) return res.json({ active: false });
-
-    const { data: backupRows, error: bErr } = await supabase
-      .from(DEV_TRANSITION_BACKUP_TABLE)
-      .select("rider_id, ability_caps_before, captured_at")
-      .in("rider_id", ids);
-    if (bErr) {
-      // 42P01 = tabellen findes ikke (rå SQL-kode); PGRST205 = PostgREST's
-      // schema-cache kender den ikke (det REST-laget reelt svarer). Begge
-      // betyder "backfillen er ikke kørt endnu" — panelet er bare inaktivt.
-      if (bErr.code === "42P01" || bErr.code === "PGRST205") return res.json({ active: false });
-      throw new Error(`caps backup (transition): ${bErr.message}`);
-    }
-    if (!backupRows?.length) return res.json({ active: false });
-
-    const [{ data: abilityRows, error: abErr }, seasonNumber, scout, prognosisXp] = await Promise.all([
-      supabase.from("rider_derived_abilities").select("*").in("rider_id", ids),
-      getActiveSeasonNumber(),
-      loadScout(req.team.id, supabase),
-      loadEstimateDevelopmentXp(supabase), // #6110 F1
-    ]);
-    if (abErr) throw new Error(`rider_derived_abilities (transition): ${abErr.message}`);
-
-    const beforeById = new Map(backupRows.map((b) => [b.rider_id, b]));
-    const abilitiesByRider = new Map((abilityRows ?? []).map((row) => [row.rider_id, row]));
-    let capturedAt = null;
-    const rows = [];
-    for (const rider of riders) {
-      const before = beforeById.get(rider.id);
-      const ab = abilitiesByRider.get(rider.id);
-      if (!before || !ab || !rider.primary_type) continue;
-      const age = ageForSeason(rider.birthdate, seasonNumber);
-      const rating = ratingFromAbilities(ab, rider.primary_type);
-      // FØR = rating-vægtet loft over de gemte caps — præcis det tal den gamle
-      // visning kredsede om. NU = det flade rolle-loft (samme formel som
-      // backfillen skriver). Prognosen er den NYE information ved siden af.
-      const loftFoer = ratingFromAbilities(before.ability_caps_before ?? {}, rider.primary_type);
-      const loftNu = roleCeilRating({ age, primaryType: rider.primary_type, secondaryType: rider.secondary_type });
-      const bands = buildTypePrognosisBands({
-        nowAbilities: ab, age,
-        primaryType: rider.primary_type, secondaryType: rider.secondary_type,
-        potentiale: rider.potentiale,
-        level: SCOUTING_CONFIG.maxLevel, riderId: rider.id, teamId: req.team.id, scout, developmentXp: prognosisXp,
-      });
-      const band = bands.find((x) => x.key === rider.primary_type) ?? null;
-      if (before.captured_at && (!capturedAt || before.captured_at > capturedAt)) capturedAt = before.captured_at;
-      rows.push({
-        riderId: rider.id,
-        name: `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim(),
-        rating: rating == null ? null : Math.round(rating),
-        loftFoer: loftFoer == null ? null : Math.round(loftFoer),
-        loftNu,
-        prog: band && band.progLo != null ? { lo: band.progLo, hi: band.progHi } : null,
-      });
-    }
-    if (!rows.length) return res.json({ active: false });
-    rows.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
-    const up = rows.filter((r) => r.loftFoer != null && r.loftNu != null && r.loftNu > r.loftFoer).length;
-    const down = rows.filter((r) => r.loftFoer != null && r.loftNu != null && r.loftNu < r.loftFoer).length;
-    res.json({ active: true, capturedAt, up, down, total: rows.length, rows });
-  } catch (err) {
-    captureException(err, { tags: { route: "/development/transition" } });
-    res.status(500).json({ error: err.message });
-  }
-});
-
-router.post("/development/transition/dismiss", requireAuth, presencePulseLimiter, async (req, res) => {
-  if (!req.team) return res.status(400).json({ error: "No team found" });
-  try {
-    const { error } = await supabase
-      .from("teams")
-      .update({ dev_transition_dismissed_at: new Date().toISOString() })
-      .eq("id", req.team.id);
-    if (error && error.code !== "42703") throw new Error(`teams (transition dismiss): ${error.message}`);
-    res.json({ ok: true });
-  } catch (err) {
-    captureException(err, { tags: { route: "/development/transition/dismiss" } });
-    res.status(500).json({ error: err.message });
-  }
-});
-
 // #2244 Fase 3 — job-model kill-switch (samme semantik som race_engine_v2_enabled:
 // et binært on/off, IKKE en beta-gate). Mens 'off' fungerer de gamle slots-endpoints
 // uændret; når 'on' erstattes POST /scouting/:riderId (slots) af job-modellen, og
@@ -2917,6 +2807,10 @@ router.post("/scouting/assignments", requireAuth, marketWriteLimiter, async (req
       if (!riderId) return res.status(400).json({ error: "riderId required" });
       // Opus-dom 7/12 (fund 5): et ugyldigt id er en 400, ikke en FK-fejl (500).
       if (!isUuid(riderId)) return res.status(400).json({ error: "invalid_rider" });
+      // #8024 regel 2: en egen rytter afvises, før kapacitet og betaling, så den
+      // aldrig ender i køen. Slukket kontakt: intet opslag, som før.
+      const ownRefusal = await refuseOwnRiderScout(supabase, { teamId: req.team.id, riderId });
+      if (ownRefusal) return res.status(409).json(ownRefusal);
       result = await startTargetAssignment({ teamId: req.team.id, riderId, seasonId }, supabase);
     } else if (kind === "mission") {
       const criteria = req.body?.criteria;

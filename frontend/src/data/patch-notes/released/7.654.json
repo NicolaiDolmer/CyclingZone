@@ -1,0 +1,24 @@
+{
+  "version": "7.654",
+  "date": "2026-12-19",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Scouting",
+      "area": "interface",
+      "en": {
+        "title": "The Scout page shows your jobs first",
+        "body": "Your scouts and their capacity now sit under the jobs table, and an empty Jobs tab has one button that starts a mission. You see what your scouts are doing as soon as you open the tab."
+      },
+      "da": {
+        "title": "Spejder-siden viser dine opgaver først",
+        "body": "Dine spejdere og deres kapacitet står nu under opgavetabellen, og en tom Opgaver-fane har én knap, der starter en mission. Du ser, hvad dine spejdere laver, så snart du åbner fanen."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

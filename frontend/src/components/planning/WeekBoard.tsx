@@ -94,7 +94,10 @@ export default function WeekBoard({
           className="grid min-w-[44rem] gap-x-1 gap-y-1.5 sm:min-w-0"
           style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}
         >
-          {layout.days.map((day, i) => (
+          {layout.days.map((day, i) => {
+            const span = gameDaysOnDate(dates, day);
+            const raceDays = span && t(raceDayLabelKey(span), { day: span, days: span });
+            return (
             <div
               key={day}
               style={{ gridColumn: i + 1, gridRow: 1 }}
@@ -103,18 +106,20 @@ export default function WeekBoard({
               <span className="block truncate">{formatDayHeader(day, i18n.language).weekday}</span>
               <span className="block truncate tabular-nums">{formatDayHeader(day, i18n.language).day}</span>
               {/* Loebsdags-aksen under datoen (PLANNING_CENTER_RULES §3). */}
-              {gameDaysOnDate(dates, day) && (
-                <span className="block truncate tabular-nums" title={t("raceList.raceDays", { days: gameDaysOnDate(dates, day) })}>
-                  {/* Smal kolonne paa mobil: kun tallene; titlen siger "Loebsdage". */}
-                  <span className="sm:hidden">{gameDaysOnDate(dates, day)}</span>
-                  <span className="hidden sm:inline">{t("raceList.raceDays", { days: gameDaysOnDate(dates, day) })}</span>
+              {raceDays && (
+                <span className="block truncate tabular-nums" title={raceDays}>
+                  {/* Smal kolonne paa mobil: kun tallene; titlen siger "Loebsdag(e)". */}
+                  <span className="sm:hidden">{span}</span>
+                  <span className="hidden sm:inline">{raceDays}</span>
                 </span>
               )}
             </div>
-          ))}
+            );
+          })}
           {layout.bars.map(({ race, lane, startCol, endCol }) => {
             const readiness = raceReadiness(race, counts.get(race.id) ?? 0, withdrawn);
             const selected = race.id === selectedId;
+            const raceSpan = gameDaySpan(race.gameDayStart, race.gameDayEnd);
             const types = terrain.get(race.id) ?? [];
             // Loebet fortsaetter i ugen foer eller efter (bjaelken er klippet ved ugens kant).
             const before = (raceStartDate(race, dates) ?? monday) < monday;
@@ -125,7 +130,7 @@ export default function WeekBoard({
                 type="button"
                 onClick={() => onSelect(race.id)}
                 aria-pressed={selected}
-                title={`${race.name} · ${t(raceDayLabelKey(race), { day: gameDaySpan(race.gameDayStart, race.gameDayEnd), days: gameDaySpan(race.gameDayStart, race.gameDayEnd) })}`}
+                title={`${race.name} · ${t(raceDayLabelKey(raceSpan), { day: raceSpan, days: raceSpan })}`}
                 style={{ gridColumn: `${startCol + 1} / ${endCol + 2}`, gridRow: lane + 2 }}
                 className={`flex min-w-0 flex-col items-start gap-0.5 overflow-hidden rounded-cz border px-1.5 py-1.5 text-left text-xs transition-colors sm:flex-row sm:items-center sm:gap-2 sm:px-2 ${
                   selected ? "border-cz-3 bg-cz-subtle" : "border-cz-border bg-cz-card hover:bg-cz-subtle"
