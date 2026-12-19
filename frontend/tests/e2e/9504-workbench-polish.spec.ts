@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import { PLANNING_SEASON_SEED, planningBrowseSeed, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningBrowseSeed, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #9504: det der manglede på den nye planlægningsside. Kører på dansk (stabilizePage) med prøvedata.
 // Prøvedataens løbsdag for i dag er 200 i databasen og skal vises som 201.
@@ -11,7 +11,7 @@ const TODAY_SHOWN = 201;
 const LOCKED = "wb-r02";
 const mobile = () => test.info().project.name.startsWith("mobile");
 // Fast ur (Codex P1): samme dato som prøvedataens "i dag" (København), kl. 12, både i svaret og i browseren.
-const FIXED_NOW = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}T11:00:00Z`);
+const FIXED_NOW = new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`);
 
 async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) {
   const answer = (pattern: string, body: (url: URL) => unknown, delay = 0) => page.route(pattern, async (route: Route) => {
