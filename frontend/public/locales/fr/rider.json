@@ -45,7 +45,9 @@
     },
     "text": {
       "auction": "Aux enchères",
-      "auction_short": "Enchères"
+      "auction_short": "Enchères",
+      "injured": "Blessé",
+      "outgoing": "Sur le départ"
     }
   },
   "page": {

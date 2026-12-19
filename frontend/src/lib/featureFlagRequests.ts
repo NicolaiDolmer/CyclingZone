@@ -35,9 +35,11 @@ export const SESSION_READ_TTL_MS = 60_000;
 export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, now: () => number = () => Date.now()) {
   let entries = new Map<string, Promise<T | null>>();
   const startedAt = new Map<string, number>();
+  // #9504: det seneste svar, der er kommet, for det login, der laeste sidst. peek() giver det uden at vente.
+  let settled: { authorization: string; value: T; generation: number } | null = null;
   let entriesGeneration = -1;
   let previousAuthorization = "";
-  return (headers: Headers): Promise<T | null> => {
+  const readNow = (headers: Headers): Promise<T | null> => {
     const authorization = authorizationScope(headers.Authorization ?? headers.authorization ?? "");
     if (authorization && authorization !== previousAuthorization) {
       if (previousAuthorization) entries.delete(previousAuthorization);
@@ -57,11 +59,24 @@ export function sessionRead<T>(read: (headers: Headers) => Promise<T | null>, no
     const request = read(headers).catch(() => null).then((result) => {
       if (result === null && cache.get(authorization) === request) cache.delete(authorization);
       // A role or account switch can leave a request for the old viewer in flight.
-      return cache === entries && entriesGeneration === generation ? result : null;
+      const current = cache === entries && entriesGeneration === generation ? result : null;
+      if (current !== null) settled = { authorization, value: current, generation };
+      return current;
     });
     cache.set(authorization, request);
     return request;
   };
+  /**
+   * Svaret uden at vente: kun det seneste viewers svar, inden for samme TTL og generation som laesningen selv.
+   * null = ukendt (kalderen opfoerer sig som foer svaret kom).
+   */
+  const peek = (): T | null => {
+    // Kun et logget ind svar: et anonymt svar fra foer login maa aldrig styre en spillers side.
+    if (!settled || !settled.authorization || settled.generation !== generation || settled.authorization !== previousAuthorization) return null;
+    const age = now() - (startedAt.get(settled.authorization) ?? -Infinity);
+    return age < SESSION_READ_TTL_MS ? settled.value : null;
+  };
+  return Object.assign(readNow, { peek });
 }
 
 async function requestFlags(headers: Record<string, string>): Promise<PlayerFlags | null> {

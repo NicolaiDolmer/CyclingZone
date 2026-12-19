@@ -45,7 +45,9 @@
     },
     "text": {
       "auction": "On auction",
-      "auction_short": "Auction"
+      "auction_short": "Auction",
+      "injured": "Injured",
+      "outgoing": "Leaving"
     }
   },
   "page": {

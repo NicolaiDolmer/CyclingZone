@@ -45,7 +45,9 @@
     },
     "text": {
       "auction": "På auktion",
-      "auction_short": "Auktion"
+      "auction_short": "Auktion",
+      "injured": "Skadet",
+      "outgoing": "På vej væk"
     }
   },
   "page": {

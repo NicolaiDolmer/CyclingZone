@@ -45,7 +45,9 @@
     },
     "text": {
       "auction": "En subasta",
-      "auction_short": "Subasta"
+      "auction_short": "Subasta",
+      "injured": "Lesionado",
+      "outgoing": "Se marcha"
     }
   },
   "page": {
