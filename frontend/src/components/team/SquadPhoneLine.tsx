@@ -24,7 +24,7 @@ export default function SquadPhoneLine({ code, age, role }: { code?: string | nu
             // knap ved tryk, og fokus er det, der viser landets navn. Trykfladen vokser ned i
             // cellens luft og ud mod kanten, aldrig ind over navnet ovenover.
             onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); }}
-            className="-mt-px -mb-2 -ml-2 inline-flex items-start rounded-cz pt-1 pb-2.5 pl-2 pr-1.5 text-3xs leading-none focus-visible:outline-2 focus-visible:outline-cz-accent"
+            className="-mt-px -mb-2 -ms-2 inline-flex items-start rounded-cz pt-1 pb-2.5 pl-2 pr-1.5 text-3xs leading-none focus-visible:outline-2 focus-visible:outline-cz-accent"
           >
             <Flag code={code} className="shrink-0" title={undefined} />
           </button>

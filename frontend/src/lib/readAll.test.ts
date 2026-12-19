@@ -132,7 +132,7 @@ test("null and non-integer options are rejected, never replaced by the default (
 
 test("a bigint key beyond 2^53 is an error, never two rows collapsed into one", async () => {
   // Kontrol-fund 3 (#9547): 9007199254740993 og 9007199254740992 bliver samme JavaScript-tal.
-  const t = table([{ id: 9007199254740992 }, { id: 9007199254740993 }]);
+  const t = table([{ id: 9007199254740992 }, { id: Number("9007199254740993") }]);
   await assert.rejects(readAll<Row>(t.build), RangeError);
   await assert.rejects(readAll<Row>(table([{ id: 1.5 }]).build), RangeError, "a fractional key is not a key");
 });
