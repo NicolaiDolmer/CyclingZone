@@ -146,8 +146,12 @@ function onlySeniorRaceRows(rows) {
  * 19/12: et hold med alle mål nået faldt 1 point i tillid ved S5-slut, fordi
  * 5-årsplanens S5-snapshot trak 1-årsplanens dom ned. Filteret gør også en
  * genkørsel af sæsonslut idempotent (planens eget snapshot tæller aldrig med).
+ *
+ * @param {any} supabase
+ * @param {{ teamId: string, seasonId?: string | null, limit?: number }} opts
+ * @returns {Promise<{ data: any, error: any }>}
  */
-export async function loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId, limit = 3 } = {}) {
+export async function loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId = null, limit = 3 }) {
   let query = supabase
     .from("board_plan_snapshots")
     .select("goals_met, goals_total, satisfaction_delta")
