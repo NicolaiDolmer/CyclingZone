@@ -40,7 +40,7 @@ function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
   } else if (moved && nextDivision !== null) {
     // Uden placering siges op- eller nedrykningen med sin egen beskeds ord.
     const code = moved === "up" ? "divisionPromoted" : "divisionRelegated";
-    sentences.push(t(`notif.${code}.message`, { division: String(nextDivision) }));
+    sentences.push(t(`backendMessages:notif.${code}.message`, { division: String(nextDivision) }));
   }
   if (sponsorAmount !== null) sentences.push(t("digest.season.sponsor", { amount: formatNumber(sponsorAmount) }));
   const season = String(started);
