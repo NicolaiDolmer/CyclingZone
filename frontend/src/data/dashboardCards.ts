@@ -7,7 +7,6 @@ import { isHiddenYouthCareerEvent } from "../lib/youthClassification.ts";
 import { inviteDismissKey, isInviteDismissed, isSurveyPastClose } from "../lib/survey.js";
 import { readFirstRacePreviewParam, normalizeFirstRaceCardPayload } from "../lib/firstRaceCardPayload.js";
 import { privateKey, viewerKey } from "./queryRuntime.ts";
-import { cancelledWithoutData } from "./dashboardQueryPolicy.ts";
 import { useDataScope, scopedHeaders } from "./useDataScope.ts";
 
 // #6494: the Dashboard's self-fetching cards read through the shared scope instead of each

@@ -283,7 +283,7 @@ test("2577c811 punkt 1: linjen skriver aldrig til lageret i render", () => {
   const before = JSON.stringify({ ...store, latestFor: [...store.latestFor], answers: [...store.answers] });
   let line: Line = trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, B);
   line = trackLockedSalesLine(store, line, null);
-  line = trackLockedSalesLine(store, line, A);
+  trackLockedSalesLine(store, line, A);
   trackLockedSalesLine(store, NEW_LOCKED_SALES_LINE, A);
   const after = JSON.stringify({ ...store, latestFor: [...store.latestFor], answers: [...store.answers] });
   assert.equal(after, before);
