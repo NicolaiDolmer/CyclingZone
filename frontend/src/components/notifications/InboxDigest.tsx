@@ -28,8 +28,6 @@ function academyText(digest: AcademyDigest, t: TFunction, language: string | und
 }
 
 // Teksterne til (b) og (c) ligger i backendMessages, så push siger det samme.
-const backendText = { ns: "backendMessages" };
-
 function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
   const { rank, poolSize, division, nextDivision, moved, sponsorAmount, ridersLeft, contractsExpiring, started } = digest;
   const sentences: string[] = [];
@@ -42,7 +40,7 @@ function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
   } else if (moved && nextDivision !== null) {
     // Uden placering siges op- eller nedrykningen med sin egen beskeds ord.
     const code = moved === "up" ? "divisionPromoted" : "divisionRelegated";
-    sentences.push(t(`notif.${code}.message`, { ...backendText, division: String(nextDivision) }));
+    sentences.push(t(`notif.${code}.message`, { division: String(nextDivision) }));
   }
   if (sponsorAmount !== null) sentences.push(t("digest.season.sponsor", { amount: formatNumber(sponsorAmount) }));
   const season = String(started);
@@ -58,8 +56,8 @@ function seasonText(digest: SeasonDigest, t: TFunction): DigestText {
 
 function boardText(digest: BoardDigest, t: TFunction): DigestText {
   return {
-    title: t("notif.digest.boardMeeting.title", backendText),
-    message: t("notif.digest.boardMeeting.message", { ...backendText, days: digest.days }),
+    title: t("backendMessages:notif.digest.boardMeeting.title"),
+    message: t("backendMessages:notif.digest.boardMeeting.message", { days: digest.days }),
     cta: t("digest.board.cta"),
   };
 }
@@ -69,15 +67,15 @@ function squadText({ squads }: SquadDigest, t: TFunction, language: string | und
   const [first] = squads;
   if (squads.length === 1) {
     return {
-      title: t(`notif.digest.squadMissing.title.${first.squad}`, { ...backendText, missing: first.min - first.count }),
-      message: t("notif.digest.squadMissing.message", { ...backendText, count: first.count, min: first.min }),
+      title: t(`backendMessages:notif.digest.squadMissing.title.${first.squad}`, { missing: first.min - first.count }),
+      message: t("backendMessages:notif.digest.squadMissing.message", { count: first.count, min: first.min }),
       cta,
     };
   }
-  const entries = squads.map(({ squad, count }) => t(`notif.digest.squadMissing.entry.${squad}`, { ...backendText, count }));
+  const entries = squads.map(({ squad, count }) => t(`backendMessages:notif.digest.squadMissing.entry.${squad}`, { count }));
   return {
-    title: t("notif.digest.squadMissing.titleMany", { ...backendText, count: squads.length }),
-    message: t("notif.digest.squadMissing.messageMany", { ...backendText, squads: nameList(entries, language), min: first.min }),
+    title: t("backendMessages:notif.digest.squadMissing.titleMany", { count: squads.length }),
+    message: t("backendMessages:notif.digest.squadMissing.messageMany", { squads: nameList(entries, language), min: first.min }),
     cta,
   };
 }
