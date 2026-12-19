@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Scouting",
+      "area": "market",
+      "en": {
+        "title": "Riders you buy come with what you know",
+        "body": "Every new signing arrives scouted."
+      },
+      "da": {
+        "title": "Ryttere du køber, kommer med din viden",
+        "body": "Hver ny rytter er scoutet fra start."
+      },
+      "refs": [
+        8024
+      ]
+    }
+  ]
+}

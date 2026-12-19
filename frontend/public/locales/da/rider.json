@@ -45,7 +45,9 @@
     },
     "text": {
       "auction": "På auktion",
-      "auction_short": "Auktion"
+      "auction_short": "Auktion",
+      "injured": "Skadet",
+      "outgoing": "På vej væk"
     }
   },
   "page": {
@@ -959,12 +961,15 @@
     "subtitle": "Rytteren er nu på dit hold"
   },
   "compare": {
-    "title": "Sammenlign Ryttere",
-    "subtitle": "Tilføj op til 3 ryttere for at sammenligne stats",
+    "title": "Sammenlign ryttere",
+    "subtitle": "Tilføj op til 3 ryttere, og sammenlign deres evner",
     "searchPlaceholder": "Søg rytter at tilføje...",
     "searching": "Søger...",
     "teamFree": "Fri agent",
-    "empty": "Søg efter en rytter ovenfor for at starte sammenligning",
+    "u25": "U25",
+    "emptyTitle": "Søg efter en rytter ovenfor for at starte sammenligning",
+    "emptyBody": "Jeg stiller rytternes evner op mod hinanden og markerer den bedste værdi for hver evne.",
+    "emptyCta": "Åbn rytterdatabasen",
     "potential": "Potentiale",
     "loadingAria": "Indlæser sammenligning",
     "loadErrorTitle": "Kunne ikke indlæse sammenligning",

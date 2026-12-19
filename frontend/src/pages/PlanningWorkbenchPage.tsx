@@ -21,8 +21,10 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
-import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, PageLoader, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
 import RaceWorkbench, { type RaceWorkbenchHandle, type RereadRace } from "../components/planning/RaceWorkbench.tsx";
@@ -42,6 +44,7 @@ import {
   embeddedSurface,
   isPlanningView,
   leaveConfirmKey,
+  moveConfirmKey,
   paramsForMode,
   planningModeFrom,
   PLANNING_MODES,
@@ -172,7 +175,7 @@ function Toggle({ pressed, onClick, children }: { pressed: boolean; onClick: () 
 
 export default function PlanningWorkbenchPage() {
   const flag = usePlanningWorkbenchFlag();
-  if (flag === null) return <PageLoader />;
+  if (flag === null) return <PlanningSkeleton />;
   if (flag === false) return <Navigate to="/planning" replace />; // kontakten er slukket: den nye rute findes ikke
   return <Workbench />;
 }
@@ -212,10 +215,16 @@ function Workbench() {
     writePref("view", next);
   }, []);
   const narrow = useNarrow();
+  // Har det aabne loebs taktik-fane en ugemt kladde? Fanen lever kun, mens fladen er monteret (#9504).
+  const [tacticsDraft, setTacticsDraft] = useState(false);
   // Mobil-arket er aabent, naar spilleren har trykket paa et loeb (aldrig af sig selv ved indlaesning).
   const [sheetOpen, setSheetOpen] = useState(false);
   // Arket kraever en liste at vaelge fra: er baade listen og ugeoversigten skjult, staar loebet paa siden.
-  const useSheet = narrow && (showList || showWeek);
+  // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
+  // layoutet staaende, til kladden er gemt eller kasseret, saa den ikke forsvinder uden spoergsmaal (#9504).
+  const wantSheet = narrow && (showList || showWeek);
+  const [useSheet, setUseSheet] = useState(wantSheet);
+  if (useSheet !== wantSheet && !tacticsDraft) setUseSheet(wantSheet);
   // #8350: paa computeren staar Taktik i fuld bredde (wireframe v6c); listen vises igen i Trup og Formtop.
   const listColumn = showList && (narrow || view !== "tactics");
   const useSheetRef = useRef(useSheet);
@@ -281,6 +290,8 @@ function Workbench() {
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
   const distributing = Number.isFinite(boardDay);
   const weekShown = mode === "week" && !distributing;
+  // Dags-tavlen viser andre holds startlister (Min division / Andre divisioner), ikke egne loeb.
+  const browsingStartLists = (searchParams.get("scope") ?? "mine") !== "mine";
 
   useEffect(() => {
     fetchSeason();
@@ -690,12 +701,18 @@ function Workbench() {
   const [seasonDirty, setSeasonDirty] = useState(false);
   const [boardDirty, setBoardDirty] = useState(false);
   const surface = embeddedSurface(mode, distributing);
+  // Siden spoerger selv; et ja gaelder ogsaa vagten for det skift, der foelger, saa der kun spoerges én gang.
   const confirmLeave = (to: EmbeddedSurface) => {
     const key = leaveConfirmKey(surface, to, { season: seasonDirty, board: boardDirty });
-    return !key || window.confirm(tr(key));
+    if (!key) return true;
+    const ok = window.confirm(tr(key));
+    if (ok) passNextMove();
+    return ok;
   };
+  // Samme spoergsmaal som vagten: ogsaa en taktik-kladde i mobil-arket, der lukker, naar Uge forlades.
   const requestMode = (next: PlanningMode) => {
-    if (!confirmLeave(embeddedSurface(next, false))) return;
+    if (!mayMove(`?${paramsForMode(searchParams, next).toString()}`)) return;
+    passNextMove();
     changeMode(next);
   };
   // Et loeb aabnet fra Saeson: til Uge med loebet valgt. Har det aabne loeb i Uge selv en ugemt trup,
@@ -710,7 +727,10 @@ function Workbench() {
     (date: string) => {
       const day = boardDayFor(date, dates);
       if (day == null) return;
-      if (workbenchRef.current?.isDirty() && !window.confirm(t("distribute.unsaved"))) return;
+      if (workbenchRef.current?.isDirty()) {
+        if (!window.confirm(t("distribute.unsaved"))) return;
+        passNextMove();
+      }
       setSearchParams(
         (prev) => {
           const p = new URLSearchParams(prev);
@@ -723,6 +743,33 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
+  // #9504: alle veje vaek fra siden (links, menuen, knapper, browserens tilbage) spoerger foerst, naar noget er
+  // ugemt: loebets trup eller taktik, en kladde fra Handlinger, Saeson-planen eller dags-tavlen.
+  const mayLeave = () =>
+    !(workbenchRef.current?.isDirty() || hasDraft || seasonDirty || boardDirty) || window.confirm(tr("racehub.leaveUnsaved"));
+  // Et nyt trin paa selve siden ("Andre divisioner", browserens tilbage og frem) kan skifte flade eller loeb.
+  const placeOf = (params: URLSearchParams) => {
+    const day = Number.parseInt(params.get("day") ?? "", 10);
+    const asked = params.get("race");
+    return {
+      surface: embeddedSurface(planningModeFrom(params.get("mode")), Number.isFinite(day)),
+      day: Number.isFinite(day) ? day : null,
+      scope: params.get("scope") ?? "mine",
+      raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
+      week: planningModeFrom(params.get("mode")) === "week" && !Number.isFinite(day),
+    };
+  };
+  const mayMove = (search: string) => {
+    const key = moveConfirmKey(placeOf(searchParams), placeOf(new URLSearchParams(search)), {
+      season: seasonDirty,
+      board: boardDirty,
+      race: workbenchRef.current?.isDirty() ?? false,
+      draft: hasDraft,
+      sheet: useSheet && sheetOpen && tacticsDraft,
+    });
+    return !key || window.confirm(tr(key));
+  };
+  useLeaveGuard(mayLeave, mayMove);
   const closeDistribute = () => {
     const back: PlanningMode = searchParams.get("returnView") === "season" ? "season" : mode;
     requestMode(back);
@@ -797,6 +844,7 @@ function Workbench() {
           onSaved={onSaved}
           onReread={onReread}
           onWithdrawnChange={onWithdrawnChange}
+          onTacticsDraftChange={setTacticsDraft}
           view={view}
           onView={changeView}
           today={today}
@@ -940,6 +988,7 @@ function Workbench() {
         {useSheet && sheetOpen && selected && weekShown && (
           <RaceSheet
             title={selected.name}
+            raceId={selected.id}
             position={sheetIndex >= 0 ? t("sheet.position", { n: sheetIndex + 1, total: sheetRaces.length }) : null}
             onPrev={prevRace ? () => requestSelect(prevRace.id) : null}
             onNext={nextRace ? () => requestSelect(nextRace.id) : null}
@@ -976,7 +1025,7 @@ function Workbench() {
             {searchParams.get("returnView") === "season" ? t("distribute.backSeason") : t("distribute.back")}
           </Button>
           <h2 className="text-[15px] font-semibold text-cz-1">
-            {dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
+            {browsingStartLists ? tr("browse.headingGeneric") : dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
           </h2>
         </div>
         <Suspense fallback={loader}>

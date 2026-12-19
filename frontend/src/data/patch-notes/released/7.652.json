@@ -1,11 +1,12 @@
 {
+  "version": "7.652",
+  "date": "2026-12-18",
   "changes": [
     {
       "category": "improved",
       "audience": "player",
       "topic": "Sign-up",
       "rollout": "switched_on",
-      "flag": "smart_signup_placement_enabled",
       "area": "interface",
       "en": {
         "title": "A league place straight away",

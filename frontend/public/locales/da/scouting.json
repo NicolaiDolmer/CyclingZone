@@ -107,6 +107,7 @@
   "potentialEstimate": {
     "learningBody": "Det første skøn kommer efter hans første træninger på dit hold.",
     "builtOnLabel": "Bygger på",
+    "learnOwnRiders": "Du lærer dine egne ryttere bedre at kende, når de træner hos dig.",
     "builtOnNamed": "{count, plural, one {# kig} other {# kig}} af {name} (tier {tier}-spejder)",
     "builtOnDefault": "{count, plural, one {# kig} other {# kig}} af holdets standard-spejder (rating {overall})",
     "nextLookLabel": "Endnu et kig",
@@ -187,6 +188,8 @@
       "remove": "Fjern",
       "cost": "{cost, number} CZ$",
       "empty": "Ingen opgaver endnu. Start en mission for at sende en spejder ud.",
+      "emptyTitle": "Send din spejder på en mission",
+      "emptyBody": "En mission koster {cost, number} CZ$, og rapporten kommer cirka {hours} timer senere.",
       "note": "Når en spejder er ledig, tager spejderen den næste opgave, du har råd til. Rejsepengene betales, når opgaven starter. Op til {max} opgaver i køen.",
       "shortIn": "{minutes, plural, one {1 min} other {# min}}",
       "shortToday": "I dag {time}",

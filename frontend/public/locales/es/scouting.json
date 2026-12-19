@@ -107,6 +107,7 @@
   "potentialEstimate": {
     "learningBody": "Su primera estimación llega tras sus primeros entrenamientos en tu equipo.",
     "builtOnLabel": "Se basa en",
+    "learnOwnRiders": "Conoces mejor a tus propios corredores a medida que entrenan contigo.",
     "builtOnNamed": "{count, plural, one {# vistazo} other {# vistazos}} de {name} (ojeador de nivel {tier})",
     "builtOnDefault": "{count, plural, one {# vistazo} other {# vistazos}} del ojeador por defecto de tu equipo (valoración {overall})",
     "nextLookLabel": "Un vistazo más",
@@ -187,6 +188,8 @@
       "remove": "Quitar",
       "cost": "{cost, number} CZ$",
       "empty": "Aún no hay tareas. Inicia una misión para enviar a un ojeador.",
+      "emptyTitle": "Envía a tu ojeador a una misión",
+      "emptyBody": "Una misión cuesta {cost, number} CZ$ y el informe llega unas {hours} horas después.",
       "note": "Cuando un ojeador queda libre, toma la siguiente tarea que puedes pagar. Los gastos de viaje se pagan al empezar una tarea. Hasta {max} tareas en la cola.",
       "shortIn": "{minutes, plural, one {1 min} other {# min}}",
       "shortToday": "Hoy {time}",
