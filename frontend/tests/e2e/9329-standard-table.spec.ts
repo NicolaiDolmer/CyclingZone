@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { openRiders, STANDARD_ON } from "./lib/riders-standard-table.ts";
+import { ABILITY_KEYS } from "../../src/lib/abilities.js";
 
 const table = (page: Page) => page.locator("[data-table-engine='standard']");
 const keys = (page: Page) =>
@@ -422,6 +423,24 @@ test.describe("telefon", () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
+});
+
+// Ejer 19/12 (#9516): evnerne står i spillets faste rækkefølge (evne-registret), overalt i tabellen.
+test("#9516 evnerne følger spillets faste rækkefølge i kolonner, kolonnevælger, Evner og sortering", async ({ page }) => {
+  const abilities = (list: (string | undefined)[]) => list.filter((key): key is string => ABILITY_KEYS.includes(key as string));
+  await openRiders(page, { flags: STANDARD_ON });
+  if (!isPhone(page)) expect(abilities(await keys(page))).toEqual([...ABILITY_KEYS]);
+  const sheet = await openColumns(page);
+  const panel = await sheet.locator("li[data-panel-key]").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.panelKey));
+  expect(abilities(panel)).toEqual([...ABILITY_KEYS]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  if (!isPhone(page)) return;
+  await page.getByTestId("table-view").getByRole("button", { name: "Evner", exact: true }).click();
+  await expect.poll(async () => abilities(await keys(page))).toEqual(ABILITY_KEYS.slice(0, 3));
+  await page.getByTestId("table-filters-open").click();
+  const sort = await page.getByRole("dialog").getByLabel("Sortér efter").locator("option").evaluateAll((els) => els.map((el) => (el as HTMLOptionElement).value));
+  expect(abilities(sort)).toEqual([...ABILITY_KEYS]);
 });
 
 test.describe("valget gemmes på kontoen eller siger fra", () => {
