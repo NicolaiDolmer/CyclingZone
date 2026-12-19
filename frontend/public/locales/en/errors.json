@@ -320,6 +320,7 @@
     "ui_prefs_read_failed": "Your display choices could not be loaded. The page uses its defaults.",
     "ui_prefs_unavailable": "Your display choice is kept on this device for now.",
     "ui_prefs_write_failed": "Your display choice could not be saved. Try again in a moment.",
+    "ui_prefs_conflict": "Your display choice was changed on another device. Your change has been added on top of it.",
     "saved_filter_name_empty": "Give the filter a name",
     "saved_filter_name_too_long": "The name can be up to 50 characters",
     "saved_filter_too_large": "This filter has too many settings to save",

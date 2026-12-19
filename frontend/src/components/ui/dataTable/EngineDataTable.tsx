@@ -23,8 +23,11 @@ import {
   defaultEngineStorage,
   engineAfterCap,
   readCachedEngine,
+  readStandardOn,
   writeCachedEngine,
+  writeStandardOn,
 } from "../../../lib/tanstackTableEngine.ts";
+import { tableFlagKey, type TableId } from "../../../lib/tableRegistry.ts";
 
 type AnyProps = Record<string, any>;
 const DataTable = DataTableJs as unknown as ComponentType<AnyProps>;
@@ -49,14 +52,16 @@ export interface TableEngine {
   rowsShown: MutableRefObject<boolean>;
 }
 
-export function useTanstackTableEngine(): TableEngine {
+export function useTanstackTableEngine(enabled = true): TableEngine {
   // null = ikke valgt endnu. Husket "tændt" vælges først, når modulet er hentet.
   const [engine, setEngine] = useState<boolean | null>(() => {
+    if (!enabled) return false;
     const cached = readCachedEngine(defaultEngineStorage());
     return cached === true ? null : cached;
   });
   const rowsShown = useRef(false);
   useEffect(() => {
+    if (!enabled) return undefined;
     let current = true;
     const choose = (on: boolean) => {
       if (!current) return;
@@ -91,20 +96,103 @@ export function useTanstackTableEngine(): TableEngine {
       current = false;
       clearTimeout(cap);
     };
-  }, []);
+  }, [enabled]);
   return { on: engine === true, ready: engine !== null, rowsShown };
+}
+
+// ── #9329 · Den færdige tabel bag tabellens EGEN kontakt ─────────────────────
+
+let LoadedStandardDataTable: ComponentType<AnyProps> | null = null;
+let standardLoading: Promise<void> | null = null;
+
+/** Henter den færdige tabel én gang (et husket svar og det friske deler samme hentning). */
+function loadStandardDataTable(): Promise<void> {
+  standardLoading ??= loadWithRetry(() =>
+    import("./StandardDataTable.tsx").then((m) => ({ default: m.StandardDataTable as unknown as ComponentType<AnyProps> })),
+  ).then(
+    (m: { default: ComponentType<AnyProps> }) => {
+      LoadedStandardDataTable = m.default;
+    },
+    (err: unknown) => {
+      standardLoading = null;
+      throw err;
+    },
+  );
+  return standardLoading;
+}
+
+export interface StandardTableEngine extends TableEngine {
+  /** Tabellens egen kontakt er tændt, og den færdige tabel er hentet. */
+  standard: boolean;
+}
+
+/**
+ * Motoren for en tabel med egen kontakt (`table_<id>_9329`).
+ *
+ * Slukket kontakt = præcis som før: rytterdatabasen og Trup følger den fælles
+ * `tanstack_table_9074` (`shared: true`); alle andre tegner den nuværende tabel uden
+ * at vente på noget.
+ *
+ * #9516: kun det friske svar for den indloggede spiller kan tænde den færdige tabel.
+ * Et husket "tændt" på enheden henter kun modulet i forvejen og venter højst
+ * FLAG_WAIT_CAP_MS på svaret. Enheden kan deles af flere spillere, og kontakten kan
+ * være slukket siden sidst; et husket svar må derfor aldrig låse tabellen.
+ */
+export function useTableEngine(id: TableId, { shared = false }: { shared?: boolean } = {}): StandardTableEngine {
+  const base = useTanstackTableEngine(shared);
+  const { rowsShown } = base;
+  const [standard, setStandard] = useState<boolean | null>(() => (readStandardOn(defaultEngineStorage(), id) ? null : false));
+  useEffect(() => {
+    let current = true;
+    const choose = (on: boolean) => {
+      if (current) setStandard((prev) => decideEngine(prev, on, rowsShown.current));
+    };
+    // Kun en forhåndshentning: valget venter på det friske svar herunder.
+    if (readStandardOn(defaultEngineStorage(), id)) {
+      loadStandardDataTable().catch(() => {
+        // catch-ok: det friske svar henter igen, hvis kontakten er tændt.
+      });
+    }
+    const cap = setTimeout(() => {
+      if (current) setStandard((prev) => engineAfterCap(prev));
+    }, FLAG_WAIT_CAP_MS);
+    void fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
+      if (!current) return;
+      const on = flags[tableFlagKey(id)] === true;
+      writeStandardOn(defaultEngineStorage(), id, on);
+      if (!on) return choose(false);
+      return loadStandardDataTable().then(
+        () => choose(true),
+        () => choose(false),
+      );
+    });
+    return () => {
+      current = false;
+      clearTimeout(cap);
+    };
+  }, [id, rowsShown]);
+  if (standard === true) return { ...base, on: true, ready: true, standard: true };
+  return { ...base, ready: standard === false && base.ready, standard: false };
 }
 
 export function EngineDataTable({
   engine,
   hiddenColumns = null,
+  standardProps = undefined,
   ...props
-}: { engine: TableEngine; hiddenColumns?: Iterable<string> | null } & AnyProps) {
+}: {
+  engine: TableEngine & { standard?: boolean };
+  hiddenColumns?: Iterable<string> | null;
+  /** #9329: det, kun den færdige tabel bruger (tableId, phoneDefaults, legacyColumns ...). */
+  standardProps?: AnyProps;
+} & AnyProps) {
   const hasRows = Array.isArray(props.rows) && props.rows.length > 0;
   // Låsen sættes i samme commit, som rækkerne tegnes i (før browseren maler).
   useLayoutEffect(() => {
     if (hasRows) engine.rowsShown.current = true; // eslint-disable-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [hasRows, engine.rowsShown]);
+  const Standard = engine.standard ? LoadedStandardDataTable : null;
+  if (Standard) return <Standard {...props} {...standardProps} />;
   const Tanstack = engine.on ? LoadedTanstackDataTable : null;
   if (!Tanstack) return <DataTable {...props} />;
   return <Tanstack {...props} hiddenColumns={hiddenColumns} />;
