@@ -197,7 +197,7 @@ export function makeAnonVitalReporter({
   const landingPath = landingPathOf(win);
   const device = deviceClass(win);
   return (metric: Metric) => {
-    let allowed = false;
+    let allowed: boolean;
     try {
       allowed = isAllowed();
     } catch {
