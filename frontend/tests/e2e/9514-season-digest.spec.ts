@@ -62,3 +62,24 @@ test("slukket kontakt: skiftets ni beskeder som før", async ({ page }) => {
   await expect(page.getByText("Sæson 6 er slut, sæson 7 er i gang")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: /Mine/ })).toContainText("10");
 });
+
+test("kun sæsonkontakten: under Ulæste bliver den udfoldede skiftelinje stående", async ({ page }) => {
+  await installNetworkMocks(page);
+  await installInbox(page, [...SEASON_ROWS, ...OTHER_ROWS], { season_digest_9514: true });
+  await stabilizePage(page);
+  await login(page);
+  await page.goto("/notifications?mineFilter=unread");
+  await page.getByText("Sæson 6 er slut, sæson 7 er i gang").click();
+  await expect(page.getByText("Anton Prøve").first()).toBeVisible();
+  await expect(page.getByText("Sæson 6 er slut, sæson 7 er i gang")).toBeVisible();
+});
+
+test("et klik på oprykningen til holdet markerer kun skiftets egen besked læst", async ({ page }) => {
+  const promoted = SEASON_ROWS.map((item) => item.type !== "season_started" ? item : {
+    ...item, metadata: { ...(item.metadata as Record<string, unknown>), squadPromotions: [{ squad: "senior", names: ["Ib Opryk"], overLimit: true }] },
+  });
+  const inbox = await open(page, { season_digest_9514: true }, promoted);
+  await page.getByRole("link", { name: "Dit seniorhold er over loftet. Se truppen." }).click();
+  await expect.poll(() => inbox.writes.length).toBe(1);
+  expect(inbox.writes[0].ids).toEqual(["notif-9514-ss"]);
+});

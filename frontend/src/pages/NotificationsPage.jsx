@@ -783,7 +783,7 @@ export default function NotificationsPage() {
   const messageCount = countInboxMessages(notifications, digestOptions).total;
 
   const mineEntries = /** @type {any[]} */ (buildInboxEntries(notifications, digestOptions, n => {
-    if (mineFilter === "unread") return !n.is_read || (Boolean(digestOptions.academy) && openedIds.has(n.id));
+    if (mineFilter === "unread") return !n.is_read || (Boolean(digestOptions.academy || digestOptions.season) && openedIds.has(n.id));
     const types = MINE_FILTER_TYPES[mineFilter];
     if (!types) return true;
     const matchesType = types.includes(n.type);
@@ -1048,7 +1048,7 @@ export default function NotificationsPage() {
                   if (entry.any_unread) markManyRead(ids);
                   // #9514: med kontakten tændt bliver en udfoldet samlet linje stående
                   // under "Ulæste". Slukket opfører alle grupper sig som før.
-                  if (digestOptions.academy) setOpenedIds(prev => new Set([...prev, ...ids]));
+                  if (digestOptions.academy || digestOptions.season) setOpenedIds(prev => new Set([...prev, ...ids]));
                   toggleAggregate(entry.key);
                 };
                 return (
@@ -1099,7 +1099,11 @@ export default function NotificationsPage() {
                         )}
                         {entry.digest?.squadPromotions && (
                           <SeasonSquadPromotions promotions={entry.digest.squadPromotions}
-                            onOpenSquad={() => { if (entry.any_unread) markManyRead(ids); }} />
+                            onOpenSquad={() => {
+                              // Kun skiftets egen besked: resten af linjen er ikke set, før den foldes ud.
+                              const anchor = entry.items.find(item => item.type === "season_started");
+                              if (anchor && !anchor.is_read) markRead(anchor.id);
+                            }} />
                         )}
                         <p className={ROW_META}>
                           {isOneEvent
