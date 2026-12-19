@@ -123,6 +123,7 @@ function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, rac
         racingToday: racingToday?.[r.id] != null,
       };
     });
+    // eslint-disable-next-line react-hooks/purity -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
     return buildDevelopmentRows({ runs: runs as XpReceipt[], riders, todayKey: copenhagenDayKey(Date.now()), seasonGains });
   }, [fixture, runs, roster, estimateFor, seasonGains, racingToday, ageFor]);
 

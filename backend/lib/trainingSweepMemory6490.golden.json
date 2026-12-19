@@ -1,5 +1,5 @@
 {
-  "_note": "#6490 B frozen golden: trainingSweepMemory6490.harness.js run on the merge base (no switch there), switch value ignored. Never regenerate with the new code.",
+  "_note": "#6490 B frozen golden: trainingSweepMemory6490.harness.js run on the merge base (no switch there), switch value ignored. Never regenerate with the new code. Regenereret #9339 (9/12): kun rider_condition.injury_race_days_left er aendret (taeller ikke den koerte dag). Bevis: med den gamle formel giver koden praecis de gamle tal; alt andet er bit-identisk.",
   "mergeBase": "82bdf0a3bf37a0b8fb953a73da8c506a0b670a98",
   "scenarios": {
     "aften_etape_koert": {
@@ -340,8 +340,8 @@
         "status": "complete"
       },
       "answers": "babba37b7e523feb3a58",
-      "writes": "f0eeda792e35b46e5928",
-      "state": "4c2187f87e83a63d48aa",
+      "writes": "aef1bb0a8a753b5bb063",
+      "state": "f456e1c15b66dc66452a",
       "reads": "f2b3979d23a03031c932",
       "unsupported": [],
       "sweeps": [
@@ -545,8 +545,8 @@
         "status": "complete"
       },
       "answers": "1c5e962b0283c568a396",
-      "writes": "bc7ac2b4cfbd29ee61a1",
-      "state": "93e1b1922bd08a03216e",
+      "writes": "c3cb26ce9c4895f60e3f",
+      "state": "1361e6a04cb5dae1881f",
       "reads": "14f361ce24434d03b8c0",
       "unsupported": [],
       "sweeps": [
@@ -1185,8 +1185,8 @@
         "status": "complete"
       },
       "answers": "e7a80e9b4c9bb31151b3",
-      "writes": "acf417366b7685cbe531",
-      "state": "29f002f4636dee56ab6c",
+      "writes": "47c5244676dafa41a89d",
+      "state": "ca2bfeebc8f2ceee1b62",
       "reads": "99aa0eccd3bc84fa52d4",
       "unsupported": [],
       "sweeps": [
@@ -1569,8 +1569,8 @@
         "status": "complete"
       },
       "answers": "926cd216f3ae978fed10",
-      "writes": "3344f45d5edd3d85ce8d",
-      "state": "205547df79805eea758d",
+      "writes": "96fe98df0c300bd5ecc5",
+      "state": "9ad7a7bd16ba497c7117",
       "reads": "960ae41e7dd1dc9a5570",
       "unsupported": [],
       "sweeps": [

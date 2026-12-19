@@ -1,0 +1,39 @@
+{
+  "version": "1.61",
+  "date": "2026-04-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ny 'Udvikling'-tab på rytterprofilen med graf for UCI…",
+        "body": "Ny 'Udvikling'-tab på rytterprofilen med graf for UCI-point over tid"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Stats-udvikling kan nu vises som graf for hver af ryt…",
+        "body": "Stats-udvikling kan nu vises som graf for hver af rytterens 14 evner"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Fanen viser også de seneste historiske datapunkter fr…",
+        "body": "Fanen viser også de seneste historiske datapunkter fra sync-historikken"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp og FAQ er opdateret med forklaring af udvikling…",
+        "body": "Hjælp og FAQ er opdateret med forklaring af udviklingsfanen på rytterprofilen"
+      }
+    }
+  ]
+}

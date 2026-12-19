@@ -332,6 +332,7 @@ async function main() {
     kollisioner: loaded.kollisioner,
     tilstand: mode === "db" ? "db" : "plan",
     unassessed: loaded.unassessed ?? [],
+    seasonNumber: mode === "db" ? loaded.seasonNumber : null, // #9431: §6's strenge port fra S7
   });
   if (mode === "db") rapport.seasonNumber = loaded.seasonNumber;
 

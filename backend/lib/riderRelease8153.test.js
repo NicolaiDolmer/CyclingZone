@@ -24,10 +24,27 @@ function fakeSupabase(state, { failTable = null } = {}) {
       default: return true;
     }
   };
-  return {
+  const client = {
     calls,
-    // Ingen RPC'er: generatoren falder tilbage til almindelige skrivninger (som i raceEntryGenerator.test.js).
-    rpc: async (name) => ({ data: null, error: { message: `function ${name} does not exist` } }),
+    // Batchen afvises, saa generatoren bruger per-enheds-vejen (som i raceEntryGenerator.test.js).
+    // #9504: per-enheds-indsaetningen (EEN enhed, kun inserts) gaar gennem RPC'en under holdlaasen;
+    // her skriver den som en almindelig upsert.
+    rpc: async (name, params) => {
+      const units = params?.p_units || [];
+      // #9504 (kontrol 6): generatorens versionstjek (tom batch) svarer som den nye RPC.
+      if (!units.length) return { data: { inserted: 0, removed: 0, role_updated: 0, skipped_cleared: [], skipped_moves: [] }, error: null };
+      const u = units[0] || {};
+      const insertOnly = units.length === 1 && !(u.vacate || []).length && !(u.deletes || []).length && !(u.promotions || []).length;
+      if (name !== "apply_race_entry_unit_batch" || !insertOnly) {
+        return { data: null, error: { message: "batch rejected (test mock: per-unit path)" } };
+      }
+      const rows = (u.inserts || []).map((i) => ({
+        race_id: u.race_id, rider_id: i.rider_id, team_id: params.p_team_id, race_role: i.race_role, is_auto_filled: true,
+        ...(i.auto_filled_source !== undefined ? { auto_filled_source: i.auto_filled_source } : {}),
+      }));
+      const { error } = await client.from("race_entries").upsert(rows);
+      return error ? { data: null, error } : { data: { inserted: rows.length, removed: 0, role_updated: 0, skipped_cleared: [], skipped_moves: [] }, error: null };
+    },
     from(table) {
       calls.push(table);
       const q = { filters: [], range: null, head: false };
@@ -64,17 +81,15 @@ function fakeSupabase(state, { failTable = null } = {}) {
       return api;
     },
   };
+  return client;
 }
 
 const flagOn = { key: "release_defer_8153", value: "on" };
 const pending = (riderId, status = "pending") => ({ id: `pr-${riderId}`, rider_id: riderId, team_id: "t1", race_id: "S", status });
 
-test("8153: slukket kontakt = tomt saet uden opslag i pending_rider_releases (uaendret mod main)", async () => {
+test("8153: slukket kontakt skjuler ikke systemets ventende frigivelser (#9258)", async () => {
   const state = { app_config: [{ key: "release_defer_8153", value: "off" }], pending_rider_releases: [pending("r1")] };
-  const supabase = fakeSupabase(state);
-  const ids = await loadLeavingRiderIds8153(supabase);
-  assert.equal(ids.size, 0);
-  assert.ok(!supabase.calls.includes("pending_rider_releases"), "tabellen laeses ikke, naar kontakten er slukket");
+  assert.deepEqual([...(await loadLeavingRiderIds8153(fakeSupabase(state)))], ["r1"]);
 });
 
 test("8153: taendt kontakt = kun aktive bestillinger (udfoerte taeller ikke)", async () => {
@@ -137,17 +152,17 @@ function laterRaceState({ flag = "on" } = {}) {
   return state;
 }
 
-test("8153: generatoren auto-udtager ALDRIG en rytter med bestilt frigivelse til et senere loeb", async () => {
-  const state = laterRaceState({ flag: "on" });
+for (const flag of ["on", "off"]) test(`8153: generatoren auto-udtager ALDRIG en rytter med ventende frigivelse til et senere loeb (kontakten ${flag})`, async () => {
+  const state = laterRaceState({ flag });
   await runRaceEntryGenerator({ supabase: fakeSupabase(state), seasonId: "s1", dryRun: false, now: NOW, notify: async () => ({ delivered: true }) });
   const picked = state.race_entries.filter((e) => e.race_id === "L").map((e) => e.rider_id);
   assert.ok(picked.length > 0, "de oevrige ryttere udtages stadig");
   assert.ok(!picked.includes("t1-r0"), "den afgaaende rytter er ikke kandidat");
 });
 
-test("8153: slukket kontakt = generatoren som i dag (den staerkeste rytter udtages)", async () => {
-  const state = laterRaceState({ flag: "off" });
+test("8153: uden ventende frigivelser udtager generatoren den staerkeste rytter som foer", async () => {
+  const state = { ...laterRaceState({ flag: "off" }), pending_rider_releases: [] };
   await runRaceEntryGenerator({ supabase: fakeSupabase(state), seasonId: "s1", dryRun: false, now: NOW, notify: async () => ({ delivered: true }) });
   const picked = state.race_entries.filter((e) => e.race_id === "L").map((e) => e.rider_id);
-  assert.ok(picked.includes("t1-r0"), "uden kontakten er der ingen bestillinger at tage hensyn til");
+  assert.ok(picked.includes("t1-r0"), "ingen ventende frigivelser at tage hensyn til");
 });

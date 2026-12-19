@@ -30,7 +30,7 @@ import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import RiderBadges from "../rider/RiderBadges.jsx";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
 import { PrognosisValue } from "../rider/PotentialEstimate.tsx";
-import { prognosisViewOf } from "../../lib/potentialEstimateDisplay.ts";
+import { prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../lib/potentialEstimateDisplay.ts";
 import { useScouting } from "../../lib/useScouting.js";
 import { ABILITY_SELECT } from "../../lib/abilities.js";
 import { statPlateStyle, statStyle } from "../../lib/statColor.js";
@@ -46,6 +46,7 @@ import { reportActionFailure } from "../../lib/actionTelemetry.js";
 import { deriveRaceStatus } from "../../lib/raceHubLogic.js";
 import { authHeaders, supabase } from "../../lib/supabase.ts";
 import { apiFetch } from "../../lib/apiFetch.ts";
+import { registerViewerCache } from "../../lib/viewerCacheRegistry.ts";
 import {
   RECENT_WINDOW_DAYS, buildRiderHoverCardModel, canHover, placeHoverCard, summarizeRecentResults,
 } from "../../lib/riderHoverCardModel.ts";
@@ -123,7 +124,7 @@ const API = import.meta.env.VITE_API_URL;
  */
 const fatigueNowCache = new Map<string, { at: number; promise: Promise<FatigueNowResult> }>();
 
-function loadFatigueNow(riderId: string): Promise<FatigueNowResult> {
+export function loadFatigueNow(riderId: string): Promise<FatigueNowResult> {
   const hit = fatigueNowCache.get(riderId);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.promise;
   const promise = fetchRiderCardFatigueNow({
@@ -134,7 +135,10 @@ function loadFatigueNow(riderId: string): Promise<FatigueNowResult> {
     fetcher: (url, init) => apiFetch(url, init),
   });
   // Kun et tal huskes; en streg proeves igen ved naeste aabning.
-  void promise.then((r) => { if (!r || r.fatigue === null) fatigueNowCache.delete(riderId); });
+  // Kun egen post slettes: efter et kontoskift kan id'et allerede pege på den nye kontos løfte.
+  void promise.then((r) => {
+    if ((!r || r.fatigue === null) && fatigueNowCache.get(riderId)?.promise === promise) fatigueNowCache.delete(riderId);
+  });
   fatigueNowCache.set(riderId, { at: Date.now(), promise });
   return promise;
 }
@@ -153,7 +157,7 @@ function useLiveFatigue(riderId: string, data: RiderCardData | null): number | n
 }
 
 async function fetchRiderCard(riderId: string, viewerTeamId: string | null): Promise<RiderCardData | null> {
-  let userId: string | null = null;
+  let userId: string | null;
   try {
     const { data } = await db.auth.getSession();
     userId = data?.session?.user?.id ?? null;
@@ -242,10 +246,19 @@ export function loadRiderCard(riderId: string, viewerTeamId: string | null): Pro
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.promise;
   const promise = fetchRiderCard(riderId, viewerTeamId);
   // En fejl huskes ikke: naeste aabning proever igen.
-  promise.catch(() => cardCache.delete(key));
+  // Kun egen post slettes: efter et kontoskift kan nøglen allerede pege på den nye kontos løfte.
+  promise.catch(() => { if (cardCache.get(key)?.promise === promise) cardCache.delete(key); });
   cardCache.set(key, { at: Date.now(), promise });
   return promise;
 }
+
+/** #6494: kortets svar og egne rytteres træthed gælder den indloggede konto; begge glemmes ved
+ * et reelt kontoskift (registret i viewerCacheRegistry.ts). */
+export function clearRiderCardCaches() {
+  cardCache.clear();
+  fatigueNowCache.clear();
+}
+registerViewerCache(clearRiderCardCaches);
 
 export function forgetRiderCard(riderId: string) {
   for (const key of cardCache.keys()) if (key.startsWith(`${riderId}|`)) cardCache.delete(key);
@@ -303,7 +316,8 @@ const JERSEY_VAR: Record<JerseyDayType, string> = {
 // #7986: andres ryttere får holdets scoutede skøn og "Scouted N times" (samme
 // komponent og samme svar som rytterprofilens hero, RiderProfileHero showLooks).
 function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) {
-  const { t } = useTranslation();
+  // #8024: "scouting" er ikke forudindlæst; uden navnerummet viste kortet nøglen selv.
+  const { t } = useTranslation(["rider", "scouting"]);
   const scouting = useScouting();
   const prognosis = prognosisViewOf(scouting.estimateFor(riderId));
   return (
@@ -312,9 +326,13 @@ function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) 
         <span className={LABEL}>{t("rider:header.potential")}</span>
         <ScoutablePotentiale rider={{ id: riderId }} scouting={scouting} showLooks={!isOwn} />
       </div>
+      {/* #8024: egne ryttere scoutes ikke (kontakten bought_keeps_knowledge_8024). */}
+      {isOwn && scouting.ownRidersLearnOnly && (
+        <p className="mt-1.5 mb-0 text-2xs text-cz-3" data-rider-hover-learn-own="">{t("scouting:potentialEstimate.learnOwnRiders")}</p>
+      )}
       {prognosis && (
         <div className="mt-2 flex items-center justify-between gap-3" data-rider-hover-prognosis="">
-          <span className={LABEL} title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</span>
+          <span className={LABEL} title={t(prognosisTitleKey(prognosis))}>{t(prognosisLabelKey(prognosis))}</span>
           <PrognosisValue view={prognosis} />
         </div>
       )}

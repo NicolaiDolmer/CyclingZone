@@ -40,7 +40,7 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import ErrorState from "../../ui/ErrorState.jsx";
 import Button from "../../ui/Button.jsx";
 import PotentialEstimate, { PotentialLabel, PrognosisValue } from "../PotentialEstimate";
-import { potentialViewOf, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
+import { potentialViewOf, prognosisLabelKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import { useDevelopmentXpEnabled } from "../../../lib/developmentXpFlag.ts"; // #8476
 import { latestReceiptRun, reportRowsByRider, receiptGainDay, abilityReceipt } from "../../../lib/trainingReport.js";
 import { ABILITY_CATEGORIES } from "../../../lib/abilities.js";
@@ -294,7 +294,7 @@ function GrowthCard({ primaryLabel, growth, totalPoints, trackedSince, projectio
       : []),
     // #8523: den samlede prognose (kun egne ryttere).
     ...(prognosisView
-      ? [{ label: t("riders:potentialNumber.prognosis"), value: <PrognosisValue view={prognosisView} />, cls: "font-normal" }]
+      ? [{ label: t(prognosisLabelKey(prognosisView)), value: <PrognosisValue view={prognosisView} />, cls: "font-normal" }]
       : []),
   ];
   return (
@@ -319,8 +319,11 @@ function GrowthCard({ primaryLabel, growth, totalPoints, trackedSince, projectio
 // næste point som "x / y XP" på den neutrale XP-bjælke. Rækkerne er AbilityReceiptRow
 // og withXpLines, ikke en ny visning. Sæsontallet kommer fra de registrerede snapshots,
 // så det er det samme tal som Vækst-kortet.
-function AbilityXpCard({ rider, xpBars, seasonGainsByAbility, trainingHistory, todayRun, t }) {
+function AbilityXpCard({ rider, xpBars, seasonGainsByAbility, trainingHistory, historyState, todayRun, t }) {
   const [nowMs] = useState(() => Date.now());
+  // #8389: uden dagens kørsel kommer "Seneste" fra historikken. Mens den hentes, eller
+  // når den fejlede, er kolonnen ukendt, og en tom kolonne ville ligne "ingen træning".
+  const historyNeeded = todayRun == null && historyState !== "ready";
   const receiptRun = latestReceiptRun(todayRun, trainingHistory?.runs);
   const runRow = reportRowsByRider(receiptRun)[rider.id] ?? null;
   const dayRow = runRow?.trained_now ?? runRow;
@@ -336,6 +339,16 @@ function AbilityXpCard({ rider, xpBars, seasonGainsByAbility, trainingHistory, t
       dayXpByAbility(dayRow?.activities ?? runRow?.activities),
     ).map((row) => [row.ability, row]),
   );
+  if (historyNeeded) {
+    return (
+      <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]" data-testid="development-xp-abilities-card">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 mb-[11px]">
+          {t("profile.development.xp.title")}
+        </h3>
+        <TrainingHistoryPending state={historyState} onRetry={trainingHistory?.refresh} lines={4} t={t} />
+      </div>
+    );
+  }
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]" data-testid="development-xp-abilities-card">
       <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0 mb-[11px]">
@@ -382,8 +395,28 @@ function ReadingCard({ viewer, growth, primaryLabel, t }) {
   );
 }
 
+// ── Træningshistorik undervejs eller fejlet (#8389) ───────────────────────────────
+// Rytterprofilen henter først historikken, når fanen åbnes. Indtil svaret er der, vises
+// indlæsning for netop de dele, der bygger på den; et fejlet svar er en fejl med
+// "Prøv igen". Ingen af dem må ligne et målt "ingen træning".
+function TrainingHistoryPending({ state, onRetry, lines = 1, t }) {
+  if (state === "error") {
+    return (
+      <div role="alert" className="flex items-center gap-2 flex-wrap text-2xs text-cz-2">
+        <span>{t("profile.development.log.trainingLoadError")}</span>
+        {onRetry ? <Button variant="secondary" size="sm" onClick={() => onRetry()}>{t("page.retry")}</Button> : null}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-label={t("profile.training.loading")} className={lines > 1 ? "w-full" : "w-[180px]"}>
+      <SkeletonLines lines={lines} />
+    </div>
+  );
+}
+
 // ── Udviklingslog ────────────────────────────────────────────────────────────────
-function LogCard({ viewer, entries, t }) {
+function LogCard({ viewer, entries, historyState, onRetryHistory, t }) {
   return (
     <div className="bg-cz-card border border-cz-border rounded-cz py-[15px] px-[17px]">
       <div className="flex items-baseline justify-between gap-2 flex-wrap mb-0.5">
@@ -404,7 +437,7 @@ function LogCard({ viewer, entries, t }) {
                   ? t("profile.development.log.seasonNow", { n: e.season })
                   : t("season.row", { n: e.season })}
               </span>
-              {e.plan && (
+              {e.plan && !(e.isCurrent && historyState !== "ready") && (
                 <span className="inline-flex items-center font-mono text-3xs font-bold tracking-[0.03em] px-2 py-[2px] rounded-full bg-cz-accent/12 text-cz-accent-t">
                   {t(`profile.training.focus.${e.plan.focus}`)}
                   {e.plan.intensity ? ` · ${t(`training.intensity_${e.plan.intensity}`)}` : ""}
@@ -421,11 +454,15 @@ function LogCard({ viewer, entries, t }) {
                   <b className="font-mono tabular-nums text-cz-success">+{g.delta}</b>
                 </span>
               ))}
-              <span className="text-2xs text-cz-3">
-                {e.gainDays > 0
-                  ? t("profile.development.log.note", { days: e.gainDays, window: HISTORY_DAYS })
-                  : t("profile.development.log.noTraining")}
-              </span>
+              {e.isCurrent && historyState !== "ready" ? (
+                <TrainingHistoryPending state={historyState} onRetry={onRetryHistory} t={t} />
+              ) : (
+                <span className="text-2xs text-cz-3">
+                  {e.gainDays > 0
+                    ? t("profile.development.log.note", { days: e.gainDays, window: HISTORY_DAYS })
+                    : t("profile.development.log.noTraining")}
+                </span>
+              )}
             </div>
           </div>
         ))
@@ -496,6 +533,12 @@ export default function RiderDevelopmentTab({ rider, history = [], onRetry, type
   // kun for indeværende sæson (trænings-historikken dækker de seneste 30 dage —
   // at mappe den på ældre sæsoner ville gætte).
   const runEntries = viewer === "own" ? riderHistoryFromRuns(trainingHistory?.runs ?? [], rider?.id) : [];
+  // #8389: historikken hentes først, når fanen åbnes. "loading"/"error" må ikke læses
+  // som nul træningsdage. Fremmede ryttere bruger den ikke og er altid "ready".
+  const historyState = viewer !== "own" ? "ready"
+    : trainingHistory?.loading ? "loading"
+    : trainingHistory?.error ? "error"
+    : "ready";
   const logEntries = [...segments].reverse().filter((seg) => seg.season != null).map((seg) => {
     const isCurrent = seg.season === currentSeason;
     return {
@@ -532,11 +575,12 @@ export default function RiderDevelopmentTab({ rider, history = [], onRetry, type
           xpBars={xpBars}
           seasonGainsByAbility={seasonGainsByAbility}
           trainingHistory={trainingHistory}
+          historyState={historyState}
           todayRun={training?.todayRun ?? null}
           t={t}
         />
       )}
-      <LogCard viewer={viewer} entries={logEntries} t={t} />
+      <LogCard viewer={viewer} entries={logEntries} historyState={historyState} onRetryHistory={trainingHistory?.refresh} t={t} />
     </div>
   );
 }

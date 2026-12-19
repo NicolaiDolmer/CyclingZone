@@ -17,6 +17,7 @@ import { abilitySeries } from "../../lib/proAbilityHistory.js";
 import { MAX_SAVED_FILTERS } from "../../lib/savedRiderFilters.js";
 import { PRO_SAMPLE_ABILITIES, PRO_SAMPLE_SEASONS, PRO_SAMPLE_FILTER_KEYS } from "../../lib/pro/proSampleData.ts";
 import type { ProBenefit } from "../../lib/pro/proAccess.ts";
+import { isPlayApp } from "../../pwa/playApp.ts";
 import { AbilityRow, SeasonAxis, type HistoryPoint } from "./AbilityHistoryRows.tsx";
 
 interface BoxProps { className?: string; children?: ReactNode }
@@ -41,6 +42,8 @@ interface Props {
 
 export default function ProBenefitsSection({ benefit, onBenefitChange }: Props) {
   const { t } = useTranslation("pro");
+
+  if (isPlayApp()) return null; // #6584
 
   return (
     <Section>

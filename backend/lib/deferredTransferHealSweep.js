@@ -21,9 +21,9 @@
 // opdatér hvis pending_team_id stadig peger hvor vi læste), så en genkørsel
 // finder pending_team_id=null → 0 rows → 0 healed.
 
-import { fetchAllRows } from "./supabasePagination.js";
-import { getRidersInActiveStageRace, flushParkedRider } from "./stageRaceTransferDefer.js";
-import { reconcileHeldSaleEscrows } from "./saleEscrowFlow6181.js";
+import { fetchAllRows, fetchAllRowsChunkedIn, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
+import { getRidersInActiveStageRace, flushParkedRider, prepareReleaseAfterRace } from "./stageRaceTransferDefer.js";
+import { reconcileHeldSaleEscrows, refundSaleEscrowsForReleasedRiders } from "./saleEscrowFlow6181.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
 // #8153: kun konstanter og rene hjaelpere herfra; kontakten laeses aldrig paa
@@ -135,13 +135,23 @@ async function withPendingReleases(supabase, now, result, notifyTeamOwner) {
 // Her (og ikke i riderReleaseDefer8153.js), fordi raceRunner kalder den ved loebets
 // finalisering, og udfoerelsen er uafhaengig af kontakten release_defer_8153.
 
+// Navnene bruges kun i beskeden til holdet. Et sæsonskifte kan give mange ventende
+// frigivelser paa een gang (#9258), saa opslaget deles i bidder, og en fejlet bid koster
+// kun navnene, aldrig frigivelserne.
 async function loadRiderNames(supabase, riderIds) {
   const ids = [...new Set((riderIds || []).filter(Boolean))];
-  if (!ids.length) return new Map();
-  // pagination-safe: kun ryttere med en ventende frigivelse (een aktiv pr. rytter, faa i alt).
-  const { data, error } = await supabase.from("riders").select("id, firstname, lastname").in("id", ids);
-  if (error) throw new Error(`pendingRelease rider lookup failed: ${error.message}`);
-  return new Map((data || []).map((r) => [r.id, fullName(r)]));
+  const names = new Map();
+  for (let i = 0; i < ids.length; i += SUPABASE_IN_CHUNK_SIZE) {
+    try {
+      const rows = await fetchAllRowsChunkedIn(ids.slice(i, i + SUPABASE_IN_CHUNK_SIZE), (chunk) =>
+        supabase.from("riders").select("id, firstname, lastname").in("id", chunk).order("id"));
+      for (const r of rows) names.set(r.id, fullName(r));
+    } catch (err) {
+      // best-effort: se ovenfor; fejlen logges, og beskeden sendes uden navn.
+      console.error(`[pendingRelease8153] navneopslag fejlede: ${errorMessage(err)}`);
+    }
+  }
+  return names;
 }
 
 /**
@@ -149,6 +159,8 @@ async function loadRiderNames(supabase, riderIds) {
  * loebstilmeldinger og send beskeden. Returnerer true, hvis rytteren blev frigivet nu.
  */
 async function executeOne(supabase, row, { now, notifyTeamOwner, riderName }) {
+  // #9258: en tilbageholdt pension og systemets egne raekker goeres faerdige foer frigivelsen.
+  const system = await prepareReleaseAfterRace(supabase, row, { now });
   const { data: result, error } = await supabase.rpc("execute_pending_rider_release_8153", {
     p_release_id: row.id,
     p_now: now.toISOString(),
@@ -157,14 +169,16 @@ async function executeOne(supabase, row, { now, notifyTeamOwner, riderName }) {
   if (result?.status !== "executed") return false;
 
   await clearFutureRaceEntriesSafe({ supabase, riderId: row.rider_id, label: "pending_release_8153" });
-  const notice = buildKeyedNotification({
+  // #6181 hul 6: var han solgt og ventede paa holdskiftet, faar koeberen pengene tilbage (een gang).
+  if (system.bySystem) await refundSaleEscrowsForReleasedRiders(supabase, [row.rider_id], { now, sourcePath: "pendingRelease.saleEscrowRefund" });
+  const notice = system.notice ?? buildKeyedNotification({
     titleCode: "notif.riderReleaseExecuted.title",
     messageCode: "notif.riderReleaseExecuted.message",
     messageParams: { rider: riderName ?? "" },
     metadata: { riderId: row.rider_id, raceId: row.race_id },
   });
   try {
-    await notifyTeamOwner(row.team_id, PENDING_RELEASE_NOTIFICATION_TYPE, notice.title, notice.message, row.rider_id, notice.metadata);
+    await notifyTeamOwner(row.team_id, system.notice?.type ?? PENDING_RELEASE_NOTIFICATION_TYPE, notice.title, notice.message, row.rider_id, notice.metadata);
   } catch (notifyErr) {
     // best-effort: frigivelsen er udfoert; en fejlet besked logges, men taeller ikke som en fejlet udfoerelse.
     console.error(`[pendingRelease8153] beskeden ved udfoerelse fejlede (${row.rider_id}): ${errorMessage(notifyErr)}`);
@@ -178,7 +192,9 @@ async function executeRows(supabase, rows, { now, notifyTeamOwner }) {
   const names = await loadRiderNames(supabase, rows.map((r) => r.rider_id));
   for (const row of rows) {
     try {
-      if (await executeOne(supabase, row, { now, notifyTeamOwner, riderName: names.get(row.rider_id) })) stats.executed += 1;
+      // Mangler navnet (fejlet bid), forsoeges han een gang alene, saa beskeden helst ikke staar uden navn.
+      const riderName = names.get(row.rider_id) ?? (await loadRiderNames(supabase, [row.rider_id])).get(row.rider_id);
+      if (await executeOne(supabase, row, { now, notifyTeamOwner, riderName })) stats.executed += 1;
     } catch (err) {
       // best-effort pr. raekke: een fejl maa ikke stoppe resten. Fejlen taelles (failed/errors) og logges.
       stats.failed += 1;
@@ -203,7 +219,7 @@ export async function executePendingReleasesForRace(supabase, race, { now = new 
   if (!race?.id || race.race_type !== "stage_race") return empty;
   const { data, error } = await supabase
     .from(PENDING_RELEASES_TABLE)
-    .select("id, rider_id, team_id, race_id")
+    .select("id, rider_id, team_id, race_id, ordered_by")
     .eq("race_id", race.id)
     .eq("status", "pending");
   if (error) {
@@ -231,7 +247,7 @@ export async function runPendingReleaseHealSweep(supabase, { now = new Date(), n
   try {
     rows = await fetchAllRows(() => supabase
       .from(PENDING_RELEASES_TABLE)
-      .select("id, rider_id, team_id, race_id")
+      .select("id, rider_id, team_id, race_id, ordered_by")
       .eq("status", "pending")
       .order("id"));
   } catch (err) {

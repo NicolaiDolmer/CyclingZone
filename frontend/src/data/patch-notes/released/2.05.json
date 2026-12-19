@@ -1,0 +1,39 @@
+{
+  "version": "2.05",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Discord DM.",
+        "body": "Discord DM. Push til hvor du allerede er. Når en bot er konfigureret på serveren, modtager du direkte beskeder ved overbud, vundne auktioner og transfer-tilbud/-svar"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tilføj dit Discord bruger-ID under Profil → Discord I…",
+        "body": "Tilføj dit Discord bruger-ID under Profil → Discord Integration. Status-badge viser om DMs virker, og du kan sende en test-DM"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Opt-out",
+        "body": "Opt-out: slå DM'er fra hvis du foretrækker kun @mention i kanalen. Du kan altid skifte tilbage"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dashboard-nudge til managers uden Discord-ID (kan dis…",
+        "body": "Dashboard-nudge til managers uden Discord-ID (kan dismisses med ×)"
+      }
+    }
+  ]
+}

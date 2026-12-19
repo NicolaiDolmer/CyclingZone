@@ -1,0 +1,24 @@
+{
+  "version": "7.652",
+  "date": "2026-12-18",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Sign-up",
+      "rollout": "switched_on",
+      "area": "interface",
+      "en": {
+        "title": "A league place straight away",
+        "body": "New managers get a place in a league straight away, and leagues stay at 24 teams."
+      },
+      "da": {
+        "title": "En liga-plads med det samme",
+        "body": "Nye managere får straks en plads i en liga, og ligaerne bliver på 24 hold."
+      },
+      "refs": [
+        9307
+      ]
+    }
+  ]
+}

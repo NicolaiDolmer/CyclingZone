@@ -5,8 +5,9 @@
 //
 // #1823: alle mutationer tjekker res.ok, viser en mappet fejlbesked (toast), og
 // re-henter board'et bagefter (server-sandhed = optimistisk rollback ved fejl).
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { useSearchParams, Link } from "react-router";
+import { passNextMove } from "../../lib/leaveGuard.ts"; // #9504
 import { useTranslation } from "react-i18next";
 import { authHeaders } from "../../lib/supabase"; // #4348: kanonisk kopi
 import { apiFetch } from "../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
@@ -14,10 +15,10 @@ import ContextBand from "./ContextBand.jsx";
 import RaceColumn from "./RaceColumn.jsx";
 import AvailableRidersPool from "./AvailableRidersPool.jsx";
 import DivisionStartLists from "./DivisionStartLists.jsx";
-import { draftBindingMap, mergeBindingMaps, findSelectionOverlaps, groupColumnsByGameDay, shouldShowClearAllDialog, raceDayOverlaps, raceDayClashes, toDisplayRaceDay, isTrainNowLockedInColumn, trainNowLockSummary } from "../../lib/raceHubLogic.js";
+import { draftBindingMap, mergeBindingMaps, findSelectionOverlaps, groupColumnsByGameDay, shouldShowClearAllDialog, raceDayOverlaps, raceDayClashes, toDisplayRaceDay, isTrainNowLockedInColumn, trainNowLockSummary, dayClearImpact } from "../../lib/raceHubLogic.js";
 import TrainNowLockBanner from "./TrainNowLockBanner.tsx"; // #6383
 import { decodeDrag, dropAction } from "../../lib/raceHubDnd.js";
-import { resolveBoardRoles } from "../../lib/raceSelectionLogic.js";
+import { resolveBoardRoles, withClearedMark } from "../../lib/raceSelectionLogic.js";
 import ClearAllDialog from "./ClearAllDialog.jsx";
 import { reportLoadFailure } from "../../lib/actionTelemetry.js";
 import { isJsonContentType, responseContentType } from "../../lib/raceHubResponseGuard.ts";
@@ -48,8 +49,9 @@ function selectionDirty(draft, serverSel) {
 
 // #8811: `onDirtyChange` (valgfri) melder board'ets ugemte kladde til en indlejrende side (den nye
 // planlaegningsside), saa dens eget skift af visning kan spoerge foerst. Uden prop er board'et uaendret.
-/** @param {{ onDirtyChange?: (dirty: boolean) => void }} [props] */
-export default function RaceHubBoard({ onDirtyChange } = {}) {
+// #9504: `rememberClears` (kun den nye side): en kolonne ryddet og gemt huskes som ryddet.
+/** @param {{ onDirtyChange?: (dirty: boolean) => void, rememberClears?: boolean }} [props] */
+export default function RaceHubBoard({ onDirtyChange, rememberClears = false } = {}) {
   const { t } = useTranslation("races");
   const [params, setParams] = useSearchParams();
   const scope = params.get("scope") || "mine";
@@ -57,6 +59,18 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // #9504: laasen saettes, foer login-opslaget venter, saa et dobbeltklik aldrig sender to gem.
+  const busyRef = useRef(false);
+  const claimBusy = () => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
+    return true;
+  };
+  const releaseBusy = () => {
+    busyRef.current = false;
+    setBusy(false);
+  };
   const [error, setError] = useState(null); // { code, params } | null
   // Rod A (#1823): lokal redigerings-kladde pr. kolonne. add/remove/rolle muterer
   // kladden med det samme; den PUT'es kun når den er en GYLDIG udtagelse (auto-gem-
@@ -170,7 +184,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   // DivisionStartLists med sit eget read-only endpoint.
   useEffect(() => { if (scope === "mine") load(Number.isFinite(dayParam) ? dayParam : undefined); }, [load, dayParam, scope]);
   // Ugemte ændringer på board'et (afledt; delt af forlad-vagt + dag/scope-guard + UI-bar).
-  const boardDirty = (data?.columns || []).some((col) => selectionDirty(drafts[col.id], col.selection));
+  const boardDirty = (data?.columns || []).some((col) => selectionDirty(drafts[col.id], col.selection) || (rememberClears && drafts[col.id]?.cleared === true));
   // Skift af dag/scope viser andre kolonner → ryd kladder (de hører til de gamle løb).
   useEffect(() => { setDrafts({}); }, [dayParam, scope]);
   // #5159 (B1): PORTEN, ikke forlad-dialogen. Boardets drag/drop lever i
@@ -190,12 +204,19 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [boardDirty]);
-  useEffect(() => { onDirtyChange?.(boardDirty); }, [boardDirty, onDirtyChange]);
+  // Layout-effekt: siden kender kladden i samme opdatering, saa et hurtigt tilbage ogsaa spoerger (#9504).
+  useLayoutEffect(() => { onDirtyChange?.(boardDirty); }, [boardDirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   // In-app dag/scope-skift rydder kladderne (effekten ovenfor) → bekræft FØRST hvis ugemt,
   // ellers ryger ændringerne tavst (CodeRabbit). Afbryder manageren, sker skiftet ikke.
-  const confirmLeaveIfDirty = () => !boardDirty || window.confirm(t("racehub.leaveUnsaved"));
+  // #9504: et ja gaelder ogsaa den indlejrende sides vagt for netop dette skift (der spoerges kun én gang).
+  const confirmLeaveIfDirty = () => {
+    if (!boardDirty) return true;
+    const ok = window.confirm(t("racehub.leaveUnsaved"));
+    if (ok) passNextMove();
+    return ok;
+  };
   const setDay = (d) => { if (!confirmLeaveIfDirty()) return; params.set("day", String(d)); setParams(params, { replace: true }); };
   const setScope = (s) => { if (!confirmLeaveIfDirty()) return; params.set("scope", s); setParams(params, { replace: true }); };
 
@@ -250,30 +271,16 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   // #6383: Train now-låsen på tværs af dagens løb (tidligste tryk + antal låste ryttere).
   const trainNowSummary = trainNowLockSummary(columns.filter((c) => !c.withdrawn).map((c) => c.trainNowLock));
 
-  // #3428: "hvor mange løb/ryttere rammer 'Ryd dag'?" var uklart ved overlappende
-  // løb. Talt fra de ikke-afmeldte kolonner der faktisk har en udtagelse lige nu
-  // (kladde hvis der er én, ellers server) — samme sæt "Ryd dag" rammer.
-  const dayClearImpact = (() => {
-    const raceIds = new Set();
-    const riderIds = new Set();
-    for (const c of columns) {
-      if (c.withdrawn) continue;
-      const ids = drafts[c.id]?.rider_ids || c.selection?.rider_ids || [];
-      if (!ids.length) continue;
-      raceIds.add(c.id);
-      for (const id of ids) riderIds.add(id);
-    }
-    return { races: raceIds.size, riders: riderIds.size };
-  })();
+  const clearDayImpact = dayClearImpact(columns, drafts); // #3428/#9499
 
   // Fælles mutations-wrapper: tjek res.ok, surfacér fejlkode (+ evt. params til ICU-
   // beskeden, fx min/max ved selection_wrong_size), re-hent (rollback) bagefter.
   // Returnerer true når kaldet lykkedes. #4306: toggleWithdraw skal kun rydde
   // kolonnens kladde ved et FAKTISK gennemført afmeld, ikke ved en fejlet én.
   async function mutate(req, errParams = {}) {
+    if (!claimBusy()) return false;
     const headers = await authHeaders();
-    if (!headers) return false;
-    setBusy(true);
+    if (!headers) { releaseBusy(); return false; }
     setError(null);
     let ok = true;
     try {
@@ -290,7 +297,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
       setError({ code: "generic", params: errParams });
     } finally {
       await load(day);
-      setBusy(false);
+      releaseBusy();
     }
     return ok;
   }
@@ -308,7 +315,9 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
     luxury_helper_id: col.selection?.luxury_helper_id ?? null,
   };
   // Ugemte ændringer (ejer 28/6: INGEN auto-gem — eksplicit Gem-knap).
-  const columnDirty = (col) => selectionDirty(drafts[col.id], col.selection);
+  // #9504: en ryddet kolonne er ugemt, til gemmet er lykkedes. Tavlens svar kender ikke mærket, saa en tom
+  // trup kan ligne serverens, efter et gem fejlede midtvejs; Gem skal blive staaende, saa det kan proeves igen.
+  const columnDirty = (col) => selectionDirty(drafts[col.id], col.selection) || (rememberClears && drafts[col.id]?.cleared === true);
   const dirtyColumns = columns.filter(columnDirty);
   const isDirty = dirtyColumns.length > 0;
 
@@ -324,9 +333,10 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   // fase 2 binder (gem fuld endelig trup). Delvis trup er gyldig (backend, top-fyldes ved race-tid).
   // Fejl pr. kolonne stopper og bevarer de resterende kladder.
   async function saveAll() {
+    if (!claimBusy()) return;
     const headers = await authHeaders();
-    if (!headers) return;
-    setBusy(true); setError(null);
+    if (!headers) { releaseBusy(); return; }
+    setError(null);
     const serverIdsOf = (col) => new Set(col.selection?.rider_ids || []);
     const draftIdsOf = (col) => draftOf(col).rider_ids;
     const addedCount = (col) => { const s = serverIdsOf(col); return draftIdsOf(col).filter((id) => !s.has(id)).length; };
@@ -345,7 +355,8 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
         sprintLeaderAllowed: col.sprint_leader_allowed === true, suitabilityOf,
         luxuryHelperId: sel.luxury_helper_id ?? null, // #5982
       });
-      const body = { rider_ids: ids, ...roles };
+      // #9504: kun et tryk paa "Ryd udtagelse" er en rydning; flyttes den sidste rytter, fylder assistenten som foer.
+      const body = withClearedMark({ rider_ids: ids, ...roles }, rememberClears && sel.cleared === true);
       // #2173: putColumn returnerer et resultat-objekt i stedet for selv at kalde setError.
       // Én PUT der fejler må IKKE stoppe de andre kolonners gem (det var rod-årsagen: et
       // `break` efterlod resten ugemt, mens KUN én fejl blev vist → manageren troede alt
@@ -427,7 +438,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
     } finally {
       await load(day);
       setDrafts((d) => { const next = { ...d }; for (const id of savedIds) delete next[id]; return next; });
-      setBusy(false);
+      releaseBusy();
     }
     // #2173: tydelig besked om at gemme delvist fejlede — navngiv de løb der IKKE blev gemt,
     // så en enkelt fejl aldrig kan skjule et tavst tab af en anden kolonnes udtagelse.
@@ -448,7 +459,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
     if (!col || isTrainNowLockedInColumn(col, riderId)) return;
     const cur = draftOf(col);
     if (cur.rider_ids.includes(riderId)) return;
-    commitDraft(col, { ...cur, rider_ids: [...cur.rider_ids, riderId] });
+    commitDraft(col, { ...cur, rider_ids: [...cur.rider_ids, riderId], cleared: false });
   };
   const removeRider = (raceId, riderId) => {
     const col = columns.find((c) => c.id === raceId);
@@ -480,6 +491,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
       free_role_ids: (cur.free_role_ids || []).filter((id) => kept.includes(id)),
       co_captain_id: keep(cur.co_captain_id), // #7239
       luxury_helper_id: keep(cur.luxury_helper_id), // #5982
+      cleared: kept.length === 0, // #9504
     });
   };
 
@@ -557,7 +569,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
   // "Ryd dag" (scope=day) er uændret — det er ikke kilden til den observerede hændelse.
   function clearSquad(scope) {
     if (scope !== "all") {
-      if (!window.confirm(t("racehub.clearDayWarn", dayClearImpact))) return;
+      if (!window.confirm(t("racehub.clearDayWarn", clearDayImpact))) return;
       mutate((headers) =>
         apiFetch(`${API}/api/races/distribution/clear?day=${day}&scope=day`, { method: "POST", headers }))
         .then(() => setDrafts({}));
@@ -681,7 +693,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
       <ClearAllDialog
         open={!!clearAllPreview}
         races={clearAllPreview?.races || []}
-        now={clearAllPreview?.now ?? Date.now()}
+        now={clearAllPreview?.now ?? 0} // saettes altid sammen med races, naar dialogen aabnes
         busy={busy}
         onKeep={() => setClearAllPreview(null)}
         onClearAnyway={doClearAll}
@@ -752,6 +764,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
                 {g.columns.map((c, ci) => (
                   <RaceColumn key={c.id} column={c} busy={busy} onRemoveRider={removeRider} onClearSelection={clearColumnSelection} onSetRole={setRole}
                     onToggleWithdraw={toggleWithdraw} onDropRider={(raw) => handleDrop("column", c.id, raw)}
+                    clearedDraft={rememberClears && drafts[c.id]?.cleared === true && dirtyColumns.some((d) => d.id === c.id)}
                     raceV3Enabled={!!data.race_v3_enabled} paybackFormPoints={data.paybackFormPoints ?? null}
                     roster={roster} bindingMap={liveBindingMap}
                     overlaps={overlapsByColumn.get(c.id)?.overlaps ?? []} clashes={overlapsByColumn.get(c.id)?.clashes ?? []}
@@ -762,7 +775,7 @@ export default function RaceHubBoard({ onDirtyChange } = {}) {
             </div>
           ))}
           <AvailableRidersPool roster={roster} columns={effectiveColumns} bindingMap={liveBindingMap}
-            seasonLoadByRider={data.seasonLoadByRider || {}} dayClearImpact={dayClearImpact}
+            seasonLoadByRider={data.seasonLoadByRider || {}} dayClearImpact={clearDayImpact}
             onAddRiderToRace={addRider} onRegenerate={regenerate} onClearSquad={clearSquad} busy={busy}
             onDropRider={(raw) => handleDrop("pool", null, raw)} />
         </>

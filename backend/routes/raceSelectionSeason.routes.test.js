@@ -89,7 +89,8 @@ test("dayDates dækker ALLE puljers schedule (buildGameDayDateMap på allRaceIds
 
 test("#6383: svaret bærer Train now-låsen pr. løb (kun holdets ryttere, aldrig i en anden sæsons read-only-visning)", () => {
   const block = routeBlock('router.get("/races/selection/season"', 12000);
-  assert.match(block, /loadTrainNowLocksForRaces\(\{ supabase, raceIds: lockableRaceIds, riderIds, teamId: req\.team\.id \}\)/);
+  assert.match(block, /loadTrainNowLocksForRaces\(\{ supabase, raceIds: lockableRaceIds, riderIds, teamId: req\.team\.id, withRejoin: true \}\)/);
+  assert.match(block, /lockedRidersForSelection\(/, "#9499: matrixen følger udtagelsens undtagelse");
   assert.match(block, /readOnly \|\| !riderIds\.length \? \[\]/, "read-only og tomt hold slår ikke låsen op");
   assert.match(block, /^\s*trainNowLockByRace,$/m, "låsen skal med i svaret");
   // Distribution-kolonnen bærer samme lås som udtagelsespanelet (ctx.trainNowLock).

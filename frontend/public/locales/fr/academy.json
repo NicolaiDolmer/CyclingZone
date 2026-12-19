@@ -161,6 +161,10 @@
     "confirm": { "senior": "Passer dans l'effectif senior", "u23": "Passer en U23", "junior": "Passer en juniors" },
     "confirmNone": "Déplacer",
     "moveNote": "Seul l'effectif change. Le salaire et le contrat restent exactement comme ils sont.",
+    "races": {
+      "tooFew": "Tu as {count} coureurs sur au moins {min} dans {race}. {missing, plural, one {Choisis-en un de plus} other {Choisis-en # de plus}} avant le départ.",
+      "more": "et {count} de plus"
+    },
     "errors": {
       "same_squad": "Le coureur est déjà dans cet effectif.",
       "too_old_for_squad": "Le coureur est trop âgé pour l'effectif {short}.",

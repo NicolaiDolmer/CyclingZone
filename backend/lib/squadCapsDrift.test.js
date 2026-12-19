@@ -60,7 +60,6 @@ const CODE_ROOTS = [
 const CODE_EXT = /\.(js|jsx|mjs|ts|tsx)$/;
 const SKIP_FILE = [
   /\.test\.(js|jsx|mjs|ts|tsx)$/, // tests må gerne bruge tal som fixtures
-  /[\\/]data[\\/]patchNotes\.js$/, // historiske patch notes beskriver det gamle loft
 ];
 
 // De to eneste steder et ungdoms-loft må stå som tal.

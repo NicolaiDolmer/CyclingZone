@@ -1,0 +1,23 @@
+{
+  "version": "2.10",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Lint-guard udvidet så hardcoded dark-only tekst- og k…",
+        "body": "Lint-guard udvidet så hardcoded dark-only tekst- og kant-farver (text-white/N og border-white/N opacity-classes) ikke længere kan slippe gennem til prod. Hullet der gjorde Panic Board ulæselig i lyst tema er nu lukket på rule-level"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sidste tilbageværende dark-only opacity-class (TEST-l…",
+        "body": "Sidste tilbageværende dark-only opacity-class (TEST-label på Deadline Day banner ved override) ryddet samtidig"
+      }
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": "2.03",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Planlagte advarsler.",
+        "body": "Planlagte advarsler. Alle aktive managers får en notifikation 24 timer, 2 timer og 30 minutter før transfervinduet lukker"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Final Whistle-rapport.",
+        "body": "Final Whistle-rapport. Automatisk Discord-opsummering ved vinduesluk: største handel, mest aktive manager, antal panikhandler"
+      }
+    }
+  ]
+}

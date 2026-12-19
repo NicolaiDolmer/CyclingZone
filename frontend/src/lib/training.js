@@ -181,8 +181,8 @@ export function isRiderInjured(injured_until, today = new Date()) {
 
 // #5462 (ejer-laast 15/9, TRAINING_RULES §13.3 pkt. 7): skadesvarigheden udtrykkes i
 // LOEBSDAGE naar `training_tick_per_race_day` er on. Backenden skriver da
-// `rider_condition.injury_race_days_left` (resterende loebsdage INKLUSIV den
-// indevaerende, samme semantik som injuryDaysLeft) og udleder `injured_until` af
+// `rider_condition.injury_race_days_left` (resterende UKOERTE loebsdage inkl. den
+// naeste, #9339; samme semantik som injuryDaysLeft) og udleder `injured_until` af
 // slut-loebsdagen. Fladen skal IKKE kende holdets divisions-akse — den laeser tallet.
 //
 // EN FUNKTION, TO FLAG-TILSTANDE. Uden loebsdags-tallet (flag off, eller en skade

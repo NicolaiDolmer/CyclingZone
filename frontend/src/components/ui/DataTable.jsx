@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SortIndicator, SORT_BUTTON, ariaSortFor } from "./SortableTh.jsx";
-import { WRAP, SCROLLER, MOBILE_SCROLLER, TABLE, COUNT, thClass, tdClass, mergeRowProps, zonePillClass } from "./dataTableStyles.js";
+import { WRAP, SCROLLER, MOBILE_SCROLLER, TABLE, COUNT, SUMMARY_FOCUS_ROOM, thClass, tdClass, mergeRowProps, zonePillClass } from "./dataTableStyles.js";
 import { TableRowContext } from "./tableRowContext.js";
 import { SENTENCE_CASE } from "./sentenceCase.ts";
 import { Segmented } from "./Segmented.jsx";
 import TableTitleBar from "./TableTitleBar.tsx";
 import { ChevronRightIcon, TableIcon } from "./icons/index.jsx";
+import { SummaryRow } from "./dataTable/SummaryRow.tsx";
+import { summaryShown } from "./dataTable/summaryRowModel.ts";
 import { useIsMobileViewport } from "../../hooks/useMediaQuery.ts";
 import {
   MOBILE_COLUMN_COUNT,
@@ -52,6 +54,8 @@ import {
 //   stickyEnd,    // #9011: desktop: kolonnen står fast i højre kant (handling/byd-blok)
 //   renderHeader, // #9011: ({ sort, sortDir, onSort, mobile }) => node — egen header
 //                 // (fx byd-blokkens to sorterbare overskrifter Højeste bud · Tid)
+//   summary,      // #9447: (rows) => node — kolonnens tal i sumlinjen (kun når tabellen
+//                 // har `summaryLabel`); regnes på de viste rækker
 // }
 //
 // rowZone(row, i) => "success" | "danger" | null styrer zone-row-tints; 2px
@@ -117,6 +121,8 @@ export function DataTable({
   // #9011: telefonens mindste navnebredde. Markedstabellerne har en handlings-
   // kolonne (···) mere end rytterdatabasen og skal stadig holde sig i 390px.
   mobileNameMinClass = "min-w-24",
+  // #9447: sumlinjens etiket ("I alt · 25 ryttere"). Udeladt = ingen sumlinje.
+  summaryLabel = /** @type {any} */ (null),
 }) {
   const { t } = useTranslation("common");
   const isMobile = useIsMobileViewport();
@@ -130,6 +136,7 @@ export function DataTable({
   // Kolonnerne bærer render/tight m.m. ud over MobileColumnLike; typen følger kalderen.
   const leadCols = /** @type {any[]} */ (mobileLeadColumns(columns));
   const columnCount = mobileColumnCount;
+  const hasSummary = summaryShown(summaryLabel, rows.length);
 
   // #4625 → D-047: navnekolonnen er stadig den kolonne alt andet hænger på —
   // uden den ved mobil-standarden ikke hvad navneblokken er, og tabellen falder
@@ -302,6 +309,7 @@ export function DataTable({
               label={label}
               dense={dense}
               empty={empty}
+              summaryLabel={hasSummary ? summaryLabel : null}
               t={t}
             />
           ) : (
@@ -317,7 +325,7 @@ export function DataTable({
                   tightCells={tightMobile}
                 />
                 <TableRowContext.Provider value={true}>
-                  <tbody>
+                  <tbody className={hasSummary ? SUMMARY_FOCUS_ROOM : undefined}>
                     <EmptyRow rows={rows} empty={empty} colSpan={leadCols.length + visibleMobileCols.length + 1} />
                     {rows.map((row, i) => {
                       const edges = zoneEdges(zones, i);
@@ -360,6 +368,16 @@ export function DataTable({
                     })}
                   </tbody>
                 </TableRowContext.Provider>
+                {hasSummary && (
+                  <SummaryRow
+                    columns={[...leadCols, entityCol, ...visibleMobileCols]}
+                    rows={rows}
+                    label={summaryLabel}
+                    placement="page"
+                    mobile
+                    tightCells={tightMobile}
+                  />
+                )}
               </table>
             </div>
           )}
@@ -389,7 +407,7 @@ export function DataTable({
           <table className={TABLE} aria-label={label} data-sortable>
             <TableHead columns={columns} sort={sort} sortDir={sortDir} onSort={onSort} dense={dense} />
             <TableRowContext.Provider value={true}>
-              <tbody>
+              <tbody className={hasSummary ? SUMMARY_FOCUS_ROOM : undefined}>
                 {/* PAGE_TEMPLATES "Canonical states": for tabeller swappes
                     <tbody>, ikke hele kortet — headeren og toolbaren bliver
                     monteret. #4628: uden det forsvandt filter-kontrollerne
@@ -417,6 +435,7 @@ export function DataTable({
                 })}
               </tbody>
             </TableRowContext.Provider>
+            {hasSummary && <SummaryRow columns={columns} rows={rows} label={summaryLabel} placement="box" />}
           </table>
         </div>
       </div>
@@ -612,6 +631,7 @@ function MobileFullTable({
   label,
   dense,
   empty,
+  summaryLabel = /** @type {any} */ (null),
   t,
 }) {
   const nameRef = useRef(null);
@@ -733,6 +753,9 @@ function MobileFullTable({
                 ))}
               </tbody>
             </TableRowContext.Provider>
+            {/* #9447: i Fuld tabel står sumlinjen som sidste række i begge lag (ikke fast,
+                som overskriften heller ikke er det her); højderne synkroniseres med resten. */}
+            {summaryLabel && <SummaryRow columns={[entityCol]} rows={rows} label={summaryLabel} labelId={`${uid}-summary`} placement="static" />}
           </table>
         </div>
         <div className="min-w-0 flex-1 overflow-x-auto" ref={scrollerRef} onScroll={onScroll}>
@@ -780,6 +803,7 @@ function MobileFullTable({
                 })}
               </tbody>
             </TableRowContext.Provider>
+            {summaryLabel && <SummaryRow columns={dataCols} rows={rows} placement="static" labelled={false} labelledBy={`${uid}-summary`} />}
           </table>
         </div>
         {/* "Der er mere til hoejre"-mærket. Opak kort-baggrund + hairline mod
@@ -895,7 +919,9 @@ export function renderStickyCell(col, row, i, foldCols, wrap = false) {
           className={`mt-0.5 block font-data text-3xs uppercase tracking-wider text-cz-3 ${SENTENCE_CASE} ${wrap ? "min-w-0 wrap-break-word **:whitespace-normal" : "whitespace-nowrap"} ${indent}`}
         >
           {folded.length > 0 && (
-            <span className="sm:hidden">
+            // #9447: samme brudpunkt som useIsMobileViewport (max-width: 640px). `sm:hidden`
+            // skjulte linjen allerede ved præcis 640 px, hvor telefonens tabel stadig vises.
+            <span className="hidden [@media(max-width:640px)]:inline">
               {folded.flatMap((value, index) => [
                 index > 0 ? " · " : null,
                 ...[].concat(withBreakHints(value)),

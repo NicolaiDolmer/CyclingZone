@@ -21,15 +21,21 @@ import {
   fetchApi5xxSample,
   fetchSlowStatements,
   FRESH_RESTART_MS,
+  KNOWN_SLOW_JOBS,
   main,
   missingEnv,
   normalizeState,
   rollbackUnsent,
   SLOW_COOLDOWN_MS,
   SLOW_FETCH_LIMIT,
+  SLOW_KNOWN_FACTOR,
+  SLOW_MEAN_MS,
   SLOW_MIN_CALLS,
+  SLOW_EXCLUDE_SQL,
   SLOW_SQL,
   sentryCheckinUrl,
+  slowLabel,
+  slowLimit,
 } from "./db-watchdog.mjs";
 
 const OK = { ok: true, detail: "HTTP 200" };
@@ -616,6 +622,108 @@ test("#7662 langsom: kun de værste vises, resten tælles", () => {
   assert.equal(r.messages[0].items[0].id, "q7");
 });
 
+// --- #9056: navne og kendte baggrundsjob ----------------------------------------
+
+const PGRST = "WITH pgrst_source AS (SELECT pgrst_call.pgrst_scalar FROM (SELECT $1 AS json_dat";
+const rpcRow = (id, name, calls, totalMs) => ({ ...row(id, calls, totalMs, PGRST), name, rpc: true });
+
+test("#9056 langsom: advarslen viser funktion eller tabel, ellers forespørgslens start", () => {
+  assert.equal(slowLabel(rpcRow("a", "get_season_recap", 1, 1)), "get_season_recap()");
+  assert.equal(slowLabel({ ...row("b", 1, 1), name: "teams", rpc: false }), "teams");
+  assert.equal(slowLabel(row("c", 1, 1, "select c")), "select c");
+  const s = evaluateSlowQueries(emptyState(), [rpcRow("a", "get_season_recap", 0, 0)], t(0)).state;
+  const r = evaluateSlowQueries(s, [rpcRow("a", "get_season_recap", 4, 4 * 2400)], t(60));
+  const text = buildPayload(r.messages[0], { mention: null }).embeds[0].description;
+  assert.match(text, /2400 ms i snit, 4 kald: get_season_recap\(\)/);
+  assert.doesNotMatch(text, /pgrst_source/);
+  assert.doesNotMatch(text, /kendt baggrundsjob:/, "ukendt forespørgsel får ingen kendt-markering");
+});
+
+test("#9056 langsom: kendt baggrundsjob på normalt niveau advarer ikke", () => {
+  const name = "refresh_team_race_points_mv";
+  const { normalMs } = KNOWN_SLOW_JOBS[name];
+  const s = evaluateSlowQueries(emptyState(), [rpcRow("mv", name, 0, 0)], t(0)).state;
+  // Det højeste interval-snit i digest 5.–17/12 var 4.142 ms; under grænsen.
+  const r = evaluateSlowQueries(s, [rpcRow("mv", name, 8, 8 * 4142)], t(60));
+  assert.deepEqual(r.messages, []);
+  assert.ok(normalMs * SLOW_KNOWN_FACTOR > 4142);
+});
+
+test("#9056 langsom: kendt baggrundsjob der bliver tydeligt langsommere advarer stadig", () => {
+  const name = "verify_race_result_duplicates";
+  const limit = slowLimit(rpcRow("v", name, 1, 1)).limitMs;
+  assert.ok(limit < KNOWN_SLOW_JOBS[name].timeoutMs, "grænsen skal kunne nås før timeouten");
+  const s = evaluateSlowQueries(emptyState(), [rpcRow("v", name, 0, 0)], t(0)).state;
+  const under = evaluateSlowQueries(s, [rpcRow("v", name, 3, 3 * (limit - 1))], t(60));
+  assert.deepEqual(under.messages, [], "lige under grænsen");
+  const over = evaluateSlowQueries(s, [rpcRow("v", name, 3, 3 * limit)], t(60));
+  assert.equal(over.messages.length, 1, "på grænsen");
+  assert.deepEqual(
+    [over.messages[0].items[0].normalMs, over.messages[0].items[0].limitMs],
+    [KNOWN_SLOW_JOBS[name].normalMs, limit]
+  );
+  assert.match(
+    buildPayload(over.messages[0], { mention: null }).embeds[0].description,
+    new RegExp(`verify_race_result_duplicates\\(\\) \\(kendt baggrundsjob: normalt ${KNOWN_SLOW_JOBS[name].normalMs} ms, grænse ${limit} ms\\)`)
+  );
+});
+
+test("#9056 langsom: ukendte forespørgsler og tabeller med et jobnavn beholder den faste grænse", () => {
+  assert.deepEqual(slowLimit(rpcRow("x", "get_sprint_metrics", 1, 1)), { limitMs: SLOW_MEAN_MS, normalMs: null });
+  assert.deepEqual(slowLimit(row("y", 1, 1)), { limitMs: SLOW_MEAN_MS, normalMs: null });
+  // Kun et RPC-kald kan være jobbet; en tabel eller tekst med samme navn er det ikke.
+  assert.deepEqual(slowLimit({ ...row("z", 1, 1), name: "refresh_rider_rankings_mv", rpc: false }), { limitMs: SLOW_MEAN_MS, normalMs: null });
+  assert.deepEqual(slowLimit(rpcRow("p", "__proto__", 1, 1)), { limitMs: SLOW_MEAN_MS, normalMs: null });
+  const s = evaluateSlowQueries(emptyState(), [row("u", 0, 0)], t(0)).state;
+  const r = evaluateSlowQueries(s, [row("u", 3, 3 * SLOW_MEAN_MS)], t(60));
+  assert.equal(r.messages.length, 1);
+});
+
+test("#9056 langsom: grænserne står samlet, er målt og ligger over den faste grænse", () => {
+  const names = Object.keys(KNOWN_SLOW_JOBS).sort();
+  assert.deepEqual(names, [
+    "refresh_rider_rankings_mv",
+    "refresh_team_race_points_mv",
+    "refresh_team_standings_ext_mv",
+    "talent_marks_junior_gains",
+    "verify_race_result_duplicates",
+  ]);
+  assert.ok(Object.isFrozen(KNOWN_SLOW_JOBS));
+  assert.ok(SLOW_KNOWN_FACTOR > 1);
+  for (const name of names) {
+    const { normalMs, timeoutMs } = KNOWN_SLOW_JOBS[name];
+    assert.ok(Number.isInteger(normalMs) && normalMs > SLOW_MEAN_MS, name);
+    assert.ok(Number.isInteger(timeoutMs) && timeoutMs > normalMs, name);
+    assert.ok(slowLimit(rpcRow("k", name, 1, 1)).limitMs > normalMs, name);
+  }
+});
+
+test("#9056 langsom: enhver kendt grænse ligger under jobbets egen timeout", () => {
+  // Et kald, der afbrydes af statement_timeout, tælles ikke i pg_stat_statements, så et
+  // snit kan aldrig nå timeouten. En grænse på eller over den kan aldrig advare.
+  for (const [name, job] of Object.entries(KNOWN_SLOW_JOBS)) {
+    const { limitMs } = slowLimit(rpcRow("k", name, 1, 1));
+    assert.ok(limitMs < job.timeoutMs, `${name}: grænse ${limitMs} ms >= timeout ${job.timeoutMs} ms`);
+  }
+  // Dublet-invariantens højeste interval-snit i digest 5.-17/12 (17.011 ms) må ikke advare.
+  assert.ok(slowLimit(rpcRow("v", "verify_race_result_duplicates", 1, 1)).limitMs > 17_011);
+});
+
+test("#9056 langsom: SQL'en henter navn og RPC-markering", () => {
+  assert.match(SLOW_SQL, /regexp_match\(max\(query\), '"\?public"\?\\\."\?\(\[A-Za-z0-9_\]\+\)'\)\)\[1\] as name/);
+  assert.match(SLOW_SQL, /\(max\(query\) ~ 'pgrst_call'\) as rpc/);
+});
+
+test("#9056 langsom: fetchSlowStatements tager navn og RPC-markering med", async () => {
+  const ok = await fetchSlowStatements(async () => ({
+    stdout: JSON.stringify([
+      { id: "1", calls: 3, total_ms: 900, query: PGRST, name: "get_season_recap", rpc: true },
+      { id: "2", calls: 3, total_ms: 900, query: "select 2", name: "", rpc: "t" },
+    ]),
+  }), "postgres://x");
+  assert.deepEqual(ok.rows.map((r) => [r.name, r.rpc]), [["get_season_recap", true], [null, false]]);
+});
+
 test("#7662 langsom: fetchSlowStatements parser JSON, dropper ugyldige rækker og skjuler URL ved fejl", async () => {
   const ok = await fetchSlowStatements(async (cmd, args, opts) => {
     assert.equal(cmd, "psql");
@@ -624,7 +732,7 @@ test("#7662 langsom: fetchSlowStatements parser JSON, dropper ugyldige rækker o
     assert.match(opts.env.PGOPTIONS, /statement_timeout=5s/);
     return { stdout: JSON.stringify([{ id: "1", calls: 3, total_ms: "900", query: "select 1" }, { id: "", calls: 1, total_ms: 1 }, { id: "2", calls: -1, total_ms: 1 }]) + "\n" };
   }, "postgres://secret-url");
-  assert.deepEqual(ok.rows, [{ id: "1", calls: 3, totalMs: 900, query: "select 1" }]);
+  assert.deepEqual(ok.rows, [{ id: "1", calls: 3, totalMs: 900, query: "select 1", name: null, rpc: false }]);
 
   const garbage = await fetchSlowStatements(async () => ({ stdout: "SET\n" }), "postgres://x");
   assert.equal(garbage.rows, null);
@@ -715,4 +823,57 @@ test("#7662 main: en fejlende 5xx-måling eller query-måling fælder ikke kørs
     now: () => new Date(t(0)), log: () => {}, sleep: noSleep,
   });
   assert.equal(code, 0);
+});
+
+// #9056: Postgres-udtrykket genskabt i JS ud fra selve SQL-teksten, så testen følger koden.
+// Mønstrene er simple nok til, at Postgres' og JS' regex-dialekter giver samme svar
+// (kontrolleret read-only i prod 17/12 på de samme eksempler).
+function slowExcludeKeeps(query) {
+  const m = SLOW_EXCLUDE_SQL.match(/^regexp_replace\(query, '(.+?)', '', 'gi'\) !~\* '(.+)'$/);
+  assert.ok(m, "SLOW_EXCLUDE_SQL har ændret form");
+  return !new RegExp(m[2], "i").test(query.replace(new RegExp(m[1], "gi"), ""));
+}
+
+const PGRST_TABLE =
+  'WITH pgrst_source AS (SELECT "public"."races".* FROM "public"."races") ' +
+  "SELECT null::bigint AS total_result_set, pg_catalog.count(_postgrest_t) AS page_total FROM (SELECT * FROM pgrst_source) _postgrest_t";
+const PGRST_SETOF =
+  'WITH pgrst_source AS (SELECT "pgrst_call".* FROM "public"."talent_marks_junior_gains"($1) pgrst_call) ' +
+  "SELECT pg_catalog.count(_postgrest_t) FROM pgrst_source _postgrest_t";
+
+test("#9056 langsom: PostgREST-tabellæsninger og setof-RPC'er filtreres ikke længere fra", () => {
+  assert.equal(slowExcludeKeeps(PGRST_TABLE), true);
+  assert.equal(slowExcludeKeeps(PGRST_SETOF), true);
+  assert.equal(slowExcludeKeeps("SELECT PG_CATALOG.COUNT(x) FROM t"), true);
+  assert.equal(slowExcludeKeeps("select 1"), true);
+});
+
+test("#9056 langsom: systemkatalogets egne forespørgsler holdes stadig ude", () => {
+  assert.equal(slowExcludeKeeps("select * from pg_catalog.pg_namespace"), false);
+  assert.equal(slowExcludeKeeps("SELECT pg_catalog.count(*) FROM pg_class"), false);
+  assert.equal(slowExcludeKeeps("SELECT pg_catalog.count(x), pg_catalog.pg_get_userbyid(1) FROM t"), false);
+  assert.equal(slowExcludeKeeps("select * from pg_stat_statements"), false);
+  assert.equal(slowExcludeKeeps("select * from information_schema.columns"), false);
+  assert.equal(slowExcludeKeeps("select oid from pg_proc"), false);
+});
+
+test("#9056 langsom: SLOW_SQL bruger filteret i stedet for det gamle", () => {
+  assert.ok(SLOW_SQL.includes(`and ${SLOW_EXCLUDE_SQL} `));
+  assert.doesNotMatch(SLOW_SQL, /and query !~\* '\(pg_stat_statements/);
+});
+
+test("#9056 langsom: det natlige talent-job advarer først over 2 × sit normale niveau", () => {
+  const name = "talent_marks_junior_gains";
+  const { limitMs, normalMs } = slowLimit(rpcRow("k", name, 1, 1));
+  assert.equal(normalMs, KNOWN_SLOW_JOBS[name].normalMs);
+  assert.equal(limitMs, Math.round(normalMs * SLOW_KNOWN_FACTOR));
+  // Højeste nat-snit i edge-logs 14.-17/12 (2.962 ms over 3 kald) skal være stille.
+  const quiet = evaluateSlowQueries(emptyState(), [rpcRow("tm", name, 0, 0)], t(0)).state;
+  assert.deepEqual(evaluateSlowQueries(quiet, [rpcRow("tm", name, 3, 3 * 2962)], t(60)).messages, []);
+  const loud = evaluateSlowQueries(quiet, [rpcRow("tm", name, 3, 3 * (limitMs + 1))], t(60));
+  assert.equal(loud.messages.length, 1);
+  assert.match(
+    buildPayload(loud.messages[0], { mention: null }).embeds[0].description,
+    new RegExp(`talent_marks_junior_gains\\(\\) \\(kendt baggrundsjob: normalt ${normalMs} ms, grænse ${limitMs} ms\\)`)
+  );
 });

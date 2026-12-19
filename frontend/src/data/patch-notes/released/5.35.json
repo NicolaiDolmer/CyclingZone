@@ -1,0 +1,23 @@
+{
+  "version": "5.35",
+  "date": "2026-06-14",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Notifications",
+      "en": {
+        "title": "Season-start alerts now in-app",
+        "body": "When a new season starts, you now get an in-app notification (not just on Discord), so you can jump straight to your dashboard and your board's goals for the season."
+      },
+      "da": {
+        "title": "Sæsonstart varsles nu i appen",
+        "body": "Når en ny sæson starter, får du nu en in-app-notifikation (ikke kun på Discord), så du kan gå direkte til dit dashboard og bestyrelsens mål for sæsonen."
+      },
+      "refs": [
+        1357
+      ]
+    }
+  ]
+}

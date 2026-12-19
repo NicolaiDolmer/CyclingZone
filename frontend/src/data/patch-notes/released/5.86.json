@@ -1,0 +1,25 @@
+{
+  "version": "5.86",
+  "date": "2026-06-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Design",
+      "en": {
+        "title": "A calmer, cleaner look on public pages, celebrations and dialogs",
+        "body": "More visual polish across the app. The Founder and Privacy pages get an editorial refresh with proper display headings and cleaner cards, the win celebration is now a quiet gold-and-navy moment instead of a confetti burst, board dialogs share one consistent style, and small wording touches across several pages are tidied up."
+      },
+      "da": {
+        "title": "Et roligere, renere udtryk på offentlige sider, fejringer og dialoger",
+        "body": "Mere visuel polish i hele appen. Founder- og Privatliv-siderne får et editorial-løft med rigtige display-overskrifter og renere kort, sejrs-fejringen er nu et roligt guld-og-navy-øjeblik i stedet for et konfetti-brag, bestyrelses-dialoger deler én ensartet stil, og små formuleringer på tværs af flere sider er strammet op."
+      },
+      "refs": [
+        1588,
+        1589,
+        1591
+      ]
+    }
+  ]
+}
