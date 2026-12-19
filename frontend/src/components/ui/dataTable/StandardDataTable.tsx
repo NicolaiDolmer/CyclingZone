@@ -303,15 +303,19 @@ export function StandardDataTable({
   };
 
   // ── TanStack ──────────────────────────────────────────────────────────────
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const defs = useMemo(
     () => columns.map((c) => ({ id: c.key, accessorFn: () => null, enableSorting: Boolean(c.sortKey) })),
     [signature],
   );
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const columnPinning = useMemo(() => pinnedColumns(columns), [signature]);
+  /* eslint-disable react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript */
   const columnVisibility = useMemo(
     () => Object.fromEntries(hiddenKey.split(",").filter(Boolean).map((key) => [key, false])),
     [hiddenKey],
   );
+  /* eslint-enable react-hooks/preserve-manual-memoization */
   const columnOrder = useMemo(() => orderKey.split(","), [orderKey]);
   const sorting = useMemo(() => sortingStateFor(columns, sort, sortDir), [signature, sort, sortDir]);
   const getRowId = useCallback((row: Row, i: number) => (rowKey ? String(rowKey(row, i)) : String(i)), [rowKey]);
@@ -473,6 +477,7 @@ export function StandardDataTable({
     </tr>
   );
 
+  // eslint-disable-next-line react/display-name -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const rowRenderer = (cols: StandardColumn[], part: Part) => (index: number, measure?: Measure) => {
     const row = modelRows[index];
     if (!row) return null;
@@ -675,6 +680,7 @@ export function StandardDataTable({
                 aria-hidden="true"
                 data-testid="column-drop-line"
                 className="pointer-events-none absolute inset-y-0 z-table-corner w-0.5 -translate-x-1/2 bg-cz-1"
+                // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
                 style={{ left: drag.drop.at - (wrapRef.current?.getBoundingClientRect().left ?? 0) }}
               />
             )}

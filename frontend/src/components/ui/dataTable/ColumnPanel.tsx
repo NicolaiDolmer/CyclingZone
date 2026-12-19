@@ -89,7 +89,9 @@ export function ColumnPanel({
   };
 
   const movable = columns.filter((c) => !c.fixed);
-  const order = useMemo(() => movable.map((c) => c.key), [movable.map((c) => c.key).join(",")]);
+  const orderKey = movable.map((c) => c.key).join(",");
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+  const order = useMemo(() => (orderKey ? orderKey.split(",") : []), [orderKey]);
   const shown = columns.filter((c) => c.locked || !hidden.has(c.key));
   const away = columns.filter((c) => !c.locked && hidden.has(c.key));
   // Kun de viste kolonner har en plads, spilleren kan se; de skjulte springes over.
@@ -144,6 +146,7 @@ export function ColumnPanel({
   });
 
   const lastOnPhone = phoneCount === null ? null : seen[phoneCount - 1] ?? null;
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const top = listRef.current?.getBoundingClientRect().top ?? 0;
   const firstFixed = new Set(columns.slice(0, columns.findIndex((c) => !c.fixed)).map((c) => c.key));
 

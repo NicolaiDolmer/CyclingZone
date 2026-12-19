@@ -81,6 +81,7 @@ function WindowRows(props: StandardVirtualRowsProps) {
     ...useShared(props),
     count,
     scrollMargin: margin,
+    // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
     scrollPaddingStart: headHeight(bodyRef.current),
   });
   return <Rows {...props} margin={margin} virtualizer={virtualizer} />;
@@ -125,9 +126,12 @@ function Rows({ renderRow, measured, colSpan, apiRef, margin, virtualizer }: Sta
   // En række, der allerede er tegnet, genbruges som samme element, så en rulning kun
   // tegner de rækker, der lige er kommet til. Tømmes, når siden tegner tabellen om.
   const cache = useRef<{ renderRow: unknown; rows: Map<number, ReactNode> }>({ renderRow: null, rows: new Map() });
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const previous = cache.current.renderRow === renderRow ? cache.current.rows : new Map<number, ReactNode>();
   const items = virtualizer.getVirtualItems();
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const rows = new Map(items.map((item) => [item.index, previous.get(item.index) ?? renderRow(item.index, measured ? virtualizer.measureElement : undefined)]));
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   cache.current = { renderRow, rows };
 
   let bottom = margin;
@@ -135,6 +139,7 @@ function Rows({ renderRow, measured, colSpan, apiRef, margin, virtualizer }: Sta
     <>
       {items.map((item) => {
         const gap = item.start - bottom;
+        // eslint-disable-next-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
         bottom = item.end;
         return (
           <Fragment key={item.key}>
