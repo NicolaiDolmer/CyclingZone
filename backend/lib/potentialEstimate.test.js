@@ -378,3 +378,27 @@ test("migrationen matcher lib'en: ord, skrive-årsager, skjulte kolonner og serv
   // Kolonnerne i rækken fra planEstimateWrite findes alle i tabellen.
   for (const col of Object.keys(plan({}).row)) assert.match(sql, new RegExp(`\\n  ${col}\\s`), `kolonnen ${col} mangler i migrationen`);
 });
+
+// ── Bunden (#9230): skønnet skrives aldrig under rytterens lavest mulige top ──
+
+test("bunden: et skøn under den lavest mulige top løftes til den, og altid mod det sande tal", () => {
+  let raised = 0;
+  for (let i = 0; i < 200; i++) {
+    const input = { truePot: 40, riderId: `r${i}`, teamId: "t1", knowledge: scoutKnow(1), trigger: "new_knowledge", now: "2026-12-17T10:00:00Z", paramsVersion: "v1" };
+    const free = planEstimateWrite(input, PARAMS).row.value;
+    const held = planEstimateWrite({ ...input, lowestTop: 38 }, PARAMS).row.value;
+    assert.equal(held, Math.max(38, free), "over bunden ændres intet");
+    assert.ok(Math.abs(held - 40) <= Math.abs(free - 40), "aldrig længere fra det sande tal");
+    if (held > free) raised += 1;
+  }
+  assert.ok(raised > 0);
+});
+
+test("bunden: et gemt skøn under bunden skrives igen, selv om viden og loft er uændret", () => {
+  const input = { truePot: 40, riderId: "r1", teamId: "t1", knowledge: scoutKnow(1), trigger: "sunday", now: "2026-12-17T10:00:00Z", paramsVersion: "v1" };
+  const { row } = planEstimateWrite({ ...input, trigger: "new_knowledge" }, PARAMS);
+  assert.notEqual(planEstimateWrite({ ...input, stored: row, lowestTop: row.value }, PARAMS).action, "write");
+  const lifted = planEstimateWrite({ ...input, stored: { ...row, value: 20 }, lowestTop: 39 }, PARAMS);
+  assert.equal(lifted.action, "write");
+  assert.ok(lifted.row.value >= 39);
+});

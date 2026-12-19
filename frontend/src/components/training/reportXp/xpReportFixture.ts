@@ -26,6 +26,8 @@ const RIDERS: Array<{ id: string; name: string; nation: string; type: [string, s
   { id: "fx-11", name: "Jesper Hollund", nation: "dk", type: ["baroudeur", "puncheur"], focus: [["aggression", "punch"], ["tactics", "flat"]], races: 3 },
   { id: "fx-12", name: "Callum Reid", nation: "au", type: ["gc", "climber"], focus: [["leadership", "tactics"], ["endurance", "tempo"]], races: 1 },
 ];
+// The fixture's one stage per racing date sits on this game day.
+const RACE_SLOT = 2;
 const RACE_ABILITIES = [["endurance", "flat", "tempo"], ["climbing", "endurance", "recovery"], ["punch", "acceleration", "positioning"]];
 
 /** Small deterministic hash, so every preview build shows the same fixture. */
@@ -100,15 +102,22 @@ export function buildXpReportFixture(): XpFixture {
       for (const key of Object.keys(s.bars)) {
         while (room(key) && s.bars[key] >= fixturePrice(levelOf(key))) buy(key, [gains, paid]);
       }
+      // #9248 (ejer 8/12): a rider racing on a date rides ONE stage on its game day and trains
+      // his plan on the other game days. Never race and training on the same game day.
+      const kinds = [0, 1, 2, 3, 4].map(slot => (races && slot === RACE_SLOT ? "race"
+        : script.rest || slot === 4 || noise(r.id, date, slot, "rest") < 0.12 ? "rest" : "train"));
+      // #9253 fund 1: the scripted boost lands on the game day that actually earns XP (the
+      // stage, else the first training session), never on a rest session.
+      const boostSlot = races ? RACE_SLOT : kinds.indexOf("train");
       const activities: XpActivity[] = [0, 1, 2, 3, 4].map(slot => {
-        const race = races && (slot === 2 || slot === 4);
-        const rest = script.rest || (!race && (races || slot === 4 || noise(r.id, date, slot, "rest") < 0.12));
+        const race = kinds[slot] === "race";
+        const rest = kinds[slot] === "rest";
         const focus = script.focus ?? r.focus[(slot + offset) % r.focus.length];
         const xp: Record<string, number> = {};
         if (race) for (const key of RACE_ABILITIES[pick(noise(date, slot, "terrain"), 0, 2)]) xp[key] = pick(noise(r.id, date, slot, key), 3, 9);
         else if (!rest) for (const key of focus) xp[key] = pick(noise(r.id, date, slot, key), 2, 7);
         const boost = script.boost;
-        if (boost && slot === (race ? 2 : 0)) xp[boost.key] = (xp[boost.key] ?? 0) + Math.round(boost.share * fixturePrice(levelOf(boost.key)));
+        if (boost && slot === boostSlot) xp[boost.key] = (xp[boost.key] ?? 0) + Math.round(boost.share * fixturePrice(levelOf(boost.key)));
         const slotGains: Record<string, number> = {};
         for (const [key, earned] of Object.entries(xp)) {
           s.bars[key] = (s.bars[key] ?? 0) + earned;

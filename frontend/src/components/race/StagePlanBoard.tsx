@@ -111,8 +111,8 @@ function TaskChip({ t, task, hunt, dashed = false, compact = false, showCost = f
       {compact && !showCost ? <span className="truncate">{label}</span> : <span className="min-w-0 whitespace-normal">{label}</span>}
       {/* #7855: udbrudsleddet med jagt siger prisen med ord ("Middel, plus lidt pr. spurt"); ellers prisordet (#7638). */}
       {showCost && (task === "breakaway" && hunt !== undefined
-        ? <span className="ml-1 text-cz-2" data-testid="stage-plan-task-cost">{taskPrice(t, task, hunt)}</span>
-        : <CostWord t={t} word={taskCostWord(task)} className="ml-1" testId="stage-plan-task-cost" />)}
+        ? <span className="ms-1 text-cz-2" data-testid="stage-plan-task-cost">{taskPrice(t, task, hunt)}</span>
+        : <CostWord t={t} word={taskCostWord(task)} className="ms-1" testId="stage-plan-task-cost" />)}
     </span>
   );
 }
@@ -199,7 +199,7 @@ function PlanRecap({ t, legs, route, events, riderId, rank = null, leader = null
               <span className="font-medium">{taskLabel(t, item.task, legs[i]?.task === item.task ? legs[i].hunt : undefined)}</span>
               {line ? <>{", "}<span className="tabular-nums">{line}</span></> : null}
               {/* Ordet er med, saa markeringen aldrig kun er en farve. Uden bevis staar der intet (#7706). */}
-              {word && <span className="ml-1.5 text-3xs text-cz-3 tabular-nums whitespace-nowrap">{t(word.key, word.params ?? {})}</span>}
+              {word && <span className="ms-1.5 text-3xs text-cz-3 tabular-nums whitespace-nowrap">{t(word.key, word.params ?? {})}</span>}
             </span>
           </li>
         );

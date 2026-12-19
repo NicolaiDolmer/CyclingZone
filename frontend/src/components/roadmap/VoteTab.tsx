@@ -88,6 +88,7 @@ export default function VoteTab(props: VoteTabProps) {
   const shownIds = shown.map((item) => item.id).join("|");
   const queueIds = queue.map((item) => item.id).join("|");
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   useLayoutEffect(() => {
     if (shownIds === queueIds) return;
     const saved = queue.find((item) => !shown.some(({ id }) => id === item.id) && props.saveState[item.id] === "saved");

@@ -1,5 +1,5 @@
 import { PUBLIC_ROADMAP_CATEGORY_FILTER } from "../lib/roadmapVoting.js";
-import { useState, useEffect, useLayoutEffect, useId, useRef, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, useId, useRef, useCallback, Suspense } from "react";
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
@@ -35,6 +35,7 @@ import {
   ArrowUpIcon, AlertTriangleIcon, CheckIcon, RefreshIcon,
 } from "./ui/icons";
 import Skeleton from "./ui/Skeleton";
+import { ToastViewport } from "./ui/Toast.jsx"; // #9504
 import { readAcademyMenuVisibility } from "../lib/featureFlagRequests.ts";
 import { readCachedAcademyNav, writeCachedAcademyNav } from "../lib/academyNavVisibility";
 import { facilitiesNavItem } from "../lib/facilitiesNavVisibility";
@@ -44,6 +45,7 @@ import { useScoutingCentral } from "../lib/useScoutingCentral";
 import { pathMatchesNavItem } from "../lib/navMatching.js";
 import { buildNavBadgeCounts, resolveNavBadgeCount, formatNavBadgeCount } from "../lib/navBadges.js";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
+import { confirmLeave, forgetLeave } from "../lib/leaveGuard.ts"; // #9504
 import { subscribeUnreadSync } from "./notifications/unreadSync.js"; // #6473
 import {
   loadPatchNotesMeta, isPatchNotesUnread, readLastSeenPatchNotes, writeLastSeenPatchNotes,
@@ -106,7 +108,8 @@ const API = import.meta.env.VITE_API_URL;
 // tre kort-kolonner) — den capper selv på 1600px, shellen må bare ikke klemme
 // den ned i max-w-6xl.
 // #5519: U23 team- og Junior team-siderne er T2 som /team (samme DataTable).
-const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/standings", "/resultater", "/race-centre", "/academy", "/roadmap/contributions", ...YOUTH_SQUAD_PATHS]);
+// #9504: "/planning/workbench" er den nye planlægningsside (T2, samme 1600px-cap som "/planning").
+const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/planning/workbench", "/standings", "/resultater", "/race-centre", "/academy", "/roadmap/contributions", ...YOUTH_SQUAD_PATHS]);
 // #2849 bølge 4: T3-profil/detalje-sider (PAGE_TEMPLATES.md) ejer hele fladen —
 // hero-båndet skal bleede edge-to-edge (til sidebar-kanten), og siden sætter selv
 // indre max-w-5xl + padding. Layout-containeren dropper derfor padding + cap helt
@@ -756,6 +759,8 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
 /** @param {{ viewerId?: string }} [props] */
 export default function Layout({ viewerId } = {}) {
   const { t } = useTranslation("common");
+  const [signOutError, setSignOutError] = useState(false); // #9504
+  const dismissSignOutError = useCallback(() => setSignOutError(false), []);
   const navigate = useNavigate();
   const location = useLocation();
   const [session, setSession]               = useState(/** @type {import("@supabase/supabase-js").Session | null} */ (null));
@@ -1138,19 +1143,29 @@ export default function Layout({ viewerId } = {}) {
     } });
   }, [session]);
 
-  // #3012: supabase-js's signOut({ scope: "global" }, default) rydder ALTID
-  // den lokale session først, selv når server-siden revoke fejler (fx
-  // netværksfejl) — se GoTrueClient._signOut. Spilleren bliver derfor korrekt
-  // logget ud lokalt uanset, så der er intet UI at rulle tilbage og ingen
-  // besked der ville nå frem (siden skifter med det samme). Fejlen skal dog
-  // stadig kunne ses — før forsvandt den sporløst.
+  // #3012/#9504: svarer serveren ikke, returnerer auth-js { error } og BEHOLDER sessionen på enheden (den
+  // globale udlogning). Spilleren har bedt om at logge ud, så enheden logges da ud lokalt, hvad der ikke
+  // kræver netværk. Fejlen meldes stadig. Er sessionen der alligevel, bliver spilleren på siden, og et ja
+  // til at forlade ugemte ændringer gælder ikke længere.
   async function signOut() {
+    if (!confirmLeave()) return; // #9504: spørg, mens et nej stadig kan beholde sessionen
+    setSignOutError(false);
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968
     clearDashboardReserveHints(); // #9181
-    const { error } = await supabase.auth.signOut();
-    if (error) reportActionFailure("auth_sign_out", { reason: error.message });
+    const { error } = await supabase.auth.signOut().catch((err) => ({ error: err }));
+    if (error) {
+      reportActionFailure("auth_sign_out", { reason: error.message });
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      // Kan enheden ikke bekræfte, at sessionen er væk, er spilleren stadig logget ind: ja'et glemmes, og fejlen vises.
+      const stillIn = await supabase.auth.getSession().then(({ data }) => !!data?.session, () => true);
+      if (stillIn) {
+        forgetLeave();
+        setSignOutError(true);
+        return;
+      }
+    }
     navigate("/login");
   }
 
@@ -1222,6 +1237,11 @@ export default function Layout({ viewerId } = {}) {
           footer, uses a fixed z-index and was left below it). z-nav keeps the
           sidebar above sticky page content while staying under dropdown-tier
           portals/modals/toasts. */}
+      {/* #9504: Log ud lykkedes ikke, og spilleren er stadig logget ind. */}
+      <ToastViewport
+        toasts={signOutError ? [{ id: "sign-out", tone: "danger", title: t("networkError") }] : []}
+        onDismiss={dismissSignOutError}
+      />
       <aside className="hidden md:flex flex-col w-52 shrink-0 bg-cz-sidebar border-r border-cz-sidebar-border fixed top-0 left-0 h-full z-nav">
         <SidebarContent {...sidebarProps} onNav={() => {}} />
       </aside>

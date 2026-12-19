@@ -30,7 +30,7 @@ import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import RiderBadges from "../rider/RiderBadges.jsx";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
 import { PrognosisValue } from "../rider/PotentialEstimate.tsx";
-import { prognosisViewOf } from "../../lib/potentialEstimateDisplay.ts";
+import { prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../lib/potentialEstimateDisplay.ts";
 import { useScouting } from "../../lib/useScouting.js";
 import { ABILITY_SELECT } from "../../lib/abilities.js";
 import { statPlateStyle, statStyle } from "../../lib/statColor.js";
@@ -157,7 +157,7 @@ function useLiveFatigue(riderId: string, data: RiderCardData | null): number | n
 }
 
 async function fetchRiderCard(riderId: string, viewerTeamId: string | null): Promise<RiderCardData | null> {
-  let userId: string | null = null;
+  let userId: string | null;
   try {
     const { data } = await db.auth.getSession();
     userId = data?.session?.user?.id ?? null;
@@ -316,7 +316,8 @@ const JERSEY_VAR: Record<JerseyDayType, string> = {
 // #7986: andres ryttere får holdets scoutede skøn og "Scouted N times" (samme
 // komponent og samme svar som rytterprofilens hero, RiderProfileHero showLooks).
 function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) {
-  const { t } = useTranslation();
+  // #8024: "scouting" er ikke forudindlæst; uden navnerummet viste kortet nøglen selv.
+  const { t } = useTranslation(["rider", "scouting"]);
   const scouting = useScouting();
   const prognosis = prognosisViewOf(scouting.estimateFor(riderId));
   return (
@@ -325,9 +326,13 @@ function CardPotential({ riderId, isOwn }: { riderId: string; isOwn: boolean }) 
         <span className={LABEL}>{t("rider:header.potential")}</span>
         <ScoutablePotentiale rider={{ id: riderId }} scouting={scouting} showLooks={!isOwn} />
       </div>
+      {/* #8024: egne ryttere scoutes ikke (kontakten bought_keeps_knowledge_8024). */}
+      {isOwn && scouting.ownRidersLearnOnly && (
+        <p className="mt-1.5 mb-0 text-2xs text-cz-3" data-rider-hover-learn-own="">{t("scouting:potentialEstimate.learnOwnRiders")}</p>
+      )}
       {prognosis && (
         <div className="mt-2 flex items-center justify-between gap-3" data-rider-hover-prognosis="">
-          <span className={LABEL} title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</span>
+          <span className={LABEL} title={t(prognosisTitleKey(prognosis))}>{t(prognosisLabelKey(prognosis))}</span>
           <PrognosisValue view={prognosis} />
         </div>
       )}
