@@ -7,7 +7,6 @@
       "audience": "player",
       "topic": "Sign-up",
       "rollout": "switched_on",
-      "flag": "smart_signup_placement_enabled",
       "area": "interface",
       "en": {
         "title": "A league place straight away",
