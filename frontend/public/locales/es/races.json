@@ -1603,7 +1603,7 @@
     "navLabel": "Centro de carreras",
     "stageLabel": "Etapa {number} de {total}",
     "oneDayLabel": "Carrera de un día",
-    "divisionLabel": "Div {tier} grupo {pool}",
+    "divisionLabel": "División {tier} grupo {pool}",
     "state": {
       "live": "En directo",
       "upcoming": "Próxima",

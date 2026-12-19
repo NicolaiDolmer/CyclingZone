@@ -47,8 +47,9 @@ test("undertitlen 'spejderens skøn' hører til navnet Potentiale", () => {
   assert.match(estimate, /potentialNumber\.potentialSubtitle/);
 });
 
-test("trup-listen: Potentiale står lige efter Rating med tændt flag, og Prognose følger", () => {
-  assert.match(teamPage, /ratingColumn,\s*\.\.\.\(estimateOn \? \[potentialColumn, \.\.\.\(prognosisOn \? \[prognosisColumn\] : \[\]\)\] : \[\]\),\s*typeColumn,/);
+// #9447 (ejer 17/12): Bedste rolle nu står lige efter Rating; Potentiale følger den.
+test("trup-listen: Potentiale står efter Rating og Bedste rolle nu med tændt flag, og Prognose følger", () => {
+  assert.match(teamPage, /ratingColumn,\s*bestRoleColumn,\s*\.\.\.\(estimateOn \? \[potentialColumn, \.\.\.\(prognosisOn \? \[prognosisColumn\] : \[\]\)\] : \[\]\),\s*typeColumn,/);
   assert.match(teamPage, /\.\.\.\(estimateOn \? \[\] : \[potentialColumn\]\)/, "slukket: kolonnen står uændret efter alder");
   assert.match(teamPage, /sortKey: "_scoutMid"/);
   assert.match(teamPage, /sortKey: "_progValue"/);

@@ -82,6 +82,8 @@ function makeMockSupabase({
 
   return {
     state,
+    // #8878 (kontrol 4): før nøglen skrives, spørges om kig-indekset står (scout_look_key_ready).
+    rpc: async () => ({ data: false, error: null }),
     from(table) {
       if (table === "scout_assignments") {
         return {

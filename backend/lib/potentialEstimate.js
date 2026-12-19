@@ -237,6 +237,7 @@ export function monotoneLevel(stored, next) {
 // input:
 //   stored         eksisterende række for (rytter, hold) eller null
 //   truePot        sande loft nu (1-99)
+//   lowestTop      den lavest mulige top for rytteren (developmentXpExpectedTop.ts), null = ukendt
 //   riderId, teamId, knowledge   som estimatePotential
 //   trigger        én af WRITE_REASONS
 //   paramsVersion  kalibreringens version (gemmes, så en ny kalibrering kan spores)
@@ -252,6 +253,9 @@ export function monotoneLevel(stored, next) {
 //   sunday         skriv ved nyt vidensniveau (flere afregnede datoer) eller flyttet loft
 //   team_change    det nye hold får sit eget skøn (eget seed) med den viden det havde
 //   backfill       skriv kun hvor intet er gemt; overskriver aldrig
+// Skønnet skrives aldrig under den lavest mulige top (ejer 17/12, #9230): spillets laveste
+// talent ville nå den fra de samme evner, så et lavere tal er umuligt. Det flytter altid
+// skønnet mod det sande tal, aldrig væk fra det, og fortæller mindre, ikke mere, om talentet.
 // Kun søndagskørslen og holdskiftet må flytte tallet, fordi det sande loft har
 // flyttet sig; et nyt kig læser altid det sande loft, som det er nu.
 //
@@ -259,7 +263,7 @@ export function monotoneLevel(stored, next) {
 // (publicEstimateView), så det gemte tal ikke skal skrives om, hver gang
 // rytteren bliver bedre.
 export function planEstimateWrite(input, params) {
-  const { stored = null, truePot, riderId, teamId, knowledge, trigger, paramsVersion, now } = input || {};
+  const { stored = null, truePot, lowestTop = null, riderId, teamId, knowledge, trigger, paramsVersion, now } = input || {};
   if (!WRITE_REASONS.includes(trigger)) throw new Error(`planEstimateWrite: unknown trigger ${trigger}`);
   if (typeof paramsVersion !== "string" || !paramsVersion) throw new Error("planEstimateWrite: paramsVersion is required");
   if (typeof now !== "string" || !now) throw new Error("planEstimateWrite: now (ISO timestamp) is required");
@@ -268,18 +272,19 @@ export function planEstimateWrite(input, params) {
 
   const level = monotoneLevel(stored, knowledgeLevel(knowledge, params));
   if (!level) return { action: "none" };
+  const floor = isNum(lowestTop) ? Math.min(99, Math.round(lowestTop)) : 1;
 
   if (stored) {
     if (trigger === "backfill") return { action: "keep", reason: "already_stored" };
     const sameLevel = String(stored.knowledge_key) === level.key;
     const sameCeiling = Number(stored.ceiling_at_write) === ceiling;
     if (trigger === "new_knowledge" && sameLevel) return { action: "keep", reason: "no_new_knowledge" };
-    if ((trigger === "sunday" || trigger === "team_change") && sameLevel && sameCeiling) {
+    if ((trigger === "sunday" || trigger === "team_change") && sameLevel && sameCeiling && Number(stored.value) >= floor) {
       return { action: "keep", reason: "unchanged" };
     }
   }
 
-  const value = valueFor({ truePot: ceiling, riderId, teamId, level }, params);
+  const value = Math.max(floor, valueFor({ truePot: ceiling, riderId, teamId, level }, params));
   const certainty = certaintyWord(level.u, params);
   const changed = !!stored && (Number(stored.value) !== value || stored.certainty !== certainty);
   const row = {

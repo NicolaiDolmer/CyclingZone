@@ -30,7 +30,7 @@ import { statPlateStyle } from "../../../lib/statColor";
 import RiderTypeBadge from "../RiderTypeBadge";
 import BestRoleTag from "../BestRoleTag.jsx";
 import ScoutablePotentiale from "../ScoutablePotentiale";
-import { potentialViewOf, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
+import { potentialViewOf, prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import { PrognosisValue } from "../PotentialEstimate";
 import RiderBadges from "../RiderBadges";
 import RiderTalentMark from "../TalentMark.tsx"; // #7879
@@ -448,7 +448,7 @@ export default function RiderProfileHero({
                     potentialet, så stat-rækken ikke får et syvende tal og brydes. */}
                 {heroPrognosis && (
                   <span className="mt-1 flex items-baseline gap-1.5 text-2xs font-normal text-cz-3" data-testid="rider-hero-prognosis">
-                    <span title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</span>
+                    <span title={t(prognosisTitleKey(heroPrognosis))}>{t(prognosisLabelKey(heroPrognosis))}</span>
                     <PrognosisValue view={heroPrognosis} />
                   </span>
                 )}

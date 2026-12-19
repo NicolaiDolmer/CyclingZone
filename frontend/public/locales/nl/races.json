@@ -1603,7 +1603,7 @@
     "navLabel": "Koerscentrum",
     "stageLabel": "Etappe {number} van {total}",
     "oneDayLabel": "Eendagskoers",
-    "divisionLabel": "Div {tier} poule {pool}",
+    "divisionLabel": "Divisie {tier} poule {pool}",
     "state": {
       "live": "Live",
       "upcoming": "Komend",

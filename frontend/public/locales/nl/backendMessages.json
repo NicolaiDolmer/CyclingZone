@@ -876,6 +876,18 @@
       "title": "Test van Cycling Zone",
       "body": "Push werkt op dit apparaat."
     },
+    "auction": {
+      "riderFirst": "{rider}: {title}",
+      "outbid": {
+        "title": "{rider}: je bent overboden, nog {time}",
+        "titleNoTime": "{rider}: je bent overboden",
+        "body": "{bidder} biedt {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Opnieuw bieden",
+        "open": "Veiling openen"
+      }
+    },
     "deadline": {
       "more": "nog {count}",
       "contract_expiring": {

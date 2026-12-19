@@ -7,6 +7,7 @@
 // fra serveren, og rollereglerne genbruger raceSelectionLogic.js.
 import { pickFallbackCaptain, resolveBoardRoles, withClearedMark } from "./raceSelectionLogic.js";
 import { timeoutSignal } from "./timeoutSignal.ts";
+import { toDisplayRaceDay } from "./raceHubLogic.js";
 
 // ── Typer (spejler wire-formen fra de eksisterende endpoints) ───────────────
 
@@ -130,20 +131,21 @@ export function raceEndDate(race: SeasonRace, dates: Map<number, string>): strin
 
 /**
  * Loebsdags-aksen (PLANNING_CENTER_RULES §3): "41" eller "41-43". Vises altid sammen med
- * kalenderdatoen, for en loebsdag kan ikke udledes af datoen.
+ * kalenderdatoen, for en loebsdag kan ikke udledes af datoen. Databasens game_day taeller fra 0;
+ * toDisplayRaceDay er eneste vej til et vist tal (#4296, #9504).
  */
 export function gameDaySpan(from: number, to: number = from): string {
   const a = Math.min(from, to);
   const b = Math.max(from, to);
-  return a === b ? String(a) : `${a}-${b}`;
+  return a === b ? String(toDisplayRaceDay(a)) : `${toDisplayRaceDay(a)}-${toDisplayRaceDay(b)}`;
 }
 
-/** Oversaettelsesnoeglen til et loebs loebsdage: ental for en enkelt dag, ellers spaendet. */
-export function raceDayLabelKey(race: SeasonRace): "raceList.raceDay" | "raceList.raceDays" {
-  return race.gameDayEnd > race.gameDayStart ? "raceList.raceDays" : "raceList.raceDay";
+/** Oversaettelsesnoeglen til et spaend fra gameDaySpan: ental for en enkelt dag ("42"), ellers flertal ("42-44"). */
+export function raceDayLabelKey(span: string): "raceList.raceDay" | "raceList.raceDays" {
+  return span.includes("-") ? "raceList.raceDays" : "raceList.raceDay";
 }
 
-/** Loebsdagene der ligger paa en kalenderdato, som spaend ("41-42"), eller null. */
+/** Loebsdagene der ligger paa en kalenderdato, som vist spaend ("42-43"), eller null. */
 export function gameDaysOnDate(dates: Map<number, string>, date: string): string | null {
   const days = [...dates].filter(([, d]) => d === date).map(([day]) => day).sort((x, y) => x - y);
   return days.length ? gameDaySpan(days[0], days[days.length - 1]) : null;

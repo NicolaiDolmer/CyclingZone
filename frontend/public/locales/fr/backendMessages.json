@@ -876,6 +876,18 @@
       "title": "Test de Cycling Zone",
       "body": "Les notifications push fonctionnent sur cet appareil."
     },
+    "auction": {
+      "riderFirst": "{rider} : {title}",
+      "outbid": {
+        "title": "{rider} : tu as été surenchéri, il reste {time}",
+        "titleNoTime": "{rider} : tu as été surenchéri",
+        "body": "{bidder} enchérit à {amount} CZ$."
+      },
+      "action": {
+        "bidAgain": "Enchérir à nouveau",
+        "open": "Ouvrir l'enchère"
+      }
+    },
     "deadline": {
       "more": "{count} autres",
       "contract_expiring": {
