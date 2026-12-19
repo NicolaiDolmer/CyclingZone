@@ -105,6 +105,7 @@ export function useAuctionData() {
     if (runtime.scope().generation !== scope.generation || runtime.scope().viewerId !== scope.viewerId) return;
     void runtime.client.cancelQueries({ queryKey: key });
     runtime.client.setQueryData<NonNullable<typeof query.data>>(key, previous => previous ? { ...previous, watchlist: update(previous.watchlist) } : previous);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [runtime, scope, key]);
   const saveWatchlist = useCallback(async (riderId: string, remove: boolean) => {
     const headers = await scopedHeaders(runtime, scope);
