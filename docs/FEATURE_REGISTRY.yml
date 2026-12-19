@@ -1281,12 +1281,11 @@ features:
     area: academy
     title_en: A bought rider keeps your knowledge, own riders cannot be scouted
     title_da: En købt rytter beholder din viden, egne ryttere kan ikke scoutes
-    state: building
+    state: live
+    ssot: docs/PROGRESSION_RULES.md
     epic: 8024
-    verified: 2026-12-17
-    note: "Nøgle bought_keeps_knowledge_8024 uden række (off); migration database/2026-12-17-8024-acquired-basis.sql køres før tænding."
-    decision: ejer-beslutning
-    decide_by: 2027-01-15
+    verified: 2026-12-19
+    note: "Tændt 19/12 (ejer-go), from 2026-12-19T15:57:52Z; nøgle bought_keeps_knowledge_8024 (mode on)."
 
   - id: academy-sunday-drip
     area: academy
