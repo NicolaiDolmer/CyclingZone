@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "The compare page shows you where to start",
+        "body": "Search for a rider directly on the compare page or open the rider database. The search field matches the rest of the game, the badge reads Under 25, and rider values in the search results use the regular text colour. On a phone, the cross that removes a rider is easier to hit."
+      },
+      "da": {
+        "title": "Sammenlign-siden viser, hvor du starter",
+        "body": "Søg efter en rytter direkte på Sammenlign-siden, eller åbn rytterdatabasen. Søgefeltet ligner resten af spillet, mærket viser Under 25, og rytternes værdi i søgeresultaterne står med almindelig tekstfarve. På telefon er krydset, der fjerner en rytter, nemmere at ramme."
+      },
+      "refs": [9447]
+    }
+  ]
+}

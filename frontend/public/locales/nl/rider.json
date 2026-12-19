@@ -45,7 +45,9 @@
     },
     "text": {
       "auction": "Op veiling",
-      "auction_short": "Veiling"
+      "auction_short": "Veiling",
+      "injured": "Geblesseerd",
+      "outgoing": "Vertrekt"
     }
   },
   "page": {
@@ -960,11 +962,14 @@
   },
   "compare": {
     "title": "Renners vergelijken",
-    "subtitle": "Voeg maximaal 3 renners toe om statistieken te vergelijken",
+    "subtitle": "Voeg tot 3 renners toe en vergelijk hun vaardigheden",
     "searchPlaceholder": "Zoek een renner om toe te voegen...",
     "searching": "Zoeken...",
     "teamFree": "Transfervrij",
-    "empty": "Zoek hierboven een renner om te beginnen met vergelijken",
+    "u25": "U25",
+    "emptyTitle": "Zoek hierboven een renner om te beginnen met vergelijken",
+    "emptyBody": "Ik zet de vaardigheden van de renners tegenover elkaar en markeer de beste waarde per vaardigheid.",
+    "emptyCta": "Open de rennersdatabase",
     "potential": "Potentieel",
     "loadingAria": "Vergelijking laden",
     "loadErrorTitle": "De vergelijking kon niet worden geladen",
