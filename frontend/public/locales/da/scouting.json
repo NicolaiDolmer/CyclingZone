@@ -188,6 +188,8 @@
       "remove": "Fjern",
       "cost": "{cost, number} CZ$",
       "empty": "Ingen opgaver endnu. Start en mission for at sende en spejder ud.",
+      "emptyTitle": "Send din spejder på en mission",
+      "emptyBody": "En mission koster {cost, number} CZ$, og rapporten kommer cirka {hours} timer senere.",
       "note": "Når en spejder er ledig, tager spejderen den næste opgave, du har råd til. Rejsepengene betales, når opgaven starter. Op til {max} opgaver i køen.",
       "shortIn": "{minutes, plural, one {1 min} other {# min}}",
       "shortToday": "I dag {time}",
