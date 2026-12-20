@@ -87,7 +87,7 @@ test("omit=dev: dev-pakkerne tages med, og uden parser eller TS6 skrives ingen m
 
 // Kør indgreb i fs og Atomics i et separat barn. Det faste ur går frem ved
 // hvert opslag, så en fejl i venteløkken ikke kan blokere resten af suiten.
-function probe(dir, code) {
+function probe(dir, code, options = {}) {
   execFileSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
     import fs from "node:fs";
@@ -101,7 +101,7 @@ function probe(dir, code) {
       lock: { now: () => tick++, waitMs: 20, pollMs: 7 },
     });
     ${code}
-  `], { timeout: 15_000 });
+  `], { timeout: 15_000, ...options });
 }
 
 test("en langsom, levende ejer beholder låsen efter ventefristen", () => {
@@ -114,9 +114,26 @@ test("en langsom, levende ejer beholder låsen efter ventefristen", () => {
   assert.equal(ensureInstalled({ dir, run, log: quiet, lock: { now: () => 0 } }), true);
 });
 
+test("en levende ejer med den gamle tomme låsemappe beholder låsen", () => {
+  const dir = fixture();
+  const lock = join(dir, ".install-lock");
+  mkdirSync(lock);
+  utimesSync(lock, 1, 1);
+  probe(dir, 'assert.throws(attempt, /ventede forgæves/);');
+  assert.ok(existsSync(lock));
+});
+
 function abandonedLock() {
   const dir = fixture();
-  probe(dir, "ensureInstalled({ dir, log() {}, lock: { now: () => 0 }, run() { process.exit(0); } });");
+  probe(dir, `
+    ensureInstalled({
+      dir, log() {}, lock: { now: () => 0 },
+      run(cmd, options) {
+        fs.writeFileSync(join(dir, "preload"), options.env?.NODE_OPTIONS?.split(" ").at(-1) ?? "");
+        process.exit(0);
+      },
+    });
+  `);
   assert.ok(existsSync(join(dir, ".install-lock")));
   return dir;
 }
@@ -126,6 +143,14 @@ test("en efterladt lås fra en død proces blokerer ikke", () => {
   let tick = 0;
   const lock = { waitMs: 20, pollMs: 1, now: () => tick++ };
   assert.equal(ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock }), true);
+  assert.equal(existsSync(join(dir, ".install-lock")), false);
+});
+
+test("installationsprocessen holder låsen, selv om ESLint er afsluttet", () => {
+  const dir = abandonedLock();
+  const env = { ...process.env, NODE_OPTIONS: readFileSync(join(dir, "preload"), "utf8") };
+  probe(dir, 'assert.throws(attempt, /ventede forgæves/);', { cwd: dir, env });
+  probe(dir, 'assert.throws(attempt, /^Error: install$/);');
   assert.equal(existsSync(join(dir, ".install-lock")), false);
 });
 
@@ -194,9 +219,8 @@ test("markøren forsvinder netop som den læses", () => {
 
 // Tre rigtige processer på samme tid: kun én kører installationen, de andre venter og
 // finder markøren. Installationen tager 400 ms, så de overlapper med sikkerhed.
-// Fast ur (regel 16): hvert barn får CHILD_CLOCK ind som `lock.now`. Uret står stille før
-// låsens mtime, så en ventende kørsel aldrig ser låsen som efterladt og aldrig rammer
-// sin deadline, uanset maskinens hastighed. Barnet skriver, hvor mange gange uret blev læst.
+// Fast ur (regel 16): hvert barn får CHILD_CLOCK ind som `lock.now`, så en ventende
+// kørsel aldrig rammer sin deadline. Barnet skriver, hvor mange gange uret blev læst.
 const CHILD_CLOCK = Date.parse("2000-01-01T00:00:00Z");
 function child(dir, logFile, readyFile, clockFile) {
   const code = `

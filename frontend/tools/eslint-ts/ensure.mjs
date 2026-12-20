@@ -5,13 +5,13 @@
 // Mappen installeres med `npm ci`, når node_modules mangler, eller når lockfilen er
 // ændret siden sidste installation (markøren gemmer lockfilens hash).
 // - Lås: to lint-kørsler på samme tid (lint-staged + editor, flere CI-jobs) må ikke
-//   begge køre `npm ci` i samme node_modules. Låsen udgives med atomisk rename;
+//   begge køre `npm ci` i samme node_modules. Låsen tages med atomisk mkdir;
 //   den, der venter, tjekker markøren igen, når låsen er fri.
 // - `--include=dev`: med NODE_ENV=production eller omit=dev ville npm springe
 //   pakkerne over. Markøren skrives først, når parseren og TypeScript 6 kan findes.
 import { execSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,68 +53,97 @@ function ownerIsDead(owner) {
   }
 }
 
-// Fjern kun den observerede ejers undermappe. Hvis en anden venter kom
-// først, rammer vi aldrig dens nye token. rmdir kan kun fjerne en tom mappe.
-function removeLock(lock, owner) {
-  if (owner) {
-    try {
-      rmdirSync(join(lock, owner));
-    } catch (err) {
-      if (err.code !== "ENOENT") throw err;
-    }
-  }
-  try {
-    rmdirSync(lock);
-  } catch (err) {
-    // Allerede væk eller erstattet af en ny, ikke-tom lås.
-    if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(err.code)) throw err;
-  }
-  return true;
-}
+const token = () => `${process.pid}-${randomUUID()}`;
 
-const busy = (err) => ["EPERM", "EBUSY"].includes(err.code);
-const occupied = (err) => busy(err) || ["EEXIST", "ENOTEMPTY"].includes(err.code);
-
-function acquireLock(dir, { waitMs = WAIT_MS, pollMs = POLL_MS, now = Date.now } = {}) {
-  const lock = join(dir, LOCK);
-  const owner = `${process.pid}-${randomUUID()}`;
-  const candidate = `${lock}-${owner}`;
-
-  function retry(operation) {
+function retryFor(lock, { waitMs = WAIT_MS, pollMs = POLL_MS, now = Date.now } = {}) {
+  return (operation) => {
     const deadline = now() + waitMs;
     for (;;) {
       try {
         if (operation()) return;
       } catch (err) {
-        if (!busy(err) && err.code !== "ENOENT") throw err;
+        if (err.code !== "EPERM" && err.code !== "EBUSY") throw err;
       }
       if (now() > deadline) throw new Error(`eslint-ts: ventede forgæves på ${lock}`);
       sleep(pollMs);
     }
+  };
+}
+
+function acquireLock(dir, options) {
+  const lock = join(dir, LOCK);
+  const owner = token();
+  const retry = retryFor(lock, options);
+
+  function removeEmptyLock() {
+    retry(() => {
+      try {
+        rmdirSync(lock);
+      } catch (err) {
+        if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(err.code)) throw err;
+      }
+      return true;
+    });
   }
 
-  // Udgiv kun en ikke-tom mappe. rename kan ikke erstatte en anden
-  // ikke-tom mappe, heller ikke mellem to venteres oprydningsforsøg.
+  // Kun den, der fjernede netop dette token, må fjerne selve låsen.
+  // Hvis npm nåede at registrere sig imens, afviser rmdir den ikke-tomme mappe.
+  function release(observed) {
+    const path = join(lock, observed);
+    try {
+      for (const child of readdirSync(path)) {
+        if (!ownerIsDead(child)) return false;
+        rmdirSync(join(path, child));
+      }
+      rmdirSync(path);
+    } catch (err) {
+      if (err.code === "ENOENT") return true;
+      if (err.code === "ENOTEMPTY" || err.code === "EEXIST") return false;
+      throw err;
+    }
+    removeEmptyLock();
+    return true;
+  }
+
+  retry(() => {
+    try {
+      mkdirSync(lock);
+      return true;
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+    }
+    // En tom mappe kan tilhøre en ældre version eller en ejer på vej ind.
+    let entries;
+    try {
+      entries = readdirSync(lock);
+    } catch (err) {
+      if (err.code === "ENOENT") return false;
+      throw err;
+    }
+    if (entries.length === 1 && ownerIsDead(entries[0])) release(entries[0]);
+    return false;
+  });
   try {
     retry(() => {
-      mkdirSync(join(candidate, owner), { recursive: true });
-      try {
-        renameSync(candidate, lock);
-        return true;
-      } catch (err) {
-        if (!occupied(err)) throw err;
-      }
-      const entries = readdirSync(lock);
-      if (!entries.length || (entries.length === 1 && ownerIsDead(entries[0]))) {
-        removeLock(lock, entries[0]);
-      }
-      return false;
+      mkdirSync(join(lock, owner));
+      return true;
     });
   } catch (err) {
-    retry(() => removeLock(candidate, owner));
+    removeEmptyLock();
     throw err;
   }
-  return () => retry(() => removeLock(lock, owner));
+  return { owner, release: () => retry(() => release(owner)) };
+}
+
+// npm kan overleve editoren. Indlæs dette modul før npm starter, så også
+// npm holder låsen. Er ejerens token allerede væk, må npm ikke starte.
+const parent = new URL(import.meta.url).searchParams.get("installOwner");
+if (parent) {
+  const path = join(LOCK, parent, token());
+  retryFor(LOCK)(() => {
+    mkdirSync(path);
+    return true;
+  });
 }
 
 /** Kast, hvis installationen mangler parseren eller TypeScript 6 (fx omit=dev). */
@@ -129,13 +158,19 @@ export function verifyInstall(dir = DIR) {
 
 export function ensureInstalled({ dir = DIR, run = execSync, log = console.error, lock = {} } = {}) {
   if (isInstalled(dir)) return false;
-  const release = acquireLock(dir, lock);
+  const { owner, release } = acquireLock(dir, lock);
   try {
     if (isInstalled(dir)) return false; // en anden kørsel installerede, mens vi ventede
     log("eslint-ts: installerer frontend/tools/eslint-ts (typescript-eslint med TypeScript 6, #5271) ...");
     // Én fast kommandostreng (npm er en .cmd-fil på Windows). --ignore-scripts: ingen af
     // pakkerne har brug for dem.
-    run(INSTALL_COMMAND, { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
+    const preload = new URL(import.meta.url);
+    preload.searchParams.set("installOwner", owner);
+    const options = [process.env.NODE_OPTIONS, `--import=${preload.href}`].filter(Boolean).join(" ");
+    run(INSTALL_COMMAND, {
+      cwd: dir, stdio: ["ignore", "ignore", "inherit"],
+      env: { ...process.env, NODE_OPTIONS: options },
+    });
     verifyInstall(dir);
     writeFileSync(join(dir, MARKER), `${lockHash(dir)}\n`);
     return true;

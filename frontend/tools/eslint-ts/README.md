@@ -12,7 +12,8 @@ Her ligger typescript-eslint med TypeScript 6. Den bruges kun af `frontend/eslin
 
 `ensure.mjs` kører `npm ci` i mappen, når `node_modules` mangler, eller når lockfilen har ændret sig. `eslint.config.js` kalder den, før den indlæser typescript-eslint. Derfor bliver mappen installeret af CI-lint, preflight (`npm run lint`), lint-staged og editoren uden et ekstra trin.
 
-- Samtidige lint-kørsler deler én installation. En proces opretter en mappe med en undermappe navngivet efter PID og et unikt token og omdøber den atomisk til `.install-lock`. En venter må kun fjerne ejerens undermappe, hvis `process.kill(pid, 0)` melder `ESRCH`. Derefter kan kun en tom låsemappe fjernes. En ny ejers token beskytter derfor den nye lås.
+- Samtidige lint-kørsler deler én installation. En proces tager låsen med `mkdir .install-lock` og opretter en undermappe med PID og et unikt token. npm registrerer sit eget PID og token her via `NODE_OPTIONS --import`, så installationen stadig er beskyttet, hvis editoren stopper ESLint.
+- En venter må kun rydde op, når `process.kill(pid, 0)` melder `ESRCH` for både ejer og installationsprocesser. Kun den, der fjernede ejerens token, må fjerne låsemappen. En tom lås kan tilhøre en ældre version og fjernes derfor ikke automatisk. Ved en efterladt tom lås skal du først kontrollere, at ingen installerer i mappen.
 - Efter 10 minutters ventetid giver den ventende proces op. En langsom ejer beholder låsen. Ved `EPERM` og `EBUSY` holder processen pause før næste forsøg. Forsvinder markøren under læsning, kontrolleres den igen under låsen.
 - `npm ci --include=dev` tager pakkerne med, også under `NODE_ENV=production` eller `omit=dev`. Markøren skrives først, når `@typescript-eslint/parser` og TypeScript 6 kan findes.
 - `.npmrc` sætter `legacy-peer-deps=true`. ESLint selv installeres derfor ikke her. typescript-eslint bruger frontendens ESLint, som den finder ved at slå op opad i mappetræet.
