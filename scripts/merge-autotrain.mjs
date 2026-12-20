@@ -57,6 +57,7 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORY, CATEGORY_LABEL, DEFAULT_REPO, OWNER_GO_MARKER, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
 import { gitCommonRoot, markerFilePath, readActiveMarker } from './merge-queue-active-marker.mjs';
 import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verification-state.mjs';
+import { runMergeResultGuard } from './merge-result-guard.mjs';
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
 import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
 import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
@@ -910,6 +911,7 @@ export async function run({
   guard = runMergeGuard,
   notifyStalls = runStallComments,
   requestReviews = requestStaleCodexReviews,
+  mergeResultGuard = runMergeResultGuard,
   out =(line) => process.stdout.write(`${line}\n`),
 } = {}) {
   const opts = parseArgs(argv);
@@ -988,10 +990,26 @@ export async function run({
     confirmed.push(fresh);
   }
   // Deploy-reglen igen paa de friske vurderinger (en PR kan have aendret filer).
-  const finalTrain = selectTrain(confirmed);
-  if (!finalTrain.length) {
+  const preGuardTrain = selectTrain(confirmed);
+  if (!preGuardTrain.length) {
     log('  Ingen koe: ingen PR\'er bekraeftet ved den friske vurdering.');
     return { action: 'none', train: [] };
+  }
+  // Merge-resultat-vagten (#5271): PR-CI kan vaere groen mod en gammel main. Vagten bygger
+  // merge-resultatet (origin/main + toget i raekkefoelge) i et midlertidigt worktree og koerer
+  // de faste kontroller; en PR der fejler, tages ud af toget. Kan vagten ikke doemme, merges intet.
+  const confirmedBy = new Map(confirmed.map((e) => [e.number, e]));
+  const guarded = mergeResultGuard({
+    train: preGuardTrain.map((n) => ({ number: n, headSha: confirmedBy.get(n).headSha })),
+    repoRoot, log, now,
+  });
+  if (!guarded.ok) return { action: 'guard-blocked', train: preGuardTrain, guardFailed: guarded.failed };
+  // Kun PR'er vagten har doemt, i samme raekkefoelge. Et udsnit af et gyldigt tog holder
+  // deploy-reglen; selectTrain koeres ikke igen, for den kunne tage en udoemt PR ind.
+  const finalTrain = preGuardTrain.filter((n) => guarded.allowed.includes(n));
+  if (!finalTrain.length) {
+    log('  Ingen koe: vagten lod ingen PR\'er passere.');
+    return { action: 'none', train: [], guardFailed: guarded.failed };
   }
   if (readMarker()) {
     log('  En anden merge-koe er startet; toget venter til naeste koersel.');

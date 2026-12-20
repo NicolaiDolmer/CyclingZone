@@ -38,7 +38,7 @@ import {
   requiredChecksStatus,
   requestStaleCodexReviews,
   reviewGateStatus,
-  run,
+  run as runRaw,
   selectTrain,
 } from './merge-autotrain.mjs';
 import {
@@ -52,6 +52,11 @@ import {
   restartCandidates,
   runMergeGuard,
 } from './merge-guard.mjs';
+
+// Merge-resultat-vagten (#5271) bygger et rigtigt worktree; her lader den alt passere,
+// medmindre en test selv injicerer en vagt.
+const passAllGuard = ({ train }) => ({ ok: true, allowed: train.map((p) => p.number), failed: [] });
+const run = (opts) => runRaw({ mergeResultGuard: passAllGuard, ...opts });
 
 const HEAD = 'a'.repeat(40);
 const OWNER = 'NicolaiDolmer';
@@ -324,6 +329,59 @@ describe('run (IO injiceret)', () => {
       runQueue: ({ train }) => { calls.push(train); return 0; },
     });
     assert.deepEqual(calls, [[25, 24, 26]]);
+  });
+
+  it('#5271: vagten faar togets hoveder og tager en PR med roedt merge-resultat ud af toget', async () => {
+    const selected = [evalWith({ number: 51 }), evalWith({ number: 52 }), evalWith({ number: 53 })];
+    const calls = [];
+    let guardInput = null;
+    const res = await run({
+      argv: [], now: NOW, repoRoot: dir, out: quiet,
+      readMarker: () => null, evaluate: () => selected, reevaluate: sameAgain(selected),
+      mergeResultGuard: ({ train }) => { guardInput = train; return { ok: true, allowed: [51, 53], failed: [{ number: 52, reason: 'eslint-warning-budget fejlede (exit 1)' }] }; },
+      runQueue: ({ train, expectHeads }) => { calls.push({ train, expectHeads }); return 0; },
+    });
+    assert.deepEqual(guardInput.map((p) => p.number), [51, 52, 53]);
+    assert.ok(guardInput.every((p) => p.headSha === HEAD));
+    assert.deepEqual(calls, [{ train: [51, 53], expectHeads: [HEAD, HEAD] }]);
+    assert.deepEqual(res.queued, [51, 53]);
+  });
+
+  it('#5271: kan vagten ikke doemme, merges intet i denne koersel', async () => {
+    const selected = [evalWith({ number: 54 })];
+    let queued = false;
+    const res = await run({
+      argv: [], now: NOW, repoRoot: dir, out: quiet,
+      readMarker: () => null, evaluate: () => selected, reevaluate: sameAgain(selected),
+      mergeResultGuard: () => ({ ok: false, allowed: [], failed: [] }),
+      runQueue: () => { queued = true; return 0; },
+    });
+    assert.equal(res.action, 'guard-blocked');
+    assert.equal(queued, false);
+  });
+
+  it('#5271: vagten lader ingen passere: ingen koe', async () => {
+    const selected = [evalWith({ number: 55 })];
+    let queued = false;
+    const res = await run({
+      argv: [], now: NOW, repoRoot: dir, out: quiet,
+      readMarker: () => null, evaluate: () => selected, reevaluate: sameAgain(selected),
+      mergeResultGuard: () => ({ ok: true, allowed: [], failed: [{ number: 55, reason: 'konflikt' }] }),
+      runQueue: () => { queued = true; return 0; },
+    });
+    assert.equal(res.action, 'none');
+    assert.equal(queued, false);
+  });
+
+  it('#5271: dry-run kalder aldrig vagten', async () => {
+    let called = false;
+    await run({
+      argv: ['--dry-run'], now: NOW, repoRoot: dir, out: quiet,
+      readMarker: () => null, evaluate: () => [evalWith({ number: 56 })],
+      mergeResultGuard: () => { called = true; return passAllGuard({ train: [] }); },
+      runQueue: () => 0,
+    });
+    assert.equal(called, false);
   });
 
   it('nyt hoved efter udvaelgelsen: PR\'en springes over (arver ikke kategori eller ejer-go)', async () => {
