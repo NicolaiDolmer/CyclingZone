@@ -60,10 +60,8 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(call, /dense=\{standard\}/, "lave rækker kun på standarden");
   assert.match(call, /className=\{standard \? STANDARD_ROW_CLASS : undefined\}/, "33 px rækker kun på standarden");
   assert.match(code, /const STANDARD_ROW_CLASS = "\[&_tbody_td\]:py-1\.5";/);
-  assert.match(code, /key: "bidWar"[\s\S]{0,260}?stickyEnd: standard/, "rækkehandlingen står fast i højre kant på standarden");
-  assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy,/, "navnet står fast i venstre kant (ikke i mains opdeling)");
+  assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy,/);
   assert.match(code, /const ROW_CONTROL = "-my-1 h-\[26px\]";/);
-  assert.match(code, /className=\{standard \? `\$\{ROW_CONTROL\} whitespace-nowrap py-0` : "whitespace-nowrap"\}/, "«Se budkrigen» er 26 px på standarden");
 });
 
 test("telefonen (D-047): navn + tre datakolonner, og «Se budkrigen» er én af dem", () => {
@@ -72,37 +70,29 @@ test("telefonen (D-047): navn + tre datakolonner, og «Se budkrigen» er én af 
   assert.doesNotMatch(code, /hidden (sm|md):table-cell/, "ingen kolonne må skjules med en klasse uden om den fælles tabel");
 });
 
-test("slukket kontakt på computer bruger mains opdeling ordret (ejer 17/12, 3A); ellers den nye form", () => {
+test("begge kontakter bruger samme otte kolonner på computer og beholder telefonens lagernøgle", () => {
   assert.match(code, /const legacy = !tableEngine\.on && !isMobile;/);
-  assert.match(code, /\? \["nation", "rider", "status", "seller", "winner", "bids", "price", "time"\]/, "mains kolonnerækkefølge");
-  assert.match(code, /: \["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"\]/, "den nye rækkefølge med budkrigen i egen kolonne");
-  assert.match(code, /<div className=\{`flex items-center gap-1 \$\{legacy \? "flex-wrap" : "flex-nowrap"\}`\}>/, "mærkerne må bryde som på main");
+  assert.match(code, /const columns = \(isMobile\s+\? \["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"\]\s+: \["nation", "rider", "status", "seller", "winner", "bids", "price", "time"\]/);
+  assert.doesNotMatch(code, /mobileOnly: true/);
+  assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy/);
 });
 
-test("navnecellen indeholder kun flaget og navnet; «Se budkrigen» står under navnet kun i mains opdeling", () => {
-  const riderColumn = code.slice(code.indexOf('key: "rider"'), code.indexOf('key: "price"'));
-  assert.ok(riderColumn.length > 0);
-  assert.doesNotMatch(riderColumn, /<Button|<Badge|FlameIcon/);
-  // Den eneste knap i navnecellen er mains «Se budkrigen», og kun med slukket kontakt på computer.
-  assert.equal((riderColumn.match(/<button\b/g) ?? []).length, 1);
-  assert.match(riderColumn, /\{legacy && hasBidWar\(a\) && \(\s*<button/);
-  const actionColumn = code.slice(code.indexOf('key: "bidWar"'), code.indexOf("const columnByKey"));
-  assert.match(actionColumn, /openBidWar\(a\)/);
-  assert.match(actionColumn, /t\("history\.viewBidWar"\)/);
-  assert.match(actionColumn, /<Button variant="secondary" size="sm"/, "rækkehandlinger er altid secondary sm");
+test("budkrigen kan åbnes fra rytteren på computer og fra sin egen kolonne på telefon", () => {
+  const rider = code.slice(code.indexOf('key: "rider"'), code.indexOf('key: "price"'));
+  assert.match(rider, /standard && hasBidWar\(a\) && \(\s*<Button/);
+  assert.match(rider, /legacy && hasBidWar\(a\) && \(\s*<button/);
+  assert.equal((rider.match(/openBidWar\(a\)/g) ?? []).length, 2);
+  const action = code.slice(code.indexOf('key: "bidWar"'), code.indexOf("const columnByKey"));
+  assert.match(action, /openBidWar\(a\)/);
+  assert.match(action, /aria-label=\{t\("history\.viewBidWar"\)\}/);
 });
 
-test("kolonnearket kender hver kolonne på computeren; kun navn og handling er låst", () => {
-  const tableBlock = code.slice(code.indexOf("const allColumns = ["), code.indexOf("const columnByKey"));
-  const sheetBlock = code.slice(code.indexOf("const sheetColumns = ["), code.indexOf("const columnGroupLabels"));
-  const keysIn = (block: string) => [...block.matchAll(/\bkey: "([a-zA-Z_]+)"/g)].map((m) => m[1]).sort();
-  assert.ok(tableBlock.length > 0 && sheetBlock.length > 0);
-  // Flaget står i navnecellen på standarden og er derfor ikke en række i arket.
-  assert.deepEqual(keysIn(sheetBlock), keysIn(tableBlock).filter((key) => key !== "nation"));
-  assert.equal(keysIn(sheetBlock).length, 8);
-  const locked = [...sheetBlock.matchAll(/\{ key: "([a-zA-Z_]+)"[^}]*locked: true \}/g)].map((m) => m[1]);
-  assert.deepEqual(locked, ["rider", "bidWar"]);
-  assert.match(code, /key: "nation"[\s\S]{0,600}?\.\.\.\(standard \? \{ mobileOnly: true \} : null\)/);
+test("kolonnearket følger computerens kolonner og låser rytteren med budkrigen", () => {
+  const sheet = code.slice(code.indexOf("const sheetColumns = ["), code.indexOf("const columnGroupLabels"));
+  const keys = [...sheet.matchAll(/\bkey: "([a-zA-Z_]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(keys, ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]);
+  const locked = [...sheet.matchAll(/\{ key: "([a-zA-Z_]+)"[^}]*locked: true \}/g)].map((m) => m[1]);
+  assert.deepEqual(locked, ["rider"]);
 });
 
 test("købt og solgt afgøres af vinderen, aldrig af hvor rytteren står i dag (#9447)", () => {
@@ -148,7 +138,7 @@ test("ingen guld på tal eller flader i tabellen, og ingen streg som manglende v
   }
 });
 
-test("mærkerne er kittets Badge, og holdnavne står på én linje med hele navnet i tooltippen", () => {
+test("mærkerne er kittets Badge, og telefonens holdnavne har hele navnet i tooltippen", () => {
   assert.match(code, /import Badge from "\.\.\/components\/ui\/Badge\.tsx";/);
   const tableBlock = code.slice(code.indexOf("const teamCell"), code.indexOf("const columnByKey"));
   assert.doesNotMatch(tableBlock, /\buppercase\b/, "ingen små labels i versaler i tabellen");
@@ -160,8 +150,8 @@ test("mærkerne er kittets Badge, og holdnavne står på én linje med hele navn
   assert.match(tableBlock, /<span className="block max-w-32 truncate" title=\{team\.name\}>/);
 });
 
-test("de fire nøgletalskasser og sidens bredde er urørte (venter på ejerens valg)", () => {
-  assert.match(code, /<div className="max-w-4xl mx-auto">/);
+test("kun den nye computertabel får bredde til alle kolonner, og nøgletallene er urørte", () => {
+  assert.ok(code.includes('<div className={standard ? "max-w-[1600px] mx-auto" : "max-w-4xl mx-auto"}>'));
   assert.match(code, /<div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">/);
   assert.match(code, /<Card key=\{s\.label\} className="p-3 text-center">/);
 });

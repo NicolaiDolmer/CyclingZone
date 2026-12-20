@@ -13,8 +13,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import type { Page, TestInfo } from "@playwright/test";
-import { OWN_TEAM, buildHistory, isRowsRequest, routeHistory, type HistoryData, type RouteOptions } from "./9447-auction-history.fixture.ts";
+import type { Page } from "@playwright/test";
+import { LONG_TEAM_NAME, OWN_TEAM, buildHistory, isRowsRequest, routeHistory, type HistoryData, type RouteOptions } from "./9447-auction-history.fixture.ts";
 
 const HISTORY = buildHistory(34);
 const PAGE_SIZE = 30;
@@ -35,6 +35,7 @@ const SOLD = HISTORY.auctions.filter((a) => a.seller_team_id === OWN_TEAM.id && 
 const daNumber = (n: number) => new Intl.NumberFormat("da-DK").format(n);
 
 async function openHistory(page: Page, tableSwitch: boolean, options: RouteOptions = {}, data: HistoryData = HISTORY) {
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   await installNetworkMocks(page);
   await stabilizePage(page);
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: tableSwitch } }));
@@ -48,8 +49,14 @@ async function openLoaded(page: Page, tableSwitch: boolean, options: RouteOption
   await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
 }
 
-const desktopOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name !== "desktop-chromium", "computerens tabel");
-const phoneOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name === "desktop-chromium", "D-047 gælder telefonen");
+async function captureTable(page: Page, enabled: boolean) {
+  if (!process.env.AUCTION_HISTORY_SHOTS) return;
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({
+    path: `${process.env.AUCTION_HISTORY_SHOTS}/${page.viewportSize()!.width}-${enabled ? "on" : "off"}.png`,
+    scale: "css", animations: "disabled",
+  });
+}
 
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/[\u2060↑↓]/g, "").trim()));
 const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateAll(
@@ -142,7 +149,7 @@ test.describe("data", () => {
 });
 
 test.describe("computer", () => {
-  test.beforeEach(async ({}, testInfo) => desktopOnly(testInfo));
+  test.skip(({ isMobile }) => isMobile, "computerens tabel");
 
   test("slukket kontakt: mains opdeling ordret, og tabellen passer i sidens bredde", async ({ page }) => {
     await openLoaded(page, false);
@@ -183,13 +190,13 @@ test.describe("computer", () => {
   test("tændt kontakt: Bud viser kun antal bud, og datoen i år står uden årstal", async ({ page }) => {
     await openLoaded(page, true);
     const headers = await headerTexts(page);
-    const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tid"));
+    const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tidspunkt"));
     for (const a of bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE)) {
       const [bidsText, timeText] = cells[riderName(a)];
       const { bids } = bidStatsOf(a);
       expect(bidsText, riderName(a)).toBe(bids > 0 ? String(bids) : DA.history.noBids);
       const year = new Date(a.actual_end).getUTCFullYear();
-      if (year === new Date().getFullYear()) expect(timeText, riderName(a)).not.toMatch(/\b\d{4}\b/);
+      if (year === 2026) expect(timeText, riderName(a)).not.toMatch(/\b\d{4}\b/);
     }
   });
 
@@ -216,7 +223,7 @@ test.describe("computer", () => {
     await expect.poll(() => firstNames(page)).not.toEqual(before);
   });
 
-  test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; rytter og budkrig er låst", async ({ page }) => {
+  test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; rytteren med budkrigen er låst", async ({ page }) => {
     await openLoaded(page, true);
     const open = page.getByTestId("table-columns-open");
     await expect(open).toContainText("8/8");
@@ -232,20 +239,33 @@ test.describe("computer", () => {
     await expect(page.getByRole("columnheader", { name: /^Rytter/ })).toHaveCount(1);
   });
 
-  test("tændt kontakt: lave rækker, 26 px knapper, holdnavne på én linje og «Se budkrigen» i sin egen kolonne", async ({ page }) => {
+  for (const enabled of [false, true]) {
+    test(`1440 px: alle historikkens standardkolonner er synlige (${enabled ? "tændt" : "slukket"})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await openLoaded(page, enabled);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await headerTexts(page)).toEqual(["Nation", "Rytter", "Status", "Sælger", "Vinder", "Bud", "Pris", "Tidspunkt"]);
+      const clipped = await page.locator("table").evaluate((table) => {
+        const frame = table.parentElement!.getBoundingClientRect();
+        const left = Math.max(0, frame.left);
+        const right = Math.min(window.innerWidth, frame.right);
+        return Array.from(table.querySelectorAll<HTMLElement>("th, td")).filter((cell) => {
+          const rect = cell.getBoundingClientRect();
+          return !rect.width || rect.left < left - 1 || rect.right > right + 1 || cell.scrollWidth > cell.clientWidth + 1;
+        }).map((cell) => cell.innerText);
+      });
+      await captureTable(page, enabled);
+      expect(clipped).toEqual([]);
+    });
+  }
+
+  test("tændt kontakt: 26 px budknap i rytterkolonnen og hele holdnavne", async ({ page }) => {
     await openLoaded(page, true);
-    const rows = await page.locator("tbody tr").evaluateAll((trs) => trs.slice(0, 10).map((tr) => Math.round(tr.getBoundingClientRect().height)));
-    expect(new Set(rows).size).toBe(1);
-    expect(rows[0]).toBeLessThanOrEqual(37);
     const buttons = page.locator("tbody").getByRole("button", { name: "Se budkrigen" });
     expect(await buttons.count()).toBeGreaterThan(0);
     expect(Math.round((await buttons.first().boundingBox())!.height)).toBe(26);
-    expect(await buttons.first().evaluate((b) => b.closest("td")!.querySelector('a[href^="/riders/"]'))).toBeNull();
-    const teamHeights = await page.locator("tbody span[title]").evaluateAll((spans) => spans
-      .filter((s) => s.querySelector('a[href^="/teams/"]'))
-      .map((s) => Math.round(s.getBoundingClientRect().height)));
-    expect(teamHeights.length).toBeGreaterThan(0);
-    expect(Math.max(...teamHeights)).toBeLessThanOrEqual(24);
+    expect(await buttons.first().evaluate((b) => Boolean(b.closest("td")!.querySelector('a[href^="/riders/"]')))).toBe(true);
+    await expect(page.getByRole("link", { name: LONG_TEAM_NAME }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Aktive auktioner" })).toHaveAttribute("href", "/auctions");
   });
 
@@ -316,7 +336,7 @@ test.describe("computer", () => {
 });
 
 test.describe("telefon", () => {
-  test.beforeEach(async ({}, testInfo) => phoneOnly(testInfo));
+  test.skip(({ isMobile }) => !isMobile, "D-047 gælder telefonen");
 
   const snapshot = async (page: Page) => ({
     headers: await headerTexts(page),
@@ -326,8 +346,10 @@ test.describe("telefon", () => {
   });
 
   test("telefonens tabel er den samme med slukket og tændt kontakt", async ({ page, browser }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await openLoaded(page, false);
     const off = await snapshot(page);
+    await captureTable(page, false);
     expect(off.headers).toEqual(["Nation", "Rytter", "Pris", "Tid", "Budkrig"]);
     expect(off.rows).toBe(PAGE_SIZE);
     expect(off.overflow).toBeLessThanOrEqual(0);
@@ -336,8 +358,10 @@ test.describe("telefon", () => {
     const context = await browser.newContext({ ...test.info().project.use });
     const second = await context.newPage();
     try {
+      await second.setViewportSize({ width: 390, height: 844 });
       await openLoaded(second, true);
       const on = await snapshot(second);
+      await captureTable(second, true);
       expect(on.headers).toEqual(off.headers);
       expect(on.table).toBe(off.table);
       expect(on.overflow).toBeLessThanOrEqual(0);
@@ -345,6 +369,22 @@ test.describe("telefon", () => {
     } finally {
       await context.close();
     }
+  });
+
+  test("390 px: et gemt valg af Bud overlever skift til tændt kontakt", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openLoaded(page, false);
+    await page.getByRole("button", { name: "Bud", exact: true }).click();
+    const saved = await headerTexts(page);
+    expect(saved).toContain("Bud");
+    expect(saved).toHaveLength(5);
+    await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: true } }));
+    await page.reload();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect.poll(() => headerTexts(page)).toEqual(saved);
+    // På telefon deler motorerne renderer. Bekræft motorvalget på samme side.
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await expect(page.locator('[data-table-engine="tanstack"]')).toBeVisible();
   });
 
   test("på 360 og 390 px står hele «Se budkrigen»-knappen inden for tabellen", async ({ page }) => {

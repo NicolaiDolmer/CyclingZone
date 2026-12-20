@@ -83,16 +83,9 @@ export default function AuctionHistoryPage() {
   const seasonYear = useActiveSeasonYear();
   const isMobile = useIsMobileViewport();
   // #9447 (TASTE P25): historikken på tabelstandarden bag `tanstack_table_9074`.
-  // Slukket = den fælles DataTable. Tændt = den fælles TanStack-tabel
-  // (EngineDataTable), og på computeren (`standard`) desuden standardens form:
-  // lave rækker, 26 px knapper, flaget i den faste navnecelle, «Se budkrigen»
-  // fast i højre kant og kolonnearket. Telefonen (D-047) er ens i begge tilstande.
+  // Begge motorer bruger samme kolonner. Telefonen beholder D-047 og sin gemte rækkefølge.
   const tableEngine = useTanstackTableEngine();
   const standard = tableEngine.on && !isMobile;
-  // #9447 (ejer 17/12, 3A): med slukket kontakt bruger computeren mains opdeling
-  // ordret (kolonnerækkefølge, «Se budkrigen» under navnet, celler der må bryde),
-  // så tabellen passer i sidens bredde som på main. De rettede data og tekster
-  // gælder også her. Telefonen (D-047) er ens i begge tilstande.
   const legacy = !tableEngine.on && !isMobile;
   // Kolonnearkets valg (skjulte kolonnenøgler) går gennem TanStacks
   // kolonnesynlighed (`hiddenColumns`). Valget lever, til siden genindlæses:
@@ -327,10 +320,8 @@ export default function AuctionHistoryPage() {
 
   const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = stats;
 
-  // TASTE P5 + P21: et holdnavn står på én linje. Er det længere end kolonnen,
-  // afkortes det, og hele navnet står i tooltippen.
-  // Slukket på computer (mains opdeling) må navnet bryde som på main.
-  const teamCell = (team, missing) => (team?.name ? (legacy ? (
+  // På computer må lange holdnavne bryde, så hele navnet kan læses.
+  const teamCell = (team, missing) => (team?.name ? (!isMobile ? (
     <TeamLink id={team.id} stopPropagation className="text-cz-2">{team.name}</TeamLink>
   ) : (
     <span className="block max-w-32 truncate" title={team.name}>
@@ -354,23 +345,24 @@ export default function AuctionHistoryPage() {
       mobileLabel: t("history.colNation"),
       compact: true,
       mobileLead: true,
-      // På standarden står flaget i navnecellen (kun én kolonne kan stå fast til venstre).
-      ...(standard ? { mobileOnly: true } : null),
       render: (a) => <NationCell code={a.rider?.nationality_code} flagOnly={isMobile} />,
     },
     {
-      // Låst ejer-regel (TASTE P21): navnecellen viser kun navnet.
-      // Mains opdeling har ingen fast navnecelle; den faste celle står på én linje.
       key: "rider", header: t("table.rider"), sticky: !legacy,
       render: (a) => (
         <>
-          {standard && <NationCell code={a.rider?.nationality_code} flagOnly />}
           <RiderLink id={a.rider?.id} stopPropagation
             className="font-medium text-cz-1 transition-colors hover:text-cz-accent-t">
             {a.rider?.firstname} {a.rider?.lastname}
           </RiderLink>
-          {/* Mains opdeling (slukket kontakt på computer): «Se budkrigen» står
-              under navnet, ordret som på main. */}
+          {standard && hasBidWar(a) && (
+            <Button variant="secondary" size="sm" className={`${ROW_CONTROL} ms-1 px-1 py-0`}
+              title={t("history.viewBidWar")}
+              onClick={(e) => { e.stopPropagation(); openBidWar(a); }}>
+              <GavelIcon size={14} aria-hidden="true" />
+              <span className="sr-only">{t("history.viewBidWar")}</span>
+            </Button>
+          )}
           {legacy && hasBidWar(a) && (
             <button
               type="button"
@@ -384,8 +376,6 @@ export default function AuctionHistoryPage() {
         </>
       ),
     },
-    // #9447 (som Auktioner, #9442): pris og tid står lige efter navnet, så de
-    // ses uden vandret rul i sidens smalle bredde (max-w-4xl).
     {
       key: "price", header: t("history.colPrice"), numeric: true, sortKey: "current_price",
       render: (a) => {
@@ -410,8 +400,7 @@ export default function AuctionHistoryPage() {
       },
     },
     {
-      // Tændt på computer: den korte overskrift ("Tid"), så kolonnen er smallere.
-      key: "time", header: standard ? t("card.time") : t("history.colTime"), numeric: true, sortKey: "actual_end",
+      key: "time", header: t("history.colTime"), numeric: true, sortKey: "actual_end",
       // D-047: på telefonen er overskriften kort ("Tid"), så navnet får pladsen.
       mobileHeader: t("card.time"),
       render: (a) => {
@@ -486,53 +475,38 @@ export default function AuctionHistoryPage() {
       },
     },
     {
-      // #3401: post-hammerslag-reveal. Kun auktioner, der fik bud, har en
-      // budkrig at vise. #9447: handlingen har sin egen kolonne (TASTE P21),
-      // fast i højre kant på standarden (P25 punkt 2). På telefon er den én af
-      // de tre datakolonner (D-047), som et ikon med 44 px trykflade.
+      // På telefon er budkrigen en valgbar kolonne med sin egen trykflade.
       key: "bidWar",
       header: <span className="sr-only">{t("history.bidWar")}</span>,
       mobileLabel: t("history.bidWar"),
-      stickyEnd: standard,
       render: (a) => {
         if (!hasBidWar(a)) return null;
         const open = (e) => { e.stopPropagation(); openBidWar(a); };
-        return isMobile ? (
+        return (
           <Button variant="secondary" size="sm" onClick={open} className="px-0"
             aria-label={t("history.viewBidWar")} title={t("history.viewBidWar")}>
             <GavelIcon size={16} aria-hidden="true" />
           </Button>
-        ) : (
-          <span className="flex justify-end">
-            <Button variant="secondary" size="sm" onClick={open}
-              className={standard ? `${ROW_CONTROL} whitespace-nowrap py-0` : "whitespace-nowrap"}>
-              {t("history.viewBidWar")}
-            </Button>
-          </span>
         );
       },
     },
   ];
   const columnByKey = Object.fromEntries(allColumns.map((c) => [c.key, c]));
-  // Mains rækkefølge med slukket kontakt på computer; ellers den nye (pris og
-  // tid lige efter navnet). Budkrigen står da under navnet, ikke i egen kolonne.
-  const columns = (legacy
-    ? ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]
-    : ["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"]
+  // D-047 gemmer valget under en nøgle afledt af kolonnerne i denne rækkefølge.
+  const columns = (isMobile
+    ? ["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"]
+    : ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]
   ).map((key) => columnByKey[key]);
 
-  // #9447 (TASTE P25 punkt 5): «Kolonner N/M» i titellinjen åbner kolonnearket.
-  // Navnet og rækkehandlingen er låst. Flaget hører til navnecellen på
-  // standarden (som på Auktioner) og er derfor ikke en række i arket.
   const sheetColumns = [
+    { key: "nation", label: t("history.colNation"), group: "rider" },
     { key: "rider", label: t("table.rider"), group: "rider", locked: true },
     { key: "status", label: t("history.colStatus"), group: "rider" },
-    { key: "price", label: t("history.colPrice"), group: "auction" },
-    { key: "time", label: t("history.colTime"), group: "auction" },
     { key: "seller", label: t("table.seller"), group: "auction" },
     { key: "winner", label: t("history.colWinner"), group: "auction" },
     { key: "bids", label: t("history.colBids"), group: "auction" },
-    { key: "bidWar", label: t("history.bidWar"), group: "auction", locked: true },
+    { key: "price", label: t("history.colPrice"), group: "auction" },
+    { key: "time", label: t("history.colTime"), group: "auction" },
   ];
   const columnGroupLabels = {
     rider: t("table.rider"),
@@ -549,7 +523,7 @@ export default function AuctionHistoryPage() {
   const pageCount = Math.ceil(total / PER_PAGE);
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className={standard ? "max-w-[1600px] mx-auto" : "max-w-4xl mx-auto"}>
       {/* PAGE_TEMPLATES (sidehovedets handlinger) + TASTE P3: én stille grå
           knap tilbage til de aktive auktioner, spejlvendt af Auktioners
           «Historik». Antallet, der før stod i «Historik (N)», står nu i
