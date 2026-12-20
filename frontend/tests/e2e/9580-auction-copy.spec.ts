@@ -5,9 +5,14 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { AUCTIONS, RIDERS, RIVAL_TEAM, TEST_TEAM, evidenceShotPath, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 
+// Fast ur (AGENTS regel 24): ingen prøve læser vægur. Auktionerne slutter 6 timer efter.
+const SHOT_NOW = new Date("2026-10-13T12:00:00.000Z");
+const FIXED_END = new Date(SHOT_NOW.getTime() + 6 * 60 * 60 * 1000).toISOString();
+const OPEN_AUCTION = { ...AUCTIONS[0], calculated_end: FIXED_END };
+
 // Din egen rytter på auktion, sat til salg af et andet hold: intet budfelt, ingen sælgerlinje.
 const OWN_RIDER_AUCTION = {
-  ...AUCTIONS[0],
+  ...OPEN_AUCTION,
   id: "auction-own-rider-9580",
   seller_team_id: RIVAL_TEAM.id,
   rider: { ...RIDERS[1], team_id: TEST_TEAM.id },
@@ -17,7 +22,7 @@ async function mockOwnRiderAuction(page: Page) {
   await page.route("**/rest/v1/auctions?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     if (params.has("id")) return route.fallback();
-    return json(route, [OWN_RIDER_AUCTION, AUCTIONS[0]]);
+    return json(route, [OWN_RIDER_AUCTION, OPEN_AUCTION]);
   });
 }
 
@@ -44,12 +49,14 @@ async function markChanged(page: Page, pattern: RegExp, selector = "p, span, li"
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(SHOT_NOW);
   await stabilizePage(page);
   await installNetworkMocks(page);
+  // Også rundvisningens liste bruger den faste sluttid, ikke seed-dataens Date.now().
+  await mockOwnRiderAuction(page);
 });
 
 test("din egen rytter på auktion: arket slutter uden em-dash", async ({ page }) => {
-  await mockOwnRiderAuction(page);
   await login(page);
   await page.goto(`/auctions?auction=${OWN_RIDER_AUCTION.id}`);
   const sheet = page.getByTestId("auction-sheet");
@@ -76,7 +83,6 @@ test("bevisbilleder #9580: arket for egen rytter og rundvisningens trin", async 
   const tag = process.env.SHOT_TAG ?? "after";
   const file = (state: string) => evidenceShotPath(`pr-screens/9580/${testInfo.project.name}-${state}-${tag}.png`);
   if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 390, height: 844 });
-  await mockOwnRiderAuction(page);
   await openCountdownTourStep(page);
   await login(page);
   await page.goto("/auctions");
