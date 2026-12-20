@@ -1497,6 +1497,10 @@
         "title": "Træn nu",
         "text": "Træn nu udfører dagens ledige træningsfelter, når du trykker. Form og træthed opdateres med det samme, og dagens løb bruger den opdaterede tilstand. Et løb optager stadig sit eget felt; det afregnes efter løbet. Du får aldrig træning to gange for samme felt. Ryttere, der er med ved trykket, kan ikke tilmeldes nye løb i dag. Ryttere i trykket kan heller ikke tages ud af dagens løb, og dagens træningsplan er låst efter trykket. Ryttere, du køber eller rykker op efter trykket, kan stadig køre i dag. Du kan stadig planlægge senere datoer. Trykker du ikke på Træn nu, kører træningen automatisk efter dagens løb som sædvanlig. Aftenkørslen kl. 20 træner aldrig en rytter to gange."
       },
+      "trainNowRaceOrder": {
+        "title": "Træn nu",
+        "text": "Træning og løb afregnes i løbsdagsrækkefølge. Træn nu kan afregne træningsfelterne før rytterens næste uafviklede etape. Felterne efter etapen venter, til etapens belastning er kendt. Hvert felt afregnes én gang. Ryttere, der er med ved trykket, kan ikke tilmeldes nye løb i dag. Ryttere i trykket kan heller ikke tages ud af dagens løb, og dagens træningsplan er låst efter trykket. Ryttere, du køber eller rykker op efter trykket, kan stadig køre i dag. Du kan stadig planlægge senere datoer. Trykker du ikke på Træn nu, kører træningen automatisk efter dagens løb som sædvanlig."
+      },
       "trainNowBonus": {
         "title": "Træn nu-bonus",
         "text": "Når Træn nu-bonussen er tændt, får ryttere, du selv træner med Træn nu, en lille ekstra bonus på dagens træningsfremgang. Den gælder kun, når du selv trykker på Træn nu, før dit holds automatiske træning er kørt for dagen. Træning, der kører automatisk, giver aldrig bonus. Kvitteringen markerer de ryttere, der fik den. Evnernes lofter gælder stadig: bonussen løfter aldrig en rytter over det, han kan nå."
