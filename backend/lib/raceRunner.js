@@ -702,6 +702,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
   // UAFHÆNGIGT af v3 (genbruges af buildStageTimeline's virtual_leader-event,
   // som selv kun aktiveres når previousGc rent faktisk findes).
   const allTimelines = [];
+  const allRiderTracks = []; // #8737: positionssporet holdes uden for tidslinje-objekterne
   let previousGcFull = null;
   // #1993: holdnavn-snapshot pr. team_id (fra de berigede entrants). Bruges til hold-
   // rækker (pushTeam), der ikke har en enkelt entrant at læse navnet fra.
@@ -1024,7 +1025,8 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
       // Tom = broens validator forkastede motorens tidslinje. Ingen række er
       // bedre end en tom eller inkonsistent film.
       if (timelineResult.events.length) {
-        allTimelines.push({ stage_number: stageNumber, timeline_version: timelineResult.timeline_version, events: timelineResult.events, ...(v4RiderTrack ? { rider_track: v4RiderTrack } : {}) }); // #8737
+        allTimelines.push({ stage_number: stageNumber, timeline_version: timelineResult.timeline_version, events: timelineResult.events });
+        if (v4RiderTrack) allRiderTracks.push({ stage_number: stageNumber, rider_track: v4RiderTrack }); // #8737
       }
     } else if (timeline) {
       const roleByRiderForTimeline = new Map(
@@ -1114,7 +1116,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
     entrants.map((e) => [e.rider_id, fatigueSeqById.get(e.rider_id)[lastIdx]])
   );
 
-  return { resultRows, passageRows, runs, finalFatigue, incidents: allIncidents, moments: allMoments, timelines: allTimelines };
+  return { resultRows, passageRows, runs, finalFatigue, incidents: allIncidents, moments: allMoments, timelines: allTimelines, riderTracks: allRiderTracks };
 }
 
 // ── I/O: indlæsning ───────────────────────────────────────────────────────────
@@ -2671,18 +2673,19 @@ async function persistStageMoments({ supabase, race, moments, stageNumbers }) {
 // mellem merge og ejerens apply. En fejlet tidslinje-persist må ALDRIG vælte
 // selve løbs-finaliseringen — kaldeSTEDETS ansvar (raceRunner.js) er allerede at
 // kun kalde denne funktion når `timeline`-flaget er ON og timelines ikke er tom.
-async function persistStageTimelines({ supabase, race, timelines, stageNumbers }) {
+async function persistStageTimelines({ supabase, race, timelines, riderTracks = [], stageNumbers }) {
   if (!timelines?.length) return;
   try {
     // #8737: positionssporet skrives kun med kontakten rider_track_8737 = "on". Slukket
     // (eller fejlet opslag) har raekken praecis samme form som foer.
     const withTrack = await isRiderTrack8737Enabled(supabase);
+    const trackByStage = new Map((riderTracks ?? []).map((t) => [t.stage_number, t.rider_track]));
     const rows = timelines.map((t) => ({
       race_id: race.id,
       stage_number: t.stage_number,
       timeline_version: t.timeline_version ?? 1,
       events: t.events ?? [],
-      ...(withTrack ? { rider_track: t.rider_track ?? null } : {}),
+      ...(withTrack ? { rider_track: trackByStage.get(t.stage_number) ?? null } : {}),
     }));
     // Samme "tjek delete-fejlen FØR insertet"-disciplin som persistStageMoments
     // (#2974): et TAVST fejlet delete efterfulgt af et insert ville dublere
@@ -2906,7 +2909,7 @@ export async function simulateRace({
 
   // #6984: incidents/timelines er `let`: medicin-skridtet efter frysningen (se nedenfor) erstatter dem.
   const engineInputRecorder = dryRun ? null : createEngineInputRecorder({ raceId: race.id }); // #1857
-  let { resultRows, passageRows, runs, incidents, moments, timelines } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder, teamClassPerStage });
+  let { resultRows, passageRows, runs, incidents, moments, timelines, riderTracks } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder, teamClassPerStage });
 
   // Dry-run-preview (#1102 runtime-wiring): alt loades og beregnes som ved en
   // ægte afvikling, men INTET skrives — admin kan inspicere udfaldet før flip.
@@ -3011,7 +3014,7 @@ export async function simulateRace({
   // timelineEnabled). persistStageTimelines selv guard'er på tom liste, men
   // tjekket her undgår funktionskaldet helt ved flag-off (INGEN ekstra DB-kald).
   if (timelineEnabled && timelines.length) {
-    await persistStageTimelines({ supabase, race, timelines, stageNumbers: stages.map((s) => s.stage_number || 1) });
+    await persistStageTimelines({ supabase, race, timelines, riderTracks, stageNumbers: stages.map((s) => s.stage_number || 1) });
   }
   // #3398 (Maiden Win Engine): career-firsts — UAFHÆNGIG af v3 (læser kun
   // result_type/rank/rider_id/team_id, som ALLE løb altid skriver til
@@ -3510,7 +3513,7 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
       isStageRace: true,
     });
     if (!timelineResult.events.length) return [];
-    return [{ stage_number: stageNumber, timeline_version: timelineResult.timeline_version, events: timelineResult.events, ...(v4RiderTrack ? { rider_track: v4RiderTrack } : {}) }]; // #8737
+    return [{ stage_number: stageNumber, timeline_version: timelineResult.timeline_version, events: timelineResult.events }];
   })() : timeline ? (() => {
     const rankedForTimeline = ranked.map((r) => ({ ...r, race_role: roleByRider.get(r.rider_id) ?? null }));
     const timelineResult = buildStageTimeline({
@@ -3549,7 +3552,9 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
     for (const t of overallTeams) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber });
   }
 
-  return { resultRows, passageRows, runs, incidents: stampedIncidents, moments, timelines };
+  // #8737: sporet kun hvis tidslinjen blev skrevet, og aldrig paa tidslinje-objektet.
+  const riderTracks = timelines.length && v4RiderTrack ? [{ stage_number: stageNumber, rider_track: v4RiderTrack }] : [];
+  return { resultRows, passageRows, runs, incidents: stampedIncidents, moments, timelines, riderTracks };
 }
 
 /**
@@ -3836,6 +3841,7 @@ export async function simulateStageByIndex({
   let incidents = [];
   let moments = [];
   let timelines = [];
+  let riderTracks = []; // #8737
   let applied = { rowsImported: 0 };
   const droppedAtStart = []; // #6740
   const settledRemovedAtStart = []; // #9231: {rider_id, team_id} for udtagne, hvis dato allerede var gjort op
@@ -4049,7 +4055,7 @@ export async function simulateStageByIndex({
       const priorStageRows = stageIndex > 0
         ? await loadPriorStageRows({ supabase, raceId: race.id, beforeStageNumber: stageNumber })
         : [];
-      ({ resultRows, passageRows, runs, incidents, moments, timelines } = buildStageRowsAccumulated({
+      ({ resultRows, passageRows, runs, incidents, moments, timelines, riderTracks } = buildStageRowsAccumulated({
         race, stagesSorted, stageIndex, entrants, pointsLookup, priorStageRows, v3, stageRoleOverrides,
         timeline: timelineEnabled, v4Engine, teamOrderRows, rulesRevision, engineInputRecorder, teamClassPerStage,
       }));
@@ -4058,13 +4064,14 @@ export async function simulateStageByIndex({
       // simulation af præcis denne dag — ingen akkumulering at hente. passageRows
       // er data-gated (Sub-2, #2770): computePassages returnerer altid tomt for
       // isStageRace=false, men filtreres for symmetri/fremtidssikring.
-      const { resultRows: allRows, passageRows: allPassageRows, runs: allRuns, incidents: allIncidents, moments: allMoments, timelines: allTimelines } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder, teamClassPerStage });
+      const { resultRows: allRows, passageRows: allPassageRows, runs: allRuns, incidents: allIncidents, moments: allMoments, timelines: allTimelines, riderTracks: allRiderTracks } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder, teamClassPerStage });
       resultRows = allRows.filter((r) => r.stage_number === stageNumber);
       passageRows = (allPassageRows || []).filter((p) => p.stage_number === stageNumber);
       runs = allRuns.filter((r) => r.stage_number === stageNumber);
       incidents = (allIncidents || []).filter((inc) => inc.stage_number === stageNumber);
       moments = (allMoments || []).filter((m) => m.stage_number === stageNumber);
       timelines = (allTimelines || []).filter((t) => t.stage_number === stageNumber);
+      riderTracks = (allRiderTracks || []).filter((t) => t.stage_number === stageNumber);
     }
 
 
@@ -4263,7 +4270,7 @@ export async function simulateStageByIndex({
     // #2410 (event-log S1): samme scoping-mønster (denne etape alene) —
     // UAFHÆNGIGT af v3, egen flag-gate (timelineEnabled).
     if (timelineEnabled && timelines.length) {
-      await persistStageTimelines({ supabase, race, timelines, stageNumbers: [stageNumber] });
+      await persistStageTimelines({ supabase, race, timelines, riderTracks, stageNumbers: [stageNumber] });
     }
     // #3398 (Maiden Win Engine): career-firsts — UAFHÆNGIG af v3 (samme
     // begrundelse som simulateRace's call-site). Dækker BÅDE mellem-etaper og

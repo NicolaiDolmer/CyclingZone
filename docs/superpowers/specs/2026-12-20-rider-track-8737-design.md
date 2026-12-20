@@ -17,17 +17,19 @@ hver rytters gruppe og gruppens hul til fronten (`groupSnapshots`, allerede i ou
 gemt) og frontens race-tid (`frontElapsedSeconds`, kun internt). Mellem grænserne kører hver
 linje med konstant tempo (exactPlace.ts, raceStory.js).
 
-Målt på 2.000 tilfældige etaper i `race_stage_profiles` (prod, 20/12):
+Rute-adapteren (`routeFromStageProfileRow`) deler de gemte segmenter yderligere op, før motoren
+kører, så motorens egne grænser er lidt tættere end kolonnen `race_stage_profiles.segments`.
+Begge er målt 20/12:
 
-| | Værdi |
-|---|---|
-| Segmenter pr. etape | 8,4 i snit |
-| Segmenter, der rører de sidste 10 km | 1,51 i snit |
-| Etaper med kun ét segment de sidste 10 km | 1.300 af 2.000 (65 %) |
-| Sidste segments længde | median 14,8 km, snit 34,2 km |
+| | Gemt kolonne (2.000 tilfældige prod-etaper) | Motorens segmenter (129 rigtige etaper, baseline-sættet) |
+|---|---|---|
+| Segmenter pr. etape | 8,4 | 13,6 |
+| Segmenter, der rører de sidste 10 km | 1,51 | 1,67 |
+| Etaper med kun ét segment de sidste 10 km | 65 % | 50 % |
+| Sidste segments længde | median 14,8 km | median 9,9 km |
 
 **Konsekvens:** "hver rytters position hver 100 m" findes ikke i motoren. De sidste 10 km er
-typisk én tilstand ved indgangen og én ved målstregen. Gemmer vi 100 m-punkter, gemmer vi
+typisk én eller to tilstande: indgangen til sidste segment og målstregen. Gemmer vi 100 m-punkter, gemmer vi
 interpolation, ikke ny viden, og det koster ca. 9 gange pladsen (se tal).
 
 ## Beslutning
@@ -79,6 +81,8 @@ etaper pr. sæson (sæson 3-5: 1.238 / 1.316 / 1.358).
 | Udfold 101 punkter (100 m, 10 km), i browseren | — | 3,5 ms |
 
 Bit-identitet: 39 af 39 kørsler gav byte-identisk `StageOutput` og samme udbrudsdom før og efter.
+Sporets frames følger motorens grænser: Giro dell'Irpinia etape 1 (175 km, kuperet) har 16
+gemte segmenter, 20 grænser i motoren og dermed 21 frames i sporet (med startframen).
 
 ## Bevis (regel 43)
 
