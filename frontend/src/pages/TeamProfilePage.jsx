@@ -258,7 +258,7 @@ export default function TeamProfilePage() {
   // #2849 bølge 5c: T3-kort-anatomi (ejer-revision 24/7) — hero'en er et kort
   // med back-link OVER sig, ikke et full-bleed-bånd. Layout's full-bleed-route-
   // bucket giver stadig ingen padding/cap, så loading/fejl/not-found-grenene
-  // sætter selv den samme ydre max-w-5xl-container som happy-path'en.
+  // bruger profilens normale bredde, indtil truppen kan vises.
   if (loading) return (
     <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
       <PageLoader />
@@ -316,6 +316,7 @@ export default function TeamProfilePage() {
       header: t("profile.thNation"),
       sortKey: "nationality_code",
       compact: true,
+      tight: standard,
       fold: true,
       foldValue: (r) => getCountryCode3(r.nationality_code) || "—",
       render: (r) => <NationCell code={r.nationality_code} />,
@@ -324,11 +325,12 @@ export default function TeamProfilePage() {
       key: "name",
       header: t("profile.thRider"),
       sticky: true,
+      compact: standard,
       sortKey: "firstname",
       render: (r) => (
         <>
           <RiderLink id={r.id} stopPropagation
-            className="text-cz-1 hover:text-cz-accent-t transition-colors">
+            className={`text-cz-1 hover:text-cz-accent-t transition-colors${standard ? " whitespace-normal wrap-anywhere" : ""}`}>
             {r.firstname} {r.lastname}
           </RiderLink>
           {/* #1531: skade-badget bliver ved navnet — Status-kolonnen scroller
@@ -343,8 +345,9 @@ export default function TeamProfilePage() {
       // #1755: Status sortérbar på alders-tier — som på eget hold (#1482).
       sortKey: "is_u25",
       compact: true,
+      tight: standard,
       render: (r) => (
-        <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
+        <div className="flex flex-wrap items-center gap-1">
           <RiderBadges badges={[
             isRiderInjured(r.injured_until) && "injured",
             r.is_academy && "academy",
@@ -361,6 +364,7 @@ export default function TeamProfilePage() {
       sortKey: "birthdate",
       numeric: true,
       compact: true,
+      tight: standard,
       fold: true,
       foldValue: (r) => String(getRiderAge(r.birthdate, seasonYear) ?? "—"),
       render: (r) => <span className="text-cz-2">{getRiderAge(r.birthdate, seasonYear) ?? "—"}</span>,
@@ -479,6 +483,11 @@ export default function TeamProfilePage() {
   // #5831: sekundær besked-knap; AI/bank har ingen manager, egen-hold skjules af knappen selv.
   const canMessageManager = Boolean(team.manager_name) && !team.is_ai && !team.is_bank;
 
+  // T3 wide på truppen alene. Hold hoved, faner og tabel på samme kanter.
+  const profileWidth = standard && activeTab === "squad"
+    ? "max-w-[1600px] px-4"
+    : "max-w-5xl px-4 md:px-8";
+
   const TAB_LABELS = {
     squad: t("profile.tabSquad", { count: currentRiders.length }),
     results: t("profile.tabResults"),
@@ -493,7 +502,7 @@ export default function TeamProfilePage() {
           igen, ikke et full-bleed-bånd. Guldlinjen (T3-signatur) følger kortets
           afrundede topkant, back-linket ligger over kortet, og tabs står under
           kortet på sidens baggrund (rytterprofil-mønstret, RiderStatsPage). */}
-      <div className="max-w-5xl mx-auto pt-4 md:pt-6 px-4 md:px-8">
+      <div className={`${profileWidth} mx-auto pt-4 md:pt-6`}>
         <button type="button" onClick={() => navigate(-1)}
           className="cz-profile-back-target inline-flex items-center gap-1 text-xs font-medium text-cz-2 hover:text-cz-1 transition-colors">
           <ChevronLeftIcon size={16} />{t("profile.back")}
@@ -558,7 +567,7 @@ export default function TeamProfilePage() {
         </Tabs>
       </div>
 
-      <div className="max-w-5xl mx-auto pt-5 px-4 md:px-8 pb-24 md:pb-16">
+      <div className={`${profileWidth} mx-auto pt-5 pb-24 md:pb-16`}>
         <div className="flex flex-col gap-[14px]">
 
           {activeTab === "results" && (
