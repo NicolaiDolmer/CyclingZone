@@ -26,7 +26,7 @@ test("training choice appears before acknowledgement and survives the server rou
   await page.setViewportSize({ width, height: isMobile ? 844 : 950 });
   await boot(page);
   await page.route("**/rest/v1/riders**", (route) => settled(route, [rider]));
-  await page.route("**/api/feature-flags**", (route) => settled(route, { flags: { training_page_r5: true } }));
+  await page.route("**/api/feature-flags**", (route) => settled(route, { flags: {} }));
   await page.route("**/api/training/me**", (route) => settled(route, {
     enabled: true, betaTester: true, teamId: TEST_TEAM.id, plans: {}, condition: {}, progress: {},
     slots: { used: 1 }, weekPlan: null, riderWeekPlans: {}, racingToday: {},

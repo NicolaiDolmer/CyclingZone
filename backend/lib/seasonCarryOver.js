@@ -63,6 +63,7 @@
  */
 
 import { applyHumanTeamFilter } from "./humanTeamFilter.js";
+import { SUNDAY_TRANSITION_FROM_SEASON } from "./calendarStartDate.js";
 import { fetchAllRows } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 
@@ -294,6 +295,16 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#3402: genereret narrativ-cache pr. (season_id, team_id), skrevet ÉN gang af backend/lib/seasonDocumentarySweep.js efter sæsonslut. Samme skema som academy_season_intake_runs — manageren konfigurerer intet her, og en carry-over ville være direkte skadelig: en kopieret dokumentar ville fortælle den GAMLE sæsons historie under den NYE sæsons overskrift. Den nye sæson starter korrekt tom (ingen række) og sweepen fylder den op efter NÆSTE sæsonslut.",
   },
   {
+    table: "season_transition_reminders",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#7250: kvittering pr. (sæson, hold, trin) for påmindelsen før sæsonskiftet, skrevet kun af deliver_season_transition_reminder. Manageren konfigurerer intet her. En kopi til den nye sæson ville være direkte skadelig: holdet ville stå som allerede varslet og miste næste sæsons påmindelse.",
+  },
+  {
+    table: "season_transition_reminder_steps",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#7250: de berørte hold ved trinnets første kørsel, skrevet kun af open_season_transition_reminder_step. Jobbets egen tilstand for netop den sæson; en kopi ville låse næste sæsons holdliste til den gamle. Holdene ligger i team_ids (uuid[]), så scanneren finder ikke selv tabellen; derfor eksplicit her.",
+  },
+  {
     table: "rider_reputation_events",
     disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
     why: "#1099: omdømme-hændelsesbog, skrevet af løbsafslutningen (backend/lib/reputationHook.js). Ren motor-output — manageren konfigurerer intet her. Rækkerne er UDØDELIGE og må hverken kopieres eller ryddes ved sæsonskiftet: karriere-gulvet (riders.reputation_floor) er summen af floor_credit over HELE karrieren, og formen halveres netop ved at hændelsen BEHOLDER sit oprindelige season_id mens den aktive sæson rykker (spec §3). En kopi ville dublere gulvet; en nulstilling ville slette karrieren.",
@@ -372,6 +383,7 @@ export async function carryTrainingPlans({
   supabase,
   fromSeasonId,
   toSeasonId,
+  toSeasonNumber = null,
   dryRun = false,
   humanTeams = null,
   ridersByTeam = null,
@@ -412,6 +424,7 @@ export async function carryTrainingPlans({
     teams: 0,
   };
 
+  const keepRestPlans = Number(toSeasonNumber) >= SUNDAY_TRANSITION_FROM_SEASON;
   const rows = [];
   const teamsWithCarry = new Set();
   for (const plan of source) {
@@ -433,7 +446,7 @@ export async function carryTrainingPlans({
       stats.skipped_already_present += 1;
       continue;
     }
-    if (plan.intensity === "rest") {
+    if (!keepRestPlans && plan.intensity === "rest") {
       // #7637: en hvile-plan som ingen har rørt må ikke følge med ind i en ny
       // sæson og lade rytteren stå stille. Rytteren får standardplanen, og
       // manageren kan stadig vælge hvile bevidst i den nye sæson.
@@ -724,14 +737,18 @@ export function findHandlerDrift() {
  * @param {object}  args.supabase
  * @param {string}  args.fromSeasonId  sæsonen der lukkes
  * @param {string}  args.toSeasonId    sæsonen der åbnes
+ * @param {number|null} [args.toSeasonNumber] sæsonnummeret styrer overførsel af hvileplaner
  * @param {boolean} [args.dryRun]      true = ingen writes, kun tal
+ * @param {boolean} [args.deferTrainingPlans] publiceringstransaktionen kopierer træningsplanerne
  * @returns {Promise<object>}
  */
 export async function carryOverManagerSetup({
   supabase,
   fromSeasonId,
   toSeasonId,
+  toSeasonNumber = null,
   dryRun = false,
+  deferTrainingPlans = false,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!fromSeasonId) throw new Error("fromSeasonId required");
@@ -762,7 +779,8 @@ export async function carryOverManagerSetup({
     supabase,
     fromSeasonId,
     toSeasonId,
-    dryRun,
+    toSeasonNumber,
+    dryRun: dryRun || deferTrainingPlans,
     humanTeams,
     ridersByTeam,
   });
@@ -795,7 +813,7 @@ export async function carryOverManagerSetup({
     tp.carried === 0 &&
     tp.skipped_already_present === 0 &&
     tp.eligible > 0 &&
-    !dryRun;
+    !tp.dry_run;
   if (silentlyLost) {
     console.error(
       `❌ carry-over: ${tp.eligible} træningsplaner var berettigede, men 0 blev kopieret`

@@ -1,72 +1,52 @@
-// #2700 · Sæsonskifte-risiko-varsel (kontraktudløb + pensionsrisiko, #2744/#2748).
-// Lovet offentligt i Discord 18/7 — skal ud FØR sæsonskiftet (27/7 09:00 UTC).
+// #7250 (før #2700) · Prøvekørsel af påmindelsen før sæsonskiftet. Kun læsning.
 //
-//   node scripts/notifySeasonTransitionRisk.js          # DRY-RUN (default — ingen writes)
-//   node scripts/notifySeasonTransitionRisk.js --live   # APPLY (sender notifikationerne)
+//   node scripts/notifySeasonTransitionRisk.js
+//   node scripts/notifySeasonTransitionRisk.js --step=48h
+//   node scripts/notifySeasonTransitionRisk.js --planned-at=2026-12-26T14:30:00Z
 //
-// KØR ALDRIG --live mod prod uden ejer-godkendelse. Ejeren/orkestratoren kører
-// --live selv, EFTER at have inspiceret dry-run-outputtet (antal modtagere +
-// eksempelbesked) og bekræftet at det matcher forventningen.
+// Viser antal modtagere og eksempelbeskeder fra PRÆCIS den kode, jobbet bruger
+// (lib/seasonTransitionReminder7250.js). --planned-at prøver en dato uden at
+// gemme den. Holdnavne printes aldrig; tallene er private og må ikke på GitHub.
 //
-// Idempotent: notifyUser dedup'er på (type, title, message, related_id=null)
-// inden for 24t (RECENT_DUPLICATE_WINDOW_MS, notificationService.js) — en
-// gentagen --live-kørsel samme dag spammer ikke.
+// Scriptet kan ikke sende. Det gamle --live er fjernet, så der kun er én vej til
+// spillerne: jobbet bag season_transition_reminder_enabled med varig dedup.
 
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { emitSeasonTransitionRiskNotice } from "../lib/seasonTransitionNotice.js";
+import { previewSeasonTransitionReminder, REMINDER_STEPS } from "../lib/seasonTransitionReminder7250.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-async function fetchActiveSeasonNumber(supabase) {
-  const { data } = await supabase
-    .from("seasons")
-    .select("number")
-    .eq("status", "active")
-    .order("number", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data?.number ?? 1;
+function option(name, fallback) {
+  const hit = process.argv.find((arg) => arg.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : fallback;
 }
 
-if (process.argv[1] && process.argv[1].endsWith("notifySeasonTransitionRisk.js")) {
-  dotenv.config({ path: join(__dirname, "../.env"), quiet: true });
-  const dryRun = !process.argv.includes("--live"); // default: dry-run
-  const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-    console.error("FEJL: Mangler SUPABASE_URL eller SUPABASE_SERVICE_KEY");
-    process.exit(1);
+async function main() {
+  if (process.argv.includes("--live")) {
+    throw new Error("--live findes ikke længere (#7250). Påmindelsen sendes af jobbet, når ejeren tænder season_transition_reminder_enabled.");
   }
-  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+  const step = option("step", "7d");
+  if (!REMINDER_STEPS.includes(step)) throw new Error(`--step skal være en af: ${REMINDER_STEPS.join(", ")}`);
+  dotenv.config({ path: join(__dirname, "../.env"), quiet: true });
+  const { SUPABASE_URL, SUPABASE_SERVICE_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) throw new Error("Mangler SUPABASE_URL eller SUPABASE_SERVICE_KEY");
 
-  console.log(`=== Sæsonskifte-risiko-varsel ${dryRun ? "(DRY-RUN)" : "(LIVE)"} (#2700) ===`);
-  fetchActiveSeasonNumber(supabase)
-    .then((activeSeasonNumber) => {
-      console.log(`Aktiv sæson: ${activeSeasonNumber}`);
-      return emitSeasonTransitionRiskNotice({ supabase, activeSeasonNumber, dryRun });
-    })
-    .then((stats) => {
-      console.log("OK:", JSON.stringify({
-        dryRun: stats.dryRun,
-        teamsAffected: stats.teamsAffected,
-        totalExpiring: stats.totalExpiring,
-        totalRetirementRisk: stats.totalRetirementRisk,
-        delivered: stats.delivered,
-        deduped: stats.deduped,
-        failed: stats.failed,
-      }, null, 2));
-      if (stats.sample?.length) {
-        console.log("\nEksempel-beskeder (op til 3):");
-        for (const s of stats.sample) {
-          console.log(`  [${s.teamName}] expiring=${s.expiringCount} retirementRisk=${s.retirementRiskCount}`);
-          console.log(`    ${s.title}`);
-          console.log(`    ${s.message}`);
-        }
-      }
-      process.exit(0);
-    })
-    .catch((err) => { console.error("FEJL:", err.message); process.exit(1); });
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false } });
+  const { messages, ...summary } = await previewSeasonTransitionReminder({
+    supabase, step, plannedAtOverride: option("planned-at", null),
+  });
+  console.log("=== Påmindelse før sæsonskiftet: prøvekørsel, intet sendes (#7250) ===");
+  console.log(JSON.stringify(summary, null, 2));
+  if (!summary.date.ok) console.log(`\nDatoen kan ikke bruges (${summary.date.reason}): jobbet ville ikke sende noget. Prøv med --planned-at=<tidspunkt>.`);
+  messages.forEach((byLanguage, index) => {
+    for (const [language, { title, message }] of Object.entries(byLanguage)) {
+      console.log(`\n[Hold ${index + 1}, ${language}] ${title}\n${message}`);
+    }
+  });
 }
+
+main().catch((err) => { console.error("FEJL:", err.message); process.exitCode = 1; });

@@ -116,13 +116,14 @@ export function fixtureTables(fixture) {
  * Hele tørkørslen offline. Returnerer gate-grupperne + scorecardet.
  * @param {{ seasonNumber: number, firstDay: string, lastDay?: string|null, raceDays?: number|null,
  *   uniformTilt?: boolean, raceDayTarget?: number|null|undefined, baseSeed?: number, fixture?: any,
- *   seasonId?: string|null }} opts
+ *   seasonId?: string|null, buildPlan?: any }} opts
+ *   buildPlan  kun robusthedstests (#9431): genbruger én pakning over mange sæson-id'er
  *   seasonId  kun robusthedsmålingen (--draws): et andet parcours-træk (seed-nøglen indeholder
  *             season_id) for samme løbsudvalg. Default = sæsonens rigtige id.
  */
 export async function runOfflineSeasonGates({
   seasonNumber, firstDay, lastDay = null, raceDays = null, uniformTilt = false, raceDayTarget = undefined, baseSeed = 1, fixture = null,
-  seasonId = null,
+  seasonId = null, buildPlan = undefined,
 }) {
   const fx = fixture ?? JSON.parse(readFileSync(FIXTURE, "utf8"));
   const supabase = makeFixtureSupabase(fixtureTables(fx));
@@ -136,9 +137,9 @@ export async function runOfflineSeasonGates({
   const target = raceDayTarget === undefined ? (SEASON_RACE_DAY_TARGET[seasonNumber] ?? null) : raceDayTarget;
   const from = new Date(Date.parse(`${firstDay}T00:00:00Z`) - 86_400_000);
   const plan = await materializeTierCalendars({
-    supabase, seasonId: seasonId ?? seasonUuid(seasonNumber), seasonNumber, seasonStartDate: firstDay, from, dryRun: true,
+    supabase, seasonId: seasonId ?? seasonUuid(seasonNumber), seasonNumber, seasonStartDate: window.seasonStartDate ?? firstDay, from, dryRun: true,
     baseSeed, realDays, quotas, useUniformTierTilt: uniformTilt, raceDayTarget: target,
-    seasonTransitionAt: null, seasonLastRaceDay: window.lastRaceDay, squad: "senior",
+    seasonTransitionAt: null, seasonLastRaceDay: window.lastRaceDay, squad: "senior", ...(buildPlan ? { buildPlan } : {}),
   });
   const { blocking, compositionDrift, tierCompositionDrift, report } = gatePlan(plan, {
     allowTierCompositionDrift: false, raceDayEqualityBlocking: false,
@@ -147,11 +148,11 @@ export async function runOfflineSeasonGates({
   const profilesByTier = new Map((plan.planTiers ?? []).map((t) => [t.tier, t.profilesByPoolRaceId ?? new Map()]));
   const rapport = scoreCalendarPlan({
     tierPlans: plan.planTiers ?? [], profilesByTier, archetypeByPoolRace: plan.archetypeByPoolRace ?? new Map(),
-    firstRaceDay: firstDay, realDays,
+    seasonNumber, firstRaceDay: firstDay, realDays,
   });
   const groups = scorecardGateGroups(rapport);
   blocking.push(...groups.blocking);
-  const applyBlocking = [...(groups.applyBlocking ?? [])];
+  const applyBlocking = [...(groups.applyBlocking ?? []), ...(plan.trainingCalendarFit?.breaches ?? [])];
   const s5 = plan.s5Benchmark ?? { applies: false, blocking: [], lines: [] };
   if (s5.applies) applyBlocking.push(...s5.blocking);
   const axisByTier = Object.fromEntries((plan.planTiers ?? []).map((t) => [t.tier, t.raceDayAxisLength ?? t.timelineLength ?? 0]));

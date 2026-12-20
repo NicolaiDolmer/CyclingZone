@@ -25,7 +25,7 @@ import { resolveApiError } from "../lib/apiError";
 import { invalidateTransferListings2176 } from "../lib/sharedRequestCache.js";
 import { sortRows } from "../lib/useTableSort.js";
 import { previewBulkPriceAdjust } from "../lib/bulkPriceAdjust.js";
-import { parseAmountInput, parseAdjustmentValue } from "../lib/amountInput.js";
+import { MAX_AMOUNT, parseAmountInput, parseAdjustmentValue } from "../lib/amountInput.js";
 import { cycleSortState } from "../lib/riderSort.js";
 // .tsx-modul importeret som .js (TypeScripts egen konvention — samme mønster som
 // ReportTradeDialog.js i TeamTransferHistoryTab.jsx).
@@ -35,7 +35,8 @@ import {
   PageHeader, Section, Button, Select, Tabs, TabList, Tab, BlockedNote,
   ArrowUpIcon, ArrowDownIcon, BikeIcon, ChevronRightIcon, SkeletonLines, CheckIcon, XIcon,
 } from "../components/ui";
-import { useBlockedAction } from "../lib/useBlockedAction.js";
+import { useBlockedAction, blockedByField } from "../lib/useBlockedAction.js";
+import { useAmountFieldMessage } from "../lib/useAmountFieldMessage.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { ABILITY_KEYS } from "../lib/abilities";
 import { getRiderAge, retirementBidWarningTier } from "../lib/riderAge";
@@ -48,7 +49,7 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { DataTable, MoreIcon } from "../components/ui";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
-import SavedFilters from "../components/filters/SavedFilters.tsx";
+import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
 import { riderOverallRating } from "../lib/riderRating";
 import { useScouting } from "../lib/useScouting.js";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -615,8 +616,14 @@ function SentOfferCard({ offer, onAction, showArchive = true }) {
 function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
   const { t } = useTranslation("transfers");
   const [counterCash, setCounterCash] = useState(swap.counter_cash ?? swap.cash_adjustment ?? 0);
+  // #9409: et ugyldigt felt giver null, som gemmes som 0. Uden dette flag kunne
+  // et modbud blive sendt med 0 kontant i stedet for det tastede beløb.
+  const [counterCashValid, setCounterCashValid] = useState(true);
   const [mode, setMode] = useState(null);
   const [loading, setLoading] = useState(false);
+  // Feltet tegnes forfra, hver gang modbud-panelet åbnes, og viser da det gemte
+  // (gyldige) beløb. Flaget skal følge med, ellers er Send spærret uden grund.
+  useEffect(() => { setCounterCashValid(true); }, [mode]);
 
   const isProposing     = swap.proposing?.id === myTeamId;
   const isReceiving     = swap.receiving?.id === myTeamId;
@@ -720,7 +727,7 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
               <label className="text-cz-3 text-xs uppercase tracking-wider">{t("swapCard.form.cashReceiveLabel")}</label>
               <div className="flex gap-2">
                 <AmountInput value={counterCash}
-                  onValueChange={v => setCounterCash(v ?? 0)}
+                  onValueChange={(v, meta) => { setCounterCash(v ?? 0); setCounterCashValid(meta.isValid); }}
                   allowNegative
                   wrapperClassName="flex-1"
                   className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
@@ -732,7 +739,7 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
                     "jeg modtager", præcis som cashReceiveLabel lover — værdien må
                     derfor IKKE negeres på vej ud. */}
                 <button onClick={() => doAction("counter", { counter_cash: counterCash })}
-                  disabled={loading}
+                  disabled={loading || !counterCashValid}
                   className={buttonClass({ variant: "primary" })}>
                   {t("swapCard.buttons.send")}
                 </button>
@@ -774,12 +781,12 @@ function SwapCard({ swap, myTeamId, onAction, showArchive = true }) {
               <label className="text-cz-3 text-xs uppercase tracking-wider">{t("swapCard.form.cashPayLabel")}</label>
               <div className="flex gap-2">
                 <AmountInput value={counterCash}
-                  onValueChange={v => setCounterCash(v ?? 0)}
+                  onValueChange={(v, meta) => { setCounterCash(v ?? 0); setCounterCashValid(meta.isValid); }}
                   allowNegative
                   wrapperClassName="flex-1"
                   className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono focus:outline-hidden focus:border-cz-accent" />
                 <button onClick={() => doAction("counter", { counter_cash: counterCash })}
-                  disabled={loading}
+                  disabled={loading || !counterCashValid}
                   className={buttonClass({ variant: "primary" })}>
                   {t("swapCard.buttons.send")}
                 </button>
@@ -834,7 +841,12 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
   const priceInvalid = !Number.isInteger(price) || price <= 0;
   // #3012: knappen var disabled uden nogen synlig grund — spilleren kunne ikke
   // se HVAD der gjorde prisen ugyldig.
-  const priceBlock = useBlockedAction(!busy && priceInvalid ? t("transferCard.priceInvalid") : null);
+  // #9409: er teksten i feltet ugyldig, viser feltet selv beskeden, og noten her udelades.
+  const priceField = useAmountFieldMessage();
+  const priceBlock = blockedByField(
+    useBlockedAction(!busy && priceInvalid ? t("transferCard.priceInvalid") : null),
+    !busy && priceField.invalid && priceField.feedbackId,
+  );
 
   async function savePrice() {
     setBusy(true);
@@ -863,12 +875,14 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
         <label className="text-cz-3 text-xs uppercase tracking-wider">{t("transferCard.editPriceLabel")}</label>
         <div className="flex flex-col sm:flex-row gap-2">
           <AmountInput value={price}
-            onValueChange={v => setPrice(v)}
+            onValueChange={(v, meta) => { setPrice(v); priceField.track(meta); }}
+            feedbackId={priceField.feedbackId}
+            onTextDiscarded={priceField.reset}
             data-testid="transfer-edit-price-input"
             wrapperClassName="min-w-0 flex-1"
             className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" className="flex-1 sm:flex-none"
+            <Button variant="primary" size="sm" className="flex-1 sm:flex-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               onClick={priceBlock.guard(savePrice)} loading={busy}
               disabled={busy} {...priceBlock.blockedProps}>
               {t("transferCard.savePrice")}
@@ -879,7 +893,7 @@ function OwnListingActions({ listing, riderName, onRemove, onUpdatePrice }) {
             </Button>
           </div>
         </div>
-        {priceBlock.blocked && (
+        {priceBlock.reason && (
           <BlockedNote id={priceBlock.reasonId} pulseKey={priceBlock.pulseKey} className="text-2xs">
             {priceBlock.reason}
           </BlockedNote>
@@ -952,7 +966,12 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
   }
 
   // #3012: knappen var disabled ved offerAmt<=0 uden nogen synlig grund.
-  const offerBlock = useBlockedAction(!loading && offerAmt <= 0 ? t("offerCard.form.offerAmountBlocked") : null);
+  // #9409: er teksten i feltet ugyldig, viser feltet selv beskeden, og noten her udelades.
+  const offerField = useAmountFieldMessage();
+  const offerBlock = blockedByField(
+    useBlockedAction(!loading && offerAmt <= 0 ? t("offerCard.form.offerAmountBlocked") : null),
+    !loading && offerField.invalid && offerField.feedbackId,
+  );
 
   // #9011: i rækkens ark (wireframe 02b punkt 6) står felterne under hinanden,
   // og "Send tilbud" er arkets ene gold-knap i fuld bredde.
@@ -962,7 +981,9 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
         <label className="flex flex-col gap-1 text-xs text-cz-2">
           {t("marketRow.offerLabel")}
           <AmountInput value={offerAmt}
-            onValueChange={v => setOfferAmt(v ?? 0)}
+            onValueChange={(v, meta) => { setOfferAmt(v ?? 0); offerField.track(meta); }}
+            feedbackId={offerField.feedbackId}
+            onTextDiscarded={offerField.reset}
             data-testid="market-offer-amount"
             wrapperClassName="min-w-0"
             className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
@@ -971,13 +992,13 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
           placeholder={t("transferCard.messagePlaceholder")}
           aria-label={t("transferCard.messagePlaceholder")}
           className="min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 text-sm focus:outline-hidden focus:border-cz-accent" />
-        <Button variant="primary" className="w-full"
+        <Button variant="primary" className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           data-testid="market-offer-send"
           onClick={offerBlock.guard(() => setConfirmOpen(true))}
           loading={loading} disabled={loading} {...offerBlock.blockedProps}>
           {t("marketRow.offer")}
         </Button>
-        {offerBlock.blocked && (
+        {offerBlock.reason && (
           <BlockedNote id={offerBlock.reasonId} pulseKey={offerBlock.pulseKey} className="text-2xs">
             {offerBlock.reason}
           </BlockedNote>
@@ -1000,17 +1021,19 @@ function MarketOfferForm({ listing, onOffer, seasonYear, layout = "inline", onCo
     <div className="flex flex-col gap-2">
       <div className="flex flex-col sm:flex-row gap-2">
         <AmountInput value={offerAmt}
-          onValueChange={v => setOfferAmt(v ?? 0)}
+          onValueChange={(v, meta) => { setOfferAmt(v ?? 0); offerField.track(meta); }}
+          feedbackId={offerField.feedbackId}
+          onTextDiscarded={offerField.reset}
           aria-label={t("offerCard.form.newOfferLabel")}
           wrapperClassName="min-w-0 flex-1"
           className="w-full min-h-[44px] bg-cz-card border border-cz-border rounded-cz px-3 py-2 text-cz-1 font-mono text-sm focus:outline-hidden focus:border-cz-accent" />
-        <Button variant="primary" size="sm"
+        <Button variant="primary" size="sm" className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           onClick={offerBlock.guard(() => setConfirmOpen(true))}
           loading={loading} disabled={loading} {...offerBlock.blockedProps}>
           {t("transferCard.send")}
         </Button>
       </div>
-      {offerBlock.blocked && (
+      {offerBlock.reason && (
         <BlockedNote id={offerBlock.reasonId} pulseKey={offerBlock.pulseKey} className="text-2xs">
           {offerBlock.reason}
         </BlockedNote>
@@ -1169,7 +1192,11 @@ function BulkPriceEditor({ selectedListings, onApply, onClear, busy }) {
               ${showInvalid ? "border-cz-danger focus:border-cz-danger" : "border-cz-border focus:border-cz-accent"}`}
           />
           {showInvalid && (
-            <p className="text-2xs text-cz-danger mt-1">{t("common:amountInput.invalid")}</p>
+            <p className="text-2xs text-cz-danger mt-1" data-testid="bulk-price-error">
+              {parsedValue.reason === "too_large"
+                ? t("common:amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
+                : t("common:amountInput.invalid")}
+            </p>
           )}
           {!showInvalid && hasValue && mode !== "percent" && (
             <p className="text-2xs text-cz-3 mt-1 tabular-nums">
@@ -1244,6 +1271,7 @@ export default function TransfersPage() {
   const [auctionDraft, setAuctionDraft] = useState(/** @type {{ bid: number, duration: number } | null} */ (null));
   const [auctionNow, setAuctionNow] = useState(/** @type {Date | null} */ (null));
   const { listings, sentOffers, receivedOffers, archivedSentOffers, archivedReceivedOffers, sentSwaps, receivedSwaps, archivedSentSwaps, archivedReceivedSwaps, myTeamId, myBalance, loading, hasData, failurePresentation, error: dataError, loadAll, request: apiFetch, getHeaders, refreshListings } = useMarketData();
+  const hideSavedFilters = useHideSavedFilters(myTeamId); // #6584
   const [celebration, setCelebration] = useState(null);
   const [msg, setMsg] = useState({ text: "", type: "success" });
   // #2329: markedstabellens ÉN kanoniske sort-state — delt af header-klik
@@ -2188,7 +2216,8 @@ export default function TransfersPage() {
                       onChange: (e) => setMarketList(e.target.value),
                       options: ["all", "mine", "others"].map((v) => ({ value: v, label: t(`marketList.${v}`) })),
                     }]}
-                    saved={{
+                    // #6584: i Play-appen uden Pro findes knappen ikke, så den aldrig åbner et tomt ark.
+                    saved={hideSavedFilters ? null : {
                       children: (
                         <SavedFilters
                           userId={userId}

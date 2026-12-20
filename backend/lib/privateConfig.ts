@@ -50,6 +50,14 @@ export interface PrivateConfigKeySpec<T> {
 }
 
 export const PRIVATE_CONFIG_KEYS = Object.freeze({
+  smart_signup_capacity_alert_threshold: Object.freeze({
+    description: "Privat kapacitetsvarsel for atomar ligaplacering (#9307).",
+    private: true,
+    parse: (raw: unknown): number | null => typeof raw === "number"
+      && Number.isInteger(raw) && /^[1-9][0-9]{0,5}$/.test(String(raw))
+      ? raw
+      : null,
+  }) as PrivateConfigKeySpec<number>,
   academy_age_focus_params: Object.freeze({
     description: "Aldersfokus i akademiets ugentlige træk (#6944).",
     private: true,

@@ -37,11 +37,14 @@
     "rider_pending_transfer_release": "Ce coureur est vendu et attend de rejoindre sa nouvelle équipe, donc tu ne peux pas le libérer",
     "rider_pending_transfer_trade": "Ce coureur est déjà vendu et attend de rejoindre sa nouvelle équipe, il ne peut donc pas être revendu",
     "rider_pending_release_trade": "Ce coureur quitte ton équipe après {race} et ne peut pas être transféré.",
+    "rider_locked_for_race_move": "{rider} court {race} aujourd'hui à {time} et est verrouillé car tu as appuyé sur S'entraîner maintenant. Tu pourras déplacer le coureur une fois la course terminée.",
+    "rider_locked_for_race_release": "{rider} court {race} aujourd'hui à {time} et est verrouillé car tu as appuyé sur S'entraîner maintenant. Tu pourras libérer le coureur une fois la course terminée.",
     "rider_pending_release_squad": "Ce coureur quitte ton équipe après {race} et ne peut pas changer d'effectif.",
     "rider_release_already_pending": "La libération de ce coureur est déjà demandée. Il quitte ton équipe après {race}.",
     "selection_rider_leaving": "La libération de ce coureur est demandée. Il ne peut pas être sélectionné pour des courses après sa course par étapes en cours.",
     "invalid_start_price": "Prix de départ invalide",
     "invalid_offer_amount": "Montant invalide",
+    "amount_too_large": "Le montant est trop élevé. Le maximum est de {max} CZ$",
     "invalid_loan_amount": "Montant invalide",
     "start_price_own_range": "Le prix de départ doit être compris entre 0 et la valeur du coureur ({value} CZ$)",
     "start_price_min_value": "Le prix de départ doit au moins égaler la valeur du coureur ({value} CZ$)",
@@ -317,6 +320,7 @@
     "ui_prefs_read_failed": "Tes choix d'affichage n'ont pas pu être chargés. La page utilise ses réglages par défaut.",
     "ui_prefs_unavailable": "Pour l'instant, ton choix d'affichage est gardé sur cet appareil seulement.",
     "ui_prefs_write_failed": "Ton choix d'affichage n'a pas pu être enregistré. Réessaie dans un instant.",
+    "ui_prefs_conflict": "Ton choix d'affichage a été modifié sur un autre appareil. Ta modification a été ajoutée par-dessus.",
     "saved_filter_name_empty": "Donne un nom au filtre",
     "saved_filter_name_too_long": "Le nom peut contenir jusqu'à 50 caractères",
     "saved_filter_too_large": "Ce filtre a trop de réglages pour être enregistré",
@@ -330,6 +334,15 @@
     "saved_filters_invalid_payload": "Il n'y avait aucun filtre à déplacer",
     "email_prefs_read_failed": "Je n’ai pas pu lire tes choix d’e-mail. Réessaie.",
     "email_prefs_invalid": "Ces choix d’e-mail ne sont pas valides.",
-    "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie."
+    "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie.",
+    "previous_date_settling": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé."
+  },
+  "dataState": {
+    "title": "Le chargement a échoué",
+    "description": "Rien n'a été perdu. Réessaie ou reviens en arrière.",
+    "network": "Impossible de joindre le serveur. Rien n'a été perdu. Vérifie ta connexion et réessaie.",
+    "waiting": "Le serveur a demandé une courte pause. Réessaie dans un instant.",
+    "retry": "Réessayer",
+    "back": "Retour"
   }
 }

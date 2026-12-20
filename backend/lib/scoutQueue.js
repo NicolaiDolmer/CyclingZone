@@ -25,6 +25,7 @@ import { startMission, startTargetAssignment, VALID_MISSION_TARGET_POOLS } from 
 import { isPro } from "./entitlement.js";
 import { captureException } from "./sentry.js";
 import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
+import { refuseOwnRiderScout } from "./boughtRiderKnowledge8024.js";
 import { randomUUID } from "node:crypto";
 
 export const SCOUT_QUEUE_FLAG_KEY = "scout_queue_9160";
@@ -35,7 +36,8 @@ export async function queueMaxFor(teamId, supabase, { isProFn = isPro } = {}) {
   return (await isProFn(supabase, teamId)) ? QUEUE_MAX_PRO : QUEUE_MAX_FREE;
 }
 
-const DEFAULT_STARTERS = { startTargetAssignment, startMission, completeDueTargets: lazyCompleteDueTargetAssignments };
+// #8024: refuseOwn afviser en egen rytter (kun med bought_keeps_knowledge_8024 tændt).
+const DEFAULT_STARTERS = { startTargetAssignment, startMission, completeDueTargets: lazyCompleteDueTargetAssignments, refuseOwn: refuseOwnRiderScout };
 
 // Fejl der betyder "kan ikke starte NU, men måske senere": køen venter.
 const WAIT_ERRORS = new Set(["insufficient_funds", "insufficient_available_balance"]);
@@ -71,9 +73,14 @@ export async function loadQueue(teamId, supabase) {
 // Læg en opgave bagerst i køen. Loft, dublet og plads afgøres i én transaktion
 // under holdets lås (RPC scout_queue_enqueue, Opus-dom fund 2).
 // Returnerer { ok, item } eller { ok:false, error }.
-export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria = null, queueMax = QUEUE_MAX_FREE }, supabase) {
+export async function enqueueScoutJob({ teamId, kind, riderId = null, criteria = null, queueMax = QUEUE_MAX_FREE, refuseOwn = refuseOwnRiderScout }, supabase) {
   if (kind !== "target" && kind !== "mission") return { ok: false, error: "invalid_kind" };
   if (kind === "target" && !isUuid(riderId)) return { ok: false, error: "invalid_rider" };
+  // #8024 regel 2: en egen rytter kommer aldrig i køen (slukket kontakt: intet opslag).
+  if (kind === "target") {
+    const refused = await refuseOwn(supabase, { teamId, riderId });
+    if (refused) return refused;
+  }
   let missionCriteria = null;
   if (kind === "mission") {
     missionCriteria = sanitizeMissionCriteria(criteria);
@@ -180,6 +187,21 @@ export async function promoteScoutQueue({ teamId, supabase, now = new Date(), se
       const claim = await removeQueued({ teamId, id: listed.id }, supabase);
       if (!claim.ok) continue; // allerede fjernet af spilleren
       const item = claim.item;
+      if (item.kind === "target" && starters.refuseOwn) {
+        // #8024: er rytteren købt, mens opgaven stod i kø, startes den ikke og
+        // fjernes uden betaling (den er allerede ude af køen). Kan det ikke
+        // afgøres, lægges den tilbage uændret; intet er betalt.
+        let refused;
+        try {
+          refused = await starters.refuseOwn(supabase, { teamId, riderId: item.rider_id });
+        } catch (err) {
+          console.error(`[scoutQueue] own-rider check failed for queue item ${item.id}:`, err?.message ?? err);
+          captureException(err);
+          await requeue(item, supabase);
+          break;
+        }
+        if (refused) continue;
+      }
       let result;
       try {
         result = item.kind === "target"

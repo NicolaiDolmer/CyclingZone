@@ -16,7 +16,7 @@ export const KNOWN_ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   "handelsbetingelser", "head-to-head", "help", "history", "klub", "login", "managers", "meeting",
   "notifications", "patch-notes", "planner", "planning", "privacy-policy", "privatlivspolitik", "pro",
   "profile", "race-archive", "race-centre", "race-points", "races", "reset-password", "resultater",
-  "retention", "rider-rankings", "riders", "roadmap", "rules", "scouting", "season", "season-end",
+  "contributions", "retention", "rider-rankings", "riders", "roadmap", "rules", "scouting", "season", "season-end",
   "season-experience", "season-preview", "seasons", "sponsors", "sprint-metrics", "squads", "staff",
   "standings", "strategy", "success", "survey", "surveys", "system", "team", "team-setup", "teams",
   "terms", "training", "transfers", "ui", "users", "value-preview", "value-transition", "waitlist",

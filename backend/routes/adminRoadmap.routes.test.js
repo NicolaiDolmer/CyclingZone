@@ -55,7 +55,7 @@ test('admin vote rows pass the single jsonb object through unchanged (#7789)', a
 });
 
 test('split accepts fixed ISO windows, dates and season milestones', async () => {
-  const horizons = ['2026-W49', '2026-W53', '2028-02-29', 'season_6_start', 'season_6', 'q1_2027'];
+  const horizons = ['2026-12', '2026-W49', '2026-W53', '2028-02-29', 'season_6_start', 'season_6', 'q1_2027'];
   await withApp(async (base, calls) => {
     for (const horizon of horizons) {
       const res = await fetch(base + '/split', { method: 'POST', headers: { authorization: 'admin', 'Content-Type': 'application/json' }, body: JSON.stringify({ ...split, horizon }) });
@@ -80,7 +80,7 @@ test('omitting status and time creates an unscheduled idea', async () => {
 
 test('invalid split input is rejected before calling the writer', async () => {
   await withApp(async (base, calls) => {
-    for (const body of [[], {}, { ...split, source: 'invalid' }, { ...split, title_da: '' }, { ...split, status: 'invalid' }, { ...split, horizon: 'invalid' }, { ...split, horizon: 'next' }, { ...split, horizon: 'later' }, { ...split, horizon: 'q5_2027' }, { ...split, issue_ref: -1 }, { ...split, issue_ref: null }, { ...split, horizon: 'unscheduled' }, { ...split, horizon: 'this_week' }, { ...split, horizon: 'next_week' }, { ...split, horizon: '2025-W53' }, { ...split, horizon: '2026-02-29' }]) {
+    for (const body of [[], {}, { ...split, source: 'invalid' }, { ...split, title_da: '' }, { ...split, status: 'invalid' }, { ...split, horizon: 'invalid' }, { ...split, horizon: '2026-13' }, { ...split, horizon: 'next' }, { ...split, horizon: 'later' }, { ...split, horizon: 'q5_2027' }, { ...split, issue_ref: -1 }, { ...split, issue_ref: null }, { ...split, horizon: 'unscheduled' }, { ...split, horizon: 'this_week' }, { ...split, horizon: 'next_week' }, { ...split, horizon: '2025-W53' }, { ...split, horizon: '2026-02-29' }]) {
       const res = await fetch(base + '/split', { method: 'POST', headers: { authorization: 'admin', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       assert.equal(res.status, 400);
     }
@@ -118,4 +118,36 @@ test('notify-delivered failures return a fixed error (#7792)', async () => {
     assert.equal(res.status, 500);
     assert.deepEqual(await res.json(), { error: 'Roadmap request failed' });
   }, undefined, { runDelivered: async () => { throw new Error('PRIVATE_DETAIL'); } });
+});
+
+test('legacy review and confirmation require admin before forwarding the viewer token', async () => {
+  const viewerRequests = [];
+  const cards = [{ item_id: split.source, title: 'Shipped', status: 'shipped' }];
+  const viewerClient = authorization => ({
+    rpc: async (...args) => {
+      viewerRequests.push([authorization, ...args]);
+      return { data: cards, error: null };
+    },
+  });
+  const confirm = (base, authorization, body) => fetch(base + '/legacy-ideas/confirm-live', {
+    method: 'POST', headers: { authorization, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  await withApp(async (base, serviceRequests) => {
+    assert.equal((await fetch(base + '/legacy-ideas')).status, 401);
+    assert.equal((await fetch(base + '/legacy-ideas', { headers: { authorization: 'player' } })).status, 403);
+    assert.equal((await confirm(base, 'player', { itemId: split.source, playersLive: true })).status, 403);
+    for (const body of [{ itemId: split.source }, { itemId: split.source, playersLive: 'true' }, { itemId: 'invalid', playersLive: true }]) {
+      assert.equal((await confirm(base, 'admin', body)).status, 400);
+    }
+    assert.deepEqual(viewerRequests, []);
+    const review = await fetch(base + '/legacy-ideas', { headers: { authorization: 'admin' } });
+    assert.equal(review.status, 200);
+    assert.deepEqual(await review.json(), { cards });
+    assert.equal((await confirm(base, 'admin', { itemId: split.source, playersLive: true })).status, 204);
+    assert.deepEqual(viewerRequests, [
+      ['admin', 'player_ideas_legacy_review'],
+      ['admin', 'player_ideas_legacy_live', { p_item: split.source, p_players_live: true }],
+    ]);
+    assert.deepEqual(serviceRequests, []);
+  }, undefined, { viewerClient });
 });

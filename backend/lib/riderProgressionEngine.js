@@ -46,6 +46,7 @@ import {
   noticeFreezePatch,
 } from "./retirementNotice.js";
 import { notifyTeamOwner } from "./notificationService.js";
+import { getRidersInActiveStageRace } from "./stageRaceTransferDefer.js";
 
 // Sæson 1 = launch-året (2026). Alder er SÆSON-drevet (ikke real-world-tid), så
 // ryttere ældes troværdigt over sæsoner. ageForSeason(birthdate, N) = år N − fødselsår.
@@ -219,6 +220,7 @@ export async function loadXpAgingCfg({ supabase, now = new Date(), seasonId = nu
  * @param {Function} [args.loadAgingCfgFn] aldrings-cfg under XP (sag 6110, ejervalg 19/11),
  *                  eller null for dagens aldring. Default læser XP-kontakten for skiftets
  *                  danske dato; tests injicerer.
+ * @param {Function} [args.ridersInActiveStageRaceFn] hvem der kører et etapeløb lige nu (#9258); tests injicerer.
  * @returns {Promise<object>} summary
  */
 export async function developRidersForSeason({
@@ -228,6 +230,7 @@ export async function developRidersForSeason({
   seasonLoadByRider: seasonLoadByRiderArg,
   loadSeasonDevelopmentLoadFn = loadSeasonDevelopmentLoad,
   loadAgingCfgFn = loadXpAgingCfg,
+  ridersInActiveStageRaceFn = getRidersInActiveStageRace,
 }) {
   if (!supabase?.from) throw new Error("Supabase client required");
   if (!seasonId) throw new Error("seasonId required");
@@ -401,6 +404,15 @@ export async function developRidersForSeason({
     summary.developed++;
   }
 
+  // #9258: en rytter midt i et etapeløb kører det færdigt. Pensionen skrives i loggen
+  // (retired_this_season), men is_retired og beskeden venter, til retirementRelease.js
+  // og løbets afslutning har frigivet ham. Kan løbene ikke læses, venter de alle;
+  // frigivelses-fasen spørger igen og frigiver dem, der ikke kører.
+  const held = await holdRetirementsDuringRace(supabase, notifications.map((n) => n.riderId), ridersInActiveStageRaceFn);
+  for (const p of perRider) if (held.has(p.id)) delete p.riderPatch.is_retired;
+  const retiredNow = notifications.filter((n) => !held.has(n.riderId));
+  if (held.size) summary.retirement_held_by_race = held.size;
+
   // ── Skriv (ATOMISK PR. RYTTER, #2361) ─────────────────────────────────────────
   // apply_rider_development committer dev-log-insert + ability-update + rider-update
   // i ÉN transaktion pr. rytter. RPC returnerer false hvis dev-log-rækken allerede
@@ -462,8 +474,8 @@ export async function developRidersForSeason({
   }
 
   // ── Retirement-notifikationer (fire-and-forget pr. ejer) ──────────────────────
-  if (notify && notifications.length) {
-    await runBatched(notifications, 10, ({ teamId, riderId, name, age }) =>
+  if (notify && retiredNow.length) {
+    await runBatched(retiredNow, 10, ({ teamId, riderId, name, age }) =>
       notifyTeamOwnerFn({
         supabase, teamId, type: "rider_retired", relatedId: riderId, now,
         title: `${name} has retired`,
@@ -485,6 +497,17 @@ export async function developRidersForSeason({
   }
 
   return summary;
+}
+
+async function holdRetirementsDuringRace(supabase, riderIds, ridersInActiveStageRaceFn) {
+  if (!riderIds.length) return new Set();
+  try {
+    return new Set(await ridersInActiveStageRaceFn(supabase, riderIds));
+  } catch (err) {
+    // Fejl lukket, ikke best-effort: ingen tages ud af et løb på en læsefejl. Logges her; frigivelses-fasen kaster selv ved samme fejl.
+    console.error(`  ⚠️ #9258: stage race lookup failed, ${riderIds.length} retirements wait for the release phase:`, err);
+    return new Set(riderIds);
+  }
 }
 
 function abilitySum(abilities) {

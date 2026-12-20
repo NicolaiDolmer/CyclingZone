@@ -7,16 +7,14 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
   NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE,
-  dayEffort, dayFields, dayLoad, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
+  dayEffort, dayFields, dayLoad, daysOverLimit, injuredSlots, effortOf, isTraining, matchesFilters, nextSort, overviewCounts,
   bulkPlan, readStoredFlag, settledDayFields, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForTraining, writeStoredFlag, yourDay,
   bulkPlanLevels, effortOfIntensity, effortOfLevel, fieldEfforts, levelForDayEntry, levelOfEffort, planEffort,
   settledFieldEfforts, showsInjuryRisk, writeForLevel, writeForTrainingAtLevel,
-  STATUS_TONE, assistantVerdict, statusWordKey,
-  type R5Row, type SettledActivity, type SettledRow, type StatusInput,
+  STATUS_TONE, DAY_LOADS, assistantVerdict, statusWordKey,
+  type Effort, type R5Row, type SettledActivity, type SettledRow, type StatusInput,
 } from "./todayR5Model.ts";
-import { trainingR5On } from "./trainingPageR5Flag.ts";
-import { TODAY_PANEL_MERGE_BASE } from "./todayPanelMergeBase.golden.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -189,8 +187,6 @@ test("settledDayFields/settledFieldEfforts: et delvist afregnet felt lander paa 
 test("dayLoad: ord fra let til meget haard; ingen dag = intet ord", () => {
   const all = (s: string) => [s, s, s, s, s];
   assert.equal(dayLoad([null, null, null, null, null]), null);
-  assert.equal(dayLoad(all("rest")), "easy");
-  assert.equal(dayLoad(all("recovery")), "easy");
   assert.equal(dayLoad(all("endurance")), "light");
   assert.equal(dayLoad(["tempo", "tempo", "rest", "rest", "rest"]), "light");
   assert.equal(dayLoad(["tempo", "tempo", "tempo", "rest", "rest"]), "normal");
@@ -199,6 +195,20 @@ test("dayLoad: ord fra let til meget haard; ingen dag = intet ord", () => {
   // En etape taeller som haard: etape + fire hviledage er en let dag, etape + haarde felter meget haard.
   assert.equal(dayLoad([STAGE, "rest", "rest", "rest", "rest"]), "light");
   assert.equal(dayLoad([STAGE, "vo2max", "vo2max", "vo2max", "vo2max"]), "veryHard");
+});
+
+test("dayLoad: hvile paa alle fem pas er en hviledag, ikke en let dag (#9253)", () => {
+  const all = (s: string) => [s, s, s, s, s];
+  assert.equal(dayLoad(all("rest")), "rest");
+  assert.equal(dayLoad(all("rest"), all("rest") as Effort[]), "rest");
+  // Aktiv restitution er let traening, ikke hvile.
+  assert.equal(dayLoad(all("recovery")), "easy");
+  // Et enkelt traeningspas, en etape eller et felt uden dag giver aldrig "rest".
+  assert.equal(dayLoad(["rest", "rest", "rest", "rest", "endurance"]), "easy");
+  assert.equal(dayLoad([STAGE, "rest", "rest", "rest", "rest"]), "light");
+  assert.equal(dayLoad(["rest", "rest", "rest", "rest", null]), "easy");
+  // Hviledagen sorterer som den letteste dag.
+  assert.equal(DAY_LOADS[0], "rest");
 });
 
 // --- Status i raekken ----------------------------------------------------------------
@@ -315,32 +325,6 @@ test("valget huskes pr. spiller, og et blokeret lager giver standarden", () => {
   const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
   assert.equal(readStoredFlag(broken, "k"), false);
   assert.doesNotThrow(() => writeStoredFlag(broken, "k", true));
-});
-
-// --- Kontakten off = uaendret ------------------------------------------------------------
-
-test("kontakten: kun et eksplicit true taender R5", () => {
-  assert.equal(trainingR5On({ training_page_r5: true }), true);
-  assert.equal(trainingR5On({ training_page_r5: false }), false);
-  assert.equal(trainingR5On({ training_page_r5: "on" }), false);
-  assert.equal(trainingR5On({}), false);
-  assert.equal(trainingR5On(null), false);
-});
-
-test("kontakten off: I dag-fanens gamle indhold er praecis som paa merge-basen, og R5 monteres kun bag kontakten", () => {
-  const page = readFileSync(join(here, "../../../pages/TrainingPage.jsx"), "utf8").replace(/\r\n/g, "\n");
-  const golden = TODAY_PANEL_MERGE_BASE;
-  const open = "      <TabPanel value=\"today\">\n      {trainingR5 ? <I18nReadyGate ns=\"trainingR5\" fallback={<TabFallback />}><Suspense fallback={<TabFallback />}><TodayR5Lazy r5={r5Today} /></Suspense></I18nReadyGate> : (\n";
-  const start = page.indexOf(open);
-  assert.ok(start >= 0, "I dag-panelet aabner med kontaktens gren");
-  const bodyStart = start + open.length;
-  const close = "\n      )}\n      </TabPanel>";
-  const end = page.indexOf(close, bodyStart);
-  assert.ok(end > bodyStart, "grenen lukkes lige foer panelet");
-  assert.equal(page.slice(bodyStart, end) + "\n", golden, "den gamle fanes JSX er byte-identisk med merge-basen");
-  // R5-komponenten naevnes kun i import, kontaktens gren og dens props.
-  const mounts = page.split("\n").filter((l) => l.includes("<TodayR5Lazy"));
-  assert.equal(mounts.length, 1, "R5 monteres eet sted, bag kontakten");
 });
 
 // --- Indsatsvaelgeren Let/Mellem/Haard (#7947 PR 3, #8530) ---------------------------------
@@ -549,4 +533,53 @@ test("#9157 canSetTrainingToday: loebsrytter uden loebsfelt i prognosen bevarer 
   assert.equal(canSetTrainingToday({ racing: false, fields: noRace }), true, "ikke i loeb: uaendret");
   const pending = ["tempo", PENDING_9157, "tempo", "tempo", "tempo"];
   assert.equal(canSetTrainingToday({ racing: true, fields: pending, raceFieldsKnown: true }), true, "ukendt loeb taeller som loebsfelt");
+});
+
+test("Dage 70+: manglende felt = null, manglende rytter = 0, tal passerer", () => {
+  assert.equal(daysOverLimit(null, "a"), null);
+  assert.equal(daysOverLimit(undefined, "a"), null);
+  assert.equal(daysOverLimit({}, "a"), 0);
+  assert.equal(daysOverLimit({ a: 4 }, "a"), 4);
+  assert.equal(daysOverLimit({ a: -1 }, "a"), 0);
+});
+
+test("dayLoad: skadede felter er hvile, kun skade giver et tomt felt (#9253, Codex P1 paa #9550)", () => {
+  const plan = ["vo2max", "vo2max", "rest", "rest", "rest"];
+  // Foer afregning: skaden daekker de to naeste loebsdage, saa de haarde pas koeres ikke.
+  const before = injuredSlots({ count: 2, unit: "race_day" }, plan, null, null);
+  assert.deepEqual([...before], [0, 1]);
+  assert.equal(dayLoad(plan, undefined, before), "rest");
+  assert.equal(dayLoad(plan), "normal", "uden skade taeller planen som foer");
+  // Skade paa alle fem traeningspas: feltet er tomt, ikke Hviledag. Planlagt hvile forbliver hvile.
+  const train5 = ["tempo", "tempo", "vo2max", "tempo", "tempo"];
+  assert.equal(dayLoad(train5, undefined, injuredSlots({ count: 3, unit: "calendar_day" }, train5, null, null)), null);
+  assert.equal(dayLoad(plan, undefined, injuredSlots({ count: 3, unit: "calendar_day" }, plan, null, null)), "rest");
+  // Efter afregning: kvitteringens tvungne skadespauser er hvile-felter med injured.
+  const rest5 = ["rest", "rest", "rest", "rest", "rest"];
+  const receipt = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: true, game_day: g })) };
+  const after = injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4], train5);
+  assert.equal(after.size, 5);
+  assert.equal(dayLoad(rest5, undefined, after), null);
+  // To skadespauser og tre valgte hvilepas efter afregning: Hviledag.
+  const mixed = { activities: [0, 1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: g < 2, game_day: g })) };
+  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 0, unit: "race_day" }, rest5, mixed, [0, 1, 2, 3, 4], train5)), "rest");
+  // Planlagt hvile hele dagen og skadet: stadig Hviledag, ikke tomt (#9550 kontrol 3), foer og efter afregning.
+  assert.equal(dayLoad(rest5, undefined, injuredSlots({ count: 5, unit: "calendar_day" }, rest5, null, null)), "rest");
+  // Afregnede pas foelger kvitteringen, ikke planen nu (#9550 kontrol 4): skift til hvile efter afregning
+  // goer ikke et skadespas til valgt hvile.
+  assert.equal(injuredSlots({ count: 0, unit: "race_day" }, rest5, receipt, [0, 1, 2, 3, 4], rest5).size, 5);
+  // To haarde pas planlagt, tre hvile: skaden tager de to haarde, dagen er Hviledag.
+  assert.deepEqual([...injuredSlots({ count: 5, unit: "calendar_day" }, plan, null, null)], [0, 1]);
+  // Skaden kom efter et gennemfoert haardt pas: passet taeller stadig (#9550 kontrol 2).
+  const late = ["vo2max", "rest", "rest", "rest", "rest"];
+  const lateReceipt = { activities: [
+    { intensity: "hard", focus: "vo2max", injured: true, game_day: 0 },
+    ...[1, 2, 3, 4].map((g) => ({ intensity: "rest", injured: false, game_day: g })),
+  ] };
+  const lateSlots = injuredSlots({ count: 0, unit: "race_day" }, late, lateReceipt, [0, 1, 2, 3, 4]);
+  assert.equal(lateSlots.size, 0);
+  assert.notEqual(dayLoad(late, undefined, lateSlots), "rest");
+  // Skade og et traeningspas: skaden taeller som hvile, passet som traening.
+  const partly = ["tempo", "tempo", "tempo", "tempo", "tempo"];
+  assert.equal(dayLoad(partly, undefined, new Set([0, 1, 2])), "light");
 });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildTierMaterializationPlan, materializeTierCalendars, resolveSeasonProfileModel, reconcilePoolCalendarOnActivation, detectCalendarViolations, detectPoolSignatureMismatch, TIER_CLASS_WHITELIST, isMissingRetiredAtColumnError, loadCalendarPools, tierGameDayQuotasFor, DEFAULT_CALENDAR_REAL_DAYS } from "./tierCalendarMaterializer.js";
+import { buildTierMaterializationPlan, materializeTierCalendars, resolveSeasonProfileModel, reconcilePoolCalendarOnActivation, detectCalendarViolations, detectPoolSignatureMismatch, TIER_CLASS_WHITELIST, isMissingRetiredAtColumnError, loadCalendarPools, prepareExtraSeniorPoolCalendar, tierGameDayQuotasFor, DEFAULT_CALENDAR_REAL_DAYS } from "./tierCalendarMaterializer.js";
 import { quotasForRaceDays as supplyQuotasForRaceDays } from "./catalogSupplyCheck.js";
 import { detectPlanRaceDayViolations, gatePlan } from "./seasonCalendarGate.js";
 import { resolveCalendarFrom } from "./calendarStartDate.js";
@@ -1429,17 +1429,17 @@ test("#5592 plan: KUN sæsonens første og sidste løbsdag afviger; alle andre d
 });
 
 test("#5592 plan: sæsonens første dag starter tidligst 24 t efter sæsonskiftet — og efter forrige sæsons sidste etape", () => {
-  // FROM = søn 28/6 00:00Z → første kalenderdag er mandag 29/6; konventionens skifte er 28/6 kl. 18.
+  // FROM = søn 28/6 00:00Z → første kalenderdag er mandag 29/6; konventionens skifte er 28/6 kl. 17.
   const byTier = (args) => Object.fromEntries(buildTierMaterializationPlan({ pools: fullPools, catalog: fullCatalog(), from: FROM, ...args }).tierPlans.map((t) => [t.tier, t]));
   const derived = byTier({});
   for (const tp of Object.values(derived)) {
-    assert.equal(tp.planningWindow.notBefore, "2026-06-29T16:00:00.000Z", `tier ${tp.tier}: 29/6 kl. 18`);
-    assert.ok(tp.planningWindow.firstStageAt >= "2026-06-29T16:00:00.000Z", `tier ${tp.tier}: ${tp.planningWindow.firstStageAt}`);
+    assert.equal(tp.planningWindow.notBefore, "2026-06-29T15:00:00.000Z", `tier ${tp.tier}: 29/6 kl. 17`);
+    assert.ok(tp.planningWindow.firstStageAt >= "2026-06-29T15:00:00.000Z", `tier ${tp.tier}: ${tp.planningWindow.firstStageAt}`);
   }
   const withPrev = byTier({ previousSeasonLastStageAtByTier: { 1: "2026-06-28T17:00:00Z" } });
   assert.equal(withPrev[1].planningWindow.notBefore, "2026-06-29T17:00:00.000Z", "D1: 24 t efter forrige sæsons 19:00");
   assert.equal(withPrev[1].planningWindow.firstStageAt, "2026-06-29T17:00:00.000Z");
-  assert.equal(withPrev[2].planningWindow.notBefore, "2026-06-29T16:00:00.000Z", "D2 har intet eget anker → sæsonskiftet");
+  assert.equal(withPrev[2].planningWindow.notBefore, "2026-06-29T15:00:00.000Z", "D2 har intet eget anker → sæsonskiftet");
   const off = byTier({ seasonTransitionAt: null });
   for (const tp of Object.values(off)) {
     assert.equal(tp.planningWindow.notBefore, null);
@@ -1908,4 +1908,98 @@ test("#8914 gate: dato-kontrakten naegter apply af en seniorsaeson der ikke pass
 
   const legacy = await materializeTierCalendars({ supabase: makeSupabase(state()), ...args, dryRun: true });
   assert.equal(legacy.trainingCalendarFit, undefined, "en saeson uden kendt nummer doemmes ikke");
+});
+
+test("#9307 prepares the remaining ordinary calendar without copying an ongoing race", async () => {
+  const ordinaryPoolIds = [10, 11];
+  const season = { id: "fixture-season" };
+  const races = [
+    { id: "ongoing", league_division_id: 10, pool_race_id: 70, stages: 2, status: "active", stages_completed: 1 },
+    { id: "future", league_division_id: 10, pool_race_id: 71, stages: 1, status: "scheduled", stages_completed: 0,
+      scheduled_for: "2026-12-10T12:00:00Z", game_day_start: 9 },
+  ];
+  const schedules = [
+    { league_division_id: 10, race_id: "ongoing", stage_number: 1, game_day: 7, scheduled_at: "2026-12-08T12:00:00Z" },
+    { league_division_id: 10, race_id: "ongoing", stage_number: 2, game_day: 8, scheduled_at: "2026-12-09T12:00:00Z" },
+    { league_division_id: 10, race_id: "future", stage_number: 1, game_day: 9, scheduled_at: "2026-12-10T12:00:00Z" },
+  ];
+  const result = await prepareExtraSeniorPoolCalendar({
+    tier: 3, season, races, ordinaryPoolIds, now: new Date("2026-12-08T14:00:00Z"),
+    stageRows: [...schedules, ...schedules.map(stage => ({ ...stage, league_division_id: 11, race_id: stage.race_id + "-B" }))],
+    loadProfiles: async (raceIds) => {
+      assert.deepEqual(raceIds, ["future"]);
+      return [{ race_id: "future", stage_number: 1, profile_type: "flat", generator_version: 1 }];
+    },
+    materialize: async () => assert.fail("Cannot generate a different race calendar for the same division"),
+  });
+  assert.equal(result.horizon.remainingRaceDays, 2);
+  assert.equal(result.races.length, 1);
+  assert.equal(result.races[0].race.pool_race_id, 71);
+  assert.equal(result.races[0].race.game_day_start, 1);
+  assert.equal(result.races[0].profiles[0].stage_number, 1);
+  assert.equal(result.races[0].schedule[0].game_day, 1);
+});
+
+test("S9 generator apply (#9302): refuse an invalid S7 calendar before its first write", async () => {
+  const state = {
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3" }],
+    teams: [mgrTeam("a1", 4)],
+    race_pool: fullCatalog(),
+  };
+  const args = {
+    seasonId: "s7", seasonNumber: 7, seasonStartDate: "2026-12-27",
+    from: new Date("2026-12-27T12:00:00Z"), realDays: 27, tiers: [3],
+    raceDayTarget: 140, ...LEGACY_MIX,
+  };
+  const sb = makeSupabase(state);
+  const plan = await materializeTierCalendars({ ...args, supabase: sb, dryRun: true });
+  assert.equal(plan.trainingCalendarFit?.ok, false);
+  assert.match(plan.trainingCalendarFit.breaches.join("\n"), /senior\/4 2026-12-28/);
+  await assert.rejects(
+    () => materializeTierCalendars({ ...args, supabase: sb, dryRun: false }),
+    /training date contract violated \(apply refused, #9302\)/,
+  );
+  assert.equal(writtenRows(sb), 0);
+});
+
+test("S9 scoped generation (#9302): 28 race dates cannot bypass the S7 gate", async () => {
+  const state = {
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3" }, { id: 8, tier: 4, pool_index: 0, label: "Division 4" }],
+    teams: [mgrTeam("a1", 4)],
+    race_pool: fullCatalog(),
+  };
+  const args = {
+    seasonId: "s7", seasonNumber: 7, seasonStartDate: "2026-12-27",
+    from: new Date("2026-12-27T12:00:00Z"), realDays: 28, tiers: [3],
+    raceDayTarget: 140, ...LEGACY_MIX,
+  };
+  const sb = makeSupabase(state);
+  const plan = await materializeTierCalendars({ ...args, supabase: sb, dryRun: true });
+  assert.equal(plan.trainingCalendarFit?.ok, false);
+  assert.match(plan.trainingCalendarFit.breaches.join("\n"), /senior\/4 2026-12-27.*expected 27 race dates/);
+  await assert.rejects(
+    () => materializeTierCalendars({ ...args, supabase: sb, dryRun: false }),
+    /training date contract violated \(apply refused, #9302\)/,
+  );
+  assert.equal(writtenRows(sb), 0);
+});
+
+test("S9/S10 remaining pool calendar (#9302): preserve the S7 date axis when a pool becomes active", async () => {
+  const sb = makeSupabase({
+    league_divisions: [{ id: 4, tier: 3, pool_index: 0, label: "Division 3" }],
+    teams: [mgrTeam("a1", 4)],
+    race_pool: fullCatalog(),
+  });
+  const args = {
+    supabase: sb, seasonId: "s7", seasonNumber: 7, seasonStartDate: "2026-12-27",
+    from: new Date("2026-12-30T12:00:00Z"), realDays: 24, tiers: [3],
+    remainingPoolCalendar: true, dryRun: true, ...LEGACY_MIX,
+  };
+  const plan = await materializeTierCalendars(args);
+  assert.equal(plan.trainingCalendarFit?.ok, true, plan.trainingCalendarFit?.breaches.join("\n"));
+  const rows = plan.planTiers[0].pools[0].stageRows;
+  assert.ok(rows.some(row => row.scheduled_at.startsWith("2026-12-31") && row.game_day >= 15 && row.game_day < 20));
+  assert.ok(rows.every(row => row.game_day >= 15 && row.game_day < 135));
+  await assert.rejects(() => materializeTierCalendars({ ...args, realDays: 25 }), /remaining calendar.*outside season/);
+  assert.equal(writtenRows(sb), 0);
 });

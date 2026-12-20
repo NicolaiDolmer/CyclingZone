@@ -2,17 +2,9 @@
   "page": {
     "fallbackTitle": "Mijn team",
     "managerLabel": "Manager: {name}",
-    "youthSquadCounts": "+{u23} U23 · +{junior} junioren",
     "seniorCapTooltip": "De selectielimiet is {cap} seniorenrenners. Academierenners tellen daar niet voor mee.",
-    "youthSquadCountsTooltip": "U23- en juniorenrenners hebben hun eigen selectielimieten (12 en 10) en tellen niet mee voor de seniorenlimiet.",
-    "incomingCount": "+{count} komen binnen",
-    "outgoingCount": "-{count} vertrekken",
-    "salaryPerSeasonTooltip": "Totaal salaris dat je selectie per seizoen verdient",
-    "divisionTooltip": "Jouw competitieniveau. Divisie 1 is het hoogste niveau, Divisie 4 het laagste.",
-    "balanceTooltip": "CZ$ is de valuta in het spel. Je verdient het door te spelen en het is niet met echt geld te koop.",
     "ownAuctionsLine": "{count, plural, one {# renner in veiling} other {# renners in veiling}}",
     "stats": {
-      "seniorRiders": "Seniorenrenners",
       "salaryPerSeason": "Salaris/seizoen"
     }
   },
@@ -39,7 +31,8 @@
     "development": "Ontwikkeling",
     "stats": "Statistieken",
     "transfers": "Transfergeschiedenis",
-    "contracts": "Contracten"
+    "contracts": "Contracten",
+    "squadName": "Selectie"
   },
   "development": {
     "headers": {
@@ -92,6 +85,7 @@
       "popularityTitle": "Populariteit bij de fans (0-100). Gebruikt door het sterrenrenner-doel van het bestuur.",
       "reputationLabel": "Reputatie",
       "reputationTitle": "Verdiende reputatie in de koers. Dit is het getal dat het bestuur leest voor profielrenners.",
+      "reputationWordTitle": "Verdiende reputatie in de koers. Het bestuur leest die voor profielrenners.",
       "contract": "Contract",
       "contractUntil": "Tot seizoen {season}",
       "contractExpired": "Verlopen",
@@ -114,7 +108,19 @@
     "count": "{count, plural, one {1 renner} other {# renners}}",
     "actionButton": "Verkopen / Veilen",
     "ownAuctionTooltip": "In veiling · hoogste bod {price} CZ$ · eindigt over {timeLeft}",
-    "ownTransferListingTooltip": "Op de transferlijst · vraagprijs {price} CZ$"
+    "ownTransferListingTooltip": "Op de transferlijst · vraagprijs {price} CZ$",
+    "actions": {
+      "ariaLabel": "Wat je nu kunt doen",
+      "places": "{count, plural, one {vrije plek} other {vrije plekken}}",
+      "contracts": "{count, plural, one {contract loopt} other {contracten lopen}} af na seizoen {season}",
+      "contractsShort": "{count, plural, one {contract loopt} other {contracten lopen}} af",
+      "listed": "{count, plural, one {renner} other {renners}} op de transfermarkt",
+      "listedShort": "op de transfermarkt"
+    },
+    "summary": {
+      "total": "Totaal · {count, plural, one {# renner} other {# renners}}",
+      "averageAge": "{age} jaar"
+    }
   },
   "actionModal": {
     "potentialLabel": "Potentieel",
@@ -289,6 +295,13 @@
     "achievements": "prestaties",
     "recentlyUnlocked": "Recent ontgrendeld",
     "noRecentAchievements": "Nog niets ontgrendeld. Koers, bied en bouw een selectie om te beginnen met verzamelen.",
+    "achievementCategory": {
+      "auction": "Veilingen",
+      "transfer": "Transfers",
+      "team": "Team",
+      "season": "Seizoen",
+      "secret": "Geheim"
+    },
     "inProgress": "Bezig",
     "progressTowards": "{title}: {current} van {target}",
     "tabOverview": "Overzicht",

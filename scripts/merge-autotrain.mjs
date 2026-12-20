@@ -8,7 +8,9 @@
 //   2. vaelger dem der er klar: paakraevede checks groenne, review-gate groen
 //      (samme regel som scripts/lib/league-check.ps1), MERGEABLE, og en
 //      staaende kategori fra scripts/merge-queue-classify.mjs (hard rule 35).
-//      EJER-GO koerer kun med ejerens eksplicitte merge-markoer (se nedenfor);
+//      EJER-GO koerer kun med ejerens eksplicitte merge-markoer (se nedenfor).
+//      Dependabot-PR'er faar togets egen dom (#9373): kun minor/patch efter Dependabots
+//      commit-metadata og et deterministisk diff-tjek er kategori (c); resten er ejer-go;
 //   3. kalder scripts/merge-queue.ps1 EEN gang med ET samlet tog (ejer 17/11, #8331):
 //      op til TRAIN_MAX_BATCH klare PR'er, hoejst TRAIN_MAX_DEPLOY deploy-PR'er sidst i toget (solo alene).
 //      Hver PR vurderes frisk lige foer koeen startes, og koeen faar det vurderede
@@ -36,6 +38,11 @@
 // Svarede Codex "Something went wrong", bestilles igen hoejst een gang i timen. Ejer-markoerer
 // roeres aldrig.
 //
+// Merge-resultat-vagten (#5271, ejer-ja 20/12): lige foer koeen startes, bygger
+// scripts/merge-result-guard.mjs merge-resultatet (origin/main + toget i raekkefoelge) i et
+// midlertidigt worktree og koerer de faste kontroller. En PR der fejler, tages ud af toget
+// ("VAGT:"-linje i loggen); kan vagten ikke doemme, merges intet i koerslen.
+//
 // Merge-koeen genkontrollerer selv checks, review-gate, liga-audit og boelge-
 // ownership foer hvert merge; udvaelgelsen her er kun forfilteret.
 //
@@ -52,14 +59,18 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, renameSyn
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CATEGORY, DEFAULT_REPO, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
+import { CATEGORY, CATEGORY_LABEL, DEFAULT_REPO, OWNER_GO_MARKER, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
 import { gitCommonRoot, markerFilePath, readActiveMarker } from './merge-queue-active-marker.mjs';
 import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verification-state.mjs';
+import { GUARD_MAX_ROUNDS, notifyMergeResultRejections, runMergeResultGuard } from './merge-result-guard.mjs';
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
 import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
 import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
+import { evaluateOwnerGo, ownerMarkers, reviewMarkers } from './lib/owner-go-sha.mjs';
+import { checkPr } from './owner-go-check.mjs';
 import { runStallComments } from './merge-stall-comment.mjs';
 import { CODEX_LOGIN, EXEMPT_AUTHORS, TRUSTED_GATE_EVENT, evaluateCodex } from './review-gate.mjs';
+import { actionTagKey, lockfileProblem, manifestProblem, usesProblem, versionBumpKind } from './dependabot-evidence.mjs';
 
 export const LOG_RELATIVE = join('.claude', 'run', 'merge-autotrain.log');
 // Samme loft som merge-queue.ps1's -MaxBatch (testen laaser de to sammen).
@@ -118,16 +129,39 @@ export function reviewGateStatus(allChecks) {
   return { green: false, reason: latest.reason || 'review-gate roed' };
 }
 
-/** Ejerens merge-markoer, skrevet fra ejerens konto og bundet til det nuvaerende hoved. */
-export function hasOwnerMergeApproval(comments, { headSha, ownerLogin }) {
+/** Ejerens merge-markoer, skrevet fra ejerens konto, paa praecis det nuvaerende hoved. */
+export function ownerMarkerOnHead(comments, { headSha, ownerLogin }) {
   const head = String(headSha ?? '').toLowerCase();
   const owner = String(ownerLogin ?? '').toLowerCase();
   if (!/^[0-9a-f]{40}$/.test(head) || !owner) return false;
-  return (comments ?? []).some((c) => {
-    if (String(c?.author?.login ?? '').toLowerCase() !== owner) return false;
-    const m = OWNER_MERGE_MARKER_RE.exec(String(c?.body ?? ''));
-    return Boolean(m) && head.startsWith(m[1].toLowerCase());
-  });
+  return ownerMarkers(comments, owner).some((m) => head.startsWith(m.sha));
+}
+
+/**
+ * Togets ejer-go-dom (#9289 pkt. 11), samme som koeens `checkPr`:
+ * spillervendt PR -> evaluateOwnerGo (go baeres kun over ikke-spillervendte eller
+ * review-daekkede UI-deltaer); ejer-go af andre grunde (migration, ops) -> markoer
+ * paa praecis HEAD, saa et go paa A aldrig daekker en DROP TABLE paa B.
+ */
+export function ownerGoApproved(pr, { ownerLogin, ownerGo }) {
+  const opts = { headSha: pr?.headRefOid, ownerLogin };
+  if (!ownerGo) return hasOwnerMergeApproval(pr?.comments, opts);
+  if (ownerGo.code === 'not-player-facing' || ownerGo.code === 'not-owner-go') return ownerMarkerOnHead(pr?.comments, opts);
+  return Boolean(ownerGo.valid) && ownerGo.code !== 'moved';
+}
+
+// Samme dom som merge-koeen (owner-go-check.mjs, #9289 pkt. 11): toget og koeen er enige.
+// Uden `playerFacingChanged` kan et flyttet hoved ikke afgoeres: kun markoer paa HEAD gaelder.
+export function hasOwnerMergeApproval(comments, { headSha, ownerLogin, playerFacingChanged = () => null }) {
+  const head = String(headSha ?? '').toLowerCase();
+  const owner = String(ownerLogin ?? '').toLowerCase();
+  if (!/^[0-9a-f]{40}$/.test(head) || !owner) return false;
+  return evaluateOwnerGo({
+    headSha: head,
+    markers: ownerMarkers(comments, owner),
+    reviews: reviewMarkers(comments, owner),
+    playerFacingChanged,
+  }).valid;
 }
 
 function labelNames(labels) {
@@ -162,7 +196,7 @@ export function deployImpact(files, affected) {
   return { deploys: Boolean(touchesBackend || touchesRailway || needVercel || solo), solo, needRailway, touchesVercel: needVercel };
 }
 
-export function evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, baseBranch = 'main', deploy = null }) {
+export function evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, baseBranch = 'main', deploy = null, ownerGo = null }) {
   const out = {
     number: Number(pr?.number),
     title: String(pr?.title ?? ''),
@@ -173,6 +207,8 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
     solo: deploy ? Boolean(deploy.solo) : true,
     needRailway: deploy?.needRailway !== false,
     touchesVercel: deploy?.touchesVercel !== false,
+    // Ejer 19/12: PR'er med label 'prio' (byggesten, der goer andet arbejde hurtigere) koerer foerst.
+    prio: labelNames(pr?.labels).includes('prio'),
     category: classification?.category ?? null,
     classification: classification ? formatClassification(classification) : null,
     reason: '',
@@ -189,10 +225,212 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
   const ready = { ...out, ready: true };
   if (!classification) return { ...ready, reason: 'kunne ikke klassificeres (ejer-go)' };
   if (classification.category !== CATEGORY.OWNER) return { ...ready, eligible: true, reason: `staaende kategori ${classification.category}` };
-  if (hasOwnerMergeApproval(pr?.comments, { headSha: pr?.headRefOid, ownerLogin })) {
-    return { ...ready, eligible: true, reason: 'ejer-go med ejerens merge-markoer paa nuvaerende hoved' };
+  if (ownerGoApproved(pr, { ownerLogin, ownerGo })) {
+    return { ...ready, eligible: true, reason: 'ejer-go med gyldig ejer-merge-markoer for nuvaerende hoved' };
   }
   return { ...ready, reason: 'klar, men kraever ejer-go' };
+}
+
+// ── Dependabot minor/patch via toget (#9373, ejer 14/12, #9289 pkt. 1) ────
+//
+// Ventejobbet dependabot-auto-merge.yml er fjernet: det holdt en runner i op til 30 min
+// med `gh pr checks --watch`. Toget merger nu selv Dependabot-PR'er med KUN minor/patch,
+// efter rule 35 (c): paakraevede checks groenne, review-gate groen (Dependabot er undtaget
+// fra Codex-kravet, men gaten skal staa groen paa HEAD) og et deterministisk diff-tjek.
+// Samme merge-sti som alle andre: kategori (c) -> merge-queue.ps1 med -ExpectHead.
+// Dommen erstatter klassifikatorens for Dependabot-forfattere: gruppe-PR'er ("bump the
+// x group with N updates") har ingen version i titlen og ville ellers altid blive ejer-go.
+// Fail-closed: enhver tvivl (manglende metadata, for stor diff, fremmed fil) = ejer-go.
+
+export const DEPENDABOT_LOGINS = Object.freeze(['dependabot[bot]', 'app/dependabot', 'dependabot']);
+const DEPENDABOT_COMMIT_AUTHOR = 'dependabot[bot]';
+const ALLOWED_UPDATE_TYPES = Object.freeze(['version-update:semver-minor', 'version-update:semver-patch']);
+
+export function isDependabotAuthor(author) {
+  const login = String(typeof author === 'string' ? author : author?.login ?? '').toLowerCase();
+  return DEPENDABOT_LOGINS.includes(login);
+}
+
+export { versionBumpKind };
+
+const TEXT_VERSION = '`?v?(\\d+(?:\\.\\d+){0,2}(?:-[0-9A-Za-z.-]*[0-9A-Za-z])?)`?';
+const FROM_TO_RE = new RegExp(`\\bfrom\\s+${TEXT_VERSION}\\s+to\\s+${TEXT_VERSION}`, 'gi');
+const TABLE_ROW_RE = /^\|[^|\n]*\|\s*`([^`\n]+)`\s*\|\s*`([^`\n]+)`\s*\|\s*$/gm;
+
+/**
+ * Dependabots egne linjer i body: tabelraekker og "Bumps ..."/"Updates ..."-linjer uden for
+ * <details>-blokkene. Release notes og changelogs inde i blokkene naevner andre pakkers
+ * versioner (fx "Bump foo from 7.x to 8.x" i en afhaengigheds historik) og taeller ikke.
+ */
+function dependabotOwnLines(body) {
+  let text = String(body ?? '');
+  for (let prev = null; prev !== text;) {
+    prev = text;
+    text = text.replace(/<details>(?:(?!<details>)[\s\S])*?<\/details>/gi, '');
+  }
+  return text.split(/\r?\n/).filter((l) => /^\s*(\||bumps\b|updates\b)/i.test(l)).join('\n');
+}
+
+/** Naevner titel/body en major-opdatering? ("semver-major", "from 1.x to 2.x" eller tabelraekke). */
+export function textMentionsMajor(title, body) {
+  if (/semver-major/i.test(`${title ?? ''}\n${body ?? ''}`)) return true;
+  const text = `${title ?? ''}\n${dependabotOwnLines(body)}`;
+  for (const m of text.matchAll(FROM_TO_RE)) if (versionBumpKind(m[1], m[2]) === 'major') return true;
+  for (const m of text.matchAll(TABLE_ROW_RE)) if (versionBumpKind(m[1], m[2]) === 'major') return true;
+  return false;
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * update-type for een `dependency-name`-post. Sikkerheds-/indirekte opdateringer har ingen
+ * update-type; som dependabot/fetch-metadata udledes den da af beskedens egen
+ * "[navn](...) from A to B"- eller "`navn` from A to B"-linje. null = ukendt.
+ */
+function updateTypeOf(entry, message) {
+  const explicit = /^\s*update-type:\s*(\S+)\s*$/m.exec(entry)?.[1];
+  if (explicit) return explicit.toLowerCase();
+  // YAML citerer navne der starter med @ ("@scope/pkg"); beskedens linje bruger det rene navn.
+  const name = entry.split('\n')[0].trim().replace(/^(["'])(.*)\1$/, '$2');
+  if (!name) return null;
+  const re = new RegExp(`(?:\\[${escapeRe(name)}\\]\\([^)\\s]*\\)|\`${escapeRe(name)}\`)\\s+from\\s+${TEXT_VERSION}\\s+to\\s+${TEXT_VERSION}`, 'i');
+  const m = re.exec(message);
+  const kind = m ? versionBumpKind(m[1], m[2]) : null;
+  return kind && kind !== 'same' ? `version-update:semver-${kind}` : null;
+}
+
+/**
+ * Dependabots egne metadata (commit-beskedens `updated-dependencies:`-blok, samme kilde som
+ * dependabot/fetch-metadata). Hvert ikke-merge-commit skal vaere skrevet af Dependabot og baere
+ * blokken; merge-commits (update-branch fra main) skal vaere lavet af GitHub
+ * selv, og deres indhold daekkes af diff-tjekket. Alle commits skal vaere signerede. Kun semver-minor/patch godtages.
+ */
+export function dependabotCommitFacts(commits) {
+  const list = Array.isArray(commits) ? commits.flat() : [];
+  if (!list.length) return { ok: false, reason: 'ingen commits' };
+  const types = [];
+  for (const c of list) {
+    const sha = String(c?.sha ?? '?').slice(0, 7);
+    if (c?.commit?.verification?.verified !== true) return { ok: false, reason: `commit ${sha} er ikke signeret` };
+    // Signaturen hoerer til committeren: baade Dependabots commits og update-branch er GitHubs egne.
+    if (String(c?.committer?.login ?? '').toLowerCase() !== 'web-flow') return { ok: false, reason: `commit ${sha} er ikke lavet af GitHub` };
+    if (Array.isArray(c?.parents) && c.parents.length > 1) continue;
+    const login = String(c?.author?.login ?? '').toLowerCase();
+    if (login !== DEPENDABOT_COMMIT_AUTHOR) return { ok: false, reason: `commit ${sha} er ikke fra Dependabot (${login || 'ukendt forfatter'})` };
+    const message = String(c?.commit?.message ?? '');
+    const start = message.search(/^updated-dependencies:\s*$/m);
+    if (start < 0) return { ok: false, reason: `commit ${sha} mangler Dependabot-metadata` };
+    const block = message.slice(start).split(/^\.\.\.\s*$/m)[0];
+    const entries = block.split(/^-\s+dependency-name:/m).slice(1);
+    if (!entries.length) return { ok: false, reason: `commit ${sha} mangler dependency-name` };
+    for (const entry of entries) {
+      const type = updateTypeOf(entry, message);
+      if (!type) return { ok: false, reason: `commit ${sha}: update-type ukendt for ${entry.split('\n')[0].trim() || '?'}` };
+      types.push(type);
+    }
+  }
+  if (!types.length) return { ok: false, reason: 'ingen Dependabot-commits' };
+  const bad = types.find((t) => !ALLOWED_UPDATE_TYPES.includes(t));
+  if (bad) return { ok: false, reason: `metadata: ${bad}` };
+  const kinds = [...new Set(types.map((t) => t.replace('version-update:semver-', '')))].sort();
+  return { ok: true, kinds, reason: `metadata ${kinds.join('+')}` };
+}
+
+const PACKAGE_JSON_RE = /(^|\/)package\.json$/;
+const PACKAGE_LOCK_RE = /(^|\/)package-lock\.json$/;
+const WORKFLOW_FILE_RE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+function changedLines(patch) {
+  const removed = [];
+  const added = [];
+  for (const line of String(patch).split('\n')) {
+    if (line.startsWith('---') || line.startsWith('+++')) return null;
+    if (line.startsWith('-')) removed.push(line.slice(1).replace(/\r$/, ''));
+    else if (line.startsWith('+')) added.push(line.slice(1).replace(/\r$/, ''));
+  }
+  return removed.length && removed.length === added.length ? { removed, added } : null;
+}
+
+/** Workflow: kun `uses:`-linjer, hver bevist mod actionens tag (dependabot-evidence.mjs). */
+function workflowVerdict(patch, tagShas) {
+  const lines = changedLines(patch);
+  if (!lines) return 'ikke kun parvise linjeaendringer';
+  for (let i = 0; i < lines.removed.length; i++) {
+    const problem = usesProblem(lines.removed[i], lines.added[i], tagShas);
+    if (problem) return problem;
+  }
+  return null;
+}
+
+/**
+ * Deterministisk diff-tjek paa PR'ens REST-filliste (med `patch`): kun
+ * package.json og package-lock.json (hele filen sammenlignet foer/efter) og
+ * `uses:`-versionslinjer i .github/workflows (SHA slaaet op mod tagget). Ingen nye, slettede eller omdoebte filer, og
+ * ingen andre filer. Manglende diff eller manglende bevis giver ejer-go.
+ * @param {{ files?: Map<string, {before: string, after: string}>, tagShas?: Map<string, string> }} [evidence]
+ */
+export function dependabotDiffVerdict(restFiles, evidence = {}) {
+  const files = Array.isArray(restFiles) ? restFiles.flat() : [];
+  if (!files.length) return { ok: false, reason: 'ingen filer' };
+  for (const f of files) {
+    const path = String(f?.filename ?? '');
+    if (f?.status !== 'modified' || (f?.previous_filename && f.previous_filename !== path)) {
+      return { ok: false, reason: `${path || '?'}: status ${f?.status ?? 'ukendt'}` };
+    }
+    const problemOf = PACKAGE_LOCK_RE.test(path) ? lockfileProblem : PACKAGE_JSON_RE.test(path) ? manifestProblem : null;
+    if (problemOf) {
+      const pair = evidence.files?.get(path);
+      const problem = problemOf(pair?.before, pair?.after);
+      if (problem) return { ok: false, reason: `${path}: ${problem}` };
+      continue;
+    }
+    if (!WORKFLOW_FILE_RE.test(path)) return { ok: false, reason: `fremmed fil: ${path}` };
+    if (typeof f.patch !== 'string' || !f.patch) return { ok: false, reason: `${path}: diff mangler (for stor)` };
+    const problem = workflowVerdict(f.patch, evidence.tagShas);
+    if (problem) return { ok: false, reason: `${path}: ${problem}` };
+  }
+  return { ok: true, reason: `diff-tjek ok (${files.length} filer)` };
+}
+
+// Klassifikatorens eneste blinde vinkel for Dependabot: gruppe-titler uden version og
+// workflow-filer giver "ukendt bump eller filer ud over package*.json". Kun DEN aarsag
+// erstattes af togets dom.
+const DEPENDABOT_BLIND_SPOT = 'Dependabot: ukendt bump';
+
+/** Er klassifikatorens ejer-go KUN dens Dependabot-blinde vinkel? Ellers staar ejer-go. */
+export function dependabotBlindSpotOnly(shared) {
+  return !shared || shared.category !== CATEGORY.OWNER || String(shared.reason ?? '').startsWith(DEPENDABOT_BLIND_SPOT);
+}
+
+/**
+ * Koeen skriver selv den blinde vinkel som klaebende markoer. Uden de markoerer ser
+ * klassifikatoren PR'en igen, saa en roed linje (release/ops-fil, risk:high ...) altid bliver
+ * tjekket. Kun koeens egne (ejerens login) fjernes: repoet er offentligt, og alle kan kommentere.
+ */
+export function withoutBlindSpotMarkers(comments, ownerLogin) {
+  return (comments ?? []).filter((c) => {
+    const body = String(c?.body ?? '');
+    const own = Boolean(ownerLogin) && String(c?.author?.login ?? '').toLowerCase() === String(ownerLogin).toLowerCase();
+    return !(own && body.includes(OWNER_GO_MARKER) && body.includes(`[${DEPENDABOT_BLIND_SPOT}`));
+  });
+}
+
+/**
+ * Togets dom over en Dependabot-PR som klassifikation: kategori (c) kun naar klassifikatoren
+ * (`shared`, alle ejerens roede linjer: release/ops-filer, risk:high, klaebende ejer-go ...)
+ * ikke har andet imod den end sin blinde vinkel, titel/body ikke naevner major, metadata er
+ * minor/patch og diff-tjekket er rent. Ellers ejer-go med aarsag.
+ * null = ikke en Dependabot-PR (klassifikatoren bruges uaendret).
+ */
+export function dependabotClassification(pr, { restFiles, commits, evidence, shared = null }) {
+  if (!isDependabotAuthor(pr?.author)) return null;
+  if (!dependabotBlindSpotOnly(shared)) return shared;
+  const done = (category, reason) => ({ category, label: CATEGORY_LABEL[category], reason, ownerGo: category === CATEGORY.OWNER });
+  if (textMentionsMajor(pr?.title, pr?.body)) return done(CATEGORY.OWNER, 'Dependabot major (titel/body)');
+  const meta = dependabotCommitFacts(commits);
+  if (!meta.ok) return done(CATEGORY.OWNER, `Dependabot: ${meta.reason}`);
+  const diff = dependabotDiffVerdict(restFiles, evidence);
+  if (!diff.ok) return done(CATEGORY.OWNER, `Dependabot: ${diff.reason}`);
+  return done(CATEGORY.C_SAFE, `Dependabot ${meta.kinds.join('+')}: ${meta.reason}, ${diff.reason}`);
 }
 
 /**
@@ -223,7 +461,8 @@ function selectCompatibleDeploys(deploys, limit) {
 }
 
 export function selectTrain(evaluations, { maxBatch = TRAIN_MAX_BATCH, maxDeploy = TRAIN_MAX_DEPLOY } = {}) {
-  const eligible = (evaluations ?? []).filter((e) => e?.eligible).sort((a, b) => a.number - b.number);
+  const eligible = (evaluations ?? []).filter((e) => e?.eligible)
+    .sort((a, b) => Number(Boolean(b.prio)) - Number(Boolean(a.prio)) || a.number - b.number);
   const deploys = selectCompatibleDeploys(
     eligible.filter((e) => e.deploys !== false),
     Math.max(0, Math.min(maxDeploy, maxBatch)),
@@ -271,7 +510,7 @@ function ghText(args) {
   return res.stdout;
 }
 
-const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefOid,baseRefOid,changedFiles';
+const PR_FIELDS = 'number,title,body,labels,author,comments,isDraft,mergeable,baseRefName,headRefOid,baseRefOid,changedFiles,isCrossRepository';
 
 const waitForMergeability = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -317,6 +556,46 @@ export function completeFileList(restFiles, changedFiles) {
   return files;
 }
 
+/**
+ * Henter beviserne til dependabotDiffVerdict: hver package.json/lockfil ved PR'ens merge-base og HEAD, og
+ * commit-SHA'en bag hvert action-tag i de tilfoejede uses-linjer. Et fejlet opslag kastes
+ * videre, saa PR'en bliver ejer-go.
+ */
+export function fetchDependabotEvidence(pr, { repo, gh, restFiles }) {
+  const files = (Array.isArray(restFiles) ? restFiles.flat() : []).filter((f) => f?.status === 'modified');
+  const pairs = new Map();
+  const tagShas = new Map();
+  const json = files.filter((f) => PACKAGE_LOCK_RE.test(f.filename) || PACKAGE_JSON_RE.test(f.filename));
+  if (json.length) {
+    const base = String(gh.text(['api', `repos/${repo}/compare/${pr.baseRefOid}...${pr.headRefOid}`, '--jq', '.merge_base_commit.sha'])).trim();
+    if (!/^[0-9a-f]{40}$/.test(base)) throw new Error('merge-base kunne ikke slaas op');
+    const read = (path, ref) => gh.text(['api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${repo}/contents/${path}?ref=${ref}`]);
+    for (const { filename } of json) pairs.set(filename, { before: read(filename, base), after: read(filename, pr.headRefOid) });
+  }
+  for (const f of files) {
+    if (!WORKFLOW_FILE_RE.test(f.filename)) continue;
+    for (const line of changedLines(f.patch ?? '')?.added ?? []) {
+      const key = actionTagKey(line);
+      if (!key || tagShas.has(key)) continue;
+      const at = key.lastIndexOf('@');
+      tagShas.set(key, String(gh.text(['api', `repos/${key.slice(0, at)}/commits/${encodeURIComponent(key.slice(at + 1))}`, '--jq', '.sha'])).trim());
+    }
+  }
+  // Fillisten er hentet pr. PR-nummer, beviserne pr. SHA: hovedet maa ikke have flyttet sig.
+  const head = String(gh.text(['api', `repos/${repo}/pulls/${pr.number}`, '--jq', '.head.sha'])).trim();
+  if (head !== pr.headRefOid) throw new Error('hovedet har flyttet sig');
+  return { files: pairs, tagShas };
+}
+
+/**
+ * Repoet er offentligt, og klassifikatoren stoler paa titel, body og forfatternavn. En PR
+ * fra en fork er derfor altid ejer-go; mangler oplysningen, gaelder det samme (fail-closed).
+ */
+export function requireOwnerForForks(pr, classification) {
+  if (pr?.isCrossRepository === false) return classification;
+  return { category: CATEGORY.OWNER, label: 'kraever ejer-go', reason: 'PR fra en fork (eller ukendt oprindelse)', ownerGo: true };
+}
+
 /** Vurderer een PR (checks, review-gate, fuld filliste, klassifikation). */
 export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = waitForMergeability, affected }) {
   // Billige afslag foerst: ingen check- eller klassifikationskald for drafts/konflikter.
@@ -325,27 +604,52 @@ export function evaluateOne(pr, { repo, ownerLogin, gh, log = () => {}, pause = 
   const { required: requiredChecks, all: allChecks } = readLatestPrChecks({
     repo, number: pr.number, headSha: pr.headRefOid, json: gh.json,
   });
-  let classification = null;
-  let deploy = null;
   // Klassifikationen kraever kun groenne paakraevede checks (review-gate er ikke paakraevet):
   // en PR med roed/manglende review-gate skal ogsaa kendes som staaende kategori (#7654).
-  if (requiredChecksStatus(requiredChecks).green) {
-    try {
-      const rest = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/files?per_page=100`]);
-      const files = completeFileList(rest, pr.changedFiles);
-      if (!files) {
-        log(`  #${pr.number}: fillisten er ufuldstaendig; behandles som ejer-go.`);
+  const facts = requiredChecksStatus(requiredChecks).green
+    ? classifyForTrain(pr, { repo, gh, log, affected, ownerLogin })
+    : { classification: null, deploy: null, ownerGo: null };
+  return evaluatePr(pr, { requiredChecks, allChecks, ...facts, ownerLogin });
+}
+
+/**
+ * Fuld filliste, deploy-virkning og kategori for een PR. Dependabot-forfattere faar togets
+ * egen dom (dependabotClassification, #9373); alle andre klassificeres uaendret.
+ * Fejl eller ufuldstaendig filliste = classification null (ejer-go).
+ */
+export function classifyForTrain(pr, { repo, gh = DEFAULT_GH, log = () => {}, affected, ownerLogin = String(repo).split('/')[0] }) {
+  let classification = null;
+  let deploy = null;
+  let ownerGo = null;
+  try {
+    const rest = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/files?per_page=100`]);
+    const files = completeFileList(rest, pr.changedFiles);
+    if (!files) {
+      log(`  #${pr.number}: fillisten er ufuldstaendig; behandles som ejer-go.`);
+    } else {
+      deploy = deployImpact(files, affected);
+      const full = { ...pr, files };
+      Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
+      const dependabot = isDependabotAuthor(pr.author);
+      const shared = requireOwnerForForks(pr, classifyPr(dependabot ? { ...full, comments: withoutBlindSpotMarkers(pr.comments, ownerLogin) } : full));
+      if (!dependabot || !dependabotBlindSpotOnly(shared)) {
+        classification = shared;
       } else {
-        deploy = deployImpact(files, affected);
-        const full = { ...pr, files };
-        Object.assign(full, fetchMigrationFacts(full, repo, { runGh: gh.text }));
-        classification = classifyPr(full);
+        // Saettes foerst, naar alle beviser er hentet: et fejlet opslag skal give ejer-go,
+        // ikke klassifikatorens dom, som kun ser titel og filnavne.
+        const commits = gh.json(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${pr.number}/commits?per_page=100`]);
+        const evidence = fetchDependabotEvidence(pr, { repo, gh, restFiles: rest });
+        classification = dependabotClassification(pr, { restFiles: rest, commits, evidence, shared });
       }
-    } catch (err) {
-      log(`  #${pr.number}: klassifikation fejlede (${err?.message ?? err}); behandles som ejer-go.`);
+      if (classification.category === CATEGORY.OWNER) {
+        const prFiles = files.map((f) => ({ path: f?.filename ?? f?.path }));
+        ownerGo = checkPr({ pr: { ...pr, files: prFiles }, repo, classification, gh: (args) => gh.text(args) });
+      }
     }
+  } catch (err) {
+    log(`  #${pr.number}: klassifikation fejlede (${err?.message ?? err}); behandles som ejer-go.`);
   }
-  return evaluatePr(pr, { requiredChecks, allChecks, classification, ownerLogin, deploy });
+  return { classification, deploy, ownerGo };
 }
 
 const DEFAULT_GH = { json: ghJson, text: ghText };
@@ -615,6 +919,8 @@ export async function run({
   guard = runMergeGuard,
   notifyStalls = runStallComments,
   requestReviews = requestStaleCodexReviews,
+  mergeResultGuard = runMergeResultGuard,
+  notifyGuardRejections = notifyMergeResultRejections,
   out =(line) => process.stdout.write(`${line}\n`),
 } = {}) {
   const opts = parseArgs(argv);
@@ -679,31 +985,67 @@ export async function run({
   // startes: et push efter udvaelgelsen maa ikke arve kategori eller ejer-go, og koeen
   // faar det friske hoved pr. PR (-ExpectHead) og merger aldrig et andet (Codex P1 #7657).
   const byNumber = new Map(evaluations.map((e) => [e.number, e]));
-  const confirmed = [];
-  for (const n of train) {
-    let fresh;
+  const freshByNumber = new Map(); // n -> frisk vurdering, eller null naar PR'en springes over
+  const confirmOne = (n) => {
+    if (freshByNumber.has(n)) return freshByNumber.get(n);
+    let fresh = null;
     try {
       fresh = reevaluate(n, { repo: opts.repo, ownerLogin, log, affected });
+      const confirm = confirmBeforeQueue(byNumber.get(n), fresh);
+      if (!confirm.ok) { log(`  #${n}: ${confirm.reason}; springes over.`); fresh = null; }
     } catch (err) {
       log(`  #${n}: frisk vurdering fejlede (${err?.message ?? err}); springes over.`);
-      continue;
+      fresh = null;
     }
-    const confirm = confirmBeforeQueue(byNumber.get(n), fresh);
-    if (!confirm.ok) { log(`  #${n}: ${confirm.reason}; springes over.`); continue; }
-    confirmed.push(fresh);
+    freshByNumber.set(n, fresh);
+    return fresh;
+  };
+  // Merge-resultat-vagten (#5271): PR-CI kan vaere groen mod en gammel main. Vagten bygger
+  // merge-resultatet (origin/main + toget i raekkefoelge) i et midlertidigt worktree og koerer
+  // de faste kontroller; en PR der fejler, tages ud af toget. Kan vagten ikke doemme, merges intet.
+  // Opus-dom P1-2: en afvist PR maa ikke blive ved med at optage en plads i toget. Afviste PR'er
+  // udelukkes, og toget vaelges igen (hoejst GUARD_MAX_ROUNDS runder; dommene huskes, saa en
+  // kendt afvisning koster ingen ny bygning).
+  const rejected = new Map();
+  let candidates = train;
+  let guardedTrain = [];
+  let allowed = [];
+  for (let round = 1; round <= GUARD_MAX_ROUNDS && candidates.length; round++) {
+    const confirmed = candidates.map(confirmOne).filter(Boolean);
+    // Deploy-reglen igen paa de friske vurderinger (en PR kan have aendret filer).
+    const preGuardTrain = selectTrain(confirmed);
+    if (!preGuardTrain.length) break;
+    const confirmedBy = new Map(confirmed.map((e) => [e.number, e]));
+    const guarded = mergeResultGuard({
+      train: preGuardTrain.map((n) => ({ number: n, headSha: confirmedBy.get(n).headSha })),
+      repoRoot, log, now,
+    });
+    if (!guarded.ok) return { action: 'guard-blocked', train: preGuardTrain, guardFailed: guarded.failed };
+    guardedTrain = preGuardTrain;
+    allowed = guarded.allowed;
+    for (const f of guarded.failed) rejected.set(f.number, { ...f, headSha: confirmedBy.get(f.number)?.headSha ?? null });
+    if (!guarded.failed.length) break;
+    // Nye kandidater: samme udvaelgelse uden de afviste og dem, der er sprunget over.
+    const next = selectTrain(evaluations.filter((e) => !rejected.has(e.number) && freshByNumber.get(e.number) !== null));
+    if (next.every((n) => allowed.includes(n))) break;
+    candidates = next;
   }
-  // Deploy-reglen igen paa de friske vurderinger (en PR kan have aendret filer).
-  const finalTrain = selectTrain(confirmed);
+  if (rejected.size) {
+    try { notifyGuardRejections({ rejected: [...rejected.values()], repo: opts.repo, repoRoot, now, log }); }
+    catch (err) { log(`  VAGT: afvisningen kunne ikke skrives paa PR'en (${err?.message ?? err}).`); }
+  }
+  // Kun PR'er vagten har doemt i den sidste runde, i samme raekkefoelge. Et udsnit af et gyldigt
+  // tog holder deploy-reglen; selectTrain koeres ikke igen, for den kunne tage en udoemt PR ind.
+  const finalTrain = guardedTrain.filter((n) => allowed.includes(n));
   if (!finalTrain.length) {
-    log('  Ingen koe: ingen PR\'er bekraeftet ved den friske vurdering.');
-    return { action: 'none', train: [] };
+    log(rejected.size ? '  Ingen koe: vagten lod ingen PR\'er passere.' : '  Ingen koe: ingen PR\'er bekraeftet ved den friske vurdering.');
+    return { action: 'none', train: [], guardFailed: [...rejected.values()] };
   }
   if (readMarker()) {
     log('  En anden merge-koe er startet; toget venter til naeste koersel.');
     return { action: 'skip-active', train: finalTrain };
   }
-  const freshBy = new Map(confirmed.map((e) => [e.number, e]));
-  const expectHeads = finalTrain.map((n) => freshBy.get(n).headSha);
+  const expectHeads = finalTrain.map((n) => freshByNumber.get(n).headSha);
   log(`  Starter merge-queue.ps1 -Pr "${finalTrain.join(',')}" -Repo ${opts.repo} som eet tog (CI-frist ${QUEUE_CI_TIMEOUT_MINUTES} min).`);
   const code = runQueue({ train: finalTrain, repo: opts.repo, logFile, expectHeads });
   log(`  merge-queue.ps1 (${finalTrain.map((n) => `#${n}`).join(', ')}) sluttede med exit ${code}.`);

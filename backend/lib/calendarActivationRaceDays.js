@@ -138,3 +138,52 @@ export function resolveActivationRaceDayTarget({
     axisByDivision,
   };
 }
+
+/**
+ * Strict horizon for a new extra pool (#9307). The caller supplies the ordinary
+ * pools that have a calendar in the active season. A previously activated extra
+ * pool is never a reference, because it starts with a shorter local axis.
+ */
+export function measureOverflowRaceDayHorizon({ stageRows, ordinaryPoolIds, from }) {
+  const startsAt = new Date(from).getTime();
+  if (!Number.isFinite(startsAt) || from == null) throw new Error("Missing overflow calendar start");
+  const peers = new Set(ordinaryPoolIds.map(String));
+  const referenceStages = stageRows.filter((stage) => peers.has(String(stage.league_division_id)));
+  const axes = measureDivisionRaceDayAxes({ stageRows: referenceStages, from });
+  if (!peers.size || axes.size !== peers.size) throw new Error("Missing ordinary pool calendar");
+
+  const remaining = new Set([...axes.values()].map(({ remainingRaceDays }) => remainingRaceDays));
+  if (remaining.size !== 1) throw new Error("The ordinary pool calendars disagree on remaining race days");
+
+  let lastStageTime = -Infinity;
+  for (const stage of referenceStages) {
+    const scheduledAt = Date.parse(stage.scheduled_at);
+    if (!Number.isFinite(scheduledAt)) throw new Error("Invalid stage in ordinary pool calendar");
+    lastStageTime = Math.max(lastStageTime, scheduledAt);
+  }
+  return {
+    from: new Date(startsAt).toISOString(),
+    lastStageAt: new Date(lastStageTime).toISOString(),
+    remainingRaceDays: remaining.values().next().value,
+  };
+}
+
+export function assertOverflowCalendarFits({ horizon, stageRows }) {
+  const start = Date.parse(horizon.from);
+  const end = Date.parse(horizon.lastStageAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) throw new Error("Invalid overflow calendar window");
+  let maxGameDay = -1;
+  for (const stage of stageRows) {
+    if (!Number.isInteger(stage.game_day) || stage.game_day < 0) {
+      throw new Error("Invalid race day in overflow calendar");
+    }
+    const scheduledAt = Date.parse(stage.scheduled_at);
+    if (!Number.isFinite(scheduledAt) || scheduledAt < start || scheduledAt > end) {
+      throw new Error("Stage outside overflow calendar window");
+    }
+    maxGameDay = Math.max(maxGameDay, stage.game_day);
+  }
+  if (maxGameDay + 1 !== horizon.remainingRaceDays) {
+    throw new Error("Overflow calendar does not match the ordinary pools' remaining race days");
+  }
+}

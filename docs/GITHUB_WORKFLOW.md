@@ -141,6 +141,15 @@ Målt 10-17/11: flaskehalsen er GitHubs kø (gratis-kontoen: 20 samtidige jobs),
 - **Kladder pushes samlet**, ikke for hvert lille skridt (livstegn-push hvert 15. min er nok; tunge i18n-jobs springes over på kladder og kører ved "ready for review").
 - **Én merge-kø ad gangen** er håndhævet i `scripts/merge-queue.ps1`: køen tager markøren atomisk (`merge-queue-active-marker.mjs acquire`), exit 3 ved en levende markør fra en anden proces. Manuelle køer blokerer auto-toget.
 - **Auto-toget kører ét samlet tog** (`scripts/merge-autotrain.mjs`): op til 5 klare PR'er (`-MaxBatch`), højst én deploy-PR og den sidst, hvert hoved bundet med `-ExpectHead`. Køens CI-frist er 90 min (`-CiTimeoutMinutes`; 25 min gav falske timeouts, mens main-CI stod i GitHubs kø).
+
+### Dependabot via toget (#9373, ejer 14/12)
+
+`dependabot-auto-merge.yml` er fjernet: det holdt en runner i op til 30 min med `gh pr checks --watch` og fejlede ved lang kø. Auto-toget merger nu Dependabot-PR'er (forfatter `app/dependabot` / `dependabot[bot]`) efter rule 35 (c), ad samme merge-sti som alle andre (`merge-queue.ps1` med `-ExpectHead`):
+- Påkrævede checks og review-gate grønne på HEAD (Dependabot er undtaget fra Codex-kravet, men gaten skal stå grøn), ingen hold-label.
+- **Kun minor/patch:** hvert ikke-merge-commit er skrevet af `dependabot[bot]` og bærer Dependabots `updated-dependencies:`-metadata med `update-type` semver-minor/patch. Nævner titel eller body en major (`semver-major`, "from 1.x to 2.x" eller en tabelrække), er PR'en ejer-go.
+- **Deterministisk diff-tjek** (`scripts/dependabot-evidence.mjs`): `package.json` og `package-lock.json` læses helt før og efter. I `package.json` må kun versionen på kendte pakker ændre sig (samme range-præfiks; 0.x-minor regnes som major). I lockfilen gælder: hver ændret pakke skal komme fra sin egen adresse i npm-registret, have integrity og ikke få et nyt install-script, og direkte pakker må ikke få major, nedgradering eller prerelease. `uses:`-linjer skal være pinnet til præcis den SHA, tagget i kommentaren peger på. Alle commits skal være signerede og lavet af GitHub. Køens egen "ukendt bump"-markør løfter aldrig en rød linje. Nye, slettede, omdøbte eller andre filer afvises, og et fejlet opslag giver ejer-go.
+- **Actions med rullende tag** (fx `# v1` hos `claude-code-action`) ender ofte hos ejeren, fordi tagget når at flytte sig. Det samme gør en gruppe, der rører `deploy-verify.yml` eller har en 0.x-minor.
+- Alt andet (major, fremmed fil, manglende metadata) er ejer-go og merges kun med ejerens merge-markør. Logik og tests: `dependabotClassification` i `scripts/merge-autotrain.mjs` / `scripts/merge-autotrain.test.mjs`.
 - **gh API-budgettet (5000/t) deles af alle sessioner på kontoen**: ingen `gh`-polling-løkker; brug `--watch` i baggrunden eller vent på notifikationer. 17/11 kl. 08 var budgettet brugt op, og ingen session kunne merge.
 - Trin 2-4 (patch notes som fragmenter, færre jobs pr. push, Linux-snapshots) og trin 5 (GitHubs merge-kø via organisation) står i CI-planen; se issuet "CI-plan".
 
@@ -150,6 +159,10 @@ PR'er med ejerens markør gik i stå i stilhed. Auto-toget kører derfor `script
 - Hver åben PR med ejer-markør, der ikke er klar, får en årsag: markør på gammelt commit, CI ikke startet (ingen `ci.yml`-kørsel på hovedet, der er over 15 min gammelt), review mangler, konflikt, røde checks (navne), kladde, eller checks afventer (giver aldrig alarm).
 - `.claude/run/merge-guard.json` tæller kørsler i træk pr. PR og årsag; tælleren nulstilles, når PR'en er klar, merget eller lukket. Efter 2 kørsler med samme årsag kommer PR'en i `alerts` med forslag, loggen får `MERGE-VAGT: #N ...`, og Stop-hooken (`scripts/check-now-md.sh`) beder Claude spørge ejeren med det samme.
 - Eneste automatiske handling: ved "CI ikke startet" lukkes og genåbnes PR'en én gang pr. hoved-SHA. En markør flyttes aldrig; ejerens go gælder kun den SHA, ejeren har set.
+
+### Ejer-go bundet til version (#9289 pkt. 11, ejer 8/12)
+
+Merge-køen kalder `scripts/owner-go-check.mjs --pr N --head <sha>` ved live-gaten (plan, frisk-tjek, lige før merge). En spillervendt PR uden gyldigt ejer-go springes over med årsagen; der ventes ikke. Ejer-go gælder hovedet, eller et tidligere hoved hvis PR'en siden kun har ændret tests, docs eller CI. Et delta, der kun rører UI uden spillertekst og spillertal, bevarer også go'et, hvis en uafhængig review-markør på det nye hoved nævner præcis `<forrige>..<ny>` (fx `node scripts/review-gate.mjs post-claude-review --pr N --verdict clean --note "delta <forrige>..<ny>: kun CSS"`). Hårdkodet tekst i JSX/komponenter tæller teknisk som UI, men er spillertekst: rører deltaet tekst i en komponent, må review-undtagelsen ikke bruges, og ejeren skal se nyt før/efter. Det er en allowlist: kun tests, docs og CI (`isCarryable`) eller review-dækket UI uden tekst og tal kan stå mellem markøren og HEAD. Enhver anden ændring (backend, migration, ops, spillervendt) gør go'et ugyldigt; ejeren skal give nyt go på det hoved. Merge-toget bruger samme dom (`ownerGoApproved` via `checkPr`); for ejer-go af andre grunde (migration, ops) kræver toget markøren på præcis HEAD. Hvor en ændring står i filen, er en del af ændringen: samme patch-tekst et andet sted er en ny ændring. Har main ikke rørt filen, skal linjenumrene være ens. Har main ændret filen siden go'et, afgør indholdet: `git merge-file` skal vise, at det nye indhold præcis er det godkendte plus mains ændring (også når linjenumrene er ens). En fil, der ikke kan hentes, tæller som ændret. Stale-kommentaren skrives én gang pr. ejer-markør. Ved hvert push skriver `owner-go-stale.yml` på PR'en, hvis go'et er blevet ugyldigt. Dirigenten viser så ejeren nyt før/efter af netop det hoved, og efter ejerens nye "merge" skrives markøren med `Nyt før/efter: <link>` (eller delta `<forrige>..<ny>`) i samme kommentar.
 
 ## Arbejdsstandard for merges (ejer 18/10: branchens bedste praksis)
 
@@ -238,6 +251,10 @@ Den anbefalede arbejdsgang er nu beskrevet i [`docs/AGENT_DISPATCH.md`](AGENT_DI
 ### Claude → Dig (jeg åbner issue)
 - Når jeg opdager noget out-of-scope: opretter issue med `claude:todo` i stedet for at sidetracke nuværende arbejde
 - Når jeg er blokeret af en beslutning du skal træffe: kommenterer på issue, sætter `claude:blocked`
+
+### Spor der venter på en anden PR/issue (#9289 punkt 5, ejer 8/12)
+
+Skriv ventetiden på sporets issue med nummeret lige efter venteordet: `afventer #N`, `venter på #N`, `blokeret af #N` eller `blocked by #N`. Kun det første nummer (og en liste som `#1, #2 og #3`) tæller; efter komma, parentes eller "se" læses ikke videre. Så finder [`blocker-notify.yml`](../.github/workflows/blocker-notify.yml) den: når #N merges eller lukkes, får sporet straks en kommentar (**Blokering løst:**). Hver 2. time fanger samme workflow spor, der har ventet over 1 time på noget, der allerede er sket, uden at nogen har skrevet siden (**Venter forgæves:**, liste i job-summary). Får sporet beskeden, fortsætter det eller skriver, hvad det stadig venter på. Beskeden kommer kun, når vente-omtalen er højst 3 dage gammel og er den seneste ikke-bot-kommentar om #N. Dirigent- og samle-issues, der nævner mange PR'er, udelukkes med label `dirigent` (eller `blocker-notify:skip`). Lukkes #N som andet end udført (ikke planlagt, dublet) eller en PR uden merge, hedder overskriften **Blokeringen er lukket, ikke løst:**. Manuel kørsel: `node scripts/blocker-notify.mjs --target N --dry-run` eller `--sweep --dry-run`.
 
 ## Label-state-maskine
 
@@ -351,8 +368,8 @@ gh issue close 42 --reason completed
 | `@claude implementer X **og ship**` | Claude opretter PR + tilføjer `auto-merge` label → PR auto-merger så snart CI grøn |
 | `@claude implementer X` (uden ship-keyword) | Claude opretter PR; manuel merge påkrævet (safety-net for natlige autonome runs) |
 | Tilføj `auto-merge` label til en eksisterende PR | PR sættes i auto-merge-kø — virker fra mobil GitHub-app (2 tryk) |
-| Dependabot patch/minor PR | Auto-mærket med `auto-merge` af `dependabot-auto-merge.yml` → auto-merger |
-| Dependabot major PR | Får IKKE label → manuel review krævet |
+| Dependabot patch/minor PR | Merges af merge-toget (`scripts/merge-autotrain.mjs`, #9373), se "Dependabot via toget" ovenfor |
+| Dependabot major | Ignoreres; issue oprettes af dependabot-major-issues.yml (#9374). Findes der alligevel en major-PR (fx en sikkerhedsrettelse), merger toget den aldrig uden ejerens merge-markør |
 
 **Ship-keywords der trigger auto-merge** (case-insensitive, parsed af Claude-action fra issue/comment-body):
 - ` ship` (med space foran, så det ikke matcher "shipper" osv.)
@@ -365,7 +382,6 @@ gh issue close 42 --reason completed
 
 - `.github/workflows/claude.yml` — Claude-action; parser ship-keyword og tilføjer label efter PR-creation
 - `.github/workflows/auto-merge.yml` — lytter på `pull_request: labeled` for `auto-merge`-label, stopper high-risk labels, venter på required checks + advisory AI-review, squash-merger og trigger deploy-verify
-- `.github/workflows/dependabot-auto-merge.yml` — auto-mærker lav-risiko dep-PRs som auto-merge
 - `.github/workflows/dependency-review.yml` — blokerer PRs der introducerer high+ dependency vulnerabilities
 - `.github/workflows/playwright-smoke.yml` — PR-check for frontendændringer; kører mocket Playwright smoke + desktop/mobile screenshot-baselines uden live secrets
 - `.github/workflows/deploy-verify.yml` — efter merge til main, venter på Vercel + Railway deploy og upserter én verified/failed/pending-comment pr. SHA. Pending er en afsluttet observation, aldrig release-verifikation; smoke og succesmelding kræver færdige deployments. Merge-koeen genkoerer samme run, venter paa en hoejere attempt og kræver gennemfoert smoke i den aktuelle SHA/attempt før næste merge (#6228). Siden #6859 er workflowet delt i jobs (release / release-checks / report); køen venter kun på release-jobbet. Cron-beviset kører siden #7582 i `cron-proof.yml`.
@@ -385,7 +401,7 @@ af en faktisk deployment-/probe-fejl.
 
 ### Auto-merge fra mobilen (PAT-setup, rettet #4404 5/9)
 
-**Hvorfor en PAT er nødvendig:** branch protection på `main` kræver `require_code_owner_reviews`. CODEOWNER er ejeren selv, og GitHub tillader aldrig at man godkender sin egen PR — så kravet kan strukturelt aldrig opfyldes ad normal vej, uanset hvor grøn CI er. Eneste vej til main er `--admin`, som kun virker med et token der har ejerens egen admin-rettigheder på repoet. `secrets.GITHUB_TOKEN` (den automatiske Actions-token) har ikke det — derfor bruges en **personal access token under ejerens egen konto**, gemt som repo-secret `AUTO_MERGE_PAT`, og KUN til selve merge-kaldet i `auto-merge.yml`/`dependabot-auto-merge.yml`. En merge via labelen tæller dermed som ejerens egen handling — ikke en tredje merge-identitet, og ikke noget venner-med-skriveadgang kan trigge (actor-guarden i `auto-merge.yml` tjekker stadig `github.event.sender.login == 'NicolaiDolmer'`).
+**Hvorfor en PAT er nødvendig:** branch protection på `main` kræver `require_code_owner_reviews`. CODEOWNER er ejeren selv, og GitHub tillader aldrig at man godkender sin egen PR — så kravet kan strukturelt aldrig opfyldes ad normal vej, uanset hvor grøn CI er. Eneste vej til main er `--admin`, som kun virker med et token der har ejerens egen admin-rettigheder på repoet. `secrets.GITHUB_TOKEN` (den automatiske Actions-token) har ikke det — derfor bruges en **personal access token under ejerens egen konto**, gemt som repo-secret `AUTO_MERGE_PAT`, og KUN til selve merge-kaldet i `auto-merge.yml`. En merge via labelen tæller dermed som ejerens egen handling — ikke en tredje merge-identitet, og ikke noget venner-med-skriveadgang kan trigge (actor-guarden i `auto-merge.yml` tjekker stadig `github.event.sender.login == 'NicolaiDolmer'`).
 
 **Sådan opretter du PAT'en (én gang, udløber hver 90. dag):**
 1. GitHub → klik dit profilbillede → **Settings**
@@ -395,8 +411,8 @@ af en faktisk deployment-/probe-fejl.
 5. Kopiér token-værdien (vises kun én gang)
 6. Repo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**
 7. Navn: `AUTO_MERGE_PAT`, værdi: den kopierede token → **Add secret**
-7b. Gentag under **Secrets and variables** → **Dependabot** → **New repository secret** med samme navn og værdi. Workflows udløst af Dependabot-PR'er kan KUN læse Dependabot-secrets, så uden denne fejler `dependabot-auto-merge` (#6066).
-8. Sæt en kalender-reminder til fornyelse hver 90. dag — udløbet PAT fejler synligt (guard-skridtet i begge workflows tjekker `AUTO_MERGE_PAT` er sat, men opdager ikke en udløbet værdi før selve merge-kaldet fejler)
+7b. (Udgået med #9373: Dependabot-secret'en `AUTO_MERGE_PAT` blev kun brugt af det fjernede `dependabot-auto-merge.yml`; Dependabot-PR'er merges nu af merge-toget på PC1 med ejerens egen `gh`-login, så Dependabot-kopien bruges ikke længere.)
+8. Sæt en kalender-reminder til fornyelse hver 90. dag — udløbet PAT fejler synligt (guard-skridtet i workflowet tjekker `AUTO_MERGE_PAT` er sat, men opdager ikke en udløbet værdi før selve merge-kaldet fejler)
 
 **Sådan bruges labelen fra telefonen:** åbn PR'en i GitHub-mobilappen → Labels → tilføj `auto-merge` (2 tryk). Workflowet gør resten — venter på required checks + frontend-smoke + advisory review, squash-merger, trigger deploy-verify.
 
@@ -433,17 +449,25 @@ af en faktisk deployment-/probe-fejl.
 ### Hvad kører og hvornår
 
 **Dependabot** (`.github/dependabot.yml`) — opretter automatisk PRs for forældede afhængigheder:
-- `npm` i `/` (rod), `/backend` og `/frontend` — ugentligt
-- `github-actions` i `/` — ugentligt (holder workflow-actions som `actions/checkout` opdaterede)
+- `npm` i `/` (rod), `/backend`, `/frontend` og `/marketing` samt `github-actions` i `/` — månedligt (#9374), én grupperet minor/patch-PR pr. område
+- Major-spring ignoreres af Dependabot (`dependency-name: "*"`, semver-major). `.github/workflows/dependabot-major-issues.yml` opretter ét issue pr. pakke+major den 1. i måneden til en dagsession. Hver mandag køres kun sikkerhedsdelen; en ny advisory giver et nyt issue, også når det gamle er lukket. Sikkerhedsopdateringer har egen sti og er ikke bundet til månedsplanen (se PR #9377 om major-ignore-forbeholdet).
 
 **Dependency Review** (`.github/workflows/dependency-review.yml`) — PR-gate:
 - Kører på alle PRs
 - Fejler hvis PR'en introducerer high+ vulnerabilities i dependency diff
 
 **CodeQL** (`.github/workflows/codeql.yml`) — statisk sikkerhedsanalyse:
-- Kører på hvert push til `main`
-- Kører desuden ugentligt (mandag 04:00 UTC) uanset commits
-- Sprog: `javascript-typescript` (dækker både backend og frontend)
+- Kører på hvert push til `main` og ugentligt (mandag 04:00 UTC); uploader til Code scanning (kun dette job har `security-events: write`)
+- Sprog: `javascript-typescript` (backend og frontend), `actions` og `python`
+- **PR'er mod `main` (#9079):** analyseres uden upload og med kun læseadgang, så det virker for Dependabot og forks. Kun sprog hvis filer er ændret (`javascript-typescript` altid); kladder springes over. Samlejobbet **`CodeQL PR gate`** rapporterer altid (også på docs-PR'er) og fejler kun ved NYE high/critical-fund (security-severity ≥ 7). "Nyt" = findes ikke i base, hvor base er merge-commit'ens første forælder. Står alle fund allerede som åbne/afviste alarmer på main (samme regel, fil og linje, uden `fixed_at`), springes base-analysen over.
+- **Varighed og status (målt 17/12):** kode-PR ca. 14 min (#9510: analyse 10 min, baseline 33 s, fordi alle fund var kendt på main); ren docs-PR ca. 1½ min (#9525: ingen analyse, gaten grøn efter 1 min 18 s). `CodeQL PR gate` bliver påkrævet på `main`, når beviset er samlet (docs-, kode- og Dependabot-PR; tabel på #9079).
+
+#### Falske positiver i PR-gaten (forslag, ikke bygget — afventer ejer-svar, #9079)
+
+- **Hvem afgør:** ejeren. Claude/Codex må foreslå en undtagelse med begrundelse, men aldrig selv godkende den, og en PR med ny undtagelse må ikke merges automatisk.
+- **Mindste sikre løsning:** en fil `.github/codeql/pr-gate-exceptions.json`, som gaten læser. Hver undtagelse = præcis `ruleId` + sti + linjens tekst (samme nøgle som gaten bruger), begrundelse, issue-nr., godkendt af og udløbsdato. Den er synlig i PR-diffen, gælder kun det ene fund og udløber af sig selv. Ingen brede mønstre (hel regel eller hel mappe).
+- **Indtil da:** fejler gaten på et falsk fund, stopper PR'en, og ejeren afgør sagen. Gaten slås ikke fra, og fundet afvises ikke i GitHub for at få den grøn: en afvisning på main skjuler også fremtidige fund på samme linje.
+- **Kendt udløser:** når en fil omdøbes eller flyttes, skifter stien i nøglen. Gamle fund i filen tæller derfor som nye, også når koden er uændret. Det samme gælder, hvis linjens tekst ændres. Det er en forventet falsk positiv og håndteres efter samme procedure.
 
 ### Security settings
 

@@ -2,17 +2,9 @@
   "page": {
     "fallbackTitle": "Mon équipe",
     "managerLabel": "Manager : {name}",
-    "youthSquadCounts": "+{u23} U23 · +{junior} juniors",
     "seniorCapTooltip": "Le plafond d'effectif est de {cap} coureurs seniors. Les coureurs de l'académie n'y comptent pas.",
-    "youthSquadCountsTooltip": "Les coureurs U23 et juniors ont leurs propres plafonds d'effectif (12 et 10) et ne comptent pas dans le plafond senior.",
-    "incomingCount": "+{count} entrants",
-    "outgoingCount": "-{count} sortants",
-    "salaryPerSeasonTooltip": "Salaire total que ton effectif touche par saison",
-    "divisionTooltip": "Ton niveau de ligue. La division 1 est le plus haut niveau, la division 4 le plus bas.",
-    "balanceTooltip": "Le CZ$ est la monnaie du jeu. Tu en gagnes en jouant, et il ne s'achète pas avec de l'argent réel.",
     "ownAuctionsLine": "{count, plural, one {# coureur aux enchères} other {# coureurs aux enchères}}",
     "stats": {
-      "seniorRiders": "Coureurs seniors",
       "salaryPerSeason": "Salaire/saison"
     }
   },
@@ -39,7 +31,8 @@
     "development": "Progression",
     "stats": "Stats",
     "transfers": "Historique des transferts",
-    "contracts": "Contrats"
+    "contracts": "Contrats",
+    "squadName": "Effectif"
   },
   "development": {
     "headers": {
@@ -92,6 +85,7 @@
       "popularityTitle": "Popularité auprès des fans (0-100). Utilisée par l'objectif de coureurs stars de la direction.",
       "reputationLabel": "Réputation",
       "reputationTitle": "Réputation de course acquise. C'est le chiffre que la direction lit pour les coureurs à profil.",
+      "reputationWordTitle": "Réputation de course acquise. La direction la lit pour les coureurs à profil.",
       "contract": "Contrat",
       "contractUntil": "Jusqu'à la saison {season}",
       "contractExpired": "Expiré",
@@ -114,7 +108,19 @@
     "count": "{count, plural, one {# coureur} other {# coureurs}}",
     "actionButton": "Vendre / Enchère",
     "ownAuctionTooltip": "Aux enchères · enchère la plus haute {price} CZ$ · se termine dans {timeLeft}",
-    "ownTransferListingTooltip": "En vente par transfert · prix demandé {price} CZ$"
+    "ownTransferListingTooltip": "En vente par transfert · prix demandé {price} CZ$",
+    "actions": {
+      "ariaLabel": "Ce que tu peux faire maintenant",
+      "places": "{count, plural, one {place libre} other {places libres}}",
+      "contracts": "{count, plural, one {contrat expire} other {contrats expirent}} après la saison {season}",
+      "contractsShort": "{count, plural, one {contrat expire} other {contrats expirent}}",
+      "listed": "{count, plural, one {coureur} other {coureurs}} sur le marché des transferts",
+      "listedShort": "sur le marché des transferts"
+    },
+    "summary": {
+      "total": "Total · {count, plural, one {# coureur} other {# coureurs}}",
+      "averageAge": "{age} ans"
+    }
   },
   "actionModal": {
     "potentialLabel": "Potentiel",
@@ -289,6 +295,13 @@
     "achievements": "succès",
     "recentlyUnlocked": "Récemment débloqués",
     "noRecentAchievements": "Rien de débloqué pour l'instant. Cours, enchéris et bâtis un effectif pour commencer à collectionner.",
+    "achievementCategory": {
+      "auction": "Enchères",
+      "transfer": "Transferts",
+      "team": "Équipe",
+      "season": "Saison",
+      "secret": "Secrets"
+    },
     "inProgress": "En cours",
     "progressTowards": "{title} : {current} sur {target}",
     "tabOverview": "Aperçu",

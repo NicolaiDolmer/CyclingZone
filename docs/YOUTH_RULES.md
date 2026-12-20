@@ -115,7 +115,7 @@ Ejer, ordret: *"Spilleren skal som udgangspunkt selv vælge hvor rytterne er. [.
 | Overgang fra S5 | Åbne gradueringsrækker lukkes som oprykket eller udløbet og beholdes som historik. Afventende oprykning fjernes. En auktion, der startede som gradueringssalg, fortsætter som et almindeligt salg med samme frist og bud. |
 | Samlet sæsonbesked (#8397) | Beskeden viser, hvem der rykkede op til hvilken trup. Ved overtal linker den til den berørte trup. |
 | Flyt er gratis og øjeblikkeligt | Ingen transfervindue, ingen gebyr. Rytteren beholder kontrakt og løn (§2.4). Kan ikke flyttes mens han er i aktiv auktion eller midt i et etapeløb (dagens gates i `academyTransfer.js` bevares). **En åben transferliste-annonce blokerer ikke** (#5917, ejer 4/10): listingen følger rytteren mellem senior, U23 og junior og står uændret (`database/2026-10-10-5917-demote-allow-listed.sql`). Auktionslåsen er en særskilt ejerbeslutning |
-| 1 rytter = 1 løb pr. løbsdag | Urørt. Flyt midt på en løbsdag ændrer ikke dagens udtagelse |
+| 1 rytter = 1 løb pr. løbsdag | Urørt. Flyt midt på en løbsdag ændrer ikke dagens udtagelse. **Låst af "Træn nu" (#9499, ejer 17/12):** en rytter med plads i et løb, der ikke er startet, på låsens dato kan ikke flyttes eller fyres, før løbet er slut (409 `rider_locked_for_race_move`/`_release`, `lockedRiderRace9499.js`). En rytter uden lås må flyttes; dialogen nævner løbene, starttiden og om holdet kommer under 6. Trin 2 (planlagt flytning og fyring med reserveret plads) følger |
 
 ### 2.3 Ungdomsløb (ejer 2/9, svar 4 og 5)
 
@@ -167,7 +167,8 @@ Den varsler kun ved udløb i indeværende sæson; leveringsfejl ændrer ikke han
 Sæsonskiftet samler udløbsvarsler og faktisk frigivne ryttere i én besked pr. hold og type,
 med navn, trup og eksisterende markedsværdi. Kontrakter-fanen omfatter alle ejede trupper,
 opdelt efter udløb og trup, med samme forlængelsesflow. Intake-kontraktens længde er urørt.
-Automatisk planlægning af før-skifte-påmindelsen hører til #7250.
+Før-skifte-påmindelsen (#7250) sendes automatisk 7 dage og 48 timer før skiftet, når ejeren tænder
+`season_transition_reminder_enabled` (`backend/lib/seasonTransitionReminder7250.js`). Alle trupper tæller med.
 
 | Regel | Beslutning | Hvad der ændres |
 |---|---|---|
@@ -264,6 +265,7 @@ Indtil tier-modellen findes, må spillet vise strukturen, men aldrig lade som om
 **Hvad A6-kuldet rører på AI-holdene (tjekket 23/9 mod prod-skema og kode, read-only):**
 
 - **RLS:** `"Public read riders"` skjuler kun ryttere hvor `is_offered_intake_rider()` er sand, og den kræver en `academy_intake`-række med status `offered`, `team_id IS NULL` og `is_academy = false`. A6-ryttere har `team_id` sat, `is_academy = true` og ingen intake-række, så de er offentligt læsbare som alle andre ejede ryttere. Ingen policy-ændring.
+- **Rytterdatabasen (#9138):** SQL-viewet `rider_database_riders` anvender `offered_intake_rider_ids()` for alle roller før sortering, optælling og paginering. Potentialesortering kontrollerer også de indsendte id'er mod viewet. Admin-værktøjer, der læser direkte fra `riders`, følger den eksisterende RLS-politik.
 - **Akademi-drift (penge):** `processSeasonStart` opkræver drift pr. `is_academy`-rytter, men kun for menneskehold (`applyHumanTeamFilter`). AI-hold betaler ingen drift for kuldet.
 - **Akademiets livscyklus:** Automatisk oprykning ved sæsonskiftet gælder både AI-hold og managerhold (§2.2).
 - **Belastning:** kuldet øger den samlede rytterbestand med en en- til lav tocifret procentdel ved nuværende antal AI-hold, afhængigt af antal juniorer (præcise tal i `balance-internals/`), altså langt fra spec §10.4's "fordobling", som regnede med flere AI-hold. Sweeps der løber over alle ryttere (derive-heal, ugentlig værdi, træning af AI-hold når motoren kører dem) vokser lineært med det. `rider_rankings_mv` bygges af `race_results` og vokser først når ungdomsløbene afvikles.

@@ -10,6 +10,16 @@ export const CATALOG_RIDERS = {
 } as const;
 
 export const CATALOG_TABLES: Record<string, Record<string, unknown>[]> = {
+  teams: [{ id: "storybook-team", user_id: "storybook-viewer" }],
+  riders: [{
+    ...CATALOG_RIDERS.plain,
+    birthdate: "2003-04-04",
+    nationality_code: "DK",
+    primary_type: "climber",
+    team_id: "storybook-team",
+    team: { id: "storybook-team", name: "Northern Racing" },
+    rider_condition: { form: 62, fatigue: 18 },
+  }],
   seasons: [{ number: 7, status: "active" }],
   rider_champion_titles: [
     { rider_id: CATALOG_RIDERS.world.id, title: "world", scope: "", season_number: 7 },

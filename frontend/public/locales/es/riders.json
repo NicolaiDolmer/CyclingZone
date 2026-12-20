@@ -11,12 +11,14 @@
   "potentialNumber": {
     "potential": "Potencial",
     "prognosis": "Pronóstico",
-    "prognosisTitle": "Si mantienes el ritmo actual, terminará más o menos aquí en su mejor momento. Basado en sus últimos 30 días.",
+    "prognosisTitle": "Si sigue entrenando como hasta ahora, aquí es donde alcanzará su mejor momento. Pasado ese momento: su nivel esperado la próxima temporada.",
     "prognosisPastPeak": "Pasado su mejor momento",
     "prognosisPastPeakTitle": "Ya pasó la edad en la que los ciclistas alcanzan su mejor momento.",
     "prognosisNoEstimateTitle": "El pronóstico llega cuando tengas una estimación de su potencial.",
+    "prognosisPendingTitle": "El pronóstico estará listo en menos de una hora.",
+    "prognosisNormalTitle": "No hay entrenamiento reciente en el que basarse, así que el pronóstico se basa en un entrenamiento normal. Seguirá cada vez más el suyo a medida que entrene.",
     "prognosisTrendTitle": "Si sigue entrenando al ritmo que ha llevado en su carrera, aquí es donde alcanzará su mejor momento.",
-    "prognosisYearTitle": "Ya pasó su mejor momento: su valoración esperada dentro de un año, con el declive gradual incluido.",
+    "prognosisNextSeasonTitle": "Ya pasó su mejor momento: su valoración esperada la próxima temporada, con el declive gradual incluido.",
     "prognosisLearningTitle": "El pronóstico se basa en su desarrollo hasta ahora y será más preciso cuanto más tiempo entrene contigo.",
     "aiTeamTitle": "Los ciclistas de equipos de la IA no se pueden ojear.",
     "potentialSubtitle": "estimación del ojeador",
@@ -138,6 +140,5 @@
     "columnsButton": "Columnas",
     "columnsHeading": "Mostrar columnas",
     "legendSort": "Haz clic en una columna para ordenar"
-  },
-  "adminIntakeOverCap": "Vista de admin: hay más de {cap} candidatos de la academia sin recoger, así que se muestran aquí. Los jugadores no los ven."
+  }
 }

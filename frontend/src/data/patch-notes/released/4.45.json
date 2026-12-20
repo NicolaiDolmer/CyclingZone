@@ -1,0 +1,103 @@
+{
+  "version": "4.45",
+  "date": "2026-06-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "UI and notifications",
+      "en": {
+        "title": "Rider list updates team changes live",
+        "body": "The rider list now updates live when a rider changes team. When a rider is sold to an AI team, the list no longer keeps showing them as Free until you reload."
+      },
+      "da": {
+        "title": "Rytterlisten opdaterer holdskift live",
+        "body": "Rytterlisten opdateres nu live når en rytter skifter hold. Når en rytter sælges til et AI-hold, viser listen ikke længere rytteren som Fri indtil du genindlæser."
+      },
+      "refs": [
+        916
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "UI and notifications",
+      "en": {
+        "title": "Rumor alert opens the rider's profile",
+        "body": "A rumor notification (someone is looking at one of your riders) now takes you to that rider's profile when you click it, instead of the general transfers page."
+      },
+      "da": {
+        "title": "Rygte-besked åbner rytterens profil",
+        "body": "En transferrygte-besked (nogen kigger på en af dine ryttere) fører dig nu til rytterens profil når du klikker, i stedet for den generelle transfer-side."
+      },
+      "refs": [
+        921
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "UI and notifications",
+      "en": {
+        "title": "Head-to-Head search lists every team",
+        "body": "Head-to-Head team search now lists every matching team with a scrollable dropdown, instead of stopping at the first six."
+      },
+      "da": {
+        "title": "Head-to-Head-søgning viser alle hold",
+        "body": "Holdsøgningen i Head-to-Head viser nu alle hold der matcher i en dropdown du kan scrolle i, i stedet for at stoppe ved de første seks."
+      },
+      "refs": [
+        919
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "UI and notifications",
+      "en": {
+        "title": "Five-year timeline fits narrow screens",
+        "body": "The five-year plan timeline circles now stay inside their card on narrow screens and scroll sideways if the plan is long."
+      },
+      "da": {
+        "title": "Femårs-tidslinje passer smalle skærme",
+        "body": "De fem cirkler i femårsplanens tidslinje bliver nu inde i kortet på smalle skærme og kan scrolles sidelæns hvis planen er lang."
+      },
+      "refs": [
+        920
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "UI and notifications",
+      "en": {
+        "title": "Bell badge shows 9+ for many unread",
+        "body": "The bell badge now consistently shows 9+ when you have ten or more unread messages."
+      },
+      "da": {
+        "title": "Klokke-badge viser 9+ ved mange ulæste",
+        "body": "Klokke-badget viser nu konsekvent 9+ når du har ti eller flere ulæste beskeder."
+      },
+      "refs": [
+        830
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "UI and notifications",
+      "en": {
+        "title": "Incoming riders show nationality flags",
+        "body": "Incoming riders now show their nationality flag when you view another team's squad, the same as the current riders."
+      },
+      "da": {
+        "title": "Indkommende ryttere viser nationalitetsflag",
+        "body": "Indkommende ryttere viser nu deres nationalitetsflag når du ser et andet holds trup, ligesom de nuværende ryttere."
+      },
+      "refs": [
+        922
+      ]
+    }
+  ]
+}

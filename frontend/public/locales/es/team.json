@@ -2,17 +2,9 @@
   "page": {
     "fallbackTitle": "Mi equipo",
     "managerLabel": "Mánager: {name}",
-    "youthSquadCounts": "+{u23} sub-23 · +{junior} júniors",
     "seniorCapTooltip": "El tope de plantilla es de {cap} ciclistas sénior. Los ciclistas de la academia no cuentan para él.",
-    "youthSquadCountsTooltip": "Los ciclistas sub-23 y júnior tienen sus propios topes de plantilla (12 y 10) y no cuentan para el tope sénior.",
-    "incomingCount": "+{count} entrantes",
-    "outgoingCount": "-{count} salientes",
-    "salaryPerSeasonTooltip": "Salario total que gana tu plantilla por temporada",
-    "divisionTooltip": "Tu nivel de liga. La División 1 es el nivel más alto y la División 4 el más bajo.",
-    "balanceTooltip": "CZ$ es la moneda del juego. La ganas jugando y no se puede comprar con dinero real.",
     "ownAuctionsLine": "{count, plural, one {# ciclista en subasta} other {# ciclistas en subasta}}",
     "stats": {
-      "seniorRiders": "Ciclistas sénior",
       "salaryPerSeason": "Salario/temporada"
     }
   },
@@ -39,7 +31,8 @@
     "development": "Desarrollo",
     "stats": "Estadísticas",
     "transfers": "Historial de fichajes",
-    "contracts": "Contratos"
+    "contracts": "Contratos",
+    "squadName": "Plantilla"
   },
   "development": {
     "headers": {
@@ -92,6 +85,7 @@
       "popularityTitle": "Popularidad entre los aficionados (0-100). La usa el objetivo de ciclistas estrella de la directiva.",
       "reputationLabel": "Reputación",
       "reputationTitle": "Reputación en carrera ganada. Es el número que lee la directiva para los ciclistas con perfil.",
+      "reputationWordTitle": "Reputación en carrera ganada. La directiva la lee para los ciclistas con perfil.",
       "contract": "Contrato",
       "contractUntil": "Hasta la temporada {season}",
       "contractExpired": "Caducado",
@@ -114,7 +108,19 @@
     "count": "{count, plural, one {1 ciclista} other {# ciclistas}}",
     "actionButton": "Vender / Subastar",
     "ownAuctionTooltip": "En subasta · puja más alta {price} CZ$ · termina en {timeLeft}",
-    "ownTransferListingTooltip": "En venta · precio pedido {price} CZ$"
+    "ownTransferListingTooltip": "En venta · precio pedido {price} CZ$",
+    "actions": {
+      "ariaLabel": "Lo que puedes hacer ahora",
+      "places": "{count, plural, one {plaza libre} other {plazas libres}}",
+      "contracts": "{count, plural, one {contrato caduca} other {contratos caducan}} tras la temporada {season}",
+      "contractsShort": "{count, plural, one {contrato caduca} other {contratos caducan}}",
+      "listed": "{count, plural, one {ciclista} other {ciclistas}} en el mercado de fichajes",
+      "listedShort": "en el mercado de fichajes"
+    },
+    "summary": {
+      "total": "Total · {count, plural, one {# ciclista} other {# ciclistas}}",
+      "averageAge": "{age} años"
+    }
   },
   "actionModal": {
     "potentialLabel": "Potencial",
@@ -289,6 +295,13 @@
     "achievements": "logros",
     "recentlyUnlocked": "Desbloqueados recientemente",
     "noRecentAchievements": "Aún no has desbloqueado nada. Corre, puja y monta una plantilla para empezar a coleccionar.",
+    "achievementCategory": {
+      "auction": "Subastas",
+      "transfer": "Fichajes",
+      "team": "Equipo",
+      "season": "Temporada",
+      "secret": "Secretos"
+    },
     "inProgress": "En curso",
     "progressTowards": "{title}: {current} de {target}",
     "tabOverview": "Resumen",

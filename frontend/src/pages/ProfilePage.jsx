@@ -41,6 +41,7 @@ import {
 import { buttonClass } from "../components/ui/buttonStyles.js";
 // #5402: fanerne og deres sektioner (ren modul, testet i ProfilePage.test.tsx).
 import { SETTINGS_TABS, resolveSettingsTab, settingsSectionId } from "../lib/settingsTabs.ts";
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import PushNotificationsCard from "../pwa/push/PushNotificationsCard.tsx"; // #6590: usynlig mens push er slukket
 // #7859: usynlig mens skjoldet er slukket. Lazy, så skjoldets kode ikke lægger vægt på første indlæsning.
 const SpoilerShieldSettingsCard = lazyWithRetry(() => import("../components/spoiler/SpoilerShieldSettingsCard.tsx"));
@@ -805,21 +806,26 @@ export default function ProfilePage() {
           {isPro && (
             <Card id={settingsSectionId("subscription")} className="p-5 mb-4">
               <h2 className="text-cz-1 font-semibold text-sm mb-1">{t("subscription.title")}</h2>
-              <p className="text-cz-2 text-sm mb-1">
+              <p className={`text-cz-2 text-sm ${isPlayApp() ? "" : "mb-1"}`}>
                 {isFounder ? t("subscription.statusFounder") : t("subscription.statusPro")}
               </p>
-              <p className="text-cz-3 text-xs mb-4">{t("subscription.manageHint")}</p>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Button type="button" onClick={openSubscriptionPortal} disabled={openingPortal} className="flex-1">
-                  {t("subscription.manage")}
-                </Button>
-                <Link
-                  to={i18n.language?.startsWith("da") ? "/handelsbetingelser" : "/terms"}
-                  className={`${buttonClass({ variant: "secondary" })} flex-1 text-center no-underline`}
-                >
-                  {t("subscription.readTerms")}
-                </Link>
-              </div>
+              {/* #6584: i Play-appen kun status, ingen knapper eller vilkår (ejer 16/12). */}
+              {!isPlayApp() && (
+                <>
+                  <p className="text-cz-3 text-xs mb-4">{t("subscription.manageHint")}</p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Button type="button" onClick={openSubscriptionPortal} disabled={openingPortal} className="flex-1">
+                      {t("subscription.manage")}
+                    </Button>
+                    <Link
+                      to={i18n.language?.startsWith("da") ? "/handelsbetingelser" : "/terms"}
+                      className={`${buttonClass({ variant: "secondary" })} flex-1 text-center no-underline`}
+                    >
+                      {t("subscription.readTerms")}
+                    </Link>
+                  </div>
+                </>
+              )}
             </Card>
           )}
 

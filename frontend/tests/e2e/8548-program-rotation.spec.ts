@@ -48,7 +48,7 @@ test("R5 switches between week blocks and rotation and sends edits, jumps and co
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.route("**/rest/v1/riders**", (route) => mock(route, riders));
-  await page.route("**/api/feature-flags**", (route) => mock(route, { flags: { training_page_r5: true }, training_page_r5: true }));
+  await page.route("**/api/feature-flags**", (route) => mock(route, { flags: {} }));
   await page.route("**/api/training/me**", (route) => mock(route, {
     enabled: true, betaTester: true, teamId: TEST_TEAM.id, effortLevels: true,
     focuses: ["sprint", "threshold", "endurance", "tempo"], intensities: ["easy", "normal", "hard", "rest"],

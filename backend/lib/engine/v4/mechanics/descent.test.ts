@@ -5,7 +5,7 @@
 // beslutning 6-7.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   computeAttackGainSeconds,
@@ -205,8 +205,8 @@ test("computeAttackGainSeconds: ALTID inden for [10,20]-baandet, monotont stigen
   assert.ok(atThreshold <= doubleThreshold && doubleThreshold <= extreme, "aldrig omvendt fortegn: gevinst falder aldrig naar evne-forskellen vokser");
 });
 
-test("computeAttackGainSeconds: fast-check — altid i baandet for alle gyldige input (200 runs)", () => {
-  fc.assert(
+test("computeAttackGainSeconds: fast-check — altid i baandet for alle gyldige input (200 runs)", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 99 }), fc.integer({ min: 0, max: 99 }), (a, b) => {
       const tuning = RACE_V4_TUNING.descent;
       const attackerMin = Math.max(a, b);
@@ -240,8 +240,8 @@ test("incidentProbability: daempes MONOTONT ikke-stigende af descending-evnen, a
   assert.ok(Math.abs(atFloor - expectedFloor) < 1e-12, `forventede gulv-vaerdien ${expectedFloor}, fik ${atFloor}`);
 });
 
-test("incidentProbability: gulvet er en NEDRE graense — evnen kan aldrig daempe risikoen under den, uanset dampFraction", () => {
-  fc.assert(
+test("incidentProbability: gulvet er en NEDRE graense — evnen kan aldrig daempe risikoen under den, uanset dampFraction", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 99 }),
       fc.float({ min: Math.fround(0), max: Math.fround(1), noNaN: true }),
@@ -536,8 +536,8 @@ const groupScenarioArb = riderCountArb.chain((n) =>
   ),
 );
 
-test("monotoni (hardt krav): en daarligere descender tager ALDRIG tid paa en bedre, tilfaeldige grupper (fast-check, 200 runs)", () => {
-  fc.assert(
+test("monotoni (hardt krav): en daarligere descender tager ALDRIG tid paa en bedre, tilfaeldige grupper (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(groupScenarioArb, ([descendingValues, technicality, seed]) => {
       const pairs: Array<[string, number]> = descendingValues.map((d, i) => [`r${i}`, d]);
       const { state, ctx } = buildSingleGroupScenario(pairs, technicality, seed);
@@ -653,8 +653,8 @@ test("regruppering: raekkefolgen mellem grupper er invariant — ingen jagende g
   assert.ok(gapOf("g1") <= gapOf("g2") + 1e-9, "g2 maa aldrig ende foran g1");
 });
 
-test("regruppering: computeRegroupSeconds lukker aldrig mere end hullet og aldrig mindre end nul (fast-check)", () => {
-  fc.assert(
+test("regruppering: computeRegroupSeconds lukker aldrig mere end hullet og aldrig mindre end nul (fast-check)", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 3000, noNaN: true }),
       fc.double({ min: 0, max: 40, noNaN: true }),

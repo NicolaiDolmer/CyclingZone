@@ -1,7 +1,8 @@
 import { countSquadMembers } from "./academyGraduation.js";
 import { getSquadLimits, getTeamMarketState } from "./marketUtils.js";
 import { isYouthSquad, squadForSeason, SQUAD_CAPS } from "./squads.js";
-import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
+import { loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 
 export function planSeasonSquadPromotions(riders, seasonNumber) {
   const moves = [];
@@ -40,13 +41,24 @@ export async function promoteSeasonSquads({ supabase, seasonId, seasonNumber, tr
     afterId = riders.at(-1).id;
   }
 
+  // #9258: a rider finishing a stage race before his release keeps his squad. The #8153
+  // guard would otherwise reject the whole promotion and stop the transition.
+  const waiting = moves.length ? await loadRiderIdsWaitingForRelease(supabase) : new Set();
   const { data, error } = await supabase.rpc("promote_season_squads_7323", {
     p_season_id: seasonId,
     p_transition_at: transitionAtIso,
-    p_moves: moves,
+    p_moves: moves.filter((move) => !waiting.has(move.rider_id)),
   });
   if (error) throw new Error(`Could not promote youth squads at season cutover: ${error.message}`);
   return data;
+}
+
+export async function readSeasonSquadPromotions(supabase, seasonId) {
+  const data = await fetchAllRows(() => supabase.from("academy_graduation")
+    .select("rider_id,team_id,to_squad,rider:rider_id(firstname,lastname)")
+    .eq("season_id", seasonId).eq("status", "promoted").eq("automatic", true)
+    .order("team_id").order("rider_id"));
+  return data.map(({ rider, ...promotion }) => ({ ...promotion, ...rider }));
 }
 
 export async function loadSquadPromotionNotices(supabase, promotions) {

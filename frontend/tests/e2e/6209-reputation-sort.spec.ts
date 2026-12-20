@@ -10,7 +10,7 @@ test("reputation sorting spans every server page and uses the displayed number",
   const rows = Array.from({length:1005}, (_,i) => ({ ...RIDERS[0], id:"sort-"+String(i).padStart(4,"0"),
     firstname:"Fixture", lastname:"Rider "+i, popularity:i===1004?99:i===1003?1:20, reputation:i===1004?1:i===1003?100:20 }));
   let metadataPages = 0;
-  await page.route("**/rest/v1/riders?**", route => {
+  await page.route("**/rest/v1/rider_database_riders?**", route => {
     const req=route.request();
     if(req.method()==="OPTIONS") return route.fulfill({status:204,headers:corsHeaders(req)});
     const url=new URL(req.url());
@@ -38,7 +38,7 @@ test("reputation sorting spans every server page and uses the displayed number",
   // Wait for the sorted page hydration, not just the initial document load.
   const sortedPageResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
-    return response.request().method() === "GET" && url.pathname === "/rest/v1/riders" && (url.searchParams.get("id") || "").includes("sort-1003");
+    return response.request().method() === "GET" && url.pathname === "/rest/v1/rider_database_riders" && (url.searchParams.get("id") || "").includes("sort-1003");
   });
   await page.goto("/riders?sort=reputation&sort_dir=desc");
   expect((await sortedPageResponse).ok()).toBeTruthy();

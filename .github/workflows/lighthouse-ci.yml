@@ -100,7 +100,7 @@ jobs:
 
       - name: Set up Node.js
         if: steps.changes.outputs.build == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -207,3 +207,100 @@ jobs:
                 owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body,
               });
             }
+
+  # FARTLOFT (#9079, #9073 punkt 6), TAVS VAGT: LCP/INP/CLS og vaegt for fem
+  # kernesider paa en mellemklasse-Android (scripts/perf-budget.mjs). Eget job,
+  # saa det koerer SIDELOEBENDE med perf-gate og ikke forlaenger den; det er
+  # ikke et kraevet tjek. continue-on-error sidder paa JOBBET, saa ogsaa en fejl
+  # i npm ci eller bygget kun giver et roedt job uden at goere workflow-koerslen
+  # roed; maaletrinnet slutter desuden altid med exit 0 (brud = ::warning).
+  # Lofterne er dagens tal og maa kun saenkes (scripts/perf-budget.json).
+  # Dependabot medtages: trinnet bruger ingen secrets. Kun PR og dispatch.
+  speed-limits:
+    # Springes over paa kladder (kladde-vagten, scripts/check-workflow-draft-skip.mjs):
+    # maalingen tager ~3,5 min og hoerer til ready-PR'er. Dag eet er allerede
+    # sat fra CI-run 50042635950; et nyt loft-tal hentes med workflow_dispatch.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Decide whether to measure
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+          if printf '%s\n' "$files" | grep -E '^(frontend/(src|public|index\.html|vite\.config\.js|package(-lock)?\.json)|scripts/perf-budget(\.test)?\.(mjs|json)$|\.github/workflows/lighthouse-ci\.yml$)' > /dev/null; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Speed limits not affected
+        if: steps.changes.outputs.measure == 'false'
+        run: echo "No frontend change; speed limits not measured."
+
+      - name: Check out repository
+        if: steps.changes.outputs.measure == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: steps.changes.outputs.measure == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.changes.outputs.measure == 'true'
+        run: npm ci
+        working-directory: frontend
+
+      - name: Build frontend
+        if: steps.changes.outputs.measure == 'true'
+        run: npm run build
+        working-directory: frontend
+
+      # Maaler med kold cache, 3 koersler pr. side. Brud giver en advarsel og en
+      # tabel i job-oversigten, aldrig et roedt job. Exit 2 = maalingen kunne ikke
+      # gennemfoeres (fx et tryk der ikke findes mere): ogsaa kun en advarsel.
+      - name: Speed limits (advisory)
+        if: steps.changes.outputs.measure == 'true'
+        continue-on-error: true
+        env:
+          PERF_BUDGET_CHROME: /usr/bin/google-chrome
+        run: |
+          set +e
+          node --test scripts/perf-budget.test.mjs
+          tests=$?
+          node scripts/perf-budget.mjs --json perf-budget-result.json --md perf-budget-report.md
+          code=$?
+          [ -f perf-budget-report.md ] && cat perf-budget-report.md >> "$GITHUB_STEP_SUMMARY"
+          [ "$tests" -ne 0 ] && echo "::warning title=Speed limits::Unit tests for scripts/perf-budget.mjs failed"
+          [ "$code" -eq 1 ] && echo "::warning title=Speed limits::A core page got slower than today's ceiling (see job summary)"
+          [ "$code" -eq 2 ] && echo "::warning title=Speed limits::Measurement could not be completed (see job summary)"
+          exit 0
+
+      - name: Upload speed-limit measurement
+        if: steps.changes.outputs.measure == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: perf-budget
+          path: |
+            perf-budget-result.json
+            perf-budget-report.md
+          if-no-files-found: ignore

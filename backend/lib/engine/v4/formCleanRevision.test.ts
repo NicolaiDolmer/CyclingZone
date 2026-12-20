@@ -10,7 +10,7 @@
 // saa holdets og rytter-id'ets eget bidrag gaar ud.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { initRiderStates } from "./groups.ts";
 import { simulateStageV4 } from "./index.ts";
@@ -42,8 +42,8 @@ test("#6156 formCpModifier: manglende/ugyldig form er neutral, middel form er ne
   assert.equal(formCpModifier(FORM_CP_TUNING.neutralForm), 0);
 });
 
-test("#6156 formCpModifier: monoton i formen og begraenset af loftet, ogsaa uden for skalaen", () => {
-  fc.assert(
+test("#6156 formCpModifier: monoton i formen og begraenset af loftet, ogsaa uden for skalaen", async () => {
+  await fc.assert(
     fc.property(fc.double({ min: -500, max: 500, noNaN: true }), fc.double({ min: -500, max: 500, noNaN: true }), (a, b) => {
       const [lo, hi] = a <= b ? [a, b] : [b, a];
       assert.ok(formCpModifier(lo) <= formCpModifier(hi));

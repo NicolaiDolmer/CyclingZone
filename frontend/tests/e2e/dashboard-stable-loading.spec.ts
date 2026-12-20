@@ -2,6 +2,11 @@ import { apiResponse } from "../../src/preview/mockHandlers.js";
 import { test, expect } from './e2e-base.js';
 import { installNetworkMocks, TEST_USER, TEST_TEAM, AUCTIONS, json } from './fixtures.js';
 
+// Check of 9864365f, point 2 (answer A): while the dashboard waits, the phone already shows
+// the header and the balance line above the loader. The dashboard itself (its cards) is
+// revealed when its root mounts, so the root, not the team name, marks the reveal.
+const DASHBOARD_REVEALED = '[data-dashboard-card-root]';
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-11T12:00:00Z'));
   await installNetworkMocks(page);
@@ -118,9 +123,9 @@ test('#8019 an empty stage response after 500ms never collapses a visible strip'
   await page.goto('/dashboard');
   try {
     await page.waitForTimeout(900);
-    await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).not.toBeVisible();
+    await expect(page.locator(DASHBOARD_REVEALED)).not.toBeVisible();
   } finally { release(); }
-  await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).toBeVisible();
+  await expect(page.locator(DASHBOARD_REVEALED)).toBeVisible();
   await expect(page.locator('a[href="/races/race-live-1?stage=4"]')).toHaveCount(0);
 });
 
@@ -152,9 +157,9 @@ test('#8019 latest-result presence settles before the initial dashboard layout',
   await page.goto('/dashboard');
   try {
     await page.waitForTimeout(900);
-    await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).not.toBeVisible();
+    await expect(page.locator(DASHBOARD_REVEALED)).not.toBeVisible();
   } finally { release(); }
-  await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).toBeVisible();
+  await expect(page.locator(DASHBOARD_REVEALED)).toBeVisible();
   await expect(page.locator('[data-loading-region="auctions"]')).toHaveAttribute('aria-busy', 'false');
 });
 
@@ -360,13 +365,15 @@ for (const endpoint of [
     await page.goto('/dashboard');
     try {
       await expect.poll(() => held).toBe(true);
-      await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).toBeVisible({ timeout: 2500 });
+      await expect(page.locator(DASHBOARD_REVEALED)).toBeVisible({ timeout: 2500 });
       const auctions = page.locator('[data-loading-region="auctions"]');
       await expect(auctions).toHaveAttribute('aria-busy', 'false', { timeout: 500 });
       await expect(auctions.locator('a').first()).toBeVisible();
       if (endpoint.includes('season_standings')) {
         await expect(page.locator('[data-loading-region="standings"]')).toHaveAttribute('aria-busy', 'true');
-        await expect(page.locator('main header a[href="/finance"]').getByText(/^0 CZ\$(?: til rådighed)?$/)).toHaveCount(0);
+        // #9447: the balance stands in the menu only; while it is unresolved the menu shows no zero default.
+        await expect(page.locator('main header a[href="/finance"]')).toHaveCount(0);
+        await expect(page.getByText(/^0 CZ\$(?: til rådighed)?$/).filter({ visible: true })).toHaveCount(0);
       }
     } finally { release(); }
   });
@@ -397,7 +404,9 @@ for (const identity of ['teams', 'seasons']) {
         await expect.poll(() => held).toBe(true);
         await expect(page.locator('main header')).toBeVisible({ timeout: 2500 });
         await expect(page.getByRole('heading', { name: 'Dagens etaper', exact: true })).toBeVisible();
-        await expect(page.locator('main header a[href="/finance"]').getByText(/^0 CZ\$(?: til rådighed)?$/)).toHaveCount(0);
+        // #9447: the balance stands in the menu only; while it is unresolved the menu shows no zero default.
+        await expect(page.locator('main header a[href="/finance"]')).toHaveCount(0);
+        await expect(page.getByText(/^0 CZ\$(?: til rådighed)?$/).filter({ visible: true })).toHaveCount(0);
         await page.evaluate(() => {
           const samples: boolean[] = [];
           Reflect.set(window, '__stripPresence', samples);
@@ -621,14 +630,14 @@ for (const module of ['signup', 'onboarding', 'discord']) {
         : module === 'discord' ? { discord_id: null }
           : { completed_count: 0, total_count: 4, steps: [] });
     });
-    // What the DOM holds the moment the heading first appears: the presence must be in that first layout.
+    // What the DOM holds the moment the dashboard first appears: the presence must be in that first layout.
     await page.addInitScript((mod) => {
       new MutationObserver(() => {
         if (Reflect.get(window, '__firstLayoutHasPresence') !== undefined) return;
-        if (![...document.querySelectorAll('h1,h2,h3')].some(el => el.textContent === 'E2E Racing')) return;
+        if (!document.querySelector('[data-dashboard-card-root]')) return;
         Reflect.set(window, '__firstLayoutHasPresence', mod === 'signup' ? !!document.querySelector('[data-testid="season-signup-card"]')
           : mod === 'discord' ? !!document.querySelector('a[href="/profile?tab=notifications#discord"]')
-            : /Kom i gang.*0\/4/.test(document.body.textContent ?? ''));
+            : /Din første dag.*0\/4/.test(document.body.textContent ?? ''));
       }).observe(document, { childList: true, subtree: true });
     }, module);
     const budget = await holdMountBudget(page);
@@ -638,12 +647,12 @@ for (const module of ['signup', 'onboarding', 'discord']) {
       await expect.poll(budget.seen).toBeGreaterThan(0);
       // The budget has not run out and the presence answer is pending: the page waits.
       await page.waitForTimeout(500);
-      await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).not.toBeVisible();
+      await expect(page.locator(DASHBOARD_REVEALED)).not.toBeVisible();
       release();
-      await expect(page.getByRole('heading', { name: 'E2E Racing', exact: true })).toBeVisible();
+      await expect(page.locator(DASHBOARD_REVEALED)).toBeVisible();
       await expect.poll(() => page.evaluate(() => Reflect.get(window, '__firstLayoutHasPresence'))).toBe(true);
       if (module === 'signup') await expect(page.getByTestId('season-signup-card')).toBeVisible();
-      if (module === 'onboarding') await expect(page.getByText(/Kom i gang.*0\/4/)).toBeVisible();
+      if (module === 'onboarding') await expect(page.getByText(/Din første dag.*0\/4/)).toBeVisible();
       if (module === 'discord') await expect(page.locator('a[href="/profile?tab=notifications#discord"]')).toBeVisible();
     } finally { release(); }
   });
@@ -661,7 +670,7 @@ test('#8022 optional presence cannot extend the total mount budget or suppress l
   const budget = await holdMountBudget(page);
   await page.goto('/dashboard');
   try {
-    const heading = page.getByRole('heading', { name: 'E2E Racing', exact: true });
+    const heading = page.locator(DASHBOARD_REVEALED);
     await expect.poll(() => held).toBe(true);
     await expect.poll(budget.seen).toBeGreaterThan(0);
     await page.waitForTimeout(500);
@@ -748,14 +757,14 @@ for (const change of ['progress', 'state']) {
     const stage = page.locator('a[href="/races/race-live-1?stage=4"]');
     try {
       await expect(stage.getByText(/Previous Winner/)).toBeVisible();
-      await expect(stage.getByText('#2 af 2 samlet', { exact: true })).toBeVisible();
+      await expect(stage.getByText('Nr. 2 af 2 samlet', { exact: true })).toBeVisible();
       await page.clock.fastForward(60_000);
       await expect.poll(() => winnerReads).toBe(2);
       await expect(stage.locator('.cz-skeleton-static')).toHaveCount(change === 'progress' ? 2 : 1);
       await expect(stage.getByText(/Previous Winner/)).toHaveCount(0);
-      await expect(stage.getByText('#2 af 2 samlet', { exact: true })).toHaveCount(0);
+      await expect(stage.getByText('Nr. 2 af 2 samlet', { exact: true })).toHaveCount(0);
       release();
-      await expect(stage.getByText('#1 af 2 samlet', { exact: true })).toBeVisible();
+      await expect(stage.getByText('Nr. 1 af 2 samlet', { exact: true })).toBeVisible();
       if (change === 'progress') await expect(stage.getByText(/Current Winner/)).toBeVisible();
     } finally { release(); }
   });

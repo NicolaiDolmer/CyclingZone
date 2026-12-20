@@ -9,14 +9,14 @@ import { buildSalaryFilterOr } from "./salaryFilter.js";
 import { getRiderAge, isU23, isU25 } from "./riderAge";
 import { applyNameSearch, riderNameMatches } from "./riderNameSearch";
 import {
-  ABILITY_KEYS, ABILITY_SELECT, ABILITY_SELECT_INNER, ABILITY_TABLE, flattenAbilities,
+  ABILITY_KEYS, ABILITY_SELECT, ABILITY_SELECT_INNER, ABILITY_TABLE, ABILITY_FILTER_JOIN, flattenAbilities,
 } from "./abilities";
 // #2403/#803: komparator + merge-logik lever i et rent (ikke-JSX) modul, så
 // node --test kan importere den direkte — se riderColumnSort.js's header-
 // kommentar. Re-eksporteres herfra så eksisterende importer af
 // useRiderFilters.js uændret kan bruge dem.
 import {
-  compareRidersByFilter, mergeSalarySortedIds, mergeRatingSortedIds, applyRiderColumnSort,
+  compareRidersByFilter, mergeSalarySortedIds, mergeRatingSortedIds, mergeRoleSortedIds, applyRiderColumnSort,
 } from "./riderColumnSort.js";
 // #3331: riders er en deny-listed tabel (kan overstige PostgREST's stille
 // 1000-rækkers-loft — prod har ~8.700 ryttere). Løn-/rating-sorteringens
@@ -28,11 +28,6 @@ import { riderBestRole } from "./riderRating.js";
 import { mergeReputationSortedIds } from "./reputationSort.ts";
 import { apiFetch } from "./apiFetch.ts";
 import { authHeaders } from "./supabase";
-import { excludeRiderIds } from "./riderDbScope.ts";
-
-// Intern nøgle: id'er der skal skjules (admin ser spillerens liste, se
-// riderDbScope.ts). Symbol, så den aldrig havner i URL-filtrene.
-const EXCLUDED_RIDER_IDS = Symbol("excludedRiderIds");
 import { RIDER_TYPE_KEYS } from "./riderTypeKeys.js";
 
 export { compareRidersByFilter, mergeSalarySortedIds, mergeRatingSortedIds, applyRiderColumnSort };
@@ -43,6 +38,7 @@ const STAT_MIN_DEFAULT = 0;
 const STAT_MAX_DEFAULT = 99;
 
 const ABILITY_SET = new Set(ABILITY_KEYS);
+const RIDER_DATABASE = "rider_database_riders";
 
 // #3071: `seasonYear` er det aktive sæsons referenceår (useActiveSeasonYear,
 // riderAge.js's seasonReferenceYear) — erstatter det tidligere modul-niveau
@@ -168,7 +164,6 @@ function anyAbilityFilterActive(filters) {
 function applyRiderColumnFilters(query, filters, { prefix = "", ref = null } = {}, seasonYear = null) {
   const col = (c) => `${prefix}${c}`;
   query = query.eq(col("is_retired"), false);
-  query = excludeRiderIds(query, filters[EXCLUDED_RIDER_IDS], col("id"));
   query = applyNameSearch(query, filters.q, ref ? { referencedTable: ref } : undefined); // #47 token-set
   if (filters.min_value) query = query.gte(col("market_value"), parseInt(filters.min_value));
   if (filters.max_value) query = query.lte(col("market_value"), parseInt(filters.max_value));
@@ -267,7 +262,7 @@ function applyAbilityFilters(query, filters, { prefix = "" } = {}) {
 // rytter) i stedet for kun 50 rækker.
 async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear }) {
   const needsAbilityJoin = anyAbilityFilterActive(filters);
-  const abilFilterFragment = needsAbilityJoin ? `, ${ABILITY_TABLE}!inner()` : "";
+  const abilFilterFragment = needsAbilityJoin ? `, ${ABILITY_FILTER_JOIN}` : "";
 
   // #3331: fetchAllRows kræver en stabil .order() i buildQuery — riders.id
   // (PK) — ellers kan sider overlappe/springe rækker over flere .range()-kald.
@@ -277,7 +272,7 @@ async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSel
       // `fetchAllRows(buildBranchQuery(...))` nedenfor) — henter ALLE matchende
       // rækker på tværs af sider via .range()-loopet i fetchAllRows, ikke
       // afgrænset i selve dette statement.
-      let q = supabase.from("riders").select(`id, ${column}${abilFilterFragment}`);
+      let q = supabase.from(RIDER_DATABASE).select(`id, ${column}${abilFilterFragment}`);
       q = applyRiderColumnFilters(q, filters, { prefix: "" }, seasonYear);
       q = applyAbilityFilters(q, filters, { prefix: `${ABILITY_TABLE}.` });
       q = applyNullFilter(q);
@@ -296,7 +291,7 @@ async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSel
   if (pageIds.length === 0) return { rows: [], count: orderedIds.length };
 
   const { data, error } = await supabase
-    .from("riders")
+    .from(RIDER_DATABASE)
     // pagination-safe: pageIds er allerede udsnittet til side-størrelsen
     // (typisk 50) ovenfor — kan strukturelt aldrig nærme sig 1000-loftet.
     .select(`${riderSelect}, ${abilSelect}`)
@@ -317,14 +312,15 @@ async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSel
 // hent ALLE matchende rækker letvægts (id + primary_type + evner), beregn den
 // ÆGTE rating i JS med samme funktion som visningen, flet til én global
 // rækkefølge, og udsnit siden derfra — samme struktur som fetchRidersSortedBySalary.
-async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear }) {
+// #9329: samme vej for Bedste rolle (`orderIds`), der sorteres efter det viste ord.
+async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear, orderIds = mergeRatingSortedIds }) {
   function buildQuery() {
     // #3331: fetchAllRows kræver en stabil .order() i buildQuery — riders.id
     // (PK) — ellers kan sider overlappe/springe rækker over flere .range()-kald.
     // pagination-safe: denne funktion delegeres til fetchAllRows (kaldet som
     // `fetchAllRows(buildQuery)` nedenfor) — henter ALLE matchende rækker på
     // tværs af sider via .range()-loopet i fetchAllRows, ikke afgrænset her.
-    let q = supabase.from("riders").select(`id, primary_type, ${abilSelect}`);
+    let q = supabase.from(RIDER_DATABASE).select(`id, primary_type, ${abilSelect}`);
     q = applyRiderColumnFilters(q, filters, { prefix: "" }, seasonYear);
     q = applyAbilityFilters(q, filters, { prefix: `${ABILITY_TABLE}.` });
     return q.order("id", { ascending: true });
@@ -333,12 +329,12 @@ async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSel
   const rows = (await fetchAllRows(buildQuery)).map(flattenAbilities);
 
   const ascending = filters.sort_dir === "asc";
-  const orderedIds = mergeRatingSortedIds(rows, ascending);
+  const orderedIds = orderIds(rows, ascending);
   const pageIds = orderedIds.slice(from, to + 1);
   if (pageIds.length === 0) return { rows: [], count: orderedIds.length };
 
   const { data, error } = await supabase
-    .from("riders")
+    .from(RIDER_DATABASE)
     // pagination-safe: pageIds er allerede udsnittet til side-størrelsen ovenfor.
     .select(`${riderSelect}, ${abilSelect}`)
     .in("id", pageIds);
@@ -361,7 +357,7 @@ async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSel
 async function fetchRidersSortedByReputation(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear }) {
   function buildQuery() {
     const abilityJoin = anyAbilityFilterActive(filters) ? ", " + abilSelect : "";
-    let q = supabase.from("riders").select("id, popularity, reputation" + abilityJoin);
+    let q = supabase.from(RIDER_DATABASE).select("id, popularity, reputation" + abilityJoin);
     q = applyRiderColumnFilters(q, filters, { prefix: "" }, seasonYear);
     q = applyAbilityFilters(q, filters, { prefix: ABILITY_TABLE + "." });
     return q.order("id", { ascending: true });
@@ -371,7 +367,7 @@ async function fetchRidersSortedByReputation(supabase, { filters, from, to, ride
   const pageIds = orderedIds.slice(from, to + 1);
   if (!pageIds.length) return { rows: [], count: orderedIds.length };
   // pagination-safe: pageIds is bounded to the requested page, at most 50 IDs.
-  const { data, error } = await supabase.from("riders")
+  const { data, error } = await supabase.from(RIDER_DATABASE)
     .select(riderSelect + ", " + abilSelect).in("id", pageIds);
   if (error) throw error;
   const byId = new Map((data || []).map(flattenAbilities).map(r => [r.id, r]));
@@ -379,9 +375,9 @@ async function fetchRidersSortedByReputation(supabase, { filters, from, to, ride
 }
 
 async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize, riderSelect, abilSelect, seasonYear }) {
-  const abilityJoin = anyAbilityFilterActive(filters) ? ", " + ABILITY_TABLE + "!inner()" : "";
+  const abilityJoin = anyAbilityFilterActive(filters) ? ", " + ABILITY_FILTER_JOIN : "";
   const candidates = await fetchAllRows(() => {
-    let query = supabase.from("riders").select("id" + abilityJoin);
+    let query = supabase.from(RIDER_DATABASE).select("id" + abilityJoin);
     query = applyRiderColumnFilters(query, filters, {}, seasonYear);
     return applyAbilityFilters(query, filters, { prefix: ABILITY_TABLE + "." }).order("id");
   });
@@ -400,7 +396,7 @@ async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize,
   const { ids, count } = /** @type {{ ids: string[], count: number }} */ (result.data);
   if (!ids.length) return { rows: [], count };
 
-  const { data, error } = await supabase.from("riders")
+  const { data, error } = await supabase.from(RIDER_DATABASE)
     // pagination-safe: ids already represent a single page of at most 50 riders.
     .select(riderSelect + ", " + abilSelect).in("id", ids);
   if (error) throw error;
@@ -408,17 +404,15 @@ async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize,
   return { rows: ids.map((id) => byId.get(id)).filter(Boolean), count };
 }
 
-export async function fetchRidersPage(supabase, { filters: rawFilters, page, pageSize = 50, riderSelect, seasonYear = null, hiddenRiderIds = /** @type {string[]} */ ([]) }) {
-  // Alle grene nedenfor kalder applyRiderColumnFilters med `filters`, så
-  // udelukkelsen gælder også løn-, rating-, omdømme-, potentiale- og evnesortering.
-  const filters = hiddenRiderIds.length ? { ...rawFilters, [EXCLUDED_RIDER_IDS]: hiddenRiderIds } : rawFilters;
+/** `roleOrder` ({ language, label }) sorterer Bedste rolle efter det ord, siden viser (#9329). */
+export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, riderSelect, seasonYear = null, roleOrder = /** @type {{ language: string, label: (role: string) => string } | null} */ (null) }) {
   const from = (page - 1) * pageSize;
   const to = page * pageSize - 1;
 
   if (ABILITY_SET.has(filters.sort)) {
     let q = supabase
       .from(ABILITY_TABLE)
-      .select(`${ABILITY_KEYS.join(", ")}, riders!inner(${riderSelect})`, { count: "exact" })
+      .select(`${ABILITY_KEYS.join(", ")}, riders:${RIDER_DATABASE}!inner(${riderSelect})`, { count: "exact" })
       .range(from, to);
     q = applyRiderColumnFilters(q, filters, { prefix: "riders.", ref: "riders" }, seasonYear);
     q = applyAbilityFilters(q, filters, { prefix: "" });
@@ -448,12 +442,16 @@ export async function fetchRidersPage(supabase, { filters: rawFilters, page, pag
   if (filters.sort === "potential") {
     return fetchRidersSortedByPotential(supabase, { filters, page, pageSize, riderSelect, abilSelect, seasonYear });
   }
+  if (filters.sort === "best_role" && roleOrder) {
+    const orderIds = (rows, ascending) => mergeRoleSortedIds(rows, roleOrder, ascending);
+    return fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear, orderIds });
+  }
   if (filters.sort === "rating") {
     return fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear });
   }
 
   let q = supabase
-    .from("riders")
+    .from(RIDER_DATABASE)
     .select(`${riderSelect}, ${abilSelect}`, { count: "exact" })
     .range(from, to);
   q = applyRiderColumnFilters(q, filters, { prefix: "" }, seasonYear);

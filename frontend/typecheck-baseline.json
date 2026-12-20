@@ -2,8 +2,8 @@
   "../backend/lib/academyGraduation.js": {
     "TS18046": 4,
     "TS18047": 1,
-    "TS2322": 6,
-    "TS2339": 50,
+    "TS2322": 5,
+    "TS2339": 38,
     "TS2353": 3,
     "TS2741": 1,
     "TS8032": 1
@@ -19,7 +19,6 @@
   },
   "../backend/lib/aiTeamGenerator.js": {
     "TS18046": 2,
-    "TS2322": 1,
     "TS2339": 11,
     "TS2739": 1,
     "TS2741": 1
@@ -80,7 +79,7 @@
   "../backend/lib/boardMandateEngine.js": {
     "TS18046": 4,
     "TS2322": 5,
-    "TS2339": 60,
+    "TS2339": 57,
     "TS2353": 13
   },
   "../backend/lib/boardMandateNames.js": {
@@ -90,10 +89,9 @@
   "../backend/lib/boardMembers.js": {
     "TS18047": 9,
     "TS2322": 9,
-    "TS2339": 63,
-    "TS2353": 12,
-    "TS2561": 1,
-    "TS2739": 5,
+    "TS2339": 57,
+    "TS2353": 11,
+    "TS2739": 4,
     "TS2741": 1
   },
   "../backend/lib/boardMidSeason.js": {
@@ -166,12 +164,12 @@
     "TS2339": 2
   },
   "../backend/lib/economyEngine.js": {
-    "TS18046": 9,
-    "TS18047": 5,
+    "TS18046": 8,
+    "TS18047": 1,
     "TS2322": 4,
-    "TS2339": 22,
-    "TS2345": 14,
-    "TS2353": 6
+    "TS2339": 7,
+    "TS2345": 2,
+    "TS2353": 5
   },
   "../backend/lib/errorMiddleware.js": {
     "TS2339": 4
@@ -207,19 +205,17 @@
   },
   "../backend/lib/i18nServer.js": {
     "TS2322": 1,
-    "TS2345": 2,
-    "TS2769": 1
+    "TS2345": 2
   },
   "../backend/lib/loanEngine.js": {
     "TS2339": 14,
-    "TS2345": 5
+    "TS2345": 1
   },
   "../backend/lib/managerActivity.js": {
     "TS1127": 1
   },
   "../backend/lib/managerParking.js": {
     "TS18047": 3,
-    "TS2322": 1,
     "TS2339": 32,
     "TS2345": 2,
     "TS2739": 1
@@ -441,7 +437,6 @@
     "TS2345": 2
   },
   "../backend/lib/tierRaceSelection.js": {
-    "TS18048": 1,
     "TS2322": 2,
     "TS2339": 4,
     "TS2345": 5,
@@ -547,11 +542,6 @@
   },
   "src/components/NpsPrompt.jsx": {
     "TS2345": 1
-  },
-  "src/components/OnboardingProgressCard.jsx": {
-    "TS2339": 6,
-    "TS2345": 1,
-    "TS2353": 2
   },
   "src/components/OnboardingTour.jsx": {
     "TS2339": 5
@@ -837,7 +827,7 @@
   },
   "src/components/race/CompletedRacesExplorer.jsx": {
     "TS18046": 1,
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2739": 2
   },
   "src/components/race/FinalKilometrePlayback.jsx": {
@@ -846,9 +836,6 @@
   },
   "src/components/race/HunterExplainer.jsx": {
     "TS2349": 1
-  },
-  "src/components/race/LegacyStageProfileCard.jsx": {
-    "TS2741": 1
   },
   "src/components/race/RaceArchiveTable.jsx": {
     "TS2339": 5,
@@ -1016,9 +1003,6 @@
     "TS2322": 1,
     "TS2345": 1
   },
-  "src/components/staff/profile/StaffAbilityColumns.jsx": {
-    "TS2741": 1
-  },
   "src/components/staff/profile/StaffScoutHistoryTab.jsx": {
     "TS18047": 2,
     "TS2322": 1,
@@ -1066,7 +1050,7 @@
   },
   "src/components/ui/Tabs.jsx": {
     "TS2322": 1,
-    "TS2339": 7
+    "TS2339": 5
   },
   "src/components/ui/Tooltip.jsx": {
     "TS2339": 7,
@@ -1117,8 +1101,7 @@
   },
   "src/hooks/useMyTeamId.js": {
     "TS18047": 1,
-    "TS2322": 3,
-    "TS2339": 1
+    "TS2322": 1
   },
   "src/hooks/useNpsPrompt.js": {
     "TS2322": 1,
@@ -1263,7 +1246,7 @@
   "src/lib/chunkSelfHeal.test.js": {
     "TS2322": 6,
     "TS2339": 2,
-    "TS2345": 3,
+    "TS2345": 1,
     "TS2353": 2
   },
   "src/lib/clarityIntegration.jsx": {
@@ -1415,9 +1398,6 @@
   "src/lib/loanRisk.test.js": {
     "TS2739": 1
   },
-  "src/lib/logEvent.js": {
-    "TS2322": 2
-  },
   "src/lib/marketValues.test.js": {
     "TS18047": 1,
     "TS2769": 1
@@ -1482,10 +1462,8 @@
     "TS2339": 5
   },
   "src/lib/raceClassificationGaps.test.js": {
-    "TS2345": 5,
-    "TS2353": 1,
-    "TS2739": 1,
-    "TS2741": 7
+    "TS2345": 2,
+    "TS2353": 1
   },
   "src/lib/raceClassificationTotals.test.js": {
     "TS2353": 2
@@ -1861,7 +1839,7 @@
     "TS2740": 7
   },
   "src/lib/useAcademy.js": {
-    "TS2339": 24,
+    "TS2339": 20,
     "TS2345": 2
   },
   "src/lib/useAuctionBidding.js": {
@@ -1899,7 +1877,7 @@
   },
   "src/lib/useScouting.js": {
     "TS2322": 1,
-    "TS2339": 22,
+    "TS2339": 15,
     "TS2769": 1
   },
   "src/lib/useScoutingCentral.js": {
@@ -2066,7 +2044,7 @@
   "src/pages/DashboardPage.jsx": {
     "TS2322": 17,
     "TS2339": 6,
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2362": 3,
     "TS2363": 3,
     "TS2741": 8
@@ -2126,12 +2104,12 @@
   "src/pages/KitchenSinkPage.jsx": {
     "TS2322": 5,
     "TS2739": 2,
-    "TS2741": 33,
+    "TS2741": 32,
     "TS2786": 1
   },
   "src/pages/KlubPage.jsx": {
     "TS2322": 3,
-    "TS2339": 5,
+    "TS2339": 2,
     "TS2345": 2,
     "TS2741": 1
   },
@@ -2154,20 +2132,20 @@
     "TS2362": 1,
     "TS2363": 1,
     "TS2739": 3,
-    "TS2741": 2
+    "TS2741": 1
   },
   "src/pages/NotificationsPage.jsx": {
     "TS18048": 1,
     "TS2322": 1,
-    "TS2339": 20,
-    "TS2345": 12,
+    "TS2339": 15,
+    "TS2345": 9,
     "TS2362": 2,
     "TS2363": 2,
-    "TS2698": 3,
+    "TS2698": 2,
     "TS2741": 1
   },
   "src/pages/PatchNotesPage.jsx": {
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2741": 1
   },
   "src/pages/PlanningHubPage.jsx": {
@@ -2207,10 +2185,9 @@
     "TS2741": 10
   },
   "src/pages/RaceHistoryPage.jsx": {
-    "TS2339": 35,
+    "TS2339": 10,
     "TS2345": 3,
-    "TS2739": 1,
-    "TS2741": 3
+    "TS2739": 1
   },
   "src/pages/RacePointsPage.jsx": {
     "TS2345": 1,
@@ -2235,7 +2212,6 @@
   "src/pages/RiderComparePage.jsx": {
     "TS2339": 18,
     "TS2345": 3,
-    "TS2739": 1,
     "TS2741": 2
   },
   "src/pages/RiderRankingsPage.jsx": {
@@ -2336,7 +2312,7 @@
   "src/pages/TeamPage.jsx": {
     "TS18047": 2,
     "TS2322": 2,
-    "TS2339": 38,
+    "TS2339": 36,
     "TS2345": 8,
     "TS2362": 1,
     "TS2363": 1,
@@ -2350,14 +2326,13 @@
     "TS2739": 2
   },
   "src/pages/TrainingPage.jsx": {
-    "TS18047": 3,
-    "TS18049": 2,
-    "TS2322": 8,
-    "TS2339": 95,
-    "TS2345": 9,
-    "TS2353": 13,
-    "TS2739": 3,
-    "TS2741": 2
+    "TS18047": 1,
+    "TS2322": 3,
+    "TS2339": 59,
+    "TS2345": 3,
+    "TS2353": 9,
+    "TS2739": 1,
+    "TS2741": 1
   },
   "src/pages/TransfersPage.jsx": {
     "TS18047": 2,

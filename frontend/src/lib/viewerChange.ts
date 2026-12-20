@@ -34,7 +34,16 @@ export function createViewerTracker(): (session: ViewerSessionLike) => boolean {
   };
 }
 
-/** Kalder `callback`, kun når viewerens bruger-id reelt skifter (inkl. til/fra null). */
+/**
+ * Kalder `callback`, kun når viewerens bruger-id reelt skifter (inkl. til/fra null).
+ *
+ * Udgangspunktet er den session, Supabase sender ved abonnementet (INITIAL_SESSION). Lytteren skal
+ * derfor installeres senest samtidig med, at cachen fyldes; ellers kan cachen være fyldt for en
+ * tidligere konto. Konto-bundne modul-caches melder sig i stedet ind i det fælles register
+ * (registerViewerCache i viewerCacheRegistry.ts), som UserProfileProvider fodrer synkront fra appens
+ * start. De tilbageværende brugere her (flag-indlæserne i raceLibraryV2Flag, useTrainingCatalogV3,
+ * ChampionJersey, TalentMark) installerer lytteren i samme kald, der fylder cachen.
+ */
 export function onViewerChange(auth: ViewerAuthLike, callback: () => void): () => void {
   const changed = createViewerTracker();
   const result = auth.onAuthStateChange((_event, session) => {

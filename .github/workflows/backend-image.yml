@@ -8,6 +8,7 @@
 #
 # PR: byg + roegtest, intet push. main: byg + roegtest + push
 # ghcr.io/<owner>/cyclingzone-backend:<sha> og :main.
+# Manuel proevekoersel fra en branch: kun <sha>, aldrig :main.
 
 name: Backend image
 
@@ -24,6 +25,11 @@ on:
       - "backend/**"
       - ".github/workflows/backend-image.yml"
   workflow_dispatch:
+    inputs:
+      publish_rehearsal:
+        description: Publish the tested commit SHA for a Railway rehearsal
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +48,7 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/cyclingzone-backend
-      PUSH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+      PUSH: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && inputs.publish_rehearsal) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -54,6 +60,15 @@ jobs:
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        # Docker Hub svarer 429 paa GitHubs delte IP-adresser (16/12: tre PR'er i
+        # traek). Hent byggevaerktoejet og Node-imaget fra Googles spejl. Node er
+        # laast paa digest i Dockerfile.ghcr, og BuildKit falder selv tilbage til
+        # Docker Hub, hvis spejlet mangler et lag.
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build image (load for smoke test)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -88,7 +103,8 @@ jobs:
             -e SUPABASE_URL=http://127.0.0.1:9 -e SUPABASE_SERVICE_KEY=dummy -e SUPABASE_ANON_KEY=dummy \
             "$IMAGE:$GITHUB_SHA" node --input-type=module -e \
             "await import('./lib/healthRoutes.ts'); await import('./routes/api.js'); await import('./cron.js'); console.log('IMPORT_OK'); process.exit(0)"
-          docker run --rm "$IMAGE:$GITHUB_SHA" id -un | grep -qx node
+          image_user=$(docker run --rm "$IMAGE:$GITHUB_SHA" id -un)
+          [ "$image_user" = "node" ] || { echo "::error::Image koerer som $image_user, forventet node"; exit 1; }
           release=$(docker run --rm "$IMAGE:$GITHUB_SHA" printenv SENTRY_RELEASE)
           [ "$release" = "$GITHUB_SHA" ] || { echo "::error::SENTRY_RELEASE=$release, forventet $GITHUB_SHA"; exit 1; }
 
@@ -103,15 +119,34 @@ jobs:
       # Pusher netop det image, roegtesten koerte paa (ingen ny build).
       - name: Push tested image
         if: env.PUSH == 'true'
+        id: publish
+        shell: bash
         run: |
-          docker push "$IMAGE:$GITHUB_SHA"
+          set -o pipefail
+          push_log="$RUNNER_TEMP/backend-image-push.log"
+          docker push "$IMAGE:$GITHUB_SHA" | tee "$push_log"
+          digest=$(awk -v tag="$GITHUB_SHA:" '$1 == tag && $2 == "digest:" && $4 == "size:" { print $3 }' "$push_log")
+          if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Expected exactly one SHA-256 manifest digest from the commit-tag push"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Update main image tag
+        if: env.PUSH == 'true' && github.ref == 'refs/heads/main' && !inputs.publish_rehearsal
+        run: |
           docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:main"
           docker push "$IMAGE:main"
 
       - name: Summary
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           {
             echo "### Backend image"
             echo "- Tag: \`$IMAGE:$GITHUB_SHA\`"
             echo "- Pushet: $PUSH"
+            if [ -n "$DIGEST" ]; then
+              echo "- Deploy-reference: \`$IMAGE@$DIGEST\`"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

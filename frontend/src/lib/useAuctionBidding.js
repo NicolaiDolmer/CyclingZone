@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
 import { getMinimumAuctionBid } from "./marketValues";
 import { formatBidWarning, computeAvailableForBid, isAuctionTimeExpired } from "./auctionLogic";
 import { logEvent, logFirstEvent } from "./logEvent";
 import { formatNumber } from "./intl";
-import { useBlockedAction } from "./useBlockedAction.js";
+import { MAX_AMOUNT } from "./amountInput.js";
+import { useBlockedAction, blockedByField } from "./useBlockedAction.js";
 import { useReloadBlock, RELOAD_BLOCK_REASONS } from "./reloadGate.js";
 import { reportActionFailure } from "./actionTelemetry.js";
 import { retirementBidWarningTier } from "./riderAge";
@@ -55,12 +56,47 @@ export function useAuctionBidding({
   // #4004: kort note i bud-bekræftelsen når auktionen slutter EFTER søndagens
   // værdi-refresh — ren visning, blokerer intet (bud er bindende uanset).
   const settlesAfterValueUpdate = auctionSettlesAfterValueUpdate(auction.calculated_end);
-  const [bidAmount, setBidAmount] = useState(minBid);
+  const [bidAmount, setBidAmountValue] = useState(minBid);
+  // #9409: et ugyldigt felt (bogstaver, eller et beløb over grænsen) gemmes som
+  // 0. På en egen auktion med startpris 0 og ingen bud er minimum også 0, så
+  // knappen var åben, mens feltet viste ét tal og kaldet sendte et andet.
+  // Felterne melder derfor, om teksten er ugyldig, og så er knappen spærret.
+  // Værdien er årsagen ("too_large" eller "invalid"). Feltet viser selv beskeden
+  // under sig; knappen peger på den i stedet for at gentage den i en note.
+  const [bidTextIssue, setBidTextIssue] = useState(/** @type {"too_large" | "invalid" | null} */ (null));
+  const [proxyTextIssue, setProxyTextIssue] = useState(/** @type {"too_large" | "invalid" | null} */ (null));
+  /** @param {{ isValid: boolean, reason?: string }} [meta] */
+  const textIssue = (meta) => (!meta || meta.isValid ? null : meta.reason === "too_large" ? "too_large" : "invalid");
+  /** @param {"too_large" | "invalid"} issue */
+  const textIssueReason = (issue) => (issue === "too_large"
+    ? t("common:amountInput.tooLarge", { max: formatNumber(MAX_AMOUNT) })
+    : t("common:amountInput.invalid"));
+  // Id'er til felternes egen fejlbesked (AmountInput feedbackId).
+  const bidFieldMessageId = useId();
+  const proxyFieldMessageId = useId();
+  /** @param {number} value @param {{ isValid: boolean, reason?: string }} [meta] feltets melding; udeladt = sat af koden */
+  function setBidAmount(value, meta) {
+    setBidAmountValue(value);
+    setBidTextIssue(textIssue(meta));
+  }
+  // Et felt, der tegnes forfra (fx når bundarket vender tilbage efter en
+  // bekræftelse), viser igen det gemte, gyldige beløb. Så skal meldingen om
+  // ugyldig tekst også væk, ellers er knappen spærret med en forkert grund.
+  // Gives til felterne som onTextDiscarded: det dækker både arket, der vender
+  // tilbage efter en bekræftelse, og feltet, der forsvinder ved fuld trup og
+  // kommer igen, når der er plads.
+  const resetBidText = useCallback(() => setBidTextIssue(null), []);
+  const resetProxyText = useCallback(() => setProxyTextIssue(null), []);
   const [bidStatus, setBidStatus] = useState(null);
   const [errorText, setErrorText] = useState("");
   const [warningText, setWarningText] = useState("");
   const [proxyExpanded, setProxyExpanded] = useState(false);
-  const [proxyInput, setProxyInput] = useState(0);
+  const [proxyInput, setProxyInputValue] = useState(0);
+  /** @param {number} value @param {{ isValid: boolean, reason?: string }} [meta] */
+  function setProxyInput(value, meta) {
+    setProxyInputValue(value);
+    setProxyTextIssue(textIssue(meta));
+  }
   const [proxyStatus, setProxyStatus] = useState(null);
   const [proxyErrorText, setProxyErrorText] = useState("");
 
@@ -103,20 +139,29 @@ export function useAuctionBidding({
   const minBidText = formatNumber(minBid);
   const bidBlockedReason = timeExpired
     ? t("auctions:bid.blockedExpired")
-    : bidAmount < minBid
-      ? t("auctions:bid.blockedBelowMin", { amount: minBidText })
-      : null;
+    : bidTextIssue
+      ? textIssueReason(bidTextIssue)
+      : bidAmount < minBid
+        ? t("auctions:bid.blockedBelowMin", { amount: minBidText })
+        : null;
   const proxyBlockedReason = timeExpired
     ? t("auctions:bid.proxy.blockedExpired")
-    : proxyInput < minBid
-      ? t("auctions:bid.proxy.blockedBelowMin", { amount: minBidText })
-      : null;
+    : proxyTextIssue
+      ? textIssueReason(proxyTextIssue)
+      : proxyInput < minBid
+        ? t("auctions:bid.proxy.blockedBelowMin", { amount: minBidText })
+        : null;
 
-  const bidBlock = useBlockedAction(bidBlockedReason);
-  const proxyBlock = useBlockedAction(proxyBlockedReason);
+  // Ejer 16/12 (#9409): beskeden om et ugyldigt beløb må kun stå ét sted. Feltet
+  // viser den allerede under sig, så her er der ingen note ved knappen. Knappen
+  // er stadig spærret, og dens beskrivelse peger på feltets besked (et id, der
+  // findes, netop når teksten er ugyldig). Alle andre årsager beholder noten.
+  const bidBlock = blockedByField(useBlockedAction(bidBlockedReason), !timeExpired && bidTextIssue && bidFieldMessageId);
+  const proxyBlock = blockedByField(useBlockedAction(proxyBlockedReason), !timeExpired && proxyTextIssue && proxyFieldMessageId);
 
   useEffect(() => {
-    setBidAmount(minBid);
+    setBidAmountValue(minBid);
+    setBidTextIssue(null);
     setErrorText("");
   }, [minBid]);
 
@@ -276,14 +321,14 @@ export function useAuctionBidding({
   return {
     minBid,
     myProxy,
-    bidAmount, setBidAmount,
+    bidAmount, setBidAmount, resetBidText, resetProxyText,
     bidStatus, errorText, warningText,
     proxyExpanded, setProxyExpanded,
     proxyInput, setProxyInput,
     proxyStatus, proxyErrorText,
     // #2719: blokade-kontrakten. Kalderen spreder `*BlockedProps` på knappen,
     // pakker sin onClick i `*Guard(...)` og rendrer <BlockedNote> med reason.
-    bidBlock, proxyBlock,
+    bidBlock, proxyBlock, bidFieldMessageId, proxyFieldMessageId,
     // Klik-handlere er allerede pakket ind, så en blokeret knap aldrig kan
     // "gøre ingenting" — den viser begrundelsen i stedet.
     handleBid: bidBlock.guard(handleBid),

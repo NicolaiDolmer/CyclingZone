@@ -25,12 +25,15 @@ import { useTranslation } from "react-i18next";
 import { columnVisibilityFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/react-table";
 import { DataTable, renderStickyCell } from "../DataTable.jsx";
 import { SortIndicator, SORT_BUTTON, ariaSortFor } from "../SortableTh.jsx";
-import { WRAP, SCROLLER, TABLE, COUNT, thClass, tdClass, mergeRowProps } from "../dataTableStyles.js";
+import { WRAP, TABLE, COUNT, SUMMARY_FOCUS_ROOM, thClass, tdClass, mergeRowProps } from "../dataTableStyles.js";
 import { TableRowContext } from "../tableRowContext.js";
 import { Segmented } from "../Segmented.jsx";
 import TableTitleBar from "../TableTitleBar.tsx";
 import { useIsMobileViewport, useMediaQuery } from "../../../hooks/useMediaQuery.ts";
-import { ariaRowCount, assertUniqueSortKeys, shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
+import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, desktopColumns, frameBoxed, shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
+import { TableFrame, useFrameMode } from "./TableFrame.tsx";
+import { SummaryRow } from "./SummaryRow.tsx";
+import { summaryShown } from "./summaryRowModel.ts";
 import type { VirtualRowsApi } from "./VirtualRows.tsx";
 
 const VirtualRows = lazyWithRetry(() => import("./VirtualRows.tsx"));
@@ -40,10 +43,11 @@ const ESTIMATED_ROW_PX = 56;
 // Mens virtualiserings-koden hentes, tegnes kun de første rækker + en
 // afstandsrække i den forventede højde (ikke alle rækker, som ville æde gevinsten).
 const VIRTUAL_FALLBACK_ROWS = 30;
-// Samme betingelse som SCROLLER's lodrette boks: kun dér er tabel-boksen selve
-// scroll-containeren, som virtualiseringen måler mod. Ellers scroller siden, og
-// alle rækker tegnes (som i dag).
-const SCROLL_BOX_QUERY = "(min-width: 641px) and (min-height: 600px)";
+// Virtualiseringen måler mod tabel-boksen og virker derfor kun i rammens
+// "box"-form på skærme, hvor boksen findes (samme grænse som før). I "page"-formen
+// (#9329, siden ruller) tegnes alle rækker; ingen tabel bag flaget har i dag over
+// VIRTUALIZE_ROW_THRESHOLD rækker. Virtualisering mod siden følger med den første
+// lange tabel, der flyttes over.
 
 // Kolonne- og rækkeformen er sidens (samme løse kontrakt som DataTable.jsx).
 type Row = any;
@@ -56,7 +60,18 @@ export interface TasteColumn {
   compact?: boolean;
   tight?: boolean | "matrix";
   sticky?: boolean;
+  /** #9011/#9329: computer: kolonnen står fast i højre kant (rækkehandling, byd-blok). */
+  stickyEnd?: boolean;
+  /** #9011: kolonnen findes kun på telefon / kun på computer. */
+  mobileOnly?: boolean;
+  desktopOnly?: boolean;
+  /** #9011: egen overskrift (fx byd-blokkens to sorterbare overskrifter). */
+  renderHeader?: (ctx: { sort?: string; sortDir?: string; onSort?: (sortKey: string) => void; mobile: boolean }) => ReactNode;
+  /** Kolonnens overskrift på telefon (D-047-grenen); computeren bruger `header`. */
+  mobileHeader?: ReactNode;
   fold?: boolean;
+  /** #9447: kolonnens tal i sumlinjen, regnet på de viste rækker. Kræver `summaryLabel` på tabellen. */
+  summary?: (rows: Row[]) => ReactNode;
   [extra: string]: any;
 }
 
@@ -84,6 +99,8 @@ export interface TanstackDataTableProps {
   hiddenColumns?: Iterable<string> | null;
   /** "auto" = virtualisér over VIRTUALIZE_ROW_THRESHOLD rækker. */
   virtualize?: "auto" | boolean;
+  /** #9447: sumlinjens etiket ("I alt · 25 ryttere"). Udeladt = ingen sumlinje. */
+  summaryLabel?: ReactNode;
 }
 
 const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature });
@@ -111,7 +128,7 @@ export function TanstackDataTable(props: TanstackDataTableProps) {
 }
 
 function DesktopTable({
-  columns,
+  columns: allColumns,
   rows,
   rowKey,
   rowZone = null,
@@ -130,8 +147,11 @@ function DesktopTable({
   titleBar = null,
   hiddenColumns = null,
   virtualize = "auto",
+  summaryLabel = null,
 }: TanstackDataTableProps) {
   const { t } = useTranslation("common");
+  // #9011: `mobileOnly`-kolonner findes ikke på computeren (samme regel som DataTable.jsx).
+  const columns = useMemo(() => desktopColumns(allColumns), [allColumns]);
 
   // Kolonnedefinitionerne til TanStack afhænger kun af kolonnesættets IDENTITET.
   // Siderne sender nye kolonne-literaler hver render med friske closures
@@ -159,6 +179,7 @@ function DesktopTable({
     () => Object.fromEntries(hiddenKey.split("|").filter(Boolean).map((key) => [key, false])),
     [hiddenKey],
   );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const sorting = useMemo(() => sortingStateFor(columns, sort, sortDir), [signature, sort, sortDir]); // signaturen ER kolonnesættet
 
   const data = rows.length ? rows : EMPTY_ROWS;
@@ -182,6 +203,7 @@ function DesktopTable({
   const modelRows = table.getRowModel().rows;
   const zones = modelRows.map((row) => (rowZone ? rowZone(row.original, row.index) : null));
   const foldCols = visibleCols.filter((c) => c.fold);
+  const hasSummary = summaryShown(summaryLabel, modelRows.length);
 
   // Målingen af kolonnebrug (samme signal som DataTable: kun kolonnenøgler).
   const visibleSignature = visibleCols.some((c) => c.sticky) ? `desktop:${visibleCols.map((c) => c.key).join(",")}` : "";
@@ -198,7 +220,9 @@ function DesktopTable({
   // ── Virtualisering ────────────────────────────────────────────────────────
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const theadRef = useRef<HTMLTableSectionElement | null>(null);
-  const hasScrollBox = useMediaQuery(SCROLL_BOX_QUERY);
+  const frameMode = useFrameMode();
+  const boxViewport = useMediaQuery(SCROLL_BOX_QUERY);
+  const hasScrollBox = frameBoxed(frameMode, boxViewport);
   const virtual = shouldVirtualize(virtualize, modelRows.length, hasScrollBox);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {
@@ -287,7 +311,7 @@ function DesktopTable({
         {visibleCols.map((col) => (
           <td
             key={col.key}
-            className={`${tdClass({ numeric: col.numeric, sticky: col.sticky, zone: zones[index] as never, ...edges, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
+            className={`${tdClass({ numeric: col.numeric, sticky: col.sticky, stickyEnd: col.stickyEnd, zone: zones[index] as never, ...edges, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
           >
             {col.sticky
               ? renderStickyCell(col, original, row.index, foldCols)
@@ -316,8 +340,8 @@ function DesktopTable({
             {viewModes && <Segmented className="ms-auto" {...viewModes} />}
           </div>
         )}
-        <div className={SCROLLER} ref={scrollerRef}>
-          <table className={TABLE} aria-label={label} aria-rowcount={ariaRowCount(modelRows.length, Boolean(empty))} data-sortable>
+        <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={`${visibleCols.map((col) => col.key).join(",")}|${modelRows.length}`}>
+          <table className={TABLE} aria-label={label} aria-rowcount={ariaRowCount(modelRows.length, Boolean(empty), hasSummary)} data-sortable>
             <thead ref={theadRef}>
               <tr aria-rowindex={1}>
                 {headers.map((header) => {
@@ -329,10 +353,12 @@ function DesktopTable({
                     <th
                       key={header.id}
                       scope="col"
-                      className={`${thClass({ numeric: col.numeric, sticky: col.sticky, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
+                      className={`${thClass({ numeric: col.numeric, sticky: col.sticky, stickyEnd: col.stickyEnd, compact: col.compact, tight: col.tight, dense })} ${col.fold ? "hidden sm:table-cell" : ""}`}
                       aria-sort={sortable ? ariaSortFor(active, sortDir) : undefined}
                     >
-                      {sortable ? (
+                      {col.renderHeader ? (
+                        col.renderHeader({ sort, sortDir, onSort, mobile: false })
+                      ) : sortable ? (
                         <button
                           type="button"
                           onClick={() => onSort?.(col.sortKey as string)}
@@ -354,7 +380,7 @@ function DesktopTable({
             <TableRowContext.Provider value={true}>
               <tbody
                 onKeyDown={onKeyDown}
-                className="[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1"
+                className={`[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1 ${hasSummary ? SUMMARY_FOCUS_ROOM : ""}`}
               >
                 {modelRows.length === 0 && empty && (
                   <tr aria-rowindex={2}>
@@ -401,8 +427,17 @@ function DesktopTable({
                 )}
               </tbody>
             </TableRowContext.Provider>
+            {hasSummary && (
+              <SummaryRow
+                columns={visibleCols}
+                rows={data}
+                label={summaryLabel}
+                placement={frameMode}
+                rowIndex={modelRows.length + 2}
+              />
+            )}
           </table>
-        </div>
+        </TableFrame>
       </div>
       {count && <div className={COUNT}>{count}</div>}
     </div>

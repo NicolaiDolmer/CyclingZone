@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Modal, Button } from "../ui";
+import { Modal, Button, SkeletonLines } from "../ui";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts";
 import { formatNumber } from "../../lib/intl";
+import { formatCz } from "../../lib/marketValues.js";
 import { statColor } from "../../lib/statColor.js";
-import ConfirmModal from "./ConfirmModal";
+import ConfirmModal, { DIALOG_TITLE_CLASS } from "./ConfirmModal";
+import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts"; // #9435
 
 // Staff-panel (modal) for ét spor: nuværende staff (op til facility.staffSlotsMax,
 // #3489) + kandidat-liste (Hire). Loader kandidater via loadCandidates(role) on open.
@@ -43,7 +46,8 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
     setBusy(true); setError(null);
     const r = await onHire(track, name);
     if (!r.ok) {
-      setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
+      // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
+      if (!isPreviousDateSettlingError(r)) setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
       setBusy(false);
       return;
     }
@@ -61,7 +65,7 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
     if (!firingStaff) return;
     setBusy(true); setError(null);
     const r = await onFire(track, firingStaff.id);
-    if (!r.ok) setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
+    if (!r.ok && !isPreviousDateSettlingError(r)) setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
     setBusy(false);
     setFiringStaff(null);
   };
@@ -72,7 +76,7 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
       onClose={onClose}
       // TASTE P4 (#3854): sentence case i Inter Tight, ingen Bebas på dialog-titler.
       title={track ? t(`staff.dialogTitle.${track}`, { defaultValue: `${t("sections.staff")} · ${t(`tracks.${track}.name`)}` }) : t("sections.staff")}
-      titleClassName="font-data text-lg font-bold leading-tight tracking-[-0.01em] text-cz-1"
+      titleClassName={DIALOG_TITLE_CLASS}
     >
       <p className="text-2xs text-cz-3 mb-3">{t("staff.billNote")} · {t("staff.tierGate")}</p>
       {/* #3854 (#9119 fund 2): kravet om rating 80+ for en ekstra opgave skal stå,
@@ -84,10 +88,13 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
       )}
       {error && <p className="text-xs text-cz-danger mb-3" role="alert">{error}</p>}
 
+      {/* #9447: rækkerne skilles af hairlines (PAGE_TEMPLATES T1: row lists),
+          ikke af kasser i dialogen (TASTE P3: ingen kasser i kasser) og uden
+          guld-kant (TASTE P3: guld står kun fire steder). */}
       {staffList.length > 0 && (
-        <div className="flex flex-col gap-[8px] mb-3">
+        <div className="mb-3">
           {staffList.map((staff) => (
-            <div key={staff.id} className="rounded-cz border border-cz-accent/60 bg-cz-card px-[14px] py-[12px] flex justify-between items-center">
+            <div key={staff.id} className="border-t border-cz-border py-[13px] flex justify-between items-center gap-3">
               <div>
                 <div className="text-sm font-medium"><Link to={`/staff/${staff.id}`} onClick={onClose} className="text-cz-1 hover:text-cz-accent-t underline underline-offset-2">{staff.name}</Link> <span className="text-2xs text-cz-2 font-normal">· {track ? t(`roles.${track}`) : ""} · T{staff.tier}</span></div>
                 <div className="text-2xs text-cz-2 mt-[3px]">{t("staff.hired")} · {t("staff.salary", { amount: formatNumber(staff.salary) })}</div>
@@ -101,14 +108,14 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
         </div>
       )}
 
-      <div className="text-3xs uppercase tracking-[1.4px] text-cz-2 mb-2">{t("staff.candidates")}</div>
+      <div className={`text-3xs uppercase tracking-[1.4px] text-cz-2 mb-2 ${SENTENCE_CASE}`}>{t("staff.candidates")}</div>
       {slotsFull && <p className="text-2xs text-cz-3 mb-2">{t("staff.slotsFull")}</p>}
       {loading ? (
-        <p className="text-xs text-cz-3">…</p>
+        <SkeletonLines lines={3} />
       ) : (
-        <div className="flex flex-col gap-[6px]">
+        <div>
           {candidates.map((c) => (
-            <div key={c.name} className="rounded-cz border border-cz-border bg-cz-card px-[14px] py-[9px] flex justify-between items-center gap-3">
+            <div key={c.name} className="border-t border-cz-border py-[13px] flex justify-between items-center gap-3">
               <div className="text-[13px] min-w-0">
                 <span className="truncate">{c.name}</span>
                 <span className="text-2xs text-cz-2"> · {t("staff.candidate", { tier: c.tier, amount: formatNumber(c.salary) })}{c.topSpecialization && <> · {tStaff(`axes.${c.topSpecialization}`)}</>}</span>
@@ -129,7 +136,7 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
           open={!!firingStaff}
           title={t("confirm.fireTitle", { name: firingStaff.name })}
           lines={[
-            { label: t("confirm.cost"), value: formatNumber(Math.round(firingStaff.salary * 0.5)) },
+            { label: t("confirm.cost"), value: formatCz(Math.round(firingStaff.salary * 0.5)) },
           ]}
           note={t("confirm.severanceNote")}
           confirmLabel={t("staff.release")}

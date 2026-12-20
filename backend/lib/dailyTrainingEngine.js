@@ -1,4 +1,7 @@
 import { trainingDateRpc } from "./trainingDateRpc.js";
+import {
+  countsProvisionalNow, hasEarlierReceipts, isChronologicalDate, notWaitingRiders, raceSlotRejection,
+} from "./trainingRaceSlot9248.ts"; // #9248
 // Daglig trænings-orchestrator (#1305) — eksekverer ÉN trænings-dag for ÉT hold.
 //
 // Idempotent via et unique-index i training_day_runs: reservation-first strategi
@@ -73,7 +76,7 @@ import {
 // LOEBSDAGE naar loebsdagen er tick-enheden. Datamodellen og dens trade-off staar i
 // headeren paa injuryRaceDays.js.
 import {
-  injuryEndGameDay, injuryRaceDaysLeft, isInjuredOnRaceDay, resolveInjuryEndDates,
+  injuryEndGameDay, injuryRaceDaysAfterRun, isInjuredOnRaceDay, resolveInjuryEndDates,
   loadTeamDivisionId,
 } from "./injuryRaceDays.js";
 import { notifyTrainingInjuries } from "./raceAvailabilityNotifications.js"; // #7086
@@ -551,16 +554,6 @@ export function assertBonusPublished({ instantRiderIds, trainNowBonusRiderIds })
   }
 }
 
-/** PURE (#7737): before the deadline a rider with an open race slot waits, unless stamped and free on this race day. */
-export function notWaitingRiders({ riders, instantRiderIds, unresolvedSlotsByRider, deadlineReached, raceDay }) {
-  if (deadlineReached) return riders;
-  return riders.filter(rider=>{
-    const open=(unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(rider.id) : unresolvedSlotsByRider[rider.id]);
-    if(!open?.length) return true;
-    return instantRiderIds.has(rider.id)&&!open.some(slot=>slot?.gameDay==null||Number(slot.gameDay)===raceDay);
-  });
-}
-
 /** PURE: a rider with a receipt for this race day already has it. */
 export function untickedRiders({ riders, dateReceipts, raceDay }) {
   return riders.filter(rider=>!dateReceipts.some(receipt=>receipt.rider_id===rider.id&&receipt.game_day===raceDay));
@@ -711,6 +704,20 @@ async function loadInjuryCalendarRaces({ supabase, teamId, seasonId }) {
 }
 
 /**
+ * #9248: the database refused the whole day field (nothing is saved). A start list being written
+ * right now, and a press that read the start list too early, are "try again in a moment". The
+ * evening run passes the second one on as a named error, which the sweep counts and reports.
+ */
+function raceSlotCommitError({ error, teamId, tickDate, raceDay, executedBy }) {
+  const rejection = raceSlotRejection(error);
+  const named = new Error(`daily condition commit: ${error.message}`);
+  if (rejection === "reserved" && executedBy === "manager") {
+    captureException(named, { tags: { flow: "training-date", stage: "race-slot-reserved" }, teamId, tickDate, raceDay });
+  }
+  return rejection === "busy" || (rejection === "reserved" && executedBy === "manager") ? reservationHeldError(teamId, tickDate) : named;
+}
+
+/**
  * #7982 trin 4a, "gem": the day field's one save on the date path (commit_training_date_tick),
  * the same for every path. The press then tells its memory what the database now holds.
  * A refusal or a held date is an error, as before: nothing is retried or guessed.
@@ -737,22 +744,12 @@ async function commitTrainingDateTick({
     p_deadline_reached:deadlineReached,p_now:now.toISOString(),
   };
   const { data, error } = await trainingDateRpc(supabase, 'commit_training_date_tick', args, executedBy === 'manager');
-  if (error) throw new Error(`daily condition commit: ${error.message}`);
+  if (error) throw raceSlotCommitError({ error, teamId, tickDate, raceDay, executedBy });
   if (data?.held === true) throw reservationHeldError(teamId, tickDate);
   pressMemory?.afterCommit({ args, data });
   // #7086: kun et tick der faktisk blev afregnet nu; kaster aldrig.
   if (data?.already_ran !== true) await notifyTrainingInjuries({ supabase, teamId, reportRiders, conditionUpserts, now });
   return { alreadyRan: data?.already_ran === true, tickDate, gameDay: raceDay, squad: squadKey, report:data?.report??report,workStatus:data?.work_status??null };
-}
-
-/**
- * #7737: on the last free race day of an instant press every other race day of the date has the
- * stamped rider's receipt or is an open race slot: his form and fatigue are then counted now
- * (provisionally). One rule for computeTrainingDayTick and the press (pressProvisionalRiderIds).
- */
-function countsProvisionalNow({ instantRider, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots }) {
-  return instantRider && instantPress && !settlesCondition
-    && dateDays.every(day => day === raceDay || dateReceiptOn(day) || unresolvedSlots.some(slot => Number(slot.gameDay) === day));
 }
 
 /**
@@ -765,7 +762,8 @@ function pressProvisionalRiderIds({ riderIds, plan, instantPress, dateDays, race
     const dateReceiptOn = (day) => plan.dateReceipts.find((row) => row.rider_id === riderId && row.game_day === day);
     const settlesCondition = dateDays.filter((day) => day !== raceDay && dateReceiptOn(day)).length === dateDays.length - 1;
     const unresolvedSlots = (unresolvedSlotsByRider instanceof Map ? unresolvedSlotsByRider.get(riderId) : unresolvedSlotsByRider?.[riderId]) ?? [];
-    return countsProvisionalNow({ instantRider: true, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots });
+    return countsProvisionalNow({ instantRider: true, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots,
+      chronological: isChronologicalDate(plan.dateWork) });
   });
 }
 
@@ -795,7 +793,8 @@ export function planPressDay(selection, { raceDay, eligibleRiderIds, unresolvedS
   const instant = new Set([...instantRiderIds].filter((id) => ids.has(id)));
   const bonus = new Set([...trainNowBonusRiderIds].filter((id) => ids.has(id)));
   assertBonusPublished({ instantRiderIds: instant, trainNowBonusRiderIds: bonus });
-  const waiting = notWaitingRiders({ riders: eligible, instantRiderIds: instant, unresolvedSlotsByRider, deadlineReached, raceDay });
+  const waiting = notWaitingRiders({ riders: eligible, instantRiderIds: instant, unresolvedSlotsByRider, deadlineReached, raceDay,
+    chronological: isChronologicalDate(dateWork) });
   if (!within(waiting, waitingIds)) return null;
   const waitingSet = new Set(waiting.map((rider) => rider.id));
   const receipts = dateReceipts.filter((row) => waitingSet.has(row.rider_id));
@@ -941,6 +940,13 @@ async function runPressDayFromMemory({
  *   ("senior" | "u23" | "junior"). Default "senior". Indgaar i mutexens noegle paa
  *   loebsdags-stien, saa #4620's tre akser pr. hold ikke kolliderer. Ignoreret naar
  *   flaget er off (den gamle noegle er (team_id, tick_date)).
+ * @param {number[]|null} [args.dateGameDays]     holdets loebsdage paa datoen
+ * @param {string|null}   [args.tickDateOverride] datoen, der afregnes (default: i dag)
+ * @param {string[]|null} [args.eligibleRiderIds] kun disse ryttere
+ * @param {Map<string, object[]>|Record<string, object[]>} [args.unresolvedSlotsByRider] aabne loebsfelter
+ * @param {string|null}   [args.deadlineAt]
+ * @param {boolean}       [args.deadlineReached]
+ * @param {boolean}       [args.instantPress]
  * @returns {Promise<{ alreadyRan: boolean, tickDate: string, gameDay: number|null, squad: string, report?: object }>}
  */
 export async function runTeamTrainingDay({
@@ -1210,7 +1216,9 @@ export async function runTeamTrainingDay({
     // #7982: a race session settled at its stage fills the date out of order, like a stamped rider.
     for (const id of raceSessionRiderIds ?? []) instantRiderIds.add(id);
     // #7737: a stamped rider only waits on the race day his open slot sits on.
-    riders=notWaitingRiders({ riders, instantRiderIds, unresolvedSlotsByRider, deadlineReached, raceDay });
+    // #9248: on a date stamped for race-day order he also waits on the race days after that slot.
+    const chronological=isChronologicalDate(dateWork);
+    riders=notWaitingRiders({ riders, instantRiderIds, unresolvedSlotsByRider, deadlineReached, raceDay, chronological });
     waitingIds = riders.map(rider=>rider.id);
     const {data:receipts,error:receiptError}=await supabase.from('training_rider_ticks').select('*')
       .eq('season_id',seasonId).in('game_day',dateDays).in('rider_id',riders.map(rider=>rider.id));
@@ -1219,6 +1227,7 @@ export async function runTeamTrainingDay({
     // #7982: the receipt decides, never the switch: a date begun with an early race session ends that way.
     for (const row of dateReceipts) if (row.tick_date===tickDate && row.report?.race_session_7982===true) instantRiderIds.add(row.rider_id);
     riders=untickedRiders({ riders, dateReceipts, raceDay });
+    if(chronological&&raceSessionRiderIds!=null) riders=riders.filter(rider=>hasEarlierReceipts({ riderId: rider.id, raceDay, dateDays, receipts: dateReceipts }));
     if(!riders.length) return {alreadyRan:true,tickDate,gameDay:raceDay,squad:squadKey,report:{riders:[],condition_per_date:true,partial:dateWork.status!=='complete'}};
   }
   if (!riders || riders.length === 0) {
@@ -2244,7 +2253,8 @@ export function computeTrainingDayTick(input) {
     // #7982 (Fable-dom 15/11): the race session writes NO provisional condition. rider_condition stays
     // the date's opening, and every reader already adds the date's unconsumed stage loads on top
     // (riderFatigueNow), so a provisional value would count the stage twice. Closing is unchanged.
-    const provisionalNow = countsProvisionalNow({ instantRider, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots });
+    const provisionalNow = countsProvisionalNow({ instantRider, instantPress, settlesCondition, dateDays, raceDay, dateReceiptOn, unresolvedSlots,
+      chronological: isChronologicalDate(dateWork) });
     const conditionCounted = settlesCondition || provisionalNow;
     const hasLoadOn = (day) => canonicalLoadRows.some(load=>load.rider_id===rider.id&&load.game_day===day);
     let settleIntensities = !conditionCounted ? null : instantRider
@@ -2520,7 +2530,10 @@ export function computeTrainingDayTick(input) {
           // naeste; feltet er aldrig en nedtaelling der kan drive.
           injury_race_days_left: newInjuryEndGameDay == null
             ? null
-            : injuryRaceDaysLeft({ endGameDay: newInjuryEndGameDay, currentGameDay: settleGameDay }),
+            // #9339: settleGameDay er koert; resten taeller fra den naeste loebsdag. For en
+            // train-now-rytter er settleGameDay datoens sidste loebsdag (I1, #7737), saa maerket
+            // viser tilstanden efter datoen, ogsaa hvis han trykker foer datoens etaper er koert.
+            : injuryRaceDaysAfterRun({ endGameDay: newInjuryEndGameDay, lastRunGameDay: settleGameDay }),
         }
         : {}),
     });

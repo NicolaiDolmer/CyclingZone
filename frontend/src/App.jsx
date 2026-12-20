@@ -15,8 +15,11 @@ import ReleaseUpdateBanner from "./components/ReleaseUpdateBanner.jsx";
 // så komponenten SKAL være synkront tilgængelig ved klientens første render —
 // en lazy-suspense-fallback ville ellers give et hydration-mismatch.
 import LandingPage from "./pages/LandingPage.jsx";
-import { PrerenderHydrationMarker } from "./lib/prerenderHydration.ts";
+import { PrerenderHydrationMarker, whenPrerenderHydrated } from "./lib/prerenderHydration.ts";
+import PurchaseRoute from "./components/pro/PurchaseRoute.tsx"; // #6584
+import { endPlayAppPrepaint } from "./pwa/playApp.ts"; // #6584
 import { logSessionStart } from "./lib/logEvent";
+import { viewerCaches } from "./lib/viewerCacheRegistry.ts";
 import { setSentryUser, clearSentryUser, AnalyticsBoundary } from "./lib/sentry.jsx";
 import { sharedRequestCache } from "./lib/sharedRequestCache.js";
 import { safeNextPath } from "./lib/safeNextPath.js";
@@ -27,6 +30,7 @@ import UnknownRoute from "./components/routing/UnknownRoute.tsx"; // #9081
 // (/founder-supporter, /login, /privacy-*) ikke betaler for app-shell + Clarity/Vercel
 // SDK'er i main-bundlen. Analytics-komponenterne er allerede consent-gated så ingen
 // netværkskald før samtykke; lazy-load tager dem også ud af cold-start payload.
+import PlanningSkeleton from "./components/planning/PlanningSkeleton.js"; // #9504
 import I18nReadyGate from "./components/I18nReadyGate.jsx"; // #3697
 import { isNewAccount, hasTeamReadyMarker, safeLocalStorage } from "./lib/teamSetupProgress.ts"; // #8940
 const Layout = lazy(() => import("./components/Layout"));
@@ -106,6 +110,7 @@ const RiderComparePage = lazy(() => import("./pages/RiderComparePage"));
 const WatchlistPage = lazy(() => import("./pages/WatchlistPage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
 const PatchNotesPage = lazy(() => import("./pages/PatchNotesPage"));
+const ContributionLeaderboard = import.meta.env.DEV && import.meta.env.VITE_LOCAL_ROADMAP_CONTRIBUTIONS === "1" ? lazy(() => import("./components/roadmapContributions/ContributionLeaderboard")) : null;
 const RoadmapPage = lazy(() => import("./pages/RoadmapPage"));
 const SurveyPage = lazy(() => import("./pages/SurveyPage")); // #4943
 const RulesPage = lazy(() => import("./pages/RulesPage"));
@@ -265,7 +270,7 @@ export default function App({ initialSession = undefined }) {
         // #621 item 2 — tag Sentry-events med user.id (UUID, ingen PII) så
         // "Affected users"-counter virker. Initial session-restore-path.
         setSentryUser(session.user?.id);
-        logSessionStart();
+        logSessionStart(session.user?.id);
       }
     }).catch((err) => {
       // #1347 — getSession() kan reject ved offline/network-fejl eller en
@@ -277,10 +282,14 @@ export default function App({ initialSession = undefined }) {
       setSession(null);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // #9537-kontrol 2: ryd alle konto-caches SYNKRONT, før noget event sendes. Ved et direkte
+      // kontoskift kan denne lytter køre før UserProfileProviders, og så hentede session_started
+      // den forrige kontos identitet fra logEvent-cachen. observe er idempotent (samme id = intet).
+      viewerCaches.observe(session?.user?.id ?? null);
       setSession(session);
       if (event === "SIGNED_IN") {
         setSentryUser(session?.user?.id);
-        logSessionStart();
+        logSessionStart(session?.user?.id);
       } else if (event === "TOKEN_REFRESHED" && session?.user?.id) {
         // Token-refresh kan ske efter cold-start uden SIGNED_IN — sørg for at
         // user-context aldrig taber sig pga. en refresh.
@@ -299,6 +308,8 @@ export default function App({ initialSession = undefined }) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => whenPrerenderHydrated(endPlayAppPrepaint), []); // #6584
 
   // Unknown auth never renders marketing or the login form.
   return (
@@ -329,9 +340,9 @@ export default function App({ initialSession = undefined }) {
           <Route path="/reset-password" element={<ResetPasswordPage session={session} />} />
           <Route path="/privatlivspolitik" element={<PrivacyPolicyPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage forceLang="en" />} />
-          <Route path="/handelsbetingelser" element={<TermsPage />} />
-          <Route path="/terms" element={<TermsPageEn />} />
-          <Route path="/founder-supporter" element={<I18nReadyGate ns="founder"><FounderSupporterPage /></I18nReadyGate>} />
+          <Route path="/handelsbetingelser" element={<PurchaseRoute><TermsPage /></PurchaseRoute>} />
+          <Route path="/terms" element={<PurchaseRoute><TermsPageEn /></PurchaseRoute>} />
+          <Route path="/founder-supporter" element={<PurchaseRoute><I18nReadyGate ns="founder"><FounderSupporterPage /></I18nReadyGate></PurchaseRoute>} />
           <Route path="/ui" element={<KitchenSinkPage />} />
           <Route path="/ui/season-experience" element={<I18nReadyGate ns={["seasonEnd", "dashboard", "training"]}><SeasonExperiencePreviewPage /></I18nReadyGate>} />
           {/* #4557 — draft-only mockup-preview, DEV-only (se App.jsx's import
@@ -351,8 +362,12 @@ export default function App({ initialSession = undefined }) {
 
           {/* App-flader: pathless protected layout-route — URL'erne (/dashboard, /riders ...)
               er uændrede, men "/" er ikke længere forælder, så landing kan eje roden. */}
+          {/* #6494 (#9537-kontrol): nøglen er viewerens bruger-id. Logger en anden konto ind
+              uden log-ud-side imellem, monteres hele manager-skallen forfra, så ingen side
+              (indbakke, låste salg, ...) bliver stående med den forrige kontos private data.
+              Token-refresh og faneskift for samme konto bevarer id'et og monterer intet. */}
           <Route element={
-            <ProtectedRoute session={session}><ManagerShell session={session} /></ProtectedRoute>
+            <ProtectedRoute session={session}><ManagerShell key={session?.user?.id ?? "anon"} session={session} /></ProtectedRoute>
           }>
             <Route path="dashboard" element={<Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense>} />
             <Route path="riders" element={<RidersPage />} />
@@ -386,8 +401,8 @@ export default function App({ initialSession = undefined }) {
             <Route path="forum/:postId" element={<I18nReadyGate ns="forum"><ForumPostPage /></I18nReadyGate>} />
             <Route path="compare" element={<RiderComparePage />} />
             <Route path="profile" element={<I18nReadyGate ns="profile"><ProfilePage /></I18nReadyGate>} />
-            <Route path="pro" element={<I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate>} />
-            <Route path="pro/success" element={<I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate>} />
+            <Route path="pro" element={<PurchaseRoute><I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate></PurchaseRoute>} />
+            <Route path="pro/success" element={<PurchaseRoute><I18nReadyGate ns="pro"><ProUpgradePage /></I18nReadyGate></PurchaseRoute>} />
             {/* #3104 etape C: Min Aktivitet (<245 sessions/30 dage) er en fane i
                 Indbakken (6.152) nu — markeds-handlingscentret bor hvor spillerne
                 allerede kigger efter "hvad kræver min opmærksomhed". */}
@@ -404,8 +419,8 @@ export default function App({ initialSession = undefined }) {
             {/* #3102 etape 3: Planlægnings-hubben (Holdudtagelse · Formplan ·
                 Strategi · Kalender). De fire gamle ruter redirecter med
                 fane-mapping. */}
-            <Route path="planning" element={<PlanningHubPage />} />
-            <Route path="planning/workbench" element={<I18nReadyGate ns="planning"><PlanningWorkbenchPage /></I18nReadyGate>} />
+            <Route path="planning" element={<Suspense fallback={<PlanningSkeleton />}><PlanningHubPage /></Suspense>} />
+            <Route path="planning/workbench" element={<Suspense fallback={<PlanningSkeleton />}><I18nReadyGate ns="planning" fallback={<PlanningSkeleton />}><PlanningWorkbenchPage /></I18nReadyGate></Suspense>} />
             <Route path="races" element={<RacesLegacyRedirect />} />
             <Route path="races/strategy" element={<Navigate to="/planning?tab=strategy" replace />} />
             <Route path="races/:raceId" element={<RaceDetailPage />} />
@@ -495,10 +510,14 @@ export default function App({ initialSession = undefined }) {
               wall. Layout itself already tolerates session === null (dashboard-only
               widgets — balance, online-count, admin group — simply stay hidden); no
               RLS was touched (roadmap_items/roadmap_votes stay `authenticated`-only,
-              see PR body). Deliberately NOT wrapped in ProtectedRoute. */}
-          <Route element={<Layout viewerId={session?.user?.id} />}>
+              see PR body). Deliberately NOT wrapped in ProtectedRoute.
+              #6494: same viewer key as the manager shell above. A login as another account
+              on /roadmap or /help remounts the sidebar, so it never keeps the previous
+              account's balance or locked sales. */}
+          <Route element={<Layout key={session?.user?.id ?? "guest"} viewerId={session?.user?.id} />}>
             <Route path="help" element={<HelpPage />} />
             <Route path="rules" element={<RulesPage />} />
+            {ContributionLeaderboard && <Route path="roadmap/contributions" element={<I18nReadyGate ns="roadmap"><ContributionLeaderboard /></I18nReadyGate>} />}
             <Route path="patch-notes" element={<PatchNotesPage />} />
             <Route
               path="roadmap"

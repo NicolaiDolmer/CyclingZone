@@ -1,0 +1,43 @@
+{
+  "version": "2.57",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Balance + rytterstatus synlig i auktion-tabben (#48)",
+      "da": {
+        "title": "Ny stats-bar øverst på /auctions",
+        "body": "Ny stats-bar øverst på /auctions: 'Balance', 'Sum af aktive bud', 'Ryttere nu' og 'Projektion'."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Balance + rytterstatus synlig i auktion-tabben (#48)",
+      "da": {
+        "title": "Projektion viser hvor mange ryttere man ville have hv…",
+        "body": "Projektion viser hvor mange ryttere man ville have hvis alle aktive auktioner sluttede med nuværende ledere. Tæller +ryttere man vinder og -ryttere man er ved at sælge."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Balance + rytterstatus synlig i auktion-tabben (#48)",
+      "da": {
+        "title": "Aktive bud-felt viser summen af de bud man aktuelt er…",
+        "body": "Aktive bud-felt viser summen af de bud man aktuelt er ledende på, med antal auktioner angivet underneden."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "topic": "Balance + rytterstatus synlig i auktion-tabben (#48)",
+      "da": {
+        "title": "Balance hentes fra eksisterende teams-query (ingen ny…",
+        "body": "Balance hentes fra eksisterende teams-query (ingen ny datakilde). Rider-count hentes via count-query på riders-tabellen. Division-felt tilføjet til teams-select."
+      }
+    }
+  ]
+}

@@ -6,30 +6,40 @@
 //
 // Kun nøgler i UI_PREF_SCHEMA kan gemmes, og kun med den type de er erklæret med.
 // Alt andet afvises med 400, så tabellen aldrig bliver et frit lager.
+//
+// #9466: hver tabel har to nøgler, de skjulte kolonner og rækkefølgen
+// (tableRegistry.js). Serveren kender ikke tabellernes kolonner og tjekker kun
+// formen; klienten springer ukendte kolonner over og sætter nye på deres
+// standardplads. `prefs` er jsonb, så nye nøgler kræver ingen databaseændring.
+import { TABLE_PREF_KEYS } from "./tableRegistry.js";
 
 /** Nøgle → forventet JS-type. Tilføj kun en nøgle når en flade faktisk læser den. */
 export const UI_PREF_SCHEMA = Object.freeze({
   // #7778: løbssidens ruteprofil skjult (true) eller vist (false/ingen række).
   race_route_hidden: "boolean",
-  // #9074: rytterdatabasens kolonnevælger, de SKJULTE kolonnenøgler kommasepareret
-  // ("" = alle vises). Valget følger spilleren på alle enheder (TASTE P22).
-  table_hidden_columns_rider_database: "string",
+  // #9074/#9466: tabellernes kolonnevalg. Valget følger spilleren på alle enheder (TASTE P22).
+  ...Object.fromEntries(TABLE_PREF_KEYS.map((key) => [key, "string"])),
 });
 
-/** Loft for tekst-værdier, så rækken aldrig bliver et frit lager. */
-export const UI_PREF_STRING_MAX = 500;
+/** Loft for tekst-værdier, så rækken aldrig bliver et frit lager. Rummer ca. 80 kolonnenøgler. */
+export const UI_PREF_STRING_MAX = 1000;
+
+/** Kommaseparerede kolonnenøgler. "+nøgle" = en kolonne, der er skjult som standard, er vist. */
+const COLUMN_LIST = /^(?:\+?[A-Za-z0-9_.:-]{1,60}(?:,\+?[A-Za-z0-9_.:-]{1,60})*)?$/;
 
 function isValidPrefValue(key, value) {
   if (typeof value !== UI_PREF_SCHEMA[key]) return false;
-  return typeof value !== "string" || value.length <= UI_PREF_STRING_MAX;
+  return typeof value !== "string" || (value.length <= UI_PREF_STRING_MAX && COLUMN_LIST.test(value));
 }
 
 export const UI_PREF_KEYS = Object.freeze(Object.keys(UI_PREF_SCHEMA));
 
 /**
- * Tjek et PUT-body ({ prefs: { key: value } }) mod allowlisten.
+ * Tjek et PUT-body ({ prefs: { key: value }, expected?: { key: value | null } }) mod allowlisten.
+ * #9516: `expected` er de værdier, klienten byggede sin ændring på (null = ikke gemt endnu).
+ * Kun nøgler, der også skrives, må stå i den.
  * @param {unknown} body
- * @returns {{ ok: true, patch: Record<string, unknown> } | { ok: false, errorCode: string, error: string }}
+ * @returns {{ ok: true, patch: Record<string, unknown>, expected?: Record<string, unknown> } | { ok: false, errorCode: string, error: string }}
  */
 export function sanitizeUiPrefsPatch(body) {
   const prefs = body && typeof body === "object" ? /** @type {any} */ (body).prefs : null;
@@ -46,7 +56,19 @@ export function sanitizeUiPrefsPatch(body) {
   if (wrongType.length) {
     return { ok: false, errorCode: "ui_prefs_invalid_value", error: `Invalid value for: ${wrongType.join(", ")}` };
   }
-  return { ok: true, patch: Object.fromEntries(keys.map((k) => [k, prefs[k]])) };
+  const patch = Object.fromEntries(keys.map((k) => [k, prefs[k]]));
+  const expected = /** @type {any} */ (body).expected;
+  if (expected === undefined) return { ok: true, patch };
+  if (!expected || typeof expected !== "object" || Array.isArray(expected)) {
+    return { ok: false, errorCode: "ui_prefs_invalid_payload", error: "expected must be an object" };
+  }
+  const badExpected = Object.keys(expected).filter(
+    (k) => !keys.includes(k) || (expected[k] !== null && !isValidPrefValue(k, expected[k])),
+  );
+  if (badExpected.length) {
+    return { ok: false, errorCode: "ui_prefs_invalid_value", error: `Invalid expected value for: ${badExpected.join(", ")}` };
+  }
+  return { ok: true, patch, expected: Object.fromEntries(Object.keys(expected).map((k) => [k, expected[k]])) };
 }
 
 /**
@@ -82,6 +104,17 @@ export function isMissingUiPrefsTable(error) {
  * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean }>}
  */
 export async function readUiPrefs(supabase, userId) {
+  const { stored, available } = await readStoredPrefs(supabase, userId);
+  return { prefs: publicUiPrefs(stored), available };
+}
+
+/**
+ * Den rå gemte række (forlader aldrig serveren).
+ * @param {any} supabase service-role klient
+ * @param {string} userId
+ * @returns {Promise<{ stored: Record<string, unknown>, available: boolean }>}
+ */
+async function readStoredPrefs(supabase, userId) {
   // user_id er tabellens primærnøgle, så der er højst én række.
   const { data, error } = await supabase
     .from("user_ui_prefs")
@@ -89,29 +122,79 @@ export async function readUiPrefs(supabase, userId) {
     .eq("user_id", userId)
     .limit(1);
   if (error) {
-    if (isMissingUiPrefsTable(error)) return { prefs: {}, available: false };
+    if (isMissingUiPrefsTable(error)) return { stored: {}, available: false };
     throw error;
   }
-  const row = Array.isArray(data) ? data[0] : null;
-  return { prefs: publicUiPrefs(row?.prefs), available: true };
+  const prefs = (Array.isArray(data) ? data[0] : null)?.prefs;
+  return { stored: prefs && typeof prefs === "object" && !Array.isArray(prefs) ? prefs : {}, available: true };
 }
 
 /**
- * Læs, flet og skriv. Én bruger skriver kun sin egen række, så flet-i-klienten
- * er nok; samtidige skrivninger fra to enheder giver "sidste vinder" pr. række.
+ * Funktionen fra database/2026-12-18-9516-ui-prefs-merge.sql er ikke migreret endnu
+ * (PGRST202 fra PostgREST, 42883 fra Postgres).
+ * @param {{ code?: string, message?: string } | null | undefined} error
+ */
+function isMissingMergeFunction(error) {
+  if (!error) return false;
+  if (error.code === "PGRST202") return true;
+  if (error.code === "42883") return /merge_user_ui_prefs/.test(String(error.message ?? ""));
+  return /merge_user_ui_prefs/.test(String(error.message ?? "")) && /could not find|does not exist/i.test(String(error.message ?? ""));
+}
+
+/** Har rækken stadig de værdier, klienten byggede sin ændring på? */
+function matchesExpected(stored, expected) {
+  if (!expected) return true;
+  return Object.keys(expected).every((k) => (stored[k] ?? null) === expected[k]);
+}
+
+/**
+ * #9516: flet kun de sendte nøgler ind, i ét låst skridt i databasen
+ * (merge_user_ui_prefs). To samtidige skrivninger til forskellige nøgler taber
+ * ikke hinanden, og en nøgle, som denne version af serveren ikke kender (#9466),
+ * bliver stående.
+ *
+ * Med `expected` skrives kun, hvis nøglerne stadig har de værdier; ellers svares
+ * `conflict` med den aktuelle række, så klienten kan lægge sin ændring oven på den.
  * @param {any} supabase service-role klient
  * @param {string} userId
  * @param {Record<string, unknown>} patch allerede tjekket af sanitizeUiPrefsPatch
- * @param {() => string} [nowIso]
- * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean }>}
+ * @param {Record<string, unknown>} [expected] allerede tjekket af sanitizeUiPrefsPatch
+ * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean, conflict?: true }>}
  */
-export async function writeUiPrefs(supabase, userId, patch, nowIso = () => new Date().toISOString()) {
-  const current = await readUiPrefs(supabase, userId);
-  if (!current.available) return current;
-  const merged = { ...current.prefs, ...patch };
+export async function writeUiPrefs(supabase, userId, patch, expected) {
+  const { data, error } = await supabase.rpc("merge_user_ui_prefs", {
+    p_user_id: userId,
+    p_patch: patch,
+    p_expected: expected ?? null,
+  });
+  if (!error) {
+    const prefs = publicUiPrefs(data?.prefs);
+    return data?.applied === false ? { prefs, available: true, conflict: true } : { prefs, available: true };
+  }
+  // Funktionens navn indeholder tabellens, så den tjekkes først.
+  if (isMissingMergeFunction(error)) return writeUiPrefsWithoutMerge(supabase, userId, patch, expected);
+  if (isMissingUiPrefsTable(error)) return { prefs: {}, available: false };
+  throw error;
+}
+
+/**
+ * Kun indtil migrationen er kørt: den gamle læs-flet-skriv (ikke atomisk).
+ * @param {any} supabase
+ * @param {string} userId
+ * @param {Record<string, unknown>} patch
+ * @param {Record<string, unknown>} [expected]
+ * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean, conflict?: true }>}
+ */
+async function writeUiPrefsWithoutMerge(supabase, userId, patch, expected) {
+  const current = await readStoredPrefs(supabase, userId);
+  if (!current.available) return { prefs: {}, available: false };
+  if (!matchesExpected(current.stored, expected)) {
+    return { prefs: publicUiPrefs(current.stored), available: true, conflict: true };
+  }
+  const merged = { ...current.stored, ...patch };
   const { error } = await supabase
     .from("user_ui_prefs")
-    .upsert({ user_id: userId, prefs: merged, updated_at: nowIso() }, { onConflict: "user_id" });
+    .upsert({ user_id: userId, prefs: merged, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   if (error) {
     if (isMissingUiPrefsTable(error)) return { prefs: {}, available: false };
     throw error;

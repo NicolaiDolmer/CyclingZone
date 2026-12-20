@@ -1,0 +1,92 @@
+{
+  "version": "7.192",
+  "date": "2026-08-25",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Race selection",
+      "en": {
+        "title": "A rider is now tied up for a whole stage race",
+        "body": "A rider entered in a stage race could be picked for another race on a day his own race was not running a stage. He would leave his race halfway through, ride somewhere else and come back. A rider is now held from the first stage to the last, so he cannot appear anywhere else in between. Entries that broke the rule have been removed, and the freed places are left empty for you to fill yourself."
+      },
+      "da": {
+        "title": "En rytter er nu bundet et helt etapeløb igennem",
+        "body": "En rytter i et etapeløb kunne udtages til et andet løb på en dag hvor hans eget løb ikke kørte en etape. Han forlod altså sit løb midtvejs, kørte et andet sted og kom tilbage. Rytteren holdes nu fra første etape til sidste og kan ikke dukke op andre steder undervejs. Udtagelser der brød reglen er fjernet, og de frigjorte pladser står tomme til du selv fylder dem."
+      },
+      "refs": [
+        4217
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Race selection",
+      "en": {
+        "title": "The assistant no longer picks for you",
+        "body": "The assistant used to fill squads on your behalf, including squads you had deliberately cleared and saved. Several of you lost more than an hour of planning to it. It now leaves every managed team alone. Your own auto-pick button works exactly as before, so you can still ask for a suggested squad whenever you want one. AI teams are still filled automatically, otherwise their races would start empty."
+      },
+      "da": {
+        "title": "Assistenten udtager ikke længere for dig",
+        "body": "Assistenten fyldte trupper ud på dine vegne, også trupper du bevidst havde ryddet og gemt. Flere af jer mistede over en times planlægning på den. Den rører nu ikke hold der har en manager. Din egen auto-udtag-knap virker præcis som før, så du kan stadig bede om et forslag når du vil have et. AI-hold fyldes fortsat automatisk, ellers ville deres løb starte tomme."
+      },
+      "refs": [
+        4217,
+        4200,
+        4201
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Races",
+      "en": {
+        "title": "Season 3 runs 28 August to 27 September, with racing every day",
+        "body": "The season was rebuilt after the start moved to Friday 28 August. It now runs 31 race days instead of the 27 originally planned, and every division has racing on every single day. All selections were cleared in the rebuild, so everyone picks their squads again from scratch."
+      },
+      "da": {
+        "title": "Sæson 3 kører 28. august til 27. september, med løb hver dag",
+        "body": "Sæsonen blev bygget om da starten rykkede til fredag 28. august. Den kører nu 31 løbsdage mod de 27 der oprindeligt var planlagt, og hver division har løb på hver eneste dag. Alle udtagelser blev ryddet i ombygningen, så alle udtager deres hold forfra."
+      },
+      "refs": [
+        4218
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Forum",
+      "en": {
+        "title": "Forum threads now show what's actually new",
+        "body": "The thread list sorts by the latest reply instead of when a thread was created, so an old thread with a fresh answer floats back to the top. Unread threads get a small dot, and the same dot shows up next to \"Forum\" in the menu whenever there's unread activity. Reply to someone's thread and they get a notification pointing straight at it (never for your own replies). Reporting a post or reply now needs a short reason."
+      },
+      "da": {
+        "title": "Forum-tråde viser nu hvad der faktisk er nyt",
+        "body": "Trådlisten sorterer efter seneste svar i stedet for hvornår tråden blev oprettet, så en gammel tråd med et frisk svar rykker op igen. Ulæste tråde får en lille prik, og den samme prik vises ved \"Forum\" i menuen, når der er ulæst aktivitet. Svarer du på en andens tråd, får de en notifikation der peger direkte på den (aldrig ved eget svar). At rapportere et opslag eller svar kræver nu en kort begrundelse."
+      },
+      "refs": [
+        4118,
+        3451,
+        3517,
+        3452
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Forum",
+      "en": {
+        "title": "Back a post and quote a reply",
+        "body": "You can now back a post or a reply, so you can agree with someone without writing a whole answer. Every post shows how many managers have backed it. You can also quote a specific reply, which shows a short extract above your own answer and lets the other manager know you replied to them."
+      },
+      "da": {
+        "title": "Bak et indlæg op og citér et svar",
+        "body": "Du kan nu bakke et indlæg eller et svar op, så du kan give nogen ret uden at skrive et helt svar. Hvert indlæg viser hvor mange managere der har bakket op. Du kan også citere et bestemt svar, hvilket viser et kort uddrag over dit eget svar og giver den anden manager besked om at du har svaret."
+      },
+      "refs": [
+        3517
+      ]
+    }
+  ]
+}

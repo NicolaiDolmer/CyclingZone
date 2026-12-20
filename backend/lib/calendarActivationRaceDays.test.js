@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { measureDivisionRaceDayAxes, resolveActivationRaceDayTarget } from "./calendarActivationRaceDays.js";
+import { assertOverflowCalendarFits, measureDivisionRaceDayAxes, measureOverflowRaceDayHorizon, resolveActivationRaceDayTarget } from "./calendarActivationRaceDays.js";
 
 const FROM = new Date("2026-06-29T00:00:00Z");
 
@@ -159,4 +159,45 @@ test("#5272: division-id som tal og streng er den SAMME division", () => {
   });
   assert.equal(m.size, 1, "en blandet nøgletype ville tavst dublere divisionen");
   assert.equal(m.get("8").axisLength, 10);
+});
+
+test("#9307 P6: the extra pool must match every ordinary pool's remaining axis, including unused slots", () => {
+  const ordinaryPoolIds = [1, 2];
+  const stageRows = [
+    ...rows(1, [[7, "2026-06-28"], [8, "2026-06-29"], [12, "2026-07-01"]]),
+    ...rows(2, [[7, "2026-06-28"], [9, "2026-06-29"], [12, "2026-07-01"]]),
+    ...rows(9, [[0, "2026-06-29"], [2, "2026-07-01"]]),
+  ];
+  const horizon = measureOverflowRaceDayHorizon({ stageRows, ordinaryPoolIds, from: FROM });
+  assert.equal(horizon.remainingRaceDays, 5);
+  assert.equal(horizon.lastStageAt, "2026-07-01T12:00:00.000Z");
+  assert.doesNotThrow(() => assertOverflowCalendarFits({
+    horizon, stageRows: rows(9, [[0, "2026-06-29"], [4, "2026-07-01"]]),
+  }));
+  assert.throws(() => assertOverflowCalendarFits({
+    horizon, stageRows: rows(9, [[0, "2026-06-29"], [3, "2026-07-01"]]),
+  }), /remaining race days/);
+  assert.throws(() => assertOverflowCalendarFits({
+    horizon, stageRows: rows(9, [[0, "2026-06-28"], [4, "2026-07-01"]]),
+  }), /calendar window/);
+});
+
+test("#9307 P6: a completed calendar has zero remaining race days", () => {
+  const horizon = measureOverflowRaceDayHorizon({
+    ordinaryPoolIds: [1, 2], from: FROM,
+    stageRows: [...rows(1, [[7, "2026-06-28"]]), ...rows(2, [[7, "2026-06-28"]])],
+  });
+  assert.equal(horizon.remainingRaceDays, 0);
+  assert.doesNotThrow(() => assertOverflowCalendarFits({ horizon, stageRows: [] }));
+  assert.throws(() => assertOverflowCalendarFits({
+    horizon, stageRows: rows(9, [[0, "2026-06-29"]]),
+  }), /calendar window/);
+});
+
+test("#9307 P6: disagreeing ordinary pools do not define one safe remaining horizon", () => {
+  assert.throws(() => measureOverflowRaceDayHorizon({
+    ordinaryPoolIds: [1, 2], from: FROM,
+    stageRows: [...rows(1, [[7, "2026-06-28"], [12, "2026-07-01"]]),
+      ...rows(2, [[7, "2026-06-28"], [13, "2026-07-01"]])],
+  }), /ordinary pool calendars disagree/);
 });

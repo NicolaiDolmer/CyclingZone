@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Today's stages",
     "winner": "Winner: {name}",
-    "standing": "#{rank} of {total} overall",
+    "standing": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {total} overall",
     "standingPending": "Overall position not settled yet",
     "entries": "{count, plural, one {# rider entered} other {# riders entered}}"
   },
@@ -47,6 +47,7 @@
     "subtitle": "Division {division} · {count, plural, one {1 rider} other {# riders}}",
     "incoming": "+{count} in",
     "outgoing": "−{count} out",
+    "contractsExpiring": "{count, plural, one {1 rider's contract expires} other {# riders' contracts expire}} at the season change",
     "lockedInBids": "{value} CZ$ locked in bids"
   },
   "nextActions": {
@@ -100,7 +101,7 @@
       "relegated": "Relegated",
       "maintained": "Held Division {division}"
     },
-    "rankLine": "You finished #{rank} of {size} in Division {division}",
+    "rankLine": "You finished {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {size} in Division {division}",
     "boardConfidence": "Board confidence {percent}%",
     "statsLine": "{points} points · {wins, plural, one {# win} other {# wins}}",
     "cta": "View your season recap",
@@ -136,6 +137,10 @@
     "cta": "Review contracts",
     "letExpire": "I understand, let it expire",
     "dismissAria": "Dismiss for this season"
+  },
+  "contractRow": {
+    "hint": "{count, plural, one {Renew it, or the rider becomes a free agent.} other {Renew them, or they become free agents.}}",
+    "letExpire": "{count, plural, one {I understand, let it expire} other {I understand, let them expire}}"
   },
   "discordNudge": {
     "title": "Get DMs for overbids, transfer offers, and board signals",
@@ -233,10 +238,10 @@
         "breakaway_survived": "{rider} made the breakaway stick and won from out front.",
         "gc_takeover_won": "{rider} took over the race lead from {previousLeader}.",
         "gc_takeover_lost": "{rider} lost the race lead to {newLeader}.",
-        "final_gc": "{rider} finished #{rank} overall.",
-        "favorite_off_day": "{rider} entered the stage as the pre-race favourite but finished #{rank}: {reason, select, jour_sans {an off day} incident {a crash or mechanical} helper_work {a shift spent working for a teammate} other {no clear reason}}.",
+        "final_gc": "{rider} finished {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} overall.",
+        "favorite_off_day": "{rider} entered the stage as the pre-race favourite but finished {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}: {reason, select, jour_sans {an off day} incident {a crash or mechanical} helper_work {a shift spent working for a teammate} other {no clear reason}}.",
         "helper_shift": "{count, plural, one {One teammate gave} other {# teammates gave}} up their own chances to bring {captain} to the front.",
-        "tag_helper_sacrifice": "{rider} gave up his own result, finishing #{rank}, to work for {captain}.",
+        "tag_helper_sacrifice": "{rider} gave up his own result, finishing {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}, to work for {captain}.",
         "form_peak": "{rider} arrived in top form and delivered.",
         "tag_perfect_peak": "{rider} won on the exact stage he peaked for.",
         "tag_peak_day": "{rider} timed his form to peak for this stage.",
@@ -251,7 +256,7 @@
         "tag_gave_everything": "{rider} held nothing back, full effort all the way.",
         "team_day": "{team} put {count} riders in the top 10 today.",
         "breakaway_effort": "{rider} spent the stage in the breakaway, caught just before the line.",
-        "plain_result": "{rider} crossed the line in #{rank}."
+        "plain_result": "{rider} crossed the line in {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}."
       }
     },
     "auctions": {
@@ -297,7 +302,7 @@
       "emptyCta": "View full standings",
       "emptyHint": "Standings update after each completed race day.",
       "aiBadge": "AI",
-      "managerRank": "#{rank} among managers"
+      "managerRank": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} among managers"
     },
     "board": {
       "title": "Board status",
@@ -479,28 +484,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Get started · {completed}/{total} steps complete",
+    "title": "Your first day",
+    "count": "{completed}/{total} done",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(done)",
     "steps": {
-      "first_bid_placed": "Place your first bid",
-      "first_training_run": "Run your first training day",
-      "first_squad_selected": "Select your squad for a race",
-      "board_plan_set": "Negotiate a board plan",
+      "youth_signed": "Sign 6 youth riders",
+      "training_plan_chosen": "Choose a training plan",
+      "first_squad_selected": "Pick riders for your next race",
+      "board_plan_set": "Board plan"
+    },
+    "hints": {
+      "youth_signed": "Starts your junior team. A team needs 6 riders to start in junior races.",
+      "training_plan_chosen": "One plan for the whole squad. You can change it per rider later.",
+      "first_squad_selected": "Senior races are in Planning. Junior races are under Youth races.",
       "board_plan_set_auto": "Your board has set a plan. Take a look."
     },
     "ctas": {
-      "first_bid_placed": "See auctions",
-      "first_training_run": "Go to training",
-      "first_squad_selected": "Go to races",
+      "youth_signed": "Pick {count, plural, one {# rider} other {# riders}}",
+      "training_plan_chosen": "Use recommended plan",
+      "training_plan_chosen_link": "Choose a plan",
+      "first_squad_selected": "Open planning",
       "board_plan_set": "Meet the board"
     },
-    "oneClick": {
-      "primaryCta": "Run this week's training",
-      "secondaryCta": "Pick it myself",
-      "resultLine": "Week run: {count, plural, one {# rider trained} other {# riders trained}}.",
-      "resultLink": "See training",
-      "alreadyRun": "Trained today.",
-      "error": "Could not run this week's training. Try again."
+    "ctasDone": {
+      "youth_signed": "See academy",
+      "training_plan_chosen": "See training",
+      "first_squad_selected": "Open planning",
+      "board_plan_set": "See plan"
     },
+    "planError": "Could not set the plan. Try again.",
     "tour": "Show me how",
     "dismissAria": "Hide"
   },
@@ -518,24 +531,6 @@
       }
     },
     "dismissAria": "Hide"
-  },
-  "devTransition": {
-    "title": "The development view has changed",
-    "intro": "Your riders have not changed. Abilities, ratings and results are exactly as yesterday. Only the number on the profile has changed. Before, it showed a theoretical ceiling. Now it shows both the ceiling and where each rider realistically lands with your training.",
-    "factAbilitiesTitle": "Abilities and results",
-    "factAbilitiesSub": "unchanged for every rider",
-    "factCeilingsTitle": "Ceilings raised",
-    "factCeilingsSub": "for {up} of your {total} riders",
-    "factForecastTitle": "New: projected level",
-    "factForecastSub": "the forecast your training steers",
-    "colRider": "Rider",
-    "colRating": "Rating",
-    "colCeilBefore": "Ceiling before",
-    "colCeilNow": "Ceiling now",
-    "colForecast": "Projected level (new)",
-    "loweredNote": "Some riders sit above their new ceiling on a few abilities. They keep everything and simply hold there. No rider loses a single point.",
-    "helpLink": "How development works",
-    "dismiss": "Got it"
   },
   "surveyInvite": {
     "title": "Help me decide what to build next",

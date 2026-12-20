@@ -43,7 +43,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Verify generated numbering commit
@@ -67,7 +67,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Test the numbered patch notes
@@ -75,7 +75,7 @@ jobs:
 
   # #7582 (CI-hastighed del 2, punkt 4+5): backend-tests er delt i tre:
   #   backend-changes     afgoer om PR'en kan paavirke backend-testene
-  #   backend-test-shard  koerer testene i 3 parallelle dele (--test-shard=i/3)
+  #   backend-test-shard  koerer testene i 3 parallelle dele, fordelt efter maalt tid (#6864)
   #   backend-tests       samle-jobbet med det PAAKRAEVEDE check-navn
   # Samle-jobbet er kun groent naar (a) alle 3 dele er groenne OG hver backend-
   # testfil koerte i praecis een del (talt mod hele listen, se job-summary),
@@ -170,7 +170,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -184,7 +184,8 @@ jobs:
         if: matrix.shard == 1
         run: npx tsc -p tsconfig.engine.json && npx tsc -p tsconfig.routes.json
 
-      # node:test deler selv filerne (--test-shard). Den ekstra reporter skriver
+      # run-tests.js koerer kun denne dels filer, fordelt efter maalt koeretid
+      # (scripts/ci/backend-test-durations.json, #6864). Den ekstra reporter skriver
       # hver koert testfil til $BACKEND_TEST_FILE_LOG, som samle-jobbet taeller.
       - name: Run backend tests (del ${{ matrix.shard }}/3)
         # runner.temp findes kun paa step-niveau, ikke i job-env.
@@ -195,7 +196,7 @@ jobs:
           : > "$BACKEND_TEST_FILE_LOG"
           npm test -- --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=../scripts/ci/backend-test-shards.mjs --test-reporter-destination=stdout \
-            --test-shard=${{ matrix.shard }}/3
+            --backend-shard=${{ matrix.shard }}/3
 
       # #5928: offline recovery replay drives the real training engine; a new
       # engine read without a snapshot table failed unnoticed outside CI (12/10).
@@ -209,6 +210,85 @@ jobs:
       - name: Test cutover preflight pool SQL (#6795)
         if: matrix.shard == 2
         run: node --test --test-reporter=spec ../scripts/preflight-season-cutover.test.mjs
+
+      - name: Check out the pre-cutover main reference (#9302)
+        if: matrix.shard == 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: a375c6a23348e5329f358ef823ddd673bac4fcf1
+          path: .ci-season-main
+          persist-credentials: false
+
+      - name: Run season cutover and recovery on PostgreSQL 17 (#9302)
+        if: matrix.shard == 2
+        env:
+          CZ9302_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9302_PG_PORT: "54834"
+          CZ9302_MAIN_PATH: ${{ github.workspace }}/.ci-season-main
+          CZ9302_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$CZ9302_PG_BIN/initdb" ]]; then
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+              https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+              | sudo tee /etc/apt/sources.list.d/pgdg.list
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-17
+          fi
+          npm ci --prefix "$CZ9302_MAIN_PATH/backend"
+          cd ..
+          node --test --test-reporter=spec scripts/seasonTransitionRank9302.pg.test.mjs
+
+      # Bruger PostgreSQL 17 fra trinnet ovenfor. To forbindelser paa samme tid (PGlite har kun een).
+      - name: Run system release concurrency on PostgreSQL 17 (#9258)
+        if: matrix.shard == 2
+        env:
+          CZ9258_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9258_PG_PORT: "54835"
+          CZ9258_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/systemRelease9258.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Ryddet-maerket i holdudtagelsens RPC under rigtige laase (#9504).
+      - name: Run selection clear-mark locking on PostgreSQL 17 (#9504)
+        if: matrix.shard == 2
+        env:
+          CZ9504_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9504_PG_PORT: auto
+          CZ9504_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/clearMarkInSelection9504.pg.test.js
+      # #9248: samtidighed kraever en rigtig server. PostgreSQL 17 er installeret i trinnet ovenfor.
+      - name: Test race-day slot guard with concurrent writers on PostgreSQL 17 (#9248)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RACE_SLOT_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          # Fri port i stedet for fast 54836 (som #9504's "auto"): en fast port i
+          # Linux' efemere interval kan vaere optaget, og saa doer serveren foer
+          # en eneste proeve koerer (#9597). Loggen vises, hvis starten fejler.
+          RACE_SLOT_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export RACE_SLOT_PG_PORT
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RACE_SLOT_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
+      - name: Run auction no-fall races on PostgreSQL 17 (#9390)
+        if: matrix.shard == 2
+        env:
+          CZ9390_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9390_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/auctionNoFall9390.pg17.test.js
 
       - name: Lint backend
         if: matrix.shard == 2
@@ -332,7 +412,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -460,6 +540,19 @@ jobs:
         if: matrix.variant == 'standard'
         run: npm test -- --test-reporter=spec
 
+      # #9085: proever af skaermdele (komponenter og hooks) i en DOM med Vitest +
+      # Testing Library + MSW. `npm test` ovenfor er stadig ren logik (node --test);
+      # Vitest tager kun frontend/tests/ui/**/*.vitest.{ts,tsx} (vitest.config.ts).
+      # Typetjekket staar foerst: det fanger et API, der har skiftet navn i en ny
+      # version af Vitest, Testing Library eller MSW, foer en proeve koerer forkert.
+      - name: Type-check UI component tests (#9085)
+        if: matrix.variant == 'standard'
+        run: npm run typecheck:ui
+
+      - name: Run UI component tests (Vitest, #9085)
+        if: matrix.variant == 'standard'
+        run: npm run test:ui
+
       # #4595: buildet koeres med MARKOER-env, saa det naeste trin kan bevise at
       # ingen deploy-unik streng endte i en hashet asset. Vaerdierne skal matche
       # MARKERS i scripts/check-build-determinism.mjs (guarden fejler hvis de
@@ -486,6 +579,13 @@ jobs:
         if: matrix.variant == 'standard'
         working-directory: .
         run: node scripts/check-build-determinism.mjs
+
+      # #9093: browser-gulvet (Baseline Widely available, ejer 3/12 #9073).
+      # Ny CSS/JS uden for gulvet uden fallback faelder; tallene maa kun falde.
+      - name: Browser floor gate (#9093)
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/check-browser-baseline.test.mjs && node scripts/check-browser-baseline.mjs
 
       # #2423: gaten maaler det BYGGEDE output, ikke konfigurationen. Den fejler
       # hvis nogen bygget URL baerer "?dpl=" — praecis den omskrivning der
@@ -688,7 +788,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -727,6 +827,9 @@ jobs:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    # #9384: jobbet tager normalt ca. 11 min. Uden graense hang det 4 t 20 min
+    # 15/12 og stoppede merge-koeen; 20 min stopper et haeng og melder det roedt.
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -761,7 +864,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -832,9 +935,9 @@ jobs:
           CZ_RELEASE_ASSETS_LOCAL_DIR: release-store
         run: |
           node --test scripts/upload-release-assets.test.mjs scripts/carry-forward-assets.test.mjs
-          cp -r build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
+          cp -R build-a build-a-old && echo '{"release":"1111","frontend":"ci-release-a"}' > build-a-old/version.json
           node scripts/upload-release-assets.mjs --dist build-a-old
-          cp -r build-b build-b-carried && rm -rf build-b-carried/assets/*
+          cp -R build-b build-b-carried && rm -rf build-b-carried/assets/*
           node scripts/carry-forward-assets.mjs --dist build-b-carried
           node scripts/compare-build-manifests.mjs build-a build-b-carried --expect-superset
 
@@ -862,7 +965,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -902,13 +1005,17 @@ jobs:
     # dependabot-exceptions-guard): de foerste ni er required status checks,
     # de sidste tre var ikke blandt #4505's ti navngivne kandidater.
     steps:
+      # fetch-depth: 2 (#9574): ny-fil-vagten differ HEAD^1...HEAD. Paa en PR er
+      # HEAD merge-committen og HEAD^1 base-grenen, saa diffen er praecis PR'ens
+      # aendringer; i merge-koeen og paa main er HEAD^1 den forrige main.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1223,6 +1330,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test scripts/preflight-static-guard-parity.test.mjs
 
+      # #9574: ny-fil-reglen (nye frontend-filer er .ts/.tsx) koerer baade i
+      # preflight og her; foerst dens proever, saa vagten selv. Kun node og git.
+      - name: Test new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node --test scripts/ci/check-new-frontend-ts.test.mjs
+
+      # Selve vagten mod PR'ens diff; --strict, saa en manglende HEAD^1 giver
+      # rødt i stedet for et falsk grønt "sprunget over".
+      - name: Run new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/check-new-frontend-ts.mjs HEAD^1 --strict
+
   ops-script-tests:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
@@ -1248,7 +1367,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -1311,10 +1430,16 @@ jobs:
           node scripts/check-workflow-draft-skip.mjs
           node --test scripts/check-workflow-draft-skip.test.mjs
 
+      - name: Test CodeQL PR gate + kraevede checks i toget (#9079)
+        run: node --test scripts/codeql-pr-gate.test.mjs scripts/lib/pr-checks.test.mjs
+
+      - name: Test planlagte tjek roede to gange i traek (#8331)
+        run: node --test scripts/scheduled-red-twice.test.mjs
+
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.
       - name: Test Dependabot dev-lockfil-klassifikation (#9188)
-        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs
+        run: node --test scripts/dependabot-auto-merge-devlock.test.mjs scripts/merge-autotrain.test.mjs
 
   migration-idempotency:
     needs: patch-notes-mode
@@ -1335,7 +1460,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1410,7 +1535,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1445,12 +1570,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
       - name: Test dependabot-exceptions guard
-        run: node --test scripts/check-dependabot-exceptions.test.mjs
+        run: node --test scripts/check-dependabot-exceptions.test.mjs scripts/dependabot-major-issues.test.mjs
 
       - name: Run dependabot-exceptions guard
         run: node scripts/check-dependabot-exceptions.mjs
@@ -1473,7 +1598,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1504,7 +1629,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1532,7 +1657,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1560,7 +1685,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1591,7 +1716,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1620,7 +1745,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1647,7 +1772,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1682,7 +1807,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1711,7 +1836,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -1767,7 +1892,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

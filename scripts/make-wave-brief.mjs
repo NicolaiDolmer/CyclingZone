@@ -47,6 +47,7 @@ import { pathToFileURL } from "node:url";
 // derfor maa spejle konstanten manuelt) - saa den importerer INVESTIGATE_TIMEOUT_MINUTES
 // direkte fra kilden i stedet for endnu en spejling (#5220).
 import { WAVE_FREEZE } from "./wave-freeze.mjs";
+import { checkDesignReferences, formatMissing } from "./lib/design-references.mjs";
 
 const DEFAULT_WORKTREES_ROOT = "C:\\Dev\\CyclingZone-worktrees";
 
@@ -84,7 +85,7 @@ function reglerBlok(wd, branch, scratchDir, msgFile, ownNodeModules) {
     // Derfor: egen mappe pr. lane, og branch-slug i selve filnavnet.
     `- Din scratch-mappe er \`${scratchDir}\` - ALLE midlertidige filer laegges DER, aldrig i en delt temp-mappe og aldrig i worktreet. Commit-besked-filen er \`${msgFile}\` (uden for worktreet, med branch-slug i navnet, saa en anden lane ikke kan overskrive den).`,
     "- `git add <konkrete filer>`, ALDRIG `git add -A` (lint-staged-pitfall sweeper untracked ind).",
-    "- Ingen patch note i denne PR - boelger samler patch notes ved close-out (undgaar merge-konflikter i patchNotes.js). Aflever patch note-tekst (EN foerst, DA under) i din slutrapport i stedet.",
+    "- Ingen patch note i denne PR - boelger samler patch notes ved close-out (undgaar dubletter i patch-notes/pending/). Aflever patch note-tekst (EN foerst, DA under) i din slutrapport i stedet.",
     // 18/9 (dagboelgen): to workers lagde balance-tal i docs/audits/ og holdnavne +
     // et Discord-brugernavn i en fair-play-rapport/PR-body. Orkestratorens brief
     // bad selv om rapporten i docs/audits/. Postmortem:
@@ -324,6 +325,9 @@ export function generateBrief(config) {
   const branch = requireField(config, "branch");
   const title = requireField(config, "title");
   const scopeText = config.scopeText || "";
+  // #9289 punkt 7: design-, UI- og portraetspor starter aldrig uden referencer.
+  const refs = checkDesignReferences(scopeText, { title });
+  if (!refs.ok) throw new Error(formatMissing(`make-wave-brief: sporet #${issue}`, refs.missing));
   const ownership = config.ownership || [];
   const tier = config.tier === "FULL" ? "FULL" : "TARGETED";
   const verifyCommands = config.verifyCommands || [];

@@ -172,12 +172,14 @@
     "unreadForum": "Nouvelle activité sur le forum",
     "unreadRoadmap": "Nouveaux points sur la feuille de route",
     "selectionReminder": "Sélection de l'effectif manquante avant la date limite",
-    "selectionReminderUrgent": "Ton équipe ne prendra pas le départ"
+    "selectionReminderUrgent": "Ton équipe ne prendra pas le départ",
+    "scrollableContent": "Contenu défilant"
   },
   "leaderBadge": "Leader",
   "betaBadge": "Bêta",
   "amountInput": {
     "invalid": "Saisis un nombre entier, par exemple 150000 ou 150.000",
+    "tooLarge": "Le montant est trop élevé. Le maximum est de {max} CZ$",
     "parsedPreview": "= {amount} CZ$"
   },
   "table": {
@@ -191,7 +193,37 @@
       "columns": "Colonnes",
       "close": "Fermer",
       "swapHint": "Touchez une colonne pour l'ajouter. Celle ajoutée en premier disparaît.",
-      "savedFilters": "Filtres enregistrés"
+      "savedFilters": "Filtres enregistrés",
+      "showAll": "Tout afficher",
+      "hideAll": "Tout masquer",
+      "otherGroup": "Autres"
+    },
+    "columns": {
+      "reset": "Revenir à l'affichage standard",
+      "shownTitle": "Affichées",
+      "hiddenTitle": "Masquées",
+      "alwaysFirst": "Toujours en premier",
+      "done": "Terminé",
+      "hide": "Masquer {column}",
+      "show": "Afficher {column}",
+      "nowHidden": "La colonne {column} est masquée",
+      "nowShown": "La colonne {column} est affichée",
+      "hintDrag": "Fais glisser une colonne pour la déplacer, ou utilise les touches fléchées.",
+      "hintPhone": "Les {shown} premières colonnes sont affichées à côté du nom. Ton choix ici ne change que le tableau sur ton téléphone.",
+      "move": "Déplacer {column}",
+      "moveUp": "Monter {column}",
+      "moveDown": "Descendre {column}",
+      "moved": "{column} est maintenant numéro {position} sur {total}",
+      "moveKeys": "Maj avec la flèche gauche ou droite déplace la colonne",
+      "resetDone": "Les colonnes sont revenues à l'ordre standard",
+      "notSaved": "Ton choix de colonnes n'a pas été enregistré.",
+      "notSavedFull": "Il n'y a plus de place pour enregistrer d'autres colonnes. Reviens à l'affichage standard et réessaie.",
+      "retry": "Réessayer"
+    },
+    "view": {
+      "label": "Colonnes du tableau",
+      "overview": "Aperçu",
+      "abilities": "Aptitudes"
     }
   },
   "expectedDivision": {
@@ -246,10 +278,6 @@
       "later": "Pas maintenant",
       "done": "C'est fait. Tu peux le changer à tout moment dans Profil, Notifications."
     },
-    "inboxCard": {
-      "title": "Sois prévenu quand on surenchérit sur toi",
-      "body": "Je te préviens si quelqu’un surenchérit sur toi dans la dernière minute d’une enchère ou t’envoie une offre de transfert. Par défaut, rien entre 22:00 et 08:00."
-    },
     "colTopic": "Sujet",
     "colPush": "Push",
     "colEmail": "E-mail",
@@ -286,6 +314,30 @@
         "pending": "Signature du contrat de sponsoring",
         "done": "Contrat de sponsoring signé"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "description": "Déplace-toi plus vite dans le jeu. Tout fonctionne toujours à la souris et au toucher.",
+    "then": "puis",
+    "groups": {
+      "general": "Général",
+      "navigation": "Aller à une page"
+    },
+    "items": {
+      "overview": "Afficher tous les raccourcis",
+      "search": "Rechercher sur cette page",
+      "searchNote": "Uniquement sur les pages avec un champ de recherche. Dans Firefox, il remplace la recherche rapide.",
+      "goDashboard": "Tableau de bord",
+      "goTeam": "Mon équipe",
+      "goTraining": "Entraînement quotidien",
+      "goPlanning": "Planification",
+      "goRiders": "Coureurs",
+      "goResults": "Aperçu"
+    },
+    "singleKeys": {
+      "label": "Raccourcis à une seule touche",
+      "hint": "Désactive-les si tu utilises un lecteur d'écran ou la commande vocale. <key>Ctrl</key> ou <key>Cmd</key> avec <key>/</key> ouvre toujours cette liste."
     }
   }
 }

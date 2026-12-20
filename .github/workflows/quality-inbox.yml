@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -39,6 +39,11 @@ jobs:
         run: |
           pwsh -NoProfile -File scripts/agent-doctor.ps1 -Json | Out-File -Encoding utf8 agent-doctor.json
           Get-Content agent-doctor.json
+          # Fund (exit 1) hoerer til i issuet nedenfor og maa ikke stoppe jobbet foer det
+          # er skrevet (#8331). Kun en manglende eller ulaeselig rapport er en fejl.
+          $report = Get-Content agent-doctor.json -Raw | ConvertFrom-Json -ErrorAction Stop
+          if (-not $report.summary) { Write-Error 'agent-doctor gav ingen rapport'; exit 1 }
+          exit 0
 
       - name: Open or update Quality Inbox issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9

@@ -34,8 +34,8 @@
 // Skalerings-præmis (CLAUDE.md): ingen kode-loops over fast manager-antal —
 // vi loader kun human teams fra DB og itererer dem dynamisk.
 
+import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import {
-  BOARD_IDENTITY_RIDER_SELECT,
   ONBOARDING_PLAN_SEQUENCE,
 } from "./boardConstants.js";
 import {
@@ -831,7 +831,7 @@ async function autoAcceptPendingPlan({
 async function buildDefaultAutoAcceptGoals({ supabase, team, planType, focus, identityBasis, dnaKey, existingBoard }) {
   // Load riders + standing til mål-generering.
   const [ridersRes, standingRes] = await Promise.all([
-    supabase.from("riders").select(BOARD_IDENTITY_RIDER_SELECT).eq("team_id", team.id),
+    supabase.from("riders").select(await resolveBoardIdentityRiderSelect(supabase)).eq("team_id", team.id),
     supabase.from("season_standings").select("*").eq("team_id", team.id)
       .order("updated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);

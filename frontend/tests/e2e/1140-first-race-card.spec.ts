@@ -9,7 +9,7 @@
 //      intet nyt kort).
 //   2) Flag taendt: kortet staar oeverst med loebsnavn, starttid i spillerens
 //      tidszone, tre linjer og den ENE guld-knap; "Pick your race squad" er
-//      skjult; "Next move" er uroert; "Get started" staar nedenunder, nedtonet.
+//      skjult; "Next move" er uroert; "Your first day" (#8939, tidl. "Get started") staar nedenunder, nedtonet.
 //   3) ?preview=first-race sendes videre til serveren, og kun et svar med
 //      visible:true giver et kort.
 //   4) Saertilfaelde: loeb allerede startet (ingen guld-knap), saesonpause
@@ -81,7 +81,7 @@ async function mockNoResult(page: Page) {
   });
 }
 
-// ...og er midt i onboarding (1 af 4 trin), som i mockuppen: "Get started" er synligt.
+// ...og er midt i onboarding (1 af 4 trin), som i mockuppen: "Your first day" (#8939, tidl. "Get started") er synligt.
 async function mockOnboardingOpen(page: Page) {
   await page.route("**/api/me/onboarding-progress", (route: Route) => {
     const request = route.request();
@@ -200,8 +200,8 @@ for (const size of SIZES) {
     await expect(page.getByText("How your team did")).toHaveCount(0);
     await expect(page.getByText("Your riders haven")).toHaveCount(0);
 
-    // Kortet staar over "Get started", som er nedtonet.
-    const started = page.getByText(/Get started/).first();
+    // Kortet staar over "Your first day" (#8939), som er nedtonet.
+    const started = page.getByText(/Your first day/).first();
     await expect(started).toBeVisible();
     const cardBox = await card.boundingBox();
     const startedBox = await started.boundingBox();

@@ -1071,3 +1071,18 @@ test('#6765 a deferred caller during reserve shadow cannot duplicate its admissi
   assert.equal(attemptedBeforeRelease, 1, 'only one reserve caller owns the writer slot');
   assert.equal(batches, 1);
 });
+
+// #9435 kontrol 18/12 (P1): kl. 00.05 er det gårsdagen, natten har afregnet. Et hold, der
+// stadig mangler gårsdagen (partial), skal holde ranglisten tilbage, selv om dagens dato
+// ikke har noget i gang.
+test("#9435 ranglistevagten ser afregningsdatoen: gårsdagens partial holder refreshen tilbage", async () => {
+  __resetRankingRefreshStateForTests();
+  const night = new Date("2026-12-22T23:05:00Z"); // 00.05 dansk tid den 23/12
+  const supabase = createMockSupabase({ workRows: [{ tick_date: "2026-12-22", status: "partial" }] });
+  const result = await refreshRankingsAfterTrainingSettlement({
+    supabase, now: night, testNowFn: () => night, heartbeatNowFn: () => night, clock: () => 0, logger: quietLogger, legacyHoldMs: 0,
+    settlementDates: ["2026-12-22"],
+  });
+  assert.equal(result, "deferred");
+  assert.deepEqual(supabase.workQueries[0].filters[0], ["in", "tick_date", ["2026-12-23", "2026-12-22"]]);
+});

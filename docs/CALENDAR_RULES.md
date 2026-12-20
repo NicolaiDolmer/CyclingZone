@@ -15,7 +15,7 @@ Reglerne lå før spredt over seks filer med hver sin dato og issue-reference. D
 
 Alle kalenderregler på ét sted: én række pr. niveau, én kolonne pr. løbstype. Hver celle peger på paragraffen hvor reglen, tallet, filen og begrundelsen står. Ændrer du en regel, ændrer du den i paragraffen **og** her. "—" betyder at løbstypen ikke findes på niveauet. **Fra S6** betyder at reglen kun binder kalendere bygget fra S6 (`calendarPlacementRulesForSeason`, `calendarTierCaps.js`); S3-S5 dømmes efter de regler de blev bygget med.
 
-**Gælder alle seniorniveauer og alle løbstyper:** løb hver kalenderdag (§2, 25/8) · eksakt kvote = density × løbsdatoer (§1b, 3/9) · samme antal løbsdage i alle fire divisioner, S6 = 140 (§1d, ejer 26/11) · én rytter ét løb pr. løbsdag (§2b, 25/8) · højst 5 datoer i træk uden endagsløb og uden etapeløb (§1a R16, 27/9) · **sæsonens sidste løbsdag har kun endagsløb** (§2, fra S6, ejer 26/11) · S6-vindue mandag 30/11 → lørdag 26/12 = 27 løbsdatoer, låst, med løb i julen (§2, ejer 26/11).
+**Gælder alle seniorniveauer og alle løbstyper:** løb hver kalenderdag i løbsvinduet (§2, 25/8) · eksakt kvote = density × løbsdatoer (§1b, 3/9) · samme antal løbsdage i alle fire divisioner, S6 = 140 (§1d, ejer 26/11) · én rytter ét løb pr. løbsdag (§2b, 25/8) · højst 5 datoer i træk uden endagsløb og uden etapeløb (§1a R16, 27/9) · **sæsonens sidste løbsdag har kun endagsløb** (§2, fra S6, ejer 26/11) · S6-vindue mandag 30/11 → lørdag 26/12 = 27 løbsdatoer, låst, med løb i julen (§2, ejer 26/11).
 
 | Niveau | Hele kalenderen | Monument | Endagsløb | Etapeløb | Grand Tour | World Tour-klasse |
 |---|---|---|---|---|---|---|
@@ -276,16 +276,46 @@ Alle puljer i en division kører stadig den samme kalender (#2276), så D4's lø
 
 `stageScheduler.js` kører højst `max(62, ceil(dagens planlagte etaper × 1,5))` scheduler-etaper pr. dansk døgn, for alle trupper tilsammen. 62 er gulvet (fuld seniorpyramide 41 + 50 %). "Planlagt" = `race_stage_schedule`-rækker med `scheduled_at` i døgnet [midnat, næste midnat), uden status-filter, så loftet ikke skrumper i løbet af dagen. Fejler tællingen, gælder gulvet (logget og sendt til Sentry én gang pr. døgn). Loftet er et værn mod en løbsk loop, ikke pacing: kalenderen bestemmer tempoet. Lasttesten (#6275) målte 57 planlagte etaper på de travleste dage allerede ved 1x.
 
+Fra S7 måler generatoren de pakkede træningspladser før dato-loftet. Seniorkalenderen skal have fem pladser og mindst én etape på hver løbsdato. Ungdomsløbene kan have løbsfrie datoer, og hver etapes plads skal høre til dens kalenderdato. Kalenderkontrollen afviser mere end fem etapepositioner i samme pulje på samme dato, også hvis to etaper deler en plads. [Ejerens valg om sjette etape](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7517626838). Før aktivering kontrolleres det gemte skema for aktive manageres puljer. Kun sæsonens første søndag er overgangsdag. S22 kræver atomisk publicering af aktiv sæson, rangliste og træningsåbning efter bekræftet sæsonafslutning, nulstillinger og planoverførsel. Admin, script og det automatiske skifte bruger samme kalenderkontrol før publiceringen. Databasetrinnet kontrollerer også antallet af faktiske etapepositioner i transaktionen. Publiceringen afventer varige afslutnings- og nulstillingsbeviser. [Ejerens præcisering](https://github.com/NicolaiDolmer/CyclingZone/issues/9302#issuecomment-7515610913).
+
+### Forberedelse og publicering fra S7
+
+Cron læser `season_cutover_enabled` frisk før hvert forsøg. Fravær, læsefejl og en slukket værdi holder automatisk sæsonskifte lukket. Ejeren beslutter aktivering i drift. Sæsonskiftets manuelle admin- og scriptindgange kræver fortsat afgangsbeviser og den samme publiceringsport.
+
+**Skiftet starter kl. 17 (ejer 16/12, #9435).** `app_config.season_transition_planned_at` er starttidspunktet, dog aldrig før kl. 17 dansk tid, heller ikke hvis kalenderbygningen har gemt et tidligere klokkeslæt. Porten (`seasonCutoverStart9435.js`) sidder i `withSeasonCutoverWorker` og gælder derfor både cron, adminknapper og script. Et nyt skifte kræver, at tidspunktet er nået, og at det ligger på den afsluttende sæsons sidste træningsdato. Mangler det, er det ugyldigt, eller er det en rest fra en tidligere sæson, starter skiftet ikke. Et skifte, der allerede er i gang, kan altid genoptages.
+
+Derefter skal alle løb, resultater, auktioner, handler, frigivelser, holdte beløb og tidligere træningsdatoer være afsluttet. Skiftet har sit eget minutjob (`seasonCutoverTick9435.js`), så en fejl i træningens afregning ikke holder det tilbage. Jobbet sender kl. 16.45 og 16.55 en liste over det, der mangler, en alarm med årsag, hvis skiftet venter, fejler eller går i stå efter kl. 17, og en besked, når den nye sæson er åben.
+
+Tilsigtede afvigelser fra den gamle kæde på `origin/main` (`349ddb1d7`):
+
+| Trin | Gammel kæde | Fælles kæde fra S7 |
+| --- | --- | --- |
+| Aktiv sæson | S7 bliver aktiv før starttrinnene. | S6 er aktiv under starttrinnene. S7 er kommende, indtil status, rangliste og træningsadgang kan publiceres samlet. |
+| Sponsor og løn | Beregnes med S7 aktiv. | Får S7-id og nummer direkte. Sponsorens forrige slutstilling hentes fra S6. |
+| Kontrakter | Sponsorfornyelse bruger næste sæson. AI-fornyelse og udløb bruger den afgående sæson. | Samme eksplicitte sæsonvalg. Visning af sponsortilbud kan stadig se den aktive kalender. Vedvarende kontraktberegning bruger målsæsonens etaper. |
+| Bestyrelse og akademi | Testreset og akademiets afledning kan læse den aktive sæson. | Testreset, ungdomsoprykning, optag og kandidat-afledning får S7 eksplicit. |
+| Progression, kalender og tilmelding | Kaldes efter aktivering og får S7. | Samme målsæson gives eksplicit, mens den stadig er kommende. |
+| Træningsplaner | Fortsættende aktive planer kopieres som del af den gamle kæde. | Publiceringen kopierer de senest gemte planer inklusive hvile og åbner træning i samme transaktion. Et valg, der allerede er gemt for målsæsonen, bevares. Fejler publiceringen, kan planer redigeres i den aktive sæson og følger med ved næste forsøg. |
+| Rangliste | Rollover ligger før starttrinnene. | Den eksisterende rangberegning køres til sidst, i publiceringstransaktionen sammen med sæsonstatusserne. Sponsor og løn anvender slutstillingen og læser ikke den nye globale rangliste. |
+| Efter publicering | Spiller- og Discord-beskeder sendes fra skiftekaldet. | Spillerbeskeder har varige sæsonnøgler. Discord-hændelser lægges i den eksisterende outbox med en varig kvittering. |
+
+Den uafbrudte PG17-prøve i `scripts/seasonTransitionRank9302.pg.test.mjs` bruger to kopier af samme syntetiske S6→S7-fixture. Hovedgrenens kode er fastlåst til `a375c6a23` og kører med de fælles migrationer. S7-kæden bruger desuden #9302-migrationerne. Før løn og sponsor er S7 aktiv med et færdigt ranglistesnapshot på main. Med #9302 er S6 aktiv, og S7-snapshottet er tomt indtil publicering. Ved afslutning sammenligner testen ranglisterækker, slutstilling, puljer, bestyrelsens tællere, finansposteringer og saldi samt rytternes kontrakter, tilstand og progression. Den gamle admin-afslutning bruger sin kørselsdato som S6-slutdato, mens den fælles kæde udleder den fra S7-starten. I fixturen afsluttes S6 den 26/12, og S7 starter den 27/12 i begge forløb. Main lader hvileplanen blive i S6. #9302 fører den også med over i S7. Kalendrene er lagt ind før prøven, og akademi og opfyldning med nye AI-hold måles ikke her.
+
+En tredje kopi af samme fixture gennemløber S7-kæden med reelle processtop. Prøven afbryder blandt andet efter den første af to divisionsflytninger i `processSeasonEnd`. Det andet hold flyttes under genoptagelsen, hvorefter sluttilstanden sammenlignes med den uafbrudte S7-kæde.
+
+Tabellen beskriver kontrakt og rækkefølge. Sammenligningen af genoptagelse med en uafbrudt fixture handler om den fælles kæde fra S7.
+
 ## 2. Sæsonens rammer
 
 | Regel | Værdi | Låst | Kilde |
 |---|---|---|---|
+| **Sæsonvindue fra S7** | 28 kalenderdatoer fra søndag til lørdag. Søndag er overgangsdag i den nye sæson uden løb. Første løbsdato er mandag og vinduet har 27 løbsdatoer. | **ejer 8/12** | [#9289](https://github.com/NicolaiDolmer/CyclingZone/issues/9289), [#9302](https://github.com/NicolaiDolmer/CyclingZone/issues/9302), `resolveSeasonWindow` i `calendarStartDate.js` |
 | **Løbsdatoer, sæson 6** | **27** (man 30/11 → **lør** 26/12), **med løb i julen** | **ejer 26/11** | [#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), `SEASON_RACE_DAYS_DEFAULT` + `SEASON_RACE_DATES` i `calendarStartDate.js`; mål 140 løbsdage i `SEASON_RACE_DAY_TARGET` (§1d) |
 | **Sæsonen slutter med endagsløb, fra S6** | sæsonens sidste løbsdag med løb bærer kun endagsløb; Vueltaen er aldrig sidste løb | **ejer 26/11** | #5841, binding R19 i `raceCalendarLanePacker.js`, gate `detectSeasonPlacementRuleViolations` |
 | **Løbsdatoer, sæson 5** | **32** (ons 28/10 → **lør** 28/11) | **14/10** | [#5833](https://github.com/NicolaiDolmer/CyclingZone/issues/5833) (forum-afstemning). Ikke i `SEASON_RACE_DAYS_DEFAULT`: `--last-day 2026-11-28` skal med ved `--apply` |
 | **Løbsdatoer, sæson 4** | **28** (man 28/9 → søn 25/10) | **3/9** | [#4270](https://github.com/NicolaiDolmer/CyclingZone/issues/4270), `SEASON_RACE_DAYS_DEFAULT` i `calendarStartDate.js` |
 | Løbsdatoer pr. sæson (S3) | 31 (28/8-27/9) | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
-| **Løb hver kalenderdag** | **ingen løbsfri dage inde i sæsonen — i ALLE divisioner** | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
+| **Løb hver kalenderdag** | **ingen løbsfri dage inde i løbsvinduet i seniordivisionerne. Fra S7 ligger overgangsdagen før første løbsdato.** | 25/8 | [#4218](https://github.com/NicolaiDolmer/CyclingZone/issues/4215) |
 | **Sæsonen slutter, fra S5** | **altid en lørdag** (erstatter søndagsreglen fra S5; søndag afvises) | **14/10** | [#5833](https://github.com/NicolaiDolmer/CyclingZone/issues/5833), `seasonFinishWeekday` i `calendarStartDate.js` |
 | Sæsonen slutter, S1-S4 | altid en søndag (uændret; S4 slutter søndag 25/10) | 23/8 | [#4131](https://github.com/NicolaiDolmer/CyclingZone/issues/4131) |
 | Bufferdag efter cutover | 1 dag uden løb | 18/8 | [#3467](https://github.com/NicolaiDolmer/CyclingZone/issues/3467) |
@@ -393,6 +423,10 @@ Trin 4 findes kun fordi §2c blev ændret 19/9. Det er en **sletning** af sæson
 løb og kalender-form, og den kræver sit eget ejer-go — ikke det samme go som trin 3. Kør
 altid trin 1 igen umiddelbart før: erstatnings-gatens tal er en måling, ikke en hukommelse.
 
+### Samme faste frø på alle veje (fra S7, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431))
+
+Frøet afgør hvilke løb en division får. Værktøjet bygger med `FIXED_CALENDAR_SEED` (`calendarTierCaps.js`), som også er materializerens default. Admin-knappen og dens preview brugte sæsonnummeret som frø og kunne derfor bygge en anden kalender end den, ejeren havde set. Fra S7 bruger de samme faste frø (`calendarSeedForSeason`), og admin-vejen afviser at skrive med et andet. Et andet frø er kun til måling: det kan flytte et af Division 1's løb, som ungdommens mini-udgaver hænger på.
+
 ### Ejeren ser kalenderen før `--apply` (`--dump-plan`, 15/10)
 
 `--dump-plan <fil>` gemmer tørkørslens plan som JSON (samme plan som `--apply` skriver: løb, etaper, tider, profiler pr. division). Den bruges til at vise ejeren kalenderen visuelt og holde den op mod forrige sæson, før skrivningen godkendes (S5 15/10). Flaget kræver en filsti og stopper ellers med exit 2, før der planlægges. Det skriver kun en lokal fil og ændrer intet i prod.
@@ -469,7 +503,7 @@ scriptet. `TIER_GAME_DAY_QUOTA`s 140/112/84/56 bruges ikke af denne vej.
 | Ingen GT-start på sæsonens første dag (§3, #5802) | scorecardet (stopper `--apply`) | **ingen** - ejer-regel |
 | Kvote-hul > 3 løbsdage | `gatePlan` | **ingen** |
 | K-B-komposition, sæson (§6) | `gatePlan` | `--allow-composition-drift` |
-| K-B-komposition, pr. division (§6) | `gatePlan` | `--allow-tier-composition-drift` |
+| K-B-komposition, pr. division (§6) | `gatePlan` | `--allow-tier-composition-drift` til og med S6; **ingen** fra S7 (#9431) |
 | Finale-bånd (§7b) | scorecardet | `--allow-finale-drift` |
 | Uniforme mål (§6b) | scorecardet | `--allow-uniform-target-drift` |
 
@@ -504,6 +538,13 @@ frem til S4-cutoveren 27.-28/9 — samme cutover-vindue som sæson-rækken ovenf
 ---
 
 ## 2e. En pulje der aktiveres MIDT i sæsonen ([#5272](https://github.com/NicolaiDolmer/CyclingZone/issues/5272))
+
+**Sæsonafgrænset ekstrapulje (#9307).** Ved smart signup arver den nye seniorpulje
+de hele, endnu ikke startede løb fra en ordinær pulje i samme division. Datoer og
+etapeprofiler bevares. Løbsdagsindeks forskydes til den nye puljes resterende akse,
+inklusive ubrugte pladser, og målet skal stemme med de ordinære puljer. En afviklet
+etape eller en allerede startet etaperække kopieres ikke. Løbene publiceres i samme
+transaktion som puljen og holdene.
 
 `reconcilePoolCalendarOnActivation` (`backend/lib/tierCalendarMaterializer.js`) bygger
 kalenderen for en pulje der vågner efter sæsonen er gået i gang — §2c's ene undtagelse fra
@@ -573,7 +614,7 @@ Den nye sæsons første løbsdag har ingen fast tabel: dens slots presses sammen
 - **Hvilken dag er "sidste løbsdag".** Materializerens `seasonLastRaceDay`: `buildSeasonCalendar.js` sender §2-vinduets sidste dag (S4: søndag 25/10; S5: lørdag 28/11). Reglen rammer datoen, ikke en ugedag, så lørdagsslutningen fra S5 (#5833) krævede ingen ændring her. Uden værdi bruges kalenderens sidste dato (`lastCalendarDay(from, realDays)`), som er den samme dag; i en midt-sæson-aktivering (§2e) slutter horisonten på sæsonens sidste etape-dato, så en pulje der vågner midt i sæsonen også slutter kl. 15 den dag. `null` slår reglen fra.
 - **Antal slots, baner og datoer er urørte.** En dag har stadig præcis `density` slots (§1), bane k kører stadig i slot k, og det er kun klokkeslættet der flytter sig. Den gyldne kalender-diff er derfor uændret (den måler datoer), og alle §1-§7-gates er de samme. Sidste løbsdag starter som normalt; kun dens sidste etaper rykker frem.
 - **Beviset i dry-runnet.** Sektionen "#5592 planlægningsvindue ved sæsonskiftet" tæller pr. division de datoer hvor en etape ikke ligger på de normale slots (`datesOffNormalSlots`). Kun første og sidste løbsdag må stå der; enhver anden dato markeres ❌.
-- **Det tidligst mulige sæsonskifte** (`resolveEarliestSeasonTransition`, diff-tjek 24/9). "Afslut sæson" er spærret til hvert løb er afviklet (`assessSeasonEndBlockers`), så skiftet kan tidligst ske ved **starten på forrige sæsons seneste etape på tværs af alle divisioner + `SEASON_TRANSITION_PROCESSING_BUFFER_MINUTES` (30)**: afviklingen af etapen (målt op til 10,7 min forsinket) plus selve skiftet. Er `app_config.season_transition_planned_at` sat og **senere**, vinder den; en tidligere værdi kan ikke nås og taber (det gør en efterladt værdi fra en tidligere sæson også). Kendes forrige sæsons etaper ikke, gælder det seneste af den planlagte værdi og konventionen *aftenen før første løbsdag kl. 18* (`computeSeasonTransitionBoundary`). Loftet for bufferen er 60 min: med D1's etape kl. 19 som S3's sidste kan D1's 5 etaper på S4's første dag højst starte kl. 20 for at slutte kl. 22.
+- **Det tidligst mulige sæsonskifte** (`resolveEarliestSeasonTransition`, diff-tjek 24/9). "Afslut sæson" er spærret til hvert løb er afviklet (`assessSeasonEndBlockers`), så skiftet kan tidligst ske ved **starten på forrige sæsons seneste etape på tværs af alle divisioner + `SEASON_TRANSITION_PROCESSING_BUFFER_MINUTES` (30)**: afviklingen af etapen (målt op til 10,7 min forsinket) plus selve skiftet. Er `app_config.season_transition_planned_at` sat og **senere**, vinder den; en tidligere værdi kan ikke nås og taber (det gør en efterladt værdi fra en tidligere sæson også). Kendes forrige sæsons etaper ikke, gælder det seneste af den planlagte værdi og konventionen *aftenen før første løbsdag kl. 17* (`computeSeasonTransitionBoundary`). Loftet for bufferen er 60 min: med D1's etape kl. 19 som S3's sidste kan D1's 5 etaper på S4's første dag højst starte kl. 20 for at slutte kl. 22.
 - **Samme tidspunkt i kalender og app_config.** `buildSeasonCalendar.js` sender det tidligst mulige skifte til både dry-run og apply, og `--apply` skriver **præcis** den værdi til `season_transition_planned_at` (`ensureSeasonTransitionPlannedAt` med `target`). En senere værdi i app_config overskrives aldrig; dukker der en senere værdi op end den kalenderen er planlagt mod (ændret under kørslen), stopper scriptet før kalenderen skrives.
 - **Divisionens egen sidste etape** i forrige sæson læses også (kun SELECT), så første etape også ligger mindst 24 t efter den (spillerteksten lover 24 t fra den gamle sæsons sidste løb). Den ligger aldrig senere end det globale anker.
 - **Ligger sæsonens første dag for tidligt**, presses dens slots sammen fra ankeret + 24 t med mindst 30 minutters afstand (`COMPRESSED_SLOT_MIN_GAP_MINUTES`). Kan de ikke nå at ligge inden kl. 22 (`LATEST_STAGE_SLOT`), **kaster** planlægningen i stedet for at lægge etaper om natten — så er første løbsdag og sæsonskiftet uforenelige, og det skal et menneske afgøre.
@@ -938,9 +979,33 @@ Afgørende bjergdage lå under målet i både D2 og D3. Undersøgelsen 19/9 (`do
 
 **Den ærlige note om klassen:** alle tre forbilleder er i virkeligheden UCI 2.1 (= Class1). De ligger én klasse højere, fordi de ellers aldrig kan nå D2 — katalogets ProSeries- og WorldTour-bånd er allerede fyldt 1:1 mod virkeligheden. Ejeren har taget stilling til afvigelsen 20/9.
 
+**Tabellen siger hvad der reserveres, ikke hvad der køres.** Arketypen er en etiket. Løbstypen og den faste rute afgør terrænet, og de to kan være uenige. Fra S7 retter terræntrinnet nedenfor det.
+
 Tabellen er låst af `tierCalendarGuarantees.test.js` og forsyningen af `catalogSupplyCheck.test.js`. Flyt ikke et tal uden en ny måling og et ejer-go.
 
 > ⚠ **En reservation under walkets eget resultat har NUL effekt** (undersøgelse 19/9, [#5405](https://github.com/NicolaiDolmer/CyclingZone/issues/5405), fund F5 i `docs/audits/2026-09-19-5405-bjergdage-bytte.md`). Reservations-fasen tager et fast antal løb af en arketype FØR prestige-walket — men walket tager også selv løb af den arketype. Sætter man reservationen til et tal divisionens almindelige walk alligevel leverer, ændrer tabellen ingenting, og en tørkørsel ser ud som om knappen ikke virker. **En reservation er kun en knap når den ligger OVER hvad walket selv leverer.** Det skal efterprøves før en reservations-ændring foreslås som fix: mål hvad divisionen får UDEN reservationen, og sæt først tallet derefter.
+
+---
+
+### 5a2. Terræntrinnet: faktisk terræn i udvælgelsen (fra S7, D2-D4, ejer 16/12, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431))
+
+**Rodårsagen.** Udvælgelsen så kun på arketypen. Division 3 fik derfor løb, der hedder noget andet, men kører på brosten eller grus, og for lidt højbjerg. Ingen fordeling af de frie etaper kan rette et forkert løbsudvalg bagefter.
+
+**Reglen** (`rebalanceTierTerrain` i `tierRaceSelection.js`, terrænet fra `tierTerrainPlan.js`). Efter den almindelige udvælgelse tælles hvert løbs faktiske terræn: løbstype, signatur og fast rute. Er et mål brudt, byttes der i denne rækkefølge:
+
+1. **For meget brosten og grus:** først et løb af en type, der står over ejerens tabel A, derefter det lavest rangerede endagsløb på brosten eller grus. Et endagsløb erstattes af en flad klassiker. Mangler der også højbjerg, vælges et bjergløb.
+2. **For lidt højbjerg:** de lavest rangerede flade endagsløb erstattes af ét kort bjergløb med samme antal løbsdage.
+3. **Søgning:** er der stadig et brud, prøves bytter én mod én med samme etapeantal, højst `TERRAIN_SEARCH_MAX_SWAPS`.
+
+**Et mål er først brudt, når ingen af `TERRAIN_PLAN_DRAWS` forsøg med de frie etaper når det** (`makeTierTerrainPlanner`). Gen-trækket prøver også flere, så et enkelt uheldigt forsøg må ikke koste divisionen et løb.
+
+**Et bytte må aldrig** ændre kvoten eller klasserne, bringe en type over tabel A, fjerne det sidste løb af en type, tage løb der er reserveret til en lavere division, eller røre en fast rute. Trinnet retter kun et brudt terrænmål: står en type over tabel A i forvejen, uden at et mål er brudt, bliver den stående. Division 1 er ikke med, fordi ungdommens mini-udgaver hænger på dens løb. Med et andet frø end det faste kan Division 1 derfor få for meget brosten, og så stopper porten kalenderen.
+
+**Kan målene ikke nås,** bliver det et kalender-brud uden override, og der skrives intet. Hvert bytte står i tørkørslens log.
+
+**En pulje, der vågner midt i sæsonen** (§2e), vælger blandt de løb, divisionen kører i en hel sæson, og får samme etaper som søsterpuljerne. Går de ikke præcist op i den mindre kvote, fyldes resten fra kataloget. Gulvene ovenfor er sat for en hel sæson, men dømmer også et udsnit. En pulje, der vågner sent, kan derfor blive afvist; det gjaldt også før S7. Om gulvene skal dømmes anderledes for et udsnit, er ikke besluttet.
+
+Tal og løbsliste: `balance-internals/2026-12-16-9431/`. Test: `s7CalendarTargets9431.test.js`.
 
 ---
 
@@ -1030,6 +1095,10 @@ Loftet er **bevidst optimistisk**: det ser bort fra den grådige prestige-række
 
 > ⚠ **`TIER_COMPOSITION_TOLERANCE_PP` (7/5/8/10 pp) er afløst og skal slettes.** Den står stadig i `calendarCompositionTargets.js:138`. Den blev sat 8/8 til den største afvigelse der fandtes på daværende plan plus en buffer — altså kalibreret mod virkeligheden i stedet for mod målet. Så længe begge tal lever i filen, har den samme kalender **to domme**: `seasonCalendarGate.gatePlan` bruger de løse tal, dette dokument lover de stramme. Det er §10's modsigelse 2, og den er ikke lukket.
 
+**Fra S7 er der kun den strenge dom ([#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** `tierCompositionTolerancePp` giver ±2 pp, dog mindst ±2 løbsdage, til både gen-trækket, terræntrinnet, `gatePlan` og scorecardet, og intet flag lemper det. Den løse tabel ovenfor dømmer kun S3-S6 og må derfor ikke slettes endnu. Terræn-kvoten sigter siden #8259 efter 22 % flad og 35 % kuperet, altså på kanten af båndet om 24 og 33, og kendte kun den løse tolerance. En division kunne derfor ende én etape forbi. Fra S7 koster det for kvoten at komme inden for én etape af kanten (`S7_QUOTA_STRICT_MARGIN_STAGES`); sigtet er ellers uændret.
+
+> **Afgjort for S7 (ejer 17/12, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)):** målet er 24 % flad og 33 % kuperet, altså tabellen ovenfor. Ejerens beslutning 26/11 om ca. 22 % flad ([#5841](https://github.com/NicolaiDolmer/CyclingZone/issues/5841), punkt c) gælder fra S8 og bygges i [#9503](https://github.com/NicolaiDolmer/CyclingZone/issues/9503). Kvotens sigte (22/35) blev flyttet allerede 26/11; porten dømmer S7 efter 24/33.
+
 **Målt på live sæson 3, 30/8, mod det stramme ±2 pp** (én repræsentativ pulje pr. division; nævneren er divisionens egne etaper):
 
 | Kategori | Mål | D1 | D2 | D3 | D4 | Sæson |
@@ -1086,8 +1155,10 @@ Ejer-beslutning 23/8 ([#4103](https://github.com/NicolaiDolmer/CyclingZone/issue
 | Kategori | Mål (andel af divisionens egne løbsdage) | Tolerance | Konstant |
 |---|--:|--:|---|
 | enkeltstart (`itt` + `itt_hilly`) | 10 % | ±2 pp | `TIER_UNIFORM_TARGET_FRACTIONS.itt` |
-| brosten (`cobbles`) | 5 % | ±2 pp | `TIER_UNIFORM_TARGET_FRACTIONS.cobbles` |
+| brosten + grus (`cobbles` + `gravel`) | 5 % | ±2 pp | `TIER_UNIFORM_TARGET_FRACTIONS.cobbles` |
 | højbjerg (`high_mountain`) | 12 % | ±2 pp | `TIER_UNIFORM_TARGET_FRACTIONS.high_mountain` |
+
+Fra S7 holder løbsudvalget selv brosten- og højbjerg-målet (§5a2), og gen-trækket kræver alle tre (§7g).
 
 `calendarCompositionTargets.js:279-287`, tolerancen i `TIER_UNIFORM_TOLERANCE_PP`. Nævneren er alle divisionens etaper, samme nævner som §6.
 
@@ -1262,6 +1333,10 @@ Ugestrukturen (del 2): ingen højbjerg i første tredjedel · kongeetapen (en et
 - `backend/scripts/dev/calendarGoldenDiff.mjs` (#4123) har en S5-sektion. Default måles den offline kalender med den generator der ville køre og vises som *målt, ikke dømt*; `--profile-model s5` dømmer (exit 1 ved rød). Placering og terræn er to spørgsmål: golden-diffen dømmer placeringen, benchmarken terrænet.
 - Del (4) dømmes af den rigtige motor-bench ([#6362](https://github.com/NicolaiDolmer/CyclingZone/issues/6362)): `backend/scripts/dev/s5MotorBench.mjs` kører v4-motoren under `s5_profiles_v2` (den aktuelle fra #6818; kun i benchen) på S5-ruter fra generatoren. Dommen pr. afslutning (inden for / under / over benchmarkens interval) står i `backend/lib/__fixtures__/s5MotorBench.json` uden tal (hard rule 17), og `s5MotorBench.test.ts` genkører benchen og kræver samme dom. En rød dom **blokerer**. `--motor-bench <fil>` med `{ "medians": {...} }` eller `{ "verdicts": {...} }` overstyrer filen lokalt.
 
+**Grand Tours har faste afslutninger fra S7 ([#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** Før blev hver GT-etapes afslutning trukket frit, og tre GT'er er for få etaper til, at et frit træk rammer del (3) hver gang. Fra S7 er antallet fast pr. GT-type og terræn (`GT_FINISH_QUOTAS_S7` i `stageProfileTypes.js`), og kun placeringen trækkes. Bjergtoppene følger stadig ejerens kvote og trækkes først. Ungdommens mini-GT'er beholder deres egne regler.
+
+**Højdemeter passer altid fra S7 ([#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** En højbjergetape med mange lange stigninger og nedkørsel til mål kunne mangle plads til de sidste højdemeter, og så brød den del (1). Fra S7 lægges de som korte modbakker på nedkørslerne mellem stigningerne, aldrig efter sidste top.
+
 **Gatens egen test:** den nuværende v5-generator er rød på (1) og (2), og S5-generatoren er grøn på (1)-(3). Begge låses af `s5BenchmarkGate.test.js`; den sidste aktiverer sig selv, når generatoren kender `profileModel: "s5"`.
 
 **Hvad gaten ikke dækker:** afslutnings-andelene (del 3) måles kun over Grand Tour-etaper, fordi benchmarken er Grand Tours. Endagsløb og korte etapeløb bindes af del (1) (B+ og matrixen), ikke af en fordeling.
@@ -1342,11 +1417,15 @@ Et etapeløb uden flad etape giver sprinteren ingen dag at vinde pointtrøjen p�
 
 **Nedkørsel (ejer 26/11 punkt 6):** sidste top højst 12 km før mål (før 25), undtagen bjerg og højbjerg (`DESCENT_LAST_TOP_WINDOW_KM`).
 
+**Etapens type afgør undtagelsen (fra S7, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** Før blev den kun læst af stigningerne. En klassiker med én stigning i kategori 1 blev derfor regnet som bjerg og måtte have sidste top op til 25 km før mål, selv om den tæller som kuperet. Ruten og benchmark-gaten brugte samme opslag, så gaten var enig i fejlen. Fra S7 skal etapen selv være en bjerg- eller højbjergetape (`descentTopWindowFor(terrain, profileType)`); klassiker, brosten og grus har altid højst 12 km. Gaten dømmer hver etape i alle divisioner uden override. S3-S6 er uændrede.
+
 **Faste ruter (ejer 26/11 punkt 7).** 26 ikoniske endagsløb i D1-D4 har en fast, håndlavet rute (`ICONIC_ROUTE_PROPOSALS_8259`), som monumenterne. De skrives på `race_pool.authored_route` af den idempotente migration `database/2026-11-26-8259-iconic-fixed-routes.sql`, der genereres af `backend/scripts/dev/buildIconicRoutesMigration8259.mjs` (testen holder filen lig med JS-kilden). Ungdomsudgaverne får samme rute, skaleret ved generering: U23 75 %, junior 60 % (`youthMiniEditions7471.js`).
 
 **Ungdommens mini-udgaver ([#7471](https://github.com/NicolaiDolmer/CyclingZone/issues/7471)).** U23 og junior kører mini-udgaver af D1's løb med navnet *"Seniornavn U23/Junior"*: mini-GT'er på 7 (U23) og 4 (junior) etaper, etapeløb afkortet (aldrig under 3), monumenter som endagsløb. Mål: U23 ~40, junior ~28 løbsdage. Intet overlap i S6. Det gamle ungdomskatalog pensioneres blødt (`retired_at`, intet slettes) af `database/2026-11-26-8830-retire-old-youth-catalog.sql`, kun når niveauets mini-udgaver findes.
 
 **Tolerance ±2 point (ejer 26/11).** Divisionen er en stikprøve af katalogets løb (samme løb = samme rute i alle divisioner), så en division kan ligge et point fra båndet, uden at vægtene er forkerte. Målene og toleransen er data (`S6_FINISH_TARGETS`, `S6_FINISH_TOLERANCE_PP` i `stageFinaleMetrics.js`), og `s6FinishTargets8830.test.js` måler den offline S6-kalender over frø 1-5 og fejler uden for ±2.
+
+**Gen-trækket kræver alle mål på én gang (fra S7, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** Før kendte gen-trækket kun realisme-båndene og etaperækkefølgen. Terræn- og afslutningsmål blev først målt bagefter, så et skævt træk blev skrevet, selv om det næste var fint. Fra S7 skal samme træk også holde §5, §6, §6b, afslutningsmålene ovenfor og benchmarkens del 1-3 (`seasonTargetFailures` i `raceRouteRealismDraw.js`). Der prøves højst `S7_MAX_DRAW_ATTEMPTS` gange. Består intet træk, er det et kalender-brud uden override.
 
 **Målt 27/11 (offline, S6 30/11-26/12, frø 1-5, gennem `materializeTierCalendars`):** alle niveauer inden for målene. Ungdommen er målt gennem materializeren med `squad` på seedet.
 
@@ -1431,6 +1510,8 @@ En regel der kun findes som en konstant er ikke håndhævet. Målet er at hver r
 | **CI mod pakkerens output** | regressioner i generatoren | `raceCalendarLanePacker.test.js`, `calendarOverlapInvariant.test.js` |
 | **Sæsonskifte-preflight** | en skæv generering før den går live | `seasonCalendarGate.js`, [#4123](https://github.com/NicolaiDolmer/CyclingZone/issues/4123) |
 | **`verify-invariants` mod prod** | reparations-scripts og ad-hoc-SQL | `scripts/verify-invariants.js` |
+
+**Porten måler de ruter, der skrives (fra S7, [#9431](https://github.com/NicolaiDolmer/CyclingZone/issues/9431)).** `gatePlan` trak før selv ruterne om med standardmodellen og dømte dermed andre ruter end dem, kalenderen fik. Fra S7 læser den planens egne (`writtenRouteEntries`). Mangler de, er det et brud, aldrig et nyt træk. S3-S6 dømmes som før.
 
 Finale-båndene (§7b) har de to første: `stageFinaleMetrics.test.js` i CI og `calendarScorecard4218.mjs` i preflighten. Det tredje niveau (prod-invariant) mangler — se [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176).
 
@@ -1535,7 +1616,7 @@ Fixene, i rækkefølge:
 | Class1/Class2's etapebånd (§4) | findes (`computeTierCoverageStats`) | findes | **kan bygges** |
 | GT-realisme skaleret pr. etape (§3) | **findes** (`raceRouteRealismMetrics.test.js`) | findes (`seasonCalendarGate`) | **kan bygges** |
 | Monument-spredning i kalenderdage | delvist (`raceCalendarLanePackerInvariants.test.js:125`) | mangler | **først når løbsdags-tallet er sat** (§11's tidligere punkt 5, ejer valgte B) |
-| K-B-komposition pr. division ±2 pp | findes med de LØSE tal | findes med de LØSE tal | **først når §6's modsigelse er ryddet** — vil være rød på 7 akser i dag |
+| K-B-komposition pr. division ±2 pp | **findes fra S7** (`s7CalendarTargets9431.test.js`, `buildSeasonCalendar.test.js`) | **findes fra S7** (`gatePlan`, #9431); S3-S6 dømmes med de LØSE tal | lukket fra S7 |
 | §6b's uniforme mål | mangler | mangler | **kan bygges** — vil være rød på 6 akser i dag |
 | Startfelt pr. klasse, startgulv 6 | findes (ved gem/afvikling) | ikke relevant | ikke relevant |
 
@@ -1596,7 +1677,7 @@ Håndhævet på niveau 1: `racePoolCatalog.test.js` (dommen, fallback'et, S3-fix
 | # | Modsigelse | Issue |
 |---|---|---|
 | 1 | Kompositionsmålene er kalibreret mod sæson-aggregatet, men skal gælde pr. division | [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176) |
-| 2 | To tolerance-systemer (±2 pp vs `TIER_COMPOSITION_TOLERANCE_PP` 7/5/8/10) — samme kalender, to domme | [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176) |
+| 2 | To tolerance-systemer (±2 pp vs `TIER_COMPOSITION_TOLERANCE_PP` 7/5/8/10) — samme kalender, to domme. **Lukket fra S7** (#9431): kun den strenge. Den løse gælder stadig S3-S6 | [#4176](https://github.com/NicolaiDolmer/CyclingZone/issues/4176) |
 | 3 | Tre kvote-tal (140/112/84/56 vs 135/108/81/54 vs 155/124/93/62) | denne fil §1b |
 | 4 | Terræn-gulvene er observerede værdier, ikke kvalitetsmål | denne fil §5 |
 | 5 | Overlap-cap × startfelt overstiger 79 % af holdenes trupper | [#4174](https://github.com/NicolaiDolmer/CyclingZone/issues/4174) |

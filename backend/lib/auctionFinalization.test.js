@@ -603,6 +603,11 @@ function createFinalizeAuctionSupabase({
         return chain;
       }
 
+      // #9390: switch row absent = off.
+      if (table === "app_config") {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }) };
+        return chain;
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -659,8 +664,10 @@ test("finalizeAuctionById blocks a winner whose squad would exceed the hard cap 
   assert.equal(result.ok, true);
   assert.equal(result.code, "squad_full");
   assert.equal(auctionUpdates.length, 1);
+  // #9390: en faldet handel må ikke stå som "completed" med byderen — alle
+  // historik-læsere tolker det som et køb. Ingen betaling, ingen rytter flyttet.
   assert.deepEqual(auctionUpdates[0], {
-    status: "completed",
+    status: "cancelled",
     actual_end: "2026-04-21T10:00:00.000Z",
     seller_team_id: "seller-team",
   });
@@ -3427,6 +3434,11 @@ function makeYouthFinalizeSupabase({
       }
       if (table === "sale_escrows") {
         const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: [], error: null }) };
+        return chain;
+      }
+      // #9390: switch row absent = off.
+      if (table === "app_config") {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }) };
         return chain;
       }
       throw new Error(`Unexpected table: ${table}`);

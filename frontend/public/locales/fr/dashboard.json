@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Les étapes du jour",
     "winner": "Vainqueur : {name}",
-    "standing": "n° {rank} sur {total} au général",
+    "standing": "{rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} sur {total} au général",
     "standingPending": "Position au général pas encore établie",
     "entries": "{count, plural, one {# coureur engagé} other {# coureurs engagés}}"
   },
@@ -47,6 +47,7 @@
     "subtitle": "Division {division} · {count, plural, one {# coureur} other {# coureurs}}",
     "incoming": "+{count} entrants",
     "outgoing": "−{count} sortants",
+    "contractsExpiring": "{count, plural, one {Le contrat de # coureur expire} other {Les contrats de # coureurs expirent}} au changement de saison",
     "lockedInBids": "{value} CZ$ bloqués dans des enchères"
   },
   "nextActions": {
@@ -100,7 +101,7 @@
       "relegated": "Relégué",
       "maintained": "Maintenu en division {division}"
     },
-    "rankLine": "Tu as terminé n° {rank} sur {size} en division {division}",
+    "rankLine": "Tu as terminé {rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} sur {size} en division {division}",
     "boardConfidence": "Confiance de la direction {percent} %",
     "statsLine": "{points} points · {wins, plural, one {# victoire} other {# victoires}}",
     "cta": "Voir le récap de ta saison",
@@ -136,6 +137,10 @@
     "cta": "Revoir les contrats",
     "letExpire": "Je comprends, laisse expirer",
     "dismissAria": "Ignorer pour cette saison"
+  },
+  "contractRow": {
+    "hint": "{count, plural, one {Renouvelle-le, sinon le coureur sera libre.} other {Renouvelle-les, sinon ils deviendront des agents libres.}}",
+    "letExpire": "{count, plural, one {Je comprends, laisse-le expirer} other {Je comprends, laisse-les expirer}}"
   },
   "discordNudge": {
     "title": "Reçois des MP pour les surenchères, les offres de transfert et les signaux de la direction",
@@ -233,10 +238,10 @@
         "breakaway_survived": "{rider} a fait tenir l'échappée et a gagné de l'avant.",
         "gc_takeover_won": "{rider} a pris la tête de la course à {previousLeader}.",
         "gc_takeover_lost": "{rider} a perdu la tête de la course au profit de {newLeader}.",
-        "final_gc": "{rider} a terminé à la place n° {rank} du général.",
-        "favorite_off_day": "{rider} abordait l'étape en favori mais a terminé n° {rank} : {reason, select, jour_sans {un jour sans} incident {une chute ou un problème mécanique} helper_work {une journée passée à travailler pour un coéquipier} other {sans raison claire}}.",
+        "final_gc": "{rider} a terminé {rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} du général.",
+        "favorite_off_day": "{rider} abordait l'étape en favori mais a terminé {rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} : {reason, select, jour_sans {un jour sans} incident {une chute ou un problème mécanique} helper_work {une journée passée à travailler pour un coéquipier} other {sans raison claire}}.",
         "helper_shift": "{count, plural, one {Un coéquipier a sacrifié ses chances} other {# coéquipiers ont sacrifié leurs chances}} pour amener {captain} à l'avant.",
-        "tag_helper_sacrifice": "{rider} a sacrifié son propre résultat, en terminant n° {rank}, pour travailler pour {captain}.",
+        "tag_helper_sacrifice": "{rider} a sacrifié son propre résultat, en terminant {rank, selectordinal, one {#er} two {#e} few {#e} other {#e}}, pour travailler pour {captain}.",
         "form_peak": "{rider} est arrivé au pic de forme et a livré.",
         "tag_perfect_peak": "{rider} a gagné sur l'étape exacte pour laquelle il avait préparé son pic de forme.",
         "tag_peak_day": "{rider} avait calé son pic de forme sur cette étape.",
@@ -251,7 +256,7 @@
         "tag_gave_everything": "{rider} n'a rien gardé, effort total jusqu'au bout.",
         "team_day": "{team} a placé {count} coureurs dans le top 10 aujourd'hui.",
         "breakaway_effort": "{rider} a passé l'étape dans l'échappée, repris juste avant la ligne.",
-        "plain_result": "{rider} a franchi la ligne à la place n° {rank}."
+        "plain_result": "{rider} a franchi la ligne en {rank, selectordinal, one {#re} two {#e} few {#e} other {#e}} position."
       }
     },
     "auctions": {
@@ -297,7 +302,7 @@
       "emptyCta": "Voir le classement complet",
       "emptyHint": "Le classement se met à jour après chaque jour de course terminé.",
       "aiBadge": "IA",
-      "managerRank": "n° {rank} parmi les managers"
+      "managerRank": "{rank, selectordinal, one {#er} two {#e} few {#e} other {#e}} parmi les managers"
     },
     "board": {
       "title": "État de la direction",
@@ -479,28 +484,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Pour commencer · {completed}/{total} étapes terminées",
+    "title": "Ton premier jour",
+    "count": "{completed}/{total} fait",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(fait)",
     "steps": {
-      "first_bid_placed": "Place ta première enchère",
-      "first_training_run": "Lance ton premier jour d'entraînement",
-      "first_squad_selected": "Sélectionne ton effectif pour une course",
-      "board_plan_set": "Négocie un plan avec la direction",
+      "youth_signed": "Recrute 6 jeunes coureurs",
+      "training_plan_chosen": "Choisis un plan d'entraînement",
+      "first_squad_selected": "Sélectionne des coureurs pour ta prochaine course",
+      "board_plan_set": "Plan de la direction"
+    },
+    "hints": {
+      "youth_signed": "Lance ton équipe juniors. Une équipe doit avoir 6 coureurs pour prendre le départ des courses juniors.",
+      "training_plan_chosen": "Un seul plan pour tout l'effectif. Tu pourras le modifier coureur par coureur plus tard.",
+      "first_squad_selected": "Les courses seniors sont dans Planification. Les courses juniors sont dans Courses de jeunes.",
       "board_plan_set_auto": "Ta direction a établi un plan. Jette-y un œil."
     },
     "ctas": {
-      "first_bid_placed": "Voir les enchères",
-      "first_training_run": "Aller à l'entraînement",
-      "first_squad_selected": "Aller aux courses",
+      "youth_signed": "Recruter {count, plural, one {# coureur} other {# coureurs}}",
+      "training_plan_chosen": "Utiliser le plan recommandé",
+      "training_plan_chosen_link": "Choisir un plan",
+      "first_squad_selected": "Ouvrir la planification",
       "board_plan_set": "Rencontrer la direction"
     },
-    "oneClick": {
-      "primaryCta": "Lancer l'entraînement de la semaine",
-      "secondaryCta": "Le faire moi-même",
-      "resultLine": "Semaine lancée : {count, plural, one {# coureur entraîné} other {# coureurs entraînés}}.",
-      "resultLink": "Voir l'entraînement",
-      "alreadyRun": "Entraîné aujourd'hui.",
-      "error": "Impossible de lancer l'entraînement de cette semaine. Réessaie."
+    "ctasDone": {
+      "youth_signed": "Voir l'académie",
+      "training_plan_chosen": "Voir l'entraînement",
+      "first_squad_selected": "Ouvrir la planification",
+      "board_plan_set": "Voir le plan"
     },
+    "planError": "Impossible de définir le plan. Réessaie.",
     "tour": "Montre-moi comment",
     "dismissAria": "Masquer"
   },
@@ -518,24 +531,6 @@
       }
     },
     "dismissAria": "Masquer"
-  },
-  "devTransition": {
-    "title": "La vue de progression a changé",
-    "intro": "Tes coureurs n'ont pas changé. Les aptitudes, les notes et les résultats sont exactement comme hier. Seul le chiffre du profil a changé. Avant, il affichait un plafond théorique. Maintenant il affiche à la fois le plafond et le niveau où chaque coureur se situe de façon réaliste avec ton entraînement.",
-    "factAbilitiesTitle": "Aptitudes et résultats",
-    "factAbilitiesSub": "inchangés pour chaque coureur",
-    "factCeilingsTitle": "Plafonds relevés",
-    "factCeilingsSub": "pour {up} de tes {total} coureurs",
-    "factForecastTitle": "Nouveau : niveau projeté",
-    "factForecastSub": "la prévision que ton entraînement oriente",
-    "colRider": "Coureur",
-    "colRating": "Note",
-    "colCeilBefore": "Plafond avant",
-    "colCeilNow": "Plafond maintenant",
-    "colForecast": "Niveau projeté (nouveau)",
-    "loweredNote": "Certains coureurs dépassent leur nouveau plafond sur quelques aptitudes. Ils gardent tout et restent simplement là. Aucun coureur ne perd un seul point.",
-    "helpLink": "Comment fonctionne la progression",
-    "dismiss": "Compris"
   },
   "surveyInvite": {
     "title": "Aide-moi à décider quoi construire ensuite",

@@ -30,7 +30,6 @@ import YAML from 'yaml';
 // Filer vagten ikke maaler, med grund.
 export const EXEMPT_FILES = new Map([
   ['review-gate.yml', 'roeres ikke (ejer: review-gaten maa ikke svaekkes); review-gate-jobbet er allerede kladde-afgraenset, og review-gate-tests tager sekunder'],
-  ['dependabot-auto-merge.yml', 'koerer kun for dependabot[bot], der aldrig aabner kladder'],
 ]);
 
 // Jobs der bevidst koerer paa kladder: billige (under et minut, maalt 26/11)

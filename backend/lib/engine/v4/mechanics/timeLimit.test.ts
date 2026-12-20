@@ -9,7 +9,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   applyReinstatementPointPenalty,
@@ -96,8 +96,8 @@ test("M15 (d): ukendt/manglende profile_type falder tilbage paa fallbackFactor �
   assert.equal(timeLimitFactorFor("ukendt-type" as ProfileType), TIME_LIMIT_TUNING.fallbackFactor);
 });
 
-test("M15 (d): graensen er vindertid x (1 + faktor) og monoton i vindertiden", () => {
-  fc.assert(
+test("M15 (d): graensen er vindertid x (1 + faktor) og monoton i vindertiden", async () => {
+  await fc.assert(
     fc.property(fc.double({ min: 1, max: 30000, noNaN: true }), (winner) => {
       const flat = timeLimitSecondsFor(winner, "flat");
       const mountain = timeLimitSecondsFor(winner, "mountain");
@@ -109,8 +109,8 @@ test("M15 (d): graensen er vindertid x (1 + faktor) og monoton i vindertiden", (
 
 // ── (a) Ingen rytter inden for graensen faar OTL ──────────────────────────────
 
-test("M15 (a): en rytter inden for graensen faar ALDRIG status otl (300 seeds, alle etapetyper)", () => {
-  fc.assert(
+test("M15 (a): en rytter inden for graensen faar ALDRIG status otl (300 seeds, alle etapetyper)", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 2, max: 120 }),
       fc.double({ min: 600, max: 20000, noNaN: true }),
@@ -203,10 +203,10 @@ test("M15 (b): to adskilte klumper doemmes hver for sig — den store reddes, de
   assert.equal(outcome.otlRiderIds.length, 4);
 });
 
-test("M15 (b): taersklen er max(andel af feltet, absolut gulv)", () => {
+test("M15 (b): taersklen er max(andel af feltet, absolut gulv)", async () => {
   assert.equal(grupettoThresholdFor(200), Math.ceil(200 * TIME_LIMIT_TUNING.grupettoFieldFraction));
   assert.equal(grupettoThresholdFor(10), TIME_LIMIT_TUNING.grupettoMinRiders, "smaa felter styres af gulvet");
-  fc.assert(
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 6000 }), (fieldSize) => {
       const t = grupettoThresholdFor(fieldSize);
       return t >= TIME_LIMIT_TUNING.grupettoMinRiders && Number.isInteger(t);
@@ -252,8 +252,8 @@ test("M15 (c): udfaldet er uafhaengigt af hvem rytteren koerer for — samme tid
   assert.equal(playerFirst.limitSeconds, aiFirst.limitSeconds);
 });
 
-test("M15 (c): property — enhver ombytning af rytter-ids aendrer kun NAVNENE, aldrig hvem der rammes", () => {
-  fc.assert(
+test("M15 (c): property — enhver ombytning af rytter-ids aendrer kun NAVNENE, aldrig hvem der rammes", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 10, max: 60 }), fc.integer({ min: 1, max: 20 }), (finishers, stragglers) => {
       const winnerTime = 9000;
       const times = [
@@ -299,8 +299,8 @@ test("M15 (e): input-raekkefoelgen aendrer ikke hvem der rammes (kun sorteret pa
 
 // ── (f) Monotoni + laast feltstoerrelse ──────────────────────────────────────
 
-test("M15 (f): OTL aendrer ALDRIG rank, tid, gruppe eller raekkefoelge — kun status", () => {
-  fc.assert(
+test("M15 (f): OTL aendrer ALDRIG rank, tid, gruppe eller raekkefoelge — kun status", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 5, max: 80 }), fc.integer({ min: 0, max: 30 }), (finishers, stragglers) => {
       const winnerTime = 7200;
       const times = [

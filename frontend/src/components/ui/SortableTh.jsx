@@ -76,10 +76,11 @@ export const SORT_BUTTON =
  *   onSort: (key: string) => void,
  *   className?: string,
  *   title?: string,
+ *   ariaLabel?: string,
  *   help?: import("react").ReactNode,
  * }} props
  */
-export default function SortableTh({ children, sortKey, sort, sortDir, onSort, className = "", title, help = null }) {
+export default function SortableTh({ children, sortKey, sort, sortDir, onSort, className = "", title, ariaLabel, help = null }) {
   const { t } = useTranslation("common");
   const active = sort === sortKey;
   const button = (
@@ -87,6 +88,7 @@ export default function SortableTh({ children, sortKey, sort, sortDir, onSort, c
       type="button"
       onClick={() => onSort(sortKey)}
       aria-description={t("table.sortable")}
+      aria-label={ariaLabel}
       className={`${help ? "" : "block w-full "}group/sort bg-transparent border-0 p-0 m-0 text-inherit cursor-pointer select-none transition-colors rounded-sm focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-cz-accent-t/60 ${active ? "text-cz-1" : "text-cz-3 hover:text-cz-2"}`}
     >
       {children}

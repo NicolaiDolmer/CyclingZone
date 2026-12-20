@@ -84,7 +84,7 @@
  * mål var sat (undersøgelsen 26/11). 140 går ikke op i 27, så nogle datoer bærer en
  * løbsdag mere end andre; §1e's træningsrytme dømmer stadig fordelingen.
  */
-export const SEASON_RACE_DAY_TARGET = Object.freeze({ 4: 140, 5: 160, 6: 140 });
+export const SEASON_RACE_DAY_TARGET = Object.freeze({ 4: 140, 5: 160, 6: 140, 7: 135 });
 
 /**
  * Divisionerne der skal have samme antal loebsdage. Ikke udledt af TIER_DENSITY, fordi

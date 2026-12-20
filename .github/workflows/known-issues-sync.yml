@@ -21,6 +21,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'frontend/src/data/patchNotes.js'
+      - 'frontend/src/data/patch-notes/released/**'
+      - 'frontend/src/data/patch-notes/store.mjs'
       - 'scripts/known-issues-sync*'
       - '.github/workflows/known-issues-sync.yml'
   workflow_run:
@@ -48,7 +50,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
@@ -70,7 +72,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm

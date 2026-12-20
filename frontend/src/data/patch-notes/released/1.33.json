@@ -1,0 +1,63 @@
+{
+  "version": "1.33",
+  "date": "2026-04-23",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "UI er konverteret fra mørkt tema til lyst tema.",
+        "body": "UI er konverteret fra mørkt tema til lyst tema. Varm creme-baggrund, hvide kort, mørk navy-sidebar"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Navigationen har nu tydelig hierarki",
+        "body": "Navigationen har nu tydelig hierarki: sektionsoverskrifter (OVERBLIK, MARKED osv.) er klart adskilt fra klikbare menupunkter"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sidebar-ikoner er fjernet fra menupunkter for et rene…",
+        "body": "Sidebar-ikoner er fjernet fra menupunkter for et renere og mere scanbart udtryk"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Aktiv menupunkt vises med gyldent highlight og afrund…",
+        "body": "Aktiv menupunkt vises med gyldent highlight og afrundede kanter"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Status-farver (grøn/rød/orange/blå) er justeret for g…",
+        "body": "Status-farver (grøn/rød/orange/blå) er justeret for god kontrast på lys baggrund"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Spinner og loading-states er opdateret til lyst tema",
+        "body": "Spinner og loading-states er opdateret til lyst tema"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "CSS custom properties introduceret som fundament for…",
+        "body": "CSS custom properties introduceret som fundament for design-tokensystemet"
+      }
+    }
+  ]
+}

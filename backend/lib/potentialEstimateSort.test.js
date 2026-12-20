@@ -24,6 +24,11 @@ test("orders the filtered roster globally by the viewer's displayed estimate", a
     ],
   };
   const supabase = {
+    async rpc(name, { p_ids }) {
+      assert.equal(name, "rider_database_visible_ids");
+      const visibleIds = new Set(riders.filter(({ id }) => id !== "excluded").map(({ id }) => id));
+      return { data: p_ids.filter((id) => visibleIds.has(id)), error: null };
+    },
     from(table) {
       const filters = [];
       const q = {
@@ -39,14 +44,22 @@ test("orders the filtered roster globally by the viewer's displayed estimate", a
       return q;
     },
   };
-  const options = { riderIds: ["d", "c", "a", "b", "b", "unknown"], teamId: "mine", pageSize: 2 };
+  const options = { riderIds: ["d", "c", "a", "b", "b", "excluded", "unknown"], teamId: "mine", pageSize: 2 };
   const page = (ascending, index, teamId = options.teamId) =>
     sortScoutedRiderPage(supabase, { ...options, ascending, page: index, teamId });
-  assert.deepEqual(await page(false, 1), { ids: ["a", "b"], count: 5 });
-  assert.deepEqual(await page(false, 2), { ids: ["c", "d"], count: 5 });
-  assert.deepEqual(await page(true, 1), { ids: ["b", "c"], count: 5 });
-  assert.deepEqual(await page(true, 2), { ids: ["a", "d"], count: 5 });
-  assert.deepEqual(await page(true, 3), { ids: ["unknown"], count: 5 });
-  assert.deepEqual(await page(false, 1, "theirs"), { ids: ["a", "d"], count: 5 });
-  assert.deepEqual(await page(true, 4), { ids: [], count: 5 });
+  assert.deepEqual(await page(false, 1), { ids: ["a", "b"], count: 4 });
+  assert.deepEqual(await page(false, 2), { ids: ["c", "d"], count: 4 });
+  assert.deepEqual(await page(true, 1), { ids: ["b", "c"], count: 4 });
+  assert.deepEqual(await page(true, 2), { ids: ["a", "d"], count: 4 });
+  assert.deepEqual(await page(true, 3), { ids: [], count: 4 });
+  assert.deepEqual(await page(false, 1, "theirs"), { ids: ["a", "d"], count: 4 });
+  assert.deepEqual(await page(true, 4), { ids: [], count: 4 });
+});
+
+test("rejects a missing visibility RPC instead of returning an empty sort result", async () => {
+  const error = Object.assign(new Error("rider_database_visible_ids is missing from the schema cache"), { code: "PGRST202" });
+  const supabase = { async rpc() { return { data: null, error }; } };
+  await assert.rejects(sortScoutedRiderPage(supabase, {
+    teamId: "mine", riderIds: ["a"], pageSize: 2, page: 1, ascending: true,
+  }), error);
 });

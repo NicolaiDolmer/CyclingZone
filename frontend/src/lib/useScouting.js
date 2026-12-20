@@ -25,9 +25,10 @@
 // Batching: ScoutablePotentiale kalder requestEstimates([id]) pr. række; hooket
 // samler ids i en kort timer-vindue og sender ÉT request pr. side-load.
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { daysUntil } from "./scoutingCentralDisplay.js";
+import { mergeReportPrognoses, rememberReportPrognosis } from "./scouting.js"; // #9511
 import { earliestReadyAt } from "./scoutCountdown.js";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "./sharedRequestCache.js";
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt paa 429 + centraliseret 401-vej
@@ -40,11 +41,17 @@ export function useScouting() {
   const [slots, setSlots] = useState(null);     // { total, used, remaining } | null
   const [maxLevel, setMaxLevel] = useState(3);
   const [levels, setLevels] = useState({});     // { <rider_id>: level }
+  const [looks, setLooks] = useState({});       // #8878: { <rider_id>: antal kig }, kan være over maxLevel
   const [teamId, setTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [scoutingId, setScoutingId] = useState(null); // rytter under aktiv scout
-  const [estimates, setEstimates] = useState({});     // { <rider_id>: {lo,hi,exact,level} | null }
+  const [fetchedEstimates, setEstimates] = useState({}); // { <rider_id>: {lo,hi,exact,level} | null }
+  // #9511: Scouting-fanens prognose pr. rytter; lægges oven på skønnet, uanset rækkefølgen.
+  const [reportPrognoses, setReportPrognoses] = useState({});
+  const estimates = useMemo(() => mergeReportPrognoses(fetchedEstimates, reportPrognoses), [fetchedEstimates, reportPrognoses]);
   const [scoutSystemEnabled, setScoutSystemEnabled] = useState(false);
+  // #8024: egne ryttere kan ikke scoutes (kontakten bought_keeps_knowledge_8024).
+  const [ownRidersLearnOnly, setOwnRidersLearnOnly] = useState(false);
   const [pendingTargets, setPendingTargets] = useState({}); // { <rider_id>: { readyOn, readyAt } }
   const [jobCapacity, setJobCapacity] = useState(1);
   const [jobActiveCount, setJobActiveCount] = useState(0);
@@ -92,8 +99,10 @@ export function useScouting() {
       setSlots(data.slots ?? null);
       setMaxLevel(data.maxLevel ?? 3);
       setLevels(data.levels ?? {});
+      setLooks(data.looks ?? {});
       setTeamId(data.teamId ?? null);
       setScoutSystemEnabled(Boolean(data.scoutSystemEnabled));
+      setOwnRidersLearnOnly(data.ownRidersLearnOnly === true);
       const active = data.jobModel?.active ?? [];
       const nextPending = {};
       for (const a of active) {
@@ -167,11 +176,16 @@ export function useScouting() {
   // Start en målrettet job-model-opgave (#2244): koster rejsepenge, modner over
   // dage via den daglige sweep — INGEN øjeblikkelig niveau-ændring. Returnerer
   // { ok, error? } | { ok:true, assignment }.
+  // #8878: et dobbelttryk når at komme, før `scoutingId` har slået knappen fra. Kun ét
+  // kald pr. rytter ad gangen; serveren og databasen er det egentlige værn.
+  const inFlightRef = useRef(new Set());
   const startTargetJob = useCallback(async (riderId) => {
-    const headers = await authHeaders();
-    if (!headers) return { ok: false, error: "auth" };
-    setScoutingId(riderId);
+    if (inFlightRef.current.has(riderId)) return { ok: true };
+    inFlightRef.current.add(riderId);
     try {
+      const headers = await authHeaders();
+      if (!headers) return { ok: false, error: "auth" };
+      setScoutingId(riderId);
       const res = await apiFetch(`${API}/api/scouting/assignments`, {
         method: "POST", headers, body: JSON.stringify({ kind: "target", riderId }),
       });
@@ -180,29 +194,38 @@ export function useScouting() {
       // apiFetch kaster ikke laengere (#5322), saa grenen genindfoeres eksplicit
       // FOER invalideringen for at holde raekkefoelgen/adfaerden uaendret.
       if (res.networkError) return { ok: false, error: "network" };
-      const data = res.data || {};
+      // #8878: svaret fra POST /scouting/assignments (alreadyActive = kigget var allerede i gang).
+      const data = /** @type {{ ok?: boolean, error?: string, alreadyActive?: boolean, assignment?: { readyOn?: string, readyAt?: string | null } }} */ (res.data || {});
       // #5089: holdets scout-tilstand har aendret sig — ryd den delte kopi, saa
       // naeste mount henter den nye kapacitet frem for en TTL-kopi.
       sharedRequestCache.invalidate(SHARED_KEYS.scoutingMe);
       if (!res.ok || data.ok === false) return { ok: false, error: data.error || "failed" };
-      if (data.assignment?.readyOn) {
+      const assignment = data.assignment;
+      // #8878: kigget var allerede i gang (to faner, kø). Denne fane ved ikke, om det er
+      // talt med, så serverens tilstand hentes i stedet for at gætte på tællere.
+      if (data.alreadyActive) {
+        await refresh();
+        return { ok: true, assignment };
+      }
+      if (assignment?.readyOn) {
         setPendingTargets((prev) => ({
           ...prev,
           // #3548: readyAt kommer med i POST-svaret, så nedtællingen starter med
           // det samme i stedet for først ved næste GET /scouting/me.
-          [riderId]: { readyOn: data.assignment.readyOn, readyAt: data.assignment.readyAt ?? null },
+          [riderId]: { readyOn: assignment.readyOn, readyAt: assignment.readyAt ?? null },
         }));
         setJobActiveCount((prev) => prev + 1);
         // #5852: ny opgave kan vaere den tidligste ledige spejder — hold ledig-om i takt uden refetch.
-        setNextFreeAt((prev) => earliestReadyAt([{ readyAt: prev }, { readyAt: data.assignment.readyAt ?? null }]));
+        setNextFreeAt((prev) => earliestReadyAt([{ readyAt: prev }, { readyAt: assignment.readyAt ?? null }]));
       }
       return { ok: true, assignment: data.assignment };
     } catch {
       return { ok: false, error: "network" };
     } finally {
       setScoutingId(null);
+      inFlightRef.current.delete(riderId);
     }
-  }, []);
+  }, [refresh]);
 
   // Brug ét scout-slot på en rytter (legacy-model, kun mens scoutSystemEnabled
   // er 'off'). Returnerer { ok, error?, level? }.
@@ -238,7 +261,13 @@ export function useScouting() {
     scoutSystemEnabled ? startTargetJob(riderId) : scoutLegacy(riderId)
   ), [scoutSystemEnabled, startTargetJob, scoutLegacy]);
 
+  // #9511: Scouting-fanens rapport er sidens nyeste læsning; profilhovedet viser dens prognose.
+  const adoptReport = useCallback((riderId, report) => {
+    setReportPrognoses((prev) => rememberReportPrognosis(prev, riderId, report));
+  }, []);
+
   const levelFor = useCallback((riderId) => levels[riderId] ?? 0, [levels]);
+  const looksFor = useCallback((riderId) => looks[riderId] ?? 0, [looks]);
 
   // Aktiv målrettet job-model-opgave på en rytter, eller undefined. `days` er et
   // afledt bekvemmelighedsfelt (hele dage til ready_on) — se scoutingCentralDisplay.js.
@@ -250,9 +279,9 @@ export function useScouting() {
   }, [pendingTargets]);
 
   return {
-    slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled,
+    slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled, ownRidersLearnOnly,
     jobCapacity, jobActiveCount, jobConfig,
     nextFreeAt, // #5852
-    scout, refresh, levelFor, pendingFor, requestEstimates, estimateFor, estimates,
+    scout, refresh, levelFor, looksFor, pendingFor, requestEstimates, estimateFor, estimates, adoptReport,
   };
 }

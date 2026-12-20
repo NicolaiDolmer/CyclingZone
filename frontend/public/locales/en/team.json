@@ -2,17 +2,9 @@
   "page": {
     "fallbackTitle": "My Team",
     "managerLabel": "Manager: {name}",
-    "youthSquadCounts": "+{u23} U23 · +{junior} juniors",
     "seniorCapTooltip": "Squad cap is {cap} senior riders. Academy riders don't count toward it.",
-    "youthSquadCountsTooltip": "U23 and junior riders have their own squad caps and do not count toward the senior cap.",
-    "incomingCount": "+{count} incoming",
-    "outgoingCount": "-{count} outgoing",
-    "salaryPerSeasonTooltip": "Total salary your squad earns per season",
-    "divisionTooltip": "Your league tier. Division 1 is the top tier, Division 4 the bottom tier.",
-    "balanceTooltip": "CZ$ is the in-game currency. You earn it by playing, and it cannot be bought with real money.",
     "ownAuctionsLine": "{count, plural, one {# rider on auction} other {# riders on auction}}",
     "stats": {
-      "seniorRiders": "Senior riders",
       "salaryPerSeason": "Salary/season"
     }
   },
@@ -39,7 +31,8 @@
     "development": "Development",
     "stats": "Stats",
     "transfers": "Transfer history",
-    "contracts": "Contracts"
+    "contracts": "Contracts",
+    "squadName": "Squad"
   },
   "development": {
     "headers": {
@@ -92,6 +85,7 @@
       "popularityTitle": "Fan popularity (0-100). Used by the board's star-rider goal.",
       "reputationLabel": "Reputation",
       "reputationTitle": "Earned race reputation. This is the number the board reads for profile riders.",
+      "reputationWordTitle": "Earned race reputation. The board reads it for profile riders.",
       "contract": "Contract",
       "contractUntil": "Until season {season}",
       "contractExpired": "Expired",
@@ -114,7 +108,19 @@
     "count": "{count, plural, one {1 rider} other {# riders}}",
     "actionButton": "Sell / Auction",
     "ownAuctionTooltip": "In auction · highest bid {price} CZ$ · ends in {timeLeft}",
-    "ownTransferListingTooltip": "Listed for transfer · asking {price} CZ$"
+    "ownTransferListingTooltip": "Listed for transfer · asking {price} CZ$",
+    "actions": {
+      "ariaLabel": "Things to act on",
+      "places": "{count, plural, one {free place} other {free places}}",
+      "contracts": "{count, plural, one {contract expires} other {contracts expire}} after season {season}",
+      "contractsShort": "{count, plural, one {contract expires} other {contracts expire}}",
+      "listed": "{count, plural, one {rider} other {riders}} on the transfer list",
+      "listedShort": "on the transfer list"
+    },
+    "summary": {
+      "total": "Total · {count, plural, one {# rider} other {# riders}}",
+      "averageAge": "{age} years"
+    }
   },
   "actionModal": {
     "potentialLabel": "Potential",
@@ -289,6 +295,13 @@
     "achievements": "achievements",
     "recentlyUnlocked": "Recently unlocked",
     "noRecentAchievements": "Nothing unlocked yet. Race, bid and build a squad to start collecting.",
+    "achievementCategory": {
+      "auction": "Auctions",
+      "transfer": "Transfers",
+      "team": "Team",
+      "season": "Season",
+      "secret": "Secret"
+    },
     "inProgress": "In progress",
     "progressTowards": "{title}: {current} of {target}",
     "tabOverview": "Overview",

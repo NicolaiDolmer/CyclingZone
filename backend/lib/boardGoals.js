@@ -15,6 +15,7 @@ import {
   getStarRiderScoreThreshold,
   countTeamStarRiders,
 } from "./boardIdentity.js";
+import { readBoardAbilities } from "./boardProfileAbilities9545.js";
 import { isU25ForSeason } from "./riderSeasonAge.js";
 import { isSeniorSquadRider } from "./squads.js";
 import { applyDnaWeightingToGoals, buildDnaTraditionGoal } from "./boardClubDna.js";
@@ -812,7 +813,7 @@ export function createInitialBoardProfile({
 // Erstattes af 5yr/3yr/1yr-rows ved sekventiel onboarding i sæson 2.
 export function createBaselineProfile({
   teamId,
-  seasonId = null,
+  seasonId = /** @type {string|null} */ (null),
   balance = 0,
   sponsorIncome = 100,
 } = {}) {
@@ -1214,10 +1215,15 @@ const U25_STAT_KEYS = [
   "stat_sp", "stat_acc", "stat_udh", "stat_mod", "stat_res", "stat_ftr",
 ];
 
+// #9545 · Med kontakten board_profile_abilities_9545 tændt joiner alle bestyrelsens
+// rytterforespørgsler evnerne under aliaset `board_abilities` (kun da). Uden det alias
+// faldt U25-målet tilbage til stat_* (→ 0 for ryttere uden gamle tal) overalt, hvor
+// rytterne ikke var hentet med rider_derived_abilities. Slukket: intet alias, uændret.
 function riderDevAbilities(rider) {
   const a = rider?.rider_derived_abilities;
-  if (Array.isArray(a)) return a[0] ?? null;
-  return a && typeof a === "object" ? a : null;
+  if (Array.isArray(a)) return a[0] ?? readBoardAbilities(rider);
+  if (a && typeof a === "object") return a;
+  return readBoardAbilities(rider);
 }
 
 export function computeU25StatSum(riders = []) {

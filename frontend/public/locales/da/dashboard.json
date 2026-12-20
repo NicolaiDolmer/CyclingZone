@@ -39,7 +39,7 @@
   "todayStages": {
     "title": "Dagens etaper",
     "winner": "Vinder: {name}",
-    "standing": "#{rank} af {total} samlet",
+    "standing": "Nr. {rank} af {total} samlet",
     "standingPending": "Samlet stilling er endnu ikke afgjort",
     "entries": "{count, plural, one {# rytter tilmeldt} other {# ryttere tilmeldt}}"
   },
@@ -47,6 +47,7 @@
     "subtitle": "Division {division} · {count, plural, one {1 rytter} other {# ryttere}}",
     "incoming": "+{count} ind",
     "outgoing": "−{count} ud",
+    "contractsExpiring": "{count, plural, one {1 rytters kontrakt udløber} other {# rytteres kontrakter udløber}} ved sæsonskiftet",
     "lockedInBids": "{value} CZ$ låst i bud"
   },
   "nextActions": {
@@ -136,6 +137,10 @@
     "cta": "Se kontrakter",
     "letExpire": "Forstået, lad den udløbe",
     "dismissAria": "Luk for resten af sæsonen"
+  },
+  "contractRow": {
+    "hint": "{count, plural, one {Forlæng den, ellers bliver rytteren fri.} other {Forlæng dem, ellers bliver de frie ryttere.}}",
+    "letExpire": "{count, plural, one {Forstået, lad den udløbe} other {Forstået, lad dem udløbe}}"
   },
   "discordNudge": {
     "title": "Få DMs ved overbud, transfertilbud og bestyrelses-signaler",
@@ -297,7 +302,7 @@
       "emptyCta": "Se den fulde rangliste",
       "emptyHint": "Stillingen opdateres efter hver afsluttet løbsdag.",
       "aiBadge": "AI",
-      "managerRank": "#{rank} blandt managere"
+      "managerRank": "Nr. {rank} blandt managere"
     },
     "board": {
       "title": "Bestyrelsens status",
@@ -479,28 +484,36 @@
     }
   },
   "onboardingProgress": {
-    "header": "Kom i gang · {completed}/{total} trin fuldført",
+    "title": "Din første dag",
+    "count": "{completed}/{total} klaret",
+    "countShort": "{completed}/{total}",
+    "doneSr": "(klaret)",
     "steps": {
-      "first_bid_placed": "Afgiv dit første bud",
-      "first_training_run": "Kør din første træningsdag",
-      "first_squad_selected": "Udtag din trup til et løb",
-      "board_plan_set": "Forhandl en bestyrelsesplan",
+      "youth_signed": "Hent 6 ungdomsryttere",
+      "training_plan_chosen": "Vælg en træningsplan",
+      "first_squad_selected": "Udtag ryttere til dit næste løb",
+      "board_plan_set": "Bestyrelsesplan"
+    },
+    "hints": {
+      "youth_signed": "Starter dit juniorhold. Et hold skal have 6 ryttere for at stille op i juniorløb.",
+      "training_plan_chosen": "Én plan for hele truppen. Du kan ændre den for hver rytter senere.",
+      "first_squad_selected": "Seniorløb står under Planlægning. Juniorløb står under Ungdomsløb.",
       "board_plan_set_auto": "Din bestyrelse har sat en plan. Se den."
     },
     "ctas": {
-      "first_bid_placed": "Se auktioner",
-      "first_training_run": "Gå til træning",
-      "first_squad_selected": "Gå til løb",
+      "youth_signed": "Hent {count, plural, one {# rytter} other {# ryttere}}",
+      "training_plan_chosen": "Brug den anbefalede plan",
+      "training_plan_chosen_link": "Vælg en plan",
+      "first_squad_selected": "Åbn planlægning",
       "board_plan_set": "Mød bestyrelsen"
     },
-    "oneClick": {
-      "primaryCta": "Kør ugens træning",
-      "secondaryCta": "Vælg selv",
-      "resultLine": "Ugen kørt: {count, plural, one {# rytter trænet} other {# ryttere trænet}}.",
-      "resultLink": "Se træning",
-      "alreadyRun": "Trænede i dag.",
-      "error": "Kunne ikke køre ugens træning. Prøv igen."
+    "ctasDone": {
+      "youth_signed": "Se akademiet",
+      "training_plan_chosen": "Se træning",
+      "first_squad_selected": "Åbn planlægning",
+      "board_plan_set": "Se planen"
     },
+    "planError": "Kunne ikke sætte planen. Prøv igen.",
     "tour": "Vis mig hvordan",
     "dismissAria": "Skjul"
   },
@@ -518,24 +531,6 @@
       }
     },
     "dismissAria": "Skjul"
-  },
-  "devTransition": {
-    "title": "Udviklingsvisningen er lagt om",
-    "intro": "Dine ryttere er ikke ændret. Evner, ratings og resultater er præcis som i går. Kun tallet på profilen er ændret. Før viste det et teoretisk loft. Nu viser det både loftet og hvor hver rytter realistisk lander med din træning.",
-    "factAbilitiesTitle": "Evner og resultater",
-    "factAbilitiesSub": "uændrede for alle ryttere",
-    "factCeilingsTitle": "Lofterne er hævet",
-    "factCeilingsSub": "for {up} af dine {total} ryttere",
-    "factForecastTitle": "Nyt: forventet niveau",
-    "factForecastSub": "prognosen din træning styrer",
-    "colRider": "Rytter",
-    "colRating": "Rating",
-    "colCeilBefore": "Loft før",
-    "colCeilNow": "Loft nu",
-    "colForecast": "Forventet niveau (nyt)",
-    "loweredNote": "Enkelte ryttere står over deres nye loft på få evner. De beholder alt og bliver stående der. Ingen rytter mister et eneste point.",
-    "helpLink": "Sådan virker udvikling",
-    "dismiss": "Forstået"
   },
   "surveyInvite": {
     "title": "Hjælp mig med at vælge hvad der skal bygges næste gang",

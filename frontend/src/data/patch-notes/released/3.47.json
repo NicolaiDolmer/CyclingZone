@@ -1,0 +1,91 @@
+{
+  "version": "3.47",
+  "date": "2026-05-16",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Feature · Login + signup + glemt-password er nu fuldt…",
+        "body": "Feature · Login + signup + glemt-password er nu fuldt oversat på både engelsk og dansk. Skift sprog live med 🇩🇰/🇬🇧-knappen øverst til højre på login-siden. Også før du logger ind."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Feature · Reset-password-siden",
+        "body": "Feature · Reset-password-siden, setup-wizarden (\"navngiv dit hold\") og første-gang-velkomst-modalet er ligeledes oversat."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Feature · Onboarding-tour-knapper (\"Næste\"",
+        "body": "Feature · Onboarding-tour-knapper (\"Næste\", \"Spring over\", \"Færdig\") tilpasser sig sproget."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Feature · Sidebar viser nu \"Balance\" + division + onl…",
+        "body": "Feature · Sidebar viser nu \"Balance\" + division + online-tæller på dit valgte sprog. Sidebar-tal formateres efter sprog (dansk \"1.234\" / engelsk \"1,234\")."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Feature · Nye signups gemmer dit valgte sprog automat…",
+        "body": "Feature · Nye signups gemmer dit valgte sprog automatisk. Du behøver ikke skifte igen efter første login."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Infra · Fejlbeskeder fra Supabase auth (forkert password",
+        "body": "Infra · Fejlbeskeder fra Supabase auth (forkert password, allerede registreret email, rate-limit m.fl.) oversættes via ny `mapSupabaseAuthError`-helper."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Infra · `auth.json` + `errors.json` bundles inline li…",
+        "body": "Infra · `auth.json` + `errors.json` bundles inline ligesom `common.json`. Ingen flash af raw key-strings ved første sidevisning på login."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Docs · Glossary udvidet med 13 nye termer (Team name",
+        "body": "Docs · Glossary udvidet med 13 nye termer (Team name, Manager name, Password, Reset link, Division, League m.fl.)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "i18n Fase 2. Login + onboarding på EN/DA (#411)",
+      "da": {
+        "title": "Næste · Fase 3 oversætter Dashboard",
+        "body": "Næste · Fase 3 oversætter Dashboard, riders/auctions-sider og rolige toasts (#411 fortsætter mod Dashboard scope)."
+      },
+      "refs": [
+        411
+      ]
+    }
+  ]
+}

@@ -143,7 +143,11 @@ Et rytternavn og et holdnavn er altid et link til profilen, på samme måde på 
 | Stigning, distance, højde | `8.3 %` · `11.8 km` · `2.740 m` | `8,30%` · `11.80km` |
 | Manglende værdi | en kort grund ("Ikke kørt endnu") | `—` · `0` · `N/A` |
 
-Hver række får én formatter i koden, så ingen formaterer i hånden. **Spørgsmål:** Er hvert tal skrevet på sin ene rigtige måde?
+Hver række får én formatter i koden, så ingen formaterer i hånden.
+
+**Undtagelse i tabeller (ejer 17/12, #9447):** beløb i tabellens rækker er rene tal (`573.334`), og `CZ$` står kun ved summen i sumlinjen. Besluttet for Værdi og Løn på Mit hold og Løn på Klub. Beløb uden for tabeller har altid `CZ$`.
+
+**Spørgsmål:** Er hvert tal skrevet på sin ene rigtige måde?
 
 ### P14 · Bevægelse forklarer, den pynter ikke (ejer 7/11)
 
@@ -165,7 +169,7 @@ Billeder, vi beslutter ud fra, følger samme krav som spillet: ægte data fra sp
 
 På computeren ligger hover-kortet ved udløseren (384 px, §5a), og højreklik åbner rækkemenuen. På telefon samles opslag og menu i ét bundark fra den synlige knap til flere handlinger eller langt tryk. Opslagskortet står øverst, derefter "Compare" / "Sammenlign" og "Wishlist" / "Ønskeliste". Arkets ene guld-knap er "Open profile" / "Åbn profil". Brug spillets fonte, mærker, hairline og 5 px radius. Escape lukker, og fokus vender tilbage til udløseren. [Mobilstandarden](MOBILE_TASTE.md) beskriver arkets adfærd og test.
 
-Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt. Brug Modern Web Guidance og ét fælles ark i `components/ui` baseret på native `<dialog>` og `showModal()`.
+Nyt bygges på best practice. Gammelt flyttes, når det nye er målt og godt. Brug Modern Web Guidance og ét fælles ark i `components/ui`: `Sheet` i `components/ui/overlay/`, bygget på React Aria `Modal` og `Dialog` som Menu, Popover, Dialog og Tooltip (ejer 17/12, #9073: React Aria er ét fundament og erstatter det tidligere krav om native `<dialog>`). Skygge (`shadow-overlay`) kun på svævende flader: hover-kort/popover, menu og tooltip. Dialog- og arkpanelet har ingen skygge; det mørke lag bagved bærer dybden.
 
 ### P19 · Ruteprofilen: én tegning, to størrelser (ejer 7/11, valg A)
 
@@ -219,6 +223,34 @@ En tabel er så bred, som dens kolonner har brug for, og den strækkes aldrig ud
 3. **UI og UX hører sammen.** En TASTE-ændring beskriver både udseendet (UI) og brugen (UX): hvad spilleren skal gøre, hvor mange tryk, tastatur, skærmlæser, telefon.
 4. **Låst er låst.** En valgt standard for computer og telefon står fast. Den åbnes kun igen, hvis ejeren selv beder om det, eller hvis en måling viser et konkret problem. Så slipper vi for frem og tilbage.
 
+### P25 · Tabelstandarden: alle tabeller ens (LÅST 9/12, ejer valgte B, #9329)
+
+> **Status: låst 9/12 (ejer-beslutning på #9329).** Specifikationen er det levende wireframe; detaljer, inventering og udrulning står i [`TABLE_STANDARD.md`](TABLE_STANDARD.md). Den fælles komponent bygges først bag `tanstack_table_9074`, derefter én tabel pr. PR med før/efter og ejerens «merge», Auktioner først.
+
+Alle datatabeller i manager-appen (ca. 150, se inventeringen) bygges på den fælles TanStack-`DataTable` (P22) og opfører sig ens:
+
+1. **Overskriften bliver stående**, når spilleren ruller ned.
+2. **Nation og navn bliver stående**, når spilleren ruller til siden. Tabellens rækkehandling (fx «Byd») står fast i højre kant.
+3. **Scrollbaren er altid synlig.** Er tabellen bredere end rammen, står den vandrette scrollbar nederst på skærmen, også før spilleren har rullet. Siden ruller som én flade, overskriften står øverst på skærmen, og scrollbaren står fast nederst, så længe tabellen er i billedet (single-axis scroll container, Chrome/Edge 156+, også Android).
+   - **Automatisk fallback (Safari, iPhone, Firefox):** tabellens rulleboks måles fra sin egen top, så bunden altid står på skærmen. Spilleren har så to rulleflader (siden og boksen), men scrollbaren er stadig synlig.
+4. **Rækkerne er 33 px** på computeren (`dense` er standard på alle datatabeller). Kontroller i rækker er 26 px høje. Én værdi pr. celle: bud og sluttid står i hver sin kolonne. Trykflader på touch er stadig 44 px (P16).
+5. **Én kolonneknap pr. tabel**, «Kolonner N/M» i titellinjen (P21). Den åbner kolonnearket med **alle** tabellens kolonner i grupper, med «Vis alle» / «Skjul alle» pr. gruppe. Navnet er altid synligt. Valget gemmes på kontoen. Evne-knapperne over tabellen og sidernes egne kolonnevælgere udgår.
+6. **Telefon:** D-047 er uændret (navn og tre tal uden vandret rul). Formen vælges af rammens bredde med container queries, ikke af skærmen. «Fuld tabel» får også sticky overskrift og scrollbaren fast over bundmenuen.
+7. **Sortering, tilstande og tastatur** som P22 og skabelonen. Rulleområdet er en navngiven region med `tabindex="0"`, så det kan rulles med tastaturet.
+
+- **Spørgsmål:** Bliver overskrift og navn stående, er scrollbaren synlig uden at rulle, er rækkerne 33 px, og viser kolonnearket alle kolonner?
+
+### P26 · Moderne CSS som tilføjelse, aldrig som krav (FORSLAG 8/12, afventer ejerens beslutning, #9327)
+> **Status: forslag efter P24, ikke besluttet.** P25 er låst for sig 9/12; P26 afgøres separat. Alt herunder er progressive enhancement: Safari, iPhone og Firefox skal se rigtige og pæne ud uden det, og ingen funktion må kræve det.
+
+1. **Hairlines i gitre med gap decorations.** Gitre med felter side om side (nøgletal-strimler, kortgitre, palmarès-matricen i #6514) får skillelinjer med `column-rule`/`row-rule` på selve gitteret. I dag står `divide-x`/`divide-y` 58 steder i koden, og de tegner forkert, når rækken brydes (linjen havner i venstre kant af den nye række). Gap decorations følger brydningen. Fallback: browsere uden understøttelse (`@supports not (row-rule: 1px solid)`) beholder dagens kantlinjer. Linjen er 1 px `--border`, uden skygge. **Ikke** i `<table>`, hvor P25's cellekanter gælder; gap decorations virker kun på grid, flex og multicol.
+2. **Læsbar tekst på farvede flader med `contrast-color()`.** Tekst og ikoner på en farve, vi ikke kender på forhånd (holdfarver, trøjer, brugervalgte farver), får `color: contrast-color(var(--fill))`. Fallback: vores egen beregnede sort/hvid-farve (samme regel i JS), så Safari før understøttelsen aldrig får ulæselig tekst. **Fund 8/12:** spillets data har endnu ingen holdfarver (ingen farvekolonner i `schema-snapshot.json`), og ratingfarverne (`statColor`) farver teksten, ikke fladen. Reglen gælder derfor fra den dag, holdfarver eller trøjer kommer, og for nye farvede mærker. Eksisterende guld- og statusmærker har faste, kontrastmålte farver og ændres ikke.
+3. **Siden bag en dialog ruller ikke med.** Den fælles `Modal` (en `div` med `role="dialog"`, ikke `<dialog>`) får `overscroll-behavior: contain` både på panelet og på laget bagved. Rul i dialogen eller på det mørke lag bevæger ikke siden bagved. Det samme gælder `PhoneSheet`, `RaceSheet` og hover-kortet, som allerede har det på panelet. Fallback: i browsere, hvor laget bagved ikke kan holde rullet, opfører siden sig som i dag. Hvis vi senere flytter til `<dialog>`, gælder reglen for `dialog` og `::backdrop`.
+4. **Tekststørrelse fra systemet** (`<meta name="text-scale" content="scale">`) slås **ikke** til i dette forslag. Det er målt for sig (#9327, punkt «Mål først»), og ejeren beslutter ud fra målingen.
+5. **Gulvet er Baseline Widely available (besluttet 3/12, #9073; CI siden #9093).** Alt uden for gulvet står i `@supports` (CSS) eller bag en feature-test i samme fil (JS); ren pynt, som en browser bare springer over (markør, rullebjælker, `backdrop-filter` m.fl.), og kald, der virker overalt (`window.open`), er kun en advarsel og står med grund i scriptet. `scripts/check-browser-baseline.mjs` fejler på nye brud uden fallback, og dagens brud må kun falde.
+
+- **Spørgsmål:** Ser gitrene ens ud med og uden gap decorations, er teksten læsbar på alle farvede flader, og står siden stille, når der rulles i en dialog?
+
 ## 2. Genre-referencer: hvad de gør bedre, hvad vi ikke vil
 
 | Reference | Det de gør bedre end os (lær) | Det vi IKKE vil have (undgå) |
@@ -226,7 +258,7 @@ En tabel er så bred, som dens kolonner har brug for, og den strækkes aldrig ud
 | **Football Manager** (SI Games) | Data over folden: 20 spillere pr. skærm. Attribut-farveskala som ét sprog. Form som 10-kamps-kurve, ikke ét tal. Kolonnesortering er den eneste sortering. Skærmen er et gitter, ikke en stak af kort | Mørk "skin"-æstetik med gradient-flader. Informations-overload uden hierarki (alt er lige vigtigt). Faner i faner i faner. Ikon-overflod |
 | **Hattrick** | Alt på én skærm uden scroll. Langvarig verden (20 år) hvor historik er indhold. Tabeller der er tætte fordi rækkerne er små og ens. Ærlig "webside"-følelse: hurtig, ingen animationer | 2005-æstetik: tekstvægge, ikon-sprites, GIF-flag, tre farver pr. tabel. Forumtonen inde i produktet |
 | **OOTP Baseball** | Rapportering som spil: almanak, karrierestatistik, "hvad skete der i år 7". Tal som fortælling. Tabeller der kan alt | Windows-95-dialogbokse. Gråt på gråt. Ingen redaktionel prioritet, alt er en tabel |
-| **Pro Cycling Manager** (Cyanide) | Cykel-korrekthed: etapeprofiler, klassementer, trøjer, tidsgab som førsteklasses data. Genren ved hvad en køreplan er | Gaming-glow, 3D-render, esports-udtryk, italic-som-stil (BRAND_BRIEF anti-reference). "Spil-UI" i stedet for "manager-UI" |
+| **Pro Cycling Manager** (Cyanide) | Cykel-korrekthed: etapeprofiler, klassementer, trøjer, tidsgab som førsteklasses data. Genren ved hvad en køreplan er | Gaming-glow, 3D-render i UI-krom (ikke portrætter og løbsfilm, se CYCLINGZONE_VISUALS.md, 20/12), esports-udtryk, italic-som-stil (BRAND_BRIEF anti-reference). "Spil-UI" i stedet for "manager-UI" |
 | **procyclingstats.com** | Tidsgab, stigningsprocenter og resultater i kompromisløs tæthed. En resultatliste er en resultatliste | Ingen typografisk omsorg, ingen tomme tilstande, ingen mobil |
 | **L'Équipe / avis-sportssider** | Hairlines, luft, ét stort ord, resten tæt. Resultatlisten som redaktionel form | Reklamer, billeder som fyld |
 | **Whoop / Linear** (uden for genren, BRAND_BRIEF §9) | Restraint. Én accentfarve. Typografi der gør arbejdet. Ingen effekter der dater | Tomme "premium"-flader uden data. SaaS-generik |
