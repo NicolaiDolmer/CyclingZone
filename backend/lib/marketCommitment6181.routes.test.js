@@ -11,6 +11,7 @@ import { FINANCE_ACTOR_TYPE, FINANCE_REASON, FINANCE_RELATED_ENTITY } from './ec
 import { getSquadRiskViolation, MIN_RIDERS_FOR_RACE, SELLER_SQUAD_FLOOR, sellerFloorRiskIds } from './marketUtils.js';
 import { computeReleaseBuyoutFee } from './contractSeed.js';
 import { getParkedRiderReleaseIssue } from './parkedRiderGuard6181.js';
+import { auctionNoFallCode, FROZEN_START_CODE } from './auctionNoFall9390.js'; // #9390
 import { releaseDeferContext8153, getPendingReleaseTradeIssue, getPendingReleaseForRider, pendingReleaseTradeIssue, isPendingReleaseGuardError, countPendingReleasesForTeam, orderPendingRelease } from './riderReleaseDefer8153.js'; // #8153: aegte vagter, kontakten er slukket i fixturen
 import { releaseFeeAvailableResponse6181 } from './releaseFeeGate6181.js';
 import { isLateBidTriggerError } from './auctionEngine.js';
@@ -163,6 +164,7 @@ function fixture({ flag = 'off', autoFlag = 'off', flagError = false, proxyError
     safePauseTransferListingsForAuction:async()=>{},logActivity:async()=>{},notifyNewAuction:async()=>{},
     loadOwnedSeniorRiderForAction:async()=>({rider}),getParkedRiderReleaseIssue,releaseFeeAvailableResponse6181,
     releaseDeferContext8153,getPendingReleaseTradeIssue,getPendingReleaseForRider,pendingReleaseTradeIssue,isPendingReleaseGuardError,countPendingReleasesForTeam,orderPendingRelease, // #8153
+    auctionNoFallCode,FROZEN_START_CODE, // #9390
     lockedRiderIssueById:async()=>null, // #9499: ingen låst rytter i fixturen
     assertRiderNotOnActiveAuction:async()=>({}),computeReleaseBuyoutFee,
     fetchAtRiskRiders:async()=>[],getSquadRiskViolation,
