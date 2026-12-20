@@ -50,6 +50,7 @@ import {
   type SeasonLens,
   type SeasonOption,
 } from "./seasonMatrixLenses.ts";
+import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts"; // #9435
 
 // De delte komponenter er .jsx og faar deres prop-typer udledt af default-vaerdier; samme greb som
 // primitives.ts: typerne loeses op her, saa denne fil kan vaere strikt.
@@ -374,7 +375,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
   const errText = (code: string) => t(`error.${code}`, { max: maxPerRider, defaultValue: t("error.generic") });
   const runMutation = async (fn: () => Promise<any>, okText?: string) => {
     const res = await fn();
-    if (!res.ok) setToast({ kind: "error", text: errText(res.error) });
+    if (!res.ok) { if (!isPreviousDateSettlingError(res)) setToast({ kind: "error", text: errText(res.error) }); } // #9435: kun striben
     else if (okText) setToast({ kind: "ok", text: okText });
     return res;
   };

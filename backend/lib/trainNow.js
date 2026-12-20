@@ -714,7 +714,7 @@ export function createTrainNowPlanLock({ supabase, now = () => new Date(), captu
       // #9435 (ejer 18/12, valg A): while the team's midnight-settled yesterday is being
       // counted, no plan is saved; it would change yesterday's training.
       if (await isPreviousDateSettling(supabase, { teamId: req.team.id, now: at })) {
-        return res.status(409).json({ error: PREVIOUS_DATE_SETTLING });
+        return res.status(409).json({ error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING });
       }
       if (!await isTodayPlanLocked({ supabase, teamId: req.team.id, now: at })) return next();
       const todayKey = copenhagenWeekdayKey(copenhagenDateString(at));

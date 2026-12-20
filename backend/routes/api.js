@@ -294,6 +294,7 @@ import { loadDayCloseSpans } from "../lib/trainingDayCloseTrigger.js"; // #4847:
 import { createTrainNowRouter } from "./trainNow.js"; // #4847
 import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
 import { createMidnightSaveGuard } from "../lib/trainingMidnightSaveGuard.js"; // #9435
+import { trainingDayOpensAtHour } from "../lib/trainingMidnight.js"; // #9435
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
@@ -3469,7 +3470,11 @@ router.get("/training/me", requireAuth, async (req, res) => {
           teamDivisionId: req.team.league_division_id ?? null,
           gameDays: close.gameDays,
         }),
-        opensAtHour: TRAINING_SWEEP_FROM_HOUR,
+        // #9435: 24, naar dagens dato afregnes ved midnat (kontakten training_midnight_from).
+        opensAtHour: await trainingDayOpensAtHour(supabase, {
+          today: copenhagenDateString(), eveningHour: TRAINING_SWEEP_FROM_HOUR,
+          reportError: (error) => captureException(error, { tags: { route: "GET /training", read: "training_midnight_from" } }),
+        }),
       };
     }
 

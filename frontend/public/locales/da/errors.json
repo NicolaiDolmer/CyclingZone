@@ -334,7 +334,8 @@
     "saved_filters_invalid_payload": "Der var ingen filtre at flytte",
     "email_prefs_read_failed": "Jeg kunne ikke hente dine mailvalg. Prøv igen.",
     "email_prefs_invalid": "De mailvalg er ikke gyldige.",
-    "email_prefs_failed": "Jeg kunne ikke gemme dine mailvalg. Prøv igen."
+    "email_prefs_failed": "Jeg kunne ikke gemme dine mailvalg. Prøv igen.",
+    "previous_date_settling": "Gårsdagens træning tælles op. Du kan gemme igen, når den er færdig."
   },
   "dataState": {
     "title": "Det blev ikke hentet",

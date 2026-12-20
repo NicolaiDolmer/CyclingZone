@@ -7,6 +7,7 @@ import { formatNumber } from "../../lib/intl";
 import { formatCz } from "../../lib/marketValues.js";
 import { statColor } from "../../lib/statColor.js";
 import ConfirmModal, { DIALOG_TITLE_CLASS } from "./ConfirmModal";
+import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts"; // #9435
 
 // Staff-panel (modal) for ét spor: nuværende staff (op til facility.staffSlotsMax,
 // #3489) + kandidat-liste (Hire). Loader kandidater via loadCandidates(role) on open.
@@ -45,7 +46,8 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
     setBusy(true); setError(null);
     const r = await onHire(track, name);
     if (!r.ok) {
-      setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
+      // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
+      if (!isPreviousDateSettlingError(r)) setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
       setBusy(false);
       return;
     }
@@ -63,7 +65,7 @@ export default function StaffPanel({ open, track, facility, onClose, loadCandida
     if (!firingStaff) return;
     setBusy(true); setError(null);
     const r = await onFire(track, firingStaff.id);
-    if (!r.ok) setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
+    if (!r.ok && !isPreviousDateSettlingError(r)) setError(t(`errors.${r.error}`, { defaultValue: t("errors.failed") }));
     setBusy(false);
     setFiringStaff(null);
   };
