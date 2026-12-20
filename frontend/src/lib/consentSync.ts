@@ -41,21 +41,53 @@ export async function withConsentLock(
 type Choices = { analytics: boolean; marketing: boolean; email_marketing: boolean; updated_at: string | null };
 export const optionalCategories = ["analytics", "marketing", "email_marketing"] as const;
 
-// En fane kan lukke, mens den venter på låsen. Hvert nej får sin egen nøgle,
-// så fanerne kan registrere det straks uden en læs-flet-skriv af fælles data.
-export const pendingKey = (key: typeof optionalCategories[number]) => `cz_consent_v1:withdraw:${key}`;
+// Afslag skrives før låsen, fordi fanen kan lukke i køen. Med en delt nøgle
+// kunne et nyt afslag lande mellem en anden fanes getItem og removeItem.
+const withdrawalPrefix = "cz_consent_v1:withdraw:";
+type WithdrawalStorage = Pick<Storage, "length" | "key" | "getItem">;
 
 export function recordWithdrawals(previous: Choices, next: Choices, storage: Pick<Storage, "setItem">) {
   for (const key of optionalCategories) {
-    if (previous[key] && !next[key] && next.updated_at) storage.setItem(pendingKey(key), next.updated_at);
+    if (previous[key] && !next[key] && next.updated_at) {
+      storage.setItem(`${withdrawalPrefix}${key}:${crypto.randomUUID()}`, next.updated_at);
+    }
   }
 }
 
-export function withPendingWithdrawals<T extends Choices>(stored: T, storage: Pick<Storage, "getItem">): T {
+function* pendingWithdrawals(storage: WithdrawalStorage) {
+  for (let i = 0; i < storage.length; i++) {
+    const name = storage.key(i);
+    if (!name?.startsWith(withdrawalPrefix)) continue;
+    const category = name.slice(withdrawalPrefix.length).split(":")[0];
+    const key = optionalCategories.find(k => k === category);
+    if (!key) continue;
+    const at = storage.getItem(name);
+    if (at !== null) yield { key, name, at };
+  }
+}
+
+// Kun markører, der fandtes ved klikket, kan afløses. Sammenlign med
+// klikkets egen tid, aldrig en nyere tid flettet ind fra en anden kategori.
+export function supersededWithdrawals(
+  previous: Choices, draft: Choices, replaceAll: boolean, storage: WithdrawalStorage,
+) {
+  const superseded = new Set<string>();
+  for (const { key, name, at } of pendingWithdrawals(storage)) {
+    if (!replaceAll && previous[key] === draft[key]) continue;
+    if (!at || !draft.updated_at) continue;
+    if (Date.parse(draft.updated_at) > Date.parse(at) || (!draft[key] && at === draft.updated_at)) {
+      superseded.add(name);
+    }
+  }
+  return superseded;
+}
+
+export function withPendingWithdrawals<T extends Choices>(
+  stored: T, storage: WithdrawalStorage, superseded?: ReadonlySet<string>,
+): T {
   const next = { ...stored };
-  for (const key of optionalCategories) {
-    const at = storage.getItem(pendingKey(key));
-    if (!at) continue;
+  for (const { key, name, at } of pendingWithdrawals(storage)) {
+    if (superseded?.has(name)) continue;
     next[key] = false;
     next.updated_at = newerTimestamp(at, next.updated_at);
   }

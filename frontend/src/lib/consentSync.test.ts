@@ -12,6 +12,8 @@ const granted = {
 test("en genindlæsning ser begge afvisninger, selv hvis fanerne lukkede i låsekøen", () => {
   const values = new Map<string, string>();
   const storage = {
+    get length() { return values.size; },
+    key(i: number) { return [...values.keys()][i] ?? null; },
     setItem(key: string, value: string) { values.set(key, value); },
     getItem(key: string) { return values.get(key) ?? null; },
   };

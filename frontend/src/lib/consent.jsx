@@ -10,8 +10,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  mergeConsentDraft, newerTimestamp, optionalCategories, pendingKey, recordWithdrawals,
-  resolveConsentSync, revokeStoredGrants, withConsentLock, withPendingWithdrawals,
+  mergeConsentDraft, newerTimestamp, optionalCategories, recordWithdrawals,
+  resolveConsentSync, revokeStoredGrants, supersededWithdrawals, withConsentLock, withPendingWithdrawals,
 } from "./consentSync.ts";
 import { supabase } from "./supabase";
 import { useUserProfile } from "./userProfile.jsx";
@@ -154,30 +154,44 @@ if (typeof window !== "undefined") {
 function applyConsent(next, setConsent, previous = null, replaceAll = false) {
   liveConsent = next;
   setConsent(next);
+  let superseded;
   if (previous) {
     try {
-      if (typeof globalThis.navigator?.locks?.request === "function") recordWithdrawals(previous, next, localStorage);
+      if (typeof globalThis.navigator?.locks?.request === "function") {
+        recordWithdrawals(previous, next, localStorage);
+        superseded = supersededWithdrawals(previous, next, replaceAll, localStorage);
+      }
     } catch { /* Lageret kan være spærret. Valget i hukommelsen gælder stadig. */ }
   }
   const saved = withConsentLock((locked) => {
-    const stored = locked && readStoredConsent();
-    if (stored && !replaceAll) {
-      const merged = previous
+    if (!locked) {
+      writeStored(next);
+      return;
+    }
+    const stored = !replaceAll && (previous ? readSnapshot() : readStoredConsent());
+    let merged = next;
+    if (stored) {
+      merged = previous
         ? mergeConsentDraft(previous, next, stored)
         : resolveConsentSync(stored, next) === "push-local" ? stored : next;
-      if (liveConsent === next) {
-        liveConsent = merged;
-        setConsent(merged);
+    }
+    try {
+      // Også en fuld accept kan have ventet bag en anden fanes afslag.
+      merged = withPendingWithdrawals(merged, localStorage, superseded);
+      if (writeStored(merged) && superseded) {
+        for (const name of superseded) localStorage.removeItem(name);
       }
-      next = merged;
+    } catch { /* En usikker afvisning bliver stående. */ }
+    // Et afslag kan også være kommet under skrivningen. Brug det samme
+    // resultat i hukommelsen og til profilsynk som ved en genindlæsning.
+    try {
+      merged = withPendingWithdrawals(merged, localStorage);
+    } catch { /* Lageret er spærret. Behold valget i hukommelsen. */ }
+    if (liveConsent === next) {
+      liveConsent = merged;
+      setConsent(merged);
     }
-    if (writeStored(next) && previous && locked) {
-      try {
-        for (const key of optionalCategories) {
-          if (replaceAll || previous[key] !== next[key]) localStorage.removeItem(pendingKey(key));
-        }
-      } catch { /* En usikker afvisning bliver stående. */ }
-    }
+    next = merged;
   });
   try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
   return saved.then(() => next);
