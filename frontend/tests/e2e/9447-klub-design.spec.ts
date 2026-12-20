@@ -10,7 +10,7 @@ async function mockClub(page: import("@playwright/test").Page) {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     const url = new URL(request.url());
-    let body: unknown = null;
+    let body: unknown;
     try { body = request.postDataJSON(); } catch { body = null; }
     const res = clubMockRoute(request.method(), url.pathname, url.search, body);
     if (!res) return route.fallback();

@@ -33,8 +33,11 @@ export function isPosthogCapturing() {
   return sink?.isCapturing() ?? false;
 }
 
-export function capturePosthogEvent(name: string, properties?: Record<string, unknown>, options?: { userId?: string | null }) {
-  if (sink?.isCapturing()) sink.capture(name, properties, options);
+/** Sandt, når eventet faktisk blev givet til PostHog (gaten var åben i selve kaldet). */
+export function capturePosthogEvent(name: string, properties?: Record<string, unknown>, options?: { userId?: string | null }): boolean {
+  if (!sink?.isCapturing()) return false;
+  sink.capture(name, properties, options);
+  return true;
 }
 
 type Pending = { name: string; properties?: Record<string, unknown> };

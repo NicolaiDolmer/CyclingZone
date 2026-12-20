@@ -24,6 +24,7 @@ const source = readFileSync(join(here, "HelpPage.jsx"), "utf8");
 const localesDir = join(here, "..", "..", "public", "locales");
 const LANGS = ["en", "da", "es", "fr", "nl"] as const;
 const FLAG = "training_train_now_instant";
+const GUARD = "training_race_slot_guard_9248"; // #9248
 const TICK = "training_tick_per_race_day";
 
 function daily(lng: string): Record<string, Block> {
@@ -47,10 +48,14 @@ const BETA_SENTENCE: Record<(typeof LANGS)[number], RegExp> = {
 
 test("tvillingerne er gatet paa Traen nu-kontakten, og kontakten er spiller-synlig", () => {
   const gates = HELP_BLOCK_FLAGS.dailytraining as Record<string, { flag: string; when: boolean }>;
-  assert.deepEqual(gates.trainNowBeta, { flag: FLAG, when: false });
-  assert.deepEqual(gates.trainNowInstant, { flag: FLAG, when: true });
+  // #9435: Beta og Instant foelger ogsaa kl. 24-kontakten (off = disse, on = "<blok>Midnight").
+  const midnightOff = { flag: "training_midnight_settlement", when: false };
+  assert.deepEqual(gates.trainNowBeta, { flag: FLAG, when: false, and: midnightOff });
+  assert.deepEqual(gates.trainNowInstant, { flag: FLAG, when: true, and: { flag: GUARD, when: false, and: midnightOff } });
+  assert.deepEqual(gates.trainNowRaceOrder, { flag: FLAG, when: true, and: { flag: GUARD, when: true } });
   const gateKeys: string[] = helpGateFlagKeys();
   assert.ok(gateKeys.includes(FLAG));
+  assert.ok(gateKeys.includes(GUARD));
 });
 
 test("ikke-beta ser beta-teksten, beta-tester og 'on' ser teksten for alle, aldrig begge", () => {
@@ -72,9 +77,26 @@ test("ikke-beta ser beta-teksten, beta-tester og 'on' ser teksten for alle, aldr
 });
 
 test("tvillingerne staar lige efter runDayNow", () => {
-  const ids = [...source.matchAll(/\{ id: "(\w+)", kind: "text"/g)].map((m) => m[1]);
+  // #9435: kl. 24-tvillingerne staar hver lige efter sin blok og taeller ikke her.
+  const ids = [...source.matchAll(/\{ id: "(\w+)", kind: "text"/g)].map((m) => m[1]).filter((id) => !id.endsWith("Midnight"));
   const i = ids.indexOf("runDayNow");
   assert.deepEqual(ids.slice(i, i + 3), ["runDayNow", "trainNowBeta", "trainNowInstant"]);
+});
+
+test("#9248: med vaernet on afloeser raekkefoelge-teksten Traen nu-teksten, aldrig begge og aldrig ved slukket", () => {
+  const base = { [TICK]: true, [FLAG]: true };
+  for (const [guard, order] of [[true, true], [false, false], [undefined, false]] as const) {
+    const flags = { ...base, [GUARD]: guard };
+    assert.equal(visible("trainNowRaceOrder", flags), order, String(guard));
+    assert.equal(visible("trainNowInstant", flags), !order, String(guard));
+  }
+  assert.equal(visible("trainNowRaceOrder", { ...base, [FLAG]: false, [GUARD]: true }), false);
+  assert.equal(visible("trainNowRaceOrder", null), false);
+  for (const lng of LANGS) {
+    const s = daily(lng);
+    assert.equal(s.trainNowRaceOrder.title, s.trainNowInstant.title, lng);
+    assert.doesNotMatch(s.trainNowRaceOrder.text, /[\u2014\d]/, `${lng}: em-dash eller et nyt tal`);
+  }
 });
 
 for (const lng of LANGS) {

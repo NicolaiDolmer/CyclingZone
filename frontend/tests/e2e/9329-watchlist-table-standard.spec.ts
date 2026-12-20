@@ -9,7 +9,7 @@
 // Telefonen (D-047) er ens med slukket og tændt kontakt.
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
 
 const FIRST = ["Asta", "Bo", "Carl", "Dan", "Erik", "Finn", "Gorm", "Hans", "Ivar", "Jens"];
@@ -53,15 +53,12 @@ async function openWatchlist(page: Page, tableSwitch: boolean) {
   await expect(page.locator("tbody tr").first()).toBeVisible();
 }
 
-const desktopOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name !== "desktop-chromium", "standardens ramme gælder computeren");
-const phoneOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name === "desktop-chromium", "D-047 gælder telefonen");
-
 /** Navnene i første kolonne-række, i den rækkefølge de står på skærmen. */
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/\u2060/g, "").trim()));
 const firstNames = (page: Page, count = 3) => page.locator("tbody tr").evaluateAll((rows, n) => rows.slice(0, n).map((row) => row.querySelector("a")?.textContent?.trim() ?? ""), count);
 
 test.describe("computer", () => {
-  test.beforeEach(async ({}, testInfo) => desktopOnly(testInfo));
+  test.skip(({ isMobile }) => !!isMobile, "standardens ramme gælder computeren");
 
   test("slukket kontakt: ønskelisten tegner den nuværende tabel uden standardens ramme", async ({ page }) => {
     await openWatchlist(page, false);
@@ -218,7 +215,10 @@ test.describe("computer", () => {
     await page.getByTestId("table-columns-open").click();
     await page.getByRole("dialog").getByRole("button", { name: "Løn", exact: true }).click();
     await expect.poll(() => puts.length).toBeGreaterThan(0);
-    expect(puts.at(-1)).toEqual({ prefs: { table_hidden_columns_watchlist: "salary" } });
+    expect(puts.at(-1)).toEqual({
+      prefs: { table_hidden_columns_watchlist: "salary" },
+      expected: { table_hidden_columns_watchlist: null },
+    });
   });
 
   test("tændt kontakt: søg og filtre står i tabellens titellinje og bliver stående, når intet passer", async ({ page }) => {
@@ -270,7 +270,7 @@ test.describe("computer", () => {
 });
 
 test.describe("telefon", () => {
-  test.beforeEach(async ({}, testInfo) => phoneOnly(testInfo));
+  test.skip(({ isMobile }) => !isMobile, "D-047 gælder telefonen");
 
   // D-047: navn + præcis tre datakolonner, ingen vandret rul af siden.
   const snapshot = async (page: Page) => ({

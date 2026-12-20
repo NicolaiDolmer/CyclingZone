@@ -87,7 +87,7 @@ const STICKY_END = "sticky right-0 border-l border-cz-border";
 // Sticky-celler SKAL være opake (kolonner scroller ind under dem). I dark theme
 // er --success-bg/--danger-bg translucente, så tinten lægges som gradient oven
 // på en opak --bg-card-bund i sticky-celler.
-const ZONES = {
+export const ZONES = {
   success: {
     cell: "bg-cz-success-bg",
     stickyCell:
@@ -206,10 +206,14 @@ export function tdClass({ numeric = false, sticky = false, stickyEnd = false, zo
 //         falde ned under det, så summerne ikke skubber de sidste kolonner ud (ejer 17/12).
 //   none: kun mens den virtualiserede krop måler rækkernes egne bredder (withoutSums).
 //   rows: nødform, når to tekster ellers ville støde sammen: 11 px på hver sin linje.
-/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix" }} [opts] */
-export function summaryTextClass({ label = false, numeric = false, tight = false } = {}) {
+/** @param {{ label?: boolean, numeric?: boolean, tight?: boolean | "matrix", keep?: boolean }} [opts] */
+export function summaryTextClass({ label = false, numeric = false, tight = false, keep = false } = {}) {
   return [
-    "grid grid-cols-[minmax(0,max-content)]",
+    // `keep` (#9447, ejer 18/12): på computer kræver kolonnen altid hele summens bredde, så tal
+    // og enhed ikke brydes. På telefon gør kolonnen ikke navnene smallere; summen må i stedet
+    // bruge luften til venstre, og støder den ind i en anden, står de i hver sin række.
+    // Uden `keep` ønsker summen kun sin bredde og kræver den først ved vandret rul.
+    `grid grid-cols-[minmax(0,max-content)] ${keep ? "sm:grid-cols-[minmax(min-content,max-content)]" : ""}`,
     // Matrix-kolonner har kun 4 px imellem sig; to gennemsnit skal have 8.
     tight === "matrix" ? "justify-center justify-items-center px-0.5" : numeric ? "justify-end justify-items-end" : "justify-start justify-items-start",
     label ? "" : "group-data-[fit=wide]/sum:grid-cols-[minmax(min-content,max-content)] group-data-[fit=rows]/sum:whitespace-nowrap",

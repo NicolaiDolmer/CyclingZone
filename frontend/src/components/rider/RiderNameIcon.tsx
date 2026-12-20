@@ -82,7 +82,7 @@ async function refreshFlag() {
     // Ny session (ind-/udlogning): spoerg igen for den nye bruger (Codex P2 paa #7849).
     deps.auth.onAuthStateChange(() => { void refreshFlag(); });
   }
-  let userId: string | null = null;
+  let userId: string | null;
   try {
     const { data } = await deps.auth.getSession();
     userId = data?.session?.user?.id ?? null;
@@ -271,7 +271,7 @@ export function useRiderNameOverlay(riderId: string | number | null | undefined,
       // Enter aabner profilen som altid, Shift+F10 menuen (Codex-fund: ikonet
       // er kun til mus og touch). Kun synligt fokus, ikke et museklik.
       onFocus: (e: { currentTarget: Element }) => {
-        let visible = false;
+        let visible: boolean;
         try { visible = e.currentTarget.matches(":focus-visible"); } catch { visible = false; }
         if (!visible) return;
         keepOpen();
@@ -318,9 +318,11 @@ export function useRiderNameOverlay(riderId: string | number | null | undefined,
 
   const overlays = active && id !== null && (mode !== "closed" || menu) ? (
     <Suspense fallback={null}>
+      {/* eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript */}
       {mode !== "closed" && iconRef.current && (
         <RiderCardOverlay
           riderId={id}
+          // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
           anchor={iconRef.current}
           variant={mode === "sheet" ? "sheet" : "popover"}
           pinned={mode === "pinned"}

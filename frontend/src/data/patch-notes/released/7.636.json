@@ -1,0 +1,24 @@
+{
+  "version": "7.636",
+  "date": "2026-12-17",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "area": "interface",
+      "en": {
+        "title": "Club page: amounts in CZ$ and no extra balance line",
+        "body": "Upgrade prices on the Club page now carry CZ$. I removed the line with wages and balance above the facilities, because your balance already stands in the menu. Under the table on the Staff tab you now see the total salary for your team."
+      },
+      "da": {
+        "title": "Klub: beløb i CZ$ og ingen ekstra saldolinje",
+        "body": "Prisen for at opgradere på Klub-siden står nu med CZ$. Jeg har fjernet linjen med løn og saldo over faciliteterne, fordi din saldo allerede står i menuen. Under tabellen på fanen Personale ser du nu den samlede løn for dit hold."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

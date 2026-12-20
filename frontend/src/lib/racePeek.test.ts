@@ -99,6 +99,7 @@ test("#7561 squadFill: Klar viser antal mod feltstørrelsen kun når der er plad
 
 test("#6514 myRaceStatus: afmeldt loeb har ingen status og binder ikke som Grand Tour", () => {
   assert.equal(myRaceStatus({ id: "w", isMine: true, entered: true, date: "2026-10-20", withdrawn: true }, TODAY), null);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const gt = { id: "gt", isMine: true, entered: true, withdrawn: true, raceClass: "TourFrance", date: "2026-10-20" };
   assert.equal(myRaceStatus({ id: "x", isMine: true, entered: false, date: "2026-10-20" }, TODAY), "missing");
 });
@@ -109,6 +110,7 @@ test("#6514 myRaceStatus: frossen udtagelse (afviklet eller i gang) har ingen st
 });
 
 test("#6514 myRaceStatus: en GT holdet ikke har udtaget til binder ingenting", () => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const openGt = { ...gt, entered: false };
   const clash = { id: "b", isMine: true, entered: false, date: "2026-10-18" };
   assert.equal(myRaceStatus(clash, TODAY), "missing");
@@ -172,6 +174,7 @@ test("#6514 raceArchiveHref: type og valgt pulje bevares", () => {
 });
 
 test("#6514 myRaceStatus: Grand Tour-konflikt regnes i game_days, ikke kun datoer", () => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const tour = { id: "gt2", isMine: true, entered: true, raceClass: "TourFrance", date: "2026-10-20", stageSchedule: [{ stage: 1, date: "2026-10-20" }, { stage: 2, date: "2026-10-22" }], gameDayStart: 100, gameDayEnd: 102 };
   // Samme kalenderdato som GT'ens sidste dag, men game_day efter spanet: ingen binding.
   const after = { id: "x1", isMine: true, entered: false, date: "2026-10-22", gameDayStart: 103, gameDayEnd: 103 };
@@ -181,6 +184,7 @@ test("#6514 myRaceStatus: Grand Tour-konflikt regnes i game_days, ikke kun datoe
 });
 
 test("#7533 myRaceStatus: en GT med udtagelse under gulvet binder ikke samtidige løb", () => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const shortGt = { ...gt, lineupShort: true };
   const clash = { id: "b", isMine: true, entered: false, date: "2026-10-18" };
   assert.equal(myRaceStatus(clash, TODAY), "missing");

@@ -23,11 +23,10 @@
 //      + <title>. HTML-kommentarer strippes (samme princip som §2: kommentarer
 //      er ikke player-facing). Tilføjet efter en em-dash slap forbi i
 //      <meta name="description"> fordi guarden kun dækkede §1+§2.
-//   4. frontend/src/data/patchNotes.js — al patch-note-prosa bor her efter
-//      #2108/#2060 (PatchNotesPage.jsx renderer kun runtime-JSON). Filen er
-//      ikke ren JSON (`export const PATCHES = [...]`), og §2's line-regex kan
-//      ikke håndtere dens escapede \" i bodies — så modulet importeres og
-//      PATCHES scannes rekursivt som §1, med §2's glyf-citation-undtagelse.
+//   4. De udgivne patch notes (frontend/src/data/patch-notes/released/, én fil
+//      pr. udgave), læst via modulet frontend/src/data/patchNotes.js. §2's
+//      line-regex kan ikke håndtere escapede \" i bodies, så PATCHES scannes
+//      rekursivt som §1, med §2's glyf-citation-undtagelse.
 //
 // Brug:
 //   node scripts/tone-check-em-dash.mjs

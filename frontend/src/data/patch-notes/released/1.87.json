@@ -1,0 +1,15 @@
+{
+  "version": "1.87",
+  "date": "2026-05-01",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tabeloverskriften (navn",
+        "body": "Tabeloverskriften (navn, evner, potentiale mv.) er nu sticky på rytteroversigten og auktionssiden. Rækken fryser fast øverst, mens du scroller ned"
+      }
+    }
+  ]
+}

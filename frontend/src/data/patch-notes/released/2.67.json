@@ -1,0 +1,34 @@
+{
+  "version": "2.67",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · Discord DM sendes nu også når et autobud ov…",
+        "body": "Autobud · Discord DM sendes nu også når et autobud overbyder dig. Før kom DM'en kun ved manuelle bud, så managers fik kun in-app-notifikationen ved auto-overbud (#155)."
+      },
+      "refs": [
+        155
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · Sælger får nu også besked når et autobud bl…",
+        "body": "Autobud · Sælger får nu også besked når et autobud bliver afgivet på deres rytter. Mirror'er flowet for manuelle bud."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · DM'en markerer eksplicit at det er et autob…",
+        "body": "Autobud · DM'en markerer eksplicit at det er et autobud (\"Autobud fra X\") og angiver om dit eget max-loft blev nået."
+      }
+    }
+  ]
+}

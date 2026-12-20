@@ -24,6 +24,7 @@ import { WRAP, COUNT } from "../components/ui/dataTableStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { SENTENCE_CASE } from "../components/ui/sentenceCase.ts";
 import ReleaseStaffModal from "../components/staff/ReleaseStaffModal.jsx";
+import { isPreviousDateSettlingError } from "../lib/previousDateSettling.ts"; // #9435
 
 const ROLES = ["training", "scouting", "medical", "academy", "commercial"];
 const TIERS = [1, 2, 3, 4, 5];
@@ -66,6 +67,7 @@ export default function StaffOverviewPage() {
       await refresh();
       return;
     }
+    if (isPreviousDateSettlingError(r)) return; // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
     if (r.error === "insufficient_funds") {
       setReleaseError(tStaff("release.errors.insufficient_funds", { amount: formatNumber(r.severance) }));
       return;

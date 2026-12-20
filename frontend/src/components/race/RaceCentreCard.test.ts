@@ -44,3 +44,75 @@ test("intet svar (selection null) falder stadig til lineupUnknown", () => {
 test("opstillings-linjen er stadig scopet til egne løb (card.isOwn)", () => {
   assert.match(source, /\{card\.isOwn && \(/);
 });
+
+// #9447 (designgennemgang 17/12): kortet rettet ind efter godkendte regler.
+// Pinnes på kilden af samme grund som ovenfor (ingen jsdom i node --test).
+
+test("#9447: tilstandens mærke er kittets ene Badge, ikke StatusBadge", () => {
+  assert.match(source, /import Badge from "\.\.\/ui\/Badge\.tsx"/);
+  assert.match(source, /<Badge\s+tone=\{stateBadge\.tone\}/);
+  assert.doesNotMatch(source, /StatusBadge/);
+});
+
+test("#9447: neutral er standarden; kun live bærer farve", () => {
+  assert.match(source, /live: \{ tone: "danger"/);
+  assert.match(source, /upcoming: \{ tone: "neutral"/);
+  assert.match(source, /finished: \{ tone: "neutral"/);
+});
+
+test("#9447: hver lille label med versaler følger sentence case-kontakten", () => {
+  const upperLines = source
+    .split("\n")
+    .filter((line) => /className=/.test(line) && /\buppercase\b/.test(line));
+  // Løbsnavnet i display-fonten er ikke en lille label (PAGE_TEMPLATES: display-
+  // fonten er ikke omfattet) og afventer ejerens valg.
+  const smallLabels = upperLines.filter((line) => !/font-display/.test(line));
+  assert.equal(upperLines.length - smallLabels.length, 1, "kun løbsnavnet står i display-fonten");
+  assert.equal(smallLabels.length, 3, "metalinje, Din rytter og Din bedste");
+  for (const line of smallLabels) {
+    assert.match(line, /\$\{SENTENCE_CASE\}/, `mangler SENTENCE_CASE: ${line.trim()}`);
+  }
+});
+
+test("#9447: divisionens navn vises uden lang tankestreg (divisionLabel)", () => {
+  assert.match(source, /import \{ divisionLabel as formatDivisionLabel \} from "\.\.\/\.\.\/lib\/divisionLabel\.ts"/);
+  assert.match(source, /\[stageLabel, formatDivisionLabel\(divisionLabel\), slotTime\(/);
+});
+
+test("#9447: kortets padding følger kort-opskriften (16 px på telefon, 20 px fra sm)", () => {
+  assert.match(source, /<Card className="flex flex-col p-4 sm:p-5"/);
+});
+
+test("#9447 (ejer-valg 1A): kun det første egne livekort får guld", () => {
+  const page = readFileSync(join(__dirname, "../../pages/RaceCentrePage.jsx"), "utf8");
+  assert.match(
+    page,
+    /const primaryLiveCard = ownCards\.find\(\(card\) => card\.state === "live"\);/,
+  );
+  assert.match(page, /isPrimaryLive: card === primaryLiveCard/);
+});
+
+test("livekort bevarer deres link og bruger kun guld, når siden vælger dem", () => {
+  assert.match(
+    source,
+    /<Link to=\{raceHref\} className=\{buttonClass\(\{ variant: isPrimaryLive \? "primary" : "secondary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchLive"\)\}/,
+  );
+  assert.match(
+    source,
+    /<Link to=\{raceHref\} className=\{buttonClass\(\{ variant: "ghost", size: "sm" \}\)\}>\s*\{t\("raceCentre\.action\.viewRace"\)\}/,
+  );
+});
+
+test("filmen på afsluttede kort bruger den almindelige knap", () => {
+  assert.match(
+    source,
+    /variant: "secondary", size: "sm" \}\)\}>\s*<PlayIcon size=\{14\} aria-hidden="true" \/>\s*\{t\("raceCentre\.action\.watchFilm"\)\}/,
+  );
+});
+
+test("livemærket har en dekorativ prik, der kun pulserer uden reduceret bevægelse", () => {
+  assert.match(
+    source,
+    /icon=\{state === "live" \? \(\s*<span aria-hidden="true" className="[^"]*\bmotion-safe:animate-pulse\b[^"]*" \/>\s*\) : null\}/,
+  );
+});

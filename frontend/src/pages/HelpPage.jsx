@@ -5,6 +5,8 @@ import { useDocumentHead } from "../hooks/useDocumentHead.js";
 import { documentLang } from "../i18n/languages.js";
 import { buildHelpNumbers, interpolateHelp } from "../lib/helpNumbers.js";
 import { fetchPlayerFeatureFlags } from "../lib/playerFeatureFlags.js";
+import { HELP_PRO_BLOCKS, HELP_PRO_FAQS, withoutProMentions } from "../lib/pro/hiddenInPlayApp.ts"; // #6584
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { isHelpBlockFlagVisible, isHelpBlockVisible, isHelpFaqVisible, isHelpSectionVisible } from "./helpFlagGates.js";
 import {
   PageHeader,
@@ -65,6 +67,8 @@ const SECTION_DEFS = [
       // show name + 3 chip-selectable stat columns instead of horizontal
       // scroll; "Full table" opens all columns with the name column locked.
       { id: "mobileTables", kind: "text" },
+      // #6915: kun for spillere med tastaturgenvejene taendt (beta foerst, ejer 18/12).
+      { id: "keyboardShortcuts", kind: "text", flag: "keyboard_shortcuts_6915" },
     ],
   },
   {
@@ -383,9 +387,13 @@ const SECTION_DEFS = [
       // frivillige knap uden bonus. Står EFTER trainToday, fordi den erstatter den
       // ved sæson 4-skiftet — rækkefølgen læses som "sådan er det nu, sådan bliver det".
       { id: "runDayNow", kind: "text" },
+      { id: "runDayNowMidnight", kind: "text" }, // #9435: kl. 24-tvillingen (HELP_BLOCK_FLAGS)
       // #7737: Traen nu-tvillingerne (HELP_BLOCK_FLAGS); begge kun i loebsdags-modellen, som runDayNow.
       { id: "trainNowBeta", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowBetaMidnight", kind: "text", flag: "training_tick_per_race_day" },
       { id: "trainNowInstant", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowInstantMidnight", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowRaceOrder", kind: "text", flag: "training_tick_per_race_day" },
       // #7741: bonussen foer eget tryk; kun naar Traen nu virker (flag her) OG bonus-kontakten er on (HELP_BLOCK_FLAGS).
       { id: "trainNowBonus", kind: "text", flag: "training_train_now_instant" },
       { id: "trainNowBonusXp", kind: "text", flag: "training_train_now_instant" },
@@ -407,6 +415,7 @@ const SECTION_DEFS = [
       // #4849: formFatigue' tvilling (restitution pr. loebsdag, samlet koersel
       // tidligst kl. 20 i stedet for kl. 22). Kun én af de to vises ad gangen.
       { id: "formFatiguePerRaceDay", kind: "text" },
+      { id: "formFatiguePerRaceDayMidnight", kind: "text" }, // #9435
       // #7536: traening paa frie loebsdage paa en dato med loeb vejer et helt
       // traeningsdoegn. Vises foerst naar motorens kontakt er taendt.
       { id: "raceDateTrainingDay", kind: "text", flag: "condition_v2_race_date_training_day" },
@@ -458,6 +467,7 @@ const SECTION_DEFS = [
       // "How training works" link (?section=dailytraining) is the first thing
       // that actually surfaces it.
       { id: "weeklyRhythm", kind: "text" },
+      { id: "weeklyRhythmMidnight", kind: "text" }, // #9435
       { id: "individualWeeklyPlan", kind: "text" },
       { id: "trainingHistory", kind: "text" },
     ],
@@ -770,6 +780,7 @@ function buildSections(t, vars, flags) {
       content: def.blocks
         .filter((block) => isHelpBlockVisible(def.key, block.id, flags))
         .filter((block) => isHelpBlockFlagVisible(block.flag, flags))
+        .filter((block) => !(isPlayApp() && HELP_PRO_BLOCKS.includes(block.id))) // #6584
         .map((block) => {
           const blockBase = `${base}.${block.id}`;
           const title = t(`${blockBase}.title`, vars);
@@ -809,7 +820,8 @@ function buildSections(t, vars, flags) {
               disclaimer: t(`${blockBase}.disclaimer`, vars),
             };
           }
-          return { title, text: t(`${blockBase}.text`, vars) };
+          const text = t(`${blockBase}.text`, vars);
+          return { title, text: isPlayApp() ? withoutProMentions(text) : text }; // #6584
         }),
     };
   });
@@ -817,7 +829,7 @@ function buildSections(t, vars, flags) {
 
 function buildFaq(t, vars, flags) {
   // #4849: flag-gatede FAQ'er filtreres FOER de oversaettes, som blokkene.
-  return FAQ_KEYS.filter((id) => isHelpFaqVisible(id, flags)).map((id) => ({
+  return FAQ_KEYS.filter((id) => isHelpFaqVisible(id, flags) && !(isPlayApp() && HELP_PRO_FAQS.includes(id))).map((id) => ({
     id,
     q: t(`faq.${id}.q`, vars),
     a: t(`faq.${id}.a`, vars),

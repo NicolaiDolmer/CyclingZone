@@ -1,0 +1,43 @@
+{
+  "version": "3.19",
+  "date": "2026-05-11",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Supabase service-nøgle roteret (#296)",
+      "da": {
+        "title": "Supabase service-nøgle roteret (#296)",
+        "body": "Backend · Den service_role API-nøgle der gav fuld adgang til databasen er udskiftet til Supabase's nye `sb_secret_...` system. Per-nøgle revokering betyder at hvis en nøgle eksponeres i fremtiden, behøver vi ikke længere rotere fælles JWT-secret."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Supabase service-nøgle roteret (#296)",
+      "da": {
+        "title": "Supabase service-nøgle roteret (#296)",
+        "body": "Backend · Den gamle nøgle (commiteret offentligt i `setup.py` i Initial commit 2026-04-17) er nu deaktiveret. Ingen kendt misbrug før rotation."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Supabase service-nøgle roteret (#296)",
+      "da": {
+        "title": "Supabase service-nøgle roteret (#296)",
+        "body": "Repo · `setup.py` læser nu nøgler fra miljøvariabler i stedet for hardcoded værdier. Fremtidige clones skal selv sætte env vars."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Supabase service-nøgle roteret (#296)",
+      "da": {
+        "title": "Supabase service-nøgle roteret (#296)",
+        "body": "Drift · Ingen brugerrettet ændring; backend redeployet uden mærkbar nedetid."
+      }
+    }
+  ]
+}

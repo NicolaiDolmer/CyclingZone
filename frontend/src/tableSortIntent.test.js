@@ -62,6 +62,22 @@ const MECHANISM_RE = /\b(?:SortableTh|SortTh|onSort|aria-sort)\b/;
 // definition op i samme fil og lede efter mekanismen der.
 const JSX_COMPONENT_TAG_RE = /<([A-Z]\w*)/g;
 
+// Samme sag, når overskriften tegnes af en lokal funktion inde i komponenten (#9329:
+// <thead>{headerRow(cols)}</thead>). Kun funktionens egen krop tæller: den slutter ved
+// næste linje med samme indrykning, der lukker den.
+const LOCAL_RENDER_CALL_RE = /\{\s*([a-z]\w*)\(/g;
+
+function callDelegatesMechanism(src, body) {
+  for (const cm of body.matchAll(LOCAL_RENDER_CALL_RE)) {
+    const def = new RegExp(`\\n( *)const\\s+${cm[1]}\\s*=`).exec(src);
+    if (!def) continue;
+    const rest = src.slice(def.index + 1);
+    const end = new RegExp(`\\n${def[1]}[)}]`).exec(rest);
+    if (MECHANISM_RE.test(end ? rest.slice(0, end.index) : "")) return true;
+  }
+  return false;
+}
+
 function bodyDelegatesMechanism(src, body) {
   for (const cm of body.matchAll(JSX_COMPONENT_TAG_RE)) {
     const name = cm[1];
@@ -199,7 +215,7 @@ function findViolations() {
         const rest = src.slice(tagEnd);
         const closeMatch = CLOSE_TAG_RE.exec(rest);
         const body = closeMatch ? rest.slice(0, closeMatch.index) : rest;
-        if (!MECHANISM_RE.test(body) && !bodyDelegatesMechanism(src, body)) {
+        if (!MECHANISM_RE.test(body) && !bodyDelegatesMechanism(src, body) && !callDelegatesMechanism(src, body)) {
           violations.push({
             file: relPath,
             tag: tag.slice(0, 90),
@@ -256,4 +272,11 @@ test("guarden scanner rent faktisk tabel-tags (ingen tavst no-op)", () => {
     if (m) total += m.length;
   }
   assert.ok(total >= 30, `forventede mange tabel-tags, fandt ${total} — er regex/sti brudt?`);
+});
+
+test("guarden følger en lokal overskrifts-funktion, men kun når den faktisk sorterer (#9329)", () => {
+  const source = (head) => `function T() {\n  const headerRow = (cols) => (\n    <tr>${head}</tr>\n  );\n  const other = "aria-sort";\n}`;
+  const body = "<thead>{headerRow(cols)}</thead>";
+  assert.equal(callDelegatesMechanism(source("<th aria-sort={x} />"), body), true);
+  assert.equal(callDelegatesMechanism(source("<th />"), body), false);
 });

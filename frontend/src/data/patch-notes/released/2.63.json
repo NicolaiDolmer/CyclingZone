@@ -1,0 +1,29 @@
+{
+  "version": "2.63",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Deadline Day · Tickeren viser nu kun events fra det a…",
+        "body": "Deadline Day · Tickeren viser nu kun events fra det aktuelle Deadline Day-vindue (de 24 timer op til transferfristens udløb) i stedet for de seneste 24 timer fra browserens aktuelle tidspunkt. Feedet starter ikke længere midt i en normal hverdagsdag (#51)."
+      },
+      "refs": [
+        51
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Deadline Day · Events i tickeren vises nu i kronologi…",
+        "body": "Deadline Day · Events i tickeren vises nu i kronologisk rækkefølge (ældste → nyeste) så budhistorien opbygges naturligt mod salgshændelsen, fremfor at vise konklusionen (salg) før opbygningen (bud) (#51)."
+      },
+      "refs": [
+        51
+      ]
+    }
+  ]
+}

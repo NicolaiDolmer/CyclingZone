@@ -1,0 +1,23 @@
+{
+  "version": "5.38",
+  "date": "2026-06-15",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Community",
+      "en": {
+        "title": "Join our Discord from the sidebar",
+        "body": "There's now a clear Join Discord link in the sidebar, and new managers are invited to our Discord right after signing up. Come say hi, ask questions and follow development."
+      },
+      "da": {
+        "title": "Find vores Discord i sidebjælken",
+        "body": "Der er nu et tydeligt Join Discord-link i sidebjælken, og nye managere bliver inviteret ind på vores Discord lige efter tilmelding. Kom og sig hej, stil spørgsmål og følg udviklingen."
+      },
+      "refs": [
+        679
+      ]
+    }
+  ]
+}
