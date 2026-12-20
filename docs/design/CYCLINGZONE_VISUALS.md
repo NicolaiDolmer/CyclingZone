@@ -54,6 +54,10 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 | Regel | Kilde |
 |---|---|
 | Spilleren vælger **2-3 farver og ét af 6-8 faste mønstre**. | #5113/#8737 20/12 nr. 5 |
+| **6 enkle mønstre:** ensfarvet, brystbånd, skulderbånd, diagonal, halveret og kontrastærmer. Ejeren valgte "B: 6 enkle". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å2) |
+| **Farverne vælges kun fra en fast palet med 24 farver**, uden kontrastvagt. Ejeren valgte "B: kun fast palet". De 24 konkrete farver er ikke godkendt endnu: paletten vises ejeren som billede, før den bygges. | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å3) |
+| **Sponsorer på bryst og ærmer.** Ejeren valgte "B: bryst og ærmer". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å4) |
+| **Trøjen på portrættet tegnes altid fra holdets livery.** Billedmodellen laver kun ansigt og hår. Ejeren valgte "A: altid holdets farver". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å12) |
 | **Ingen logo-upload.** (11/9 nævnte upload som en mulig Pro-funktion senere. Det er ikke besluttet igen.) | 20/12 nr. 5, 11/9 nr. 5 |
 | **Samme trøje til hele holdet**, med sponsorer og hjelm fra holdets livery. Den tegnes aldrig pr. rytter. | #5113 8/12 krav 2 |
 | Rigtig cykeltrøje med lynlås, krave, holdfarver, mønster og sponsorfelt. | #5113 25/11 |
@@ -66,7 +70,8 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 |---|---|
 | Hjelmens farver følger liveryen: skallen er primærfarven, ventiler og bånd er sekundærfarven, og kanten er guld. | ART_BIBLE (10/9) |
 | Remmene går langs kæben og mødes under hagen, aldrig hen over ansigtet. Skallen må ikke skære ind i hovedet. | ART_BIBLE, #5113 8/12 |
-| Holdet vælger hjelmen i livery-designeren. Hvem der vælger briller, er åbent (Å11). | #5113 3/12 (1e) |
+| Holdet vælger hjelmen i livery-designeren. | #5113 3/12 (1e) |
+| **Holdet vælger brillerne** i livery-designeren: én model og én glasfarve pr. hold. Ejeren valgte "A: holdet vælger". | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å11) |
 | Cyklen er en håndlavet lav-poly-model (glTF). Koden sætter farver, sponsorer og hudtone. | #8737 25/11 nr. 11 |
 | Kun aktiver med dokumenteret licens til kommerciel brug (CC0 eller lignende). Navn, version, SHA-256 og kildelink skrives på issuet før brug. | #5113 8/12 |
 
@@ -130,17 +135,12 @@ Her må du ikke vælge selv. Hvert punkt afgøres med TASTE-metoden: 2-4 rigtige
 | # | Punkt | Det, der står i dag |
 |---|---|---|
 | Å1 | Hjelm på portrættet | 8/12 "uden hjelm" (indtil der findes et aktiv) mod 25/11 "altid hjelm eller cykelkasket" |
-| Å2 | De 6-8 trøjemønstre | Antallet er besluttet (20/12). Hvilke mønstre er ikke besluttet |
-| Å3 | Farvevalg til trøjen | 2-3 farver (20/12). Om farverne er frie eller fra en fast palet, er ikke besluttet |
-| Å4 | Sponsorer på trøjen | Sponsorfelt (25/11) og sponsor-univers (#5116). Hvordan og hvor stort er ikke besluttet |
-| Å5 | 2,5D-trackerens vinkel og udseende | Kun "2,5D som standard" er besluttet |
+| Å5 | 2,5D-trackerens vinkel og udseende | Kun "2,5D som standard" er besluttet. Mulighederne A/B/C blev vist 20/12, og ejeren svarede "Spørg mig senere til denne" |
 | Å6 | Kamera og omgivelser i 3D-løbsfilmen | Kun "kun til at se på" er besluttet |
 | Å7 | Bevægelser på cyklen | Ingen konkrete krav besluttet |
 | Å8 | Hjelmtyper i løbsfilmen | Fire 2D-typer a-d fra 10/9. Om de samme skal findes i 3D, er ikke besluttet |
 | Å9 | Polygonniveau mod A2 | 3/12 sagde lav-poly, og 8/12/16/12 sagde "præcis A2" (blød). Ikke afstemt |
 | Å10 | Portrætmetode | Metode 1 og 2 er begge i spil (17/12). Prøven med 12 ryttere køres efter TASTE-valgene |
-| Å11 | Hvem vælger briller | 25/11 "fra genomet" mod 3/12 "holdet vælger i livery-designeren" |
-| Å12 | Om trøjen må males af en billedmodel | Prøven 16/12 viste, at holdfarven ikke blev ramt. Det er et fund, ikke en ejerbeslutning |
 
 ## Afløste regler (markeret, ikke slettet)
 
@@ -151,4 +151,5 @@ Her må du ikke vælge selv. Hvert punkt afgøres med TASTE-metoden: 2-4 rigtige
 | TASTE: "3D-render" som anti-reference | Gælder UI-krom, ikke portrætter og løbsfilm (20/12) |
 | BRAND_BRIEF §7.5: "no 3D bevels" | Gælder logoet, ikke spillets 3D-figurer |
 | 11/9: logo-upload som Pro-funktion senere | 20/12 nr. 5: ingen logo-upload |
+| 25/11: briller "fra genomet" | [#5113 20/12](https://github.com/NicolaiDolmer/CyclingZone/issues/5113#issuecomment-7884610989) (Å11): holdet vælger |
 | #5113 epic-tekst: "AI image-to-3D til stive objekter" | 20/12 nr. 6: ingen eksterne generatorer; lokal AI kun med ejer-ja (16/12) |
