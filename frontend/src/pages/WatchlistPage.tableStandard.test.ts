@@ -113,7 +113,7 @@ test("søg og filtre står i tabellens titellinje på standarden; slukket står 
 });
 
 test("naturlig rolle er almindelig tekst på standarden (#9447 Fælles 4)", () => {
-  assert.match(code, /<RiderTypeBadge primaryType=\{entry\.rider\.primary_type\} secondaryType=\{entry\.rider\.secondary_type\} appearance=\{standard \? "text" : "badge"\} oneLine=\{standard\} \/>/);
+  assert.match(code, /<RiderTypeBadge\b[^>]*appearance=\{standard \? "line" : "badge"\}/);
 });
 
 test("værdien står uden guld på standarden og i guld som før med slukket kontakt (#9447: ingen guldtal)", () => {

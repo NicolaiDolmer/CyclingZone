@@ -32,9 +32,9 @@ const WATCHLIST_ROWS = Array.from({ length: ROW_COUNT }, (_, i) => {
     salary: 200000 - i * 5000,
     prize_earnings_bonus: 0,
     is_u25: i % 4 === 0,
-    primary_type: "climber",
-    // Hver anden har én rolle, resten to (den fælles tekstform stabler den anden).
-    secondary_type: i % 2 === 0 ? null : "rouleur",
+    primary_type: i === 1 ? "gc" : "climber",
+    // Bo har to lange roller, der skal kunne bryde i telefonens navnecelle.
+    secondary_type: i === 1 ? "brostensrytter" : i % 2 === 0 ? null : "rouleur",
   };
   // Evnerne kommer som en indlejret relation (lib/abilities.js: ABILITY_SELECT).
   rider.rider_derived_abilities = Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 40 + ((i * 7 + n * 3) % 50)]));
@@ -165,7 +165,7 @@ test.describe("computer", () => {
         headTop: box(document.querySelector("thead th")!).top,
         railBottom: box(railEl).bottom,
         // Alle rækker måles. #9329 (ejer valg A): to roller står på én linje
-        // ("Bjergrytter / Rouleur", oneLine), så de gør ikke rækken højere.
+        // ("Bjergrytter / Rouleur"), så de gør ikke rækken højere.
         rowHeights: rows.slice(0, 10).map((row) => box(row).height),
         twoRoleHeights: rows.slice(0, 10).filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).map((row) => box(row).height),
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
@@ -238,10 +238,17 @@ test.describe("computer", () => {
   });
 
   test("tændt kontakt: naturlig rolle står som almindelig tekst", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await openWatchlist(page, true);
-    const role = page.locator("tbody tr").first().locator('span[title*="Bjergrytter"]').first();
+    const row = page.locator("tbody tr").nth(1);
+    const role = row.locator('span[title*="Etapeløbsrytter"]');
     await expect(role).toBeVisible();
     await expect(role).not.toHaveClass(/bg-cz-accent/);
+    await expect(role.locator('span[aria-hidden="true"]')).toHaveText("Etapeløbsrytter / Brostensrytter");
+    // Også med to lange roller skal hele værdien stå før den faste handling.
+    const value = await row.getByText("1.950.000", { exact: true }).boundingBox();
+    const action = await row.locator("td").last().boundingBox();
+    expect(value!.x + value!.width).toBeLessThanOrEqual(action!.x);
   });
 
   test("slukket kontakt: værdien står i guld som før", async ({ page }) => {

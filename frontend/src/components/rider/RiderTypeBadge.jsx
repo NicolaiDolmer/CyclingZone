@@ -23,10 +23,7 @@ const VALID = new Set(RIDER_TYPE_KEYS);
 // #2888 (Discord 24/7): `stacked` sætter sekundærtypen på sin EGEN linje. To
 // sammensatte typenavne ("Etapeløbsrytter / Bjergrytter") er ~180px på én
 // nowrap-linje og var den enkeltkolonne der trak trup-tabellen bredest.
-// #9329 (ejer valg A 17/12): `oneLine` gælder kun tekstformen og sætter begge
-// roller på én linje ("Bjergrytter / Rouleur"), afkortet med den fulde tekst i
-// titlen, så tabelrækken holder én linje. Uden prop er visningen som før.
-export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm", stacked = false, appearance = "badge", oneLine = false, className = "" }) {
+export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm", stacked = false, appearance = "badge", className = "" }) {
   const { t } = useTranslation("riderTypes");
   if (!primaryType || !VALID.has(primaryType)) return null;
 
@@ -52,15 +49,6 @@ export default function RiderTypeBadge({ primaryType, secondaryType, size = "sm"
 
   // #9065 (ejer godkendt 01c 3/12): i rytterdatabasen er den naturlige rolle
   // almindelig tekst, ikke en guld-tonet pille. Guld er sidens ene primary.
-  if (appearance === "text" && oneLine) {
-    return (
-      <span title={full} className={`inline-block max-w-full truncate whitespace-nowrap align-middle text-cz-2 ${className}`}>
-        <span className="sr-only">{full}</span>
-        <span aria-hidden="true">{secondaryLabel ? `${primaryLabel} / ${secondaryLabel}` : primaryLabel}</span>
-      </span>
-    );
-  }
-
   if (appearance === "text") {
     return (
       // Ingen aria-label på en rolleløs span (axe aria-prohibited-attr); skærmlæseren

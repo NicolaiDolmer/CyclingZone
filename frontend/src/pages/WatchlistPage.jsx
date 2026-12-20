@@ -421,12 +421,14 @@ export default function WatchlistPage() {
     },
     {
       key: "age", header: t("thAge"), fold: true, numeric: true, sortKey: "birthdate",
+      compact: standard,
       foldValue: (entry) => String(getRiderAge(entry.rider.birthdate, seasonYear) ?? "—"),
       render: (entry) => getRiderAge(entry.rider.birthdate, seasonYear) ?? "—",
     },
     {
       // #5435: badget er anlægget ("Natural role") når rating-kontakten er tændt.
       key: "type", header: typeColumnLabel, fold: true, sortKey: "primary_type",
+      compact: standard,
       foldValue: (entry) => {
         const r = entry.rider;
         if (!r.primary_type) return "";
@@ -435,10 +437,18 @@ export default function WatchlistPage() {
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
       // #9447 Fælles 4 (ejer 17/12): naturlig rolle er almindelig tekst på standarden.
-      render: (entry) => <RiderTypeBadge primaryType={entry.rider.primary_type} secondaryType={entry.rider.secondary_type} appearance={standard ? "text" : "badge"} oneLine={standard} />,
+      render: (entry) => (
+        <RiderTypeBadge
+          primaryType={entry.rider.primary_type}
+          secondaryType={entry.rider.secondary_type}
+          appearance={standard ? "line" : "badge"}
+          className={standard ? "whitespace-nowrap" : ""}
+        />
+      ),
     },
     {
       key: "value", header: t("thValue"), numeric: true, sortKey: "value",
+      compact: standard,
       render: (entry) => (
         // #9329 + #9447: ingen guldtal på standarden; værdien står som i rytterdatabasen.
         <span className={standard ? "text-cz-1 font-semibold" : "font-bold text-cz-accent-t"}>

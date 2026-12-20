@@ -59,7 +59,36 @@ const V4_MODULE_SPECIFIERS = Object.freeze({
   route: "./engine/v4/adapters/routeAdapter.ts",
   orders: "./engine/v4/orders/teamOrdersAdapter.ts",
   timeline: "./engine/v4/timeline.ts",
+  riderTrack: "./riderTrack8737.ts", // #8737: positionssporet (kun observation)
 });
+
+// #8737: positionssporet holdes UDEN FOR adapterens resultat, saa run-identiteten
+// (#1857 outputSha256 = hash af hele resultatet) og alle frosne scenarie-hashes er
+// byte-identiske med og uden sporet. Kaldstedet henter det med riderTrackOf(resultat).
+const riderTracks = new WeakMap();
+
+/** #8737: sporet for et adapter-resultat, eller null (ingen v4, tidskoersel, fejl). */
+export function riderTrackOf(result) {
+  return result && typeof result === "object" ? riderTracks.get(result) ?? null : null;
+}
+
+// Observation maa aldrig vaelte en etape: enhver fejl giver intet spor.
+function buildRiderTrackSafe(modules, input, v4Output, trace) {
+  try {
+    const build = modules.riderTrack?.buildRiderTrack;
+    if (typeof build !== "function") return null;
+    return build({
+      riderIds: input.startlist.map((e) => e.rider_id),
+      distanceKm: input.route.distance_km,
+      groupSnapshots: v4Output?.groupSnapshots,
+      snapshotFrontSeconds: trace?.snapshot_front_seconds,
+      timeline: Array.isArray(v4Output?.timeline?.events) ? v4Output.timeline.events : Array.isArray(v4Output?.timeline) ? v4Output.timeline : null,
+    });
+  } catch {
+    // best-effort: sporet er ren observation (#8737); en fejl her maa aldrig vaelte etapen, saa etapen koerer uden spor.
+    return null;
+  }
+}
 
 /**
  * race_simulation_runs.engine_version for v4.
@@ -823,7 +852,7 @@ export function createRaceEngineV4Adapter(modules) {
         ? modules.core.simulateStageV4WithTrace(input)
         : { output: modules.core.simulateStageV4(input), trace: null };
       const teamIdByRider = new Map(entrants.map((e) => [e.rider_id, e.team_id ?? null]));
-      return {
+      const result = {
         ranked: rankedFromV4Output(v4Output, { teamIdByRider, breakawayWin: trace?.breakaway_win ?? null, rulesRevision }),
         // #4879: M10 (#2944) + M15 (#2582) er koblet ind i motoren, så broen
         // oversætter nu deres udfald til v3's race_incidents-form.
@@ -848,6 +877,9 @@ export function createRaceEngineV4Adapter(modules) {
         // #7003: med en etapeplan er det den haardeste indsats rytteren faktisk koerte.
         efforts: new Map(input.startlist.map((e) => [String(e.rider_id), v4Output.stage_plan_load_efforts?.[e.rider_id] ?? e.effort])),
       };
+      const track = buildRiderTrackSafe(modules, input, v4Output, trace);
+      if (track) riderTracks.set(result, track);
+      return result;
     },
   };
 }
@@ -871,7 +903,9 @@ export function loadRaceEngineV4({ importModule = (spec) => import(spec) } = {})
       importModule(V4_MODULE_SPECIFIERS.orders),
       importModule(V4_MODULE_SPECIFIERS.timeline),
     ]);
-    return createRaceEngineV4Adapter({ core, tuning, entrants, route, orders, timeline });
+    // #8737: sporet er observation; kan modulet ikke laeses, koerer motoren uden spor.
+    const riderTrack = await Promise.resolve().then(() => importModule(V4_MODULE_SPECIFIERS.riderTrack)).catch(() => null);
+    return createRaceEngineV4Adapter({ core, tuning, entrants, route, orders, timeline, riderTrack });
   })().catch((err) => {
     // Fejlet load må ikke forgifte cachen: næste afvikling skal kunne prøve igen
     // (og kaldstedet falder tilbage til v3, se raceRunner's resolveRaceEngine).
