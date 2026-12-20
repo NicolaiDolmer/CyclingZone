@@ -11,6 +11,9 @@ import Modal from "../../ui/Modal.jsx";
 import Button from "../../ui/Button.jsx";
 import { CheckIcon } from "../../ui/icons/index.jsx";
 import { riderTypesInSquad, type TrainingGroup } from "./trainingGroupsModel.ts";
+import { unlessSettling } from "../../../lib/previousDateSettling.ts"; // #9435
+
+export type GroupSaveResult = { ok: boolean; error?: string };
 
 export type GroupRider = { id: string; name: string; type: string | null };
 
@@ -32,7 +35,8 @@ export default function TrainingGroupDialog({
   groups: TrainingGroup[];
   busy: boolean;
   onClose: () => void;
-  onSave: (name: string, riderIds: string[]) => Promise<boolean>;
+  // #9435: kaldets eget resultat, så dialogen kan se, om netop dette gem blev afvist lige efter midnat.
+  onSave: (name: string, riderIds: string[]) => Promise<GroupSaveResult>;
   onDelete?: () => Promise<boolean>;
   extra?: ReactNode;
   canSave?: boolean;
@@ -73,8 +77,8 @@ export default function TrainingGroupDialog({
   async function save() {
     if (!valid) return;
     setError(null);
-    const ok = await onSave(trimmed, [...selected]);
-    if (!ok) setError(t("groups.error"));
+    const result = await onSave(trimmed, [...selected]);
+    if (!result.ok) setError(unlessSettling(result, t("groups.error"))); // #9435 "Én besked øverst"
   }
 
   const chip = (active: boolean) =>

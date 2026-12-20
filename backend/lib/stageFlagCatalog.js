@@ -468,4 +468,9 @@ export const PLAYER_VISIBLE_FLAG_KEYS = Object.freeze([
 // en flade aldrig beskriver en model motoren ikke koerer for beta-gruppen.
 // #7536: condition_v2_race_date_training_day laeses ogsaa kun som "on" af motoren
 // (conditionModelV2Flag.isRaceDateTrainingDayEnabled).
+// #9435 pakke 0: afledte spiller-flag. De findes IKKE som raekker i app_config og er ikke
+// stadie-flag; endpointet regner dem ud af en anden konfiguration og sender kun ja/nej.
+//  - training_midnight_settlement: dagens dato afregnes kl. 24 (training_midnight_from naaet).
+export const PLAYER_DERIVED_FLAG_KEYS = Object.freeze(["training_midnight_settlement"]);
+
 export const PLAYER_VISIBLE_BINARY_FLAG_KEYS = Object.freeze(["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "scout_per_staff_3854", "team_class_per_stage_9357", "season_transition_reminder_enabled", "training_race_slot_guard_9248"]);

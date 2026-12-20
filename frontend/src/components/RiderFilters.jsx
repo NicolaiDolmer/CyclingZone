@@ -595,8 +595,8 @@ export default function RiderFilters({
   if (layout === "titleline") {
     // Wireframe 02b/02c: står der et telefon-listevalg forrest, viser telefonen
     // kun det; land og rolle ligger dér under Filtre.
-    // #9329: det samme i den færdige tabel, hvor telefonens linje har knappen Kolonner med navn.
-    const phoneLead = leadChoices.some(c => c.only === "phone") || Boolean(columnsControl?.panel);
+    // #9329 (ejer 20/12): den færdige tabel beholder land og rolle i telefonens linje, som før.
+    const phoneLead = leadChoices.some(c => c.only === "phone");
     // Kun det der ligger BAG filter-ikonet (telefon: "Filtre N") tælles; søg og
     // de ord der står synligt i linjen på den aktuelle skærm tælles ikke.
     const landRoleInLine = barChoices && !(isMobile && phoneLead);

@@ -392,15 +392,18 @@ function runTsc(backendDir) {
     );
   }
 
-  if (status !== 0 && status !== 1) {
+  // TypeScript 7.0 svarer 1 ved type-fejl; 7.1 svarer 2 (ExitStatus
+  // DiagnosticsPresent_OutputsGenerated) med noEmit, ligesom tsc 5.x (#9597).
+  // Begge betyder "type-fejl fundet"; alt andet er en koersel gaten ikke kan laese.
+  if (status !== 0 && status !== 1 && status !== 2) {
     throw new Error(
       `tsc afsluttede med uventet exit-kode ${status}. Output:\n${stdout.slice(0, 2000)}`,
     );
   }
 
-  if (status === 1 && parseTscErrors(stdout).size === 0) {
+  if (status !== 0 && parseTscErrors(stdout).size === 0) {
     throw new Error(
-      `tsc fejlede (exit 1) uden en eneste fil-placeret fejl. ` +
+      `tsc fejlede (exit ${status}) uden en eneste fil-placeret fejl. ` +
         `Det er ikke en groen kerne — det er en koersel gaten ikke kan laese:\n` +
         `${stdout.slice(0, 2000)}`,
     );

@@ -3,7 +3,7 @@
 // + monotoni-afsnittet, §7 (min. 4 properties, 200 runs, seeded).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   climbSelectionHook,
@@ -136,8 +136,8 @@ test("selektion sker ved W'=0: rytter med wprime=0 splitter altid bagud", () => 
   assert.deepEqual(result.events[0].params.rider_ids, ["c"]);
 });
 
-test("stærkere klatrer aldrig droppet før svagere ved samme energi (fast-check, 200 runs)", () => {
-  fc.assert(
+test("stærkere klatrer aldrig droppet før svagere ved samme energi (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 99 }),
       fc.integer({ min: 0, max: 99 }),
@@ -259,13 +259,13 @@ test("determinisme: samme (state, ctx) -> byte-identisk output ved gentagne kald
 // (§7: min. 4 properties, 200 runs, seeded — dette er kernens generelle
 // monotoni-invariant paa vilkaarligt sammensatte felter, ikke kun to ryttere.)
 
-test("monotoni-garanti over tilfaeldige felter (fast-check, 200 runs, seeded)", () => {
+test("monotoni-garanti over tilfaeldige felter (fast-check, 200 runs, seeded)", async () => {
   const fieldArb = fc.array(
     fc.record({ climbing: fc.integer({ min: 0, max: 99 }), wprimeFrac: fc.double({ min: 0, max: 1, noNaN: true }) }),
     { minLength: 2, maxLength: 8 },
   );
 
-  fc.assert(
+  await fc.assert(
     fc.property(
       fieldArb,
       fc.double({ min: 2, max: 15, noNaN: true }),
@@ -390,8 +390,8 @@ test("#5580 relief-tabellen: normal er 0, og trappen er ikke-faldende (grupetto 
   assert.ok(relief.save < relief.normal, "save skal give slip tidligere");
 });
 
-test("#5580 effortClimbScoreFactor: ikke-stigende op ad trappen og aldrig negativ, for enhver reserve (fast-check, 200 runs)", () => {
-  fc.assert(
+test("#5580 effortClimbScoreFactor: ikke-stigende op ad trappen og aldrig negativ, for enhver reserve (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (reserve) => {
       const factors = LADDER.map((e) => effortClimbScoreFactor(e, reserve));
       for (let i = 1; i < factors.length; i++) {
@@ -403,13 +403,13 @@ test("#5580 effortClimbScoreFactor: ikke-stigende op ad trappen og aldrig negati
   );
 });
 
-test("#5580 effortClimbScorePenalty: kun de lave trin, aldrig negativ, ikke-stigende op ad trappen", () => {
+test("#5580 effortClimbScorePenalty: kun de lave trin, aldrig negativ, ikke-stigende op ad trappen", async () => {
   const penalty = EFFORT_GAIN_EXTRA_TUNING.climbScorePenalty;
   assert.equal(penalty.normal, 0);
   assert.equal(penalty.protect, 0);
   assert.equal(penalty.all_out, 0);
   assert.ok(penalty.save > 0 && penalty.grupetto >= penalty.save, "save og grupetto skal give slip tidligere");
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 1, noNaN: true }),
       fc.double({ min: 0, max: 1, noNaN: true }),

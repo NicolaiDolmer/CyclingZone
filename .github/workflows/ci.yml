@@ -263,15 +263,22 @@ jobs:
         if: matrix.shard == 2
         timeout-minutes: 10
         env:
-          RACE_SLOT_PG_PORT: "54836"
           RACE_SLOT_REQUIRE_NATIVE: "1"
         run: |
           set -euo pipefail
           bin=/usr/lib/postgresql/17/bin
           data=$(mktemp -d)
+          # Fri port i stedet for fast 54836 (som #9504's "auto"): en fast port i
+          # Linux' efemere interval kan vaere optaget, og saa doer serveren foer
+          # en eneste proeve koerer (#9597). Loggen vises, hvis starten fejler.
+          RACE_SLOT_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export RACE_SLOT_PG_PORT
           "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
-          "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
-            -o "-p $RACE_SLOT_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RACE_SLOT_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
           node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
 

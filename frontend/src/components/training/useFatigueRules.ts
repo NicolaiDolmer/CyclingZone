@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { authHeaders } from "../../lib/supabase";
 import { apiFetch } from "../../lib/apiFetch.ts";
+import { saveResultOf } from "../../lib/previousDateSettling.ts"; // #9435
 import type { FatigueRulesResponse } from "./FatigueRuleModel.ts";
 
 const BASE = "/api/training/fatigue-rules";
@@ -28,18 +29,18 @@ export function useFatigueRules() {
 
   useEffect(() => { load(); }, [load]);
 
-  // path: "/team" eller "/riders/:id". true = gemt (og genindlaest).
-  const save = useCallback(async (path: string, body: unknown): Promise<boolean> => {
+  // path: "/team" eller "/riders/:id". ok = gemt (og genindlaest); error = kaldets egen kode (#9435).
+  const save = useCallback(async (path: string, body: unknown): Promise<{ ok: boolean; error?: string }> => {
     const headers = await authHeaders();
-    if (!headers) return false;
+    if (!headers) return { ok: false, error: "auth" };
     setBusy(true);
     try {
       const res = await apiFetch(`${BASE}${path}`, { method: "PUT", headers, body: JSON.stringify(body) }, { source: "training-fatigue-rules" });
-      if (!res.ok) return false;
+      if (!res.ok) return saveResultOf(res);
       await load();
-      return true;
+      return { ok: true };
     } catch {
-      return false;
+      return { ok: false, error: "network" };
     } finally {
       setBusy(false);
     }

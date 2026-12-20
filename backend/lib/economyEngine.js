@@ -27,6 +27,7 @@ import {
   loadGoalContextForBoard,
   startSequentialNegotiation,
 } from "./boardEngine.js";
+import { loadSeasonEndRecentSnapshots } from "./boardGoalContext.js";
 import { processReplacementTrigger } from "./boardMembers.js";
 // #1237 · sumActiveLoanDebt = aktiv gæld (sum af loans.amount_remaining), delt formel
 // til no_outstanding_debt-målets nettostilling (scoreFinanceHealthGoal, boardUtils.js).
@@ -2376,12 +2377,11 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
       .select("sponsor_income, balance").eq("id", team.id).single();
     throwIfSupabaseError(freshTeamDataError, `Could not load sponsor income for ${team.name}`);
 
-    const { data: recentSnapshots, error: recentSnapshotsError } = await supabaseClient
-      .from("board_plan_snapshots")
-      .select("goals_met, goals_total, satisfaction_delta")
-      .eq("team_id", team.id)
-      .order("created_at", { ascending: false })
-      .limit(3);
+    // #8118 · kun tidligere sæsoner: holdets andre planer har allerede skrevet
+    // denne sæsons snapshot længere oppe i loopet.
+    const { data: recentSnapshots, error: recentSnapshotsError } = await loadSeasonEndRecentSnapshots(
+      supabaseClient, { teamId: team.id, seasonId },
+    );
     throwIfSupabaseError(recentSnapshotsError, `Could not load recent board snapshots for ${team.name}`);
 
     // S-02d · Hent cumulative + plan-start kontekst-felter for de 7 nye mål-typer.

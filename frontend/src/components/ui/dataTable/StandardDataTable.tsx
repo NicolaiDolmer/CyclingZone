@@ -423,7 +423,10 @@ export function StandardDataTable({
   const pinOf = (c: StandardColumn): Pin =>
     c.slot === "name" ? "name" : isLead(c) ? "lead" : c.stickyEnd ? "end" : null;
   // Telefonen: overskriften «Navn» dækker flag og navn og begynder, hvor flaget begynder.
-  const overFlag = form === "table" || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
+  // #9329 (ejer 20/12): kan Nation sorteres, står dens egen trykflade over flagene som i den
+  // gamle tabel, og «Navn» begynder over navnet.
+  const nationSortable = typeof onSort === "function" && lead.some((c) => c.slot === "nation" && c.sortKey != null);
+  const overFlag = form === "table" || nationSortable || !lead.some((c) => c.slot === "nation") ? "" : dense && form === "phone" ? "relative -left-[25px]" : "relative -left-[27px]";
   const shape = (c: StandardColumn) => ({ form, pin: pinOf(c), slot: c.slot, numeric: c.numeric, tight: c.tight, dense: form === "phone" && dense });
 
   const headerRow = (cols: StandardColumn[], fixedHead: boolean) => (
@@ -455,8 +458,26 @@ export function StandardDataTable({
             }
           >
             {col.slot === "nation" && form !== "table" ? (
-              // Telefonen: flaget er hele kolonnen, så overskriften er kun for skærmlæsere.
-              <span className="sr-only">{col.sheetLabel}</span>
+              // Telefonen: flaget er hele kolonnen, så ordet er kun for skærmlæsere. Kan kolonnen
+              // sorteres, er hele overskriften en trykflade med pilen, som i den gamle tabel.
+              sortable ? (
+                <button
+                  type="button"
+                  onClick={() => onSort?.(col.sortKey as string)}
+                  aria-description={t("table.sortable")}
+                  data-testid="nation-sort"
+                  className={`${SORT_BUTTON} relative text-center ${active ? "text-cz-1" : "hover:text-cz-2"}`}
+                >
+                  {/* Usynligt ord, så trykfladen har overskriftens højde. */}
+                  <span className={HEAD_TEXT}>
+                    <span aria-hidden="true" className="invisible">&nbsp;</span>
+                    <span className="sr-only">{col.sheetLabel}</span>
+                    <SortIndicator active={active} dir={sortDir} below />
+                  </span>
+                </button>
+              ) : (
+                <span className="sr-only">{col.sheetLabel}</span>
+              )
             ) : col.renderHeader ? (
               col.renderHeader({ sort, sortDir, onSort, form })
             ) : sortable ? (

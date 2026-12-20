@@ -38,6 +38,7 @@
 
 import { reportUnauthorizedResponse, type AuthClientLike } from "./networkErrorGuards.ts";
 import { apiUrl } from "./apiBase.ts";
+import { announcePreviousDateSettling, isPreviousDateSettlingResponse } from "./previousDateSettling.ts";
 
 /**
  * Det underliggende svar apiFetch selv har brug for — løst nok til at både
@@ -185,6 +186,8 @@ export async function apiFetch(
   } catch {
     // Tomt/ikke-JSON svar (fx 204 No Content) — kaldstedet får data: null.
   }
+  // #9435: ét sted for alle gem — striben øverst forklarer, at gårsdagen tælles op.
+  if (isPreviousDateSettlingResponse(res.status, data)) announcePreviousDateSettling();
   return { ok: res.ok, status: res.status, data };
 }
 

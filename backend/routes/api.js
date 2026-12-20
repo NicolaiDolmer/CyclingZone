@@ -294,6 +294,8 @@ import { resolveDayCloseStatus, teamGameDaysFromDayClose, shouldSweepNow as trai
 import { loadDayCloseSpans } from "../lib/trainingDayCloseTrigger.js"; // #4847: train-now deler sweepens spaend
 import { createTrainNowRouter } from "./trainNow.js"; // #4847
 import { createTrainNowPlanLock } from "../lib/trainNow.js"; // #4847
+import { createMidnightSaveGuard } from "../lib/trainingMidnightSaveGuard.js"; // #9435
+import { trainingDayOpensAtHour } from "../lib/trainingMidnight.js"; // #9435
 import { loadRaceTrainNowLock, loadTrainNowLocksForRaces, lockedRidersForSelection, raceStageDates } from "../lib/trainNowLock.js"; // #4847/#6139
 import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #9231
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
@@ -1070,9 +1072,11 @@ router.use("/me/spoiler-shield", createSpoilerShieldRouter({ supabase, requireAu
 // "programs" aldrig matches som et rytter-id.
 // #4847: efter et "Train now"-tryk er dagens traeningsfelter laast til aftenopgoerelsen.
 const trainNowPlanLock = createTrainNowPlanLock({ supabase, captureExceptionFn: captureException });
+// #9435 (ejer 18/12, valg A): gem af planer, holdregler og personale venter, mens holdets kl. 24-gårsdag tælles op.
+const midnightSaveGuard = createMidnightSaveGuard({ supabase, captureExceptionFn: captureException });
 router.use("/training/programs", createTrainingProgramsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter,
-  captureExceptionFn: captureException, planLock: trainNowPlanLock,
+  captureExceptionFn: captureException, planLock: trainNowPlanLock, saveGuard: midnightSaveGuard,
 }));
 // #4847: "Train now" uden bonus. Monteret FOER `/training/:riderId`.
 router.use("/training/train-now", createTrainNowRouter({
@@ -1092,12 +1096,12 @@ router.use("/youth-race-opt-out", createYouthRaceOptOutRouter({
 // #6000: traeningsgrupper (beta). Ogsaa foer `/training/:riderId`.
 router.use("/training/groups", createTrainingGroupsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter,
-  captureExceptionFn: captureException, planLock: trainNowPlanLock,
+  captureExceptionFn: captureException, planLock: trainNowPlanLock, saveGuard: midnightSaveGuard,
 }));
 // #4854/#5620: spillerens traeningsregler (beta). Ogsaa foer `/training/:riderId`.
 router.use("/training/fatigue-rules", createTrainingFatigueRulesRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter,
-  captureExceptionFn: captureException,
+  captureExceptionFn: captureException, saveGuard: midnightSaveGuard,
 }));
 
 async function requireAdmin(req, res, next) {
@@ -3473,7 +3477,11 @@ router.get("/training/me", requireAuth, async (req, res) => {
           teamDivisionId: req.team.league_division_id ?? null,
           gameDays: close.gameDays,
         }),
-        opensAtHour: TRAINING_SWEEP_FROM_HOUR,
+        // #9435: 24, naar dagens dato afregnes ved midnat (kontakten training_midnight_from).
+        opensAtHour: await trainingDayOpensAtHour(supabase, {
+          today: copenhagenDateString(), eveningHour: TRAINING_SWEEP_FROM_HOUR,
+          reportError: (error) => captureException(error, { tags: { route: "GET /training", read: "training_midnight_from" } }),
+        }),
       };
     }
 
@@ -5003,7 +5011,7 @@ router.get("/peak-plans/board", requireAuth, async (req, res) => {
 // suggestedTrainingBlock til rytterens individuelle training_week_plans (per-rytter
 // override, #1895). IKKE-DESTRUKTIVT: sker kun ved eksplicit accept fra skuffen
 // ("Auto-plan training"). Body: { week: "build" | "taper" }. Launch-gated.
-router.post("/peak-plans/:id/accept-training", requireAuth, marketWriteLimiter, async (req, res) => {
+router.post("/peak-plans/:id/accept-training", requireAuth, marketWriteLimiter, midnightSaveGuard, async (req, res) => {
   if (!req.team) return res.status(400).json({ error: "No team found" });
   const planId = req.params.id;
   const week = req.body?.week;
@@ -15091,7 +15099,7 @@ router.get("/club/staff/candidates", requireAuth, async (req, res) => {
 });
 
 // POST /api/club/staff/hire — body { role, candidateName }. role_occupied → 409.
-router.post("/club/staff/hire", requireAuth, boardWriteLimiter, async (req, res) => {
+router.post("/club/staff/hire", requireAuth, boardWriteLimiter, midnightSaveGuard, async (req, res) => {
   try {
     if (!req.team?.id) return res.status(404).json({ error: "No team" });
     const facilitiesEnabled = await resolveFacilitiesEnabled(req);
@@ -15107,7 +15115,7 @@ router.post("/club/staff/hire", requireAuth, boardWriteLimiter, async (req, res)
 
 // POST /api/club/staff/fire — body { role, staffId? }. #3489: staffId er
 // valgfri (op til 2 aktive staff pr. rolle nu) — no_active_staff → 404.
-router.post("/club/staff/fire", requireAuth, boardWriteLimiter, async (req, res) => {
+router.post("/club/staff/fire", requireAuth, boardWriteLimiter, midnightSaveGuard, async (req, res) => {
   try {
     if (!req.team?.id) return res.status(404).json({ error: "No team" });
     const facilitiesEnabled = await resolveFacilitiesEnabled(req);
@@ -15158,7 +15166,7 @@ router.get("/club/staff/:id/scouting-history", requireAuth, async (req, res) => 
 // POST /api/club/staff/:id/release — opsig EGET staff mod severance (4×ugentlig
 // løn, #2649 — ejer-godkendt gebyr-model). staff_not_found → 404 (ukendt/ikke-
 // ejet); already_released → 409 (dobbelt-klik-guard); insufficient_funds → 400.
-router.post("/club/staff/:id/release", requireAuth, boardWriteLimiter, async (req, res) => {
+router.post("/club/staff/:id/release", requireAuth, boardWriteLimiter, midnightSaveGuard, async (req, res) => {
   try {
     if (!req.team?.id) return res.status(404).json({ error: "No team" });
     const facilitiesEnabled = await resolveFacilitiesEnabled(req);
@@ -15644,18 +15652,27 @@ router.post("/admin/adjust-balance", requireAdmin, adminWriteLimiter, async (req
   try {
     const { team_id, amount, reason } = req.body;
     if (!team_id || amount === undefined) return res.status(400).json({ error: "team_id og amount kræves" });
+    // #9409: beloebet skal vaere et helt tal inden for spillets faelles graense (begge fortegn).
+    // Tidligere afkortede parseInt decimaler stiltiende, og et beloeb over bigint gav en 500.
+    const { value: delta, issue: amountIssue } = readMoneyAmount(amount, {
+      min: -MAX_MONEY_AMOUNT,
+      invalidBody: { error: "amount skal være et helt tal" },
+    });
+    if (amountIssue) return res.status(amountIssue.status).json(amountIssue.body);
     const { data: team } = await supabase.from("teams").select("balance").eq("id", team_id).single();
     if (!team) return res.status(404).json({ error: "Hold ikke fundet" });
+    // Den nye saldo skal ogsaa holde sig inden for graensen.
+    if (isMoneyAmountTooLarge(Number(team.balance) + delta)) return res.status(400).json(amountTooLargeBody());
     // Slice 07c: balance + finance_transactions atomic via RPC.
     // 07d Fase B / #240: admin-trigger → actor_type=admin, actor_id=req.user.id,
     // season_id eksplicit fra activeSeason.
     const { data: adjustSeason } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
     await incrementBalanceWithAudit(supabase, {
       teamId: team_id,
-      delta: parseInt(amount),
+      delta,
       payload: {
         type: "admin_adjustment",
-        amount: parseInt(amount),
+        amount: delta,
         description: reason || "Admin justering",
         season_id: adjustSeason?.id ?? null,
         actor_type: FINANCE_ACTOR_TYPE.ADMIN,
@@ -15669,9 +15686,9 @@ router.post("/admin/adjust-balance", requireAdmin, adminWriteLimiter, async (req
     await supabase.from("admin_log").insert({
       admin_user_id: req.user.id,
       action_type: ADMIN_ACTION_TYPE.BALANCE_ADJUSTMENT,
-      description: `Balance justeret med ${amount} CZ$: ${reason || "—"}`,
+      description: `Balance justeret med ${delta} CZ$: ${reason || "—"}`,
       target_team_id: team_id,
-      meta: { amount, reason },
+      meta: { amount: delta, reason },
     });
     res.json({ success: true });
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
