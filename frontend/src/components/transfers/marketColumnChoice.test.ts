@@ -71,6 +71,15 @@ test("markedet viser 11 faste kolonner og seks evner som standard, også efter g
   }
 });
 
+test("resten af evnerne og auto-prisen kan vælges, men starter slået fra", () => {
+  const columns = marketSheetColumns(label, { autoPrice: true });
+  const hidden = resolveMarketHidden(false, undefined, null);
+  const optional = columns.filter((column) => hidden.has(column.key));
+  assert.deepEqual(optional.map((column) => column.key), ["autoPrice", ...ABILITY_KEYS.slice(6)]);
+  assert.ok(optional.every((column) => !column.locked));
+  assert.equal(columnCounts(columns, hidden).count, 17);
+});
+
 test("kontoens valg vinder, når det kendes; ellers bruges det gamle valg én gang som startpunkt", () => {
   const legacy = new Set(["climbing"]);
   assert.deepEqual([...resolveMarketHidden(false, "", legacy)], ["autoPrice", "climbing"]);

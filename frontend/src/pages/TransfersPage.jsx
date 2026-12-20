@@ -1300,7 +1300,7 @@ export default function TransfersPage() {
   const [sheetListingId, setSheetListingId] = useState(/** @type {string | null} */ (null));
   const isMobile = useIsMobileViewport();
   const scouting = useScouting();
-  // Skills A (ejer 4/12): alle 15 evner vises som standard og kan skjules.
+  // Den gamle tabel starter med alle evner. Bevar sættet til telefonens lagernøgle.
   const {
     visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
@@ -1669,6 +1669,8 @@ export default function TransfersPage() {
   // kolonne, Pris og ··· (bundark).
   const sheetListing = sheetListingId ? listings.find((l) => l.id === sheetListingId) ?? null : null;
   const marketRiderName = (l) => (l.rider ? `${l.rider.firstname} ${l.rider.lastname}` : t("transferCard.ridersForSale"));
+  // På computer skal de seks standardevner gå fri af den faste handling ved 1440 px.
+  // Brug tabellens kompakte afstand i de ellers brede kolonner, kun på den nye tabel.
   const marketColumns = [
     // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
     // #2451-markeringen har sin egen smalle kolonne, og kun når egne opslag
@@ -1697,6 +1699,7 @@ export default function TransfersPage() {
     {
       key: "name",
       header: t("marketRow.rider"),
+      compact: standardDesktop,
       sticky: true,
       sortKey: "rider",
       render: (l) => marketNameCell(l),
@@ -1704,6 +1707,7 @@ export default function TransfersPage() {
     {
       key: "seller",
       header: t("marketRow.seller"),
+      compact: standardDesktop,
       sortKey: "seller",
       // Ejer 4/12 (afv-01): én linje, så rækken holder højden.
       render: (l) => <span className="whitespace-nowrap"><TeamCell team={l.seller} freeLabel="—" stopPropagation /></span>,
@@ -1721,6 +1725,7 @@ export default function TransfersPage() {
     {
       key: "listed",
       header: t("marketRow.listed"),
+      compact: standardDesktop,
       sortKey: "listed",
       render: (l) => (
         <span className="whitespace-nowrap text-xs text-cz-3">
@@ -1740,6 +1745,7 @@ export default function TransfersPage() {
     {
       key: "potential",
       header: tRider("header.potential"),
+      compact: standardDesktop,
       desktopOnly: true,
       render: (l) => <PotentialCell rider={l.rider} scouting={scouting} />,
     },
@@ -1760,6 +1766,7 @@ export default function TransfersPage() {
     {
       key: "value",
       header: t("marketRow.value"),
+      compact: standardDesktop,
       sortKey: "value",
       numeric: true,
       render: (l) => <span className="text-cz-2">{formatNumber(getRiderMarketValue(l.rider))}</span>,
@@ -1767,6 +1774,7 @@ export default function TransfersPage() {
     {
       key: "salary",
       header: t("marketRow.salary"),
+      compact: standardDesktop,
       sortKey: "salary",
       numeric: true,
       render: (l) => <span className="text-cz-2">{formatNumber(getRiderSalary(l.rider))}</span>,
@@ -1774,6 +1782,7 @@ export default function TransfersPage() {
     {
       key: "price",
       header: t("marketRow.price"),
+      compact: standardDesktop,
       mobileHeader: t("marketRow.priceShort"),
       sortKey: "price",
       numeric: true,

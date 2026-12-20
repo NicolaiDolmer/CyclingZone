@@ -58,6 +58,7 @@ async function openMarket(page: Page, width: number, height: number) {
   await page.goto("/transfers?tab=market");
   await expect(page.locator("table[data-sortable] tbody tr").first()).toBeVisible();
   await expect(page.locator("table[data-sortable] tbody tr")).toHaveCount(LISTINGS.length);
+  await page.evaluate(() => document.fonts.ready);
 }
 
 /** Tabellens mål, læst i browseren. */
@@ -88,6 +89,36 @@ function measure(page: Page) {
 }
 
 const headerNames = (page: Page) => page.locator("table[data-sortable] thead th").allInnerTexts();
+
+// Flag og handling har kun skærmlæsertekst. Sorteringsikoner tilføjer et usynligt ordsammenføjningstegn.
+const marketHeaders = (page: Page) => page.locator("table[data-sortable] thead th").evaluateAll(
+  (headers) => headers.map((h) => h.textContent!.replaceAll("\u2060", "").trim()),
+);
+
+async function checkDesktopFit(page: Page) {
+  const table = page.locator("table[data-sortable]");
+  const problems = await table.evaluate((element) => {
+    const frame = element.parentElement!.getBoundingClientRect();
+    const errors: string[] = [];
+    for (const row of (element as HTMLTableElement).rows) {
+      let edge = frame.left;
+      for (const cell of row.cells) {
+        const { left, right } = cell.getBoundingClientRect();
+        const label = `[${row.rowIndex},${cell.cellIndex}] ${cell.textContent}`;
+        // En fast handling kan ligge hen over evner, selv om ingen celle selv har overløb.
+        if (left < edge - 1 || right > frame.right + 1) errors.push(`${label} uden for rammen eller overlap`);
+        edge = right;
+        for (const node of [cell, ...cell.querySelectorAll<HTMLElement>("*")]) {
+          if (node.clientWidth && !node.closest(".sr-only") && node.scrollWidth > node.clientWidth + 1) {
+            errors.push(`${label} kræver ${node.scrollWidth} px, har ${node.clientWidth} px`);
+          }
+        }
+      }
+    }
+    return errors;
+  });
+  expect(problems).toEqual([]);
+}
 
 async function checkRiderCells(page: Page) {
   const row = page.locator("table[data-sortable] tbody tr").first();
@@ -124,6 +155,30 @@ test.describe("computer 1440 x 900", () => {
     expect(prefCalls).toEqual([]);
   });
 
+  test("17 standardkolonner i den gamle rækkefølge uden klip eller overlap", async ({ page, context }) => {
+    // Den gamle tabel starter med alle evner. Sammenlign dens seks valgte evner
+    // med den nye standard på en enhed uden gemte valg.
+    await setup(page, { flagOn: false, legacyVisible: ["climbing", "tempo", "punch", "sprint", "acceleration", "flat"] });
+    await openMarket(page, 1440, 900);
+    const before = await marketHeaders(page);
+    // "Dit opslag" er et ekstra afkrydsningsfelt, når listen indeholder egne opslag.
+    expect(before).toEqual([
+      "Dit opslag", "Nation", "Rytter", "Sælger", "Alder", "Til salg", "Rating", "Potentiale",
+      "Værdi", "Løn", "Udbudspris", "CLM", "TMP", "PCH", "SPR", "ACC", "FLT", "Handling",
+    ]);
+    const after = await context.newPage();
+    await after.addInitScript(([engine, legacy]) => {
+      localStorage.removeItem(engine);
+      localStorage.removeItem(legacy);
+    }, [ENGINE_CACHE_KEY, LEGACY_KEY]);
+    await setup(after, { flagOn: true });
+    await openMarket(after, 1440, 900);
+    expect((await measure(after)).engine).toBe("tanstack");
+    expect(await marketHeaders(after)).toEqual(before);
+    await checkDesktopFit(after);
+    await after.close();
+  });
+
   test("kontakten tændt: TanstackDataTable tegner tabellen, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
     await setup(page, { flagOn: true });
     await openMarket(page, 1440, 900);
@@ -135,9 +190,7 @@ test.describe("computer 1440 x 900", () => {
     expect(m.tablesInMain).toBe(1);
     expect(m.tablesInEngine).toBe(1);
     await expect(page.getByTestId("table-columns-open")).toContainText(`17/${11 + ABILITY_KEYS.length}`);
-    // Egne opslag har et ekstra afkrydsningsfelt først. De seks evner står lige før handlingen.
-    const abilities = (await headerNames(page)).slice(-7, -1).map((text) => text.trim().slice(0, 3));
-    expect(abilities).toEqual(["CLM", "TMP", "PCH", "SPR", "ACC", "FLT"]);
+    await checkDesktopFit(page);
     // Den gamle rulleboks med den faste 240 px bruges ikke.
     expect(m.scrollerClass).not.toContain("table-sticky-offset");
     await expect(page.locator("table[data-sortable]")).toHaveAttribute("aria-rowcount", String(LISTINGS.length + 1));
@@ -286,12 +339,20 @@ test("telefon 390 x 844: gemt kolonnevalg overlever at kontakten tændes", async
   const salary = page.getByRole("dialog").getByRole("button", { name: "Løn" });
   await salary.click();
   await expect(salary).toHaveAttribute("aria-pressed", "true");
+  const choices = (target: Page) => target.evaluate((legacyKey) => Object.fromEntries(
+    Object.entries(localStorage).filter(([key]) => key.startsWith("cz:table-cols:") || key === legacyKey),
+  ), LEGACY_KEY);
+  const saved = await choices(page);
+  expect(Object.values(saved).some((value) => value.includes('"salary"'))).toBe(true);
+  const headers = await marketHeaders(page);
 
   const second = await context.newPage();
   await second.addInitScript((key) => localStorage.setItem(key, "1"), ENGINE_CACHE_KEY);
   const { prefCalls } = await setup(second, { flagOn: true });
   await openMarket(second, 390, 844);
   await expect(second.getByRole("columnheader", { name: "Løn" })).toBeVisible();
+  expect(await marketHeaders(second)).toEqual(headers);
+  expect(await choices(second)).toEqual(saved);
   expect(prefCalls).toEqual([]);
   await second.close();
 });
@@ -307,6 +368,7 @@ test("telefon 390 x 844: tabellen er præcis den samme med kontakten tændt som 
       await expect.poll(() => target.evaluate((key) => localStorage.getItem(key), ENGINE_CACHE_KEY)).toBe("1");
     }
     expect(prefCalls).toEqual([]);
+    await target.evaluate(() => document.fonts.ready);
     return target.evaluate(() => {
       const table = document.querySelector("table[data-sortable]") as HTMLElement;
       // Tabellens kort: titellinje, chips, tabel og tællelinje.
