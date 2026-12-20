@@ -74,7 +74,9 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
   await mockFlag(page, true);
   await mockUiPrefs(page);
-  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Keep the live feed at its initial setting. It must not squeeze the last columns out.
+  await mockManyAuctions(page, 4);
   await login(page);
   await page.goto("/auctions?tab=all");
 
@@ -90,13 +92,24 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(page.locator("main table").filter({ visible: true })).toHaveCount(1);
   // Standardens ramme (TableFrame) omslutter tabellen.
   await expect(engine.locator("[data-table-frame] table[data-sortable]")).toHaveCount(1);
+  const heads = visibleTable(page).locator("thead th");
+  expect(await heads.evaluateAll(cells => cells.map(c => c.getAttribute("data-col-key")))).toEqual([
+    "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
+  ]);
+  expect(await heads.evaluateAll(cells => cells.filter((cell, i) => {
+    const box = cell.getBoundingClientRect();
+    return box.left < 0 || box.right > innerWidth || box.width === 0 ||
+      (i > 0 && box.left < cells[i - 1].getBoundingClientRect().right - 1);
+  }).map(cell => cell.getAttribute("data-col-key")))).toEqual([]);
 });
 
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
   await mockFlag(page, true);
-  await mockUiPrefs(page);
   await mockManyAuctions(page, 40);
+  // Opt into all abilities so this test always exercises horizontal scrolling.
+  await mockUiPrefs(page, { [PREF_KEY]: "+sprint,+acceleration,+flat,+time_trial,+endurance,+durability,+recovery,+aggression,+tactics,+teamwork,+leadership,+descending,+cobblestone,+positioning" });
   await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
   await login(page);
   await page.goto("/auctions?tab=all");
@@ -222,7 +235,7 @@ test("tændt: det gamle valg på enheden flyttes med, og kolonnearket gemmer på
   // Første ændring skriver hele valget (også det flyttede) til kontoen.
   await expect.poll(() => prefs.puts.length).toBeGreaterThan(0);
   const saved = String(prefs.puts.at(-1)?.[PREF_KEY] ?? "").split(",");
-  expect(saved).toEqual(expect.arrayContaining(["value", "salary", "tempo", "time_trial"]));
+  expect(saved).toEqual(expect.arrayContaining(["value", "salary", "tempo", "punch", "+sprint"]));
   expect(saved).not.toContain("climbing");
   expect(saved).not.toContain("sprint");
   expect(saved).not.toContain("name");
@@ -252,6 +265,7 @@ test("slukket: den gamle tabel med samme kolonner som før, og intet hentes fra 
 
 test("tændt på telefon: D-047 som før (navn + tre datakolonner uden vandret rul, ··· med 44 px trykflade)", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "desktop-chromium", "Telefonens tabel.");
+  await page.setViewportSize({ width: 390, height: 844 });
   await mockFlag(page, true);
   // Valget fra computerens kolonneark må ikke fjerne en af telefonens tre kolonner.
   await mockUiPrefs(page, { [PREF_KEY]: "age,value,salary" });
@@ -262,12 +276,12 @@ test("tændt på telefon: D-047 som før (navn + tre datakolonner uden vandret r
   await expect(row).toBeVisible();
 
   const headers = await headerTexts(page);
-  expect(headers).toEqual(["Nation", "Rytter", "Rating", "Højeste bud", "Tid tilbage"]);
+  expect(headers).toEqual(["Nation", "Rytter", "Alder", "Rating Potentiale", "Bud · tid"]);
   await expect(page.locator("[data-table-form=phone]")).toHaveCount(1);
   await expect.poll(() => page.evaluate(
     () => document.scrollingElement!.scrollWidth <= document.scrollingElement!.clientWidth + 1,
   )).toBe(true);
-  const price = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td").nth(headers.indexOf("Højeste bud"));
+  const price = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td").nth(headers.indexOf("Bud · tid"));
   await expect(price).toContainText("Du fører");
   const amount = await price.locator("span").filter({ hasText: /^55[.,\s]?000$/ }).last().boundingBox();
   const badge = await price.getByText("Du fører").boundingBox();

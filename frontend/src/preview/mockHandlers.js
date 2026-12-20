@@ -279,13 +279,19 @@ export function restRows(table, requestUrl = "") {
         { rider_id: "rider-1", mark: "top_talent", rider_type: "sprinter" },
         { rider_id: "rider-2", mark: "next_gen", rider_type: null },
       ];
-    case "auctions":
+    case "auctions": {
       // #3401: AuctionHistoryPage forespørger .eq("status","completed") —
       // AuctionsPage's aktive liste (.in("status",["active","extended"])) skal
       // IKKE se den afsluttede budkrig-fixture (ville forstyrre core-smoke's
       // "Aktive (1)"-readiness-gate for /auctions).
       if (url.search.includes("status=eq.completed")) return COMPLETED_AUCTIONS;
-      return previewAuctionRows(AUCTIONS); // #9329: ?auctionRows=N lægger opdigtede rækker til
+      const rows = previewAuctionRows(AUCTIONS);
+      // The balance query reserves only the current team's leading bids.
+      const bidder = url.searchParams.get("current_bidder_id");
+      return rows !== AUCTIONS && bidder?.startsWith("eq.")
+        ? rows.filter(row => row.current_bidder_id === bidder.slice(3))
+        : rows;
+    }
     case "auction_bids": {
       // #3401: post-hammerslag-reveal. loadBidStats (AuctionHistoryPage) bruger
       // .in("auction_id", [...]) for aggregat-tal; openBidWar bruger

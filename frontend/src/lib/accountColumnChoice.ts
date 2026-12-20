@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { UI_PREF_STRING_MAX, updateUiPref, useUiPref, useUiPrefKnown } from "./userUiPrefs.ts";
 import type { UiPrefKey } from "./userUiPrefs.ts";
 
-type StringPrefKey = Extract<UiPrefKey, "table_hidden_columns_rider_database" | "table_hidden_columns_auctions">;
+type StringPrefKey = Extract<UiPrefKey, "table_hidden_columns_rider_database">;
 
 /** Gemt tekst → skjulte nøgler, kun dem der findes i kolonnesættet. */
 export function parseHiddenColumns(raw: string | null | undefined, allKeys: readonly string[]): Set<string> {
@@ -43,10 +43,7 @@ export function mergeOwnedHiddenColumns(stored: string | undefined, hidden: Set<
   return text.length <= UI_PREF_STRING_MAX ? text : (stored ?? "");
 }
 
-/**
- * Det gamle enheds-valg (liste over SYNLIGE nøgler) som skjulte nøgler, eller null hvis intet er gemt.
- * `allKeys` er de nøgler det gamle valg dækkede: en kolonne uden for dem kan det gamle valg ikke skjule.
- */
+/** Det gamle enheds-valg (liste over SYNLIGE nøgler) som skjulte nøgler, eller null hvis intet er gemt. */
 export function legacyHiddenColumns(
   storage: Pick<Storage, "getItem"> | null | undefined,
   legacyVisibleKey: string | null | undefined,
@@ -88,19 +85,13 @@ export function useAccountColumnChoice(
   allKeys: readonly string[],
   legacyVisibleKey: string | null = null,
   enabled = true,
-  /**
-   * #9329: de nøgler det gamle enheds-valg dækkede, når det er færre end `allKeys`
-   * (Auktioners gamle valg kendte kun de 15 evner; arket har alle kolonner).
-   * Udeladt = `allKeys`, som før.
-   */
-  legacyKeys: readonly string[] | null = null,
 ): AccountColumnChoice {
   // enabled = false: ingen GET /api/me/ui-prefs (flaget slukket = som main, også på netværket).
   const [stored] = useUiPref(prefKey, "", enabled);
   const known = useUiPrefKnown(prefKey);
   const keysSignature = allKeys.join(",");
   // Læses én gang: det gamle valg er kun et startpunkt.
-  const [legacy] = useState(() => legacyHiddenColumns(defaultStorage(), legacyVisibleKey, legacyKeys ?? allKeys));
+  const [legacy] = useState(() => legacyHiddenColumns(defaultStorage(), legacyVisibleKey, allKeys));
   const hidden = useMemo(
     () => (known ? parseHiddenColumns(stored, keysSignature.split(",")) : new Set(legacy ?? [])),
     [known, stored, legacy, keysSignature],

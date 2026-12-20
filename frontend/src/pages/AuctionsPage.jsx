@@ -70,7 +70,7 @@ import {
 } from "../components/ui";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { legacyVisibleList } from "../lib/tableColumnChoice.ts";
-import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
+import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
@@ -96,7 +96,12 @@ const STATS = ABILITY_STATS.map(s => s.key);
 const AUCTION_DEFAULT_VISIBLE_STATS = STATS;
 // #9329: nøglerne kolonnearket kan slå fra (navnet og Byd er låst).
 const ALL_STATS = new Set(STATS);
-const legacyColumns = legacyVisibleList(AUCTION_LEGACY_VISIBLE_STATS_KEY, STATS);
+const readLegacyStats = legacyVisibleList(AUCTION_LEGACY_VISIBLE_STATS_KEY, STATS);
+function legacyColumns(storage, columns) {
+  // useStatsToggle writes all stats even on a first visit. Only migrate a custom selection.
+  const hidden = readLegacyStats(storage, columns);
+  return hidden?.size ? hidden : null;
+}
 
 // #1777: aktiv fane lever i URL'en (?tab=) så browser-back fra en rytter-profil
 // lander tilbage på den fane manageren stod på — ikke altid "Min situation".
@@ -354,11 +359,11 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
         </span>
         </>)}
         {/* standard: feltet står til venstre i cellen, så felterne flugter ned gennem rækkerne (Byd og Hæv er ikke lige brede); ··· står yderst til højre. */}
-        <span className={standard ? "flex flex-1 items-center gap-1.5" : "flex items-center gap-1.5"}>
+        <span className={standard ? "flex flex-1 items-center gap-1" : "flex items-center gap-1.5"}>
           {/* Under 52rem tabelbredde (fx 1280 px med live-feed) er der ikke plads
               til både fast navn og fuld byd-blok: så bydes der via ··· som på
               telefonen, og evnerne kan ses midt i tabellen. */}
-          <span className="hidden items-center gap-1.5 @min-[52rem]/auctions:flex">
+          <span className={`hidden items-center @min-[52rem]/auctions:flex ${standard ? "gap-1" : "gap-1.5"}`}>
           {canBid && !roomBlocked ? (
             <>
               <AmountInput
@@ -380,7 +385,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 onClick={handleBid}
                 disabled={bidStatus === "loading"}
                 {...bidBlock.blockedProps}
-                className={`whitespace-nowrap rounded-cz px-3 py-1 text-xs font-semibold transition-colors duration-150
+                className={`whitespace-nowrap rounded-cz ${standard ? "px-1.5" : "px-3"} py-1 text-xs font-semibold transition-colors duration-150
                   ${bidStatus === "error" ? "border border-cz-danger/30 bg-cz-danger-bg text-cz-danger" :
                     bidStatus === "success" ? "border border-cz-success/30 bg-cz-success-bg text-cz-success" :
                     "border border-cz-border bg-transparent text-cz-1 hover:border-cz-3"}
@@ -410,7 +415,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
               data-proxy-limit={myProxy || undefined}
               onClick={() => onOpenSheet(true)}
               className={standard
-                ? "whitespace-nowrap rounded-cz border border-transparent px-2 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"
+                ? "whitespace-nowrap rounded-cz border border-transparent px-0.5 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"
                 : "whitespace-nowrap rounded-cz px-2 py-1 text-xs text-cz-2 transition-colors hover:text-cz-1"}
             >
               {myProxy ? t("auctions:bid.proxy.editButton") : t("auctions:bid.proxy.buttonAdd")}
@@ -1207,7 +1212,7 @@ export default function AuctionsPage() {
     handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
     watchlist, toggleWatchlist, reputationOn,
   };
-  const [phoneActionKey, setPhoneActionKey] = useState("timeLeft");
+  const [phoneActionKey, setPhoneActionKey] = useState(AUCTION_PHONE_DEFAULTS.at(-1));
   const auctionColumns = buildAuctionColumns({
     phoneActionKey,
     t, ctx: bidCtx, isMobile, standard: tableEngine.standard, watchlist, toggleWatchlist, abilityColumns,
@@ -1603,7 +1608,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
           firstname={r?.firstname}
           lastname={r?.lastname}
           stopPropagation
-          wrap={phone}
+          wrap={standard || phone}
           nameOnly={standard && phone}
           className="text-cz-1 transition-colors hover:text-cz-accent-t"
         />
@@ -1626,7 +1631,9 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       sortKey: "firstname",
       // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
       // Mærker står i Status-kolonnen (computer); status ved buddet (telefon).
-      render: (a, _, view) => nameCell(a, standard ? view.form !== "table" : isMobile),
+      render: (a, _, view) => standard && view.form === "table"
+        ? <span className="flex max-w-24 wrap-anywhere whitespace-normal text-xs leading-3.5">{nameCell(a, false)}</span>
+        : nameCell(a, standard || isMobile),
     },
     ...(standard ? [
       {
@@ -1638,14 +1645,20 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       {
         key: "highestBid",
         header: t("auctions:table.highestBid"),
+        phoneHeader: t("auctions:table.bidTime"),
         sortKey: "current_price",
         numeric: true,
         render: (a, _, { form }) => (
           <span className="inline-flex flex-col items-end whitespace-nowrap" title={bidDetailTitle(a, ctx.myTeamId, t)}>
-            <span className={`font-data text-sm font-semibold tabular-nums text-cz-1 ${flashingAuctionIds.has(a.id) ? "cz-pulse-flash" : ""}`}>
+            <span className={`font-data ${form === "table" ? "text-xs" : "text-sm"} font-semibold tabular-nums text-cz-1 ${flashingAuctionIds.has(a.id) ? "cz-pulse-flash" : ""}`}>
               {formatNumber(a.current_price ?? 0)}
             </span>
-            {form === "phone" && <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} mineOnly className="leading-none" />}
+            {form === "phone" && <>
+              <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} mineOnly className="leading-none" />
+              <span data-tour={a.id === firstAuctionId ? "auctions-countdown" : undefined}>
+                <TimeLeft end={a.calculated_end} status={a.status} />
+              </span>
+            </>}
           </span>
         ),
       },
@@ -1653,7 +1666,11 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
         key: "bidStatus",
         header: t("auctions:table.status"),
         sortKey: "bidStatus",
-        render: (a) => <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} />,
+        render: (a) => (
+          <span className="inline-block max-w-14 wrap-anywhere whitespace-normal text-3xs leading-tight">
+            <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} className="whitespace-normal!" />
+          </span>
+        ),
       },
       {
         key: "timeLeft",
@@ -1687,7 +1704,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       desktopOnly: true,
       compact: true,
       render: (a) => (
-        <span className="whitespace-nowrap text-3xs uppercase tracking-[.04em] text-cz-3">
+        <span className={`${standard ? "inline-block max-w-14 whitespace-normal leading-tight [&>span]:flex-wrap [&>span]:gap-y-0" : "whitespace-nowrap"} text-3xs uppercase tracking-[.04em] text-cz-3`}>
           <AuctionBadges auction={a} ctx={ctx} isRecommended={a.id === recommendedAuctionId} t={t} />
         </span>
       ),
@@ -1695,18 +1712,23 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
     {
       key: "rating",
       header: t("riders:table.rating"),
+      phoneHeader: `${t("riders:table.rating")} ${t("auctions:table.potential")}`,
       sortKey: "_ovr",
       numeric: true,
       compact: true,
       desktopOnly: true,
-      render: (a, _, view) => <RatingPlate rider={a.rider} withRole={!standard || view.form === "table"} />,
+      render: (a, _, view) => standard && view.form === "phone"
+        ? <RatingPotentialStack rider={a.rider} scouting={ctx.scouting} />
+        : standard && view.form === "table"
+          ? <span className="text-xs"><RatingPlate rider={a.rider} withRole /></span>
+          : <RatingPlate rider={a.rider} withRole={!standard} />,
     },
     {
       key: "potential",
       header: t("auctions:table.potential"),
       sortKey: "_scoutMid",
       desktopOnly: true,
-      render: (a) => <PotentialCell rider={a.rider} scouting={ctx.scouting} />,
+      render: (a) => <PotentialCell rider={a.rider} scouting={ctx.scouting} compact={standard} />,
     },
     {
       key: "ratingPotential",
@@ -1724,14 +1746,14 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       header: t("auctions:table.value"),
       sortKey: "value",
       numeric: true,
-      render: (a) => <span className="text-cz-2">{amount(getRiderMarketValue(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
     },
     {
       key: "salary",
       header: t("auctions:table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (a) => <span className="text-cz-2">{amount(getRiderSalary(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
     },
     {
       key: "bidTime",
@@ -1763,7 +1785,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       key: "seller",
       header: t("auctions:table.seller"),
       sortKey: "seller",
-      render: (a) => <span data-testid="auction-seller" className="whitespace-nowrap text-xs text-cz-2">{getAuctionSellerLabel(a)}</span>,
+      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block max-w-16 whitespace-normal leading-tight" : "whitespace-nowrap"} text-xs text-cz-2`}>{getAuctionSellerLabel(a)}</span>,
     },
     ...abilityColumns,
     {
@@ -1876,17 +1898,25 @@ function AuctionsContent(props) {
   );
 
   return (
-    <div className={showFeed ? "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4" : ""}>
+    <div className={showFeed ? (tableEngine.standard
+      ? "grid min-w-0 grid-cols-1 gap-4 min-[1740px]:grid-cols-[minmax(0,1fr)_280px]"
+      : "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4") : ""}>
       <div className="@container/auctions min-w-0">
         <EngineDataTable
           engine={tableEngine}
           standardProps={{
             tableId: "auctions",
+            // Keep the pinned name and multi-word headings compact on desktop.
+            className: [
+              "[&[data-table-form=table]_th]:tracking-normal",
+              "[&[data-table-form=table]_th:is([data-col-key=highestBid],[data-col-key=timeLeft])_button]:max-w-12",
+              "[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child,.w-px)]:px-[3px]",
+            ].join(" "),
             legacyColumns,
             onVisibleColumns: ({ viewport, keys }) => {
               if (viewport === "mobile") setPhoneActionKey(keys.at(-1));
             },
-            phoneDefaults: ["rating", "highestBid", "timeLeft"],
+            phoneDefaults: AUCTION_PHONE_DEFAULTS,
             columnGroups: AUCTION_GROUPS.map(key => ({ key, label: t(`columnGroups.${key}`) })),
             // Keep each unsent bid mounted even when the row scrolls out of view.
             virtualize: false,
