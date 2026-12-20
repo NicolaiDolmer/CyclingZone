@@ -35,7 +35,7 @@ async function database(t) {
 /** Den del af Supabase-klienten, ruterne bruger, oven på PGlite. `failMark(n)`: den n'te skrivning af mærket fejler; `failUndo`: det samme for oprydningen;
  *  `lostMark(n)`: mærket skrives, men svaret går tabt (522); `failRiders`: holdets ryttere kan ikke læses (eller `failRiders(n)`: den n'te læsning fejler); `failCheck`: mærket kan ikke læses.
  *  `beforeMark()`: kører lige før mærket skrives (fx assistentens insert); `failPurge`: sletningen af auto-rester fejler, "rejected" (databasens kode) eller "lost" (svaret tabt efter commit). */
-function client(db, { failMark = () => false, failUndo = false, lostMark = () => false, failRiders = false, failCheck = false, beforeMark = async () => {}, failPurge = null } = {}) {
+function client(db, { failMark = () => false, failUndo = false, lostMark = () => false, failRiders = false, failCheck = false, beforeMark = async () => {}, afterRiderRead = async () => {}, failPurge = null } = {}) {
   let marks = 0;
   let riderReads = 0;
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
@@ -53,9 +53,14 @@ function client(db, { failMark = () => false, failUndo = false, lostMark = () =>
         };
         const q = { select: (columns) => { q.columns = columns; return q; }, order: () => q, range: () => q, limit: () => q, eq: add("= ?"), in: add("= ANY(?)"),
           delete: () => { deleting = true; return q; },
-          then: (ok, no) => (deleting ? remove()
-            : (typeof failRiders === "function" ? failRiders(++riderReads) : failRiders) ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
-              : run(`SELECT ${q.columns} FROM race_entries WHERE ${where.join(" AND ")}`, params)).then(ok, no) };
+          then: (ok, no) => (deleting ? remove() : read()).then(ok, no) };
+        async function read() {
+          const n = ++riderReads;
+          if (typeof failRiders === "function" ? failRiders(n) : failRiders) return { data: null, error: { message: "kan ikke læses" } };
+          const result = await run(`SELECT ${q.columns} FROM race_entries WHERE ${where.join(" AND ")}`, params);
+          await afterRiderRead(n);
+          return result;
+        }
         return q;
       }
       if (table !== "race_entry_clears") {
@@ -392,6 +397,16 @@ test("Ryd dag/alt: ved tabt svar på sletning af rester beholder kun det berørt
   await saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) });
   assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [0, 0, 0]);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
+});
+
+test("Ryd dag/alt: en igangværende assistentudtagelse, der bliver synlig efter sidste læsning, slettes stadig (#9581)", async (t) => {
+  const db = await database(t);
+  const supabase = client(db, { afterRiderRead: async (n) => {
+    if (n === 2) await addAuto(db, RACE[0]);
+  } });
+  await saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) });
+  assert.equal(await riderCount(supabase, RACE[0]), 0);
+  assert.equal(await isCleared(supabase, RACE[0]), true);
 });
 
 test("Ryd dag/alt: ved tabt svar beskyttes en anden fanes manuelle valg, også sammen med auto-ryttere (#9581)", async (t) => {
