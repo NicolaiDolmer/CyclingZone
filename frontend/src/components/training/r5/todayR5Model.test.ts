@@ -265,6 +265,18 @@ test("sortR5Rows: tal med de stoerste foerst ved foerste tryk, manglende vaerdie
   assert.deepEqual(nextSort(null, "rider"), { key: "rider", dir: 1 });
 });
 
+test("sortR5Rows: skadesjusteret Hviledag er lettere end Let dag, helt skadede staar altid sidst (#9583)", () => {
+  const rows = [
+    row({ id: "full", injuredSlots: new Set([0, 1, 2, 3, 4]) }),
+    row({ id: "partial", fields: ["vo2max", "vo2max", "rest", "rest", "rest"], injuredSlots: new Set([0, 1]) }),
+    row({ id: "healthy", fields: ["recovery", "recovery", "recovery", "recovery", "recovery"] }),
+  ];
+  assert.deepEqual(rows.map((r) => dayLoad(r.fields, r.efforts, r.injuredSlots)), [null, "rest", "easy"]);
+  const sort = nextSort(null, "load");
+  assert.deepEqual(sortR5Rows(rows, sort).map((r) => r.id), ["healthy", "partial", "full"]);
+  assert.deepEqual(sortR5Rows(rows, nextSort(sort, "load")).map((r) => r.id), ["partial", "healthy", "full"]);
+});
+
 // --- Markering og holdlinjen -----------------------------------------------------------
 
 test("teamLine: intet markeret = hele holdet i visningen uden loebsryttere; ellers kun de markerede", () => {

@@ -31,9 +31,9 @@ function mockRider(i: number, over: Record<string, unknown> = {}) {
     is_u25: i % 4 === 0,
     is_academy: false,
     pending_team_id: null,
-    primary_type: "climber",
-    // Hver anden har én rolle, resten to (den fælles tekstform stabler den anden).
-    secondary_type: i % 2 === 0 ? null : "rouleur",
+    primary_type: i === 1 ? "gc" : "climber",
+    // Hver anden har én rolle, resten to.
+    secondary_type: i % 2 === 0 ? null : i === 1 ? "brostensrytter" : "rouleur",
     rider_derived_abilities: Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 40 + ((i * 7 + n * 3) % 50)])),
     rider_condition: null,
     ...over,
@@ -180,8 +180,7 @@ test.describe("computer", () => {
         nameLeft: box(name).left,
         headTop: box(document.querySelector("thead th")!).top,
         railBottom: box(railEl).bottom,
-        // Alle rækker måles. #9329 (ejer valg A): to roller står på én linje
-        // ("Bjergrytter / Rouleur", oneLine), så de gør ikke rækken højere.
+        // #9329: To roller på én linje må ikke gøre rækken højere.
         rowHeights: rows.slice(0, 10).map((row) => box(row).height),
         twoRoleCount: rows.slice(0, 10).filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).length,
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
@@ -223,6 +222,7 @@ test.describe("computer", () => {
     const role = row.locator('span[title*="Bjergrytter"]').first();
     await expect(role).toBeVisible();
     await expect(role).not.toHaveClass(/bg-cz-accent/);
+    await expect(page.locator("tbody tr").nth(1).getByText("Etapeløbsrytter / Brostensrytter", { exact: true })).toBeVisible();
   });
 
   test("slukket kontakt: værdien står i guld som før", async ({ page }) => {
@@ -276,6 +276,7 @@ test.describe("telefon", () => {
     expect(off.headers[0]).toBe("Rytter");
     expect(off.rows).toBe(ROW_COUNT);
     expect(off.overflow).toBeLessThanOrEqual(0);
+    await expect(page.locator("tbody tr").nth(1).locator("td").first()).toContainText("Etapeløbsrytter/Brostensrytter");
 
     const context = await browser.newContext({ ...test.info().project.use });
     const second = await context.newPage();

@@ -38,6 +38,7 @@ const EXTRA = [
   { id: "rider-r5-6", firstname: "Oscar", lastname: "Reyes", nationality_code: "co", birthdate: "1998-09-30", primary_type: "gc", secondary_type: "climber", squad: null, contract_end_season: 6 },
   { id: "rider-r5-7", firstname: "Kenji", lastname: "Mori", nationality_code: "jp", birthdate: "2003-12-03", primary_type: "sprinter", secondary_type: "puncheur", squad: null, contract_end_season: 5 },
   { id: "rider-r5-8", firstname: "Emil", lastname: "Holm", nationality_code: "dk", birthdate: "2008-02-21", primary_type: "rouleur", secondary_type: "baroudeur", squad: "junior", contract_end_season: 6, is_academy: true },
+  { id: "rider-r5-9", firstname: "Mikkel", lastname: "Vinterdal", nationality_code: "dk", birthdate: "2000-04-12", primary_type: "rouleur", secondary_type: "tt", squad: null, contract_end_season: 6 },
 ];
 
 const WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -72,15 +73,20 @@ export function seedTodayR5Preview(): void {
     // datoen er i morgen (de to akser skal passe sammen; regeltjekket i previewFixtureRules.test.ts).
     "rider-r5-7": { form: 60, fatigue: 41, risk: 0.02, injured_until: inDays(1), injury_race_days_left: 7 },
     "rider-r5-8": { form: 55, fatigue: 22, risk: 0.01, injured_until: null },
+    "rider-r5-9": { form: 64, fatigue: 32, risk: 0.01, injured_until: inDays(0), injury_race_days_left: 2 },
   };
   seed.smartDefaultFocus = { ...(seed.smartDefaultFocus ?? {}), "rider-r5-1": "vo2max_climb", "rider-r5-2": "threshold", "rider-r5-4": "vo2max_punch", "rider-r5-6": "threshold" };
   seed.riderWeekPlans = {
     ...(seed.riderWeekPlans ?? {}),
     "rider-r5-1": week({ mon: "vo2max", tue: "vo2max_climb", wed: "recovery", thu: "vo2max", fri: "vo2max_climb", sat: "endurance", sun: "rest" }),
     "rider-r5-6": week({ mon: "vo2max", tue: "threshold", wed: "vo2max_climb", thu: "recovery", fri: "vo2max", sat: "endurance", sun: "rest" }),
+    // #9573: Skaden rammer de planlagte tempopas. Resten er valgt hvile, uanset ugedag.
+    "rider-r5-9": Object.fromEntries(WEEK.map((day) => [day, {
+      session: "tempo", intensity: INTENSITY.tempo, slots: [null, null, "rest", "rest", "rest"],
+    }])),
   };
   seed.racingToday = { "rider-r5-2": { race: "Ronde van Preview" }, "rider-r5-4": { race: "Ronde van Preview" } };
-  // #9253: ?restDay9253=1 giver Kenji hvile paa sine raske pas (skadet i pas 1-2), saa dagen er en hviledag.
+  // #9253: ?restDay9253=1 viser planlagt hvile hele dagen trods skaden.
   if (new URLSearchParams(window.location.search).get("restDay9253") === "1") {
     seed.plans["rider-r5-7"] = { focus: "tempo", intensity: "rest" };
   }

@@ -381,7 +381,7 @@ export default function TeamProfilePage() {
       // Standarden: én linje pr. celle, så rollen står på én linje.
       // #9447 Fælles 4 (ejer 17/12): naturlig rolle er almindelig tekst på standarden.
       render: (r) => (standard
-        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="text" oneLine />
+        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="whitespace-nowrap" />
         : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />),
     },
     {
