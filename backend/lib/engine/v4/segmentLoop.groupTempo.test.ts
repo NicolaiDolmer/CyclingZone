@@ -13,7 +13,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { groupEffortTempo, groupStrengthSpeedFactor, riderTempoEffortFactor } from "./segmentLoop.ts";
 import { grupettoDropBackForced, retainedRiderIdWhenAllSplit } from "./mechanics/climbSelection.ts";
@@ -125,8 +125,8 @@ test("alle udvalgt til split: den der bliver i fronten er aldrig en tilbagefalde
   );
 });
 
-test("INVARIANT 3 (fast-check): med SAMME indsats-led er farten monotont ikke-faldende i gruppens CP", () => {
-  fc.assert(
+test("INVARIANT 3 (fast-check): med SAMME indsats-led er farten monotont ikke-faldende i gruppens CP", async () => {
+  await fc.assert(
     fc.property(
       fc.float({ min: 0, max: 1, noNaN: true }),
       fc.float({ min: 0, max: 1, noNaN: true }),

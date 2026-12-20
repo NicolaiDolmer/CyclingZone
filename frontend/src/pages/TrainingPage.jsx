@@ -79,6 +79,7 @@ import { useDevelopmentXpEnabled } from "../lib/developmentXpFlag.ts"; // #8476
 import { earnedGainTotal } from "../lib/trainingEarnedGains.ts"; // #8476
 import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #7947: trainingR5 er lazy
 import { useTrainingW1V2 } from "../components/training/r5/trainingW1V2Flag.ts"; // #7947 W1 v2: training_w1_v2
+import { isPreviousDateSettlingError } from "../lib/previousDateSettling.ts"; // #9435
 // #6030: fanerne Program, Development og Report hentes foerst naar de aabnes
 // (lazyWithRetry, #5014), saa foerste visning af Today henter mindre. Fallback er den
 // kanoniske skelet-markup (PAGE_TEMPLATES: aldrig en spinner i kort).
@@ -501,7 +502,8 @@ export default function TrainingPage() {
     setPlanActionError(null);
     const result = await setPlan(riderId, dayType, session, effort); // #7947 PR 3: effort kun fra indsatsvaelgeren
     if (result && !result.ok) {
-      setPlanActionError({ riderId, error: result.error || "failed" });
+      // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
+      if (!isPreviousDateSettlingError(result)) setPlanActionError({ riderId, error: result.error || "failed" });
       return false;
     }
     lingerAfterSave(riderId);
@@ -515,7 +517,8 @@ export default function TrainingPage() {
     setPlanActionError(null);
     const result = await clearPlan(riderId);
     if (result && !result.ok) {
-      setPlanActionError({ riderId, error: result.error || "failed" });
+      // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
+      if (!isPreviousDateSettlingError(result)) setPlanActionError({ riderId, error: result.error || "failed" });
       return false;
     }
     return true;
@@ -757,6 +760,8 @@ export default function TrainingPage() {
     // (server-håndhævet — overskriver ALDRIG en managers eget valg). Det er en
     // forventet, ikke-fejlende delmængde, så den vises separat fra "failed".
     const skippedHasPlan = result.skippedHasPlan ?? [];
+    // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
+    if (result.failed.length > 0 && result.failed.every((f) => isPreviousDateSettlingError(f))) return false;
     if (result.failed.length === 0) {
       const text = skippedHasPlan.length > 0
         ? `${t("bulkApplied", { n: result.applied })} ${t("bulkSmartSkippedHasPlan", { n: skippedHasPlan.length })}`
@@ -811,7 +816,8 @@ export default function TrainingPage() {
     if (ids.length === 0) return;
     const result = await programs.applyToRiders(group.programKey, ids);
     if (!result.ok) {
-      setAssistantProgramMsg({ type: "partial", text: t(trainNowSaveErrorKey(result.error, "programs.error")) });
+      const errorKey = trainNowSaveErrorKey(result.error, "programs.error");
+      if (errorKey) setAssistantProgramMsg({ type: "partial", text: t(errorKey) }); // #9435: null = kun striben
       return;
     }
     const skipped = result.skipped ?? 0;
@@ -849,6 +855,8 @@ export default function TrainingPage() {
     setAssistantMsg(null);
     if (ids.length === 0) return;
     const result = await setPlanBulk(ids, "training", "smart");
+    // #9435 "Én besked øverst": striben øverst siger det, så ingen egen besked her.
+    if (result.failed.length > 0 && result.failed.every((f) => isPreviousDateSettlingError(f))) return;
     const skippedHasPlan = result.skippedHasPlan ?? [];
     if (result.failed.length === 0) {
       const text = skippedHasPlan.length > 0

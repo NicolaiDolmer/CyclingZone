@@ -772,6 +772,10 @@ export type SegmentLoopResult = {
   // (groups.isBreakawayWin). Intern: indgaar ikke i StageOutput. null naar
   // ruten ikke har segmenter.
   finaleTrace: FinaleGroupTrace | null;
+  // #8737 (ADDITIVT, kun observation): frontens race-tid (s siden start) ved hvert
+  // groupSnapshots-element, samme indeks. Intern: indgaar ikke i StageOutput, kun i
+  // tracen ved siden af, saa positionssporet kan placere grupperne. Roerer aldrig tilstanden.
+  snapshotFrontSeconds: number[];
 };
 
 /**
@@ -852,6 +856,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
 
   const timeline: TimelineEvent[] = [];
   const groupSnapshots: SegmentGroupSnapshot[] = [];
+  const snapshotFrontSeconds: number[] = []; // #8737: kun observation, se SegmentLoopResult
   const lastEmittedGap = new Map<string, number>();
   // #6814 (KUN s5_profiles_v3, slukket): udbruddets afstand til den gruppe der
   // faktisk jager det, paa `gap_update` (chase_group_id + separation_seconds),
@@ -1416,6 +1421,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
 
     // 5. Snapshot pr. segment (beslutning 20).
     groupSnapshots.push(buildGroupSnapshot(segment.to_km, mergedGroups));
+    snapshotFrontSeconds.push(frontElapsedSeconds); // #8737: tal laeses, intet skrives
   }
 
   // Tid-tildeling: rent gruppe-princip (mor-spec SS3.2).
@@ -1423,5 +1429,5 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   if (stagePlan) state = { ...state, stage_plan_efforts: stagePlanFinalEfforts(stagePlan), stage_plan_load_efforts: stagePlanLoadEfforts(stagePlan) }; // #7003: juryen + traetheden
   if (dayForm6649On(input)) timeline.push(...dayForm6649Events(startlist, route, seed, tuning)); // #6649: "havde en daarlig dag", ved maal
 
-  return { state, timeline, groupSnapshots, finaleTrace };
+  return { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds };
 }

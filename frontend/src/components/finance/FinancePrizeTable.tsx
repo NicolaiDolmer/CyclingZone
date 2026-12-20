@@ -4,7 +4,7 @@ import { formatNumber } from "../../lib/intl.js";
 import { useTableSort } from "../../lib/useTableSort.js";
 import SortableTh from "../ui/SortableTh.jsx";
 import Card from "../ui/Card.jsx";
-import { UnknownAmount, isAmount } from "./FinanceLoanSummary.jsx";
+import { UnknownAmount, isAmount } from "./FinanceLoanSummary.tsx";
 
 // #9447 (ny form): løbspræmie-tabellen er flyttet fra Overblik til Historik
 // (filteret Præmier). Samme tabel som før: sorterbar på dato og beløb, nyeste

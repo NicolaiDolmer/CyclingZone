@@ -30,7 +30,7 @@ export const Card = ({ children }) => h("div", { "data-card": "" }, children);
 `;
 
 const loader = registerHooks({ resolve(specifier, context, nextResolve) {
-  if (specifier === "../ui" && context.parentURL?.endsWith("/FinanceLoanSummary.jsx")) {
+  if (specifier === "../ui" && context.parentURL?.endsWith("/FinanceLoanSummary.tsx")) {
     return { url: UI_STUB, shortCircuit: true };
   }
   // Stand-in-modulet har ingen fil-URL; dets egen "react" findes fra denne prøve.
@@ -43,13 +43,13 @@ const loader = registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context);
 }, load(url, context, nextLoad) {
   if (url === UI_STUB) return { format: "module", shortCircuit: true, source: UI_SOURCE };
-  if (url.startsWith("file:") && url.endsWith("/FinanceLoanSummary.jsx")) {
+  if (url.startsWith("file:") && url.endsWith("/FinanceLoanSummary.tsx")) {
     return { format: "module", shortCircuit: true,
-      source: transformSync(new URL(url).pathname, readFileSync(new URL(url), "utf8"), { lang: "jsx", jsx: { runtime: "automatic" } }).code };
+      source: transformSync(new URL(url).pathname, readFileSync(new URL(url), "utf8"), { lang: "tsx", jsx: { runtime: "automatic" } }).code };
   }
   return nextLoad(url, context);
 } });
-const mod = (await import("./FinanceLoanSummary.jsx")) as unknown as {
+const mod = (await import("./FinanceLoanSummary.tsx")) as unknown as {
   default: ComponentType<Record<string, unknown>>;
   DebtAmount: ComponentType<Record<string, unknown>>;
 };

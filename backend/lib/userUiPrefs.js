@@ -35,9 +35,11 @@ function isValidPrefValue(key, value) {
 export const UI_PREF_KEYS = Object.freeze(Object.keys(UI_PREF_SCHEMA));
 
 /**
- * Tjek et PUT-body ({ prefs: { key: value } }) mod allowlisten.
+ * Tjek et PUT-body ({ prefs: { key: value }, expected?: { key: value | null } }) mod allowlisten.
+ * #9516: `expected` er de værdier, klienten byggede sin ændring på (null = ikke gemt endnu).
+ * Kun nøgler, der også skrives, må stå i den.
  * @param {unknown} body
- * @returns {{ ok: true, patch: Record<string, unknown> } | { ok: false, errorCode: string, error: string }}
+ * @returns {{ ok: true, patch: Record<string, unknown>, expected?: Record<string, unknown> } | { ok: false, errorCode: string, error: string }}
  */
 export function sanitizeUiPrefsPatch(body) {
   const prefs = body && typeof body === "object" ? /** @type {any} */ (body).prefs : null;
@@ -54,7 +56,19 @@ export function sanitizeUiPrefsPatch(body) {
   if (wrongType.length) {
     return { ok: false, errorCode: "ui_prefs_invalid_value", error: `Invalid value for: ${wrongType.join(", ")}` };
   }
-  return { ok: true, patch: Object.fromEntries(keys.map((k) => [k, prefs[k]])) };
+  const patch = Object.fromEntries(keys.map((k) => [k, prefs[k]]));
+  const expected = /** @type {any} */ (body).expected;
+  if (expected === undefined) return { ok: true, patch };
+  if (!expected || typeof expected !== "object" || Array.isArray(expected)) {
+    return { ok: false, errorCode: "ui_prefs_invalid_payload", error: "expected must be an object" };
+  }
+  const badExpected = Object.keys(expected).filter(
+    (k) => !keys.includes(k) || (expected[k] !== null && !isValidPrefValue(k, expected[k])),
+  );
+  if (badExpected.length) {
+    return { ok: false, errorCode: "ui_prefs_invalid_value", error: `Invalid expected value for: ${badExpected.join(", ")}` };
+  }
+  return { ok: true, patch, expected: Object.fromEntries(Object.keys(expected).map((k) => [k, expected[k]])) };
 }
 
 /**
@@ -95,7 +109,7 @@ export async function readUiPrefs(supabase, userId) {
 }
 
 /**
- * Den rå gemte række (kun til fletning i writeUiPrefs; forlader aldrig serveren).
+ * Den rå gemte række (forlader aldrig serveren).
  * @param {any} supabase service-role klient
  * @param {string} userId
  * @returns {Promise<{ stored: Record<string, unknown>, available: boolean }>}
@@ -116,23 +130,71 @@ async function readStoredPrefs(supabase, userId) {
 }
 
 /**
- * Læs, flet og skriv. Én bruger skriver kun sin egen række, så flet-i-klienten
- * er nok; samtidige skrivninger fra to enheder giver "sidste vinder" pr. række.
- * Der flettes med den RÅ række (#9466): en nøgle, som denne version af serveren
- * ikke kender (en tabel under udrulning eller en rullet tilbage), bliver stående.
+ * Funktionen fra database/2026-12-18-9516-ui-prefs-merge.sql er ikke migreret endnu
+ * (PGRST202 fra PostgREST, 42883 fra Postgres).
+ * @param {{ code?: string, message?: string } | null | undefined} error
+ */
+function isMissingMergeFunction(error) {
+  if (!error) return false;
+  if (error.code === "PGRST202") return true;
+  if (error.code === "42883") return /merge_user_ui_prefs/.test(String(error.message ?? ""));
+  return /merge_user_ui_prefs/.test(String(error.message ?? "")) && /could not find|does not exist/i.test(String(error.message ?? ""));
+}
+
+/** Har rækken stadig de værdier, klienten byggede sin ændring på? */
+function matchesExpected(stored, expected) {
+  if (!expected) return true;
+  return Object.keys(expected).every((k) => (stored[k] ?? null) === expected[k]);
+}
+
+/**
+ * #9516: flet kun de sendte nøgler ind, i ét låst skridt i databasen
+ * (merge_user_ui_prefs). To samtidige skrivninger til forskellige nøgler taber
+ * ikke hinanden, og en nøgle, som denne version af serveren ikke kender (#9466),
+ * bliver stående.
+ *
+ * Med `expected` skrives kun, hvis nøglerne stadig har de værdier; ellers svares
+ * `conflict` med den aktuelle række, så klienten kan lægge sin ændring oven på den.
  * @param {any} supabase service-role klient
  * @param {string} userId
  * @param {Record<string, unknown>} patch allerede tjekket af sanitizeUiPrefsPatch
- * @param {() => string} [nowIso]
- * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean }>}
+ * @param {Record<string, unknown>} [expected] allerede tjekket af sanitizeUiPrefsPatch
+ * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean, conflict?: true }>}
  */
-export async function writeUiPrefs(supabase, userId, patch, nowIso = () => new Date().toISOString()) {
+export async function writeUiPrefs(supabase, userId, patch, expected) {
+  const { data, error } = await supabase.rpc("merge_user_ui_prefs", {
+    p_user_id: userId,
+    p_patch: patch,
+    p_expected: expected ?? null,
+  });
+  if (!error) {
+    const prefs = publicUiPrefs(data?.prefs);
+    return data?.applied === false ? { prefs, available: true, conflict: true } : { prefs, available: true };
+  }
+  // Funktionens navn indeholder tabellens, så den tjekkes først.
+  if (isMissingMergeFunction(error)) return writeUiPrefsWithoutMerge(supabase, userId, patch, expected);
+  if (isMissingUiPrefsTable(error)) return { prefs: {}, available: false };
+  throw error;
+}
+
+/**
+ * Kun indtil migrationen er kørt: den gamle læs-flet-skriv (ikke atomisk).
+ * @param {any} supabase
+ * @param {string} userId
+ * @param {Record<string, unknown>} patch
+ * @param {Record<string, unknown>} [expected]
+ * @returns {Promise<{ prefs: Record<string, unknown>, available: boolean, conflict?: true }>}
+ */
+async function writeUiPrefsWithoutMerge(supabase, userId, patch, expected) {
   const current = await readStoredPrefs(supabase, userId);
   if (!current.available) return { prefs: {}, available: false };
+  if (!matchesExpected(current.stored, expected)) {
+    return { prefs: publicUiPrefs(current.stored), available: true, conflict: true };
+  }
   const merged = { ...current.stored, ...patch };
   const { error } = await supabase
     .from("user_ui_prefs")
-    .upsert({ user_id: userId, prefs: merged, updated_at: nowIso() }, { onConflict: "user_id" });
+    .upsert({ user_id: userId, prefs: merged, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   if (error) {
     if (isMissingUiPrefsTable(error)) return { prefs: {}, available: false };
     throw error;

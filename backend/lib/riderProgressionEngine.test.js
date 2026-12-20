@@ -51,6 +51,9 @@ function createMockSupabase(state) {
       range(from, to) {
         return Promise.resolve({ data: state[table].filter(matches).slice(from, to + 1), error: null });
       },
+      limit(count) {
+        return Promise.resolve({ data: state[table].filter(matches).slice(0, count), error: null });
+      },
       single() {
         const row = state[table].filter(matches)[0] ?? null;
         return Promise.resolve({ data: row, error: null });

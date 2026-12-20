@@ -1,5 +1,5 @@
 {
-  "$comment": "Kendte upaginerede selects (ratchet — maa kun skrumpe). #8797: daekker alle tabeller undtagen SMALL_TABLE_EXCEPTIONS; fund i de nye tabeller er optaget som de stod 26/11. De fleste er verificeret sikre pr. 2026-08-05 (single-team/single-race-scoping, se PR-body for #3331-audittens rækketal), men ikke alle er annoteret inline endnu. Genereret af scripts/lint-pagination-guard.mjs --update-baseline. Refs #3331. Nye overtrædelser må IKKE tilføjes her — paginér med fetchAllRows, eller tilføj en \"pagination-safe: <begrundelse>\"-kommentar og fjern entryen herfra.",
+  "$comment": "Kendte upaginerede selects (ratchet — maa kun skrumpe). #8797: daekker alle tabeller undtagen SMALL_TABLE_EXCEPTIONS; fund i de nye tabeller er optaget som de stod 26/11. De fleste er verificeret sikre pr. 2026-08-05 (single-team/single-race-scoping, se PR-body for #3331-audittens rækketal), men ikke alle er annoteret inline endnu. Genereret af scripts/lint-pagination-guard.mjs --update-baseline. Refs #3331. Nye overtrædelser må IKKE tilføjes her — paginér med readAll/readAllIn (#7247), eller tilføj en \"pagination-safe: <begrundelse>\"-kommentar og fjern entryen herfra.",
   "files": {
     "backend/cron.js": {
       "teams": 1
@@ -330,12 +330,6 @@
       "f": 2,
       "r": 2
     },
-    "backend/lib/riderHistory.js": {
-      "auctions": 1,
-      "transfer_offers": 1,
-      "swap_offers": 1,
-      "rider_ownership_events": 1
-    },
     "backend/lib/riderReleaseDefer8153.js": {
       "races": 2
     },
@@ -349,8 +343,8 @@
       "races": 1
     },
     "backend/lib/scoutAssignmentService.js": {
-      "team_staff": 1,
       "staff_derived_abilities": 1,
+      "team_staff": 1,
       "scout_assignments": 1,
       "scout_actions": 1
     },
@@ -437,7 +431,7 @@
       "teams": 1
     },
     "backend/lib/teamProfileEngine.js": {
-      "teams": 3,
+      "teams": 2,
       "riders": 2,
       "board_profiles": 1
     },
@@ -489,7 +483,7 @@
       "races": 3
     },
     "backend/lib/trainingDayCloseTrigger.js": {
-      "races": 2,
+      "races": 1,
       "teams": 1,
       "training_day_runs": 1
     },
@@ -778,10 +772,6 @@
     "backend/scripts/dev/verifySeason3Calendar.mjs": {
       "races": 1
     },
-    "backend/scripts/driftMonitor.js": {
-      "riders": 2,
-      "teams": 2
-    },
     "backend/scripts/dry-run-4860-small.js": {
       "season_standings": 1,
       "sponsor_contracts": 1,
@@ -925,9 +915,6 @@
       "race_incidents": 1,
       "rider_career_events": 1
     },
-    "frontend/src/pages/RaceHistoryPage.jsx": {
-      "races": 1
-    },
     "frontend/src/pages/RacePointsPage.jsx": {
       "race_points": 1
     },
@@ -950,8 +937,6 @@
     },
     "frontend/src/pages/RoadmapPage.jsx": {
       "known_issues": 1,
-      "roadmap_items": 1,
-      "known_issue_updates": 1,
       "roadmap_votes": 1,
       "known_issue_reports": 1
     },

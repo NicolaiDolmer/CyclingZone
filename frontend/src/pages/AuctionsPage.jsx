@@ -527,7 +527,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
         <p className="flex items-center justify-between gap-2 text-xs text-cz-3">
           <span className="flex items-center gap-2">
             {r?.nationality_code && <NationCell code={r.nationality_code} flagOnly />}
-            {t("auctions:sheet.meta", { seller: getAuctionSellerLabel(auction), age: age ?? "—" })}
+            {/* #9580: ukendt alder giver ingen "— år"; kun sælgeren står der. */}
+            {age != null ? t("auctions:sheet.meta", { seller: getAuctionSellerLabel(auction), age }) : getAuctionSellerLabel(auction)}
           </span>
           <span className="flex items-center gap-1.5">
             <TimeLeft end={auction.calculated_end} status={auction.status} />
@@ -624,9 +625,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
           )
         ) : (
           // #8784: en afsluttet auktion har intet budfelt og heller ingen tom streg.
-          isSeller ? <p className="text-xs text-cz-3">{t("auctions:bid.sellerLabel")}</p>
-            : auction.status === "completed" ? null
-            : <p className="text-xs text-cz-3">—</p>
+          // #9580: din egen rytter uden budfelt viser heller ingen streg; arket slutter bare.
+          isSeller ? <p className="text-xs text-cz-3">{t("auctions:bid.sellerLabel")}</p> : null
         )}
         {r?.id && (
           <Link to={`/riders/${r.id}`} className={`${buttonClass({ variant: "secondary", size: "sm" })} w-full justify-center`} data-testid="auction-open-profile">

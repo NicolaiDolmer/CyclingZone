@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { FINALE_EXTRA_TUNING } from "./tuning.ts";
 import { isBunchSizedChaseGroup } from "./finale.ts";
@@ -53,8 +53,8 @@ test("classifyRoadWinType: en selektiv finale er aldrig en massespurt, uanset pu
   assert.equal(classifyRoadWinType(input({ poolSize: 150, massFinish: false })), "close_win");
 });
 
-test("classifyRoadWinType: massespurt-graensen er motorens egen definition af feltet", () => {
-  fc.assert(
+test("classifyRoadWinType: massespurt-graensen er motorens egen definition af feltet", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 2, max: 200 }), fc.integer({ min: 1, max: 200 }), (poolSize, fieldSize) => {
       const bunch = isBunchSizedChaseGroup(poolSize, fieldSize, BUNCH.bunchMinFieldFraction, BUNCH.bunchMinRiders);
       const winType = classifyRoadWinType(input({ poolSize, fieldSize }));
@@ -63,8 +63,8 @@ test("classifyRoadWinType: massespurt-graensen er motorens egen definition af fe
   );
 });
 
-test("classifyRoadWinType: resultatet er altid en kendt noegle", () => {
-  fc.assert(
+test("classifyRoadWinType: resultatet er altid en kendt noegle", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 200 }),
       fc.integer({ min: 0, max: 200 }),

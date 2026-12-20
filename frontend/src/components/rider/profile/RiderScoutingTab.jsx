@@ -19,7 +19,7 @@ import { apiFetch } from "../../../lib/apiFetch.ts"; // #5242: Retry-After-respe
 import { statPlateStyle } from "../../../lib/statColor";
 import { useScoutCountdown, scoutReadyClock } from "../../../lib/scoutCountdown";
 import PotentialEstimate, { CertaintyMeter, PotentialLabel, PrognosisValue } from "../PotentialEstimate";
-import { potentialViewOf, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
+import { isUntrainedPrognosis, isYearPrognosis, potentialViewOf, prognosisLabelKey, prognosisTitleKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import I18nReadyGate from "../../I18nReadyGate";
 import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import { SENTENCE_CASE } from "../../ui/sentenceCase.ts"; // #8816
@@ -91,10 +91,17 @@ function typePrognosis(row) {
 }
 
 // Bar: fyldt til niveauet i dag og ét mærke ved prognosen. #9106: potentiale pr. type
-// har et stiplet mærke, så de to tal aldrig ligner hinanden.
-function PrognosisBar({ now, prog, height, dashed = false }) {
+// har et stiplet mærke, så de to tal aldrig ligner hinanden. #9230: `mark` ("top", "year"
+// eller "potential") giver skærmlæsere barens betydning, fordi teksten under listen er kort.
+// "year" (forbi toppen) siger bare "prognose" (ejer 18/12, #9511).
+const BAR_LABEL = { top: "barTop", year: "barPrognosis", potential: "barPotential" };
+
+function PrognosisBar({ now, prog, height, mark }) {
+  const { t } = useTranslation("rider");
+  const dashed = mark === "potential";
+  const label = t(`profile.scouting.${prog == null ? "barNow" : BAR_LABEL[mark]}`, { now, prog });
   return (
-    <div className={`relative ${height}`} aria-hidden="true">
+    <div className={`relative ${height}`} role="img" aria-label={label}>
       <div className="absolute inset-0 rounded-full bg-cz-subtle overflow-hidden">
         <div className="absolute inset-y-0 left-0 bg-cz-accent rounded-full" style={{ width: barPct(now) }} />
       </div>
@@ -113,14 +120,15 @@ function PrognosisBar({ now, prog, height, dashed = false }) {
 }
 
 // Én ryttertype-række: navn · bar (nu-fyld + prognose-mærke) · nu / prognose-tal.
-function TypeRow({ typeKey, now, prog, label, dashed = false }) {
+function TypeRow({ typeKey, now, prog, label, mark }) {
   return (
     <div className="flex items-center gap-3" data-type={typeKey} data-prog={prog ?? undefined}>
       <span className="w-[110px] shrink-0 text-[12px] text-cz-2 truncate">{label}</span>
-      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" dashed={dashed} /></div>
-      <span className="w-[64px] shrink-0 text-right font-mono tabular-nums text-2xs">
+      <div className="flex-1"><PrognosisBar now={now} prog={prog} height="h-[7px]" mark={mark} /></div>
+      {/* Baren siger de samme to tal med ord til skærmlæsere. */}
+      <span aria-hidden="true" className="w-[64px] shrink-0 text-right font-mono tabular-nums text-2xs">
         <span className="text-cz-1 font-bold">{now}</span>
-        {prog != null && !(dashed && prog === now) && <span className="text-cz-3"> · {prog}</span>}
+        {prog != null && !(mark === "potential" && prog === now) && <span className="text-cz-3"> · {prog}</span>}
       </span>
     </div>
   );
@@ -132,7 +140,7 @@ function TypeRow({ typeKey, now, prog, label, dashed = false }) {
 // samme tal, og må ikke kunne se forskellige ud.
 // #6110: `prog` + progressionLabel, se TypeRow.
 // #5435: `extra` = anlæggets anden rolle, vist inde i samme sektion.
-function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null, dashed = false }) {
+function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel, extra = null, mark }) {
   return (
     <div data-type={typeKey} data-prog={prog ?? undefined} className="border-b border-cz-border pb-3.5 mb-3.5">
       <span className={`font-mono text-3xs font-bold uppercase tracking-[0.12em] text-cz-3 ${SENTENCE_CASE}`}>
@@ -159,7 +167,7 @@ function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel
           </span>
         )}
       </div>
-      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" dashed={dashed} /></div>
+      <div className="mt-2.5"><PrognosisBar now={now} prog={prog} height="h-[11px]" mark={mark} /></div>
       {extra}
     </div>
   );
@@ -167,7 +175,9 @@ function PrimaryTypeRow({ typeKey, now, prog, label, roleLabel, progressionLabel
 
 // #9106 (ejer 3/12, retning B): `basis` = "potential" (andres og frie ryttere, og egne uden
 // træningsgrundlag) eller "prognosis" (egne ryttere med grundlag, som før).
-function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", fallback = null, children = /** @type {import("react").ReactNode} */ (null) }) {
+// #9230 (ejer 17/12): `year` = rytteren er forbi toppen, og alle typer viser niveauet næste sæson,
+// ligesom det store tal.
+function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", year = false, untrained = false, fallback = null, children = /** @type {import("react").ReactNode} */ (null) }) {
   const { t } = useTranslation("rider");
   const { t: tTypes } = useTranslation("riderTypes");
   const orderedTypes = TYPE_ORDER
@@ -192,14 +202,19 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", f
     ? orderedTypes.filter((r) => r.key !== primaryRow.key && r.key !== naturalSecondaryRow?.key)
     : orderedTypes;
   const potential = basis === "potential";
+  const mark = potential ? "potential" : year ? "year" : "top";
+  const trainedSubtitle = untrained ? "typesSubtitleNormal" : "typesSubtitleNoLoft";
+  const copy = potential
+    ? { title: "typesTitlePotential", subtitle: "typesSubtitlePotential", primary: "primaryPotentialLabel", legend: "typesLegendPotential" }
+    : { title: "typesTitle", subtitle: trainedSubtitle, primary: "primaryProgressionLabel", legend: year ? "typesLegendPastPeak" : "typesLegendNoLoft" };
   return (
     <SectionCard>
-      <div className="flex items-baseline justify-between gap-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 mb-3" data-testid="scouting-types-head" data-types-basis={basis} data-types-horizon={year ? "year" : "top"}>
         <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
-          {t(potential ? "profile.scouting.typesTitlePotential" : "profile.scouting.typesTitle")}
+          {t(`profile.scouting.${copy.title}`)}
         </h3>
         <span className="text-3xs text-cz-3">
-          {t(potential ? "profile.scouting.typesSubtitlePotential" : "profile.scouting.typesSubtitleNoLoft")}
+          {t(`profile.scouting.${copy.subtitle}`)}
         </span>
       </div>
       {fallback === "noTrainingBasis" && (
@@ -217,12 +232,12 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", f
           extra={naturalSecondaryRow && (
             <div className="mt-3" data-testid="scouting-natural-secondary">
               <TypeRow typeKey={naturalSecondaryRow.key} now={naturalSecondaryRow.now}
-                prog={typePrognosis(naturalSecondaryRow)} dashed={potential}
+                prog={typePrognosis(naturalSecondaryRow)} mark={mark}
                 label={tTypes(`types.${naturalSecondaryRow.key}`)} />
             </div>
           )}
-          progressionLabel={t(potential ? "profile.scouting.primaryPotentialLabel" : "profile.scouting.primaryProgressionLabel")}
-          dashed={potential}
+          progressionLabel={t(`profile.scouting.${copy.primary}`)}
+          mark={mark}
         />
       )}
       {primaryRow && secondaryRows.length > 0 && (
@@ -230,18 +245,15 @@ function RolePrognosis({ types, primaryKey, secondaryKey, basis = "prognosis", f
           {t("profile.scouting.otherRolesNaturalLabel")}
         </span>
       )}
-      {primaryRow && secondaryRows.length > 0 && (
-        <p className="text-cz-3 text-3xs mt-0 mb-2">{t("profile.scouting.otherRolesNote")}</p>
-      )}
       <div className="space-y-2">
         {secondaryRows.map((row) => (
           <TypeRow key={row.key} typeKey={row.key} now={row.now}
-            prog={typePrognosis(row)} dashed={potential}
+            prog={typePrognosis(row)} mark={mark}
             label={tTypes(`types.${row.key}`)} />
         ))}
       </div>
       <p className="text-cz-3 text-3xs mt-3 mb-0">
-        {t(potential ? "profile.scouting.typesLegendPotential" : "profile.scouting.typesLegendNoLoft")}
+        {t(`profile.scouting.${copy.legend}`)}
       </p>
       {children}
     </SectionCard>
@@ -303,11 +315,13 @@ function LearningCard({ view, t }) {
 
 // #6110 Udvikling 2.0 (spec §3.6): skønnet er hele kortet. Stort tal + ord, måleren,
 // hvad skønnet bygger på, og en sekundær scout igen-knap. Intet interval pr. type.
-function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
+function EstimateCard({ view, report, canLookAgain, scoutAction, learnOwn = false, t }) {
   const scoutMeta = report.scout;
   const looks = report.looks ?? report.level ?? 0;
+  // Egne ryttere har ingen "Bygger på"-række: skønnet kan komme fra spejderens kig eller fra
+  // holdets træning, og svaret siger ikke hvilken.
   const builtOn = report.own
-    ? t("scouting:potentialEstimate.builtOnOwn")
+    ? null
     : scoutMeta?.isDefault === false
       ? t("scouting:potentialEstimate.builtOnNamed", { count: looks, name: scoutMeta.name, tier: scoutMeta.tier })
       : t("scouting:potentialEstimate.builtOnDefault", { count: looks, overall: scoutMeta?.overall ?? "—" });
@@ -324,14 +338,16 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
         <dl className="m-0 mt-3">
           {prognosisView && (
             <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5" data-testid="scouting-prognosis-row">
-              <dt className="text-[12.5px] text-cz-2" title={t("riders:potentialNumber.prognosisTitle")}>{t("riders:potentialNumber.prognosis")}</dt>
+              <dt className="text-[12.5px] text-cz-2" title={t(prognosisTitleKey(prognosisView))}>{t(prognosisLabelKey(prognosisView))}</dt>
               <dd className="m-0 text-right text-[12.5px] text-cz-1"><PrognosisValue view={prognosisView} /></dd>
             </div>
           )}
-          <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5">
-            <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.builtOnLabel")}</dt>
-            <dd className="m-0 text-right text-[12.5px] text-cz-1 tabular-nums">{builtOn}</dd>
-          </div>
+          {builtOn && (
+            <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5" data-testid="scouting-built-on-row">
+              <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.builtOnLabel")}</dt>
+              <dd className="m-0 text-right text-[12.5px] text-cz-1 tabular-nums">{builtOn}</dd>
+            </div>
+          )}
           {canLookAgain && (
             <div className="flex items-baseline justify-between gap-4 border-t border-cz-border py-2.5">
               <dt className="text-[12.5px] text-cz-2">{t("scouting:potentialEstimate.nextLookLabel")}</dt>
@@ -339,8 +355,30 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
             </div>
           )}
         </dl>
+        {/* Uden række er der heller ingen typeliste: sig hvorfor, også på telefon uden tooltip (#9230). */}
+        {prognosisView?.hidden && prognosisView.reason === "pending" && (
+          <p className="text-cz-2 text-[12.5px] mt-1 mb-0" data-testid="scouting-prognosis-pending">{t(prognosisTitleKey(prognosisView))}</p>
+        )}
         {canLookAgain && <div className="mt-1.5">{scoutAction}</div>}
-        <p className="text-cz-3 text-3xs mt-3 mb-0">{t("scouting:potentialEstimate.notAFactLong")}</p>
+        {/* #8024 (wireframe tilstand 3+4, ejer 7/12): egne ryttere scoutes ikke; viden vokser med træningen. */}
+        {learnOwn && report.own && (
+          <p className="text-cz-2 text-[12px] mt-2.5 mb-0" data-testid="scouting-learn-own">{t("scouting:potentialEstimate.learnOwnRiders")}</p>
+        )}
+      </div>
+    </SectionCard>
+  );
+}
+
+// #9230: lige efter skiftet findes det store tal, men typerne er ikke regnet endnu. Serveren
+// siger `typesPending`, kun når listen er på vej; ellers vises ingenting.
+function TypesPending({ t }) {
+  return (
+    <SectionCard>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2" data-testid="scouting-types-pending">
+        <h3 className="text-[15px] font-semibold leading-tight text-cz-1 m-0">
+          {t("profile.scouting.typesTitle")}
+        </h3>
+        <span className="text-cz-2 text-[12.5px]">{t("profile.scouting.typesPending")}</span>
       </div>
     </SectionCard>
   );
@@ -349,15 +387,20 @@ function EstimateCard({ view, report, canLookAgain, scoutAction, t }) {
 // #6110: skønnet er kortet, og prognosen pr. ryttertype står under det igen, for egne og
 // scoutede ryttere: ét tal pr. type med samme regel som den samlede prognose. Serveren
 // sender kun listen, når der er noget at vise; uscoutede, skjulte og AI-holdets ryttere har ingen.
-export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, t, lang }) {
+export function EstimateReport({ view, report, rider, canLookAgain, scoutAction, learnOwn = false, t, lang }) {
+  const prognosis = prognosisViewOf(report);
+  const untrained = isUntrainedPrognosis(prognosis);
+  const hasTypes = report.types?.length > 0;
+  const typesPending = report.own && !hasTypes && report.typesPending === true;
   return (
     <div className="space-y-3">
-      <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} t={t} />
-      {report.types?.length > 0 && (
+      <EstimateCard view={view} report={report} canLookAgain={canLookAgain} scoutAction={scoutAction} learnOwn={learnOwn} t={t} />
+      {typesPending && <TypesPending t={t} />}
+      {hasTypes && (
         <RolePrognosis types={report.types} primaryKey={report.primaryKey} secondaryKey={rider?.secondary_type}
-          basis={report.typesBasis ?? "prognosis"} fallback={report.typesFallback ?? null}>
-          {report.typesBasis !== "potential" && (
-            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-pace-note">{t("profile.scouting.typesPaceNote")}</p>
+          basis={report.typesBasis ?? "prognosis"} year={isYearPrognosis(prognosis)} untrained={untrained} fallback={report.typesFallback ?? null}>
+          {untrained && report.typesBasis !== "potential" && (
+            <p className="text-cz-3 text-3xs mt-1.5 mb-0" data-testid="scouting-types-untrained-note">{t("profile.scouting.typesPaceNoteNormal")}</p>
           )}
           {report.precision && <PrecisionNote precision={report.precision} t={t} lang={lang} />}
         </RolePrognosis>
@@ -367,7 +410,8 @@ export function EstimateReport({ view, report, rider, canLookAgain, scoutAction,
 }
 
 export default function RiderScoutingTab({ rider, scouting }) {
-  const { t, i18n } = useTranslation("rider");
+  // #8024: "scouting" indlæses her, så linjen om egne ryttere aldrig står som nøgle.
+  const { t, i18n } = useTranslation(["rider", "scouting"]);
   const [report, setReport] = useState(/** @type {any} */ (null));   // null = loader, ellers payload
   const [failed, setFailed] = useState(false);
   // #2465: scout() returnerer eksplicit {ok, error} — handlingen koster CZ$, så en
@@ -377,7 +421,8 @@ export default function RiderScoutingTab({ rider, scouting }) {
   const riderId = rider?.id;
   const {
     maxLevel, scout, scoutingId, slots, levels,
-    scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor,
+    scoutSystemEnabled, jobCapacity, jobActiveCount, jobConfig, pendingFor, ownRidersLearnOnly = false,
+    adoptReport,
   } = scouting;
   // Scout-niveauet kan også stige via hero'ens scout-knap (useScouting er delt
   // side-state) — genindlæs rapporten når niveauet ændrer sig, uanset hvor der
@@ -407,10 +452,12 @@ export default function RiderScoutingTab({ rider, scouting }) {
       if (!res.ok) throw new Error("report_failed");
       setReport(res.data ?? null);
       setFailed(false);
+      // #9511: profilhovedet viser samme prognose som rapporten, ikke et ældre tal.
+      if (res.data) adoptReport?.(riderId, res.data);
     } catch {
       setFailed(true);
     }
-  }, [riderId]);
+  }, [riderId, adoptReport]);
 
   useEffect(() => { setReport(null); load(); }, [load]);
   useEffect(() => { if (hookLevel > 0) load(); }, [hookLevel, load]);
@@ -534,6 +581,7 @@ export default function RiderScoutingTab({ rider, scouting }) {
           report={report}
           rider={rider}
           canLookAgain={!report.own && lookOpen}
+          learnOwn={ownRidersLearnOnly}
           scoutAction={<>{scoutButton("scouting.rescout")}{scoutErrorLine}</>}
           t={t}
           lang={i18n.language}
@@ -655,6 +703,11 @@ export default function RiderScoutingTab({ rider, scouting }) {
           </p>
         )}
         {/* #9106: hint og knap følger samme regel, så teksten aldrig står uden knap. */}
+        {own && ownRidersLearnOnly && (
+          <p className="mt-3.5 pt-3 border-t border-cz-border text-cz-2 text-[12px] m-0" data-testid="scouting-learn-own">
+            {t("scouting:potentialEstimate.learnOwnRiders")}
+          </p>
+        )}
         {!own && lookOpen && (canScout || busy || pending) && (
           <div className="mt-3.5 pt-3 border-t border-cz-border flex items-center gap-3 flex-wrap">
             <p className="text-cz-3 text-[12px] m-0">{t("profile.scouting.rescoutHint")}</p>

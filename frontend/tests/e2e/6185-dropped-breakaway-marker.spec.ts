@@ -8,7 +8,7 @@ import { PENISOLA_STAGE3_EVENTS, PENISOLA_STAGE3_RANKS } from "../../../backend/
 // the break at km 162 finish near the back. Stored rows say "not caught", which
 // the page used to read as "held home".
 const riders = Object.entries(PENISOLA_STAGE3_RANKS).sort((a, b) => a[1] - b[1]);
-const results = riders.map(([id, rank], index) => {
+const results = riders.map(([id], index) => {
   const escapee = id.startsWith("e");
   const rider = { id, firstname: "Rytter", lastname: id.toUpperCase(), nationality_code: "dk", team: { id: "team-x", name: "Testhold" } };
   return {

@@ -3,7 +3,6 @@
 //
 //   node tests/e2e/5848-board-meeting.shots.ts [outDir] [--before] [--exe=<chrome>]
 import { chromium } from "@playwright/test";
-import type { Browser } from "@playwright/test";
 import type { AddressInfo } from "node:net";
 import http from "node:http";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";

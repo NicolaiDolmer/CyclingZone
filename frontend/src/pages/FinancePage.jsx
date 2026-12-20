@@ -24,7 +24,7 @@ import { computeLoanRiskSummary } from "../lib/loanRisk";
 // #9479 (kontrol 17/12): til rådighed og låst i bud kommer fra samme hook og data som sidemenuen.
 import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
 import { useDataScope } from "../data/useDataScope.ts";
-import { fetchAllRows } from "../lib/supabasePagination.js";
+import { readAll } from "../lib/readAll.ts";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import {
@@ -32,9 +32,9 @@ import {
   Card, Button, Select, ProgressMeter, PageLoader, BlockedNote,
   ChevronRightIcon, XIcon, PageHeader, DataTable,
 } from "../components/ui";
-import FinanceLoanSummary, { DebtAmount, UnknownAmount, activeLoansOf, isAmount } from "../components/finance/FinanceLoanSummary.jsx"; // #9447
+import FinanceLoanSummary, { DebtAmount, UnknownAmount, activeLoansOf, isAmount } from "../components/finance/FinanceLoanSummary.tsx"; // #9447
 import FinancePrizeTable from "../components/finance/FinancePrizeTable.tsx"; // #9447: flyttet til Historik
-import { loadLoanGate } from "../components/finance/loanGate.js"; // kontrol af e4c14870
+import { loadLoanGate } from "../components/finance/loanGate.ts"; // kontrol af e4c14870
 import {
   FinanceBalanceCard, FinanceLedgerCard, FinanceWarnings, HelpCircleIcon,
 } from "../components/finance/FinanceOverview.tsx"; // #9447: ejerens tegning okon2
@@ -185,11 +185,11 @@ export default function FinancePage() {
   const [seasonSwitch, setSeasonSwitch] = useState(/** @type {any} */ (null));
   // #9447 (okon2): sæsonens posteringer med after_balance til kurven og "Seneste døgn".
   // `at` er tidspunktet for hentningen: "Seneste døgn" regnes fra det (render er ren).
-  const [seasonTxs, setSeasonTxs] = useState({ rows: [], at: 0 });
+  const [seasonTxs, setSeasonTxs] = useState({ rows: /** @type {import("../components/finance/financeOverviewModel.ts").FinanceTx[]} */ ([]), at: 0 });
   const [dayTxs, setDayTxs] = useState({ rows: [], at: 0 });
   /** true = markedet er lukket (market_pause_level "all"); null = ukendt. */
   const [marketClosed, setMarketClosed] = useState(/** @type {boolean | null} */ (null));
-  // Kontrol af e4c14870: serverens lånespærre for nye hold, spejlet (loanGate.js).
+  // Kontrol af e4c14870: serverens lånespærre for nye hold, spejlet (loanGate.ts).
   const [loanGate, setLoanGate] = useState(/** @type {any} */ ({ status: "unknown" }));
   // Kontrol af e4c14870: det nyeste prognoseopslag fejlede; det gamle svar vises ikke.
   const [forecastError, setForecastError] = useState(false);
@@ -329,7 +329,7 @@ export default function FinancePage() {
   const [showLoanConfirm, setShowLoanConfirm] = useState(false);
 
   // Betal lån
-  const [repayId, setRepayId] = useState(null);
+  const [repayId, setRepayId] = useState(/** @type {string | null} */ (null));
   const [repayAmount, setRepayAmount] = useState(null);
   const [repaying, setRepaying] = useState(false);
 
@@ -454,12 +454,13 @@ export default function FinancePage() {
     const loadSeasonTxs = async () => {
       if (!active) return;
       try {
-        const rows = await fetchAllRows(() => supabase.from("finance_transactions")
+        /** @type {import("../components/finance/financeOverviewModel.ts").FinanceTx[]} */
+        const rows = await readAll(() => supabase.from("finance_transactions")
           .select("id, created_at, amount, after_balance, type, reason_code, race_id, description, metadata")
           .eq("team_id", teamData.id)
-          .eq("season_id", active.id)
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true }));
+          .eq("season_id", active.id));
+        // readAll leverer id-orden. Bevar den for samtidige posteringer.
+        rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
         setSeasonTxs({ rows, at: Date.now() });
       } catch (e) {
         console.error("FinancePage season postings failed", e);
@@ -1029,7 +1030,7 @@ export default function FinancePage() {
               </p>
             )}
             {/* #2304: påløbet rente på de aktive lån. */}
-            {totalAccruedInterest > 0 && (
+            {totalAccruedInterest != null && totalAccruedInterest > 0 && (
               <p className="text-cz-warning-t text-[13px] leading-[18px] tabular-nums">
                 {t("debt.accruedInterest", { value: formatNumber(totalAccruedInterest) })}
               </p>

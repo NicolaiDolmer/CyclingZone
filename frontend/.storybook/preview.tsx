@@ -5,8 +5,9 @@ import { I18nextProvider } from "react-i18next";
 import i18n from "../src/i18n";
 import "../src/index.css";
 
+// Stort forbogstav: Storybook renderer decorators som komponenter, så hooks er tilladt (#5271).
 // Temaet sættes som i appen (src/lib/theme.jsx): data-theme="dark" på <html>.
-const withTheme: Decorator = (Story, context) => {
+const WithTheme: Decorator = (Story, context) => {
   const dark = context.globals.theme === "dark";
   const padding = context.parameters.pageTemplate ? "" : "p-6";
   useEffect(() => {
@@ -22,7 +23,7 @@ const withTheme: Decorator = (Story, context) => {
 
 // #9065 komponent 2: navnecellen er et link og har oversat tekst (tooltips,
 // skærmlæsernavne). Sproget vælges i værktøjslinjen: engelsk først, dansk under.
-const withAppContext: Decorator = (Story, context) => {
+const WithAppContext: Decorator = (Story, context) => {
   const locale = context.globals.locale === "da" ? "da" : "en";
   useEffect(() => {
     // Som main.jsx: sproget skiftes først efter `initialized` (src/i18n/index.js:
@@ -48,7 +49,7 @@ const withAppContext: Decorator = (Story, context) => {
 };
 
 const preview: Preview = {
-  decorators: [withTheme, withAppContext],
+  decorators: [WithTheme, WithAppContext],
   globalTypes: {
     theme: {
       description: "Tema",

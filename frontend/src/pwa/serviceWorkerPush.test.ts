@@ -41,7 +41,7 @@ function harness({ badgeApi = true } = {}) {
 }
 
 const payload = (extra: Record<string, unknown> = {}) => ({
-  title: "Anna Berg: you've been outbid, 4 min left",
+  title: "Anna Berg: you've been outbid, 4 minutes left",
   body: "Example Cycling bids 214,000 CZ$.",
   tag: "auctions",
   url: OPEN,

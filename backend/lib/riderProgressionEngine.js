@@ -32,6 +32,7 @@
 // re-run (en allerede-committet rytter genudvikles aldrig fra sin NYE evne).
 
 import { fetchAllRows } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
 import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
@@ -174,11 +175,11 @@ export async function loadTeamRetiringRiderIds({ supabase, teamId, seasonNumber 
   if (!SEASON_RIDER_PROGRESSION_ENABLED || !Number.isFinite(seasonNumber) || seasonNumber < 2) return new Set();
   const retiring = (await fetchRidersForSeason(supabase, teamId)).filter((r) => willRetireAtSeasonStart(r, seasonNumber));
   if (retiring.length === 0) return new Set();
-  const abilityRows = await fetchAllRows(() => supabase
-    .from("rider_derived_abilities")
-    .select("rider_id")
-    .in("rider_id", retiring.map((r) => r.id))
-    .order("rider_id"));
+  const abilityRows = await readAllIn(
+    retiring.map((r) => r.id), "rider_id",
+    () => supabase.from("rider_derived_abilities").select("rider_id"),
+    { key: "rider_id" },
+  );
   const hasAbilities = new Set(abilityRows.map((a) => a.rider_id));
   return new Set(retiring.filter((r) => hasAbilities.has(r.id)).map((r) => r.id));
 }

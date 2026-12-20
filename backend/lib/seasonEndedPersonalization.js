@@ -20,6 +20,8 @@
 //   · season_standings         — rank_in_division, total_points, division, pulje
 //   · team_standings_ext_mv    — prize_earned pr. hold pr. sæson (#2175-matview)
 //   · rider_rankings_mv        — points pr. rytter pr. sæson (#2175-matview)
+//     (#6765: med reservens vagt taendt de tilsvarende skyggetabeller, naar
+//     kildevalget i rankingRead7664.js vaelger dem)
 //   · riders                   — navn + team_id (nuværende ejer)
 //   · board_mandates + board_satisfaction_events (#5752) — bestyrelsens dom
 //     for holdets mandat i sæsonen, kun når board_mandate_model_enabled er
@@ -32,6 +34,7 @@
 
 import { fetchAllRows } from "./supabasePagination.js";
 import { evaluateFlagStage, readFlagStage } from "./featureStage.js";
+import { rankingTableFor, resolveRankingBatchSource6765 } from "./rankingRead7664.js";
 // Samme noegle som boardMandateFlag.js; skrevet som literal her, saa
 // stageFlagCatalog.test.js kan oploese den (#5259).
 const BOARD_MANDATE_MODEL_FLAG_KEY = "board_mandate_model_enabled";
@@ -87,11 +90,22 @@ export async function loadSeasonEndedPersonalization({
   seasonId,
   teams = [],
   includeNextDivision = false,
+  now = Date.now,
 }) {
   const facts = new Map();
   try {
     const teamIds = (teams || []).map((t) => t?.id).filter(Boolean);
     if (!seasonId || teamIds.length === 0) return facts;
+
+    // #6765 punkt 4: med reservens vagt taendt vaelger kildevalget tabellerne
+    // (skygge eller matviews). En reserve, der ikke er kvitteret ren, bruges
+    // ikke: saa faar alle hellere den generiske besked end forældede tal.
+    // Vagten slukket (null): matviews som foer.
+    const choice = await resolveRankingBatchSource6765(supabase, { now });
+    if (choice?.source === "legacy" && !choice.complete) {
+      throw new Error("ranking reserve is not acknowledged clean (#6765)");
+    }
+    const rankingTable = (name) => rankingTableFor(name, choice?.source);
 
     // 1) Slutstilling. Vi henter HELE sæsonens standings (også AI-hold) fordi
     //    puljestørrelsen ("nr. 4 ud af 24") kun kan tælles på det fulde felt.
@@ -116,7 +130,7 @@ export async function loadSeasonEndedPersonalization({
     // 2) Præmiesum pr. hold (matview — én række pr. hold pr. sæson).
     const prizeRows = await fetchAllRows(() =>
       supabase
-        .from("team_standings_ext_mv")
+        .from(rankingTable("team_standings_ext_mv"))
         .select("team_id, prize_earned")
         .eq("season_id", seasonId)
         .order("team_id"),
@@ -145,7 +159,7 @@ export async function loadSeasonEndedPersonalization({
     for (const ids of chunk(riderIds, ID_CHUNK_SIZE)) {
       const page = await fetchAllRows(() =>
         supabase
-          .from("rider_rankings_mv")
+          .from(rankingTable("rider_rankings_mv"))
           .select("rider_id, points")
           .eq("season_id", seasonId)
           .in("rider_id", ids)

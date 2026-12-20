@@ -277,6 +277,11 @@ test("RACE: N parallelle akademi-auktion-finalize, én ledig plads i mål-truppe
           }),
         };
       }
+      // #9390: switch row absent = off.
+      if (table === "app_config") {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }) };
+        return chain;
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -387,6 +392,10 @@ test("KRYDS: finalize + signAcademyCandidate samtidig (samme team, samme rytter)
       }
       if (table === "transfer_listings") {
         return { update: () => ({ in: () => ({ in: () => Promise.resolve({ error: null }) }) }) };
+      }
+      if (table === "app_config") { // #9390: switch row absent = off.
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }) };
+        return chain;
       }
       throw new Error(`finalize: unexpected table ${table}`);
     },

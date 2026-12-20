@@ -67,6 +67,8 @@ const SECTION_DEFS = [
       // show name + 3 chip-selectable stat columns instead of horizontal
       // scroll; "Full table" opens all columns with the name column locked.
       { id: "mobileTables", kind: "text" },
+      // #6915: kun for spillere med tastaturgenvejene taendt (beta foerst, ejer 18/12).
+      { id: "keyboardShortcuts", kind: "text", flag: "keyboard_shortcuts_6915" },
     ],
   },
   {
@@ -385,9 +387,13 @@ const SECTION_DEFS = [
       // frivillige knap uden bonus. Står EFTER trainToday, fordi den erstatter den
       // ved sæson 4-skiftet — rækkefølgen læses som "sådan er det nu, sådan bliver det".
       { id: "runDayNow", kind: "text" },
+      { id: "runDayNowMidnight", kind: "text" }, // #9435: kl. 24-tvillingen (HELP_BLOCK_FLAGS)
       // #7737: Traen nu-tvillingerne (HELP_BLOCK_FLAGS); begge kun i loebsdags-modellen, som runDayNow.
       { id: "trainNowBeta", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowBetaMidnight", kind: "text", flag: "training_tick_per_race_day" },
       { id: "trainNowInstant", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowInstantMidnight", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowRaceOrder", kind: "text", flag: "training_tick_per_race_day" },
       // #7741: bonussen foer eget tryk; kun naar Traen nu virker (flag her) OG bonus-kontakten er on (HELP_BLOCK_FLAGS).
       { id: "trainNowBonus", kind: "text", flag: "training_train_now_instant" },
       { id: "trainNowBonusXp", kind: "text", flag: "training_train_now_instant" },
@@ -409,6 +415,7 @@ const SECTION_DEFS = [
       // #4849: formFatigue' tvilling (restitution pr. loebsdag, samlet koersel
       // tidligst kl. 20 i stedet for kl. 22). Kun én af de to vises ad gangen.
       { id: "formFatiguePerRaceDay", kind: "text" },
+      { id: "formFatiguePerRaceDayMidnight", kind: "text" }, // #9435
       // #7536: traening paa frie loebsdage paa en dato med loeb vejer et helt
       // traeningsdoegn. Vises foerst naar motorens kontakt er taendt.
       { id: "raceDateTrainingDay", kind: "text", flag: "condition_v2_race_date_training_day" },
@@ -460,6 +467,7 @@ const SECTION_DEFS = [
       // "How training works" link (?section=dailytraining) is the first thing
       // that actually surfaces it.
       { id: "weeklyRhythm", kind: "text" },
+      { id: "weeklyRhythmMidnight", kind: "text" }, // #9435
       { id: "individualWeeklyPlan", kind: "text" },
       { id: "trainingHistory", kind: "text" },
     ],

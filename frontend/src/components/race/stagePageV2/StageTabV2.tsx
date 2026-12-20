@@ -50,10 +50,10 @@ function ProfileCard({ profile, stageLabel, band, selectedClimb, onSelectClimb, 
   const finaleKey = finaleLabelKey(profile.finale_type);
   const surface = surfaceOf(profile);
   const axes: Array<[string, ReactNode]> = [];
-  if (terrainKey) axes.push([t("stagePageV2.axes.terrain"), <TerrainTypeGlyph profileType={profile.profile_type} size={18} showLabel labelClassName="" className="gap-1.5" />]);
+  if (terrainKey) axes.push([t("stagePageV2.axes.terrain"), <TerrainTypeGlyph key="terrain" profileType={profile.profile_type} size={18} showLabel labelClassName="" className="gap-1.5" />]);
   if (finaleKey) axes.push([t("stagePageV2.axes.finish"), t(`detail.${finaleKey}`)]);
   if (surface) axes.push([t("stagePageV2.axes.surface"), t("stagePageV2.axes.surfaceValue", { kind: surface.kind, count: surface.count, km: formatNumber(surface.km) })]);
-  if (weather) axes.push([t("stagePageV2.axes.weather"), <WeatherTag weather={weather} />]);
+  if (weather) axes.push([t("stagePageV2.axes.weather"), <WeatherTag key="weather" weather={weather} />]);
   const sprint = (profile.sprints ?? []).find((s) => s.kind === "intermediate");
 
   const stats = t("stagePageV2.profile.stats", {
@@ -79,7 +79,7 @@ function ProfileCard({ profile, stageLabel, band, selectedClimb, onSelectClimb, 
         : null}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <GradientLegend profile={profile} />
-        {sprint && <span className="ml-auto font-data text-2xs tabular-nums text-cz-3">{t("stagePageV2.profile.sprint", { km: formatNumber(Math.round(Number(sprint.km))) })}</span>}
+        {sprint && <span className="ms-auto font-data text-2xs tabular-nums text-cz-3">{t("stagePageV2.profile.sprint", { km: formatNumber(Math.round(Number(sprint.km))) })}</span>}
       </div>
       {series?.source === "synthetic" && !band && <p className="m-0 mt-2 text-xs text-cz-3">{t("stagePageV2.profile.drawn")}</p>}
     </>
