@@ -148,7 +148,10 @@ test("en efterladt lås fra en død proces blokerer ikke", () => {
 
 test("installationsprocessen holder låsen, selv om ESLint er afsluttet", () => {
   const dir = abandonedLock();
-  const env = { ...process.env, NODE_OPTIONS: readFileSync(join(dir, "preload"), "utf8") };
+  // Node kører --require før --import, så også registreringen af npm bruger det faste ur.
+  writeFileSync(join(dir, "clock.cjs"), `Date.now = () => ${CHILD_CLOCK};`);
+  const preload = readFileSync(join(dir, "preload"), "utf8");
+  const env = { ...process.env, NODE_OPTIONS: `--require=./clock.cjs ${preload}` };
   probe(dir, 'assert.throws(attempt, /ventede forgæves/);', { cwd: dir, env });
   probe(dir, 'assert.throws(attempt, /^Error: install$/);');
   assert.equal(existsSync(join(dir, ".install-lock")), false);
