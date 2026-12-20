@@ -194,11 +194,15 @@ export default function TableTitleBar({
     </button>
   );
 
+  // #9329 (ejer 20/12): står land og rolle også på telefonen ved siden af skifteren, får de
+  // deres egen linje under den, så ordene kan læses (som i den gamle tabel).
+  const choiceRow = Boolean(view) && !(search && searchOpen) && choices.some((c) => c.only !== "desktop");
+
   const bar = (
     <div
       data-testid="table-title-bar"
       data-tour={tour}
-      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 " : ""}${view ? "max-sm:gap-x-0 " : ""}${className}`}
+      className={`flex min-h-11 items-center border-b border-cz-border ${compactChoices ? "gap-x-0 px-1 sm:gap-x-1" : "gap-x-1 px-3"} sm:px-4 ${standard ? "max-sm:px-4 max-sm:py-2 " : ""}${view ? "max-sm:gap-x-0 " : ""}${choiceRow ? "max-sm:flex-wrap " : ""}${className}`}
     >
       {/* Telefon: åbent søgefelt overtager hele linjen, så højden aldrig vokser. */}
       {search && searchOpen && (
@@ -236,9 +240,9 @@ export default function TableTitleBar({
         </div>
       )}
 
-      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2 " : ""}${search && searchOpen ? "max-sm:hidden" : ""}`}>
+      <div className={`flex min-w-0 flex-1 items-center gap-x-1 ${view ? "max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-2 " : ""}${choiceRow ? "max-sm:contents " : ""}${search && searchOpen ? "max-sm:hidden" : ""}`}>
         {view && (
-          <div role="group" aria-label={view.label} data-testid="table-view" className="flex flex-none overflow-hidden rounded-cz border border-cz-border sm:hidden">
+          <div role="group" aria-label={view.label} data-testid="table-view" className={`flex flex-none overflow-hidden rounded-cz border border-cz-border sm:hidden ${choiceRow ? "me-auto" : ""}`}>
             {view.options.map((option) => {
               const active = option.value === view.value;
               return (
@@ -264,10 +268,10 @@ export default function TableTitleBar({
             })}
           </div>
         )}
-        <div className={compactChoices
+        <div data-testid="table-choices" className={`${compactChoices
           ? "flex min-w-0 flex-1 items-center max-sm:flex-wrap sm:overflow-hidden"
           : "flex min-w-0 flex-1 items-center overflow-hidden"
-        }>
+        }${choiceRow ? " max-sm:order-last max-sm:basis-full max-sm:pt-1" : ""}`}>
           {choices.map((choice, index) => {
             // Prikken foran et valg vises kun når et tidligere valg står på SAMME skærm.
             const earlier = choices.slice(0, index);
