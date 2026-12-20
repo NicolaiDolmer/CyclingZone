@@ -558,11 +558,17 @@ test("#9618: ingen salgskandidater uden for auktion → udskyd salg og bevar bø
     riders: [{ id: "r1", team_id: "t1", market_value: 100 }],
     auctions: [{ rider_id: "r1", status: "extended" }],
   });
+  let notice = null;
   const result = await enforceTeamSquadCompliance({
     supabase, teamId: "t1", limitsOverride: { min: 0, max: 0 }, now: new Date("2026-12-20T12:00:00Z"),
+    notifyTeamOwner: async (...args) => { notice = args; },
   });
   assert.deepEqual(result.sales, []);
-  assert.equal(result.salesDeferredByRacing, 1);
+  // Beskeden skal sige auktion, ikke etapeløb.
+  assert.equal(result.salesDeferredByRacing, 0);
+  assert.equal(result.salesDeferredByAuction, 1);
+  assert.match(String(notice?.[3] ?? ""), /auction/);
+  assert.doesNotMatch(String(notice?.[3] ?? ""), /stage race/);
   assert.equal(supabase.state.teams[0].balance, 500_000 - SQUAD_FINE_AMOUNT);
 });
 

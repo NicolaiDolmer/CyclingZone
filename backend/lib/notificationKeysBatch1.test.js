@@ -105,6 +105,7 @@ test("trup-haandhaevelse: plural-linjer, tomme linjer udelades, EN-tekst uaendre
     deferredCount: 0, deferredNames: "",
     soldCount: 0, soldNames: "",
     salesDeferredCount: 0,
+    salesDeferredAuctionCount: 0,
     fine: 1000, points: 2,
   };
   assert.equal(
@@ -116,6 +117,7 @@ test("trup-haandhaevelse: plural-linjer, tomme linjer udelades, EN-tekst uaendre
     deferredCount: 1, deferredNames: "A",
     soldCount: 2, soldNames: "D, E",
     salesDeferredCount: 1,
+    salesDeferredAuctionCount: 2,
     fine: 500, points: 1,
   };
   assert.equal(
@@ -125,6 +127,7 @@ test("trup-haandhaevelse: plural-linjer, tomme linjer udelades, EN-tekst uaendre
       "1 rider will join the team once their ongoing stage race finishes: A",
       "Auto-sold 2 riders: D, E",
       "1 rider in an ongoing stage race will be sold after the race instead",
+      "2 riders are on auction and will be sold later instead",
       "Fine: 500 CZ$ · Deduction: 1 points",
     ].join("\n"),
   );

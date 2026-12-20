@@ -429,6 +429,7 @@ export async function enforceTeamSquadCompliance({
   let purchases = [];
   let sales = [];
   let salesDeferredByRacing = 0;
+  let salesDeferredByAuction = 0;
   let deviatingCount = 0;
 
   if (effectiveCount < limits.min) {
@@ -479,7 +480,11 @@ export async function enforceTeamSquadCompliance({
     const onAuction = new Set(await getActiveAuctionRiderIds(supabase, ownedIds));
     const sellable = ownedRiders.filter(r => !racingIds.has(r.id) && !protectedIds.has(r.id) && !onAuction.has(r.id));
     const candidates = pickRidersToSell(sellable, deviatingCount);
-    salesDeferredByRacing = deviatingCount - candidates.length;
+    // #9618: del udskydelsen i løb og auktion, så beskeden siger den rigtige grund.
+    const deferred = deviatingCount - candidates.length;
+    const blockedByAuction = ownedRiders.filter(r => !protectedIds.has(r.id) && !racingIds.has(r.id) && onAuction.has(r.id)).length;
+    salesDeferredByAuction = Math.min(deferred, blockedByAuction);
+    salesDeferredByRacing = deferred - salesDeferredByAuction;
 
     for (const rider of candidates) {
       const result = await executeAutoSale({
@@ -522,6 +527,7 @@ export async function enforceTeamSquadCompliance({
       soldCount: sales.length,
       soldNames: sales.map(s => s.riderName).join(", "),
       salesDeferredCount: salesDeferredByRacing,
+      salesDeferredAuctionCount: salesDeferredByAuction,
       fine: fineAmount,
       points: penaltyPoints,
     },
@@ -544,6 +550,7 @@ export async function enforceTeamSquadCompliance({
     purchases,
     sales,
     salesDeferredByRacing,
+    salesDeferredByAuction,
     fineAmount,
     penaltyPoints,
   };
