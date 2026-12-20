@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -85,15 +85,111 @@ test("omit=dev: dev-pakkerne tages med, og uden parser eller TS6 skrives ingen m
   assert.equal(isInstalled(ts7), false);
 });
 
-test("en efterladt lås fra en død proces blokerer ikke", () => {
+// Kør indgreb i fs og Atomics i et separat barn. Det faste ur går frem ved
+// hvert opslag, så en fejl i venteløkken ikke kan blokere resten af suiten.
+function probe(dir, code) {
+  execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    import { join } from "node:path";
+    const { ensureInstalled, isInstalled } = await import(${JSON.stringify(ENSURE_URL)});
+    const dir = ${JSON.stringify(dir)};
+    let tick = 60_000;
+    const attempt = () => ensureInstalled({
+      dir, log() {}, run() { throw Error("install"); },
+      lock: { now: () => tick++, waitMs: 20, pollMs: 7 },
+    });
+    ${code}
+  `], { timeout: 15_000 });
+}
+
+test("en langsom, levende ejer beholder låsen efter ventefristen", () => {
   const dir = fixture();
-  mkdirSync(join(dir, ".install-lock"));
-  // Fast ur (regel 16): låsen er sat 60 s før "nu", langt over waitMs.
-  const LOCKED_AT = Date.parse("2026-12-01T12:00:00Z");
-  utimesSync(join(dir, ".install-lock"), new Date(LOCKED_AT), new Date(LOCKED_AT));
-  const now = () => LOCKED_AT + 60_000;
-  assert.equal(ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: { waitMs: 1000, pollMs: 10, now } }), true);
+  const run = () => {
+    utimesSync(join(dir, ".install-lock"), 1, 1);
+    probe(dir, 'assert.throws(attempt, /ventede forgæves/);');
+    fakeInstall(dir);
+  };
+  assert.equal(ensureInstalled({ dir, run, log: quiet, lock: { now: () => 0 } }), true);
+});
+
+function abandonedLock() {
+  const dir = fixture();
+  probe(dir, "ensureInstalled({ dir, log() {}, lock: { now: () => 0 }, run() { process.exit(0); } });");
+  assert.ok(existsSync(join(dir, ".install-lock")));
+  return dir;
+}
+
+test("en efterladt lås fra en død proces blokerer ikke", () => {
+  const dir = abandonedLock();
+  let tick = 0;
+  const lock = { waitMs: 20, pollMs: 1, now: () => tick++ };
+  assert.equal(ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock }), true);
   assert.equal(existsSync(join(dir, ".install-lock")), false);
+});
+
+test("en forsinket oprydning venter ved EPERM og skåner den næste ejer", () => {
+  const dir = abandonedLock();
+  utimesSync(join(dir, ".install-lock"), 1, 1);
+  probe(dir, `
+    const lock = join(dir, ".install-lock");
+    const next = join(lock, "${process.pid}-abc");
+    const remove = fs.rmdirSync;
+    let attempts = 0;
+    let paused = false;
+    Atomics.wait = (_, __, ___, ms) => { paused = ms === 7; };
+    fs.rmdirSync = (path) => {
+      if (++attempts === 1) throw Object.assign(Error("busy"), { code: "EPERM" });
+      if (attempts === 2) {
+        assert.ok(paused);
+        fs.renameSync(lock, join(dir, "old"));
+        fs.mkdirSync(next, { recursive: true });
+      }
+      return remove(path);
+    };
+    syncBuiltinESMExports();
+    assert.throws(attempt, /ventede forgæves/);
+    assert.ok(fs.existsSync(next));
+  `);
+});
+
+for (const code of ["EPERM", "EBUSY"]) {
+  test(`${code} ved oprettelse og fjernelse giver pause før nyt forsøg`, () => {
+    const dir = fixture();
+    probe(dir, `
+      const pauses = [];
+      Atomics.wait = (_, __, ___, ms) => pauses.push(ms);
+      for (const op of ["mkdirSync", "rmdirSync"]) {
+        const original = fs[op];
+        let busy = true;
+        fs[op] = (...args) => {
+          if (!busy) return original(...args);
+          busy = false;
+          throw Object.assign(Error("busy"), { code: "${code}" });
+        };
+      }
+      syncBuiltinESMExports();
+      assert.throws(attempt, /^Error: install$/);
+      assert.deepEqual(pauses, [7, 7]);
+    `);
+    assert.equal(existsSync(join(dir, ".install-lock")), false);
+  });
+}
+
+test("markøren forsvinder netop som den læses", () => {
+  const dir = fixture();
+  ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: { now: () => 0 } });
+  probe(dir, `
+    const marker = join(dir, "node_modules", ".cz-eslint-ts-lock");
+    const read = fs.readFileSync;
+    fs.readFileSync = (path, ...args) => {
+      if (path === marker) fs.unlinkSync(path);
+      return read(path, ...args);
+    };
+    syncBuiltinESMExports();
+    assert.equal(isInstalled(dir), false);
+  `);
 });
 
 // Tre rigtige processer på samme tid: kun én kører installationen, de andre venter og

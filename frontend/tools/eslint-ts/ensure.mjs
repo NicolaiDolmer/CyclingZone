@@ -5,13 +5,13 @@
 // Mappen installeres med `npm ci`, når node_modules mangler, eller når lockfilen er
 // ændret siden sidste installation (markøren gemmer lockfilens hash).
 // - Lås: to lint-kørsler på samme tid (lint-staged + editor, flere CI-jobs) må ikke
-//   begge køre `npm ci` i samme node_modules. Låsen er en mappe (mkdir er atomisk);
+//   begge køre `npm ci` i samme node_modules. Låsen udgives med atomisk rename;
 //   den, der venter, tjekker markøren igen, når låsen er fri.
 // - `--include=dev`: med NODE_ENV=production eller omit=dev ville npm springe
 //   pakkerne over. Markøren skrives først, når parseren og TypeScript 6 kan findes.
 import { execSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +20,7 @@ const DIR = fileURLToPath(new URL(".", import.meta.url));
 const MARKER = "node_modules/.cz-eslint-ts-lock";
 const LOCK = ".install-lock";
 export const INSTALL_COMMAND = "npm ci --include=dev --ignore-scripts --no-audit --no-fund";
-const WAIT_MS = 10 * 60 * 1000; // længere end en npm ci; derefter regnes låsen for efterladt
+const WAIT_MS = 10 * 60 * 1000;
 const POLL_MS = 200;
 
 export function lockHash(dir = DIR) {
@@ -28,42 +28,93 @@ export function lockHash(dir = DIR) {
 }
 
 export function isInstalled(dir = DIR) {
-  const marker = join(dir, MARKER);
-  return existsSync(marker) && readFileSync(marker, "utf8").trim() === lockHash(dir);
+  let marker;
+  try {
+    marker = readFileSync(join(dir, MARKER), "utf8");
+  } catch (err) {
+    if (err.code === "ENOENT") return false;
+    throw err;
+  }
+  return marker.trim() === lockHash(dir);
 }
 
 function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/** Tag låsen. En lås, der er ældre end WAIT_MS, er efterladt af en død proces og fjernes. */
+function ownerIsDead(owner) {
+  const match = /^([1-9]\d*)-[a-f0-9-]+$/.exec(owner);
+  if (!match) return false;
+  try {
+    process.kill(Number(match[1]), 0);
+    return false;
+  } catch (err) {
+    return err.code === "ESRCH"; // fx EPERM beviser ikke, at processen er død
+  }
+}
+
+// Fjern kun den observerede ejers undermappe. Hvis en anden venter kom
+// først, rammer vi aldrig dens nye token. rmdir kan kun fjerne en tom mappe.
+function removeLock(lock, owner) {
+  if (owner) {
+    try {
+      rmdirSync(join(lock, owner));
+    } catch (err) {
+      if (err.code !== "ENOENT") throw err;
+    }
+  }
+  try {
+    rmdirSync(lock);
+  } catch (err) {
+    // Allerede væk eller erstattet af en ny, ikke-tom lås.
+    if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(err.code)) throw err;
+  }
+  return true;
+}
+
+const busy = (err) => ["EPERM", "EBUSY"].includes(err.code);
+const occupied = (err) => busy(err) || ["EEXIST", "ENOTEMPTY"].includes(err.code);
+
 function acquireLock(dir, { waitMs = WAIT_MS, pollMs = POLL_MS, now = Date.now } = {}) {
   const lock = join(dir, LOCK);
-  const deadline = now() + waitMs;
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      return () => rmdirSync(lock);
-    } catch (err) {
-      if (err.code !== "EEXIST") throw err;
-    }
-    let age = 0;
-    try {
-      age = now() - statSync(lock).mtimeMs;
-    } catch {
-      continue; // låsen blev frigivet imellem
-    }
-    if (age > waitMs) {
+  const owner = `${process.pid}-${randomUUID()}`;
+  const candidate = `${lock}-${owner}`;
+
+  function retry(operation) {
+    const deadline = now() + waitMs;
+    for (;;) {
       try {
-        rmdirSync(lock);
-      } catch {
-        // en anden proces nåede det først
+        if (operation()) return;
+      } catch (err) {
+        if (!busy(err) && err.code !== "ENOENT") throw err;
       }
-      continue;
+      if (now() > deadline) throw new Error(`eslint-ts: ventede forgæves på ${lock}`);
+      sleep(pollMs);
     }
-    if (now() > deadline) throw new Error(`eslint-ts: ventede forgæves på ${lock}`);
-    sleep(pollMs);
   }
+
+  // Udgiv kun en ikke-tom mappe. rename kan ikke erstatte en anden
+  // ikke-tom mappe, heller ikke mellem to venteres oprydningsforsøg.
+  try {
+    retry(() => {
+      mkdirSync(join(candidate, owner), { recursive: true });
+      try {
+        renameSync(candidate, lock);
+        return true;
+      } catch (err) {
+        if (!occupied(err)) throw err;
+      }
+      const entries = readdirSync(lock);
+      if (!entries.length || (entries.length === 1 && ownerIsDead(entries[0]))) {
+        removeLock(lock, entries[0]);
+      }
+      return false;
+    });
+  } catch (err) {
+    retry(() => removeLock(candidate, owner));
+    throw err;
+  }
+  return () => retry(() => removeLock(lock, owner));
 }
 
 /** Kast, hvis installationen mangler parseren eller TypeScript 6 (fx omit=dev). */
