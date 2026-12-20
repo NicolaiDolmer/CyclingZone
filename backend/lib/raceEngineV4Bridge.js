@@ -82,6 +82,7 @@ function buildRiderTrackSafe(modules, input, v4Output, trace) {
       distanceKm: input.route.distance_km,
       groupSnapshots: v4Output?.groupSnapshots,
       snapshotFrontSeconds: trace?.snapshot_front_seconds,
+      timeline: Array.isArray(v4Output?.timeline?.events) ? v4Output.timeline.events : Array.isArray(v4Output?.timeline) ? v4Output.timeline : null,
     });
   } catch {
     // best-effort: sporet er ren observation (#8737); en fejl her maa aldrig vaelte etapen, saa etapen koerer uden spor.

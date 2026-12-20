@@ -124,3 +124,38 @@ test("#8737 kontakten: kun den eksakte streng \"on\" taender, og en fejl slukker
   assert.equal(isMissingRiderTrackColumn({ code: "42703", message: "column \"rider_track\" of relation \"race_stage_timelines\" does not exist" }), true);
   assert.equal(isMissingRiderTrackColumn({ code: "23505", message: "duplicate key" }), false);
 });
+
+const snapG = (km, groups) => ({ km, groups: groups.map(([id, ids, gap]) => ({ group_id: id, kind: "peloton", rider_ids: ids, gap_seconds: gap })) });
+
+test("#8737 udfoldning foelger rytterens egen ankomstlinje (Codex P2 paa #9613)", () => {
+  // Fronten: km 10 ved 1.000 s, km 20 ved 2.000 s. Rytter b: hul 0 ved km 10, 2.000 s ved km 20.
+  const track = buildRiderTrack({
+    riderIds: ["a", "b"], distanceKm: 20,
+    groupSnapshots: [snapG(10, [["g", ["a", "b"], 0]]), snapG(20, [["f", ["a"], 0], ["s", ["b"], 2000]])],
+    snapshotFrontSeconds: [1000, 2000],
+  });
+  const b = riderPositionsAt(track, 15).find((p) => p.rider_id === "b");
+  // b koerer km 10 -> 20 fra 1.000 s til 4.000 s; ved 1.500 s er han ved km 11,67.
+  assert.equal(b.km, 11.67);
+  assert.ok(Math.abs(b.gap_s - 333.3) <= 0.1, `hul ${b.gap_s}`);
+  // Aldrig baglaens, og i maal med sit hul.
+  let last = -1;
+  for (let km = 0; km <= 20; km += 0.5) { const p = riderPositionsAt(track, km).find((x) => x.rider_id === "b"); assert.ok(p.km >= last - 1e-9); last = p.km; }
+  // Naar fronten er i maal (2.000 s), er b ved km 13,33 (han er i maal ved 4.000 s).
+  assert.equal(riderPositionsAt(track, 20).find((p) => p.rider_id === "b").km, 13.33);
+});
+
+test("#8737 udgaaet rytter (#7639) vises ikke efter udgaaelsen", () => {
+  const track = buildRiderTrack({
+    riderIds: ["a", "b"], distanceKm: 20,
+    groupSnapshots: [snapG(10, [["g", ["a", "b"], 0]]), snapG(20, [["f", ["a"], 0], ["ghost", ["b"], 0]])],
+    snapshotFrontSeconds: [1000, 2000],
+    timeline: [{ km: 12.5, type: "incident", params: { rider_id: "b", outcome: "abandoned" } }, { km: 3, type: "incident", params: { rider_id: "a", outcome: "time_loss" } }],
+  });
+  assert.deepEqual(track.out, [{ r: 1, km: 12.5 }]);
+  assert.ok(riderPositionsAt(track, 12).some((p) => p.rider_id === "b"), "foer udgaaelsen er han med");
+  assert.ok(!riderPositionsAt(track, 13).some((p) => p.rider_id === "b"), "efter udgaaelsen er han vaek");
+  assert.ok(riderPositionsAt(track, 20).some((p) => p.rider_id === "a"));
+  const none = buildRiderTrack({ riderIds: ["a"], distanceKm: 20, groupSnapshots: [snapG(20, [["f", ["a"], 0]])], snapshotFrontSeconds: [2000] });
+  assert.equal("out" in none, false, "ingen udgaaelser: feltet udelades");
+});

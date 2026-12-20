@@ -39,8 +39,11 @@ export type RiderTrackV1 = {
   /** Startlisten i motorens raekkefoelge; frames peger ind i den med indeks. */
   riders: string[];
   frames: RiderTrackFrame[];
+  /** Udgaaede ryttere (#7639): indeks i `riders` og km for udgaaelsen. Mangler = ingen. */
+  out?: Array<{ r: number; km: number }>;
 };
 
+type TimelineEventLike = { km?: unknown; type?: unknown; params?: Record<string, unknown> | null };
 type SnapshotLike = { km: number; groups: ReadonlyArray<{ group_id: string; kind: string; rider_ids: readonly string[]; gap_seconds: number }> };
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -56,8 +59,10 @@ export function buildRiderTrack(args: {
   distanceKm: number;
   groupSnapshots: readonly SnapshotLike[] | null | undefined;
   snapshotFrontSeconds: readonly number[] | null | undefined;
+  /** Motorens tidslinje: udgaaelser (incident, outcome "abandoned") laeses herfra. */
+  timeline?: readonly TimelineEventLike[] | null;
 }): RiderTrackV1 | null {
-  const { riderIds, distanceKm, groupSnapshots, snapshotFrontSeconds } = args;
+  const { riderIds, distanceKm, groupSnapshots, snapshotFrontSeconds, timeline } = args;
   if (!Array.isArray(groupSnapshots) || !Array.isArray(snapshotFrontSeconds)) return null;
   if (!groupSnapshots.length || groupSnapshots.length !== snapshotFrontSeconds.length) return null;
   if (!Number.isFinite(distanceKm) || distanceKm <= 0 || !riderIds.length) return null;
@@ -91,7 +96,19 @@ export function buildRiderTrack(args: {
     lastKm = km;
     lastT = t;
   }
-  return { version: RIDER_TRACK_VERSION, distance_km: round2(distanceKm), riders: riderIds.map(String), frames };
+  // #7639: motoren parkerer en udgaaet rytter i sin egen gruppe, saa han staar stadig i
+  // snapshots. Sporet noterer hvor han udgik, og laesesiden viser ham ikke derefter.
+  const out: Array<{ r: number; km: number }> = [];
+  for (const e of timeline ?? []) {
+    if (e?.type !== "incident" || e.params?.outcome !== "abandoned") continue;
+    const at = index.get(String(e.params?.rider_id));
+    const km = Number(e.km);
+    if (at == null || !Number.isFinite(km) || out.some((o) => o.r === at)) continue;
+    out.push({ r: at, km: round2(km) });
+  }
+  const track: RiderTrackV1 = { version: RIDER_TRACK_VERSION, distance_km: round2(distanceKm), riders: riderIds.map(String), frames };
+  if (out.length) track.out = out.sort((a, b) => a.r - b.r);
+  return track;
 }
 
 /** Frontens km ved race-tid t (konstant tempo mellem graenserne). */
@@ -127,38 +144,60 @@ export type RiderPosition = {
   group_kind: string;
 };
 
-type RiderAt = { gap: number; id: string; kind: string };
+type Arrival = { km: number; at: number; id: string; kind: string };
 
-function riderStates(frame: RiderTrackFrame): Map<number, RiderAt> {
-  const out = new Map<number, RiderAt>();
-  for (const g of frame.groups) for (const r of g.r) out.set(r, { gap: g.gap, id: g.id, kind: g.kind });
-  return out;
+/** Hver rytters ankomst ved hver graense (frontens tid + gruppens hul), i raekkefoelge. */
+const arrivalCache = new WeakMap<RiderTrackV1, Arrival[][]>();
+function arrivals(track: RiderTrackV1): Arrival[][] {
+  const cached = arrivalCache.get(track);
+  if (cached) return cached;
+  const lines: Arrival[][] = track.riders.map(() => []);
+  for (const f of track.frames) {
+    for (const g of f.groups) for (const r of g.r) {
+      const line = lines[r];
+      if (!line) continue;
+      const prev = line[line.length - 1];
+      // Ankomsten kan aldrig vaere foer den forrige (afrunding); hold linjen ikke-faldende.
+      line.push({ km: f.km, at: Math.max(prev ? prev.at : 0, f.t + g.gap), id: g.id, kind: g.kind });
+    }
+  }
+  arrivalCache.set(track, lines);
+  return lines;
 }
 
 /**
- * Hver rytters position, da fronten var ved `frontKm`. Hullet interpoleres pr. rytter mellem
- * de to graenser omkring tidspunktet (motorens konstante tempo); rytterens km er der, hvor
- * fronten var `gap` sekunder tidligere. En rytter der ikke findes i den naeste graense
- * (udgaaet), vises ikke efter sin sidste kendte graense.
+ * Hver rytters position, da fronten var ved `frontKm`. Motorens model: mellem to graenser
+ * koerer rytteren med konstant tempo fra sin ankomst ved den ene graense (frontens tid +
+ * gruppens hul) til sin ankomst ved den naeste. Positionen findes ved at interpolere
+ * rytterens EGEN ankomstlinje paa frontens tidspunkt (ikke ved at forskyde frontens bane).
+ * Hullet er tidsforskellen til fronten paa samme sted. En rytter der mangler i naeste
+ * graense, vises ikke ud over sin sidste kendte graense; en udgaaet rytter (#7639) vises
+ * ikke efter udgaaelsens km.
  */
 export function riderPositionsAt(track: RiderTrackV1, frontKm: number): RiderPosition[] {
-  const f = track.frames;
   const t = frontTimeAt(track, frontKm);
-  let ai = 0;
-  while (ai + 1 < f.length && f[ai + 1].t <= t + 1e-9 && f[ai + 1].km <= frontKm + 1e-9) ai++;
-  const a = f[ai];
-  const b = f[Math.min(ai + 1, f.length - 1)];
-  const sa = riderStates(a);
-  const sb = b === a ? sa : riderStates(b);
-  const share = b === a || b.t === a.t ? 1 : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
-  const out: RiderPosition[] = [];
-  for (const [r, ra] of sa) {
-    const rb = sb.get(r);
-    if (!rb) continue; // ude foer naeste graense: ingen position vi kan staa inde for
-    const gap = round1(ra.gap + (rb.gap - ra.gap) * share);
-    out.push({ rider_id: track.riders[r], km: round2(frontKmAt(track, t - gap)), gap_s: gap, group_id: ra.id, group_kind: ra.kind });
-  }
-  return out.sort((x, y) => x.gap_s - y.gap_s || x.rider_id.localeCompare(y.rider_id));
+  const lines = arrivals(track);
+  const outKm = new Map((track.out ?? []).map((o) => [o.r, o.km]));
+  const lastKm = track.frames[track.frames.length - 1].km;
+  const res: RiderPosition[] = [];
+  lines.forEach((line, r) => {
+    if (!line.length) return;
+    let j = 0;
+    while (j + 1 < line.length && line[j + 1].at <= t + 1e-9) j++;
+    const a = line[j], b = line[j + 1];
+    let km: number;
+    if (!b) {
+      if (a.km < lastKm - 1e-9 && t > a.at + 1e-9) return; // ude foer naeste graense: ingen position vi kan staa inde for
+      km = a.km;
+    } else {
+      km = b.at === a.at ? b.km : a.km + ((b.km - a.km) * Math.min(1, Math.max(0, (t - a.at) / (b.at - a.at))));
+    }
+    const out = outKm.get(r);
+    if (out != null && km >= out - 1e-9 && t > 0) return; // udgaaet her (#7639)
+    const gap = round1(Math.max(0, t - frontTimeAt(track, km)));
+    res.push({ rider_id: track.riders[r], km: round2(km), gap_s: gap, group_id: a.id, group_kind: a.kind });
+  });
+  return res.sort((x, y) => x.gap_s - y.gap_s || x.rider_id.localeCompare(y.rider_id));
 }
 
 /** Positioner med fast skridt (fx 0,1 km) over de sidste `windowKm` km. */
