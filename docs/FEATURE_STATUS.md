@@ -5,7 +5,7 @@
 > Regenerér: `node scripts/generate-feature-status.mjs`
 > Flag-gate mod prod: `node scripts/check-feature-registry-flags.mjs`
 
-184 poster: live 152 · beta 1 · dormant 7 · building 14 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
+186 poster: live 152 · beta 1 · dormant 7 · building 16 · spec 1 · idea 2 · retired 7. Tilstand afledes af kode og prod-flag, aldrig af prosa.
 
 Epic-numre er issues i NicolaiDolmer/CyclingZone. Flag er noegler i prod `app_config`.
 Live vises samlet (navn + dato) pr. omraade; fulde raekker (flag/SSOT/epic/note) er kun for ikke-live (#5430).
@@ -47,7 +47,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |-|-|-|-|-|-|-|
 |Keyboard shortcuts (`keyboard-shortcuts-6915`)|beta|`keyboard_shortcuts_6915`|-|#6915|2026-12-18|Beta 18/12 (ejer: beta først, PR #9594). Spørg ejeren om on omkring 25/12.|
 |Teamwork and Leadership abilities (`mental-abilities-teamwork-leadership`)|building|-|[holdarbejde-og-lederskab-evner-design](superpowers/specs/2026-09-15-holdarbejde-og-lederskab-evner-design.md)|#1177|2026-11-04|Kun data bygget (#5268); motor (#5348), mentorpar (#5349) mangler.|
-|New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[RIDER_GENERATION](RIDER_GENERATION.md)|#8696|2026-11-25|Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke.|
+|New riders' primary type (`rider-primary-type-from-distribution`)|building|-|[RIDER_GENERATION](RIDER_GENERATION.md)|#8696|2026-11-25|Ejer 25/11: #5327 indgår i #8696 (fødsel fra egne priors). Eksisterende ryttere ændres ikke.|
 |Shared table (`table-foundation-9329`)|building|`table_rider_database_9329`|-|#9329|2026-12-17|Ni kontakter, table_<id>_9329 (tableRegistry.js)|
 |Rider database on the shared TanStack table (`tanstack-table-9074`)|building|`tanstack_table_9074`|-|#9074|2026-12-05|Seedes off efter merge. Fase 1: rytterdatabasen og Trup på computer; telefonen beholder D-047-tabellen. Ejeren flipper.|
 
@@ -86,7 +86,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |-|-|-|-|-|-|-|
 |Auto-generated season calendar (`auto-calendar`)|building|-|[CALENDAR_RULES](CALENDAR_RULES.md)|#5841|2026-11-25|Ejer 25/11: S6 manuelt, automatisk fra S7. Kontakten uden række i prod (off).|
 |New planning page as default (`planning-v2-default-8419`)|building|-|[PLANNING_CENTER_RULES](PLANNING_CENTER_RULES.md)|#8419|2026-11-26|Off; tændes efter ejerens billede-go.|
-|Automatic season transition cron (`season-auto-transition`)|building|-|[CALENDAR_RULES](CALENDAR_RULES.md)|#9302|2026-12-09|#9304 genindfører cron fra S7 bag season_cutover_enabled. Slukket ved fravær, off, beta eller læsefejl. Aktivering kræver ejer-go.|
+|Automatic season transition cron (`season-auto-transition`)|building|-|[CALENDAR_RULES](CALENDAR_RULES.md)|#9302|2026-12-09|#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go.|
 |Season documentary (LLM) (`season-documentary-llm`)|building|`season_documentary_llm_enabled`|-|-|2026-09-06|-|
 
 ## economy
@@ -107,6 +107,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
+|Board team profile from abilities (`board-profile-abilities`)|building|`board_profile_abilities_9545`|[BOARD_RULES](BOARD_RULES.md)|#9545|2026-12-18|Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12.|
 |Firing and season review (`board-firing-and-review`)|idea|-|[BOARD_RULES](BOARD_RULES.md)|-|2026-09-06|Findes ikke i kode.|
 
 ## social
@@ -126,6 +127,10 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 ## comms
 
 **arkiv:** `discord-welcome-inbox` · `email-loop` · `in-app-survey` · `manager-dm-v1` · `patch-notes-v2` · `push-notifications` · `roadmap-hub`
+
+|Feature|State|Flag|SSOT|Epic|Verified|Note|
+|-|-|-|-|-|-|-|
+|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|Nøgler calm_inbox_9514, season_digest_9514: off; ejeren tænder.|
 
 ## billing
 

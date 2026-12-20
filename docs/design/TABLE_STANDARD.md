@@ -104,3 +104,61 @@ En valgfri sidste række, der lægger sammen under hver kolonne. Den erstatter r
 - **CZ$ kun i sumlinjen (ejer 17/12, #9447):** beløb i rækkerne er rene tal (`formatNumber`), summen har `CZ$` (`formatCz`). Gælder Værdi og Løn på Mit hold og Løn på Klub.
 - **Farver:** `--table-sum` og `--table-sum-rule`. Topkanten er en hairline, aldrig en skygge. Tal i `--text-1` med vægt 650, aldrig guld (P3).
 - **Tilgængelighed:** etiketten er `<th scope="row">`, rækken tæller med i `aria-rowcount`, og links, knapper og felter i rækkerne har `scroll-margin-bottom`, så fokus aldrig lander bag linjen.
+
+## 7. Låst af ejeren 17/12 (#9329, #9466)
+
+- Spilleren kan flytte, vise og skjule kolonner i **alle** tabeller, gemt på kontoen. Telefon og computer har hver sin rækkefølge og hvert sit valg. Navnet står altid først. Computer: træk og tastatur. Telefon: pile i kolonnearket. Én knap sætter alt tilbage.
+- Standardrækkefølge: Navn, Rating (kun tallet, også på telefon), Bedste rolle nu (én rolle, hele ordet), Potentiale, Naturlig rolle (på én linje), Alder, Værdi, Løn, Kontrakt, Form, Træthed, Status, Evner. Begge roller er synlige fra start på computer. En side må udelade kolonner, aldrig bytte om. Ønskestjernen og Sammenlign er smalle kolonner lige efter navnet, Hold står efter Alder; andre kolonner uden for listen (Omdømme) står efter Status. Ved 1440 px kan de ses uden rul på dansk, engelsk og hollandsk; på spansk og fransk skubber de lange rollenavne Hold ud.
+- Ranglister: placeringen har sin egen smalle kolonne «Plads» allerførst; verdensranglisten også «Ændring». Den grå bjælke under holdnavnet i Stilling fjernes.
+- Auktioner: «Du fører» / «Overbudt» har sin egen kolonne Status på computer (kan sorteres). På telefon står mærket under beløbet, så Rating beholder sin plads.
+- Telefon: kantet skifter mellem visninger (Overblik | Evner) til venstre i tabellens top og knappen Kolonner med navn til højre. Ingen runde knapper.
+- Telefon, navn: flag og hele navnet på én linje, efternavnet fremhævet (600), intet andet i feltet. Det brydes kun, når der ikke er plads, og forkortes aldrig, heller ikke i Fuld tabel. Trøje- og talentmærker står i Status, ikke i navnefeltet. Tabellen går helt ud til skærmens kanter (ingen ramme i siderne, ingen radius), rækker 44 px.
+- Formen følger pladsen, ikke enheden: fra 480 px ramme vises computerens form, også på en tablet. En telefonskærm (højst 640 px) har altid telefonens.
+- Et valg skrives aldrig, før kontoens eget er læst; ændringen flettes ind. Kan det ikke gemmes, siger tabellen det, prøver igen og melder ikke «skjult» til skærmlæseren.
+- Hver tabel har sin **egen** kontakt, `table_<id>_9329`. Beta får den én dag før alle.
+
+## 8. Den færdige komponent: `StandardDataTable`
+
+Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataTable/`:
+
+| Fil | Ansvar |
+|---|---|
+| `StandardDataTable.tsx` | Tabellen: TanStacks `columnOrder`, `columnVisibility`, `columnPinning`; tre former efter rammens bredde |
+| `standardColumns.ts` | Standardrækkefølgen og telefonens kolonner (rene regler) |
+| `standardStyles.ts` | Rækkehøjde (33 px; 44 px i telefonens form; 45 px ved touch ellers), fast placering, flag og navn |
+| `ColumnPanel.tsx`, `useReorderDrag.ts`, `reorderModel.ts` | Kolonnevælgeren og træk |
+| `useColumnWidths.ts`, `StandardVirtualRows.tsx` | Stabil bredde; kun synlige rækker tegnes over 100 |
+| `lib/tableColumnChoice.ts`, `lib/userUiPrefs.ts` | Valget på kontoen: `table_hidden_columns_<id>` og `table_column_order_<id>`, på telefon `table_phone_hidden_columns_<id>` og `table_phone_column_order_<id>` |
+| `lib/tableRegistry.ts` + `backend/lib/tableRegistry.js` | Listen over tabeller, kontakter og nøgler |
+
+**Sådan skifter en side:**
+
+1. `const tableEngine = useTableEngine("<id>")` (Trup og Rytterdatabasen: `{ shared: true }`), og `<EngineDataTable engine={tableEngine} standardProps={{ tableId, phoneDefaults, legacyColumns, columnGroups }} ...>`. Slukket kontakt tegner præcis det, siden tegner i dag.
+2. Hver kolonne får `sheetLabel` (navnet som tekst) og `slot` (`rating`, `age` ...), hvis den er i standardrækkefølgen. Rækkefølgen i sidens liste er uden betydning for slots.
+3. Én værdi pr. celle. `render(row, i, ctx)` får `ctx.form` (`table`, `phone`, `full`), så telefonen kan bryde teksten.
+4. Slet sidens egen rækkehøjde, breddeberegning, kolonnevælger og tastaturkode. Det gamle valg på enheden læses med `legacyVisibleList` eller `legacyShownMap`.
+5. Sidens prøver: standardrækkefølgen, 33 px, og at en slukket kontakt er uændret.
+
+`TanstackDataTable`, `accountColumnChoice.ts` og `columnSheet.ts` arkiveres, når den sidste tabel er skiftet.
+
+**Kolonnevælgeren (ejer 17/12):** «Vises» øverst i tabellens rækkefølge (navnet «Altid først», kryds skjuler, træk på computer, pile på telefon), «Skjult» nederst (plus viser). Antal ved hver overskrift, «Færdig» øverst, «Sæt tilbage til standard» i arkets faste bund.
+
+**Sådan bruges valgene fra 17/12 på en side:**
+
+| Valg | Sådan |
+|---|---|
+| «Plads» / «Ændring» | `slot: "rank"` / `slot: "rank_change"`. Plads står fast allerførst, Ændring lige efter navnet |
+| Status for sig på computer, mærket under beløbet på telefon | Kolonnen får `slot: "status"`, `sortKey` og `phoneColumn: false`; beløbet tegner mærket, når `ctx.form === "phone"` |
+| Skifter mellem visninger | `views={{ label, value, onChange, options: [{ value, label, hidden }] }}`, hvor `hidden` er de kolonner, visningen udelader. Kun telefon; computeren viser alt |
+| Ønskestjerne / Sammenlign / Hold | `slot: "watch"` / `slot: "compare"` / `slot: "team"` |
+| Kort overskrift (evner) | `header` har hele ordet til skærmlæser og hover, `phoneHeader` viser det på telefon |
+| Navnet på telefon | `<RiderNameCell nameOnly={ctx.form !== "table"} />` |
+| Kant til kant | Sker af sig selv. Har siden en anden luft end 16 px om tabellen, sætter den `--page-gutter` |
+
+Eksemplerne ses i Storybook under `TASTE/Standard table`.
+
+**Skriften:** ingen kolonnebredde er låst til en bestemt skrift. Bredden måles, når skriften er klar, og loftet på overskrifter er i `ch`.
+
+**Ændres en låst beslutning om en kolonne:** rækkefølgen står ét sted, `STANDARD_COLUMN_ORDER` i `standardColumns.ts`.
+
+**Kendt grænse:** Safari og Firefox har ikke single-axis scroll. Computeren får derfor den målte boks, og i telefonens «Fuld tabel» står overskriften ikke fast dér. I «Fuld tabel» fylder navnet højst to linjer, fordi de to lag skal have samme rækkehøjde; et længere navn gør navnekolonnen bredere.

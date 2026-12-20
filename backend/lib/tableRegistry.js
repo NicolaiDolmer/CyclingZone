@@ -51,9 +51,14 @@ export const tableFlagKey = (id) => `table_${id}_9329`;
 export const tableHiddenPrefKey = (id) => `table_hidden_columns_${id}`;
 /** Spillerens egen rækkefølge, kommasepareret ("" = standarden). */
 export const tableOrderPrefKey = (id) => `table_column_order_${id}`;
+/** Telefonen har sit eget valg (ejer 17/12), så et flyt dér ikke ændrer computeren. */
+export const tablePhoneHiddenPrefKey = (id) => `table_phone_hidden_columns_${id}`;
+export const tablePhoneOrderPrefKey = (id) => `table_phone_column_order_${id}`;
 
 export const TABLE_FLAG_KEYS = Object.freeze(TABLE_FLAG_IDS.map(tableFlagKey));
-export const TABLE_PREF_KEYS = Object.freeze(TABLE_IDS.flatMap((id) => [tableHiddenPrefKey(id), tableOrderPrefKey(id)]));
+export const TABLE_PREF_KEYS = Object.freeze(TABLE_IDS.flatMap((id) => [
+  tableHiddenPrefKey(id), tableOrderPrefKey(id), tablePhoneHiddenPrefKey(id), tablePhoneOrderPrefKey(id),
+]));
 
 /** Admin-tavlens poster (stageFlagCatalog.js). */
 export const TABLE_STAGE_FLAGS = Object.freeze(

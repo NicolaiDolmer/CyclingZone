@@ -19,10 +19,18 @@ export const TABLE_IDS = [...TABLE_FLAG_IDS, ...LATER_TABLE_IDS] as const;
 export type TableId = (typeof TABLE_IDS)[number];
 export type TableHiddenPrefKey = `table_hidden_columns_${TableId}`;
 export type TableOrderPrefKey = `table_column_order_${TableId}`;
-export type TablePrefKey = TableHiddenPrefKey | TableOrderPrefKey;
+/** Telefonens eget valg (ejer 17/12): et flyt på telefonen ændrer aldrig computerens tabel. */
+export type TablePhoneHiddenPrefKey = `table_phone_hidden_columns_${TableId}`;
+export type TablePhoneOrderPrefKey = `table_phone_column_order_${TableId}`;
+export type TablePrefKey = TableHiddenPrefKey | TableOrderPrefKey | TablePhoneHiddenPrefKey | TablePhoneOrderPrefKey;
 
 export const tableFlagKey = (id: TableId): string => `table_${id}_9329`;
 export const tableHiddenPrefKey = <T extends TableId>(id: T): `table_hidden_columns_${T}` => `table_hidden_columns_${id}`;
 export const tableOrderPrefKey = <T extends TableId>(id: T): `table_column_order_${T}` => `table_column_order_${id}`;
 
-export const TABLE_PREF_KEYS: readonly TablePrefKey[] = TABLE_IDS.flatMap((id) => [tableHiddenPrefKey(id), tableOrderPrefKey(id)]);
+export const tablePhoneHiddenPrefKey = <T extends TableId>(id: T): `table_phone_hidden_columns_${T}` => `table_phone_hidden_columns_${id}`;
+export const tablePhoneOrderPrefKey = <T extends TableId>(id: T): `table_phone_column_order_${T}` => `table_phone_column_order_${id}`;
+
+export const TABLE_PREF_KEYS: readonly TablePrefKey[] = TABLE_IDS.flatMap((id) => [
+  tableHiddenPrefKey(id), tableOrderPrefKey(id), tablePhoneHiddenPrefKey(id), tablePhoneOrderPrefKey(id),
+]);

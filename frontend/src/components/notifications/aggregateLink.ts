@@ -22,17 +22,28 @@
 // bøtten. Har bøtten et afsluttende race_result (løbet er slut), er hele løbet
 // det rigtige mål, så dér bliver linket det brede løbslink.
 //
+// #9514: sæsonskiftet og årsmødet går samme sted hen som den oprindelige besked
+// selv (resolveNotificationLink): den afsluttede sæson og selve mødet.
+//
 // Alle andre bøtter (auktioner, bud) beholder deres generiske TYPE_CONFIG-link.
+
+import { resolveNotificationLink } from "../../lib/notificationLink.js";
+
+/** Den besked, hvis eget link den samlede linje bruger. */
+const LINK_FROM: Record<string, string> = { season_change: "season_ended", board_meeting: "board_update" };
 
 export type AggregateLinkEntry = {
   group?: string | null;
   related_id?: string | null;
   sample_metadata?: { raceId?: unknown } | null;
   items?: AggregateLinkItem[] | null;
+  /** #9514: den samlede linjes eget mål, når ingen af beskederne selv peger derhen. */
+  digest?: { link?: string } | null;
 };
 
 export type AggregateLinkItem = {
   type?: string | null;
+  related_id?: string | null;
   created_at?: string | null;
   metadata?: { stageNumber?: unknown } | null;
 };
@@ -71,5 +82,10 @@ export function resolveAggregateLink(
       return stage != null ? `/races/${raceId}?stage=${stage}` : `/races/${raceId}`;
     }
   }
-  return fallbackLink ?? null;
+  const ownLink = entry?.digest?.link ?? fallbackLink ?? null;
+  const source = entry?.items?.find((item) => item.type === LINK_FROM[entry.group ?? ""]);
+  if (!source) return ownLink;
+  return resolveNotificationLink({
+    type: source.type ?? undefined, related_id: source.related_id ?? undefined, metadata: source.metadata ?? undefined,
+  }, ownLink);
 }

@@ -11,7 +11,9 @@ import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
 import RiderLink from "../components/RiderLink";
 import TeamLink from "../components/TeamLink";
 import { logEvent } from "../lib/logEvent";
-import { groupNotifications } from "../lib/groupNotifications";
+import { buildInboxEntries, countInboxMessages } from "../lib/inboxDigests.ts"; // #9514
+import { useInboxDigestOptions } from "../lib/inboxDigestFlag.ts"; // #9514
+import { DigestDetails, DigestToggle, digestText } from "../components/notifications/InboxDigest.tsx"; // #9514
 import { formatNavBadgeCount } from "../lib/navBadges.js";
 import { resolveNotificationLink, aggregateCtaKey } from "../lib/notificationLink";
 import { resolveAggregateLink } from "../components/notifications/aggregateLink.ts"; // #5417
@@ -384,7 +386,7 @@ function UnreadDot() {
   return <span aria-hidden="true" className="me-2 inline-block h-2 w-2 rounded-full bg-cz-accent align-middle" />;
 }
 
-/** @type {Map<string, {top: number, expanded: Set<string>}>} */
+/** @type {Map<string, {top: number, expanded: Set<string>, opened: Set<string>}>} */
 const inboxScrollByEntry = new Map();
 
 export default function NotificationsPage() {
@@ -451,10 +453,11 @@ export default function NotificationsPage() {
   }, []);
 
   // Mine tab
-  const [confirmedNotifications, setNotifications] = useState([]);
+  const [confirmedNotifications, setNotifications] = useState(/** @type {any[]} */ ([]));
   const [pendingNotificationChanges, setPendingNotificationChanges] = useState([]);
-  const notifications = applyNotificationChanges(confirmedNotifications, pendingNotificationChanges);
+  const notifications = /** @type {any[]} */ (applyNotificationChanges(confirmedNotifications, pendingNotificationChanges));
   const raceSquads = useNotificationRaceSquads(notifications); // #8853
+  const { options: digestOptions } = useInboxDigestOptions(); // #9514 (tom, indtil serveren har svaret)
   const incomingNotifications = useRef(new Map());
   const insertSequence = useRef(0);
   const [notifLoading, setNotifLoading] = useState(true);
@@ -478,6 +481,9 @@ export default function NotificationsPage() {
   const deleteReadButtonRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const tabsRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [expandedAggregates, setExpandedAggregates] = useState(() => inboxScrollByEntry.get(entryKey)?.expanded ?? new Set());
+  // #9514: en samlet linje markeres læst, når den foldes ud. Dens rækker bliver
+  // stående under "Ulæste", til spilleren skifter filter, så den kan læses færdig.
+  const [openedIds, setOpenedIds] = useState(() => inboxScrollByEntry.get(entryKey)?.opened ?? new Set());
   // #4332: userId er STATE, ikke en ref. Realtime-effekten nedenfor skal
   // gen-subscribe når bruger-id'et lander, og en ref udløser ingen re-render —
   // den gamle `[userIdRef.current]`-dependency virkede kun fordi
@@ -531,6 +537,7 @@ export default function NotificationsPage() {
    * @param {string} value
    */
   function setInboxFilter(key, value) {
+    setOpenedIds(new Set());
     setSearchParams(previous => {
       const next = new URLSearchParams(previous);
       if (value === "all") next.delete(key);
@@ -541,7 +548,7 @@ export default function NotificationsPage() {
 
   function rememberInboxPosition() {
     // Store the history entry's position before the destination unmounts the list.
-    inboxScrollByEntry.set(entryKey, { top: window.scrollY, expanded: expandedAggregates });
+    inboxScrollByEntry.set(entryKey, { top: window.scrollY, expanded: expandedAggregates, opened: openedIds });
     const oldest = inboxScrollByEntry.keys().next().value;
     if (inboxScrollByEntry.size > 20 && oldest !== undefined) inboxScrollByEntry.delete(oldest);
   }
@@ -770,19 +777,20 @@ export default function NotificationsPage() {
     // Ikke afventet: bekræftelsen lukker, når sletningen er færdig, ikke når listen er hentet igen.
     void loadNotifications({ quiet: true });
   }
-  const unreadCount = notifications.filter(n => !n.is_read).length;
+  // #9514: en samlet linje tæller som én besked, så fanen, undertitlen og
+  // filteret siger det samme antal, som spilleren kan se på listen.
+  const unreadCount = countInboxMessages(notifications, digestOptions).unread;
+  const messageCount = countInboxMessages(notifications, digestOptions).total;
 
-  const filteredNotifs = (() => {
-    if (mineFilter === "unread") return notifications.filter(n => !n.is_read);
+  const mineEntries = /** @type {any[]} */ (buildInboxEntries(notifications, digestOptions, n => {
+    if (mineFilter === "unread") return !n.is_read || (Boolean(digestOptions.academy || digestOptions.season) && openedIds.has(n.id));
     const types = MINE_FILTER_TYPES[mineFilter];
-    if (!types) return notifications;
-    return notifications.filter(n => {
-      const matchesType = types.includes(n.type);
-      if (mineFilter === "auctions") return matchesType || isLegacyWatchlistAuctionNotification(n, i18n);
-      if (mineFilter === "transfers") return matchesType && !isLegacyWatchlistAuctionNotification(n, i18n);
-      return matchesType;
-    });
-  })();
+    if (!types) return true;
+    const matchesType = types.includes(n.type);
+    if (mineFilter === "auctions") return matchesType || isLegacyWatchlistAuctionNotification(n, i18n);
+    if (mineFilter === "transfers") return matchesType && !isLegacyWatchlistAuctionNotification(n, i18n);
+    return matchesType;
+  }));
 
   const feedTypes = FEED_FILTER_TYPES[feedFilter];
   const filteredEvents = feedTypes ? events.filter(e => feedTypes.includes(e.type)) : events;
@@ -907,7 +915,7 @@ export default function NotificationsPage() {
               value: mineFilter,
               onChange: e => setInboxFilter("mineFilter", e.target.value),
               options: [
-                { value: "all", label: t("filter.all", { count: notifications.length }) },
+                { value: "all", label: t("filter.all", { count: messageCount }) },
                 { value: "unread", label: t("filter.unread", { count: unreadCount }) },
                 { value: "auctions", label: t("filter.auctions") },
                 { value: "transfers", label: t("filter.transfers") },
@@ -931,7 +939,7 @@ export default function NotificationsPage() {
                 action={<Button size="sm" variant="secondary" onClick={loadNotifications}>{t("error.retry")}</Button>}
               />
             </div>
-          ) : filteredNotifs.length === 0 ? (
+          ) : mineEntries.length === 0 ? (
             // Tom-tilstanden står i rammen under filteret, som i tabellerne
             // (DataTable `empty`). Filtret nulstilles i stedet for et generisk link.
             <div className="p-4">
@@ -948,7 +956,7 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="divide-y divide-cz-border">
-              {groupNotifications(filteredNotifs).map(entry => {
+              {mineEntries.map(entry => {
                 if (entry.kind === "single") {
                   const n = entry.notification;
                   const config = getNotificationConfig(n, i18n);
@@ -1032,16 +1040,24 @@ export default function NotificationsPage() {
                 const isRaceCompleted = entry.group === "race_completed";
                 // #5417: en samlet løbslinje går til LØBET, ikke resultat-hubben.
                 const aggregateLink = resolveAggregateLink(entry, config.link);
+                // #9514: en samlet linje har sin egen tekst og ét tidspunkt.
+                const digest = entry.digest ? digestText(entry.digest, t, i18n.resolvedLanguage) : null;
+                const digestId = digest ? `digest-${entry.items[entry.items.length - 1].id}` : "";
+                const isOneEvent = isRaceCompleted || Boolean(digest);
+                const toggleEntry = () => {
+                  if (entry.any_unread) markManyRead(ids);
+                  // #9514: med kontakten tændt bliver en udfoldet samlet linje stående
+                  // under "Ulæste". Slukket opfører alle grupper sig som før.
+                  if (digestOptions.academy || digestOptions.season) setOpenedIds(prev => new Set([...prev, ...ids]));
+                  toggleAggregate(entry.key);
+                };
                 return (
                   <div key={entry.key}>
                     <div className={`${ROW} cursor-pointer`}
-                      onClick={() => {
-                        if (entry.any_unread) markManyRead(ids);
-                        toggleAggregate(entry.key);
-                      }}>
+                      onClick={toggleEntry}>
                       <div className={`${ICON_TILE} relative ${config.color}`}>
                         {AggIcon ? <AggIcon size={18} /> : <InfoIcon size={18} aria-hidden="true" />}
-                        {!isRaceCompleted && (
+                        {!isOneEvent && (
                           <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-cz-pill
                             bg-cz-accent text-cz-on-accent text-3xs font-bold flex items-center justify-center leading-none">
                             {entry.count > 99 ? "99+" : entry.count}
@@ -1055,15 +1071,15 @@ export default function NotificationsPage() {
                               findes som struktureret data (groupNotifications'
                               race_name). Ellers resultat-beskedens egen titel —
                               vi parser aldrig løbsnavnet ud af fritekst. */}
-                          {entry.race_name
+                          {digest ? digest.title : entry.race_name
                             ? t("aggregate.raceResultTitle", { race: entry.race_name })
                             : renderNotificationTitle({ metadata: entry.sample_metadata, title: entry.sample_title }, tBackend)}
                           <RaceLevelBadge squad={raceSquads.get(aggregateRaceId(entry) ?? "")} className="ms-1.5" />{/* #8853 */}
-                          {!isRaceCompleted && (
+                          {!isOneEvent && (
                             <> <span className="text-cz-3 font-normal">{t("aggregate.countSuffix", { count: entry.count })}</span></>
                           )}
                         </p>
-                        <p className="text-cz-2 text-xs mt-0.5 leading-relaxed">{renderNotificationMessage({ metadata: entry.sample_metadata, message: entry.sample_message }, tBackend)}</p>
+                        <p className="text-cz-2 text-xs mt-0.5 leading-relaxed">{digest ? digest.message : renderNotificationMessage({ metadata: entry.sample_metadata, message: entry.sample_message }, tBackend)}</p>
                         {/* #5384-followup: hver career-milepæl i bøtten får sin
                             egen dæmpede linje, synlig UDEN at folde ud — det er
                             netop den sætning ("X won for the first time in Y")
@@ -1081,8 +1097,16 @@ export default function NotificationsPage() {
                             ))}
                           </div>
                         )}
+                        {entry.digest?.squadPromotions && (
+                          <SeasonSquadPromotions promotions={entry.digest.squadPromotions}
+                            onOpenSquad={() => {
+                              // Kun skiftets egen besked: resten af linjen er ikke set, før den foldes ud.
+                              const anchor = entry.items.find(item => item.type === "season_started");
+                              if (anchor && !anchor.is_read) markRead(anchor.id);
+                            }} />
+                        )}
                         <p className={ROW_META}>
-                          {isRaceCompleted
+                          {isOneEvent
                             ? timeAgo(entry.latest_at)
                             : t("aggregate.firstLatest", { first: timeAgo(entry.earliest_at), latest: timeAgo(entry.latest_at) })}
                           {/* #4981: bøtten "auction_bidding" blander auction_outbid (du
@@ -1095,9 +1119,13 @@ export default function NotificationsPage() {
                           )}
                         </p>
                       </div>
+                      {digest ? (
+                        <DigestToggle className={ROW_ICON_BUTTON} expanded={isExpanded} controls={digestId} onToggle={toggleEntry} />
+                      ) : (
                       <span className="mt-1 flex shrink-0 items-center text-cz-3" aria-label={isExpanded ? t("aggregate.collapse") : t("aggregate.expand")} aria-hidden>
                         {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
                       </span>
+                      )}
                       <button
                         type="button"
                         onClick={e => { e.stopPropagation(); deleteMany(ids); }}
@@ -1110,6 +1138,9 @@ export default function NotificationsPage() {
                       // Den udfoldede liste hører til rækken over: indrykket under
                       // teksten og uden egen streg, så den ikke ligner en ny række.
                       <div className="flex flex-col gap-2 pb-[13px] pe-4 ps-16">
+                        {digest ? (
+                          <div id={digestId}><DigestDetails entry={entry} timeAgo={timeAgo} original={n => ({ title: renderNotificationTitle(n, tBackend), message: renderNotificationMessage(n, tBackend) })} /></div>
+                        ) : (
                         <ul className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
                           {entry.items.map(item => (
                             <li key={item.id} className="flex items-start gap-2 text-xs">
@@ -1124,6 +1155,7 @@ export default function NotificationsPage() {
                             </li>
                           ))}
                         </ul>
+                        )}
                         {aggregateLink && (
                           <Button variant="secondary" size="sm" className="self-end inline-flex items-center gap-1"
                             onClick={e => { e.stopPropagation(); navigateFromInbox(aggregateLink); }}>
@@ -1132,7 +1164,7 @@ export default function NotificationsPage() {
                                 Teksten afgøres af DESTINATIONEN, ikke bøtte-navnet —
                                 se aggregateCtaKey (bid_received linker også til
                                 /auctions og skal blive ved med at hedde "Vis auktion"). */}
-                            {t(aggregateCtaKey(aggregateLink))} <ChevronRightIcon size={14} aria-hidden="true" />
+                            {digest ? digest.cta : t(aggregateCtaKey(aggregateLink))} <ChevronRightIcon size={14} aria-hidden="true" />
                           </Button>
                         )}
                       </div>

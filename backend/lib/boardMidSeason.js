@@ -30,8 +30,8 @@
 // Skalerings-præmis (CLAUDE.md): ingen kode-loops over fast manager-antal —
 // kun human teams loades, division-standings batch-loades én gang.
 
+import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import { isMissingBoardComebackColumn } from "./boardComebackSchema.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import { parseBoardGoals, evaluateGoalProgress, isExpiredSeasonBoundGoal } from "./boardGoals.js";
 import { buildKeyedNotification } from "./notificationKeys.js";
 // #1237 · wageBillPerSeason-input til no_outstanding_debt (scoreFinanceHealthGoal).
@@ -324,7 +324,7 @@ async function processTeamMidSeason({
     if (riders !== null) return riders;
     const { data, error } = await supabase
       .from("riders")
-      .select(BOARD_IDENTITY_RIDER_SELECT)
+      .select(await resolveBoardIdentityRiderSelect(supabase))
       .eq("team_id", team.id);
     if (error) throw error;
     riders = data || [];

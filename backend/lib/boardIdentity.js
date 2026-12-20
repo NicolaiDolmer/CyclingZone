@@ -12,6 +12,7 @@ import {
 } from "./boardConstants.js";
 import { clamp, roundNumber, averageNumbers, averageTopScores } from "./boardUtils.js";
 import { STAR_BAND_THRESHOLD } from "./reputationConstants.js";
+import { legacyStatsFromAbilities, applyNearTieBalanced } from "./boardProfileAbilities9545.js";
 
 export function deriveBoardPersonality({ focus = "balanced", planType = "1yr" } = {}) {
   const basePersonality = PERSONALITY_BY_FOCUS[focus] || PERSONALITY_BY_FOCUS.balanced;
@@ -116,10 +117,12 @@ export function deriveTeamIdentityProfile({ team = null, riders = [], standing =
   const specializationScores = calculateTeamSpecializationScores(normalizedRiders, u25Share);
   const nationalCore = calculateNationalCore(normalizedRiders);
   const starProfile = calculateStarProfile(normalizedRiders, { reputationEnabled });
-  const [primaryEntry, secondaryEntry] = Object.entries(specializationScores)
+  const rankedSpecializations = Object.entries(specializationScores)
     .sort((a, b) => b[1] - a[1]);
-  const primarySpecialization = riderCount === 0 ? "balanced" : (primaryEntry?.[0] || "balanced");
-  const secondarySpecialization = riderCount === 0 ? "youth" : (secondaryEntry?.[0] || "balanced");
+  // #9545 1A: næsten lige grupper på hold med udfyldte tal → balanceret (kun kontakt tændt).
+  const chosen = applyNearTieBalanced(rankedSpecializations, riderPool);
+  const primarySpecialization = riderCount === 0 ? "balanced" : (chosen.primary || "balanced");
+  const secondarySpecialization = riderCount === 0 ? "youth" : (chosen.secondary || "balanced");
   // #1084 · i18n-koder ved siden af de danske labels (frontend resolver via
   // board.json med dansk råtekst som fallback — samme mønster som #917/#694).
   const squadStatusKey = SQUAD_STATUS_LABELS[squadStatus] ? squadStatus : "healthy";
@@ -216,6 +219,13 @@ export function normalizeBoardRider(rider = {}) {
   numericKeys.forEach((key) => {
     normalizedRider[key] = Number(rider?.[key] || 0);
   });
+
+  // #9545 · Med kontakten tændt bærer rækken evnerne under aliaset `board_abilities`
+  // (kun da). Manglende gamle felter udfyldes fra evnerne; felter med et gammelt tal er
+  // uændrede. Uden evne-række (eller slukket) læses stat_* præcis som før, og
+  // returværdien har samme form.
+  const fromAbilities = legacyStatsFromAbilities(rider);
+  if (fromAbilities) Object.assign(normalizedRider, fromAbilities);
 
   return normalizedRider;
 }
@@ -427,7 +437,9 @@ export function countTeamStarRiders(riders = [], { reputationEnabled = false } =
   return (riders || []).filter((rider) => calculateRiderStarScore(rider, { reputationEnabled }) >= threshold).length;
 }
 
-function calculateTeamSpecializationScores(riders = [], u25Share = 0) {
+// #9545 · Eksporteret til før/efter-scriptet (scripts/boardProfileAbilities9545BeforeAfter.js),
+// så ejeren ser selve scorerne bag profilen. Tager normaliserede ryttere.
+export function calculateTeamSpecializationScores(riders = [], u25Share = 0) {
   if (!riders.length) {
     return {
       gc: 0,

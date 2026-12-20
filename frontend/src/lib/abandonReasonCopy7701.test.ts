@@ -24,7 +24,6 @@ const TIRED = /exhaust|tired|worn|udkørt|udmattet|træt|épuis|fatigu|agotad|ca
 const INCIDENT = /incident|uheld|crash|styrt|chute|caída|valpartij/i;
 // Ejeren 5/11: "no job left" lyder som en manglende ordre fra spilleren.
 const JOB = /\bjobs?\b|opgave|\btasks?\b|mission|tâche|tarea|\btaak\b|\btaken\b/i;
-const ORDER_OR_CAPTAIN = /order|ordre|orden|bevel|captain|kaptajn|capitaine|capitán|kopman|leader|jefe de filas/i;
 
 function withdrawalTexts(code: string): string[] {
   const races = load(code, "races");

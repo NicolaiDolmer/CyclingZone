@@ -228,6 +228,7 @@ function Workbench() {
   // #8350: paa computeren staar Taktik i fuld bredde (wireframe v6c); listen vises igen i Trup og Formtop.
   const listColumn = showList && (narrow || view !== "tactics");
   const useSheetRef = useRef(useSheet);
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   useSheetRef.current = useSheet;
   // Sidens skrive-laas: ÉT sted ejer "der er et kald i gang" (fladens gem, afmeld, masse-gem, assistenten).
   // Alle veje der sender eller anvender noget (gem, Handlinger, Fortryd, Gem, loebsskift) laeser den,
@@ -401,6 +402,7 @@ function Workbench() {
   const selectRace = useCallback(
     (id: string, { toWeek = false }: { toWeek?: boolean } = {}) => {
       userPicked.current = true;
+      // eslint-disable-next-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
       setCloseAsk(false);
       setSheetOpen(true);
       setSearchParams(

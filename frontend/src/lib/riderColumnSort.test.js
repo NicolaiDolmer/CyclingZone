@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareRidersByFilter, applyRiderColumnSort, riderNameSortKey } from "./riderColumnSort.js";
+import { compareRidersByFilter, applyRiderColumnSort, mergeRoleSortedIds, riderNameSortKey } from "./riderColumnSort.js";
+import { riderBestRole } from "./riderRating.js";
 
 // ── riderNameSortKey (#5805) ────────────────────────────────────────────────
 // Delt navne-nøgle for My Team og U23/junior-truppen: efternavn, så fornavn.
@@ -104,4 +105,20 @@ test("applyRiderColumnSort: stale '_scoutMid'-nøgle falder IKKE tavst til marke
   applyRiderColumnSort(q, { sort: "_scoutMid", sort_dir: "asc" });
   assert.notEqual(q.calls[0].column, "market_value");
   assert.equal(q.calls[0].column, "lastname");
+});
+
+// ── mergeRoleSortedIds (#9329) ──────────────────────────────────────────────
+test("mergeRoleSortedIds: Bedste rolle sorteres efter det viste ord, ikke efter nøglen", () => {
+  const strong = { climber: ["climbing", "endurance"], sprinter: ["sprint", "acceleration"], rouleur: ["flat", "tempo"] };
+  const keys = ["climbing", "time_trial", "prolog", "flat", "tempo", "sprint", "acceleration", "punch", "endurance", "recovery", "durability", "descending", "cobblestone", "positioning", "aggression"];
+  const rider = (id, primary_type) => ({ id, primary_type, ...Object.fromEntries(keys.map((k) => [k, strong[primary_type].includes(k) ? 95 : 10])) });
+  const rows = [rider("a", "climber"), rider("b", "sprinter"), rider("c", "rouleur"), { id: "d" }];
+  const roles = new Map(rows.map((r) => [r.id, riderBestRole(r).role]));
+  assert.equal(roles.get("d") ?? null, null);
+  assert.equal(new Set([roles.get("a"), roles.get("b"), roles.get("c")]).size, 3);
+  // Ordene vender nøglernes orden om, og det danske Å står sidst, ikke som A.
+  const words = { [roles.get("a")]: "Ås", [roles.get("b")]: "Bjerg", [roles.get("c")]: "Midt" };
+  const order = { language: "da", label: (role) => words[role] };
+  assert.deepEqual(mergeRoleSortedIds(rows, order, true), ["b", "c", "a", "d"]);
+  assert.deepEqual(mergeRoleSortedIds(rows, order, false), ["a", "c", "b", "d"], "uden rolle står sidst i begge retninger");
 });
