@@ -395,7 +395,7 @@ async function openBoardViaLink(page: Page) {
   await bench.getByText("Startlister", { exact: true }).click();
   await bench.getByTestId("planning-other-divisions").click();
   await expect(page).toHaveURL(/scope=others/);
-  await page.getByTestId("planning-distribute").getByRole("tab", { name: "Mine løb" }).click();
+  await page.getByTestId("planning-distribute").getByRole("button", { name: "Mine løb", exact: true }).click();
   await expect(page).toHaveURL(/scope=mine/);
   return page.locator("#race-col-wb-dender");
 }
