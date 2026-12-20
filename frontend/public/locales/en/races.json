@@ -1584,7 +1584,7 @@
     "navLabel": "Race Centre",
     "stageLabel": "Stage {number} of {total}",
     "oneDayLabel": "One day race",
-    "divisionLabel": "Div {tier} pool {pool}",
+    "divisionLabel": "Division {tier} pool {pool}",
     "state": {
       "live": "Live",
       "upcoming": "Upcoming",

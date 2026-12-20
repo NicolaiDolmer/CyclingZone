@@ -67,6 +67,8 @@ const SECTION_DEFS = [
       // show name + 3 chip-selectable stat columns instead of horizontal
       // scroll; "Full table" opens all columns with the name column locked.
       { id: "mobileTables", kind: "text" },
+      // #6915: kun for spillere med tastaturgenvejene taendt (beta foerst, ejer 18/12).
+      { id: "keyboardShortcuts", kind: "text", flag: "keyboard_shortcuts_6915" },
     ],
   },
   {
@@ -391,6 +393,7 @@ const SECTION_DEFS = [
       { id: "trainNowBetaMidnight", kind: "text", flag: "training_tick_per_race_day" },
       { id: "trainNowInstant", kind: "text", flag: "training_tick_per_race_day" },
       { id: "trainNowInstantMidnight", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowRaceOrder", kind: "text", flag: "training_tick_per_race_day" },
       // #7741: bonussen foer eget tryk; kun naar Traen nu virker (flag her) OG bonus-kontakten er on (HELP_BLOCK_FLAGS).
       { id: "trainNowBonus", kind: "text", flag: "training_train_now_instant" },
       { id: "trainNowBonusXp", kind: "text", flag: "training_train_now_instant" },

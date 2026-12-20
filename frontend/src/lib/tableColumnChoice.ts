@@ -1,0 +1,295 @@
+// #9329/#9466 · Spillerens eget kolonnevalg: hvilke kolonner der vises, og i hvilken
+// rækkefølge. ÉN udgave for alle tabeller; hver tabel har to nøgler på kontoen til
+// computeren og to til telefonen (lib/tableRegistry.ts, ejer 17/12), så et flyt på telefonen
+// ikke ændrer computeren. Lageret er det samme som før (lib/userUiPrefs.ts).
+//
+// Formatet (kommasepareret tekst, "" = tabellens standard):
+//   table_hidden_columns_<id>  skjulte kolonner; "+nøgle" = en kolonne, der er
+//                              skjult som standard, er slået til
+//   table_column_order_<id>    de flytbare kolonner i spillerens rækkefølge
+//
+// Robust over for kolonner, der kommer til, forsvinder eller kun findes nogle gange
+// (en sæsonkolonne, en kolonne bag en kontakt):
+//   - en ukendt nøgle springes over, men skrives med tilbage, så valget overlever
+//   - en ny kolonne sættes ind efter sin nærmeste nabo i standardrækkefølgen
+//   - et valg, der ikke kan gemmes (for langt), kasseres aldrig til standarden, og
+//     spilleren får det at vide
+//   - hvert klik gemmes som ÉN ændring oven på kontoens eget valg, aldrig som hele teksten
+import { useCallback, useMemo, useState } from "react";
+import { retryUiPrefs, updateUiPref, useUiPref, useUiPrefKnown, type UiPrefSaveState } from "./userUiPrefs.ts";
+import {
+  tableHiddenPrefKey,
+  tableOrderPrefKey,
+  tablePhoneHiddenPrefKey,
+  tablePhoneOrderPrefKey,
+  type TableId,
+} from "./tableRegistry.ts";
+
+/** Det, kolonnevalget skal vide om en kolonne. */
+export interface ChoiceColumn {
+  key: string;
+  /** Kan ikke skjules (navnet og sidens rækkehandling). */
+  locked?: boolean;
+  /** Står fast og kan ikke flyttes (flag, navn og rækkehandlingen i højre kant). */
+  fixed?: boolean;
+  /** Skjult, indtil spilleren selv slår den til. */
+  defaultHidden?: boolean;
+}
+
+const tokens = (raw: string | null | undefined): string[] => {
+  const seen = new Set<string>();
+  for (const part of String(raw ?? "").split(",")) {
+    const token = part.trim();
+    if (token) seen.add(token);
+  }
+  return [...seen];
+};
+
+/**
+ * Sætter de nøgler i `reference`, som mangler i `list`, ind lige efter deres nærmeste
+ * forgænger i `reference` (eller forrest, hvis de ingen har).
+ */
+export function insertMissing(list: readonly string[], reference: readonly string[]): string[] {
+  const next = [...list];
+  const present = new Set(next);
+  reference.forEach((key, i) => {
+    if (present.has(key)) return;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j -= 1) {
+      const found = next.indexOf(reference[j]);
+      if (found >= 0) {
+        at = found + 1;
+        break;
+      }
+    }
+    next.splice(at, 0, key);
+    present.add(key);
+  });
+  return next;
+}
+
+// ── Synlighed ────────────────────────────────────────────────────────────────
+
+/** Gemt tekst → de skjulte kolonner lige nu. Låste kolonner er aldrig med. */
+export function parseHidden(raw: string | null | undefined, columns: readonly ChoiceColumn[]): Set<string> {
+  const stored = new Set(tokens(raw));
+  return new Set(
+    columns
+      .filter((c) => !c.locked && (stored.has(c.key) || (c.defaultHidden && !stored.has(`+${c.key}`))))
+      .map((c) => c.key),
+  );
+}
+
+/** Skjulte kolonner → tekst. Nøgler, tabellen ikke kender nu, føres med fra `previous`. */
+export function serializeHidden(
+  hidden: ReadonlySet<string>,
+  columns: readonly ChoiceColumn[],
+  previous: string | null | undefined = "",
+): string {
+  const known = new Set(columns.map((c) => c.key));
+  const own = columns
+    .filter((c) => !c.locked && hidden.has(c.key) !== Boolean(c.defaultHidden))
+    .map((c) => (c.defaultHidden ? `+${c.key}` : c.key));
+  const unknown = tokens(previous).filter((token) => !known.has(token.replace(/^\+/, "")));
+  return [...own, ...unknown].join(",");
+}
+
+// ── Rækkefølge ───────────────────────────────────────────────────────────────
+
+/** Gemt tekst + standarden → rækkefølgen af alle flytbare kolonner. */
+export function parseOrder(raw: string | null | undefined, defaultOrder: readonly string[]): string[] {
+  const known = new Set(defaultOrder);
+  return insertMissing(tokens(raw).filter((key) => known.has(key)), defaultOrder);
+}
+
+/** Rækkefølgen → tekst. "" når den er standarden. Ukendte nøgler beholder deres plads. */
+export function serializeOrder(
+  order: readonly string[],
+  defaultOrder: readonly string[],
+  previous: string | null | undefined = "",
+): string {
+  if (order.length === defaultOrder.length && order.every((key, i) => key === defaultOrder[i])) return "";
+  return insertMissing(order, tokens(previous)).join(",");
+}
+
+/**
+ * Flyt `key` til lige før `before` (null = sidst). Samme liste tilbage, når intet ændres,
+ * så kaldere kan se, at der ikke er noget at gemme.
+ */
+export function moveBefore(order: readonly string[], key: string, before: string | null): readonly string[] {
+  if (key === before || !order.includes(key)) return order;
+  const rest = order.filter((k) => k !== key);
+  const at = before === null ? rest.length : rest.indexOf(before);
+  if (at < 0) return order;
+  const next = [...rest.slice(0, at), key, ...rest.slice(at)];
+  return next.every((k, i) => k === order[i]) ? order : next;
+}
+
+/** Flyt `key` ét trin blandt de SYNLIGE kolonner; skjulte kolonner springes over. */
+export function moveStep(
+  order: readonly string[],
+  key: string,
+  step: -1 | 1,
+  hidden: ReadonlySet<string> = new Set(),
+): readonly string[] {
+  const visible = order.filter((k) => k === key || !hidden.has(k));
+  const at = visible.indexOf(key);
+  const neighbour = visible[at + step];
+  if (at < 0 || neighbour === undefined) return order;
+  if (step === -1) return moveBefore(order, key, neighbour);
+  const after = order.indexOf(neighbour) + 1;
+  return moveBefore(order, key, order[after] ?? null);
+}
+
+/**
+ * `key` på den plads, den har i `shown`, flettet ind i en anden udgave af rækkefølgen: lige
+ * før den samme nabo, ellers lige efter den forrige. Resten af `order` er uændret.
+ */
+export function placeLike(order: readonly string[], key: string, shown: readonly string[]): readonly string[] {
+  const at = shown.indexOf(key);
+  const follower = shown.slice(at + 1).find((k) => order.includes(k));
+  if (at < 0 || !order.includes(key)) return order;
+  if (follower !== undefined) return moveBefore(order, key, follower);
+  const before = shown.slice(0, at).reverse().find((k) => order.includes(k));
+  if (before === undefined) return order;
+  const rest = order.filter((k) => k !== key);
+  return moveBefore(order, key, rest[rest.indexOf(before) + 1] ?? null);
+}
+
+// ── Én ændring ad gangen ─────────────────────────────────────────────────────
+
+/** Skjul eller vis netop de nøgler i den gemte tekst. `start` bruges, når intet er gemt. */
+export const changeHidden =
+  (keys: readonly string[], hide: boolean, columns: readonly ChoiceColumn[], start = "") =>
+  (stored: string | undefined): string => {
+    const text = stored ?? start;
+    const hidden = parseHidden(text, columns);
+    for (const key of keys) {
+      if (hide) hidden.add(key);
+      else hidden.delete(key);
+    }
+    return serializeHidden(hidden, columns, text);
+  };
+
+/** Flyt netop den ene kolonne i den gemte tekst til pladsen i `shown`. */
+export const changeOrder =
+  (key: string, shown: readonly string[], defaultOrder: readonly string[]) =>
+  (stored: string | undefined): string =>
+    serializeOrder(placeLike(parseOrder(stored, defaultOrder), key, shown), defaultOrder, stored);
+
+// ── Valg fra før kontoen ─────────────────────────────────────────────────────
+
+type ReadStorage = Pick<Storage, "getItem"> | null | undefined;
+/** Læser et ældre valg på enheden som skjulte nøgler, eller null når der intet er. */
+export type LegacyColumns = (storage: ReadStorage, columns: readonly ChoiceColumn[]) => Set<string> | null;
+
+function readJson(storage: ReadStorage, key: string): unknown {
+  try {
+    return JSON.parse(storage?.getItem(key) ?? "null");
+  } catch {
+    // catch-ok: et ødelagt eller spærret enheds-valg er det samme som intet valg.
+    return null;
+  }
+}
+
+/**
+ * Et ældre valg gemt som listen over SYNLIGE nøgler, fx useStatsToggle. `scope` er de
+ * kolonner, det gamle valg handlede om; resten af tabellen røres ikke.
+ */
+export function legacyVisibleList(storageKey: string, scope: readonly string[]): LegacyColumns {
+  return (storage) => {
+    const value = readJson(storage, storageKey);
+    if (!Array.isArray(value)) return null;
+    const visible = new Set(value);
+    return new Set(scope.filter((key) => !visible.has(key)));
+  };
+}
+
+/** Et ældre valg gemt som `{ nøgle: vist }`, fx ranglisternes. */
+export function legacyShownMap(storageKey: string): LegacyColumns {
+  return (storage, columns) => {
+    const value = readJson(storage, storageKey);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const shown = value as Record<string, unknown>;
+    return new Set(columns.filter((c) => (typeof shown[c.key] === "boolean" ? !shown[c.key] : c.defaultHidden)).map((c) => c.key));
+  };
+}
+
+function deviceStorage(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    // catch-ok: spærret lager (privat vindue) = intet gammelt valg.
+    return null;
+  }
+}
+
+// ── Hooken ───────────────────────────────────────────────────────────────────
+
+export interface TableColumnChoice {
+  /** De skjulte kolonner. */
+  hidden: ReadonlySet<string>;
+  /** Alle flytbare kolonner i den viste rækkefølge (også de skjulte). */
+  order: readonly string[];
+  /** Noget afviger fra standarden, så nulstil-knappen har noget at gøre. */
+  changed: boolean;
+  /** Det seneste valg blev ikke gemt: `failed` kan prøves igen, `too_long` er der ikke plads til. */
+  problem: "failed" | "too_long" | null;
+  /** Svarene kommer, når valget er gemt på kontoen (true) eller opgivet (false). */
+  setHidden: (keys: readonly string[], hide: boolean) => Promise<boolean>;
+  /** Flyt `key` til dens plads i `shown` (den rækkefølge, spilleren ser). */
+  move: (key: string, shown: readonly string[]) => Promise<boolean>;
+  reset: () => Promise<boolean>;
+  retry: () => void;
+}
+
+const isSaved = (state: UiPrefSaveState) => state === "saved";
+
+export function useTableColumnChoice(
+  id: TableId,
+  columns: readonly ChoiceColumn[],
+  defaultOrder: readonly string[],
+  { phone = false, legacy = null }: { phone?: boolean; legacy?: LegacyColumns | null } = {},
+): TableColumnChoice {
+  const hiddenKey = phone ? tablePhoneHiddenPrefKey(id) : tableHiddenPrefKey(id);
+  const orderKey = phone ? tablePhoneOrderPrefKey(id) : tableOrderPrefKey(id);
+  const [storedHidden, , hiddenState] = useUiPref(hiddenKey, "");
+  const [storedOrder, , orderState] = useUiPref(orderKey, "");
+  const known = useUiPrefKnown(hiddenKey);
+  // Læses én gang: det gamle valg er kun et startpunkt, til kontoen har et.
+  const [fromDevice] = useState(() => legacy?.(deviceStorage(), columns) ?? null);
+  const deviceText = fromDevice ? serializeHidden(fromDevice, columns) : "";
+  const hiddenText = known ? storedHidden : deviceText;
+
+  const signature = columns.map((c) => `${c.key}${c.locked ? "!" : ""}${c.defaultHidden ? "-" : ""}`).join(",");
+  const orderSignature = defaultOrder.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+  const hidden = useMemo(() => parseHidden(hiddenText, columns), [hiddenText, signature]); // signaturen ER kolonnesættet
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+  const order = useMemo(() => parseOrder(storedOrder, defaultOrder), [storedOrder, orderSignature]);
+
+  const setHidden = useCallback(
+    (keys: readonly string[], hide: boolean) =>
+      updateUiPref(hiddenKey, changeHidden(keys, hide, columns, deviceText)).then(isSaved),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+    [hiddenKey, signature, deviceText],
+  );
+  const move = useCallback(
+    (key: string, shown: readonly string[]) => updateUiPref(orderKey, changeOrder(key, shown, defaultOrder)).then(isSaved),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
+    [orderKey, orderSignature],
+  );
+  const reset = useCallback(
+    () =>
+      Promise.all([updateUiPref(hiddenKey, () => ""), storedOrder ? updateUiPref(orderKey, () => "") : ("saved" as const)]).then(
+        (states) => states.every(isSaved),
+      ),
+    [hiddenKey, orderKey, storedOrder],
+  );
+  const retry = useCallback(() => void retryUiPrefs(), []);
+
+  const states = [hiddenState, orderState];
+  const problem = states.includes("too_long") ? "too_long" : states.some((s) => s === "failed" || s === "local") ? "failed" : null;
+  const changed = serializeOrder(order, defaultOrder) !== "" || serializeHidden(hidden, columns) !== "";
+  return { hidden, order, changed, problem, setHidden, move, reset, retry };
+}

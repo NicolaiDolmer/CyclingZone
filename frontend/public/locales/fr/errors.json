@@ -320,6 +320,7 @@
     "ui_prefs_read_failed": "Tes choix d'affichage n'ont pas pu être chargés. La page utilise ses réglages par défaut.",
     "ui_prefs_unavailable": "Pour l'instant, ton choix d'affichage est gardé sur cet appareil seulement.",
     "ui_prefs_write_failed": "Ton choix d'affichage n'a pas pu être enregistré. Réessaie dans un instant.",
+    "ui_prefs_conflict": "Ton choix d'affichage a été modifié sur un autre appareil. Ta modification a été ajoutée par-dessus.",
     "saved_filter_name_empty": "Donne un nom au filtre",
     "saved_filter_name_too_long": "Le nom peut contenir jusqu'à 50 caractères",
     "saved_filter_too_large": "Ce filtre a trop de réglages pour être enregistré",
@@ -335,5 +336,13 @@
     "email_prefs_invalid": "Ces choix d’e-mail ne sont pas valides.",
     "email_prefs_failed": "Je n’ai pas pu enregistrer tes choix d’e-mail. Réessaie.",
     "previous_date_settling": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé."
+  },
+  "dataState": {
+    "title": "Le chargement a échoué",
+    "description": "Rien n'a été perdu. Réessaie ou reviens en arrière.",
+    "network": "Impossible de joindre le serveur. Rien n'a été perdu. Vérifie ta connexion et réessaie.",
+    "waiting": "Le serveur a demandé une courte pause. Réessaie dans un instant.",
+    "retry": "Réessayer",
+    "back": "Retour"
   }
 }

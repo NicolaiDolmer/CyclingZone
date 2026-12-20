@@ -56,6 +56,8 @@ updates:
       # (via fflate), som Vercel-buildet ikke kan løse, så hele frontend-
       # deployet fejler. Ikke en major-ignore. #6626 - review 2027-01-14
       # Genbekraeftet 14/12: npm har ingen version efter 1.0.3.
+      # 19/12 (#9597): 1.4.0 inliner fflate og importerer kun sine wasm-filer,
+      # saa frontend bumpes direkte til 1.4.0 (uden for ignore-intervallet).
       - dependency-name: "@vercel/og"
         versions: [">1.0.1 <1.1.0"]
       # Generel major-politik (ejer 14/12, #9289): major-spring ignoreres her og

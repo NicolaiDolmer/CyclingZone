@@ -1,7 +1,7 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
-import { PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
+import { PLANNING_PREVIEW_TODAY, PLANNING_SEASON_SEED, planningSelectionSeed } from "../../src/preview/planningWorkbenchMock.ts";
 
 // #9504: en ryddet trup kan gemmes på den nye planlægningsside, og gemmet fortæller serveren, at
 // løbet er ryddet (så assistenten ikke fylder det igen). Kører på dansk (stabilizePage).
@@ -36,6 +36,8 @@ async function openPage(page: Page, { path = "/planning/workbench", cleared = []
   await answer("**/api/races/selection/bulk", () => ({}));
   await answer("**/api/races/selection/season**", () => PLANNING_SEASON_SEED);
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true } }));
+  // Fast ur: samme dag som prøvedataens "i dag", så ugedagen ikke ændrer listen (#9504).
+  await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
   await login(page);
   await page.goto(path);
   return saves;

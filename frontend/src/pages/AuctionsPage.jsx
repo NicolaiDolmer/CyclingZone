@@ -42,11 +42,13 @@ import {
   isManagerSeller,
   getAuctionLeaderId,
   getAuctionLeaderName,
+  getFinishedAuctionWinner,
   getAuctionSellerLabel,
   computeWorstCaseReservation,
   isOverbidForMe,
 } from "../lib/auctionLogic";
 import { useAuctionBidding } from "../lib/useAuctionBidding";
+import { useAuctionDeepLink } from "../lib/auctionDeepLink.ts";
 import { formatNumber } from "../lib/intl";
 import { resolveApiError } from "../lib/apiError";
 import { computeBidValueDelta, getRiderSalary, getRiderMarketValue, formatCz } from "../lib/marketValues.js";
@@ -222,6 +224,18 @@ function TimeLeft({ end, status }) {
 
 // Status under højeste bud i arket: Du fører (grøn), Overbudt (rød), ellers føreren.
 function AuctionStatusLine({ auction, myTeamId, t, className = "" }) {
+  // #8784: en push kan åbne en afsluttet auktion. Den har en vinder, ikke en fører.
+  if (auction.status === "completed") {
+    const { id: winnerId, name: winnerName } = getFinishedAuctionWinner(auction);
+    if (winnerId && winnerId === myTeamId) {
+      return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:leader.wonByYou")}</span>;
+    }
+    return (
+      <span className={`block truncate text-3xs leading-tight text-cz-3 ${className}`}>
+        {winnerName ? t("auctions:leader.wonBy", { name: winnerName }) : winnerId ? <Skeleton className="h-3 w-20" /> : t("auctions:leader.endedNoBids")}
+      </span>
+    );
+  }
   if (getAuctionLeaderId(auction) === myTeamId) {
     return <span className={`block text-3xs leading-tight text-cz-success ${className}`}>{t("auctions:status.leading")}</span>;
   }
@@ -484,7 +498,7 @@ function ProxyControls({ bidding, t }) {
 
 // Bundarket (wireframe 02c punkt 6): højeste bud, dit bud, værdi, rating og
 // potentiale, nyt bud med minimum, én gold-knap (Byd), Autobud og Åbn profil.
-function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy = false }) {
+function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy = false, startWithBid = false }) {
   const { t, i18n } = useTranslation(["auctions", "common", "riders"]);
   const typeLabel = useTypeColumnLabel();
   const { r, canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
@@ -502,13 +516,19 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
     proxyOpenedForRef.current = auction.id;
     if (startWithProxy && canProxy) setProxyExpanded(true);
   }, [auction.id, startWithProxy, canProxy, setProxyExpanded]);
+  // #8784: "Byd igen" i en push åbner kun budfeltet. Buddet afgives altid her.
+  const bidFieldRef = useRef(/** @type {HTMLLabelElement | null} */ (null));
+  useEffect(() => {
+    if (startWithBid) bidFieldRef.current?.querySelector("input")?.focus();
+  }, [auction.id, startWithBid]);
   return (
     <TableSheet open={!covered} onClose={onClose} title={riderName} closeLabel={t("auctions:sheet.close")}>
       <div data-testid="auction-sheet" className="flex flex-col gap-3">
         <p className="flex items-center justify-between gap-2 text-xs text-cz-3">
           <span className="flex items-center gap-2">
             {r?.nationality_code && <NationCell code={r.nationality_code} flagOnly />}
-            {t("auctions:sheet.meta", { seller: getAuctionSellerLabel(auction), age: age ?? "—" })}
+            {/* #9580: ukendt alder giver ingen "— år"; kun sælgeren står der. */}
+            {age != null ? t("auctions:sheet.meta", { seller: getAuctionSellerLabel(auction), age }) : getAuctionSellerLabel(auction)}
           </span>
           <span className="flex items-center gap-1.5">
             <TimeLeft end={auction.calculated_end} status={auction.status} />
@@ -527,7 +547,8 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
         </p>
         <dl className="border-y border-cz-border py-1">
           <SheetFact label={t("auctions:table.highestBid")}>
-            {formatCz(auction.current_price ?? 0)}
+            {/* Kontrol 18/12: en afsluttet auktion uden bud har intet højeste bud, kun en udbudspris; linjen under siger det. */}
+            {auction.status === "completed" && !getFinishedAuctionWinner(auction).id ? null : formatCz(auction.current_price ?? 0)}
             <AuctionStatusLine auction={auction} myTeamId={ctx.myTeamId} t={t} className="text-2xs" />
           </SheetFact>
           {auction.myHighestBid ? (
@@ -565,7 +586,7 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             <BidRoomBlockNotice reason={bidRoom.reason} squad={bidRoom.academySquad} max={bidRoom.academyMax} t={t} />
           ) : (
             <div className="flex flex-col gap-2">
-              <label className="flex flex-col gap-1 text-xs text-cz-2">
+              <label ref={bidFieldRef} className="flex flex-col gap-1 text-xs text-cz-2">
                 {t("auctions:sheet.newBid", { amount: formatNumber(minBid) })}
                 <AmountInput
                   value={bidAmount}
@@ -603,7 +624,9 @@ function AuctionSheet({ auction, ctx, onClose, covered = false, startWithProxy =
             </div>
           )
         ) : (
-          <p className="text-xs text-cz-3">{isSeller ? t("auctions:bid.sellerLabel") : "—"}</p>
+          // #8784: en afsluttet auktion har intet budfelt og heller ingen tom streg.
+          // #9580: din egen rytter uden budfelt viser heller ingen streg; arket slutter bare.
+          isSeller ? <p className="text-xs text-cz-3">{t("auctions:bid.sellerLabel")}</p> : null
         )}
         {r?.id && (
           <Link to={`/riders/${r.id}`} className={`${buttonClass({ variant: "secondary", size: "sm" })} w-full justify-center`} data-testid="auction-open-profile">
@@ -687,7 +710,10 @@ export default function AuctionsPage() {
   const [sheetAuctionId, setSheetAuctionId] = useState(/** @type {string | null} */ (null));
   // Ejer 4/12: "+ Autobud" i rækken åbner arket med autobud-feltet klar.
   const [sheetProxy, setSheetProxy] = useState(false);
-  const openAuctionSheet = (/** @type {string} */ id, proxy = false) => { setSheetProxy(proxy); setSheetAuctionId(id); };
+  const [sheetBid, setSheetBid] = useState(false);
+  const openAuctionSheet = (/** @type {string} */ id, proxy = false, bid = false) => { setSheetProxy(proxy); setSheetBid(bid); setSheetAuctionId(id); };
+  // #8784: en push åbner netop sin auktion (?auction=…), også når den er afsluttet.
+  const finishedAuction = useAuctionDeepLink({ auctions, loading, openId: sheetAuctionId, onOpen: (id, bid) => openAuctionSheet(id, false, bid) });
   // "Live bud"-feed kan slås fra (#1510406001751363584) — default synligt, husket i localStorage.
   const [showFeed, setShowFeed] = useState(
     () => typeof window === "undefined" || localStorage.getItem("cz-auctions-show-feed") !== "0",
@@ -1152,7 +1178,7 @@ export default function AuctionsPage() {
     }
     openAuctionSheet(id, proxy);
   };
-  const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? null : null;
+  const sheetAuction = sheetAuctionId ? auctions.find(a => a.id === sheetAuctionId) ?? finishedAuction : null;
   const bidCtx = {
     myTeamId, myBalance, reservedBalance, seniorCount: currentRiderCount, seniorLeads: myLeadingAuctions.filter(holdsSeniorSeat).length, academySquadCounts, seasonYear, scouting,
     handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
@@ -1190,6 +1216,7 @@ export default function AuctionsPage() {
           ctx={bidCtx}
           covered={!!bidConfirm || !!raceConfirm}
           startWithProxy={sheetProxy}
+          startWithBid={sheetBid}
           onClose={() => setSheetAuctionId(null)}
         />
       )}

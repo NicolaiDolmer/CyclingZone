@@ -29,6 +29,10 @@ export const CALIBRATION = Object.freeze({
   // deriveAbilities() kaldes uden asOfYear fra backfillCores.js og
   // starterSquadAllocator.js, så literalen her var den faktiske default i prod.
   asOfYear: LAUNCH_REFERENCE_YEAR,
+  // #9545 1A (ejer 18/12): bestyrelsens holdprofil kaldes balanceret, når de to bedste
+  // grupper ligger højst så tæt (point) på et hold med felter udfyldt fra evnerne.
+  // Én konstant, så grænsen er nem at justere efter ejerens før/efter.
+  boardProfileNearTieMargin: 1,
 });
 
 // ── Evne-niveau KONTRAST-FORSTÆRKNING (§5-B, #1122 — "A+B") ───────────────────

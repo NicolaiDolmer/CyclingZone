@@ -1,5 +1,5 @@
 import { PUBLIC_ROADMAP_CATEGORY_FILTER } from "../lib/roadmapVoting.js";
-import { useState, useEffect, useLayoutEffect, useId, useRef, Suspense } from "react";
+import { useState, useEffect, useLayoutEffect, useId, useRef, useCallback, Suspense } from "react";
 import { Outlet, Link, NavLink, useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase, authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
@@ -36,6 +36,7 @@ import {
   ArrowUpIcon, AlertTriangleIcon, CheckIcon, RefreshIcon,
 } from "./ui/icons";
 import Skeleton from "./ui/Skeleton";
+import { ToastViewport } from "./ui/Toast.jsx"; // #9504
 import { readAcademyMenuVisibility } from "../lib/featureFlagRequests.ts";
 import { readCachedAcademyNav, writeCachedAcademyNav } from "../lib/academyNavVisibility";
 import { facilitiesNavItem } from "../lib/facilitiesNavVisibility";
@@ -45,6 +46,7 @@ import { useScoutingCentral } from "../lib/useScoutingCentral";
 import { pathMatchesNavItem } from "../lib/navMatching.js";
 import { buildNavBadgeCounts, resolveNavBadgeCount, formatNavBadgeCount } from "../lib/navBadges.js";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
+import { confirmLeave, forgetLeave } from "../lib/leaveGuard.ts"; // #9504
 import { subscribeUnreadSync } from "./notifications/unreadSync.js"; // #6473
 import {
   loadPatchNotesMeta, isPatchNotesUnread, readLastSeenPatchNotes, writeLastSeenPatchNotes,
@@ -71,6 +73,7 @@ import { SENTENCE_CASE_FLAG_KEY, isSentenceCaseOn, applySentenceCase, resolveSen
 import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts"; // #8725, #9153
 import { isGroupOpen, openActiveGroup, summarizeGroupSignals, withoutQuickNavItems, movePlanningIntoClubhouse } from "../lib/navOpenGroups.ts"; // #8816, #9153
 import { useAppBadge } from "../pwa/appBadge.ts"; // #6584
+import { countUnreadMessages } from "../data/unreadMessages.ts"; // #9514
 import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
@@ -106,7 +109,8 @@ const API = import.meta.env.VITE_API_URL;
 // tre kort-kolonner) — den capper selv på 1600px, shellen må bare ikke klemme
 // den ned i max-w-6xl.
 // #5519: U23 team- og Junior team-siderne er T2 som /team (samme DataTable).
-const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/standings", "/resultater", "/race-centre", "/academy", "/roadmap/contributions", ...YOUTH_SQUAD_PATHS]);
+// #9504: "/planning/workbench" er den nye planlægningsside (T2, samme 1600px-cap som "/planning").
+const WIDE_CONTENT_ROUTES = new Set(["/riders", "/watchlist", "/auctions", "/team", "/transfers", "/training", "/planning", "/planning/workbench", "/standings", "/resultater", "/race-centre", "/academy", "/roadmap/contributions", ...YOUTH_SQUAD_PATHS]);
 // #2849 bølge 4: T3-profil/detalje-sider (PAGE_TEMPLATES.md) ejer hele fladen —
 // hero-båndet skal bleede edge-to-edge (til sidebar-kanten), og siden sætter selv
 // indre max-w-5xl + padding. Layout-containeren dropper derfor padding + cap helt
@@ -359,6 +363,17 @@ async function fetchUnreadCount(userId) {
     .eq("user_id", userId)
     .eq("is_read", false);
   return count || 0;
+}
+
+// #9514: tallet vises straks som på main; er beskeder samlet, rettes det bagefter,
+// så en samlet linje tæller som én. Intet venter på kontaktens svar.
+let unreadRefineSeq = 0;
+function applyUnread(userId, raw, setUnread) {
+  setUnread(raw);
+  const seq = ++unreadRefineSeq;
+  void countUnreadMessages(userId, raw).then((n) => {
+    if (seq === unreadRefineSeq && n !== raw) setUnread(n);
+  }).catch(() => {}); // catch-ok: uden svar står tallet som på main
 }
 
 // #4118/#3451: nav-prikkens kilde — ÉT let kald, ikke et N+1-opslag pr.
@@ -745,6 +760,8 @@ function SidebarContent({ onNav, navigate, team, balance, marketBalance, onlineC
 /** @param {{ viewerId?: string }} [props] */
 export default function Layout({ viewerId } = {}) {
   const { t } = useTranslation("common");
+  const [signOutError, setSignOutError] = useState(false); // #9504
+  const dismissSignOutError = useCallback(() => setSignOutError(false), []);
   const navigate = useNavigate();
   const location = useLocation();
   const [session, setSession]               = useState(/** @type {import("@supabase/supabase-js").Session | null} */ (null));
@@ -834,9 +851,9 @@ export default function Layout({ viewerId } = {}) {
   // /api/inbox/pending), IKKE en ny beregning; hooket polyfetcher + realtime-
   // opdaterer sig selv (useRealtimeRefetch), så badgen forsvinder automatisk
   // når alle tilbud er besvaret uden ekstra wiring her.
-  const { pending: pendingActions } = useActionSummary();
+  const { pending: pendingActions, confirmed: actionsConfirmed } = useActionSummary();
   const badgeCounts = buildNavBadgeCounts({ unread, pendingOffersCount: pendingActions.counts.total });
-  useAppBadge(unread); // #6584: app-ikonets badge = samme ulæst-tal som menuen
+  useAppBadge(actionsConfirmed ? pendingActions.counts.total : null); // #8784: app-ikonets tal = "Skal handles"
   // #4983: den synlige paamindelse foer udtagelsesfristen. Read-only og
   // fail-safe: uden svar er tonen "none", og navigationen ser ud som foer.
   const { reminder: selectionReminder } = useSelectionReminder();
@@ -936,7 +953,7 @@ export default function Layout({ viewerId } = {}) {
         });
       }
       setTeamLoaded(true);
-      setUnread(await fetchUnreadCount(session.user.id));
+      applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
 
       if (!API) { console.error("VITE_API_URL is not set — presence/streak calls skipped"); return; }
       const h = await authHeaders();
@@ -986,7 +1003,7 @@ export default function Layout({ viewerId } = {}) {
             window.dispatchEvent(new Event(LOCKED_SALES_REFRESH_EVENT));
             refreshMarketBalance();
           }
-          setUnread(await fetchUnreadCount(session.user.id));
+          applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
           const { data: t } = await supabase.from("teams").select("balance").eq("user_id", session.user.id).maybeSingle();
           if (t) setBalance(t.balance);
         })
@@ -1034,7 +1051,7 @@ export default function Layout({ viewerId } = {}) {
   useEffect(() => {
     if (!session) return;
     return subscribeUnreadSync(async () => {
-      setUnread(await fetchUnreadCount(session.user.id));
+      applyUnread(session.user.id, await fetchUnreadCount(session.user.id), setUnread);
     });
   }, [session]);
 
@@ -1127,19 +1144,29 @@ export default function Layout({ viewerId } = {}) {
     } });
   }, [session]);
 
-  // #3012: supabase-js's signOut({ scope: "global" }, default) rydder ALTID
-  // den lokale session først, selv når server-siden revoke fejler (fx
-  // netværksfejl) — se GoTrueClient._signOut. Spilleren bliver derfor korrekt
-  // logget ud lokalt uanset, så der er intet UI at rulle tilbage og ingen
-  // besked der ville nå frem (siden skifter med det samme). Fejlen skal dog
-  // stadig kunne ses — før forsvandt den sporløst.
+  // #3012/#9504: svarer serveren ikke, returnerer auth-js { error } og BEHOLDER sessionen på enheden (den
+  // globale udlogning). Spilleren har bedt om at logge ud, så enheden logges da ud lokalt, hvad der ikke
+  // kræver netværk. Fejlen meldes stadig. Er sessionen der alligevel, bliver spilleren på siden, og et ja
+  // til at forlade ugemte ændringer gælder ikke længere.
   async function signOut() {
+    if (!confirmLeave()) return; // #9504: spørg, mens et nej stadig kan beholde sessionen
+    setSignOutError(false);
     // #6590: slet enhedens push-abonnement foer sessionen forsvinder (hoejst 1,5 s).
     await import("../pwa/push/pushApi.ts").then((m) => m.forgetPushOnThisDevice()).catch(() => {});
     clearAccountFloor(); // #8968
     clearDashboardReserveHints(); // #9181
-    const { error } = await supabase.auth.signOut();
-    if (error) reportActionFailure("auth_sign_out", { reason: error.message });
+    const { error } = await supabase.auth.signOut().catch((err) => ({ error: err }));
+    if (error) {
+      reportActionFailure("auth_sign_out", { reason: error.message });
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      // Kan enheden ikke bekræfte, at sessionen er væk, er spilleren stadig logget ind: ja'et glemmes, og fejlen vises.
+      const stillIn = await supabase.auth.getSession().then(({ data }) => !!data?.session, () => true);
+      if (stillIn) {
+        forgetLeave();
+        setSignOutError(true);
+        return;
+      }
+    }
     navigate("/login");
   }
 
@@ -1211,6 +1238,11 @@ export default function Layout({ viewerId } = {}) {
           footer, uses a fixed z-index and was left below it). z-nav keeps the
           sidebar above sticky page content while staying under dropdown-tier
           portals/modals/toasts. */}
+      {/* #9504: Log ud lykkedes ikke, og spilleren er stadig logget ind. */}
+      <ToastViewport
+        toasts={signOutError ? [{ id: "sign-out", tone: "danger", title: t("networkError") }] : []}
+        onDismiss={dismissSignOutError}
+      />
       <aside className="hidden md:flex flex-col w-52 shrink-0 bg-cz-sidebar border-r border-cz-sidebar-border fixed top-0 left-0 h-full z-nav">
         <SidebarContent {...sidebarProps} onNav={() => {}} />
       </aside>

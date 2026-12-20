@@ -10,6 +10,8 @@
 // importere backend-kode). Kopien holdes aerlig af en drift-test:
 // backend/lib/trainingPrograms.previewDrift.test.js fejler hvis de to afviger.
 
+import { injuredSlotsToday } from "../lib/training.js";
+
 const SLOTS = 5;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const INTENSITY = {
@@ -149,10 +151,13 @@ function previewWeek(seedTraining) {
     }
     if (i === 6) { days.push({ date, weekday, available: false, races: [], riders: {} }); continue; }
     const fx = fixtures[i];
-    const racers = fx ? ids.filter((_, idx) => idx % 3 === 0) : [];
+    // #9253: en skadet rytter hviler sine skadede felter og starter ikke (som motoren); ugens
+    // prognose sender skadede felter som restSlots for alle ryttere (trainingWeekForecast.js).
+    const injured = Object.fromEntries(ids.map((id) => [id, injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS, i)]));
+    const racers = fx ? ids.filter((id, idx) => idx % 3 === 0 && injured[id].length === 0) : [];
     const riders = Object.fromEntries(ids.map((id, idx) => [id, {
       raceSlots: racers.includes(id) ? fx.slots : [],
-      restSlots: i === 3 && idx === 1 ? [0, 1, 2, 3, 4] : [],
+      restSlots: i === 3 && idx === 1 ? [0, 1, 2, 3, 4] : injured[id],
     }]));
     const overrides = previewDayOverrideEnabled() ? previewDayOverrides.get(date) : null; // #8592
     const marks = previewDayOverrideEnabled() && i === 1 ? previewRuleMarks(seedTraining) : {}; // #8819 DO-10
@@ -267,14 +272,21 @@ const TODAY_WEEKDAY = () => WEEKDAYS[(new Date().getDay() + 6) % 7];
 function previewForecast(seedTraining) {
   const riders = {};
   const ids = Object.keys(seedTraining.condition ?? {});
-  ids.forEach((id, index) => {
+  ids.forEach((id) => {
     const days = seedTraining.riderWeekPlans?.[id] ?? previewSeed();
     const entry = days[TODAY_WEEKDAY()] ?? { session: "endurance" };
     // #9157: en rytter i dagens loeb (racingToday) koerer loebet paa et af felterne, som i prod.
-    const raceSlots = index === 0 || seedTraining.racingToday?.[id] ? [2] : [];
+    // #9253 fund 4: KUN racingToday giver et loebsfelt, ellers siger overblikket "2 koerer loeb"
+    // mens 3 ryttere har en etape (den gamle `index === 0` gav seedets foerste rytter et loeb).
+    // #9253 fund 3: en skadet rytter starter ikke og hviler sine skadede felter (motoren). Prod-
+    // prognosen sender kun restSlots ved Ugeblokke/rotation (trainingWeekPlanForecast.js), saa
+    // dagsprognosen her sender dem heller ikke; hvilen taeller kun med i traetheden. At I dag viser
+    // en skadet rytters plan, er en produktfejl med egen opfoelgning (se previewFixtureRules.test.ts).
+    const injured = injuredSlotsToday(seedTraining.condition[id], new Date(), SLOTS);
+    const raceSlots = seedTraining.racingToday?.[id] && !injured.includes(2) ? [2] : [];
     let fatigue = Number(seedTraining.condition[id]?.fatigue ?? 40);
     for (let slot = 0; slot < SLOTS; slot += 1) {
-      const session = raceSlots.includes(slot) ? "race" : (entry.slots?.[slot] ?? entry.session);
+      const session = raceSlots.includes(slot) ? "race" : injured.includes(slot) ? "rest" : (entry.slots?.[slot] ?? entry.session);
       fatigue += PREVIEW_LOAD[session === "race" ? "race" : INTENSITY[session]] ?? 0;
     }
     fatigue = Math.max(0, Math.min(100, Math.round(fatigue)));

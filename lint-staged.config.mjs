@@ -22,7 +22,8 @@
 const escape = (f) => JSON.stringify(f);
 
 export default {
-  "frontend/**/*.{js,jsx}": (files) => `node frontend/node_modules/eslint/bin/eslint.js ${files.map(escape).join(" ")}`,
+  // #5271: .ts/.tsx med, så hooks-, dark mode- og RTL-vagten også gælder TypeScript.
+  "frontend/**/*.{js,jsx,ts,tsx}": (files) => `node frontend/node_modules/eslint/bin/eslint.js ${files.map(escape).join(" ")}`,
   "backend/**/*.js": (files) => `node backend/node_modules/eslint/bin/eslint.js ${files.map(escape).join(" ")}`,
   // #639 forward-guard: SQL string-literal lint catches unescaped apostrophes
   // (e.g. `claim'et` instead of `claim''et`) that would otherwise abort

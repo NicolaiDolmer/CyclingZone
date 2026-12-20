@@ -1,0 +1,24 @@
+{
+  "version": "7.659",
+  "date": "2026-12-20",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "switched_on",
+      "topic": "Inbox",
+      "area": "interface",
+      "en": {
+        "title": "One message when several riders sign",
+        "body": "Sign several academy riders and you get one message with every name and how long the contracts run. Open it to see each rider."
+      },
+      "da": {
+        "title": "Én besked, når flere ryttere skriver under",
+        "body": "Skriver flere akademiryttere under, får du én besked med alle navne og kontrakternes længde. Fold den ud for at se hver rytter."
+      },
+      "refs": [
+        9514
+      ]
+    }
+  ]
+}

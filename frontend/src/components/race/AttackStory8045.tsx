@@ -166,7 +166,7 @@ export default function AttackStoryReportLine({ line, current, cast, kmLabel, on
         <span className="text-sm text-cz-1">
           {attackStoryText(line, cast, t)}
           {line.mineIds.length > 0 && (
-            <span className="ml-1.5 inline-flex items-center rounded-cz bg-cz-1 px-1.5 py-0.5 align-middle text-xs font-semibold text-cz-body">
+            <span className="ms-1.5 inline-flex items-center rounded-cz bg-cz-1 px-1.5 py-0.5 align-middle text-xs font-semibold text-cz-body">
               {t("stagePageV2.story.you")}
             </span>
           )}

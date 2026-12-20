@@ -9,7 +9,7 @@
 // i renderCounter.test.ts.
 //
 // Kør (bygger først med den aktuelle CZ_REACT_COMPILER, så Playwright, kun desktop-chromium):
-//   CZ_REACT_COMPILER=off node scripts/render-count.mjs --repeat-each 3
+//   CZ_REACT_COMPILER=off node scripts/render-count.ts --repeat-each 3
 // Resultatet skrives som JSON til RENDER_COUNT_OUT (standard:
 // test-results/render-count-<tilstand>.json), og hver kørsel gemmer tilstanden.
 import { test, expect, type Page } from "@playwright/test";
@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import process from "node:process";
 import { installRenderCounter, type Stats } from "./renderCounter.ts";
-import { REACT_COMPILER_MODE_FILE, reactCompilerMode } from "../../vite-plugins/react-compiler.js";
+import { REACT_COMPILER_MODE_FILE, reactCompilerMode } from "../../vite-plugins/react-compiler.ts";
 import { installNetworkMocks, login, stabilizePage, json, raceResultsRoute } from "../e2e/fixtures.js";
 
 // Bygget og målingen læser samme miljøvariabel; tilstanden i dist tjekkes før
