@@ -120,6 +120,25 @@ test("two stages, the first one's own receipt is late: the slot between still tr
   assert.equal(await w.status(DAY), "complete");
 });
 
+test("first stage on the date's first slot: the press still stamps him, the slots between train before the second (Codex P1)", async (t) => {
+  const w = await world(t);
+  const first = await w.addRace(21, DAY, [{ day: 41, at: "10:00" }]);
+  const second = await w.addRace(22, DAY, [{ day: 44, at: "15:00" }]);
+  await w.enter(first);
+  await w.enter(second);
+  await w.open(DAY);
+  await w.press(DAY, DAY.at("08:00"));
+  assert.deepEqual(await w.ticks(RACER), {}, "nothing is free before his first stage");
+  await w.recover(DAY, first, 1, DAY.at("10:00"));
+  await w.runStage(first, 1, [RACER]);
+  await w.recover(DAY, second, 1, DAY.at("15:00"));
+  assert.deepEqual(await w.ticks(RACER), only(NORMAL, 42, 43), "the slots between his stages train before the second");
+  await w.runStage(second, 1, [RACER]);
+  await w.evening(DAY, DAY.at("19:00"));
+  assert.deepEqual(await w.ticks(RACER), raced(41, 44));
+  assert.equal(await w.status(DAY), "complete");
+});
+
 test("the first race is cancelled after the press: its slot and the one after train before the second (Codex P2)", async (t) => {
   const w = await world(t);
   const first = await w.addRace(21, DAY, [{ day: 42, at: "10:00" }]);
@@ -163,10 +182,10 @@ test("a youth stage on the date's first slot: nothing trains before it, and the 
   await w.enter(race);
   await w.open(DAY);
   const result = await w.press(DAY, DAY.at("08:00"));
-  assert.deepEqual(result.body.instantRiderIds, []);
+  // Codex P1: the press stamps him even though he has no free slot yet (as the bonus press always did).
+  assert.deepEqual(result.body.instantRiderIds, [RACER]);
   assert.deepEqual(await w.ticks(RACER), {});
-  // The bonus press stamps him even though he has no free slot yet.
-  await w.one("UPDATE training_train_now_locks SET instant_at=pressed_at WHERE rider_id=$1", [RACER]);
+  assert.deepEqual(await w.one("SELECT (instant_at IS NOT NULL) AS stamped FROM training_train_now_locks WHERE rider_id=$1", [RACER]), [{ stamped: true }]);
   const instant = await loadInstantConditions({ supabase: w.supabase, riderIds: [RACER], tickDate: DAY.tickDate });
   assert.equal(instant.get(RACER).fatigue, 20);
   assert.equal(instant.incompleteRiderIds.size, 0);

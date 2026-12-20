@@ -114,7 +114,11 @@ export function planWholeDayPress({ gameDays, riderIds, unresolvedSlotsByRider =
     (open ? waitingRiderIds : wholeDateRiderIds).push(id);
   }
   if (instant) {
-    const instantRiderIds = waitingRiderIds.filter((id) => daysByRider[id].length > 0);
+    // #9248 (Codex P1): in race-day order a rider whose first stage is on the date's first slot has
+    // nothing to settle now, but he still needs the stamp: the resume before his next stage only takes
+    // stamped riders, and the slots between his stages train there. Without the order, unchanged.
+    const instantRiderIds = waitingRiderIds.filter((id) => daysByRider[id].length > 0
+      || (chronological && !hasUnknownDay(slotsOf(unresolvedSlotsByRider, id))));
     const runs = days
       .map((gameDay) => ({ gameDay, riderIds: [...wholeDateRiderIds, ...instantRiderIds.filter((id) => daysByRider[id].includes(gameDay))] }))
       .filter((run) => run.riderIds.length > 0);

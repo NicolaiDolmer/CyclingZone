@@ -36,6 +36,13 @@ test("the press plan: only the slots before the stage in race-day order, every f
   assert.deepEqual(plan(true, [slot(42), slot(44)]).daysByRider.racer, [41]);
   assert.deepEqual(plan(true, [slot(null)]).daysByRider.racer, []);
   assert.deepEqual(plan(true, []).daysByRider.racer, DAYS);
+  // Codex P1: in race-day order a stage on the first slot leaves nothing to settle now, yet he is stamped
+  // so the resume before his next stage takes him; an unknown day still keeps him out, and without the
+  // order a rider with no free day stays unstamped as before.
+  assert.deepEqual(plan(true, [slot(41), slot(44)]).instantRiderIds, ["racer"]);
+  assert.deepEqual(plan(true, [slot(41), slot(44)]).runs.flatMap((run) => run.riderIds).includes("racer"), false);
+  assert.deepEqual(plan(true, [slot(null)]).instantRiderIds, []);
+  assert.deepEqual(plan(false, DAYS.map(slot)).instantRiderIds, []);
 });
 
 test("the stage's own session waits for receipts on every earlier slot of the date", () => {
