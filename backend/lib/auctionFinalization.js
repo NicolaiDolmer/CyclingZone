@@ -24,7 +24,7 @@ import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlace
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
-import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.js";
+import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
   FINANCE_REASON,
@@ -1951,7 +1951,7 @@ export async function finalizeExpiredAuctions({
   try {
     if (await isAuctionNoFall9390On(supabase)) await settleAllDeferredCharges9390(supabase);
   } catch (error) {
-    onError({ auctionId: null, error });
+    console.error("  ⚠️ #9390 settle-all:", error instanceof Error ? error.message : error);
   }
 
   return results;

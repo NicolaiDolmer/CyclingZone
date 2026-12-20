@@ -141,7 +141,7 @@ import {
   shiftCalculatedEnd,
 } from "../lib/marketPause.js";
 import { resolveProxyBids } from "../lib/proxyBidding.js";
-import { auctionNoFallCode, isAuctionNoFall9390On, FROZEN_START_CODE, RIDER_ON_AUCTION_CODE } from "../lib/auctionNoFall9390.js"; // #9390
+import { auctionNoFallCode, isAuctionNoFall9390On, FROZEN_START_CODE, RIDER_ON_AUCTION_CODE } from "../lib/auctionNoFall9390.ts"; // #9390
 import { marketGateResponse6181, canAffordAutoBid6181, canAffordAutoBidScoped2176, syncBidLeader6181, applySellerOutgoingAuctions6181, auctionStartCommitmentResponse6181, readBidContext6181, isLoweredProxy6181 } from "../lib/marketCommitment6181.js"; // #6181 PR 5
 import { projectAutoAcceptListings2176, projectAutoAcceptOffers2176, readMarketFlag2176, isMarketProtectionEnabled2176, isMarketAtomicPayments2176 } from "../lib/marketBeta2176.ts";
 import { releaseFeeAvailableResponse6181 } from "../lib/releaseFeeGate6181.js"; // #6181 dommer-fund

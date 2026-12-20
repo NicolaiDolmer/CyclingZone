@@ -112,6 +112,16 @@ for (const mode of MODES) {
       related_entity_id: auctionId, idempotency_key: `auction_winner:${auctionId}`,
     })]);
     assert.equal(await balance(db, BUYER), 200000);
+    // Over-committed (allowed today: a lowered autobid): the payment still lands,
+    // because the rider has already moved to the winner when it is made.
+    await db.query("UPDATE public.auctions SET status = 'completed' WHERE id = $1", [auctionId]);
+    const { auctionId: second } = await auction(db, { price: 50000 });
+    await db.query("UPDATE public.auctions SET current_price = 900000 WHERE id NOT IN ($1, $2)", [auctionId, second]);
+    await db.query("SELECT public.increment_balance_with_audit($1, -50000, $2::jsonb)", [BUYER, JSON.stringify({
+      type: "transfer_out", amount: -50000, reason_code: "auction_winner_payment", related_entity_type: "auction",
+      related_entity_id: second, idempotency_key: `auction_winner:${second}`,
+    })]);
+    assert.equal(await balance(db, BUYER), 150000);
   });
 
   test(`#9390 hole 2 (${mode}): a fixed expense waits until money is free`, async (t) => {
@@ -131,6 +141,14 @@ for (const mode of MODES) {
     await db.query("SELECT public.increment_balance_with_audit($1, -500000, $2::jsonb)",
       [BUYER, JSON.stringify({ type: "salary", amount: -500000, idempotency_key: "wage:1" })]);
     assert.equal(Number((await db.query("SELECT count(*) AS n FROM public.team_deferred_charges_9390")).rows[0].n), 1);
+    // The waiting debt counts against a new bid.
+    const { auctionId: other } = await auction(db, { bidder: OTHER, price: 1000 });
+    assert.match(await attempt(() => db.query("INSERT INTO public.auction_bids(auction_id, team_id, amount) VALUES ($1, $2, 2000)", [other, BUYER])),
+      /insufficient_available_balance/);
+    // A smaller, newer expense that would fit waits behind the older one.
+    await db.query("SELECT public.increment_balance_with_audit($1, -10000, $2::jsonb)",
+      [BUYER, JSON.stringify({ type: "upkeep", amount: -10000, idempotency_key: "upkeep:1" })]);
+    assert.equal(await balance(db, BUYER), 1000000);
     // Still locked: nothing is paid.
     assert.equal((await db.query("SELECT public.settle_deferred_charges_9390($1) AS n", [BUYER])).rows[0].n, 0);
     // The auction is paid and closes; then the expense is paid in full.
@@ -139,8 +157,8 @@ for (const mode of MODES) {
       related_entity_id: auctionId, idempotency_key: `auction_winner:${auctionId}`,
     })]);
     await db.query("UPDATE public.auctions SET status = 'completed' WHERE id = $1", [auctionId]);
-    assert.equal((await db.query("SELECT public.settle_all_deferred_charges_9390() AS n")).rows[0].n, 1);
-    assert.equal(await balance(db, BUYER), -300000);
+    assert.equal((await db.query("SELECT public.settle_all_deferred_charges_9390() AS n")).rows[0].n, 2);
+    assert.equal(await balance(db, BUYER), -310000);
     const row = (await db.query("SELECT amount, after_balance, metadata FROM public.finance_transactions WHERE idempotency_key = 'wage:1'")).rows[0];
     assert.equal(Number(row.amount), -500000);
     assert.equal(Number(row.after_balance), -300000);

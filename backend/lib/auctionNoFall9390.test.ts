@@ -2,7 +2,7 @@
 // auctionNoFall9390.pglite.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auctionNoFallCode, isAuctionNoFallValueOn, settleDeferredCharges9390 } from "./auctionNoFall9390.js";
+import { auctionNoFallCode, isAuctionNoFallValueOn, settleDeferredCharges9390 } from "./auctionNoFall9390.ts";
 
 test("#9390: only on/true turns the switch on", () => {
   assert.equal(isAuctionNoFallValueOn("on"), true);

@@ -11,7 +11,7 @@
 -- owner flips the switch. The switch is NOT seeded here.
 --
 --   1. Balance floor: no debit may leave a team below its auction commitment.
---      The winner's own payment is measured without that auction.
+--      The winner's own payment is exempt: it is the commitment being paid.
 --   2. Fixed expenses wait ("Udgiften venter, til der er penge fri"): a fixed
 --      expense that would breach the floor is stored and paid later, oldest first.
 --      Pending debt counts as committed money for new bids.
@@ -142,9 +142,11 @@ BEGIN
   IF p_delta < 0 AND public.is_deferrable_charge_9390(v_type) AND public.auction_no_fall_9390_on() THEN
     v_committed := public.team_auction_commitment_9390(p_team_id, NULL);
     v_key := nullif(p_finance_payload->>'idempotency_key', '');
+    -- A new expense also waits while older ones wait, so they are paid in order.
     IF v_committed > 0
        AND (v_key IS NULL OR NOT EXISTS (SELECT 1 FROM finance_transactions f WHERE f.idempotency_key = v_key))
-       AND (SELECT balance FROM teams WHERE id = p_team_id) + p_delta < v_committed THEN
+       AND ((SELECT balance FROM teams WHERE id = p_team_id) + p_delta < v_committed
+            OR public.team_deferred_debt_9390(p_team_id) > 0) THEN
       INSERT INTO team_deferred_charges_9390(team_id, delta, finance_payload, idempotency_key)
         VALUES (p_team_id, p_delta, p_finance_payload, coalesce(v_key, 'deferred_9390:' || gen_random_uuid()::text))
         ON CONFLICT (idempotency_key) DO NOTHING;
@@ -310,8 +312,10 @@ BEGIN
   PERFORM set_config('cyclingzone.audited_teams_9390',
     coalesce(current_setting('cyclingzone.audited_teams_9390', true), '') || ',' || NEW.team_id::text, true);
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW.team_id::text, 0));
+  -- The winner's own payment is the commitment being paid, never a breach of it.
+  -- Blocking it would leave the rider with an unpaid winner (the rider moves first).
   IF NEW.reason_code = 'auction_winner_payment' AND NEW.related_entity_type = 'auction' THEN
-    v_exclude := NEW.related_entity_id;
+    RETURN NEW;
   END IF;
   v_committed := public.team_auction_commitment_9390(NEW.team_id, v_exclude);
   IF v_committed > 0 AND coalesce(NEW.after_balance, (SELECT balance FROM public.teams WHERE id = NEW.team_id)) < v_committed THEN
