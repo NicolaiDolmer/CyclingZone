@@ -1821,16 +1821,18 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
   // Keep the sheet action on the right even when phone columns are reordered or hidden.
   const more = columns.find(col => col.key === "action").render;
   return standardAuctionColumns(columns).map(col => {
-    if (col.key === "bid") return { ...col, render: (a, i, view) => view.form === "full" ? more(a) : col.render(a, i, view) };
+    const render = col.render;
+    if (!render) return col;
+    if (col.key === "bid") return { ...col, render: (a, i, view) => view.form === "full" ? more(a) : render(a, i, view) };
     if (col.key !== phoneActionKey) return col;
     return {
       ...col,
       render: (a, i, view) => view.form === "phone" ? (
         <span className="inline-flex items-center gap-1">
-          {col.render(a, i, view)}
+          {render(a, i, view)}
           {more(a)}
         </span>
-      ) : col.render(a, i, view),
+      ) : render(a, i, view),
     };
   });
 }
