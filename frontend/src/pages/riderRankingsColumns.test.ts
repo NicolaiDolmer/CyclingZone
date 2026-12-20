@@ -26,6 +26,7 @@ import {
   standardColumnKeys,
   usesTableStandard,
 } from "./riderRankingsColumns.ts";
+import { normalizeMobileColumnKeys, mobileColumnsStorageKey } from "../components/ui/mobileTableColumns.ts";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { columnCounts } from "../components/ui/dataTable/tanstackTableModel.ts";
 import { UI_PREF_SCHEMA, parseUiPrefs } from "../lib/userUiPrefs.ts";
@@ -73,7 +74,6 @@ test("slukket: ulæseligt eller forkert formet lager giver standardvalget", () =
 
 test("slukket: siden bruger stadig den gamle kolonne-menu og sin egen nation-kolonne", () => {
   assert.match(pageSource, /standard\s*\?\s*buildColumnSheet\(/, "kolonnearket må kun bygges med tabelstandarden");
-  assert.match(pageSource, /\.\.\.\(standard \? \[\] : \[\{\s*key: "nation"/, "nation-kolonnen står som før, når standarden er slukket");
   assert.match(pageSource, /hiddenColumns=\{standard \? hiddenInView\(hiddenCols, showWins\) : null\}/, "uden standarden må tabellen ikke få skjulte kolonner");
   assert.match(pageSource, /dense=\{standard\}/, "rækkehøjden ændres kun med standarden");
 });
@@ -96,15 +96,25 @@ test("tændt: siden tegner med den fælles tabel og ikke med DataTable eller sin
   assert.doesNotMatch(pageSource, /from "\.\.\/components\/ui\/DataTable/, "DataTable må ikke importeres direkte");
 });
 
-test("tændt: navneblokken har intet fokusmål før rytteren, og aria-sort står ikke på «Nation Rytter»", () => {
-  const block = pageSource.slice(pageSource.indexOf("const riderColumn = standard"), pageSource.indexOf("    : {\n      key: RIDER_COLUMN_KEY"));
-  assert.ok(block.length > 0, "den standardiserede navneblok findes");
-  assert.match(block, /\{standardCountry\(rider\)\}/, "flaget i navneblokken er standardCountry (uden knap)");
-  assert.doesNotMatch(block, /rankingCountry\(rider\)/, "knap-flaget hører kun til den slukkede side");
-  assert.doesNotMatch(block, /^\s+sortKey:/m, "en sortKey ville sætte nationens aria-sort på den samlede overskrift");
-  assert.match(block, /aria-pressed=\{nationSortActive\}/, "nationens knap bærer selv sin tilstand");
-  const flag = pageSource.slice(pageSource.indexOf("function standardCountry"), pageSource.indexOf("export default function"));
-  assert.doesNotMatch(flag, /<button|<Tooltip/, "flaget i tabelstandarden er uden knap og uden Tooltip");
+const overview = [
+  "rider", "nation", "badges", "team", "points", "stage_wins", "gc_wins", "classic_wins",
+  "pts_wins", "mtn_wins", "young_wins", "total_wins", "prize_earned", "top3", "top10",
+];
+
+test("standardvisningen har præcis dagens kolonner i rækkefølge og kun trøjedage i reserve", () => {
+  const hidden = hiddenInView(readHiddenColumns(memoryStorage()), false);
+  const keys = sheetColumns(false, key => key).map(c => c.key);
+  assert.deepEqual(keys.filter(key => !hidden.has(key)), overview);
+  assert.deepEqual(keys.filter(key => hidden.has(key)), ["yellow_days", "green_days", "polka_days", "white_days"]);
+});
+
+test("telefonen beholder dagens kolonnenøgle og også et valg fra de skjulte trøjedage", () => {
+  const phone = (key: string) => ({ key, sticky: key === "rider", fold: ["nation", "badges", "team"].includes(key) });
+  const old = [...overview, "yellow_days", "green_days", "polka_days", "white_days"].map(phone);
+  const current = standardColumnKeys(false).map(phone);
+  const saved = ["prize_earned", "yellow_days", "top3"];
+  assert.equal(mobileColumnsStorageKey(current), mobileColumnsStorageKey(old));
+  assert.deepEqual(normalizeMobileColumnKeys(saved, current), saved);
 });
 
 test("tændt: sortering og kolonnevalg går gennem tabellens egne props", () => {
@@ -117,15 +127,15 @@ test("tændt: sortering og kolonnevalg går gennem tabellens egne props", () => 
 test("tændt: arket har alle kolonner i grupper, og navneblokken er låst", () => {
   const sheet = sheetColumns(false, (key) => key);
   assert.deepEqual(sheet.map((c) => c.key), STANDARD_COLUMNS.map((c) => c.key));
-  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.key), [RIDER_COLUMN_KEY]);
+  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.key), [RIDER_COLUMN_KEY, "nation"]);
   assert.deepEqual([...new Set(sheet.map((c) => c.group))], ["rider", "results", "wins", "jerseys"]);
   assert.equal(new Set(sheet.map((c) => c.key)).size, sheet.length, "ingen kolonne står to gange");
 });
 
-test("tændt: tælleren «Kolonner N/M» er 14 af 18 med standardvalget", () => {
+test("tændt: tælleren «Kolonner N/M» er 15 af 19 med standardvalget", () => {
   const hidden = defaultHiddenColumns();
   assert.deepEqual(sorted(hidden), JERSEY_DAYS);
-  assert.deepEqual(columnCounts(sheetColumns(false, (key) => key), hidden), { count: 14, total: 18 });
+  assert.deepEqual(columnCounts(sheetColumns(false, (key) => key), hidden), { count: 15, total: 19 });
   const sheet = buildColumnSheet({
     columns: sheetColumns(false, (key) => key),
     hidden,
@@ -133,8 +143,8 @@ test("tændt: tælleren «Kolonner N/M» er 14 af 18 med standardvalget", () => 
     groupLabel: (group) => COLUMN_GROUP_LABEL_KEYS[group] ?? group,
     label: "Vis kolonner",
   });
-  assert.equal(sheet.count, 14);
-  assert.equal(sheet.total, 18);
+  assert.equal(sheet.count, 15);
+  assert.equal(sheet.total, 19);
 });
 
 test("tændt: det gamle enhedsvalg er startpunktet (ingen mister et valg)", () => {
@@ -180,13 +190,13 @@ test("tændt: siden skriver ikke længere det gamle enhedsvalg (det flyttes til 
 test("tændt: ingen guld-tal; slukket er tallene som før (fælles regel på #9329)", () => {
   assert.match(pageCode, /const hotNumber = standard \? "text-cz-1" : "text-cz-accent-t";/);
   assert.equal((pageCode.match(/hot=\{hotNumber\}/g) ?? []).length, 3, "alle sejrs- og resultattal følger reglen");
-  assert.match(pageCode, /\$\{RANK_SLOT\}[^`]*i === 0 \? "text-cz-1"/, "nummer 1 står i tekstfarve med standarden");
+  assert.match(pageCode, /\$\{standard \? RANK_SLOT[^`]*i === 0 \? hotNumber/, "nummer 1 står i tekstfarve med standarden");
 });
 
 test("tændt: «Sejre» viser navneblokken, status, hold og de tre sejrstal", () => {
-  assert.deepEqual(standardColumnKeys(true), ["rider", "badges", "team", "gc_wins", "classic_wins", "total_wins"]);
+  assert.deepEqual(standardColumnKeys(true), ["rider", "nation", "badges", "team", "gc_wins", "classic_wins", "total_wins"]);
   const sheet = sheetColumns(true, (key) => key);
-  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.key), ["rider", ...WIN_VIEW_KEYS]);
+  assert.deepEqual(sheet.filter((c) => c.locked).map((c) => c.key), ["rider", "nation", ...WIN_VIEW_KEYS]);
 });
 
 test("tændt: «Sejre» skjuler resten gennem tabellens kolonnesynlighed", () => {

@@ -30,8 +30,8 @@ import {
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
-import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
+import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { updateUiPref, useUiPref, useUiPrefKnown } from "../lib/userUiPrefs.ts";
 import {
   WIN_COLS,
@@ -71,12 +71,21 @@ function deviceStorage() {
   }
 }
 
-// #9329 (tabelstandarden): navneblokkens faste pladser. Placering og nation har
-// samme bredde i overskrift og rækker, så «Nation» står over flagene og
-// «Rytter» over navnene.
 const RANK_SLOT = "inline-block w-8 shrink-0 text-end";
-// h-5: flagets trykflade (24 px) må ikke gøre rækken højere end tekstlinjen.
-const NATION_SLOT = "inline-flex h-5 w-14 shrink-0 items-center";
+
+// Nation står fast lige efter Rytter. Følg den faktiske bredde, også når
+// søgning, skrifter eller kolonnevalg ændrer den længste synlige navnecelle.
+/** @param {HTMLSpanElement | null} label */
+function pinNation(label) {
+  const header = label?.closest("th");
+  const table = header?.closest("table");
+  if (!header || !table) return;
+  const observer = new ResizeObserver(() => {
+    table.style.setProperty("--rider-width", `${header.getBoundingClientRect().width}px`);
+  });
+  observer.observe(header);
+  return () => observer.disconnect();
+}
 
 const OWNER_FILTERS = [
   { key: "all",     labelKey: "rankings.ownerAll" },
@@ -351,83 +360,36 @@ export default function RiderRankingsPage() {
   // (rang + rytternavn), fold-kolonner (nation/status/hold) der på mobil
   // samles ind i navnecellens underlinje, resten er numeriske sorterbare
   // kolonner der scroller under den pinnede navnekolonne.
-  const nationSortActive = sortKey === "nationality_code";
   // #9329: ingen guld-tal med tabelstandarden (fælles regel på #9329, ejer 17/12).
   // Slukket er tallene som før.
   const hotNumber = standard ? "text-cz-1" : "text-cz-accent-t";
-  const riderColumn = standard
-    ? {
-      // #9329 (P25): placering, nation og navn er én fast blok ved rul til siden.
-      // Nationen sorteres fra blokkens overskrift, så sorteringen er som før.
-      key: RIDER_COLUMN_KEY,
-      header: t("rankings.thRider"),
-      sticky: true,
-      // Ingen sortKey her: så ville aria-sort for nationen stå på den samlede
-      // overskrift. Nationens knap bærer selv sin tilstand (aria-pressed).
-      renderHeader: ({ sortDir: dir, onSort: sortBy }) => (
-        <span className="flex items-center gap-2">
-          <span className={RANK_SLOT} aria-hidden="true" />
-          <span className={NATION_SLOT}>
-            <button
-              type="button"
-              onClick={() => sortBy?.("nationality_code")}
-              aria-pressed={nationSortActive}
-              aria-description={t("common:table.sortable")}
-              className={`${SORT_BUTTON} ${nationSortActive ? "text-cz-1" : "hover:text-cz-2"}`}
-            >
-              {t("rankings.thNation")}
-              <span aria-hidden="true">{"\u2060"}</span>
-              <SortIndicator active={nationSortActive} dir={dir} />
-            </button>
-          </span>
-          <span>{t("rankings.thRider")}</span>
-        </span>
-      ),
-      // #9493: placeringen på hele listen, også når der søges.
-      render: (rider) => {
-        const i = rankIndexByRider.get(rider.id) ?? -1;
-        return (
-        <>
-          <span className={`${RANK_SLOT} font-data text-xs font-bold tabular-nums ${i === 0 ? "text-cz-1" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
-            {i + 1}
-          </span>
-          <span className={NATION_SLOT}>{standardCountry(rider)}</span>
-          <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
-            className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
-        </>
-        );
-      },
-    }
-    : {
-      key: RIDER_COLUMN_KEY,
-      header: t("rankings.thRider"),
-      sticky: true,
-      render: (rider) => {
-        const i = rankIndexByRider.get(rider.id) ?? -1;
-        return (
-        <>
-          <span className={`font-data text-xs font-bold ${i === 0 ? "text-cz-accent-t" : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
-            {i + 1}
-          </span>
-          <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
-            className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
-        </>
-        );
-      },
-    };
-
   const columns = [
-    riderColumn,
-    // #802: nation sorterbar (IOC-kode) som på rytterdatabasen. Med tabelstandarden
-    // står flaget i navneblokken ovenfor.
-    ...(standard ? [] : [{
+    {
+      key: RIDER_COLUMN_KEY,
+      header: standard ? <span ref={pinNation}>{t("rankings.thRider")}</span> : t("rankings.thRider"),
+      sticky: true,
+      render: (rider) => {
+        const i = rankIndexByRider.get(rider.id) ?? -1;
+        return (
+          <>
+            <span className={`${standard ? RANK_SLOT : ""} font-data text-xs font-bold ${i === 0 ? hotNumber : i < 3 ? "text-cz-2" : "text-cz-3"}`}>
+              {i + 1}
+            </span>
+            <RiderNameCell id={rider.id} firstname={rider.firstname} lastname={rider.lastname} stopPropagation
+              className="font-medium text-cz-1 hover:text-cz-accent-t transition-colors" />
+          </>
+        );
+      },
+    },
+    {
       key: "nation",
       header: t("rankings.thNation"),
       sortKey: "nationality_code",
-      fold: true,
+      sticky: standard,
+      fold: !standard,
       foldValue: rankingCountry,
-      render: rankingCountry,
-    }]),
+      render: standard ? standardCountry : rankingCountry,
+    },
     {
       key: "badges",
       header: t("rankings.thBadges"),
@@ -521,6 +483,27 @@ export default function RiderRankingsPage() {
       return { ...col, tight: isMobile, header, mobileHeader: header };
     })
     : columns;
+
+  // Ved 1440 px er der plads til alle standardtal, når sorteringspilen
+  // står under overskriften, og kun overskriften må bryde over flere linjer.
+  const tableColumns = standard ? visibleColumns.map(col => {
+    if (!("numeric" in col && col.numeric)) return { ...col, compact: true };
+    return {
+      ...col,
+      tight: true,
+      renderHeader: ({ sort, sortDir, onSort }) => (
+        <button
+          type="button"
+          className={`${SORT_BUTTON} relative whitespace-normal text-balance wrap-anywhere hyphens-auto ${sort === col.sortKey ? "text-cz-1" : "hover:text-cz-2"}`}
+          aria-description={t("common:table.sortable")}
+          onClick={() => onSort(col.sortKey)}
+        >
+          {col.header}
+          <SortIndicator active={sort === col.sortKey} dir={sortDir} below />
+        </button>
+      ),
+    };
+  }) : visibleColumns;
 
   // #8280 (P21): kontrollerne bor i ÉN titellinje inde i tabellens ramme. Valgene
   // står som ord (visning · division · pulje · ejer), søg yderst til højre, hold-valget bag
@@ -620,7 +603,11 @@ export default function RiderRankingsPage() {
   return (
     <div
       ref={fitRef}
-      className={standard ? "w-fit max-w-full" : undefined}
+      className={standard ? [
+        "w-fit max-w-full [&_tbody_td]:whitespace-nowrap",
+        "[&_th]:normal-case [&_th]:tracking-normal [&_th.text-right]:min-w-11",
+        "[&_tr>*:nth-child(2)]:left-(--rider-width) [&_tr>*:nth-child(2)]:min-w-0",
+      ].join(" ") : undefined}
       style={standard && heldWidth ? { minWidth: `min(${heldWidth}px, 100%)` } : undefined}
     >
       {!season ? (
@@ -631,7 +618,7 @@ export default function RiderRankingsPage() {
           hiddenColumns={standard ? hiddenInView(hiddenCols, showWins) : null}
           dense={standard}
           label={t("rankings.title")}
-          columns={visibleColumns}
+          columns={tableColumns}
           rows={filtered}
           rowKey={(rider) => rider.id}
           titleBar={titleBar}

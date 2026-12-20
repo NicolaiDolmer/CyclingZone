@@ -6,7 +6,7 @@
 // - Kontakten `tanstack_table_9074` slukket, eller telefon: som før. Kun de seks
 //   valgfri kolonner kan slås til og fra (loadColumnVisibility).
 // - Kontakten tændt på computer: alle kolonner står i kolonnearket i grupper,
-//   og navneblokken (placering, nation og navn) er låst.
+//   og navneblokken (placering, navn og nation) er låst.
 import type { SheetColumn } from "../components/ui/dataTable/tanstackTableModel.ts";
 import { mergeOwnedHiddenColumns, parseHiddenColumns } from "../lib/accountColumnChoice.ts";
 import type { UiPrefKey } from "../lib/userUiPrefs.ts";
@@ -79,7 +79,7 @@ export function usesTableStandard(engineOn: boolean, isMobile: boolean): boolean
   return engineOn && !isMobile;
 }
 
-/** Navneblokken: placering, nation og navn. Står fast og kan ikke slås fra. */
+/** Navneblokken: placering, navn og nation. Står fast og kan ikke slås fra. */
 export const RIDER_COLUMN_KEY = "rider";
 
 export const COLUMN_GROUPS = { rider: "rider", results: "results", wins: "wins", jerseys: "jerseys" } as const;
@@ -89,6 +89,7 @@ type CatalogColumn = { key: string; labelKey: string; group: string; locked?: bo
 /** Alle tabellens kolonner i tabellens rækkefølge. */
 export const STANDARD_COLUMNS: readonly CatalogColumn[] = [
   { key: RIDER_COLUMN_KEY, labelKey: "rankings.thRider", group: COLUMN_GROUPS.rider, locked: true },
+  { key: "nation", labelKey: "rankings.thNation", group: COLUMN_GROUPS.rider, locked: true },
   { key: "badges", labelKey: "rankings.thBadges", group: COLUMN_GROUPS.rider },
   { key: "team", labelKey: "rankings.thTeam", group: COLUMN_GROUPS.rider },
   { key: "points", labelKey: "rankings.colPoints", group: COLUMN_GROUPS.results },
