@@ -18,6 +18,7 @@ export async function isRiderTrack8737Enabled(supabase, { readStage = readFlagSt
   try {
     return evaluateRiderTrack8737Flag(await readStage(supabase, RIDER_TRACK_8737_FLAG_KEY));
   } catch {
+    // best-effort: et fejlet flag-opslag betyder slukket, saa tidslinjen gemmes som foer (#8737).
     return false;
   }
 }

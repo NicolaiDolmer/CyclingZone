@@ -84,6 +84,7 @@ function buildRiderTrackSafe(modules, input, v4Output, trace) {
       snapshotFrontSeconds: trace?.snapshot_front_seconds,
     });
   } catch {
+    // best-effort: sporet er ren observation (#8737); en fejl her maa aldrig vaelte etapen, saa etapen koerer uden spor.
     return null;
   }
 }
