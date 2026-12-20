@@ -1,6 +1,66 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveConsentSync } from "./consentSync.ts";
+import { mergeConsentDraft, resolveConsentSync, revokeStoredGrants } from "./consentSync.ts";
+
+const granted = {
+  analytics: true, marketing: true, email_marketing: true,
+  updated_at: "2026-12-07T10:00:00Z",
+};
+
+test("en marketing-ændring genindfører ikke analytics fra en gammel kladde eller et gammelt lager", () => {
+  const revoked = { ...granted, analytics: false };
+  const expected = { ...revoked, marketing: false };
+  assert.deepEqual(mergeConsentDraft(granted, { ...granted, marketing: false }, revoked), expected);
+  assert.deepEqual(mergeConsentDraft(revoked, expected, granted), expected);
+  assert.deepEqual(mergeConsentDraft(revoked, granted, revoked), granted);
+});
+
+test("samtidige afvisninger læser og skriver under samme lås uden at genaktivere hinanden", async () => {
+  let stored = granted;
+  const names: string[] = [];
+  let held = false;
+  let queue = Promise.resolve();
+  const locks = {
+    request(name: string, run: () => void) {
+      names.push(name);
+      queue = queue.then(() => {
+        held = true;
+        try { run(); } finally { held = false; }
+      });
+      return queue;
+    },
+  };
+  const read = () => {
+    assert.ok(held);
+    return stored;
+  };
+  const write = (value: typeof granted) => {
+    assert.ok(held);
+    stored = value;
+  };
+  const analytics = revokeStoredGrants({ ...granted, analytics: false }, read, write, locks);
+  const marketing = revokeStoredGrants({
+    ...granted, marketing: false, updated_at: "2026-12-01T10:00:00Z",
+  }, read, write, locks);
+  assert.equal(stored, granted);
+  await Promise.all([analytics, marketing]);
+  assert.deepEqual(names, ["cz_consent_v1", "cz_consent_v1"]);
+  assert.deepEqual(stored, { ...granted, analytics: false, marketing: false });
+});
+
+test("uden Web Locks gemmes en afvisning synkront og gentagne beskeder skriver ikke igen", async () => {
+  let stored = { ...granted, analytics: false };
+  let writes = 0;
+  const revoke = () => revokeStoredGrants({ ...granted, marketing: false }, () => stored, (value) => {
+    stored = value;
+    writes++;
+  }, null);
+  const done = revoke();
+  assert.deepEqual(stored, { ...granted, analytics: false, marketing: false });
+  await done;
+  await revoke();
+  assert.equal(writes, 1);
+});
 
 const accept = (at: string | null) => ({ analytics: true, updated_at: at });
 const decline = (at: string | null) => ({ analytics: false, updated_at: at });

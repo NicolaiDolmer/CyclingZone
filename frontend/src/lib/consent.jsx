@@ -9,14 +9,16 @@
 // forbrugere ikke sidder med en stale værdi.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { resolveConsentSync } from "./consentSync.ts";
+import {
+  mergeConsentDraft, newerTimestamp, optionalCategories, resolveConsentSync, revokeStoredGrants, withConsentLock,
+} from "./consentSync.ts";
 import { supabase } from "./supabase";
 import { useUserProfile } from "./userProfile.jsx";
 
 const STORAGE_KEY = "cz_consent_v1";
 const CONSENT_VERSION = 1;
 
-export const CONSENT_CATEGORIES = ["necessary", "analytics", "marketing", "email_marketing"];
+export const CONSENT_CATEGORIES = ["necessary", ...optionalCategories];
 
 const DEFAULT_DENIED = Object.freeze({
   version: CONSENT_VERSION,
@@ -79,18 +81,10 @@ const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CH
 // Holder ikke processen i live (Node/test); i browseren er det en no-op.
 /** @type {any} */ (channel)?.unref?.();
 
-const OPTIONAL_CATEGORIES = CONSENT_CATEGORIES.filter((category) => category !== "necessary");
-
 function isAtLeastAsNew(next, current) {
   if (!current?.updated_at) return true;
   if (!next?.updated_at) return false;
   return Date.parse(next.updated_at) >= Date.parse(current.updated_at);
-}
-
-function newerTimestamp(a, b) {
-  if (!a) return b;
-  if (!b) return a;
-  return Date.parse(a) >= Date.parse(b) ? a : b;
 }
 
 /**
@@ -101,12 +95,12 @@ function newerTimestamp(a, b) {
 export function mergeExternalConsent(next, current) {
   if (!next) return null;
   if (!current) return next;
-  if (OPTIONAL_CATEGORIES.every((category) => next[category] === current[category])) {
+  if (optionalCategories.every((category) => next[category] === current[category])) {
     return isAtLeastAsNew(next, current) ? next : null;
   }
   const merged = { ...current, updated_at: newerTimestamp(next.updated_at, current.updated_at) };
   let revoked = false;
-  for (const category of OPTIONAL_CATEGORIES) {
+  for (const category of optionalCategories) {
     if (current[category] === true && next[category] !== true) {
       merged[category] = false;
       revoked = true;
@@ -115,14 +109,9 @@ export function mergeExternalConsent(next, current) {
   return revoked ? merged : null;
 }
 
-/** Kategorierne, som beskeden siger nej til, mens det gemte valg stadig siger ja. */
-function deniedStoredGrants(incoming, stored) {
-  if (!incoming || !stored) return [];
-  return OPTIONAL_CATEGORIES.filter((category) => stored[category] === true && incoming[category] !== true);
-}
-
 function adoptExternalConsent(raw) {
   const incoming = normalize(raw);
+  if (!incoming) return;
   const next = mergeExternalConsent(incoming, liveConsent);
   if (next) {
     liveConsent = next;
@@ -134,13 +123,7 @@ function adoptExternalConsent(raw) {
   // andre bliver som i det gemte, ikke som i fanen. Så kan et nej hverken rulle
   // en accept tilbage eller genaktivere en anden kategori, og en genindlæsning
   // tænder aldrig telemetrien igen. Intet at slukke: ingen skrivning (ingen ping-pong).
-  const stored = readStoredConsent();
-  const denied = deniedStoredGrants(incoming, stored);
-  if (stored && denied.length > 0) {
-    const turnedOff = { ...stored, updated_at: newerTimestamp(incoming?.updated_at, stored.updated_at) };
-    for (const category of denied) turnedOff[category] = false;
-    writeStored(turnedOff);
-  }
+  void revokeStoredGrants(incoming, readStoredConsent, writeStored);
 }
 
 channel?.addEventListener("message", (event) => adoptExternalConsent(event.data));
@@ -151,11 +134,24 @@ if (typeof window !== "undefined") {
   });
 }
 
-function applyConsent(next, setConsent) {
+/** @param {ReturnType<typeof normalize>} [previous] */
+function applyConsent(next, setConsent, previous = null) {
   liveConsent = next;
   setConsent(next);
-  writeStored(next);
-  try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
+  const saved = withConsentLock((locked) => {
+    const stored = locked && previous && readStoredConsent();
+    if (stored) {
+      const merged = mergeConsentDraft(previous, next, stored);
+      if (liveConsent === next) {
+        liveConsent = merged;
+        setConsent(merged);
+      }
+      next = merged;
+    }
+    writeStored(next);
+    try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
+  });
+  return saved.then(() => next);
 }
 
 function writeStored(value) {
@@ -199,7 +195,7 @@ export function ConsentProvider({ children }) {
     // milepaele) respekterer den. Se consentSync.ts.
     const action = resolveConsentSync(local, remote);
     if (action === "use-remote") {
-      applyConsent(remote, setConsent);
+      void applyConsent(remote, setConsent);
       setBannerOpen(false);
     } else if (action === "push-local") {
       let cancelled = false;
@@ -214,10 +210,11 @@ export function ConsentProvider({ children }) {
     }
   }, [userId, profileReady, profile?.consent_preferences, updateProfile]);
 
-  const saveConsent = useCallback(async (partial) => {
-    const next = normalize({ ...(consent || DEFAULT_DENIED), ...partial, updated_at: nowIso() });
-    applyConsent(next, setConsent);
+  const saveConsent = useCallback(async (partial, replaceAll = false) => {
+    const draft = normalize({ ...(consent || DEFAULT_DENIED), ...partial, updated_at: nowIso() });
+    const saved = applyConsent(draft, setConsent, replaceAll ? null : consent);
     setBannerOpen(false);
+    const next = await saved;
     if (userId) {
       const { error } = await supabase
         .from("users")
@@ -230,8 +227,8 @@ export function ConsentProvider({ children }) {
     return next;
   }, [consent, userId, updateProfile]);
 
-  const acceptAll = useCallback(() => saveConsent({ analytics: true, marketing: true, email_marketing: true }), [saveConsent]);
-  const rejectAll = useCallback(() => saveConsent({ analytics: false, marketing: false, email_marketing: false }), [saveConsent]);
+  const acceptAll = useCallback(() => saveConsent({ analytics: true, marketing: true, email_marketing: true }, true), [saveConsent]);
+  const rejectAll = useCallback(() => saveConsent({ analytics: false, marketing: false, email_marketing: false }, true), [saveConsent]);
 
   const hasConsent = useCallback((category) => {
     if (category === "necessary") return true;

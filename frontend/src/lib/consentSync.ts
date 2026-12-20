@@ -13,6 +13,68 @@
 export type ConsentShape = { analytics?: boolean; updated_at?: string | null } | null | undefined;
 export type ConsentSyncAction = "use-remote" | "push-local" | "none";
 
+type ConsentLocks = { request(name: string, run: () => void): Promise<void> };
+
+// Alle faner skal tage samme lås, også når en fane gemmer et direkte valg.
+// Kun lageret venter. En tilbagetrækning i hukommelsen gælder straks.
+export async function withConsentLock(
+  update: (locked: boolean) => void,
+  locks?: ConsentLocks | null,
+): Promise<void> {
+  let started = false;
+  try {
+    const manager = locks === undefined ? globalThis.navigator?.locks : locks;
+    if (manager?.request) {
+      await manager.request("cz_consent_v1", () => {
+        started = true;
+        update(true);
+      });
+      return;
+    }
+  } catch (error) {
+    // En browser kan afvise låsen. Gentag aldrig en påbegyndt skrivning.
+    if (started) throw error;
+  }
+  update(false);
+}
+
+type Choices = { analytics: boolean; marketing: boolean; email_marketing: boolean };
+export const optionalCategories = ["analytics", "marketing", "email_marketing"] as const;
+
+// Banneret sender hele kladden. Et uændret ja må ikke genindføre et samtykke,
+// der er trukket tilbage i en anden fane, mens kladden var åben.
+export function mergeConsentDraft<T extends Choices>(previous: T, draft: T, stored: T): T {
+  const next = { ...draft };
+  for (const key of optionalCategories) {
+    if (draft[key] && previous[key]) next[key] = stored[key];
+  }
+  return next;
+}
+
+// En besked fra en anden fane må kun slukke. Kopiér aldrig dens øvrige ja'er.
+export function revokeStoredGrants<T extends Choices & { updated_at: string | null }>(
+  incoming: T,
+  read: () => T | null,
+  write: (value: T) => void,
+  locks?: ConsentLocks | null,
+): Promise<void> {
+  return withConsentLock(() => {
+    const stored = read();
+    if (!stored) return;
+    const denied = optionalCategories.filter((key) => stored[key] && !incoming[key]);
+    if (!denied.length) return;
+    const next = { ...stored, updated_at: newerTimestamp(incoming.updated_at, stored.updated_at) };
+    for (const key of denied) next[key] = false;
+    write(next);
+  }, locks);
+}
+
+export function newerTimestamp(a: string | null, b: string | null) {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
+}
+
 function isNewer(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a) return false;
   if (!b) return true;
