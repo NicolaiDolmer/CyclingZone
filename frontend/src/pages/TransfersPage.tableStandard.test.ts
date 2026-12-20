@@ -61,12 +61,12 @@ test("#9329 sortering og kolonnevalg går gennem tabellens model, ikke uden om d
   assert.match(call, /onSort=\{handleMarketSort\}/);
   // Kolonnevalget: de skjulte nøgler sendes til tabellen (TanStacks columnVisibility).
   assert.match(call, /hiddenColumns=\{standardDesktop \? marketColumnChoice\.hidden : null\}/);
-  // Med kontakten tændt fjerner siden ikke selv evnekolonner fra kolonnesættet.
-  assert.match(code, /useAbilityColumns\(standardOn \? ALL_ABILITY_KEYS : marketStats\)/);
+  // Kun standardtabellen på computer udvider evnerne og henter kontoens valg.
+  assert.match(code, /useAbilityColumns\(standardDesktop \? ALL_ABILITY_KEYS : marketStats\)/);
   // Arket er det fælles kolonneark, og valget gemmes på kontoen.
   assert.match(code, /const marketColumnSheet = buildColumnSheet\(\{/);
-  assert.match(code, /const marketColumnChoice = useMarketColumnChoice\(standardOn\);/);
-  assert.match(call, /columnsControl=\{columnsControl \?\? \(standardOn \? marketColumnSheet : abilityColumnsControl\(/);
+  assert.match(code, /const marketColumnChoice = useMarketColumnChoice\(standardDesktop\);/);
+  assert.match(call, /columnsControl=\{columnsControl \?\? \(standardDesktop \? marketColumnSheet : abilityColumnsControl\(/);
 });
 
 test("#9329 tabellen styrer selv bredde og rækkehøjde, og nation har sin egen kolonne", () => {
@@ -83,8 +83,6 @@ test("#9329 tabellen styrer selv bredde og rækkehøjde, og nation har sin egen 
   const name = code.slice(code.indexOf("function marketNameCell("), code.indexOf("function priceDeltaTitle("));
   assert.match(name, /<RiderNameCell\b/);
   assert.doesNotMatch(name, /<(NationCell|Flag)\b/);
-  // Kontoens valg hentes kun med kontakten tændt (slukket = intet nyt netværkskald).
-  assert.match(code, /useMarketColumnChoice\(standardOn\)/);
   // Siden sætter ikke selv den faste 240 px-boks.
   assert.doesNotMatch(code, /table-sticky-offset/);
 });

@@ -1311,8 +1311,8 @@ export default function TransfersPage() {
   const tableEngine = useTanstackTableEngine();
   const standardOn = tableEngine.on;
   const standardDesktop = standardOn && !isMobile;
-  const marketColumnChoice = useMarketColumnChoice(standardOn);
-  const marketAbilityCols = useAbilityColumns(standardOn ? ALL_ABILITY_KEYS : marketStats);
+  const marketColumnChoice = useMarketColumnChoice(standardDesktop);
+  const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
   // Gemte filtre gemmes på kontoen (SavedFilters, #9116).
@@ -2279,7 +2279,7 @@ export default function TransfersPage() {
                         />
                       ),
                     }}
-                    columnsControl={columnsControl ?? (standardOn ? marketColumnSheet : abilityColumnsControl({
+                    columnsControl={columnsControl ?? (standardDesktop ? marketColumnSheet : abilityColumnsControl({
                       visible: marketStats,
                       toggle: toggleMarketStat,
                       showAll: showAllMarketStats,

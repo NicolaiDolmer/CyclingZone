@@ -276,6 +276,26 @@ test.describe("computer 1440 x 900", () => {
   });
 });
 
+test("telefon 390 x 844: gemt kolonnevalg overlever at kontakten tændes", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium", "Telefonens tabel.");
+  // Enheden viser kun nogle af evnerne på computer. Telefonens valg er uafhængigt.
+  await setup(page, { flagOn: false, legacyVisible: ABILITY_KEYS.slice(0, 2) });
+  await openMarket(page, 390, 844);
+  await expect(page.getByRole("columnheader", { name: "Løn" })).toHaveCount(0);
+  await page.getByTestId("table-columns-open").click();
+  const salary = page.getByRole("dialog").getByRole("button", { name: "Løn" });
+  await salary.click();
+  await expect(salary).toHaveAttribute("aria-pressed", "true");
+
+  const second = await context.newPage();
+  await second.addInitScript((key) => localStorage.setItem(key, "1"), ENGINE_CACHE_KEY);
+  const { prefCalls } = await setup(second, { flagOn: true });
+  await openMarket(second, 390, 844);
+  await expect(second.getByRole("columnheader", { name: "Løn" })).toBeVisible();
+  expect(prefCalls).toEqual([]);
+  await second.close();
+});
+
 test("telefon 390 x 844: tabellen er præcis den samme med kontakten tændt som slukket", async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name === "desktop-chromium", "Telefonens tabel.");
   const snapshot = async (target: Page, flagOn: boolean) => {
@@ -284,9 +304,9 @@ test("telefon 390 x 844: tabellen er præcis den samme med kontakten tændt som 
     await target.goto("/transfers?tab=market");
     await expect(target.locator("table[data-sortable] tbody tr").first()).toBeVisible();
     if (flagOn) {
-      // Vent til kontakten er læst, og kontoens valg er hentet (så tabellen er i sin endelige form).
-      await expect.poll(() => prefCalls.length).toBeGreaterThan(0);
+      await expect.poll(() => target.evaluate((key) => localStorage.getItem(key), ENGINE_CACHE_KEY)).toBe("1");
     }
+    expect(prefCalls).toEqual([]);
     return target.evaluate(() => {
       const table = document.querySelector("table[data-sortable]") as HTMLElement;
       // Tabellens kort: titellinje, chips, tabel og tællelinje.
