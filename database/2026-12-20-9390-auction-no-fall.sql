@@ -104,17 +104,23 @@ LANGUAGE sql
 STABLE
 SET search_path TO 'public', 'pg_catalog'
 AS $$
-  -- Waiting debt only takes money no bid or autobid has reserved yet: it never
-  -- invalidates a ceiling reserved before the expense came. With E the excluded
-  -- auction's own commitment, the debt counts up to the slack beyond C_other + E,
-  -- so a bid up to E still passes and a raise above E must also cover the debt.
+  -- Two callers, two questions:
+  --  * No auction excluded (spend and debit checks, e.g. the discretionary
+  --    guard after the debit): the full debt counts, so a purchase can never
+  --    take money a waiting expense is owed.
+  --  * One auction excluded (bid checks, before the bid): the debt counts only
+  --    up to the slack beyond every reserved ceiling (C_other + E), so a bid or
+  --    autobid up to its own reserved E still passes, and a raise above E must
+  --    also cover the debt.
   WITH c AS (
     SELECT public.team_auction_commitment_9390(p_team_id, p_exclude_auction_id) AS other,
            public.team_auction_commitment_9390(p_team_id, NULL) AS total
   )
-  SELECT c.other + CASE WHEN NOT public.auction_no_fall_9390_on() THEN 0 ELSE
-           least(public.team_deferred_debt_9390(p_team_id),
-                 greatest(0, coalesce((SELECT balance FROM public.teams WHERE id = p_team_id), 0) - c.total))
+  SELECT c.other + CASE
+           WHEN NOT public.auction_no_fall_9390_on() THEN 0
+           WHEN p_exclude_auction_id IS NULL THEN public.team_deferred_debt_9390(p_team_id)
+           ELSE least(public.team_deferred_debt_9390(p_team_id),
+                      greatest(0, coalesce((SELECT balance FROM public.teams WHERE id = p_team_id), 0) - c.total))
          END
     FROM c
 $$;

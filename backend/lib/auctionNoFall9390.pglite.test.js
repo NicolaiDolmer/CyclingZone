@@ -149,8 +149,12 @@ for (const mode of MODES) {
     }
     assert.equal(await balance(db, BUYER), 1000000);
     const debt = (await db.query("SELECT public.team_market_commitment($1) AS c", [BUYER])).rows[0].c;
-    // The debt takes the free 200,000; it never eats into the 800,000 the lead holds.
-    assert.equal(Number(debt), 1000000, "the waiting expense counts against free money");
+    assert.equal(Number(debt), 1300000, "spend checks count the full waiting expense");
+    // Codex P1 (21a38ea): a voluntary purchase cannot take money the expense is owed,
+    // even though the discretionary guard measures after the debit.
+    assert.match(await attempt(() => db.query("SELECT public.increment_balance_with_audit($1, -100000, $2::jsonb)",
+      [BUYER, JSON.stringify({ type: "facility_purchase", amount: -100000, idempotency_key: "upgrade:1" })])),
+      /insufficient_available_balance/);
     // A second call with the same key does not store it twice.
     await db.query("SELECT public.increment_balance_with_audit($1, -500000, $2::jsonb)",
       [BUYER, JSON.stringify({ type: "salary", amount: -500000, idempotency_key: "wage:1" })]);
