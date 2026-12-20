@@ -129,7 +129,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 
 |Feature|State|Flag|SSOT|Epic|Verified|Note|
 |-|-|-|-|-|-|-|
-|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|Nøgler calm_inbox_9514, season_digest_9514: off; ejeren tænder.|
+|Alike messages become one in the inbox (`calm-inbox`)|building|-|-|#9514|2026-12-17|season_digest_9514: on for alle 20/12 efter ejer-ja (#9520). calm_inbox_9514: on for alle 20/12 efter ejer-ja (#9519).|
 
 ## billing
 

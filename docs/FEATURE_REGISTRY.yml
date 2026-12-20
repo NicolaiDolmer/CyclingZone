@@ -1976,7 +1976,7 @@ features:
     state: building
     epic: 9514
     verified: 2026-12-17
-    note: "Nøgler calm_inbox_9514, season_digest_9514: off; ejeren tænder."
+    note: "season_digest_9514: on for alle 20/12 efter ejer-ja (#9520). calm_inbox_9514: on for alle 20/12 efter ejer-ja (#9519)."
     decision: taend
     decide_by: 2026-12-25
 
