@@ -1746,14 +1746,14 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       header: t("auctions:table.value"),
       sortKey: "value",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2 [[data-table-form=table]_&]:px-1" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
     },
     {
       key: "salary",
       header: t("auctions:table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2 [[data-table-form=table]_&]:px-1" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
     },
     {
       key: "bidTime",
