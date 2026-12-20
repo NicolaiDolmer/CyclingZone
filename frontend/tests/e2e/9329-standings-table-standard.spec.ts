@@ -10,7 +10,7 @@
 // Rækkefølgen, op- og nedrykning og "dig"-markeringen er ens i begge tilstande.
 import { test, expect } from "./e2e-base.js";
 import { json } from "./fixtures.js";
-import { openStandings, TEAMS } from "./lib/standings-mobile-mock.ts";
+import { FOUNDERS, openStandings, TEAMS } from "./lib/standings-mobile-mock.ts";
 import type { Page, Route } from "@playwright/test";
 
 const DESKTOP = { width: 1280, height: 900 };
@@ -27,7 +27,7 @@ const ENGINE_CACHE_KEY = "cz-tanstack-table-9074";
  * Motoren vælges, før rækkerne tegnes, og skifter aldrig bagefter på samme side;
  * derfor sættes både svaret og det huskede svar før genindlæsningen.
  */
-async function setSwitch(page: Page, on: boolean) {
+async function setSwitch(page: Page, on: boolean, expectedValue = "1.480.000") {
   await page.unroute("**/api/feature-flags**");
   await page.route("**/api/feature-flags**", (route: Route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
@@ -36,7 +36,8 @@ async function setSwitch(page: Page, on: boolean) {
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [ENGINE_CACHE_KEY, on ? "1" : "0"]);
   await page.reload();
   await expect(page.locator("table tbody tr")).toHaveCount(TEAMS.length);
-  await expect(page.locator("table tbody")).toContainText("1.480.000");
+  await expect(page.locator("table tbody")).toContainText(expectedValue);
+  await page.evaluate(async () => { await document.fonts.ready; });
 }
 
 /** Logger ind og åbner stillingen med kontakten slukket eller tændt. */
@@ -84,7 +85,82 @@ async function tableFacts(page: Page) {
   });
 }
 
+// Et link med ellipsis kan være afkortet, selv om selve cellen passer.
+async function expectWholeCells(page: Page) {
+  const clipped = await page.locator("table").evaluate((table) => {
+    const frame = table.parentElement!.getBoundingClientRect();
+    const failures: string[] = [];
+    for (const cell of table.querySelectorAll<HTMLElement>("th, td")) {
+      const rect = cell.getBoundingClientRect();
+      if (!rect.width || rect.left < Math.max(0, frame.left) - 1 || rect.right > Math.min(innerWidth, frame.right) + 1) {
+        failures.push(`Uden for rammen: ${cell.innerText}`);
+      }
+      for (const el of [cell, ...cell.querySelectorAll<HTMLElement>("*")]) {
+        if (el.clientWidth && el.scrollWidth > el.clientWidth) {
+          failures.push(`${cell.innerText}: ${el.tagName} ${el.scrollWidth} > ${el.clientWidth}`);
+        }
+      }
+    }
+    return failures;
+  });
+  expect(clipped).toEqual([]);
+}
+
 test.describe("Stillingen på tabelstandarden (#9329)", () => {
+  for (const lens of ["standings", "strength"]) {
+    test(`1440 px: ${lens} har dagens kolonner i samme orden og hele navne og tal`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openStandings(page);
+      await setSwitch(page, false);
+      if (lens === "strength") {
+        await page.route("**/rest/v1/riders*", (route) => {
+          if (!route.request().url().includes("team_id=not.is.null")) return route.fallback();
+          return json(route, TEAMS.map(({ id }, i) => ({
+            id: i + 1, team_id: id, firstname: "Andreas", lastname: "Christiansen",
+            market_value: 12_345_678 - i, is_u25: true,
+          })));
+        });
+        await page.goto("/standings?view=strength");
+        await expect(page.locator("table tbody")).toContainText("Andreas Christiansen");
+      }
+      const headers = page.locator("table thead th");
+      const before = await headers.allTextContents();
+      expect(before).toHaveLength(lens === "strength" ? 8 : 7);
+      await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
+      await expectWholeCells(page);
+      await setSwitch(page, true, lens === "strength" ? "Andreas Christiansen" : "1.480.000");
+      await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
+      await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
+      await expect(headers).toHaveText(before);
+      await expectWholeCells(page);
+    });
+  }
+
+  test("390 px: gemt valg af podier overlever tænding og genindlæsning", async ({ page }) => {
+    await openWithSwitch(page, false, PHONE);
+    await page.getByRole("button", { name: /Kolonner|Columns/ }).first().click();
+    await page.getByRole("button", { name: /^(Podier|Podiums)$/ }).click();
+    const saved = () => page.evaluate(() => localStorage.getItem("cz:table-cols:v2:x25ve3"));
+    const choice = await saved();
+    expect(JSON.parse(choice ?? "null")).toEqual(["stageWins", "prize", "podiums"]);
+    await setSwitch(page, false);
+    const headers = page.locator("table thead th");
+    const before = await headers.allTextContents();
+    expect(before).toHaveLength(4);
+    expect(before.join(" ")).toMatch(/Podier|Podiums/i);
+    const rows = await rowSignature(page);
+    const facts = await tableFacts(page);
+    await setSwitch(page, true);
+    await expect(headers).toHaveText(before);
+    expect(await rowSignature(page)).toEqual(rows);
+    expect(await tableFacts(page)).toEqual(facts);
+    expect(await saved()).toEqual(choice);
+    // D-047 har intet motormærke. Gør samme side bred uden genindlæsning
+    // for at bevise, at den faktisk kørte med kontakten tændt.
+    await page.setViewportSize(DESKTOP);
+    await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
+  });
+
   test("kontakten slukket: den gamle tabel tegner stillingen som før", async ({ page }) => {
     await openWithSwitch(page, false, DESKTOP);
     const facts = await tableFacts(page);
@@ -256,7 +332,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     expect(on.rowHeights).toEqual(off.rowHeights);
     expect(on.rankButton).toEqual(off.rankButton);
     expect(on.shareBars).toBe(off.shareBars);
-    // Kolonneknappen («Kolonner 3/6») åbner arket som før.
+    // Kolonneknappen («Kolonner 3/5») åbner arket som før.
     await page.getByRole("button", { name: /Kolonner|Columns/ }).first().click();
     await expect(page.getByText(/Fuld tabel|Full table/).first()).toBeVisible();
   });

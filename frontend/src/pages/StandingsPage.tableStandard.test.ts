@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mobileColumnsStorageKey, normalizeMobileColumnKeys } from "../components/ui/mobileTableColumns.ts";
 
 // #9329: Stillingen på tabelstandarden (TASTE P25), bag `tanstack_table_9074`.
 // node --test har ingen DOM, så dette er kildevagter (samme mønster som
@@ -13,6 +14,29 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "StandingsPage.jsx"), "utf8");
 // Kommentarer nævner de gamle navne; vagterne læser kun koden.
 const code = src.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+test("begge motorer får dagens kolonner, i samme rækkefølge og med telefonens hidtidige nøgler", () => {
+  assert.match(code, /const columns = lens === LENS_STANDINGS \? standingsColumns : strengthColumns;/);
+  assert.match(code, /columns=\{columns\}/);
+  assert.match(code, /const mobileDefaults = lens === LENS_STANDINGS\s+\? \["points", "stageWins", "prize"\]\s+: \["squadValue", "riders", "u25"\];/);
+  const recipes = [...code.matchAll(/const (?:standings|strength)Columns = \[([\s\S]*?)\n\s*\];/g)];
+  assert.equal(recipes.length, 2);
+  const expected = [
+    { keys: ["team", "stageWins", "teamComp", "podiums", "prize", "points", "progress"],
+      storage: "cz:table-cols:v2:x25ve3", saved: ["stageWins", "prize", "podiums"] },
+    { keys: ["team", "squadValue", "riders", "u25", "climb", "sprint", "tt", "topStar"],
+      storage: "cz:table-cols:v2:10j6wb", saved: ["u25", "sprint", "tt"] },
+  ];
+  recipes.forEach(([, recipe], i) => {
+    const columns = [...recipe.matchAll(/key: "(\w+)"([^\n]*)/g)].map(([, key, props]) => ({
+      key, sticky: props.includes("sticky: true"), fold: props.includes("fold: true"),
+    }));
+    const { keys, storage, saved } = expected[i];
+    assert.deepEqual(columns.map((c) => c.key), keys);
+    assert.equal(mobileColumnsStorageKey(columns), storage);
+    assert.deepEqual(normalizeMobileColumnKeys(saved, columns), saved);
+  });
+});
 
 test("stillingen tegnes af den fælles tabel gennem EngineDataTable", () => {
   assert.match(code, /import \{ EngineDataTable, useTanstackTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
