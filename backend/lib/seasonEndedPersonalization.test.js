@@ -624,3 +624,66 @@ test("#5752 emit: sæsonbeskeden med og uden mandat-kvitteringer", async () => {
   assert.doesNotMatch(withoutBoard.message, /Your board/);
   assert.equal(withoutBoard.metadata.messageCode, SEASON_ENDED_MESSAGE_CODES.noRider);
 });
+
+// ─── #6765 PR 1: laesning via kildevalget (reservens vagt) ─────────────────
+const RANKING_ON = { ranking_shadow_decoupled_6765: "on", ranking_shadow_enabled: "on", ranking_reserve_guard_6765: "on" };
+function makeRankingSupabase(tables, { flags = RANKING_ON, reserve, shadowQueueAgeS = null } = {}) {
+  const base = makeSupabase(tables);
+  const reads = [];
+  return {
+    reads,
+    from(table) {
+      if (table === "app_config") {
+        let key = null;
+        const query = { select: () => query, eq: (_c, value) => { key = value; return query; },
+          maybeSingle: async () => ({ data: key in flags ? { value: flags[key] } : null, error: null }) };
+        return query;
+      }
+      reads.push(table);
+      return base.from(table);
+    },
+    async rpc(name) {
+      if (name === "get_ranking_reserve_state_6765") return { data: reserve, error: null };
+      if (name === "get_ranking_shadow_read_ready") return { data: { ready: true }, error: null };
+      if (name === "get_ranking_shadow_metrics") return { data: { queue_length: shadowQueueAgeS ? 1 : 0, oldest_age_s: shadowQueueAgeS }, error: null };
+      return { data: null, error: null };
+    },
+  };
+}
+const SHADOW_TABLES = {
+  ...TABLES,
+  ranking_team_season_ext: TABLES.team_standings_ext_mv,
+  ranking_rider_season: TABLES.rider_rankings_mv,
+  team_standings_ext_mv: [],
+  rider_rankings_mv: [],
+};
+const CLEAN = { legacy_pending: false, legacy_pending_age_ms: 0, read_failure_hold: false };
+const load = (supabase) => loadSeasonEndedPersonalization({ supabase, seasonId: SEASON_ID, teams: [{ id: "t1", user_id: "u1", division: 2 }], now: () => Date.parse("2026-11-08T12:00:00Z") });
+
+test("#6765 loader, vagt taendt: skyggen serverer = praemier og point fra skyggetabellerne", async () => {
+  const supabase = makeRankingSupabase(SHADOW_TABLES, { reserve: CLEAN });
+  const t1 = (await load(supabase)).get("t1");
+  assert.equal(t1.prize, 138224);
+  assert.equal(t1.riderName, "Mathias Vacek");
+  assert.ok(supabase.reads.includes("ranking_team_season_ext") && supabase.reads.includes("ranking_rider_season"));
+  assert.ok(!supabase.reads.includes("team_standings_ext_mv") && !supabase.reads.includes("rider_rankings_mv"));
+});
+
+test("#6765 loader, vagt taendt: skyggen halter og reserven er ren = matviews", async () => {
+  const supabase = makeRankingSupabase(TABLES, { reserve: CLEAN, shadowQueueAgeS: 4000 });
+  assert.equal((await load(supabase)).get("t1").prize, 138224);
+  assert.ok(supabase.reads.includes("team_standings_ext_mv"));
+});
+
+test("#6765 loader, vagt taendt: kun en reserve med ventende aendringer = generisk besked, aldrig forældede tal", async () => {
+  const supabase = makeRankingSupabase(TABLES, { reserve: { ...CLEAN, legacy_pending: true, legacy_pending_age_ms: 60_000, read_failure_hold: true } });
+  const facts = await load(supabase);
+  assert.equal(facts.size, 0);
+  assert.deepEqual(supabase.reads, [], "no ranking or standings read before the source is trusted");
+});
+
+test("#6765 loader, vagt slukket: matviews som foer", async () => {
+  const supabase = makeRankingSupabase(TABLES, { flags: { ...RANKING_ON, ranking_reserve_guard_6765: "off" }, reserve: CLEAN });
+  assert.equal((await load(supabase)).get("t1").prize, 138224);
+  assert.ok(supabase.reads.includes("team_standings_ext_mv") && supabase.reads.includes("rider_rankings_mv"));
+});
