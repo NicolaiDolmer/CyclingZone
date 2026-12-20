@@ -49,9 +49,18 @@ test("finance shows the booked wages and the real max loan, and counts one visit
   await showThisSeason(page);
   await expect(page.getByText(/[-−]160\.000/).first()).toBeAttached();
 
-  await page.getByRole("tab", { name: "Lån", exact: true }).click();
+  // Lånemaksimum står på begge faner. Vent på den valgte fane, så WebKit
+  // ikke klikker tilbage, mens Overblik stadig er aktiv.
+  const openedTabs = () => named(events, "finance_tab_opened").map((e) => e.tab);
+  const loans = page.getByRole("tab", { name: "Lån", exact: true });
+  await loans.click();
+  await expect(loans).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText(/Max lån lige nu: 873\.786 CZ\$/)).toBeVisible();
-  await page.getByRole("tab", { name: "Overblik", exact: true }).click();
+  await expect.poll(openedTabs).toEqual(["loans"]);
+  const overview = page.getByRole("tab", { name: "Overblik", exact: true });
+  await overview.click();
+  await expect(overview).toHaveAttribute("aria-selected", "true");
+  await expect.poll(openedTabs).toEqual(["loans", "overview"]);
   // #9479: antal sæsoner står under Flere sæsoner (okon2).
   await page.getByRole("button", { name: "Flere sæsoner", exact: true }).click();
   await page.getByRole("combobox").first().selectOption("3");
@@ -61,7 +70,7 @@ test("finance shows the booked wages and the real max loan, and counts one visit
     { device: expect.stringMatching(/^(phone|desktop)$/), tab: "overview", from: "direct" },
   ]);
   expect(named(events, "finance_forecast_viewed")).toHaveLength(1);
-  expect(named(events, "finance_tab_opened").map((e) => e.tab)).toEqual(["loans", "overview"]);
+  expect(openedTabs()).toEqual(["loans", "overview"]);
   expect(named(events, "finance_horizon_changed")[0]).toMatchObject({ seasons: 3 });
   expect(JSON.stringify(events.filter((e) => e.event_name.startsWith("finance_")).map((e) => e.event_data))).not.toMatch(/\d{4,}/);
 });
