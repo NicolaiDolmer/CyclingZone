@@ -702,7 +702,7 @@ function sortValue(row: R5Row, key: SortKey): string | number | null {
     case "program": return row.program.name?.toLowerCase() ?? null;
     case "form": return row.form;
     case "fatigue": return row.fatigue;
-    case "load": { const l = dayLoad(row.fields, row.efforts); return l ? DAY_LOADS.indexOf(l) : null; }
+    case "load": { const l = dayLoad(row.fields, row.efforts, row.injuredSlots); return l ? DAY_LOADS.indexOf(l) : null; }
   }
 }
 
