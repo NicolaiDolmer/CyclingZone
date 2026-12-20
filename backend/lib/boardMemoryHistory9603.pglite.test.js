@@ -169,6 +169,8 @@ test("#9603 · weekend-kørslen sender præcis dommens historik videre til motor
     supabase: createFakeSupabase(state),
     season: { id: S(CURRENT_SEASON), number: CURRENT_SEASON, status: "active", race_days_completed: 12, race_days_total: 60 },
     previousRaceDaysCompleted: 6,
+    // AGENTS regel 16: fast ur, aldrig produktionens `new Date()`-default.
+    now: new Date("2026-12-20T12:00:00.000Z"),
     deps: {
       bulkWrites: false,
       isBoardTestModeActive: async () => false,
