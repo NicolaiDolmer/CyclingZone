@@ -11,7 +11,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { prepareBetaDatabase2176, MARKET_ATOMIC_2176, PATCHED_AFTER_BETA_2176 } from "./__fixtures__/marketBeta2176Db.js";
 import { transport } from "./__fixtures__/trainingEngineTransport.js";
 import { startTargetAssignment } from "./scoutAssignmentService.js";
-import { lazyCompleteDueTargetAssignments } from "./scoutTargetMaturation.js";
+import { lazyCompleteDueTargetAssignments, recordTargetLook } from "./scoutTargetMaturation.js";
 import { SCOUT_JOB_CONFIG } from "./scoutEngine.js";
 import { REGISTRY_ABILITY_KEYS } from "./abilityRegistry.js";
 
@@ -92,10 +92,8 @@ function clientFor(db, clock, { beforeLook } = {}) {
         assert.equal(table, "scout_actions");
         await beforeLook?.();
         try {
-          // Kun de kolonner, koden sender: uden nøglen (før migrationen) nævnes den ikke.
-          const keyed = "assignment_id" in row;
-          await db.query(`INSERT INTO scout_actions(team_id, rider_id, season_id, created_at${keyed ? ", assignment_id, look_no" : ""}) VALUES ($1, $2, $3, $4${keyed ? ", $5, $6" : ""})`,
-            [row.team_id, row.rider_id, row.season_id, clock.toISOString(), ...(keyed ? [row.assignment_id, row.look_no] : [])]);
+          await db.query("INSERT INTO scout_actions(team_id, rider_id, season_id, created_at, assignment_id, look_no) VALUES ($1, $2, $3, $4, $5, $6)",
+            [row.team_id, row.rider_id, row.season_id, clock.toISOString(), row.assignment_id, row.look_no]);
         } catch (err) {
           return { error: { code: err.code, message: err.message } };
         }
@@ -223,37 +221,42 @@ test("#8878 (genkontrol 3, 18/12): en forsinket skrivning, der overhales af geno
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 }, "ét kig for én betaling");
 });
 
-test("#8878 (genkontrol 3, 18/12): før migrationen er kørt, skrives kigget som før", async (t) => {
+test("#9584: to samtidige skrivninger af samme opgave giver ét kig uden RPC-probe", async (t) => {
   const db = await setup(t);
-  await db.exec("DROP FUNCTION scout_look_key_ready(); DROP INDEX scout_actions_one_look_per_assignment_uq; ALTER TABLE scout_actions DROP COLUMN assignment_id, DROP COLUMN look_no;");
-  await start(db, NOW);
-  await mature(db, LATER);
+  const { assignment } = await start(db, NOW);
+  // Begge skal have læst samme historik, før den første får lov til at skrive.
+  const both = Promise.withResolvers();
+  let attempts = 0;
+  const beforeLook = () => {
+    if (++attempts === 2) both.resolve();
+    return both.promise;
+  };
+  const write = () => {
+    const { from } = clientFor(db, LATER, { beforeLook });
+    return recordTargetLook({ supabase: { from }, assignment, now: LATER });
+  };
+  await Promise.all([write(), write()]);
+  assert.equal(attempts, 2);
+  const { rows } = await db.query("SELECT assignment_id, look_no FROM scout_actions WHERE created_at = $1", [LATER.toISOString()]);
+  assert.deepEqual(rows, [{ assignment_id: assignment.id, look_no: 0 }]);
   assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
 
-test("#8878 (kontrol 4, 18/12): kolonnerne findes, men indekset mangler: kigget skrives uden nøgle", async (t) => {
+test("#9584: en konflikt på en anden nøgle afbryder modningen og kan genoptages", async (t) => {
   const db = await setup(t);
-  // Vinduet under migrationen: kolonnerne er tilføjet, det unikke indeks er ikke bygget endnu.
-  await db.exec("DROP INDEX scout_actions_one_look_per_assignment_uq;");
   await start(db, NOW);
-  await mature(db, LATER);
-  const { rows: [keys] } = await db.query("SELECT count(*)::int AS total, count(assignment_id)::int AS keyed FROM scout_actions WHERE team_id = $1", [TEAM]);
-  assert.deepEqual(keys, { total: 4, keyed: 0 }, "ingen nøgle at lave dubletter med, før indekset står");
+  await db.exec("ALTER SEQUENCE scout_actions_id_seq RESTART WITH 1");
+  await assert.rejects(mature(db, LATER), /scout_actions_pkey/);
+  await db.exec("SELECT setval('scout_actions_id_seq', max(id)) FROM scout_actions");
+  assert.equal((await mature(db, LATER)).completed, 1);
+  assert.deepEqual(await books(db), { balance: START_BALANCE - PRICE, payments: 1, jobs: 1, looks: 4 });
 });
 
-test("#8878 (kontrol 4, 18/12): et ugyldigt indeks fra et afbrudt byg giver ingen nøgle og bygges igen ved genkørsel", async (t) => {
+test("#8878: et ugyldigt indeks fra et afbrudt byg bygges igen ved genkørsel", async (t) => {
   const db = await setup(t);
-  const ready = async () => (await db.query("SELECT public.scout_look_key_ready() AS ok")).rows[0].ok;
-  assert.equal(await ready(), true);
   await db.exec(`UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'scout_actions_one_look_per_assignment_uq'::regclass;`);
-  assert.equal(await ready(), false, "et ugyldigt indeks tæller ikke");
-  await start(db, NOW);
-  await mature(db, LATER);
-  const { rows: [keys] } = await db.query("SELECT count(assignment_id)::int AS keyed FROM scout_actions WHERE team_id = $1", [TEAM]);
-  assert.equal(keys.keyed, 0, "ingen nøgle, mens indekset er ugyldigt");
   // Genkørsel: det ugyldige indeks fjernes og bygges igen; derefter igen gyldigt.
   for (let run = 0; run < 2; run++) await db.exec(await source("2026-12-18-8878-one-look-per-assignment.sql"));
-  assert.equal(await ready(), true);
   const { rows: [index] } = await db.query(`SELECT i.indisvalid, i.indisunique FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
     WHERE c.relname = 'scout_actions_one_look_per_assignment_uq'`);
   assert.deepEqual(index, { indisvalid: true, indisunique: true });
