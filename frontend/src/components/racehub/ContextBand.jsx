@@ -1,9 +1,16 @@
-// Race Hub Fase 1 — delt kontekstbånd: scope-pills + sæson-tidslinje.
+// Race Hub Fase 1 — delt kontekstbånd: scope-skifter + sæson-tidslinje.
 // Fase 5 (#1835 / S6): "division"/"others" er nu aktive (read-only browse via
 // DivisionStartLists). Ejer ikke URL — RaceHubBoard/DivisionStartLists sender
 // day/scope + callbacks ned.
+// #9447: scope-skifteren er kittets `Segmented` (PAGE_TEMPLATES: "never hand-roll a
+// fourth"). Den afløser tre håndlavede piller med guldfyld og versaler: guld er sidens
+// ene knap, og små labels står i sætningsstil. `Segmented` har selv #1919's regel (det
+// aktive segment har ingen klik-handler) og P16's trykflade på telefon.
 import { useTranslation } from "react-i18next";
 import { ChevronLeftIcon, ChevronRightIcon } from "../ui/icons/index.jsx";
+import Segmented from "../ui/Segmented.jsx";
+
+const SCOPES = ["mine", "division", "others"];
 
 export default function ContextBand({ scope, day, currentDay, timeline, onScopeChange, onDayChange }) {
   const { t } = useTranslation("races");
@@ -12,36 +19,15 @@ export default function ContextBand({ scope, day, currentDay, timeline, onScopeC
   // antal KALENDERDAGE (28 i S2); mangler tallet, er de dage vi rent faktisk fik det
   // ærlige svar — ikke et gæt der lækker ud som "60 løbsdage" i UI'et (#1774).
   const total = timeline?.totalDays ?? days.length;
-  const scopes = [
-    { key: "mine", enabled: true },
-    { key: "division", enabled: true },
-    { key: "others", enabled: true },
-  ];
   return (
     <div className="bg-cz-subtle border border-cz-border rounded-cz px-4 py-3 mb-4">
-      <div className="flex gap-2 mb-3" role="tablist" aria-label={t("racehub.heading")}>
-        {scopes.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            role="tab"
-            aria-selected={scope === s.key}
-            disabled={!s.enabled}
-            title={s.enabled ? undefined : t("racehub.scope.soon")}
-            // #1919: klik på den allerede-aktive pill er en no-op (ingen state-skift) →
-            // talte som "dead click" i Clarity. Spring kaldet over når den er valgt.
-            onClick={() => { if (s.enabled && scope !== s.key) onScopeChange(s.key); }}
-            className={`text-xs uppercase tracking-wide px-3 py-1.5 rounded-full border transition-colors ${
-              scope === s.key
-                ? "bg-cz-accent text-cz-on-accent border-cz-accent"
-                : s.enabled
-                ? "border-cz-border text-cz-2 hover:bg-cz-card"
-                : "border-cz-border text-cz-3 opacity-50 cursor-not-allowed"
-            }`}
-          >
-            {t(`racehub.scope.${s.key}`)}
-          </button>
-        ))}
+      <div className="mb-3 flex">
+        <Segmented
+          label={t("racehub.heading")}
+          value={scope}
+          onChange={onScopeChange}
+          options={SCOPES.map((key) => ({ value: key, label: t(`racehub.scope.${key}`) }))}
+        />
       </div>
       {/* #4165: dag-rækken kræver en tidslinje. Uden dage ville den tegne en tom
           stribe og skrive "Dag N af 0" - et opdigtet tal af præcis den slags

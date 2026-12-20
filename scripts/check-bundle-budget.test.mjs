@@ -160,3 +160,12 @@ test("a build without index.html entry scripts exits 2", () => {
   const result = runGate(base, ["style.css"], {});
   assert.equal(result.status, 2, result.stdout + result.stderr);
 });
+
+test("an entry file index.html points to but that is missing from dist/assets fails instead of passing", () => {
+  const missingEntry = runGate(base, ["index-missing1.js", "i18n-messages-en-bbbbbbbb.js"], {});
+  assert.equal(missingEntry.status, 2, missingEntry.stdout + missingEntry.stderr);
+  assert.ok(missingEntry.stderr.includes("index-missing1.js"), missingEntry.stderr);
+  const missingPreload = runGate(base, ["index-aaaaaaaa.js", "vendor-missing2.js"], {});
+  assert.equal(missingPreload.status, 2, missingPreload.stdout + missingPreload.stderr);
+  assert.ok(missingPreload.stderr.includes("vendor-missing2.js"), missingPreload.stderr);
+});

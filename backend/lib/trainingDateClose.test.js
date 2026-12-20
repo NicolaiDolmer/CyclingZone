@@ -671,3 +671,71 @@ test('S1/S6: aktiv S7 starter på den planlagte søndag, også når S6 blev afsl
   assert.equal(dates.length, 28);
   assert.equal(dates.at(-1), '2027-01-23');
 });
+
+// #9435 pakke 0: træningsafregning kl. 24. Tider i UTC; 22/10 er sommertid (UTC+2),
+// 26/10 vintertid (UTC+1).
+test('#9435: en kl. 24-dato afregnes ikke kl. 20 samme dag, men fra 00.01 som i går', async () => {
+  const { db, options } = cutoverWorld();
+  const dates = index => index.jobs.map(({ tickDate }) => tickDate);
+  const evening = at('2026-10-22T19:30:00Z'); // 21.30 dansk tid
+  // Slukket: dagens dato fra kl. 20, som i dag.
+  assert.equal(dates(await loadTrainingDateIndex({ supabase: options.supabase, now: evening })).at(-1), '2026-10-22');
+  db.app_config.push({ key: 'training_midnight_from', value: '2026-10-22' });
+  db.training_date_work.push({ team_id: 'A', season_id: 's4', tick_date: '2026-10-22', status: 'pending' });
+  // Tændt: hverken datoen eller holdets registrerede arbejde tages kl. 21.30.
+  assert.deepEqual(dates(await loadTrainingDateIndex({ supabase: options.supabase, now: evening })), ['2026-10-20', '2026-10-21']);
+  // 00.05 dagen efter: datoen er i går og afregnes; den nye dag er ikke due.
+  assert.deepEqual(dates(await loadTrainingDateIndex({ supabase: options.supabase, now: at('2026-10-22T22:05:00Z') })),
+    ['2026-10-20', '2026-10-21', '2026-10-22']);
+});
+
+test('#9435: dagen før tændingsdatoen afregnes stadig kl. 20', async () => {
+  const { db, options } = cutoverWorld();
+  db.app_config.push({ key: 'training_midnight_from', value: '2026-10-23' });
+  const index = await loadTrainingDateIndex({ supabase: options.supabase, now: at('2026-10-22T19:30:00Z') });
+  assert.equal(index.jobs.at(-1).tickDate, '2026-10-22');
+});
+
+test('#9435: en ugyldig kontakt lukker ingen dato; afregningen prøver igen', async () => {
+  const { db, options } = cutoverWorld();
+  db.app_config.push({ key: 'training_midnight_from', value: 'on' });
+  await assert.rejects(loadTrainingDateIndex({ supabase: options.supabase, now: at('2026-10-22T19:30:00Z') }), /training_midnight_from/);
+});
+
+test('#9435: ranglisten opdateres, når natten har afregnet gårsdagen', async () => {
+  const run = async midnightFrom => {
+    __resetNormalizedTrainingDateCacheForTests();
+    const { db, options, settled } = cutoverWorld();
+    if (midnightFrom) db.app_config.push({ key: 'training_midnight_from', value: midnightFrom });
+    const refreshes = [];
+    await runNormalizedTrainingDateSweep({ ...options, now: at('2026-10-25T23:05:00Z'), refreshRankings: async args => { refreshes.push(args.settlementDates); } });
+    return { refreshes: refreshes.length, finalSettled: settled.some(row => row.key.includes(':2026-10-25:')), dates: refreshes[0] };
+  };
+  // Tændt: 00.05 den 26/10 afregner 25/10, og ranglisten opdateres én gang. Kontrol 18/12
+  // (P1): ranglistevagten får afregningsdatoen 25/10 med, så et hold med gårsdagens
+  // partial-rækker holder refreshen tilbage.
+  assert.deepEqual(await run('2026-10-22'), { refreshes: 1, finalSettled: true, dates: ['2026-10-25'] });
+  // Slukket: en efterslæbende gårsdag opdaterer ikke ranglisten (uændret).
+  assert.deepEqual(await run(null), { refreshes: 0, finalSettled: true, dates: undefined });
+});
+
+test('#9435: sæsonslut på en kl. 24-dato udskyder hele dagen, ikke kun før kl. 20', async () => {
+  __resetNormalizedTrainingDateCacheForTests();
+  const gateAt = async (midnightFrom, iso) => {
+    const { db, options } = cutoverWorld();
+    if (midnightFrom) db.app_config.push({ key: 'training_midnight_from', value: midnightFrom });
+    const s4 = db.seasons.find(row => row.id === 's4');
+    return assessFinalTrainingDateSettlement({ supabase: options.supabase, season: s4, now: at(iso) });
+  };
+  // 20.30 dansk tid på sidste dato (vintertid, UTC+1).
+  const off = await gateAt(null, '2026-10-25T19:30:00Z');
+  assert.equal(off.blocked, true, 'slukket: efter kl. 20 kræves afregningen (uændret)');
+  const on = await gateAt(FINAL, '2026-10-25T19:30:00Z');
+  assert.equal(on.blocked, false);
+  assert.equal(on.deferred, true);
+  assert.match(on.detail, /kl\. 24/);
+  // En ugyldig kontakt udskyder ikke efter kl. 20: porten bliver lukket.
+  assert.equal((await gateAt('on', '2026-10-25T19:30:00Z')).blocked, true);
+  // Næste dag er datoen ikke længere i dag: afregningen kræves, også med kontakten tændt.
+  assert.equal((await gateAt(FINAL, '2026-10-25T23:05:00Z')).blocked, true);
+});

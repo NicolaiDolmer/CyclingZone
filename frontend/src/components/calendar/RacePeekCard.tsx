@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from
 import { Link } from "react-router";
 import { supabase, authHeaders } from "../../lib/supabase.ts";
 import { apiFetch } from "../../lib/apiFetch.ts";
-import { onViewerChange } from "../../lib/viewerChange.ts";
+import { registerViewerCache } from "../../lib/viewerCacheRegistry.ts";
 import {
   raceTerrain, bucketProfileType, raceDateRange, teamFit, selectionHref, raceDetailHref,
   type CalendarEntryLike, type FitRider, type RaceStatus, type RaceTerrain, type StageProfileLike,
@@ -56,16 +56,10 @@ interface SeasonFitData { enabled?: boolean; races?: SeasonFitRace[]; riders?: F
 // Sæsonmatrixens svar pr. sæson (trup + rute-match pr. løb). Hentes først når et
 // kort for holdets eget løb åbnes, og kun én gang pr. sæson pr. sideindlæsning.
 const seasonFitCache = new Map<string, Promise<SeasonFitData | null>>();
-let fitAuthListenerInstalled = false;
 // Codex-fund: svaret er den indloggede managers trup. Modulet overlever logout i
-// samme SPA-fane, så cachen tømmes når viewer skifter.
-function installFitAuthListener(): void {
-  if (fitAuthListenerInstalled) return;
-  fitAuthListenerInstalled = true;
-  onViewerChange(supabase.auth, () => seasonFitCache.clear());
-}
-function loadSeasonFit(seasonNumber: number | null | undefined): Promise<SeasonFitData | null> {
-  installFitAuthListener();
+// samme SPA-fane, så cachen tømmes når viewer skifter (det fælles register, #6494).
+registerViewerCache(() => seasonFitCache.clear());
+export function loadSeasonFit(seasonNumber: number | null | undefined): Promise<SeasonFitData | null> {
   const key = String(seasonNumber ?? "active");
   const cached = seasonFitCache.get(key);
   if (cached) return cached;
@@ -77,7 +71,8 @@ function loadSeasonFit(seasonNumber: number | null | undefined): Promise<SeasonF
     const data = res.data as SeasonFitData | null;
     return res.ok && data?.enabled ? data : null;
   })().catch(() => null);
-  p.then((v) => { if (!v) seasonFitCache.delete(key); });
+  // Kun egen post slettes: efter et kontoskift kan nøglen allerede pege på den nye kontos løfte.
+  p.then((v) => { if (!v && seasonFitCache.get(key) === p) seasonFitCache.delete(key); });
   seasonFitCache.set(key, p);
   return p;
 }

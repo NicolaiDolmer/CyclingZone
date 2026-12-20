@@ -621,6 +621,12 @@ test("trainNowShortRaces: fuld trup, startede, afmeldte og ryddede loeb giver in
   assert.deepEqual(out, []);
 });
 
+test("trainNowShortRaces: en gammel ryd-markering skjuler ikke advarslen for et loeb med ryttere (#9504)", () => {
+  const entries = ["a", "b"].map((rider_id) => ({ race_id: "r", rider_id }));
+  assert.deepEqual(trainNowShortRaces({ races: [{ id: "r", name: "R", stages_completed: 0 }], entries, clearedIds: new Set(["r"]) }),
+    [{ id: "r", name: "R", fit: 2, entered: 2, min: 6, startsShort: false }]);
+});
+
 test("trainNowShortRaces: ingen udtagelse -> advarsel (assistenten kan ikke fylde op efter trykket)", () => {
   assert.deepEqual(trainNowShortRaces({ races: [{ id: "r", name: "R", stages_completed: 0 }], entries: [] }),
     [{ id: "r", name: "R", fit: 0, entered: 0, min: 6, startsShort: false }]);
@@ -856,4 +862,61 @@ test("#7982 timing: a failed press still logs its steps; a broken logger never c
   assert.match(lines[0], /status=error .* context_1_ms=\d+/);
   const result = await runTrainNow({ ...harness(baseState()).deps, logger: { info: () => { throw new Error("log down"); } } });
   assert.equal(result.status, 200);
+});
+
+// ── #9435: en kl. 24-gårsdag, der ikke er lukket, holder dagens tryk tilbage ─────────────────
+test("#9435 press: the database refuses today while the team's midnight yesterday is open (409, nothing written)", async () => {
+  const state = baseState();
+  const { deps, calls, supabase } = harness(state);
+  deps.registerWork = async () => { throw new Error("register training date work: training_previous_date_open"); };
+  const result = await runTrainNow(deps);
+  assert.deepEqual([result.status, result.body.error, result.body.tickDate], [409, "previous_date_open", TODAY]);
+  assert.equal(calls.length + supabase.writes.length, 0);
+  assert.equal(state[TRAIN_NOW_LOCK_TABLE].length, 0, "no lock behind a refused registration");
+});
+
+test("#9435 press: any other registration error still throws", async () => {
+  const { deps } = harness(baseState());
+  deps.registerWork = async () => { throw new Error("register training date work: boom"); };
+  await assert.rejects(runTrainNow(deps), /boom/);
+});
+
+test("#9435 status: waits while the database says yesterday is open; a registered date does not wait", async () => {
+  const state = baseState();
+  state.app_config.push({ key: "training_midnight_from", value: "2026-09-30" }); // yesterday settles at 24
+  const supabase = fakeSupabase(state);
+  const asked = [];
+  supabase.rpc = async (name, args) => {
+    if (name !== "training_previous_date_open") return { data: [], error: null };
+    asked.push(args);
+    return { data: true, error: null };
+  };
+  const waiting = await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING });
+  assert.deepEqual([waiting.available, waiting.reason], [false, "previous_date_open"]);
+  assert.deepEqual(asked, [{ p_team_id: TEAM.id, p_tick_date: TODAY }]);
+  state.training_date_work.push({ team_id: TEAM.id, season_id: SEASON.id, tick_date: TODAY, status: "pending", game_days: [31, 32, 33, 34, 35], expected_rider_ids: ["r1"] });
+  const registered = await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING });
+  assert.equal(registered.reason, null);
+});
+
+test("#9435 status: switched off asks no RPC (kontrol 18/12); switched on fails closed", async () => {
+  const state = baseState();
+  let supabase = fakeSupabase(state);
+  const asked = [];
+  const answer = (error) => { supabase.rpc = async (name) => {
+    if (name !== "training_previous_date_open") return { data: [], error: null };
+    asked.push(name); return { data: null, error };
+  }; };
+  // Off (no row): exactly as before #9435, the function is never called, even if it would time out.
+  answer({ code: "57014", message: "timeout" });
+  assert.equal((await loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING })).reason, null);
+  assert.equal(asked.length, 0);
+  // On for yesterday: a missing function or a read error is not "settled"; the status throws.
+  // A new client: the switch is read through the 60 s flag cache, which still holds "off" above.
+  state.app_config.push({ key: "training_midnight_from", value: "2026-09-30" });
+  supabase = fakeSupabase(state);
+  for (const error of [{ code: "PGRST202", message: "not found" }, { code: "57014", message: "timeout" }]) {
+    answer(error);
+    await assert.rejects(loadTrainNowStatus({ supabase, team: TEAM, seasonId: SEASON.id, now: MORNING }), /previous date settling/, error.code);
+  }
 });

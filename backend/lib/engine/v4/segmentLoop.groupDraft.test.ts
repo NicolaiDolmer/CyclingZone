@@ -8,7 +8,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { groupDraftSpeedGain } from "./segmentLoop.ts";
 import { GROUP_DRAFT_EXTRA_TUNING, RACE_V4_TUNING } from "./tuning.ts";
@@ -24,8 +24,8 @@ test("#4604 solo-rytter faar aldrig laegevinst", () => {
   }
 });
 
-test("#4604 gevinsten er monotont ikke-faldende i gruppestoerrelse og bounded", () => {
-  fc.assert(
+test("#4604 gevinsten er monotont ikke-faldende i gruppestoerrelse og bounded", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 1, max: 400 }),
       fc.integer({ min: 1, max: 400 }),

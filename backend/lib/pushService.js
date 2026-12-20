@@ -24,6 +24,10 @@
 //     for DEADLINE_REALERT_MS erstatter pushen lydloest (renotify=false) og
 //     taeller ikke i loftet; senere vibrerer den igen. En anden type (fx
 //     udtagelse) har sit eget tag og sin egen push. Indbakken er uaendret.
+//   - Auktionsbeskeder (#8784, ejer 5/12): rytterens navn foerst, et tryk aabner
+//     auktionen, og er spilleren overbudt, er der to knapper ("Byd igen" og
+//     "Åbn auktion"). "Byd igen" aabner kun budfeltet; der bydes altid i spillet.
+//   - Tallet paa app-ikonet er det der staar under "Skal handles", ikke ulaeste.
 //   - Stille timer 22-08 i spillerens tidszone (users.timezone, IANA, NULL =
 //     Europe/Copenhagen). Ingen undtagelser, heller ikke "sidste minut".
 //     Til som standard; spilleren kan slaa dem fra (push_prefs.quietHours =
@@ -45,7 +49,9 @@
 // intet andet og sender intet. Manglende VAPID-noegler = samme.
 
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
+import { SEASON_DIGEST_FLAG_KEY, SEASON_DIGEST_PUSH_TYPES, boardMeetingText, missingSquadText } from "./seasonDigestText.js"; // #9514
 import { normalizeLanguage, translate } from "./i18nServer.js";
+import { getPendingInboxItems } from "./inboxPending.js";
 import { captureException } from "./sentry.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { readVapidConfig, sendWebPush, isValidPushEndpoint } from "./webPush.ts";
@@ -136,6 +142,13 @@ const CATEGORY_BY_KEY = new Map(PUSH_CATEGORIES.map((c) => [c.key, c]));
 const CATEGORY_BY_TYPE = new Map(PUSH_CATEGORIES.flatMap((c) => c.types.map((t) => [t, c])));
 export const PUSH_NOTIFICATION_TYPES = Object.freeze(PUSH_CATEGORIES.flatMap((c) => c.types));
 const OUTBID_TYPES = new Set(["auction_outbid", "auction_proxy_outbid"]);
+// Begge typer bruges ogsaa, naar autobuddet HOLDT foeringen eller blev stoppet.
+// Kun disse titler betyder, at spilleren er overbudt (#8784).
+const OUTBID_TITLE_CODES = new Set(["notif.transfer.auctionOutbid.title", "notif.autoBidExhausted.title"]);
+// Kategorier hvor beskeden handler om én auktion (related_id = auktionens id).
+const AUCTION_PUSH_CATEGORIES = new Set(["auctions", "watchlist"]);
+// Typer hvis auktion slaas op ved afsendelse (tid tilbage, "sidste minut").
+const AUCTION_LOOKUP_TYPES = new Set([...OUTBID_TYPES, "watchlist_rider_auction"]);
 // Frist-kategorien: én selvopdaterende push pr. type (#8784).
 export const DEADLINE_CATEGORY = "deadlines";
 const DIGEST_TAG = "digest";
@@ -399,11 +412,109 @@ function renderNotificationText(notification, language) {
   return { title: String(title).slice(0, 120), body: String(body).slice(0, 300) };
 }
 
+function messageParams(notification) {
+  const params = notification.metadata && typeof notification.metadata === "object" ? notification.metadata.messageParams : null;
+  return params && typeof params === "object" ? params : {};
+}
+
+/**
+ * Dybt link til én auktion. `bid` aabner budfeltet (knappen "Byd igen"); linket
+ * byder aldrig selv. Siden viser en afsluttet auktion uden budfelt.
+ */
+export function auctionUrl(auctionId, { bid = false } = {}) {
+  return `/auctions?auction=${encodeURIComponent(auctionId)}${bid ? "&bid=1" : ""}`;
+}
+
+/**
+ * "4 minutter" / "40 sekunder" / "5 timer" / "3 dage" paa spillerens sprog, eller null
+ * naar tiden er gaaet (eller ukendt). #9580: enheden skrives helt ud, aldrig "min." eller
+ * "sek." (ingen forkortelser i spillet). Timer op til 48, derefter dage.
+ */
+export function formatTimeLeft(endIso, now, language) {
+  const ms = Date.parse(endIso ?? "") - now.getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const minutes = Math.floor(ms / 60000);
+  const hours = Math.floor(minutes / 60);
+  const [value, unit] = hours >= 48 ? [Math.floor(hours / 24), "day"]
+    : hours >= 1 ? [hours, "hour"]
+    : minutes >= 1 ? [minutes, "minute"]
+    : [Math.ceil(ms / 1000), "second"];
+  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(value);
+}
+
+/**
+ * Auktionsbesked (#8784, ejer 5/12): rytterens navn staar altid foerst, og et
+ * tryk aabner netop den auktion. Kun naar spilleren faktisk ER overbudt, faar
+ * beskeden "du er overbudt" og de to knapper; et autobud der holdt foeringen
+ * eller en vundet auktion beholder sin egen titel efter navnet.
+ */
+// Auktioner man stadig kan byde paa (samme to statusser som resten af backend).
+const OPEN_AUCTION_STATUSES = new Set(["active", "extended"]);
+
+/**
+ * Kan spilleren byde igen lige nu? Kontrol 18/12: sluttidspunktet alene er ikke nok.
+ * En annulleret eller afsluttet auktion har intet at byde paa, og foerer spilleren
+ * igen (et senere bud eller autobud), er der intet at gentage. Kendes holdet ikke,
+ * vises knappen ikke.
+ */
+export function canBidAgain(auction, viewerTeamId) {
+  if (!auction || !OPEN_AUCTION_STATUSES.has(auction.status)) return false;
+  if (!viewerTeamId) return false;
+  // Genkontrol 18/12: overbudt kræver en aktuel budgiver, der ikke er spilleren selv.
+  return Boolean(auction.current_bidder_id) && auction.current_bidder_id !== viewerTeamId;
+}
+
+function buildAuctionPayload({ category, notification, language, badge, auction, now, viewerTeamId }) {
+  const lang = normalizeLanguage(language);
+  const own = renderNotificationText(notification, lang);
+  const params = messageParams(notification);
+  const rider = String(params.riderName ?? params.rider ?? "").trim();
+  const id = notification.related_id;
+  const base = { tag: category.key, url: id ? auctionUrl(id) : category.url, badge, renotify: true };
+  if (!rider) return { ...own, ...base };
+  if (!OUTBID_TITLE_CODES.has(notification.metadata.titleCode)) {
+    // #9580: en aaben auktion (oenskeliste, autobud der holdt) viser ogsaa tiden tilbage,
+    // som patch note 7.642 lover; en vundet eller lukket auktion har ingen.
+    const timeLeft = OPEN_AUCTION_STATUSES.has(auction?.status) ? formatTimeLeft(auction.calculated_end, now, lang) : null;
+    const title = timeLeft
+      ? translate("push.auction.riderFirstTime", { rider, title: own.title, time: timeLeft }, { language: lang })
+      : translate("push.auction.riderFirst", { rider, title: own.title }, { language: lang });
+    return { title: title.slice(0, 120), body: own.body, ...base };
+  }
+  const time = canBidAgain(auction, viewerTeamId) ? formatTimeLeft(auction.calculated_end, now, lang) : null;
+  const amount = Number(params.amount);
+  const hasBid = typeof params.bidderName === "string" && params.bidderName && Number.isFinite(amount) && amount > 0;
+  return {
+    title: translate(time ? "push.auction.outbid.title" : "push.auction.outbid.titleNoTime", { rider, time }, { language: lang }).slice(0, 120),
+    body: hasBid
+      ? translate("push.auction.outbid.body", { bidder: params.bidderName, amount: new Intl.NumberFormat(lang).format(amount) }, { language: lang }).slice(0, 300)
+      : own.body,
+    ...base,
+    // Er tiden gaaet, er der intet at byde paa: beskeden aabner bare auktionen.
+    ...(id && time
+      ? {
+          actions: [
+            { action: "bid", title: translate("push.auction.action.bidAgain", {}, { language: lang }), url: auctionUrl(id, { bid: true }) },
+            { action: "open", title: translate("push.auction.action.open", {}, { language: lang }), url: auctionUrl(id) },
+          ],
+        }
+      : {}),
+  };
+}
+
 /** Ét push for én kategori: den nyeste notifikations egen tekst. */
-export function buildInstantPayload({ category, notifications, language, unread = null }) {
+export function buildInstantPayload({ category, notifications, language, badge = null, auctions = new Map(), now = new Date(), viewerTeamId = null, seasonDigest = false }) {
   const latest = notifications[notifications.length - 1];
-  const { title, body } = renderNotificationText(latest, language);
-  return { title, body, tag: category.key, url: category.url, unread, renotify: true };
+  if (AUCTION_PUSH_CATEGORIES.has(category.key)) {
+    return buildAuctionPayload({ category, notification: latest, language, badge, auction: auctions.get(latest.related_id), now, viewerTeamId });
+  }
+  // #9514: årsmødet kræver svar, så det vises frem for skiftets øvrige beskeder,
+  // men aldrig frem for en alvorlig besked fra bestyrelsen i samme kørsel.
+  const digestBoard = seasonDigest && category.key === "board";
+  const critical = digestBoard ? notifications.findLast((n) => n.type === "board_critical") : null;
+  const meeting = digestBoard && !critical ? boardMeetingText(notifications, normalizeLanguage(language)) : null;
+  const { title, body } = meeting ?? renderNotificationText(critical ?? latest, language);
+  return { title, body, tag: category.key, url: category.url, badge, renotify: true };
 }
 
 function uniqueNames(values) {
@@ -423,8 +534,7 @@ function uniqueNames(values) {
 function deadlineNames(type, notifications) {
   const values = [];
   for (const n of notifications) {
-    const params = n.metadata && typeof n.metadata === "object" && n.metadata.messageParams && typeof n.metadata.messageParams === "object"
-      ? n.metadata.messageParams : {};
+    const params = messageParams(n);
     if (type === "contract_expiring") {
       if (Array.isArray(params.contractRiders)) values.push(...params.contractRiders.map((r) => (r && typeof r === "object" ? r.rider : r)));
       else values.push(params.rider);
@@ -433,6 +543,22 @@ function deadlineNames(type, notifications) {
     }
   }
   return uniqueNames(values);
+}
+
+/**
+ * #7250: en paamindelse med dato (changeDate) er den fulde liste over kontrakter, der
+ * udloeber ved skiftet. Derfor: kun advarsler om samme saeson som den nyeste, og fra
+ * paamindelsen og frem. En aeldre enkeltadvarsel er enten med i listen eller forlaenget
+ * siden. Advarsler om samme saeson udloeber ved samme skifte, saa datoen gaelder dem alle.
+ */
+function contractDeadlineScope(notifications) {
+  const params = (n) => n.metadata?.messageParams ?? {};
+  const season = params(notifications[notifications.length - 1]).season ?? null;
+  const sameSeason = notifications.filter((n) => (params(n).season ?? null) === season);
+  const dated = sameSeason.findLastIndex((n) => params(n).changeDate);
+  return dated === -1
+    ? { notifications, changeDate: null }
+    : { notifications: sameSeason.slice(dated), changeDate: params(sameSeason[dated]).changeDate };
 }
 
 function formatNameList(names, language) {
@@ -452,24 +578,28 @@ function formatNameList(names, language) {
  * ulaeste advarsler af typen (aeldst foerst, inkl. den nye). Én advarsel = dens
  * egen tekst; flere = samlet tekst med antal og navne ("3 contracts expiring").
  */
-export function buildDeadlinePayload({ type, notifications, language, unread = null, renotify = true }) {
+export function buildDeadlinePayload({ type, notifications, language, badge = null, renotify = true, seasonDigest = false }) {
   const lang = normalizeLanguage(language);
   const category = CATEGORY_BY_KEY.get(DEADLINE_CATEGORY);
-  const base = { tag: deadlineTag(type), url: category.url, unread, renotify };
+  const base = { tag: deadlineTag(type), url: category.url, badge, renotify };
+  // #9514: mangler flere hold ryttere, siger den ene push det om dem alle.
+  const missing = seasonDigest && type === "squad_below_minimum" ? missingSquadText(notifications, lang) : null;
+  if (missing) return { ...missing, ...base };
   const latest = notifications[notifications.length - 1];
-  const names = deadlineNames(type, notifications);
+  const scope = type === "contract_expiring" ? contractDeadlineScope(notifications) : { notifications, changeDate: null };
+  const names = deadlineNames(type, scope.notifications);
   const summarised = type === "contract_expiring" || type === "selection_warning";
   // En enkelt advarsel (eller en type uden navne at samle) viser sin egen tekst.
   if (!summarised || names.length < 2) return { ...renderNotificationText(latest, lang), ...base };
   return {
     title: translate(`push.deadline.${type}.title`, { count: names.length }, { language: lang }).slice(0, 120),
-    body: translate(`push.deadline.${type}.body`, { names: formatNameList(names, lang) }, { language: lang }).slice(0, 300),
+    body: translate(`push.deadline.${type}.${scope.changeDate ? "bodyDated" : "body"}`, { names: formatNameList(names, lang), changeDate: scope.changeDate }, { language: lang }).slice(0, 300),
     ...base,
   };
 }
 
 /** Resumé: "3 race results · 1 transfer offer" under én overskrift. */
-export function buildDigestPayload({ countsByCategory, language, unread = null }) {
+export function buildDigestPayload({ countsByCategory, language, badge = null }) {
   const lang = normalizeLanguage(language);
   const parts = [];
   for (const category of PUSH_CATEGORIES) {
@@ -479,7 +609,7 @@ export function buildDigestPayload({ countsByCategory, language, unread = null }
   const used = PUSH_CATEGORIES.filter((c) => (countsByCategory[c.key] ?? 0) > 0);
   const tag = used.length === 1 ? used[0].key : DIGEST_TAG;
   const url = used.length === 1 ? used[0].url : "/notifications";
-  return { title: translate("push.digest.title", {}, { language: lang }), body: parts.join(" · "), tag, url, unread, renotify: true };
+  return { title: translate("push.digest.title", {}, { language: lang }), body: parts.join(" · "), tag, url, badge, renotify: true };
 }
 
 /** Testbesked fra indstillingssiden (#9238): spillerens egne enheder, eget tag. */
@@ -490,7 +620,7 @@ export function buildTestPayload({ language }) {
     body: translate("push.test.body", {}, { language: lang }),
     tag: "test",
     url: "/notifications",
-    unread: null,
+    badge: null,
   };
 }
 
@@ -501,12 +631,22 @@ export function isUserEligibleForStage(stage, user) {
   return evaluateFlagStage(stage, { isBetaTester: user?.role === "admin" || user?.is_beta_tester === true });
 }
 
-async function countUnread(supabase, userId) {
-  const { count, error } = await supabase
-    .from("notifications").select("id", { count: "exact", head: true })
-    .eq("user_id", userId).eq("is_read", false);
-  if (error) return null;
-  return typeof count === "number" ? count : null;
+/**
+ * Tallet paa app-ikonet (#8784, ejer 5/12): kun det der staar under "Skal
+ * handles". Samme opslag som forsiden og indbakken (getPendingInboxItems), aldrig
+ * en ny optaelling. null = ukendt, og saa lader service workeren tallet staa.
+ */
+async function countActionItems(supabase, userId) {
+  try {
+    const { data: team, error } = await supabase.from("teams").select("id").eq("user_id", userId).maybeSingle();
+    if (error) throw new Error(`teams: ${error.message}`);
+    const { counts } = await getPendingInboxItems({ supabase, teamId: team?.id });
+    return counts.total;
+  } catch (error) {
+    // best-effort: ikonets tal maa aldrig stoppe selve beskeden. Rapporteres til Sentry.
+    captureException(error, { tags: { flow: "push", stage: "badge" } });
+    return null;
+  }
 }
 
 /**
@@ -769,13 +909,34 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
   const { users, subs, sentToday, deadlineLastAlert } = await loadRecipients(supabase, [...byUser.keys()], now, { deadlineTypes: true });
 
   const auctionIds = [
-    ...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type) && r.related_id).map((r) => r.related_id)),
+    // #9580: ogsaa oenskeliste-auktioner, saa deres push kan vise tiden tilbage.
+    ...new Set(rows.filter((r) => AUCTION_LOOKUP_TYPES.has(r.type) && r.related_id).map((r) => r.related_id)),
   ];
   const auctions = new Map();
   if (auctionIds.length) {
-    const { data, error } = await supabase.from("auctions").select("id, calculated_end").in("id", auctionIds);
+    const { data, error } = await supabase.from("auctions").select("id, calculated_end, status, current_bidder_id").in("id", auctionIds);
     if (error) throw new Error(`auctions: ${error.message}`);
     for (const a of data ?? []) auctions.set(a.id, a);
+  }
+  // Hvert overbudt holds id, saa beskeden kan se, om spilleren foerer igen (kontrol 18/12).
+  const teamByUser = new Map();
+  const outbidUserIds = [...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type)).map((r) => r.user_id))];
+  if (outbidUserIds.length) {
+    // Ét hold pr. spiller; loftet holder svaret under PostgREST's 1000 raekker (#3331).
+    const { data, error } = await supabase.from("teams").select("id, user_id").in("user_id", outbidUserIds).order("id").limit(outbidUserIds.length);
+    if (error) throw new Error(`teams: ${error.message}`);
+    for (const t of data ?? []) teamByUser.set(t.user_id, t.id);
+  }
+
+  // #9514: kontakten læses kun, når en af de to berørte typer er med. Kan den
+  // ikke læses, sendes de hidtidige tekster.
+  let digestStage = "off";
+  if (rows.some((r) => SEASON_DIGEST_PUSH_TYPES.has(r.type))) {
+    try {
+      digestStage = await readFlagStage(supabase, SEASON_DIGEST_FLAG_KEY);
+    } catch (error) {
+      captureException(error, { tags: { flow: "push", stage: "season-digest-flag" } });
+    }
   }
 
   const queueRows = [];
@@ -784,6 +945,7 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
     const userSubs = subs.get(userId) ?? [];
     if (!user || !userSubs.length || !isUserEligibleForStage(stage, user)) continue;
     const timeZone = normalizeTimeZone(user.timezone);
+    const seasonDigest = isUserEligibleForStage(digestStage, user);
     const plan = planUserNotifications({
       notifications,
       prefs: resolveCategoryPrefs(user.push_prefs),
@@ -805,15 +967,15 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
     }
     for (const { category, notifications: items, deadlineType, renotify } of plan.send) {
       try {
-        const unread = await countUnread(supabase, userId);
+        const badge = await countActionItems(supabase, userId);
         let payload;
         let deliveryCategory = category.key;
         if (deadlineType) {
           const today = await loadDeadlineAggregate(supabase, { userId, type: deadlineType, timeZone, now, fallback: items });
-          payload = buildDeadlinePayload({ type: deadlineType, notifications: today, language: user.language, unread, renotify });
+          payload = buildDeadlinePayload({ type: deadlineType, notifications: today, language: user.language, badge, renotify, seasonDigest });
           if (!renotify) deliveryCategory = DEADLINE_UPDATE_CATEGORY;
         } else {
-          payload = buildInstantPayload({ category, notifications: items, language: user.language, unread });
+          payload = buildInstantPayload({ category, notifications: items, language: user.language, badge, auctions, now, viewerTeamId: teamByUser.get(userId) ?? null, seasonDigest });
         }
         const status = await deliverToUser({ supabase, subscriptions: userSubs, payload, category, vapid, now, send });
         await recordDelivery(supabase, { userId, category: deliveryCategory, notificationIds: items.map((n) => n.id), status, now });
@@ -879,8 +1041,8 @@ async function flushDigests({ supabase, stage, vapid, now, send, summary }) {
         included.push(row.notification_id);
       }
       if (included.length) {
-        const unread = await countUnread(supabase, userId);
-        const payload = buildDigestPayload({ countsByCategory, language: user.language, unread });
+        const badge = await countActionItems(supabase, userId);
+        const payload = buildDigestPayload({ countsByCategory, language: user.language, badge });
         const category = CATEGORY_BY_KEY.get(payload.tag) ?? null;
         const status = await deliverToUser({ supabase, subscriptions: userSubs, payload, category, vapid, now, send });
         await recordDelivery(supabase, { userId, category: payload.tag, notificationIds: included, status, now });

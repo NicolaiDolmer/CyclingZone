@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseJobs, parseTriggers, findBrokenContexts, findMergeGroupGaps, loadWorkflows } from "./check-required-ci-jobs.mjs";
+import { parseJobs, parseTriggers, parsePullRequestFilters, findBrokenContexts, findMergeGroupGaps, loadWorkflows } from "./check-required-ci-jobs.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
@@ -164,6 +164,56 @@ test("findBrokenContexts accepterer at kun EEN af flere producenter koerer paa P
     { file: "b.yml", jobs: parseJobs("jobs:\n  perf-gate:\n    runs-on: ubuntu-latest\n"), triggers: ["pull_request"] },
   ];
   assert.deepEqual(findBrokenContexts(["perf-gate"], workflows), []);
+});
+
+test("parsePullRequestFilters laeser kun pull_request-blokkens filtre (#9571)", () => {
+  const yaml = `name: Secret Scan
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+  push:
+    branches:
+      - main
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+`;
+  assert.deepEqual(parsePullRequestFilters(yaml).sort(), ["branches", "paths-ignore"]);
+  // push-filtre taeller ikke, og inline-formen har ingen filtre.
+  assert.deepEqual(parsePullRequestFilters("on:\n  pull_request:\n    types: [opened]\n  push:\n    branches: [main]\n"), []);
+  assert.deepEqual(parsePullRequestFilters("on: [push, pull_request]\n"), []);
+});
+
+test("findBrokenContexts fanger et required check med branches-filter paa pull_request (#9571)", () => {
+  // Fejlklassen: gitleaks havde `branches: [main]`. En stablet PR fik aldrig en
+  // koersel, og baseskiftet til main efter merge er ikke synchronize.
+  const workflows = [
+    {
+      file: "secret-scan.yml",
+      jobs: parseJobs("jobs:\n  gitleaks:\n    runs-on: ubuntu-latest\n"),
+      triggers: ["pull_request", "push"],
+      prFilters: ["branches"],
+    },
+  ];
+  const broken = findBrokenContexts(["gitleaks"], workflows);
+  assert.equal(broken.length, 1);
+  assert.match(broken[0].reason, /branches/);
+  // En ufiltreret producent ved siden af er nok (perf-gate-moenstret).
+  const withStub = [
+    ...workflows,
+    { file: "stub.yml", jobs: parseJobs("jobs:\n  gitleaks:\n    runs-on: ubuntu-latest\n"), triggers: ["pull_request"], prFilters: [] },
+  ];
+  assert.deepEqual(findBrokenContexts(["gitleaks"], withStub), []);
+});
+
+test("repoets secret-scan.yml har intet filter paa pull_request (#9571)", () => {
+  const actual = loadWorkflows().find((w) => w.file.endsWith("/secret-scan.yml"));
+  assert.deepEqual(actual.prFilters, []);
 });
 
 test("findMergeGroupGaps er advisory og peger paa workflows uden merge_group", () => {

@@ -1,0 +1,18 @@
+{
+  "version": "2.69",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Historik er nu en tydelig fane øverst på…",
+        "body": "Auktioner · Historik er nu en tydelig fane øverst på Auktioner-siden. Ikke længere et lille tekstlink i hjørnet. Du kan skifte mellem Aktive og Historik fra begge sider (#59)."
+      },
+      "refs": [
+        59
+      ]
+    }
+  ]
+}

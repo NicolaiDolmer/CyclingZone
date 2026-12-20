@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MutableRefObject, ReactNode, RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { withoutSums } from "./summaryRowModel.ts";
 import { virtualPadding } from "./tanstackTableModel.ts";
 
 export interface VirtualRowsApi {
@@ -29,6 +30,7 @@ interface VirtualRowsProps {
 }
 
 export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, estimateSize, overscan, colSpan, columnsKey, apiRef, renderRow }: VirtualRowsProps) {
+  // eslint-disable-next-line react-hooks/incompatible-library -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollerRef.current,
@@ -60,12 +62,14 @@ export default function VirtualRows({ count, getKey, scrollerRef, scrollMargin, 
       heads.forEach((th) => (th.style.minWidth = ""));
       widest.current = { columnsKey, widths: [] };
     }
-    heads.forEach((th, i) => {
-      const width = th.getBoundingClientRect().width;
-      if (width > (widest.current.widths[i] ?? 0)) {
-        widest.current.widths[i] = width;
-        th.style.minWidth = `${width}px`;
-      }
+    withoutSums(heads[0]?.closest("table"), () => {
+      heads.forEach((th, i) => {
+        const width = th.getBoundingClientRect().width;
+        if (width > (widest.current.widths[i] ?? 0)) {
+          widest.current.widths[i] = width;
+          th.style.minWidth = `${width}px`;
+        }
+      });
     });
   }, [scrollerRef, columnsKey, firstIndex, lastIndex, renderRow]);
   useEffect(() => {

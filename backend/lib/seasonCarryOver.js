@@ -295,6 +295,16 @@ export const MANAGER_SETUP_REGISTRY = Object.freeze([
     why: "#3402: genereret narrativ-cache pr. (season_id, team_id), skrevet ÉN gang af backend/lib/seasonDocumentarySweep.js efter sæsonslut. Samme skema som academy_season_intake_runs — manageren konfigurerer intet her, og en carry-over ville være direkte skadelig: en kopieret dokumentar ville fortælle den GAMLE sæsons historie under den NYE sæsons overskrift. Den nye sæson starter korrekt tom (ingen række) og sweepen fylder den op efter NÆSTE sæsonslut.",
   },
   {
+    table: "season_transition_reminders",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#7250: kvittering pr. (sæson, hold, trin) for påmindelsen før sæsonskiftet, skrevet kun af deliver_season_transition_reminder. Manageren konfigurerer intet her. En kopi til den nye sæson ville være direkte skadelig: holdet ville stå som allerede varslet og miste næste sæsons påmindelse.",
+  },
+  {
+    table: "season_transition_reminder_steps",
+    disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
+    why: "#7250: de berørte hold ved trinnets første kørsel, skrevet kun af open_season_transition_reminder_step. Jobbets egen tilstand for netop den sæson; en kopi ville låse næste sæsons holdliste til den gamle. Holdene ligger i team_ids (uuid[]), så scanneren finder ikke selv tabellen; derfor eksplicit her.",
+  },
+  {
     table: "rider_reputation_events",
     disposition: CARRY_OVER_DISPOSITION.NOT_MANAGER_SETUP,
     why: "#1099: omdømme-hændelsesbog, skrevet af løbsafslutningen (backend/lib/reputationHook.js). Ren motor-output — manageren konfigurerer intet her. Rækkerne er UDØDELIGE og må hverken kopieres eller ryddes ved sæsonskiftet: karriere-gulvet (riders.reputation_floor) er summen af floor_credit over HELE karrieren, og formen halveres netop ved at hændelsen BEHOLDER sit oprindelige season_id mens den aktive sæson rykker (spec §3). En kopi ville dublere gulvet; en nulstilling ville slette karrieren.",

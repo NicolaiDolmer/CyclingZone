@@ -29,20 +29,22 @@ test('isTrainingDateTeam: datoer der sluttede foer comebacket taeller ikke', () 
 });
 
 // Fake-klient: filtre ignoreres (scenariet har kun de raekker der skal ses), med
-// undtagelse af training_date_work, som indexet laeser som "pending/partial".
+// undtagelse af training_date_work, som indexet laeser som "pending/partial", og
+// app_config, som laeses pr. noegle (#9435: training_midnight_from ved siden af).
 function fakeClient(state, { missingComebackAt = false } = {}) {
   return {
     from(table) {
-      let columns = '';
+      let columns = '', key = null;
       const rows = () => table === 'training_date_work'
         ? state.work.filter(row => ['pending', 'partial'].includes(row.status))
-        : (state[table] ?? []);
+        : table === 'app_config' ? (state.app_config ?? []).filter(row => key === null || row.key === key)
+          : (state[table] ?? []);
       const result = () => (missingComebackAt && table === 'teams' && columns.includes('comeback_at'))
         ? { data: null, error: { code: '42703', message: 'column teams.comeback_at does not exist' } }
         : { data: rows(), error: null };
       const query = {
         select(cols) { columns = cols; return this; },
-        eq() { return this; }, in() { return this; }, not() { return this; }, is() { return this; },
+        eq(column, value) { if (table === 'app_config' && column === 'key') key = value; return this; }, in() { return this; }, not() { return this; }, is() { return this; },
         gte() { return this; }, lt() { return this; }, order() { return this; },
         async range() { return result(); },
         async maybeSingle() { const r = result(); return { data: r.data?.[0] ?? null, error: r.error }; },

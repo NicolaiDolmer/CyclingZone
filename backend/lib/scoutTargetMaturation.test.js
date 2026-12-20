@@ -72,7 +72,7 @@ describe("lazyCompleteDueTargetAssignments (#2644, 30-min-modning)", () => {
     const result = await lazyCompleteDueTargetAssignments({ supabase, teamId: "team-1", now: NOW });
     assert.equal(result.completed, 1);
     assert.equal(state.assignments[0].status, "completed");
-    assert.equal(state.insertedActions.length, 2); // target_level 2, 0 eksisterende
+    assert.deepEqual(state.insertedActions.map((row) => [row.assignment_id, row.look_no]), [["as-1", 0], ["as-1", 1]]);
   });
 
   it("rører IKKE en undersøgelse startet for <30 min siden", async () => {
@@ -182,6 +182,24 @@ describe("scout-report-ready-notifikation wiring (#2945)", () => {
     await completeTargetAssignment({ supabase, assignment: { ...targetAssignment(), status: "completed" }, notify });
 
     assert.deepEqual(relatedIds, ["as-1", "as-1"], "begge stier sender SAMME related_id for samme assignment-id");
+  });
+});
+
+describe("#8878: nyt kig på en fuldt scoutet rytter", () => {
+  const OLD = "2026-05-01T12:00:00.000Z";
+  const look = (created_at) => ({ team_id: "team-1", rider_id: "r-1", created_at });
+  const started = targetAssignment({ target_level: 3 });
+
+  it("skriver præcis ét kig, selv om niveauet allerede er øverst", async () => {
+    const { supabase, state } = makeMock({ assignments: [started], actions: [look(OLD), look(OLD), look(OLD)] });
+    await lazyCompleteDueTargetAssignments({ supabase, teamId: "team-1", now: NOW, notify: async () => {} });
+    assert.equal(state.insertedActions.length, 1);
+  });
+
+  it("et re-kald skriver det ikke igen", async () => {
+    const { supabase, state } = makeMock({ actions: [look(OLD), look(OLD), look(OLD), look(NOW.toISOString())] });
+    await completeTargetAssignment({ supabase, assignment: started, notify: async () => {}, now: NOW });
+    assert.equal(state.insertedActions.length, 0);
   });
 });
 

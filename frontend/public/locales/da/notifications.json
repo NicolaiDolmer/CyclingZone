@@ -22,6 +22,10 @@
     "viewAuction": "Vis auktion",
     "viewDetails": "Vis detaljer"
   },
+  "confirmDeleteRead": {
+    "title": "Slet læste notifikationer?",
+    "body": "Jeg sletter alle dine læste notifikationer. Du kan ikke få dem tilbage."
+  },
   "tabs": {
     "mine": "Mine",
     "handle": "Skal handles",
@@ -51,6 +55,38 @@
     "noFeed": "Ingen aktivitet endnu",
     "noFeedHint": "Start auktioner og handler for at se aktivitet her",
     "goToAuctionsCta": "Gå til auktioner"
+  },
+  "digest": {
+    "details": "Vis detaljer",
+    "season": {
+      "title": "Sæson {ended} er slut, sæson {started} er i gang",
+      "result": {
+        "up": "Du blev nummer {rank} af {poolSize} og rykker op i Division {division}.",
+        "down": "Du blev nummer {rank} af {poolSize} og rykker ned i Division {division}.",
+        "same": "Du blev nummer {rank} af {poolSize} og bliver i Division {division}.",
+        "noNext": "Du blev nummer {rank} af {poolSize} i Division {division}."
+      },
+      "sponsor": "Din sponsor har betalt {amount} CZ$.",
+      "left": "{left, plural, one {# rytter} other {# ryttere}} forlod holdet.",
+      "expiring": "{expiring, plural, one {# kontrakt} other {# kontrakter}} udløber efter sæson {season}.",
+      "leftAndExpiring": "{left, plural, one {# rytter} other {# ryttere}} forlod holdet, og {expiring, plural, one {# kontrakt} other {# kontrakter}} udløber efter sæson {season}.",
+      "cta": "Se sæsonen"
+    },
+    "board": {
+      "cta": "Åbn årsmødet"
+    },
+    "squad": {
+      "cta": "Åbn kontrakter"
+    },
+    "academy": {
+      "title": "{count, plural, one {# rytter} other {# ryttere}} skrev under med akademiet",
+      "names": "{names}.",
+      "sameEnd": "{names}. {count, plural, one {Hans kontrakt} other {Deres kontrakter}} løber til og med sæson {season}.",
+      "mixedEnd": "{names}. Deres kontrakter udløber tidligst efter sæson {season}.",
+      "contract": "Kontrakt til og med sæson {season}",
+      "extendHint": "Forlæng kontrakterne på fanen Kontrakter under Mit hold.",
+      "cta": "Åbn kontrakter"
+    }
   },
   "aggregate": {
     "countSuffix": "(×{count})",

@@ -305,7 +305,7 @@ function StorySection({ story, lines, cast, km, onJump, ownOut, narrative, dayWo
                   <span className="text-sm text-cz-1">
                     {text.lineText(l)}
                     {note !== null && (
-                      <span className="ml-1.5 inline-flex items-center gap-1.5 align-middle">
+                      <span className="ms-1.5 inline-flex items-center gap-1.5 align-middle">
                         <span className="rounded-sm bg-cz-1 px-1.5 py-0.5 font-data text-3xs font-bold uppercase tracking-[.08em] text-cz-body">{t("stagePageV2.story.you")}</span>
                         {note && <span className="text-xs font-semibold text-cz-1">{note}</span>}
                       </span>

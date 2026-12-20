@@ -96,6 +96,25 @@ test("gatePlan: pr.-tier-tolerancen er data (TIER_COMPOSITION_TOLERANCE_PP), ikk
   assert.ok(!blocking.some((b) => b.includes("pr.-tier komposition")), `lille stikprøve skal bestå under tier 4's 10pp-tolerance: ${blocking.join(" · ")}`);
 });
 
+test("#9431 gatePlan: fra S7 er §6's ±2 pp pr. division et krav, som intet flag lemper; S6 er uændret", () => {
+  // To sammensætninger, der hver ligger én etape uden for kravet: D1 for få flade, D3 for mange kuperede.
+  const d1 = (/** @type {number} */ flat) => [...stagesOf("flat", flat), ...stagesOf("hilly", 75 - flat), ...stagesOf("mountain", 38), ...stagesOf("itt", 13), ...stagesOf("cobbles", 9)];
+  const d3 = (/** @type {number} */ hilly) => [...stagesOf("flat", 48 - hilly), ...stagesOf("hilly", hilly), ...stagesOf("mountain", 21), ...stagesOf("itt", 7), ...stagesOf("cobbles", 5)];
+  const judge = (/** @type {number} */ seasonNumber, /** @type {number} */ tier, /** @type {any[]} */ stages, opts = {}) => {
+    const r = gatePlan({ seasonNumber, tiers: [tierPlan({ tier, stages })] }, opts);
+    return { blocked: r.blocking.filter((b) => b.includes("pr.-tier komposition")), relaxed: r.tierCompositionDrift };
+  };
+  for (const [tier, missed, met, label] of /** @type {const} */ ([[1, d1(29), d1(30), "flad"], [3, d3(29), d3(28), "kuperet"]])) {
+    assert.equal(judge(7, tier, missed).blocked.length, 1);
+    assert.ok(judge(7, tier, missed).blocked[0].includes(label));
+    const flagged = judge(7, tier, missed, { allowTierCompositionDrift: true });
+    assert.equal(flagged.blocked.length, 1, "flaget må ikke lempe kravet fra S7");
+    assert.deepEqual(flagged.relaxed, []);
+    assert.deepEqual(judge(7, tier, met).blocked, [], `D${tier}: én etape bedre er inden for målet`);
+    assert.deepEqual(judge(6, tier, missed).blocked, [], "S6 dømmes med sin egen tabel");
+  }
+});
+
 test("gatePlan: tomme tiers (0 løbsdage) rammer den EKSISTERENDE 'tom kalender'-gate, ikke kompositions-gaten", () => {
   const summary = { tiers: [{ tier: 4, calendarViolations: [], quotaHit: false, shortfall: 56, compositionStats: computeCompositionStats([]), stageOrderStats: null, seedRaces: null }] };
   const { blocking } = gatePlan(summary);

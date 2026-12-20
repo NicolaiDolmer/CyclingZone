@@ -25,6 +25,7 @@
     "ai": "IA",
     "actions": "Acciones",
     "count": "Mostrando {filtered} de {total} miembros del personal",
+    "totalSalary": "Salario total de tu equipo: {amount} CZ$/temporada",
     "emptyFiltered": "Ningún miembro del personal coincide con tus filtros"
   },
   "disabled": {

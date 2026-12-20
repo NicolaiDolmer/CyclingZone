@@ -63,5 +63,9 @@
     "title": "Les courses sont en pause.",
     "newStart": "Nouveau départ {time}.",
     "newStartUnknown": "J'annoncerai ici le nouvel horaire de départ."
+  },
+  "previousDateSettling": {
+    "text": "L'entraînement d'hier est en cours de décompte. Tu pourras enregistrer à nouveau une fois terminé.",
+    "dismissAriaLabel": "Fermer le message"
   }
 }

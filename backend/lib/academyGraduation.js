@@ -20,6 +20,8 @@ import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { clearOffSquadEntriesSafe } from "./squadEntryCleanup.js";
 import { captureException } from "./sentry.js";
 import { safePauseTransferListingsForAuction } from "./auctionTransferListPause.ts";
+import { deferSystemReleaseUntilRaceEnds, getActiveStageRaceByRider } from "./stageRaceTransferDefer.js";
+import { getPendingReleaseForRider, isPendingReleaseGuardError } from "./riderReleaseDefer8153.js";
 
 // Notifikationstypen for "manageren har et graduerings-valg at træffe". Den er
 // eksporteret fordi den nu bruges TO steder: når vinduet åbnes, og når det
@@ -450,6 +452,10 @@ export async function detectGraduates(supabase, { seasonId, seasonNumber, now = 
  *   contract_end_season=NULL (fri agent — #1309: kontrakter kun på ejede
  *   ryttere, ellers "arver" et senere erhvervelses-kald fejlagtigt akademi-
  *   kontrakten via contractOnAcquirePatch).
+ *   #9258: kører han et etapeløb lige nu, venter frigivelsen til løbet er slut
+ *   ('release_deferred'). Venter han allerede på en frigivelse, giver enhver action
+ *   det samme svar, og er han solgt og parkeret, springes han over. I alle tre
+ *   tilfælde lukkes grad-rækken uden besked.
  *
  * @throws 'invalid_action' | 'not_pending' | 'rider_not_found' | 'squad_cap_violation'
  */
@@ -467,7 +473,7 @@ export async function resolveGraduation(supabase, {
   if (!grad) throw new Error("not_pending");
 
   const { data: rider, error: riderError } = await supabase.from("riders")
-    .select("id, team_id, firstname, lastname, base_value, prize_earnings_bonus, current_production_value, market_value, salary, contract_length, contract_end_season")
+    .select("id, team_id, pending_team_id, firstname, lastname, base_value, prize_earnings_bonus, current_production_value, market_value, salary, contract_length, contract_end_season")
     .eq("id", riderId).maybeSingle();
   if (riderError) throw new Error(`resolveGraduation rider lookup: ${riderError.message}`);
   if (!rider) throw new Error("rider_not_found");
@@ -477,8 +483,17 @@ export async function resolveGraduation(supabase, {
   // satte release/promote/sell is_academy=true bag på en rytter uden hold.
   // Samme not_on_team-vagt som søsterfunktionerne; rækken lukkes lydløst.
   if (rider.team_id !== teamId) {
-    await closeGraduationNotOnTeam(supabase, { gradId: grad.id, now });
+    await closeGraduationSilently(supabase, { gradId: grad.id, now });
     return { riderId, action: "skipped", reason: "not_on_team" };
+  }
+  // #9258: han er allerede solgt og skifter hold efter løbet; handlen leveres.
+  if (rider.pending_team_id) {
+    await closeGraduationSilently(supabase, { gradId: grad.id, now, status: "sold" });
+    return { riderId, action: "skipped", reason: "sold_awaiting_delivery" };
+  }
+  if (await getPendingReleaseForRider(supabase, riderId)) {
+    await closeGraduationSilently(supabase, { gradId: grad.id, now });
+    return { riderId, action: "release_deferred", reason: "pending_release" };
   }
 
   if (action === "promote") {
@@ -529,6 +544,11 @@ export async function resolveGraduation(supabase, {
     return { riderId, action: "sold" };
   }
 
+  if (await deferReleaseWhileRacing(supabase, { teamId, riderId, now })) {
+    await closeGraduationSilently(supabase, { gradId: grad.id, now });
+    return { riderId, action: "release_deferred", reason: "in_stage_race" };
+  }
+
   // release: fri agent — kontrakter kun på ejede ryttere (#1309), så salary/
   // contract_length/contract_end_season nulles her, samme mønster som
   // contractExpiryRelease.js/retirementRelease.js. Uden dette ville rytteren
@@ -547,6 +567,23 @@ export async function resolveGraduation(supabase, {
   await closeListingsBestEffort(supabase, riderId);
   await finishGraduation(supabase, { gradId: grad.id, status: "released", teamId, rider, now, action, notify });
   return { riderId, action: "released" };
+}
+
+/**
+ * #9258: kører rytteren et etapeløb lige nu, lægges frigivelsen i
+ * pending_rider_releases og udføres, når løbet er slut. Kaster, hvis løbene ikke kan
+ * læses; intet er da rørt. Holdets besked sendes først, når han faktisk går.
+ * @param {any} supabase
+ * @param {{ teamId: string, riderId: string, now: Date }} args
+ * @returns {Promise<boolean>} true = frigiv ham ikke nu.
+ */
+async function deferReleaseWhileRacing(supabase, { teamId, riderId, now }) {
+  const raceId = (await getActiveStageRaceByRider(supabase, [riderId])).get(riderId);
+  if (raceId === undefined) return false;
+  // Svaret er ligegyldigt her: blev han solgt imens, leveres handlen, og heller ikke da
+  // må han frigives nu.
+  await deferSystemReleaseUntilRaceEnds(supabase, { riderId, teamId, raceId, now, keepAgreedDeal: true });
+  return true;
 }
 
 // #7284: luk rytterens aabne transfer_listings efter en release. Rytteren er allerede
@@ -577,6 +614,11 @@ export async function defaultResolveGraduate(supabase, {
   // Ellers ville et hold med fuld seniortrup få SOLGT sine junior-graduates i
   // stedet for at flytte dem op i en halvtom U23-trup.
   const grad = await findPendingGraduation(supabase, { teamId, riderId });
+  // #9258: han forlader holdet efter løbet; hverken oprykning, salg eller venteliste.
+  if (grad && await getPendingReleaseForRider(supabase, riderId)) {
+    await closeGraduationSilently(supabase, { gradId: grad.id, now });
+    return { riderId, action: "release_deferred", reason: "pending_release" };
+  }
   const targetSquad = grad?.to_squad ?? "senior";
   const state = await getMarketState(supabase, teamId);
   const balance = Number(state?.balance ?? 0);
@@ -638,9 +680,13 @@ export async function defaultResolveGraduate(supabase, {
  * rammer 0 raekker og rapporterer `released:false` i stedet for at flytte en
  * rytter der ikke laengere er fanget.
  *
- * @param {object} supabase
- * @param {{teamId:string, riderId?:string, rider?:object, now?:Date, notify?:Function}} args
- * @returns {Promise<{released:boolean, riderId:string, reason?:string}>}
+ * #9258: kører han et etapeløb lige nu, venter frigivelsen til løbet er slut
+ * (`released:false, deferred:true`). Grad-raekken rettes til 'released' med det samme, saa
+ * ingen anden sti tager ham imens; beskeden sendes, naar han faktisk gaar.
+ *
+ * @param {any} supabase
+ * @param {{teamId:string, riderId?:string, rider?:any, now?:Date, notify?:Function}} args
+ * @returns {Promise<{released:boolean, riderId:string, deferred?:boolean, reason?:string}>}
  */
 export async function releaseUnsoldGraduate(supabase, {
   teamId, riderId, rider = null, now = new Date(), notify = notifyTeamOwner,
@@ -652,7 +698,7 @@ export async function releaseUnsoldGraduate(supabase, {
   let target = rider;
   if (!target) {
     const { data, error } = await supabase.from("riders")
-      .select("id, team_id, is_academy, firstname, lastname")
+      .select("id, team_id, pending_team_id, is_academy, firstname, lastname")
       .eq("id", id).maybeSingle();
     if (error) throw new Error(`releaseUnsoldGraduate rider lookup: ${error.message}`);
     target = data;
@@ -660,6 +706,12 @@ export async function releaseUnsoldGraduate(supabase, {
   if (!target) return { released: false, riderId: id, reason: "rider_not_found" };
   if (target.is_academy !== true) return { released: false, riderId: id, reason: "not_academy" };
   if (target.team_id !== teamId) return { released: false, riderId: id, reason: "not_on_team" };
+  if (target.pending_team_id) return { released: false, riderId: id, reason: "sold_awaiting_delivery" };
+
+  if (await deferReleaseWhileRacing(supabase, { teamId, riderId: id, now })) {
+    await restampSoldGraduation(supabase, { teamId, riderId: id, now, status: "released" });
+    return { released: false, deferred: true, riderId: id, reason: "in_stage_race" };
+  }
 
   const { data: updated, error } = await supabase.from("riders")
     .update({
@@ -668,6 +720,8 @@ export async function releaseUnsoldGraduate(supabase, {
     })
     .eq("id", id).eq("team_id", teamId).eq("is_academy", true)
     .select("id");
+  // #9258: loebet sluttede lige nu, men hans ventende frigivelse er ikke udfoert endnu.
+  if (isPendingReleaseGuardError(error)) return { released: false, deferred: true, riderId: id, reason: "pending_release" };
   if (error) throw new Error(`releaseUnsoldGraduate update: ${error.message}`);
   if ((updated ?? []).length === 0) return { released: false, riderId: id, reason: "already_resolved" };
 
@@ -738,7 +792,7 @@ export async function completeStuckPromotion(supabase, {
       // evt. NY kontrakt paa den, og uden kolonnen ville en reelt kontraktloes
       // graduate faa BASE_VALUE_FALLBACK-loennen i stedet for sin egen (samme
       // klasse fejl som #3620's manglende contract_end_season).
-      .select("id, team_id, is_academy, firstname, lastname, current_production_value, salary, contract_length, contract_end_season")
+      .select("id, team_id, pending_team_id, is_academy, firstname, lastname, current_production_value, salary, contract_length, contract_end_season")
       .eq("id", riderId).maybeSingle();
     if (error) throw new Error(`completeStuckPromotion rider lookup: ${error.message}`);
     target = data;
@@ -757,6 +811,8 @@ export async function completeStuckPromotion(supabase, {
     .update({ squad: "senior", is_academy: false, ...contractPatch })
     .eq("id", riderId).eq("team_id", teamId).eq("is_academy", true)
     .select("id");
+  // #9258: han venter paa sin frigivelse efter et etapeloeb; databasens vagt holder truppen fast.
+  if (isPendingReleaseGuardError(error)) return { completed: false, riderId, reason: "pending_release" };
   if (error) throw new Error(`completeStuckPromotion update: ${error.message}`);
   if ((updated ?? []).length === 0) return { completed: false, riderId, reason: "already_resolved" };
   await notifyIfContractExpiresThisSeason({
@@ -813,7 +869,7 @@ export async function completeStuckPromotion(supabase, {
  *
  * #6710: med promotion_pending_enabled on kan udfaldet også være 'pending'.
  *
- * @returns {Promise<{riderId:string, action:'promoted'|'released'|'skipped'|'pending', reason?:string, salary?:number}>}
+ * @returns {Promise<{riderId:string, action:'promoted'|'released'|'release_deferred'|'skipped'|'pending', reason?:string, salary?:number}>}
  */
 export async function resolveUnsoldGraduate(supabase, {
   teamId, riderId, rider = null, seasonNumber, now = new Date(),
@@ -827,7 +883,7 @@ export async function resolveUnsoldGraduate(supabase, {
   let target = rider;
   if (!target) {
     const { data, error } = await supabase.from("riders")
-      .select("id, team_id, is_academy, firstname, lastname, current_production_value, salary, contract_length, contract_end_season")
+      .select("id, team_id, pending_team_id, is_academy, firstname, lastname, current_production_value, salary, contract_length, contract_end_season")
       .eq("id", id).maybeSingle();
     if (error) throw new Error(`resolveUnsoldGraduate rider lookup: ${error.message}`);
     target = data;
@@ -835,6 +891,10 @@ export async function resolveUnsoldGraduate(supabase, {
   if (!target) return { riderId: id, action: "skipped", reason: "rider_not_found" };
   if (target.is_academy !== true) return { riderId: id, action: "skipped", reason: "not_academy" };
   if (target.team_id !== teamId) return { riderId: id, action: "skipped", reason: "not_on_team" };
+  if (await getPendingReleaseForRider(supabase, id)) { // #9258
+    await restampSoldGraduation(supabase, { teamId, riderId: id, now, status: "released" });
+    return { riderId: id, action: "release_deferred", reason: "pending_release" };
+  }
 
   // Oprykning kraever en saeson at datere en evt. NY kontrakt efter
   // (contractOnAcquirePatch). Mangler den, springes led 1 over i stedet for at
@@ -888,9 +948,8 @@ export async function resolveUnsoldGraduate(supabase, {
   }
 
   const released = await releaseUnsoldGraduate(supabase, { teamId, riderId: id, rider: target, now, notify });
-  return released.released
-    ? { riderId: id, action: "released" }
-    : { riderId: id, action: "skipped", reason: released.reason };
+  if (released.released) return { riderId: id, action: "released" };
+  return { riderId: id, action: released.deferred ? "release_deferred" : "skipped", reason: released.reason };
 }
 
 /**
@@ -908,7 +967,7 @@ export async function resolveUnsoldGraduate(supabase, {
  * #4004's saeson-transitions-graense (createGraduateAuction returnerer false),
  * er sidste led i kaeden slip — samme udgang som en usolgt graduate-auktion.
  *
- * @returns {Promise<{riderId:string, action:'promoted'|'sold'|'released'|'skipped', reason?:string, salary?:number}>}
+ * @returns {Promise<{riderId:string, action:'promoted'|'sold'|'released'|'release_deferred'|'skipped', reason?:string, salary?:number}>}
  */
 export async function resolveNeverGraduated(supabase, {
   teamId, riderId, rider = null, seasonNumber, now = new Date(),
@@ -920,7 +979,7 @@ export async function resolveNeverGraduated(supabase, {
   let target = rider;
   if (!target) {
     const { data, error } = await supabase.from("riders")
-      .select("id, team_id, is_academy, firstname, lastname, base_value, prize_earnings_bonus, current_production_value, market_value, salary, contract_length, contract_end_season")
+      .select("id, team_id, pending_team_id, is_academy, firstname, lastname, base_value, prize_earnings_bonus, current_production_value, market_value, salary, contract_length, contract_end_season")
       .eq("id", riderId).maybeSingle();
     if (error) throw new Error(`resolveNeverGraduated rider lookup: ${error.message}`);
     target = data;
@@ -929,6 +988,7 @@ export async function resolveNeverGraduated(supabase, {
   if (target.is_academy !== true || target.team_id !== teamId) {
     return { riderId, action: "skipped", reason: "already_resolved" };
   }
+  if (await getPendingReleaseForRider(supabase, riderId)) return { riderId, action: "release_deferred", reason: "pending_release" }; // #9258
 
   const state = await getMarketState(supabase, teamId);
   const cap = state?.squad_limits?.max ?? 30;
@@ -954,9 +1014,8 @@ export async function resolveNeverGraduated(supabase, {
 
   // Saelg udskudt (#4004 saeson-transitions-graense) → slip, sidste led i kaeden.
   const released = await releaseUnsoldGraduate(supabase, { teamId, riderId, rider: target, now, notify });
-  return released.released
-    ? { riderId, action: "released" }
-    : { riderId, action: "skipped", reason: released.reason };
+  if (released.released) return { riderId, action: "released" };
+  return { riderId, action: released.deferred ? "release_deferred" : "skipped", reason: released.reason };
 }
 
 // ─── interne helpers ──────────────────────────────────────────────────────────
@@ -1001,13 +1060,18 @@ export async function restampSoldGraduation(supabase, { teamId, riderId, now, st
 }
 
 
-// #7488: luk en 'pending' grad-række for en rytter der ikke længere ligger på holdet.
+// #7488: luk en 'pending' grad-række for en rytter der ikke længere ligger på holdet
+// (#9258: eller som er solgt eller forlader det, når hans etapeløb er slut).
 // Compare-and-set som finishGraduation, men UDEN besked til manageren og UDEN at røre rytteren.
-async function closeGraduationNotOnTeam(supabase, { gradId, now }) {
+/**
+ * @param {any} supabase
+ * @param {{ gradId: string, now: Date, status?: string }} args
+ */
+async function closeGraduationSilently(supabase, { gradId, now, status = "released" }) {
   const { error } = await supabase.from("academy_graduation")
-    .update({ status: "released", resolved_at: now.toISOString() }).eq("id", gradId).eq("status", "pending")
+    .update({ status, resolved_at: now.toISOString() }).eq("id", gradId).eq("status", "pending")
     .select("id");
-  if (error) throw new Error(`closeGraduationNotOnTeam update: ${error.message}`);
+  if (error) throw new Error(`closeGraduationSilently update: ${error.message}`);
 }
 
 export { closePendingGraduationOnRelease } from "./academyGraduationRelease.ts";

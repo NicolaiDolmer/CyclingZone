@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, PageLoader, PageHeader, Button, Tabs, TabList, Tab, ChevronRightIcon } from "../components/ui";
 import StaffOverviewPage from "./StaffOverviewPage.jsx";
 import I18nReadyGate from "../components/I18nReadyGate.jsx"; // #3697
-import { formatNumber } from "../lib/intl";
+import { formatCz } from "../lib/marketValues.js";
 import { useFacilities } from "../lib/useFacilities";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import { TRACK_ORDER } from "../lib/facilityDisplay";
@@ -25,9 +25,13 @@ import ConfirmModal from "../components/klub/ConfirmModal";
 // (facs.error) er lukket med ErrorState + retry.
 // #3104 etape C: gyldige faner — Klub (faciliteter, default) · Personale
 // (StaffOverviewPage, før egen rute /staff der nu redirecter hertil).
-// #6666 retning D (ejer-valgt 16/10): Faciliteter-fanen er nu en kort
-// opsummering (drift/løn/saldo) + kort i 3 kolonner med hele niveau-trappen i
-// hvert kort; Section-listen, introteksten og sæson-sætningen er erstattet.
+// #6666 retning D (ejer-valgt 16/10): Faciliteter-fanen er kort i 3 kolonner med
+// hele niveau-trappen i hvert kort; Section-listen, introteksten og sæson-
+// sætningen er erstattet.
+// #9447 (ejer 17/12, Fælles 1): saldoen står kun i menuen. Den løse linje med
+// drift, løn og saldo mellem fanerne og kortene er væk (PAGE_TEMPLATES: ingen
+// løse rækker; TASTE P9: ingen tekst mellem sidehoved og indhold). Beløb skrives
+// med CZ$ gennem formatCz (TASTE P13).
 const VALID_TABS = ["club", "staff"];
 
 export default function KlubPage() {
@@ -61,7 +65,7 @@ export default function KlubPage() {
         <PageHeader title={t("page.title")} subtitle={t("page.subtitle")} />
         <ErrorState
           title={t("error.load.title", { defaultValue: "Couldn't load the club" })}
-          description={t("error.load.description", { defaultValue: "Nothing was lost — your facilities and staff are safe. Try again." })}
+          description={t("error.load.description", { defaultValue: "Nothing was lost. Your facilities and staff are safe. Try again." })}
           action={
             <Button size="sm" variant="secondary" onClick={facs.refresh}>
               {t("error.load.retry", { defaultValue: "Try again" })}
@@ -149,24 +153,6 @@ export default function KlubPage() {
         <I18nReadyGate ns="staffOverview"><StaffOverviewPage /></I18nReadyGate>
       ) : (
         <>
-          {/* #6666 retning D: kort opsummering øverst (drift, løn, saldo) i stedet
-              for introtekst + sæson-sætning i bunden. */}
-          {facs.seasonCost && (
-            <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-4">
-              {[
-                // #6936: ingen drift-linje når facilitets-upkeep ikke trækkes.
-                ...(showUpkeep ? [["summary.upkeep", facs.seasonCost.totalUpkeep]] : []),
-                ["summary.wages", facs.seasonCost.totalPayroll],
-                ["summary.balance", facs.seasonCost.balance],
-              ].map(([key, value]) => (
-                <div key={key} className="flex items-baseline gap-[6px]">
-                  <dt className="text-xs text-cz-2">{t(key)}</dt>
-                  <dd className="font-data text-[17px] font-semibold tabular-nums text-cz-1">{formatNumber(value)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-
           {/* Kort i 3 kolonner (1 på telefon). Live faciliteter først, så "kommer
               snart" i deres egne rækker, så et lavt teaser-kort aldrig strækkes
               op til et live-korts højde. Kun ét kort får den gyldne knap: den
@@ -206,7 +192,7 @@ export default function KlubPage() {
           pendingFacility
             ? [
                 { label: t("confirm.newTier"), value: <>T{pendingFacility.tier} <ChevronRightIcon size={11} aria-hidden="true" className="inline mx-0.5" /> T{pendingFacility.tier + 1}</> },
-                { label: t("confirm.cost"), value: formatNumber(pendingFacility.upgradePrice) },
+                { label: t("confirm.cost"), value: formatCz(pendingFacility.upgradePrice) },
               ]
             : []
         }

@@ -41,7 +41,11 @@ backend/out/
 !.codex/agents/
 .codex/agents/*
 !.codex/agents/*.toml
-.agents/
+.agents/*
+# Codex repo-skill (fælles visuel vejledning, #5113/#8737 20/12); resten af .agents/ er lokale npx-skills-junctions
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/cyclingzone-visuals/
 # supabase CLI lokal-state (repoet bruger database/*.sql til migrationer, ikke CLI-scaffold)
 supabase/
 # npx-skills junctions (peger ind i gitignored .agents/; re-installeres fra skills-lock.json)

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const workflow = readFileSync(new URL('../.github/workflows/lighthouse-ci.yml', import.meta.url), 'utf8');
+const fullWorkflow = readFileSync(new URL('../.github/workflows/lighthouse-ci.yml', import.meta.url), 'utf8');
+// #9079: the advisory speed-limits job lives in the same file. Everything below
+// is about the perf-gate job, so cut the source at the next job.
+const [workflow, speedLimitsJob = ''] = fullWorkflow.split(/^(?=  speed-limits:)/m);
 const coreNames = ['Check out repository', 'Set up Node.js', 'Install frontend dependencies', 'Build frontend', 'Bundle-size budget (hard gate)', 'Run bundle gate regression tests'];
 
 function steps(source) {
@@ -71,4 +74,16 @@ test('one perf-gate reports for PRs, merge groups and main', () => {
 test('a deferred Lighthouse run only executes the filter and green stub', () => {
   const executed = steps(workflow).filter(step => runs(step.condition, 'pull_request', 'contributor', 'false'));
   assert.deepEqual(executed.map(step => step.name), ['Decide whether to build', 'Bundle unaffected or audit deferred']);
+});
+
+test('the speed-limits job stays advisory and never touches the perf-gate', () => {
+  assert.match(speedLimitsJob, /^  speed-limits:/m, 'speed-limits job missing');
+  const measure = speedLimitsJob.split('- name: Speed limits (advisory)')[1]?.split('- name:')[0] ?? '';
+  assert.match(measure, /continue-on-error: true/);
+  const jobHeader = speedLimitsJob.split(/^    steps:/m)[0];
+  assert.match(jobHeader, /^    continue-on-error: true/m, 'npm ci or build failing must not turn the run red either');
+  assert.match(measure, /exit 0\s*$/);
+  assert.doesNotMatch(speedLimitsJob, /\$\{\{\s*secrets\./);
+  assert.doesNotMatch(speedLimitsJob, /needs:/, 'must run beside perf-gate, not after it');
+  assert.match(speedLimitsJob, /^    if: .*!github\.event\.pull_request\.draft/m, 'drafts skip the job (draft guard, #8802)');
 });

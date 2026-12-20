@@ -2,8 +2,8 @@
   "../backend/lib/academyGraduation.js": {
     "TS18046": 4,
     "TS18047": 1,
-    "TS2322": 6,
-    "TS2339": 50,
+    "TS2322": 5,
+    "TS2339": 38,
     "TS2353": 3,
     "TS2741": 1,
     "TS8032": 1
@@ -205,12 +205,11 @@
   },
   "../backend/lib/i18nServer.js": {
     "TS2322": 1,
-    "TS2345": 2,
-    "TS2769": 1
+    "TS2345": 2
   },
   "../backend/lib/loanEngine.js": {
     "TS2339": 14,
-    "TS2345": 5
+    "TS2345": 1
   },
   "../backend/lib/managerActivity.js": {
     "TS1127": 1
@@ -438,7 +437,6 @@
     "TS2345": 2
   },
   "../backend/lib/tierRaceSelection.js": {
-    "TS18048": 1,
     "TS2322": 2,
     "TS2339": 4,
     "TS2345": 5,
@@ -1052,7 +1050,7 @@
   },
   "src/components/ui/Tabs.jsx": {
     "TS2322": 1,
-    "TS2339": 7
+    "TS2339": 5
   },
   "src/components/ui/Tooltip.jsx": {
     "TS2339": 7,
@@ -1103,8 +1101,7 @@
   },
   "src/hooks/useMyTeamId.js": {
     "TS18047": 1,
-    "TS2322": 3,
-    "TS2339": 1
+    "TS2322": 1
   },
   "src/hooks/useNpsPrompt.js": {
     "TS2322": 1,
@@ -1249,7 +1246,7 @@
   "src/lib/chunkSelfHeal.test.js": {
     "TS2322": 6,
     "TS2339": 2,
-    "TS2345": 3,
+    "TS2345": 1,
     "TS2353": 2
   },
   "src/lib/clarityIntegration.jsx": {
@@ -1400,9 +1397,6 @@
   },
   "src/lib/loanRisk.test.js": {
     "TS2739": 1
-  },
-  "src/lib/logEvent.js": {
-    "TS2322": 2
   },
   "src/lib/marketValues.test.js": {
     "TS18047": 1,
@@ -1883,7 +1877,7 @@
   },
   "src/lib/useScouting.js": {
     "TS2322": 1,
-    "TS2339": 22,
+    "TS2339": 15,
     "TS2769": 1
   },
   "src/lib/useScoutingCentral.js": {
@@ -2050,7 +2044,7 @@
   "src/pages/DashboardPage.jsx": {
     "TS2322": 17,
     "TS2339": 6,
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2362": 3,
     "TS2363": 3,
     "TS2741": 8
@@ -2115,7 +2109,7 @@
   },
   "src/pages/KlubPage.jsx": {
     "TS2322": 3,
-    "TS2339": 5,
+    "TS2339": 2,
     "TS2345": 2,
     "TS2741": 1
   },
@@ -2143,15 +2137,15 @@
   "src/pages/NotificationsPage.jsx": {
     "TS18048": 1,
     "TS2322": 1,
-    "TS2339": 20,
-    "TS2345": 12,
+    "TS2339": 15,
+    "TS2345": 9,
     "TS2362": 2,
     "TS2363": 2,
-    "TS2698": 3,
+    "TS2698": 2,
     "TS2741": 1
   },
   "src/pages/PatchNotesPage.jsx": {
-    "TS2345": 2,
+    "TS2345": 1,
     "TS2741": 1
   },
   "src/pages/PlanningHubPage.jsx": {
@@ -2218,7 +2212,6 @@
   "src/pages/RiderComparePage.jsx": {
     "TS2339": 18,
     "TS2345": 3,
-    "TS2739": 1,
     "TS2741": 2
   },
   "src/pages/RiderRankingsPage.jsx": {
@@ -2319,7 +2312,7 @@
   "src/pages/TeamPage.jsx": {
     "TS18047": 2,
     "TS2322": 2,
-    "TS2339": 38,
+    "TS2339": 36,
     "TS2345": 8,
     "TS2362": 1,
     "TS2363": 1,

@@ -96,7 +96,7 @@ test("formatPlan: tom plan og linjer", () => {
   assert.match(formatPlan([p]), /#100 {2}confirmed -> fixed/);
 });
 
-test("loadPatches: den rigtige patchNotes.js kan læses og giver issue-numre", async () => {
+test("loadPatches: de rigtige udgivne noter kan læses og giver issue-numre", async () => {
   const patches = await loadPatches();
   assert.ok(patches.length > 0);
   assert.ok(liveRefs(patches).length > 0);

@@ -8,10 +8,12 @@
 //     Datoer, hvor han var skadet eller syg, tæller ikke.
 //   - Gamle holds datoer tæller i farten (ejer 27/11). Trænere og faciliteter ligger i den
 //     målte XP og korrigeres ikke.
-//   - Uden nok XP-data (A+C, ejer 27/11): har rytteren mindst én hel sæson med
-//     ratingudvikling, bruges hans egen historik omregnet til XP; ellers normal træning for
-//     hans potentiale, målt på alle ryttere. Den ægte trend vejer mere dag for dag og er
-//     helt hans egen efter en måneds datoer.
+//   - Få datoer (ejer 17/12, #9230): farten blandes med normal træning for det synlige
+//     potentiale-skøn. Hvor hurtigt rytterens egen fart overtager, måles på ryttere omkring
+//     hans alder: de yngstes første datoer siger mindre om resten end en ældre rytters.
+//     Historik fra før XP-systemet bruges ikke: den måler et andet system.
+//   - En usædvanlig høj eller lav fart glider delvist tilbage mod normal træning, jo længere
+//     frem der regnes. Hvor hurtigt måles på alle ryttere ved hver fuld kørsel.
 //   - Fremtiden simuleres dato for dato med motorens egen pris pr. næste evnetrin
 //     (developmentXp.ts buyPoints). Prisen stiger med evnetrinnet, ikke med alderen.
 //     Alderens andel af XP følger motorens kurve.
@@ -19,11 +21,13 @@
 //     datoer, også den del af den igangværende sæson, der allerede er gået. Spillets år er
 //     en sæson, og alderen tælles i sæsonens fremdrift, aldrig i hele års-trin. Derfor
 //     intet hop på en fødselsdag eller ved skiftet.
-//   - Prognosen er toppen, før faldet: den bedste rating i simuleringen. Aldringen trækker
+//   - ÉN beregning giver alle otte typer og det store tal (ejer 17/12, #9230). Det store tal
+//     er altid den højeste type; det regnes aldrig for sig.
+//   - Prognosen er toppen, før faldet: hver types bedste rating i simuleringen. Aldringen trækker
 //     den ikke ned før toppen; den afgør kun, hvornår toppen nås.
 //   - Efter toppen: forventet rating om et år med det løbende fald. Fra den dag, aldringen
 //     begynder, vokser horisonten glidende fra toppen til et helt år, så overgangen aldrig
-//     er et spring.
+//     er et spring. Efter toppen aflæses alle typer på samme dato.
 //   - Ingen bånd. Mens prognosen læres (for få datoer på eget hold), sendes kun et
 //     `learning`-mærke, og fladen viser en kort tekst om, at tallet er usikkert.
 //   - Aldrig under ratingen nu, før toppen.
@@ -38,29 +42,49 @@
 // Hard rule 17: konstanterne her er runtime-værdier; begrundelser og målinger ligger i
 // balance-internals/ (8604-trend-prognose.md).
 
-import { buyPoints, xpAgeShare, xpPerDate, xpPriceForNextPoint } from "./developmentXp.ts";
-import { STANDARD_CAREER, expectedTopRating, standardCareerRotation, standardCareerShares } from "./developmentXpExpectedTop.ts";
+import { buyPoints, xpAgeShare, xpPerDate } from "./developmentXp.ts";
+import { STANDARD_CAREER, expectedTopRating, lowestTopRating, standardCareerRotation, standardCareerShares } from "./developmentXpExpectedTop.ts";
 import {
   AGING_V2_CONFIG, AGING_V2_DECLINING_ABILITIES, agingBrake, agingV2BaseDrop, signatureFactor, xpAgingConfig,
 } from "./riderProgression.js";
 import { agingRateAt } from "./riderWear6110.js";
 import { abilityMeta } from "./abilityRegistry.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
+import { RACE_DATES_WITH_SUNDAY_TRANSITION } from "./calendarStartDate.js";
 import { DISPLAY_RECIPE_KEYS, abilityValue, roleOutputRaw } from "./weights/displayRecipes.js";
 import { ageForSeason } from "./riderSeasonAge.js";
+import { copenhagenDateString } from "./copenhagenTime.js";
 import { fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled } from "./prognosisTrendFlag.js";
 
 export { PROGNOSIS_TREND_FLAG_KEY, isPrognosisTrendEnabled };
 export const PROGNOSIS_TREND_TABLE = "rider_prognosis_trend";
 // Hæves ved enhver ændring af beregningen: hashen ændrer sig, og alle rækker skrives om.
-export const PROGNOSIS_TREND_VERSION = "8604-trend-v1";
+export const PROGNOSIS_TREND_VERSION = "9230-types-v3";
 
 // Vinduet for "de seneste dage" og hvor meget en dato i det vejer mod en ældre dato.
 export const TREND_RECENT_DAYS = 30;
 export const TREND_RECENT_WEIGHT = 3;
-// Karrieredatoer, hvorefter farten er helt rytterens egen (A+C glider ud).
-export const TREND_OWN_AFTER_DATES = 30;
+// Karrierens datoer pr. sæson i prognosen: kalenderens løbsdatoer og overgangssøndagen, der
+// også trænes på. Skønnet af potentialet bruger fortsat STANDARD_CAREER uændret.
+export const TREND_CAREER = Object.freeze({ ...STANDARD_CAREER, datesPerSeason: RACE_DATES_WITH_SUNDAY_TRANSITION + 1 });
+// Målingen af, hvor meget rytterens egen fart kan bære (measurePersistence): priorDates er
+// datoerne, normal træning vejer mod hans egne; carryPerDate er, hvor meget af den del af
+// afvigelsen, der glider tilbage, der er tilbage efter én dato. Standarden gælder kun, indtil
+// første fulde kørsel har målt; målingen holdes inden for spændene.
+export const DEFAULT_PERSISTENCE = Object.freeze({ priorDates: 2, carryPerDate: 0.98 });
+export const PRIOR_DATES_RANGE = Object.freeze([0.5, 10]);
+export const CARRY_RANGE = Object.freeze([0.9, 1]);
+// Den del af afvigelsen, der bliver hængende på lang sigt.
+export const CARRY_FLOOR = 0.5;
+// Aldersgrupperne, priorDates måles i (sæson-alder, til og med). Målt på tværs af alle aldre
+// fylder de ældstes store og faste forskelle hele målingen, og de unges tal bliver for lavt.
+export const PERSISTENCE_AGE_GROUPS = Object.freeze([18, 21, 24, 28, Infinity]);
+export const PERSISTENCE_BLOCK_DATES = 4;
+export const PERSISTENCE_MIN_RIDERS = 200;
+export const PERSISTENCE_RATIO_CAP = 4;
+// Så mange blokke frem skal kunne måles, før carryPerDate bruger målingen; færre er støj.
+export const PERSISTENCE_MIN_LAGS = 5;
 // Datoer på eget hold, før prognosen regnes som lært.
 export const TREND_LEARNED_DATES = 30;
 // "Normal træning målt på alle ryttere": ryttere med mindst så mange datoer i vinduet
@@ -68,8 +92,6 @@ export const TREND_LEARNED_DATES = 30;
 export const PRIOR_FACTOR_MIN_DATES = 5;
 export const PRIOR_FACTOR_MIN = 0.5;
 export const PRIOR_FACTOR_MAX = 1.5;
-// En sæson tæller som hel, når rytterens billeder dækker den til så mange dage fra kanterne.
-export const SEASON_EDGE_DAYS = 7;
 // Halveringer, når det synlige skøn omregnes til potentiale (2^-14 af skalaen er langt under ét ratingpoint).
 export const PRIOR_BISECT_STEPS = 14;
 
@@ -82,15 +104,20 @@ export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
 // ── Rating ───────────────────────────────────────────────────────────────────────
 
-/** Rytterens bedste rolle-rating, urundet, så små skridt i simuleringen ikke rundes væk. */
-export function bestRatingRaw(abilities) {
-  let best = null;
+/** Ratingen i hver ryttertype, urundet, så små skridt i simuleringen ikke rundes væk. */
+export function typeRatingsRaw(abilities) {
+  const out = {};
   for (const role of DISPLAY_RECIPE_KEYS) {
     const raw = roleOutputRaw(abilities, role);
-    if (isNum(raw) && (best === null || raw > best)) best = raw;
+    if (isNum(raw)) out[role] = raw;
   }
-  return best;
+  return out;
 }
+
+const highest = (byType) => {
+  const values = Object.values(byType ?? {});
+  return values.length ? Math.max(...values) : null;
+};
 
 const shareFor = (ability, seasonAge, params) => xpAgeShare(seasonAge, params, { mental: MENTAL.has(ability) });
 
@@ -170,11 +197,13 @@ export function priorPotentialFromEstimate(rider, estimate, params) {
   const curve = params.potentialXp;
   let lo = curve[0].at;
   let hi = curve[curve.length - 1].at;
-  const topAt = (potentiale) => expectedTopRating({
-    id: rider.id, abilities: rider.abilities, age: rider.seasonAge, potentiale,
+  const input = {
+    id: rider.id, abilities: rider.abilities, age: rider.seasonAge,
     primaryType: rider.primaryType ?? null, secondaryType: rider.secondaryType ?? null,
-  }, params);
-  const low = topAt(lo);
+  };
+  const topAt = (potentiale) => expectedTopRating({ ...input, potentiale }, params);
+  // Samme bund som det viste skøn (potentialEstimateWriter.js).
+  const low = lowestTopRating(input, params);
   if (low == null) return null;
   if (estimate <= low) return lo;
   if (estimate >= (topAt(hi) ?? -Infinity)) return hi;
@@ -208,53 +237,14 @@ export function standardPriorPace({ potentiale, primaryType = null, secondaryTyp
   return out;
 }
 
-/** XP-prisen fra ét trin til et andet med motorens egen trinpris. */
-function xpBetween(from, to, params) {
-  let xp = 0;
-  for (let level = Math.round(from); level < Math.round(to); level++) xp += xpPriceForNextPoint(level, params);
-  return xp;
-}
-
-/**
- * Egen historik (C): den seneste hele sæson med evne-billeder, omregnet til XP pr. dato med
- * motorens trinpris og renset for alderens andel. null uden en hel sæson.
- *   snapshots  [{ snapshot_date, season_number, abilities }]
- *   seasons    [{ number, start_date, end_date, status }]
- */
-export function seasonHistoryPace({ snapshots, seasons, birthdate, currentSeasonNumber }, params, career = STANDARD_CAREER) {
-  if (!params || !snapshots?.length) return null;
-  const complete = (seasons ?? [])
-    .filter((season) => Number(season.number) < Number(currentSeasonNumber) && season.start_date && season.end_date)
-    .sort((a, b) => Number(b.number) - Number(a.number));
-  for (const season of complete) {
-    const rows = snapshots.filter((row) => Number(row.season_number) === Number(season.number))
-      .sort((a, b) => a.snapshot_date.localeCompare(b.snapshot_date));
-    if (rows.length < 2) continue;
-    const first = rows[0];
-    const last = rows.at(-1);
-    if (daysBetween(season.start_date, first.snapshot_date) > SEASON_EDGE_DAYS) continue;
-    if (daysBetween(last.snapshot_date, season.end_date) > SEASON_EDGE_DAYS) continue;
-    const seasonAge = ageForSeason(birthdate, Number(season.number));
-    const out = {};
-    for (const ability of VISIBLE_ABILITIES) {
-      const a = abilityValue(first.abilities?.[ability]);
-      const b = abilityValue(last.abilities?.[ability]);
-      if (a === null || b === null) continue;
-      const share = shareFor(ability, seasonAge, params);
-      out[ability] = b > a && share > 0 ? xpBetween(a, b, params) / career.datesPerSeason / share : 0;
-    }
-    return out;
-  }
-  return null;
-}
-
-/** Den ægte trend vejer mere dato for dato og er helt hans egen efter TREND_OWN_AFTER_DATES. */
-export function blendPace(trend, prior, careerDates) {
-  if (!trend && !prior) return null;
-  const w = trend ? (prior ? clamp((Number(careerDates) || 0) / TREND_OWN_AFTER_DATES, 0, 1) : 1) : 0;
+/** Egen fart mod normal fart: normal træning vejer som `priorDates` datoer. */
+export function blendPace(own, normal, careerDates, priorDates = DEFAULT_PERSISTENCE.priorDates) {
+  if (!own && !normal) return null;
+  const n = Math.max(0, Number(careerDates) || 0);
+  const w = own ? (normal ? n / (n + priorDates) : 1) : 0;
   const out = {};
-  for (const ability of new Set([...Object.keys(trend ?? {}), ...Object.keys(prior ?? {})])) {
-    out[ability] = w * (trend?.[ability] ?? 0) + (1 - w) * (prior?.[ability] ?? 0);
+  for (const ability of new Set([...Object.keys(own ?? {}), ...Object.keys(normal ?? {})])) {
+    out[ability] = w * (own?.[ability] ?? 0) + (1 - w) * (normal?.[ability] ?? 0);
   }
   return out;
 }
@@ -274,6 +264,147 @@ export function priorFactorFromSamples(samples) {
   const mid = Math.floor(ratios.length / 2);
   const median = ratios.length % 2 ? ratios[mid] : (ratios[mid - 1] + ratios[mid]) / 2;
   return clamp(median, PRIOR_FACTOR_MIN, PRIOR_FACTOR_MAX);
+}
+
+/** Datoernes samlede XP i forhold til normal træning, renset for alder, ældste først. */
+export function dateRatios(dates, standard, params) {
+  const total = paceTotal(standard);
+  if (!(total > 0)) return [];
+  return (dates ?? []).map((entry) => {
+    let xp = 0;
+    for (const [ability, value] of Object.entries(entry.xp)) {
+      const share = shareFor(ability, entry.seasonAge, params);
+      if (share > 0) xp += value / share;
+    }
+    return Math.min(PERSISTENCE_RATIO_CAP, xp / total);
+  });
+}
+
+/**
+ * Hvor godt forudsiger rytterens egen fart hans senere fart? Datoerne deles i blokke, og
+ * blokkenes samvariation på tværs af ryttere skiller den ægte forskel fra dagens tilfældige
+ * udsving (priorDates) og viser, hvor hurtigt forskellen skrumper (carryPerDate). Måles igen
+ * ved hver fuld kørsel, så prognosen selv følger med, når der kommer mere data.
+ *   series  [[forhold pr. dato, ældste først], ...] én pr. rytter
+ */
+export function measurePersistence(series) {
+  return withFallback(tryMeasurePersistence(series), DEFAULT_PERSISTENCE);
+}
+
+// Det, der ikke kunne måles, tages fra `fallback`.
+const withFallback = (measured, fallback) => ({
+  priorDates: measured?.priorDates ?? fallback.priorDates,
+  carryPerDate: measured?.carryPerDate ?? fallback.carryPerDate,
+});
+
+// Som measurePersistence, men null når der er for lidt data til en måling eller ingen varig
+// forskel at måle. carryPerDate kræver længere historik og kan være null alene.
+function tryMeasurePersistence(series) {
+  const size = PERSISTENCE_BLOCK_DATES;
+  const blocks = (series ?? []).map((ratios) => {
+    const count = Math.floor(ratios.length / size);
+    // Nyeste blok først, så blok i er samme periode for alle.
+    return Array.from({ length: count }, (_, i) => {
+      const end = ratios.length - i * size;
+      return ratios.slice(end - size, end).reduce((s, v) => s + v, 0) / size;
+    });
+  }).filter((b) => b.length >= 3);
+  if (blocks.length < PERSISTENCE_MIN_RIDERS) return null;
+  const covariance = (i, j) => {
+    const both = blocks.filter((b) => b.length > Math.max(i, j));
+    if (both.length < PERSISTENCE_MIN_RIDERS) return null;
+    const mean = (k) => both.reduce((s, b) => s + b[k], 0) / both.length;
+    const mi = mean(i);
+    const mj = mean(j);
+    return both.reduce((s, b) => s + (b[i] - mi) * (b[j] - mj), 0) / both.length;
+  };
+  const byLag = [];
+  for (let lag = 0; ; lag++) {
+    const values = [];
+    for (let i = 0; ; i++) {
+      const c = covariance(i, i + lag);
+      if (c === null) break;
+      values.push(c);
+    }
+    if (!values.length) break;
+    byLag.push(values.reduce((s, v) => s + v, 0) / values.length);
+  }
+  const signal = byLag[1];
+  if (!(signal > 0)) return null;
+  const priorDates = clamp((size * (byLag[0] - signal)) / signal, ...PRIOR_DATES_RANGE);
+  let best = null;
+  for (let step = 0; step <= 100; step++) {
+    const carry = CARRY_RANGE[0] + ((CARRY_RANGE[1] - CARRY_RANGE[0]) * step) / 100;
+    let error = 0;
+    for (let lag = 2; lag < byLag.length; lag++) {
+      error += (byLag[lag] / signal - carriedShare(carry, (lag - 1) * size)) ** 2;
+    }
+    if (!best || error < best.error) best = { carry, error };
+  }
+  return {
+    priorDates: Math.round(priorDates * 10) / 10,
+    carryPerDate: byLag.length > PERSISTENCE_MIN_LAGS ? Math.round(best.carry * 1000) / 1000 : null,
+  };
+}
+
+/**
+ * En gemt måling, som den må bruges: null uden gyldige tal for alle ryttere, og uden de
+ * aldersgrupper, hvis tal ikke er gyldige.
+ */
+export function validPersistence(saved) {
+  const within = (value, [min, max]) => isNum(value) && value >= min && value <= max;
+  if (!within(saved?.priorDates, PRIOR_DATES_RANGE) || !within(saved?.carryPerDate, CARRY_RANGE)) return null;
+  const byAge = (Array.isArray(saved.byAge) ? saved.byAge : [])
+    .filter((point) => isNum(point?.from) && isNum(point.age) && within(point.priorDates, PRIOR_DATES_RANGE))
+    .sort((a, b) => a.age - b.age);
+  return { priorDates: saved.priorDates, carryPerDate: saved.carryPerDate, byAge };
+}
+
+/**
+ * Målingen til prognosen: carryPerDate på alle ryttere og priorDates pr. aldersgruppe. En
+ * gruppe med for få ryttere beholder sin sidst gemte måling: ved sæsonskiftet bliver alle et
+ * år ældre på én dag, og så kan en gruppe blive for lille fra den ene kørsel til den næste.
+ * Det samme gælder, når målingen ikke finder en varig forskel, og for tallene for alle.
+ * Er gruppen aldrig målt, udelades den, og priorDatesAt bruger de nærmeste grupper.
+ *   samples   [{ age, ratios }] én pr. rytter, ratios som dateRatios
+ *   previous  den sidst gemte måling (samme form som svaret) eller null
+ * Returnerer { priorDates, carryPerDate, byAge: [{ from, age, priorDates }] }: gruppens
+ * nedre grænse (nøglen) og gennemsnitsalder, yngste først.
+ */
+export function measurePersistenceByAge(samples, previous = null) {
+  const usable = (samples ?? []).filter((s) => isNum(s?.age) && s.ratios?.length >= PERSISTENCE_BLOCK_DATES * 3);
+  const all = withFallback(tryMeasurePersistence(usable.map((s) => s.ratios)), previous ?? DEFAULT_PERSISTENCE);
+  const byAge = [];
+  PERSISTENCE_AGE_GROUPS.forEach((to, i) => {
+    const from = i ? PERSISTENCE_AGE_GROUPS[i - 1] : 0;
+    const group = usable.filter((s) => s.age > from && s.age <= to);
+    const measured = tryMeasurePersistence(group.map((s) => s.ratios));
+    const saved = previous?.byAge?.find((point) => point.from === from);
+    if (measured) {
+      const age = Math.round((group.reduce((sum, s) => sum + s.age, 0) / group.length) * 10) / 10;
+      byAge.push({ from, age, priorDates: measured.priorDates });
+    } else if (saved) byAge.push({ ...saved });
+  });
+  return { ...all, byAge };
+}
+
+/**
+ * priorDates for alderen: glidende mellem gruppernes alder, så en fødselsdag aldrig er et
+ * spring. Uden for grupperne gælder den nærmeste; mellem to grupper begge, vægtet efter afstand.
+ */
+export function priorDatesAt(persistence, age) {
+  const points = persistence?.byAge ?? [];
+  if (!points.length || !isNum(age)) return persistence?.priorDates ?? DEFAULT_PERSISTENCE.priorDates;
+  const next = points.findIndex((point) => point.age >= age);
+  if (next === 0) return points[0].priorDates;
+  if (next < 0) return points.at(-1).priorDates;
+  const [a, b] = [points[next - 1], points[next]];
+  return a.priorDates + ((b.priorDates - a.priorDates) * (age - a.age)) / (b.age - a.age);
+}
+
+/** Andelen af rytterens afvigelse fra normal træning, der er tilbage efter `dates` datoer. */
+export function carriedShare(carryPerDate, dates) {
+  return CARRY_FLOOR + (1 - CARRY_FLOOR) * carryPerDate ** dates;
 }
 
 // ── Aldringen ────────────────────────────────────────────────────────────────────
@@ -325,11 +456,13 @@ export function declineStartNewAge(primaryType, cfg) {
 /**
  * Rytterens fremtid dato for dato med farten `pace` (XP pr. dato, renset for alder).
  *   rider  { abilities, bars, primaryType, secondaryType, seasonAge, seasonProgress }
+ *   drift  { normal, carryPerDate }: farten glider mod `normal`; null = uændret fart
  * `seasonProgress` (0-1) er, hvor langt den igangværende sæson er: den del af skiftets fald,
  * der hører til de gåede dage, er allerede trukket fra, så tallet ikke hopper ved skiftet.
- * Returnerer { ratings, ratingNow, declineDays } eller null. Deterministisk.
+ * Returnerer hver types serie og toppen (byType), den højeste types serie (ratings) og
+ * horisonten, eller null. Deterministisk.
  */
-export function simulateTrend(rider, pace, params, career = STANDARD_CAREER) {
+export function simulateTrend(rider, pace, params, career = TREND_CAREER, drift = null) {
   if (!rider?.abilities || !isNum(rider.seasonAge) || !params) return null;
   const primaryType = rider.primaryType ?? null;
   const state = {};
@@ -338,7 +471,8 @@ export function simulateTrend(rider, pace, params, career = STANDARD_CAREER) {
     if (value !== null) state[ability] = value;
   }
   if (!Object.keys(state).length) return null;
-  const ratingNow = bestRatingRaw(state);
+  const now = typeRatingsRaw(state);
+  const ratingNow = highest(now);
   if (ratingNow == null) return null;
   const bars = {};
   for (const [ability, bar] of Object.entries(rider.bars ?? {})) {
@@ -351,7 +485,10 @@ export function simulateTrend(rider, pace, params, career = STANDARD_CAREER) {
   const age0 = Math.round(rider.seasonAge);
   const declineSeasonAge = declineStartNewAge(primaryType, cfg) - 1;
   const declineDays = age0 >= declineSeasonAge ? (age0 - declineSeasonAge + progress) * perSeason : -Infinity;
-  const horizonIndex = Math.round(clamp(declineDays, 0, perSeason));
+  // Forbi toppen (#9511, ejer 18/12): prognosen er niveauet næste sæson, altid præcis én sæson
+  // frem. Tallet falder én gang, ved det sæsonskifte hvor faldet begynder, og aldrig glidende,
+  // for en kortere horisont ville ikke være næste sæson.
+  const horizonIndex = age0 >= declineSeasonAge ? perSeason : 0;
 
   // Skiftets fald regnes ÉN gang pr. sæson og fordeles over sæsonens datoer. Regnet dato for
   // dato fra de allerede sænkede evner ville procent-aldring forrente sig, og faldet blev for
@@ -371,66 +508,114 @@ export function simulateTrend(rider, pace, params, career = STANDARD_CAREER) {
   const firstSeasonDrops = seasonDrops(age0 + 1);
   applyDrops(firstSeasonDrops, progress);
 
-  const entries = Object.entries(pace ?? {}).filter(([ability, xp]) => ability in state && xp > 0);
-  const ratings = [bestRatingRaw(state)];
+  const normal = drift?.normal ?? null;
+  const entries = [...new Set([...Object.keys(pace ?? {}), ...Object.keys(normal ?? {})])]
+    .filter((ability) => ability in state)
+    .map((ability) => {
+      const start = pace?.[ability] ?? 0;
+      const base = normal ? normal[ability] ?? 0 : start;
+      return { ability, base, extra: start - base };
+    })
+    .filter(({ base, extra }) => base > 0 || base + extra > 0);
+
+  const byType = {};
+  const ratings = [];
   let topIndex = 0;
+  const record = () => {
+    const current = typeRatingsRaw(state);
+    const index = ratings.length;
+    for (const [type, rating] of Object.entries(current)) {
+      byType[type] ??= { series: [], topIndex: 0, now: now[type] };
+      const entry = byType[type];
+      entry.series.push(rating);
+      if (rating > entry.series[entry.topIndex]) entry.topIndex = index;
+    }
+    ratings.push(highest(current));
+    if (ratings[index] > ratings[topIndex]) topIndex = index;
+  };
+  record();
   // Mindst et år frem, også for en rytter forbi karrierens sidste sæson, så "om et år" altid kan regnes.
   const lastAge = Math.max(career.endAge, age0 + 1);
   for (let age = age0; age <= lastAge; age++) {
     const dates = age === age0 ? Math.round((1 - progress) * perSeason) : perSeason;
-    const shares = entries.map(([ability, xp]) => [ability, xp * shareFor(ability, age, params)]);
+    const shares = entries.map((entry) => ({ ...entry, share: shareFor(entry.ability, age, params) }));
     const drops = age === age0 ? firstSeasonDrops : seasonDrops(age + 1);
     for (let d = 0; d < dates; d++) {
-      for (const [ability, xp] of shares) {
+      const carried = normal ? carriedShare(drift.carryPerDate, ratings.length - 1) : 1;
+      for (const { ability, base, extra, share } of shares) {
+        const xp = (base + extra * carried) * share;
+        if (!(xp > 0)) continue;
         const out = buyPoints({ level: state[ability], bar: bars[ability] ?? 0, xp }, params);
         bars[ability] = out.bar;
         state[ability] = out.level;
       }
       applyDrops(drops, 1 / perSeason);
-      const rating = bestRatingRaw(state);
-      ratings.push(rating);
-      if (rating > ratings[topIndex]) topIndex = ratings.length - 1;
+      record();
     }
-    // Forbi faldets start, et år forbi toppen og horisonten kommer ingen ny top: farten falder
-    // med alderen, mens faldet vokser.
-    if (age >= declineSeasonAge && ratings.length - 1 > topIndex + perSeason && ratings.length - 1 > horizonIndex) break;
+    // Forbi faldets start, et år forbi ALLE typers top og horisonten kommer ingen ny top:
+    // farten falder med alderen, mens faldet vokser.
+    const lastTop = Math.max(topIndex, ...Object.values(byType).map((entry) => entry.topIndex));
+    if (age >= declineSeasonAge && ratings.length - 1 > lastTop + perSeason && ratings.length - 1 > horizonIndex) break;
   }
-  return { ratings, ratingNow, topIndex, declineDays, horizonIndex };
+  return { byType, ratings, ratingNow, topIndex, declineDays, horizonIndex };
 }
 
 /**
- * Det viste punkt på simuleringen: toppen, eller "om et år", når faldet er begyndt.
- * Horisonten vokser glidende fra faldets start, så tallet aldrig springer.
+ * De viste punkter på simuleringen, ét pr. type. Før faldet: hver types egen top. Når faldet er
+ * begyndt: alle typer på samme dato, toppen for den bedste type eller niveauet næste sæson
+ * (præcis én sæson frem).
+ * Returnerer { types: { type: urundet rating }, horizon } eller null.
  */
-export function prognosisPoint(sim) {
+export function prognosisPoints(sim) {
   if (!sim?.ratings?.length) return null;
-  const index = Math.min(sim.ratings.length - 1, Math.max(sim.topIndex, sim.horizonIndex));
-  return { raw: sim.ratings[index], horizon: index === sim.topIndex ? "top" : "year" };
+  const shared = sim.horizonIndex > 0
+    ? Math.min(sim.ratings.length - 1, Math.max(sim.topIndex, sim.horizonIndex))
+    : null;
+  const types = Object.fromEntries(Object.entries(sim.byType)
+    .map(([type, entry]) => [type, entry.series[shared ?? entry.topIndex]]));
+  return { types, horizon: shared === null || shared === sim.topIndex ? "top" : "year" };
 }
 
 /**
- * Trend-prognosen for én rytter. Ren funktion.
- *   rider    { id, abilities, bars, potentiale, primaryType, secondaryType, birthdate }
- *   dates    settledXpDates(...) for hele karrieren
- *   teamId   holdet, prognosen er til ("lært" kræver datoer på eget hold)
- *   history  egen historik (C), seasonHistoryPace, eller null
- * Returnerer { value, horizon, learning, careerDates, ownDates } eller null.
+ * Trend-prognosen for én rytter: alle typer og det store tal fra samme beregning. Ren funktion.
+ *   rider        { id, abilities, bars, potentiale, primaryType, secondaryType, birthdate }
+ *   dates        settledXpDates(...) for hele karrieren
+ *   teamId       holdet, prognosen er til ("lært" kræver datoer på eget hold)
+ *   persistence  measurePersistenceByAge(...)
+ * Returnerer { value, types, horizon, learning, careerDates, ownDates } eller null.
  */
 export function computeTrendPrognosis({
-  rider, dates = [], teamId, history = null, factor = 1, today, seasonAge, seasonProgress,
-}, params, career = STANDARD_CAREER) {
+  rider, dates = [], teamId, factor = 1, persistence = DEFAULT_PERSISTENCE, today, seasonAge, seasonProgress,
+}, params, career = TREND_CAREER) {
   if (!rider || !params || !isNum(seasonAge)) return null;
-  const trend = dates.length ? trendPace(dates, { today, params }) : null;
-  const prior = history ?? standardPriorPace(rider, params, factor);
-  const pace = blendPace(trend, prior, dates.length);
-  const sim = simulateTrend({ ...rider, seasonAge, seasonProgress }, pace ?? {}, params, career);
-  const point = prognosisPoint(sim);
-  if (!point || !isNum(point.raw)) return null;
-  const now = Math.round(sim.ratingNow);
-  const raw = Math.round(point.raw);
-  const value = clamp(point.horizon === "top" ? Math.max(raw, now) : raw, 1, 99);
+  const own = dates.length ? trendPace(dates, { today, params }) : null;
+  const normal = standardPriorPace(rider, params, factor);
+  const pace = blendPace(own, normal, dates.length, priorDatesAt(persistence, seasonAge));
+  const drift = normal ? { normal, carryPerDate: persistence.carryPerDate } : null;
+  const sim = simulateTrend({ ...rider, seasonAge, seasonProgress }, pace ?? {}, params, career, drift);
+  const points = prognosisPoints(sim);
+  if (!points) return null;
+  const types = {};
+  for (const [type, raw] of Object.entries(points.types)) {
+    const floor = points.horizon === "top" ? Math.round(sim.byType[type].now) : 1;
+    types[type] = clamp(Math.max(Math.round(raw), floor), 1, 99);
+  }
   const ownDates = dates.filter((entry) => entry.teams.includes(teamId)).length;
-  return { value, horizon: point.horizon, learning: ownDates < TREND_LEARNED_DATES, careerDates: dates.length, ownDates };
+  return {
+    value: highest(types), types, horizon: points.horizon,
+    learning: ownDates < TREND_LEARNED_DATES, careerDates: dates.length, ownDates,
+  };
+}
+
+/**
+ * Vagten (#9230): modsiger en gemt række sig selv? Det store tal skal være lig den højeste
+ * type, og alle typer skal være med. Bruges på data efter hver fuld kørsel.
+ */
+export function trendRowContradicts(row) {
+  const types = row?.types;
+  if (!types || typeof types !== "object") return true;
+  if (DISPLAY_RECIPE_KEYS.some((type) => !Number.isInteger(types[type]))) return true;
+  return Number(row.value) !== Math.max(...DISPLAY_RECIPE_KEYS.map((type) => types[type]));
 }
 
 // ── Læsning ──────────────────────────────────────────────────────────────────────
@@ -446,24 +631,93 @@ export function trendView(row, { currentRating = null } = {}) {
     value,
     basis: "trend",
     ...(row.learning === true ? { learning: true } : {}),
+    // Ingen træningsdage på noget hold: tallet bygger alene på normal træning, og det siger teksten.
+    ...(row.career_dates === 0 ? { untrained: true } : {}),
     ...(top ? {} : { horizon: "year" }),
   };
 }
 
 /**
- * Trend-prognoserne for holdets egne ryttere. Kontakten læses først; slukket (også "beta",
- * manglende og fejl) returneres et tomt kort uden at tabellen læses. Ryttere uden række er
- * ikke med, så de beholder den nuværende prognose.
+ * Prognosen pr. type til visning: [{ key, now, prog }] eller null. null for en række fra en
+ * ældre beregning (uden typer), så typerne aldrig vises fra en anden beregning end det store
+ * tal. Gulvet er det samme som trendView's, så den højeste type altid er det store tal.
+ *   nowByType  Map/objekt { type: rating nu } fra de levende evner
  */
-export async function loadTrendPrognosisViews(supabase, { teamId, riderIds, ratings = new Map() }) {
+export function trendTypes(row, nowByType) {
+  if (row?.model_version !== PROGNOSIS_TREND_VERSION || trendRowContradicts(row)) return null;
+  const top = row.horizon !== "year";
+  return DISPLAY_RECIPE_KEYS.filter((type) => isNum(nowByType?.[type])).map((type) => {
+    const now = Math.round(nowByType[type]);
+    return { key: type, now, prog: clamp(Math.max(row.types[type], top ? now : 1), 1, 99) };
+  });
+}
+
+export const PROGNOSIS_TREND_STATE_TABLE = "prognosis_trend_state";
+
+/**
+ * Er kørslen i gang? Den fulde kørsel blev færdig i dag eller i går. Uden aktiv sæson, kalibrering
+ * eller kolonner springer kørslen over uden at huske en dato, og så må skærmen intet love.
+ */
+export function trendRunsNow(state, now) {
+  return Boolean(state?.full_run_date) && daysBetween(state.full_run_date, copenhagenDateString(now)) <= 1;
+}
+
+/**
+ * Kommer typelisten snart? Kun sandt i overgangen til en ny beregning: den fulde kørsel med den
+ * er ikke færdig endnu, og kørslen var i gang i dag eller i går. Har den fulde kørsel været der,
+ * eller står den stille, kommer rækken ikke af sig selv (fx uden evner eller fødselsdato), og
+ * så loves intet. Ren funktion; `state` er rækken i prognosis_trend_state.
+ */
+export function trendTypesArriving(state, now) {
+  return trendRunsNow(state, now) && state.model_version !== PROGNOSIS_TREND_VERSION;
+}
+
+/** Læser kørslens hukommelse. Teksterne er kun en hjælp: en fejl giver null og viser ingenting. */
+async function loadTrendState(supabase) {
+  const read = (columns) => supabase.from(PROGNOSIS_TREND_STATE_TABLE).select(columns).eq("id", 1).maybeSingle();
+  // schema-columns-ok: model_version kommer fra 2026-12-17-9230-prognosis-types.sql
+  let { data, error } = await read("full_run_date, model_version");
+  if (["42703", "PGRST204"].includes(error?.code)) ({ data, error } = await read("full_run_date"));
+  if (error) {
+    console.error(`prognosis trend state: ${error.message}`);
+    return null;
+  }
+  return data;
+}
+
+export const loadTrendTypesArriving = async (supabase, now) => trendTypesArriving(await loadTrendState(supabase), now);
+export const loadTrendRunsNow = async (supabase, now) => trendRunsNow(await loadTrendState(supabase), now);
+
+const TREND_COLUMNS = "rider_id, value, learning, horizon, model_version";
+// Kolonnen kommer fra 2026-12-17-9230-prognosis-types.sql, der køres før koden
+// udgives (#9524). Mangler den alligevel, vises det store tal uden typelisten.
+const isMissingTypesColumn = (error) => ["42703", "PGRST204"].includes(error?.code) && /\b(types|career_dates)\b/.test(error?.message ?? "");
+
+/**
+ * Trend-prognoserne for holdets egne ryttere. Kontakten læses først; slukket (også "beta",
+ * manglende og fejl) er `enabled` false, og tabellen læses ikke. Tændt er det den eneste
+ * prognose: en rytter uden række har ingen, indtil timekørslen har regnet den.
+ * Returnerer { enabled, views: Map(rytter → visning), rows: Map(rytter → række) }.
+ */
+export async function loadTrendPrognoses(supabase, { teamId, riderIds, ratings = new Map() }) {
   const ids = [...new Set((riderIds ?? []).filter(Boolean))];
-  if (!ids.length || !(await isPrognosisTrendEnabled(supabase))) return new Map();
-  const rows = await fetchAllRowsChunkedIn(ids, (chunk) => supabase.from(PROGNOSIS_TREND_TABLE)
-    .select("rider_id, value, learning, horizon").eq("team_id", teamId).in("rider_id", chunk).order("rider_id"));
-  const out = new Map();
+  const out = { enabled: false, views: new Map(), rows: new Map() };
+  if (!ids.length || !(await isPrognosisTrendEnabled(supabase))) return out;
+  out.enabled = true;
+  const read = (columns) => fetchAllRowsChunkedIn(ids, (chunk) => supabase.from(PROGNOSIS_TREND_TABLE)
+    .select(columns).eq("team_id", teamId).in("rider_id", chunk).order("rider_id"));
+  let rows;
+  try {
+    rows = await read(`${TREND_COLUMNS}, types, career_dates`);
+  } catch (err) {
+    if (!isMissingTypesColumn(err)) throw err;
+    rows = await read(TREND_COLUMNS);
+  }
   for (const row of rows) {
     const view = trendView(row, { currentRating: ratings.get(row.rider_id) ?? null });
-    if (view) out.set(row.rider_id, view);
+    if (!view) continue;
+    out.rows.set(row.rider_id, row);
+    out.views.set(row.rider_id, view);
   }
   return out;
 }

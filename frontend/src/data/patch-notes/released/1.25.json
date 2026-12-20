@@ -1,0 +1,31 @@
+{
+  "version": "1.25",
+  "date": "2026-04-22",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nye bestyrelsesplaner skalerer nu efter division",
+        "body": "Nye bestyrelsesplaner skalerer nu efter division, nuværende holdprofil og trupbredde, så mål ikke længere kan lande uden for divisionens holdgrænser"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Board-siden viser nu bestyrelsens læsning af holdet m…",
+        "body": "Board-siden viser nu bestyrelsens læsning af holdet med primær/sekundær specialisering, U25-andel og trupstatus direkte fra den delte board-engine"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Board requests bruger nu også holdprofilen",
+        "body": "Board requests bruger nu også holdprofilen, så skift mod mere ungdom eller mere resultatfokus bliver vurderet mere kontekstuelt"
+      }
+    }
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "_note": "Fartloft for kernesiderne (#9079, #9073 punkt 6). Gate: scripts/perf-budget.mjs (eget ikke-blokerende job speed-limits i lighthouse-ci.yml, ved siden af perf-gate). baseline = dag ét, ceiling = dagens loft. Et loft maa kun saenkes (--update, og kun med mere end tolerancen; nyt loft = maalt + tolerance); validateBudget afviser et loft over baseline. Profil = Lighthouse' mobilprofil (Moto G Power, Slow 4G, 4x CPU); CPU-bremsen kalibreres mod reference_score, saa forskellige maskiner maaler samme telefon. Data er e2e-mocks; intet kald forlader den lokale server. Dag eet (17/12-2026) er median af 3 koersler i CI (GitHub ubuntu-latest, run 50042635950, CPU-score 4265 = reference_score).",
+  "baseline_measured_at": "2026-12-17",
+  "runs": 3,
+  "targets": {
+    "lcp_ms": 2500,
+    "inp_ms": 200,
+    "cls": 0.1
+  },
+  "tolerance": {
+    "lcp_ms": {
+      "pct": 15,
+      "abs": 150
+    },
+    "inp_ms": {
+      "pct": 25,
+      "abs": 40
+    },
+    "cls": {
+      "pct": 0,
+      "abs": 0.02
+    },
+    "transfer_kb": {
+      "pct": 2,
+      "abs": 5
+    }
+  },
+  "profile": {
+    "name": "Mellemklasse-Android (Moto G Power, Slow 4G, 4x CPU)",
+    "viewport": {
+      "width": 412,
+      "height": 823
+    },
+    "device_scale_factor": 1.75,
+    "user_agent": "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36",
+    "network": {
+      "latency_ms": 562.5,
+      "download_kbps": 1474.56,
+      "upload_kbps": 675
+    },
+    "cpu": {
+      "slowdown": 4,
+      "reference_score": 4265
+    }
+  },
+  "pages": [
+    {
+      "id": "notifications",
+      "label": "Notifikationer",
+      "path": "/notifications",
+      "ready": "main h1",
+      "interactions": [
+        {
+          "tap": "main [role=\"tab\"] >> nth=1"
+        },
+        {
+          "tap": "main [role=\"tab\"] >> nth=0"
+        }
+      ],
+      "baseline": {
+        "lcp_ms": 8780,
+        "inp_ms": 40,
+        "cls": 0.135,
+        "transfer_kb": 682
+      },
+      "ceiling": {
+        "lcp_ms": 8780,
+        "inp_ms": 40,
+        "cls": 0.135,
+        "transfer_kb": 682
+      }
+    },
+    {
+      "id": "dashboard",
+      "label": "Forside",
+      "path": "/dashboard",
+      "ready": "main h1",
+      "interactions": [
+        {
+          "tap": "button[aria-expanded=\"false\"]:has-text(\"Se sammensætning\") >> visible=true"
+        },
+        {
+          "tap": "main button[aria-expanded=\"true\"] >> visible=true"
+        }
+      ],
+      "baseline": {
+        "lcp_ms": 9520,
+        "inp_ms": 48,
+        "cls": 0.223,
+        "transfer_kb": 821
+      },
+      "ceiling": {
+        "lcp_ms": 9520,
+        "inp_ms": 48,
+        "cls": 0.223,
+        "transfer_kb": 821
+      }
+    },
+    {
+      "id": "team",
+      "label": "Hold",
+      "path": "/team",
+      "ready": "main h1",
+      "interactions": [
+        {
+          "tap": "main [role=\"tab\"] >> nth=1"
+        },
+        {
+          "tap": "main [role=\"tab\"] >> nth=0"
+        }
+      ],
+      "baseline": {
+        "lcp_ms": 9950,
+        "inp_ms": 32,
+        "cls": 0,
+        "transfer_kb": 703
+      },
+      "ceiling": {
+        "lcp_ms": 9950,
+        "inp_ms": 32,
+        "cls": 0,
+        "transfer_kb": 703
+      }
+    },
+    {
+      "id": "training",
+      "label": "Træning",
+      "path": "/training",
+      "ready": "main h1",
+      "interactions": [
+        {
+          "tap": "main [role=\"tab\"] >> nth=1"
+        },
+        {
+          "tap": "main [role=\"tab\"] >> nth=0"
+        }
+      ],
+      "baseline": {
+        "lcp_ms": 8220,
+        "inp_ms": 32,
+        "cls": 0,
+        "transfer_kb": 830
+      },
+      "ceiling": {
+        "lcp_ms": 8220,
+        "inp_ms": 32,
+        "cls": 0,
+        "transfer_kb": 830
+      }
+    },
+    {
+      "id": "riders",
+      "label": "Ryttere",
+      "path": "/riders",
+      "ready": "main h1",
+      "interactions": [
+        {
+          "tap": "main th button:has-text(\"Alder\")"
+        },
+        {
+          "tap": "main th button:has-text(\"Rating\")"
+        }
+      ],
+      "baseline": {
+        "lcp_ms": 7430,
+        "inp_ms": 48,
+        "cls": 0.03,
+        "transfer_kb": 691
+      },
+      "ceiling": {
+        "lcp_ms": 7430,
+        "inp_ms": 48,
+        "cls": 0.03,
+        "transfer_kb": 691
+      }
+    }
+  ]
+}

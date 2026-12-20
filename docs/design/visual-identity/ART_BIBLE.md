@@ -4,6 +4,8 @@ Owner speaks Danish; answer in Danish in chat. Boards carry English first, Danis
 Game has male riders only. Test rider: Anders Pedersen, DNK, 27, climber.
 
 ## Portrait register (locked 2026-09-10)
+> **AFLØST for portrætter 3/12- og 8/12-2026 (#5113, markeret 20/12):** portrætterne er nu **A2 Blød 3D**, én 3D-model pr. rytter. "Flat + ink" herunder gælder kun 2D-UI og ikoner. Gældende regler: `docs/design/CYCLINGZONE_VISUALS.md`. Teksten herunder er bevaret (rule 38).
+
 - Flat fills + thin warm-ink outline ("Flat + ink"). Source of truth: `cz-portrait.js`, register `hybrid`.
 - Outline weight 1.0 px at 400 px figure width; scales 1/400 of width; never under 1 px on screen. Inner features 80 % of silhouette weight.
 - Outline colour = darkest tone of that material, never pure black: skin/hair #2b2118, navy kit #06070b, chalk kit #8e8878.
@@ -18,6 +20,8 @@ Game has male riders only. Test rider: Anders Pedersen, DNK, 27, climber.
 - No heavy upper-lid stroke (was read as "a line through the eyes"). Lid = 1.4 px in hair-shade only.
 
 ## Helmets (approved 2026-09-10, all four kept as team options)
+> Hjelm på portrættet er ÅBENT: ejeren valgte 8/12 "Portræt uden hjelm", indtil et rigtigt 3D-aktiv findes (#5113). Se `docs/design/CYCLINGZONE_VISUALS.md` §3.
+
 - Source: `helmetFront(style)` in `cz-portrait.js`; `<cz-portrait helmet="on" hstyle="a|b|c|d">`.
 - a Aero road · b Classic vented · c Halved · d Minimal. Shell covers hair to just above the brow; straps run down the jaw edge and meet under the chin, never across the face.
 - Helmet colours follow livery: shell = primary, vents/band = secondary, ridge/rim/seam = gold accent.

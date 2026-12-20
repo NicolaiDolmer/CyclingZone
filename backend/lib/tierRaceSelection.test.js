@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectTierRaceSet, PRESTIGE_RANK } from "./tierRaceSelection.js";
+import { selectTierRaceSet, rebalanceTierTerrain, PRESTIGE_RANK, TERRAIN_SEARCH_MAX_SWAPS } from "./tierRaceSelection.js";
 
 // Prod-lignende katalog: 3 Grand Tours, 5 monumenter, WorldTour-mix, ProSeries-bunke, Class 1/2.
 function catalog() {
@@ -274,4 +274,77 @@ test("#4075: samme løbsnavn (to katalog-rækker) vælges ALDRIG to gange i én 
   const names = [...sel.stageRaces, ...sel.oneDayRaces].map((r) => r.name);
   assert.equal(names.filter((n) => n === "Giro della Penisola").length, 1, "kun ÉN Giro valgt");
   assert.equal(new Set(names).size, names.length, "ingen dublet-navne i selektionen");
+});
+
+// ── #9431: terræntrinnet ─────────────────────────────────────────────────────
+// Syntetisk: løbets terræn står direkte på rækken, og målet er højst ét brostensløb og mindst
+// `needMountain` bjergetaper. De rigtige mål og løb testes i s7CalendarTargets9431.test.js.
+const row = (id, terrain, extra = {}) => ({ id, name: id, race_class: "ProSeries", race_type: "single", stages: 1, terrain, ...extra });
+const describeRow = (r) => ({
+  dirt: r.terrain === "cobbles" ? r.stages : 0, highMountain: r.terrain === "mountain" ? r.stages : 0, flat: r.terrain === "flat" && r.stages === 1,
+  fixedRoute: Boolean(r.fixed), type: r.type ?? null, key: `${r.terrain}:${r.type ?? ""}`,
+});
+const evaluateRows = ({ maxDirt = 1, needMountain = 0 } = {}) => (races) => {
+  const sum = (field) => races.reduce((s, r) => s + describeRow(r)[field], 0);
+  const dirtOver = Math.max(0, sum("dirt") - maxDirt);
+  const highMountainShort = Math.max(0, needMountain - sum("highMountain"));
+  return { violations: [...(dirtOver ? ["brosten"] : []), ...(highMountainShort ? ["højbjerg"] : [])], loss: dirtOver + highMountainShort, dirtOver, highMountainShort };
+};
+const rebalance = (catalogRows, chosenIds, targets, extra = {}) => {
+  const chosen = catalogRows.filter((r) => chosenIds.includes(r.id)).map((r) => ({ id: r.id, name: r.name, race_class: r.race_class, stages: r.stages }));
+  return rebalanceTierTerrain({
+    selection: { stageRaces: chosen.filter((r) => r.stages > 1), oneDayRaces: chosen.filter((r) => r.stages === 1) },
+    catalog: catalogRows, describe: describeRow, evaluate: evaluateRows(targets), ...extra,
+  });
+};
+const idsOf = (r) => [...r.stageRaces, ...r.oneDayRaces].map((x) => x.id).sort();
+
+test("#9431 rebalanceTierTerrain: er målene opfyldt, er udvalget urørt", () => {
+  const rows = [row("a", "cobbles"), row("b", "flat"), row("c", "flat")];
+  const r = rebalance(rows, ["a", "b"], {});
+  assert.deepEqual(r.swaps, []);
+  assert.deepEqual(idsOf(r), ["a", "b"]);
+});
+
+test("#9431 rebalanceTierTerrain: en fast rute og det sidste løb af en type byttes aldrig", () => {
+  const rows = [row("fast", "cobbles", { fixed: true }), row("eneste", "cobbles", { type: "x" }), row("fri", "cobbles"), row("flad", "flat"), row("bakke", "hilly")];
+  const r = rebalance(rows, ["fast", "eneste", "fri"], { maxDirt: 2 });
+  assert.deepEqual(r.swaps.map((s) => [s.out, s.in]), [[["fri"], ["flad"]]], "et brostensendagsløb erstattes af en flad klassiker");
+  const stuck = rebalance(rows, ["fast", "eneste", "fri"], { maxDirt: 0 });
+  assert.ok(idsOf(stuck).includes("fast") && idsOf(stuck).includes("eneste"));
+  assert.deepEqual(stuck.violations, ["brosten"], "kan målet ikke nås, siges det");
+});
+
+test("#9431 rebalanceTierTerrain: typer over ejerens tabel ryger først, og tabellen overskrides aldrig", () => {
+  const rows = [row("t1", "cobbles", { type: "x" }), row("t2", "cobbles", { type: "x" }), row("uden", "cobbles"), row("fuld", "flat", { type: "y" }), row("plads", "flat", { type: "z" }), row("y1", "flat", { type: "y" })];
+  const r = rebalance(rows, ["t1", "t2", "uden", "y1"], { maxDirt: 2 }, { typeLimits: { x: 1, y: 1, z: 1 } });
+  assert.equal(r.swaps.length, 1);
+  assert.ok(["t1", "t2"].includes(r.swaps[0].out[0]));
+  assert.deepEqual(r.swaps[0].in, ["plads"]);
+});
+
+test("#9431 rebalanceTierTerrain: højbjerg hentes med ét kort bjergløb for lige så mange flade endagsløb", () => {
+  const rows = [row("f1", "flat"), row("f2", "flat"), row("f3", "flat"), row("bjerg", "mountain", { stages: 2, race_type: "stage_race" })];
+  const r = rebalance(rows, ["f1", "f2", "f3"], { needMountain: 2 });
+  assert.deepEqual(r.violations, []);
+  assert.deepEqual(r.swaps[0].in, ["bjerg"]);
+  assert.equal(r.swaps[0].out.length, 2);
+  assert.equal([...r.stageRaces, ...r.oneDayRaces].reduce((s, x) => s + x.stages, 0), 3, "kvoten er uændret");
+});
+
+test("#9431 rebalanceTierTerrain: et bjergløb må ikke tage de sidste to løb af samme type", () => {
+  const rows = [row("x1", "flat", { type: "x" }), row("x2", "flat", { type: "x" }), row("f3", "flat"), row("bjerg", "mountain", { stages: 2, race_type: "stage_race" })];
+  const r = rebalance(rows, ["x1", "x2", "f3"], { needMountain: 2 });
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.oneDayRaces.length, 1);
+  assert.match(r.oneDayRaces[0].id, /^x/, "mindst ét løb af typen bliver");
+});
+
+test("#9431 rebalanceTierTerrain: søgningen er begrænset og deterministisk", () => {
+  const rows = [...Array.from({ length: 14 }, (_, i) => row(`c${String(i).padStart(2, "0")}`, "cobbles", { race_type: "stage_race", stages: 2 })), ...Array.from({ length: 14 }, (_, i) => row(`f${String(i).padStart(2, "0")}`, "flat", { race_type: "stage_race", stages: 2 }))];
+  const ids = rows.filter((r) => r.terrain === "cobbles").map((r) => r.id);
+  const a = rebalance(rows, ids, { maxDirt: 0 });
+  assert.equal(a.swaps.length, TERRAIN_SEARCH_MAX_SWAPS);
+  assert.deepEqual(a.violations, ["brosten"]);
+  assert.deepEqual(rebalance([...rows].reverse(), ids, { maxDirt: 0 }), a, "katalogets rækkefølge må ikke betyde noget");
 });

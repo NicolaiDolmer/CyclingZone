@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   DESCENT_ATTACK_BARRED_TASKS_7380,
@@ -162,7 +162,7 @@ test("#7380: gaelder altid under s5_profiles_v3, aldrig paa aeldre revisioner", 
   assert.equal(isDescentTask7380On({}), false, "kun s5_profiles_v3 og senere");
 });
 
-test("#7380: uden s5_profiles_v3 er nedkoerslen uroert: ordrer og indsats aendrer intet", () => {
+test("#7380: uden s5_profiles_v3 er nedkoerslen uroert: ordrer og indsats aendrer intet", async () => {
   const specArb = fc.array(
     fc.record({
       descending: fc.integer({ min: 0, max: 99 }),
@@ -171,7 +171,7 @@ test("#7380: uden s5_profiles_v3 er nedkoerslen uroert: ordrer og indsats aendre
     }),
     { minLength: 2, maxLength: 9 },
   );
-  fc.assert(
+  await fc.assert(
     fc.property(specArb, fc.constantFrom<1 | 2 | 3>(1, 2, 3), (specs, technicality) => {
       const riders = specs.map((s, i) => ({ id: `r${i}`, ...s }));
       // Referencen: samme ryttere og roller uden ordre-signal (alle normal, ingen plan).
@@ -432,12 +432,12 @@ test("#7380: hele motoren: nedkoerslens opgave og indsats er runtimens, og ingen
 
 // ── 3. Kun fjerne, aldrig tilfoeje + monotoni blandt de frie ────────────────
 
-test("#7380 (property): angriberne er en delmaengde af den aeldre revisions, og monotonien holder blandt de frie", () => {
+test("#7380 (property): angriberne er en delmaengde af den aeldre revisions, og monotonien holder blandt de frie", async () => {
   const specArb = fc.array(
     fc.record({ descending: fc.integer({ min: 0, max: 99 }), effort: fc.constantFrom(...EFFORTS) }),
     { minLength: 2, maxLength: 9 },
   );
-  fc.assert(
+  await fc.assert(
     fc.property(specArb, fc.constantFrom<2 | 3>(2, 3), (specs, technicality) => {
       const riders = specs.map((s, i) => ({ id: `r${i}`, ...s }));
       const off = attackersFor(riders, { technicality, s5ProfilesV3: false });

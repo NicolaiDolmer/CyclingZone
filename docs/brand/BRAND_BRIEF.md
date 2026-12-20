@@ -73,7 +73,7 @@ Decision deferred to logo-exploration step. See `logo-explorations.html`.
 2. **Distinct silhouette** — recognizable as pure black silhouette on white.
 3. **Subtle cycling DNA** — present but not literal. No obvious cyclist illustration.
 4. **Wordmark-first identity** — monogram is derived, never the primary mark in marketing.
-5. **No effects that date** — no gradients, no glow, no italic-as-style, no 3D bevels.
+5. **No effects that date** — no gradients, no glow, no italic-as-style, no 3D bevels. *(Gælder logoet. Spillets 3D-figurer følger `docs/design/CYCLINGZONE_VISUALS.md`, 20/12-2026.)*
 6. **Works in one color** — black on white, white on navy, yellow on navy.
 7. **Memorable in 5 seconds** — a viewer can sketch it from memory next day.
 

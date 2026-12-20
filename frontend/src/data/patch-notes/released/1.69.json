@@ -1,0 +1,23 @@
+{
+  "version": "1.69",
+  "date": "2026-04-29",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Finance- og notifikationskontrakter er afstemt med ru…",
+        "body": "Finance- og notifikationskontrakter er afstemt med runtime, så lån, nødlån, lånerenter, admin-justeringer og transfer-interesse ikke rammer DB type-checks forkert"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Notifikationssiden grupperer nu lånebeskeder under Øk…",
+        "body": "Notifikationssiden grupperer nu lånebeskeder under Økonomi og transfer-interesse under Transfers"
+      }
+    }
+  ]
+}
