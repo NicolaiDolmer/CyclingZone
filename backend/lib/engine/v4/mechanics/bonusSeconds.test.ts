@@ -14,7 +14,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   buildFinishPassages,
@@ -635,9 +635,9 @@ test("clampPassageBonusToPerRiderCap: sum over loftet klemmes PROPORTIONALT, poi
   assert.deepEqual(clamped.flatMap((p) => p.results).map((r) => r.points), [20, 50], "point er ikke GC og klemmes aldrig");
 });
 
-test("clampPassageBonusToPerRiderCap: ALDRIG over loftet for nogen rytter, fast-check (200 runs)", () => {
+test("clampPassageBonusToPerRiderCap: ALDRIG over loftet for nogen rytter, fast-check (200 runs)", async () => {
   const cap = BONUS_SECONDS_EXTRA_TUNING.maxTotalBonusSecondsPerRiderPerStage;
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.array(
         fc.record({
