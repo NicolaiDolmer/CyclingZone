@@ -22,6 +22,19 @@ const PROD = new URL("./__fixtures__/auctionNoFall9390Prod.sql", import.meta.url
 
 const MODES = ["prod", "off", "on"];
 
+// exec() runs a multi-statement string as one implicit transaction, where
+// CREATE INDEX CONCURRENTLY is refused; auto-migrate runs `psql -f` (autocommit).
+// So the CONCURRENTLY statement runs on its own, as it does in prod.
+const CONCURRENT_INDEX = /^CREATE INDEX CONCURRENTLY[^;]*;/gm;
+async function applyMigration(db, sql) {
+  const parts = sql.split(CONCURRENT_INDEX);
+  const indexes = sql.match(CONCURRENT_INDEX) || [];
+  for (let i = 0; i < parts.length; i += 1) {
+    if (parts[i].trim()) await db.exec(parts[i]);
+    if (indexes[i]) await db.query(indexes[i]);
+  }
+}
+
 async function setup(t, mode) {
   const db = new PGlite();
   t.after(() => db.close());
@@ -35,8 +48,8 @@ async function setup(t, mode) {
   await db.exec(`INSERT INTO public.app_config VALUES ('market_commitment_6181', '"on"'), ('auto_accept_enabled', '"on"')`);
   if (mode !== "prod") {
     const migration = await readFile(MIGRATION, "utf8");
-    await db.exec(migration);
-    await db.exec(migration); // idempotent
+    await applyMigration(db, migration);
+    await applyMigration(db, migration); // idempotent
   }
   if (mode === "on") {
     await db.exec(`INSERT INTO public.app_config VALUES ('auction_no_fall_9390', '"on"')`);

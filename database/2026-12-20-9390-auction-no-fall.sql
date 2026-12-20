@@ -373,8 +373,7 @@ CREATE CONSTRAINT TRIGGER teams_unaudited_floor_9390 AFTER UPDATE OF balance ON 
   EXECUTE FUNCTION public.teams_unaudited_floor_9390();
 
 -- ── 3. rider lock ────────────────────────────────────────────────────────────
-CREATE INDEX IF NOT EXISTS auctions_live_rider_9390
-  ON public.auctions (rider_id) WHERE status IN ('active', 'extended');
+-- (its index, auctions_live_rider_9390, is built CONCURRENTLY after COMMIT)
 
 CREATE OR REPLACE FUNCTION public.rider_auction_lock_9390()
 RETURNS trigger
@@ -722,3 +721,24 @@ CREATE TRIGGER a_auction_start_frozen_gate_9390 BEFORE INSERT ON public.auctions
   EXECUTE FUNCTION public.auction_start_frozen_gate_9390();
 
 COMMIT;
+
+-- ── 3b. index for the rider lock, built without locking auctions ─────────────
+-- Outside the transaction: lint-migration-locks requires CONCURRENTLY. The lock
+-- works without it (it only speeds the lookup). An interrupted build leaves an
+-- invalid index with the same name; only that is dropped so a rerun builds it.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_index AS idx
+    JOIN pg_catalog.pg_class AS index_class ON index_class.oid = idx.indexrelid
+    WHERE index_class.relnamespace = 'public'::regnamespace
+      AND index_class.relname = 'auctions_live_rider_9390'
+      AND NOT idx.indisvalid
+  ) THEN
+    DROP INDEX IF EXISTS public.auctions_live_rider_9390;
+  END IF;
+END $$;
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS auctions_live_rider_9390
+  ON public.auctions (rider_id) WHERE status IN ('active', 'extended');
