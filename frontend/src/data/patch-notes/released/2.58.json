@@ -1,0 +1,71 @@
+{
+  "version": "2.58",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Tilføjet synligt × i øverste højre hjørne så modalen…",
+        "body": "Tilføjet synligt × i øverste højre hjørne så modalen tydeligt kan lukkes."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "ESC-tast lukker nu modalen.",
+        "body": "ESC-tast lukker nu modalen."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Klik uden for modalen lukker den.",
+        "body": "Klik uden for modalen lukker den."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Modalen scroller på små skærme (vinduet kan ikke læng…",
+        "body": "Modalen scroller på små skærme (vinduet kan ikke længere blokere brugen af spillet)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Knappen 'Kom i gang' omdøbt til 'Forstået' for at mat…",
+        "body": "Knappen 'Kom i gang' omdøbt til 'Forstået' for at matche dismiss-handlingen."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "RiderStatsPage viste tidligere alder ud fra eksakt fø…",
+        "body": "RiderStatsPage viste tidligere alder ud fra eksakt fødselsdag (24 år for rytter født juni 2001), mens filter og U25-logik bruger 'racing-age' (årstals-aritmetik = 25 år)."
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Visningen er nu rettet ind så alder altid beregnes so…",
+        "body": "Visningen er nu rettet ind så alder altid beregnes som indeværende år minus fødselsår. Samme konvention som filter, U25 og U23-toggles."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Filter på 'Alder ≤ 25' returnerer fortsat ryttere fød…",
+        "body": "Filter på 'Alder ≤ 25' returnerer fortsat ryttere født 2001 eller senere; nu matcher alder vist på rytter-profilen."
+      }
+    }
+  ]
+}

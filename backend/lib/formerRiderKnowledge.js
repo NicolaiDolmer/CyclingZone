@@ -129,15 +129,23 @@ export async function loadFormerRiderSteps(supabase, { teamId, riderIds, clock =
   return formerRiderStepsFrom(anchors, seasons, copenhagenDateString(clock));
 }
 
-/** Svaret fra buildEstimatesFromViews med faldet lagt på. Ny objekt; input røres ikke. */
+/**
+ * Svaret fra buildEstimatesFromViews med faldet lagt på. Ny objekt; input røres ikke.
+ *
+ * #8878 (ejer 27/11: "Ja, når den er faldet"): `rescoutable` er med, når det ord,
+ * spilleren ser, er faldet. Så må holdet kigge igen, også efter det sidste niveau.
+ * Feltet sættes KUN her og i rapporten herunder, af samme fald som visningen, og både
+ * knappen og serverens egen kontrol (startTargetAssignment) læser det. Egne ryttere har
+ * ingen tabte trin (loadFormerRiderSteps) og får det derfor aldrig.
+ */
 export function applyFormerRiderStepsToEstimates(estimates, steps) {
   if (!steps?.size) return estimates;
   const out = {};
   for (const [riderId, entry] of Object.entries(estimates ?? {})) {
     const lost = steps.get(riderId);
-    out[riderId] = lost && entry?.potentialView
-      ? { ...entry, potentialView: decayFormerRiderView(entry.potentialView, lost) }
-      : entry;
+    if (!lost || !entry?.potentialView) { out[riderId] = entry; continue; }
+    const potentialView = decayFormerRiderView(entry.potentialView, lost);
+    out[riderId] = potentialView === entry.potentialView ? entry : { ...entry, potentialView, rescoutable: true };
   }
   return out;
 }
@@ -147,7 +155,7 @@ export function applyFormerRiderStepsToReport(report, stepsLost) {
   if (!report?.potentialView || !(stepsLost > 0)) return report;
   const potentialView = decayFormerRiderView(report.potentialView, stepsLost);
   if (potentialView === report.potentialView) return report;
-  const out = { ...report, potentialView };
+  const out = { ...report, potentialView, rescoutable: true }; // #8878
   if (report.verdict && VERDICT_CONFIDENCE[potentialView.certainty]) {
     out.verdict = { ...report.verdict, confidence: VERDICT_CONFIDENCE[potentialView.certainty] };
   }

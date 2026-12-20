@@ -197,7 +197,7 @@ Alt ovenfor gælder stadig som mekanik. Fem ting er nye, målt read-only mod pro
    værdien det skifte kalenderen planlægges mod** (tørkørslens linje "sæsonskifte der
    planlægges mod"): det tidligst mulige skifte efter S3's seneste etape, eller en
    senere værdi der allerede står i nøglen. Tørkørslen 26/9 gav **27/9 19:30 dansk tid
-   (17:30 UTC)**, ikke den gamle fallback kl. 18:00. Intet manuelt SQL-trin behøves for
+   (17:30 UTC)**, ikke den daværende fallback kl. 18:00 (kl. 17 siden #9435). Intet manuelt SQL-trin behøves for
    det NORMALE forløb. Verificér alligevel FØR selve cutoveren
    (Supabase MCP `execute_sql` eller `psql`, read-only):
 

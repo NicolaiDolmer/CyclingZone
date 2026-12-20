@@ -603,6 +603,11 @@ function createFinalizeAuctionSupabase({
         return chain;
       }
 
+      // #9390: switch row absent = off.
+      if (table === "app_config") {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }) };
+        return chain;
+      }
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -3429,6 +3434,11 @@ function makeYouthFinalizeSupabase({
       }
       if (table === "sale_escrows") {
         const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data: [], error: null }) };
+        return chain;
+      }
+      // #9390: switch row absent = off.
+      if (table === "app_config") {
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: null, error: null }) };
         return chain;
       }
       throw new Error(`Unexpected table: ${table}`);

@@ -93,6 +93,16 @@ test("#7339 loadSameDaySiblingNeeds: kun senior, samme pulje, samme dag, ikke st
   assert.equal(needs.has("t3"), false, "afmeldt fra A → intet behov");
 });
 
+test("#9504 loadSameDaySiblingNeeds: en ryd-markering gælder kun et hold uden ryttere i løbet", async () => {
+  const state = siblingState();
+  state.race_entry_clears = [{ race_id: "A", team_id: "t1" }, { race_id: "A", team_id: "t2" }];
+  const needs = await loadSameDaySiblingNeeds({
+    supabase: makeSupabase(state), race: { id: "R", season_id: "s1", league_division_id: 5, squad: "senior" }, thisWindow: day(30), teamIds: ["t1", "t2"],
+  });
+  assert.equal(needs.has("t1"), false, "tomt og ryddet → intet behov");
+  assert.deepEqual(needs.get("t2")?.map((n) => [n.raceId, n.need]), [["A", 4]], "har ryttere → markeringen er forældet");
+});
+
 test("#7339 loadSameDaySiblingNeeds: læsefejl giver tomt kort (gammel adfærd), aldrig en væltet start", async () => {
   const race = { id: "R", season_id: "s1", league_division_id: 5, squad: "senior" };
   const needs = await loadSameDaySiblingNeeds({

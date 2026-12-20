@@ -1,7 +1,7 @@
 // #9119 v2 (ejer 7/12: "Må ikke blive dårligere"): spejderne med navn, rating og
 // hvor mange opgaver hver kører, som kortet "Your scouts" på den gamle side.
 // Navnet linker til spejderens profil (afløser den gamle "View profile"-knap).
-// Står over opgavetabellen i én tæt blok i stedet for et kort.
+// Står under opgavetabellen i én tæt blok i stedet for et kort (#9447, TASTE P21).
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -32,7 +32,9 @@ export default function ScoutsOverview({ scout, scouts, perStaff, capacity, runn
   const list: Scout[] = hired.length > 0
     ? hired
     : [{ ...(scout ?? {}), activeCount: running, capacity }];
-  const hint = hired.length > 0 ? t("scoutCard.capacityHintPerStaff") : capacity < 2 ? t("scoutCard.capacityHintLocked") : null;
+  // #9447 (ejer 17/12, valg 2B): reglen om kapacitet (1 eller 2 opgaver, chefspejder omkring 80)
+  // står i Hjælp på alle fem sprog og ikke som forklaringslinje her (TASTE P9). Tekstnøglerne
+  // capacityHintPerStaff/capacityHintLocked bliver, så længe den gamle side bruger dem.
 
   return (
     <div className="mb-3 text-[12.5px]" data-testid="scouting-summary">
@@ -57,7 +59,6 @@ export default function ScoutsOverview({ scout, scouts, perStaff, capacity, runn
           <>{" · "}<Link to="/klub?staff=scouting" className="text-cz-accent-t underline underline-offset-2">{t("v2.hire")}</Link></>
         )}
       </p>
-      {hint && <p className="text-cz-3 text-3xs mt-0.5 mb-0">{hint}</p>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // backend/lib/engine/v4/physiology.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   applyDayformToCp,
@@ -153,8 +153,8 @@ test("planSubTicks: degenererer sikkert til ét sub-tick ved 0-laengde/0-varighe
   });
 });
 
-test("tickPhysiologyOverSegment: taering (demand>cp) er VAERDIMAESSIGT UAENDRET af sub-tick-antallet (lineaer ODE-invariant)", () => {
-  fc.assert(
+test("tickPhysiologyOverSegment: taering (demand>cp) er VAERDIMAESSIGT UAENDRET af sub-tick-antallet (lineaer ODE-invariant)", async () => {
+  await fc.assert(
     fc.property(
       fc.record({
         cp: fc.double({ min: 0, max: 0.9, noNaN: true }),
@@ -203,8 +203,8 @@ test("tickPhysiologyOverSegment: genopladning (demand<=cp) er MERE FORSIGTIG (na
   assert.ok(sub.wprime > 0, "sub-tick skal stadig genoplade NOGET, ikke blive haengende paa 0");
 });
 
-test("tickPhysiologyOverSegment: wprime forbliver ALTID i [0, wprimeMax] (fast-check, 200 runs)", () => {
-  fc.assert(
+test("tickPhysiologyOverSegment: wprime forbliver ALTID i [0, wprimeMax] (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.record({
         cp: fc.double({ min: 0, max: 1, noNaN: true }),

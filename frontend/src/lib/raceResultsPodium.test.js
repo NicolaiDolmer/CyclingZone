@@ -19,7 +19,18 @@ test("podiumFor: færdigt etapeløb → gc-rækker på højeste stage_number, so
   assert.deepEqual(podium.map((r) => r.rider_id), ["a", "b", "c"]);
 });
 
-test("podiumFor: endagsløb → stage-resultatet ER podiet", () => {
+test("podiumFor: endagsløb gemt som gc-rækker viser podiet (#9473)", () => {
+  // Sådan ligger alle endagsløb i databasen: 'gc' på etape 1, ingen 'stage'.
+  const rows = [
+    { race_id: "race-2", result_type: "gc", stage_number: 1, rank: 3, rider_id: "c" },
+    { race_id: "race-2", result_type: "gc", stage_number: 1, rank: 1, rider_id: "a" },
+    { race_id: "race-2", result_type: "gc", stage_number: 1, rank: 2, rider_id: "b" },
+    { race_id: "race-1", result_type: "gc", stage_number: 1, rank: 1, rider_id: "andet-loeb" },
+  ];
+  assert.deepEqual(podiumFor(SINGLE_RACE, rows).map((r) => r.rider_id), ["a", "b", "c"]);
+});
+
+test("podiumFor: ældre endagsløb gemt som stage-rækker vises stadig", () => {
   const rows = [
     { race_id: "race-2", result_type: "stage", stage_number: 1, rank: 1, rider_id: "x" },
     { race_id: "race-2", result_type: "stage", stage_number: 1, rank: 2, rider_id: "y" },

@@ -37,6 +37,8 @@
     "rider_pending_transfer_release": "Este ciclista está vendido y espera para unirse a su nuevo equipo, así que no puedes liberarlo",
     "rider_pending_transfer_trade": "Este ciclista ya está vendido y espera para unirse a su nuevo equipo, así que no se puede volver a vender",
     "rider_pending_release_trade": "Este ciclista dejará tu equipo después de {race} y no se puede traspasar.",
+    "rider_locked_for_race_move": "{rider} corre {race} hoy a las {time} y está bloqueado porque has pulsado Entrenar ahora. Podrás mover al ciclista cuando termine la carrera.",
+    "rider_locked_for_race_release": "{rider} corre {race} hoy a las {time} y está bloqueado porque has pulsado Entrenar ahora. Podrás liberar al ciclista cuando termine la carrera.",
     "rider_pending_release_squad": "Este ciclista dejará tu equipo después de {race} y no puede cambiar de plantilla.",
     "rider_release_already_pending": "La liberación de este ciclista ya está solicitada. Dejará tu equipo después de {race}.",
     "selection_rider_leaving": "La liberación de este ciclista está solicitada. No puede ser seleccionado para carreras posteriores a su vuelta por etapas actual.",
@@ -318,6 +320,7 @@
     "ui_prefs_read_failed": "No se pudieron cargar tus opciones de vista. La página usa las opciones por defecto.",
     "ui_prefs_unavailable": "Por ahora tu opción de vista se guarda solo en este dispositivo.",
     "ui_prefs_write_failed": "No se pudo guardar tu opción de vista. Inténtalo de nuevo en un momento.",
+    "ui_prefs_conflict": "Tu opción de vista se cambió en otro dispositivo. Tu cambio se ha añadido encima.",
     "saved_filter_name_empty": "Ponle un nombre al filtro",
     "saved_filter_name_too_long": "El nombre puede tener hasta 50 caracteres",
     "saved_filter_too_large": "Este filtro tiene demasiados ajustes para guardarlo",
@@ -331,6 +334,15 @@
     "saved_filters_invalid_payload": "No había filtros que mover",
     "email_prefs_read_failed": "No pude leer tus opciones de correo. Inténtalo de nuevo.",
     "email_prefs_invalid": "Esas opciones de correo no son válidas.",
-    "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo."
+    "email_prefs_failed": "No pude guardar tus opciones de correo. Inténtalo de nuevo.",
+    "previous_date_settling": "Se está contando el entrenamiento de ayer. Podrás guardar de nuevo cuando termine."
+  },
+  "dataState": {
+    "title": "No se ha cargado",
+    "description": "No se ha perdido nada. Inténtalo de nuevo o vuelve atrás.",
+    "network": "No se pudo conectar con el servidor. No se ha perdido nada. Comprueba tu conexión e inténtalo de nuevo.",
+    "waiting": "El servidor pidió una breve pausa. Inténtalo de nuevo en un momento.",
+    "retry": "Intentar de nuevo",
+    "back": "Volver"
   }
 }

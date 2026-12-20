@@ -25,13 +25,15 @@ import { useTranslation } from "react-i18next";
 import { columnVisibilityFeature, rowSortingFeature, tableFeatures, useTable } from "@tanstack/react-table";
 import { DataTable, renderStickyCell } from "../DataTable.jsx";
 import { SortIndicator, SORT_BUTTON, ariaSortFor } from "../SortableTh.jsx";
-import { WRAP, TABLE, COUNT, thClass, tdClass, mergeRowProps } from "../dataTableStyles.js";
+import { WRAP, TABLE, COUNT, SUMMARY_FOCUS_ROOM, thClass, tdClass, mergeRowProps } from "../dataTableStyles.js";
 import { TableRowContext } from "../tableRowContext.js";
 import { Segmented } from "../Segmented.jsx";
 import TableTitleBar from "../TableTitleBar.tsx";
 import { useIsMobileViewport, useMediaQuery } from "../../../hooks/useMediaQuery.ts";
 import { SCROLL_BOX_QUERY, ariaRowCount, assertUniqueSortKeys, desktopColumns, frameBoxed, shouldVirtualize, sortingStateFor } from "./tanstackTableModel.ts";
 import { TableFrame, useFrameMode } from "./TableFrame.tsx";
+import { SummaryRow } from "./SummaryRow.tsx";
+import { summaryShown } from "./summaryRowModel.ts";
 import type { VirtualRowsApi } from "./VirtualRows.tsx";
 
 const VirtualRows = lazyWithRetry(() => import("./VirtualRows.tsx"));
@@ -68,6 +70,8 @@ export interface TasteColumn {
   /** Kolonnens overskrift på telefon (D-047-grenen); computeren bruger `header`. */
   mobileHeader?: ReactNode;
   fold?: boolean;
+  /** #9447: kolonnens tal i sumlinjen, regnet på de viste rækker. Kræver `summaryLabel` på tabellen. */
+  summary?: (rows: Row[]) => ReactNode;
   [extra: string]: any;
 }
 
@@ -95,6 +99,8 @@ export interface TanstackDataTableProps {
   hiddenColumns?: Iterable<string> | null;
   /** "auto" = virtualisér over VIRTUALIZE_ROW_THRESHOLD rækker. */
   virtualize?: "auto" | boolean;
+  /** #9447: sumlinjens etiket ("I alt · 25 ryttere"). Udeladt = ingen sumlinje. */
+  summaryLabel?: ReactNode;
 }
 
 const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature });
@@ -141,6 +147,7 @@ function DesktopTable({
   titleBar = null,
   hiddenColumns = null,
   virtualize = "auto",
+  summaryLabel = null,
 }: TanstackDataTableProps) {
   const { t } = useTranslation("common");
   // #9011: `mobileOnly`-kolonner findes ikke på computeren (samme regel som DataTable.jsx).
@@ -172,6 +179,7 @@ function DesktopTable({
     () => Object.fromEntries(hiddenKey.split("|").filter(Boolean).map((key) => [key, false])),
     [hiddenKey],
   );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const sorting = useMemo(() => sortingStateFor(columns, sort, sortDir), [signature, sort, sortDir]); // signaturen ER kolonnesættet
 
   const data = rows.length ? rows : EMPTY_ROWS;
@@ -195,6 +203,7 @@ function DesktopTable({
   const modelRows = table.getRowModel().rows;
   const zones = modelRows.map((row) => (rowZone ? rowZone(row.original, row.index) : null));
   const foldCols = visibleCols.filter((c) => c.fold);
+  const hasSummary = summaryShown(summaryLabel, modelRows.length);
 
   // Målingen af kolonnebrug (samme signal som DataTable: kun kolonnenøgler).
   const visibleSignature = visibleCols.some((c) => c.sticky) ? `desktop:${visibleCols.map((c) => c.key).join(",")}` : "";
@@ -332,7 +341,7 @@ function DesktopTable({
           </div>
         )}
         <TableFrame mode={frameMode} scrollerRef={scrollerRef} label={label} tallViewport={boxViewport} layoutKey={`${visibleCols.map((col) => col.key).join(",")}|${modelRows.length}`}>
-          <table className={TABLE} aria-label={label} aria-rowcount={ariaRowCount(modelRows.length, Boolean(empty))} data-sortable>
+          <table className={TABLE} aria-label={label} aria-rowcount={ariaRowCount(modelRows.length, Boolean(empty), hasSummary)} data-sortable>
             <thead ref={theadRef}>
               <tr aria-rowindex={1}>
                 {headers.map((header) => {
@@ -371,7 +380,7 @@ function DesktopTable({
             <TableRowContext.Provider value={true}>
               <tbody
                 onKeyDown={onKeyDown}
-                className="[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1"
+                className={`[&_:is(a,button):focus-visible]:outline-2 [&_:is(a,button):focus-visible]:outline-offset-2 [&_:is(a,button):focus-visible]:outline-cz-1 ${hasSummary ? SUMMARY_FOCUS_ROOM : ""}`}
               >
                 {modelRows.length === 0 && empty && (
                   <tr aria-rowindex={2}>
@@ -418,6 +427,15 @@ function DesktopTable({
                 )}
               </tbody>
             </TableRowContext.Provider>
+            {hasSummary && (
+              <SummaryRow
+                columns={visibleCols}
+                rows={data}
+                label={summaryLabel}
+                placement={frameMode}
+                rowIndex={modelRows.length + 2}
+              />
+            )}
           </table>
         </TableFrame>
       </div>

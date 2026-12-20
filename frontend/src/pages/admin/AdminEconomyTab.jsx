@@ -49,16 +49,17 @@ export default function AdminEconomyTab() {
   async function handleAdjustBalance() {
     if (!balTeam || !balAmount) { showMsg("❌ Vælg hold og angiv beløb", "error"); return; }
     const teamName = teams.find(t => t.id === balTeam)?.name || "holdet";
-    const amountNum = parseInt(balAmount);
+    const amountNum = Number(balAmount);
     if (!confirm(`Juster balance for ${teamName} med ${amountNum > 0 ? "+" : ""}${amountNum.toLocaleString("da-DK")} CZ$?\n\nÅrsag: ${balReason || "(ingen angivet)"}\n\nHandlingen krediterer/debiterer holdets balance med det samme.`)) return;
     setLoad("balance", true);
     try {
       const res = await apiFetch(`${API}/api/admin/adjust-balance`, {
         method: "POST", headers: await getAuth(),
-        body: JSON.stringify({ team_id: balTeam, amount: parseInt(balAmount), reason: balReason }),
+        // #9409: send beloebet uafkortet, saa serveren kan afvise decimaler i stedet for at parseInt skjuler dem.
+        body: JSON.stringify({ team_id: balTeam, amount: amountNum, reason: balReason }),
       });
       const data = await readAdminJson(res);
-      if (res.ok) { showMsg(`✅ Balance justeret med ${parseInt(balAmount).toLocaleString("da-DK")} CZ$`); setBalAmount(""); setBalReason(""); loadData(); }
+      if (res.ok) { showMsg(`✅ Balance justeret med ${amountNum.toLocaleString("da-DK")} CZ$`); setBalAmount(""); setBalReason(""); loadData(); }
       else showMsg(`❌ ${adminErrorMessage(data, res)}`, "error");
     } catch (e) {
       showMsg(`❌ Forbindelsen fejlede: ${e.message || "ukendt"}`, "error");
@@ -175,7 +176,7 @@ export default function AdminEconomyTab() {
           </div>
           <div>
             <label className="block text-cz-3 text-xs mb-1">Beløb (positiv = indsæt, negativ = træk)</label>
-            <input type="number" value={balAmount} onChange={e => setBalAmount(e.target.value)}
+            <input type="number" step="1" min="-2000000000" max="2000000000" value={balAmount} onChange={e => setBalAmount(e.target.value)}
               placeholder="fx 500 eller -200"
               className="w-full bg-cz-subtle border border-cz-border rounded-cz px-3 py-2 text-cz-1 text-sm focus:outline-hidden font-mono" />
           </div>

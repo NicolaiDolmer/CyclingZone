@@ -63,6 +63,7 @@ import { bindLetGoOrder7557, isLetGoOrder7557Enabled } from "./letGoOrder7557Fla
 import { bindHillySelection8799, isHillySelection8799Enabled } from "./hillySelection8799Flag.js"; // #8799
 import { bindLongAttack7884, isLongAttack7884Enabled } from "./longAttack7884Flag.js"; // #8828
 import { bindIttNoDayRoll7726, isIttNoDayRoll7726Enabled } from "./ittNoDayRoll7726Flag.js"; // #7726
+import { resolveTeamClassPerStage9357 } from "./teamClassPerStage9357Flag.js"; // #9357
 import { bindStartedFieldLock7733, isStartedFieldLock7733Enabled, raceHasStartedFieldLock7733 } from "./startedFieldLock7733Flag.js"; // #7733
 import { bindTeamChase7730, isTeamChase7730Enabled } from "./teamChase7730Flag.js"; // #7730
 import { resolvePeakLeadupAllRows8180 } from "./peakLeadupAllRows8180Flag.js"; // #8180
@@ -76,7 +77,8 @@ import { injuryEndGameDay, injuryRaceDaysAfterRun, resolveInjuryEndDates, resolv
 // DYNAMISK (se raceEngineV4Bridge.js designvalg 2), så flag-off ikke loader ét
 // eneste v4-modul og "flag off ⇒ ingen v4-import" er en hård, testbar garanti.
 // Er flaget off er `v4Engine` null og ALT herunder er uændret v3.
-import { ENGINE_VERSION_V4, loadRaceEngineV4, loadTeamOrderRows } from "./raceEngineV4Bridge.js";
+import { ENGINE_VERSION_V4, loadRaceEngineV4, loadTeamOrderRows, riderTrackOf } from "./raceEngineV4Bridge.js";
+import { isMissingRiderTrackColumn, isRiderTrack8737Enabled } from "./riderTrack8737Flag.js"; // #8737
 // #5955 (#5984 Task 2): immutable taktisk regel-revision pr. løb.
 import {
   CURRENT_RACE_RULES_REVISION,
@@ -140,7 +142,7 @@ import { POOL_TARGET_SIZE } from "./economyConstants.js";
 import { loadWithdrawnTeamIds, releaseTeamsThatDidNotStart, reconcileDidNotStartReleases } from "./raceWithdrawal.js";
 import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
-import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
+import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.ts";
 import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
@@ -181,6 +183,7 @@ import {
   accumulateStageRows,
   filterCompletedEntrants,
   dailyTeamPlacesFromStageRows,
+  teamGeneralClassification,
   jerseyLeadersFromComps,
   KOM_HUNTERS_TOP_N,
 } from "./raceClassifications.js";
@@ -665,7 +668,7 @@ export function youthClassificationRanking({ race, classified, cumTime, posSum }
   return rankByCumTimeAsc(classified.filter((e) => e.is_u25), cumTime, posSum);
 }
 
-export function buildRaceResults({ race, stages = [], entrants = [], pointsLookup = {}, v3 = false, stageRoleOverrides, timeline = false, v4Engine = null, teamOrderRows = [], trainingOwnsRecovery = false, rulesRevision = "legacy", engineInputRecorder = null }) {
+export function buildRaceResults({ race, stages = [], entrants = [], pointsLookup = {}, v3 = false, stageRoleOverrides, timeline = false, v4Engine = null, teamOrderRows = [], trainingOwnsRecovery = false, rulesRevision = "legacy", engineInputRecorder = null, teamClassPerStage = false }) {
   if (!race?.id) throw new Error("race.id required");
   if (!stages.length) throw new Error("no stage profiles");
   if (!entrants.length) throw new Error("no entrants");
@@ -699,6 +702,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
   // UAFHÆNGIGT af v3 (genbruges af buildStageTimeline's virtual_leader-event,
   // som selv kun aktiveres når previousGc rent faktisk findes).
   const allTimelines = [];
+  const allRiderTracks = []; // #8737: positionssporet holdes uden for tidslinje-objekterne
   let previousGcFull = null;
   // #1993: holdnavn-snapshot pr. team_id (fra de berigede entrants). Bruges til hold-
   // rækker (pushTeam), der ikke har en enkelt entrant at læse navnet fra.
@@ -813,9 +817,11 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
     // #5978: klassementet FOER etapen, kun under orders_gc_v1 ([] = 1. etape); legacy-kaldet er uændret.
     const gcStandings = v4Engine && isStageRace && isOrdersGcRulesRevision(rulesRevision) ? (stageNumbersSoFar.size ? rankByCumTimeAsc(filterCompletedEntrants(entrants, stagesByRider, stageNumbersSoFar), cumTime, posSum) : []) : null;
     // #1857: runRecordedEngineCall = præcis call(args) når optageren er null (dryRun/tests).
+    let v4StageResult = null; // #8737: kun til riderTrackOf, se nedenfor
     const { ranked, incidents, timeline: v4Timeline = null, passages: v4Passages = null, v4Output: v4StageOutput = null, efforts: v4StageEfforts = null } = runRecordedEngineCall(engineInputRecorder, { stageNumber, engine: v4Engine ? "v4" : "v3", engineVersion: v4Engine ? ENGINE_VERSION_V4 : (v3 ? ENGINE_VERSION_V3 : ENGINE_VERSION), rulesRevision, seedInput, formPeaksOff: v4Engine?.formPeaks === false }, v4Engine
       ? { entrants: stageEntrants, stageProfile: stage, seedString: seedInput, stageNumber, teamOrderRows, isStageRace, raceStages: stagesSorted, squad: raceSquadOf(race), jerseyLeaders, ...v4RulesRevisionArg(rulesRevision), ...(gcStandings ? { gcStandings } : {}), ...v4DayForm6649Arg(v4Engine, rulesRevision), ...v4DayWords7725Arg(v4Engine, rulesRevision), ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), ...v4TeamChase7730Arg(v4Engine, rulesRevision), ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), ...v4QueenStageGap7236Arg(v4Engine, rulesRevision), ...v4StagePlanDroppedFront7635Arg(v4Engine, rulesRevision), ...v4DescentRegroupCap7644Arg(v4Engine, rulesRevision), ...v4SplitAttackCause7640Arg(v4Engine, rulesRevision), ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), ...v4TimeLimitFatigue7715Arg(v4Engine, rulesRevision), ...v4HillySelection8799Arg(v4Engine, rulesRevision), ...v4LongAttack7884Arg(v4Engine, rulesRevision) }
-      : { entrants: stageEntrants, stageProfile: stage, seed, v3 }, v4Engine ? (a) => v4Engine.simulateStage(a) : simulateStage);
+      : { entrants: stageEntrants, stageProfile: stage, seed, v3 }, v4Engine ? (a) => (v4StageResult = v4Engine.simulateStage(a)) : simulateStage);
+    const v4RiderTrack = riderTrackOf(v4StageResult); // #8737: positionssporet, aldrig i resultatet
     for (const inc of incidents) {
       allIncidents.push({ stage_number: stageNumber, ...inc });
       if (inc.outcome === "abandon") abandonedSet.add(inc.rider_id);
@@ -1020,6 +1026,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
       // bedre end en tom eller inkonsistent film.
       if (timelineResult.events.length) {
         allTimelines.push({ stage_number: stageNumber, timeline_version: timelineResult.timeline_version, events: timelineResult.events });
+        if (v4RiderTrack) allRiderTracks.push({ stage_number: stageNumber, rider_track: v4RiderTrack }); // #8737
       }
     } else if (timeline) {
       const roleByRiderForTimeline = new Map(
@@ -1070,6 +1077,11 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
       placeByRider: new Map(gc.map((g) => [g.rider_id, g.rank])),
       dailyPlacesByTeam: dailyTeamPlacesFromStageRows(resultRows.filter((r) => r.result_type === "stage")),
     };
+    // #9357: et loeb stemplet ved sin foerste etape regner holdklassementet pr. etape (UCI 2.6.016);
+    // alle andre loeb beholder den hidtidige regel, bit-identisk.
+    const overallTeams = teamClassPerStage
+      ? teamGeneralClassification({ stageRows: resultRows.filter((r) => r.result_type === "stage"), gc })
+      : teamClassification(classified, teamClassificationTime({ cumTime, cumTimeRaw }, rulesRevision), overallTeamTiebreak);
 
     if (!isFinal) {
       // Mellem-etape (#2081): FULDE løbende klassementer under dag-typerne — rank 1
@@ -1083,7 +1095,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
       for (const p of pointsCls) pushIndiv({ result_type: "points_day", rank: p.rank, rider_id: p.rider_id, stage_number: stageNumber });
       for (const k of komCls) pushIndiv({ result_type: "mountain_day", rank: k.rank, rider_id: k.rider_id, stage_number: stageNumber, awardPrize: k.score > 0 });
       for (const y of young) pushIndiv({ result_type: "young_day", rank: y.rank, rider_id: y.rider_id, stage_number: stageNumber });
-      for (const t of teamClassification(classified, teamClassificationTime({ cumTime, cumTimeRaw }, rulesRevision), overallTeamTiebreak)) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber, result_type: "team_day" });
+      for (const t of overallTeams) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber, result_type: "team_day" });
     } else {
       // Slut-etape: hele klassementet udbetales.
       const young = youthClassificationRanking({ race, classified, cumTime, posSum });
@@ -1093,7 +1105,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
       for (const p of pointsCls) pushIndiv({ result_type: "points", rank: p.rank, rider_id: p.rider_id, stage_number: stageNumber });
       for (const k of komCls) pushIndiv({ result_type: "mountain", rank: k.rank, rider_id: k.rider_id, stage_number: stageNumber, awardPrize: k.score > 0 });
       for (const y of young) pushIndiv({ result_type: "young", rank: y.rank, rider_id: y.rider_id, stage_number: stageNumber });
-      for (const t of teamClassification(classified, teamClassificationTime({ cumTime, cumTimeRaw }, rulesRevision), overallTeamTiebreak)) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber });
+      for (const t of overallTeams) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber });
     }
   }
 
@@ -1104,7 +1116,7 @@ export function buildRaceResults({ race, stages = [], entrants = [], pointsLooku
     entrants.map((e) => [e.rider_id, fatigueSeqById.get(e.rider_id)[lastIdx]])
   );
 
-  return { resultRows, passageRows, runs, finalFatigue, incidents: allIncidents, moments: allMoments, timelines: allTimelines };
+  return { resultRows, passageRows, runs, finalFatigue, incidents: allIncidents, moments: allMoments, timelines: allTimelines, riderTracks: allRiderTracks };
 }
 
 // ── I/O: indlæsning ───────────────────────────────────────────────────────────
@@ -1522,7 +1534,10 @@ export async function fillMissingTeamEntries({
   // ("udtager du ikke, udtager assistenten") gælder kun den sidste gruppe. Markeringen
   // forsvinder af sig selv i samme øjeblik spilleren udtager manuelt eller selv beder
   // om auto-fill, så tilstanden er altid spillerens egen og altid omgørlig.
-  const clearedTeams = await loadClearedTeamIds({ supabase, raceId: race.id });
+  // #9504: markeringen gælder kun en tom trup. Har holdet ryttere i feltet (gemt fra en anden fane
+  // efter rydningen), er den forældet, og holdet fyldes op som alle andre.
+  const clearedTeams = new Set([...await loadClearedTeamIds({ supabase, raceId: race.id })]
+    .filter((teamId) => !entryCountByTeam.get(teamId) && !injuryShortTeamIds.has(teamId)));
   // #6006/#6139: en rytter der traenede ("Train now") paa en af loebets datoer er afgjort for
   // dagen (I3): assistenten maa aldrig fylde ham ind (en loebsdag = loeb ELLER traening, #5267).
   // Holdets oevrige ryttere (fx nykoebte) kan fyldes ind som normalt.
@@ -2658,14 +2673,19 @@ async function persistStageMoments({ supabase, race, moments, stageNumbers }) {
 // mellem merge og ejerens apply. En fejlet tidslinje-persist må ALDRIG vælte
 // selve løbs-finaliseringen — kaldeSTEDETS ansvar (raceRunner.js) er allerede at
 // kun kalde denne funktion når `timeline`-flaget er ON og timelines ikke er tom.
-async function persistStageTimelines({ supabase, race, timelines, stageNumbers }) {
+async function persistStageTimelines({ supabase, race, timelines, riderTracks = [], stageNumbers }) {
   if (!timelines?.length) return;
   try {
+    // #8737: positionssporet skrives kun med kontakten rider_track_8737 = "on". Slukket
+    // (eller fejlet opslag) har raekken praecis samme form som foer.
+    const withTrack = await isRiderTrack8737Enabled(supabase);
+    const trackByStage = new Map((riderTracks ?? []).map((t) => [t.stage_number, t.rider_track]));
     const rows = timelines.map((t) => ({
       race_id: race.id,
       stage_number: t.stage_number,
       timeline_version: t.timeline_version ?? 1,
       events: t.events ?? [],
+      ...(withTrack ? { rider_track: trackByStage.get(t.stage_number) ?? null } : {}),
     }));
     // Samme "tjek delete-fejlen FØR insertet"-disciplin som persistStageMoments
     // (#2974): et TAVST fejlet delete efterfulgt af et insert ville dublere
@@ -2677,7 +2697,12 @@ async function persistStageTimelines({ supabase, race, timelines, stageNumbers }
       .eq("race_id", race.id)
       .in("stage_number", [...new Set(stageNumbers)]);
     if (deleteError) throw deleteError;
-    const { error } = await supabase.from("race_stage_timelines").insert(rows);
+    let { error } = await supabase.from("race_stage_timelines").insert(rows);
+    // #8737: mangler kolonnen (migrationen er ikke applied), gemmes tidslinjen uden sporet.
+    if (error && withTrack && isMissingRiderTrackColumn(error)) {
+      console.warn(`  ⚠️  race_stage_timelines.rider_track mangler for race ${race.id}; tidslinjen gemmes uden positionsspor`);
+      ({ error } = await supabase.from("race_stage_timelines").insert(rows.map(({ rider_track: _dropped, ...row }) => row)));
+    }
     if (error) throw error;
   } catch (err) {
     // best-effort: tidslinjen er additiv observation oven på resultatet (spec
@@ -2749,6 +2774,8 @@ export async function simulateRace({
   // den ægte GT-hviledags-restitution (bit-identisk no-op når ingen game_day-huller).
   loadStageGameDays: loadStageGameDaysFn = loadStageGameDays,
   applyGrandTourRestDayFatigue: applyGrandTourRestDayFatigueFn = applyGrandTourRestDayFatigueShared,
+  // #9357: injectable, default stempler/læser races.team_class_per_stage_9357 (kun etapeløb).
+  resolveTeamClassPerStage = resolveTeamClassPerStage9357,
   // #2352 (Race v3 S1): injectable som de øvrige samarbejdspartnere ovenfor —
   // default læser den ægte kill-switch (app_config.race_engine_v3_scoring).
   checkV3Enabled = isRaceEngineV3ScoringEnabled,
@@ -2868,6 +2895,8 @@ export async function simulateRace({
   const selectionBoundEngine = await bindHillySelection8799({ supabase, race, v4Engine: letGoBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #8799
   const longAttackBoundEngine = await bindLongAttack7884({ supabase, race, v4Engine: selectionBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #8828 startstempel
   const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: longAttackBoundEngine, rulesRevision, firstStageClaim: true, dryRun }); // #7715
+  // #9357: holdklassementets regel stemples samme sted, uanset motorversion. Kun etapeloeb.
+  const teamClassPerStage = await resolveTeamClassPerStage({ supabase, race, firstStageClaim: true, dryRun });
   if (v4Engine) await applyRouteProfileHills({ supabase, raceId: race.id, stages, rulesRevision }); // #7290: kun s5_profiles_v3 + flaget
   // S3 (#2034): overrides hentes KUN når v3=true — v3=false undgår DB-kaldet helt
   // og buildRaceResults modtager undefined, hvilket garanterer bit-identisk flag-off.
@@ -2880,7 +2909,7 @@ export async function simulateRace({
 
   // #6984: incidents/timelines er `let`: medicin-skridtet efter frysningen (se nedenfor) erstatter dem.
   const engineInputRecorder = dryRun ? null : createEngineInputRecorder({ raceId: race.id }); // #1857
-  let { resultRows, passageRows, runs, incidents, moments, timelines } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder });
+  let { resultRows, passageRows, runs, incidents, moments, timelines, riderTracks } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder, teamClassPerStage });
 
   // Dry-run-preview (#1102 runtime-wiring): alt loades og beregnes som ved en
   // ægte afvikling, men INTET skrives — admin kan inspicere udfaldet før flip.
@@ -2985,7 +3014,7 @@ export async function simulateRace({
   // timelineEnabled). persistStageTimelines selv guard'er på tom liste, men
   // tjekket her undgår funktionskaldet helt ved flag-off (INGEN ekstra DB-kald).
   if (timelineEnabled && timelines.length) {
-    await persistStageTimelines({ supabase, race, timelines, stageNumbers: stages.map((s) => s.stage_number || 1) });
+    await persistStageTimelines({ supabase, race, timelines, riderTracks, stageNumbers: stages.map((s) => s.stage_number || 1) });
   }
   // #3398 (Maiden Win Engine): career-firsts — UAFHÆNGIG af v3 (læser kun
   // result_type/rank/rider_id/team_id, som ALLE løb altid skriver til
@@ -3212,7 +3241,7 @@ async function loadPriorStageRows({ supabase, raceId, beforeStageNumber }) {
  *   der skrev den enkelte etape.
  * @param {Array} [teamOrderRows=[]]  #3855 — se buildRaceResults' jsdoc.
  */
-export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entrants = [], pointsLookup = {}, priorStageRows = [], v3 = false, stageRoleOverrides, timeline = false, v4Engine = null, teamOrderRows = [], rulesRevision = "legacy", engineInputRecorder = null }) {
+export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entrants = [], pointsLookup = {}, priorStageRows = [], v3 = false, stageRoleOverrides, timeline = false, v4Engine = null, teamOrderRows = [], rulesRevision = "legacy", engineInputRecorder = null, teamClassPerStage = false }) {
   if (!race?.id) throw new Error("race.id required");
   if (!stagesSorted?.length) throw new Error("no stage profiles");
   if (!entrants.length) throw new Error("no entrants");
@@ -3291,9 +3320,11 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
   const gcStandings = v4Engine && isOrdersGcRulesRevision(rulesRevision) ? (stageIndex === 0 ? [] : priorGcAcc ? rankByCumTimeAsc(filterCompletedEntrants(simEntrants, priorGcAcc.stagesByRider, priorGcAcc.stageNumbers), priorGcAcc.cumTime, priorGcAcc.posSum) : null) : undefined;
   // Motorvalget (#3855/#4707) — se buildRaceResults' tilsvarende note.
   // #1857: se buildRaceResults' tilsvarende note.
+  let v4StageResult = null; // #8737: kun til riderTrackOf, se nedenfor
   const { ranked, incidents, timeline: v4Timeline = null, passages: v4Passages = null, v4Output: v4StageOutput = null, efforts: v4StageEfforts = null } = runRecordedEngineCall(engineInputRecorder, { stageNumber, engine: v4Engine ? "v4" : "v3", engineVersion: v4Engine ? ENGINE_VERSION_V4 : (v3 ? ENGINE_VERSION_V3 : ENGINE_VERSION), rulesRevision, seedInput, formPeaksOff: v4Engine?.formPeaks === false }, v4Engine
     ? { entrants: simEntrants, stageProfile: thisStage, seedString: seedInput, stageNumber, teamOrderRows, isStageRace: true, raceStages: stagesSorted, squad: raceSquadOf(race), jerseyLeaders, ...v4RulesRevisionArg(rulesRevision), ...(gcStandings !== undefined ? { gcStandings } : {}), ...v4DayForm6649Arg(v4Engine, rulesRevision), ...v4DayWords7725Arg(v4Engine, rulesRevision), ...v4IttNoDayRoll7726Arg(v4Engine, rulesRevision), ...v4TeamChase7730Arg(v4Engine, rulesRevision), ...v4JerseyHunt7855Arg(v4Engine, rulesRevision), ...v4QueenStageGap7236Arg(v4Engine, rulesRevision), ...v4StagePlanDroppedFront7635Arg(v4Engine, rulesRevision), ...v4DescentRegroupCap7644Arg(v4Engine, rulesRevision), ...v4SplitAttackCause7640Arg(v4Engine, rulesRevision), ...v4LetGoOrder7557Arg(v4Engine, rulesRevision), ...v4TimeLimitFatigue7715Arg(v4Engine, rulesRevision), ...v4HillySelection8799Arg(v4Engine, rulesRevision), ...v4LongAttack7884Arg(v4Engine, rulesRevision) }
-    : { entrants: simEntrants, stageProfile: thisStage, seed, v3 }, v4Engine ? (a) => v4Engine.simulateStage(a) : simulateStage);
+    : { entrants: simEntrants, stageProfile: thisStage, seed, v3 }, v4Engine ? (a) => (v4StageResult = v4Engine.simulateStage(a)) : simulateStage);
+  const v4RiderTrack = riderTrackOf(v4StageResult); // #8737: positionssporet, aldrig i resultatet
   // S4 (#1176): stemplet med dagens stage_number — additiv, rører ikke resultRows/runs-formen.
   const stampedIncidents = incidents.map((inc) => ({ stage_number: stageNumber, ...inc }));
   // #1499: deskriptive udbruds-etiketter for dagens finish-order (ren read).
@@ -3422,6 +3453,10 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
     placeByRider: new Map(gc.map((g) => [g.rider_id, g.rank])),
     dailyPlacesByTeam: dailyTeamPlacesFromStageRows([...priorStageRows, ...todayStageRows]),
   };
+  // #9357: se buildRaceResults' tilsvarende note. Af de persisterede etaperaekker + dagens.
+  const overallTeams = teamClassPerStage
+    ? teamGeneralClassification({ stageRows: [...priorStageRows, ...todayStageRows], gc })
+    : teamClassification(classified, teamClassificationTime(acc, rulesRevision), overallTeamTiebreak);
 
   // S6 (#2355): why-rapport-momenter. previousGcLeaderId = GC-lederen FØR
   // denne etape, udledt af PRIOR-rækkerne alene (samme akkumulerings-funktion
@@ -3507,17 +3542,19 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
     for (const p of pointsCls) pushIndiv({ result_type: "points_day", rank: p.rank, rider_id: p.rider_id, stage_number: stageNumber });
     for (const k of komCls) pushIndiv({ result_type: "mountain_day", rank: k.rank, rider_id: k.rider_id, stage_number: stageNumber, awardPrize: k.score > 0 });
     for (const y of young) pushIndiv({ result_type: "young_day", rank: y.rank, rider_id: y.rider_id, stage_number: stageNumber });
-    for (const t of teamClassification(classified, teamClassificationTime(acc, rulesRevision), overallTeamTiebreak)) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber, result_type: "team_day" });
+    for (const t of overallTeams) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber, result_type: "team_day" });
   } else {
     // Slut-etape: hele klassementet udbetales — fra AKKUMULERINGEN, ikke en re-sim.
     for (const g of gc) pushIndiv({ result_type: "gc", rank: g.rank, rider_id: g.rider_id, stage_number: stageNumber, finish_time: gcFinish(g) });
     for (const p of pointsCls) pushIndiv({ result_type: "points", rank: p.rank, rider_id: p.rider_id, stage_number: stageNumber });
     for (const k of komCls) pushIndiv({ result_type: "mountain", rank: k.rank, rider_id: k.rider_id, stage_number: stageNumber, awardPrize: k.score > 0 });
     for (const y of young) pushIndiv({ result_type: "young", rank: y.rank, rider_id: y.rider_id, stage_number: stageNumber });
-    for (const t of teamClassification(classified, teamClassificationTime(acc, rulesRevision), overallTeamTiebreak)) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber });
+    for (const t of overallTeams) pushTeam({ rank: t.rank, team_id: t.team_id, stage_number: stageNumber });
   }
 
-  return { resultRows, passageRows, runs, incidents: stampedIncidents, moments, timelines };
+  // #8737: sporet kun hvis tidslinjen blev skrevet, og aldrig paa tidslinje-objektet.
+  const riderTracks = timelines.length && v4RiderTrack ? [{ stage_number: stageNumber, rider_track: v4RiderTrack }] : [];
+  return { resultRows, passageRows, runs, incidents: stampedIncidents, moments, timelines, riderTracks };
 }
 
 /**
@@ -3577,6 +3614,8 @@ export async function simulateStageByIndex({
   // #2410 (event-log S1): injectable, default læser den ægte kill-switch
   // (app_config.race_stage_timeline) — se simulateRace's tilsvarende note.
   checkTimelineEnabled = isRaceStageTimelineEnabled,
+  // #9357: injectable, default stempler/læser races.team_class_per_stage_9357 (kun etapeløb).
+  resolveTeamClassPerStage = resolveTeamClassPerStage9357,
   // #7733: injectable, default læser app_config started_field_lock_7733. Kun fra etape 2.
   checkStartedFieldLock7733Enabled = isStartedFieldLock7733Enabled,
   readStartedFieldLock7733 = raceHasStartedFieldLock7733,
@@ -3802,6 +3841,7 @@ export async function simulateStageByIndex({
   let incidents = [];
   let moments = [];
   let timelines = [];
+  let riderTracks = []; // #8737
   let applied = { rowsImported: 0 };
   const droppedAtStart = []; // #6740
   const settledRemovedAtStart = []; // #9231: {rider_id, team_id} for udtagne, hvis dato allerede var gjort op
@@ -3852,6 +3892,9 @@ export async function simulateStageByIndex({
     const selectionBoundEngine = await bindHillySelection8799({ supabase, race, v4Engine: letGoBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #8799
     const longAttackBoundEngine = await bindLongAttack7884({ supabase, race, v4Engine: selectionBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #8828 startstempel
     const v4Engine = await withRaceTimeLimitFatigue7715({ supabase, race, v4Engine: longAttackBoundEngine, rulesRevision, firstStageClaim, dryRun }); // #7715
+    // #9357: holdklassementets regel. Stemplet saettes ved foerste etape og laeses paa alle senere,
+    // uanset motorversion; et loeb i gang skifter aldrig regel. Kun etapeloeb laeser noget.
+    const teamClassPerStage = await resolveTeamClassPerStage({ supabase, race, firstStageClaim, dryRun });
     // #7733: stemplet saettes samme sted; kontakten rammer kun loeb der ikke er startet.
     await bindStartedFieldLock7733({ supabase, race, firstStageClaim, dryRun, checkEnabled: checkStartedFieldLock7733Enabled });
     if (v4Engine) await applyRouteProfileHills({ supabase, raceId: race.id, stages, rulesRevision }); // #7290: kun s5_profiles_v3 + flaget
@@ -4012,22 +4055,23 @@ export async function simulateStageByIndex({
       const priorStageRows = stageIndex > 0
         ? await loadPriorStageRows({ supabase, raceId: race.id, beforeStageNumber: stageNumber })
         : [];
-      ({ resultRows, passageRows, runs, incidents, moments, timelines } = buildStageRowsAccumulated({
+      ({ resultRows, passageRows, runs, incidents, moments, timelines, riderTracks } = buildStageRowsAccumulated({
         race, stagesSorted, stageIndex, entrants, pointsLookup, priorStageRows, v3, stageRoleOverrides,
-        timeline: timelineEnabled, v4Engine, teamOrderRows, rulesRevision, engineInputRecorder,
+        timeline: timelineEnabled, v4Engine, teamOrderRows, rulesRevision, engineInputRecorder, teamClassPerStage,
       }));
     } else {
       // Endagsløb (1 etape): buildRaceResults ER allerede én selv-konsistent
       // simulation af præcis denne dag — ingen akkumulering at hente. passageRows
       // er data-gated (Sub-2, #2770): computePassages returnerer altid tomt for
       // isStageRace=false, men filtreres for symmetri/fremtidssikring.
-      const { resultRows: allRows, passageRows: allPassageRows, runs: allRuns, incidents: allIncidents, moments: allMoments, timelines: allTimelines } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder });
+      const { resultRows: allRows, passageRows: allPassageRows, runs: allRuns, incidents: allIncidents, moments: allMoments, timelines: allTimelines, riderTracks: allRiderTracks } = buildRaceResults({ race, stages, entrants, pointsLookup, v3, stageRoleOverrides, timeline: timelineEnabled, v4Engine, teamOrderRows, trainingOwnsRecovery, rulesRevision, engineInputRecorder, teamClassPerStage });
       resultRows = allRows.filter((r) => r.stage_number === stageNumber);
       passageRows = (allPassageRows || []).filter((p) => p.stage_number === stageNumber);
       runs = allRuns.filter((r) => r.stage_number === stageNumber);
       incidents = (allIncidents || []).filter((inc) => inc.stage_number === stageNumber);
       moments = (allMoments || []).filter((m) => m.stage_number === stageNumber);
       timelines = (allTimelines || []).filter((t) => t.stage_number === stageNumber);
+      riderTracks = (allRiderTracks || []).filter((t) => t.stage_number === stageNumber);
     }
 
 
@@ -4226,7 +4270,7 @@ export async function simulateStageByIndex({
     // #2410 (event-log S1): samme scoping-mønster (denne etape alene) —
     // UAFHÆNGIGT af v3, egen flag-gate (timelineEnabled).
     if (timelineEnabled && timelines.length) {
-      await persistStageTimelines({ supabase, race, timelines, stageNumbers: [stageNumber] });
+      await persistStageTimelines({ supabase, race, timelines, riderTracks, stageNumbers: [stageNumber] });
     }
     // #3398 (Maiden Win Engine): career-firsts — UAFHÆNGIG af v3 (samme
     // begrundelse som simulateRace's call-site). Dækker BÅDE mellem-etaper og

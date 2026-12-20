@@ -10,7 +10,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   applyLeadoutScoreBonuses,
@@ -129,8 +129,8 @@ test("trainSizeFactor: 0 ryttere giver 0, stigende med presentCount, aldrig over
   assert.ok(three <= 1 && ten <= 1, "faktoren maa aldrig overstige 1 uanset togstoerrelse");
 });
 
-test("computeLeadoutScoreBonus: ALTID i [0, maxScoreBonus], fast-check (200 runs)", () => {
-  fc.assert(
+test("computeLeadoutScoreBonus: ALTID i [0, maxScoreBonus], fast-check (200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.float({ min: 0, max: 1, noNaN: true }),
       fc.integer({ min: 0, max: 12 }),

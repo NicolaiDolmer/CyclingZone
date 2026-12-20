@@ -11,6 +11,7 @@
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage, TEST_TEAM } from "./fixtures.js";
 import type { Page, Route } from "@playwright/test";
+import { mobileColumnsStorageKey } from "../../src/components/ui/mobileTableColumns.ts";
 
 const DESKTOP = { width: 1280, height: 900 };
 // Smal computer: ranglisten deler bredden med sidepanelet, så tabellen er bredere end sin ramme.
@@ -128,6 +129,29 @@ async function tableFacts(page: Page) {
 }
 
 test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
+  test("1440 px: samme tre standardkolonner i samme rækkefølge uden afskæring", async ({ page }) => {
+    await openWithSwitch(page, false, { width: 1440, height: 900 });
+    const headers = page.locator("table thead th:visible");
+    await expect(headers).toHaveText(["Manager & hold", "Division", "Point"]);
+    const before = await headers.allTextContents();
+    await setSwitch(page, true);
+    await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
+    await expect(headers).toHaveText(before);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const clipped = await page.locator("table").evaluate((table) => {
+      const bounds = table.parentElement!.getBoundingClientRect();
+      const cells = [...table.querySelectorAll<HTMLElement>("th, td, td .truncate")];
+      return cells.filter((cell) => {
+        const rect = cell.getBoundingClientRect();
+        return rect.left < Math.max(0, bounds.left) - 0.5 ||
+          rect.right > Math.min(innerWidth, bounds.right) + 0.5 ||
+          cell.scrollWidth > cell.clientWidth + 1;
+      }).map((cell) => cell.innerText);
+    });
+    expect(clipped).toEqual([]);
+    await expect(page.locator("table tbody td:visible")).toHaveCount(3 * PAGE_SIZE);
+  });
+
   test("kontakten slukket: den gamle tabel tegner ranglisten som før", async ({ page }) => {
     await openWithSwitch(page, false, DESKTOP);
     const facts = await tableFacts(page);
@@ -275,7 +299,7 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     const on = await phoneFacts();
 
     // Navn og point, divisionen står under navnet. Ingen vandret rul.
-    expect(on.headerTexts).toHaveLength(2);
+    expect(off.headerTexts).toEqual(["Manager & hold", "Point"]);
     expect(on.pageOverflowX).toBeLessThanOrEqual(0);
     // Telefonformen er uændret: samme overskrifter, rækker og højder.
     expect(on.headerTexts).toEqual(off.headerTexts);
@@ -284,5 +308,33 @@ test.describe("Verdensranglisten på tabelstandarden (#9329)", () => {
     expect(on.engineMarks).toBe(off.engineMarks);
     // Ranglisten har ingen skjulte kolonner, så der er ingen kolonneknap i nogen af tilstandene.
     expect(on.columnButtons).toBe(off.columnButtons);
+  });
+
+  test("390 px: det gemte valg af point læses og bevares, når kontakten tændes", async ({ page }) => {
+    // Division er foldet ind under holdet. Point er den eneste gyldige datakolonne,
+    // så der er ingen vælger. Kontrollér også læsningen, da standarden ser ens ud.
+    const key = mobileColumnsStorageKey([{ key: "team", sticky: true }, { key: "division", fold: true }, { key: "score" }])!;
+    const saved = JSON.stringify(["score"]);
+    await openWithSwitch(page, false, PHONE);
+    await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, saved]);
+    await page.addInitScript((k) => {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (name) {
+        const value = get.call(this, name);
+        if (this === localStorage && name === k) document.documentElement.dataset.savedRankColumns = value ?? "";
+        return value;
+      };
+    }, key);
+    for (const on of [false, true]) {
+      await setSwitch(page, on);
+      await expect(page.locator("html")).toHaveAttribute("data-saved-rank-columns", saved);
+      await expect(page.locator("table thead th:visible")).toHaveText(["Manager & hold", "Point"]);
+      await expect(page.locator("table tbody tr").first().locator("td").last()).toHaveText(/10[., ]?150/);
+      expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(saved);
+    }
+    // Begge motorer bruger samme telefonvisning. Udvid uden genindlæsning,
+    // så testen også opdager, hvis kontakten slet ikke valgte TanStack.
+    await page.setViewportSize(DESKTOP);
+    await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
   });
 });

@@ -50,7 +50,9 @@
     "lib/finalizeInstrumentation*",
     "lib/raceFinalize*",
     "lib/stageScheduler*",
-    "lib/raceCalendarScheduling*"
+    "lib/raceCalendarScheduling*",
+    "lib/trainingRaceSlot*",
+    "lib/trainNowInstantRecovery*"
   ],
   // Tests er UDENFOR kernen i denne omgang: de er mange, de er fixture-tunge,
   // og en TS-konvertering af dem koeber ingen produktions-sikkerhed. Nye

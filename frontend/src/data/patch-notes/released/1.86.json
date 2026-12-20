@@ -1,0 +1,39 @@
+{
+  "version": "1.86",
+  "date": "2026-05-01",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Byd-kolonnen er nu fastlåst i højre side af tabellen.",
+        "body": "Byd-kolonnen er nu fastlåst i højre side af tabellen. Input og knap er altid synlige uden vandret scroll"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Fjernet 'Min.",
+        "body": "Fjernet 'Min. bud'-tekst fra hver række. Minimumsbud er allerede forudindtastet i feltet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tættere rækker giver overblik over flere auktioner på…",
+        "body": "Tættere rækker giver overblik over flere auktioner på skærmen ad gangen"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sælger- og Alder-kolonner skjules på mindre skærme og…",
+        "body": "Sælger- og Alder-kolonner skjules på mindre skærme og vises kun på meget brede skærme (1280px+)"
+      }
+    }
+  ]
+}

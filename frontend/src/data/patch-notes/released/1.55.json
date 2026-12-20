@@ -1,0 +1,47 @@
+{
+  "version": "1.55",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tydelig oprykningsindikator på alle ranglister",
+        "body": "Tydelig oprykningsindikator på alle ranglister: grøn venstrekant og lysegrøn baggrund for oprykningspladser, rød for nedrykningspladser"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Zone-separator linje (grøn gradient) adskiller tydeli…",
+        "body": "Zone-separator linje (grøn gradient) adskiller tydeligt oprykningszone fra den øvrige tabel"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Zone-separator linje (rød gradient) adskiller nedrykn…",
+        "body": "Zone-separator linje (rød gradient) adskiller nedrykningszone fra den sikre zone"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Badges '↑ Op' og '↓ Ned' har nu tydeligere styling me…",
+        "body": "Badges '↑ Op' og '↓ Ned' har nu tydeligere styling med baggrundsfarve"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Gælder både aktiv sæsonrangliste og afsluttede sæsonr…",
+        "body": "Gælder både aktiv sæsonrangliste og afsluttede sæsonresultater"
+      }
+    }
+  ]
+}

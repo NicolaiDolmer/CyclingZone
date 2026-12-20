@@ -50,6 +50,7 @@ import { clearOffSquadEntries, clearOffSquadEntriesSafe } from "./squadEntryClea
 import {
   PENDING_RELEASE_SQUAD_CODE, isPendingReleaseGuardError, getPendingReleaseSquadIssue, pendingReleaseSquadResponse,
 } from "./riderReleaseDefer8153.js";
+import { lockedRiderIssueById } from "./lockedRiderRace9499.js";
 import {
   SQUAD_MAX_AGE, DEFAULT_SQUAD, ACADEMY_SQUAD_WHEN_AGE_UNKNOWN,
   isSquad, isYouthSquad, squadForSeason, squadCapRpcArgs, effectiveSquad,
@@ -595,12 +596,13 @@ export function moveSquadErrorStatus(code) {
  * @param {any} supabase
  * @param {{teamId:string, riderId:string, body:any, seasonNumber:number,
  *   move?:typeof moveRider, moveDeps?:Record<string, any>,
- *   pendingReleaseIssue?:typeof getPendingReleaseSquadIssue}} args
+ *   pendingReleaseIssue?:typeof getPendingReleaseSquadIssue,
+ *   lockedIssue?:typeof lockedRiderIssueById}} args
  * @returns {Promise<{status:number, body:Record<string, any>}>}
  */
 export async function handleMoveSquadRequest(supabase, {
   teamId, riderId, body, seasonNumber, move = moveRider, moveDeps = {},
-  pendingReleaseIssue = getPendingReleaseSquadIssue,
+  pendingReleaseIssue = getPendingReleaseSquadIssue, lockedIssue = lockedRiderIssueById,
 } = /** @type {any} */ ({})) {
   const squad = body?.squad;
   if (!isSquad(squad)) {
@@ -609,6 +611,9 @@ export async function handleMoveSquadRequest(supabase, {
   // #8153: en rytter, hvis frigivelse venter, skifter ikke trup. Slukket kontakt = null.
   const pendingIssue = await pendingReleaseIssue(supabase, riderId);
   if (pendingIssue) return pendingIssue;
+  // #9499: en rytter låst af "Træn nu", der skal køre i dag, beholder sin plads i løbet.
+  const locked = await lockedIssue(supabase, { riderId, teamId, seasonNumber });
+  if (locked) return locked;
   try {
     const result = await move(supabase, { ...moveDeps, teamId, riderId, targetSquad: squad, seasonNumber });
     return { status: 200, body: result };

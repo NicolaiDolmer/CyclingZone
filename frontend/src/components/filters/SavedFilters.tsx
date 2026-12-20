@@ -23,6 +23,7 @@ import { XIcon, BookmarkIcon, CloudIcon, LockIcon, PlusIcon } from "../ui/icons/
 import { useSubscription } from "../../lib/useSubscription.js";
 import { useMyTeamId } from "../../hooks/useMyTeamId.js";
 import { hasProFeatureAccess, proBenefitPath } from "../../lib/pro/proAccess.ts";
+import { isPlayApp } from "../../pwa/playApp.ts";
 import { savedFilterNameError, MAX_SAVED_FILTERS } from "../../lib/savedRiderFilters.js";
 import { compactFilters, useSavedFilters, type FilterValues, type SaveOutcome } from "../../lib/savedFilters.ts";
 
@@ -72,6 +73,21 @@ function sameFilters(a: FilterValues, b: FilterValues) {
   return ka.length === Object.keys(b).length && ka.every((k) => b[k] === a[k]);
 }
 
+/**
+ * #6584: skal tabellens "Gemte filtre"-knap skjules? Kun i Play-appen for en spiller uden Pro,
+ * og mens svaret mangler, så knappen aldrig åbner et tomt ark. Uden for appen slås intet op
+ * (teamId = null), så nettets sider laver ingen ekstra forespørgsel. Fejler opslaget, vises
+ * knappen, fordi arket så har "Prøv igen" (samme regel som SavedFilters selv).
+ */
+export function useHideSavedFilters(teamId: string | null | undefined): boolean {
+  const play = isPlayApp();
+  const { isPro, isFounder, loading, error } = useSubscription(play ? teamId ?? null : null);
+  if (!play) return false;
+  if (!teamId || loading) return true;
+  if (error) return false;
+  return !hasProFeatureAccess({ isPro, isFounder });
+}
+
 export default function SavedFilters({ filters, onApply, defaults = null, userId: givenUserId, teamId: givenTeamId, className = "" }: SavedFiltersProps) {
   const { t } = useTranslation("pro");
   const { teamId: lookedUpTeamId, resolved: teamResolved } = useMyTeamId();
@@ -88,10 +104,14 @@ export default function SavedFilters({ filters, onApply, defaults = null, userId
   // Holdet er ikke kendt endnu, eller abonnementet indlæses: vis intet.
   if (!teamId || subLoading) return null;
 
+  // #6584: i Play-appen ser en spiller uden Pro intet om Pro. Fejler opslaget, kan spilleren have
+  // Pro, så "Prøv igen" bliver, men uden at nævne Pro.
+  if (!pro && !subError && isPlayApp()) return null;
+
   if (subError) {
     return (
       <div className={`flex items-center justify-between gap-3 flex-wrap rounded-cz border border-cz-border bg-cz-card px-3 py-2 ${className}`}>
-        <span className="text-xs text-cz-2">{t("savedFilters.statusError")}</span>
+        <span className="text-xs text-cz-2">{t(isPlayApp() ? "savedFilters.title" : "savedFilters.statusError")}</span>
         <Button size="sm" variant="secondary" onClick={reloadSub}>{t("savedFilters.retry")}</Button>
       </div>
     );

@@ -51,7 +51,7 @@ Fuld doc-index: [`docs/META_DOCS_INDEX.md`](docs/META_DOCS_INDEX.md). Top-hits:
 1. **Issue:** `gh issue comment N --body "..."` eller `gh issue close N --reason completed` hvis verificeret. Claude/Codex lukker selv med prod-bevis (`GITHUB_WORKFLOW.md`).
 2. **NOW.md:** opdatér ved hvert merge; budget **maks ~1.200 tok**. Trim gamle blokke direkte; opret IKKE `docs/archive/NOW-*.md`. **Obligatorisk:** opdatér **🎯 Next action** + nulstil **🤖 Working agent** til "Ingen aktiv session".
 3. **MASTERPLAN.md:** opdatér hvis den prioriterede kø ændrede sig (budget ≤4.500 tok, #8718; rækkefølgen er ejer-godkendt — spørg før omprioritering). **FEATURE_REGISTRY.yml:** opdatér ved flag-flip, feature-luk eller ny kernefunktion, og kør `node scripts/generate-feature-status.mjs` (FEATURE_STATUS.md er genereret, aldrig håndredigeret).
-4. **PatchNotesPage.jsx:** opdatér ved enhver brugerrettet ændring (eller skriv hvorfor ikke). Samme rutine for `help.json` (en+da) ved ny/ændret spilmekanik (#1171).
+4. **Patch notes:** fragment i `frontend/src/data/patch-notes/pending/` ved enhver brugerrettet ændring (ellers `Ingen patch note: <grund>` i PR-body). Udgivne noter er én fil pr. udgave i `released/`; skriv aldrig der eller i `patchNotes.js`. Samme rutine for `help.json` (en+da) ved ny/ændret spilmekanik (#1171).
 5. **Postmortem:** ved bugfix → `.claude/learnings/<dato>-<slug>.md`.
 6. **Token-hygiejne (obligatorisk):** kør `pwsh -File scripts/check-agent-token-hygiene.ps1` (`exit 1` ved budgetbrud). Demotér nye lav-frekvens-HOT-entries til `MEMORY_REFERENCE.md` FØR du lukker.
 7. **Boelge-processer:** `pwsh -File scripts/close-out-cleanup.ps1` (dry-run, `-Execute` ved fund; efterladte processer, #4920).

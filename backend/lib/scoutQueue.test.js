@@ -330,3 +330,49 @@ test("sweep: ét holds fejl stopper ikke de andre holds kø (P2a)", async () => 
   assert.equal(s.calls.length, 1);
   assert.equal(sb.db.scout_queue.filter((x) => x.team_id === T1).length, 1);
 });
+
+// ── #8024: egne ryttere kan ikke scoutes (kontakt bought_keeps_knowledge_8024) ──
+
+const refuseFor = (ownIds) => {
+  const seen = [];
+  const fn = async (_sb, { teamId, riderId }) => {
+    seen.push([teamId, riderId]);
+    return ownIds.includes(riderId) ? { ok: false, error: "own_rider" } : null;
+  };
+  fn.seen = seen;
+  return fn;
+};
+
+test("#8024 enqueue: en egen rytter afvises med own_rider, før køen røres", async () => {
+  const sb = makeFake();
+  const refuseOwn = refuseFor([R(5)]);
+  assert.deepEqual(await enqueueScoutJob({ teamId: T1, kind: "target", riderId: R(5), refuseOwn }, sb), { ok: false, error: "own_rider" });
+  assert.equal(sb.calls.length, 0, "ingen RPC");
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "target", riderId: R(6), refuseOwn }, sb)).ok, true);
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "mission", criteria: MISSION, refuseOwn }, sb)).ok, true);
+  assert.deepEqual(refuseOwn.seen, [[T1, R(5)], [T1, R(6)]], "missioner slår ikke op");
+});
+
+test("#8024 enqueue: slukket kontakt (standard) lægger en rytter i kø som i dag", async () => {
+  const sb = makeFake(); // ingen app_config-række → kontakten er slukket
+  assert.equal((await enqueueScoutJob({ teamId: T1, kind: "target", riderId: R(5) }, sb)).ok, true);
+});
+
+test("#8024 promote: rytteren er købt, mens opgaven stod i kø → fjernes uden start og uden betaling", async () => {
+  const sb = makeFake([row(1), row(2), row(3, { kind: "mission", rider_id: null, mission_criteria: MISSION })]);
+  const s = { ...starters([{ ok: true }, { ok: true }]), refuseOwn: refuseFor([R(1)]) };
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
+  assert.equal(r.started, 2);
+  assert.deepEqual(s.calls.map((c) => [c.kind, c.riderId ?? null]), [["target", R(2)], ["mission", null]]);
+  assert.equal((await loadQueue(T1, sb)).length, 0, "den egne rytters opgave er væk, ikke lagt tilbage");
+});
+
+test("#8024 promote: kan ejerskabet ikke afgøres, lægges opgaven tilbage uden start", async () => {
+  const sb = makeFake([row(1), row(2)]);
+  const s = { ...starters([{ ok: true }]), refuseOwn: async () => { throw new Error("db down"); } };
+  const r = await promoteScoutQueue({ teamId: T1, supabase: sb, seasonId: "s1", starters: s, now: NOW });
+  assert.equal(r.started, 0);
+  assert.equal(s.calls.length, 0, "ingen start, intet betalt");
+  assert.deepEqual((await loadQueue(T1, sb)).map((q) => [q.id, q.position]), [[Q(1), 1], [Q(2), 2]]);
+  assert.equal(sb.db.scout_queue_lease.length, 0, "lease frigives");
+});

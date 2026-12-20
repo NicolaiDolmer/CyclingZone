@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { authHeaders } from "../lib/supabase"; // #4348: kanonisk kopi
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
+import { registerViewerCache } from "../lib/viewerCacheRegistry.ts";
 
 // #5011 — de managernavne der kan @-tagges. Bruges to steder på forummet:
 // autocomplete i editoren og den klikbare rendering af @navn i hvert eneste
@@ -24,12 +25,17 @@ const EMPTY = Object.freeze([]);
 
 let cache = null;
 let inflight = null;
+// #6494: et opslag startet foer en nulstilling maa ikke skrive den forrige kontos liste tilbage.
+let generation = 0;
 
-/** Kun til test/preview: glem den hentede liste. */
+/** Glem den hentede liste (test/preview og kontoskift). */
 export function resetMentionableManagersCache() {
   cache = null;
   inflight = null;
+  generation += 1;
 }
+// #6494: listen hentes med kontoens token; naeste konto henter sin egen.
+registerViewerCache(resetMentionableManagersCache);
 
 async function fetchMentionableManagers() {
   const headers = await authHeaders({ json: false }); // ren GET, ingen body
@@ -48,8 +54,12 @@ async function fetchMentionableManagers() {
 function loadOnce() {
   if (cache) return Promise.resolve(cache);
   if (!inflight) {
+    const started = generation;
     inflight = fetchMentionableManagers()
       .then((managers) => {
+        // #9537-kontrol: et svar fra foer en rydning hoerer til den forrige konto. Det maa
+        // hverken caches eller naa en komponent; listen hentes forfra for den nye konto.
+        if (started !== generation) return loadOnce();
         cache = managers;
         return managers;
       })
@@ -59,6 +69,7 @@ function loadOnce() {
         // manglende hjælpeliste er ikke en fejl på fladen.
         console.warn("useMentionableManagers failed:", e?.message || e);
         // Cach ALDRIG en fejl: næste montering skal have lov at prøve igen.
+        if (started !== generation) return loadOnce();
         inflight = null;
         return EMPTY;
       });

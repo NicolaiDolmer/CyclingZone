@@ -1,0 +1,47 @@
+{
+  "version": "1.65",
+  "date": "2026-04-28",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Rytterprofilen viser nu Start auktion for bank- og AI…",
+        "body": "Rytterprofilen viser nu Start auktion for bank- og AI-ryttere, så den eksisterende bank/AI-auktionsmodel kan bruges direkte fra UI"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Direkte transfertilbud skjules nu for bank- og AI-ryt…",
+        "body": "Direkte transfertilbud skjules nu for bank- og AI-ryttere på rytterprofilen, så manageren bliver ledt til auktion i stedet for en blokeret tilbudsvej"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Roadmap og feature-status er ryddet op",
+        "body": "Roadmap og feature-status er ryddet op, så lukkede review-hardening punkter ikke længere står som næste implementeringsarbejde"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Min Profil er tilbage som indstillingsside",
+        "body": "Min Profil er tilbage som indstillingsside, så managere igen kan ændre holdnavn og managernavn via den kanoniske backend-route"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Egen managerprofil har nu en direkte genvej til redig…",
+        "body": "Egen managerprofil har nu en direkte genvej til redigering af manager- og holdnavn"
+      }
+    }
+  ]
+}

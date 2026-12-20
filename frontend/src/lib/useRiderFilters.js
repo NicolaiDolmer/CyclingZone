@@ -16,7 +16,7 @@ import {
 // kommentar. Re-eksporteres herfra så eksisterende importer af
 // useRiderFilters.js uændret kan bruge dem.
 import {
-  compareRidersByFilter, mergeSalarySortedIds, mergeRatingSortedIds, applyRiderColumnSort,
+  compareRidersByFilter, mergeSalarySortedIds, mergeRatingSortedIds, mergeRoleSortedIds, applyRiderColumnSort,
 } from "./riderColumnSort.js";
 // #3331: riders er en deny-listed tabel (kan overstige PostgREST's stille
 // 1000-rækkers-loft — prod har ~8.700 ryttere). Løn-/rating-sorteringens
@@ -312,7 +312,8 @@ async function fetchRidersSortedBySalary(supabase, { filters, from, to, riderSel
 // hent ALLE matchende rækker letvægts (id + primary_type + evner), beregn den
 // ÆGTE rating i JS med samme funktion som visningen, flet til én global
 // rækkefølge, og udsnit siden derfra — samme struktur som fetchRidersSortedBySalary.
-async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear }) {
+// #9329: samme vej for Bedste rolle (`orderIds`), der sorteres efter det viste ord.
+async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear, orderIds = mergeRatingSortedIds }) {
   function buildQuery() {
     // #3331: fetchAllRows kræver en stabil .order() i buildQuery — riders.id
     // (PK) — ellers kan sider overlappe/springe rækker over flere .range()-kald.
@@ -328,7 +329,7 @@ async function fetchRidersSortedByRating(supabase, { filters, from, to, riderSel
   const rows = (await fetchAllRows(buildQuery)).map(flattenAbilities);
 
   const ascending = filters.sort_dir === "asc";
-  const orderedIds = mergeRatingSortedIds(rows, ascending);
+  const orderedIds = orderIds(rows, ascending);
   const pageIds = orderedIds.slice(from, to + 1);
   if (pageIds.length === 0) return { rows: [], count: orderedIds.length };
 
@@ -403,7 +404,8 @@ async function fetchRidersSortedByPotential(supabase, { filters, page, pageSize,
   return { rows: ids.map((id) => byId.get(id)).filter(Boolean), count };
 }
 
-export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, riderSelect, seasonYear = null }) {
+/** `roleOrder` ({ language, label }) sorterer Bedste rolle efter det ord, siden viser (#9329). */
+export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, riderSelect, seasonYear = null, roleOrder = /** @type {{ language: string, label: (role: string) => string } | null} */ (null) }) {
   const from = (page - 1) * pageSize;
   const to = page * pageSize - 1;
 
@@ -439,6 +441,10 @@ export async function fetchRidersPage(supabase, { filters, page, pageSize = 50, 
   }
   if (filters.sort === "potential") {
     return fetchRidersSortedByPotential(supabase, { filters, page, pageSize, riderSelect, abilSelect, seasonYear });
+  }
+  if (filters.sort === "best_role" && roleOrder) {
+    const orderIds = (rows, ascending) => mergeRoleSortedIds(rows, roleOrder, ascending);
+    return fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear, orderIds });
   }
   if (filters.sort === "rating") {
     return fetchRidersSortedByRating(supabase, { filters, from, to, riderSelect, abilSelect, seasonYear });

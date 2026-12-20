@@ -867,6 +867,11 @@ test("signAcademyCandidate (#4423): RPC svarer deferred=false (normal, upåvirke
 
   assert.equal(result.deferred, false, "ikke-udskudt signering rapporterer deferred:false");
   assert.equal(supabase._notificationInserts.find((n) => n.type === "academy_signed").metadata.messageCode, "notif.academySigned.message");
+  // #9514: indbakken samler underskrifter ud fra navn og kontraktlængde på rækken.
+  const signedMeta = supabase._notificationInserts.find((n) => n.type === "academy_signed").metadata;
+  const contractMeta = supabase._notificationInserts.find((n) => n.type === "contract_expiring").metadata;
+  assert.equal(signedMeta.riderName, contractMeta.messageParams.rider, "samme navn som kontraktvarslet");
+  assert.equal(signedMeta.contractEndSeason, contractMeta.messageParams.season, "samme sæson som kontraktvarslet");
   assert.equal(supabase._notificationInserts.filter((n) => n.type === "contract_expiring").length, 1);
 });
 

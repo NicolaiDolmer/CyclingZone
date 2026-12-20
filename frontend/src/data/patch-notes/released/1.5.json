@@ -1,0 +1,95 @@
+{
+  "version": "1.5",
+  "date": "2026-04-18",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Manager-profil.",
+        "body": "Manager-profil. Dedikeret profilside for hver manager med hold, sæsonhistorik, achievements og transferaktivitet"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Online status.",
+        "body": "Online status. Grøn prik + 'sidst set'-tekst vises overalt hvor manager-navn optræder"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Managers online.",
+        "body": "Managers online. Tæller på Dashboard viser antal aktive managers lige nu"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Login-streak.",
+        "body": "Login-streak. 🔥 tæller viser hvor mange dage i træk du har logget ind"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Achievements · 45 achievements fordelt på auktioner",
+        "body": "Achievements · 45 achievements fordelt på auktioner, transfers, hold, sæson og hemmelige kategorier"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Hemmelige achievements.",
+        "body": "Hemmelige achievements. Låses op overraskende undervejs og vises som 🔒 indtil opdaget"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Watchlist-tæller.",
+        "body": "Watchlist-tæller. Se hvor mange managers der følger en rytter på rytterens statistikside (anonymt)"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Transferrygter fix.",
+        "body": "Transferrygter fix. Notifikation til holdejer fungerer nu korrekt når en manager besøger en rytterside"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler.",
+        "body": "Hjælp & Regler. Ny sektion om Manager-profil, Achievements, Online status og Login-streak"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "FAQ opdateret med 6 nye spørgsmål",
+        "body": "FAQ opdateret med 6 nye spørgsmål"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Patch Notes opdateret med denne version",
+        "body": "Patch Notes opdateret med denne version"
+      }
+    }
+  ]
+}
