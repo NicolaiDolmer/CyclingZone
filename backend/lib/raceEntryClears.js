@@ -120,7 +120,7 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
     try {
       ({ purged: touched } = await purgeAutoFillBeforeMark({ supabase, teamId, raceIds: emptyBefore }));
     } catch (err) {
-      // Ukendt udfald af sletningen: alle målløbene kan være tømt, så deres mærker bliver stående.
+      // Kun løb med auto-ryttere lige før sletningen kan være tømt af den.
       if (Array.isArray(err?.purgeTargets) && err.rejected !== true) touched = err.purgeTargets;
       throw err;
     }
@@ -153,10 +153,16 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
 // Læse- og sletningsfejl kaster, så Ryd aldrig svarer ok på et gæt. `purged`: løb, hvor noget blev slettet.
 async function purgeAutoFillBeforeMark({ supabase, teamId, raceIds }) {
   if (!raceIds.length) return { purged: [] };
-  const manual = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
-    .select("race_id").eq("team_id", teamId).eq("is_auto_filled", false).in("race_id", ids).order("race_id").order("rider_id"));
-  const withManual = new Set(manual.map((r) => r.race_id));
-  const targets = raceIds.filter((id) => !withManual.has(id));
+  // #9581: ved tabt svar kender vi kun målløbene. Et løb, der stadig er tomt, må ikke få et nyt mærke.
+  const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
+    .select("race_id,is_auto_filled").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+  const withAuto = new Set();
+  const withManual = new Set();
+  for (const entry of entries) {
+    if (entry.is_auto_filled) withAuto.add(entry.race_id);
+    else withManual.add(entry.race_id);
+  }
+  const targets = raceIds.filter((id) => withAuto.has(id) && !withManual.has(id));
   if (!targets.length) return { purged: [] };
   // pagination-safe: sletning; svaret er kun de slettede rækkers race_id (hoejst holdets auto-ryttere i targets).
   const { data, error, status } = await supabase.from("race_entries").delete()

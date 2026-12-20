@@ -51,11 +51,11 @@ function client(db, { failMark = () => false, failUndo = false, lostMark = () =>
           const done = run(`DELETE FROM race_entries WHERE ${where.join(" AND ")} RETURNING race_id`, params);
           return failPurge === "lost" ? done.then(() => ({ data: null, error: { message: "svaret gik tabt" }, status: 522 })) : done;
         };
-        const q = { select: () => q, order: () => q, range: () => q, limit: () => q, eq: add("= ?"), in: add("= ANY(?)"),
+        const q = { select: (columns) => { q.columns = columns; return q; }, order: () => q, range: () => q, limit: () => q, eq: add("= ?"), in: add("= ANY(?)"),
           delete: () => { deleting = true; return q; },
           then: (ok, no) => (deleting ? remove()
             : (typeof failRiders === "function" ? failRiders(++riderReads) : failRiders) ? Promise.resolve({ data: null, error: { message: "kan ikke læses" } })
-              : run(`SELECT race_id FROM race_entries WHERE ${where.join(" AND ")}`, params)).then(ok, no) };
+              : run(`SELECT ${q.columns} FROM race_entries WHERE ${where.join(" AND ")}`, params)).then(ok, no) };
         return q;
       }
       if (table !== "race_entry_clears") {
@@ -380,13 +380,30 @@ test("Ryd dag/alt: afvises sletningen af assistentens rester, kaster Ryd, og ing
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, false, false]);
 });
 
-test("Ryd dag/alt: går svaret på sletningen af rester tabt, kaster Ryd, og de tømte løb beholder mærket", async (t) => {
+test("Ryd dag/alt: ved tabt svar på sletning af rester beholder kun det berørte løb sit nye mærke (#9581)", async (t) => {
   const db = await database(t);
   const supabase = client(db, { beforeMark: () => addAuto(db, RACE[0]), failPurge: "lost" });
   await addRiders(db, RACE[1]);
-  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: async () => {} }), /purge/);
-  assert.equal(await riderCount(supabase, RACE[0]), 0);
-  assert.equal(await isCleared(supabase, RACE[0]), true, "løbet kan stå tomt, så mærket bliver");
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) }), /purge/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [0, 1, 0]);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+
+  // Ved et nyt, vellykket Ryd skal spillerens valg gælde alle løbene.
+  await saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) });
+  assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [0, 0, 0]);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
+});
+
+test("Ryd dag/alt: ved tabt svar beskyttes en anden fanes manuelle valg, også sammen med auto-ryttere (#9581)", async (t) => {
+  const db = await database(t);
+  const supabase = client(db, { failPurge: "lost", beforeMark: async () => {
+    await addAuto(db, RACE[0]);
+    await addRiders(db, RACE[0]);
+    await addAuto(db, RACE[1]);
+  } });
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) }), /purge/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [2, 0, 0]);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, true, false]);
 });
 
 test("Ryd dag/alt: kan de manuelle ryttere ikke læses før sletningen af rester, kaster Ryd uden at slette", async (t) => {
