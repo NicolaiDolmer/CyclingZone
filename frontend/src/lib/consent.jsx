@@ -78,6 +78,12 @@ export function consentAllowsNow(category) {
   return liveConsent?.[category] === true;
 }
 
+// player_events kræver et gemt ja. Et nej i denne fane gælder også, mens
+// Web Lock venter, eller hvis lageret afviste at gemme tilbagetrækningen.
+export function hasAnalyticsConsent() {
+  return liveConsent?.analytics !== false && readStoredConsent()?.analytics === true;
+}
+
 // #9020 (kontrol 5, GDPR art. 7(3)): en tilbagetrækning gælder også i andre
 // åbne faner. Ændringen sendes på en BroadcastChannel (virker, også når
 // localStorage afviser at gemme), og storage-eventet fanger faner med en ældre
@@ -259,7 +265,7 @@ export function ConsentProvider({ children }) {
   const hasConsent = useCallback((category) => {
     if (category === "necessary") return true;
     if (!consent) return false;
-    return consent[category] === true;
+    return consent[category] === true && liveConsent?.[category] !== false;
   }, [consent]);
 
   const value = useMemo(() => ({
