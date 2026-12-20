@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { PotentialView } from "../../../src/lib/potentialEstimateDisplay";
 import { corsHeaders, installNetworkMocks, json, login, TEST_TEAM, TEST_USER } from "../fixtures.js";
 
 // #9329 · Rytterdatabasen med opdigtede ryttere og den færdige tabels egen kontakt.
@@ -73,7 +74,11 @@ export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 
       body: JSON.stringify(rows),
     });
   });
-  await page.route("**/api/feature-flags*", (route) => json(route, { flags }));
+  await page.route("**/api/feature-flags*", (route) => json(route, { flags: { potential_estimate_display: true, ...flags } }));
+  if (flags.talent_marks_7879) {
+    await page.route("**/rest/v1/rider_talent_marks?*", (route) =>
+      json(route, [{ rider_id: list[0].id, mark: "top_talent", rider_type: list[0].primary_type }]));
+  }
   await page.route("**/api/me/ui-prefs", (route) => {
     const request = route.request();
     if (request.method() === "PUT" ? account.down.put : account.down.get) return route.fulfill({ status: 503, json: { error: "down" } });
@@ -85,12 +90,19 @@ export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 
     }
     return json(route, { prefs: account.prefs, available: true });
   });
+  // Skønnet følger rytteren, også ved søgning og opdelte forespørgsler.
+  const own = new Set(list.filter((r) => r.team_id === TEST_TEAM.id).map((r) => r.id));
   await page.route("**/api/scouting/estimates", (route) => {
     const ids: string[] = route.request().postDataJSON()?.riderIds ?? [];
     return json(route, {
       teamId: TEST_TEAM.id,
       maxLevel: 3,
-      estimates: Object.fromEntries(ids.map((id, i) => [id, i % 4 === 0 ? { lo: 4, hi: 4, level: 3 } : { hidden: true, level: 0 }])),
+      estimates: Object.fromEntries(ids.map((id) => {
+        const potentialView: PotentialView = own.has(id)
+          ? { hidden: false, value: 74, certainty: "fair", previousValue: null, previousCertainty: null, changedAt: null }
+          : { hidden: true, reason: "unscouted" };
+        return [id, { potentialView }];
+      })),
     });
   });
   await page.addInitScript((code) => localStorage.setItem("cz_lang", code), "da");
@@ -109,5 +121,5 @@ export async function openRiders(page: Page, { flags = {}, prefs = {}, riders = 
   return account;
 }
 
-export const STANDARD_ON = { table_rider_database_9329: true, tanstack_table_9074: true, potential_estimate_display: false };
+export const STANDARD_ON = { table_rider_database_9329: true, tanstack_table_9074: true, potential_estimate_display: true };
 export { TEST_USER };
