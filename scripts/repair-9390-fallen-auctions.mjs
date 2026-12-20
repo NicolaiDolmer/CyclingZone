@@ -108,7 +108,8 @@ export async function run({ supabase, apply = false, archivePath = null, log = c
     return { candidates, deliveredUnpaid, cancelled: 0 };
   }
   if (!archivePath) throw new Error("--apply needs --archive <file.json> (rule 38: before-state first)");
-  await write(archivePath, JSON.stringify({ issue: 9390, taken_at: new Date().toISOString(), auctions: candidates }, null, 2));
+  // "wx": never overwrite an earlier archive (a retry would lose its before-images).
+  await write(archivePath, JSON.stringify({ issue: 9390, taken_at: new Date().toISOString(), auctions: candidates }, null, 2), { flag: "wx" });
   log(`archive written: ${archivePath}`);
 
   let cancelled = 0;

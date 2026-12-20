@@ -65,9 +65,10 @@ test("#9390 repair: --apply refuses without an archive and archives before it wr
   await assert.rejects(run({ supabase, apply: true, log: () => {} }), /archive/);
   assert.equal(supabase.updates.length, 0);
   const written = [];
-  const res = await run({ supabase, apply: true, archivePath: "x.json", log: () => {}, write: async (p, body) => { written.push([p, JSON.parse(body)]); } });
+  const res = await run({ supabase, apply: true, archivePath: "x.json", log: () => {}, write: async (p, body, opts) => { written.push([p, JSON.parse(body), opts]); } });
   assert.equal(written.length, 1);
   assert.equal(written[0][1].auctions[0].id, "fell");
+  assert.deepEqual(written[0][2], { flag: "wx" }, "an existing archive is never overwritten");
   assert.equal(res.cancelled, 1);
   assert.deepEqual(supabase.updates, [{ id: "fell", status: "cancelled", cancelled_at: "2026-08-01T00:00:00Z", rider_market_value_at_close: null, rider_base_value_at_close: null }]);
 });

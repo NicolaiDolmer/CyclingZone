@@ -65,6 +65,7 @@ REVOKE ALL ON FUNCTION public.team_auction_commitment_9390(uuid, uuid) FROM PUBL
 GRANT EXECUTE ON FUNCTION public.team_auction_commitment_9390(uuid, uuid) TO service_role;
 
 -- ── 2. fixed expenses that wait ──────────────────────────────────────────────
+-- data-api-access: {"table":"public.team_deferred_charges_9390","roles":{"anon":[],"authenticated":[],"service_role":["SELECT","INSERT","UPDATE"]},"reason":"Waiting fixed expenses; written by increment_balance_with_audit and settled by the auctions cron"}
 CREATE TABLE IF NOT EXISTS public.team_deferred_charges_9390 (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id uuid NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
@@ -79,7 +80,7 @@ CREATE TABLE IF NOT EXISTS public.team_deferred_charges_9390 (
 CREATE INDEX IF NOT EXISTS team_deferred_charges_9390_pending
   ON public.team_deferred_charges_9390 (team_id, created_at, id) WHERE settled_at IS NULL;
 ALTER TABLE public.team_deferred_charges_9390 ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.team_deferred_charges_9390 FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.team_deferred_charges_9390 FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.team_deferred_charges_9390 TO service_role;
 
 CREATE OR REPLACE FUNCTION public.team_deferred_debt_9390(p_team_id uuid)
@@ -103,8 +104,19 @@ LANGUAGE sql
 STABLE
 SET search_path TO 'public', 'pg_catalog'
 AS $$
-  SELECT public.team_auction_commitment_9390(p_team_id, p_exclude_auction_id)
-       + CASE WHEN public.auction_no_fall_9390_on() THEN public.team_deferred_debt_9390(p_team_id) ELSE 0 END
+  -- Waiting debt only takes money no bid or autobid has reserved yet: it never
+  -- invalidates a ceiling reserved before the expense came. With E the excluded
+  -- auction's own commitment, the debt counts up to the slack beyond C_other + E,
+  -- so a bid up to E still passes and a raise above E must also cover the debt.
+  WITH c AS (
+    SELECT public.team_auction_commitment_9390(p_team_id, p_exclude_auction_id) AS other,
+           public.team_auction_commitment_9390(p_team_id, NULL) AS total
+  )
+  SELECT c.other + CASE WHEN NOT public.auction_no_fall_9390_on() THEN 0 ELSE
+           least(public.team_deferred_debt_9390(p_team_id),
+                 greatest(0, coalesce((SELECT balance FROM public.teams WHERE id = p_team_id), 0) - c.total))
+         END
+    FROM c
 $$;
 
 CREATE OR REPLACE FUNCTION public.is_deferrable_charge_9390(p_type text)
@@ -635,8 +647,15 @@ BEGIN
     RETURN NEW;
   END IF;
   SELECT * INTO a FROM public.auctions WHERE id = NEW.auction_id;
-  IF NOT FOUND OR a.status NOT IN ('active', 'extended') OR a.current_bidder_id = NEW.team_id THEN
+  IF NOT FOUND OR a.status NOT IN ('active', 'extended') THEN
     NEW.reservation_squad := CASE WHEN TG_OP = 'UPDATE' THEN OLD.reservation_squad END;
+    RETURN NEW;
+  END IF;
+  -- The leader's autobid holds the seat the lead holds, so losing the lead for a
+  -- moment cannot move it to another squad.
+  IF a.current_bidder_id = NEW.team_id THEN
+    NEW.reservation_squad := coalesce(CASE WHEN TG_OP = 'UPDATE' THEN OLD.reservation_squad END,
+                                      public.auction_effective_reservation_squad_8034(a.id));
     RETURN NEW;
   END IF;
   -- A live autobid (its old ceiling could still win) keeps its seat when raised or lowered.

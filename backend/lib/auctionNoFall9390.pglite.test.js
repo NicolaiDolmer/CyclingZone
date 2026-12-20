@@ -136,7 +136,8 @@ for (const mode of MODES) {
     }
     assert.equal(await balance(db, BUYER), 1000000);
     const debt = (await db.query("SELECT public.team_market_commitment($1) AS c", [BUYER])).rows[0].c;
-    assert.equal(Number(debt), 1300000, "the waiting expense counts as committed money");
+    // The debt takes the free 200,000; it never eats into the 800,000 the lead holds.
+    assert.equal(Number(debt), 1000000, "the waiting expense counts against free money");
     // A second call with the same key does not store it twice.
     await db.query("SELECT public.increment_balance_with_audit($1, -500000, $2::jsonb)",
       [BUYER, JSON.stringify({ type: "salary", amount: -500000, idempotency_key: "wage:1" })]);
@@ -163,6 +164,31 @@ for (const mode of MODES) {
     assert.equal(Number(row.amount), -500000);
     assert.equal(Number(row.after_balance), -300000);
     assert.ok(row.metadata.deferred_9390_at);
+  });
+
+  test(`#9390 hole 2 (${mode}): a waiting expense never stops an autobid reserved before it`, async (t) => {
+    if (mode !== "on") return; // only the switch-on rule is under test
+    const db = await setup(t, mode);
+    const { auctionId } = await auction(db, { bidder: OTHER, price: 1000 });
+    await db.query("INSERT INTO public.auction_proxy_bids(auction_id, team_id, max_amount) VALUES ($1, $2, 800000)", [auctionId, BUYER]);
+    await db.query("SELECT public.increment_balance_with_audit($1, -500000, $2::jsonb)",
+      [BUYER, JSON.stringify({ type: "salary", amount: -500000, idempotency_key: "wage:proxy" })]);
+    // The autobid counters within its reserved ceiling.
+    assert.equal(await attempt(() => db.query(
+      "INSERT INTO public.auction_bids(auction_id, team_id, amount, is_proxy) VALUES ($1, $2, 2000, true)", [auctionId, BUYER])), "ok");
+    // Raising the ceiling above what was reserved must also cover the waiting debt.
+    assert.match(await attempt(() => db.query(
+      "UPDATE public.auction_proxy_bids SET max_amount = 900000 WHERE auction_id = $1 AND team_id = $2", [auctionId, BUYER])),
+      /insufficient_available_balance/);
+  });
+
+  test(`#9390 hole 5 (${mode}): the leader's autobid keeps the lead's seat`, async (t) => {
+    if (mode !== "on") return; // only the switch-on rule is under test
+    const db = await setup(t, mode);
+    const { auctionId } = await auction(db, { price: 1000 });
+    await db.query("INSERT INTO public.auction_proxy_bids(auction_id, team_id, max_amount) VALUES ($1, $2, 50000)", [auctionId, BUYER]);
+    const { rows } = await db.query("SELECT reservation_squad FROM public.auction_proxy_bids WHERE auction_id = $1", [auctionId]);
+    assert.equal(rows[0].reservation_squad, "senior");
   });
 
   test(`#9390 hole 3 (${mode}): a rider on auction cannot be moved, retired or deleted`, async (t) => {
