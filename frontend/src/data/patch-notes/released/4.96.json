@@ -1,0 +1,23 @@
+{
+  "version": "4.96",
+  "date": "2026-06-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Board negotiation",
+      "en": {
+        "title": "Board negotiate button no longer dead",
+        "body": "In the board plan negotiation, the \"Negotiate down\" button no longer does nothing when a target can't be lowered. It's now clearly disabled and labelled \"Can't be negotiated\" instead of silently ignoring your click."
+      },
+      "da": {
+        "title": "Forhandl ned-knap virker tydeligt nu",
+        "body": "I bestyrelsens planforhandling gør \"Forhandl ned\"-knappen ikke længere ingenting når et mål ikke kan sænkes. Den er nu tydeligt deaktiveret og mærket \"Kan ikke forhandles\" i stedet for tavst at ignorere dit klik."
+      },
+      "refs": [
+        864
+      ]
+    }
+  ]
+}

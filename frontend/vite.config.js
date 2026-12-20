@@ -1,6 +1,9 @@
 import { authLandingPlugin } from "./vite-plugins/auth-landing.ts";
+import { playAppPlugin } from "./vite-plugins/play-app.ts"; // #6584
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+// #9089: React Compiler (automatisk memoisering), se vite-plugins/react-compiler.ts.
+import { reactCompilerModeMarker, reactCompilerPlugin } from "./vite-plugins/react-compiler.ts";
 import tailwindcss from "@tailwindcss/vite";
 import { tailwindV3CompatPlugin } from "./vite-plugins/tailwind-v3-compat.ts";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
@@ -24,6 +27,7 @@ import { computeSkewDefines } from "./vite-plugins/skew-defines.js";
 // side-effects ved import (kun const- og funktions-eksporter), så det kan læses
 // direkte her i stedet for at duplikere flaget som en streng-parser.
 import { SKEW_PROTECTION_ENABLED } from "./src/lib/skewProtection.js";
+import { sentryUploadEnabled } from "./vite-plugins/sentry-upload.ts";
 
 // #5160 (audit 11/9, fund H1): source-map-UPLOAD og selve Sentry-TRANSFORMATIONEN
 // er to forskellige ting, og kun den ene kræver et token.
@@ -40,11 +44,8 @@ import { SKEW_PROTECTION_ENABLED } from "./src/lib/skewProtection.js";
 // via pluginets egen dokumenterede `sourcemaps.disable: "disable-upload"`:
 // debug-id'er injiceres, intet sendes til Sentry. Prod-adfærd er uændret — med
 // token er `enableSentryUpload` true og alt kører som før.
-const enableSentryUpload = Boolean(
-  process.env.SENTRY_AUTH_TOKEN &&
-  process.env.SENTRY_ORG &&
-  process.env.SENTRY_PROJECT
-);
+// e2e-builds (VITE_E2E=1) uploader aldrig, se vite-plugins/sentry-upload.ts.
+const enableSentryUpload = sentryUploadEnabled();
 const forceSentryTransform = process.env.CZ_SENTRY_TRANSFORM === "1";
 const enableSentryPlugin = enableSentryUpload || forceSentryTransform;
 
@@ -148,7 +149,10 @@ export default defineConfig({
   },
   plugins: [
     authLandingPlugin(),
+    playAppPlugin(),
     react(),
+    reactCompilerPlugin(),
+    reactCompilerModeMarker(),
     // #6271: Tailwind 4 via its Vite plugin (replaces the PostCSS plugin +
     // autoprefixer + postcss.config.js). Config lives in src/index.css @theme.
     // optimize:false + tailwindV3CompatPlugin right after it: see that file —

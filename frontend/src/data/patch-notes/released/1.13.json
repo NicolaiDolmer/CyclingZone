@@ -1,0 +1,31 @@
+{
+  "version": "1.13",
+  "date": "2026-04-21",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Lejegebyr på rider-loans trækkes nu igen for hver dæk…",
+        "body": "Lejegebyr på rider-loans trækkes nu igen for hver dækket sæson i aftalen i stedet for kun ved første aktivering"
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Sæsonstart bogfører nu fortsatte lejeaftaler i financ…",
+        "body": "Sæsonstart bogfører nu fortsatte lejeaftaler i finance-loggen for både låner og udlejer, så saldo og historik følger samme runtime-path"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hjælp & Regler præciserer nu",
+        "body": "Hjælp & Regler præciserer nu, at første sæson betales ved aktivering, mens senere dækkede sæsoner opkræves automatisk ved sæsonstart"
+      }
+    }
+  ]
+}

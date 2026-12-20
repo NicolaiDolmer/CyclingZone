@@ -9,7 +9,7 @@
 // Telefonen (D-047) er ens med slukket og tændt kontakt.
 import { expect, test } from "./e2e-base.js";
 import { installNetworkMocks, json, login, stabilizePage, RIVAL_TEAM } from "./fixtures.js";
-import type { Page, TestInfo } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ABILITY_KEYS } from "../../src/lib/generated/abilityRegistry.js";
 
 const FIRST = ["Asta", "Bo", "Carl", "Dan", "Erik", "Finn", "Gorm", "Hans", "Ivar", "Jens"];
@@ -59,14 +59,12 @@ async function openTeamProfile(page: Page, tableSwitch: boolean) {
   await expect(page.locator("tbody tr").first()).toBeVisible();
 }
 
-const desktopOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name !== "desktop-chromium", "standardens ramme gælder computeren");
-const phoneOnly = (testInfo: TestInfo) => test.skip(testInfo.project.name === "desktop-chromium", "D-047 gælder telefonen");
 
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/\u2060/g, "").trim()));
 const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateAll((rows, n) => rows.slice(0, n).map((row) => row.querySelector("a")?.textContent?.trim() ?? ""), count);
 
 test.describe("computer", () => {
-  test.beforeEach(async ({}, testInfo) => desktopOnly(testInfo));
+  test.skip(({ isMobile }) => !!isMobile, "standardens ramme gælder computeren");
 
   test("slukket kontakt: holdprofilen tegner den nuværende tabel uden standardens ramme", async ({ page }) => {
     await openTeamProfile(page, false);
@@ -254,12 +252,15 @@ test.describe("computer", () => {
     await page.getByTestId("table-columns-open").click();
     await page.getByRole("dialog").getByRole("button", { name: "Værdi", exact: true }).click();
     await expect.poll(() => puts.length).toBeGreaterThan(0);
-    expect(puts.at(-1)).toEqual({ prefs: { table_hidden_columns_team_profile: "value" } });
+    expect(puts.at(-1)).toEqual({
+      prefs: { table_hidden_columns_team_profile: "value" },
+      expected: { table_hidden_columns_team_profile: null },
+    });
   });
 });
 
 test.describe("telefon", () => {
-  test.beforeEach(async ({}, testInfo) => phoneOnly(testInfo));
+  test.skip(({ isMobile }) => !isMobile, "D-047 gælder telefonen");
 
   const snapshot = async (page: Page) => ({
     headers: await headerTexts(page),

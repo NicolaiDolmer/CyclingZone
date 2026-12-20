@@ -29,7 +29,7 @@
 // monument-podier i indeværende sæson), så uden en baseline ville et hold der
 // allerede kvalificerer sig være "ahead" i samme sekund målet tilføjes.
 
-import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
+import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import { countTeamStarRiders } from "./boardIdentity.js";
 import { loadGoalContextForBoard } from "./boardGoalContext.js";
 import { isBoardMandateModelEnabled } from "./boardMandateFlag.js";
@@ -131,7 +131,7 @@ export async function computeBonusGoalBaseline({
     const { data: currentRiders, error } = await supabase
       .from("riders")
       // pagination-safe: ét holds trup er bounded af rostergrænsen (~30-40 ryttere)
-      .select(BOARD_IDENTITY_RIDER_SELECT)
+      .select(await resolveBoardIdentityRiderSelect(supabase))
       .eq("team_id", teamId);
     if (error) throw new Error(`riders (bonus-offer baseline): ${error.message}`);
     return countTeamStarRiders(currentRiders || [], { reputationEnabled });

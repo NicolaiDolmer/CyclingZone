@@ -919,7 +919,9 @@ export function renderStickyCell(col, row, i, foldCols, wrap = false) {
           className={`mt-0.5 block font-data text-3xs uppercase tracking-wider text-cz-3 ${SENTENCE_CASE} ${wrap ? "min-w-0 wrap-break-word **:whitespace-normal" : "whitespace-nowrap"} ${indent}`}
         >
           {folded.length > 0 && (
-            <span className="sm:hidden">
+            // #9447: samme brudpunkt som useIsMobileViewport (max-width: 640px). `sm:hidden`
+            // skjulte linjen allerede ved præcis 640 px, hvor telefonens tabel stadig vises.
+            <span className="hidden [@media(max-width:640px)]:inline">
               {folded.flatMap((value, index) => [
                 index > 0 ? " · " : null,
                 ...[].concat(withBreakHints(value)),

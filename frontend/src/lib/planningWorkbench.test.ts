@@ -16,9 +16,14 @@ import {
   roleOf,
   setRiderRole,
   clearSquad,
+  dropStaleClear,
+  emptiedRaceCount,
+  isClearedSquad,
   selectionFromServer,
   selectionDirty,
+  squadSaveErrors,
   saveSelectionWithReadback,
+  writeOutcomeUnknown,
   toPutBody,
   entriesFromSelection,
   replaceRaceEntries,
@@ -63,6 +68,7 @@ import {
   type SquadRow,
   type Selection,
 } from "./planningWorkbench.ts";
+import { validateSelectionClient } from "./raceSelectionLogic.js";
 
 test("a lost lineup response recovers only when the server has the full submitted selection", async () => {
   const submitted = { rider_ids: ["a", "b", "c"], captain_id: "a", free_role_ids: ["b", "c"] };
@@ -97,6 +103,22 @@ test("a lost lineup response recovers only when the server has the full submitte
     send,
     async () => ({ ok: true, data: { selection: null, withdrawn: false } }),
   ), { ok: true });
+});
+
+test("#9504: en ryddet trup er kun gemt efter et tabt svar, når serveren også husker rydningen", async () => {
+  const lost = async () => { throw new Error("response lost"); };
+  const read = (data: { selection: { rider_ids: string[] } | null; cleared: boolean | null }) =>
+    saveSelectionWithReadback({ rider_ids: [], cleared: true }, lost, async () => ({ ok: true, data }));
+  assert.deepEqual(await read({ selection: null, cleared: true }), { ok: true });
+  assert.deepEqual(await read({ selection: null, cleared: false }), { ok: false });
+  assert.deepEqual(await read({ selection: null, cleared: null }), { ok: false });
+  assert.deepEqual(await read({ selection: { rider_ids: ["a"] }, cleared: false }), { ok: false });
+});
+
+test("#9504: kun et 4xx er serverens eget nej; uden svar eller ved 5xx er udfaldet ukendt", () => {
+  for (const status of [undefined, 0, 500, 522]) assert.equal(writeOutcomeUnknown({ ok: false, status }), true, String(status));
+  for (const status of [400, 409, 429]) assert.equal(writeOutcomeUnknown({ ok: false, status }), false, String(status));
+  assert.equal(writeOutcomeUnknown({ ok: true, status: 200 }), false);
 });
 
 test("a successful lineup save does not make a readback request", async () => {
@@ -280,6 +302,47 @@ test("gem: PUT-body filtrerer roller til truppen og sender luksushjaelper kun hv
   assert.equal((toPutBody(s, true) as { luxury_helper_id: string }).luxury_helper_id, "2");
 });
 
+test("#9504: en ryddet trup kan gemmes og sendes som ryddet; en trup med ryttere foelger reglerne som foer", () => {
+  const opts = { size: { min: 6, max: 6 }, sprintLeaderAllowed: false };
+  const errors = (s: Selection) => squadSaveErrors(s, () => (validateSelectionClient as (a: unknown) => string[])({ ...s, ...opts }));
+  const cleared = clearSquad(sel({ riderIds: ["1", "2"], captainId: "1" }));
+  assert.deepEqual(errors(cleared), []);
+  assert.equal((toPutBody(cleared, true) as { cleared?: boolean }).cleared, true);
+  // En laast rytter bliver staaende: truppen er ikke ryddet, og der kraeves stadig en kaptajn.
+  const kept = clearSquad(sel({ riderIds: ["1", "2"], captainId: "1" }), ["2"]);
+  assert.deepEqual(errors(kept), ["selection_captain_required"]);
+  assert.equal("cleared" in toPutBody(kept, true), false);
+});
+
+test("#9504: et loeb, der er tomt uden at vaere ryddet, kan ryddes og huskes; et ryddet er ikke en aendring", () => {
+  const untouched = selectionFromServer(null);
+  assert.equal(isClearedSquad(untouched, untouched), false, "tomt er ikke ryddet: assistenten maa fylde det");
+  const cleared = clearSquad(untouched);
+  assert.equal(selectionDirty(cleared, untouched), true, "Gem er ikke laast");
+  assert.equal(isClearedSquad(cleared, untouched), true);
+  // Efter gemmet, og naar serveren siger, at loebet er ryddet, er der intet ugemt.
+  assert.equal(selectionDirty(cleared, cleared), false);
+  const fromServer = selectionFromServer(null, true);
+  assert.equal(isClearedSquad(fromServer, fromServer), true);
+  assert.equal(selectionDirty(untouched, fromServer), false);
+  // Tages den sidste rytter blot ud (eller flyttes), er loebet tomt, ikke ryddet: assistenten fylder det som foer.
+  const last = sel({ riderIds: ["1"], captainId: "1" });
+  assert.equal(isClearedSquad(sel(), last), false);
+  assert.equal("cleared" in toPutBody(sel(), true), false);
+  // Kommer der ryttere i igen, er loebet ikke ryddet, heller ikke efter gemmet.
+  const refilled = { ...fromServer, riderIds: ["1"], captainId: "1" };
+  assert.equal(isClearedSquad(refilled, fromServer), false);
+  const emptiedAgain = { ...dropStaleClear({ ...cleared, riderIds: ["1"], captainId: "1" }), riderIds: [], captainId: null };
+  assert.equal(isClearedSquad(emptiedAgain, untouched), false, "en rydning glemmes, naar der kommer en rytter i");
+  assert.equal("cleared" in toPutBody(emptiedAgain, true), false);
+});
+
+test("#9504: Fjern udtagelser taeller kun de loeb, hvor holdet ikke stiller op", () => {
+  const entries = [{ raceId: "a", riderId: "1", raceRole: "captain" }, { raceId: "b", riderId: "2", raceRole: "captain" }];
+  assert.equal(emptiedRaceCount(["a", "b"], entries), 2);
+  assert.equal(emptiedRaceCount(["a", "b"], entries, { b: { riderIds: ["2"] } }), 1, "en laast rytter bliver i b");
+});
+
 test("entries: en gemt udtagelse bliver til saesonmatrixens entries og erstatter loebets gamle", () => {
   const s = sel({ riderIds: ["1", "2"], captainId: "1" });
   const next = entriesFromSelection("r1", s);
@@ -398,19 +461,20 @@ test("forslag og kopier: en Train now-laast rytter der allerede er valgt bliver 
 });
 
 test("begge akser: loebsdags-spaendet vises ved siden af datoen, ogsaa naar datoen findes", () => {
-  assert.equal(gameDaySpan(41), "41");
-  assert.equal(gameDaySpan(41, 43), "41-43");
-  assert.equal(gameDaySpan(43, 41), "41-43");
+  // game_day taeller fra 0 i databasen; alle flader viser dagen fra 1 (#4296, #9504).
+  assert.equal(gameDaySpan(0), "1");
+  assert.equal(gameDaySpan(41, 43), "42-44");
+  assert.equal(gameDaySpan(43, 41), "42-44");
   const dates = dateIndex([
     { gameDay: 41, date: "2026-11-12" },
     { gameDay: 42, date: "2026-11-12" },
     { gameDay: 43, date: "2026-11-13" },
   ]);
-  assert.equal(gameDaysOnDate(dates, "2026-11-12"), "41-42");
-  assert.equal(gameDaysOnDate(dates, "2026-11-13"), "43");
+  assert.equal(gameDaysOnDate(dates, "2026-11-12"), "42-43");
+  assert.equal(gameDaysOnDate(dates, "2026-11-13"), "44");
   assert.equal(gameDaysOnDate(dates, "2026-11-14"), null);
-  assert.equal(raceDayLabelKey(race("a", 41, 41)), "raceList.raceDay");
-  assert.equal(raceDayLabelKey(race("a", 41, 43)), "raceList.raceDays");
+  assert.equal(raceDayLabelKey(gameDaySpan(41)), "raceList.raceDay");
+  assert.equal(raceDayLabelKey(gameDaySpan(41, 43)), "raceList.raceDays");
 });
 
 test("forslag: en Train now-laast jaeger med hoejest rute-match beholder rollen, og truppen faar stadig en kaptajn", () => {
@@ -600,7 +664,7 @@ test("Handlinger: kladden viser ryddede loeb tomme, afmeldte som afmeldt og assi
   assert.equal(counts.get("full") ?? 0, 0, "et afmeldt loeb i kladden staar uden ryttere");
   assert.equal(counts.get("empty"), 1);
   assert.deepEqual([...withdrawnWithDraft(OUT, draft)].sort(), ["full", "out"]);
-  assert.deepEqual(draftSummary(draft, SAVED), { auto: 1, added: 1, clear: 1, withdraw: 1 });
+  assert.deepEqual(draftSummary(draft, SAVED), { auto: 1, added: 1, clear: 1, emptied: 1, withdraw: 1 });
   // Kladden er ny for hver handling: den forrige er uroert (Fortryd kan stille den tilbage).
   assert.equal(EMPTY_DRAFT.kinds.size, 0);
 });
@@ -613,7 +677,7 @@ test("Handlinger: Gem sender trupperne som masse-gem (samme form som et enkelt g
   const sub = draftSubmission(SAVED, draft);
   assert.deepEqual(sub.changes, [
     { raceId: "empty", rider_ids: ["q", "r"], captain_id: "q", sprint_captain_id: null, hunter_id: null, free_role_ids: [], co_captain_id: null },
-    { raceId: "part", rider_ids: [], captain_id: null, sprint_captain_id: null, hunter_id: null, free_role_ids: [], co_captain_id: null },
+    { raceId: "part", rider_ids: [], captain_id: null, sprint_captain_id: null, hunter_id: null, free_role_ids: [], co_captain_id: null, cleared: true },
   ]);
   assert.deepEqual(sub.withdrawIds, ["late"]);
   assert.deepEqual(sub.selections.get("empty")!.riderIds, ["q", "r"]);
@@ -713,7 +777,7 @@ test("Handlinger: Fortryd gendanner kladden fra foer den seneste handling, ogsaa
   assert.equal(await store.run("clear", ["part", "full"], CTX), "done");
   assert.deepEqual([...store.draft().kinds], [["part", "clear"], ["empty", "auto"], ["full", "clear"]]);
   assert.equal(store.draft().auto.has("part"), false);
-  assert.deepEqual(draftSummary(store.draft(), SAVED), { auto: 1, added: 2, clear: 2, withdraw: 0 });
+  assert.deepEqual(draftSummary(store.draft(), SAVED), { auto: 1, added: 2, clear: 2, emptied: 2, withdraw: 0 });
   assert.equal(store.undo(), true);
   assert.equal(store.draft(), afterAuto, "Fortryd giver praecis kladden fra foer");
   assert.equal(store.undo(), true);
@@ -789,12 +853,12 @@ test("Handlinger: Gem er alt eller intet; et afvist masse-gem efterlader hele kl
   await new Promise((r) => setImmediate(r));
   // ... saa afvises masse-gemmet: intet afmeldes bagefter.
   assert.equal(calls[1].kind, "save");
-  calls[1].done.resolve({ ok: false, data: { error: "selection_race_started", race_id: "part" } });
+  calls[1].done.resolve({ ok: false, status: 409, data: { error: "selection_race_started", race_id: "part" } });
   assert.equal(await saving, "failed");
   assert.deepEqual(calls.map((c) => c.kind), ["withdraw", "save"], "ingen rigtig afmelding efter et afvist gem");
   assert.equal(store.draft(), draft, "hele kladden er der stadig");
   assert.equal(saved, false);
-  assert.deepEqual(store.get().failure, { step: "save", partial: false, body: { error: "selection_race_started", race_id: "part" } });
+  assert.deepEqual(store.get().failure, { step: "save", partial: false, unsure: false, body: { error: "selection_race_started", race_id: "part" } });
 });
 
 test("Handlinger: fejler afmeldingen efter et gemt masse-gem, siger kladden det aerligt og beholder kun afmeldingerne", async () => {

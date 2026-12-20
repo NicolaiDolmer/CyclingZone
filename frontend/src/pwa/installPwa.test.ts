@@ -14,11 +14,11 @@ test("reads the actual project session cookie exactly", () => {
   assert.equal(hasSessionCookie(`${key}.1=orphan`, key), false);
 });
 
-test("main.jsx boots the PWA layer; Layout feeds the icon badge from the nav unread count", () => {
+test("main.jsx boots the PWA layer; Layout feeds the icon badge from the Action needed count (#8784)", () => {
   const main = readFileSync(new URL("../main.jsx", import.meta.url), "utf8");
   assert.match(main, /installPwa\(\)/);
   const layout = readFileSync(new URL("../components/Layout.jsx", import.meta.url), "utf8");
-  assert.match(layout, /useAppBadge\(unread\)/);
+  assert.match(layout, /useAppBadge\(actionsConfirmed \? pendingActions\.counts\.total : null\)/);
 });
 
 test("index.html links the manifest", () => {

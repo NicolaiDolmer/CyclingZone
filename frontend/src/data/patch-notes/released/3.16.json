@@ -1,0 +1,34 @@
+{
+  "version": "3.16",
+  "date": "2026-05-11",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Pensionerede ryttere kan skjules og låses",
+      "da": {
+        "title": "Admin · Manuel override på `/admin` kan nu markere en…",
+        "body": "Admin · Manuel override på `/admin` kan nu markere en rytter som pensioneret eller aktivere rytteren igen. Pensionerede ryttere bliver i databasen, så historik kan bygges på samme rytter-id senere."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Pensionerede ryttere kan skjules og låses",
+      "da": {
+        "title": "Manager · Pensionerede ryttere skjules fra rytterdata…",
+        "body": "Manager · Pensionerede ryttere skjules fra rytterdatabasen og handelssøgninger, og rytterprofilen viser en låst status i stedet for auktions-/transferknapper."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Pensionerede ryttere kan skjules og låses",
+      "da": {
+        "title": "Backend · Nye auktioner",
+        "body": "Backend · Nye auktioner, transferlistinger, direkte tilbud, byttehandler og lejeaftaler afvises server-side hvis en involveret rytter er pensioneret."
+      }
+    }
+  ]
+}

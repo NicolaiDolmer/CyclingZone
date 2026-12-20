@@ -1,5 +1,6 @@
 import { next, rewrite } from "@vercel/functions";
 import { authStorageKey, hasAuthCookie, landingGuardScript } from "./src/lib/authLanding.ts";
+import { PLAY_APP_PARAM, PLAY_APP_VALUE, playAppMarketingScript } from "./src/pwa/playApp.ts"; // #6584
 
 const MARKETING_HOST = "cycling-zone-marketing.vercel.app";
 const UPSTREAM_TIMEOUT_MS = 2000;
@@ -54,6 +55,8 @@ export default async function middleware(request: Request) {
       },
     });
   }
+  // #6584: marketing-forsiden fortæller om CZ Pro. Play-appen får spillets egen forside.
+  if (incoming.searchParams.get(PLAY_APP_PARAM) === PLAY_APP_VALUE) return fallback();
   const language = request.headers.get("accept-language") || "";
   const first = language.split(",")[0]?.trim().split(";")[0]?.toLowerCase();
   const danish = incoming.pathname.startsWith("/da") || first === "da" || first?.startsWith("da-");
@@ -73,7 +76,7 @@ export default async function middleware(request: Request) {
     });
     if (!response.ok) return fallback();
     const html = await response.text();
-    const guard = `<script>${landingGuardScript(key)}</script>`;
+    const guard = `<script>${landingGuardScript(key)}</script><script>${playAppMarketingScript()}</script>`;
     // If markup changes upstream, use the guarded local prerender instead.
     if (!/<head(?:\s[^>]*)?>/i.test(html)) return fallback();
     const headers = new Headers(response.headers);

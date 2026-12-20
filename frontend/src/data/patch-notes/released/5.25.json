@@ -1,0 +1,141 @@
+{
+  "version": "5.25",
+  "date": "2026-06-12",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Tables & team pages",
+      "en": {
+        "title": "New team Results tab and sortable nations",
+        "body": "Clicking a team in the standings now opens a new Results tab on the team profile, showing the team's point-scoring results per rider with a season filter and sortable columns. The Nation column is now also sortable on the squad, watchlist and rider ranking tables. Refs #824,"
+      },
+      "da": {
+        "title": "Ny Resultater-fane og sorterbar nation",
+        "body": "Klik på et hold i ranglisten åbner nu en ny Resultater-fane på holdprofilen med holdets pointgivende resultater pr. rytter, sæsonfilter og sorterbare kolonner. Nation-kolonnen kan nu også sorteres på trup-, ønskeliste- og rytterrangliste-tabellerne. Refs #824,"
+      },
+      "refs": [
+        824,
+        802
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Tables & team pages",
+      "en": {
+        "title": "See pending transfers in the database",
+        "body": "The rider database now shows a transfer pending chip with the rider's upcoming team when a trade is waiting for the transfer window."
+      },
+      "da": {
+        "title": "Se ventende handler i databasen",
+        "body": "Rytterdatabasen viser nu en chip med rytterens kommende hold, når en handel venter på transfervinduet."
+      },
+      "refs": [
+        950
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Market & Deadline Day",
+      "en": {
+        "title": "Start Flash auctions from My Team",
+        "body": "You can now start a Flash auction (30 minutes) on your own riders directly from the My Team page during Deadline Day."
+      },
+      "da": {
+        "title": "Start Flash-auktioner fra Mit Hold",
+        "body": "Du kan nu starte en Flash-auktion (30 minutter) på dine egne ryttere direkte fra Mit Hold-siden under Deadline Day."
+      },
+      "refs": [
+        778
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Market & Deadline Day",
+      "en": {
+        "title": "Transfer list shortcut and clearer auctions",
+        "body": "The market got a Transfer list shortcut in the menu, transfer cards now show all 14 rider stats, and auctions that end without bids now show No sale in rider and team history instead of a confusing sold entry. Refs #987,"
+      },
+      "da": {
+        "title": "Transferliste-genvej og klarere auktioner",
+        "body": "Markedet har fået en Transferliste-genvej i menuen, transferkortene viser nu alle 14 rytter-stats, og auktioner der slutter uden bud vises nu som Intet salg i rytter- og holdhistorik i stedet for en forvirrende solgt-post. Refs #987,"
+      },
+      "refs": [
+        987,
+        785
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Finance & achievements",
+      "en": {
+        "title": "Clearer bankruptcy, prize and loan figures",
+        "body": "Finance fixes: the red bankruptcy warning now accounts for your cash balance, the prize money forecast can no longer show less than you have already earned this season, and loan interest entries now state clearly that interest is added to your loan debt, not deducted from your balance. Refs #982, #981,"
+      },
+      "da": {
+        "title": "Klarere konkurs-, præmie- og lånetal",
+        "body": "Økonomi-rettelser: den røde konkurs-advarsel tager nu højde for din kassebeholdning, præmie-prognosen kan ikke længere vise mindre end du allerede har tjent i sæsonen, og rente-posteringer gør nu klart at renten lægges til lånegælden og ikke trækkes fra saldoen. Refs #982, #981,"
+      },
+      "refs": [
+        982,
+        981,
+        788
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Finance & achievements",
+      "en": {
+        "title": "First result achievement now awards correctly",
+        "body": "The First result achievement is now actually awarded when your team records its first race result, including retroactively for existing teams."
+      },
+      "da": {
+        "title": "Første resultat-achievement tildeles nu korrekt",
+        "body": "Achievementet Første resultat tildeles nu faktisk, når dit hold får sit første løbsresultat, også med tilbagevirkende kraft for eksisterende hold."
+      },
+      "refs": [
+        817
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "English translation",
+      "en": {
+        "title": "More pages fully translated to English",
+        "body": "Big English completeness pass: the Deadline Day board, Season Preview, bid pop-ups, the rider Development tab and the entire Board page now follow your language setting fully instead of falling back to Danish. Refs #1170, #1084,"
+      },
+      "da": {
+        "title": "Flere sider følger nu dit sprogvalg",
+        "body": "Stor engelsk-komplethedsrunde: Deadline Day-oversigten, Sæson Preview, bud-pop-ups, rytterens Udvikling-fane og hele Bestyrelse-siden følger nu dit sprogvalg fuldt ud i stedet for at falde tilbage til dansk. Refs #1170, #1084,"
+      },
+      "refs": [
+        1170,
+        1084,
+        645
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Team & Finance pages",
+      "en": {
+        "title": "Sortable salaries and quick race links",
+        "body": "Polish on the Team and Finance pages: the salary column is now sortable, stat headers show full skill names on hover, the Economy tab links to the full forecast, and prize and transaction rows link straight to the race page."
+      },
+      "da": {
+        "title": "Sorterbar løn og hurtige løbslinks",
+        "body": "Polish på Hold- og Finans-siderne: lønkolonnen kan nu sorteres, stat-headers viser fulde færdighedsnavne ved hover, Økonomi-fanen linker til den fulde prognose, og præmie- og transaktionsrækker linker direkte til løbssiden."
+      },
+      "refs": [
+        1131
+      ]
+    }
+  ]
+}

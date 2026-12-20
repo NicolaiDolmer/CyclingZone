@@ -235,6 +235,7 @@ export function useTrainNow({ onSettled, now = trainNowClock }: { onSettled?: ()
       inFlight.current = false;
       setPressing(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [load, onSettled, now]);
 
   return { status, checked, result, error, pressing, running, press, reload: load };

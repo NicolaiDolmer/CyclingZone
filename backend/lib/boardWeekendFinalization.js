@@ -77,6 +77,7 @@ import {
   selectGoalContextSourcesForTeam,
 } from "./boardGoalContext.js";
 import { U25_ABILITY_KEYS } from "./boardGoals.js";
+import { isBoardProfileAbilitiesEnabled, boardIdentityRiderSelectFor } from "./boardProfileAbilities9545.js";
 import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 // #1237 · sumRiderSalaries = wageBillPerSeason-input til no_outstanding_debt
 // (scoreFinanceHealthGoal, boardUtils.js).
@@ -306,6 +307,11 @@ export async function processBoardWeekendFinalization({
   // menneskehold, langt over loftet). #2951: season_standings (367/1000 25/7,
   // samme team-count-driver) er nu OGSÅ pagineret — denne query har ingen
   // total_points-sortering, så .order("id") alene er nok som stabilt tiebreak.
+  // #9545 · Tændt: evnerne under aliaset board_abilities (dækker U25-nøglerne). Slukket: uændret.
+  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabase);
+  const weekendRiderSelect = boardAbilitiesOn
+    ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
+    : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;
   const [standings, boardsData, ridersData, loansData] = await Promise.all([
     withPaginationErrorLabel(
       fetchAllRows(() => supabase
@@ -331,7 +337,7 @@ export async function processBoardWeekendFinalization({
         .from("riders")
         // Paritet med loadHumanSeasonEndTeams: identity-felter + U25-abilities,
         // så weekend-targettet evaluerer mod SAMME mål-kontekst som sæson-slut.
-        .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`)
+        .select(weekendRiderSelect)
         .in("team_id", teamIds)
         .order("id", { ascending: true })),
       "riders"

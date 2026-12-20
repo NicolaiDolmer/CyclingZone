@@ -67,7 +67,7 @@ test("EXEMPT-poster har en begrundelse og er stadig en static-guards-vagt", () =
   }
 });
 
-test("preflight har ny-fil-reglen for frontend/src .js/.jsx", () => {
-  assert.match(preflight, /--diff-filter=A/);
+test("preflight har ny-fil-reglen for hele frontend/ (#9574)", () => {
   assert.match(preflight, /new-frontend-file-ts-rule/);
+  assert.match(preflight, /node scripts\/ci\/check-new-frontend-ts\.mjs/);
 });

@@ -1,6 +1,6 @@
+import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
 import { createInitialBoardProfile, generateBoardGoals, preserveExternalGoals } from "./boardEngine.js";
 import { computeSeasonOneIdentity } from "./boardIdentity.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "./boardConstants.js";
 import { readReputationStage, isReputationReadEnabled } from "./reputationFlag.js";
 import { allocateStarterSquadForTeam } from "./starterSquadAllocator.js";
 import { runAcademyIntakeForTeam } from "./academyIntake.js";
@@ -324,7 +324,7 @@ export async function ensureSeasonIdentityBasis({ supabase, team, seasonNumber }
 
   const { data: riders, error: ridersError } = await supabase
     .from("riders")
-    .select(BOARD_IDENTITY_RIDER_SELECT)
+    .select(await resolveBoardIdentityRiderSelect(supabase))
     .eq("team_id", team.id);
   if (ridersError) {
     throw createHttpError(500, ridersError.message);
@@ -400,7 +400,7 @@ export async function ensureBoardGoalsCalibrated({ supabase, team } = {}) {
 
   const { data: riders, error: ridersError } = await supabase
     .from("riders")
-    .select(BOARD_IDENTITY_RIDER_SELECT)
+    .select(await resolveBoardIdentityRiderSelect(supabase))
     .eq("team_id", team.id);
   if (ridersError) {
     throw createHttpError(500, ridersError.message);

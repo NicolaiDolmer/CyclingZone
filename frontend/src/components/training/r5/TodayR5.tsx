@@ -24,7 +24,7 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import { Segmented } from "../../ui/Segmented.jsx";
 import { Dropdown, MenuItem } from "../../ui/Menu.jsx";
 import {
-  AlertTriangleIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, LockIcon, MoreIcon, SortIcon, StarIcon, TeamIcon,
+  CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, LockIcon, MoreIcon, SortIcon, StarIcon, TeamIcon,
 } from "../../ui/icons/index.jsx";
 import RiderTypeBadge from "../../rider/RiderTypeBadge.jsx";
 import { Flag, RiderNameCell } from "../reportXp/ui.ts";
@@ -51,13 +51,13 @@ import { ageForSeason, contractExpiringBadgeKey, retirementRiskBadgeKey } from "
 import { groupRidersByType, UNTYPED_KEY } from "../../../lib/trainingRoster.js";
 import { formatDate } from "../../../lib/intl.js";
 import {
-  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, EFFORTS, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
+  AGE_FILTERS, ALL_SESSIONS_STORAGE_KEY, NO_FILTERS, NO_GROUP, canResetFilters, resetFilterState, PROGRAM_CHOICE, RECOVERY_CHOICE, STAGE, PENDING,
   bulkPlan, bulkPlanLevels, dayEffort, dayFields, dayLoad, daysOverLimit, effortOf, effortOfIntensity, fieldEfforts, filtersActive, levelForDayEntry, matchesFilters,
-  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, showsInjuryRisk,
+  matchesOverview, nextSort, overviewCounts, planEffort, readStoredFlag, settledDayFields, settledFieldEfforts, injuredSlots, showsInjuryRisk,
   canSetTrainingToday, sortR5Rows, statusKeys, teamLine, toggleAllSelection, toggleOne, trainingChoiceOf,
   writeForEffort, writeForLevel, writeForTraining, writeForTrainingAtLevel, writeStoredFlag, yourDay,
   STATUS_TONE, assistantVerdict, statusWordKey,
-  type AssistantVerdict, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
+  type AssistantVerdict, type DayLoad, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
   type SortKey, type StatusKey, type StatusTone, type YourDay,
 } from "./todayR5Model.ts";
 import EffortPickerR5, { HardRiskIcon, HardRiskLine } from "./EffortPickerR5.tsx";
@@ -157,8 +157,14 @@ const EFFORT_TONE: Readonly<Record<Effort, string>> = {
   rest: "text-cz-3", easy: "text-cz-2", medium: "text-cz-1", hard: "font-semibold text-cz-warning",
 };
 
+/** Dagens belastning; en hviledag (#9253) staar uden pil, saa den ikke ligner let traening. */
+function TodayLoadCell({ load, label }: { load: DayLoad | null; label: (load: DayLoad) => string }) {
+  if (load === "rest") return <span data-day-load="rest" className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-cz-2">{label(load)}</span>;
+  return <DayLoadCell load={load} label={label} />;
+}
+
 function EffortWord({ effort }: { effort: Effort }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   return <span className={EFFORT_TONE[effort]}>{tR5(`effort.${effort}`)}</span>;
 }
@@ -259,7 +265,7 @@ function TypeFull({ row }: { row: Row }) {
 }
 
 function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; wrap?: boolean }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   const label = row.program.kind === "none" ? tR5("program.none") : row.program.name ?? tR5("program.own");
   const locked = r5.trainedToday;
@@ -287,7 +293,7 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
 }
 
 function RaceCell({ row, compact = false, stacked = false }: { row: Row; compact?: boolean; stacked?: boolean }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   // #9157: i den smalle Dagens belastning-kolonne (rytteren traener ogsaa) staar loebets navn under ordet.
   if (stacked) {
@@ -590,7 +596,7 @@ function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; 
 }
 
 function RiderDetails({ row, r5, mobile }: { row: Row; r5: TodayR5Props; mobile: boolean }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   return (
     <div className="flex flex-col gap-3">
@@ -734,7 +740,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       ? { kind: "program" as const, name: programName(r5.programCatalog.find((p) => p.key === programKey) ?? null, i18n.language) || null }
       : groupName ? { kind: "group" as const, name: groupName }
         : weekDays != null ? { kind: "own" as const, name: null } : { kind: "none" as const, name: null };
-    const injury = injuryTimeLeft(cond, r5.today) as { count: number };
+    const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
     const injuryMsg = injury.count > 0 ? (injuryBadgeMessage(injury, { compact: true }) as { key: string; days?: number } | null) : null;
     const daysOver70 = daysOverLimit(r5.fatigueDays70, id);
     const age = ageForSeason(rider.birthdate, r5.seasonYear) as number | null;
@@ -787,6 +793,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       yourDay: rowYourDay,
       effective: dayEffort(fields, efforts),
       efforts,
+      injuredSlots: injuredSlots(injury, fields, r5.settledToday?.[id], r5.settledGameDays, planned),
       ownEffort: rowYourDay ? (levelsOn ? ownLevel : effortOf(rowYourDay.session)) : null,
       risk: typeof cond.risk === "number" ? cond.risk : null,
       verdict: assistantVerdict({
@@ -809,7 +816,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
         retirementRisk: !!retirementRiskBadgeKey(rider, r5.seasonYear),
       }),
     };
-  }), [r5, groupNames, groupIdByRider, i18n.language, t, decided, recoveryIds]);
+  }), [r5, levelsOn, groupNames, groupIdByRider, i18n.language, t, decided, recoveryIds]);
 
   const counts = overviewCounts(rows, TIRED_FATIGUE_FROM);
   const filtered = rows.filter((r) => (overview ? matchesOverview(r, overview, TIRED_FATIGUE_FROM) : true) && matchesFilters(r, filters));
@@ -1006,7 +1013,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
             {g.rows.map((row) => {
               const o = isOpen(row.id);
               const sel = selected.has(row.id);
-              const load = dayLoad(row.fields, row.efforts);
+              const load = dayLoad(row.fields, row.efforts, row.injuredSlots);
               const w = rowWrites(row, r5, choices);
               const busy = r5.savingIds.has(row.id) || r5.bulkApplying;
               const noteId = `r5-note-${row.id}`;
@@ -1029,7 +1036,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     <td className={CELL}><ProgramButton row={row} r5={r5} wrap /></td>
                     <td className={CELL}><FormPlate value={row.form} /></td>
                     <td className={CELL}><FatiguePlate value={row.fatigue} /></td>
-                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
+                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
                     <td className={CELL}><StatusCell row={row} /></td>
                     {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
                     {!canSetTrainingToday(row) || locked ? (
@@ -1146,7 +1153,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       <div><dt className={LABEL}>{tR5("col.dayLoad")}</dt>
                         <dd className="mt-0.5 [&>span]:whitespace-normal [&>span]:text-2xs [&>span]:leading-tight">
                           {/* #9157: med vaelgeren i kortet staar loebets navn her (ellers kun i detaljerne) */}
-                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <DayLoadCell load={dayLoad(row.fields, row.efforts)} label={(l) => tR5(`load.${l}`)} />}
+                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={dayLoad(row.fields, row.efforts, row.injuredSlots)} label={(l) => tR5(`load.${l}`)} />}
                         </dd>
                       </div>
                       {row.status.length > 0 && (

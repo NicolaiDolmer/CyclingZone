@@ -1,0 +1,39 @@
+{
+  "version": "2.12",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nyt fremskridt-kort på Dashboard viser fire trin du h…",
+        "body": "Nyt fremskridt-kort på Dashboard viser fire trin du har gennemført (eller mangler at gennemføre) for at få en god start: navngiv hold + manager, køb din første rytter, afgiv dit første bud og vælg en bestyrelsesplan"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Næste trin fremhæves med et direkte CTA-link så du ik…",
+        "body": "Næste trin fremhæves med et direkte CTA-link så du ikke skal gætte hvor du skal hen"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Kortet kan skjules permanent med ×.",
+        "body": "Kortet kan skjules permanent med ×. Og forsvinder automatisk når alle fire trin er ✓"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Eksisterende managers ser kun de trin der ikke allere…",
+        "body": "Eksisterende managers ser kun de trin der ikke allerede er gennemført. Har du fx alle tre indstillinger på plads, vises kortet slet ikke"
+      }
+    }
+  ]
+}

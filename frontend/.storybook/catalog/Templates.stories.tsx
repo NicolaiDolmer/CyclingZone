@@ -30,9 +30,9 @@ function TemplateExample({ template, initialState }: { template: Template; initi
           action={<Button size="sm" variant="secondary" onClick={() => setState("ready")}>Try again</Button>} />}
         {state === "ready" && (template === "t2" ? <RiderTable /> : (
           <ul className="divide-y divide-cz-border">
-            <li className="py-3">Aalborg Classic <span className="ml-2 text-sm text-cz-2">Stage 3</span></li>
-            <li className="py-3">Flanders Tour <span className="ml-2 text-sm text-cz-2">Stage 1</span></li>
-            <li className="py-3">Tour of Zeeland <span className="ml-2 text-sm text-cz-2">Stage 5</span></li>
+            <li className="py-3">Aalborg Classic <span className="ms-2 text-sm text-cz-2">Stage 3</span></li>
+            <li className="py-3">Flanders Tour <span className="ms-2 text-sm text-cz-2">Stage 1</span></li>
+            <li className="py-3">Tour of Zeeland <span className="ms-2 text-sm text-cz-2">Stage 5</span></li>
           </ul>
         ))}
       </ReservedBody>

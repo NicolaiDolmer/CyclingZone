@@ -2,6 +2,8 @@
 
 **Status:** design 8/12 2026, ingen kode. Ejervalgene i §10.1-2 er truffet 8/12, §10.3 er åben: ejer-beslutning. Revideret efter Codex-review (2 × P2) og uafhængigt Opus-review (F1-F11). **Issue:** [#9230](https://github.com/NicolaiDolmer/CyclingZone/issues/9230). **Forudsætning for:** Udvikling-fanens tabel "Ryttertyper" og fremtidskurven (ejer-beslutninger 7/12 på #9230). **Bygger på:** #6110 (ét skøn med sikkerhedsord), #8523 (samlet prognose), #8604 (trend-prognosen), #9106 (potentiale pr. type, retning B). AGENTS 36: design og målt baseline før første PR.
 
+**Bygget 17/12 (ejerens svar 17/12):** kun prognose-delen, fremrykket fra resten: én beregning for alle typer og det store tal (§4.1's punktregel og §5's P-regler), gemt i `rider_prognosis_trend.types` som `{ "<type>": heltal }` med én fælles horisont på rækken. `curve`, `topSeason`, `type_values` og tabellen på Udvikling-fanen er ikke bygget. Gældende regler: `docs/PROGRESSION_RULES.md`.
+
 ## 1. Hvad siden skal vise
 
 Profilens Udvikling-fane får en tabel med alle 8 typer i fast rækkefølge (Sprinter, Bakkerytter, Brostensrytter, Baroudeur, Rouleur, Tidskører, Etapeløbsrytter, Bjergrytter):

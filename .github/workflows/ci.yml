@@ -250,6 +250,46 @@ jobs:
           CZ9258_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/systemRelease9258.pg17.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Ryddet-maerket i holdudtagelsens RPC under rigtige laase (#9504).
+      - name: Run selection clear-mark locking on PostgreSQL 17 (#9504)
+        if: matrix.shard == 2
+        env:
+          CZ9504_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9504_PG_PORT: auto
+          CZ9504_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/clearMarkInSelection9504.pg.test.js
+      # #9248: samtidighed kraever en rigtig server. PostgreSQL 17 er installeret i trinnet ovenfor.
+      - name: Test race-day slot guard with concurrent writers on PostgreSQL 17 (#9248)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RACE_SLOT_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          # Fri port i stedet for fast 54836 (som #9504's "auto"): en fast port i
+          # Linux' efemere interval kan vaere optaget, og saa doer serveren foer
+          # en eneste proeve koerer (#9597). Loggen vises, hvis starten fejler.
+          RACE_SLOT_PG_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+          export RACE_SLOT_PG_PORT
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          if ! "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RACE_SLOT_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start; then
+            echo "::group::server.log"; cat "$data/server.log" || true; echo "::endgroup::"
+            exit 1
+          fi
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
+
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
+      - name: Run auction no-fall races on PostgreSQL 17 (#9390)
+        if: matrix.shard == 2
+        env:
+          CZ9390_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9390_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/auctionNoFall9390.pg17.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint
@@ -965,10 +1005,14 @@ jobs:
     # dependabot-exceptions-guard): de foerste ni er required status checks,
     # de sidste tre var ikke blandt #4505's ti navngivne kandidater.
     steps:
+      # fetch-depth: 2 (#9574): ny-fil-vagten differ HEAD^1...HEAD. Paa en PR er
+      # HEAD merge-committen og HEAD^1 base-grenen, saa diffen er praecis PR'ens
+      # aendringer; i merge-koeen og paa main er HEAD^1 den forrige main.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1286,6 +1330,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: node --test scripts/preflight-static-guard-parity.test.mjs
 
+      # #9574: ny-fil-reglen (nye frontend-filer er .ts/.tsx) koerer baade i
+      # preflight og her; foerst dens proever, saa vagten selv. Kun node og git.
+      - name: Test new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node --test scripts/ci/check-new-frontend-ts.test.mjs
+
+      # Selve vagten mod PR'ens diff; --strict, saa en manglende HEAD^1 giver
+      # rødt i stedet for et falsk grønt "sprunget over".
+      - name: Run new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/check-new-frontend-ts.mjs HEAD^1 --strict
+
   ops-script-tests:
     needs: patch-notes-mode
     if: ${{ !cancelled() && needs.patch-notes-mode.outputs.numbering_only != 'true' && !github.event.pull_request.draft }}
@@ -1376,6 +1432,9 @@ jobs:
 
       - name: Test CodeQL PR gate + kraevede checks i toget (#9079)
         run: node --test scripts/codeql-pr-gate.test.mjs scripts/lib/pr-checks.test.mjs
+
+      - name: Test planlagte tjek roede to gange i traek (#8331)
+        run: node --test scripts/scheduled-red-twice.test.mjs
 
       # Ejer 5/12 (plan B, #9188): lockfil-only dev patch-bumps springer AI-review over;
       # klassifikationen er fail-closed. Testen koerer trinnets egen bash med falsk gh.

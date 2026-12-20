@@ -7,6 +7,7 @@
 // maa aldrig arve det forrige svar, jf. #7849).
 import { useEffect, useState } from "react";
 import { fetchPlayerFeatureFlags } from "./playerFeatureFlags.js";
+import { readPlayerFeatureFlags } from "./featureFlagRequests.ts";
 
 export const PLANNING_WORKBENCH_FLAG_KEY = "planning_workbench";
 // #8419: naar baade denne og planning_workbench er taendt, er den nye side standard paa /planning.
@@ -21,14 +22,24 @@ export function usePlanningWorkbenchFlag() {
  * #8419: begge planlaegnings-kontakter i ét kald. null = hentes endnu. v2Default er kun sand, naar
  * ogsaa planning_workbench er taendt (den nye side findes ikke uden den).
  */
+function planningFlagsFrom(all: Record<string, boolean> | null | undefined) {
+  const workbench = all?.[PLANNING_WORKBENCH_FLAG_KEY] === true;
+  return { workbench, v2Default: workbench && all?.[PLANNING_V2_DEFAULT_FLAG_KEY] === true };
+}
+
 export function usePlanningFlags(): { workbench: boolean; v2Default: boolean } | null {
-  const [flags, setFlags] = useState<{ workbench: boolean; v2Default: boolean } | null>(null);
+  // #9504: har appen allerede svaret for denne spiller (den faelles laesning, samme TTL og samme login), bruges
+  // det med det samme, saa siden hverken venter eller viser den gamle side foer den nye. Fjernes, naar den nye
+  // side er taendt for alle.
+  const [flags, setFlags] = useState<{ workbench: boolean; v2Default: boolean } | null>(() => {
+    const known = readPlayerFeatureFlags.peek();
+    return known ? planningFlagsFrom(known) : null;
+  });
   useEffect(() => {
     let cancelled = false;
     fetchPlayerFeatureFlags().then((all) => {
       if (cancelled) return;
-      const workbench = all?.[PLANNING_WORKBENCH_FLAG_KEY] === true;
-      setFlags({ workbench, v2Default: workbench && all?.[PLANNING_V2_DEFAULT_FLAG_KEY] === true });
+      setFlags(planningFlagsFrom(all));
     });
     return () => {
       cancelled = true;

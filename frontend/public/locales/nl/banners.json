@@ -63,5 +63,9 @@
     "title": "De wedstrijden zijn gepauzeerd.",
     "newStart": "Nieuwe start {time}.",
     "newStartUnknown": "Ik meld de nieuwe starttijd hier."
+  },
+  "previousDateSettling": {
+    "text": "De training van gisteren wordt geteld. Je kunt weer opslaan zodra dat klaar is.",
+    "dismissAriaLabel": "Bericht sluiten"
   }
 }
