@@ -1,0 +1,4 @@
+{"changes":[{"category":"fixed","audience":"player","rollout":"live","topic":"Races","area":"races",
+"en":{"title":"Planning: a failed squad clear no longer locks empty races","body":"If clearing a squad failed because of a lost connection, races that already had no riders could stay marked as cleared, so the assistant left them empty. Now only races where riders may actually have been removed keep the mark."},
+"da":{"title":"Planlægning: en fejlet rydning låser ikke længere tomme løb","body":"Hvis det fejlede at rydde en trup, fordi forbindelsen blev afbrudt, kunne løb uden ryttere forblive markeret som ryddet, og så lod assistenten dem stå tomme. Nu beholder kun de løb, hvor der faktisk kan være fjernet ryttere, markeringen."},
+"refs":[9581]}]}
