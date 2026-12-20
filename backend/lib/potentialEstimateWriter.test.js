@@ -32,9 +32,7 @@ const PARAMS = Object.freeze({
 });
 const NOW = "2026-11-08T13:30:00.000Z";
 
-// #8878 (kontrol 4): før nøglen skrives, spørges om kig-indekset står (scout_look_key_ready).
-const client = (options = {}) => Object.assign(baseClient(options), { rpc: async () => ({ data: false, error: null }) });
-const baseClient = ({ flag = "on", params = PARAMS, ...tables } = {}) => createFakeSupabase({
+const client = ({ flag = "on", params = PARAMS, ...tables } = {}) => createFakeSupabase({
   app_config: [{ key: "potential_estimate_writes", value: flag }],
   private_config: params ? [{ key: POTENTIAL_ESTIMATE_PARAMS_KEY, value: params }] : [],
   [POTENTIAL_ESTIMATES_TABLE]: [],
