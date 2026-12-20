@@ -1147,7 +1147,7 @@ const TRAINING_DATA_8944 = Object.freeze({
   "backend/lib/conditionModelV2.js": "traening",
   "backend/lib/medicalEffects.js": "traening",
   "backend/lib/conditionIllness.js": "traening",
-  "backend/lib/trainNowInstantRecovery7737.js": "traening",
+  "backend/lib/trainNowInstantRecovery7737.ts": "traening",
 });
 
 test("classifyFile: traening/udvikling og data er hoejrisiko (#8944)", () => {

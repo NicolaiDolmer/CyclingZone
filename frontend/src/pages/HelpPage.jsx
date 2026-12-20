@@ -390,6 +390,7 @@ const SECTION_DEFS = [
       // #7737: Traen nu-tvillingerne (HELP_BLOCK_FLAGS); begge kun i loebsdags-modellen, som runDayNow.
       { id: "trainNowBeta", kind: "text", flag: "training_tick_per_race_day" },
       { id: "trainNowInstant", kind: "text", flag: "training_tick_per_race_day" },
+      { id: "trainNowRaceOrder", kind: "text", flag: "training_tick_per_race_day" },
       // #7741: bonussen foer eget tryk; kun naar Traen nu virker (flag her) OG bonus-kontakten er on (HELP_BLOCK_FLAGS).
       { id: "trainNowBonus", kind: "text", flag: "training_train_now_instant" },
       { id: "trainNowBonusXp", kind: "text", flag: "training_train_now_instant" },

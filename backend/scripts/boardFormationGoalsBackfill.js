@@ -15,11 +15,11 @@
 // (oprettet før apply). Idempotent (kalibrering er deterministisk). Additivt +
 // reversibelt: UPDATE board_profiles SET current_goals = <backup> ruller tilbage.
 
+import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { generateBoardGoals } from "../lib/boardGoals.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "../lib/boardConstants.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "../lib/supabasePagination.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -69,6 +69,7 @@ async function main() {
   const teamById = new Map((teams || []).map((t) => [t.id, t]));
   const teamIds = (teams || []).map((t) => t.id);
 
+  const riderSelect = await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" });
   const [boards, riders] = await Promise.all([
     fetchAllRowsChunkedIn(teamIds, (chunk) => (
       supabase.from("board_profiles")
@@ -78,7 +79,7 @@ async function main() {
     )),
     fetchAllRowsChunkedIn(teamIds, (chunk) => (
       supabase.from("riders")
-        .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}`)
+        .select(riderSelect)
         .in("team_id", chunk)
         .order("id", { ascending: true })
     )),

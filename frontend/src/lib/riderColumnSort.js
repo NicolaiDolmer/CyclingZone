@@ -9,7 +9,7 @@
 // countryUtils.js) og kan importeres frit fra tests.
 import { getRiderMarketValue, getRiderSalary } from "./marketValues.js";
 import { compareNationality } from "./countryUtils.js";
-import { riderOverallRating } from "./riderRating.js";
+import { riderBestRole, riderOverallRating } from "./riderRating.js";
 import { compareDisplayedReputation } from "./reputationSort.ts";
 
 // #5805: navne-sorteringens nøgle — efternavn, så fornavn. Delt med U23/junior-
@@ -179,4 +179,25 @@ export function mergeRatingSortedIds(rows = [], ascending = false) {
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
   return withRating.map(m => m.id);
+}
+
+// #9329: Bedste rolle sorteres efter det VISTE ord på spillerens sprog, ikke efter rollens
+// nøgle i databasen. Ryttere uden en rolle står sidst i begge retninger (som rating).
+/**
+ * @param {{ id: any }[]} rows
+ * @param {{ language?: string, label: (role: string) => string }} roleOrder
+ */
+export function mergeRoleSortedIds(rows, roleOrder, ascending = false) {
+  const compare = new Intl.Collator(roleOrder.language).compare;
+  const withWord = rows.map((r) => {
+    const { role } = riderBestRole(r);
+    return { id: r.id, word: role ? roleOrder.label(role) : null };
+  });
+  withWord.sort((a, b) => {
+    if ((a.word === null) !== (b.word === null)) return a.word === null ? 1 : -1;
+    const order = a.word === null ? 0 : compare(a.word, /** @type {string} */ (b.word));
+    if (order !== 0) return ascending ? order : -order;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+  return withWord.map((r) => r.id);
 }

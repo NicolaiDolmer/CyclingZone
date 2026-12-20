@@ -930,7 +930,7 @@ features:
     ssot: docs/RIDER_GENERATION.md
     epic: 8696
     verified: 2026-11-25
-    note: "Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke."
+    note: "Ejer 25/11: #5327 indgår i #8696 (fødsel fra egne priors). Eksisterende ryttere ændres ikke."
 
   # --- training ------------------------------------------------------------
   - id: daily-training
@@ -1400,7 +1400,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 9302
     verified: 2026-12-09
-    note: "#9304 genindfører cron fra S7 bag season_cutover_enabled. Slukket ved fravær, off, beta eller læsefejl. Aktivering kræver ejer-go."
+    note: "#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go."
     decision: ejer-beslutning
     decide_by: 2026-12-27
 
@@ -1569,6 +1569,18 @@ features:
     note: 'On for alle 16/11 kl. 09:16 (ejer "kør"; ejertryk 4,6 s, Fable bevist med forbehold). Sluk: værdien tilbage til "beta". Aftenspids 18-20 måles; over 8 s eller fejl = tilbage til beta (ejer 16/11).'
     roadmap_en: "Train now takes effect immediately: today's free training applies at once, and form and fatigue carry into today's races."
     roadmap_da: "Træn nu virker med det samme: dagens ledige træning udføres straks, og form og træthed tæller med i dagens løb."
+
+  - id: training-race-slot-guard
+    area: training
+    title_en: One race day, one use
+    title_da: Én løbsdag, én brug
+    state: building
+    ssot: docs/TRAINING_RULES.md
+    epic: 9248
+    verified: 2026-12-17
+    note: "Nøgle training_race_slot_guard_9248, seedet off. Tændes efter ejerens ja (#9472)."
+    decision: taend
+    decide_by: 2027-01-15
 
   - id: train-now-whole-day
     area: training
@@ -1753,6 +1765,19 @@ features:
     epic: 3514
     verified: 2026-11-13
     note: On i prod (læst 13/11); mandat, vision, tillid, bonus og DNA. Halvsæson-tjek (#8103) og årsmandat plus to andre veje (#8128) springer parkerede hold over.
+
+  - id: board-profile-abilities
+    area: board
+    title_en: Board team profile from abilities
+    title_da: Bestyrelsens holdprofil fra evnerne
+    state: building
+    flag: board_profile_abilities_9545
+    ssot: docs/BOARD_RULES.md
+    epic: 9545
+    verified: 2026-12-18
+    note: "Nøgle board_profile_abilities_9545, off; ejeren tænder efter før/efter på 10 hold, før sæsonskiftet 26/12."
+    decision: taend
+    decide_by: 2026-12-25
 
   - id: board-firing-and-review
     area: board
@@ -1955,6 +1980,17 @@ features:
     note: On for alle 24/10 efter ejer-ja (#7153). VAPID-nøgler i Infisical + Railway.
     roadmap_en: "Push notifications on your phone: outbid in the last minute, one race summary per race day, and offers waiting for you. Never between 22:00 and 08:00, at most 6 a day."
     roadmap_da: "Push-notifikationer på telefonen: overbudt i sidste minut, ét løbsresumé pr. løbsdag og tilbud, der venter på dig. Aldrig mellem 22 og 08, højst 6 om dagen."
+
+  - id: calm-inbox
+    area: comms
+    title_en: Alike messages become one in the inbox
+    title_da: Ens beskeder samles i indbakken
+    state: building
+    epic: 9514
+    verified: 2026-12-17
+    note: "season_digest_9514: on for alle 20/12 efter ejer-ja (#9520). calm_inbox_9514: on for alle 20/12 efter ejer-ja (#9519)."
+    decision: taend
+    decide_by: 2026-12-25
 
   - id: discord-player-dm-switch
     area: ops

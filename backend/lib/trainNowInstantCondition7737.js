@@ -7,6 +7,7 @@ import { isRaceDayEngineEnabled } from "./raceDayEngineFlag.js";
 import { RACE_DAY_ENGINE_RECOVERY_CONFIG } from "./riderCondition.js";
 import { loadMedicalBonusByTeam } from "./medicalEffects.js";
 import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
+import { isChronologicalDate, waitsForEarlierStage } from "./trainingRaceSlot9248.ts";
 
 export class InstantConditionEvidenceError extends Error {}
 
@@ -111,8 +112,14 @@ export async function loadInstantConditions({ supabase, riderIds, tickDate, befo
           const value = projectedLoad(id, day);
           return value == null ? null : Number(value);
         };
-        const incomplete = days.some(day => !reserved.has(day) && !receipts.some(r => Number(r.game_day) === day));
-        if (incomplete) {
+        // #9248: paa en dato i loebsdagsraekkefoelge venter felterne efter rytterens foerste loebsfelt paa
+        // etapen. De er ikke en afbrudt dag, og de taeller endnu ikke (samme regel som trykket).
+        const chronological = isChronologicalDate(work);
+        const waits = day => waitsForEarlierStage({ day, reserved, chronological }) && !receipts.some(r => Number(r.game_day) === day);
+        const incomplete = days.some(day => !reserved.has(day) && !waits(day) && !receipts.some(r => Number(r.game_day) === day));
+        // Uden en eneste kvittering (etapen ligger paa datoens foerste felt) er intet traenet endnu:
+        // tallet er aabningen plus de koerte etaper, og dagen er ikke afbrudt.
+        if (incomplete || (chronological && !receipts.length)) {
           // PR1 writes the provisional condition only with the final free receipt.
           // Until then the persisted condition is authoritative; do not project
           // uncommitted training or perform recovery writes on a GET.
@@ -135,7 +142,7 @@ export async function loadInstantConditions({ supabase, riderIds, tickDate, befo
           // Frozen opening is the persisted pre-provisional condition in that snapshot.
           const fatigue = priorLoads.length ? enteringFatigueV2({ openingFatigue: opening.fatigue,
             priorLoadsToday: priorLoads, recoveryAbility: recovery, medicalBonus: medical.get(lock.team_id) ?? 0 }) : opening.fatigue;
-          out.incompleteRiderIds.add(id);
+          if (incomplete) out.incompleteRiderIds.add(id);
           out.set(id, { fatigue, form: opening.form });
           continue;
         }
@@ -144,7 +151,7 @@ export async function loadInstantConditions({ supabase, riderIds, tickDate, befo
           const receipt = receipts.find(r => Number(r.game_day) === day);
           if (ledger.some(l => Number(l.game_day) === day && (beforeGameDay == null || day < beforeGameDay))) return "race";
           if (receipt) return receipt.report?.intensity;
-          if (reserved.has(day)) return "race";
+          if (reserved.has(day) || waits(day)) return "race";
           throw new Error("Incomplete instant training receipts");
         });
         const raceLoads = days.map(day => {

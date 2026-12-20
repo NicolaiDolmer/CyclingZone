@@ -38,6 +38,11 @@
 // Svarede Codex "Something went wrong", bestilles igen hoejst een gang i timen. Ejer-markoerer
 // roeres aldrig.
 //
+// Merge-resultat-vagten (#5271, ejer-ja 20/12): lige foer koeen startes, bygger
+// scripts/merge-result-guard.mjs merge-resultatet (origin/main + toget i raekkefoelge) i et
+// midlertidigt worktree og koerer de faste kontroller. En PR der fejler, tages ud af toget
+// ("VAGT:"-linje i loggen); kan vagten ikke doemme, merges intet i koerslen.
+//
 // Merge-koeen genkontrollerer selv checks, review-gate, liga-audit og boelge-
 // ownership foer hvert merge; udvaelgelsen her er kun forfilteret.
 //
@@ -57,6 +62,7 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORY, CATEGORY_LABEL, DEFAULT_REPO, OWNER_GO_MARKER, classifyPr, fetchMigrationFacts, formatClassification } from './merge-queue-classify.mjs';
 import { gitCommonRoot, markerFilePath, readActiveMarker } from './merge-queue-active-marker.mjs';
 import { deploymentAttemptState, handedOffRunVerdict } from './ci/deploy-verification-state.mjs';
+import { GUARD_MAX_ROUNDS, notifyMergeResultRejections, runMergeResultGuard } from './merge-result-guard.mjs';
 import { classifyPrFiles, mustRunAlone, needsRailwayVerification, touchesVercel } from './merge-queue-files.mjs';
 import { createAffectedCronJobs } from './ci/cron-deploy-verification.mjs';
 import { latestOwnerMarkerSha, runMergeGuard } from './merge-guard.mjs';
@@ -201,6 +207,8 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
     solo: deploy ? Boolean(deploy.solo) : true,
     needRailway: deploy?.needRailway !== false,
     touchesVercel: deploy?.touchesVercel !== false,
+    // Ejer 19/12: PR'er med label 'prio' (byggesten, der goer andet arbejde hurtigere) koerer foerst.
+    prio: labelNames(pr?.labels).includes('prio'),
     category: classification?.category ?? null,
     classification: classification ? formatClassification(classification) : null,
     reason: '',
@@ -453,7 +461,8 @@ function selectCompatibleDeploys(deploys, limit) {
 }
 
 export function selectTrain(evaluations, { maxBatch = TRAIN_MAX_BATCH, maxDeploy = TRAIN_MAX_DEPLOY } = {}) {
-  const eligible = (evaluations ?? []).filter((e) => e?.eligible).sort((a, b) => a.number - b.number);
+  const eligible = (evaluations ?? []).filter((e) => e?.eligible)
+    .sort((a, b) => Number(Boolean(b.prio)) - Number(Boolean(a.prio)) || a.number - b.number);
   const deploys = selectCompatibleDeploys(
     eligible.filter((e) => e.deploys !== false),
     Math.max(0, Math.min(maxDeploy, maxBatch)),
@@ -910,6 +919,8 @@ export async function run({
   guard = runMergeGuard,
   notifyStalls = runStallComments,
   requestReviews = requestStaleCodexReviews,
+  mergeResultGuard = runMergeResultGuard,
+  notifyGuardRejections = notifyMergeResultRejections,
   out =(line) => process.stdout.write(`${line}\n`),
 } = {}) {
   const opts = parseArgs(argv);
@@ -974,31 +985,67 @@ export async function run({
   // startes: et push efter udvaelgelsen maa ikke arve kategori eller ejer-go, og koeen
   // faar det friske hoved pr. PR (-ExpectHead) og merger aldrig et andet (Codex P1 #7657).
   const byNumber = new Map(evaluations.map((e) => [e.number, e]));
-  const confirmed = [];
-  for (const n of train) {
-    let fresh;
+  const freshByNumber = new Map(); // n -> frisk vurdering, eller null naar PR'en springes over
+  const confirmOne = (n) => {
+    if (freshByNumber.has(n)) return freshByNumber.get(n);
+    let fresh = null;
     try {
       fresh = reevaluate(n, { repo: opts.repo, ownerLogin, log, affected });
+      const confirm = confirmBeforeQueue(byNumber.get(n), fresh);
+      if (!confirm.ok) { log(`  #${n}: ${confirm.reason}; springes over.`); fresh = null; }
     } catch (err) {
       log(`  #${n}: frisk vurdering fejlede (${err?.message ?? err}); springes over.`);
-      continue;
+      fresh = null;
     }
-    const confirm = confirmBeforeQueue(byNumber.get(n), fresh);
-    if (!confirm.ok) { log(`  #${n}: ${confirm.reason}; springes over.`); continue; }
-    confirmed.push(fresh);
+    freshByNumber.set(n, fresh);
+    return fresh;
+  };
+  // Merge-resultat-vagten (#5271): PR-CI kan vaere groen mod en gammel main. Vagten bygger
+  // merge-resultatet (origin/main + toget i raekkefoelge) i et midlertidigt worktree og koerer
+  // de faste kontroller; en PR der fejler, tages ud af toget. Kan vagten ikke doemme, merges intet.
+  // Opus-dom P1-2: en afvist PR maa ikke blive ved med at optage en plads i toget. Afviste PR'er
+  // udelukkes, og toget vaelges igen (hoejst GUARD_MAX_ROUNDS runder; dommene huskes, saa en
+  // kendt afvisning koster ingen ny bygning).
+  const rejected = new Map();
+  let candidates = train;
+  let guardedTrain = [];
+  let allowed = [];
+  for (let round = 1; round <= GUARD_MAX_ROUNDS && candidates.length; round++) {
+    const confirmed = candidates.map(confirmOne).filter(Boolean);
+    // Deploy-reglen igen paa de friske vurderinger (en PR kan have aendret filer).
+    const preGuardTrain = selectTrain(confirmed);
+    if (!preGuardTrain.length) break;
+    const confirmedBy = new Map(confirmed.map((e) => [e.number, e]));
+    const guarded = mergeResultGuard({
+      train: preGuardTrain.map((n) => ({ number: n, headSha: confirmedBy.get(n).headSha })),
+      repoRoot, log, now,
+    });
+    if (!guarded.ok) return { action: 'guard-blocked', train: preGuardTrain, guardFailed: guarded.failed };
+    guardedTrain = preGuardTrain;
+    allowed = guarded.allowed;
+    for (const f of guarded.failed) rejected.set(f.number, { ...f, headSha: confirmedBy.get(f.number)?.headSha ?? null });
+    if (!guarded.failed.length) break;
+    // Nye kandidater: samme udvaelgelse uden de afviste og dem, der er sprunget over.
+    const next = selectTrain(evaluations.filter((e) => !rejected.has(e.number) && freshByNumber.get(e.number) !== null));
+    if (next.every((n) => allowed.includes(n))) break;
+    candidates = next;
   }
-  // Deploy-reglen igen paa de friske vurderinger (en PR kan have aendret filer).
-  const finalTrain = selectTrain(confirmed);
+  if (rejected.size) {
+    try { notifyGuardRejections({ rejected: [...rejected.values()], repo: opts.repo, repoRoot, now, log }); }
+    catch (err) { log(`  VAGT: afvisningen kunne ikke skrives paa PR'en (${err?.message ?? err}).`); }
+  }
+  // Kun PR'er vagten har doemt i den sidste runde, i samme raekkefoelge. Et udsnit af et gyldigt
+  // tog holder deploy-reglen; selectTrain koeres ikke igen, for den kunne tage en udoemt PR ind.
+  const finalTrain = guardedTrain.filter((n) => allowed.includes(n));
   if (!finalTrain.length) {
-    log('  Ingen koe: ingen PR\'er bekraeftet ved den friske vurdering.');
-    return { action: 'none', train: [] };
+    log(rejected.size ? '  Ingen koe: vagten lod ingen PR\'er passere.' : '  Ingen koe: ingen PR\'er bekraeftet ved den friske vurdering.');
+    return { action: 'none', train: [], guardFailed: [...rejected.values()] };
   }
   if (readMarker()) {
     log('  En anden merge-koe er startet; toget venter til naeste koersel.');
     return { action: 'skip-active', train: finalTrain };
   }
-  const freshBy = new Map(confirmed.map((e) => [e.number, e]));
-  const expectHeads = finalTrain.map((n) => freshBy.get(n).headSha);
+  const expectHeads = finalTrain.map((n) => freshByNumber.get(n).headSha);
   log(`  Starter merge-queue.ps1 -Pr "${finalTrain.join(',')}" -Repo ${opts.repo} som eet tog (CI-frist ${QUEUE_CI_TIMEOUT_MINUTES} min).`);
   const code = runQueue({ train: finalTrain, repo: opts.repo, logFile, expectHeads });
   log(`  merge-queue.ps1 (${finalTrain.map((n) => `#${n}`).join(', ')}) sluttede med exit ${code}.`);
