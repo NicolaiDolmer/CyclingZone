@@ -27312,6 +27312,14 @@
         "sellRider.autoEditHint": {
           "srcHash": "c2a96e0a1c20fb6e",
           "status": "reviewed"
+        },
+        "badges.text.injured": {
+          "srcHash": "54dec599fe852de3",
+          "status": "reviewed"
+        },
+        "badges.text.outgoing": {
+          "srcHash": "ff02c3231a56ff73",
+          "status": "reviewed"
         }
       },
       "riderFilters": {
@@ -33492,6 +33500,14 @@
         "sellRider.autoEditHint": {
           "srcHash": "c2a96e0a1c20fb6e",
           "status": "reviewed"
+        },
+        "badges.text.injured": {
+          "srcHash": "54dec599fe852de3",
+          "status": "reviewed"
+        },
+        "badges.text.outgoing": {
+          "srcHash": "ff02c3231a56ff73",
+          "status": "reviewed"
         }
       },
       "errors": {
@@ -33608,6 +33624,14 @@
         "sellRider.autoEditHint": {
           "srcHash": "c2a96e0a1c20fb6e",
           "status": "reviewed"
+        },
+        "badges.text.injured": {
+          "srcHash": "54dec599fe852de3",
+          "status": "reviewed"
+        },
+        "badges.text.outgoing": {
+          "srcHash": "ff02c3231a56ff73",
+          "status": "reviewed"
         }
       },
       "errors": {
@@ -33723,6 +33747,14 @@
         },
         "sellRider.autoEditHint": {
           "srcHash": "c2a96e0a1c20fb6e",
+          "status": "reviewed"
+        },
+        "badges.text.injured": {
+          "srcHash": "54dec599fe852de3",
+          "status": "reviewed"
+        },
+        "badges.text.outgoing": {
+          "srcHash": "ff02c3231a56ff73",
           "status": "reviewed"
         }
       },

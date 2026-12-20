@@ -53,6 +53,111 @@ export function readStoredConsent() {
   }
 }
 
+// #9020 (kontrol 18/12): providerens samtykke, sat synkront i samme handler som
+// ændringen, før React når at gengive. Den anonyme Web Vitals-afsender spørger
+// her ved hvert kald, så et callback lige efter en tilbagetrækning aldrig sender
+// med det gamle ja, og en tilbagetrækning gælder, også hvis localStorage afviser
+// at gemme den.
+let liveConsent = readStoredConsent();
+
+/** Det aktuelle samtykke til en kategori, læst synkront (ikke fra localStorage). */
+export function consentAllowsNow(category) {
+  if (category === "necessary") return true;
+  return liveConsent?.[category] === true;
+}
+
+// #9020 (kontrol 5, GDPR art. 7(3)): en tilbagetrækning gælder også i andre
+// åbne faner. Ændringen sendes på en BroadcastChannel (virker, også når
+// localStorage afviser at gemme), og storage-eventet fanger faner med en ældre
+// browser. Et nej vinder altid over et ja, uanset tidsstempel (kontrol 6): et
+// ur, der går bagud i en af fanerne, må aldrig holde afsendelsen i gang efter en
+// tilbagetrækning, og en forsinket besked genindfører aldrig et ja. Tidsstempler
+// afgør kun mellem to ens valg.
+const CHANNEL_NAME = "cz_consent_v1";
+const externalListeners = new Set();
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL_NAME) : null;
+// Holder ikke processen i live (Node/test); i browseren er det en no-op.
+/** @type {any} */ (channel)?.unref?.();
+
+const OPTIONAL_CATEGORIES = CONSENT_CATEGORIES.filter((category) => category !== "necessary");
+
+function isAtLeastAsNew(next, current) {
+  if (!current?.updated_at) return true;
+  if (!next?.updated_at) return false;
+  return Date.parse(next.updated_at) >= Date.parse(current.updated_at);
+}
+
+function newerTimestamp(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(a) >= Date.parse(b) ? a : b;
+}
+
+/**
+ * Hvad denne fane skal bruge, når en anden fane melder et valg. null = intet.
+ * Ens valg: det nyeste tidsstempel. Forskellige valg: hver kategori er kun ja,
+ * hvis begge siger ja, så et nej aldrig tabes til et ja på grund af uret.
+ */
+export function mergeExternalConsent(next, current) {
+  if (!next) return null;
+  if (!current) return next;
+  if (OPTIONAL_CATEGORIES.every((category) => next[category] === current[category])) {
+    return isAtLeastAsNew(next, current) ? next : null;
+  }
+  const merged = { ...current, updated_at: newerTimestamp(next.updated_at, current.updated_at) };
+  let revoked = false;
+  for (const category of OPTIONAL_CATEGORIES) {
+    if (current[category] === true && next[category] !== true) {
+      merged[category] = false;
+      revoked = true;
+    }
+  }
+  return revoked ? merged : null;
+}
+
+/** Kategorierne, som beskeden siger nej til, mens det gemte valg stadig siger ja. */
+function deniedStoredGrants(incoming, stored) {
+  if (!incoming || !stored) return [];
+  return OPTIONAL_CATEGORIES.filter((category) => stored[category] === true && incoming[category] !== true);
+}
+
+function adoptExternalConsent(raw) {
+  const incoming = normalize(raw);
+  const next = mergeExternalConsent(incoming, liveConsent);
+  if (next) {
+    liveConsent = next;
+    for (const listener of externalListeners) listener(next);
+  }
+  // Kontrol 6b-10: et nej fra en anden fane må kun SLUKKE i det gemte, aldrig
+  // tænde. Står der stadig ja i localStorage til noget, beskeden siger nej til
+  // (fx fordi en skrivning fejlede), sættes netop de kategorier til false; alle
+  // andre bliver som i det gemte, ikke som i fanen. Så kan et nej hverken rulle
+  // en accept tilbage eller genaktivere en anden kategori, og en genindlæsning
+  // tænder aldrig telemetrien igen. Intet at slukke: ingen skrivning (ingen ping-pong).
+  const stored = readStoredConsent();
+  const denied = deniedStoredGrants(incoming, stored);
+  if (stored && denied.length > 0) {
+    const turnedOff = { ...stored, updated_at: newerTimestamp(incoming?.updated_at, stored.updated_at) };
+    for (const category of denied) turnedOff[category] = false;
+    writeStored(turnedOff);
+  }
+}
+
+channel?.addEventListener("message", (event) => adoptExternalConsent(event.data));
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    try { adoptExternalConsent(JSON.parse(event.newValue)); } catch { /* ugyldig værdi fra en anden fane */ }
+  });
+}
+
+function applyConsent(next, setConsent) {
+  liveConsent = next;
+  setConsent(next);
+  writeStored(next);
+  try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
+}
+
 function writeStored(value) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* private mode / quota — runtime state still authoritative */ }
 }
@@ -65,18 +170,36 @@ export function ConsentProvider({ children }) {
   // #3034: userId + consent_preferences kommer fra den delte
   // UserProfileProvider i stedet for providerens egen session-lytter og eget
   // users-opslag (se filens toppe-kommentar).
-  const { userId, profile, updateProfile } = useUserProfile();
+  const { userId, profile, loading: profileLoading, updateProfile } = useUserProfile();
+
+  // Et valg fra en anden fane opdaterer også denne fanes provider.
+  useEffect(() => {
+    const listener = (next) => {
+      setConsent(next);
+      setBannerOpen(false);
+    };
+    externalListeners.add(listener);
+    return () => { externalListeners.delete(listener); };
+  }, []);
+
+  // #9020 (kontrol 5): synk først, når profilen er indlæst. Mens den hentes
+  // (eller hvis hentningen fejlede), er profile null, og "intet i DB" ville
+  // skrive det lokale valg over et nyere valg fra en anden enhed.
+  const profileReady = !profileLoading && profile != null;
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !profileReady) return;
     const remote = normalize(profile?.consent_preferences);
-    const local = readStoredConsent();
+    // #9020 (kontrol 4, 18/12): hukommelsen er den lokale sandhed. Afviste
+    // localStorage at gemme en tilbagetrækning, står der stadig et gammelt ja
+    // dér; med det ville en senere synk af et ældre ja fra profilen genoptage
+    // afsendelsen. Den nyere tilbagetrækning vinder nu og skubbes til DB.
+    const local = liveConsent ?? readStoredConsent();
     // #9081: en lokal afvisning skal altid naa DB, saa server-events (PostHog-
     // milepaele) respekterer den. Se consentSync.ts.
     const action = resolveConsentSync(local, remote);
     if (action === "use-remote") {
-      setConsent(remote);
-      writeStored(remote);
+      applyConsent(remote, setConsent);
       setBannerOpen(false);
     } else if (action === "push-local") {
       let cancelled = false;
@@ -89,12 +212,11 @@ export function ConsentProvider({ children }) {
       })();
       return () => { cancelled = true; };
     }
-  }, [userId, profile?.consent_preferences, updateProfile]);
+  }, [userId, profileReady, profile?.consent_preferences, updateProfile]);
 
   const saveConsent = useCallback(async (partial) => {
     const next = normalize({ ...(consent || DEFAULT_DENIED), ...partial, updated_at: nowIso() });
-    setConsent(next);
-    writeStored(next);
+    applyConsent(next, setConsent);
     setBannerOpen(false);
     if (userId) {
       const { error } = await supabase

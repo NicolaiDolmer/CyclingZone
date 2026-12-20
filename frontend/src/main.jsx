@@ -23,6 +23,7 @@ import {
 import { getRelease } from "./lib/release.js";
 import { installTranslationResilience } from "./lib/translationResilience.js";
 import { captureFirstTouch } from "./lib/attribution.js";
+import { installLeaveGuard } from "./lib/leaveGuard.ts"; // #9504
 import { installPwa } from "./pwa/installPwa.ts"; // #6584
 import { BrowserRouter } from "react-router";
 import i18n from "./i18n";
@@ -53,6 +54,9 @@ if (SKEW_PROTECTION_ENABLED) {
 } else {
   void installSkewProtection;
 }
+
+// #9504: browserens tilbage skal høre spørgsmålet om ugemte ændringer, før routeren lytter.
+installLeaveGuard(window);
 
 // Stale-chunk recovery (#906): et globalt net der fanger dynamic-import/preload-
 // fejl efter et deploy FØR React's error-boundary kan ramme dem — både Vite's

@@ -3,6 +3,8 @@
 // Beregningen bor i prognosisTrend8604.js (ren). Her: læs, opsummer, regn, publicer
 // idempotent pr. (rytter, hold). Samme input giver samme hash, og så skrives intet.
 // Bag kontakten prognosis_trend_8604 (seedet "off"): slukket læses kun kontakten.
+// #9230: hver række bærer alle otte typer fra samme beregning som det store tal, og hver
+// fulde kørsel måler træningen igen og efterprøver de gemte rækker (auditPrognoses).
 // Hard rule 17: begrundelser for konstanterne ligger i balance-internals/.
 
 import { createHash } from "node:crypto";
@@ -15,11 +17,11 @@ import { copenhagenDateString, copenhagenHour } from "./copenhagenTime.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { privateConfigHash } from "./privateConfig.ts";
-import { POTENTIAL_ESTIMATES_TABLE, loadEstimateDevelopmentXp, loadEstimateTeamIds } from "./potentialEstimateWriter.js";
+import { POTENTIAL_ESTIMATES_TABLE, loadEstimateDevelopmentXp, loadEstimateTeamIds, raiseEstimatesToLowest } from "./potentialEstimateWriter.js";
 import {
-  PROGNOSIS_TREND_TABLE, PROGNOSIS_TREND_VERSION, TREND_OWN_AFTER_DATES, TREND_RECENT_DAYS,
-  clamp, computeTrendPrognosis, daysBetween, isPrognosisTrendEnabled, priorFactorFromSamples, priorPotentialFromEstimate,
-  seasonHistoryPace, settledXpDates, standardPriorPace, trendPace,
+  DEFAULT_PERSISTENCE, PROGNOSIS_TREND_STATE_TABLE, PROGNOSIS_TREND_TABLE, PROGNOSIS_TREND_VERSION, TREND_RECENT_DAYS,
+  clamp, computeTrendPrognosis, dateRatios, daysBetween, isPrognosisTrendEnabled, measurePersistenceByAge, priorDatesAt, priorFactorFromSamples,
+  priorPotentialFromEstimate, validPersistence, settledXpDates, standardPriorPace, trendPace, trendRowContradicts,
 } from "./prognosisTrend8604.js";
 
 // Den daglige fulde kørsel starter fra denne time (Europe/Copenhagen), efter nattens afregning.
@@ -63,12 +65,14 @@ export function supabaseTrendIo(supabase) {
       .select("rider_id, team_id, season_id, game_day, tick_date, xp:report->xp, injured:report->injured, illness:report->illness_days")
       .in("rider_id", chunk).not("settled_at", "is", null).gte("tick_date", since)
       .order("rider_id").order("season_id").order("game_day").order("tick_date")),
-    history: (riderIds, fromSeason, toSeason) => fetchAllRowsChunkedIn(riderIds, (chunk) => supabase.from("rider_derived_ability_history")
-      .select("rider_id, snapshot_date, season_number, source, abilities").in("rider_id", chunk)
-      .gte("season_number", fromSeason).lt("season_number", toSeason)
-      .order("rider_id").order("snapshot_date").order("source")),
     published: (teamId) => fetchAllRows(() => supabase.from(PROGNOSIS_TREND_TABLE)
-      .select("rider_id, input_hash").eq("team_id", teamId).order("rider_id")),
+      .select("rider_id, input_hash, model_version").eq("team_id", teamId).order("rider_id")),
+    // schema-columns-ok: types kommer fra 2026-12-17-9230-prognosis-types.sql
+    // #9230: skøn under det lavest mulige løftes, før de læses til prognosen.
+    raiseEstimates: ({ params, seasonNumber, now }) => raiseEstimatesToLowest({ supabase, developmentXp: params, seasonNumber, now }),
+    audit: () => fetchAllRows(() => supabase.from(PROGNOSIS_TREND_TABLE)
+      .select("rider_id, team_id, value, types").eq("model_version", PROGNOSIS_TREND_VERSION)
+      .order("rider_id").order("team_id")),
     async upsert(rows) {
       for (let i = 0; i < rows.length; i += 500) {
         const { error } = await supabase.from(PROGNOSIS_TREND_TABLE).upsert(rows.slice(i, i + 500), { onConflict: "rider_id,team_id" });
@@ -90,9 +94,12 @@ export function supabaseTrendIo(supabase) {
  */
 export async function summarizeTeam({ io, teamId, season, seasons, params, today, since, onlyMissing = false }) {
   const riders = (await io.riders(teamId)).filter((rider) => rider.is_retired !== true);
-  const published = new Map((await io.published(teamId)).map((row) => [row.rider_id, row.input_hash]));
+  const publishedRows = await io.published(teamId);
+  const published = new Map(publishedRows.map((row) => [row.rider_id, row.input_hash]));
+  // En række fra en ældre beregning har ingen typer og regnes som manglende.
+  const current = new Set(publishedRows.filter((row) => row.model_version === PROGNOSIS_TREND_VERSION).map((row) => row.rider_id));
   const gone = [...published.keys()].filter((id) => !riders.some((rider) => rider.id === id));
-  const wanted = onlyMissing ? riders.filter((rider) => !published.has(rider.id)) : riders;
+  const wanted = onlyMissing ? riders.filter((rider) => !current.has(rider.id)) : riders;
   if (!wanted.length) return { teamId, published, gone, riders: [] };
   const ids = wanted.map((rider) => rider.id);
   const [abilityRows, ticks, estimateRows] = await Promise.all([
@@ -113,8 +120,8 @@ export async function summarizeTeam({ io, teamId, season, seasons, params, today
     const visibleEstimate = Number.isFinite(estimate) ? estimate : null;
     const primaryType = rider.primary_type ?? null;
     const secondaryType = rider.secondary_type ?? null;
-    // Regnes for alle: startfarten bruger den under TREND_OWN_AFTER_DATES datoer, og målingen
-    // af "normal træning" (priorFactorFromSamples) bruger den for alle med nok datoer (Fable 28/11).
+    // Regnes for alle: farten glider mod normal træning, og målingen af "normal træning"
+    // (priorFactorFromSamples) bruger den for alle med nok datoer (Fable 28/11).
     const potentiale = priorPotentialFromEstimate({
       id: rider.id, abilities: abilitiesBy.get(rider.id) ?? null,
       seasonAge: ageForSeason(rider.birthdate, Number(season.number)), primaryType, secondaryType,
@@ -129,32 +136,15 @@ export async function summarizeTeam({ io, teamId, season, seasons, params, today
       // Uden synligt skøn er der ingen ærlig "normal træning" at måle mod: rytteren tæller ikke i målingen.
       standard: potentiale == null ? null : standardPriorPace(riderInput, params),
       recentDates,
-      history: null,
     });
     // Halveringen er ren CPU (Fable 28/11): giv event-loopet fri mellem rytterne.
     await new Promise((resolve) => setImmediate(resolve));
-  }
-  // Egen historik (C) kun for ryttere, hvor farten endnu ikke er helt hans egen.
-  const thin = summaries.filter((s) => s.dates.length < TREND_OWN_AFTER_DATES);
-  if (thin.length && io.history) {
-    const current = Number(season.number);
-    const rows = await io.history(thin.map((s) => s.rider.id), current - 2, current);
-    const byRider = new Map();
-    for (const row of rows) {
-      if (!byRider.has(row.rider_id)) byRider.set(row.rider_id, []);
-      byRider.get(row.rider_id).push(row);
-    }
-    for (const s of thin) {
-      s.history = seasonHistoryPace({
-        snapshots: byRider.get(s.rider.id) ?? [], seasons, birthdate: s.rider.birthdate, currentSeasonNumber: current,
-      }, params);
-    }
   }
   return { teamId, published, gone, riders: summaries };
 }
 
 /** Andet trin for ét hold: regn og publicer idempotent. Returnerer tællingen. */
-export async function publishTeam({ io, summary, season, params, factor, today, now, onlyMissing = false }) {
+export async function publishTeam({ io, summary, season, params, factor, persistence = DEFAULT_PERSISTENCE, today, now, onlyMissing = false }) {
   const counts = { riders: summary.riders.length, written: 0, unchanged: 0, skipped: 0, removed: onlyMissing ? 0 : summary.gone.length };
   if (!onlyMissing) await io.remove(summary.teamId, summary.gone);
   const seasonProgress = Number(season.race_days_total) > 0
@@ -168,22 +158,23 @@ export async function publishTeam({ io, summary, season, params, factor, today, 
     const bars = s.abilities.ability_progress ?? null;
     const hash = inputHash([
       PROGNOSIS_TREND_VERSION, paramsVersion, s.rider.id, summary.teamId, seasonAge, Math.round(seasonProgress * 1000),
-      s.rider.primaryType, s.rider.secondaryType, s.rider.visibleEstimate ?? null, visible, bars, roundPace(s.trend), roundPace(s.history),
-      Math.round(factor * 1000), s.dates.length, s.dates.filter((entry) => entry.teams.includes(summary.teamId)).length,
+      s.rider.primaryType, s.rider.secondaryType, s.rider.visibleEstimate ?? null, visible, bars, roundPace(s.trend),
+      Math.round(factor * 1000), Math.round(priorDatesAt(persistence, seasonAge) * 1000), persistence.carryPerDate, s.dates.length, s.dates.filter((entry) => entry.teams.includes(summary.teamId)).length,
       s.dates.length ? s.dates.at(-1).date : null, s.recentDates,
     ]);
     if (summary.published.get(s.rider.id) === hash) { counts.unchanged += 1; continue; }
     const result = computeTrendPrognosis({
       rider: { ...s.rider, abilities: visible, bars },
-      dates: s.dates, teamId: summary.teamId, history: s.history, factor, today, seasonAge, seasonProgress,
+      dates: s.dates, teamId: summary.teamId, factor, persistence, today, seasonAge, seasonProgress,
     }, params);
     // En rytters fremtid er ren CPU: giv event-loopet fri mellem rytterne, så batchen aldrig
     // holder anmodninger hen.
     await new Promise((resolve) => setImmediate(resolve));
     if (!result) { counts.skipped += 1; continue; }
     rows.push({
-      rider_id: s.rider.id, team_id: summary.teamId, value: result.value, learning: result.learning,
-      horizon: result.horizon, own_dates: Math.min(32767, result.ownDates), model_version: PROGNOSIS_TREND_VERSION,
+      rider_id: s.rider.id, team_id: summary.teamId, value: result.value, types: result.types, learning: result.learning,
+      horizon: result.horizon, own_dates: Math.min(32767, result.ownDates),
+      career_dates: Math.min(32767, result.careerDates), model_version: PROGNOSIS_TREND_VERSION,
       input_hash: hash, computed_at: now.toISOString(),
     });
   }
@@ -195,24 +186,28 @@ export async function publishTeam({ io, summary, season, params, factor, today, 
 // Kørslens hukommelse (ejer 28/11): dagens fulde kørsel, målingen af "normal træning" og
 // holdene, der fejlede, gemmes i databasen, så et deploy eller en genstart ikke starter en
 // ny fuld kørsel, og et fejlende hold prøves alene næste time.
-export const PROGNOSIS_TREND_STATE_TABLE = "prognosis_trend_state";
+export { PROGNOSIS_TREND_STATE_TABLE };
 
 /** Hukommelsen i databasen (én række, id 1). */
 export function supabaseTrendStateStore(supabase) {
   return {
     async read() {
       const { data, error } = await supabase.from(PROGNOSIS_TREND_STATE_TABLE)
-        .select("full_run_date, factor, failed_team_ids").eq("id", 1).maybeSingle();
-      if (error) throw new Error(`${PROGNOSIS_TREND_STATE_TABLE}: ${error.message}`);
+        // schema-columns-ok: de to sidste kommer fra 2026-12-17-9230-prognosis-types.sql
+        .select("full_run_date, factor, failed_team_ids, model_version, persistence").eq("id", 1).maybeSingle();
+      if (error) throw Object.assign(new Error(`${PROGNOSIS_TREND_STATE_TABLE}: ${error.message}`), { code: error.code });
       return {
         fullRunDate: data?.full_run_date ?? null,
         factor: Number.isFinite(Number(data?.factor)) && data?.factor != null ? Number(data.factor) : null,
         failedTeamIds: Array.isArray(data?.failed_team_ids) ? data.failed_team_ids : [],
+        modelVersion: data?.model_version ?? null,
+        persistence: validPersistence(data?.persistence),
       };
     },
-    async write({ fullRunDate, factor, failedTeamIds }, now) {
+    async write({ fullRunDate, factor, failedTeamIds, modelVersion, persistence }, now) {
       const { error } = await supabase.from(PROGNOSIS_TREND_STATE_TABLE).upsert({
         id: 1, full_run_date: fullRunDate, factor, failed_team_ids: failedTeamIds, updated_at: now.toISOString(),
+        model_version: modelVersion, persistence: persistence ?? null,
       }, { onConflict: "id" });
       if (error) throw new Error(`${PROGNOSIS_TREND_STATE_TABLE} upsert: ${error.message}`);
     },
@@ -223,14 +218,29 @@ export function supabaseTrendStateStore(supabase) {
 export function memoryTrendStateStore(state) {
   return {
     async read() {
-      return { fullRunDate: state.fullRunDate ?? null, factor: state.factor ?? null, failedTeamIds: [...(state.failedTeamIds ?? [])] };
+      return {
+        fullRunDate: state.fullRunDate ?? null, factor: state.factor ?? null, failedTeamIds: [...(state.failedTeamIds ?? [])],
+        modelVersion: state.modelVersion ?? null, persistence: state.persistence ?? null,
+      };
     },
     async write(next) { Object.assign(state, next); },
   };
 }
 
 /**
+ * Vagten på data (#9230): alle rækker fra denne beregning læses tilbage, og rækker, hvor det
+ * store tal ikke er den højeste type, tælles. Kun antallet forlader kørslen, aldrig tal.
+ */
+export async function auditPrognoses(io) {
+  return io.audit ? (await io.audit()).filter(trendRowContradicts).length : 0;
+}
+
+// Kolonnerne kommer fra 2026-12-17-9230-prognosis-types.sql, der køres før koden udgives (#9524).
+const isSchemaPending = (error) => error?.code === "42703" || error?.code === "PGRST204";
+
+/**
  * Batchen. Daglig fuld kørsel fra TREND_DAILY_FROM_HOUR (én gang pr. dag, husket i databasen),
+ * og straks efter en ny beregning (modelVersion),
  * ellers kun ryttere uden række, så en ny rytter får sin prognose inden for en time. Et hold,
  * der fejlede, regnes helt igen alene ved næste kørsel. Kontakt slukket = intet læses ud over
  * kontakten. Ét hold, der fejler, vælter ikke resten.
@@ -239,16 +249,28 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
   if (!(await isPrognosisTrendEnabled(supabase))) return { ran: false, skipped: "flag_off" };
   // `given` er kun til testene (de private tal ligger ikke i repoet).
   const params = given ?? await loadEstimateDevelopmentXp(supabase, { now, log });
-  if (!params) return { ran: false, skipped: "xp_off" };
   const dataIo = io ?? supabaseTrendIo(supabase);
   const memory = store ?? (state ? memoryTrendStateStore(state) : supabaseTrendStateStore(supabase));
-  const [season, seasons, since, remembered] = await Promise.all([
-    dataIo.activeSeason(), dataIo.seasons(), dataIo.xpFromDate(), memory.read(),
-  ]);
-  if (!season?.id || !Number.isFinite(Number(season.number))) return { ran: false, skipped: "no_season" };
-  if (!since) return { ran: false, skipped: "xp_off" };
+  let remembered;
+  try {
+    remembered = await memory.read();
+  } catch (err) {
+    if (!isSchemaPending(err)) throw err;
+    return { ran: false, skipped: "schema_pending" };
+  }
+  // Står kørslen stille, glemmes den fulde kørsels dato (#9511), så skærmen ikke lover
+  // "klar inden for en time" ud fra gårsdagens kørsel. Starter den igen, kører den fulde kørsel straks.
+  const stop = async (skipped) => {
+    if (remembered.fullRunDate) await memory.write({ ...remembered, fullRunDate: null }, now);
+    return { ran: false, skipped };
+  };
+  if (!params) return stop("xp_off");
+  const [season, seasons, since] = await Promise.all([dataIo.activeSeason(), dataIo.seasons(), dataIo.xpFromDate()]);
+  if (!season?.id || !Number.isFinite(Number(season.number))) return stop("no_season");
+  if (!since) return stop("xp_off");
   const today = copenhagenDateString(now);
-  const full = remembered.fullRunDate !== today && copenhagenHour(now) >= TREND_DAILY_FROM_HOUR;
+  const sameModel = remembered.modelVersion === PROGNOSIS_TREND_VERSION;
+  const full = (remembered.fullRunDate !== today || !sameModel) && copenhagenHour(now) >= TREND_DAILY_FROM_HOUR;
   const retry = new Set(full ? [] : remembered.failedTeamIds);
   const failedIds = new Set();
   const totals = { teams: 0, riders: 0, written: 0, unchanged: 0, skipped: 0, removed: 0 };
@@ -261,6 +283,16 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
     firstError ??= err.message;
     log?.error?.(`  prognosis trend failed for team ${teamId}: ${err.message}`);
   };
+  let raised = 0;
+  if (full && dataIo.raiseEstimates) {
+    try {
+      ({ raised } = await dataIo.raiseEstimates({ params, seasonNumber: Number(season.number), now }));
+    } catch (err) {
+      // best-effort: prognosen regner ens med og uden løftet; skønnene tages igen ved næste fulde kørsel og om søndagen.
+      log?.error?.(`  raising estimates to the lowest possible failed: ${err.message}`);
+      captureException(err, { tags: { cron: "prognosis-trend", stage: "raise-estimates" } });
+    }
+  }
   const summaries = [];
   const teamIds = await dataIo.teamIds();
   const fullFor = (teamId) => full || retry.has(teamId);
@@ -272,13 +304,18 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
       fail(teamId, err);
     }
   }
-  // Den fulde kørsel måler "normal træning" på alle ryttere; timekørslen genbruger målingen.
-  const factor = full || remembered.factor == null
-    ? priorFactorFromSamples(summaries.flatMap((summary) => summary.riders))
-    : remembered.factor;
+  // Den fulde kørsel måler "normal træning", og hvor meget en rytters egen fart kan bære, på
+  // alle ryttere; timekørslen genbruger målingerne.
+  const measured = summaries.flatMap((summary) => summary.riders);
+  const factor = full || remembered.factor == null ? priorFactorFromSamples(measured) : remembered.factor;
+  const persistence = full || remembered.persistence == null
+    ? measurePersistenceByAge(measured.map((s) => ({
+      age: ageForSeason(s.rider.birthdate, Number(season.number)), ratios: dateRatios(s.dates, s.standard, params),
+    })), remembered.persistence)
+    : remembered.persistence;
   for (const summary of summaries) {
     try {
-      const counts = await publishTeam({ io: dataIo, summary, season, params, factor, today, now, onlyMissing: !fullFor(summary.teamId) });
+      const counts = await publishTeam({ io: dataIo, summary, season, params, factor, persistence, today, now, onlyMissing: !fullFor(summary.teamId) });
       totals.teams += 1;
       for (const key of Object.keys(counts)) totals[key] += counts[key];
     } catch (err) {
@@ -295,12 +332,17 @@ export async function runPrognosisTrendBatch({ supabase, now = new Date(), io = 
     fullRunDate: full && !allFailed ? today : remembered.fullRunDate,
     // Kun den fulde kørsel måler faktoren (som før); timekørslen genbruger den huskede.
     factor: full && !allFailed ? factor : remembered.factor,
+    persistence: full && !allFailed ? persistence : remembered.persistence,
+    modelVersion: full && !allFailed ? PROGNOSIS_TREND_VERSION : remembered.modelVersion,
     failedTeamIds: [...failedIds].sort(),
   };
   const changed = next.fullRunDate !== remembered.fullRunDate || next.factor !== remembered.factor
+    || next.modelVersion !== remembered.modelVersion
+    || JSON.stringify(next.persistence) !== JSON.stringify(remembered.persistence)
     || next.failedTeamIds.join(",") !== [...remembered.failedTeamIds].sort().join(",");
   if (changed) await memory.write(next, now);
-  return { ran: true, full, retried: retry.size, ...totals, failedTeams, ...(firstError ? { firstError } : {}) };
+  const contradictions = full && !allFailed ? await auditPrognoses(dataIo) : 0;
+  return { ran: true, full, retried: retry.size, raised, ...totals, failedTeams, contradictions, ...(firstError ? { firstError } : {}) };
 }
 
 // Fable 28/11: to kørsler i samme proces (time-tick + boot-run) må ikke overlappe. Mellem to
@@ -319,10 +361,13 @@ export async function runPrognosisTrendTick({ supabase, now = new Date(), captur
     tickRunning = false;
   }
   if (result.ran && result.written > 0) {
-    console.log(`Prognosis trend (${result.full ? "full" : "missing"}): ${result.teams} teams, ${result.written} written, ${result.unchanged} unchanged`);
+    console.log(`Prognosis trend (${result.full ? "full" : "missing"}): ${result.teams} teams, ${result.written} written, ${result.unchanged} unchanged, ${result.raised} estimates raised`);
   }
   if (result.failedTeams > 0) {
     capture(new Error(`prognosis-trend: ${result.failedTeams} teams failed: ${result.firstError}`), { tags: { cron: "prognosis-trend" } });
+  }
+  if (result.contradictions > 0) {
+    capture(new Error(`prognosis-trend: ${result.contradictions} rows where the overall forecast is not the highest type`), { tags: { cron: "prognosis-trend", check: "one-prognosis" } });
   }
   return result;
 }

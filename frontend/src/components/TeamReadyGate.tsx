@@ -211,6 +211,7 @@ export default function TeamReadyGate({
     });
     return () => { cancelled = true; clearDeadline(); };
     // Kører én gang pr. montering; fasen styres herinde.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, []);
 
   if (phase === "checking") return <AuthLoading fullPage />;

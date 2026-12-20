@@ -277,7 +277,7 @@ export const KNOWN_EVENTS = Object.freeze([
   "discord_invite_clicked",
   // table_control_used (#8280, TASTE P21) — fyrer første gang en spiller bruger en
   // kontrol i en tabels titellinje (et valg, filter-arket, kolonne-knappen, søg).
-  // Bærer KUN {page, control[, item]}: aldrig søgetekst eller filterværdier. Bruges
+  // Bærer KUN {page, control[, item, shown]}: aldrig søgetekst eller filterværdier. Bruges
   // til at vælge standardfiltre og standardkolonner ud fra faktisk brug.
   "table_control_used",
   // auctions_feed_toggled / auctions_feed_item_clicked (#9147, ejer 4/12) — måler

@@ -61,6 +61,7 @@ Dette afsnit afløser ældre STATUS-påstande nedenfor, ikke de uændrede mekani
 - `board_relations.confidence` er ankret, ikke additiv. Evalueringens `satisfaction_delta` er et målniveau i forhold til sæsonstart, ikke et skridt.
 - Target = sæsonens anker + sæsondelta. Ved hver løbsafslutning bevæger tilliden sig mod target med samme loft pr. kørsel som weekend-tilfredsheden (`WEEKEND_SATISFACTION_CLAMP`/`_UP` i `boardConstants.js`), og den kommer aldrig forbi target.
 - Ankeret gemmes i `confidence_source.season_anchor` (sæson + værdi). Mangler det, eller hører det til en anden sæson, ankres der på den aktuelle værdi.
+- **Hukommelsen ser kun tidligere sæsoner (#8118, 19/12).** `applyBoardMemory` lader holdets seneste snapshots trække dommen en smule. Ved sæsonslut læses de via `loadSeasonEndRecentSnapshots` (`boardGoalContext.js`) uden den sæson, der dømmes. Før læste en plan de snapshots, holdets andre planer lige havde skrevet for samme sæson, så dommen afhang af planernes rækkefølge og kunne lande under weekend-target (prod S5: 79 → 78 med 5/5 mål). Weekend-kørslerne ser i forvejen kun tidligere sæsoner.
 - Sæsonafslutningen lander på target og markerer sæsonen som dømt, så en genkørsel eller en sen løbskørsel for samme sæson ikke lægger noget på igen. Milepæls-skrivninger beholder ankeret.
 - Engangsrettelsen `backend/scripts/ops/recomputeBoardConfidence7088.mjs` genafspiller historikken med denne model. Dry-run er standard; `--apply --owner-go` skriver kun eksakte rækker (tilnærmelser kræver `--allow-approx`), tager backup først og springer over, hvis rækken er ændret siden dry-run. Ejer-gated pr. skridt.
 
@@ -543,3 +544,11 @@ policy-akse `youth_focus = high`) holdets **U23- og juniorresultater** som input
 ## Omdømme-sortering og stjerneantal (#6209, 5/10)
 
 Sortering følger den viste overgangsværdi fra `riderReputationView`, også på tværs af sider i rytterdatabasen. Ukendte værdier placeres sidst. `boardIdentity.calculateStarProfile` tæller alle kvalificerende ryttere og returnerer de samme ryttere i navnelisten; et vist antal er ikke et fast top-antal. Hjælp skelner mellem den aktuelle profil og ældre aftalte måls frosne måling. Ingen kriterier, tærskler eller bestyrelsesmål ændres.
+
+## Holdprofilen for ryttere uden gamle tal (#9545, bag `board_profile_abilities_9545`)
+
+Holdprofilen (gc, sprint, klassiker, udbrud, ungdom, balanceret) og U25-målet læste `stat_*` med NULL som 0. Ryttere født med de nye evner har ingen `stat_*`, så bestyrelsen så dem som nuller. Med kontakten tændt (kun værdien `on`) henter alle bestyrelsens rytterforespørgsler også evnerne, og `normalizeBoardRider` udfylder de gamle felter, der mangler, ved at regne evnen baglæns gennem selve afledningen (`boardProfileAbilities9545.js`). Felter med et gammelt tal er uændrede, så et hold med gamle tal får præcis samme profil som i dag. Grupperingen og tærsklerne er uændrede.
+
+Felter, hvor afledningen blander andet ind (enkeltstart, brosten, aggression), løses hver for sig. Slukket er adfærden og returformen uændret. Målinger og kalibrering ligger i den private før/efter-rapport, ikke her (regel 17).
+
+Ejer 18/12 (1A): på et hold, hvor mindst én rytter har udfyldte felter, og hvor de to bedste grupper ligger meget tæt, kaldes holdet balanceret, og den hidtil bedste gruppe bliver sekundær. Ellers ville profilen afgøres af små forskelle. Hold med kun gamle tal er uændrede. Ejer 18/12 (2A): ryttere med gamle tal tæller med de frosne tal; deres udvikling læses i et eget spor efter sæsonskiftet (#9558).

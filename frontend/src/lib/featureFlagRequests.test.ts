@@ -147,3 +147,20 @@ test("a successful read is reused only within the TTL, then fetched fresh (revie
   assert.deepEqual(await read(headers), { flag: 2 }, "after the TTL a flipped flag reaches the open tab");
   assert.equal(calls, 2);
 });
+test("#9504: peek giver det seneste svar for samme login uden at vente, og intet for et andet login, efter TTL eller anonymt", async () => {
+  let clock = 0;
+  const read = sessionRead(async (headers) => ({ who: headers.Authorization ?? "anon" }), () => clock);
+  assert.equal(read.peek(), null, "intet svar endnu");
+  await read({});
+  assert.equal(read.peek(), null, "et anonymt svar styrer aldrig en spillers side");
+  await read({ Authorization: "Bearer a" });
+  assert.deepEqual(read.peek(), { who: "Bearer a" });
+  void read({ Authorization: "Bearer b" }); // et andet login er begyndt at læse
+  assert.equal(read.peek(), null);
+  await read({ Authorization: "Bearer b" });
+  clock = SESSION_READ_TTL_MS + 1;
+  assert.equal(read.peek(), null, "for gammelt");
+  await read({ Authorization: "Bearer b" });
+  invalidatePlayerReads();
+  assert.equal(read.peek(), null, "rolle- eller kontoskift");
+});

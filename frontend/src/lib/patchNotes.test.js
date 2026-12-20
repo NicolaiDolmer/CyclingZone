@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   flattenChanges, pickLang, filterChanges, groupByDay, computeNewDays,
   effectiveRollout, filterByRollout,
@@ -105,6 +108,23 @@ test("hver note med flag i patchNotes.js har en noegle i PLAYER_VISIBLE_FLAG_KEY
   assert.deepEqual(
     missing, [],
     "flag mangler i PLAYER_VISIBLE_FLAG_KEYS (backend/lib/stageFlagCatalog.js), saa maerket skifter aldrig: " + missing.join(", "),
+  );
+});
+
+// 19/12: samme krav paa ventende fragmenter. Ellers fejler testen foerst paa main efter
+// nummerering (pending -> released), og main-CI laaser auto-toget (16 t, 161d336).
+test("hvert ventende fragment med flag har en noegle i PLAYER_VISIBLE_FLAG_KEYS", () => {
+  const dir = fileURLToPath(new URL("../data/patch-notes/pending/", import.meta.url));
+  const missing = [];
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+    const changes = JSON.parse(readFileSync(join(dir, f), "utf8")).changes || [];
+    changes.forEach((c, i) => {
+      if (c.flag && !KNOWN_GAPS.has(c.flag) && !PLAYER_VISIBLE_FLAG_KEYS.includes(c.flag)) missing.push(`${f}#${i}:${c.flag}`);
+    });
+  }
+  assert.deepEqual(
+    missing, [],
+    "flag uden for PLAYER_VISIBLE_FLAG_KEYS i et ventende fragment; fjern flag (valgfrit paa switched_on/live) eller tilfoej noeglen: " + missing.join(", "),
   );
 });
 

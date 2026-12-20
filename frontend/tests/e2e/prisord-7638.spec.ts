@@ -88,7 +88,7 @@ for (const scenario of SCENARIOS) for (const width of WIDTHS) for (const theme o
     await page.setViewportSize({ width, height: 900 });
     await setup(page, scenario, { theme });
     const tab = page.getByTestId('race-tactics-tab');
-    let targets: Locator[] = [];
+    let targets: Locator[];
     if (scenario === 'itt') {
       await expect(page.getByTestId('time-trial-no-road-orders')).toBeVisible();
       await tab.getByRole('button', { name: /^(Skift|Sæt intention)$/ }).filter({ visible: true }).first().click();

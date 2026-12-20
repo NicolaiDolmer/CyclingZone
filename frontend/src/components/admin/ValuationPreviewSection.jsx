@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
+import * as Sentry from "@sentry/react";
 import { readAdminJson, adminErrorMessage } from "./shared/useAdminAuth";
+import { isPreviewPayload } from "./valuationPreviewPayload.js";
 import { apiFetch } from "../../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import { ChevronLeftIcon, ChevronRightIcon } from "../ui/icons/index.jsx";
 
@@ -29,8 +31,12 @@ export default function ValuationPreviewSection({ getAuth, onMsg }) {
     try {
       const res = await apiFetch(`${API}/api/admin/rider-valuation-preview`, { headers: await getAuth() });
       const json = await readAdminJson(res);
-      if (res.ok) setData(json);
-      else onMsg?.(`❌ ${adminErrorMessage(json, res)}`, "error");
+      if (res.ok && isPreviewPayload(json)) setData(json);
+      else if (res.ok) {
+        // Sentry CYCLINGZONE-C2: 200 uden læsbart svar (fx afbrudt JSON) må ikke vælte siden.
+        Sentry.captureMessage("Værdi-forhåndsvisning: svaret mangler felter", { level: "warning", tags: { flow: "admin-valuation-preview" } });
+        onMsg?.("Forhåndsvisningen kunne ikke læses. Prøv igen.", "error");
+      } else onMsg?.(`❌ ${adminErrorMessage(json, res)}`, "error");
     } catch (e) {
       onMsg?.(`❌ Forbindelsen fejlede: ${e.message || "ukendt"}`, "error");
     } finally {

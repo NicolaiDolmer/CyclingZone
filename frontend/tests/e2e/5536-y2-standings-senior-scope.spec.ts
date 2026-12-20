@@ -12,7 +12,7 @@
 // filtrerer.
 import { test, expect } from "./e2e-base.js";
 import {
-  installNetworkMocks, login, stabilizePage, json, evidenceShotPath, TEST_TEAM, RIVAL_TEAM, ACTIVE_SEASON,
+  installNetworkMocks, login, stabilizePage, json, evidenceShotPath, RIVAL_TEAM, ACTIVE_SEASON,
 } from "./fixtures.js";
 import type { Page, Route } from "@playwright/test";
 
@@ -60,7 +60,7 @@ async function installStandingsSeniorScopeMocks(page: Page) {
   await page.route("**/rest/v1/season_standings**", (route: Route) => json(route, STANDINGS));
 }
 
-test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (desktop 1440)", async ({ page }, testInfo) => {
+test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (desktop 1440)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await stabilizePage(page);
   await installNetworkMocks(page);
@@ -88,7 +88,7 @@ test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (des
   });
 });
 
-test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (mobil 390)", async ({ page }, testInfo) => {
+test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (mobil 390)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stabilizePage(page);
   await installNetworkMocks(page);

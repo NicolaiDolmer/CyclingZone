@@ -25,9 +25,10 @@
 // Batching: ScoutablePotentiale kalder requestEstimates([id]) pr. række; hooket
 // samler ids i en kort timer-vindue og sender ÉT request pr. side-load.
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { authHeaders } from "./supabase"; // #4348: kanonisk kopi
 import { daysUntil } from "./scoutingCentralDisplay.js";
+import { mergeReportPrognoses, rememberReportPrognosis } from "./scouting.js"; // #9511
 import { earliestReadyAt } from "./scoutCountdown.js";
 import { sharedRequestCache, SHARED_KEYS, SHARED_TTL_MS } from "./sharedRequestCache.js";
 import { apiFetch } from "./apiFetch.ts"; // #5242: Retry-After-respekt paa 429 + centraliseret 401-vej
@@ -44,8 +45,13 @@ export function useScouting() {
   const [teamId, setTeamId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [scoutingId, setScoutingId] = useState(null); // rytter under aktiv scout
-  const [estimates, setEstimates] = useState({});     // { <rider_id>: {lo,hi,exact,level} | null }
+  const [fetchedEstimates, setEstimates] = useState({}); // { <rider_id>: {lo,hi,exact,level} | null }
+  // #9511: Scouting-fanens prognose pr. rytter; lægges oven på skønnet, uanset rækkefølgen.
+  const [reportPrognoses, setReportPrognoses] = useState({});
+  const estimates = useMemo(() => mergeReportPrognoses(fetchedEstimates, reportPrognoses), [fetchedEstimates, reportPrognoses]);
   const [scoutSystemEnabled, setScoutSystemEnabled] = useState(false);
+  // #8024: egne ryttere kan ikke scoutes (kontakten bought_keeps_knowledge_8024).
+  const [ownRidersLearnOnly, setOwnRidersLearnOnly] = useState(false);
   const [pendingTargets, setPendingTargets] = useState({}); // { <rider_id>: { readyOn, readyAt } }
   const [jobCapacity, setJobCapacity] = useState(1);
   const [jobActiveCount, setJobActiveCount] = useState(0);
@@ -96,6 +102,7 @@ export function useScouting() {
       setLooks(data.looks ?? {});
       setTeamId(data.teamId ?? null);
       setScoutSystemEnabled(Boolean(data.scoutSystemEnabled));
+      setOwnRidersLearnOnly(data.ownRidersLearnOnly === true);
       const active = data.jobModel?.active ?? [];
       const nextPending = {};
       for (const a of active) {
@@ -254,6 +261,11 @@ export function useScouting() {
     scoutSystemEnabled ? startTargetJob(riderId) : scoutLegacy(riderId)
   ), [scoutSystemEnabled, startTargetJob, scoutLegacy]);
 
+  // #9511: Scouting-fanens rapport er sidens nyeste læsning; profilhovedet viser dens prognose.
+  const adoptReport = useCallback((riderId, report) => {
+    setReportPrognoses((prev) => rememberReportPrognosis(prev, riderId, report));
+  }, []);
+
   const levelFor = useCallback((riderId) => levels[riderId] ?? 0, [levels]);
   const looksFor = useCallback((riderId) => looks[riderId] ?? 0, [looks]);
 
@@ -267,9 +279,9 @@ export function useScouting() {
   }, [pendingTargets]);
 
   return {
-    slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled,
+    slots, maxLevel, levels, teamId, loading, scoutingId, scoutSystemEnabled, ownRidersLearnOnly,
     jobCapacity, jobActiveCount, jobConfig,
     nextFreeAt, // #5852
-    scout, refresh, levelFor, looksFor, pendingFor, requestEstimates, estimateFor, estimates,
+    scout, refresh, levelFor, looksFor, pendingFor, requestEstimates, estimateFor, estimates, adoptReport,
   };
 }

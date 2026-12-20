@@ -781,3 +781,49 @@ test("fetchWatchdogState: ranglistens holdevindue gaelder kun, naar kontakten er
     assert.equal(findings.length > 0, alarm, `${JSON.stringify(flags)} ${pendingMin} min`);
   }
 });
+
+// #6765 PR 1 (dommens punkt 6): med reservens vagt taendt maa reserven vente
+// op til et doegn, mens skyggen serverer, uden en daglig alarm. Staar
+// laeserne paa reserven (skyggen ulaeselig), gaelder den normale 5-min-graense.
+test("fetchWatchdogState: reservens vagt giver reserven et doegns graense, kun mens skyggen serverer (#6765)", async () => {
+  const { __resetRankingReadCacheForTests, LEGACY_HOLD_MS_7664, RESERVE_STALL_HOLD_MS_6765 } = await import("./rankingRead7664.js");
+  const { clearFlagStageCache } = await import("./featureStage.js");
+  const on = { ranking_shadow_decoupled_6765: "on", ranking_shadow_enabled: "on", ranking_reserve_guard_6765: "on" };
+  const day = 24 * 60;
+  const cases = [
+    // [kontakter, ventende alder i min, laesefejl-hold, forventet hold, forventet alarm]
+    [on, day, false, RESERVE_STALL_HOLD_MS_6765, false],
+    [on, 37 * 60, false, RESERVE_STALL_HOLD_MS_6765, true],
+    // Et varigt laesefejl-signal: laeserne er paa reserven, normal graense.
+    [on, 10, true, 0, true],
+    // Vagten slukket: som #7664.
+    [{ ...on, ranking_reserve_guard_6765: "off" }, day, false, LEGACY_HOLD_MS_7664, true],
+  ];
+  for (const [flags, pendingMin, readFailureHold, hold, alarm] of cases) {
+    __resetRankingReadCacheForTests();
+    clearFlagStageCache();
+    const supabase = makeWatchdogSupabase();
+    const from = supabase.from.bind(supabase);
+    supabase.from = (table) => {
+      if (table !== "app_config") return from(table);
+      let key = null;
+      const query = { select: () => query, eq: (_c, value) => { key = value; return query; },
+        maybeSingle: async () => ({ data: key in flags ? { value: flags[key] } : null, error: null }) };
+      return query;
+    };
+    const rpc = supabase.rpc.bind(supabase);
+    supabase.rpc = async (name, args = {}) => {
+      if (name === "get_ranking_refresh_work_state") return { data: { pending: true, pending_age_ms: pendingMin * 60_000, last_completed_at: hoursAgo(1) }, error: null };
+      if (name === "get_ranking_reserve_state_6765") return { data: { legacy_pending: true, legacy_pending_age_ms: pendingMin * 60_000, read_failure_hold: readFailureHold }, error: null };
+      if (name === "get_ranking_shadow_read_ready") return { data: { ready: true }, error: null };
+      if (name === "get_ranking_shadow_metrics") return { data: { queue_length: 0, oldest_age_s: null }, error: null };
+      return rpc(name, args);
+    };
+    const label = `${JSON.stringify(flags)} ${pendingMin} min hold=${readFailureHold}`;
+    const state = await fetchWatchdogState({ supabase, now: NOW });
+    assert.equal(state.rankingHoldMs, hold, label);
+    const findings = evaluateStallFindings({ now: NOW, ...state }).filter((f) => f.type === "matview");
+    assert.equal(findings.length > 0, alarm, label);
+    if (alarm && hold === RESERVE_STALL_HOLD_MS_6765) assert.match(findings[0].detail, /reserve/);
+  }
+});

@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { computeFinaleAbilityScore, finaleAbilityTerm, finaleModifierScale } from "./finale.ts";
 import { EFFORT_GAIN_EXTRA_TUNING, FINALE_EXTRA_TUNING, RACE_V4_TUNING } from "./tuning.ts";
@@ -93,8 +93,8 @@ test("#5957: blandt reelle kandidater kan dagsformen stadig vende opgoeret (favo
   assert.ok(rivalScore > favScore);
 });
 
-test("#5957: scoren med evne-skaleret modifikator er monotont ikke-faldende i rytterens egen evne (fast-check)", () => {
-  fc.assert(
+test("#5957: scoren med evne-skaleret modifikator er monotont ikke-faldende i rytterens egen evne (fast-check)", async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom(...(Object.keys(SPRINT) as AbilityKey[])),
       fc.integer({ min: 0, max: 98 }),

@@ -43,7 +43,7 @@ import { fetchAllRows } from "./supabasePagination.js";
 import { markOwnerAlert } from "./ownerAlertRouting.js";
 import { fetchWatchdogResultSummaries, WATCHDOG_RESULT_MIGRATION } from "./stallWatchdogAggregates.ts";
 import { getRankingRefreshWorkState } from "./rankingRefreshWork.ts";
-import { LEGACY_HOLD_MS_7664, resolveRankingReadSource } from "./rankingRead7664.js";
+import { LEGACY_HOLD_MS_7664, RESERVE_STALL_HOLD_MS_6765, rankingReserveGuardOn6765, resolveRankingReadSource } from "./rankingRead7664.js";
 
 export const STALL_WATCHDOG_DEFAULT_THRESHOLDS = {
   finalizeHours: 2,
@@ -233,7 +233,9 @@ export function evaluateStallFindings({
   if (rankingWork) {
     if (rankingWork.pending && rankingWork.pendingAgeMs > 5 * 60 * 1000 + rankingHoldMs) { // #7664
       findings.push({ type: 'matview', ageHours: round1(rankingWork.pendingAgeMs / HOUR_MS),
-        detail: 'Pending ranking changes exceed the normal five-minute freshness target; last completed snapshot retained' });
+        detail: rankingHoldMs >= RESERVE_STALL_HOLD_MS_6765
+          ? 'Ranking reserve (matviews) has pending changes beyond its daily bound while the shadow serves reads (#6765)'
+          : 'Pending ranking changes exceed the normal five-minute freshness target; last completed snapshot retained' });
     }
   } else if (maxResultsImported && matviewHeartbeat) {
     const lag =
@@ -434,7 +436,13 @@ export async function fetchWatchdogState({ supabase, now = new Date(), threshold
     try {
       rankingWork = await getRankingRefreshWorkState(supabase, now);
       // #7664: while readers use the shadow tables, the full pass waits for its hold window.
-      if ((await resolveRankingReadSource(supabase, { now: () => now.getTime() })).source === "shadow") rankingHoldMs = LEGACY_HOLD_MS_7664;
+      // #6765 PR 1: with the reserve guard on, the reserve may legitimately wait up to a day
+      // while the shadow serves (M1), so only a reserve older than that alarms. Readers on
+      // the reserve (shadow unreadable) keep the normal five-minute bound.
+      if ((await resolveRankingReadSource(supabase, { now: () => now.getTime() })).source === "shadow") {
+        rankingHoldMs = await rankingReserveGuardOn6765(supabase, { now: () => now.getTime() })
+          ? RESERVE_STALL_HOLD_MS_6765 : LEGACY_HOLD_MS_7664;
+      }
     }
     catch (error) {
       // During SQL-before-Node rollout the legacy lag probe stays available.

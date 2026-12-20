@@ -13,6 +13,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_KEY (service-role).
 
+import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +22,6 @@ import dotenv from "dotenv";
 
 import { computeSeasonOneIdentity } from "../lib/boardIdentity.js";
 import { computeDnaSuggestions } from "../lib/boardClubDna.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "../lib/boardConstants.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, "../.env"), quiet: true });
@@ -62,7 +62,7 @@ async function main() {
 
   const { data: riders, error: riderErr } = await supabase
     .from("riders")
-    .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}`)
+    .select(await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" }))
     .in("team_id", teams.map((t) => t.id));
   if (riderErr) throw riderErr;
 
