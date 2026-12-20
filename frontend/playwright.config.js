@@ -4,6 +4,11 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { resolveRuntimePort } from "./playwright.ports.js";
 import { assertE2eNeeded } from "./playwright.noDiffGate.ts";
+import { e2eBuildEnv } from "./playwright.e2eEnv.ts";
+
+// Planlægningens prøvedata regner "i dag" ud fra datoen; en fast onsdag holder ugedagen ens i alle
+// kørsler (#9504). Prøverne sætter browserens ur til samme dag (PLANNING_PREVIEW_TODAY).
+process.env.PLANNING_PREVIEW_TODAY ??= "2026-12-16";
 
 // Port pr. worktree: main-checkout = 4173 (CI uændret), linked worktrees får en
 // deterministisk hash-afledt port, PW_PORT overrider. Se playwright.ports.js
@@ -194,14 +199,7 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180000,
-    env: {
-      // #1342: eksponér window.__i18n i preview-build (import.meta.env.DEV er
-      // false her) så core-smoke's sprog-skift-helper virker. Kun e2e, ikke prod.
-      VITE_E2E: "1",
-      VITE_API_URL: `http://127.0.0.1:${PORT}`,
-      VITE_SUPABASE_URL: "https://cycling-zone-e2e.supabase.co",
-      VITE_SUPABASE_ANON_KEY: "e2e-anon-key",
-      VITE_PUBLIC_APP_URL: `http://127.0.0.1:${PORT}`,
-    },
+    // Samme kilde som gengivelsesmålingens build (scripts/render-count.ts).
+    env: e2eBuildEnv(PORT),
   },
 });

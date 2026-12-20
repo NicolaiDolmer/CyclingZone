@@ -1,0 +1,24 @@
+{
+  "version": "7.661",
+  "date": "2026-12-20",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Team",
+      "area": "interface",
+      "en": {
+        "title": "My team: the squad table holds still",
+        "body": "At some window widths the squad table on My team kept jumping between a squeezed and a full-width layout. It now settles on one layout and stays there."
+      },
+      "da": {
+        "title": "Mit hold: truppens tabel står stille",
+        "body": "Ved nogle vinduesbredder skiftede truppens tabel på Mit hold hele tiden mellem en klemt og en fuld bredde. Nu finder den ét udseende og bliver der."
+      },
+      "refs": [
+        9447
+      ]
+    }
+  ]
+}

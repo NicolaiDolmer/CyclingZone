@@ -172,7 +172,8 @@
     "unreadForum": "Ny forum-aktivitet",
     "unreadRoadmap": "Nye roadmap-punkter",
     "selectionReminder": "Trup mangler før fristen",
-    "selectionReminderUrgent": "Holdet stiller ikke op"
+    "selectionReminderUrgent": "Holdet stiller ikke op",
+    "scrollableContent": "Indhold, der kan rulles"
   },
   "leaderBadge": "Fører",
   "betaBadge": "Beta",
@@ -196,6 +197,33 @@
       "showAll": "Vis alle",
       "hideAll": "Skjul alle",
       "otherGroup": "Andet"
+    },
+    "columns": {
+      "reset": "Sæt tilbage til standard",
+      "shownTitle": "Vises",
+      "hiddenTitle": "Skjult",
+      "alwaysFirst": "Altid først",
+      "done": "Færdig",
+      "hide": "Skjul {column}",
+      "show": "Vis {column}",
+      "nowHidden": "{column} er skjult",
+      "nowShown": "{column} vises",
+      "hintDrag": "Træk en kolonne for at flytte den, eller brug piletasterne.",
+      "hintPhone": "De første {shown} kolonner står ved siden af navnet. Det, du vælger her, ændrer kun tabellen på telefonen.",
+      "move": "Flyt {column}",
+      "moveUp": "Flyt {column} op",
+      "moveDown": "Flyt {column} ned",
+      "moved": "{column} er nu nummer {position} af {total}",
+      "moveKeys": "Shift og venstre eller højre piletast flytter kolonnen",
+      "resetDone": "Kolonnerne er tilbage til standard",
+      "notSaved": "Dit kolonnevalg blev ikke gemt.",
+      "notSavedFull": "Der er ikke plads til at gemme flere kolonnevalg. Sæt tilbage til standard, og prøv igen.",
+      "retry": "Prøv igen"
+    },
+    "view": {
+      "label": "Tabellens kolonner",
+      "overview": "Overblik",
+      "abilities": "Evner"
     }
   },
   "expectedDivision": {
@@ -250,10 +278,6 @@
       "later": "Ikke nu",
       "done": "Klaret. Du kan altid ændre det under Profil, Notifikationer."
     },
-    "inboxCard": {
-      "title": "Få besked, når du bliver overbudt",
-      "body": "Jeg sender en push, hvis nogen overbyder dig i en auktions sidste minut eller sender dig et transfertilbud. Som standard intet mellem 22 og 08."
-    },
     "colTopic": "Emne",
     "colPush": "Push",
     "colEmail": "Mail",
@@ -290,6 +314,30 @@
         "pending": "Underskriver sponsoraftalen",
         "done": "Sponsoraftale underskrevet"
       }
+    }
+  },
+  "shortcuts": {
+    "title": "Tastaturgenveje",
+    "description": "Kom hurtigere rundt i spillet. Alt virker stadig med mus og tryk.",
+    "then": "så",
+    "groups": {
+      "general": "Generelt",
+      "navigation": "Gå til en side"
+    },
+    "items": {
+      "overview": "Vis alle genveje",
+      "search": "Søg på siden",
+      "searchNote": "Kun på sider med et søgefelt. I Firefox erstatter den hurtigsøgningen.",
+      "goDashboard": "Dashboard",
+      "goTeam": "Mit Hold",
+      "goTraining": "Daglig træning",
+      "goPlanning": "Planlægning",
+      "goRiders": "Ryttere",
+      "goResults": "Overblik"
+    },
+    "singleKeys": {
+      "label": "Genveje med én tast",
+      "hint": "Slå det fra, hvis du bruger skærmlæser eller stemmestyring. <key>Ctrl</key> eller <key>Cmd</key> med <key>/</key> åbner stadig listen."
     }
   }
 }

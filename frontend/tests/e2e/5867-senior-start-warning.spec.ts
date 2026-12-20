@@ -23,7 +23,8 @@ test("#5867 dashboard warning follows the actual senior squad on desktop and mob
   await page.goto("/dashboard");
   const warning = page.getByText(/Seniortrup: 5 af 6/);
   await expect(warning).toBeVisible();
-  await expect(page.getByRole("link", { name: /Find en rytter/i })).toHaveAttribute("href", "/auctions");
+  // #9447 (ejer 17/12): advarslen er en rød række i "Næste træk", og hele rækken fører til markedet.
+  await expect(page.locator('[data-dashboard-card="nextActions"]').getByRole("link", { name: /Seniortrup: 5 af 6/ })).toHaveAttribute("href", "/auctions");
   if (testInfo.project.name !== "mobile-webkit") {
     await warning.scrollIntoViewIfNeeded();
     const banner = warning.locator("..");

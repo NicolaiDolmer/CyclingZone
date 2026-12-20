@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   applyTeamTimeLimit,
@@ -253,7 +253,7 @@ test("simulateTeamTimeTrialStage: en helt udkoerst rytter (0-evne) kan droppes f
 
 // ── Property-test (§7-moenster: min. 4 properties, 200 runs, seeded) ──────────
 
-test("property: monotoni — et hold med UDELUKKENDE staerkere ability-profil faar aldrig en daarligere (hoejere) tid end et ellers identisk svagere hold", () => {
+test("property: monotoni — et hold med UDELUKKENDE staerkere ability-profil faar aldrig en daarligere (hoejere) tid end et ellers identisk svagere hold", async () => {
   // deltaBoost holdes >= 10 (ikke fra 0): pr.-rytter-dagsform (physiology.ts,
   // gaussian sd 0.018) er LEGITIM stoej naar to hold har IDENTISKE evner (0-
   // boost) — forskellige rider_id'er giver forskellige dagsform-hash, saa et
@@ -262,7 +262,7 @@ test("property: monotoni — et hold med UDELUKKENDE staerkere ability-profil fa
   // 10 ability-point (paa 0-99-skalaen) giver et cp-bidrag der solidt
   // dominerer dagsform-stoejens spredning (~0.008 efter kvadratmiddel over et
   // 5-mands hold) over 200 seedede koersler.
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.integer({ min: 20, max: 80 }),
       fc.integer({ min: 10, max: 40 }),
@@ -293,8 +293,8 @@ test("property: monotoni — et hold med UDELUKKENDE staerkere ability-profil fa
   );
 });
 
-test("property: determinisme — simulateTeamTimeTrialStage(x) deep-equal ved gentagne kald", () => {
-  fc.assert(
+test("property: determinisme — simulateTeamTimeTrialStage(x) deep-equal ved gentagne kald", async () => {
+  await fc.assert(
     fc.property(fc.string({ minLength: 1, maxLength: 12 }), fc.integer({ min: 2, max: 9 }), (seed, riderCount) => {
       const r = route(6, 5);
       const teams: TeamRoster[] = [roster("t", Array.from({ length: riderCount }, (_, i) => `r${i}`))];
@@ -307,8 +307,8 @@ test("property: determinisme — simulateTeamTimeTrialStage(x) deep-equal ved ge
   );
 });
 
-test("property: gruppe-tid — alle STARTENDE ryttere paa et hold har PRAECIS samme StageResult.time_seconds", () => {
-  fc.assert(
+test("property: gruppe-tid — alle STARTENDE ryttere paa et hold har PRAECIS samme StageResult.time_seconds", async () => {
+  await fc.assert(
     fc.property(fc.string({ minLength: 1, maxLength: 12 }), fc.integer({ min: 1, max: 9 }), (seed, riderCount) => {
       const r = route(6, 5);
       const teams: TeamRoster[] = [roster("t", Array.from({ length: riderCount }, (_, i) => `r${i}`))];
@@ -320,8 +320,8 @@ test("property: gruppe-tid — alle STARTENDE ryttere paa et hold har PRAECIS sa
   );
 });
 
-test("property: km-daekning — timeline-events ligger altid i [0, distance_km], monotont ikke-faldende", () => {
-  fc.assert(
+test("property: km-daekning — timeline-events ligger altid i [0, distance_km], monotont ikke-faldende", async () => {
+  await fc.assert(
     fc.property(fc.string({ minLength: 1, maxLength: 12 }), fc.integer({ min: 1, max: 3 }), (seed, teamCount) => {
       const r = route(5, 6);
       const teams: TeamRoster[] = Array.from({ length: teamCount }, (_, i) => roster(`t${i}`, ["r1", "r2", "r3"]));
@@ -429,8 +429,8 @@ test("#4915 M10: uheldene er deterministiske og bundet af samme etape-loft som v
   assert.equal(a.incidents?.length, cap);
 });
 
-test("property #4915: med uheld slaaet til holder tidslinje, placering og hold-tid stadig", () => {
-  fc.assert(
+test("property #4915: med uheld slaaet til holder tidslinje, placering og hold-tid stadig", async () => {
+  await fc.assert(
     fc.property(fc.string({ minLength: 1, maxLength: 12 }), fc.integer({ min: 1, max: 3 }), (seed, teamCount) => {
       const r = route(5, 6);
       const teams: TeamRoster[] = Array.from({ length: teamCount }, (_, i) => roster(`t${i}`, [`t${i}a`, `t${i}b`, `t${i}c`, `t${i}d`]));

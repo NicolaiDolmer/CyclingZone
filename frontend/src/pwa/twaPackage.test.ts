@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { isAbsolute, relative as relativePath, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLAY_APP_PACKAGE, PLAY_APP_PARAM, PLAY_APP_VALUE } from "./playApp.ts";
 
 interface WebIcon { sizes: string; purpose: string; type: string }
 interface WebShortcut { url: string }
@@ -102,7 +103,7 @@ test("assetlinks.json is a valid Digital Asset Links statement list for the TWA 
 test("twa-manifest.json follows the web manifest (host, start url, colours, icons, shortcuts)", () => {
   assert.equal(twa.host, "cyclingzone.org");
   assert.equal(twa.packageId, "org.cyclingzone.app");
-  assert.equal(twa.startUrl, webManifest.start_url);
+  assert.equal(new URL(twa.startUrl, `https://${twa.host}`).pathname, webManifest.start_url);
   assert.equal(twa.display, webManifest.display);
   assert.equal(twa.themeColor.toLowerCase(), webManifest.theme_color.toLowerCase());
   assert.equal(twa.backgroundColor.toLowerCase(), webManifest.background_color.toLowerCase());
@@ -121,6 +122,19 @@ test("twa-manifest.json follows the web manifest (host, start url, colours, icon
   assert.ok(twa.shortcuts.length <= 4, "Android viser hoejst 4 genveje");
   for (const s of twa.shortcuts) {
     assert.ok(s.name && s.shortName && s.url && s.chosenIconUrl, "hver genvej skal have name, shortName, url, chosenIconUrl");
+  }
+});
+
+// #6584: mærket er det eneste, der skiller appen fra spillet gemt på startskærmen. Mangler det på
+// én indgang, dukker køb af Pro op i appen; står det i web-manifestet, forsvinder Pro på nettet.
+test("every Play entry carries the app marker, and the web manifest never does", () => {
+  for (const url of [twa.startUrl, ...twa.shortcuts.map((s) => s.url)]) {
+    const params = new URL(url, `https://${twa.host}`).searchParams;
+    assert.equal(params.get(PLAY_APP_PARAM), PLAY_APP_VALUE, `${url} mangler ?app=play`);
+  }
+  assert.equal(twa.packageId, PLAY_APP_PACKAGE);
+  for (const url of [webManifest.start_url, ...webManifest.shortcuts.map((s) => s.url)]) {
+    assert.ok(!url.includes(`${PLAY_APP_PARAM}=`), `${url} i web-manifestet må ikke bære appens mærke`);
   }
 });
 

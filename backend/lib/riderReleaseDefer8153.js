@@ -7,9 +7,9 @@
 // docs/drafts/spec-natboelge-2026-11-15.md, afsnit S6).
 //
 // Bag kontakten release_defer_8153 (binaer, kun "on" taender, "beta" er slukket,
-// fordi det er penge). Slukket: ingen bestilling oprettes, og ruterne svarer som i
-// dag. Udfoerelsen og saesonskifte-spaerren laeser tabellen uanset kontakten, saa en
-// bestilling fra en taendt periode altid bliver udfoert.
+// fordi det er penge). Slukket: manageren kan ikke bestille. Alt, der laeser tabellen
+// (udfoerelse, saesonskifte, handel, auktion, udtagelse og trupskifte), goer det uanset
+// kontakten: systemets egne frigivelser (#9258) venter ogsaa, naar den er slukket.
 //
 // Pengene og ejerskabet sker i SQL (database/2026-11-15-8153-pending-rider-releases.sql):
 // order_rider_release_8153 (bestilling + gebyr i een transaktion under holdlaasen) og
@@ -84,18 +84,18 @@ export async function findActiveStageRaceForRider(supabase, riderId) {
 }
 
 /**
- * release-quote og release: null = kontakten er slukket, og ruten svarer som i dag.
- * Taendt: issue (409, frigivelsen er allerede bestilt) eller pendingRace (loebet,
- * frigivelsen venter paa, eller null = frigivelsen sker straks som i dag).
+ * release-quote og release: issue (409) = frigivelsen venter allerede, uanset kontakten
+ * (#9258). Ellers null = kontakten er slukket, og ruten svarer som i dag. Taendt:
+ * pendingRace (loebet, frigivelsen venter paa, eller null = den sker straks som i dag).
  *
  * @param {any} supabase
  * @param {string} riderId
  * @returns {Promise<null | { issue: null | { status: number, body: object }, pendingRace: { id: string, name: string|null } | null }>}
  */
 export async function releaseDeferContext8153(supabase, riderId) {
-  if (!(await isReleaseDeferEnabled(supabase))) return null;
   const pending = await getPendingReleaseForRider(supabase, riderId);
   if (pending) return { issue: pendingReleaseAlreadyOrderedIssue(pending.raceName), pendingRace: null };
+  if (!(await isReleaseDeferEnabled(supabase))) return null;
   return { issue: null, pendingRace: await findActiveStageRaceForRider(supabase, riderId) };
 }
 
@@ -156,9 +156,7 @@ export function pendingReleaseAlreadyOrderedIssue(raceName) {
 
 /**
  * Salg, bytte, auktion og transferliste: et delt praedikat ved siden af
- * getParkedRiderTradeIssue. Slukket kontakt: null uden opslag i tabellen (vagten paa
- * riders staar stadig imod, hvis en bestilling fra en taendt periode findes).
- * En laesefejl giver null: vagten i databasen er den haarde graense, dette er
+ * getParkedRiderTradeIssue. Uanset kontakten (#9258). En laesefejl giver null: vagten i databasen er den haarde graense, dette er
  * forklaringen til spilleren.
  *
  * @param {any} supabase
@@ -168,7 +166,6 @@ export function pendingReleaseAlreadyOrderedIssue(raceName) {
 export async function getPendingReleaseTradeIssue(supabase, riderId) {
   if (!riderId) return null;
   try {
-    if (!(await isReleaseDeferEnabled(supabase, { fresh: false }))) return null;
     const pending = await getPendingReleaseForRider(supabase, riderId);
     return pending ? pendingReleaseTradeIssue(pending.raceName) : null;
   } catch (err) {
@@ -210,8 +207,7 @@ export function pendingReleaseSquadIssue(raceName) {
 }
 
 /**
- * Forklaringen ved indgangen til trup-ruterne. Slukket kontakt: null uden opslag i
- * tabellen. En laesefejl giver null: vagten i databasen er den haarde graense.
+ * Forklaringen ved indgangen til trup-ruterne, uanset kontakten (#9258). En laesefejl giver null: vagten i databasen er den haarde graense.
  *
  * @param {any} supabase
  * @param {string|null|undefined} riderId
@@ -220,7 +216,6 @@ export function pendingReleaseSquadIssue(raceName) {
 export async function getPendingReleaseSquadIssue(supabase, riderId) {
   if (!riderId) return null;
   try {
-    if (!(await isReleaseDeferEnabled(supabase, { fresh: false }))) return null;
     const pending = await getPendingReleaseForRider(supabase, riderId);
     return pending ? pendingReleaseSquadIssue(pending.raceName) : null;
   } catch (err) {
@@ -298,7 +293,7 @@ export async function loadPendingReleasesForTeam(supabase, teamId) {
  * Udtagelse: en rytter med en aktiv bestilling kan ikke udtages til et andet loeb
  * end det, han koerer faerdigt (rettelse 6 i S6). Bindingen holder ham allerede ude
  * af overlappende loeb, saa "et andet loeb" er praecis "et loeb efter det
- * igangvaerende". Slukket kontakt eller tom trup: null uden opslag i tabellen.
+ * igangvaerende". Uanset kontakten (#9258). Tom trup: null uden opslag i tabellen.
  *
  * @param {any} supabase
  * @param {{ race: { id: string }, riderIds: string[] }} args
@@ -307,7 +302,6 @@ export async function loadPendingReleasesForTeam(supabase, teamId) {
 export async function getPendingReleaseSelectionIssue(supabase, { race, riderIds }) {
   const ids = [...new Set((riderIds || []).filter(Boolean))];
   if (!ids.length || !race?.id) return null;
-  if (!(await isReleaseDeferEnabled(supabase, { fresh: false }))) return null;
   const { data, error } = await supabase
     .from(PENDING_RELEASES_TABLE)
     .select("rider_id, race_id")
@@ -368,7 +362,7 @@ export async function countPendingReleasesForTransition(supabase) {
  * @param {any} supabase
  * @param {{ riderId: string, teamId: string, race: { id: string, name: string|null }, fee: number,
  *   feePayload: object, orderedBy: string|null, now?: Date, atRiskRiders?: Array<{ id: string }>,
- *   riderName?: string, notifyTeamOwner?: Function }} args
+ *   riderName?: string, notifyTeamOwner?: Function|null }} args
  * @returns {Promise<{ data: { pending: true, race: { id: string, name: string|null }, fee: number } } | { error: { status: number, body: object } }>}
  */
 export async function orderPendingRelease(supabase, {

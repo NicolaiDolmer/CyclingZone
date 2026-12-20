@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   addIncidentChaseLoss,
@@ -195,8 +195,8 @@ test("incidentProbability: daempes monotont af positioning-evnen, aldrig omvendt
   }
 });
 
-test("incidentProbability: fast-check — altid i [0,1], aldrig stigende med evnen (200 runs)", () => {
-  fc.assert(
+test("incidentProbability: fast-check — altid i [0,1], aldrig stigende med evnen (200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom("flat", "rolling", "climb", "descent", "cobbles" as const),
       fc.integer({ min: 0, max: 99 }),
@@ -467,8 +467,8 @@ const stageResultArb = fc
     return sorted.map((r, i) => stageResult(r.riderId, i + 1, r.timeSeconds));
   });
 
-test("applyThreeKmRuleToResults: fast-check — rank er altid 1..N, time_seconds-multiset uaendret (200 runs)", () => {
-  fc.assert(
+test("applyThreeKmRuleToResults: fast-check — rank er altid 1..N, time_seconds-multiset uaendret (200 runs)", async () => {
+  await fc.assert(
     fc.property(stageResultArb, fc.array(fc.string({ minLength: 1, maxLength: 6 }), { maxLength: 4 }), (results, maybeProtected) => {
       const knownIds = new Set(results.map((r) => r.rider_id));
       const events = maybeProtected.filter((id) => knownIds.has(id)).map((id) => protectedIncidentEvent(id));
@@ -504,8 +504,8 @@ function rolls(overrides: Partial<IncidentRolls> = {}): IncidentRolls {
 
 // ── (a) Mekanisk uheld kan ALDRIG give abandoned eller injury ────────────────
 
-test("#2944 (a): mekanisk uheld kan ALDRIG give abandoned eller injury — fast-check over 500 kombinationer", () => {
-  fc.assert(
+test("#2944 (a): mekanisk uheld kan ALDRIG give abandoned eller injury — fast-check over 500 kombinationer", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 0.999, noNaN: true }),
       fc.double({ min: 0, max: 0.999, noNaN: true }),
@@ -655,13 +655,13 @@ test("#2944 (c): maxIncidentsForField arver v3's andel + ceil-afrunding", () => 
   assert.equal(maxIncidentsForField(200, t), 10);
 });
 
-test("#2944 (c): fast-check — hooket overskrider ALDRIG etape-loftet, uanset feltstoerrelse og allerede loggede uheld", () => {
+test("#2944 (c): fast-check — hooket overskrider ALDRIG etape-loftet, uanset feltstoerrelse og allerede loggede uheld", async () => {
   const route = makeRoute("mountain", 200);
   const segment = flatSegment(50, 60);
   // Risiko 1 for alle: uden loftet ville ALLE ryttere faa et uheld.
   const hook = createIncidentHook(alwaysCrashTuning({ maxIncidentsFieldShare: INCIDENTS_EXTRA_TUNING.maxIncidentsFieldShare }));
 
-  fc.assert(
+  await fc.assert(
     fc.property(fc.integer({ min: 1, max: 60 }), fc.integer({ min: 0, max: 6 }), (fieldSize, alreadyLogged) => {
       const pairs: Array<[string, number]> = [];
       for (let i = 0; i < fieldSize; i += 1) pairs.push([`r${String(i).padStart(3, "0")}`, 50]);
@@ -704,8 +704,8 @@ test("#2944 (c): et opbrugt loft giver et UROERT state tilbage (samme reference)
 
 // ── (d) Hjaelper taet paa => STRENGT mindre tidstab ─────────────────────────
 
-test("#2944 (d): hjaelper i samme gruppe giver STRENGT mindre tidstab ved mekanisk uheld", () => {
-  fc.assert(
+test("#2944 (d): hjaelper i samme gruppe giver STRENGT mindre tidstab ved mekanisk uheld", async () => {
+  await fc.assert(
     fc.property(fc.double({ min: 0, max: 0.999, noNaN: true }), (magnitude) => {
       const base = { kind: 0, severity: 0.5, magnitude, injury: 0.5 };
       const withHelper = resolveIncident(base, { protectedByRule: false, helperNearby: true }, INCIDENTS_EXTRA_TUNING);
@@ -900,7 +900,7 @@ test("#4993: M10s foerste solo-split kolliderer IKKE med M2s foerste solo-split 
 // faelles makeGroupId-hjaelper) ville have produceret paa netop det tal.
 // ═══════════════════════════════════════════════════════════════════════════
 
-test("#4993: M10s id-navnerum kolliderer IKKE med en anden mekaniks id selv ved seq=500 (CodeRabbit-boundary)", () => {
+test("#4993: M10s id-navnerum kolliderer IKKE med en anden mekaniks id selv ved seq=500 (CodeRabbit-boundary)", async () => {
   const segmentIndex = 5;
   // Det praecise tal der ville have kollideret under det forkastede
   // `+500`-offset-forsoeg, HVIS en anden mekaniks lokale `seq` naaede 500.
@@ -919,7 +919,7 @@ test("#4993: M10s id-navnerum kolliderer IKKE med en anden mekaniks id selv ved 
   // producere (ikke kun det ene tal der ramte offset-forsoeget), er M10s
   // navnerummede id disjunkt — fordi "-m10-" aldrig kan forekomme i den
   // faelles `${kind}-${seq}`-formatering (seq er altid et rent tal).
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.nat({ max: 50 }),
       fc.nat({ max: 5000 }),
@@ -958,8 +958,8 @@ test("#4993: M10s id aliaser IKKE paa tvaers af segmenter naar seq >= 1000 (Code
   );
 });
 
-test("#4993: makeIncidentSoloGroupId er injektiv i (segmentIndex, seq) — fast-check, ingen oevre seq-graense", () => {
-  fc.assert(
+test("#4993: makeIncidentSoloGroupId er injektiv i (segmentIndex, seq) — fast-check, ingen oevre seq-graense", async () => {
+  await fc.assert(
     fc.property(
       fc.nat({ max: 200 }),
       fc.nat({ max: 5000 }),
@@ -1246,13 +1246,13 @@ test("#7008 s5_profiles_v2: et segment helt efter startvinduet er uaendret", () 
   assert.deepEqual(hook(v2.state, { ...v2.ctx, s5ProfilesV2: true }), hook(v1.state, v1.ctx));
 });
 
-test("#7008 incidentKmSpan: uden gulv hele segmentet; med gulv fra gulvet, og intet spand naar segmentet slutter foer", () => {
+test("#7008 incidentKmSpan: uden gulv hele segmentet; med gulv fra gulvet, og intet spand naar segmentet slutter foer", async () => {
   assert.deepEqual(incidentKmSpan({ from_km: 0, to_km: 0.8 }, false), { fromKm: 0, toKm: 0.8 });
   assert.equal(incidentKmSpan({ from_km: 0, to_km: 0.8 }, true), null);
   assert.equal(incidentKmSpan({ from_km: 0, to_km: INCIDENT_START_FLOOR_KM }, true), null);
   assert.deepEqual(incidentKmSpan({ from_km: 0, to_km: 20 }, true), { fromKm: INCIDENT_START_FLOOR_KM, toKm: 20 });
   assert.deepEqual(incidentKmSpan({ from_km: 30, to_km: 40 }, true), { fromKm: 30, toKm: 40 });
-  fc.assert(fc.property(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), fc.double({ min: 1.01, max: 200, noNaN: true }), (frac, toKm) => {
+  await fc.assert(fc.property(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), fc.double({ min: 1.01, max: 200, noNaN: true }), (frac, toKm) => {
     const km = incidentKmAt(incidentKmSpan({ from_km: 0, to_km: toKm }, true)!, frac);
     return km >= INCIDENT_START_FLOOR_KM && km <= Math.round(toKm * 100) / 100;
   }), { numRuns: 200 });

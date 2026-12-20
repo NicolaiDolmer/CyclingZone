@@ -21,11 +21,13 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
 import { useTranslation } from "react-i18next";
-import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, PageLoader, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import { PageHeader, Button, Segmented, EmptyState, ErrorState, SkeletonLines, FlagIcon, ChevronLeftIcon, forgetSelectionDraft } from "../components/planning/primitives.ts";
+import PlanningSkeleton from "../components/planning/PlanningSkeleton.tsx";
 import WeekBoard from "../components/planning/WeekBoard.tsx";
 import RaceList from "../components/planning/RaceList.tsx";
-import RaceWorkbench, { type RaceWorkbenchHandle } from "../components/planning/RaceWorkbench.tsx";
+import RaceWorkbench, { type RaceWorkbenchHandle, type RereadRace } from "../components/planning/RaceWorkbench.tsx";
 import UnsavedBar from "../components/planning/UnsavedBar.tsx";
 import RaceSheet from "../components/planning/RaceSheet.tsx";
 import { usePeakBoardData } from "../components/planning/PeakView.tsx";
@@ -35,12 +37,14 @@ import SelectionDeadlineReminder from "../components/planning/SelectionDeadlineR
 import { useSelectionReminder, refreshSelectionReminder } from "../hooks/useSelectionReminder.ts";
 import { usePlanningWorkbenchFlag } from "../lib/usePlanningWorkbenchFlag.ts";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
+import { timeoutSignal } from "../lib/timeoutSignal.ts";
 import I18nReadyGateBase from "../components/I18nReadyGate.jsx";
 import {
   boardDayFor,
   embeddedSurface,
   isPlanningView,
   leaveConfirmKey,
+  moveConfirmKey,
   paramsForMode,
   planningModeFrom,
   PLANNING_MODES,
@@ -72,6 +76,7 @@ import {
   createWriteGate,
   draftSummary,
   entriesFromSelection,
+  emptiedRaceCount,
   entriesWithDraft,
   raceSwitchStep,
   scopeRaces,
@@ -170,7 +175,7 @@ function Toggle({ pressed, onClick, children }: { pressed: boolean; onClick: () 
 
 export default function PlanningWorkbenchPage() {
   const flag = usePlanningWorkbenchFlag();
-  if (flag === null) return <PageLoader />;
+  if (flag === null) return <PlanningSkeleton />;
   if (flag === false) return <Navigate to="/planning" replace />; // kontakten er slukket: den nye rute findes ikke
   return <Workbench />;
 }
@@ -210,13 +215,20 @@ function Workbench() {
     writePref("view", next);
   }, []);
   const narrow = useNarrow();
+  // Har det aabne loebs taktik-fane en ugemt kladde? Fanen lever kun, mens fladen er monteret (#9504).
+  const [tacticsDraft, setTacticsDraft] = useState(false);
   // Mobil-arket er aabent, naar spilleren har trykket paa et loeb (aldrig af sig selv ved indlaesning).
   const [sheetOpen, setSheetOpen] = useState(false);
   // Arket kraever en liste at vaelge fra: er baade listen og ugeoversigten skjult, staar loebet paa siden.
-  const useSheet = narrow && (showList || showWeek);
+  // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
+  // layoutet staaende, til kladden er gemt eller kasseret, saa den ikke forsvinder uden spoergsmaal (#9504).
+  const wantSheet = narrow && (showList || showWeek);
+  const [useSheet, setUseSheet] = useState(wantSheet);
+  if (useSheet !== wantSheet && !tacticsDraft) setUseSheet(wantSheet);
   // #8350: paa computeren staar Taktik i fuld bredde (wireframe v6c); listen vises igen i Trup og Formtop.
   const listColumn = showList && (narrow || view !== "tactics");
   const useSheetRef = useRef(useSheet);
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   useSheetRef.current = useSheet;
   // Sidens skrive-laas: ÉT sted ejer "der er et kald i gang" (fladens gem, afmeld, masse-gem, assistenten).
   // Alle veje der sender eller anvender noget (gem, Handlinger, Fortryd, Gem, loebsskift) laeser den,
@@ -246,16 +258,28 @@ function Workbench() {
 
   // `quiet`: hent igen uden at rive siden ned (efter Saeson, Maaned eller dags-tavlen, hvor spilleren kan
   // have gemt trupper). En fejl her lader det viste staa; den naeste fulde hentning siger det hoejt.
-  const fetchSeason = useCallback(async ({ quiet = false }: { quiet?: boolean } = {}) => {
+  // Loeb holdet er meldt til igen ved at gemme en trup, staar ikke laengere som afmeldt.
+  const [rejoined, setRejoined] = useState<Set<string>>(() => new Set());
+  // Loeb holdet har meldt fra til her paa siden (knappen "Afmeld"), indtil sæsonoversigten hentes igen.
+  const [withdrawnHere, setWithdrawnHere] = useState<Set<string>>(() => new Set());
+  // #9504: et masse-gem fik intet svar, og saesonen er ikke hentet siden: tallene er maaske de gamle.
+  const seasonUnsure = useRef(false);
+  // #9504: blandet masse-gem uden svar paa afmeldingerne: er saesonen hentet igen bagefter? Kun saa viser
+  // listen serverens status, og kun saa maa teksten sige det.
+  const [withdrawReread, setWithdrawReread] = useState(false);
+  const fetchSeason = useCallback(async ({ quiet = false, signal }: { quiet?: boolean; signal?: AbortSignal } = {}) => {
     if (!quiet) setLoad({ state: "loading", payload: null });
     try {
-      const res = await loadSeasonOverview();
+      const res = await loadSeasonOverview(signal ? { signal, cache: "no-store" } : undefined);
       if (!res.ok || !res.data) {
         if (!quiet) setLoad({ state: "error", payload: null });
         return;
       }
       setLoad({ state: "ready", payload: res.data });
       setEntries(res.data.entries ?? []);
+      setRejoined(new Set());
+      setWithdrawnHere(new Set());
+      seasonUnsure.current = false;
     } catch {
       if (!quiet) setLoad({ state: "error", payload: null });
     }
@@ -267,6 +291,8 @@ function Workbench() {
   const boardDay = Number.parseInt(searchParams.get("day") ?? "", 10);
   const distributing = Number.isFinite(boardDay);
   const weekShown = mode === "week" && !distributing;
+  // Dags-tavlen viser andre holds startlister (Min division / Andre divisioner), ikke egne loeb.
+  const browsingStartLists = (searchParams.get("scope") ?? "mine") !== "mine";
 
   useEffect(() => {
     fetchSeason();
@@ -286,10 +312,6 @@ function Workbench() {
   const payload = load.payload;
   const allRaces = useMemo<SeasonRace[]>(() => payload?.races ?? [], [payload]);
   const dates = useMemo(() => dateIndex(payload?.dayDates ?? []), [payload]);
-  // Et loeb holdet er meldt til igen ved at gemme en trup, staar ikke laengere som afmeldt.
-  const [rejoined, setRejoined] = useState<Set<string>>(() => new Set());
-  // Loeb holdet har meldt fra til her paa siden (knappen "Afmeld"), indtil sæsonoversigten hentes igen.
-  const [withdrawnHere, setWithdrawnHere] = useState<Set<string>>(() => new Set());
   const withdrawn = useMemo(
     () => new Set<string>([...(payload?.withdrawnRaceIds ?? []), ...withdrawnHere].filter((id) => !rejoined.has(id))),
     [payload, rejoined, withdrawnHere],
@@ -380,6 +402,7 @@ function Workbench() {
   const selectRace = useCallback(
     (id: string, { toWeek = false }: { toWeek?: boolean } = {}) => {
       userPicked.current = true;
+      // eslint-disable-next-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
       setCloseAsk(false);
       setSheetOpen(true);
       setSearchParams(
@@ -447,9 +470,9 @@ function Workbench() {
     if (workbenchRef.current?.isDirty()) setCloseAsk(true);
     else setSheetOpen(false);
   };
-  const discardAndClose = () => {
+  const discardAndClose = async () => {
     if (gate.current()) return;
-    workbenchRef.current?.discard();
+    await workbenchRef.current?.discard();
     setCloseAsk(false);
     setSheetOpen(false);
   };
@@ -463,9 +486,9 @@ function Workbench() {
 
   const pendingRace = pendingId ? allRaces.find((r) => r.id === pendingId) : null;
   const stay = () => setPendingId(null);
-  const discardAndOpen = () => {
+  const discardAndOpen = async () => {
     if (gate.current()) return;
-    workbenchRef.current?.discard();
+    await workbenchRef.current?.discard();
     const id = pendingId;
     setPendingId(null);
     if (id) selectRace(id);
@@ -491,6 +514,39 @@ function Workbench() {
     setLoadVersion((v) => v + 1);
   }, [bulk]);
 
+  // Holdet er meldt fra eller til igen i dette loeb, indtil saesonen hentes igen.
+  const setRaceWithdrawn = useCallback((raceId: string, isOut: boolean) => {
+    setWithdrawnHere((cur) => {
+      const next = new Set(cur);
+      if (isOut) next.add(raceId);
+      else next.delete(raceId);
+      return next;
+    });
+    setRejoined((cur) => {
+      const next = new Set(cur);
+      if (isOut) next.delete(raceId);
+      else next.add(raceId);
+      return next;
+    });
+  }, []);
+
+  // Kassér efter et gem uden svar: listen viser det, serveren har, ogsaa om holdet er meldt fra (et gem melder
+  // det til igen). Kan loebet ikke hentes, hentes hele saesonen forfra, saa en gammel trup aldrig staar som gemt (#9504).
+  const onReread = useCallback(async (raceId: string, next: RereadRace | null) => {
+    if (!next) {
+      // Med tidsgraense: Kassér holder sidens laas, til listen er afstemt, og maa aldrig haenge.
+      const deadline = timeoutSignal(8000);
+      try {
+        return await fetchSeason({ signal: deadline.signal });
+      } finally {
+        deadline.dispose();
+      }
+    }
+    setEntries((cur) => replaceRaceEntries(cur, raceId, next.entries));
+    setRaceWithdrawn(raceId, next.withdrawn);
+    refreshSelectionReminder();
+  }, [fetchSeason, setRaceWithdrawn]);
+
   // ── Handlinger (variant B) ─────────────────────────────────────────────────
   // Omfanget og hvad hver handling ville aendre lige nu, i kladdens visning og inden for ét gems loft.
   const scopeCtx = useMemo(() => ({ allRaces, listRaces, checked, withdrawn: shownWithdrawn }), [allRaces, listRaces, checked, shownWithdrawn]);
@@ -505,7 +561,8 @@ function Workbench() {
       BULK_KINDS.map((kind) => {
         const targets = actionTargets(kind, races, { entries: shownEntries, withdrawn: shownWithdrawn, locks });
         const cap = capToRoom(targets.map((r) => r.id), draft, SELECTION_BULK_MAX);
-        return [kind, { ids: cap.ids, count: cap.ids.length, capped: cap.capped }];
+        const emptied = kind === "clear" ? emptiedRaceCount(cap.ids, shownEntries, locks) : 0;
+        return [kind, { ids: cap.ids, count: cap.ids.length, capped: cap.capped, emptied }];
       }),
     ) as Record<BulkKind, BulkPlan & { ids: string[] }>;
   }, [bulkScope, scopeCtx, shownEntries, shownWithdrawn, locks, draft]);
@@ -526,8 +583,9 @@ function Workbench() {
 
   // Gem kladden: trupperne i ét atomisk kald og afmeldingerne i ét (alt eller intet, PLANNING_CENTER_RULES
   // §1). Kaldet holder sidens skrive-laas, til den aabne flade har afstemt og hentet sin tilgaengelighed.
-  const saveDraft = () =>
-    bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
+  const saveDraft = async () => {
+    setWithdrawReread(false);
+    await bulk.save({ entries, locks }, async ({ selections, withdrawn: out }) => {
       setEntries((cur) => {
         let next = cur;
         for (const [raceId, sel] of selections) next = replaceRaceEntries(next, raceId, entriesFromSelection(raceId, sel));
@@ -547,6 +605,24 @@ function Workbench() {
       // Ryttere bundet i et ryddet loeb er nu fri: den aabne flade henter deres tilgaengelighed igen.
       await view?.refreshAvailability();
     });
+    if (!bulk.get().failure?.unsure) return;
+    // Intet svar: noget kan vaere gemt alligevel. Hent, hvad serveren har, saa Fortryd ikke viser de gamle trupper (#9504).
+    seasonUnsure.current = true;
+    await gate.run("read", async () => {
+      const deadline = timeoutSignal(8000);
+      await Promise.all([fetchSeason({ quiet: true, signal: deadline.signal }), workbenchRef.current?.reread()]);
+      deadline.dispose();
+    });
+    // Blandet gem, intet svar paa afmeldingerne: trupperne er gemt, og kladden har kun afmeldingerne tilbage.
+    // Er saesonen hentet, viser listen serverens status (teksten lover det), ikke kladdens "afmeldt".
+    if (bulk.get().failure?.partial && !seasonUnsure.current) {
+      bulk.drop([...bulk.draft().kinds].filter(([, k]) => k === "withdraw").map(([id]) => id));
+      setWithdrawReread(true);
+    }
+  };
+  const undoDraft = () => {
+    if (bulk.undo() && seasonUnsure.current) void fetchSeason();
+  };
 
   const failureText = (failure: BulkFailure): string => {
     const body = failure.body ?? {};
@@ -555,7 +631,11 @@ function Workbench() {
       ? tr("selection.errors.selection_rider_bound_named", { rider: conflict.rider_name ?? "", race: conflict.race_name ?? conflict.bound_race_name ?? "" })
       : tr([`selection.errors.${body.error || "generic"}`, "selection.errors.generic"]);
     if (failure.step === "assist") return t("bulk.assistError", { error: message });
+    // Intet svar paa afmeldingerne: de kan vaere gemt. Genlaesningen viser det, saa teksten maa ikke sige "ikke gemt".
+    // Er saesonen ikke hentet (endnu, eller det fejlede), viser listen kladden: saa siger teksten, at det er uvist.
+    if (failure.partial && failure.unsure) return t(withdrawReread ? "bulk.draft.errorWithdrawUnsure" : "bulk.draft.errorWithdrawUnknown");
     if (failure.partial) return t("bulk.draft.errorWithdraw", { error: message });
+    if (failure.unsure) return message; // intet svar: "Intet blev gemt" ville vaere et gaet
     const failed = allRaces.find((r) => r.id === body.race_id);
     return failed ? t("bulk.draft.errorIn", { race: failed.name, error: message }) : t("bulk.draft.error", { error: message });
   };
@@ -563,20 +643,9 @@ function Workbench() {
 
   const onWithdrawnChange = useCallback((raceId: string, isOut: boolean) => {
     bulk.drop([raceId]);
-    setWithdrawnHere((cur) => {
-      const next = new Set(cur);
-      if (isOut) next.add(raceId);
-      else next.delete(raceId);
-      return next;
-    });
-    setRejoined((cur) => {
-      const next = new Set(cur);
-      if (isOut) next.delete(raceId);
-      else next.add(raceId);
-      return next;
-    });
+    setRaceWithdrawn(raceId, isOut);
     refreshSelectionReminder();
-  }, [bulk]);
+  }, [bulk, setRaceWithdrawn]);
   // Samme fristboks som /planning: hvilke trupper mangler, og hvor lang tid er der til start.
   const { reminder } = useSelectionReminder();
   const toggleWeek = () => {
@@ -634,12 +703,18 @@ function Workbench() {
   const [seasonDirty, setSeasonDirty] = useState(false);
   const [boardDirty, setBoardDirty] = useState(false);
   const surface = embeddedSurface(mode, distributing);
+  // Siden spoerger selv; et ja gaelder ogsaa vagten for det skift, der foelger, saa der kun spoerges én gang.
   const confirmLeave = (to: EmbeddedSurface) => {
     const key = leaveConfirmKey(surface, to, { season: seasonDirty, board: boardDirty });
-    return !key || window.confirm(tr(key));
+    if (!key) return true;
+    const ok = window.confirm(tr(key));
+    if (ok) passNextMove();
+    return ok;
   };
+  // Samme spoergsmaal som vagten: ogsaa en taktik-kladde i mobil-arket, der lukker, naar Uge forlades.
   const requestMode = (next: PlanningMode) => {
-    if (!confirmLeave(embeddedSurface(next, false))) return;
+    if (!mayMove(`?${paramsForMode(searchParams, next).toString()}`)) return;
+    passNextMove();
     changeMode(next);
   };
   // Et loeb aabnet fra Saeson: til Uge med loebet valgt. Har det aabne loeb i Uge selv en ugemt trup,
@@ -654,7 +729,10 @@ function Workbench() {
     (date: string) => {
       const day = boardDayFor(date, dates);
       if (day == null) return;
-      if (workbenchRef.current?.isDirty() && !window.confirm(t("distribute.unsaved"))) return;
+      if (workbenchRef.current?.isDirty()) {
+        if (!window.confirm(t("distribute.unsaved"))) return;
+        passNextMove();
+      }
       setSearchParams(
         (prev) => {
           const p = new URLSearchParams(prev);
@@ -667,6 +745,33 @@ function Workbench() {
     },
     [dates, setSearchParams, t],
   );
+  // #9504: alle veje vaek fra siden (links, menuen, knapper, browserens tilbage) spoerger foerst, naar noget er
+  // ugemt: loebets trup eller taktik, en kladde fra Handlinger, Saeson-planen eller dags-tavlen.
+  const mayLeave = () =>
+    !(workbenchRef.current?.isDirty() || hasDraft || seasonDirty || boardDirty) || window.confirm(tr("racehub.leaveUnsaved"));
+  // Et nyt trin paa selve siden ("Andre divisioner", browserens tilbage og frem) kan skifte flade eller loeb.
+  const placeOf = (params: URLSearchParams) => {
+    const day = Number.parseInt(params.get("day") ?? "", 10);
+    const asked = params.get("race");
+    return {
+      surface: embeddedSurface(planningModeFrom(params.get("mode")), Number.isFinite(day)),
+      day: Number.isFinite(day) ? day : null,
+      scope: params.get("scope") ?? "mine",
+      raceId: (allRaces.find((r) => r.id === asked) ?? fallback)?.id ?? null,
+      week: planningModeFrom(params.get("mode")) === "week" && !Number.isFinite(day),
+    };
+  };
+  const mayMove = (search: string) => {
+    const key = moveConfirmKey(placeOf(searchParams), placeOf(new URLSearchParams(search)), {
+      season: seasonDirty,
+      board: boardDirty,
+      race: workbenchRef.current?.isDirty() ?? false,
+      draft: hasDraft,
+      sheet: useSheet && sheetOpen && tacticsDraft,
+    });
+    return !key || window.confirm(tr(key));
+  };
+  useLeaveGuard(mayLeave, mayMove);
   const closeDistribute = () => {
     const back: PlanningMode = searchParams.get("returnView") === "season" ? "season" : mode;
     requestMode(back);
@@ -735,10 +840,13 @@ function Workbench() {
           mobileColumns={mobileColumns}
           onMobileColumns={changeMobileColumns}
           onEdit={dropFromDraft}
+          draftKind={draft.kinds.get(selected.id) ?? null}
           gate={gate}
           onDirtyChange={setDirty}
           onSaved={onSaved}
+          onReread={onReread}
           onWithdrawnChange={onWithdrawnChange}
+          onTacticsDraftChange={setTacticsDraft}
           view={view}
           onView={changeView}
           today={today}
@@ -827,13 +935,13 @@ function Workbench() {
         )}
         {!useSheet && unsavedBar}
         <BulkDraftBar
-          summary={draftSummary(draft, entries)}
+          summary={draftSummary(draft, entries, locks)}
           hasDraft={hasDraft}
           busy={writing === "bulk"}
           locked={writing !== null}
           message={bulkMessage}
           messageTone={bulkState.failure ? "danger" : "neutral"}
-          onUndo={() => bulk.undo()}
+          onUndo={undoDraft}
           onSave={saveDraft}
         />
         {/* #8350: Taktik står i fuld bredde som wireframe v6c (planlaegning-1280): listen ved siden af
@@ -882,6 +990,7 @@ function Workbench() {
         {useSheet && sheetOpen && selected && weekShown && (
           <RaceSheet
             title={selected.name}
+            raceId={selected.id}
             position={sheetIndex >= 0 ? t("sheet.position", { n: sheetIndex + 1, total: sheetRaces.length }) : null}
             onPrev={prevRace ? () => requestSelect(prevRace.id) : null}
             onNext={nextRace ? () => requestSelect(nextRace.id) : null}
@@ -918,11 +1027,11 @@ function Workbench() {
             {searchParams.get("returnView") === "season" ? t("distribute.backSeason") : t("distribute.back")}
           </Button>
           <h2 className="text-[15px] font-semibold text-cz-1">
-            {dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
+            {browsingStartLists ? tr("browse.headingGeneric") : dayDate ? t("distribute.titleOn", { date: formatShortDate(dayDate, i18n.language) }) : t("distribute.title")}
           </h2>
         </div>
         <Suspense fallback={loader}>
-          <RaceHubBoard onDirtyChange={setBoardDirty} />
+          <RaceHubBoard onDirtyChange={setBoardDirty} rememberClears />
         </Suspense>
       </section>
     );

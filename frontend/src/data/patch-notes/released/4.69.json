@@ -1,0 +1,23 @@
+{
+  "version": "4.69",
+  "date": "2026-06-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Rider profiles",
+      "en": {
+        "title": "Power numbers on rider profiles (beta)",
+        "body": "Rider profiles now show a Cycling Zones preview (beta): physiological power numbers (FTP, VO2max, Zone 2, peak power and a 5s/15s/1min/5min power curve) plus derived abilities like climbing, sprint and time trial. It is calculated from current skills and does not affect race results yet."
+      },
+      "da": {
+        "title": "Effekttal på rytterprofiler (beta)",
+        "body": "Rytterprofiler viser nu et Cycling Zones-preview (beta): fysiologiske effekttal (FTP, VO2max, Zone 2, maksimal effekt og en 5s/15s/1min/5min effektkurve) plus udledte evner som klatring, sprint og enkeltstart. Det er beregnet ud fra nuværende evner og påvirker endnu ikke løbsresultater."
+      },
+      "refs": [
+        676
+      ]
+    }
+  ]
+}

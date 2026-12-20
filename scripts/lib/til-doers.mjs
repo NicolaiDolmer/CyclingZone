@@ -148,8 +148,8 @@ export function extractRefIssues(text) {
 
 /**
  * Patch notes: hvilke versioner har en note hvis refs indeholder issuet?
- * Laeser frontend/src/data/patchNotes.js som tekst (filen er data, ikke kode
- * vi vil importere i CI). check-patch-notes-coverage.js har ingen refs-logik
+ * Laeser de udgivne noter som tekst (readPatchesSource i
+ * frontend/src/data/patch-notes/store.mjs). check-patch-notes-coverage.js har ingen refs-logik
  * at genbruge, saa parseren bor her.
  */
 export function patchNoteVersionsFor(patchNotesText, n) {
@@ -291,7 +291,7 @@ function prLabel(pr) {
  * @param {Array} p.prs        [{number, state:'open'|'closed', merged:boolean}] der refererer issuet
  * @param {Array} [p.commits]  [{sha, subject}] main-commits med Refs/Closes #N
  * @param {Array} p.registry   parseRegistry(FEATURE_REGISTRY.yml)
- * @param {string} p.patchNotesText indholdet af frontend/src/data/patchNotes.js
+ * @param {string} p.patchNotesText de udgivne noter som tekst (readPatchesSource)
  * @param {false|string} p.helpChanged falsk, eller kilden der aendrede help.json (fx "PR #12")
  * @param {boolean} [p.internalOnly] alt leveret (mergede PR'er + direkte main-commits) roerte kun interne stier (#7827)
  * @param {boolean} [p.roadmapRef] en roadmap-raekke har issue_ref = issuet (#8793); ukendt = false
@@ -341,7 +341,7 @@ export function evaluateDoor({ issue, comments = [], prs = [], commits = [], reg
   if (helpChanged) autoResults[6] = auto('ok', `${helpChanged} ændrede help.json`);
   else autoResults[6] = auto('mangler', 'manuelt (help.json ikke ændret)', MANUAL_HINT);
 
-  // 7 Patch note: patchNotes.js har en note med refs N
+  // 7 Patch note: en udgivet note har refs N
   const versions = patchNoteVersionsFor(patchNotesText, n);
   if (versions.length) autoResults[7] = auto('ok', `patch note v${versions[0]}`);
   else autoResults[7] = auto('mangler', 'manuelt (ingen patch note med refs)', MANUAL_HINT);

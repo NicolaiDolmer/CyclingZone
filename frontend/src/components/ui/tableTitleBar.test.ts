@@ -33,8 +33,11 @@ test("table_control_used bærer kun side og kontrolnavn (aldrig værdier eller p
     item: "top3",
   });
   assert.deepEqual(tableControlPayload(undefined, "search"), { page: "unknown", control: "search" });
-  // Kun disse tre nøgler må findes i nyttelasten.
+  // #9329: om kolonnen blev vist eller skjult.
+  assert.deepEqual(tableControlPayload("team", "column", "salary", false), { page: "team", control: "column", item: "salary", shown: false });
+  // Kun disse nøgler må findes i nyttelasten.
   assert.deepEqual(Object.keys(tableControlPayload("p", "c", "i")).sort(), ["control", "item", "page"]);
+  assert.deepEqual(Object.keys(tableControlPayload("p", "c", "i", true)).sort(), ["control", "item", "page", "shown"]);
 });
 
 test("titellinjen logger table_control_used og sender aldrig søgetekst", () => {

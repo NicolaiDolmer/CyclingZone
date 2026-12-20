@@ -3,7 +3,7 @@
 // §8 beslutning 13 ("vejr-teknik", ny stat, foedes skjult).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   weatherAdjustedRiskBase,
@@ -55,8 +55,8 @@ test("weatherAdjustedRiskBase: regn ganger basis-risikoen op, sol lader den staa
   assert.ok(Math.abs(rainAdjusted - base * WEATHER_EXTRA_TUNING.rainIncidentRiskMultiplier) < 1e-9);
 });
 
-test("weatherAdjustedRiskBase: fast-check — altid clamped [0,1] for alle gyldige basis-sandsynligheder/vejrtyper (200 runs)", () => {
-  fc.assert(
+test("weatherAdjustedRiskBase: fast-check — altid clamped [0,1] for alle gyldige basis-sandsynligheder/vejrtyper (200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 1, noNaN: true }),
       fc.constantFrom(...KINDS),
@@ -82,8 +82,8 @@ test("weatherTechniqueDampening: strengt monoton stigende med teknik-vaerdien, a
   }
 });
 
-test("weatherTechniqueDampening: fast-check — aldrig negativ, clampet input [0,99] (200 runs)", () => {
-  fc.assert(
+test("weatherTechniqueDampening: fast-check — aldrig negativ, clampet input [0,99] (200 runs)", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: -50, max: 200 }), (raw) => {
       const d = weatherTechniqueDampening(raw, WEATHER_EXTRA_TUNING);
       assert.ok(d >= 0, `daempning ${d} < 0 for input ${raw}`);
@@ -102,8 +102,8 @@ test("weatherTechniqueProxy: vaegtet gennemsnit af descending+durability, aldrig
   assert.ok(mixed > 0 && mixed < 99);
 });
 
-test("weatherTechniqueProxy: fast-check — altid inden for [0,99] for gyldige evne-input (200 runs)", () => {
-  fc.assert(
+test("weatherTechniqueProxy: fast-check — altid inden for [0,99] for gyldige evne-input (200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 99 }),
       fc.integer({ min: 0, max: 99 }),
@@ -155,8 +155,8 @@ test("weatherCpPenalty: vind-straffen skalerer med rutens wind_exposure og forsv
   assert.ok(at(1) > at(0.5));
 });
 
-test("weatherCpMultiplier: ALTID i (0, 1] — vejr kan aldrig HAEVE en rytters troeskel (fast-check, 400 runs)", () => {
-  fc.assert(
+test("weatherCpMultiplier: ALTID i (0, 1] — vejr kan aldrig HAEVE en rytters troeskel (fast-check, 400 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom(...KINDS),
       fc.constantFrom(...SEGMENT_KINDS),

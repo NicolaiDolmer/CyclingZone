@@ -23,6 +23,7 @@ import {
 function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTeamId = null, raceWithdrawals = [], unreleasableRiderIds = [], erroringRiderIds = [] } = {}) {
   const listingUpdates = [];
   const riderUpdates = [];
+  const pendingReleases = [];
 
   function builder(table) {
     const b = {
@@ -32,11 +33,14 @@ function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTe
       __select: "",
       select(c) { b.__select = c || ""; return b; },
       eq(col, val) { b.__filters[col] = val; return b; },
+      is(col, val) { b.__filters[`is:${col}`] = val; return b; },
       neq(col, val) { b.__filters[`neq:${col}`] = val; return b; },
       gt(col, val) { b.__filters[`gt:${col}`] = val; return b; },
       in(col, vals) { b.__filters[`in:${col}`] = vals; return b; },
       not() { return b; },
       order() { return b; },
+      or() { return b; },
+      insert() { return Promise.resolve({ error: null }); },
       update(patch) { b.__op = "update"; b.__patch = patch; return b; },
       delete() { b.__op = "delete"; return b; },
       // #5636: loadWithdrawnPairs (chunked .in + .range) — race_withdrawals
@@ -85,7 +89,13 @@ function makeMockSupabase({ activeStageRaceRiderIds = [], activeStageRaceEntryTe
     return b;
   }
 
-  return { supabase: { from: builder }, listingUpdates, riderUpdates };
+  // #9258: databasen skriver den ventende frigivelse (defer_system_release_9258).
+  const rpc = async (name, args) => {
+    assert.equal(name, "defer_system_release_9258");
+    pendingReleases.push({ rider_id: args.p_rider_id, team_id: args.p_team_id, race_id: args.p_race_id });
+    return { data: { status: "pending" }, error: null };
+  };
+  return { supabase: { from: builder, rpc }, listingUpdates, riderUpdates, pendingReleases };
 }
 
 function makeNotifyRecorder(behavior = () => ({ delivered: true })) {
@@ -128,7 +138,7 @@ test("frigiver PRÆCIS de kandidater fetchExpiredContractRiders returnerer — t
     fetchExpiredContractRiders: async () => candidates,
   });
 
-  assert.deepEqual(stats, { candidates: 2, released: 2, deferredByRacing: 0, notified: 1, notifyFailed: 0, failed: 0, youthNormalized: 0 });
+  assert.deepEqual(stats, { candidates: 2, released: 2, deferredByRacing: 0, deferredByTrade: 0, notified: 1, notifyFailed: 0, failed: 0, youthNormalized: 0 });
   assert.equal(riderUpdates.length, 2, "begge kandidater fik en update-kald");
   for (const u of riderUpdates) {
     assert.deepEqual(u.patch, {
@@ -153,8 +163,8 @@ test("#8015: an entire human roster can expire to zero without a minimum check",
   for(const row of riderUpdates) assert.equal(row.patch.team_id,null);
 });
 
-test("ryttere midt i et AKTIVT fleretape-løb udskydes (kan ikke parkeres, samme #1995/#2617-begrænsning som squadEnforcement)", async () => {
-  const { supabase, riderUpdates } = makeMockSupabase({ activeStageRaceRiderIds: ["r-racing"] });
+test("ryttere midt i et AKTIVT fleretape-løb får en ventende frigivelse i stedet (#9258)", async () => {
+  const { supabase, riderUpdates, pendingReleases } = makeMockSupabase({ activeStageRaceRiderIds: ["r-racing"] });
   const { notify } = makeNotifyRecorder();
 
   const candidates = [
@@ -174,6 +184,8 @@ test("ryttere midt i et AKTIVT fleretape-løb udskydes (kan ikke parkeres, samme
   assert.equal(stats.released, 1);
   assert.equal(riderUpdates.length, 1, "kun den ikke-racende rytter opdateres");
   assert.equal(riderUpdates[0].riderId, "r-free");
+  assert.equal(stats.failed, 0);
+  assert.deepEqual(pendingReleases, [{ rider_id: "r-racing", team_id: "t1", race_id: "race-active-1" }]);
 });
 
 test("#5636: rytter hvis hold har afmeldt løbet frigives ALLIGEVEL (afmeldt ≠ i aktivt løb)", async () => {
@@ -259,7 +271,7 @@ test("ingen kandidater → nul-stats, ingen writes", async () => {
     fetchExpiredContractRiders: async () => [],
   });
 
-  assert.deepEqual(stats, { candidates: 0, released: 0, deferredByRacing: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 });
+  assert.deepEqual(stats, { candidates: 0, released: 0, deferredByRacing: 0, deferredByTrade: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 });
   assert.equal(riderUpdates.length, 0);
   assert.equal(calls.length, 0);
 });
@@ -271,7 +283,7 @@ test("ugyldigt seasonNumber → nul-stats uden at røre DB'en", async () => {
     supabase, seasonNumber: NaN,
     fetchExpiredContractRiders: async () => { fetchCalled = true; return []; },
   });
-  assert.deepEqual(stats, { candidates: 0, released: 0, deferredByRacing: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 });
+  assert.deepEqual(stats, { candidates: 0, released: 0, deferredByRacing: 0, deferredByTrade: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 });
   assert.equal(fetchCalled, false, "guard-clause skal returnere FØR fetch — ingen unødig DB-tur");
 });
 
@@ -359,7 +371,7 @@ test("fetchExpiredContractRiders-fejl hænger tomme partialStats på errors (int
   );
 
   assert.match(err.message, /season lookup boom/);
-  assert.deepEqual(err.partialStats, { candidates: 0, released: 0, deferredByRacing: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 });
+  assert.deepEqual(err.partialStats, { candidates: 0, released: 0, deferredByRacing: 0, deferredByTrade: 0, notified: 0, notifyFailed: 0, failed: 0, youthNormalized: 0 });
 });
 
 test("getRidersInActiveStageRace-fejl hænger partialStats med kendt candidates-tal på errors", async () => {

@@ -40,6 +40,8 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   onShowSquad: () => void;
   /** Kan fanens gem trykkes lige nu (der er en kladde, intet kald koerer)? Hovedets knap foelger det. */
   onCanSave?: (canSave: boolean) => void;
+  /** Har fanen en ugemt taktik-kladde? Ogsaa naar dens gem ikke kan trykkes (#9504). */
+  onDirtyChange?: (dirty: boolean) => void;
 }>(function TacticsView({
   raceId,
   profiles,
@@ -50,6 +52,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
   squadVersion,
   onShowSquad,
   onCanSave,
+  onDirtyChange,
 }, ref) {
   const boxRef = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => ({
@@ -77,7 +80,7 @@ const TacticsView = forwardRef<TacticsViewHandle, {
       onCanSave(false);
     };
   }, [onCanSave, savedCount]);
-  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad }} />;
+  return <TacticsBody boxRef={boxRef} {...{ raceId, profiles, stageIndex, isStageRace, squadDirty, savedCount, squadVersion, onShowSquad, onDirtyChange }} />;
 });
 
 export default TacticsView;
@@ -92,6 +95,7 @@ function TacticsBody({
   savedCount,
   squadVersion,
   onShowSquad,
+  onDirtyChange,
 }: {
   boxRef: RefObject<HTMLDivElement | null>;
   /** Taeller op ved hvert gemt trup-skift, saa fanen henter den nye trup. */
@@ -105,6 +109,7 @@ function TacticsBody({
   /** Antal ryttere i den gemte trup. */
   savedCount: number;
   onShowSquad: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation("planning");
   const profileByStage = useMemo(() => {
@@ -151,6 +156,7 @@ function TacticsBody({
             profileByStage={profileByStage}
             stage={isStageRace ? stageNumber : null}
             hideStagePicker={isStageRace}
+            onDirtyChange={onDirtyChange}
           />
         </TacticsLayoutContext.Provider>
       </div>

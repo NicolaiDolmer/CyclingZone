@@ -2955,7 +2955,8 @@
         "stage_number",
         "timeline_version",
         "events",
-        "created_at"
+        "created_at",
+        "rider_track"
       ]
     },
     "race_team_orders": {

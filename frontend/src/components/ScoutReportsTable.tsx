@@ -34,6 +34,7 @@ type Scouting = {
   levelFor: (id: string) => number;
   maxLevel?: number;
   teamId?: string | null;
+  ownRidersLearnOnly?: boolean;
 };
 
 type RiderInfo = {
@@ -268,7 +269,10 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       sortKey: "_level",
       numeric: true,
       compact: true,
-      render: (r: (typeof rows)[number]) => <span className="text-cz-2 tabular-nums">{t("reports.levelOf", { level: r._level, max: maxLevel })}</span>,
+      // #8024: med kontakten tændt viser egne ryttere aldrig "x of 3"; linjen står i tooltip'en.
+      render: (r: (typeof rows)[number]) => (r._own && scouting.ownRidersLearnOnly
+        ? <span className="text-cz-3" title={t("scouting:potentialEstimate.learnOwnRiders")}>—</span>
+        : <span className="text-cz-2 tabular-nums">{t("reports.levelOf", { level: r._level, max: maxLevel })}</span>),
     },
     {
       key: "source",

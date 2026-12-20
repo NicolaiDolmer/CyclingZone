@@ -1,0 +1,62 @@
+{
+  "version": "7.382",
+  "date": "2026-10-26",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "Form peaks count in races",
+        "body": "A form window you plan in the Form plan now lifts your rider in the races inside the window, with a small dip afterwards. Riders outside a window race as before."
+      },
+      "da": {
+        "title": "Formtoppe tæller i løbene",
+        "body": "Et formvindue, du planlægger i Formplan, løfter nu din rytter i løbene inde i vinduet, med et lille dyk bagefter. Ryttere uden for et vindue kører som før."
+      },
+      "refs": [
+        6156,
+        6818
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Race engine",
+      "en": {
+        "title": "Races closer to real cycling",
+        "body": "From season 5 the peloton lets a harmless breakaway go and chases a dangerous one. Mountain and points jerseys go to riders who hunt them, and riders now abandon now and then after crashes or fatigue, mostly helpers."
+      },
+      "da": {
+        "title": "Løbene ligner rigtig cykelsport mere",
+        "body": "Fra sæson 5 lader feltet et ufarligt udbrud gå og jager et farligt. Bjerg- og pointtrøjer går til ryttere, der jager dem, og ryttere udgår nu og da efter styrt eller træthed, mest hjælpere."
+      },
+      "refs": [
+        6804,
+        6937,
+        6938,
+        2757,
+        6486
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "en": {
+        "title": "Extreme fatigue can make a rider ill",
+        "body": "A rider whose fatigue has been extreme several days in a row can fall ill at the evening update. He misses a few race days and you get a message from the doctor. A medical department lowers the risk."
+      },
+      "da": {
+        "title": "Ekstrem træthed kan gøre en rytter syg",
+        "body": "En rytter, hvis træthed har været ekstrem flere dage i træk, kan blive syg ved aftenens opdatering. Han misser nogle løbsdage, og du får besked fra lægen. En medicinsk afdeling sænker risikoen."
+      },
+      "refs": [
+        6938
+      ]
+    }
+  ]
+}

@@ -35,12 +35,16 @@ export const SCOUTING_CONFIG = Object.freeze({
 // Udled scout-state for ÉT hold ud fra dets scout_actions-rows.
 //   rows           : [{ rider_id, season_id }, ...]  (kun dette holds rows)
 //   activeSeasonId : den aktive sæsons id (slots tælles kun her)
-// Returnerer { slots:{total,used,remaining}, maxLevel, levels:{<rider_id>:level} }.
+// Returnerer { slots:{total,used,remaining}, maxLevel, levels:{<rider_id>:level}, looks:{<rider_id>:antal} }.
+// #8878: levels er niveauet (capped på maxLevel), looks er det faktiske antal kig. De er
+// ens, indtil holdet kigger igen på en fuldt scoutet rytter; kun looks må vises som antal.
 export function deriveScoutState(rows, activeSeasonId, cfg = SCOUTING_CONFIG) {
   const levels = {};
+  const looks = {};
   let used = 0;
   for (const row of rows ?? []) {
     const rid = row.rider_id;
+    looks[rid] = (looks[rid] ?? 0) + 1;
     levels[rid] = Math.min((levels[rid] ?? 0) + 1, cfg.maxLevel);
     if (activeSeasonId != null && row.season_id === activeSeasonId) used++;
   }
@@ -49,6 +53,7 @@ export function deriveScoutState(rows, activeSeasonId, cfg = SCOUTING_CONFIG) {
     slots: { total, used, remaining: Math.max(0, total - used) },
     maxLevel: cfg.maxLevel,
     levels,
+    looks,
   };
 }
 

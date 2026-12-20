@@ -1,0 +1,95 @@
+{
+  "version": "7.436",
+  "date": "2026-11-12",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "The offline page tries the real login check",
+        "body": "If loading the app fails, the offline page now tries the real login check. The logo shows offline, and the Try again button is bigger on mobile."
+      },
+      "da": {
+        "title": "Offline-siden prøver det rigtige login-tjek",
+        "body": "Hvis appen ikke kan hentes, prøver offline-siden nu det rigtige login-tjek. Logoet vises offline, og Prøv igen-knappen er større på mobil."
+      },
+      "refs": [
+        8021,
+        6584
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "A real error message when the database is down",
+        "body": "When the database is down, you now get a real error message instead of \"No team found\"."
+      },
+      "da": {
+        "title": "En rigtig fejlbesked, når databasen er nede",
+        "body": "Når databasen er nede, får du nu en rigtig fejlbesked i stedet for \"No team found\"."
+      },
+      "refs": [
+        7935
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Interface",
+      "en": {
+        "title": "A new front page",
+        "body": "cyclingzone.org has a new front page with real screenshots of the game."
+      },
+      "da": {
+        "title": "En ny forside",
+        "body": "cyclingzone.org har fået en ny forside med rigtige billeder fra spillet."
+      },
+      "refs": [
+        6665,
+        1369
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "en": {
+        "title": "Board mandates follow the season",
+        "body": "Board mandates now follow the season for parked and frozen teams, and a team that returns gets a mandate."
+      },
+      "da": {
+        "title": "Bestyrelsens mandater følger sæsonen",
+        "body": "Bestyrelsens mandater følger nu sæsonen for parkerede og frosne hold, og et hold, der vender tilbage, får et mandat."
+      },
+      "refs": [
+        7494,
+        6773
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Notifications",
+      "en": {
+        "title": "Cleaner contract warnings",
+        "body": "Contract warnings no longer show a raw team code, and their line breaks are right."
+      },
+      "da": {
+        "title": "Rene kontraktvarsler",
+        "body": "Kontraktvarsler viser ikke længere en rå holdkode, og linjeskiftene er rigtige."
+      },
+      "refs": [
+        7549,
+        7337
+      ]
+    }
+  ]
+}

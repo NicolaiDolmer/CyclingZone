@@ -1,0 +1,45 @@
+{
+  "version": "2.59",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Mobil quick-nav",
+        "body": "Mobil quick-nav: fast bundmenu på mobil med direkte adgang til Dashboard, Indbakke, Marked, Ryttere og Mit Hold (#66)."
+      },
+      "refs": [
+        66
+      ]
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Menuen skifter automatisk position når DeadlineDayTic…",
+        "body": "Menuen skifter automatisk position når DeadlineDayTicker er aktiv, så den aldrig dækker tickeren."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Aktiv destination fremhæves med accent-farven (guld)…",
+        "body": "Aktiv destination fremhæves med accent-farven (guld) og fungerer i lys og mørk tema."
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Auktion-bud",
+        "body": "Auktion-bud: Bud-feltet kan nu ryddes uden at hoppe tilbage til minimum-budet, og Byd-knappen forbliver disabled indtil et gyldigt bud er indtastet (#18)."
+      },
+      "refs": [
+        18
+      ]
+    }
+  ]
+}

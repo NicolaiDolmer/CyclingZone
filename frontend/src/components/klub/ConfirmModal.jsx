@@ -7,6 +7,11 @@ import { Modal, Button } from "../ui";
 // Bygger på den delte Modal (footer = primær bekræft + sekundær annullér).
 // #2718-sweep: `error` er tilføjet fordi et fejlet køb tidligere lukkede dialogen
 // uden et ord — spilleren så gold blive stående og troede knappen var død.
+//
+// #9447 (TASTE P4): dialogtitlen står i sentence case i Inter Tight som
+// StaffPanel, aldrig i Bebas. Bebas er kun hero-navnet.
+export const DIALOG_TITLE_CLASS = "font-data text-lg font-bold leading-tight tracking-[-0.01em] text-cz-1";
+
 export default function ConfirmModal({ open, title, lines = [], note, confirmLabel, onConfirm, onClose, busy, error = null }) {
   const { t } = useTranslation("klub");
   return (
@@ -14,6 +19,7 @@ export default function ConfirmModal({ open, title, lines = [], note, confirmLab
       open={open}
       onClose={onClose}
       title={title}
+      titleClassName={DIALOG_TITLE_CLASS}
       size="sm"
       footer={
         <>

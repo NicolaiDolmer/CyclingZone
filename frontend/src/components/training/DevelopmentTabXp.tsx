@@ -124,6 +124,7 @@ function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, rac
         racingToday: racingToday?.[r.id] != null,
       };
     });
+    // eslint-disable-next-line react-hooks/purity -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
     return buildDevelopmentRows({ runs: runs as XpReceipt[], riders, todayKey: copenhagenDayKey(Date.now()), seasonGains });
   }, [fixture, runs, roster, estimateFor, seasonGains, racingToday, ageFor]);
 
@@ -397,8 +398,7 @@ const BASE_COLS = 9;
 const NATURAL_CELL_PAD = 24; // px-3 on both sides
 
 /** #9447: width of the natural-type column, at least OPTIONAL_WIDTH.natural, else the widest name shown. */
-function useNaturalColumnWidth(enabled: boolean, deps: readonly unknown[]) {
-  const ref = useRef<HTMLTableElement>(null);
+function useNaturalColumnWidth(ref: React.RefObject<HTMLTableElement | null>, enabled: boolean, rows: DevRow[], language: string) {
   const [width, setWidth] = useState(OPTIONAL_WIDTH.natural);
   useLayoutEffect(() => {
     if (!enabled) return undefined;
@@ -414,8 +414,8 @@ function useNaturalColumnWidth(enabled: boolean, deps: readonly unknown[]) {
     // Web fonts can arrive after the first layout; measure again once they have.
     document.fonts?.ready.then(measure).catch(() => undefined);
     return () => { alive = false; };
-  }, [enabled, ...deps]);
-  return { ref, width };
+  }, [ref, enabled, rows, language]);
+  return { width };
 }
 
 function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; sort: SortState; onSort: (k: SortKey) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
@@ -426,11 +426,12 @@ function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus
   const showRole = columns.has("role");
   const show30 = columns.has("rating30");
   const { i18n } = useTranslation();
-  const natural = useNaturalColumnWidth(showNatural, [rows, i18n.language]);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const natural = useNaturalColumnWidth(tableRef, showNatural, rows, i18n.language);
   const minWidth = BASE_MIN_WIDTH + [...columns].reduce((sum, key) => sum + (key === "natural" ? natural.width : OPTIONAL_WIDTH[key]), 0);
   const colCount = BASE_COLS + columns.size;
   return (
-    <table ref={natural.ref} className="w-full table-fixed text-xs" style={{ minWidth }} data-sortable data-testid="development-xp-table">
+    <table ref={tableRef} className="w-full table-fixed text-xs" style={{ minWidth }} data-sortable data-testid="development-xp-table">
       <thead>
         <tr className="border-b border-cz-border">
           <th className="w-[44px]"><span className="sr-only">{t("developmentXp.abilitiesCol")}</span></th>

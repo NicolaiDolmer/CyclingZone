@@ -302,7 +302,8 @@ test('#6924: season-end API at 18:00 with no registrations reaches the claim', a
 function runRealTransitionPrefix({ DateConstructor = Date, onWrites = async () => ({ reachedFirstWrite: true }) } = {}) {
   const source = readFileSync(new URL('./seasonTransition.js', import.meta.url), 'utf8');
   const start = source.indexOf('export async function transitionToNextSeason(');
-  const end = source.indexOf('\nasync function runSeasonTransitionSteps(', start);
+  const end = source.indexOf('\nexport async function runSeasonTransitionSteps(', start);
+  assert.ok(start >= 0 && end > start, 'transitionToNextSeason blev ikke fundet i seasonTransition.js');
   const entry = source.slice(start, end).replace('export async function', 'async function');
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const run = new AsyncFunction('buildTransitionPlan', 'assessFinalTrainingDateSettlement', 'args',

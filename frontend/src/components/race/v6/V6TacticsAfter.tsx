@@ -81,7 +81,7 @@ function Line({ t, line }: { t: TFn; line: StepLine }) {
   return (
     <span className="block">
       {t(line.key, line.params ?? {})}
-      {line.km != null && <span className="ml-1.5 font-data text-2xs text-cz-3 tabular-nums whitespace-nowrap">{t("racePageV6.tacticsAfter.km", { km: Math.round(line.km) })}</span>}
+      {line.km != null && <span className="ms-1.5 font-data text-2xs text-cz-3 tabular-nums whitespace-nowrap">{t("racePageV6.tacticsAfter.km", { km: Math.round(line.km) })}</span>}
     </span>
   );
 }

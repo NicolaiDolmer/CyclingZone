@@ -1,0 +1,43 @@
+{
+  "version": "3.17",
+  "date": "2026-05-11",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Økonomi-panel taler dansk nu",
+      "da": {
+        "title": "Økonomi-panel taler dansk nu",
+        "body": "Admin · Felterne `Reason code`, `Actor type`, `Source path` og `Action type` vises som danske labels (fx \"Sponsorindtægt (sæsonstart)\" i stedet for `season_start_sponsor`, \"Automatisk job\" i stedet for `cron`, \"Auktion. Udbetaling til sælger\" i stedet for `auctionFinalization.finalizeAuctionRecord.seller`)."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Økonomi-panel taler dansk nu",
+      "da": {
+        "title": "Økonomi-panel taler dansk nu",
+        "body": "Admin · Detalje-modalen er omdøbt: `Reason code` → Begivenhed, `Actor type` → Hvem udløste, `Source path` → Kilde i koden, `Idempotency key` → Sikrings-nøgle. Den tekniske enum-værdi vises stadig i parentes så devs kan korrelere med kode/logs."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Økonomi-panel taler dansk nu",
+      "da": {
+        "title": "Økonomi-panel taler dansk nu",
+        "body": "Admin · Kolonneoverskrifter (`Reason`, `Actor`, `Source path`, `Action`) er omdøbt til Begivenhed, Udløst af, Kilde i koden, Handling."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Økonomi-panel taler dansk nu",
+      "da": {
+        "title": "Økonomi-panel taler dansk nu",
+        "body": "Ingen DB- eller API-ændringer. Kun visning."
+      }
+    }
+  ]
+}

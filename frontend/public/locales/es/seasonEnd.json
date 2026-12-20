@@ -85,7 +85,8 @@
     "gcWins": "Victorias GC",
     "jerseys": "Maillots",
     "points": "Puntos",
-    "progression": "Evolución"
+    "progression": "Evolución",
+    "progressionEmpty": "Hacen falta 2 carreras"
   },
   "you": "Tú",
   "promotion": "Sube",

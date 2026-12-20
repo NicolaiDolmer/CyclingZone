@@ -31,6 +31,7 @@ import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
 import { fetchAllRows, fetchAllRowsChunkedIn } from "./supabasePagination.js";
 import { captureException } from "./sentry.js";
 import { getRankingRefreshWorkState } from "./rankingRefreshWork.ts";
+import { rankingTableFor, resolveRankingBatchSource6765 } from "./rankingRead7664.js";
 
 export const CHAMPION_JERSEYS_FLAG_KEY = "champion_jerseys_7824";
 
@@ -278,13 +279,22 @@ export async function runChampionTitles({ supabase, now }) {
   if (await titlesExist(supabase, seasonNumber)) return { ran: false, skipped: "already_computed" };
   // Titlerne skrives én gang og regnes aldrig om, så ranglisten skal være opdateret
   // med alle resultater først. Venter en opdatering, prøver næste time igen.
-  const refresh = await getRankingRefreshWorkState(supabase, now);
-  if (refresh.pending) return { ran: false, skipped: "ranking_refresh_pending", seasonNumber };
+  // #6765 punkt 4: med reservens vagt taendt vaelger kildevalget tabellerne, og
+  // kun en kilde med alle kendte aendringer bruges. Vagten slukket (null):
+  // matviews efter en kvitteret refresh, som foer.
+  const choice = await resolveRankingBatchSource6765(supabase, { now: () => now.getTime() });
+  if (choice) {
+    if (!choice.complete) return { ran: false, skipped: "ranking_refresh_pending", seasonNumber };
+  } else {
+    const refresh = await getRankingRefreshWorkState(supabase, now);
+    if (refresh.pending) return { ran: false, skipped: "ranking_refresh_pending", seasonNumber };
+  }
+  const rankingTable = (name) => rankingTableFor(name, choice?.source);
 
   const [seniorRows, u23Rows, countries] = await Promise.all([
-    fetchAllRows(() => supabase.from("rider_rankings_mv").select(RANKING_COLUMNS)
+    fetchAllRows(() => supabase.from(rankingTable("rider_rankings_mv")).select(RANKING_COLUMNS)
       .eq("season_id", source.id).order("rider_id")),
-    fetchAllRows(() => supabase.from("youth_rider_rankings_mv").select(RANKING_COLUMNS)
+    fetchAllRows(() => supabase.from(rankingTable("youth_rider_rankings_mv")).select(RANKING_COLUMNS)
       .eq("season_id", source.id).eq("squad", "u23").order("rider_id")),
     fetchAllRows(() => supabase.from("countries").select("iso2, continent").order("iso2")),
   ]);

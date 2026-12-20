@@ -1,0 +1,29 @@
+{
+  "version": "2.60",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Tidszone-fix",
+        "body": "Tidszone-fix: Auktionsvinduerne (hverdage 16–22, weekend 08–23) beregnes nu eksplicit i Europe/Copenhagen og håndterer CEST/CET korrekt. Auktioner slutter på de forventede tidspunkter uanset hvilken tidszone serveren kører i (#7)."
+      },
+      "refs": [
+        7
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Auktioner · Countdown viser nu det absolutte sluttids…",
+        "body": "Auktioner · Countdown viser nu det absolutte sluttidspunkt med tidszone-label (f.eks. '21:00 CEST') under nedtællingen, så managere kan se præcist hvornår auktionen slutter (#7)."
+      },
+      "refs": [
+        7
+      ]
+    }
+  ]
+}

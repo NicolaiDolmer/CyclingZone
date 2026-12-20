@@ -17,6 +17,7 @@ import PlannerDrawer from "../components/planner/PlannerDrawer";
 import PlannerSquad from "../components/planner/PlannerSquad";
 import PlannerStatusLine from "../components/planner/PlannerStatusLine";
 import PlannerAssistantCard from "../components/planner/PlannerAssistantCard";
+import { isPreviousDateSettlingError } from "../lib/previousDateSettling.ts"; // #9435
 
 // #3086: Squad er default — listen er indgangen, brættet er overblikket.
 // #3102 etape 3: races-fanen er nedlagt (kontrakten) — den scannbare løbsliste
@@ -185,7 +186,7 @@ export default function SeasonPlannerPage() {
 
   const runMutation = async (fn, okText) => {
     const res = await fn();
-    if (!res.ok) setToast({ kind: "error", text: errText(res.error) });
+    if (!res.ok) { if (!isPreviousDateSettlingError(res)) setToast({ kind: "error", text: errText(res.error) }); } // #9435: kun striben
     else if (okText) setToast({ kind: "ok", text: okText });
     return res;
   };
