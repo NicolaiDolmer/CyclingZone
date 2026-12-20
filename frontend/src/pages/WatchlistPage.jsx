@@ -35,6 +35,7 @@ import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
+import { watchlistHiddenColumns } from "./watchlistColumns.ts";
 
 // Stat-kolonner = de 15 CZ-evner (delt config lib/abilities.js, importeret som STATS).
 // #1529: erstattede de 14 PCM stat_*-kolonner — visningen viser nu evner.
@@ -59,7 +60,7 @@ function RowControl({ block, children }) {
 }
 
 // #9329 (TASTE P25 punkt 5): kolonnearkets kolonner i arkets rækkefølge og
-// grupper. Navnet og rækkehandlingen er låst. Nøglerne er også det, kontovalget
+// grupper. Navnet er låst. Nøglerne er også det, kontovalget
 // gemmer under `table_hidden_columns_watchlist`.
 const SHEET_COLUMNS = [
   { key: "nation", group: "rider" },
@@ -76,9 +77,10 @@ const SHEET_COLUMNS = [
   { key: "compare", group: "list" },
   { key: "star", group: "list" },
   { key: "note", group: "list" },
-  { key: "action", group: "list", locked: true },
+  { key: "action", group: "list" },
 ];
 const SHEET_KEYS = SHEET_COLUMNS.map((c) => c.key);
+const DEFAULT_HIDDEN = watchlistHiddenColumns(SHEET_KEYS);
 
 export default function WatchlistPage() {
   const navigate = useNavigate();
@@ -103,10 +105,9 @@ export default function WatchlistPage() {
   const standard = tableEngine.on && !isMobile;
   // Kolonnearkets valg (skjulte kolonnenøgler) gemmes på kontoen under
   // `table_hidden_columns_watchlist` og går gennem TanStacks kolonnesynlighed.
-  // Backendens allowliste får nøglen i den fælles PR (#9466); indtil da afviser
-  // serveren den, og valget lever i den lokale kopi på enheden. Slukket eller
-  // på telefon hentes intet. Ønskelisten har intet gammelt valg på enheden.
-  const accountColumns = useAccountColumnChoice("table_hidden_columns_watchlist", SHEET_KEYS, null, standard);
+  // Telefonen beholder hele kolonnesættet, som bestemmer dens lokale lagernøgle.
+  const accountColumns = useAccountColumnChoice("table_hidden_columns_watchlist", SHEET_KEYS, null, standard, DEFAULT_HIDDEN);
+  const hidden = watchlistHiddenColumns(SHEET_KEYS, accountColumns.hidden);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState(null);
@@ -572,7 +573,7 @@ export default function WatchlistPage() {
   const columnSheet = standard
     ? buildColumnSheet({
         columns: sheetColumns,
-        hidden: accountColumns.hidden,
+        hidden,
         setHidden: accountColumns.setHidden,
         groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
       })
@@ -658,7 +659,7 @@ export default function WatchlistPage() {
             <>
               <EngineDataTable
                 engine={tableEngine}
-                hiddenColumns={standard ? accountColumns.hidden : null}
+                hiddenColumns={standard ? hidden : null}
                 /* #9329 + #9447 Fælles 2 (ejer 17/12): på standarden står søg og
                    filtre i tabellens titellinje sammen med «Kolonner N/M», som
                    på rytterdatabasen. Slukket står filtrene over tabellen som før. */

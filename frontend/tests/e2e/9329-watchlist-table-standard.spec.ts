@@ -57,6 +57,19 @@ async function openWatchlist(page: Page, tableSwitch: boolean) {
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/\u2060/g, "").trim()));
 const firstNames = (page: Page, count = 3) => page.locator("tbody tr").evaluateAll((rows, n) => rows.slice(0, n).map((row) => row.querySelector("a")?.textContent?.trim() ?? ""), count);
 
+const optional = ["potential", ...ABILITY_KEYS, "note", "action"];
+
+async function showExtras(page: Page) {
+  await page.getByTestId("table-columns-open").click();
+  const sheet = page.getByRole("dialog");
+  for (const name of ["Niveau", "Evner", "Ønskeliste"]) {
+    const group = sheet.locator("section", { has: page.getByRole("heading", { name, exact: true }) });
+    await group.getByRole("button", { name: "Vis alle" }).click();
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator("thead th")).toHaveCount(14 + ABILITY_KEYS.length);
+}
+
 test.describe("computer", () => {
   test.skip(({ isMobile }) => !!isMobile, "standardens ramme gælder computeren");
 
@@ -103,43 +116,69 @@ test.describe("computer", () => {
     await expect(value).not.toHaveAttribute("aria-sort", /ascending|descending/);
   });
 
-  test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; navn og handling er låst", async ({ page }) => {
+  test("1440 px: samme hele kolonner som slukket i samme orden, uden afskæring", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWatchlist(page, false);
+    const completeHeaders = () => page.locator("table").evaluate((table) => {
+      const frame = table.parentElement!;
+      const left = frame.getBoundingClientRect().left;
+      return [...table.querySelectorAll("thead th")].filter(th => {
+        const rect = th.getBoundingClientRect();
+        return rect.left >= left - 0.5 && rect.right <= left + frame.clientWidth + 0.5;
+      }).map(th => {
+        const copy = th.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll(".sr-only").forEach(el => el.remove());
+        return copy.textContent!.replace(/\u2060/g, "").trim() || (th.querySelector("svg") ? "compare" : "star");
+      });
+    });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const off = await completeHeaders();
+    expect(off).toEqual(["Nation", "Rytter", "compare", "star", "Rating", "Hold", "Status", "Alder", "Naturlig rolle", "Værdi", "Løn"]);
+
+    await page.route("**/api/feature-flags", route => json(route, { flags: { tanstack_table_9074: true } }));
+    await page.reload();
+    await expect(page.locator("[data-table-engine=tanstack] tbody tr")).toHaveCount(ROW_COUNT);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await expect(page.locator("thead th")).toHaveCount(off.length);
+    expect(await completeHeaders()).toEqual(off);
+    const clipped = () => page.locator("th, td").evaluateAll(cells => cells.flatMap(cell =>
+      [cell, ...cell.querySelectorAll("*")].filter(el =>
+        el.clientWidth > 1 && el.scrollWidth > el.clientWidth && !el.closest(".sr-only")
+      ).map(el => [el.textContent, el.scrollWidth, el.clientWidth])
+    ));
+    expect(await clipped()).toEqual([]);
+    await showExtras(page);
+    expect(await clipped()).toEqual([]);
+  });
+
+  test("kolonnearket viser alle tilvalg, låser navnet og kan skjule kolonner igen", async ({ page }) => {
     await openWatchlist(page, true);
     const open = page.getByTestId("table-columns-open");
-    const total = (await headerTexts(page)).length;
+    const total = 14 + ABILITY_KEYS.length;
+    await expect(open).toContainText(`11/${total}`);
+    await showExtras(page);
     await expect(open).toContainText(`${total}/${total}`);
     await open.click();
     const sheet = page.getByRole("dialog");
-    await expect(sheet).toBeVisible();
     for (const group of ["Rytter", "Niveau", "Økonomi", "Evner", "Ønskeliste"]) {
       await expect(sheet.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
-    // Skjul lønnen: kolonnen forsvinder fra tabellen, og tallet i knappen falder.
     await sheet.getByRole("button", { name: "Løn", exact: true }).click();
     await expect(page.getByRole("columnheader", { name: /^Løn/ })).toHaveCount(0);
-    await expect(open).toContainText(`${total - 1}/${total}`);
-    // Skjul hele evnegruppen.
     const abilities = sheet.locator("section", { has: page.getByRole("heading", { name: "Evner", exact: true }) });
     await abilities.getByRole("button", { name: "Skjul alle" }).click();
-    await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
-    // Navnet og handlingen kan ikke skjules.
     await sheet.getByRole("button", { name: "Rytter", exact: true }).click({ force: true });
-    await sheet.getByRole("button", { name: "Handling", exact: true }).click({ force: true });
     await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
     await page.keyboard.press("Escape");
     const headers = await headerTexts(page);
     expect(headers).toContain("Rytter");
     expect(headers).toContain("Handling");
     expect(headers).not.toContain("Løn");
-    // Vis alle igen.
-    await open.click();
-    await abilities.getByRole("button", { name: "Vis alle" }).click();
-    await sheet.getByRole("button", { name: "Løn", exact: true }).click();
-    await expect(open).toContainText(`${total}/${total}`);
   });
 
   test("tændt kontakt: overskriften følger siden, navn og handling står fast, og skinnen står i bunden af skærmen", async ({ page }) => {
     await openWatchlist(page, true);
+    await showExtras(page);
     await expect(page.locator('[data-table-frame="page"]')).toHaveCount(1);
     const rail = page.locator("[data-table-rail]");
     await expect(rail).toHaveCount(1);
@@ -216,9 +255,32 @@ test.describe("computer", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Løn", exact: true }).click();
     await expect.poll(() => puts.length).toBeGreaterThan(0);
     expect(puts.at(-1)).toEqual({
-      prefs: { table_hidden_columns_watchlist: "salary" },
+      prefs: { table_hidden_columns_watchlist: ["potential", "salary", ...optional.slice(1)].join(",") },
       expected: { table_hidden_columns_watchlist: null },
     });
+  });
+
+  test("409: et klik ændrer kun den valgte kolonne på den nyere konto", async ({ page }) => {
+    await openWatchlist(page, true);
+    const puts: unknown[] = [];
+    await page.route("**/api/me/ui-prefs", async route => {
+      if (route.request().method() !== "PUT") return json(route, { prefs: {}, available: true });
+      puts.push(route.request().postDataJSON());
+      if (puts.length === 1) {
+        return route.fulfill({ status: 409, json: { prefs: { table_hidden_columns_watchlist: "salary" } } });
+      }
+      return json(route, { ok: true });
+    });
+    await page.getByTestId("table-columns-open").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Alder", exact: true }).click();
+    await expect.poll(() => puts.length).toBe(2);
+    expect(puts[1]).toEqual({
+      prefs: { table_hidden_columns_watchlist: "age,salary" },
+      expected: { table_hidden_columns_watchlist: "salary" },
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("table-columns-open")).toContainText("29/31");
+    await expect(page.getByRole("columnheader", { name: /^(Løn|Alder)/ })).toHaveCount(0);
   });
 
   test("tændt kontakt: søg og filtre står i tabellens titellinje og bliver stående, når intet passer", async ({ page }) => {
@@ -245,6 +307,7 @@ test.describe("computer", () => {
     await expect(role).toBeVisible();
     await expect(role).not.toHaveClass(/bg-cz-accent/);
     await expect(role.locator('span[aria-hidden="true"]')).toHaveText("Etapeløbsrytter / Brostensrytter");
+    await showExtras(page);
     // Også med to lange roller skal hele værdien stå før den faste handling.
     const value = await row.getByText("1.950.000", { exact: true }).boundingBox();
     const action = await row.locator("td").last().boundingBox();
@@ -266,6 +329,7 @@ test.describe("computer", () => {
   test("tændt kontakt: kontroller i en række er 26 px høje, og hver celle har én linje", async ({ page }) => {
     await openWatchlist(page, true);
     const row = page.locator("tbody tr").first();
+    await showExtras(page);
     const heights = await row.evaluate((tr) => [...tr.querySelectorAll("button")].map((button) => button.getBoundingClientRect().height));
     // Sammenlign, ønskeliste-stjerne, note og «Start auktion».
     expect(heights.length).toBe(4);
@@ -288,6 +352,7 @@ test.describe("telefon", () => {
   });
 
   test("telefonens tabel er den samme med slukket og tændt kontakt", async ({ page, browser }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await openWatchlist(page, false);
     const off = await snapshot(page);
     expect(off.headers).toEqual(["Rytter", "Rating", "Værdi", "Handling"]);
@@ -297,6 +362,7 @@ test.describe("telefon", () => {
     const context = await browser.newContext({ ...test.info().project.use });
     const second = await context.newPage();
     try {
+      await second.setViewportSize({ width: 390, height: 844 });
       await openWatchlist(second, true);
       const on = await snapshot(second);
       expect(on.headers).toEqual(off.headers);
@@ -308,5 +374,28 @@ test.describe("telefon", () => {
     } finally {
       await context.close();
     }
+  });
+
+  test("390 px: et gemt valg på telefonen overlever tænding i samme browser", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWatchlist(page, false);
+    await page.getByRole("button", { name: "Løn", exact: true }).click();
+    const saved = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("cz:table-cols:v2:")));
+    const choice = await saved();
+    expect(choice.map(([key]) => key)).toEqual(["cz:table-cols:v2:1busj3b"]);
+    expect(JSON.parse(choice[0][1])).toEqual(["value", "action", "salary"]);
+    const selected = ["Rytter", "Værdi", "Løn", "Handling"];
+    await expect.poll(() => headerTexts(page)).toEqual(selected);
+    const off = await snapshot(page);
+
+    await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: true } }));
+    await page.route("**/api/me/ui-prefs", (route) => json(route, {
+      prefs: { table_hidden_columns_watchlist: "salary,value" }, available: true,
+    }));
+    await page.reload();
+    await expect.poll(() => headerTexts(page)).toEqual(selected);
+    await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
+    expect(await saved()).toEqual(choice);
+    expect(await snapshot(page)).toEqual(off);
   });
 });

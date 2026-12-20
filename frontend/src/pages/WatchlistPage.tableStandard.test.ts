@@ -8,6 +8,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_PREF_KEYS } from "../lib/tableRegistry.ts";
+import { ABILITY_KEYS } from "../lib/generated/abilityRegistry.js";
+import { mobileColumnsStorageKey, normalizeMobileColumnKeys } from "../components/ui/mobileTableColumns.ts";
+import { watchlistHiddenColumns } from "./watchlistColumns.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "WatchlistPage.jsx"), "utf8");
@@ -32,7 +35,7 @@ test("rækkerne tegnes først, når motoren er valgt, så tabellen aldrig skifte
 test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   const call = code.match(/<EngineDataTable[\s\S]*?\n {14}\/>/);
   assert.ok(call, "kaldet til EngineDataTable skal findes");
-  assert.match(call[0], /hiddenColumns=\{standard \? accountColumns\.hidden : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
+  assert.match(call[0], /hiddenColumns=\{standard \? hidden : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
   assert.match(call[0], /sort=\{sort\}/);
   assert.match(call[0], /sortDir=\{sortDir\}/);
   assert.match(call[0], /onSort=\{handleSort\}/);
@@ -51,7 +54,29 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /mobileDefaults=\{\["rating", "value", "action"\]\}/, "telefonens tre datakolonner (D-047) er uændrede");
 });
 
-test("kolonnearket kender hver kolonne i tabellen; kun navn og handling er låst", () => {
+const original = ["nation", "rider", "compare", "star", "rating", "team", "badges", "age", "type", "value", "salary"];
+const extras = ["potential", ...ABILITY_KEYS, "note", "action"];
+const keys = [...original, ...extras];
+
+test("1440 px: kun de oprindelige hele kolonner vises fra start, og gemte valg har forrang", () => {
+  const hidden = watchlistHiddenColumns([...keys, "future"]);
+  assert.deepEqual(keys.filter(key => !hidden.has(key)), original);
+  assert.deepEqual([...hidden], [...extras, "future"]);
+  assert.deepEqual([...watchlistHiddenColumns(keys, new Set())], []);
+  assert.deepEqual([...watchlistHiddenColumns(keys, new Set(["rider", "salary"]))], ["salary"]);
+});
+
+test("telefonens lagernøgle bygger stadig på alle de oprindelige kolonner, også de skjulte", () => {
+  const table = code.slice(code.indexOf("const columns = ["), code.indexOf("const sheetLabels = {"));
+  const columns = [...table.matchAll(/key: "([a-z_]+)"|\.\.\.STATS\.map/g)].flatMap(match => match[1] ? [match[1]] : ABILITY_KEYS)
+    .map(key => ({ key, sticky: key === "rider", fold: ["badges", "age", "type"].includes(key) }));
+  assert.deepEqual(columns.map(c => c.key), keys);
+  assert.equal(mobileColumnsStorageKey(columns), "cz:table-cols:v2:1busj3b");
+  const saved = ["value", "action", "salary"];
+  assert.deepEqual(normalizeMobileColumnKeys(saved, columns, ["rating", "value", "action"]), saved);
+});
+
+test("kolonnearket kender hver kolonne i tabellen; kun navn er låst", () => {
   const tableBlock = code.slice(code.indexOf("const columns = ["), code.indexOf("const sheetLabels = {"));
   const sheetBlock = code.slice(code.indexOf("const SHEET_COLUMNS = ["), code.indexOf("const SHEET_KEYS"));
   const keysIn = (block: string) => [...block.matchAll(/\bkey: "([a-z_]+)"/g)].map((m) => m[1]).sort();
@@ -63,7 +88,7 @@ test("kolonnearket kender hver kolonne i tabellen; kun navn og handling er låst
   assert.match(sheetBlock, /\.\.\.STATS\.map\(\(\{ key \}\) => \(\{ key, group: "abilities" \}\)\)/);
   assert.match(code, /label: sheetLabels\[c\.key\] \?\? tRider\(`racePreview\.derived\.\$\{c\.key\}`\)/, "evnernes navne kommer fra rytterens ordbog");
   const locked = [...sheetBlock.matchAll(/\{ key: "([a-z_]+)"[^}]*locked: true \}/g)].map((m) => m[1]);
-  assert.deepEqual(locked, ["rider", "action"]);
+  assert.deepEqual(locked, ["rider"]);
 });
 
 test("evnerne står som matrix med den fælles brik på standarden (TASTE P22)", () => {
@@ -96,8 +121,9 @@ test("kolonnearkets gruppenavne findes på alle fem sprog", () => {
 });
 
 test("kolonnevalget gemmes på kontoen under table_hidden_columns_watchlist (fælles regel på #9329)", () => {
-  assert.match(code, /useAccountColumnChoice\("table_hidden_columns_watchlist", SHEET_KEYS, null, standard\)/, "kun på standarden hentes valget");
-  assert.match(code, /hidden: accountColumns\.hidden,\s*setHidden: accountColumns\.setHidden,/);
+  assert.match(code, /useAccountColumnChoice\("table_hidden_columns_watchlist", SHEET_KEYS, null, standard, DEFAULT_HIDDEN\)/, "kun på standarden hentes valget");
+  assert.match(code, /hidden,\s*setHidden: accountColumns\.setHidden,/);
+  assert.match(code, /watchlistHiddenColumns\(SHEET_KEYS, accountColumns\.hidden\)/);
   // #9466: nøglen kommer fra den fælles tabelliste, som både frontend og backend kender.
   assert.ok((TABLE_PREF_KEYS as readonly string[]).includes("table_hidden_columns_watchlist"), "nøglen skal være kendt i den fælles tabelliste");
   const choice = readFileSync(join(here, "..", "lib", "accountColumnChoice.ts"), "utf8");
