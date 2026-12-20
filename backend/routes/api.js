@@ -15625,8 +15625,8 @@ router.post("/admin/adjust-balance", requireAdmin, adminWriteLimiter, async (req
   try {
     const { team_id, amount, reason } = req.body;
     if (!team_id || amount === undefined) return res.status(400).json({ error: "team_id og amount kræves" });
-    // #9409: teams.balance er integer. Beloebet skal vaere et helt tal inden for graensen
-    // (begge fortegn), i stedet for at blive afkortet af parseInt eller give en 500 fra databasen.
+    // #9409: beloebet skal vaere et helt tal inden for spillets faelles graense (begge fortegn).
+    // Tidligere afkortede parseInt decimaler stiltiende, og et beloeb over bigint gav en 500.
     const { value: delta, issue: amountIssue } = readMoneyAmount(amount, {
       min: -MAX_MONEY_AMOUNT,
       invalidBody: { error: "amount skal være et helt tal" },
@@ -15634,7 +15634,7 @@ router.post("/admin/adjust-balance", requireAdmin, adminWriteLimiter, async (req
     if (amountIssue) return res.status(amountIssue.status).json(amountIssue.body);
     const { data: team } = await supabase.from("teams").select("balance").eq("id", team_id).single();
     if (!team) return res.status(404).json({ error: "Hold ikke fundet" });
-    // Den nye saldo skal ogsaa kunne staa i kolonnen.
+    // Den nye saldo skal ogsaa holde sig inden for graensen.
     if (isMoneyAmountTooLarge(Number(team.balance) + delta)) return res.status(400).json(amountTooLargeBody());
     // Slice 07c: balance + finance_transactions atomic via RPC.
     // 07d Fase B / #240: admin-trigger → actor_type=admin, actor_id=req.user.id,

@@ -323,7 +323,8 @@ test("admin-saldojustering: gyldigt beloeb (ogsaa negativt) naar frem til skrivn
   for (const [amount, expected] of [[500, 500], ["-250", -250]]) {
     writes.length = 0;
     const res = await call("post", "/admin/adjust-balance", { body: { team_id: TARGET_TEAM, amount, reason: "test" } });
-    assert.notEqual(res.code, 400, `saldojustering ${amount}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.code, 200, `saldojustering ${amount}: ${JSON.stringify(res.body)}`);
+    assert.deepEqual(res.body, { success: true });
     const rpc = writes.find((w) => w.path.endsWith("/rpc/increment_balance_with_audit"));
     assert.ok(rpc, `saldojustering ${amount}: RPC'en blev kaldt`);
     assert.equal(rpc.body.p_delta, expected);
