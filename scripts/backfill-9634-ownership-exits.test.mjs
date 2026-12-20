@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { classifyExit, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
+
+const T = [
+  { from_season: 1, to_season: 2, started_at: "2026-07-26T19:26:44Z", finished_at: "2026-07-26T19:32:43Z" },
+  { from_season: 2, to_season: 3, started_at: "2026-08-23T18:21:45Z", finished_at: "2026-08-23T18:34:55Z" },
+  { from_season: 3, to_season: 4, started_at: "2026-09-27T20:36:04Z", finished_at: "2026-09-27T20:47:06Z" },
+];
+const rider = (extra = {}) => ({ id: "r1", firstname: "A", lastname: "B", team_id: null, pending_team_id: null, is_retired: false, ...extra });
+const arrival = (extra = {}) => ({ rider_id: "r1", team_id: "old", at: "2026-06-30T10:00:00Z", source: "auction", ...extra });
+
+test("#9634 gaps: only riders who left their last team without an exit event", () => {
+  const riders = [
+    rider({ id: "gone" }),
+    rider({ id: "still", team_id: "old" }),
+    rider({ id: "logged" }),
+    rider({ id: "pending", pending_team_id: "buyer" }),
+    rider({ id: "old-exit" }),
+  ];
+  const arrivals = ["gone", "still", "logged", "pending", "old-exit"].map((id) => arrival({ rider_id: id }));
+  const events = [
+    { rider_id: "logged", from_team_id: "old", occurred_at: "2026-10-25T20:30:00Z" },
+    // An exit BEFORE the last arrival does not close the gap.
+    { rider_id: "old-exit", from_team_id: "old", occurred_at: "2026-06-01T00:00:00Z" },
+  ];
+  assert.deepEqual(findGaps({ riders, arrivals, events }).map((g) => g.rider.id), ["gone", "old-exit"]);
+});
+
+test("#9634 rule: on the team an hour before S2->S3 with contract ending season 2 -> released at that change", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false } });
+  assert.equal(exit.level, "rule");
+  assert.equal(exit.reason, "release");
+  assert.equal(exit.occurred_at, T[1].started_at);
+});
+
+test("#9634 rule: a retirement notice for season 2 -> retirement at S2->S3", () => {
+  const exit = classifyExit({ rider: rider({ is_retired: true }), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "4", retirement_notice_after_season: "2", is_retired: false } });
+  assert.equal(exit.level, "rule");
+  assert.equal(exit.reason, "retirement");
+});
+
+test("#9634 documented: the #5864 list releases him on 6/10", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map([["r1", "old"]]), snapshot: null, results: [] });
+  assert.equal(exit.level, "documented");
+  assert.equal(exit.occurred_at, RUN_5864_AT);
+});
+
+test("#9634 season: one season change in the window and the contract ends there", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "3", is_retired: false },
+    results: [{ team_id: "old", imported_at: "2026-09-20T12:00:00Z" }] });
+  assert.equal(exit.level, "season");
+  assert.equal(exit.occurred_at, T[2].started_at);
+  assert.equal(exit.window.from, "2026-09-20T12:00:00.000Z");
+});
+
+test("#9634 season: contract ending season 3 points at S3->S4 even with S2->S3 also in the window", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "3", is_retired: false }, results: [] });
+  assert.equal(exit.level, "season");
+  assert.equal(exit.occurred_at, T[2].started_at);
+});
+
+test("#9634 documented: an academy decision 'released' gives team and moment", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: null, results: [],
+    graduationReleases: [{ id: "g1", team_id: "old", resolved_at: "2026-08-30T10:00:00Z" }] });
+  assert.equal(exit.level, "documented");
+  assert.equal(exit.occurred_at, "2026-08-30T10:00:00Z");
+});
+
+test("#9634 unknown: several release points and no contract evidence -> nothing proposed", () => {
+  const exit = classifyExit({ rider: rider({ is_retired: true }), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: null, results: [] });
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.occurred_at, undefined);
+});
+
+test("#9634 unknown: retired now, left before the snapshot, reason not provable", () => {
+  const exit = classifyExit({ rider: rider({ is_retired: true }), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: null, is_retired: true } });
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.why, "reason_unknown");
+});
+
+test("#9634 a result for another team closes the window", () => {
+  const exit = classifyExit({ rider: rider({ team_id: "ai" }), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: null, results: [{ team_id: "ai", imported_at: "2026-07-01T00:00:00Z" }] });
+  assert.equal(exit.window.to, "2026-07-01T00:00:00.000Z");
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.why, "no_release_point");
+});
+
+test("#9634 row: always marked reconstructed, idempotent key, no destination team", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false } });
+  const row = exitRow(exit, rider());
+  assert.equal(row.meta.reconstructed, true);
+  assert.equal(row.meta.level, "rule");
+  assert.equal(row.to_team_id, null);
+  assert.equal(row.idempotency_key, "9634:exit:r1:old:2026-06-30T10:00:00Z");
+  assert.equal(row.meta.contract_end_season, 2);
+});
+
+test("#9634 season changes are read from the phase log", () => {
+  const out = parseTransitions([
+    { created_at: "2026-08-23T18:21:45Z", meta: { source: "season_transition_phase", status: "started", from_season_number: 2, to_season_number: 3, transition_at: "2026-08-23T18:21:45Z" } },
+    { created_at: "2026-08-23T18:34:55Z", meta: { source: "season_transition_phase", status: "completed", from_season_number: 2, to_season_number: 3 } },
+    // The one-line log of the same change does not replace the phase log.
+    { created_at: "2026-08-23T18:21:45Z", meta: { from_season_number: 2, to_season_number: 3, transition_at: "2026-08-23T18:21:40Z" } },
+    // Before the relaunch: the old world, left out.
+    { created_at: "2026-06-08T21:24:51Z", meta: { from_season_number: 1, to_season_number: 2, transition_at: "2026-06-08T21:24:51Z" } },
+    // Only the one-line log: start only.
+    { created_at: "2026-09-27T20:36:04Z", meta: { from_season_number: 3, to_season_number: 4, transition_at: "2026-09-27T20:36:04Z" } },
+  ]);
+  assert.deepEqual(out, [
+    { from_season: 2, to_season: 3, started_at: "2026-08-23T18:21:45Z", finished_at: "2026-08-23T18:34:55Z" },
+    { from_season: 3, to_season: 4, started_at: "2026-09-27T20:36:04Z" },
+  ]);
+});
+
+function fakeSupabase(tables) {
+  const inserts = [];
+  return {
+    inserts,
+    from(table) {
+      let rows = tables[table] ?? [];
+      const q = {
+        select() { return q; }, order() { return q; }, not() { return q; }, lt() { return q; },
+        eq(col, v) { rows = rows.filter((r) => r[col] === undefined || r[col] === v); return q; },
+        in(col, vals) { rows = rows.filter((r) => r[col] === undefined || vals.includes(r[col])); return q; },
+        range() { return q; },
+        upsert(part) { inserts.push(...part); return { select: () => Promise.resolve({ data: part, error: null }) }; },
+        then(resolve) { return resolve({ data: rows, error: null }); },
+      };
+      return q;
+    },
+  };
+}
+
+test("#9634 dry-run writes nothing; apply refuses without an archive and never overwrites one", async () => {
+  const supabase = fakeSupabase({
+    riders: [rider()],
+    rider_ownership_events: [],
+    finance_transactions: [{ related_entity_id: "a1", team_id: "old", amount: -5 }],
+    auctions: [{ id: "a1", rider_id: "r1", current_bidder_id: "old", actual_end: "2026-06-30T10:00:00Z" }],
+    transfer_offers: [], swap_offers: [], academy_intake: [],
+    cutover_3645_backup_20260823: [{ row_id: "r1", team_id: "old", contract_end_season: "2", is_retired: "false" }],
+    race_results: [], academy_graduation: [],
+    admin_log: [
+      { created_at: "2026-08-23T18:21:45Z", meta: { source: "season_transition_phase", status: "started", from_season_number: 2, to_season_number: 3, transition_at: "2026-08-23T18:21:45Z" } },
+    ],
+  });
+  const dry = await run({ supabase, log: () => {} });
+  assert.equal(dry.chosen.length, 1);
+  assert.equal(supabase.inserts.length, 0);
+  await assert.rejects(run({ supabase, apply: true, log: () => {} }), /--archive/);
+  const writes = [];
+  await run({ supabase, apply: true, archivePath: "a.json", log: () => {}, write: async (p, body, opts) => writes.push(opts) });
+  assert.deepEqual(writes, [{ flag: "wx" }]);
+  assert.equal(supabase.inserts.length, 1);
+  assert.equal(supabase.inserts[0].meta.reconstructed, true);
+});

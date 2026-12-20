@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+// #9634 history backfill: team exits that happened before the game logged them.
+//
+// The ownership log (rider_ownership_events) started 18/08 (#3582), and team exits
+// (release, retirement) are only logged since the trigger trg_record_rider_team_exit
+// went live on 19/10 10:48 UTC (#6504). A rider who left a team before that has no
+// exit event, so his history stops at the last team he joined.
+//
+// Gap = a rider whose last known arrival (ownership event, paid auction, accepted
+// transfer or swap, signed academy intake) is a team he is no longer on, with no
+// exit event from that team after the arrival, and no pending delivery.
+//
+// For each gap the script looks for the moment he left, from evidence only:
+//   - the rider snapshot of 23/08 17:14 UTC (cutover_3645_backup_20260823, one hour
+//     before the S2->S3 season change): team, contract end and retirement notice;
+//   - the season changes in admin_log (start and finish of each run);
+//   - the #5864 run of 6/10 21:40 UTC (private dry-run list, --evidence-5864);
+//   - academy decisions with status 'released' (academy_graduation.resolved_at);
+//   - race results: the last result for the old team, the first for another team;
+//   - the current team's acquired_at (he left the old team before that).
+//
+// Levels (meta.level on the written row, which is always meta.reconstructed = true):
+//   documented  a record names the moment: the #5864 run (list + issue log) or an
+//               academy decision 'released'.
+//   rule        on the team at 23/08 17:14 with a contract (or retirement notice)
+//               ending in season 2: the S2->S3 change released him an hour later.
+//   season      the season change where his contract (23/08 snapshot) ended, or the
+//               only season change in the window; a manual release shortly before
+//               cannot be ruled out, so the window is kept in meta.
+//   unknown     no single release point: nothing is written, listed for the owner.
+//
+// Usage:
+//   infisical run --env=prod -- node scripts/backfill-9634-ownership-exits.mjs --evidence-5864 <dry-run.json>
+//   ... --apply --archive <file.json> [--levels documented,rule]   (owner go per step only)
+//
+// Dry-run is the DEFAULT and writes nothing. --apply needs --archive (rule 38) and
+// writes only the levels named (default documented,rule). Idempotent: every row has
+// idempotency_key 9634:exit:<rider>:<team>:<arrival>, and the unique index skips
+// a second insert.
+
+import { readFile, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+
+export const EXIT_TRIGGER_AT = "2026-10-19T10:48:35Z";
+export const SNAPSHOT_AT = "2026-08-23T17:14:18Z";
+export const RUN_5864_AT = "2026-10-06T21:40:00Z";
+export const DEFAULT_LEVELS = ["documented", "rule"];
+
+const ms = (v) => (v == null ? null : Date.parse(v));
+const iso = (n) => (n == null ? null : new Date(n).toISOString());
+const int = (v) => (v == null || v === "" ? null : Number(v));
+
+/**
+ * PURE. Riders whose last arrival is a team they left without an exit event.
+ * @returns {Array<{ rider, arrival }>}
+ */
+export function findGaps({ riders, arrivals, events }) {
+  const lastArrival = new Map();
+  for (const a of arrivals) {
+    if (!a.team_id || a.at == null) continue;
+    const prev = lastArrival.get(a.rider_id);
+    if (!prev || ms(a.at) > ms(prev.at)) lastArrival.set(a.rider_id, a);
+  }
+  const exitsFrom = new Map();
+  for (const e of events) {
+    if (!e.from_team_id) continue;
+    const key = `${e.rider_id}|${e.from_team_id}`;
+    exitsFrom.set(key, Math.max(exitsFrom.get(key) ?? -Infinity, ms(e.occurred_at)));
+  }
+  const gaps = [];
+  for (const rider of riders) {
+    const arrival = lastArrival.get(rider.id);
+    if (!arrival || rider.team_id === arrival.team_id || rider.pending_team_id) continue;
+    const exitAt = exitsFrom.get(`${rider.id}|${arrival.team_id}`);
+    if (exitAt != null && exitAt >= ms(arrival.at)) continue;
+    gaps.push({ rider, arrival });
+  }
+  return gaps;
+}
+
+/**
+ * PURE. The exit of one gap, from the evidence. Never guesses: without a single
+ * release point that fits, the level is "unknown" and no row is proposed.
+ */
+export function classifyExit({ rider, arrival, snapshot, transitions, list5864, results, graduationReleases }) {
+  const oldTeam = arrival.team_id;
+  const arrivedAt = ms(arrival.at);
+  const evidence = [`arrival:${arrival.source}:${arrival.at}`];
+
+  let from = arrivedAt;
+  let to = ms(EXIT_TRIGGER_AT);
+  const snapOnTeam = snapshot && snapshot.team_id === oldTeam && !snapshot.is_retired;
+  if (snapshot && arrivedAt < ms(SNAPSHOT_AT)) {
+    if (snapOnTeam) { from = Math.max(from, ms(SNAPSHOT_AT)); evidence.push("snapshot_23_08:on_team"); }
+    else { to = Math.min(to, ms(SNAPSHOT_AT)); evidence.push("snapshot_23_08:not_on_team"); }
+  }
+  for (const r of results ?? []) {
+    const at = ms(r.imported_at);
+    if (r.team_id === oldTeam && at > from) from = at;
+    if (r.team_id && r.team_id !== oldTeam && at > arrivedAt && at < to) to = at;
+  }
+  if (rider.team_id && rider.acquired_at && ms(rider.acquired_at) > arrivedAt) {
+    to = Math.min(to, ms(rider.acquired_at));
+  }
+  if (from > arrivedAt) evidence.push(`last_seen_on_team:${iso(from)}`);
+  const window = { from: iso(from), to: iso(to) };
+  // #7246 shape: the contract he left with, when the 23/08 snapshot knows it.
+  const contractEnd = snapOnTeam ? int(snapshot.contract_end_season) : null;
+  const base = { rider_id: rider.id, from_team_id: oldTeam, arrival_at: arrival.at, window, evidence,
+    contract_end_season: contractEnd };
+
+  if (to <= from) return { ...base, level: "unknown", why: "window_empty" };
+
+  // An academy decision "released" names team and moment.
+  const grad = (graduationReleases ?? []).find((g) => g.team_id === oldTeam
+    && ms(g.resolved_at) >= arrivedAt && ms(g.resolved_at) <= to);
+  if (grad) {
+    return { ...base, level: "documented", reason: "release", occurred_at: grad.resolved_at,
+      evidence: [...evidence, `academy_graduation_released:${grad.id}`] };
+  }
+
+  const in5864 = list5864?.get(rider.id) === oldTeam;
+  const at5864 = ms(RUN_5864_AT);
+  if (in5864 && at5864 > from && at5864 < to) {
+    return { ...base, level: "documented", reason: "release", occurred_at: RUN_5864_AT,
+      evidence: [...evidence, "run_5864_list"] };
+  }
+
+  const points = transitions.filter((t) => ms(t.started_at) > from && ms(t.started_at) < to);
+  const ces = int(snapshot?.contract_end_season);
+  const notice = int(snapshot?.retirement_notice_after_season);
+  const s2 = transitions.find((t) => t.from_season === 2);
+  if (snapOnTeam && s2 && points.includes(s2) && ((ces != null && ces <= 2) || (notice != null && notice <= 2))) {
+    // contract_expiry_release runs before retirement_release in the season change.
+    const reason = ces != null && ces <= 2 ? "release" : "retirement";
+    return { ...base, level: "rule", reason, occurred_at: s2.started_at,
+      evidence: [...evidence, `season_change:${s2.from_season}->${s2.to_season}`, `contract_end:${ces}`, `notice:${notice}`] };
+  }
+
+  // On the team at 23/08 with a known contract end: the season change of that season
+  // is the one that releases him (an extension would move the release past 19/10,
+  // where the trigger logs it). A manual release before it cannot be ruled out, so
+  // this is "season", not "rule".
+  if (snapOnTeam && ces != null && ces > 2 && !in5864) {
+    const t = points.find((p) => p.from_season === ces);
+    if (t) {
+      return { ...base, level: "season", reason: "release", occurred_at: t.started_at,
+        evidence: [...evidence, `season_change:${t.from_season}->${t.to_season}`, `contract_end:${ces}`] };
+    }
+  }
+
+  if (points.length === 1 && !in5864) {
+    const t = points[0];
+    let reason = null;
+    if (snapOnTeam && ces === t.from_season) reason = "release";
+    else if (snapOnTeam && notice === t.from_season) reason = "retirement";
+    else if (!snapOnTeam && !rider.is_retired) reason = "release";
+    if (reason) {
+      return { ...base, level: "season", reason, occurred_at: t.started_at,
+        evidence: [...evidence, `season_change:${t.from_season}->${t.to_season}`] };
+    }
+    return { ...base, level: "unknown", why: "reason_unknown" };
+  }
+  return { ...base, level: "unknown", why: points.length ? "several_release_points" : "no_release_point" };
+}
+
+/** PURE. The row to insert for a classified exit. */
+export function exitRow(exit, rider) {
+  return {
+    rider_id: exit.rider_id,
+    rider_firstname: rider.firstname ?? null,
+    rider_lastname: rider.lastname ?? null,
+    from_team_id: exit.from_team_id,
+    to_team_id: null,
+    reason: exit.reason,
+    related_entity_type: "season",
+    actor_type: "migration",
+    occurred_at: exit.occurred_at,
+    idempotency_key: `9634:exit:${exit.rider_id}:${exit.from_team_id}:${exit.arrival_at}`,
+    meta: { reconstructed: true, issue: 9634, level: exit.level, window: exit.window, evidence: exit.evidence,
+      ...(exit.contract_end_season != null ? { contract_end_season: exit.contract_end_season } : {}) },
+  };
+}
+
+async function fetchAll(supabase, table, select, apply) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase.from(table).select(select).order("id", { ascending: true }).range(from, from + 999);
+    if (apply) q = apply(q);
+    const { data, error } = await q;
+    if (error) throw new Error(`${table}: ${error.message}`);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
+
+function chunks(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+// The game relaunched on 22/06; season changes logged before that belong to the old world.
+export const RELAUNCH_AT = "2026-06-22T00:00:00Z";
+
+/**
+ * PURE. One release point per season change. The phase log (from 26/07) gives start
+ * and finish; the older one-line log gives only the start. The phase log wins.
+ */
+export function parseTransitions(adminRows) {
+  const byKey = new Map();
+  for (const row of adminRows) {
+    const m = row.meta ?? {};
+    if (m.from_season_number == null || m.to_season_number == null) continue;
+    const start = m.transition_at ?? row.created_at;
+    if (ms(start) < ms(RELAUNCH_AT)) continue;
+    const key = m.from_season_number;
+    const t = byKey.get(key) ?? { from_season: m.from_season_number, to_season: m.to_season_number };
+    if (m.source === "season_transition_phase") {
+      if (m.status === "started") { t.started_at = start; t.phase = true; }
+      if (m.status === "completed") t.finished_at = row.created_at;
+    } else if (!t.phase) {
+      t.started_at = start;
+    }
+    byKey.set(key, t);
+  }
+  return [...byKey.values()].filter((t) => t.started_at).sort((a, b) => ms(a.started_at) - ms(b.started_at))
+    .map(({ phase, ...t }) => t);
+}
+
+export async function loadEvidence(supabase, { list5864Json = null } = {}) {
+  const riders = await fetchAll(supabase, "riders",
+    "id, firstname, lastname, team_id, pending_team_id, is_retired, acquired_at");
+  const events = await fetchAll(supabase, "rider_ownership_events",
+    "id, rider_id, from_team_id, to_team_id, related_entity_type, related_entity_id, occurred_at");
+  const arrivals = events.filter((e) => e.to_team_id)
+    .map((e) => ({ rider_id: e.rider_id, team_id: e.to_team_id, at: e.occurred_at, source: "event", source_id: e.id }));
+
+  const paidAuctions = new Set((await fetchAll(supabase, "finance_transactions",
+    "id, related_entity_id, team_id, amount",
+    (q) => q.eq("related_entity_type", "auction").lt("amount", 0)))
+    .map((f) => `${f.related_entity_id}|${f.team_id}`));
+  const auctions = await fetchAll(supabase, "auctions", "id, rider_id, current_bidder_id, actual_end",
+    (q) => q.eq("status", "completed").not("current_bidder_id", "is", null));
+  for (const a of auctions) {
+    if (!paidAuctions.has(`${a.id}|${a.current_bidder_id}`)) continue;
+    arrivals.push({ rider_id: a.rider_id, team_id: a.current_bidder_id, at: a.actual_end, source: "auction", source_id: a.id });
+  }
+  for (const o of await fetchAll(supabase, "transfer_offers", "id, rider_id, buyer_team_id, updated_at", (q) => q.eq("status", "accepted"))) {
+    arrivals.push({ rider_id: o.rider_id, team_id: o.buyer_team_id, at: o.updated_at, source: "transfer", source_id: o.id });
+  }
+  for (const s of await fetchAll(supabase, "swap_offers",
+    "id, offered_rider_id, requested_rider_id, proposing_team_id, receiving_team_id, updated_at", (q) => q.eq("status", "accepted"))) {
+    arrivals.push({ rider_id: s.offered_rider_id, team_id: s.receiving_team_id, at: s.updated_at, source: "swap", source_id: s.id });
+    arrivals.push({ rider_id: s.requested_rider_id, team_id: s.proposing_team_id, at: s.updated_at, source: "swap", source_id: s.id });
+  }
+  for (const i of await fetchAll(supabase, "academy_intake", "id, rider_id, team_id, created_at, resolved_at", (q) => q.eq("status", "signed"))) {
+    arrivals.push({ rider_id: i.rider_id, team_id: i.team_id, at: i.resolved_at ?? i.created_at, source: "academy", source_id: i.id });
+  }
+
+  const gaps = findGaps({ riders, arrivals, events });
+  const gapIds = gaps.map((g) => g.rider.id);
+
+  const snapshot = new Map();
+  const results = new Map();
+  for (const part of chunks(gapIds, 40)) {
+    const { data: snap, error } = await supabase.from("cutover_3645_backup_20260823")
+      .select("row_id, team_id:row_before->>team_id, contract_end_season:row_before->>contract_end_season, is_retired:row_before->>is_retired, retirement_notice_after_season:row_before->>retirement_notice_after_season")
+      .eq("table_name", "riders").in("row_id", part);
+    if (error) throw new Error(`snapshot: ${error.message}`);
+    for (const s of snap ?? []) snapshot.set(s.row_id, { ...s, is_retired: s.is_retired === "true" });
+    for (const r of await fetchAll(supabase, "race_results", "id, rider_id, team_id, imported_at",
+      (q) => q.in("rider_id", part).lt("imported_at", EXIT_TRIGGER_AT))) {
+      if (!results.has(r.rider_id)) results.set(r.rider_id, []);
+      results.get(r.rider_id).push(r);
+    }
+  }
+  const transitions = parseTransitions([
+    ...await fetchAll(supabase, "admin_log", "id, created_at, meta", (q) => q.eq("action_type", "season_transition")),
+    ...await fetchAll(supabase, "admin_log", "id, created_at, meta", (q) => q.eq("meta->>source", "season_transition_phase")),
+  ]);
+  const list5864 = new Map((list5864Json?.rows ?? []).map((r) => [r.riderId, r.teamId]));
+  const graduation = new Map();
+  for (const part of chunks(gapIds, 40)) {
+    for (const g of await fetchAll(supabase, "academy_graduation", "id, rider_id, team_id, status, resolved_at",
+      (q) => q.eq("status", "released").in("rider_id", part))) {
+      if (!graduation.has(g.rider_id)) graduation.set(g.rider_id, []);
+      graduation.get(g.rider_id).push(g);
+    }
+  }
+  return { gaps, snapshot, results, transitions, list5864, graduation };
+}
+
+export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map() }) {
+  return gaps.map(({ rider, arrival }) => ({
+    rider,
+    exit: classifyExit({ rider, arrival, snapshot: snapshot.get(rider.id), transitions, list5864,
+      results: results.get(rider.id), graduationReleases: graduation.get(rider.id) }),
+  }));
+}
+
+export function summarize(classified) {
+  const out = {};
+  for (const { exit } of classified) {
+    const key = `${exit.level}:${exit.reason ?? exit.why}`;
+    out[key] = (out[key] ?? 0) + 1;
+  }
+  return out;
+}
+
+export async function run({ supabase, apply = false, archivePath = null, levels = DEFAULT_LEVELS,
+  list5864Json = null, log = console.log, write = writeFile } = {}) {
+  const evidence = await loadEvidence(supabase, { list5864Json });
+  const classified = classifyAll(evidence);
+  log(`gaps (left a team before 19/10 without an exit event): ${classified.length}`);
+  log(`season changes found: ${evidence.transitions.map((t) => `${t.from_season}->${t.to_season}@${t.started_at}`).join(", ")}`);
+  log(`#5864 list: ${evidence.list5864.size ? `${evidence.list5864.size} riders` : "not given (--evidence-5864)"}`);
+  for (const [key, n] of Object.entries(summarize(classified)).sort()) log(`  ${key}: ${n}`);
+  const chosen = classified.filter(({ exit }) => exit.occurred_at && levels.includes(exit.level));
+  log(`rows for levels ${levels.join(",")}: ${chosen.length}`);
+  for (const { exit } of chosen.slice(0, 5)) log(`  e.g. ${exit.rider_id.slice(0, 8)} ${exit.level} ${exit.reason} @ ${exit.occurred_at}`);
+
+  if (!apply) {
+    log("dry-run: nothing written. --apply --archive <file> needs the owner's go.");
+    return { classified, chosen, inserted: 0 };
+  }
+  if (!archivePath) throw new Error("--apply needs --archive <file.json> (rule 38: plan first)");
+  const rows = chosen.map(({ exit, rider }) => exitRow(exit, rider));
+  // "wx": never overwrite an earlier archive.
+  await write(archivePath, JSON.stringify({ issue: 9634, taken_at: new Date().toISOString(), levels, rows,
+    left_out: classified.filter(({ exit }) => !chosen.some((c) => c.exit === exit)).map(({ exit }) => exit) }, null, 2), { flag: "wx" });
+  log(`archive written: ${archivePath}`);
+
+  let inserted = 0;
+  for (const part of chunks(rows, 100)) {
+    const { data, error } = await supabase.from("rider_ownership_events")
+      .upsert(part, { onConflict: "idempotency_key", ignoreDuplicates: true })
+      .select("id");
+    if (error) throw new Error(`insert: ${error.message}`);
+    inserted += (data ?? []).length;
+  }
+  log(`inserted: ${inserted} (already there: ${rows.length - inserted})`);
+  return { classified, chosen, inserted };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    console.error("SUPABASE_URL and SUPABASE_SERVICE_KEY required (run via infisical).");
+    process.exit(2);
+  }
+  const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+  const evidencePath = arg("--evidence-5864");
+  const levels = arg("--levels") ? arg("--levels").split(",") : DEFAULT_LEVELS;
+  await run({
+    supabase: createClient(url, key, { auth: { persistSession: false } }),
+    apply: process.argv.includes("--apply"),
+    archivePath: arg("--archive"),
+    levels,
+    list5864Json: evidencePath ? JSON.parse(await readFile(evidencePath, "utf8")) : null,
+  });
+}
