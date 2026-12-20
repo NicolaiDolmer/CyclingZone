@@ -159,3 +159,23 @@ test("#8737 udgaaet rytter (#7639) vises ikke efter udgaaelsen", () => {
   const none = buildRiderTrack({ riderIds: ["a"], distanceKm: 20, groupSnapshots: [snapG(20, [["f", ["a"], 0]])], snapshotFrontSeconds: [2000] });
   assert.equal("out" in none, false, "ingen udgaaelser: feltet udelades");
 });
+
+test("#8737 udgaaet rytter med motorens kunstige hul (3600 s) staar ikke bagud foer uheldet og forsvinder efter", () => {
+  // Opus-kontrol P1 paa a810a4233: segmenter paa 10 km, udgaaelse ved km 18, motoren parkerer ham med +3600 s.
+  const track = buildRiderTrack({
+    riderIds: ["a", "b"], distanceKm: 30,
+    groupSnapshots: [
+      snapG(10, [["g", ["a", "b"], 0]]),
+      snapG(20, [["f", ["a"], 0], ["ghost", ["b"], 3600]]),
+      snapG(30, [["f", ["a"], 0], ["ghost", ["b"], 3600]]),
+    ],
+    snapshotFrontSeconds: [1000, 2000, 3000],
+    timeline: [{ km: 18, type: "incident", params: { rider_id: "b", outcome: "abandoned" } }],
+  });
+  const b15 = riderPositionsAt(track, 15).find((p) => p.rider_id === "b");
+  assert.equal(b15.km, 15, "foer uheldet koerer han med sin gruppe");
+  assert.equal(b15.gap_s, 0, "intet hul foer uheldet");
+  const b179 = riderPositionsAt(track, 17.9).find((p) => p.rider_id === "b");
+  assert.ok(b179 && b179.gap_s === 0 && Math.abs(b179.km - 17.9) < 1e-6, "lige foer uheldet er han stadig i gruppen");
+  for (const km of [18.5, 20, 25, 30]) assert.ok(!riderPositionsAt(track, km).some((p) => p.rider_id === "b"), `vaek ved front-km ${km}`);
+});

@@ -152,14 +152,26 @@ function arrivals(track: RiderTrackV1): Arrival[][] {
   const cached = arrivalCache.get(track);
   if (cached) return cached;
   const lines: Arrival[][] = track.riders.map(() => []);
+  const outKm = new Map((track.out ?? []).map((o) => [o.r, o.km]));
   for (const f of track.frames) {
     for (const g of f.groups) for (const r of g.r) {
       const line = lines[r];
       if (!line) continue;
+      // #7639: motoren giver en udgaaet rytter et kunstigt hul (abandonedGapSeconds) efter
+      // uheldet. Hans linje slutter derfor ved udgaaelsen; senere graenser bruges ikke.
+      const out = outKm.get(r);
+      if (out != null && f.km >= out - 1e-9 && f.km > 0) continue;
       const prev = line[line.length - 1];
       // Ankomsten kan aldrig vaere foer den forrige (afrunding); hold linjen ikke-faldende.
       line.push({ km: f.km, at: Math.max(prev ? prev.at : 0, f.t + g.gap), id: g.id, kind: g.kind });
     }
+  }
+  // Den udgaaede rytters sidste punkt: udgaaelsens km, med hullet fra hans gruppe foer uheldet.
+  for (const [r, km] of outKm) {
+    const line = lines[r];
+    const prev = line?.[line.length - 1];
+    if (!prev || prev.km >= km - 1e-9) continue;
+    line.push({ km, at: Math.max(prev.at, frontTimeAt(track, km) + (prev.at - frontTimeAt(track, prev.km))), id: prev.id, kind: prev.kind });
   }
   arrivalCache.set(track, lines);
   return lines;
@@ -192,8 +204,7 @@ export function riderPositionsAt(track: RiderTrackV1, frontKm: number): RiderPos
     } else {
       km = b.at === a.at ? b.km : a.km + ((b.km - a.km) * Math.min(1, Math.max(0, (t - a.at) / (b.at - a.at))));
     }
-    const out = outKm.get(r);
-    if (out != null && km >= out - 1e-9 && t > 0) return; // udgaaet her (#7639)
+    if (outKm.has(r) && !b && t > a.at + 1e-9) return; // udgaaet (#7639): vaek efter udgaaelsen
     const gap = round1(Math.max(0, t - frontTimeAt(track, km)));
     res.push({ rider_id: track.riders[r], km: round2(km), gap_s: gap, group_id: a.id, group_kind: a.kind });
   });

@@ -58,6 +58,11 @@ målstregen. Hvor det skete, står allerede i tidslinjen (`finale_attack`, `pelo
 `exact_km`); trackeren kan bruge det. Finere sandhed kræver, at motoren regner finalen i kortere
 stykker. Det ændrer resultater og er en separat beslutning.
 
+Samme grænse gælder tidstab: et uheld eller hul, der opstår midt i et segment, fordeles jævnt over
+hele segmentet, fordi sporet kun kender hullet ved grænserne. Undtagelsen er en udgået rytter
+(#7639): motoren parkerer ham med et kunstigt hul (`abandonedGapSeconds`), så hans linje
+slutter ved udgåelsens km (fra tidslinjens `incident`), med hullet fra gruppen før uheldet.
+
 ## Baseline og tal
 
 Målt 20/12. Plads med ægte Postgres-komprimering (PGlite, `pg_column_size`), 120 ryttere med
