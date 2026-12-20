@@ -70,7 +70,7 @@ import {
 } from "../components/ui";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { legacyVisibleList } from "../lib/tableColumnChoice.ts";
-import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
+import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, auctionTableEngine, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
@@ -773,7 +773,7 @@ export default function AuctionsPage() {
   // #9329 (TASTE P25): bag kontakten vælger motoren tabellen, og kolonnearket
   // dækker alle kolonner. Valget gemmes på kontoen; det gamle valg på enheden
   // (kun evnerne) er startpunktet, så ingen mister det.
-  const tableEngine = useTableEngine("auctions");
+  const tableEngine = auctionTableEngine(useTableEngine("auctions"), isMobile);
   const { visibleStats, toggleStat, showAll, hideAll } = deviceStats;
   const { t: tCommon } = useTranslation("common");
   const { t: tRider } = useTranslation("rider");

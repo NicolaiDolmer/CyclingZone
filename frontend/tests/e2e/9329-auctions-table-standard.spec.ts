@@ -1,5 +1,5 @@
 // #9329: Auktioner på tabelstandarden (TASTE P25) bag kontakten `table_auctions_9329`.
-// Tændt: tabellen tegnes af den fælles StandardDataTable (ikke den gamle DataTable,
+// Tændt på computer: tabellen tegnes af den fælles StandardDataTable (ikke den gamle DataTable,
 // ikke en håndbygget tabel), overskriften følger siden, navnet står fast til venstre,
 // Byd står fast til højre, og scrollbaren står i skinnen nederst på skærmen.
 // Slukket: den samme tabel som før. Telefon: D-047 som før.
@@ -323,31 +323,42 @@ test("390 px: et valg gemt i den gamle telefonvælger overlever aktivering og ge
   await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Løn", "Byd"]);
   const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("cz:table-cols:v2:")));
   const original = await stored();
+  const savedHeaders = await headerTexts(page);
+  const savedLayout = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    return visibleTable(page).evaluate(table => ({
+      width: table.scrollWidth,
+      frame: table.parentElement!.clientWidth,
+      columns: [...table.querySelectorAll("th")].map(cell => cell.getBoundingClientRect().width),
+    }));
+  };
+  const before = await savedLayout();
   expect(original.map(([, value]) => JSON.parse(value))).toContainEqual(["salary", "value"]);
   await mockFlag(page, true);
   for (let reload = 0; reload < 2; reload++) {
     await page.reload();
-    await expect(page.locator("[data-table-form=phone]")).toBeVisible();
-    await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Løn"]);
+    await expect.poll(() => headerTexts(page)).toEqual(savedHeaders);
     await expect(visibleTable(page).locator("[data-auction-row='auction-9329-1']")).toContainText("1.234.567");
     await expect(page.getByTestId("auction-more-auction-1")).toBeInViewport();
     expect(await stored()).toEqual(original);
-    expect(await visibleTable(page).evaluate(t => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+    expect(await savedLayout()).toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
   expect(prefs.puts.flatMap(p => Object.keys(p)).filter(k => k.startsWith("table_phone_"))).toEqual([]);
-  // Only an explicit reset on the account should replace that device choice.
+  // Det er stadig samme vælger. Et nyt valg med kontakten tændt virker også efter tilbageskift.
   await page.getByTestId("table-columns-open").click();
-  await page.getByTestId("columns-reset").click();
-  await expect.poll(() => prefs.prefs.table_phone_column_order_auctions).toBe("");
+  await panel.getByRole("button", { name: "Sælger", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Sælger", "Byd"]);
+  await mockFlag(page, false);
   await page.reload();
-  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Rating Potentiale", "Bud · tid"]);
-  expect(await stored()).toEqual(original);
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Sælger", "Byd"]);
 });
 
-test("tændt på telefon: D-047 som før (navn + tre datakolonner uden vandret rul, ··· med 44 px trykflade)", async ({ page }, testInfo) => {
+test("390 px: samme overskrifter, knapper, 2/5-vælger og mærke over buddet før og efter aktivering", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "desktop-chromium", "Telefonens tabel.");
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockFlag(page, true);
+  await mockFlag(page, false);
   // Valget fra computerens kolonneark må ikke fjerne en af telefonens tre kolonner.
   await mockUiPrefs(page, { [PREF_KEY]: "age,value,salary" });
   await mockManyAuctions(page, 2);
@@ -356,22 +367,34 @@ test("tændt på telefon: D-047 som før (navn + tre datakolonner uden vandret r
   const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
   await expect(row).toBeVisible();
 
-  const headers = await headerTexts(page);
-  expect(headers).toEqual(["Nation", "Rytter", "Alder", "Rating Potentiale", "Bud · tid"]);
-  await expect(page.locator("[data-table-form=phone]")).toHaveCount(1);
+  const phoneLayout = async () => {
+    await expect(row).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByTestId("table-columns-open").getByText("2/5")).toBeVisible();
+    const buttons = await page.locator('[data-testid="table-title-bar"] button:visible, [data-testid="table-chip-row"] button:visible')
+      .evaluateAll(nodes => nodes.map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [node.getAttribute("data-testid"), node.textContent, x, y, width, height];
+      }));
+    const headers = await headerTexts(page);
+    const price = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td").nth(headers.indexOf("Bud · tid"));
+    const badge = await price.getByText("Du fører").boundingBox();
+    const amount = await price.getByText(/^55[.,\s]?000$/).boundingBox();
+    expect(badge!.y + badge!.height).toBeLessThanOrEqual(amount!.y);
+    return { headers, buttons, badge, amount };
+  };
+  const before = await phoneLayout();
+  expect(before.headers).toEqual(["Nation", "Rytter", "Alder", "RatingPotentiale", "Bud · tid", "Byd"]);
+  expect(before.buttons.length).toBeGreaterThan(2);
+  await mockFlag(page, true);
+  await page.reload();
+  expect(await phoneLayout()).toEqual(before);
   await expect.poll(() => page.evaluate(
     () => document.scrollingElement!.scrollWidth <= document.scrollingElement!.clientWidth + 1,
   )).toBe(true);
-  const price = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td").nth(headers.indexOf("Bud · tid"));
-  await expect(price).toContainText("Du fører");
-  const amount = await price.locator("span").filter({ hasText: /^55[.,\s]?000$/ }).last().boundingBox();
-  const badge = await price.getByText("Du fører").boundingBox();
-  expect(badge!.y).toBeGreaterThan(amount!.y);
   const more = row.getByTestId("auction-more-auction-1");
   await expect(more).toBeVisible();
   expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // Status står under beløbet på telefonen.
-  expect(headers).not.toContain("Status");
   await more.click();
   await expect(page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid")).toBeVisible();
 });

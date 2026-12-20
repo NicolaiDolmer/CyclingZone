@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, standardAuctionColumns } from "./auctionTableColumns.ts";
+import { AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, auctionTableEngine, standardAuctionColumns } from "./auctionTableColumns.ts";
 import { ABILITY_KEYS } from "./abilities.js";
 import { choiceColumns, inStandardOrder, pinnedColumns } from "../components/ui/dataTable/standardColumns.ts";
 import { changeOrder, legacyVisibleList, parseHidden } from "./tableColumnChoice.ts";
@@ -11,6 +11,15 @@ const columns = inStandardOrder(standardAuctionColumns([
   ...keys.map(key => ({ key, header: key, sheetLabel: key, stickyEnd: key === "bid" })),
   { key: "bidTime", mobileOnly: true, sheetLabel: "Bid/time" },
 ]));
+
+test("telefonen beholder samme tabel med begge kontaktstillinger, mens computeren følger kontakten", () => {
+  const base = { ready: true, rowsShown: { current: false }, on: false, standard: false };
+  const enabled = { ...base, on: true, standard: true };
+  assert.deepEqual(auctionTableEngine(enabled, true), auctionTableEngine(base, true));
+  assert.deepEqual(auctionTableEngine(enabled, true), base);
+  assert.equal(auctionTableEngine(enabled, false), enabled);
+  assert.equal(auctionTableEngine(base, false), base);
+});
 
 test("the 17 desktop defaults leave the remaining abilities available in the picker", () => {
   const allKeys = [...keys.filter(key => !ABILITY_KEYS.includes(key) && key !== "bid"), ...ABILITY_KEYS, "bid"];

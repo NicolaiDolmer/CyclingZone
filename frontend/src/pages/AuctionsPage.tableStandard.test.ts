@@ -16,7 +16,7 @@ test("Auktioner tegner tabellen gennem EngineDataTable og aldrig selv (ingen Dat
   assert.doesNotMatch(code, /\bDataTable,|,\s*DataTable\b|\{\s*DataTable\s*\}/, "DataTable må ikke importeres");
   assert.doesNotMatch(code, /<(table|thead|tbody|tr|th|td)\b/, "siden må ikke bygge sin egen tabel");
   assert.doesNotMatch(code, /@tanstack\//, "siden bruger den fælles tabel, ikke TanStack direkte");
-  assert.match(code, /const tableEngine = useTableEngine\("auctions"\);/);
+  assert.match(code, /const tableEngine = auctionTableEngine\(useTableEngine\("auctions"\), isMobile\);/);
   assert.match(code, /<EngineDataTable\s+engine=\{tableEngine\}/);
 });
 

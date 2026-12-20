@@ -1,7 +1,15 @@
 import type { StandardColumn } from "../components/ui/dataTable/StandardDataTable.tsx";
+import type { StandardTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { orderMobileColumns, readMobileColumnKeys, type MobileColumnLike } from "../components/ui/mobileTableColumns.ts";
 
 export const AUCTION_LEGACY_VISIBLE_STATS_KEY = "cz-auctions-visible-stats-v3";
+
+// Telefonen beholder hele DataTable, også dens filterlinje og lokale kolonnevalg.
+// Begge motorer skal være slået fra, da EngineDataTable ellers kan vælge TanStack.
+export function auctionTableEngine(engine: StandardTableEngine, isMobile: boolean): StandardTableEngine {
+  return isMobile ? { ...engine, on: false, standard: false } : engine;
+}
+
 export const AUCTION_GROUPS = ["rider", "auction", "level", "economy", "abilities"] as const;
 export const AUCTION_PHONE_DEFAULTS = ["age", "rating", "highestBid"];
 // Exact pre-switch phone signature. The device stores the two swaps in tap
