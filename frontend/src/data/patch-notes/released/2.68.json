@@ -1,0 +1,26 @@
+{
+  "version": "2.68",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · Resolveren følger nu altid med op når en mo…",
+        "body": "Autobud · Resolveren følger nu altid med op når en modstander byder markant over. Fixede en edge case hvor et stale eget proxy-loft (sat lavt, derefter manuelt budet over) fik resolveren til at give op uden at place counter-bid (#171)."
+      },
+      "refs": [
+        171
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Pre-fix",
+        "body": "Pre-fix: hvis du satte autobud max 60K og senere manuelt bød 80K, troede resolveren stadig dit loft var 60K og lod modstandere lede uden modbud. Selvom de andres autobud max var højere end deres bud. Resolveren behandler nu et udtømt eget loft som 'ingen aktiv proxy', så challengers' autobud altid byder mindst minimum over."
+      }
+    }
+  ]
+}

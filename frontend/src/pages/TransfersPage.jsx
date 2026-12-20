@@ -54,7 +54,7 @@ import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTa
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { marketSheetColumns, useMarketColumnChoice } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
-import SavedFilters from "../components/filters/SavedFilters.tsx";
+import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
 import { riderOverallRating } from "../lib/riderRating";
 import { useScouting } from "../lib/useScouting.js";
 import useStatsToggle from "../lib/useStatsToggle";
@@ -1296,6 +1296,7 @@ export default function TransfersPage() {
   const [auctionDraft, setAuctionDraft] = useState(/** @type {{ bid: number, duration: number } | null} */ (null));
   const [auctionNow, setAuctionNow] = useState(/** @type {Date | null} */ (null));
   const { listings, sentOffers, receivedOffers, archivedSentOffers, archivedReceivedOffers, sentSwaps, receivedSwaps, archivedSentSwaps, archivedReceivedSwaps, myTeamId, myBalance, loading, hasData, failurePresentation, error: dataError, loadAll, request: apiFetch, getHeaders, refreshListings } = useMarketData();
+  const hideSavedFilters = useHideSavedFilters(myTeamId); // #6584
   const [celebration, setCelebration] = useState(null);
   const [msg, setMsg] = useState({ text: "", type: "success" });
   // #2329: markedstabellens ÉN kanoniske sort-state — delt af header-klik
@@ -2294,7 +2295,8 @@ export default function TransfersPage() {
                       onChange: (e) => setMarketList(e.target.value),
                       options: ["all", "mine", "others"].map((v) => ({ value: v, label: t(`marketList.${v}`) })),
                     }]}
-                    saved={{
+                    // #6584: i Play-appen uden Pro findes knappen ikke, så den aldrig åbner et tomt ark.
+                    saved={hideSavedFilters ? null : {
                       children: (
                         <SavedFilters
                           userId={userId}

@@ -1,0 +1,23 @@
+{
+  "version": "2.17",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Økonomi-explainer på /finance sagde fejlagtigt at spo…",
+        "body": "Økonomi-explainer på /finance sagde fejlagtigt at sponsor udbetales 'månedligt' og løn trækkes 'løbende'. Runtime udbetaler i virkeligheden begge som engangsbeløb (sponsor ved sæsonstart, løn ved sæsonafslutning)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Hint-kort og tour-tekster opdateret så managers får e…",
+        "body": "Hint-kort og tour-tekster opdateret så managers får et retvisende billede af hvornår pengene bevæger sig. Hjælper til bedre planlægning af transferspidser og lånevalg"
+      }
+    }
+  ]
+}

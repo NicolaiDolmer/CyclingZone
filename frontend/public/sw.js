@@ -310,10 +310,13 @@ self.addEventListener("fetch", (event) => {
 });
 
 // ── Push (#6590) ────────────────────────────────────────────────────────────
-// Payload (backend/lib/pushService.js): { title, body, tag, url, unread, renotify }.
+// Payload (backend/lib/pushService.js): { title, body, tag, url, badge, renotify, actions? }.
 // Samme tag pr. kategori (frister: pr. type): en ny besked erstatter den gamle i
 // stedet for at stable sig. renotify=false = opdater teksten uden lyd eller
 // vibration (#8784, frister inden for 10 min). Kun stier paa vores eget domaene aabnes.
+// actions = højst to knapper med hver sin sti (#8784). De aabner kun spillet; et bud
+// afgives aldrig herfra. Telefoner uden knapper aabner `url` ved tryk paa beskeden.
+// badge = tallet paa app-ikonet ("Skal handles"); null = lad tallet staa.
 function safePath(url) {
   try {
     const parsed = new URL(url || "/notifications", self.location.origin);
@@ -321,6 +324,13 @@ function safePath(url) {
   } catch {
     return "/notifications";
   }
+}
+
+function readActions(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((a) => a && typeof a.action === "string" && a.action && typeof a.title === "string" && a.title)
+    .slice(0, 2);
 }
 
 self.addEventListener("push", (event) => {
@@ -332,6 +342,7 @@ self.addEventListener("push", (event) => {
   }
   if (!data || typeof data !== "object") data = {};
   const title = typeof data.title === "string" && data.title ? data.title : "Cycling Zone";
+  const actions = readActions(data.actions);
   const tasks = [
     self.registration.showNotification(title, {
       body: typeof data.body === "string" ? data.body : "",
@@ -339,18 +350,20 @@ self.addEventListener("push", (event) => {
       renotify: data.renotify !== false,
       icon: "/icons/icon-192.png",
       badge: "/icons/monochrome-512.png",
-      data: { url: safePath(data.url) },
+      ...(actions.length ? { actions: actions.map(({ action, title: label }) => ({ action, title: label })) } : {}),
+      data: { url: safePath(data.url), actionUrls: Object.fromEntries(actions.map((a) => [a.action, safePath(a.url || data.url)])) },
     }),
   ];
-  if (typeof data.unread === "number" && "setAppBadge" in self.navigator) {
-    tasks.push((data.unread > 0 ? self.navigator.setAppBadge(data.unread) : self.navigator.clearAppBadge()).catch(() => {}));
+  if (typeof data.badge === "number" && "setAppBadge" in self.navigator) {
+    tasks.push((data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => {}));
   }
   event.waitUntil(Promise.all(tasks));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const path = safePath(event.notification.data && event.notification.data.url);
+  const target = event.notification.data || {};
+  const path = safePath((event.action && target.actionUrls && target.actionUrls[event.action]) || target.url);
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

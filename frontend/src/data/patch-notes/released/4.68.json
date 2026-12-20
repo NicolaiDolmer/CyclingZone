@@ -1,0 +1,23 @@
+{
+  "version": "4.68",
+  "date": "2026-06-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Race engine",
+      "en": {
+        "title": "Race engine",
+        "body": "Published the Race Engine Architecture V1 decision record: CyclingZone will use physiology-first rider profiles, stage demand vectors, seeded simulation, and derived traditional abilities as the foundation for the TdF race-engine build."
+      },
+      "da": {
+        "title": "Race engine",
+        "body": "Race Engine Architecture V1-beslutningen er publiceret: CyclingZone bygger videre på fysiologiske rytterprofiler, etape-demand vectors, seeded simulation og afledte traditionelle abilities som fundament for TdF-race-enginen."
+      },
+      "refs": [
+        675
+      ]
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 # Visual Identity handoff (Claude Design, 2026-09-11)
 
 ## Status
+> **AFLØST for portrætter (markeret 20/12-2026):** stilen "Flat + ink" er erstattet af **A2 Blød 3D** (#5113, 3/12, 8/12 og 16/12). Den gælder nu kun 2D-UI og ikoner. Logo-upload: ingen (20/12). Gældende regler: `docs/design/CYCLINGZONE_VISUALS.md`. Teksten herunder er bevaret (rule 38).
+
 - Style picked: A-derived, locked as "Flat + ink" (stylised realistic, flat fills + thin warm-ink outline). Picked 2026-09-10 after a second round of built candidates; caricature and semi-real rejected.
 - Artboards done: 01-style-exploration, 02-art-bible, 08 helmets only (road helmet, four designs approved as team options)
 - Not started: 03-rider-genome, 04-livery-system, 05-sponsor-universe, 06-livery-designer-ui, 07-surface-integration, 08 vehicles + TT helmet + staff, 09-handoff JSON shapes

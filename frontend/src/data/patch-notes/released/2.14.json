@@ -1,0 +1,23 @@
+{
+  "version": "2.14",
+  "date": "2026-05-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Database-opsætningen har manglet kolonnen som markere…",
+        "body": "Database-opsætningen har manglet kolonnen som markerer en auktion som 'Flash Auction' (de 30-min-auktioner der kun kan startes under aktivt Deadline Day). Den var tilføjet manuelt i live-databasen, men ikke i de scripts der bruges når serveren sættes op fra bunden"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "da": {
+        "title": "Tilføjet både som ny migration og direkte i schema-filer",
+        "body": "Tilføjet både som ny migration og direkte i schema-filer, plus en automatisk test der fanger det hvis kolonnen forsvinder igen. Ingen synlig ændring for dig som manager, men fjerner risikoen for at Flash Auctions fejler hvis databasen genopsættes"
+      }
+    }
+  ]
+}

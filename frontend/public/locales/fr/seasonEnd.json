@@ -66,7 +66,8 @@
     "gcWins": "Victoires au général",
     "jerseys": "Maillots",
     "points": "Points",
-    "progression": "Tendance"
+    "progression": "Tendance",
+    "progressionEmpty": "Il faut 2 courses"
   },
   "you": "Toi",
   "promotion": "Monte",

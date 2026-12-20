@@ -1,0 +1,46 @@
+{
+  "version": "4.62",
+  "date": "2026-06-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Auctions",
+      "en": {
+        "title": "Leading bidder updates live",
+        "body": "On the auctions page, the leading team now updates live the moment someone places a higher bid. Before, you had to reload the page to see who was in front."
+      },
+      "da": {
+        "title": "Ledende byder opdateres live",
+        "body": "På auktionssiden opdateres det ledende hold nu live i samme øjeblik nogen byder højere. Før skulle du genindlæse siden for at se hvem der førte."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Auctions",
+      "en": {
+        "title": "List your riders below their Value",
+        "body": "You can now list one of your own riders below their Value. Set any starting price between 0 and the rider's Value. Listing above Value is no longer possible."
+      },
+      "da": {
+        "title": "Sælg ryttere under deres Værdi",
+        "body": "Du kan nu sætte en af dine egne ryttere til auktion under deres Værdi. Vælg en hvilken som helst startpris mellem 0 og rytterens Værdi. Det er ikke længere muligt at starte over Værdi."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Auctions",
+      "en": {
+        "title": "Hide live bids, longer bid history",
+        "body": "The live bids panel on the auctions page can now be hidden, and the bids it shows now cover a much longer window than the previous 30 seconds."
+      },
+      "da": {
+        "title": "Skjul live bud, længere bud-historik",
+        "body": "Live bud-panelet på auktionssiden kan nu skjules, og de viste bud dækker nu en meget længere periode end de tidligere 30 sekunder."
+      }
+    }
+  ]
+}

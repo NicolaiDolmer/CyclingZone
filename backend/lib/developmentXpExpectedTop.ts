@@ -227,3 +227,12 @@ export function expectedTopRating(
 ): number | null {
   return expectedCareer(rider, params, career)?.rating ?? null;
 }
+
+/**
+ * Den lavest mulige top: samme regnestykke med spillets laveste potentiale. Den bygger kun på
+ * evner, alder og type, som alle kan se, så den røber intet om rytterens talent. Toppen stiger
+ * med potentialet, så det sande tal ligger aldrig under den.
+ */
+export function lowestTopRating(rider: Omit<ExpectedTopRider, "potentiale">, params: DevelopmentXpParams): number | null {
+  return expectedTopRating({ ...rider, potentiale: params.potentialXp[0].at }, params);
+}

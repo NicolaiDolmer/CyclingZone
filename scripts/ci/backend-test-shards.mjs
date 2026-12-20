@@ -523,11 +523,12 @@ export function collectBackendRelevantRefs(repoRoot = REPO_ROOT, { extraTopNames
 }
 
 /** @returns {{file: string, rule: string} | null} */
-// Ejer 28/11: rene tekst- og billedfiler udløser ikke backend-suiten. Ventende patch note-fragmenter
-// læses af ingen backend-kode (kun patch-notes-numbering/-check), og pr-screens er PR-billeder.
+// Ejer 28/11: rene tekst- og billedfiler udløser ikke backend-suiten. Patch notes (ventende fragmenter
+// og udgivne udgaver, begge JSON) læses af ingen backend-kode, og pr-screens er PR-billeder.
 // De fanges ellers af det grove "frontend/src"-præfiks.
 export const NEVER_BACKEND_PREFIXES = Object.freeze([
   "frontend/src/data/patch-notes/pending/",
+  "frontend/src/data/patch-notes/released/",
   "pr-screens/",
 ]);
 

@@ -2,17 +2,9 @@
   "page": {
     "fallbackTitle": "Mit Hold",
     "managerLabel": "Manager: {name}",
-    "youthSquadCounts": "+{u23} U23 · +{junior} juniorer",
     "seniorCapTooltip": "Trup-cap er {cap} senior-ryttere. Akademiryttere tæller ikke med.",
-    "youthSquadCountsTooltip": "U23- og juniorryttere har deres egne trup-lofter og tæller ikke med i senior-cap'en.",
-    "incomingCount": "+{count} indgående",
-    "outgoingCount": "-{count} udgående",
-    "salaryPerSeasonTooltip": "Samlet sæsonløn for din trup",
-    "divisionTooltip": "Dit ligatrin. Division 1 er øverste niveau, Division 4 er nederste niveau.",
-    "balanceTooltip": "CZ$ er spillets valuta. Du tjener den ved at spille, og den kan ikke købes for rigtige penge.",
     "ownAuctionsLine": "{count, plural, one {# rytter på auktion} other {# ryttere på auktion}}",
     "stats": {
-      "seniorRiders": "Senior-ryttere",
       "salaryPerSeason": "Løn/sæson"
     }
   },
@@ -39,7 +31,8 @@
     "development": "Udvikling",
     "stats": "Statistik",
     "transfers": "Transferhistorik",
-    "contracts": "Kontrakter"
+    "contracts": "Kontrakter",
+    "squadName": "Trup"
   },
   "development": {
     "headers": {
@@ -92,6 +85,7 @@
       "popularityTitle": "Fan-popularitet (0-100). Bruges af bestyrelsens mål om stjerneryttere.",
       "reputationLabel": "Omdømme",
       "reputationTitle": "Optjent løbsomdømme. Det er tallet bestyrelsen læser for profilryttere.",
+      "reputationWordTitle": "Optjent løbsomdømme. Bestyrelsen læser det for profilryttere.",
       "contract": "Kontrakt",
       "contractUntil": "Til sæson {season}",
       "contractExpired": "Udløbet",
@@ -114,7 +108,19 @@
     "count": "{count, plural, one {1 rytter} other {# ryttere}}",
     "actionButton": "Sælg / Auktion",
     "ownAuctionTooltip": "På auktion · højeste bud {price} CZ$ · slutter om {timeLeft}",
-    "ownTransferListingTooltip": "På transferlisten · udbudspris {price} CZ$"
+    "ownTransferListingTooltip": "På transferlisten · udbudspris {price} CZ$",
+    "actions": {
+      "ariaLabel": "Det kan du gøre noget ved",
+      "places": "{count, plural, one {ledig plads} other {ledige pladser}}",
+      "contracts": "{count, plural, one {kontrakt} other {kontrakter}} udløber efter sæson {season}",
+      "contractsShort": "{count, plural, one {kontrakt} other {kontrakter}} udløber",
+      "listed": "{count, plural, one {rytter} other {ryttere}} på transferlisten",
+      "listedShort": "på transferlisten"
+    },
+    "summary": {
+      "total": "I alt · {count, plural, one {# rytter} other {# ryttere}}",
+      "averageAge": "{age} år"
+    }
   },
   "actionModal": {
     "potentialLabel": "Potentiale",

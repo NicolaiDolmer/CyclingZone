@@ -9,7 +9,7 @@
 // Rutematch (onData); Form og saesonvaelgeren bruger Formplan-fanens board (usePlanner). Matrixen
 // forbliver monteret paa tvaers af linserne, saa en ugemt kladde ikke forsvinder ved et linseskift.
 // Siden (#8419) monterer komponenten under "Saeson" og giver onOpenRace og onDirtyChange (#8811).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as ui from "../ui/index.js";
 import SeasonMatrixBase from "../racehub/SeasonMatrix.jsx";
@@ -50,6 +50,7 @@ import {
   type SeasonLens,
   type SeasonOption,
 } from "./seasonMatrixLenses.ts";
+import { isPreviousDateSettlingError } from "../../lib/previousDateSettling.ts"; // #9435
 
 // De delte komponenter er .jsx og faar deres prop-typer udledt af default-vaerdier; samme greb som
 // primitives.ts: typerne loeses op her, saa denne fil kan vaere strikt.
@@ -126,6 +127,7 @@ export default function SeasonMatrixView({
   const [snapshot, setSnapshot] = useState<MatrixSnapshot | undefined>(undefined);
   const planner = usePlanner(seasonChoice);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const seasons: SeasonOption[] = planner.availableSeasons || [];
   const activeNumber = activeSeasonNumber(seasons);
   const pickerSeasons = useMemo(() => neighborSeasons(seasons, activeNumber), [seasons, activeNumber]);
@@ -147,7 +149,7 @@ export default function SeasonMatrixView({
 
   // Siden ejer skiftet vaek fra Saeson (#8811): den faar kladdens tilstand, og en afmonteret visning
   // har ingen kladde tilbage.
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirtyChange?.(matrixDirty);
   }, [matrixDirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
@@ -373,7 +375,7 @@ function FormLens({ planner, seasonChoice }: { planner: any; seasonChoice: numbe
   const errText = (code: string) => t(`error.${code}`, { max: maxPerRider, defaultValue: t("error.generic") });
   const runMutation = async (fn: () => Promise<any>, okText?: string) => {
     const res = await fn();
-    if (!res.ok) setToast({ kind: "error", text: errText(res.error) });
+    if (!res.ok) { if (!isPreviousDateSettlingError(res)) setToast({ kind: "error", text: errText(res.error) }); } // #9435: kun striben
     else if (okText) setToast({ kind: "ok", text: okText });
     return res;
   };

@@ -57,6 +57,8 @@ import { countStaleActiveMandates } from "./lib/boardMandateEngine.js"; // #6773
 import { processMidSeasonReviewCron } from "./lib/boardMidSeason.js";
 import { processDailySeasonCountCheck } from "./lib/dailySeasonCountCheck.js";
 import { advanceSeasonCutover } from "./lib/seasonTransition.js";
+import { listSeasonCutoverBlockers, readPlannedCutoverAt } from "./lib/seasonCutoverStart9435.js";
+import { createSeasonCutoverTick } from "./lib/seasonCutoverTick9435.js";
 import { checkSeasonTransitionKeyDrift } from "./lib/seasonTransitionKeyGuard.js"; // #4129
 import { processDiscordBotTokenCheck } from "./lib/discordBotTokenCheck.js";
 import { runTrainingSweep } from "./lib/trainingSweep.js";
@@ -767,16 +769,47 @@ async function runTrainingDayCloseCron() {
       extra: { swept: result.swept, failed: result.failed, failures: tracked.failures },
     });
   }
-  // Cron re-enters the same publication step after each sweep. The database
-  // returns waiting until the outgoing season and next-season preparations are proven.
+}
+
+// ─── Sæsonskiftet (#9302, #9435) ──────────────────────────────────────────────
+// Eget minutjob: en fejl i træningens afregning må ikke holde skiftet tilbage. Porten
+// (tidligst kl. 17 på sæsonens sidste dag) sidder i withSeasonCutoverWorker og gælder også
+// adminknapperne. Alarmen gentages højst hvert 10. minut for samme årsag, også over deploys.
+const SEASON_CUTOVER_REALERT_MS = 10 * 60 * 1000;
+async function reportSeasonCutover({ key, title, detail, ok = false, error = null, now }) {
+  const check = key.startsWith("check:");
+  const { alert } = await shouldAlertOnChange({
+    supabase, alertKey: check ? "season-cutover-check" : "season-cutover", signature: key, now,
+    reAlertAfterMs: check || ok ? null : SEASON_CUTOVER_REALERT_MS, captureExceptionFn: sentryCapture,
+  });
+  if (!alert) return;
+  console.log(`🏁 ${title}: ${detail}`);
+  if (!ok) {
+    sentryCapture(error ?? new Error(title), {
+      level: check ? "warning" : "error",
+      tags: { cron: "season-cutover", code: error?.code ?? key.split(":")[1] },
+      extra: { detail },
+    });
+  }
   try {
-    if (await isAutomaticSeasonCutoverEnabled(supabase)) {
-      await advanceSeasonCutover({ supabase, now });
-    }
-  } catch (error) {
-    sentryCapture(error, { tags: { cron: 'season-cutover', code: error.code ?? 'unknown' } });
+    const url = await getOpsWebhook();
+    if (url) await sendOpsWebhook(url, { embeds: [{ title, description: detail.slice(0, 3500), color: ok ? 0x2ecc71 : 0xe74c3c }] });
+  } catch (err) {
+    // best-effort: Sentry har allerede fået alarmen; en fejlende webhook må ikke stoppe skiftet.
+    sentryCapture(err, { tags: { cron: "season-cutover", step: "ops-webhook" } });
   }
 }
+const runSeasonCutoverCron = createSeasonCutoverTick({
+  isEnabled: () => isAutomaticSeasonCutoverEnabled(supabase),
+  readPlannedAt: () => readPlannedCutoverAt(supabase),
+  advance: (now) => advanceSeasonCutover({ supabase, now }),
+  listBlockers: async (now) => {
+    const { data: fromSeason, error } = await supabase.from("seasons").select("id,number").eq("status", "active").single();
+    if (error) throw new Error(error.message);
+    return listSeasonCutoverBlockers({ supabase, fromSeason, now });
+  },
+  report: reportSeasonCutover,
+});
 
 // ─── Varsel for morgendagens træningsdato (#8914, ejer 30/11 punkt 4) ─────────
 // Prøver morgendagens træningsdato af som aftenens sweep vil se den (samme loader),
@@ -2168,6 +2201,12 @@ export function startCron() {
   startClockAlignedInterval(
     trackedTick("training day-close", monitorCron("training-day-close", runTrainingDayCloseCron, CRON_MONITOR_5MIN), { captureException: captureUnhandledTrainingDayCloseError }),
     { offsetMs: 25 * 1000, minFirstDelayMs: DEPLOY_OVERLAP_GRACE_MS }
+  );
+
+  // #9435: sæsonskiftet har sit eget minutjob og starter derfor kl. 17 på minuttet.
+  startClockAlignedInterval(
+    trackedTick("season cutover", runSeasonCutoverCron),
+    { periodMs: 60 * 1000, offsetMs: 2 * 1000, minFirstDelayMs: 60 * 1000 }
   );
 
   // #8914: varsel for morgendagens træningsdato (read-only dry-run), hver time.

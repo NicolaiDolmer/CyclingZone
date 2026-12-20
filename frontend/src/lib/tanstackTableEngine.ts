@@ -68,3 +68,27 @@ export function decideEngine(current: boolean | null, proposed: boolean, rowsSho
 export function engineAfterCap(current: boolean | null): boolean {
   return current ?? false;
 }
+
+// ── #9329 · Hver tabels egen kontakt ─────────────────────────────────────────
+
+const standardKey = (id: string): string => `cz-table-standard:${id}`;
+
+/** Var den færdige tabel tændt for denne tabel ved sidste besøg? */
+export function readStandardOn(storage: EngineStorage | null, id: string): boolean {
+  try {
+    return storage?.getItem(standardKey(id)) === "1";
+  } catch {
+    // catch-ok: ulæseligt lager = intet husket svar.
+    return false;
+  }
+}
+
+/** Kun "tændt" huskes; en slukket kontakt efterlader intet på enheden. */
+export function writeStandardOn(storage: EngineStorage | null, id: string, on: boolean): void {
+  try {
+    if (on) storage?.setItem(standardKey(id), "1");
+    else if (readStandardOn(storage, id)) storage?.removeItem?.(standardKey(id));
+  } catch {
+    // catch-ok: fuldt eller blokeret lager; næste besøg venter så bare igen.
+  }
+}

@@ -62,6 +62,7 @@ test('real originless Git checkout includes frontend changes before the latest d
     assert.equal(decision.build, true, decision.reason);
     assert.equal(git(['remote']).trim(), '');
   } finally {
+    // eslint-disable-next-line no-unsafe-finally -- bevidst: slet aldrig uden for fixturens mappe (#5271)
     if (!resolve(fixture).startsWith(resolve(prefix))) throw new Error('Unsafe fixture cleanup path');
     rmSync(fixture, { recursive: true, force: true });
   }

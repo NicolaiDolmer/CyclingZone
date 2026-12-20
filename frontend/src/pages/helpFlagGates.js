@@ -69,6 +69,12 @@ const WEEK_PRIORITY_ON = Object.freeze({ flag: "training_week_priority", when: t
 // #7947: Hjaelp foelger traeningssiden; gruppeteksten skifter med training_w1_v2.
 const W1_V2_OFF = Object.freeze({ flag: "training_w1_v2", when: false });
 const W1_V2_ON = Object.freeze({ flag: "training_w1_v2", when: true });
+// #9435 pakke 0: daglig afregning kl. 24. training_midnight_settlement er et AFLEDT flag
+// (featureFlagsApi: training_midnight_from naaet for dagens dato). Off = dagens tekst om kl. 20,
+// on = "<blok>Midnight"-tvillingen.
+const MIDNIGHT_OFF = Object.freeze({ flag: "training_midnight_settlement", when: false });
+const MIDNIGHT_ON = Object.freeze({ flag: "training_midnight_settlement", when: true });
+const withMidnight = (gate, midnight) => Object.freeze({ ...gate, and: gate.and ? withMidnight(gate.and, midnight) : midnight });
 const AGING_V2_ON =Object.freeze({ flag: "development_v2_aging_enabled", when: true });
 
 // #6110 Udvikling 2.0 trin 6: tal + ord. potential_single_number kan ikke bruges her:
@@ -76,6 +82,10 @@ const AGING_V2_ON =Object.freeze({ flag: "development_v2_aging_enabled", when: t
 // Off = dagens tekst om intervallet, on = "<blok>Estimate"-tvillingen.
 const POTENTIAL_ESTIMATE_OFF = Object.freeze({ flag: "potential_estimate_display", when: false });
 const POTENTIAL_ESTIMATE_ON = Object.freeze({ flag: "potential_estimate_display", when: true });
+
+// #9248: traening og loeb i loebsdagsraekkefoelge.
+const RACE_SLOT_GUARD_OFF = Object.freeze({ flag: "training_race_slot_guard_9248", when: false });
+const RACE_SLOT_GUARD_ON = Object.freeze({ flag: "training_race_slot_guard_9248", when: true });
 
 /**
  * BLOK-niveau (#4847). `dailytraining` er altid synlig, men nogle af dens
@@ -115,10 +125,17 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     playerIdeas: Object.freeze({ flag: "player_ideas_6923", when: true }),
   }),
   dailytraining: Object.freeze({
-    runDayNow: RACE_DAY_TICK_ON,
+    runDayNow: withMidnight(RACE_DAY_TICK_ON, MIDNIGHT_OFF),
+    runDayNowMidnight: withMidnight(RACE_DAY_TICK_ON, MIDNIGHT_ON),
     // #7737: Traen nu med beta-forbeholdet indtil kontakten er on for viewer'en, saa uden.
-    trainNowBeta: Object.freeze({ flag: "training_train_now_instant", when: false }),
-    trainNowInstant: Object.freeze({ flag: "training_train_now_instant", when: true }),
+    trainNowBeta: withMidnight({ flag: "training_train_now_instant", when: false }, MIDNIGHT_OFF),
+    trainNowBetaMidnight: withMidnight({ flag: "training_train_now_instant", when: false }, MIDNIGHT_ON),
+    // #9248: med vaernet on traener trykket kun felterne foer rytterens naeste etape (tvillingen nedenfor).
+    // #9435: kun Instant-teksten naevner kl. 20-koerslen og har derfor en kl. 24-tvilling; RaceOrder naevner
+    // ingen koerselstid og gaelder uaendret med og uden kl. 24.
+    trainNowInstant: withMidnight({ flag: "training_train_now_instant", when: true, and: RACE_SLOT_GUARD_OFF }, MIDNIGHT_OFF),
+    trainNowInstantMidnight: withMidnight({ flag: "training_train_now_instant", when: true, and: RACE_SLOT_GUARD_OFF }, MIDNIGHT_ON),
+    trainNowRaceOrder: Object.freeze({ flag: "training_train_now_instant", when: true, and: RACE_SLOT_GUARD_ON }),
     trainNowBonus: withXp({ flag: "training_train_now_bonus", when: true }, XP_OFF),
     trainNowBonusXp: withXp({ flag: "training_train_now_bonus", when: true }, XP_ON),
     trainToday: RACE_DAY_TICK_OFF,
@@ -126,7 +143,10 @@ export const HELP_BLOCK_FLAGS = Object.freeze({
     raceDaysPerRaceDay: withXp(RACE_DAY_TICK_ON, XP_OFF),
     raceDaysPerRaceDayXp: withXp(XP_ON, RACE_DAY_TICK_ON),
     formFatigue: RACE_DAY_TICK_OFF,
-    formFatiguePerRaceDay: RACE_DAY_TICK_ON,
+    formFatiguePerRaceDay: withMidnight(RACE_DAY_TICK_ON, MIDNIGHT_OFF),
+    formFatiguePerRaceDayMidnight: withMidnight(RACE_DAY_TICK_ON, MIDNIGHT_ON),
+    weeklyRhythm: MIDNIGHT_OFF,
+    weeklyRhythmMidnight: MIDNIGHT_ON,
     trainingGroups: W1_V2_OFF,
     trainingGroupsV2: W1_V2_ON,
     fatigueLimit: FATIGUE_NOW_OFF,

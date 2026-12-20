@@ -491,7 +491,15 @@ function createSeasonEndSupabase({
               eq(column, value) {
                 assert.equal(column, "team_id");
                 assert.equal(value, state.team.id);
+                state.recentSnapshotReads = (state.recentSnapshotReads ?? 0) + 1;
                 return {
+                  // #8118 · sæsonslut må kun se tidligere sæsoners snapshots.
+                  neq(neqColumn, neqValue) {
+                    assert.equal(neqColumn, "season_id");
+                    assert.equal(neqValue, state.season.id);
+                    state.recentSnapshotsExcludedSeason = neqValue;
+                    return this;
+                  },
                   order(orderColumn, orderOptions) {
                     assert.equal(orderColumn, "created_at");
                     assert.deepEqual(orderOptions, { ascending: false });
@@ -1295,6 +1303,9 @@ test("processSeasonEnd keeps the board flow on the shared runtime path", async (
   assert.equal(supabase.state.inserts.notifications.length, 1);
   assert.equal(supabase.state.inserts.board_plan_snapshots[0].goals_met, 1);
   assert.equal(supabase.state.inserts.board_plan_snapshots[0].goals_total, 1);
+  // #8118 · bestyrelsens hukommelse læses uden sæsonens egne snapshots.
+  assert.equal(supabase.state.recentSnapshotReads, 1);
+  assert.equal(supabase.state.recentSnapshotsExcludedSeason, "season-1");
 });
 
 // #30 · Re-run af processSeasonEnd for samme saeson maa ikke producere
@@ -5058,6 +5069,221 @@ test("#2301 · processTeamSeasonPayroll: nødlån-streak nulstilles når sæsone
   assert.equal(freezeUpdate, undefined, "ingen freeze når streak er nulstillet");
 });
 
+test("#9543 · et nødlån, der udbetales ved genoptagelsen, tæller i nødlånstælleren (streak 1 -> 2 fryser)", async () => {
+  const seasonId = "season-emergency-recovered";
+  const teamId = "team-recovered-salary";
+
+  const teamUpdates = [];
+  const supabase = {
+    rpc(_name, _params) {
+      return Promise.resolve({ data: 0, error: null });
+    },
+    from(table) {
+      if (table === "teams") {
+        return {
+          select(_cols) {
+            return {
+              eq(_col, _val) {
+                return {
+                  single() {
+                    return Promise.resolve({ data: { balance: 999_999 }, error: null });
+                  },
+                };
+              },
+            };
+          },
+          update(payload) {
+            return {
+              eq(col, val) {
+                teamUpdates.push({ id: val, payload: { ...payload } });
+                return Promise.resolve({ error: null });
+              },
+            };
+          },
+        };
+      }
+      if (table === "riders") {
+        return {
+          select(_cols, opts) {
+            if (opts && opts.count === "exact" && opts.head === true) {
+              return { eq() { return { eq() { return Promise.resolve({ count: 0, error: null }); } }; } };
+            }
+            return { in() { return Promise.resolve({ data: [], error: null }); } };
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+
+  const team = {
+    id: teamId,
+    name: "Recovered Salary FC",
+    division: null,
+    balance: 999_999,
+    emergency_loan_streak: 1, // havde streak sidste sæson
+    riders: [{ id: "rider-1", salary: 500 }], // rigelig balance dækker lønnen
+  };
+
+  await processTeamSeasonPayroll(team, seasonId, {
+    supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => { throw new Error("skal IKKE kaldes: lånet findes allerede"); },
+    // Den nedbrudte kørsel oprettede lånet, men nåede hverken udbetaling eller tæller.
+    resumeEmergencyLoanCredit: async () => 50_000,
+  });
+
+  const streakUpdate = teamUpdates.find(u => u.id === teamId && "emergency_loan_streak" in u.payload);
+  assert.ok(streakUpdate, "tælleren skal skrives");
+  assert.equal(streakUpdate.payload.emergency_loan_streak, 2, "det genoptagne lån tæller som sæsonens nødlån");
+  assert.ok(teamUpdates.some(u => u.payload.transfer_frozen === true), "to sæsoner i træk fryser");
+});
+
+test("#9543 · tælleren afledes af de bogførte nødlån: en genkørsel med samme tal skriver og varsler ikke igen", async () => {
+  const deriveCalls = [];
+  const seasonId = "season-emergency-recovered";
+  const teamId = "team-recovered-salary";
+
+  const teamUpdates = [];
+  const supabase = {
+    rpc(_name, _params) {
+      return Promise.resolve({ data: 0, error: null });
+    },
+    from(table) {
+      if (table === "teams") {
+        return {
+          select(_cols) {
+            return {
+              eq(_col, _val) {
+                return {
+                  single() {
+                    return Promise.resolve({ data: { balance: 999_999 }, error: null });
+                  },
+                };
+              },
+            };
+          },
+          update(payload) {
+            return {
+              eq(col, val) {
+                teamUpdates.push({ id: val, payload: { ...payload } });
+                return Promise.resolve({ error: null });
+              },
+            };
+          },
+        };
+      }
+      if (table === "riders") {
+        return {
+          select(_cols, opts) {
+            if (opts && opts.count === "exact" && opts.head === true) {
+              return { eq() { return { eq() { return Promise.resolve({ count: 0, error: null }); } }; } };
+            }
+            return { in() { return Promise.resolve({ data: [], error: null }); } };
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+
+  const team = {
+    id: teamId,
+    name: "Recovered Salary FC",
+    division: null,
+    balance: 999_999,
+    emergency_loan_streak: 2, // første kørsel skrev 2
+    riders: [{ id: "rider-1", salary: 500 }], // rigelig balance dækker lønnen
+  };
+
+  await processTeamSeasonPayroll(team, seasonId, {
+    supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => { throw new Error("skal IKKE kaldes: lånet findes allerede"); },
+    // Genkørsel: intet underskud nu, intet at genoptage. Bogført: nødlån i to sæsoner i træk.
+    resumeEmergencyLoanCredit: async () => 0,
+    deriveEmergencyLoanStreak: async (_client, id, season) => {
+      deriveCalls.push({ id, season });
+      return 2;
+    },
+    captureException: () => {},
+  });
+
+  assert.deepEqual(deriveCalls, [{ id: teamId, season: seasonId }]);
+  assert.equal(teamUpdates.find(u => "emergency_loan_streak" in u.payload), undefined, "genkørslen skriver ikke tælleren");
+  assert.ok(teamUpdates.some(u => u.payload.transfer_frozen === true), "frysningen fra første kørsel står");
+});
+
+test("#9543 · processTeamSeasonPayroll udbetaler et ukrediteret nødlån før saldotjekket, også ved høj saldo", async () => {
+  const events = [];
+  const seasonId = "season-emergency-recovered";
+  const teamId = "team-recovered-salary";
+
+  const teamUpdates = [];
+  const supabase = {
+    rpc(_name, _params) {
+      return Promise.resolve({ data: 0, error: null });
+    },
+    from(table) {
+      if (table === "teams") events.push("teams");
+      if (table === "teams") {
+        return {
+          select(_cols) {
+            return {
+              eq(_col, _val) {
+                return {
+                  single() {
+                    return Promise.resolve({ data: { balance: 999_999 }, error: null });
+                  },
+                };
+              },
+            };
+          },
+          update(payload) {
+            return {
+              eq(col, val) {
+                teamUpdates.push({ id: val, payload: { ...payload } });
+                return Promise.resolve({ error: null });
+              },
+            };
+          },
+        };
+      }
+      if (table === "riders") {
+        return {
+          select(_cols, opts) {
+            if (opts && opts.count === "exact" && opts.head === true) {
+              return { eq() { return { eq() { return Promise.resolve({ count: 0, error: null }); } }; } };
+            }
+            return { in() { return Promise.resolve({ data: [], error: null }); } };
+          },
+        };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    },
+  };
+
+  const team = {
+    id: teamId,
+    name: "Recovered Salary FC",
+    division: null,
+    balance: 999_999,
+    emergency_loan_streak: 1, // havde streak sidste sæson
+    riders: [{ id: "rider-1", salary: 500 }], // rigelig balance dækker lønnen
+  };
+
+  await processTeamSeasonPayroll(team, seasonId, {
+    supabase,
+    processLoanInterest: async () => ({ charged: [] }),
+    createEmergencyLoan: async () => { throw new Error("skal IKKE kaldes: ingen shortfall"); },
+    resumeEmergencyLoanCredit: async (id, season) => { events.push(`resume:${id}:${season}`); return 0; },
+  });
+
+  // Genoptagelsen kører, selv om saldoen dækker lønnen, og før saldoen læses.
+  assert.equal(events[0], `resume:${teamId}:${seasonId}`);
+  assert.ok(events.includes("teams"));
+});
+
 test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlån og én løn-post (cron-genkørsel)", async () => {
   const seasonId = "season-rerun";
   const teamId = "team-rerun";
@@ -5189,6 +5415,23 @@ test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlå
         };
       }
 
+      // #9543 · genoptagelsen slår en allerede skrevet nødlånsudbetaling op.
+      if (table === "finance_transactions") {
+        return {
+          select() {
+            return {
+              eq(_col, key) {
+                return {
+                  maybeSingle: () => Promise.resolve({ data: usedIdempotencyKeys.has(key) ? { id: 1 } : null, error: null }),
+                  // deriveEmergencyLoanStreak: nødlånet dækker lønnen, så intet løntræk endte i minus.
+                  eq: () => ({ lt: () => Promise.resolve({ data: [], error: null }) }),
+                };
+              },
+            };
+          },
+        };
+      }
+
       throw new Error(`Unexpected table in rerun test: ${table}`);
     },
   };
@@ -5202,14 +5445,20 @@ test("#2301 · processTeamSeasonPayroll kørt to gange giver præcis ét nødlå
 
   // #2301: bruger IKKE createEmergencyLoan-stub — kalder den ægte loanEngine-funktion
   // (default via deps ?? import i economyEngine.js) for at teste hele idempotens-kæden.
-  await processTeamSeasonPayroll(team, seasonId, {
+  const first = await processTeamSeasonPayroll(team, seasonId, {
     supabase,
     processLoanInterest: async () => ({ charged: [] }),
   });
-  await processTeamSeasonPayroll(team, seasonId, {
+  const second = await processTeamSeasonPayroll(team, seasonId, {
     supabase,
     processLoanInterest: async () => ({ charged: [] }),
   });
+
+  // #9543 · rapporten viser det udbetalte beløb i kørslen, og 0 ved genkørslen.
+  assert.equal(first.emergency_loan_amount, 1000);
+  assert.equal(first.emergency_loan_count, 1);
+  assert.equal(second.emergency_loan_amount, 0, "genkørslen udbetalte intet");
+  assert.equal(second.emergency_loan_count, 0);
 
   assert.equal(loansStore.length, 1, "præcis ét emergency-lån skal være oprettet på tværs af begge kørsler");
 
@@ -7774,7 +8023,7 @@ function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotifi
   //   await     → `awaitRows`  (boardGoalContext's Promise.all-queries)
   const chain = (rangeRows = [], awaitRows = []) => {
     const q = {
-      select: () => q, eq: () => q, in: () => q, lte: () => q, gte: () => q,
+      select: () => q, eq: () => q, neq: () => q, in: () => q, lte: () => q, gte: () => q,
       is: () => q, not: () => q, order: () => q,
       limit: () => Promise.resolve({ data: awaitRows, error: null }),
       single: () => Promise.resolve({ data: null, error: null }),

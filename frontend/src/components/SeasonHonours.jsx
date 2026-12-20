@@ -9,6 +9,7 @@ import {
   Section, SectionHeader, EmptyState, ErrorState, Button, SkeletonLines,
   ChartLineIcon, TrophyIcon,
 } from "./ui";
+import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "./ui/sentenceCase.ts";
 
 // #2863 — sæsonens bedste ryttere, øverst på /seasons.
 //
@@ -22,9 +23,10 @@ import {
 // europamester er lovet til #934/#266, der bygger VM og EM som rigtige løb;
 // brugte vi dem her, ville to forskellige ryttere kunne være "verdensmester" i
 // samme sæson. Ceremonien kommer derfor fra OPSÆTNINGEN, ikke fra ordene:
-// guld-keyline på oversiden (samme T3-signatur som rytter-/løbs-hero'en),
 // navnet i Bebas, hairline-delte nummer 2 til 5 nedenunder, og en note der
 // siger hvad "sejre" tæller. Ingen skygger, ingen emoji, tabulære tal overalt.
+// #9447: guld-stregen øverst er fjernet. Den er kun til hero-kortet på
+// T3-sider (TASTE P3, PAGE_TEMPLATES T3), og /seasons er en T1-side.
 // Fordi labelen er en optælling og ikke en titel, er den ens før og efter
 // sæsonslut; det er `Foreløbig`-chippen i sektions-headeren der bærer
 // forskellen. Skal det en dag være en titel, er det fire strenge i
@@ -48,7 +50,7 @@ function MetricValue({ metric, value, t }) {
   return (
     <p className="font-data text-[20px] font-[650] leading-tight tabular-nums text-cz-1">
       {formatNumber(value)}
-      <span className="ms-1.5 font-sans text-2xs font-semibold uppercase tracking-[.08em] text-cz-3">
+      <span className={`ms-1.5 font-sans text-2xs font-semibold uppercase tracking-[.08em] text-cz-3 ${SENTENCE_CASE}`}>
         {t(`honours.unit.${metric}`)}
       </span>
     </p>
@@ -68,7 +70,7 @@ function HonourColumn({ metric, entries, className = "" }) {
     <div className={`min-w-0 ${className}`}>
       <div className="mb-2 flex items-center gap-1.5">
         <Icon size={15} className="shrink-0 text-cz-accent" aria-hidden="true" />
-        <span className="font-data text-3xs font-semibold uppercase tracking-widest text-cz-3">
+        <span className={`font-data text-3xs font-semibold uppercase tracking-widest text-cz-3 ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE} sentence:text-cz-2`}>
           {t(`honours.title.${metric}`)}
         </span>
       </div>
@@ -212,7 +214,7 @@ export default function SeasonHonours({
   }
 
   return (
-    <Section borderClass="border-cz-border border-t-2 border-t-cz-accent">
+    <Section>
       <SectionHeader
         title={t("honours.heading")}
         meta={

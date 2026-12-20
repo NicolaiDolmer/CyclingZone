@@ -3,7 +3,7 @@
 // §8 Fase A-krav: determinisme, gruppe-tid, km-daekning). fast-check, 200 runs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { simulateStageV4 } from "./index.ts";
 import { DEFAULT_MECHANIC_HOOKS, runSegmentLoop } from "./segmentLoop.ts";
@@ -156,8 +156,8 @@ const stageInputArb: fc.Arbitrary<StageInput> = fc.tuple(routeArb, startlistArb,
 
 // ── §2 invariant 1: determinisme ────────────────────────────────────────────
 
-test("determinisme: simulateStageV4(x) er deep-equal ved gentagne kald (fast-check, 200 runs)", () => {
-  fc.assert(
+test("determinisme: simulateStageV4(x) er deep-equal ved gentagne kald (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const a = simulateStageV4(input);
       const b = simulateStageV4(input);
@@ -169,8 +169,8 @@ test("determinisme: simulateStageV4(x) er deep-equal ved gentagne kald (fast-che
 
 // ── #5577: sejrstypen er motorens egen dom, aldrig pladsholderen ──────────────
 
-test("#5577 sejrstype: finish-eventet baerer en kendt noegle, lig finalens afgoerelse, og sprint_decided kun ved spurt (fast-check, 200 runs)", () => {
-  fc.assert(
+test("#5577 sejrstype: finish-eventet baerer en kendt noegle, lig finalens afgoerelse, og sprint_decided kun ved spurt (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const events = simulateStageV4(input).timeline.events;
       const finish = events.find((e) => e.type === "finish")!;
@@ -187,8 +187,8 @@ test("#5577 sejrstype: finish-eventet baerer en kendt noegle, lig finalens afgoe
 
 // ── §2 invariant 4: km-daekning ──────────────────────────────────────────────
 
-test("km-daekning: timeline-events har 0<=km<=distance_km og er monotont ordnet (fast-check, 200 runs)", () => {
-  fc.assert(
+test("km-daekning: timeline-events har 0<=km<=distance_km og er monotont ordnet (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const out = simulateStageV4(input);
       let lastKm = -1;
@@ -202,8 +202,8 @@ test("km-daekning: timeline-events har 0<=km<=distance_km og er monotont ordnet 
   );
 });
 
-test("km-daekning: sidste gruppe-snapshot lander praecis paa distance_km (fast-check, 200 runs)", () => {
-  fc.assert(
+test("km-daekning: sidste gruppe-snapshot lander praecis paa distance_km (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const out = simulateStageV4(input);
       const last = out.groupSnapshots[out.groupSnapshots.length - 1];
@@ -238,8 +238,8 @@ function makeTestSplitHook(): MechanicHooks["climbSelection"] {
   };
 }
 
-test("gruppe-tid-invariant: alle ryttere i samme sluttgruppe har identisk tid, ogsaa efter splits (fast-check, 200 runs)", () => {
-  fc.assert(
+test("gruppe-tid-invariant: alle ryttere i samme sluttgruppe har identisk tid, ogsaa efter splits (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const hooks: MechanicHooks = {
         climbSelection: makeTestSplitHook(),
@@ -266,8 +266,8 @@ test("gruppe-tid-invariant: alle ryttere i samme sluttgruppe har identisk tid, o
 
 const FORBIDDEN_PARAM_KEYS = new Set(["cp", "wprime", "wprimemax", "dayform", "jour_sans", "components"]);
 
-test("fog-gate-sanity: Fase As event-params indeholder ingen raa fysiologi-noegler", () => {
-  fc.assert(
+test("fog-gate-sanity: Fase As event-params indeholder ingen raa fysiologi-noegler", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const out = simulateStageV4(input);
       for (const event of out.timeline.events) {

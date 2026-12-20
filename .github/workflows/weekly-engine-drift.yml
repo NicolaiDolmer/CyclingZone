@@ -1,11 +1,15 @@
 name: Weekly Engine Drift
+# #8331: en dry-run leverer intet, saa den maa ikke ligne en grøn rettelse. En rigtig manuel
+# koersel faar markoeren "(live)", og scripts/scheduled-red-twice.mjs taeller kun manuelle
+# koersler med den (aeldre koersler uden markoer kan have vaeret dry-runs).
+run-name: ${{ github.event_name != 'workflow_dispatch' && 'Weekly Engine Drift' || ((inputs.dry_run == 'true' || inputs.dry_run == '1') && 'Weekly Engine Drift (dry-run)' || 'Weekly Engine Drift (live)') }}
 
 # Ugentlig motor-rapport paa rigtige loeb mod gates + alarm (#2557, S14).
 # Hver mandag 07:00 dansk tid maaler backend/scripts/ops/weeklyEngineDrift2557.mjs
 # ugens afviklede etaper pr. loebsgruppe (korte etapeloeb, Grand Tours, endagsloeb,
 # monumenter, U23/junior) og sammenligner med graenserne i den lukkede tabel private_config.
-# Rapporten er privat og gaar kun til Discord-ops. Ved afvigelse faar jobbet exit 1
-# og en alarm med @mention sendes foerst. Actions-loggen viser kun
+# Rapporten er privat og gaar kun til Discord-ops. Ved afvigelse returnerer scriptet
+# exit 4 (#8331: rapport leveret, jobbet groent med notits), og en alarm med @mention sendes foerst. Actions-loggen viser kun
 # "N gates OK / M afvigelser" (ingen maalte tal, ingen graenser).
 #
 # READ-ONLY mod prod: scriptet bruger en klient der kun kan SELECT.
@@ -104,5 +108,21 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}   # digest-kommentar (#9031), ingen Discord-ping
           WEEKLY_DRIFT_DAYS: ${{ github.event.inputs.days }}
           WEEKLY_DRIFT_DRY_RUN: ${{ github.event.inputs.dry_run }}
-        run: node scripts/ops/weeklyEngineDrift2557.mjs
+        # #8331: exit 4 = maalte afvigelser, og rapporten ER leveret til digest-issuet (#9031).
+        # Det er rapportens indhold, ikke en fejl i tjekket, saa den er groen med en notits.
+        # Alt andet end 0 og 4 er roedt: 2 (konfiguration), 3 (data/levering), 5 (dry-run med
+        # afvigelser: intet leveret) og 1, som er Nodes egen kode, naar scriptet aldrig kom i
+        # gang (fx en manglende import).
+        run: |
+          set +e
+          node scripts/ops/weeklyEngineDrift2557.mjs
+          code=$?
+          if [ "$code" -eq 4 ]; then
+            echo "::notice::Ugerapporten fandt afvigelser; de staar i digest-issuet (#9031)."
+            exit 0
+          fi
+          if [ "$code" -eq 5 ]; then
+            echo "::error::Dry-run fandt afvigelser; intet er leveret til digest-issuet."
+          fi
+          exit "$code"
         working-directory: backend

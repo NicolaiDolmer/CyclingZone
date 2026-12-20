@@ -1,0 +1,47 @@
+{
+  "version": "1.37",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Løbsarkiv er nu tilgængeligt under Resultater.",
+        "body": "Løbsarkiv er nu tilgængeligt under Resultater. Alle løb fra alle sæsoner kan nu browses på ét sted"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Hvert løb har sin egen historikside med alle tidliger…",
+        "body": "Hvert løb har sin egen historikside med alle tidligere udgaver og vinderen af hver sæson"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Bedste ryttere vises akkumuleret på tværs af alle udg…",
+        "body": "Bedste ryttere vises akkumuleret på tværs af alle udgaver af et løb. Sorteret efter sejre og point"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Akkumuleret point-graf viser de bedste rytteres samle…",
+        "body": "Akkumuleret point-graf viser de bedste rytteres samlede præstationer i et givet løb"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Løbsarkiv er tilføjet som hub-link på Resultater-over…",
+        "body": "Løbsarkiv er tilføjet som hub-link på Resultater-overblikssiden"
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": "1.94",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ny side",
+        "body": "Ny side: Pointtabel. Vis UCI-point og præmier pr. løbsklasse (Tour de France, Giro/Vuelta, Monuments, WorldTour A/B/C, ProSeries, Klasse 1/2)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Præmieformlen fremhævet med konkrete eksempler",
+        "body": "Præmieformlen fremhævet med konkrete eksempler: 1 UCI-point = 1.500 CZ$"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tilgængelig via Resultater → Pointtabel",
+        "body": "Tilgængelig via Resultater → Pointtabel"
+      }
+    }
+  ]
+}

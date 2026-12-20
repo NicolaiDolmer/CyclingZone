@@ -301,6 +301,29 @@ En rytter med en færdig afregning på en dato kan ikke længere få en løbsbel
 
 En senere etape, der når sin datos afregningsfrist eller har en startende med færdig afregning, holdes (`condition_recovery_hold`, `stage_date_settled`). Intet køres automatisk efter datoen. Halv-afslutnings-vagten melder holdet i ops-kanalen (pinger ejeren). Claude frigiver løbet med `backend/scripts/releaseSettledDateHold.mjs` (dry-run først, `--apply` kun efter ejerens "kør"). Motoren kører den frigivne etape én gang, kun hvis ingen startende har en færdig afregning, og alle er afregnet som `needs_reconciliation`; ellers holdes løbet igen. En startende med færdig afregning blokerer frigivelsen (åbent ejer-valg). Fremgangsmåde: `backend/scripts/recoverRecordedRaceLoads.md`.
 
+## Én løbsdag, én brug, i rækkefølge ([#9248](https://github.com/NicolaiDolmer/CyclingZone/issues/9248), ejer 8/12; bag slukket kontakt)
+
+Kontakt: `training_race_slot_guard_9248` (`"on"` tænder, alt andet er slukket). Migration: `database/2026-12-17-9248-race-slot-guard.sql`. Regler i koden: `backend/lib/trainingRaceSlot9248.ts`.
+
+- En udtaget rytter er kun bundet på den løbsdag, hans etape ligger på. Én etape på datoen giver fire træningsfelter, to etaper giver tre. En dato uden etape er ren træning. Et aflyst løb binder aldrig.
+- **Databasen** afviser et træningspas på en løbsdag, hvor rytteren har en uafviklet etape, er gemt som startende eller har en løbsbelastning (`training_race_slot_reserved`), og en udtagelse, en flyttet etape eller en start på en løbsdag, hvor han har trænet (`selection_rider_date_settled`). Begge veje tager samme try-lås pr. rytter, sæson og løbsdag; ingen venter (`selection_save_busy` = prøv igen). Udgået, uden for etapens gemte startfelt og skadet hvile binder ikke. #9231's værn pr. dato gælder uændret ved siden af.
+- **Rækkefølgen:** Træn nu tager kun felterne før rytterens næste uafviklede etape (slukket: alle frie felter, #7970). Felterne efter etapen tages om aftenen. Et felt mellem to etaper trænes lige før etape 2. Løbets session (#7982) skrives kun straks efter etapen, når datoens tidligere felter har en kvittering; ellers tager aftenkørslen hele datoen.
+- **Stemplet bestemmer, ikke kontakten:** datoen får rækkefølgen ved åbning (`training_date_work.chronological_slots_9248`). Et skift midt på dagen gælder værnet straks, men rækkefølgen først fra næste dato, der åbnes.
+
+**Før tænding (tjek, read-only).** En kvittering fra tiden med kontakten slukket kan ligge på samme løbsdag som en kommende etape (fx en flyttet etape), og så stopper værnet starten for hele feltet. Kør først, og ret hvert fund, før kontakten tændes (forventet: 0 rækker):
+
+```sql
+SELECT t.rider_id, t.season_id, t.game_day, s.race_id, s.stage_number
+FROM training_rider_ticks t
+JOIN race_entries e ON e.rider_id=t.rider_id
+JOIN races r ON r.id=e.race_id AND r.season_id=t.season_id
+JOIN race_stage_schedule s ON s.race_id=e.race_id AND s.game_day=t.game_day
+WHERE public.is_training_slot_receipt_9248(t.report)
+  AND public.race_slot_open_for_rider_9248(s.race_id, s.stage_number, t.rider_id);
+```
+
+**Drift.** Sluk: `UPDATE app_config SET value='"off"'::jsonb WHERE key='training_race_slot_guard_9248';`. Skal en åben dato også tilbage til den gamle rækkefølge: `UPDATE training_date_work SET chronological_slots_9248=false WHERE status IN ('pending','partial');`. Kun når intet Træn nu-tryk er midt i datoen (efter aftenkørslen eller før dagens første tryk); ellers læses de foreløbige felter efter den gamle regel indtil næste genoptagelse. Hele vejen tilbage: `database/rollback/9248-race-slot-guard.down.sql` (køres i hånden; flytter ingen kvitteringer). Afviser værnet en afregning om aftenen, er intet gemt, næste kørsel prøver igen, og fejlen når aftenkørslens Sentry-alarm. Bliver den ved: en etape er flyttet til en anden dato uden ny løbsdag; ret løbsdagen. Afviser værnet en start, har en startende trænet på løbsdagen; sluk kontakten og undersøg kvitteringen.
+
 ## Historisk delt løbsdag efter holdskifte (#5860, ejer-go 30/9)
 
 Eksisterende resultater og immutable belastningssnapshots bevares ved den ejer-godkendte genopretning. Et ekstra bevis på samme rytter/sæson/løbsdag kan referere den oprindelige, tidligere afviklede aktivitet via `training_race_loads.duplicate_of_race_id/duplicate_of_stage_number`. Kun det oprindelige bidrag tæller i datoens tilstand; alle bevisrækker indgår i den atomiske afregningskvittering og forbruges samlet. Der opstår ét udviklingstick pr. rytter/løbsdag og én tilstandsafregning pr. dato. Normale nye belastninger er fortsat unikke på rytter/sæson/løbsdag.
@@ -539,6 +562,7 @@ slot gives neither load nor recovery until the race has been run (`pendingRaceSl
 Rest on the training slots may make the rider fresher; the open race slot never does. The
 evening settlement has no open slots and is unchanged. Only condition_model_v2 (prod = on)
 implements this; v1 settles the date as one block.
+With `training_race_slot_guard_9248` on, the press takes only the slots BEFORE the race (1 and 2 here); see #9248 above.
 
 ### Switch stages and the player screen, PR3 (#7737, owner 10/11)
 

@@ -60,6 +60,8 @@ import RotationEditor, { type RotationPreviewDay } from "./RotationEditor.tsx";
 import { useTrainingWeek } from "./useTrainingWeek.ts";
 import WeekBlockEditor from "./WeekBlockEditor.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
+import type { GroupSaveResult } from "../groups/TrainingGroupDialog.tsx";
+import { isPreviousDateSettlingError, showsOwnSaveError, unlessSettling } from "../../../lib/previousDateSettling.ts"; // #9435
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsClient = {
@@ -310,7 +312,7 @@ export default function ProgramR5({
         clearRotationDraft();
         await Promise.all([groups.reload(), reloadTrainingWeek(), subject.kind === "group" ? programs.reload?.() : undefined]);
       }
-      setNote(result.ok ? { tone: "ok", text: tR5("programR5.saved") } : { tone: "error", text: tR5("programR5.saveError") });
+      setNote(result.ok ? { tone: "ok", text: tR5("programR5.saved") } : unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") }));
     } finally {
       setSaving(false);
     }
@@ -379,6 +381,7 @@ export default function ProgramR5({
   const savePlan = async () => {
     setSaving(true);
     let failed = false;
+    const failures: unknown[] = []; // #9435: hvert kalds egen fejl
     let groupChanged = false;
     const saveCell = async (target: Subject, weekday: string, slotIndex: number, session: string, write?: WeekCellWrite) => {
       if (target.kind !== "group") return programs.setCell(target.id, weekday, slotIndex, session, write);
@@ -399,6 +402,7 @@ export default function ProgramR5({
         const result = await saveCell(target, weekday, 0, block.slots[0], { planKind: "week", weekBlock: block });
         if (!result.ok) {
           failed = true;
+          failures.push(result);
           failedKeys.add(key);
           (unsavedDays[key] ??= {})[weekday] = block;
         }
@@ -412,7 +416,7 @@ export default function ProgramR5({
       for (const step of draftSteps(d, weekdays)) {
         if (unsavedDays[key]?.[step.weekday]) continue;
         const result = await saveCell(target, step.weekday, step.slotIndex, step.session);
-        if (!result.ok) { failed = true; failedKeys.add(key); break; }
+        if (!result.ok) { failed = true; failures.push(result); failedKeys.add(key); break; }
         delete rest[`${step.weekday}:${step.slotIndex}`];
       }
       if (Object.keys(rest).length) left[key] = rest;
@@ -421,8 +425,8 @@ export default function ProgramR5({
     for (const target of leaving) {
       const key = subjectKey(target);
       if (failedKeys.has(key)) { stillPending.push(key); continue; }
-      const ok = (await leaveRotation(target)).ok;
-      if (!ok) { failed = true; stillPending.push(key); continue; }
+      const leaveResult = await leaveRotation(target);
+      if (!leaveResult.ok) { failed = true; failures.push(leaveResult); stillPending.push(key); continue; }
       if (target.kind === "group") groupChanged = true;
     }
     setPendingLeave(stillPending);
@@ -432,7 +436,7 @@ export default function ProgramR5({
     setWeekDrafts(unsavedDays);
     await Promise.all([groupChanged ? programs.reload?.() : undefined, weekPriority ? reloadTrainingWeek() : undefined]);
     setSaving(false);
-    setNote(failed ? { tone: "error", text: tR5("programR5.saveError") } : { tone: "ok", text: tR5("programR5.saved") });
+    setNote(failed ? (showsOwnSaveError(failures) ? { tone: "error", text: tR5("programR5.saveError") } : null) : { tone: "ok", text: tR5("programR5.saved") });
   };
 
   // #8561: Kassér ændringer = ugen tilbage til det gemte (alle kladder, ogsaa andre gruppers/rytteres).
@@ -459,7 +463,7 @@ export default function ProgramR5({
         : await programs.applyProgram(chosenProgram.key, addTarget.id);
       const result = applied.ok ? await leaveRotation(addTarget) : applied;
       if (addTarget.kind === "rider") await groups.reload();
-      if (!result.ok) { setDialogError(true); return; }
+      if (!result.ok) { setDialogError(!isPreviousDateSettlingError(result)); return; }
       setSubject(addTarget);
       setAddTarget(null);
       setNote(null);
@@ -472,7 +476,7 @@ export default function ProgramR5({
   const removeRider = async (riderId: string) => {
     const result = await onClearRider(riderId);
     await groups.reload();
-    if (!result.ok) setNote({ tone: "error", text: tR5("programR5.saveError") });
+    if (!result.ok) setNote(unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") }));
   };
 
   // --- #8560 gruppestyring: opret, omdoeb, medlemmer, graense, slet, foelg igen ---------
@@ -492,7 +496,7 @@ export default function ProgramR5({
     setDialogError(false);
     try {
       const result = await groups.update(groupId, patch);
-      if (!result.ok) { setDialogError(true); return; }
+      if (!result.ok) { setDialogError(!isPreviousDateSettlingError(result)); return; }
       if (programs.rotationEnabled || weekPriority) {
         dropPlanDrafts([subjectKey({ kind: "rider", id: moveRider.id })]);
         await Promise.all([programs.reload?.(), reloadTrainingWeek()]);
@@ -520,14 +524,14 @@ export default function ProgramR5({
     setRotationDrafts((prev) => dropDrafts(prev, keys));
     setWeekDrafts((prev) => dropDrafts(prev, keys));
   };
-  const saveGroup = async (name: string, riderIds: string[]): Promise<boolean> => {
+  const saveGroup = async (name: string, riderIds: string[]): Promise<GroupSaveResult> => {
     const editing = groupDialog?.group ?? null;
     let id = editing?.id ?? null;
     if (editing) {
       const patch = groupPatch(editing, name, riderIds);
       if (patch) {
         const updated = await groups.update(editing.id, patch);
-        if (!updated.ok) return false;
+        if (!updated.ok) return updated;
         if (patch.riderIds) {
           const existing = new Set(editing.members.map((member) => member.riderId));
           dropPlanDrafts(patch.riderIds.filter((riderId) => !existing.has(riderId)).map((riderId) => subjectKey({ kind: "rider", id: riderId })));
@@ -539,7 +543,7 @@ export default function ProgramR5({
     } else {
       const before = groups.groups.map((g) => g.id);
       const created = await groups.create(name, riderIds);
-      if (!created.ok) return false;
+      if (!created.ok) return created;
       id = createdGroupId(before, created.groups);
       // Gruppen findes nu: et nyt tryk paa Gem maa ikke oprette den igen, hvis graensen fejler.
       const made = created.groups?.find((g) => g.id === id) ?? null;
@@ -547,20 +551,21 @@ export default function ProgramR5({
     }
     if (fatigueRules.enabled && id) {
       const write = groupLimitWrite(limitDraft, editing?.fatigue);
-      if (!write.ok) return false;
-      if (write.change && !(await groups.setFatigue(id, write.change.mode, write.change.own)).ok) return false;
+      if (!write.ok) return { ok: false };
+      const fatigue = write.change ? await groups.setFatigue(id, write.change.mode, write.change.own) : null;
+      if (fatigue && !fatigue.ok) return fatigue;
     }
     setGroupDialog(null);
     setNote(null);
     if (!editing && id) pickSubject({ kind: "group", id });
-    return true;
+    return { ok: true };
   };
   const deleteGroup = async () => {
     if (!deleting) return;
     const key = subjectKey({ kind: "group", id: deleting.id });
     const result = await groups.remove(deleting.id);
     setDeleting(null);
-    if (!result.ok) { setNote({ tone: "error", text: tR5("programR5.saveError") }); return; }
+    if (!result.ok) { setNote(unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") })); return; }
     dropPlanDrafts([key]);
     if (sKey === key) setSubject(null);
     setNote(null);
@@ -569,7 +574,7 @@ export default function ProgramR5({
   const followAgain = async () => {
     if (!follow) return;
     const result = await groups.follow(follow.groupId, follow.riderIds);
-    if (!result.ok) { setNote({ tone: "error", text: tR5("programR5.saveError") }); return; }
+    if (!result.ok) { setNote(unlessSettling(result, { tone: "error", text: tR5("programR5.saveError") })); return; }
     // Rytterens egne rettelser gaelder ikke laengere: han koerer gruppens uge igen.
     dropPlanDrafts(follow.riderIds.map((id) => subjectKey({ kind: "rider", id })));
     await Promise.all([programs.reload?.(), reloadTrainingWeek()]);
@@ -699,20 +704,22 @@ export default function ProgramR5({
       saving={saving}
       onClose={() => { if (!saving) setCopyOpen(false); }}
       onCopy={async (ids, keepPlace) => {
-        if (busy) return;
+            if (busy) return;
         setSaving(true);
         let done = 0;
+        const failures: unknown[] = []; // #9435: hvert kalds egen fejl
         try {
           for (const id of ids) {
             const result = isRotation
               ? await programs.setRotation(id, { planKind: "rotation", passes: rotationPasses, keepPlace })
               : await programs.applyProgram(chosenProgram!.key, id);
-            if (result.ok && (isRotation || (await leaveRotation({ kind: "rider", id })).ok)) done += 1;
+            const final = result.ok && !isRotation ? await leaveRotation({ kind: "rider", id }) : result;
+            if (final.ok) done += 1; else failures.push(final);
           }
           await groups.reload();
           setNote(done === ids.length
             ? { tone: "ok", text: tR5("programR5.copyDone", { n: done }) }
-            : { tone: "error", text: tR5("programR5.saveError") });
+            : showsOwnSaveError(failures) ? { tone: "error", text: tR5("programR5.saveError") } : null);
         } catch {
           setNote({ tone: "error", text: tR5("programR5.saveError") });
         } finally {
@@ -1033,7 +1040,7 @@ function LibraryPanel({
   onGroupAction?: (groupId: string, action: GroupMenuAction) => void;
   onMoveRider?: (riderId: string, add: boolean) => void;
 }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7456: lazy namespace (I18nReadyGate i TrainingPage)
   const nameOf = (key: string | null) => {
     const p = catalog.find((c) => c.key === key);
@@ -1253,7 +1260,7 @@ function AppliedTo({
   onAdd: (value: string) => void;
   onRemoveRider: (riderId: string) => void;
 }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7456: lazy namespace (I18nReadyGate i TrainingPage)
   const entry = library.programs.find((p) => p.key === programKey);
   const h = touch ? "h-11" : "h-7";
@@ -1625,7 +1632,7 @@ function CopyToRiders({
   onClose: () => void;
   onCopy: (riderIds: string[], keepPlace: boolean) => void;
 }) {
-  const { t } = useTranslation("training");
+  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
   const { t: tR5 } = useTranslation("trainingR5"); // #7456: lazy namespace (I18nReadyGate i TrainingPage)
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [recipients, setRecipients] = useState<R5Rider[] | null>(null);

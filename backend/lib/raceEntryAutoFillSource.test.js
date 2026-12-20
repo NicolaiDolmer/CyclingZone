@@ -180,6 +180,8 @@ test("writeRaceEntriesWithSource: spillerens gem faar afvisningen som fejl, inte
   assert.equal(supabase.writes.length, 1);
   assert.equal(startListRejectedRiderId(settled(A)), A);
   assert.equal(startListRejectedRiderId(BUSY), null);
+  // #9248: the race-day guard's text names the rider the same way.
+  assert.equal(startListRejectedRiderId({ code: "23514", message: `selection_rider_date_settled: rider ${A} already trained on race day 43` }), A);
 });
 
 // #9231 (Codex P1 paa #9247): atomisk erstatning af et holds startliste for eet loeb.

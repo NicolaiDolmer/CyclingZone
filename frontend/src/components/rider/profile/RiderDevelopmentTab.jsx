@@ -40,7 +40,7 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import ErrorState from "../../ui/ErrorState.jsx";
 import Button from "../../ui/Button.jsx";
 import PotentialEstimate, { PotentialLabel, PrognosisValue } from "../PotentialEstimate";
-import { potentialViewOf, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
+import { potentialViewOf, prognosisLabelKey, prognosisViewOf } from "../../../lib/potentialEstimateDisplay";
 import { useDevelopmentXpEnabled } from "../../../lib/developmentXpFlag.ts"; // #8476
 import { latestReceiptRun, reportRowsByRider, receiptGainDay, abilityReceipt } from "../../../lib/trainingReport.js";
 import { ABILITY_CATEGORIES } from "../../../lib/abilities.js";
@@ -294,7 +294,7 @@ function GrowthCard({ primaryLabel, growth, totalPoints, trackedSince, projectio
       : []),
     // #8523: den samlede prognose (kun egne ryttere).
     ...(prognosisView
-      ? [{ label: t("riders:potentialNumber.prognosis"), value: <PrognosisValue view={prognosisView} />, cls: "font-normal" }]
+      ? [{ label: t(prognosisLabelKey(prognosisView)), value: <PrognosisValue view={prognosisView} />, cls: "font-normal" }]
       : []),
   ];
   return (

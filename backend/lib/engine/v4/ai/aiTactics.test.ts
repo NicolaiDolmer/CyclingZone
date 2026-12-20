@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { generateAiTeamOrder } from "./aiTactics.ts";
 import { validateTeamOrder } from "./teamOrderContract.ts";
@@ -305,7 +305,7 @@ test("deterministisk: samme input giver byte-identisk output ved gentagne kald",
 
 // ── Kun hunter/free_role faar nogensinde try_break=true ──────────────────────
 
-test("property: try_break er kun nogensinde true for hunter/free_role, output validerer altid", () => {
+test("property: try_break er kun nogensinde true for hunter/free_role, output validerer altid", async () => {
   const roleArb = fc.constantFrom<RiderRole>("captain", "sprint_captain", "helper", "hunter", "free_role");
   const routeArb = fc.constantFrom<AiTacticsRoute>(
     MOUNTAIN,
@@ -329,7 +329,7 @@ test("property: try_break er kun nogensinde true for hunter/free_role, output va
     { minLength: 1, maxLength: 12 },
   ).filter((entries) => new Set(entries.map((e) => e.rider_id)).size === entries.length);
 
-  fc.assert(
+  await fc.assert(
     fc.property(routeArb, rosterArb, (route, entries) => {
       const roster: AiRosterEntrant[] = entries.map((e) =>
         rider(e.rider_id, e.role, {
@@ -357,7 +357,7 @@ test("property: try_break er kun nogensinde true for hunter/free_role, output va
 
 // ── #5571: trappens yderpunkter bruges kun hvor et rigtigt hold ville ────────
 
-test("property: AI'en bruger aldrig all_out, kaptajnen aldrig protect, grupetto kun i bjergene i etapeloeb", () => {
+test("property: AI'en bruger aldrig all_out, kaptajnen aldrig protect, grupetto kun i bjergene i etapeloeb", async () => {
   const roleArb = fc.constantFrom<RiderRole>("captain", "sprint_captain", "helper", "hunter", "free_role");
   const routeArb = fc.constantFrom<AiTacticsRoute>(
     MOUNTAIN,
@@ -385,7 +385,7 @@ test("property: AI'en bruger aldrig all_out, kaptajnen aldrig protect, grupetto 
     { minLength: 1, maxLength: 10 },
   ).filter((entries) => new Set(entries.map((e) => e.rider_id)).size === entries.length);
 
-  fc.assert(
+  await fc.assert(
     fc.property(routeArb, raceArb, rosterArb, (route, race, entries) => {
       const roster: AiRosterEntrant[] = entries.map((e) =>
         rider(e.rider_id, e.role, { climbing: e.climbing, sprint: e.sprint, aggression: e.aggression }),
@@ -460,8 +460,8 @@ test("#6097 orders_gc_v2: en hjaelper uden for feltets passende top-andel sendes
   assert.deepEqual(tryBreakIds(decision), []);
 });
 
-test("#6097 orders_gc_v2: grupetto-ryttere og kaptajn-roller faar aldrig udbrudsforsoeg", () => {
-  fc.assert(
+test("#6097 orders_gc_v2: grupetto-ryttere og kaptajn-roller faar aldrig udbrudsforsoeg", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 99 }), fc.integer({ min: 0, max: 99 }), fc.boolean(), (capClimbing, aggression, stageRaceDay) => {
       const roster: AiRosterEntrant[] = [
         rider("cap", "captain", { climbing: capClimbing, aggression }),
@@ -486,8 +486,8 @@ test("#6097 orders_gc_v2: grupetto-ryttere og kaptajn-roller faar aldrig udbruds
   );
 });
 
-test("#6097: legacy/orders_gc_v1 er uaendrede - en anden revision end orders_gc_v2 giver praecis samme ordre som ingen revision", () => {
-  fc.assert(
+test("#6097: legacy/orders_gc_v1 er uaendrede - en anden revision end orders_gc_v2 giver praecis samme ordre som ingen revision", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 99 }), fc.constantFrom(MOUNTAIN, FLAT_SPRINT), (capAbility, route) => {
       const roster = aiTypicalRoster(capAbility);
       const field = fieldOf(roster, opponents("climbing", spread(30, 20, 80)));
@@ -521,8 +521,8 @@ test("#6201 orders_gc_v3: et let_go-hold hvis v2-forsoeg allerede er en klatrer 
   assert.deepEqual(tryBreakIds(generateAiTeamOrder({ ...base, rules_revision: "orders_gc_v3" })), tryBreakIds(generateAiTeamOrder(base)));
 });
 
-test("#6201 orders_gc_v3: et jagthold og en flad etape er uaendrede fra orders_gc_v2", () => {
-  fc.assert(
+test("#6201 orders_gc_v3: et jagthold og en flad etape er uaendrede fra orders_gc_v2", async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 0, max: 99 }), fc.constantFrom(MOUNTAIN, FLAT_SPRINT), (capAbility, route) => {
       const roster = aiTypicalRoster(capAbility);
       const field = fieldOf(roster, opponents("climbing", spread(30, 20, 80)));

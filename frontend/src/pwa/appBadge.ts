@@ -1,9 +1,10 @@
-// #6584 · Badge paa app-ikonet med antal ulaeste notifikationer (Badging API).
+// #6584 · Badge paa app-ikonet (Badging API).
 //
-// Kilden er den SAMME taeller som navigationens Notifikationer-badge (Layout's
-// `unread`, holdt korrekt paa tvaers af faner af notifications/unreadSync.js).
-// Ingen ny forespoergsel, ingen ny sandhed: ikonet viser praecis det tal
-// spilleren ser i menuen.
+// #8784 (ejer 5/12): tallet taeller kun det, der staar under "Skal handles",
+// ikke alle ulaeste. Kilden er den SAMME som forsiden og indbakkens fane
+// (useActionSummary → /api/inbox/pending). Ingen ny forespoergsel, ingen ny
+// sandhed. Kommer der en push, saetter service workeren samme tal (backendens
+// getPendingInboxItems), saa de to aldrig er uenige.
 //
 // Browsere uden API'et (Firefox, aeldre Safari) og ikke-installerede faner
 // ignorerer kaldet; afviste promises sluges, fordi et manglende badge aldrig
@@ -42,10 +43,14 @@ export function syncAppBadge(count: unknown, nav: BadgeNavigator | null = defaul
   return n > 0 ? "set" : "cleared";
 }
 
-/** Holder ikon-badget lig `count` og rydder det naar komponenten forsvinder (log ud). */
-export function useAppBadge(count: number): void {
+/**
+ * Holder ikon-badget lig `count` og rydder det naar komponenten forsvinder (log ud).
+ * null = tallet kendes ikke endnu (eller kunne ikke hentes): ikonet roeres ikke, saa
+ * et tal fra den seneste push ikke forsvinder, mens spillet aabner.
+ */
+export function useAppBadge(count: number | null): void {
   useEffect(() => {
-    syncAppBadge(count);
+    if (count !== null) syncAppBadge(count);
   }, [count]);
   useEffect(() => () => {
     syncAppBadge(0);

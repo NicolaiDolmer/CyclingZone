@@ -1,0 +1,31 @@
+{
+  "version": "2.04",
+  "date": "2026-05-02",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Dark mode.",
+        "body": "Dark mode. Nyt mørkt tema kan nu vælges under Profil & Indstillinger → Udseende"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Tre valgmuligheder",
+        "body": "Tre valgmuligheder: 'Følg system' (auto), 'Lyst', 'Mørkt'. Standard er 'Følg system'"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Sidebaren forbliver mørk i begge temaer for visuel ko…",
+        "body": "Sidebaren forbliver mørk i begge temaer for visuel konsistens. Dashboard, Mit Hold, Auktioner, Ryttere, Finanser, Login og Profil er fuldt understøttet. Øvrige sider tokeniseres løbende"
+      }
+    }
+  ]
+}
