@@ -10,7 +10,7 @@ import { PRIVATE_CONFIG_KEYS, privateConfigHash, validatePrivateConfigValue } fr
 import {
   POTENTIAL_ESTIMATE_PARAMS_KEY, POTENTIAL_ESTIMATES_TABLE, formerRiderKnowledgeSteps, knowledgeForOrigin,
   loadEstimateDevelopmentXp, loadEstimateTeamIds, loadEstimateWriteConfig, loadExpectedTops,
-  planTeamEstimates, planTeamEstimatesFromDb, recordScoutLooks, scoutKnowledgeForWrite, writeTeamEstimates,
+  planTeamEstimates, planTeamEstimatesFromDb, raiseEstimatesToLowest, recordScoutLooks, scoutKnowledgeForWrite, writeTeamEstimates,
 } from "./potentialEstimateWriter.js";
 import { validateDevelopmentXpParams } from "./developmentXp.ts";
 import { expectedTopRating } from "./developmentXpExpectedTop.ts";
@@ -32,7 +32,9 @@ const PARAMS = Object.freeze({
 });
 const NOW = "2026-11-08T13:30:00.000Z";
 
-const client = ({ flag = "on", params = PARAMS, ...tables } = {}) => createFakeSupabase({
+// #8878 (kontrol 4): før nøglen skrives, spørges om kig-indekset står (scout_look_key_ready).
+const client = (options = {}) => Object.assign(baseClient(options), { rpc: async () => ({ data: false, error: null }) });
+const baseClient = ({ flag = "on", params = PARAMS, ...tables } = {}) => createFakeSupabase({
   app_config: [{ key: "potential_estimate_writes", value: flag }],
   private_config: params ? [{ key: POTENTIAL_ESTIMATE_PARAMS_KEY, value: params }] : [],
   [POTENTIAL_ESTIMATES_TABLE]: [],
@@ -612,29 +614,52 @@ test("uden XP er planen bit-identisk med merge-base (frossen golden)", () => {
   assert.equal(createHash("sha256").update(JSON.stringify(out)).digest("hex"), FROZEN_PLAN_HASH);
 });
 
-// ── Krogpunkter for ejervalget 12/11 ───────────────────────────────────────
+// ── Krogpunkter: købt rytter (#8024, ejer 7/12) og tidligere rytter (12/11) ──
 
-test("krog: uden origin i kalibreringen er viden uændret (samme objekt)", () => {
+test("#8024 krog: kun en købt egen rytter ændres; alle andre er samme objekt", () => {
   const k = { own: true, trainingDates: 3, staffSpeed: 0, looks: 0, bestScoutTier: null };
-  assert.equal(knowledgeForOrigin(k, { origin: "bought" }, null), k);
-  assert.equal(knowledgeForOrigin(k, { origin: "bought" }, {}), k);
-  assert.equal(knowledgeForOrigin(k, { origin: "academy" }, { bought: { firstLooks: 2, learnSpeed: 2 } }), k);
-  assert.equal(knowledgeForOrigin({ ...k, own: false }, { origin: "bought" }, { bought: { firstLooks: 2 } }).looks, 0);
+  assert.equal(knowledgeForOrigin(k), k);
+  assert.equal(knowledgeForOrigin(k, null), k);
+  assert.equal(knowledgeForOrigin(k, { origin: "academy" }), k);
+  const foreignK = { ...k, own: false };
+  assert.equal(knowledgeForOrigin(foreignK, { origin: "bought" }), foreignK, "andres ryttere er aldrig købt af holdet");
   assert.equal(formerRiderKnowledgeSteps({ seasonsSinceLeft: 3 }, null), 0);
 });
 
-test("krog: købt rytter har et bud fra dag 1 og læres hurtigere end et akademitalent", () => {
-  const hooks = { bought: { firstLooks: 2, learnSpeed: 2 } };
+test("#8024 krog: et køb giver mindst ét kigs viden, og højere viden fra før købet beholdes", () => {
   const k = { own: true, trainingDates: 3, staffSpeed: 0, looks: 0, bestScoutTier: null };
-  const bought = knowledgeForOrigin(k, { origin: "bought" }, hooks);
-  assert.equal(bought.looks, 2);
-  assert.equal(bought.trainingDates, 6);
-  assert.ok(knowledgeLevel(bought, PARAMS), "købt rytter har et skøn fra dag 1");
-  // #8855: akademitalentet har også et skøn fra dag ét, men den købte rytter ved holdet mere om.
-  const academy = knowledgeLevel(knowledgeForOrigin(k, { origin: "academy" }, hooks), PARAMS);
-  assert.ok(knowledgeLevel(bought, PARAMS).u < academy.u, "den købte rytters bud er sikrere");
-  assert.equal(knowledgeForOrigin({ ...k, looks: 3 }, { origin: "bought" }, hooks).looks, 3, "aldrig færre kig end holdet har");
-  assert.equal(knowledgeForOrigin(k, { origin: "bought" }, { bought: { learnSpeed: 0.5 } }).trainingDates, 3, "aldrig langsommere");
+  const bought = knowledgeForOrigin(k, { origin: "bought" });
+  assert.equal(bought.looks, 1);
+  assert.equal(knowledgeLevel(bought, PARAMS).key, "s1t1", "ét kig, som om holdet kort havde scoutet ham");
+  for (const looks of [1, 2, 3]) {
+    const scouted = { ...k, looks, bestScoutTier: 4 };
+    assert.equal(knowledgeForOrigin(scouted, { origin: "bought" }), scouted, "aldrig færre kig end holdet har, og samme scout");
+  }
+});
+
+test("#8024 krog: ingen hurtigere læring, de afregnede datoer røres aldrig", () => {
+  for (const trainingDates of [0, 3, 12, 40]) {
+    const k = { own: true, trainingDates, staffSpeed: 0.4, looks: 0, bestScoutTier: null };
+    const bought = knowledgeForOrigin(k, { origin: "bought" });
+    assert.equal(bought.trainingDates, trainingDates);
+    assert.equal(bought.staffSpeed, 0.4);
+  }
+  // Samme træning, samme viden: en købt rytter med et kig og en egen rytter med et kig
+  // står på præcis samme niveau hele vejen.
+  for (const dates of [0, 5, 12, 20, 30]) {
+    const base = { own: true, trainingDates: dates, staffSpeed: 0, looks: 1, bestScoutTier: null };
+    assert.deepEqual(knowledgeLevel(knowledgeForOrigin(base, { origin: "bought" }), PARAMS), knowledgeLevel(base, PARAMS));
+  }
+});
+
+test("#8024 krog: en gammel fart-faktor i kalibreringen har ingen virkning", () => {
+  const params = { ...PARAMS, origin: { bought: { firstLooks: 3, learnSpeed: 4 } } };
+  const args = {
+    teamId: "t1", riders: [own], storedByRider: new Map(), looksByRider: new Map([["r1", 0]]), datesByRider: new Map([["r1", 6]]),
+    staffSpeed: 0, scoutTier: null, trigger: "sunday", paramsVersion: "v1", now: NOW,
+    originByRider: new Map([["r1", { origin: "bought" }]]),
+  };
+  assert.deepEqual(planTeamEstimates({ ...args, params }), planTeamEstimates({ ...args, params: PARAMS }));
 });
 
 test("krog: viden om en tidligere rytter står resten af sæsonen og falder ét trin pr. sæson", () => {
@@ -645,21 +670,170 @@ test("krog: viden om en tidligere rytter står resten af sæsonen og falder ét 
   assert.equal(formerRiderKnowledgeSteps({ seasonsSinceLeft: -2 }, hooks), 0);
 });
 
-test("krog: originByRider uden origin i kalibreringen ændrer intet i planen", () => {
-  const args = { rider: own, dates: 3, trigger: "sunday" };
-  const plain = planOne(args);
-  const hooked = planTeamEstimates({
+test("#8024 plan: uden originByRider er planen bit-identisk, også for en rytter der ER købt", () => {
+  const args = {
     teamId: "t1", riders: [own], storedByRider: new Map(), looksByRider: new Map([["r1", 0]]), datesByRider: new Map([["r1", 3]]),
-    staffSpeed: 0, scoutTier: null, trigger: "sunday", params: PARAMS, paramsVersion: "v1", now: NOW,
-    originByRider: new Map([["r1", { origin: "bought" }]]),
+    staffSpeed: 0, scoutTier: 3, trigger: "team_change", params: PARAMS, paramsVersion: "v1", now: NOW,
+  };
+  assert.deepEqual(planTeamEstimates({ ...args, originByRider: null }), planOne({ rider: own, dates: 3, scoutTier: 3, trigger: "team_change" }));
+  // #8855 giver allerede en egen rytter ét kig med holdets scout fra dag ét. Købet
+  // lander derfor på samme niveau og samme tal: ingen synlig viden flytter sig ved tænding.
+  const bought = planTeamEstimates({ ...args, originByRider: new Map([["r1", { origin: "bought" }]]) });
+  assert.deepEqual(bought, planTeamEstimates(args));
+  assert.equal(bought.rows[0].knowledge_key, "s1t3");
+});
+
+test("#8024 plan: købt rytter scoutet til Confident før købet er Confident dagen efter", () => {
+  const stored = {
+    rider_id: "r1", team_id: "t1", value: 71, certainty: "sure", uncertainty: 2.4, knowledge_key: "s3t3",
+    ceiling_at_write: 70, previous_value: null, previous_certainty: null, changed_at: null,
+  };
+  const { rows, counts } = planTeamEstimates({
+    teamId: "t1", riders: [own], storedByRider: new Map([["r1", stored]]), looksByRider: new Map([["r1", 3]]), datesByRider: new Map([["r1", 0]]),
+    staffSpeed: 0, scoutTier: 1, trigger: "team_change", params: PARAMS, paramsVersion: "v1", now: NOW,
+    originByRider: new Map([["r1", { origin: "bought", basis: "bought_scouted" }]]),
   });
-  assert.deepEqual(hooked, plain);
-  const withHooks = planTeamEstimates({
-    teamId: "t1", riders: [own], storedByRider: new Map(), looksByRider: new Map([["r1", 0]]), datesByRider: new Map([["r1", 3]]),
-    staffSpeed: 0, scoutTier: null, trigger: "sunday", params: { ...PARAMS, origin: { bought: { firstLooks: 1 } } }, paramsVersion: "v1", now: NOW,
-    originByRider: new Map([["r1", { origin: "bought" }]]),
-  });
-  assert.equal(withHooks.rows.length, 1, "med krogen har den købte rytter et skøn fra dag 1");
+  assert.deepEqual(rows, [], "tal og ord står stille");
+  assert.equal(counts.kept, 1);
+});
+
+test("#8024 plan: købets ene kig holder, når de første egne træninger ved mindre", () => {
+  // En købt rytter uden gemt skøn, der allerede har trænet over grænsen: de egne
+  // træninger alene giver own0 (u 7). Holdets scout på niveau 5 giver ét kig med u 4,8.
+  const base = {
+    teamId: "t1", riders: [own], storedByRider: new Map(), looksByRider: new Map([["r1", 0]]), datesByRider: new Map([["r1", 6]]),
+    staffSpeed: 0, scoutTier: 5, trigger: "sunday", params: PARAMS, paramsVersion: "v1", now: NOW,
+  };
+  assert.equal(planTeamEstimates(base).rows[0].knowledge_key, "own0");
+  const bought = planTeamEstimates({ ...base, originByRider: new Map([["r1", { origin: "bought" }]]) });
+  assert.equal(bought.rows[0].knowledge_key, "s1t5");
+  assert.ok(bought.rows[0].uncertainty < planTeamEstimates(base).rows[0].uncertainty);
+  // Og træningen afløser kigget i præcis samme takt som for alle andre egne ryttere.
+  const later = planTeamEstimates({ ...base, datesByRider: new Map([["r1", 20]]), originByRider: new Map([["r1", { origin: "bought" }]]) });
+  assert.equal(later.rows[0].knowledge_key, "own2");
+});
+
+// ── #8024 mod databasen (fake): kontakten, købene og målekolonnen ───────────
+
+const SWITCH_ON = { key: "bought_keeps_knowledge_8024", value: { mode: "on", from: "2026-11-01T00:00:00.000Z" } };
+const boughtClient = ({ switchRow = SWITCH_ON, events = [], looks = [], estimates = [] } = {}) => {
+  const sb = client({ scout_actions: looks, [POTENTIAL_ESTIMATES_TABLE]: estimates, rider_ownership_events: events });
+  if (switchRow) sb.state.app_config.push(switchRow);
+  return sb;
+};
+const tableReads = (sb, table) => {
+  const seen = { reads: 0, updates: [] };
+  const from = sb.from;
+  sb.from = (name) => {
+    const query = from(name);
+    if (name !== table) return query;
+    seen.reads += 1;
+    const update = query.update;
+    query.update = (payload) => { seen.updates.push(payload); return update(payload); };
+    return query;
+  };
+  return seen;
+};
+const purchase = (overrides = {}) => ({
+  id: "e1", rider_id: "r1", from_team_id: "t2", to_team_id: "t1", reason: "auction_win", occurred_at: "2026-11-05T10:00:00.000Z", ...overrides,
+});
+const ownRow = { id: "r1", team_id: "t1", talent_ceiling: 70, is_retired: false };
+
+test("#8024 kontakt slukket: konfigurationen er som før, og ejerskabsloggen læses aldrig", async () => {
+  for (const switchRow of [null, { key: SWITCH_ON.key, value: { mode: "off", from: null } }, { key: SWITCH_ON.key, value: { mode: "on", from: null } }, { key: SWITCH_ON.key, value: "on" }]) {
+    const sb = boughtClient({ switchRow, events: [purchase()] });
+    const ownership = tableReads(sb, "rider_ownership_events");
+    const estimates = tableReads(sb, POTENTIAL_ESTIMATES_TABLE);
+    const config = await loadEstimateWriteConfig(sb, { now: new Date(NOW) });
+    assert.deepEqual(Object.keys(config).sort(), ["enabled", "params", "paramsVersion"]);
+    const plan = await planTeamEstimatesFromDb({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+    assert.equal("originByRider" in plan.context, false);
+    await writeTeamEstimates({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+    assert.equal(ownership.reads, 0);
+    assert.deepEqual(estimates.updates, [], "målekolonnen skrives aldrig med kontakten slukket");
+    assert.equal(sb.state[POTENTIAL_ESTIMATES_TABLE].some((row) => "acquired_basis" in row), false);
+  }
+});
+
+test("#8024 kontakt tændt: et køb efter tændingen giver ét kig og mærkes som uscoutet køb", async () => {
+  const sb = boughtClient({ events: [purchase()] });
+  const estimates = tableReads(sb, POTENTIAL_ESTIMATES_TABLE);
+  const config = await loadEstimateWriteConfig(sb, { now: new Date(NOW) });
+  assert.deepEqual(config.boughtKnowledge, { from: "2026-11-01T00:00:00.000Z" });
+  const plan = await planTeamEstimatesFromDb({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+  assert.deepEqual([...plan.context.originByRider], [["r1", { origin: "bought", acquiredAt: "2026-11-05T10:00:00.000Z", basis: "bought_unscouted" }]]);
+  const counts = await writeTeamEstimates({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+  assert.equal(counts.written, 1);
+  assert.equal(sb.state[POTENTIAL_ESTIMATES_TABLE][0].knowledge_key, "s1t1");
+  assert.deepEqual(estimates.updates, [{ acquired_basis: "bought_unscouted" }]);
+});
+
+test("#8024 kontakt tændt: kig før købet giver 'bought_scouted', kig efter købet tæller ikke", async () => {
+  const before = boughtClient({ events: [purchase()], looks: [{ id: "a1", team_id: "t1", rider_id: "r1", created_at: "2026-11-02T08:00:00.000Z" }] });
+  const cfgBefore = await loadEstimateWriteConfig(before, { now: new Date(NOW) });
+  const planBefore = await planTeamEstimatesFromDb({ supabase: before, teamId: "t1", riders: [ownRow], trigger: "team_change", config: cfgBefore, now: new Date(NOW) });
+  assert.equal(planBefore.context.originByRider.get("r1").basis, "bought_scouted");
+  const after = boughtClient({ events: [purchase()], looks: [{ id: "a1", team_id: "t1", rider_id: "r1", created_at: "2026-11-06T08:00:00.000Z" }] });
+  const cfgAfter = await loadEstimateWriteConfig(after, { now: new Date(NOW) });
+  const planAfter = await planTeamEstimatesFromDb({ supabase: after, teamId: "t1", riders: [ownRow], trigger: "team_change", config: cfgAfter, now: new Date(NOW) });
+  assert.equal(planAfter.context.originByRider.get("r1").basis, "bought_unscouted");
+});
+
+test("#8024 ingen bagudvirkning: køb før tændingen, admin-flyt, oprykning og sæsonskifte er ikke køb", async () => {
+  const cases = [
+    purchase({ occurred_at: "2026-10-31T23:59:59.000Z" }),
+    purchase({ reason: "admin" }),
+    purchase({ reason: "academy_promotion", from_team_id: null }),
+    purchase({ reason: "season_transition" }),
+  ];
+  for (const event of cases) {
+    const sb = boughtClient({ events: [event] });
+    const estimates = tableReads(sb, POTENTIAL_ESTIMATES_TABLE);
+    const config = await loadEstimateWriteConfig(sb, { now: new Date(NOW) });
+    const plan = await planTeamEstimatesFromDb({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+    assert.equal("originByRider" in plan.context, false, event.reason);
+    await writeTeamEstimates({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+    assert.deepEqual(estimates.updates, []);
+  }
+});
+
+test("#8024: alle fem købsveje tæller, også signering af en kontraktfri rytter", async () => {
+  for (const [reason, from] of [["auction_win", "t2"], ["auction_win", null], ["trade", "t2"], ["swap", "t2"], ["free_agent_signing", null], ["stage_race_deferred_flush", "t2"]]) {
+    const sb = boughtClient({ events: [purchase({ reason, from_team_id: from })] });
+    const config = await loadEstimateWriteConfig(sb, { now: new Date(NOW) });
+    const plan = await planTeamEstimatesFromDb({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+    assert.equal(plan.context.originByRider?.get("r1")?.origin, "bought", `${reason} fra ${from}`);
+  }
+});
+
+test("#8024: kan købene eller målekolonnen ikke læses/skrives, skrives skønnet alligevel", async (t) => {
+  t.mock.method(console, "error", () => {});
+  t.mock.method(console, "warn", () => {});
+  const noEvents = createFakeSupabase({
+    app_config: [{ key: "potential_estimate_writes", value: "on" }, SWITCH_ON],
+    private_config: [{ key: POTENTIAL_ESTIMATE_PARAMS_KEY, value: PARAMS }],
+    [POTENTIAL_ESTIMATES_TABLE]: [], team_staff: [], team_facilities: [], scout_actions: [],
+    training_rider_ticks: [], rider_training_scores: [], training_day_runs: [], rider_ownership_events: [],
+  }, { errors: { rider_ownership_events: { select: "boom" } } });
+  const cfg = await loadEstimateWriteConfig(noEvents, { now: new Date(NOW) });
+  assert.equal((await writeTeamEstimates({ supabase: noEvents, teamId: "t1", riders: [ownRow], trigger: "team_change", config: cfg, now: new Date(NOW) })).written, 1);
+
+  // Kolonnen findes ikke endnu (kontakten tændt før migrationen): UPDATE fejler, skønnet står.
+  const sb = boughtClient({ events: [purchase()] });
+  const from = sb.from;
+  sb.from = (name) => {
+    const query = from(name);
+    if (name !== POTENTIAL_ESTIMATES_TABLE) return query;
+    const update = query.update;
+    query.update = (payload) => ("acquired_basis" in payload
+      ? { eq: () => ({ in: () => ({ is: () => ({ select: async () => ({ data: null, error: { code: "PGRST204", message: "Could not find the 'acquired_basis' column" } }) }) }) }) }
+      : update(payload));
+    return query;
+  };
+  const config = await loadEstimateWriteConfig(sb, { now: new Date(NOW) });
+  const counts = await writeTeamEstimates({ supabase: sb, teamId: "t1", riders: [ownRow], trigger: "team_change", config, now: new Date(NOW) });
+  assert.equal(counts.written, 1);
+  assert.equal(sb.state[POTENTIAL_ESTIMATES_TABLE].length, 1);
 });
 
 test("slots-ruten skriver skønnet efter indsættelsen", () => {
@@ -688,11 +862,12 @@ test("XP: cachen regner og læser en rytter én gang på tværs af hold, med sam
   const cache = new Map();
   const first = await loadExpectedTops(sb, ["r1"], XP, { cache });
   const second = await loadExpectedTops(sb, ["r1", "r1"], XP, { cache });
-  assert.equal(first.get("r1"), xpTruth());
-  assert.deepEqual([...second], [["r1", xpTruth()]]);
+  const { lowest } = first.get("r1");
+  assert.ok(lowest < xpTruth(), "bunden er lavere end det sande tal");
+  assert.deepEqual([...second], [["r1", { top: xpTruth(), lowest }]]);
   assert.deepEqual(reads, { riders: 1, rider_derived_abilities: 1 });
   const uncached = await loadExpectedTops(sb, ["r1"], XP);
-  assert.equal(uncached.get("r1"), xpTruth());
+  assert.deepEqual(uncached.get("r1"), { top: xpTruth(), lowest });
   assert.equal(reads.riders, 2, "uden cache læses der som før");
 });
 
@@ -709,4 +884,58 @@ test("planTeamEstimatesFromDb planlægger uden at skrive, og writeTeamEstimates 
   assert.deepEqual(sb.state[POTENTIAL_ESTIMATES_TABLE].map(({ id: _id, ...row }) => row), plan.rows);
   const empty = await planTeamEstimatesFromDb({ supabase: sb, teamId: "t1", riders: [], trigger: "backfill", config });
   assert.deepEqual(empty, { rows: [], counts: { written: 0, changed: 0, kept: 0, noKnowledge: 0, noCeiling: 0 }, context: null });
+});
+
+// ── Bunden (#9230) ─────────────────────────────────────────────────────────
+
+const estimateRow = (team_id, value, patch = {}) => ({
+  rider_id: "r1", team_id, value, certainty: "unsure", uncertainty: 8, knowledge_key: "s1t1", ceiling_at_write: 70, previous_value: null, previous_certainty: null, changed_at: null, ...patch,
+});
+
+test("bunden: det daglige løft retter kun skøn under rytterens lavest mulige top, og kun tallet", async () => {
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9), estimateRow("t2", probe), estimateRow("t3", probe + 4)] });
+  const run = () => raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) });
+  assert.deepEqual(await run(), { checked: 3, raised: 1 });
+  const [low, at, over] = sb.state[POTENTIAL_ESTIMATES_TABLE];
+  assert.deepEqual(low, estimateRow("t1", probe, { previous_value: probe - 9, previous_certainty: "unsure", changed_at: NOW }));
+  assert.deepEqual(at, estimateRow("t2", probe));
+  assert.deepEqual(over, estimateRow("t3", probe + 4));
+  assert.deepEqual(await run(), { checked: 3, raised: 0 }, "anden kørsel retter intet");
+});
+
+test("bunden afhænger ikke af det skjulte potentiale, og løftet læser det aldrig", async () => {
+  const lowest = async (potentiale) => (await loadExpectedTops(xpClient({ riders: [{ ...XP_RIDER, potentiale }] }), ["r1"], XP)).get("r1").lowest;
+  assert.equal(await lowest(1), await lowest(6));
+  const src = readFileSync(new URL("./potentialEstimateWriter.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("export async function raiseEstimatesToLowest"), src.indexOf("/** Hold der kan se et skøn"));
+  assert.ok(body.length > 500 && !/potentiale|talent_ceiling/.test(body));
+});
+
+test("bunden: slukket skrivning eller ingen XP-model retter intet", async () => {
+  const rows = { [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", 1)] };
+  const off = xpClient({ ...rows, app_config: [{ key: "potential_estimate_writes", value: "off" }] });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: off, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 0, raised: 0 });
+  assert.deepEqual(await raiseEstimatesToLowest({ supabase: xpClient(rows), developmentXp: null, seasonNumber: XP_SEASON, now: new Date(NOW) }), { checked: 0, raised: 0 });
+});
+
+test("bunden: et samtidigt kig, der ændrer ordet og beholder tallet, får ikke historikken overskrevet (#9511 P1)", async () => {
+  const probe = (await loadExpectedTops(xpClient(), ["r1"], XP)).get("r1").lowest;
+  const sb = xpClient({ [POTENTIAL_ESTIMATES_TABLE]: [estimateRow("t1", probe - 9)] });
+  // Kigget lander mellem løftets læsning og dets skrivning: nyt ord, samme tal.
+  const from = sb.from.bind(sb);
+  sb.from = (table) => {
+    const query = from(table);
+    if (table !== POTENTIAL_ESTIMATES_TABLE) return query;
+    const update = query.update.bind(query);
+    query.update = (patch) => {
+      Object.assign(sb.state[POTENTIAL_ESTIMATES_TABLE][0], { certainty: "fair", previous_certainty: "unsure", changed_at: "2026-11-08T13:00:00.000Z" });
+      return update(patch);
+    };
+    return query;
+  };
+  await raiseEstimatesToLowest({ supabase: sb, developmentXp: XP, seasonNumber: XP_SEASON, now: new Date(NOW) });
+  const [row] = sb.state[POTENTIAL_ESTIMATES_TABLE];
+  assert.equal(row.certainty, "fair");
+  assert.notEqual(row.previous_certainty === "unsure" && row.changed_at === NOW, true, "historikken siger, at ordet skiftede ved løftet, men det var kigget");
 });

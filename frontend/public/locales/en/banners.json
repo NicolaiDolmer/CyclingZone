@@ -63,5 +63,9 @@
     "title": "Races are paused.",
     "newStart": "New start {time}.",
     "newStartUnknown": "I will announce the new start time here."
+  },
+  "previousDateSettling": {
+    "text": "Yesterday's training is being counted. You can save again once it's done.",
+    "dismissAriaLabel": "Dismiss message"
   }
 }

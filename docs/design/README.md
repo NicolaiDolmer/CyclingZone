@@ -2,6 +2,8 @@
 
 > Oprettet 2/9 2026 fordi ejeren spurgte "ved du ikke at vi har et designsystem i Claude Design?" og svaret var nej: intet i repoet nævnte det. Delt kontekst skal ligge i GitHub (hard rule i `AGENTS.md`), så her er det.
 
+> **Visuelle regler (ejer 20/12-2026):** [`CYCLINGZONE_VISUALS.md`](CYCLINGZONE_VISUALS.md) er den fælles vejledning for Claude og Codex (portrætter, livery, hjelme, cykler, 2,5D/3D, ydelse, Blender).
+
 ## Claude Design-projektet (findes, bruges)
 
 | Felt | Værdi | Kilde |

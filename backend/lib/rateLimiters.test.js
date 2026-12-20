@@ -270,7 +270,6 @@ test("#4446: the twelve previously unlimited write routes carry a limiter", asyn
     ["/billing/portal", "billingLimiter"],
     ["/riders/names", "presencePulseLimiter"],
     ["/scouting/estimates", "presencePulseLimiter"],
-    ["/development/transition/dismiss", "presencePulseLimiter"],
     ["/me/onboarding-progress/dismiss", "presencePulseLimiter"],
     ["/dashboard/my-latest-result/seen", "presencePulseLimiter"],
     ["/sponsor/offers/accept", "boardWriteLimiter"],

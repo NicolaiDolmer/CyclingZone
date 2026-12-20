@@ -28,12 +28,16 @@ const PENDING_TABLES = ["transfer_offers", "swap_offers"];
  * (se inboxPending.js). Tids-pres-signaler som "auktion slutter snart" håndteres
  * separat af forbrugeren (fx Dashboard "Næste træk").
  *
- * @returns {{ pending: typeof EMPTY, loading: boolean, loaded: boolean, refetch: () => Promise<void> }}
+ * `confirmed` er først sand, når tallet er et rigtigt svar (#8784): `loaded` bliver
+ * også sand efter en fejlet hentning, og så er 0 ikke et svar.
+ *
+ * @returns {{ pending: typeof EMPTY, loading: boolean, loaded: boolean, confirmed: boolean, refetch: () => Promise<void> }}
  */
 export function useActionSummary() {
   const [pending, setPending] = useState(EMPTY);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   // #3521: Layout (nav-badge) mounter dette hook SAMTIDIG med sider der også
   // konsumerer det direkte (DashboardPage, NotificationsPage) — et delt,
   // hardkodet kanalnavn kolliderede da to instanser abonnerede på samme
@@ -57,7 +61,7 @@ export function useActionSummary() {
       // formvagten afviser det, så forrige liste bliver stående (som før #5372).
       if (res.ok) {
         const next = normalizeActionSummary(res.data);
-        if (next) setPending(next);
+        if (next) { setPending(next); setConfirmed(true); }
       }
     } catch { /* silent — UI viser tom-state */ }
     finally { setLoading(false); setLoaded(true); }
@@ -66,5 +70,5 @@ export function useActionSummary() {
   useEffect(() => { refetch(); }, [refetch]);
   useRealtimeRefetch(`action-summary-live-${instanceId}`, PENDING_TABLES, refetch);
 
-  return { pending, loading, loaded, refetch };
+  return { pending, loading, loaded, confirmed, refetch };
 }

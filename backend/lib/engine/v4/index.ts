@@ -210,7 +210,10 @@ export function simulateStageV4(input: StageInput): StageOutput {
  *   breakaway_win: vandt dagens udbrud etapen (groups.isBreakawayWin)?
  *                  null paa tidskoersler, hvor der ikke findes et udbrud.
  */
-export type StageTraceV4 = { breakaway_win: boolean | null };
+// #8737: `snapshot_front_seconds` er frontens race-tid ved hvert groupSnapshots-element
+// (samme indeks), kun for massestartsetaper. Rene maaledata ved siden af outputtet:
+// StageOutput og dermed resultatet er byte-identiske med og uden.
+export type StageTraceV4 = { breakaway_win: boolean | null; snapshot_front_seconds?: number[] };
 
 const TIME_TRIAL_TRACE: StageTraceV4 = { breakaway_win: null };
 
@@ -266,7 +269,7 @@ export function simulateStageV4WithTrace(rawInput: StageInput): { output: StageO
     };
   }
 
-  const { state, timeline, groupSnapshots, finaleTrace } = runSegmentLoop(input, LIVE_MECHANIC_HOOKS);
+  const { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds } = runSegmentLoop(input, LIVE_MECHANIC_HOOKS);
 
   // Hooks emitterer midt-segment-events (fx descent attack ved km 1,27) efter
   // loopets egne graense-events — stable-sort paa km genopretter #2410 §2.3's
@@ -393,7 +396,7 @@ export function simulateStageV4WithTrace(rawInput: StageInput): { output: StageO
     passage_totals: applyReinstatementPointPenalty(passageTotals(passages), reinstatedRiderIdsOf(timeLimit)),
     ...(state.stage_plan_load_efforts ? { stage_plan_load_efforts: state.stage_plan_load_efforts } : {}), // #7003
   };
-  return { output, trace: { breakaway_win: breakawayWin } };
+  return { output, trace: { breakaway_win: breakawayWin, snapshot_front_seconds: snapshotFrontSeconds } };
 }
 
 /** #5582: juryens input — etapens uheld, indsatsvalg og hold pr. rytter. */

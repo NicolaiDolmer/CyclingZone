@@ -22,6 +22,16 @@
 //
 // global_rank_mv har ingen skygge. Den bygger paa season_standings, som
 // opdateres ved finaliseringen, og laeses som i dag.
+//
+// #6765 PR 1 (Fable-dom 15/12, punkt 2-4 og 6) bag kontakten
+// ranking_reserve_guard_6765 (slukket = alt ovenfor uaendret):
+//  - Kildevalget vaelger kun reserven (matviews) i stedet for en skygge, der
+//    halter, naar reserven er kvitteret ren. Er skyggen ulaeselig (genopbygning,
+//    fejlet opslag eller laesefejl-hold), faar svaret reservens tidsstempel, saa
+//    en forældet reserve aldrig serveres stiltiende.
+//  - En fejlet laesning skriver et varigt signal i databasen, som cron og
+//    andre processer ser (get_ranking_reserve_state_6765).
+//  - Batch-laeserne (saesonslut-beskeden og mestertitlerne) vaelger kilde her.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Router } from "express";
 import { readFlagStage, evaluateFlagStage } from "./featureStage.js";
@@ -55,18 +65,72 @@ export const LEGACY_HOLD_MS_7664 = 15 * 60 * 1000;
 // kommer fra de gamle tabeller). Sentry faar hoejst een rapport pr. vindue.
 export const SHADOW_FALLBACK_WINDOW_MS = 5 * 60 * 1000;
 
+// #6765 PR 1: reservens vagt. Slukket (default) = intet nyt kaldes.
+export const RANKING_RESERVE_GUARD_FLAG_KEY = "ranking_reserve_guard_6765";
+// Hvor laenge vagthunden taaler ventende aendringer i reserven, mens skyggen
+// serverer ranglisterne med vagten taendt. Under M1 refreshes reserven kun
+// dagligt; graensen foelger dommens paritetsalarm (issue #6765, 15/12).
+export const RESERVE_STALL_HOLD_MS_6765 = 36 * 60 * 60 * 1000;
+
 /** @type {Readonly<RankingReadSource>} */
 const LEGACY = Object.freeze({ source: "legacy", currentAsOf: null });
 let sourceCache = new WeakMap();
+// #6765: vagtens kildevalg pr. klient (samme levetid som sourceCache).
+let guardedCache = new WeakMap();
 // Nødvejens hold pr. klient (udloebstid), gemt for sig selv: et kildeopslag,
 // der allerede var i gang, da holdet blev sat, maa ikke kunne overskrive det.
 let fallbackHoldUntil = new WeakMap();
 let fallbackReport = { lastAt: -Infinity, suppressed: 0 };
+/** @type {Promise<void>} */
+let lastDurableFallbackWrite = Promise.resolve();
 
 export function __resetRankingReadCacheForTests() {
   sourceCache = new WeakMap();
+  guardedCache = new WeakMap();
   fallbackHoldUntil = new WeakMap();
   fallbackReport = { lastAt: -Infinity, suppressed: 0 };
+  lastDurableFallbackWrite = Promise.resolve();
+}
+
+/** Tests: vent paa den seneste varige laesefejl-skrivning. */
+export function __durableFallbackWriteForTests() {
+  return lastDurableFallbackWrite;
+}
+
+/**
+ * Er reservens vagt (#6765 PR 1) taendt? Samme evaluering som laeseskiftet.
+ * Et fejlet opslag giver slukket (dagens adfaerd).
+ */
+export async function rankingReserveGuardOn6765(supabase, { now = Date.now } = {}) {
+  if (!supabase?.from) return false;
+  try {
+    return evaluateFlagStage(await readFlagStage(supabase, RANKING_RESERVE_GUARD_FLAG_KEY, { now }), { engineWrite: true });
+  } catch {
+    // best-effort: et kontaktopslag, der kaster, er slukket (dagens kildevalg).
+    return false;
+  }
+}
+
+/**
+ * Varigt laesefejl-signal (#6765 punkt 3). Kun med vagten taendt; fejler
+ * skrivningen, gaelder klientens eget hold stadig, og fejlen rapporteres.
+ * @param {any} supabase
+ * @param {string} path
+ * @param {{ now: () => number, captureExceptionFn?: CaptureFn }} options
+ */
+async function recordDurableShadowFallback6765(supabase, path, { now, captureExceptionFn }) {
+  try {
+    if (typeof supabase.rpc !== "function" || !await rankingReserveGuardOn6765(supabase, { now })) return;
+    const { error } = await supabase.rpc("note_ranking_shadow_read_failure_6765", {
+      p_path: path,
+      p_hold_seconds: Math.round(SHADOW_FALLBACK_WINDOW_MS / 1000),
+      p_now: new Date(now()).toISOString(),
+    });
+    if (error) throw toError(error);
+  } catch (error) {
+    // best-effort: klientens eget hold staar allerede paa de gamle tabeller.
+    captureExceptionFn?.(toError(error), { tags: { lib: "rankingRead7664", path: "durable-fallback" } });
+  }
 }
 
 /** Holder nødvejen kildevalget paa de gamle tabeller lige nu? */
@@ -92,9 +156,13 @@ function toError(error) {
 function noteShadowFallback(supabase, error, path, { now = Date.now, captureExceptionFn } = {}) {
   const at = now();
   if (supabase && typeof supabase === "object") {
+    const firstInWindow = !fallbackHoldActive(supabase, at);
     fallbackHoldUntil.set(supabase, at + SHADOW_FALLBACK_WINDOW_MS);
     // Efter holdet slaas kilden op paa ny i stedet for at genbruge et gammelt valg.
     sourceCache.delete(supabase);
+    guardedCache.delete(supabase);
+    // #6765: een varig skrivning pr. vindue pr. klient (kun med vagten taendt).
+    if (firstInWindow) lastDurableFallbackWrite = recordDurableShadowFallback6765(supabase, path, { now, captureExceptionFn });
   }
   if (at - fallbackReport.lastAt < SHADOW_FALLBACK_WINDOW_MS) {
     fallbackReport.suppressed += 1;
@@ -147,6 +215,17 @@ async function shadowQueueAgeIfReady(supabase) {
     supabase.rpc("get_ranking_shadow_read_ready", {}),
     supabase.rpc("get_ranking_shadow_metrics", {}),
   ]);
+  return shadowQueueAgeFrom(ready, metrics);
+}
+
+/**
+ * Koe-alderen ud fra de to (allerede afgjorte) svar; null = genopbygning ikke
+ * faerdig. Kaster ved fejl.
+ * @param {PromiseSettledResult<any>} ready
+ * @param {PromiseSettledResult<any>} metrics
+ * @returns {number|null}
+ */
+function shadowQueueAgeFrom(ready, metrics) {
   if (ready.status === "rejected") throw ready.reason;
   if (!shadowRebuildFinished(ready.value)) return null;
   if (metrics.status === "rejected") throw metrics.reason;
@@ -156,6 +235,21 @@ async function shadowQueueAgeIfReady(supabase) {
   const ageS = age === null || age === undefined ? 0 : Number(age);
   if (!Number.isFinite(ageS) || ageS < 0) throw new Error("Invalid ranking shadow queue age");
   return ageS;
+}
+
+/**
+ * #6765: skyggen har kun alle kendte aendringer, naar koeen beviseligt er tom.
+ * Koe-alderen rundes ned til hele sekunder, saa alder 0 kan daekke poster, der
+ * er under et sekund gamle; alderen alene beviser derfor intet. Mangler
+ * laengden eller er den ugyldig, regnes koeen ikke som tom (konservativt).
+ * @param {PromiseSettledResult<any>} metrics
+ * @returns {boolean}
+ */
+function shadowQueueProvenEmpty(metrics) {
+  if (metrics.status !== "fulfilled" || metrics.value?.error) return false;
+  const length = metrics.value?.data?.queue_length;
+  if (typeof length !== "number" && (typeof length !== "string" || length.trim() === "")) return false;
+  return Number(length) === 0;
 }
 
 /** @typedef {{ source: "legacy"|"shadow", currentAsOf: string|null }} RankingReadSource */
@@ -171,6 +265,10 @@ async function shadowQueueAgeIfReady(supabase) {
  */
 export async function resolveRankingReadSource(supabase, { now = Date.now, captureExceptionFn } = {}) {
   if (!supabase?.from || !supabase?.rpc) return LEGACY;
+  // #6765 PR 1: med vagten taendt vaelges kilden efter reservens kvittering.
+  if (await rankingReserveGuardOn6765(supabase, { now })) {
+    return (await resolveGuardedCached6765(supabase, { now, captureExceptionFn })).value;
+  }
   if (fallbackHoldActive(supabase, now())) return LEGACY;
   const hit = sourceCache.get(supabase);
   if (hit && hit.expiresAt > now()) return hit.value;
@@ -195,6 +293,140 @@ export async function resolveRankingReadSource(supabase, { now = Date.now, captu
   if (fallbackHoldActive(supabase, now())) return LEGACY;
   sourceCache.set(supabase, { value, expiresAt: now() + SOURCE_CACHE_TTL_MS });
   return value;
+}
+
+/**
+ * @typedef {{ legacyPending: boolean, legacyPendingAgeMs: number, readFailureHold: boolean }} ReserveState
+ * @typedef {{ value: RankingReadSource, complete: boolean|null, legacy: GuardedChoice|null }} GuardedChoice
+ *   complete: kilden indeholder alle kendte aendringer (skyggens koe er tom,
+ *   eller reserven er kvitteret ren); null = ukendt (dagens kildevalg brugt).
+ */
+
+/** Reservens tilstand fra get_ranking_reserve_state_6765. Kaster ved fejl. */
+function parseReserveState({ data, error }) {
+  if (error) throw toError(error);
+  if (!data || typeof data !== "object" || typeof data.legacy_pending !== "boolean") {
+    throw new Error("Invalid ranking reserve state");
+  }
+  const ageMs = Number(data.legacy_pending_age_ms ?? 0);
+  if (!Number.isFinite(ageMs) || ageMs < 0) throw new Error("Invalid ranking reserve pending age");
+  return { legacyPending: data.legacy_pending, legacyPendingAgeMs: ageMs, readFailureHold: data.read_failure_hold === true };
+}
+
+/**
+ * #6765 PR 1: kildevalget med vagten taendt (uden cache).
+ *  - Laeseskiftet slukket: de gamle tabeller som i dag (complete = null).
+ *  - Skyggen ulaeselig (laesefejl-hold her eller i databasen, genopbygning
+ *    ikke faerdig, fejlet opslag): reserven med dens tidsstempel.
+ *  - Skyggen sund: skyggen.
+ *  - Skyggen halter: reserven kun, naar den er kvitteret ren; ellers skyggen
+ *    med dens eget (aeldre) tidsstempel.
+ *  - Kan reservens tilstand ikke laeses: dagens kildevalg (status quo).
+ * @param {any} supabase
+ * @param {{ now: () => number, captureExceptionFn?: CaptureFn }} options
+ * @returns {Promise<GuardedChoice>}
+ */
+async function resolveGuarded6765(supabase, { now, captureExceptionFn }) {
+  const capture = (/** @type {unknown} */ error) => captureExceptionFn?.(toError(error), {
+    tags: { lib: "rankingRead7664", guard: RANKING_RESERVE_GUARD_FLAG_KEY },
+  });
+  let switchOn = false;
+  try {
+    switchOn = await rankingReadSwitchOn(supabase, { now });
+  } catch (error) {
+    // best-effort: som dagens kildevalg giver et fejlet kontaktopslag matviews.
+    capture(error);
+  }
+  if (!switchOn) return { value: LEGACY, complete: null, legacy: null };
+  const [reserveResult, ready, metrics] = await Promise.allSettled([
+    supabase.rpc("get_ranking_reserve_state_6765", { p_now: new Date(now()).toISOString() }),
+    supabase.rpc("get_ranking_shadow_read_ready", {}),
+    supabase.rpc("get_ranking_shadow_metrics", {}),
+  ]);
+  /** @type {number|null} */
+  let ageS = null;
+  /** @type {unknown} */
+  let shadowError = null;
+  try {
+    ageS = shadowQueueAgeFrom(ready, metrics);
+  } catch (error) {
+    // best-effort: fejlen gemmes og rapporteres nedenfor; skyggen er da ulaeselig.
+    shadowError = error;
+  }
+  /** @type {ReserveState|null} */
+  let reserve = null;
+  try {
+    if (reserveResult.status === "rejected") throw reserveResult.reason;
+    reserve = parseReserveState(reserveResult.value);
+  } catch (error) {
+    // best-effort: uden reservens tilstand gaelder dagens kildevalg (status quo).
+    capture(error);
+  }
+  if (!reserve) {
+    if (shadowError) capture(shadowError);
+    const healthy = !shadowError && ageS !== null && ageS <= SHADOW_READ_MAX_LAG_S && !fallbackHoldActive(supabase, now());
+    return {
+      value: healthy ? { source: "shadow", currentAsOf: new Date(now() - /** @type {number} */ (ageS) * 1000).toISOString() } : LEGACY,
+      complete: null,
+      legacy: null,
+    };
+  }
+  const reserveAsOf = now() - (reserve.legacyPending ? reserve.legacyPendingAgeMs : 0);
+  /** @type {GuardedChoice} */
+  const legacy = { value: { source: "legacy", currentAsOf: new Date(reserveAsOf).toISOString() }, complete: !reserve.legacyPending, legacy: null };
+  if (fallbackHoldActive(supabase, now()) || reserve.readFailureHold) return legacy;
+  if (shadowError) {
+    capture(shadowError);
+    return legacy;
+  }
+  if (ageS === null) return legacy;
+  // Komplet kraever en tom koe, ikke blot alder 0 (alderen er rundet ned).
+  const complete = ageS === 0 && shadowQueueProvenEmpty(metrics);
+  /** @type {GuardedChoice} */
+  const shadow = { value: { source: "shadow", currentAsOf: new Date(now() - ageS * 1000).toISOString() }, complete, legacy };
+  if (ageS <= SHADOW_READ_MAX_LAG_S) return shadow;
+  return reserve.legacyPending ? shadow : legacy;
+}
+
+/**
+ * Vagtens kildevalg med samme korte cache som dagens. Blev nødvejens hold sat,
+ * mens opslaget koerte, vinder holdet (reserven, ikke skyggen).
+ * @param {any} supabase
+ * @param {{ now: () => number, captureExceptionFn?: CaptureFn }} options
+ * @returns {Promise<GuardedChoice>}
+ */
+async function resolveGuardedCached6765(supabase, options) {
+  const { now } = options;
+  const holdWins = (/** @type {GuardedChoice} */ choice) => (choice.value.source === "shadow" && fallbackHoldActive(supabase, now())
+    ? choice.legacy ?? { value: LEGACY, complete: null, legacy: null }
+    : null);
+  const hit = guardedCache.get(supabase);
+  if (hit && hit.expiresAt > now()) return holdWins(hit.choice) ?? hit.choice;
+  const choice = await resolveGuarded6765(supabase, options);
+  const held = holdWins(choice);
+  if (held) return held;
+  guardedCache.set(supabase, { choice, expiresAt: now() + SOURCE_CACHE_TTL_MS });
+  return choice;
+}
+
+/**
+ * #6765 punkt 4: kildevalget for batch-laeserne (saesonslut-beskeden og
+ * mestertitlerne). Frisk opslag uden cache.
+ * @param {any} supabase
+ * @param {{ now?: () => number, captureExceptionFn?: CaptureFn }} [options]
+ * @returns {Promise<{ source: "legacy"|"shadow", complete: boolean, currentAsOf: string|null }|null>}
+ *   null: vagten eller laeseskiftet er slukket, eller reservens tilstand er
+ *   ukendt. Kalderen goer da praecis som i dag (de gamle tabeller).
+ */
+export async function resolveRankingBatchSource6765(supabase, { now = Date.now, captureExceptionFn } = {}) {
+  if (!supabase?.from || !supabase?.rpc) return null;
+  if (!await rankingReserveGuardOn6765(supabase, { now })) return null;
+  let choice = await resolveGuarded6765(supabase, { now, captureExceptionFn });
+  if (choice.complete === null) return null;
+  // En batch vil have alle kendte aendringer: mangler skyggen nogle, men er
+  // reserven kvitteret ren, laeses reserven.
+  if (!choice.complete && choice.legacy?.complete) choice = choice.legacy;
+  return { source: choice.value.source, complete: /** @type {boolean} */ (choice.complete), currentAsOf: choice.value.currentAsOf };
 }
 
 const requestSource = new AsyncLocalStorage();

@@ -9,7 +9,7 @@
 //   - race_stage_schedule (tider)
 // Kan noget ikke afledes aerligt, returneres null/[] og fladen udelader det.
 
-import { buildProfileSeries, elevationScaleFor, hasRouteData } from "../../../lib/stageRouteProfile.js";
+import { buildProfileSeries, elevationScaleFor } from "../../../lib/stageRouteProfile.js";
 import { topDemands } from "../../../lib/stageTerrain.js";
 import { stageHasIntention } from "../../../lib/raceOverviewLogic.js";
 import { classificationRowsForStage } from "../../../lib/raceStageClassifications.js";

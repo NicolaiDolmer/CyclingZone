@@ -303,7 +303,7 @@ test('krav c: summer time receipt, the stage at 22:30Z on 24/10 holds the 25/10 
 // DB-siden (hele commit'et ruller tilbage, B afregnes ved næste forsøg på to datoer) står i
 // startListOwnsDate9231.pg17.test.js.
 test('krav b: before the deadline only the rider with the open race slot waits; the teammate trains', async () => {
-  const { notWaitingRiders } = await import('./dailyTrainingEngine.js');
+  const { notWaitingRiders } = await import('./trainingRaceSlot9248.ts');
   const B = id(12);
   const riders = [{ id: A }, { id: B }];
   const unresolvedSlotsByRider = { [A]: [{ raceId: id(1), stageNumber: 1, gameDay: 41 }] };

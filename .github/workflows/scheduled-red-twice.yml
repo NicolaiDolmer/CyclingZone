@@ -1,0 +1,48 @@
+name: Scheduled checks red twice
+
+# Et planlagt tjek, der er rødt to gange i træk, skal rettes eller slettes (#8331,
+# .claude/learnings/2026-12-15-planlagte-tjek-roede-i-ugevis.md). Scriptet samler dem i
+# ÉT stabilt issue (label `scheduled-red-twice`) og lukker det, når listen er tom.
+# Jobbet er kun rødt, hvis selve tjekket ikke kan køre; fundene står i issuet.
+# Den eneste skrivning er issuet og dets label (samme mønster som stale-branches-report.yml).
+
+on:
+  schedule:
+    - cron: '30 7 * * *' # dagligt 07:30 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: scheduled-red-twice
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+
+      - name: Find planlagte tjek røde to gange i træk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/scheduled-red-twice.mjs --repo "${{ github.repository }}" | tee scheduled-red-twice-log.txt
+
+      - name: Skriv job-summary
+        if: always()
+        run: cat scheduled-red-twice-log.txt >> "$GITHUB_STEP_SUMMARY" || true

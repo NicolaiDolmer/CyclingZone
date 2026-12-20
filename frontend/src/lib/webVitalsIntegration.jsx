@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { onCLS, onINP, onLCP, onFCP, onTTFB } from "web-vitals";
-import { useConsent } from "./consent.jsx";
+import { consentAllowsNow, useConsent } from "./consent.jsx";
+import { makeAnonVitalReporter } from "./webVitalsAnon.ts";
 
 const ENABLED = import.meta.env.PROD;
 
@@ -15,7 +16,11 @@ let registered = false;
 // bounce/engagement-tallene. Guard på window.gtag: hvis GA endnu ikke er startet
 // (rækkefølge mellem de to consent-gatede komponenter er ikke garanteret) droppes
 // målingen hellere end at fejle — næste metrik/page load fanger den.
+// #9020 (kontrol 5): samtykket spørges ved hver afsendelse, også her. Ellers
+// fortsatte GA4-callbacks efter en tilbagetrækning i samme eller en anden fane,
+// fordi web-vitals ikke kan afmelde en lytter.
 function sendToGa({ name, delta, value, id }) {
+  if (!analyticsAllowedNow()) return;
   if (typeof window.gtag !== "function") return;
   window.gtag("event", name, {
     value: Math.round(name === "CLS" ? delta * 1000 : delta),
@@ -26,14 +31,45 @@ function sendToGa({ name, delta, value, id }) {
   });
 }
 
+// #9020: den anonyme afsender spørger providerens samtykke synkront ved hver
+// afsendelse (consentAllowsNow sættes i samme handler som ændringen, ikke i en
+// effect), så et callback efter en tilbagetrækning aldrig sender med det gamle
+// ja (kontrol 18/12).
+function analyticsAllowedNow() {
+  return consentAllowsNow("analytics");
+}
+
+// #9020: LCP/INP/CLS også anonymt til PostHog (ejer 17/12, "A: Anonymt til
+// PostHog (Anbefalet)"). Direkte event uden SDK: tilfældigt id pr. måling,
+// ingen person, session, cookie eller fuld adresse, kun rute-skabelon. Se
+// webVitalsAnon.ts og docs/ANALYTICS_STACK.md. Samme fem web-vitals-callbacks
+// som før: ingen ekstra observatører, kun en ekstra modtager på tre af dem.
+function makeReporter() {
+  const posthogKey = import.meta.env.VITE_POSTHOG_KEY;
+  if (!posthogKey) return sendToGa;
+  const anon = makeAnonVitalReporter({ apiKey: posthogKey, isAllowed: analyticsAllowedNow });
+  return (metric) => {
+    sendToGa(metric);
+    anon(metric);
+  };
+}
+
 function registerWebVitals() {
   if (registered || !ENABLED) return;
   registered = true;
-  onCLS(sendToGa);
-  onINP(sendToGa);
-  onLCP(sendToGa);
+  const report = makeReporter();
+  onCLS(report);
+  onINP(report);
+  onLCP(report);
   onFCP(sendToGa);
   onTTFB(sendToGa);
+}
+
+// Kun e2e-bygget: prøven 9020-anon-web-vitals-transport.spec.ts sender gennem
+// den rigtige afsender og tjekker browserens faktiske headers. Kun præcis "1"
+// tæller. Fjernes af bygget i prod (import.meta.env.VITE_E2E er en konstant).
+if (import.meta.env.VITE_E2E === "1" && typeof window !== "undefined") {
+  Object.assign(window, { __czAnonVitalSend: makeAnonVitalReporter({ apiKey: "e2e-key", isAllowed: () => true }) });
 }
 
 // Mounted inside ConsentProvider. Sender field Core Web Vitals (LCP/INP/
@@ -41,7 +77,9 @@ function registerWebVitals() {
 // GA4/Clarity/Vercel Analytics, så "Kun nødvendige" tavsgør alle vendors. Gratis
 // erstatning for den betalte Vercel Speed Insights (vi router gennem GA4-streamen
 // vi i forvejen ikke betaler for). Ingen teardown ved revoke: web-vitals har ingen
-// unsubscribe, og næste page load respekterer det nye valg.
+// unsubscribe, så begge modtagere spørger samtykket synkront ved hver afsendelse
+// (consentAllowsNow), og en tilbagetrækning i en anden fane når hertil via
+// consent.jsx's BroadcastChannel og storage-event.
 export default function WebVitalsIntegration() {
   const { hasConsent } = useConsent();
   const analyticsOn = hasConsent("analytics");
