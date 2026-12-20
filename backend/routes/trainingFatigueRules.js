@@ -42,6 +42,8 @@ function ruleView(row) {
 export function createTrainingFatigueRulesRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter = PASS, readLimiter = PASS,
   captureExceptionFn = () => {}, now = () => new Date(),
+  // #9435 (valg A): gem venter, mens holdets kl. 24-gårsdag tælles op. Default = ingen vagt.
+  saveGuard = PASS,
 }) {
   const router = express.Router();
 
@@ -151,7 +153,7 @@ export function createTrainingFatigueRulesRouter({
     }
   });
 
-  router.put("/team", requireAuth, writeLimiter, async (req, res) => {
+  router.put("/team", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     const { threshold = null, fallback = null, recoveryAfterStage = false } = req.body ?? {};
     const hasLimit = threshold != null || fallback != null;
@@ -177,7 +179,7 @@ export function createTrainingFatigueRulesRouter({
     }
   });
 
-  router.put("/riders/:riderId", requireAuth, writeLimiter, async (req, res) => {
+  router.put("/riders/:riderId", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     const { riderId } = req.params;
     const { mode, threshold = null, fallback = null } = req.body ?? {};
