@@ -59,12 +59,11 @@ async function openTeamProfile(page: Page, tableSwitch: boolean) {
   await expect(page.locator("tbody tr").first()).toBeVisible();
 }
 
-
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/\u2060/g, "").trim()));
 const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateAll((rows, n) => rows.slice(0, n).map((row) => row.querySelector("a")?.textContent?.trim() ?? ""), count);
 
 test.describe("computer", () => {
-  test.skip(({ isMobile }) => !!isMobile, "standardens ramme gælder computeren");
+  test.skip(({ isMobile }) => isMobile, "standardens ramme gælder computeren");
 
   test("slukket kontakt: holdprofilen tegner den nuværende tabel uden standardens ramme", async ({ page }) => {
     await openTeamProfile(page, false);
