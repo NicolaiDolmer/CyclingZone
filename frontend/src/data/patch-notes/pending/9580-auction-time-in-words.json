@@ -8,11 +8,11 @@
       "area": "market",
       "en": {
         "title": "Auction messages spell out the time left",
-        "body": "A push about an open auction now writes the time left in full, like \"4 minutes left\", also when a rider from your watchlist comes up for auction. On the auction page, short forms like \"Exp. after s.4\" are written out too."
+        "body": "A push about an open auction now writes the time left in full, like \"4 minutes left\", also when a rider from your watchlist comes up for auction. On the auction page, the contract line now reads \"Expires after season 4\"."
       },
       "da": {
         "title": "Auktionsbeskeder skriver tiden helt ud",
-        "body": "En push om en åben auktion skriver nu tiden helt ud, som \"4 minutter tilbage\", også når en rytter fra din ønskeliste kommer på auktion. På auktionssiden er forkortelser som \"Udl. efter s.4\" også skrevet ud."
+        "body": "En push om en åben auktion skriver nu tiden helt ud, som \"4 minutter tilbage\", også når en rytter fra din ønskeliste kommer på auktion. På auktionssiden står kontrakten nu som \"Udløber efter sæson 4\"."
       },
       "refs": [
         9580
