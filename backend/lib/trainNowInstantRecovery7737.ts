@@ -5,7 +5,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadTrainNowFrozenDateSlots, loadTrainNowInstantRiderIds } from "./trainNowLock.js";
 import { loadStageStart } from "./riderFatigueNow.js";
-import { fetchAllRows, SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
+import { SUPABASE_IN_CHUNK_SIZE } from "./supabasePagination.js";
+import { readAll, type PagedQuery } from "./readAll.ts";
 import { trainingDateDeadline } from "./trainingDateReadiness.js";
 import { isChronologicalDate } from "./trainingRaceSlot9248.ts";
 
@@ -38,8 +39,9 @@ export async function recoverInstantTrainingBeforeStage({ supabase, raceId, stag
     for (const id of await loadTrainNowInstantRiderIds({ supabase, riderIds: ids.slice(i, i + SUPABASE_IN_CHUNK_SIZE), tickDate: start.tickDate })) stamped.add(id);
   }
   if (!stamped.size) return;
-  const locks: DateLock[] = await fetchAllRows(() => supabase.from("training_train_now_locks")
-    .select("rider_id, team_id").eq("season_id", seasonId).eq("tick_date", start.tickDate).order("rider_id"));
+  // One lock per rider on the date: rider_id is the keyset key.
+  const locks = await readAll<DateLock>(() => supabase.from("training_train_now_locks")
+    .select("rider_id, team_id").eq("season_id", seasonId).eq("tick_date", start.tickDate) as unknown as PagedQuery, { key: "rider_id" });
   const { runTeamTrainingDay } = await import("./dailyTrainingEngine.js");
   for (const teamId of new Set(locks.filter(row => stamped.has(row.rider_id)).map(row => row.team_id))) {
     // pagination-safe: one exact frozen team/season/date work key.
