@@ -51,8 +51,7 @@ function makeMock({ assignments = [], actions = [] } = {}) {
     return q;
   }
 
-  // #8878 (kontrol 4): før nøglen skrives, spørges om kig-indekset står (scout_look_key_ready).
-  return { supabase: { from: query, rpc: async () => ({ data: false, error: null }) }, state };
+  return { supabase: { from: query }, state };
 }
 
 const NOW = new Date("2026-07-18T12:00:00Z");
@@ -73,7 +72,7 @@ describe("lazyCompleteDueTargetAssignments (#2644, 30-min-modning)", () => {
     const result = await lazyCompleteDueTargetAssignments({ supabase, teamId: "team-1", now: NOW });
     assert.equal(result.completed, 1);
     assert.equal(state.assignments[0].status, "completed");
-    assert.equal(state.insertedActions.length, 2); // target_level 2, 0 eksisterende
+    assert.deepEqual(state.insertedActions.map((row) => [row.assignment_id, row.look_no]), [["as-1", 0], ["as-1", 1]]);
   });
 
   it("rører IKKE en undersøgelse startet for <30 min siden", async () => {
