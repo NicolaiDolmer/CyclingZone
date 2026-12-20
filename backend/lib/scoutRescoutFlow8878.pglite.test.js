@@ -223,7 +223,8 @@ test("#8878 (genkontrol 3, 18/12): en forsinket skrivning, der overhales af geno
 
 test("#9584: to samtidige skrivninger af samme opgave giver ét kig uden RPC-probe", async (t) => {
   const db = await setup(t);
-  const { assignment } = await start(db, NOW);
+  const first = await start(db, NOW);
+  const { rows: [assignment] } = await db.query("SELECT * FROM scout_assignments WHERE id = $1", [first.assignment.id]);
   // Begge skal have læst samme historik, før den første får lov til at skrive.
   const both = Promise.withResolvers();
   let attempts = 0;
