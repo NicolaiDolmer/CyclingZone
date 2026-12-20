@@ -35,8 +35,12 @@ test("the 17 desktop defaults leave the remaining abilities available in the pic
     "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
     "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
   ]);
-  assert.equal(choices.length, 14 + ABILITY_KEYS.length);
-  assert.ok(!parseHidden("+sprint", choices).has("sprint"));
+  const optional = ABILITY_KEYS.filter(key => !["climbing", "tempo", "punch"].includes(key));
+  assert.deepEqual(hidden, new Set(optional));
+  for (const key of optional) {
+    assert.ok(choices.some(c => c.key === key && !c.locked && !c.fixed));
+    assert.deepEqual(parseHidden(`+${key}`, choices), new Set(optional.filter(k => k !== key)));
+  }
   assert.deepEqual(AUCTION_PHONE_DEFAULTS, ["age", "rating", "highestBid"]);
 });
 

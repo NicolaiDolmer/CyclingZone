@@ -54,7 +54,7 @@ async function mockManyAuctions(page: Page, count: number, longValues = false) {
     current_bidder_id: i === 1 ? TEST_TEAM.id : "other-team",
     current_bidder: i === 1 ? TEST_TEAM : { id: "other-team", name: "Alpine CC" },
     current_price: 50000 + i * 5000,
-    ...(longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000 } : {}),
+    ...(longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000, is_flash: true } : {}),
     rider: {
       ...AUCTIONS[0].rider, id: `rider-9329-${i}`, lastname: `Hansen ${i}`,
       ...(longValues && i === 1 ? {
@@ -86,7 +86,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await mockUiPrefs(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   // Keep the live feed at its initial setting. It must not squeeze the last columns out.
-  await mockManyAuctions(page, 4, true);
+  await mockManyAuctions(page, 16, true);
   await login(page);
   await page.goto("/auctions?tab=all");
 
@@ -113,13 +113,26 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(longRow.nth(6)).toHaveText("12.345.678");
   await expect(longRow.nth(7)).toHaveText("1.234.567");
   await expect(longRow.nth(12)).toHaveText("Vandenbroek Cycling");
-  await expect(heads.nth(3)).toHaveText("Rating");
-  await expect(heads.nth(4)).toHaveText("Potentiale");
+  expect((await headerTexts(page)).slice(3)).toEqual([
+    "Rating", "Potentiale", "Alder", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
+    "Mærker", "Sælger", "CLM", "TMP", "PCH", "Byd",
+  ]);
+  const feed = page.getByTestId("auctions-sidebar-feed");
+  await expect(feed).toBeInViewport({ ratio: 1 });
+  const panel = (await feed.boundingBox())!;
+  const frame = (await engine.locator("[data-table-frame]").boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(frame.x + frame.width);
+  expect(panel.y).toBeLessThan(frame.y + frame.height);
+  expect(panel.y + panel.height).toBeGreaterThan(frame.y);
+  await expect(longRow.last().getByRole("textbox")).toHaveValue("6175001");
+  await expect(longRow.last().getByRole("button", { name: /Autobud/ })).toBeVisible();
   // Sticky cells can cover a neighbour even when its own scrollWidth fits.
   // Check visible text fragments too, including wrapped names and nested labels.
   const violations = await visibleTable(page).evaluate((table: HTMLTableElement) => {
-    const frame = table.parentElement!.getBoundingClientRect();
+    const scroller = table.parentElement!;
+    const frame = scroller.getBoundingClientRect();
     const errors: string[] = [];
+    if (scroller.scrollWidth > scroller.clientWidth) errors.push(`table ${scroller.scrollWidth} > ${scroller.clientWidth}`);
     for (const row of table.rows) {
       let right = Math.max(0, frame.left);
       for (const cell of row.cells) {
@@ -129,6 +142,11 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
         if (!box.width || box.left < right - 1 || box.right > Math.min(innerWidth, frame.right) + 1 ||
           cell.scrollWidth > cell.clientWidth + 1) errors.push(label);
         right = box.right;
+        for (const control of cell.querySelectorAll("input, button")) {
+          const rect = control.getBoundingClientRect();
+          if (rect.width && (rect.left < box.left - 1 || rect.right > box.right + 1 ||
+              control.scrollWidth > control.clientWidth + 1)) errors.push(`${label}: ${control.tagName}`);
+        }
         const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
         const range = document.createRange();
         while (walker.nextNode()) {
@@ -299,7 +317,10 @@ test("slukket: den gamle tabel med samme kolonner som før, og intet hentes fra 
   await expect(page.locator("[data-table-engine]")).toHaveCount(0);
   await expect(page.locator("[data-table-frame]")).toHaveCount(0);
   const headers = await headerTexts(page);
-  expect(headers.slice(0, 9)).toEqual(["Nation", "Rytter", "Alder", "Status", "Rating", "Potentiale", "Værdi", "Løn", "Sælger"]);
+  expect(headers.slice(0, -1)).toEqual([
+    "Nation", "Rytter", "Alder", "Status", "Rating", "Potentiale", "Værdi", "Løn", "Sælger",
+    "CLM", "TMP", "PCH", "SPR", "ACC", "FLT", "TT", "END", "DUR", "REC", "AGR", "TAC", "TWK", "LDR", "DSC", "COB", "POS",
+  ]);
   // Den faste byd-blok har stadig bud, tid og Byd i én overskrift.
   expect(headers.at(-1)).toMatch(/Højeste bud.*Tid tilbage.*Byd/s);
   expect(headers).toHaveLength(9 + 17 + 1);
@@ -384,11 +405,13 @@ test("390 px: samme overskrifter, knapper, 2/5-vælger og mærke over buddet fø
     return { headers, buttons, badge, amount };
   };
   const before = await phoneLayout();
+  const phoneTable = await visibleTable(page).screenshot();
   expect(before.headers).toEqual(["Nation", "Rytter", "Alder", "RatingPotentiale", "Bud · tid", "Byd"]);
   expect(before.buttons.length).toBeGreaterThan(2);
   await mockFlag(page, true);
   await page.reload();
   expect(await phoneLayout()).toEqual(before);
+  expect((await visibleTable(page).screenshot()).equals(phoneTable)).toBe(true);
   await expect.poll(() => page.evaluate(
     () => document.scrollingElement!.scrollWidth <= document.scrollingElement!.clientWidth + 1,
   )).toBe(true);
