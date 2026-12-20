@@ -52,7 +52,7 @@ test("start mission → aktiv i køen; kapacitet 1 → næste start afvises med 
   assert.equal(start.status, 200);
   assert.equal(start.body.ok, true);
   assert.equal(start.body.assignment.kind, "mission");
-  assert.deepEqual(start.body.assignment.criteria, { scope: "u23" });
+  assert.deepEqual(start.body.assignment.criteria, { scope: "u23", targetPool: "free_agents" });
   assert.ok(start.body.assignment.readyOn);
 
   const central = scoutingMockRoute("GET", "/api/scouting/central", null);
@@ -85,7 +85,7 @@ for (const { request, keys, readyOn, readyAt } of [
     readyAt: "2026-07-10T12:30:00.000Z",
   },
   {
-    request: { kind: "mission", criteria: { scope: "u23" } },
+    request: { kind: "mission", criteria: { scope: "u23", targetPool: "other_teams" } },
     keys: ["criteria", "id", "kind", "readyAt", "readyOn", "startedOn", "travelCost"],
     readyOn: "2026-07-11",
     readyAt: "2026-07-11T12:00:00.000Z",
@@ -102,6 +102,7 @@ for (const { request, keys, readyOn, readyAt } of [
     assert.deepEqual(Object.keys(body).sort(), ["assignment", "ok"]);
     assert.deepEqual(Object.keys(assignment).sort(), keys);
     assert.equal(assignment.kind, request.kind);
+    if (request.criteria) assert.deepEqual(assignment.criteria, request.criteria);
     assert.equal(assignment.startedOn, "2026-07-10");
     assert.equal(assignment.readyOn, readyOn);
     assert.equal(assignment.readyAt, readyAt);
@@ -115,6 +116,30 @@ for (const { request, keys, readyOn, readyAt } of [
     }
   });
 }
+
+test("POST target → næste niveau ved kendt rytter, højst maksimum ved gentaget kig", (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-07-10T12:00:00Z"));
+  const globals = /** @type {Record<string, unknown>} */ (globalThis);
+  const previousWindow = Object.getOwnPropertyDescriptor(globals, "window");
+  const previousStorage = Object.getOwnPropertyDescriptor(globals, "localStorage");
+  t.after(() => {
+    if (previousWindow) Object.defineProperty(globals, "window", previousWindow);
+    else delete globals.window;
+    if (previousStorage) Object.defineProperty(globals, "localStorage", previousStorage);
+    else delete globals.localStorage;
+  });
+  globals.window = { location: { search: "" } };
+  const riderId = RIDERS[1].id;
+  for (const [state, expected] of [["mix", 2], ["faded", 3]]) {
+    globals.localStorage = { getItem: (/** @type {string} */ key) => key === "cz_mock_potential_state" ? state : null };
+    const start = scoutingMockRoute("POST", "/api/scouting/assignments", { kind: "target", riderId });
+    assert.ok(start);
+    const { assignment } = start.body;
+    scoutingMockRoute("POST", `/api/scouting/assignments/${assignment.id}/cancel`, null);
+    assert.equal(assignment.riderId, riderId);
+    assert.equal(assignment.targetLevel, expected);
+  }
+});
 
 test("uhåndterede paths (fx estimates) → null, så generisk /api-blok tager over", () => {
   assert.equal(scoutingMockRoute("POST", "/api/scouting/estimates", { riderIds: [] }), null);

@@ -10,7 +10,8 @@
 //
 // jobConfig/kapacitet/fejl-nøgler spejler backend/lib/scoutEngine.js
 // (SCOUT_JOB_CONFIG, DEFAULT_SCOUT, canStartAssignment) — co-SSOT som clubMock.
-import { RIDERS, TEST_TEAM, RIVAL_TEAM, SEED_TEAM_ORDER_RIDERS } from "./seedData.js";
+import { RIDERS, TEST_TEAM, RIVAL_TEAM, SEED_TEAM_ORDER_RIDERS, SEED_SCOUT_ESTIMATES } from "./seedData.js";
+import { previewPotentialEstimateEnabled, previewScoutLevels } from "./potentialEstimateMock.ts";
 
 const JOB_CONFIG = Object.freeze({
   targetEtaMinutes: 30,
@@ -27,6 +28,7 @@ const DEFAULT_SCOUT = Object.freeze({
   isDefault: true,
 });
 const CAPACITY = 1;
+const MAX_LEVEL = 3;
 
 // #3854: preview af "kapacitet pr. spejder" (kontakten scout_per_staff_3854).
 // Tændes i preview med localStorage cz_preview_scout_per_staff = "1": to hyrede
@@ -268,7 +270,7 @@ function startAssignment(body) {
     assignment = {
       id: `scout-mock-${state.nextId++}`,
       kind: "mission",
-      mission_criteria: body.criteria,
+      mission_criteria: { ...body.criteria, targetPool: body.criteria.targetPool ?? "free_agents" },
       status: "active",
       ready_on: isoDatePlusDays(JOB_CONFIG.missionDays),
       ready_at: missionReadyAtIso(),
@@ -280,6 +282,7 @@ function startAssignment(body) {
   if (perStaffScout) assignment.staff_id = perStaffScout.id;
   state.active.push(assignment);
   // POST har sin egen svarform. GET /central og /me læser fortsat den aktive række.
+  const levels = kind === "target" && previewPotentialEstimateEnabled() ? previewScoutLevels(SEED_SCOUT_ESTIMATES) : null;
   const started = {
     id: assignment.id,
     kind: assignment.kind,
@@ -287,8 +290,12 @@ function startAssignment(body) {
     readyOn: assignment.ready_on,
     readyAt: assignment.ready_at,
     ...(kind === "target"
-      ? { riderId: body.riderId, targetLevel: 1, travelCost: JOB_CONFIG.targetCostPerLevel }
-      : { criteria: body.criteria, travelCost: JOB_CONFIG.missionCost }),
+      ? {
+          riderId: body.riderId,
+          targetLevel: Math.min((levels?.[body.riderId] ?? 0) + 1, MAX_LEVEL),
+          travelCost: JOB_CONFIG.targetCostPerLevel,
+        }
+      : { criteria: assignment.mission_criteria, travelCost: JOB_CONFIG.missionCost }),
   };
   return { status: 200, body: { ok: true, assignment: started } };
 }
@@ -333,7 +340,7 @@ export function scoutingMockRoute(method, pathname, body) {
       status: 200,
       body: {
         slots: { total: 3, used: 0, remaining: 3 },
-        maxLevel: 3,
+        maxLevel: MAX_LEVEL,
         levels: {},
         teamId: TEST_TEAM.id,
         scoutSystemEnabled: true,
