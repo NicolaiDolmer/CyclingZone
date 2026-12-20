@@ -97,3 +97,34 @@ gemte segmenter, 20 grænser i motoren og dermed 21 frames i sporet (med startfr
 Merge med kontakten slukket. Migrationen applies efter merge (#2642). Kontakten tændes først,
 når trackeren (trin 2) skal have data; fra da gemmes spor for nye etaper. Gamle etaper får
 intet spor (motoren kan genafspille dem via #1857, men det er et separat valg).
+
+## Skridt 2: finere finale (ikke bygget, kræver ejerens ja)
+
+Ejeren 20/12: "Ja det skal vi på sigt have lavet. Step by step skal vi den vej." Skridt 1 (denne PR)
+gemmer det, motoren ved i dag, uden at røre et resultat. Skridt 2 giver motoren mere at vide i
+finalen. Det ændrer resultater og er derfor en motorændring bag en ny `rules_revision`, ikke en
+del af sporet. Eget issue med "Refs #8737".
+
+**Hvad der skal til**
+1. Rute-adapteren deler de sidste ca. 10 km i kortere motorsegmenter (fx 1 km, de sidste 2 km i
+   500 m). I dag er sidste segment median 9,9 km, og halvdelen af etaperne har kun én grænse i
+   de sidste 10 km.
+2. Hver ny grænse er en ny chance for split, angreb og indhentning i `runSegmentLoop`. Det flytter
+   tilfældighedens rækkefølge, så alle resultater for nye etaper ændrer sig, også hvor finalen
+   ellers ville ende ens.
+3. Kun bag en ny `rules_revision`. Gamle revisioner skal give bit-identisk output, så #1857-
+   genafspilning og de frosne fixtures er urørte.
+4. Sporet fra skridt 1 virker uændret og bliver automatisk finere (flere frames i finalen).
+
+**Målinger før tænding (regel 36, samme korpus som baseline: 129 rigtige etaper, flere seeds)**
+- **Resultatdrift:** vinder, top 10 og hul-fordeling før/efter pr. etapetype. Hvor mange vindere
+  skifter, og er skiftet forklarligt (fx angreb, der nu kan lykkes)?
+- **Køretid:** motorens median og p95 pr. etape (i dag median 26,5 ms). Flere segmenter betyder
+  flere skridt; mål også hele finaliseringen.
+- **Balance:** sejrsandele for sprintere, puncheurs, klatrere og rullere på flad, kuperet og
+  bjergterræn, plus udbrudssejre. Ingen rytter- eller terræntype må flytte sig uden en
+  begrundelse, ejeren har set.
+- **Sporets størrelse:** frames pr. etape og KB pr. sæson efter opdelingen.
+
+**Port:** design og målinger vises ejeren som tal og billeder (før/efter). Tænding af den nye
+revision kræver ejerens ja. Opus-dom før merge (regel 46e).
