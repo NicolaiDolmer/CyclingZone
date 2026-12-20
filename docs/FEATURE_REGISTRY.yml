@@ -747,6 +747,18 @@ features:
     verified: 2026-11-19
     note: "Taendt for alle 19/11 (ejer: koer, naar teksterne er merget). Hjaelp og patch note 7.471 via #8455."
 
+  - id: auction-no-fall
+    area: market
+    title_en: A won auction always goes through
+    title_da: En vundet auktion går altid igennem
+    state: building
+    ssot: docs/superpowers/specs/2026-12-20-9390-auktion-kan-ikke-falde-design.md
+    epic: 9390
+    verified: 2026-12-20
+    decision: ejer-beslutning
+    decide_by: 2026-12-25
+    note: "Kontakt auction_no_fall_9390 (raekken findes ikke = slukket). Foer taending: ventende udgifter synlige, M3 on, tvangssalg uden auktionsryttere (#9607)."
+
 
   - id: settle-race-session-after-stage
     area: training
