@@ -87,7 +87,12 @@ function continuation(t) {
     isCrossRepository: false, baseRefName: 'main', url: 'https://example.test/pull/42', body: 'Refs #1' };
   const local = { branch: track.branch, status: '', head: 'original' };
   const io = runner.productionDeps(root, root, {
-    gh: () => [pr],
+    gh: (command, ...args) => {
+      if (command === 'issue') return { state: 'OPEN' };
+      if (args.includes('merged')) return [];
+      assert.equal(args[args.indexOf('--head') + 1], track.branch);
+      return [pr];
+    },
     git: (cwd, command, ...args) => {
       switch (command) {
         case 'branch': return local.branch;
@@ -103,29 +108,35 @@ function continuation(t) {
       }
     },
   });
-  return { pr, local, worktree, prepare: () => io.prepare(track, { wave: { waveId: 'fixture' }, evidence: root }), validate: io.validateResult };
+  return { pr, local, worktree, prepare: () => io.prepare(track, { wave: { waveId: 'fixture' }, evidence: root }),
+    validate: io.validateResult, prefilter: io.prefilter, hasOpenPr: io.hasOpenPr };
 }
 
 test('#9627: reuse a clean worktree and validate the same open PR at the new worker HEAD', async t => {
-  const { pr, local, worktree, prepare, validate } = continuation(t);
+  const { pr, local, worktree, prepare, validate, prefilter, hasOpenPr } = continuation(t);
   const track = await prepare();
   assert.equal(track.worktree, worktree);
   assert.match(track.brief, /#42/);
   assert.doesNotMatch(track.brief, /gh pr create/);
+  await prefilter(track);
+  assert.equal(hasOpenPr(track), true);
+  await assert.rejects(() => validate(track), /unchanged/);
   local.head = 'next';
   await assert.rejects(() => validate(track), /HEAD/);
   pr.headRefOid = 'next';
   assert.equal((await validate(track)).commit, 'next');
   pr.number++;
+  assert.equal(hasOpenPr(track), false);
   await assert.rejects(() => validate(track), /PR/);
   pr.number--;
   pr.state = 'CLOSED';
+  await assert.rejects(() => prefilter(track), /PR/);
   await assert.rejects(() => validate(track), /PR/);
 });
 
 test('#9627: reject closed, merged, forked, foreign, dirty and divergent continuations before dispatch', async t => {
   for (const change of [{ state: 'CLOSED' }, { state: 'MERGED' }, { isCrossRepository: true },
-    { headRefName: 'codex/another' }, { body: 'Refs #10' }]) {
+    { headRefName: 'codex/another' }, { body: 'Refs #10' }, { body: '<!-- Refs #1 -->' }]) {
     const { pr, prepare } = continuation(t);
     Object.assign(pr, change);
     await assert.rejects(prepare, /PR/);
@@ -141,16 +152,21 @@ test('#9627: release before the next worker only when ready or blocked with an o
   for (const [status, open, expected] of [['ready', false, true], ['blocked', true, true], ['blocked', false, false]]) {
     const root = fixture(t);
     let observed;
-    const result = await runWave({ root, runDir: root, tracks, owner: 'fixture', lanes: 1 }, deps({
+    const sameIssue = [tracks[0], { ...tracks[1], issue: tracks[0].issue }];
+    const result = await runWave({ root, runDir: root, tracks: sameIssue, owner: 'fixture', lanes: 1 }, deps({
       hasOpenPr: async track => open && track.branch === tracks[0].branch,
-      runAgent: async (role, track) => {
+      runAgent: async (role, track, context) => {
         if (role === 'reviewer') return { verdict: 'approved', findings: [] };
-        if (track === undefined) assert.fail();
+        if (track.branch === tracks[0].branch) {
+          const report = JSON.parse(readFileSync(path.join(context.evidence, 'report.json')));
+          assert.deepEqual(report.unstarted, [sameIssue[1].issue]);
+        }
         if (track.branch === tracks[1].branch) observed = JSON.parse(readFileSync(path.join(root, 'wave-active.json'))).finishedBranches ?? [];
         return { status };
       },
     }));
     assert.equal(result.results[0].state, status);
+    if (status === 'blocked') assert.match(result.results[0].error, /Worker reported blocked/);
     assert.deepEqual(observed, expected ? [tracks[0].branch] : []);
   }
 });
@@ -300,7 +316,7 @@ function deps(overrides = {}) {
   return { now: () => now, bootId: () => 'fixture-boot', readPrs: async () => [], readIssue: () => ({ labels: [], body: '' }), prefilter: async () => {}, laneLimit: unknownHost,
     prepare: async t => ({ ...t, worktree: `/fixture/${t.issue}` }),
     runAgent: async (role, t) => role === 'reviewer' ? { verdict: 'approved', findings: [] } : { status: 'ready', summary: 'fixture', tests: ['pass'] },
-    verifyPermissions: async () => {}, validateResult: async () => {}, ...overrides };
+    verifyPermissions: async () => {}, validateResult: async () => {}, hasOpenPr: () => false, ...overrides };
 }
 
 test('dispatch counts open PRs, including parked drafts, but never rejects on count', async (t) => {

@@ -217,6 +217,9 @@ test('#9627: same issue permits separate branches, never shared exclusive owners
   }
   assert.throws(() => validateTracks([first, { ...second, ownership: ['fixtures'] }]), /ownership overlap/);
   assert.throws(() => validateTracks([{ ...second, touches: first.ownership }, first]), /ownership overlaps/);
+  assert.doesNotThrow(() => assertCompatibleWithActive([first], [second]));
+  const shared = [first, second].map(track => ({ ...track, touches: ['scripts/shared.mjs'] }));
+  assert.deepEqual(sharedTouchPlan([...shared, { ...track(3), issue: 1 }]).mergeOrder, [1, 1]);
 });
 
 test('path traversal, duplicate branches and overlapping ownership fail before dispatch', () => {
@@ -505,6 +508,15 @@ test('#9627: Codex finish is owner-only and releases just the named admitted bra
   assert.deepEqual(activeTracks(markerOf(dir)), [other, track(3)]);
   assert.equal(assertMergeAllowed(dir, 42, () => prFiles(...first.ownership)).allowed, true);
   assert.throws(() => assertMergeAllowed(dir, 42, () => prFiles(...other.ownership)), /overlaps/);
+});
+
+test('#9627: a Codex child without confirmed stop keeps its branch reserved', t => {
+  for (const child of [{ state: 'running' }, { state: 'stopped', closeObserved: true, job: {} }]) {
+    const branch = track(1).branch;
+    const { dir } = runningWave(t, { runtime: 'codex', tracks: [track(1)], children: [{ ...child, branch }] });
+    assert.throws(() => finishTracks(dir, 'rolling-wave', [branch], ownSnapshot), /stop unconfirmed/);
+    assert.deepEqual(activeTracks(markerOf(dir)), [track(1)]);
+  }
 });
 
 test('#6335: admission refuses broad declarations before creating a marker in either runtime', async t => {
@@ -1005,7 +1017,7 @@ test('#5997: admission matrix - ownership vs ownership and ownership vs touches 
   // touches vs touches: allowed
   const a = withTouches(1, ['a/x.mjs'], [shared]), b = withTouches(2, ['b/x.mjs'], [shared]);
   assert.deepEqual(validateTracks([a, b]), [a, b]);
-  // a track's own touches may overlap its own ownership (same issue)
+  // a track's own touches may overlap its own ownership (same branch)
   assert.doesNotThrow(() => validateTracks([withTouches(1, [shared], [shared])]));
   // touches follow the same path rules as ownership
   assert.throws(() => validateTracks([withTouches(1, ['a/x.mjs'], ['docs/now.md'])]), /reserved/);
