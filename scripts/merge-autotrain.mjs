@@ -38,6 +38,11 @@
 // Svarede Codex "Something went wrong", bestilles igen hoejst een gang i timen. Ejer-markoerer
 // roeres aldrig.
 //
+// Merge-resultat-vagten (#5271, ejer-ja 20/12): lige foer koeen startes, bygger
+// scripts/merge-result-guard.mjs merge-resultatet (origin/main + toget i raekkefoelge) i et
+// midlertidigt worktree og koerer de faste kontroller. En PR der fejler, tages ud af toget
+// ("VAGT:"-linje i loggen); kan vagten ikke doemme, merges intet i koerslen.
+//
 // Merge-koeen genkontrollerer selv checks, review-gate, liga-audit og boelge-
 // ownership foer hvert merge; udvaelgelsen her er kun forfilteret.
 //
