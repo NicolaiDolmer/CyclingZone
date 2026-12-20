@@ -82,6 +82,33 @@ const render = async (lng: string, over: Record<string, unknown> = {}) => {
 };
 const rowsOf = (html: string) => html.split('data-testid="r5-row"').slice(1);
 
+test("#9573: preview viser Hviledag ved skadepas og valgt hvile", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: today.getTime() });
+  const { RIDERS, SEED_TRAINING } = await import("../../../preview/seedData.js");
+  const { seedTodayR5Preview } = await import("./todayR5PreviewSeed.ts");
+  const scope = globalThis as { window?: unknown };
+  const before = scope.window;
+  scope.window = { location: { search: "?trainingR5=1" } };
+  try {
+    seedTodayR5Preview();
+  } finally {
+    if (before === undefined) delete scope.window;
+    else scope.window = before;
+  }
+  const rider = RIDERS.find((r) => r.id === "rider-r5-9");
+  assert.ok(rider);
+  const preview = {
+    riders: [rider], condition: SEED_TRAINING.condition, riderWeekPlans: SEED_TRAINING.riderWeekPlans,
+    planFor: (id: string) => (SEED_TRAINING.plans as Record<string, unknown>)[id] ?? null,
+  };
+  const [row] = rowsOf(await render("da", preview));
+  assert.match(row, /data-status="injured"/);
+  assert.match(row, /data-day-load="rest"[^>]*>Hviledag</);
+  // Uden skaden gennemføres de planlagte pas, så dagen er ikke længere en hviledag.
+  const [healthy] = rowsOf(await render("da", { ...preview, condition: {} }));
+  assert.doesNotMatch(healthy, /data-day-load="rest"/);
+});
+
 test("computer: navnecellen er kun flag + navn, status staar fuldt skrevet i sin egen kolonne", async () => {
   const html = await render("da");
   const rows = rowsOf(html);
