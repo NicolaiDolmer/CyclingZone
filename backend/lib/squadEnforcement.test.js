@@ -500,7 +500,25 @@ function createMockSupabase(initialState) {
   // Simulerer uniq_finance_idempotency_key UNIQUE-constraint: hvis idempotency_key
   // findes i payload + en row med samme key allerede er i financeTransactions,
   // returneres { error: { code: '23505' } } svarende til Postgres unique-violation.
-  function rpc(name, params) {
+  async function rpc(name, params) {
+    if (name === "squad_auto_sale_atomic") {
+      const rider = state.riders.find(r => r.id === params.p_rider_id && r.team_id === params.p_team_id);
+      if (!rider) return { data: null, error: { message: "No matching rider" } };
+      const credit = rider.market_value ?? 0;
+      const { error } = await rpc("increment_balance_with_audit", {
+        p_team_id: params.p_team_id,
+        p_delta: credit,
+        p_finance_payload: {
+          ...params.p_finance_payload, type: "auto_squad_sale", amount: credit,
+          idempotency_key: `squad_auto_sale:${params.p_window_key}:${rider.id}`,
+        },
+      });
+      if (error) return { data: null, error };
+      const payload = { team_id: rider.ai_team_id ?? null, pending_team_id: null };
+      Object.assign(rider, payload);
+      state.riderUpdates.push({ id: rider.id, payload });
+      return { data: credit, error: null };
+    }
     if (name !== "increment_balance_with_audit") {
       throw new Error(`Unexpected rpc: ${name}`);
     }

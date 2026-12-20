@@ -81,7 +81,7 @@ async function getSquadSnapshot(supabase, teamId) {
   const { data: ownedRiders, error: ownedError } = await applySeniorSquadFilter(
     supabase
       .from("riders")
-      .select("id, firstname, lastname, ai_team_id, market_value, acquired_at, created_at")
+      .select("id, firstname, lastname, acquired_at, created_at")
       .eq("team_id", teamId)
   ).eq("is_retired", false);
   ensureNoError(ownedError);
@@ -282,27 +282,15 @@ async function executeAutoSale({
   team,
   rider,
   seasonId,
+  windowId,
 }) {
-  const credit = rider.market_value || 0;
-
-  // #9618: en auktion kan starte efter udvælgelsen. Kræv præcis én flyttet
-  // række fra dette hold, før vi krediterer, også ved samtidige genkørsler.
-  await expectSingle(
-    supabase
-      .from("riders")
-      .update({ team_id: rider.ai_team_id || null, pending_team_id: null })
-      .eq("id", rider.id)
-      .eq("team_id", team.id)
-      .select("id")
-  );
-
-  // Slice 07c: balance + finance_transactions atomic via RPC.
-  await incrementBalanceWithAudit(supabase, {
-    teamId: team.id,
-    delta: credit,
-    payload: {
-      type: "auto_squad_sale",
-      amount: credit,
+  // #9618: ejerskifte og kredit skal begge lykkes. Cron sender altid vinduets
+  // id. Ved manuelle kald uden vindue identificerer vi den enkelte erhvervelse.
+  const { data: credit, error } = await supabase.rpc("squad_auto_sale_atomic", {
+    p_team_id: team.id,
+    p_rider_id: rider.id,
+    p_window_key: windowId ?? `manual:${team.id}:${rider.acquired_at ?? rider.created_at}`,
+    p_finance_payload: {
       description: `Auto-salg (trupstørrelse): ${rider.firstname} ${rider.lastname}`,
       season_id: seasonId,
       actor_type: FINANCE_ACTOR_TYPE.CRON,
@@ -313,6 +301,7 @@ async function executeAutoSale({
       related_entity_id: seasonId || null,
     },
   });
+  ensureNoError(error);
 
   // #1906 defense-in-depth: rytteren forlod holdet (tvangssalg til AI/fri agent) —
   // ryd hans fremtidige race_entries så de ikke hænger ved som ghost.
@@ -498,6 +487,7 @@ export async function enforceTeamSquadCompliance({
         team,
         rider,
         seasonId,
+        windowId,
       });
       sales.push(result);
     }

@@ -804,7 +804,12 @@ kunne enhver låse andres ryttere ude af markedet ved at sende byttetilbud
 Ved vinduesluk bruger `squadEnforcement.js` også `getActiveAuctionRiderIds`.
 Automatiske køb og salg springer aktive og forlængede auktioner over uanset
 `auction_no_fall_9390`. Manglende salgskandidater udskyder salget som ved
-etapeløb. Holdet krediteres først efter bekræftet ejerskifte (#9618 F4).
+etapeløb. Ved tvangssalg flytter `squad_auto_sale_atomic` præcis én rytter
+fra sælgeren og krediterer holdet via `increment_balance_with_audit` i samme
+transaktion (#9618 F4). En afvist flytning eller postering ruller begge dele
+tilbage. Nøglen `squad_auto_sale:<window_id>:<rider_id>` forhindrer dobbelt
+kredit ved genkørsel. Oprydning i løbstilmeldinger og salgsannoncer følger
+efter et gennemført salg.
 
 ### 11.2 Øvrige start-gates (`getAuctionStartIssue`, `auctionRules.js:12-33`)
 

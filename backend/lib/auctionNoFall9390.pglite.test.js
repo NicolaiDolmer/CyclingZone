@@ -19,6 +19,7 @@ const BUYER = id(1);
 const OTHER = id(2);
 const SELLER = id(3);
 const MIGRATION = new URL("../../database/2026-12-20-9390-auction-no-fall.sql", import.meta.url);
+const AUTO_SALE = new URL("../../database/2026-12-20-9618-squad-auto-sale.sql", import.meta.url);
 const ROLLBACK = new URL("../../database/manual/2026-12-20-9390-auction-no-fall-rollback.sql", import.meta.url);
 const PROD = new URL("./__fixtures__/auctionNoFall9390Prod.sql", import.meta.url);
 
@@ -114,7 +115,12 @@ for (const mode of ["off", "on"]) {
       CREATE TABLE races(id uuid, race_type text, status text, stages_completed int);
       CREATE TABLE transfer_listings(rider_id uuid, status text);
     `);
+    const saleSql = await readFile(AUTO_SALE, "utf8");
+    await db.exec(saleSql);
+    await db.exec(saleSql);
     const newest = id(71), older = id(72);
+    await db.query("INSERT INTO transfer_listings VALUES ($1, 'open')", [older]);
+    const listing = async () => (await db.query("SELECT status FROM transfer_listings")).rows[0].status;
     await db.query(`INSERT INTO riders(id, team_id, squad, market_value, acquired_at) VALUES
       ($1, $3, 'senior', 100, '2026-12-19'), ($2, $3, 'senior', 200, '2026-12-18')`, [newest, older, SELLER]);
     const startAuction = (rider, status) => db.query(`INSERT INTO auctions
@@ -124,14 +130,16 @@ for (const mode of ["off", "on"]) {
     if (!lateAuction) await startAuction(newest, "active");
     const client = createPgFixtureClient({
       async query(sql, params) {
-        // Auktionen starter efter udvælgelsen, lige før den rigtige UPDATE.
-        if (lateAuction && sql.startsWith('UPDATE "riders"')) {
+        // Auktionen starter efter udvælgelsen, lige før den atomiske RPC.
+        if (lateAuction && sql.startsWith("SELECT squad_auto_sale_atomic")) {
           lateAuction = false;
           await startAuction(newest, "extended");
         }
         return db.query(sql, params);
       },
     }, { rpcQueries: {
+      squad_auto_sale_atomic: p => ["SELECT squad_auto_sale_atomic($1,$2,$3,$4) AS result",
+        [p.p_team_id, p.p_rider_id, p.p_window_key, p.p_finance_payload]],
       increment_balance_with_audit: p => ["SELECT increment_balance_with_audit($1,$2,$3) AS result",
         [p.p_team_id, p.p_delta, p.p_finance_payload]],
     } });
@@ -143,19 +151,62 @@ for (const mode of ["off", "on"]) {
       supabase, teamId: SELLER, windowId: id(73), limitsOverride: { min: 0, max: 1 },
       now: new Date("2026-12-20T12:00:00Z"),
     });
-    const credits = async () => (await db.query("SELECT amount::int FROM finance_transactions WHERE type = 'auto_squad_sale'")).rows;
+    const credits = async () => (await db.query(`SELECT team_id, amount::int, idempotency_key, actor_type,
+      source_path, reason_code, related_entity_type, (after_balance - before_balance)::int AS delta
+      FROM finance_transactions WHERE type = 'auto_squad_sale'`)).rows;
+    const owned = async () => (await db.query("SELECT id FROM riders WHERE team_id = $1 ORDER BY id", [SELLER])).rows;
+    const before = await balance(db, SELLER);
     if (lateAuction) {
-      const before = await balance(db, SELLER);
       await assert.rejects(run, /rider_on_auction_9390/);
+      assert.deepEqual(await owned(), [{ id: newest }, { id: older }]);
       assert.equal(await balance(db, SELLER), before);
       assert.deepEqual(await credits(), []);
     }
-    assert.deepEqual((await run()).sales.map(s => s.riderId), [older]);
+    // Fejl ved INSERT i saldo-RPC'en, efter både ejerskift og saldoopdatering.
+    await db.exec("ALTER TABLE finance_transactions ADD CONSTRAINT reject_sale CHECK (type <> 'auto_squad_sale')");
+    await assert.rejects(run, /reject_sale/);
+    assert.deepEqual(await owned(), [{ id: newest }, { id: older }]);
+    assert.equal(await balance(db, SELLER), before);
+    assert.deepEqual(await credits(), []);
+    assert.equal(await listing(), "open");
+    await db.exec("ALTER TABLE finance_transactions DROP CONSTRAINT reject_sale");
+    assert.deepEqual((await run()).sales.map(s => [s.riderId, s.credit]), [[older, 200]]);
+    assert.equal(await listing(), "sold");
     assert.equal((await run()).code, "within_limits");
-    assert.deepEqual((await db.query("SELECT id FROM riders WHERE team_id = $1", [SELLER])).rows, [{ id: newest }]);
-    assert.deepEqual(await credits(), [{ amount: 200 }]);
+    assert.deepEqual(await owned(), [{ id: newest }]);
+    assert.deepEqual(await credits(), [{
+      team_id: SELLER, amount: 200, delta: 200, idempotency_key: `squad_auto_sale:${id(73)}:${older}`,
+      actor_type: "cron", source_path: "squadEnforcement.executeAutoSale",
+      reason_code: "squad_auto_sale", related_entity_type: "season",
+    }]);
   });
 }
+
+test("#9618: kun service_role kan sælge, forkert ejer og genbrugt nøgle ruller tilbage", async (t) => {
+  const db = await setup(t, "prod");
+  await db.exec(await readFile(AUTO_SALE, "utf8"));
+  const rider = id(74);
+  await db.query("INSERT INTO riders(id, team_id, ai_team_id, market_value) VALUES ($1,$2,$3,200)", [rider, SELLER, OTHER]);
+  const sell = team => db.query("SELECT squad_auto_sale_atomic($1,$2,$3,'{}')", [team, rider, id(75)]);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`SET ROLE ${role}`);
+    await assert.rejects(() => sell(SELLER), { code: "42501" });
+    await db.exec("RESET ROLE");
+  }
+  await db.exec("SET ROLE service_role");
+  await assert.rejects(() => sell(BUYER), { code: "P0002" });
+  await sell(SELLER);
+  await assert.rejects(() => sell(SELLER), { code: "P0002" });
+  await db.exec("RESET ROLE");
+  const owner = async () => (await db.query("SELECT team_id FROM riders WHERE id = $1", [rider])).rows[0].team_id;
+  assert.equal(await owner(), OTHER);
+  // Selv hvis rytteren er kommet tilbage, skal den unikke nøgle rulle flytningen tilbage.
+  await db.query("UPDATE riders SET team_id = $1 WHERE id = $2", [SELLER, rider]);
+  await assert.rejects(() => sell(SELLER), { code: "23505" });
+  assert.equal(await owner(), SELLER);
+  assert.equal(await balance(db, SELLER), 1000200);
+  assert.equal((await db.query("SELECT * FROM finance_transactions")).rows.length, 1);
+});
 
 for (const mode of MODES) {
   test(`#9390 hole 1 (${mode}): a debit cannot spend the money locked in a lead`, async (t) => {
