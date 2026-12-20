@@ -11,6 +11,7 @@ import type { Page, Route } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, stabilizePage, TEST_USER } from "./fixtures.js";
 import { ABILITY_KEYS, buildListings } from "./9329-transfers-table.fixture.ts";
+import { ENGINE_CACHE_KEY } from "../../src/lib/tanstackTableEngine.ts";
 
 const LISTINGS = buildListings(40);
 const LEGACY_KEY = "cz-market-visible-stats";
@@ -297,6 +298,8 @@ test("telefon 390 x 844: tabellen er præcis den samme med kontakten tændt som 
   };
   const off = await snapshot(page, false);
   const second = await context.newPage();
+  // Fanerne deler lager. Et husket "slukket" kan låse motoren, før den nye kontakt er læst.
+  await second.addInitScript((key) => localStorage.removeItem(key), ENGINE_CACHE_KEY);
   const on = await snapshot(second, true);
   // Telefonen får hverken TanStacks ramme eller skinne; DOM'en er den samme.
   expect(on.engine).toBeNull();
