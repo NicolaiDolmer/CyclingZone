@@ -110,6 +110,7 @@
   "table": {
     "rider": "Rider",
     "nation": "Nation",
+    "badges": "Badges",
     "status": "Status",
     "value": "Value",
     "highestBid": "Highest bid",

@@ -110,6 +110,7 @@
   "table": {
     "rider": "Ciclista",
     "nation": "País",
+    "badges": "Insignias",
     "status": "Estado",
     "value": "Valor",
     "highestBid": "Puja más alta",

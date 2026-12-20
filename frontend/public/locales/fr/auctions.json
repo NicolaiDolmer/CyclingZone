@@ -110,6 +110,7 @@
   "table": {
     "rider": "Coureur",
     "nation": "Nation",
+    "badges": "Badges",
     "status": "Statut",
     "value": "Valeur",
     "highestBid": "Enchère la plus haute",

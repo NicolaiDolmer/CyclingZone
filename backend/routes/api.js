@@ -141,6 +141,7 @@ import {
   shiftCalculatedEnd,
 } from "../lib/marketPause.js";
 import { resolveProxyBids } from "../lib/proxyBidding.js";
+import { auctionNoFallCode, isAuctionNoFall9390On, FROZEN_START_CODE, RIDER_ON_AUCTION_CODE } from "../lib/auctionNoFall9390.ts"; // #9390
 import { marketGateResponse6181, canAffordAutoBid6181, canAffordAutoBidScoped2176, syncBidLeader6181, applySellerOutgoingAuctions6181, auctionStartCommitmentResponse6181, readBidContext6181, isLoweredProxy6181 } from "../lib/marketCommitment6181.js"; // #6181 PR 5
 import { projectAutoAcceptListings2176, projectAutoAcceptOffers2176, readMarketFlag2176, isMarketProtectionEnabled2176, isMarketAtomicPayments2176 } from "../lib/marketBeta2176.ts";
 import { releaseFeeAvailableResponse6181 } from "../lib/releaseFeeGate6181.js"; // #6181 dommer-fund
@@ -1244,6 +1245,12 @@ export function assertTeamNotTransferFrozen(req, res) {
     return false;
   }
   return true;
+}
+
+// #9390: the database refuses to move, retire or delete a rider on a live auction.
+function riderOnAuctionResponse(error) {
+  if (auctionNoFallCode(error) !== RIDER_ON_AUCTION_CODE) return null;
+  return { error: "The rider is on a live auction. Wait for it to close or cancel it first.", errorCode: RIDER_ON_AUCTION_CODE };
 }
 
 // ── Season-end dobbelt-POST-guard (#2847) ────────────────────────────────────
@@ -8102,6 +8109,12 @@ router.post("/auctions", requireAuth, marketWriteLimiter, async (req, res) => {
     // request (typisk dobbeltklik) lige nåede at oprette auktion på samme rytter
     // mellem vores SELECT-tjek ovenfor og denne INSERT. Returner samme 409 som
     // SELECT-tjekket, så frontend ser én konsistent fejl.
+    if (auctionNoFallCode(error) === FROZEN_START_CODE) { // #9390: same answer as assertTeamNotTransferFrozen
+      return res.status(403).json({
+        error: "Your team is frozen because its debt is over the division ceiling. Reduce your debt before trading.",
+        errorCode: "team_transfer_frozen",
+      });
+    }
     const startGateError = await marketGateResponse6181(supabase, error, { kind: "start", teamId: initialBidderId }); // #6181 PR 5
     if (startGateError) return res.status(startGateError.status).json(startGateError.body);
     if (error.code === "23505") {
@@ -10153,6 +10166,7 @@ router.post("/admin/override-rider", requireAdmin, adminWriteLimiter, async (req
   }
   const { error } = await supabase.from("riders")
     .update({ team_id: team_id || null, pending_team_id: null, ...seniorSquadPatch(), acquired_at: team_id ? new Date().toISOString() : null, ...contractPatch }).eq("id", rider_id);
+  if (riderOnAuctionResponse(error)) return res.status(409).json(riderOnAuctionResponse(error));
   if (error) return res.status(500).json({ error: error.message });
   const teamRes = team_id ? await supabase.from("teams").select("name").eq("id", team_id).single() : null;
   const teamName = teamRes?.data?.name || "fri agent";
@@ -10197,6 +10211,7 @@ router.post("/admin/riders/:id/retirement", requireAdmin, adminWriteLimiter, asy
     .from("riders")
     .update(updatePayload)
     .eq("id", rider.id);
+  if (riderOnAuctionResponse(error)) return res.status(409).json(riderOnAuctionResponse(error));
   if (error) return res.status(500).json({ error: error.message });
 
   // /api/riders filters on is_retired=false; retirement flips visibility.
@@ -15565,6 +15580,10 @@ router.post("/admin/season-transition", requireAdmin, adminWriteLimiter, async (
       const heldSaleEscrows = !readiness.ready && force ? await countHeldSaleEscrowsForForce(supabase) : 0;
       if (heldSaleEscrows > 0) {
         return res.status(409).json({ error: SALE_ESCROW_FORCE_BLOCKED_ERROR, code: "held_sale_escrows", held_sale_escrows: heldSaleEscrows, readiness });
+      }
+      // #9390 (ejer 16/12): med kontakten taendt kan force aldrig skifte saeson midt i en auktion.
+      if (!readiness.ready && force && readiness.checks?.no_active_auctions?.ok === false && await isAuctionNoFall9390On(supabase)) {
+        return res.status(409).json({ error: "Live auctions must close before the season can change (force cannot skip this).", code: "active_auctions", readiness });
       }
       if (!readiness.ready && force) {
         beforeTransitionWrites = async () => {

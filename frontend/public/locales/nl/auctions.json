@@ -110,6 +110,7 @@
   "table": {
     "rider": "Renner",
     "nation": "Land",
+    "badges": "Badges",
     "status": "Status",
     "value": "Waarde",
     "highestBid": "Hoogste bod",

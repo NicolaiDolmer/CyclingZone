@@ -282,6 +282,14 @@ jobs:
           trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
           node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
 
+      # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
+      - name: Run auction no-fall races on PostgreSQL 17 (#9390)
+        if: matrix.shard == 2
+        env:
+          CZ9390_PG_BIN: /usr/lib/postgresql/17/bin
+          CZ9390_REQUIRE_NATIVE: "1"
+        run: node --test --test-reporter=spec lib/testdb/auctionNoFall9390.pg17.test.js
+
       - name: Lint backend
         if: matrix.shard == 2
         run: npm run lint

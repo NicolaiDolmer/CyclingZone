@@ -110,6 +110,7 @@
   "table": {
     "rider": "Rytter",
     "nation": "Nation",
+    "badges": "Mærker",
     "status": "Status",
     "value": "Værdi",
     "highestBid": "Højeste bud",

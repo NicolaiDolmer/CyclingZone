@@ -68,16 +68,9 @@ import {
   Skeleton, Select, ArrowUpIcon, ArrowDownIcon, Tabs, TabList, Tab,
   MoreIcon,
 } from "../components/ui";
-// #9329 (TASTE P25): tabellen tegnes af den fælles tabel. Kontakten
-// `tanstack_table_9074` vælger motoren i EngineDataTable; siden tegner aldrig
-// selv en tabel.
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
-import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
-import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
-import {
-  AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_HIDDEN_COLUMNS_PREF,
-  auctionChoiceKeys, auctionSheetColumns, visibleAbilityKeys,
-} from "../lib/auctionTableColumns.ts";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { legacyVisibleList } from "../lib/tableColumnChoice.ts";
+import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
@@ -103,7 +96,7 @@ const STATS = ABILITY_STATS.map(s => s.key);
 const AUCTION_DEFAULT_VISIBLE_STATS = STATS;
 // #9329: nøglerne kolonnearket kan slå fra (navnet og Byd er låst).
 const ALL_STATS = new Set(STATS);
-const AUCTION_CHOICE_KEYS = auctionChoiceKeys(STATS);
+const legacyColumns = legacyVisibleList(AUCTION_LEGACY_VISIBLE_STATS_KEY, STATS);
 
 // #1777: aktiv fane lever i URL'en (?tab=) så browser-back fra en rytter-profil
 // lander tilbage på den fane manageren stod på — ikke altid "Min situation".
@@ -345,8 +338,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
   const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
   return (
     <div className="flex flex-col gap-0.5">
-      {/* `-my-[3px]`: kontrollerne er 26 px i en 33 px række. */}
-      <div className={standard ? "-my-[3px] flex items-center" : BID_GRID}>
+      <div className={standard ? "flex items-center" : BID_GRID}>
         {!standard && (<>
         {/* afv-01 (ejer 4/12): rækken må ikke blive højere end før (ca. 40 px).
             Buddet står på én linje med ét kort status-mærke; føreren og
@@ -672,7 +664,7 @@ function useStoredFlag(key) {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function AuctionsPage() {
-  const { t } = useTranslation(["auctions", "common", "finance", "riders"]);
+  const { t, i18n } = useTranslation(["auctions", "common", "finance", "riders"]);
   const marketBalance = useMarketBalance();
   const reputationOn = useRiderReputation();
   const auctionsTourSteps = useMemo(() => getAuctionsTourSteps(t), [t]);
@@ -776,24 +768,12 @@ export default function AuctionsPage() {
   // #9329 (TASTE P25): bag kontakten vælger motoren tabellen, og kolonnearket
   // dækker alle kolonner. Valget gemmes på kontoen; det gamle valg på enheden
   // (kun evnerne) er startpunktet, så ingen mister det.
-  const tableEngine = useTanstackTableEngine();
-  const tanstackOn = tableEngine.on;
-  const columnChoice = useAccountColumnChoice(
-    AUCTION_HIDDEN_COLUMNS_PREF,
-    AUCTION_CHOICE_KEYS,
-    AUCTION_LEGACY_VISIBLE_STATS_KEY,
-    tanstackOn,
-    STATS,
-  );
-  const { toggleStat, showAll, hideAll } = deviceStats;
-  const visibleStats = useMemo(
-    () => (tanstackOn ? new Set(visibleAbilityKeys(STATS, columnChoice.hidden)) : deviceStats.visibleStats),
-    [tanstackOn, columnChoice.hidden, deviceStats.visibleStats],
-  );
+  const tableEngine = useTableEngine("auctions");
+  const { visibleStats, toggleStat, showAll, hideAll } = deviceStats;
   const { t: tCommon } = useTranslation("common");
   const { t: tRider } = useTranslation("rider");
   // Bag kontakten findes alle 15 evnekolonner; TanStacks kolonnesynlighed skjuler de fravalgte.
-  const abilityColumns = useAbilityColumns(tanstackOn ? ALL_STATS : visibleStats, { read: (a) => a?.rider });
+  const abilityColumns = useAbilityColumns(tableEngine.standard ? ALL_STATS : visibleStats, { read: (a) => a?.rider });
   // Bekræftelses-dialog for bud (auktionsbud, autobud-loft) — { mode, riderName, amount, onConfirm } | null
   const [bidConfirm, setBidConfirm] = useState(null);
   const [bidConfirmBusy, setBidConfirmBusy] = useState(false);
@@ -871,7 +851,7 @@ export default function AuctionsPage() {
     // rækken af sorterbare headers (samme TH_BASE-typografi), uden onSort. Det gav
     // 12 rage clicks i Clarity (spillerne prøvede at sortere på sælger som de andre
     // kolonner). Sorterer på getAuctionSellerLabel (samme tekst som cellen viser).
-    if (key === "current_price" || key === "calculated_end" || key === "seller") {
+    if (key === "current_price" || key === "calculated_end" || key === "seller" || key === "bidStatus") {
       setAuctionSort(s => {
         const next = cycleSortState({ sort: s.key, dir: s.dir }, key);
         return { key: next.sort, dir: next.dir };
@@ -888,7 +868,7 @@ export default function AuctionsPage() {
   }
 
   function activeSortDir(key) {
-    if (key === "current_price" || key === "calculated_end" || key === "seller") return auctionSort.dir;
+    if (key === "current_price" || key === "calculated_end" || key === "seller" || key === "bidStatus") return auctionSort.dir;
     return riderFilters.filters.sort_dir;
   }
 
@@ -1204,7 +1184,11 @@ export default function AuctionsPage() {
       return true;
     })
   );
-  const tableRows = applyAuctionSort(filtered, auctionSort);
+  const tableRows = applyAuctionSort(filtered, {
+    ...auctionSort,
+    locale: i18n.language,
+    statusLabel: (a) => bidStatusLabel(a, myTeamId, t),
+  });
   const tableSort = auctionSort.key || riderFilters.filters.sort;
   const recommendedAuctionId = firstBidRecommendation?.id ?? null;
   // #9081: anbefalingen er en markeret raekke ("First pick"), ikke laengere en
@@ -1223,8 +1207,10 @@ export default function AuctionsPage() {
     handleBid, handleSetProxy, handleRemoveProxy, requestBidConfirm,
     watchlist, toggleWatchlist, reputationOn,
   };
+  const [phoneActionKey, setPhoneActionKey] = useState("timeLeft");
   const auctionColumns = buildAuctionColumns({
-    t, ctx: bidCtx, isMobile, standard: tanstackOn, watchlist, toggleWatchlist, abilityColumns,
+    phoneActionKey,
+    t, ctx: bidCtx, isMobile, standard: tableEngine.standard, watchlist, toggleWatchlist, abilityColumns,
     firstAuctionId: tableRows[0]?.id ?? null, recommendedAuctionId, flashingAuctionIds,
     onOpenSheet: openAuctionSheetTracked,
   });
@@ -1402,10 +1388,7 @@ export default function AuctionsPage() {
       ) : (
         <AuctionsContent
           tableEngine={tableEngine}
-          // Telefonen beholder D-047 som i dag (navn + tre datakolonner): arkets
-          // valg gælder computeren, indtil den fælles tabel har telefonens ark.
-          hiddenColumns={tanstackOn && !isMobile ? columnChoice.hidden : null}
-          standardRows={tanstackOn && !isMobile}
+          setPhoneActionKey={setPhoneActionKey}
           filter={displayFilter}
           rows={tableRows}
           totalCount={auctions.length}
@@ -1485,36 +1468,17 @@ export default function AuctionsPage() {
                   />
                 ),
               }}
-              columnsControl={columnsControl ?? (tanstackOn
-                ? buildColumnSheet({
-                  columns: auctionSheetColumns(STATS, {
-                    name: t("auctions:table.rider"),
-                    age: t("auctions:table.age"),
-                    status: t("auctions:table.status"),
-                    highestBid: t("auctions:table.highestBid"),
-                    timeLeft: t("auctions:table.timeLeft"),
-                    seller: t("auctions:table.seller"),
-                    bid: t("auctions:table.bid"),
-                    rating: t("riders:table.rating"),
-                    potential: t("auctions:table.potential"),
-                    value: t("auctions:table.value"),
-                    salary: t("auctions:table.salary"),
-                    ability: (key) => tRider(`racePreview.derived.${key}`),
-                  }),
-                  hidden: columnChoice.hidden,
-                  setHidden: columnChoice.setHidden,
-                  groupLabel: (group) => (group === "other" ? tCommon("table.titleBar.otherGroup") : t(`auctions:columnGroups.${group}`)),
-                })
-                : abilityColumnsControl({
+              columnsControl={columnsControl ?? abilityColumnsControl({
                   visible: visibleStats,
                   toggle: toggleStat,
                   showAll,
                   hideAll,
                   tCommon,
                   tRider,
-                }))}
+                })}
               sheetExtra={
                 <AuctionMobileSortControl
+                  standard={tableEngine.standard}
                   // #9329: telefonens sortering følger telefonens egne evner (valget på
                   // enheden), aldrig computerens kolonneark.
                   visibleStats={deviceStats.visibleStats}
@@ -1549,6 +1513,10 @@ function applyAuctionSort(list, auctionSort) {
   // #3067: seller sorterer alfabetisk på samme tekst som Sælger-kolonnen viser
   // (getAuctionSellerLabel — holdnavn eller "AI"), ikke numerisk som de to andre
   // auktions-niveau-nøgler.
+  if (auctionSort.key === "bidStatus") {
+    const { statusLabel, dir } = auctionSort;
+    return [...list].sort((a, b) => (dir === "desc" ? -1 : 1) * statusLabel(a).localeCompare(statusLabel(b), auctionSort.locale));
+  }
   if (auctionSort.key === "seller") {
     return [...list].sort((a, b) => {
       const cmp = getAuctionSellerLabel(a).localeCompare(getAuctionSellerLabel(b), "da");
@@ -1566,7 +1534,7 @@ function applyAuctionSort(list, auctionSort) {
   });
 }
 
-function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, riderFiltersSort, auctionSort, reputationOn }) {
+function AuctionMobileSortControl({ standard, visibleStats, activeSortDir, handleSort, riderFiltersSort, auctionSort, reputationOn }) {
   const { t } = useTranslation("auctions");
   const typeLabel = useTypeColumnLabel(); // #5435
   const visibleStatsArr = STATS.filter(k => visibleStats?.has(k));
@@ -1575,7 +1543,8 @@ function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, rid
     { key: "calculated_end", label: t("table.timeLeft") },
     { key: "current_price", label: t("table.highestBid") },
     { key: "nationality_code", label: t("table.nation") },
-    { key: "is_u25", label: t("table.status") },
+    ...(standard ? [{ key: "bidStatus", label: t("table.status") }] : []),
+    { key: "is_u25", label: t(standard ? "table.badges" : "table.status") },
     { key: "primary_type", label: typeLabel },
     { key: "birthdate", label: t("table.age") },
     { key: "salary", label: t("table.salary") },
@@ -1616,48 +1585,38 @@ function AuctionMobileSortControl({ visibleStats, activeSortDir, handleSort, rid
   );
 }
 
-// #9329 (TASTE P25 punkt 4): 33 px rækker på computeren = 6 px cellepolstring
-// om 20 px indhold + 1 px hairline. Den fælles tabels `dense` er 7 px (35 px
-// rækker); tallet hører hjemme dér, når alle tabeller er flyttet over.
-const STANDARD_ROW_CLASS = "[&_tbody_td]:py-1.5";
-// Én 20 px linje pr. celle, uanset indholdets grundlinje.
-const STANDARD_CELL_LINE = "flex h-5 items-center";
+function bidStatusLabel(auction, myTeamId, t) {
+  if (getAuctionLeaderId(auction) === myTeamId) return t("auctions:status.leading");
+  if (isOverbidForMe(auction, myTeamId)) return t("auctions:status.outbid");
+  return getAuctionLeaderName(auction) ?? (auction.current_bidder_id ? "" : t("auctions:leader.none"));
+}
 
-// ── Tabellens kolonner (#9011, wireframe 02c) ─────────────────────────────────
-// `standard` (#9329, TASTE P25): bag kontakten har computeren én værdi pr. celle
-// (Højeste bud og Tid tilbage i hver sin kolonne), flaget står i den faste
-// navnecelle, og den faste højre kolonne er kun handlingen. Telefonens kolonner
-// er de samme som uden kontakten.
-function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, toggleWatchlist, abilityColumns, firstAuctionId, recommendedAuctionId, flashingAuctionIds, onOpenSheet }) {
+function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = false, watchlist, toggleWatchlist, abilityColumns, firstAuctionId, recommendedAuctionId, flashingAuctionIds, onOpenSheet }) {
   const riderNameOf = (a) => (a.rider ? `${a.rider.firstname} ${a.rider.lastname}` : t("auctions:fallback.rider"));
-  const nameCell = (a) => {
+  const nameCell = (a, phone) => {
     const r = a.rider;
     return (
       <>
-        {/* #9329: nation og navn står fast sammen (P25 punkt 2). */}
-        {standard && !isMobile && <NationCell code={r?.nationality_code} flagOnly />}
-        {/* Wireframe 02c: stjernen staar paa computeren, ikke paa telefonen. */}
-        {r?.id && !isMobile && <WatchlistStar active={watchlist?.has(r.id)} onToggle={() => toggleWatchlist(r.id)} />}
+        {!standard && r?.id && !isMobile && <WatchlistStar active={watchlist?.has(r.id)} onToggle={() => toggleWatchlist(r.id)} />}
         <RiderNameCell
           id={r?.id}
           firstname={r?.firstname}
           lastname={r?.lastname}
           stopPropagation
-          wrap={isMobile}
+          wrap={phone}
+          nameOnly={standard && phone}
           className="text-cz-1 transition-colors hover:text-cz-accent-t"
         />
       </>
     );
   };
-  return [
+  const columns = [
     {
       key: "nation",
       header: <span className="sr-only">{t("auctions:table.nation")}</span>,
       mobileLabel: t("auctions:table.nation"),
       compact: true,
       mobileLead: true,
-      // #9329: på computeren står flaget i navnecellen (kun én kolonne kan stå fast til venstre).
-      ...(standard ? { mobileOnly: true } : null),
       render: (a) => <NationCell code={a.rider?.nationality_code} flagOnly />,
     },
     {
@@ -1667,27 +1626,34 @@ function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, to
       sortKey: "firstname",
       // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
       // Mærker står i Status-kolonnen (computer); status ved buddet (telefon).
-      render: (a) => nameCell(a),
+      render: (a, _, view) => nameCell(a, standard ? view.form !== "table" : isMobile),
     },
-    // #9329 (P25 punkt 4): bud og sluttid i hver sin kolonne, lige efter navnet,
-    // så de står fremme uden vandret rul.
     ...(standard ? [
+      {
+        key: "watch",
+        header: <StarIcon size={14} aria-hidden="true" />,
+        mobileLabel: t("auctions:filter.wishlistButton"),
+        render: (a) => a.rider?.id && <WatchlistStar active={watchlist?.has(a.rider.id)} onToggle={() => toggleWatchlist(a.rider.id)} />,
+      },
       {
         key: "highestBid",
         header: t("auctions:table.highestBid"),
         sortKey: "current_price",
         numeric: true,
-        // compact: ved 1440 px med live-feed skal både bud og tid stå fremme mellem navn og Byd.
-        compact: true,
-        desktopOnly: true,
-        render: (a) => (
-          <span className="flex items-center justify-end gap-1.5 whitespace-nowrap" title={bidDetailTitle(a, ctx.myTeamId, t)}>
-            <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} />
+        render: (a, _, { form }) => (
+          <span className="inline-flex flex-col items-end whitespace-nowrap" title={bidDetailTitle(a, ctx.myTeamId, t)}>
             <span className={`font-data text-sm font-semibold tabular-nums text-cz-1 ${flashingAuctionIds.has(a.id) ? "cz-pulse-flash" : ""}`}>
               {formatNumber(a.current_price ?? 0)}
             </span>
+            {form === "phone" && <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} mineOnly className="leading-none" />}
           </span>
         ),
+      },
+      {
+        key: "bidStatus",
+        header: t("auctions:table.status"),
+        sortKey: "bidStatus",
+        render: (a) => <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} />,
       },
       {
         key: "timeLeft",
@@ -1717,7 +1683,7 @@ function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, to
     // egen kolonne, som før #9011, så navnecellen og rækken holdes lave.
     {
       key: "status",
-      header: t("auctions:table.status"),
+      header: t(standard ? "auctions:table.badges" : "auctions:table.status"),
       desktopOnly: true,
       compact: true,
       render: (a) => (
@@ -1733,18 +1699,14 @@ function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, to
       numeric: true,
       compact: true,
       desktopOnly: true,
-      // Bedste rolle ved tallet, som før #9011 og som i rytterdatabasen.
-      // #9329: pladen er 26 px; i standardens 33 px række får den 3 px mindre luft.
-      render: (a) => (standard ? <div className="-my-[3px]"><RatingPlate rider={a.rider} withRole /></div> : <RatingPlate rider={a.rider} withRole />),
+      render: (a, _, view) => <RatingPlate rider={a.rider} withRole={!standard || view.form === "table"} />,
     },
     {
       key: "potential",
       header: t("auctions:table.potential"),
       sortKey: "_scoutMid",
       desktopOnly: true,
-      render: (a) => (standard
-        ? <div className={STANDARD_CELL_LINE}><PotentialCell rider={a.rider} scouting={ctx.scouting} /></div>
-        : <PotentialCell rider={a.rider} scouting={ctx.scouting} />),
+      render: (a) => <PotentialCell rider={a.rider} scouting={ctx.scouting} />,
     },
     {
       key: "ratingPotential",
@@ -1803,10 +1765,7 @@ function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, to
       sortKey: "seller",
       render: (a) => <span data-testid="auction-seller" className="whitespace-nowrap text-xs text-cz-2">{getAuctionSellerLabel(a)}</span>,
     },
-    // #9329: brikken er 20 px, men står på tekstens grundlinje og gør linjen 21 px.
-    ...(standard
-      ? abilityColumns.map((col) => ({ ...col, render: (a) => <div className={`${STANDARD_CELL_LINE} justify-center`}>{col.render(a)}</div> }))
-      : abilityColumns),
+    ...abilityColumns,
     {
       key: "bid",
       header: t("auctions:table.bid"),
@@ -1857,13 +1816,30 @@ function buildAuctionColumns({ t, ctx, isMobile, standard = false, watchlist, to
       ),
     },
   ];
+  if (!standard) return columns;
+
+  // Keep the sheet action on the right even when phone columns are reordered or hidden.
+  const more = columns.find(col => col.key === "action").render;
+  return standardAuctionColumns(columns).map(col => {
+    if (col.key === "bid") return { ...col, render: (a, i, view) => view.form === "full" ? more(a) : col.render(a, i, view) };
+    if (col.key !== phoneActionKey) return col;
+    return {
+      ...col,
+      render: (a, i, view) => view.form === "phone" ? (
+        <span className="inline-flex items-center gap-1">
+          {col.render(a, i, view)}
+          {more(a)}
+        </span>
+      ) : col.render(a, i, view),
+    };
+  });
 }
 
 // ── Indhold: tabel + live bud-feed ────────────────────────────────────────────
 function AuctionsContent(props) {
   const { t } = useTranslation("auctions");
   const {
-    tableEngine, hiddenColumns, standardRows,
+    tableEngine, setPhoneActionKey,
     filter, rows, totalCount, wishlistOnly, myBidsOnly, hideOutbid,
     columns, sort, sortDir, onSort, rowZone, rowProps, titleBar,
     feedEvents, auctionsById, myTeamId, now, showFeed, teamNamesById,
@@ -1902,11 +1878,17 @@ function AuctionsContent(props) {
       <div className="@container/auctions min-w-0">
         <EngineDataTable
           engine={tableEngine}
-          hiddenColumns={hiddenColumns}
-          className={standardRows ? STANDARD_ROW_CLASS : undefined}
-          // #9329: rækkerne virtualiseres aldrig, så et indtastet bud ikke går tabt,
-          // når rækken ruller ud af boksen (Safari/Firefox over 100 auktioner).
-          {...(standardRows ? { virtualize: false } : null)}
+          standardProps={{
+            tableId: "auctions",
+            legacyColumns,
+            onVisibleColumns: ({ viewport, keys }) => {
+              if (viewport === "mobile") setPhoneActionKey(keys.at(-1));
+            },
+            phoneDefaults: ["rating", "highestBid", "timeLeft"],
+            columnGroups: AUCTION_GROUPS.map(key => ({ key, label: t(`columnGroups.${key}`) })),
+            // Keep each unsent bid mounted even when the row scrolls out of view.
+            virtualize: false,
+          }}
           // Ejer 4/12 (afv-01): rækkerne må ikke være højere end før.
           dense
           mobileNameMinClass="min-w-20"
