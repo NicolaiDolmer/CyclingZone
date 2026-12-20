@@ -756,6 +756,27 @@
       "title": "Squad size enforced",
       "message": "{purchasedCount, plural, =0 {} one {Auto-purchased # rider: {purchasedNames}\n} other {Auto-purchased # riders: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rider will join the team once their ongoing stage race finishes: {deferredNames}\n} other {# riders will join the team once their ongoing stage race finishes: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-sold # rider: {soldNames}\n} other {Auto-sold # riders: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rider in an ongoing stage race will be sold after the race instead\n} other {# riders in an ongoing stage race will be sold after the race instead\n}}Fine: {fine} CZ$ · Deduction: {points} points"
     },
+    "digest": {
+      "boardMeeting": {
+        "title": "The board is waiting for your answer",
+        "message": "The annual meeting is open. You have {days, plural, one {# day} other {# days}} to approve the goals."
+      },
+      "squadMissing": {
+        "title": {
+          "senior": "Your senior team is {missing, plural, one {# rider} other {# riders}} short",
+          "u23": "Your U23 team is {missing, plural, one {# rider} other {# riders}} short",
+          "junior": "Your junior team is {missing, plural, one {# rider} other {# riders}} short"
+        },
+        "message": "{count, plural, =0 {No riders} one {# rider} other {# riders}}. It takes {min} to start a race.",
+        "titleMany": "{count} teams are short of riders",
+        "entry": {
+          "senior": "Senior team: {count, plural, =0 {no riders} one {# rider} other {# riders}}",
+          "u23": "U23 team: {count, plural, =0 {no riders} one {# rider} other {# riders}}",
+          "junior": "Junior team: {count, plural, =0 {no riders} one {# rider} other {# riders}}"
+        },
+        "messageMany": "{squads}. Each team needs {min} to start a race."
+      }
+    },
     "contractSquad": {
       "senior": "Senior",
       "u23": "U23",

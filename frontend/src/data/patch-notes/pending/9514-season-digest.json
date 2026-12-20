@@ -1,0 +1,23 @@
+{
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "beta",
+      "flag": "season_digest_9514",
+      "topic": "Inbox",
+      "area": "interface",
+      "en": {
+        "title": "The season change fits in three messages",
+        "body": "Your result, sponsor money and departing riders arrive as one message. The annual meeting and any squad short of riders get one each, with a button straight to what needs doing."
+      },
+      "da": {
+        "title": "Sæsonskiftet fylder tre beskeder",
+        "body": "Din placering, sponsorpengene og ryttere, der forlader holdet, kommer som én besked. Årsmødet og et hold, der mangler ryttere, får hver sin, med en knap direkte til det, du skal gøre."
+      },
+      "refs": [
+        9514
+      ]
+    }
+  ]
+}

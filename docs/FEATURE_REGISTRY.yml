@@ -930,7 +930,7 @@ features:
     ssot: docs/RIDER_GENERATION.md
     epic: 8696
     verified: 2026-11-25
-    note: "Ejer 25/11: #5327 indgår i #8696 om rytterfødsel fra spillets egne priors. Eksisterende ryttere ændres ikke."
+    note: "Ejer 25/11: #5327 indgår i #8696 (fødsel fra egne priors). Eksisterende ryttere ændres ikke."
 
   # --- training ------------------------------------------------------------
   - id: daily-training
@@ -1400,7 +1400,7 @@ features:
     ssot: docs/CALENDAR_RULES.md
     epic: 9302
     verified: 2026-12-09
-    note: "#9304 genindfører cron fra S7 bag season_cutover_enabled. Slukket ved fravær, off, beta eller læsefejl. Aktivering kræver ejer-go."
+    note: "#9304: cron fra S7 bag season_cutover_enabled; kun on tænder. Kræver ejer-go."
     decision: ejer-beslutning
     decide_by: 2026-12-27
 
@@ -1976,7 +1976,7 @@ features:
     state: building
     epic: 9514
     verified: 2026-12-17
-    note: "Nøgle calm_inbox_9514, off; kun visning. Ejeren tænder."
+    note: "Nøgler calm_inbox_9514, season_digest_9514: off; ejeren tænder."
     decision: taend
     decide_by: 2026-12-25
 
