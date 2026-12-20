@@ -394,7 +394,8 @@ test("Ryd dag/alt: ved tabt svar på sletning af rester beholder kun det berørt
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
 
   // Ved et nyt, vellykket Ryd skal spillerens valg gælde alle løbene.
-  await saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) });
+  const retry = client(db);
+  await saveWithClearMarks({ clock: FIXED_CLOCK, supabase: retry, teamId: TEAM, raceIds: RACE, save: emptyIds(retry) });
   assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [0, 0, 0]);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
 });
