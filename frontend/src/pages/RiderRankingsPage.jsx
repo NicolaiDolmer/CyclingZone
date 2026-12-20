@@ -132,7 +132,7 @@ function rankingCountry(rider) {
 // pil op og ned fokuserer cellens første knap eller link, og det skal være
 // rytteren, ikke flaget. Landets navn står stadig som billedtekst og titel.
 function standardCountry(rider) {
-  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} /> : null;
+  return getCountryCode3(rider.nationality_code) ? <Flag code={rider.nationality_code} title={undefined} /> : null;
 }
 
 export default function RiderRankingsPage() {
