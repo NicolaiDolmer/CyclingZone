@@ -15633,18 +15633,27 @@ router.post("/admin/adjust-balance", requireAdmin, adminWriteLimiter, async (req
   try {
     const { team_id, amount, reason } = req.body;
     if (!team_id || amount === undefined) return res.status(400).json({ error: "team_id og amount kræves" });
+    // #9409: beloebet skal vaere et helt tal inden for spillets faelles graense (begge fortegn).
+    // Tidligere afkortede parseInt decimaler stiltiende, og et beloeb over bigint gav en 500.
+    const { value: delta, issue: amountIssue } = readMoneyAmount(amount, {
+      min: -MAX_MONEY_AMOUNT,
+      invalidBody: { error: "amount skal være et helt tal" },
+    });
+    if (amountIssue) return res.status(amountIssue.status).json(amountIssue.body);
     const { data: team } = await supabase.from("teams").select("balance").eq("id", team_id).single();
     if (!team) return res.status(404).json({ error: "Hold ikke fundet" });
+    // Den nye saldo skal ogsaa holde sig inden for graensen.
+    if (isMoneyAmountTooLarge(Number(team.balance) + delta)) return res.status(400).json(amountTooLargeBody());
     // Slice 07c: balance + finance_transactions atomic via RPC.
     // 07d Fase B / #240: admin-trigger → actor_type=admin, actor_id=req.user.id,
     // season_id eksplicit fra activeSeason.
     const { data: adjustSeason } = await supabase.from("seasons").select("id").eq("status", "active").maybeSingle();
     await incrementBalanceWithAudit(supabase, {
       teamId: team_id,
-      delta: parseInt(amount),
+      delta,
       payload: {
         type: "admin_adjustment",
-        amount: parseInt(amount),
+        amount: delta,
         description: reason || "Admin justering",
         season_id: adjustSeason?.id ?? null,
         actor_type: FINANCE_ACTOR_TYPE.ADMIN,
@@ -15658,9 +15667,9 @@ router.post("/admin/adjust-balance", requireAdmin, adminWriteLimiter, async (req
     await supabase.from("admin_log").insert({
       admin_user_id: req.user.id,
       action_type: ADMIN_ACTION_TYPE.BALANCE_ADJUSTMENT,
-      description: `Balance justeret med ${amount} CZ$: ${reason || "—"}`,
+      description: `Balance justeret med ${delta} CZ$: ${reason || "—"}`,
       target_team_id: team_id,
-      meta: { amount, reason },
+      meta: { amount: delta, reason },
     });
     res.json({ success: true });
   } catch (e) { captureApiRouteError(e, req); res.status(500).json({ error: e.message }); }
