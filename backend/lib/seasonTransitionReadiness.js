@@ -52,6 +52,7 @@ import { copenhagenDateString, copenhagenHour } from './copenhagenTime.js';
 import { isTrainingDateTeam, loadTrainingDateTeams, trainingDateBounds } from './trainingDateReadiness.js';
 import { isCalendarTickAiOnly } from './trainingCalendarTickFlag.js'; // #6110 ejer 19/11
 import { isAiTeamFrozenStateEnabled } from './aiTeamFrozenState8614.js'; // #8614
+import { isMidnightSettledDate, readTrainingMidnightFrom } from './trainingMidnight.js'; // #9435
 
 import { FIRST_PROMOTION_RELEGATION_SEASON } from "./economyConstants.js";
 import { loadEmptyPoolFilter } from "./emptyPoolPolicy.js";
@@ -418,6 +419,16 @@ export const SEASON_START_RESET_KEYS = Object.freeze({
   injury: 'season_injury_reset_mode',
   form: 'season_form_reset_mode',
 });
+// #9435: is the final date settled at midnight? A failed read answers no, so the gate
+// stays closed after 20 instead of deferring on a guess.
+async function finalDateSettlesAtMidnight(supabase, tickDate) {
+  try {
+    return isMidnightSettledDate(tickDate, await readTrainingMidnightFrom(supabase));
+  } catch {
+    return false; // catch-ok: closed gate is the safe answer; the next check retries.
+  }
+}
+
 export async function seasonStartResetsDeferred(supabase) {
   try {
     const { data, error } = await supabase.from('app_config').select('key,value')
@@ -504,12 +515,15 @@ export async function assessFinalTrainingDateSettlement({ supabase, season, now,
   // are switched off for the transition (they run on their own after the evening run,
   // scripts/season-start-resets-7470.mjs). A failed read keeps the gate closed.
   const onlyMissing = blockers.every(row => row.reason === 'missing_registration');
-  const finalDayBeforeEvening = tickDate === copenhagenDateString(now) && copenhagenHour(now) < TRAINING_DATE_SETTLEMENT_HOUR;
+  // #9435: a final date settled at midnight is open the whole day, not only before 20.
+  const finalDayToday = tickDate === copenhagenDateString(now);
+  const settlesAtMidnight = finalDayToday && await finalDateSettlesAtMidnight(supabase, tickDate);
+  const finalDayBeforeEvening = finalDayToday && (settlesAtMidnight || copenhagenHour(now) < TRAINING_DATE_SETTLEMENT_HOUR);
   const canDefer = !strictCutover && blockers.length > 0 && finalDayBeforeEvening &&
     (onlyMissing || await seasonStartResetsDeferred(supabase));
   if (canDefer) {
     return { blocked: false, deferred: true, tick_date: tickDate, blockers,
-      detail: `Træning ${tickDate} er ikke afregnet endnu (${blockers.length} hold). Aftenkørslen kl. ${TRAINING_DATE_SETTLEMENT_HOUR} afregner den, når skiftet til næste sæson er gennemført.` };
+      detail: `Træning ${tickDate} er ikke afregnet endnu (${blockers.length} hold). Afregningen kl. ${settlesAtMidnight ? 24 : TRAINING_DATE_SETTLEMENT_HOUR} afregner den, når skiftet til næste sæson er gennemført.` };
   }
   return { blocked: blockers.length > 0, tick_date: tickDate, blockers,
     detail: blockers.length ? `Sæsonen kan ikke afsluttes: træning ${tickDate} er ikke fuldt afregnet. ` +

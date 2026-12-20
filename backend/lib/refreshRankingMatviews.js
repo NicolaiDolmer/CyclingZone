@@ -255,13 +255,15 @@ export function refreshRankingsAfterTrainingSettlement(options = {}) {
   return withIndependentShadow(options.supabase, options, refreshRankingsAfterTrainingSettlementLegacy);
 }
 
-async function refreshRankingsAfterTrainingSettlementLegacy({ supabase, now = new Date(), captureExceptionFn, logger = console, heartbeatNowFn = () => new Date(), clock = () => Date.now(), testNowFn, independentShadow } = {}) {
+async function refreshRankingsAfterTrainingSettlementLegacy({ supabase, now = new Date(), settlementDates = [], captureExceptionFn, logger = console, heartbeatNowFn = () => new Date(), clock = () => Date.now(), testNowFn, independentShadow } = {}) {
   void heartbeatNowFn;
   const requestedAt = clock();
   try {
     let settling = false;
     try {
-      settling = await isTrainingSettlementInProgress(supabase, { now });
+      // #9435: also the date that was just settled (yesterday at midnight), so a team that
+      // still has yesterday's partial work holds the refresh back.
+      settling = await isTrainingSettlementInProgress(supabase, { now, dates: [...new Set([copenhagenDateString(now), ...settlementDates])] });
     } catch (err) {
       // best-effort: fail-safe, uden statusopslag refreshes straks.
       logger.warn?.(`⚠️  ranking refresh after training: status lookup failed, refreshing anyway: ${err.message}`);
@@ -275,7 +277,7 @@ async function refreshRankingsAfterTrainingSettlementLegacy({ supabase, now = ne
         check: async () => {
         const admittedAt = new Date(now.getTime() + Math.max(0, clock() - requestedAt));
         try {
-          const dates = [...new Set([copenhagenDateString(now), copenhagenDateString(admittedAt)])];
+          const dates = [...new Set([copenhagenDateString(now), copenhagenDateString(admittedAt), ...settlementDates])];
           if (await isTrainingSettlementInProgress(supabase, { now: admittedAt, dates })) return { kind: "skip", result: "deferred" };
         } catch (err) {
           // best-effort: preserve the existing status-lookup fail-open policy;
