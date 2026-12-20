@@ -93,8 +93,10 @@ for (const { request, keys, readyOn, readyAt } of [
 ]) {
   test(`POST ${request.kind} → backendens svarform og samme frist som i køen`, (t) => {
     t.mock.method(Date, "now", () => Date.parse("2026-07-10T12:00:00Z"));
-    const { status, body } = scoutingMockRoute("POST", "/api/scouting/assignments", request);
-    assert.equal(status, 200);
+    const start = scoutingMockRoute("POST", "/api/scouting/assignments", request);
+    assert.ok(start);
+    assert.equal(start.status, 200);
+    const { body } = start;
     const { assignment } = body;
     t.after(() => scoutingMockRoute("POST", `/api/scouting/assignments/${assignment.id}/cancel`, null));
     assert.deepEqual(Object.keys(body).sort(), ["assignment", "ok"]);
@@ -104,8 +106,8 @@ for (const { request, keys, readyOn, readyAt } of [
     assert.equal(assignment.readyOn, readyOn);
     assert.equal(assignment.readyAt, readyAt);
 
-    const central = scoutingMockRoute("GET", "/api/scouting/central", null).body;
-    const me = scoutingMockRoute("GET", "/api/scouting/me", null).body;
+    const central = scoutingMockRoute("GET", "/api/scouting/central", null)?.body;
+    const me = scoutingMockRoute("GET", "/api/scouting/me", null)?.body;
     for (const row of [central.active[0], me.jobModel.active[0]]) {
       assert.equal(row.id, assignment.id);
       assert.equal(row.ready_on, readyOn);
