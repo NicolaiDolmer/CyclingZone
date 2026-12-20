@@ -27,10 +27,14 @@ export function lockHash(dir = DIR) {
   return createHash("sha256").update(readFileSync(join(dir, "package-lock.json"))).digest("hex");
 }
 
-export function isInstalled(dir = DIR) {
+export function isInstalled(dir = DIR, lock = {}) {
+  const path = join(dir, MARKER);
   let marker;
   try {
-    marker = readFileSync(join(dir, MARKER), "utf8");
+    retryFor(path, lock)(() => {
+      marker = readFileSync(path, "utf8");
+      return true;
+    });
   } catch (err) {
     if (err.code === "ENOENT") return false;
     throw err;
@@ -157,10 +161,10 @@ export function verifyInstall(dir = DIR) {
 }
 
 export function ensureInstalled({ dir = DIR, run = execSync, log = console.error, lock = {} } = {}) {
-  if (isInstalled(dir)) return false;
+  if (isInstalled(dir, lock)) return false;
   const { owner, release } = acquireLock(dir, lock);
   try {
-    if (isInstalled(dir)) return false; // en anden kørsel installerede, mens vi ventede
+    if (isInstalled(dir, lock)) return false; // en anden kørsel installerede, mens vi ventede
     log("eslint-ts: installerer frontend/tools/eslint-ts (typescript-eslint med TypeScript 6, #5271) ...");
     // Én fast kommandostreng (npm er en .cmd-fil på Windows). --ignore-scripts: ingen af
     // pakkerne har brug for dem.

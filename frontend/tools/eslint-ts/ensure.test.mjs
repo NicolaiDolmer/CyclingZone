@@ -8,6 +8,7 @@ import { ensureInstalled, INSTALL_COMMAND, isInstalled } from "./ensure.mjs";
 
 const ENSURE_URL = new URL("./ensure.mjs", import.meta.url).href;
 const quiet = () => {};
+const fixedLock = { now: () => 0 };
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "eslint-ts-"));
@@ -37,11 +38,11 @@ test("installerer, når node_modules mangler, og springer over bagefter", () => 
     calls.push([cmd, opts.cwd]);
     fakeInstall(dir);
   };
-  assert.equal(isInstalled(dir), false);
-  assert.equal(ensureInstalled({ dir, run, log: quiet }), true);
+  assert.equal(isInstalled(dir, fixedLock), false);
+  assert.equal(ensureInstalled({ dir, run, log: quiet, lock: fixedLock }), true);
   assert.deepEqual(calls, [[INSTALL_COMMAND, dir]]);
-  assert.equal(isInstalled(dir), true);
-  assert.equal(ensureInstalled({ dir, run, log: quiet }), false);
+  assert.equal(isInstalled(dir, fixedLock), true);
+  assert.equal(ensureInstalled({ dir, run, log: quiet, lock: fixedLock }), false);
   assert.equal(calls.length, 1);
   assert.equal(existsSync(join(dir, ".install-lock")), false, "låsen frigives");
 });
@@ -49,10 +50,10 @@ test("installerer, når node_modules mangler, og springer over bagefter", () => 
 test("en ændret lockfil giver en ny installation", () => {
   const dir = fixture();
   const run = () => fakeInstall(dir);
-  ensureInstalled({ dir, run, log: quiet });
+  ensureInstalled({ dir, run, log: quiet, lock: fixedLock });
   writeFileSync(join(dir, "package-lock.json"), '{"lockfileVersion":3,"x":1}');
-  assert.equal(isInstalled(dir), false);
-  assert.equal(ensureInstalled({ dir, run, log: quiet }), true);
+  assert.equal(isInstalled(dir, fixedLock), false);
+  assert.equal(ensureInstalled({ dir, run, log: quiet, lock: fixedLock }), true);
 });
 
 test("en fejlet installation efterlader ingen markør og ingen lås", () => {
@@ -61,8 +62,8 @@ test("en fejlet installation efterlader ingen markør og ingen lås", () => {
     fakeInstall(dir);
     throw new Error("npm ci fejlede");
   };
-  assert.throws(() => ensureInstalled({ dir, run, log: quiet }), /npm ci fejlede/);
-  assert.equal(isInstalled(dir), false);
+  assert.throws(() => ensureInstalled({ dir, run, log: quiet, lock: fixedLock }), /npm ci fejlede/);
+  assert.equal(isInstalled(dir, fixedLock), false);
   assert.equal(existsSync(join(dir, ".install-lock")), false);
 });
 
@@ -70,19 +71,22 @@ test("omit=dev: dev-pakkerne tages med, og uden parser eller TS6 skrives ingen m
   assert.match(INSTALL_COMMAND, /--include=dev/);
   const noParser = fixture();
   assert.throws(
-    () => ensureInstalled({ dir: noParser, run: () => fakeInstall(noParser, { parser: false }), log: quiet }),
+    () => ensureInstalled({ dir: noParser, run: () => fakeInstall(noParser, { parser: false }), log: quiet, lock: fixedLock }),
     /@typescript-eslint\/parser/,
   );
-  assert.equal(isInstalled(noParser), false);
+  assert.equal(isInstalled(noParser, fixedLock), false);
   const noTs = fixture();
-  assert.throws(() => ensureInstalled({ dir: noTs, run: () => fakeInstall(noTs, { tsVersion: null }), log: quiet }), /typescript/);
-  assert.equal(isInstalled(noTs), false);
+  assert.throws(
+    () => ensureInstalled({ dir: noTs, run: () => fakeInstall(noTs, { tsVersion: null }), log: quiet, lock: fixedLock }),
+    /typescript/,
+  );
+  assert.equal(isInstalled(noTs, fixedLock), false);
   const ts7 = fixture();
   assert.throws(
-    () => ensureInstalled({ dir: ts7, run: () => fakeInstall(ts7, { tsVersion: "7.0.2" }), log: quiet }),
+    () => ensureInstalled({ dir: ts7, run: () => fakeInstall(ts7, { tsVersion: "7.0.2" }), log: quiet, lock: fixedLock }),
     /forventede TypeScript 6/,
   );
-  assert.equal(isInstalled(ts7), false);
+  assert.equal(isInstalled(ts7, fixedLock), false);
 });
 
 // Kør indgreb i fs og Atomics i et separat barn. Det faste ur går frem ved
@@ -111,7 +115,7 @@ test("en langsom, levende ejer beholder låsen efter ventefristen", () => {
     probe(dir, 'assert.throws(attempt, /ventede forgæves/);');
     fakeInstall(dir);
   };
-  assert.equal(ensureInstalled({ dir, run, log: quiet, lock: { now: () => 0 } }), true);
+  assert.equal(ensureInstalled({ dir, run, log: quiet, lock: fixedLock }), true);
 });
 
 test("en levende ejer med den gamle tomme låsemappe beholder låsen", () => {
@@ -183,6 +187,26 @@ test("en forsinket oprydning venter ved EPERM og skåner den næste ejer", () =>
 });
 
 for (const code of ["EPERM", "EBUSY"]) {
+  test(`${code} ved markørlæsning giver pause og et begrænset antal nye forsøg`, () => {
+    const dir = fixture();
+    ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: fixedLock });
+    probe(dir, `
+      const marker = join(dir, "node_modules", ".cz-eslint-ts-lock");
+      const read = fs.readFileSync;
+      const pauses = [];
+      Atomics.wait = (_, __, ___, ms) => pauses.push(ms);
+      let reads = 0;
+      fs.readFileSync = (path, ...args) => {
+        if (path === marker && ++reads !== 2) throw Object.assign(Error("busy"), { code: "${code}" });
+        return read(path, ...args);
+      };
+      syncBuiltinESMExports();
+      assert.equal(attempt(), false);
+      assert.deepEqual(pauses, [7]);
+      assert.throws(attempt, /ventede forgæves/);
+    `);
+  });
+
   test(`${code} ved oprettelse og fjernelse giver pause før nyt forsøg`, () => {
     const dir = fixture();
     probe(dir, `
@@ -207,7 +231,7 @@ for (const code of ["EPERM", "EBUSY"]) {
 
 test("markøren forsvinder netop som den læses", () => {
   const dir = fixture();
-  ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: { now: () => 0 } });
+  ensureInstalled({ dir, run: () => fakeInstall(dir), log: quiet, lock: fixedLock });
   probe(dir, `
     const marker = join(dir, "node_modules", ".cz-eslint-ts-lock");
     const read = fs.readFileSync;
@@ -216,7 +240,7 @@ test("markøren forsvinder netop som den læses", () => {
       return read(path, ...args);
     };
     syncBuiltinESMExports();
-    assert.equal(isInstalled(dir), false);
+    assert.equal(isInstalled(dir, { now: () => 0 }), false);
   `);
 });
 
@@ -273,6 +297,6 @@ test("tre samtidige lint-kørsler installerer kun én gang", { timeout: 60_000 }
   assert.equal(readFileSync(logFile, "utf8"), "install\n");
   // Alle tre børn tog låsen med det faste ur, ikke væguret.
   for (const clockFile of clocks) assert.ok(Number(readFileSync(clockFile, "utf8")) > 0, clockFile);
-  assert.equal(isInstalled(dir), true);
+  assert.equal(isInstalled(dir, fixedLock), true);
   assert.equal(existsSync(join(dir, ".install-lock")), false);
 });
