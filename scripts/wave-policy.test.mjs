@@ -209,7 +209,17 @@ test('cleanup requires ownership and observed child termination', async (t) => {
   assert.equal(existsSync(path.join(dir, 'wave-active.json')), false);
 });
 
-test('path traversal, duplicate branches/issues and overlapping ownership fail before dispatch', () => {
+test('#9627: same issue permits separate branches, never shared exclusive ownership or slugs', () => {
+  const first = track(1), second = { ...track(2), issue: 1 };
+  assert.doesNotThrow(() => validateTracks([first, second]));
+  for (const branch of [first.branch, 'CODEX-1-fixture']) {
+    assert.throws(() => validateTracks([first, { ...second, branch }]), /duplicate/);
+  }
+  assert.throws(() => validateTracks([first, { ...second, ownership: ['fixtures'] }]), /ownership overlap/);
+  assert.throws(() => validateTracks([{ ...second, touches: first.ownership }, first]), /ownership overlaps/);
+});
+
+test('path traversal, duplicate branches and overlapping ownership fail before dispatch', () => {
   assert.throws(() => validateTracks([{ ...track(1), branch: '../main' }]), /branch/);
   assert.throws(() => validateTracks([track(1), track(1)]), /duplicate/);
   assert.throws(() => validateTracks([track(1), { ...track(2), ownership: ['fixtures'] }]), /overlap/);
@@ -482,6 +492,20 @@ function runningWave(t, extra = {}) {
   return { dir, file };
 }
 const prFiles = (...names) => names.map(filename => ({ filename }));
+
+test('#9627: Codex finish is owner-only and releases just the named admitted branch without intake', t => {
+  const first = track(1), other = { ...track(2), issue: 1 };
+  const { dir } = runningWave(t, { runtime: 'codex', tracks: [first, other], pendingTracks: [track(3)] });
+  const finish = snapshot => finishTracks(dir, 'rolling-wave', [first.branch, track(3).branch], snapshot);
+  assert.throws(() => finish(foreignSnapshot), /Another session/);
+  assert.throws(() => intakeTracks(dir, 'rolling-wave', [], ownSnapshot), /only for Claude/);
+  assert.deepEqual(finish(ownSnapshot), { finishedBranches: [first.branch], ignoredFinished: [track(3).branch] });
+  finish(ownSnapshot);
+  assert.deepEqual(markerOf(dir).finishedBranches, [first.branch]);
+  assert.deepEqual(activeTracks(markerOf(dir)), [other, track(3)]);
+  assert.equal(assertMergeAllowed(dir, 42, () => prFiles(...first.ownership)).allowed, true);
+  assert.throws(() => assertMergeAllowed(dir, 42, () => prFiles(...other.ownership)), /overlaps/);
+});
 
 test('#6335: admission refuses broad declarations before creating a marker in either runtime', async t => {
   for (const runtime of ['codex', 'claude']) {

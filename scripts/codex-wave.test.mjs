@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runWave, childArgs } from './codex-wave.mjs';
@@ -79,6 +79,81 @@ function fixture(t) {
   return root;
 }
 const tracks = [1, 2].map(issue => ({ issue, branch: `codex/${issue}-fixture`, title: 'Fixture', ownership: [`fixtures/${issue}`], tier: 'TARGETED', verifyCommands: ['node --test fixture.test.mjs'] }));
+
+function continuation(t) {
+  const root = fixture(t), track = tracks[0], worktree = path.join(root, 'codex-1-fixture');
+  mkdirSync(worktree);
+  const pr = { number: 42, state: 'OPEN', headRefName: track.branch, headRefOid: 'original',
+    isCrossRepository: false, baseRefName: 'main', url: 'https://example.test/pull/42', body: 'Refs #1' };
+  const local = { branch: track.branch, status: '', head: 'original' };
+  const io = runner.productionDeps(root, root, {
+    gh: () => [pr],
+    git: (cwd, command, ...args) => {
+      switch (command) {
+        case 'branch': return local.branch;
+        case 'status': return local.status;
+        case 'fetch': return '';
+        case 'rev-parse':
+          if (args.includes('--git-common-dir')) return path.join(root, '.git');
+          if (args.includes('--show-toplevel')) return cwd;
+          return local.head;
+        case 'merge-base': return 'main-base';
+        case 'diff': return 'fixtures/1';
+        default: assert.fail(command);
+      }
+    },
+  });
+  return { pr, local, worktree, prepare: () => io.prepare(track, { wave: { waveId: 'fixture' }, evidence: root }), validate: io.validateResult };
+}
+
+test('#9627: reuse a clean worktree and validate the same open PR at the new worker HEAD', async t => {
+  const { pr, local, worktree, prepare, validate } = continuation(t);
+  const track = await prepare();
+  assert.equal(track.worktree, worktree);
+  assert.match(track.brief, /#42/);
+  assert.doesNotMatch(track.brief, /gh pr create/);
+  local.head = 'next';
+  await assert.rejects(() => validate(track), /HEAD/);
+  pr.headRefOid = 'next';
+  assert.equal((await validate(track)).commit, 'next');
+  pr.number++;
+  await assert.rejects(() => validate(track), /PR/);
+  pr.number--;
+  pr.state = 'CLOSED';
+  await assert.rejects(() => validate(track), /PR/);
+});
+
+test('#9627: reject closed, merged, forked, foreign, dirty and divergent continuations before dispatch', async t => {
+  for (const change of [{ state: 'CLOSED' }, { state: 'MERGED' }, { isCrossRepository: true },
+    { headRefName: 'codex/another' }, { body: 'Refs #10' }]) {
+    const { pr, prepare } = continuation(t);
+    Object.assign(pr, change);
+    await assert.rejects(prepare, /PR/);
+  }
+  for (const change of [{ branch: 'main' }, { status: ' M file' }, { head: 'unpublished' }]) {
+    const { local, prepare } = continuation(t);
+    Object.assign(local, change);
+    await assert.rejects(prepare, /branch|worktree|HEAD/i);
+  }
+});
+
+test('#9627: release before the next worker only when ready or blocked with an open PR', async t => {
+  for (const [status, open, expected] of [['ready', false, true], ['blocked', true, true], ['blocked', false, false]]) {
+    const root = fixture(t);
+    let observed;
+    const result = await runWave({ root, runDir: root, tracks, owner: 'fixture', lanes: 1 }, deps({
+      hasOpenPr: async track => open && track.branch === tracks[0].branch,
+      runAgent: async (role, track) => {
+        if (role === 'reviewer') return { verdict: 'approved', findings: [] };
+        if (track === undefined) assert.fail();
+        if (track.branch === tracks[1].branch) observed = JSON.parse(readFileSync(path.join(root, 'wave-active.json'))).finishedBranches ?? [];
+        return { status };
+      },
+    }));
+    assert.equal(result.results[0].state, status);
+    assert.deepEqual(observed, expected ? [tracks[0].branch] : []);
+  }
+});
 
 test('#5509: Codex reads issue content before setup or any spawn', async t => {
   const root = fixture(t);
