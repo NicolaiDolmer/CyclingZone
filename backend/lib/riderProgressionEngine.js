@@ -32,6 +32,8 @@
 // re-run (en allerede-committet rytter genudvikles aldrig fra sin NYE evne).
 
 import { fetchAllRows } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
+import { SEASON_RIDER_PROGRESSION_ENABLED } from "./economyConstants.js";
 import { copenhagenDateString } from "./copenhagenTime.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import {
@@ -80,12 +82,11 @@ export const SEASON_RIDER_COLUMNS =
 // schema-columns-ok: retirement_notice_* tilfoejes af
 // database/2026-09-10-5073-retirement-notice-column.sql i SAMME PR; snapshottet
 // opdateres foerst efter merge.
-async function fetchRidersForSeason(supabase) {
-  const load = (columns) => fetchAllRows(() => supabase
-    .from("riders")
-    .select(columns)
-    .eq("is_retired", false)
-    .order("id"));
+async function fetchRidersForSeason(supabase, teamId = null) {
+  const load = (columns) => fetchAllRows(() => {
+    const query = supabase.from("riders").select(columns).eq("is_retired", false);
+    return (teamId == null ? query : query.eq("team_id", teamId)).order("id");
+  });
   try {
     return await load(`${SEASON_RIDER_COLUMNS}, ${RETIREMENT_NOTICE_COLUMNS}`);
   } catch (err) {
@@ -159,6 +160,28 @@ export async function loadRetiringRiderIds({ supabase, seasonNumber }) {
       .filter((r) => r.team_id != null && hasAbilities.has(r.id) && willRetireAtSeasonStart(r, seasonNumber))
       .map((r) => r.id),
   );
+}
+
+/**
+ * #4025 · Samme svar som loadRetiringRiderIds, kun for ét hold: de ryttere, der
+ * går på pension, når sæson `seasonNumber` starter. Bruges af prognosen på
+ * Økonomi-siden, så den tæller de samme lønninger, som lønkørslen trækker.
+ * Svaret er det varsel, spilleren allerede kan se på rytterens side.
+ *
+ * @returns {Promise<Set<string>>}
+ */
+export async function loadTeamRetiringRiderIds({ supabase, teamId, seasonNumber }) {
+  // Samme gate som lønkørslen (economyEngine: progressionWillRun).
+  if (!SEASON_RIDER_PROGRESSION_ENABLED || !Number.isFinite(seasonNumber) || seasonNumber < 2) return new Set();
+  const retiring = (await fetchRidersForSeason(supabase, teamId)).filter((r) => willRetireAtSeasonStart(r, seasonNumber));
+  if (retiring.length === 0) return new Set();
+  const abilityRows = await readAllIn(
+    retiring.map((r) => r.id), "rider_id",
+    () => supabase.from("rider_derived_abilities").select("rider_id"),
+    { key: "rider_id" },
+  );
+  const hasAbilities = new Set(abilityRows.map((a) => a.rider_id));
+  return new Set(retiring.filter((r) => hasAbilities.has(r.id)).map((r) => r.id));
 }
 
 async function runBatched(items, concurrency, fn) {

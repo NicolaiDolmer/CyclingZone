@@ -1,4 +1,4 @@
-// #3808 · Løbspræmier under Økonomi → Overblik sorteres nu default nyeste
+// #3808 · Løbspræmier under Økonomi → Historik (filteret Præmier, #9447) sorteres nu default nyeste
 // først (dato) og har sorterbare kolonner (Dato/Præmie), samme kanoniske
 // SortableTh/useTableSort-mønster som resten af appen (#1755/#2290/#3188).
 //
@@ -58,7 +58,9 @@ test.describe("#3808 finance præmie-sortering", () => {
     await installFinanceReportMock(page);
 
     await login(page);
-    await page.goto("/finance");
+    // #9447 (okon2): løbspræmierne står under Historik med filteret Præmier.
+    await page.goto("/finance?tab=history");
+    await page.getByRole("button", { name: "Præmier", exact: true }).click();
 
     await expect(page.getByText("Løbspræmier")).toBeVisible();
 

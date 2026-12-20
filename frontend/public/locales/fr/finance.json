@@ -14,8 +14,9 @@
   "loanSummary": {
     "active": "{count, plural, one {# emprunt actif} other {# emprunts actifs}}",
     "owed": "{value} CZ$ restants",
-    "none": "Aucun emprunt actif",
-    "view": "Gérer les emprunts"
+    "none": "Aucun emprunt",
+    "see": "Voir les emprunts",
+    "owedWithInterest": "{owed} CZ$ restants, dont {interest} CZ$ d'intérêts"
   },
   "history": {
     "interestSplit": "Intérêts {interest} CZ$ · Capital {principal} CZ$",
@@ -46,7 +47,12 @@
     "division": "Division {division}",
     "available": "{value} CZ$ disponibles",
     "lockedInBids": "{value} CZ$ bloqués dans des enchères",
-    "lockedSales": "+{value} CZ$ bloqués"
+    "lockedSales": "+{value} CZ$ bloqués",
+    "availableLocked": "{available} disponibles, {locked} bloqués dans des enchères",
+    "curveAria": "Solde cette saison : de {start} à {end} CZ$, au plus bas {low}, au plus haut {high}",
+    "lastDay": "Dernières 24 heures",
+    "lockedSalesLine": "Argent des ventes bloquées",
+    "lastRace": "Dernière course"
   },
   "lockedSalesBox": {
     "heading": "Bloqué jusqu'au changement d'équipe",
@@ -57,8 +63,9 @@
   "debt": {
     "label": "Dette totale",
     "ceiling": "Plafond : {value} CZ$",
-    "headroom": "Marge sous le plafond : {value} CZ$",
-    "accruedInterest": "Dont {value} CZ$ d'intérêts courus"
+    "headroom": "Marge sous le plafond : {value} CZ$",
+    "accruedInterest": "Dont {value} CZ$ d'intérêts courus",
+    "unavailable": "Impossible de charger tes emprunts"
   },
   "prize": {
     "label": "Gains (saison {season})",
@@ -97,7 +104,9 @@
       "repayPlaceholder": "0",
       "repayBtn": "Payer",
       "repayingBtn": "...",
-      "cancelRepayAria": "Annuler"
+      "cancelRepayAria": "Annuler",
+      "repayAmountLabel": "Montant à rembourser (CZ$)",
+      "repayExceedsMax": "C'est plus que ce que tu peux payer maintenant. Tu peux payer au maximum {value} CZ$."
     },
     "take": {
       "title": "Souscrire un emprunt",
@@ -112,12 +121,15 @@
       "totalLabel": "Remboursement total",
       "totalValue": "{value} CZ$",
       "maxBorrowable": "Emprunt max. actuel : {value} CZ$",
+      "maxForType": "Maximum avec ce type d'emprunt : {value} CZ$",
       "maxBorrowableDetail": "Les frais de {fee} CZ$ s'ajoutent à ta dette, qui atteint donc {total} CZ$ sur un plafond de {ceiling} CZ$.",
       "useMax": "Utiliser le max.",
       "maxZero": "Pas de place pour un nouvel emprunt. Ta dette est au plafond de la division, soit {ceiling} CZ$.",
       "exceedsMax": "Cela te ferait dépasser le plafond de dette, car les frais y comptent. Emprunt max. actuel : {value} CZ$.",
       "submit": "Souscrire l'emprunt",
-      "processing": "Traitement..."
+      "processing": "Traitement...",
+      "blockedMarketClosed": "Le marché est fermé pour le moment, tu ne peux donc pas emprunter avant sa réouverture.",
+      "blockedFrozen": "Les transferts de ton équipe sont gelés, tu ne peux donc pas emprunter pour le moment."
     },
     "confirmModal": {
       "title": "Confirmer un gros emprunt",
@@ -193,11 +205,11 @@
   "tour": {
     "balance": {
       "title": "Ton solde et ta trésorerie",
-      "body": "Le solde évolue avec le sponsor (revenu en début de saison), les salaires (payés au début de la saison suivante, une fois le sponsor arrivé), les transferts et les gains (en continu). Les chiffres rouges signifient un solde négatif, et le mécanisme d'emprunt d'urgence se déclenche au début de la saison suivante si le sponsor et le solde ne couvrent pas les salaires et les intérêts."
+      "body": "Ton solde évolue avec l'argent du sponsor (en début de saison), les salaires (au début de la saison suivante, après l'argent du sponsor), les transferts et les gains (au fil de la saison). Les chiffres rouges signifient un solde négatif. Si le sponsor et le solde ne couvrent pas les salaires et les intérêts au début de la saison suivante, tu reçois automatiquement un emprunt d'urgence."
     },
     "debtCeiling": {
-      "title": "Plafond de dette par division",
-      "body": "Chaque division a un plafond de dette totale (D1 1 200 K · D2 900 K · D3 600 K · D4 400 K). Une fois le plafond atteint, les nouveaux emprunts sont bloqués, et la direction pénalise aussi les dépenses excessives lors de l'évaluation de la saison."
+      "title": "Emprunts et ton plafond de dette",
+      "body": "Chaque division a un plafond de dette totale. Dans Emprunts, tu vois ton plafond, combien tu peux emprunter maintenant et les intérêts. Une fois le plafond atteint, les nouveaux emprunts sont bloqués, et la direction pénalise aussi les dépenses excessives lors de l'évaluation de la saison."
     },
     "txHistory": {
       "title": "Suis la trésorerie",
@@ -307,5 +319,40 @@
       "scout_travel": "Déplacements du recruteur",
       "unknown": "Autre"
     }
-  }
+  },
+  "ledger": {
+    "thisSeason": "Cette saison",
+    "nextSeason": "Saison prochaine",
+    "sponsor": {
+      "label": "Sponsors"
+    },
+    "prize": {
+      "label": "Primes",
+      "estimate": "Primes, estimation",
+      "stageWin": "{rider}, a gagné l'étape {stage}",
+      "stagePlace": "{rider}, place {rank} sur l'étape {stage}",
+      "classificationPlace": "{rider}, place {rank}, {classification}",
+      "classification": {
+        "gc": "Classement général",
+        "points": "Classement par points",
+        "mountain": "Classement de la montagne",
+        "young": "Classement du meilleur jeune",
+        "team": "Classement par équipes"
+      }
+    },
+    "riderSalary": "Salaires des coureurs",
+    "staffSalary": "Salaires du staff",
+    "running": "Frais de fonctionnement",
+    "staffFacilitiesNote": "Salaires du staff et entretien des installations additionnés. C'est déjà compté plus haut, donc ce n'est pas ajouté une deuxième fois.",
+    "total": "Total",
+    "totalToDate": "Total à ce jour",
+    "range": "Entre {low} et {high}",
+    "moreSeasons": "Plus de saisons",
+    "notCounted": "Les transferts, les emprunts et les paiements ponctuels ne sont pas inclus. Tout le flux d'argent est dans Historique.",
+    "contractSalary": "Salaires sous contrat de l'effectif actuel pour une saison complète",
+    "totalToDateSeason": "Total à ce jour, saison {number}",
+    "totalSeason": "Total, saison {number}",
+    "forecastError": "Je n'ai pas pu charger la prévision."
+  },
+  "amountUnknown": "Montant inconnu"
 }

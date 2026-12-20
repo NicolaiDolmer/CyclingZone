@@ -1017,3 +1017,39 @@ test("#7928 Q13: sponsor_stage_pool = kontraktens etapepulje, null for default-a
   assert.equal(continuing.inputs.sponsor_source, "active");
   assert.equal(continuing.inputs.sponsor_stage_pool, null);
 });
+
+// ─── #4025 · ryttere der går på pension ved skiftet ───────────────────────────
+// Lønkørslen trækker ikke løn for dem (#4153), så prognosen må heller ikke.
+
+test("computeFinanceForecast (#4025): en rytter der går på pension ved skiftet tæller ikke i lønnen", () => {
+  const base = {
+    team: { division: 2, sponsor_income: 240_000 },
+    riders: [
+      { id: "stays", salary: 55_000, prize_earnings_bonus: 0, current_production_value: 200_000, contract_end_season: 6 },
+      { id: "retires", salary: 30_000, prize_earnings_bonus: 0, current_production_value: 100_000, contract_end_season: 6 },
+      { id: "retires-expired", salary: 10_000, prize_earnings_bonus: 0, current_production_value: 50_000, contract_end_season: 4 },
+    ],
+    debtCeiling: 900_000,
+    targetSeasonNumber: 5,
+  };
+  const result = computeFinanceForecast({ ...base, retiringRiderIds: new Set(["retires", "retires-expired"]) });
+  assert.equal(result.projected_salary, -55_000);
+  assert.equal(result.inputs.retiring_rider_count, 2);
+  const without = computeFinanceForecast(base);
+  assert.equal(without.inputs.retiring_rider_count, 0);
+  assert.equal(result.projected_net - without.projected_net, without.projected_salary * -1 - 55_000);
+});
+
+test("computeMultiSeasonForecast (#4025): den pensionerede er ude i alle sæsoner, ikke kun den første", () => {
+  const result = computeMultiSeasonForecast({
+    team: { id: "t", division: 2, balance: 0, sponsor_income: 240_000 },
+    riders: [
+      { id: "stays", salary: 55_000, current_production_value: 200_000, contract_end_season: 99 },
+      { id: "retires", salary: 30_000, current_production_value: 100_000, contract_end_season: 99 },
+    ],
+    currentSeasonNumber: 4,
+    seasonsAhead: 3,
+    retiringRiderIds: new Set(["retires"]),
+  });
+  assert.deepEqual(result.forecasts.map((f) => f.projected_salary), [-55_000, -55_000, -55_000]);
+});

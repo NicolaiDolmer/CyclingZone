@@ -53,6 +53,20 @@ export function computeAvailableBalance(balance, reserved) {
 }
 
 /**
+ * #9479 (additiv): er budbindingen kendt? Kun et hentet tal, der hverken er
+ * fejlet eller ubekræftet, tæller. Bruges, hvor et ukendt tal ikke må blive til
+ * den rå saldo (Økonomis afdragsmaksimum). Ændrer intet for resolveBalanceDisplay.
+ *
+ * @param {number|null|undefined} reserved
+ * @param {{ failed?: boolean, balanceUnconfirmed?: boolean }} [state]
+ * @returns {boolean}
+ */
+export function isReservationKnown(reserved, state = {}) {
+  return typeof reserved === "number" && Number.isFinite(reserved)
+    && !state.failed && !state.balanceUnconfirmed;
+}
+
+/**
  * #8357: hvad en saldo-flade (sidemenu, dashboard, auktioner) skal vise.
  * Saldoen må aldrig forsvinde: mens bindingen hentes vises en kort skeleton,
  * og fejler eller trækker læsningen ud, vises den rå saldo under sit eget

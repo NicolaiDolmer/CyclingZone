@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase.ts";
-import { fetchReservedBalance, resolveBalanceDisplay } from "../lib/availableBalance.js";
+import { fetchReservedBalance, isReservationKnown, resolveBalanceDisplay } from "../lib/availableBalance.js";
 import { privateKey, viewerKey } from "./queryRuntime.ts";
 import { appRuntime, useDataScope } from "./useDataScope.ts";
 
@@ -13,7 +13,10 @@ export const MARKET_BALANCE_RESOURCES: ReadonlySet<string> = new Set([RESERVATIO
 // the raw balance is shown, so the number never stays hidden behind a slow read.
 export const RESERVED_WAIT_MS = 4000;
 
-export type MarketBalance = NonNullable<ReturnType<typeof resolveBalanceDisplay>>;
+export type MarketBalance = NonNullable<ReturnType<typeof resolveBalanceDisplay>> & {
+  /** #9479 (additiv): true kun, naar budbindingen er hentet og bekraeftet (ogsaa naar den er 0). */
+  reservationKnown: boolean;
+};
 
 /**
  * #8357: the one balance every surface shows (sidebar, dashboard, auctions). The raw
@@ -50,7 +53,8 @@ export function useMarketBalance(fallbackBalance?: number | null): MarketBalance
   const reservationUnconfirmed = reservation.isFetching
     && runtime.client.getQueryState(reservationKey)?.isInvalidated === true;
   const balanceUnconfirmed = !team || teamRefreshing || Boolean(teamError) || reservationUnconfirmed;
-  return resolveBalanceDisplay(balance, reservation.data ?? null, { failed, timedOut, balanceUnconfirmed });
+  const display = resolveBalanceDisplay(balance, reservation.data ?? null, { failed, timedOut, balanceUnconfirmed });
+  return display && { ...display, reservationKnown: isReservationKnown(reservation.data ?? null, { failed, balanceUnconfirmed }) };
 }
 
 export function refreshMarketBalance(): void {

@@ -390,6 +390,7 @@ import { computeFinanceForecast, computeMultiSeasonForecast } from "../lib/finan
 import { isUpkeepPerRaceDayEnabled } from "../lib/upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "../lib/economyNoUpkeepFlag.ts";
 import { buildSeasonFinanceReport, summarizePrizes } from "../lib/seasonFinanceReport.js";
+import { loadSeasonPrizeBreakdowns } from "../lib/seasonPrizeBreakdown.ts";
 import { buildSeasonSwitchPreview } from "../lib/seasonSwitchPreview.js";
 import { groupCronRuns } from "../lib/cronRunCorrelation.js";
 import { getSeasonPrizePreview, paySeasonPrizesToDate } from "../lib/prizePayoutEngine.js";
@@ -455,7 +456,7 @@ import {
 // produktionen faktisk regner med, ikke en JSON de selv har indlæst ved boot.
 import { loadValuationModelCached } from "../lib/riderValuationModelSelect.js";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypes.js";
-import { ageForSeason } from "../lib/riderProgressionEngine.js";
+import { ageForSeason, loadTeamRetiringRiderIds } from "../lib/riderProgressionEngine.js";
 import { scoutBandAge, resolveScoutBandSeasonNumber } from "../lib/scoutBandAge.js";
 import {
   RETIREMENT_NOTICE_COLUMNS,
@@ -11762,6 +11763,19 @@ async function loadForecastDefaultContract({ teamId, currentSeasonNumber, active
   }
 }
 
+// #4025: ryttere der går på pension ved det næste skifte, så prognosens løn er den,
+// lønkørslen trækker. Fejler opslaget, tælles alle med som lønkørslen også gør
+// (economyEngine, #4153), og fejlen sendes til Sentry.
+async function loadForecastRetiringRiderIds(teamId, currentSeasonNumber) {
+  if (!Number.isInteger(currentSeasonNumber)) return new Set();
+  try {
+    return await loadTeamRetiringRiderIds({ supabase, teamId, seasonNumber: currentSeasonNumber + 1 });
+  } catch (err) {
+    captureException(err);
+    return new Set();
+  }
+}
+
 // Aggregerer alle inputs til pure-function computeFinanceForecast og returnerer
 // projected sponsor/prize/salary/loan_interest + 🟢/🟡/🔴 risk-tier +
 // warnings. Kaldes fra Dashboard og FinancePage.
@@ -11796,7 +11810,9 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         // prognosen viser et velformet, plausibelt og forkert tal.
         .from("riders")
         .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season")
-        .eq("team_id", teamId),
+        .eq("team_id", teamId)
+        // #4025: samme afgrænsning som sæsonskifte-opgørelsen nedenfor.
+        .or("is_retired.is.null,is_retired.eq.false"),
       supabase
         .from("loans")
         .select("amount_remaining, interest_rate")
@@ -11960,6 +11976,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       upkeepPerRaceDay: await isUpkeepPerRaceDayEnabled(supabase),
       // #6936: upkeep, facilitets-upkeep og akademi-drift fjernet når on.
       noUpkeep: await isEconomyNoUpkeepEnabled(supabase),
+      retiringRiderIds: await loadForecastRetiringRiderIds(teamId, currentSeasonNumber),
     });
 
     // Backward-compat: spred det første (præcise) forecast på root.
@@ -12004,6 +12021,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       staffRes,
       facilitiesEnabledStage,
       academyRiderCount,
+      transitionAt,
     ] = await Promise.all([
       supabase.from("teams").select("id, division, balance, sponsor_income").eq("id", teamId).single(),
       // #3989: current_production_value + salary — samme to felter S3-lønnen
@@ -12028,6 +12046,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       supabase.from("team_staff").select("salary").eq("team_id", teamId).eq("status", "active"),
       readFlagStage(supabase, "facilities_enabled"),
       getTeamAcademyCount(supabase, teamId),
+      fetchSeasonTransitionBoundary(supabase),
     ]);
 
     if (teamRes.error) throw teamRes.error;
@@ -12123,6 +12142,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       upkeepPerRaceDay: await isUpkeepPerRaceDayEnabled(supabase),
       // #6936: kvitteringen viser ingen upkeep-/drift-trin når on.
       noUpkeep: await isEconomyNoUpkeepEnabled(supabase),
+      retiringRiderIds: await loadForecastRetiringRiderIds(teamId, currentSeasonNumber),
     });
 
     const preview = buildSeasonSwitchPreview({
@@ -12130,6 +12150,7 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
       riders,
       startingBalance: team.balance,
       s3,
+      transitionAt,
     });
 
     // #7928 (W1): sæson-kolonnens sponsorbeløb delt i kontrakt + bestyrelsens
@@ -12248,6 +12269,20 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       throw new Error(`finance-report query failed: ${dbError.message}`);
     }
 
+    // #4025: kun med ?include=prize_breakdown, når spilleren folder en række ud, så
+    // siden ikke venter på opslaget. Løbene hentes i grupper. En fejl må ikke
+    // vælte rapporten: rækkerne får prize_breakdown: null, og fejlen går til Sentry.
+    const prizeBreakdowns = req.query.include === "prize_breakdown"
+      ? await loadSeasonPrizeBreakdowns({
+        supabase,
+        teamId,
+        raceIds: (prizeSeasonRes.data || []).map((row) => row.race_id).filter(Boolean),
+      }).catch((e) => {
+        captureException(e, { tags: { feature: "finance-report", degraded: "prize-breakdown" }, teamId, seasonId });
+        return new Map();
+      })
+      : null;
+
     const report = buildSeasonFinanceReport({
       transactions: txRes.data || [],
       loans: loansRes.data || [],
@@ -12258,7 +12293,7 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       season: seasonRes.data,
       ...report,
       // #2305: præmie-resumé til Finance → Oversigt-kortet.
-      prizes: summarizePrizes(prizeSeasonRes.data, prizeAllTimeRes.data),
+      prizes: summarizePrizes(prizeSeasonRes.data, prizeAllTimeRes.data, prizeBreakdowns),
       // Sponsor-modifier-kurve: tilgængelig fra sæson 2 når board_plan_snapshots
       // er populeret. Vi returnerer eksplicit null så frontend kan vise
       // "Tilgængelig fra sæson 2" frem for at tro vi glemte den.

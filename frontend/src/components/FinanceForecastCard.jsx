@@ -1,14 +1,25 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { formatNumber } from "../lib/intl";
 import { renderBackendMessage } from "../lib/backendMessage";
-import { AlertTriangleIcon, ChevronRightIcon } from "./ui";
+import { AlertTriangleIcon, ChevronRightIcon, Segmented, Select } from "./ui";
+import Badge from "./ui/Badge.tsx";
 
+// Kun Dashboardets FinanceForecastBadge (nederst) bruger stadig denne pille.
 const TIER_BADGE_CLASS = {
   green: "bg-cz-success-bg text-cz-success border-cz-success/30",
   yellow: "bg-cz-warning-bg text-cz-warning border-cz-warning/30",
   red: "bg-cz-danger-bg text-cz-danger border-cz-danger/30",
+};
+
+// #9447 (TASTE §3, badgeStyles.js): prognosekortets mærker er kittets ENE Badge.
+// Tonen bærer risikoen, og ordet står der altid (farve alene bærer ikke betydning).
+const TIER_BADGE_TONE = {
+  green: "success",
+  yellow: "warning",
+  red: "danger",
 };
 
 // #986: tone-dot erstatter de tidligere risiko-emoji. Tokeniseret, så farven
@@ -28,6 +39,7 @@ function getTierMeta(t, riskTier) {
     summary: t(`forecast.tier.${tier}.summary`),
     dot: TIER_DOT_CLASS[tier],
     badge: TIER_BADGE_CLASS[tier],
+    tone: TIER_BADGE_TONE[tier],
   };
 }
 
@@ -45,14 +57,23 @@ function formatRange(low, high) {
   return `${formatNumber(low)}–${formatNumber(high)} CZ$`;
 }
 
-// #4011: sæt uden om label — "signed contracts" på løn-rækken forklarer
-// hvorfor kolonnens tal ikke drifter selvom lønformlen skifter ved cutover.
-function InlineBadge({ children }) {
-  return (
-    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-cz-border text-cz-3 text-3xs font-medium ms-1.5 align-middle">
-      {children}
-    </span>
-  );
+// #9447 (TASTE P13): en manglende værdi i prognosekortet er en kort grund,
+// aldrig en streg. `text` er det formaterede tal eller null/undefined, når
+// tallet ikke findes; så står `reason` der i stedet, i dæmpet brødtekst og ikke
+// som et tal (ingen talfont, ingen plus- eller minusfarve).
+function AmountCell({ text, reason, accent = "", className = "" }) {
+  if (text == null) {
+    return <p className={`text-cz-3 text-xs leading-snug text-end ${className}`}>{reason}</p>;
+  }
+  return <p className={`font-mono text-sm font-bold tabular-nums ${accent} ${className}`}>{text}</p>;
+}
+
+function signedOrNull(value) {
+  return value == null ? null : formatSigned(value);
+}
+
+function rangeOrNull(low, high) {
+  return low == null || high == null ? null : formatRange(low, high);
 }
 
 // #4011 (design-go 20/8, punkt A): når `dualColumn` er sat, viser rækken
@@ -64,34 +85,45 @@ function InlineBadge({ children }) {
 // toggle (`activeCol`) — layoutet stacker i stedet for at klemme to tal sammen
 // på en smal skærm (issue-krav "kolonner bliver segmenteret toggle").
 /**
- * @param {{ label: any, value: any, accent?: any, detail?: any, badge?: any,
- *   dualColumn?: boolean, s2Value?: any, activeCol?: any, display?: any }} props
+ * @param {{ label: any, value?: any, accent?: any, detail?: any, badge?: any,
+ *   dualColumn?: boolean, s2Value?: any, activeCol?: any, display?: any,
+ *   missing?: any, s2Missing?: any }} props
  */
 // `display` (valgfri) erstatter det formaterede tal i næste-sæson-kolonnen,
 // fx "op til 16.000 CZ$" for en informativ linje uden fortegn (#7928 Q13).
-function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeCol, display }) {
+// `missing` / `s2Missing` (#9447, TASTE P13) er den korte grund, der står i
+// næste-sæson- / denne-sæson-kolonnen, når tallet ikke findes. Uden dem bruges
+// kolonnens egen grund: prognosen har intet tal, eller opgørelsen har intet tal.
+function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeCol, display, missing, s2Missing }) {
+  const { t } = useTranslation("dashboard");
+  const nextReason = missing ?? t("forecast.missing.notForecast");
+  const currentReason = s2Missing ?? t("forecast.missing.notTallied");
   return (
     <div className="flex items-center justify-between py-1.5 border-b border-cz-border last:border-0 gap-3">
       <div className="min-w-0 pr-3">
         <p className="text-cz-2 text-xs">
           {label}
-          {badge && <InlineBadge>{badge}</InlineBadge>}
+          {badge && <Badge className="ms-1.5 align-middle">{badge}</Badge>}
         </p>
         {detail && <p className="text-cz-3 text-2xs mt-0.5 leading-snug">{detail}</p>}
       </div>
       {dualColumn ? (
         <div className="flex items-center gap-3 shrink-0">
-          <p className={`font-mono text-sm font-bold tabular-nums w-28 text-end ${accent} ${activeCol === "s3" ? "hidden sm:block" : ""}`}>
-            {formatSigned(s2Value)}
-          </p>
-          <p className={`font-mono text-sm font-bold tabular-nums w-28 text-end ${accent} ${activeCol === "s2" ? "hidden sm:block" : ""}`}>
-            {display ?? formatSigned(value)}
-          </p>
+          <AmountCell
+            text={signedOrNull(s2Value)}
+            reason={currentReason}
+            accent={accent}
+            className={`w-28 text-end ${activeCol === "s3" ? "hidden sm:block" : ""}`}
+          />
+          <AmountCell
+            text={display ?? signedOrNull(value)}
+            reason={nextReason}
+            accent={accent}
+            className={`w-28 text-end ${activeCol === "s2" ? "hidden sm:block" : ""}`}
+          />
         </div>
       ) : (
-        <p className={`font-mono text-sm font-bold ${accent}`}>
-          {display ?? formatSigned(value)}
-        </p>
+        <AmountCell text={display ?? signedOrNull(value)} reason={nextReason} accent={accent} className="shrink-0" />
       )}
     </div>
   );
@@ -104,6 +136,8 @@ function Row({ label, value, accent, detail, badge, dualColumn, s2Value, activeC
 // #4011: dual-column-varianten viser S2 som ét REALISERET punkttal (allerede
 // kendt, intet interval nødvendigt) og S3 som det eksisterende interval.
 function RangeRow({ label, low, high, accent, detail, dualColumn, s2Value, activeCol }) {
+  const { t } = useTranslation("dashboard");
+  const nextReason = t("forecast.missing.notForecast");
   return (
     <div className="flex items-center justify-between py-1.5 border-b border-cz-border last:border-0 gap-3">
       <div className="min-w-0 pr-3">
@@ -112,17 +146,21 @@ function RangeRow({ label, low, high, accent, detail, dualColumn, s2Value, activ
       </div>
       {dualColumn ? (
         <div className="flex items-center gap-3 shrink-0">
-          <p className={`font-mono text-sm font-bold tabular-nums w-28 text-end ${accent} ${activeCol === "s3" ? "hidden sm:block" : ""}`}>
-            {formatSigned(s2Value)}
-          </p>
-          <p className={`font-mono text-sm font-bold tabular-nums w-28 text-end ${accent} ${activeCol === "s2" ? "hidden sm:block" : ""}`}>
-            {formatRange(low, high)}
-          </p>
+          <AmountCell
+            text={signedOrNull(s2Value)}
+            reason={t("forecast.missing.notTallied")}
+            accent={accent}
+            className={`w-28 text-end ${activeCol === "s3" ? "hidden sm:block" : ""}`}
+          />
+          <AmountCell
+            text={rangeOrNull(low, high)}
+            reason={nextReason}
+            accent={accent}
+            className={`w-28 text-end ${activeCol === "s2" ? "hidden sm:block" : ""}`}
+          />
         </div>
       ) : (
-        <p className={`font-mono text-sm font-bold tabular-nums ${accent}`}>
-          {formatRange(low, high)}
-        </p>
+        <AmountCell text={rangeOrNull(low, high)} reason={nextReason} accent={accent} className="shrink-0" />
       )}
     </div>
   );
@@ -133,6 +171,7 @@ export default function FinanceForecastCard({
   loading,
   seasonsAhead = 1,
   onSeasonsAheadChange,
+  onColumnToggle,
   // #4011 (design-go 20/8, punkt A): valgfri S2/S3-opgørelse fra
   // GET /api/finance/season-switch-preview. Uden den falder kortet tilbage
   // til det oprindelige énkolonne-layout (fx Dashboard, eller mens
@@ -149,6 +188,7 @@ export default function FinanceForecastCard({
   // sæson) fordi resten af kortet (hero-tallet, risk-tier) allerede handler
   // om næste sæson.
   const [activeCol, setActiveCol] = useState("s3");
+  const horizonId = useId();
 
   if (loading) {
     return (
@@ -167,6 +207,8 @@ export default function FinanceForecastCard({
   const tier = getTierMeta(t, forecast.risk_tier);
   const netAccent =
     forecast.projected_net >= 0 ? "text-cz-success" : "text-cz-danger";
+  // #9447 (TASTE P13): også fremskrivningens celler siger en grund frem for en streg.
+  const notForecast = t("forecast.missing.notForecast");
   const sponsorBreakdown = forecast.inputs?.sponsor_breakdown;
   // #3899 (låst design punkt 1): sponsor-linjen er nu TO rows (base + variabel)
   // i stedet for én kombineret. Base-detaljen navngiver kontrakten når der er
@@ -233,7 +275,8 @@ export default function FinanceForecastCard({
   const upkeepPerRaceDay = forecast.inputs?.upkeep_model === "per_race_day";
   // #6936: med economy_no_upkeep_v1 on findes upkeep, facilitets-upkeep og
   // akademi-drift ikke i næste sæson. Rækkerne står kun hvis indeværende sæson
-  // (historik) har et beløb, og prognose-kolonnen viser "—" uden forklaring.
+  // (historik) har et beløb, og prognose-kolonnen viser den korte grund
+  // "Fjernet" (#9447, TASTE P13) i stedet for et tal.
   const noUpkeep = forecast.inputs?.no_upkeep === true;
   const showUpkeepRow = hasSeasonSwitch
     ? forecast.projected_upkeep !== 0 || s2?.upkeep !== 0
@@ -276,27 +319,25 @@ export default function FinanceForecastCard({
           <h2 className="text-cz-1 font-semibold text-sm">{t("forecast.title")}</h2>
           <p className="text-cz-3 text-xs mt-0.5">{t("forecast.subtitle")}</p>
         </div>
-        <span
-          className={`px-2.5 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 ${tier.badge}`}
-        >
-          <span aria-hidden="true" className={`inline-block w-2 h-2 rounded-full ${tier.dot}`} />
-          <span>{tier.label}</span>
-        </span>
+        <Badge tone={tier.tone}>{tier.label}</Badge>
       </div>
 
-      {/* 2026-05-21: Sæsons-horisont selector (1-5) */}
+      {/* 2026-05-21: Sæsons-horisont selector (1-5).
+          #9447 (TASTE P20): kittets Select, ikke browserens egen rullemenu. */}
       {typeof onSeasonsAheadChange === "function" && (
         <div className="flex items-center gap-2 mb-3">
-          <label className="text-cz-3 text-xs">{t("forecast.horizon.label")}</label>
-          <select
+          <label htmlFor={horizonId} className="text-cz-3 text-xs">{t("forecast.horizon.label")}</label>
+          <Select
+            id={horizonId}
+            size="sm"
             value={seasonsAhead}
             onChange={(e) => onSeasonsAheadChange(Number.parseInt(e.target.value, 10))}
-            className="bg-cz-subtle border border-cz-border text-cz-1 text-xs rounded-cz px-2 py-1"
+            className="w-auto"
           >
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>{t("forecast.horizon.option", { count: n })}</option>
             ))}
-          </select>
+          </Select>
           {multiSeason && forecast.summary && (
             <span className="text-cz-3 text-xs">
               {t("forecast.horizon.rangeSuffix", {
@@ -308,12 +349,16 @@ export default function FinanceForecastCard({
         </div>
       )}
 
-      <div className="bg-cz-subtle border border-cz-border rounded-cz p-4 mb-4">
-        <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">
+      {/* #9447 (TASTE §3, kort i kort): nettotallet står direkte i kortet, uden
+          sin egen kasse. Labelen er en stat-label i sætningsstil: 12 px --text-2. */}
+      <div className="mb-4">
+        <p className="text-cz-2 text-xs mb-1">
           {t("forecast.projectedLabel")}
         </p>
         <p className={`font-mono font-bold text-2xl ${netAccent}`}>
-          {formatSigned(forecast.projected_net)}
+          {signedOrNull(forecast.projected_net) ?? (
+            <span className="text-cz-3 text-xs font-sans font-normal">{notForecast}</span>
+          )}
         </p>
         <p className="text-cz-3 text-xs mt-1">
           {t("forecast.rangeLine", {
@@ -337,26 +382,27 @@ export default function FinanceForecastCard({
             hver Row/RangeRow's egen sm-breakpoint-logik ovenfor. */}
         {hasSeasonSwitch && (
           <>
+            {/* #9447: kolonneoverskrifter i sætningsstil (PAGE_TEMPLATES: text-2xs,
+                --text-3, ingen versaler eller spærring). */}
             <div className="hidden sm:flex items-center justify-end gap-3 mb-1.5">
-              <span className="w-28 text-end text-cz-3 text-3xs uppercase tracking-wider">{s2ColumnLabel}</span>
-              <span className="w-28 text-end text-cz-3 text-3xs uppercase tracking-wider">{s3ColumnLabel}</span>
+              <span className="w-28 text-end text-cz-3 text-2xs">{s2ColumnLabel}</span>
+              <span className="w-28 text-end text-cz-3 text-2xs">{s3ColumnLabel}</span>
             </div>
-            <div className="sm:hidden flex gap-1.5 mb-2" role="tablist" aria-label={t("forecast.columns.toggleAria")}>
-              {[["s2", s2ColumnLabel], ["s3", s3ColumnLabel]].map(([key, colLabel]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeCol === key}
-                  onClick={() => setActiveCol(key)}
-                  className={`flex-1 px-2 py-1.5 rounded-cz text-xs font-medium border transition-colors
-                    ${activeCol === key
-                      ? "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30"
-                      : "text-cz-2 border-cz-border"}`}
-                >
-                  {colLabel}
-                </button>
-              ))}
+            {/* #9447: kittets Segmented i stedet for en håndrullet kopi
+                (PAGE_TEMPLATES: "Never hand-roll a fourth"). */}
+            <div className="sm:hidden mb-2">
+              <Segmented
+                label={t("forecast.columns.toggleAria")}
+                value={activeCol}
+                onChange={(key) => {
+                  if (key !== activeCol) onColumnToggle?.(key);
+                  setActiveCol(key);
+                }}
+                options={[
+                  { value: "s2", label: s2ColumnLabel },
+                  { value: "s3", label: s3ColumnLabel },
+                ]}
+              />
             </div>
           </>
         )}
@@ -380,6 +426,8 @@ export default function FinanceForecastCard({
                 detail={t("forecast.sponsorDetail.boardBonus")}
                 dualColumn={hasSeasonSwitch}
                 s2Value={s2BoardEffect?.bonus}
+                // Uden opdeling står tillægget inde i sponsorbeløbet i rækken over.
+                s2Missing={t("forecast.missing.includedAbove")}
                 activeCol={activeCol}
               />
             )}
@@ -389,6 +437,13 @@ export default function FinanceForecastCard({
                 value={pulloutAmount}
                 accent="text-cz-danger"
                 dualColumn={hasSeasonSwitch}
+                // #9447 (kontrol 2): en tilbagetrækning rammer først næste
+                // sæsonstarts sponsorudbetaling (economyEngine: aktive lag 5-
+                // konsekvenser anvendes ved sæsonstart og udløber derefter).
+                // Denne sæsons kolonne er derfor 0. Opgørelsen sender ikke,
+                // om sæsonens egen udbetaling var ramt af en tilbagetrækning;
+                // det kræver en ny backend-del, så 0 er det ærlige tal her.
+                s2Value={0}
                 activeCol={activeCol}
               />
             )}
@@ -401,11 +456,16 @@ export default function FinanceForecastCard({
                 display={sponsorSource === "default"
                   ? undefined
                   : t("forecast.sponsorDetail.stagesUpToValue", { amount: formatNumber(stagePool) })}
+                // Uden valgt sponsor intet tal (P11), men grunden står der (P13).
+                missing={sponsorSource === "default" ? t("forecast.sponsorDetail.notChosen") : undefined}
                 accent="text-cz-2 font-medium"
                 detail={sponsorSource === "default"
                   ? t("forecast.sponsorDetail.stagesChoose")
                   : t("forecast.sponsorDetail.stagesUpTo")}
                 dualColumn={hasSeasonSwitch}
+                // #9447: denne sæsons etapepenge er udbetalt som løbsdagsbonus og
+                // står i rækken nedenfor. Uden den række bruges kolonnens egen grund.
+                s2Missing={showSponsorInSeasonBonusRow ? t("forecast.missing.includedBelow") : undefined}
                 activeCol={activeCol}
               />
             )}
@@ -431,7 +491,8 @@ export default function FinanceForecastCard({
             dualColumn={hasSeasonSwitch}
             // #4011 REVISION 20/8: INGEN s2Value her — S2's rang/point-andel er
             // uadskilleligt foldet ind i rækken ovenfor (se sponsorBaseS2Detail).
-            // Row's formatSigned-fallback viser "—", ikke et gættet tal.
+            // #9447: kolonnen siger "Talt med ovenfor", ikke en streg og ikke et gættet tal.
+            s2Missing={t("forecast.missing.includedAbove")}
             activeCol={activeCol}
           />
           </>
@@ -440,7 +501,7 @@ export default function FinanceForecastCard({
           <Row
             label={t("forecast.row.sponsorInSeasonBonus")}
             // S3 forecaster IKKE denne strøm (result-/løbsdag-afhængig) — value
-            // forbliver undefined, Row viser "—" i S3-kolonnen.
+            // forbliver undefined, Row viser "Ingen prognose" i S3-kolonnen (#9447).
             accent="text-cz-success"
             detail={t("forecast.sponsorDetail.inSeasonBonus")}
             dualColumn={hasSeasonSwitch}
@@ -468,12 +529,11 @@ export default function FinanceForecastCard({
           value={forecast.projected_salary}
           accent="text-cz-danger"
           detail={salaryDetail}
-          // #4011 (design-go 20/8, punkt A2): "signed contracts"-chip på
-          // løn-rækken, kun i dual-column-tilstanden — den forklarer hvorfor
-          // S2-tallet ikke er en prognose men en allerede underskrevet aftale.
-          badge={hasSeasonSwitch ? t("forecast.chip.signedContracts") : undefined}
+          // #4025: S2-tallet er den løn, der er trukket i sæsonen. Er intet
+          // trukket (nyt hold midt i sæsonen), siger mærket det.
+          badge={s2?.salary_is_booked === false ? t("forecast.chip.noWagesBooked") : undefined}
           dualColumn={hasSeasonSwitch}
-          s2Value={s2?.salary}
+          s2Value={s2?.salary_booked}
           activeCol={activeCol}
         />
         {/* #3986: divisions-upkeep laa foer gemt inde i stab/faciliteter-linjen,
@@ -485,6 +545,7 @@ export default function FinanceForecastCard({
           <Row
             label={upkeepPerRaceDay ? t("forecast.row.travelStaff") : t("forecast.row.upkeep")}
             value={noUpkeep ? undefined : forecast.projected_upkeep}
+            missing={noUpkeep ? t("forecast.missing.removed") : undefined}
             accent="text-cz-danger"
             detail={noUpkeep
               ? undefined
@@ -508,6 +569,7 @@ export default function FinanceForecastCard({
               <Row
                 label={t("forecast.row.facilityUpkeep")}
                 value={noUpkeep ? undefined : forecast.projected_facility_upkeep}
+                missing={noUpkeep ? t("forecast.missing.removed") : undefined}
                 accent="text-cz-danger"
                 dualColumn
                 s2Value={s2?.facility_upkeep}
@@ -536,8 +598,8 @@ export default function FinanceForecastCard({
         )}
         {/* #4011: lånerente indgår ikke i sæsonskifte-opgørelsen (kun de 7
             navngivne kildelinjer har et S2-realiseret tal) — s2Value forbliver
-            undefined og Row's formatSigned-fallback viser "—" i S2-kolonnen,
-            så gitteret stadig holder linje med de øvrige rækker. */}
+            undefined, og S2-kolonnen viser "Ikke opgjort" (#9447), så gitteret
+            stadig holder linje med de øvrige rækker. */}
         {forecast.projected_loan_interest !== 0 && (
           <Row
             label={t("forecast.row.loanInterest")}
@@ -555,6 +617,7 @@ export default function FinanceForecastCard({
           <Row
             label={t("forecast.row.academyDrift")}
             value={noUpkeep ? undefined : forecast.projected_academy_drift}
+            missing={noUpkeep ? t("forecast.missing.removed") : undefined}
             accent="text-cz-danger"
             dualColumn={hasSeasonSwitch}
             s2Value={s2?.academy_drift}
@@ -572,7 +635,8 @@ export default function FinanceForecastCard({
       </p>
 
       {multiSeason && (
-        <div className="bg-cz-subtle border border-cz-border rounded-cz p-3 mb-3">
+        // #9447 (TASTE §3, kort i kort): fremskrivningen står direkte i kortet.
+        <div className="mb-3">
           <p className="text-cz-2 font-medium text-xs mb-2">
             {t("forecast.multiSeason.title", { from: forecast.forecasts[1]?.season_number ?? "?" })}
           </p>
@@ -602,20 +666,20 @@ export default function FinanceForecastCard({
                         )}
                       </td>
                       <td className="py-1 px-2 text-end font-mono text-cz-success">
-                        {formatSigned(row.projected_sponsor)}
+                        {signedOrNull(row.projected_sponsor) ?? notForecast}
                       </td>
                       <td className="py-1 px-2 text-end font-mono tabular-nums text-cz-success">
                         {/* #3899 (låst design punkt 4): horisont-vælgeren skal bære interval pr. sæson. */}
-                        {formatRange(row.prize_low, row.prize_high)}
+                        {rangeOrNull(row.prize_low, row.prize_high) ?? notForecast}
                       </td>
                       <td className="py-1 px-2 text-end font-mono text-cz-danger">
-                        {formatSigned(row.projected_salary)}
+                        {signedOrNull(row.projected_salary) ?? notForecast}
                       </td>
                       <td className="py-1 px-2 text-end font-mono text-cz-danger">
-                        {formatSigned(row.projected_loan_interest)}
+                        {signedOrNull(row.projected_loan_interest) ?? notForecast}
                       </td>
                       <td className={`py-1 px-2 text-end font-mono font-bold ${row.projected_net >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
-                        {formatSigned(row.projected_net)}
+                        {signedOrNull(row.projected_net) ?? notForecast}
                       </td>
                       <td className="py-1 px-2 text-end font-mono text-cz-1">
                         {formatNumber(row.ending_balance)} CZ$
@@ -710,6 +774,7 @@ export function FinanceForecastBadge({ forecast, compact = false }) {
   return (
     <Link
       to="/finance"
+      state={financeLinkState("dashboard")}
       className="block bg-cz-card border border-cz-border rounded-cz px-4 py-3 hover:bg-cz-subtle transition-all"
     >
       <div className="flex items-center justify-between gap-3">

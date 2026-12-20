@@ -24,7 +24,7 @@ const CORE_PAGES = [
   // route (#646/#512) deler gate på tværs af alle 3 playwright-projekter.
   { path: "/auctions", heading: /^(Auktioner|Auctions)$/, snapshot: "auctions.png" },
   { path: "/team", heading: "E2E Racing", snapshot: "team.png" },
-  { path: "/finance", heading: /^(Finanser|Finance)$/, snapshot: "finance.png" },
+  { path: "/finance", heading: /^(Økonomi|Finance)$/, snapshot: "finance.png" },
   { path: "/board", heading: "Bestyrelse", snapshot: "board.png" },
   // S5 Season Planner — data-drevet SVG-bræt (deterministisk mock: fast "i dag" +
   // seed-peaks). Højere threshold dækker cross-engine AA på de tynde form-kurver +
@@ -118,9 +118,10 @@ const TRANSLATED_PAGE_SMOKE = [
   },
   {
     path: "/finance",
-    en: [/Finance/i, /Active loans/i],
-    da: [/Finanser/i, /Aktive lån/i],
-    rawKeys: ["finance:page.title", "page.title", "loans.active.title"],
+    // #9447 (okon2): lånekortet på Overblik siger "Ingen lån" og "Se lån".
+    en: [/Finance/i, /See loans/i],
+    da: [/Økonomi/i, /Se lån/i],
+    rawKeys: ["finance:page.title", "page.title", "loanSummary.see"],
   },
   {
     // #4519: preview-mocken for /api/board/status skiftede fra baseline-fase

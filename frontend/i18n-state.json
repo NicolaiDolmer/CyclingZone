@@ -11260,6 +11260,26 @@
         "devTransition.dismiss": {
           "srcHash": "5ad3dbd1242a4cea",
           "status": "reviewed"
+        },
+        "forecast.missing.includedAbove": {
+          "srcHash": "f4cfc20fb49bbaf5",
+          "status": "reviewed"
+        },
+        "forecast.missing.notForecast": {
+          "srcHash": "c52d8d384428e2de",
+          "status": "reviewed"
+        },
+        "forecast.missing.notTallied": {
+          "srcHash": "9b4c9f6cfebc12d4",
+          "status": "reviewed"
+        },
+        "forecast.missing.removed": {
+          "srcHash": "4118fb4fed0ecec9",
+          "status": "reviewed"
+        },
+        "forecast.missing.includedBelow": {
+          "srcHash": "b58935169e605703",
+          "status": "reviewed"
         }
       },
       "errors": {
@@ -12311,14 +12331,6 @@
           "srcHash": "4902c174992d4ac6",
           "status": "reviewed"
         },
-        "loanSummary.none": {
-          "srcHash": "6ad3b0e2b6a0c426",
-          "status": "reviewed"
-        },
-        "loanSummary.view": {
-          "srcHash": "09858b575b31ca72",
-          "status": "reviewed"
-        },
         "history.interestSplit": {
           "srcHash": "03e673800c49eb47",
           "status": "reviewed"
@@ -13201,6 +13213,10 @@
         },
         "report.reasonCode.unknown": {
           "srcHash": "f97e9da0e3b879f0",
+          "status": "reviewed"
+        },
+        "debt.unavailable": {
+          "srcHash": "e8152f0c76b3fce5",
           "status": "reviewed"
         }
       },
@@ -33515,6 +33531,34 @@
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
         }
+      },
+      "finance": {
+        "debt.unavailable": {
+          "srcHash": "e8152f0c76b3fce5",
+          "status": "machine"
+        }
+      },
+      "dashboard": {
+        "forecast.missing.includedAbove": {
+          "srcHash": "f4cfc20fb49bbaf5",
+          "status": "machine"
+        },
+        "forecast.missing.notForecast": {
+          "srcHash": "c52d8d384428e2de",
+          "status": "machine"
+        },
+        "forecast.missing.notTallied": {
+          "srcHash": "9b4c9f6cfebc12d4",
+          "status": "machine"
+        },
+        "forecast.missing.removed": {
+          "srcHash": "4118fb4fed0ecec9",
+          "status": "machine"
+        },
+        "forecast.missing.includedBelow": {
+          "srcHash": "b58935169e605703",
+          "status": "machine"
+        }
       }
     },
     "fr": {
@@ -33639,6 +33683,34 @@
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
         }
+      },
+      "finance": {
+        "debt.unavailable": {
+          "srcHash": "e8152f0c76b3fce5",
+          "status": "machine"
+        }
+      },
+      "dashboard": {
+        "forecast.missing.includedAbove": {
+          "srcHash": "f4cfc20fb49bbaf5",
+          "status": "machine"
+        },
+        "forecast.missing.notForecast": {
+          "srcHash": "c52d8d384428e2de",
+          "status": "machine"
+        },
+        "forecast.missing.notTallied": {
+          "srcHash": "9b4c9f6cfebc12d4",
+          "status": "machine"
+        },
+        "forecast.missing.removed": {
+          "srcHash": "4118fb4fed0ecec9",
+          "status": "machine"
+        },
+        "forecast.missing.includedBelow": {
+          "srcHash": "b58935169e605703",
+          "status": "machine"
+        }
       }
     },
     "nl": {
@@ -33762,6 +33834,34 @@
         "api.offer_at_auto_accept_price": {
           "srcHash": "3ac32c1b3a8c65ab",
           "status": "reviewed"
+        }
+      },
+      "finance": {
+        "debt.unavailable": {
+          "srcHash": "e8152f0c76b3fce5",
+          "status": "machine"
+        }
+      },
+      "dashboard": {
+        "forecast.missing.includedAbove": {
+          "srcHash": "f4cfc20fb49bbaf5",
+          "status": "machine"
+        },
+        "forecast.missing.notForecast": {
+          "srcHash": "c52d8d384428e2de",
+          "status": "machine"
+        },
+        "forecast.missing.notTallied": {
+          "srcHash": "9b4c9f6cfebc12d4",
+          "status": "machine"
+        },
+        "forecast.missing.removed": {
+          "srcHash": "4118fb4fed0ecec9",
+          "status": "machine"
+        },
+        "forecast.missing.includedBelow": {
+          "srcHash": "b58935169e605703",
+          "status": "machine"
         }
       }
     }

@@ -1,5 +1,6 @@
 import { Skeleton } from "../components/ui/index.js";
 import { useState, useEffect, useMemo, Fragment } from "react";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { copenhagenDayKey } from "../lib/raceCentre.js";
 import { readTodayStagesHint, writeTodayStagesHint, readSquadCtaHint, readSquadCtaCountdownHint, writeSquadCtaHint } from "../lib/dashboardReserveHints.ts"; // #9181
 import { useDashboardData } from "../data/dashboardData.ts"; // #6494
@@ -415,7 +416,7 @@ export default function DashboardPage() {
   // salg alle er kendt (højst til sidens ventetid, 1,5 s), og så vises alt på én gang,
   // så et sent svar om låste salg ikke gør linjen højere bagefter.
   const balanceLine = (
-    <Link to="/finance" data-dashboard-card="balance" title={t("common:sidebar.balance")}
+    <Link to="/finance" state={financeLinkState("dashboard")} data-dashboard-card="balance" title={t("common:sidebar.balance")}
       className="md:hidden mb-6 flex min-h-11 w-fit max-w-full items-center gap-2 group">
       <div className="min-w-0">
         <p className="text-[15px] leading-snug text-cz-1 tabular-nums group-hover:underline">

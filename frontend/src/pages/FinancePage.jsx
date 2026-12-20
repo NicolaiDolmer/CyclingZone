@@ -1,31 +1,46 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router";
+import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { formatNumber } from "../lib/intl";
-import LockedSaleEscrows, { LockedSalesLine } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
+import { useLockedSales } from "../components/finance/LockedSaleEscrows.tsx"; // #6181
 import { renderBackendMessage } from "../lib/backendMessage";
 import { resolveLegacyFinanceMessage } from "../lib/legacyFinanceMessage";
 import I18nReadyGate from "../components/I18nReadyGate.jsx";
-import FinanceForecastCard from "../components/FinanceForecastCard";
 import SeasonFinanceReportPanel from "../components/SeasonFinanceReportPanel";
 import SponsorFinanceSummary from "../components/SponsorFinanceSummary.tsx";
 import OnboardingTour from "../components/OnboardingTour";
 import { LoanConfirmModal } from "../components/LoanConfirmModal";
 import { startTour } from "../lib/onboardingTour";
 import { logEvent } from "../lib/logEvent";
+import { maxLoanNow } from "../lib/financeTelemetry.ts";
+import {
+  trackFinanceColumnToggled, trackFinanceForecastViewed, trackFinanceHistoryCategory, trackFinanceHistorySeason,
+  trackFinanceHorizonChanged, trackFinanceLoanConfirmed, trackFinanceLoanStarted, trackFinanceTabOpened,
+  trackFinanceTourFinished, trackFinanceTourStarted, trackFinanceViewed,
+} from "../lib/financeEvents.ts";
 import { FINANCE_CATEGORIES, buildCategoryOrFilter } from "../lib/financeCategories";
 import { computeLoanRiskSummary } from "../lib/loanRisk";
-import { computeReservedBalance } from "../lib/availableBalance";
-import { useTableSort } from "../lib/useTableSort.js";
-import SortableTh from "../components/ui/SortableTh.jsx";
+// #9479 (kontrol 17/12): til rådighed og låst i bud kommer fra samme hook og data som sidemenuen.
+import { refreshMarketBalance, useMarketBalance } from "../data/marketBalance.ts";
+import { useDataScope } from "../data/useDataScope.ts";
+import { readAll } from "../lib/readAll.ts";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { apiFetch } from "../lib/apiFetch.ts"; // #5242: Retry-After-respekt + centraliseret 401-vej
 import {
   AmountInput, Tabs, TabList, Tab, TabPanel,
   Card, Button, Select, ProgressMeter, PageLoader, BlockedNote,
-  ChevronRightIcon, XIcon, PageHeader, DataTable, BookOpenIcon,
+  ChevronRightIcon, XIcon, PageHeader, DataTable,
 } from "../components/ui";
+import FinanceLoanSummary, { DebtAmount, UnknownAmount, activeLoansOf, isAmount } from "../components/finance/FinanceLoanSummary.tsx"; // #9447
+import FinancePrizeTable from "../components/finance/FinancePrizeTable.tsx"; // #9447: flyttet til Historik
+import { loadLoanGate } from "../components/finance/loanGate.ts"; // kontrol af e4c14870
+import {
+  FinanceBalanceCard, FinanceLedgerCard, FinanceWarnings, HelpCircleIcon,
+} from "../components/finance/FinanceOverview.tsx"; // #9447: ejerens tegning okon2
+import {
+  balanceSeries, createForecastRetry, lastDayChange, latestRace, nextSeasonLedger, raceCountOf, thisSeasonLedger,
+} from "../components/finance/financeOverviewModel.ts";
 import { controlClass } from "../components/ui/fieldStyles.js";
 
 const API = import.meta.env.VITE_API_URL;
@@ -35,7 +50,8 @@ const API = import.meta.env.VITE_API_URL;
 // rules-of-hooks. Hvert lån får sin egen instans, så hver knap har sin egen
 // reasonId/pulseKey.
 function RepayButton({ maxRepay, onStart, t }) {
-  const blocked = maxRepay <= 0;
+  // Kontrol af f28a0093: et ukendt maksimum (null) blokerer ikke; serveren afgør beløbet.
+  const blocked = maxRepay != null && maxRepay <= 0;
   const block = useBlockedAction(blocked ? t("loans.active.startRepayBlocked") : null);
   return (
     <div className="flex flex-col items-stretch gap-1">
@@ -56,6 +72,28 @@ function RepayButton({ maxRepay, onStart, t }) {
   );
 }
 
+// Kontrol af f28a0093: ved lukket marked eller frosset hold er knappen blokeret
+// med årsagen under (samme mønster som Betal rate), så der aldrig sendes en
+// ansøgning, serveren afviser.
+function TakeLoanSubmit({ blockReason, disabled, busy, t }) {
+  const block = useBlockedAction(blockReason || null);
+  return (
+    <div className="flex flex-col items-stretch gap-1">
+      <Button type="submit" variant="primary" fullWidth
+        disabled={!block.blocked && disabled}
+        {...block.blockedProps}
+        onClick={block.guard(() => undefined)}>
+        {busy ? t("loans.take.processing") : t("loans.take.submit")}
+      </Button>
+      {block.blocked && (
+        <BlockedNote id={block.reasonId} pulseKey={block.pulseKey} className="text-xs text-center">
+          {block.reason}
+        </BlockedNote>
+      )}
+    </div>
+  );
+}
+
 // ?tab=-mønster for fanerne (#986). #7033: sæsonskifte-fanen er fjernet.
 const FINANCE_TABS = ["overview", "loans", "sponsors", "history"];
 // #2306: sentinel-værdi for "ingen sæson valgt" i Historik-fanens sæsonvælger —
@@ -63,17 +101,14 @@ const FINANCE_TABS = ["overview", "loans", "sponsors", "history"];
 // (loading-tilstand før sæsonlisten er hentet).
 const ALL_SEASONS = "all";
 const TX_PAGE_SIZE = 30;
-
-// #3808: Løbspræmier-kortet (Overblik-fanen) manglede eksplicit sortering —
-// backend leverede rows i beløbs-orden, ikke dato-orden, hvilket modsagde
-// Historik-fanens dato-sortering (samme data, to modstridende ordener).
-// Kanonisk sort-mønster (useTableSort/SortableTh, #1755/#2290): default
-// nyeste-først, begge kolonner klik-sorterbare.
-const PRIZE_SORT_DESC_FIRST_KEYS = new Set(["date", "amount"]);
-const PRIZE_SORT_ACCESSORS = {
-  date: (tx) => (tx.created_at ? new Date(tx.created_at).getTime() : null),
-  amount: (tx) => (typeof tx.amount === "number" ? tx.amount : null),
-};
+// #9447: regnskabskortets form. "switch" = een saeson ad gangen med skifteren;
+// "both" = begge saesoner side om side fra 1024 px (som foer paa computer).
+// Startvalget for skifteren. Ejerens svar 17/12 (A og A): begge side om side fra
+// 1024 px, og Denne saeson foerst paa telefon.
+/** @type {"switch" | "both"} */
+const LEDGER_LAYOUT = /** @type {"switch" | "both"} */ ("both");
+/** @type {"current" | "next"} */
+const LEDGER_START = /** @type {"current" | "next"} */ ("current");
 
 function useTimeAgo(t) {
   return (d) => {
@@ -94,7 +129,6 @@ export default function FinancePage() {
   // #666: tx.metadata.{code,params} renderes via backendMessages-namespace.
   const { t: tBackend } = useTranslation("backendMessages");
   const timeAgo = useTimeAgo(t);
-  const navigate = useNavigate();
 
   // #986: faner (Overblik/Lån/Historik) synkroniseret til ?tab= så dyb-links
   // og repointede sæsonrapport-knapper lander rigtigt.
@@ -110,22 +144,62 @@ export default function FinancePage() {
       return p;
     }, { replace: true });
 
+  // #4025: åbningen tælles én gang pr. besøg, med den fane og det sted den begyndte.
+  const { state: entryState } = useLocation();
+  const navigationType = useNavigationType();
+  const viewLoggedRef = useRef(false);
+  useEffect(() => {
+    if (viewLoggedRef.current) return;
+    viewLoggedRef.current = true;
+    trackFinanceViewed(activeTab, entryState, navigationType);
+  }, [activeTab, entryState, navigationType]);
+
+  // Kun spillerens egne faneklik; sidens egne skift (rundvisningen) bruger setTab.
+  function openTab(tab) {
+    if (tab !== activeTab) trackFinanceTabOpened(tab);
+    setTab(tab);
+  }
+
+  /** @type {[any, Function]} */
   const [loanData, setLoanData] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [team, setTeam] = useState(null);
+  /** @type {any} */
+  const { team: sharedTeam } = useDataScope();
+  const marketBalance = useMarketBalance(team?.balance ?? null);
   // #2305: sæson-scoped præmie-resumé, server-beregnet via finance-report.
-  const [prizeSummary, setPrizeSummary] = useState({ seasonNumber: null, total: 0, raceCount: 0, allTimeTotal: 0, rows: [] });
-  const [reservedBalance, setReservedBalance] = useState(0);
-  const [forecast, setForecast] = useState(null);
+  const [prizeSummary, setPrizeSummary] = useState(
+    /** @type {{ seasonId: string | null, seasonNumber: number | null, total: number | null, raceCount: number | null, allTimeTotal: number | null, rows: any[] }} */
+    // Kontrol af d4382897: uden nogen sæson er præmietallene ukendte (streger), aldrig 0.
+    ({ seasonId: null, seasonNumber: null, total: null, raceCount: null, allTimeTotal: null, rows: [] }),
+  );
+  const [forecast, setForecast] = useState(/** @type {any} */ (null));
   const [forecastLoading, setForecastLoading] = useState(true);
   const [seasonsAhead, setSeasonsAhead] = useState(1);
+  // Kontrol af f28a0093: kun det nyeste prognose-opslag må lande (hurtige
+  // horisontskift), og en genindlæsning efter en lånehandling henter den valgte horisont.
+  const forecastSeq = useRef(0);
+  const seasonsAheadRef = useRef(1);
+  const horizonOpened = useRef(false);
   // #4011: sæsonskifte-opgørelsen (S2/S3-opstilling) til forecast-kortet.
-  const [seasonSwitch, setSeasonSwitch] = useState(null);
+  const [seasonSwitch, setSeasonSwitch] = useState(/** @type {any} */ (null));
+  // #9447 (okon2): sæsonens posteringer med after_balance til kurven og "Seneste døgn".
+  // `at` er tidspunktet for hentningen: "Seneste døgn" regnes fra det (render er ren).
+  const [seasonTxs, setSeasonTxs] = useState({ rows: /** @type {import("../components/finance/financeOverviewModel.ts").FinanceTx[]} */ ([]), at: 0 });
+  const [dayTxs, setDayTxs] = useState({ rows: [], at: 0 });
+  /** true = markedet er lukket (market_pause_level "all"); null = ukendt. */
+  const [marketClosed, setMarketClosed] = useState(/** @type {boolean | null} */ (null));
+  // Kontrol af e4c14870: serverens lånespærre for nye hold, spejlet (loanGate.ts).
+  const [loanGate, setLoanGate] = useState(/** @type {any} */ ({ status: "unknown" }));
+  // Kontrol af e4c14870: det nyeste prognoseopslag fejlede; det gamle svar vises ikke.
+  const [forecastError, setForecastError] = useState(false);
 
   // Onboarding v2 Slice 3 — tour-trin på /finance. #8069 T07: aktiveres fra
   // sidehovedets "Vis mig rundt" (første-besøgs-kortet over indholdet er væk, TASTE
   // F3: tip bor i rundvisningen); kortets løn- og lån-forklaring er to trin her. #986: tour peger nu på Overblik-fanens elementer
   // (balance-grid + gældsloft); transaktionshistorik flyttede til Historik-fanen.
+  // #9447 (okon2): rundvisningen startes fra spørgsmålstegnet i sidehovedet.
+  // Trinene peger på de tre nye kort på Overblik og fanerne.
   const tourSteps = useMemo(() => [
     {
       target: "[data-tour='finance-balance']",
@@ -133,14 +207,14 @@ export default function FinancePage() {
       body: t("tour.balance.body"),
     },
     {
-      target: "[data-tour='finance-debt-ceiling']",
-      title: t("tour.debtCeiling.title"),
-      body: t("tour.debtCeiling.body"),
-    },
-    {
-      target: "[data-tour='finance-balance']",
+      target: "[data-tour='finance-ledger']",
       title: t("hint.salary.title"),
       body: t("hint.salary.body"),
+    },
+    {
+      target: "[data-tour='finance-loans']",
+      title: t("tour.debtCeiling.title"),
+      body: t("tour.debtCeiling.body"),
     },
     {
       target: "[data-tour='finance-tabs']",
@@ -153,7 +227,51 @@ export default function FinancePage() {
     if (!forecastLoading && forecast) logEvent("feature_finance_forecast_card_viewed");
   }, [forecastLoading, forecast]);
 
+  // #4025: eventet ovenfor fyrer ved hver hentning (også ved ny horisont). Dette
+  // tæller besøg, hvor kortet blev vist.
+  const forecastViewLoggedRef = useRef(false);
+  useEffect(() => {
+    if (forecastViewLoggedRef.current || forecastLoading || !forecast || activeTab !== "overview") return;
+    forecastViewLoggedRef.current = true;
+    trackFinanceForecastViewed();
+  }, [forecastLoading, forecast, activeTab]);
+
+  // Kontrol af d4382897: et 429 er ikke en fejl. Siden venter på apiFetch' vindue og
+  // spørger så igen selv; der står ingen Prøv igen-knap imens, så der ikke kommer flere 429.
+  // Kontrol af 53618492: styringen lukkes ved unmount, og igangværende opslag ugyldiggøres,
+  // så et sent 429 ikke starter en ny timer.
+  const [forecastRetry] = useState(() => createForecastRetry({
+    now: () => Date.now(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (handle) => clearTimeout(/** @type {any} */ (handle)),
+  }));
+  const deferForecastRef = useRef(/** @type {null | ((res: any, seq: number, horizon: number) => boolean)} */ (null));
+  function deferForecastOn429(res, seq, horizon) {
+    const handled = forecastRetry.schedule(res, () => {
+      if (seq === forecastSeq.current) refetchForecast(horizon);
+    });
+    if (!handled) return false;
+    if (forecastRetry.isAlive()) {
+      setForecast(null);
+      setForecastError(false);
+      setForecastLoading(true);
+    }
+    return true;
+  }
+  useEffect(() => { deferForecastRef.current = deferForecastOn429; });
+  useEffect(() => {
+    const seqRef = forecastSeq;
+    forecastRetry.revive();
+    return () => {
+      seqRef.current += 1;
+      forecastRetry.dispose();
+    };
+  }, [forecastRetry]);
+
   async function refetchForecast(nextSeasonsAhead) {
+    forecastRetry.cancel();
+    const seq = ++forecastSeq.current;
+    let waiting = false;
     setForecastLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -161,11 +279,21 @@ export default function FinancePage() {
         `${API}/api/me/finance-forecast?seasonsAhead=${nextSeasonsAhead}`,
         { headers: { Authorization: `Bearer ${session.access_token}` } },
       );
-      if (res.ok) {
-        setForecast(res.data);
+      if (seq !== forecastSeq.current) return;
+      waiting = deferForecastOn429(res, seq, nextSeasonsAhead);
+      if (waiting) return;
+      // Kontrol af e4c14870: fejler det nyeste opslag, står det gamle svar ikke
+      // under den nye horisont; siden siger, at prognosen ikke kunne hentes.
+      setForecast(res.ok ? res.data : null);
+      setForecastError(!res.ok);
+    } catch (e) {
+      console.error("FinancePage forecast refetch failed", e);
+      if (seq === forecastSeq.current) {
+        setForecast(null);
+        setForecastError(true);
       }
     } finally {
-      setForecastLoading(false);
+      if (!waiting && seq === forecastSeq.current) setForecastLoading(false);
     }
   }
   const [seasons, setSeasons] = useState([]);
@@ -201,7 +329,7 @@ export default function FinancePage() {
   const [showLoanConfirm, setShowLoanConfirm] = useState(false);
 
   // Betal lån
-  const [repayId, setRepayId] = useState(null);
+  const [repayId, setRepayId] = useState(/** @type {string | null} */ (null));
   const [repayAmount, setRepayAmount] = useState(null);
   const [repaying, setRepaying] = useState(false);
 
@@ -212,6 +340,17 @@ export default function FinancePage() {
   function handleStartTour() {
     if (activeTab !== "overview") setTab("overview");
     startTour("finance");
+    trackFinanceTourStarted();
+  }
+
+  // #4025: ét lån tælles som begyndt, første gang der står et beløb.
+  const loanStartedRef = useRef(false);
+  function changeLoanAmount(value) {
+    if (value != null && !loanStartedRef.current) {
+      loanStartedRef.current = true;
+      trackFinanceLoanStarted(loanType);
+    }
+    setLoanAmount(value);
   }
 
   // #4068: loadAll er memoized (useCallback) så mount-effekten kan liste den
@@ -225,37 +364,46 @@ export default function FinancePage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     setLoadError(false);
+    // Kontrol af bbc4df76: nummeret tages før første await. Ellers kunne et gammelt
+    // kald (fx StrictMode-oprydning) få et højere nummer end det nye og vinde.
+    const forecastSeqAt = ++forecastSeq.current;
+    let forecastDeferred = false;
     try {
     const { data: { user } } = await supabase.auth.getUser();
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (finally rydder loading)
     if (!user) { return; }
     const { data: teamData } = await supabase.from("teams")
-      .select("id, name, balance, division").eq("user_id", user.id).maybeSingle();
+      .select("id, name, balance, division, transfer_frozen, created_at").eq("user_id", user.id).maybeSingle();
     if (!teamData) { return; }
     setTeam(teamData);
 
     const { data: { session } } = await supabase.auth.getSession();
     const authHeaders = { Authorization: `Bearer ${session.access_token}` };
-    const [loanRes, forecastRes, seasonSwitchRes, leadingRes, proxiesRes, seasonsRes] = await Promise.all([
+    // Tjekkes igen før prognosekaldet (som refetchForecast): er et nyere opslag
+    // startet under auth-opslagene, hentes prognosen ikke her.
+    const forecastCurrent = forecastSeqAt === forecastSeq.current;
+    const [loanRes, forecastRes, seasonSwitchRes, seasonsRes, pauseRes, gate] = await Promise.all([
       apiFetch(`${API}/api/finance/loans`, { headers: authHeaders }),
-      apiFetch(`${API}/api/me/finance-forecast`, { headers: authHeaders }),
+      forecastCurrent
+        ? apiFetch(`${API}/api/me/finance-forecast?seasonsAhead=${seasonsAheadRef.current}`, { headers: authHeaders })
+        : Promise.resolve(null),
       // #4011: S2/S3-opgørelsen — kilde til forecast-kortets
       // to-kolonne-visning (Overblik).
       apiFetch(`${API}/api/finance/season-switch-preview`, { headers: authHeaders }),
-      // #44: hent leading auktioner + proxies så vi kan vise reserveret balance
-      supabase.from("auctions")
-        .select("id, current_price")
-        .in("status", ["active", "extended"])
-        .eq("current_bidder_id", teamData.id),
-      supabase.from("auction_proxy_bids")
-        .select("auction_id, max_amount, auction:auction_id(status)")
-        .eq("team_id", teamData.id),
       // #986: alle holdets sæsoner til Historik-fanens sæsonvælger (erstatter det
       // tidligere statiske "aktiv sæson"-opslag til sæsonrapport-linket).
       // #2763: sæson 0 (bogførings-sæson, 0 løb) filtreres ud — samme diskriminator
       // som #2600 (.gt("number", 0)).
       supabase.from("seasons").select("id, number, status").gt("number", 0).order("number", { ascending: false }),
+      // #9479 (kontrol 17/12): samme kilde som serverens assertMarketOpen. Er markedet
+      // lukket, kan der ikke lånes, og "Max lån lige nu" står ikke.
+      supabase.from("auction_timing_config").select("market_pause_level").eq("id", 1).maybeSingle(),
+      // Kontrol af e4c14870: serverens lånespærre for nye hold (alder eller løbsdage).
+      loadLoanGate(supabase, teamData.id, teamData.created_at),
     ]);
+    setLoanGate(gate);
+    // Som serveren: ingen række = intet stop. Et fejlet opslag = ukendt, så tallet skjules.
+    setMarketClosed(pauseRes.error ? null : (pauseRes.data?.market_pause_level || "none") === "all");
 
     const allSeasons = seasonsRes.data || [];
     setSeasons(allSeasons);
@@ -274,34 +422,100 @@ export default function FinancePage() {
     // tre GET-kald blev FOER kastet videre til den ydre catch (setLoadError(true),
     // fuld side-fejl med retry) — grenen genindfoeres eksplicit, ellers ville en
     // offline-tilstand nu bare rendere en tavst tom side i stedet.
-    if (loanRes.networkError || forecastRes.networkError || seasonSwitchRes.networkError) {
+    if (loanRes.networkError || forecastRes?.networkError || seasonSwitchRes.networkError) {
       throw new Error("network");
     }
-    if (loanRes.ok) setLoanData(loanRes.data);
-    if (forecastRes.ok) {
-      setForecast(forecastRes.data);
-    } else {
-      setForecast(null);
+    // En fejlet genindlæsning må ikke lade de gamle lånetal stå (kontrol 17/12).
+    setLoanData(loanRes.ok ? loanRes.data : null);
+    // Et nyere horisontskift under genindlæsningen vinder (kontrol af f28a0093).
+    if (forecastRes && forecastSeqAt === forecastSeq.current) {
+      forecastDeferred = deferForecastRef.current?.(forecastRes, forecastSeqAt, seasonsAheadRef.current) ?? false;
+      if (!forecastDeferred) {
+        setForecast(forecastRes.ok ? forecastRes.data : null);
+        setForecastError(!forecastRes.ok);
+      }
     }
     if (seasonSwitchRes.ok) {
       setSeasonSwitch(seasonSwitchRes.data);
     } else {
       setSeasonSwitch(null);
     }
-    // #44/#3508: worst-case commitment = MAX(current_price, my_proxy_max) for
-    // leading + my_proxy_max for ikke-leading auktioner. Delt med Dashboard-
-    // headeren via lib/availableBalance.js så tallene aldrig kan drifte.
-    setReservedBalance(computeReservedBalance(leadingRes.data, proxiesRes.data));
+    // #44/#3508 (#9479): bindingen i bud læses af useMarketBalance som i sidemenuen;
+    // efter en lånehandling hentes holdet og bindingen igen der.
+    refreshMarketBalance();
 
     // #2305: præmie-kortet er sæson-scoped og server-beregnet. Genbruger
     // finance-report-endpointets prizes-blok (season-sum + antal løb + all-time)
     // i stedet for den tidligere ubegrænsede klient-side prize-query.
+    // #9447 (okon2, A1): saldoen over sæsonen læses af posteringernes after_balance.
+    // Fejler hentningen, står siden uden kurve og uden "Seneste døgn" (intet gættet tal).
+    // Posteringerne og finance-report hentes samtidig (kontrol 17/12): ingen af
+    // dem venter paa den anden.
+    const loadSeasonTxs = async () => {
+      if (!active) return;
+      try {
+        /** @type {import("../components/finance/financeOverviewModel.ts").FinanceTx[]} */
+        const rows = await readAll(() => supabase.from("finance_transactions")
+          .select("id, created_at, amount, after_balance, type, reason_code, race_id, description, metadata")
+          .eq("team_id", teamData.id)
+          .eq("season_id", active.id));
+        // readAll leverer id-orden. Bevar den for samtidige posteringer.
+        rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+        setSeasonTxs({ rows, at: Date.now() });
+      } catch (e) {
+        console.error("FinancePage season postings failed", e);
+        setSeasonTxs({ rows: [], at: 0 });
+      }
+    };
+
+    // "Seneste døgn" (kontrol 17/12): døgnets posteringer fra alle sæsoner (også den
+    // forrige, hvis skiftet var i døgnet) plus posteringerne på det seneste tidspunkt
+    // før døgnet (ankeret; flere kan have samme tidspunkt). Samme tidspunkt bruges til
+    // opslaget og til regningen, med en øvre grænse, så en postering, der lander
+    // under opslaget, ikke tælles med. Fejler et opslag, eller er der flere
+    // posteringer, end der hentes, står linjen ikke.
+    const DAY_LIMIT = 500;
+    const ANCHOR_LIMIT = 20;
+    const loadDayTxs = async () => {
+      const at = Date.now();
+      const until = new Date(at).toISOString();
+      const cutoff = new Date(at - 24 * 60 * 60 * 1000).toISOString();
+      const cols = "id, created_at, amount, after_balance, type, reason_code, race_id, description, metadata";
+      const [recentRes, anchorRes] = await Promise.all([
+        supabase.from("finance_transactions").select(cols).eq("team_id", teamData.id)
+          .gt("created_at", cutoff).lte("created_at", until)
+          .order("created_at", { ascending: true }).order("id", { ascending: true })
+          .limit(DAY_LIMIT),
+        supabase.from("finance_transactions").select(cols).eq("team_id", teamData.id)
+          .lte("created_at", cutoff)
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .limit(ANCHOR_LIMIT),
+      ]);
+      const recent = recentRes.data || [];
+      const before = anchorRes.data || [];
+      // Ankeret er alle posteringer på det seneste tidspunkt før døgnet. Fylder de
+      // hele hentningen, kan der være flere, og så står linjen ikke.
+      const anchorAt = Date.parse(String(before[0]?.created_at ?? ""));
+      const anchor = before.filter((row) => Date.parse(String(row.created_at ?? "")) === anchorAt);
+      if (recentRes.error || anchorRes.error || recent.length >= DAY_LIMIT || anchor.length >= ANCHOR_LIMIT) {
+        setDayTxs({ rows: [], at: 0 });
+        return;
+      }
+      setDayTxs({ rows: [...anchor, ...recent], at });
+    };
+
     const prizeSeason = active || allSeasons[0] || null;
-    if (prizeSeason) {
-      const reportRes = await apiFetch(
-        `${API}/api/teams/${teamData.id}/finance-report?seasonId=${prizeSeason.id}`,
-        { headers: authHeaders },
-      );
+    const [, , reportRes] = await Promise.all([
+      loadSeasonTxs(),
+      loadDayTxs().catch((e) => {
+        console.error("FinancePage last day postings failed", e);
+        setDayTxs({ rows: [], at: 0 });
+      }),
+      prizeSeason
+        ? apiFetch(`${API}/api/teams/${teamData.id}/finance-report?seasonId=${prizeSeason.id}`, { headers: authHeaders })
+        : Promise.resolve(null),
+    ]);
+    if (prizeSeason && reportRes) {
       // #5242: !reportRes.ok daekker allerede networkError (apiFetch saetter
       // ok:false ogsaa ved transportfejl), saa dette konvergerer uaendret med
       // den tidligere kastede fejl der ramte den ydre catch.
@@ -310,13 +524,17 @@ export default function FinancePage() {
         return;
       }
       const report = reportRes.data;
-      const prizes = report.prizes || { season_total: 0, race_count: 0, all_time_total: 0, rows: [] };
+      // Kontrol af e4c14870: mangler præmieblokken, er tallene ukendte (streger), ikke 0.
+      const prizes = report.prizes || null;
       setPrizeSummary({
+        seasonId: prizeSeason.id,
         seasonNumber: prizeSeason.number,
-        total: prizes.season_total || 0,
-        raceCount: prizes.race_count || 0,
-        allTimeTotal: prizes.all_time_total || 0,
-        rows: prizes.rows || [],
+        total: isAmount(prizes?.season_total) ? prizes.season_total : null,
+        // Kontrol af f28a0093: løbene tælles af rækkerne (hvert løb én gang); serverens
+        // race_count tæller også bonusposter uden løb.
+        raceCount: Array.isArray(prizes?.rows) ? raceCountOf(prizes.rows) : null,
+        allTimeTotal: isAmount(prizes?.all_time_total) ? prizes.all_time_total : null,
+        rows: Array.isArray(prizes?.rows) ? prizes.rows : [],
       });
     }
     } catch (e) {
@@ -325,7 +543,8 @@ export default function FinancePage() {
       console.error("FinancePage loadAll failed", e);
       setLoadError(true);
     } finally {
-      setForecastLoading(false);
+      // Et nyere horisont-opslag slukker selv sin indlæsning.
+      if (!forecastDeferred && forecastSeqAt === forecastSeq.current) setForecastLoading(false);
       setLoading(false);
     }
   }, []);
@@ -387,15 +606,80 @@ export default function FinancePage() {
     fetchTxPage(txPage + 1, true);
   }
 
-  // #3808: sorterbare kolonner på Løbspræmier-kortet, default nyeste først —
-  // hook FØR de tidlige loading/error-returns nedenfor, ellers brydes
-  // hook-rækkefølgen mellem renders.
-  const { rows: sortedPrizeRows, sort: prizeSort, sortDir: prizeSortDir, handleSort: handlePrizeSort } =
-    useTableSort(prizeSummary.rows, PRIZE_SORT_ACCESSORS, {
-      initialSort: "date",
-      initialDir: "desc",
-      descFirstKeys: PRIZE_SORT_DESC_FIRST_KEYS,
+  // #4025 (#9523): rytteropdelingen af præmierne hentes først, når præmielinjen
+  // foldes ud (include=prize_breakdown), og gemmes pr. sæson. Mens den hentes,
+  // står løbene uden ryttere; fejler den, prøves der igen ved næste udfoldning.
+  const [prizeBreakdownRows, setPrizeBreakdownRows] = useState(/** @type {Record<string, any[]>} */ ({}));
+  const prizeBreakdownRequested = useRef(new Set());
+  async function loadPrizeBreakdown(seasonId) {
+    if (!seasonId || !teamId || prizeBreakdownRequested.current.has(seasonId)) return;
+    prizeBreakdownRequested.current.add(seasonId);
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await apiFetch(`${API}/api/teams/${teamId}/finance-report?seasonId=${seasonId}&include=prize_breakdown`, {
+      headers: { Authorization: `Bearer ${session?.access_token}` },
     });
+    /** @type {any} */
+    const report = res.data;
+    const rows = res.ok ? report?.prizes?.rows : null;
+    // Et fejlet opslag gemmes ikke som en tom opdeling (kontrol 17/12). Serveren giver
+    // alle løb null, når opslaget fejler (api.js, finance-report); et enkelt løb uden
+    // præmieresultater er også null og er ikke en fejl. Mangler feltet, eller er alle
+    // løbs opdelinger null, prøves der igen ved næste udfoldning, og imens står kun
+    // løbenes summer.
+    const raceRows = Array.isArray(rows) ? rows.filter((row) => row?.race_id) : [];
+    const failed = !Array.isArray(rows)
+      || raceRows.some((row) => !("prize_breakdown" in row))
+      || (raceRows.length > 0 && raceRows.every((row) => row.prize_breakdown == null));
+    if (failed) {
+      prizeBreakdownRequested.current.delete(seasonId);
+      return;
+    }
+    setPrizeBreakdownRows((prev) => ({ ...prev, [seasonId]: rows }));
+  }
+
+  // #9447 (kontrol 17/12): præmierne i Historik følger sæsonvælgeren. En anden
+  // sæson end den aktive hentes fra finance-report for den sæson; resultatet gemmes
+  // med sin nøgle, så et gammelt svar aldrig vises under en ny sæson.
+  const [historyPrizes, setHistoryPrizes] = useState(/** @type {{ key: string, summary: any, error: boolean } | null} */ (null));
+  /** @type {any[]} */
+  const seasonList = seasons;
+  const activeSeasonId = seasonList.find((s) => s.status === "active")?.id ?? null;
+  const prizeSeasonKey = txCategory === "prizes" && teamId && historySeasonId && historySeasonId !== ALL_SEASONS
+    && historySeasonId !== activeSeasonId
+    ? historySeasonId
+    : null;
+  useEffect(() => {
+    if (!prizeSeasonKey || !teamId) return;
+    let cancelled = false;
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await apiFetch(`${API}/api/teams/${teamId}/finance-report?seasonId=${prizeSeasonKey}`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+      });
+      if (cancelled) return;
+      /** @type {any} */
+      const report = res.data;
+      const prizes = res.ok ? report?.prizes : null;
+      setHistoryPrizes({
+        key: prizeSeasonKey,
+        error: !prizes,
+        summary: prizes
+          ? {
+              seasonNumber: seasonList.find((s) => s.id === prizeSeasonKey)?.number ?? null,
+              total: isAmount(prizes.season_total) ? prizes.season_total : null,
+              raceCount: Array.isArray(prizes.rows) ? raceCountOf(prizes.rows) : null,
+              allTimeTotal: isAmount(prizes.all_time_total) ? prizes.all_time_total : null,
+              rows: Array.isArray(prizes.rows) ? prizes.rows : [],
+            }
+          : null,
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [prizeSeasonKey, teamId, seasonList]);
+
+  // #9447 (okon2): låste salg vises som én linje i balancekortet; hook FØR de
+  // tidlige loading/error-returns nedenfor, så hook-rækkefølgen er den samme.
+  const lockedSales = useLockedSales(/** @type {any} */ (team)?.balance);
 
   function showMsg(text, type = "success") {
     setMsg({ text, type });
@@ -424,6 +708,8 @@ export default function FinancePage() {
       }
       const result = res.data || {};
       if (res.ok) {
+        trackFinanceLoanConfirmed(loanType);
+        loanStartedRef.current = false;
         showMsg(t("msg.loanCreated", { amount: formatNumber(amount) }));
         setLoanAmount(null);
         setShowLoanConfirm(false);
@@ -436,7 +722,7 @@ export default function FinancePage() {
         const errText = result.errorCode
           ? renderBackendMessage({ code: result.errorCode, params: result.errorParams }, tBackend, result.error)
           : result.error || t("errors:generic.unknown");
-        showMsg(`${t("msg.errorPrefix")}${errText}`, "error");
+        showMsg(errText, "error"); // Kontrol af d4382897: tom errorPrefix viste nøglen rå
         setShowLoanConfirm(false);
       }
     } catch {
@@ -449,6 +735,7 @@ export default function FinancePage() {
 
   function handleTakeLoan(e) {
     e.preventDefault();
+    if (loanBlockReason) return;
     const amount = loanAmount;
     if (amount == null || amount < 1) return;
     // #2815: høj-gældsgrad-lån (≥50% af divisionens loft, computeLoanRiskSummary)
@@ -495,7 +782,7 @@ export default function FinancePage() {
         const errText = result.errorCode
           ? renderBackendMessage({ code: result.errorCode, params: result.errorParams }, tBackend, result.error)
           : result.error || t("errors:generic.unknown");
-        showMsg(`${t("msg.errorPrefix")}${errText}`, "error");
+        showMsg(errText, "error"); // Kontrol af d4382897: tom errorPrefix viste nøglen rå
       }
     } catch {
       showMsg(t("auth:error.connectionFailed"), "error");
@@ -520,9 +807,16 @@ export default function FinancePage() {
     </div>
   );
 
-  const activeLoans = (loanData?.loans || []).filter(l => l.status === "active");
+  // #9447: tom liste, når lånedata ikke er hentet; visningerne tjekker selv
+  // loanData, så siden aldrig siger "ingen aktive lån" uden at vide det.
+  // Kontrol af e4c14870: kendes lånene ikke (opslaget fejlede), står der aldrig "Ingen aktive lån".
+  const knownLoans = activeLoansOf(loanData);
+  const activeLoans = knownLoans ?? [];
   // #2304: total livstids-akkumuleret rente på tværs af aktive lån (gældskort-synlighed).
-  const totalAccruedInterest = activeLoans.reduce((sum, l) => sum + (l.accrued_interest || 0), 0);
+  // Kontrol af f28a0093: en ukendt rente på et lån gør summen ukendt (null), aldrig 0.
+  const totalAccruedInterest = activeLoans.some((l) => !isAmount(l.accrued_interest))
+    ? null
+    : activeLoans.reduce((sum, l) => sum + l.accrued_interest, 0);
   // #1948: vis kun spiller-takbare lån (kort/langt). 'reset' (rentefrit, admin-givet til
   // minus-spillere efter præmie-fjernelse) og 'emergency' (auto-nødlån) må aldrig kunne
   // vælges eller optages af spillere — backend afviser dem også, dette skjuler dem i UI.
@@ -531,12 +825,32 @@ export default function FinancePage() {
   const loanAmountNum = loanAmount ?? 0;
   // #1012: max_principal/max_fee/max_total_debt kommer fra backend (samme formel
   // som serverens loft-validering — ingen klient-kopi der kan drifte).
-  const maxPrincipal = selectedConfig?.max_principal ?? null;
+  // #9479 (kontrol 17/12): er markedet lukket, holdet frosset, eller kendes det ikke,
+  // kan der ikke lånes lige nu, og tallet står ikke (serveren afviser lånet).
+  /** @type {any} */
+  const teamInfo = team;
+  // Kontrol af e4c14870: også serverens lånespærre for nye hold (alder eller løbsdage)
+  // skal være klaret, før "Max lån lige nu" står (kun visningen; knappen blokeres ikke).
+  const canBorrowNow = marketClosed === false && !teamInfo?.transfer_frozen && loanGate?.status === "allowed";
+  // Kendt stop: årsagen står ved knappen. Ukendt status blokerer ikke (serveren afgør).
+  // Kontrol af d4382897: lånespærren for nye hold blokerer aldrig knappen. Klienten skjuler
+  // kun "Max lån lige nu"; serveren afgør lånet og sender sin egen besked (error.loanGate*),
+  // som vises i submitLoan, når den afviser.
+  const loanBlockReason = teamInfo?.transfer_frozen
+    ? t("loans.take.blockedFrozen")
+    : marketClosed === true
+      ? t("loans.take.blockedMarketClosed")
+      : null;
+  const maxPrincipal = canBorrowNow ? selectedConfig?.max_principal ?? null : null;
   const exceedsMax = maxPrincipal != null && loanAmountNum > maxPrincipal;
-  const debtHeadroom = loanData?.debt_ceiling != null
-    ? Math.max(0, loanData.debt_ceiling - (loanData?.total_debt || 0))
+  // #4025: pladsen under loftet er ikke det, man kan låne; gebyret tæller med.
+  const maxLoan = canBorrowNow ? maxLoanNow(configs) : null;
+  /** @type {any} */
+  const loanInfo = loanData;
+  const debtHeadroom = isAmount(loanInfo?.debt_ceiling) && isAmount(loanInfo?.total_debt)
+    ? Math.max(0, loanInfo.debt_ceiling - loanInfo.total_debt)
     : null;
-  const loanFeeNum = selectedConfig ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
+  const loanFeeNum = selectedConfig && isAmount(selectedConfig.origination_fee_pct) ? Math.round(loanAmountNum * selectedConfig.origination_fee_pct) : 0;
   // #2815: risk-summary for det INDTASTEDE beløb — driver LoanConfirmModal
   // (isHighDebt). #6935: rente-prognosen er fjernet (kunne vise forkerte tal).
   const loanRisk = computeLoanRiskSummary({
@@ -548,19 +862,73 @@ export default function FinancePage() {
   const loanLabel = (type) => t(`loans.types.${type}`, { defaultValue: type });
   const loanTermsTitle = t("loans.terms.title", { division: team?.division });
   const txLabel = (type) => t(`transactions.type.${type}`, { defaultValue: type });
+  // Postens navn: samme opslag som Historik-listen (#666), så "Seneste døgn" og
+  // historikken altid kalder en postering det samme.
+  const txName = (tx) => {
+    const resolved = resolveLegacyFinanceMessage(tx);
+    if (resolved.code) return renderBackendMessage(resolved, tBackend, txLabel(tx.type));
+    if (resolved.typeKey) return t(resolved.typeKey, { defaultValue: txLabel(tx.type) });
+    return resolved.fallback || txLabel(tx.type);
+  };
+
+  // #9447 (okon2): de tre kort på Overblik. Alt regnes i financeOverviewModel.ts,
+  // som aldrig gætter et tal; mangler et felt, står linjen ikke.
+  // Saldoen fra den fælles holdforespørgsel (samme som sidemenuen); null = ukendt, en streg.
+  const balanceNow = sharedTeam?.balance ?? team?.balance ?? null;
+  const balancePoints = balanceSeries(seasonTxs.rows, balanceNow, seasonTxs.at);
+  const lastDay = lastDayChange(dayTxs.rows, dayTxs.at);
+  const currentLedger = thisSeasonLedger(seasonSwitch, (prizeSummary.seasonId && prizeBreakdownRows[prizeSummary.seasonId]) || prizeSummary.rows, seasonTxs.rows, forecast?.inputs ?? null);
+  // Seneste løb (kontrol af f28a0093): løbet med den nyeste præmiepost og hele
+  // løbets beløb i sæsonen, ikke kun den nyeste post. Bonusposter uden løb tæller ikke.
+  const latest = latestRace(prizeSummary.rows);
+  const lastRace = latest
+    ? { raceId: latest.raceId, name: latest.name || t("prizeList.fallbackName"), amount: latest.amount }
+    : null;
+  const nextLedger = nextSeasonLedger(forecast, seasonSwitch?.season?.next_number ?? null);
+  // #4025: Overblikkets målinger går gennem financeEvents.ts, så den nye form
+  // sender de samme hændelser som den gamle. Fold-ud har ingen hændelse i
+  // kataloget endnu, så de sendes ikke; præmielinjens udfoldning henter dog
+  // rytteropdelingen (#9523).
+  const trackOverview = (event, props) => {
+    if (event === "line_open" && props?.line === "prize" && props?.season === "current") {
+      loadPrizeBreakdown(prizeSummary.seasonId);
+    }
+    if (event === "season_switch") {
+      trackFinanceColumnToggled(props?.season === "current" ? "this_season" : "next_season");
+    }
+  };
+  function loadHorizon(value) {
+    seasonsAheadRef.current = value;
+    setSeasonsAhead(value);
+    refetchForecast(value);
+  }
+  // Spillerens eget valg af antal sæsoner tælles; at folde Flere sæsoner ud gør ikke.
+  function changeHorizon(value) {
+    trackFinanceHorizonChanged(value);
+    loadHorizon(value);
+  }
 
   return (
     <div className="max-w-4xl mx-auto">
-      <OnboardingTour pageKey="finance" steps={tourSteps} />
+      <OnboardingTour pageKey="finance" steps={tourSteps}
+        onFinish={trackFinanceTourFinished} />
 
       <PageHeader
         title={t("page.title")}
+        // Kontrol af e4c14870: undertitlen fra main er tilbage (T1-skabelonen har en undertitel).
         subtitle={t("page.subtitle")}
+        actionsInTitleRow
         actions={
-          <Button variant="ghost" size="sm" onClick={handleStartTour}>
-            <BookOpenIcon size={14} aria-hidden="true" />
-            {t("hint.showTour")}
-          </Button>
+          // #9447 (okon2): kun titlen og spørgsmålstegnet, der starter rundvisningen.
+          <button
+            type="button"
+            onClick={handleStartTour}
+            aria-label={t("hint.showTour")}
+            title={t("hint.showTour")}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-cz text-cz-2 transition-colors duration-150 hover:text-cz-1 focus-visible:outline-2 focus-visible:outline-cz-accent"
+          >
+            <HelpCircleIcon size={20} />
+          </button>
         }
       />
 
@@ -578,9 +946,9 @@ export default function FinancePage() {
         </div>
       )}
 
-      <Tabs value={activeTab} onChange={setTab} className="mt-1">
+      <Tabs value={activeTab} onChange={openTab} className="mt-1">
         <div data-tour="finance-tabs">
-          <TabList label={t("page.title")} className="mb-4">
+          <TabList label={t("page.title")} className="mb-[10px]">
             <Tab value="overview">{t("tabs.overview")}</Tab>
             <Tab value="loans">{t("tabs.loans")}</Tab>
             <Tab value="sponsors">{t("tabs.sponsors")}</Tab>
@@ -590,155 +958,98 @@ export default function FinancePage() {
 
         {/* ───────────────────────────── Overblik ───────────────────────────── */}
         <TabPanel value="overview">
-          {/* Balance + gæld + præmier */}
-          <div data-tour="finance-balance" className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
-            <Card className="p-5">
-              <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">{t("balance.label")}</p>
-              <p className={`font-mono font-bold text-2xl ${(team?.balance || 0) >= 0 ? "text-cz-accent-t" : "text-cz-danger"}`}>
-                {formatNumber(team?.balance || 0)} CZ$
-              </p>
-              {/* #6181 (udgave A): saldoen er det holdet kan bruge; laaste salgspenge staar under den. */}
-              <LockedSalesLine refreshKey={/** @type {any} */ (team)?.balance} className="text-cz-2 text-xs mt-1" />
-              <p className="text-cz-3 text-xs mt-1">{t("balance.division", { division: team?.division })}</p>
-              {reservedBalance > 0 && (
-                <p className="text-cz-3 text-xs mt-2 leading-snug">
-                  {t("balance.available", { value: formatNumber(Math.max(0, (team?.balance || 0) - reservedBalance)) })}<br />
-                  <span className="text-cz-2">{t("balance.lockedInBids", { value: formatNumber(reservedBalance) })}</span>
-                </p>
-              )}
-            </Card>
-            <Card data-tour="finance-debt-ceiling" className="p-5">
-              <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">{t("debt.label")}</p>
-              <p className={`font-mono font-bold text-2xl ${(loanData?.total_debt || 0) > 0 ? "text-cz-danger" : "text-cz-3"}`}>
-                {formatNumber(loanData?.total_debt || 0)} CZ$
-              </p>
-              {loanData?.debt_ceiling && (
-                <p className="text-cz-3 text-xs mt-1">
-                  {t("debt.ceiling", { value: formatNumber(loanData.debt_ceiling) })}
-                </p>
-              )}
-              {debtHeadroom != null && (
-                <p className="text-cz-3 text-xs mt-2 leading-snug">
-                  {t("debt.headroom", { value: formatNumber(debtHeadroom) })}
-                </p>
-              )}
-              {/* #2304: total livstids-akkumuleret rente på tværs af aktive lån —
-                  synlighed for at et lån man ikke afdrager bliver dyrere. */}
-              {totalAccruedInterest > 0 && (
-                <p className="text-cz-warning text-xs mt-1">
-                  {t("debt.accruedInterest", { value: formatNumber(totalAccruedInterest) })}
-                </p>
-              )}
-            </Card>
-            <Card className="col-span-2 md:col-span-1 p-5">
-              <p className="text-cz-3 text-xs uppercase tracking-wider mb-1">
-                {prizeSummary.seasonNumber != null
-                  ? t("prize.label", { season: prizeSummary.seasonNumber })
-                  : t("prize.labelNoSeason")}
-              </p>
-              <p className={`font-mono font-bold text-2xl ${prizeSummary.total > 0 ? "text-cz-success" : "text-cz-3"}`}>
-                {prizeSummary.total > 0 ? "+" : ""}{formatNumber(prizeSummary.total)} CZ$
-              </p>
-              <p className="text-cz-3 text-xs mt-1">{t("prize.raceCount", { count: prizeSummary.raceCount })}</p>
-              <p className="text-cz-3 text-xs mt-1">{t("prize.allSeasons", { amount: formatNumber(prizeSummary.allTimeTotal) })}</p>
-            </Card>
+          {/* #9447 (ejerens tegning okon2): hvad har jeg, hvad får jeg, hvad skylder jeg.
+              Samme rækkefølge på computer; kort 1 og 2 står side om side. */}
+          <div className="flex flex-col gap-[10px]">
+            <div className={`grid grid-cols-[minmax(0,1fr)] gap-[10px] md:grid-cols-2 md:items-start [&>*]:min-w-0 ${LEDGER_LAYOUT === "both" ? "lg:grid-cols-[minmax(0,1fr)]" : ""}`}>
+              <FinanceBalanceCard
+                balance={balanceNow}
+                market={marketBalance}
+                division={team?.division ?? null}
+                points={balancePoints}
+                lastDay={lastDay}
+                lockedSales={lockedSales}
+                txLabel={txName}
+                lastRace={lastRace}
+                onTrack={trackOverview}
+              />
+              <I18nReadyGate ns="dashboard">
+                <div data-tour="finance-ledger">
+                  <FinanceLedgerCard
+                    nextSeasonNumber={seasonSwitch?.season?.next_number ?? null}
+                    current={currentLedger}
+                    next={nextLedger}
+                    horizon={seasonsAhead}
+                    onHorizon={changeHorizon}
+                    forecastRows={seasonsAhead > 1 ? forecast?.forecasts ?? [] : []}
+                    forecastSummary={seasonsAhead > 1 ? forecast?.summary ?? null : null}
+                    onMoreSeasons={() => {
+                      // Første udfoldning henter 2 sæsoner; vælger spilleren 1, bliver det ved det.
+                      if (!horizonOpened.current && seasonsAhead < 2) loadHorizon(2);
+                      horizonOpened.current = true;
+                    }}
+                    onTrack={trackOverview}
+                    forecastLoading={forecastLoading}
+                    forecastError={forecastError}
+                    onForecastRetry={() => loadHorizon(seasonsAheadRef.current)}
+                    layout={LEDGER_LAYOUT}
+                    initialSeason={LEDGER_START}
+                  />
+                </div>
+              </I18nReadyGate>
+            </div>
+            <FinanceWarnings warnings={forecast?.warnings} />
+            <div data-tour="finance-loans">
+              <FinanceLoanSummary loanData={loanData} accruedInterest={totalAccruedInterest} maxLoan={maxLoan} onOpenTab={openTab} />
+            </div>
           </div>
-
-          {/* #6181: een linje pr. laast salg; intet laast = intet vist. */}
-          <LockedSaleEscrows refreshKey={/** @type {any} */ (team)?.balance} />
-
-          {/* #986: én-linjes lån-resumé — fuld lån-administration på Lån-fanen */}
-          <Card className="p-4 mb-4 flex items-center justify-between gap-3">
-            <p className="text-cz-2 text-sm">
-              {activeLoans.length === 0
-                ? t("loanSummary.none")
-                : `${t("loanSummary.active", { count: activeLoans.length })} · ${t("loanSummary.owed", { value: formatNumber(loanData?.total_debt || 0) })}`}
-            </p>
-            {activeLoans.length > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => setTab("loans")}>{t("loanSummary.view")}</Button>
-            )}
-          </Card>
-
-          {/* Slice 07g · Næste sæsons forecast + risk-tier.
-              #4011: seasonSwitch tilføjer This season (S2)/Next season (S3)-
-              kolonnerne — undefined indtil egen fetch lander, hvorefter
-              kortet selv skifter til to-kolonne-visning (progressive
-              enhancement, ingen ekstra loading-gate her). */}
-          <I18nReadyGate ns="dashboard">
-            <FinanceForecastCard
-              forecast={forecast}
-              loading={forecastLoading}
-              seasonsAhead={seasonsAhead}
-              onSeasonsAheadChange={(value) => {
-                setSeasonsAhead(value);
-                refetchForecast(value);
-              }}
-              seasonSwitch={seasonSwitch}
-            />
-          </I18nReadyGate>
-
-          {/* Løbspræmier — #3808: sorterbar tabel, default nyeste først (matcher
-              Historik-fanens dato-orden i stedet for at modsige den med beløbs-orden). */}
-          {prizeSummary.rows.length > 0 && (
-            <Card className="p-5 mb-4">
-              <h2 className="text-cz-1 font-semibold text-sm mb-3">{t("prizeList.title")}</h2>
-              <div className="overflow-x-auto">
-                <table data-sortable className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-cz-border">
-                      <th className="px-3 py-2 text-start text-cz-3 font-normal">{t("prizeList.header.race")}</th>
-                      <SortableTh sortKey="date" sort={prizeSort} sortDir={prizeSortDir} onSort={handlePrizeSort}
-                        className="px-3 py-2 text-start">{t("prizeList.header.date")}</SortableTh>
-                      <SortableTh sortKey="amount" sort={prizeSort} sortDir={prizeSortDir} onSort={handlePrizeSort}
-                        className="px-3 py-2 text-end">{t("prizeList.header.amount")}</SortableTh>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {/* #1131: løbsnavne fik 690+ dead clicks (Clarity 5/6-12/6) — spillere forventer
-                        navigation. Hele rækken er stadig ét klikmål til løbet når race_id findes
-                        (bevaret uændret ved konverteringen til sorterbar tabel). */}
-                    {sortedPrizeRows.map(tx => {
-                      const clickable = Boolean(tx.race_id);
-                      return (
-                        <tr
-                          key={tx.id}
-                          onClick={clickable ? () => navigate(`/races/${tx.race_id}`) : undefined}
-                          onKeyDown={clickable ? (e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              navigate(`/races/${tx.race_id}`);
-                            }
-                          } : undefined}
-                          tabIndex={clickable ? 0 : undefined}
-                          role={clickable ? "link" : undefined}
-                          title={clickable ? t("prizeList.viewRace") : undefined}
-                          className={`border-b border-cz-border last:border-0 ${clickable
-                            ? "cursor-pointer hover:bg-cz-subtle/60 focus-visible:bg-cz-subtle/60 focus-visible:outline-hidden"
-                            : ""}`}
-                        >
-                          <td className="px-3 py-2 text-cz-2 font-medium max-w-0 w-full truncate">
-                            {tx.race_name || tx.description || t("prizeList.fallbackName")}
-                          </td>
-                          <td className="px-3 py-2 text-cz-3 whitespace-nowrap">{timeAgo(tx.created_at)}</td>
-                          <td className="px-3 py-2 text-end font-mono font-bold text-cz-success whitespace-nowrap">
-                            +{formatNumber(tx.amount || 0)} CZ$
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
         </TabPanel>
 
         {/* ───────────────────────────── Lån ───────────────────────────── */}
         <TabPanel value="loans">
+          {/* #9447 (okon2): gæld, loft, plads under loftet og renten er flyttet hertil fra Overblik. */}
+          <Card data-tour="finance-debt-ceiling" className="p-[14px] mb-4">
+            <h2 className="text-cz-1 text-[15px] leading-[22px] font-semibold">{t("debt.label")}</h2>
+            <DebtAmount loanData={loanData} />
+            {isAmount(loanData?.debt_ceiling) && (
+              <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums mt-1">
+                {t("debt.ceiling", { value: formatNumber(loanData.debt_ceiling) })}
+              </p>
+            )}
+            {/* Som før: pladsen under loftet (loft minus gæld). Gebyret tæller med, så det
+                er ikke det samme som det, man kan låne; det står på linjen herunder. */}
+            {debtHeadroom != null && (
+              <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
+                {t("debt.headroom", { value: formatNumber(debtHeadroom) })}
+              </p>
+            )}
+            {/* #4025: det, man kan låne lige nu (gebyret tæller med), ikke pladsen under loftet. */}
+            {maxLoan != null && (
+              <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums">
+                {t("loans.take.maxBorrowable", { value: formatNumber(maxLoan) })}
+              </p>
+            )}
+            {/* #2304: påløbet rente på de aktive lån. */}
+            {totalAccruedInterest != null && totalAccruedInterest > 0 && (
+              <p className="text-cz-warning-t text-[13px] leading-[18px] tabular-nums">
+                {t("debt.accruedInterest", { value: formatNumber(totalAccruedInterest) })}
+              </p>
+            )}
+            {/* Næste sæsons rente står her ved lånene, ikke som et minus i regnskabet. */}
+            {Number(forecast?.projected_loan_interest) !== 0 && forecast?.projected_loan_interest != null && (
+              <p className="text-cz-2 text-[13px] leading-[18px] tabular-nums mt-2">
+                {t("dashboard:forecast.row.loanInterest")}: {formatNumber(Math.abs(forecast.projected_loan_interest))} CZ$.{" "}
+                {t("dashboard:forecast.loanInterestDetail")}
+              </p>
+            )}
+          </Card>
+
           {/* Aktive lån */}
           <Card className="p-5 mb-4">
             <h2 className="text-cz-1 font-semibold text-sm mb-4">{t("loans.active.title")}</h2>
-            {activeLoans.length === 0 ? (
+            {knownLoans == null ? (
+              <p className="text-cz-3 text-sm">{t("debt.unavailable")}</p>
+            ) : activeLoans.length === 0 ? (
               <p className="text-cz-3 text-sm">{t("loans.active.empty")}</p>
             ) : (
               <div className="flex flex-col gap-3">
@@ -746,33 +1057,48 @@ export default function FinancePage() {
                   // #44: maxRepay = MIN(available_balance, amount_remaining). Penge låst i
                   // bud kan ikke bruges til at betale gæld (ellers ville auktioner kunne
                   // gå i minus ved finalization).
-                  const availableBalance = Math.max(0, (team?.balance || 0) - reservedBalance);
-                  const maxRepay = Math.min(availableBalance, loan.amount_remaining);
-                  const repayPct = Math.min(100, Math.round((loan.amount_remaining / ((loan.principal || 1) + (loan.origination_fee || 0))) * 100));
+                  // Kontrol af f28a0093: er bindingen ukendt, faldes der ikke tilbage
+                  // til den rå saldo; så står intet maksimum (maxRepay = null).
+                  const spendable = marketBalance?.reservationKnown && marketBalance.value != null
+                    ? Math.max(0, marketBalance.value)
+                    : null;
+                  const maxRepay = spendable == null || loan.amount_remaining == null
+                    ? null
+                    : Math.min(spendable, loan.amount_remaining);
+                  // Kontrol af e4c14870: et beløb over et kendt maksimum afvises i feltet.
+                  const repayTooHigh = repayId === loan.id && maxRepay != null && repayAmount != null && repayAmount > maxRepay;
+                  const repayErrorId = `finance-repay-error-${loan.id}`;
+                  const repayPct = isAmount(loan.amount_remaining) && isAmount(loan.principal)
+                    ? Math.min(100, Math.round((loan.amount_remaining / ((loan.principal || 1) + (loan.origination_fee || 0))) * 100))
+                    : null;
                   return (
                     <Card key={loan.id} className="bg-cz-subtle p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div>
-                          <p className="text-cz-1 font-medium text-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 mb-3">
+                        <div className="min-w-0">
+                          <p className="text-cz-1 font-medium text-sm break-words">
                             {loanLabel(loan.loan_type)}
                           </p>
                           <p className="text-cz-3 text-xs mt-0.5">{t("loans.active.createdAt", { when: timeAgo(loan.created_at) })}</p>
                         </div>
-                        <div className="text-right">
-                          <p className="text-cz-danger font-mono font-bold text-sm">
-                            {formatNumber(loan.amount_remaining || 0)} CZ$
+                        <div className="min-w-0 text-right">
+                          <p className="text-cz-danger font-mono font-bold text-sm break-words">
+                            {isAmount(loan.amount_remaining) ? `${formatNumber(loan.amount_remaining)} CZ$` : <UnknownAmount />}
                           </p>
                           <p className="text-cz-3 text-xs">{t("loans.active.remaining")}</p>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2 mb-3 text-center">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-center [&>*]:min-w-0 [&_p]:break-words">
                         <div>
-                          <p className="text-cz-2 font-mono text-xs">{formatNumber(loan.principal || 0)}</p>
+                          <p className="text-cz-2 font-mono text-xs">{isAmount(loan.principal) ? formatNumber(loan.principal) : <UnknownAmount />}</p>
                           <p className="text-cz-3 text-xs">{t("loans.active.principal")}</p>
                         </div>
                         <div>
+                          {isAmount(loan.interest_rate) ? (
                           <p className="text-cz-2 font-mono text-xs">{(loan.interest_rate * 100).toFixed(0)}%</p>
+                          ) : (
+                            <p className="text-cz-2 font-mono text-xs"><UnknownAmount /></p>
+                          )}
                           <p className="text-cz-3 text-xs">{t("loans.active.interestPerSeason")}</p>
                         </div>
                         <div>
@@ -782,27 +1108,36 @@ export default function FinancePage() {
                         {/* #2304: livstids-akkumuleret rente, synlig så spilleren ser at et
                             lån man ikke afdrager bliver dyrere. */}
                         <div>
-                          <p className="text-cz-warning font-mono text-xs">{formatNumber(loan.accrued_interest || 0)}</p>
+                          <p className="text-cz-warning font-mono text-xs">{isAmount(loan.accrued_interest) ? formatNumber(loan.accrued_interest) : <UnknownAmount />}</p>
                           <p className="text-cz-3 text-xs">{t("loans.active.accruedInterest")}</p>
                         </div>
                       </div>
 
                       {/* Progress bar — andel restgæld */}
-                      <div className="mb-3">
-                        <ProgressMeter value={repayPct} tone="danger" ariaLabel={t("loans.active.remaining")} />
-                      </div>
+                      {repayPct != null && (
+                        <div className="mb-3">
+                          <ProgressMeter value={repayPct} tone="danger" ariaLabel={t("loans.active.remaining")} />
+                        </div>
+                      )}
 
                       {repayId === loan.id ? (
+                        <div>
+                        {/* Kontrol af f28a0093: afdragsfeltet har en rigtig label. */}
+                        <label htmlFor={`finance-repay-${loan.id}`} className="block text-cz-3 text-xs mb-1 break-words">
+                          {t("loans.active.repayAmountLabel")}
+                        </label>
                         <div className="flex gap-2 items-start">
-                          <AmountInput value={repayAmount}
+                          <AmountInput id={`finance-repay-${loan.id}`} value={repayAmount}
                             onValueChange={v => setRepayAmount(v)}
-                            placeholder={maxRepay > 0
+                            aria-invalid={repayTooHigh || undefined}
+                            aria-describedby={repayTooHigh ? repayErrorId : undefined}
+                            placeholder={maxRepay != null && maxRepay > 0
                               ? t("loans.active.startRepayMaxPlaceholder", { value: formatNumber(maxRepay) })
                               : t("loans.active.repayPlaceholder")}
                             wrapperClassName="flex-1"
                             className={`${controlClass({ size: "sm" })} w-full`} />
                           <Button variant="primary" size="sm" onClick={() => handleRepay(loan.id, repayAmount)}
-                            disabled={repaying || repayAmount == null || repayAmount < 1}>
+                            disabled={repaying || repayAmount == null || repayAmount < 1 || repayTooHigh}>
                             {repaying ? t("loans.active.repayingBtn") : t("loans.active.repayBtn")}
                           </Button>
                           <Button variant="ghost" size="sm"
@@ -811,11 +1146,17 @@ export default function FinancePage() {
                             <XIcon size={14} aria-hidden />
                           </Button>
                         </div>
+                        {repayTooHigh && (
+                          <p id={repayErrorId} role="alert" className="text-cz-danger text-xs mt-1 break-words">
+                            {t("loans.active.repayExceedsMax", { value: formatNumber(maxRepay) })}
+                          </p>
+                        )}
+                        </div>
                       ) : (
                         <RepayButton
                           maxRepay={maxRepay}
                           t={t}
-                          onStart={() => { setRepayId(loan.id); setRepayAmount(maxRepay > 0 ? maxRepay : null); }}
+                          onStart={() => { setRepayId(loan.id); setRepayAmount(/** @type {any} */ (maxRepay != null && maxRepay > 0 ? maxRepay : null)); }}
                         />
                       )}
                     </Card>
@@ -828,23 +1169,28 @@ export default function FinancePage() {
           {/* Optag lån */}
           <Card className="p-5 mb-4">
             <h2 className="text-cz-1 font-semibold text-sm mb-4">{t("loans.take.title")}</h2>
-            {configs.length === 0 ? (
+            {/* Kontrol af f28a0093: et fejlet opslag er ikke "ingen konfiguration". */}
+            {!loanData ? (
+              <p className="text-cz-3 text-sm">{t("debt.unavailable")}</p>
+            ) : configs.length === 0 ? (
               <p className="text-cz-3 text-sm">{t("loans.take.noConfig", { division: team?.division })}</p>
             ) : (
               <form onSubmit={handleTakeLoan}>
-                <div className="grid grid-cols-2 gap-3 mb-4">
+                {/* #9479 (kontrol 17/12): labels er koblet til felterne, og lange navne og
+                    beløb kan bryde (én kolonne på smalle skærme). */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 [&>*]:min-w-0">
                   <div>
-                    <label className="block text-cz-3 text-xs mb-1">{t("loans.take.typeLabel")}</label>
-                    <Select value={loanType} onChange={e => setLoanType(e.target.value)} className="w-full">
+                    <label htmlFor="finance-loan-type" className="block text-cz-3 text-xs mb-1 break-words">{t("loans.take.typeLabel")}</label>
+                    <Select id="finance-loan-type" value={loanType} onChange={e => setLoanType(e.target.value)} className="w-full">
                       {configs.map(c => (
                         <option key={c.loan_type} value={c.loan_type}>{loanLabel(c.loan_type)}</option>
                       ))}
                     </Select>
                   </div>
                   <div>
-                    <label className="block text-cz-3 text-xs mb-1">{t("loans.take.amountLabel")}</label>
-                    <AmountInput value={loanAmount}
-                      onValueChange={v => setLoanAmount(v)}
+                    <label htmlFor="finance-loan-amount" className="block text-cz-3 text-xs mb-1 break-words">{t("loans.take.amountLabel")}</label>
+                    <AmountInput id="finance-loan-amount" value={loanAmount}
+                      onValueChange={changeLoanAmount}
                       placeholder={t("loans.take.amountPlaceholder")}
                       className={`${controlClass()} w-full`} />
                   </div>
@@ -854,14 +1200,21 @@ export default function FinancePage() {
                 {maxPrincipal != null && (
                   maxPrincipal > 0 ? (
                     <div className="flex items-center justify-between gap-2 -mt-2 mb-4">
-                      <p className="text-cz-3 text-xs leading-snug">
-                        {t("loans.take.maxBorrowable", { value: formatNumber(maxPrincipal) })}
+                      <p className="min-w-0 break-words text-cz-3 text-xs leading-snug">
+                        {/* Den valgte lånetypes max, under sit eget navn: "Max lån lige nu"
+                            øverst er det største på tværs af lånetyperne. */}
+                        {t("loans.take.maxForType", { value: formatNumber(maxPrincipal) })}
                         <br />
                         <span className="text-cz-2">
+                          {/* Kontrol af e4c14870: ukendt gebyr, gæld eller loft er en streg, aldrig 0. */}
                           {t("loans.take.maxBorrowableDetail", {
-                            fee: formatNumber(selectedConfig.max_fee || 0),
-                            total: formatNumber(selectedConfig.max_total_debt || 0),
-                            ceiling: formatNumber(selectedConfig.debt_ceiling || 0),
+                            fee: isAmount(selectedConfig.max_fee) ? formatNumber(selectedConfig.max_fee) : "–",
+                            // Kontrol af d4382897: serverens max_total_debt er kun det nye lån med
+                            // gebyr. Teksten siger, hvad gælden rammer, så den nuværende gæld lægges til.
+                            total: isAmount(selectedConfig.max_total_debt) && isAmount(loanInfo?.total_debt)
+                              ? formatNumber(loanInfo.total_debt + selectedConfig.max_total_debt)
+                              : "–",
+                            ceiling: isAmount(selectedConfig.debt_ceiling) ? formatNumber(selectedConfig.debt_ceiling) : "–",
                           })}
                         </span>
                       </p>
@@ -871,14 +1224,14 @@ export default function FinancePage() {
                           iøjnefaldende handling på siden. Selve friktionen ved høj
                           gældsgrad sidder i LoanConfirmModal (nedenfor), ikke her. */}
                       <Button type="button" variant="ghost" size="sm"
-                        onClick={() => setLoanAmount(maxPrincipal)}
+                        onClick={() => changeLoanAmount(maxPrincipal)}
                         className="shrink-0 text-cz-3">
                         {t("loans.take.useMax")}
                       </Button>
                     </div>
                   ) : (
                     <p className="text-cz-danger text-xs -mt-2 mb-4 leading-snug">
-                      {t("loans.take.maxZero", { ceiling: formatNumber(selectedConfig.debt_ceiling || 0) })}
+                      {t("loans.take.maxZero", { ceiling: isAmount(selectedConfig.debt_ceiling) ? formatNumber(selectedConfig.debt_ceiling) : "–" })}
                     </p>
                   )
                 )}
@@ -887,19 +1240,27 @@ export default function FinancePage() {
                   <div className="bg-cz-subtle border border-cz-border rounded-cz p-3 mb-4">
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div>
+                        {isAmount(selectedConfig.origination_fee_pct) ? (
                         <p className="text-cz-3">{t("loans.take.feeLabel", { pct: (selectedConfig.origination_fee_pct * 100).toFixed(0) })}</p>
+                        ) : (
+                          <p className="text-cz-3">{t("loans.take.feeLabel", { pct: "–" })}</p>
+                        )}
                         <p className="text-cz-2 font-mono mt-0.5">
-                          {t("loans.take.feeValue", { value: formatNumber(loanFeeNum) })}
+                          {isAmount(selectedConfig.origination_fee_pct) ? t("loans.take.feeValue", { value: formatNumber(loanFeeNum) }) : <UnknownAmount />}
                         </p>
                       </div>
                       <div>
                         <p className="text-cz-3">{t("loans.take.interestLabel")}</p>
+                        {isAmount(selectedConfig.interest_rate_pct) ? (
                         <p className="text-cz-2 font-mono mt-0.5">{t("loans.take.interestValue", { pct: (selectedConfig.interest_rate_pct * 100).toFixed(0) })}</p>
+                        ) : (
+                          <p className="text-cz-2 font-mono mt-0.5"><UnknownAmount /></p>
+                        )}
                       </div>
                       <div>
                         <p className="text-cz-3">{t("loans.take.totalLabel")}</p>
                         <p className="text-cz-accent-t font-mono mt-0.5">
-                          {t("loans.take.totalValue", { value: formatNumber(loanRisk.totalOwed) })}
+                          {isAmount(selectedConfig.origination_fee_pct) ? t("loans.take.totalValue", { value: formatNumber(loanRisk.totalOwed) }) : <UnknownAmount />}
                         </p>
                       </div>
                     </div>
@@ -911,10 +1272,8 @@ export default function FinancePage() {
                   </div>
                 )}
 
-                <Button type="submit" variant="primary" fullWidth
-                  disabled={takingLoan || !loanAmount || exceedsMax}>
-                  {takingLoan ? t("loans.take.processing") : t("loans.take.submit")}
-                </Button>
+                <TakeLoanSubmit t={t} busy={takingLoan} blockReason={loanBlockReason}
+                  disabled={takingLoan || !loanAmount || exceedsMax} />
               </form>
             )}
           </Card>
@@ -948,10 +1307,10 @@ export default function FinancePage() {
                 rowKey={(/** @type {any} */ c) => `${c.division}-${c.loan_type}`}
                 columns={[
                   { key: "loan_type", header: t("loans.terms.headers.type"), sticky: true, render: (/** @type {any} */ c) => <span className="font-medium text-cz-1">{loanLabel(c.loan_type)}</span> },
-                  { key: "origination_fee_pct", header: t("loans.terms.headers.fee"), numeric: true, render: (/** @type {any} */ c) => formatNumber(c.origination_fee_pct, { style: "percent", maximumFractionDigits: 0 }) },
-                  { key: "interest_rate_pct", header: t("loans.terms.headers.interest"), numeric: true, render: (/** @type {any} */ c) => formatNumber(c.interest_rate_pct, { style: "percent", maximumFractionDigits: 0 }) },
+                  { key: "origination_fee_pct", header: t("loans.terms.headers.fee"), numeric: true, render: (/** @type {any} */ c) => isAmount(c.origination_fee_pct) ? formatNumber(c.origination_fee_pct, { style: "percent", maximumFractionDigits: 0 }) : <UnknownAmount /> },
+                  { key: "interest_rate_pct", header: t("loans.terms.headers.interest"), numeric: true, render: (/** @type {any} */ c) => isAmount(c.interest_rate_pct) ? formatNumber(c.interest_rate_pct, { style: "percent", maximumFractionDigits: 0 }) : <UnknownAmount /> },
                   { key: "seasons", header: t("loans.terms.headers.seasons"), numeric: true },
-                  { key: "debt_ceiling", header: t("loans.terms.headers.debtCeiling"), numeric: true, render: (/** @type {any} */ c) => `${formatNumber(c.debt_ceiling || 0)} CZ$` },
+                  { key: "debt_ceiling", header: t("loans.terms.headers.debtCeiling"), numeric: true, render: (/** @type {any} */ c) => isAmount(c.debt_ceiling) ? `${formatNumber(c.debt_ceiling)} CZ$` : <UnknownAmount /> },
                 ]}
               />
             </Card>
@@ -974,7 +1333,10 @@ export default function FinancePage() {
                   transaktionslisten nedenunder — "Alle" (default) viser al
                   historik uden sæson-filter. */}
               <Select id="finance-history-season" size="sm" value={historySeasonId}
-                onChange={e => setHistorySeasonId(e.target.value)} className="w-auto">
+                onChange={e => {
+                  trackFinanceHistorySeason(e.target.value, seasons);
+                  setHistorySeasonId(e.target.value);
+                }} className="w-auto">
                 <option value={ALL_SEASONS}>{t("history.allSeasons")}</option>
                 {seasons.map(s => (
                   <option key={s.id} value={s.id}>
@@ -993,6 +1355,19 @@ export default function FinancePage() {
             </div>
           )}
 
+          {/* #9447 (okon2): løbspræmierne og præmierne for alle sæsoner står under filteret
+              Præmier. Kortet følger sæsonvælgeren ("Alle" og den aktive sæson: den aktive
+              sæsons præmier) og står også, når sæsonen ingen præmier har, så summen for
+              alle sæsoner aldrig forsvinder (kontrol 17/12). */}
+          {txCategory === "prizes" && (() => {
+            if (!prizeSeasonKey) return <FinancePrizeTable summary={prizeSummary} timeAgo={timeAgo} />;
+            if (historyPrizes?.key !== prizeSeasonKey) return null;
+            if (historyPrizes.error) {
+              return <p role="alert" className="mb-4 text-cz-danger text-xs">{t("history.txLoadError")}</p>;
+            }
+            return <FinancePrizeTable summary={historyPrizes.summary} timeAgo={timeAgo} />;
+          })()}
+
           {/* Transaktionshistorik — sæson- og kategori-filtreret, range-based
               "vis flere"-pagination (#2306). */}
           <Card data-tour="finance-tx-history" className="p-5">
@@ -1004,7 +1379,10 @@ export default function FinancePage() {
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => setTxCategory(cat)}
+                  onClick={() => {
+                    if (cat !== txCategory) trackFinanceHistoryCategory(cat);
+                    setTxCategory(cat);
+                  }}
                   aria-pressed={txCategory === cat}
                   className={`min-h-[32px] px-3 py-1 rounded-cz text-xs font-medium border transition-colors
                     ${txCategory === cat
@@ -1031,10 +1409,12 @@ export default function FinancePage() {
             ) : (
               <div className="flex flex-col divide-y divide-cz-border">
                 {transactions.map(tx => {
+                  const txAmount = /** @type {any} */ (tx).amount;
                   const rowInner = (
                     <>
                       <div className="flex-1 min-w-0 pe-3">
-                        <p className="text-cz-2 text-xs truncate">{(() => {
+                        {/* Kontrol af e4c14870: lange navne brydes, de afkortes ikke. */}
+                        <p className="text-cz-2 text-xs [overflow-wrap:anywhere]">{(() => {
                           const resolved = resolveLegacyFinanceMessage(tx);
                           if (resolved.code) {
                             return renderBackendMessage(resolved, tBackend, txLabel(tx.type));
@@ -1056,9 +1436,14 @@ export default function FinancePage() {
                         )}
                         <p className="text-cz-3 text-xs mt-0.5">{timeAgo(tx.created_at)}</p>
                       </div>
-                      <p className={`font-mono text-sm font-bold shrink-0 ${tx.amount >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
-                        {tx.amount >= 0 ? "+" : ""}{formatNumber(tx.amount || 0)} CZ$
-                      </p>
+                      {/* Kontrol af e4c14870: et ukendt beløb er en streg, aldrig +0. */}
+                      {isAmount(txAmount) ? (
+                        <p className={`font-mono text-sm font-bold shrink-0 whitespace-nowrap ${txAmount >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
+                          {txAmount >= 0 ? "+" : ""}{formatNumber(txAmount)} CZ$
+                        </p>
+                      ) : (
+                        <p className="font-mono text-sm shrink-0 text-cz-2"><UnknownAmount /></p>
+                      )}
                     </>
                   );
                   // #1131: samme klikmål-mønster som løbspræmie-listen — transaktioner

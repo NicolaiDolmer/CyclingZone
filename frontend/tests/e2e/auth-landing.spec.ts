@@ -256,7 +256,7 @@ test("a direct finance link keeps its page available while dashboard copy is pen
   try {
     await page.goto("/finance", { waitUntil: "domcontentloaded" });
     await expect.poll(() => requested).toBe(true);
-    await expect(page.getByRole("heading", { name: /^Finanser$/i }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Økonomi$/i }).first()).toBeVisible();
     await expect(page.getByText("dashboard:cards", { exact: false })).toHaveCount(0);
   } finally {
     release();
