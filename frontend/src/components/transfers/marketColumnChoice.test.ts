@@ -3,7 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
 import { UI_PREF_SCHEMA, UI_PREF_STRING_MAX } from "../../lib/userUiPrefs.ts";
-import { serializeHiddenColumns } from "../../lib/accountColumnChoice.ts";
 import { columnCounts, columnSheetGroups } from "../ui/dataTable/tanstackTableModel.ts";
 import {
   MARKET_COLUMN_GROUPS,
@@ -12,6 +11,7 @@ import {
   MARKET_LEGACY_VISIBLE_KEY,
   legacyMarketHidden,
   marketSheetColumns,
+  mergeMarketHidden,
   resolveMarketHidden,
 } from "./marketColumnChoice.ts";
 
@@ -68,8 +68,16 @@ test("kontoens valg vinder, når det kendes; ellers bruges det gamle valg én ga
   assert.deepEqual([...resolveMarketHidden(true, "name,action,findes_ikke,age", null)], ["age"]);
 });
 
+test("arket ændrer kun det valgte felt og bevarer kontoens øvrige valg", () => {
+  const previous = new Set(["climbing"]);
+  const next = new Set(["climbing", "seller"]);
+  assert.equal(mergeMarketHidden(undefined, previous, next), "seller,climbing");
+  assert.equal(mergeMarketHidden("salary,+jersey_days", previous, next), "seller,salary,+jersey_days");
+  assert.equal(mergeMarketHidden("seller,salary", next, previous), "salary");
+});
+
 test("nøglen findes i frontendens allowliste, og alle kolonner skjult kan gemmes", () => {
   assert.equal(UI_PREF_SCHEMA[MARKET_COLUMN_PREF], "string");
-  const all = serializeHiddenColumns(new Set(MARKET_HIDEABLE_KEYS), MARKET_HIDEABLE_KEYS);
+  const all = mergeMarketHidden(undefined, new Set(), new Set(MARKET_HIDEABLE_KEYS));
   assert.ok(all.length > 0 && all.length <= UI_PREF_STRING_MAX, `længde ${all.length}`);
 });

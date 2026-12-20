@@ -89,8 +89,8 @@ function measure(page: Page) {
 const headerNames = (page: Page) => page.locator("table[data-sortable] thead th").allInnerTexts();
 
 test.describe("computer 1440 x 900", () => {
-  test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
+  test.beforeEach(() => {
+    test.skip(test.info().project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
   });
 
   test("kontakten slukket: den hidtidige tabel tegnes, og kontoens valg hentes ikke", async ({ page }) => {
@@ -197,7 +197,10 @@ test.describe("computer 1440 x 900", () => {
     await sheet.getByRole("button", { name: "Sælger", exact: true }).click();
     await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(0);
     await expect(open).toContainText(`${total - 1}/${total}`);
-    await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ prefs: { [PREF_KEY]: "seller" } });
+    await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
+      prefs: { [PREF_KEY]: "seller" },
+      expected: { [PREF_KEY]: null },
+    });
 
     // «Skjul alle» i gruppen Evner fjerner alle evnekolonner.
     await sheet.locator("section[aria-labelledby='cols-group-abilities']").getByRole("button", { name: "Skjul alle" }).click();
@@ -209,6 +212,7 @@ test.describe("computer 1440 x 900", () => {
     // Den gamle nøgle på enheden er ikke kolonnevalgets lager længere.
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
       prefs: { [PREF_KEY]: ["seller", ...ABILITY_KEYS].join(",") },
+      expected: { [PREF_KEY]: "seller" },
     });
   });
 

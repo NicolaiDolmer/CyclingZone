@@ -9,8 +9,8 @@
 // Det gamle valg kendte kun evnerne; de øvrige kolonner vises som standard.
 import { useCallback, useMemo, useState } from "react";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
-import { legacyHiddenColumns, parseHiddenColumns, serializeHiddenColumns } from "../../lib/accountColumnChoice.ts";
-import { useUiPref, useUiPrefKnown } from "../../lib/userUiPrefs.ts";
+import { legacyHiddenColumns, mergeOwnedHiddenColumns, parseHiddenColumns } from "../../lib/accountColumnChoice.ts";
+import { updateUiPref, useUiPref, useUiPrefKnown } from "../../lib/userUiPrefs.ts";
 import type { SheetColumn } from "../ui/dataTable/tanstackTableModel.ts";
 
 export const MARKET_COLUMN_PREF = "table_hidden_columns_transfers";
@@ -85,16 +85,29 @@ export interface MarketColumnChoice {
   setHidden: (next: Set<string>) => void;
 }
 
+/** Flet kun ændringerne fra arket ind i kontoens seneste valg, også ved en genindlæsning. */
+export function mergeMarketHidden(stored: string | undefined, previous: Set<string>, next: Set<string>): string {
+  const merged = stored === undefined ? new Set(previous) : parseHiddenColumns(stored, MARKET_HIDEABLE_KEYS);
+  for (const key of MARKET_HIDEABLE_KEYS) {
+    if (previous.has(key) === next.has(key)) continue;
+    if (next.has(key)) merged.add(key);
+    else merged.delete(key);
+  }
+  return mergeOwnedHiddenColumns(stored, merged, MARKET_HIDEABLE_KEYS);
+}
+
 /** `enabled = false` (kontakten slukket): intet kald til kontoens valg, siden er som før. */
 export function useMarketColumnChoice(enabled: boolean): MarketColumnChoice {
-  const [stored, setStored] = useUiPref(MARKET_COLUMN_PREF, "", enabled);
+  const [stored] = useUiPref(MARKET_COLUMN_PREF, "", enabled);
   const known = useUiPrefKnown(MARKET_COLUMN_PREF);
   // Læses én gang: det gamle valg er kun et startpunkt.
   const [legacy] = useState(() => legacyMarketHidden(defaultStorage()));
   const hidden = useMemo(() => resolveMarketHidden(known, stored, legacy), [known, stored, legacy]);
   const setHidden = useCallback(
-    (next: Set<string>) => setStored(serializeHiddenColumns(next, MARKET_HIDEABLE_KEYS)),
-    [setStored],
+    (next: Set<string>) => {
+      void updateUiPref(MARKET_COLUMN_PREF, (text) => mergeMarketHidden(text, hidden, next));
+    },
+    [hidden],
   );
   return { hidden, setHidden };
 }

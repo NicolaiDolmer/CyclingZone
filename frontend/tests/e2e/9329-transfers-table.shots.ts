@@ -63,6 +63,7 @@ async function open(browser: Browser, base: string, state: State, device: Device
     baseURL: base,
     viewport: VIEWPORTS[device],
     deviceScaleFactor: 2,
+    isMobile: device === "phone",
     hasTouch: device === "phone",
     locale: "da-DK",
     colorScheme: theme,
