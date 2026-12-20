@@ -40,7 +40,8 @@ test("two connections: whoever comes second is told to try again, and never wait
     await assert.rejects(b.query(ENTRY, [race, RACER, TEAM]), busy);
     await b.query(ENTRY, [race, FREE, TEAM]); // another rider is not held up
     await a.query("COMMIT");
-    await assert.rejects(b.query(ENTRY, [race, RACER, TEAM]), /already trained on race day 43/);
+    // #9231's date guard fires first on the same date (trigger order); either refusal names the rider.
+    await assert.rejects(b.query(ENTRY, [race, RACER, TEAM]), new RegExp(`selection_rider_date_settled: rider ${RACER} already trained on (race day 43|a stage date)`));
     await w.one("DELETE FROM training_rider_ticks");
 
     // Start list first.
@@ -67,13 +68,30 @@ test("the engine meets a start list being written: try again, and nothing is sav
   const w = await createWorld(db);
   const race = await w.addRace(21, DAY, [{ day: 41, at: "18:30" }]);
   await w.open(DAY);
-  await withClients(db, 1, async (a) => {
-    await a.query("BEGIN");
-    await a.query(ENTRY, [race, RACER, TEAM]);
+  // The save holds the rider's date lock (#9231, try-lock) while it writes. The engine's commit takes
+  // the same key blocking (#5928/#7982, unchanged on main), so it waits for the save to end; a real
+  // save is one short RPC. Once the entry is committed, the slot guard refuses the training as a whole:
+  // the manager's press is told to try again, the evening run gets the named refusal.
+  const expected = { manager: isTrainingReservationHeldError, assistant: /training_race_slot_reserved/ };
+  await withClients(db, 2, async (a, watch) => {
     for (const executedBy of ["manager", "assistant"]) {
-      await assert.rejects(w.runDay(DAY, 41, DAY.at("17:00"), { executedBy }), isTrainingReservationHeldError);
+      await a.query("BEGIN");
+      await a.query(ENTRY, [race, RACER, TEAM]);
+      const run = w.runDay(DAY, 41, DAY.at("17:00"), { executedBy });
+      const outcome = run.then(() => "saved", (error) => error);
+      let waiting = 0;
+      for (let i = 0; i < 100 && !waiting; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        ({ rows: [{ n: waiting }] } = await watch.query(
+          "SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%commit_training_date_tick%'"));
+      }
+      assert.equal(waiting, 1, `${executedBy}: the engine waits for the save, it does not pass it`);
+      await a.query("COMMIT");
+      const result = await outcome;
+      assert.notEqual(result, "saved", `${executedBy}: training on the entered slot was saved`);
+      await assert.rejects(Promise.reject(result), expected[executedBy]);
+      await w.one("DELETE FROM race_entries");
     }
-    await a.query("ROLLBACK");
   });
   assert.deepEqual(await w.ticks(FREE), {});
   await w.evening(DAY, DAY.at("18:00"));

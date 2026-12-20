@@ -261,6 +261,7 @@ jobs:
       # #9248: samtidighed kraever en rigtig server. PostgreSQL 17 er installeret i trinnet ovenfor.
       - name: Test race-day slot guard with concurrent writers on PostgreSQL 17 (#9248)
         if: matrix.shard == 2
+        timeout-minutes: 10
         env:
           RACE_SLOT_PG_PORT: "54836"
           RACE_SLOT_REQUIRE_NATIVE: "1"
