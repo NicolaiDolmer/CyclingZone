@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training: the day-load column sorts by what it shows",
+        "body": "Sorting the Today table by day load used the planned load even when an injury turned a rider's day into a rest day. It now sorts by the load you see, and fully injured riders always come last."
+      },
+      "da": {
+        "title": "Træning: dagsbelastning sorterer efter det, der står",
+        "body": "Sorterede du I dag-tabellen efter dagsbelastning, brugte den den planlagte belastning, også når en skade havde gjort rytterens dag til en hviledag. Nu sorterer den efter den belastning, du ser, og helt skadede ryttere står altid sidst."
+      },
+      "refs": [9583]
+    }
+  ]
+}
