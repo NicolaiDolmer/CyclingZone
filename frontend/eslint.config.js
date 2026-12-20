@@ -2,15 +2,27 @@ import js from "@eslint/js";
 import globals from "globals";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
+import { loadTypescriptEslint } from "./tools/eslint-ts/ensure.mjs";
+
+// #5271: typescript-eslint kan kun parse med TypeScript 6-API'et, mens frontend (og
+// Vercels build) bruger TypeScript 7. Derfor bor typescript-eslint og TypeScript 6 i
+// tools/eslint-ts med egen lock; ensure.mjs installerer mappen ved behov. Se README'en
+// dér, også for hvornår mappen kan fjernes.
+const tseslint = loadTypescriptEslint();
+const ALL_SOURCE = ["**/*.{js,jsx,ts,tsx}"];
+const TS_SOURCE = ["**/*.{ts,tsx}"];
+
 
 export default [
   // v2.11: react-rules løftet fra .js-only til .{js,jsx} efter sanity-pass af 71 pre-
   // eksisterende issues (immutability, static-components, unescaped-entities, no-empty,
   // useless-assignment, purity). Se `docs/archive/` for sanity-detaljer. set-state-in-
   // effect er foreløbig slukket (forklaring nedenfor, #6618).
-  { ...js.configs.recommended, files: ["**/*.{js,jsx}"] },
+  // #5271: alle regler gælder også .ts/.tsx (før kun .js/.jsx, så 200+ .tsx-filer
+  // slap for hooks-reglerne, dark mode-vagten og RTL-vagten).
+  { ...js.configs.recommended, files: ALL_SOURCE },
   {
-    files: ["**/*.{js,jsx}"],
+    files: ALL_SOURCE,
     plugins: { react, "react-hooks": reactHooks },
     languageOptions: {
       globals: {
@@ -36,8 +48,24 @@ export default [
       "react-hooks/set-state-in-effect": "off",
     },
   },
+  // TypeScript-parseren til .ts/.tsx. eslintRecommended slukker de kerne-regler, som
+  // TypeScript selv dækker (no-undef, no-redeclare m.fl.), og no-unused-vars skifter til
+  // TS-versionen, der forstår type-imports.
   {
-    files: ["playwright.*.js", "vite.config.js", "tests/e2e/**/*.js"],
+    files: TS_SOURCE,
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { "@typescript-eslint": tseslint.plugin },
+    rules: {
+      ...tseslint.configs.eslintRecommended.rules,
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    },
+  },
+  {
+    files: ["playwright.*.{js,ts}", "vite.config.{js,ts}", "tests/e2e/**/*.{js,ts}"],
     languageOptions: {
       globals: { ...globals.node },
       ecmaVersion: 2022,
@@ -46,19 +74,14 @@ export default [
   },
   // Dark mode S3 color-guard: forhindrer regression af S2-token-migrering ved at fejle
   // hvis nogen introducerer Tailwind slate-*/gray-* i stedet for cz-tokens. Scoped til
-  // .jsx + .js (lib-helpers kan returnere className-strings).
+  // .js/.jsx/.ts/.tsx (lib-helpers kan returnere className-strings).
   //
   // v2.10: udvidet til at fange text/border/ring/divide/outline-(white|black)/N opacity-
   // classes — disse antager mørk/lys baggrund og gav Panic Board light-mode contrast-bug
   // i v2.09. bg-(white|black)/N er bevidst tilladt fordi modal-scrims (ConfettiModal,
   // OnboardingModal, SetupWizardModal, Layout, TeamPage) idiomatisk bruger bg-black/60-70.
   {
-    files: ["**/*.{js,jsx}"],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: "module",
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
+    files: ALL_SOURCE,
     rules: {
       "no-restricted-syntax": [
         "error",

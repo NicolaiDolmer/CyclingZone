@@ -291,9 +291,9 @@ test("browse: 'Andre divisioner' viser read-only startlister (bruttotrupper) + l
   await page.goto("/planning");
   await expect(page.getByTestId("race-hub-board")).toBeVisible();
 
-  // Skift til "Andre divisioner" → read-only browse-flade. Scope-pillerne er
-  // ARIA-faner (role="tab", #1924), ikke generiske knapper.
-  await page.getByRole("tab", { name: "Andre divisioner" }).click();
+  // Skift til "Andre divisioner" → read-only browse-flade. Scope-skifteren er
+  // kittets Segmented (#9447): knapper med aria-pressed i en navngiven gruppe.
+  await page.getByRole("button", { name: "Andre divisioner" }).click();
   const browse = page.getByTestId("race-hub-browse");
   await expect(browse).toBeVisible();
 

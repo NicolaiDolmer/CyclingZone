@@ -155,6 +155,15 @@ describe('evaluatePr (udvaelgelse)', () => {
     assert.equal(e.ready, true);
     assert.equal(e.eligible, false);
   });
+  it('selectTrain tager prio-PRer foerst (ejer 19/12)', () => {
+    const list = [
+      { number: 3, eligible: true, deploys: false },
+      { number: 9, eligible: true, deploys: false, prio: true },
+      { number: 5, eligible: true, deploys: false },
+    ];
+    assert.deepEqual(selectTrain(list, { maxBatch: 2 }), [9, 3]);
+  });
+
   it('selectTrain tager kun eligible, sorteret', () => {
     const list = [evalWith({ number: 9 }), evalWith({ number: 3 }), evalWith({ number: 5 }, { classification: OWNER_GO })];
     assert.deepEqual(selectTrain(list), [3, 9]);

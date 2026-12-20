@@ -201,6 +201,8 @@ export function evaluatePr(pr, { requiredChecks, allChecks, classification, owne
     solo: deploy ? Boolean(deploy.solo) : true,
     needRailway: deploy?.needRailway !== false,
     touchesVercel: deploy?.touchesVercel !== false,
+    // Ejer 19/12: PR'er med label 'prio' (byggesten, der goer andet arbejde hurtigere) koerer foerst.
+    prio: labelNames(pr?.labels).includes('prio'),
     category: classification?.category ?? null,
     classification: classification ? formatClassification(classification) : null,
     reason: '',
@@ -453,7 +455,8 @@ function selectCompatibleDeploys(deploys, limit) {
 }
 
 export function selectTrain(evaluations, { maxBatch = TRAIN_MAX_BATCH, maxDeploy = TRAIN_MAX_DEPLOY } = {}) {
-  const eligible = (evaluations ?? []).filter((e) => e?.eligible).sort((a, b) => a.number - b.number);
+  const eligible = (evaluations ?? []).filter((e) => e?.eligible)
+    .sort((a, b) => Number(Boolean(b.prio)) - Number(Boolean(a.prio)) || a.number - b.number);
   const deploys = selectCompatibleDeploys(
     eligible.filter((e) => e.deploys !== false),
     Math.max(0, Math.min(maxDeploy, maxBatch)),

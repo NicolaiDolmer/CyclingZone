@@ -73,7 +73,7 @@ test("kontrakt: celler læser den AKTUELLE kolonne, ikke en fanget closure", () 
 test("rytterdatabasen vælger motoren på tanstack_table_9074 og gemmer kolonnevalget på kontoen", () => {
   assert.match(engineTable, /const on = flags\.tanstack_table_9074 === true;/);
   assert.match(engineTable, /return \{ on: engine === true, ready: engine !== null, rowsShown \};/);
-  assert.match(ridersPage, /const tableEngine = useTanstackTableEngine\(\);/);
+  assert.match(ridersPage, /const tableEngine = useTableEngine\("rider_database", \{ shared: true \}\);/);
   assert.match(ridersPage, /const tanstackOn = tableEngine\.on;/);
   assert.match(ridersPage, /<EngineDataTable\s+engine=\{tableEngine\}/);
   assert.match(ridersPage, /useAccountColumnChoice\(\s*"table_hidden_columns_rider_database"/);

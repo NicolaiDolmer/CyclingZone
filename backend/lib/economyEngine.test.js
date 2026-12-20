@@ -491,7 +491,15 @@ function createSeasonEndSupabase({
               eq(column, value) {
                 assert.equal(column, "team_id");
                 assert.equal(value, state.team.id);
+                state.recentSnapshotReads = (state.recentSnapshotReads ?? 0) + 1;
                 return {
+                  // #8118 · sæsonslut må kun se tidligere sæsoners snapshots.
+                  neq(neqColumn, neqValue) {
+                    assert.equal(neqColumn, "season_id");
+                    assert.equal(neqValue, state.season.id);
+                    state.recentSnapshotsExcludedSeason = neqValue;
+                    return this;
+                  },
                   order(orderColumn, orderOptions) {
                     assert.equal(orderColumn, "created_at");
                     assert.deepEqual(orderOptions, { ascending: false });
@@ -1295,6 +1303,9 @@ test("processSeasonEnd keeps the board flow on the shared runtime path", async (
   assert.equal(supabase.state.inserts.notifications.length, 1);
   assert.equal(supabase.state.inserts.board_plan_snapshots[0].goals_met, 1);
   assert.equal(supabase.state.inserts.board_plan_snapshots[0].goals_total, 1);
+  // #8118 · bestyrelsens hukommelse læses uden sæsonens egne snapshots.
+  assert.equal(supabase.state.recentSnapshotReads, 1);
+  assert.equal(supabase.state.recentSnapshotsExcludedSeason, "season-1");
 });
 
 // #30 · Re-run af processSeasonEnd for samme saeson maa ikke producere
@@ -8012,7 +8023,7 @@ function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotifi
   //   await     → `awaitRows`  (boardGoalContext's Promise.all-queries)
   const chain = (rangeRows = [], awaitRows = []) => {
     const q = {
-      select: () => q, eq: () => q, in: () => q, lte: () => q, gte: () => q,
+      select: () => q, eq: () => q, neq: () => q, in: () => q, lte: () => q, gte: () => q,
       is: () => q, not: () => q, order: () => q,
       limit: () => Promise.resolve({ data: awaitRows, error: null }),
       single: () => Promise.resolve({ data: null, error: null }),

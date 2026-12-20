@@ -65,7 +65,7 @@ const digits = (text: string) => text.replace(/[^\d]/g, "");
 
 // Sproget vælges via sessionStorage "e2e_lang", som stabilizePage læser i sit init-script.
 // Så skriver kun ét init-script cz_lang, og der kommer ikke et nyt til for hvert sprog.
-async function useLanguage(page: Page, lng: string) {
+async function setLanguage(page: Page, lng: string) {
   await page.evaluate((l) => window.sessionStorage.setItem("e2e_lang", l), lng);
 }
 
@@ -254,7 +254,7 @@ for (const tanstack of [false, true]) {
     await revealMobileTableColumn(page, /^Værdi$/);
     await revealMobileTableColumn(page, /^Løn$/);
     for (const [lang, label] of Object.entries(LABELS)) {
-      await useLanguage(page, lang);
+      await setLanguage(page, lang);
       await page.goto("/team");
       await expect(sumRow(page)).toContainText(label, { timeout: 20_000 });
       const sums = await measureSums(page);
@@ -289,7 +289,7 @@ for (const tanstack of [false, true]) {
       ["da", "Kontrakt", "Sælg / Auktion", "Prognose"], ["en", "Contract", "Sell / Auction", "Prognosis"],
       ["es", "Contrato", "Vender / Subastar", "Pronóstico"], ["fr", "Contrat", "Vendre / Enchère", "Pronostic"], ["nl", "Contract", "Verkopen / Veilen", "Prognose"],
     ] as const) {
-      await useLanguage(page, lang);
+      await setLanguage(page, lang);
       await page.goto("/team");
       await expect(sumRow(page)).toContainText(LABELS[lang], { timeout: 20_000 });
       await expect(page.getByRole("columnheader", { name: new RegExp(`^${prognosis}`) })).toBeVisible();
@@ -329,7 +329,7 @@ for (const tanstack of [false, true]) {
     expect(wide.table.right, "bred skærm: én linje uden vandret rul").toBeLessThanOrEqual(wide.frame.right + 0.5);
 
     // Bedste rolle nu sorteres efter det viste ord: første tryk A til Å, næste vender.
-    await useLanguage(page, "en");
+    await setLanguage(page, "en");
     await page.goto("/team");
     await expect(sumRow(page)).toContainText(LABELS.en, { timeout: 20_000 });
     const roleWords = () => page.locator("[data-best-role]").allInnerTexts();
@@ -374,7 +374,7 @@ for (const tanstack of [false, true]) {
     for (const width of [390, 360]) {
       await page.setViewportSize({ width, height: 800 });
       for (const [lang, [years, ...roles]] of Object.entries(PHONE_LINE)) {
-        await useLanguage(page, lang);
+        await setLanguage(page, lang);
         await page.goto("/team");
         await expect(bodyRows(page).first()).toContainText(years, { timeout: 20_000 });
         await page.evaluate(() => document.fonts.ready);
@@ -399,7 +399,7 @@ for (const tanstack of [false, true]) {
     }
 
     // Ved præcis 640 px vises telefonens tabel, og linjen under navnet skal stå med.
-    await useLanguage(page, "da");
+    await setLanguage(page, "da");
     await page.setViewportSize({ width: 640, height: 800 });
     await page.goto("/team");
     // toContainText læser også skjult tekst, så hver del af linjen skal være synlig.
@@ -447,5 +447,95 @@ for (const tanstack of [false, true]) {
     await expect(page.getByRole("columnheader", { name: /^Alder/ })).toBeVisible();
     // Fuld tabel er to tabeller: navnene med etiketten, og kolonnerne med deres summer.
     await expect(page.locator("main table tfoot:visible").filter({ hasText: /\d+,\d\s*år/ })).toHaveCount(1);
+  });
+}
+
+// Ejer 18/12 ("Mit hold tabellen hopper helt vildt"): Mit holds tilpasning (roller, ombrydning,
+// delte summer) og sumlinjens (wide/rows) målte hver for sig og satte hver deres svar. Den ene
+// nulstillede, den anden så en ny bredde, og så skiftede tabellen mellem klemt og fuld bredde
+// mange gange i sekundet, når rammen var tæt på tabellens naturlige bredde. Prøven går hele
+// grænsen igennem pixel for pixel, begge veje, og kræver ro og samme svar uanset retning.
+for (const [tanstack, box] of [[false, false], [true, false], [true, true]] as const) {
+  test(`#9447 Mit hold ved grænsebredden, tabelkontakten ${tanstack ? "tændt" : "slukket"}${box ? ", tabellen i egen boks" : ""}: tabellen står stille`, async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 1280) <= 640, "telefonens tabel ruller ikke");
+    test.setTimeout(150_000);
+    // Browsere uden enkelt-akse-rul (fx ældre Chrome og Firefox) viser tabellen i en boks med egen rullebjælke.
+    if (box) await page.addInitScript(() => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = ((...args: [string, string?]) => (String(args[0]).includes("single-axis") ? false : supports(...(args as [string])))) as typeof CSS.supports;
+    });
+    const riders = BIG.map((r, i) => ({ ...r, nationality_code: "DK", popularity: 24, primary_type: i % 2 ? "gc" : "brostensrytter", secondary_type: i % 2 ? "climber" : "gc", rider_derived_abilities: null, best_role: ROLE_KEYS[i % 4], best_role_rating: 51 }));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const estimates = Object.fromEntries(riders.map((r) => [r.id, {
+      level: 3,
+      potentialView: { hidden: false, value: 72, certainty: "sure", previousValue: null, previousCertainty: null, changedAt: null },
+      prognosisView: { hidden: false, value: 74 },
+    }]));
+    await openTeam(page, { tanstack, riders, extraFlags: { sentence_case_8725: true } });
+    await page.route("**/api/display-flags", (route) => (preflight(route) ? undefined : json(route, { rider_best_role_display: true, youth_squad_pages: true, rider_reputation_enabled: true })));
+    await page.route("**/api/scouting/estimates**", (route) => (preflight(route) ? undefined : json(route, { teamId: TEST_TEAM.id, maxLevel: 3, estimates })));
+    await page.goto("/team");
+    await expect(sumRow(page)).toContainText(LABELS.da, { timeout: 20_000 });
+    await expect(page.getByRole("columnheader", { name: /^Prognose/ })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const report = await page.evaluate(async () => {
+      const table = document.querySelector("main table") as HTMLTableElement;
+      const box = table.closest(".group\\/squad") as HTMLElement;
+      const frame = table.parentElement as HTMLElement;
+      const frames = (n: number) => new Promise<void>((done) => {
+        const step = (left: number) => (left <= 0 ? done() : requestAnimationFrame(() => step(left - 1)));
+        step(n);
+      });
+      const state = () => {
+        const row = table.tFoot?.rows[0] as HTMLElement | undefined;
+        const heads = Array.from(table.tHead?.rows[0]?.cells ?? [], (c) => Math.round(c.getBoundingClientRect().width));
+        return [box.dataset.roles ?? "", box.dataset.wrap ?? "", box.dataset.sums ?? "", row?.dataset.fit ?? "", Math.round(table.getBoundingClientRect().width), heads.join(",")].join("|");
+      };
+      // Den naturlige bredde: tabellens egen bredde ved fuld plads (den fylder ellers altid rammen),
+      // målt og nulstillet i samme opgave, før nogen måling når at reagere.
+      box.style.width = "4000px";
+      await frames(4);
+      table.style.width = "max-content";
+      const natural = Math.round(table.getBoundingClientRect().width + (box.getBoundingClientRect().width - frame.clientWidth));
+      table.style.width = "";
+      const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      const settled = async (from: number, w: number) => {
+        box.style.width = `${from}px`;
+        await sleep(80);
+        box.style.width = `${w}px`;
+        await sleep(80);
+        const seen = new Set<string>();
+        for (let i = 0; i < 8; i += 1) {
+          seen.add(state());
+          await sleep(20);
+        }
+        return [...seen];
+      };
+      const answer = (s: string) => s.split("|").slice(0, 4).join("|");
+      // Groft gennemløb: hvor skifter svaret? Svingningen sidder ved de grænser.
+      const coarse: number[] = [];
+      for (let w = natural + 30; w >= natural - 330; w -= 10) coarse.push(w);
+      const answers = new Map<number, string>();
+      for (const w of coarse) answers.set(w, answer((await settled(natural + 200, w)).at(-1)!));
+      const widths = new Set<number>();
+      for (let i = 1; i < coarse.length; i += 1) {
+        if (answers.get(coarse[i]) === answers.get(coarse[i - 1])) continue;
+        for (let w = coarse[i - 1] + 2; w >= coarse[i] - 2; w -= 1) widths.add(w);
+      }
+      const shaking: string[] = [];
+      const differs: string[] = [];
+      for (const w of widths) {
+        const fromWide = await settled(natural + 200, w);
+        const fromNarrow = await settled(natural - 400, w);
+        if (fromWide.length > 1) shaking.push(`${w} fra bred: ${fromWide.join(" / ")}`);
+        if (fromNarrow.length > 1) shaking.push(`${w} fra smal: ${fromNarrow.join(" / ")}`);
+        if (fromWide.at(-1) !== fromNarrow.at(-1)) differs.push(`${w}: fra bred ${fromWide.at(-1)} · fra smal ${fromNarrow.at(-1)}`);
+      }
+      box.style.width = "";
+      return { borders: widths.size, shaking: shaking.slice(0, 6), differs: differs.slice(0, 6), shakingCount: shaking.length, differsCount: differs.length };
+    });
+    expect(report.borders, "prøven når grænserne, hvor tabellen skifter form").toBeGreaterThan(0);
+    expect(report.shaking, `tabellen skifter frem og tilbage (${report.shakingCount} bredder)`).toEqual([]);
+    expect(report.differs, `samme bredde giver forskelligt udseende alt efter retning (${report.differsCount} bredder)`).toEqual([]);
   });
 }

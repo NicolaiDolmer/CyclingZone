@@ -258,6 +258,22 @@ jobs:
           CZ9504_PG_PORT: auto
           CZ9504_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/testdb/clearMarkInSelection9504.pg.test.js
+      # #9248: samtidighed kraever en rigtig server. PostgreSQL 17 er installeret i trinnet ovenfor.
+      - name: Test race-day slot guard with concurrent writers on PostgreSQL 17 (#9248)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RACE_SLOT_PG_PORT: "54836"
+          RACE_SLOT_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RACE_SLOT_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
 
       - name: Lint backend
         if: matrix.shard == 2
@@ -974,10 +990,14 @@ jobs:
     # dependabot-exceptions-guard): de foerste ni er required status checks,
     # de sidste tre var ikke blandt #4505's ti navngivne kandidater.
     steps:
+      # fetch-depth: 2 (#9574): ny-fil-vagten differ HEAD^1...HEAD. Paa en PR er
+      # HEAD merge-committen og HEAD^1 base-grenen, saa diffen er praecis PR'ens
+      # aendringer; i merge-koeen og paa main er HEAD^1 den forrige main.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1294,6 +1314,18 @@ jobs:
       - name: Test preflight/static-guards parity (#6616)
         if: ${{ !cancelled() }}
         run: node --test scripts/preflight-static-guard-parity.test.mjs
+
+      # #9574: ny-fil-reglen (nye frontend-filer er .ts/.tsx) koerer baade i
+      # preflight og her; foerst dens proever, saa vagten selv. Kun node og git.
+      - name: Test new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node --test scripts/ci/check-new-frontend-ts.test.mjs
+
+      # Selve vagten mod PR'ens diff; --strict, saa en manglende HEAD^1 giver
+      # rødt i stedet for et falsk grønt "sprunget over".
+      - name: Run new-frontend-file ts rule (#9574)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/check-new-frontend-ts.mjs HEAD^1 --strict
 
   ops-script-tests:
     needs: patch-notes-mode

@@ -8,7 +8,7 @@ import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { SkeletonLines } from "../ui/index.js";
 import { buttonClass } from "../ui/buttonStyles.js";
-import { formatDateTime, formatNumber } from "../../lib/intl.js";
+import { formatDateTime } from "../../lib/intl.js";
 import { DataTable, ErrorState, type DataTableColumn } from "./squadUi.ts";
 import { YouthRacesEmptyState } from "./SquadEmptyStates.tsx";
 import { useYouthRaces } from "./useYouthRaces.ts";
