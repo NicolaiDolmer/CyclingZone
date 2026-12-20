@@ -279,7 +279,18 @@ function startAssignment(body) {
 
   if (perStaffScout) assignment.staff_id = perStaffScout.id;
   state.active.push(assignment);
-  return { status: 200, body: { ok: true, assignment } };
+  // POST har sin egen svarform. GET /central og /me læser fortsat den aktive række.
+  const started = {
+    id: assignment.id,
+    kind: assignment.kind,
+    startedOn: isoDatePlusDays(0),
+    readyOn: assignment.ready_on,
+    readyAt: assignment.ready_at,
+    ...(kind === "target"
+      ? { riderId: body.riderId, targetLevel: 1, travelCost: JOB_CONFIG.targetCostPerLevel }
+      : { criteria: body.criteria, travelCost: JOB_CONFIG.missionCost }),
+  };
+  return { status: 200, body: { ok: true, assignment: started } };
 }
 
 function removeMockAssignment(assignmentId) {
