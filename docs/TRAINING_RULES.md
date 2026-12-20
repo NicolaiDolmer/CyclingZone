@@ -911,7 +911,8 @@ Merget 15/9 (PR #5265): `cobbled_sectors` (cobblestone 2, durability 1, position
 
 Kun en visning. Day load ændrer intet i motoren, i træthed, form eller udbytte; den siger med ét ord, hvor tung rytterens dag er, så spilleren kan læse holdet uden at regne.
 
-- **Betydning:** fem ord fra let til meget hård (Easy, Light, Normal, Hard, Very hard), aldrig et tal. Hvert af dagens fem felter tæller efter sin indsats (hvile, let, mellem, hård); en etape tæller som hård. Har rytteren ingen dag på nogen felter, vises intet ord (aldrig et opdigtet).
+- **Hviledag (#9550):** Når alle fem pas er hvile, viser Dagens belastning **Hviledag**. Pas, der går tabt på grund af skade, tæller som hvile. Går alle fem pas tabt på grund af skade, er feltet tomt.
+- **Øvrige dage:** Belastningen vises med et ord fra let til meget hård (Easy, Light, Normal, Hard, Very hard), aldrig et tal. Hvert pas tæller efter sin indsats (hvile, let, mellem, hård). En etape tæller som hård. Har rytteren ingen dag på nogen felter, vises intet ord.
 - **Kilde pr. felt, i denne forrang:**
   1. **Kvitteringen.** Et felt der allerede er kørt i dag, læses fra datoens afregnede kvittering (det rytteren faktisk kørte). Planen kan ændres efter kørslen og gælder så fra i morgen, så en redigering flytter hverken felter, indsats eller Day load for en kørt dag (samme regel som den gamle fanes afregnede kolonne).
   2. **Løbet.** Et felt med en etape er låst til etapen.
