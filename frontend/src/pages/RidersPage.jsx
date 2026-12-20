@@ -660,7 +660,7 @@ export default function RidersPage() {
       sortKey: "rating",
       numeric: true,
       compact: true,
-      render: (r) => {
+      render: (r, _index, ctx) => {
         const ovr = riderOverallRating(r);
         if (!Number.isFinite(ovr)) return <span className="text-cz-3">—</span>;
         const plate = (
@@ -670,8 +670,9 @@ export default function RidersPage() {
           </span>
         );
         // #5435: bedste rolle nu ved tallet når kontakten er tændt. #9329: i den færdige
-        // tabel har rollen sin egen kolonne (én værdi pr. celle, ordret).
-        return standardOn ? plate : <WithBestRole rider={r}>{plate}</WithBestRole>;
+        // tabel har rollen sin egen kolonne (én værdi pr. celle, ordret). Ejer 20/12: telefonens
+        // standardvisning beholder mærket under tallet, som i den gamle tabel.
+        return standardOn && ctx?.form !== "phone" ? plate : <WithBestRole rider={r}>{plate}</WithBestRole>;
       },
     },
     ...(standardOn ? [{

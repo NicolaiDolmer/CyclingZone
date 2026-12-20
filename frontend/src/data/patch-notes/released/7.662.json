@@ -1,4 +1,6 @@
 {
+  "version": "7.662",
+  "date": "2026-12-20",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Bestyrelsens dom ved sæsonslut passer til sæsonen",
         "body": "Ved sæsonslut kunne bestyrelsen tælle en af dine andre planers resultat fra samme sæson med som tidligere form. Det kunne koste et point tillid, selvom alle mål var nået. Nu ser den kun på tidligere sæsoner, ligesom i løbet af sæsonen."
       },
-      "refs": [8118]
+      "refs": [
+        8118
+      ]
     }
   ]
 }

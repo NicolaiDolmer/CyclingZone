@@ -292,15 +292,15 @@ test.describe("telefon", () => {
     await expect(table(page)).toHaveAttribute("data-table-form", "phone");
     expect(await keys(page)).toEqual(["nation", "name", "rating", "potential", "age"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // Helt ud til skærmens kanter, uden ramme i siderne og uden runde hjørner; rækker på 44 px.
+    // Helt ud til skærmens kanter, uden ramme i siderne og uden runde hjørner.
     const frame = table(page).locator(":scope > div").first();
     expect(await box(frame)).toMatchObject({ x: 0, width: page.viewportSize()!.width });
     await expect(frame).toHaveCSS("border-left-width", "0px");
     await expect(frame).toHaveCSS("border-top-left-radius", "0px");
     const rows = await table(page).locator("tbody tr[data-row-index]").evaluateAll((trs) => trs.map((tr) => tr.getBoundingClientRect().height));
-    // En knap på 44 px plus stregen giver 45; intet andet må gøre rækken højere.
-    expect(rows.filter((height) => height < 44 || height > 45)).toEqual([]);
-    expect(rows).toContain(44);
+    // Ejer 20/12: rollemærket står under ratingen, som i den gamle tabel. Rækken er mindst
+    // en knap høj og højst plade, mærke og et navn på to linjer.
+    expect(rows.filter((height) => height < 44 || height > 60)).toEqual([]);
     // Kun navnet i feltet, med efternavnet fremhævet, og på én linje, når der er plads.
     const cell = table(page).locator("[data-cell='name']").first();
     await expect(cell).toHaveText("Echo Demo");
@@ -320,6 +320,29 @@ test.describe("telefon", () => {
       })).length;
     });
     expect(overlap).toBe(0);
+  });
+
+  test("ejer 20/12: rollemærket under rating, Nation kan sorteres, land og rolle står i linjen", async ({ page }) => {
+    await openRiders(page, { flags: STANDARD_ON });
+    await expect(table(page)).toHaveAttribute("data-table-form", "phone");
+    // 1) Rollemærket står under ratingens plade, som før kontakten.
+    const first = table(page).locator("tbody tr[data-row-index='0']");
+    const plate = await box(first.getByText("65", { exact: true }));
+    const chip = await box(first.getByText("Klatrer", { exact: true }));
+    expect(chip.y).toBeGreaterThanOrEqual(plate.y + plate.height - 1);
+    // 2) Nation sorteres fra overskriften over flagene, og «Rytter» dækker ikke trykfladen.
+    const nation = page.getByTestId("nation-sort");
+    await expect(nation).toHaveAccessibleName("Nation");
+    const [flagHead, nameHead] = await Promise.all([box(nation), box(table(page).locator("th[data-col-key='name'] button"))]);
+    expect(nameHead.x).toBeGreaterThanOrEqual(flagHead.x + flagHead.width - 1);
+    await nation.click();
+    await expect(table(page).locator("th[data-col-key='nation']")).toHaveAttribute("aria-sort", /ascending|descending/);
+    // 3) Land og Naturlig rolle står i linjen med hele ordene, på egen linje under skifteren.
+    const choices = page.getByTestId("table-choices");
+    for (const name of ["Land", "Naturlig rolle"]) await expect(choices.getByLabel(name, { exact: true })).toBeVisible();
+    const [view, row] = await Promise.all([box(page.getByTestId("table-view")), box(choices)]);
+    expect(row.y).toBeGreaterThanOrEqual(view.y + view.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
   test("pile i kolonnearket flytter, fokus bliver, og valget gemmes", async ({ page }) => {

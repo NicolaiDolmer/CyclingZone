@@ -899,6 +899,7 @@
     },
     "auction": {
       "riderFirst": "{rider}: {title}",
+      "riderFirstTime": "{rider}: {title}, a falta de {time}",
       "outbid": {
         "title": "{rider}: te han superado la puja, a falta de {time}",
         "titleNoTime": "{rider}: te han superado la puja",
