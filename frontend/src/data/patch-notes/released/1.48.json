@@ -1,0 +1,23 @@
+{
+  "version": "1.48",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "internal",
+      "da": {
+        "title": "Beta-testværktøjer.",
+        "body": "Beta-testværktøjer. Ny admin-sektion med 4 handlinger: annuller marked, nulstil trupper, nulstil balancer og fuld nulstilling"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "da": {
+        "title": "Hvert værktøj kræver bekræftelse og viser kvittering…",
+        "body": "Hvert værktøj kræver bekræftelse og viser kvittering med præcist antal påvirkede ryttere, holds og markedsaktiviteter"
+      }
+    }
+  ]
+}

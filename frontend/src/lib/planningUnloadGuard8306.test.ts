@@ -52,8 +52,8 @@ test("nothing unsaved: no guard is installed", () => {
 
 test("wiring: the workbench reports the tactics draft and the page guards with it", () => {
   const wb = readFileSync(new URL("../components/planning/RaceWorkbench.tsx", import.meta.url), "utf8");
-  assert.match(wb, /onDirtyChange\?\.\(workbenchUnsaved\(\{ squadDirty: dirty, tacticsDraft: tacticsCanSave \}\)\)/);
-  assert.match(wb, /\[dirty, tacticsCanSave, onDirtyChange\]/);
+  assert.match(wb, /onDirtyChange\?\.\(workbenchUnsaved\(\{ squadDirty: dirty, tacticsDraft: tacticsCanSave \|\| tacticsDirty \}\)\)/, "a tactics draft whose Save is disabled (save conflict) still guards (#9507)");
+  assert.match(wb, /\[dirty, tacticsCanSave, tacticsDirty, onDirtyChange\]/);
   const page = readFileSync(new URL("../pages/PlanningWorkbenchPage.tsx", import.meta.url), "utf8");
   assert.match(page, /guardUnload\(window, dirty \|\| hasDraft\)/);
   assert.match(page, /onDirtyChange=\{setDirty\}/);

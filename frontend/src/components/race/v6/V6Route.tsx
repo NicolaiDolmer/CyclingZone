@@ -21,7 +21,7 @@ import { elevationSeries, sortedClimbs, type StageProfile } from "../stagePageV2
 import StageClimbList from "../../planning/StageClimbList.tsx"; // #8857
 import { FlagIcon } from "./v6Ui.ts";
 import {
-  v6RouteKm, v6RouteLabelPlan, v6RoutePoints, v6RouteSize, v6SummitFinish, v6TextWidth,
+  v6RouteKm, v6RouteLabelPlan, v6RoutePoints, v6SummitFinish, v6TextWidth,
   type V6RoutePoints,
 } from "./v6RouteModel.ts";
 

@@ -12,6 +12,7 @@ import {
 } from "./routeElevationProfile.js";
 import { generateRaceStageProfiles, toStageProfileRow, S5_GENERATOR_VERSION } from "./raceStageProfileGenerator.js";
 import { checkStage } from "./s5BenchmarkGate.js";
+import { loadIdentityCatalogFixture } from "../scripts/dev/lib/identityCatalogFixture.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CATALOG = JSON.parse(readFileSync(join(__dirname, "__fixtures__", "racePoolCatalog.prod.json"), "utf8")).catalog;
@@ -144,6 +145,36 @@ test("(f) nedkørsels-finale: fra sidste top til mål stiger vejen aldrig", () =
     }
   }
   assert.ok(seen > 0, "sweepet skal indeholde nedkørsels-finaler");
+});
+
+// #9431: en højbjergetape med mange lange stigninger og nedkørsel til mål har ikke frie skridt nok
+// til hele stigningen. Etapen her manglede højdemeter; fra S7 går den op, og før S7 er den uændret.
+test("#9431 fra S7 går højdemeterne op, også uden plads mellem stigningerne; finalen falder stadig", () => {
+  const row = loadIdentityCatalogFixture().catalog.find((c) => c.name === "Tour de Tatry");
+  const stageFor = (season_number) => {
+    const race = { ...row, season_id: "00000000-0000-0000-0000-000000000086", season_number };
+    return { race, stage: generateRaceStageProfiles(race, { profileModel: "s5" }).find((s) => s.stage_number === 4) };
+  };
+  const s6 = stageFor(6);
+  const s7 = stageFor(7);
+  assert.equal(s7.stage.finale_type, "descent");
+  assert.notEqual(checkElevationProfile(s6.stage), null, "etapen skal være en, der manglede højdemeter før S7");
+  assert.equal(checkElevationProfile(s7.stage), null);
+  assert.deepEqual({ ...s7.stage, elevation_profile: null }, { ...s6.stage, elevation_profile: null }, "kun højdeprofilen ændres");
+  const h = s7.stage.elevation_profile.h;
+  const step = s7.stage.distance_km / (h.length - 1);
+  const lastCrest = Math.max(...s7.stage.climbs.map((c) => Number(c.crest_km)));
+  for (let i = 0; i < h.length - 1; i++) if ((i + 0.5) * step > lastCrest) assert.ok(h[i + 1] <= h[i], `stiger efter sidste top, skridt ${i}`);
+});
+
+test("#9431 modbakkerne røres kun, når der mangler plads: alle andre etaper er ens", () => {
+  let same = 0;
+  for (const x of SWEEP) {
+    const seedKey = elevationSeedKey(x.race, x.stage.stage_number);
+    assert.deepEqual(buildElevationProfile(x.stage, seedKey, { bumpDescents: true }), x.stage.elevation_profile, label(x));
+    same += 1;
+  }
+  assert.ok(same > 1500);
 });
 
 test("overlappende stigninger (syntetisk): begge gains lægges oven i hinanden", () => {

@@ -55,11 +55,13 @@ export function useRaceSpoilerShield(raceId: string | null): RaceSpoilerShield {
   const [loadedRaceId, setLoadedRaceId] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const viewRef = useRef(view);
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   viewRef.current = view;
   // Hvert skift af kontakten får et nummer; kun det seneste må rulle tilbage eller melde fejl, og kun
   // for det løb, det blev sendt for (review af Codex-rettelsen #8302).
   const seqRef = useRef(0);
   const raceRef = useRef(raceId);
+  // eslint-disable-next-line react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   raceRef.current = raceId;
   useEffect(() => {
     seqRef.current += 1;

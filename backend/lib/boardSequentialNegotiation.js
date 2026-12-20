@@ -19,7 +19,8 @@
 // Efter identity_basis er persistet, åbnes board-forhandling som før, men
 // board-medlemmer tildeles først når manageren har valgt Club DNA.
 
-import { BOARD_IDENTITY_RIDER_SELECT, BOARD_NEGOTIATION_STATES } from "./boardConstants.js";
+import { resolveBoardIdentityRiderSelect } from "./boardProfileAbilities9545.js";
+import { BOARD_NEGOTIATION_STATES } from "./boardConstants.js";
 import { computeSeasonOneIdentity } from "./boardIdentity.js";
 
 function throwIfSupabaseError(error, message) {
@@ -75,7 +76,7 @@ export async function startSequentialNegotiation({ supabase, completedSeasonId =
     if (teamsNeedingBasis.length > 0) {
       const { data: ridersByTeam, error: ridersError } = await supabase
         .from("riders")
-        .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}`)
+        .select(await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" }))
         .in("team_id", teamsNeedingBasis.map((row) => row.id));
       throwIfSupabaseError(ridersError, "Could not load riders for identity basis");
 

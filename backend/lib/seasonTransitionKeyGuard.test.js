@@ -70,14 +70,14 @@ test("< 7 dage til sæsonstart + nøgle mangler → drift=true, reason=missing",
   assert.equal(result.drift, true);
   assert.equal(result.reason, "missing");
   assert.equal(result.seasonNumber, 4);
-  assert.equal(result.expected, "2026-09-27T16:00:00.000Z"); // 18:00 CEST dagen før = 16:00Z
+  assert.equal(result.expected, "2026-09-27T15:00:00.000Z"); // 17:00 CEST dagen før = 15:00Z
   assert.equal(result.existing, null);
 });
 
 test("< 7 dage til sæsonstart + nøgle inden for 12t af fallback → ingen drift", async () => {
   const supabase = makeSupabase({
     upcomingSeason: { number: 4, start_date: "2026-09-28" },
-    appConfigRow: { value: "2026-09-27T19:30:00.000Z" }, // 3,5t fra 16:00Z-fallback
+    appConfigRow: { value: "2026-09-27T19:30:00.000Z" }, // 4,5t fra 15:00Z-fallback
   });
   const result = await checkSeasonTransitionKeyDrift({ supabase, now: new Date("2026-09-24T00:00:00Z") });
   assert.equal(result.drift, false);

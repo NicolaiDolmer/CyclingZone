@@ -59,6 +59,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "jersey_hunt_7855",
   "hilly_selection_8799",
   "long_attack_7884", // #8828: "Angrib paa"-stederne (motorens input, startstempel)
+  "team_class_per_stage_9357", // #9357: holdklassementet pr. etape (aendrer resultater, startstempel)
   "time_limit_fatigue_7715",
   "route_profile_hills",
   "ai_team_retire_enabled",
@@ -82,6 +83,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "race_day_catchup_enabled",
   "fatigue_now_7801", // #7801: træningens regler og assistentens udtagelse på live-tallet
   "training_settle_race_session", // #7982: løbets session afregnes efter etapen
+  "training_race_slot_guard_9248", // #9248: et loebsfelt bruges hoejst én gang, traening foer etapen foerst (databasens vaern)
   "training_peak_from_ticks_6490", // #6490 trin c: peak-signalets kilde (motorens input)
   "training_calendar_tick_ai_only", // #6110 ejer 19/11: hold uden division traener ikke (motorens input)
   "ai_team_frozen_state_8614", // #8614: AI-hold fast traethed og form, intet tick, ingen skader (motorens input)

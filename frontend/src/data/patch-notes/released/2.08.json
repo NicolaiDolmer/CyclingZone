@@ -1,0 +1,15 @@
+{
+  "version": "2.08",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Potentiale-stjerner og rytter-statistik viser nu korr…",
+        "body": "Potentiale-stjerner og rytter-statistik viser nu korrekt dæmpet tekst i begge temaer (PotentialeStars og statBg-fallback brugte tidligere en hardcoded grå der ikke fulgte temaet)"
+      }
+    }
+  ]
+}

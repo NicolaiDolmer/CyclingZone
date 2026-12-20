@@ -10,7 +10,7 @@
 // modifikator reducerer CP, forstaerker den aldrig, og er altid > 0.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   applyDistanceFatigueToCp,
@@ -35,8 +35,8 @@ test("monumentDrainFraction: naar (og forbliver paa) maks efter rampen", () => {
   assert.ok(Math.abs(wayBeyond - monumentMaxCpPenalty) < 1e-9, "draeningen maa ikke vokse ud over loftet");
 });
 
-test("monumentDrainFraction: ALDRIG faldende i km (fast-check, 200 runs)", () => {
-  fc.assert(
+test("monumentDrainFraction: ALDRIG faldende i km (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(fc.float({ min: 0, max: 500, noNaN: true }), fc.float({ min: 0, max: 500, noNaN: true }), (kmA, kmB) => {
       const lo = Math.min(kmA, kmB);
       const hi = Math.max(kmA, kmB);
@@ -64,8 +64,8 @@ test("distanceFatigueCpMultiplier: hoejere endurance giver ALDRIG lavere (vaerre
   assert.ok(weak < strong, "0-endurance skal maerke MERE draening end 99-endurance");
 });
 
-test("distanceFatigueCpMultiplier: altid i (0,1] og ALDRIG stigende i km ved fastholdt endurance (fast-check, 200 runs)", () => {
-  fc.assert(
+test("distanceFatigueCpMultiplier: altid i (0,1] og ALDRIG stigende i km ved fastholdt endurance (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.float({ min: 0, max: 500, noNaN: true }),
       fc.float({ min: 0, max: 500, noNaN: true }),
@@ -84,8 +84,8 @@ test("distanceFatigueCpMultiplier: altid i (0,1] og ALDRIG stigende i km ved fas
   );
 });
 
-test("distanceFatigueCpMultiplier: ALDRIG faldende i endurance ved fastholdt km (fast-check, 200 runs)", () => {
-  fc.assert(
+test("distanceFatigueCpMultiplier: ALDRIG faldende i endurance ved fastholdt km (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.float({ min: 0, max: 500, noNaN: true }),
       fc.integer({ min: 0, max: 99 }),
@@ -109,8 +109,8 @@ test("conditionCpMultiplier: condition=1 => multiplikator 1 (ingen straf); condi
   assert.equal(conditionCpMultiplier(0), DISTANCE_FATIGUE_TUNING.conditionFloorMultiplier);
 });
 
-test("conditionCpMultiplier: ALDRIG faldende i condition (fast-check, 200 runs)", () => {
-  fc.assert(
+test("conditionCpMultiplier: ALDRIG faldende i condition (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(fc.float({ min: 0, max: 1, noNaN: true }), fc.float({ min: 0, max: 1, noNaN: true }), (cA, cB) => {
       const lo = Math.min(cA, cB);
       const hi = Math.max(cA, cB);
@@ -133,8 +133,8 @@ test("applyDistanceFatigueToCp: uaendret CP foer threshold ved fuld condition", 
   assert.ok(Math.abs(cp - 0.7) < 1e-9);
 });
 
-test("applyDistanceFatigueToCp: reducerer ALDRIG negativt, og forstaerker ALDRIG CP'en", () => {
-  fc.assert(
+test("applyDistanceFatigueToCp: reducerer ALDRIG negativt, og forstaerker ALDRIG CP'en", async () => {
+  await fc.assert(
     fc.property(
       fc.float({ min: 0, max: Math.fround(1.2), noNaN: true }),
       fc.integer({ min: 0, max: 500 }),

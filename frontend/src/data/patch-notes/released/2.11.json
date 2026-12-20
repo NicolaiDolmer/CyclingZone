@@ -1,0 +1,63 @@
+{
+  "version": "2.11",
+  "date": "2026-05-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "ESLint react-regelsæt løftet fra .js-only til .{js",
+        "body": "ESLint react-regelsæt løftet fra .js-only til .{js,jsx} efter saneringspass af 71 pre-eksisterende issues. Nye .jsx-filer fanger nu fejl ved samme niveau som .js"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Layout",
+        "body": "Layout: NavItem og SidebarContent flyttet ud som top-level komponenter (rettede react-hooks/static-components. Undgår at remounte sidebaren ved hver render)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "ConfettiModal",
+        "body": "ConfettiModal: konfetti-partiklers borderRadius låst ved mount (rettede react-hooks/purity. Math.random kunne ellers ændre form ved hver render)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "BoardPage",
+        "body": "BoardPage: ubrugt initial-værdi til nextNegotiationOptions fjernet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "22 sider",
+        "body": "22 sider: useEffect-blokke flyttet ned under deres data-loader-funktioner (rettede react-hooks/immutability. Eliminerer reference-mismatch hvor effect kaldte funktion før den var declared)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "JSX-tekst med citationstegn escapet til &quot",
+        "body": "JSX-tekst med citationstegn escapet til &quot;/&apos; på 6 sider (rettede react/no-unescaped-entities)"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "8 tomme catch-blokke fået kort begrundelse i stedet f…",
+        "body": "8 tomme catch-blokke fået kort begrundelse i stedet for at være helt tomme"
+      }
+    }
+  ]
+}

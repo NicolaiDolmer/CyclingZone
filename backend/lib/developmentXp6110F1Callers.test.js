@@ -99,7 +99,7 @@ test("F1 kilde: alle prognose-kald i API'et og akademiet sender developmentXp me
   const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8");
   const typer = kald(api, "buildTypePrognosisBands").filter((k) => k.includes("nowAbilities"));
   const akademi = kald(api, "loadAcademyPrognoses").filter((k) => k.includes("teamId"));
-  assert.equal(typer.length, 4, "antallet af type-prognose-kald i api.js har aendret sig; tjek den nye kalder");
+  assert.equal(typer.length, 3, "antallet af type-prognose-kald i api.js har aendret sig; tjek den nye kalder");
   assert.ok(akademi.length >= 2);
   for (const k of [...typer, ...akademi]) assert.match(k, /developmentXp:/, k.slice(0, 120));
   const view2 = readFileSync(new URL("./academyIntake2View.ts", import.meta.url), "utf8");

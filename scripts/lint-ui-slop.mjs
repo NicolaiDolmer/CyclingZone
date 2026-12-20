@@ -58,9 +58,6 @@ const LOCALES_DIR = join(ROOT, "frontend", "public", "locales");
 // pointen — tokens defineres ét sted). Helt undtaget fra scannen.
 export const EXEMPT_FILES = new Set([
   "frontend/src/index.css",
-  // Patch notes-historik er indhold, ikke UI-kode: body-tekst kan citere hex/emoji
-  // fra tidligere ændringer ("fjernede gold-glow", emoji nævnt i en gammel note).
-  "frontend/src/data/patchNotes.js",
   // #3397: Hero & Agony PNG-eksport tegner til <canvas> via Canvas 2D API'et,
   // som ikke kan læse Tailwind-klasser/CSS-custom-properties — ctx.fillStyle
   // kræver en literal farvestreng. De 5 hex-værdier ER indexs.css' dark-theme-

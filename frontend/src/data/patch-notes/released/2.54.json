@@ -1,0 +1,34 @@
+{
+  "version": "2.54",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "internal",
+      "topic": "Ny knap: Nulstil rytter-historik (#104)",
+      "da": {
+        "title": "Ny knap: Nulstil rytter-historik (#104)",
+        "body": "Bugfix: Tidligere reset-flow rensede ikke completed auktioner og completed/buyout leje-aftaler. Så alpha-historik forblev synlig på rytter-profiler. Ny knap 'Nulstil rytter-historik' under Admin → Beta-testværktøjer wiper ALL handelshistorik (auktioner inkl. bud, transfers, swaps, leje-aftaler) på ALLE ryttere så spillet kan starte uden alpha-støj."
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "internal",
+      "topic": "Ny knap: Nulstil rytter-historik (#104)",
+      "da": {
+        "title": "Ny knap: Nulstil rytter-historik (#104)",
+        "body": "Bevarer ønskelister, ryttere, hold, balancer, finance-historik, sæsoner, race-resultater og manager-progress. Kun event-historikken på rytter-siden ryddes."
+      }
+    },
+    {
+      "category": "new",
+      "audience": "internal",
+      "topic": "Ny knap: Nulstil rytter-historik (#104)",
+      "da": {
+        "title": "Ny knap: Nulstil rytter-historik (#104)",
+        "body": "Tilføjet til 'Fuld nulstilling' så fremtidige reset altid rydder rytter-historik som en del af suiten."
+      }
+    }
+  ]
+}

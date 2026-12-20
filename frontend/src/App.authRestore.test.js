@@ -53,6 +53,24 @@ test("loader-gaten er session === undefined → LoadingScreen (#1347)", () => {
 
 
 test("Layout gets the restored account on its first protected render", () => {
-  const layoutRoutes = [...appSource.matchAll(/<Layout\s+viewerId=\{session\?\.user\?\.id\}\s*\/>/g)];
+  // #6494: the public layout route also carries a viewer key, so it remounts on an account switch.
+  const layoutRoutes = [...appSource.matchAll(/<Layout\s+(?:key=\{session\?\.user\?\.id \?\? "guest"\}\s+)?viewerId=\{session\?\.user\?\.id\}\s*\/>/g)];
   assert.equal(layoutRoutes.length, 2, "the protected and public layout routes must both receive the current session's account");
+});
+
+test("#6494 both manager-shell and public layout are keyed on the viewer's user id", () => {
+  assert.match(appSource, /<ManagerShell key=\{session\?\.user\?\.id \?\? "anon"\} session=\{session\} \/>/);
+  assert.match(appSource, /<Layout key=\{session\?\.user\?\.id \?\? "guest"\} viewerId=\{session\?\.user\?\.id\} \/>/);
+});
+
+test("#9537 the auth listener clears the account caches before session_started is sent", () => {
+  const listener = appSource.slice(appSource.indexOf("supabase.auth.onAuthStateChange((event, session) =>"));
+  const observeAt = listener.indexOf("viewerCaches.observe(session?.user?.id ?? null)");
+  const startAt = listener.indexOf("logSessionStart(session?.user?.id)");
+  assert.ok(observeAt > 0 && startAt > observeAt, "observe must run before logSessionStart, with the event's own account");
+});
+
+test("#9537 every session_started carries the session's own account (dedup per account and session)", () => {
+  assert.doesNotMatch(appSource, /logSessionStart\(\s*\)/, "logSessionStart() without an account is not allowed");
+  assert.match(appSource, /logSessionStart\(session\.user\?\.id\)/);
 });

@@ -19,6 +19,7 @@ import {
   type ExceptionMode, type FatigueFallback, type RecentHit, type RuleView,
 } from "./FatigueRuleModel.ts";
 import type { FatigueRulesClient } from "./useFatigueRules.ts";
+import { unlessSettling } from "../../lib/previousDateSettling.ts"; // #9435
 
 const DEFAULT_THRESHOLD = 70;
 const SAVED_MS = 2000;
@@ -69,8 +70,9 @@ export default function FatigueRulePanel({ rules, className = "", groupException
   const fallbackLabel = (value: string | null | undefined) => (isFallback(value) ? t(`fatigueRule.fallback_${value}`) : "");
 
   async function persist(path: string, body: unknown) {
-    const ok = await save(path, body);
-    setStatus(ok ? "saved" : "error");
+    const result = await save(path, body);
+    const ok = result.ok;
+    setStatus(ok ? "saved" : unlessSettling(result, "error")); // #9435 "Én besked øverst"
     if (timer.current) clearTimeout(timer.current);
     if (ok) timer.current = setTimeout(() => setStatus(null), SAVED_MS);
     return ok;

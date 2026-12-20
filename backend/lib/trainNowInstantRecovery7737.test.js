@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { simulateStageByIndex } from "./raceRunner.js";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
-import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
+import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.ts";
 import { applyStageStartFatigue, fatigueOutlookForTeam, ridersWithFatigueNow, riderFatigueNow } from "./riderFatigueNow.js";
 import { createFake, seedState, press, enter, finishRace, sweep, TEAM, SEASON, RACE, DIVISION } from "./__fixtures__/trainNowInstant7737Harness.js";
 

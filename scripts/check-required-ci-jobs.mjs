@@ -24,6 +24,14 @@
 //       fint ud i YAML'en, men rapporterer aldrig et check på en PR — præcis
 //       samme dødvande som et slettet job. Derfor læses `on:`-triggeren, ikke
 //       kun `jobs:`.
+//   (f) ALLE producenter der kører på `pull_request` har et `branches`-,
+//       `branches-ignore`-, `paths`- eller `paths-ignore`-filter på triggeren
+//       (#9571). En stablet PR (base = en anden PR's branch) eller en PR uden
+//       matchende stier får så aldrig en kørsel. Et baseskift til main efter
+//       merge er ikke `synchronize`, så checket står som "Expected" for evigt,
+//       og merge-toget går i stå. Sket for gitleaks på #9571 i to dage. Brug et
+//       step- eller job-filter i stedet (som perf-gate), så checket altid
+//       rapporterer.
 //
 // Statisk: læser kun committede filer, ingen GitHub-API-kald i CI (se
 // --verify-against-github nedenfor for den manuelle, netværksbaserede
@@ -156,6 +164,43 @@ export function parseTriggers(source) {
   return [...triggers];
 }
 
+const PR_FILTER_KEYS = ["branches", "branches-ignore", "paths", "paths-ignore"];
+
+/**
+ * Parser `on: pull_request:`-blokkens filtre (#9571). Inline-formen
+ * (`on: [pull_request]` / `on: pull_request`) har ingen filtre.
+ *
+ * @param {string} source rå YAML
+ * @returns {string[]} de filter-nøgler pull_request-triggeren har
+ */
+export function parsePullRequestFilters(source) {
+  const lines = source.split(/\r?\n/);
+  const filters = new Set();
+  let inOn = false;
+  let inPr = false;
+
+  for (const line of lines) {
+    if (/^on:\s*$/.test(line)) {
+      inOn = true;
+      continue;
+    }
+    if (!inOn) continue;
+    if (/^\s*(#.*)?$/.test(line)) continue;
+    if (/^[A-Za-z_]/.test(line)) break;
+
+    const trigger = line.match(/^ {2}([a-z_]+):/);
+    if (trigger) {
+      inPr = trigger[1] === "pull_request";
+      continue;
+    }
+    if (!inPr) continue;
+    const key = line.match(/^ {4}([a-z-]+):/);
+    if (key && PR_FILTER_KEYS.includes(key[1])) filters.add(key[1]);
+  }
+
+  return [...filters];
+}
+
 /**
  * Opløser hvert required check-navn mod de jobs workflow-filerne producerer.
  *
@@ -172,9 +217,9 @@ export function findBrokenContexts(contexts, workflows) {
 
   for (const context of contexts) {
     const producers = [];
-    for (const { file, jobs, triggers, prHeadChecks = [] } of workflows) {
+    for (const { file, jobs, triggers, prHeadChecks = [], prFilters = [] } of workflows) {
       for (const job of jobs) {
-        if (job.checkName === context) producers.push({ file, job, triggers, prHeadChecks });
+        if (job.checkName === context) producers.push({ file, job, triggers, prHeadChecks, prFilters });
       }
     }
 
@@ -210,6 +255,18 @@ export function findBrokenContexts(contexts, workflows) {
       });
     }
 
+    // (f) #9571: kører alle PR-producenter kun på et udsnit af PR'er
+    // (branches/paths-filter), står checket som "Expected" på resten.
+    const onPr = withTriggers.filter((p) => p.triggers.includes("pull_request"));
+    if (onPr.length && onPr.every((p) => p.prFilters.length > 0)) {
+      broken.push({
+        context,
+        reason: `pull_request-triggeren er filtreret (${onPr
+          .map((p) => `${p.file}: ${p.prFilters.join(", ")}`)
+          .join("; ")}) — en stablet PR eller en PR uden matchende stier får aldrig checket, og et baseskift til main udløser ingen kørsel. Brug et job-/step-filter i stedet`,
+      });
+    }
+
     for (const { file, job } of producers) {
       if (job.hasStrategy) {
         broken.push({
@@ -236,7 +293,13 @@ export function loadWorkflows(dir = WORKFLOW_DIR) {
     .map((f) => {
       const source = readFileSync(join(dir, f), "utf8");
       const prHeadChecks = [...source.matchAll(/^# publishes-check-on-pr-head: ([a-z0-9-]+)\s*$/gm)].map(m => m[1]);
-      return { file: `.github/workflows/${f}`, jobs: parseJobs(source), triggers: parseTriggers(source), prHeadChecks };
+      return {
+        file: `.github/workflows/${f}`,
+        jobs: parseJobs(source),
+        triggers: parseTriggers(source),
+        prHeadChecks,
+        prFilters: parsePullRequestFilters(source),
+      };
     });
 }
 

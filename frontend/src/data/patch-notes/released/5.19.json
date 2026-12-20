@@ -1,0 +1,104 @@
+{
+  "version": "5.19",
+  "date": "2026-06-10",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Auctions & bidding",
+      "en": {
+        "title": "Tied bids no longer steal the lead",
+        "body": "When a bid exactly matches the auction leader's auto-bid limit, the leader now keeps the lead instead of being overtaken by the identical bid."
+      },
+      "da": {
+        "title": "Lige bud overhaler ikke længere føreren",
+        "body": "Når et bud rammer auktionsførerens autobud-loft præcist, beholder føreren nu føringen i stedet for at blive overhalet af det identiske bud."
+      },
+      "refs": [
+        1091
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Transfer market",
+      "en": {
+        "title": "No more ghost transfer listings",
+        "body": "Riders sold at auction, bought by the bank or auto-sold no longer linger as ghost listings on the transfer market. Existing outdated listings were cleaned up. Refs #776,"
+      },
+      "da": {
+        "title": "Slut med spøgelses-annoncer",
+        "body": "Ryttere solgt på auktion, opkøbt af banken eller auto-solgt står ikke længere tilbage som spøgelses-annoncer på transfermarkedet. Eksisterende forældede annoncer er ryddet op. Refs #776,"
+      },
+      "refs": [
+        776,
+        822
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Transfer market",
+      "en": {
+        "title": "Riders can't be in auction and swap",
+        "body": "A rider in an active auction can no longer be offered in a swap, and a rider offered in an open swap can no longer be put up for auction at the same time."
+      },
+      "da": {
+        "title": "Rytter kan ikke være på auktion og byt samtidig",
+        "body": "En rytter på aktiv auktion kan ikke længere tilbydes i en byttehandel, og en rytter i et åbent byttetilbud kan ikke længere sættes på auktion samtidig."
+      },
+      "refs": [
+        1089
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Team page",
+      "en": {
+        "title": "Transfer history signs now match account",
+        "body": "Transfer history now shows purchases with a minus and sales with a plus, matching the account movement, and transfers on a season boundary day land in the correct season."
+      },
+      "da": {
+        "title": "Transferhistorik matcher nu kontobevægelser",
+        "body": "Transferhistorikken viser nu køb med minus og salg med plus, så det matcher kontobevægelsen, og transfers på en sæsongrænse-dag lander i den rigtige sæson."
+      },
+      "refs": [
+        984
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Team page",
+      "en": {
+        "title": "Squad value sorting now correct",
+        "body": "Sorting another team's squad by value now follows the value column shown in the table."
+      },
+      "da": {
+        "title": "Sortering efter trupværdi virker korrekt",
+        "body": "Sortering af et andet holds trup efter værdi følger nu værdi-kolonnen som vist i tabellen."
+      },
+      "refs": [
+        1092
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Standings",
+      "en": {
+        "title": "Podiums column now counts properly",
+        "body": "The Podiums column in the standings now counts top 3 results on stages and in classifications."
+      },
+      "da": {
+        "title": "Podie-kolonnen tæller nu rigtigt",
+        "body": "Podie-kolonnen i ranglisten tæller nu top 3-resultater på etaper og i klassementer."
+      },
+      "refs": [
+        1093
+      ]
+    }
+  ]
+}

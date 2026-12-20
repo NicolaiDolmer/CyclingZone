@@ -9,10 +9,15 @@
 //  - Hold: summen af holdets 3 bedste ryttertider (kun ryttere der har kørt
 //    ALLE etaper, som backendens filterCompletedEntrants), lavest vinder. Under
 //    official_times_v3 (#6338) uden bonussekunder, ellers med.
+//  - Hold i et løb stemplet med races.team_class_per_stage_9357 (#9357, UCI
+//    2.6.016): på hver etape tæller holdets 3 bedste tider på netop den etape,
+//    og etapernes summer lægges sammen. Uden bonussekunder. Et hold uden tre
+//    ryttere på en kørt etape har ingen tid.
 //
 // SSOT-ADVARSEL: tællereglen spejler backend/lib/raceClassifications.js
-// (teamClassification, accumulateStageRows, teamClassificationTime). Parity-
-// testen i raceClassificationGaps.test.js importerer begge og holder dem ens.
+// (teamClassification, accumulateStageRows, teamClassificationTime,
+// teamGeneralClassification). Parity-testen i raceClassificationGaps.test.js
+// importerer begge og holder dem ens.
 // Rangordenen er altid motorens egen; her udregnes kun gabet. Passer den
 // udregnede orden ikke med de gemte placeringer, vises intet gab hellere end
 // et forkert et.
@@ -73,11 +78,56 @@ export function youthGaps(gcRows, youngRows) {
  * @param {object} p
  * @param {Array} p.stageRows
  * @param {Array} p.teamRows  holdklassementets rækker (rank, team_id)
- * @param {number|null} p.uptoStage  null = alle etaper
- * @param {string|null} p.revision  races.engine_rules_revision
+ * @param {number|null} [p.uptoStage]  null = alle etaper
+ * @param {string|null} [p.revision]  races.engine_rules_revision
+ * @param {boolean} [p.teamClassPerStage]  løbets stempel races.team_class_per_stage_9357 (issue 9357)
  * @returns {Map<string,string>} team_id → "+M:SS"
  */
-export function teamGaps({ stageRows, teamRows, uptoStage = null, revision = null }) {
+export function teamGaps({ stageRows, teamRows, uptoStage = null, revision = null, teamClassPerStage = false }) {
+  const total = teamClassPerStage === true
+    ? teamTotalsPerStage(stageRows, uptoStage)
+    : teamTotalsOverall(stageRows, uptoStage, revision);
+  return gapsAgainstStoredOrder(total, teamRows);
+}
+
+/**
+ * #9357: holdets tid = summen over etaperne af de 3 bedste tider på hver etape
+ * (uden bonussekunder). Kun hold med tre ryttere på HVER kørt etape får en tid.
+ * @returns {Map<string,number>} team_id → sekunder
+ */
+function teamTotalsPerStage(stageRows, uptoStage) {
+  const byStage = new Map();
+  let anyTime = false;
+  for (const r of stageRows || []) {
+    if (r.result_type !== "stage" || !r.rider_id || !r.team_id) continue;
+    const stageNo = r.stage_number ?? 1;
+    if (uptoStage != null && stageNo > uptoStage) continue;
+    const parsed = gapSeconds(r.finish_time);
+    if (parsed != null) anyTime = true;
+    if (!byStage.has(stageNo)) byStage.set(stageNo, new Map());
+    const teams = byStage.get(stageNo);
+    if (!teams.has(r.team_id)) teams.set(r.team_id, []);
+    teams.get(r.team_id).push(parsed ?? 0); // som backendens parseGapSeconds: tom tid = 0
+  }
+  const total = new Map();
+  if (!anyTime) return total; // gammelt PCM-løb uden tider: intet at regne på
+  const stagesCounted = new Map();
+  for (const teams of byStage.values()) {
+    for (const [teamId, times] of teams) {
+      if (times.length < 3) continue;
+      const best = times.sort((a, b) => a - b).slice(0, 3).reduce((s, v) => s + v, 0);
+      total.set(teamId, (total.get(teamId) || 0) + best);
+      stagesCounted.set(teamId, (stagesCounted.get(teamId) || 0) + 1);
+    }
+  }
+  for (const [teamId, count] of stagesCounted) {
+    if (count < byStage.size) total.delete(teamId);
+  }
+  return total;
+}
+
+/** Den hidtidige regel: de 3 bedste SAMLEDE tider blandt ryttere der har kørt alle etaper. */
+function teamTotalsOverall(stageRows, uptoStage, revision) {
   const out = new Map();
   const useRaw = isOfficialTimesV3OrLater(revision);
   const time = new Map();
@@ -113,6 +163,12 @@ export function teamGaps({ stageRows, teamRows, uptoStage = null, revision = nul
     if (times.length < 3) continue;
     total.set(teamId, times.sort((a, b) => a - b).slice(0, 3).reduce((s, v) => s + v, 0));
   }
+  return total;
+}
+
+/** Gab til føreren i motorens gemte orden. Passer tiderne ikke med ordenen, vises intet gab. */
+function gapsAgainstStoredOrder(total, teamRows) {
+  const out = new Map();
   const ranked = [...(teamRows || [])].filter((r) => r.team_id).sort((a, b) => (a.rank ?? 9999) - (b.rank ?? 9999));
   if (!ranked.length) return out;
   const leader = total.get(ranked[0].team_id);
@@ -142,11 +198,11 @@ export function withGaps(rows, gaps, idKey) {
 /**
  * Berig young- og team-rækkerne i et { gc, young, team, ... }-opslag.
  * @param {object} byType
- * @param {{stageRows:Array, uptoStage:number|null, revision:string|null}} ctx
+ * @param {{stageRows:Array, uptoStage?:number|null, revision?:string|null, teamClassPerStage?:boolean}} ctx
  */
-export function withClassificationGaps(byType, { stageRows, uptoStage = null, revision = null }) {
+export function withClassificationGaps(byType, { stageRows, uptoStage = null, revision = null, teamClassPerStage = false }) {
   if (!byType) return byType;
   const young = withGaps(byType.young, youthGaps(byType.gc, byType.young), "rider_id");
-  const team = withGaps(byType.team, teamGaps({ stageRows, teamRows: byType.team, uptoStage, revision }), "team_id");
+  const team = withGaps(byType.team, teamGaps({ stageRows, teamRows: byType.team, uptoStage, revision, teamClassPerStage }), "team_id");
   return { ...byType, young, team };
 }

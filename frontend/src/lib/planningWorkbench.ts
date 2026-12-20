@@ -5,8 +5,9 @@
 // GET /api/races/selection/season og udtagelsen GET/PUT /api/races/:id/selection);
 // modellen finder aldrig paa sine egne tal. Rute-match, form og traethed kommer
 // fra serveren, og rollereglerne genbruger raceSelectionLogic.js.
-import { pickFallbackCaptain, resolveBoardRoles } from "./raceSelectionLogic.js";
+import { pickFallbackCaptain, resolveBoardRoles, withClearedMark } from "./raceSelectionLogic.js";
 import { timeoutSignal } from "./timeoutSignal.ts";
+import { toDisplayRaceDay } from "./raceHubLogic.js";
 
 // ── Typer (spejler wire-formen fra de eksisterende endpoints) ───────────────
 
@@ -44,6 +45,8 @@ export interface Selection {
   freeRoleIds: string[];
   coCaptainId: string | null;
   luxuryHelperId: string | null;
+  /** #9504: loebet er ryddet (serverens mark, eller spillerens tryk i kladden). Taeller kun, naar truppen er tom. */
+  cleared?: boolean;
 }
 
 export type RoleKey =
@@ -128,20 +131,21 @@ export function raceEndDate(race: SeasonRace, dates: Map<number, string>): strin
 
 /**
  * Loebsdags-aksen (PLANNING_CENTER_RULES §3): "41" eller "41-43". Vises altid sammen med
- * kalenderdatoen, for en loebsdag kan ikke udledes af datoen.
+ * kalenderdatoen, for en loebsdag kan ikke udledes af datoen. Databasens game_day taeller fra 0;
+ * toDisplayRaceDay er eneste vej til et vist tal (#4296, #9504).
  */
 export function gameDaySpan(from: number, to: number = from): string {
   const a = Math.min(from, to);
   const b = Math.max(from, to);
-  return a === b ? String(a) : `${a}-${b}`;
+  return a === b ? String(toDisplayRaceDay(a)) : `${toDisplayRaceDay(a)}-${toDisplayRaceDay(b)}`;
 }
 
-/** Oversaettelsesnoeglen til et loebs loebsdage: ental for en enkelt dag, ellers spaendet. */
-export function raceDayLabelKey(race: SeasonRace): "raceList.raceDay" | "raceList.raceDays" {
-  return race.gameDayEnd > race.gameDayStart ? "raceList.raceDays" : "raceList.raceDay";
+/** Oversaettelsesnoeglen til et spaend fra gameDaySpan: ental for en enkelt dag ("42"), ellers flertal ("42-44"). */
+export function raceDayLabelKey(span: string): "raceList.raceDay" | "raceList.raceDays" {
+  return span.includes("-") ? "raceList.raceDays" : "raceList.raceDay";
 }
 
-/** Loebsdagene der ligger paa en kalenderdato, som spaend ("41-42"), eller null. */
+/** Loebsdagene der ligger paa en kalenderdato, som vist spaend ("42-43"), eller null. */
 export function gameDaysOnDate(dates: Map<number, string>, date: string): string | null {
   const days = [...dates].filter(([, d]) => d === date).map(([day]) => day).sort((x, y) => x - y);
   return days.length ? gameDaySpan(days[0], days[days.length - 1]) : null;
@@ -329,7 +333,7 @@ export function clearSquad(sel: Selection, keepIds: Iterable<string> = []): Sele
     if (!keep.has(id)) next = setRiderRole(next, id, "rider");
   }
   const riderIds = sel.riderIds.filter((id) => keep.has(id));
-  return { ...next, riderIds, freeRoleIds: next.freeRoleIds.filter((id) => keep.has(id)) };
+  return { ...next, riderIds, freeRoleIds: next.freeRoleIds.filter((id) => keep.has(id)), ...(riderIds.length === 0 ? { cleared: true } : {}) };
 }
 
 /** Serverens udtagelse (GET /selection) som lokal tilstand. */
@@ -341,8 +345,8 @@ export function selectionFromServer(server: {
   free_role_ids?: string[];
   co_captain_id?: string | null;
   luxury_helper_id?: string | null;
-} | null | undefined): Selection {
-  if (!server) return { ...EMPTY_SELECTION, riderIds: [], freeRoleIds: [] };
+} | null | undefined, cleared = false): Selection {
+  if (!server) return { ...EMPTY_SELECTION, riderIds: [], freeRoleIds: [], ...(cleared ? { cleared } : {}) };
   return {
     riderIds: [...(server.rider_ids ?? [])],
     captainId: server.captain_id ?? null,
@@ -351,7 +355,21 @@ export function selectionFromServer(server: {
     freeRoleIds: [...(server.free_role_ids ?? [])],
     coCaptainId: server.co_captain_id ?? null,
     luxuryHelperId: server.luxury_helper_id ?? null,
+    ...(cleared ? { cleared } : {}),
   };
+}
+
+/** Faar truppen ryttere igen, er rydningen glemt: tages de ud bagefter, er loebet tomt, ikke ryddet (#9504). */
+export function dropStaleClear(sel: Selection): Selection {
+  return sel.cleared && sel.riderIds.length > 0 ? { ...sel, cleared: false } : sel;
+}
+
+/**
+ * Stiller holdet ikke op, fordi spilleren udtrykkeligt har ryddet loebet (i kladden eller gemt)? Et loeb,
+ * der blot er tomt, ogsaa fordi den sidste rytter er taget ud, er IKKE ryddet: assistenten fylder det (#9504).
+ */
+export function isClearedSquad(sel: Selection, saved: Selection): boolean {
+  return sel.riderIds.length === 0 && (sel.cleared === true || saved.cleared === true);
 }
 
 function sortedKey(ids: string[]): string {
@@ -367,13 +385,23 @@ export function selectionDirty(draft: Selection, saved: Selection): boolean {
     draft.sprintCaptainId !== saved.sprintCaptainId ||
     draft.hunterId !== saved.hunterId ||
     draft.coCaptainId !== saved.coCaptainId ||
-    draft.luxuryHelperId !== saved.luxuryHelperId
+    draft.luxuryHelperId !== saved.luxuryHelperId ||
+    // #9504: et loeb, der er tomt uden mark, kan ryddes: rydningen er selv aendringen.
+    (draft.riderIds.length === 0 && draft.cleared === true && saved.cleared !== true)
   );
 }
 
 type SelectionSaveResult = { ok: boolean; data?: unknown };
-type StoredSelection = NonNullable<Parameters<typeof selectionFromServer>[0]> & { is_auto_filled?: boolean };
-type SelectionReadResult = { ok: boolean; data?: { selection?: StoredSelection | null; withdrawn?: boolean } | null };
+type StoredSelection = NonNullable<Parameters<typeof selectionFromServer>[0]> & { is_auto_filled?: boolean; cleared?: boolean };
+type SelectionReadResult = { ok: boolean; data?: { selection?: StoredSelection | null; withdrawn?: boolean; cleared?: boolean | null } | null };
+
+/**
+ * Kan et fejlet skrivekald alligevel vaere gennemfoert? Kun et 4xx-svar er serverens eget nej; ved alt andet
+ * (intet svar, 5xx) ved siden ikke, hvad der staar paa serveren (#9504).
+ */
+export function writeOutcomeUnknown(res: { ok: boolean; status?: number }): boolean {
+  return !res.ok && !(res.status != null && res.status >= 400 && res.status < 500);
+}
 
 /** A failed response can hide a committed write. Read once without sending the write again. */
 export async function saveSelectionWithReadback<T extends SelectionSaveResult>(
@@ -394,6 +422,8 @@ export async function saveSelectionWithReadback<T extends SelectionSaveResult>(
     const current = await read(deadline.signal);
     const stored = current.data?.selection;
     if (current.ok && stored !== undefined && !stored?.is_auto_filled && !current.data?.withdrawn &&
+        // #9504: en tom trup beviser ikke en rydning; det goer kun serverens eget maerke.
+        (!submitted.cleared || current.data?.cleared === true) &&
         !selectionDirty(selectionFromServer(submitted), selectionFromServer(stored))) {
       return { ok: true };
     }
@@ -436,10 +466,18 @@ export function guardUnload(target: UnloadTarget, active: boolean): (() => void)
   return () => target.removeEventListener("beforeunload", handler);
 }
 
-/** Body til PUT /api/races/:id/selection (samme form som udtagelsespanelet sender). */
+/**
+ * Maa udtagelsen gemmes? #9504: en ryddet (tom) trup kan altid gemmes, som serveren tillader; har den
+ * ryttere, gaelder de faelles klient-regler (`validate`, kaptajn og roller).
+ */
+export function squadSaveErrors(sel: Selection, validate: () => string[]): string[] {
+  return sel.riderIds.length === 0 ? [] : validate();
+}
+
+/** Body til PUT /api/races/:id/selection (udtagelsespanelets form; kun en trup, spilleren har ryddet, markeres, #9504). */
 export function toPutBody(sel: Selection, sprintLeaderAllowed: boolean) {
   const inSquad = (id: string | null) => (id != null && sel.riderIds.includes(id) ? id : null);
-  return {
+  return withClearedMark({
     rider_ids: sel.riderIds,
     captain_id: inSquad(sel.captainId),
     sprint_captain_id: inSquad(sel.sprintCaptainId),
@@ -447,7 +485,7 @@ export function toPutBody(sel: Selection, sprintLeaderAllowed: boolean) {
     free_role_ids: sel.freeRoleIds.filter((id) => sel.riderIds.includes(id)),
     co_captain_id: inSquad(sel.coCaptainId),
     ...(sprintLeaderAllowed ? { luxury_helper_id: inSquad(sel.luxuryHelperId) } : {}),
-  };
+  }, sel.cleared === true);
 }
 
 const ENTRY_ROLE: Record<RoleKey, string | null> = {
@@ -523,6 +561,11 @@ export function clearableRaceIds(
       return kept.length === 0 || kept.some((e) => e.raceRole === "captain");
     })
     .map((race) => race.id);
+}
+
+/** Hvor mange af de ryddede loeb ender helt tomme? Et loeb med en Train now-laast rytter goer ikke (#9504). */
+export function emptiedRaceCount(raceIds: string[], entries: SeasonEntry[], locks: TrainNowLocks = {}): number {
+  return raceIds.filter((id) => !entries.some((e) => e.raceId === id && (locks[id]?.riderIds ?? []).includes(e.riderId))).length;
 }
 
 /** Entries efter en rydning: de ryddede loeb beholder kun deres Train now-laaste ryttere (med rolle). */
@@ -631,7 +674,7 @@ export function dropFromDraft(draft: BulkDraft, raceIds: Iterable<string>): Bulk
 }
 
 /** Bjaelkens resume: antal loeb pr. handling og hvor mange ryttere assistenten satte ind. */
-export function draftSummary(draft: BulkDraft, entries: SeasonEntry[]): { auto: number; added: number; clear: number; withdraw: number } {
+export function draftSummary(draft: BulkDraft, entries: SeasonEntry[], locks: TrainNowLocks = {}): { auto: number; added: number; clear: number; emptied: number; withdraw: number } {
   let auto = 0;
   let clear = 0;
   let withdraw = 0;
@@ -644,7 +687,8 @@ export function draftSummary(draft: BulkDraft, entries: SeasonEntry[]): { auto: 
     } else if (kind === "clear") clear += 1;
     else withdraw += 1;
   }
-  return { auto, added, clear, withdraw };
+  const emptied = emptiedRaceCount([...draft.kinds].filter(([, k]) => k === "clear").map(([id]) => id), entries, locks);
+  return { auto, added, clear, emptied, withdraw };
 }
 
 export interface ProposalEntry {
@@ -704,7 +748,8 @@ export function draftSubmission(
       withdrawIds.push(raceId);
       continue;
     }
-    const sel = selectionFromEntries(view.filter((e) => e.raceId === raceId));
+    const squad = selectionFromEntries(view.filter((e) => e.raceId === raceId));
+    const sel = kind === "clear" ? clearSquad(squad, squad.riderIds) : squad; // #9504: tom = ryddet af spilleren
     selections.set(raceId, sel);
     changes.push({ raceId, ...toPutBody(sel, sel.luxuryHelperId != null) });
   }
@@ -722,13 +767,15 @@ export function settleBulkSave(
   submitted: { raceId: string; sel: Selection },
 ): { mine: false } | { mine: true; saved: Selection; sel: Selection; dirty: boolean } {
   if (view.raceId !== submitted.raceId) return { mine: false };
-  const sel = selectionDirty(view.sel, view.saved) ? view.sel : submitted.sel;
-  return { mine: true, saved: submitted.sel, sel, dirty: selectionDirty(sel, submitted.sel) };
+  const saved = submitted.sel;
+  const sel = selectionDirty(view.sel, view.saved) ? view.sel : saved;
+  return { mine: true, saved, sel, dirty: selectionDirty(sel, saved) };
 }
 
 /** Svaret fra et af kladdens kald (samme form som planningWorkbenchData's ApiResult). */
 export interface BulkCallResult {
   ok: boolean;
+  status?: number;
   data?: any;
 }
 
@@ -744,6 +791,8 @@ export interface BulkFailure {
   step: "assist" | "save" | "withdraw";
   /** Trupperne blev gemt, men afmeldingerne ikke (de ligger stadig i kladden). */
   partial: boolean;
+  /** Svaret siger ikke, om noget blev gemt: siden henter saesonen igen (#9504). */
+  unsure?: boolean;
   body: any;
 }
 
@@ -851,7 +900,7 @@ export function createBulkStore({ gate, api }: { gate: WriteGate; api: BulkApi }
         if (sub.changes.length) {
           const res = await api.saveSelections(sub.changes);
           if (!res.ok) {
-            set({ failure: { step: "save", partial: false, body: res.data ?? {} } });
+            set({ failure: { step: "save", partial: false, unsure: writeOutcomeUnknown(res), body: res.data ?? {} } });
             return "failed" as const;
           }
         }
@@ -861,7 +910,7 @@ export function createBulkStore({ gate, api }: { gate: WriteGate; api: BulkApi }
             const savedSquads = sub.changes.length > 0;
             // Trupperne er gemt; kun afmeldingerne bliver i kladden, saa intet gemt ser ugemt ud.
             const rest = addToDraft(EMPTY_DRAFT, "withdraw", sub.withdrawIds);
-            set({ stack: savedSquads ? [rest] : state.stack, failure: { step: "withdraw", partial: savedSquads, body: res.data ?? {} } });
+            set({ stack: savedSquads ? [rest] : state.stack, failure: { step: "withdraw", partial: savedSquads, unsure: writeOutcomeUnknown(res), body: res.data ?? {} } });
             if (savedSquads) await onSaved?.({ selections: sub.selections, withdrawn: [] });
             return savedSquads ? ("partial" as const) : ("failed" as const);
           }
@@ -881,9 +930,10 @@ export type BulkStore = ReturnType<typeof createBulkStore>;
 
 /**
  * Hvilket kald der koerer: fladens gem, en afmelding/deltag igen, sidens masse-gem, eller assistentens
- * forslag til kladden (det laeser kun, men kladden maa ikke aendres, mens et gem er undervejs).
+ * forslag til kladden (det laeser kun, men kladden maa ikke aendres, mens et gem er undervejs). "read" er
+ * hentningen af, hvad serveren har, efter et gem uden svar (#9504).
  */
-export type WriteKind = "save" | "withdraw" | "bulk" | "assist" | "peak";
+export type WriteKind = "save" | "withdraw" | "bulk" | "assist" | "peak" | "read";
 
 export type WriteResult<T> = { ran: true; value: T } | { ran: false };
 

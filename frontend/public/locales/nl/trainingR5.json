@@ -10,6 +10,7 @@
     "hard": "Zwaar"
   },
   "load": {
+    "rest": "Rustdag",
     "easy": "Lichte dag",
     "light": "Rustige dag",
     "normal": "Normale dag",

@@ -1,0 +1,20 @@
+{
+  "version": "4.61",
+  "date": "2026-06-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Rider values",
+      "en": {
+        "title": "Rider values no longer dragged down",
+        "body": "Rider market values are a rolling average of prize money earned across seasons. An empty placeholder season was being counted in that average, which dragged every rider's prize bonus down. It no longer counts, so values reflect the seasons that were actually raced."
+      },
+      "da": {
+        "title": "Rytterværdier trækkes ikke længere ned",
+        "body": "Rytternes markedsværdi er et løbende gennemsnit af optjente præmiepenge på tværs af sæsoner. En tom placeholder-sæson blev talt med i det gennemsnit og trak alle rytteres præmie-bonus ned. Den tæller ikke længere med, så værdierne afspejler de sæsoner der faktisk blev kørt."
+      }
+    }
+  ]
+}

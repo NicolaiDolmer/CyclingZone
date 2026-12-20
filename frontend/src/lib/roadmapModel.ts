@@ -20,11 +20,13 @@ export type RoadmapTab = "plan" | "beta" | "vote" | "ideas" | "issues" | "done";
 
 export const ROADMAP_TABS: RoadmapTab[] = ["plan", "beta", "vote", "ideas", "issues", "done"];
 export const ISSUE_AREA_ORDER: IssueArea[] = ["races", "training", "youth", "market", "club", "other"];
-/** Faste milepæle, som admin kan vælge uden at indtaste en uge eller dato. */
+/** Faste milepæle, som admin kan vælge ud over de kommende måneder (horizonChoices i roadmapAdminModel.ts). */
 export const HORIZON_ORDER = ["season_6_start", "season_6", "q1_2027"];
 export const UNSCHEDULED = "unscheduled";
 
 const WEEK_RE = /^(20\d{2})-W(0[1-9]|[1-4]\d|5[0-3])$/;
+// #9136 (ejer 17/12): nye løfter gælder en måned ("2026-12"), ikke en uge.
+const MONTH_RE = /^(20\d{2})-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^20\d{2}-\d{2}-\d{2}$/;
 const SEASON_RE = /^season_([1-9]\d?)(_start)?$/;
 const QUARTER_RE = /^q([1-4])_(20\d{2})$/;
@@ -33,6 +35,7 @@ const YEAR_RE = /^y(20\d{2})$/;
 export type HorizonKind =
   | { kind: "week"; week: number; start: string; end: string }
   | { kind: "date"; date: string }
+  | { kind: "month"; year: number; month: number }
   | { kind: "season"; season: number; start: boolean }
   | { kind: "quarter"; quarter: number; year: number }
   | { kind: "year"; year: number }
@@ -55,6 +58,8 @@ export function parseHorizon(horizon: string | null | undefined): HorizonKind {
     const time = Date.parse(key);
     if (Number.isFinite(time) && isoDate(time) === key) return { kind: "date", date: key };
   }
+  const month = MONTH_RE.exec(key);
+  if (month) return { kind: "month", year: Number(month[1]), month: Number(month[2]) };
   const season = SEASON_RE.exec(key);
   if (season) return { kind: "season", season: Number(season[1]), start: Boolean(season[2]) };
   const quarter = QUARTER_RE.exec(key);
@@ -73,12 +78,14 @@ export function isFixedRoadmapHorizon(horizon: string | null | undefined): boole
   return kind !== "unscheduled" && kind !== "year";
 }
 
-/** Først korte datoer og uger, derefter sæsoner og kvartaler. */
+/** Først datoer, uger og måneder (en måned står efter sine egne uger og datoer), derefter sæsoner og kvartaler. */
 export function horizonRank(horizon: string | null | undefined): number {
   const h = parseHorizon(horizon);
   switch (h.kind) {
     case "week": return Date.parse(h.start) / DAY_MS;
     case "date": return Date.parse(h.date) / DAY_MS + 0.5;
+    // Dag 0 i næste måned er månedens sidste dag.
+    case "month": return Date.UTC(h.year, h.month, 0) / DAY_MS + 0.75;
     case "season": return 100_000 + h.season * 2 + Number(!h.start);
     case "quarter": return 200_000 + h.year * 10 + h.quarter;
     case "year": return 200_000 + h.year * 10 + 9;

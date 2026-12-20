@@ -21,7 +21,13 @@ function addDays(date: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-const TODAY = copenhagenToday();
+// E2e-prøverne sætter en fast dato (playwright.config.js), så ugedagen ikke ændrer listen (#9504):
+// om søndagen er der kun én dag tilbage af ugen, og senere uger foldes sammen. Forhåndsvisningen
+// i browseren bruger altid den rigtige dag.
+const FIXED_TODAY = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PLANNING_PREVIEW_TODAY;
+const TODAY = FIXED_TODAY && /^\d{4}-\d{2}-\d{2}$/.test(FIXED_TODAY) ? FIXED_TODAY : copenhagenToday();
+/** Prøvedataens "i dag" (YYYY-MM-DD), så e2e-prøverne kan sætte browserens ur til samme dag. */
+export const PLANNING_PREVIEW_TODAY = TODAY;
 const G0 = 200; // loebsdag for i dag
 const gd = (offset: number) => G0 + offset;
 

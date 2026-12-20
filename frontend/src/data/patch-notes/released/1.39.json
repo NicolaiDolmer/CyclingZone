@@ -1,0 +1,15 @@
+{
+  "version": "1.39",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Nationalitetsflag vises nu på Hold",
+        "body": "Nationalitetsflag vises nu på Hold, Team-profil, Auktioner, Ønskeliste, Transfermarked, Auktionshistorik, Head-to-Head og Ryttersammenligning. Flag er nu konsekvent på alle rytterflader"
+      }
+    }
+  ]
+}

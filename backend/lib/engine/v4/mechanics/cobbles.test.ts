@@ -4,7 +4,7 @@
 // 200 runs, seeded).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { cobbledFinaleDemandVector, cobblesHook, splitTiers } from "./cobbles.ts";
 import { COBBLES_EXTRA_TUNING, RACE_V4_TUNING } from "../tuning.ts";
@@ -216,8 +216,8 @@ test("punch-finale-etape faar en STOERRE (eller lig) effekt-bound end en alminde
   );
 });
 
-test("fast-check — split-gap ALTID inden for [fracLo,fracHi]-baandet for tilfaeldige felter/sektorer (200 runs)", () => {
-  fc.assert(
+test("fast-check — split-gap ALTID inden for [fracLo,fracHi]-baandet for tilfaeldige felter/sektorer (200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 99 }),
       fc.integer({ min: 0, max: 99 }),
@@ -249,10 +249,10 @@ test("fast-check — split-gap ALTID inden for [fracLo,fracHi]-baandet for tilfa
 
 // ── kontrakt: monotoni-garanti (hardt krav, mor-spec §3.2) ─────────────────
 
-test("monotoni-garanti: en staerkere cobblestone-rytter splitter aldrig mens en svagere forbliver (fast-check, 200 runs)", () => {
+test("monotoni-garanti: en staerkere cobblestone-rytter splitter aldrig mens en svagere forbliver (fast-check, 200 runs)", async () => {
   const fieldArb = fc.array(fc.integer({ min: 0, max: 99 }), { minLength: 2, maxLength: 8 });
 
-  fc.assert(
+  await fc.assert(
     fc.property(
       fieldArb,
       fc.constantFrom(3 as const, 4 as const, 5 as const),
@@ -463,8 +463,8 @@ test("#6046: under orders_gc_v1 deles de afhaengte i flere lag, og tidstabet vok
   }
 });
 
-test("#6046: monotoni under orders_gc_v1 — en staerkere rytter ender aldrig bag en svagere fra samme gruppe (fast-check, 200 runs)", () => {
-  fc.assert(
+test("#6046: monotoni under orders_gc_v1 — en staerkere rytter ender aldrig bag en svagere fra samme gruppe (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.array(fc.integer({ min: 0, max: 99 }), { minLength: 2, maxLength: 24 }),
       fc.constantFrom(3 as const, 4 as const, 5 as const),

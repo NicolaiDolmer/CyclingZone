@@ -493,7 +493,9 @@ test("#5440 et heal-reload bogfoeres i budgettet FOER reloadet, og main.jsx tael
   await flush();
 
   assert.equal(g.reloads.length, 1);
-  const budget = JSON.parse(storage.get(RECOVERY_BUDGET_KEY));
+  const rawBudget = storage.get(RECOVERY_BUDGET_KEY);
+  assert.ok(rawBudget, "budgettet er skrevet");
+  const budget = JSON.parse(rawBudget);
   assert.equal(budget.used, 1);
   assert.equal(budget.last, "boot-guard");
   assert.equal(
@@ -532,7 +534,9 @@ test("#5440 et delvist brugt budget giver plads til vagtens reload og taeller op
   await flush();
 
   assert.equal(g.reloads.length, 1);
-  const budget = JSON.parse(storage.get(RECOVERY_BUDGET_KEY));
+  const rawBudget = storage.get(RECOVERY_BUDGET_KEY);
+  assert.ok(rawBudget, "budgettet er skrevet");
+  const budget = JSON.parse(rawBudget);
   assert.equal(budget.used, RECOVERY_BUDGET_MAX);
   assert.equal(budget.windowStart, start, "det rullende vindue flyttes ikke af et reload inden for det");
 });
@@ -545,7 +549,9 @@ test("#5440 et udloebet budget-vindue starter forfra", async () => {
   await flush();
 
   assert.equal(g.reloads.length, 1);
-  const budget = JSON.parse(storage.get(RECOVERY_BUDGET_KEY));
+  const rawBudget = storage.get(RECOVERY_BUDGET_KEY);
+  assert.ok(rawBudget, "budgettet er skrevet");
+  const budget = JSON.parse(rawBudget);
   assert.equal(budget.used, 1);
   assert.ok(budget.windowStart > old);
 });

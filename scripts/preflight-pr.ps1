@@ -307,22 +307,11 @@ try {
 
   # #6616: repo-regel - nye frontend-filer er .ts/.tsx. Kun NYE filer (diff-filter=A)
   # mod origin/main; eksisterende .js/.jsx røres ikke. Hurtig: ét git-kald.
-  Write-Host "== new-frontend-file-ts-rule (nye frontend/src+tests .js(x) er forbudt, #6616) ==" -ForegroundColor Cyan
-  $newJsFiles = @()
-  try {
-    $addedOutput = & git --no-pager diff --name-only --diff-filter=A origin/main...HEAD -- frontend/src frontend/tests 2>$null
-    if ($LASTEXITCODE -eq 0 -and $addedOutput) {
-      $newJsFiles = @($addedOutput | Where-Object { $_ -match '\.jsx?$' })
-    }
-  } catch {
-    # origin/main mangler lokalt - spring over i stedet for at fejle på git-infrastruktur.
-  }
-  if ($newJsFiles.Count -gt 0) {
-    foreach ($f in $newJsFiles) { Write-Host "  NY .js/.jsx-fil: $f (skal være .ts/.tsx)" -ForegroundColor Red }
-    $failed += "new-frontend-file-ts-rule"
-  } else {
-    Write-Host "  (ingen nye .js/.jsx-filer under frontend/src eller frontend/tests mod origin/main)" -ForegroundColor DarkGray
-  }
+  # #9574: hele frontend/ (ikke kun src og tests), .js/.jsx/.mjs/.cjs, og
+  # .ts omdøbt til JS. Logikken og dens prøver bor i scripts/ci/check-new-frontend-ts.mjs.
+  Write-Host "== new-frontend-file-ts-rule (nye JS-filer i frontend/ er forbudt, #6616/#9574) ==" -ForegroundColor Cyan
+  node scripts/ci/check-new-frontend-ts.mjs
+  if ($LASTEXITCODE -ne 0) { $failed += "new-frontend-file-ts-rule" }
 
   # #7582 (punkt 6): tre required/CI-vagter koerte kun i CI, og typecheck-fejl
   # blev foerst fanget der (en fuld CI-runde pr. miss). Samme relevans-regel som

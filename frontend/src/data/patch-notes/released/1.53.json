@@ -1,0 +1,55 @@
+{
+  "version": "1.53",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Parkering af direkte transferaftaler og byttehandler",
+        "body": "Parkering af direkte transferaftaler og byttehandler: begge parter kan nu bekræfte en handel mens sæsonen er aktiv og transfervinduet er lukket"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Handlen parkeres med status 'Aftalt.",
+        "body": "Handlen parkeres med status 'Aftalt. Afventer vindue' (violet badge) og gennemføres automatisk simultant ved transfervinduets åbning"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Samme model som auktioner",
+        "body": "Samme model som auktioner: alle parkerede handler eksekveres på én gang når admin åbner vinduet"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Når en handel parkeres",
+        "body": "Når en handel parkeres, trækkes alle andre aktive tilbud på de involverede ryttere øjeblikkeligt tilbage"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Begge parter kan stadig annullere en parkeret handel…",
+        "body": "Begge parter kan stadig annullere en parkeret handel inden vinduet åbner"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Forhandling (tilbud",
+        "body": "Forhandling (tilbud, modbud, bytteforslag) er nu altid tilladt uanset vinduets tilstand"
+      }
+    }
+  ]
+}
