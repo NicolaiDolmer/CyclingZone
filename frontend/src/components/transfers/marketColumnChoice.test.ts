@@ -57,10 +57,23 @@ test("det gamle valg på enheden (synlige evner) bliver til skjulte evner og int
   assert.equal(legacyMarketHidden(storage("ikke json")), null);
 });
 
+test("markedet viser 11 faste kolonner og seks evner som standard, også efter genbesøg", () => {
+  const allLegacy = legacyMarketHidden(storage(JSON.stringify(ABILITY_KEYS)));
+  for (const legacy of [null, allLegacy]) {
+    const hidden = resolveMarketHidden(false, "", legacy);
+    for (const autoPrice of [false, true]) {
+      const columns = marketSheetColumns(label, { autoPrice });
+      assert.deepEqual(columns.filter((c) => !hidden.has(c.key)).map((c) => c.key), [
+        "nation", "name", "seller", "age", "listed", "rating", "potential", "value", "salary", "price",
+        "climbing", "tempo", "punch", "sprint", "acceleration", "flat", "action",
+      ]);
+    }
+  }
+});
+
 test("kontoens valg vinder, når det kendes; ellers bruges det gamle valg én gang som startpunkt", () => {
   const legacy = new Set(["climbing"]);
-  assert.deepEqual([...resolveMarketHidden(false, "", legacy)], ["climbing"]);
-  assert.deepEqual([...resolveMarketHidden(false, "", null)], []);
+  assert.deepEqual([...resolveMarketHidden(false, "", legacy)], ["autoPrice", "climbing"]);
   // Kendt valg på kontoen: det gamle valg bruges ikke længere, heller ikke når alt vises ("").
   assert.deepEqual([...resolveMarketHidden(true, "", legacy)], []);
   assert.deepEqual([...resolveMarketHidden(true, "seller,sprint", legacy)].sort(), ["seller", "sprint"]);

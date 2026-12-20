@@ -6,7 +6,7 @@
 //
 // Det gamle valg på enheden (`cz-market-visible-stats`, de SYNLIGE evner fra
 // useStatsToggle) læses én gang og er startpunktet, indtil kontoen har et valg.
-// Det gamle valg kendte kun evnerne; de øvrige kolonner vises som standard.
+// Det gamle valg kendte kun evnerne. Auto-prisen er som udgangspunkt skjult.
 import { useCallback, useMemo, useState } from "react";
 import { ABILITY_KEYS } from "../../lib/abilities.js";
 import { legacyHiddenColumns, mergeOwnedHiddenColumns, parseHiddenColumns } from "../../lib/accountColumnChoice.ts";
@@ -21,6 +21,8 @@ export const MARKET_COLUMN_GROUPS = ["rider", "level", "economy", "abilities", "
 export type MarketColumnGroup = (typeof MARKET_COLUMN_GROUPS)[number];
 
 const ABILITIES: readonly string[] = ABILITY_KEYS;
+const DEFAULT_ABILITIES = new Set(["climbing", "tempo", "punch", "sprint", "acceleration", "flat"]);
+const DEFAULT_HIDDEN_ABILITIES = ABILITIES.filter((key) => !DEFAULT_ABILITIES.has(key));
 
 /** Kolonnerne uden for evnerne: nøgle, gruppe og om kolonnen er låst. */
 const FIXED_COLUMNS: readonly { key: string; group: MarketColumnGroup; locked?: boolean }[] = [
@@ -68,9 +70,10 @@ export function legacyMarketHidden(storage: Pick<Storage, "getItem"> | null | un
   return legacyHiddenColumns(storage, MARKET_LEGACY_VISIBLE_KEY, ABILITIES);
 }
 
-/** Det skjulte sæt: kontoens valg, når det kendes; ellers det gamle valg på enheden. */
+/** useStatsToggle gemmer alle evner ved første besøg, også uden et aktivt valg. */
 export function resolveMarketHidden(known: boolean, stored: string | null | undefined, legacy: ReadonlySet<string> | null): Set<string> {
-  return known ? parseHiddenColumns(stored, MARKET_HIDEABLE_KEYS) : new Set(legacy ?? []);
+  if (known) return parseHiddenColumns(stored, MARKET_HIDEABLE_KEYS);
+  return new Set(["autoPrice", ...(legacy?.size ? legacy : DEFAULT_HIDDEN_ABILITIES)]);
 }
 
 function defaultStorage(): Storage | null {

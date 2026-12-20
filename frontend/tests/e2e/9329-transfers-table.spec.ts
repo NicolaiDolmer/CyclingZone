@@ -134,13 +134,17 @@ test.describe("computer 1440 x 900", () => {
     // Sidens eneste tabel er den fælles TanStack-tabel.
     expect(m.tablesInMain).toBe(1);
     expect(m.tablesInEngine).toBe(1);
+    await expect(page.getByTestId("table-columns-open")).toContainText(`17/${11 + ABILITY_KEYS.length}`);
+    // Egne opslag har et ekstra afkrydsningsfelt først. De seks evner står lige før handlingen.
+    const abilities = (await headerNames(page)).slice(-7, -1).map((text) => text.trim().slice(0, 3));
+    expect(abilities).toEqual(["CLM", "TMP", "PCH", "SPR", "ACC", "FLT"]);
     // Den gamle rulleboks med den faste 240 px bruges ikke.
     expect(m.scrollerClass).not.toContain("table-sticky-offset");
     await expect(page.locator("table[data-sortable]")).toHaveAttribute("aria-rowcount", String(LISTINGS.length + 1));
   });
 
   test("kontakten tændt: tætte rækker med 26 px kontroller og scrollbar nederst på skærmen", async ({ page }) => {
-    await setup(page, { flagOn: true });
+    await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
     await openMarket(page, 1440, 900);
     const m = await measure(page);
     // Den fælles dense-tabel har 7 px luft over og under knappen og en 1 px kant.
@@ -161,7 +165,7 @@ test.describe("computer 1440 x 900", () => {
   });
 
   test("kontakten tændt: nation står separat, navn står fast til venstre og handlingen til højre", async ({ page }) => {
-    await setup(page, { flagOn: true });
+    await setup(page, { flagOn: true, storedPrefs: { [PREF_KEY]: "" } });
     await openMarket(page, 1440, 900);
     const frame = page.locator("[data-table-frame] [role='region']");
     const firstRow = page.locator("table[data-sortable] tbody tr").first();
@@ -191,7 +195,9 @@ test.describe("computer 1440 x 900", () => {
     await openMarket(page, 1440, 900);
     const total = 2 + 8 + ABILITY_KEYS.length + 1; // nation, navn, 8 faste, evnerne, handling
     const open = page.getByTestId("table-columns-open");
-    await expect(open).toContainText(`${total}/${total}`);
+    await expect(open).toContainText(`17/${total}`);
+    const defaultAbilities = ["climbing", "tempo", "punch", "sprint", "acceleration", "flat"];
+    const hiddenAfterClick = ["seller", "autoPrice", ...ABILITY_KEYS.filter((key) => !defaultAbilities.includes(key))].join(",");
     await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(1);
 
     await open.click();
@@ -208,9 +214,9 @@ test.describe("computer 1440 x 900", () => {
     // Én kolonne fra: den forsvinder fra tabellen, og valget sendes til kontoen.
     await sheet.getByRole("button", { name: "Sælger", exact: true }).click();
     await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(0);
-    await expect(open).toContainText(`${total - 1}/${total}`);
+    await expect(open).toContainText(`16/${total}`);
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
-      prefs: { [PREF_KEY]: "seller" },
+      prefs: { [PREF_KEY]: hiddenAfterClick },
       expected: { [PREF_KEY]: null },
     });
 
@@ -223,8 +229,8 @@ test.describe("computer 1440 x 900", () => {
     await expect(page.locator("[data-testid^='market-action-']")).toHaveCount(LISTINGS.length);
     // Den gamle nøgle på enheden er ikke kolonnevalgets lager længere.
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
-      prefs: { [PREF_KEY]: ["seller", ...ABILITY_KEYS].join(",") },
-      expected: { [PREF_KEY]: "seller" },
+      prefs: { [PREF_KEY]: ["seller", "autoPrice", ...ABILITY_KEYS].join(",") },
+      expected: { [PREF_KEY]: hiddenAfterClick },
     });
   });
 
