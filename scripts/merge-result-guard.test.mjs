@@ -123,7 +123,7 @@ describe('proeven (#5271): groen paa gammel base, roed paa merge-resultatet', ()
     assert.equal(sh(repo.work, 'rev-parse', '--abbrev-ref', 'HEAD'), before);
     assert.equal(sh(repo.work, 'rev-parse', 'HEAD'), beforeSha);
     assert.equal(existsSync(join(repo.work, '.claude', 'worktrees', 'merge-result-guard')), false);
-    assert.doesNotMatch(sh(repo.work, 'worktree', 'list'), /merge-result-guard/);
+    assert.equal(sh(repo.work, 'worktree', 'list').split(/\r?\n/).length, 1);
   });
 
   it('anden koersel med uaendret main og hoveder: dommen huskes, intet worktree bygges', () => {
