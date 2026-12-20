@@ -17,6 +17,8 @@
 // gives form, fatigue and development at the press, and a race gives its share when it
 // runs. A stamped rider settles his free race days at the press, gets a provisional form
 // and fatigue, and closes his date (with the one injury and illness roll) after his race.
+// #9248: on a date stamped for race-day order he settles only the free race days before his
+// next open race slot; the rest wait for the stage (planWholeDayPress, trainingRaceSlot9248.ts).
 //
 // The shared lock (§7 of the design): a whole-date rider's lock row is marked
 // (`whole_day_at`) BEFORE his date is settled, and the entries are read again after
@@ -27,7 +29,7 @@ import { TRAIN_NOW_LOCK_TABLE, loadTrainNowFrozenDateEntries } from "./trainNowL
 import { isTrainingReservationHeldError } from "./dailyTrainingEngine.js";
 import { loadTrainNowBonusRiderIds } from './trainNowBonus7737.ts';
 import { createTrainNowPressMemory } from "./trainNowPressMemory.js";
-
+import { isChronologicalDate, planWholeDayPress, slotsOf } from "./trainingRaceSlot9248.ts";
 
 // #7982: the press times its steps; without a timer every step just runs.
 const UNTIMED = { step: (_name, fn) => fn(), note: () => {} };
@@ -47,47 +49,6 @@ export function createDayPartTimer({ clock = () => performance.now() } = {}) {
       at = now;
     },
   };
-}
-
-const sortedDays = (gameDays) => [...new Set(gameDays ?? [])].filter(Number.isInteger).sort((a, b) => a - b);
-const slotsOf = (map, id) => (map instanceof Map ? map.get(id) : map?.[id]) ?? [];
-
-// #7737: a race day is free when no open slot sits on it. A slot without a known race
-// day cannot be placed, so that rider keeps waiting for his race as before.
-function freeDaysOf(days, slots) {
-  if (slots.some((slot) => slot?.gameDay == null || !Number.isInteger(Number(slot.gameDay)))) return [];
-  const taken = new Set(slots.map((slot) => Number(slot.gameDay)));
-  return days.filter((day) => !taken.has(day));
-}
-
-/**
- * PURE: which race days does the press settle for which rider?
- * `instant` (#7737): a rider with an open race slot also settles his free race days now.
- * Without it the plan is exactly the #6461 plan: he waits for his whole date.
- * @returns {{ daysByRider: Record<string, number[]>, wholeDateRiderIds: string[],
- *   waitingRiderIds: string[], runs: Array<{ gameDay: number, riderIds: string[] }>,
- *   instantRiderIds?: string[] }}
- */
-export function planWholeDayPress({ gameDays, riderIds, unresolvedSlotsByRider = {}, instant = false }) {
-  const days = sortedDays(gameDays);
-  const daysByRider = {};
-  const wholeDateRiderIds = [];
-  const waitingRiderIds = [];
-  for (const id of riderIds ?? []) {
-    const slots = slotsOf(unresolvedSlotsByRider, id);
-    const open = slots.length > 0;
-    daysByRider[id] = open ? (instant ? freeDaysOf(days, slots) : []) : [...days];
-    (open ? waitingRiderIds : wholeDateRiderIds).push(id);
-  }
-  if (instant) {
-    const instantRiderIds = waitingRiderIds.filter((id) => daysByRider[id].length > 0);
-    const runs = days
-      .map((gameDay) => ({ gameDay, riderIds: [...wholeDateRiderIds, ...instantRiderIds.filter((id) => daysByRider[id].includes(gameDay))] }))
-      .filter((run) => run.riderIds.length > 0);
-    return { daysByRider, wholeDateRiderIds, waitingRiderIds, runs, instantRiderIds };
-  }
-  const runs = wholeDateRiderIds.length ? days.map((gameDay) => ({ gameDay, riderIds: [...wholeDateRiderIds] })) : [];
-  return { daysByRider, wholeDateRiderIds, waitingRiderIds, runs };
 }
 
 // #7737: stamped per rider, first press wins. It goes on before any of his race days
@@ -123,7 +84,8 @@ export async function settleWholeDayPress({
     available = available.filter(id => frozenIds.has(id));
     instant = true;
   }
-  let plan = planWholeDayPress({ gameDays: work.game_days, riderIds: available, unresolvedSlotsByRider: readiness.unresolvedSlotsByRider, instant });
+  const chronological = isChronologicalDate(work);
+  let plan = planWholeDayPress({ gameDays: work.game_days, riderIds: available, unresolvedSlotsByRider: readiness.unresolvedSlotsByRider, instant, chronological });
 
   if (instant) {
     const { data, error } = frozenRetry.length ? { data: frozenRetry, error: null } : await timing.step("freeze", () => supabase.rpc("freeze_train_now_date_entries", {
@@ -140,7 +102,7 @@ export async function settleWholeDayPress({
       !(after.resolvedFrozenSlotsByRider?.[row.rider_id] ?? []).some(resolved => resolved.raceId === slot.raceId
         && Number(resolved.stageNumber) === Number(slot.stageNumber)))]));
     readiness = { ...after, unresolvedSlotsByRider: frozenSlots };
-    plan = planWholeDayPress({ gameDays: work.game_days, riderIds: available, unresolvedSlotsByRider: frozenSlots, instant });
+    plan = planWholeDayPress({ gameDays: work.game_days, riderIds: available, unresolvedSlotsByRider: frozenSlots, instant, chronological });
   }
   // Shared lock: mark first, then read the entries again. An entry committed before
   // the mark is visible now; any later insert is skipped by the database guard.
@@ -151,7 +113,7 @@ export async function settleWholeDayPress({
   if (slipped.length) {
     // Entered in the window: he is a race rider now and waits for his race.
     for (const id of slipped) unresolvedSlotsByRider[id] = slotsOf(after.unresolvedSlotsByRider, id);
-    plan = planWholeDayPress({ gameDays: work.game_days, riderIds: available, unresolvedSlotsByRider, instant });
+    plan = planWholeDayPress({ gameDays: work.game_days, riderIds: available, unresolvedSlotsByRider, instant, chronological });
   }
   // Every waiting rider is unmarked, not only the ones caught in this reread: a press
   // that marked a rider and then failed (reread or unmark) leaves a stale mark, and the

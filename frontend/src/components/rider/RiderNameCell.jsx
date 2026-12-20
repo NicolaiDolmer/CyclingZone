@@ -17,8 +17,12 @@ import RiderChampionJersey from "./ChampionJersey.tsx"; // #7824: mærke-pladsen
 // hidtil. Linkets TILGAENGELIGE navn er altid det fulde navn: en forkortelse er
 // et pladsvalg paa skaermen, ikke en omdoebning — en skaermlaeser skal stadig
 // sige "Ada Pedersen".
+//
+// #9329 (ejer 17/12): `nameOnly` er telefonens form i den færdige tabel: hele navnet på én
+// linje med efternavnet fremhævet, og intet andet i feltet. Det brydes kun mellem ord, når
+// der ikke er plads, og forkortes aldrig. Alder, land og rolle er kolonner.
 /**
- * @param {{ id: any, firstname?: any, lastname?: any, name?: string | null,
+ * @param {{ id: any, nameOnly?: boolean, firstname?: any, lastname?: any, name?: string | null,
  *   stopPropagation?: boolean, className?: string, wrap?: boolean,
  *   children?: import("react").ReactNode }} props
  */
@@ -30,10 +34,18 @@ export default function RiderNameCell({
   stopPropagation = false,
   className = "text-cz-1 text-sm font-medium hover:text-cz-accent-t transition-colors",
   wrap = false,
+  nameOnly = false,
   children,
 }) {
   const fullName = `${firstname ?? ""} ${lastname ?? ""}`.trim();
   const shown = name ?? fullName;
+  if (nameOnly) {
+    return (
+      <RiderLink id={id} stopPropagation={stopPropagation} className={className}>
+        {firstname} <span className="font-semibold">{lastname}</span>
+      </RiderLink>
+    );
+  }
   return (
     // `in-data-[name-stack]:*` gælder kun inde i DataTables mobil-navnecelle
     // (D-047). #9065 (ejer 3/12) afløser #8278 (rettelse 1): trøje og

@@ -1,0 +1,31 @@
+{
+  "version": "1.78",
+  "date": "2026-04-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ny tvungen navn-wizard",
+        "body": "Ny tvungen navn-wizard: nye managers skal vælge holdnavn og managernavn ved første login. Blokkerer navigationen til det er gjort"
+      }
+    },
+    {
+      "category": "new",
+      "audience": "player",
+      "da": {
+        "title": "Ny velkomstmodal for nye managers",
+        "body": "Ny velkomstmodal for nye managers: tre feature-cards (Marked, Auktioner, Bestyrelse) og et fremtrædende link til Hjælp & Regler"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Velkomstmodalen vises automatisk første gang (nul ryt…",
+        "body": "Velkomstmodalen vises automatisk første gang (nul ryttere + ikke tidligere vist) og huskes via localStorage"
+      }
+    }
+  ]
+}

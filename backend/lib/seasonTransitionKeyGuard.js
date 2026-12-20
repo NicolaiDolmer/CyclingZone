@@ -14,7 +14,7 @@
 //
 // #7022: siden #5592 planlægges kalenderen mod det TIDLIGST MULIGE skifte (den
 // afsluttende sæsons seneste etape + buffer), ikke mod konventionen "aftenen før
-// start_date kl. 18". Nøglen ligger derfor legitimt dage før konventionen (S5: skiftet
+// start_date kl. 17". Nøglen ligger derfor legitimt dage før konventionen (S5: skiftet
 // lørdag 25/10 kl. 20:30, start 28/10), og vagten alarmerede dagligt på en korrekt nøgle.
 // Er den kommende sæsons kalender bygget, dømmes nøglen nu mod KALENDEREN:
 //   - "too-early": nøglen ligger før den afsluttende sæsons seneste etape + buffer

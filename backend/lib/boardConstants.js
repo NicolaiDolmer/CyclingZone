@@ -247,6 +247,9 @@ export const BOARD_IDENTITY_RIDER_SELECT = [
   "stat_res",
   "stat_ftr",
 ].join(", ");
+// #9545 · Med kontakten board_profile_abilities_9545 tændt bruger alle bestyrelsens
+// rytterforespørgsler boardProfileAbilities9545.resolveBoardIdentityRiderSelect, der
+// tilføjer evnerne under aliaset `board_abilities`. Denne konstant er den slukkede streng.
 
 export const VALID_BOARD_FOCUSES = [
   "youth_development",

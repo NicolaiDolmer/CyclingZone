@@ -3,6 +3,7 @@ import { getAuthedUser } from "./getAuthedUser.js";
 import { isSquadDrafted, isTeamNewlyCreated } from "./teamDrafted.js";
 import { getSessionId } from "./sessionId.js";
 import { capturePosthogEvent, isPosthogCapturing } from "./posthogCapture.ts";
+import { registerViewerCache } from "./viewerCacheRegistry.ts";
 
 // Player-events baseline (#137). Fire-and-forget instrumentation der respekterer
 // analytics-consent (samme gate som Clarity). Skriver til public.player_events
@@ -20,20 +21,27 @@ import { capturePosthogEvent, isPosthogCapturing } from "./posthogCapture.ts";
 
 const CONSENT_KEY = "cz_consent_v1";
 
+/** @type {string | null} */
 let cachedUserId = null;
+/** @type {string | null} */
 let cachedTeamId = null;
-let authListenerInstalled = false;
+// #9537-kontrol: parallelle kald (flere events ved samme sideindlæsning) deler ét opslag.
+/** @type {Promise<{ userId: string, teamId: string | null } | null> | null} */
+let identityInFlight = null;
+// #6494: et identitets-opslag startet foer et kontoskift maa ikke gemme den forrige kontos id.
+let identityGeneration = 0;
 
-function installAuthListener() {
-  if (authListenerInstalled) return;
-  authListenerInstalled = true;
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") {
-      cachedUserId = null;
-      cachedTeamId = null;
-    }
-  });
+/**
+ * Glem den huskede bruger/hold. Kaldes af registret ved et reelt kontoskift
+ * (viewerCacheRegistry.ts, meldt ind af UserProfileProvider); ingen egen auth-lytter.
+ */
+export function resetLogEventIdentity() {
+  cachedUserId = null;
+  cachedTeamId = null;
+  identityInFlight = null;
+  identityGeneration += 1;
 }
+registerViewerCache(resetLogEventIdentity);
 
 function hasAnalyticsConsent() {
   try {
@@ -46,19 +54,68 @@ function hasAnalyticsConsent() {
   }
 }
 
-async function ensureIdentity() {
-  installAuthListener();
-  if (cachedUserId) return { userId: cachedUserId, teamId: cachedTeamId };
+async function lookupIdentity() {
   const user = await getAuthedUser();
   if (!user) return null;
-  cachedUserId = user.id;
   const { data: team } = await supabase
     .from("teams")
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle();
-  cachedTeamId = team?.id ?? null;
-  return { userId: cachedUserId, teamId: cachedTeamId };
+  return { userId: user.id, teamId: team?.id ?? null };
+}
+
+/**
+ * @param {string | null} [expectedUserId] Kalderen kender den aktuelle konto (fx auth-hændelsen):
+ *   en cache for en anden konto glemmes, før der svares (#9537-kontrol 2).
+ */
+export function ensureIdentity(expectedUserId) {
+  if (expectedUserId && cachedUserId && cachedUserId !== expectedUserId) resetLogEventIdentity();
+  const identity = lookupCachedOrShared();
+  if (!expectedUserId) return identity;
+  // Et opslag, der lander på en anden konto end den forventede, udleveres aldrig (#9537-kontrol 3).
+  return identity.then((found) => (found && found.userId !== expectedUserId ? null : found));
+}
+
+/**
+ * Identiteten til ét event, plus et sidste tjek lige før afsendelsen: har kontoen skiftet, efter
+ * identiteten blev fundet (også ved et cachehit), sendes eventet ikke (#9537-kontrol 3).
+ * @param {string | null} [expectedUserId]
+ */
+async function identityForSend(expectedUserId) {
+  if (expectedUserId && cachedUserId && cachedUserId !== expectedUserId) resetLogEventIdentity();
+  const generation = identityGeneration;
+  const identity = await ensureIdentity(expectedUserId);
+  if (!identity?.userId) return null;
+  return {
+    identity,
+    /** Sandt, så længe kontoen ikke har skiftet siden opslaget. Kaldes lige før hver afsendelse. */
+    current: () => generation === identityGeneration
+      && (!expectedUserId || identity.userId === expectedUserId),
+  };
+}
+
+/** @returns {Promise<{ userId: string, teamId: string | null } | null>} */
+function lookupCachedOrShared() {
+  if (cachedUserId) return Promise.resolve({ userId: cachedUserId, teamId: cachedTeamId });
+  if (identityInFlight) return identityInFlight;
+  const started = identityGeneration;
+  const pending = lookupIdentity()
+    .then((identity) => {
+      // Et kontoskift undervejs: svaret gaelder den forrige konto. Det huskes ikke og
+      // udleveres ikke, saa et event aldrig sendes under den forrige konto (#9537-kontrol).
+      if (started !== identityGeneration) return null;
+      if (identity) {
+        cachedUserId = identity.userId;
+        cachedTeamId = identity.teamId;
+      }
+      return identity;
+    })
+    .finally(() => {
+      if (identityInFlight === pending) identityInFlight = null;
+    });
+  identityInFlight = pending;
+  return pending;
 }
 
 export const KNOWN_EVENTS = Object.freeze([
@@ -208,7 +265,7 @@ export const KNOWN_EVENTS = Object.freeze([
   "discord_invite_clicked",
   // table_control_used (#8280, TASTE P21) — fyrer første gang en spiller bruger en
   // kontrol i en tabels titellinje (et valg, filter-arket, kolonne-knappen, søg).
-  // Bærer KUN {page, control[, item]}: aldrig søgetekst eller filterværdier. Bruges
+  // Bærer KUN {page, control[, item, shown]}: aldrig søgetekst eller filterværdier. Bruges
   // til at vælge standardfiltre og standardkolonner ud fra faktisk brug.
   "table_control_used",
   // auctions_feed_toggled / auctions_feed_item_clicked (#9147, ejer 4/12) — måler
@@ -236,7 +293,7 @@ export const KNOWN_EVENTS = Object.freeze([
 // hverken kaste eller blokere — spejlingen må aldrig påvirke instrumenteringen.
 // userId sendes med, så eventet venter på identify og lander på personen.
 function mirrorToPosthog(name, data, userId) {
-  capturePosthogEvent(name, data || {}, { userId });
+  return capturePosthogEvent(name, data || {}, { userId });
 }
 
 // Hvilke af de to sinks der skal have eventet lige nu. Begge lukkede = ingen
@@ -245,19 +302,28 @@ function activeSinks() {
   return { toPostgres: hasAnalyticsConsent(), toPosthog: isPosthogCapturing() };
 }
 
-async function _logEvent(name, data) {
+/**
+ * onSent kaldes, når eventet faktisk er afleveret til mindst én sink (#9537-kontrol 4).
+ * @param {() => void} [onSent]
+ */
+async function _logEvent(name, data, expectedUserId, onSent) {
   const { toPostgres, toPosthog } = activeSinks();
   if (!toPostgres && !toPosthog) return;
-  const identity = await ensureIdentity();
-  if (!identity?.userId) return;
-  mirrorToPosthog(name, data, identity.userId);
+  const found = await identityForSend(expectedUserId);
+  if (!found || !found.current()) return;
+  const { identity } = found;
+  // Gaten tjekkes i selve afleveringen: lukker PostHog under identitetsopslaget, er eventet
+  // ikke sendt og markeres ikke som sendt (#9537-kontrol 5).
+  if (mirrorToPosthog(name, data, identity.userId)) onSent?.();
   if (!toPostgres) return;
-  await supabase.from("player_events").insert({
+  if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
+  const { error } = await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
     event_name: name,
     event_data: data || {},
   });
+  if (!error) onSent?.();
 }
 
 // Kerne-rejsens "første træning" (#4321): enhver af disse handlinger tæller.
@@ -272,8 +338,13 @@ export const TRAINING_ACTION_EVENTS = Object.freeze([
   "onboarding_step2_one_click",
 ]);
 
-export function logEvent(name, data = {}) {
-  _logEvent(name, data).catch(() => {
+/**
+ * @param {string} name
+ * @param {Record<string, unknown>} [data]
+ * @param {string | null} [expectedUserId] den konto, eventet hører til, når kalderen kender den
+ */
+export function logEvent(name, data = {}, expectedUserId) {
+  _logEvent(name, data, expectedUserId).catch(() => {
     // Instrumentation must never break the user flow.
   });
   if (TRAINING_ACTION_EVENTS.includes(name)) {
@@ -284,13 +355,44 @@ export function logEvent(name, data = {}) {
 // session_started fyrede før ved HVER getSession() + HVER SIGNED_IN → 25.280
 // events fra 50 brugere (#2040). Dedup pr. ægte session-id (30-min vindue) så
 // reloads/auth-re-init/token-refresh ikke fragmenterer én session i tusindvis.
-let lastSessionStartId = null;
-export function logSessionStart() {
+// #9537-kontrol 3+4: dedup på (konto, session) på tværs af kontoskift, så A → B → A ikke
+// sender A's start to gange, og B's start ikke undertrykkes af A's. En nøgle markeres
+// først som sendt, når eventet faktisk er afleveret: et forsøg, som konto-tjekket afviser
+// (eller som fejler), spærrer ikke for det næste. Et forsøg undervejs spærrer for dubletter,
+// men kun inden for sin egen identitets-generation (kontrol 5): ved A → B → A, mens A's første
+// opslag kører, bliver det første afvist efter skiftet, så den nye A-generation skal selv sende.
+/** @type {Set<string>} */
+const sentSessionStarts = new Set();
+/** @type {Map<string, { generation: number }>} */
+const pendingSessionStarts = new Map();
+/**
+ * @param {string | null} [userId] kontoen fra auth-hændelsen; B's start sendes aldrig under A.
+ * @param {number} [now] uret til sessionsvinduet; tests giver et fast tidspunkt (AGENTS 16).
+ */
+export function logSessionStart(userId, now) {
   let sid;
-  try { sid = getSessionId(); } catch { sid = null; }
-  if (sid && sid === lastSessionStartId) return;
-  lastSessionStartId = sid;
-  logEvent("session_started", sid ? { sid } : {});
+  try { sid = getSessionId(undefined, now); } catch { sid = null; }
+  if (!sid) {
+    logEvent("session_started", {}, userId);
+    return;
+  }
+  const dedupKey = `${userId ?? ""}:${sid}`;
+  if (sentSessionStarts.has(dedupKey)) return;
+  // Samme glemsel som identityForSend laver, så generationen herunder er den, forsøget kører i.
+  if (userId && cachedUserId && cachedUserId !== userId) resetLogEventIdentity();
+  const inFlight = pendingSessionStarts.get(dedupKey);
+  if (inFlight && inFlight.generation === identityGeneration) return;
+  const attempt = { generation: identityGeneration };
+  pendingSessionStarts.set(dedupKey, attempt);
+  let delivered = false;
+  _logEvent("session_started", { sid }, userId, () => { delivered = true; })
+    .catch(() => {
+      // Instrumentation must never break the user flow.
+    })
+    .finally(() => {
+      if (pendingSessionStarts.get(dedupKey) === attempt) pendingSessionStarts.delete(dedupKey);
+      if (delivered) sentSessionStarts.add(dedupKey);
+    });
 }
 
 // --- Funnel "first"-events (#1583) ---------------------------------------
@@ -314,8 +416,9 @@ const mirroredFirstEvents = new Set();
 async function _logFirstEvent(name, data) {
   const { toPostgres, toPosthog } = activeSinks();
   if (!toPostgres && !toPosthog) return;
-  const identity = await ensureIdentity();
-  if (!identity?.userId) return;
+  const found = await identityForSend();
+  if (!found || !found.current()) return;
+  const { identity } = found;
   const flagKey = `${FIRST_EVENT_PREFIX}${name}:${identity.userId}`;
   try {
     if (localStorage.getItem(flagKey)) return;
@@ -327,6 +430,7 @@ async function _logFirstEvent(name, data) {
     mirrorToPosthog(name, data, identity.userId);
   }
   if (!toPostgres) return;
+  if (!found.current()) return; // sidste tjek lige før afsendelsen (#9537-kontrol 3)
   await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,
@@ -406,8 +510,9 @@ async function _flushPendingSignup() {
   const { toPostgres, toPosthog } = activeSinks();
   const posthogDue = toPosthog && pending === PENDING_SIGNUP;
   if (!toPostgres && !posthogDue) return;
-  const identity = await ensureIdentity();
-  if (!identity?.userId) return;
+  const found = await identityForSend();
+  if (!found || !found.current()) return;
+  const { identity } = found;
   if (posthogDue) {
     mirrorToPosthog("signup", {}, identity.userId);
     if (!toPostgres) {
@@ -419,6 +524,7 @@ async function _flushPendingSignup() {
       return;
     }
   }
+  if (!found.current()) return;
   await supabase.from("player_events").insert({
     team_id: identity.teamId,
     user_id: identity.userId,

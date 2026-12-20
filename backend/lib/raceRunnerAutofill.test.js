@@ -240,12 +240,10 @@ test("#4200: ryd-markering blokerer ikke et hold der EFTERFØLGENDE har udtaget 
   assert.deepEqual(t2.sort(), [...manual].sort(), "den manuelle trup står urørt");
 });
 
-// #4295 (ejer-beslutning 27/8): gulvet møder ryd-markeringen. Et hold der har ryddet
-// løbet og derefter gemt tre ryttere får IKKE en redning — markeringen er spillerens
-// egen udtalte beslutning om ikke at stille op (#4200/#4285), og tre er under gulvet,
-// så holdet står ikke i startfeltet. Autofyldet må hverken skrive rækker for det eller
-// smugle det i feltet ad bagvejen.
-test("#4295: ryddet hold under gulvet reddes ikke og stiller ikke op", async () => {
+// #9504 (afløser #4295's gamle udfald): ryd-markeringen gælder kun en TOM trup. Har holdet
+// gemt ryttere efter rydningen (fx fra en anden fane), er markeringen forældet, og holdet
+// fyldes op til gulvet som ethvert andet hold med en delvis trup.
+test("#9504: en gammel ryd-markering spærrer ikke for et hold med ryttere; det fyldes op og stiller op", async () => {
   const state = baseState();
   state.race_entry_clears = [{ race_id: "race1", team_id: "t2" }];
   state.race_entries = ["t2-r0", "t2-r1", "t2-r2"].map((rider_id, i) => ({
@@ -254,11 +252,9 @@ test("#4295: ryddet hold under gulvet reddes ikke og stiller ikke op", async () 
   }));
   const supabase = makeSupabase(state);
   const entrants = await loadEntrantsForRace({ supabase, race, stages, persist: true });
-  assert.equal(entrants.filter((e) => e.team_id === "t2").length, 0, "t2 er under gulvet og stiller ikke op");
-  const insertedForT2 = supabase.__calls
-    .flatMap((c) => c.insert || [])
-    .filter((r) => r.team_id === "t2");
-  assert.deepEqual(insertedForT2, [], "ryd-markeringen holder redningen ude");
+  const t2 = entrants.filter((e) => e.team_id === "t2").map((e) => e.rider_id);
+  assert.ok(t2.length >= 6, "t2 når gulvet og stiller op");
+  for (const id of ["t2-r0", "t2-r1", "t2-r2"]) assert.ok(t2.includes(id), `${id} er stadig med`);
   assert.ok(entrants.filter((e) => e.team_id === "t1").length >= 6, "t1 er upåvirket og stiller op");
 });
 

@@ -53,6 +53,8 @@ async function passes(middleware, req, res) {
 export function createTrainingGroupsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter = PASS, readLimiter = PASS, captureExceptionFn = () => {},
   planLock = () => PASS,
+  // #9435 (valg A): gem venter, mens holdets kl. 24-gårsdag tælles op. Default = ingen vagt.
+  saveGuard = PASS,
   // Codex P1 paa #8532 (AGENTS: tests laeser aldrig vaegurets tid): tidsstempler fra en injicerbar klokke.
   clock = () => new Date(),
 }) {
@@ -260,7 +262,7 @@ export function createTrainingGroupsRouter({
     }
   });
 
-  router.post("/", requireAuth, writeLimiter, async (req, res) => {
+  router.post("/", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     const name = normalizeGroupName(req.body?.name);
     if (!name) return res.status(400).json({ error: "invalid_name" });
     try {
@@ -281,7 +283,7 @@ export function createTrainingGroupsRouter({
     }
   });
 
-  router.patch("/:id", requireAuth, writeLimiter, async (req, res) => {
+  router.patch("/:id", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     const { name: rawName, riderIds: rawIds } = req.body ?? {};
     const name = rawName === undefined ? undefined : normalizeGroupName(rawName);
     if (name === null) return res.status(400).json({ error: "invalid_name" });
@@ -316,7 +318,7 @@ export function createTrainingGroupsRouter({
     }
   });
 
-  router.delete("/:id", requireAuth, writeLimiter, async (req, res) => {
+  router.delete("/:id", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     try {
       const ctx = await writeContext(req, res);
       if (!ctx) return;
@@ -436,7 +438,7 @@ export function createTrainingGroupsRouter({
     }
   });
 
-  router.put("/:id/fatigue", requireAuth, writeLimiter, async (req, res) => {
+  router.put("/:id/fatigue", requireAuth, writeLimiter, saveGuard, async (req, res) => {
     const patch = groupFatiguePatch(req.body);
     if (!patch) return res.status(400).json({ error: "invalid_rule" });
     try {

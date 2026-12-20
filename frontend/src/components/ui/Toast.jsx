@@ -43,6 +43,7 @@ export function Toast({ tone = "info", title, description, onClose, closeLabel =
 // Portaleret, positioneret stak med auto-dismiss. Controlled: kalderen ejer
 // `toasts`-arrayet (hvert element: { id, tone?, title, description? }) og afviser
 // via onDismiss(id). Konsoliderer OverbidToast-positioneringen.
+/** @param {{ toasts?: Array<{ id: string, tone?: string, title: string, description?: string }>, onDismiss?: (id: string) => void, duration?: number }} props */
 export function ToastViewport({ toasts = [], onDismiss, duration = 4000 }) {
   useEffect(() => {
     if (!toasts.length) return undefined;

@@ -1,0 +1,31 @@
+{
+  "version": "1.40",
+  "date": "2026-04-24",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Board-siden viser nu tre parallelle bestyrelsesplaner…",
+        "body": "Board-siden viser nu tre parallelle bestyrelsesplaner (5-årsplan, 3-årsplan og 1-årsplan) simultant på samme side. Hver plan har egne mål og tilfredshedsmåling"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Wizard-flowet åbner nu for én specifik plantype",
+        "body": "Wizard-flowet åbner nu for én specifik plantype, så du forhandler med bestyrelsen om præcis den plan du vælger"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Første gang du åbner Board-siden oprettes alle tre pl…",
+        "body": "Første gang du åbner Board-siden oprettes alle tre planer automatisk i rækkefølge 5yr → 3yr → 1yr"
+      }
+    }
+  ]
+}

@@ -104,7 +104,7 @@ test("StartListColumn (browse): klik på type/klasse-linjen navigerer til løbet
   await page.goto("/planning");
   await expect(page.getByTestId("race-hub-board")).toBeVisible();
 
-  await page.getByRole("tab", { name: "Andre divisioner" }).click();
+  await page.getByRole("button", { name: "Andre divisioner" }).click();
   const browse = page.getByTestId("race-hub-browse");
   await expect(browse).toBeVisible();
   await expect(browse.getByText("Tour de l'Île de Hainan")).toBeVisible();

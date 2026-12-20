@@ -20,13 +20,13 @@
 // printes. Selve kalibreringen + backfill af de eksisterende pending-boards sker
 // først efter ejer-review af denne rapport.
 
+import { resolveBoardIdentityRiderSelect } from "../lib/boardProfileAbilities9545.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { generateBoardGoals } from "../lib/boardGoals.js";
 import { evaluateBoardSeason } from "../lib/boardEvaluation.js";
-import { BOARD_IDENTITY_RIDER_SELECT } from "../lib/boardConstants.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -70,7 +70,7 @@ async function fetchPopulation() {
       .in("team_id", teamIds)
       .eq("is_baseline", false)
       .eq("negotiation_status", "pending"),
-    supabase.from("riders").select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}`).in("team_id", teamIds),
+    supabase.from("riders").select(await resolveBoardIdentityRiderSelect(supabase, { prefix: "team_id" })).in("team_id", teamIds),
     supabase.from("loans").select("team_id").eq("status", "active").in("team_id", teamIds),
     supabase.from("seasons").select("id, number").eq("status", "active").maybeSingle(),
   ]);

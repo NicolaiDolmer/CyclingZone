@@ -141,7 +141,7 @@ import { POOL_TARGET_SIZE } from "./economyConstants.js";
 import { loadWithdrawnTeamIds, releaseTeamsThatDidNotStart, reconcileDidNotStartReleases } from "./raceWithdrawal.js";
 import { loadClearedTeamIds } from "./raceEntryClears.js";
 import { floorAwareRescueCap, loadSameDaySiblingNeeds } from "./raceDayFloorPlan.js"; // #7339
-import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.js";
+import { recoverInstantTrainingBeforeStage } from "./trainNowInstantRecovery7737.ts";
 import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
@@ -1529,7 +1529,10 @@ export async function fillMissingTeamEntries({
   // ("udtager du ikke, udtager assistenten") gælder kun den sidste gruppe. Markeringen
   // forsvinder af sig selv i samme øjeblik spilleren udtager manuelt eller selv beder
   // om auto-fill, så tilstanden er altid spillerens egen og altid omgørlig.
-  const clearedTeams = await loadClearedTeamIds({ supabase, raceId: race.id });
+  // #9504: markeringen gælder kun en tom trup. Har holdet ryttere i feltet (gemt fra en anden fane
+  // efter rydningen), er den forældet, og holdet fyldes op som alle andre.
+  const clearedTeams = new Set([...await loadClearedTeamIds({ supabase, raceId: race.id })]
+    .filter((teamId) => !entryCountByTeam.get(teamId) && !injuryShortTeamIds.has(teamId)));
   // #6006/#6139: en rytter der traenede ("Train now") paa en af loebets datoer er afgjort for
   // dagen (I3): assistenten maa aldrig fylde ham ind (en loebsdag = loeb ELLER traening, #5267).
   // Holdets oevrige ryttere (fx nykoebte) kan fyldes ind som normalt.

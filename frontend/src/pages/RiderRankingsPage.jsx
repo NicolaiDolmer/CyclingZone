@@ -32,7 +32,7 @@ import { WRAP } from "../components/ui/dataTableStyles.js";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
-import { useUiPref, useUiPrefKnown } from "../lib/userUiPrefs.ts";
+import { updateUiPref, useUiPref, useUiPrefKnown } from "../lib/userUiPrefs.ts";
 import {
   WIN_COLS,
   OPTIONAL_COLS,
@@ -170,7 +170,7 @@ export default function RiderRankingsPage() {
   // Kolonnearkets valg (de skjulte kolonner) gemmes på kontoen (fælles regel på
   // #9329). Det gamle valg på enheden læses én gang og er startpunktet, indtil
   // kontoen har et valg. Kontakten slukket eller telefon: intet kald til kontoen.
-  const [storedHidden, setStoredHidden] = useUiPref(RANKINGS_COLUMN_PREF, "", standard);
+  const [storedHidden] = useUiPref(RANKINGS_COLUMN_PREF, "", standard);
   const hiddenKnown = useUiPrefKnown(RANKINGS_COLUMN_PREF);
   const [legacyHidden] = useState(() => readHiddenColumns(deviceStorage()));
   const hiddenCols = useMemo(
@@ -263,7 +263,8 @@ export default function RiderRankingsPage() {
   }
 
   function changeHiddenFromSheet(next) {
-    setStoredHidden(serializeRankingsHidden(mergeHiddenFromSheet(hiddenCols, next, showWins)));
+    const changed = mergeHiddenFromSheet(hiddenCols, next, showWins);
+    void updateUiPref(RANKINGS_COLUMN_PREF, stored => serializeRankingsHidden(changed, hiddenCols, stored));
   }
 
   function toggleColumn(key) {

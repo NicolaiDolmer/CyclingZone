@@ -9,33 +9,43 @@
 
 ---
 
-## 1. Én kilde: `frontend/src/data/patchNotes.js`
+## 1. Én kilde: de udgivne noter i `frontend/src/data/patch-notes/released/`
+
+Hver udgivet udgave er sin egen fil `released/<version>.json` (én fil pr. udgave, [`store.mjs`](../frontend/src/data/patch-notes/store.mjs)).
+`frontend/src/data/patchNotes.js` er kun det lille modul, der læser filerne (`PATCHES`); skriv aldrig noter i det
+(`scripts/check-patch-notes-history.mjs` kræver præcis den tekst). Rækkefølgen er versionsnummeret, nyeste først.
+Før 18/12 lå alle udgaver i én 2,3 MB-fil, som hver fjerde commit rørte; konflikter og dubletter gav 13 learnings.
 
 - Sitet (`cyclingzone.org/patch-notes`) er den eneste kilde til patch note-*indhold*. Discord citerer den,
   skriver aldrig sit eget (§3).
 - Patch notes er obligatoriske ved enhver brugerrettet ændring (hard rule, se `CLAUDE.md`/`AGENTS.md`).
-- **En PR skriver sin note som et fragment, aldrig direkte i `patchNotes.js`** ([#8346](https://github.com/NicolaiDolmer/CyclingZone/issues/8346)):
+- **En PR skriver sin note som et fragment, aldrig direkte i `released/`** ([#8346](https://github.com/NicolaiDolmer/CyclingZone/issues/8346)):
   ÉN ny fil `frontend/src/data/patch-notes/pending/<issue>-<kort-slug>.json` med samme felter som en post, men
   uden `version` og `date` (format: [`frontend/src/data/patch-notes/README.md`](../frontend/src/data/patch-notes/README.md)).
   To PR'er rører derfor aldrig samme fil, og ingen gætter et versionsnummer.
 - **Nummer og dato gives ved merge.** Efter et verificeret merge-tog kører close-out
   `scripts/patch-notes-number.mjs`: ventende fragmenter får nummer i merge-rækkefølge og dato = merge-dagen
-  (Europe/Copenhagen), flyttes øverst i `patchNotes.js` og slettes, som ét chore-commit på main. Køen
+  (Europe/Copenhagen), skrives som hver sin nye fil `released/<version>.json` og slettes, som ét chore-commit
+  på main. Gamle udgaver røres ikke. Køen
   (`scripts/merge-queue.ps1`) venter derefter på main-CI og deploy-verifikation for netop det commit, før
   close-out er færdig (AGENTS regel 20). Ventende fragmenter vises ikke for spillerne, før de har nummer.
   Manuel fallback: `node scripts/patch-notes-number.mjs plan --ref origin/main` og `... push`; kør du `push`
   selv, verificerer du også selv main-CI og deploy for det nye commit.
 - `scripts/check-patch-notes-version.js` er CI-gate (required, i `frontend-build`): validerer hvert ventende
   fragment med de samme regler som en ny post (rollout, `flag` på beta-noter, em-dash, døde produkttermer,
-  læk-mønster). Lokalt: `node scripts/patch-notes-number.mjs check`. En ny version direkte i `patchNotes.js`
-  accepteres stadig i en overgang, men vagten skriver en note om at bruge et fragment.
+  læk-mønster). Lokalt: `node scripts/patch-notes-number.mjs check`. En ny fil direkte i `released/`
+  accepteres stadig, men vagten skriver en note om at bruge et fragment. Vagten afviser en fil, der ikke parser,
+  eller hvis navn ikke er dens version.
+- **Rettelse af en udgivet note** rører kun dens egen fil og kræver en selvstændig linje
+  `[patch-history-correction:<version>] Reason: <issue og forklaring>` i en commit-besked
+  (`scripts/check-patch-notes-history.mjs`, required i `codemod-guards`). En udgivet udgave slettes aldrig.
 - `scripts/check-patch-notes-coverage.js` er **blokerende** ([#8961](https://github.com/NicolaiDolmer/CyclingZone/issues/8961)).
   En PR med ændringer i spillerkode (frontend, backend-runtime eller marketing) skal have et nyt eller
   ændret pending-fragment eller en selvstændig linje i PR-beskrivelsen med en konkret begrundelse:
   `Ingen patch note: <grund>`. Labels og ændringer i den nummererede log giver ingen fritagelse.
   Jobbet `patch-notes-coverage` kører for PR'er klar til review. Manglende dækning giver exitkode 1.
 - `scripts/patchnotes-audit.sh` er efterkontrol-værktøjet: sammenligner merged PR'er mod entries i
-  `patchNotes.js`. Brugt til 7-dages-auditten 2/9 ([#4605](https://github.com/NicolaiDolmer/CyclingZone/pull/4605));
+  de udgivne noter. Brugt til 7-dages-auditten 2/9 ([#4605](https://github.com/NicolaiDolmer/CyclingZone/pull/4605));
   se §5.
 
 ## 2. Format på sitet: allerede låst
@@ -79,7 +89,7 @@ En spiller skal kunne se, om en ændring gælder ham nu, kun beta-gruppen, eller
 
 Den nye patch notes-side (bag kontakten `patch_notes_v2_8049`, slukket = den gamle side) grupperer ugen efter
 område. Nye felter på en change. De skrives i PR'ens fragment under `pending/` (§1) og følger med, når merge-toget
-nummererer noten ind i `patchNotes.js`; guarden kræver `area` på hvert ventende fragment med en spillervendt change:
+nummererer noten ind i `released/`; guarden kræver `area` på hvert ventende fragment med en spillervendt change:
 
 | Felt | Betyder | Regel |
 |---|---|---|
@@ -98,7 +108,7 @@ nummererer noten ind i `patchNotes.js`; guarden kræver `area` på hvert ventend
   aldrig Haiku. Den eneste model, der gentagne gange skriver tekst til siden, er oversættelsen af sidens egne
   strenge (`scripts/i18n-translate-delta.mjs`): `patchnotes`-namespacet kører på Opus (`NAMESPACE_MODELS`), resten
   på `DEFAULT_MODEL`, og `--model` vinder altid. Haiku bruges ikke til spillertekst (`docs/AI_CHANNEL_ROUTING.md`).
-- Siden viser kun nummererede noter fra `patchNotes.js`. Et ventende fragment i `pending/` når aldrig spillerne
+- Siden viser kun nummererede noter fra `released/`. Et ventende fragment i `pending/` når aldrig spillerne
   (låst af `frontend/vite-plugins/patch-notes-v2.test.ts`).
 - Den åbnede uge og arkivmånederne (variant B) har kolonneoverskrifter: "Område" og "Vigtigst" (ejer 16/11, bekræftet 18/11).
 - Under "Denne uge" ligger fem tidligere uger. Åbnede uger og arkivmåneder har nedadpil, lukkede har højrepil.
@@ -112,7 +122,7 @@ nummererer noten ind i `patchNotes.js`; guarden kræver `area` på hvert ventend
 
 **Reglen (ToV §2.2, 14/8):** Discord får **titlen plus feltet "What changed", ordret**. Der skrives
 aldrig en selvstændig Discord-version. Praksis 17/9 bekræfter dette ([`docs/drafts/discord-patch-notes-2026-09-17.md`](drafts/discord-patch-notes-2026-09-17.md)):
-udkastet er et rent udsnit af `patchNotes.js`, kategoriseret efter samme overskrifter som sitets sektioner
+udkastet er et rent udsnit af de udgivne noter (`node scripts/patch-notes-discord.mjs <fra> [til]`), kategoriseret efter samme overskrifter som sitets sektioner
 (Riders, Training, Academy, osv.), EN-blok først, DA-blok under.
 
 **Hvem poster:** Claude/AI skriver udkastet (EN + DA), lægger det i `docs/drafts/discord-patch-notes-<dato>.md`.
@@ -126,12 +136,12 @@ Discord-server (`COMMS_PLAYBOOK.md` §2.1, MCP nede 8/9, ❓-status). Er navnet 
 selv finde den rigtige kanal, ikke stole blindt på navnet her.
 
 **Bølge-lane-PR'er skriver deres egen note som fragment (#8346):** tidligere samlede bølger patch notes ved
-close-out for at undgå merge-konflikter i `patchNotes.js` (`feedback_parallel_workers_e2e_slot.md`). Med
+close-out for at undgå merge-konflikter i den daværende enkeltfil `patchNotes.js` (`feedback_parallel_workers_e2e_slot.md`). Med
 fragmenter er konflikten væk: en lane lægger sin note i sin egen fil under `pending/` i samme PR som
 ændringen, og merge-toget nummererer den (§1). Siger en bølge-brief stadig "ingen patch note i PR'en",
 afleverer lanen teksten (EN + DA) i sin rapport, og orkestratoren lægger den som ét fragment pr. note.
-Ingen redigerer `patchNotes.js` direkte, heller ikke ved close-out. Discord-udkastet skrives fortsat ud fra
-de nummererede entries i `patchNotes.js`, ikke ud fra fragmenterne.
+Ingen skriver nye udgaver direkte i `released/`, heller ikke ved close-out. Discord-udkastet skrives fortsat ud fra
+de nummererede udgaver i `released/`, ikke ud fra fragmenterne.
 
 **Kadence (åbent, ikke låst):** Der er endnu ingen fast ejer-besluttet regel for *hvornår* en Discord-catch-up
 postes. Praksis indtil nu er ad hoc-opsamlinger der dækker perioden siden sidste post (2/9 dækkede 7.148-7.231,
@@ -144,7 +154,7 @@ Skal afklares med ejeren næste gang emnet kommer op; indtil da: ad hoc, udløst
 - **Jeg, aldrig vi** (undtagen diegetisk karakter-dialog), jf. `TONE_OF_VOICE.md` "Brand voice".
 - **Ingen em-dash** nogensteds, heller ikke i Discord-udkast.
 - **Intet opfundet indhold:** Discord-teksten er per definition ikke opfundet, fordi den er et ordret udsnit
-  af en allerede godkendt sitetekst (§3). Skriv aldrig en sætning der ikke allerede står i `patchNotes.js`.
+  af en allerede godkendt sitetekst (§3). Skriv aldrig en sætning der ikke allerede står i en udgivet note.
 - **Korte:** samme længdedisciplin som sitet. 2/9-udkastet holdt hver sprogblok under 2.000 tegn
   (issue-kommentar 2/9); det er observeret praksis, ikke en talfæstet regel andetsteds, men et fornuftigt
   loft at sigte efter for en catch-up der dækker flere versioner.
@@ -152,7 +162,7 @@ Skal afklares med ejeren næste gang emnet kommer op; indtil da: ad hoc, udløst
 ## 5. Efterkontrol (audit): hvad rutinen dækker
 
 Efterkontrollen sammenligner tre ting for et givent vindue: merged PR'er (git-log), sitets entries
-(`patchNotes.js`) og hvad der faktisk er postet i Discord. Dokumenterede kørsler:
+(`released/`) og hvad der faktisk er postet i Discord. Dokumenterede kørsler:
 
 - **2/9** (7 dage, 26/8-2/9): 120 merges matchet; 7 spillervendte ændringer manglede på sitet, tilføjet som
   v7.234 i PR #4605. Discord-catch-up for 7.148-7.231 postet samme dag.

@@ -85,7 +85,8 @@
     "gcWins": "Klassementszeges",
     "jerseys": "Truien",
     "points": "Punten",
-    "progression": "Trend"
+    "progression": "Trend",
+    "progressionEmpty": "2 koersen nodig"
   },
   "you": "Jij",
   "promotion": "Op",

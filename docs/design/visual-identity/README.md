@@ -1,5 +1,7 @@
 # Cycling Zone Visual Identity v1 — export from Claude Design (2026-09-11)
 
+> **Afløst for portrætter 20/12-2026:** "Source of truth for every rider drawing" gælder ikke længere. Portrætterne er A2 Blød 3D (#5113). Se `docs/design/CYCLINGZONE_VISUALS.md`.
+
 Canvas: "Cycling Zone Visual Identity v1" in the Claude Design project. Share link: <owner pastes here>
 
 | File | What | Artboard |

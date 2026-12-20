@@ -8,7 +8,7 @@
 // - Kontakten tændt på computer: alle kolonner står i kolonnearket i grupper,
 //   og navneblokken (placering, nation og navn) er låst.
 import type { SheetColumn } from "../components/ui/dataTable/tanstackTableModel.ts";
-import { parseHiddenColumns, serializeHiddenColumns } from "../lib/accountColumnChoice.ts";
+import { mergeOwnedHiddenColumns, parseHiddenColumns } from "../lib/accountColumnChoice.ts";
 import type { UiPrefKey } from "../lib/userUiPrefs.ts";
 
 type ColumnDef = { key: string; labelKey: string };
@@ -158,9 +158,19 @@ export function resolveHiddenColumns(
   return known ? parseHiddenColumns(stored, HIDEABLE_KEYS) : new Set(legacy);
 }
 
-/** Det skjulte sæt som kontoens tekst, i tabellens rækkefølge. */
-export function serializeRankingsHidden(hidden: ReadonlySet<string>): string {
-  return serializeHiddenColumns(new Set(hidden), HIDEABLE_KEYS);
+/** Flet kun arkets ændringer ind, hvis kontoens valg ankommer efter klikket. */
+export function serializeRankingsHidden(
+  hidden: ReadonlySet<string>,
+  previous: ReadonlySet<string> = new Set(),
+  stored?: string,
+): string {
+  const merged = resolveHiddenColumns(stored !== undefined, stored, previous);
+  for (const key of HIDEABLE_KEYS) {
+    if (previous.has(key) === hidden.has(key)) continue;
+    if (hidden.has(key)) merged.add(key);
+    else merged.delete(key);
+  }
+  return mergeOwnedHiddenColumns(stored, merged, HIDEABLE_KEYS);
 }
 
 /** Kolonnerne i den valgte visning. «Sejre» viser kun navneblokken, status, hold og de tre sejrstal. */

@@ -226,7 +226,7 @@ $claudeMdAnchors = @(
   @{ Anchor = "TIER FULL"; Rule = "fuld lokal suite ved backend/lib-hooks/i18n/config/>6 filer" },
   @{ Anchor = "playwright"; Rule = "alle 3 playwright-projekter ved visuelle aendringer (#536)" },
   @{ Anchor = "PAGE_TEMPLATES\.md"; Rule = "bindende page templates (#2849)" },
-  @{ Anchor = "PatchNotesPage\.jsx"; Rule = "patch notes ved brugerrettet aendring" },
+  @{ Anchor = "patch-notes/pending/"; Rule = "patch notes ved brugerrettet aendring" },
   @{ Anchor = "check-agent-token-hygiene\.ps1"; Rule = "token-hygiejne ved close-out" },
   @{ Anchor = "schema-snapshot\.json"; Rule = "slaa kolonnenavne op foer ad-hoc SQL (#3769)" },
   @{ Anchor = "FEATURE_REGISTRY\.yml"; Rule = "feature-registret opdateres i samme PR (hard rule 30 (e), #4921)" }

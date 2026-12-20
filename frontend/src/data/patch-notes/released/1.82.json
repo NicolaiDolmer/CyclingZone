@@ -1,0 +1,23 @@
+{
+  "version": "1.82",
+  "date": "2026-04-30",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ny land-filter dropdown på alle rytter-oversigter.",
+        "body": "Ny land-filter dropdown på alle rytter-oversigter. Viser kun lande repræsenteret i det aktuelle datasæt, med flag og fuldt landsnavn"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Fjernet 'Sortér efter' dropdown.",
+        "body": "Fjernet 'Sortér efter' dropdown. Sortering sker i stedet ved at klikke direkte på kolonneoverskrifterne (TT, BK, FL, Værdi osv.)"
+      }
+    }
+  ]
+}

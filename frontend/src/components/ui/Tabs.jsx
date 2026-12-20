@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { tabClass, tabListClass } from "./tabsStyles.js";
-import { ChevronRightIcon } from "./icons/index.jsx";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons/index.jsx";
 
 const TabsContext = createContext(null);
 // #5485: `fit` saettes paa TabList og gaelder alle dens faner (se tabsStyles.js).
@@ -16,28 +16,89 @@ export function Tabs({ value, onChange, className = "", children }) {
   );
 }
 
+function OverflowHint({ side }) {
+  const left = side === "left";
+  return (
+    <span
+      aria-hidden="true"
+      data-testid={left ? "tab-overflow-hint-left" : "tab-overflow-hint"}
+      className={`pointer-events-none absolute inset-y-0 flex w-6 items-center justify-center border-cz-border bg-cz-body text-cz-2 md:hidden ${left ? "start-0 border-e" : "end-0 border-s"}`}
+    >
+      {left ? <ChevronLeftIcon size={14} /> : <ChevronRightIcon size={14} />}
+    </span>
+  );
+}
+
+// #3200: Rul kun fanerækken, så et faneskift ikke flytter siden lodret.
+/** @param {HTMLDivElement} scroller */
+function revealSelectedTab(scroller) {
+  const tab = scroller.querySelector('[role="tab"][aria-selected="true"]');
+  if (!tab || scroller.scrollWidth <= scroller.clientWidth) return;
+  const viewportLeft = scroller.getBoundingClientRect().left + scroller.clientLeft;
+  const viewportRight = viewportLeft + scroller.clientWidth;
+  const { left, right, width } = tab.getBoundingClientRect();
+  const delta = left < viewportLeft || width > scroller.clientWidth
+    ? left - viewportLeft
+    : Math.max(0, right - viewportRight);
+  if (delta) scroller.scrollBy({ left: delta, behavior: "instant" });
+}
+
 // #4625 (slice 3 af #4622) — WAI-ARIA tabs-mønsteret i fuld: Left/Right flytter
 // ét tab, Home/End hopper til første/sidste (audit-krav "tastaturnavigation").
-export function TabList({ label, className = "", fit = false, accent = false, overflowHint = false, children }) {
+//
+// #9447: `overflowHint` er standard for ALLE fanerækker. Foer var det et tilvalg,
+// som kun Indbakken brugte, saa fanerne paa de oevrige sider blev skaaret midt i
+// et ord paa telefon uden tegn paa mere. `overflowHint={false}` slaar det fra.
+export function TabList({ label, className = "", fit = false, accent = false, overflowHint = true, children }) {
+  const value = useContext(TabsContext)?.value;
   const listRef = useRef(null);
-  const [hasMore, setHasMore] = useState(false);
-  useEffect(() => {
-    const list = /** @type {HTMLDivElement | null} */ (listRef.current);
-    if (!overflowHint || !list) return undefined;
+  const frameRef = useRef(null);
+  const [reserveGutters, setReserveGutters] = useState(false);
+  const [hasPrevious, setHasPrevious] = useState(false);
+  const [hasNext, setHasNext] = useState(false);
 
-    const update = () => setHasMore(list.scrollWidth - list.scrollLeft - list.clientWidth > 1);
-    update();
-    list.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    resize?.observe(list);
-    for (const tab of list.querySelectorAll('[role="tab"]')) resize?.observe(tab);
+  useLayoutEffect(() => {
+    const scroller = /** @type {HTMLDivElement | null} */ (listRef.current);
+    const frame = /** @type {HTMLDivElement | null} */ (frameRef.current);
+    if (!overflowHint || !scroller || !frame) return undefined;
+
+    const updateHints = () => {
+      setHasPrevious(scroller.scrollLeft > 1);
+      setHasNext(scroller.scrollWidth - scroller.scrollLeft - scroller.clientWidth > 1);
+    };
+    const updateLayout = () => {
+      // Rammens bredde inkluderer pilenes plads. Ellers kunne pladsen selv skabe overløb.
+      setReserveGutters(scroller.scrollWidth - frame.clientWidth > 1);
+      revealSelectedTab(scroller);
+      updateHints();
+    };
+    updateLayout();
+    scroller.addEventListener("scroll", updateHints, { passive: true });
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateLayout);
+    if (!resize) window.addEventListener("resize", updateLayout);
+    resize?.observe(scroller);
+    const observeTabs = () => {
+      for (const tab of scroller.querySelectorAll('[role="tab"]')) resize?.observe(tab);
+    };
+    observeTabs();
+    const mutation = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
+      observeTabs();
+      updateLayout();
+    });
+    mutation?.observe(scroller, { childList: true, subtree: true, characterData: true });
     return () => {
+      mutation?.disconnect();
       resize?.disconnect();
-      list.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      scroller.removeEventListener("scroll", updateHints);
+      if (!resize) window.removeEventListener("resize", updateLayout);
     };
   }, [overflowHint]);
+
+  useLayoutEffect(() => {
+    const scroller = /** @type {HTMLDivElement | null} */ (listRef.current);
+    if (scroller) revealSelectedTab(scroller);
+  }, [value, reserveGutters, overflowHint]);
+
   const onKeyDown = (e) => {
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
     const tabs = Array.from(listRef.current?.querySelectorAll('[role="tab"]') ?? []);
@@ -68,17 +129,10 @@ export function TabList({ label, className = "", fit = false, accent = false, ov
   );
   if (!overflowHint) return list;
   return (
-    <div className="relative min-w-0">
+    <div ref={frameRef} className={`relative min-w-0 ${reserveGutters ? "px-6 md:px-0" : ""}`}>
       {list}
-      {hasMore && (
-        <span
-          aria-hidden="true"
-          data-testid="tab-overflow-hint"
-          className="pointer-events-none absolute inset-y-0 end-0 flex w-6 items-center justify-center border-s border-cz-border bg-cz-body text-cz-2 md:hidden"
-        >
-          <ChevronRightIcon size={14} />
-        </span>
-      )}
+      {reserveGutters && hasPrevious && <OverflowHint side="left" />}
+      {reserveGutters && hasNext && <OverflowHint side="right" />}
     </div>
   );
 }
@@ -89,37 +143,9 @@ export function Tab({ value: tabValue, className = "", id = /** @type {string | 
   const fit = useContext(TabListFitContext);
   const accent = useContext(TabListAccentContext);
   const active = ctx?.value === tabValue;
-  const ref = useRef(null);
-
-  // #3200: fanerækken scroller vandret på mobil. Da Indbakken fik sin femte
-  // fane, lå den aktive fane uden for skærmen på 390px når man kom ind via et
-  // deep link — ingen understregning nogen steder, og fanen kunne kun findes
-  // ved at gætte at rækken kunne skubbes.
-  //
-  // Kun VANDRET, og kun på selve tablisten. Den oplagte `scrollIntoView({
-  // block: "nearest" })` blev prøvet først og rullede HELE siden nogle få
-  // pixels, så den klistrede topbjælke forsvandt ud af billedet på mobil
-  // (fanget af core-smoke's finance-snapshot). Et fane-skift må aldrig flytte
-  // sidens lodrette position.
-  useEffect(() => {
-    if (!active) return;
-    const el = ref.current;
-    const list = el?.closest('[role="tablist"]');
-    if (!el || !list) return;
-    if (list.scrollWidth <= list.clientWidth) return; // rækken kan ikke scrolle
-    const pad = 16;
-    const left = el.offsetLeft - list.offsetLeft;
-    const right = left + el.offsetWidth;
-    if (left - pad < list.scrollLeft) {
-      list.scrollLeft = Math.max(0, left - pad);
-    } else if (right + pad > list.scrollLeft + list.clientWidth) {
-      list.scrollLeft = right + pad - list.clientWidth;
-    }
-  }, [active]);
 
   return (
     <button
-      ref={ref}
       id={id}
       type="button"
       role="tab"

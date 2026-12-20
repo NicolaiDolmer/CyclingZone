@@ -15,7 +15,7 @@ import {
   isHelpBlockVisible,
   isHelpSectionVisible,
 } from "./helpFlagGates.js";
-import { PLAYER_VISIBLE_FLAG_KEYS } from "../../../backend/lib/stageFlagCatalog.js";
+import { PLAYER_DERIVED_FLAG_KEYS, PLAYER_VISIBLE_FLAG_KEYS } from "../../../backend/lib/stageFlagCatalog.js";
 import { betaAccessMockRoute } from "../preview/betaAccessMock.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -159,7 +159,9 @@ test("#7947: gruppeteksten foelger traeningssiden: trainingGroups uden training_
 
 test("hvert flag Hjaelp-siden gater paa staar i backendens allowlist", () => {
   const extraKeys = sectionDefsBlockFlags().map((b) => b.flag);
-  const missing = helpGateFlagKeys(extraKeys).filter((key) => !PLAYER_VISIBLE_FLAG_KEYS.includes(key));
+  // #9435: afledte flag (fx training_midnight_settlement) svarer endpointet ogsaa paa.
+  const known = [...PLAYER_VISIBLE_FLAG_KEYS, ...PLAYER_DERIVED_FLAG_KEYS];
+  const missing = helpGateFlagKeys(extraKeys).filter((key) => !known.includes(key));
   assert.deepEqual(
     missing,
     [],
@@ -172,7 +174,7 @@ test("preview-mocken svarer med praecis backendens allowlist (ingen drift i kopi
   const res = betaAccessMockRoute("https://preview.example/api/feature-flags", "GET");
   assert.ok(res, "preview-mocken svarer ikke paa GET /api/feature-flags");
   const body = await res.json();
-  assert.deepEqual(Object.keys(body.flags).sort(), [...PLAYER_VISIBLE_FLAG_KEYS].sort());
+  assert.deepEqual(Object.keys(body.flags).sort(), [...PLAYER_VISIBLE_FLAG_KEYS, ...PLAYER_DERIVED_FLAG_KEYS].sort());
   assert.equal(body.flags.auto_accept_enabled, false, "auto-accept stays off in the default preview");
   for (const value of Object.values(body.flags)) assert.equal(typeof value, "boolean");
   // Admin-ruten maa ikke fanges af spiller-ruten.

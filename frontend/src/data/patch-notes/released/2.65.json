@@ -1,0 +1,40 @@
+{
+  "version": "2.65",
+  "date": "2026-05-07",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Mit hold · Klik på rytter-rækker åbner nu rytter-deta…",
+        "body": "Mit hold · Klik på rytter-rækker åbner nu rytter-detaljesiden. Manglede helt før (#157)."
+      },
+      "refs": [
+        157
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Transfers · Klik på rytternavn i tilbud",
+        "body": "Transfers · Klik på rytternavn i tilbud, byttehandler og lejeaftaler navigerer nu til rytter-profilen (#157)."
+      },
+      "refs": [
+        157
+      ]
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Højreklik på rytter-rækker viser nu \"Åbn link i ny fa…",
+        "body": "Højreklik på rytter-rækker viser nu \"Åbn link i ny fane\". Virker også med Cmd/Ctrl-klik og museknap-3 (#166). Gælder /riders, /team, /transfers, /auctions og alle steder hvor rytter-navne vises."
+      },
+      "refs": [
+        166
+      ]
+    }
+  ]
+}

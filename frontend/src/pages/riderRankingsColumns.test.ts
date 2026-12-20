@@ -155,6 +155,14 @@ test("tændt: valget gemmes på kontoen under table_hidden_columns_rider_ranking
   assert.equal(serializeRankingsHidden(new Set([RIDER_COLUMN_KEY, "ukendt"])), "", "navneblokken og ukendte nøgler gemmes ikke");
 });
 
+test("en ændring før kontoen svarer bevarer resten af kontoens valg", () => {
+  const before = new Set(["yellow_days", "green_days"]);
+  const after = new Set(["team", "green_days"]);
+  assert.equal(serializeRankingsHidden(after, before, "points,yellow_days,future"), "team,points,future");
+  assert.equal(serializeRankingsHidden(after, before, ""), "team");
+  assert.equal(serializeRankingsHidden(after, before, undefined), "team,green_days");
+});
+
 test("tændt: kontoens valg vinder over enheden, når det kendes; ellers er det gamle valg startpunktet", () => {
   const legacy = readHiddenColumns(stored({ top3: false }));
   assert.deepEqual(sorted(resolveHiddenColumns(false, undefined, legacy)), sorted(["top3", ...JERSEY_DAYS]));

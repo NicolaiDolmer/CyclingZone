@@ -16,8 +16,16 @@ test("niveauet falder tilbage til levelFor, når estimatet ikke bærer det", () 
 });
 
 test("Scout-knappen vises kun for fremmede ryttere under maks-niveau", () => {
-  assert.match(scoutable, /const scoutable = !ownRider && level < maxLevel;/);
+  assert.match(scoutable, /const scoutable = !ownRider && lookOpen;/);
   assert.match(scoutable, /const scoutButton = showScout && scoutable && !pending &&/);
+});
+
+// #8878 (ejer 27/11): over maks-niveau åbner kun serverens svar for et nyt kig.
+test("på maks-niveau følger knappen serverens rescoutable, i tabel, hero og rapport", () => {
+  assert.match(scoutable, /const lookOpen = level < maxLevel \|\| \(scoutSystemEnabled && estimate\.rescoutable === true\);/);
+  const tab = readFileSync(join(here, "profile/RiderScoutingTab.jsx"), "utf8");
+  assert.match(tab, /const lookOpen = level < maxLevel \|\| \(scoutSystemEnabled && report\?\.rescoutable === true\);/);
+  assert.match(tab, /canLookAgain=\{!report\.own && lookOpen\}/);
 });
 
 const estimate = readFileSync(join(here, "PotentialEstimate.tsx"), "utf8");
