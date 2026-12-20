@@ -3,7 +3,7 @@
 //
 // Kontakten slukket: den hidtidige tabel, intet nyt netværkskald.
 // Kontakten tændt på computer: den fælles TanstackDataTable tegner tabellen
-// (ejerens krav 17/12), rækkerne er 33 px, kontroller 26 px, flag og navn står
+// (ejerens krav 17/12), nation har sin egen kolonne, og navnet står
 // fast til venstre, rækkehandlingen til højre, og scrollbaren står nederst på
 // skærmen. Kolonnearket skjuler kolonner gennem tabellens model og gemmer valget.
 // Telefon: præcis samme DOM med kontakten tændt som slukket.
@@ -88,6 +88,16 @@ function measure(page: Page) {
 
 const headerNames = (page: Page) => page.locator("table[data-sortable] thead th").allInnerTexts();
 
+async function checkRiderCells(page: Page) {
+  const row = page.locator("table[data-sortable] tbody tr").first();
+  const nameCell = row.locator("td", { has: page.locator('a[href^="/riders/"]') });
+  await expect(nameCell).toContainText(/\S/);
+  await expect(nameCell.locator('[role="img"]')).toHaveCount(0);
+  const nationCell = nameCell.locator("xpath=preceding-sibling::td[1]");
+  await expect(nationCell.locator('[role="img"]')).toBeVisible();
+  return nameCell;
+}
+
 test.describe("computer 1440 x 900", () => {
   test.beforeEach(() => {
     test.skip(test.info().project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
@@ -107,7 +117,7 @@ test.describe("computer 1440 x 900", () => {
     expect(m.rowHeights).toEqual([45]);
     expect(m.controlHeights).toContain(30);
     // Nation er sin egen kolonne (ingen flag i navnecellen), og evnevælgeren er den gamle.
-    await expect(page.locator("[data-market-name-cell]")).toHaveCount(0);
+    await checkRiderCells(page);
     await expect(page.getByTestId("table-columns-open")).toContainText(`${ABILITY_KEYS.length}/${ABILITY_KEYS.length}`);
     // Intet nyt netværkskald, og intet nyt gemt valg.
     expect(prefCalls).toEqual([]);
@@ -128,13 +138,14 @@ test.describe("computer 1440 x 900", () => {
     await expect(page.locator("table[data-sortable]")).toHaveAttribute("aria-rowcount", String(LISTINGS.length + 1));
   });
 
-  test("kontakten tændt: rækker 33 px, kontroller 26 px, og scrollbaren står nederst på skærmen", async ({ page }) => {
+  test("kontakten tændt: tætte rækker med 26 px kontroller og scrollbar nederst på skærmen", async ({ page }) => {
     await setup(page, { flagOn: true });
     await openMarket(page, 1440, 900);
     const m = await measure(page);
-    expect(m.rowHeights).toEqual([33]);
-    expect(m.lastRowHeight).toBeGreaterThanOrEqual(32.5);
-    expect(m.lastRowHeight).toBeLessThanOrEqual(33);
+    // Den fælles dense-tabel har 7 px luft over og under knappen og en 1 px kant.
+    expect(m.rowHeights).toEqual([41]);
+    expect(m.lastRowHeight).toBeGreaterThanOrEqual(40.5);
+    expect(m.lastRowHeight).toBeLessThanOrEqual(41);
     expect(Math.max(...m.controlHeights)).toBeLessThanOrEqual(26);
     await expect(page.locator("[data-testid^='market-action-']").first()).toHaveJSProperty("offsetHeight", 26);
     // Tabellen er bredere end rammen, så der er noget at rulle.
@@ -148,15 +159,13 @@ test.describe("computer 1440 x 900", () => {
     }
   });
 
-  test("kontakten tændt: overskriften følger siden, flag og navn står fast til venstre og handlingen til højre", async ({ page }) => {
+  test("kontakten tændt: nation står separat, navn står fast til venstre og handlingen til højre", async ({ page }) => {
     await setup(page, { flagOn: true });
     await openMarket(page, 1440, 900);
     const frame = page.locator("[data-table-frame] [role='region']");
     const firstRow = page.locator("table[data-sortable] tbody tr").first();
-    const nameCell = firstRow.locator("td", { has: page.locator("[data-market-name-cell]") });
+    const nameCell = await checkRiderCells(page);
     const actionCell = firstRow.locator("td").last();
-    // Flaget står i den faste navnecelle (nation og navn står fast sammen).
-    await expect(nameCell.locator("[data-market-name-cell] [role='img']").first()).toBeVisible();
 
     // Vandret rul: navnet bliver ved rammens venstre kant, handlingen ved den højre.
     await frame.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
@@ -179,7 +188,7 @@ test.describe("computer 1440 x 900", () => {
   test("kontakten tændt: kolonnearket viser alle kolonner i grupper og skjuler gennem tabellens model", async ({ page }) => {
     const { prefCalls } = await setup(page, { flagOn: true });
     await openMarket(page, 1440, 900);
-    const total = 1 + 8 + ABILITY_KEYS.length + 1; // navn, 8 faste, evnerne, handling
+    const total = 2 + 8 + ABILITY_KEYS.length + 1; // nation, navn, 8 faste, evnerne, handling
     const open = page.getByTestId("table-columns-open");
     await expect(open).toContainText(`${total}/${total}`);
     await expect(page.getByRole("columnheader", { name: "Sælger" })).toHaveCount(1);
@@ -189,8 +198,10 @@ test.describe("computer 1440 x 900", () => {
     for (const group of ["Rytter", "Niveau", "Økonomi", "Evner", "Handling"]) {
       await expect(sheet.getByRole("heading", { name: group, exact: true })).toBeVisible();
     }
-    // Navnet og rækkehandlingen er låst.
-    await expect(sheet.locator("section[aria-labelledby='cols-group-rider'] li button").first()).toBeDisabled();
+    // Nation, navn og rækkehandling er låst.
+    const riderColumns = sheet.locator("section[aria-labelledby='cols-group-rider'] li button");
+    await expect(riderColumns.nth(0)).toBeDisabled();
+    await expect(riderColumns.nth(1)).toBeDisabled();
     await expect(sheet.locator("section[aria-labelledby='cols-group-action'] li button")).toBeDisabled();
 
     // Én kolonne fra: den forsvinder fra tabellen, og valget sendes til kontoen.
@@ -206,8 +217,8 @@ test.describe("computer 1440 x 900", () => {
     await sheet.locator("section[aria-labelledby='cols-group-abilities']").getByRole("button", { name: "Skjul alle" }).click();
     await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
     expect((await headerNames(page)).some((h) => /^CLM/.test(h.trim()))).toBe(false);
-    // Rækkerne er stadig 33 px, og handlingen står der endnu.
-    expect((await measure(page)).rowHeights).toEqual([33]);
+    // Kolonnevalget ændrer hverken rækkehøjden eller handlingerne.
+    expect((await measure(page)).rowHeights).toEqual([41]);
     await expect(page.locator("[data-testid^='market-action-']")).toHaveCount(LISTINGS.length);
     // Den gamle nøgle på enheden er ikke kolonnevalgets lager længere.
     await expect.poll(() => prefCalls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
@@ -219,7 +230,7 @@ test.describe("computer 1440 x 900", () => {
   test("kontakten tændt: det gamle valg på enheden er startpunktet, og kontoens valg vinder", async ({ page }) => {
     // Gammelt valg: alle evner undtagen de to første var synlige.
     const [first, second, ...rest] = ABILITY_KEYS as string[];
-    const total = 1 + 8 + ABILITY_KEYS.length + 1;
+    const total = 2 + 8 + ABILITY_KEYS.length + 1;
     await setup(page, { flagOn: true, legacyVisible: rest });
     await openMarket(page, 1440, 900);
     await expect(page.getByTestId("table-columns-open")).toContainText(`${total - 2}/${total}`);

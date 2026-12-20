@@ -21,7 +21,7 @@ const storage = (value: string | null) => ({ getItem: (key: string) => (key === 
 test("arket har alle tabellens kolonner i fem grupper, i tabellens rækkefølge", () => {
   const columns = marketSheetColumns(label, { autoPrice: true });
   assert.deepEqual(columns.map((c) => c.key), [
-    "name", "seller", "age", "listed", "rating", "potential", "value", "salary", "price", "autoPrice",
+    "nation", "name", "seller", "age", "listed", "rating", "potential", "value", "salary", "price", "autoPrice",
     ...ABILITY_KEYS,
     "action",
   ]);
@@ -32,18 +32,18 @@ test("arket har alle tabellens kolonner i fem grupper, i tabellens rækkefølge"
   assert.equal(columns.find((c) => c.key === "climbing")?.label, "label:climbing");
 });
 
-test("navnet og rækkehandlingen er låst; alle andre kolonner kan skjules", () => {
+test("nation, navn og rækkehandling er låst, alle andre kolonner kan skjules", () => {
   const columns = marketSheetColumns(label, { autoPrice: true });
-  assert.deepEqual(columns.filter((c) => c.locked).map((c) => c.key), ["name", "action"]);
+  assert.deepEqual(columns.filter((c) => c.locked).map((c) => c.key), ["nation", "name", "action"]);
   assert.deepEqual(columns.filter((c) => !c.locked).map((c) => c.key), [...MARKET_HIDEABLE_KEYS]);
 });
 
 test("auto-prisen står kun i arket, når auto-accept er tændt, men kan altid gemmes", () => {
   const off = marketSheetColumns(label, { autoPrice: false });
   assert.equal(off.some((c) => c.key === "autoPrice"), false);
-  // Navn, 8 valgbare faste kolonner, alle evner og rækkehandlingen.
-  assert.equal(columnCounts(off, new Set()).total, 1 + 8 + ABILITY_KEYS.length + 1);
-  assert.equal(columnCounts(marketSheetColumns(label, { autoPrice: true }), new Set()).total, 1 + 9 + ABILITY_KEYS.length + 1);
+  // Nation, navn, 8 valgbare faste kolonner, alle evner og rækkehandlingen.
+  assert.equal(columnCounts(off, new Set()).total, 2 + 8 + ABILITY_KEYS.length + 1);
+  assert.equal(columnCounts(marketSheetColumns(label, { autoPrice: true }), new Set()).total, 2 + 9 + ABILITY_KEYS.length + 1);
   assert.ok(MARKET_HIDEABLE_KEYS.includes("autoPrice"));
 });
 

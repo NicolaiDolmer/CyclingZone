@@ -1,7 +1,7 @@
 // #9329 · Transferlistens kolonnevalg på tabelstandarden (TASTE P25 punkt 5).
 //
-// Arket viser alle markedstabellens kolonner i grupper. Navnet (med nationens
-// flag) og rækkehandlingen er låst. Valget gemmes på kontoen som de SKJULTE
+// Arket viser alle markedstabellens kolonner i grupper. Nation, navn og
+// rækkehandlingen er låst. Valget gemmes på kontoen som de SKJULTE
 // kolonnenøgler (samme form som rytterdatabasens `table_hidden_columns_*`).
 //
 // Det gamle valg på enheden (`cz-market-visible-stats`, de SYNLIGE evner fra
@@ -24,6 +24,7 @@ const ABILITIES: readonly string[] = ABILITY_KEYS;
 
 /** Kolonnerne uden for evnerne: nøgle, gruppe og om kolonnen er låst. */
 const FIXED_COLUMNS: readonly { key: string; group: MarketColumnGroup; locked?: boolean }[] = [
+  { key: "nation", group: "rider", locked: true },
   { key: "name", group: "rider", locked: true },
   { key: "seller", group: "rider" },
   { key: "age", group: "rider" },

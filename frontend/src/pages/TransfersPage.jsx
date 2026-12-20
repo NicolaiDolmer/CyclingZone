@@ -80,21 +80,6 @@ import {
 // fjerner dem fra sættet.
 const ALL_ABILITY_KEYS = new Set(ABILITY_KEYS);
 
-// #9329 (TASTE P25 punkt 4): rækkerne er 33 px på computer, og kontroller i
-// rækken er 26 px. Den fælles tabel giver med `dense` 7 + 20 + 7 + 1 = 35 px
-// (tekstlinjen er 20 px), og en 26 px kontrol gør rækken højere endnu. Hver
-// celle får derfor en linje på 18 px, som indholdet står midt i: 7 + 18 + 7 + 1
-// = 33 px. Kontroller på 26 px rager 4 px ind i cellens luft over og under.
-const STANDARD_ROW_LINE = "flex h-[18px] items-center whitespace-nowrap";
-function standardRowColumn(col) {
-  if (!col.render) return col;
-  const justify = col.tight === "matrix" ? "justify-center" : col.numeric ? "justify-end" : "justify-start";
-  return {
-    ...col,
-    render: (row, i) => <span className={`${STANDARD_ROW_LINE} ${justify}`} data-row-line="">{col.render(row, i)}</span>,
-  };
-}
-
 const MARKET_SORT_DESC_FIRST_KEYS = new Set(["age", "listed", "value", "salary", "price", "autoPrice", "rating", ...ABILITY_KEYS]);
 
 // #9162: auto-prisen som tal, eller null naar opslaget ingen har (eller serveren
@@ -1707,9 +1692,6 @@ export default function TransfersPage() {
       mobileLabel: t("marketRow.nation"),
       compact: true,
       mobileLead: true,
-      // #9329: med tabelstandarden står flaget i den faste navnecelle på computer
-      // (nation og navn står fast ved vandret rul). Kolonnen er da kun telefonens.
-      mobileOnly: standardOn,
       render: (l) => <NationCell code={l.rider?.nationality_code} flagOnly />,
     },
     {
@@ -1883,10 +1865,11 @@ export default function TransfersPage() {
     },
   ];
 
-  // #9329: kolonnearket («Kolonner N/M»). Alle kolonner i grupper; navnet og
+  // #9329: kolonnearket («Kolonner N/M»). Alle kolonner i grupper. Nation, navn og
   // rækkehandlingen er låst. Teksterne er kolonnernes egne overskrifter, og
   // evnerne står med fuldt navn (forkortelsen står kun i overskriften).
   const MARKET_COLUMN_LABELS = {
+    nation: t("marketRow.nation"),
     name: t("marketRow.rider"),
     seller: t("marketRow.seller"),
     age: t("marketRow.age"),
@@ -1911,7 +1894,7 @@ export default function TransfersPage() {
 
   function marketNameCell(l) {
     const rider = l.rider;
-    const name = (
+    return (
       <RiderNameCell
         id={rider?.id}
         firstname={rider?.firstname}
@@ -1920,15 +1903,6 @@ export default function TransfersPage() {
         wrap={isMobile}
         className="text-cz-1 transition-colors hover:text-cz-accent-t"
       />
-    );
-    if (!standardDesktop) return <>{name}</>;
-    // #9329: nation og navn står fast sammen (TABLE_STANDARD §1). Tabellen har
-    // én fast startkolonne, så flaget står i navnecellen, som på telefonen.
-    return (
-      <span className="flex items-center gap-2" data-market-name-cell="">
-        <NationCell code={rider?.nationality_code} flagOnly />
-        {name}
-      </span>
     );
   }
 
@@ -2254,13 +2228,11 @@ export default function TransfersPage() {
                 engine={tableEngine}
                 // #9329: kolonnearkets valg (kun computer; telefonen er uændret).
                 hiddenColumns={standardDesktop ? marketColumnChoice.hidden : null}
-                // Bredde efter indhold (TASTE P23); sidens loft er 1600 px.
-                className={standardDesktop ? "w-fit max-w-full" : ""}
                 // Ejer 4/12 (afv-01): lave rækker, som før.
                 dense
                 mobileNameMinClass="min-w-20"
                 label={t("modes.market")}
-                columns={standardDesktop ? marketColumns.map(standardRowColumn) : marketColumns}
+                columns={marketColumns}
                 // Rækkerne tegnes først, når tabellen er valgt (EngineDataTable.tsx).
                 rows={tableEngine.ready ? filteredListings : []}
                 rowKey={(l) => l.id}

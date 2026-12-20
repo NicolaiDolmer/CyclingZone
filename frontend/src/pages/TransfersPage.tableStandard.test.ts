@@ -69,13 +69,20 @@ test("#9329 sortering og kolonnevalg går gennem tabellens model, ikke uden om d
   assert.match(call, /columnsControl=\{columnsControl \?\? \(standardOn \? marketColumnSheet : abilityColumnsControl\(/);
 });
 
-test("#9329 telefonen og den slukkede kontakt får ingen af standardens tilpasninger", () => {
+test("#9329 tabellen styrer selv bredde og rækkehøjde, og nation har sin egen kolonne", () => {
   // Alt nyt på computeren hænger på standardDesktop = kontakten tændt OG ikke telefon.
   assert.match(code, /const standardOn = tableEngine\.on;/);
   assert.match(code, /const standardDesktop = standardOn && !isMobile;/);
   const call = engineCall();
-  assert.match(call, /className=\{standardDesktop \? "w-fit max-w-full" : ""\}/);
-  assert.match(call, /columns=\{standardDesktop \? marketColumns\.map\(standardRowColumn\) : marketColumns\}/);
+  assert.match(call, /columns=\{marketColumns\}/);
+  assert.doesNotMatch(call, /\bw-fit\b/);
+  assert.doesNotMatch(code, /standardRowColumn|data-row-line/);
+  const nation = code.slice(code.indexOf('key: "nation"'), code.indexOf('key: "name"'));
+  assert.match(nation, /<NationCell\b/);
+  assert.doesNotMatch(nation, /mobileOnly/);
+  const name = code.slice(code.indexOf("function marketNameCell("), code.indexOf("function priceDeltaTitle("));
+  assert.match(name, /<RiderNameCell\b/);
+  assert.doesNotMatch(name, /<(NationCell|Flag)\b/);
   // Kontoens valg hentes kun med kontakten tændt (slukket = intet nyt netværkskald).
   assert.match(code, /useMarketColumnChoice\(standardOn\)/);
   // Siden sætter ikke selv den faste 240 px-boks.
