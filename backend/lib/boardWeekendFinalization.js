@@ -73,6 +73,7 @@ import { isBoardTestModeActive } from "./boardTestMode.js";
 import {
   buildBoardEvalContext,
   loadGoalContextForBoard,
+  pickBoardMemorySnapshots,
   prefetchGoalContextSources,
   selectGoalContextSourcesForTeam,
 } from "./boardGoalContext.js";
@@ -104,36 +105,6 @@ function toFiniteOr(value, fallback) {
 // `runTeamBatches` nedenfor for beviset og for hvorfor mid-season-checkpointet
 // bevidst holdes sekventielt.
 export const BOARD_FINALIZATION_TEAM_BATCH_SIZE = 8;
-
-// Postgres-paritet for `ORDER BY created_at DESC` (default NULLS FIRST).
-/**
- * @param {{ created_at?: string|null }} a
- * @param {{ created_at?: string|null }} b
- * @returns {number}
- */
-function byCreatedAtDesc(a, b) {
-  const left = a?.created_at ?? null;
-  const right = b?.created_at ?? null;
-  if (left === null && right === null) return 0;
-  if (left === null) return -1;
-  if (right === null) return 1;
-  if (left === right) return 0;
-  return left > right ? -1 : 1;
-}
-
-// Projektion til PRÆCIS de kolonner den gamle pr.-hold-query bad om, så
-// context.recentSnapshots har samme form som før (fake'en og PostgREST
-// projicerer begge outputtet ned til select()-listen).
-/**
- * @param {{ goals_met?: number|null, goals_total?: number|null, satisfaction_delta?: number|null }} row
- */
-function toRecentSnapshotRow(row) {
-  return {
-    goals_met: row?.goals_met,
-    goals_total: row?.goals_total,
-    satisfaction_delta: row?.satisfaction_delta,
-  };
-}
 
 // #3144 · Denne finalization kører for ALLE rigtige hold på tværs af ALLE
 // divisioner/puljer hver gang ÉT løb finaliserer (satisfaction-target-
@@ -510,19 +481,20 @@ export async function processBoardWeekendFinalization({
     const riders = ridersByTeam.get(team.id) || [];
     const teamWithRiders = { ...team, riders };
 
-    // recentSnapshots pr. team — samme udsnit som den tidligere pr.-hold-query
-    // (`ORDER BY created_at DESC LIMIT 3`), nu skåret ud af 2b-prefetchen.
+    // recentSnapshots pr. team, skåret ud af 2b-prefetchen. #9603 · samme
+    // udvælgelse som sæsonslut-dommen og prognosen (loadSeasonEndRecentSnapshots):
+    // kun TIDLIGERE sæsoner. Før var det kun timing, der holdt den igangværende
+    // sæson ude (der skrives ingen snapshots midt i en sæson); nu står det i koden.
     if (snapshotPrefetchError) {
       summary.errors += 1;
       console.error(`  ⚠️  weekend board snapshots failed for ${team.name}:`, snapshotPrefetchError.message);
       if (captureExceptionFn) captureExceptionFn(snapshotPrefetchError, { tags: { hook: "board-weekend" }, extra: { teamId: team.id } });
       return;
     }
-    let recentSnapshots = [];
-    recentSnapshots = /** @type {any} */ ([...(snapshotRowsByTeam.get(team.id) || [])]
-      .sort(byCreatedAtDesc)
-      .slice(0, 3)
-      .map(toRecentSnapshotRow));
+    const recentSnapshots = /** @type {any} */ (pickBoardMemorySnapshots(
+      snapshotRowsByTeam.get(team.id) || [],
+      { teamId: team.id, seasonId: currentSeasonId },
+    ));
 
     if (!teamGoalContextSources.has(team.id)) {
       teamGoalContextSources.set(team.id, selectGoalContextSourcesForTeam(goalContextPrefetch, team.id));

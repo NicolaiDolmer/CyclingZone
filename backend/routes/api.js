@@ -479,6 +479,7 @@ import {
   isValidBoardRequestType,
   isValidDnaKey,
   loadGoalContextForBoard,
+  loadSeasonEndRecentSnapshots,
   preserveExternalGoals,
   chooseDnaForTeam,
   isWithinFirstSeasonForTeam,
@@ -18094,6 +18095,20 @@ router.get("/board/status", requireAuth, async (req, res) => {
       allEvents = eventsSupported ? (eventsRes.data || []) : [];
     }
 
+    // #9603 · Bestyrelsens hukommelse til prognosen: SAMME loader som
+    // sæsonslut-dommen (holdets 3 nyeste snapshots fra tidligere sæsoner, på
+    // tværs af planer). Før læste prognosen kun planens egne snapshots og kunne
+    // vise et andet tal end den senere dom for et hold med flere planer.
+    let boardMemorySnapshots = [];
+    if (boardIds.length > 0) {
+      const memoryRes = await loadSeasonEndRecentSnapshots(supabase, {
+        teamId,
+        seasonId: activeSeason?.id ?? null,
+      });
+      if (memoryRes.error) return res.status(500).json({ error: memoryRes.error.message });
+      boardMemorySnapshots = memoryRes.data;
+    }
+
     // S-02a: Sæson 1 baseline = window 'locked' og kun baseline-rows i board_profiles.
     // Når window er locked, har manager ingen plans at signe (bestyrelsen observerer).
     // Per-team-fremdrift udledes stadig af row-eksistens — window-state er global lås.
@@ -18230,7 +18245,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
         activeDebt,
         wageBillPerSeason,
         currentSponsorIncome: teamRes.data?.sponsor_income ?? SPONSOR_INCOME_BASE,
-        recentSnapshots: boardSnapshots.slice(-3).reverse(),
+        recentSnapshots: boardMemorySnapshots,
         goalContext,
         seasonNumber: activeSeason?.number ?? null,
         extra: {
@@ -19058,11 +19073,9 @@ async function computeBoardRequestOutcome(req) {
     // no_outstanding_debt-målets nettostilling (scoreFinanceHealthGoal).
     supabase.from("loans").select("id, amount_remaining")
       .eq("team_id", teamId).eq("status", "active"),
-    supabase.from("board_plan_snapshots")
-      .select("goals_met, goals_total, satisfaction_delta")
-      .eq("board_id", board.id)
-      .order("created_at", { ascending: false })
-      .limit(3),
+    // #9603 · samme hukommelse som prognosen og sæsonslut-dommen (pr. hold,
+    // kun tidligere sæsoner), så forhandlingen scorer på det, spilleren så.
+    loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId: activeSeason.id }),
     supabase.from("board_request_log")
       .select("id")
       .eq("board_id", board.id)
