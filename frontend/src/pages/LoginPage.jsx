@@ -18,6 +18,7 @@ import { getAttributionForBackend } from "../lib/attribution";
 import { markPendingSignup } from "../lib/logEvent";
 import { safeNextPath } from "../lib/safeNextPath.js";
 import { clearSessionExpiredFlash, peekSessionExpiredFlash } from "../lib/sessionExpiry.js";
+import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -875,10 +876,14 @@ export default function LoginPage() {
           <Link to={language === "da" ? "/privatlivspolitik" : "/privacy-policy"} className="underline hover:text-cz-1">
             {t("auth:footer.privacyPolicy")}
           </Link>
-          <span className="mx-2" aria-hidden="true">·</span>
-          <Link to={language === "da" ? "/handelsbetingelser" : "/terms"} className="underline hover:text-cz-1">
-            {t("auth:footer.terms")}
-          </Link>
+          {!isPlayApp() && ( // #6584: intet om køb i Play-appen
+            <>
+              <span className="mx-2" aria-hidden="true">·</span>
+              <Link to={language === "da" ? "/handelsbetingelser" : "/terms"} className="underline hover:text-cz-1">
+                {t("auth:footer.terms")}
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </div>

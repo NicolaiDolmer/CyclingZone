@@ -7,7 +7,7 @@ const CARD = "[data-dashboard-card]";
 const cardIds = new Set([
   "survey", "seniorStartsWarning", "squadWarning", "contractWarning", "seasonSignup",
   "racePause", "todayStages", "firstRace", "myLatestResult", "nextActions",
-  "teamSelection", "seasonStatus", "developmentTransition", "onboardingProgress",
+  "teamSelection", "seasonStatus", "onboardingProgress",
   "seasonWrap", "seasonStart", "onboardingCompletion", "discord", "maidenWin",
   "heroAgony", "annualMeeting", "auctions", "transfers", "races", "forumHighlights",
   "divStandings", "forecast", "recentResults", "riderRanking", "board", "globalRank",

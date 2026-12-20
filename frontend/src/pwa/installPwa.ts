@@ -7,8 +7,8 @@
 //      OFFER_DELAY_MS synlig tid, om installationen skal tilbydes
 //      (installTiming.ts). Kun ved et ja hentes UI'et (lazy chunk).
 //
-// Ikon-badget er IKKE her: det kræver ulæst-tallet og bor derfor i Layout via
-// useAppBadge (appBadge.ts), samme kilde som menuens badge.
+// Ikon-badget er IKKE her: det kræver spillerens tal og bor derfor i Layout via
+// useAppBadge (appBadge.ts), samme kilde som "Skal handles" (#8784).
 //
 // Alt er fail-closed: en fejl her maa aldrig kunne stoppe appens boot.
 import {

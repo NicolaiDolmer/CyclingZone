@@ -127,11 +127,16 @@ const PLAYER_VISIBLE_FLAG_KEYS = [
   "sentence_case_8725", // #8725 (off; ?sentenceCase=on paa preview)
   "training_w1_v2", // #7947 W1 v2 Program-ugen + Grupper (binaert, on; ?trainingW1=0 slukker)
   "player_ideas_6923", // #6923 spillernes roadmap-idéer (off; ?playerIdeas=1 viser dem)
+  "season_digest_9514", // #9514 saesonskiftet i hoejst tre beskeder (off; ?seasonDigest=1 viser det)
+  "calm_inbox_9514", // #9514 ens beskeder samles i Indbakken (off; ?calmInbox=1 viser det)
   "tanstack_table_9074", // #9074 rytterdatabasen + Trup paa TanStack-tabellen (off; ?tanstackTable=1 viser den)
   ...TABLE_FLAG_IDS.map((id) => tableFlagKey(id)), // #9329 en kontakt pr. tabel (off; ?newTables=rider_database,team viser dem)
+  "keyboard_shortcuts_6915", // #6915 tastaturgenveje (off; ?shortcuts=1 taender dem)
   "scout_per_staff_3854", // #3854 patch note 7.597 (binaert, on som i prod)
   "team_class_per_stage_9357", // #9357 Hjaelp: holdklassementet pr. etape (binaert, off)
   "season_transition_reminder_enabled", // #7250 Hjaelp: paamindelsen foer saesonskiftet (binaert, off)
+  "training_midnight_settlement", // #9435 afledt: afregning kl. 24 (off; ?midnight=1 viser kl. 24-teksterne)
+  "training_race_slot_guard_9248", // #9248 Hjaelp: Traen nu i loebsdagsraekkefoelge (binaert, off)
 ];
 
 // Spor 9 (5/12): trænings-, udviklings- og akademikontakter, der er on i prod, men ikke står på
@@ -146,7 +151,7 @@ export const TRAINING_PROD_ON_KEYS = [
 ];
 
 // Spejler PLAYER_VISIBLE_BINARY_FLAG_KEYS i backenden: "beta" er off.
-const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854"];
+const BINARY_FLAG_KEYS = ["development_curve_b", "condition_v2_race_date_training_day", "stage_plan_dropped_front_7635", "day_words_7725", "fatigue_now_7801", "sale_escrow_enabled", "training_history_from_ticks_6490", "jersey_hunt_7855", "development_xp_model", "training_effort_levels", "training_w1_v2", "scout_per_staff_3854", "training_race_slot_guard_9248"];
 
 // #5319: træningskatalog v3 er ON på preview (som i prod siden 11/2026); ?catalogV3=off
 // viser vælgerne uden de nye sessioner. Huskes i localStorage
@@ -270,14 +275,64 @@ export function previewPlayerIdeasEnabled() {
   }
 }
 
+// #9435: daglig afregning kl. 24 (afledt flag). OFF paa preview (som i prod indtil taendingen);
+// ?midnight=1 viser kl. 24-teksterne og huskes i localStorage, ?midnight=0 slukker.
+export function previewMidnightSettlementEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("midnight");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_midnight_9435", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_midnight_9435", "0");
+    return localStorage.getItem("cz_mock_midnight_9435") === "1";
+  } catch {
+    return false;
+  }
+}
+
 // #9074: rytterdatabasen og Trup paa den faelles TanStack-tabel. OFF paa preview (som i prod);
 // ?tanstackTable=1 taender den og huskes i localStorage, ?tanstackTable=0 slukker.
+// #6915: tastaturgenvejene er off som i prod; ?shortcuts=1 taender dem paa preview (huskes).
+export function previewShortcutsEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("shortcuts");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_shortcuts", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_shortcuts", "0");
+    return localStorage.getItem("cz_mock_shortcuts") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function previewTanstackTableEnabled() {
   try {
     const param = new URLSearchParams(window.location.search).get("tanstackTable");
     if (param === "1" || param === "on") localStorage.setItem("cz_mock_tanstack_table", "1");
     if (param === "0" || param === "off") localStorage.setItem("cz_mock_tanstack_table", "0");
     return localStorage.getItem("cz_mock_tanstack_table") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// #9514: samlede beskeder i Indbakken. OFF paa preview (som i prod); ?calmInbox=1 taender,
+// ?calmInbox=0 slukker. Huskes i localStorage.
+export function previewCalmInboxEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("calmInbox");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_calm_inbox", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_calm_inbox", "0");
+    return localStorage.getItem("cz_mock_calm_inbox") === "1";
+  } catch {
+    return false;
+  }
+}
+
+// #9514: saesonskiftets samlede beskeder. Samme moenster: ?seasonDigest=1 taender, ?seasonDigest=0 slukker.
+export function previewSeasonDigestEnabled() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("seasonDigest");
+    if (param === "1" || param === "on") localStorage.setItem("cz_mock_season_digest", "1");
+    if (param === "0" || param === "off") localStorage.setItem("cz_mock_season_digest", "0");
+    return localStorage.getItem("cz_mock_season_digest") === "1";
   } catch {
     return false;
   }
@@ -328,8 +383,12 @@ function playerFlags() {
     if (key === "sentence_case_8725") return [key, previewSentenceCaseEnabled()];
     if (key === "training_w1_v2") return [key, previewTrainingW1Enabled()];
     if (key === "player_ideas_6923") return [key, previewPlayerIdeasEnabled()];
+    if (key === "training_midnight_settlement") return [key, previewMidnightSettlementEnabled()];
+    if (key === "season_digest_9514") return [key, previewSeasonDigestEnabled()];
+    if (key === "calm_inbox_9514") return [key, previewCalmInboxEnabled()];
     if (key === "tanstack_table_9074") return [key, previewTanstackTableEnabled()];
     if (NEW_TABLE_KEYS.has(key)) return [key, previewNewTables().some((id) => tableFlagKey(id) === key)];
+    if (key === "keyboard_shortcuts_6915") return [key, previewShortcutsEnabled()];
     // #8540: XP-kontakten er on som i prod; ?xp=0 slukker den og XP-linjerne paa preview.
     if (key === "development_xp_model") return [key, previewXpLinesActive()];
     if (TRAINING_PROD_ON_KEYS.includes(key)) return [key, true];

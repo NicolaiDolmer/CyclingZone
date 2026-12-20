@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { grupettoAllowedDtSeconds, grupettoPaceFloorFactor } from "./grupettoPace.ts";
 import type { GrupettoPaceTuning } from "./grupettoPace.ts";
@@ -56,8 +56,8 @@ test("allowed-dt: sikkerhedsandelen strammer kravet (limitShare < 1 giver mindre
   assert.ok(tight > BASE_ARGS.dtFrontSeconds);
 });
 
-test("allowed-dt (fast-check): monotont — stoerre afstand giver mindre tid, stoerre graense giver mere, og aldrig under fronten", () => {
-  fc.assert(
+test("allowed-dt (fast-check): monotont — stoerre afstand giver mindre tid, stoerre graense giver mere, og aldrig under fronten", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 1, max: 3000, noNaN: true }),
       fc.double({ min: 0, max: 20000, noNaN: true }),
@@ -114,8 +114,8 @@ test("gulv: uden reserve kan han ikke holde det; halv taerskel giver halvdelen a
   assert.ok(Math.abs(half - 0.9) < 1e-9, `halv reserve-taerskel: ${half}`);
 });
 
-test("gulv (fast-check): altid i [base, 1], og ikke-faldende i reserven", () => {
-  fc.assert(
+test("gulv (fast-check): altid i [base, 1], og ikke-faldende i reserven", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 0.05, max: 0.99, noNaN: true }),
       fc.double({ min: 100, max: 5000, noNaN: true }),

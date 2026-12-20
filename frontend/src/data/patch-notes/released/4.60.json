@@ -1,0 +1,33 @@
+{
+  "version": "4.60",
+  "date": "2026-06-03",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "new",
+      "audience": "player",
+      "topic": "Prize money",
+      "en": {
+        "title": "Standings now show prize money",
+        "body": "The Standings page now shows a Prize money column, so you can see at a glance how much every team has earned this season. And stands to be paid out."
+      },
+      "da": {
+        "title": "Ranglisten viser nu præmiepenge",
+        "body": "Ranglisten viser nu en Præmiepenge-kolonne, så du med ét blik kan se hvor meget hvert hold har tjent i denne sæson. Og står til at få udbetalt."
+      }
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Prize money",
+      "en": {
+        "title": "Rider values refresh with new points",
+        "body": "Re-applying a season's ranking points from the current setup now also refreshes rider market values right away, so a rider's value reflects the latest prize money the moment the points are updated. Not only at payout or season end."
+      },
+      "da": {
+        "title": "Rytterværdier opdateres med nye point",
+        "body": "Når en sæsons ranking-point slås igennem fra den aktuelle opsætning, opdateres rytternes markedsværdi nu samtidig, så en rytters værdi afspejler de nyeste præmiepenge i samme øjeblik pointene opdateres. Ikke først ved udbetaling eller sæson-slut."
+      }
+    }
+  ]
+}

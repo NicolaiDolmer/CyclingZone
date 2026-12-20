@@ -32,6 +32,8 @@ import {
 } from "./programR5Model.ts";
 import { MoveRiderDialog } from "./ProgramR5.tsx";
 import AnchoredPanel from "../../ui/AnchoredPanel.tsx";
+import type { GroupSaveResult } from "../groups/TrainingGroupDialog.tsx";
+import { isPreviousDateSettlingError, unlessSettling } from "../../../lib/previousDateSettling.ts"; // #9435
 
 type RawRider = { id: string; firstname?: string | null; lastname?: string | null; primary_type?: string | null };
 type ProgramsLike = {
@@ -109,14 +111,14 @@ export default function GroupsTabV2({
     if (action === "delete") setDeleting(target);
     else openGroupDialog(target);
   };
-  const saveGroup = async (name: string, riderIds: string[]): Promise<boolean> => {
+  const saveGroup = async (name: string, riderIds: string[]): Promise<GroupSaveResult> => {
     const editing = groupDialog?.group ?? null;
     let id = editing?.id ?? null;
     if (editing) {
       const patch = groupPatch(editing, name, riderIds);
       if (patch) {
         const updated = await groups.update(editing.id, patch);
-        if (!updated.ok) return false;
+        if (!updated.ok) return updated;
         if (patch.riderIds) {
           const existing = new Set(editing.members.map((member) => member.riderId));
           dropPlanDrafts(patch.riderIds.filter((riderId) => !existing.has(riderId)).map((riderId) => subjectKey({ kind: "rider", id: riderId })));
@@ -128,7 +130,7 @@ export default function GroupsTabV2({
     } else {
       const before = groups.groups.map((g) => g.id);
       const created = await groups.create(name, riderIds);
-      if (!created.ok) return false;
+      if (!created.ok) return created;
       id = createdGroupId(before, created.groups);
       // Gruppen findes nu: et nyt tryk paa Gem maa ikke oprette den igen, hvis graensen fejler.
       const made = created.groups?.find((g) => g.id === id) ?? null;
@@ -136,19 +138,20 @@ export default function GroupsTabV2({
     }
     if (fatigueRules.enabled && id) {
       const write = groupLimitWrite(limitDraft, editing?.fatigue);
-      if (!write.ok) return false;
-      if (write.change && !(await groups.setFatigue(id, write.change.mode, write.change.own)).ok) return false;
+      if (!write.ok) return { ok: false };
+      const fatigue = write.change ? await groups.setFatigue(id, write.change.mode, write.change.own) : null;
+      if (fatigue && !fatigue.ok) return fatigue;
     }
     setGroupDialog(null);
     setNote(null);
-    return true;
+    return { ok: true };
   };
   const deleteGroup = async () => {
     if (!deleting) return;
     const key = subjectKey({ kind: "group", id: deleting.id });
     const result = await groups.remove(deleting.id);
     setDeleting(null);
-    if (!result.ok) { setNote(tR5("programR5.saveError")); return; }
+    if (!result.ok) { setNote(unlessSettling(result, tR5("programR5.saveError"))); return; }
     dropPlanDrafts([key]);
     setNote(null);
   };
@@ -161,7 +164,7 @@ export default function GroupsTabV2({
     setDialogError(false);
     try {
       const result = await groups.update(groupId, patch);
-      if (!result.ok) { setDialogError(true); return; }
+      if (!result.ok) { setDialogError(!isPreviousDateSettlingError(result)); return; }
       if (planKindMatters) {
         dropPlanDrafts([subjectKey({ kind: "rider", id: moveRider.id })]);
         await programs.reload?.();
@@ -177,7 +180,7 @@ export default function GroupsTabV2({
     const follow = followAgainTarget(subject, groupList);
     if (!follow) return;
     const result = await groups.follow(follow.groupId, follow.riderIds);
-    if (!result.ok) { setNote(tR5("programR5.saveError")); return; }
+    if (!result.ok) { setNote(unlessSettling(result, tR5("programR5.saveError"))); return; }
     // Rytterens egne rettelser gaelder ikke laengere: han koerer gruppens uge igen.
     dropPlanDrafts(follow.riderIds.map((id) => subjectKey({ kind: "rider", id })));
     await programs.reload?.();

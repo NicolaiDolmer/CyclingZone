@@ -1,0 +1,104 @@
+{
+  "version": "5.34",
+  "date": "2026-06-14",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Reliability",
+      "en": {
+        "title": "Clear errors on login network failures",
+        "body": "Login, signup and password reset now show a clear error if the network fails, instead of silently doing nothing. The app no longer gets stuck on a loading spinner when your session can't be restored. Refs #1347,"
+      },
+      "da": {
+        "title": "Tydelige fejl ved login-netværksfejl",
+        "body": "Login, signup og nulstilling af adgangskode viser nu en tydelig fejl hvis netværket svigter, i stedet for at gøre ingenting. Appen sætter sig ikke længere fast på en spinner når din session ikke kan genoprettes. Refs #1347,"
+      },
+      "refs": [
+        1347,
+        1348
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Reliability",
+      "en": {
+        "title": "Retry button when Finance or Auctions fail",
+        "body": "Finance and Auctions now show a retry button if they fail to load, instead of an endless spinner or a page that looks empty."
+      },
+      "da": {
+        "title": "Prøv-igen-knap når Finans og Auktioner fejler",
+        "body": "Finans og Auktioner viser nu en prøv-igen-knap hvis de ikke kan loade, i stedet for en uendelig spinner eller en side der ser tom ud."
+      },
+      "refs": [
+        1350
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Reliability",
+      "en": {
+        "title": "Watchlist star warns when saving fails",
+        "body": "The auction watchlist star now reverts and tells you if saving fails, instead of staying in the wrong state until reload."
+      },
+      "da": {
+        "title": "Ønskeliste-stjerne advarer ved gem-fejl",
+        "body": "Stjernen på auktions-ønskelisten ruller nu tilbage og giver besked hvis den ikke kan gemmes, i stedet for at blive hængende i forkert tilstand til genindlæsning."
+      },
+      "refs": [
+        1351
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Reliability",
+      "en": {
+        "title": "History shows errors, not blank pages",
+        "body": "Rider and team history now surfaces a clear error if it can't load, instead of appearing as an empty history."
+      },
+      "da": {
+        "title": "Historik viser fejl i stedet for tomhed",
+        "body": "Rytter- og holdhistorik viser nu en tydelig fejl hvis den ikke kan loade, i stedet for at fremstå som tom historik."
+      },
+      "refs": [
+        1338
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Accessibility",
+      "en": {
+        "title": "Pause the Deadline Day ticker",
+        "body": "The Deadline Day ticker now has a pause/resume button and respects your reduced-motion setting."
+      },
+      "da": {
+        "title": "Sæt Deadline Day-tickeren på pause",
+        "body": "Deadline Day-tickeren har nu en pause/genoptag-knap og respekterer din indstilling for reduceret bevægelse."
+      },
+      "refs": [
+        1355
+      ]
+    },
+    {
+      "category": "fixed",
+      "audience": "player",
+      "topic": "Accessibility",
+      "en": {
+        "title": "Better screen-reader support on forms",
+        "body": "Login, password and Finance forms now announce errors and bind their labels correctly for screen readers."
+      },
+      "da": {
+        "title": "Bedre skærmlæser-støtte i formularer",
+        "body": "Login-, adgangskode- og Finans-formularer annoncerer nu fejl og binder deres labels korrekt for skærmlæsere."
+      },
+      "refs": [
+        1349
+      ]
+    }
+  ]
+}

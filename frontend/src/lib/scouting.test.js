@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { potentialLabelKey, scoutSortValue } from "./scouting.js";
+import { mergeReportPrognoses, potentialLabelKey, rememberReportPrognosis, scoutSortValue } from "./scouting.js";
 
 // Estimat-beregningen (seededUnit/estimatePotentialRange) er flyttet til
 // backend/lib/scouting.js (#1162) og testes i backend/lib/scouting.test.js.
@@ -90,4 +90,51 @@ test("scoutSortValue: potentialView slår alle andre felter", () => {
   assert.equal(scoutSortValue({ prog, potentialView: { hidden: true, reason: "unscouted" } }), null);
   assert.equal(scoutSortValue({ prog, potentialView: { hidden: true, reason: "learning", trainings: 2, trainingsNeeded: 5 } }), null);
   assert.equal(scoutSortValue({ prog }), 44);
+});
+
+// Hooket gør præcis dette: rapporterne huskes (adoptReport), skønnene hentes (flushEstimates),
+// og estimateFor læser de to lagt sammen.
+const hookState = () => {
+  let fetched = {}, reports = {};
+  return {
+    report: (id, report) => { reports = rememberReportPrognosis(reports, id, report); },
+    fetch: (estimates) => { fetched = { ...fetched, ...estimates }; },
+    estimateFor: (id) => mergeReportPrognoses(fetched, reports)[id],
+  };
+};
+const OLD = { hidden: false, value: 74, basis: "trend" };
+const NEW = { hidden: false, value: 75, basis: "trend" };
+
+test("#9511: profilhovedet og Scouting-fanen viser samme prognose, uanset hvad der kommer først", () => {
+  // Rapporten før skønnet (kontrollens P1 på 03653ac9): hovedet fik før skønnets ældre tal.
+  const reportFirst = hookState();
+  reportFirst.report("r1", { level: 2, prognosisView: NEW });
+  assert.equal(reportFirst.estimateFor("r1"), undefined, "et skøn, der ikke er hentet, opfindes ikke");
+  reportFirst.fetch({ r1: { level: 2, value: 74, prognosisView: OLD } });
+  assert.deepEqual(reportFirst.estimateFor("r1"), { level: 2, value: 74, prognosisView: NEW });
+  // Skønnet før rapporten.
+  const estimateFirst = hookState();
+  estimateFirst.fetch({ r1: { level: 2, value: 74, prognosisView: OLD } });
+  estimateFirst.report("r1", { level: 2, prognosisView: NEW });
+  assert.deepEqual(estimateFirst.estimateFor("r1").prognosisView, NEW);
+  // Et senere hentet skøn overskriver ikke rapporten.
+  estimateFirst.fetch({ r1: { level: 2, value: 74, prognosisView: OLD } });
+  assert.deepEqual(estimateFirst.estimateFor("r1").prognosisView, NEW);
+  // Rapporten siger ingen prognose: hovedet heller ikke.
+  estimateFirst.report("r1", { prognosisView: null });
+  assert.equal(estimateFirst.estimateFor("r1").prognosisView, null);
+});
+
+test("#9511: uden rapport og ved samme tal er alt uændret (samme objekter, ingen ny render)", () => {
+  const estimates = { r1: { value: 74, prognosisView: OLD }, r2: null };
+  assert.equal(mergeReportPrognoses(estimates, {}), estimates);
+  assert.equal(mergeReportPrognoses(estimates, { r1: OLD }), estimates);
+  assert.equal(mergeReportPrognoses(estimates, { r2: NEW, r3: NEW }), estimates, "intet skøn eller null opfindes ikke");
+  const reports = rememberReportPrognosis({}, "r1", { prognosisView: NEW });
+  assert.equal(rememberReportPrognosis(reports, "r1", { prognosisView: NEW }), reports);
+  assert.equal(rememberReportPrognosis(reports, "r1", { level: 2 }), reports, "rapport uden prognose-felt rører intet");
+  assert.equal(rememberReportPrognosis(reports, "r1", null), reports);
+  const merged = mergeReportPrognoses(estimates, reports);
+  assert.notEqual(merged, estimates);
+  assert.equal(estimates.r1.prognosisView, OLD, "den hentede state ændres ikke");
 });

@@ -134,6 +134,19 @@
         "lib/stageScheduler.js": 26,
         "lib/stageSchedulerFlag.ts": 0
       }
+    },
+    "trainingSlots": {
+      "title": "Traeningens loebsdage (raekkefoelge og genoptagelse)",
+      "globs": [
+        "lib/trainingRaceSlot*",
+        "lib/trainNowInstantRecovery*"
+      ],
+      "jsFileCount": 0,
+      "tsErrorCount": 0,
+      "files": {
+        "lib/trainNowInstantRecovery7737.ts": 0,
+        "lib/trainingRaceSlot9248.ts": 0
+      }
     }
   },
   "totals": {

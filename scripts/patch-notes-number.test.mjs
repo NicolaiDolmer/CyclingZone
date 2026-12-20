@@ -7,14 +7,15 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  PATCH_FILE,
+  RELEASED_DIR,
   PENDING_DIR,
   validateFragment,
   validatePendingDir,
   numberFragments,
   assertNumbered,
-  parsePatchesSource,
   bumpVersion,
+  topVersion,
+  releasedVersionsLocal,
   copenhagenDay,
   planFromGit,
   numberPendingOnMain,
@@ -26,6 +27,7 @@ import {
   NUMBERED_SHA_RE,
   numberedShaLine,
 } from './patch-notes-number.mjs';
+import { readReleased, releasedPath, serializeEntry } from '../frontend/src/data/patch-notes/store.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -42,27 +44,22 @@ const change = (over = {}) => ({
 });
 const fragmentText = (over = {}) => JSON.stringify({ changes: [change(over)] }, null, 2);
 
-const BASE = `export const PATCHES = [
-{
-  "version": "7.456",
-  "date": "2026-11-16",
-  "changes": [
-    {
-      "category": "improved",
-      "audience": "player",
-      "rollout": "live",
-      "en": { "title": "Old", "body": "Old note." },
-      "refs": [8069]
-    }
-  ]
-},
-{
-  "version": "7.455",
-  "date": "2026-11-15",
-  "changes": []
-}
+const BASE_ENTRIES = [
+  {
+    version: '7.456',
+    date: '2026-11-16',
+    changes: [{ category: 'improved', audience: 'player', rollout: 'live', en: { title: 'Old', body: 'Old note.' }, refs: [8069] }],
+  },
+  { version: '7.455', date: '2026-11-15', changes: [] },
 ];
-`;
+const BASE_VERSIONS = BASE_ENTRIES.map((e) => e.version);
+
+/** Skriv udgivne noter som released/<version>.json i et arbejdstrae. */
+function writeReleased(root, entries = BASE_ENTRIES) {
+  const dir = join(root, ...RELEASED_DIR.split('/'));
+  mkdirSync(dir, { recursive: true });
+  for (const entry of entries) writeFileSync(join(root, ...releasedPath(entry.version).split('/')), serializeEntry(entry));
+}
 
 // ---------------------------------------------------------------- validering
 
@@ -102,7 +99,7 @@ test('isPendingFragmentPath: kun json direkte i pending/', () => {
   assert.equal(isPendingFragmentPath(`${PENDING_DIR}/8346-x.json`), true);
   assert.equal(isPendingFragmentPath(`${PENDING_DIR}/.gitkeep`), false);
   assert.equal(isPendingFragmentPath('frontend/src/data/patch-notes/README.md'), false);
-  assert.equal(isPendingFragmentPath(PATCH_FILE), false);
+  assert.equal(isPendingFragmentPath(releasedPath('7.456')), false);
 });
 
 function tempRepoDir() {
@@ -149,36 +146,39 @@ test('validatePendingDir: tom eller manglende mappe er ok', async () => {
 
 // ---------------------------------------------------------------- nummerering
 
-test('numberFragments: merge-raekkefoelge giver stigende numre, nyeste oeverst, intet andet roeres', () => {
+test('numberFragments: merge-raekkefoelge giver stigende numre og een ny fil pr. fragment', () => {
   const frag = (path, order, date) => ({ path: `${PENDING_DIR}/${path}`, order, date, data: JSON.parse(fragmentText({ refs: [order + 2000] })) });
-  const { source, assigned } = numberFragments(BASE, [frag('b-second.json', -1, '2026-11-17'), frag('a-first.json', -5, '2026-11-16')]);
+  const { files, assigned } = numberFragments(BASE_VERSIONS, [frag('b-second.json', -1, '2026-11-17'), frag('a-first.json', -5, '2026-11-16')]);
   assert.deepEqual(assigned.map((a) => [a.path.split('/').at(-1), a.version, a.date]), [
     ['a-first.json', '7.457', '2026-11-16'],
     ['b-second.json', '7.458', '2026-11-17'],
   ]);
-  assert.ok(source.startsWith('export const PATCHES = [\n{\n  "version": "7.458",\n  "date": "2026-11-17",\n  "changes": ['));
-  assert.ok(source.endsWith(BASE.slice('export const PATCHES = [\n'.length)), 'eksisterende poster er byte-identiske');
-  const patches = parsePatchesSource(source);
-  assert.deepEqual(patches.map((p) => p.version), ['7.458', '7.457', '7.456', '7.455']);
-  assert.equal(patches[1].changes[0].refs[0], 1995);
-  assert.equal(assertNumbered(source, assigned), 4);
+  assert.deepEqual(files.map((f) => f.path), [releasedPath('7.457'), releasedPath('7.458')]);
+  assert.ok(files[1].text.startsWith('{\n  "version": "7.458",\n  "date": "2026-11-17",\n  "changes": ['));
+  assert.ok(files[1].text.endsWith('}\n'));
+  assert.equal(JSON.parse(files[0].text).changes[0].refs[0], 1995);
+  assert.equal(assertNumbered(BASE_VERSIONS, files, assigned), 4);
 });
 
-test('numberFragments: samme commit sorteres paa filnavn, label bevares, CRLF bevares', () => {
-  const crlf = BASE.replace(/\n/g, '\r\n');
+test('numberFragments: samme commit sorteres paa filnavn, label bevares', () => {
   const data = { label: 'Season start', changes: [change()] };
-  const { source, assigned } = numberFragments(crlf, [
+  const { files, assigned } = numberFragments(BASE_VERSIONS, [
     { path: `${PENDING_DIR}/zz.json`, order: 0, date: '2026-11-17', data },
     { path: `${PENDING_DIR}/aa.json`, order: 0, date: '2026-11-17', data },
   ]);
   assert.deepEqual(assigned.map((a) => a.path.split('/').at(-1)), ['aa.json', 'zz.json']);
-  assert.ok(!/[^\r]\n/.test(source), 'kun CRLF');
-  assert.equal(parsePatchesSource(source)[0].label, 'Season start');
+  assert.equal(JSON.parse(files[0].text).label, 'Season start');
+  assert.deepEqual(Object.keys(JSON.parse(files[0].text)), ['version', 'date', 'label', 'changes']);
 });
 
-test('numberFragments: ingen fragmenter = uaendret; forkert header kaster', () => {
-  assert.deepEqual(numberFragments(BASE, []), { source: BASE, assigned: [] });
-  assert.throws(() => numberFragments('export default [];\n', [{ path: 'x', order: 0, date: 'd', data: { changes: [] } }]), /starter ikke med/);
+test('numberFragments: ingen fragmenter = ingen filer; ingen versioner kaster', () => {
+  assert.deepEqual(numberFragments(BASE_VERSIONS, []), { files: [], assigned: [] });
+  assert.throws(() => numberFragments([], [{ path: 'x', order: 0, date: 'd', data: { changes: [] } }]), /ingen udgivne versioner/);
+});
+
+test('topVersion: numerisk, ikke alfabetisk', () => {
+  assert.equal(topVersion(['7.99', '7.100', '2.24.1']), '7.100');
+  assert.equal(topVersion([]), null);
 });
 
 test('bumpVersion og copenhagenDay', () => {
@@ -188,11 +188,12 @@ test('bumpVersion og copenhagenDay', () => {
   assert.equal(copenhagenDay('2026-07-01T21:59:00Z'), '2026-07-01');
 });
 
-test('assertNumbered: fanger dubletter og forkert raekkefoelge', () => {
-  const dup = BASE.replace('"7.455"', '"7.456"');
-  assert.throws(() => assertNumbered(dup, []), /dublet/);
-  const wrong = BASE.replace('"7.455"', '"7.460"');
-  assert.throws(() => assertNumbered(wrong, []), /faldende/);
+test('assertNumbered: fanger dubletter, eksisterende versioner og forkert filnavn', () => {
+  assert.throws(() => assertNumbered(['7.456', '7.456'], [], []), /dublet/);
+  const clash = { path: releasedPath('7.456'), text: serializeEntry({ version: '7.456', date: '2026-12-01', changes: [] }) };
+  assert.throws(() => assertNumbered(BASE_VERSIONS, [clash], []), /findes allerede/);
+  const misnamed = { path: releasedPath('7.460'), text: serializeEntry({ version: '7.457', date: '2026-12-01', changes: [] }) };
+  assert.throws(() => assertNumbered(BASE_VERSIONS, [misnamed], []), /file name must be/);
 });
 
 test('commitMessage: interval og filer, ingen issue-links', () => {
@@ -213,7 +214,7 @@ function sh(cwd, args, env = {}) {
   return res.stdout;
 }
 
-/** Et origin (bare) + en klon, med patchNotes.js og to fragmenter merget i hver sin commit. */
+/** Et origin (bare) + en klon, med released/ og to fragmenter merget i hver sin commit. */
 function setupRepos() {
   const base = tempRepoDir();
   const origin = join(base, 'origin.git');
@@ -222,8 +223,7 @@ function setupRepos() {
   sh(base, ['clone', '-q', origin, work]);
   for (const [k, v] of [['user.email', 'test@example.invalid'], ['user.name', 'test'], ['core.autocrlf', 'false'], ['core.hooksPath', '/dev/null'], ['commit.gpgsign', 'false']]) sh(work, ['config', k, v]);
   const commit = (msg, date) => sh(work, ['commit', '-q', '-m', msg], { GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date });
-  mkdirSync(join(work, 'frontend', 'src', 'data'), { recursive: true });
-  writeFileSync(join(work, ...PATCH_FILE.split('/')), BASE);
+  writeReleased(work);
   sh(work, ['add', '.']);
   commit('base', '2026-11-15T10:00:00Z');
   // Fragmentet med det "tidlige" navn merges SIDST: raekkefoelgen skal foelge merget, ikke navnet.
@@ -242,7 +242,7 @@ test('planFromGit: merge-raekkefoelge fra main-historikken og merge-dagen i Kobe
   try {
     const plan = planFromGit({ git: defaultGit(work), ref: 'HEAD' });
     assert.deepEqual(plan.skipped, []);
-    const { assigned } = numberFragments(BASE, plan.fragments);
+    const { assigned } = numberFragments(BASE_VERSIONS, plan.fragments);
     assert.deepEqual(assigned.map((a) => [a.path.split('/').at(-1), a.version, a.date]), [
       ['2000-merged-first.json', '7.457', '2026-11-16'],
       ['1000-merged-second.json', '7.458', '2026-11-17'],
@@ -276,7 +276,6 @@ function fakeGh({ refFailures = 0 } = {}) {
     const body = JSON.parse(readFileSync(input, 'utf8'));
     const endpoint = args[1];
     calls.push({ endpoint, method: args[args.indexOf('--method') + 1], body });
-    if (endpoint.endsWith('/git/blobs')) return { status: 0, stdout: JSON.stringify({ sha: 'b'.repeat(40) }) };
     if (endpoint.endsWith('/git/trees')) return { status: 0, stdout: JSON.stringify({ sha: 't'.repeat(40) }) };
     if (endpoint.endsWith('/git/commits')) return { status: 0, stdout: JSON.stringify({ sha: 'c'.repeat(40) }) };
     if (endpoint.endsWith('/git/refs/heads/main')) {
@@ -299,18 +298,20 @@ test('numberPendingOnMain: eet commit via API oven paa origin/main, fragmenter s
     assert.equal(lines.at(-1), `PATCH-NOTES-SHA: ${'c'.repeat(40)}`);
     assert.equal(NUMBERED_SHA_RE.exec(lines.at(-1))?.[1], 'c'.repeat(40));
     assert.equal(lines.filter((l) => NUMBERED_SHA_RE.test(l)).length, 1);
-    assert.deepEqual(calls.map((c) => c.endpoint), ['repos/o/r/git/blobs', 'repos/o/r/git/trees', 'repos/o/r/git/commits', 'repos/o/r/git/refs/heads/main']);
-    const written = Buffer.from(calls[0].body.content, 'base64').toString('utf8');
-    assert.deepEqual(parsePatchesSource(written).map((p) => p.version), ['7.458', '7.457', '7.456', '7.455']);
-    assert.equal(calls[1].body.base_tree, sh(work, ['rev-parse', `${head}^{tree}`]).trim());
-    assert.deepEqual(calls[1].body.tree.map((t) => [t.path, t.sha === null]), [
-      [PATCH_FILE, false],
+    assert.deepEqual(calls.map((c) => c.endpoint), ['repos/o/r/git/trees', 'repos/o/r/git/commits', 'repos/o/r/git/refs/heads/main']);
+    assert.equal(calls[0].body.base_tree, sh(work, ['rev-parse', `${head}^{tree}`]).trim());
+    // Kun nye filer og slettede fragmenter: de gamle udgaver roeres ikke.
+    assert.deepEqual(calls[0].body.tree.map((t) => [t.path, t.sha === null]), [
+      [releasedPath('7.457'), false],
+      [releasedPath('7.458'), false],
       [`${PENDING_DIR}/2000-merged-first.json`, true],
       [`${PENDING_DIR}/1000-merged-second.json`, true],
     ]);
-    assert.deepEqual(calls[2].body.parents, [head]);
-    assert.deepEqual(calls[3].body, { sha: 'c'.repeat(40), force: false });
-    assert.equal(calls[3].method, 'PATCH');
+    assert.equal(JSON.parse(calls[0].body.tree[1].content).version, '7.458');
+    assert.equal(JSON.parse(calls[0].body.tree[0].content).changes[0].refs[0], 2000);
+    assert.deepEqual(calls[1].body.parents, [head]);
+    assert.deepEqual(calls[2].body, { sha: 'c'.repeat(40), force: false });
+    assert.equal(calls[2].method, 'PATCH');
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
@@ -363,31 +364,53 @@ test('numberLocal: nummerer i arbejdstraeet og sletter fragmenterne (intet commi
     const { assigned } = numberLocal({ root: work, git: defaultGit(work) });
     assert.deepEqual(assigned.map((a) => a.version), ['7.457', '7.458']);
     assert.equal(existsSync(join(work, ...PENDING_DIR.split('/'), '2000-merged-first.json')), false);
-    assert.equal(parsePatchesSource(readFileSync(join(work, ...PATCH_FILE.split('/')), 'utf8'))[0].version, '7.458');
+    assert.deepEqual(readReleased(work).map((e) => e.version), ['7.458', '7.457', '7.456', '7.455']);
+    assert.equal(releasedVersionsLocal(work).length, 4);
     assert.equal(sh(work, ['rev-parse', 'HEAD']).trim(), before);
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
 });
 
-test('den rigtige patchNotes.js kan nummereres: header, JSON-form og top-version', () => {
-  const real = readFileSync(new URL('../frontend/src/data/patchNotes.js', import.meta.url), 'utf8');
-  const before = parsePatchesSource(real);
-  const { source, assigned } = numberFragments(real, [{ path: `${PENDING_DIR}/x.json`, order: 0, date: '2026-11-17', data: { changes: [change()] } }]);
-  assert.equal(assigned[0].version, bumpVersion(before[0].version));
-  assert.equal(assertNumbered(source, assigned), before.length + 1);
+test('isNumberingCommit: et rigtigt git-commit af numberLocal bestaar; en aendret gammel note goer ikke', () => {
+  const { base, work } = setupRepos();
+  try {
+    const before = sh(work, ['rev-parse', 'HEAD']).trim();
+    const { assigned } = numberLocal({ root: work, git: defaultGit(work) });
+    sh(work, ['add', '-A']);
+    sh(work, ['commit', '-q', '-m', commitMessage(assigned)]);
+    const after = sh(work, ['rev-parse', 'HEAD']).trim();
+    assert.equal(isNumberingCommit({ git: defaultGit(work), before, after }), true);
+    writeReleased(work, [{ ...BASE_ENTRIES[0], label: 'changed' }]);
+    sh(work, ['add', '-A']);
+    sh(work, ['commit', '-q', '--amend', '-m', commitMessage(assigned)]);
+    const tampered = sh(work, ['rev-parse', 'HEAD']).trim();
+    assert.equal(isNumberingCommit({ git: defaultGit(work), before, after: tampered }), false);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });
 
-test('numbering-only requires the canonical data, deleted fragments and one pushed commit', () => {
+test('de rigtige udgivne noter kan nummereres: top-version og ny fil', () => {
+  const versions = releasedVersionsLocal();
+  assert.ok(versions.length > 1000);
+  const { files, assigned } = numberFragments(versions, [{ path: `${PENDING_DIR}/x.json`, order: 0, date: '2026-11-17', data: { changes: [change()] } }]);
+  assert.equal(assigned[0].version, bumpVersion(topVersion(versions)));
+  assert.equal(assertNumbered(versions, files, assigned), versions.length + 1);
+});
+
+test('numbering-only requires the canonical new files, deleted fragments and one pushed commit', () => {
   const before = 'a'.repeat(40);
   const after = 'b'.repeat(40);
   const path = PENDING_DIR + '/5841-each-race-once.json';
   const iso = '2026-11-17T10:00:00Z';
   const fragment = { path, data: JSON.parse(fragmentText()), date: '2026-11-17', order: 0 };
-  const { source, assigned } = numberFragments(BASE, [fragment]);
-  const expectedDiff = 'M\t' + PATCH_FILE + '\nD\t' + path + '\n';
+  const { files, assigned } = numberFragments(BASE_VERSIONS, [fragment]);
+  const added = files[0].path;
+  const expectedDiff = 'A\t' + added + '\nD\t' + path + '\n';
   const expectedMessage = commitMessage(assigned);
-  const verify = ({ parent = before, noteSource = source, diff = expectedDiff, message = expectedMessage, modeChange = '' } = {}) =>
+  const listing = BASE_VERSIONS.map((v) => v + '.json').join('\n') + '\n';
+  const verify = ({ parent = before, noteText = files[0].text, diff = expectedDiff, message = expectedMessage, summary = ' create mode 100644 ' + added + '\n' } = {}) =>
     isNumberingCommit({ before, after, git(args) {
       const key = args.join(' ');
       const responses = new Map([
@@ -395,12 +418,12 @@ test('numbering-only requires the canonical data, deleted fragments and one push
         ['show -s --format=%B ' + after, message + '\n'],
         ['show -s --format=%cI ' + after, iso],
         ['diff --name-status --no-renames ' + before + ' ' + after + ' --', diff],
-        ['diff --summary ' + before + ' ' + after + ' -- ' + PATCH_FILE, modeChange],
+        ['diff --summary ' + before + ' ' + after + ' -- ' + RELEASED_DIR + '/', summary],
         ['ls-tree --name-only ' + before + ' -- ' + PENDING_DIR + '/', path + '\n'],
+        ['ls-tree --name-only ' + before + ':' + RELEASED_DIR, listing],
         ['log --first-parent --diff-filter=A --name-only --format=@@%H %cI ' + before + ' -- ' + PENDING_DIR + '/', '@@' + before + ' ' + iso + '\n' + path + '\n'],
         ['show ' + before + ':' + path, fragmentText()],
-        ['show ' + before + ':' + PATCH_FILE, BASE],
-        ['show ' + after + ':' + PATCH_FILE, noteSource],
+        ['show ' + after + ':' + added, noteText],
       ]);
       assert.ok(responses.has(key), key);
       return responses.get(key);
@@ -409,9 +432,10 @@ test('numbering-only requires the canonical data, deleted fragments and one push
   assert.equal(verify({ parent: 'c'.repeat(40) }), false, 'push contains more than the numbering commit');
   assert.equal(verify({ parent: before + ' ' + 'c'.repeat(40) }), false, 'merge commit');
   assert.equal(verify({ diff: expectedDiff + 'M\tbackend/server.js\n' }), false, 'code changed too');
-  assert.equal(verify({ diff: 'M\t' + PATCH_FILE + '\n' }), false, 'fragment left behind');
-  assert.equal(verify({ modeChange: 'mode change 100644 => 100755 ' + PATCH_FILE }), false);
-  assert.equal(verify({ noteSource: source.replace('each race once', 'a different note') }), false);
+  assert.equal(verify({ diff: expectedDiff + 'M\t' + releasedPath('7.456') + '\n' }), false, 'an old note changed too');
+  assert.equal(verify({ diff: 'A\t' + added + '\n' }), false, 'fragment left behind');
+  assert.equal(verify({ summary: ' create mode 100755 ' + added + '\n' }), false, 'executable file');
+  assert.equal(verify({ noteText: files[0].text.replace('each race once', 'a different note') }), false);
   assert.equal(verify({ message: expectedMessage.replace('7.457', '7.458') }), false);
 });
 

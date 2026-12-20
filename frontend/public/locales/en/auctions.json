@@ -30,7 +30,7 @@
     "body": "The rider races for you from your next squad selection onward. You are bidding against real managers, not buying at a fixed price.",
     "minBidLabel": "Placing a bid:",
     "minBidBody": "The input is pre-filled with the minimum, at least 1 CZ$ above the current bid. Press Bid and you are in it.",
-    "autoExtendLabel": "10-min auto-extension:",
+    "autoExtendLabel": "10-minute auto-extension:",
     "autoExtendBody": "A bid that takes the lead in the last 10 minutes extends the auction, so no one can snipe it in the final second.",
     "startTour": "Show me around",
     "jumpToRecommendation": "See an affordable pick"
@@ -132,7 +132,7 @@
     "highestBid": "Highest bid",
     "salary": "Salary",
     "estSalary": "Est. salary",
-    "contractExpires": "Exp. after s.{season}",
+    "contractExpires": "Expires after season {season}",
     "seller": "Seller",
     "potential": "Potential",
     "popularity": "Pop.",
@@ -152,7 +152,10 @@
   },
   "leader": {
     "line": "Leading: {name}",
-    "none": "No bids yet"
+    "none": "No bids yet",
+    "wonByYou": "You won",
+    "wonBy": "Won by {name}",
+    "endedNoBids": "Ended without bids"
   },
   "overbidHidden": {
     "hideTitle": "Hide this auction from your list",
@@ -189,7 +192,7 @@
     "seniorFull": "Your senior squad is full (30/30). Sell a rider to bid."
   },
   "bid": {
-    "minBid": "Min. {amount} CZ$",
+    "minBid": "At least {amount} CZ$",
     "minBidCard": "Min. bid: {amount} CZ$",
     "inputAria": "Your bid in CZ$",
     "buttonPlace": "Bid",

@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#0e0f15",
   "backgroundColor": "#0e0f15",
   "enableNotifications": false,
-  "startUrl": "/dashboard",
+  "startUrl": "/dashboard?app=play",
   "iconUrl": "https://cyclingzone.org/icons/icon-512.png",
   "maskableIconUrl": "https://cyclingzone.org/icons/maskable-512.png",
   "monochromeIconUrl": "https://cyclingzone.org/icons/monochrome-512.png",
@@ -27,19 +27,19 @@
     {
       "name": "Auctions",
       "shortName": "Auctions",
-      "url": "https://cyclingzone.org/auctions",
+      "url": "https://cyclingzone.org/auctions?app=play",
       "chosenIconUrl": "https://cyclingzone.org/icons/shortcut-auctions.png"
     },
     {
       "name": "Today's stages",
       "shortName": "Today",
-      "url": "https://cyclingzone.org/race-centre",
+      "url": "https://cyclingzone.org/race-centre?app=play",
       "chosenIconUrl": "https://cyclingzone.org/icons/shortcut-race-centre.png"
     },
     {
       "name": "My team",
       "shortName": "My team",
-      "url": "https://cyclingzone.org/team",
+      "url": "https://cyclingzone.org/team?app=play",
       "chosenIconUrl": "https://cyclingzone.org/icons/shortcut-team.png"
     }
   ],

@@ -1,0 +1,20 @@
+{
+  "version": "4.67",
+  "date": "2026-06-04",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "topic": "Privacy",
+      "en": {
+        "title": "Privacy policy names the data controller",
+        "body": "The privacy policy now lists the registered data controller: Dolmer Digital (Danish CVR 46524861), the company behind Cycling Zone."
+      },
+      "da": {
+        "title": "Privatlivspolitik angiver den dataansvarlige",
+        "body": "Privatlivspolitikken angiver nu den registrerede dataansvarlige: Dolmer Digital (CVR 46524861), virksomheden bag Cycling Zone."
+      }
+    }
+  ]
+}

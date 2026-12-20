@@ -1,0 +1,23 @@
+{
+  "version": "7.404",
+  "date": "2026-11-05",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Races",
+      "en": {
+        "title": "The race film shows where riders were really dropped",
+        "body": "In the race film, riders are now shown as dropped where it really happened, not at the next checkpoint. Stages already raced are fixed too."
+      },
+      "da": {
+        "title": "Løbsfilmen viser, hvor rytterne reelt blev sat",
+        "body": "I løbsfilmen står ryttere nu som sat der, hvor det skete, ikke ved næste tjekpunkt. Allerede kørte etaper er også rettet."
+      },
+      "refs": [
+        6350
+      ]
+    }
+  ]
+}

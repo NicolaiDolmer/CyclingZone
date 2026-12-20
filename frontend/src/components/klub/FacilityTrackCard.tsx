@@ -133,9 +133,9 @@ export default function FacilityTrackCard({ facility, onUpgrade, onOpenStaff, bu
             </p>
           )}
           {maxed ? (
-            <span className={`text-xs text-cz-3${showUpkeep ? "" : " ml-auto"}`}>{t("facilities.maxed")}</span>
+            <span className={`text-xs text-cz-3${showUpkeep ? "" : " ms-auto"}`}>{t("facilities.maxed")}</span>
           ) : (
-            <Button className={showUpkeep ? undefined : "ml-auto"} variant={primary ? "primary" : "secondary"} size="sm" loading={busy} onClick={() => onUpgrade(track)}>
+            <Button className={showUpkeep ? undefined : "ms-auto"} variant={primary ? "primary" : "secondary"} size="sm" loading={busy} onClick={() => onUpgrade(track)}>
               {tier === 0 ? t("facilities.build") : t("facilities.upgrade")} · <span className="font-data tabular-nums">{formatCz(upgradePrice)}</span>
             </Button>
           )}

@@ -22,7 +22,7 @@
     },
     "countdown": {
       "title": "Tid tilbage og auto-forlængelse",
-      "body": "Hvis et bud overtager føringen i de sidste 10 minutter, forlænges auktionen automatisk. Byder du uden at overtage føringen, fx mod et autobud der modsvarer dig, forlænges der ikke."
+      "body": "Hvis et bud overtager føringen i de sidste 10 minutter, forlænges auktionen automatisk. Byder du uden at overtage føringen, for eksempel mod et autobud der modsvarer dig, forlænges der ikke."
     }
   },
   "hint": {
@@ -30,7 +30,7 @@
     "body": "Rytteren kører for dig fra din næste holdudtagelse. Du byder mod rigtige managere, ikke en fast pris.",
     "minBidLabel": "Sådan byder du:",
     "minBidBody": "Feltet er forudfyldt med minimum, mindst 1 CZ$ over det aktuelle bud. Tryk Byd, og du er med.",
-    "autoExtendLabel": "10-min auto-forlængelse:",
+    "autoExtendLabel": "10 minutters auto-forlængelse:",
     "autoExtendBody": "Et bud der overtager føringen i de sidste 10 minutter forlænger auktionen, så ingen kan snuppe den i sidste sekund.",
     "startTour": "Vis mig rundt",
     "jumpToRecommendation": "Se en rytter jeg har råd til"
@@ -132,7 +132,7 @@
     "highestBid": "Højeste bud",
     "salary": "Løn",
     "estSalary": "Ansl. løn",
-    "contractExpires": "Udl. efter s.{season}",
+    "contractExpires": "Udløber efter sæson {season}",
     "seller": "Sælger",
     "potential": "Potentiale",
     "popularity": "Pop.",
@@ -152,7 +152,10 @@
   },
   "leader": {
     "line": "Fører: {name}",
-    "none": "Ingen bud endnu"
+    "none": "Ingen bud endnu",
+    "wonByYou": "Du vandt",
+    "wonBy": "Vundet af {name}",
+    "endedNoBids": "Sluttede uden bud"
   },
   "overbidHidden": {
     "hideTitle": "Skjul denne auktion fra din liste",
@@ -189,7 +192,7 @@
     "seniorFull": "Din senior-trup er fuld (30/30). Sælg en rytter for at byde."
   },
   "bid": {
-    "minBid": "Min. {amount} CZ$",
+    "minBid": "Mindst {amount} CZ$",
     "minBidCard": "Min. bud: {amount} CZ$",
     "inputAria": "Dit bud i CZ$",
     "buttonPlace": "Byd",

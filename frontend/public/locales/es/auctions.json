@@ -30,7 +30,7 @@
     "body": "El ciclista corre para ti desde tu próxima selección de plantilla. Pujas contra mánagers reales, no compras a un precio fijo.",
     "minBidLabel": "Hacer una puja:",
     "minBidBody": "El campo viene rellenado con el mínimo, al menos 1 CZ$ por encima de la puja actual. Pulsa Pujar y ya estás dentro.",
-    "autoExtendLabel": "Prórroga automática de 10 min:",
+    "autoExtendLabel": "Prórroga automática de 10 minutos:",
     "autoExtendBody": "Una puja que toma el liderato en los últimos 10 minutos prolonga la subasta, para que nadie pueda ganarla en el último segundo.",
     "startTour": "Enséñame el juego",
     "jumpToRecommendation": "Ver una opción asequible"
@@ -132,7 +132,7 @@
     "highestBid": "Puja más alta",
     "salary": "Salario",
     "estSalary": "Salario est.",
-    "contractExpires": "Cad. tras T{season}",
+    "contractExpires": "Caduca tras la temporada {season}",
     "seller": "Vendedor",
     "potential": "Potencial",
     "popularity": "Pop.",
@@ -152,7 +152,10 @@
   },
   "leader": {
     "line": "Líder: {name}",
-    "none": "Aún sin pujas"
+    "none": "Aún sin pujas",
+    "wonByYou": "Has ganado",
+    "wonBy": "Ganada por {name}",
+    "endedNoBids": "Terminó sin pujas"
   },
   "overbidHidden": {
     "hideTitle": "Ocultar esta subasta de tu lista",
@@ -189,7 +192,7 @@
     "seniorFull": "Tu plantilla sénior está llena (30/30). Vende a un ciclista para pujar."
   },
   "bid": {
-    "minBid": "Mín. {amount} CZ$",
+    "minBid": "Mínimo {amount} CZ$",
     "minBidCard": "Puja mín.: {amount} CZ$",
     "inputAria": "Tu puja en CZ$",
     "buttonPlace": "Pujar",

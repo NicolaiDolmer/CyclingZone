@@ -7,7 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   computeFinaleAbilityScore,
@@ -62,9 +62,9 @@ function hookScale(terms: number[], i: number): number {
   return level * finaleModifierScale(terms[i], ref, EXTRA.modifierScaleFloor, 1);
 }
 
-test("#6049 monotoni: mere evne giver aldrig en lavere finale-score, ogsaa naar puljens referencer flytter sig", () => {
+test("#6049 monotoni: mere evne giver aldrig en lavere finale-score, ogsaa naar puljens referencer flytter sig", async () => {
   const efforts = ["grupetto", "save", "normal", "protect", "all_out"] as const;
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.array(fc.integer({ min: 0, max: 99 }), { minLength: 25, maxLength: 40 }),
       fc.nat({ max: 24 }),

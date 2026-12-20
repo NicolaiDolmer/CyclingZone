@@ -10,7 +10,7 @@ import {
   auctionSheetColumns,
   visibleAbilityKeys,
 } from "./auctionTableColumns.ts";
-import { legacyHiddenColumns, parseHiddenColumns, serializeHiddenColumns } from "./accountColumnChoice.ts";
+import { legacyHiddenColumns, mergeOwnedHiddenColumns, parseHiddenColumns } from "./accountColumnChoice.ts";
 import { UI_PREF_SCHEMA, UI_PREF_STRING_MAX } from "./userUiPrefs.ts";
 import { ABILITY_STATS } from "./abilities.js";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
@@ -40,7 +40,7 @@ test("navnet og Byd er låst og kan ikke vælges fra; alle andre computerkolonne
 
 test("alle kolonner skjult på én gang kan stadig gemmes (under tekstgrænsen)", () => {
   const keys = auctionChoiceKeys(STATS);
-  const text = serializeHiddenColumns(new Set(keys), keys);
+  const text = mergeOwnedHiddenColumns(undefined, new Set(keys), keys);
   assert.ok(text.length > 0 && text.length <= UI_PREF_STRING_MAX, `${text.length} tegn`);
   assert.deepEqual([...parseHiddenColumns(text, keys)], keys);
 });
@@ -66,7 +66,9 @@ test("flytning: det gamle valg kendte kun evnerne, så kun fravalgte evner blive
   }
   // Skrevet til kontoen i kolonnesættets orden og læst tilbage: samme valg.
   const keys = auctionChoiceKeys(STATS);
-  const roundTrip = parseHiddenColumns(serializeHiddenColumns(hidden, keys), keys);
+  const stored = mergeOwnedHiddenColumns("+jersey_days", hidden, keys);
+  assert.ok(stored.split(",").includes("+jersey_days"), "andre kolonners valg bevares");
+  const roundTrip = parseHiddenColumns(stored, keys);
   assert.deepEqual(visibleAbilityKeys(STATS, roundTrip), visibleBefore);
 });
 

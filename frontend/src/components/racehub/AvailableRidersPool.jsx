@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import AddRiderPopover from "./AddRiderPopover.jsx";
 import { LockIcon } from "../ui";
+import { SENTENCE_CASE } from "../ui/sentenceCase.ts"; // #9447
 import { encodeDrag } from "../../lib/raceHubDnd.js";
 import { canAddRiderToColumn, isTrainNowLockedInColumn } from "../../lib/raceHubLogic.js";
 import { trainNowLockCopy } from "../training/trainNowClock.ts"; // #7558
@@ -32,7 +33,7 @@ export default function AvailableRidersPool({ roster, columns, bindingMap, seaso
     /* #2819: tour-anker — trin 2 i /races-rundvisningen peger på puljen. */
     <div data-tour="races-pool" className="border border-cz-border rounded-cz bg-cz-subtle">
       <div className="px-3 py-2 border-b border-cz-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-2xs uppercase tracking-wide text-cz-2">{t("racehub.pool.title", { count: roster.length })}</span>
+        <span className={`text-2xs uppercase tracking-wide text-cz-2 ${SENTENCE_CASE}`}>{t("racehub.pool.title", { count: roster.length })}</span>
         {/* #1919: "Auto-udfyld"-labelen var en død <span> (Clarity dead-clicks) — den er nu
             selve den primære knap (udfyld manglende), så begge handlinger er ægte knapper. */}
         {/* #6728 (fund 8): de tre handlinger har samme anatomi (12 px, ingen

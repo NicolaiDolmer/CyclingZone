@@ -1047,7 +1047,7 @@ function reviewPrompt(track, attempt) {
     'Tjekliste (samme som docs/PARALLEL_WORKTREE_ORCHESTRATION.md og docs/NIGHT_WAVE_RUNBOOK.md):',
     '1. Loeser diffen det issuet beder om - hele vejen, ikke halvt?',
     '2. Er der arbejde UDEN FOR scope, eller filer der tilhoerer en anden lane?',
-    '3. Er forbudte filer roert: docs/NOW.md, docs/MASTERPLAN.md, frontend/src/pages/PatchNotesPage.jsx, frontend/src/data/patchNotes.js, docs/archive/**?',
+    '3. Er forbudte filer roert: docs/NOW.md, docs/MASTERPLAN.md, frontend/src/pages/PatchNotesPage.jsx, frontend/src/data/patchNotes.js, frontend/src/data/patch-notes/released/**, docs/archive/**?',
     '4. Er der secrets, noegler eller balance-tal (vaegte, formler, eksponenter) i diff, PR-body eller kommentarer? (hard rule 17)',
     '5. Har PR-body `## Brugerverifikation` med mindst et `- [x]`, eller labelen docs-only/backend-only?',
     '6. Staar der `Refs #N` og ikke `Closes #N`?',

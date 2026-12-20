@@ -1,0 +1,47 @@
+{
+  "version": "1.54",
+  "date": "2026-04-26",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Ny 'Historik'-tab på rytterprofilen.",
+        "body": "Ny 'Historik'-tab på rytterprofilen. Viser alle ejerskiftehændelser i kronologisk rækkefølge"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "AI-salg vises med type-badge og vinderpris",
+        "body": "AI-salg vises med type-badge og vinderpris"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Direkte transferhandler vises med køber",
+        "body": "Direkte transferhandler vises med køber, sælger og pris"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Byttehandler vises med begge hold og eventuel kontant…",
+        "body": "Byttehandler vises med begge hold og eventuel kontantjustering"
+      }
+    },
+    {
+      "category": "improved",
+      "audience": "player",
+      "da": {
+        "title": "Låneaftaler vises med lejer",
+        "body": "Låneaftaler vises med lejer, udlejer, sæsoninterval og gebyr"
+      }
+    }
+  ]
+}

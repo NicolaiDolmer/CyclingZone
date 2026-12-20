@@ -1,0 +1,18 @@
+{
+  "version": "2.71",
+  "date": "2026-05-08",
+  "label": "Beta",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "da": {
+        "title": "Autobud · Du kan nu sætte autobud max-loft uden at ha…",
+        "body": "Autobud · Du kan nu sætte autobud max-loft uden at have budt manuelt først. Fix'ede en fejl hvor man kun kunne oprette autobud hvis man allerede var højestbydende (#172)."
+      },
+      "refs": [
+        172
+      ]
+    }
+  ]
+}
