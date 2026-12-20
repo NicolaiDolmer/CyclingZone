@@ -114,6 +114,8 @@ export interface StandardDataTableProps {
   columnGroups?: { key: string; label: string }[];
   /** Telefonens tre kolonner, indtil spilleren selv flytter noget. */
   phoneDefaults?: string[] | null;
+  /** Device selection before migration, separate from the reset defaults. */
+  legacyPhoneOrder?: () => string[];
   /**
    * Telefonens visninger (Overblik | Evner) som kantet skifter i titellinjen. `hidden` er de
    * kolonner, visningen ikke bruger; spillerens valg røres ikke. Computeren viser alt.
@@ -255,6 +257,7 @@ export function StandardDataTable({
   titleBar = null,
   columnGroups = [],
   phoneDefaults = null,
+  legacyPhoneOrder,
   views = null,
   legacyColumns = null,
   onVisibleColumns = null,
@@ -282,7 +285,11 @@ export function StandardDataTable({
     return narrow ? phoneOrder(standard, phoneFirst.split(",")) : standard;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [signature, narrow, phoneFirst]);
-  const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, { phone: narrow, legacy: legacyColumns });
+  const [deviceOrder] = useState(() => legacyPhoneOrder?.());
+  const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, {
+    phone: narrow, legacy: legacyColumns,
+    initialOrder: narrow && deviceOrder ? phoneOrder(defaultOrder, deviceOrder) : undefined,
+  });
   const { order } = choice;
   const orderKey = order.join(",");
   const view = narrow ? views?.options.find((option) => option.value === views.value) : null;

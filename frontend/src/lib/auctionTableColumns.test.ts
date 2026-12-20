@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, standardAuctionColumns } from "./auctionTableColumns.ts";
+import { AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, standardAuctionColumns } from "./auctionTableColumns.ts";
 import { ABILITY_KEYS } from "./abilities.js";
 import { choiceColumns, inStandardOrder, pinnedColumns } from "../components/ui/dataTable/standardColumns.ts";
-import { legacyVisibleList, parseHidden } from "./tableColumnChoice.ts";
+import { changeOrder, legacyVisibleList, parseHidden } from "./tableColumnChoice.ts";
 import { TABLE_PREF_KEYS } from "./tableRegistry.ts";
 
 const keys = ["nation", "name", "watch", "highestBid", "bidStatus", "timeLeft", "age", "status", "rating", "potential", "value", "salary", "seller", "climbing", "sprint", "bid"];
@@ -13,18 +13,31 @@ const columns = inStandardOrder(standardAuctionColumns([
 ]));
 
 test("the 17 desktop defaults leave the remaining abilities available in the picker", () => {
-  const allKeys = [...keys.filter(key => !ABILITY_KEYS.includes(key)), ...ABILITY_KEYS];
-  const choices = choiceColumns(inStandardOrder(standardAuctionColumns(
+  const allKeys = [...keys.filter(key => !ABILITY_KEYS.includes(key) && key !== "bid"), ...ABILITY_KEYS, "bid"];
+  const ordered = inStandardOrder(standardAuctionColumns(
     allKeys.map(key => ({ key, header: key, sheetLabel: key, stickyEnd: key === "bid" })),
-  )));
+  ));
+  const choices = choiceColumns(ordered);
+  const { start, end } = pinnedColumns(ordered);
   const hidden = parseHidden("", choices);
-  assert.deepEqual(choices.filter(c => !hidden.has(c.key)).map(c => c.key), [
+  const visible = choices.filter(c => !hidden.has(c.key));
+  assert.equal(visible.length, 17);
+  assert.deepEqual([...start, ...visible.filter(c => !c.fixed).map(c => c.key), ...end], [
     "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
-    "highestBid", "bidStatus", "timeLeft", "status", "seller", "bid", "climbing", "tempo", "punch",
+    "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
   ]);
   assert.equal(choices.length, 14 + ABILITY_KEYS.length);
   assert.ok(!parseHidden("+sprint", choices).has("sprint"));
   assert.deepEqual(AUCTION_PHONE_DEFAULTS, ["age", "rating", "highestBid"]);
+});
+
+test("phone keeps age, combined cells and the displayed order of both saved swaps", () => {
+  assert.deepEqual(auctionPhoneOrder(["bidTime", "ratingPotential"]), AUCTION_PHONE_DEFAULTS);
+  assert.deepEqual(auctionPhoneOrder(["salary", "value"]), ["age", "value", "salary"]);
+  assert.deepEqual(auctionPhoneOrder(["seller", "bidTime"]), ["age", "highestBid", "seller"]);
+  const move = changeOrder("salary", ["age", "salary", "value"], ["age", "rating", "value", "salary"], "age,value,salary,rating");
+  assert.equal(move(undefined), "age,salary,value,rating");
+  assert.equal(move(""), "age,rating,salary,value");
 });
 
 test("auction order keeps Status next to price and independent of rider badges", () => {

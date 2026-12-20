@@ -70,7 +70,7 @@ import {
 } from "../components/ui";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { legacyVisibleList } from "../lib/tableColumnChoice.ts";
-import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
+import { AUCTION_GROUPS, AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, standardAuctionColumns } from "../lib/auctionTableColumns.ts";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
@@ -1746,14 +1746,14 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       header: t("auctions:table.value"),
       sortKey: "value",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2 [[data-table-form=table]_&]:px-1" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
     },
     {
       key: "salary",
       header: t("auctions:table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2 [[data-table-form=table]_&]:px-1" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
     },
     {
       key: "bidTime",
@@ -1785,7 +1785,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       key: "seller",
       header: t("auctions:table.seller"),
       sortKey: "seller",
-      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block max-w-16 whitespace-normal leading-tight" : "whitespace-nowrap"} text-xs text-cz-2`}>{getAuctionSellerLabel(a)}</span>,
+      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block max-w-16 wrap-anywhere whitespace-normal leading-tight" : "whitespace-nowrap"} text-xs text-cz-2`}>{getAuctionSellerLabel(a)}</span>,
     },
     ...abilityColumns,
     {
@@ -1917,6 +1917,7 @@ function AuctionsContent(props) {
               if (viewport === "mobile") setPhoneActionKey(keys.at(-1));
             },
             phoneDefaults: AUCTION_PHONE_DEFAULTS,
+            legacyPhoneOrder: auctionPhoneOrder,
             columnGroups: AUCTION_GROUPS.map(key => ({ key, label: t(`columnGroups.${key}`) })),
             // Keep each unsent bid mounted even when the row scrolls out of view.
             virtualize: false,

@@ -1,8 +1,23 @@
 import type { StandardColumn } from "../components/ui/dataTable/StandardDataTable.tsx";
+import { orderMobileColumns, readMobileColumnKeys, type MobileColumnLike } from "../components/ui/mobileTableColumns.ts";
 
 export const AUCTION_LEGACY_VISIBLE_STATS_KEY = "cz-auctions-visible-stats-v3";
 export const AUCTION_GROUPS = ["rider", "auction", "level", "economy", "abilities"] as const;
 export const AUCTION_PHONE_DEFAULTS = ["age", "rating", "highestBid"];
+// Exact pre-switch phone signature. The device stores the two swaps in tap
+// order, while DataTable displays them in column order with age pinned.
+export const LEGACY_AUCTION_PHONE: MobileColumnLike[] = [
+  { key: "nation", mobileLead: true }, { key: "name", sticky: true },
+  { key: "age", mobilePinned: true }, { key: "ratingPotential" },
+  { key: "value" }, { key: "salary" }, { key: "bidTime" }, { key: "seller" },
+  { key: "action", mobilePinned: true },
+];
+
+export function auctionPhoneOrder(selected = readMobileColumnKeys(LEGACY_AUCTION_PHONE, ["ratingPotential", "bidTime"], 2)) {
+  return orderMobileColumns(LEGACY_AUCTION_PHONE, selected)
+    .filter(c => c.key !== "action")
+    .map(({ key }) => key === "ratingPotential" ? "rating" : key === "bidTime" ? "highestBid" : key);
+}
 const defaultAbilities = new Set(["climbing", "tempo", "punch"]);
 
 const columns = {

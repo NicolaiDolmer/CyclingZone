@@ -137,6 +137,7 @@ Erstatter §3 og §5 punkt 1. Filerne ligger i `frontend/src/components/ui/dataT
 2. Hver kolonne får `sheetLabel` (navnet som tekst) og `slot` (`rating`, `age` ...), hvis den er i standardrækkefølgen. Rækkefølgen i sidens liste er uden betydning for slots.
 3. Én værdi pr. celle. `render(row, i, ctx)` får `ctx.form` (`table`, `phone`, `full`), så telefonen kan bryde teksten.
 4. Slet sidens egen rækkehøjde, breddeberegning, kolonnevælger og tastaturkode. Det gamle valg på enheden læses med `legacyVisibleList` eller `legacyShownMap`.
+   Et gammelt telefonvalg fra `cz:table-cols:v2:*` kan leveres som `legacyPhoneOrder`. Læs det med den gamle tabels telefonkolonner og oversæt til de nye nøgler i den viste rækkefølge. Kontoens telefonrækkefølge har forrang, også når den er nulstillet. Aktivering skriver intet valg. På Auktioner bliver Alder stående foran de to valgte kolonner, hvor Rating kan rumme Potentiale og Bud kan rumme tid.
 5. Sidens prøver: standardrækkefølgen, 33 px, og at en slukket kontakt er uændret.
 
 `TanstackDataTable`, `accountColumnChoice.ts` og `columnSheet.ts` arkiveres, når den sidste tabel er skiftet.

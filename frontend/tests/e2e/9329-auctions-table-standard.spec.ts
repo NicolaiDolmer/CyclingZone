@@ -10,6 +10,7 @@ import { TEST_TEAM, installNetworkMocks, login, stabilizePage, corsHeaders, json
 
 const LEGACY_KEY = "cz-auctions-visible-stats-v3";
 const PREF_KEY = "table_hidden_columns_auctions";
+const NOW = Date.parse("2026-12-20T14:00:00Z");
 
 async function mockFlag(page: Page, on: boolean) {
   if (on) await page.addInitScript(() => localStorage.setItem("cz-table-standard:auctions", "1"));
@@ -43,20 +44,29 @@ async function mockUiPrefs(page: Page, initial: Record<string, unknown> = {}) {
 }
 
 /** Flere auktioner end skærmen kan vise, så siden ruller (samme rytterdata, egne id'er). */
-async function mockManyAuctions(page: Page, count: number) {
-  const rows = Array.from({ length: count }, (_, i) => (i === 0 ? AUCTIONS[0] : {
-    ...AUCTIONS[0],
+async function mockManyAuctions(page: Page, count: number, longValues = false) {
+  await page.clock.setFixedTime(new Date(NOW));
+  const first = { ...AUCTIONS[0], calculated_end: new Date(NOW + 6 * 3_600_000).toISOString() };
+  const rows = Array.from({ length: count }, (_, i) => (i === 0 ? first : {
+    ...first,
     id: `auction-9329-${i}`,
     rider_id: `rider-9329-${i}`,
     current_bidder_id: i === 1 ? TEST_TEAM.id : "other-team",
     current_bidder: i === 1 ? TEST_TEAM : { id: "other-team", name: "Alpine CC" },
     current_price: 50000 + i * 5000,
-    rider: { ...AUCTIONS[0].rider, id: `rider-9329-${i}`, lastname: `Hansen ${i}` },
+    ...(longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000 } : {}),
+    rider: {
+      ...AUCTIONS[0].rider, id: `rider-9329-${i}`, lastname: `Hansen ${i}`,
+      ...(longValues && i === 1 ? {
+        firstname: "Maximiliano", lastname: "Vandenbroek Castellet", market_value: 12345678, salary: 1234567,
+      } : {}),
+    },
   }));
   await page.route("**/rest/v1/auctions?*", async (route: Route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
     if (!request.url().includes("status=in.")) return route.fallback();
+    if (request.url().includes("current_bidder_id=eq.")) return json(route, rows.filter(a => a.current_bidder_id === TEST_TEAM.id));
     return json(route, rows);
   });
 }
@@ -76,7 +86,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await mockUiPrefs(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   // Keep the live feed at its initial setting. It must not squeeze the last columns out.
-  await mockManyAuctions(page, 4);
+  await mockManyAuctions(page, 4, true);
   await login(page);
   await page.goto("/auctions?tab=all");
 
@@ -97,11 +107,44 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
     "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
     "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
   ]);
-  expect(await heads.evaluateAll(cells => cells.filter((cell, i) => {
-    const box = cell.getBoundingClientRect();
-    return box.left < 0 || box.right > innerWidth || box.width === 0 ||
-      (i > 0 && box.left < cells[i - 1].getBoundingClientRect().right - 1);
-  }).map(cell => cell.getAttribute("data-col-key")))).toEqual([]);
+  await page.evaluate(() => document.fonts.ready);
+  const longRow = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td");
+  await expect(longRow.nth(1)).toContainText("Maximiliano Vandenbroek Castellet");
+  await expect(longRow.nth(6)).toHaveText("12.345.678");
+  await expect(longRow.nth(7)).toHaveText("1.234.567");
+  await expect(longRow.nth(12)).toHaveText("Vandenbroek Cycling");
+  await expect(heads.nth(3)).toHaveText("Rating");
+  await expect(heads.nth(4)).toHaveText("Potentiale");
+  // Sticky cells can cover a neighbour even when its own scrollWidth fits.
+  // Check visible text fragments too, including wrapped names and nested labels.
+  const violations = await visibleTable(page).evaluate((table: HTMLTableElement) => {
+    const frame = table.parentElement!.getBoundingClientRect();
+    const errors: string[] = [];
+    for (const row of table.rows) {
+      let right = Math.max(0, frame.left);
+      for (const cell of row.cells) {
+        const box = cell.getBoundingClientRect();
+        const key = table.rows[0].cells[cell.cellIndex].dataset.colKey;
+        const label = `row ${row.rowIndex} ${key}`;
+        if (!box.width || box.left < right - 1 || box.right > Math.min(innerWidth, frame.right) + 1 ||
+          cell.scrollWidth > cell.clientWidth + 1) errors.push(label);
+        right = box.right;
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only, .invisible")) continue;
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            if (rect.left < box.left - 1 || rect.right > box.right + 1 ||
+                rect.top < box.top - 1 || rect.bottom > box.bottom + 1) errors.push(`${label}: ${node.textContent}`);
+          }
+        }
+      }
+    }
+    return errors;
+  });
+  expect(violations).toEqual([]);
 });
 
 test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {
@@ -261,6 +304,44 @@ test("slukket: den gamle tabel med samme kolonner som før, og intet hentes fra 
   expect(headers.at(-1)).toMatch(/Højeste bud.*Tid tilbage.*Byd/s);
   expect(headers).toHaveLength(9 + 17 + 1);
   expect(prefs.puts).toHaveLength(0);
+});
+
+test("390 px: et valg gemt i den gamle telefonvælger overlever aktivering og genindlæsning", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockFlag(page, false);
+  const prefs = await mockUiPrefs(page, { [PREF_KEY]: "value,salary" });
+  await mockManyAuctions(page, 2, true);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(visibleTable(page).locator("tbody tr").first()).toBeVisible();
+  expect(await headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "RatingPotentiale", "Bud · tid", "Byd"]);
+  await page.getByTestId("table-columns-open").click();
+  const panel = page.getByRole("dialog");
+  for (const name of ["Løn", "Værdi"]) await panel.getByRole("button", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Løn", "Byd"]);
+  const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("cz:table-cols:v2:")));
+  const original = await stored();
+  expect(original.map(([, value]) => JSON.parse(value))).toContainEqual(["salary", "value"]);
+  await mockFlag(page, true);
+  for (let reload = 0; reload < 2; reload++) {
+    await page.reload();
+    await expect(page.locator("[data-table-form=phone]")).toBeVisible();
+    await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Løn"]);
+    await expect(visibleTable(page).locator("[data-auction-row='auction-9329-1']")).toContainText("1.234.567");
+    await expect(page.getByTestId("auction-more-auction-1")).toBeInViewport();
+    expect(await stored()).toEqual(original);
+    expect(await visibleTable(page).evaluate(t => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+  }
+  expect(prefs.puts.flatMap(p => Object.keys(p)).filter(k => k.startsWith("table_phone_"))).toEqual([]);
+  // Only an explicit reset on the account should replace that device choice.
+  await page.getByTestId("table-columns-open").click();
+  await page.getByTestId("columns-reset").click();
+  await expect.poll(() => prefs.prefs.table_phone_column_order_auctions).toBe("");
+  await page.reload();
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Rating Potentiale", "Bud · tid"]);
+  expect(await stored()).toEqual(original);
 });
 
 test("tændt på telefon: D-047 som før (navn + tre datakolonner uden vandret rul, ··· med 44 px trykflade)", async ({ page }, testInfo) => {
