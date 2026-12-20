@@ -195,6 +195,7 @@ test("anonym: svarer 200 med praecis allowlistens noegler som booleans; beta er 
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
+    season_digest_9514: false, // #9514
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
@@ -293,6 +294,7 @@ test("manglende raekke og ukendt vaerdi er off i en vellykket batch", async (t) 
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
+    season_digest_9514: false, // #9514
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
@@ -399,6 +401,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
+    season_digest_9514: false, // #9514
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket
@@ -466,6 +469,7 @@ test("readPlayerFeatureFlags: samme evaluering uden HTTP-laget", async () => {
     player_ideas_6923: false, // #6923 spillernes roadmap-idéer
     tanstack_table_9074: false, // #9074
     calm_inbox_9514: false, // #9514
+    season_digest_9514: false, // #9514
     ...TABLE_FLAGS_OFF, // #9329
     keyboard_shortcuts_6915: false, // #6915
     scout_per_staff_3854: false, // #3854 binaert: "beta" = slukket

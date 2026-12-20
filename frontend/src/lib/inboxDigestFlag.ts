@@ -1,8 +1,9 @@
-// #9514 · Kontakten calm_inbox_9514 (off | beta | on): ens beskeder samles i
-// Indbakken. Svaret evalueres server-side (GET /api/feature-flags). Fejl eller
-// manglende svar = som i dag. Der huskes intet på enheden: indtil serveren har
-// svaret, vises listen som på main, så et forældet "tændt" aldrig kan samle,
-// markere eller slette flere beskeder end main (kontrol 5).
+// #9514 · Kontakterne calm_inbox_9514 og season_digest_9514 (off | beta | on): ens
+// beskeder og sæsonskiftets beskeder samles i Indbakken. Svaret evalueres
+// server-side (GET /api/feature-flags). Fejl eller manglende svar = som i dag.
+// Der huskes intet på enheden: indtil serveren har svaret, vises listen som på
+// main, så et forældet "tændt" aldrig kan samle, markere eller slette flere
+// beskeder end main (kontrol 5).
 import { useEffect, useState } from "react";
 import { fetchPlayerFeatureFlags } from "./playerFeatureFlags.js";
 import { digestOptionsFromFlags, type InboxDigestOptions } from "./inboxDigests.ts";

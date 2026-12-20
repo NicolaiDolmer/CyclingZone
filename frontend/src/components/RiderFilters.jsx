@@ -294,6 +294,8 @@ export default function RiderFilters({
   barChoices = true,
   chips = /** @type {any[] | null} */ (null),
   activeChips = false,
+  // #9329: aktive filtre i en egen linje på alle bredder (den færdige tabel); ét klik fjerner et filter.
+  filterChipRow = false,
   saved = /** @type {any} */ (null),
   trailing = /** @type {any} */ (null),
 }) {
@@ -593,7 +595,8 @@ export default function RiderFilters({
   if (layout === "titleline") {
     // Wireframe 02b/02c: står der et telefon-listevalg forrest, viser telefonen
     // kun det; land og rolle ligger dér under Filtre.
-    const phoneLead = leadChoices.some(c => c.only === "phone");
+    // #9329: det samme i den færdige tabel, hvor telefonens linje har knappen Kolonner med navn.
+    const phoneLead = leadChoices.some(c => c.only === "phone") || Boolean(columnsControl?.panel);
     // Kun det der ligger BAG filter-ikonet (telefon: "Filtre N") tælles; søg og
     // de ord der står synligt i linjen på den aktuelle skærm tælles ikke.
     const landRoleInLine = barChoices && !(isMobile && phoneLead);
@@ -609,21 +612,17 @@ export default function RiderFilters({
       ...(barChoices ? barFilters.slice(0, 2).map(f => ({ ...f, value: f.value ?? "", ...(phoneLead ? { only: "desktop" } : {}) })) : []),
       ...(barChoices && bestRoleChoice ? [{ ...barFilters[2], value: barFilters[2].value ?? "", only: "desktop" }] : []),
     ];
+    const removableChips = activeFilterChips
+      .filter(chip => chip.key !== "q")
+      .map(chip => ({
+        key: `filter:${chip.key}`,
+        label: chip.label,
+        onRemove: chip.onRemove,
+        removeLabel: t("chips.remove", { label: typeof chip.label === "string" ? chip.label : chip.text ?? chip.key }),
+        testId: `active-filter-chip-${chip.key}`,
+      }));
     const titleChips = chips || activeChips
-      ? [
-        ...(activeChips
-          ? activeFilterChips
-            .filter(chip => chip.key !== "q")
-            .map(chip => ({
-              key: `filter:${chip.key}`,
-              label: chip.label,
-              onRemove: chip.onRemove,
-              removeLabel: t("chips.remove", { label: typeof chip.label === "string" ? chip.label : chip.text ?? chip.key }),
-              testId: `active-filter-chip-${chip.key}`,
-            }))
-          : []),
-        ...(chips ?? []),
-      ]
+      ? [...(activeChips ? removableChips : []), ...(chips ?? [])]
       : null;
     return (
       <TableTitleBar
@@ -632,6 +631,7 @@ export default function RiderFilters({
         framed={framed}
         choices={titleChoices}
         chips={titleChips}
+        filterChips={filterChipRow ? removableChips : null}
         saved={saved}
         trailing={trailing}
         search={{

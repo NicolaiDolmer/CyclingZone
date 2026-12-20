@@ -1,12 +1,12 @@
 // #9514 · FØR/EFTER-billeder af Indbakkens samlede beskeder, fra den byggede side.
 // Ad-hoc capture-script (testMatch fanger kun *.spec.*). Opdigtede navne og beløb.
 //
-//   node tests/e2e/9514-calm-inbox.shots.ts <baseURL> <outDir> academy
+//   node tests/e2e/9514-calm-inbox.shots.ts <baseURL> <outDir> academy|season
 import { chromium } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { installNetworkMocks, login, stabilizePage } from "./fixtures.js";
-import { ACADEMY_ROWS, OTHER_ROWS, installInbox, type Row } from "./9514-inbox-data.ts";
+import { ACADEMY_ROWS, OTHER_ROWS, SEASON_ROWS, installInbox, type Row } from "./9514-inbox-data.ts";
 
 const BASE = process.argv[2] || "http://127.0.0.1:5944";
 const OUT = resolve(process.argv[3] || "../pr-screens/9514-calm-inbox");
@@ -27,6 +27,15 @@ const SCENES: Record<string, Scene> = {
     markBefore: ["Akademi-signing gennemført", "Kontrakt udløber"],
     markAfter: ["4 ryttere skrev under med akademiet"],
     caption: "Fire underskrifter med akademiet",
+  },
+  season: {
+    rows: [...SEASON_ROWS, ...OTHER_ROWS],
+    flags: { season_digest_9514: true },
+    wait: "Sæson 6 er slut, sæson 7 er i gang",
+    expand: ["Sæson 6 er slut, sæson 7 er i gang", "Bestyrelsen venter på dit svar", "Juniorholdet mangler 2 ryttere"],
+    markBefore: ["Sæson ", "Ryttere frigivet", "Erik Påfund", "Kontrakter udløber", "Oprykket!", "Ny pulje", "årsmøde", "Juniorholdet"],
+    markAfter: ["Sæson 6 er slut", "Bestyrelsen venter", "Juniorholdet mangler"],
+    caption: "Sæsonskiftet",
   },
 };
 const scene = SCENES[SCENE];

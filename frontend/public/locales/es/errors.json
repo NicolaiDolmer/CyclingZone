@@ -320,6 +320,7 @@
     "ui_prefs_read_failed": "No se pudieron cargar tus opciones de vista. La página usa las opciones por defecto.",
     "ui_prefs_unavailable": "Por ahora tu opción de vista se guarda solo en este dispositivo.",
     "ui_prefs_write_failed": "No se pudo guardar tu opción de vista. Inténtalo de nuevo en un momento.",
+    "ui_prefs_conflict": "Tu opción de vista se cambió en otro dispositivo. Tu cambio se ha añadido encima.",
     "saved_filter_name_empty": "Ponle un nombre al filtro",
     "saved_filter_name_too_long": "El nombre puede tener hasta 50 caracteres",
     "saved_filter_too_large": "Este filtro tiene demasiados ajustes para guardarlo",

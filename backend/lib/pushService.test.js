@@ -35,6 +35,7 @@ import {
   sanitizeCategoryPatch,
   startOfLocalDay,
 } from "./pushService.js";
+import { buildSeniorStartNotification } from "./seniorStartReminder.js";
 import { b64urlDecode, b64urlEncode, buildVapidJwt, encryptPayload, readVapidConfig, sendWebPush } from "./webPush.ts";
 
 const MIN = 60 * 1000;
@@ -700,6 +701,88 @@ test("#8784 sweep: ny kontrakt-advarsel 5 min efter erstatter pushen lydloest me
   assert.equal(b.calls[0].payload.renotify, true);
   assert.equal(next.push_deliveries.find((d) => d.id !== "d0").category, "deadlines");
 });
+
+// ── #9514: sæsonskiftets push ────────────────────────────────────────────────
+
+const missingNote = (id, squad, count, seasonNumber = 7) => freshNote(id, "squad_below_minimum", {
+  metadata: {
+    squad, seasonNumber, titleCode: "notif.squadBelowMinimum.titleJunior", messageCode: "notif.squadBelowMinimum.messageJunior",
+    titleParams: {}, messageParams: { count, min: 6 },
+  },
+});
+const meetingNote = freshNote("m1", "board_update", {
+  metadata: {
+    titleCode: "notif.boardMandateOpened.title", titleParams: {},
+    messageCode: "notif.boardMandateOpened.messageNoChairman", messageParams: { season: 7, days: 5 },
+  },
+});
+const reseedNote = freshNote("m2", "board_update", {
+  metadata: { titleCode: "notif.poolReseeded.title", titleParams: {}, messageCode: "notif.poolReseeded.message", messageParams: { pool: "A" } },
+});
+
+async function seasonPush({ stage, user = {}, notifications }) {
+  const state = baseState({ user: { language: "da", push_prefs: { categories: { board: true } }, ...user }, notifications });
+  if (stage) state.app_config.push({ key: "season_digest_9514", value: stage });
+  const { calls, send } = sentRecorder();
+  await runPushSweep({ supabase: createFakeSupabase(state), now: SWEEP_NOW, env: makeVapidEnv(), send });
+  return calls.map((c) => ({ title: c.payload.title, body: c.payload.body }));
+}
+
+test("#9514 push: skiftets hold og årsmøde giver én push hver med de godkendte tekster", async () => {
+  const sent = await seasonPush({ stage: "on", notifications: [missingNote("n1", "junior", 4), meetingNote, reseedNote] });
+  assert.equal(sent.length, 2);
+  assert.ok(sent.some((p) => p.title === "Juniorholdet mangler 2 ryttere" && p.body === "4 ryttere. Der skal 6 til for at stille til start."));
+  assert.ok(sent.some((p) => p.title === "Bestyrelsen venter på dit svar" && p.body === "Årsmødet er indkaldt. Du har 5 dage til at godkende målene."));
+});
+
+test("#9514 push: årsmødet skjuler ikke en alvorlig besked fra bestyrelsen", async () => {
+  const pullout = freshNote("m0", "board_critical", { title: "Sponsoren trækker sig", message: "Alvorlig besked" });
+  for (const notifications of [[pullout, meetingNote], [meetingNote, pullout, reseedNote]]) {
+    const sent = await seasonPush({ stage: "on", notifications });
+    assert.deepEqual(sent, [{ title: "Sponsoren trækker sig", body: "Alvorlig besked" }]);
+  }
+});
+
+test("#9514 push: flere hold uden ryttere nok står i samme push", async () => {
+  const sent = await seasonPush({ stage: "on", notifications: [missingNote("n1", "u23", 5), missingNote("n2", "junior", 0)] });
+  assert.deepEqual(sent, [{
+    title: "2 hold mangler ryttere",
+    body: "U23-holdet: 5 ryttere og Juniorholdet: ingen ryttere. Der skal 6 til for at stille til start.",
+  }]);
+});
+
+test("#9514 push: en ulæst holdbesked skjuler ikke hastebeskeden før løbsstart", async () => {
+  for (const [slot, text] of [["3h", "inden for 3 timer"], ["24h", "inden for 24 timer"]]) {
+    const { type, metadata } = buildSeniorStartNotification({ candidate: { slot, seniorCount: 4, missing: 2, gameDay: 3 }, seasonNumber: 7 });
+    const urgent = freshNote("n2", type, { metadata });
+    const [sent, ...rest] = await seasonPush({ stage: "on", notifications: [missingNote("n1", "junior", 4), urgent] });
+    assert.deepEqual(rest, []);
+    assert.equal(sent.title, "Du mangler seniorryttere");
+    assert.ok(sent.body.includes(text), `${slot}: ${sent.body}`);
+  }
+});
+
+test("#9514 push: årsmødet skjuler ikke en nyere besked, der ikke hører til skiftet", async () => {
+  const debt = freshNote("m3", "board_update", { metadata: { titleCode: "notif.debtWarning.title", messageCode: "notif.debtWarning.message" } });
+  const [sent, ...rest] = await seasonPush({ stage: "on", notifications: [meetingNote, debt] });
+  assert.deepEqual(rest, []);
+  assert.match(sent.title, /Negativ saldo/);
+});
+
+test("#9514 push: slukket kontakt og spiller uden for beta får de hidtidige tekster", async () => {
+  for (const stage of [null, "off", "beta"]) {
+    const sent = await seasonPush({ stage, notifications: [missingNote("n1", "junior", 4)] });
+    assert.deepEqual(sent.map((p) => p.title), ["Juniorholdet er under løbs-minimum"], String(stage));
+  }
+  const tester = await seasonPush({ stage: "beta", user: { is_beta_tester: true }, notifications: [missingNote("n1", "junior", 4)] });
+  assert.equal(tester[0].title, "Juniorholdet mangler 2 ryttere");
+});
+
+test("#9514 push: en besked uden tal falder tilbage til sin egen tekst", async () => {
+  const bare = freshNote("n1", "squad_below_minimum", { metadata: { squad: "junior", seasonNumber: 7 } });
+  assert.deepEqual(await seasonPush({ stage: "on", notifications: [bare] }), [{ title: "T n1", body: "M n1" }]);
+});
+
 
 // ── #8784 · Rytteren foerst, to knapper, og "Skal handles" paa ikonet ────────
 
