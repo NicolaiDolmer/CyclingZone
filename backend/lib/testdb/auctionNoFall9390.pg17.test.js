@@ -90,9 +90,15 @@ test("#9390 PG17: the close and a debit wait for a bid in flight", {
 
   assert.match(run("postgres", ["--version"]), /\b17\./);
   run("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C"]);
-  const server = spawnSync(binary("pg_ctl"), ["-D", data, "-l", join(scratch, "pg.log"), "-o", `-h 127.0.0.1 -p ${port}`, "-w", "start"],
+  const server = spawnSync(binary("pg_ctl"), ["-D", data, "-l", join(scratch, "pg.log"), "-o",
+    // No unix socket: CI's runner cannot write /var/run/postgresql (same as #9504).
+    `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=`, "-w", "start"],
     { stdio: "ignore", windowsHide: true, timeout: 30000 });
-  assert.equal(server.status, 0);
+  if (server.status !== 0) {
+    let log = "";
+    try { log = readFileSync(join(scratch, "pg.log"), "utf8"); } catch { /* no log */ }
+    assert.fail(`pg_ctl start failed (${server.status}):\n${log}`);
+  }
   try {
     psql("postgres", ROLES);
     for (const mode of ["prod", "on"]) {
