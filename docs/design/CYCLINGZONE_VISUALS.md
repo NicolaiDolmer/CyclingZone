@@ -4,7 +4,7 @@
 > Ejer-ja 20/12-2026: "Ja lav den nu. 3d kan nok godt være fint på sigt" ([#5113](https://github.com/NicolaiDolmer/CyclingZone/issues/5113), [#8737](https://github.com/NicolaiDolmer/CyclingZone/issues/8737), kommentarer 20/12).
 > Indgange: `.claude/skills/cyclingzone-visuals/SKILL.md` (Claude) og `.agents/skills/cyclingzone-visuals/SKILL.md` (Codex). Begge peger hertil. Denne fil er sandheden.
 
-Filen indeholder kun beslutninger, som ejeren allerede har truffet, og hver regel har en kilde. Det, der ikke er besluttet, står under **Åbent**. Her må du hverken gætte eller vælge selv. Spørg ejeren med billeder (AGENTS 37 og TASTE).
+Filen indeholder kun beslutninger, som ejeren allerede har truffet, og hver regel har en kilde. Det, der ikke er besluttet, står under **Åbne punkter** nederst. Her må du hverken gætte eller vælge selv. Spørg ejeren med billeder (AGENTS 37 og TASTE).
 
 Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbeslutning. De ældre tekster er markeret som afløst og henviser hertil (rule 38). Der er ikke slettet noget.
 
@@ -25,7 +25,7 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 |---|---|
 | **Stilmål: A2 Blød 3D** fra smagsrunde 2, ark A. Der dømmes mod præcis det billede ("Præcis A2, som på billedet"). | #5113 8/12 15:26Z, 16/12 |
 | Reference: `OneDrive/CyclingZone-context/private-handoffs/5113-smag-runde2-2026-12-08/ark-a-realisme-sportskort.png` (felt A2). Forskellen mellem ryttere skal være som ark B, den midterste række (Blød 3D). | #5113 8/12, 16/12 |
-| **Én 3D-model pr. rytter**, genereret ud fra et gemt genom og renderet til flade billeder. Lavt polygontal (lav-poly-teknik fra 3/12). Se trekantsloftet i §7. | #5113 3/12 (1f), 8/12 13:21Z |
+| **Én 3D-model pr. rytter**, genereret ud fra et gemt genom og renderet til flade billeder. Trekantsloftet står i §7. | #5113 3/12 (1f), 8/12 13:21Z |
 | **Flat + ink gælder ikke portrætter.** Art bible's flade tegnestil gælder kun 2D-UI og ikoner. | #5113 3/12 (1f) |
 | Ingen midlertidige ansigter. Spillet venter på den rigtige udgave. Kvalitet går forud for tid, også hvis det tager måneder. | #5113 16/12 |
 | Alle ryttere i spillet får et portræt. Hovedet drejer levende på computer, og telefonen viser et stillbillede i første udgave. | #5113 16/12 |
@@ -47,7 +47,7 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 - Kropsbygning følger den offentlige ryttertype, fx er en klatrer mager og en sprinter kraftigere. Den følger ikke alderen og afslører aldrig skjulte tal (fog of war) (#5113 epic-tekst 10/9, ejer 11/9 og 25/11).
 - Humør må kun vises i ansigtet på profilens hero, ikke på små kort (ejer 11/9).
 
-**Åbent (ikke besluttet, vælg ikke selv):** metode 1 (malet oven på 3D) og metode 2 (ren billedmodel med fast trøjelag) er begge stadig i spil (ejer 17/12). Prøven med 12 ryttere køres først efter TASTE-valgene. Hvordan A2-kvaliteten nås i produktion er heller ikke afgjort.
+**Åbent (Å9, Å10):** metode 1 (malet oven på 3D) og metode 2 (ren billedmodel med fast trøjelag) er begge stadig i spil (ejer 17/12). Prøven med 12 ryttere køres først efter TASTE-valgene. Hvordan A2-kvaliteten nås i produktion er heller ikke afgjort.
 
 ## 2. Holdtrøjer (livery)
 
@@ -56,7 +56,6 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 | Spilleren vælger **2-3 farver og ét af 6-8 faste mønstre**. | #5113/#8737 20/12 nr. 5 |
 | **Ingen logo-upload.** (11/9 nævnte upload som en mulig Pro-funktion senere. Det er ikke besluttet igen.) | 20/12 nr. 5, 11/9 nr. 5 |
 | **Samme trøje til hele holdet**, med sponsorer og hjelm fra holdets livery. Den tegnes aldrig pr. rytter. | #5113 8/12 krav 2 |
-| Trøjen tegnes ud fra liveryen og ikke af en billedmodel, fordi AI-malede trøjer ikke rammer holdfarven. | #5113 16/12 (malet prøve) |
 | Rigtig cykeltrøje med lynlås, krave, holdfarver, mønster og sponsorfelt. | #5113 25/11 |
 | Specielle trøjer (gul, grøn, prikket og mester) vises, når rytteren har vundet dem. | #5113 25/11, 3/12 (1e) |
 | Trøje-SVG'en er også teksturen. Livery-skabelonen tegnes på 3D-trøjens UV-layout, så den samme fil bruges i lister og på 3D-figuren. | #5113 epic-tekst 10/9 |
@@ -67,17 +66,17 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 |---|---|
 | Hjelmens farver følger liveryen: skallen er primærfarven, ventiler og bånd er sekundærfarven, og kanten er guld. | ART_BIBLE (10/9) |
 | Remmene går langs kæben og mødes under hagen, aldrig hen over ansigtet. Skallen må ikke skære ind i hovedet. | ART_BIBLE, #5113 8/12 |
-| Holdet vælger hjelm og briller i livery-designeren. | #5113 3/12 (1e) |
+| Holdet vælger hjelmen i livery-designeren. Hvem der vælger briller, er åbent (Å11). | #5113 3/12 (1e) |
 | Cyklen er en håndlavet lav-poly-model (glTF). Koden sætter farver, sponsorer og hudtone. | #8737 25/11 nr. 11 |
 | Kun aktiver med dokumenteret licens til kommerciel brug (CC0 eller lignende). Navn, version, SHA-256 og kildelink skrives på issuet før brug. | #5113 8/12 |
 
-**ÅBENT: hjelm på portrættet.** Ejeren har valgt "Portræt uden hjelm" (8/12), indtil der findes et rigtigt landevejshjelm-aktiv. Det står i modstrid med "Altid: hjelm eller cykelkasket" (25/11) og med de fire hjelmtyper a-d i art bible. Ejeren har ikke afgjort, om portrættet skal have hjelm, når et aktiv findes. Indtil da: ingen hjelm på portrættet. Hjelmen hører til løbsfilmen. Tidskørselshjelmen kommer efter livery-mønstrene (11/9).
+**ÅBENT (Å1): hjelm på portrættet.** Ejeren har valgt "Portræt uden hjelm" (8/12), indtil der findes et rigtigt landevejshjelm-aktiv. Det står i modstrid med "Altid: hjelm eller cykelkasket" (25/11) og med de fire hjelmtyper a-d i art bible. Ejeren har ikke afgjort, om portrættet skal have hjelm, når et aktiv findes. Indtil da: ingen hjelm på portrættet. Hjelmen hører til løbsfilmen. Tidskørselshjelmen kommer efter livery-mønstrene (11/9).
 
 ## 4. Bevægelse på cyklen
 
 - Bevægelser laves i **Blender lokalt** (§8) og vises i løbsfilmen (§5).
-- Proportioner og udstyr skal være ægte, uden karikatur (#5113 3/12, 1c). Det gælder også i bevægelse: siddestilling, pedaltråd og hoved og arme skal ligne en rigtig landevejsrytter.
-- **Åbent:** der er endnu ikke besluttet konkrete bevægelseskrav, fx kadence efter fart, stående i bjerget eller spurtstil. Vis prøver for ejeren, før du vælger.
+- Proportioner og udstyr skal være ægte, uden karikatur (#5113 3/12, 1c).
+- Alt andet om bevægelse er ÅBENT (punkt Å7).
 
 ## 5. 2D, 2,5D og 3D
 
@@ -104,7 +103,7 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 | Faste billedstørrelser 24/40/96/256/512 via CDN-cache. Lister er billeder, og kun profil og løbsfilm bruger live 3D (WebGL-kontekstgrænse). | #5113 8/12 krav 5, epic-tekst |
 | Under 5.000 trekanter pr. rytter i løbsfilmen med instancing. Profilen må have et højere detaljeniveau. | #5113 epic-tekst, 8/12 |
 | Ingen GPU på Vercel eller Railway. Portrætter renderes i batch, når rytteren genereres. | #5113 epic-tekst, #5119 |
-| Bundle-gaten i `frontend/bundle-budget.json` gælder. Den aktive grænse har forrang for ældre tal. | #5113 8/12 13:42Z |
+| Bundle-gaten i `frontend/bundle-budget.json` gælder, fordi CI håndhæver den. Forholdet til det ældre tal (~1.195 KB) er ikke afgjort. | CI, #5113 8/12 13:42Z |
 | Core Web Vitals: LCP <2,5 s, INP <200 ms, CLS <0,1. Intet må blive værre, og der skal være bevis før og efter. | #5113 8/12 13:26Z |
 
 ## 8. Værktøjer og aktiver
@@ -123,6 +122,25 @@ Hvis en regel her er i modstrid med en ældre tekst, gælder den nyeste ejerbesl
 - Vis billeder før byg, side om side med referencen (A2 eller TASTE-skabelonen), i 512, 96 og 40 px. Rammer om det, der afviger. Ejeren vælger (#5113 8/12, AGENTS 37).
 - Udseendet godkendes før rørledning og målinger (#5113 8/12 13:56Z, rodårsag).
 - Hvis kilderne er i modstrid (web.dev, TASTE eller denne fil), skal du stoppe og spørge med 2-3 muligheder og en anbefaling (#5113 8/12 13:26Z).
+
+## Åbne punkter (ikke besluttet)
+
+Her må du ikke vælge selv. Hvert punkt afgøres med TASTE-metoden: 2-4 rigtige billeder eller mockups side om side med en anbefaling. Ejeren vælger ét punkt ad gangen, og først derefter skrives valget ind ovenfor med dato og kilde.
+
+| # | Punkt | Det, der står i dag |
+|---|---|---|
+| Å1 | Hjelm på portrættet | 8/12 "uden hjelm" (indtil der findes et aktiv) mod 25/11 "altid hjelm eller cykelkasket" |
+| Å2 | De 6-8 trøjemønstre | Antallet er besluttet (20/12). Hvilke mønstre er ikke besluttet |
+| Å3 | Farvevalg til trøjen | 2-3 farver (20/12). Om farverne er frie eller fra en fast palet, er ikke besluttet |
+| Å4 | Sponsorer på trøjen | Sponsorfelt (25/11) og sponsor-univers (#5116). Hvordan og hvor stort er ikke besluttet |
+| Å5 | 2,5D-trackerens vinkel og udseende | Kun "2,5D som standard" er besluttet |
+| Å6 | Kamera og omgivelser i 3D-løbsfilmen | Kun "kun til at se på" er besluttet |
+| Å7 | Bevægelser på cyklen | Ingen konkrete krav besluttet |
+| Å8 | Hjelmtyper i løbsfilmen | Fire 2D-typer a-d fra 10/9. Om de samme skal findes i 3D, er ikke besluttet |
+| Å9 | Polygonniveau mod A2 | 3/12 sagde lav-poly, og 8/12/16/12 sagde "præcis A2" (blød). Ikke afstemt |
+| Å10 | Portrætmetode | Metode 1 og 2 er begge i spil (17/12). Prøven med 12 ryttere køres efter TASTE-valgene |
+| Å11 | Hvem vælger briller | 25/11 "fra genomet" mod 3/12 "holdet vælger i livery-designeren" |
+| Å12 | Om trøjen må males af en billedmodel | Prøven 16/12 viste, at holdfarven ikke blev ramt. Det er et fund, ikke en ejerbeslutning |
 
 ## Afløste regler (markeret, ikke slettet)
 
