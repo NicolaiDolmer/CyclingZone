@@ -38,21 +38,43 @@ export async function withConsentLock(
   update(false);
 }
 
-type Choices = { analytics: boolean; marketing: boolean; email_marketing: boolean };
+type Choices = { analytics: boolean; marketing: boolean; email_marketing: boolean; updated_at: string | null };
 export const optionalCategories = ["analytics", "marketing", "email_marketing"] as const;
+
+// En fane kan lukke, mens den venter på låsen. Hvert nej får sin egen nøgle,
+// så fanerne kan registrere det straks uden en læs-flet-skriv af fælles data.
+export const pendingKey = (key: typeof optionalCategories[number]) => `cz_consent_v1:withdraw:${key}`;
+
+export function recordWithdrawals(previous: Choices, next: Choices, storage: Pick<Storage, "setItem">) {
+  for (const key of optionalCategories) {
+    if (previous[key] && !next[key] && next.updated_at) storage.setItem(pendingKey(key), next.updated_at);
+  }
+}
+
+export function withPendingWithdrawals<T extends Choices>(stored: T, storage: Pick<Storage, "getItem">): T {
+  const next = { ...stored };
+  for (const key of optionalCategories) {
+    const at = storage.getItem(pendingKey(key));
+    if (!at) continue;
+    next[key] = false;
+    next.updated_at = newerTimestamp(at, next.updated_at);
+  }
+  return next;
+}
 
 // Banneret sender hele kladden. Et uændret ja må ikke genindføre et samtykke,
 // der er trukket tilbage i en anden fane, mens kladden var åben.
 export function mergeConsentDraft<T extends Choices>(previous: T, draft: T, stored: T): T {
   const next = { ...draft };
   for (const key of optionalCategories) {
-    if (draft[key] && previous[key]) next[key] = stored[key];
+    if (previous[key] && !stored[key]) next[key] = false;
+    if (!next[key] && !stored[key]) next.updated_at = newerTimestamp(next.updated_at, stored.updated_at);
   }
   return next;
 }
 
 // En besked fra en anden fane må kun slukke. Kopiér aldrig dens øvrige ja'er.
-export function revokeStoredGrants<T extends Choices & { updated_at: string | null }>(
+export function revokeStoredGrants<T extends Choices>(
   incoming: T,
   read: () => T | null,
   write: (value: T) => void,

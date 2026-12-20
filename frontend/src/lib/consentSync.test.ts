@@ -1,11 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergeConsentDraft, resolveConsentSync, revokeStoredGrants } from "./consentSync.ts";
+import {
+  mergeConsentDraft, recordWithdrawals, resolveConsentSync, revokeStoredGrants, withPendingWithdrawals,
+} from "./consentSync.ts";
 
 const granted = {
   analytics: true, marketing: true, email_marketing: true,
   updated_at: "2026-12-07T10:00:00Z",
 };
+
+test("en genindlæsning ser begge afvisninger, selv hvis fanerne lukkede i låsekøen", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    setItem(key: string, value: string) { values.set(key, value); },
+    getItem(key: string) { return values.get(key) ?? null; },
+  };
+  const updated_at = "2026-12-17T10:00:00Z";
+  recordWithdrawals(granted, { ...granted, analytics: false, updated_at }, storage);
+  recordWithdrawals(granted, { ...granted, marketing: false }, storage);
+  assert.deepEqual(withPendingWithdrawals(granted, storage), {
+    ...granted, analytics: false, marketing: false, updated_at,
+  });
+});
 
 test("en marketing-ændring genindfører ikke analytics fra en gammel kladde eller et gammelt lager", () => {
   const revoked = { ...granted, analytics: false };
@@ -13,6 +29,13 @@ test("en marketing-ændring genindfører ikke analytics fra en gammel kladde ell
   assert.deepEqual(mergeConsentDraft(granted, { ...granted, marketing: false }, revoked), expected);
   assert.deepEqual(mergeConsentDraft(revoked, expected, granted), expected);
   assert.deepEqual(mergeConsentDraft(revoked, granted, revoked), granted);
+});
+
+test("en langsom klokke i kladdefanen tilbagedaterer ikke den gemte afvisning", () => {
+  const revoked = { ...granted, analytics: false, updated_at: "2026-12-17T10:00:00Z" };
+  const merged = mergeConsentDraft(granted, { ...granted, marketing: false }, revoked);
+  assert.deepEqual(merged, { ...revoked, marketing: false });
+  assert.equal(resolveConsentSync(merged, accept("2026-12-10T10:00:00Z")), "push-local");
 });
 
 test("samtidige afvisninger læser og skriver under samme lås uden at genaktivere hinanden", async () => {

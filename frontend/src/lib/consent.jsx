@@ -10,7 +10,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  mergeConsentDraft, newerTimestamp, optionalCategories, resolveConsentSync, revokeStoredGrants, withConsentLock,
+  mergeConsentDraft, newerTimestamp, optionalCategories, pendingKey, recordWithdrawals,
+  resolveConsentSync, revokeStoredGrants, withConsentLock, withPendingWithdrawals,
 } from "./consentSync.ts";
 import { supabase } from "./supabase";
 import { useUserProfile } from "./userProfile.jsx";
@@ -45,11 +46,20 @@ function normalize(raw) {
   };
 }
 
-export function readStoredConsent() {
+function readSnapshot() {
   try {
     const v = localStorage.getItem(STORAGE_KEY);
     if (!v) return null;
     return normalize(JSON.parse(v));
+  } catch {
+    return null;
+  }
+}
+
+export function readStoredConsent() {
+  try {
+    const stored = readSnapshot();
+    return stored && withPendingWithdrawals(stored, localStorage);
   } catch {
     return null;
   }
@@ -123,7 +133,7 @@ function adoptExternalConsent(raw) {
   // andre bliver som i det gemte, ikke som i fanen. Så kan et nej hverken rulle
   // en accept tilbage eller genaktivere en anden kategori, og en genindlæsning
   // tænder aldrig telemetrien igen. Intet at slukke: ingen skrivning (ingen ping-pong).
-  void revokeStoredGrants(incoming, readStoredConsent, writeStored);
+  void revokeStoredGrants(incoming, readSnapshot, writeStored);
 }
 
 channel?.addEventListener("message", (event) => adoptExternalConsent(event.data));
@@ -135,27 +145,43 @@ if (typeof window !== "undefined") {
 }
 
 /** @param {ReturnType<typeof normalize>} [previous] */
-function applyConsent(next, setConsent, previous = null) {
+function applyConsent(next, setConsent, previous = null, replaceAll = false) {
   liveConsent = next;
   setConsent(next);
+  if (previous) {
+    try {
+      if (typeof globalThis.navigator?.locks?.request === "function") recordWithdrawals(previous, next, localStorage);
+    } catch { /* Lageret kan være spærret. Valget i hukommelsen gælder stadig. */ }
+  }
   const saved = withConsentLock((locked) => {
-    const stored = locked && previous && readStoredConsent();
-    if (stored) {
-      const merged = mergeConsentDraft(previous, next, stored);
+    const stored = locked && readStoredConsent();
+    if (stored && !replaceAll) {
+      const merged = previous
+        ? mergeConsentDraft(previous, next, stored)
+        : resolveConsentSync(stored, next) === "push-local" ? stored : next;
       if (liveConsent === next) {
         liveConsent = merged;
         setConsent(merged);
       }
       next = merged;
     }
-    writeStored(next);
-    try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
+    if (writeStored(next) && previous && locked) {
+      try {
+        for (const key of optionalCategories) {
+          if (replaceAll || previous[key] !== next[key]) localStorage.removeItem(pendingKey(key));
+        }
+      } catch { /* En usikker afvisning bliver stående. */ }
+    }
   });
+  try { channel?.postMessage(next); } catch { /* lukket kanal: storage-eventet er fallback */ }
   return saved.then(() => next);
 }
 
 function writeStored(value) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)); } catch { /* private mode / quota — runtime state still authoritative */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    return true;
+  } catch { return false; /* private mode / quota — runtime state still authoritative */ }
 }
 
 const ConsentContext = createContext(null);
@@ -212,7 +238,7 @@ export function ConsentProvider({ children }) {
 
   const saveConsent = useCallback(async (partial, replaceAll = false) => {
     const draft = normalize({ ...(consent || DEFAULT_DENIED), ...partial, updated_at: nowIso() });
-    const saved = applyConsent(draft, setConsent, replaceAll ? null : consent);
+    const saved = applyConsent(draft, setConsent, consent, replaceAll);
     setBannerOpen(false);
     const next = await saved;
     if (userId) {
