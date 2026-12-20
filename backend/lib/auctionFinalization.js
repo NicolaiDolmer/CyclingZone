@@ -24,6 +24,7 @@ import { applySeniorSquadFilter, seniorSquadPatch, youthSquadPatch, academyPlace
 import { recordRiderOwnershipEvent, RIDER_OWNERSHIP_REASON } from "./riderOwnershipAudit.ts";
 import { buildRiderValueSnapshot, updateDealWithValueSnapshot } from "./dealValueSnapshot.js";
 import { safeReconcileOrphanPausedListings, safeResumePausedTransferListings } from "./auctionTransferListPause.ts";
+import { isAuctionNoFall9390On, claimAuctionFinalization9390, settleDeferredCharges9390, settleAllDeferredCharges9390 } from "./auctionNoFall9390.ts";
 import {
   FINANCE_ACTOR_TYPE,
   FINANCE_REASON,
@@ -841,7 +842,9 @@ async function finalizeYouthAuctionRecord({
   const contractEndSeason = youthTerm.contract_end_season;
   // #5432: rytteren lander i den ungdomstrup hans sæsonalder hører til, og det er
   // DEN trups loft (squads.js SQUAD_CAPS) der tælles mod — ikke et fladt akademital.
-  const academySquad = academyPlacementSquad(rider.birthdate, activeSeasonNumber);
+  const academySquad = isYouthSquad(auction.claimed_reservation_squad_9390)
+    ? auction.claimed_reservation_squad_9390
+    : academyPlacementSquad(rider.birthdate, activeSeasonNumber);
   const squadArgs = squadCapRpcArgs(academySquad);
   squadArgs.p_squad_cap += await getAuctionPromotionAllowance(supabase, auction, bidderId, academySquad);
 
@@ -1858,12 +1861,19 @@ export async function finalizeAuctionById({
   squadLimits = AUCTION_SQUAD_LIMITS,
   now = new Date(),
 }) {
+  // #9390: claim the row first. A bid in flight finishes before we read; a bid
+  // after this is refused by the database, so the close sees the final leader.
+  const noFall = await isAuctionNoFall9390On(supabase);
+  const claim = noFall ? await claimAuctionFinalization9390(supabase, auctionId) : null;
   const auction = await expectMaybeSingle(
     supabase
       .from("auctions")
       .select("*, rider:rider_id(*)")
       .eq("id", auctionId)
   );
+  // #9390: the seat the lead reserved; a youth rider who does not fit the senior
+  // squad lands in that youth squad, the one the bid was counted against.
+  if (auction && claim?.claimed) auction.claimed_reservation_squad_9390 = claim.reservation_squad ?? null;
 
   if (!auction) {
     return {
@@ -1885,6 +1895,12 @@ export async function finalizeAuctionById({
   });
   // #4211: usolgt -> transferlisten er tilbage; solgt -> den pausede listing lukkes.
   await safeResumePausedTransferListings(supabase, { riderIds: [auction.rider_id] });
+  // #9390: money locked by this auction is free now; pay waiting expenses.
+  if (noFall) {
+    await settleDeferredCharges9390(supabase, [auction.current_bidder_id, auction.seller_team_id], {
+      onError: ({ teamId, error }) => console.error(`  ⚠️ #9390 settle ${teamId}:`, error.message),
+    });
+  }
   return result;
 }
 
@@ -1931,6 +1947,12 @@ export async function finalizeExpiredAuctions({
     }
   }
   await safeReconcileOrphanPausedListings(supabase); // #4211: forladte pauser
+  // #9390: pay waiting fixed expenses for every team whose money is free now.
+  try {
+    if (await isAuctionNoFall9390On(supabase)) await settleAllDeferredCharges9390(supabase);
+  } catch (error) {
+    console.error("  ⚠️ #9390 settle-all:", error instanceof Error ? error.message : error);
+  }
 
   return results;
 }
