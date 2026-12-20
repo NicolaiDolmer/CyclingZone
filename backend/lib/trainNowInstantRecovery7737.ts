@@ -60,11 +60,12 @@ export async function recoverInstantTrainingBeforeStage({ supabase, raceId, stag
       .eq("season_id", seasonId).eq("tick_date", start.tickDate).eq("team_id", teamId), "instant recovery receipts");
     const hasReceipt = (riderId: string, gameDay: number) => receipts.some(row => row.rider_id === riderId && Number(row.game_day) === gameDay);
     const chronological = isChronologicalDate(work);
-    const open = chronological ? await withoutRiddenSlots({ supabase, slots }) : slots;
+    const { open, cancelled } = chronological ? await withoutRiddenSlots({ supabase, slots }) : { open: slots, cancelled: new Set<string>() };
     const gameDays = [...work.game_days].sort((a, b) => a - b).filter(day => !chronological || day < Number(start.gameDay));
     for (const gameDay of gameDays) {
       // A race slot is never resumed as training here, ridden or not; the date's own close takes it.
-      const eligibleRiderIds = riders.filter(row => !slots[row.rider_id].some(slot => Number(slot.gameDay) === gameDay)
+      // A cancelled race holds no slot (#9205), so its slot trains in order like any free one.
+      const eligibleRiderIds = riders.filter(row => !slots[row.rider_id].some(slot => Number(slot.gameDay) === gameDay && !cancelled.has(slot.raceId))
         && !hasReceipt(row.rider_id, gameDay)).map(row => row.rider_id);
       if (!eligibleRiderIds.length) continue;
       await runTeamTrainingDay({ supabase, teamId, seasonId, seasonNumber, now,
@@ -75,15 +76,24 @@ export async function recoverInstantTrainingBeforeStage({ supabase, raceId, stag
   }
 }
 
-/** The frozen slots whose stage has no recorded start field yet. A stage that has run holds nobody back. */
+/**
+ * The frozen slots whose stage has no recorded start field yet. A stage that has run, or a cancelled race
+ * (#9205: it never gets a run row, and readiness already releases it), holds nobody back.
+ */
 async function withoutRiddenSlots({ supabase, slots }: {
   supabase: SupabaseClient; slots: Record<string, FrozenSlot[]>;
-}): Promise<Record<string, FrozenSlot[]>> {
+}): Promise<{ open: Record<string, FrozenSlot[]>; cancelled: Set<string> }> {
   const raceIds = [...new Set(Object.values(slots).flat().map(slot => slot.raceId))];
-  if (!raceIds.length) return slots;
+  if (!raceIds.length) return { open: slots, cancelled: new Set() };
   // pagination-safe: a few races on one date, at most 21 stages each.
   const runs = await checked<{ race_id: string; stage_number: number }>(supabase.from("race_simulation_runs")
     .select("race_id, stage_number").in("race_id", raceIds), "instant recovery stages");
-  const ridden = (slot: FrozenSlot) => runs.some(run => run.race_id === slot.raceId && Number(run.stage_number) === Number(slot.stageNumber));
-  return Object.fromEntries(Object.entries(slots).map(([id, list]) => [id, list.filter(slot => !ridden(slot))]));
+  // pagination-safe: the few races on one date.
+  // schema-columns-ok: races.cancelled_at comes with database/2026-12-05-9205-race-cancelled-no-field.sql.
+  const races = await checked<{ id: string; cancelled_at: string | null }>(supabase.from("races")
+    .select("id, cancelled_at").in("id", raceIds), "instant recovery races");
+  const cancelled = new Set(races.filter(race => race.cancelled_at).map(race => race.id));
+  const ridden = (slot: FrozenSlot) => cancelled.has(slot.raceId)
+    || runs.some(run => run.race_id === slot.raceId && Number(run.stage_number) === Number(slot.stageNumber));
+  return { open: Object.fromEntries(Object.entries(slots).map(([id, list]) => [id, list.filter(slot => !ridden(slot))])), cancelled };
 }

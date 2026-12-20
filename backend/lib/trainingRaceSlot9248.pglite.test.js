@@ -120,6 +120,24 @@ test("two stages, the first one's own receipt is late: the slot between still tr
   assert.equal(await w.status(DAY), "complete");
 });
 
+test("the first race is cancelled after the press: its slot and the one after train before the second (Codex P2)", async (t) => {
+  const w = await world(t);
+  const first = await w.addRace(21, DAY, [{ day: 42, at: "10:00" }]);
+  const second = await w.addRace(22, DAY, [{ day: 44, at: "15:00" }]);
+  await w.enter(first);
+  await w.enter(second);
+  await w.open(DAY);
+  await w.press(DAY, DAY.at("08:00"));
+  assert.deepEqual(await w.ticks(RACER), only(NORMAL, 41));
+  await w.one("UPDATE races SET cancelled_at=$2,cancel_reason='no_field',status='completed' WHERE id=$1", [first, DAY.at("09:00").toISOString()]);
+  await w.recover(DAY, second, 1, DAY.at("15:00"));
+  assert.deepEqual(await w.ticks(RACER), only(NORMAL, 41, 42, 43));
+  await w.runStage(second, 1, [RACER]);
+  await w.evening(DAY, DAY.at("19:00"));
+  assert.deepEqual(await w.ticks(RACER), raced(44));
+  assert.equal(await w.status(DAY), "complete");
+});
+
 test("the first stage is delayed past the second: the slot between them waits for it", async (t) => {
   const w = await world(t);
   const first = await w.addRace(21, DAY, [{ day: 42, at: "10:00" }]);
