@@ -8,7 +8,7 @@
 >
 > **🎯 Next action (20/12 aften):** Merget 20/12: #9569 #9509 #9602 #9604 #9606 #9610 #9611 #9605 (tog-dom) #9571+#9572 (kl. 24-træning, slukket) #9620 (gitleaks på stablede PR'er). Merget aften: #9579 4a294f4dc (sidste kl. 24-del) · #9608 3eace688c (saldojustering). Ny primær session på NDolmerPC efter genstart; ugeplan ejer-godkendt 20/12 i OneDrive plan-tavle/2026-12-20-primaer-session-prompt.md. I toget med markør: #9607 (auktion må ikke falde, slukket; efter merge: verificér migration, spørg ejer om reparation af 16 rækker + tænding senest 25/12) #9613 (rytterspor, slukket) #9608 (admin-beløbskontrol). **Spørg ejer 21/12:** #9609 bestyrelseskort (billede vist, svar "Spørg mig i morgen"). Codex-bølge (8 spor, gpt-6.3-astra) venter på ejerens TTY-bekræftelse af bølgelås a221c29c. Vercel CDN-alarm 20/12 = ugentlig søndags-Lighthouse fra Google samtidig med Ahrefs site-audit (6/12, 13/12, 20/12), harmløs. Ejer-valg 20/12 (#5113): 6 trøjemønstre, fast palet 24 farver (billede før byg), sponsor bryst+ærmer, holdet vælger briller, trøje fra livery; tracker A/B/C spørg senere. **Mandag 21/12:** S7-kalender A/B (#9431) · testkonto · #9543 del B · #7964 · #9482 · #8086 · #9322 · #8331.
 >
-> **🤖 Working agent:** Ingen aktiv session (dirigent NDolmerPC 20/12 nat; spor kører selv: codex-nat, tracker-25d, visuals-guide). Ejer 17/12 (#9470): Opus bygger, Fable kun store domme.
+> **🤖 Working agent:** Dirigent NDolmerPC 20/12 aften (bølgelås a221c29c frigivet; #9390-sporet fører #9607 til dørs + tørkørsel). Ejer 17/12 (#9470): Opus bygger, Fable kun store domme.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -17,7 +17,6 @@
 
 ## Senest leveret
 - **18/12** · merget: #9533 `5e876b1c` · #9536 · #9534 `b02f8534`. Lukket: #9341 #9334 (erstattet af #9550/#9553).
-- **17/12** · merget: #9510 #9517 #9513 #9508 #9498 #9432 #9422 #9476 m.fl., se git-log.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).
