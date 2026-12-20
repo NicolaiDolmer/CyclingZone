@@ -11,6 +11,7 @@
 // kun to spørgsmål måles: kan tabellen rulle vandret, og støder to tekster sammen?
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { summaryCellClass, summaryTextClass } from "../dataTableStyles.js";
+import { joinTableFit } from "./tableFit.ts";
 import { summaryBottomCss, summaryCells, sumLines, sumsCollide, type SummaryColumn, type SummaryPlacement } from "./summaryRowModel.ts";
 
 type Row = any;
@@ -35,6 +36,9 @@ interface SummaryRowProps {
 
 const widthOf = (el: Element) => el.getBoundingClientRect().width;
 
+/** Sumlinjen beslutter sidst i tabellens fælles tilpasning (sidens trin har lavere tal). */
+export const SUMMARY_FIT_ORDER = 100;
+
 function textBoxes(row: HTMLTableRowElement) {
   return Array.from(row.querySelectorAll<HTMLElement>("[data-sum-text]"), (el) => {
     const { left, right, top, bottom } = el.getBoundingClientRect();
@@ -43,11 +47,10 @@ function textBoxes(row: HTMLTableRowElement) {
 }
 
 /**
- * Sætter rækkens `data-fit`. Der begyndes altid forfra uden den, så svaret kun
- * afhænger af indhold og ramme, og alt sker, før browseren tegner.
+ * Sætter rækkens `data-fit` (trinnet i tabellens fælles tilpasning, tableFit.ts). Svaret
+ * er fjernet, når det kaldes, og sidens egne trin har allerede sat deres.
  */
 function fitRow(row: HTMLTableRowElement, table: HTMLTableElement, frame: HTMLElement, mobile: boolean, leadCount: number) {
-  delete row.dataset.fit;
   // Bredden af kolonnerne foran navnet, så etiketten kan låses sammen med navnet.
   const lead = Array.from(table.tHead?.rows[0]?.cells ?? []).slice(0, leadCount).reduce((sum, cell) => sum + widthOf(cell), 0);
   row.style.setProperty("--sum-lead", `${lead}px`);
@@ -62,7 +65,10 @@ function fitRow(row: HTMLTableRowElement, table: HTMLTableElement, frame: HTMLEl
   sumLines(boxes).forEach((line, i) => boxes[i].el.style.setProperty("--sum-line", String(line)));
 }
 
-/** Måler ved ændret kolonnesæt og ellers kun, når en størrelse faktisk er en anden. */
+/**
+ * Sumlinjens trin i tabellens fælles tilpasning (tableFit.ts). Det beslutter efter sidens
+ * egne trin, og én observer for hele tabellen måler igen, kun når en størrelse er en anden.
+ */
 function useFitInFrame(enabled: boolean, mobile: boolean, leadCount: number, shape: string) {
   const ref = useRef<HTMLTableRowElement | null>(null);
   useLayoutEffect(() => {
@@ -70,21 +76,16 @@ function useFitInFrame(enabled: boolean, mobile: boolean, leadCount: number, sha
     const table = row?.closest("table");
     const frame = table?.parentElement;
     if (!enabled || !row || !table || !frame) return undefined;
-    // Kolonnerne kan flytte sig, uden at tabellen bliver bredere (fx når skriften er hentet).
-    const watched = [...(table.tHead?.rows[0]?.cells ?? []), ...row.querySelectorAll("[data-sum-text]")];
-    // Højden skal med: en etiket kan få en linje mere uden at blive bredere.
-    const sizes = () => [frame.clientWidth, ...watched.flatMap((el) => [widthOf(el), el.getBoundingClientRect().height])].join();
-    const fit = () => {
-      fitRow(row, table, frame, mobile, leadCount);
-      return sizes();
-    };
-    let fitted = fit();
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => {
-      if (sizes() !== fitted) fitted = fit();
+    return joinTableFit(table, frame, {
+      order: SUMMARY_FIT_ORDER,
+      reset: () => {
+        delete row.dataset.fit;
+      },
+      apply: () => fitRow(row, table, frame, mobile, leadCount),
+      // Kolonnerne kan flytte sig, uden at tabellen bliver bredere (fx når skriften er hentet).
+      // Højden tæller også: en etiket kan få en linje mere uden at blive bredere.
+      watched: () => [...(table.tHead?.rows[0]?.cells ?? []), ...row.querySelectorAll("[data-sum-text]")],
     });
-    for (const el of [frame, ...watched]) observer.observe(el);
-    return () => observer.disconnect();
   }, [enabled, mobile, leadCount, shape]);
   return ref;
 }
