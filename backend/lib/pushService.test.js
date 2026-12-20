@@ -805,10 +805,10 @@ const auctionPayload = (notification, { language = "en", key = "auctions", aucti
 
 test("#8784 overbudt: rytterens navn foerst, tid tilbage og budet, EN og DA", () => {
   const en = auctionPayload(outbidNote());
-  assert.equal(en.title, "Anna Berg: you've been outbid, 4 min left");
+  assert.equal(en.title, "Anna Berg: you've been outbid, 4 minutes left");
   assert.equal(en.body, "Example Cycling bids 214,000 CZ$.");
   const da = auctionPayload(outbidNote(), { language: "da" });
-  assert.equal(da.title, "Anna Berg: du er overbudt, 4 min. tilbage");
+  assert.equal(da.title, "Anna Berg: du er overbudt, 4 minutter tilbage");
   assert.equal(da.body, "Example Cycling byder 214.000 CZ$.");
   assert.equal(en.tag, "auctions");
   assert.equal(en.badge, 2);
@@ -881,7 +881,7 @@ test("#8784 et autobud der holdt foeringen kaldes aldrig overbudt og faar ingen 
     type: "auction_proxy_outbid",
     metadata: { titleCode: "notif.autoBidExhausted.title", messageCode: "notif.autoBidExhausted.message", messageParams: { riderName: "Anna Berg" } },
   }));
-  assert.equal(exhausted.title, "Anna Berg: you've been outbid, 4 min left");
+  assert.equal(exhausted.title, "Anna Berg: you've been outbid, 4 minutes left");
   assert.equal(exhausted.actions.length, 2);
   assert.doesNotMatch(exhausted.body, /NaN|undefined/);
 });
@@ -895,7 +895,7 @@ test("#8784 vundet auktion og oenskeliste: rytteren foerst, egen tekst, link til
   assert.equal("actions" in won, false);
   const watch = auctionPayload(freshNote("w2", "watchlist_rider_auction", {
     related_id: AUCTION_ID, metadata: { messageParams: { riderName: "Bo Dahl" } },
-  }), { key: "watchlist" });
+  }), { key: "watchlist", auctions: new Map() });
   assert.equal(watch.title, "Bo Dahl: T w2");
   assert.equal(watch.tag, "watchlist");
   assert.equal(watch.url, `/auctions?auction=${AUCTION_ID}`);
@@ -905,10 +905,50 @@ test("#8784 vundet auktion og oenskeliste: rytteren foerst, egen tekst, link til
 });
 
 test("#8784 formatTimeLeft: minutter, sekunder under et minut, null naar tiden er gaaet", () => {
-  assert.equal(formatTimeLeft("2026-10-13T12:04:59.000Z", SWEEP_NOW, "en"), "4 min");
-  assert.equal(formatTimeLeft("2026-10-13T12:00:40.000Z", SWEEP_NOW, "en"), "40 sec");
+  assert.equal(formatTimeLeft("2026-10-13T12:04:59.000Z", SWEEP_NOW, "en"), "4 minutes");
+  assert.equal(formatTimeLeft("2026-10-13T12:00:40.000Z", SWEEP_NOW, "en"), "40 seconds");
   assert.equal(formatTimeLeft("2026-10-13T12:00:00.000Z", SWEEP_NOW, "en"), null);
   assert.equal(formatTimeLeft(null, SWEEP_NOW, "en"), null);
+});
+
+test("#9580 tiden skrives helt ud paa alle fem sprog: ingen 'min.', 'sek.' eller andre forkortelser", () => {
+  const ends = ["2026-10-13T12:04:59.000Z", "2026-10-13T12:00:40.000Z", "2026-10-13T12:00:01.000Z", "2026-10-13T17:30:00.000Z", "2026-10-16T13:00:00.000Z"];
+  assert.equal(formatTimeLeft(ends[0], SWEEP_NOW, "da"), "4 minutter");
+  assert.equal(formatTimeLeft(ends[1], SWEEP_NOW, "da"), "40 sekunder");
+  assert.equal(formatTimeLeft(ends[2], SWEEP_NOW, "en"), "1 second");
+  assert.equal(formatTimeLeft(ends[3], SWEEP_NOW, "en"), "5 hours");
+  assert.equal(formatTimeLeft(ends[3], SWEEP_NOW, "da"), "5 timer");
+  assert.equal(formatTimeLeft(ends[4], SWEEP_NOW, "en"), "3 days");
+  for (const language of ["en", "da", "fr", "es", "nl"]) {
+    for (const end of ends) {
+      const text = formatTimeLeft(end, SWEEP_NOW, language);
+      assert.doesNotMatch(text, /\.|(^|\s)(min|sek|sec|seg|s|h|t|d|u)(\s|$)/i, `${language}: ${text}`);
+    }
+  }
+});
+
+test("#9580 oenskeliste og autobud der holdt: en aaben auktion viser tiden tilbage, en vundet goer ikke", () => {
+  const inFiveHours = new Map([[AUCTION_ID, openAuction({ calculated_end: "2026-10-13T17:30:00.000Z" })]]);
+  const watchNote = freshNote("w2", "watchlist_rider_auction", { related_id: AUCTION_ID, metadata: { messageParams: { riderName: "Bo Dahl" } } });
+  assert.equal(auctionPayload(watchNote, { key: "watchlist", auctions: inFiveHours }).title, "Bo Dahl: T w2, 5 hours left");
+  assert.equal(auctionPayload(watchNote, { key: "watchlist", auctions: inFiveHours, language: "da" }).title, "Bo Dahl: T w2, 5 timer tilbage");
+  const raised = outbidNote({
+    type: "auction_proxy_outbid",
+    metadata: { titleCode: "notif.autoBidRaised.title", messageCode: "notif.autoBidRaised.message", messageParams: { riderName: "Anna Berg", amount: 220000 } },
+  });
+  assert.match(auctionPayload(raised).title, /^Anna Berg: .+, 4 minutes left$/);
+  for (const language of ["en", "da", "fr", "es", "nl"]) {
+    const p = auctionPayload(watchNote, { key: "watchlist", auctions: inFiveHours, language });
+    assert.doesNotMatch(p.title, /[{}]|push\./, `${language}: ${p.title}`);
+  }
+  // Lukket eller ukendt auktion: ingen tid, kun rytteren og titlen.
+  for (const auctions of [new Map([[AUCTION_ID, openAuction({ status: "completed" })]]), new Map()]) {
+    assert.equal(auctionPayload(watchNote, { key: "watchlist", auctions }).title, "Bo Dahl: T w2");
+  }
+  const won = auctionPayload(freshNote("w1", "auction_won", {
+    related_id: AUCTION_ID, metadata: { titleCode: "notif.auction.wonTitle", messageParams: { rider: "Anna Berg" } },
+  }), { auctions: new Map([[AUCTION_ID, openAuction({ status: "completed" })]]) });
+  assert.doesNotMatch(won.title, /left/);
 });
 
 // Faelles-fake'en kender ikke PostgREST' .or(); her laegges den til paa de to
@@ -948,7 +988,7 @@ test("#8784 sweep: ikonets tal er 'Skal handles', ikke ulaeste; fejler opslaget,
   await runPushSweep({ supabase: withOr(createFakeSupabase(build()), offers), now: SWEEP_NOW, env: makeVapidEnv(), send: a.send });
   const push = a.calls.find((c) => c.payload.tag === "auctions");
   assert.equal(push.payload.badge, 1, "ét tilbud venter paa spillerens svar; de ulaeste taeller ikke");
-  assert.equal(push.payload.title, "Anna Berg: you've been outbid, 40 sec left");
+  assert.equal(push.payload.title, "Anna Berg: you've been outbid, 40 seconds left");
 
   const b = sentRecorder();
   await runPushSweep({ supabase: withOr(createFakeSupabase(build()), offers, { fail: true }), now: SWEEP_NOW, env: makeVapidEnv(), send: b.send });

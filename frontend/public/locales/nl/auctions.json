@@ -30,7 +30,7 @@
     "body": "De renner koerst voor je vanaf je volgende selectie. Je biedt tegen echte managers, je koopt niet tegen een vaste prijs.",
     "minBidLabel": "Een bod doen:",
     "minBidBody": "Het veld is al ingevuld met het minimum, minstens 1 CZ$ boven het huidige bod. Druk op Bieden en je doet mee.",
-    "autoExtendLabel": "Automatische verlenging van 10 min:",
+    "autoExtendLabel": "Automatische verlenging van 10 minuten:",
     "autoExtendBody": "Een bod dat in de laatste 10 minuten de leiding neemt, verlengt de veiling, zodat niemand in de laatste seconde kan snipen.",
     "startTour": "Laat me rondkijken",
     "jumpToRecommendation": "Bekijk een betaalbare keuze"
@@ -125,7 +125,7 @@
     "highestBid": "Hoogste bod",
     "salary": "Salaris",
     "estSalary": "Gesch. salaris",
-    "contractExpires": "Verloopt na s.{season}",
+    "contractExpires": "Verloopt na seizoen {season}",
     "seller": "Verkoper",
     "potential": "Potentieel",
     "popularity": "Pop.",
@@ -185,7 +185,7 @@
     "seniorFull": "Je seniorenselectie is vol (30/30). Verkoop een renner om te bieden."
   },
   "bid": {
-    "minBid": "Min. {amount} CZ$",
+    "minBid": "Minimaal {amount} CZ$",
     "minBidCard": "Min. bod: {amount} CZ$",
     "inputAria": "Je bod in CZ$",
     "buttonPlace": "Bieden",

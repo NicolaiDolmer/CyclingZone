@@ -147,6 +147,8 @@ const OUTBID_TYPES = new Set(["auction_outbid", "auction_proxy_outbid"]);
 const OUTBID_TITLE_CODES = new Set(["notif.transfer.auctionOutbid.title", "notif.autoBidExhausted.title"]);
 // Kategorier hvor beskeden handler om én auktion (related_id = auktionens id).
 const AUCTION_PUSH_CATEGORIES = new Set(["auctions", "watchlist"]);
+// Typer hvis auktion slaas op ved afsendelse (tid tilbage, "sidste minut").
+const AUCTION_LOOKUP_TYPES = new Set([...OUTBID_TYPES, "watchlist_rider_auction"]);
 // Frist-kategorien: én selvopdaterende push pr. type (#8784).
 export const DEADLINE_CATEGORY = "deadlines";
 const DIGEST_TAG = "digest";
@@ -423,13 +425,21 @@ export function auctionUrl(auctionId, { bid = false } = {}) {
   return `/auctions?auction=${encodeURIComponent(auctionId)}${bid ? "&bid=1" : ""}`;
 }
 
-/** "4 min." / "40 sek." paa spillerens sprog, eller null naar tiden er gaaet (eller ukendt). */
+/**
+ * "4 minutter" / "40 sekunder" / "5 timer" / "3 dage" paa spillerens sprog, eller null
+ * naar tiden er gaaet (eller ukendt). #9580: enheden skrives helt ud, aldrig "min." eller
+ * "sek." (ingen forkortelser i spillet). Timer op til 48, derefter dage.
+ */
 export function formatTimeLeft(endIso, now, language) {
   const ms = Date.parse(endIso ?? "") - now.getTime();
   if (!Number.isFinite(ms) || ms <= 0) return null;
   const minutes = Math.floor(ms / 60000);
-  const [value, unit] = minutes >= 1 ? [minutes, "minute"] : [Math.ceil(ms / 1000), "second"];
-  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short" }).format(value);
+  const hours = Math.floor(minutes / 60);
+  const [value, unit] = hours >= 48 ? [Math.floor(hours / 24), "day"]
+    : hours >= 1 ? [hours, "hour"]
+    : minutes >= 1 ? [minutes, "minute"]
+    : [Math.ceil(ms / 1000), "second"];
+  return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(value);
 }
 
 /**
@@ -463,7 +473,13 @@ function buildAuctionPayload({ category, notification, language, badge, auction,
   const base = { tag: category.key, url: id ? auctionUrl(id) : category.url, badge, renotify: true };
   if (!rider) return { ...own, ...base };
   if (!OUTBID_TITLE_CODES.has(notification.metadata.titleCode)) {
-    return { title: translate("push.auction.riderFirst", { rider, title: own.title }, { language: lang }).slice(0, 120), body: own.body, ...base };
+    // #9580: en aaben auktion (oenskeliste, autobud der holdt) viser ogsaa tiden tilbage,
+    // som patch note 7.642 lover; en vundet eller lukket auktion har ingen.
+    const timeLeft = OPEN_AUCTION_STATUSES.has(auction?.status) ? formatTimeLeft(auction.calculated_end, now, lang) : null;
+    const title = timeLeft
+      ? translate("push.auction.riderFirstTime", { rider, title: own.title, time: timeLeft }, { language: lang })
+      : translate("push.auction.riderFirst", { rider, title: own.title }, { language: lang });
+    return { title: title.slice(0, 120), body: own.body, ...base };
   }
   const time = canBidAgain(auction, viewerTeamId) ? formatTimeLeft(auction.calculated_end, now, lang) : null;
   const amount = Number(params.amount);
@@ -893,7 +909,8 @@ async function processFresh({ supabase, rows, stage, vapid, now, send, summary }
   const { users, subs, sentToday, deadlineLastAlert } = await loadRecipients(supabase, [...byUser.keys()], now, { deadlineTypes: true });
 
   const auctionIds = [
-    ...new Set(rows.filter((r) => OUTBID_TYPES.has(r.type) && r.related_id).map((r) => r.related_id)),
+    // #9580: ogsaa oenskeliste-auktioner, saa deres push kan vise tiden tilbage.
+    ...new Set(rows.filter((r) => AUCTION_LOOKUP_TYPES.has(r.type) && r.related_id).map((r) => r.related_id)),
   ];
   const auctions = new Map();
   if (auctionIds.length) {

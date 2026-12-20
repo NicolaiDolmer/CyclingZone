@@ -899,6 +899,7 @@
     },
     "auction": {
       "riderFirst": "{rider}: {title}",
+      "riderFirstTime": "{rider}: {title}, nog {time}",
       "outbid": {
         "title": "{rider}: je bent overboden, nog {time}",
         "titleNoTime": "{rider}: je bent overboden",
