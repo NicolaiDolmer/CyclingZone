@@ -6,9 +6,9 @@
 
 > **⏰ Påmind ejeren:** fakturaer (Supabase, Railway inkl. pleasing-spontaneity, Vercel, Alunta 61,25 kr., Stripe, AI) · moms/revisor · sikkerhed #691/#720/#748.
 >
-> **🎯 Next action (18/12):** Merget 18/12: #9475 #9506 #9567 #9439 #9546 #9550. Ejer-go i toget: #9438 #9441 #9492 #9507 #9511 #9519 #9537 #9544 #9549 #9551 #9562 #9579; CodeQL #408/#409 = #9528/#9585. #9441+#9562 migration post-merge (Claude); #9511 kun "Prognose"; kl. 24 A m. én besked øverst; TS 7.1/Hotkeys 1.0 tidligst 24/12. Ejeren delte alle åbne PR'er i 7 kategorier (#8944). 1) #9436 må merges når Codex KLAR + Fable uden fund + prøver grønne. 2) **I dag m. ejeren:** én billedside (#9519/#9520 · #9550 · #9492 · #9475 · #9506) → "merge" pr. PR · #9549 grænsen for balanceret · #9388 · #9474 · Mit hold a-d · #6528 · #5069 · #9535 · slet konto · #8545 · #8855 · S7 "kør" senest 19/12. **Pause til efter 26/12:** #9479 #9523 #9526 #9326. **Mandag 21/12:** #8086 · #9322 · #8331 · #4511/#8712/#720. **Efter 26/12:** #9143 · #9238 · #6923 · #8696 · #8923 · #9133 (B) · #9558.
+> **🎯 Next action (20/12 aften):** Merget 20/12: #9569 #9509 #9602 #9604 #9606 #9610 #9611 #9605 (tog-dom) #9571+#9572 (kl. 24-træning, slukket) #9620 (gitleaks på stablede PR'er). Merget aften: #9579 4a294f4dc (sidste kl. 24-del) · #9608 3eace688c (saldojustering). Ny primær session på NDolmerPC efter genstart; ugeplan ejer-godkendt 20/12 i OneDrive plan-tavle/2026-12-20-primaer-session-prompt.md. I toget med markør: #9607 (auktion må ikke falde, slukket; efter merge: verificér migration, spørg ejer om reparation af 16 rækker + tænding senest 25/12) #9613 (rytterspor, slukket) #9608 (admin-beløbskontrol). **Spørg ejer 21/12:** #9609 bestyrelseskort (billede vist, svar "Spørg mig i morgen"). Codex-bølge (8 spor, gpt-6.3-astra) venter på ejerens TTY-bekræftelse af bølgelås a221c29c. Vercel CDN-alarm 20/12 = ugentlig søndags-Lighthouse fra Google samtidig med Ahrefs site-audit (6/12, 13/12, 20/12), harmløs. Ejer-valg 20/12 (#5113): 6 trøjemønstre, fast palet 24 farver (billede før byg), sponsor bryst+ærmer, holdet vælger briller, trøje fra livery; tracker A/B/C spørg senere. **Mandag 21/12:** S7-kalender A/B (#9431) · testkonto · #9543 del B · #7964 · #9482 · #8086 · #9322 · #8331.
 >
-> **🤖 Working agent:** ÉN primær session (NDolmerPC, Opus) styrer alt. Start i `private-handoffs/primaer-2026-12-16/FORTSAET-HER.md`. **Ejer 17/12 (#9470):** højst 6 åbne kladder · design på pc (højst 2-3), test/værktøjer i skyen · Opus bygger, Fable kun store domme · ingen nye sessioner uden ejerens ja. Senere: #9436 (ændres, se #9435).
+> **🤖 Working agent:** Dirigent NDolmerPC 20/12 aften (bølgelås a221c29c frigivet; #9390-sporet fører #9607 til dørs + tørkørsel). Ejer 17/12 (#9470): Opus bygger, Fable kun store domme.
 
 > **🔴 Træningens realisme-regel (ejer 18/9, låst, #5267):** løbsdag = én dato · ét løb ELLER træning · etapeløb binder til sidste etape · lige mange løbsdage overalt. **140 er LÅST (ejer 15/9); spørg aldrig igen.** Måde B (5 pr. dato). §2c: S4 må laves om, indtil sæsonen er aktiv. **Junior må køre fra 16 (ejer 24/9). Juniorer må stå på U23 (YOUTH_RULES §2); trup-reglen er KUN en øvre grænse (#5794).**
 > **🔴 Rating-reglen (17/9):** én rating overalt; synlige ratings falder aldrig uden ejerens vidende; `ratingGolden.5321.json` KUN m. ejer-go.
@@ -17,7 +17,6 @@
 
 ## Senest leveret
 - **18/12** · merget: #9533 `5e876b1c` · #9536 · #9534 `b02f8534`. Lukket: #9341 #9334 (erstattet af #9550/#9553).
-- **17/12** · merget: #9510 #9517 #9513 #9508 #9498 #9432 #9422 #9476 m.fl., se git-log.
 ## Standing context (forever-relaunch)
 
 - **Liga:** pyramide 1/2/4/4 fra S4 (ejer 24/9: D3+D4 samles ved skiftet, script #5669). **Styrke straffes ALDRIG; balance = struktur** (ejer 4/8).

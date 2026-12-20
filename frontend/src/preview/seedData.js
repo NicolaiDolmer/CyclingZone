@@ -218,26 +218,6 @@ export const SEED_SCOUT_ESTIMATES = Object.freeze({
   "rider-2": Object.freeze({ hidden: true, level: 0 }),
 });
 
-// Overgangs-panelet (trin 7, #3746/#3803, ejer-design 18/8) — samme form som
-// GET /api/development/transition. Loft før-tallene svarer til det gamle
-// potentiale-baserede loft-bånd (midtpunkt), loft nu til det flade rolle-tag,
-// så panelet på preview fortæller præcis den historie backfillen skriver:
-// lofterne HÆVES for de fleste, prognosen er ny information ved siden af.
-export const SEED_DEV_TRANSITION = Object.freeze({
-  // #6935: panelet er slået fra i backenden (DEV_TRANSITION_PANEL_ENABLED), så preview viser det heller ikke.
-  active: false,
-  capturedAt: "2026-08-19T05:00:00.000Z",
-  up: 1,
-  down: 0,
-  total: 1,
-  rows: Object.freeze([
-    Object.freeze({
-      riderId: "rider-1", name: "Ada Pedersen", rating: 29,
-      loftFoer: 74, loftNu: 93, prog: Object.freeze({ lo: 40, hi: 48 }),
-    }),
-  ]),
-});
-
 // Roadmap-voting (#954): to godkendte items så /roadmap rendrer den DB-drevne
 // votable liste i stedet for det statiske i18n-fallback.
 export const ROADMAP_ITEMS = [

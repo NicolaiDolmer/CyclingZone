@@ -44,6 +44,7 @@ function createMockSupabase(state) {
       order() { return builder(table, op, filters, patch); },
       // #4025: holdets evne-opslag (rytterne er allerede afgrænset til holdet).
       in() { return builder(table, op, filters, patch); },
+      limit(size) { return this.range(0, size - 1); },
       // #9258: opslaget af aktive etapeløb (tomt i disse prøver).
       neq() { return builder(table, op, filters, patch); },
       gt() { return builder(table, op, filters, patch); },

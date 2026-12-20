@@ -5,7 +5,8 @@ import { getSeasonHonours } from "../lib/rankingsApi.ts";
 import { supabase, authHeaders } from "../lib/supabase";
 import { apiFetch } from "../lib/apiFetch.ts";
 import { Link, useNavigate, useParams } from "react-router";
-import { computeExpectedRacePrize, formatExpectedPrize } from "../lib/expectedPrizeCalculator";
+import { computeExpectedRacePrize } from "../lib/expectedPrizeCalculator";
+import { formatCz } from "../lib/marketValues";
 import { isSeniorSquad } from "../lib/seniorScope.ts";
 import { aggregateJerseyWins, fetchJerseyWinnerRows } from "../lib/seasonJerseyWins.ts";
 import { formatNumber, formatDate } from "../lib/intl";
@@ -31,6 +32,8 @@ import {
   ArrowUpIcon, ArrowDownIcon,
 } from "../components/ui";
 import { buttonClass } from "../components/ui/buttonStyles.js";
+import Badge from "../components/ui/Badge.tsx";
+import { SENTENCE_CASE, STAT_LABEL_SENTENCE_SIZE } from "../components/ui/sentenceCase.ts";
 
 // #2908: division-farven kommer nu fra den delte anti-drift-vokabular
 // (divisionColors.js, #671) i stedet for en lokal DIV_COLORS der stoppede ved 3 —
@@ -47,15 +50,9 @@ const ALL_DIVISIONS = Array.from(
 );
 
 // Label resolves via t("status.<key>") ved render — se seasonEnd-namespacet.
-const RACE_STATUS_CLS = {
-  completed: "bg-cz-success-bg text-cz-success border-cz-success/30",
-  active:    "bg-cz-accent/10 text-cz-accent-t border-cz-accent/30",
-  scheduled: "bg-cz-subtle text-cz-3 border-cz-border",
-};
-
-function formatCZ(amount) {
-  return `${formatNumber(amount || 0)} CZ$`;
-}
+// #9447: løbets status er kittets ene `Badge` i neutral tone (TASTE P8, P12).
+// Ordet bærer betydningen; ingen egne farver pr. status.
+const RACE_STATUS_KEYS = new Set(["completed", "active", "scheduled"]);
 
 // #2752/#2361 — oversætter ÉN teamRecap.highlights-post (ren data fra
 // pickRecapHighlights, lib/seasonRecapData.js) til SeasonRecapHero's
@@ -88,10 +85,10 @@ function mapRecapHighlight(h, t, myDivision) {
     };
   }
   if (h.kind === "prizeLeader") {
-    return { id: "prizeLeader", icon: CoinIcon, label: t("recap.highlight.prizeLeader", { division: myDivision }), value: formatCZ(h.amount) };
+    return { id: "prizeLeader", icon: CoinIcon, label: t("recap.highlight.prizeLeader", { division: myDivision }), value: formatCz(h.amount ?? 0) };
   }
   if (h.kind === "biggestSale") {
-    return { id: "biggestSale", icon: ExchangeIcon, label: t("recap.highlight.biggestSale"), value: formatCZ(h.amount) };
+    return { id: "biggestSale", icon: ExchangeIcon, label: t("recap.highlight.biggestSale"), value: formatCz(h.amount ?? 0) };
   }
   if (h.kind === "stageKing") {
     return {
@@ -131,8 +128,10 @@ function mapRecapHighlight(h, t, myDivision) {
   };
 }
 
-function MiniLineChart({ data, color }) {
-  if (!data || data.length < 2) return <span className="text-cz-3 text-xs">—</span>;
+// #9447 (TASTE P13): uden mindst to løb er der ingen kurve at tegne. Cellen
+// siger hvorfor (`emptyLabel`) i stedet for at vise en tankestreg.
+function MiniLineChart({ data, color, emptyLabel }) {
+  if (!data || data.length < 2) return <span className="whitespace-nowrap text-cz-3 text-xs">{emptyLabel}</span>;
   const max = Math.max(...data, 1);
   const min = Math.min(...data);
   const range = max - min || 1;
@@ -159,6 +158,8 @@ export default function SeasonEndPage() {
   const [selectedSeason, setSelectedSeason] = useState(null);
   const [standings, setStandings] = useState([]);
   const [races, setRaces] = useState([]);
+  // #9447: "Kræver 2 løb" må kun stå, når kalenderen faktisk er hentet.
+  const [racesLoaded, setRacesLoaded] = useState(false);
   const [racePoints, setRacePoints] = useState([]);
   const [pointsByTeam, setPointsByTeam] = useState({});
   // #6961 · trøjevindere pr. hold. null = ikke hentet / fejlet → kolonnen skjules
@@ -340,6 +341,7 @@ export default function SeasonEndPage() {
     loadHonours(season);
     loadDocumentary(season);
     loadBoardVerdict(season);
+    setRacesLoaded(false);
     try {
       const [standingsRes, racesRes, racePointsRes] = await Promise.all([
         supabase.from("season_standings")
@@ -372,6 +374,7 @@ export default function SeasonEndPage() {
         (a, b) => dateTextToDayOfYear(a.pool_race?.date_text) - dateTextToDayOfYear(b.pool_race?.date_text)
       );
       setRaces(sortedRaces);
+      setRacesLoaded(!racesRes.error);
 
       // #2891: aggregeringen sker server-side. Før hentede vi HELE race_results
       // for sæsonen med fetchAllRows (459.347 rækker = 459 OFFSET-sider, hvor
@@ -822,15 +825,15 @@ export default function SeasonEndPage() {
             <WinnerCard
               icon={CoinIcon}
               title={t("winners.prize.title")}
-              primary={winners.prize?.team?.name || "—"}
-              secondary={winners.prize ? t("winners.prize.secondary", { amount: formatCZ(winners.prize.amount) }) : t("winners.prize.empty")}
+              primary={winners.prize?.team?.name}
+              secondary={winners.prize ? t("winners.prize.secondary", { amount: formatCz(winners.prize.amount) }) : t("winners.prize.empty")}
               hasData={!!winners.prize?.team?.id}
               onClick={() => winners.prize?.team?.id && navigate(`/teams/${winners.prize.team.id}`)}
             />
             <WinnerCard
               icon={BriefcaseIcon}
               title={t("winners.transfer.title")}
-              primary={winners.biggestTransfer ? formatCZ(winners.biggestTransfer.amount) : "—"}
+              primary={winners.biggestTransfer ? formatCz(winners.biggestTransfer.amount) : null}
               secondary={winners.biggestTransfer
                 ? (winners.biggestTransfer.description || winners.biggestTransfer.team?.name || t("winners.transfer.fallback"))
                 : t("winners.transfer.empty")}
@@ -840,7 +843,7 @@ export default function SeasonEndPage() {
             <WinnerCard
               icon={ExchangeIcon}
               title={t("winners.active.title")}
-              primary={winners.mostActive?.team?.name || "—"}
+              primary={winners.mostActive?.team?.name}
               secondary={winners.mostActive ? t("winners.active.secondary", { count: winners.mostActive.count }) : t("winners.active.empty")}
               hasData={!!winners.mostActive?.team?.id}
               onClick={() => winners.mostActive?.team?.id && navigate(`/teams/${winners.mostActive.team.id}`)}
@@ -850,7 +853,7 @@ export default function SeasonEndPage() {
               title={t("winners.stageKing.title")}
               primary={winners.stageKing?.rider
                 ? `${winners.stageKing.rider.firstname} ${winners.stageKing.rider.lastname}`
-                : "—"}
+                : null}
               secondary={winners.stageKing
                 ? t("winners.stageKing.secondary", { count: winners.stageKing.count })
                 : t("winners.stageKing.empty")}
@@ -885,12 +888,12 @@ export default function SeasonEndPage() {
               />
               {seasonExpectedTotal > 0 && (
                 <p className="text-cz-3 text-xs mb-4" title={t("calendar.expectedTotalTooltip")}>
-                  {t("calendar.expectedTotal")} <span className="text-cz-2 font-mono">{formatExpectedPrize(seasonExpectedTotal)}</span>
+                  {t("calendar.expectedTotal")} <span className="text-cz-2 font-mono">{formatCz(seasonExpectedTotal)}</span>
                 </p>
               )}
               <div className="flex flex-col">
                 {races.map(race => {
-                  const statusKey = RACE_STATUS_CLS[race.status] ? race.status : "scheduled";
+                  const statusKey = RACE_STATUS_KEYS.has(race.status) ? race.status : "scheduled";
                   const expectedPrize = isSeniorSquad(race.squad) ? computeExpectedRacePrize({
                     raceClass: race.race_class,
                     raceType: race.race_type,
@@ -905,12 +908,10 @@ export default function SeasonEndPage() {
                         <p className="text-cz-1 text-sm font-medium truncate">{race.name}</p>
                         <p className="text-cz-3 text-xs">
                           {race.race_type === "stage_race" ? t("calendar.stageRace", { count: race.stages }) : t("calendar.oneDay")}
-                          {expectedPrize > 0 ? <span className="text-cz-2 font-mono"> · {formatExpectedPrize(expectedPrize)}</span> : ""}
+                          {expectedPrize > 0 ? <span className="text-cz-2 font-mono"> · {formatCz(expectedPrize)}</span> : ""}
                         </p>
                       </div>
-                      <span className={`text-3xs uppercase px-2 py-0.5 rounded-full border shrink-0 ${RACE_STATUS_CLS[statusKey]}`}>
-                        {t(`status.${statusKey}`)}
-                      </span>
+                      <Badge>{t(`status.${statusKey}`)}</Badge>
                     </div>
                   );
                 })}
@@ -995,7 +996,7 @@ export default function SeasonEndPage() {
                             onClick={() => navigate(`/teams/${s.team_id}`)}>
                             <Td>
                               <span className={`font-mono font-bold text-sm
-                                ${i === 0 ? "text-cz-accent-t" : i === 1 ? "text-cz-2" : "text-cz-3"}`}>
+                                ${i === 0 ? "text-cz-1" : i === 1 ? "text-cz-2" : "text-cz-3"}`}>
                                 #{i + 1}
                               </span>
                             </Td>
@@ -1032,12 +1033,12 @@ export default function SeasonEndPage() {
                               </Td>
                             )}
                             <Td numeric>
-                              <span className="font-mono font-bold" style={{ color }}>
+                              <span className="font-mono font-bold text-cz-1">
                                 {formatNumber(s.total_points) || 0}
                               </span>
                             </Td>
                             <Td numeric className="hidden md:table-cell">
-                              <MiniLineChart data={prog} color={color} />
+                              <MiniLineChart data={prog} color={color} emptyLabel={racesLoaded ? t("table.progressionEmpty") : null} />
                             </Td>
                           </tr>
                           {/* Separator after promotion zone */}
@@ -1085,9 +1086,11 @@ function WinnerCard({ icon: Icon, title, primary, secondary, onClick, hasData })
       }`}>
       <div className="flex items-center gap-1.5 mb-1.5">
         {Icon && <Icon size={15} className="text-cz-accent shrink-0" aria-hidden="true" />}
-        <span className="text-cz-3 text-3xs uppercase tracking-wider font-semibold">{title}</span>
+        <span className={`text-cz-3 text-3xs uppercase tracking-wider font-semibold ${SENTENCE_CASE} ${STAT_LABEL_SENTENCE_SIZE} sentence:text-cz-2`}>{title}</span>
       </div>
-      <p className="text-cz-1 font-bold text-sm truncate">{primary}</p>
+      {/* #9447 (TASTE P13): uden en vinder står grunden alene (`secondary`),
+          aldrig en tankestreg som værdi. */}
+      {primary != null && <p className="text-cz-1 font-bold text-sm truncate">{primary}</p>}
       <p className="text-cz-3 text-xs truncate mt-0.5">{secondary}</p>
     </button>
   );
@@ -1137,8 +1140,8 @@ function PointChart({ data, labels, color }) {
       {/* Values */}
       <div className="flex justify-between mt-2">
         {data.map((v, i) => (
-          <span key={i} className="text-3xs font-mono text-center"
-            style={{ color, width: `${100 / data.length}%` }}>
+          <span key={i} className="text-3xs font-mono text-center text-cz-1"
+            style={{ width: `${100 / data.length}%` }}>
             {v > 0 ? formatNumber(v) : ""}
           </span>
         ))}

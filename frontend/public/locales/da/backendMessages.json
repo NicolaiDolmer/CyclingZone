@@ -756,6 +756,27 @@
       "title": "Holdstørrelse håndhævet",
       "message": "{purchasedCount, plural, =0 {} one {Auto-købte # rytter: {purchasedNames}\n} other {Auto-købte # ryttere: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rytter kommer til holdet, når hans igangværende etapeløb er slut: {deferredNames}\n} other {# ryttere kommer til holdet, når deres igangværende etapeløb er slut: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-solgte # rytter: {soldNames}\n} other {Auto-solgte # ryttere: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rytter i et igangværende etapeløb sælges i stedet efter løbet\n} other {# ryttere i et igangværende etapeløb sælges i stedet efter løbet\n}}Bøde: {fine} CZ$ · Fradrag: {points} point"
     },
+    "digest": {
+      "boardMeeting": {
+        "title": "Bestyrelsen venter på dit svar",
+        "message": "Årsmødet er indkaldt. Du har {days, plural, one {# dag} other {# dage}} til at godkende målene."
+      },
+      "squadMissing": {
+        "title": {
+          "senior": "Seniorholdet mangler {missing, plural, one {# rytter} other {# ryttere}}",
+          "u23": "U23-holdet mangler {missing, plural, one {# rytter} other {# ryttere}}",
+          "junior": "Juniorholdet mangler {missing, plural, one {# rytter} other {# ryttere}}"
+        },
+        "message": "{count, plural, =0 {Ingen ryttere} one {# rytter} other {# ryttere}}. Der skal {min} til for at stille til start.",
+        "titleMany": "{count} hold mangler ryttere",
+        "entry": {
+          "senior": "Seniorholdet: {count, plural, =0 {ingen ryttere} one {# rytter} other {# ryttere}}",
+          "u23": "U23-holdet: {count, plural, =0 {ingen ryttere} one {# rytter} other {# ryttere}}",
+          "junior": "Juniorholdet: {count, plural, =0 {ingen ryttere} one {# rytter} other {# ryttere}}"
+        },
+        "messageMany": "{squads}. Der skal {min} til for at stille til start."
+      }
+    },
     "contractSquad": {
       "senior": "Senior",
       "u23": "U23",
@@ -882,6 +903,7 @@
     },
     "auction": {
       "riderFirst": "{rider}: {title}",
+      "riderFirstTime": "{rider}: {title}, {time} tilbage",
       "outbid": {
         "title": "{rider}: du er overbudt, {time} tilbage",
         "titleNoTime": "{rider}: du er overbudt",

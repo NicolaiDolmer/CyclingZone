@@ -19,7 +19,7 @@ import {
 } from "./sponsorContractsService.js";
 import { getActiveStageRaceByRider, loadRiderIdsWaitingForRelease } from "./stageRaceTransferDefer.js";
 import { loadSingleActiveSeason } from "./activeSeasonLookup.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { loadForecastStandings } from "./teamSeasonTransactions.ts";
 import { isUpkeepPerRaceDayEnabled } from "./upkeepPerRaceDayFlag.ts";
 import { isDailyWageMode, readWageDeductionMode } from "./wageDeductionConfig.js";
 
@@ -118,16 +118,6 @@ async function rows(query: PromiseLike<{ data: unknown; error: unknown }>) {
   return (data ?? []) as any[];
 }
 
-// Hele sæsonens stilling i sider: et afskåret svar kunne udelade holdets egen række.
-async function loadStandings(supabase: Client, seasonId: string) {
-  const standings = await fetchAllRows(() => supabase
-    .from("season_standings")
-    .select("team_id, division, rank_in_division, total_points")
-    .eq("season_id", seasonId)
-    .order("id", { ascending: true }));
-  return standings as Array<{ team_id: string; division: number | null; rank_in_division: number | null; total_points: number | null }>;
-}
-
 /** Holdets nuværende tilstand, hentet samlet. Null, hvis holdet eller den aktive sæson ikke findes. */
 export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Client; teamId: string }) {
   const byTeam = (table: string, columns: string) => supabase.from(table).select(columns).eq("team_id", teamId);
@@ -166,7 +156,7 @@ export async function loadSeasonSwitchState({ supabase, teamId }: { supabase: Cl
   const [loanConfigs, standings, retiringRiderIds, racing] = await Promise.all([
     // pagination-safe: one division's loan types, three rows
     rows(supabase.from("loan_config").select("loan_type, origination_fee_pct, debt_ceiling").eq("division", team.division)),
-    season ? loadStandings(supabase, season.id) : [],
+    season ? loadForecastStandings(supabase, season.id) : [],
     loadForecastRetiringRiderIds({ supabase, teamId, currentSeasonNumber }),
     getActiveStageRaceByRider(supabase, expired),
   ]);

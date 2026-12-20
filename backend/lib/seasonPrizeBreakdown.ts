@@ -1,7 +1,7 @@
 // #4025 · Præmieopdelingen pr. løb til Økonomis præmieliste, i samme form som
-// dashboardets (buildPrizeBreakdown). Ét opslag for alle sæsonens løb, aldrig ét pr. løb.
+// dashboardets (buildPrizeBreakdown). Løbene hentes samlet i bidder.
 import { buildPrizeBreakdown } from "./myTeamLatestResult.js";
-import { fetchAllRows } from "./supabasePagination.js";
+import { readAllIn } from "./readAll.ts";
 
 type PrizeRow = { race_id?: string | null };
 
@@ -24,14 +24,10 @@ export function buildPrizeBreakdownsByRace(resultRows: PrizeRow[] | null | undef
 export async function loadSeasonPrizeBreakdowns({ supabase, teamId, raceIds }: {
   supabase: any; teamId: string; raceIds: string[];
 }) {
-  const ids = [...new Set(raceIds)];
-  if (ids.length === 0) return buildPrizeBreakdownsByRace([]);
-  const rows = await fetchAllRows(() => supabase
+  const rows = await readAllIn<PrizeRow>(raceIds, "race_id", () => supabase
     .from("race_results")
     .select("id, race_id, result_type, stage_number, rank, points_earned, prize_money, rider_id, rider_name")
     .eq("team_id", teamId)
-    .in("race_id", ids)
-    .gt("prize_money", 0)
-    .order("id", { ascending: true }));
+    .gt("prize_money", 0));
   return buildPrizeBreakdownsByRace(rows);
 }

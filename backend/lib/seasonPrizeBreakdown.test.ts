@@ -16,7 +16,7 @@ function fakeSupabase(rows: object[]) {
   for (const name of ["select", "eq", "in", "gt", "order"]) {
     query[name] = (...args: unknown[]) => { calls.push([name, ...args]); return query; };
   }
-  query.range = async () => ({ data: rows, error: null });
+  query.limit = async () => ({ data: rows, error: null });
   return { calls, client: { from: (table: string) => { calls.push(["from", table]); return query; } } };
 }
 

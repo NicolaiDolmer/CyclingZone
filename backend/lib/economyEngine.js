@@ -27,6 +27,7 @@ import {
   loadGoalContextForBoard,
   startSequentialNegotiation,
 } from "./boardEngine.js";
+import { loadSeasonEndRecentSnapshots } from "./boardGoalContext.js";
 import { processReplacementTrigger } from "./boardMembers.js";
 // #1237 · sumActiveLoanDebt = aktiv gæld (sum af loans.amount_remaining), delt formel
 // til no_outstanding_debt-målets nettostilling (scoreFinanceHealthGoal, boardUtils.js).
@@ -45,6 +46,7 @@ import { isBoardTestModeActive } from "./boardTestMode.js";
 import { developRidersForSeason, loadRetiringRiderIds } from "./riderProgressionEngine.js";
 import { clearFutureRaceEntriesSafe } from "./raceEntryCleanup.js";
 import { U25_ABILITY_KEYS } from "./boardGoals.js";
+import { isBoardProfileAbilitiesEnabled, boardIdentityRiderSelectFor } from "./boardProfileAbilities9545.js";
 // #4148: bag flag, default OFF — se riderValuesBulkWriteFlag.js.
 import { isRiderValuesBulkWriteEnabled } from "./riderValuesBulkWriteFlag.js";
 import {
@@ -162,7 +164,11 @@ async function fetchAllRowsOrThrow(buildQuery, message) {
   }
 }
 
-export async function loadHumanSeasonEndTeams(supabaseClient) {
+/**
+ * @param {any} supabaseClient
+ * @param {{ now?: () => number }} [options] fast ur til flagopslaget (prøver, #9545)
+ */
+export async function loadHumanSeasonEndTeams(supabaseClient, { now } = {}) {
   // #2951 (opfølgning på #2907/#2932): teams-filtret er på 156 menneskehold
   // 25/7 og vokser med hver signup — samme vækstdriver, langsommere end riders,
   // men samme bug-klasse hvis den passerer 1000 rækker. Pagineret via
@@ -191,11 +197,17 @@ export async function loadHumanSeasonEndTeams(supabaseClient) {
   // første side, så payroll og bestyrelsesdom kørte på ~38% af feltet for hold
   // hvis ryttere faldt uden for side 1 (ingen fejl, ingen nulrække — ingenting).
   // fetchAllRows paginerer; .order("id") gør siderne stabile (supabasePagination.js).
+  // #9545 · Tændt: evnerne joines under aliaset board_abilities (dækker U25-nøglerne),
+  // så holdprofilen og U25-målet læser evnerne. Slukket: præcis samme select som før.
+  const boardAbilitiesOn = await isBoardProfileAbilitiesEnabled(supabaseClient, { now });
+  const seasonEndRiderSelect = boardAbilitiesOn
+    ? boardIdentityRiderSelectFor(true, { prefix: "team_id" })
+    : `team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`;
   const riders = await fetchAllRowsOrThrow(() => (
     supabaseClient
       .from("riders")
       // #1137 · join abilities så u25_development_delta måles på det motoren udvikler.
-      .select(`team_id, ${BOARD_IDENTITY_RIDER_SELECT}, rider_derived_abilities(${U25_ABILITY_KEYS.join(", ")})`)
+      .select(seasonEndRiderSelect)
       .in("team_id", teamIds)
       .order("id", { ascending: true })
   ), "Could not load riders for season end");
@@ -769,6 +781,18 @@ function toRiderIdSet(input) {
 }
 
 /**
+ * #9561 · Fejl fra en kolonne, der ikke findes endnu (Postgres 42703, PostgREST PGRST204).
+ * @param {any} error
+ * @param {string} column
+ * @returns {boolean}
+ */
+function isMissingColumnError(error, column) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || "");
+  return (code === "42703" || code === "PGRST204") && message.includes(column);
+}
+
+/**
  * #9543 · Nødlånstælleren afledt af bogførte data: antal sammenhængende sæsoner
  * (efter seasons.number), der slutter i seasonId, hvor holdet har et nødlån
  * (loans.season_id) eller udækket løn. Samme svar uanset hvor mange gange
@@ -1055,8 +1079,16 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     const forcedSaleRiderNames = [];
     let debtAfterForcedSales = interestExcludedDebt;
 
+    // #9561 · Sæsonmarkøren (teams.debt_breach_season_id) viser, hvilken sæson
+    // tælleren sidst blev talt op i. En genkørsel af samme sæson (cron eller efter
+    // et nedbrud) tæller ikke igen, så ét brud aldrig bliver til et tvangssalg.
+    // Tom markør (hold fra før kolonnen, eller kolonnen ikke lagt på endnu) tæller som før.
+    const { debt_breach_season_id: breachCountedSeasonId } =
+      /** @type {{ debt_breach_season_id?: string | null }} */ (team);
+    const breachAlreadyCounted = Boolean(seasonId) && breachCountedSeasonId === seasonId;
+
     if (interestExcludedDebt > debtCeiling) {
-      breachStreak += 1;
+      if (!breachAlreadyCounted) breachStreak += 1;
       transferFrozen = true; // streak >= 1 → fryser transfer
 
       if (breachStreak >= 2) {
@@ -1201,10 +1233,20 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       transferFrozen = frozenEarlierThisRun;
     }
 
-    const { error: breachUpdateError } = await supabaseClient
+    // #9561 · Tæller og markør i samme UPDATE, så de aldrig kan skilles ad ved et nedbrud.
+    // Over loftet: markøren er sæsonen. Under loftet nulstilles begge, så et nyt brud
+    // i samme sæson tælles igen og frysning og tæller altid passer sammen.
+    const breachUpdate = { debt_breach_streak: breachStreak, transfer_frozen: transferFrozen };
+    const writeBreachMarker = Boolean(seasonId) || breachCountedSeasonId != null;
+    const breachMarker = interestExcludedDebt > debtCeiling && seasonId ? seasonId : null;
+    let { error: breachUpdateError } = await supabaseClient
       .from("teams")
-      .update({ debt_breach_streak: breachStreak, transfer_frozen: transferFrozen })
+      .update(writeBreachMarker ? { ...breachUpdate, debt_breach_season_id: breachMarker } : breachUpdate)
       .eq("id", team.id);
+    if (breachUpdateError && writeBreachMarker && isMissingColumnError(breachUpdateError, "debt_breach_season_id")) {
+      // Migrationen lægges på efter merge: indtil da skrives tælleren som før.
+      ({ error: breachUpdateError } = await supabaseClient.from("teams").update(breachUpdate).eq("id", team.id));
+    }
     throwIfSupabaseError(breachUpdateError, `Could not update debt_breach_streak/transfer_frozen for team ${team.id}`);
 
     // #2912/#2976 · Gældseskaleringen sender PRÆCIS ÉN besked pr. kørsel, valgt
@@ -2290,12 +2332,11 @@ async function processTeamSeasonEnd(team, seasonId, standings, currentSeasonNumb
       .select("sponsor_income, balance").eq("id", team.id).single();
     throwIfSupabaseError(freshTeamDataError, `Could not load sponsor income for ${team.name}`);
 
-    const { data: recentSnapshots, error: recentSnapshotsError } = await supabaseClient
-      .from("board_plan_snapshots")
-      .select("goals_met, goals_total, satisfaction_delta")
-      .eq("team_id", team.id)
-      .order("created_at", { ascending: false })
-      .limit(3);
+    // #8118 · kun tidligere sæsoner: holdets andre planer har allerede skrevet
+    // denne sæsons snapshot længere oppe i loopet.
+    const { data: recentSnapshots, error: recentSnapshotsError } = await loadSeasonEndRecentSnapshots(
+      supabaseClient, { teamId: team.id, seasonId },
+    );
     throwIfSupabaseError(recentSnapshotsError, `Could not load recent board snapshots for ${team.name}`);
 
     // S-02d · Hent cumulative + plan-start kontekst-felter for de 7 nye mål-typer.

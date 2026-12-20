@@ -52,6 +52,7 @@ export function createSeasonStartMemoryDb(db: Tables) {
       neq: (k: string, v: unknown) => where((r) => read(r, k) != null && read(r, k) !== v),
       is: (k: string, v: unknown) => where((r) => read(r, k) === v),
       in: (k: string, v: unknown[]) => where((r) => v.includes(read(r, k))),
+      lt: (k: string, v: number) => where((r) => num(read(r, k)) < v),
       lte: (k: string, v: number) => where((r) => num(read(r, k)) <= v),
       gte: (k: string, v: number | string) => where((r) => String(read(r, k) ?? "") >= String(v)),
       gt: (k: string, v: number) => where((r) => num(read(r, k)) > v),

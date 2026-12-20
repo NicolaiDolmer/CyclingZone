@@ -196,11 +196,19 @@ test("U23-lighed på U23-ranglisten slås op i U23-løbene", () => {
 function fakeSupabase({
   flag = '"off"', completed = { id: "s2", number: 2 }, active = { id: "s3", number: 3 },
   rankingPending = false, existing = [], tables = {},
+  // #6765: rangliste-kontakterne pr. noegle (undefined = som foer: alle noegler
+  // giver titel-kontaktens vaerdi) og kildevalgets svar.
+  rankingFlags, reserve = null, shadowQueueAgeS = null, shadowQueueLength = shadowQueueAgeS ? 1 : 0,
 } = {}) {
   const writes = [];
   const reads = [];
   function builder(table) {
     const filters = [];
+    const flagValue = () => {
+      const key = filters.find(([col]) => col === "key")?.[1];
+      if (rankingFlags && String(key).startsWith("ranking_")) return key in rankingFlags ? { value: rankingFlags[key] } : null;
+      return { value: JSON.parse(flag) };
+    };
     const result = () => {
       reads.push(table);
       if (table === "app_config") return { data: [{ key: "champion_jerseys_7824", value: JSON.parse(flag) }], error: null };
@@ -215,7 +223,7 @@ function fakeSupabase({
       select: () => chain, eq: (col, val) => { filters.push([col, val]); return chain; }, gt: () => chain, in: () => chain, order: () => chain,
       limit: () => chain, range: () => chain,
       maybeSingle: () => Promise.resolve(table === "app_config"
-        ? { data: { value: JSON.parse(flag) }, error: null }
+        ? { data: flagValue(), error: null }
         : result()),
       single: () => Promise.resolve(result()),
       then: (resolve, reject) => Promise.resolve(result()).then(resolve, reject),
@@ -225,6 +233,9 @@ function fakeSupabase({
   }
   const rpc = (name) => {
     reads.push(`rpc:${name}`);
+    if (rankingFlags && name === "get_ranking_reserve_state_6765") return Promise.resolve({ data: reserve, error: reserve ? null : { message: "missing" } });
+    if (rankingFlags && name === "get_ranking_shadow_read_ready") return Promise.resolve({ data: { ready: true }, error: null });
+    if (rankingFlags && name === "get_ranking_shadow_metrics") return Promise.resolve({ data: { queue_length: shadowQueueLength, oldest_age_s: shadowQueueAgeS }, error: null });
     return Promise.resolve({ data: { pending: rankingPending, pending_age_ms: 0, last_completed_at: "2026-11-07T00:00:00Z" }, error: null });
   };
   return { from: (table) => builder(table), rpc, writes, reads };
@@ -289,4 +300,60 @@ test("kørslen: skriver sæsonens titler for sæsonen efter den afsluttede", asy
   assert.equal(titleOf("u23_world"), "b");
   assert.equal(titleOf("continent", "Europe"), "a");
   assert.equal(titleOf("national", "BE"), "b");
+});
+
+// #6765 PR 1: med reservens vagt taendt laeses ranglisten via kildevalget, og
+// kun en kilde med alle kendte aendringer bruges.
+const RANKING_ON = { ranking_shadow_decoupled_6765: "on", ranking_shadow_enabled: "on", ranking_reserve_guard_6765: "on" };
+const CLEAN = { legacy_pending: false, legacy_pending_age_ms: 0, read_failure_hold: false };
+const PENDING = { legacy_pending: true, legacy_pending_age_ms: 60_000, read_failure_hold: false };
+const rankingTables = (prefix) => ({
+  [prefix === "shadow" ? "ranking_rider_season" : "rider_rankings_mv"]: [row("a", 300), row("b", 100)],
+  riders: [rider("a", "DK"), rider("b", "BE", U23_BIRTH)],
+  countries: [{ iso2: "DK", continent: "Europe" }, { iso2: "BE", continent: "Europe" }],
+});
+
+test("#6765 vagt taendt: tom skyggekoe = titlerne laeses fra skyggetabellerne, ogsaa mens reserven venter", async () => {
+  const supabase = fakeSupabase({ flag: '"on"', rankingFlags: RANKING_ON, reserve: PENDING, rankingPending: true, tables: rankingTables("shadow") });
+  const result = await runChampionTitles({ supabase, now: FIXED_NOW });
+  assert.equal(result.ran, true);
+  assert.ok(supabase.reads.includes("ranking_rider_season"));
+  assert.ok(supabase.reads.includes("ranking_youth_rider_season"));
+  assert.ok(!supabase.reads.includes("rider_rankings_mv"));
+  assert.ok(!supabase.reads.includes("rpc:get_ranking_refresh_work_state"), "the selector replaces the separate pending check");
+});
+
+test("#6765 vagt taendt: skyggen mangler aendringer, reserven er ren = matviews", async () => {
+  const supabase = fakeSupabase({ flag: '"on"', rankingFlags: RANKING_ON, reserve: CLEAN, shadowQueueAgeS: 90, tables: rankingTables("legacy") });
+  const result = await runChampionTitles({ supabase, now: FIXED_NOW });
+  assert.equal(result.ran, true);
+  assert.ok(supabase.reads.includes("rider_rankings_mv"));
+  assert.ok(!supabase.reads.includes("ranking_rider_season"));
+});
+
+test("#6765 vagt taendt: ingen kilde med alle aendringer = vent, ingen laesning og ingen skrivning", async () => {
+  const supabase = fakeSupabase({ flag: '"on"', rankingFlags: RANKING_ON, reserve: PENDING, shadowQueueAgeS: 90, tables: rankingTables("shadow") });
+  const result = await runChampionTitles({ supabase, now: FIXED_NOW });
+  assert.equal(result.skipped, "ranking_refresh_pending");
+  assert.equal(supabase.writes.length, 0);
+  assert.ok(!supabase.reads.includes("ranking_rider_season") && !supabase.reads.includes("rider_rankings_mv"));
+});
+
+test("#6765 vagt taendt: poster under et sekund gamle i koeen (alder rundet ned til 0) = vent, ingen skrivning", async () => {
+  const supabase = fakeSupabase({ flag: '"on"', rankingFlags: RANKING_ON, reserve: PENDING, shadowQueueAgeS: 0, shadowQueueLength: 1, tables: rankingTables("shadow") });
+  const result = await runChampionTitles({ supabase, now: FIXED_NOW });
+  assert.equal(result.skipped, "ranking_refresh_pending");
+  assert.equal(supabase.writes.length, 0);
+  assert.ok(!supabase.reads.includes("ranking_rider_season") && !supabase.reads.includes("rider_rankings_mv"));
+});
+
+test("#6765 vagt slukket: matviews efter en kvitteret refresh, som foer", async () => {
+  const flags = { ...RANKING_ON, ranking_reserve_guard_6765: "off" };
+  let supabase = fakeSupabase({ flag: '"on"', rankingFlags: flags, reserve: CLEAN, rankingPending: true, tables: rankingTables("shadow") });
+  assert.equal((await runChampionTitles({ supabase, now: FIXED_NOW })).skipped, "ranking_refresh_pending");
+  assert.ok(!supabase.reads.includes("rpc:get_ranking_reserve_state_6765"));
+  supabase = fakeSupabase({ flag: '"on"', rankingFlags: flags, reserve: CLEAN, tables: rankingTables("legacy") });
+  assert.equal((await runChampionTitles({ supabase, now: FIXED_NOW })).ran, true);
+  assert.ok(supabase.reads.includes("rider_rankings_mv"));
+  assert.ok(!supabase.reads.includes("ranking_rider_season"));
 });

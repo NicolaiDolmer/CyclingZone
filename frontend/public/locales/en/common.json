@@ -197,6 +197,33 @@
       "showAll": "Show all",
       "hideAll": "Hide all",
       "otherGroup": "Other"
+    },
+    "columns": {
+      "reset": "Reset to standard",
+      "shownTitle": "Shown",
+      "hiddenTitle": "Hidden",
+      "alwaysFirst": "Always first",
+      "done": "Done",
+      "hide": "Hide {column}",
+      "show": "Show {column}",
+      "nowHidden": "{column} is hidden",
+      "nowShown": "{column} is shown",
+      "hintDrag": "Drag a column to move it, or use the arrow keys.",
+      "hintPhone": "The first {shown} columns are shown next to the name. What you choose here only changes the table on your phone.",
+      "move": "Move {column}",
+      "moveUp": "Move {column} up",
+      "moveDown": "Move {column} down",
+      "moved": "{column} is now number {position} of {total}",
+      "moveKeys": "Shift with the left or right arrow key moves the column",
+      "resetDone": "The columns are back to standard",
+      "notSaved": "Your column choice was not saved.",
+      "notSavedFull": "There is no room to save more column choices. Reset to standard and try again.",
+      "retry": "Try again"
+    },
+    "view": {
+      "label": "Table columns",
+      "overview": "Overview",
+      "abilities": "Abilities"
     }
   },
   "expectedDivision": {

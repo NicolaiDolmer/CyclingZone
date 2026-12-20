@@ -533,24 +533,6 @@
     },
     "dismissAria": "Masquer"
   },
-  "devTransition": {
-    "title": "La vue de progression a changé",
-    "intro": "Tes coureurs n'ont pas changé. Les aptitudes, les notes et les résultats sont exactement comme hier. Seul le chiffre du profil a changé. Avant, il affichait un plafond théorique. Maintenant il affiche à la fois le plafond et le niveau où chaque coureur se situe de façon réaliste avec ton entraînement.",
-    "factAbilitiesTitle": "Aptitudes et résultats",
-    "factAbilitiesSub": "inchangés pour chaque coureur",
-    "factCeilingsTitle": "Plafonds relevés",
-    "factCeilingsSub": "pour {up} de tes {total} coureurs",
-    "factForecastTitle": "Nouveau : niveau projeté",
-    "factForecastSub": "la prévision que ton entraînement oriente",
-    "colRider": "Coureur",
-    "colRating": "Note",
-    "colCeilBefore": "Plafond avant",
-    "colCeilNow": "Plafond maintenant",
-    "colForecast": "Niveau projeté (nouveau)",
-    "loweredNote": "Certains coureurs dépassent leur nouveau plafond sur quelques aptitudes. Ils gardent tout et restent simplement là. Aucun coureur ne perd un seul point.",
-    "helpLink": "Comment fonctionne la progression",
-    "dismiss": "Compris"
-  },
   "surveyInvite": {
     "title": "Aide-moi à décider quoi construire ensuite",
     "subtitle": "Note chaque idée deux fois. Ça prend environ 5 minutes.",

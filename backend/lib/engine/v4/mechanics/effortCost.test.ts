@@ -10,7 +10,7 @@
 // demand (0 -> 0, positiv -> positiv, aldrig negativ).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { ALL_OUT_7280_TUNING, allOut7280Tuning, allOutDemandMultiplier, allOutTimeTrialBonus7280, applyEffortToDemand, climbGapEffortFactor, EFFORT_COST_TUNING, EFFORT_STEPS_6641, effortCostTuning7280, effortCostTuningFor, effortDemandMultiplier, isEffortCalibration6641Revision, setAllOut7280TuningForBench } from "./effortCost.ts";
 import { isSaveItt7332Effort, SAVE_ITT_7332_TUNING, saveTimeTrialPenalty7332 } from "./effortCost.ts";
@@ -65,8 +65,8 @@ test("applyEffortToDemand: negativ demand clampes forsvarsmaessigt til 0 foer sk
   assert.equal(applyEffortToDemand(-5, "normal"), 0);
 });
 
-test("applyEffortToDemand: protect >= normal >= save for samme positive demand (fast-check, 200 runs)", () => {
-  fc.assert(
+test("applyEffortToDemand: protect >= normal >= save for samme positive demand (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(fc.float({ min: 0, max: 5, noNaN: true }), (demand) => {
       const protect = applyEffortToDemand(demand, "protect");
       const normal = applyEffortToDemand(demand, "normal");

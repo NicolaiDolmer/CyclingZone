@@ -46,6 +46,7 @@ import { getCountryName, sortCountryCodesByName } from "../lib/countryUtils";
 import { ISO2_TO_IOC } from "../lib/countryCodes";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypeKeys";
 import { formatDate } from "../lib/intl";
+import { SENTENCE_CASE } from "../components/ui/sentenceCase.ts"; // #8725
 
 const COUNTRY_CODES = Object.keys(ISO2_TO_IOC);
 
@@ -174,7 +175,7 @@ function ActiveJobRow({ assignment: a, riderNames, scoutName, onCancel, cancelli
   return (
     <li className="flex items-center justify-between gap-3 flex-wrap border-t border-cz-border pt-2.5 first:border-0 first:pt-0">
       <div>
-        <span className="text-3xs font-mono uppercase tracking-widest text-cz-3">
+        <span className={`text-3xs font-mono uppercase tracking-widest text-cz-3 ${SENTENCE_CASE}`}>
           {t(a.kind === "target" ? "queue.kindTarget" : "queue.kindMission")}
         </span>
         {/* #3046: målrettede opgaver kender rytterens id — link til profilen
@@ -300,7 +301,7 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
       <p className="text-cz-3 text-2xs mt-1.5 mb-3">{t("mission.form.existenceGuarantee")}</p>
       <form onSubmit={handleSubmit} className="flex items-end gap-3 flex-wrap">
         <div>
-          <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mission.form.scopeLabel")}</label>
+          <label className={`block text-cz-3 text-3xs uppercase tracking-wider mb-1 ${SENTENCE_CASE}`}>{t("mission.form.scopeLabel")}</label>
           <Select value={scope} onChange={(e) => setScope(e.target.value)}>
             <option value="u23">{t("mission.scope.u23")}</option>
             <option value="country">{t("mission.scope.country")}</option>
@@ -310,7 +311,7 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
         </div>
         {needsCountry && (
           <div>
-            <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mission.form.countryLabel")}</label>
+            <label className={`block text-cz-3 text-3xs uppercase tracking-wider mb-1 ${SENTENCE_CASE}`}>{t("mission.form.countryLabel")}</label>
             <Select value={country} onChange={(e) => setCountry(e.target.value)}>
               {countryCodes.map((code) => (
                 <option key={code} value={code}>{getCountryName(code, countryLocale)}</option>
@@ -320,7 +321,7 @@ function MissionForm({ onSubmit, busy, jobConfig, atCapacity, freeAt, t, tTypes 
         )}
         {needsType && (
           <div>
-            <label className="block text-cz-3 text-3xs uppercase tracking-wider mb-1">{t("mission.form.typeLabel")}</label>
+            <label className={`block text-cz-3 text-3xs uppercase tracking-wider mb-1 ${SENTENCE_CASE}`}>{t("mission.form.typeLabel")}</label>
             <Select value={riderType} onChange={(e) => setRiderType(e.target.value)}>
               {RIDER_TYPE_KEYS.map((key) => (
                 <option key={key} value={key}>{tTypes(`types.${key}`)}</option>
@@ -427,7 +428,7 @@ function ShortlistFeed({ completed, riderNames, t, tTypes }) {
       <ul className="list-none p-0 m-0 space-y-3">
         {missions.map((m) => (
           <li key={m.id} className="border-t border-cz-border pt-2.5 first:border-0 first:pt-0">
-            <p className="text-cz-3 text-2xs font-mono uppercase tracking-[0.08em] m-0">
+            <p className={`text-cz-3 text-2xs font-mono uppercase tracking-[0.08em] m-0 ${SENTENCE_CASE}`}>
               {missionCriteriaLabel(m.mission_criteria, {
                 translateScope: (s) => t(`mission.scope.${s}`),
                 translateCountry: (code) => getCountryName(code),
@@ -460,7 +461,7 @@ function ShortlistFeed({ completed, riderNames, t, tTypes }) {
                       <span className="ms-1.5 text-2xs text-cz-3">· {statusLabel}</span>
                     )}
                     {riderId === m.result.top_rider_id && (
-                      <span className="ms-1.5 text-3xs font-mono uppercase tracking-[0.08em] text-cz-accent-t">
+                      <span className={`ms-1.5 text-3xs font-mono uppercase tracking-[0.08em] text-cz-accent-t ${SENTENCE_CASE}`}>
                         {t("shortlist.topFind")}
                       </span>
                     )}
@@ -621,6 +622,10 @@ export default function ScoutingCentralPage() {
   if (v2) {
     const queued = central.queue?.length ?? 0;
     const jobCfg = /** @type {{ missionCost?: number, missionDays?: number } | null | undefined} */ (central.jobConfig);
+    const missionCost = jobCfg?.missionCost ?? 6000;
+    const missionHours = (jobCfg?.missionDays ?? 1) * 24;
+    const queueRows = central.queueEnabled ? (central.queue ?? []) : [];
+    const hasJobs = central.active.length > 0 || queueRows.length > 0;
     // T2 (op til 1600 px): fanerne har tabeller (PAGE_TEMPLATES regel 2, ejer 12/11, #8070).
     return (
       <div className="max-w-[1600px] mx-auto">
@@ -632,7 +637,7 @@ export default function ScoutingCentralPage() {
           )}
         />
         <Tabs value={tab} onChange={changeTab} className="mb-3">
-          <TabList label={t("tabs.label")} accent>
+          <TabList label={t("tabs.label")}>
             <Tab value="jobs">{t("tabs.jobs")}</Tab>
             <Tab value="reports">{t("tabs.reports", { count: reportCount })}</Tab>
           </TabList>
@@ -651,31 +656,46 @@ export default function ScoutingCentralPage() {
           />
         </div>
         {tab !== "reports" && (
-          <div>
-            <ScoutsOverview
-              scout={central.scout}
-              scouts={central.scouts}
-              perStaff={Boolean(central.perStaff)}
-              capacity={central.capacity ?? 1}
-              running={central.active.length}
-              queued={queued}
-              queueEnabled={Boolean(central.queueEnabled)}
-              queueMax={central.queueMax ?? 5}
-            />
-            <ScoutJobsTable
-              active={central.active}
-              queue={central.queueEnabled ? (central.queue ?? []) : []}
-              riderNames={riderNames}
-              missionLabel={missionLabel}
-              scoutNameFor={scoutNameResolver(central.scouts, t)}
-              jobConfig={central.jobConfig}
-              freeAt={earliestActiveReadyAt(central.active)}
-              cancellingId={cancellingId}
-              onCancel={handleCancel}
-              onStartMission={() => setSheetOpen(true)}
-              // Fejler fjernelsen (fx er opgaven netop startet), hentes koeen igen, saa listen viser det, der er sandt.
-              onRemove={(id) => { void central.removeQueued(id).then((r) => { if (!r.ok) void central.refresh(); }); }}
-            />
+          <div data-testid="scouting-jobs">
+            {/* #9447: ingen løse rækker mellem faner og indhold (PAGE_TEMPLATES L27, TASTE P9). Uden opgaver
+                vises den kanoniske EmptyState med én handling (PAGE_TEMPLATES L95, TASTE P6), på samme måde
+                som Rapporter-fanen; tabellen har ingen værktøjslinje, så intet går tabt ved skiftet. */}
+            {hasJobs ? (
+              <ScoutJobsTable
+                active={central.active}
+                queue={queueRows}
+                riderNames={riderNames}
+                missionLabel={missionLabel}
+                scoutNameFor={scoutNameResolver(central.scouts, t)}
+                jobConfig={central.jobConfig}
+                freeAt={earliestActiveReadyAt(central.active)}
+                cancellingId={cancellingId}
+                onCancel={handleCancel}
+                onStartMission={() => setSheetOpen(true)}
+                // Fejler fjernelsen (fx er opgaven netop startet), hentes koeen igen, saa listen viser det, der er sandt.
+                onRemove={(id) => { void central.removeQueued(id).then((r) => { if (!r.ok) void central.refresh(); }); }}
+              />
+            ) : (
+              <EmptyState
+                title={t("v2.jobs.emptyTitle")}
+                description={t("v2.jobs.emptyBody", { cost: missionCost, hours: missionHours })}
+                action={<Button size="sm" variant="secondary" onClick={() => setSheetOpen(true)}>{t("v2.startMission")}</Button>}
+              />
+            )}
+            {/* #9447: spejdernes status og kapacitet er tal og status og står under indholdet, hvor
+                tællelinjen hører til (TASTE P21), ikke mellem faner og tabel. */}
+            <div className="mt-2">
+              <ScoutsOverview
+                scout={central.scout}
+                scouts={central.scouts}
+                perStaff={Boolean(central.perStaff)}
+                capacity={central.capacity ?? 1}
+                running={central.active.length}
+                queued={queued}
+                queueEnabled={Boolean(central.queueEnabled)}
+                queueMax={central.queueMax ?? 5}
+              />
+            </div>
             {central.queueEnabled && (
               <p className="text-cz-3 text-2xs mt-2 mb-0">{t("v2.jobs.note", { max: central.queueMax })}</p>
             )}
@@ -691,8 +711,8 @@ export default function ScoutingCentralPage() {
           queueLength={queued}
           queueMax={central.queueMax}
           freeAt={earliestActiveReadyAt(central.active)}
-          missionCost={jobCfg?.missionCost ?? 6000}
-          missionHours={(jobCfg?.missionDays ?? 1) * 24}
+          missionCost={missionCost}
+          missionHours={missionHours}
         />
       </div>
     );

@@ -367,7 +367,7 @@ function TogglePill({ t, label, ariaLabel, active, disabled, onClick, title, cos
 // for stage N"). Aaben etape → fanen aabner paa den; ellers dagens regel.
 // #7865: stage = etapen styres udefra (løbssiden v6's ene etapestribe); hideStagePicker
 // skjuler fanens egen vælger. Begge default = uændret.
-export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false }) {
+export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders: showOrdersProp = false, initialStage = null, stage = null, hideStagePicker = false, onDirtyChange = /** @type {((dirty: boolean) => void) | undefined} */ (undefined) }) {
   const { t } = useTranslation("races");
   const { hasConsent } = /** @type {{ hasConsent: (category: "analytics") => boolean }} */ (useConsent());
   // #8297: "v6c" under løbssiden v6 (provider i RacePageV6), ellers "classic" = uændret.
@@ -559,6 +559,9 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
     isDirty(draftMatrix, initialMatrix) ||
     (showOrders && JSON.stringify(ordersByStage) !== JSON.stringify(initialOrdersByStage));
   useReloadBlock(draftDirty || status === "saving", RELOAD_BLOCK_REASONS.DIRTY);
+  // #9504: planlægningssiden spørger før et skift; den skal kende netop denne kladde, ikke andres spærrer.
+  useEffect(() => { onDirtyChange?.(draftDirty || status === "saving"); }, [draftDirty, status, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   // #7865: en etape udefra åbnes som et klik i fanens egen vælger (kladden bevares).
   useEffect(() => {
     if (stage == null) return;

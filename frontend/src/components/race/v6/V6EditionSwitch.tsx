@@ -103,6 +103,7 @@ function EditionMenu({ label, ariaLabel, heading, foot, footLink = null, items }
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  // eslint-disable-next-line react-hooks/purity, react-hooks/refs -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const menuId = useRef(`v6-edition-menu-${Math.random().toString(36).slice(2, 8)}`).current;
 
   const close = useCallback((focusTrigger: boolean) => {
@@ -244,6 +245,7 @@ function OtherPoolLine({ other, currentLetter, tr }: {
         () => { /* catch-ok: uden laasetid staar saetningen uden den */ });
     return () => { alive = false; };
   }, [other.raceId, other.nextStage]);
+  // eslint-disable-next-line react-hooks/purity -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const when = lockAt && new Date(lockAt).getTime() > Date.now() ? formatRelativeTime(lockAt) : "";
   const params = { own: other.letter ?? "?", tier: other.tier ?? "?", stage: other.nextStage ?? "?", when };
   const text = when

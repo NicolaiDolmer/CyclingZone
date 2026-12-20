@@ -1,18 +1,51 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadTeamTransactions } from "./teamSeasonTransactions.ts";
+import { PGlite } from "@electric-sql/pglite";
+import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
+import { loadForecastStandings, loadTeamTransactions } from "./teamSeasonTransactions.ts";
 import { sumBookedSalary } from "./seasonSwitchPreview.js";
 
-test("#4025 flere end 1.000 posteringer giver stadig hele lønnen", async () => {
-  const all = Array.from({ length: 2300 }, (_, i) => ({ id: i, amount: -10, reason_code: "season_end_salary" }));
-  const calls: unknown[][] = [];
-  const query: any = { range: async (from: number, to: number) => ({ data: all.slice(from, Math.min(to + 1, from + 1000)), error: null }) };
-  for (const name of ["select", "eq", "in", "order"]) query[name] = (...args: unknown[]) => { calls.push([name, ...args]); return query; };
-  const rows = await loadTeamTransactions({ supabase: { from: () => query }, teamId: "t", seasonId: "s", columns: "*" });
+test("#4025 løn og rækkefølge over flere sider ved samtidig indsættelse og genlæsning", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE TABLE finance_transactions (
+      id integer PRIMARY KEY, team_id text, season_id text, type text, amount integer,
+      reason_code text, created_at timestamptz
+    );
+    INSERT INTO finance_transactions
+      SELECT i, 't', 's', 'salary', -10, 'season_end_salary',
+             '2026-01-01T00:00:00Z'::timestamptz + (i % 3) * interval '1 day'
+      FROM generate_series(1, 2300) i;
+    INSERT INTO finance_transactions VALUES
+      (2301, 'other', 's', 'salary', -20, 'season_end_salary', '2026-01-04T00:00:00Z'),
+      (2302, 't', 'other', 'salary', -30, 'season_end_salary', '2026-01-04T00:00:00Z'),
+      (2303, 't', 's', 'prize', 50, null, '2026-01-04T00:00:00Z');
+  `);
+  let pages = 0;
+  const supabase = createPgFixtureClient({
+    async query(sql: string, params: unknown[]) {
+      const result = await db.query(sql, params);
+      if (++pages === 1) {
+        // Indsæt før markøren. Den nye post skal først med ved næste fulde læsning.
+        await db.exec("INSERT INTO finance_transactions VALUES (0, 't', 's', 'salary', -10, 'season_end_salary', '2026-01-05T00:00:00Z')");
+      }
+      return result;
+    },
+  });
+  const args = { supabase, teamId: "t", seasonId: "s", columns: "amount, reason_code, created_at", types: ["salary"] };
+  const rows = await loadTeamTransactions(args);
+  assert.equal(pages, 3);
   assert.equal(rows.length, 2300);
+  assert.equal(new Set(rows.map((r) => r.id)).size, 2300);
   assert.equal(sumBookedSalary(rows), -23_000);
-  assert.ok(calls.some(([name, column]) => name === "order" && column === "id"), "stabil rækkefølge");
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.id), [2, 5, 8]);
+  const again = await loadTeamTransactions(args);
+  assert.equal(again[0].id, 0);
+  assert.equal(sumBookedSalary(again), -23_010);
+  const all = await loadTeamTransactions({ ...args, seasonId: null, columns: "amount" });
+  assert.equal(all.reduce((sum, row) => sum + row.amount, 0), -23_040);
 });
 
 test("#4025 Økonomis ruter henter posteringerne i sider", () => {
@@ -30,33 +63,21 @@ test("#4025 Økonomis ruter henter posteringerne i sider", () => {
   }
 });
 
-test("#4025 en ny postering mellem to sidekald tælles ikke to gange", async () => {
-  // Nyeste først: en ny post øverst skubber resten én plads ned mellem sidekaldene.
-  const all = Array.from({ length: 1500 }, (_, i) => ({ id: `tx-${i}`, amount: -10, reason_code: "season_end_salary" }));
-  let calls = 0;
-  const selected: string[] = [];
-  const query: any = {
-    range: async (from: number, to: number) => {
-      if (calls++ === 1) all.unshift({ id: "tx-new", amount: -10, reason_code: "season_end_salary" });
-      return { data: all.slice(from, Math.min(to + 1, from + 1000)), error: null };
-    },
-  };
-  for (const name of ["eq", "in", "order"]) query[name] = () => query;
-  query.select = (columns: string) => { selected.push(columns); return query; };
-  const rows = await loadTeamTransactions({ supabase: { from: () => query }, teamId: "t", seasonId: "s", columns: "amount, reason_code" });
-  assert.equal(new Set(rows.map((r) => r.id)).size, rows.length, "ingen post to gange");
-  assert.equal(sumBookedSalary(rows), -10 * rows.length);
-  assert.match(selected[0], /\bid\b/, "id hentes altid, så posterne kan genkendes");
-});
-
-test("#4025 holdets stilling findes, også når det står efter første side", async () => {
-  const { fetchAllRows } = await import("./supabasePagination.js");
+test("#4025 holdets stilling findes, også når det står efter første side", async (t) => {
   const { computeFinanceForecast } = await import("./financeForecast.ts");
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE TABLE season_standings (
+      id integer PRIMARY KEY, season_id text, team_id text, division integer,
+      rank_in_division integer, total_points integer
+    );
+    INSERT INTO season_standings
+      SELECT i, 's', 'team-' || i, 2, i % 20 + 1, 100 + i FROM generate_series(0, 1499) i;
+  `);
+  const paged = await loadForecastStandings(createPgFixtureClient(db), "s");
   const standings = Array.from({ length: 1500 }, (_, i) => ({
     team_id: `team-${i}`, division: 2, rank_in_division: (i % 20) + 1, total_points: 100 + i,
-  }));
-  const paged = await fetchAllRows(() => ({
-    range: async (from: number, to: number) => ({ data: standings.slice(from, Math.min(to + 1, from + 1000)), error: null }),
   }));
   const forTeam = (rows: typeof standings) => computeFinanceForecast({
     team: { id: "team-1200", division: 2, balance: 0 }, currentSeasonNumber: 6, lastSeasonStandings: rows,
@@ -65,7 +86,4 @@ test("#4025 holdets stilling findes, også når det står efter første side", a
   assert.deepEqual(forTeam(paged).inputs.sponsor_breakdown, forTeam(standings).inputs.sponsor_breakdown);
   // Kun første side ville give et andet tal: holdets egen række mangler.
   assert.notDeepEqual(forTeam(standings.slice(0, 1000)).inputs.sponsor_breakdown, forTeam(standings).inputs.sponsor_breakdown);
-  const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8");
-  const route = api.slice(api.indexOf('router.get("/me/finance-forecast"'), api.indexOf("computeMultiSeasonForecast({", api.indexOf('router.get("/me/finance-forecast"')));
-  assert.match(route, /fetchAllRows\(\(\) => supabase\s*\.from\("season_standings"\)/);
 });

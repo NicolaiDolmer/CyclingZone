@@ -122,7 +122,6 @@ export function otherPoolMatches(
   return [...byKey.values()].sort((a, b) => rank(a.poolId) - rank(b.poolId) || a.name.localeCompare(b.name));
 }
 
-const isStageRace = (race: HistoryRace | undefined) => race?.race_type === "stage_race";
 // Motoren gemmer ALTID den endelige klassifikation som "gc" (endagsløb: etape 1).
 const primaryType = (_race: HistoryRace | undefined) => "gc";
 

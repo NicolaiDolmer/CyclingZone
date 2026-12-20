@@ -52,6 +52,7 @@ import { loadTrainNowDateContext } from "./trainNowDateContext.js"; // #7982
 import { loadTrainNowStartFloor } from "./trainNowStartFloor.js"; // #8933 (status only)
 import { CACHE_OWNER_CLIENT } from "./privateConfig.ts"; // #7982 step 2
 import { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
+import { isPreviousDateSettling, PREVIOUS_DATE_SETTLING } from "./trainingMidnightSaveGuard.js"; // #9435
 import { randomUUID } from "node:crypto";
 
 export { evaluateTrainNowInstantFlag, TRAIN_NOW_INSTANT_FLAG_KEY } from "./trainNowFlagStages.js";
@@ -101,7 +102,8 @@ async function settleTogether(reads) {
 
 async function loadTeamDateWork({ supabase, teamId, seasonId, tickDate }) {
   const rows = await checked(supabase.from("training_date_work")
-    .select("team_id, season_id, tick_date, status, game_days, expected_rider_ids, quarantined_rider_ids, opening_conditions")
+    // "*": chronological_slots_9248 may not exist yet when the backend deploys (#9248).
+    .select("*")
     .eq("team_id", teamId).eq("season_id", seasonId).eq("tick_date", tickDate).limit(2), "training date work");
   if ((rows ?? []).length > 1) throw new Error("training date work: duplicate primary key rows");
   return rows?.[0] ?? null;
@@ -132,6 +134,14 @@ async function hasUnregisteredEarlierBridgeDate({ supabase, team, season, tickDa
     .eq("team_id", team.id).eq("season_id", season.id).in("tick_date", earlier).limit(earlier.length);
   if (error) throw new Error(`earlier bridge dates: ${error.message}`);
   return (data ?? []).length < earlier.length;
+}
+
+// #9435: is the team's midnight-settled day before still open? The database decides
+// (training_previous_date_open), so the panel shows exactly the rule that makes
+// register_training_date_work refuse the press. Before auto-migrate has created the
+// function, the answer is no, as before #9435. Other errors throw (fail closed).
+async function isMidnightYesterdayOpen({ supabase, teamId, tickDate }) {
+  return isPreviousDateSettling(supabase, { teamId, now: trainingDateBounds(tickDate).start });
 }
 
 async function hasOpenEarlierDate({ supabase, teamId, seasonId, tickDate }) {
@@ -321,17 +331,19 @@ export async function loadTrainNowStatus({ supabase, team, seasonId, isBetaTeste
   const enabled = { ...base, enabled: true, reason: null };
   if (!seasonId) return { ...enabled, reason: "no_active_season" };
   if (!team?.league_division_id) return { ...enabled, reason: "no_race_day_today" };
-  const [locks, work, earlierOpen, todayRaces, instant] = await Promise.all([
+  const [locks, work, earlierOpen, yesterdayOpen, todayRaces, instant] = await Promise.all([
     loadTeamTrainNowLocks({ supabase, teamId: team.id, tickDate }),
     loadTeamDateWork({ supabase, teamId: team.id, seasonId, tickDate }),
     hasOpenEarlierDate({ supabase, teamId: team.id, seasonId, tickDate }),
+    isMidnightYesterdayOpen({ supabase, teamId: team.id, tickDate }), // #9435
     loadTodayRacesForTeam({ supabase, team, tickDate }),
     isTrainNowInstantEnabled(supabase, { isBetaTester }), // #7737 part 3: the screen copy follows the switch
   ]);
   const locked = locks.length > 0;
   const lockedAt = locked ? locks.map((row) => row.pressed_at).filter(Boolean).sort()[0] ?? null : null;
   const settled = SETTLED_STATUSES.has(work?.status);
-  const reason = settled ? "date_settled" : locked ? "locked" : earlierOpen ? "previous_date_open" : null;
+  // #9435: a registered date is past the wait; only an unregistered date waits for yesterday.
+  const reason = settled ? "date_settled" : locked ? "locked" : (earlierOpen || (!work && yesterdayOpen)) ? "previous_date_open" : null;
   // #6740: only while the press is still possible; afterwards there is nothing to warn about.
   const belowFloor = reason === null ? await loadTrainNowShortRaces({ supabase, team, todayRaces, tickDate }) : [];
   // #8933: a youth race the squad can never field is not the press's doing: no warning, and the
@@ -598,9 +610,18 @@ async function runTrainNowSteps({
 
   // 1) Register the date exactly as the sweep does (frozen roster + opening
   //    condition). Before the lock, so a failed registration leaves no lock behind.
-  const work = existingWork ?? await timing.step("register", () => registerWork({
-    supabase, teamId: team.id, seasonId: season.id, tickDate, gameDays: days, riderIds: currentIds, now, nonBlocking: true,
-  }));
+  let work;
+  try {
+    work = existingWork ?? await timing.step("register", () => registerWork({
+      supabase, teamId: team.id, seasonId: season.id, tickDate, gameDays: days, riderIds: currentIds, now, nonBlocking: true,
+    }));
+  } catch (error) {
+    // #9435: the team's midnight-settled yesterday is still open; nothing was registered.
+    if (String(error?.message ?? "").includes("training_previous_date_open")) {
+      return { status: 409, body: { error: "previous_date_open", tickDate } };
+    }
+    throw error;
+  }
 
   if (work?.held === true) {
     return { status: 409, body: { error: "training_in_progress", tickDate, settledGameDays: [], locked: false } };
@@ -690,6 +711,11 @@ export function createTrainNowPlanLock({ supabase, now = () => new Date(), captu
     try {
       if (!req.team?.id) return next();
       const at = now();
+      // #9435 (ejer 18/12, valg A): while the team's midnight-settled yesterday is being
+      // counted, no plan is saved; it would change yesterday's training.
+      if (await isPreviousDateSettling(supabase, { teamId: req.team.id, now: at })) {
+        return res.status(409).json({ error: PREVIOUS_DATE_SETTLING, errorCode: PREVIOUS_DATE_SETTLING });
+      }
       if (!await isTodayPlanLocked({ supabase, teamId: req.team.id, now: at })) return next();
       const todayKey = copenhagenWeekdayKey(copenhagenDateString(at));
       if (kind === "programCell" && req.body?.weekday !== todayKey) return next();

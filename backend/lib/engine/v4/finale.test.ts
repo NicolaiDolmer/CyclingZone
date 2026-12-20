@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import {
   bunchCatchWindowSeconds,
@@ -281,8 +281,8 @@ const stageInputArb: fc.Arbitrary<StageInput> = fc
     }),
   );
 
-test("finaleHook: gruppe-tids-invarianten holdes gennem hele segment-loopet (fast-check, 200 runs)", () => {
-  fc.assert(
+test("finaleHook: gruppe-tids-invarianten holdes gennem hele segment-loopet (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(stageInputArb, (input) => {
       const { state } = runSegmentLoop(input, {
         climbSelection: DEFAULT_MECHANIC_HOOKS.climbSelection,
@@ -327,8 +327,8 @@ test("finaleHook: determinisme - samme input giver byte-identisk hook-output", (
 const PUNCH_DEMAND = RACE_V4_TUNING.finale.demandVectorByFinaleType.punch!;
 const DEMAND_KEYS = Object.keys(PUNCH_DEMAND) as AbilityKey[];
 
-test("computeFinaleAbilityScore: monotont ikke-faldende i enhver enkelt evne i demandVector (fast-check, 200 runs)", () => {
-  fc.assert(
+test("computeFinaleAbilityScore: monotont ikke-faldende i enhver enkelt evne i demandVector (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.constantFrom(...DEMAND_KEYS),
       fc.integer({ min: 0, max: 99 }),
@@ -352,7 +352,7 @@ test("computeFinaleAbilityScore: monotont ikke-faldende i enhver enkelt evne i d
 
 // ── #4914: feltets antals-fordel i massefinalen ──────────────────────────────
 
-test("bunchCatchWindowSeconds: 0 uden antals-fordel, fuldt vindue ved referenceforholdet, monotont derimellem", () => {
+test("bunchCatchWindowSeconds: 0 uden antals-fordel, fuldt vindue ved referenceforholdet, monotont derimellem", async () => {
   assert.equal(bunchCatchWindowSeconds(10, 10, 120, 2), 0, "lige store grupper => ingen antals-fordel");
   assert.equal(bunchCatchWindowSeconds(5, 10, 120, 2), 0, "faerre jagende end flygtende => ingen antals-fordel");
   assert.equal(bunchCatchWindowSeconds(20, 10, 120, 2), 120, "referenceforholdet giver det fulde vindue");
@@ -360,7 +360,7 @@ test("bunchCatchWindowSeconds: 0 uden antals-fordel, fuldt vindue ved referencef
   assert.equal(bunchCatchWindowSeconds(0, 10, 120, 2), 0);
   assert.equal(bunchCatchWindowSeconds(10, 0, 120, 2), 0);
 
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.integer({ min: 1, max: 400 }),
       fc.integer({ min: 1, max: 400 }),
@@ -500,7 +500,7 @@ test("finaleHook (#4914): et stort nok forspring koerer stadig hjem paa fladt (s
   assert.ok(breakIds.includes(String(decided.params.winner_rider_id)));
 });
 
-test("isBunchSizedChaseGroup: andel af feltet med absolut gulv — navnet paa gruppen er irrelevant", () => {
+test("isBunchSizedChaseGroup: andel af feltet med absolut gulv — navnet paa gruppen er irrelevant", async () => {
   const { bunchCatchMinFieldFraction: frac, bunchCatchMinRiders: floor } = FINALE_EXTRA_TUNING;
   assert.equal(isBunchSizedChaseGroup(3, 4, frac, floor), false, "3 mand er aldrig feltet — det absolutte gulv bider i et lille felt");
   assert.equal(isBunchSizedChaseGroup(1, 180, frac, floor), false);
@@ -509,7 +509,7 @@ test("isBunchSizedChaseGroup: andel af feltet med absolut gulv — navnet paa gr
   assert.equal(isBunchSizedChaseGroup(0, 180, frac, floor), false);
   assert.equal(isBunchSizedChaseGroup(50, 0, frac, floor), false, "uden et felt findes der ingen andel");
   // Monotoni: flere ryttere maa aldrig fjerne en gruppes status som "feltet".
-  fc.assert(
+  await fc.assert(
     fc.property(fc.integer({ min: 1, max: 400 }), fc.integer({ min: 0, max: 400 }), fc.integer({ min: 1, max: 400 }), (count, extra, field) => {
       if (isBunchSizedChaseGroup(count, field, frac, floor)) {
         assert.equal(isBunchSizedChaseGroup(count + extra, field, frac, floor), true);
@@ -847,8 +847,8 @@ test("finaleHook (#5812 kontrakt, invariant #4971): hver samlet gruppe udsender 
   assert.equal(merges.length, 3, "praecis én per samlet gruppe (én placeringsgruppe paa en massefinale)");
 });
 
-test("computeFinaleAbilityScore: monotont ikke-faldende i W'-reserve", () => {
-  fc.assert(
+test("computeFinaleAbilityScore: monotont ikke-faldende i W'-reserve", async () => {
+  await fc.assert(
     fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), (r1, r2) => {
       const [lower, higher] = r1 <= r2 ? [r1, r2] : [r2, r1];
       const ab = abilities();
@@ -955,8 +955,8 @@ test("#5580 tabellerne: push er ikke-faldende op ad trappen, knaek er 0 paa de l
   }
 });
 
-test("#5580 computeFinaleAbilityScore: monotont ikke-faldende i reserven paa ALLE fem trin (fast-check, 200 runs)", () => {
-  fc.assert(
+test("#5580 computeFinaleAbilityScore: monotont ikke-faldende i reserven paa ALLE fem trin (fast-check, 200 runs)", async () => {
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 1, noNaN: true }),
       fc.double({ min: 0, max: 1, noNaN: true }),
