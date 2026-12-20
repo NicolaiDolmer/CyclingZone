@@ -11,6 +11,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { FUTURE, PROD_TRIGGERS, SCHEMA } from "./__fixtures__/auctionNoFall9390Db.js";
+import { createPgFixtureClient } from "./testdb/createPgFixtureClient.js";
+import { enforceTeamSquadCompliance } from "./squadEnforcement.js";
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const BUYER = id(1);
@@ -102,6 +104,58 @@ function expectOpenThenClosed(mode, outcome, blockedBy) {
 }
 
 const balance = async (db, team) => Number((await db.query("SELECT balance FROM public.teams WHERE id = $1", [team])).rows[0].balance);
+
+for (const mode of ["off", "on"]) {
+  test(`#9618 (${mode}): tvangssalg krediterer kun en flyttet rytter, også ved genkørsel`, async (t) => {
+    const db = await setup(t, mode);
+    await db.exec(`
+      ALTER TABLE teams ADD name text;
+      ALTER TABLE riders ADD firstname text, ADD lastname text, ADD acquired_at date, ADD created_at date;
+      CREATE TABLE races(id uuid, race_type text, status text, stages_completed int);
+      CREATE TABLE transfer_listings(rider_id uuid, status text);
+    `);
+    const newest = id(71), older = id(72);
+    await db.query(`INSERT INTO riders(id, team_id, squad, market_value, acquired_at) VALUES
+      ($1, $3, 'senior', 100, '2026-12-19'), ($2, $3, 'senior', 200, '2026-12-18')`, [newest, older, SELLER]);
+    const startAuction = (rider, status) => db.query(`INSERT INTO auctions
+      (id, rider_id, seller_team_id, current_bidder_id, status, current_price, starting_price)
+      VALUES (gen_random_uuid(), $1, $2, $3, $4, 100, 100)`, [rider, SELLER, BUYER, status]);
+    let lateAuction = mode === "on";
+    if (!lateAuction) await startAuction(newest, "active");
+    const client = createPgFixtureClient({
+      async query(sql, params) {
+        // Auktionen starter efter udvælgelsen, lige før den rigtige UPDATE.
+        if (lateAuction && sql.startsWith('UPDATE "riders"')) {
+          lateAuction = false;
+          await startAuction(newest, "extended");
+        }
+        return db.query(sql, params);
+      },
+    }, { rpcQueries: {
+      increment_balance_with_audit: p => ["SELECT increment_balance_with_audit($1,$2,$3) AS result",
+        [p.p_team_id, p.p_delta, p.p_finance_payload]],
+    } });
+    // Ingen løbstilmeldinger i denne prøve. Klienten understøtter ikke PostgREST-joinet.
+    const supabase = { ...client, from: table => table === "race_entries"
+      ? { select() { return this; }, eq() { return this; }, data: [], error: null }
+      : client.from(table) };
+    const run = () => enforceTeamSquadCompliance({
+      supabase, teamId: SELLER, windowId: id(73), limitsOverride: { min: 0, max: 1 },
+      now: new Date("2026-12-20T12:00:00Z"),
+    });
+    const credits = async () => (await db.query("SELECT amount::int FROM finance_transactions WHERE type = 'auto_squad_sale'")).rows;
+    if (lateAuction) {
+      const before = await balance(db, SELLER);
+      await assert.rejects(run, /rider_on_auction_9390/);
+      assert.equal(await balance(db, SELLER), before);
+      assert.deepEqual(await credits(), []);
+    }
+    assert.deepEqual((await run()).sales.map(s => s.riderId), [older]);
+    assert.equal((await run()).code, "within_limits");
+    assert.deepEqual((await db.query("SELECT id FROM riders WHERE team_id = $1", [SELLER])).rows, [{ id: newest }]);
+    assert.deepEqual(await credits(), [{ amount: 200 }]);
+  });
+}
 
 for (const mode of MODES) {
   test(`#9390 hole 1 (${mode}): a debit cannot spend the money locked in a lead`, async (t) => {

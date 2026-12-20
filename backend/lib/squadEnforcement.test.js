@@ -62,6 +62,14 @@ function createMockSupabase(initialState) {
   }
 
   function from(table) {
+    if (table === "auctions") {
+      let rows = initialState.auctions || [];
+      return {
+        select() { return this; },
+        in(col, values) { rows = rows.filter(row => values.includes(row[col])); return this; },
+        then(resolve) { resolve({ data: rows, error: null }); },
+      };
+    }
     if (table === "teams") return teamsTable();
     if (table === "riders") return ridersTable();
     if (table === "season_standings") return seasonStandingsTable();
@@ -190,14 +198,18 @@ function createMockSupabase(initialState) {
         return builder;
       },
       update(payload) {
+        const filters = {};
         return {
-          eq(col, val) {
-            const rider = state.riders.find(r => r[col] === val);
+          eq(col, val) { filters[col] = val; return this; },
+          select() { return this; },
+          single() { return this; },
+          then(resolve) {
+            const rider = state.riders.find(r => Object.entries(filters).every(([k, v]) => r[k] === v));
             if (rider) {
               Object.assign(rider, payload);
               state.riderUpdates.push({ id: rider.id, payload });
             }
-            return Promise.resolve({ data: null, error: null });
+            resolve({ data: rider, error: rider ? null : { message: "No matching rider" } });
           },
         };
       },
@@ -521,6 +533,37 @@ function createMockSupabase(initialState) {
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
+
+test("#9618: ingen salgskandidater uden for auktion → udskyd salg og bevar bøden", async () => {
+  const supabase = createMockSupabase({
+    teams: [{ id: "t1", user_id: "u1", balance: 500_000 }],
+    riders: [{ id: "r1", team_id: "t1", market_value: 100 }],
+    auctions: [{ rider_id: "r1", status: "extended" }],
+  });
+  const result = await enforceTeamSquadCompliance({
+    supabase, teamId: "t1", limitsOverride: { min: 0, max: 0 }, now: new Date("2026-12-20T12:00:00Z"),
+  });
+  assert.deepEqual(result.sales, []);
+  assert.equal(result.salesDeferredByRacing, 1);
+  assert.equal(supabase.state.teams[0].balance, 500_000 - SQUAD_FINE_AMOUNT);
+});
+
+test("#9618: auto-køb springer auktioner over blandt både frie og AI-ejede ryttere", async () => {
+  const supabase = createMockSupabase({
+    teams: [{ id: "t1", user_id: "u1", balance: 500_000 }, { id: "ai", is_ai: true }],
+    riders: [
+      { id: "free", team_id: null, market_value: 100 },
+      { id: "listed", team_id: "ai", market_value: 200 },
+      { id: "available", team_id: "ai", market_value: 300, salary: 100, contract_end_season: 7 },
+    ],
+    auctions: [{ rider_id: "free", status: "active" }, { rider_id: "listed", status: "extended" }],
+    seasons: [{ id: "s1", status: "active", number: 3 }],
+  });
+  const result = await enforceTeamSquadCompliance({
+    supabase, teamId: "t1", limitsOverride: { min: 1, max: 2 }, now: new Date("2026-12-20T12:00:00Z"),
+  });
+  assert.deepEqual(result.purchases.map(p => p.riderId), ["available"]);
+});
 
 test("enforceTeamSquadCompliance: hold inden for limits → no-op", async () => {
   const supabase = createMockSupabase({

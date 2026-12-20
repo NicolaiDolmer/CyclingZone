@@ -801,6 +801,11 @@ Sidstnævnte blokerer bevidst **ikke** på "rytteren er ønsket i andres bytteti
 kunne enhver låse andres ryttere ude af markedet ved at sende byttetilbud
 (`auctionRules.js:100-104`).
 
+Ved vinduesluk bruger `squadEnforcement.js` også `getActiveAuctionRiderIds`.
+Automatiske køb og salg springer aktive og forlængede auktioner over uanset
+`auction_no_fall_9390`. Manglende salgskandidater udskyder salget som ved
+etapeløb. Holdet krediteres først efter bekræftet ejerskifte (#9618 F4).
+
 ### 11.2 Øvrige start-gates (`getAuctionStartIssue`, `auctionRules.js:12-33`)
 
 - `rider_retired` - pensionerede ryttere kan ikke auktioneres.
