@@ -62,6 +62,7 @@ Arkiv = live verificeret over 7 dage foer registrets nyeste dato, og retired: ku
 |Catch-up via racing (`race-day-catchup`)|dormant|`race_day_catchup_enabled`|[TRAINING_RULES](TRAINING_RULES.md)|#6950|2026-10-25|Ejer, med Udvikling 2.0.|
 |Race day role base day (`race-day-role-base-day`)|dormant|`race_day_role_base_day_enabled`|[TRAINING_RULES](TRAINING_RULES.md)|#6110|2026-11-03|#5950 løsning A (ejer 3/11), underkontakt til race-day-role-yield. Off.|
 |Injuries heal over the off-season (`season-injury-reset`)|building|`season_injury_reset_mode`|[TRAINING_RULES](TRAINING_RULES.md)|#5865|2026-11-25|Prod 25/11: season_injury_reset_mode = clear. Selve nulstillingen efterprøves ved S5→S6.|
+|One race day, one use (`training-race-slot-guard`)|building|-|[TRAINING_RULES](TRAINING_RULES.md)|#9248|2026-12-17|Nøgle training_race_slot_guard_9248, seedet off. Tændes efter ejerens ja (#9472).|
 
 ## academy
 

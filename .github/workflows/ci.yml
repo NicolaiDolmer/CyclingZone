@@ -258,6 +258,22 @@ jobs:
           CZ9504_PG_PORT: auto
           CZ9504_REQUIRE_NATIVE: "1"
         run: node --test --test-reporter=spec lib/testdb/clearMarkInSelection9504.pg.test.js
+      # #9248: samtidighed kraever en rigtig server. PostgreSQL 17 er installeret i trinnet ovenfor.
+      - name: Test race-day slot guard with concurrent writers on PostgreSQL 17 (#9248)
+        if: matrix.shard == 2
+        timeout-minutes: 10
+        env:
+          RACE_SLOT_PG_PORT: "54836"
+          RACE_SLOT_REQUIRE_NATIVE: "1"
+        run: |
+          set -euo pipefail
+          bin=/usr/lib/postgresql/17/bin
+          data=$(mktemp -d)
+          "$bin/initdb" -D "$data" -U postgres -A trust -E UTF8 >/dev/null
+          "$bin/pg_ctl" -D "$data" -l "$data/server.log" -w \
+            -o "-p $RACE_SLOT_PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$data -c max_connections=160" start
+          trap '"$bin/pg_ctl" -D "$data" -m immediate stop' EXIT
+          node --test --test-reporter=spec lib/trainingRaceSlot9248.pg17.test.js
 
       # Bruger PostgreSQL 17 fra #9302-trinnet. Lukning og debitering venter paa et bud under vejs (#9390).
       - name: Run auction no-fall races on PostgreSQL 17 (#9390)
