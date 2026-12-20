@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLE_PREF_KEYS } from "../lib/tableRegistry.ts";
+import { ABILITY_KEYS } from "../lib/abilities.js";
+import { mobileColumnsStorageKey, normalizeMobileColumnKeys } from "../components/ui/mobileTableColumns.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "TeamProfilePage.jsx"), "utf8");
@@ -33,7 +35,7 @@ test("rækkerne tegnes først, når motoren er valgt, så tabellen aldrig skifte
 test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   const call = code.match(/<EngineDataTable[\s\S]*?\n {16}\/>/);
   assert.ok(call, "kaldet til EngineDataTable skal findes");
-  assert.match(call[0], /hiddenColumns=\{standard \? accountColumns\.hidden : null\}/, "skjulte kolonner gives til TanStacks kolonnesynlighed");
+  assert.match(call[0], /hiddenColumns=\{standard \? withoutLocked\(sheetColumns, accountColumns\.hidden\) : null\}/, "kun ulåste kolonner må skjules i TanStack");
   assert.match(call[0], /sort=\{tableSort\.key\}/);
   assert.match(call[0], /sortDir=\{tableSort\.dir\}/);
   assert.match(call[0], /onSort=\{handleSort\}/);
@@ -46,7 +48,7 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /const standard = tableEngine\.on && !isMobile;/);
   assert.match(code, /key: "name",[\s\S]{0,120}?sticky: true/, "navnet står fast i venstre kant");
   assert.match(code, /mobileDefaults=\{\["value", "climbing", "sprint"\]\}/, "telefonens tre datakolonner (D-047) er uændrede");
-  assert.match(code, /render: \(r\) => \(standard\s+\? <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} appearance="line" className="whitespace-nowrap" \/>\s+: <RiderTypeBadge primaryType=\{r\.primary_type\} secondaryType=\{r\.secondary_type\} stacked \/>\)/, "rollen er almindelig tekst på standarden (#9447 Fælles 4), som før uden for den");
+  assert.match(code, /render: \(r\) => \(standard\s+\? <RiderTypeBadge [^>]*appearance="line" [^>]*\/>\s+: <RiderTypeBadge [^>]*stacked \/>\)/, "rollen er almindelig tekst på standarden (#9447 Fælles 4), som før uden for den");
   assert.match(code, /toolbar=\{!standard && hasTransfers && \(/, "uden for standarden står trupvalget som før over tabellen");
   assert.match(code, /choices: hasTransfers \? \[\{\s+key: "squad_view",/, "på standarden står trupvalget i titellinjen");
 });
@@ -54,16 +56,36 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
 test("kolonnearket kender hver kolonne i tabellen; kun navnet er låst", () => {
   const tableBlock = code.slice(code.indexOf("const squadColumns = ["), code.indexOf("const sheetLabels = {"));
   const sheetBlock = code.slice(code.indexOf("const SHEET_COLUMNS = ["), code.indexOf("const SHEET_KEYS"));
-  const keysIn = (block: string) => [...block.matchAll(/\bkey: "([a-z_]+)"/g)].map((m) => m[1]).sort();
+  const keysIn = (block: string) => [...block.matchAll(/\bkey: "([a-z_]+)"/g)].map((m) => m[1]);
   assert.ok(tableBlock.length > 0 && sheetBlock.length > 0);
   assert.deepEqual(keysIn(sheetBlock), keysIn(tableBlock), "arket og tabellen skal have de samme faste kolonner");
-  assert.deepEqual(keysIn(sheetBlock), ["age", "badges", "name", "nation", "type", "value"]);
+  assert.deepEqual(keysIn(tableBlock), ["nation", "name", "badges", "age", "type", "value"]);
+  assert.match(code, /columns=\{squadColumns\}/);
   // Evnerne kommer i begge lister fra den delte STATS.
   assert.match(tableBlock, /\.\.\.STATS\.map\(/);
   assert.match(sheetBlock, /\.\.\.STATS\.map\(\(\{ key \}\) => \(\{ key, group: "abilities" \}\)\)/);
   assert.match(code, /label: sheetLabels\[c\.key\] \?\? tRider\(`racePreview\.derived\.\$\{c\.key\}`\)/, "evnernes navne kommer fra rytterens ordbog");
   const locked = [...sheetBlock.matchAll(/\{ key: "([a-z_]+)"[^}]*locked: true \}/g)].map((m) => m[1]);
   assert.deepEqual(locked, ["name"]);
+});
+
+test("telefonens kolonner giver samme lagernøgle som før og bevarer valgets rækkefølge", () => {
+  const start = code.indexOf("const squadColumns = [");
+  const fixed = code.slice(start, code.indexOf("...STATS.map", start));
+  const columns = fixed.split(/(?=\bkey: ")/).slice(1).map(block => ({
+    key: block.split('"')[1],
+    sticky: block.includes("sticky: true"),
+    fold: block.includes("fold: true"),
+  }));
+  const all = [...columns, ...ABILITY_KEYS.map(key => ({ key }))];
+  assert.equal(mobileColumnsStorageKey(all), "cz:table-cols:v2:16ysc9r");
+  const saved = ["climbing", "sprint", "tempo"];
+  assert.deepEqual(normalizeMobileColumnKeys(saved, all, ["value", "climbing", "sprint"]), saved);
+});
+
+test("kun standardens trup får den brede ramme og kan bryde lange navne", () => {
+  assert.match(code, /const profileWidth = standard && activeTab === "squad"\s+\? "max-w-\[1600px\] px-4"/);
+  assert.match(code, /<RiderLink[^>]*standard \? " whitespace-normal wrap-anywhere" : ""/);
 });
 
 test("evnerne står som matrix med den fælles brik på standarden (TASTE P22)", () => {

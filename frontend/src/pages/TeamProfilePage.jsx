@@ -46,6 +46,7 @@ import {
 import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
+import { withoutLocked } from "../components/ui/dataTable/tanstackTableModel.ts";
 import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { TEAM_PROFILE_TABS as TABS, resolveTeamProfileTab } from "../lib/teamProfileTabs.js";
@@ -100,16 +101,14 @@ export default function TeamProfilePage() {
   // #9329 (TASTE P25): truppen på tabelstandarden bag `tanstack_table_9074`.
   // Slukket = den nuværende DataTable, uændret. Tændt = den fælles TanStack-tabel
   // (EngineDataTable), og på computeren (`standard`) desuden standardens form:
-  // én linje pr. celle, evne-matrix, trupvalget i titellinjen og kolonnearket.
+  // hele navne, evne-matrix, trupvalget i titellinjen og kolonnearket.
   // Telefonen (D-047) er uændret i begge tilstande.
   const tableEngine = useTanstackTableEngine();
   const isMobile = useIsMobileViewport();
   const standard = tableEngine.on && !isMobile;
   // Kolonnearkets valg (skjulte kolonnenøgler) gemmes på kontoen under
   // `table_hidden_columns_team_profile` og går gennem TanStacks kolonnesynlighed.
-  // Backendens allowliste får nøglen i den fælles PR (#9466); indtil da afviser
-  // serveren den, og valget lever i den lokale kopi på enheden. Slukket eller
-  // på telefon hentes intet. Holdprofilen har intet gammelt valg på enheden.
+  // Telefonen beholder DataTables lokale valg, også når kontakten tændes.
   const accountColumns = useAccountColumnChoice("table_hidden_columns_team_profile", SHEET_KEYS, null, standard);
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
@@ -382,10 +381,10 @@ export default function TeamProfilePage() {
         const hasSecondary = r.secondary_type && r.secondary_type !== r.primary_type;
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
-      // Standarden: én linje pr. celle, så rollen står på én linje.
-      // #9447 Fælles 4 (ejer 17/12): naturlig rolle er almindelig tekst på standarden.
+      // #9447: almindelig tekst. Lange oversættelser må bryde mellem ord,
+      // så fx to spanske roller ikke skubber evnerne ud af rammen.
       render: (r) => (standard
-        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="whitespace-nowrap" />
+        ? <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance="line" className="inline-block w-max max-w-56 whitespace-normal" />
         : <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />),
     },
     {
@@ -609,7 +608,7 @@ export default function TeamProfilePage() {
                    profilen tegnes straks, som på Mit hold. */
                 <EngineDataTable
                   engine={tableEngine}
-                  hiddenColumns={standard ? accountColumns.hidden : null}
+                  hiddenColumns={standard ? withoutLocked(sheetColumns, accountColumns.hidden) : null}
                   titleBar={standard ? {
                     page: "team_profile",
                     columns: columnSheet,

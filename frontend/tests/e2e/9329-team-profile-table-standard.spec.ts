@@ -22,7 +22,7 @@ function mockRider(i: number, over: Record<string, unknown> = {}) {
   return {
     id: `tp-rider-${i}`,
     // Også et navn, der ikke kan stå på én linje i navnekolonnen.
-    firstname: i === 20 ? "Frederik Christian Alexander" : FIRST[i % FIRST.length],
+    firstname: i === 10 ? "Frederik Christian Alexander" : FIRST[i % FIRST.length],
     lastname: `${LAST[i % LAST.length]} ${i + 1}`,
     birthdate: `${1994 + (i % 8)}-03-0${1 + (i % 9)}`,
     nationality_code: ["dk", "se", "no", "nl", "fr"][i % 5],
@@ -45,9 +45,14 @@ function mockRider(i: number, over: Record<string, unknown> = {}) {
 const SQUAD = Array.from({ length: ROW_COUNT }, (_, i) => mockRider(i, i === 3 ? { pending_team_id: "team-other" } : {}));
 const INCOMING = [mockRider(40, { firstname: "Karl", lastname: "Kommende" })];
 
-async function openTeamProfile(page: Page, tableSwitch: boolean) {
+async function openTeamProfile(page: Page, tableSwitch: boolean, hidden?: string) {
   await installNetworkMocks(page);
   await stabilizePage(page);
+  if (hidden) {
+    await page.route("**/api/me/ui-prefs", (route) => json(route, {
+      prefs: { table_hidden_columns_team_profile: hidden }, available: true,
+    }));
+  }
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: tableSwitch } }));
   await page.route("**/rest/v1/riders**", (route) => {
     const url = decodeURIComponent(route.request().url());
@@ -63,10 +68,10 @@ async function openTeamProfile(page: Page, tableSwitch: boolean) {
 
 async function enableTableAndReload(page: Page) {
   await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: true } }));
-  // Kun motorens gamle svar skal glemmes. Bevar spillerens faktiske kolonnevalg.
-  await page.evaluate((key) => localStorage.removeItem(key), ENGINE_CACHE_KEY);
+  // Det friske svar huskes til næste besøg, når de gamle rækker allerede er tegnet.
   await page.reload();
   await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), ENGINE_CACHE_KEY)).toBe("1");
+  await page.reload();
   await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
 }
 
@@ -76,25 +81,48 @@ const firstNames = (page: Page, count = 2) => page.locator("tbody tr").evaluateA
 test.describe("computer", () => {
   test.skip(({ isMobile }) => isMobile, "standardens ramme gælder computeren");
 
+  async function checkFit(page: Page, columnCount: number, language: string) {
+    const table = page.locator('[data-table-engine="tanstack"] table');
+    await expect(table).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(table.locator("tbody tr a")).toHaveText(SQUAD.map(r => `${r.firstname} ${r.lastname}`));
+    const overflow = await table.evaluate((el) => {
+      const frame = el.parentElement!;
+      // En afkortet tekst inde i en celle kan have eget overflow uden at gøre cellen bredere.
+      const clipped = (node: Element) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth;
+      const cells = [...el.querySelectorAll("th, td")];
+      return {
+        page: document.documentElement.scrollWidth - window.innerWidth,
+        table: frame.scrollWidth - frame.clientWidth,
+        count: cells.length,
+        cells: cells.filter(cell => clipped(cell) || [...cell.querySelectorAll("*:not(.sr-only)")].some(clipped))
+          .map(cell => cell.textContent),
+      };
+    });
+    expect(overflow, language).toEqual({ page: 0, table: 0, count: (ROW_COUNT + 1) * columnCount, cells: [] });
+  }
+
   test("1440 px: alle standardkolonner fra den slukkede tabel står i samme rækkefølge uden beskæring", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openTeamProfile(page, false);
     const before = await headerTexts(page);
     expect(before).toEqual(["Nation", "Rytter", "Status", "Alder", "Naturlig rolle", "Værdi", ...ABILITY_KEYS.map(key => ABILITY_SHORT[key])]);
     await enableTableAndReload(page);
-    const table = page.locator('[data-table-engine="tanstack"] table');
-    await expect(table).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
     expect(await headerTexts(page)).toEqual(before);
-    const overflow = await table.evaluate((el) => {
-      const frame = el.parentElement!;
-      return {
-        page: document.documentElement.scrollWidth - window.innerWidth,
-        table: frame.scrollWidth - frame.clientWidth,
-        cells: [...el.querySelectorAll("th, td")].filter(cell => cell.scrollWidth > cell.clientWidth).map(cell => cell.textContent),
-      };
-    });
-    expect(overflow).toEqual({ page: 0, table: 0, cells: [] });
+    await checkFit(page, before.length, "da");
+    for (const language of ["en", "es", "fr", "nl"]) {
+      await page.evaluate(lang => sessionStorage.setItem("e2e_lang", lang), language);
+      await page.reload();
+      await checkFit(page, before.length, language);
+    }
+  });
+
+  test("et gammelt kontovalg kan skjule alder, men aldrig rytterens navn", async ({ page }) => {
+    await openTeamProfile(page, true, "name,age");
+    await expect.poll(() => headerTexts(page)).not.toContain("Alder");
+    expect(await headerTexts(page)).toContain("Rytter");
+    expect(await firstNames(page)).toEqual(["Asta Alfa 1", "Bo Bravo 2"]);
   });
 
   test("slukket kontakt: holdprofilen tegner den nuværende tabel uden standardens ramme", async ({ page }) => {
@@ -322,10 +350,16 @@ test.describe("telefon", () => {
   test("390 px: et gemt kolonnevalg overlever skiftet til tændt kontakt", async ({ page }) => {
     await openTeamProfile(page, false);
     await page.getByRole("button", { name: "TMP", exact: true }).click();
+    const stored = () => page.evaluate(() => localStorage.getItem("cz:table-cols:v2:16ysc9r"));
+    const choice = await stored();
+    expect(JSON.parse(choice ?? "null")).toEqual(["climbing", "sprint", "tempo"]);
+    // Sammenlign to genbesøg. Mens vælgeren er åben, er chiprækkens orden frosset.
+    await page.reload();
+    await expect.poll(() => headerTexts(page)).toEqual(["Rytter", "CLM", "TMP", "SPR"]);
     const saved = await snapshot(page);
-    expect(saved.headers).toEqual(["Rytter", "CLM", "TMP", "SPR"]);
     await enableTableAndReload(page);
     await expect.poll(() => headerTexts(page)).toEqual(saved.headers);
+    expect(await stored()).toBe(choice);
     expect(await snapshot(page)).toEqual(saved);
   });
 });
