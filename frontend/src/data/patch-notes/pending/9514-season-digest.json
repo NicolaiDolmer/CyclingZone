@@ -3,8 +3,7 @@
     {
       "category": "improved",
       "audience": "player",
-      "rollout": "beta",
-      "flag": "season_digest_9514",
+      "rollout": "live",
       "topic": "Inbox",
       "area": "interface",
       "en": {
