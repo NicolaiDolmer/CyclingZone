@@ -45,13 +45,19 @@ test.describe("slukket kontakt", () => {
 });
 
 test("potentiale viser ét skøn for egne ryttere og intet tal for uscoutede", async ({ page }) => {
-  await openRiders(page, { flags: STANDARD_ON });
-  const estimate = table(page).locator("[data-potential-value]").first();
+  await openRiders(page, { flags: STANDARD_ON, riders: 2 });
+  // På telefon er navn og data i hver sin tabel med samme rækkeindeks.
+  const riderRow = async (name: RegExp) => {
+    const row = table(page).locator("tr[data-row-index]").filter({ has: page.getByRole("link", { name }) });
+    const index = await row.getAttribute("data-row-index");
+    return table(page).locator(`tr[data-row-index='${index}']`);
+  };
+  const estimate = (await riderRow(/Testesen/)).locator("[data-potential-value]");
   await expect(estimate).toBeVisible();
   await expect(estimate).toHaveText("74");
-  const hidden = table(page).getByTestId("potential-estimate-unscouted").first();
-  await expect(hidden).toBeVisible();
-  await expect(hidden).not.toContainText(/\d/);
+  const unscouted = await riderRow(/Prøvdahl/);
+  await expect(unscouted.getByTestId("potential-estimate-unscouted")).toBeVisible();
+  await expect(unscouted.locator("[data-potential-value]")).toHaveCount(0);
 });
 
 test.describe("computer", () => {
