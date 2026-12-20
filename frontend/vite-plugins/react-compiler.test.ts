@@ -9,9 +9,10 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+// @ts-expect-error -- @babel/core har ingen typer i projektet (kun en transitiv afhængighed).
 import { transformSync } from "@babel/core";
-import { build, loadConfigFromFile } from "vite";
-import { REACT_COMPILER_MODE_FILE, reactCompilerMode, reactCompilerModeMarker, reactCompilerPlugin } from "./react-compiler.js";
+import { build, loadConfigFromFile, type Plugin } from "vite";
+import { REACT_COMPILER_MODE_FILE, reactCompilerMode, reactCompilerModeMarker, reactCompilerPlugin } from "./react-compiler.ts";
 
 test("standarden er annotation; kun off, ui og all genkendes", () => {
   assert.equal(reactCompilerMode({}), "annotation");
@@ -31,14 +32,14 @@ test("off giver intet plugin, de andre giver Babel-pluginet", () => {
 
 // Selve compilerens annotation-tilstand: uden direktiv røres komponenten ikke,
 // med "use memo" memoiseres den. Samme Babel-plugin og samme valg som bygget.
-const compile = (code, compilationMode) =>
+const compile = (code: string, compilationMode: string) =>
   transformSync(code, {
     filename: "/src/Example.jsx",
     babelrc: false,
     configFile: false,
     parserOpts: { plugins: ["jsx"] },
     plugins: [["babel-plugin-react-compiler", { panicThreshold: "none", compilationMode }]],
-  }).code;
+  })?.code ?? "";
 
 test("annotation kompilerer kun komponenter med \"use memo\"", () => {
   const plain = "export function Row({ name }) { return <td>{name}</td>; }";
@@ -63,27 +64,28 @@ const FIXTURE = [
 ].join("\n");
 const COMPONENTS = ["Plain", "Opted"];
 
-const fixturePlugin = {
+const fixturePlugin: Plugin = {
   name: "cz-compiler-fixture",
   enforce: "pre",
-  resolveId: (id) => (id.replaceAll("\\", "/").endsWith("src/__compiler_fixture__.jsx") ? FIXTURE_ID : null),
-  load: (id) => (id === FIXTURE_ID ? FIXTURE : null),
+  resolveId: (id: string) => (id.replaceAll("\\", "/").endsWith("src/__compiler_fixture__.jsx") ? FIXTURE_ID : null),
+  load: (id: string) => (id === FIXTURE_ID ? FIXTURE : null),
 };
 
-function componentBody(code, name) {
+function componentBody(code: string, name: string): string {
   const start = code.indexOf(`function ${name}(`);
   assert.ok(start !== -1, `${name} mangler i bygget`);
   const next = COMPONENTS.map((other) => code.indexOf(`function ${other}(`, start + 1)).filter((i) => i > start);
   return code.slice(start, next.length ? Math.min(...next) : undefined);
 }
 
-async function configPlugins(mode) {
+async function configPlugins(mode: string | undefined): Promise<Plugin[]> {
   const before = process.env.CZ_REACT_COMPILER;
   if (mode === undefined) delete process.env.CZ_REACT_COMPILER;
   else process.env.CZ_REACT_COMPILER = mode;
   try {
     const loaded = await loadConfigFromFile({ command: "build", mode: "production" }, path.join(ROOT, "vite.config.js"), ROOT, "silent");
-    const plugins = (await Promise.all((loaded?.config.plugins ?? []).flat(Infinity))).flat(Infinity).filter(Boolean);
+    const configured = (loaded?.config.plugins ?? []) as unknown[];
+    const plugins = (await Promise.all(configured.flat(Infinity))).flat(Infinity).filter(Boolean) as Plugin[];
     return plugins.filter((p) => p.name === "@rolldown/plugin-babel" || String(p.name).startsWith("vite:react"));
   } finally {
     if (before === undefined) delete process.env.CZ_REACT_COMPILER;
@@ -91,8 +93,8 @@ async function configPlugins(mode) {
   }
 }
 
-async function compiledInBuild(mode) {
-  const result = {};
+async function compiledInBuild(mode: string | undefined): Promise<Record<string, string[]>> {
+  const result: Record<string, string[]> = {};
   for (const target of ["client", "ssr"]) {
     const output = await build({
       configFile: false,
@@ -108,13 +110,13 @@ async function compiledInBuild(mode) {
         rollupOptions: { external: [/^react(\/|$)/, /^react-dom/] },
       },
     });
-    const chunks = (Array.isArray(output) ? output : [output]).flatMap((o) => o.output);
+    const chunks = (Array.isArray(output) ? output : [output]).flatMap((o) => ("output" in o ? o.output : []));
     const code = chunks.filter((c) => c.type === "chunk").map((c) => c.code).join("\n");
     // Compilerens cache-funktion importeres som `c` (evt. omdøbt) fra
     // react/compiler-runtime; en kompileret komponent kalder den i sin krop.
     const runtime = code.match(/import\s*\{\s*c(?:\s+as\s+([\w$]+))?\s*\}\s*from\s*["']react\/compiler-runtime["']/);
     // Alle regex-specialtegn escapes (et omdøbt navn kan indeholde flere $).
-    const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const cache = runtime ? new RegExp(`\\b${escapeRegExp(runtime[1] || "c")}\\(`) : null;
     result[target] = COMPONENTS.filter((name) => cache !== null && cache.test(componentBody(code, name)));
   }
@@ -133,9 +135,15 @@ test("vite build: off kompilerer ingen, all kompilerer begge i klienten og ingen
 test("tilstandsmærket skrives kun i e2e-bygget", () => {
   assert.equal(reactCompilerModeMarker({ env: {} }), null);
   assert.equal(reactCompilerModeMarker({ env: { VITE_E2E: "0" } }), null);
-  const emitted = [];
+  const emitted: unknown[] = [];
   const marker = reactCompilerModeMarker({ env: { VITE_E2E: "1", CZ_REACT_COMPILER: "all" } });
-  marker.generateBundle.call({ emitFile: (file) => emitted.push(file) });
+  assert.ok(marker);
+  // Hookene kaldes direkte med netop det, de bruger.
+  const hooks = marker as unknown as {
+    generateBundle: (this: { emitFile: (file: unknown) => void }) => void;
+    applyToEnvironment: (environment: { name: string }) => boolean;
+  };
+  hooks.generateBundle.call({ emitFile: (file) => emitted.push(file) });
   assert.deepEqual(emitted, [{ type: "asset", fileName: REACT_COMPILER_MODE_FILE, source: "all" }]);
-  assert.equal(marker.applyToEnvironment({ name: "ssr" }), false);
+  assert.equal(hooks.applyToEnvironment({ name: "ssr" }), false);
 });
