@@ -153,12 +153,13 @@ export async function runWave(options, supplied = {}) {
         const track = prepared[next++];
         const row = { issue: track.issue, branch: track.branch, worktree: track.worktree, state: 'running', reviews: 0, startedAt: deps.now() };
         results.push(row); checkpoint('pending');
-        let terminationUnconfirmed = false;
+        let writerStarted = false, terminationUnconfirmed = false;
         try {
           // Recheck live state directly before every writer, including a fixer.
           // No PR-count re-check: the shared cap was removed (ejer-beslutning
           // 22/9, #5510). The per-machine lane cap (#6615) and the verify semaphore (2) remain the brake.
           await deps.prefilter(track, context);
+          writerStarted = true;
           row.worker = await deps.runAgent('worker', track, context);
           if (row.worker?.status !== 'ready') throw Error('Worker reported blocked or invalid result');
           row.evidence = await deps.validateResult(track, context);
@@ -185,14 +186,17 @@ export async function runWave(options, supplied = {}) {
         // A blocked writer can still leave an open draft. Check live, after
         // the last child stopped, before handing its files back to the queue.
         try {
-          if (row.state === 'ready' || (row.state === 'blocked' && !terminationUnconfirmed && await deps.hasOpenPr(track))) {
+          if (row.state === 'blocked' && writerStarted && !terminationUnconfirmed) row.openPr = await deps.hasOpenPr(track);
+          if (row.state === 'ready' || row.openPr) {
+            row.finishedAt = deps.now();
+            checkpoint('pending');
             finishTracks(runDir, wave.waveId, [track.branch]);
           }
         } catch (error) {
           row.state = 'blocked';
           row.finishError = error.message;
         }
-        row.finishedAt = deps.now();
+        row.finishedAt ??= deps.now();
         checkpoint('pending');
       }
     }
@@ -244,7 +248,7 @@ export async function runAgent(role, track, context) {
     ? `READ-ONLY independent review. Read the brief below, inspect git diff ${track.reviewBase || track.base}...HEAD and tests. Do not trust the worker's summary. Check scope, ownership, requirements, SSOT, test evidence, privacy and regressions. No writes or agents. Approve only if there are no blocking findings.\n${track.brief}`
     : track.kind === 'investigate'
     ? `${track.brief}\nCodex runtime: the orchestrator already fetched origin/main into ${track.worktree} and saved the issue with comments in ${path.join(track.scratch, 'issue.md')}; skip git fetch/pull (.git is read-only). Network is on for read-only evidence (gh, prod SELECT). Write evidence only in ${track.scratch}; leave the worktree unchanged or the track fails. No agents.\n`
-    : `${role === 'fixer' ? `Fix only these independently found issues: ${JSON.stringify(context.review)}\n` : ''}${writerBrief(track.brief)}\nCodex runtime: work ONLY in ${track.worktree}. No other agents, merge, prod writes, flag flips or changes to main. Keep the PR draft for owner review. Never edit shared coordination files. Use the selected worktree in every shell call. ${WRITER_GIT_RULE} Return blocked if a required command still fails. Refs #${track.issue}, never Closes. Before every push run scripts/preflight-pr.ps1. Do not claim success from shell exit alone: inspect each command.\n`);
+    : `${role === 'fixer' ? `Fix only these independently found issues: ${JSON.stringify(context.review)}\n` : ''}${writerBrief(track.brief)}\nCodex runtime: work ONLY in ${track.worktree}. No other agents, merge, prod writes, flag flips or changes to main. ${track.prNumber ? 'Preserve the existing PR status.' : 'Keep the PR draft for owner review.'} Never edit shared coordination files. Use the selected worktree in every shell call. ${WRITER_GIT_RULE} Return blocked if a required command still fails. Refs #${track.issue}, never Closes. Before every push run scripts/preflight-pr.ps1. Do not claim success from shell exit alone: inspect each command.\n`);
   const childKey = `${track.branch}-${label}`;
   const args = childArgs(role, track, schema, output);
   const launch = process.platform === 'win32'
@@ -255,6 +259,7 @@ export async function runAgent(role, track, context) {
     if (state !== 'stopped' && context.registrationClosed?.()) throw Error('Child registration closed; spawn refused');
     return updateWave(context.runDir, context.wave.waveId, current => {
     if (current.registrationClosed && state !== 'stopped') throw Error('Child registration closed; spawn refused');
+    if (state !== 'stopped' && current.finishedBranches?.includes(track.branch)) throw Error('Branch already finished; spawn refused');
     return { ...current, children: [...(current.children || []).filter(c => c.key !== childKey),
       { key: childKey, branch: track.branch, state, pid: pid ?? null, job, ...observation }] };
     }, LONG_LOCK_ATTEMPTS);
@@ -338,13 +343,36 @@ export async function runAgent(role, track, context) {
 
 function continuationBrief(brief, pr) {
   return brief.split('\n').filter(line => !line.startsWith('- Inden 10 min:') &&
-    !line.startsWith("- Draft-PR'en SKAL") && !line.includes('gh pr create --draft')).join('\n')
+    !line.startsWith("- Draft-PR'en SKAL") && !line.startsWith('- Push wip-commits mod draften') &&
+    !line.includes('gh pr ready <N>') && !line.includes('gh pr create --draft')).join('\n')
+    .replaceAll('`gh pr ready`', 'aflevering')
     .replace('allerede oprettet, tracker origin/main', `fortsæt åben PR #${pr.number}`)
     + `\nContinue PR #${pr.number} on its existing branch. Push updates to that branch and update that PR in place. Do not create another PR or change its draft status.\n`;
 }
 
+function assertUnclaimed(runDir, worktree) {
+  const claims = path.join(runDir, 'agent-sessions');
+  if (!fs.existsSync(claims)) return;
+  for (const name of fs.readdirSync(claims)) {
+    if (!name.endsWith('.json')) continue;
+    const claim = json(path.join(claims, name));
+    if (claim.cwd && !path.relative(worktree, claim.cwd)) throw Error('Worktree has an existing session claim');
+  }
+}
+
+function assertPrivateModules(worktree) {
+  for (const subdir of ['', 'backend', 'frontend', 'marketing']) {
+    const dir = path.join(worktree, subdir);
+    if (!fs.existsSync(path.join(dir, 'package.json'))) continue;
+    const modules = fs.lstatSync(path.join(dir, 'node_modules'), { throwIfNoEntry: false });
+    if (!modules?.isDirectory() || modules.isSymbolicLink()) throw Error('Worktree requires private node_modules');
+  }
+}
+
 export function productionDeps(root, worktreesRoot, io = {}) {
   const runGit = io.git ?? git, runGh = io.gh ?? gh;
+  const setup = io.setup ?? ((script, ...args) => execFileSync('pwsh',
+    ['-NoProfile', '-File', path.join(root, 'scripts', script), ...args], { stdio: 'inherit', timeout: 1800000 }));
   const branchPrs = t => runGh('pr', 'list', '--head', t.branch, '--state', 'all', '--json',
     'number,state,url,headRefName,headRefOid,isCrossRepository,baseRefName,body');
   const ownPr = (t, prs) => {
@@ -357,9 +385,18 @@ export function productionDeps(root, worktreesRoot, io = {}) {
     if (runGit(worktree, 'branch', '--show-current') !== branch) throw Error('Worker branch changed');
     if (runGit(worktree, 'status', '--porcelain')) throw Error('Uncommitted changes in worktree');
   };
+  const checkDiff = (t, cwd, base, head) => {
+    const files = runGit(cwd, 'diff', '--name-only', '-z', '--no-renames', `${base}...${head}`, '--').split('\0').filter(Boolean);
+    if (!files.length) throw Error('Worker made no committed change');
+    const allowed = file => [...t.ownership, ...(t.touches ?? [])].some(raw => {
+      const prefix = raw.replaceAll('\\', '/').split('*')[0].replace(/\/$/, '');
+      return file === prefix || file.startsWith(prefix + '/');
+    });
+    if (files.some(f => !allowed(f))) throw Error('PR exceeds file ownership');
+  };
   return {
     hasOpenPr: t => Boolean(ownPr(t, branchPrs(t))),
-    async prefilter(t) {
+    async prefilter(t, context) {
       const issue = runGh('issue', 'view', String(t.issue), '--json', 'state,labels');
       if (issue.state !== 'OPEN') throw Error(`Issue #${t.issue} is not open`);
       const merged = runGh('pr', 'list', '--state', 'merged', '--search', String(t.issue), '--limit', '100', '--json', 'number,title,headRefName');
@@ -368,9 +405,11 @@ export function productionDeps(root, worktreesRoot, io = {}) {
       const covered = new Set(t.checkedMergedPrs || []);
       if (merged.some(p => !covered.has(p.number))) throw Error(`Read merged PR matches for #${t.issue} and record checkedMergedPrs before dispatch`);
       if (t.worktree && t.prNumber) {
+        assertUnclaimed(context.runDir, t.worktree);
         checkWorktree(t.worktree, t.branch);
         const pr = ownPr(t, branchPrs(t));
-        if (!pr || pr.headRefOid !== runGit(t.worktree, 'rev-parse', 'HEAD')) throw Error('PR or HEAD changed before dispatch');
+        if (!pr || pr.headRefOid !== (t.validatedHead ?? t.base) ||
+          pr.headRefOid !== runGit(t.worktree, 'rev-parse', 'HEAD')) throw Error('PR or HEAD changed before dispatch');
       }
     },
     async prepare(t, context) {
@@ -383,19 +422,31 @@ export function productionDeps(root, worktreesRoot, io = {}) {
         throw Error(`Cannot continue foreign or inactive PR: ${t.branch}`);
       }
       if (exists && !pr) throw Error(`Existing worktree requires owner recovery: ${worktree}`);
+      if (pr) assertUnclaimed(context.runDir, worktree);
       if (exists) {
         const common = cwd => path.resolve(runGit(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
         if (fs.lstatSync(worktree).isSymbolicLink() || path.resolve(runGit(worktree, 'rev-parse', '--show-toplevel')) !== path.resolve(worktree)
           || common(root) !== common(worktree)) throw Error('Foreign worktree');
         checkWorktree(worktree, t.branch);
+        if (t.ownNodeModules) assertPrivateModules(worktree);
         if (runGit(worktree, 'rev-parse', 'HEAD') !== pr.headRefOid) throw Error('Worktree HEAD differs from open PR');
       }
       // new-worktree.ps1 branches from the cached origin/main; refresh it first,
       // because investigate tracks cannot fetch themselves (#7027).
       runGit(root, 'fetch', 'origin', 'main', ...(pr && !exists ? [t.branch] : []));
+      if (pr) checkDiff(t, root, 'origin/main', pr.headRefOid);
       if (!exists) {
-        execFileSync('pwsh', ['-NoProfile', '-File', path.join(root, 'scripts/new-worktree.ps1'), '-Branch', t.branch, '-RepoRoot', root, '-WorktreesRoot', worktreesRoot,
-          ...(pr ? ['-FromBranch', pr.headRefOid] : []), ...(t.ownNodeModules ? ['-OwnNodeModules'] : [])], { stdio: 'inherit', timeout: 1800000 });
+        const local = pr && runGit(root, 'for-each-ref', '--format=%(objectname) %(worktreepath)', `refs/heads/${t.branch}`);
+        if (local) {
+          // Never reset a divergent ref or check out a branch already held elsewhere.
+          if (local !== pr.headRefOid || t.ownNodeModules) throw Error('Local PR branch requires worktree recovery');
+          runGit(root, 'worktree', 'add', worktree, t.branch);
+          setup('setup-worktree.ps1', '-WorktreeRoot', worktree, '-MainRepoRoot', root);
+          setup('link-onedrive-context.ps1', '-RepoRoot', worktree);
+        } else {
+          setup('new-worktree.ps1', '-Branch', t.branch, '-RepoRoot', root, '-WorktreesRoot', worktreesRoot,
+            ...(pr ? ['-FromBranch', pr.headRefOid] : []), ...(t.ownNodeModules ? ['-OwnNodeModules'] : []));
+        }
       }
       const scratch = path.join(worktreesRoot, '.wave-scratch', context.wave.waveId, slug);
       fs.mkdirSync(scratch, { recursive: true });
@@ -410,7 +461,7 @@ export function productionDeps(root, worktreesRoot, io = {}) {
       const brief = pr ? continuationBrief(template, pr) : template;
       fs.writeFileSync(path.join(scratch, 'brief.md'), brief);
       save(path.join(context.evidence, `${slug}.json`), { issue: t.issue, worktree, branch: t.branch, base, scratch });
-      return { ...t, worktree, base, brief, scratch, prNumber: pr?.number };
+      return { ...t, worktree, base, brief, scratch, prNumber: pr?.number, validatedHead: pr?.headRefOid };
     },
     async verifyPermissions(track, context) {
       const proof = path.join(track.scratch,'git-permissions.json');
@@ -430,18 +481,12 @@ export function productionDeps(root, worktreesRoot, io = {}) {
       // but validate the current PR diff, not commits merged by other lanes.
       runGit(t.worktree, 'fetch', 'origin', 'main');
       t.reviewBase = runGit(t.worktree, 'merge-base', 'origin/main', 'HEAD');
-      const files = runGit(t.worktree, 'diff', '--name-only', `${t.reviewBase}...HEAD`).split('\n').filter(Boolean);
-      if (!files.length) throw Error('Worker made no committed change');
-      // #5997: shared files (touches) are allowed paths too.
-      const allowed = file => [...t.ownership, ...(Array.isArray(t.touches) ? t.touches : [])].some(raw => {
-        const prefix = raw.replaceAll('\\', '/').split('*')[0].replace(/\/$/, '');
-        return file === prefix || file.startsWith(prefix + '/');
-      });
-      if (files.some(f => !allowed(f))) throw Error('Worker exceeded file ownership');
+      checkDiff(t, t.worktree, t.reviewBase, 'HEAD');
       const pr = ownPr(t, branchPrs(t));
       if (!pr || pr.headRefOid !== runGit(t.worktree, 'rev-parse', 'HEAD')) throw Error('PR missing or does not contain worker HEAD');
       if (pr.headRefOid === t.base) throw Error('Worker left the original PR HEAD unchanged');
       t.prNumber = pr.number;
+      t.validatedHead = pr.headRefOid;
       return { pr: pr.url, commit: pr.headRefOid, reviewBase: t.reviewBase,
         // A reviewable handoff to the existing merge queue, never execution.
         ownerApprovedMergeCommand: ['pwsh', '-File', path.join(root, 'scripts/merge-queue.ps1'), '-Pr', String(pr.number)] };

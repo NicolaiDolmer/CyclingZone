@@ -219,7 +219,9 @@ test('#9627: same issue permits separate branches, never shared exclusive owners
   assert.throws(() => validateTracks([{ ...second, touches: first.ownership }, first]), /ownership overlaps/);
   assert.doesNotThrow(() => assertCompatibleWithActive([first], [second]));
   const shared = [first, second].map(track => ({ ...track, touches: ['scripts/shared.mjs'] }));
-  assert.deepEqual(sharedTouchPlan([...shared, { ...track(3), issue: 1 }]).mergeOrder, [1, 1]);
+  const plan = sharedTouchPlan([...shared, { ...track(3), issue: 1 }]);
+  assert.deepEqual(plan.branchOrder, [first.branch, second.branch]);
+  assert.deepEqual(plan.shared[0].branches, plan.branchOrder);
 });
 
 test('path traversal, duplicate branches and overlapping ownership fail before dispatch', () => {
@@ -517,6 +519,26 @@ test('#9627: a Codex child without confirmed stop keeps its branch reserved', t 
     assert.throws(() => finishTracks(dir, 'rolling-wave', [branch], ownSnapshot), /stop unconfirmed/);
     assert.deepEqual(activeTracks(markerOf(dir)), [track(1)]);
   }
+});
+
+test('#9627: registered Codex tracks cannot finish from a stopped probe or an unidentified live child', t => {
+  const branch = track(1).branch;
+  const { dir } = runningWave(t, { runtime: 'codex', tracks: [track(1)], processTracking: 'registered',
+    children: [{ branch, key: 'probe', state: 'stopped', closeObserved: true }] });
+  const evidence = path.join(dir, 'waves', 'rolling-wave');
+  mkdirSync(evidence, { recursive: true });
+  const save = state => writeFileSync(path.join(evidence, 'report.json'), JSON.stringify({
+    waveId: 'rolling-wave', results: [{ branch, state, finishedAt: 123 }],
+  }));
+  const finish = () => finishTracks(dir, 'rolling-wave', [branch], ownSnapshot);
+  for (const state of ['running', 'review', 'blocked']) {
+    save(state);
+    assert.throws(finish, /terminal result/);
+  }
+  save('ready');
+  updateWave(dir, 'rolling-wave', wave => ({ ...wave, children: [{ key: 'legacy', state: 'running' }] }));
+  assert.throws(finish, /stop unconfirmed/);
+  assert.deepEqual(activeTracks(markerOf(dir)), [track(1)]);
 });
 
 test('#6335: admission refuses broad declarations before creating a marker in either runtime', async t => {

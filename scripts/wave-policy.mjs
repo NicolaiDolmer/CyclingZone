@@ -148,7 +148,13 @@ export function sharedTouchPlan(tracks) {
   }
   const shared = [...groups].map(([path, set]) => ({ path, issues: [...set].map(t => t.issue).sort((x, y) => x - y) })).sort((x, y) => x.path.localeCompare(y.path));
   const sharing = new Set([...groups.values()].flatMap(set => [...set]));
-  const mergeOrder = tracks.filter(t => sharing.has(t)).sort(byMergeOrder).map(t => t.issue);
+  const ordered = tracks.filter(t => sharing.has(t)).sort(byMergeOrder);
+  const mergeOrder = ordered.map(t => t.issue);
+  // Keep the existing issue-based summary for consumers of unambiguous plans.
+  if (new Set(tracks.map(t => t.issue)).size < tracks.length && shared.length) {
+    for (const entry of shared) entry.branches = [...groups.get(entry.path)].map(t => t.branch);
+    return { shared, mergeOrder, branchOrder: ordered.map(t => t.branch) };
+  }
   return { shared, mergeOrder };
 }
 
@@ -650,6 +656,28 @@ export function intakeTracks(dir, waveId, finished = [], snapshot = ownershipSna
   return { taken, pending, finishedBranches: next.finishedBranches, ignoredFinished, ...(peek ? { peek: true } : {}) };
 }
 
+function assertCodexFinished(dir, wave, branches) {
+  // Older markers lack branch keys. An unidentified live child may be the
+  // writer being released, so require a confirmed stop in that case too.
+  for (const child of wave.children ?? []) {
+    if (child.branch && !branches.includes(child.branch)) continue;
+    if (child.state !== 'stopped' || !child.closeObserved ||
+      (child.job && !validJobProof(child.treeProof, { ...child.job, pid: child.pid }))) {
+      throw Error(`Child stop unconfirmed for ${child.branch ?? child.key}`);
+    }
+  }
+  if (wave.processTracking !== 'registered') return;
+  // A stopped permission probe or writer alone is not a terminal result.
+  const report = JSON.parse(fs.readFileSync(path.join(dir, 'waves', wave.waveId, 'report.json'), 'utf8'));
+  for (const branch of branches) {
+    const row = report.results.find(r => r.branch === branch);
+    if (report.waveId !== wave.waveId || !Number.isFinite(row?.finishedAt) ||
+      !(row.state === 'ready' || (row.state === 'blocked' && row.openPr === true))) {
+      throw Error(`Missing terminal result for ${branch}`);
+    }
+  }
+}
+
 // #7587 point 4: wave.js releases a track's ownership the moment it is built
 // and reviewed, not at the next intake check. 3/11 the merge queue skipped a
 // finished track because lanes with a full queue never ran an intake, so its
@@ -661,18 +689,11 @@ export function finishTracks(dir, waveId, finished, snapshot = ownershipSnapshot
   let marked;
   updateWave(dir, waveId, wave => {
     assertRunningOwner(wave, snapshot);
-    // A worker is also a descendant of the wave owner. It must not be able
-    // to release a branch while its process tree is still running.
-    if (wave.runtime === 'codex') {
-      for (const child of wave.children ?? []) {
-        if (!branches.includes(child.branch)) continue;
-        if (child.state !== 'stopped' || !child.closeObserved ||
-          (child.job && !validJobProof(child.treeProof, { ...child.job, pid: child.pid }))) {
-          throw Error(`Child stop unconfirmed for ${child.branch}`);
-        }
-      }
-    }
     marked = markFinished(wave, branches);
+    if (wave.runtime === 'codex') {
+      const added = marked.finishedBranches.filter(b => !wave.finishedBranches?.includes(b));
+      if (added.length) assertCodexFinished(dir, wave, added);
+    }
     return { ...wave, finishedBranches: marked.finishedBranches };
   }, LONG_LOCK_ATTEMPTS);
   return marked;

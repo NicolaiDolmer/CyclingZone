@@ -80,13 +80,15 @@ function fixture(t) {
 }
 const tracks = [1, 2].map(issue => ({ issue, branch: `codex/${issue}-fixture`, title: 'Fixture', ownership: [`fixtures/${issue}`], tier: 'TARGETED', verifyCommands: ['node --test fixture.test.mjs'] }));
 
-function continuation(t) {
-  const root = fixture(t), track = tracks[0], worktree = path.join(root, 'codex-1-fixture');
-  mkdirSync(worktree);
+function continuation(t, { exists = true, ownNodeModules = false } = {}) {
+  const root = fixture(t), track = { ...tracks[0], ownNodeModules }, worktree = path.join(root, 'codex-1-fixture');
+  if (exists) mkdirSync(worktree);
   const pr = { number: 42, state: 'OPEN', headRefName: track.branch, headRefOid: 'original',
     isCrossRepository: false, baseRefName: 'main', url: 'https://example.test/pull/42', body: 'Refs #1' };
-  const local = { branch: track.branch, status: '', head: 'original' };
+  const local = { branch: track.branch, status: '', head: 'original', files: 'fixtures/1', ref: '' };
+  const setup = [];
   const io = runner.productionDeps(root, root, {
+    setup: (...args) => setup.push(args),
     gh: (command, ...args) => {
       if (command === 'issue') return { state: 'OPEN' };
       if (args.includes('merged')) return [];
@@ -103,13 +105,16 @@ function continuation(t) {
           if (args.includes('--show-toplevel')) return cwd;
           return local.head;
         case 'merge-base': return 'main-base';
-        case 'diff': return 'fixtures/1';
+        case 'diff': return local.files;
+        case 'for-each-ref': return local.ref;
+        case 'worktree': setup.push(args); return '';
         default: assert.fail(command);
       }
     },
   });
-  return { pr, local, worktree, prepare: () => io.prepare(track, { wave: { waveId: 'fixture' }, evidence: root }),
-    validate: io.validateResult, prefilter: io.prefilter, hasOpenPr: io.hasOpenPr };
+  const context = { wave: { waveId: 'fixture' }, runDir: root, evidence: root };
+  return { pr, local, worktree, root, setup, prepare: () => io.prepare(track, context),
+    validate: io.validateResult, prefilter: track => io.prefilter(track, context), hasOpenPr: io.hasOpenPr };
 }
 
 test('#9627: reuse a clean worktree and validate the same open PR at the new worker HEAD', async t => {
@@ -117,14 +122,16 @@ test('#9627: reuse a clean worktree and validate the same open PR at the new wor
   const track = await prepare();
   assert.equal(track.worktree, worktree);
   assert.match(track.brief, /#42/);
-  assert.doesNotMatch(track.brief, /gh pr create/);
+  assert.doesNotMatch(track.brief, /gh pr create|gh pr ready/);
   await prefilter(track);
   assert.equal(hasOpenPr(track), true);
   await assert.rejects(() => validate(track), /unchanged/);
   local.head = 'next';
   await assert.rejects(() => validate(track), /HEAD/);
   pr.headRefOid = 'next';
+  await assert.rejects(() => prefilter(track), /HEAD changed/);
   assert.equal((await validate(track)).commit, 'next');
+  await prefilter(track);
   pr.number++;
   assert.equal(hasOpenPr(track), false);
   await assert.rejects(() => validate(track), /PR/);
@@ -132,6 +139,35 @@ test('#9627: reuse a clean worktree and validate the same open PR at the new wor
   pr.state = 'CLOSED';
   await assert.rejects(() => prefilter(track), /PR/);
   await assert.rejects(() => validate(track), /PR/);
+});
+
+test('#9627: reject a claimed worktree, incompatible dependency layout or out-of-scope PR before writing', async t => {
+  const claimed = continuation(t);
+  mkdirSync(path.join(claimed.root, 'agent-sessions'));
+  writeFileSync(path.join(claimed.root, 'agent-sessions', 'session.json'), JSON.stringify({ cwd: claimed.worktree }));
+  await assert.rejects(claimed.prepare, /session claim/);
+  const dependency = continuation(t, { ownNodeModules: true });
+  writeFileSync(path.join(dependency.worktree, 'package.json'), '{}');
+  await assert.rejects(dependency.prepare, /private node_modules/);
+  const outside = continuation(t);
+  outside.local.files = 'fixtures/1\0foreign/file\0';
+  await assert.rejects(outside.prepare, /ownership/);
+});
+
+test('#9627: create a missing checkout from the matching local ref or the pinned remote PR commit', async t => {
+  const local = continuation(t, { exists: false });
+  local.local.ref = local.pr.headRefOid;
+  await local.prepare();
+  assert.deepEqual(local.setup[0], ['add', local.worktree, tracks[0].branch]);
+  const remote = continuation(t, { exists: false });
+  await remote.prepare();
+  assert.deepEqual(remote.setup[0].slice(-2), ['-FromBranch', remote.pr.headRefOid]);
+  for (const ref of ['unpublished', 'original /another/worktree']) {
+    const held = continuation(t, { exists: false });
+    held.local.ref = ref;
+    await assert.rejects(held.prepare, /recovery/);
+    assert.deepEqual(held.setup, []);
+  }
 });
 
 test('#9627: reject closed, merged, forked, foreign, dirty and divergent continuations before dispatch', async t => {
