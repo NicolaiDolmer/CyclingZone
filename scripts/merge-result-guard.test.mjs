@@ -12,6 +12,8 @@ import { after, describe, it } from 'node:test';
 import {
   MERGE_RESULT_CHECKS,
   VERDICT_MEMORY_MS,
+  acquireLock,
+  notifyMergeResultRejections,
   decideFromMemory,
   guardTrain,
   pruneState,
@@ -137,6 +139,21 @@ describe('proeven (#5271): groen paa gammel base, roed paa merge-resultatet', ()
     assert.match(res.failed[0].reason, /tidligere koersel/);
   });
 
+  it('en tidsfrist huskes ikke: naeste koersel doemmer igen', () => {
+    let worktreeCalls = 0;
+    const args = {
+      train: [{ number: 2, headSha: repo.pr2 }], repoRoot: repo.work, now: NOW,
+      stateFile: join(repo.root, 'timeout-state.json'),
+      worktree: (...a) => { worktreeCalls++; return cloneCheckout(repo.remote)(...a); },
+      checks: LINT_CHECK,
+    };
+    const first = runMergeResultGuard({ ...args, exec: () => ({ status: -1, timedOut: true, output: '' }) });
+    assert.deepEqual(first.allowed, []);
+    const second = runMergeResultGuard(args);
+    assert.deepEqual(second.allowed, [2]);
+    assert.equal(worktreeCalls, 4);
+  });
+
   it('et flyttet hoved merges aldrig (kun det vurderede hoved)', () => {
     const res = runMergeResultGuard({
       train: [{ number: 2, headSha: 'f'.repeat(40) }],
@@ -168,9 +185,63 @@ describe('fail-closed', () => {
     const res = guardTrain({
       train: [{ number: 1, headSha: 'a'.repeat(40) }], repoRoot: '.', now: NOW,
       git: () => ({ status: 128, stdout: '', stderr: 'offline' }), worktree: () => assert.fail('intet worktree'),
+      acquire: () => ({ ok: true, release() {} }),
     });
     assert.equal(res.ok, false);
     assert.match(res.reason, /git fetch/);
+  });
+});
+
+describe('laas (Opus P1-1)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mrg-lock-'));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  it('en levende laas afviser en anden koersel (fail-closed); en doed overtages', () => {
+    const file = join(dir, 'a.lock');
+    const first = acquireLock(file, { now: NOW, pid: 111, alive: () => true });
+    assert.equal(first.ok, true);
+    const second = acquireLock(file, { now: NOW, pid: 222, alive: () => true });
+    assert.equal(second.ok, false);
+    assert.match(second.reason, /anden vagt koerer \(pid 111\)/);
+    const takeover = acquireLock(file, { now: NOW, pid: 333, alive: () => false });
+    assert.equal(takeover.ok, true);
+    takeover.release();
+    assert.equal(existsSync(file), false);
+  });
+  it('guardTrain med optaget laas: intet worktree, intet merges', () => {
+    const res = runMergeResultGuard({
+      train: [{ number: 1, headSha: 'a'.repeat(40) }], repoRoot: dir, now: NOW,
+      acquire: () => ({ ok: false, reason: 'en anden vagt koerer (pid 9)' }),
+      git: () => assert.fail('ingen git'), worktree: () => assert.fail('intet worktree'),
+    });
+    assert.equal(res.ok, false);
+    assert.deepEqual(res.allowed, []);
+  });
+});
+
+describe('notifyMergeResultRejections', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mrg-notify-'));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  it('een kommentar pr. hoved; flyttede hoveder kommenteres ikke', () => {
+    const sent = [];
+    const args = { repo: 'o/r', repoRoot: dir, now: NOW, comment: (n, body) => { sent.push([n, body]); return true; } };
+    const rejected = [
+      { number: 1, headSha: 'a'.repeat(40), reason: 'lint fejlede (exit 1)', output: ['lint: var i b.js'] },
+      { number: 2, headSha: 'b'.repeat(40), reason: 'hovedet er flyttet (aaaaaaa -> bbbbbbb)' },
+    ];
+    notifyMergeResultRejections({ rejected, ...args });
+    notifyMergeResultRejections({ rejected, ...args });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0][0], 1);
+    assert.match(sent[0][1], /merge-result-guard sha=a{40}/);
+    assert.match(sent[0][1], /lint: var i b\.js/);
+    assert.doesNotMatch(sent[0][1], /\u2014/);
+  });
+});
+
+describe('timeout er ikke en dom (Opus P2-1)', () => {
+  it('runChecks markerer tidsfrist og start-fejl som forbigaaende', () => {
+    assert.equal(runChecks({ cwd: '.', checks: [{ name: 'a', command: 'a' }], exec: () => ({ status: -1, timedOut: true, output: '' }) }).transient, true);
+    assert.equal(runChecks({ cwd: '.', checks: [{ name: 'a', command: 'a' }], exec: () => ({ status: 1, output: '' }) }).transient, false);
   });
 });
 

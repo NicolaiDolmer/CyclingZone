@@ -56,7 +56,7 @@ import {
 // Merge-resultat-vagten (#5271) bygger et rigtigt worktree; her lader den alt passere,
 // medmindre en test selv injicerer en vagt.
 const passAllGuard = ({ train }) => ({ ok: true, allowed: train.map((p) => p.number), failed: [] });
-const run = (opts) => runRaw({ mergeResultGuard: passAllGuard, ...opts });
+const run = (opts) => runRaw({ mergeResultGuard: passAllGuard, notifyGuardRejections: () => {}, ...opts });
 
 const HEAD = 'a'.repeat(40);
 const OWNER = 'NicolaiDolmer';
@@ -371,6 +371,28 @@ describe('run (IO injiceret)', () => {
     });
     assert.equal(res.action, 'none');
     assert.equal(queued, false);
+  });
+
+  it('#5271 (Opus P1-2): afviste PR\'er giver plads; toget vaelges igen og skrives paa PR\'en', async () => {
+    const selected = [61, 62, 63, 64, 65, 66, 67].map((number) => evalWith({ number }));
+    const guardCalls = [];
+    let notified = null;
+    const calls = [];
+    const res = await run({
+      argv: [], now: NOW, repoRoot: dir, out: quiet,
+      readMarker: () => null, evaluate: () => selected, reevaluate: sameAgain(selected),
+      mergeResultGuard: ({ train }) => {
+        guardCalls.push(train.map((p) => p.number));
+        const bad = train.filter((p) => p.number <= 62).map((p) => ({ number: p.number, reason: 'lint fejlede (exit 1)' }));
+        return { ok: true, allowed: train.map((p) => p.number).filter((n) => n > 62), failed: bad };
+      },
+      notifyGuardRejections: ({ rejected }) => { notified = rejected.map((r) => [r.number, r.headSha]); },
+      runQueue: ({ train }) => { calls.push(train); return 0; },
+    });
+    assert.deepEqual(guardCalls, [[61, 62, 63, 64, 65], [63, 64, 65, 66, 67]]);
+    assert.deepEqual(calls, [[63, 64, 65, 66, 67]]);
+    assert.deepEqual(res.queued, [63, 64, 65, 66, 67]);
+    assert.deepEqual(notified, [[61, HEAD], [62, HEAD]]);
   });
 
   it('#5271: dry-run kalder aldrig vagten', async () => {

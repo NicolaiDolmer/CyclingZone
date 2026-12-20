@@ -29,12 +29,18 @@
 // Tests: node --test scripts/merge-result-guard.test.mjs
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const STATE_RELATIVE = join('.claude', 'run', 'merge-result-guard.json');
 export const WORKTREE_RELATIVE = join('.claude', 'worktrees', 'merge-result-guard');
+export const LOCK_RELATIVE = join('.claude', 'run', 'merge-result-guard.lock');
+export const NOTIFIED_RELATIVE = join('.claude', 'run', 'merge-result-guard-notified.json');
+// Saa mange gange vaelges toget igen, naar vagten afviser PR'er (Opus-dom P1-2).
+export const GUARD_MAX_ROUNDS = 3;
+// Hele vagt-fasen tager under 15 min for et fuldt tog; en aeldre laas er efterladt.
+export const LOCK_STALE_MS = 45 * 60_000;
 // Per kontrol; ESLint over hele frontend tager ca. 1 min paa PC1.
 export const CHECK_TIMEOUT_MS = 5 * 60_000;
 // Domme aeldre end dette glemmes (main og PR'er flytter sig alligevel).
@@ -128,7 +134,9 @@ export function runChecks({ cwd, checks = MERGE_RESULT_CHECKS, exec = defaultExe
     const res = exec(check.command, { cwd: join(cwd, check.cwd ?? '.'), timeout: CHECK_TIMEOUT_MS });
     if (res.status !== 0) {
       const why = res.timedOut ? `tidsfrist (${CHECK_TIMEOUT_MS / 60_000} min)` : `exit ${res.status}`;
-      return { ok: false, check: check.name, reason: `${check.name} fejlede (${why})`, output: tailLines(res.output) };
+      // Tidsfrist og start-fejl er ikke en dom over koden (Opus-dom P2-1): de huskes ikke.
+      const transient = Boolean(res.timedOut) || res.status < 0;
+      return { ok: false, check: check.name, reason: `${check.name} fejlede (${why})`, output: tailLines(res.output), transient };
     }
   }
   return { ok: true };
@@ -143,10 +151,45 @@ function defaultExec(command, { cwd, timeout }) {
   return { status: res.error ? -1 : res.status ?? -1, timedOut, output: `${res.stdout ?? ''}\n${res.stderr ?? ''}` };
 }
 
-function defaultGit(args, { cwd }) {
-  const res = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
+// ceiling (Opus-dom P1-1): git i det midlertidige worktree maa aldrig lede opad og ramme
+// hovedcheckoutet, hvis worktreets .git-fil skulle vaere vaek.
+function defaultGit(args, { cwd, ceiling = null }) {
+  const env = ceiling ? { ...process.env, GIT_CEILING_DIRECTORIES: ceiling } : process.env;
+  const res = spawnSync('git', args, { cwd, env, encoding: 'utf8', windowsHide: true, timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   return { status: res.error ? -1 : res.status ?? -1, stdout: (res.stdout ?? '').trim(), stderr: (res.stderr ?? '').trim() };
 }
+
+function pidAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (err) { return err?.code === 'EPERM'; }
+}
+
+/**
+ * Eksklusiv laas om hele vagt-fasen (Opus-dom P1-1): to samtidige koersler (den planlagte
+ * opgave + en manuel) maa aldrig dele eller fjerne hinandens worktree. En laas fra en doed
+ * proces eller aeldre end LOCK_STALE_MS overtages.
+ */
+export function acquireLock(file, { now = new Date(), pid = process.pid, alive = pidAlive } = {}) {
+  mkdirSync(dirname(file), { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(file, 'wx');
+      writeFileSync(fd, JSON.stringify({ pid, at: now.toISOString() }));
+      closeSync(fd);
+      return { ok: true, release: () => { try { unlinkSync(file); } catch { /* allerede vaek */ } } };
+    } catch (err) {
+      if (err?.code !== 'EEXIST') return { ok: false, reason: `laasen kunne ikke tages (${err?.message ?? err})` };
+      let held = null;
+      try { held = JSON.parse(readFileSync(file, 'utf8')); } catch { /* ufuldstaendig laas = stale */ }
+      const age = now.getTime() - Date.parse(held?.at ?? '');
+      const stale = !held || !Number.isInteger(held.pid) || !alive(held.pid) || !(age < LOCK_STALE_MS);
+      if (!stale) return { ok: false, reason: `en anden vagt koerer (pid ${held.pid})` };
+      try { unlinkSync(file); } catch { /* en anden tog den */ }
+    }
+  }
+  return { ok: false, reason: 'laasen kunne ikke tages' };
+}
+
+const samePath = (a, b) => resolve(a).replace(/[\\/]+$/, '').toLowerCase() === resolve(b).replace(/[\\/]+$/, '').toLowerCase();
 
 const SCRIPT_DIR = resolve(fileURLToPath(new URL('.', import.meta.url)));
 
@@ -162,7 +205,18 @@ function defaultWorktree(action, { path, repoRoot, baseRef = null }) {
  * Returnerer { ok, passed: [numbers], failed: [{ number, reason }], reason, mainSha }.
  * ok=false betyder: vagten kunne ikke doemme (intet maa merges i denne koersel).
  */
-export function guardTrain({
+export function guardTrain(opts) {
+  if (!opts.train?.length) return { ok: true, passed: [], failed: [], reason: 'tomt tog', mainSha: null };
+  const lock = (opts.acquire ?? acquireLock)(opts.lockFile ?? join(opts.repoRoot, LOCK_RELATIVE), { now: opts.now ?? new Date() });
+  if (!lock.ok) return { ok: false, passed: [], failed: [], reason: lock.reason, mainSha: null };
+  try {
+    return guardTrainLocked(opts);
+  } finally {
+    lock.release();
+  }
+}
+
+function guardTrainLocked({
   train,
   repoRoot,
   now = new Date(),
@@ -179,7 +233,6 @@ export function guardTrain({
   const passed = [];
   const failed = [];
   const fail = (reason) => ({ ok: false, passed: [], failed, reason, mainSha: null });
-  if (!train?.length) return { ok: true, passed, failed, reason: 'tomt tog', mainSha: null };
 
   const fetched = git(['fetch', '--quiet', remote, baseBranch], { cwd: repoRoot });
   if (fetched.status !== 0) return fail(`git fetch ${remote} ${baseBranch} fejlede (${fetched.stderr.slice(0, 200)})`);
@@ -202,7 +255,13 @@ export function guardTrain({
   if (!created.ok) return fail(`midlertidigt worktree kunne ikke laves (${created.detail || 'ukendt'})`);
   let result;
   try {
-    const wt = { cwd: worktreePath };
+    const wt = { cwd: worktreePath, ceiling: dirname(resolve(worktreePath)) };
+    // Opus-dom P1-1: reset og merge kun, naar git bekraefter, at vi staar i det midlertidige worktree.
+    const top = git(['rev-parse', '--show-toplevel'], wt);
+    if (top.status !== 0 || !samePath(top.stdout, worktreePath)) {
+      result = fail(`worktreet er ikke sit eget repo (toplevel ${top.stdout || 'ukendt'}); intet roeres`);
+      return result;
+    }
     const reset = git(['reset', '--hard', '--quiet', mainSha], wt);
     if (reset.status !== 0) { result = fail('worktreet kunne ikke saettes til main'); return result; }
     let base = mainSha;
@@ -237,10 +296,10 @@ export function guardTrain({
         } else {
           const started = Date.now();
           const res = runChecks({ cwd: worktreePath, checks, exec });
-          verdict = res.ok ? { ok: true, reason: null } : { ok: false, reason: res.reason, output: res.output };
+          verdict = res.ok ? { ok: true, reason: null } : { ok: false, reason: res.reason, output: res.output, transient: res.transient };
           log(`  VAGT: ${label} merge-resultat ${res.ok ? 'bestod' : 'FEJLEDE'} paa ${Math.round((Date.now() - started) / 1000)} s.`);
         }
-        remember(pr, verdict);
+        if (!verdict.transient) remember(pr, verdict);
       }
       if (verdict.ok) {
         passed.push(pr.number);
@@ -258,6 +317,34 @@ export function guardTrain({
     const removed = worktree('Remove', { path: worktreePath, repoRoot });
     if (!removed.ok) log(`  VAGT ADVARSEL: det midlertidige worktree ${worktreePath} kunne ikke fjernes (${removed.detail || 'ukendt'}).`);
   }
+}
+
+/**
+ * Opus-dom P1-2: en afvisning maa ikke kun staa i loggen. Een kommentar pr. PR-hoved (idempotent
+ * via NOTIFIED_RELATIVE), saa den, der ejer PR'en, ser hvorfor toget ikke merger den. Fejl i
+ * hentning af hovedet (flyttet hoved) kommenteres ikke: dem retter toget selv naeste koersel.
+ */
+export function notifyMergeResultRejections({
+  rejected, repo, repoRoot, now = new Date(), log = () => {}, dryRun = false,
+  file = join(repoRoot, NOTIFIED_RELATIVE),
+  comment = (number, body) => spawnSync('gh', ['pr', 'comment', String(number), '--repo', repo, '--body', body], { encoding: 'utf8', windowsHide: true, timeout: 60_000 }).status === 0,
+}) {
+  let seen = {};
+  try { seen = JSON.parse(readFileSync(file, 'utf8')) ?? {}; } catch { seen = {}; }
+  const keep = {};
+  for (const [k, v] of Object.entries(seen)) if (now.getTime() - Date.parse(v) <= VERDICT_MEMORY_MS * 10) keep[k] = v;
+  let changed = false;
+  for (const r of rejected) {
+    if (!SHA_RE.test(String(r.headSha)) || /hovedet er flyttet|kunne ikke hentes|ukendt hoved/.test(r.reason ?? '')) continue;
+    const key = `${r.number}:${r.headSha}`;
+    if (keep[key]) continue;
+    const tail = (r.output ?? []).length ? `\n\n\`\`\`\n${r.output.join('\n')}\n\`\`\`` : '';
+    const body = `<!-- merge-result-guard sha=${r.headSha} -->\nAuto-toget merger ikke denne PR endnu: merge-resultatet med den nuvaerende main fejler (${r.reason}). PR-CI kan vaere groen mod en aeldre main. Ret det paa branchen (merge main ind og koer kontrollen lokalt), saa proever toget igen af sig selv (#5271).${tail}`;
+    if (dryRun) { log(`  VAGT: ville kommentere paa #${r.number}.`); continue; }
+    if (comment(r.number, body)) { keep[key] = now.toISOString(); changed = true; log(`  VAGT: afvisningen er skrevet paa #${r.number}.`); }
+    else log(`  VAGT: kommentaren paa #${r.number} kunne ikke skrives; proever igen naeste koersel.`);
+  }
+  if (changed || Object.keys(keep).length !== Object.keys(seen).length) writeStateAtomic(file, keep);
 }
 
 /**
