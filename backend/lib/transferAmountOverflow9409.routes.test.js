@@ -288,3 +288,45 @@ test("autobud-loft med decimaler afvises i begge ruter", async () => {
   writes.length = 0;
   assertInvalid(await call("post", "/auctions/:id/bid", { params: { id: OFFER }, body: { amount: 1000, proxy_max: 1500.5 } }), "invalid_proxy_max", "autobud med bud, decimal");
 });
+
+// ── Admin-saldojustering (restfund 3 fra gennemgangen af #9410) ────────────────
+const TARGET_TEAM = "00000000-0000-0000-0000-0000000000t2";
+
+test("admin-saldojustering: beloeb over graensen afvises i begge retninger", async () => {
+  tableRows.set("teams", [{ balance: 1000 }]);
+  for (const amount of [SENTRY_AMOUNT, -SENTRY_AMOUNT, String(SENTRY_AMOUNT)]) {
+    writes.length = 0;
+    assertTooLarge(await call("post", "/admin/adjust-balance", { body: { team_id: TARGET_TEAM, amount } }), `saldojustering ${amount}`);
+  }
+});
+
+test("admin-saldojustering: decimaler og tekst afvises i stedet for at blive afkortet", async () => {
+  tableRows.set("teams", [{ balance: 1000 }]);
+  for (const amount of [1.5, "1.5", "100abc", "", null, true]) {
+    writes.length = 0;
+    const res = await call("post", "/admin/adjust-balance", { body: { team_id: TARGET_TEAM, amount } });
+    assert.equal(res.code, 400, `saldojustering ${JSON.stringify(amount)}: fik ${res.code} ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.error, "amount skal være et helt tal", `saldojustering ${JSON.stringify(amount)}`);
+    assert.deepEqual(writes, [], `saldojustering ${JSON.stringify(amount)}: ingen skrivning`);
+  }
+});
+
+test("admin-saldojustering: en ny saldo uden for graensen afvises", async () => {
+  tableRows.set("teams", [{ balance: 1_500_000_000 }]);
+  assertTooLarge(await call("post", "/admin/adjust-balance", { body: { team_id: TARGET_TEAM, amount: 1_000_000_000 } }), "saldo over loftet");
+  tableRows.set("teams", [{ balance: -1_500_000_000 }]);
+  assertTooLarge(await call("post", "/admin/adjust-balance", { body: { team_id: TARGET_TEAM, amount: -1_000_000_000 } }), "saldo under gulvet");
+});
+
+test("admin-saldojustering: gyldigt beloeb (ogsaa negativt) naar frem til skrivningen som heltal", async () => {
+  tableRows.set("teams", [{ balance: 1000 }]);
+  for (const [amount, expected] of [[500, 500], ["-250", -250]]) {
+    writes.length = 0;
+    const res = await call("post", "/admin/adjust-balance", { body: { team_id: TARGET_TEAM, amount, reason: "test" } });
+    assert.notEqual(res.code, 400, `saldojustering ${amount}: ${JSON.stringify(res.body)}`);
+    const rpc = writes.find((w) => w.path.endsWith("/rpc/increment_balance_with_audit"));
+    assert.ok(rpc, `saldojustering ${amount}: RPC'en blev kaldt`);
+    assert.equal(rpc.body.p_delta, expected);
+    assert.equal(rpc.body.p_finance_payload.amount, expected);
+  }
+});
