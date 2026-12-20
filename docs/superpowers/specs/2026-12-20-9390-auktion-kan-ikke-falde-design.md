@@ -29,7 +29,7 @@ hver ny trigger og hver ny gren returnerer, før den gør noget.
 | Saldotræk de sidste 7 dage | 796 (scout 301, akademi 221, transfer 110, facilitet 66, fratrædelse 37, lån 24) |
 | Funktioner der skriver `teams.balance` | 3: `increment_balance_with_audit`, `repay_loan_atomic`, `finalize_academy_acquisition`. Alle skriver en `finance_transactions`-række med `after_balance`. |
 | JS der skriver saldo uden om dem | 1: `betaResetService.js:265` (admin-beta-nulstilling) |
-| Gamle faldne rækker (`completed` + vinder, ingen betaling, ingen levering) | 15 (+1 leveret uden betaling, udelades, se nedenfor) |
+| Gamle faldne rækker (`completed` + vinder, ingen betaling, ingen levering) | 16 (se Reparation nedenfor) |
 
 ## Hullerne og lukningen
 
@@ -93,8 +93,9 @@ eller uændret loft kræver stadig ingen ny plads.
 og køres ikke af agenter. Kandidat = `completed`, vinder sat, ingen negativ finance-række
 for vinderen på auktionen, ingen `auction_winner`-nøgle og ingen ejerskiftehændelse for
 auktionen. Handling: `completed → cancelled`, `*_at_close`-snapshot nulstilles, før-tilstand
-arkiveres som JSON (regel 38). Auktion `3430d2e8` (rytteren leveret uden betaling) er en
-anden fejl og udelades.
+arkiveres som JSON (regel 38). Tørkørsel 20/12 (kun læsning): **16 auktioner**, juni-oktober,
+ingen efter 12/11. Auktion `3430d2e8` hører med: rytteren blev solgt og betalt i en senere
+auktion, så ejerskiftet tilhører den, ikke denne.
 
 ## Prøver (AGENTS regel 43)
 PGlite med prod-funktionernes nuværende kroppe + migrationen, ét scenarie pr. hul, hver
