@@ -19,6 +19,7 @@ const FIXED_CLOCK = () => new Date("2026-12-18T09:00:00Z");
 
 const api = readFileSync(new URL("../routes/api.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const migration = readFileSync(new URL("../../database/2026-07-17-race-entry-clears.sql", import.meta.url), "utf8");
+const batchMigration = readFileSync(new URL("../../database/2026-12-18-9504-clear-mark-in-unit-batch.sql", import.meta.url), "utf8");
 const TEAM = "00000000-0000-4000-8000-0000000000aa";
 const RACE = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"];
 
@@ -27,8 +28,10 @@ async function database(t) {
   t.after(() => db.close());
   await db.exec(`CREATE ROLE authenticated; CREATE TABLE races (id uuid PRIMARY KEY); CREATE TABLE teams (id uuid PRIMARY KEY);
     CREATE TABLE race_entries (race_id uuid, rider_id uuid DEFAULT gen_random_uuid(), team_id uuid, is_auto_filled boolean NOT NULL DEFAULT false);
+    CREATE TABLE race_entry_days (rider_id uuid, game_day int, CONSTRAINT no_rider_double_booking_day UNIQUE (rider_id, game_day) DEFERRABLE);
     INSERT INTO teams VALUES ('${TEAM}'); INSERT INTO races VALUES ${RACE.map((id) => `('${id}')`).join(",")};`);
   await db.exec(migration);
+  await db.exec(batchMigration);
   return db;
 }
 
@@ -41,6 +44,13 @@ function client(db, { failMark = () => false, failUndo = false, lostMark = () =>
   const run = (sql, params) => db.query(sql, params).then(({ rows }) => ({ data: rows, error: null }), (error) => ({ data: null, error }));
   return {
     db,
+    async rpc(name, { p_team_id, p_units }) {
+      assert.equal(name, "apply_race_entry_unit_batch");
+      assert.equal(p_team_id, TEAM);
+      assert.deepEqual(p_units, []);
+      const { data, error } = await run("SELECT apply_race_entry_unit_batch($1, $2) AS result", [p_team_id, JSON.stringify(p_units)]);
+      return { data: data?.[0].result, error };
+    },
     from(table) {
       if (table === "race_entries") {
         const params = [], where = [];
@@ -334,9 +344,10 @@ test("Ryd dag/alt: ukendt udfald: alle mærker bliver stående, og rytterne genl
 // Codex P1 på #9507: et løb, der var tomt FØR gemmet, kan sletningen ikke ændre. Ved ukendt udfald mister
 // det derfor dette gems nye mærke; ellers sprang assistenten løbet over, selv om spilleren fik en fejl.
 test("Ryd dag/alt: ukendt udfald: løb, der var tomme i forvejen, mister det nye mærke; de andre beholder det", async (t) => {
-  const supabase = client(await database(t), { failRiders: (n) => n > 2 }); // læsningen før gemmet og før sletningen af rester lykkes
+  let saving = false;
+  const supabase = client(await database(t), { failRiders: () => saving });
   await addRiders(supabase.db, RACE[1]); // løb 0 og 2 er tomme før gemmet
-  const lost = async () => { await removeRiders(supabase.db, RACE[1]); await fails(); };
+  const lost = async () => { saving = true; await removeRiders(supabase.db, RACE[1]); await fails(); };
   await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [false, true, false]);
 });
@@ -344,9 +355,9 @@ test("Ryd dag/alt: ukendt udfald: løb, der var tomme i forvejen, mister det nye
 // Codex P1 på #9506 (kontrol 9): en anden fane sætter ryttere ind i et løb, der var tomt ved læsningen. Gemmet
 // sender kun løb med ryttere til sletningen, så de ryttere bliver; mister løbet sit nye mærke, er truppen intakt.
 test("Ryd dag/alt: et løb, der var tomt ved læsningen, sendes ikke til sletningen", async (t) => {
-  const supabase = client(await database(t), { failRiders: (n) => n > 2 }); // læsningen før gemmet og før sletningen af rester lykkes
-  await addRiders(supabase.db, RACE[1]);
   let sent = null;
+  const supabase = client(await database(t), { failRiders: () => sent !== null });
+  await addRiders(supabase.db, RACE[1]);
   const lost = async (ids) => { sent = ids; await addRiders(supabase.db, RACE[0]); await fails(); };
   await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: lost }), /gemmet fejlede/);
   assert.deepEqual(sent, [RACE[1]]);
@@ -400,7 +411,7 @@ test("Ryd dag/alt: ved tabt svar på sletning af rester beholder kun det berørt
   assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, true, true]);
 });
 
-test("Ryd dag/alt: en igangværende assistentudtagelse, der bliver synlig efter sidste læsning, slettes stadig (#9581)", async (t) => {
+test("Ryd dag/alt: en igangværende assistentudtagelse, der bliver synlig efter mærket, slettes stadig (#9581)", async (t) => {
   const db = await database(t);
   const supabase = client(db, { afterRiderRead: async (n) => {
     if (n === 2) await addAuto(db, RACE[0]);
@@ -408,6 +419,26 @@ test("Ryd dag/alt: en igangværende assistentudtagelse, der bliver synlig efter 
   await saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) });
   assert.equal(await riderCount(supabase, RACE[0]), 0);
   assert.equal(await isCleared(supabase, RACE[0]), true);
+});
+
+test("Ryd dag/alt: tabt svar efter en sen assistentudtagelse beskytter kun det ryddede løb (#9581)", async (t) => {
+  const db = await database(t);
+  const supabase = client(db, { failPurge: "lost", afterRiderRead: async (n) => {
+    if (n === 2) await addAuto(db, RACE[0]);
+  } });
+  await addRiders(db, RACE[1]);
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) }), /purge/);
+  assert.deepEqual(await Promise.all(RACE.map((id) => riderCount(supabase, id))), [0, 1, 0]);
+  assert.deepEqual(await Promise.all(RACE.map((id) => isCleared(supabase, id))), [true, false, false]);
+});
+
+test("Ryd dag/alt: fejler holdlåsen, slettes ingen ryttere og ingen nye mærker står (#9581)", async (t) => {
+  const db = await database(t);
+  const supabase = client(db, { beforeMark: () => addAuto(db, RACE[0]) });
+  supabase.rpc = async () => ({ error: { message: "låsefejl" } });
+  await assert.rejects(saveWithClearMarks({ clock: FIXED_CLOCK, supabase, teamId: TEAM, raceIds: RACE, save: emptyIds(supabase) }), /låsefejl/);
+  assert.deepEqual(await squad(supabase), { riders: 1, cleared: false });
+  assert.equal(await isCleared(supabase, RACE[2]), false);
 });
 
 test("Ryd dag/alt: ved tabt svar beskyttes en anden fanes manuelle valg, også sammen med auto-ryttere (#9581)", async (t) => {
@@ -444,7 +475,7 @@ test("gennem den rigtige klient: et 522 på mærket prøves igen, højst 3 gange
     let saves = 0;
     const baseFetch = async (_url, init) => {
       const prefer = new Headers(init?.headers).get("prefer") ?? "";
-      if (init?.method !== "POST") return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+      if (init?.method !== "POST" || String(_url).includes("/rpc/")) return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
       if (saves === 0) first.push(prefer);
       return saves === 0 && first.length <= failures ? new Response('{"message":"nede"}', { status }) : new Response(null, { status: 201 });
     };

@@ -95,7 +95,7 @@ export async function markEntriesCleared({ supabase, teamId, raceIds, now }) {
  * markeringen ligger uden for den, så rækkefølgen afgør, hvad en fejl midtvejs efterlader:
  *   1. Markeringen skrives først. Fejler det, er intet slettet, og spilleren ser fejlen.
  *   1b. I løb, der var tomme ved læsningen, slettes assistentens auto-rækker fra før mærket
- *       (purgeAutoFillBeforeMark); løb med en manuel rytter røres ikke.
+ *       (autoFillTargets); løb med en manuel rytter røres ikke.
  *   2. `save` fjerner rytterne.
  *   Fejler 1 eller 2, fjernes de markeringer, dette gem skrev (se undoClearMarks):
  *   - Afvisningen er bekræftet (1 fejlede, eller `save` kaster en fejl med `rejected: true`): intet er
@@ -114,15 +114,20 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
   // Hvilke løb var tomme før? Kan det ikke læses, er intet skrevet endnu, og spilleren ser fejlen.
   const emptyBefore = raceIds.length ? await racesWithoutRiders({ supabase, teamId, raceIds }) : [];
   let saveRan = false;
-  let touched = []; // tomme-før-løb, hvor assistentens rester kan være slettet (se purgeAutoFillBeforeMark)
+  let touched = []; // tomme-før-løb, hvor assistentens rester kan være slettet
   try {
     await addClearMarks({ supabase, teamId, raceIds, cleared_at, sleep });
-    try {
-      ({ purged: touched } = await purgeAutoFillBeforeMark({ supabase, teamId, raceIds: emptyBefore }));
-    } catch (err) {
-      // Ved ukendt udfald beholdes mærkerne for de auto-ryttere, vi så før sletningen.
-      if (Array.isArray(err?.purgeCandidates) && err.rejected !== true) touched = err.purgeCandidates;
-      throw err;
+    // Samme liste beskytter mærkerne og afgrænser DELETE, også hvis kaldet aldrig svarer.
+    touched = await autoFillTargets({ supabase, teamId, raceIds: emptyBefore });
+    if (touched.length) {
+      // pagination-safe: kun race_id fra de slettede auto-ryttere i de udvalgte løb.
+      const { data, error, status } = await supabase.from("race_entries").delete()
+        .eq("team_id", teamId).eq("is_auto_filled", true).in("race_id", touched).select("race_id");
+      if (error) {
+        if (isConfirmedDbRejection(error, status)) touched = [];
+        throw new Error(`race_entries purge (clear): ${error.message}`);
+      }
+      touched = [...new Set(data.map((r) => r.race_id))];
     }
     saveRan = true;
     // Løb, der var tomme før, sendes ikke med i sletningen (Codex P1 på #9506, kontrol 9): så kan gemmet
@@ -150,31 +155,29 @@ export async function saveWithClearMarks({ supabase, teamId, raceIds, save, cloc
 // før mærket er skrevet. Når mærket står, afviser apply_race_entry_unit_batch nye inserts under holdlåsen,
 // så auto-rækker i de løb er rester fra før mærket. De slettes, medmindre løbet nu har en manuel rytter: så
 // har en anden fane udtaget holdet, og det valg vinder over mærket (assistenten må top-fylde).
-// Læse- og sletningsfejl kaster, så Ryd aldrig svarer ok på et gæt. `purged`: løb, hvor noget blev slettet.
-async function purgeAutoFillBeforeMark({ supabase, teamId, raceIds }) {
-  if (!raceIds.length) return { purged: [] };
-  // #9581: ved tabt svar skelner vi mellem observerede auto-ryttere og løb, der stadig var tomme.
-  const entries = await fetchAllRowsChunkedIn(raceIds, (ids) => supabase.from("race_entries")
-    .select("race_id,is_auto_filled").eq("team_id", teamId).in("race_id", ids).order("race_id").order("rider_id"));
+async function autoFillTargets({ supabase, teamId, raceIds }) {
+  if (!raceIds.length) return [];
   const withAuto = new Set();
   const withManual = new Set();
-  for (const entry of entries) {
-    if (entry.is_auto_filled) withAuto.add(entry.race_id);
-    else withManual.add(entry.race_id);
+  async function readEntries(ids) {
+    const entries = await fetchAllRowsChunkedIn(ids, (chunk) => supabase.from("race_entries")
+      .select("race_id,is_auto_filled").eq("team_id", teamId).in("race_id", chunk).order("race_id").order("rider_id"));
+    for (const entry of entries) {
+      if (entry.is_auto_filled) withAuto.add(entry.race_id);
+      else withManual.add(entry.race_id);
+    }
   }
-  // En igangværende assistentkørsel kan nå at skrive efter læsningen. Lad også sletningen ramme de ryttere.
-  const targets = raceIds.filter((id) => !withManual.has(id));
-  if (!targets.length) return { purged: [] };
-  // pagination-safe: sletning; svaret er kun de slettede rækkers race_id (hoejst holdets auto-ryttere i targets).
-  const { data, error, status } = await supabase.from("race_entries").delete()
-    .eq("team_id", teamId).eq("is_auto_filled", true).in("race_id", targets).select("race_id");
-  if (error) {
-    const err = new Error(`race_entries purge (clear): ${error.message}`);
-    err.rejected = isConfirmedDbRejection(error, status);
-    err.purgeCandidates = targets.filter((id) => withAuto.has(id));
-    throw err;
+  await readEntries(raceIds);
+  const stillEmpty = raceIds.filter((id) => !withAuto.has(id) && !withManual.has(id));
+  if (stillEmpty.length) {
+    // #9581: en assistent kan have passeret mærketjekket uden at have committet endnu.
+    // En tom batch tager samme holdlås uden at skrive. Når den er igennem, er tidligere
+    // inserts synlige, og senere batches ser mærket. Først nu kan tomme løb udelukkes.
+    const { error } = await supabase.rpc("apply_race_entry_unit_batch", { p_team_id: teamId, p_units: [] });
+    if (error) throw new Error(`race_entries clear team lock: ${error.message}`);
+    await readEntries(stillEmpty);
   }
-  return { purged: [...new Set((data || []).map((r) => r.race_id))] };
+  return raceIds.filter((id) => withAuto.has(id) && !withManual.has(id));
 }
 
 // Løb, der hverken har markering eller ryttere. Kaster, hvis det ikke kan læses: så kan gemmet ikke
