@@ -520,12 +520,12 @@ test("#7662 5xx: fetchApi5xxSample læser tællere, afviser fejl og kaster aldri
     seen = { url: String(url), auth: opts.headers.Authorization };
     return { ok: true, status: 200, json: async () => ({ result: [{ errors: "7", total: 120 }] }) };
   }, "tok", "ref123", now);
-  assert.deepEqual(ok.sample, { errors: 7, total: 120 });
+  assert.deepEqual(ok.sample, { errors: 7, total: 120, timeouts: 0, paths: 0 });
   assert.match(seen.url, /projects\/ref123\/analytics\/endpoints\/logs/);
   assert.equal(seen.auth, "Bearer tok");
 
   const empty = await fetchApi5xxSample(async () => ({ ok: true, json: async () => ({ result: [] }) }), "t", "r", now);
-  assert.deepEqual(empty.sample, { errors: 0, total: 0 });
+  assert.deepEqual(empty.sample, { errors: 0, total: 0, timeouts: 0, paths: 0 });
   const http = await fetchApi5xxSample(async () => ({ ok: false, status: 401 }), "t", "r", now);
   assert.equal(http.sample, null);
   assert.match(http.reason, /401/);

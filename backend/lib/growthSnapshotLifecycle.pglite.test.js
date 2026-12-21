@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
+import { runGrowthSnapshotTick } from "./growthSnapshotLifecycle.js";
 import { PGlite } from "@electric-sql/pglite";
 
 test("UTC snapshot SQL finalizes new rows and protects prior data", async t => {
@@ -58,7 +59,23 @@ test("UTC snapshot SQL finalizes new rows and protects prior data", async t => {
   await run("2026-03-01", true);
   assert.equal((await snapshot("2026-03-01")).generated_at.toISOString(), "2026-03-01T22:00:00.000Z");
   await clock("2026-03-02T00:05:00Z");
-  await run("2026-03-01", true);
+  // Commit succeeds, but the first response is lost. Retry only the lost date.
+  const attempts = [];
+  await runGrowthSnapshotTick({
+    now: new Date("2026-03-02T00:05:00Z"),
+    sleepFn: async () => {},
+    supabase: { async rpc(name, args) {
+      assert.equal(name, "refresh_growth_snapshot_utc");
+      attempts.push(args.p_snapshot_date);
+      await run(args.p_snapshot_date, args.p_finalize);
+      if (args.p_finalize && attempts.filter(date => date === args.p_snapshot_date).length === 1) {
+        await clock("2026-03-02T00:05:05Z");
+        return { status: 522, error: { message: "connection timed out" } };
+      }
+      return { error: null };
+    } },
+  });
+  assert.deepEqual(attempts, ["2026-03-01", "2026-03-02", "2026-03-01"]);
   const closed = await snapshot("2026-03-01");
   assert.equal(closed.generated_at.toISOString(), "2026-03-02T00:05:00.000Z");
   assert.equal(closed.dau, 1);
