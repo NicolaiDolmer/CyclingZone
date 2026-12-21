@@ -388,7 +388,6 @@ export function computeFinanceForecast({
     }
     return Number(r.salary) || 0;
   };
-  const payrollRiders = (riders || []).filter((r) => !retiringRiderIds.has(r?.id));
   const totalSalary = usesNewWageSystem
     ? stayingRiders.reduce((sum, r) => sum + riderSalaryForSeason(r), 0)
     : stayingRiders.reduce((sum, r) => sum + (r?.salary || 0), 0);

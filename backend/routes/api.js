@@ -464,7 +464,7 @@ import {
 // produktionen faktisk regner med, ikke en JSON de selv har indlæst ved boot.
 import { loadValuationModelCached } from "../lib/riderValuationModelSelect.js";
 import { RIDER_TYPE_KEYS } from "../lib/riderTypes.js";
-import { ageForSeason, loadTeamRetiringRiderIds } from "../lib/riderProgressionEngine.js";
+import { ageForSeason } from "../lib/riderProgressionEngine.js";
 import { scoutBandAge, resolveScoutBandSeasonNumber } from "../lib/scoutBandAge.js";
 import {
   RETIREMENT_NOTICE_COLUMNS,
