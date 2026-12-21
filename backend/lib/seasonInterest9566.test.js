@@ -50,10 +50,11 @@ async function database(t) {
     `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=`, "-w", "start"]);
 
   // Match the numeric JSON values PostgREST supplies to the application.
-  const client = new pg.Client({
+  const config = {
     host: "127.0.0.1", database: "postgres", user: "postgres", port, ssl: false,
     types: { getTypeParser: (oid, format) => [20, 1700].includes(oid) ? Number : pg.types.getTypeParser(oid, format) },
-  });
+  };
+  const client = new pg.Client(config);
   t.after(async () => {
     try { await client.end(); } finally { run("pg_ctl", ["-m", "fast", "-w", "stop"]); }
   });
@@ -62,7 +63,13 @@ async function database(t) {
   assert.match(info.version, /^17\d{4}$/);
   assert.equal(info.dir.replaceAll("\\", "/"), data.replaceAll("\\", "/"));
   t.diagnostic("Native PostgreSQL " + info.version);
-  return { query: client.query.bind(client), exec: client.query.bind(client) };
+  return { query: client.query.bind(client), exec: client.query.bind(client),
+    async connectAnother() {
+      const peer = new pg.Client(config);
+      await peer.connect();
+      return peer;
+    },
+  };
 }
 
 async function setup(db) {
@@ -149,7 +156,7 @@ async function run(db, stopAfter = Infinity) {
 async function snapshot(db) {
   const rows = async (q) => (await db.query(q)).rows;
   return {
-    teams: await rows("SELECT id, balance, debt_breach_streak, debt_breach_season_id, debt_breach_was_frozen, transfer_frozen FROM teams ORDER BY id"),
+    teams: await rows("SELECT id, balance, emergency_loan_streak, debt_breach_streak, debt_breach_season_id, debt_breach_was_frozen, transfer_frozen FROM teams ORDER BY id"),
     listings: await rows("SELECT * FROM transfer_listings ORDER BY rider_id"),
     riders: await rows("SELECT id, team_id FROM riders ORDER BY id"),
     loans: await rows("SELECT id, status, amount_remaining, accrued_interest, last_interest_season_id, last_interest_amount, seasons_remaining FROM loans ORDER BY id"),
@@ -284,15 +291,16 @@ test("#9670 covered purchases settle after uninterrupted and resumed payroll", a
   const start = () => db.query(`INSERT INTO auctions(id,rider_id,seller_team_id,current_bidder_id,status,current_price,starting_price)
     VALUES ($1,$2,$3,$3,'active',$4,$4)`, [id(405), id(404), buyer, reserve]);
   const history = [
-    { breach: false, emergencies: 0 }, { breach: true, emergencies: 0 },
+    { breach: false, emergencies: 0 }, { breach: false, emergencies: 0, atCap: true },
+    { breach: true, emergencies: 0 },
     { breach: false, emergencies: 1 }, { breach: false, emergencies: 2 },
     { breach: true, emergencies: 2 },
   ];
-  for (const { breach, emergencies } of history) {
+  for (const { breach, emergencies, atCap = false } of history) {
     const prepare = async () => {
       await db.exec("TRUNCATE auctions, auction_proxy_bids, auction_bids");
       await seed(db);
-      if (!breach) await db.query("UPDATE loans SET amount_remaining = 23 WHERE id=$1", [buyer]);
+      if (!breach) await db.query("UPDATE loans SET amount_remaining = $2 WHERE id=$1", [buyer, atCap ? cap - 109 : 123]);
       if (emergencies) {
         await db.query("UPDATE loans SET loan_type='emergency' WHERE id=$1", [buyer]);
         if (emergencies === 2) await db.query(`INSERT INTO loans
@@ -306,13 +314,25 @@ test("#9670 covered purchases settle after uninterrupted and resumed payroll", a
     const reference = await snapshot(db);
     for (const resume of [false, true]) {
       if (resume) {
-        await prepare();
-        // Stop after persisting the escalation, before logging its notice.
-        const stop = emergencies === 2 ? commits - (breach ? 3 : 2) : commits - 1;
-        await assert.rejects(run(db, stop), /interrupted after commit/);
-        await run(db);
-        await run(db);
-        assert.deepEqual(await snapshot(db), reference);
+        // For a repeated emergency, interrupt on either side of inbox delivery
+        // and after the streak write. Also cover the final debt branch.
+        const last = commits - Number(breach);
+        const stops = emergencies === 2 ? [last - 3, last - 2, last - 1, last] : [commits - 1];
+        for (const stop of stops) {
+          await prepare();
+          await assert.rejects(run(db, stop), /interrupted after commit/);
+          await run(db);
+          await run(db);
+          assert.deepEqual(await snapshot(db), reference);
+        }
+        if (emergencies === 2) {
+          // Simulate a completed older season run without a key for this notice.
+          await db.query("UPDATE notifications SET season_cutover_key=NULL WHERE season_cutover_key LIKE 'emergency:%'");
+          const legacy = await snapshot(db);
+          assert.equal(legacy.messages.filter(m => !m.season_cutover_key).length, 1);
+          await run(db);
+          assert.deepEqual(await snapshot(db), legacy);
+        }
       }
       const before = await team();
       assert.equal(before.debt_breach_streak, Number(breach));
@@ -343,12 +363,35 @@ test("#9670 covered purchases settle after uninterrupted and resumed payroll", a
       assert.equal((await buy(before.balance + 1)).status, "buyer_insufficient_balance");
       assert.equal((await buy(available + 1)).status, "buyer_insufficient_balance");
       assert.deepEqual(await balances(), untouched);
-      assert.equal((await buy(available)).payment_handled, true);
-      assert.deepEqual(await balances(), { owner: buyer, buyer: reserve, seller: available, entries: 2 });
-      assert.equal((await buy(available)).status, "rider_state_changed");
-      assert.deepEqual(await balances(), { owner: buyer, buyer: reserve, seller: available, entries: 2 });
+      if (breach && emergencies === 2 && db.connectAnother) {
+        // A pair of competing purchases can each afford the last free money.
+        // Use two independent sessions against the same native PostgreSQL cluster.
+        await db.query("INSERT INTO riders(id,team_id,squad,birthdate) VALUES ($1,$2,'senior','2000-01-01')", [id(412), seller]);
+        const peer = await db.connectAnother();
+        try {
+          const claims = await Promise.all([
+            buy(available),
+            purchase(peer, { rider: id(412), seller, buyer, deal: id(413), amount: available, now }),
+          ]);
+          assert.deepEqual(claims.map(result => result.status).sort(), ["buyer_insufficient_balance", "claimed"]);
+          const row = await one(`SELECT
+            (SELECT count(*)::int FROM riders WHERE id IN ($1,$2) AND team_id=$3) AS acquired,
+            (SELECT count(*)::int FROM finance_transactions WHERE related_entity_id IN ($4,$5)) AS entries,
+            (SELECT balance FROM teams WHERE id=$3) AS buyer, (SELECT balance FROM teams WHERE id=$6) AS seller`,
+          [rider, id(412), buyer, deal, id(413), seller]);
+          assert.deepEqual(row, { acquired: 1, entries: 2, buyer: reserve, seller: available });
+          t.diagnostic("#9670 competing purchases: one settlement, one refusal (resumed=" + resume + ")");
+        } finally {
+          await peer.end();
+        }
+      } else {
+        assert.equal((await buy(available)).payment_handled, true);
+        assert.deepEqual(await balances(), { owner: buyer, buyer: reserve, seller: available, entries: 2 });
+        assert.equal((await buy(available)).status, "rider_state_changed");
+        assert.deepEqual(await balances(), { owner: buyer, buyer: reserve, seller: available, entries: 2 });
+      }
       assert.deepEqual((await snapshot(db)).loans, reference.loans);
     }
-    t.diagnostic(`#9670 breach=${breach}, emergency history=${emergencies}: both payroll paths settled`);
+    t.diagnostic(`#9670 breach=${breach}, at cap=${atCap}, emergency history=${emergencies}: both payroll paths settled`);
   }
 });

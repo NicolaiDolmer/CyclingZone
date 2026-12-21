@@ -32,7 +32,7 @@ export async function setupPurchases(t, db, sql) {
   await db.exec(migration);
 }
 
-export async function purchase(db, { rider, seller, buyer, deal, amount, now }) {
+export async function purchase(db, { rider, seller, buyer, deal, amount, now, defer = false }) {
   const payload = (paying) => ({
     type: paying ? "transfer_out" : "transfer_in", amount: paying ? -amount : amount,
     actor_type: "api", source_path: paying ? "transferExecution.executeTransferOffer.payer" : "transferExecution.executeTransferOffer.payee",
@@ -41,7 +41,7 @@ export async function purchase(db, { rider, seller, buyer, deal, amount, now }) 
     idempotency_key: (paying ? "transfer_buyer:" : "transfer_seller:") + deal,
   });
   const { rows: [row] } = await db.query(
-    "SELECT auto_accept_claim_transfer_paid($1,$2,$3,false,$4,'{}',0,'{}',30,$5,$6,$7,$8,'{}') AS result",
-    [rider, seller, buyer, now.toISOString(), amount, deal, payload(true), payload(false)]);
+    "SELECT auto_accept_claim_transfer_paid($1,$2,$3,$9,$4,'{}',0,'{}',30,$5,$6,$7,$8,'{}') AS result",
+    [rider, seller, buyer, now.toISOString(), amount, deal, payload(true), payload(false), defer]);
   return row.result;
 }

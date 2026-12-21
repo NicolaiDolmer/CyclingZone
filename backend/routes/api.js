@@ -1236,7 +1236,8 @@ async function assertMarketOpen(req, res, scope) {
   return true;
 }
 
-// #9670: only new sale listings and borrowing retain the legacy restriction.
+// #9670: keep the legacy restriction outside purchases (new listings, borrowing
+// and swap proposals where the proposer is not buying with cash).
 // Purchases check uncommitted funds and independent eligibility rules.
 // Returns true if the request is allowed; if false the response (403) has already
 // been sent. Callers: `if (!assertTeamNotTransferFrozen(req, res)) return;`
@@ -9788,6 +9789,7 @@ router.post("/transfers/swaps", requireAuth, marketWriteLimiter, async (req, res
   // #9409: kontantdelen har fortegn og skrives til en integer-kolonne; heltal inden for graensen i begge retninger.
   const { value: cash_adjustment, issue: swapCashIssue } = readMoneyAmount(req.body.cash_adjustment ?? 0, { invalidBody: INVALID_OFFER_AMOUNT, min: -MAX_MONEY_AMOUNT });
   if (swapCashIssue) return res.status(swapCashIssue.status).json(swapCashIssue.body);
+  if (cash_adjustment <= 0 && !assertTeamNotTransferFrozen(req, res)) return;
 
   const [offeredRes, requestedRes] = await Promise.all([
     supabase.from("riders").select("id, team_id, firstname, lastname, is_retired").eq("id", offered_rider_id).single(),

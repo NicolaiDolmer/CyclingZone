@@ -858,7 +858,9 @@ En tredje gate (auktions-adgang for nye konti, #3134) er fjernet i #7336; dens
   også ved gæld over loftet eller gentagne nødlån. Det gælder ligeledes ved en
   eksisterende `transfer_frozen`-markering. Dækning efter reservationer, kontospærring
   (`is_frozen`), markedspause og øvrige uafhængige krav gælder fortsat.
-  `transfer_frozen` begrænser stadig nye salgsopslag og lån.
+  `transfer_frozen` begrænser stadig nye salgsopslag og lån. Ved nye bytteforslag
+  er det kun den part, der selv tilbyder betaling for den anden rytter, der
+  får åbnet for køb. Forslag uden egen betaling følger hidtidige regler.
 - **Markeds-pause** (`marketPause.js`): tre niveauer `none`/`auctions`/`all`. Ved genstart
   skubbes alle auktioners `calculated_end` frem med pausens varighed, så budgivere beholder
   deres resttid (`shiftCalculatedEnd`, `:31-36`). Målt 30/8: `market_pause_level = 'none'`.

@@ -1094,13 +1094,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
   const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
-  if (emergencyLoanStreakChanged) {
-    const { error: streakUpdateError } = await supabaseClient
-      .from("teams")
-      .update({ emergency_loan_streak: emergencyLoanStreak })
-      .eq("id", team.id);
-    throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
-  }
   if (emergencyLoanStreak >= EMERGENCY_LOAN_ESCALATION_STREAK) {
     const { error: freezeError } = await supabaseClient
       .from("teams")
@@ -1112,9 +1105,9 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #2976: notifikationen må ikke kunne vælte payroll for de resterende hold.
     // Pengene (nødlånet) er allerede bogført og frysningen allerede skrevet på
     // dette punkt, så en throw redder ingenting.
-    // A restart can see the saved streak before its notice was delivered.
-    // Once the season-resume migration is present, let the inbox key decide.
-    if (emergencyLoanStreakChanged || resumeDebt) await notifyManagerSafe(team.id, "board_critical",
+    // Record the streak only after the keyed notice. A retry in between reuses
+    // the same key. A completed legacy streak may already have an unkeyed notice.
+    if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
       "The board freezes transfers",
       `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
       { supabase: supabaseClient, debtCutoverKey: resumeDebt ? `emergency:${seasonId}:${team.id}` : null },
@@ -1126,6 +1119,14 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
       },
       { sourcePath: "processTeamSeasonPayroll.emergencyLoanEscalation", seasonId, captureException: deps.captureException }
     );
+  }
+
+  if (emergencyLoanStreakChanged) {
+    const { error: streakUpdateError } = await supabaseClient
+      .from("teams")
+      .update({ emergency_loan_streak: emergencyLoanStreak })
+      .eq("id", team.id);
+    throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
   }
 
   // 2c. B3-eskalering: debt-breach-streak + transfer-fryse + tvunget salg (#1441/#97).
