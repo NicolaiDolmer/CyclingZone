@@ -15,6 +15,25 @@ type DescentTravelInput = {
   sharedStart8828?: boolean;
 };
 
+// Grupper på samme fysiske linje kan have forskellig fart, men har samme
+// hul at hente. Dagens udbrud har sin egen jagt og holdes for sig.
+function startingLines(groups: readonly RaceGroup[], duration: (id: string) => number) {
+  const rows = new Map<number, RaceGroup[]>();
+  for (const group of groups) {
+    const row = rows.get(group.gap_seconds) ?? [];
+    row.push(group);
+    rows.set(group.gap_seconds, row);
+  }
+  return [...rows.values()].flatMap(row => {
+    const escape = row.filter(g => g.origin === 'breakaway');
+    const field = row.filter(g => g.origin !== 'breakaway');
+    return [escape, field].filter(members => members.length).map(members => {
+      const first = members.reduce((a,b) => duration(a.id) <= duration(b.id) ? a : b);
+      return { line: { ...first, rider_ids: members.flatMap(g => g.rider_ids) }, members };
+    });
+  });
+}
+
 /** One effective traversal from the real summit; never a second descent debit. */
 export function planSharedDescentTravel(input: DescentTravelInput): Map<string, number> {
   const out = new Map(input.durations);
@@ -26,29 +45,16 @@ export function planSharedDescentTravel(input: DescentTravelInput): Map<string, 
   // #8828: en fælles startlinje har kun ét hul at lukke. Brug den første
   // fysiske ankomst som reference og behold hver gruppes egen køretid.
   if (input.sharedStart8828) {
-    const lines = new Map<number, RaceGroup[]>();
-    for (const group of eligible) {
-      const row = lines.get(group.gap_seconds) ?? [];
-      row.push(group);
-      lines.set(group.gap_seconds, row);
-    }
-    const starts = [...lines.values()].flatMap(row => {
-      const escape = row.filter(g => g.origin === 'breakaway');
-      const field = row.filter(g => g.origin !== 'breakaway');
-      return [escape, field].filter(groups => groups.length).map(groups => {
-        const first = groups.reduce((a,b) => input.durations.get(a.id)! <= input.durations.get(b.id)! ? a : b);
-        return { ...first, rider_ids: groups.flatMap(g => g.rider_ids) };
-      });
-    });
+    const rows = startingLines(eligible, id => input.durations.get(id)!);
+    const starts = rows.map(row => row.line);
+    const front = input.durations.get(starts[0].id)!;
     const planned = planSharedDescentTravel({ ...input, groups: starts, sharedStart8828: false });
-    for (const start of starts) {
+    for (const { line: start, members } of rows) {
       if (start.origin === 'breakaway') continue;
-      for (const group of lines.get(start.gap_seconds)!) {
-        if (group.origin === 'breakaway') continue;
+      const first = input.durations.get(start.id)!;
+      for (const group of members) {
         const own = input.durations.get(group.id)!;
-        const delay = input.isFinish ? Math.max(own, input.durations.get(starts[0].id)!)
-          - Math.max(input.durations.get(start.id)!, input.durations.get(starts[0].id)!)
-          : own - input.durations.get(start.id)!;
+        const delay = input.isFinish ? Math.max(own, front) - Math.max(first, front) : own - first;
         out.set(group.id, Math.max(input.minimumDurations.get(group.id) ?? 0, planned.get(start.id)! + delay));
       }
     }
@@ -89,24 +95,16 @@ export function regroupSharedStart8828<T extends { dtSeconds: number }>(
   regroup: (groups: readonly RaceGroup[]) => Map<string, T>,
   incidentChasers?: Readonly<Record<string, unknown>>,
 ): Map<string, T> {
-  const rows = new Map<number, RaceGroup[]>();
-  for (const group of groups) {
-    if (group.origin === 'breakaway' || group.rider_ids.some(id => incidentChasers?.[id] !== undefined)) continue;
-    const row = rows.get(group.gap_seconds) ?? [];
-    row.push(group);
-    rows.set(group.gap_seconds, row);
-  }
-  const lines = [...rows.values()].map(row => {
-    const first = row.reduce((a,b) => tempo.get(a.id)!.dtSeconds <= tempo.get(b.id)!.dtSeconds ? a : b);
-    return { ...first, rider_ids: row.flatMap(g => g.rider_ids) };
-  });
+  const eligible = groups.filter(g => g.origin !== 'breakaway' && !g.rider_ids.some(id => incidentChasers?.[id] !== undefined));
+  const rows = startingLines(eligible, id => tempo.get(id)!.dtSeconds);
+  const lines = rows.map(row => row.line);
   const times = regroup(lines);
   if (times === tempo) return tempo;
   const out = new Map(tempo);
-  for (const line of lines) {
+  for (const { line, members } of rows) {
     const saved = tempo.get(line.id)!.dtSeconds - times.get(line.id)!.dtSeconds;
     if (saved <= 0) continue;
-    for (const group of rows.get(line.gap_seconds)!) {
+    for (const group of members) {
       const own = tempo.get(group.id)!;
       out.set(group.id, { ...own, dtSeconds: own.dtSeconds - saved });
     }

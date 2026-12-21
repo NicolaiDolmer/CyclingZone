@@ -49,6 +49,10 @@ import type { RouteV2, Segment } from "../types.ts";
 /** Under denne afstand ligger en eksisterende graense "paa" punktet (ingen ny deling). */
 const BOUNDARY_EPS_KM = 0.01;
 
+export function isFinalKmBoundary7383(km: number, at: number): boolean {
+  return Math.abs(km - at) < BOUNDARY_EPS_KM;
+}
+
 /** Segmenttyper der deles (nedkoerslen deles aldrig, se filens hoved). */
 const SPLIT_KINDS: ReadonlySet<Segment["kind"]> = new Set(["flat", "rolling", "climb", "cobbles"]);
 /** Segmenttyper der deles, men stadig er eet stykke terraen (een selektion). */
@@ -76,7 +80,7 @@ export function splitAtFinalKm7383(segments: readonly Segment[], distanceKm: num
   const finishKm = Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : segments[segments.length - 1]?.to_km ?? 0;
   const at = roundKm(finishKm - finalKm);
   if (!(at > 0)) return segments;
-  if (segments.some((s) => Math.abs(s.from_km - at) < BOUNDARY_EPS_KM || Math.abs(s.to_km - at) < BOUNDARY_EPS_KM)) return segments;
+  if (segments.some((s) => isFinalKmBoundary7383(s.from_km, at) || isFinalKmBoundary7383(s.to_km, at))) return segments;
   const index = segments.findIndex((s) => s.from_km < at && s.to_km > at);
   if (index < 0 || !SPLIT_KINDS.has(segments[index].kind)) return segments;
   const whole = segments[index];

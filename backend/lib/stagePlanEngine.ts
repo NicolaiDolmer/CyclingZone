@@ -74,6 +74,7 @@ import {
 import { luxuryHelperDefaultPlans } from "./engine/v4/mechanics/luxuryHelper5982.ts"; // #5982
 import { STAGE_PLAN_DROPPED_7635_TUNING } from "./engine/v4/tuning.ts"; // #7635
 import { LONG_ATTACK_7884_AFTER_CAUGHT_TASK, enginePlaces7884, launchLongAttack7884, longAttackCaught7884, type EnginePlace7884 } from "./engine/v4/mechanics/longAttack7884.ts"; // #8828
+import { isFinalKmBoundary7383 } from "./engine/v4/adapters/finalKmBoundary7383.ts";
 import { isPlaceTrigger7884, placeForTrigger7884, validateStagePlan7884 } from "./tacticAttackTrigger7884.js"; // #8828
 
 import { launchAtFoot8828, sourceAtFoot8828, type LaunchPlan8828 } from "./engine/v4/mechanics/attackLaunch8828.ts";
@@ -581,7 +582,8 @@ export function advanceStagePlan(
           // Et forpasset sted kan aldrig udløses senere. Forrige opgave gælder fortsat.
           const foot = candidate.longAttack.kind === "climb" ? candidate.fromKm : round2(candidate.fromKm);
           if (foot > segment.from_km) break;
-          if (foot < segment.from_km) continue;
+          if (foot < segment.from_km &&
+            (candidate.longAttack.kind !== "finale" || !isFinalKmBoundary7383(segment.from_km, foot))) continue;
           const source = sourceAtFoot8828(state, riderId, la.launch);
           if (!source) continue;
           la.launch.pending.set(riderId, { leg: i, source });

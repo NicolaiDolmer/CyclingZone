@@ -43,6 +43,7 @@ export function transferTeamWork8828(state: EngineState, paid: EngineState): Eng
 // at betale tilbage, da nedkørselsangrebet først godskrives ved udgangen.
 export function applyHits8828(
   state: EngineState, hits: readonly Hit[], entrants: Readonly<Record<string, Entrant>>, unsplit = false,
+  summit?: readonly RaceGroup[],
 ): SegmentHookResult {
   const events: TimelineEvent[] = [];
   const entry = state.groups;
@@ -61,6 +62,12 @@ export function applyHits8828(
       splitGroup(state.groups, group.id, [riderId], {
         id: hit.soloId, kind: "solo", gapSecondsDelta: outcome === "abandoned" ? hit.abandonedGap : timeLossSeconds ?? 0,
       });
+    // Som i M3 beholder den udskilte rytter sin kildes lukning fra toppen.
+    const top = hit.descent && outcome === "time_loss" ? summit?.find(g => g.rider_ids.includes(riderId)) : undefined;
+    if (top && top.gap_seconds > group.gap_seconds) {
+      state = { ...state, finish_descent_regroup: bookFinishDescentClosure(state.finish_descent_regroup,
+        hit.soloId, top.gap_seconds, round2(top.gap_seconds - group.gap_seconds)) };
+    }
     state = {
       ...state, groups, stage_incidents: [...(state.stage_incidents ?? []), incident],
       riders: { ...state.riders, [riderId]: { ...rider, incidents: rider.incidents + 1,
@@ -82,7 +89,8 @@ export function finishDescent8828(
 ): SegmentHookResult {
   const events: TimelineEvent[] = [];
   let groups = state.groups;
-  let book = (finish && finishDescentRegroupBook(summit, groups)) || state.finish_descent_regroup;
+  const regroup = finish ? finishDescentRegroupBook(summit, groups) : null;
+  let book = regroup ? { ...state.finish_descent_regroup, ...regroup } : state.finish_descent_regroup;
   for (const attack of plan.attacks) {
     const group = state.groups.find(g => g.id === attack.source);
     if (!group) continue;
