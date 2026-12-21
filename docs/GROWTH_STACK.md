@@ -382,6 +382,8 @@ Kort oversigt. Ansvarsfordelingen mellem værktøjerne bor i ANALYTICS_STACK.
 | **Ahrefs Web Analytics** | Ungated script, ingen samtykke-gate (ejer-beslutning 22/9, #5493) — cookie-frit, samme klasse som `TrafficBeacon.jsx` | Trafikmåling på alle sider. Nøgle i `VITE_AHREFS_ANALYTICS_KEY` (spil-frontend) / `NEXT_PUBLIC_AHREFS_ANALYTICS_KEY` (marketing), aldrig hardkodet |
 | **GA4** | Property modtager data 📄 | Adfærd, beholdes ved siden af PostHog (ejer-valg 8/9) |
 
+**Ugentlig SEO-rapport (#3204).** Sammenlign canonical og indekseringsdirektiver på den anonyme produktions-HTML for hver adresse i det offentlige sitemap. Lighthouse viser overførte scriptbytes pr. målt side. Den samlede gzip-størrelse for alle frontend-filer er en separat byggetrend. Målingerne viser ikke Googles indeksstatus.
+
 **Morningscore og betalt Ahrefs findes ikke.** Ældre SEO-dokumenter nævner begge; ignorér dem.
 
 **IndexNow (#5493).** Nøglefil hostes på roden (`frontend/public/<key>.txt`, genereret ved build fra `INDEXNOW_KEY` — se `frontend/scripts/generate-indexnow-key.ts`) og beviser ejerskab, men indsender ikke URL'er (CodeRabbit-fund). For at fjerne Ahrefs Site Audits "Changed pages not submitted to IndexNow" skal ejeren manuelt vælge URL'er i Page Explorer og klikke "Submit to IndexNow", eller aktivere auto-submission med en Project Boost der understøtter funktionen. Ejeren genererer nøglen i Ahrefs (Project settings → Site Audit → Crawl settings → IndexNow) og lægger den i Infisical/Vercel som `INDEXNOW_KEY`.

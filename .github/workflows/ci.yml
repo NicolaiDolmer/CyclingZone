@@ -521,6 +521,11 @@ jobs:
         if: matrix.variant == 'standard'
         run: npm run typecheck
       # #6202: build-selection CLI/helpers are outside src/** and tests/e2e/**.
+      - name: Test weekly public SEO report
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/seo/public-audit.test.mjs scripts/seo-weekly-check.test.mjs
+
       - name: Type-check build-selection tools (#6202)
         if: matrix.variant == 'standard'
         run: npx tsc --ignoreConfig --noEmit --types node --allowImportingTsExtensions --module NodeNext --moduleResolution NodeNext --target ES2022 --strict --skipLibCheck scripts/vercel-build-decision.ts scripts/vercel-ignore-build.ts scripts/vercel-ignore-build.test.ts

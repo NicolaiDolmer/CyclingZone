@@ -22,6 +22,14 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
+    env:
+      SEO_LAB_URLS: |
+        https://cyclingzone.org/
+        https://cyclingzone.org/how-it-works
+        https://cyclingzone.org/pro-cycling-manager-alternative
+        https://cyclingzone.org/da
+        https://cyclingzone.org/da/saadan-fungerer-det
+        https://cyclingzone.org/da/pro-cycling-manager-alternativ
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,13 +55,7 @@ jobs:
           configPath: ./lighthouserc.prod.json
           # Kun offentlige sider (forside + marketing, jf. marketing/app/sitemap.ts).
           # App'en bag login males ikke for SEO (#7440).
-          urls: |
-            https://cyclingzone.org/
-            https://cyclingzone.org/how-it-works
-            https://cyclingzone.org/pro-cycling-manager-alternative
-            https://cyclingzone.org/da
-            https://cyclingzone.org/da/saadan-fungerer-det
-            https://cyclingzone.org/da/pro-cycling-manager-alternativ
+          urls: ${{ env.SEO_LAB_URLS }}
           uploadArtifacts: true
           temporaryPublicStorage: true
 
@@ -102,9 +104,7 @@ jobs:
 
       - name: Byg audit-rapport
         run: |
-          LH=$(find .lighthouseci -maxdepth 1 -name 'lhr-*.json' 2>/dev/null | sort | tail -n1)
-          echo "Lighthouse JSON: ${LH:-(ingen — prod-run fejlede, rapport bygges uden lab-scores)}"
-          node scripts/audit-perf-seo.mjs "$LH" > perf-seo-report.md
+          node scripts/audit-perf-seo.mjs .lighthouseci > perf-seo-report.md
           cat perf-seo-report.md
 
       - name: Sikr inbox-label findes
@@ -126,7 +126,7 @@ jobs:
             - `.lighthouseci/` — fulde Lighthouse-resultater hvis du vil grave.
 
             OPGAVE:
-            1. Læs `perf-seo-report.md`.
+            1. Læs `perf-seo-report.md`. Skeln mellem overført JS pr. side og den samlede build-størrelse. Udled aldrig samtidig indlæsning eller ventetid af chunk-navne. Brug kun målte sider, og angiv manglende data. Canonical og robots sættes pr. offentlig rute.
             2. Skriv en PRIORITERET perf+SEO-forbedringsliste, impact-sorteret (størst først, maks 8 punkter). Hvert punkt: **hvad** · **hvorfor det betyder noget** · **konkret næste handling + fil/sted**. Fokus: TEKNISK perf (CWV, bundle, render) + ON-PAGE SEO (meta, struktur, crawl). Ranking/keywords er IKKE i scope — de ejes af GSC/Ahrefs/Morningscore (docs/seo/2026-06-21-seo-ownership.md). Hvis et fund er lav-impact, sig det ærligt frem for at opfinde arbejde.
             3. Opret/opdatér ÉT idempotent inbox-issue:
                - Find eksisterende: `gh issue list --label perf-seo-inbox --state open --json number -q '.[0].number'`
