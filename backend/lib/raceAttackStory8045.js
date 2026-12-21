@@ -72,7 +72,13 @@ class Road {
   }
 
   groupOf(riderId) {
-    return this.memberOf.get(riderId) ?? this.rest;
+    return this.memberOf.has(riderId) ? this.memberOf.get(riderId) : this.rest;
+  }
+
+  forget(riderId) {
+    this.members.get(this.groupOf(riderId))?.delete(riderId);
+    // Efter et uheld er rytteren heller ikke en del af det implicitte restfelt.
+    this.memberOf.set(riderId, null);
   }
 
   size(groupId) {
@@ -271,13 +277,14 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     for (const s of state.values()) {
       const refBefore = s.ref;
       if (s.ref === from) { s.ref = into; s.lastGap = null; }
-      if (s.phase === "done" || (placeKm(e) > topKm && s.phase !== "settled")) continue;
+      if (s.phase === "done") continue;
       const mine = mineBefore.get(s.id);
+      const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: into };
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore)) {
-        if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), { group: labelOf(road, into) });
+        if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), contact);
         s.phase = "done";
       } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
-        emit(s, "bridged", placeKm(e), placeTime(e), { group: labelOf(road, into) });
+        emit(s, "bridged", placeKm(e), placeTime(e), contact);
       }
     }
   }
@@ -304,18 +311,24 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
       begin(e, [id], validId(p.reference_group_id) ? p.reference_group_id : null);
       // Gruppeskiftet knytter senere passager til forsøget. Det er ikke en afstand.
-      if (state.get(id)?.startKm === placeKm(e) && validId(p.reference_group_id)
-        && validId(p.group_id) && p.group_id !== p.reference_group_id) road.move(id, p.group_id);
+      if (state.get(id)?.startKm === placeKm(e) && validId(p.reference_group_id)) {
+        if (validId(p.group_id) && p.group_id !== p.reference_group_id) road.move(id, p.group_id);
+        else if (road.groupOf(id) !== p.reference_group_id) road.forget(id);
+      }
     } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= foot) {
       cracks.set(id, e);
       if (state.has(id)) state.get(id).cracked = true;
     } else if (e.type === "outside_time_limit" || (e.type === "incident" && p.outcome === "abandoned")) {
       for (const rider of [...idsOf([id]), ...idsOf(p.rider_ids)]) {
         state.delete(rider);
+        road.forget(rider);
         outOfRace.add(rider);
       }
     } else if (e.type === "incident" && p.outcome === "time_loss") {
-      state.delete(id);
+      for (const rider of [...idsOf([id]), ...idsOf(p.rider_ids)]) {
+        state.delete(rider);
+        road.forget(rider);
+      }
     }
   }
 
@@ -339,8 +352,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (s.phase !== "racing") continue;
       // Restfeltet er kun en standardplacering. Dets ur kan ikke måle et
       // forspring til en anden gruppe uden et dokumenteret medlemskab.
-      if (s.ref !== road.rest && !road.memberOf.has(s.id)) continue;
       const mine = road.groupOf(s.id);
+      if (!mine || !s.ref || (s.ref !== road.rest && !road.memberOf.has(s.id))) continue;
       if (mine === s.ref) {
         // Et gruppeur alene placerer ikke rytteren på stregen.
         const time = personal.get(s.id);
@@ -368,7 +381,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.away = true;
         if (top) {
           emit(s, "held", km, tA, { at, gap_seconds: Math.round(gap), group, known_time: tR });
-          s.phase = "settled";
+          s.phase = atFinish ? "done" : "settled";
         } else {
           const trend = s.lastGap == null ? null : gap > s.lastGap + 0.5 ? "growing" : gap < s.lastGap - 0.5 ? "shrinking" : "steady";
           emit(s, "checkpoint", km, tA, { gap_seconds: Math.round(gap), trend, group, known_time: tR });
@@ -417,7 +430,8 @@ export function attackStoryLines8045(entries) {
   const lines = [];
   const byKey = new Map();
   for (const e of entries ?? []) {
-    const key = [e.phase, e.km, e.time ?? "", e.known_time ?? "", e.group ?? "", e.cause ?? "", e.at ?? "", e.gap_seconds ?? "", e.trend ?? ""].join("|");
+    const key = [e.phase, e.km, e.time ?? "", e.known_time ?? "", e.group ?? "", e.cause ?? "", e.at ?? "", e.gap_seconds ?? "", e.trend ?? "",
+      e.from_group_id ?? "", e.into_group_id ?? ""].join("|");
     const hit = byKey.get(key);
     if (hit) { if (!hit.rider_ids.includes(e.rider_id)) hit.rider_ids.push(e.rider_id); continue; }
     const line = {
@@ -429,6 +443,8 @@ export function attackStoryLines8045(entries) {
       span: false,
       time: e.time,
       known_time: e.known_time ?? e.time,
+      from_group_id: e.from_group_id,
+      into_group_id: e.into_group_id,
       rider_ids: [e.rider_id],
       climb_name: e.climb_name ?? null,
       group: e.group ?? null,

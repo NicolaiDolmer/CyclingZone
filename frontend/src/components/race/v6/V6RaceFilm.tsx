@@ -188,6 +188,7 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   // resultatet allerede set i fanen (og skjoldet slukket), åbner den i mål med alt under sig.
   const [km, setKm] = useState(() => v6FilmStartKm({ distanceKm: D, spoilerActive: spoiler.active, resultsSeen }));
   const [playing, setPlaying] = useState(false);
+  const [attackCursor, setAttackCursor] = useState<AttackStoryLine | null>(null);
   useEffect(() => {
     if (!playing) return undefined;
     const step = v6PlayStep(D);
@@ -216,13 +217,18 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   }, [spoiler, km, D]);
 
   function togglePlay() {
+    setAttackCursor(null);
     if (playing) { setPlaying(false); return; }
     // Reduceret bevægelse: Afspil hopper til næste kapitel i stedet for at rulle.
     if (prefersReducedMotion()) { setKm(v6NextChapter(chapters, km)?.km ?? D); return; }
     if (km >= D) setKm(0);
     setPlaying(true);
   }
-  const jump = (to: number) => { setPlaying(false); setKm(Math.max(0, Math.min(D, to))); };
+  const jump = (to: number, attack: AttackStoryLine | null = null) => {
+    setPlaying(false);
+    setAttackCursor(attack);
+    setKm(Math.max(0, Math.min(D, to)));
+  };
 
   const chapter = v6ChapterAt(chapters, km);
   const chapterLabel = (c: V6Chapter) => {
@@ -230,9 +236,14 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
     if (c.kind === "sprint") return t("raceFilm:chapter.sprint", { km: formatNumber(Math.round(c.km)) });
     return t(`raceFilm:chapter.${c.kind}`);
   };
-  const visible = v6VisibleLines(lines, km);
-  const current = v6CurrentLine(lines, km);
-  const ahead = v6MoreAhead(lines, km);
+  // Et klik på en tidligere observation kan blive på samme vejpunkt.
+  const selected = attackCursor?.km === km && attackStoryOn ? attackCursor : null;
+  const knownTime = selected?.known_time;
+  const reached = v6VisibleLines(lines, km);
+  const visible = knownTime == null ? reached : reached.filter((l) =>
+    !isAttackStoryLine(l) || l.km !== km || l.known_time == null || l.known_time <= knownTime);
+  const current = selected ?? v6CurrentLine(lines, km);
+  const ahead = visible.length < reached.length || v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
   const groups = useMemo(() => {
     if (!story.precise_times || timeTrial || km >= D) return [];
@@ -347,7 +358,7 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
           ) : (
             <ol className="m-0 list-none p-0">
               {visible.map((l) => (isAttackStoryLine(l)
-                ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km)} />
+                ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
                 ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
                 : isClimbAttackLine(l)

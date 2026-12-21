@@ -369,6 +369,27 @@ test("#8846: en senere kontakt på afsættets km kræver to forskellige tidspunk
   assert.deepEqual(read([launch, reunion(81, 420)]), read([launch]));
 });
 
+test("#8846: indhentning efter en umålt top er reel, men målgangen afslutter forsøget", () => {
+  const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];
+  const summit = { ...options, climbs: [{ crest_km: 95, length_km: 15 }] };
+  const entries = attackStory8045([launch, ...clocks, gap(95, "peloton-0", 530, 4), reunion(98, 550)], summit);
+  assert.deepEqual(entries.map((e) => [e.phase, e.km]), [["started", 81], ["checkpoint", 90], ["caught", 98]]);
+  const finish = [launch, gap(100, "solo-1", 620, 0), gap(100, "peloton-0", 630, 10)];
+  assert.deepEqual(read(finish).map((e) => e.phase), ["started", "held"]);
+  assert.deepEqual(read([...finish, reunion(100, 650)]), read(finish));
+});
+
+test("#8846: et nyt forsøg låner ikke den tidligere gruppes ur efter tidstab", () => {
+  const stop = { type: "incident", km: 83, params: { rider_id: "a", outcome: "time_loss" } };
+  const next = { ...launch, params: { ...launch.params, exact_km: 84, exact_time: 420, group_id: null } };
+  const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];
+  const again = { ...split, params: { ...split.params, exact_km: 85, exact_time: 440 } };
+  for (const log of [[launch, stop, next], [launch, next]]) {
+    assert.deepEqual(read([...log, ...clocks]).map((e) => e.phase), ["started", "started"]);
+    assert.deepEqual(read([...log, again, ...clocks]).map((e) => e.phase), ["started", "started", "away", "checkpoint"]);
+  }
+});
+
 test("#8846: ingen lånt passage fra før et gruppeskift, heller ikke ved samtidige splits", () => {
   const unknown = { ...launch, params: { ...launch.params, group_id: null } };
   const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];

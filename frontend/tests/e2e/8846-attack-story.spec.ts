@@ -138,6 +138,29 @@ test("#8846: the full report keeps one untimed attempt on rewind and no attack f
   await expect(rows).not.toContainText(/\d+:\d+/);
 });
 
+test("#8846: jumping to a measured passage rewinds a later catch at that same point", async ({ page }) => {
+  const slider = await openFilm(page, true, "light", [
+    start,
+    { type: "attack_story", km: 81, params: { phase: "started", rider_id: "r0", reference_group_id: "peloton-0",
+      group_id: "solo-1", exact_km: 81, exact_time: 400 } },
+    { type: "gap_update", km: 90, params: { group_id: "solo-1", exact_time: 500, gap_seconds: 0 } },
+    { type: "gap_update", km: 90, params: { group_id: "peloton-0", exact_time: 504, gap_seconds: 4 } },
+    { type: "group_merged", km: 90, params: { group_id: "solo-1", into_group_id: "peloton-0",
+      rider_ids: ["r0"], exact_km: 90, exact_time: 520 } },
+    finish,
+  ]);
+  const measurement = page.locator('[data-film-line="attack-story-checkpoint"]');
+  const caught = page.locator('[data-film-line="attack-story-caught"]');
+  await slider.fill("95");
+  await expect(caught).toBeVisible();
+  await measurement.click();
+  await expect(slider).toHaveValue("90");
+  await expect(measurement).toHaveAttribute("aria-current", "step");
+  await expect(caught).toHaveCount(0);
+  await slider.fill("91");
+  await expect(caught).toBeVisible();
+});
+
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [start, plan, outcome, finish]);
   await slider.fill("100");

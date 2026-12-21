@@ -239,6 +239,32 @@ test("#8846: referatet bruger begge passageure til rækkefølgen og kun rytteren
   assert.deepEqual(v6VisibleLines(full, 81), attacks([start]));
 });
 
+test("#8846: en indhentning uden ur får ingen anden linje med førerens tid", () => {
+  const start = { type: "finale_attack", km: 82, params: { kind: "late_attack", rider_id: "a",
+    source_group_id: "peloton-0", group_id: "g", exact_km: 82, exact_time: 400, gained_seconds: 4 } };
+  const merge = { type: "group_merged", km: 86, params: { group_id: "g", into_group_id: "peloton-0",
+    rider_ids: ["a"], exact_km: 86 } };
+  const passage = { type: "gap_update", km: 90, params: { group_id: "peloton-0", gap_seconds: 0, exact_time: 510 } };
+  const prefix = filmReport([start, merge]);
+  assert.deepEqual(prefix.map((l) => [l.kind, l.time]), [["attackStory", 400], ["attackStory", null]]);
+  assert.deepEqual(v6VisibleLines(filmReport([start, merge, passage]), 86), prefix);
+  const other = { ...merge, params: { ...merge.params, group_id: "h", rider_ids: ["b"] } };
+  const joins = filmReport([start, merge, other, passage]).filter((l) => l.kind === "joined");
+  assert.deepEqual(joins.map((l) => l.riderIds), [["b"]]);
+});
+
+test("#8846: referatet genindsætter ikke udgåede angribere i et samtidigt forsøg", () => {
+  for (const end of [{ type: "incident", km: 81, params: { rider_id: "a", outcome: "abandoned" } },
+    { type: "outside_time_limit", km: 81, params: { rider_ids: ["a"] } }]) {
+    const active = filmReport([end, launch]).filter((l) => l.kind === "attack" || mod.isAttackStoryLine(l));
+    assert.equal(active.length, 1);
+    assert.ok(mod.isAttackStoryLine(active[0]));
+    assert.deepEqual(active[0].rider_ids, launch.params.rider_ids.slice(1));
+    const alone = { ...launch, params: { ...launch.params, rider_ids: ["a"] } };
+    assert.ok(!filmReport([end, alone]).some((l) => l.kind === "attack" || mod.isAttackStoryLine(l)));
+  }
+});
+
 test("#8846: en senere førertid må ikke gentage et forsøg uden ur i det fulde referat", () => {
   const passage = { type: "gap_update", km: 87, params: { group_id: "peloton-0", gap_seconds: 0, exact_time: 460 } };
   const split = { type: "peloton_splits", km: 83, params: { cause: "attack", source_group_id: "peloton-0",

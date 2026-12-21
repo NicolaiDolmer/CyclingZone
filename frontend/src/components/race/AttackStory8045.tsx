@@ -25,6 +25,8 @@ export interface AttackStoryLine {
   span: false;
   time: number | null;
   known_time?: number | null;
+  from_group_id?: string;
+  into_group_id?: string;
   rider_ids: string[];
   mineIds: string[];
   climb_name: string | null;
@@ -75,14 +77,43 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
 
 // Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
 // ryttere og eget ur. En beregnet førertid er ikke en del af dens identitet.
-export function attackReportSource(story: RaceStory, attack: readonly AttackStoryLine[], events: StoryNarrativeContext["events"]): RaceStory {
+export function attackReportSource(story: RaceStory, attack: readonly AttackStoryLine[], events: StoryNarrativeContext["events"] = []): RaceStory {
   // raceStory bruger nul som sorteringsnøgle, også når stedet mangler.
   // Hvert ægte nulpunkt kan kun dokumentere én linje i det almindelige referat.
   const atZero = (events ?? []).filter((e) => e?.type === "finale_attack" && placeKm(e) === 0);
-  const moments = story.moments.filter((m) => {
+  const retired = new Map<string, { km: number; time: number | null }>();
+  for (const e of events ?? []) {
+    if (e?.type !== "outside_time_limit" && !(e?.type === "incident" && e.params?.outcome === "abandoned")) continue;
+    const km = placeKm(e);
+    if (!Number.isFinite(km) || km < 0) continue;
+    const ids = e.params?.rider_ids;
+    for (const id of [e.params?.rider_id, ...(Array.isArray(ids) ? ids : [])]) {
+      if (typeof id !== "string") continue;
+      const time = typeof e.params?.exact_time === "number" ? e.params.exact_time : null;
+      const prev = retired.get(id);
+      if (!prev || km < prev.km || (km === prev.km && (time ?? -1) < (prev.time ?? -1))) retired.set(id, { km, time });
+    }
+  }
+  const moments = story.moments.map<RaceStory["moments"][number]>((m) => {
+    if (!retired.size || m.key !== "story.finale_attack" || !Array.isArray(m.data.rider_ids)) return m;
+    const km = placeKm({ params: m.data, km: m.recorded_km ?? m.km });
+    const active = m.data.rider_ids.filter((id) => {
+      const end = retired.get(id);
+      return !end || km < end.km || (km === end.km && end.time != null
+        && m.time_source === "event" && m.race_time_s != null && m.race_time_s < end.time);
+    });
+    if (active.length === m.data.rider_ids.length) return m;
+    return { ...m, data: { ...m.data, rider_id: undefined, rider_ids: active } };
+  }).filter((m) => {
     const split = m.key === "story.split";
     const km = placeKm({ params: m.data, km: m.recorded_km ?? m.km });
+    const time = m.time_source === "leader_line" ? null : m.race_time_s;
+    if (m.key === "story.groups_joined") {
+      return !attack.some((a) => (a.phase === "caught" || a.phase === "bridged") && a.km === km && a.time === time
+        && a.from_group_id === m.data.group_id && a.into_group_id === m.data.into_group_id);
+    }
     if (m.key === "story.finale_attack") {
+      if (Array.isArray(m.data.rider_ids) && !m.data.rider_ids.length) return false;
       if (m.data.kind === "carried_gap_held") return false;
       if (!Number.isFinite(km) || km < 0 || (story.distance_km != null && km > story.distance_km)) return false;
       if (km === 0) {
@@ -101,7 +132,6 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
     } else if (!split || Number(m.data.gap_seconds) > 0) return true;
     const ids: unknown[] = Array.isArray(m.data.rider_ids) ? m.data.rider_ids : [m.data.rider_id];
     if (!ids.length) return true;
-    const time = m.time_source === "leader_line" ? null : m.race_time_s;
     return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
       && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
   });
