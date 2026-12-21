@@ -44,10 +44,8 @@ import {
   SkeletonLines,
 } from "../components/ui";
 import AbilityValue from "../components/ui/AbilityValue.tsx";
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
-import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
-import { withoutLocked } from "../components/ui/dataTable/tanstackTableModel.ts";
-import { useAccountColumnChoice } from "../lib/accountColumnChoice.ts";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import TableTitleBar from "../components/ui/TableTitleBar.tsx";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { TEAM_PROFILE_TABS as TABS, resolveTeamProfileTab } from "../lib/teamProfileTabs.js";
 import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
@@ -73,20 +71,6 @@ import { useTypeColumnLabel } from "../lib/useTypeColumnLabel.ts";
 // frontend-Supabase-join på users — se loadAll's manager-status-fetch nedenfor.
 const API = import.meta.env.VITE_API_URL;
 
-// #9329 (TASTE P25 punkt 5): kolonnearkets kolonner i arkets rækkefølge og
-// grupper. Navnet er låst. Nøglerne er også det, kontovalget gemmer under
-// `table_hidden_columns_team_profile`.
-const SHEET_COLUMNS = [
-  { key: "nation", group: "rider" },
-  { key: "name", group: "rider", locked: true },
-  { key: "badges", group: "rider" },
-  { key: "age", group: "rider" },
-  { key: "type", group: "rider" },
-  { key: "value", group: "rider" },
-  ...STATS.map(({ key }) => ({ key, group: "abilities" })),
-];
-const SHEET_KEYS = SHEET_COLUMNS.map((c) => c.key);
-
 export default function TeamProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -98,18 +82,10 @@ export default function TeamProfilePage() {
   const { t: tTypes } = useTranslation("riderTypes");
   const { t: tRider } = useTranslation("rider");
   const typeColumnLabel = useTypeColumnLabel(); // #5435
-  // #9329 (TASTE P25): truppen på tabelstandarden bag `tanstack_table_9074`.
-  // Slukket = den nuværende DataTable, uændret. Tændt = den fælles TanStack-tabel
-  // (EngineDataTable), og på computeren (`standard`) desuden standardens form:
-  // hele navne, evne-matrix, trupvalget i titellinjen og kolonnearket.
-  // Telefonen (D-047) er uændret i begge tilstande.
-  const tableEngine = useTanstackTableEngine();
+  // #9329: telefonen beholder D-047 og sit lokale kolonnevalg.
+  const tableEngine = useTableEngine("team_profile");
   const isMobile = useIsMobileViewport();
-  const standard = tableEngine.on && !isMobile;
-  // Kolonnearkets valg (skjulte kolonnenøgler) gemmes på kontoen under
-  // `table_hidden_columns_team_profile` og går gennem TanStacks kolonnesynlighed.
-  // Telefonen beholder DataTables lokale valg, også når kontakten tændes.
-  const accountColumns = useAccountColumnChoice("table_hidden_columns_team_profile", SHEET_KEYS, null, standard);
+  const standard = tableEngine.standard && !isMobile;
   // #3071: sæson-referenceår til alders-visning/badges (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
   const [team, setTeam] = useState(null);
@@ -312,6 +288,7 @@ export default function TeamProfilePage() {
   const squadColumns = [
     {
       key: "nation",
+      slot: "nation",
       header: t("profile.thNation"),
       sortKey: "nationality_code",
       compact: true,
@@ -322,6 +299,7 @@ export default function TeamProfilePage() {
     },
     {
       key: "name",
+      slot: "name",
       header: t("profile.thRider"),
       sticky: true,
       compact: standard,
@@ -329,7 +307,7 @@ export default function TeamProfilePage() {
       render: (r) => (
         <>
           <RiderLink id={r.id} stopPropagation
-            className={`text-cz-1 hover:text-cz-accent-t transition-colors${standard ? " whitespace-normal wrap-anywhere" : ""}`}>
+            className={`text-cz-1 hover:text-cz-accent-t transition-colors${standard ? " inline-block max-w-32 whitespace-normal wrap-anywhere" : ""}`}>
             {r.firstname} {r.lastname}
           </RiderLink>
           {/* #1531: skade-badget bliver ved navnet — Status-kolonnen scroller
@@ -405,6 +383,9 @@ export default function TeamProfilePage() {
     // tooltip, som i rytterdatabasen. Slukket: kolonnerne er som før.
     ...STATS.map(({ key, label }) => (standard ? {
       key,
+      slot: "abilities",
+      group: "abilities",
+      sheetLabel: tRider(`racePreview.derived.${key}`),
       header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
       sortKey: key,
       numeric: true,
@@ -423,38 +404,21 @@ export default function TeamProfilePage() {
         </span>
       ),
     })),
-  ];
+  ].map((column) => {
+    // Kun flag, navn og evner får faste pladser. Resten beholder profilens
+    // rækkefølge (Status, Alder, Naturlig rolle, Værdi) i standardtabellen.
+    if (!standard || column.slot === "abilities") return column;
+    return { ...column, group: "rider", sheetLabel: column.header };
+  });
 
-  // #9329 (TASTE P25 punkt 5): «Kolonner N/M» i titellinjen åbner kolonnearket
-  // med alle tabellens kolonner i grupper. Navnet er låst.
-  const sheetLabels = {
-    nation: t("profile.thNation"),
-    name: t("profile.thRider"),
-    badges: t("profile.thBadges"),
-    age: t("profile.thAge"),
-    type: typeColumnLabel,
-    value: t("profile.thValue"),
-  };
-  const sheetColumns = SHEET_COLUMNS.map((c) => ({
-    ...c,
-    label: sheetLabels[c.key] ?? tRider(`racePreview.derived.${c.key}`),
-  }));
-  const columnGroupLabels = { rider: t("profile.thRider"), abilities: t("squad.mode.abilities") };
-  const columnSheet = standard
-    ? buildColumnSheet({
-        columns: sheetColumns,
-        hidden: accountColumns.hidden,
-        setHidden: accountColumns.setHidden,
-        groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
-      })
-    : null;
-  // Trupvalget (nuværende / kommende). Standarden: et valg i titellinjen (TASTE
-  // P21). Ellers: den nuværende knaprække over tabellen.
   const squadViewOptions = [
     { value: "current", label: t("profile.viewCurrent", { count: currentRiders.length }) },
     { value: "upcoming", label: t("profile.viewUpcoming", { count: upcomingCount }) },
   ];
   const squadLabel = t("profile.squadTitle", { count: currentRiders.length });
+  const squadPicker = hasTransfers && (
+    <Segmented label={squadLabel} value={squadView} onChange={setSquadView} options={squadViewOptions} />
+  );
 
   // #2849 bølge 5: hero stat-række — de fire altid-kendte holdtal + (hvis en
   // sæsonplacering findes) point/etapesejre/GC-sejre. Erstatter de to separate
@@ -602,24 +566,21 @@ export default function TeamProfilePage() {
               {displayRiders.length === 0 ? (
                 <EmptyState icon={<TeamIcon size={26} aria-hidden="true" />} title={t("profile.noRiders")} />
               ) : (
-                /* #9329: motoren vælges, før rækkerne tegnes, og skifter aldrig
-                   bagefter (EngineDataTable.tsx). Kun truppens rækker venter på
-                   valget (højst FLAG_WAIT_CAP_MS uden husket svar); resten af
-                   profilen tegnes straks, som på Mit hold. */
                 <EngineDataTable
-                  engine={tableEngine}
-                  hiddenColumns={standard ? withoutLocked(sheetColumns, accountColumns.hidden) : null}
-                  titleBar={standard ? {
-                    page: "team_profile",
-                    columns: columnSheet,
-                    choices: hasTransfers ? [{
-                      key: "squad_view",
-                      ariaLabel: squadLabel,
-                      value: squadView,
-                      onChange: (event) => setSquadView(event.target.value),
-                      options: squadViewOptions,
-                    }] : [],
-                  } : null}
+                  engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+                  standardProps={{
+                    tableId: "team_profile",
+                    columnGroups: [
+                      { key: "rider", label: t("profile.thRider") },
+                      { key: "abilities", label: t("squad.mode.abilities") },
+                    ],
+                    titleBar: (columns) => (
+                      <div className="flex items-center justify-between border-b border-cz-border">
+                        {squadPicker && <div className="flex ps-4 py-2.5">{squadPicker}</div>}
+                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0!" />
+                      </div>
+                    ),
+                  }}
                   label={squadLabel}
                   columns={squadColumns}
                   rows={tableEngine.ready ? displayRiders : []}
@@ -634,14 +595,7 @@ export default function TeamProfilePage() {
                   sort={tableSort.key}
                   sortDir={tableSort.dir}
                   onSort={handleSort}
-                  toolbar={!standard && hasTransfers && (
-                    <Segmented
-                      label={squadLabel}
-                      value={squadView}
-                      onChange={setSquadView}
-                      options={squadViewOptions}
-                    />
-                  )}
+                  toolbar={squadPicker}
                 />
               )}
             </Section>
