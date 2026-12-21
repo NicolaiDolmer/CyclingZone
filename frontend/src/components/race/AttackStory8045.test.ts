@@ -198,7 +198,7 @@ test("#8846: ingen lånte hold, gættede navne eller skjulte ryttere uden navn",
   assert.doesNotMatch(html, />x<|>B<|>C<|>D<|>F</);
 });
 
-function filmReport(log: Array<{ type: string; km: number; params: object }>) {
+function filmReport(log: Array<{ type: string; km: number; params: Record<string, unknown> }>) {
   const events = [{ type: "stage_start", km: 0, params: { distance_km: settings.distanceKm } }, ...log];
   const story = asStory(buildRaceStory({ events, timelineVersion: settings.timelineVersion }));
   assert.ok(story);
@@ -249,8 +249,8 @@ test("#8846: en indhentning uden ur får ingen anden linje med førerens tid", (
   assert.deepEqual(prefix.map((l) => [l.kind, l.time]), [["attackStory", 400], ["attackStory", null]]);
   assert.deepEqual(v6VisibleLines(filmReport([start, merge, passage]), 86), prefix);
   const other = { ...merge, params: { ...merge.params, group_id: "h", rider_ids: ["b"] } };
-  const joins = filmReport([start, merge, other, passage]).filter((l) => l.kind === "joined");
-  assert.deepEqual(joins.map((l) => l.riderIds), [["b"]]);
+  const joins = filmReport([start, merge, other, passage]).flatMap((l) => l.kind === "joined" ? [l.riderIds] : []);
+  assert.deepEqual(joins, [["b"]]);
 });
 
 test("#8846: referatet genindsætter ikke udgåede angribere i et samtidigt forsøg", () => {
