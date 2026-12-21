@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runWave, childArgs } from './codex-wave.mjs';
@@ -79,6 +79,133 @@ function fixture(t) {
   return root;
 }
 const tracks = [1, 2].map(issue => ({ issue, branch: `codex/${issue}-fixture`, title: 'Fixture', ownership: [`fixtures/${issue}`], tier: 'TARGETED', verifyCommands: ['node --test fixture.test.mjs'] }));
+
+function continuation(t, { exists = true, ownNodeModules = false } = {}) {
+  const root = fixture(t), track = { ...tracks[0], ownNodeModules }, worktree = path.join(root, 'codex-1-fixture');
+  if (exists) mkdirSync(worktree);
+  const pr = { number: 42, state: 'OPEN', headRefName: track.branch, headRefOid: 'original',
+    isCrossRepository: false, baseRefName: 'main', url: 'https://example.test/pull/42', body: 'Refs #1' };
+  const local = { branch: track.branch, status: '', head: 'original', files: 'fixtures/1', ref: '' };
+  const setup = [];
+  const io = runner.productionDeps(root, root, {
+    setup: (...args) => setup.push(args),
+    gh: (command, ...args) => {
+      if (command === 'issue') return { state: 'OPEN' };
+      if (args.includes('merged')) return [];
+      assert.equal(args[args.indexOf('--head') + 1], track.branch);
+      return [pr];
+    },
+    git: (cwd, command, ...args) => {
+      switch (command) {
+        case 'branch': return local.branch;
+        case 'status': return local.status;
+        case 'fetch': return '';
+        case 'rev-parse':
+          if (args.includes('--git-common-dir')) return path.join(root, '.git');
+          if (args.includes('--show-toplevel')) return cwd;
+          return local.head;
+        case 'merge-base': return 'main-base';
+        case 'diff': return local.files;
+        case 'for-each-ref': return local.ref;
+        case 'worktree': setup.push(args); return '';
+        default: assert.fail(command);
+      }
+    },
+  });
+  const context = { wave: { waveId: 'fixture' }, runDir: root, evidence: root };
+  return { pr, local, worktree, root, setup, prepare: () => io.prepare(track, context),
+    validate: io.validateResult, prefilter: track => io.prefilter(track, context), hasOpenPr: io.hasOpenPr };
+}
+
+test('#9627: reuse a clean worktree and validate the same open PR at the new worker HEAD', async t => {
+  const { pr, local, worktree, prepare, validate, prefilter, hasOpenPr } = continuation(t);
+  const track = await prepare();
+  assert.equal(track.worktree, worktree);
+  assert.match(track.brief, /#42/);
+  assert.doesNotMatch(track.brief, /gh pr create|gh pr ready/);
+  await prefilter(track);
+  assert.equal(hasOpenPr(track), true);
+  await assert.rejects(() => validate(track), /unchanged/);
+  local.head = 'next';
+  await assert.rejects(() => validate(track), /HEAD/);
+  pr.headRefOid = 'next';
+  await assert.rejects(() => prefilter(track), /HEAD changed/);
+  assert.equal((await validate(track)).commit, 'next');
+  await prefilter(track);
+  pr.number++;
+  assert.equal(hasOpenPr(track), false);
+  await assert.rejects(() => validate(track), /PR/);
+  pr.number--;
+  pr.state = 'CLOSED';
+  await assert.rejects(() => prefilter(track), /PR/);
+  await assert.rejects(() => validate(track), /PR/);
+});
+
+test('#9627: reject a claimed worktree, incompatible dependency layout or out-of-scope PR before writing', async t => {
+  const claimed = continuation(t);
+  mkdirSync(path.join(claimed.root, 'agent-sessions'));
+  writeFileSync(path.join(claimed.root, 'agent-sessions', 'session.json'), JSON.stringify({ cwd: claimed.worktree }));
+  await assert.rejects(claimed.prepare, /session claim/);
+  const dependency = continuation(t, { ownNodeModules: true });
+  writeFileSync(path.join(dependency.worktree, 'package.json'), '{}');
+  await assert.rejects(dependency.prepare, /private node_modules/);
+  const outside = continuation(t);
+  outside.local.files = 'fixtures/1\0foreign/file\0';
+  await assert.rejects(outside.prepare, /ownership/);
+});
+
+test('#9627: create a missing checkout from the matching local ref or the pinned remote PR commit', async t => {
+  const local = continuation(t, { exists: false });
+  local.local.ref = local.pr.headRefOid;
+  await local.prepare();
+  assert.deepEqual(local.setup[0], ['add', local.worktree, tracks[0].branch]);
+  const remote = continuation(t, { exists: false });
+  await remote.prepare();
+  assert.deepEqual(remote.setup[0].slice(-2), ['-FromBranch', remote.pr.headRefOid]);
+  for (const ref of ['unpublished', 'original /another/worktree']) {
+    const held = continuation(t, { exists: false });
+    held.local.ref = ref;
+    await assert.rejects(held.prepare, /recovery/);
+    assert.deepEqual(held.setup, []);
+  }
+});
+
+test('#9627: reject closed, merged, forked, foreign, dirty and divergent continuations before dispatch', async t => {
+  for (const change of [{ state: 'CLOSED' }, { state: 'MERGED' }, { isCrossRepository: true },
+    { headRefName: 'codex/another' }, { body: 'Refs #10' }, { body: '<!-- Refs #1 -->' }]) {
+    const { pr, prepare } = continuation(t);
+    Object.assign(pr, change);
+    await assert.rejects(prepare, /PR/);
+  }
+  for (const change of [{ branch: 'main' }, { status: ' M file' }, { head: 'unpublished' }]) {
+    const { local, prepare } = continuation(t);
+    Object.assign(local, change);
+    await assert.rejects(prepare, /branch|worktree|HEAD/i);
+  }
+});
+
+test('#9627: release before the next worker only when ready or blocked with an open PR', async t => {
+  for (const [status, open, expected] of [['ready', false, true], ['blocked', true, true], ['blocked', false, false]]) {
+    const root = fixture(t);
+    let observed;
+    const sameIssue = [tracks[0], { ...tracks[1], issue: tracks[0].issue }];
+    const result = await runWave({ root, runDir: root, tracks: sameIssue, owner: 'fixture', lanes: 1 }, deps({
+      hasOpenPr: async track => open && track.branch === tracks[0].branch,
+      runAgent: async (role, track, context) => {
+        if (role === 'reviewer') return { verdict: 'approved', findings: [] };
+        if (track.branch === tracks[0].branch) {
+          const report = JSON.parse(readFileSync(path.join(context.evidence, 'report.json')));
+          assert.deepEqual(report.unstarted, [sameIssue[1].issue]);
+        }
+        if (track.branch === tracks[1].branch) observed = JSON.parse(readFileSync(path.join(root, 'wave-active.json'))).finishedBranches ?? [];
+        return { status };
+      },
+    }));
+    assert.equal(result.results[0].state, status);
+    if (status === 'blocked') assert.match(result.results[0].error, /Worker reported blocked/);
+    assert.deepEqual(observed, expected ? [tracks[0].branch] : []);
+  }
+});
 
 test('#5509: Codex reads issue content before setup or any spawn', async t => {
   const root = fixture(t);
@@ -225,7 +352,7 @@ function deps(overrides = {}) {
   return { now: () => now, bootId: () => 'fixture-boot', readPrs: async () => [], readIssue: () => ({ labels: [], body: '' }), prefilter: async () => {}, laneLimit: unknownHost,
     prepare: async t => ({ ...t, worktree: `/fixture/${t.issue}` }),
     runAgent: async (role, t) => role === 'reviewer' ? { verdict: 'approved', findings: [] } : { status: 'ready', summary: 'fixture', tests: ['pass'] },
-    verifyPermissions: async () => {}, validateResult: async () => {}, ...overrides };
+    verifyPermissions: async () => {}, validateResult: async () => {}, hasOpenPr: () => false, ...overrides };
 }
 
 test('dispatch counts open PRs, including parked drafts, but never rejects on count', async (t) => {

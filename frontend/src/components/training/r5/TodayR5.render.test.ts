@@ -43,6 +43,7 @@ const loader = registerHooks({ resolve(specifier, context, nextResolve) {
   return nextLoad(url, context);
 } });
 const { default: TodayR5 } = await import("./TodayR5.tsx");
+const { ChevronDownIcon, FlagIcon, LockIcon } = await import("../../ui/icons/index.jsx");
 loader.deregister();
 
 const locale = (lang: string, ns: string) => JSON.parse(readFileSync(new URL(`../../../../public/locales/${lang}/${ns}.json`, import.meta.url), "utf8"));
@@ -81,6 +82,33 @@ const render = async (lng: string, over: Record<string, unknown> = {}) => {
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(TodayR5, { r5: props(over) as never }))));
 };
 const rowsOf = (html: string) => html.split('data-testid="r5-row"').slice(1);
+
+test("#9573: preview viser Hviledag ved skadepas og valgt hvile", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: today.getTime() });
+  const { RIDERS, SEED_TRAINING } = await import("../../../preview/seedData.js");
+  const { seedTodayR5Preview } = await import("./todayR5PreviewSeed.ts");
+  const scope = globalThis as { window?: unknown };
+  const before = scope.window;
+  scope.window = { location: { search: "?trainingR5=1" } };
+  try {
+    seedTodayR5Preview();
+  } finally {
+    if (before === undefined) delete scope.window;
+    else scope.window = before;
+  }
+  const rider = RIDERS.find((r) => r.id === "rider-r5-9");
+  assert.ok(rider);
+  const preview = {
+    riders: [rider], condition: SEED_TRAINING.condition, riderWeekPlans: SEED_TRAINING.riderWeekPlans,
+    planFor: (id: string) => (SEED_TRAINING.plans as Record<string, unknown>)[id] ?? null,
+  };
+  const [row] = rowsOf(await render("da", preview));
+  assert.match(row, /data-status="injured"/);
+  assert.match(row, /data-day-load="rest"[^>]*>Hviledag</);
+  // Uden skaden gennemføres de planlagte pas, så dagen er ikke længere en hviledag.
+  const [healthy] = rowsOf(await render("da", { ...preview, condition: {} }));
+  assert.doesNotMatch(healthy, /data-day-load="rest"/);
+});
 
 test("computer: navnecellen er kun flag + navn, status staar fuldt skrevet i sin egen kolonne", async () => {
   const html = await render("da");
@@ -178,7 +206,6 @@ test("#9157 computer: loeb paa een loebsdag, traening paa de andre fire kan aend
   const [, , c] = rowsOf(await render("en", { forecast: raceOneDay }));
   assert.match(c, /data-testid="r5-row-training"/, "traeningsvaelgeren staar i raekken");
   assert.match(c, /data-testid="r5-row-effort"/, "indsatsen staar i raekken");
-  assert.match(c, /data-testid="r5-race-cell"/, "loebet staar stadig i raekken");
 });
 
 test("#9157 computer: loeb paa alle dagens loebsdage = ingen vaelger", async () => {
@@ -201,25 +228,52 @@ test("#9157 P2-a: uden prognose (indlaesning/fejl) bevares laasen for en loebsry
   assert.match(c, /data-testid="r5-race-cell"/);
 });
 
-test("#9157 P2-c: med vaelgeren i raekken staar loebets navn stadig i raekken (computer og telefon)", async () => {
-  const [, , c] = rowsOf(await render("en", { forecast: raceOneDay }));
-  assert.match(c, /Ronde van Preview/);
-  const [, , phone] = rowsOf(await render("en", { phone: true, forecast: raceOneDay }));
-  assert.match(phone, /Ronde van Preview/);
-});
+async function renderAllSessions(lng: string, over: Record<string, unknown>) {
+  const scope = globalThis as { window?: unknown };
+  const before = scope.window;
+  scope.window = { localStorage: { getItem: () => "1", setItem: () => {} } };
+  try {
+    return await render(lng, over);
+  } finally {
+    if (before === undefined) delete scope.window;
+    else scope.window = before;
+  }
+}
+
+const iconShape = (icon: typeof FlagIcon) => renderToStaticMarkup(createElement(icon)).replace(/<\/?svg[^>]*>/g, "");
+
+for (const phone of [false, true]) {
+  const view = phone ? "telefon" : "computer";
+  test(`#9631 ${view}: kun en streg i dagens belastning, intet løb i status`, async () => {
+    for (const forecast of [raceOneDay, raceAllDay, null]) {
+      const [, , row] = rowsOf(await render("da", { phone, forecast }));
+      assert.match(row, /<span class="[^"]*text-cz-3[^"]*" data-testid="r5-race-cell">—<\/span>/);
+      assert.doesNotMatch(row, /Ronde van Preview|>Løb</);
+    }
+  });
+
+  test(`#9631 ${view}: neutralt etapefelt med flag, fire frie pas indtil træning`, async () => {
+    for (const trainedToday of [false, true]) {
+      const [, , row] = rowsOf(await renderAllSessions(phone ? "da" : "en", { phone, forecast: raceOneDay, trainedToday }));
+      const sessions = row.split('data-testid="r5-sessions">')[1].split("</div></div></div>")[0];
+      assert.ok(sessions.includes(iconShape(FlagIcon)));
+      assert.ok(!sessions.includes(iconShape(LockIcon)));
+      assert.ok(sessions.includes(`${phone ? "Etape" : "Stage"}: Ronde van Preview`));
+      assert.doesNotMatch(sessions, /\bbg-cz-1\b/);
+      const buttons = sessions.match(/<button\b.*?<\/button>/g) ?? [];
+      assert.equal(buttons.length, trainedToday ? 0 : 4);
+      for (const button of buttons) {
+        assert.doesNotMatch(button, /disabled|Ronde van Preview/);
+        assert.ok(button.includes(iconShape(ChevronDownIcon)));
+      }
+    }
+  });
+}
 
 test("#9195: Alle pas aabner hver rytter som standard, Enkel lukker dem", async () => {
   const expanded = (html: string) => [...html.matchAll(/aria-expanded="(true|false)" aria-label="Sessions and details for/g)].map((m) => m[1]);
-  const scope = globalThis as { window?: unknown };
-  const before = scope.window;
   for (const phone of [false, true]) {
     assert.deepEqual(expanded(await render("en", { phone })), ["false", "false", "false"], "Enkel");
-    scope.window = { localStorage: { getItem: () => "1", setItem: () => {} } };
-    try {
-      assert.deepEqual(expanded(await render("en", { phone })), ["true", "true", "true"], "Alle pas");
-    } finally {
-      if (before === undefined) delete scope.window;
-      else scope.window = before;
-    }
+    assert.deepEqual(expanded(await renderAllSessions("en", { phone })), ["true", "true", "true"], "Alle pas");
   }
 });

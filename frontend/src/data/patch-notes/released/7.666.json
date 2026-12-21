@@ -1,0 +1,24 @@
+{
+  "version": "7.666",
+  "date": "2026-12-21",
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Market",
+      "area": "market",
+      "en": {
+        "title": "Squad size: riders on auction are no longer force-sold",
+        "body": "When your squad is too big, the game no longer picks a rider who is on auction for the automatic sale. The sale and the payment now always happen together, and the message tells you when a rider is skipped because he is on auction."
+      },
+      "da": {
+        "title": "Holdstørrelse: ryttere på auktion tvangssælges ikke længere",
+        "body": "Når din trup er for stor, vælger spillet ikke længere en rytter, der er på auktion, til det automatiske salg. Salget og betalingen sker nu altid samlet, og beskeden fortæller dig, når en rytter springes over, fordi han er på auktion."
+      },
+      "refs": [
+        9618
+      ]
+    }
+  ]
+}

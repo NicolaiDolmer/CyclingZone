@@ -1,4 +1,6 @@
 {
+  "version": "7.664",
+  "date": "2026-12-20",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Træning: dagsbelastning sorterer efter det, der står",
         "body": "Sorterede du I dag-tabellen efter dagsbelastning, brugte den den planlagte belastning, også når en skade havde gjort rytterens dag til en hviledag. Nu sorterer den efter den belastning, du ser, og helt skadede ryttere står altid sidst."
       },
-      "refs": [9583]
+      "refs": [
+        9583
+      ]
     }
   ]
 }

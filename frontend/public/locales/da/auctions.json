@@ -100,9 +100,17 @@
     "winningBid": "Vindende bud",
     "fairPlayNote": "Kun realiserede bud vises her. Autobud-lofter og aktive strategier forbliver altid private, også efter auktionen er afsluttet."
   },
+  "columnGroups": {
+    "rider": "Rytter",
+    "auction": "Auktion",
+    "level": "Niveau",
+    "economy": "Økonomi",
+    "abilities": "Evner"
+  },
   "table": {
     "rider": "Rytter",
     "nation": "Nation",
+    "badges": "Mærker",
     "status": "Status",
     "value": "Værdi",
     "highestBid": "Højeste bud",

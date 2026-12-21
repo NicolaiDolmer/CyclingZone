@@ -79,7 +79,7 @@ test("a saved selection stays a race, and overnight numbers follow completed mot
 
   await page.getByRole("tab", { name: /^Today/ }).click();
   await page.getByRole("button", { name: "Sessions and details for " + rider.firstname + " " + rider.lastname }).click();
-  await expect(page.getByTestId("r5-sessions").filter({ visible: true }).getByText("Race", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("r5-sessions").filter({ visible: true }).getByText("Stage", { exact: true })).toBeVisible();
   await expect(page.getByText("Awaiting settlement", { exact: true })).toHaveCount(0);
 
   knownNonStarter = true;

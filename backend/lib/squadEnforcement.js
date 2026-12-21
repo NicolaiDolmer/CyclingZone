@@ -33,6 +33,7 @@ import {
   expectMaybeSingle,
   expectMutation,
   expectSingle,
+  getActiveAuctionRiderIds,
   getSquadLimits,
 } from "./marketUtils.js";
 import { incrementBalanceWithAudit } from "./balanceRpc.js";
@@ -80,7 +81,7 @@ async function getSquadSnapshot(supabase, teamId) {
   const { data: ownedRiders, error: ownedError } = await applySeniorSquadFilter(
     supabase
       .from("riders")
-      .select("id, firstname, lastname, ai_team_id, market_value, acquired_at, created_at")
+      .select("id, firstname, lastname, acquired_at, created_at")
       .eq("team_id", teamId)
   ).eq("is_retired", false);
   ensureNoError(ownedError);
@@ -136,7 +137,9 @@ async function findCheapestAvailableRiders(supabase, count, excludedTeamIds, acq
     .limit(limit);
   ensureNoError(faError);
 
-  let pool = freeAgents || [];
+  // #9618: filtrér før vi afgør, om der også skal hentes AI-ryttere.
+  const freeOnAuction = new Set(await getActiveAuctionRiderIds(supabase, (freeAgents || []).map(r => r.id)));
+  let pool = (freeAgents || []).filter(r => !freeOnAuction.has(r.id));
 
   if (pool.length < count && aiTeamIds.size > 0) {
     const { data: aiOwned, error: aiOwnedError } = await supabase
@@ -147,7 +150,8 @@ async function findCheapestAvailableRiders(supabase, count, excludedTeamIds, acq
       .order("market_value", { ascending: true })
       .limit(limit);
     ensureNoError(aiOwnedError);
-    pool = pool.concat(aiOwned || []);
+    const aiOnAuction = new Set(await getActiveAuctionRiderIds(supabase, (aiOwned || []).map(r => r.id)));
+    pool = pool.concat((aiOwned || []).filter(r => !aiOnAuction.has(r.id)));
   }
 
   // #4213: en akademi-intake-kandidat ER en fri agent (team_id null, is_academy
@@ -278,16 +282,15 @@ async function executeAutoSale({
   team,
   rider,
   seasonId,
+  windowId,
 }) {
-  const credit = rider.market_value || 0;
-
-  // Slice 07c: balance + finance_transactions atomic via RPC.
-  await incrementBalanceWithAudit(supabase, {
-    teamId: team.id,
-    delta: credit,
-    payload: {
-      type: "auto_squad_sale",
-      amount: credit,
+  // #9618: ejerskifte og kredit skal begge lykkes. Cron sender altid vinduets
+  // id. Ved manuelle kald uden vindue identificerer vi den enkelte erhvervelse.
+  const { data: credit, error } = await supabase.rpc("squad_auto_sale_atomic", {
+    p_team_id: team.id,
+    p_rider_id: rider.id,
+    p_window_key: windowId ?? `manual:${team.id}:${rider.acquired_at ?? rider.created_at}`,
+    p_finance_payload: {
       description: `Auto-salg (trupstørrelse): ${rider.firstname} ${rider.lastname}`,
       season_id: seasonId,
       actor_type: FINANCE_ACTOR_TYPE.CRON,
@@ -298,16 +301,7 @@ async function executeAutoSale({
       related_entity_id: seasonId || null,
     },
   });
-
-  await expectMutation(
-    supabase
-      .from("riders")
-      .update({
-        team_id: rider.ai_team_id || null,
-        pending_team_id: null,
-      })
-      .eq("id", rider.id)
-  );
+  ensureNoError(error);
 
   // #1906 defense-in-depth: rytteren forlod holdet (tvangssalg til AI/fri agent) —
   // ryd hans fremtidige race_entries så de ikke hænger ved som ghost.
@@ -435,6 +429,7 @@ export async function enforceTeamSquadCompliance({
   let purchases = [];
   let sales = [];
   let salesDeferredByRacing = 0;
+  let salesDeferredByAuction = 0;
   let deviatingCount = 0;
 
   if (effectiveCount < limits.min) {
@@ -479,12 +474,17 @@ export async function enforceTeamSquadCompliance({
     // salgs-kandidater der IKKE er midt i et aktivt fleretape-løb; er hele
     // overskuddet låst i løb, udskydes salget til næste vindues-enforcement
     // (bøden dækker stadig hele afvigelsen — holdet slipper ikke billigere).
-    const racingIds = new Set(
-      await getRidersInActiveStageRace(supabase, ownedRiders.map(r => r.id))
-    );
-    const sellable = ownedRiders.filter(r => !racingIds.has(r.id) && !protectedIds.has(r.id));
+    // #9618: aktive auktioner udskyder salg på samme måde som etapeløb.
+    const ownedIds = ownedRiders.map(r => r.id);
+    const racingIds = new Set(await getRidersInActiveStageRace(supabase, ownedIds));
+    const onAuction = new Set(await getActiveAuctionRiderIds(supabase, ownedIds));
+    const sellable = ownedRiders.filter(r => !racingIds.has(r.id) && !protectedIds.has(r.id) && !onAuction.has(r.id));
     const candidates = pickRidersToSell(sellable, deviatingCount);
-    salesDeferredByRacing = deviatingCount - candidates.length;
+    // #9618: del udskydelsen i løb og auktion, så beskeden siger den rigtige grund.
+    const deferred = deviatingCount - candidates.length;
+    const blockedByAuction = ownedRiders.filter(r => !protectedIds.has(r.id) && !racingIds.has(r.id) && onAuction.has(r.id)).length;
+    salesDeferredByAuction = Math.min(deferred, blockedByAuction);
+    salesDeferredByRacing = deferred - salesDeferredByAuction;
 
     for (const rider of candidates) {
       const result = await executeAutoSale({
@@ -492,6 +492,7 @@ export async function enforceTeamSquadCompliance({
         team,
         rider,
         seasonId,
+        windowId,
       });
       sales.push(result);
     }
@@ -526,6 +527,7 @@ export async function enforceTeamSquadCompliance({
       soldCount: sales.length,
       soldNames: sales.map(s => s.riderName).join(", "),
       salesDeferredCount: salesDeferredByRacing,
+      salesDeferredAuctionCount: salesDeferredByAuction,
       fine: fineAmount,
       points: penaltyPoints,
     },
@@ -548,6 +550,7 @@ export async function enforceTeamSquadCompliance({
     purchases,
     sales,
     salesDeferredByRacing,
+    salesDeferredByAuction,
     fineAmount,
     penaltyPoints,
   };
