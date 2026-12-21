@@ -83,7 +83,7 @@ export async function tryClaimStage(supabase, { raceId, stageIndex }) {
           .delete().eq("race_id", raceId).eq("stage_index", stageIndex).eq("lease_id", leaseId);
         if (releaseError) throw releaseError;
       } catch (err) {
-        // Preserve the simulation failure. Expiry still permits a later retry.
+        // best-effort: preserve the simulation failure. Expiry still permits a later retry.
         console.error("Stage claim release failed:", err.message);
       }
     },
