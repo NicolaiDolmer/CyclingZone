@@ -10,6 +10,19 @@
     "chase": "La persecución",
     "finale": "Final"
   },
+  "chase8824": {
+    "chaseOne": "{riders} ha tomado un relevo en el grupo perseguidor.",
+    "chaseMany": "{riders} han tomado relevos en el grupo perseguidor.",
+    "defendOne": "{riders} ha tomado un relevo en el grupo por delante de los perseguidores.",
+    "defendMany": "{riders} han tomado relevos en el grupo por delante de los perseguidores.",
+    "gapToNext": "La diferencia con el siguiente grupo por delante pasó de {from} a {to}.",
+    "gapStable": "La diferencia con el grupo más cercano por delante se mantiene en {to}.",
+    "gapAt": "Medido a los {km} km",
+    "front": "{gap} respecto al grupo de cabeza",
+    "threat": "{threats} amenaza en la general y el equipo de {rider} reacciona.",
+    "threatMany": "{threats} amenazan en la general y el equipo de {rider} reacciona.",
+    "evidence": "Ver las diferencias y los relevos del grupo"
+  },
   "report": {
     "title": "Qué pasó",
     "meta": "Pulsa una línea para saltar",

@@ -62,6 +62,7 @@ import { dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 export { dayWordEvents7725 } from "./mechanics/dayForm6649.ts"; // #7725: kun til broen, motoren kalder den aldrig
 import { withPointPlace } from "./exactPlace.ts";
 import { stageInputForRulesRevision } from "./s5Profiles.ts";
+import { chaseFilmEvents8824 } from "./mechanics/chaseFilm8824.ts";
 import { compareIds } from "../../compareIds.ts";
 
 // Fase C-wiring (#4030) + F3-wiring (#4615, #2944, #3855): de rigtige
@@ -269,7 +270,7 @@ export function simulateStageV4WithTrace(rawInput: StageInput): { output: StageO
     };
   }
 
-  const { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds } = runSegmentLoop(input, LIVE_MECHANIC_HOOKS);
+  const { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds, chaseEvidence8824 } = runSegmentLoop(input, LIVE_MECHANIC_HOOKS);
 
   // Hooks emitterer midt-segment-events (fx descent attack ved km 1,27) efter
   // loopets egne graense-events — stable-sort paa km genopretter #2410 §2.3's
@@ -375,7 +376,10 @@ export function simulateStageV4WithTrace(rawInput: StageInput): { output: StageO
   // Passage-eventsene ligger paa deres eget km og sorteres ind blandt motorens
   // oevrige events; maalpassagen udsender intet eget event (finish-eventet ER
   // maalstregen), samme konvention som v3's tidslinje.
-  const timelineWithPassages = sortTimeline([...settledTimeline, ...passagesToTimelineEvents(passages)]);
+  const filmTimeline = input.chase_evidence_8824 === true && input.chase_film_8824 === true && input.rules_revision === "s5_profiles_v3"
+    ? chaseFilmEvents8824(settledTimeline, chaseEvidence8824 ?? [], groupSnapshots, input.gc_context?.status === "standings")
+    : settledTimeline;
+  const timelineWithPassages = sortTimeline([...filmTimeline, ...passagesToTimelineEvents(passages)]);
   // #6199 (KUN official_times_v2): the segment loop placed its own events
   // exactly (exactPlace.ts); passages, the finish and the time limit sit on
   // their km. The finish carries the winner's time.

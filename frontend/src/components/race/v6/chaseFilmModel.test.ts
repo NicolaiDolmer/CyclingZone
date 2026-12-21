@@ -1,0 +1,52 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chaseLines, chaseDetail, withChaseLines } from "./chaseFilmModel.ts";
+
+const cast = { nameOf: (id: string) => new Map([["a", "Vale"], ["b", "Orris"], ["c", "North"]]).get(id) ?? null };
+const params = { exact_km: 42.5, role: "chase", rider_ids: ["a", "b"], group_id: "chase", reference_group_id: "solo",
+  from_gap_seconds: 24, to_gap_seconds: 18.5, front_gap_seconds: 50, group_size: 3 };
+const event = { type: "valley_chase_8824", km: 42.5, params };
+const group = { groupId: "chase", riderIds: ["a","b","c"], size: 3, gapS: 50 };
+const read = (extra = {}) => chaseLines([{ ...event, params: { ...params, ...extra } }], cast, 2, 100);
+
+test("føringen tilhører kun den målte gruppe ved den præcise passage", () => {
+  for (const to of [18.5, 24, 30]) {
+    const lines = read({ to_gap_seconds: to });
+    assert.equal(lines.length, 1);
+    assert.deepEqual(lines[0].names, ["Vale", "Orris"]);
+    assert.equal(lines[0].gap?.to, to);
+    assert.equal(chaseDetail(lines, group, 42.5)?.frontGap, 50);
+    assert.equal(chaseDetail(lines, group, 42.49), null);
+    assert.equal(chaseDetail(lines, group, 43), null);
+    assert.equal(chaseDetail(lines, { ...group, riderIds: ["b", "c"] }, 42.5), null);
+    assert.equal(chaseDetail(lines, { ...group, gapS: 48 }, 42.5), null);
+    assert.equal(chaseDetail(lines, { ...group, groupId: "other" }, 42.5), null);
+  }
+});
+
+test("ny reference, huller i loggen og navneløse føringer giver ingen opdigtet tidsforskel", () => {
+  for (const bad of [{to_gap_seconds:null},{to_gap_seconds:-1},{reference_group_id:"chase"},{from_gap_seconds:NaN}]) {
+    const lines = read(bad);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].gap, null);
+    assert.equal(chaseDetail(lines, group, 42.5), null);
+  }
+  assert.equal(read({ rider_ids: ["unknown"] }).length, 0);
+  assert.equal(read({ exact_km: null }).length, 0);
+  assert.equal(read({ role: "intent" }).length, 0);
+  assert.equal(chaseLines([event], cast, 1, 100).length, 0);
+  assert.equal(chaseLines([event], cast, 2, 40).length, 0);
+  assert.equal(read({ role:"defend" })[0].gap, null);
+  assert.deepEqual(withChaseLines([{kind:"finish",km:42.5}], read()).map(l => l.kind), ["chase8824","finish"]);
+});
+
+test("reaktionen tilskrives holdet, aldrig de ryttere der truer", () => {
+  const gc = { type:"gc_reaction", km:10, params: {status:"started", protected_rider_id:"c", rider_ids:["a","b"], exact_km:10} };
+  const marked = { ...gc, params:{...gc.params, chase_report:true} };
+  const lines = chaseLines([gc, marked, { ...marked, params:{ ...marked.params, status:"stopped" }}], cast, 2, 100);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].role, "reaction");
+  assert.equal(lines[0].protectedName, "North");
+  assert.deepEqual(lines[0].names, ["Vale", "Orris"]);
+  assert.equal(chaseDetail(lines, group, 10), null);
+});

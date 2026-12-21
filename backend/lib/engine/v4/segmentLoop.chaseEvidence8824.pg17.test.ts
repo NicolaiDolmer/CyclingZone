@@ -47,6 +47,19 @@ test("#8824: lokal PGlite, afbryd efter første arbejde og genkør hele etapen f
     assert.equal(digestOf(replay), digestOf(complete));
     assert.equal(digestOf(simulateStageV4(retry)), digestOf(simulateStageV4({ ...retry, chase_evidence_8824: null })));
 
+    const film = (input: StageInput) => simulateStageV4({ ...input, chase_film_8824: true }).timeline.events
+      .filter(e => e.type === "valley_chase_8824");
+    const emitted = film(retry);
+    assert.ok(emitted.length > 0);
+    const persisted = await db.query<{ events: unknown }>("SELECT $1::jsonb AS events", [JSON.stringify(emitted)]);
+    assert.deepEqual(persisted.rows[0].events, film(initial));
+    for (const event of emitted) {
+      const expected = replay.chaseEvidence8824?.find(r => r.to_km === event.km);
+      assert.ok(expected);
+      assert.deepEqual(event.params.rider_ids,
+        expected.turns.filter(t => t.group_id === event.params.group_id).map(t => t.rider_id));
+    }
+
     // Uafhængig kontrol af medlemskab ved indgangen og én føring pr. rytter på stykket.
     const check = await db.query<{ valid: boolean }>(`
       WITH turns AS (

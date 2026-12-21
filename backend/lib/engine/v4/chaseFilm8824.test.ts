@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { routeFromStageProfileRow } from "./adapters/routeAdapter.ts";
+import { simulateStageV4 } from "./index.ts";
+import { frozenField, frozenStages } from "./testUtils/oldRevisionDigests6199.ts";
+import { RACE_V4_TUNING } from "./tuning.ts";
+import { chaseFilmEvents8824 } from "./mechanics/chaseFilm8824.ts";
+import type { ChaseEvidence8824, SegmentGroupSnapshot, StageInput, TimelineEvent } from "./types.ts";
+
+function input(): StageInput {
+  const row = frozenStages().find(r => r.profile_type === "hilly")!;
+  return {
+    route: routeFromStageProfileRow(row as Parameters<typeof routeFromStageProfileRow>[0]),
+    startlist: frozenField(), orders: [], seed: "8824-0", tuning: RACE_V4_TUNING,
+    rules_revision: "s5_profiles_v3", hilly_selection_8799: true, chase_evidence_8824: true,
+  };
+}
+
+test("den lokale film kræver begge tilvalg og ændrer kun loggen", () => {
+  const base = input();
+  const off = simulateStageV4(base);
+  const on = { ...base, chase_film_8824: true } as const;
+  assert.deepEqual(simulateStageV4({ ...on, chase_evidence_8824: null }), off);
+  const after = simulateStageV4(on);
+  const events = after.timeline.events;
+  const lines = events.filter(e => e.type === "valley_chase_8824");
+  assert.ok(lines.length);
+  assert.deepEqual({ ...after, timeline: { ...after.timeline, events: events.filter(e => e.type !== "valley_chase_8824") } }, off);
+  assert.deepEqual(simulateStageV4(on), after);
+  for (const e of lines) {
+    assert.equal(e.params.exact_km, e.km);
+    assert.ok(after.groupSnapshots.some(s => s.km === e.km));
+    assert.ok(!("exact_time" in e.params));
+    assert.ok(Array.isArray(e.params.rider_ids) && e.params.rider_ids.length > 0);
+    assert.doesNotMatch(JSON.stringify(e), /tactic|order|effort|entry_time|reserve|energy|wprime|intensity|load|budget/);
+  }
+});
+
+test("kun dokumenteret klassementstrussel på etapeløb, aldrig neutral hjælp eller endagsløb", () => {
+  const start: TimelineEvent = { type: "gc_reaction", km: 22, params: {
+    status: "started", reason: "leader_at_risk", protected_rider_id: "captain", rider_ids: ["rival"],
+  } };
+  const neutral = { ...start, params: { ...start.params, reason: "winner_ahead" } };
+  const stop = { ...start, params: { ...start.params, status: "stopped" } };
+  const events = [start, neutral, stop];
+  assert.deepEqual(chaseFilmEvents8824(events, [], [], false), events);
+  const marked = chaseFilmEvents8824(events, [], [], true);
+  assert.equal(marked[0].params.chase_report, true);
+  assert.equal(start.params.chase_report, undefined);
+  assert.deepEqual(marked.slice(1), [neutral, stop]);
+});
+
+test("en gruppe mellem jæger og mål ved én af passagerne afbryder udviklingen", () => {
+  const observation: ChaseEvidence8824 = {
+    from_km: 40, to_km: 50, segment_index: 1,
+    turns: [{ role: "chase", rider_id: "a", team_id: "t", group_id: "chase", entry_time_seconds: 300, ahead_group_id: "target" }],
+    gaps: [{ group_id: "chase", ahead_group_id: "target", from_gap_seconds: 12, to_gap_seconds: 8, trend: "narrowing" }],
+  };
+  const point = (km: number, between: boolean): SegmentGroupSnapshot => {
+    const groups: SegmentGroupSnapshot["groups"] = [
+      { group_id: "target", gap_seconds: 3, rider_ids: ["b"], kind: "solo" },
+      { group_id: "chase", gap_seconds: km === 40 ? 15 : 11, rider_ids: ["a"], kind: "chase" },
+      { group_id: "break", gap_seconds: between ? 7 : 0, rider_ids: ["c"], kind: "breakaway" },
+    ];
+    return { km, groups };
+  };
+  for (const [first, last] of [[false,false],[true,false],[false,true]]) {
+    const [line] = chaseFilmEvents8824([], [observation], [point(40, first), point(50, last)], false);
+    assert.deepEqual(line.params.rider_ids, ["a"]);
+    assert.equal(line.params.to_gap_seconds, first || last ? undefined : 8);
+    assert.equal(line.params.front_gap_seconds, first || last ? undefined : 11);
+  }
+});

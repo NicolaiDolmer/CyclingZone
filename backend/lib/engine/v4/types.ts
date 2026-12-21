@@ -242,8 +242,9 @@ export type StageInput = {
   // (#7645, mechanics/timeModel.ts) og afslutningen paa kuperet/boelget efter dagens haardhed (#8189, mechanics/hillyFinish8189.ts).
   // Broen saetter feltet kun for et loeb stemplet til kontakten ved foerste etape. Udeladt = som foer.
   hilly_selection_8799?: true | null;
-  // #8824: kun lokal observation i runSegmentLoop, aldrig en del af broen eller StageOutput.
+  // #8824: den lokale observation giver ikke i sig selv en ny log. Ingen tilvalg i broen.
   chase_evidence_8824?: true | null;
+  chase_film_8824?: true | null;
   // #7726 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3, SLUKKET): enkeltstarten koeres uden dagsudsving (mechanics/individualTimeTrial.ts). Udeladt = som foer.
   itt_no_day_roll_7726?: true | null;
   // #6649 (ADDITIVT og VALGFRIT, KUN s5_profiles_v3 + app_config day_form_6649): dagsformen med forklaring
@@ -325,6 +326,7 @@ export type KnownTimelineEventType =
   | "stage_start"
   | "breakaway_formed"
   | "gap_update"
+  | "valley_chase_8824"
   | "kom_passage"
   | "intermediate_sprint"
   | "breakaway_caught"

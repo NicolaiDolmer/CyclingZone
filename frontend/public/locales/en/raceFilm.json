@@ -10,6 +10,19 @@
     "chase": "The chase",
     "finale": "Finale"
   },
+  "chase8824": {
+    "chaseOne": "{riders} has taken a turn on the front of the chase group.",
+    "chaseMany": "{riders} have taken turns on the front of the chase group.",
+    "defendOne": "{riders} has taken a turn on the front of the group ahead of the chasers.",
+    "defendMany": "{riders} have taken turns on the front of the group ahead of the chasers.",
+    "gapToNext": "The gap to the next group ahead went from {from} to {to}.",
+    "gapStable": "The gap to the nearest group ahead holds steady at {to}.",
+    "gapAt": "Measured at {km} km",
+    "front": "{gap} to the leading group",
+    "threat": "{threats} is a threat in the general classification and {rider}'s team reacts.",
+    "threatMany": "{threats} are threats in the general classification and {rider}'s team reacts.",
+    "evidence": "Show this group's time gaps and turns on the front"
+  },
   "report": {
     "title": "What happened",
     "meta": "Click a line to jump",
