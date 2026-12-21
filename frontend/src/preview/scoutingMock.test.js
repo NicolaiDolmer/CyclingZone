@@ -52,8 +52,8 @@ test("start mission → aktiv i køen; kapacitet 1 → næste start afvises med 
   assert.equal(start.status, 200);
   assert.equal(start.body.ok, true);
   assert.equal(start.body.assignment.kind, "mission");
-  assert.deepEqual(start.body.assignment.mission_criteria, { scope: "u23" });
-  assert.ok(start.body.assignment.ready_on);
+  assert.deepEqual(start.body.assignment.criteria, { scope: "u23", targetPool: "free_agents" });
+  assert.ok(start.body.assignment.readyOn);
 
   const central = scoutingMockRoute("GET", "/api/scouting/central", null);
   assert.equal(central.body.active.length, 1);
@@ -75,45 +75,70 @@ test("cancel: fjerner fra køen; ukendt id → 404", () => {
   assert.equal(missing.status, 404);
 });
 
-// #3548: en målrettet opgave skal bære ready_at, ellers har nedtællingen intet
-// at tælle ned til i preview (og ejeren kan ikke gennemklikke den).
-test("start target → ready_at ligger targetEtaMinutes ude i fremtiden", () => {
-  const before = Date.now();
-  const start = scoutingMockRoute("POST", "/api/scouting/assignments", { kind: "target", riderId: RIDERS[1].id });
-  assert.equal(start.status, 200);
-  const { ready_at: readyAt } = start.body.assignment;
-  assert.ok(readyAt, "target-opgaven mangler ready_at");
-  const remainingMs = new Date(readyAt).getTime() - before;
-  assert.ok(remainingMs > 29 * 60_000 && remainingMs <= 31 * 60_000, `ready_at ligger ${remainingMs} ms ude, forventede ~30 min`);
+// POST-nøgler fra backend/lib/scoutAssignmentService.js (startTargetAssignment og startMission).
+// GET /central og /me beholder derimod den aktive række i snake_case.
+for (const { request, keys, readyOn, readyAt } of [
+  {
+    request: { kind: "target", riderId: RIDERS[1].id },
+    keys: ["id", "kind", "readyAt", "readyOn", "riderId", "startedOn", "targetLevel", "travelCost"],
+    readyOn: "2026-07-10",
+    readyAt: "2026-07-10T12:30:00.000Z",
+  },
+  {
+    request: { kind: "mission", criteria: { scope: "u23", targetPool: "other_teams" } },
+    keys: ["criteria", "id", "kind", "readyAt", "readyOn", "startedOn", "travelCost"],
+    readyOn: "2026-07-11",
+    readyAt: "2026-07-11T12:00:00.000Z",
+  },
+]) {
+  test(`POST ${request.kind} → backendens svarform og samme frist som i køen`, (t) => {
+    t.mock.method(Date, "now", () => Date.parse("2026-07-10T12:00:00Z"));
+    const start = scoutingMockRoute("POST", "/api/scouting/assignments", request);
+    assert.ok(start);
+    assert.equal(start.status, 200);
+    const { body } = start;
+    const { assignment } = body;
+    t.after(() => scoutingMockRoute("POST", `/api/scouting/assignments/${assignment.id}/cancel`, null));
+    assert.deepEqual(Object.keys(body).sort(), ["assignment", "ok"]);
+    assert.deepEqual(Object.keys(assignment).sort(), keys);
+    assert.equal(assignment.kind, request.kind);
+    if (request.criteria) assert.deepEqual(assignment.criteria, request.criteria);
+    assert.equal(assignment.startedOn, "2026-07-10");
+    assert.equal(assignment.readyOn, readyOn);
+    assert.equal(assignment.readyAt, readyAt);
 
-  // Samme felt skal følge med ud af både /central og /me, som er de to kilder
-  // nedtællingen læses fra.
-  assert.equal(scoutingMockRoute("GET", "/api/scouting/central", null).body.active[0].ready_at, readyAt);
-  assert.equal(scoutingMockRoute("GET", "/api/scouting/me", null).body.jobModel.active[0].ready_at, readyAt);
+    const central = scoutingMockRoute("GET", "/api/scouting/central", null)?.body;
+    const me = scoutingMockRoute("GET", "/api/scouting/me", null)?.body;
+    for (const row of [central.active[0], me.jobModel.active[0]]) {
+      assert.equal(row.id, assignment.id);
+      assert.equal(row.ready_on, readyOn);
+      assert.equal(row.ready_at, readyAt);
+    }
+  });
+}
 
-  scoutingMockRoute("POST", `/api/scouting/assignments/${start.body.assignment.id}/cancel`, null);
-  assert.equal(scoutingMockRoute("GET", "/api/scouting/central", null).body.active.length, 0);
-});
-
-// #3997: en mission skal bære ready_at (created_at + missionDays×24t), ellers
-// har ScoutingCentralPage intet forventet klokkeslæt at vise i preview.
-test("start mission → ready_at ligger missionDays×24t ude i fremtiden", () => {
-  const before = Date.now();
-  const start = scoutingMockRoute("POST", "/api/scouting/assignments", { kind: "mission", criteria: { scope: "u23" } });
-  assert.equal(start.status, 200);
-  const { ready_at: readyAt } = start.body.assignment;
-  assert.ok(readyAt, "mission-opgaven mangler ready_at");
-  const remainingMs = new Date(readyAt).getTime() - before;
-  const expectedMs = 24 * 60 * 60 * 1000; // JOB_CONFIG.missionDays = 1
-  assert.ok(
-    remainingMs > expectedMs - 60_000 && remainingMs <= expectedMs + 60_000,
-    `ready_at ligger ${remainingMs} ms ude, forventede ~${expectedMs} ms`,
-  );
-
-  assert.equal(scoutingMockRoute("GET", "/api/scouting/central", null).body.active[0].ready_at, readyAt);
-  assert.equal(scoutingMockRoute("GET", "/api/scouting/me", null).body.jobModel.active[0].ready_at, readyAt);
-
-  scoutingMockRoute("POST", `/api/scouting/assignments/${start.body.assignment.id}/cancel`, null);
+test("POST target → næste niveau ved kendt rytter, højst maksimum ved gentaget kig", (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-07-10T12:00:00Z"));
+  const globals = /** @type {Record<string, unknown>} */ (globalThis);
+  const previousWindow = Object.getOwnPropertyDescriptor(globals, "window");
+  const previousStorage = Object.getOwnPropertyDescriptor(globals, "localStorage");
+  t.after(() => {
+    if (previousWindow) Object.defineProperty(globals, "window", previousWindow);
+    else delete globals.window;
+    if (previousStorage) Object.defineProperty(globals, "localStorage", previousStorage);
+    else delete globals.localStorage;
+  });
+  globals.window = { location: { search: "" } };
+  const riderId = RIDERS[1].id;
+  for (const [state, expected] of [["mix", 2], ["faded", 3]]) {
+    globals.localStorage = { getItem: (/** @type {string} */ key) => key === "cz_mock_potential_state" ? state : null };
+    const start = scoutingMockRoute("POST", "/api/scouting/assignments", { kind: "target", riderId });
+    assert.ok(start);
+    const { assignment } = start.body;
+    scoutingMockRoute("POST", `/api/scouting/assignments/${assignment.id}/cancel`, null);
+    assert.equal(assignment.riderId, riderId);
+    assert.equal(assignment.targetLevel, expected);
+  }
 });
 
 test("uhåndterede paths (fx estimates) → null, så generisk /api-blok tager over", () => {
