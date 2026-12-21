@@ -82,7 +82,7 @@ test.beforeEach(async ({ page }) => {
 
 test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke af den gamle DataTable eller en håndbygget tabel", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
-  await mockFlag(page, true);
+  await mockFlag(page, false);
   await mockUiPrefs(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   // Keep the live feed at its initial setting. It must not squeeze the last columns out.
@@ -91,6 +91,15 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await page.goto("/auctions?tab=all");
 
   const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  await expect(row).toBeVisible();
+  await expect(page.locator("[data-table-engine]")).toHaveCount(0);
+  const rows = visibleTable(page).locator("tbody tr[data-auction-row]");
+  await expect(rows).toHaveCount(16);
+  await page.evaluate(() => document.fonts.ready);
+  // Sammenlign alle rækker med den almindelige, lave række fra dagens visning.
+  const legacyHeight = (await row.boundingBox())!.height;
+  await mockFlag(page, true);
+  await page.reload();
   await expect(row).toBeVisible();
   // Den fælles TanStack-tabel sætter selv mærket; den gamle DataTable har det ikke.
   const engine = page.locator("[data-table-engine='standard']");
@@ -108,8 +117,16 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
     "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
   ]);
   await page.evaluate(() => document.fonts.ready);
+  await expect(rows).toHaveCount(16);
+  const heights = await rows.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
+  expect([...new Set(heights)]).toEqual([legacyHeight]);
   const longRow = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td");
-  await expect(longRow.nth(1)).toContainText("Maximiliano Vandenbroek Castellet");
+  const fullName = "Maximiliano Vandenbroek Castellet";
+  const longName = longRow.nth(1).getByText(fullName, { exact: true });
+  await expect(longName).toHaveCSS("white-space", "nowrap");
+  await expect(longName).toHaveCSS("text-overflow", "ellipsis");
+  expect(await longName.evaluate(el => el.scrollWidth > el.clientWidth && el.clientWidth > 0 &&
+    el.closest("[title]")?.getAttribute("title") === el.textContent)).toBe(true);
   await expect(longRow.nth(6)).toHaveText("12.345.678");
   await expect(longRow.nth(7)).toHaveText("1.234.567");
   await expect(longRow.nth(12)).toHaveText("Vandenbroek Cycling");
@@ -127,7 +144,7 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
   await expect(longRow.last().getByRole("textbox")).toHaveValue("6175001");
   await expect(longRow.last().getByRole("button", { name: /Autobud/ })).toBeVisible();
   // Sticky cells can cover a neighbour even when its own scrollWidth fits.
-  // Check visible text fragments too, including wrapped names and nested labels.
+  // Only a rider name with a matching tooltip may use ellipsis.
   const violations = await visibleTable(page).evaluate((table: HTMLTableElement) => {
     const scroller = table.parentElement!;
     const frame = scroller.getBoundingClientRect();
@@ -142,6 +159,15 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
         if (!box.width || box.left < right - 1 || box.right > Math.min(innerWidth, frame.right) + 1 ||
           cell.scrollWidth > cell.clientWidth + 1) errors.push(label);
         right = box.right;
+        if (key === "bid" && row.rowIndex > 0) {
+          const controls = [...cell.querySelectorAll("input, button")].filter(el => el.getBoundingClientRect().width);
+          const input = cell.querySelector("input");
+          const bounds = controls.map(el => el.getBoundingClientRect());
+          if (!input || bounds.length < 4 || bounds.some((r, i) =>
+            Math.abs(r.y - bounds[0].y) > 1 || (i > 0 && r.left < bounds[i - 1].right))) {
+            errors.push(`${label}: bid controls`);
+          }
+        }
         for (const control of cell.querySelectorAll("input, button")) {
           const rect = control.getBoundingClientRect();
           if (rect.width && (rect.left < box.left - 1 || rect.right > box.right + 1 ||
@@ -152,6 +178,16 @@ test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke
         while (walker.nextNode()) {
           const node = walker.currentNode;
           if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only, .invisible")) continue;
+          if (key === "name" && row.rowIndex > 0) {
+            const name = node.parentElement!;
+            const style = getComputedStyle(name);
+            if (style.whiteSpace !== "nowrap") errors.push(`${label}: wrapped name`);
+            if (style.textOverflow === "ellipsis" && name.closest("[title]")?.getAttribute("title") === node.textContent) {
+              const rect = name.getBoundingClientRect();
+              if (!rect.width || rect.left < box.left || rect.right > box.right) errors.push(label);
+              continue;
+            }
+          }
           range.selectNodeContents(node);
           for (const rect of range.getClientRects()) {
             if (rect.left < box.left - 1 || rect.right > box.right + 1 ||

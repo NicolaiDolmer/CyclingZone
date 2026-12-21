@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { AUCTION_LEGACY_VISIBLE_STATS_KEY, AUCTION_PHONE_DEFAULTS, auctionPhoneOrder, auctionTableEngine, standardAuctionColumns } from "./auctionTableColumns.ts";
 import { ABILITY_KEYS } from "./abilities.js";
 import { choiceColumns, inStandardOrder, pinnedColumns } from "../components/ui/dataTable/standardColumns.ts";
-import { changeOrder, legacyVisibleList, parseHidden } from "./tableColumnChoice.ts";
+import { changeOrder, legacyVisibleList, parseHidden, serializeHidden } from "./tableColumnChoice.ts";
 import { TABLE_PREF_KEYS } from "./tableRegistry.ts";
 
 const keys = ["nation", "name", "watch", "highestBid", "bidStatus", "timeLeft", "age", "status", "rating", "potential", "value", "salary", "seller", "climbing", "sprint", "bid"];
@@ -37,9 +37,14 @@ test("the 17 desktop defaults leave the remaining abilities available in the pic
   ]);
   const optional = ABILITY_KEYS.filter(key => !["climbing", "tempo", "punch"].includes(key));
   assert.deepEqual(hidden, new Set(optional));
+  assert.deepEqual(parseHidden(undefined, choices), hidden);
+  assert.equal(serializeHidden(hidden, choices), "");
   for (const key of optional) {
     assert.ok(choices.some(c => c.key === key && !c.locked && !c.fixed));
-    assert.deepEqual(parseHidden(`+${key}`, choices), new Set(optional.filter(k => k !== key)));
+    const changed = new Set(optional.filter(k => k !== key));
+    const saved = serializeHidden(changed, choices);
+    assert.equal(saved, `+${key}`);
+    assert.deepEqual(parseHidden(saved, choices), changed);
   }
   assert.deepEqual(AUCTION_PHONE_DEFAULTS, ["age", "rating", "highestBid"]);
 });

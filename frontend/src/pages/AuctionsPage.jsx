@@ -340,9 +340,6 @@ function SortHeaderButton({ sortKey, label, sort, sortDir, onSort, className = "
 function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, standard = false }) {
   const { t } = useTranslation(["auctions", "common"]);
   const { canBid, imWinning, isSeller, bidRoom, roomBlocked } = auctionState(auction, ctx);
-  // Med livepanelet ved siden af står Autobud og ··· under feltet og Byd.
-  // Under 52rem bruger tabellen stadig kun ··· til at åbne budarket.
-  const bidGrid = standard && canBid && !roomBlocked;
   const { minBid, bidAmount, setBidAmount, bidStatus, errorText, warningText, bidBlock, bidFieldMessageId, resetBidText, handleBid, riderName, myProxy } = useRowBidding(auction, ctx, t);
   return (
     <div className="flex flex-col gap-0.5">
@@ -363,12 +360,12 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
         </>)}
         {/* standard: feltet står til venstre i cellen, så felterne flugter ned gennem rækkerne (Byd og Hæv er ikke lige brede); ··· står yderst til højre. */}
         <span className={standard
-          ? `flex flex-1 items-center gap-x-1 ${bidGrid ? "grid-cols-[auto_auto] @min-[52rem]/with-feed:@max-[73rem]/with-feed:grid @min-[52rem]/with-feed:@max-[73rem]/with-feed:pt-1" : ""}`
+          ? "flex flex-1 items-center gap-0.5"
           : "flex items-center gap-1.5"}>
           {/* Under 52rem tabelbredde (fx 1280 px med live-feed) er der ikke plads
               til både fast navn og fuld byd-blok: så bydes der via ··· som på
               telefonen, og evnerne kan ses midt i tabellen. */}
-          <span className={`hidden items-center @min-[52rem]/auctions:flex ${standard ? "gap-1" : "gap-1.5"} ${bidGrid ? "@min-[52rem]/with-feed:@max-[73rem]/with-feed:contents!" : ""}`}>
+          <span className={`hidden items-center @min-[52rem]/auctions:flex ${standard ? "gap-0.5" : "gap-1.5"}`}>
           {canBid && !roomBlocked ? (
             <>
               <AmountInput
@@ -380,9 +377,9 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 data-tour={isFirst ? "auctions-bid-input" : undefined}
                 aria-label={t("auctions:bid.inputAria")}
                 title={t("auctions:bid.minBid", { amount: formatNumber(minBid) })}
-                wrapperClassName={standard ? "contents @max-[73rem]/with-feed:block" : "contents"}
+                wrapperClassName="contents"
                 feedbackClassName="text-3xs text-cz-danger max-w-[90px] leading-tight"
-                className="w-20 rounded-cz border border-cz-border bg-cz-card px-2 py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden"
+                className={`${standard ? "w-18 px-1" : "w-20 px-2"} rounded-cz border border-cz-border bg-cz-card py-1 font-mono text-xs text-cz-1 focus:border-cz-accent focus:outline-hidden`}
               />
               {/* #4628: rækkeknapper er aldrig guld (T2); guld er bundarkets ene Byd. */}
               <button
@@ -390,7 +387,7 @@ function AuctionBidBlock({ auction, ctx, isFirst, isFlashing, onOpenSheet, stand
                 onClick={handleBid}
                 disabled={bidStatus === "loading"}
                 {...bidBlock.blockedProps}
-                className={`whitespace-nowrap rounded-cz ${standard ? "px-1.5" : "px-3"} py-1 text-xs font-semibold transition-colors duration-150
+                className={`whitespace-nowrap rounded-cz ${standard ? "px-1" : "px-3"} py-1 text-xs font-semibold transition-colors duration-150
                   ${bidStatus === "error" ? "border border-cz-danger/30 bg-cz-danger-bg text-cz-danger" :
                     bidStatus === "success" ? "border border-cz-success/30 bg-cz-success-bg text-cz-success" :
                     "border border-cz-border bg-transparent text-cz-1 hover:border-cz-3"}
@@ -1613,7 +1610,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
           firstname={r?.firstname}
           lastname={r?.lastname}
           stopPropagation
-          wrap={standard || phone}
+          wrap={phone}
           nameOnly={standard && phone}
           className="text-cz-1 transition-colors hover:text-cz-accent-t"
         />
@@ -1637,7 +1634,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
       // Mærker står i Status-kolonnen (computer); status ved buddet (telefon).
       render: (a, _, view) => standard && view.form === "table"
-        ? <span className="flex max-w-24 wrap-anywhere whitespace-normal text-xs leading-3.5 @max-[73rem]/with-feed:max-w-21">{nameCell(a, false)}</span>
+        ? <span title={riderNameOf(a)} className="flex max-w-24 text-xs">{nameCell(a, false)}</span>
         : nameCell(a, standard || isMobile),
     },
     ...(standard ? [
@@ -1672,7 +1669,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
         header: t("auctions:table.status"),
         sortKey: "bidStatus",
         render: (a) => (
-          <span className="inline-block max-w-14 wrap-anywhere whitespace-normal text-3xs leading-tight">
+          <span className="inline-block max-w-13 wrap-anywhere whitespace-normal text-3xs leading-tight">
             <BidStatusTag auction={a} myTeamId={ctx.myTeamId} t={t} className="whitespace-normal!" />
           </span>
         ),
@@ -1725,7 +1722,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       render: (a, _, view) => standard && view.form === "phone"
         ? <RatingPotentialStack rider={a.rider} scouting={ctx.scouting} />
         : standard && view.form === "table"
-          ? <span className="text-xs @max-[73rem]/with-feed:[&>span]:flex-col @max-[73rem]/with-feed:[&>span]:gap-0.5 @max-[73rem]/with-feed:[&>span>span:last-child]:min-w-0!"><RatingPlate rider={a.rider} withRole /></span>
+          ? <span className="inline-flex text-xs @max-[73rem]/with-feed:[&>span]:flex-col @max-[73rem]/with-feed:[&>span]:gap-0.5 @max-[73rem]/with-feed:[&>span>span:last-child]:min-w-0! @max-[73rem]/with-feed:[&_[data-best-role]]:px-0.5"><RatingPlate rider={a.rider} withRole /></span>
           : <RatingPlate rider={a.rider} withRole={!standard} />,
     },
     {
@@ -1751,14 +1748,14 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       header: t("auctions:table.value"),
       sortKey: "value",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2 [[data-table-form=table]_&]:px-1" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderMarketValue(a.rider))}</span>,
     },
     {
       key: "salary",
       header: t("auctions:table.salary"),
       sortKey: "salary",
       numeric: true,
-      render: (a) => <span className={standard ? "text-xs text-cz-2 [[data-table-form=table]_&]:px-1" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
+      render: (a) => <span className={standard ? "text-xs text-cz-2" : "text-cz-2"}>{amount(getRiderSalary(a.rider))}</span>,
     },
     {
       key: "bidTime",
@@ -1790,7 +1787,7 @@ function buildAuctionColumns({ phoneActionKey, t, ctx, isMobile, standard = fals
       key: "seller",
       header: t("auctions:table.seller"),
       sortKey: "seller",
-      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block max-w-18 wrap-anywhere whitespace-normal leading-tight text-2xs" : "whitespace-nowrap text-xs"} text-cz-2`}>{getAuctionSellerLabel(a)}</span>,
+      render: (a) => <span data-testid="auction-seller" className={`${standard ? "inline-block max-w-17 wrap-anywhere whitespace-normal leading-tight text-2xs" : "whitespace-nowrap text-xs"} text-cz-2`}>{getAuctionSellerLabel(a)}</span>,
     },
     ...abilityColumns,
     {
@@ -1904,7 +1901,7 @@ function AuctionsContent(props) {
 
   return (
     <div className={showFeed ? (tableEngine.standard
-      ? "md:grid md:grid-cols-[minmax(0,1fr)_180px] md:gap-3 xl:-mx-4 min-[1560px]:mx-0 min-[1560px]:grid-cols-[minmax(0,1fr)_280px] min-[1560px]:gap-4"
+      ? "md:grid md:grid-cols-[minmax(0,1fr)_180px] md:gap-2 xl:-mx-4 min-[1560px]:mx-0 min-[1560px]:grid-cols-[minmax(0,1fr)_280px] min-[1560px]:gap-4"
       : "md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-4") : ""}>
       <div className={`@container/auctions min-w-0 ${showFeed && tableEngine.standard ? "[container-name:auctions_with-feed]!" : ""}`}>
         <EngineDataTable
@@ -1914,9 +1911,13 @@ function AuctionsContent(props) {
             // Keep the pinned name and multi-word headings compact on desktop.
             className: [
               "[&[data-table-form=table]_th]:tracking-normal",
+              "@max-[73rem]/with-feed:[&[data-table-form=table]_th]:text-3xs",
+              // #9442: samme rækkehøjde som den gamle tabel med Live bud ved siden af.
+              "pointer-fine:@max-[73rem]/with-feed:[&[data-table-form=table]_td]:h-[43px]",
               "[&[data-table-form=table]_:is(th,td):first-child]:pl-2",
+              "[&[data-table-form=table]_:is(th,td):last-child]:pr-0.5",
               "[&[data-table-form=table]_th:is([data-col-key=highestBid],[data-col-key=timeLeft])_button]:max-w-12",
-              "[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child,.w-px)]:px-[3px]",
+              "[&[data-table-form=table]_:is(th,td):not(:first-child,:last-child)]:px-0.5",
             ].join(" "),
             legacyColumns,
             onVisibleColumns: ({ viewport, keys }) => {
