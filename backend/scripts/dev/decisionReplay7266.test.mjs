@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { findPairs, tracePair, firstDifference, changedEventFields } from "./decisionReplay7266.mjs";
 import { CURRENT_RACE_RULES_REVISION } from "../../lib/raceEngineRulesRevision.ts";
+import { loadRaceEngineV4 } from "../../lib/raceEngineV4Bridge.js";
+import { TASK_EFFORT } from "../../lib/stagePlan.ts";
 
 const helper = "fixture-helper";
 const captain = "fixture-leader";
@@ -32,8 +34,10 @@ test("compare chronological evidence without reading a later result into an earl
 
 function simulateStage(input) {
   const ranked = input.entrants.map((e, i) => ({ rider_id: e.rider_id, rank: i + 1, stageGap: i }));
+  const plan = input.teamOrderRows[0].riders[0].plan;
   return { ranked, efforts: new Map(input.entrants.map(e => [e.rider_id, e.effort])),
-    v4Output: { timeline: { events: [] }, groupSnapshots: [], results: [] } };
+    v4Output: { timeline: { events: [] }, groupSnapshots: [], results: [],
+      stage_plan_load_efforts: plan && { [helper]: TASK_EFFORT[plan[0].task] } } };
 }
 
 test("save and all_out change only ITT effort and carry their own settled state into the same mountain order", () => {
@@ -90,6 +94,33 @@ test("a divergent repeat in the optional arm invalidates the comparison", () => 
   assert.throws(() => tracePair(v4, data, { ...options, includeAllOut: true }), /replay diverged: all_out/);
 });
 
+test("the v4 bridge must record the mountain plan even when the legacy effort is present", async () => {
+  const v4 = await loadRaceEngineV4();
+  const report = tracePair(v4, data, { ...options, includeAllOut: true });
+  assert.equal(report.allOut.itt.effort, "all_out");
+  assert.equal(report.allOut.mountain.openingFatigue, report.allOut.itt.nextFatigue);
+  const withoutPlan = { simulateStage(input) {
+    if (input.stageNumber === 2) delete input.teamOrderRows[0].riders[0].plan;
+    return v4.simulateStage(input);
+  } };
+  assert.throws(() => tracePair(withoutPlan, data, options), /mountain plan effort/);
+});
+
+test("a captain on another team cannot replace the helper's eliminated captain", () => {
+  const rival = "fixture-rival";
+  const field = { ...data,
+    entries: [...data.entries, { team_id: "other", rider_id: rival, race_role: "captain" }],
+    abilities: [...data.abilities, { rider_id: rival, recovery: 50 }],
+  };
+  const v4 = { simulateStage(input) {
+    assert.equal(input.stageNumber, 1);
+    const result = simulateStage(input);
+    result.ranked = result.ranked.filter(r => r.rider_id !== captain);
+    return result;
+  } };
+  assert.throws(() => tracePair(v4, field, options), /captain did not finish/);
+});
+
 test("an unknown revision or missing helper cannot silently produce a comparison", () => {
   assert.throws(() => tracePair({}, data, { ...options, revision: "unbound" }), /revision/i);
   assert.throws(() => tracePair({}, data, { ...options, helperId: "absent" }), /helper/i);
@@ -99,6 +130,9 @@ test("same place and event type reveal the changed field but no private identifi
   const a = { type: "finish", km: 88, params: { rider_id: "one", rank: 1 } };
   const b = { ...a, params: { rider_id: "two", rank: 1 } };
   assert.deepEqual(changedEventFields(a, b), ["params.rider_id"]);
+  const finish = { type: "finish", params: { top: [{ rider_id: "one", rank: 1, gap: 0 }], win_type: "solo_win" } };
+  const changed = { type: "finish", params: { top: [{ rider_id: "two", rank: 1, gap: 0 }], win_type: "close_win" } };
+  assert.deepEqual(changedEventFields(finish, changed), ["params.top", "params.win_type"]);
   assert.deepEqual(changedEventFields({ one: 3 }, { two: 4 }), ["other payload"]);
   assert.deepEqual(changedEventFields(null, b), ["event"]);
 });

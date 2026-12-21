@@ -50,7 +50,7 @@ function eventMark(event) {
 export function changedEventFields(left, right) {
   if (left == null || right == null) return ["event"];
   const fields = ["type", "km", "time", "exact_time", "exact_km", "rider_id", "rider_ids", "group_id",
-    "gap_seconds", "reason", "task", "rank", "time_seconds", "team_id", "to_group_id", "from_group_id"];
+    "gap_seconds", "reason", "task", "rank", "time_seconds", "team_id", "to_group_id", "from_group_id", "top", "win_type"];
   const paths = [];
   for (const [prefix, a, b] of [["", left, right], ["params.", left.params, right.params]]) {
     for (const key of fields) if (!isDeepStrictEqual(a?.[key], b?.[key])) paths.push(prefix + key);
@@ -86,6 +86,10 @@ function replay(v4, data, { helperId, revision, seed, openingFatigue = 0 }, effo
       isStageRace: true, squad: data.race.squad ?? null, rulesRevision: revision, gcStandings,
       jerseyLeaders: jerseys.leadersFor(riders),
     });
+    // The bridge can fall back to the legacy effort even if the single-leg plan was lost.
+    if (order.plan && res.v4Output.stage_plan_load_efforts?.[helperId] !== order.effort) {
+      throw new Error("Missing or unexpected mountain plan effort");
+    }
     const work = stageConditionWork({ rulesRevision: revision, stageNumber: n, profileType: profile.profile_type, v4Result: res });
     const loads = new Map(raceConditionLoads(riders.map(r => r.rider_id), profile.profile_type, res.efforts, revision, work, {
       distanceKm: profile.distance_km, seasonRaceDaysByRider: new Map(riders.map(e => [e.rider_id, n - 1])),
@@ -126,6 +130,9 @@ function replay(v4, data, { helperId, revision, seed, openingFatigue = 0 }, effo
   }
   const returning = next.find(e => e.rider_id === helperId);
   if (!returning) throw new Error("Helper did not finish the ITT. No second-day comparison possible.");
+  if (!next.some(e => e.team_id === helper.team_id && e.race_role === "captain")) {
+    throw new Error("Helper's captain did not finish the ITT. No second-day comparison possible.");
+  }
   day.summary.nextFatigue = returning.fatigue;
   const plan = [{ task }];
   const climb = stage(mountain, next, { ...legacyOrderFromPlan(plan), plan }, rankByCumTimeAsc(next, cumulative, positions));
