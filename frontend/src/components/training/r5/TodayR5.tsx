@@ -24,7 +24,7 @@ import { SkeletonLines } from "../../ui/Skeleton.jsx";
 import { Segmented } from "../../ui/Segmented.jsx";
 import { Dropdown, MenuItem } from "../../ui/Menu.jsx";
 import {
-  CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, LockIcon, MoreIcon, SortIcon, StarIcon, TeamIcon,
+  CheckIcon, ChevronDownIcon, ChevronRightIcon, FilterIcon, FlagIcon, MoreIcon, SortIcon, StarIcon, TeamIcon,
 } from "../../ui/icons/index.jsx";
 import RiderTypeBadge from "../../rider/RiderTypeBadge.jsx";
 import { Flag, RiderNameCell } from "../reportXp/ui.ts";
@@ -292,28 +292,8 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
   );
 }
 
-function RaceCell({ row, compact = false, stacked = false }: { row: Row; compact?: boolean; stacked?: boolean }) {
-  useTranslation("training"); // indlæser navnerummet; teksterne kommer fra tR5
-  const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
-  // #9157: i den smalle Dagens belastning-kolonne (rytteren traener ogsaa) staar loebets navn under ordet.
-  if (stacked) {
-    return (
-      <span className="flex min-w-0 flex-col text-xs text-cz-1" data-testid="r5-race-cell">
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold">
-          <LockIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
-          {tR5("race")}
-        </span>
-        {row.raceName && <span className="mt-0.5 line-clamp-2 text-2xs leading-tight text-cz-2">{row.raceName}</span>}
-      </span>
-    );
-  }
-  return (
-    <span className={`inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs text-cz-1 ${compact ? "font-semibold" : ""}`} data-testid="r5-race-cell">
-      <LockIcon size={12} aria-hidden="true" className="shrink-0 text-cz-3" />
-      <span className="whitespace-nowrap font-semibold">{tR5("race")}</span>
-      {!compact && row.raceName && <span className="min-w-0 truncate text-cz-2">· {row.raceName}</span>}
-    </span>
-  );
+function RaceCell() {
+  return <span className="text-xs text-cz-3" data-testid="r5-race-cell">—</span>;
 }
 
 // En traenings navn i vaelgeren og i "Your day"-linjen (samme noegler som dagspanelet).
@@ -562,8 +542,9 @@ function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; 
         }
         if (f === STAGE) {
           return wrap(
-            <span className="flex min-h-9 items-center gap-1.5 rounded-cz bg-cz-1 px-2 text-xs font-semibold text-cz-card max-sm:min-h-11">
-              <LockIcon size={12} aria-hidden="true" />{row.raceName ?? tR5("race")}
+            <span className="flex min-h-9 items-center gap-1.5 rounded-cz border border-cz-border bg-cz-subtle px-2 text-xs text-cz-1 max-sm:min-h-11">
+              <FlagIcon size={12} aria-hidden="true" className="shrink-0" />
+              <span className="min-w-0 break-words">{t("programs.stageLocked")}{row.raceName && `: ${row.raceName}`}</span>
             </span>,
           );
         }
@@ -1036,12 +1017,12 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     <td className={CELL}><ProgramButton row={row} r5={r5} wrap /></td>
                     <td className={CELL}><FormPlate value={row.form} /></td>
                     <td className={CELL}><FatiguePlate value={row.fatigue} /></td>
-                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
+                    <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell /> : <TodayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
                     <td className={CELL}><StatusCell row={row} /></td>
                     {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
                     {!canSetTrainingToday(row) || locked ? (
                       <td colSpan={2} className={`relative ${CELL}`}>
-                        {!canSetTrainingToday(row) ? <RaceCell row={row} /> : <TrainedMark row={row} />}
+                        {!canSetTrainingToday(row) ? <span className="text-xs text-cz-3">—</span> : <TrainedMark row={row} />}
                       </td>
                     ) : (
                       <>
@@ -1152,8 +1133,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                       <div><dt className={LABEL}>{tR5("col.fatigueNow")}</dt><dd className="mt-0.5"><FatiguePlate value={row.fatigue} /></dd></div>
                       <div><dt className={LABEL}>{tR5("col.dayLoad")}</dt>
                         <dd className="mt-0.5 [&>span]:whitespace-normal [&>span]:text-2xs [&>span]:leading-tight">
-                          {/* #9157: med vaelgeren i kortet staar loebets navn her (ellers kun i detaljerne) */}
-                          {row.racing ? <RaceCell row={row} compact stacked={canSetTrainingToday(row)} /> : <TodayLoadCell load={dayLoad(row.fields, row.efforts, row.injuredSlots)} label={(l) => tR5(`load.${l}`)} />}
+                          {row.racing ? <RaceCell /> : <TodayLoadCell load={dayLoad(row.fields, row.efforts, row.injuredSlots)} label={(l) => tR5(`load.${l}`)} />}
                         </dd>
                       </div>
                       {row.status.length > 0 && (
