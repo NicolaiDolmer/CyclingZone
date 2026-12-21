@@ -27,7 +27,9 @@
 //   season      the season change where his contract (23/08 snapshot) ended, or the
 //               only season change in the window; a manual release shortly before
 //               cannot be ruled out, so the window is kept in meta.
-//   unknown     no single release point: nothing is written, listed for the owner.
+//   unknown     no single release point, or a documented date contradicted by a later
+//               race for the old team (conflicting_dates): nothing is written,
+//               listed for the owner.
 //
 // Usage:
 //   infisical run --env=prod -- node scripts/backfill-9634-ownership-exits.mjs --evidence-5864 <dry-run.json>
@@ -35,8 +37,9 @@
 //
 // Dry-run is the DEFAULT and writes nothing. --apply needs --archive (rule 38) and
 // writes only the levels named (default documented,rule). Idempotent: every row has
-// idempotency_key 9634:exit:<rider>:<team>:<arrival>, and the unique index skips
-// a second insert.
+// idempotency_key 9634:exit:<rider>:<team>:<arrival>; keys already present are skipped
+// (read first, then insert; a racing duplicate, 23505, is skipped row by row). The
+// index is partial, so ON CONFLICT via PostgREST is not used (42P10).
 
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -111,16 +114,24 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
 
   if (to <= from) return { ...base, level: "unknown", why: "window_empty" };
 
-  // An academy decision "released" names team and moment.
+  // A documented moment must lie after everything that shows him still on the team.
+  // A later race for the old team contradicts it: then no date is trusted.
   const grad = (graduationReleases ?? []).find((g) => g.team_id === oldTeam
     && ms(g.resolved_at) >= arrivedAt && ms(g.resolved_at) <= to);
   if (grad) {
+    if (ms(grad.resolved_at) < from) {
+      return { ...base, level: "unknown", why: "conflicting_dates",
+        evidence: [...evidence, `academy_graduation_released:${grad.id}`] };
+    }
     return { ...base, level: "documented", reason: "release", occurred_at: grad.resolved_at,
       evidence: [...evidence, `academy_graduation_released:${grad.id}`] };
   }
 
   const in5864 = list5864?.get(rider.id) === oldTeam;
   const at5864 = ms(RUN_5864_AT);
+  if (in5864 && at5864 > arrivedAt && at5864 < to && at5864 <= from) {
+    return { ...base, level: "unknown", why: "conflicting_dates", evidence: [...evidence, "run_5864_list"] };
+  }
   if (in5864 && at5864 > from && at5864 < to) {
     return { ...base, level: "documented", reason: "release", occurred_at: RUN_5864_AT,
       evidence: [...evidence, "run_5864_list"] };
@@ -309,6 +320,36 @@ export function summarize(classified) {
   return out;
 }
 
+const UNIQUE_VIOLATION = "23505";
+
+/**
+ * Writes the rows; a second run writes nothing. Returns how many rows were new.
+ * The unique index on idempotency_key is PARTIAL (WHERE idempotency_key IS NOT NULL),
+ * and PostgREST's on_conflict cannot carry that predicate (42P10). So: read which
+ * keys exist, insert the rest, and if another writer got there first (23505), retry
+ * that part one row at a time and skip the duplicates.
+ */
+export async function insertExitRows(supabase, rows) {
+  let inserted = 0;
+  for (const part of chunks(rows, 100)) {
+    const { data: existing, error: readError } = await supabase.from("rider_ownership_events")
+      .select("idempotency_key").in("idempotency_key", part.map((r) => r.idempotency_key));
+    if (readError) throw new Error(`read: ${readError.message}`);
+    const have = new Set((existing ?? []).map((r) => r.idempotency_key));
+    const missing = part.filter((r) => !have.has(r.idempotency_key));
+    if (!missing.length) continue;
+    const { data, error } = await supabase.from("rider_ownership_events").insert(missing).select("id");
+    if (!error) { inserted += (data ?? []).length; continue; }
+    if (error.code !== UNIQUE_VIOLATION) throw new Error(`insert: ${error.message}`);
+    for (const one of missing) {
+      const single = await supabase.from("rider_ownership_events").insert([one]).select("id");
+      if (single.error && single.error.code !== UNIQUE_VIOLATION) throw new Error(`insert: ${single.error.message}`);
+      inserted += (single.data ?? []).length;
+    }
+  }
+  return inserted;
+}
+
 export async function run({ supabase, apply = false, archivePath = null, levels = DEFAULT_LEVELS,
   list5864Json = null, log = console.log, write = writeFile } = {}) {
   const evidence = await loadEvidence(supabase, { list5864Json });
@@ -332,14 +373,7 @@ export async function run({ supabase, apply = false, archivePath = null, levels 
     left_out: classified.filter(({ exit }) => !chosen.some((c) => c.exit === exit)).map(({ exit }) => exit) }, null, 2), { flag: "wx" });
   log(`archive written: ${archivePath}`);
 
-  let inserted = 0;
-  for (const part of chunks(rows, 100)) {
-    const { data, error } = await supabase.from("rider_ownership_events")
-      .upsert(part, { onConflict: "idempotency_key", ignoreDuplicates: true })
-      .select("id");
-    if (error) throw new Error(`insert: ${error.message}`);
-    inserted += (data ?? []).length;
-  }
+  const inserted = await insertExitRows(supabase, rows);
   log(`inserted: ${inserted} (already there: ${rows.length - inserted})`);
   return { classified, chosen, inserted };
 }

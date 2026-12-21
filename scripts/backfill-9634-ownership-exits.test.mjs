@@ -73,6 +73,25 @@ test("#9634 documented: an academy decision 'released' gives team and moment", (
   assert.equal(exit.occurred_at, "2026-08-30T10:00:00Z");
 });
 
+test("#9634 conflict: an academy release date before a later race for the old team is rejected", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: null,
+    results: [{ team_id: "old", imported_at: "2026-09-05T12:00:00Z" }],
+    graduationReleases: [{ id: "g1", team_id: "old", resolved_at: "2026-08-30T10:00:00Z" }] });
+  assert.notEqual(exit.level, "documented");
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.why, "conflicting_dates");
+  assert.equal(exit.occurred_at, undefined);
+});
+
+test("#9634 conflict: a #5864 date contradicted by a later race for the old team is rejected", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map([["r1", "old"]]), snapshot: null,
+    results: [{ team_id: "old", imported_at: "2026-10-10T12:00:00Z" }] });
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.why, "conflicting_dates");
+});
+
 test("#9634 unknown: several release points and no contract evidence -> nothing proposed", () => {
   const exit = classifyExit({ rider: rider({ is_retired: true }), arrival: arrival(), transitions: T, list5864: new Map(),
     snapshot: null, results: [] });
@@ -134,7 +153,8 @@ function fakeSupabase(tables) {
         eq(col, v) { rows = rows.filter((r) => r[col] === undefined || r[col] === v); return q; },
         in(col, vals) { rows = rows.filter((r) => r[col] === undefined || vals.includes(r[col])); return q; },
         range() { return q; },
-        upsert(part) { inserts.push(...part); return { select: () => Promise.resolve({ data: part, error: null }) }; },
+        insert(part) { inserts.push(...part); return { select: () => Promise.resolve({ data: part, error: null }) }; },
+        upsert() { throw new Error("upsert must not be used: the idempotency index is partial (42P10)"); },
         then(resolve) { return resolve({ data: rows, error: null }); },
       };
       return q;
