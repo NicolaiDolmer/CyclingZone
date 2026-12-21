@@ -91,7 +91,7 @@ Tre kanaler man kunne tro vi har. Vi har dem ikke:
 |---|---|---|
 | **Referral / invitér en ven** | Findes ikke i kode 📄 | Ejer-beslutning 23/7 (#1173): trappet belønning, 7 dages Pro for en ven der bliver aktiv, 1 måneds Pro hvis vennen betaler. Afhængighed: Pro skal låse noget op, ellers er belønningen tom. Uafklaret: hvad "bliver aktiv" betyder, og hvordan selv-referral med flere konti forhindres |
 | **Betalte annoncer** | Ikke startet 📄 | Ejer-direktiv 20/7 (#2759). **Ejer-beslutning 8/9:** én lille test på 500 til 1.000 kr. (Reddit/Facebook, UTM-tagget) i ugen op til S4 (starter 28/9). Claude leverer udkast og målgruppe, ejeren godkender budget. **Betinget af G4-princippet, se §4.3** |
-| **Startguide (#6583)** | Offentlig marketingartikel | /guides/getting-started og /da/guides/kom-i-gang udgives først på marketingdomænet med gensidige sproglinks. Verificér begge destinationer før næste trin med credential-filtrering, rewrites, indgående links og begge sitemaps. |
+| **Startguide (#6583)** | Offentlig marketingartikel | /guides/getting-started og /da/guides/kom-i-gang har gensidige sproglinks og indgang fra de to introduktionssider. Begge marketingdestinationer blev verificeret 21/12 inden tilkobling. Hold begge sitemaps, sprogskifter, canonical, hreflang, rewrites og filtrering af legitimationsoplysninger i middleware i sync. |
 | **SEO-site** | Live, med betinget forside-routing | `marketing/` serveres under cyclingzone.org via eksterne rewrites. Anonym `/` proxyes af `frontend/middleware.ts` med DA efter første Accept-Language; lokal prerender er fallback. Runtime-kilde kontrolleret 11/11/2026: #5239 er leveret. Login-kontrakten er beskrevet i §3.6 (#5250). |
 
 ### 2.3 Kanaler vi bevidst ikke bruger
