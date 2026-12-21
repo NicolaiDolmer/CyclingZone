@@ -180,16 +180,16 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     return { attackStory, groupFrames };
   }, [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
   const story = useMemo(() => attackCheckpoints(originalStory, groupFrames), [originalStory, groupFrames]);
-  const storyLines = useMemo(() => {
+  const highlights = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn === false ? story : attackReportSource(story, attackStory, narrative.events);
     return curateMoments(source, cast, undefined, narrative);
   }, [timeTrial, attackStoryOn, story, attackStory, cast, narrative]);
-  const summary = useMemo(() => attackSummaryLines(storyLines, attackStory), [storyLines, attackStory]);
+  const storyLines = useMemo(() => attackSummaryLines(highlights, attackStory), [highlights, attackStory]);
   const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (
-    attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : reportLinesWithAttackStory(storyLines, attackStory)
-  ), [attackStoryOn, storyLines, attackStory, attackLines]);
-  const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: storyLines }), [D, climbs, profile, storyLines]);
+    attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : reportLinesWithAttackStory(highlights, attackStory)
+  ), [attackStoryOn, storyLines, highlights, attackStory, attackLines]);
+  const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: highlights }), [D, climbs, profile, highlights]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
 
   // #7859: spoiler-skjoldet (læst her, så filmens startpunkt kan respektere det).
@@ -381,7 +381,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
           )}
         </Section>
       </div>
-      {extras?.({ km, distanceKm: D, lines: summary, timeTrial })}
+      {extras?.({ km, distanceKm: D, lines: storyLines, timeTrial })}
       {spoiler.active && <div className="mt-[14px]"><SpoilerStoryResultsNote onShow={spoiler.showResults} /></div>}
     </div>
   );
