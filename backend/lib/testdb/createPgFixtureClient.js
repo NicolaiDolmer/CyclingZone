@@ -28,6 +28,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       return query;
     };
     function projection() {
+      if (columns === "race_id, races!inner(status, stages_completed)") {
+        assert.equal(table, "race_entries");
+        return "t.race_id, to_jsonb(races) AS races";
+      }
       if (columns === "*, board_profiles(*)") {
         assert.equal(table, "teams");
         return "t.*, (SELECT jsonb_agg(b) FROM board_profiles b WHERE b.team_id = t.id) AS board_profiles";
@@ -54,7 +58,13 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
         countOnly = options.head === true && options.count === "exact";
         return this;
       },
-      eq(key, value) { return filter(key, " = ", value); },
+      eq(key, value) {
+        if (table === "race_entries" && key.startsWith("races.")) {
+          where.push("races." + identifier(key.slice(6)) + " = " + param(value));
+          return query;
+        }
+        return filter(key, " = ", value);
+      },
       gt(key, value) { return filter(key, " > ", value); },
       lt(key, value) { return filter(key, " < ", value); },
       neq(key, value) { return filter(key, " <> ", value); },
@@ -65,7 +75,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
       or(value) {
         const nullOrNot = /^(\w+)\.is\.null,\1\.neq\.(.+)$/u.exec(value);
-        if (value === "squad.is.null,squad.eq.senior") {
+        const seasonLoans = /^status\.eq\.active,last_interest_season_id\.eq\.([\da-f-]+)$/u.exec(value);
+        if (table === "loans" && seasonLoans) {
+          where.push("(t.status = 'active' OR t.last_interest_season_id = " + param(seasonLoans[1]) + ")");
+        } else if (value === "squad.is.null,squad.eq.senior") {
           where.push("(t.squad IS NULL OR t.squad = 'senior')");
         } else if (nullOrNot) {
           // #9543: "<kolonne> er NULL eller forskellig fra <værdi>" (IS DISTINCT FROM).
@@ -85,10 +98,18 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       single() { cardinality = "one"; return this; },
       update(values) { operation = "update"; payload = values; return this; },
       insert(values) { operation = "insert"; payload = values; return this; },
+      upsert(values, options) {
+        assert.equal(table, "notifications");
+        assert.deepEqual(options, { onConflict: "user_id,season_cutover_key", ignoreDuplicates: true });
+        operation = "upsert";
+        payload = values;
+        return this;
+      },
       async then(resolve, reject) {
         calls.push({ operation, table, columns, params: [...params] });
         try {
-          const tableSql = identifier(table) + " AS t";
+          const tableSql = identifier(table) + " AS t" + (columns === "race_id, races!inner(status, stages_completed)"
+            ? " INNER JOIN races ON races.id = t.race_id" : "");
           const filters = where.length ? " WHERE " + where.join(" AND ") : "";
           if (countOnly) {
             assert.equal(operation, "select");
@@ -97,13 +118,16 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
           }
           let sql;
           switch (operation) {
+            case "upsert":
             case "insert": {
               const records = Array.isArray(payload) ? payload : [payload];
               const fields = Object.keys(records[0]);
               const values = records.map((row) => "(" + fields.map((key) =>
                 param(Array.isArray(row[key]) ? JSON.stringify(row[key]) : row[key] ?? null)).join(", ") + ")");
               sql = "INSERT INTO " + tableSql + " (" + fields.map(identifier).join(", ")
-                + ") VALUES " + values.join(", ") + (returning ? " RETURNING " + projection() : "");
+                + ") VALUES " + values.join(", ")
+                + (operation === "upsert" ? " ON CONFLICT (user_id, season_cutover_key) DO NOTHING" : "")
+                + (returning ? " RETURNING " + projection() : "");
               break;
             }
             case "update":

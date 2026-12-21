@@ -794,16 +794,31 @@ export async function repayLoansFromForcedSale(teamId, creditAmount, supabaseCli
 // (loans.accrued_interest, database/2026-07-10-loans-accrued-interest.sql) —
 // UI viser tallet direkte i stedet for at læne sig på en ledger-linje.
 //
+// #9566: Gældskontrollen skal kende den faktiske postering ved genoptagelse.
+// Der er intet beløb at udlede af den samlede rente efter ældre sæsoner og afdrag.
+function bookedInterest(loan, seasonId) {
+  if (!loan || loan.last_interest_season_id !== seasonId) {
+    throw new Error("Cannot verify the season of the loan interest charge");
+  }
+  const amount = loan.last_interest_amount;
+  if (amount == null && loan.interest_rate != null && Number(loan.interest_rate) === 0) return 0;
+  if (amount == null || !Number.isSafeInteger(Number(amount)) || Number(amount) < 0) {
+    throw new Error(`Missing or invalid booked interest for loan ${loan.id} in season ${seasonId}`);
+  }
+  return Number(amount);
+}
+
 // #535: Returnerer { charged: [{ loan_id, interest, skipped }] } så
 // payroll-summary kan aggregere counts + totaler. Charged-array er backward
 // compatible — callers der ignorerer return-værdien påvirkes ikke.
 export async function processLoanInterest(teamId, seasonId, supabaseClient = null) {
   const client = supabaseClient ?? await getDefaultSupabaseClient();
-  const { data: loans, error: loansError } = await client
-    .from("loans")
-    .select("*")
-    .eq("team_id", teamId)
-    .eq("status", "active");
+  // A forced repayment can have closed a loan between two attempts. Its
+  // original charge still belongs to this season's assessment.
+  const query = client.from("loans").select("*").eq("team_id", teamId);
+  const { data: loans, error: loansError } = await (seasonId
+    ? query.or(`status.eq.active,last_interest_season_id.eq.${seasonId}`)
+    : query.eq("status", "active"));
   if (loansError) throw loansError;
 
   const charged = [];
@@ -813,6 +828,10 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     // til gode endnu. Første kørsel oprettede det efter rentetrinnet; en genkørsel
     // må ikke tilskrive rente på det.
     if (seasonId && loan.season_id === seasonId) continue;
+    if (seasonId && loan.last_interest_season_id === seasonId) {
+      charged.push({ loan_id: loan.id, interest: bookedInterest(loan, seasonId), skipped: true });
+      continue;
+    }
     const interest = Math.round(loan.amount_remaining * loan.interest_rate);
     const newRemaining = loan.amount_remaining + interest;
     const newAccruedInterest = (loan.accrued_interest || 0) + interest;
@@ -829,6 +848,7 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
         amount_remaining: newRemaining,
         accrued_interest: newAccruedInterest,
         last_interest_season_id: seasonId,
+        last_interest_amount: interest,
         seasons_remaining: newSeasonsRemaining,
         updated_at: new Date().toISOString(),
       })
@@ -838,10 +858,12 @@ export async function processLoanInterest(teamId, seasonId, supabaseClient = nul
     if (updateError) throw updateError;
 
     if (!updatedRows || updatedRows.length === 0) {
-      console.warn(
-        `[economy] loan-interest already charged for loan ${loan.id} season ${seasonId} — skip`
-      );
-      charged.push({ loan_id: loan.id, interest, skipped: true });
+      // En anden kørsel kan have vundet den betingede skrivning efter vores læsning.
+      const { data: winner, error } = await client.from("loans")
+        .select("*")
+        .eq("id", loan.id).eq("team_id", teamId).single();
+      if (error) throw error;
+      charged.push({ loan_id: loan.id, interest: bookedInterest(winner, seasonId), skipped: true });
       continue;
     }
 

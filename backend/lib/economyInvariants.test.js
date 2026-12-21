@@ -180,8 +180,13 @@ function createIdempotencySupabase({
                   filters[col] = val;
                   return query;
                 },
+                or(expression) {
+                  filters.chargedSeason = expression.split(".eq.").at(-1);
+                  return query;
+                },
                 then(resolve, reject) {
                   let rows = state.loans;
+                  if (filters.chargedSeason) rows = rows.filter((l) => l.status === "active" || l.last_interest_season_id === filters.chargedSeason);
                   if (filters.team_id) rows = rows.filter((l) => l.team_id === filters.team_id);
                   if (filters.status) rows = rows.filter((l) => l.status === filters.status);
                   return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
@@ -396,6 +401,7 @@ test("processLoanInterest fanger dobbelt-charge per (loan, season) — betinget 
     status: "active",
     // Renten er allerede tilskrevet for season-1 i en tidligere cron-kørsel.
     last_interest_season_id: "season-1",
+    last_interest_amount: 7_000,
   };
 
   const supabase = createIdempotencySupabase({
@@ -407,6 +413,7 @@ test("processLoanInterest fanger dobbelt-charge per (loan, season) — betinget 
 
   assert.equal(result.charged.length, 1);
   assert.equal(result.charged[0].skipped, true, "2. kørsel for samme sæson skal skippe stille");
+  assert.equal(result.charged[0].interest, 7_000, "brug det bogførte beløb fra samme sæson");
 
   const updatedLoan = supabase.state.loans.find((l) => l.id === "loan-1");
   assert.equal(updatedLoan.amount_remaining, 100_000, "amount_remaining må ikke ændres ved dobbelt-charge");
@@ -1084,8 +1091,13 @@ test("payroll-summary counts matcher antal finance_transactions rows skrevet (#5
         const query = {
           select(_cols) { return query; },
           eq(col, val) { filters[col] = val; return query; },
+          or(expression) {
+            filters.chargedSeason = expression.split(".eq.").at(-1);
+            return query;
+          },
           then(resolve, reject) {
             const rows = loans.filter((l) =>
+              (!filters.chargedSeason || l.status === "active" || l.last_interest_season_id === filters.chargedSeason) &&
               (!filters.team_id || l.team_id === filters.team_id) &&
               (!filters.status || l.status === filters.status)
             );

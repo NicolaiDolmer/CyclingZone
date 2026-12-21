@@ -122,6 +122,14 @@ Begge 14/8-specs (`vaerdi-og-loen-fundament-design.md` §5, `oekonomi-designkrit
 
 ## 3. Sponsor, upkeep, gæld, præmie
 
+**Genoptaget sæsonstart (#9566).** Ved gældskontrollen tæller tidligere sæsoners
+renter med. Den aktuelle sæsons bogførte rente holdes udenfor, også når en
+tidligere kørsel har bogført den eller et automatisk afdrag har indfriet lånet.
+Rapporten tæller kun nye renteposteringer. Efter et afbrudt tvangssalg fortsætter
+afdragene fra de bogførte salgs- og afdragsbilag. Den oprindelige afgørelse og
+den tilhørende gældsbesked bevares ved genoptagelse. En genkørsel må aldrig
+medføre endnu et salg, afdrag eller en ekstra besked for samme hændelse.
+
 **Præmieberettigelse (ejer præciseret 9/9, #4753/#5066):** AI- og bank-hold modtager
 ingen kontant præmie, heller ikke når `race_results.team_id` er udfyldt. `prizePayoutEngine`
 filtrerer dem før balance-RPC'en. Løb med kun ikke-berettigede resultater afsluttes som

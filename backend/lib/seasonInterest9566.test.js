@@ -73,7 +73,10 @@ async function setup(db) {
     ALTER TABLE teams ADD name text, ADD is_test_account boolean DEFAULT false,
       ADD debt_breach_streak int DEFAULT 0, ADD emergency_loan_streak int DEFAULT 0;
     ALTER TABLE loans ADD season_id uuid, ADD loan_type text DEFAULT 'short', ADD interest_rate numeric,
-      ADD seasons_remaining int DEFAULT 4, ADD last_interest_season_id uuid;
+      ADD seasons_remaining int DEFAULT 4, ADD last_interest_season_id uuid, ADD created_at timestamptz;
+    CREATE TABLE races (id uuid, race_type text, status text, stages_completed integer);
+    CREATE TABLE race_entries (race_id uuid, rider_id uuid);
+    CREATE TABLE transfer_listings (rider_id uuid, status text);
     ALTER TABLE riders ${extra.map((key) => "ADD " + key + " text").join(", ")};
     CREATE TABLE rider_derived_abilities (rider_id uuid, ${U25_ABILITY_KEYS.map((key) => key + " int").join(", ")});
     CREATE TABLE transfer_windows (created_at timestamptz, board_test_mode boolean);
@@ -81,7 +84,8 @@ async function setup(db) {
     CREATE TABLE board_profiles (id uuid DEFAULT gen_random_uuid(), team_id uuid, plan_type text);
     CREATE TABLE sponsor_contracts (team_id uuid, status text);
     CREATE TABLE notifications (id serial PRIMARY KEY, user_id uuid, type text, title text, message text,
-      related_id uuid, metadata jsonb, created_at timestamptz DEFAULT '${now.toISOString()}');
+      related_id uuid, metadata jsonb, created_at timestamptz DEFAULT '${now.toISOString()}',
+      season_cutover_key text, UNIQUE (user_id, season_cutover_key));
     INSERT INTO seasons VALUES ('${previous}', 'completed', 0), ('${season}', 'active', 1);
   `);
   await db.exec(sql("2026-12-18-9561-debt-breach-season.sql"));
@@ -96,7 +100,7 @@ async function setup(db) {
 }
 
 async function seed(db) {
-  await db.exec("TRUNCATE loans, riders, board_profiles, finance_transactions, notifications, teams CASCADE");
+  await db.exec("TRUNCATE loans, riders, board_profiles, finance_transactions, notifications, transfer_listings, teams CASCADE");
   for (const [index, delta] of [-1, 0, 1].entries()) {
     const team = id(index + 1);
     await db.query("INSERT INTO teams (id, name, division, balance, user_id) VALUES ($1, $2, $3, 100, $1)", [team, "Fixture " + index, division]);
@@ -110,17 +114,27 @@ async function seed(db) {
 }
 
 const rpcQueries = {
+  repay_loan_atomic: (p) => ["SELECT repay_loan_atomic($1,$2,$3,$4) AS result",
+    [p.p_loan_id, p.p_team_id, p.p_amount, p.p_finance_payload]],
   increment_balance_with_audit: (p) => ["SELECT increment_balance_with_audit($1,$2,$3) AS result",
     [p.p_team_id, p.p_delta, p.p_finance_payload]],
 };
 
 async function run(db, stopAfter = Infinity) {
   let commits = 0;
+  let interrupted = false;
   // Lose the response *after* a successful write. All data and RPCs are real, in autocommit.
   const client = createPgFixtureClient({
     async query(statement, params) {
+      if (stopAfter === 0 || interrupted) throw new Error("interrupted after commit " + commits);
       const result = await db.query(statement, params);
-      if (/^(UPDATE |SELECT increment_balance_with_audit)/.test(statement) && result.rows.length) {
+      if (statement.startsWith('INSERT INTO "notifications"') && statement.includes("season_cutover_key") && result.rows.length) {
+        if (++commits === stopAfter) {
+          interrupted = true;
+          throw new Error("interrupted after commit " + commits);
+        }
+      }
+      if (/^(UPDATE |SELECT increment_balance_with_audit|SELECT repay_loan_atomic)/.test(statement) && result.rows.length) {
         if (++commits === stopAfter) throw new Error("interrupted after commit " + commits);
       }
       return result;
@@ -128,18 +142,86 @@ async function run(db, stopAfter = Infinity) {
   }, { rpcQueries });
   const result = await processSeasonStart(season, { supabase: client, now, noUpkeep: true, facilitiesEnabled: false,
     academyDriftEnabled: false, upkeepPerRaceDay: false });
+  if (interrupted) throw new Error("interrupted after commit " + commits);
   return { commits, summary: result.payroll.summary };
 }
 
 async function snapshot(db) {
   const rows = async (q) => (await db.query(q)).rows;
   return {
-    teams: await rows("SELECT id, balance, debt_breach_streak, debt_breach_season_id, transfer_frozen FROM teams ORDER BY id"),
-    loans: await rows("SELECT id, amount_remaining, accrued_interest, last_interest_season_id, last_interest_amount, seasons_remaining FROM loans ORDER BY id"),
-    journal: await rows("SELECT team_id, type, amount, idempotency_key, before_balance, after_balance FROM finance_transactions ORDER BY team_id, type"),
-    messages: await rows("SELECT user_id, type, metadata FROM notifications WHERE type = 'board_critical' ORDER BY user_id, type"),
+    teams: await rows("SELECT id, balance, debt_breach_streak, debt_breach_season_id, debt_breach_was_frozen, transfer_frozen FROM teams ORDER BY id"),
+    listings: await rows("SELECT * FROM transfer_listings ORDER BY rider_id"),
+    riders: await rows("SELECT id, team_id FROM riders ORDER BY id"),
+    loans: await rows("SELECT id, status, amount_remaining, accrued_interest, last_interest_season_id, last_interest_amount, seasons_remaining FROM loans ORDER BY id"),
+    journal: await rows("SELECT team_id, type, amount, idempotency_key, before_balance, after_balance FROM finance_transactions ORDER BY team_id, type, before_balance, amount, idempotency_key"),
+    messages: await rows("SELECT user_id, type, title, message, metadata, season_cutover_key FROM notifications WHERE type = 'board_critical' ORDER BY user_id, type"),
   };
 }
+
+test("#9566 a repayment closing the oldest loan must not cost a second rider on resume", async (t) => {
+  const db = await database(t);
+  await setup(db);
+  async function prepare(multiple = false) {
+    await seed(db);
+    await db.exec(`
+      UPDATE teams SET debt_breach_streak = 1, debt_breach_season_id = '${previous}', transfer_frozen = true WHERE id = '${id(3)}';
+      UPDATE loans SET amount_remaining = 1000, interest_rate = 0.1, created_at = '2030-01-01' WHERE id = '${id(3)}';
+      UPDATE loans SET amount_remaining = ${cap + 50}, interest_rate = 0.01, created_at = '2030-02-01' WHERE id = '${id(13)}';
+      INSERT INTO transfer_listings VALUES ('${id(3)}', 'open');
+      UPDATE riders SET firstname = 'A', lastname = 'Fixture', market_value = 1100 WHERE id = '${id(3)}';
+      INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname)
+        VALUES ('${id(4)}', '${id(3)}', 0, 900, 'B', 'Fixture');
+    `);
+    if (multiple) await db.exec(`
+      UPDATE loans SET amount_remaining = ${cap + 800} WHERE id = '${id(13)}';
+      UPDATE riders SET market_value = 1300 WHERE id = '${id(3)}';
+      INSERT INTO transfer_listings VALUES ('${id(4)}', 'open');
+      INSERT INTO riders (id, team_id, salary, market_value, firstname, lastname)
+        VALUES ('${id(5)}', '${id(3)}', 0, 800, 'C', 'Fixture');
+    `);
+  }
+  await prepare();
+  const { commits } = await run(db);
+  const reference = await snapshot(db);
+  assert.equal(reference.journal.filter((r) => r.type === "forced_debt_sale").length, 1);
+  assert.equal(reference.loans.find((l) => l.id === id(3)).status, "paid_off");
+  assert.deepEqual(reference.listings, [{ rider_id: id(3), status: "sold" }]);
+  assert.deepEqual(reference.messages.map((m) => m.metadata.messageCode), ["notif.debtCeilingForcedSale.message"]);
+  assert.equal(reference.messages[0].metadata.messageParams.riders, "A Fixture");
+  t.diagnostic("Sale and repayment. Durable writes: " + commits);
+  for (let stop = 1; stop <= commits; stop++) {
+    await prepare();
+    await assert.rejects(run(db, stop), /interrupted after commit/);
+    await run(db);
+    assert.deepEqual(await snapshot(db), reference);
+    await run(db);
+    assert.deepEqual(await snapshot(db), reference);
+  }
+
+  // The first credit pays off the oldest loan and pays down the next.
+  // Another sale is necessary, but the third rider must stay with the team.
+  await prepare(true);
+  const multi = await run(db);
+  const expected = await snapshot(db);
+  assert.equal(expected.journal.filter((r) => r.type === "forced_debt_sale").length, 2);
+  assert.equal(expected.journal.filter((r) => r.type === "loan_repayment").length, 3);
+  assert.equal(expected.riders.find((r) => r.id === id(5)).team_id, id(3));
+  assert.deepEqual(expected.listings.map((row) => row.status), ["sold", "sold"]);
+  assert.deepEqual(expected.messages.map((m) => [m.user_id, m.metadata.messageCode, m.metadata.messageParams.riders]),
+    [[id(3), "notif.debtCeilingForcedSale.message", "A Fixture, B Fixture"]]);
+  assert.equal(expected.messages[0].metadata.messageParams.proceeds, 2200);
+  t.diagnostic("Multiple sales and split repayment. Durable writes: " + multi.commits);
+  for (let stop = 1; stop <= multi.commits; stop++) {
+    await prepare(true);
+    await assert.rejects(run(db, stop), /interrupted after commit/);
+    // Persisted order must survive equal timestamps and arbitrary ledger IDs.
+    await db.exec(`UPDATE finance_transactions SET created_at = '${now.toISOString()}' WHERE type = 'forced_debt_sale'`);
+    await run(db);
+    assert.deepEqual(await snapshot(db), expected);
+    await run(db);
+    assert.deepEqual(await snapshot(db), expected);
+  }
+});
 
 test("#9566 season start resumes with the same debt decisions and journal", async (t) => {
   const db = await database(t);
@@ -152,22 +234,39 @@ test("#9566 season start resumes with the same debt decisions and journal", asyn
   assert.equal(reference.journal.length, 6);
   assert.equal(summary.loan_interest_count, 6);
   assert.equal(reference.loans.every((row) => row.last_interest_season_id === season && row.seasons_remaining === 3), true);
-  assert.equal(reference.messages.filter((row) => row.type === "board_critical").length, 1);
+  assert.deepEqual(reference.messages.map((m) => [m.user_id, m.metadata.messageCode]),
+    [[id(3), "notif.debtCeilingFreeze.message"]]);
   t.diagnostic("Uninterrupted season completed. Durable writes: " + commits);
-  const failures = [];
-  for (let stop = 1; stop <= commits; stop++) {
+  for (let stop = 0; stop <= commits; stop++) {
     await seed(db);
     await assert.rejects(run(db, stop), /interrupted after commit/);
     await run(db);
-    const actual = await snapshot(db);
-    if (JSON.stringify(actual) !== JSON.stringify(reference)) {
-      failures.push([stop, actual.teams.map((row) => row.transfer_frozen), actual.messages.map((m) => m.metadata.messageCode)]);
-    }
+    assert.deepEqual(await snapshot(db), reference);
   }
-  assert.deepEqual(failures, []);
+  await seed(db);
+  await assert.rejects(run(db, 4), /interrupted after commit/);
+  await assert.rejects(run(db, 1), /interrupted after commit/);
+  await run(db);
+  assert.deepEqual(await snapshot(db), reference);
   const replay = await run(db);
 
   assert.equal(replay.summary.loan_interest_total, 0);
   assert.equal(replay.summary.loan_interest_count, 0);
   assert.deepEqual(await snapshot(db), reference);
+
+  await seed(db);
+  await db.exec(`UPDATE teams SET transfer_frozen = true WHERE id = '${id(3)}';
+    UPDATE loans SET last_interest_season_id = '${previous}', last_interest_amount = NULL`);
+  await assert.rejects(run(db, commits - 1), /interrupted after commit/);
+  await run(db);
+  await run(db);
+  const warned = await snapshot(db);
+  assert.deepEqual(warned.messages.map((m) => [m.user_id, m.metadata.messageCode]),
+    [[id(3), "notif.debtCeilingFinalWarning.message"]]);
+
+  // A pre-migration charge in the current season must never be guessed.
+  await db.exec(`UPDATE loans SET last_interest_amount = NULL WHERE id = '${id(1)}'`);
+  const unknown = await snapshot(db);
+  await assert.rejects(run(db), /Missing or invalid booked interest/);
+  assert.deepEqual(await snapshot(db), unknown);
 });
