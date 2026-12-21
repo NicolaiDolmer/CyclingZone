@@ -1,3 +1,4 @@
+import { fingerprint, planDelta } from "./indexnow-delta.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { extractSitemapUrls, buildPayload, keyFileIsLive, main, stripXmlComments } from "./indexnow-submit.mjs";
@@ -61,13 +62,18 @@ test("main: ugyldig noegle kaster uden at ekkoe vaerdien", async () => {
   );
 });
 
+const previous = { version: 1, pages: { "https://cyclingzone.org/": "0".repeat(64) } };
+
 function fakeFetch({ keyBody = KEY, post = 200 } = {}) {
   const calls = [];
   const impl = async (url, init) => {
     calls.push({ url, init });
     if (url.endsWith(`/${KEY}.txt`)) return { ok: true, status: 200, text: async () => keyBody };
-    if (url.endsWith("/sitemap.xml")) return { ok: true, status: 200, text: async () => SITEMAP };
+    if (url.endsWith("/sitemap.xml")) return { ok: true, status: 200, text: async () => "<urlset><url><loc>https://cyclingzone.org/</loc></url><url><loc>https://cyclingzone.org/help</loc></url></urlset>" };
     if (url === "https://api.indexnow.org/indexnow") return { ok: post < 300, status: post };
+    if (url.startsWith("https://cyclingzone.org/")) return new Response(
+      '<title>Public</title><link rel="canonical" href="' + url + '"><h1>Page</h1>',
+      { headers: { "content-type": "text/html" } });
     throw new Error(`uventet url ${url}`);
   };
   return { impl, calls };
@@ -75,24 +81,24 @@ function fakeFetch({ keyBody = KEY, post = 200 } = {}) {
 
 test("main: indsender URL'erne som JSON POST", async () => {
   const { impl, calls } = fakeFetch();
-  const result = await main({ env: { INDEXNOW_KEY: KEY }, fetchImpl: impl, log: () => {} });
-  assert.deepEqual(result, { status: "submitted", count: 3 });
+  const result = await main({ previous, env: { INDEXNOW_KEY: KEY }, fetchImpl: impl, log: () => {} });
+  assert.deepEqual(result, { status: "submitted", count: 2 });
   const post = calls.find((c) => c.init?.method === "POST");
   const body = JSON.parse(post.init.body);
   assert.equal(body.key, KEY);
-  assert.equal(body.urlList.length, 3);
+  assert.equal(body.urlList.length, 2);
 });
 
 test("main: 202 godtages, 403 kaster", async () => {
   const ok = fakeFetch({ post: 202 });
-  assert.equal((await main({ env: { INDEXNOW_KEY: KEY }, fetchImpl: ok.impl, log: () => {} })).status, "submitted");
+  assert.equal((await main({ previous, env: { INDEXNOW_KEY: KEY }, fetchImpl: ok.impl, log: () => {} })).status, "submitted");
   const bad = fakeFetch({ post: 403 });
-  await assert.rejects(main({ env: { INDEXNOW_KEY: KEY }, fetchImpl: bad.impl, log: () => {} }), /403/);
+  await assert.rejects(main({ previous, env: { INDEXNOW_KEY: KEY }, fetchImpl: bad.impl, log: () => {} }), /403/);
 });
 
 test("main: forkert noeglefil-body stopper foer POST", async () => {
   const { impl, calls } = fakeFetch({ keyBody: "<html>spa</html>" });
-  await assert.rejects(main({ env: { INDEXNOW_KEY: KEY }, fetchImpl: impl, log: () => {} }), /noeglefilen/);
+  await assert.rejects(main({ previous, env: { INDEXNOW_KEY: KEY }, fetchImpl: impl, log: () => {} }), /noeglefilen/);
   assert.equal(calls.some((c) => c.init?.method === "POST"), false);
 });
 
@@ -102,4 +108,55 @@ test("stripXmlComments: lineaer, overlappende og uafsluttede kommentarer (#374)"
   assert.ok(!stripXmlComments("a<!-- open <loc>https://cyclingzone.org/x</loc>").includes("<loc>"));
   const big = "<!--".repeat(20000) + "-->".repeat(20000);
   const t0 = Date.now(); stripXmlComments(big); assert.ok(Date.now() - t0 < 200);
+});
+
+test("initial and unchanged scans do not POST, rejected changes are retried", async () => {
+  let state = null;
+  const run = async (post = 200) => {
+    const { impl, calls } = fakeFetch({ post });
+    const result = await main({ previous: state, save: next => { state = next; },
+      env: { INDEXNOW_KEY: KEY }, fetchImpl: impl, log: () => {} });
+    return [result.status, calls.filter(call => call.init.method === "POST").length];
+  };
+  assert.deepEqual(await run(), ["baseline", 0]);
+  assert.deepEqual(await run(), ["unchanged", 0]);
+  const home = "https://cyclingzone.org/";
+  state.pages[home] = "1".repeat(64);
+  await assert.rejects(run(429), /429/);
+  assert.equal(state.pages[home], "1".repeat(64));
+  assert.deepEqual(await run(), ["submitted", 1]);
+  assert.deepEqual(await run(), ["unchanged", 0]);
+});
+
+test("only content changes, new pages and confirmed removals are submitted", async () => {
+  const home = "https://cyclingzone.org/";
+  const read = (content, script, missing = 404) => async url => url === home + "old"
+    ? new Response(null, { status: missing })
+    : new Response('<title>Public</title><link rel="canonical" href="' + url +
+      '"><body>' + content + '<script>' + script + '</script></body>',
+      { headers: { "content-type": "text/html" } });
+  const { checkpoint } = await planDelta([home], null, read("One", "a"));
+  checkpoint.pages[home + "old"] = "2".repeat(64);
+  const next = await planDelta([home, home + "new"], checkpoint, read("One", "b", 503));
+  assert.deepEqual(next.changed, [home + "new"]);
+  assert.ok(next.checkpoint.pages[home + "old"]);
+  for (const status of [301, 308, 404, 410]) {
+    const gone = await planDelta([home], checkpoint, read("Two", "a", status));
+    assert.deepEqual(gone.changed, [home, home + "old"]);
+    assert.equal(gone.checkpoint.pages[home + "old"], undefined);
+  }
+  await assert.rejects(planDelta([home], {}, read("x")), /checkpoint/);
+  await assert.rejects(planDelta([home], null, async () => new Response(null, { status: 500 })), /Unexpected/);
+  await assert.rejects(planDelta(["https://elsewhere.org/"], null, read("x")), /Invalid/);
+});
+
+test("illustrations and structured data count, bundle URLs do not", () => {
+  const page = (image, name, bundle) => fingerprint(
+    '<title>Guide</title><link rel="canonical" href="/"><script src="' + bundle + '"></script>' +
+    '<script type="application/ld+json">' + JSON.stringify({ name }) + '</script>' +
+    '<img src="' + image + '" alt="Route">', "https://cyclingzone.org/");
+  const initial = page("a.jpg", "Guide", "1.js");
+  assert.equal(page("a.jpg", "Guide", "2.js"), initial);
+  assert.notEqual(page("b.jpg", "Guide", "1.js"), initial);
+  assert.notEqual(page("a.jpg", "Rules", "1.js"), initial);
 });

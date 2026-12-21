@@ -384,7 +384,9 @@ Kort oversigt. Ansvarsfordelingen mellem værktøjerne bor i ANALYTICS_STACK.
 
 **Morningscore og betalt Ahrefs findes ikke.** Ældre SEO-dokumenter nævner begge; ignorér dem.
 
-**IndexNow (#5493).** Nøglefil hostes på roden (`frontend/public/<key>.txt`, genereret ved build fra `INDEXNOW_KEY` — se `frontend/scripts/generate-indexnow-key.ts`) og beviser ejerskab, men indsender ikke URL'er (CodeRabbit-fund). For at fjerne Ahrefs Site Audits "Changed pages not submitted to IndexNow" skal ejeren manuelt vælge URL'er i Page Explorer og klikke "Submit to IndexNow", eller aktivere auto-submission med en Project Boost der understøtter funktionen. Ejeren genererer nøglen i Ahrefs (Project settings → Site Audit → Crawl settings → IndexNow) og lægger den i Infisical/Vercel som `INDEXNOW_KEY`.
+**IndexNow (#6558).** Efter en verificeret frontend-udgivelse starter deploy-verify den separate IndexNow-kørsel på main. Den kører også dagligt og kan startes manuelt. Sæt samme INDEXNOW_KEY i Vercel Production og GitHub Actions, i den rækkefølge. Kontrollér først efter normal udgivelse at nøglefilens indhold svarer til nøglen. Log aldrig nøgle eller filnavn. Manglende opsætning giver en synlig fejl i det separate workflow.
+
+Første kørsel gemmer kun offentlige adresser og fingeraftryk af serverens HTML fra cyclingzone.org. Efterfølgende kørsler sammenligner med seneste vellykkede main-artefakt (indexnow-state, 90 dage). Kun nye/ændrede sider og tidligere sitemap-adresser, der nu svarer 301, 308, 404 eller 410, sendes. En ugyldig eller utilgængelig tidligere tilstand stopper kørslen. Ved fejl genstartes med en ny manuel kørsel. Fejl efter modtagelse men før lagring kan give gentagelser. HTTP 200/202 er kvittering for modtagelse, 202 afventer validering. Kontrollér Bing Webmaster Tools særskilt for behandling. Indeksering afgøres af søgemaskinen.
 
 ## 10. Åbne punkter
 
