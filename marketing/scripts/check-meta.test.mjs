@@ -121,3 +121,11 @@ for (const { route, pageFile, description } of ROUTES) {
     assert.ok(url && url.length > 0, `${route}: mangler openGraph.url i ${pageFile}`);
   });
 }
+
+for (const lang of ["da", "en"]) {
+  const route = lang === "da" ? "/da/guides/kom-i-gang" : "/guides/getting-started";
+  test(route + ": guide description length", () => {
+    const copy = JSON.parse(readSource("locales/" + lang + "/start-guide.json"));
+    assert.ok(copy.metaDescription.length > 0 && copy.metaDescription.length <= MAX_DESCRIPTION_LENGTH);
+  });
+}
