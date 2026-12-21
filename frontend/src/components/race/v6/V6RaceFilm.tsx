@@ -32,7 +32,7 @@ import { v6FilmStartKm, v6ResultsSeen } from "./v6StoryExtrasModel.ts"; // #8383
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
-import AttackStoryReportLine, { attackStoryFilmLines, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
+import AttackStoryReportLine, { attackStoryFilmLines, attackTeams, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
 import {
   isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
@@ -80,7 +80,10 @@ function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, 
   const { timeline, loading, error } = useStageTimeline(raceId, stageNumber, { story: true });
   const story = useMemo(() => asStory((timeline as { story?: unknown } | null)?.story), [timeline]);
   const riders = stageRoles ? stageRoles.riders ?? NO_RIDERS : NO_RIDERS;
-  const cast = useMemo(() => castFrom(results, riders, stageNumber, myTeamId), [results, riders, stageNumber, myTeamId]);
+  const cast = useMemo(() => ({
+    ...castFrom(results, riders, stageNumber, myTeamId),
+    teamOf: attackTeams(results, stageNumber, isStageRace),
+  }), [results, riders, stageNumber, myTeamId, isStageRace]);
 
   // Samme ordre-opslag som den nuværende historie (StagePageV2): en v4-etapes forklaringer
   // venter på holdets egne ordrer; et fejlet opslag påstår intet om ordrernes virkning.
@@ -163,13 +166,13 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
     timelineVersion, climbs: profile?.climbs ?? null, mine: cast.mine, ownRiderIds: ownRiders,
     effortByRider: (narrative.effortByRider ?? null) as NonNullable<Parameters<typeof v6ClimbAttackLines>[1]>["effortByRider"], profileType: profile?.profile_type ?? null,
   })), [timeTrial, narrative, timelineVersion, profile, cast, ownRiders]);
-  // #8045 (kontakt attack_story_8045): angrebets forløb fortalt på de steder, det skete. Slukket, eller
-  // uden noget at fortælle (gamle etaper), står dagens angrebslinjer.
+  // #8846: En tom læsning er også et svar. Den ældre film udleder en start
+  // fra udfaldet og må kun bruges, når kontakten er slukket.
   const attackStoryOn = useAttackStory8045Enabled();
   const attackStory = useMemo(() => (timeTrial || !attackStoryOn ? [] : attackStoryFilmLines(narrative.events, {
     timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
   })), [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
-  const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (attackStory.length ? reportLinesWithAttackStory(storyLines, attackStory) : v6ReportLines(storyLines, attackLines)), [storyLines, attackStory, attackLines]);
+  const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (attackStoryOn ? reportLinesWithAttackStory(storyLines, attackStory) : v6ReportLines(storyLines, attackLines)), [attackStoryOn, storyLines, attackStory, attackLines]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: storyLines }), [D, climbs, profile, storyLines]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
 

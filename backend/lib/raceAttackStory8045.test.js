@@ -45,55 +45,77 @@ function assertHonest(entries, stage) {
   }
 }
 
-test("#8045 knust felt på en topankomst: angreb, kørt fra feltet, holder til mål med målt afstand", () => {
+test("#8846 #8812: hverken foden, opgaveskiftet eller et slutresultat er et startstempel", () => {
   const stage = FIXTURE["summit-shattered-field"];
-  const entries = story(stage);
-  assertHonest(entries, stage);
-  const winner = stage.events.find((e) => e.type === "finish").params.top[0].rider_id;
-  const mine = byRider(entries).get(winner).map((e) => e.phase);
-  assert.deepEqual(mine, ["started", "away", "held"]);
-  const held = entries.find((e) => e.rider_id === winner && e.phase === "held");
-  assert.equal(held.group, "peloton");
-  assert.equal(held.at, "finish");
-  // Afstanden er feltets egen tid i mål minus vinderens tid, ikke et opfundet tal.
-  const fieldAtFinish = stage.events.filter((e) => e.type === "gap_update" && e.km === stage.distance_km).map((e) => e.params.exact_time);
-  assert.ok(fieldAtFinish.some((t) => Math.round(t - held.time) === held.gap_seconds));
-  // Rytteren der knækkede, bliver sat af gruppen, han angreb fra, på knækkets sted.
-  const cracked = entries.find((e) => e.phase === "dropped");
-  assert.equal(cracked.cause, "cracked");
-  assert.ok(cracked.km < stage.distance_km);
-  // Ingen "holder"-linje for en rytter, der blev sat.
-  assert.equal(entries.filter((e) => e.rider_id === cracked.rider_id && e.phase === "held").length, 0);
+  assert.ok(stage.events.some((e) => e.type === "stage_plan_leg" && e.params.task === "attack"));
+  assert.ok(stage.events.some((e) => e.type === "all_out_cracked"));
+  assert.ok(stage.events.some((e) => e.type === "all_out_gain"));
+  const crack = stage.events.find((e) => e.type === "all_out_cracked");
+  assert.deepEqual(story(stage).map((e) => [e.phase, e.cause, e.rider_id, e.km, e.time]), [
+    ["dropped", "out_of_strength", crack.params.rider_id, crack.params.exact_km, crack.params.exact_time],
+  ]);
+  assert.deepEqual(story(FIXTURE["summit-front-group-dissolves"]), []);
 });
 
-test("#8045 forgruppen splintres: de sidste bag ham måles som nærmeste forfølgere, de andre er sat", () => {
+test("#8846 #8812: de dokumenterede ryk frem i den anden prøve bevares med egne punkter", () => {
   const stage = FIXTURE["summit-front-group-splinters"];
   const entries = story(stage);
   assertHonest(entries, stage);
+  const splits = stage.events.filter((e) => e.type === "peloton_splits" && e.params.gap_seconds < 0);
+  assert.ok(splits.length > 0);
+  for (const phase of ["started", "away"]) {
+    assert.deepEqual(entries.filter((e) => e.phase === phase).map((e) => [e.rider_id, e.km, e.time]),
+      splits.flatMap(({ params: p }) => p.rider_ids.map((id) => [id, p.exact_km, p.exact_time])));
+  }
   const held = entries.filter((e) => e.phase === "held");
-  assert.equal(held.length, 3);
-  for (const h of held) assert.equal(h.group, "chasers");
-  const dropped = entries.filter((e) => e.phase === "dropped");
-  assert.equal(dropped.length, 3);
-  for (const d of dropped) assert.equal(d.cause, "outpaced");
-  // Hver "kørt fra"-linje står ved motorens eget split-punkt (et split med negativt hul).
-  for (const a of entries.filter((e) => e.phase === "away")) {
-    const split = stage.events.find((e) => e.type === "peloton_splits" && e.params.gap_seconds < 0 && e.params.rider_ids.includes(a.rider_id));
-    assert.equal(a.km, split.params.exact_km);
-    assert.equal(a.time, split.params.exact_time);
+  assert.equal(held.length, splits.length);
+  for (const h of held) {
+    const source = splits.find((e) => e.params.rider_ids.includes(h.rider_id)).params.source_group_id;
+    const ref = stage.events.find((e) => e.type === "gap_update" && e.params.group_id === source && e.km === h.km);
+    assert.equal(h.gap_seconds, Math.round(ref.params.exact_time - h.time));
   }
 });
 
-test("#8045 forgruppen opløses om vinderen: de andre kan ikke følge, vinderen holder til mål", () => {
-  const stage = FIXTURE["summit-front-group-dissolves"];
-  const entries = story(stage);
-  assertHonest(entries, stage);
-  const winner = stage.events.find((e) => e.type === "finish").params.top[0].rider_id;
-  const held = entries.filter((e) => e.phase === "held");
-  assert.deepEqual(held.map((e) => e.rider_id), [winner]);
-  assert.equal(entries.filter((e) => e.phase === "dropped").length, 5);
-  // Et split uden tid i loggen giver en linje uden tid, aldrig en gættet tid.
-  assert.ok(entries.some((e) => e.phase === "dropped" && e.time == null));
+const options = { timelineVersion: 2, climbs: [{ name: "Col", crest_km: 100, length_km: 20 }], distanceKm: 100 };
+const attempt = (km, rider, time = null) => ({
+  km, type: "finale_attack", params: { rider_id: rider, exact_km: km, exact_time: time },
+});
+
+test("#8846: straks fulgt, ingen afstand, ingen lånt tid eller udfald fra en afbrudt log", () => {
+  const plan = [leg(80, "a", "attack"), gap(80, "peloton-0", null, 0)];
+  assert.deepEqual(attackStory8045(plan, options), []);
+  const events = [...plan, gap(85, "peloton-0", 350, 0), attempt(85, "a"), attempt(85, "b", 352)];
+  const starts = attackStory8045(events, options);
+  assert.deepEqual(starts.map((e) => [e.phase, e.km, e.time]), [["started", 85, null], ["started", 85, 352]]);
+  assert.equal(attackStoryLines8045(starts).length, 2);
+  assert.deepEqual(attackStory8045([...events, gap(100, "peloton-0", null, 0)], options), starts);
+});
+
+test("#8846: kun faktiske forsøg, aldrig placering, nedkørsel, ugyldigt sted eller passivt split", () => {
+  for (const extra of [{ kind: "stage_decided" }, { kind: "placement_gap" }, { kind: "gap_survived" },
+    { kind: "carried_gap_held" }, { direction: "descent" }, { rider_id: "" }]) {
+    const e = attempt(85, "a");
+    Object.assign(e.params, extra);
+    assert.deepEqual(attackStory8045([e], options), []);
+  }
+  assert.deepEqual(attackStory8045([attempt(null, "a"), attempt(79, "a"), attempt(101, "a"),
+    { km: 86, type: "peloton_splits", params: { rider_ids: ["a"], group_id: "g", source_group_id: "peloton-0", gap_seconds: 10 } }], options), []);
+});
+
+test("#8846: præcise steder i samme segment, ingen fremtidig årsag eller tid fra et andet punkt", () => {
+  const launch = { km: 100, type: "finale_attack", params: { rider_id: "a", exact_km: 82, exact_time: 333 } };
+  const lost = { km: 100, type: "peloton_splits", params: { source_group_id: "peloton-0", group_id: "g", rider_ids: ["a"], gap_seconds: 5, exact_km: 83, exact_time: null } };
+  const later = { km: 100, type: "all_out_cracked", params: { rider_id: "a", exact_km: 97, exact_time: 520 } };
+  const prefix = attackStory8045([launch, lost], options);
+  assert.deepEqual(prefix.map((e) => [e.phase, e.km, e.time, e.cause]), [["started", 82, 333, undefined], ["dropped", 83, null, "outpaced"]]);
+  assert.deepEqual(attackStory8045([lost, later, launch], options), prefix);
+  assert.deepEqual(attackStory8045([launch, later, lost, gap(100, "g", 550, 0)], options), prefix);
+});
+
+test("#8846: ingen udledning af afstand ved manglende gruppeur, heller ikke ved mål", () => {
+  const split = { km: 85, type: "peloton_splits", params: { cause: "attack", source_group_id: "peloton-0", group_id: "g", rider_ids: ["a"], gap_seconds: -5, exact_km: 81.5, exact_time: 332 } };
+  const events = [split, gap(85, "g", null, 0), gap(85, "peloton-0", 400, 10), gap(100, "g", 500, 0), gap(100, "peloton-0", null, 25)];
+  assert.deepEqual(attackStory8045(events, options).map((e) => e.phase), ["started", "away"]);
 });
 
 // ── Syntetiske etaper for faserne, der ikke findes i fixturen ──────────────
@@ -105,12 +127,30 @@ function gap(km, group, time, seconds) {
   return { km, type: "gap_update", params: { group_id: group, exact_km: km, exact_time: time, gap_seconds: seconds } };
 }
 
+test("#8846: straks fulgt split og afbrydelse giver hverken forspring eller indhentning", () => {
+  const split = { type: "peloton_splits", km: 90, params: { exact_km: 81, exact_time: 321, cause: "attack", source_group_id: "peloton-0", group_id: "g", rider_ids: ["a"], gap_seconds: 0 } };
+  const contact = { type: "group_merged", km: 90, params: { exact_km: 81, exact_time: 321, group_id: "g", into_group_id: "peloton-0", rider_ids: ["a"] } };
+  const events = [split, contact, gap(100, "peloton-0", 510, 0)];
+  assert.deepEqual(attackStory8045(events, options).map((e) => [e.phase, e.km, e.time]), [["started", 81, 321]]);
+  const stop = { km: 87, type: "incident", params: { rider_id: "a", outcome: "abandoned" } };
+  const resumed = JSON.parse(JSON.stringify([split, stop, gap(100, "g", 500, 0), gap(100, "peloton-0", 530, 30)]));
+  assert.deepEqual(attackStory8045(resumed, options), attackStory8045([split], options));
+});
+
+test("#8846: et knæk kan kun forklare en dokumenteret angribers tab af kontakt på eller efter punktet", () => {
+  const start = { type: "attack_story", km: 90, params: { phase: "started", rider_id: "a", exact_km: 84, exact_time: 321, reference_group_id: "peloton-0" } };
+  const crack = { type: "all_out_cracked", km: 90, params: { rider_id: "a", exact_km: 85, exact_time: 327 } };
+  const lost = { type: "peloton_splits", km: 90, params: { source_group_id: "peloton-0", group_id: "g", rider_ids: ["a"], gap_seconds: 4, exact_km: 85, exact_time: 327 } };
+  assert.deepEqual(attackStory8045([lost, crack, start], options).map((e) => [e.phase, e.cause]), [["started", undefined], ["dropped", "cracked"]]);
+  assert.deepEqual(attackStory8045([crack], options), []);
+});
+
 test("#8045 forspring ved hver ægte grænse, vokser og skrumper, og hentet ved kontaktpunktet", () => {
   const events = [
     { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10, exact_km: 0, exact_time: 0 } },
     gap(80, "peloton-0", 8000, 0),
-    leg(80, "r1", "attack"),
-    leg(80, "r2", "attack"),
+    attempt(80, "r1"),
+    attempt(80, "r2"),
     { km: 85, type: "peloton_splits", params: { group_id: "solo-1", source_group_id: "peloton-0", rider_ids: ["r1"], gap_seconds: -40, exact_km: 81.2, exact_time: 8120 } },
     gap(85, "solo-1", 8500, 0),
     gap(85, "peloton-0", 8515, 15),
@@ -139,7 +179,7 @@ test("#8045 stigningen topper før mål: holder til toppen, hentes senere på ne
   const events = [
     { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10 } },
     gap(50, "peloton-0", 5000, 0),
-    leg(50, "r1", "attack"),
+    attempt(50, "r1"),
     { km: 60, type: "peloton_splits", params: { group_id: "solo-1", source_group_id: "peloton-0", rider_ids: ["r1"], gap_seconds: -30, exact_km: 52.5, exact_time: 5250 } },
     gap(60, "solo-1", 6000, 0),
     gap(60, "peloton-0", 6030, 30),
@@ -156,7 +196,7 @@ test("#8045 angriberen i flertallet, der falder bagud, er sat af dem foran", () 
   const events = [
     { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10 } },
     gap(90, "peloton-0", 9000, 0),
-    leg(90, "r1", "attack"),
+    attempt(90, "r1"),
     { km: 95, type: "peloton_splits", params: { group_id: "peloton-1", source_group_id: "peloton-0", rider_ids: ["r1", "r2", "r3", "r4", "r5", "r6"], gap_seconds: 20, exact_km: 93, exact_time: 9300 } },
     gap(100, "peloton-0", 10000, 0),
     gap(100, "peloton-1", 10020, 20),
@@ -169,7 +209,7 @@ test("#8045 Codex P2: toppens egen tid bruges før nedkørsel til mål", () => {
   const events = [
     { km: 0, type: "stage_start", params: { distance_km: 100, field_count: 10 } },
     gap(50, "peloton-0", 5000, 0),
-    leg(50, "r1", "attack"),
+    attempt(50, "r1"),
     { km: 55, type: "peloton_splits", params: { group_id: "solo-1", source_group_id: "peloton-0", rider_ids: ["r1"], gap_seconds: -30, exact_km: 52.5, exact_time: 5250 } },
     { km: 60, type: "all_out_gain", params: { rider_id: "r1", exact_km: 60, exact_time: 6000 } },
     gap(60, "peloton-0", 6030, 30),
@@ -190,7 +230,7 @@ test("#8045 kører op til udbruddet foran", () => {
     { km: 10, type: "breakaway_formed", params: { group_id: "breakaway-0", rider_ids: ["b1", "b2"] } },
     gap(80, "breakaway-0", 7900, 0),
     gap(80, "peloton-0", 8000, 100),
-    leg(80, "r1", "attack"),
+    attempt(80, "r1"),
     { km: 90, type: "peloton_splits", params: { group_id: "solo-1", source_group_id: "peloton-0", rider_ids: ["r1"], gap_seconds: -60, exact_km: 81, exact_time: 8100 } },
     { km: 90, type: "group_merged", params: { group_id: "solo-1", into_group_id: "breakaway-0", rider_ids: ["r1"], exact_km: 88, exact_time: 8800 } },
     gap(100, "breakaway-0", 10000, 0),
@@ -210,20 +250,10 @@ test("#8045 intet at fortælle: gammel log, ingen stigning, intet angreb", () =>
   assert.deepEqual(attackStory8045(null), []);
 });
 
-test("#8045 en angrebs-opgave før stigningen begynder først at virke ved stigningens fod", () => {
-  const fx = FIXTURE["summit-shattered-field"];
-  const top = lastClimb8045(fx.climbs, fx.distance_km);
-  const early = fx.events.filter((e) => e.type === "stage_plan_leg" && e.params.task === "attack" && e.km < top.foot).map((e) => e.params.rider_id);
-  assert.ok(early.length > 0);
-  for (const e of story(fx).filter((x) => x.phase === "started" && early.includes(x.rider_id))) assert.equal(e.km, top.foot);
-});
-
 test("#8045 filmens linjer: samme sted, tid og udfald bliver én linje med flere navne", () => {
-  const lines = attackStoryLines8045(story(FIXTURE["summit-shattered-field"]));
-  const away = lines.filter((l) => l.phase === "away");
-  assert.equal(away.length, 1);
-  assert.equal(away[0].rider_ids.length, 7);
-  assert.equal(new Set(away[0].rider_ids).size, 7);
+  const starts = ["a", "b", "c"].map((id) => attempt(80, id, 100));
+  const lines = attackStoryLines8045(attackStory8045([...starts, starts[0], attempt(80, "d", 102)], options));
+  assert.deepEqual(lines.map((l) => l.rider_ids), [["a", "b", "c"], ["d"]]);
   for (const l of lines) assert.equal(l.kind, "attackStory");
   for (let i = 1; i < lines.length; i += 1) assert.ok(lines[i].km >= lines[i - 1].km);
 });

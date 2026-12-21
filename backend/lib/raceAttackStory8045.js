@@ -3,11 +3,10 @@
 // Ren læser af en etapes gemte løbslog (race_stage_timelines.events, version 2). Den
 // rører ikke motoren og opfinder intet: hver hændelse her er en hændelse motoren
 // allerede har skrevet, med motorens eget punkt (km) og, når motoren har den, sin
-// egen løbstid. Findes et punkt eller en tid ikke i loggen, kommer linjen ikke.
+// egen løbstid. Uden tid står hændelsen uden ur. Uden punkt vises den ikke.
 //
 // Faserne følger designets kontrakt (afsnit 2, trin A):
-//   started    angrebet: hvor rytterens indsats blev angreb OG angrebet kan virke (den
-//              sidste stignings første motorgrænse, eller senere hvis planen skiftede senere).
+//   started    et dokumenteret forsøg, også når gruppen straks følger.
 //   away       første synlige adskillelse fra gruppen, han angreb fra (motorens split-punkt).
 //   checkpoint forspringet ved en ægte motorgrænse, mens han stadig er adskilt.
 //   bridged    han når en gruppe foran.
@@ -16,14 +15,10 @@
 //   held       han ligger stadig foran gruppen ved toppen eller i mål; afstanden er målt.
 //   level      han kom aldrig væk og når toppen/målet med gruppen (ingen tidsgevinst at fortælle).
 //
-// Gruppen, han angreb fra ("reference"), følges gennem split og sammenkørsler: tager et
-// split flertallet af gruppen med, er det flertallet, der er "feltet" bagefter.
-// Gruppens navn i teksten afledes kun af ting, der er sande: den største gruppe på
-// vejen er feltet, et udbrud er udbruddet, ellers er det "hans gruppe".
-
 const EPS_KM = 0.051;
 
 function num(v) {
+  if (typeof v !== "number" && (typeof v !== "string" || !v.trim())) return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -32,8 +27,12 @@ function round2(v) {
   return Math.round(v * 100) / 100;
 }
 
+function validId(id) {
+  return typeof id === "string" && id.trim().length > 0;
+}
+
 function idsOf(v) {
-  return Array.isArray(v) ? v.filter((id) => typeof id === "string" && id) : [];
+  return Array.isArray(v) ? v.filter(validId) : [];
 }
 
 /** Motorens punkt for hændelsen: det præcise sted, ellers segmentgrænsen. */
@@ -42,7 +41,8 @@ function placeKm(e) {
 }
 
 function placeTime(e) {
-  return num(e?.params?.exact_time);
+  const time = num(e?.params?.exact_time);
+  return time != null && time >= 0 ? time : null;
 }
 
 /** Den sidste stigning (højeste top-km) og dens fod. null uden stigninger. */
@@ -52,7 +52,7 @@ export function lastClimb8045(climbs, distanceKm) {
   for (const c of Array.isArray(climbs) ? climbs : []) {
     const crest = num(c?.crest_km);
     const length = num(c?.length_km);
-    if (crest == null || length == null || !(length > 0)) continue;
+    if (crest == null || crest <= 0 || length == null || !(length > 0)) continue;
     if (distanceKm != null && crest > distanceKm + EPS_KM) continue;
     if (!best || crest > best.crest) {
       best = { crest, foot: round2(Math.max(0, crest - length)), name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : null };
@@ -61,38 +61,7 @@ export function lastClimb8045(climbs, distanceKm) {
   return best;
 }
 
-/** Planens opgave-intervaller pr. rytter: [{ km, task }] sorteret på km. */
-function planLegs(events) {
-  const byRider = new Map();
-  for (const e of events) {
-    if (e?.type !== "stage_plan_leg") continue;
-    const id = e.params?.rider_id;
-    const km = placeKm(e);
-    if (typeof id !== "string" || km == null) continue;
-    if (!byRider.has(id)) byRider.set(id, []);
-    byRider.get(id).push({ km, task: String(e.params?.task ?? "") });
-  }
-  for (const legs of byRider.values()) legs.sort((a, b) => a.km - b.km);
-  return byRider;
-}
-
-/** Hvor angrebs-opgaven begynder at virke på den sidste stigning, eller null. */
-function attackStartFromPlan(legs, foot, crest) {
-  if (!legs) return null;
-  for (let i = 0; i < legs.length; i += 1) {
-    if (legs[i].task !== "attack") continue;
-    const from = legs[i].km;
-    const to = i + 1 < legs.length ? legs[i + 1].km : Infinity;
-    const start = Math.max(from, foot);
-    if (start < to - 1e-9 && start < crest - 1e-9) return round2(start);
-  }
-  return null;
-}
-
-/**
- * Grupperne på vejen, rekonstrueret fra loggen: eksplicitte medlemmer (alle rytter-id'er
- * hændelserne nævner) og "resten" (ryttere loggen aldrig har flyttet).
- */
+// Rekonstruér kun de medlemskaber, loggen flytter.
 class Road {
   constructor(fieldCount) {
     this.fieldCount = fieldCount;
@@ -147,47 +116,8 @@ class Road {
   }
 }
 
-const MEMBERSHIP = new Set(["breakaway_formed", "peloton_splits", "group_merged"]);
-
-/** Inden for en grænse: efter stedet det skete (altid kendt), ved samme sted efter tiden. */
-function compareMoves(a, b) {
-  return (placeKm(a) ?? Infinity) - (placeKm(b) ?? Infinity) || (placeTime(a) ?? Infinity) - (placeTime(b) ?? Infinity);
-}
-
-/** Hændelserne i motorens rækkefølge: pr. segmentgrænse, og inden i den efter det tidspunkt, de skete. */
-function chronological(events) {
-  /** @type {{ km: number, items: any[] }[]} */
-  const buckets = [];
-  /** @type {{ km: number, items: any[] } | null} */
-  let current = null;
-  for (const e of events) {
-    const km = num(e?.km);
-    if (km == null) continue;
-    if (!current || Math.abs(current.km - km) > 1e-9) {
-      current = { km, items: [] };
-      buckets.push(current);
-    }
-    current.items.push(e);
-  }
-  const out = [];
-  for (const b of buckets) {
-    const moves = b.items.filter((e) => MEMBERSHIP.has(e.type)).map((e, i) => ({ e, i }));
-    moves.sort((x, y) => compareMoves(x.e, y.e) || x.i - y.i);
-    let m = 0;
-    for (const e of b.items) out.push(MEMBERSHIP.has(e.type) ? moves[m++].e : e);
-  }
-  return out;
-}
-
 function isFinaleGroup(id) {
   return typeof id === "string" && id.startsWith("finale-");
-}
-
-/** Løbstiden for den første gruppe bag tiden `t` ved grænsen (null når ingen). */
-function nearestBehind(times, t) {
-  let best = null;
-  for (const v of times.values()) if (v > t + 0.5 && (best == null || v < best)) best = v;
-  return best;
 }
 
 // Under dette antal er en gruppe ikke "feltet" (samme regel som filmens grupper, #7704).
@@ -209,7 +139,7 @@ function labelOf(road, groupId) {
  */
 export function attackStory8045(events, { timelineVersion = null, climbs = null, distanceKm = null } = {}) {
   if (!Array.isArray(events) || !events.length) return [];
-  if (timelineVersion != null && Number(timelineVersion) < 2) return [];
+  if (timelineVersion != null && num(timelineVersion) !== 2) return [];
   const start = events.find((e) => e?.type === "stage_start");
   const distance = num(distanceKm) ?? num(start?.params?.distance_km);
   const climb = lastClimb8045(climbs, distance);
@@ -218,250 +148,218 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const topKm = Math.min(climb.crest, finishKm);
   const atFinish = Math.abs(topKm - finishKm) <= EPS_KM;
 
-  // Hvem angreb: motorens "alt ud"-udfald på stigningen, og planens Angrib-opgave på stigningen.
-  const allOut = new Map();
-  for (const e of events) {
-    if (e?.type !== "all_out_gain" && e?.type !== "all_out_cracked") continue;
-    const id = e.params?.rider_id;
-    if (typeof id !== "string") continue;
-    const at = num(e.km);
-    if (at == null || at < climb.foot - EPS_KM || at > finishKm + EPS_KM) continue;
-    const rec = allOut.get(id) ?? {};
-    if (e.type === "all_out_cracked") rec.cracked = true;
-    if (e.type === "all_out_gain") rec.gainTime = placeTime(e);
-    allOut.set(id, rec);
-  }
-  const legs = planLegs(events);
-  const attackers = new Map();
-  for (const [id, riderLegs] of legs) {
-    const at = attackStartFromPlan(riderLegs, climb.foot, topKm);
-    if (at != null) attackers.set(id, { startKm: at, viaPlan: true });
-  }
-  for (const id of allOut.keys()) if (!attackers.has(id)) attackers.set(id, { startKm: climb.foot, viaPlan: false });
-  if (!attackers.size) return [];
+  // #8846: kun offentlige handlinger, aldrig et opgaveskift eller en senere gevinst.
+  // Sortér på handlingens eget punkt, også når de ligger i samme segment i loggen.
+  const ordered = events.filter((e) => {
+    const km = placeKm(e);
+    return km != null && km >= 0 && km <= finishKm;
+  }).sort((a, b) => placeKm(a) - placeKm(b)
+    || (placeTime(a) ?? -1) - (placeTime(b) ?? -1)
+    || priority(a) - priority(b));
 
-  const fieldCount = num(start?.params?.field_count) ?? 0;
-  const ordered = chronological(events);
-  const road = new Road(fieldCount);
+  function priority(e) {
+    if (e.type === "finale_attack" || e.type === "attack_story") return 0;
+    if (e.type === "all_out_cracked") return 1;
+    return 2;
+  }
+
+  const road = new Road(num(start?.params?.field_count) ?? 0);
   const state = new Map();
-  for (const [id, a] of attackers) {
-    state.set(id, {
-      id,
-      startKm: a.startKm,
-      phase: "waiting", // waiting → racing → settled (efter toppen) → done
-      ref: null,
-      away: false,
-      lastGap: null,
-      attackId: `${id}:all_out_7280:${climb.crest}`,
-    });
-  }
-  const finishEvent = events.find((e) => e?.type === "finish");
-  const firstPlace = Array.isArray(finishEvent?.params?.top) ? finishEvent.params.top.find((t) => Number(t?.rank) === 1) : null;
-  const winner = { riderId: typeof firstPlace?.rider_id === "string" ? firstPlace.rider_id : null, time: placeTime(finishEvent) };
-
   const out = [];
+  const cracks = new Map();
   const emit = (s, phase, km, time, extra = {}) => {
+    if (time != null && s.time != null && time < s.time) return;
+    if (time != null) s.time = time;
     out.push({
       attack_id: s.attackId,
       phase,
       rider_id: s.id,
-      km: round2(km),
-      time: time != null ? round2(time) : null,
+      km,
+      time,
       climb_name: climb.name,
       ...extra,
     });
   };
 
-  // Hver gruppes egen løbstid ved en motorgrænse (gap_update ved grænsen).
-  const timesCache = new Map();
-  const boundaryTimes = (km) => {
-    const key = round2(km);
-    if (timesCache.has(key)) return timesCache.get(key);
-    const m = new Map();
-    for (const e of events) {
-      if (e?.type !== "gap_update") continue;
-      const at = num(e.km);
-      if (at == null || Math.abs(at - km) > 1e-6) continue;
-      const g = e.params?.group_id;
-      const t = placeTime(e);
-      if (typeof g === "string" && t != null) m.set(g, t);
+  function begin(e, ids, source) {
+    const km = placeKm(e);
+    if (km < climb.foot || km > topKm) return;
+    for (const id of ids) {
+      const current = state.get(id);
+      if (current && current.startKm === km && current.startTime === placeTime(e)) continue;
+      const ref = source || road.groupOf(id);
+      const s = {
+        id, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
+        attackId: e.params.attack_id ?? `${id}:${km}:${out.length}`,
+        phase: "racing", away: false, lastGap: null, cracked: false,
+      };
+      state.set(id, s);
+      emit(s, "started", km, s.startTime);
     }
-    timesCache.set(key, m);
-    return m;
-  };
+  }
 
-  const nearFinish = (km) => Math.abs(km - finishKm) <= EPS_KM;
-  const riderTimeAt = (s, times, km) => {
-    const g = road.groupOf(s.id);
-    if (times.has(g)) return times.get(g);
-    // "Alt ud"-hændelsen står på stigningens top med rytterens egen tid (Codex P2, #8812):
-    // den gælder ved toppen, også når der er nedkørsel til mål. Vinderens tid gælder kun i mål.
-    const rec = allOut.get(s.id);
-    if (Math.abs(km - topKm) <= EPS_KM && rec?.gainTime != null) return rec.gainTime;
-    if (nearFinish(km) && winner.riderId === s.id) return winner.time;
-    return null;
-  };
-
-  const startIfDue = (km) => {
-    for (const s of state.values()) {
-      if (s.phase !== "waiting" || s.startKm > km + 1e-9) continue;
-      s.phase = "racing";
-      s.ref = road.groupOf(s.id);
-      s.refSize = road.size(s.ref);
-      emit(s, "started", s.startKm, boundaryTimes(s.startKm).get(s.ref) ?? null);
-    }
-  };
-
-  const causeOf = (s, split) => {
-    if (allOut.get(s.id)?.cracked) return "cracked";
-    if (split.params?.cause === "wprime_depleted") return "out_of_strength";
-    return "outpaced";
-  };
+  function away(s, e) {
+    if (s.away || s.phase !== "racing") return;
+    s.away = true;
+    emit(s, "away", placeKm(e), placeTime(e), { group: labelOf(road, s.ref) });
+  }
 
   function onSplit(e) {
-    const src = e.params?.source_group_id;
-    const grp = e.params?.group_id;
-    if (typeof src !== "string" || typeof grp !== "string") return;
-    const riders = idsOf(e.params?.rider_ids);
-    const gap = num(e.params?.gap_seconds) ?? 0;
-    const km = placeKm(e);
-    const time = placeTime(e);
+    const { source_group_id: src, group_id: grp, cause } = e.params ?? {};
+    if (!validId(src) || !validId(grp) || src === grp) return;
+    const riders = idsOf(e.params.rider_ids);
+    const gap = num(e.params.gap_seconds);
     const moved = new Set(riders);
+    // climbSelection (#7640) brugte også climb_deficit om et ryk FREM.
+    // Et split bagud eller en rytter, der blot blev i front, beviser intet forsøg.
+    const forward = gap != null && gap < 0;
+    if ((cause === "attack" && !(gap > 0)) || (forward && cause === "climb_deficit")) {
+      begin(e, riders.filter((id) => state.get(id)?.phase !== "racing"), src);
+    }
+    // I #8812 kan knækket og tabet af kontakt være dokumenteret sammen,
+    // selv om forsøget mangler. Den neutrale tekst omtaler ikke et angreb.
+    if (gap != null && gap > 0) {
+      for (const id of riders) {
+        const crack = cracks.get(id);
+        if (!crack || state.has(id) || placeKm(crack) !== placeKm(e) || placeTime(crack) !== placeTime(e)) continue;
+        emit({ id, attackId: null }, "dropped", placeKm(e), placeTime(e), {
+          cause: "out_of_strength", group: labelOf(road, src),
+        });
+      }
+    }
     road.split(src, grp, riders);
     for (const s of state.values()) {
       if (s.phase !== "racing" || s.ref !== src) continue;
-      // Tager splittet flertallet af gruppen, som den var ved angrebet, er det gruppen herefter.
-      const follow = riders.length * 2 > s.refSize;
-      const mineAfter = road.groupOf(s.id);
+      const follow = s.refSize > 0 && moved.size * 2 > s.refSize;
       if (moved.has(s.id)) {
-        // Et split med positivt hul lægger ham bag ryttere fra sin egen gruppe: sat, også når
-        // han er i flertallet (motorens knuste felt: 132 af ~170 falder 12 min tilbage, #8812).
-        if (gap > 0) {
-          emit(s, "dropped", km, time, { cause: causeOf(s, e), group: labelOf(road, src) });
+        if (forward) away(s, e);
+        if (gap != null && gap > 0) {
+          const reason = s.cracked ? "cracked" : cause === "wprime_depleted" ? "out_of_strength" : "outpaced";
+          emit(s, "dropped", placeKm(e), placeTime(e), { cause: reason, group: labelOf(road, src) });
           s.phase = "done";
-        } else if (gap < 0 && !s.away && !follow) {
-          s.away = true;
-          emit(s, "away", km, time, { group: labelOf(road, src) });
         }
-        if (follow) s.ref = grp;
-      } else if (follow) {
+      } else if (follow && !forward) {
         s.ref = grp;
-        if (mineAfter !== src) continue;
-        if (gap > 0 && !s.away) {
+        s.lastGap = null;
+        // Splittets tid tilhører de flyttede ryttere, ikke dem der blev tilbage.
+        if (road.groupOf(s.id) === src && gap != null && gap > 0 && !s.away) {
           s.away = true;
-          emit(s, "away", km, time, { group: labelOf(road, grp) });
-        } else if (gap < 0) {
-          emit(s, "dropped", km, time, { cause: causeOf(s, e), group: labelOf(road, grp) });
-          s.phase = "done";
+          emit(s, "away", placeKm(e), null, { group: labelOf(road, grp) });
         }
       }
     }
   }
 
   function onMerge(e) {
-    const from = e.params?.group_id;
-    const into = e.params?.into_group_id;
-    if (typeof from !== "string" || typeof into !== "string") return;
+    const { group_id: from, into_group_id: into, rider_ids: riders } = e.params ?? {};
+    if (!validId(from) || !validId(into) || from === into) return;
     if (isFinaleGroup(into)) {
       // Finalens fordeling i mål flytter rytterne, men er ingen indhentning.
-      for (const r of idsOf(e.params?.rider_ids)) road.move(r, into);
+      for (const r of idsOf(riders)) road.move(r, into);
       return;
     }
-    const km = placeKm(e);
-    const time = placeTime(e);
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
-    road.merge(from, into, idsOf(e.params?.rider_ids));
+    road.merge(from, into, idsOf(riders));
     for (const s of state.values()) {
       const refBefore = s.ref;
-      if (s.ref === from) s.ref = into;
-      if ((s.phase !== "racing" && s.phase !== "settled") || !s.away) continue;
+      if (s.ref === from) { s.ref = into; s.lastGap = null; }
+      if (s.phase === "done" || (placeKm(e) > topKm && s.phase !== "settled")) continue;
       const mine = mineBefore.get(s.id);
-      const caught = (mine === from && into === refBefore) || (mine === into && from === refBefore);
-      if (caught) {
-        emit(s, "caught", km, time, { group: labelOf(road, into) });
+      if ((mine === from && into === refBefore) || (mine === into && from === refBefore)) {
+        if (s.away) emit(s, "caught", placeKm(e), placeTime(e), { group: labelOf(road, into) });
         s.phase = "done";
-      } else if (mine === from && s.phase === "racing" && !nearFinish(km ?? 0)) {
-        // Grupper, der mødes på selve målstregen, er ingen historie om at køre op til nogen.
-        emit(s, "bridged", km, time, { group: labelOf(road, into) });
+      } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
+        emit(s, "bridged", placeKm(e), placeTime(e), { group: labelOf(road, into) });
       }
     }
   }
 
-  const seenBoundary = new Set();
-  function onBoundary(bucketKm) {
-    const key = round2(bucketKm);
-    if (seenBoundary.has(key)) return;
-    seenBoundary.add(key);
-    const times = boundaryTimes(bucketKm);
-    for (const s of state.values()) {
-      if (s.phase !== "racing" || !s.away) continue;
-      if (bucketKm <= s.startKm + 1e-9 || bucketKm >= topKm - EPS_KM) continue;
-      if (road.groupOf(s.id) === s.ref) continue;
-      const tA = riderTimeAt(s, times, bucketKm);
-      const tR = times.get(s.ref);
-      if (tA == null || tR == null) continue;
-      const gap = tR - tA;
-      if (!(gap > 0.5)) continue;
-      const trend = s.lastGap == null ? null : gap > s.lastGap + 0.5 ? "growing" : gap < s.lastGap - 0.5 ? "shrinking" : "steady";
-      s.lastGap = gap;
-      emit(s, "checkpoint", bucketKm, tA, { gap_seconds: Math.round(gap), trend, group: labelOf(road, s.ref) });
+  function onEvent(e) {
+    const p = e.params ?? {};
+    const id = p.rider_id;
+    if (e.type === "breakaway_formed" && validId(p.group_id)) {
+      road.split(road.rest, p.group_id, idsOf(p.rider_ids));
+    } else if (e.type === "peloton_splits") onSplit(e);
+    else if (e.type === "group_merged") onMerge(e);
+    else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
+      const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])];
+      const src = validId(p.source_group_id) ? p.source_group_id : null;
+      begin(e, ids, src);
+      if (src && validId(p.group_id) && src !== p.group_id) {
+        road.split(src, p.group_id, ids);
+        for (const rider of ids) {
+          const s = state.get(rider);
+          if (s && (num(p.gained_seconds) ?? 0) > 0) away(s, e);
+        }
+      }
+    } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
+      begin(e, [id], validId(p.reference_group_id) ? p.reference_group_id : null);
+    } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= climb.foot) {
+      cracks.set(id, e);
+      if (state.has(id)) state.get(id).cracked = true;
+    } else if (e.type === "incident" && (p.outcome === "abandoned" || p.outcome === "time_loss")) {
+      state.delete(id);
     }
   }
 
-  // Udfaldet ved toppen (eller i mål), når alle grænsens hændelser er læst.
-  let settled = false;
-  function settleTop() {
-    if (settled) return;
-    settled = true;
-    const times = boundaryTimes(topKm);
+  // Sammenlign kun passager på samme sted. Et tomt ur er ikke tid nul.
+  function onBoundary(km, bucket) {
+    const times = new Map();
+    const personal = new Map();
+    for (const e of bucket) {
+      const p = e.params ?? {};
+      if (e.type === "gap_update" && validId(p.group_id)) times.set(p.group_id, placeTime(e));
+      if (e.type === "all_out_gain" && validId(p.rider_id)) personal.set(p.rider_id, placeTime(e));
+      if (e.type === "finish" && Array.isArray(p.top)) {
+        const first = p.top.find((r) => r?.rank === 1);
+        if (first) personal.set(first.rider_id, placeTime(e));
+      }
+    }
+    const top = km === topKm;
     const at = atFinish ? "finish" : "top";
     for (const s of state.values()) {
-      if (s.phase === "waiting") continue;
-      if (s.phase !== "racing") continue;
+      if (s.phase !== "racing" || km <= s.startKm) continue;
       const mine = road.groupOf(s.id);
-      const tA = riderTimeAt(s, times, topKm);
+      const tA = personal.has(s.id) ? personal.get(s.id) : times.get(mine);
+      const tR = times.get(s.ref);
+      if (tA == null || tR == null) continue;
+      const group = labelOf(road, s.ref);
       if (mine === s.ref) {
-        if (!s.away) emit(s, "level", topKm, tA, { at, group: labelOf(road, s.ref) });
-        s.phase = "done";
+        if (top && !s.away && tA === tR) emit(s, "level", km, tA, { at, group });
         continue;
       }
-      // Er gruppen, han angreb fra, smuldret (under halvdelen tilbage), måles mod de
-      // nærmeste forfølgere: den første gruppe bag ham på vejen.
-      const refStands = road.size(s.ref) * 2 >= s.refSize;
-      const chasers = tA == null ? null : nearestBehind(times, tA);
-      const tR = refStands ? times.get(s.ref) : chasers;
-      if (tA == null || tR == null) { s.phase = "done"; continue; }
       const gap = tR - tA;
-      const group = refStands ? labelOf(road, s.ref) : "chasers";
       if (gap > 0.5) {
-        emit(s, "held", topKm, tA, { at, gap_seconds: Math.round(gap), group });
-        s.phase = atFinish ? "done" : "settled";
-      } else if (gap < -0.5) {
-        emit(s, "dropped", topKm, tA, { cause: allOut.get(s.id)?.cracked ? "cracked" : "outpaced", group });
-        s.phase = "done";
-      } else {
-        emit(s, s.away ? "caught" : "level", topKm, tA, s.away ? { group } : { at, group });
+        if (!s.away) {
+          s.away = true;
+          emit(s, "away", km, tA, { group });
+        }
+        if (top) {
+          emit(s, "held", km, tA, { at, gap_seconds: Math.round(gap), group });
+          s.phase = "settled";
+        } else {
+          const trend = s.lastGap == null ? null : gap > s.lastGap + 0.5 ? "growing" : gap < s.lastGap - 0.5 ? "shrinking" : "steady";
+          emit(s, "checkpoint", km, tA, { gap_seconds: Math.round(gap), trend, group });
+          s.lastGap = gap;
+        }
+      } else if (top && gap < -0.5) {
+        emit(s, "dropped", km, tA, { cause: s.cracked ? "cracked" : "outpaced", group });
         s.phase = "done";
       }
     }
   }
 
-  ordered.forEach((e) => {
-    const bucketKm = num(e.km) ?? 0;
-    if (!settled && bucketKm > topKm + EPS_KM) settleTop();
-    const at = placeKm(e) ?? bucketKm;
-    if (!settled) startIfDue(at);
-    if (e.type === "breakaway_formed") road.split(road.rest, e.params?.group_id, idsOf(e.params?.rider_ids));
-    else if (e.type === "peloton_splits") onSplit(e);
-    else if (e.type === "group_merged") onMerge(e);
-    else if (e.type === "gap_update" && !settled) onBoundary(bucketKm);
-  });
-  settleTop();
-
-  return out
-    .map((x, i) => ({ x, i }))
-    .sort((a, b) => a.x.km - b.x.km || (a.x.time ?? -1) - (b.x.time ?? -1) || a.i - b.i)
-    .map(({ x }) => x);
+  for (let i = 0; i < ordered.length;) {
+    const km = placeKm(ordered[i]);
+    const first = i;
+    while (i < ordered.length && placeKm(ordered[i]) === km) {
+      const e = ordered[i++];
+      if (km <= topKm || e.type === "group_merged" || e.type === "incident") onEvent(e);
+    }
+    if (km <= topKm && state.size) onBoundary(km, ordered.slice(first, i));
+  }
+  return out.sort((a, b) => a.km - b.km || (a.time ?? -1) - (b.time ?? -1)
+    || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase));
 }
 
 const PHASE_ORDER = ["started", "away", "checkpoint", "bridged", "caught", "dropped", "held", "level"];
@@ -482,7 +380,7 @@ export function attackStoryLines8045(entries) {
     const hit = byKey.get(key);
     if (hit) { if (!hit.rider_ids.includes(e.rider_id)) hit.rider_ids.push(e.rider_id); continue; }
     const line = {
-      id: `attackStory-${e.phase}-${e.km}-${e.rider_id}`,
+      id: `attackStory-${e.phase}-${e.km}-${e.time ?? "unknown"}-${e.rider_id}`,
       kind: "attackStory",
       phase: e.phase,
       km: e.km,

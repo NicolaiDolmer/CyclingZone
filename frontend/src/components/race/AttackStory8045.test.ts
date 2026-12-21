@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { transformSync } from "rolldown/utils";
+import { v6VisibleLines } from "./v6/v6RaceFilmModel.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
@@ -90,11 +91,11 @@ const cast = {
   mine: new Set(["m"]),
 };
 
-test("#8045: navnelisten har egne ryttere først, ellers bedst placerede, og tæller resten", async () => {
+test("#8045: navnelisten følger hændelsen uden at røbe slutstillingen", async () => {
   const da = (await i18nFor("da")).getFixedT("da");
-  assert.equal(riderNames(["b", "a"], cast, da), "Whitfield og Ramírez");
-  assert.equal(riderNames(["c", "b", "a"], cast, da), "Whitfield, Ramírez og Pereira");
-  assert.equal(riderNames(["e", "d", "c", "b", "a", "m"], cast, da), "Maes, Whitfield, Ramírez og 3 andre");
+  assert.equal(riderNames(["b", "a"], cast, da), "Ramírez og Whitfield");
+  assert.equal(riderNames(["c", "b", "a"], cast, da), "Pereira, Ramírez og Whitfield");
+  assert.equal(riderNames(["e", "d", "c", "b", "a", "m"], cast, da), "Maes, Lozano, Roussel, Pereira og 2 andre");
   assert.equal(riderNames(["x"], cast, da), "En rytter");
 });
 
@@ -116,14 +117,43 @@ test("#8045: en tegnet linje har km, løbstid, hele sætningen og ingen små ver
 });
 
 test("#8045: filmens linjer fra en afviklet etape, flettet ind i referatet efter km", () => {
-  const fx = JSON.parse(readFileSync(new URL("../../../../backend/lib/raceAttackStory8045.fixture.json", import.meta.url), "utf8"))["summit-shattered-field"];
-  const lines = attackStoryFilmLines(fx.events, { timelineVersion: fx.timeline_version, climbs: fx.climbs, distanceKm: fx.distance_km, mine: new Set(["r34"]) });
+  const fx = JSON.parse(readFileSync(new URL("../../../../backend/lib/raceAttackStory8045.fixture.json", import.meta.url), "utf8"))["summit-front-group-splinters"];
+  const lines = attackStoryFilmLines(fx.events, { timelineVersion: fx.timeline_version, climbs: fx.climbs, distanceKm: fx.distance_km, mine: new Set(["r38"]) });
   assert.ok(lines.length > 0);
-  assert.ok(lines.some((l) => l.phase === "held" && l.mineIds.includes("r34")));
+  assert.ok(lines.some((l) => l.phase === "held" && l.mineIds.includes("r38")));
   const story = [{ kind: "formed", km: 12 }, { kind: "finish", km: 180 }];
   const merged = reportLinesWithAttackStory(story, lines);
   assert.equal(merged[0].kind, "formed");
   assert.equal(merged.at(-1)!.kind, "finish", "målet står sidst på samme km");
   for (let i = 1; i < merged.length; i += 1) assert.ok(merged[i].km >= merged[i - 1].km);
   assert.deepEqual(attackStoryFilmLines(fx.events, { timelineVersion: 1, climbs: fx.climbs }), []);
+});
+
+const settings = { timelineVersion: 2, climbs: [{ name: "Hill", crest_km: 90, length_km: 10 }], distanceKm: 90 };
+const launch = { type: "finale_attack", km: 90, params: { rider_ids: ["a", "b", "c", "d", "e", "m"], exact_km: 81.5, exact_time: null } };
+
+test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. Seeren ændrer ikke hændelserne", () => {
+  const events = [launch, { type: "peloton_splits", km: 90, params: { rider_ids: ["a"], group_id: "g", source_group_id: "peloton-0", gap_seconds: -5, exact_km: 84.5, exact_time: 456 } }];
+  const a = attackStoryFilmLines(events, { ...settings, mine: cast.mine });
+  const b = attackStoryFilmLines(events, { ...settings, mine: new Set(["b"]) });
+  assert.deepEqual(a.map((l) => ({ ...l, mineIds: [] })), b.map((l) => ({ ...l, mineIds: [] })));
+  assert.deepEqual(a[0].rider_ids, launch.params.rider_ids);
+  assert.deepEqual([81, 81.5, 85, 82, 80].map((km) => v6VisibleLines(a, km).map((l) => l.phase)),
+    [[], ["started"], ["started", "away"], ["started"], []]);
+  assert.deepEqual(v6VisibleLines(a, 82), attackStoryFilmLines([launch], { ...settings, mine: cast.mine }));
+});
+
+test("#8846: egen plus tre, resten under egen udfoldning uden at flytte filmen", async () => {
+  const i18n = await i18nFor("en");
+  const [line] = attackStoryFilmLines([launch], { ...settings, mine: cast.mine });
+  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(AttackStoryReportLine, {
+    line, current: true, cast: { ...cast, rankOf: () => { throw Error("future rank"); } },
+    kmLabel: "km 81.5", onJump() {},
+  })));
+  const [shown, rest] = html.split("<details");
+  assert.match(shown, /Maes.*Whitfield.*Ramírez.*Pereira/);
+  assert.doesNotMatch(shown, /Roussel|Lozano|0:00|<summary/);
+  assert.match(rest, /<summary.*and 2 others.*Roussel.*Lozano/);
+  assert.match(shown, /<\/button>/);
+  assert.doesNotMatch(rest, /<button/);
 });

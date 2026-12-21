@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { attackStory8045, attackStoryLines8045, gapParts8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
+import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { formatClock, type Cast } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
@@ -52,7 +53,7 @@ export function useAttackStory8045Enabled(): boolean {
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }
 
-/** Angrebets linjer for filmens referat. Tom = filmen viser dagens angrebslinjer. */
+/** Angrebets linjer for filmens referat. Ingen dokumentation giver ingen angrebslinjer. */
 export function attackStoryFilmLines(events: readonly unknown[] | null | undefined, opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
@@ -70,7 +71,7 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   }));
 }
 
-type FilmLine = { kind: string; km: number };
+type FilmLine = { kind: string; km: number; riderIds?: readonly string[]; time?: number | null };
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
@@ -79,32 +80,48 @@ type FilmLine = { kind: string; km: number };
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
-  return [...story, ...attack]
+  // Et navngivet finaleangreb findes også blandt filmens almindelige højdepunkter.
+  const other = story.filter((l) => !(l.kind === "attack" && l.riderIds?.length && attack.some((a) =>
+    a.phase === "started" && a.km === l.km && a.time === l.time && l.riderIds?.every((id) => a.rider_ids.includes(id)))));
+  return [...other, ...attack]
     .map((line, i) => ({ line, i }))
     .sort((a, b) => a.line.km - b.line.km
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
+      || (a.line.time ?? -1) - (b.line.time ?? -1)
       || a.i - b.i)
     .map(({ line }) => line);
 }
 
-/**
- * "Lozano", "Lozano og Brivio", "Lozano, Brivio og Whitfield", "Lozano, Brivio, Whitfield og 4 andre".
- * Egne ryttere står først (så de aldrig gemmer sig i "og 4 andre"), ellers bedst placerede først.
- */
-export function riderNames(ids: readonly string[], cast: Pick<Cast, "nameOf" | "rankOf"> & { mine?: ReadonlySet<string> }, t: TFunction): string {
-  const mineFirst = (id: string) => (cast.mine?.has(id) ? 0 : 1);
-  const known = [...new Set(ids)]
-    .filter((id) => cast.nameOf(id))
-    .sort((a, b) => mineFirst(a) - mineFirst(b) || (cast.rankOf(a) ?? 9999) - (cast.rankOf(b) ?? 9999));
-  const unknown = ids.length - known.length;
-  const names = known.map((id) => cast.nameOf(id) as string);
-  if (!names.length) return t("raceFilm:attackStory.aRider");
-  if (names.length + unknown <= 4 && unknown === 0) {
-    if (names.length === 1) return names[0];
-    return t("raceFilm:attackStory.names.list", { list: names.slice(0, -1).join(", "), last: names[names.length - 1] });
+type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
+
+/** Holdoplysningen skal tilhøre samme rytter og etape som hændelsen. */
+export function attackTeams(rows: readonly ResultRow[], stage: number, stageRace: boolean) {
+  const names = new Map<string, string | null>();
+  for (const row of rows) {
+    if (stageRace ? row.result_type !== "stage" || row.stage_number !== stage : row.result_type !== "gc") continue;
+    const id = row.rider_id;
+    const team = row.rider?.team;
+    const name = row.team_name?.trim() || (team?.id && team.id === row.team_id ? team.name?.trim() : null);
+    if (!id || !name) continue;
+    names.set(id, names.has(id) && names.get(id) !== name ? null : name);
   }
-  const shown = names.slice(0, 3);
-  return t("raceFilm:attackStory.names.more", { list: shown.join(", "), count: ids.length - shown.length });
+  return (id: string) => names.get(id) ?? null;
+}
+
+/** Kun rækkefølgen i hændelsen er kendt her. Slutplaceringen er stadig ukendt. */
+function participants(ids: readonly string[], mine?: ReadonlySet<string>) {
+  const all = [...new Set(ids)];
+  const own = all.filter((id) => mine?.has(id));
+  const others = all.filter((id) => !mine?.has(id));
+  return { shown: [...own, ...others.slice(0, 3)], rest: others.slice(3) };
+}
+
+export function riderNames(ids: readonly string[], cast: Pick<Cast, "nameOf"> & { mine?: ReadonlySet<string> }, t: TFunction): string {
+  const { shown, rest } = participants(ids, cast.mine);
+  const names = shown.map((id) => cast.nameOf(id) || t("raceFilm:attackStory.aRider"));
+  if (rest.length) return t("raceFilm:attackStory.names.more", { list: names.join(", "), count: rest.length });
+  if (names.length <= 1) return names[0] ?? t("raceFilm:attackStory.aRider");
+  return t("raceFilm:attackStory.names.list", { list: names.slice(0, -1).join(", "), last: names[names.length - 1] });
 }
 
 /** "48 sekunder", "1 minut og 5 sekunder", "12 minutter og 4 sekunder" (fulde ord). */
@@ -129,49 +146,69 @@ export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause"
   }
 }
 
-export function attackStoryText(line: AttackStoryLine, cast: Pick<Cast, "nameOf" | "rankOf" | "mine">, t: TFunction): string {
+export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
   const many = line.rider_ids.length > 1;
   const group = line.group ? t(`raceFilm:attackStory.group.${line.group}.${many ? "many" : "one"}`) : "";
   return t(attackStoryCopyKey(line), {
-    rider: riderNames(line.rider_ids, cast, t),
-    riders: riderNames(line.rider_ids, cast, t),
+    rider: many ? "" : riderNames(line.rider_ids, cast, t),
+    riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),
     climb: line.climb_name ?? t("raceFilm:attackStory.lastClimb"),
     group,
     gap: line.gap_seconds != null ? gapWords(line.gap_seconds, t) : "",
   });
 }
 
-/** En linje i referatet: km og løbstid (når motoren har den) til venstre, hændelsen til højre. */
+/** Hændelsen hopper i filmen. Navnelistens egen kontrol ændrer kun listen. */
 export default function AttackStoryReportLine({ line, current, cast, kmLabel, onJump }: {
   line: AttackStoryLine;
   current: boolean;
-  cast: Pick<Cast, "nameOf" | "rankOf" | "mine">;
+  cast: StoryCast;
   kmLabel: string;
   onJump: () => void;
 }) {
   const { t } = useTranslation(["races", "raceFilm"]);
+  const { shown, rest } = participants(line.rider_ids, cast.mine);
+  const many = line.rider_ids.length > 1;
+  const rider = (id: string) => {
+    const team = cast.teamOf?.(id);
+    return (
+      <span key={id} className="flex flex-wrap items-baseline gap-x-1.5">
+        {many && <span>{cast.nameOf(id) || t("raceFilm:attackStory.aRider")}</span>}
+        {cast.mine.has(id) && (
+          <span className="rounded-cz bg-cz-1 px-1.5 py-0.5 text-xs font-semibold text-cz-body">
+            {t("stagePageV2.story.you")}
+          </span>
+        )}
+        {team && <span className="text-xs text-cz-2">{team}</span>}
+      </span>
+    );
+  };
   return (
-    <li>
+    <li className={current ? "bg-cz-subtle" : ""}>
       <button
         type="button"
         onClick={onJump}
         aria-current={current ? "step" : undefined}
         data-film-line={`attack-story-${line.phase}`}
-        className={`grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle ${current ? "bg-cz-subtle" : ""}`}
+        className="grid min-h-11 w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 border-t border-cz-border px-1 py-2 text-left hover:bg-cz-subtle"
       >
         <span className="flex flex-col font-data text-xs font-semibold tabular-nums text-cz-1">
           <span>{kmLabel}</span>
           {line.time != null && <span className="font-normal text-cz-3">{formatClock(line.time)}</span>}
         </span>
-        <span className="text-sm text-cz-1">
+        <span className="text-sm text-cz-1 [overflow-wrap:anywhere]">
           {attackStoryText(line, cast, t)}
-          {line.mineIds.length > 0 && (
-            <span className="ms-1.5 inline-flex items-center rounded-cz bg-cz-1 px-1.5 py-0.5 align-middle text-xs font-semibold text-cz-body">
-              {t("stagePageV2.story.you")}
-            </span>
-          )}
+          {shown.map(rider)}
         </span>
       </button>
+      {rest.length > 0 && (
+        <details className="ps-[86px] pe-1 text-sm text-cz-1 [overflow-wrap:anywhere]">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold hover:bg-cz-subtle">
+            {t("raceFilm:attackStory.names.more", { list: "", count: rest.length }).trim()}
+          </summary>
+          <div className="pb-2">{rest.map(rider)}</div>
+        </details>
+      )}
     </li>
   );
 }
