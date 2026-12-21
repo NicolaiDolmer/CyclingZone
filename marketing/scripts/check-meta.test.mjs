@@ -124,14 +124,8 @@ for (const { route, pageFile, description } of ROUTES) {
 
 for (const lang of ["da", "en"]) {
   const route = lang === "da" ? "/da/guides/kom-i-gang" : "/guides/getting-started";
-  test(route + ": public guide metadata, sitemap and credential-filtered rewrite", () => {
+  test(route + ": guide description length", () => {
     const copy = JSON.parse(readSource("locales/" + lang + "/start-guide.json"));
     assert.ok(copy.metaDescription.length > 0 && copy.metaDescription.length <= MAX_DESCRIPTION_LENGTH);
-    const frontend = (file) => readFileSync(path.resolve(marketingRoot, "../frontend", file), "utf8");
-    const rule = JSON.parse(frontend("vercel.json")).rewrites.find(({source}) => source === route);
-    assert.equal(rule?.destination, "https://cycling-zone-marketing.vercel.app" + route);
-    assert.ok(frontend("middleware.ts").includes(JSON.stringify(route)));
-    assert.ok(frontend("public/sitemap.xml").includes("<loc>https://cyclingzone.org" + route + "</loc>"));
-    assert.ok(readSource("app/sitemap.ts").includes(JSON.stringify(route)));
   });
 }

@@ -807,6 +807,15 @@ jobs:
       - name: Build marketing
         run: npm run build
 
+      - name: Verify static guide destinations before routing traffic (#6583)
+        run: |
+          for route in guides/getting-started da/guides/kom-i-gang; do
+            page=".next/server/app/$route.html"
+            test -s "$page"
+            grep -Fq "<h1" "$page"
+            grep -Fq "href=\"https://cyclingzone.org/$route\"" "$page"
+          done
+
   # #5160 (audit 11/9, fund H1): det TO-BUILD-BEVIS `frontend-build`s
   # markoer-guard ikke kan give. Den bygger EET build UDEN Sentry-
   # transformationen og scanner det for kendte strenge - det beviser at netop de
