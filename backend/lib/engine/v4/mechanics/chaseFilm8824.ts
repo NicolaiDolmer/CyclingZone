@@ -12,12 +12,27 @@ function adjacent(point: SegmentGroupSnapshot | undefined, id: string, ahead: st
       g.gap_seconds >= target.gap_seconds && g.gap_seconds <= here.gap_seconds);
 }
 
+/** Arbejdet gælder hele stykket. Vent på den sidste af de nævnte ryttere, også efter et split. */
+function knownAt(end: SegmentGroupSnapshot, front: number | undefined, turns: ChaseEvidence8824["turns"]): number | undefined {
+  if (front == null || !Number.isFinite(front) || front < 0) return;
+  let latest = 0;
+  for (const { rider_id } of turns) {
+    const matches = end.groups.filter(g => g.rider_ids.includes(rider_id));
+    if (matches.length !== 1) return;
+    const gap = matches[0].gap_seconds;
+    if (!Number.isFinite(gap) || gap < 0) return;
+    latest = Math.max(latest, gap);
+  }
+  return round2(front + latest);
+}
+
 /** Kun filmens lokale opt-in. Den rå observation og gruppens indgangsur bliver i løkken. */
 export function chaseFilmEvents8824(
   timeline: TimelineEvent[],
   observations: readonly ChaseEvidence8824[],
   snapshots: readonly SegmentGroupSnapshot[],
   hasStandings: boolean,
+  frontSeconds: readonly number[] = [],
 ): TimelineEvent[] {
   const events = timeline.map(e => {
     const p = e.params;
@@ -44,6 +59,8 @@ export function chaseFilmEvents8824(
       const params: Record<string, unknown> = {
         exact_km: km, role: first.role, group_id: id, rider_ids: row.map(turn => turn.rider_id),
       };
+      const known = knownAt(end, frontSeconds[index], row);
+      if (known != null) params.known_time = known;
       // Et forsvar kan gælde flere grupper. Kun jagten har én nærmeste gruppe foran.
       if (first.role === "chase") {
         const ahead = first.ahead_group_id;

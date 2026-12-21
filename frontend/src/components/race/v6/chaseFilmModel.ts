@@ -2,6 +2,7 @@ import type { Cast, ReplayGroup, StoryNarrativeContext } from "../stagePageV2/ra
 
 export interface ChaseLine {
   kind: "chase8824";
+  known_time: number | null;
   id: string;
   km: number;
   role: "defend" | "chase" | "reaction";
@@ -45,6 +46,7 @@ export function chaseLines(
       ? { from: p.from_gap_seconds, to: p.to_gap_seconds } : null;
     lines.push({
       kind: "chase8824", id: "turn-" + lines.length, km: p.exact_km, role: reaction ? "reaction" : role === "defend" ? "defend" : "chase",
+      known_time: measured(p.known_time) ? p.known_time : reaction && measured(p.exact_time) ? p.exact_time : null,
       groupId, groupSize: measured(p.group_size) ? p.group_size : null, protectedName, riderIds, names, gap,
       frontGap: measured(p.front_gap_seconds) ? p.front_gap_seconds : null,
     });
@@ -61,12 +63,14 @@ export function chaseDetail(
     l.riderIds.every(r => g.riderIds.includes(r))) ?? null;
 }
 
-export function withChaseLines<T extends { kind: string; km: number }>(lines: T[], turns: ChaseLine[]): (T | ChaseLine)[] {
+type Passage = { kind: string; km: number; kmTo?: number | null; time?: number | null; known_time?: number | null };
+
+export function withChaseLines<T extends Passage>(lines: T[], turns: ChaseLine[]): (T | ChaseLine)[] {
   if (!turns.length) return lines;
-  const merged: (T | ChaseLine)[] = [...lines];
-  for (const line of turns) {
-    const idx = merged.findIndex(l => l.km > line.km || (l.km === line.km && l.kind === "finish"));
-    merged.splice(idx === -1 ? merged.length : idx, 0, line);
-  }
-  return merged;
+  // Nyheden om et helt stykke kendes ved slutningen, selv om listen er sorteret efter start.
+  const at = (l: Passage) => Math.max(l.km, l.kmTo ?? l.km);
+  const clock = (l: Passage) => l.known_time ?? l.time ?? Infinity;
+  return [...lines, ...turns].sort((a, b) => at(a) - at(b)
+    || Number(a.kind === "finish") - Number(b.kind === "finish")
+    || clock(a) - clock(b));
 }

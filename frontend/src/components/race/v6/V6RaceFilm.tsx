@@ -225,6 +225,7 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
     return t(`raceFilm:chapter.${c.kind}`);
   };
   const visible = v6VisibleLines(lines, km);
+  const visibleTurns = visible.filter(l => l.kind === "chase8824");
   const current = v6CurrentLine(lines, km);
   const ahead = v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
@@ -296,7 +297,7 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
           {shown.length > 0 && (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
               {shown.map((g) => {
-                const turn = chaseDetail(turns, g, km);
+                const turn = chaseDetail(visibleTurns, g, km);
                 return (
                   <ChaseGroup key={g.groupId} line={turn} onOpen={() => setPlaying(false)}>
                     <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />

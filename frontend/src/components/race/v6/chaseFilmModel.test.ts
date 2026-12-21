@@ -50,3 +50,22 @@ test("reaktionen tilskrives holdet, aldrig de ryttere der truer", () => {
   assert.deepEqual(lines[0].names, ["Vale", "Orris"]);
   assert.equal(chaseDetail(lines, group, 10), null);
 });
+
+test("et stykke offentliggøres i passagerækkefølge uden at tildele føringen et starttidspunkt", () => {
+  const turns = read({ known_time: 450 });
+  assert.equal(turns[0].known_time, 450);
+  assert.ok(!("time" in turns[0]));
+  assert.equal(read({ known_time: -1 })[0].known_time, null);
+  const passage = [
+    { kind: "split", km: 42.5, time: 415 },
+    { kind: "attack", km: 42.5, time: 400, known_time: 460 },
+    { kind: "finish", km: 42.5, time: 405 },
+  ];
+  assert.deepEqual(withChaseLines(passage, turns).map(l => l.kind), ["split", "chase8824", "attack", "finish"]);
+  assert.deepEqual(withChaseLines(passage, read()).map(l => l.kind), ["split", "attack", "chase8824", "finish"]);
+  assert.equal(withChaseLines(passage, []), passage);
+  const overlap = [{ kind: "span", km: 25, kmTo: 48 }, { kind: "attack", km: 40 }];
+  assert.deepEqual(withChaseLines(overlap, turns).map(l => l.kind), ["attack", "chase8824", "span"]);
+  assert.deepEqual(overlap.map(l => l.kind), ["span", "attack"]);
+  assert.equal(withChaseLines([{kind: "span", km: 40, kmTo: 45}], turns)[0].kind, "chase8824");
+});

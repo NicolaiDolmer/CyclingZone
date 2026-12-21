@@ -377,7 +377,7 @@ export function simulateStageV4WithTrace(rawInput: StageInput): { output: StageO
   // oevrige events; maalpassagen udsender intet eget event (finish-eventet ER
   // maalstregen), samme konvention som v3's tidslinje.
   const filmTimeline = input.chase_evidence_8824 === true && input.chase_film_8824 === true && input.rules_revision === "s5_profiles_v3"
-    ? chaseFilmEvents8824(settledTimeline, chaseEvidence8824 ?? [], groupSnapshots, input.gc_context?.status === "standings")
+    ? chaseFilmEvents8824(settledTimeline, chaseEvidence8824 ?? [], groupSnapshots, input.gc_context?.status === "standings", snapshotFrontSeconds)
     : settledTimeline;
   const timelineWithPassages = sortTimeline([...filmTimeline, ...passagesToTimelineEvents(passages)]);
   // #6199 (KUN official_times_v2): the segment loop placed its own events

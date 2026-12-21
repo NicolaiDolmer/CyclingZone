@@ -71,3 +71,24 @@ test("en gruppe mellem jæger og mål ved én af passagerne afbryder udviklingen
     assert.equal(line.params.front_gap_seconds, first || last ? undefined : 11);
   }
 });
+
+test("arbejdet er først kendt, når den sidste førende rytter har passeret målepunktet", () => {
+  const observation: ChaseEvidence8824 = {
+    from_km: 40, to_km: 50, segment_index: 1, gaps: [],
+    turns: ["a", "b"].map(rider_id => ({ role: "chase" as const, rider_id, team_id: "t", group_id: "chase", entry_time_seconds: 300, ahead_group_id: "target" })),
+  };
+  const end: SegmentGroupSnapshot = { km: 50, groups: [
+    { group_id: "chase", rider_ids: ["a"], gap_seconds: 10, kind: "chase" },
+    { group_id: "behind", rider_ids: ["b"], gap_seconds: 21.5, kind: "solo" },
+  ] };
+  const project = (front: number[], groups = end.groups) =>
+    chaseFilmEvents8824([], [observation], [{ km: 40, groups: [] }, { ...end, groups }], false, front)[0].params;
+  const clocks = [300, 450.25];
+  assert.equal(project(clocks).known_time, 471.75);
+  assert.equal(project(clocks).exact_time, undefined);
+  assert.equal(project(clocks, [...end.groups].reverse()).known_time, 471.75);
+  assert.equal(project(clocks, [end.groups[0]]).known_time, undefined);
+  assert.equal(project(clocks, [...end.groups, end.groups[1]]).known_time, undefined);
+  assert.equal(project(clocks, [end.groups[0], { ...end.groups[1], gap_seconds: -1 }]).known_time, undefined);
+  for (const front of [[], [300, NaN], [300, -1]]) assert.equal(project(front).known_time, undefined);
+});
