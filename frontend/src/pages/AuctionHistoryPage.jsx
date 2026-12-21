@@ -29,6 +29,7 @@ import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { useIsMobileViewport, useMediaQuery } from "../hooks/useMediaQuery";
 import { useSortState } from "../lib/useTableSort.js";
 import { resolveAuctionHistorySort, DEFAULT_AUCTION_HISTORY_SORT } from "../lib/auctionHistorySort.js";
+import { isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.js";
 
 // #9447 (TASTE P25 punkt 4): 33 px rækker på computeren = 6 px cellepolstring
 // om 20 px indhold + 1 px hairline, som på Auktioner (#9442).
@@ -55,28 +56,8 @@ function timeAgo(dateStr, t, { withYear, language }) {
     : formatDate(dateStr);
 }
 
-// #244: self-purchase = manageren er BÅDE sælger og vinder. Skal vises neutralt
-// (ingen +/- prefix, "Intern handel"-mærke) så det er tydeligt at handlen er en
-// intern rytter-tilbagekøb og ikke et reelt nettoflow.
-function isSelfPurchase(auction, teamId) {
-  if (!auction?.current_bidder_id || !teamId) return false;
-  return auction.current_bidder_id === teamId && auction.seller_team_id === teamId;
-}
-
-// #9447: en afsluttet auktion afgøres af vinderen (current_bidder_id), aldrig af
-// hvor rytteren står i dag. Rytteren flytter videre efter hammerslaget (købt,
-// fyret, solgt igen), så "rytteren står stadig hos sælgeren" (som de aktive
-// auktioners fører-logik i lib/auctionLogic.js bruger) siger intet om historikken.
-// Købt: mit hold vandt en andens auktion.
-function isMyPurchase(auction, teamId) {
-  return Boolean(teamId) && auction?.current_bidder_id === teamId && auction?.seller_team_id !== teamId;
-}
-
-// Solgt: jeg var sælger, og et andet hold vandt.
-function isMySale(auction, teamId) {
-  return Boolean(teamId) && auction?.seller_team_id === teamId
-    && Boolean(auction?.current_bidder_id) && auction.current_bidder_id !== teamId;
-}
+// #244 / #9447: købt, solgt og intern handel afgøres af vinderen og sælgeren,
+// aldrig af hvor rytteren står i dag. Reglen er fælles med Aktivitet (#9690).
 
 export default function AuctionHistoryPage() {
   const navigate = useNavigate();
