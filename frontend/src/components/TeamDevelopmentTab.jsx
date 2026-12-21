@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import RiderLink from "./RiderLink";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import RiderTypeBadge from "./rider/RiderTypeBadge";
 import { statPlateStyle } from "../lib/statColor";
 import { riderOverallRating } from "../lib/riderRating";
@@ -37,6 +38,7 @@ import { DataTable, EmptyState, BikeIcon } from "./ui";
 // `riders` = holdets NUVÆRENDE senior+akademi-trup (TeamPage.jsx's
 // `currentRiders`, samme array SquadTab/TeamStatsTab allerede får).
 export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
+  const mobile = useIsMobileViewport();
   const { t } = useTranslation("team");
   const { t: tRiders } = useTranslation("riders"); // #8523
   const typeColumnLabel = useTypeColumnLabel(); // #5435
@@ -130,7 +132,7 @@ export default function TeamDevelopmentTab({ riders, scouting, seasonYear }) {
       header: typeColumnLabel,
       sortKey: "primary_type",
       compact: true,
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />,
+      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance={mobile ? "badge" : "text"} stacked={mobile} wrap={!mobile} className={mobile ? "" : "leading-tight"} />,
     },
     {
       key: "rating",

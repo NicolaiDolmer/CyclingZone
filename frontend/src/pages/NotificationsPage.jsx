@@ -1,5 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { financeLinkState } from "../lib/financeTelemetry.ts";
 import { supabase } from "../lib/supabase";
 import { subscribeAuthedChannel } from "../lib/realtimeChannel";
 import { Link as RouterLink, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
@@ -553,10 +554,12 @@ export default function NotificationsPage() {
     if (inboxScrollByEntry.size > 20 && oldest !== undefined) inboxScrollByEntry.delete(oldest);
   }
 
-  /** @param {string} destination */
-  function navigateFromInbox(destination) {
+  /** @param {string} destination @param {string} [notificationType] */
+  function navigateFromInbox(destination, notificationType) {
     rememberInboxPosition();
-    navigate(destination);
+    // #4025: Økonomi kan se, hvilken besked spilleren kom fra.
+    navigate(destination, destination.startsWith("/finance")
+      ? { state: financeLinkState("inbox", notificationType) } : undefined);
   }
 
   /** @param {import("react").MouseEvent<HTMLDivElement>} event */
@@ -984,7 +987,7 @@ export default function NotificationsPage() {
                           logEvent("discord_invite_clicked", { source: "notification" });
                           window.open(link, "_blank", "noopener,noreferrer");
                         } else {
-                          navigateFromInbox(link);
+                          navigateFromInbox(link, n.type);
                         }
                       } : undefined}>
                       <div className={`${ICON_TILE} ${config.color}`}>
@@ -1158,7 +1161,7 @@ export default function NotificationsPage() {
                         )}
                         {aggregateLink && (
                           <Button variant="secondary" size="sm" className="self-end inline-flex items-center gap-1"
-                            onClick={e => { e.stopPropagation(); navigateFromInbox(aggregateLink); }}>
+                            onClick={e => { e.stopPropagation(); navigateFromInbox(aggregateLink, entry.type); }}>
                             {/* #5384: bøtten dækker nu også race_completed (race_result/
                                 stage_result/career_milestone), ikke kun auktioner.
                                 Teksten afgøres af DESTINATIONEN, ikke bøtte-navnet —

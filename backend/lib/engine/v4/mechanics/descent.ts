@@ -664,6 +664,7 @@ export const descentHook: DescentHook = (
     // arten bliver "breakaway" (newGroupKind). Angriber en udbryder sine
     // udbrudsfaeller, koerer han stadig i dagens udbrud og arver oprindelsen.
     const origin = group.origin === "breakaway" ? undefined : "descent";
+    ctx.descentPlan8828?.attacks.push({ source: group.id, attackerIds, kind, newGroupId, gainSeconds, origin });
     groups = splitGroup(groups, group.id, attackerIds, { id: newGroupId, kind, gapSecondsDelta: -gainSeconds, origin });
     changed = true;
     if (v3Top) book = bookFinishDescentClosure(book, newGroupId, v3Top.topGapSeconds, v3Top.closedSeconds + gainSeconds);
@@ -750,6 +751,11 @@ export const descentHook: DescentHook = (
         INCIDENTS_EXTRA_TUNING,
       );
       incidentBudget -= 1;
+      ctx.descentPlan8828?.hits.push({
+        riderId: attacker.riderId, km: incidentKm, resolve: () => resolved, descent: true,
+        soloId: makeGroupId("solo", ctx.segmentIndex * 1000 + seq),
+        abandonedGap: INCIDENTS_EXTRA_TUNING.abandonedGapSeconds,
+      });
 
       riders = {
         ...riders,

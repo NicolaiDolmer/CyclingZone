@@ -887,7 +887,7 @@ export default function RaceSelectionPanel({
                     </div>
                   </td>
                   <td className="px-4 py-2.5">
-                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} />
+                    <RiderTypeBadge primaryType={rider.primaryType} secondaryType={rider.secondaryType} appearance="line" />
                   </td>
                   {viewMode === "abilities" ? (
                     STATS.map(({ key }) => (

@@ -37,6 +37,7 @@ const HOW_ICONS = [TeamIcon, CoinIcon, StarIcon, FlagIcon, CalendarIcon];
 // (SiteFooter), så en ny side tilføjes ÉT sted i hver fil, ikke to.
 const EXPLORE_LINKS = [
   { key: "howItWorks", en: "/how-it-works", da: "/da/saadan-fungerer-det" },
+  { key: "starterGuide", en: "/guides/getting-started", da: "/da/guides/kom-i-gang" },
   { key: "compare", en: "/pro-cycling-manager-alternative", da: "/da/pro-cycling-manager-alternativ" },
   { key: "help", en: "/help", da: "/help" },
   { key: "rules", en: "/rules", da: "/rules" },
@@ -109,9 +110,11 @@ function FaqItem({ q, a, defaultOpen }) {
 export default function LandingPage() {
   const { t, i18n } = useTranslation("landing");
   const lang = i18n.language?.startsWith("da") ? "da" : "en";
-  // #6584: Play-appen viser hverken Founder eller handelsbetingelser i bunden.
+  // #6584: Marketing sender Play-appen tilbage til forsiden. Behold guiden på web.
   const playApp = usePlayApp();
-  const exploreLinks = playApp ? EXPLORE_LINKS.filter((link) => !isPurchasePath(link.en)) : EXPLORE_LINKS;
+  const exploreLinks = playApp
+    ? EXPLORE_LINKS.filter((link) => link.key !== "starterGuide" && !isPurchasePath(link.en))
+    : EXPLORE_LINKS;
 
   // Klient-side SEO (#1404/#1301): per-route titel + meta description + canonical
   // + <html lang> for den indekserbare /-rute. Canonical defaulter til

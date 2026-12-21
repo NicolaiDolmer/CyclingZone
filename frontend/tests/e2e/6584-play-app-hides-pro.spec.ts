@@ -97,7 +97,13 @@ for (const mode of ["play", "web"] as const) {
       test.setTimeout(120_000);
       await start(page, mode, "public");
       const seen = new Map<string, Seen>();
-      for (const path of publicPaths) seen.set(path, await visit(page, path));
+      for (const path of publicPaths) {
+        seen.set(path, await visit(page, path));
+        if (path === "/") {
+          // #6583: marketing redirects Play users back to the landing page.
+          await expect(page.locator('footer a[href*="/guides/"]')).toHaveCount(mode === "play" ? 0 : 1);
+        }
+      }
 
       if (mode === "play") {
         for (const [path, s] of seen) assertPlayClean(path, s);

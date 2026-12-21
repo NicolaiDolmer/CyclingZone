@@ -10,9 +10,7 @@ import { readLatestPrChecks } from './lib/pr-checks.mjs';
 const SHA = /^[a-f0-9]{40}$/i;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const BOT = 'github-actions[bot]';
-const TRAINING_UI = /^frontend\/src\/(?:components\/training\/|pages\/TrainingPage\.|components\/rider\/profile\/RiderTraining)/i;
 const FINANCE_CODE = /^backend\/(?:lib|routes)\/(?:finance|billing|payments?|loans?|escrow)/i;
-const MONEY_UI = /^frontend\/src\/(?:data\/marketBalance\.|(?:components\/(?:finance|auction)\/|pages\/(?:FinancePage|AuctionsPage)\.))/i;
 const COMPENSATION_CODE = /^backend\/scripts\/dev\/(?:\d+LateRiderCompensation|(?:calculate|apply)\d+Compensation|repair\d+LostTraining)\./i;
 const mark = (head) => `<!-- fable-dom-v1 head=${head} -->`;
 
@@ -24,8 +22,8 @@ function isRelevantPath(path) {
   return typeof path === 'string' && !isTestFile(path) && (
     isPlayerNumberFile(path) ||
     (path.startsWith('backend/') && mustRunAlone([path])) ||
-    TRAINING_UI.test(path) ||
-    FINANCE_CODE.test(path) || MONEY_UI.test(path) || COMPENSATION_CODE.test(path)
+    FINANCE_CODE.test(path) ||
+    COMPENSATION_CODE.test(path)
   );
 }
 

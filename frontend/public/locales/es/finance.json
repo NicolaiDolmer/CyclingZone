@@ -57,7 +57,6 @@
   "debt": {
     "label": "Deuda total",
     "ceiling": "Tope: {value} CZ$",
-    "headroom": "Margen bajo el tope: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ de intereses acumulados"
   },
   "prize": {
@@ -93,7 +92,7 @@
       "accruedInterest": "Intereses acumulados",
       "startRepay": "Pagar cuota",
       "startRepayBlocked": "Ahora mismo no hay nada que devolver: tu saldo disponible está comprometido en pujas activas.",
-      "startRepayMaxPlaceholder": "Máx. {value}",
+      "startRepayMaxPlaceholder": "Hasta {value}",
       "repayPlaceholder": "0",
       "repayBtn": "Pagar",
       "repayingBtn": "...",
@@ -104,7 +103,7 @@
       "noConfig": "No hay configuración de préstamos disponible para la División {division}",
       "typeLabel": "Tipo de préstamo",
       "amountLabel": "Importe (CZ$)",
-      "amountPlaceholder": "p. ej. 500",
+      "amountPlaceholder": "500",
       "feeLabel": "Comisión ({pct} %)",
       "feeValue": "{value} CZ$",
       "interestLabel": "Intereses/temporada",
@@ -197,7 +196,7 @@
     },
     "debtCeiling": {
       "title": "Tope de deuda por división",
-      "body": "Cada división tiene un tope de deuda total (D1 1.200K · D2 900K · D3 600K · D4 400K). Cuando se alcanza el tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
+      "body": "Cada división tiene un tope de deuda total (división 1: 1.200.000 · división 2: 900.000 · división 3: 600.000 · división 4: 400.000). Cuando se alcanza el tope, los préstamos nuevos se bloquean, y la directiva también penaliza el gasto excesivo en la evaluación de la temporada."
     },
     "txHistory": {
       "title": "Sigue el flujo de caja",
@@ -210,7 +209,7 @@
     "dismissAria": "Ocultar",
     "sponsor": {
       "title": "Ingresos de patrocinio",
-      "before": "Escalados por división (D1 600.000 · D2 400.000 · D3 340.000 CZ$) por temporada × tu",
+      "before": "Escalados por división (división 1: 600.000 · división 2: 400.000 · división 3: 340.000 CZ$) por temporada × tu",
       "linkText": "modificador de la directiva",
       "after": ". Se paga de una sola vez al inicio de la temporada."
     },
@@ -220,7 +219,7 @@
     },
     "debt": {
       "title": "Tope de deuda por división",
-      "body": "D1 1.200K · D2 900K · D3 600K · D4 400K. Si superas el tope, los préstamos nuevos se bloquean y la directiva castiga el gasto excesivo."
+      "body": "División 1: 1.200.000 · división 2: 900.000 · división 3: 600.000 · división 4: 400.000. Si superas el tope, los préstamos nuevos se bloquean y la directiva castiga el gasto excesivo."
     },
     "loans": {
       "title": "Préstamos, cortos o largos",

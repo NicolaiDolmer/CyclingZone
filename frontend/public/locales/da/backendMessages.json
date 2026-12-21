@@ -64,7 +64,7 @@
       "emergencyLoan": "Nødlån",
       "bonus": "Divisionsbonus",
       "interest": "Renter",
-      "adminAdjustment": "Admin justering"
+      "adminAdjustment": "Saldokorrektion fra spillets administratorer"
     },
     "divisionAdjustment": "Divisions-tillæg · aftale prissat til Division {signedDivision}, kører i Division {currentDivision}"
   },
@@ -754,7 +754,7 @@
     },
     "squadEnforced": {
       "title": "Holdstørrelse håndhævet",
-      "message": "{purchasedCount, plural, =0 {} one {Auto-købte # rytter: {purchasedNames}\n} other {Auto-købte # ryttere: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rytter kommer til holdet, når hans igangværende etapeløb er slut: {deferredNames}\n} other {# ryttere kommer til holdet, når deres igangværende etapeløb er slut: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-solgte # rytter: {soldNames}\n} other {Auto-solgte # ryttere: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rytter i et igangværende etapeløb sælges i stedet efter løbet\n} other {# ryttere i et igangværende etapeløb sælges i stedet efter løbet\n}}Bøde: {fine} CZ$ · Fradrag: {points} point"
+      "message": "{purchasedCount, plural, =0 {} one {Auto-købte # rytter: {purchasedNames}\n} other {Auto-købte # ryttere: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rytter kommer til holdet, når hans igangværende etapeløb er slut: {deferredNames}\n} other {# ryttere kommer til holdet, når deres igangværende etapeløb er slut: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-solgte # rytter: {soldNames}\n} other {Auto-solgte # ryttere: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rytter i et igangværende etapeløb sælges i stedet efter løbet\n} other {# ryttere i et igangværende etapeløb sælges i stedet efter løbet\n}}{salesDeferredAuctionCount, plural, =0 {} one {# rytter er på auktion og sælges i stedet senere\n} other {# ryttere er på auktion og sælges i stedet senere\n}}Bøde: {fine} CZ$ · Fradrag: {points} point"
     },
     "digest": {
       "boardMeeting": {
@@ -809,6 +809,10 @@
     "boardSalaryCap": "Lønloft pålagt af bestyrelsen ({cap} CZ$). Du kan ikke øge holdets samlede løn. Sælg en rytter først.",
     "squadFineDeducted": "Bøde: {fineAmount} CZ$ · Fradrag: {penaltyPoints} point",
     "debtCapReached": "Gældsloft på {ceiling} CZ$ nået for denne division",
+    "loanMarketPaused": "Markedet er sat på pause, så du kan ikke tage et lån lige nu.",
+    "loanTeamFrozen": "Dit hold er fastfrosset, så du kan ikke tage et nyt lån lige nu.",
+    "loanTeamFrozenDebt": "Dit hold blev fastfrosset ved et sæsonskifte, fordi gælden, uden den lånerente der blev bogført ved skiftet, var over divisionens loft. Frysningen ophæves ved et sæsonskifte, hvor gælden, regnet på samme måde, er på eller under loftet, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før.",
+    "loanTeamFrozenEmergency": "Dit hold blev fastfrosset, fordi saldoen manglede penge til lønnen ved to sæsonskifter i træk. Frysningen ophæves ved et sæsonskifte, hvor gælden, uden den lånerente der blev bogført ved skiftet, er på eller under divisionens loft, og saldoen ikke har manglet penge til lønnen ved både det skifte og skiftet før. Et skifte med daglig løn eller ingen løn at betale tæller som et skifte uden mangel.",
     "loanGateRaceDaysOnly": "Nye hold skal have kørt {minRaceDays} løbsdag(e) før de kan optage lån. I har kørt {raceDaysRun} indtil videre.",
     "loanGateAccountAgeOnly": "Nye hold skal være {minAccountAgeDays} dag(e) gamle før de kan optage lån. Jeres hold er lige nu {accountAgeDays} dag(e) gammelt.",
     "loanGateEither": "Nye hold skal have kørt {minRaceDays} løbsdag(e) eller være {minAccountAgeDays} dag(e) gamle før de kan optage lån. I har kørt {raceDaysRun} indtil videre, og jeres hold er {accountAgeDays} dag(e) gammelt."

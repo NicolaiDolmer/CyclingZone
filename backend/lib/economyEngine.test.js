@@ -503,14 +503,22 @@ function createSeasonEndSupabase({
                   order(orderColumn, orderOptions) {
                     assert.equal(orderColumn, "created_at");
                     assert.deepEqual(orderOptions, { ascending: false });
+                    const limit = (limitValue) => {
+                      assert.equal(limitValue, 3);
+                      return Promise.resolve({
+                        data: [],
+                        error: null,
+                      });
+                    };
                     return {
-                      limit(limitValue) {
-                        assert.equal(limitValue, 3);
-                        return Promise.resolve({
-                          data: [],
-                          error: null,
-                        });
+                      // #9603 · id som andennøgle, så rækker med samme created_at vælges ens.
+                      order(secondColumn, secondOptions) {
+                        assert.equal(secondColumn, "id");
+                        assert.deepEqual(secondOptions, { ascending: false });
+                        state.recentSnapshotsTieBreak = secondColumn;
+                        return { limit };
                       },
+                      limit,
                     };
                   },
                 };
@@ -8011,7 +8019,59 @@ test("#2976 · tvangssalget står ved magt selv om salgs-beskeden fejler", async
 
 // Multi-hold-mock for processSeasonEnd. Samme princip som
 // createMultiTeamPayrollSupabase, men for de tabeller saeson-slut roerer.
-function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotificationForUserIds = [] }) {
+// #9603 · Valgfrit `snapshotStore`: board_plan_snapshots som en lille tabel, der
+// HONORERER filtrene (eq/neq/gte/in), sorteringen og limit, og som upsert'en skriver
+// i. Uden den er tabellen tom, som før.
+function createSnapshotStoreTable(store) {
+  let clock = Date.parse("2026-12-26T18:00:00Z");
+  const builder = () => {
+    const filters = [];
+    const orders = [];
+    let max = Infinity;
+    const run = () => {
+      let rows = store.filter((row) => filters.every((f) => f(row)));
+      rows = [...rows].sort((a, b) => {
+        for (const { column, ascending } of orders) {
+          const av = a[column] ?? null;
+          const bv = b[column] ?? null;
+          if (av === bv) continue;
+          // Postgres: NULLS LAST ved ASC, NULLS FIRST ved DESC.
+          if (av === null) return ascending ? 1 : -1;
+          if (bv === null) return ascending ? -1 : 1;
+          return (av < bv ? -1 : 1) * (ascending ? 1 : -1);
+        }
+        return 0;
+      });
+      return { data: rows.slice(0, max).map((row) => ({ ...row })), error: null };
+    };
+    const q = {
+      select: () => q,
+      eq: (column, value) => { filters.push((row) => row[column] === value); return q; },
+      neq: (column, value) => { filters.push((row) => row[column] != null && row[column] !== value); return q; },
+      gte: (column, value) => { filters.push((row) => row[column] != null && row[column] >= value); return q; },
+      in: (column, values) => { filters.push((row) => values.includes(row[column])); return q; },
+      order: (column, options = {}) => { orders.push({ column, ascending: options.ascending !== false }); return q; },
+      limit: (n) => { max = n; return Promise.resolve(run()); },
+      range: (from, to) => Promise.resolve({ data: run().data.slice(from, to + 1), error: null }),
+      then: (res, rej) => Promise.resolve(run()).then(res, rej),
+    };
+    return q;
+  };
+  return {
+    select: () => builder(),
+    upsert(payload, options) {
+      assert.deepEqual(options, { onConflict: "board_id,season_id" });
+      clock += 1000;
+      const row = { id: `snap-${store.length + 1}`, created_at: new Date(clock).toISOString(), ...payload };
+      const existing = store.findIndex((r) => r.board_id === payload.board_id && r.season_id === payload.season_id);
+      if (existing >= 0) store[existing] = { ...store[existing], ...payload };
+      else store.push(row);
+      return Promise.resolve({ error: null });
+    },
+  };
+}
+
+function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotificationForUserIds = [], snapshotStore = null }) {
   const notifications = [];
   const boardUpdates = [];
   const fail = new Set(failNotificationForUserIds);
@@ -8074,6 +8134,7 @@ function createMultiTeamSeasonEndSupabase({ teams, boards, standings, failNotifi
             },
           };
         case "board_plan_snapshots":
+          if (snapshotStore) return createSnapshotStoreTable(snapshotStore);
           return { select: () => chain([], []), upsert: () => Promise.resolve({ error: null }) };
         case "loans":
           // .select("id", { count: "exact", head: true }).eq().eq() → { count }
@@ -8370,3 +8431,73 @@ function noWaitingReleases() {
   const q = { select: () => q, eq: () => q, order: () => q, range: async () => ({ data: [], error: null }) };
   return q;
 }
+
+// #9603 punkt 3 · Hele processSeasonEnd for ét hold med 1-, 3- og 5-årsplan.
+// Sæsonslut evaluerer planerne én ad gangen og skriver hver plans snapshot, før
+// den næste evalueres. Dommen må ikke afhænge af, hvilken plan der kommer først:
+// hver plan skal se de samme tre snapshots fra TIDLIGERE sæsoner (#8118/#9601).
+// Fake-tabellen honorerer filtre og sortering og modtager sæsonens upserts, så
+// en loader uden sæsonfilter ville læse en søsterplans række fra samme sæson.
+test("#9603 · sæsonslut-dommen for et hold med 1-, 3- og 5-årsplan afhænger ikke af planernes rækkefølge", async () => {
+  const teamId = "team-multi";
+  const teams = [{
+    id: teamId, name: "Tre Planer FC", is_ai: false, user_id: "user-multi",
+    balance: 438000, sponsor_income: 240000, division: 3,
+  }];
+  const goals = [
+    { type: "top_n_finish", target: 6, label: "Top 6", satisfaction_bonus: 10, satisfaction_penalty: 5 },
+    { type: "stage_wins", target: 2, label: "2 etapesejre", satisfaction_bonus: 5, satisfaction_penalty: 5 },
+  ];
+  const board = (planType, seasonsCompleted) => ({
+    id: `board-${planType}`, team_id: teamId, plan_type: planType, focus: "balanced",
+    satisfaction: 50, season_start_satisfaction: 50, season_start_anchor_season_id: "season-5",
+    budget_modifier: 1.0, current_goals: goals, negotiation_status: "completed",
+    seasons_completed: seasonsCompleted, cumulative_stage_wins: 0, cumulative_gc_wins: 0,
+    plan_start_season_number: 5 - seasonsCompleted, plan_start_sponsor_income: 240000,
+  });
+  const boards = [board("1yr", 0), board("3yr", 1), board("5yr", 3)];
+  const standings = [{
+    season_id: "season-5", team_id: teamId, division: 3, league_division_id: null,
+    total_points: 120, rank_in_division: 4, stage_wins: 3, gc_wins: 0,
+    team: { id: teamId, is_ai: false },
+  }];
+  // Tidligere sæsoner: svage år, så en lånt stærk søsterrække fra S5 ville flytte dommen.
+  const history = () => [
+    { id: "h1", team_id: teamId, board_id: "board-5yr", season_id: "season-3", season_number: 3, season_within_plan: 2, goals_met: 0, goals_total: 4, satisfaction_delta: -12, created_at: "2026-09-27T18:00:00.000Z" },
+    { id: "h2", team_id: teamId, board_id: "board-5yr", season_id: "season-4", season_number: 4, season_within_plan: 3, goals_met: 1, goals_total: 4, satisfaction_delta: -9, created_at: "2026-10-25T18:00:00.000Z" },
+    { id: "h3", team_id: teamId, board_id: "board-3yr", season_id: "season-4", season_number: 4, season_within_plan: 1, goals_met: 0, goals_total: 3, satisfaction_delta: -10, created_at: "2026-10-25T18:00:01.000Z" },
+  ];
+
+  async function runWith(orderedBoards) {
+    const store = history();
+    const ctx = createMultiTeamSeasonEndSupabase({
+      teams, boards: orderedBoards.map((b) => structuredClone(b)), standings, snapshotStore: store,
+    });
+    await processSeasonEnd("season-5", {
+      supabase: ctx.supabase,
+      ...baseDeps(),
+      boardTestMode: false,
+      isSeasonEndDivisionMovementSkipped: async () => true,
+      captureException: () => {},
+    });
+    const verdicts = {};
+    for (const { id, payload } of ctx.boardUpdates) {
+      if ("satisfaction" in payload && !(id in verdicts)) verdicts[id] = payload.satisfaction;
+    }
+    const written = Object.fromEntries(store
+      .filter((row) => row.season_id === "season-5")
+      .map((row) => [row.board_id, row.satisfaction_delta]));
+    return { verdicts, written };
+  }
+
+  const forward = await runWith(boards);
+  const backward = await runWith([...boards].reverse());
+  const shuffled = await runWith([boards[1], boards[2], boards[0]]);
+
+  assert.deepEqual(Object.keys(forward.verdicts).sort(), ["board-1yr", "board-3yr", "board-5yr"], "alle tre planer dømmes");
+  assert.deepEqual(Object.keys(forward.written).sort(), ["board-1yr", "board-3yr", "board-5yr"], "alle tre skriver sæsonens snapshot");
+  assert.deepEqual(backward.verdicts, forward.verdicts, "omvendt rækkefølge giver samme dom");
+  assert.deepEqual(shuffled.verdicts, forward.verdicts, "blandet rækkefølge giver samme dom");
+  assert.deepEqual(backward.written, forward.written);
+  assert.deepEqual(shuffled.written, forward.written);
+});

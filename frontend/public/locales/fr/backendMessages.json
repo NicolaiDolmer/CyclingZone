@@ -64,7 +64,7 @@
       "emergencyLoan": "Emprunt d'urgence",
       "bonus": "Prime de division",
       "interest": "Intérêts",
-      "adminAdjustment": "Ajustement admin"
+      "adminAdjustment": "Correction par les administrateurs du jeu"
     },
     "divisionAdjustment": "Ajustement de division · contrat tarifé pour la division {signedDivision}, course en division {currentDivision}"
   },
@@ -754,7 +754,7 @@
     },
     "squadEnforced": {
       "title": "Taille d'effectif imposée",
-      "message": "{purchasedCount, plural, =0 {} one {Achat automatique de # coureur : {purchasedNames}\n} other {Achat automatique de # coureurs : {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# coureur rejoindra l'équipe une fois sa course par étapes en cours terminée : {deferredNames}\n} other {# coureurs rejoindront l'équipe une fois leur course par étapes en cours terminée : {deferredNames}\n}}{soldCount, plural, =0 {} one {Vente automatique de # coureur : {soldNames}\n} other {Vente automatique de # coureurs : {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# coureur dans une course par étapes en cours sera vendu après la course à la place\n} other {# coureurs dans une course par étapes en cours seront vendus après la course à la place\n}}Amende : {fine} CZ$ · Déduction : {points} points"
+      "message": "{purchasedCount, plural, =0 {} one {Achat automatique de # coureur : {purchasedNames}\n} other {Achat automatique de # coureurs : {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# coureur rejoindra l'équipe une fois sa course par étapes en cours terminée : {deferredNames}\n} other {# coureurs rejoindront l'équipe une fois leur course par étapes en cours terminée : {deferredNames}\n}}{soldCount, plural, =0 {} one {Vente automatique de # coureur : {soldNames}\n} other {Vente automatique de # coureurs : {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# coureur dans une course par étapes en cours sera vendu après la course à la place\n} other {# coureurs dans une course par étapes en cours seront vendus après la course à la place\n}}{salesDeferredAuctionCount, plural, =0 {} one {# coureur est aux enchères et sera vendu plus tard\n} other {# coureurs sont aux enchères et seront vendus plus tard\n}}Amende : {fine} CZ$ · Déduction : {points} points"
     },
     "digest": {
       "boardMeeting": {
@@ -809,6 +809,10 @@
     "boardSalaryCap": "Plafond salarial fixé par la direction ({cap} CZ$). Tu ne peux pas augmenter le salaire total de l'équipe. Vends d'abord un coureur.",
     "squadFineDeducted": "Amende : {fineAmount} CZ$ · Déduction : {penaltyPoints} points",
     "debtCapReached": "Plafond de dette de {ceiling} CZ$ atteint pour cette division",
+    "loanMarketPaused": "Le marché est en pause, tu ne peux donc pas prendre de prêt pour l'instant.",
+    "loanTeamFrozen": "Ton équipe est gelée, tu ne peux donc pas prendre de nouveau prêt pour l'instant.",
+    "loanTeamFrozenDebt": "Ton équipe a été gelée lors d'un changement de saison car sa dette, sans compter les intérêts de prêt comptabilisés à ce changement, dépassait le plafond de la division. Le gel est levé lors d'un changement de saison où ta dette, comptée de la même façon, est au plafond ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent.",
+    "loanTeamFrozenEmergency": "Ton équipe a été gelée car son solde a manqué d'argent pour les salaires lors de deux changements de saison de suite. Le gel est levé lors d'un changement de saison où ta dette, sans compter les intérêts de prêt comptabilisés à ce changement, est au plafond de la division ou en dessous, et où ton solde n'a pas manqué d'argent pour les salaires à la fois à ce changement et au précédent. Un changement avec salaire quotidien ou sans salaires à payer compte comme un changement sans manque.",
     "loanGateRaceDaysOnly": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici.",
     "loanGateAccountAgeOnly": "Les nouvelles équipes doivent avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Ton équipe a actuellement {accountAgeDays} jour(s).",
     "loanGateEither": "Les nouvelles équipes doivent disputer {minRaceDays} jour(s) de course ou avoir {minAccountAgeDays} jour(s) d'existence avant de souscrire un emprunt. Tu en as disputé {raceDaysRun} jusqu'ici, et ton équipe a {accountAgeDays} jour(s)."

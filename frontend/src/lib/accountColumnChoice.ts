@@ -13,7 +13,7 @@ import { useCallback, useMemo, useState } from "react";
 import { UI_PREF_STRING_MAX, updateUiPref, useUiPref, useUiPrefKnown } from "./userUiPrefs.ts";
 import type { UiPrefKey } from "./userUiPrefs.ts";
 
-type StringPrefKey = Extract<UiPrefKey, "table_hidden_columns_rider_database">;
+type StringPrefKey = Extract<UiPrefKey, "table_hidden_columns_rider_database" | "table_hidden_columns_watchlist" | "table_hidden_columns_team_profile">;
 
 /** Gemt tekst → skjulte nøgler, kun dem der findes i kolonnesættet. */
 export function parseHiddenColumns(raw: string | null | undefined, allKeys: readonly string[]): Set<string> {
@@ -74,7 +74,7 @@ export interface AccountColumnChoice {
   hidden: Set<string>;
   visible: Set<string>;
   toggle: (key: string) => void;
-  /** #9329: sæt hele det skjulte sæt (kolonnearkets «Vis alle» / «Skjul alle» pr. gruppe). */
+  /** #9329: flet kolonnearkets ændringer ind i kontoens seneste valg. */
   setHidden: (next: Set<string>) => void;
   showAll: () => void;
   hideAll: () => void;
@@ -85,13 +85,14 @@ export function useAccountColumnChoice(
   allKeys: readonly string[],
   legacyVisibleKey: string | null = null,
   enabled = true,
+  defaultHidden?: ReadonlySet<string>,
 ): AccountColumnChoice {
   // enabled = false: ingen GET /api/me/ui-prefs (flaget slukket = som main, også på netværket).
   const [stored] = useUiPref(prefKey, "", enabled);
   const known = useUiPrefKnown(prefKey);
   const keysSignature = allKeys.join(",");
   // Læses én gang: det gamle valg er kun et startpunkt.
-  const [legacy] = useState(() => legacyHiddenColumns(defaultStorage(), legacyVisibleKey, allKeys));
+  const [legacy] = useState(() => legacyHiddenColumns(defaultStorage(), legacyVisibleKey, allKeys) ?? defaultHidden);
   const hidden = useMemo(
     () => (known ? parseHiddenColumns(stored, keysSignature.split(",")) : new Set(legacy ?? [])),
     [known, stored, legacy, keysSignature],
@@ -108,7 +109,18 @@ export function useAccountColumnChoice(
     },
     [prefKey, keysSignature, legacy],
   );
-  const write = useCallback((next: Set<string>) => change(() => next), [change]);
+  // En forsinket GET eller 409 kan give et andet udgangspunkt end det viste.
+  // Genafspil kun forskellen fra arket, så andre enheders valg overlever.
+  const setHidden = useCallback((next: Set<string>) => {
+    const changed = keysSignature.split(",").filter(key => hidden.has(key) !== next.has(key));
+    change(now => {
+      for (const key of changed) {
+        if (next.has(key)) now.add(key);
+        else now.delete(key);
+      }
+      return now;
+    });
+  }, [change, hidden, keysSignature]);
   const toggle = useCallback(
     (key: string) => {
       const hide = !hidden.has(key);
@@ -121,8 +133,8 @@ export function useAccountColumnChoice(
     },
     [hidden, change],
   );
-  const showAll = useCallback(() => write(new Set()), [write]);
-  const hideAll = useCallback(() => write(new Set(keysSignature.split(","))), [write, keysSignature]);
+  const showAll = useCallback(() => change(() => new Set()), [change]);
+  const hideAll = useCallback(() => change(() => new Set(keysSignature.split(","))), [change, keysSignature]);
 
-  return { hidden, visible, toggle, setHidden: write, showAll, hideAll };
+  return { hidden, visible, toggle, setHidden, showAll, hideAll };
 }

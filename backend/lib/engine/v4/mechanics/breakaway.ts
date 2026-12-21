@@ -2039,7 +2039,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   const gcSetup = gcContext && (breakawayGroups.length > 0 || anyReacting) ? gcReactionSetup(state, ctx, gcContext) : null;
   if (breakawayGroups.length === 0) {
     if (!gcSetup) return { state, events };
-    const finished = finishGcReactions({ setup: gcSetup, before: state.riders, after: state.riders, prior: state.team_reactions, km: round2(ctx.segment.to_km), lastSegment: ctx.segmentIndex === ctx.route.segments.length - 1 });
+    const finished = finishGcReactions({ setup: gcSetup, before: state.riders, after: state.riders, prior: state.team_reactions, km: round2(ctx.segment.to_km), lastSegment: !ctx.intermediateDescent8828 && ctx.segmentIndex === ctx.route.segments.length - 1 });
     if (!finished.teamReactions) return { state, events: finished.events };
     return { state: { ...state, team_reactions: finished.teamReactions }, events: finished.events };
   }
@@ -2062,7 +2062,7 @@ function progressChase(state: EngineState, ctx: BreakawayHookContext): SegmentHo
   let groups = state.groups;
   let changed = false;
 
-  const isLastSegment = ctx.segmentIndex === ctx.route.segments.length - 1;
+  const isLastSegment = !ctx.intermediateDescent8828 && ctx.segmentIndex === ctx.route.segments.length - 1;
   // #6200 (KUN official_times_v3): paa nedkoerslen mod maal og stykket uden stigning
   // efter den gaelder loftet fra toppen til segmentets slutning (km fra toppen).
   // null = ikke en v3-nedkoerselsfinale (alle aeldre revisioner som foer).
@@ -2641,7 +2641,7 @@ export const breakawayHook: BreakawayHook = (state: EngineState, ctx: BreakawayH
   // #6185 del 2 (KUN orders_gc_v3): motoren melder selv "sat af fra udbruddet" (chaseGroup.ts).
   const reported = ctx.ordersGcV3 === true ? withBreakawayDrops(result, round2(ctx.segment.to_km)) : result;
   // #6368 (KUN s5_profiles_v1): det sene soloangreb som motoradfaerd (mechanics/lateAttack.ts).
-  if (ctx.s5ProfilesV1 !== true) return reported;
+  if (ctx.s5ProfilesV1 !== true || ctx.intermediateDescent8828) return reported;
   const attack = lateAttack(reported.state, ctx);
   return attack.events.length === 0 ? reported : { state: attack.state, events: [...reported.events, ...attack.events] };
 };

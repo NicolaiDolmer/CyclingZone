@@ -64,7 +64,7 @@
       "emergencyLoan": "Emergency loan",
       "bonus": "Division bonus",
       "interest": "Interest",
-      "adminAdjustment": "Admin adjustment"
+      "adminAdjustment": "Correction by the game's administrators"
     },
     "divisionAdjustment": "Division adjustment · deal priced for Division {signedDivision}, racing in Division {currentDivision}"
   },
@@ -754,7 +754,7 @@
     },
     "squadEnforced": {
       "title": "Squad size enforced",
-      "message": "{purchasedCount, plural, =0 {} one {Auto-purchased # rider: {purchasedNames}\n} other {Auto-purchased # riders: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rider will join the team once their ongoing stage race finishes: {deferredNames}\n} other {# riders will join the team once their ongoing stage race finishes: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-sold # rider: {soldNames}\n} other {Auto-sold # riders: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rider in an ongoing stage race will be sold after the race instead\n} other {# riders in an ongoing stage race will be sold after the race instead\n}}Fine: {fine} CZ$ · Deduction: {points} points"
+      "message": "{purchasedCount, plural, =0 {} one {Auto-purchased # rider: {purchasedNames}\n} other {Auto-purchased # riders: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# rider will join the team once their ongoing stage race finishes: {deferredNames}\n} other {# riders will join the team once their ongoing stage race finishes: {deferredNames}\n}}{soldCount, plural, =0 {} one {Auto-sold # rider: {soldNames}\n} other {Auto-sold # riders: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# rider in an ongoing stage race will be sold after the race instead\n} other {# riders in an ongoing stage race will be sold after the race instead\n}}{salesDeferredAuctionCount, plural, =0 {} one {# rider is on auction and will be sold later instead\n} other {# riders are on auction and will be sold later instead\n}}Fine: {fine} CZ$ · Deduction: {points} points"
     },
     "digest": {
       "boardMeeting": {
@@ -809,6 +809,10 @@
     "boardSalaryCap": "Salary cap set by the board ({cap} CZ$). You cannot increase the team's total salary. Sell a rider first.",
     "squadFineDeducted": "Fine: {fineAmount} CZ$ · Deduction: {penaltyPoints} points",
     "debtCapReached": "Debt cap of {ceiling} CZ$ reached for this division",
+    "loanMarketPaused": "The market is paused, so you can't take a loan right now.",
+    "loanTeamFrozen": "Your team is frozen, so you can't take a new loan right now.",
+    "loanTeamFrozenDebt": "Your team was frozen at a season change because its debt, not counting the loan interest booked at that change, was over the division ceiling. The freeze lifts at a season change where your debt, counted the same way, is at or under the ceiling, and your balance did not fall short of the wages at both that change and the one before.",
+    "loanTeamFrozenEmergency": "Your team was frozen because its balance fell short of the wages at two season changes in a row. The freeze lifts at a season change where your debt, not counting the loan interest booked at that change, is at or under the division ceiling, and your balance did not fall short of the wages at both that change and the one before. A change with daily wages or no wages to pay counts as no shortfall.",
     "loanGateRaceDaysOnly": "New teams must run {minRaceDays} race day(s) before taking a loan. You've run {raceDaysRun} so far.",
     "loanGateAccountAgeOnly": "New teams must be {minAccountAgeDays} day(s) old before taking a loan. Your team is currently {accountAgeDays} day(s) old.",
     "loanGateEither": "New teams must run {minRaceDays} race day(s) or be {minAccountAgeDays} day(s) old before taking a loan. You've run {raceDaysRun} so far, and your team is {accountAgeDays} day(s) old."

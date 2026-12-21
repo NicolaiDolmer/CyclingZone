@@ -1,0 +1,24 @@
+{
+  "version": "7.667",
+  "date": "2026-12-21",
+  "changes": [
+    {
+      "category": "improved",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Training",
+      "area": "training",
+      "en": {
+        "title": "Training: race days are no longer shown as locked",
+        "body": "On a race day, Today's load now shows a dash instead of a locked race label, and the stage sits among the day's sessions without a lock. You can still change the rest of the day's training."
+      },
+      "da": {
+        "title": "Træning: løbsdage vises ikke længere som låste",
+        "body": "På en løbsdag viser Dagens belastning nu en streg i stedet for en låst løbsmarkering, og etapen står blandt dagens pas uden lås. Resten af dagens træning kan du stadig ændre."
+      },
+      "refs": [
+        9631
+      ]
+    }
+  ]
+}

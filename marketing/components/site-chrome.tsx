@@ -8,6 +8,7 @@
 
 import { buttonClass } from "./landing/button-styles";
 import { AppLink } from "./app-link";
+import { guidePaths } from "./guide-copy";
 import enLanding from "../locales/en/landing.json";
 import daLanding from "../locales/da/landing.json";
 
@@ -21,6 +22,7 @@ type Lang = "en" | "da";
 // (${APP}), da disse sider ikke selv kender frontendens router.
 const EXPLORE_LINKS: Array<{ key: keyof typeof enLanding.footer.explore; en: string; da: string }> = [
   { key: "howItWorks", en: "/how-it-works", da: "/da/saadan-fungerer-det" },
+  { key: "starterGuide", ...guidePaths },
   { key: "compare", en: "/pro-cycling-manager-alternative", da: "/da/pro-cycling-manager-alternativ" },
   { key: "help", en: `${APP}/help`, da: `${APP}/help` },
   { key: "rules", en: `${APP}/rules`, da: `${APP}/rules` },
@@ -106,12 +108,14 @@ export function SiteHeader({
   homePaths,
   howItWorksPaths,
   comparePaths,
+  languagePaths = homePaths,
 }: {
   lang: Lang;
   nav: NavCopy;
   homePaths: PathPair;
   howItWorksPaths: PathPair;
   comparePaths: PathPair;
+  languagePaths?: PathPair;
 }) {
   const navLinks: Array<{ label: string; paths: PathPair }> = [
     { label: nav.home, paths: homePaths },
@@ -148,8 +152,8 @@ export function SiteHeader({
               <LanguageToggle
                 lang={lang}
                 label={nav.languageLabel}
-                hrefEn={homePaths.en === "/" ? "/" : homePaths.en}
-                hrefDa={homePaths.da}
+                hrefEn={languagePaths.en}
+                hrefDa={languagePaths.da}
               />
             </div>
             <AppLink href={`${APP}/login`} className={`${buttonClass({ variant: "ghost", size: "sm" })} whitespace-nowrap`}>

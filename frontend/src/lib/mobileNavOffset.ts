@@ -53,12 +53,22 @@ export function useMobileNavOffset(ref: RefObject<HTMLElement | null>): void {
     const measure = () => publishMobileNavOffset(root, el.getBoundingClientRect().height);
     measure();
     let observer: ResizeObserver | null = null;
+    let frame: number | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(measure);
+      // Offsettet ændrer bl.a. tabelrammens højde. Skriv uden for den igangværende
+      // målerunde, så WebKit kan levere alle størrelsesændringer ved skift af bredde.
+      observer = new ResizeObserver(() => {
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          measure();
+        });
+      });
       observer.observe(el);
     }
     return () => {
       observer?.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
       clearMobileNavOffset(root);
     };
   }, [ref]);

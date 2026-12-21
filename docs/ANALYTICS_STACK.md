@@ -86,7 +86,7 @@ Valget gemmes to steder: `localStorage["cz_consent_v1"]` og `users.consent_prefe
 | web-vitals til GA4 | samme | `frontend/src/lib/webVitalsIntegration.jsx` |
 | web-vitals anonymt til PostHog | samme, plus `VITE_POSTHOG_KEY` | `frontend/src/lib/webVitalsIntegration.jsx`, `frontend/src/lib/webVitalsAnon.ts` |
 | **PostHog** (klient) | **Kører for alle UNDTAGEN aktivt afviste, admin og testkonti** (ejer 6/10, #7811; `isInternalPosthogUser` kræver rolle og holdopslag før identify): `isPosthogAllowed()` er falsk kun når et BESVARET samtykke har `analytics !== true`. Ubesvaret banner = kører, cookieløst. Den mest restriktive af lokal værdi og DB-værdi (`users.consent_preferences`) gælder: en afvisning ét af stederne lukker, også mens DB-skrivningen efter et klik på "afvis" stadig er undervejs. Afvisning undervejs = `optOut()` med det samme. Plus `import.meta.env.PROD` og `VITE_POSTHOG_KEY`. Intet nyt banner | `frontend/src/lib/posthogClient.js`, `frontend/src/lib/posthogIntegration.jsx` |
-| `player_events` (klient) | `hasAnalyticsConsent()` læser `localStorage["cz_consent_v1"]` direkte. **Uændret af PostHog-gaten:** Postgres-skrivningen kræver stadig et aktivt ja; kun PostHog-spejlingen i `logEvent.js` følger PostHog-gaten | `frontend/src/lib/logEvent.js` (`activeSinks()`) |
+| `player_events` (klient) | `hasAnalyticsConsent()` kræver et gemt ja og respekterer straks et nej i hukommelsen. Mens Web Locks venter, har hvert afslag sin egen markør i localStorage. En accept kan kun rydde ældre markører, der fandtes ved klikket, og først efter en vellykket skrivning. Ved ens eller ukendte tidspunkter vinder afslaget. Kun PostHog-spejlingen følger PostHog-gaten. | `frontend/src/lib/consent.jsx` og `frontend/src/lib/logEvent.js` |
 | PostHog (server, `first_race_with_own_squad`) | Env `POSTHOG_PROJECT_KEY` på backend ([#6278](https://github.com/NicolaiDolmer/CyclingZone/issues/6278)), aktiv afvisning filtreres før afsendelse | `backend/lib/posthogServer.ts` læser konti med en ny milepæl i `signup_attribution` og spejler source/medium/campaign/content som event-properties og `$set_once`. Uden en række eller ved læsefejl sendes milepælen uden kampagne. |
 | Sentry | **ingen gate** | `frontend/src/lib/sentry.jsx`, `backend/instrument.mjs` |
 | Traffic beacon | **ingen gate** (cookie-fri, storage-less, kun offentlige sider) | `frontend/src/lib/trafficBeacon.js` |
@@ -210,7 +210,17 @@ Navne med præfikset `feature_` grupperes af `get_sprint_metrics` som "top featu
 | `feature_rider_palmares_tab_opened` | ja | `RiderStatsPage.jsx:1979` | Palmares-fanen |
 | `feature_rider_interest_tab_opened` | ja | `RiderStatsPage.jsx:1980` | Interesse-fanen |
 | `feature_board_consequences_panel_viewed` | ja | `BoardPage.jsx:1382` | Bestyrelsens konsekvens-panel set |
-| `feature_finance_forecast_card_viewed` | ja | `FinancePage.jsx:145` | Økonomi-prognosekortet set |
+| `feature_finance_forecast_card_viewed` | ja | `FinancePage.jsx` | Økonomi-prognosekortet hentet. Fyrer igen ved hver ny horisont |
+| `finance_viewed` | ja | `financeEvents.ts` | Økonomi åbnet, én gang pr. besøg. Bærer `{device, tab, from[, notification]}`. `from`: `menu`, `dashboard`, `inbox`, `team`, `board`, `season_end`, `other` (andet klik i spillet) eller `direct` (genindlæst, tilbage eller link udefra). Ved `inbox` er `notification` beskedens type, fx `sponsor_paid` (Sponsorudbetaling) ([#4025](https://github.com/NicolaiDolmer/CyclingZone/issues/4025)) |
+| `finance_tab_opened` | ja | `financeEvents.ts` | Spilleren skiftede fane på Økonomi. Bærer `{tab, device}`. Den første fane står i `finance_viewed` |
+| `finance_forecast_viewed` | ja | `financeEvents.ts` | Prognosekortet vist, én gang pr. besøg. Bærer `{device}`. Brug denne til før og efter; `feature_finance_forecast_card_viewed` tæller hver hentning |
+| `finance_horizon_changed` | ja | `financeEvents.ts` | Antal sæsoner i prognosen ændret. Bærer `{seasons, device}` |
+| `finance_column_toggled` | ja | `financeEvents.ts` | Skift mellem denne og næste sæson i prognosen (kun på telefon). Bærer `{column}` |
+| `finance_tour_started` | ja | `financeEvents.ts` | "Vis mig rundt" trykket på Økonomi. Bærer `{device}` |
+| `finance_tour_finished` | ja | `financeEvents.ts` | Rundvisningen på Økonomi sluttede. Bærer `{outcome, step, device}`, hvor `outcome` er `completed` eller `skipped` |
+| `finance_history_filtered` | ja | `financeEvents.ts` | Filter brugt på fanen Historik. Bærer `{filter, value}`: sæson som `all`, `active` eller `past`, ellers kategoriens nøgle |
+| `finance_loan_started` | ja | `financeEvents.ts` | Første beløb skrevet i låneformularen. Bærer `{type}` |
+| `finance_loan_confirmed` | ja | `financeEvents.ts` | Lånet er oprettet. Bærer `{type}`, aldrig beløbet |
 | `feature_dayform_line_viewed` | ja | `RaceDetailPage.jsx:1609` | Etaperesultat set med mindst én egen dagsform-replik synlig |
 | `feature_hall_of_fame_opened` | ja | `HallOfFamePage.jsx:103` | Hall of Fame åbnet. **Ingen events siden 19/6** |
 | `feature_board_meeting_opened` | ja | `AnnualMeetingPage.jsx:63` | Årsmødet åbnet med et mandat |
