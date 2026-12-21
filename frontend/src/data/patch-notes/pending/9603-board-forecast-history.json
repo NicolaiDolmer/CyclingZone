@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Board",
+      "area": "board",
+      "en": {
+        "title": "Board forecast matches the season-end verdict",
+        "body": "The board's forecast during the season now weighs your earlier seasons across all your plans, the same way the verdict does at season end. A new plan next to a running one no longer shows a forecast that changes at the finish."
+      },
+      "da": {
+        "title": "Bestyrelsens prognose passer til dommen ved sæsonslut",
+        "body": "Bestyrelsens prognose i løbet af sæsonen vægter nu dine tidligere sæsoner på tværs af alle dine planer, ligesom dommen gør ved sæsonslut. En ny plan ved siden af en løbende viser ikke længere en prognose, der ændrer sig til sidst."
+      },
+      "refs": [9603]
+    }
+  ]
+}
