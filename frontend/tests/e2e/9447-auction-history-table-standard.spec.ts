@@ -604,25 +604,51 @@ test.describe("tællere og beløb følger rækkerne", () => {
     await expect.poll(() => totalsCalls.length).toBe(4);
   });
 
-  test("fejler genhentningen af tallene, viser siden fejlen med «Prøv igen» i stedet for gamle tal", async ({ page }) => {
-    const data = buildHistory(34);
-    const totalsCalls = countTotals(page);
-    const totalsFail = { on: false };
-    await openLoaded(page, true, { failTotals: () => totalsFail.on }, data);
-    const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
-    await expect(boughtFilter(page, won)).toBeVisible();
-    addLatePurchase(data);
-    totalsFail.on = true;
-    await filterButton(page, /^Købt/i).click();
-    const retry = page.getByRole("button", { name: DA.loadError.retry });
+  for (const tableSwitch of [false, true]) {
+    test(`${tableSwitch ? "tændt" : "slukket"} kontakt: fejler tallene efter et filterskift, bliver listen stående uden gamle tal, og «Prøv igen» henter kun tallene`, async ({ page }) => {
+      const data = buildHistory(34);
+      const totalsCalls = countTotals(page);
+      const rowsCalls: string[] = [];
+      page.on("request", (request) => { if (request.method() === "GET" && isRowsRequest(request.url())) rowsCalls.push(request.url()); });
+      const totalsFail = { on: false };
+      await openLoaded(page, tableSwitch, { failTotals: () => totalsFail.on }, data);
+      const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+      await expect(boughtFilter(page, won)).toBeVisible();
+      // Beløbene står på siden, før tallene fejler.
+      await expect(page.getByText(DA.history.statSpent).first()).toBeVisible();
+      addLatePurchase(data);
+      totalsFail.on = true;
+      await filterButton(page, /^Købt/i).click();
+      const note = page.locator("[data-history-totals-error]");
+      await expect(note).toBeVisible();
+      await expect(note).toContainText(DA.loadError.message);
+      // Listen og filtrene står: rækkerne for Købt er hentet, også det sene køb.
+      await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(won + 1);
+      await expect(page.getByRole("link", { name: "Late Buyer" })).toBeVisible();
+      await expect(filterButton(page, new RegExp(`^${DA.history.statBought}$`, "i"))).toBeVisible();
+      // Ingen gamle tal: hverken antallet i filtrene eller beløbene.
+      await expect(boughtFilter(page, won)).toHaveCount(0);
+      await expect(page.getByText(DA.history.statSpent)).toHaveCount(0);
+      await expect(page.getByText(DA.history.statEarned)).toHaveCount(0);
+      // «Prøv igen» henter kun tallene, ikke rækkerne.
+      const rowsBefore = rowsCalls.length;
+      const totalsBefore = totalsCalls.length;
+      totalsFail.on = false;
+      await note.getByRole("button", { name: DA.loadError.retry }).click();
+      await expect(boughtFilter(page, won + 1)).toBeVisible();
+      await expect(note).toHaveCount(0);
+      await expect(page.getByText(DA.history.statSpent).first()).toBeVisible();
+      await expect.poll(() => totalsCalls.length).toBe(totalsBefore + 2);
+      expect(rowsCalls.length).toBe(rowsBefore);
+    });
+  }
+
+  test("fejler tallene ved første visning, viser siden sin fejlside som før", async ({ page }) => {
+    await openHistory(page, true, { failTotals: () => true });
     await expect(page.getByText(DA.loadError.message)).toBeVisible();
-    await expect(retry).toBeVisible();
-    // Ingen gamle tal: filteret med det gamle antal står der ikke længere.
-    await expect(boughtFilter(page, won)).toHaveCount(0);
-    totalsFail.on = false;
-    await retry.click();
-    await expect(boughtFilter(page, won + 1)).toBeVisible();
-    expect(totalsCalls.length).toBeGreaterThanOrEqual(5);
+    await expect(page.getByRole("button", { name: DA.loadError.retry })).toBeVisible();
+    await expect(page.locator("[data-history-totals-error]")).toHaveCount(0);
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(0);
   });
 
   test("når jeg forlader siden, starter et sent svar ingen nye kald", async ({ page }) => {

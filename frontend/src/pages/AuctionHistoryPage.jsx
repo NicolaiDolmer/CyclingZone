@@ -16,7 +16,7 @@ import { formatNumber, formatDate } from "../lib/intl";
 import {
   Card, Button, EmptyState, ErrorState, GavelIcon, FlameIcon,
   PageHeader, Section, Segmented, SkeletonLines,
-  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon,
+  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, AlertTriangleIcon,
 } from "../components/ui";
 import TableTitleBar from "../components/ui/TableTitleBar.tsx";
 import Badge from "../components/ui/Badge.tsx";
@@ -128,7 +128,7 @@ export default function AuctionHistoryPage() {
   // #246: stats fetched separat så de er korrekte på tværs af pagination —
   // tidligere blev de udregnet fra current page's 30 rækker, hvilket gjorde
   // counters inkonsistente med fane-filteret og misvisende totalt.
-  const [stats, setStats] = useState(/** @type {{period: typeof period, totals?: Awaited<ReturnType<typeof loadHistoryTotals>>, error?: boolean} | null} */ (null));
+  const [stats, setStats] = useState(/** @type {{period: typeof period, totals?: Awaited<ReturnType<typeof loadHistoryTotals>>, error?: boolean, shown?: boolean} | null} */ (null));
   // #256: bud-tal pr. auktion — antal bud + antal forskellige hold der bød.
   // Client-side aggregation af auction_bids (public-read RLS) for de auktioner
   // der er synlige på den aktuelle side. Map: auctionId -> { bids, bidders }.
@@ -212,8 +212,10 @@ export default function AuctionHistoryPage() {
 
   // Self-purchases count on both sides, without any cash flow (#244).
   // #9447: tallene hentes igen, hver gang rækkerne er hentet igen. De gamle tal
-  // står, til de nye er kommet. Fejler en hentning, viser siden fejlen med
-  // «Prøv igen» i stedet for tal, der ikke passer til rækkerne.
+  // står, til de nye er kommet. Fejler en genhentning (siden er vist), bliver
+  // listen stående, tallene forsvinder, og fejlen med «Prøv igen» står på
+  // tallenes plads (shown). Fejler første hentning i perioden, bliver hele
+  // siden en fejlside som før.
   const loadTotals = useCallback(() => {
     if (!myTeamId) return;
     const id = ++totalsRequestRef.current;
@@ -227,7 +229,14 @@ export default function AuctionHistoryPage() {
       .not("current_bidder_id", "is", null));
     loadHistoryTotals(myTeamId, won, sold).then(
       totals => { if (id === totalsRequestRef.current) setStats({ period: forPeriod, totals }); },
-      () => { if (id === totalsRequestRef.current) setStats({ period: forPeriod, error: true }); },
+      () => {
+        if (id !== totalsRequestRef.current) return;
+        setStats(prev => ({
+          period: forPeriod,
+          error: true,
+          shown: prev?.period === forPeriod && Boolean(prev?.totals || prev?.shown),
+        }));
+      },
     );
   }, [myTeamId, period, inPeriod, setStats]);
 
@@ -357,6 +366,18 @@ export default function AuctionHistoryPage() {
 
   const totals = stats?.period === period ? stats?.totals : null;
   const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = totals ?? {};
+  // #9447: tallene fejlede, efter at siden var vist. Ingen gamle tal; sidens
+  // fejltekst og «Prøv igen» (henter kun tallene) står på tallenes plads.
+  const totalsFailed = stats?.period === period && Boolean(stats?.error) && Boolean(stats?.shown);
+  const totalsError = (
+    <div role="alert" data-history-totals-error className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cz-2">
+      <span className="inline-flex items-center gap-1.5">
+        <AlertTriangleIcon size={14} className="shrink-0 text-cz-danger" aria-hidden="true" />
+        {t("auctions:loadError.message")}
+      </span>
+      <Button size="sm" variant="secondary" onClick={loadTotals}>{t("auctions:loadError.retry")}</Button>
+    </div>
+  );
   const seasonPicker = calendar && (
     <div className="relative inline-flex min-h-11 max-w-full items-center gap-0.5 focus-within:ring-2 focus-within:ring-cz-accent">
       <span aria-hidden="true" className="text-xs font-semibold text-cz-1 [overflow-wrap:anywhere] max-[380px]:text-2xs">{selected === "all" ? tFinance("history.allSeasons") : tFinance("history.option", { number: selected })}</span>
@@ -578,12 +599,12 @@ export default function AuctionHistoryPage() {
     onChange: setFilter,
     options: [
       { value: "all", label: t("history.filterAll") },
-      { value: "won", label: t("history.filterBought", { count: myWins }) },
-      { value: "sold", label: t("history.filterSold", { count: mySales }) },
+      { value: "won", label: totalsFailed ? t("history.statBought") : t("history.filterBought", { count: myWins }) },
+      { value: "sold", label: totalsFailed ? t("history.statSold") : t("history.filterSold", { count: mySales }) },
     ],
   };
   const pageCount = Math.ceil(total / PER_PAGE);
-  if (teamError || calendarError || (stats?.period === period && stats?.error)) {
+  if (teamError || calendarError || (stats?.period === period && stats?.error && !stats?.shown)) {
     return <ErrorState description={t("auctions:loadError.message")}
       action={<Button size="sm" variant="secondary" onClick={() => {
         if (teamError) { setTeamError(false); loadMyTeam(); }
@@ -592,7 +613,7 @@ export default function AuctionHistoryPage() {
         setRetry(n => n + 1);
       }}>{t("auctions:loadError.retry")}</Button>} />;
   }
-  if (!totals) return <Section><SkeletonLines lines={6} /></Section>;
+  if (!totals && !totalsFailed) return <Section><SkeletonLines lines={6} /></Section>;
 
   return (
     <div className={standard ? "max-w-[1600px] mx-auto" : "max-w-4xl mx-auto"}>
@@ -610,7 +631,7 @@ export default function AuctionHistoryPage() {
           </header>
           <div className="mb-3 grid grid-cols-[minmax(76px,0.78fr)_repeat(2,minmax(0,1.3fr))] items-center divide-x divide-cz-border rounded-cz border border-cz-border bg-cz-card py-1.5 text-2xs tabular-nums text-cz-2 min-[380px]:text-xs">
             <div className="px-1">{seasonPicker}</div>
-            {[
+            {totalsFailed ? <div className="col-span-2 px-1.5">{totalsError}</div> : [
               [t("history.statBought"), myWins, t("history.statSpent"), totalSpent],
               [t("history.statSold"), mySales, t("history.statEarned"), totalEarned],
             ].map(([label, count, amountLabel, amount]) => (
@@ -636,6 +657,7 @@ export default function AuctionHistoryPage() {
       {/* My stats */}
       {legacy && <>
       {seasonPicker}
+      {totalsFailed ? <div className="mb-5">{totalsError}</div> : (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {[
           { label: t("history.statBought"), value: myWins, color: "text-cz-accent-t" },
@@ -649,6 +671,7 @@ export default function AuctionHistoryPage() {
           </Card>
         ))}
       </div>
+      )}
       </>}
         </>
       )}
@@ -667,7 +690,7 @@ export default function AuctionHistoryPage() {
               <div data-history-controls className="flex flex-wrap items-center justify-between border-b border-cz-border">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 text-xs tabular-nums text-cz-2">
                   {seasonPicker}
-                  {[
+                  {totalsFailed ? <div className="border-s border-cz-border ps-3">{totalsError}</div> : [
                     [t("history.statBought"), myWins, t("history.statSpent"), totalSpent, "text-cz-danger"],
                     [t("history.statSold"), mySales, t("history.statEarned"), totalEarned, "text-cz-success"],
                   ].map(([label, count, amountLabel, amount, color]) => (
