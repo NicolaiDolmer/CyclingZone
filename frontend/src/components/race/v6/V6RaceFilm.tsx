@@ -172,7 +172,9 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   const attackStory = useMemo(() => (timeTrial || !attackStoryOn ? [] : attackStoryFilmLines(narrative.events, {
     timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
   })), [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
-  const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (attackStoryOn ? reportLinesWithAttackStory(storyLines, attackStory) : v6ReportLines(storyLines, attackLines)), [attackStoryOn, storyLines, attackStory, attackLines]);
+  const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (
+    attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : reportLinesWithAttackStory(storyLines, attackStory)
+  ), [attackStoryOn, storyLines, attackStory, attackLines]);
   const chapters = useMemo(() => v6FilmChapters({ distanceKm: D, climbs, sprints: profile?.sprints ?? [], lines: storyLines }), [D, climbs, profile, storyLines]);
   const frames = useMemo(() => wholeStageFrames(story), [story]);
 

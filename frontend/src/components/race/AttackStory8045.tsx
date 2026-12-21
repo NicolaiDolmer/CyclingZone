@@ -39,8 +39,9 @@ export function isAttackStoryLine(line: { kind: string }): line is AttackStoryLi
 }
 
 /** Kontakten for viewerens konto (fejl eller intet svar = slukket). */
-export function useAttackStory8045Enabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
+export function useAttackStory8045Enabled(): boolean | null {
+  // Vis ikke et beregnet angreb i det første billede, mens svaret er på vej.
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   useEffect(() => {
     let alive = true;
     fetchPlayerFeatureFlags().then((flags: Record<string, boolean>) => {
@@ -71,7 +72,7 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   }));
 }
 
-type FilmLine = { kind: string; km: number; riderIds?: readonly string[]; time?: number | null };
+type FilmLine = { kind: string; km: number; riderIds?: readonly string[]; time?: number | null; span?: boolean; count?: number };
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
@@ -80,9 +81,15 @@ type FilmLine = { kind: string; km: number; riderIds?: readonly string[]; time?:
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
-  // Et navngivet finaleangreb findes også blandt filmens almindelige højdepunkter.
-  const other = story.filter((l) => !(l.kind === "attack" && l.riderIds?.length && attack.some((a) =>
-    a.phase === "started" && a.km === l.km && a.time === l.time && l.riderIds?.every((id) => a.rider_ids.includes(id)))));
+  // Erstat kun en enkeltstående observation af samme handling.
+  // Samlede højdepunkter kan også dække andre steder eller ryttere.
+  const other = story.filter((l) => {
+    const ids = l.riderIds;
+    if (l.span || !ids?.length || (l.count != null && l.count > ids.length)) return true;
+    const phase = l.kind === "attack" ? "started" : l.kind === "split" ? "away" : null;
+    return !phase || !attack.some((a) => a.phase === phase && a.km === l.km && a.time === l.time
+      && ids.every((id) => a.rider_ids.includes(id)));
+  });
   return [...other, ...attack]
     .map((line, i) => ({ line, i }))
     .sort((a, b) => a.line.km - b.line.km
@@ -94,13 +101,16 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
 
 type StoryCast = Pick<Cast, "nameOf" | "mine"> & { teamOf?: (id: string) => string | null };
 
+type FilmResult = ResultRow & { team?: { id?: string; name?: string | null } | null };
+
 /** Holdoplysningen skal tilhøre samme rytter og etape som hændelsen. */
-export function attackTeams(rows: readonly ResultRow[], stage: number, stageRace: boolean) {
+export function attackTeams(rows: readonly FilmResult[], stage: number, stageRace: boolean) {
   const names = new Map<string, string | null>();
   for (const row of rows) {
-    if (stageRace ? row.result_type !== "stage" || row.stage_number !== stage : row.result_type !== "gc") continue;
+    if ((row.stage_number ?? 1) !== stage) continue;
+    if (row.result_type !== "stage" && (stageRace || row.result_type !== "gc")) continue;
     const id = row.rider_id;
-    const team = row.rider?.team;
+    const team = row.team ?? row.rider?.team;
     const name = row.team_name?.trim() || (team?.id && team.id === row.team_id ? team.name?.trim() : null);
     if (!id || !name) continue;
     names.set(id, names.has(id) && names.get(id) !== name ? null : name);

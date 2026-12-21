@@ -147,7 +147,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const foot = climb.foot;
   const finishKm = distance ?? climb.crest;
   const topKm = Math.min(climb.crest, finishKm);
-  const atFinish = Math.abs(topKm - finishKm) <= EPS_KM;
+  const atFinish = distance != null && Math.abs(topKm - finishKm) <= EPS_KM;
 
   // #8846: kun offentlige handlinger, aldrig et opgaveskift eller en senere gevinst.
   // Sortér på handlingens eget punkt, også når de ligger i samme segment i loggen.
@@ -207,16 +207,16 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   function onSplit(e) {
     const { source_group_id: src, group_id: grp, cause } = e.params ?? {};
-    if (!validId(src) || !validId(grp) || src === grp) return;
-    const riders = idsOf(e.params.rider_ids);
-    const gap = num(e.params.gap_seconds);
+    const riders = idsOf(e.params?.rider_ids);
+    const gap = num(e.params?.gap_seconds);
     const moved = new Set(riders);
     // climbSelection (#7640) brugte også climb_deficit om et ryk FREM.
     // Et split bagud eller en rytter, der blot blev i front, beviser intet forsøg.
     const forward = gap != null && gap < 0;
     if ((cause === "attack" && (gap == null || gap <= 0)) || (forward && cause === "climb_deficit")) {
-      begin(e, riders.filter((id) => state.get(id)?.phase !== "racing"), src);
+      begin(e, riders.filter((id) => state.get(id)?.phase !== "racing"), validId(src) ? src : null);
     }
+    if (!validId(src) || !validId(grp) || src === grp) return;
     // I #8812 kan knækket og tabet af kontakt være dokumenteret sammen,
     // selv om forsøget mangler. Den neutrale tekst omtaler ikke et angreb.
     if (gap != null && gap > 0) {
@@ -326,7 +326,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (tA == null || tR == null) continue;
       const group = labelOf(road, s.ref);
       if (mine === s.ref) {
-        if (top && !s.away && tA === tR) emit(s, "level", km, tA, { at, group });
+        // Et gruppeur alene placerer ikke rytteren på stregen.
+        if (top && !s.away && personal.has(s.id) && tA === tR) emit(s, "level", km, tA, { at, group });
         continue;
       }
       const gap = tR - tA;

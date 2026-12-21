@@ -89,6 +89,9 @@ test("#8846: straks fulgt, ingen afstand, ingen lånt tid eller udfald fra en af
   assert.deepEqual(starts.map((e) => [e.phase, e.km, e.time]), [["started", 85, null], ["started", 85, 352]]);
   assert.equal(attackStoryLines8045(starts).length, 2);
   assert.deepEqual(attackStory8045([...events, gap(100, "peloton-0", null, 0)], options), starts);
+  assert.deepEqual(attackStory8045([...events, gap(100, "peloton-0", 720, 0)], options), starts);
+  const own = { type: "all_out_gain", km: 100, params: { rider_id: "a", exact_time: null } };
+  assert.deepEqual(attackStory8045([...events, own, gap(100, "peloton-0", 720, 0)], options), starts);
 });
 
 test("#8846: kun faktiske forsøg, aldrig placering, nedkørsel, ugyldigt sted eller passivt split", () => {
@@ -160,6 +163,7 @@ test("#8045 forspring ved hver ægte grænse, vokser og skrumper, og hentet ved 
     gap(95, "peloton-0", 9520, 20),
     { km: 100, type: "group_merged", params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["r1"], exact_km: 98.4, exact_time: 9840 } },
     gap(100, "peloton-0", 10000, 0),
+    { type: "finish", km: 100, params: { exact_time: 10000, top: [{ rider_id: "r2", rank: 1 }] } },
   ];
   const climbs = [{ name: "Climb", crest_km: 100, length_km: 20 }];
   const entries = attackStory8045(events, { timelineVersion: 2, climbs, distanceKm: 100 });
@@ -262,4 +266,22 @@ test("#8045 afstand i minutter og sekunder", () => {
   assert.deepEqual(gapParts8045(48), { minutes: 0, seconds: 48, total: 48 });
   assert.deepEqual(gapParts8045(723.51), { minutes: 12, seconds: 4, total: 724 });
   assert.deepEqual(gapParts8045(-3), { minutes: 0, seconds: 0, total: 0 });
+});
+
+test("#8846: et forsøg uden gruppe og en gammel grænse uden ur låner ikke senere data", () => {
+  const tried = { type: "peloton_splits", km: 90, params: { cause: "attack", rider_ids: ["a"], exact_km: null, exact_time: null } };
+  const later = { type: "all_out_gain", km: 100, params: { rider_id: "a", exact_time: 510 } };
+  const read = (events) => attackStory8045(events, options).map((e) => [e.phase, e.km, e.time]);
+  assert.deepEqual(read([tried, later, gap(90, "peloton-0", 450, 0)]), [["started", 90, null]]);
+  assert.deepEqual(read([{ ...tried, km: null }, later]), []);
+  assert.deepEqual(read([{ ...tried, km: " " }, later]), []);
+});
+
+test("#8846: en navngiven sen handling og dens indhentning har hver sit stempel", () => {
+  const first = { type: "finale_attack", km: 90, params: { kind: "late_attack", rider_id: "a", source_group_id: "peloton-0", group_id: "g", exact_km: 81, exact_time: 400, gained_seconds: 4 } };
+  const merge = { type: "group_merged", km: 90, params: { group_id: "g", into_group_id: "peloton-0", rider_ids: ["a"], exact_km: 86, exact_time: null } };
+  const second = { ...attempt(92, "a", 490) };
+  const entries = attackStory8045([merge, first, second], options);
+  assert.deepEqual(entries.map((e) => [e.phase, e.km, e.time]), [["started", 81, 400], ["away", 81, 400], ["caught", 86, null], ["started", 92, 490]]);
+  assert.notEqual(entries[0].attack_id, entries[3].attack_id);
 });

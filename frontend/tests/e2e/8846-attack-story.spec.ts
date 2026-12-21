@@ -63,6 +63,16 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark", l
   return slider;
 }
 
+async function shot(page: Page, project: string, name: string) {
+  if (process.env.CZ_8846_SHOTS !== "1" || project === "mobile-webkit") return;
+  await page.evaluate(() => document.fonts.ready);
+  const surface = project === "mobile-chromium"
+    ? page.locator('[aria-label="What happened"]')
+    : page.locator("[data-film-surface]").locator("xpath=../..");
+  await surface.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await surface.screenshot({ path: evidenceShotPath("pr-screens/8846/" + project + "-" + name + ".png"), scale: "css" });
+}
+
 for (const theme of ["light", "dark"] as const) {
   test("#8846: attempts, names and rewind in " + theme, async ({ page }, info) => {
     const slider = await openFilm(page, true, theme);
@@ -83,6 +93,7 @@ for (const theme of ["light", "dark"] as const) {
     const more = row.locator("summary");
     await expect(more).toHaveText("and 2 others");
     await expect(row.getByText("Sorel", { exact: true })).toBeHidden();
+    await shot(page, info.project.name, "attempt-" + theme);
     await more.press("Enter");
     await expect(row.getByText("Sorel", { exact: true })).toBeVisible();
     await expect(row.getByText("Ashby", { exact: true })).toBeVisible();
@@ -93,11 +104,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(held).toHaveCount(0);
     await expect(page.locator('[data-film-line^="climb-attack"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    if (process.env.CZ_8846_SHOTS === "1" && info.project.name !== "mobile-webkit") {
-      await page.evaluate(() => document.fonts.ready);
-      const film = page.locator("[data-film-surface]").locator("xpath=../..");
-      await film.screenshot({ path: evidenceShotPath("pr-screens/8846/" + info.project.name + "-" + theme + ".png") });
-    }
+    await shot(page, info.project.name, theme);
     await slider.fill("100");
     await expect(held).toContainText("20 seconds");
     await started.click();
@@ -118,8 +125,11 @@ test("#8846: no fallback to a guessed start when evidence is missing", async ({ 
   await expect(page.locator('[data-film-line^="attack-story"], [data-film-line^="climb-attack"]')).toHaveCount(0);
 });
 
-test("#8846: with the flag off the existing film still shows its two lines", async ({ page }) => {
+test("#8846: with the flag off the existing film still shows its two lines", async ({ page }, info) => {
   const slider = await openFilm(page, false, "light");
+  await slider.fill("90");
+  await expect(page.locator('[data-film-line="climb-attack-attack"]')).toHaveCount(1);
+  await shot(page, info.project.name, "off");
   await slider.fill("100");
   await expect(page.locator('[data-film-line="climb-attack-attack"]')).toHaveCount(1);
   await expect(page.locator('[data-film-line="climb-attack-outcome"]')).toHaveCount(1);

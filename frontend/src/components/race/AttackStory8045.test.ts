@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { transformSync } from "rolldown/utils";
+import { ATTACK_STORY_8045_EVENTS, ATTACK_STORY_8045_PROFILE } from "../../preview/attackStory8045PreviewData.ts";
 import { v6VisibleLines } from "./v6/v6RaceFilmModel.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -121,7 +122,7 @@ test("#8045: filmens linjer fra en afviklet etape, flettet ind i referatet efter
   const lines = attackStoryFilmLines(fx.events, { timelineVersion: fx.timeline_version, climbs: fx.climbs, distanceKm: fx.distance_km, mine: new Set(["r38"]) });
   assert.ok(lines.length > 0);
   assert.ok(lines.some((l) => l.phase === "held" && l.mineIds.includes("r38")));
-  const story = [{ kind: "formed", km: 12 }, { kind: "finish", km: 180 }];
+  const story = [{ kind: "formed", km: 12 }, { kind: "finish", km: fx.distance_km }];
   const merged = reportLinesWithAttackStory(story, lines);
   assert.equal(merged[0].kind, "formed");
   assert.equal(merged.at(-1)!.kind, "finish", "målet står sidst på samme km");
@@ -146,8 +147,9 @@ test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. See
 test("#8846: egen plus tre, resten under egen udfoldning uden at flytte filmen", async () => {
   const i18n = await i18nFor("en");
   const [line] = attackStoryFilmLines([launch], { ...settings, mine: cast.mine });
+  const noRank = { ...cast, rankOf: () => { throw Error("future rank"); } };
   const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(AttackStoryReportLine, {
-    line, current: true, cast: { ...cast, rankOf: () => { throw Error("future rank"); } },
+    line, current: true, cast: noRank,
     kmLabel: "km 81.5", onJump() {},
   })));
   const [shown, rest] = html.split("<details");
@@ -156,4 +158,46 @@ test("#8846: egen plus tre, resten under egen udfoldning uden at flytte filmen",
   assert.match(rest, /<summary.*and 2 others.*Roussel.*Lozano/);
   assert.match(shown, /<\/button>/);
   assert.doesNotMatch(rest, /<button/);
+});
+
+test("#8846: ingen lånte hold, gættede navne eller skjulte ryttere uden navn", async () => {
+  const teamOf = mod.attackTeams([
+    { result_type: "stage", stage_number: 1, rider_id: "a", team_name: "A" },
+    { result_type: "stage", stage_number: 2, rider_id: "b", team_name: "B" },
+    { result_type: "stage", stage_number: 1, rider_id: "c", team_name: "C" },
+    { result_type: "stage", stage_number: 1, rider_id: "c", team_name: "D" },
+    { result_type: "stage", stage_number: 1, rider_id: "d", team_id: "h", team: { id: "h", name: "E" } },
+    { result_type: "stage", stage_number: 1, rider_id: "e", team_id: "i", rider: { team: { id: "j", name: "F" } } },
+  ], 1, true);
+  assert.deepEqual(["a", "b", "c", "d", "e"].map(teamOf), ["A", null, null, "E", null]);
+  const i18n = await i18nFor("en");
+  const [line] = attackStoryFilmLines([{ ...launch, params: { ...launch.params, rider_ids: ["x", "a", "b", "c", "d"] } }], settings);
+  const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(AttackStoryReportLine, {
+    line, current: false, cast: { ...cast, teamOf }, kmLabel: "km 81.5", onJump() {},
+  })));
+  assert.match(html, /5 riders.*A rider.*Whitfield.*Ramírez.*<details.*Pereira.*Roussel/);
+  assert.doesNotMatch(html, />x<|>B<|>C<|>D<|>F</);
+});
+
+test("#8846: kun det samme angreb erstattes i referatet", () => {
+  const attack = attackStoryFilmLines([launch], settings);
+  const other = { kind: "attack", km: 81.5, time: null, riderIds: ["z"] };
+  const duplicate = { ...other, riderIds: ["a"] };
+  const elsewhere = { ...duplicate, km: 77 };
+  assert.deepEqual(reportLinesWithAttackStory([duplicate, other, elsewhere], attack), [elsewhere, other, ...attack]);
+});
+
+test("#8846: den fulde kilde fra #8812 har ikke et offentligt startstempel på sidste stigning", () => {
+  const events = ATTACK_STORY_8045_EVENTS;
+  assert.ok(events.some((e) => e.type === "finale_attack" && e.params.kind === "stage_decided"));
+  const lines = attackStoryFilmLines(events, { timelineVersion: 2, climbs: ATTACK_STORY_8045_PROFILE.climbs, distanceKm: ATTACK_STORY_8045_PROFILE.distance_km });
+  assert.deepEqual(lines.map((l) => [l.phase, l.cause]), [["dropped", "out_of_strength"]]);
+});
+
+test("#8846: det samme dokumenterede split står kun én gang uden at skjule et andet", () => {
+  const event = { type: "peloton_splits", km: 83, params: { cause: "attack", source_group_id: "peloton-0", group_id: "g", gap_seconds: -10, rider_ids: ["a"], exact_time: 620 } };
+  const attack = attackStoryFilmLines([event], settings);
+  const split = { kind: "split", km: 83, time: 620, riderIds: ["a"] };
+  const other = { ...split, riderIds: ["a", "b"] };
+  assert.deepEqual(reportLinesWithAttackStory([split, other], attack), [other, ...attack]);
 });

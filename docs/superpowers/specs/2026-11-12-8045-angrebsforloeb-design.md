@@ -4,7 +4,17 @@ Dato: 12/11/2026. Status: design og måling, **ikke godkendt til build**. Ingen 
 
 Private kalibreringstal (tuning, tærskler, knæk-risiko) står ikke her. Alle tal nedenfor er offentlige løbsdata fra gemte tidslinjer (km, løbstid, huller).
 
-## Kort konklusion
+## Læseren i løbsfilmen, 21/12 (#8846, kladde)
+
+[Ejerens valg 29 A](https://github.com/NicolaiDolmer/CyclingZone/issues/7716#issuecomment-7898697306) gælder for denne visning. Den ældre måling og motorplan nedenfor er historik. Et opgaveskift er **ikke** startstedet. Se [RACE_ENGINE_RULES om hændelser og den tidligere visning](../../RACE_ENGINE_RULES.md) og [holdvisning C](https://github.com/NicolaiDolmer/CyclingZone/issues/8045#issuecomment-7816208153).
+
+* Slukket bruger filmen fortsat #7965. I forsøgsvisningen læses sidste stigning af v2-loggen. En tom læsning giver ingen beregnet angrebsstart. De øvrige højdepunkter, filmens kapitler, tider og kontroller bevares.
+* Et navngivet finaleangreb på stigningen eller et dokumenteret angrebssplit er en handling. I ældre logge kan et fremadgående klatresplit have den tidligere årsag fra `climbSelection` (#7640). Placering, overlevende hul, opgaveskift, knæk og gevinst er ingen start. Et knæk med samtidig dokumenteret tab af kontakt kan fortælles uden at knytte det til et forsøg.
+* Hvert forsøg står ved sit eget punkt, også uden hul. Brug handlingens `exact_km`, ellers dens egen grænse, og kun dens egen `exact_time`. En manglende tid står blank. Et synligt hul, en målt forskel ved samme passage og en sammenkørsel er særskilte observationer. Ingen senere hændelse eller placering må ændre tidligere billeder. Et afbrudt forløb får intet automatisk udfald.
+* [#9649](https://github.com/NicolaiDolmer/CyclingZone/pull/9649) adskiller ordre, udført arbejde og resultat. Læseren kan ikke afgøre, hvem der jagede eller forårsagede et ændret hul. Det kræver belæg fra #8824. Motoren gemmer endnu ikke et generelt stempel for et forsøg, der straks bliver fulgt. Der mangler rytter, forsøg, kildegruppe og selve afsættets sted og tid. Den foreslåede `attack_story.started` nedenfor kan prøves med syntetisk input. Gamle løb udfyldes aldrig bagud.
+* Seeren bestemmer kun markering og rækkefølge i navnelisten. Eget hold og op til tre andre vises først. Resten kan foldes ud uden at flytte afspilningen. Hold vises kun fra et entydigt opslag på etapen. Ingen ny spillertekst. Kontakten `attack_story_8045` forbliver slukket.
+
+## Kort konklusion (oprindelig måling)
 
 1. Motoren afgør i dag den afgørende stigning **i ét stykke, ved toppen**. En delt stigning (#7383) får én selektion på halen for hele stigningen (`segmentLoop.ts:1174-1184`, `adapters/finalKmBoundary7383.ts:13-24`). Der findes derfor ingen motor-tilstand "midt på stigningen efter angrebet", og dermed intet sandt "15 s foran ... nu 45 s foran" at fortælle i dag.
 2. På alle 7 målte topankomster har den sidste stigning højst ét tjekpunkt inden i sig (10-km-grænsen), og selektionen sker først ved toppen. **Efter angrebets start er der 0 tjekpunkter med ny motor-tilstand før målstregen**, på alle 10 målte etaper (tabel i afsnit 3).
