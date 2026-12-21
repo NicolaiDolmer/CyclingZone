@@ -103,7 +103,7 @@ async function rowSignature(page: Page) {
   return page.locator("table tbody tr").evaluateAll((rows) =>
     rows.map((tr) => ({
       // Den gamle navnecelle har en skjult kopi af divisionen til telefonen.
-      text: tr.innerText.replace(/\s+/g, " ").trim(),
+      text: (tr as HTMLTableRowElement).innerText.replace(/\s+/g, " ").trim(),
       me: /\bcz-me(?:-bar)?\b/.test(tr.className),
       leader: tr.className.includes("bg-cz-accent/8"),
     })),
