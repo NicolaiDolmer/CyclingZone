@@ -584,6 +584,8 @@ export function advanceStagePlan(
           if (foot > segment.from_km) break;
           if (foot < segment.from_km &&
             (candidate.longAttack.kind !== "finale" || !isFinalKmBoundary7383(segment.from_km, foot))) continue;
+          // På nedkørslen skal også uheld ved selve indgangen være kendt før afsættet.
+          if (candidate.longAttack.kind === "finale" && segment.kind === "descent") break;
           const source = sourceAtFoot8828(state, riderId, la.launch);
           if (!source) continue;
           la.launch.pending.set(riderId, { leg: i, source });
@@ -726,8 +728,8 @@ export function descentFinale8828(rt: StagePlanRuntime | null, segment: Segment)
     const leg = orders.findIndex((order, i) => i > current && order.longAttack?.kind === "finale");
     if (leg < 0) continue;
     const at = round2(orders[leg].fromKm!);
-    if (at <= segment.from_km || at >= segment.to_km) continue;
-    km = at;
+    if (at >= segment.to_km || (at < segment.from_km && !isFinalKmBoundary7383(segment.from_km, at))) continue;
+    km = Math.max(at, segment.from_km);
     legs.set(id, leg);
   }
   if (!legs.size) return null;

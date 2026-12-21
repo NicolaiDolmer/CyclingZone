@@ -4,7 +4,7 @@ import type { EngineState, Entrant, RaceGroup, SegmentHookResult, StageIncident,
 import { splitGroup } from "../groups.ts";
 import { incidentEvent, round2 } from "../timeline.ts";
 import { addIncidentChaser, hasHelperNearby, type ResolvedIncident } from "./incidents.ts";
-import { finishDescentRegroupBook, finishDescentTopRefs } from "./descent.ts";
+import { finishDescentTopRefs } from "./descent.ts";
 import { bookFinishDescentClosure, finishDescentAttackGainCapSeconds } from "./timeModel.ts";
 
 type Hit = {
@@ -63,7 +63,7 @@ export function applyHits8828(
         id: hit.soloId, kind: "solo", gapSecondsDelta: outcome === "abandoned" ? hit.abandonedGap : timeLossSeconds ?? 0,
       });
     // Som i M3 beholder den udskilte rytter sin kildes lukning fra toppen.
-    const top = hit.descent && outcome === "time_loss" ? summit?.find(g => g.rider_ids.includes(riderId)) : undefined;
+    const top = outcome === "time_loss" ? summit?.find(g => g.rider_ids.includes(riderId)) : undefined;
     if (top && top.gap_seconds > group.gap_seconds) {
       state = { ...state, finish_descent_regroup: bookFinishDescentClosure(state.finish_descent_regroup,
         hit.soloId, top.gap_seconds, round2(top.gap_seconds - group.gap_seconds)) };
@@ -89,21 +89,21 @@ export function finishDescent8828(
 ): SegmentHookResult {
   const events: TimelineEvent[] = [];
   let groups = state.groups;
-  const regroup = finish ? finishDescentRegroupBook(summit, groups) : null;
-  let book = regroup ? { ...state.finish_descent_regroup, ...regroup } : state.finish_descent_regroup;
+  let book = state.finish_descent_regroup;
   for (const attack of plan.attacks) {
     const group = state.groups.find(g => g.id === attack.source);
     if (!group) continue;
     const ids = attack.attackerIds.filter(id => group.rider_ids.includes(id) && state.riders[id].status === "racing");
     if (!ids.length || ids.length === group.rider_ids.length) continue;
     const top = finish ? finishDescentTopRefs(summit, state.groups, group) : null;
+    if (top?.front) top.front.closedSeconds = Math.max(top.closedSeconds, book?.[group.id]?.closedSeconds ?? 0);
     const gain = top ? Math.min(attack.gainSeconds, finishDescentAttackGainCapSeconds(to - from, top.ahead, top.front))
       : attack.gainSeconds;
     if (!(gain > 0)) continue;
     groups = splitGroup(groups, group.id, ids, {
       id: attack.newGroupId, kind: ids.length === 1 ? "solo" : attack.kind, origin: attack.origin, gapSecondsDelta: -gain,
     });
-    if (top) book = bookFinishDescentClosure(book, attack.newGroupId, top.topGapSeconds, top.closedSeconds + gain);
+    if (top) book = bookFinishDescentClosure(book, attack.newGroupId, top.topGapSeconds, (top.front?.closedSeconds ?? top.closedSeconds) + gain);
     events.push({ type: "finale_attack", km: round2(to), params: {
       direction: "descent", rider_ids: ids, group_id: attack.newGroupId, gained_seconds: gain,
     } });

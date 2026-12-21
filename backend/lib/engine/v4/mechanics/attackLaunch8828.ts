@@ -33,6 +33,7 @@ export function sourceAtFoot8828(state: EngineState, id: string, plan: LaunchPla
 export function limitDescentClosure8828(
   durations: Map<string, number>, summit: readonly RaceGroup[], groups: readonly RaceGroup[], lengthKm: number,
   delays: ReadonlyMap<string, number> = new Map(),
+  book?: EngineState["finish_descent_regroup"],
 ) {
   const frontTime = Math.min(...groups.filter(g => g.gap_seconds === 0).map(g => durations.get(g.id) ?? Infinity));
   if (!Number.isFinite(frontTime)) return;
@@ -44,24 +45,22 @@ export function limitDescentClosure8828(
     // At hente eget stop bag følgebilerne bruger ikke af hullet ved toppen.
     const stopped = Math.min(group.gap_seconds, ...group.rider_ids.map(id => delays.get(id) ?? 0));
     const gap = group.gap_seconds - stopped;
-    const closedSeconds = topGapSeconds - gap;
+    const closedSeconds = Math.max(topGapSeconds - gap, book?.[group.id]?.closedSeconds ?? 0);
     const remaining = stopped + finishDescentRemainingCapSeconds(gap, lengthKm, { topGapSeconds, closedSeconds });
     durations.set(group.id, Math.max(time, frontTime - remaining));
   }
 }
 
-// M3 bogfører de id'er, der fandtes på toppen. Et afsæt undervejs må ikke
-// nulstille det, rytteren allerede har hentet, inden jagt og finale afgøres.
-export function carryDescentBook8828(state: EngineState, summit: readonly RaceGroup[], afterLaunch: readonly RaceGroup[]) {
+// Husk også samling efter #6486. Et nyt hul efter afsættet må ikke
+// frigive det, gruppen allerede har hentet fra toppen.
+export function carryDescentBook8828(state: EngineState, summit: readonly RaceGroup[]) {
   const top = new Map(summit.flatMap(g => g.rider_ids.map(id => [id, g.gap_seconds] as const)));
-  const original = new Set(summit.map(g => g.id));
+  const original = new Map(summit.map(g => [g.id, g.gap_seconds]));
   let book = state.finish_descent_regroup;
-  for (const group of afterLaunch) {
-    if (original.has(group.id) || book?.[group.id]) continue;
-    const now = state.groups.find(g => g.id === group.id);
-    if (!now) continue;
-    const gap = Math.min(...group.rider_ids.map(id => top.get(id)!));
-    book = bookFinishDescentClosure(book, group.id, gap, gap - now.gap_seconds);
+  for (const group of state.groups) {
+    const gap = original.get(group.id) ?? Math.min(...group.rider_ids.map(id => top.get(id)!));
+    const paid = book?.[group.id]?.closedSeconds ?? 0;
+    book = bookFinishDescentClosure(book, group.id, gap, round2(gap - group.gap_seconds) - paid);
   }
   return book === state.finish_descent_regroup ? state : { ...state, finish_descent_regroup: book };
 }

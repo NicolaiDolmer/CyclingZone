@@ -991,7 +991,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
           isFinish:segmentIndex===finishDescentIndex,incidentChasers:state.incident_chasers,
           sharedStart8828: sharedStart });
         if (summit && segmentIndex === finishDescentIndex) {
-          limitDescentClosure8828(durations, summit, state.groups, whole.to_km - whole.from_km, pointDelaysSince(state.stage_incidents, summitCursor));
+          limitDescentClosure8828(durations, summit, state.groups, whole.to_km - whole.from_km,
+            pointDelaysSince(state.stage_incidents, summitCursor), state.finish_descent_regroup);
         }
         tempoByGroup = new Map([...tempoByGroup].map(([id,tempo])=>[id,{...tempo,dtSeconds:durations.get(id)??tempo.dtSeconds}]));
       }
@@ -1094,15 +1095,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         ? regroupSharedStart8828(state.groups, tempoByGroup, regroup, state.incident_chasers)
         : regroup(state.groups);
     }
-    if (summit && segmentIndex === finishDescentIndex) {
-      // Også den efterfølgende samling efter sidste top bruger samme loft.
-      const durations = new Map([...tempoByGroup].map(([id, tempo]) => [id, tempo.dtSeconds]));
-      limitDescentClosure8828(durations, summit, state.groups, whole.to_km - whole.from_km, pointDelaysSince(state.stage_incidents, summitCursor));
-      for (const [id, dtSeconds] of durations) {
-        const tempo = tempoByGroup.get(id)!;
-        if (dtSeconds > tempo.dtSeconds) tempoByGroup.set(id, { ...tempo, dtSeconds });
-      }
-    }
+    // #6486 må lukke ud over #6200. M3 og jagten arver den faktiske lukning.
 
     // 4a. Gap-bogfoering: fronten (mindste gap_seconds) er referencen; andre
     // gruppers gap opdateres med (dtGruppe - dtFront), floor 0.
@@ -1148,14 +1141,12 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     const segment = segments[segmentIndex];
     // #7003: opgaveskift ved segmentets start (forrige segments udgang), og segmentets indsats.
     let follower: string | undefined;
-    let launchedAtEntry = false;
     if (stagePlan) {
       timeline.push(...advanceStagePlan(stagePlan, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants: baseEntrantsById }));
       // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
       if (stagePlan.longAttack7884?.launch) {
         const launch = stagePlanLaunch8828(stagePlan, state, baseEntrantsById, segmentIndex, segment.from_km, frontElapsedSeconds);
         if (launch.groups !== state.groups) {
-          launchedAtEntry = segment.kind === "descent";
           state = { ...state, groups: launch.groups, riders: applyGroupTimes(launch.groups, state.riders, frontElapsedSeconds) };
         }
         timeline.push(...launch.events);
@@ -1255,31 +1246,59 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     let terrain: ReturnType<typeof hooks.descent> | undefined;
     let pursuitAtPassage = false;
     const summit = segmentIndex === finishDescentIndex ? groupsBeforeTempo : undefined;
+    // Begge uheldskilder trækker én gang på den fysiske nedkørsel. Kun de
+    // efterfølgende bevægelser bruger de kortere intervaller mellem uheld.
+    const rideDescent = (part: Segment, hits: DescentPlan8828["hits"], afterLaunch: boolean) => {
+      let current = state;
+      let seconds = frontElapsedSeconds;
+      let from = part.from_km;
+      let first: ReturnType<typeof travel> | undefined;
+      const events: TimelineEvent[] = [];
+      const move = (to: number) => {
+        if (to <= from) return;
+        const piece = { ...part, from_km: from, to_km: to };
+        const ride = travel(current, seconds, piece, segmentIndex, follower, groupsBeforeTempo, afterLaunch, summitCursor);
+        first ??= ride;
+        const team = (hooks.teamPlay ?? noopHook)(ride.state, { ...hookContext(ride), segment: piece });
+        current = summit ? carryDescentBook8828(team.state, summit) : team.state;
+        seconds = ride.frontElapsedSeconds;
+        events.push(...ride.events, ...team.events);
+        from = to;
+      };
+      for (const hit of hits) {
+        move(hit.km);
+        const result = applyHits8828(current, [hit], entrantsById, false, summit);
+        const projection = projectRelativeArrivals(result.state.groups, seconds);
+        seconds = projection.frontTimeSeconds;
+        current = { ...result.state, groups: projection.groups, riders: applyGroupTimes(projection.groups, result.state.riders, seconds) };
+        events.push(...result.events);
+      }
+      move(part.to_km);
+      return { first, state: current, frontElapsedSeconds: seconds, events };
+    };
     if ((passage || observePoints) && segment.kind === "descent") {
       const head = { ...segment, to_km: lineKm };
-      const first = travel(state, frontElapsedSeconds, head, segmentIndex, follower, groupsBeforeTempo, false, summitCursor);
-      const before = hookContext(first);
+      unsplit = travel(state, frontElapsedSeconds, segment, segmentIndex, follower);
+      const before = hookContext(unsplit);
       plan = { hits: [], attacks: [] };
       const full = { ...before, descentPlan8828: plan };
       if (segment.technicality >= tuning.descent.minTechnicalityForAttack) {
         // Udtagelse og risiko må ikke afhænge af en senere opdeling. M3 ser
         // samme udelte rejsetid og loft som uden ordre. Kun ét udfald bruges.
-        unsplit = travel(state, frontElapsedSeconds, segment, segmentIndex, follower);
         terrain = hooks.descent(unsplit.state, full);
       }
-      hooks.incidents?.(terrain?.state ?? first.state, full);
+      hooks.incidents?.(terrain?.state ?? unsplit.state, full);
       const early = plan.hits.filter(hit => hit.km <= lineKm).sort((a, b) => a.km - b.km);
       const headCtx = { ...before, segment: head };
-      const team = (passage && hooks.teamPlay || noopHook)(first.state, headCtx);
-      const atLine = applyHits8828(team.state, early, before.entrants, false, summit);
+      const atLine = rideDescent(head, early, false);
       // Før en længere dal kan et eksisterende udbrud være hentet allerede
       // ved passagen. Afregn i så fald kun den resterende jagt efter afsættet.
-      const pursuit = !summit && segmentIndex > 0 && atLine.state.groups.some(g => g.kind === "breakaway")
+      const pursuit = atLine.first && !summit && segmentIndex > 0 && atLine.state.groups.some(g => g.kind === "breakaway")
         ? hooks.breakaway(atLine.state, headCtx) : null;
       const contact = pursuit
-        ? reconcileDescentCrossings(atLine.state.groups, pursuit.state, lineKm, pursuit.events, true, first.contactInterval)
+        ? reconcileDescentCrossings(atLine.state.groups, pursuit.state, lineKm, pursuit.events, true, atLine.first?.contactInterval)
         : { state: atLine.state, events: [] };
-      const projection = projectRelativeArrivals(contact.state.groups, first.frontElapsedSeconds);
+      const projection = projectRelativeArrivals(contact.state.groups, atLine.frontElapsedSeconds);
       const merged = mergeGroupsDetailed(projection.groups, GROUP_CLOCK_CONTACT_EPSILON);
       const atPassage = {
         ...contact.state, km: lineKm, groups: merged.groups,
@@ -1291,9 +1310,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         const kms = new Set(inRacePassageWaypoints(route.waypoints, segment.from_km, lineKm).map(w => w.km));
         let from = segment.from_km;
         for (const km of kms) {
-          const point = km === lineKm ? atPassage : applyHits8828(
-            travel(state, frontElapsedSeconds, { ...head, to_km: km }, segmentIndex, follower, groupsBeforeTempo, false, summitCursor).state,
-            early.filter(hit => hit.km <= km), before.entrants).state;
+          const point = km === lineKm ? atPassage : rideDescent({ ...head, to_km: km }, early.filter(hit => hit.km <= km), false).state;
           earlyPoints = hooks.passages({ ...point, stage_passages: earlyPoints },
             { ...before, segment: { ...head, from_km: from, to_km: km } }).state.stage_passages;
           from = km;
@@ -1304,7 +1321,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         const launch = stagePlanLaunch8828(stagePlan, atPassage, baseEntrantsById, segmentIndex, passage.km, projection.frontTimeSeconds);
         frontElapsedSeconds = projection.frontTimeSeconds;
         state = { ...atPassage, groups: launch.groups, riders: applyGroupTimes(launch.groups, atPassage.riders, frontElapsedSeconds) };
-        const events = [...first.events, ...team.events, ...atLine.events, ...(pursuit?.events ?? []), ...contact.events];
+        if (summit) state = carryDescentBook8828(state, summit);
+        const events = [...atLine.events, ...(pursuit?.events ?? []), ...contact.events];
         timeline.push(...events);
         noteSegmentEvents(events);
         for (const merge of merged.merges) {
@@ -1315,8 +1333,10 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
           });
         }
         placeEvents(segment.from_km, passage.km, atPassage.groups);
-        groupSnapshots.push(buildGroupSnapshot(passage.km, atPassage.groups));
-        snapshotFrontSeconds.push(frontElapsedSeconds);
+        if (passage.km > segment.from_km) {
+          groupSnapshots.push(buildGroupSnapshot(passage.km, atPassage.groups));
+          snapshotFrontSeconds.push(frontElapsedSeconds);
+        } else if (segmentIndex === segments.length - 1) lastSegmentEntryGroups = state.groups;
         timeline.push(...launch.events);
         segmentEventStart = timeline.length;
         entryFrontSeconds = frontElapsedSeconds;
@@ -1327,9 +1347,10 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         remaining = { ...segment, from_km: passage.km };
       }
     }
-    const ride = remaining === segment && unsplit ? unsplit :
-      travel(state, frontElapsedSeconds, remaining, segmentIndex, follower, remaining === segment ? undefined : groupsBeforeTempo,
-        launchedAtEntry || remaining !== segment, summitCursor);
+    const tail = remaining !== segment && plan
+      ? rideDescent(remaining, plan.hits.filter(hit => hit.km > remaining.from_km).sort((a, b) => a.km - b.km), true)
+      : undefined;
+    const ride = tail ? { ...tail.first!, ...tail } : unsplit ?? travel(state, frontElapsedSeconds, segment, segmentIndex, follower);
     const { dtFront, contactInterval } = ride;
     state = ride.state;
     frontElapsedSeconds = ride.frontElapsedSeconds;
@@ -1362,7 +1383,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     // etapen helt uden holdspil — den gamle F2-adfaerd, uaendret. Det samme
     // gaelder enhver startliste uden `team_id` (mechanics/teamPlay.ts's
     // hoved): mekanikken er da en eksakt no-op.
-    {
+    if (!tail) {
       const result = (hooks.teamPlay ?? noopHook)(state, partCtx);
       acceptMovement(result);
     }
@@ -1381,15 +1402,15 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       if (timeModelV3) climbSplits = segmentSplitsFromEvents(result.events); // #6440: foelger kilden gennem M5
     } else if (segment.kind === "descent") {
       if (terrain && plan && remaining !== segment) {
-        acceptMovement(applyHits8828(state, plan.hits.filter(hit => hit.descent && hit.km > remaining.from_km), ctx.entrants, false, summit));
         acceptMovement(finishDescent8828(state, plan, groupsBeforeTempo, segment.from_km, segment.to_km, segmentIndex === finishDescentIndex));
       } else if (terrain) {
         acceptMovement({ ...terrain, state: transferTeamWork8828(terrain.state, state) });
+      } else if (tail && summit) {
+        // Den ikke-tekniske nedkørsel har allerede bogført alle delstræk.
+        const result = hooks.descent(state, ctx);
+        acceptMovement({ ...result, state: { ...result.state, finish_descent_regroup: state.finish_descent_regroup } });
       } else {
         acceptMovement(hooks.descent(state, ctx));
-      }
-      if (remaining !== segment && segmentIndex === finishDescentIndex) {
-        state = carryDescentBook8828(state, groupsBeforeTempo, entryGroupsForPlace);
       }
     } else if (segment.kind === "cobbles") {
       // M8 (#3855-wiring): brosten-/grus-sektor. Samme plads i loopet som M2/M3
@@ -1439,8 +1460,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     // Hooket er VALGFRIT (types.ts): et hook-saet uden `incidents` koerer
     // etapen helt uden uheld — det er den gamle F2-adfaerd, uaendret.
     if (plan) {
-      const hits = plan.hits.filter(hit => !hit.descent && (remaining === segment || hit.km > remaining.from_km));
-      acceptMovement(applyHits8828(state, hits, ctx.entrants, remaining === segment));
+      if (!tail) acceptMovement(applyHits8828(state, plan.hits.filter(hit => !hit.descent), ctx.entrants, true));
     } else if (hooks.incidents) {
       const result = hooks.incidents(state, ctx);
       acceptMovement(result);
