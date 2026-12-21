@@ -51,3 +51,11 @@ kørsel. Kontrollér både Actions-historik og Sentry-monitorens manglende check
 Stop reserven ved at deaktivere dens tidsplan. GitHub-planen fortsætter.
 Mindst ti HTTP 522 på mindst to forskellige stier i målevinduet bruger samme api5xx-alarm,
 også ved første måling eller lav samlet fejlandel. Der sendes ingen stinavne.
+
+### Genoptagelse efter mistet svar (#7659)
+Statistikjobbet genforsøger hver fejlet UTC-dato separat én gang ved forbigående fejl.
+SQL-funktionen låser datoen og beskytter afsluttede dage. Oprydning af identity_events bruger den
+samme skæringsdato ved genforsøget. Træningsvarslet gentager kun sin læsning før eventuelle alarmer.
+Ugeranglisten afventer næste planlagte kørsel ved fejl, da to overlappende kald kan overskrive samme reference.
+Holdopslag i requireAuth på GET har en fælles frist på otte sekunder for opslag og genforsøg.
+Et afbrudt opslag følger det eksisterende 503-svar team_lookup_failed.
