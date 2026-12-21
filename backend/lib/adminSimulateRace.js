@@ -9,8 +9,9 @@
 // N+1-note: getRaceEngineStatus laver 2 count-queries pr. løb. Acceptabel trade-off:
 // sjælden admin-handling, ~10-30 løb pr. sæson — optimer ikke.
 
-import { tryClaimStage } from "./stageClaim.js";
-export { STAGE_CLAIM_LEASE_MS } from "./stageClaim.js";
+import os from "node:os";
+import { tryClaimStage, STAGE_CLAIM_LEASE_MS } from "./stageClaim.js";
+export { STAGE_CLAIM_LEASE_MS };
 
 import { isRaceEngineV2Enabled, RACE_ENGINE_V2_FLAG_KEY } from "./raceEngineFlag.js";
 import { simulateRace as simulateRaceDefault, simulateStageByIndex as simulateStageByIndexDefault } from "./raceRunner.js";
@@ -142,6 +143,68 @@ export async function runAdminSimulateRace({
   });
 }
 
+// Retain the existing protocol until SQL is verified and all old workers drained.
+async function tryLegacyStageClaim(supabase, { raceId, stageIndex, now = new Date() }) {
+  const claimedBy = os.hostname();
+  const { data: inserted, error: insErr } = await supabase
+    .from("race_stage_claims")
+    .upsert(
+      { race_id: raceId, stage_index: stageIndex, claimed_at: now.toISOString(), claimed_by: claimedBy },
+      { onConflict: "race_id,stage_index", ignoreDuplicates: true },
+    )
+    .select("race_id");
+  if (insErr) throw new Error(`race_stage_claims insert: ${insErr.message}`);
+  if (inserted?.length) return { claimed: true };
+
+  const { data: existing, error: exErr } = await supabase
+    .from("race_stage_claims")
+    .select("claimed_at, claimed_by")
+    .eq("race_id", raceId)
+    .eq("stage_index", stageIndex)
+    .maybeSingle();
+  if (exErr) throw new Error(`race_stage_claims read: ${exErr.message}`);
+  // Raekken forsvandt mellem insert og read (et andet run released efter fejl) —
+  // behandl som holdt: naeste tick faar claimet rent i stedet for et kaploeb her.
+  if (!existing) return { claimed: false, heldBy: "unknown" };
+
+  const ageMs = now.getTime() - Date.parse(existing.claimed_at);
+  if (!(ageMs >= STAGE_CLAIM_LEASE_MS)) {
+    return { claimed: false, heldBy: existing.claimed_by ?? "unknown" };
+  }
+
+  // Udloebet lease → CAS-steal: opdater KUN hvis claimed_at stadig er den vi
+  // laeste. Taber vi kapoebet til en anden stealer, matcher filteret 0 raekker.
+  const { data: stolen, error: stealErr } = await supabase
+    .from("race_stage_claims")
+    .update({ claimed_at: now.toISOString(), claimed_by: claimedBy })
+    .eq("race_id", raceId)
+    .eq("stage_index", stageIndex)
+    .eq("claimed_at", existing.claimed_at)
+    .select("race_id");
+  if (stealErr) throw new Error(`race_stage_claims steal: ${stealErr.message}`);
+  if (stolen?.length) return { claimed: true };
+  return { claimed: false, heldBy: existing.claimed_by ?? "unknown" };
+}
+
+// Best-effort release ved simuleringsfejl, saa naeste tick kan retry'e straks i
+// stedet for at vente leasen ud. Fejler sletningen, gaelder leasen — aldrig kast.
+async function releaseStageClaim(supabase, { raceId, stageIndex }) {
+  try {
+    const { error } = await supabase
+      .from("race_stage_claims")
+      .delete()
+      .eq("race_id", raceId)
+      .eq("stage_index", stageIndex);
+    if (error) {
+      console.error(`race_stage_claims release fejlede (lease-udloebet daekker): ${error.message}`);
+    }
+  } catch (err) {
+    // best-effort: release maa aldrig skygge for den oprindelige sim-fejl —
+    // fejler sletningen, overtager 15-min-leasen blot retry-ansvaret.
+    console.error(`race_stage_claims release kastede (lease-udloebet daekker): ${err.message}`);
+  }
+}
+
 /**
  * Stage-by-stage admin-entrypoint (WS1 Fase 3): fremtving PRÆCIS én etape af et løb.
  * stageIndex udledes af races.stages_completed (= næste etape, 0-indekseret). 409
@@ -149,6 +212,8 @@ export async function runAdminSimulateRace({
  * som runAdminSimulateRace. Bruges af stage-scheduleren OG som manuel fallback/test-trigger.
  */
 export async function runAdminSimulateStage({
+  claimNow,
+  claimProtocol = process.env.CZ_STAGE_CLAIM_9684 ?? "off",
   supabase,
   raceId,
   dryRun = false,
@@ -241,28 +306,33 @@ export async function runAdminSimulateStage({
   // der ogsaa daekker to samtidige backend-instanser. dryRun muterer intet og
   // skal kunne koere frit ved siden af en aegte afvikling → intet claim dér.
   if (!dryRun) {
-    const claim = await tryClaimStage(supabase, { raceId: race.id, stageIndex });
+    if (!["on", "off"].includes(claimProtocol)) throw new Error("Unknown stage claim protocol");
+    const fenced = claimProtocol === "on";
+    const identity = { raceId: race.id, stageIndex, now: claimNow };
+    const claim = await (fenced ? tryClaimStage : tryLegacyStageClaim)(supabase, identity);
+    const guard = callback => fenced ? claim.guardCallback(callback) : callback;
     if (!claim.claimed) {
       throw benignHttpError(409, `Stage ${stageIndex + 1} already claimed by ${claim.heldBy} — skipping`);
     }
     try {
       return await simulateStageByIndex({
-        stageClaim: claim,
-        supabase: claim.client,
+        stageClaim: fenced ? claim : null,
+        supabase: fenced ? claim.client : supabase,
         race,
         stageIndex,
         dryRun,
         runSource, // 'scheduler' fra cron → tælles i daglig cap (FIX 4); null = admin/manuel
-        ensureSeasonStandings: claim.guardCallback(ensureSeasonStandings),
-        updateStandings: claim.guardCallback(updateStandings),
-        notifyDiscord: claim.guardCallback(notifyDiscord),
-        notifyInApp: claim.guardCallback(notifyInApp),
-        notifyStageInApp: claim.guardCallback(notifyStageInApp),
+        ensureSeasonStandings: guard(ensureSeasonStandings),
+        updateStandings: guard(updateStandings),
+        notifyDiscord: guard(notifyDiscord),
+        notifyInApp: guard(notifyInApp),
+        notifyStageInApp: guard(notifyStageInApp),
       });
     } catch (err) {
       // Simuleringen naaede ikke i maal → frigiv claimet (best-effort), saa
       // naeste tick kan retry'e straks i stedet for at vente leasen ud.
-      await claim.release();
+      if (fenced) await claim.release();
+      else await releaseStageClaim(supabase, identity);
       throw err;
     }
   }

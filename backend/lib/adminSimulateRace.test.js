@@ -50,8 +50,30 @@ function makeSupabase(canned = {}) {
           eq(c, v) { rec.eqs.push([c, v]); return u; },
           in() { return u; },
           then(r) { return Promise.resolve({ error: null }).then(r); },
+          // #4026: CAS-steal (.update().eq()...select()) — returnér de cannede
+          // rækker der matcher ALLE eq-filtre (0 matches = tabt kapløb).
+          select() {
+            const matched = (canned[table] || []).filter((row) => rec.eqs.every(([c, v]) => row[c] === v));
+            return Promise.resolve({ data: matched, error: null });
+          },
         };
         return u;
+      },
+      // #4026: claim-upsert (ignoreDuplicates) — konflikt mod canned rækker på
+      // (race_id, stage_index) giver data:[] (PostgREST-adfærd ved DO NOTHING).
+      upsert(row, opts = {}) {
+        const rec = { table, op: "upsert", row, opts };
+        writes.push(rec);
+        return {
+          select() {
+            const conflict = (canned[table] || []).some(
+              (r) => r.race_id === row.race_id && r.stage_index === row.stage_index,
+            );
+            if (conflict && opts.ignoreDuplicates) return Promise.resolve({ data: [], error: null });
+            (canned[table] ||= []).push(row);
+            return Promise.resolve({ data: [row], error: null });
+          },
+        };
       },
       delete() {
         const rec = { table, op: "delete", eqs: [] };
@@ -62,12 +84,7 @@ function makeSupabase(canned = {}) {
     };
     return b;
   }
-  async function rpc(name, args) {
-    assert.equal(name, "try_stage_claim_9684");
-    writes.push({ table: "race_stage_claims", op: "claim", args });
-    return { data: canned.claimResponse ?? { lease_id: "attempt-one" }, error: null };
-  }
-  return { from, rpc, __writes: writes, __selects: selects };
+  return { from, __writes: writes, __selects: selects };
 }
 
 // ── Regression (incident 2026-06-23): race-SELECT SKAL bære league_division_id ────
@@ -550,7 +567,36 @@ test("runAdminSimulateStage: manglende raceId → 400; ukendt → 404", async ()
 const CLAIM_RACE = { id: "r1", season_id: "s1", name: "Claim GP", race_type: "stage_race", race_class: "ProSeries", stages: 3, stages_completed: 0, status: "scheduled", league_division_id: 4 };
 const CLAIM_PROFILES = [{ id: "p1" }, { id: "p2" }, { id: "p3" }];
 
-test("#4026: aegte run claimer etapen atomisk foer simulering (database-claim)", async () => {
+test("#9684: the fenced protocol passes the scoped client and releases only its own attempt", async () => {
+  const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+  supabase.rpc = async (name, args) => {
+    assert.equal(name, "try_stage_claim_9684");
+    assert.equal(args.p_stage_index, 0);
+    assert.equal(args.p_race_id, "r1");
+    assert.equal(args.p_lease_ms, STAGE_CLAIM_LEASE_MS);
+    return { data: { lease_id: "one" } };
+  };
+  await assert.rejects(runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: "on",
+    simulateStageByIndex: async args => {
+      assert.equal(args.supabase, args.stageClaim.client);
+      assert.notEqual(args.supabase, supabase);
+      throw new Error("interrupt");
+    } }), /interrupt/);
+  assert.deepEqual(supabase.__writes, [{ table: "race_stage_claims", op: "delete",
+    eqs: [["race_id", "r1"], ["stage_index", 0], ["lease_id", "one"]] }]);
+});
+
+test("#9684: never fall back to legacy after an ambiguous claim error", async () => {
+  const supabase = makeSupabase({ app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES });
+  supabase.rpc = async () => ({ error: new Error("ambiguous response") });
+  for (const protocol of ["invalid", "on"]) {
+    await assert.rejects(runAdminSimulateStage({ supabase, raceId: "r1", claimProtocol: protocol }),
+      protocol === "invalid" ? /Unknown stage claim protocol/ : /ambiguous response/);
+  }
+  assert.equal(supabase.__writes.length, 0);
+});
+
+test("#4026: aegte run claimer etapen atomisk foer simulering (upsert paa race_stage_claims)", async () => {
   const supabase = makeSupabase({
     app_config: [{ value: true }],
     races: [CLAIM_RACE],
@@ -559,26 +605,26 @@ test("#4026: aegte run claimer etapen atomisk foer simulering (database-claim)",
   let captured = null;
   await runAdminSimulateStage({ supabase, raceId: "r1", simulateStageByIndex: async (args) => { captured = args; return {}; } });
   assert.ok(captured, "stub skal kaldes naar claimet vindes");
-  const claims = supabase.__writes.filter(w => w.op === "claim");
-  assert.equal(claims.length, 1);
-  assert.equal(claims[0].args.p_race_id, "r1");
-  assert.equal(claims[0].args.p_stage_index, 0);
-  assert.ok(claims[0].args.p_host);
-  assert.equal(claims[0].args.p_lease_ms, STAGE_CLAIM_LEASE_MS);
-  assert.equal(captured.stageClaim.claimed, true);
+  const claimWrites = supabase.__writes.filter((w) => w.table === "race_stage_claims" && w.op === "upsert");
+  assert.equal(claimWrites.length, 1, "praecis ét claim-upsert");
+  assert.equal(claimWrites[0].row.race_id, "r1");
+  assert.equal(claimWrites[0].row.stage_index, 0);
+  assert.ok(claimWrites[0].row.claimed_by, "claimed_by (hostname) skal saettes — zombie-synlighed");
+  assert.equal(claimWrites[0].opts.ignoreDuplicates, true, "konflikt maa ikke kaste — DO NOTHING + data:[]");
 });
 
+const CLAIM_NOW = new Date("2026-03-01T10:00:00Z");
 test("#4026: frisk claim holdt af andet run → benign 409, stub ikke kaldt", async () => {
   const supabase = makeSupabase({
     app_config: [{ value: true }],
     races: [CLAIM_RACE],
     race_stage_profiles: CLAIM_PROFILES,
-    claimResponse: { held_by: "anden-instans" },
+    race_stage_claims: [{ race_id: "r1", stage_index: 0, claimed_at: CLAIM_NOW.toISOString(), claimed_by: "anden-instans" }],
   });
   let stubCalled = false;
   let err = null;
   try {
-    await runAdminSimulateStage({ supabase, raceId: "r1", simulateStageByIndex: async () => { stubCalled = true; return {}; } });
+    await runAdminSimulateStage({ claimNow: CLAIM_NOW, supabase, raceId: "r1", simulateStageByIndex: async () => { stubCalled = true; return {}; } });
   } catch (e) { err = e; }
   assert.ok(err, "skal kaste");
   assert.equal(err.status, 409);
@@ -587,17 +633,20 @@ test("#4026: frisk claim holdt af andet run → benign 409, stub ikke kaldt", as
   assert.equal(stubCalled, false, "stub maa ikke kaldes naar claimet er holdt");
 });
 
-test("#9684: failed resume releases only the attempt returned by the database", async () => {
+test("#4026: udloebet lease → CAS-steal og simulering koerer (crashet run laaser ikke for evigt)", async () => {
+  const staleClaim = { race_id: "r1", stage_index: 0, claimed_at: new Date(CLAIM_NOW.getTime() - STAGE_CLAIM_LEASE_MS - 60_000).toISOString(), claimed_by: "doed-instans" };
   const supabase = makeSupabase({
-    app_config: [{ value: true }], races: [CLAIM_RACE], race_stage_profiles: CLAIM_PROFILES,
-    claimResponse: { lease_id: "takeover" },
+    app_config: [{ value: true }],
+    races: [CLAIM_RACE],
+    race_stage_profiles: CLAIM_PROFILES,
+    race_stage_claims: [staleClaim],
   });
-  await assert.rejects(runAdminSimulateStage({
-    supabase, raceId: "r1", resumeStageIndex: 0,
-    simulateStageByIndex: async () => { throw new Error("interrupted"); },
-  }), /interrupted/);
-  const release = supabase.__writes.find(w => w.op === "delete");
-  assert.deepEqual(release.eqs, [["race_id", "r1"], ["stage_index", 0], ["lease_id", "takeover"]]);
+  let captured = null;
+  await runAdminSimulateStage({ claimNow: CLAIM_NOW, supabase, raceId: "r1", simulateStageByIndex: async (args) => { captured = args; return {}; } });
+  assert.ok(captured, "stub SKAL kaldes efter lease-steal");
+  const steal = supabase.__writes.find((w) => w.table === "race_stage_claims" && w.op === "update");
+  assert.ok(steal, "steal skal ske via update (CAS)");
+  assert.ok(steal.eqs.some(([c, v]) => c === "claimed_at" && v === staleClaim.claimed_at), "CAS: update skal filtrere paa den laeste claimed_at");
 });
 
 test("#4026: simuleringsfejl frigiver claimet (delete) og fejlen kastes videre", async () => {

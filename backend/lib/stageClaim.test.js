@@ -101,6 +101,7 @@ test("#9684: stale owners cannot release, commit, finish or erase the next check
     CREATE TABLE board_profiles(moment_key text);
     CREATE TABLE board_satisfaction_events(moment_key text);
     CREATE TABLE race_stage_moments(moment_key text);
+    CREATE TABLE notifications(id int);
     CREATE TABLE race_entries(id int);
     CREATE TABLE race_simulation_runs(id int);
     CREATE TABLE race_simulation_rider_scores(id int);
@@ -114,6 +115,12 @@ test("#9684: stale owners cannot release, commit, finish or erase the next check
     ${apply}
     ${proposed}
     ${proposed}`);
+  const invalid = id(90);
+  await query("INSERT INTO races VALUES (" + literal(invalid) + ",1,3,'scheduled',null,null)");
+  const owner = await tryClaimStage(client(query), { raceId: invalid, stageIndex: 0 });
+  for (const action of [() => owner.checkpoint(null), () => owner.complete(1)]) {
+    await assert.rejects(action(), err => !err.benign && (err.code === "P9686" || err.stderr?.includes("P9686")));
+  }
   const lost = { status: 409, benign: true };
   for (const resume of [false, true]) {
     const raceId = id(resume ? 2 : 1);
@@ -162,7 +169,7 @@ test("#9684: stale owners cannot release, commit, finish or erase the next check
       assert.deepEqual(await read(), expected);
       assert.equal((await acquire()).claimed, false);
       for (const attempt of [() => old.renew(), () => commit(old), () => old.checkpoint(null),
-        () => old.checkpoint({ done: ["stale"] }), () => old.complete(),
+        () => old.checkpoint({ done: ["stale"] }), () => old.complete(1),
         () => old.cancel("cancel_race_without_field")({ now: new Date("2026-11-02T15:00:00Z") })]) {
         await assert.rejects(attempt(), lost);
         assert.deepEqual(await read(), expected);
@@ -183,7 +190,8 @@ test("#9684: stale owners cannot release, commit, finish or erase the next check
     await rejectStale(a, finalLease);
     await rejectStale(b, finalLease);
     assert.equal(await c.guardCallback(x => x)("resumed"), "resumed");
-    await c.complete();
+    await query("UPDATE races SET stages=" + (resume ? "3" : "NULL") + " WHERE id=" + literal(raceId));
+    await c.complete(1);
     await c.checkpoint(null);
     assert.deepEqual((await read()).slice(1), ["completed", 1, null, 1]);
     t.diagnostic("A and B fenced, C resumed, one result, completed, checkpoint cleared");

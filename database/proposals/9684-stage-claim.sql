@@ -52,7 +52,7 @@ BEGIN
         WHERE id=p_race_id AND stages_completed IN (p_stage_index,stage_no);
     WHEN 'complete' THEN
       UPDATE public.races SET status='completed'
-        WHERE id=p_race_id AND stages_completed=stage_no AND stages=stage_no;
+        WHERE id=p_race_id AND stages_completed=stage_no AND total=stage_no;
     WHEN 'cancel_race_without_field' THEN
       RETURN to_jsonb(public.cancel_race_without_field(p_race_id,(p_payload->>'at')::timestamptz));
     WHEN 'cancel_race_missed_date' THEN
@@ -60,7 +60,7 @@ BEGIN
     ELSE RAISE EXCEPTION 'Unknown stage claim operation';
   END CASE;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Stage has moved on' USING ERRCODE='P9684';
+    RAISE EXCEPTION 'Stage progress mismatch' USING ERRCODE='P9686';
   END IF;
   RETURN 'true'::jsonb;
 END;
@@ -97,7 +97,7 @@ DECLARE
   target text;
 BEGIN
   FOREACH target IN ARRAY ARRAY[
-    'race_entries','race_simulation_runs','race_simulation_rider_scores',
+    'races','notifications','race_entries','race_simulation_runs','race_simulation_rider_scores',
     'race_stage_engine_inputs','race_stage_passages','race_incidents',
     'board_profiles','board_satisfaction_events',
     'race_stage_moments','race_stage_timelines','rider_condition','training_race_loads'

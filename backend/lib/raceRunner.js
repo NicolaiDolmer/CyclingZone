@@ -4529,7 +4529,7 @@ export async function simulateStageByIndex({
   // den tilstand både den gamle recovery-sti OG vagten kan se og handle på.
   const __statusFlushRan = await runFinalizeStep("status-flush", async () => {
   const { error: statusError } = stageClaim
-    ? await stageClaim.complete().then(() => ({ error: null }))
+    ? await stageClaim.complete(totalStages).then(() => ({ error: null }))
     : await supabase.from("races")
     .update({ status: "completed", stages_completed: totalStages })
     .eq("id", race.id);

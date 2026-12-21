@@ -64,7 +64,7 @@ export async function tryClaimStage(supabase, { raceId, stageIndex }) {
       return callback(...args);
     }),
     checkpoint: state => write("checkpoint", state == null ? {} : { state }),
-    complete: () => write("complete"),
+    complete: totalStages => write("complete", { p_total_stages: totalStages }),
     cancel: action => ({ now }) => write(action, { at: now.toISOString() }),
     // Preserve stageResultRpc validation, cache invalidation and #9654 path selection.
     resultClient: {
