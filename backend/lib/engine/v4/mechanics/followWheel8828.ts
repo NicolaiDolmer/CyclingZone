@@ -12,8 +12,10 @@ export function takeWheel8828(
   plan.wheel = undefined;
   const { rider_id: id, target_id: target } = wheel;
   if (plan.pending.has(id) || !hasLaterClimb(id) || state.riders[id]?.status !== "racing") return undefined;
-  if (!(state.riders[id].wprime > 0) || entrants[id]?.team_id === entrants[target]?.team_id) return undefined;
-  const source = state.groups.find(g => g.rider_ids.includes(target));
+  const ownTeam = entrants[id]?.team_id;
+  const rivalTeam = entrants[target]?.team_id;
+  if (!(state.riders[id].wprime > 0) || !ownTeam || !rivalTeam || ownTeam === rivalTeam) return undefined;
+  const source = plan.pending.get(target)?.source;
   if (!source?.rider_ids.includes(id)) return undefined;
   // Hvis hele gruppen ville flytte samlet, er der intet nyt hjul at tage.
   if (!source.rider_ids.some(other => other !== id && other !== target && state.riders[other]?.status === "racing")) return undefined;

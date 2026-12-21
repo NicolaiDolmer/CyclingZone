@@ -910,7 +910,9 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
       if (stagePlan.longAttack7884?.launch) {
         const launch = stagePlanLaunch8828(stagePlan, state, baseEntrantsById, segmentIndex, segment.from_km, frontElapsedSeconds);
-        state = { ...state, groups: launch.groups };
+        if (launch.groups !== state.groups) {
+          state = { ...state, groups: launch.groups, riders: applyGroupTimes(launch.groups, state.riders, frontElapsedSeconds) };
+        }
         timeline.push(...launch.events);
         follower = launch.follower;
       } else if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
@@ -942,7 +944,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     // #6187 (KUN orders_gc_v3): egne udbrydere paa hjul foerer ikke (mechanics/breakaway.ts).
     // #5978: hooket faar samme saet (ctx.ownRidersOnWheel), ikke et nyt fra hook-tidspunktet.
     const onWheelAtStart = ordersGcV3 ? ownRidersOnWheelRaw({ groups: state.groups, riders: state.riders, entrants: entrantsById, gcContext: input.gc_context ?? null, route, km: segment.from_km, tuning, ...(sharedGroupTime ? { sharedGroupTime: true as const } : {}), ...(isS5ProfilesV3OrLater(rulesRevision) ? { s5ProfilesV3: true as const } : {}) }) : undefined;
-    const wheelSitterIds = onWheelAtStart ? new Set(onWheelAtStart.flatMap((w) => w.rider_ids)) : undefined;
+    const wheelSitterIds = onWheelAtStart || follower ? new Set(onWheelAtStart?.flatMap(w => w.rider_ids)) : undefined;
     if (follower) wheelSitterIds?.add(follower);
     for (const group of state.groups) {
       const tempo = computeGroupTempo(
@@ -1190,7 +1192,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       ...(breakawayCurve6912On(input) ? { breakawayCurve6912: true as const } : {}), // #6912
       ...(teamChase7730On(input) ? { teamChase7730: true as const } : {}), // #7730
       ...(hillyFinish8189On(input) ? { hillyFinish8189: true as const } : {}), // #8189 (slukket)
-      ...(stagePlan ? { stagePlanTasks: stagePlanCurrentTasks(stagePlan) } : {}), // #7380: runtimens opgave ved segmentets start
+      ...(stagePlan ? { stagePlanTasks: stagePlanCurrentTasks(stagePlan, follower) } : {}), // #7380: runtimens opgave ved segmentets start
       ...(stagePlan && stagePlanHuntWindows7855(stagePlan) ? { stagePlanHuntWindows7855: stagePlanHuntWindows7855(stagePlan)! } : {}), // #7855 (slukket = udeladt)
       ...(stagePlan && stagePlanHuntTasks7855(stagePlan) ? { stagePlanHuntTasks7855: stagePlanHuntTasks7855(stagePlan)! } : {}), // #7855 valg A (slukket = udeladt)
     };

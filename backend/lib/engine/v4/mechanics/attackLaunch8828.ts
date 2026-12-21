@@ -7,8 +7,8 @@ import { longAttackGroupId7884 } from "./longAttack7884.ts";
 export type LaunchPlan8828 = {
   save: ReadonlySet<string>;
   wheel?: StageInput["follow_wheel_8828"];
-  pending: Map<string, number>;
-  followed: Set<string>;
+  pending: Map<string, { leg: number; source: RaceGroup }>;
+  followed?: string;
 };
 
 export function launchPlan8828(input: StageInput): LaunchPlan8828 | undefined {
@@ -17,7 +17,6 @@ export function launchPlan8828(input: StageInput): LaunchPlan8828 | undefined {
     save: new Set(Object.entries(input.heavy_legs_8828 ?? {}).filter(([, choice]) => choice === "save").map(([id]) => id)),
     wheel: input.follow_wheel_8828 && { ...input.follow_wheel_8828 },
     pending: new Map(),
-    followed: new Set(),
   };
 }
 
@@ -30,14 +29,14 @@ export function sourceAtFoot8828(state: EngineState, id: string, plan: LaunchPla
 }
 
 export function launchAtFoot8828(
-  state: EngineState, plan: LaunchPlan8828, segmentIndex: number, km: number, frontSeconds: number,
+  entryGroups: RaceGroup[], plan: LaunchPlan8828, segmentIndex: number, km: number, frontSeconds: number,
   follow?: StageInput["follow_wheel_8828"],
 ) {
-  let groups = state.groups;
-  const starts: { id: string; event: TimelineEvent }[] = [];
+  let groups = entryGroups;
+  const starts: { id: string; leg: number; event: TimelineEvent }[] = [];
+  let follower: string | undefined;
   for (const id of [...plan.pending.keys()].sort()) {
-    const source = sourceAtFoot8828(state, id, plan);
-    if (!source) continue;
+    const { leg, source } = plan.pending.get(id)!;
     // splitGroup tillader også den sidste i den oprindelige gruppe at sætte af samtidigt.
     const members = follow?.target_id === id ? [id, follow.rider_id] : [id];
     const groupId = longAttackGroupId7884(id, segmentIndex);
@@ -54,7 +53,8 @@ export function launchAtFoot8828(
         exact_km: round2(km), exact_time: round2(frontSeconds + source.gap_seconds),
       },
     };
-    starts.push({ id, event });
+    starts.push({ id, leg, event });
+    if (follow?.target_id === id && launched.rider_ids.includes(follow.rider_id)) follower = follow.rider_id;
   }
-  return { groups, starts };
+  return { groups, starts, follower };
 }

@@ -64,10 +64,12 @@ function solo(places: number[]) {
 
 test("9: begge tilvalg kræves, også med en stemplet ordre og et ønske om at følge", () => {
   assert.equal(digest(stage()), frozen.stamped);
+  assert.equal(digest({ ...stage(), attack_launch_8828: "true" as unknown as true }), frozen.stamped);
   assert.equal(digest({ ...stage(), attack_launch_8828: false, follow_wheel_8828: wheel }), frozen.stamped);
   assert.equal(digest({ ...local(), long_attack_7884: null, follow_wheel_8828: wheel }), frozen.unstamped);
   assert.equal(digest(stage([0, 1], [0])), frozen.multiple);
   assert.equal(digest(solo([0])), frozen.solo);
+  assert.equal(digest({ ...stage(), rules_revision: "legacy" }), digest({ ...local(), rules_revision: "legacy", follow_wheel_8828: wheel }));
 });
 
 test("7: alene koster nøjagtig det samme som samme soloridt uden angrebsled", () => {
@@ -168,9 +170,18 @@ test("8: valget kopieres før start og sparer kun ved tom reserve", () => {
   assert.equal(starts(run("save", false).timeline).length, 1);
 });
 
+// Kort første stigning og en fiktiv følger, der skal trække på reserven for at blive på hjulet.
+function closePair() {
+  const input = local();
+  input.route.segments[0].to_km = input.route.segments[1].from_km = 36;
+  const rider = input.startlist.find(r => r.rider_id === b)!;
+  rider.abilities = { ...rider.abilities, climbing: 50, tempo: 50, endurance: 50 };
+  return input;
+}
+
 test("5-6: et betalt hjul ved første afsæt og egen ordre ved næste stigning", () => {
   function run(follow: boolean) {
-    const input = local();
+    const input = closePair();
     if (follow) input.follow_wheel_8828 = wheel;
     let work = 0;
     let reserve = 0;
@@ -183,7 +194,7 @@ test("5-6: et betalt hjul ved første afsæt og egen ordre ved næste stigning",
           assert.deepEqual(launch.rider_ids, follow ? [a, b] : [a]);
           assert.equal(launch.gap_seconds, entry.find(g => g.kind === "peloton")!.gap_seconds);
           assert.equal(ctx.entrants[b].effort, follow ? "protect" : "save");
-          assert.notEqual(ctx.stagePlanTasks?.[b], "attack");
+          assert.equal(ctx.stagePlanTasks?.[b], follow ? "follow_moves" : "stay_sheltered");
           work = state.riders[b].work_norm;
           reserve = state.riders[b].wprime;
         }
@@ -195,9 +206,9 @@ test("5-6: et betalt hjul ved første afsæt og egen ordre ved næste stigning",
   const withWheel = run(true);
   const without = run(false);
   assert.ok(withWheel.work > without.work, "faktisk ekstra arbejde ved hjulet");
-  assert.ok(withWheel.reserve <= without.reserve);
+  assert.ok(withWheel.reserve < without.reserve, "følgeren betalte af sin egen reserve");
   const [first, second] = starts(withWheel.loop.timeline);
-  assert.deepEqual(starts(withWheel.loop.timeline).map(e => [e.km, e.params.rider_id]), [[30, a], [40, b]]);
+  assert.deepEqual(starts(withWheel.loop.timeline).map(e => [e.km, e.params.rider_id]), [[36, a], [40, b]]);
   assert.equal(second.params.reference_group_id, first.params.group_id);
   assert.deepEqual(withWheel.loop.groupSnapshots[1].groups.find(g => g.group_id === first.params.group_id)?.rider_ids, [a, b]);
   assert.equal(withWheel.loop.state.stage_plan_load_efforts?.[b], "all_out");
@@ -205,15 +216,104 @@ test("5-6: et betalt hjul ved første afsæt og egen ordre ved næste stigning",
 });
 
 test("en hel etape er deterministisk, med kun forsøgets fakta ved afsæt", () => {
-  const input = { ...local(), follow_wheel_8828: wheel };
+  const input = { ...closePair(), follow_wheel_8828: wheel };
   const output = simulateStageV4(input);
   assert.deepEqual(output, simulateStageV4(input));
   const events = starts(output.timeline.events);
-  assert.deepEqual(events.map(e => [e.km, e.params.rider_id]), [[30, a], [40, b]]);
+  assert.deepEqual(events.map(e => [e.km, e.params.rider_id]), [[36, a], [40, b]]);
+  assert.equal(events[1].params.reference_group_id, events[0].params.group_id);
+  const together = output.groupSnapshots[1].groups.find(g => g.group_id === events[0].params.group_id);
+  assert.deepEqual(together?.rider_ids, [a, b]);
+  const control = simulateStageV4(closePair());
+  assert.notEqual(starts(control.timeline.events)[1].params.reference_group_id, events[0].params.group_id);
   for (const e of events) {
     assert.equal(e.params.phase, "started");
     assert.equal(e.params.exact_km, e.km);
     assert.ok(Number.isFinite(e.params.exact_time));
     assert.deepEqual(Object.keys(e.params).sort(), ["exact_km", "exact_time", "group_id", "phase", "reference_group_id", "rider_id"]);
   }
+});
+
+test("5 og 7: en splittet gruppe giver betalt følge, men intet angreb fra den nu alene rytter", () => {
+  const output = simulateStageV4({ ...local(), follow_wheel_8828: wheel });
+  const first = starts(output.timeline.events);
+  assert.deepEqual(first.map(e => e.params.rider_id), [a]);
+  const alone = output.groupSnapshots[1].groups.find(g => g.rider_ids.includes(b));
+  assert.deepEqual(alone?.rider_ids, [b]);
+  assert.equal(alone?.group_id, first[0].params.group_id);
+  assert.equal(output.stage_plan_load_efforts?.[b], "protect");
+  assert.ok(!output.timeline.events.some(e => e.params.rider_id === b && (e.type === "long_attack_7884_caught" || e.type === "stage_plan_leg")));
+});
+
+test("en indhentning efter det tomme forsøg giver hverken pris, bonus eller gentagelse", () => {
+  function run(attack: boolean) {
+    const input = local();
+    const first = { task: "stay_sheltered" };
+    const last = { task: "ride_for_result", from: { at: "final_km" } };
+    const place = { task: "attack", from: { at: "climb_start", kom_index: 0 } };
+    input.orders = [stagePlanOrderFromRow("team-0", { riders: [{
+      rider_id: a, plan: attack ? [first, place, last] : [first, last], plan_no_long_attack: [first, last],
+    }] }, input.rules_revision, () => true)!];
+    return runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      teamPlay(state, ctx) {
+        if (ctx.segmentIndex === 0) {
+          const groups = splitGroup(state.groups, state.groups[0].id, [a], { id: "solo", kind: "solo", gapSecondsDelta: 0 });
+          state = { ...state, groups: groups.map(g => g.id === "solo" ? g : { ...g, gap_seconds: 60 }) };
+        }
+        if (ctx.segmentIndex === 1) state = { ...state, groups: state.groups.map(g => ({ ...g, gap_seconds: 0 })) };
+        return { state, events: [] };
+      },
+    });
+  }
+  const attempt = run(true);
+  const control = run(false);
+  assert.equal(attempt.groupSnapshots[1].groups.length, 1);
+  assert.deepEqual(attempt.state, control.state);
+  assert.deepEqual(attempt.groupSnapshots, control.groupSnapshots);
+  assert.deepEqual(starts(attempt.timeline), []);
+  assert.ok(!attempt.timeline.some(e => e.type === "long_attack_7884_caught"));
+  assert.deepEqual(attempt.timeline.filter(e => e.type === "stage_plan_leg").map(e => e.params.task), ["ride_for_result"]);
+  assert.equal(attempt.state.stage_plan_load_efforts?.[a], "normal");
+});
+
+test("flere rigtige angreb bevarer det første arbejde, men ingen dobbelt gevinst", () => {
+  const input = local([0, 1], []);
+  function run(second: boolean) {
+    return runSegmentLoop(second ? input : local([0], []), {
+      ...DEFAULT_MECHANIC_HOOKS,
+      teamPlay(state, ctx) {
+        if (ctx.segmentIndex === 1) state = { ...state, groups: state.groups.map(g => ({ ...g, gap_seconds: 0 })) };
+        return { state, events: [] };
+      },
+    });
+  }
+  const twice = run(true);
+  assert.deepEqual(starts(twice.timeline).map(e => e.km), [30, 40]);
+  assert.equal(twice.timeline.filter(e => e.type === "long_attack_7884_caught" && e.km === 40).length, 1);
+  assert.ok(!twice.timeline.some(e => e.type === "all_out_gain" && e.params.rider_id === a));
+  assert.equal(twice.state.stage_plan_load_efforts?.[a], "all_out");
+  assert.notDeepEqual(twice.groupSnapshots[2], run(false).groupSnapshots[2]);
+});
+
+test("et hjul uden fælles gruppe eller en senere egen stigning er uden virkning", () => {
+  function apart(follow: boolean) {
+    const input = closePair();
+    if (follow) input.follow_wheel_8828 = wheel;
+    return runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      teamPlay(state, ctx) {
+        if (ctx.segmentIndex === 0) {
+          const groups = splitGroup(state.groups, state.groups[0].id, [b], { id: "rear", kind: "solo", gapSecondsDelta: 60 });
+          state = { ...state, groups };
+        }
+        return { state, events: [] };
+      },
+    });
+  }
+  assert.deepEqual(apart(true), apart(false));
+  const noClimb = local([0], []);
+  assert.deepEqual(runSegmentLoop({ ...noClimb, follow_wheel_8828: wheel }), runSegmentLoop(noClimb));
+  const simultaneous = local([0], [0]);
+  assert.deepEqual(runSegmentLoop({ ...simultaneous, follow_wheel_8828: wheel }), runSegmentLoop(simultaneous));
 });
