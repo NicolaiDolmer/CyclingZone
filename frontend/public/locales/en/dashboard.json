@@ -404,7 +404,7 @@
       "toggleAria": "Choose which season's column to show"
     },
     "chip": {
-      "signedContracts": "Signed contracts"
+      "noWagesBooked": "No wages booked this season"
     },
     "row": {
       "sponsorBase": "Sponsor (base)",

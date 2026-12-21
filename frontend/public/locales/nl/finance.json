@@ -57,7 +57,6 @@
   "debt": {
     "label": "Totale schuld",
     "ceiling": "Plafond: {value} CZ$",
-    "headroom": "Ruimte onder het plafond: {value} CZ$",
     "accruedInterest": "Incl. {value} CZ$ opgebouwde rente"
   },
   "prize": {
@@ -93,7 +92,7 @@
       "accruedInterest": "Opgebouwde rente",
       "startRepay": "Aflossing betalen",
       "startRepayBlocked": "Er valt nu niets af te lossen: je beschikbare saldo staat vast in actieve biedingen.",
-      "startRepayMaxPlaceholder": "Max. {value}",
+      "startRepayMaxPlaceholder": "Tot {value}",
       "repayPlaceholder": "0",
       "repayBtn": "Betalen",
       "repayingBtn": "...",
@@ -104,7 +103,7 @@
       "noConfig": "Geen leningconfiguratie beschikbaar voor Divisie {division}",
       "typeLabel": "Leningtype",
       "amountLabel": "Bedrag (CZ$)",
-      "amountPlaceholder": "bijv. 500",
+      "amountPlaceholder": "500",
       "feeLabel": "Kosten ({pct}%)",
       "feeValue": "{value} CZ$",
       "interestLabel": "Rente/seizoen",
@@ -197,7 +196,7 @@
     },
     "debtCeiling": {
       "title": "Schuldenplafond per divisie",
-      "body": "Elke divisie heeft een plafond op de totale schuld (D1 1.200K · D2 900K · D3 600K · D4 400K). Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
+      "body": "Elke divisie heeft een plafond op de totale schuld (divisie 1: 1.200.000 · divisie 2: 900.000 · divisie 3: 600.000 · divisie 4: 400.000). Zodra het plafond is bereikt, worden nieuwe leningen geblokkeerd, en het bestuur straft ook overbesteding af bij de seizoensevaluatie."
     },
     "txHistory": {
       "title": "Volg de cashflow",
@@ -210,7 +209,7 @@
     "dismissAria": "Verbergen",
     "sponsor": {
       "title": "Sponsorinkomsten",
-      "before": "Geschaald per divisie (D1 600.000 · D2 400.000 · D3 340.000 CZ$) per seizoen × je ",
+      "before": "Geschaald per divisie (divisie 1: 600.000 · divisie 2: 400.000 · divisie 3: 340.000 CZ$) per seizoen × je ",
       "linkText": "bestuursmodifier",
       "after": ". Als eenmalig bedrag betaald bij de seizoensstart."
     },
@@ -220,7 +219,7 @@
     },
     "debt": {
       "title": "Schuldenplafond per divisie",
-      "body": "D1 1.200K · D2 900K · D3 600K · D4 400K. Overschrijd je het plafond, dan worden nieuwe leningen geblokkeerd en straft het bestuur overbesteding af."
+      "body": "Divisie 1: 1.200.000 · divisie 2: 900.000 · divisie 3: 600.000 · divisie 4: 400.000. Overschrijd je het plafond, dan worden nieuwe leningen geblokkeerd en straft het bestuur overbesteding af."
     },
     "loans": {
       "title": "Leningen, kort tegenover lang",
