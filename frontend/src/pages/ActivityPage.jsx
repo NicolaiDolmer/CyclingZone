@@ -30,6 +30,24 @@ import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase } from "../l
 
 const API = import.meta.env.VITE_API_URL;
 
+/**
+ * #9690: en afsluttet auktion i Historik, som forespørgslen i loadAll henter den.
+ * @typedef {{
+ *   id: string,
+ *   current_price: number,
+ *   guaranteed_price: number | null,
+ *   actual_end: string | null,
+ *   status: string,
+ *   is_guaranteed_sale: boolean | null,
+ *   seller_team_id: string | null,
+ *   current_bidder_id: string | null,
+ *   rider: { id: string, firstname: string, lastname: string, market_value: number | null, team_id: string | null } | null,
+ *   seller: { name: string } | null,
+ *   winner: { name: string } | null,
+ * }} CompletedAuction
+ */
+
+
 function isAuctionSeller(auction, teamId) {
   return auction?.seller_team_id === teamId && auction?.rider?.team_id === teamId;
 }
@@ -134,7 +152,7 @@ export default function ActivityPage() {
   const [loadError, setLoadError] = useState(false);
 
   const [activeAuctions, setActiveAuctions]     = useState([]);
-  const [completedAuctions, setCompletedAuctions] = useState([]);
+  const [completedAuctions, setCompletedAuctions] = useState(/** @type {CompletedAuction[]} */ ([]));
   const [sentOffers, setSentOffers]             = useState([]);
   const [receivedOffers, setReceivedOffers]     = useState([]);
   const [watchlist, setWatchlist]               = useState([]);
