@@ -147,6 +147,7 @@ import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
+import { startRescueRows, effectiveStartRoles } from "./raceStartRescueRoles.js";
 import { captureException } from "./sentry.js";
 import { createEngineInputRecorder, runRecordedEngineCall, persistEngineInputSnapshots } from "./engineInputSnapshot1857.js"; // #1857
 import { raceBindingWindow, isRiderDayInvariantViolation, isDrainingAiObligation, isRetiredAiRiderRejection, teamInRaceSquadPool, teamPoolIdForSquad } from "./raceBinding.js";
@@ -1470,6 +1471,7 @@ export async function fillMissingTeamEntries({
   // injuryShortTeamIds). Assistenten fylder dem med de frie ryttere den har, også når
   // 6 ikke nås, for holdet starter alligevel (regel B).
   injuryShortTeamIds = new Set(),
+  injuredEntries = [],
   // #6739: { ridersByTeam, injuredEntries } fra loadEntrantsForRace. Fyldes her med de
   // ryttere der kører et andet løb på startdagen; et overlap-kort hold skrives med mindst 4.
   overlap = null,
@@ -1748,7 +1750,8 @@ export async function fillMissingTeamEntries({
     // stedet for at vaelte loebsstartens autofyld (raceEntryAutoFillSource.js).
     // #9231 fund 3: en rytter, hvis dato blev afregnet efter udvaelgelsen ovenfor, tages ud
     // (startliste-triggeren afviser ham), og resten skrives; een rytter vaelter aldrig startet.
-    const { error: insErr, writtenRows, droppedRiderIds } = await writeRaceEntriesWithSource({ supabase, rows, dropRejectedRiders: true });
+    const writeRows = payload => supabase.from("race_entries").insert(startRescueRows(payload, injuredEntries));
+    const { error: insErr, writtenRows, droppedRiderIds } = await writeRaceEntriesWithSource({ supabase, rows, writeRows, dropRejectedRiders: true });
     if (!insErr && droppedRiderIds.length) rows.splice(0, rows.length, ...writtenRows);
     if (insErr) {
       // #3420: DB-backstoppet (no_rider_double_booking) er den sidste linje hvis
@@ -1785,7 +1788,7 @@ export async function fillMissingTeamEntries({
         );
         rows.splice(0, rows.length, ...kept);
         if (rows.length) {
-          const { error: retryErr } = await writeRaceEntriesWithSource({ supabase, rows });
+          const { error: retryErr } = await writeRaceEntriesWithSource({ supabase, rows, writeRows });
           if (retryErr) throw new Error(`race_entries insert (efter drain-filter): ${retryErr.message}`);
         }
         await notifyOwnersOfFullFill(rows);
@@ -1871,18 +1874,22 @@ export async function resolveRaceSquad({ supabase, race }) {
 // med navn, is_u25, abilities + race_role. Hold MED manager-udtagne entries røres ikke.
 // persist=false (#1102 dryRun): auto-fill beregnes i hukommelsen — ingen DB-insert.
 // stages bruges af autopick til egnethedsscore (suitabilityScore pr. terrain).
-export async function loadEntrantsForRace({ supabase, race, stages = [], persist = true, allowAutofill = true, onTeamsDropped = null, today = null, startedFieldLock = false, onSettledRemoved = null, loadSettledRiderIds = loadRaceSettledRiderIds }) {
+export async function loadEntrantsForRace({ supabase, race, stages = [], persist = true, allowAutofill = true, onTeamsDropped = null, today = null, startField = null, startedFieldLock = false, onSettledRemoved = null, loadSettledRiderIds = loadRaceSettledRiderIds }) {
   // #4357: Postgres garanterer INGEN rækkefølge uden ORDER BY — kan skifte efter
   // updates/vacuum/planændring. Selve motoren (buildTeamContext) er nu FØRSTE-
   // vinder-deterministisk uafhængigt af denne rækkefølge (se raceSimulator.js), men
   // en stabil rækkefølge her er billig, generel DB-hygiejne der eliminerer klassen
   // af fremtidige rækkefølge-afhængige fejl i alt der konsumerer `entries` direkte.
-  const { data: existing, error } = await supabase
-    .from("race_entries")
-    .select("rider_id, team_id, race_role")
+  const readEntries = columns => supabase.from("race_entries").select(columns)
     .eq("race_id", race.id)
     .order("team_id", { ascending: true })
     .order("rider_id", { ascending: true });
+  const baseColumns = "rider_id, team_id, race_role";
+  let { data: existing, error } = await readEntries(baseColumns + ", start_rescue_role");
+  if (error?.code === "42703" && error.message?.includes("start_rescue_role")) {
+    // A rolling deploy before the proposal is applied must not break ordinary races.
+    ({ data: existing, error } = await readEntries(baseColumns));
+  }
   if (error) throw new Error(`race_entries: ${error.message}`);
 
   let existingEntries = existing || [];
@@ -2033,7 +2040,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
     : new Set();
   overlap.injuredEntries = injuredEntries;
   const autopicked = allowAutofill
-    ? await fillMissingTeamEntries({ supabase, race, stages, existingEntries, persist, injuryShortTeamIds: injuryShort, overlap: overlapRuleApplies(race) ? overlap : null, today })
+    ? await fillMissingTeamEntries({ supabase, race, stages, existingEntries, persist, injuredEntries, injuryShortTeamIds: injuryShort, overlap: overlapRuleApplies(race) ? overlap : null, today })
     : [];
   let entries = [...existingEntries, ...autopicked];
   // #6739 (ejer-beslutning A 24/10): kort fordi ryttere kører et andet løb på startdagen (etapeløb).
@@ -2077,7 +2084,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
   if (!entries.length) return [];
 
   const teamByRider = new Map(entries.map((e) => [e.rider_id, e.team_id]));
-  const roleByRider = new Map(entries.map((e) => [e.rider_id, e.race_role]));
+  const roleByRider = effectiveStartRoles(entries, startField);
   const riderIds = entries.map((e) => e.rider_id);
 
   const { data: riders, error: rErr } = await selectInChunks({
@@ -3858,8 +3865,9 @@ export async function simulateStageByIndex({
       seasonNumber: seasonBefore?.number, now,
     });
     // #1844: auto-fyld KUN ved etape 1. Senere etaper må ikke tilføje nye ryttere.
+    const startField = stageIndex > 0 ? await loadStartFieldRiderIds({ supabase, raceId: race.id }) : null;
     entrants = await loadEntrantsForRace({
-      supabase, race, stages, persist: persistEntries, allowAutofill: stageIndex === 0,
+      supabase, race, stages, persist: persistEntries, allowAutofill: stageIndex === 0, startField,
       onTeamsDropped: (ids) => droppedAtStart.push(...ids), // #6740: sendes efter result-skrivningen
       startedFieldLock,
       onSettledRemoved: (ids) => settledRemovedAtStart.push(...ids), // #9231
@@ -3905,7 +3913,6 @@ export async function simulateStageByIndex({
     // etaper og kunne vinde GC (Boucles Mayennaises). Etape 1 / legacy-løb uden snapshot
     // → loadStartFieldRiderIds=null → ingen frysning.
     if (stageIndex > 0) {
-      const startField = await loadStartFieldRiderIds({ supabase, raceId: race.id });
       // S4 (#1176): ryttere der er udgået (styrt/mekanisk DNF) på en TIDLIGERE
       // etape udelukkes FØR frysningen — både fra det aktuelle felt OG fra
       // start-felt-snapshottet, så de aldrig trigger #1844's missing-warning
