@@ -251,7 +251,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.ref = src;
         s.refSize = road.size(src);
       }
-      if (road.groupOf(id) !== grp || untimedKm == null) s.untimedSplitKm = untimedKm;
+      if (road.groupOf(id) !== grp || untimedKm == null) s.untimedMoveKm = untimedKm;
     }
     road.split(src, grp, riders);
     for (const s of state.values()) {
@@ -266,7 +266,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         }
       } else if (follow && !forward) {
         s.ref = grp;
-        s.untimedSplitKm = untimedKm;
+        s.untimedRefKm = untimedKm;
         s.lastGap = null;
         // Splittets tid tilhører de flyttede ryttere, ikke dem der blev tilbage.
         if (road.groupOf(s.id) === src && gap != null && gap > 0 && !s.away) {
@@ -363,7 +363,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const top = km === topKm;
     const at = atFinish ? "finish" : "top";
     for (const s of state.values()) {
-      if (s.phase !== "racing" || s.untimedSplitKm === km) continue;
+      if (s.phase !== "racing" || s.untimedRefKm === km) continue;
       // Kun et brugbart ur må optage pladsen som første passage.
       if (!afterStart(s, km, passageTime) || (s.time != null && passageTime < s.time)) continue;
       // Restfeltet er kun en standardplacering. Dets ur kan ikke måle et
@@ -385,7 +385,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         passages.set(s, pair);
       }
       if (pair.measured) continue;
-      pair.tA ??= personal.has(s.id) ? personal.get(s.id) : times.get(mine);
+      // Et usikkert gruppeskift ændrer ikke rytterens eget målstempel.
+      pair.tA ??= personal.get(s.id) ?? (s.untimedMoveKm === km ? null : times.get(mine));
       pair.tR ??= times.get(s.ref);
       const { tA, tR } = pair;
       if (tA == null || tR == null) continue;

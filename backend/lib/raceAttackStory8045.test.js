@@ -423,6 +423,16 @@ test("#8846: et split uden ur dokumenterer først medlemskabet ved næste vejpun
   assert.deepEqual(read([launch, other, ...clocks]).filter((e) => e.rider_id === "a"), read([launch, ...clocks]));
 });
 
+test("#8846: et split uden ur udelukker gruppeuret, men bevarer rytterens eget målur", () => {
+  const start = { ...launch, params: { ...launch.params, group_id: null } };
+  const change = { ...split, km: 100, params: { ...split.params, exact_km: 100, exact_time: null } };
+  const log = [start, change, gap(100, "solo-1", 610, 0), gap(100, "peloton-0", 630, 20)];
+  const finish = (id) => ({ type: "finish", km: 100, params: { exact_time: 620, top: [{ rank: 1, rider_id: id }] } });
+  assert.deepEqual(read([...log, finish("b")]), read([start, change]));
+  const held = read([...log, finish("a")]).at(-1);
+  assert.deepEqual([held.phase, held.time, held.known_time, held.gap_seconds], ["held", 620, 630, 10]);
+});
+
 test("#8846: afsættets egne ure spærrer ikke for nye passager på samme kilometer", () => {
   const start = { ...launch, params: { ...launch.params, exact_km: 90, exact_time: 490 } };
   const later = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4), reunion(90, 520)];
