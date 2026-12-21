@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auctionArrival, classifyAll, classifyExit, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
+import { auctionArrival, classifyAll, classifyExit, DEFAULT_LEVELS, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
 
 const T = [
   { from_season: 1, to_season: 2, started_at: "2026-07-26T19:26:44Z", finished_at: "2026-07-26T19:32:43Z" },
@@ -256,6 +256,8 @@ test("#9634 dry-run writes nothing; apply refuses without an archive and never o
     transfer_offers: [], swap_offers: [], academy_intake: [],
     cutover_3645_backup_20260823: [{ row_id: "r1", team_id: "old", contract_end_season: "2", is_retired: "false" }],
     race_results: [], academy_graduation: [], rider_training_scores: [],
+    teams: [{ id: "old", user_id: "u1", is_ai: false }],
+    notifications: [{ id: "n1", user_id: "u1", related_id: "r1", type: "contract_expired_release", created_at: "2026-08-23T18:25:00Z" }],
     admin_log: [
       { created_at: "2026-08-23T18:21:45Z", meta: { source: "season_transition_phase", status: "started", from_season_number: 2, to_season_number: 3, transition_at: "2026-08-23T18:21:45Z" } },
     ],
@@ -322,4 +324,61 @@ test("#9634 direct sale: an auction counts as a sale by its seller only if that 
   // A team that started an auction on a free rider is the initiator, not the owner.
   assert.equal(auctionArrival({ id: "a2", rider_id: "r1", seller_team_id: "old", current_bidder_id: "b", actual_end: "x" }, paid).seller_team_id, null);
   assert.equal(auctionArrival({ id: "a1", rider_id: "r1", seller_team_id: "old", current_bidder_id: "old", actual_end: "x" }, paid).seller_team_id, null);
+});
+
+// ---- #9634 review da695ce: contract_expired_release messages as evidence ----
+const msg = (extra = {}) => ({ id: "n1", user_id: "u1", created_at: "2026-09-27T20:38:00Z", ...extra });
+
+test("#9634 message: a release message to the old team's user about this rider gives 'messaged' with reason and time", () => {
+  // Retired today, no snapshot: without the message the reason is unknown.
+  const exit = classifyExit({ rider: rider({ is_retired: true }), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map(), snapshot: null, results: [], training: [], messages: [msg()], oldTeamUserId: "u1" });
+  assert.equal(exit.level, "messaged");
+  assert.equal(exit.reason, "release");
+  assert.equal(exit.occurred_at, T[2].started_at, "the release is the season change the message belongs to");
+  assert.ok(exit.evidence.includes("contract_expired_release:n1"));
+});
+
+test("#9634 message: a message to another user does not count", () => {
+  const exit = classifyExit({ rider: rider({ is_retired: true }), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map(), snapshot: null, results: [], training: [], messages: [msg({ user_id: "u2" })], oldTeamUserId: "u1" });
+  assert.notEqual(exit.level, "messaged");
+});
+
+test("#9634 message: training for the old team after the message is conflicting_dates", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map(), snapshot: null, results: [], training: [{ team_id: "old", tick_date: "2026-10-05" }],
+    messages: [msg()], oldTeamUserId: "u1" });
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.why, "conflicting_dates");
+});
+
+test("#9634 message: rule with a message stays rule and carries the message; without one it is not written by default", () => {
+  const snap = { team_id: "old", contract_end_season: "2", is_retired: false, is_academy: "false" };
+  const withMsg = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(), snapshot: snap,
+    messages: [msg({ created_at: "2026-08-23T18:25:00Z" })], oldTeamUserId: "u1" });
+  assert.equal(withMsg.level, "rule");
+  assert.ok(withMsg.evidence.includes("contract_expired_release:n1"));
+  const without = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(), snapshot: snap,
+    messages: [], oldTeamUserId: "u1" });
+  assert.equal(without.level, "rule_unconfirmed");
+  assert.ok(!DEFAULT_LEVELS.includes("rule_unconfirmed"));
+});
+
+test("#9634 frozen team: the contract release skipped frozen teams, so no rule or season from that change", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false, is_academy: "false" },
+    messages: [], oldTeamUserId: "u1", frozenEvents: [{ at: "2026-08-01T00:00:00Z", frozen: true }] });
+  assert.notEqual(exit.level, "rule");
+  assert.notEqual(exit.level, "rule_unconfirmed");
+  assert.ok(exit.evidence.some((e) => e.startsWith("team_frozen_at_change")));
+});
+
+test("#9634 message: no message never moves a date on its own", () => {
+  const snap = { team_id: "old", contract_end_season: "3", is_retired: false, is_academy: "false" };
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(), snapshot: snap,
+    results: [{ team_id: "old", imported_at: "2026-09-20T12:00:00Z" }], messages: [], oldTeamUserId: "u1" });
+  assert.equal(exit.level, "season");
+  assert.equal(exit.occurred_at, T[2].started_at);
+  assert.equal(exit.no_message, true);
 });

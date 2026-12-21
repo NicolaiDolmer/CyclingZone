@@ -23,6 +23,9 @@
 //   - the training log (rider_training_scores, from 15/9): a day for the old team
 //     moves the window's start to that day, a day for another team ends the
 //     stay by the end of that day; a day without training proves nothing;
+//   - contract_expired_release messages: the season change and #5864 sent one to
+//     the user owning the team about that exact rider (related_id); frozen teams
+//     were not released at all (admin_log team_frozen / team_unfrozen history);
 //   - the current team's acquired_at (he left the old team before that).
 //
 // Levels (meta.level on the written row, which is always meta.reconstructed = true):
@@ -33,6 +36,13 @@
 //   season      the season change where his contract (23/08 snapshot) ended, or the
 //               only season change in the window; a manual release shortly before
 //               cannot be ruled out, so the window is kept in meta.
+//   messaged    a release message dates a row that had no date (or another one):
+//               reason release, at the run that sent it. A documented, rule or
+//               season row that the message confirms keeps its level and gets the
+//               message as evidence; a message the window contradicts is
+//               conflicting_dates.
+//   rule_unconfirmed  a rule row without a release message: not written by default.
+//               Season rows without one keep their level and are marked no_message.
 //   training_trail  no single release point, but the training log shows his last
 //               day on the team: that day and the window are listed, with no
 //               reason and no date to write, until the owner decides.
@@ -71,6 +81,7 @@ const int = (v) => (v == null || v === "" ? null : Number(v));
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXIT_SLACK_MS = DAY_MS;
 const COPENHAGEN_DAY_LEAD_MS = 2 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * PURE. Every stay on a team that ended without an exit event: not only the last
@@ -124,8 +135,58 @@ export function findGaps({ riders, arrivals, events }) {
  * PURE. The exit of one gap, from the evidence. Never guesses: without a single
  * release point that fits, the level is "unknown" and no row is proposed.
  */
-export function classifyExit({ rider, arrival, snapshot, transitions, list5864, results, graduationReleases,
-  oldTeamIsAi = false, training = [] }) {
+export function classifyExit(args) {
+  const exit = classifyFromRecords(args);
+  const { messages = null, oldTeamUserId = null, arrival, transitions } = args;
+  // null = message evidence not loaded (unit tests of the other rules). The script
+  // always loads it (classifyAll passes an array).
+  if (messages == null) return exit;
+  if (exit.why === "window_empty" || exit.why === "conflicting_dates" || exit.level === "direct_trade") return exit;
+
+  // contract_expired_release goes to the user who owns the team, about one rider
+  // (related_id = metadata.riderId on every evening that matters). The season
+  // change and #5864 sent it to every non-AI team with a user; frozen teams were
+  // not released at all. So a message is direct evidence of reason and time.
+  const arrivedAt = ms(arrival.at);
+  const stayEnd = Math.min(arrival.next_at ? ms(arrival.next_at) : Infinity, ms(EXIT_TRIGGER_AT));
+  const mine = oldTeamUserId
+    ? messages.filter((m) => m.user_id === oldTeamUserId && ms(m.created_at) >= arrivedAt && ms(m.created_at) < stayEnd)
+    : [];
+  if (mine.length === 0) {
+    // A missing message never moves a date. It only marks the row; a rule row
+    // without one is not written by default.
+    if (exit.occurred_at && (exit.level === "rule" || exit.level === "season")) {
+      return { ...exit, level: exit.level === "rule" ? "rule_unconfirmed" : exit.level, no_message: true,
+        evidence: [...exit.evidence, "no_release_message"] };
+    }
+    return exit;
+  }
+  const strip = ({ reason: _r, occurred_at: _o, ...rest }) => rest;
+  if (mine.length > 1) {
+    return { ...strip(exit), level: "unknown", why: "several_release_messages",
+      evidence: [...exit.evidence, ...mine.map((m) => `contract_expired_release:${m.id}`)] };
+  }
+  const m = mine[0];
+  const at = ms(m.created_at);
+  // The release itself is the run that sent the message: the season change (or
+  // #5864) it belongs to, if it was sent within an hour after that run started.
+  const run = (transitions ?? []).find((t) => at >= ms(t.started_at) && at <= ms(t.started_at) + HOUR_MS);
+  const releaseAt = run ? run.started_at
+    : at >= ms(RUN_5864_AT) && at <= ms(RUN_5864_AT) + HOUR_MS ? RUN_5864_AT : m.created_at;
+  const evidence = [...exit.evidence, `contract_expired_release:${m.id}`];
+  if (ms(releaseAt) < ms(exit.window.from) || ms(releaseAt) > ms(exit.window.to)) {
+    return { ...strip(exit), level: "unknown", why: "conflicting_dates", evidence };
+  }
+  if (exit.occurred_at && Math.abs(ms(exit.occurred_at) - ms(releaseAt)) < HOUR_MS
+    && ["documented", "rule", "season"].includes(exit.level)) {
+    return { ...exit, message_id: m.id, evidence };
+  }
+  const { why: _w, ...rest } = exit;
+  return { ...rest, level: "messaged", reason: "release", occurred_at: releaseAt, message_id: m.id, evidence };
+}
+
+function classifyFromRecords({ rider, arrival, snapshot, transitions, list5864, results, graduationReleases,
+  oldTeamIsAi = false, training = [], frozenEvents = [] }) {
   const oldTeam = arrival.team_id;
   const arrivedAt = ms(arrival.at);
   const evidence = [`arrival:${arrival.source}:${arrival.at}`];
@@ -220,8 +281,26 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   // The 23/08 snapshot has no squad, so is_academy decides; a rider who arrived by
   // academy intake and is not in the snapshot may still be youth.
   const possibleYouth = snapOnTeam ? String(snapshot.is_academy) === "true" : arrival.source === "academy";
-  const contractReleaseReaches = (t) => !oldTeamIsAi
-    && !(possibleYouth && ms(t.started_at) < ms(YOUTH_RELEASE_FROM));
+  // Frozen teams were outside the contract release (.eq("team.is_frozen", false)
+  // in contractExpiryRelease on 23/8, 27/9 and 6/10): the admin_log freeze
+  // history (team_frozen / team_unfrozen) says whether the team was frozen then.
+  const frozenAt = (when) => {
+    let state = false;
+    for (const f of (frozenEvents ?? []).slice().sort((a, b) => ms(a.at) - ms(b.at))) {
+      if (ms(f.at) <= when) state = f.frozen;
+    }
+    return state;
+  };
+  const contractReleaseReaches = (t) => {
+    if (oldTeamIsAi) return false;
+    if (possibleYouth && ms(t.started_at) < ms(YOUTH_RELEASE_FROM)) return false;
+    if (frozenAt(ms(t.started_at))) {
+      const tag = `team_frozen_at_change:${t.from_season}->${t.to_season}`;
+      if (!evidence.includes(tag)) evidence.push(tag);
+      return false;
+    }
+    return true;
+  };
   if (possibleYouth) evidence.push("youth_or_academy");
   if (oldTeamIsAi) evidence.push("ai_team");
 
@@ -232,7 +311,7 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
       return { ...base, level: "rule", reason: "release", occurred_at: s2.started_at,
         evidence: [...evidence, `season_change:${s2.from_season}->${s2.to_season}`, `contract_end:${ces}`, `notice:${notice}`] };
     }
-    if (notice != null && notice <= 2 && !(ces != null && ces <= 2)) {
+    if (notice != null && notice <= 2 && !(ces != null && ces <= 2) && contractReleaseReaches(s2)) {
       return { ...base, level: "rule", reason: "retirement", occurred_at: s2.started_at,
         evidence: [...evidence, `season_change:${s2.from_season}->${s2.to_season}`, `contract_end:${ces}`, `notice:${notice}`] };
     }
@@ -254,7 +333,7 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
     const t = points[0];
     let reason = null;
     if (snapOnTeam && ces === t.from_season && contractReleaseReaches(t)) reason = "release";
-    else if (snapOnTeam && notice === t.from_season) reason = "retirement";
+    else if (snapOnTeam && notice === t.from_season && contractReleaseReaches(t)) reason = "retirement";
     else if (!snapOnTeam && !rider.is_retired && contractReleaseReaches(t)) reason = "release";
     if (reason) {
       return { ...base, level: "season", reason, occurred_at: t.started_at,
@@ -422,11 +501,29 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
       training.get(t.rider_id).push({ team_id: t.team_id, tick_date: t.tick_date });
     }
   }
-  return { gaps, snapshot, results, transitions, list5864, graduation, aiTeams, training };
+  // contract_expired_release messages about the gap riders (related_id = rider).
+  const messages = new Map();
+  for (const part of chunks(gapIds, 40)) {
+    for (const n of await fetchAll(supabase, "notifications", "id, user_id, related_id, created_at",
+      (q) => q.eq("type", "contract_expired_release").in("related_id", part))) {
+      if (!messages.has(n.related_id)) messages.set(n.related_id, []);
+      messages.get(n.related_id).push({ id: n.id, user_id: n.user_id, created_at: n.created_at });
+    }
+  }
+  const teamUsers = new Map((await fetchAll(supabase, "teams", "id, user_id")).map((t) => [t.id, t.user_id]));
+  const frozenEvents = new Map();
+  for (const a of await fetchAll(supabase, "admin_log", "id, action_type, created_at, meta",
+    (q) => q.in("action_type", ["team_frozen", "team_unfrozen"]))) {
+    const team = a.meta?.team_id;
+    if (!team) continue;
+    if (!frozenEvents.has(team)) frozenEvents.set(team, []);
+    frozenEvents.get(team).push({ at: a.created_at, frozen: a.action_type === "team_frozen" });
+  }
+  return { gaps, snapshot, results, transitions, list5864, graduation, aiTeams, training, messages, teamUsers, frozenEvents };
 }
 
 export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map(), aiTeams = new Set(),
-  training = new Map() }) {
+  training = new Map(), messages = new Map(), teamUsers = new Map(), frozenEvents = new Map() }) {
   return gaps.map(({ rider, arrival, kind }) => ({
     rider,
     exit: kind === "direct_trade"
@@ -436,6 +533,8 @@ export function classifyAll({ gaps, snapshot, results, transitions, list5864, gr
       : classifyExit({ rider, arrival, snapshot: snapshot.get(rider.id), transitions, list5864,
       results: results.get(rider.id), graduationReleases: graduation.get(rider.id),
       training: training.get(rider.id) ?? [],
+      messages: messages.get(rider.id) ?? [], oldTeamUserId: teamUsers.get(arrival.team_id) ?? null,
+      frozenEvents: frozenEvents.get(arrival.team_id) ?? [],
       oldTeamIsAi: aiTeams.has(arrival.team_id) }),
   }));
 }
