@@ -46,7 +46,7 @@ test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   assert.match(call, /sort=\{sort\}/);
   assert.match(call, /sortDir=\{sortDir\}/);
   assert.match(call, /onSort=\{handleSort\}/);
-  assert.match(call, /titleBar=\{isMobile .+ : standard \? \{ page: "auction-history", columns: columnSheet, trailing: <Segmented .*\/> \} : null\}/, "«Kolonner N/M» står i den fælles titellinje");
+  assert.ok(call.includes('<TableTitleBar page="auction-history" columns={columnSheet} trailing={<Segmented {...modes} />}'));
   assert.match(code, /buildColumnSheet\(\{/, "kolonnearket bygges af den fælles buildColumnSheet");
   assert.doesNotMatch(code, /localStorage|cz:table-cols/, "siden må ikke gemme sit eget kolonnevalg ved siden af");
   // Ingen ny kontonøgle fra denne side: valget lever i sidens egen tilstand.
@@ -59,7 +59,7 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   const call = tableCall();
   assert.match(call, /dense=\{standard\}/, "lave rækker kun på standarden");
   assert.match(call, /className=\{standard \? STANDARD_ROW_CLASS : isMobile .+ : undefined\}/, "33 px rækker kun på standarden");
-  assert.match(code, /const STANDARD_ROW_CLASS = "\[&_tbody_td\]:py-1\.5";/);
+  assert.ok(code.includes('[&_tbody_td]:py-1.5'));
   assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy,/);
   assert.ok(code.includes("max-w-32 whitespace-normal [overflow-wrap:anywhere]"), "lange rytternavne må bryde på computer");
   assert.ok(code.includes("block text-cz-2 leading-4 [overflow-wrap:anywhere]"), "holdnavne må bryde uden afkortning");
@@ -79,15 +79,15 @@ test("begge kontakter bruger samme otte kolonner på computer og beholder telefo
   assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy/);
 });
 
-test("budkrigen kan åbnes fra rytteren på computer og fra rytteren på telefon", () => {
+test("budkrigen står fast til højre på standarden og ved rytteren på telefon", () => {
   const rider = code.slice(code.indexOf('key: "rider"'), code.indexOf('key: "price"'));
-  assert.match(rider, /standard && hasBidWar\(a\) && \(\s*<Button/);
+  assert.match(code, /key: "historyAction"[\s\S]*?stickyEnd: true[\s\S]*?openBidWar\(a\)/);
   assert.match(rider, /legacy && hasBidWar\(a\) && \(\s*<button/);
-  assert.equal((rider.match(/openBidWar\(a\)/g) ?? []).length, 3);
+  assert.equal((rider.match(/openBidWar\(a\)/g) ?? []).length, 2);
   assert.match(rider, /isMobile && hasBidWar\(a\)[\s\S]*?openBidWar\(a\)[\s\S]*?history\.viewBidWar/);
 });
 
-test("kolonnearket følger computerens kolonner og låser rytteren med budkrigen", () => {
+test("kolonnearket følger computerens kolonner og låser rytteren", () => {
   const sheet = code.slice(code.indexOf("const sheetColumns = ["), code.indexOf("const columnGroupLabels"));
   const keys = [...sheet.matchAll(/\bkey: "([a-zA-Z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys, ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]);

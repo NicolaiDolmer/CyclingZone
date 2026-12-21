@@ -18,6 +18,7 @@ import {
   PageHeader, Section, Segmented, SkeletonLines,
   ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon,
 } from "../components/ui";
+import TableTitleBar from "../components/ui/TableTitleBar.tsx";
 import Badge from "../components/ui/Badge.tsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 // #9447 (TASTE P25): tabellen tegnes af den fælles tabel. Kontakten
@@ -25,13 +26,13 @@ import { buttonClass } from "../components/ui/buttonStyles.js";
 // selv en tabel.
 import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
-import { useIsMobileViewport } from "../hooks/useMediaQuery";
+import { useIsMobileViewport, useMediaQuery } from "../hooks/useMediaQuery";
 import { useSortState } from "../lib/useTableSort.js";
 import { resolveAuctionHistorySort, DEFAULT_AUCTION_HISTORY_SORT } from "../lib/auctionHistorySort.js";
 
 // #9447 (TASTE P25 punkt 4): 33 px rækker på computeren = 6 px cellepolstring
 // om 20 px indhold + 1 px hairline, som på Auktioner (#9442).
-const STANDARD_ROW_CLASS = "[&_tbody_td]:py-1.5";
+const STANDARD_ROW_CLASS = "[&_tbody_td]:py-1.5 max-[1200px]:[&_tr>.sticky.left-0]:min-w-28";
 // Kontroller i en række er 26 px høje på standarden. `-my-1` lader de 26 px gå
 // ind i cellens luft, så en række med en knap er lige så høj som en med tekst.
 const ROW_CONTROL = "-my-1 h-[26px]";
@@ -125,6 +126,8 @@ export default function AuctionHistoryPage() {
   // Begge motorer bruger samme kolonner. Telefonen beholder D-047 og sin gemte rækkefølge.
   const tableEngine = useTanstackTableEngine();
   const standard = tableEngine.on && !isMobile;
+  const narrowViewport = useMediaQuery("(max-width: 1199px)");
+  const narrowTable = standard && narrowViewport;
   const legacy = !tableEngine.on && !isMobile;
   // Kolonnearkets valg (skjulte kolonnenøgler) går gennem TanStacks
   // kolonnesynlighed (`hiddenColumns`). Valget lever, til siden genindlæses:
@@ -371,7 +374,7 @@ export default function AuctionHistoryPage() {
 
   // På computer må lange holdnavne bryde, så hele navnet kan læses.
   const teamCell = (team, missing) => (team?.name ? (!isMobile ? (
-    <TeamLink id={team.id} stopPropagation className={standard ? "block text-cz-2 leading-4 [overflow-wrap:anywhere]" : "text-cz-2"}>{team.name}</TeamLink>
+    <TeamLink id={team.id} stopPropagation className={standard ? "block text-cz-2 leading-4 [overflow-wrap:anywhere] max-[1200px]:text-xs max-[1200px]:min-w-20" : "text-cz-2"}>{team.name}</TeamLink>
   ) : (
     <span className="block max-w-32 truncate" title={team.name}>
       <TeamLink id={team.id} stopPropagation className="text-cz-2">{team.name}</TeamLink>
@@ -386,22 +389,21 @@ export default function AuctionHistoryPage() {
 
   const allColumns = [
     {
-      key: "nation",
-      header: t("history.colNation"),
+      key: "nation", mobileLead: true,
+      header: narrowTable ? <span className="sr-only">{t("history.colNation")}</span> : t("history.colNation"),
       // Som Auktioner og Transfers: på telefonen er flag-kolonnens overskrift
       // kun for skærmlæsere, så kolonnen er så smal som flaget (D-047, 320 px).
       mobileHeader: <span className="sr-only">{t("history.colNation")}</span>,
       mobileLabel: t("history.colNation"),
       compact: true,
-      mobileLead: true,
-      render: (a) => <NationCell code={a.rider?.nationality_code} flagOnly={isMobile} />,
+      render: (a) => <NationCell code={a.rider?.nationality_code} flagOnly={isMobile || narrowTable} />,
     },
     {
       key: "rider", header: t("table.rider"), sticky: !legacy,
       render: (a) => (
         <>
           <RiderLink id={a.rider?.id} stopPropagation
-            className={`${isMobile ? "block min-h-6 [overflow-wrap:anywhere] " : ""}${standard ? "min-w-27 max-w-32 whitespace-normal [overflow-wrap:anywhere] " : ""}font-medium text-cz-1 transition-colors hover:text-cz-accent-t`}>
+            className={`${isMobile ? "block min-h-6 [overflow-wrap:anywhere] " : ""}${standard ? "min-w-27 max-[1200px]:min-w-20 max-[1200px]:max-w-24 max-w-32 whitespace-normal [overflow-wrap:anywhere] " : ""}font-medium text-cz-1 transition-colors hover:text-cz-accent-t`}>
             {a.rider?.firstname} {a.rider?.lastname}
           </RiderLink>
           {isMobile && hasBidWar(a) && (
@@ -409,12 +411,6 @@ export default function AuctionHistoryPage() {
               onClick={e => { e.stopPropagation(); openBidWar(a); }}>
               {t("history.viewBidWar")}
             </button>
-          )}
-          {standard && hasBidWar(a) && (
-            <Button variant="secondary" size="sm" className={`${ROW_CONTROL} ms-auto px-1 py-0`}
-              onClick={(e) => { e.stopPropagation(); openBidWar(a); }}>
-              {t("history.viewBidWar")}
-            </Button>
           )}
           {legacy && hasBidWar(a) && (
             <button
@@ -433,9 +429,8 @@ export default function AuctionHistoryPage() {
       key: "price", header: t("history.colPrice"), numeric: true, sortKey: "current_price",
       render: (a) => {
         if (!a.current_bidder_id) return <span className={MISSING}>{t("history.notSold")}</span>;
-        // Som Transfers: telefonen viser beløbet uden valuta, så fire kolonner og
-        // en 44 px knap kan stå på 320 px (D-047).
-        const price = isMobile ? formatNumber(a.current_price) : `${formatNumber(a.current_price)} CZ$`;
+        // TASTE #9447: kun summer viser valuta på den nye tabel.
+        const price = !legacy ? formatNumber(a.current_price) : `${formatNumber(a.current_price)} CZ$`;
         // #244: self-purchase = intet nettoflow (selv til selv): neutral pris
         // uden fortegn.
         // Mains opdeling (slukket på computer): beløbet må bryde som på main.
@@ -453,13 +448,13 @@ export default function AuctionHistoryPage() {
       },
     },
     {
-      key: "time", header: t("history.colTime"), numeric: true, sortKey: "actual_end",
+      key: "time", header: narrowTable ? t("card.time") : t("history.colTime"), numeric: true, sortKey: "actual_end",
       // D-047: på telefonen er overskriften kort ("Tid"), så navnet får pladsen.
       mobileHeader: t("card.time"),
       render: (a) => {
         const when = timeAgo(a.actual_end, t, { withYear: !isMobile || selected === "all", language: i18n.language });
         return when
-          ? <span className={`${isMobile ? "inline-block w-12 whitespace-normal " : legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
+          ? <span className={`${isMobile || narrowTable ? "inline-block w-12 whitespace-normal " : legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
           : <span className={MISSING}>{t("history.noEndTime")}</span>;
       },
     },
@@ -516,7 +511,7 @@ export default function AuctionHistoryPage() {
         if (bids && bids.bids > 0 && !isMobile) return (
           <span className="whitespace-nowrap">
             <span className="text-cz-2">{t("history.bidsCount", { count: bids.bids })}</span>
-            {" "}<span className={legacy ? "mt-0.5 block text-xs text-cz-3" : "ms-1 text-xs text-cz-3"}>{t("history.bidsUniqueBidders", { count: bids.bidders })}</span>
+            {" "}<span className={legacy || narrowTable ? "mt-0.5 block text-xs text-cz-3" : "ms-1 text-xs text-cz-3"}>{t("history.bidsUniqueBidders", { count: bids.bidders })}</span>
           </span>
         );
         if (bids && bids.bids > 0) return <span className="text-cz-2">{formatNumber(bids.bids)}</span>;
@@ -530,10 +525,23 @@ export default function AuctionHistoryPage() {
   ];
   const columnByKey = Object.fromEntries(allColumns.map((c) => [c.key, c]));
   // D-047 gemmer valget under en nøgle afledt af kolonnerne i denne rækkefølge.
+  /** @type {import("../components/ui/dataTable/TanstackDataTable.tsx").TasteColumn[]} */
   const columns = (isMobile
     ? ["nation", "rider", "price", "time", "status", "seller", "winner", "bids"]
     : ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]
-  ).map((key) => standard ? { ...columnByKey[key], compact: true } : columnByKey[key]);
+  ).map((key) => standard ? { ...columnByKey[key], compact: true, tight: narrowTable } : columnByKey[key]);
+
+  // P25: the row action stays pinned and is not one of the eight data choices.
+  if (standard) columns.push({
+    key: "historyAction", header: <span className="sr-only">{t("history.viewBidWar")}</span>,
+    stickyEnd: true, compact: true, tight: narrowTable, numeric: true,
+    render: (a) => hasBidWar(a) ? (
+      <Button variant="secondary" size="sm" className={`${ROW_CONTROL} whitespace-nowrap px-1 py-0`}
+        onClick={(e) => { e.stopPropagation(); openBidWar(a); }}>
+        {t("history.viewBidWar")}
+      </Button>
+    ) : null,
+  });
 
   const sheetColumns = [
     { key: "nation", label: t("history.colNation"), group: "rider" },
@@ -619,6 +627,7 @@ export default function AuctionHistoryPage() {
       />
 
       {/* My stats */}
+      {legacy && <>
       {seasonPicker}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {[
@@ -633,7 +642,7 @@ export default function AuctionHistoryPage() {
           </Card>
         ))}
       </div>
-
+      </>}
         </>
       )}
       {loading || !tableEngine.ready ? (
@@ -647,7 +656,26 @@ export default function AuctionHistoryPage() {
           <EngineDataTable
             engine={tableEngine}
             hiddenColumns={standard ? hiddenColumns : null}
-            titleBar={isMobile ? control => <HistoryControls modes={modes} columns={control} /> : standard ? { page: "auction-history", columns: columnSheet, trailing: <Segmented {...modes} /> } : null}
+            titleBar={isMobile ? control => <HistoryControls modes={modes} columns={control} /> : standard ? () => (
+              <div data-history-controls className="flex flex-wrap items-center justify-between border-b border-cz-border">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 text-xs tabular-nums text-cz-2">
+                  {seasonPicker}
+                  {[
+                    [t("history.statBought"), myWins, t("history.statSpent"), totalSpent, "text-cz-danger"],
+                    [t("history.statSold"), mySales, t("history.statEarned"), totalEarned, "text-cz-success"],
+                  ].map(([label, count, amountLabel, amount, color]) => (
+                    <div className="flex flex-wrap gap-x-3 border-s border-cz-border ps-3" key={label}>
+                      <span>{label} <strong className="font-semibold text-cz-1">{count}</strong></span>
+                      <span>{amountLabel} <strong className={`whitespace-nowrap font-semibold ${color}`}>{formatNumber(amount)} CZ$</strong></span>
+                    </div>
+                  ))}
+                </div>
+                <div className="ms-auto">
+                  <TableTitleBar page="auction-history" columns={columnSheet} trailing={<Segmented {...modes} />}
+                    className="border-b-0! [&_[data-testid=table-columns-open]_.sr-only]:not-sr-only [&_[data-testid=table-columns-open]]:text-xs" />
+                </div>
+              </div>
+            ) : null}
             dense={standard}
             className={standard ? STANDARD_ROW_CLASS : isMobile ? "[&_tbody_td]:py-1 [&_tbody_td]:h-[53px] [&_[data-name-stack]]:block" : undefined}
             label={t("common:nav.item.auctions")}

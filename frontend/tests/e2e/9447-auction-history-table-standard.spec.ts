@@ -88,6 +88,7 @@ async function expectRowsMatchData(page: Page, rows: Auction[], { badges, curren
   for (const a of rows) {
     const text = texts[riderName(a)];
     expect(text, riderName(a)).toBeDefined();
+    if (!currency) expect(text).not.toContain("CZ$");
     const amount = `${daNumber(a.current_price)}${currency ? " CZ$" : ""}`;
     if (!a.current_bidder_id) {
       expect(text, riderName(a)).toContain(DA.history.notSold);
@@ -124,7 +125,7 @@ test.describe("data", () => {
     test(`${tableSwitch ? "tændt" : "slukket"} kontakt: hver række viser købt, solgt og pris efter vinderen, ikke efter hvor rytteren står i dag`, async ({ page }, testInfo) => {
       const phone = testInfo.project.name !== "desktop-chromium";
       await openLoaded(page, tableSwitch);
-      await expectRowsMatchData(page, bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE), { badges: !phone, currency: !phone });
+      await expectRowsMatchData(page, bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE), { badges: !phone, currency: !phone && !tableSwitch });
     });
 
     test(`${tableSwitch ? "tændt" : "slukket"} kontakt: hvert filter viser sine rækker, og tallet i filteret passer`, async ({ page }, testInfo) => {
@@ -136,11 +137,11 @@ test.describe("data", () => {
 
       await filterButton(page, /^Købt/i).click();
       await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(WON.length);
-      await expectRowsMatchData(page, bySortDefault(WON), { badges: !phone, currency: !phone });
+      await expectRowsMatchData(page, bySortDefault(WON), { badges: !phone, currency: !phone && !tableSwitch });
 
       await filterButton(page, /^Solgt/i).click();
       await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(SOLD.length);
-      await expectRowsMatchData(page, bySortDefault(SOLD), { badges: !phone, currency: !phone });
+      await expectRowsMatchData(page, bySortDefault(SOLD), { badges: !phone, currency: !phone && !tableSwitch });
 
       await filterButton(page, /^Alle$/i).click();
       await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
@@ -215,7 +216,7 @@ test.describe("computer", () => {
     await expect.poll(() => firstNames(page)).not.toEqual(before);
   });
 
-  test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; rytteren med budkrigen er låst", async ({ page }) => {
+  test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; rytteren er låst", async ({ page }) => {
     await openLoaded(page, true);
     const open = page.getByTestId("table-columns-open");
     await expect(open).toContainText("8/8");
@@ -258,7 +259,7 @@ test.describe("computer", () => {
       await expect(target.locator('[data-table-engine="tanstack"]')).toHaveCount(enabled ? 1 : 0);
       await expect(target.locator("tbody tr").first()).toContainText("Budkrig");
       await target.evaluate(() => document.fonts.ready);
-      expect(await headerTexts(target)).toEqual(["Nation", "Rytter", "Status", "Sælger", "Vinder", "Bud", "Pris", "Tidspunkt"]);
+      expect(await headerTexts(target)).toEqual(["Nation", "Rytter", "Status", "Sælger", "Vinder", "Bud", "Pris", "Tidspunkt", ...(enabled ? ["Se budkrigen"] : [])]);
       await captureTable(target, enabled);
       const measured = await measureCells(target);
       expect(measured.clipped).toEqual([]);
@@ -304,14 +305,33 @@ test.describe("computer", () => {
     }
   });
 
-  test("tændt kontakt: 26 px budknap i rytterkolonnen og hele holdnavne", async ({ page }) => {
+  test("tændt kontakt: 26 px budknap i højre kant og hele holdnavne", async ({ page }) => {
     await openLoaded(page, true);
     const buttons = page.locator("tbody").getByRole("button", { name: "Se budkrigen" });
     expect(await buttons.count()).toBeGreaterThan(0);
     expect(Math.round((await buttons.first().boundingBox())!.height)).toBe(26);
-    expect(await buttons.first().evaluate((b) => Boolean(b.closest("td")!.querySelector('a[href^="/riders/"]')))).toBe(true);
+    expect(await buttons.first().evaluate(b => b.closest("td") === b.closest("tr")?.lastElementChild)).toBe(true);
     await expect(page.getByRole("link", { name: LONG_TEAM_NAME }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Aktive auktioner" })).toHaveAttribute("href", "/auctions");
+  });
+
+  test("C3: én linje på computer og plads til sæsonvalg ved 1024 px", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await openLoaded(page, true);
+    const controls = page.locator("[data-history-controls]");
+    await expect(controls).toContainText("CZ$");
+    expect((await controls.boundingBox())!.height).toBeLessThanOrEqual(46);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(controls.getByRole("combobox")).toBeVisible();
+    await expect(controls.getByRole("button", { name: /Kolonner/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    const overlap = await page.locator("tbody tr").evaluateAll(rows => rows.some(row => {
+      const cells = row.querySelectorAll("td");
+      return cells[7].getBoundingClientRect().right > cells[8].getBoundingClientRect().left + 1;
+    }));
+    expect(overlap).toBe(false);
+    await page.locator("tbody tr").first().getByRole("button", { name: "Se budkrigen" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 
   test("tændt kontakt: «Se budkrigen» åbner budkrigen", async ({ page }) => {
