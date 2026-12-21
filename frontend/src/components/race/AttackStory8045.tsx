@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { attackStory8045, attackStoryLines8045, gapParts8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
-import { formatClock, type Cast } from "./stagePageV2/raceStoryModel.ts";
+import { formatClock, type Cast, type RaceStory } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
@@ -72,7 +72,26 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
   }));
 }
 
-type FilmLine = { kind: string; km: number; riderIds?: readonly string[]; time?: number | null; span?: boolean; count?: number };
+// Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
+// ryttere og eget ur. En beregnet førertid er ikke en del af dens identitet.
+export function attackReportSource(story: RaceStory, attack: readonly AttackStoryLine[]): RaceStory {
+  const moments = story.moments.filter((m) => {
+    const split = m.key === "story.split";
+    if (m.key === "story.finale_attack") {
+      if (m.data.kind === "carried_gap_held") return false;
+      if (m.data.direction === "descent" || (m.data.kind != null && m.data.kind !== "late_attack")) return true;
+    } else if (!split || Number(m.data.gap_seconds) > 0) return true;
+    const ids: unknown[] = Array.isArray(m.data.rider_ids) ? m.data.rider_ids : [m.data.rider_id];
+    if (!ids.length) return true;
+    const km = Number(m.data.exact_km ?? m.recorded_km ?? m.km);
+    const time = m.time_source === "leader_line" ? null : m.race_time_s;
+    return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
+      && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
+  });
+  return { ...story, moments };
+}
+
+type FilmLine = { kind: string; km: number; kmTo?: number | null; time?: number | null };
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
@@ -81,20 +100,9 @@ type FilmLine = { kind: string; km: number; riderIds?: readonly string[]; time?:
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
-  // Erstat kun en enkeltstående observation af samme handling.
-  // Samlede højdepunkter kan også dække andre steder eller ryttere.
-  const other = story.filter((l) => {
-    const ids = l.riderIds;
-    if (l.span || !ids?.length || (l.count != null && l.count > ids.length)) return true;
-    if (l.kind !== "attack" && l.kind !== "split") return true;
-    // Ét split kan selv være afsættet, eller være en senere adskillelse.
-    return !attack.some((a) => (a.phase === "started" || (l.kind === "split" && a.phase === "away"))
-      && a.km === l.km && a.time === l.time
-      && ids.every((id) => a.rider_ids.includes(id)));
-  });
-  return [...other, ...attack]
+  return [...story, ...attack]
     .map((line, i) => ({ line, i }))
-    .sort((a, b) => a.line.km - b.line.km
+    .sort((a, b) => (a.line.kmTo ?? a.line.km) - (b.line.kmTo ?? b.line.km)
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
       || (a.line.time ?? -1) - (b.line.time ?? -1)
       || a.i - b.i)

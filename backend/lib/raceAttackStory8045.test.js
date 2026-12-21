@@ -120,6 +120,20 @@ test("#8846: ingen udledning af afstand ved manglende gruppeur, heller ikke ved 
   assert.deepEqual(attackStory8045(events, options).map((e) => e.phase), ["started"]);
 });
 
+test("#8846: en anden referencegruppe giver ikke automatisk angriberen feltets ur", () => {
+  const start = { type: "attack_story", km: 82, params: { phase: "started", rider_id: "a",
+    reference_group_id: "chasers", exact_time: 400 } };
+  const read = (events) => attackStory8045(events, options).map((e) => [e.phase, e.km, e.gap_seconds]);
+  const clocks = [gap(87, "peloton-0", 460, 0), gap(87, "chasers", 465, 5),
+    gap(100, "peloton-0", 620, 0), gap(100, "chasers", 630, 10)];
+  assert.deepEqual(read([start, ...clocks]), [["started", 82, undefined]]);
+  const split = { type: "peloton_splits", km: 88, params: { source_group_id: "chasers",
+    group_id: "peloton-0", rider_ids: ["a"], gap_seconds: -3, exact_time: 470 } };
+  assert.deepEqual(read([start, ...clocks, split]), [
+    ["started", 82, undefined], ["away", 88, undefined], ["held", 100, 10],
+  ]);
+});
+
 // ── Syntetiske etaper for faserne, der ikke findes i fixturen ──────────────
 
 function leg(km, rider, task) {

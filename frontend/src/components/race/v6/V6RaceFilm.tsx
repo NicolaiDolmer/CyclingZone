@@ -32,7 +32,7 @@ import { v6FilmStartKm, v6ResultsSeen } from "./v6StoryExtrasModel.ts"; // #8383
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
-import AttackStoryReportLine, { attackStoryFilmLines, attackTeams, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
+import AttackStoryReportLine, { attackReportSource, attackStoryFilmLines, attackTeams, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
 import {
   isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
@@ -160,7 +160,6 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   const series = useMemo(() => elevationSeries(profile), [profile]);
   const climbs = useMemo(() => sortedClimbs(profile), [profile]);
   const timeTrial = isTimeTrialStory(story, profile?.profile_type, narrative.events);
-  const storyLines = useMemo(() => (timeTrial ? [] : curateMoments(story, cast, undefined, narrative)), [story, cast, narrative, timeTrial]);
   // #7965 (Codex P1): angrebet op ad sidste stigning og dets udfald, som i den hidtidige film.
   const attackLines = useMemo(() => (timeTrial ? [] : v6ClimbAttackLines(narrative.events as Parameters<typeof v6ClimbAttackLines>[0], {
     timelineVersion, climbs: profile?.climbs ?? null, mine: cast.mine, ownRiderIds: ownRiders,
@@ -172,6 +171,11 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   const attackStory = useMemo(() => (timeTrial || !attackStoryOn ? [] : attackStoryFilmLines(narrative.events, {
     timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
   })), [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
+  const storyLines = useMemo(() => {
+    if (timeTrial) return [];
+    const source = attackStoryOn === false ? story : attackReportSource(story, attackStory);
+    return curateMoments(source, cast, undefined, narrative);
+  }, [timeTrial, attackStoryOn, story, attackStory, cast, narrative]);
   const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (
     attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : reportLinesWithAttackStory(storyLines, attackStory)
   ), [attackStoryOn, storyLines, attackStory, attackLines]);

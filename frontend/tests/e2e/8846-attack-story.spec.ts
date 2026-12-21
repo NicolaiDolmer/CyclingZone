@@ -35,7 +35,7 @@ const events = [
   finish,
 ];
 
-async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark", log = events) {
+async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark", log: Array<{ type: string; km: number; params: object }> = events) {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
@@ -123,6 +123,20 @@ for (const theme of ["light", "dark"] as const) {
     await expect(row.getByText("Sorel", { exact: true })).toBeHidden();
   });
 }
+
+test("#8846: the full report keeps one untimed attempt on rewind and no attack for a retained gap", async ({ page }) => {
+  const untimed = { ...attempt, params: { rider_id: "r0", exact_km: 82, exact_time: null } };
+  const held = { type: "finale_attack", km: 100, params: { kind: "carried_gap_held", group_id: "g", rider_ids: ["r0"] } };
+  const slider = await openFilm(page, true, "light", [start, untimed, held, finish]);
+  const rows = page.locator('[aria-label="What happened"] ol > li > button');
+  await slider.fill("100");
+  await expect(rows.first()).toHaveAttribute("data-film-line", "attack-story-started");
+  await expect(rows).toHaveCount(2);
+  await slider.fill("82");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Vale");
+  await expect(rows).not.toContainText(/\d+:\d+/);
+});
 
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [start, plan, outcome, finish]);

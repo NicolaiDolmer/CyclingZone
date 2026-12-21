@@ -332,6 +332,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const at = atFinish ? "finish" : "top";
     for (const s of state.values()) {
       if (s.phase !== "racing" || km <= s.startKm) continue;
+      // Restfeltet er kun en standardplacering. Dets ur kan ikke måle et
+      // forspring til en anden gruppe uden et dokumenteret medlemskab.
+      if (s.ref !== road.rest && !road.memberOf.has(s.id)) continue;
       const mine = road.groupOf(s.id);
       const tA = personal.has(s.id) ? personal.get(s.id) : times.get(mine);
       const tR = times.get(s.ref);
