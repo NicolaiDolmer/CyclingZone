@@ -6,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const migration = name => readFile(new URL("../../database/" + name, import.meta.url), "utf8");
 
-test("start rescue roles preserve old selections and survive interruption and replay", async t => {
+async function selectionDatabase(t) {
   const db = new PGlite();
   t.after(() => db.close());
   const roles = await migration("2026-06-12-race-entries-roles.sql");
@@ -22,6 +22,33 @@ test("start rescue roles preserve old selections and survive interruption and re
       stamp.indexOf("COMMENT ON COLUMN public.race_entries.auto_filled_at"))}
     INSERT INTO race_entries(race_id,team_id,rider_id,race_role,is_auto_filled) VALUES
       (1,1,1,'captain',false), (1,1,2,'sprint_captain',false), (1,2,3,'helper',true);`);
+  return { db, rows, change };
+}
+
+test("retry after COMMIT validates the pending start rescue check without changing selections", async t => {
+  const { db, rows, change } = await selectionDatabase(t);
+  const original = await rows();
+  const expected = original.map(row => ({ ...row, start_rescue_role: null }));
+  const committed = change.match(/^[\s\S]*?^COMMIT;\s*$/m);
+  assert.ok(committed, "expected a transaction boundary before validation");
+  const validation = async () => (await db.query(`SELECT convalidated FROM pg_constraint
+    WHERE conrelid='public.race_entries'::regclass
+      AND conname='race_entries_start_rescue_role_check'`)).rows;
+
+  await db.exec(committed[0]);
+  assert.deepEqual(await validation(), [{ convalidated: false }]);
+  assert.deepEqual(await rows(), expected);
+  // NOT VALID still protects new writes before the historical scan.
+  await assert.rejects(db.exec("UPDATE race_entries SET start_rescue_role='captain' WHERE rider_id=3"),
+    /race_entries_start_rescue_role_check/);
+
+  await db.exec(change);
+  assert.deepEqual(await validation(), [{ convalidated: true }]);
+  assert.deepEqual(await rows(), expected);
+});
+
+test("start rescue roles preserve old selections and survive interruption and replay", async t => {
+  const { db, rows, change } = await selectionDatabase(t);
   const original = await rows();
   await db.exec(change);
   const migrated = await rows();
