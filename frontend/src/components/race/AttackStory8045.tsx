@@ -86,8 +86,10 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
   const other = story.filter((l) => {
     const ids = l.riderIds;
     if (l.span || !ids?.length || (l.count != null && l.count > ids.length)) return true;
-    const phase = l.kind === "attack" ? "started" : l.kind === "split" ? "away" : null;
-    return !phase || !attack.some((a) => a.phase === phase && a.km === l.km && a.time === l.time
+    if (l.kind !== "attack" && l.kind !== "split") return true;
+    // Ét split kan selv være afsættet, eller være en senere adskillelse.
+    return !attack.some((a) => (a.phase === "started" || (l.kind === "split" && a.phase === "away"))
+      && a.km === l.km && a.time === l.time
       && ids.every((id) => a.rider_ids.includes(id)));
   });
   return [...other, ...attack]
