@@ -1471,7 +1471,7 @@ export async function fillMissingTeamEntries({
   // injuryShortTeamIds). Assistenten fylder dem med de frie ryttere den har, også når
   // 6 ikke nås, for holdet starter alligevel (regel B).
   injuryShortTeamIds = new Set(),
-  injuredEntries = [],
+  occupiedEntries = [],
   // #6739: { ridersByTeam, injuredEntries } fra loadEntrantsForRace. Fyldes her med de
   // ryttere der kører et andet løb på startdagen; et overlap-kort hold skrives med mindst 4.
   overlap = null,
@@ -1750,7 +1750,7 @@ export async function fillMissingTeamEntries({
     // stedet for at vaelte loebsstartens autofyld (raceEntryAutoFillSource.js).
     // #9231 fund 3: en rytter, hvis dato blev afregnet efter udvaelgelsen ovenfor, tages ud
     // (startliste-triggeren afviser ham), og resten skrives; een rytter vaelter aldrig startet.
-    const writeRows = payload => supabase.from("race_entries").insert(startRescueRows(payload, injuredEntries));
+    const writeRows = payload => supabase.from("race_entries").insert(startRescueRows(payload, occupiedEntries));
     const { error: insErr, writtenRows, droppedRiderIds } = await writeRaceEntriesWithSource({ supabase, rows, writeRows, dropRejectedRiders: true });
     if (!insErr && droppedRiderIds.length) rows.splice(0, rows.length, ...writtenRows);
     if (insErr) {
@@ -1887,11 +1887,14 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
   const baseColumns = "rider_id, team_id, race_role";
   let { data: existing, error } = await readEntries(baseColumns + ", start_rescue_role");
   if (error?.code === "42703" && error.message?.includes("start_rescue_role")) {
-    // A rolling deploy before the proposal is applied must not break ordinary races.
+    // A rolling deploy before the schema is applied must not break ordinary races.
     ({ data: existing, error } = await readEntries(baseColumns));
   }
   if (error) throw new Error(`race_entries: ${error.message}`);
 
+  // Eligibility can change without freeing the corresponding unique index.
+  // Remove only rows actually pruned or demoted before the supplement.
+  const occupiedEntries = new Map((existing || []).map(e => [e.rider_id, e]));
   let existingEntries = existing || [];
   // #1846: drop stale cross-division entries — et hold der har skiftet division (op/nedrykning)
   // efterlod entries i den gamle divisions løb. Kun hold i løbets EGEN division må være i feltet.
@@ -1999,6 +2002,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
       // on a stale JS race object. Entry-day rows follow the existing cascade.
       const {error:pruneError}=await supabase.rpc('prune_spent_race_entries',{p_race_id:race.id,p_rider_ids:[...new Set(spentFit)]});
       if(pruneError) throw new Error(`spent race selection cleanup: ${pruneError.message}`);
+      for (const id of spentFit) occupiedEntries.delete(id);
     }
     existingEntries=existingEntries.filter(row=>!spent.has(row.rider_id));
     injuredEntries=injuredEntries.filter(row=>!spent.has(row.rider_id));
@@ -2026,6 +2030,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
       if (persist && leaderIds.length) {
         const { error: roleError } = await supabase.from("race_entries").update({ race_role: "helper" }).eq("race_id", race.id).in("rider_id", leaderIds);
         if (roleError) throw new Error(`settled-date role release (#9231): ${roleError.message}`);
+        for (const id of leaderIds) occupiedEntries.delete(id);
       }
       console.log(`[race ${race.id}] ${removedRows.length} udtaget rytter(e) starter ikke: træningsdagen på løbets dato er allerede gjort op (#9231)`);
       existingEntries = existingEntries.filter((row) => !settled.has(row.rider_id));
@@ -2040,7 +2045,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
     : new Set();
   overlap.injuredEntries = injuredEntries;
   const autopicked = allowAutofill
-    ? await fillMissingTeamEntries({ supabase, race, stages, existingEntries, persist, injuredEntries, injuryShortTeamIds: injuryShort, overlap: overlapRuleApplies(race) ? overlap : null, today })
+    ? await fillMissingTeamEntries({ supabase, race, stages, existingEntries, persist, occupiedEntries: [...occupiedEntries.values()], injuryShortTeamIds: injuryShort, overlap: overlapRuleApplies(race) ? overlap : null, today })
     : [];
   let entries = [...existingEntries, ...autopicked];
   // #6739 (ejer-beslutning A 24/10): kort fordi ryttere kører et andet løb på startdagen (etapeløb).

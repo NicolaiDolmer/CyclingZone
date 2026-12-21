@@ -1178,9 +1178,10 @@ test("#2375: rolle-ændring på eksisterende auto-række opdateres via update (i
   state.teams = [{ id: "t1", is_test_account: false, is_frozen: false, league_division_id: 1 }];
   seedTeamRiders(state, "t1", 6); // Class2 = præcis 6 → alle 6 vælges igen
   // Samme 6 ryttere ligger allerede som auto-entries, men ALLE som helper —
-  // generatoren vil have t1-r0 som captain (stærkest) → rolle-diff, ingen insert/delete.
+  // A prior interrupted start left the temporary role on a helper.
   state.race_entries = ["t1-r0", "t1-r1", "t1-r2", "t1-r3", "t1-r4", "t1-r5"].map((rid) => (
-    { race_id: "A", rider_id: rid, team_id: "t1", race_role: "helper", is_auto_filled: true }
+    { race_id: "A", rider_id: rid, team_id: "t1", race_role: "helper", is_auto_filled: true,
+      auto_filled_source: "start_rescue", start_rescue_role: rid === "t1-r0" ? "captain" : null }
   ));
 
   const supabase = makeSupabase(state);
@@ -1192,6 +1193,7 @@ test("#2375: rolle-ændring på eksisterende auto-række opdateres via update (i
   assert.ok(res.role_updated >= 1, "mindst én rolle opdateret (captain)");
   const captains = state.race_entries.filter((e) => e.race_id === "A" && e.race_role === "captain");
   assert.equal(captains.length, 1, "præcis én kaptajn efter rolle-refresh");
+  assert.equal(captains[0].start_rescue_role, null);
   assert.equal(state.race_entries.filter((e) => e.race_id === "A").length, 6, "stadig præcis 6 entries");
 });
 

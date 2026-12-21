@@ -45,14 +45,16 @@ async function database(t) {
 test("#9667: original selection, abort, reload and concurrent stage commit", async t => {
   const query = await database(t);
   const roles = await migration("2026-06-12-race-entries-roles.sql");
-  const proposal = await migration("proposals/9667-start-rescue-role.sql");
+  const schema = process.env.CZ_RESCUE_SCHEMA_DIR
+    ? await readFile(new URL("2026-12-21-9667-start-rescue-role.sql", process.env.CZ_RESCUE_SCHEMA_DIR), "utf8")
+    : await migration("2026-12-21-9667-start-rescue-role.sql");
   const results = await migration("2026-10-05-6185-race-results-breakaway-dropped.sql");
   const stageWrite = results.match(/CREATE OR REPLACE FUNCTION public\.apply_stage_result\([\s\S]*?\$function\$;/)[0];
   await query(`CREATE TABLE race_entries(race_id uuid, rider_id uuid, team_id uuid,
     is_auto_filled boolean, auto_filled_source text, PRIMARY KEY(race_id,rider_id));
     ${roles}
-    ${proposal}
-    ${proposal}
+    ${schema}
+    ${schema}
     CREATE TABLE races(id uuid PRIMARY KEY, stages_completed int, scheduled_at timestamptz);
     INSERT INTO races VALUES ('${race}',0,'2026-10-28T15:00:00Z');
     CREATE TABLE race_results(race_id uuid, rider_id uuid, rider_name text, team_id uuid, team_name text,

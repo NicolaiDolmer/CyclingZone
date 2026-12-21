@@ -2,8 +2,8 @@
 // role in the same INSERT as the rest of the start supplement.
 const key = (entry, role) => entry.team_id + ":" + role;
 
-export function startRescueRows(rows, injuredEntries) {
-  const occupied = new Set(injuredEntries.map(e => key(e, e.race_role)));
+export function startRescueRows(rows, occupiedEntries) {
+  const occupied = new Set(occupiedEntries.map(e => key(e, e.race_role)));
   return rows.map(row => {
     const role = row.race_role;
     if ((role !== "captain" && role !== "sprint_captain") ||
