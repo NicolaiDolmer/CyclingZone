@@ -136,27 +136,40 @@ export function tracePair(v4, data, options) {
   if (!isKnownRulesRevision(options.revision) || !isS5ProfilesV3OrLater(options.revision)) throw new Error("Unsupported plan revision");
   if (options.openingFatigue !== undefined && (!Number.isFinite(options.openingFatigue) || options.openingFatigue < 0 || options.openingFatigue > 100)) throw new Error("Invalid initial fatigue");
   if (!options.seed || !eligible(data).some(e => e.rider_id === options.helperId)) throw new Error("Invalid seed, helper or stages");
-  const baseline = replay(v4, data, options, "normal", "shelter_leader");
-  const mountainOrder = replay(v4, data, options, "normal", "tempo");
-  const repeat = replay(v4, data, options, "normal", "shelter_leader");
-  const priorDay = replay(v4, data, options, "save", "shelter_leader");
+  function checkedReplay(effort, task = "shelter_leader") {
+    const run = replay(v4, data, options, effort, task);
+    const repeat = replay(v4, data, options, effort, task);
+    if (!isDeepStrictEqual(run, repeat)) throw new Error(`Same-input replay diverged: ${effort}/${task}`);
+    return run;
+  }
+  const baseline = checkedReplay("normal");
+  const mountainOrder = checkedReplay("normal", "tempo");
+  const priorDay = checkedReplay("save");
   const project = run => ({ itt: run.itt.summary, mountain: run.mountain.summary });
-  if (!isDeepStrictEqual(baseline, repeat)) throw new Error("Same-input replay diverged");
+  const compareDays = run => ({ itt: compare(baseline.itt, run.itt), mountain: compare(baseline.mountain, run.mountain) });
   if (!isDeepStrictEqual(baseline.itt, mountainOrder.itt)) throw new Error("Mountain order changed the ITT");
-  return {
+  const report = {
     revision: options.revision, repeatable: true, baseline: project(baseline),
     mountainOrder: project(mountainOrder), priorDay: project(priorDay),
     mountainOnly: compare(baseline.mountain, mountainOrder.mountain),
-    priorDayOnly: { itt: compare(baseline.itt, priorDay.itt), mountain: compare(baseline.mountain, priorDay.mountain) },
+    priorDayOnly: compareDays(priorDay),
   };
+  if (options.includeAllOut) {
+    const allOut = checkedReplay("all_out");
+    report.allOut = project(allOut);
+    report.allOutOnly = compareDays(allOut);
+  }
+  return report;
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [, , dir, seed, initial = "0"] = process.argv;
-  if (!dir || !seed) throw new Error("Usage: node backend/scripts/dev/decisionReplay7266.mjs <offline-race-directory> <seed> [initial-helper-fatigue] (private report)");
+  const [, , dir, seed, ...args] = process.argv;
+  const includeAllOut = args.includes("--all-out");
+  const [initial = "0", extra] = args.filter(arg => arg !== "--all-out");
+  if (!dir || !seed || extra !== undefined) throw new Error("Usage: node backend/scripts/dev/decisionReplay7266.mjs <offline-race-directory> <seed> [initial-helper-fatigue] [--all-out] (private report)");
   const cases = findPairs(loadExport(dir).map(entry => entry.data));
   if (!cases.length) throw new Error("No suitable opening ITT and mountain pair");
   const v4 = await loadRaceEngineV4();
-  const reports = cases.map(({ data, helperId }) => tracePair(v4, data, { helperId, seed, revision: CURRENT_RACE_RULES_REVISION, openingFatigue: Number(initial) }));
+  const reports = cases.map(({ data, helperId }) => tracePair(v4, data, { helperId, seed, revision: CURRENT_RACE_RULES_REVISION, openingFatigue: Number(initial), includeAllOut }));
   console.log(JSON.stringify({ kind: "offline-controlled-itt-mountain", seed, reports }, null, 2));
 }

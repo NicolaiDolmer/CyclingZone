@@ -30,33 +30,64 @@ test("compare chronological evidence without reading a later result into an earl
   assert.deepEqual(firstDifference(one, one.slice(0, 1)), { index: 1, left: one[1], right: null });
 });
 
-test("changing only the time trial leaves the next day's order and seeds alone, never the state", () => {
+function simulateStage(input) {
+  const ranked = input.entrants.map((e, i) => ({ rider_id: e.rider_id, rank: i + 1, stageGap: i }));
+  return { ranked, efforts: new Map(input.entrants.map(e => [e.rider_id, e.effort])),
+    v4Output: { timeline: { events: [] }, groupSnapshots: [], results: [] } };
+}
+
+test("save and all_out change only ITT effort and carry their own settled state into the same mountain order", () => {
   const calls = [];
-  const v4 = { simulateStage(input) {
+  const v4 = { simulateStage: input => {
     calls.push(structuredClone(input));
-    const ranked = input.entrants.map((e, i) => ({ rider_id: e.rider_id, rank: i + 1, stageGap: i }));
-    return { ranked, efforts: new Map(input.entrants.map(e => [e.rider_id, e.effort])),
-      v4Output: { timeline: { events: [] }, groupSnapshots: [], results: [] } };
+    return simulateStage(input);
   } };
-  const report = tracePair(v4, data, { ...options, openingFatigue: 45 });
-  assert.equal(calls.length, 8);
-  const a = calls.filter(c => c.stageNumber === 1);
-  const b = calls.filter(c => c.stageNumber === 2);
-  assert.equal(new Set(a.map(c => c.seedString)).size, 1);
-  assert.equal(new Set(b.map(c => c.seedString)).size, 1);
-  assert.deepEqual(a[0], a[1]);
-  assert.deepEqual(a[0], a[2]);
-  assert.deepEqual(b[0], b[2]);
-  assert.deepEqual(b[0].teamOrderRows, b[3].teamOrderRows);
-  assert.deepEqual(a[0].entrants.map(e => e.rider_id), a[3].entrants.map(e => e.rider_id));
-  assert.equal(a[0].entrants[0].effort, "normal");
-  assert.equal(a[3].entrants[0].effort, "save");
-  assert.deepEqual(b[0].gcStandings, b[3].gcStandings);
-  assert.equal(b[3].entrants[0].fatigue, report.priorDay.mountain.openingFatigue);
-  assert.equal(report.baseline.mountain.openingFatigue, report.baseline.itt.nextFatigue);
-  assert.notEqual(b[0].entrants[0].fatigue, b[3].entrants[0].fatigue);
-  assert.equal(report.baseline.mountain.finish.rank, report.mountainOrder.mountain.finish.rank);
-  assert.equal(report.repeatable, true);
+  const start = { ...options, openingFatigue: 45 };
+  const { allOut, allOutOnly, ...original } = tracePair(v4, data, { ...start, includeAllOut: true });
+  assert.deepEqual(original, tracePair({ simulateStage }, data, start));
+  assert.equal(original.repeatable, true);
+  assert.equal(calls.length, 16);
+  const runs = Array.from({ length: calls.length / 2 }, (_, i) => calls.slice(2 * i, 2 * i + 2));
+  function pair(effort, task) {
+    const matches = runs.filter(([itt, mountain]) => itt.entrants[0].effort === effort
+      && mountain.teamOrderRows[0].riders[0].plan[0].task === task);
+    assert.equal(matches.length, 2);
+    assert.deepEqual(matches[0], matches[1]);
+    return matches[0];
+  }
+  const [itt, mountain] = pair("normal", "shelter_leader");
+  assert.deepEqual(pair("normal", "tempo")[0], itt);
+  assert.equal(original.baseline.mountain.finish.rank, original.mountainOrder.mountain.finish.rank);
+  assert.equal(original.baseline.mountain.openingFatigue, original.baseline.itt.nextFatigue);
+  for (const [effort, run] of [["save", original.priorDay], ["all_out", allOut]]) {
+    const [day, next] = pair(effort, "shelter_leader");
+    const expected = structuredClone(itt);
+    expected.entrants[0].effort = effort;
+    expected.teamOrderRows[0].riders[0].effort = effort;
+    assert.deepEqual(day, expected);
+    assert.equal(run.itt.effort, effort);
+    assert.equal(run.itt.openingFatigue, start.openingFatigue);
+    assert.deepEqual(next.teamOrderRows, mountain.teamOrderRows);
+    assert.equal(next.seedString, mountain.seedString);
+    assert.deepEqual(next.gcStandings, mountain.gcStandings);
+    assert.equal(next.entrants[0].fatigue, run.itt.nextFatigue);
+    assert.equal(run.mountain.openingFatigue, run.itt.nextFatigue);
+    assert.notEqual(next.entrants[0].fatigue, mountain.entrants[0].fatigue);
+  }
+  assert.equal(allOutOnly.itt.helperLoadChanged, true);
+  assert.equal(allOutOnly.mountain.standingsChanged, false);
+});
+
+test("a divergent repeat in the optional arm invalidates the comparison", () => {
+  let count = 0;
+  const v4 = { simulateStage: input => {
+    const result = simulateStage(input);
+    if (input.stageNumber === 1 && input.entrants[0].effort === "all_out" && ++count === 2) {
+      result.v4Output.timeline.events.push({ type: "different" });
+    }
+    return result;
+  } };
+  assert.throws(() => tracePair(v4, data, { ...options, includeAllOut: true }), /replay diverged: all_out/);
 });
 
 test("an unknown revision or missing helper cannot silently produce a comparison", () => {
