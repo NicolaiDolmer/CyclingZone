@@ -6,9 +6,12 @@
 // went live on 19/10 10:48 UTC (#6504). A rider who left a team before that has no
 // exit event, so his history stops at the last team he joined.
 //
-// Gap = a rider whose last known arrival (ownership event, paid auction, accepted
-// transfer or swap, signed academy intake) is a team he is no longer on, with no
-// exit event from that team after the arrival, and no pending delivery.
+// Gap = a stay on a team (from an arrival: ownership event, paid auction, accepted
+// transfer or swap, signed academy intake) that ended without an exit event from
+// that team: either he is no longer on his last team (and has no pending
+// delivery), or he arrived at another team later. The next arrival bounds the
+// window. If that next arrival is a direct sale by the old team, the missing row
+// is a trade, not an exit: counted as "direct_trade" and never written.
 //
 // For each gap the script looks for the moment he left, from evidence only:
 //   - the rider snapshot of 23/08 17:14 UTC (cutover_3645_backup_20260823, one hour
@@ -55,30 +58,54 @@ const ms = (v) => (v == null ? null : Date.parse(v));
 const iso = (n) => (n == null ? null : new Date(n).toISOString());
 const int = (v) => (v == null || v === "" ? null : Number(v));
 
+// A logged exit up to this long after the next arrival still belongs to the stay
+// (an auction ends, then the move and its event follow).
+const EXIT_SLACK_MS = 24 * 60 * 60 * 1000;
+
 /**
- * PURE. Riders whose last arrival is a team they left without an exit event.
- * @returns {Array<{ rider, arrival }>}
+ * PURE. Every stay on a team that ended without an exit event: not only the last
+ * team, but each team he left before arriving somewhere else (#9634).
+ * Consecutive arrivals on the same team are one stay (an auction and its event,
+ * a deferred delivery), and the stay starts at the latest of them (conservative).
+ * A stay whose next arrival is a direct sale by that team (transfer, swap or the
+ * team's own auction) is kind "direct_trade": a missing trade row, never written.
+ * @returns {Array<{ rider, arrival, kind: "gap" | "direct_trade" }>}
  */
 export function findGaps({ riders, arrivals, events }) {
-  const lastArrival = new Map();
+  const byRider = new Map();
   for (const a of arrivals) {
     if (!a.team_id || a.at == null) continue;
-    const prev = lastArrival.get(a.rider_id);
-    if (!prev || ms(a.at) > ms(prev.at)) lastArrival.set(a.rider_id, a);
+    if (!byRider.has(a.rider_id)) byRider.set(a.rider_id, []);
+    byRider.get(a.rider_id).push(a);
   }
   const exitsFrom = new Map();
   for (const e of events) {
     if (!e.from_team_id) continue;
     const key = `${e.rider_id}|${e.from_team_id}`;
-    exitsFrom.set(key, Math.max(exitsFrom.get(key) ?? -Infinity, ms(e.occurred_at)));
+    if (!exitsFrom.has(key)) exitsFrom.set(key, []);
+    exitsFrom.get(key).push(ms(e.occurred_at));
   }
   const gaps = [];
   for (const rider of riders) {
-    const arrival = lastArrival.get(rider.id);
-    if (!arrival || rider.team_id === arrival.team_id || rider.pending_team_id) continue;
-    const exitAt = exitsFrom.get(`${rider.id}|${arrival.team_id}`);
-    if (exitAt != null && exitAt >= ms(arrival.at)) continue;
-    gaps.push({ rider, arrival });
+    const list = (byRider.get(rider.id) ?? []).slice().sort((a, b) => ms(a.at) - ms(b.at));
+    const stays = [];
+    for (const a of list) {
+      const last = stays[stays.length - 1];
+      if (last && last.team_id === a.team_id) { last.arrivals.push(a); continue; }
+      stays.push({ team_id: a.team_id, arrivals: [a] });
+    }
+    stays.forEach((stay, i) => {
+      const next = stays[i + 1] ?? null;
+      const latest = stay.arrivals[stay.arrivals.length - 1];
+      if (!next && (rider.team_id === stay.team_id || rider.pending_team_id)) return;
+      const startMs = ms(latest.at);
+      const endMs = next ? ms(next.arrivals[0].at) + EXIT_SLACK_MS : Infinity;
+      const logged = (exitsFrom.get(`${rider.id}|${stay.team_id}`) ?? []).some((t) => t >= startMs && t <= endMs);
+      if (logged) return;
+      const arrival = { ...latest, next_at: next ? next.arrivals[0].at : null };
+      const sold = next && next.arrivals.some((n) => n.seller_team_id && n.seller_team_id === stay.team_id);
+      gaps.push({ rider, arrival, kind: sold ? "direct_trade" : "gap" });
+    });
   }
   return gaps;
 }
@@ -95,17 +122,23 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
 
   let from = arrivedAt;
   let to = ms(EXIT_TRIGGER_AT);
-  const snapOnTeam = snapshot && snapshot.team_id === oldTeam && !snapshot.is_retired;
-  if (snapshot && arrivedAt < ms(SNAPSHOT_AT)) {
+  // He was on another team from his next arrival on: the stay ended before it.
+  const nextAt = arrival.next_at ? ms(arrival.next_at) : Infinity;
+  if (nextAt < to) { to = nextAt; evidence.push(`next_arrival:${arrival.next_at}`); }
+  // The 23/08 snapshot speaks about this stay only if the stay covered 23/08.
+  const snapInStay = snapshot && arrivedAt < ms(SNAPSHOT_AT) && nextAt > ms(SNAPSHOT_AT);
+  const snapOnTeam = snapInStay && snapshot.team_id === oldTeam && !snapshot.is_retired;
+  if (snapInStay) {
     if (snapOnTeam) { from = Math.max(from, ms(SNAPSHOT_AT)); evidence.push("snapshot_23_08:on_team"); }
     else { to = Math.min(to, ms(SNAPSHOT_AT)); evidence.push("snapshot_23_08:not_on_team"); }
   }
   for (const r of results ?? []) {
     const at = ms(r.imported_at);
+    if (at >= nextAt) continue; // a later stay, possibly on the same team again
     if (r.team_id === oldTeam && at > from) from = at;
     if (r.team_id && r.team_id !== oldTeam && at > arrivedAt && at < to) to = at;
   }
-  if (rider.team_id && rider.acquired_at && ms(rider.acquired_at) > arrivedAt) {
+  if (arrival.next_at == null && rider.team_id && rider.acquired_at && ms(rider.acquired_at) > arrivedAt) {
     to = Math.min(to, ms(rider.acquired_at));
   }
   if (from > arrivedAt) evidence.push(`last_seen_on_team:${iso(from)}`);
@@ -141,8 +174,8 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   }
 
   const points = transitions.filter((t) => ms(t.started_at) > from && ms(t.started_at) < to);
-  const ces = int(snapshot?.contract_end_season);
-  const notice = int(snapshot?.retirement_notice_after_season);
+  const ces = snapOnTeam ? int(snapshot.contract_end_season) : null;
+  const notice = snapOnTeam ? int(snapshot.retirement_notice_after_season) : null;
   // Who a season change's contract release reached: seniors on manager teams only.
   // Academy and youth were left on the team until #5864 (first season change that
   // releases them: 4->5 on 25/10, after the trigger); AI contracts are renewed
@@ -267,32 +300,37 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
   const events = await fetchAll(supabase, "rider_ownership_events",
     "id, rider_id, from_team_id, to_team_id, related_entity_type, related_entity_id, occurred_at");
   const arrivals = events.filter((e) => e.to_team_id)
-    .map((e) => ({ rider_id: e.rider_id, team_id: e.to_team_id, at: e.occurred_at, source: "event", source_id: e.id }));
+    .map((e) => ({ rider_id: e.rider_id, team_id: e.to_team_id, at: e.occurred_at, source: "event", source_id: e.id,
+      seller_team_id: e.from_team_id ?? null }));
 
   const paidAuctions = new Set((await fetchAll(supabase, "finance_transactions",
     "id, related_entity_id, team_id, amount",
     (q) => q.eq("related_entity_type", "auction").lt("amount", 0)))
     .map((f) => `${f.related_entity_id}|${f.team_id}`));
-  const auctions = await fetchAll(supabase, "auctions", "id, rider_id, current_bidder_id, actual_end",
+  const auctions = await fetchAll(supabase, "auctions", "id, rider_id, seller_team_id, current_bidder_id, actual_end",
     (q) => q.eq("status", "completed").not("current_bidder_id", "is", null));
   for (const a of auctions) {
     if (!paidAuctions.has(`${a.id}|${a.current_bidder_id}`)) continue;
-    arrivals.push({ rider_id: a.rider_id, team_id: a.current_bidder_id, at: a.actual_end, source: "auction", source_id: a.id });
+    arrivals.push({ rider_id: a.rider_id, team_id: a.current_bidder_id, at: a.actual_end, source: "auction", source_id: a.id,
+      seller_team_id: a.seller_team_id ?? null });
   }
-  for (const o of await fetchAll(supabase, "transfer_offers", "id, rider_id, buyer_team_id, updated_at", (q) => q.eq("status", "accepted"))) {
-    arrivals.push({ rider_id: o.rider_id, team_id: o.buyer_team_id, at: o.updated_at, source: "transfer", source_id: o.id });
+  for (const o of await fetchAll(supabase, "transfer_offers", "id, rider_id, buyer_team_id, seller_team_id, updated_at", (q) => q.eq("status", "accepted"))) {
+    arrivals.push({ rider_id: o.rider_id, team_id: o.buyer_team_id, at: o.updated_at, source: "transfer", source_id: o.id,
+      seller_team_id: o.seller_team_id ?? null });
   }
   for (const s of await fetchAll(supabase, "swap_offers",
     "id, offered_rider_id, requested_rider_id, proposing_team_id, receiving_team_id, updated_at", (q) => q.eq("status", "accepted"))) {
-    arrivals.push({ rider_id: s.offered_rider_id, team_id: s.receiving_team_id, at: s.updated_at, source: "swap", source_id: s.id });
-    arrivals.push({ rider_id: s.requested_rider_id, team_id: s.proposing_team_id, at: s.updated_at, source: "swap", source_id: s.id });
+    arrivals.push({ rider_id: s.offered_rider_id, team_id: s.receiving_team_id, at: s.updated_at, source: "swap", source_id: s.id,
+      seller_team_id: s.proposing_team_id });
+    arrivals.push({ rider_id: s.requested_rider_id, team_id: s.proposing_team_id, at: s.updated_at, source: "swap", source_id: s.id,
+      seller_team_id: s.receiving_team_id });
   }
   for (const i of await fetchAll(supabase, "academy_intake", "id, rider_id, team_id, created_at, resolved_at", (q) => q.eq("status", "signed"))) {
     arrivals.push({ rider_id: i.rider_id, team_id: i.team_id, at: i.resolved_at ?? i.created_at, source: "academy", source_id: i.id });
   }
 
   const gaps = findGaps({ riders, arrivals, events });
-  const gapIds = gaps.map((g) => g.rider.id);
+  const gapIds = [...new Set(gaps.map((g) => g.rider.id))];
 
   const snapshot = new Map();
   const results = new Map();
@@ -326,9 +364,13 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
 }
 
 export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map(), aiTeams = new Set() }) {
-  return gaps.map(({ rider, arrival }) => ({
+  return gaps.map(({ rider, arrival, kind }) => ({
     rider,
-    exit: classifyExit({ rider, arrival, snapshot: snapshot.get(rider.id), transitions, list5864,
+    exit: kind === "direct_trade"
+      ? { rider_id: rider.id, from_team_id: arrival.team_id, arrival_at: arrival.at, level: "direct_trade",
+          why: "sold_by_old_team", window: { from: arrival.at, to: arrival.next_at },
+          evidence: [`arrival:${arrival.source}:${arrival.at}`, `next_arrival:${arrival.next_at}`] }
+      : classifyExit({ rider, arrival, snapshot: snapshot.get(rider.id), transitions, list5864,
       results: results.get(rider.id), graduationReleases: graduation.get(rider.id),
       oldTeamIsAi: aiTeams.has(arrival.team_id) }),
   }));

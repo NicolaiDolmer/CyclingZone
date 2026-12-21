@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyExit, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
+import { classifyAll, classifyExit, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
 
 const T = [
   { from_season: 1, to_season: 2, started_at: "2026-07-26T19:26:44Z", finished_at: "2026-07-26T19:32:43Z" },
@@ -25,6 +25,60 @@ test("#9634 gaps: only riders who left their last team without an exit event", (
     { rider_id: "old-exit", from_team_id: "old", occurred_at: "2026-06-01T00:00:00Z" },
   ];
   assert.deepEqual(findGaps({ riders, arrivals, events }).map((g) => g.rider.id), ["gone", "old-exit"]);
+});
+
+test("#9634 gaps: an earlier stay is found when a new team bought him after an unlogged exit", () => {
+  // old (auction 30/6) -> left without a row -> new team bought him on the free market 1/9.
+  const riders = [rider({ team_id: "new", acquired_at: "2026-09-01T12:00:00Z" })];
+  const arrivals = [
+    arrival({ team_id: "old", at: "2026-06-30T10:00:00Z" }),
+    arrival({ team_id: "new", at: "2026-09-01T12:00:00Z", seller_team_id: null }),
+  ];
+  const gaps = findGaps({ riders, arrivals, events: [] });
+  assert.deepEqual(gaps.map((g) => [g.arrival.team_id, g.kind]), [["old", "gap"]]);
+  assert.equal(gaps[0].arrival.next_at, "2026-09-01T12:00:00Z");
+  const exit = classifyExit({ rider: riders[0], arrival: gaps[0].arrival, transitions: T, list5864: new Map(),
+    snapshot: null, results: [] });
+  assert.ok(Date.parse(exit.window.to) <= Date.parse("2026-09-01T12:00:00Z"), "the next arrival bounds the window");
+});
+
+test("#9634 gaps: back on the same team later; the stays before are found, the current one is not", () => {
+  // old -> (unlogged) -> mid -> (unlogged) -> old again (current team).
+  const riders = [rider({ team_id: "old", acquired_at: "2026-10-01T00:00:00Z" })];
+  const arrivals = [
+    arrival({ team_id: "old", at: "2026-06-30T10:00:00Z" }),
+    arrival({ team_id: "mid", at: "2026-08-01T10:00:00Z" }),
+    arrival({ team_id: "old", at: "2026-10-01T00:00:00Z" }),
+  ];
+  const gaps = findGaps({ riders, arrivals, events: [] });
+  assert.deepEqual(gaps.map((g) => [g.arrival.team_id, g.arrival.at, g.kind]),
+    [["old", "2026-06-30T10:00:00Z", "gap"], ["mid", "2026-08-01T10:00:00Z", "gap"]]);
+  // A later race for the old team (on the return) must not move the first stay's start.
+  const exit = classifyExit({ rider: riders[0], arrival: gaps[0].arrival, transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false, is_academy: "false" },
+    results: [{ team_id: "old", imported_at: "2026-10-05T00:00:00Z" }] });
+  assert.ok(Date.parse(exit.window.to) <= Date.parse("2026-08-01T10:00:00Z"));
+  assert.ok(Date.parse(exit.window.from) < Date.parse("2026-08-01T10:00:00Z"));
+});
+
+test("#9634 gaps: a direct sale by the old team is counted on its own and never written", () => {
+  const riders = [rider({ team_id: "buyer", acquired_at: "2026-09-01T12:00:00Z" })];
+  const arrivals = [
+    arrival({ team_id: "old", at: "2026-06-30T10:00:00Z" }),
+    arrival({ team_id: "buyer", at: "2026-09-01T12:00:00Z", source: "transfer", seller_team_id: "old" }),
+  ];
+  const gaps = findGaps({ riders, arrivals, events: [] });
+  assert.deepEqual(gaps.map((g) => g.kind), ["direct_trade"]);
+  const classified = classifyAll({ gaps, snapshot: new Map(), results: new Map(), transitions: T, list5864: new Map() });
+  assert.equal(classified[0].exit.level, "direct_trade");
+  assert.equal(classified[0].exit.occurred_at, undefined);
+});
+
+test("#9634 gaps: a logged move out of the old team closes the earlier stay", () => {
+  const riders = [rider({ team_id: "new" })];
+  const arrivals = [arrival({ team_id: "old" }), arrival({ team_id: "new", at: "2026-09-01T12:00:00Z" })];
+  const events = [{ rider_id: "r1", from_team_id: "old", occurred_at: "2026-08-15T00:00:00Z" }];
+  assert.deepEqual(findGaps({ riders, arrivals, events }), []);
 });
 
 test("#9634 rule: on the team an hour before S2->S3 with contract ending season 2 -> released at that change", () => {
