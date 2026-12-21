@@ -22,11 +22,13 @@ function completed(first: string, opts: {
   riderTeam: string | null;
   price: number;
   guaranteed?: boolean;
+  guaranteedPrice?: number;
 }) {
   seq += 1;
   return {
     id: `auction-9690-${seq}`,
     current_price: opts.price,
+    guaranteed_price: opts.guaranteedPrice ?? null,
     actual_end: ended(seq * 10),
     status: "completed",
     is_guaranteed_sale: Boolean(opts.guaranteed),
@@ -51,8 +53,9 @@ export const CASES = [
     row: completed("Malthe", { seller: MY_TEAM, winner: null, riderTeam: ME, price: 150000 }), name: "min auktion uden bud, rytteren er hos mig" },
   { rider: "Aksel", badge: DA.badge.noBids, detail: "", amount: null,
     row: completed("Aksel", { seller: MY_TEAM, winner: null, riderTeam: HARBOR.id, price: 120000 }), name: "min auktion uden bud, rytteren er væk" },
-  { rider: "Valdemar", badge: DA.badge.sold, detail: "", amount: "180.000 CZ$",
-    row: completed("Valdemar", { seller: MY_TEAM, winner: null, riderTeam: BANK.id, price: 180000, guaranteed: true }), name: "garanteret salg" },
+  // Banken betaler den garanterede pris, ikke startprisen (current_price).
+  { rider: "Valdemar", badge: DA.badge.sold, detail: "", amount: "175.000 CZ$",
+    row: completed("Valdemar", { seller: MY_TEAM, winner: null, riderTeam: BANK.id, price: 180000, guaranteed: true, guaranteedPrice: 175000 }), name: "garanteret salg" },
   { rider: "Storm", badge: DA.badge.lost, detail: "", amount: "260.000 CZ$",
     row: completed("Storm", { seller: RIVAL, winner: NORTH, riderTeam: NORTH.id, price: 260000 }), name: "en auktion jeg tabte" },
   { rider: "Johan", badge: DA.badge.bought, detail: `Fra: ${MY_TEAM.name}`, amount: "90.000 CZ$",

@@ -29,7 +29,7 @@ import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
 import { useIsMobileViewport, useMediaQuery } from "../hooks/useMediaQuery";
 import { useSortState } from "../lib/useTableSort.js";
 import { resolveAuctionHistorySort, DEFAULT_AUCTION_HISTORY_SORT } from "../lib/auctionHistorySort.js";
-import { isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.js";
+import { isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.ts";
 
 // #9447 (TASTE P25 punkt 4): 33 px rækker på computeren = 6 px cellepolstring
 // om 20 px indhold + 1 px hairline, som på Auktioner (#9442).

@@ -1,6 +1,6 @@
 // #9690 · Aktivitet > Historik: en afsluttet auktion afgøres af vinderen
 // (current_bidder_id) og sælgeren (seller_team_id), aldrig af hvor rytteren
-// står i dag. Samme regel som Auktionshistorik efter #9447 (lib/auctionOutcome.js).
+// står i dag. Samme regel som Auktionshistorik efter #9447 (lib/auctionOutcome.ts).
 //
 // Kun opdigtede prøvedata: navne, hold og beløb er fundet på.
 import type { Page } from "@playwright/test";

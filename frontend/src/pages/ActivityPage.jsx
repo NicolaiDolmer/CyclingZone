@@ -26,7 +26,7 @@ import {
   SkeletonLines,
   ToastViewport,
 } from "../components/ui";
-import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.js";
+import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase } from "../lib/auctionOutcome.ts";
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -177,7 +177,7 @@ export default function ActivityPage() {
           .order("calculated_end"),
 
         supabase.from("auctions")
-          .select(`id, current_price, actual_end, status, is_guaranteed_sale, seller_team_id, current_bidder_id,
+          .select(`id, current_price, guaranteed_price, actual_end, status, is_guaranteed_sale, seller_team_id, current_bidder_id,
             rider:rider_id(id, firstname, lastname, market_value, team_id),
             seller:seller_team_id(name), winner:current_bidder_id(name)`)
           .eq("status", "completed")
@@ -539,11 +539,13 @@ export default function ActivityPage() {
                   <SectionHeader title={t("section.auctions")} meta={String(completedAuctions.length)} />
                   <div className="divide-y divide-cz-border">
                   {completedAuctions.map(a => {
-                    // #9690: afgøres af vinder og sælger (lib/auctionOutcome.js, samme
+                    // #9690: afgøres af vinder og sælger (lib/auctionOutcome.ts, samme
                     // regel som Auktionshistorik), aldrig af hvor rytteren står i dag.
                     // Fører-logikken ovenfor gælder kun aktive auktioner.
                     const iWon = isMyPurchase(a, myTeamId) || isSelfPurchase(a, myTeamId);
-                    const iSold = isMySale(a, myTeamId) || isMyGuaranteedSale(a, myTeamId);
+                    // Ved garanteret salg betaler banken guaranteed_price (backend/lib/auctionFinalization.js).
+                    const iGuaranteed = isMyGuaranteedSale(a, myTeamId);
+                    const iSold = isMySale(a, myTeamId) || iGuaranteed;
                     const noSale = !iWon && !iSold && a.seller_team_id === myTeamId && !a.current_bidder_id;
                     const badge = iWon ? t("badge.bought") : iSold ? t("badge.sold") : noSale ? t("badge.noBids") : t("badge.lost");
                     const badgeCls = iWon
@@ -556,7 +558,7 @@ export default function ActivityPage() {
                         rider={`${a.rider?.firstname} ${a.rider?.lastname}`}
                         riderId={a.rider?.id}
                         detail={iWon ? t("detail.from", { name: a.seller?.name }) : iSold && a.winner?.name ? t("detail.to", { name: a.winner.name }) : ""}
-                        amount={noSale ? null : a.current_price}
+                        amount={noSale ? null : iGuaranteed ? (a.guaranteed_price ?? a.current_price) : a.current_price}
                         time={formatRelativeTime(a.actual_end)}
                         onClick={() => a.rider?.id && navigate(`/riders/${a.rider.id}`)} />
                     );

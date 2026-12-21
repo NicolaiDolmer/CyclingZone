@@ -1,13 +1,13 @@
-// #9690: den fælles regel for afsluttede auktioner (lib/auctionOutcome.js).
+// #9690: den fælles regel for afsluttede auktioner (lib/auctionOutcome.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase } from "./auctionOutcome.js";
+import { isMyGuaranteedSale, isMyPurchase, isMySale, isSelfPurchase, type AuctionOutcomeFields } from "./auctionOutcome.ts";
 
 const ME = "team-me";
 const OTHER = "team-other";
 const THIRD = "team-third";
 
-const outcome = (a) => ({
+const outcome = (a: AuctionOutcomeFields & { rider?: { team_id: string | null } }) => ({
   self: isSelfPurchase(a, ME),
   bought: isMyPurchase(a, ME),
   sold: isMySale(a, ME),
