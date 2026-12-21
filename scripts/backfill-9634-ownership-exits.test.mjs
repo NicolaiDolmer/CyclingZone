@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyAll, classifyExit, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
+import { auctionArrival, classifyAll, classifyExit, exitRow, findGaps, parseTransitions, run, RUN_5864_AT } from "./backfill-9634-ownership-exits.mjs";
 
 const T = [
   { from_season: 1, to_season: 2, started_at: "2026-07-26T19:26:44Z", finished_at: "2026-07-26T19:32:43Z" },
@@ -234,7 +234,7 @@ function fakeSupabase(tables) {
     from(table) {
       let rows = tables[table] ?? [];
       const q = {
-        select() { return q; }, order() { return q; }, not() { return q; }, lt() { return q; },
+        select() { return q; }, order() { return q; }, not() { return q; }, lt() { return q; }, gt() { return q; }, lte() { return q; },
         eq(col, v) { rows = rows.filter((r) => r[col] === undefined || r[col] === v); return q; },
         in(col, vals) { rows = rows.filter((r) => r[col] === undefined || vals.includes(r[col])); return q; },
         range() { return q; },
@@ -255,7 +255,7 @@ test("#9634 dry-run writes nothing; apply refuses without an archive and never o
     auctions: [{ id: "a1", rider_id: "r1", current_bidder_id: "old", actual_end: "2026-06-30T10:00:00Z" }],
     transfer_offers: [], swap_offers: [], academy_intake: [],
     cutover_3645_backup_20260823: [{ row_id: "r1", team_id: "old", contract_end_season: "2", is_retired: "false" }],
-    race_results: [], academy_graduation: [],
+    race_results: [], academy_graduation: [], rider_training_scores: [],
     admin_log: [
       { created_at: "2026-08-23T18:21:45Z", meta: { source: "season_transition_phase", status: "started", from_season_number: 2, to_season_number: 3, transition_at: "2026-08-23T18:21:45Z" } },
     ],
@@ -269,4 +269,57 @@ test("#9634 dry-run writes nothing; apply refuses without an archive and never o
   assert.deepEqual(writes, [{ flag: "wx" }]);
   assert.equal(supabase.inserts.length, 1);
   assert.equal(supabase.inserts[0].meta.reconstructed, true);
+});
+
+// ---- #9634 review 87952c5: the training log (rider_training_scores, from 15/9) ----
+
+test("#9634 training: a #5864 date before the last training day for the old team is conflicting_dates", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map([["r1", "old"]]), snapshot: null, results: [],
+    training: [{ team_id: "old", tick_date: "2026-10-09" }] });
+  assert.equal(exit.level, "unknown");
+  assert.equal(exit.why, "conflicting_dates");
+});
+
+test("#9634 training: training for the old team after a season change moves the window past it", () => {
+  // Contract ends season 3 -> the 27/9 change would be proposed, but he trained there until 11/10.
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "3", is_retired: false, is_academy: "false" }, results: [],
+    training: [{ team_id: "old", tick_date: "2026-10-11" }] });
+  assert.notEqual(exit.level, "season");
+  assert.equal(exit.occurred_at, undefined);
+  assert.equal(exit.window.from, "2026-10-11T00:00:00.000Z");
+});
+
+test("#9634 training: an unknown exit with a training trail gets its own level, a date and a window, no reason", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map(), snapshot: null, results: [],
+    training: [{ team_id: "old", tick_date: "2026-09-20" }, { team_id: "old", tick_date: "2026-10-02" }] });
+  assert.equal(exit.level, "training_trail");
+  assert.equal(exit.last_training_on_team, "2026-10-02");
+  assert.equal(exit.window.from, "2026-10-02T00:00:00.000Z");
+  assert.equal(exit.reason, undefined);
+  assert.equal(exit.occurred_at, undefined, "never written until a reason is decided");
+});
+
+test("#9634 training: training for another team ends the old stay by the end of that day", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival({ at: "2026-09-01T00:00:00Z" }), transitions: T,
+    list5864: new Map(), snapshot: null, results: [],
+    training: [{ team_id: "old", tick_date: "2026-09-20" }, { team_id: "other", tick_date: "2026-09-25" }] });
+  assert.equal(exit.window.to, "2026-09-25T23:59:59.999Z");
+});
+
+test("#9634 training: no training is not evidence on its own", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "3", is_retired: false, is_academy: "false" },
+    results: [{ team_id: "old", imported_at: "2026-09-20T12:00:00Z" }], training: [] });
+  assert.equal(exit.level, "season");
+});
+
+test("#9634 direct sale: an auction counts as a sale by its seller only if that seller was paid", () => {
+  const paid = new Set(["a1|old"]);
+  assert.equal(auctionArrival({ id: "a1", rider_id: "r1", seller_team_id: "old", current_bidder_id: "b", actual_end: "x" }, paid).seller_team_id, "old");
+  // A team that started an auction on a free rider is the initiator, not the owner.
+  assert.equal(auctionArrival({ id: "a2", rider_id: "r1", seller_team_id: "old", current_bidder_id: "b", actual_end: "x" }, paid).seller_team_id, null);
+  assert.equal(auctionArrival({ id: "a1", rider_id: "r1", seller_team_id: "old", current_bidder_id: "old", actual_end: "x" }, paid).seller_team_id, null);
 });

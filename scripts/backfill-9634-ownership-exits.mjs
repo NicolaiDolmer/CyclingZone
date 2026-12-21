@@ -20,6 +20,9 @@
 //   - the #5864 run of 6/10 21:40 UTC (private dry-run list, --evidence-5864);
 //   - academy decisions with status 'released' (academy_graduation.resolved_at);
 //   - race results: the last result for the old team, the first for another team;
+//   - the training log (rider_training_scores, from 15/9): a day for the old team
+//     moves the window's start to that day, a day for another team ends the
+//     stay by the end of that day; a day without training proves nothing;
 //   - the current team's acquired_at (he left the old team before that).
 //
 // Levels (meta.level on the written row, which is always meta.reconstructed = true):
@@ -30,9 +33,14 @@
 //   season      the season change where his contract (23/08 snapshot) ended, or the
 //               only season change in the window; a manual release shortly before
 //               cannot be ruled out, so the window is kept in meta.
-//   unknown     no single release point, or a documented date contradicted by a later
-//               race for the old team (conflicting_dates): nothing is written,
-//               listed for the owner.
+//   training_trail  no single release point, but the training log shows his last
+//               day on the team: that day and the window are listed, with no
+//               reason and no date to write, until the owner decides.
+//   unknown     no single release point and no training trail, or a documented
+//               date contradicted by a later race or training day for the old team
+//               (conflicting_dates): nothing is written, listed for the owner.
+//   direct_trade  the next arrival is a direct sale by the old team (a missing
+//               trade row, not an exit): counted, never written.
 //
 // Usage:
 //   infisical run --env=prod -- node scripts/backfill-9634-ownership-exits.mjs --evidence-5864 <dry-run.json>
@@ -60,7 +68,8 @@ const int = (v) => (v == null || v === "" ? null : Number(v));
 
 // A logged exit up to this long after the next arrival still belongs to the stay
 // (an auction ends, then the move and its event follow).
-const EXIT_SLACK_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EXIT_SLACK_MS = DAY_MS;
 
 /**
  * PURE. Every stay on a team that ended without an exit event: not only the last
@@ -115,7 +124,7 @@ export function findGaps({ riders, arrivals, events }) {
  * release point that fits, the level is "unknown" and no row is proposed.
  */
 export function classifyExit({ rider, arrival, snapshot, transitions, list5864, results, graduationReleases,
-  oldTeamIsAi = false }) {
+  oldTeamIsAi = false, training = [] }) {
   const oldTeam = arrival.team_id;
   const arrivedAt = ms(arrival.at);
   const evidence = [`arrival:${arrival.source}:${arrival.at}`];
@@ -138,6 +147,23 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
     if (r.team_id === oldTeam && at > from) from = at;
     if (r.team_id && r.team_id !== oldTeam && at > arrivedAt && at < to) to = at;
   }
+  // The training log (from 15/9) records the team each day. A day for the old
+  // team: on it at some time that day (start of day, the safe bound). A day for
+  // another team: off the old team by the end of that day. A day WITHOUT training
+  // proves nothing (there are such days around season changes).
+  let lastTraining = null;
+  for (const t of training ?? []) {
+    const dayStart = ms(`${t.tick_date}T00:00:00Z`);
+    if (dayStart >= nextAt) continue;
+    if (t.team_id === oldTeam) {
+      if (dayStart + DAY_MS <= arrivedAt) continue; // an earlier stay on the same team
+      if (dayStart > from) from = dayStart;
+      if (!lastTraining || t.tick_date > lastTraining) lastTraining = t.tick_date;
+    } else if (t.team_id && dayStart > arrivedAt) {
+      to = Math.min(to, dayStart + DAY_MS - 1);
+    }
+  }
+  if (lastTraining) evidence.push(`last_training_on_team:${lastTraining}`);
   if (arrival.next_at == null && rider.team_id && rider.acquired_at && ms(rider.acquired_at) > arrivedAt) {
     to = Math.min(to, ms(rider.acquired_at));
   }
@@ -147,6 +173,12 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   const contractEnd = snapOnTeam ? int(snapshot.contract_end_season) : null;
   const base = { rider_id: rider.id, from_team_id: oldTeam, arrival_at: arrival.at, window, evidence,
     contract_end_season: contractEnd };
+  // An exit we cannot date to one release point, but the training log shows his
+  // last day on the team: its own level with that day and the window. No reason
+  // and no occurred_at, so it is never written until the owner decides how.
+  const trailOr = (u) => (lastTraining
+    ? { ...u, level: "training_trail", last_training_on_team: lastTraining }
+    : u);
 
   if (to <= from) return { ...base, level: "unknown", why: "window_empty" };
 
@@ -224,9 +256,9 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
       return { ...base, level: "season", reason, occurred_at: t.started_at,
         evidence: [...evidence, `season_change:${t.from_season}->${t.to_season}`] };
     }
-    return { ...base, level: "unknown", why: "reason_unknown" };
+    return trailOr({ ...base, level: "unknown", why: "reason_unknown" });
   }
-  return { ...base, level: "unknown", why: points.length ? "several_release_points" : "no_release_point" };
+  return trailOr({ ...base, level: "unknown", why: points.length ? "several_release_points" : "no_release_point" });
 }
 
 /** PURE. The row to insert for a classified exit. */
@@ -294,6 +326,19 @@ export function parseTransitions(adminRows) {
     .map(({ phase, ...t }) => t);
 }
 
+/**
+ * PURE. The arrival a won auction gives. seller_team_id on an auction is the team
+ * that STARTED it, which can be a team bidding on a free rider it never owned
+ * (routes/api.js: "seller_team_id as the initiator"). Only a seller who was paid
+ * for that auction (a positive finance row) sold him.
+ */
+export function auctionArrival(a, paidSellers) {
+  const sold = a.seller_team_id && a.seller_team_id !== a.current_bidder_id
+    && paidSellers?.has(`${a.id}|${a.seller_team_id}`);
+  return { rider_id: a.rider_id, team_id: a.current_bidder_id, at: a.actual_end, source: "auction", source_id: a.id,
+    seller_team_id: sold ? a.seller_team_id : null };
+}
+
 export async function loadEvidence(supabase, { list5864Json = null } = {}) {
   const riders = await fetchAll(supabase, "riders",
     "id, firstname, lastname, team_id, pending_team_id, is_retired, acquired_at");
@@ -307,12 +352,15 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
     "id, related_entity_id, team_id, amount",
     (q) => q.eq("related_entity_type", "auction").lt("amount", 0)))
     .map((f) => `${f.related_entity_id}|${f.team_id}`));
+  const paidSellers = new Set((await fetchAll(supabase, "finance_transactions",
+    "id, related_entity_id, team_id, amount",
+    (q) => q.eq("related_entity_type", "auction").gt("amount", 0)))
+    .map((f) => `${f.related_entity_id}|${f.team_id}`));
   const auctions = await fetchAll(supabase, "auctions", "id, rider_id, seller_team_id, current_bidder_id, actual_end",
     (q) => q.eq("status", "completed").not("current_bidder_id", "is", null));
   for (const a of auctions) {
     if (!paidAuctions.has(`${a.id}|${a.current_bidder_id}`)) continue;
-    arrivals.push({ rider_id: a.rider_id, team_id: a.current_bidder_id, at: a.actual_end, source: "auction", source_id: a.id,
-      seller_team_id: a.seller_team_id ?? null });
+    arrivals.push(auctionArrival(a, paidSellers));
   }
   for (const o of await fetchAll(supabase, "transfer_offers", "id, rider_id, buyer_team_id, seller_team_id, updated_at", (q) => q.eq("status", "accepted"))) {
     arrivals.push({ rider_id: o.rider_id, team_id: o.buyer_team_id, at: o.updated_at, source: "transfer", source_id: o.id,
@@ -360,10 +408,21 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
     }
   }
   const aiTeams = new Set((await fetchAll(supabase, "teams", "id, is_ai", (q) => q.eq("is_ai", true))).map((t) => t.id));
-  return { gaps, snapshot, results, transitions, list5864, graduation, aiTeams };
+  // rider_training_scores is large (about a million rows before 20/10): only the
+  // riders with a gap, 40 at a time, pages of 1,000, up to the exit trigger day.
+  const training = new Map();
+  for (const part of chunks(gapIds, 40)) {
+    for (const t of await fetchAll(supabase, "rider_training_scores", "id, rider_id, team_id, tick_date",
+      (q) => q.in("rider_id", part).lte("tick_date", EXIT_TRIGGER_AT.slice(0, 10)))) {
+      if (!training.has(t.rider_id)) training.set(t.rider_id, []);
+      training.get(t.rider_id).push({ team_id: t.team_id, tick_date: t.tick_date });
+    }
+  }
+  return { gaps, snapshot, results, transitions, list5864, graduation, aiTeams, training };
 }
 
-export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map(), aiTeams = new Set() }) {
+export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map(), aiTeams = new Set(),
+  training = new Map() }) {
   return gaps.map(({ rider, arrival, kind }) => ({
     rider,
     exit: kind === "direct_trade"
@@ -372,6 +431,7 @@ export function classifyAll({ gaps, snapshot, results, transitions, list5864, gr
           evidence: [`arrival:${arrival.source}:${arrival.at}`, `next_arrival:${arrival.next_at}`] }
       : classifyExit({ rider, arrival, snapshot: snapshot.get(rider.id), transitions, list5864,
       results: results.get(rider.id), graduationReleases: graduation.get(rider.id),
+      training: training.get(rider.id) ?? [],
       oldTeamIsAi: aiTeams.has(arrival.team_id) }),
   }));
 }
