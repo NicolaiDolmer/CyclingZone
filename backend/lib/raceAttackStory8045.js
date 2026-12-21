@@ -204,7 +204,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   function away(s, e) {
     if (s.away || s.phase !== "racing") return;
     s.away = true;
-    emit(s, "away", placeKm(e), placeTime(e), { group: labelOf(road, s.ref) });
+    // Ét fysisk afsæt giver én linje. Et senere split har sit eget sted.
+    if (placeKm(e) > s.startKm) emit(s, "away", placeKm(e), placeTime(e), { group: labelOf(road, s.ref) });
   }
 
   function onSplit(e) {
@@ -247,7 +248,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         // Splittets tid tilhører de flyttede ryttere, ikke dem der blev tilbage.
         if (road.groupOf(s.id) === src && gap != null && gap > 0 && !s.away) {
           s.away = true;
-          emit(s, "away", placeKm(e), null, { group: labelOf(road, grp) });
+          if (placeKm(e) > s.startKm) emit(s, "away", placeKm(e), null, { group: labelOf(road, grp) });
         }
       }
     }
@@ -269,7 +270,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (s.phase === "done" || (placeKm(e) > topKm && s.phase !== "settled")) continue;
       const mine = mineBefore.get(s.id);
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore)) {
-        if (s.away) emit(s, "caught", placeKm(e), placeTime(e), { group: labelOf(road, into) });
+        if (s.away && placeKm(e) > s.startKm) emit(s, "caught", placeKm(e), placeTime(e), { group: labelOf(road, into) });
         s.phase = "done";
       } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
         emit(s, "bridged", placeKm(e), placeTime(e), { group: labelOf(road, into) });
@@ -298,6 +299,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
     } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
       begin(e, [id], validId(p.reference_group_id) ? p.reference_group_id : null);
+      // Gruppeskiftet knytter senere passager til forsøget. Det er ikke en afstand.
+      if (state.get(id)?.startKm === placeKm(e) && validId(p.reference_group_id)
+        && validId(p.group_id) && p.group_id !== p.reference_group_id) road.move(id, p.group_id);
     } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= foot) {
       cracks.set(id, e);
       if (state.has(id)) state.get(id).cracked = true;
@@ -340,10 +344,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
       const gap = tR - tA;
       if (gap > 0.5) {
-        if (!s.away) {
-          s.away = true;
-          emit(s, "away", km, tA, { group });
-        }
+        s.away = true;
         if (top) {
           emit(s, "held", km, tA, { at, gap_seconds: Math.round(gap), group });
           s.phase = "settled";

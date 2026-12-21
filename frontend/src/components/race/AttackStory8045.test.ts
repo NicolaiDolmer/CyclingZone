@@ -144,6 +144,23 @@ test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. See
   assert.deepEqual(v6VisibleLines(a, 82), attackStoryFilmLines([launch], { ...settings, mine: cast.mine }));
 });
 
+test("#8846 #8828: en dokumenteret ny gruppe vises først med afstand ved målingen", () => {
+  const start = { type: "attack_story", km: 85, params: { phase: "started", rider_id: "a", attack_id: "try-a",
+    source: "long_attack_7884", exact_km: 82, exact_time: 400, reference_group_id: "peloton-0", group_id: "g" } };
+  const measurement = [
+    { type: "gap_update", km: 85, params: { group_id: "g", exact_time: 460 } },
+    { type: "gap_update", km: 85, params: { group_id: "peloton-0", exact_time: 465 } },
+  ];
+  const contact = { type: "group_merged", km: 90, params: { group_id: "g", into_group_id: "peloton-0",
+    rider_ids: ["a"], exact_km: 89, exact_time: 490 } };
+  const film = attackStoryFilmLines([start, ...measurement, contact], settings);
+  assert.deepEqual([82, 85, 89, 85, 82].map((km) => v6VisibleLines(film, km).map((l) => l.phase)), [
+    ["started"], ["started", "checkpoint"], ["started", "checkpoint", "caught"], ["started", "checkpoint"], ["started"],
+  ]);
+  assert.deepEqual(v6VisibleLines(film, 85), attackStoryFilmLines([start, ...measurement], settings));
+  assert.deepEqual(v6VisibleLines(film, 82), attackStoryFilmLines([start], settings));
+});
+
 test("#8846: egen plus tre, resten under egen udfoldning uden at flytte filmen", async () => {
   const i18n = await i18nFor("en");
   const [line] = attackStoryFilmLines([launch], { ...settings, mine: cast.mine });

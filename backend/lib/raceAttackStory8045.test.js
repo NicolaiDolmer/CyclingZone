@@ -63,10 +63,9 @@ test("#8846 #8812: de dokumenterede ryk frem i den anden prøve bevares med egne
   assertHonest(entries, stage);
   const splits = stage.events.filter((e) => e.type === "peloton_splits" && e.params.gap_seconds < 0);
   assert.ok(splits.length > 0);
-  for (const phase of ["started", "away"]) {
-    assert.deepEqual(entries.filter((e) => e.phase === phase).map((e) => [e.rider_id, e.km, e.time]),
-      splits.flatMap(({ params: p }) => p.rider_ids.map((id) => [id, p.exact_km, p.exact_time])));
-  }
+  assert.deepEqual(entries.filter((e) => e.phase === "started").map((e) => [e.rider_id, e.km, e.time]),
+    splits.flatMap(({ params: p }) => p.rider_ids.map((id) => [id, p.exact_km, p.exact_time])));
+  assert.ok(!entries.some((e) => e.phase === "away"), "samme split fortælles kun én gang");
   const held = entries.filter((e) => e.phase === "held");
   assert.equal(held.length, splits.length);
   for (const h of held) {
@@ -118,7 +117,7 @@ test("#8846: præcise steder i samme segment, ingen fremtidig årsag eller tid f
 test("#8846: ingen udledning af afstand ved manglende gruppeur, heller ikke ved mål", () => {
   const split = { km: 85, type: "peloton_splits", params: { cause: "attack", source_group_id: "peloton-0", group_id: "g", rider_ids: ["a"], gap_seconds: -5, exact_km: 81.5, exact_time: 332 } };
   const events = [split, gap(85, "g", null, 0), gap(85, "peloton-0", 400, 10), gap(100, "g", 500, 0), gap(100, "peloton-0", null, 25)];
-  assert.deepEqual(attackStory8045(events, options).map((e) => e.phase), ["started", "away"]);
+  assert.deepEqual(attackStory8045(events, options).map((e) => e.phase), ["started"]);
 });
 
 // ── Syntetiske etaper for faserne, der ikke findes i fixturen ──────────────
@@ -286,6 +285,25 @@ test("#8846: en navngiven sen handling og dens indhentning har hver sit stempel"
   const merge = { type: "group_merged", km: 90, params: { group_id: "g", into_group_id: "peloton-0", rider_ids: ["a"], exact_km: 86, exact_time: null } };
   const second = { ...attempt(92, "a", 490) };
   const entries = attackStory8045([merge, first, second], options);
-  assert.deepEqual(entries.map((e) => [e.phase, e.km, e.time]), [["started", 81, 400], ["away", 81, 400], ["caught", 86, null], ["started", 92, 490]]);
-  assert.notEqual(entries[0].attack_id, entries[3].attack_id);
+  assert.deepEqual(entries.map((e) => [e.phase, e.km, e.time]), [["started", 81, 400], ["caught", 86, null], ["started", 92, 490]]);
+  assert.notEqual(entries[0].attack_id, entries[2].attack_id);
+});
+
+test("#8846 #8828: et afsæt, en senere måling og kontakt er stabile ved tilbagespoling", () => {
+  const start = { type: "attack_story", km: 90, params: { phase: "started", source: "long_attack_7884",
+    rider_id: "a", attack_id: "try-a", reference_group_id: "peloton-0", group_id: "g", exact_km: 82, exact_time: 400 } };
+  const measured = [gap(87, "g", 460, 0), gap(87, "peloton-0", 465, 5)];
+  const contact = { type: "group_merged", km: 90, params: { group_id: "g", into_group_id: "peloton-0",
+    rider_ids: ["a"], exact_km: 89, exact_time: 490 } };
+  const read = (events) => attackStory8045(events, options);
+  const full = read([start, ...measured, contact]);
+  assert.deepEqual(full.map((e) => [e.phase, e.km, e.time, e.gap_seconds]), [
+    ["started", 82, 400, undefined], ["checkpoint", 87, 460, 5], ["caught", 89, 490, undefined],
+  ]);
+  assert.ok(full.every((e) => e.attack_id === "try-a"));
+  assert.deepEqual(read([start]), full.filter((e) => e.km <= 82));
+  assert.deepEqual(read([start, ...measured]), full.filter((e) => e.km <= 87));
+  const unknown = { ...start, params: { ...start.params, group_id: null } };
+  assert.deepEqual(read([unknown, ...measured, contact]), read([start]));
+  assert.deepEqual(read([start, contact]), read([start]));
 });
