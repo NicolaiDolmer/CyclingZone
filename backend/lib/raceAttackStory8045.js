@@ -45,6 +45,21 @@ function placeTime(e) {
   return time != null && time >= 0 ? time : null;
 }
 
+// Et split uden eget ur kan beskrive samme afsæt. Uden fælles id
+// kræves samme gruppe og en kilde, der ikke modsiger afsættet.
+export function startForUntimedSplit8045(split, id, starts) {
+  const p = split.params ?? {};
+  if (placeTime(split) != null || p.cause !== "attack" || (num(p.gap_seconds) ?? 0) > 0) return null;
+  return starts.find((e) => {
+    const a = e?.params;
+    if (e?.type !== "attack_story" || a?.phase !== "started" || a.rider_id !== id
+      || placeKm(e) !== placeKm(split) || placeTime(e) == null) return false;
+    if (validId(p.attack_id) && validId(a.attack_id)) return p.attack_id === a.attack_id;
+    return validId(p.group_id) && p.group_id === a.group_id
+      && (!validId(a.reference_group_id) || !validId(p.source_group_id) || a.reference_group_id === p.source_group_id);
+  }) ?? null;
+}
+
 function stageClimbs(climbs, distanceKm) {
   const valid = [];
   for (const c of Array.isArray(climbs) ? climbs : []) {
@@ -68,6 +83,7 @@ class Road {
     this.fieldCount = fieldCount;
     this.memberOf = new Map();
     this.members = new Map();
+    this.gaps = new Map();
     this.rest = "peloton-0";
     this.alive = new Set([this.rest]);
   }
@@ -93,8 +109,12 @@ class Road {
     let best = null;
     let bestSize = -1;
     for (const g of this.alive) {
+      if (g !== this.rest && g.startsWith("breakaway")) continue;
       const s = this.size(g);
-      if (s > bestSize) { best = g; bestSize = s; }
+      if (s > bestSize || (s === bestSize && (this.gaps.get(g) ?? Infinity) < (this.gaps.get(best) ?? Infinity))) {
+        best = g;
+        bestSize = s;
+      }
     }
     return best;
   }
@@ -119,6 +139,7 @@ class Road {
     for (const r of [...(this.members.get(groupId) ?? [])]) this.move(r, intoId);
     if (this.rest === groupId) this.rest = intoId;
     this.alive.delete(groupId);
+    this.gaps.delete(groupId);
     this.alive.add(intoId);
   }
 }
@@ -171,6 +192,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   }
 
   const road = new Road(num(start?.params?.field_count) ?? 0);
+  const starts = ordered.filter((e) => e.type === "attack_story" && e.params?.phase === "started");
+  const linkedSplits = new Map();
   const state = new Map();
   const outOfRace = new Set();
   const out = [];
@@ -190,6 +213,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   };
 
   function begin(e, ids, source) {
+    const linked = linkedSplits.get(e);
     const km = placeKm(e);
     const climb = route.find((c) => km >= c.foot && km <= c.crest);
     const explicit = e.type === "attack_story" || e.params.kind === "late_attack";
@@ -201,7 +225,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const ref = source ?? (explicit || validId(e.params.group_id) ? null : road.groupOf(id));
       const s = {
         id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
-        attackId: e.params.attack_id ?? `${id}:${km}:${out.length}`,
+        attackId: e.params.attack_id ?? linked?.attack_id ?? `${id}:${km}:${out.length}`,
+        startGroup: e.params.group_id, recordedId: e.params.attack_id,
         phase: "racing", away: false, lastGap: null, cracked: false,
         // En oplyst reference erstattes ikke af et gæt ud fra gruppestørrelsen.
         namedRef: Boolean(source),
@@ -210,9 +235,13 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       emit(s, "started", km, s.startTime);
       if (explicit) {
         // Et nyt forsøg arver ikke det forriges medlemskab.
-        const group = e.params.group_id;
+        const group = validId(e.params.group_id) ? e.params.group_id : linked?.group_id;
         if (ref && validId(group)) road.move(id, group);
         else if (!ref || road.groupOf(id) !== ref) road.forget(id);
+        if (linked && linked.group_id === group && linked.source_group_id === ref && ref !== group) {
+          if (!validId(e.params.group_id)) s.untimedMoveKm = km;
+          if ((num(linked.gap_seconds) ?? 0) < 0) s.away = true;
+        }
       }
     }
   }
@@ -230,7 +259,13 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   function onSplit(e) {
     const { source_group_id: src, group_id: grp, cause } = e.params ?? {};
-    const riders = idsOf(e.params?.rider_ids);
+    const riders = idsOf(e.params?.rider_ids).filter((id) => {
+      const start = startForUntimedSplit8045(e, id, starts);
+      if (!start) return true;
+      linkedSplits.set(start, e.params);
+      return false;
+    });
+    if (!riders.length) return;
     const gap = num(e.params?.gap_seconds);
     const moved = new Set(riders);
     // climbSelection (#7640) brugte også climb_deficit om et ryk FREM.
@@ -264,7 +299,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     for (const id of moved) {
       const s = state.get(id);
       if (s?.phase !== "racing") continue;
-      if (!s.ref) {
+      const linked = validId(s.recordedId) && validId(e.params.attack_id)
+        ? s.recordedId === e.params.attack_id : s.startGroup === grp;
+      if (!s.ref && cause === "attack" && forward && linked) {
         s.ref = src;
         s.namedRef = true;
       }
@@ -329,6 +366,13 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const id = p.rider_id;
     if (e.type === "breakaway_formed" && validId(p.group_id)) {
       road.split(road.rest, p.group_id, idsOf(p.rider_ids));
+    } else if (e.type === "breakaway_dropped" && validId(p.group_id)) {
+      for (const rider of idsOf(p.rider_ids)) {
+        if (outOfRace.has(rider) || road.groupOf(rider) === p.group_id) continue;
+        road.move(rider, p.group_id);
+        const s = state.get(rider);
+        if (s) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
+      }
     } else if (e.type === "peloton_splits") onSplit(e);
     else if (e.type === "group_merged") onMerge(e);
     else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
@@ -344,7 +388,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         }
       }
     } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
-      begin(e, [id], validId(p.reference_group_id) ? p.reference_group_id : null);
+      const linked = linkedSplits.get(e);
+      const source = validId(p.reference_group_id) ? p.reference_group_id : linked?.source_group_id;
+      begin(e, [id], validId(source) ? source : null);
     } else if (e.type === "all_out_cracked" && validId(id) && onLast(placeKm(e))) {
       cracks.set(id, e);
       if (state.has(id)) state.get(id).cracked = true;
@@ -374,6 +420,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (e.type === "gap_update" && validId(p.group_id)) {
         times.set(p.group_id, placeTime(e));
         gaps.set(p.group_id, num(p.gap_seconds));
+        const gap = gaps.get(p.group_id);
+        if (gap != null && gap >= 0) road.gaps.set(p.group_id, gap);
       }
       if (e.type === "all_out_gain" && validId(p.rider_id)) personal.set(p.rider_id, placeTime(e));
       if (e.type === "finish" && Array.isArray(p.top)) {
@@ -408,7 +456,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
       if (pair.measured) continue;
       // Et usikkert gruppeskift ændrer ikke rytterens eget målstempel.
-      if (pair.tA == null) {
+      if (pair.tA == null || personal.has(s.id)) {
         pair.tA = personal.get(s.id) ?? (s.untimedMoveKm === km ? null : times.get(mine));
         pair.mineGap = s.untimedMoveKm !== km && pair.tA === times.get(mine) ? gaps.get(mine) : null;
       }

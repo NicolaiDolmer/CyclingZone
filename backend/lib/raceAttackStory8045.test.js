@@ -332,6 +332,21 @@ const reunion = (km, time) => ({ type: "group_merged", km, params: { group_id: "
   into_group_id: "peloton-0", rider_ids: ["a"], exact_km: km, exact_time: time } });
 const read = (events) => attackStory8045(events, options);
 
+test("#8846: et angrebssplit uden ur og afsættets eget ur giver én start, også i omvendt rækkefølge", () => {
+  for (const attack_id of [undefined, "first"]) {
+    const change = { ...split, params: { ...split.params, attack_id, exact_time: null } };
+    const start = { ...launch, params: { ...launch.params, attack_id } };
+    const next = { ...launch, params: { ...launch.params, attack_id: "second", exact_time: 430 } };
+    const log = [change, start, reunion(81, 420), next];
+    assert.deepEqual(read([change]).map((e) => e.time), [null]);
+    assert.deepEqual(read(log).map((e) => [e.phase, e.time]), [["started", 400], ["caught", 420], ["started", 430]]);
+    assert.deepEqual(read([...log].reverse()), read(log));
+    if (attack_id) {
+      assert.deepEqual(read([change, next]).map((e) => e.attack_id), ["first", "second"]);
+    }
+  }
+});
+
 const route = { ...options, climbs: [
   { name: "Hill C", crest_km: 70, length_km: 10 },
   { name: "Hill A", crest_km: 20, length_km: 10 },
@@ -348,6 +363,40 @@ const pair = (km, group = "solo-1", ref = "chase") => [
 const join = (km, into = "chase", time = km * 10) => ({ type: "group_merged", km, params: {
   group_id: "solo-1", into_group_id: into, exact_km: km, exact_time: time,
 } });
+
+test("#8846: et andet gruppeskift kan ikke levere en manglende reference", () => {
+  const start = { ...launch, params: { ...launch.params, reference_group_id: null, attack_id: "first" } };
+  const passive = { ...split, params: { ...split.params, exact_km: 85, exact_time: 850, cause: "other",
+    source_group_id: "chase", group_id: "other", gap_seconds: 0 } };
+  const contact = { ...join(89), params: { ...join(89).params, group_id: "other" } };
+  assert.deepEqual(read([start, passive, ...pair(87, "other"), contact]), read([start]));
+  const move = { ...passive, params: { ...passive.params, cause: "attack", gap_seconds: -3, attack_id: "first" } };
+  assert.deepEqual(read([start, move, ...pair(87, "other"), contact]).map((e) => e.phase),
+    ["started", "away", "checkpoint", "caught"]);
+});
+
+test("#8846: sat af udbruddet følger rytteren sin nye gruppe helt til mål", () => {
+  const start = (rider) => ({ ...launch, params: { ...launch.params, rider_id: rider, group_id: "breakaway-0" } });
+  const move = { type: "breakaway_dropped", km: 92, params: { from_group_id: "breakaway-0",
+    group_id: "back", rider_ids: ["a"], exact_time: 920 } };
+  const contact = { ...reunion(94, 940), params: { ...reunion(94, 940).params, group_id: "breakaway-0", rider_ids: ["b"] } };
+  const log = [start("a"), start("b"), ...pair(90, "breakaway-0", "peloton-0"), move, contact,
+    ...pair(100, "back", "peloton-0")];
+  const result = byRider(attackStory8045(log, route));
+  assert.deepEqual(result.get("a").map((e) => [e.phase, e.at]), [["started", undefined], ["held", "top"], ["held", "finish"]]);
+  assert.deepEqual(result.get("b").map((e) => e.phase), ["started", "held", "caught"]);
+  const untimed = { ...move, params: { ...move.params, exact_time: null } };
+  assert.deepEqual(read([start("a"), untimed, ...pair(92, "back", "peloton-0")]), read([start("a")]));
+});
+
+test("#8846: vinderens eget målur mellem gruppeurene har forrang", () => {
+  const winner = { type: "finish", km: 100, params: { exact_time: 605, top: [{ rider_id: "a", rank: 1 }] } };
+  const log = [launch, gap(100, "solo-1", 600, 0), winner, gap(100, "peloton-0", 610, 10)];
+  assert.deepEqual(read(log.slice(0, 3)), read([launch]));
+  const held = read(log).at(-1);
+  assert.deepEqual([held.phase, held.time, held.known_time, held.gap_seconds], ["held", 605, 610, 5]);
+  assert.deepEqual(read([...log].reverse()), read(log));
+});
 
 test("#8846: samtidige afsæt beholder den navngivne reference uanset rækkefølge og senere split", () => {
   const field = { type: "stage_start", km: 0, params: { field_count: 6 } };

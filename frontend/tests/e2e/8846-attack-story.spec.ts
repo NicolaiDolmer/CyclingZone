@@ -211,6 +211,30 @@ test("#8846: jumping to a measured passage rewinds a later catch at that same po
   await expect(caught).toBeVisible();
 });
 
+test("#8846: the summit comes before the measured lead and catch on the same kilometre", async ({ page }) => {
+  const slider = await openFilm(page, true, "light", [
+    start,
+    { type: "peloton_splits", km: 22, params: { cause: "attack", source_group_id: "peloton-0", group_id: "solo-1",
+      rider_ids: ["r5"], gap_seconds: -3, attack_id: "first" } },
+    { type: "attack_story", km: 22, params: { phase: "started", rider_id: "r5", reference_group_id: "peloton-0",
+      group_id: "solo-1", attack_id: "first", exact_time: 2200 } },
+    { type: "kom_passage", km: 35, params: { exact_time: 3500, top: [{ rider_id: "r5", rank: 1 }] } },
+    { type: "gap_update", km: 35, params: { group_id: "solo-1", exact_time: 3500, gap_seconds: 0 } },
+    { type: "gap_update", km: 35, params: { group_id: "peloton-0", exact_time: 3504, gap_seconds: 4 } },
+    { type: "group_merged", km: 35, params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["r5"], exact_time: 3520 } },
+    finish,
+  ], "early");
+  await slider.fill("36");
+  const rows = page.locator('[aria-label="What happened"] ol > li > button');
+  await expect(rows).toHaveCount(4);
+  expect(await rows.evaluateAll((els) => els.map((el) => el.getAttribute("data-film-line")))).toEqual([
+    "attack-story-started", "split-time", "attack-story-held", "attack-story-caught",
+  ]);
+  await rows.nth(2).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toHaveAttribute("data-film-line", "split-time");
+});
+
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [start, plan, outcome, finish]);
   await slider.fill("100");

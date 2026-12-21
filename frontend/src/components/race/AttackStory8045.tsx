@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm, startForUntimedSplit8045 } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
 import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
@@ -201,6 +201,11 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
     } else if (!split || Number(m.data.gap_seconds) > 0) return true;
     const ids: unknown[] = Array.isArray(m.data.rider_ids) ? m.data.rider_ids : [m.data.rider_id];
     if (!ids.length) return true;
+    if (split && time == null && ids.every((id) => {
+      const start = startForUntimedSplit8045({ km, params: m.data }, id, events ?? []);
+      return start && attack.some((a) => a.phase === "started" && a.km === km && a.time === Number(start.params.exact_time)
+        && typeof id === "string" && a.rider_ids.includes(id));
+    })) return false;
     return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
       && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
   });
@@ -218,8 +223,7 @@ export function atAttackCursor<T extends FilmLine>(lines: T[], selected: AttackS
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
- * angrebets linjer flettet efter km; på samme km står målet sidst, ellers bevares
- * rækkefølgen (angrebets egen rækkefølge er den, det skete i).
+ * mellemtider flettes med angreb efter km og observationstid. Målet står sidst.
  */
 export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T[], attack: readonly AttackStoryLine[]): Array<T | AttackStoryLine> {
   if (!attack.length) return [...story];
