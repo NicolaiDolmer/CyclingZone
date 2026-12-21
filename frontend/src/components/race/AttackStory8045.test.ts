@@ -318,6 +318,14 @@ test("#8846: den faktiske toppassage står før det kendte hul og samlingen på 
   const measured = lines.find(mod.isAttackStoryLine);
   assert.ok(measured);
   assert.deepEqual(mod.atAttackCursor(lines, measured), lines.slice(0, 2));
+  // Et præcist klik må hverken hente en senere melding eller en uden klokkeslæt.
+  const cursor = { km: 35, known_time: 41 };
+  const observations = [
+    { kind: "early", km: 34 }, { kind: "splitTime", km: 35, time: 41 },
+    { kind: "unknown", km: 35 }, { kind: "gap", km: 35, time: 41, known_time: 47 },
+  ];
+  assert.deepEqual(mod.atAttackCursor(observations, cursor), observations.slice(0, 2));
+  assert.deepEqual(mod.atAttackCursor(observations, null), observations);
 });
 
 test("#8846: det samlede referat gentager ikke afsættet som et split uden ur", () => {

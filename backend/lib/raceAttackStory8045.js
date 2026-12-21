@@ -275,7 +275,10 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if ((cause === "attack" && (gap == null || gap <= 0)) || (legacy && forward && cause === "climb_deficit")) {
       begin(e, riders.filter((id) => {
         const s = state.get(id);
-        if (s?.phase !== "racing") return legacy;
+        if (s?.phase !== "racing") {
+          if (s && validId(s.recordedId) && s.recordedId === e.params.attack_id) return false;
+          return legacy || (cause === "attack" && validId(grp) && validId(src) && src !== grp && placeTime(e) != null);
+        }
         // Split fra afsætsgruppen kan være virkningen af forsøget. Et
         // nyt angreb fra den gruppe, han nu er i, har sin egen reference.
         return cause === "attack" && forward && validId(grp) && validId(src) && src !== grp
@@ -336,7 +339,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if (!validId(from) || !validId(into) || from === into) return;
     if (isFinaleGroup(into)) {
       // Finalens fordeling i mål flytter rytterne, men er ingen indhentning.
-      for (const r of idsOf(riders)) road.move(r, into);
+      for (const r of idsOf(riders)) {
+        const s = state.get(r);
+        if (s && road.groupOf(r) !== into) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
+        road.move(r, into);
+      }
       return;
     }
     const mineBefore = new Map([...state.values()].map((s) => [s.id, road.groupOf(s.id)]));
@@ -485,7 +492,11 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
           emit(s, "checkpoint", km, tA, { gap_seconds: Math.round(gap), trend, group, known_time: tR });
           s.lastGap = gap;
         }
-      } else if (top && gap < -0.5) {
+      } else if (gap < -0.5) {
+        // Samles grupperne senere, er den nu bagvedliggende rytter ikke blevet hentet.
+        s.away = false;
+        s.lastGap = null;
+        if (!top) continue;
         emit(s, "dropped", km, tA, { cause: s.cracked ? "cracked" : "outpaced", group });
         s.phase = "done";
       }

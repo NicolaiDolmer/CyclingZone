@@ -214,11 +214,11 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
 
 type FilmLine = { kind: string; km: number; kmTo?: number | null; time?: number | null; known_time?: number | null };
 
-export function atAttackCursor<T extends FilmLine>(lines: T[], selected: AttackStoryLine | null): T[] {
+export function atAttackCursor<T extends FilmLine>(lines: T[], selected: Pick<AttackStoryLine, "km" | "known_time"> | null): T[] {
   const time = selected?.known_time;
   if (!selected || time == null) return lines;
   return lines.filter((line) => (line.kmTo ?? line.km) !== selected.km
-    || (line.known_time ?? line.time ?? -1) <= time);
+    || (line.known_time ?? line.time ?? Infinity) <= time);
 }
 
 /**

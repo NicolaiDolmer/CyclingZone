@@ -78,6 +78,8 @@ export default function V6RaceFilm(props: V6RaceFilmProps) {
   return <I18nReadyGate ns="raceFilm" fallback={<FilmSkeleton />}><V6RaceFilmLoaded {...props} /></I18nReadyGate>;
 }
 
+type PassageCursor = Pick<AttackStoryLine, "id" | "km" | "known_time">;
+
 function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, myTeamId, stageRoles, onShowResults, dnfRows = NO_DNF }: V6RaceFilmProps) {
   const { t } = useTranslation(["races", "raceFilm"]);
   const { timeline, loading, error } = useStageTimeline(raceId, stageNumber, { story: true });
@@ -195,7 +197,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // resultatet allerede set i fanen (og skjoldet slukket), åbner den i mål med alt under sig.
   const [km, setKm] = useState(() => v6FilmStartKm({ distanceKm: D, spoilerActive: spoiler.active, resultsSeen }));
   const [playing, setPlaying] = useState(false);
-  const [attackCursor, setAttackCursor] = useState<AttackStoryLine | null>(null);
+  const [attackCursor, setAttackCursor] = useState<PassageCursor | null>(null);
   useEffect(() => {
     if (!playing) return undefined;
     const step = v6PlayStep(D);
@@ -235,7 +237,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     if (km >= D) setKm(0);
     setPlaying(true);
   }
-  const jump = (to: number, attack: AttackStoryLine | null = null) => {
+  const jump = (to: number, attack: PassageCursor | null = null) => {
     setPlaying(false);
     setAttackCursor(attack);
     setKm(Math.max(0, Math.min(D, to)));
@@ -371,10 +373,10 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
+                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, l.time == null ? null : { km: l.km, id: l.id, known_time: l.time })} />
                 : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
-                : <ReportLine key={l.id} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
+                : <ReportLine key={l.id} uniqueExplanations={attackStoryOn === true} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
             </ol>
           )}
           {!timeTrial && spoiler.active ? <SpoilerFinaleAhead /> : !timeTrial && ahead && visible.length > 0 && (
@@ -525,7 +527,7 @@ function SplitTimeReportLine({ line, current, cast, text, onJump }: {
   );
 }
 
-function ReportLine({ line, current, text, onJump }: { line: StoryLine; current: boolean; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
+function ReportLine({ line, current, text, onJump, uniqueExplanations }: { uniqueExplanations: boolean; line: StoryLine; current: boolean; text: ReturnType<typeof useStoryText>; onJump: () => void }) {
   const { t } = useTranslation("races");
   const note = text.mineNote(line);
   return (
@@ -548,8 +550,10 @@ function ReportLine({ line, current, text, onJump }: { line: StoryLine; current:
               {note && <span className="text-xs font-semibold text-cz-1">{note}</span>}
             </span>
           )}
-          {line.narratives?.map((n, index) => (
-            <span key={index} className="mt-1 block text-sm text-cz-2">{t("detail.film.event." + n.key, n.params)}</span>
+          {line.narratives?.map(n => t("detail.film.event." + n.key, n.params))
+            .filter((message, index, list) => !uniqueExplanations || list.indexOf(message) === index)
+            .map((message, index) => (
+            <span key={index} className="mt-1 block text-sm text-cz-2">{message}</span>
           ))}
         </span>
       </button>

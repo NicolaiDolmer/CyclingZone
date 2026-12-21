@@ -233,6 +233,11 @@ test("#8846: the summit comes before the measured lead and catch on the same kil
   await rows.nth(2).click();
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(1)).toHaveAttribute("data-film-line", "split-time");
+  await rows.nth(1).click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveAttribute("aria-current", "step");
+  await slider.fill("36");
+  await expect(rows).toHaveCount(4);
 });
 
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {

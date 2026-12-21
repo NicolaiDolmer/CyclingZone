@@ -364,6 +364,38 @@ const join = (km, into = "chase", time = km * 10) => ({ type: "group_merged", km
   group_id: "solo-1", into_group_id: into, exact_km: km, exact_time: time,
 } });
 
+test("#8846: et nyt angrebssplit efter samling har sit eget forløb før sidste stigning og på flad vej", () => {
+  const next = { type: "peloton_splits", km: 26, params: { exact_km: 26, exact_time: 260,
+    cause: "attack", source_group_id: "chase", group_id: "solo-2", rider_ids: ["a"], gap_seconds: -3 } };
+  const events = [fromGroup(10), ...pair(20), join(21), next, ...pair(28, "solo-2")];
+  for (const climbs of [route.climbs, []]) {
+    const phases = log => attackStory8045(log, { ...route, climbs }).map(e => [e.phase, e.km]);
+    assert.deepEqual(phases(events).slice(-2), [["started", 26], ["checkpoint", 28]]);
+    assert.deepEqual(phases([next]), [["started", 26]]);
+    assert.deepEqual(phases([{ ...next, params: { ...next.params, cause: "climb_deficit" } }]), []);
+  }
+});
+
+test("#8846: målgruppe uden tidspunkt kan ikke levere en passage før rytteren var med", () => {
+  const end = { type: "group_merged", km: 100, params: {
+    group_id: "solo-1", into_group_id: "finale-a", rider_ids: ["a"],
+  } };
+  const log = [fromGroup(10), end, ...pair(100, "finale-a")];
+  const finish = { type: "finish", km: 100, params: { exact_time: 1001, top: [{ rank: 1, rider_id: "a" }] } };
+  assert.deepEqual(read(log).map(e => e.phase), ["started"]);
+  const personal = read([...log, finish]).at(-1);
+  assert.deepEqual([personal.phase, personal.time, personal.gap_seconds], ["held", 1001, 3]);
+});
+
+test("#8846: en rytter målt bag sin reference er ikke den, der bliver hentet", () => {
+  const dropped = { type: "breakaway_dropped", km: 24, params: { exact_time: 230, rider_ids: ["a"], group_id: "dropped" } };
+  const back = { type: "group_merged", km: 26, params: { exact_time: 260,
+    group_id: "dropped", into_group_id: "chase", rider_ids: ["a"] } };
+  const phases = (timing) => attackStory8045([fromGroup(10), ...pair(20), dropped, ...timing, back], route).map(e => e.phase);
+  assert.deepEqual(phases([gap(25, "chase", 250, 2), gap(25, "dropped", 253, 5)]), ["started", "held"]);
+  assert.deepEqual(phases(pair(25, "dropped")), ["started", "held", "checkpoint", "caught"]);
+});
+
 test("#8846: et andet gruppeskift kan ikke levere en manglende reference", () => {
   const start = { ...launch, params: { ...launch.params, reference_group_id: null, attack_id: "first" } };
   const passive = { ...split, params: { ...split.params, exact_km: 85, exact_time: 850, cause: "other",
