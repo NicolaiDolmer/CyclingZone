@@ -9,8 +9,8 @@ import RiderBadges from "../components/rider/RiderBadges";
 import AuctionBidWarModal from "../components/AuctionBidWarModal";
 import { ageBadgeKey } from "../lib/riderAge";
 import { HistoryControls } from "./AuctionHistoryMobile.tsx";
-import { auctionPeriods, loadHistoryTotals } from "../lib/auctionHistoryPeriod.ts";
-import { pickReferenceSeasonNumber } from "../lib/seasonReference.js";
+import { loadHistoryTotals } from "../lib/auctionHistoryPeriod.ts";
+import { useAuctionHistoryCalendar } from "../data/useAuctionHistoryCalendar.ts";
 import { seasonReferenceYear } from "../lib/riderAge.js";
 import { formatNumber, formatDate } from "../lib/intl";
 import {
@@ -84,9 +84,8 @@ export default function AuctionHistoryPage() {
   const { t: tRider } = useTranslation("rider");
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const { t: tFinance } = useTranslation("finance");
-  const [calendar, setCalendar] = useState(/** @type {{current: number, periods: ReturnType<typeof auctionPeriods>} | null} */ (null));
-  const [calendarError, setCalendarError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const { calendar, calendarError, setCalendarError } = useAuctionHistoryCalendar(retry);
   const [selection, setSelection] = useState(/** @type {{current: number, number: number | "all"} | null} */ (null));
   const current = calendar?.current;
   const seasonYear = seasonReferenceYear(current);
@@ -99,28 +98,6 @@ export default function AuctionHistoryPage() {
     return period.until ? ranged.lt("actual_end", period.until) : ranged;
   }, [period]);
 
-  useEffect(() => {
-    let generation = 0;
-    async function refresh() {
-      const mine = ++generation;
-      const { data, error } = await supabase.from("seasons")
-        .select("number, status, start_date, end_date").gt("number", 0).order("number");
-      if (mine !== generation) return;
-      const reference = pickReferenceSeasonNumber(data);
-      const periods = auctionPeriods(data ?? []);
-      if (error || reference == null || !periods.some(p => p.number === reference)) {
-        setCalendarError(true);
-        return;
-      }
-      setCalendarError(false);
-      setCalendar(previous => previous?.current === reference &&
-        JSON.stringify(previous.periods) === JSON.stringify(periods)
-        ? previous : { current: reference, periods });
-    }
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => { generation++; window.removeEventListener("focus", refresh); };
-  }, [retry]);
   const isMobile = useIsMobileViewport();
   // #9447 (TASTE P25): historikken på tabelstandarden bag `tanstack_table_9074`.
   // Begge motorer bruger samme kolonner. Telefonen beholder D-047 og sin gemte rækkefølge.
