@@ -1245,11 +1245,12 @@
       "protect": "werken of aanvallen",
       "all_out": "volle inzet"
     },
+    "whyTtt": { "protect": "Werkt in de ploegentijdrit hetzelfde als Normaal." },
     "byRole": {
       "protect": {
-        "work": { "step": "Werken", "why": "Rijdt voor de kopman. Echte vermoeidheid.", "today": "werkt voor de kopman" },
+        "work": { "step": "Werken", "why": "Rijdt voor de kopman. Echte vermoeidheid.", "whyOrders": "Helpt langer aan te haken op de klimmen. Kost meer energie.", "today": "werkt voor de kopman" },
         "follow": { "step": "Aanvallen volgen", "why": "Reageert op elke aanval. Kost meer krachten.", "today": "volgt de aanvallen" },
-        "free": { "step": "Offensief rijden", "why": "Zet druk op de klimmen en in de finale.", "today": "rijdt offensief" }
+        "free": { "step": "Offensief rijden", "why": "Zet druk op de klimmen en in de finale.", "whyOrders": "Zet druk op de klimmen en in de finale. Vroege vlucht vraagt een order.", "today": "rijdt offensief" }
       }
     },
     "roleWord": {
