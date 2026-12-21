@@ -1,9 +1,9 @@
 // #9329: Stillingen (Ranglister > Liga) på tabelstandarden (TASTE P25), bag
-// kontakten `tanstack_table_9074`.
+// kontakten `table_standings_9329`.
 //
 // Specen vogter begge tilstande i en rigtig browser:
 //   slukket: den gamle DataTable tegner tabellen som før (rækker, andelsbjælke, rangknap),
-//   tændt:   den fælles TanstackDataTable tegner tabellen (ikke den gamle DataTable
+//   tændt:   den fælles StandardDataTable tegner tabellen (ikke den gamle DataTable
 //            og ikke en håndbygget tabel), med standardens rækker, fast overskrift,
 //            fast navn og scrollbar-skinne,
 //   telefon: D-047 som i dag (navn og tre tal, ingen vandret rul), også med tændt kontakt.
@@ -20,18 +20,18 @@ const DESKTOP = { width: 1280, height: 900 };
 const NARROW_PAGE = { width: 1024, height: 420 };
 const NARROW_BOX = { width: 1024, height: 600 };
 const PHONE = { width: 390, height: 844 };
-const ENGINE_CACHE_KEY = "cz-tanstack-table-9074";
+const ENGINE_CACHE_KEY = "cz-table-standard:standings";
 
 /**
  * Sætter kontakten (svaret fra /api/feature-flags) og åbner siden igen.
  * Motoren vælges, før rækkerne tegnes, og skifter aldrig bagefter på samme side;
  * derfor sættes både svaret og det huskede svar før genindlæsningen.
  */
-async function setSwitch(page: Page, on: boolean, expectedValue = "1.480.000") {
+async function setSwitch(page: Page, on: boolean, { expectedValue = "1.480.000", shared = false } = {}) {
   await page.unroute("**/api/feature-flags**");
   await page.route("**/api/feature-flags**", (route: Route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
-    return json(route, { flags: { tanstack_table_9074: on } });
+    return json(route, { flags: { table_standings_9329: on, tanstack_table_9074: shared } });
   });
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [ENGINE_CACHE_KEY, on ? "1" : "0"]);
   await page.reload();
@@ -70,7 +70,7 @@ async function tableFacts(page: Page) {
     const rank = rows[1].querySelector("td button")!.getBoundingClientRect();
     return {
       tables: tables.length,
-      tanstackTables: document.querySelectorAll('[data-table-engine="tanstack"] table').length,
+      standardTables: document.querySelectorAll('[data-table-engine="standard"] table').length,
       engineMarks: document.querySelectorAll("[data-table-engine]").length,
       frames: document.querySelectorAll("[data-table-frame]").length,
       modelRows: table.querySelectorAll("tbody tr[data-row-index]").length,
@@ -128,11 +128,28 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
       expect(before).toHaveLength(lens === "strength" ? 8 : 7);
       await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
       await expectWholeCells(page);
-      await setSwitch(page, true, lens === "strength" ? "Andreas Christiansen" : "1.480.000");
-      await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
+      const heights = (await tableFacts(page)).rowHeights;
+      await setSwitch(page, true, { expectedValue: lens === "strength" ? "Andreas Christiansen" : "1.480.000" });
+      await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
       await expect(page.getByText(/^Founder$/)).toHaveCount(FOUNDERS.length);
       await expect(headers).toHaveText(before);
+      const after = await tableFacts(page);
+      expect(after.rowHeights).toHaveLength(heights.length);
+      after.rowHeights.forEach((height, i) => expect(height).toBeLessThanOrEqual(heights[i]));
       await expectWholeCells(page);
+      if (lens === "standings") {
+        const lines = await page.locator('th[data-col-key="teamComp"]').evaluate((th) => {
+          const range = document.createRange();
+          range.selectNodeContents(th.querySelector("span")!);
+          return range.getClientRects().length;
+        });
+        expect(lines, "Holdkonkurrence står på én linje").toBe(1);
+      }
+      await page.getByTestId("table-columns-open").click();
+      const shown = page.getByTestId("columns-shown");
+      await expect(shown.locator("li[data-panel-key]")).toHaveCount(before.length);
+      await expect(shown.locator("li[data-panel-key]")).toContainText(before);
+      await expect(page.getByTestId("columns-hidden").locator("li")).toHaveCount(0);
     });
   }
 
@@ -158,7 +175,16 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     // D-047 har intet motormærke. Gør samme side bred uden genindlæsning
     // for at bevise, at den faktisk kørte med kontakten tændt.
     await page.setViewportSize(DESKTOP);
-    await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
+    await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
+  });
+
+  test("tanstack_table_9074 alene bevarer den gamle tabel", async ({ page }) => {
+    await openWithSwitch(page, false, DESKTOP);
+    const off = await tableFacts(page);
+    await page.evaluate(() => localStorage.setItem("cz-tanstack-table-9074", "1"));
+    await setSwitch(page, false, { shared: true });
+    expect(await tableFacts(page)).toEqual(off);
+    expect(off.engineMarks).toBe(0);
   });
 
   test("kontakten slukket: den gamle tabel tegner stillingen som før", async ({ page }) => {
@@ -174,11 +200,11 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     expect(Math.min(...facts.rowHeights)).toBeGreaterThanOrEqual(55);
   });
 
-  test("kontakten tændt: TanstackDataTable tegner stillingen, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
+  test("kontakten tændt: StandardDataTable tegner stillingen, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
     await openWithSwitch(page, true, DESKTOP);
     const facts = await tableFacts(page);
     expect(facts.tables, "siden har én tabel").toBe(1);
-    expect(facts.tanstackTables, "tabellen skal stå i TanstackDataTable (data-table-engine=tanstack)").toBe(1);
+    expect(facts.standardTables, "tabellen skal stå i StandardDataTable (data-table-engine=standard)").toBe(1);
     expect(facts.frames, "tabelstandardens ramme").toBe(1);
     expect(facts.modelRows, "hver række kommer fra TanStacks rækkemodel").toBe(TEAMS.length);
     expect(facts.sortExempt, "stillingen har fast rækkefølge: ingen sorteringsknapper").toBe(true);
@@ -188,9 +214,8 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
   test("kontakten tændt på computer: standardens rækker, 26 px kontroller og én linje pr. række", async ({ page }) => {
     await openWithSwitch(page, true, DESKTOP);
     const facts = await tableFacts(page);
-    // Standarden er 33 px. Den fælles tabels tekstceller måler 35 til 36 px i dag
-    // (20 px linje + 14 px luft + 1 px hairline); siden selv fylder højst 18 px.
-    expect(Math.max(...facts.rowHeights)).toBeLessThanOrEqual(36);
+    const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    expect(Math.max(...facts.rowHeights)).toBe(touch ? 45 : 33);
     expect(new Set(facts.rowHeights).size, "alle rækker er lige høje (ingen brudt linje)").toBeLessThanOrEqual(2);
     expect(facts.rankButton).toEqual({ width: 26, height: 26 });
     expect(facts.shareBars, "én værdi pr. celle: ingen andelsbjælke under navnet").toBe(0);
@@ -202,7 +227,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
     await openWithSwitch(page, false, DESKTOP);
     const off = await rowSignature(page);
     await setSwitch(page, true);
-    await expect(page.locator('[data-table-engine="tanstack"] table')).toHaveCount(1);
+    await expect(page.locator('[data-table-engine="standard"] table')).toHaveCount(1);
     const on = await rowSignature(page);
     expect(on).toEqual(off);
     expect(off.map((row) => row.text.replace(/^\d+/, "").trim().startsWith(TEAMS[0].name)).indexOf(true)).toBe(0);
@@ -272,7 +297,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
 
   test("kontakten tændt på computer: vælgere, søgning og Sammenlign ligger inde i tabellens ramme", async ({ page }) => {
     await openWithSwitch(page, true, DESKTOP);
-    const engine = page.locator('[data-table-engine="tanstack"]');
+    const engine = page.locator('[data-table-engine="standard"]');
     await expect(engine.getByRole("combobox", { name: "Division" }).first()).toBeVisible();
     await expect(engine.getByPlaceholder(/search|søg/i)).toBeVisible();
     // Ingen løsrevet vælgerrække over tabellen.
@@ -284,7 +309,7 @@ test.describe("Stillingen på tabelstandarden (#9329)", () => {
 
   test("kontakten tændt: søgningen beholder den rigtige placering og vælgerne bliver ved intet fund (#9493)", async ({ page }) => {
     await openWithSwitch(page, true, DESKTOP);
-    const engine = page.locator('[data-table-engine="tanstack"]');
+    const engine = page.locator('[data-table-engine="standard"]');
     const search = engine.getByPlaceholder(/search|søg/i);
     await search.fill("Granite");
     const row = page.getByRole("row").filter({ hasText: "Granite Riders" });

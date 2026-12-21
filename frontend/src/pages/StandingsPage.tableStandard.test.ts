@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mobileColumnsStorageKey, normalizeMobileColumnKeys } from "../components/ui/mobileTableColumns.ts";
+import { choiceColumns, inStandardOrder } from "../components/ui/dataTable/standardColumns.ts";
+import { tableFlagKey } from "../lib/tableRegistry.ts";
 
-// #9329: Stillingen på tabelstandarden (TASTE P25), bag `tanstack_table_9074`.
+// #9329: Stillingen på tabelstandarden (TASTE P25), bag `table_standings_9329`.
 // node --test har ingen DOM, så dette er kildevagter (samme mønster som
 // TeamPage.squadTable.test.js). Browserbeviset for begge tilstande står i
 // tests/e2e/9329-standings-table-standard.spec.ts.
@@ -30,18 +32,26 @@ test("begge motorer får dagens kolonner, i samme rækkefølge og med telefonens
   recipes.forEach(([, recipe], i) => {
     const columns = [...recipe.matchAll(/key: "(\w+)"([^\n]*)/g)].map(([, key, props]) => ({
       key, sticky: props.includes("sticky: true"), fold: props.includes("fold: true"),
+      slot: props.includes('slot: "name"') ? "name" as const : undefined,
+      defaultHidden: props.includes("defaultHidden: true"),
     }));
     const { keys, storage, saved } = expected[i];
     assert.deepEqual(columns.map((c) => c.key), keys);
+    const standard = choiceColumns(inStandardOrder(columns));
+    assert.deepEqual(standard.filter((c) => !c.defaultHidden).map((c) => c.key), keys);
+    assert.deepEqual(standard.filter((c) => c.locked).map((c) => c.key), ["team"]);
     assert.equal(mobileColumnsStorageKey(columns), storage);
     assert.deepEqual(normalizeMobileColumnKeys(saved, columns), saved);
   });
 });
 
-test("stillingen tegnes af den fælles tabel gennem EngineDataTable", () => {
-  assert.match(code, /import \{ EngineDataTable, useTanstackTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
-  assert.match(code, /const tableEngine = useTanstackTableEngine\(\);/);
-  assert.match(code, /<EngineDataTable\b[^>]*?engine=\{tableEngine\}/, "motoren skal gives videre, ellers vælges TanStack aldrig");
+test("kun Stillingens egen kontakt vælger StandardDataTable på computer", () => {
+  assert.equal(tableFlagKey("standings"), "table_standings_9329");
+  assert.match(code, /const tableEngine = useTableEngine\("standings"\);/);
+  assert.doesNotMatch(code, /useTanstackTableEngine|tanstack_table_9074|tableEngine\.on/);
+  assert.match(code, /engine=\{isMobile \? \{ \.\.\.tableEngine, standard: false, on: false \} : tableEngine\}/);
+  assert.match(code, /standardProps=\{\{\s*tableId: "standings",/);
+  assert.match(code, /sheetLabel: column\.header/);
   assert.equal(code.match(/<EngineDataTable\b/g)?.length, 1, "siden har præcis én tabel");
 });
 
@@ -72,8 +82,7 @@ test("op- og nedrykning, mig-markering og FLIP går uændret gennem tabellens pr
 });
 
 test("kontakten slukket er uændret: standardrækken gælder kun med tændt kontakt på computer", () => {
-  assert.match(code, /const standardRows = tableEngine\.on && !isMobile;/);
-  assert.match(code, /dense=\{standardRows\}/, "33 px rækker (dense) må kun slås til af standardRows");
+  assert.match(code, /const standardRows = tableEngine\.standard && !isMobile;/);
   assert.match(code, /standardRows \? "h-\[26px\] w-\[26px\]" : "h-6 w-6"/, "rangknappen er 26 px i standardrækken og 24 px ellers");
   assert.equal(
     code.match(/\.\.\.\(standardRows \? \{\} : \{ subline: \(s\) => <ShareBar /g)?.length,

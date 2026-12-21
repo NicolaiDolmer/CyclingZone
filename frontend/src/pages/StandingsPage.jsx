@@ -21,8 +21,7 @@ import {
 } from "../components/ui";
 import { useBlockedAction } from "../lib/useBlockedAction.js";
 import { WRAP } from "../components/ui/dataTableStyles.js";
-// #9329: tabelstandarden (TASTE P25). Kontakten tanstack_table_9074 vælger motoren.
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { divColor } from "../lib/divisionColors.js";
 import { POOL_ALL, matchesPoolTab } from "../lib/standingsPoolFilter.js";
@@ -109,8 +108,8 @@ export default function StandingsPage() {
   // #9329: med kontakten tændt tegner den fælles TanStack-tabel stillingen. På
   // computer følger rækkerne tabelstandarden (33 px, kontroller 26 px, én værdi
   // pr. celle). Telefonen er D-047 som i dag, og slukket kontakt er uændret.
-  const tableEngine = useTanstackTableEngine();
-  const standardRows = tableEngine.on && !isMobile;
+  const tableEngine = useTableEngine("standings");
+  const standardRows = tableEngine.standard && !isMobile;
   // Standardrækken er én linje: tal og enhed brydes ikke, tabellen ruller i stedet til siden.
   const oneLine = (node) => (standardRows ? <span className="whitespace-nowrap">{node}</span> : node);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -667,7 +666,7 @@ export default function StandingsPage() {
   // trup-styrke-visning (uændret data/beregning, kun kolonne-recept).
   const standingsColumns = [
     {
-      key: "team", header: t("thTeam"), sticky: true,
+      key: "team", header: t("thTeam"), sticky: true, slot: "name",
       render: renderTeamCell,
       // #9329: én værdi pr. celle. Andelsbjælken gentager pointkolonnen og udgår i standardrækken.
       ...(standardRows ? {} : { subline: (s) => <ShareBar pct={Math.round((effectivePts(s) / maxPts) * 100)} color={colorSoft} /> }),
@@ -677,7 +676,12 @@ export default function StandingsPage() {
     // #5471: paa mobil er talkolonnernes HEADERE det der afgoer navnets plads —
     // "ETAPESEJRE" gjorde kolonnen ca. 90px bred for et tal paa et ciffer.
     { key: "stageWins", header: t("thStageWins"), mobileHeader: t("thStageWinsShort"), numeric: true, render: (s) => s.stage_wins || 0 },
-    { key: "teamComp", header: t("thTeamComp"), numeric: true, render: (s) => teamComp[s.team_id]?.wins || 0 },
+    {
+      key: "teamComp", header: t("thTeamComp"), numeric: true,
+      // Der er plads til hele ordet på computer, også ud over standardens 16ch.
+      renderHeader: standardRows ? () => <span className="whitespace-nowrap">{t("thTeamComp")}</span> : undefined,
+      render: (s) => teamComp[s.team_id]?.wins || 0,
+    },
     { key: "podiums", header: t("thPodiums"), numeric: true, render: (s) => podiums[s.team_id] || 0 },
     {
       // #5471: den korte label paa mobil (thPrizeShort fandtes allerede) — et
@@ -714,7 +718,7 @@ export default function StandingsPage() {
   const strongClass = standardRows ? "font-bold text-cz-1" : "font-bold text-cz-accent-t";
   const strengthColumns = [
     {
-      key: "team", header: t("thTeam"), sticky: true,
+      key: "team", header: t("thTeam"), sticky: true, slot: "name",
       render: renderTeamCell,
       ...(standardRows ? {} : { subline: (s) => <ShareBar pct={Math.round((strengthVal(s) / maxValue) * 100)} color={colorSoft} /> }),
     },
@@ -918,8 +922,13 @@ export default function StandingsPage() {
       {/* Med tændt kontakt står tom-tilstanden inde i tabellen, så vælgerne i rammen bliver. */}
       {!isMobile && !hasRows && !standardRows ? emptyState : (
         <EngineDataTable data-sort-exempt="stilling: placeringen er selve indholdet"
-          engine={tableEngine}
-          dense={standardRows}
+          // Bevar D-047 og de gemte valg pr. visning på telefonen, også efter skift af bredde.
+          engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+          standardProps={{
+            tableId: "standings",
+            phoneDefaults: mobileDefaults,
+            columns: columns.map((column) => ({ ...column, sheetLabel: column.header })),
+          }}
           virtualize={false}
           label={t("title")}
           columns={columns}
