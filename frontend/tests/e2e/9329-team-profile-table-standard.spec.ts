@@ -121,7 +121,7 @@ test.describe("computer", () => {
     expect(before).toHaveLength(23);
     const layout = await pickerLayout(page);
     await page.screenshot({ path: test.info().outputPath("desktop-before.png") });
-    expect(before).toEqual(["Nation", "Rytter", "Status", "Alder", "Naturlig rolle", "Værdi", ...ABILITY_KEYS.map(key => ABILITY_SHORT[key])]);
+    expect(before).toEqual(["Nation", "Rytter", "Status", "Alder", "Naturlig rolle", "Værdi", ...ABILITY_KEYS.map(key => ABILITY_SHORT[key as keyof typeof ABILITY_SHORT])]);
     await enableTableAndReload(page);
     await expect(page.locator('[data-table-engine="standard"]')).toBeVisible();
     expect(await headerTexts(page)).toEqual(before);
@@ -250,7 +250,7 @@ test.describe("computer", () => {
     const measure = () => page.evaluate(() => {
       const table = document.querySelector("table")!;
       const scroller = table.parentElement!;
-      const rows = [...document.querySelectorAll("tbody tr")];
+      const rows = [...document.querySelectorAll<HTMLTableRowElement>("tbody tr")];
       const name = rows[0].querySelector('td[data-cell="name"]')!;
       const railEl = document.querySelector("[data-table-rail]")!;
       const box = (el: Element) => el.getBoundingClientRect();
