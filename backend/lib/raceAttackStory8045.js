@@ -203,7 +203,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
         attackId: e.params.attack_id ?? `${id}:${km}:${out.length}`,
         phase: "racing", away: false, lastGap: null, cracked: false,
-        trackGroup: e.type === "attack_story" && ref && validId(e.params.group_id) && e.params.group_id !== ref,
+        // En oplyst reference erstattes ikke af et gæt ud fra gruppestørrelsen.
+        namedRef: Boolean(source),
       };
       state.set(id, s);
       emit(s, "started", km, s.startTime);
@@ -252,7 +253,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if (gap != null && gap > 0) {
       for (const id of riders) {
         const crack = cracks.get(id);
-        if (!crack || state.has(id) || outOfRace.has(id) || placeKm(crack) !== placeKm(e) || placeTime(crack) !== placeTime(e)) continue;
+        if (!crack || state.get(id)?.phase === "racing" || outOfRace.has(id) || placeKm(crack) !== placeKm(e) || placeTime(crack) !== placeTime(e)) continue;
         emit({ id, attackId: null }, "dropped", placeKm(e), placeTime(e), {
           cause: "out_of_strength", group: labelOf(road, src),
         });
@@ -265,14 +266,14 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (s?.phase !== "racing") continue;
       if (!s.ref) {
         s.ref = src;
-        s.refSize = road.size(src);
+        s.namedRef = true;
       }
       if (road.groupOf(id) !== grp || untimedKm == null) s.untimedMoveKm = untimedKm;
     }
     road.split(src, grp, riders);
     for (const s of state.values()) {
       if (s.phase !== "racing" || s.ref !== src) continue;
-      const follow = s.refSize > 0 && moved.size * 2 > s.refSize;
+      const follow = !s.namedRef && s.refSize > 0 && moved.size * 2 > s.refSize;
       if (moved.has(s.id)) {
         if (forward) away(s, e);
         if (gap != null && gap > 0) {
@@ -395,6 +396,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         const time = personal.get(s.id);
         if (top && !s.away && time != null && time === times.get(mine)) {
           emit(s, "level", km, time, { at, group: labelOf(road, mine) });
+          s.phase = "done";
         }
         passages.delete(s);
         continue;
@@ -442,14 +444,14 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     }
   }
 
-  // Kun afsæt som den almindelige film ikke selv registrerer. Gem ændringer
+  // Også ved et sent angreb kan filmen vise en senere samling. Gem ændringer
   // på deres eget tidspunkt, så spoling også virker inden for et vejpunkt.
   let previous = [];
   function recordGroups(km, time) {
     if (!onGroups) return;
     const riders = [];
     for (const s of state.values()) {
-      if (!s.trackGroup || s.phase === "done") continue;
+      if (!s.namedRef || s.phase === "done") continue;
       const mine = road.groupOf(s.id);
       if (!mine || mine === s.ref) continue;
       if (s.measured?.mine !== mine || s.measured?.ref !== s.ref) s.measured = null;

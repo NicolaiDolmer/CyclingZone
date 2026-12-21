@@ -349,6 +349,28 @@ const join = (km, into = "chase", time = km * 10) => ({ type: "group_merged", km
   group_id: "solo-1", into_group_id: into, exact_km: km, exact_time: time,
 } });
 
+test("#8846: samtidige afsæt beholder den navngivne reference uanset rækkefølge og senere split", () => {
+  const field = { type: "stage_start", km: 0, params: { field_count: 6 } };
+  const other = { ...launch, params: { ...launch.params, rider_id: "b" } };
+  const move = { ...split, params: { ...split.params, cause: "other", group_id: "back",
+    rider_ids: ["c", "d", "e"], gap_seconds: 3, exact_km: 85, exact_time: 430 } };
+  for (const starts of [[launch, other], [other, launch]]) {
+    const result = read([field, ...starts, move, ...pair(87, "solo-1", "peloton-0"), gap(87, "back", 880, 10)]);
+    assert.deepEqual(result.filter((e) => e.phase === "checkpoint").map((e) => e.gap_seconds), [4, 4]);
+  }
+});
+
+test("#8846: samlet over toppen afslutter forsøget, et senere knæk står for sig", () => {
+  const top = { type: "all_out_gain", km: 90, params: { rider_id: "a", exact_time: 900 } };
+  const loss = { ...split, params: { ...split.params, cause: "other", gap_seconds: 3, exact_km: 92, exact_time: 920 } };
+  const together = [attempt(81, "a", 810), top, gap(90, "peloton-0", 900, 0), loss];
+  assert.deepEqual(attackStory8045(together, route).map((e) => e.phase), ["started", "level"]);
+  const crack = { type: "all_out_cracked", km: 92, params: { rider_id: "a", exact_time: 920 } };
+  const caught = [launch, ...pair(85, "solo-1", "peloton-0"), reunion(88, 880)];
+  assert.deepEqual(read([...caught, loss, crack]).slice(-1), read([loss, crack]));
+  assert.equal(read([...caught, loss, crack]).at(-1).cause, "out_of_strength");
+});
+
 test("#8846: eget afsæt og egen reference på alle stigninger, også når gruppen samles efter toppen", () => {
   for (const [km, name] of [[10, "Hill A"], [36, "Hill B"], [60, "Hill C"], [81, "Hill D"]]) {
     const top = route.climbs.find((c) => c.name === name).crest_km;

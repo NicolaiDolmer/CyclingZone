@@ -8,7 +8,7 @@ import { registerHooks } from "node:module";
 import { transformSync } from "rolldown/utils";
 import { ATTACK_STORY_8045_EVENTS, ATTACK_STORY_8045_PROFILE } from "../../preview/attackStory8045PreviewData.ts";
 import { buildRaceStory } from "../../../../backend/lib/raceStory.js";
-import { asStory, curateMoments, lineDisplayKm, replayGroupsAt, wholeStageFrames } from "./stagePageV2/raceStoryModel.ts";
+import { asStory, buildReport, curateMoments, lineDisplayKm, replayGroupsAt, wholeStageFrames } from "./stagePageV2/raceStoryModel.ts";
 import type { AttackGroupFrame } from "./AttackStory8045.tsx";
 import { v6SplitLines, v6VisibleLines, v6WithSplitLines } from "./v6/v6RaceFilmModel.ts";
 import { createElement } from "react";
@@ -173,7 +173,7 @@ test("#8846: gruppelinjen venter på bevis, følger begge seere og spoler før s
   for (const mine of [new Set(["m"]), new Set(["b"])]) {
     const corrections: AttackGroupFrame[] = [];
     const lines = attackStoryFilmLines(events, { ...settings, mine, onGroups: (f) => corrections.push(f) });
-    const at = (km: number, time?: number) => {
+    const at = (km: number, time?: number): ReturnType<typeof replayGroupsAt> => {
       const groups = replayGroupsAt(story, frames, km, { ...cast, mine, finishers: [] });
       return mod.attackGroupsAt(story, groups, corrections, km, time, mine);
     };
@@ -190,6 +190,45 @@ test("#8846: gruppelinjen venter på bevis, følger begge seere og spoler før s
     const report = reportLinesWithAttackStory([{ kind: "joined", km: 24, kmTo: 25, time: 259 }], lines);
     assert.deepEqual(mod.atAttackCursor(report, lines[1]), lines.slice(0, 2));
   }
+});
+
+test("#8846: tilbagespoling genskaber gruppen ved målingen efter sent angreb eller angrebssplit", () => {
+  const params = { source_group_id: "peloton-0", group_id: "solo-1", exact_km: 82, exact_time: 820 };
+  for (const event of [
+    { type: "finale_attack", km: 82, params: { ...params, kind: "late_attack", rider_id: "m" } },
+    { type: "peloton_splits", km: 82, params: { ...params, cause: "attack", gap_seconds: -2, rider_ids: ["m"] } },
+  ]) {
+    const events = [
+      { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 7, exact_time: 0 } }, event,
+      { type: "gap_update", km: 85, params: { group_id: "solo-1", exact_time: 850, gap_seconds: 0 } },
+      { type: "gap_update", km: 85, params: { group_id: "peloton-0", exact_time: 854, gap_seconds: 4 } },
+      { type: "group_merged", km: 85, params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["m"], exact_time: 860 } },
+    ];
+    const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+    assert.ok(story);
+    const corrections: AttackGroupFrame[] = [];
+    attackStoryFilmLines(events, { ...settings, onGroups: (f) => corrections.push(f) });
+    const original = replayGroupsAt(story, wholeStageFrames(story), 85, { ...cast, finishers: [] });
+    const measured = mod.attackGroupsAt(story, original, corrections, 85, 854, cast.mine);
+    assert.deepEqual(measured.find((g) => g.groupId === "solo-1")?.mine, ["m"]);
+    assert.equal(measured.find((g) => g.groupId === "peloton-0")?.gapS, 4);
+  }
+});
+
+test("#8846: toppen kan ikke placere angriberen bag sin egen passage", () => {
+  const events = [
+    { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 7, exact_time: 0 } }, early,
+    { type: "gap_update", km: 25, params: { group_id: "solo-1", exact_time: 250, gap_seconds: 0 } },
+    { type: "gap_update", km: 25, params: { group_id: "peloton-0", exact_time: 254, gap_seconds: 4 } },
+    { type: "kom_passage", km: 25, params: { exact_time: 250, top: [{ rider_id: "m" }] } },
+  ];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const corrections: AttackGroupFrame[] = [];
+  attackStoryFilmLines(events, { ...settings, onGroups: (f) => corrections.push(f) });
+  const [line] = v6SplitLines(mod.attackCheckpoints(story, corrections), cast.mine);
+  assert.equal(line.firstId, "m");
+  assert.equal(line.myGap, null);
 });
 
 test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. Seeren ændrer ikke hændelserne", () => {
@@ -278,6 +317,8 @@ test("#8846: et sent angreb efter toppen bevares én gang i det samlede referat"
   assert.equal(attack.length, 1);
   assert.equal(attack[0].climb_name, null);
   assert.deepEqual(report.filter((line) => line.km === 88), attack);
+  const summary = buildReport(story, mod.attackSummaryLines(usual, attack), { ...cast, finishers: [] });
+  assert.deepEqual(summary.filter((s) => s.key === "attack").map((s) => s.params.names), ["Maes"]);
 });
 
 test("#8846: et manglende sted bliver ikke til et angreb ved km nul i det fulde referat", () => {

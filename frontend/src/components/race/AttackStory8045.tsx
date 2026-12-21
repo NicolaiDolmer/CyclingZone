@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
-import { formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
+import { checkpointGapForRider, formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryLine, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
@@ -61,6 +61,30 @@ export interface AttackGroupFrame {
   km: number;
   time: number | null;
   riders: Array<{ id: string; mine: string; ref: string; mineGap?: number; refGap?: number }>;
+}
+
+/** Slutreferatet læser kun almindelige angrebslinjer. Genbrug de samme
+ * startsteder uden at gøre en senere måling til en gevinst ved afsættet. */
+export function attackSummaryLines(lines: StoryLine[], attacks: AttackStoryLine[]): StoryLine[] {
+  const starts = attacks.filter((l) => l.phase === "started").map<StoryLine>((l) => ({
+    id: l.id, kind: "attack", km: l.km, kmTo: null, span: false, time: l.time,
+    count: l.rider_ids.length, riderIds: l.rider_ids, mineIds: l.mineIds, priority: 2, data: {},
+  }));
+  return starts.length ? [...lines, ...starts].sort((a, b) => a.km - b.km) : lines;
+}
+
+/** Hvis mellemtiden placerer en kendt angriber i den forkerte gruppe,
+ * behold kun selve passageoplysningen. Ingen beregnet tid for rytteren. */
+export function attackCheckpoints(story: RaceStory, frames: AttackGroupFrame[]): RaceStory {
+  if (!frames.length) return story;
+  const checkpoints = story.checkpoints.flatMap<RaceStory["checkpoints"][number]>((c) => {
+    if (c.kind === "finish") return [c];
+    const frame = frames.findLast((f) => f.km < c.km
+      || (f.km === c.km && (c.leader_time_s == null || f.time == null || f.time <= c.leader_time_s)));
+    if (!frame?.riders.some((r) => checkpointGapForRider(c, r.id)?.group_id !== r.mine)) return [c];
+    return c.top?.[0]?.rider_id ? [{ ...c, groups: [], leader_group_id: null, leader_rider_ids: [] }] : [];
+  });
+  return { ...story, checkpoints };
 }
 
 /** Angrebets linjer for filmens referat. Ingen dokumentation giver ingen angrebslinjer. */

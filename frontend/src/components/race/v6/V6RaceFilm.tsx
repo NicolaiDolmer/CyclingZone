@@ -32,7 +32,10 @@ import { v6FilmStartKm, v6ResultsSeen } from "./v6StoryExtrasModel.ts"; // #8383
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
-import AttackStoryReportLine, { atAttackCursor, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackTeams, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
+import AttackStoryReportLine, {
+  atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams,
+  isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine,
+} from "../AttackStory8045.tsx"; // #8045
 import {
   isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
@@ -142,7 +145,7 @@ function V6RaceFilmLoaded({ raceId, stageNumber, isStageRace, profile, results, 
   return <FilmBody key={`${raceId}-${stageNumber}`} resultsSeen={v6ResultsSeen(raceId, stageNumber)} story={story} profile={profile} cast={cast} narrative={narrative} timelineVersion={ran?.timeline_version ?? null} ownRiders={ownRiders} onShowResults={onShowResults} extras={extras} />;
 }
 
-function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders, onShowResults, extras, resultsSeen = false }: {
+function FilmBody({ story: originalStory, profile, cast, narrative, timelineVersion, ownRiders, onShowResults, extras, resultsSeen = false }: {
   /** #8383: etapens resultat er allerede set i fanen, så filmen åbner i mål. */
   resultsSeen?: boolean;
   story: NonNullable<ReturnType<typeof asStory>>;
@@ -156,10 +159,10 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
 }) {
   const { t } = useTranslation(["races", "raceFilm"]);
   const text = useStoryText(cast);
-  const D = story.distance_km ?? (Number(profile?.distance_km) || 0);
+  const D = originalStory.distance_km ?? (Number(profile?.distance_km) || 0);
   const series = useMemo(() => elevationSeries(profile), [profile]);
   const climbs = useMemo(() => sortedClimbs(profile), [profile]);
-  const timeTrial = isTimeTrialStory(story, profile?.profile_type, narrative.events);
+  const timeTrial = isTimeTrialStory(originalStory, profile?.profile_type, narrative.events);
   // #7965 (Codex P1): angrebet op ad sidste stigning og dets udfald, som i den hidtidige film.
   const attackLines = useMemo(() => (timeTrial ? [] : v6ClimbAttackLines(narrative.events as Parameters<typeof v6ClimbAttackLines>[0], {
     timelineVersion, climbs: profile?.climbs ?? null, mine: cast.mine, ownRiderIds: ownRiders,
@@ -176,11 +179,13 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
     });
     return { attackStory, groupFrames };
   }, [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
+  const story = useMemo(() => attackCheckpoints(originalStory, groupFrames), [originalStory, groupFrames]);
   const storyLines = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn === false ? story : attackReportSource(story, attackStory, narrative.events);
     return curateMoments(source, cast, undefined, narrative);
   }, [timeTrial, attackStoryOn, story, attackStory, cast, narrative]);
+  const summary = useMemo(() => attackSummaryLines(storyLines, attackStory), [storyLines, attackStory]);
   const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (
     attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : reportLinesWithAttackStory(storyLines, attackStory)
   ), [attackStoryOn, storyLines, attackStory, attackLines]);
@@ -376,7 +381,7 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
           )}
         </Section>
       </div>
-      {extras?.({ km, distanceKm: D, lines: storyLines, timeTrial })}
+      {extras?.({ km, distanceKm: D, lines: summary, timeTrial })}
       {spoiler.active && <div className="mt-[14px]"><SpoilerStoryResultsNote onShow={spoiler.showResults} /></div>}
     </div>
   );
