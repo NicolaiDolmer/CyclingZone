@@ -1,4 +1,5 @@
 import { fingerprint, planDelta } from "./indexnow-delta.mjs";
+import { restore } from "./indexnow-restore.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { extractSitemapUrls, buildPayload, keyFileIsLive, main, stripXmlComments } from "./indexnow-submit.mjs";
@@ -159,4 +160,30 @@ test("illustrations and structured data count, bundle URLs do not", () => {
   assert.equal(page("a.jpg", "Guide", "2.js"), initial);
   assert.notEqual(page("b.jpg", "Guide", "1.js"), initial);
   assert.notEqual(page("a.jpg", "Rules", "1.js"), initial);
+});
+
+test("restore skips expired and deleted artifacts, downloads the latest retained one", () => {
+  const calls = [];
+  const run = (...args) => {
+    calls.push(args);
+    if (args[1] === "list") return JSON.stringify([3,2,1].map(databaseId => ({databaseId})));
+    if (args[0] === "api") return JSON.stringify({artifacts: args[1].includes("/3/") ? [] :
+      [{name:"indexnow-state",expired:args[1].includes("/2/")}]});
+  };
+  assert.match(restore({ run, directory: "tmp", notice: () => {} }), /indexnow-state.json$/);
+  assert.deepEqual(calls.at(-1), ["run","download","1","--name","indexnow-state","--dir","tmp"]);
+});
+
+test("only explicit missing-state recovery or first launch permits a fresh baseline", () => {
+  const opts = { notice: () => {}, run: (...args) => args[1] === "list" ? '[{"databaseId":1}]' : '{"artifacts":[]}' };
+  assert.throws(() => restore(opts), /rebuild_baseline/);
+  assert.equal(restore({...opts,allowBaseline:true}), null);
+  assert.equal(restore({...opts,run:()=>"[]"}), null);
+  for (const failAt of ["api","download"]) {
+    const run = (...args) => {
+      if (args.includes(failAt)) throw new Error("offline");
+      return args[0] === "api" ? '{"artifacts":[{"name":"indexnow-state","expired":false}]}' : opts.run(...args);
+    };
+    assert.throws(() => restore({...opts,run,allowBaseline:true}), /offline/);
+  }
 });

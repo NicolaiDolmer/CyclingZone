@@ -447,14 +447,6 @@ jobs:
             exit 1
           fi
 
-      # #6558: use the same serialized job for deploys and scheduled retries.
-      - name: Dispatch IndexNow after verified frontend deploy
-        if: success() && github.ref == 'refs/heads/main' && steps.deployments.outputs.result == 'success' && steps.required.outputs.need_vercel == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run indexnow.yml --repo "$GITHUB_REPOSITORY" --ref main
-
       # #7582 del 2: cron-beviset koerer i cron-proof.yml. Startes lige efter
       # smoke, foer kommentarerne: den foerste heartbeat-laesning er aldrig
       # bevis, saa beviset skal naa graensen hurtigt. Ingen beroerte cron-jobs
@@ -483,6 +475,14 @@ jobs:
             -f cron_since="$CRON_SINCE" -f deploy_run_url="$RUN_URL"
           echo "Cron-bevis startet i cron-proof.yml for ${SHA:0:7}." | tee -a "$GITHUB_STEP_SUMMARY"
           echo "state=started" >> "$GITHUB_OUTPUT"
+
+      # #6558: use the same serialized job for deploys and scheduled retries.
+      - name: Dispatch IndexNow after verified frontend deploy
+        if: success() && github.ref == 'refs/heads/main' && steps.deployments.outputs.result == 'success' && steps.required.outputs.need_vercel == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run indexnow.yml --repo "$GITHUB_REPOSITORY" --ref main
 
       # #6487/#6859: deploy + smoke er groenne, saa PR'en faar besked med det
       # samme. Release-tjekkene koerer videre i eget job; report-jobbet

@@ -1,6 +1,11 @@
 name: IndexNow
 on:
   workflow_dispatch:
+    inputs:
+      rebuild_baseline:
+        description: Rebuild without sending only if no recent checkpoint remains
+        type: boolean
+        default: false
   schedule:
     - cron: '37 5 * * *'
 
@@ -39,15 +44,8 @@ jobs:
       - name: Load last successful main checkpoint
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          prior=$(gh run list --workflow indexnow.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [[ -n "$prior" ]]; then
-            gh run download "$prior" --name indexnow-state --dir "$RUNNER_TEMP/previous"
-            echo "INDEXNOW_PREVIOUS=$RUNNER_TEMP/previous/indexnow-state.json" >> "$GITHUB_ENV"
-          else
-            echo "::notice::First run, establish baseline without posting"
-          fi
+          REBUILD_BASELINE: ${{ github.event_name == 'workflow_dispatch' && inputs.rebuild_baseline }}
+        run: node scripts/seo/indexnow-restore.mjs
       - name: Notify changes on cyclingzone.org
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
