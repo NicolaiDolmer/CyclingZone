@@ -321,3 +321,66 @@ test("#8846 #8828: et afsæt, en senere måling og kontakt er stabile ved tilbag
   assert.deepEqual(read([unknown, ...measured, contact]), read([start]));
   assert.deepEqual(read([start, contact]), read([start]));
 });
+
+const launch = { type: "attack_story", km: 90, params: { phase: "started", rider_id: "a",
+  reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 81, exact_time: 400, gap_seconds: 0 } };
+const late = { type: "finale_attack", km: 90, params: { kind: "late_attack", rider_id: "a",
+  source_group_id: "peloton-0", group_id: "solo-1", exact_km: 81, exact_time: 400, gained_seconds: 4 } };
+const split = { type: "peloton_splits", km: 90, params: { cause: "attack", rider_ids: ["a"],
+  source_group_id: "peloton-0", group_id: "solo-1", exact_km: 81, exact_time: 400, gap_seconds: -4 } };
+const reunion = (km, time) => ({ type: "group_merged", km, params: { group_id: "solo-1",
+  into_group_id: "peloton-0", rider_ids: ["a"], exact_km: km, exact_time: time } });
+const read = (events) => attackStory8045(events, options);
+
+test("#8846: en senere samling bevarer målingen, også på samme km og i omvendt logorden", () => {
+  for (const start of [launch, late, split]) {
+    for (const [first, second, km, contact] of [[500, 504, 95, 540], [500, 504, 90, 520], [900, 910, 90, 920]]) {
+      const log = [start, gap(90, "solo-1", first, 0), gap(90, "peloton-0", second, second - first), reunion(km, contact)];
+      const full = read(log);
+      assert.deepEqual(full.map((e) => [e.phase, e.km, e.time, e.gap_seconds]), [
+        ["started", 81, 400, undefined], ["checkpoint", 90, first, second - first], ["caught", km, contact, undefined],
+      ]);
+      assert.equal(full[1].known_time, second);
+      assert.deepEqual(read([...log].reverse()), full);
+      for (const length of [1, 2, 3, 4, 3, 2, 1]) {
+        const time = log[length - 1].params.exact_time;
+        assert.deepEqual(read(log.slice(0, length)), full.filter((e) => (e.known_time ?? e.time) <= time));
+      }
+    }
+  }
+});
+
+test("#8846: samling før eller mellem urene giver ingen måling efter kontakt", () => {
+  for (const time of [490, 502]) {
+    const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];
+    for (const start of [launch, late]) {
+      const before = read([start, reunion(90, time)]);
+      assert.deepEqual(before.map((e) => e.phase), start === late ? ["started", "caught"] : ["started"]);
+      assert.deepEqual(read([start, ...clocks, reunion(90, time)]), before);
+    }
+  }
+});
+
+test("#8846: en senere kontakt på afsættets km kræver to forskellige tidspunkter", () => {
+  for (const start of [late, split]) {
+    assert.deepEqual(read([start, reunion(81, 420)]).map((e) => [e.phase, e.time]), [["started", 400], ["caught", 420]]);
+    for (const time of [400, null]) assert.deepEqual(read([start, reunion(81, time)]), read([start]));
+  }
+  assert.deepEqual(read([launch, reunion(81, 420)]), read([launch]));
+});
+
+test("#8846: ingen lånt passage fra før et gruppeskift, heller ikke ved samtidige splits", () => {
+  const unknown = { ...launch, params: { ...launch.params, group_id: null } };
+  const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];
+  const later = { ...split, params: { ...split.params, exact_km: 90, exact_time: 502 } };
+  const other = { ...later, params: { ...later.params, rider_ids: ["b"], group_id: "solo-2" } };
+  const phases = (events) => read(events).filter((e) => e.rider_id === "a").map((e) => e.phase);
+  assert.deepEqual(phases([unknown, ...clocks, other]), ["started"]);
+  assert.deepEqual(phases([unknown, ...clocks, other, later]), ["started", "away"]);
+  const together = { ...later, params: { ...later.params, exact_time: 500 } };
+  assert.deepEqual(phases([unknown, ...clocks, together]), ["started", "away", "checkpoint"]);
+  for (const id of ["solo-1", "peloton-0"]) {
+    const missing = clocks.map((e) => e.params.group_id === id ? gap(90, id, null, 0) : e);
+    assert.deepEqual(phases([launch, ...missing, reunion(90, 520)]), ["started"]);
+  }
+});

@@ -36,7 +36,7 @@ function idsOf(v) {
 }
 
 /** Motorens punkt for hændelsen: det præcise sted, ellers segmentgrænsen. */
-function placeKm(e) {
+export function placeKm(e) {
   return num(e?.params?.exact_km) ?? num(e?.km) ?? NaN;
 }
 
@@ -201,11 +201,15 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     }
   }
 
+  function afterStart(s, km, time) {
+    return km > s.startKm || (km === s.startKm && s.startTime != null && time != null && time > s.startTime);
+  }
+
   function away(s, e) {
     if (s.away || s.phase !== "racing") return;
     s.away = true;
     // Ét fysisk afsæt giver én linje. Et senere split har sit eget sted.
-    if (placeKm(e) > s.startKm) emit(s, "away", placeKm(e), placeTime(e), { group: labelOf(road, s.ref) });
+    if (afterStart(s, placeKm(e), placeTime(e))) emit(s, "away", placeKm(e), placeTime(e), { group: labelOf(road, s.ref) });
   }
 
   function onSplit(e) {
@@ -270,7 +274,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (s.phase === "done" || (placeKm(e) > topKm && s.phase !== "settled")) continue;
       const mine = mineBefore.get(s.id);
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore)) {
-        if (s.away && placeKm(e) > s.startKm) emit(s, "caught", placeKm(e), placeTime(e), { group: labelOf(road, into) });
+        if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), { group: labelOf(road, into) });
         s.phase = "done";
       } else if (mine === from && s.away && s.phase === "racing" && into.startsWith("breakaway-") && placeKm(e) < finishKm) {
         emit(s, "bridged", placeKm(e), placeTime(e), { group: labelOf(road, into) });
@@ -315,8 +319,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     }
   }
 
-  // Sammenlign kun passager på samme sted. Et tomt ur er ikke tid nul.
-  function onBoundary(km, bucket) {
+  // Kun ryttere i gruppen ved passagen får dens ur. En senere samling på
+  // samme km må hverken slette en måling eller flytte uret til en ny rytter.
+  function onBoundary(km, bucket, passages) {
     const times = new Map();
     const personal = new Map();
     for (const e of bucket) {
@@ -331,29 +336,42 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const top = km === topKm;
     const at = atFinish ? "finish" : "top";
     for (const s of state.values()) {
-      if (s.phase !== "racing" || km <= s.startKm) continue;
+      if (s.phase !== "racing") continue;
       // Restfeltet er kun en standardplacering. Dets ur kan ikke måle et
       // forspring til en anden gruppe uden et dokumenteret medlemskab.
       if (s.ref !== road.rest && !road.memberOf.has(s.id)) continue;
       const mine = road.groupOf(s.id);
-      const tA = personal.has(s.id) ? personal.get(s.id) : times.get(mine);
-      const tR = times.get(s.ref);
-      if (tA == null || tR == null) continue;
-      const group = labelOf(road, s.ref);
       if (mine === s.ref) {
         // Et gruppeur alene placerer ikke rytteren på stregen.
-        if (top && !s.away && personal.has(s.id) && tA === tR) emit(s, "level", km, tA, { at, group });
+        const time = personal.get(s.id);
+        if (top && !s.away && time != null && time === times.get(mine) && afterStart(s, km, time)) {
+          emit(s, "level", km, time, { at, group: labelOf(road, mine) });
+        }
+        passages.delete(s);
         continue;
       }
+      let pair = passages.get(s);
+      if (!pair || pair.mine !== mine || pair.ref !== s.ref) {
+        pair = { mine, ref: s.ref };
+        passages.set(s, pair);
+      }
+      if (pair.measured) continue;
+      pair.tA ??= personal.has(s.id) ? personal.get(s.id) : times.get(mine);
+      pair.tR ??= times.get(s.ref);
+      const { tA, tR } = pair;
+      if (tA == null || tR == null || !afterStart(s, km, tA) || !afterStart(s, km, tR)) continue;
+      if (s.time != null && Math.min(tA, tR) < s.time) continue;
+      pair.measured = true;
+      const group = labelOf(road, s.ref);
       const gap = tR - tA;
       if (gap > 0.5) {
         s.away = true;
         if (top) {
-          emit(s, "held", km, tA, { at, gap_seconds: Math.round(gap), group });
+          emit(s, "held", km, tA, { at, gap_seconds: Math.round(gap), group, known_time: tR });
           s.phase = "settled";
         } else {
           const trend = s.lastGap == null ? null : gap > s.lastGap + 0.5 ? "growing" : gap < s.lastGap - 0.5 ? "shrinking" : "steady";
-          emit(s, "checkpoint", km, tA, { gap_seconds: Math.round(gap), trend, group });
+          emit(s, "checkpoint", km, tA, { gap_seconds: Math.round(gap), trend, group, known_time: tR });
           s.lastGap = gap;
         }
       } else if (top && gap < -0.5) {
@@ -365,18 +383,27 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   for (let i = 0; i < ordered.length;) {
     const km = placeKm(ordered[i]);
-    const first = i;
+    const passages = new Map();
     while (i < ordered.length && placeKm(ordered[i]) === km) {
-      const e = ordered[i++];
-      if (km <= topKm || e.type === "group_merged" || e.type === "incident" || e.type === "outside_time_limit") onEvent(e);
+      const first = i;
+      const time = placeTime(ordered[i]);
+      // Samtidige gruppeskift hører til passagen. Senere skift må vente.
+      while (i < ordered.length && placeKm(ordered[i]) === km && placeTime(ordered[i]) === time) {
+        const e = ordered[i++];
+        if (km <= topKm || e.type === "group_merged" || e.type === "incident" || e.type === "outside_time_limit") onEvent(e);
+      }
+      if (km <= topKm && state.size) onBoundary(km, ordered.slice(first, i), passages);
     }
-    if (km <= topKm && state.size) onBoundary(km, ordered.slice(first, i));
   }
-  return out.sort((a, b) => a.km - b.km || (a.time ?? -1) - (b.time ?? -1)
-    || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase));
+  return out.sort(chronology);
 }
 
 const PHASE_ORDER = ["started", "away", "checkpoint", "bridged", "caught", "dropped", "held", "level"];
+
+function chronology(a, b) {
+  return a.km - b.km || (a.known_time ?? a.time ?? -1) - (b.known_time ?? b.time ?? -1)
+    || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase);
+}
 
 /**
  * Filmens linjer: hændelser, der skete på samme sted, samme tid og med samme udfald,
@@ -390,7 +417,7 @@ export function attackStoryLines8045(entries) {
   const lines = [];
   const byKey = new Map();
   for (const e of entries ?? []) {
-    const key = [e.phase, e.km, e.time ?? "", e.group ?? "", e.cause ?? "", e.at ?? "", e.gap_seconds ?? "", e.trend ?? ""].join("|");
+    const key = [e.phase, e.km, e.time ?? "", e.known_time ?? "", e.group ?? "", e.cause ?? "", e.at ?? "", e.gap_seconds ?? "", e.trend ?? ""].join("|");
     const hit = byKey.get(key);
     if (hit) { if (!hit.rider_ids.includes(e.rider_id)) hit.rider_ids.push(e.rider_id); continue; }
     const line = {
@@ -401,6 +428,7 @@ export function attackStoryLines8045(entries) {
       kmTo: null,
       span: false,
       time: e.time,
+      known_time: e.known_time ?? e.time,
       rider_ids: [e.rider_id],
       climb_name: e.climb_name ?? null,
       group: e.group ?? null,
@@ -412,9 +440,7 @@ export function attackStoryLines8045(entries) {
     byKey.set(key, line);
     lines.push(line);
   }
-  return lines.sort((a, b) => a.km - b.km
-    || (a.time ?? -1) - (b.time ?? -1)
-    || PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase));
+  return lines.sort(chronology);
 }
 
 /** En afstand i hele sekunder som minutter og sekunder (til teksten: fulde ord, intet tal-format). */

@@ -173,7 +173,7 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   })), [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
   const storyLines = useMemo(() => {
     if (timeTrial) return [];
-    const source = attackStoryOn === false ? story : attackReportSource(story, attackStory);
+    const source = attackStoryOn === false ? story : attackReportSource(story, attackStory, narrative.events);
     return curateMoments(source, cast, undefined, narrative);
   }, [timeTrial, attackStoryOn, story, attackStory, cast, narrative]);
   const baseLines = useMemo<Array<V6FilmLine | AttackStoryLine>>(() => (

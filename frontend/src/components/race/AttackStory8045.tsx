@@ -6,10 +6,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { attackStory8045, attackStoryLines8045, gapParts8045 } from "../../../../backend/lib/raceAttackStory8045.js";
+import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
-import { formatClock, type Cast, type RaceStory } from "./stagePageV2/raceStoryModel.ts";
+import { formatClock, type Cast, type RaceStory, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
@@ -24,6 +24,7 @@ export interface AttackStoryLine {
   kmTo: null;
   span: false;
   time: number | null;
+  known_time?: number | null;
   rider_ids: string[];
   mineIds: string[];
   climb_name: string | null;
@@ -74,16 +75,32 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
 
 // Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
 // ryttere og eget ur. En beregnet førertid er ikke en del af dens identitet.
-export function attackReportSource(story: RaceStory, attack: readonly AttackStoryLine[]): RaceStory {
+export function attackReportSource(story: RaceStory, attack: readonly AttackStoryLine[], events: StoryNarrativeContext["events"]): RaceStory {
+  // raceStory bruger nul som sorteringsnøgle, også når stedet mangler.
+  // Hvert ægte nulpunkt kan kun dokumentere én linje i det almindelige referat.
+  const atZero = (events ?? []).filter((e) => e?.type === "finale_attack" && placeKm(e) === 0);
   const moments = story.moments.filter((m) => {
     const split = m.key === "story.split";
+    const km = placeKm({ params: m.data, km: m.recorded_km ?? m.km });
     if (m.key === "story.finale_attack") {
       if (m.data.kind === "carried_gap_held") return false;
+      if (!Number.isFinite(km) || km < 0 || (story.distance_km != null && km > story.distance_km)) return false;
+      if (km === 0) {
+        const index = atZero.findIndex((e) => {
+          const p = e?.params;
+          if (!p || p.kind !== m.data.kind || p.direction !== m.data.direction || p.exact_time !== m.data.exact_time
+            || p.exact_km !== m.data.exact_km || p.group_id !== m.data.group_id) return false;
+          const riders = new Set([...(Array.isArray(p.rider_ids) ? p.rider_ids : []), p.rider_id].filter(Boolean));
+          const named = m.data.rider_ids;
+          return Array.isArray(named) && named.length === riders.size && named.every((id) => riders.has(id));
+        });
+        if (index < 0) return false;
+        atZero.splice(index, 1);
+      }
       if (m.data.direction === "descent" || (m.data.kind != null && m.data.kind !== "late_attack")) return true;
     } else if (!split || Number(m.data.gap_seconds) > 0) return true;
     const ids: unknown[] = Array.isArray(m.data.rider_ids) ? m.data.rider_ids : [m.data.rider_id];
     if (!ids.length) return true;
-    const km = Number(m.data.exact_km ?? m.recorded_km ?? m.km);
     const time = m.time_source === "leader_line" ? null : m.race_time_s;
     return !attack.some((a) => (a.phase === "started" || (split && a.phase === "away"))
       && a.km === km && a.time === time && ids.every((id) => typeof id === "string" && a.rider_ids.includes(id)));
@@ -91,7 +108,7 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
   return { ...story, moments };
 }
 
-type FilmLine = { kind: string; km: number; kmTo?: number | null; time?: number | null };
+type FilmLine = { kind: string; km: number; kmTo?: number | null; time?: number | null; known_time?: number | null };
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
@@ -104,7 +121,7 @@ export function reportLinesWithAttackStory<T extends FilmLine>(story: readonly T
     .map((line, i) => ({ line, i }))
     .sort((a, b) => (a.line.kmTo ?? a.line.km) - (b.line.kmTo ?? b.line.km)
       || Number(a.line.kind === "finish") - Number(b.line.kind === "finish")
-      || (a.line.time ?? -1) - (b.line.time ?? -1)
+      || (a.line.known_time ?? a.line.time ?? -1) - (b.line.known_time ?? b.line.time ?? -1)
       || a.i - b.i)
     .map(({ line }) => line);
 }

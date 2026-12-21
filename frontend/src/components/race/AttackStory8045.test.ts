@@ -203,9 +203,41 @@ function filmReport(log: Array<{ type: string; km: number; params: object }>) {
   const story = asStory(buildRaceStory({ events, timelineVersion: settings.timelineVersion }));
   assert.ok(story);
   const attack = attackStoryFilmLines(events, settings);
-  const lines = curateMoments(mod.attackReportSource(story, attack), { ...cast, finishers: [] });
+  const lines = curateMoments(mod.attackReportSource(story, attack, events), { ...cast, finishers: [] });
   return v6WithSplitLines(reportLinesWithAttackStory(lines, attack), v6SplitLines(story, cast.mine));
 }
+
+test("#8846: et manglende sted bliver ikke til et angreb ved km nul i det fulde referat", () => {
+  const missing = JSON.parse('{"type":"finale_attack","km":null,"params":{"kind":"late_attack","rider_id":"a","exact_km":null,"exact_time":400}}');
+  assert.deepEqual(filmReport([missing]), []);
+  for (const valid of [{ ...missing, km: 0 }, { ...missing, params: { ...missing.params, exact_km: 0 } }]) {
+    const report = filmReport([valid]);
+    assert.deepEqual(report.map((l) => [l.kind, l.km, l.time]), [["attack", 0, 400]]);
+    assert.deepEqual(filmReport([missing, valid]), report);
+  }
+  const real = { ...missing, params: { ...missing.params, exact_km: 81 } };
+  assert.deepEqual(filmReport([missing, real]).map((l) => [l.kind, l.km]), [["attackStory", 81]]);
+});
+
+test("#8846: referatet bruger begge passageure til rækkefølgen og kun rytterens eget på linjen", () => {
+  const start = { type: "attack_story", km: 81, params: { phase: "started", rider_id: "a", exact_time: 400,
+    reference_group_id: "peloton-0", group_id: "g" } };
+  const log = [start,
+    { type: "gap_update", km: 85, params: { group_id: "g", exact_time: 500 } },
+    { type: "finale_attack", km: 85, params: { rider_id: "b", exact_km: 85, exact_time: 502 } },
+    { type: "gap_update", km: 85, params: { group_id: "peloton-0", exact_time: 504 } },
+    { type: "group_merged", km: 85, params: { group_id: "g", into_group_id: "peloton-0", rider_ids: ["a"], exact_time: 520 } },
+  ];
+  const attacks = (events: typeof log) => filmReport(events).filter(mod.isAttackStoryLine);
+  const full = attacks(log);
+  assert.deepEqual(full.map((l) => [l.phase, l.time, l.known_time]), [
+    ["started", 400, 400], ["started", 502, 502], ["checkpoint", 500, 504], ["caught", 520, 520],
+  ]);
+  for (const n of [1, 2, 3, 4, 5, 4, 3, 2, 1]) {
+    assert.deepEqual(attacks(log.slice(0, n)), full.filter((l) => l.known_time! <= log[n - 1].params.exact_time));
+  }
+  assert.deepEqual(v6VisibleLines(full, 81), attacks([start]));
+});
 
 test("#8846: en senere førertid må ikke gentage et forsøg uden ur i det fulde referat", () => {
   const passage = { type: "gap_update", km: 87, params: { group_id: "peloton-0", gap_seconds: 0, exact_time: 460 } };
