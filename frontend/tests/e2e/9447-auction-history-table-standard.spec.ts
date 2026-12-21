@@ -651,6 +651,43 @@ test.describe("tællere og beløb følger rækkerne", () => {
     await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(0);
   });
 
+  test("tallene fejler første gang, et køb slutter, «Prøv igen» på siden: både rækker og tal har købet med", async ({ page }) => {
+    const data = buildHistory(34);
+    const totalsFail = { on: true };
+    await openHistory(page, true, { failTotals: () => totalsFail.on }, data);
+    const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+    const retry = page.getByRole("button", { name: DA.loadError.retry });
+    await expect(page.getByText(DA.loadError.message)).toBeVisible();
+    addLatePurchase(data);
+    totalsFail.on = false;
+    await retry.click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect(page.getByRole("link", { name: "Late Buyer" })).toBeVisible();
+    await expect(boughtFilter(page, won + 1)).toBeVisible();
+  });
+
+  test("tallene fejler første gang, «Prøv igen», så slutter et køb, og jeg skifter til Købt: tallet følger med, og tallene hentes én gang", async ({ page }) => {
+    const data = buildHistory(34);
+    const totalsCalls = countTotals(page);
+    const totalsFail = { on: true };
+    await openHistory(page, true, { failTotals: () => totalsFail.on }, data);
+    const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+    await expect(page.getByText(DA.loadError.message)).toBeVisible();
+    totalsFail.on = false;
+    await page.getByRole("button", { name: DA.loadError.retry }).click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect(boughtFilter(page, won)).toBeVisible();
+    await page.waitForTimeout(500);
+    const before = totalsCalls.length;
+    addLatePurchase(data);
+    await filterButton(page, /^Købt/i).click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(won + 1);
+    await expect(boughtFilter(page, won + 1)).toBeVisible();
+    await expect.poll(() => totalsCalls.length).toBe(before + 2);
+    await page.waitForTimeout(1000);
+    expect(totalsCalls.length).toBe(before + 2);
+  });
+
   test("når jeg forlader siden, starter et sent svar ingen nye kald", async ({ page }) => {
     const data = buildHistory(34);
     const after: string[] = [];

@@ -144,12 +144,12 @@ export default function AuctionHistoryPage() {
   // kasseres, så rækkerne altid hører til det valgte filter.
   const requestRef = useRef(0);
   // #9447: tællere og beløb følger rækkerne. Kun det seneste svar på tallene
-  // vinder, og `settledRef` husker, hvilket udsnit (hold og periode) og hvilken
-  // visning (filter, sortering, side) rækkerne sidst blev hentet til.
+  // vinder.
   const totalsRequestRef = useRef(0);
-  // Den rækkehentning, der starter sammen med tallene (første visning, ny periode,
-  // «Prøv igen» på siden). Den henter ikke tallene igen; alle andre gør.
-  const concurrentRowsRef = useRef(0);
+  // #9447: det udsnit (hold og periode via loadTotals) og den «Prøv igen» på
+  // siden, som rækker og tal sidst blev startet sammen for. Ændrer det sig,
+  // starter rækker og tal sammen ét sted (effekten under loadAuctions).
+  const startedRef = useRef(/** @type {{loadTotals: (() => void) | null, retry: number}} */ ({ loadTotals: null, retry: -1 }));
   // #3401 post-hammerslag-reveal: den auktion hvis budkrig-modal er åben (eller
   // null). Selve bud-listen (MED holdnavne) hentes on-demand ved åbning i
   // stedet for at ligge i bidStats-aggregatet, så siden ikke skal hente hver
@@ -243,7 +243,10 @@ export default function AuctionHistoryPage() {
   // #4448: memoized så effekten nedenfor kan liste den — ESLint holder nu
   // selv øje med at filter/sortering/side er komplette. loadBidStats er
   // flyttet op over denne for at kunne stå i dependency-arrayet.
-  const loadAuctions = useCallback(async () => {
+  // #9447: totalsStarted = tallene er startet sammen med rækkerne (første
+  // visning, ny periode, «Prøv igen» på siden). Ellers henter nye rækker
+  // tallene igen, når de er kommet.
+  const loadAuctions = useCallback(async ({ totalsStarted = false } = {}) => {
     if (!myTeamId || !calendar) return;
     const requestId = ++requestRef.current;
     setLoadError(false);
@@ -306,9 +309,9 @@ export default function AuctionHistoryPage() {
     setBidStats({});
     loadBidStats(rows.map(a => a.id), requestId);
     // #9447: nye rækker henter tallene igen, så en auktion, der er sluttet, mens
-    // siden stod åben, tæller med begge steder. Hentningen, der startede sammen
-    // med tallene (effekten under loadTotals), henter dem ikke en gang til.
-    if (requestId !== concurrentRowsRef.current) loadTotals();
+    // siden stod åben, tæller med begge steder. En hentning, der startede sammen
+    // med tallene, henter dem ikke en gang til.
+    if (!totalsStarted) loadTotals();
   }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod, loadTotals]);
 
 
@@ -339,23 +342,26 @@ export default function AuctionHistoryPage() {
   }
 
 
-  // Første hentning og ny periode eller "Prøv igen": samtidig med rækkerne. Den
-  // næste rækkehentning er den, der starter sammen med denne.
-  useEffect(() => {
-    if (!myTeamId || !calendar) return;
-    concurrentRowsRef.current = requestRef.current + 1;
-    loadTotals();
-  }, [myTeamId, calendar, loadTotals, retry]);
-
   // #9447: når siden forlades, kasseres svar, der er på vej, så de ikke starter
   // nye kald (budtal, tallene).
   useEffect(() => () => {
     requestRef.current += 1;
     totalsRequestRef.current += 1;
+    startedRef.current = { loadTotals: null, retry: -1 };
   }, []);
 
   useEffect(() => { loadMyTeam(); }, []);
-  useEffect(() => { loadAuctions(); }, [loadAuctions]);
+  // #9447: rækker og tal starter ét sted. Første visning, ny periode og «Prøv
+  // igen» på siden henter begge samtidig; filter, sortering og side henter
+  // rækkerne, og de henter tallene igen, når de er kommet.
+  useEffect(() => {
+    if (!myTeamId || !calendar) return;
+    const started = startedRef.current;
+    const fresh = started.loadTotals !== loadTotals || started.retry !== retry;
+    startedRef.current = { loadTotals, retry };
+    if (fresh) loadTotals();
+    loadAuctions({ totalsStarted: fresh });
+  }, [myTeamId, calendar, loadAuctions, loadTotals, retry]);
 
   // #246: hold pagination-state synkron med filter — uden dette kunne man stå
   // på side 5 i "Alle" og skifte til "Købt" som kun har 1 side, og lande på
@@ -735,7 +741,7 @@ export default function AuctionHistoryPage() {
               // AuctionsPage's loadError (#1350) — retry er altid secondary sm.
               <ErrorState
                 description={t("auctions:loadError.message")}
-                action={<Button size="sm" variant="secondary" onClick={loadAuctions}>{t("auctions:loadError.retry")}</Button>}
+                action={<Button size="sm" variant="secondary" onClick={() => loadAuctions()}>{t("auctions:loadError.retry")}</Button>}
               />
             ) : (
               <EmptyState
