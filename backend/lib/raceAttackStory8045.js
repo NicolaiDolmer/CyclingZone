@@ -45,20 +45,21 @@ function placeTime(e) {
   return time != null && time >= 0 ? time : null;
 }
 
-/** Den sidste stigning (højeste top-km) og dens fod. null uden stigninger. */
-export function lastClimb8045(climbs, distanceKm) {
-  /** @type {{ crest: number, foot: number, name: string | null } | null} */
-  let best = null;
+function stageClimbs(climbs, distanceKm) {
+  const valid = [];
   for (const c of Array.isArray(climbs) ? climbs : []) {
     const crest = num(c?.crest_km);
     const length = num(c?.length_km);
     if (crest == null || crest <= 0 || length == null || !(length > 0)) continue;
     if (distanceKm != null && crest > distanceKm + EPS_KM) continue;
-    if (!best || crest > best.crest) {
-      best = { crest, foot: round2(Math.max(0, crest - length)), name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : null };
-    }
+    valid.push({ crest, foot: round2(Math.max(0, crest - length)), name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : null });
   }
-  return best;
+  return valid.sort((a, b) => a.crest - b.crest);
+}
+
+/** Den sidste stigning (højeste top-km) og dens fod. null uden stigninger. */
+export function lastClimb8045(climbs, distanceKm) {
+  return stageClimbs(climbs, distanceKm).at(-1) ?? null;
 }
 
 // Rekonstruér kun de medlemskaber, loggen flytter.
@@ -136,8 +137,8 @@ function labelOf(road, groupId) {
 }
 
 /**
- * Angrebets forløb for den sidste stigning, som hændelser i den rækkefølge de skete.
- * Tom liste uden v2-log, uden stigning eller uden angreb.
+ * Dokumenterede forsøg i v2-loggen. Ældre stigningshændelser har kun
+ * den oprindelige betydning på sidste stigning.
  *
  * @param {any[] | null | undefined} events  race_stage_timelines.events
  * @param {{ timelineVersion?: number | null, climbs?: any[] | null, distanceKm?: number | null }} [opts]
@@ -148,12 +149,10 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   if (timelineVersion != null && num(timelineVersion) !== 2) return [];
   const start = events.find((e) => e?.type === "stage_start");
   const distance = num(distanceKm) ?? num(start?.params?.distance_km);
-  const climb = lastClimb8045(climbs, distance);
-  if (!climb) return [];
-  const foot = climb.foot;
-  const finishKm = distance ?? climb.crest;
-  const topKm = Math.min(climb.crest, finishKm);
-  const atFinish = distance != null && Math.abs(topKm - finishKm) <= EPS_KM;
+  const route = stageClimbs(climbs, distance);
+  const last = route.at(-1);
+  const finishKm = distance ?? Infinity;
+  const onLast = (km) => last && km >= last.foot && km <= last.crest;
 
   // #8846: kun offentlige handlinger, aldrig et opgaveskift eller en senere gevinst.
   // Sortér på handlingens eget punkt, også når de ligger i samme segment i loggen.
@@ -165,7 +164,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     || priority(a) - priority(b));
 
   function priority(e) {
-    if (e.type === "finale_attack" || e.type === "attack_story") return 0;
+    if (e.type === "attack_story") return -1;
+    if (e.type === "finale_attack") return 0;
     if (e.type === "all_out_cracked") return 1;
     return 2;
   }
@@ -184,27 +184,34 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       rider_id: s.id,
       km,
       time,
-      climb_name: climb.name,
+      climb_name: s.climb?.name ?? null,
       ...extra,
     });
   };
 
   function begin(e, ids, source) {
     const km = placeKm(e);
-    if (km < foot || km > topKm) return;
+    const climb = route.find((c) => km >= c.foot && km <= c.crest);
+    const explicit = e.type === "attack_story" || e.params.kind === "late_attack";
     for (const id of ids) {
       if (outOfRace.has(id)) continue;
       const current = state.get(id);
       if (current && current.startKm === km && current.startTime === placeTime(e)) continue;
       // En ny gruppe uden kilde siger ikke, hvem rytteren angreb fra.
-      const ref = source ?? (validId(e.params.group_id) ? null : road.groupOf(id));
+      const ref = source ?? (explicit || validId(e.params.group_id) ? null : road.groupOf(id));
       const s = {
-        id, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
+        id, climb, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
         attackId: e.params.attack_id ?? `${id}:${km}:${out.length}`,
         phase: "racing", away: false, lastGap: null, cracked: false,
       };
       state.set(id, s);
       emit(s, "started", km, s.startTime);
+      if (explicit) {
+        // Et nyt forsøg arver ikke det forriges medlemskab.
+        const group = e.params.group_id;
+        if (ref && validId(group)) road.move(id, group);
+        else if (!ref || road.groupOf(id) !== ref) road.forget(id);
+      }
     }
   }
 
@@ -227,8 +234,16 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     // climbSelection (#7640) brugte også climb_deficit om et ryk FREM.
     // Et split bagud eller en rytter, der blot blev i front, beviser intet forsøg.
     const forward = gap != null && gap < 0;
-    if ((cause === "attack" && (gap == null || gap <= 0)) || (forward && cause === "climb_deficit")) {
-      begin(e, riders.filter((id) => state.get(id)?.phase !== "racing"), validId(src) ? src : null);
+    const legacy = onLast(placeKm(e));
+    if ((cause === "attack" && (gap == null || gap <= 0)) || (legacy && forward && cause === "climb_deficit")) {
+      begin(e, riders.filter((id) => {
+        const s = state.get(id);
+        if (s?.phase !== "racing") return legacy;
+        // Split fra afsætsgruppen kan være virkningen af forsøget. Et
+        // nyt angreb fra den gruppe, han nu er i, har sin egen reference.
+        return cause === "attack" && forward && validId(grp) && validId(src) && src !== grp
+          && s.ref && src !== s.ref && road.groupOf(id) === src;
+      }), validId(src) ? src : null);
     }
     if (!validId(src) || !validId(grp) || src === grp) return;
     // I #8812 kan knækket og tabet af kontakt være dokumenteret sammen,
@@ -289,9 +304,14 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     road.merge(from, into, idsOf(riders));
     for (const s of state.values()) {
       const refBefore = s.ref;
-      if (s.ref === from) { s.ref = into; s.lastGap = null; }
+      if (s.ref === from) {
+        s.ref = into;
+        s.untimedRefKm = placeTime(e) == null ? placeKm(e) : null;
+        s.lastGap = null;
+      }
       if (s.phase === "done") continue;
       const mine = mineBefore.get(s.id);
+      if (mine !== road.groupOf(s.id)) s.untimedMoveKm = placeTime(e) == null ? placeKm(e) : null;
       const contact = { group: labelOf(road, into), from_group_id: from, into_group_id: into };
       if ((mine === from && into === refBefore) || (mine === into && from === refBefore)) {
         if (s.away && afterStart(s, placeKm(e), placeTime(e))) emit(s, "caught", placeKm(e), placeTime(e), contact);
@@ -312,7 +332,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     else if (e.type === "finale_attack" && p.direction !== "descent" && (p.kind == null || p.kind === "late_attack")) {
       const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])];
       const src = validId(p.source_group_id) ? p.source_group_id : null;
-      begin(e, ids, src);
+      if (onLast(placeKm(e)) || (p.kind === "late_attack" && placeKm(e) > 0)) begin(e, ids, src);
       if (src && validId(p.group_id) && src !== p.group_id) {
         for (const rider of ids) {
           if (outOfRace.has(rider)) continue;
@@ -323,12 +343,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
     } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
       begin(e, [id], validId(p.reference_group_id) ? p.reference_group_id : null);
-      // Gruppeskiftet knytter senere passager til forsøget. Det er ikke en afstand.
-      if (state.get(id)?.startKm === placeKm(e) && validId(p.reference_group_id)) {
-        if (validId(p.group_id) && p.group_id !== p.reference_group_id) road.move(id, p.group_id);
-        else if (road.groupOf(id) !== p.reference_group_id) road.forget(id);
-      }
-    } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= foot) {
+    } else if (e.type === "all_out_cracked" && validId(id) && onLast(placeKm(e))) {
       cracks.set(id, e);
       if (state.has(id)) state.get(id).cracked = true;
     } else if (e.type === "outside_time_limit" || (e.type === "incident" && p.outcome === "abandoned")) {
@@ -360,10 +375,10 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         if (first) personal.set(first.rider_id, placeTime(e));
       }
     }
-    const top = km === topKm;
-    const at = atFinish ? "finish" : "top";
     for (const s of state.values()) {
       if (s.phase !== "racing" || s.untimedRefKm === km) continue;
+      const at = km === finishKm ? "finish" : "top";
+      const top = at === "finish" || km === s.climb?.crest;
       // Kun et brugbart ur må optage pladsen som første passage.
       if (!afterStart(s, km, passageTime) || (s.time != null && passageTime < s.time)) continue;
       // Restfeltet er kun en standardplacering. Dets ur kan ikke måle et
@@ -398,7 +413,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         s.away = true;
         if (top) {
           emit(s, "held", km, tA, { at, gap_seconds: Math.round(gap), group, known_time: tR });
-          s.phase = atFinish ? "done" : "settled";
+          s.lastGap = gap;
+          if (at === "finish") s.phase = "done";
         } else {
           const trend = s.lastGap == null ? null : gap > s.lastGap + 0.5 ? "growing" : gap < s.lastGap - 0.5 ? "shrinking" : "steady";
           emit(s, "checkpoint", km, tA, { gap_seconds: Math.round(gap), trend, group, known_time: tR });
@@ -419,10 +435,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const time = placeTime(ordered[i]);
       // Samtidige gruppeskift hører til passagen. Senere skift må vente.
       while (i < ordered.length && placeKm(ordered[i]) === km && placeTime(ordered[i]) === time) {
-        const e = ordered[i++];
-        if (km <= topKm || e.type === "group_merged" || e.type === "incident" || e.type === "outside_time_limit") onEvent(e);
+        onEvent(ordered[i++]);
       }
-      if (km <= topKm && state.size) onBoundary(km, time, ordered.slice(first, i), passages);
+      if (state.size) onBoundary(km, time, ordered.slice(first, i), passages);
     }
   }
   return out.sort(chronology);

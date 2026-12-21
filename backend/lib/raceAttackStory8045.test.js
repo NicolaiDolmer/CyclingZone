@@ -332,6 +332,113 @@ const reunion = (km, time) => ({ type: "group_merged", km, params: { group_id: "
   into_group_id: "peloton-0", rider_ids: ["a"], exact_km: km, exact_time: time } });
 const read = (events) => attackStory8045(events, options);
 
+const route = { ...options, climbs: [
+  { name: "Hill C", crest_km: 70, length_km: 10 },
+  { name: "Hill A", crest_km: 20, length_km: 10 },
+  { name: "Hill B", crest_km: 45, length_km: 10 },
+  { name: "Hill D", crest_km: 90, length_km: 10 },
+] };
+const fromGroup = (km, rider = "a") => ({ type: "attack_story", km: km + 2, params: {
+  phase: "started", rider_id: rider, group_id: "solo-1", reference_group_id: "chase",
+  exact_km: km, exact_time: km * 10,
+} });
+const pair = (km, group = "solo-1", ref = "chase") => [
+  gap(km, group, km * 10, 0), gap(km, ref, km * 10 + 4, 4),
+];
+const join = (km, into = "chase", time = km * 10) => ({ type: "group_merged", km, params: {
+  group_id: "solo-1", into_group_id: into, exact_km: km, exact_time: time,
+} });
+
+test("#8846: eget afsæt og egen reference på alle stigninger, også når gruppen samles efter toppen", () => {
+  for (const [km, name] of [[10, "Hill A"], [36, "Hill B"], [60, "Hill C"], [81, "Hill D"]]) {
+    const top = route.climbs.find((c) => c.name === name).crest_km;
+    const log = [fromGroup(km), ...pair(km + 2), gap(km + 2, "peloton-0", km * 10 + 40, 20),
+      ...pair(top), join(top + 2)];
+    const full = attackStory8045(log, route);
+    assert.deepEqual(full.map((e) => [e.phase, e.km, e.gap_seconds, e.at]), [
+      ["started", km, undefined, undefined], ["checkpoint", km + 2, 4, undefined],
+      ["held", top, 4, "top"], ["caught", top + 2, undefined, undefined],
+    ]);
+    assert.equal(full[0].climb_name, name);
+    assert.deepEqual(attackStory8045([...log].reverse(), route), full);
+    for (const n of [1, 2, 3, 5, 6, 7, 6, 4, 2, 1]) {
+      const time = log[n - 1].params.exact_time;
+      assert.deepEqual(attackStory8045(log.slice(0, n), route), full.filter((e) => (e.known_time ?? e.time) <= time));
+    }
+  }
+});
+
+test("#8846: en flad finale og en navnløs stigning får aldrig en anden stignings navn", () => {
+  for (const climbs of [[], route.climbs, [{ crest_km: 100, length_km: 8, name: " " }]]) {
+    const log = [fromGroup(93), ...pair(95), ...pair(100)];
+    const entries = attackStory8045(log, { ...options, climbs });
+    assert.deepEqual(entries.map((e) => [e.phase, e.climb_name, e.at]), [
+      ["started", null, undefined], ["checkpoint", null, undefined], ["held", null, "finish"],
+    ]);
+  }
+  const first = [fromGroup(10), ...pair(20), join(22)];
+  const next = [fromGroup(94), ...pair(96), join(98)];
+  const entries = attackStory8045([...first, ...next], route);
+  assert.deepEqual(entries.map((e) => e.phase), ["started", "held", "caught", "started", "checkpoint", "caught"]);
+  assert.notEqual(entries[0].attack_id, entries[3].attack_id);
+});
+
+test("#8846: uden eget sted, reference, senere ur eller handling er der ingen ny måling", () => {
+  const start = fromGroup(81);
+  const clocks = pair(85);
+  for (const missing of ["reference_group_id", "group_id"]) {
+    const partial = { ...start, params: { ...start.params, [missing]: null } };
+    assert.deepEqual(read([partial, ...clocks, gap(85, "peloton-0", 855, 5), join(87)]), read([start]));
+  }
+  for (const i of [0, 1]) {
+    const bad = clocks.map((e, j) => i === j ? gap(85, e.params.group_id, 800, 0) : e);
+    assert.deepEqual(read([start, ...bad, join(87)]), read([start]));
+    assert.deepEqual(read([start, ...bad, ...clocks]), read([start, ...clocks]));
+  }
+  assert.deepEqual(read([{ ...start, km: null, params: { ...start.params, exact_km: null } },
+    { ...start, params: { ...start.params, phase: "follow" } }, leg(81, "a", "attack"), ...clocks]), []);
+});
+
+test("#8846: samling uden ur må ikke låne den nye gruppes passage på samme kilometer", () => {
+  const log = [fromGroup(81), ...pair(83), join(85, "breakaway-0", null)];
+  const clocks = pair(85, "breakaway-0");
+  assert.deepEqual(read([...log, ...clocks].reverse()), read(log));
+  assert.deepEqual(read([...log, ...clocks, ...pair(87, "breakaway-0")]).map((e) => [e.phase, e.km]),
+    [["started", 81], ["checkpoint", 83], ["bridged", 85], ["checkpoint", 87]]);
+  const ref = { ...join(85, "next", null), params: { ...join(85, "next", null).params, group_id: "chase" } };
+  assert.deepEqual(read([fromGroup(81), ref, ...pair(85, "solo-1", "next")]), read([fromGroup(81)]));
+});
+
+test("#8846: nyt late_attack uden ny gruppe arver hverken måling eller indhentning", () => {
+  const next = { ...late, params: { ...late.params, exact_km: 85, exact_time: 850, group_id: null, source_group_id: "chase" } };
+  const log = [fromGroup(81), ...pair(83), next];
+  assert.deepEqual(read([...log, ...pair(87), join(89)]).map((e) => e.phase), ["started", "checkpoint", "started"]);
+});
+
+test("#8846: nyt angreb fra den første angrebsgruppe måles mod netop den gruppe", () => {
+  const next = { ...split, params: { ...split.params, source_group_id: "solo-1", group_id: "solo-2", exact_km: 85, exact_time: 850 } };
+  const contact = { ...join(89), params: { ...join(89).params, group_id: "solo-2", into_group_id: "solo-1" } };
+  const log = [fromGroup(81), ...pair(83), next, ...pair(87, "solo-2", "solo-1"), gap(87, "chase", 880, 10), contact];
+  const entries = read(log);
+  assert.deepEqual(entries.map((e) => [e.phase, e.km, e.gap_seconds]), [
+    ["started", 81, undefined], ["checkpoint", 83, 4], ["started", 85, undefined],
+    ["checkpoint", 87, 4], ["caught", 89, undefined],
+  ]);
+  assert.notEqual(entries[0].attack_id, entries[2].attack_id);
+  assert.ok(entries.slice(2).every((e) => e.attack_id === entries[2].attack_id));
+  assert.deepEqual(read([...log].reverse()), entries);
+});
+
+test("#8846: kun den rytter der stadig er i gruppen efter toppen, bliver hentet med den", () => {
+  const move = { ...split, params: { ...split.params, cause: "other", source_group_id: "solo-1",
+    group_id: "solo-2", exact_km: 92, exact_time: 920 } };
+  const log = [fromGroup(81), fromGroup(81, "b"), ...pair(90), move, join(94), ...pair(96, "solo-2")];
+  const lines = attackStoryLines8045(attackStory8045(log, route));
+  assert.deepEqual(lines.map((l) => [l.phase, l.rider_ids]), [
+    ["started", ["a", "b"]], ["held", ["a", "b"]], ["caught", ["b"]], ["checkpoint", ["a"]],
+  ]);
+});
+
 test("#8846: en senere samling bevarer målingen, også på samme km og i omvendt logorden", () => {
   for (const start of [launch, late, split]) {
     for (const [first, second, km, contact] of [[500, 504, 95, 540], [500, 504, 90, 520], [900, 910, 90, 920]]) {
