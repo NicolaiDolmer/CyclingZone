@@ -34,11 +34,11 @@ test("#8824: samme faktiske føringer ved faldende, uændret og voksende afstand
     assert.deepEqual(chaseEvidence8824({ ...input, exit }), {
       segment_index: 1, from_km: 5, to_km: 7,
       turns: [
-        { role: "chase", rider_id: "c", team_id: "C", group_id: "G", ahead_group_id: "F" },
-        { role: "chase", rider_id: "d", team_id: "D", group_id: "G", ahead_group_id: "F" },
-        { role: "defend", rider_id: "a", team_id: "A", group_id: "F", behind_group_ids: ["G"] },
+        { role: "defend", entry_time_seconds: 90, rider_id: "a", team_id: "A", group_id: "F", behind_group_ids: ["G"] },
+        { role: "chase", entry_time_seconds: 104, rider_id: "c", team_id: "C", group_id: "G", ahead_group_id: "F" },
+        { role: "chase", entry_time_seconds: 104, rider_id: "d", team_id: "D", group_id: "G", ahead_group_id: "F" },
       ],
-      gaps: [{ group_id: "G", ahead_group_id: "F", from_seconds: 14, to_seconds: gap, trend }],
+      gaps: [{ group_id: "G", ahead_group_id: "F", from_gap_seconds: 14, to_gap_seconds: gap, trend }],
     });
   }
 });
@@ -52,11 +52,11 @@ test("#8824: flere mål giver ét forsvar, jagten måles mod nærmeste gruppe", 
     exit: { ...input.exit, groups: [front, { ...behind, gap_seconds: 10 }, { ...third, gap_seconds: 21 }] },
   });
   assert.deepEqual(evidence?.turns.filter(t => t.role === "defend"), [
-    { role: "defend", rider_id: "a", team_id: "A", group_id: "F", behind_group_ids: ["G", "H"] },
+    { role: "defend", entry_time_seconds: 90, rider_id: "a", team_id: "A", group_id: "F", behind_group_ids: ["G", "H"] },
   ]);
   assert.deepEqual(evidence?.gaps.filter(g => g.group_id === "H"), [
-    { group_id: "H", ahead_group_id: "G", from_seconds: 9, to_seconds: 11, trend: "widening" },
-    { group_id: "H", ahead_group_id: "F", from_seconds: 23, to_seconds: 21, trend: "narrowing" },
+    { group_id: "H", ahead_group_id: "G", from_gap_seconds: 9, to_gap_seconds: 11, trend: "widening" },
+    { group_id: "H", ahead_group_id: "F", from_gap_seconds: 23, to_gap_seconds: 21, trend: "narrowing" },
   ]);
 });
 
@@ -71,15 +71,17 @@ test("#8824: fusion, split, frontskift, skiftet eller manglende reference afbryd
   ]) {
     const result = chaseEvidence8824({ ...input, exit: { ...input.exit, groups } });
     assert.ok(result?.turns.length);
-    assert.deepEqual(result.gaps, [{ group_id: "G", ahead_group_id: "F", from_seconds: 14, to_seconds: null, trend: null }]);
+    assert.deepEqual(result.gaps, [{ group_id: "G", ahead_group_id: "F", from_gap_seconds: 14, to_gap_seconds: null, trend: null }]);
   }
 });
 
 test("#8824: ingen navne på hensigt alene, forsvar uden jagt kan dokumenteres", () => {
   assert.equal(chaseEvidence8824({ ...input, workedAtFront: new Map() }), null);
   assert.equal(chaseEvidence8824({ ...input, chases: [] }), null);
+  assert.equal(chaseEvidence8824({ ...input, workedAtFront: new Map([["c", "G"]]), entrants: {} }), null);
+  assert.equal(chaseEvidence8824({ ...input, workedAtFront: new Map([["f", "G"]]), chases: [{ ...first, workerIds: ["f"] }] }), null);
   const defense = chaseEvidence8824({ ...input, workedAtFront: new Map([["a", "F"]]) });
   assert.deepEqual(defense?.turns.map(t => t.role), ["defend"]);
   const single = chaseEvidence8824({ ...input, entry: { ...input.entry, frontSeconds: NaN } });
-  assert.deepEqual(single?.gaps, [{ group_id: "G", ahead_group_id: "F", from_seconds: null, to_seconds: 14, trend: null }]);
+  assert.deepEqual(single?.gaps, [{ group_id: "G", ahead_group_id: "F", from_gap_seconds: null, to_gap_seconds: 14, trend: null }]);
 });

@@ -1447,8 +1447,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     if (evidence && valleyChases && workedAtFront) {
       const observation = chaseEvidence8824({
         segment, segmentIndex, chases: valleyChases, workedAtFront, entrants: entrantsById,
-        entry: { groups: entryGroupsForPlace, frontSeconds: entryFrontSeconds },
-        exit: { groups: mergedGroups, frontSeconds: frontElapsedSeconds },
+        entry: { groups: entryGroupsForPlace.filter(g => !isRetiredGroup(g, ridersBeforeTick)), frontSeconds: entryFrontSeconds },
+        exit: { groups: timelineGroups, frontSeconds: frontElapsedSeconds },
       });
       if (observation) evidence.push(observation);
     }

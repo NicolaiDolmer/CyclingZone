@@ -357,6 +357,8 @@ export type ValleyTurn8824 = {
   rider_id: string;
   team_id: string;
   group_id: string;
+  /** Gruppens passage ved stykkets start. Ingen påstand om en bestemt rækkefølge i gruppen. */
+  entry_time_seconds: number | null;
 } & (
   | { role: "chase"; ahead_group_id: string }
   | { role: "defend"; behind_group_ids: string[] }
@@ -366,8 +368,8 @@ export type ValleyTurn8824 = {
 export type ValleyGap8824 = {
   group_id: string;
   ahead_group_id: string;
-  from_seconds: number | null;
-  to_seconds: number | null;
+  from_gap_seconds: number | null;
+  to_gap_seconds: number | null;
   trend: "narrowing" | "stable" | "widening" | null;
 };
 

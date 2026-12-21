@@ -19,11 +19,17 @@ function sameGroup(a: RaceGroup | undefined, b: RaceGroup | undefined): boolean 
   return b.rider_ids.every(id => members.has(id));
 }
 
+function arrival(frontSeconds: number, group?: RaceGroup): number | null {
+  if (!group || !Number.isFinite(frontSeconds) || !Number.isFinite(group.gap_seconds)) return null;
+  return frontSeconds + group.gap_seconds;
+}
+
 // Brug de to passagetider ved samme sted. Tempoets forslag er ikke en måling.
 function separation(frontSeconds: number, group?: RaceGroup, ahead?: RaceGroup): number | null {
-  if (!group || !ahead) return null;
-  const gap = (frontSeconds + group.gap_seconds) - (frontSeconds + ahead.gap_seconds);
-  return Number.isFinite(gap) && gap >= 0 ? round2(gap) : null;
+  const behindTime = arrival(frontSeconds, group);
+  const aheadTime = arrival(frontSeconds, ahead);
+  if (behindTime === null || aheadTime === null || behindTime < aheadTime) return null;
+  return round2(behindTime - aheadTime);
 }
 
 export function chaseEvidence8824(input: {
@@ -38,21 +44,33 @@ export function chaseEvidence8824(input: {
   const { entry, exit, workedAtFront, entrants, segment } = input;
   const start = orderedGroups(entry);
   const end = orderedGroups(exit);
+  const entryOrder = new Map(start.map((g, index) => [g.id, index]));
   const turns = new Map<string, ValleyTurn8824>();
   const gaps: ValleyGap8824[] = [];
 
+  function worker(id: string, groupId: string) {
+    const team = entrants[id]?.team_id;
+    const group = start.find(g => g.id === groupId);
+    if (!team || workedAtFront.get(id) !== groupId || !group?.rider_ids.includes(id)) return null;
+    const time = arrival(entry.frontSeconds, group);
+    return { rider_id: id, team_id: team, group_id: groupId, entry_time_seconds: time === null ? null : round2(time) };
+  }
+
   function observe(groupId: string, aheadId: string, role: ValleyTurn8824["role"]) {
     if (gaps.some(g => g.group_id === groupId && g.ahead_group_id === aheadId)) return;
-    const group = start.find(g => g.id === groupId);
-    const ahead = start.find(g => g.id === aheadId);
-    const next = end.find(g => g.id === groupId);
     // Jagten retter sig mod nærmeste gruppe foran. Forsvaret køres i dalens forgruppe.
-    const reference = role === "chase" ? end[end.findIndex(g => g.id === groupId) - 1] : end[0];
+    const before = entryOrder.get(groupId) ?? -1;
+    const after = end.findIndex(g => g.id === groupId);
+    const group = start[before];
+    const next = end[after];
+    const target = role === "chase" ? start[before - 1] : start[0];
+    const ahead = target?.id === aheadId ? target : undefined;
+    const reference = role === "chase" ? end[after - 1] : end[0];
     const comparable = sameGroup(group, next) && sameGroup(ahead, reference) && sameGroup(start[0], end[0]);
     const from = separation(entry.frontSeconds, group, ahead);
     const to = comparable ? separation(exit.frontSeconds, next, reference) : null;
     gaps.push({
-      group_id: groupId, ahead_group_id: aheadId, from_seconds: from, to_seconds: to,
+      group_id: groupId, ahead_group_id: aheadId, from_gap_seconds: from, to_gap_seconds: to,
       trend: from === null || to === null ? null : to < from ? "narrowing" : to > from ? "widening" : "stable",
     });
   }
@@ -61,19 +79,19 @@ export function chaseEvidence8824(input: {
     if (!assignment) continue;
     const { aheadGroupId, frontGroupId, holderIds } = assignment;
     for (const id of workerIds) {
-      const team = entrants[id]?.team_id;
-      if (!team || workedAtFront.get(id) !== groupId) continue;
-      turns.set(id, { role: "chase", group_id: groupId, rider_id: id, team_id: team, ahead_group_id: aheadGroupId });
+      const rider = worker(id, groupId);
+      if (!rider) continue;
+      turns.set(id, { ...rider, role: "chase", ahead_group_id: aheadGroupId });
       observe(groupId, aheadGroupId, "chase");
     }
     for (const id of holderIds) {
-      const team = entrants[id]?.team_id;
-      if (!team || workedAtFront.get(id) !== frontGroupId) continue;
+      const rider = worker(id, frontGroupId);
+      if (!rider) continue;
       const previous = turns.get(id);
       if (previous?.role === "defend") {
         if (!previous.behind_group_ids.includes(groupId)) previous.behind_group_ids.push(groupId);
       } else {
-        turns.set(id, { role: "defend", group_id: frontGroupId, rider_id: id, team_id: team, behind_group_ids: [groupId] });
+        turns.set(id, { ...rider, role: "defend", behind_group_ids: [groupId] });
       }
       observe(groupId, frontGroupId, "defend");
     }
@@ -81,6 +99,9 @@ export function chaseEvidence8824(input: {
   if (!turns.size) return null;
   return {
     segment_index: input.segmentIndex, from_km: segment.from_km, to_km: segment.to_km,
-    turns: [...turns.values()], gaps,
+    // Grupperne i passageorden. Inden for en gruppe er id kun en stabil sortering.
+    turns: [...turns.values()].sort((a, b) =>
+      entryOrder.get(a.group_id)! - entryOrder.get(b.group_id)! || compareIds(a.rider_id, b.rider_id)),
+    gaps,
   };
 }

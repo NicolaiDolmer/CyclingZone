@@ -35,7 +35,7 @@ Kontrakt og felter: [`superpowers/specs/2026-10-14-race-story-contract.md`](supe
 
 ### Udførte føringer i dalen (#8824, lokal prøve, slukket)
 
-Kun med dalens selektion (#7645 under #8799) og `StageInput.chase_evidence_8824 === true` giver `runSegmentLoop` et separat `chaseEvidence8824`. Udeladt betyder ingen dokumentation. En tom liste betyder ingen registrerede føringer i denne mekanik. Hvert afsluttet vejstykke angiver segment og km-spænd. En føring kræver ny bogføring og den faktiske frontposition i gruppens gældende fysiologi-tick. Forsvar registreres én gang pr. rytter på stykket, også mod flere grupper.
+Kun med dalens selektion (#7645 under #8799) og `StageInput.chase_evidence_8824 === true` giver `runSegmentLoop` et separat `chaseEvidence8824`. Udeladt betyder ingen dokumentation. En tom liste betyder ingen registrerede føringer i denne mekanik. Hvert afsluttet vejstykke angiver segment, km-spænd og gruppens passagetid ved indgangen. Grupperne står i passageorden. Der udledes ingen indbyrdes rækkefølge for rytterne i en gruppe. En føring kræver ny bogføring og den faktiske frontposition i gruppens gældende fysiologi-tick. Forsvar registreres én gang pr. rytter på stykket, også mod flere grupper.
 
 Jagten måles mod gruppen umiddelbart foran i dalens kæde, forsvar mod de berørte grupper bagved. Hvert hul bygger på begge gruppers passagetider ved samme vejpunkt. Kun samme grupper ved begge ender kan give en udvikling. Manglende måling, skift af reference, split eller samling afbryder sammenligningen. Føringer forklarer ikke i sig selv ændringen. Ingen ordrer, reserver eller modelbidrag følger med. Etaperesultat, log, historik og film er uændrede. Prøve: `segmentLoop.chaseEvidence8824.test.ts`.
 
