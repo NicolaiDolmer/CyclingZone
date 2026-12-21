@@ -81,3 +81,35 @@ export function planSharedDescentTravel(input: DescentTravelInput): Map<string, 
   }
   return out;
 }
+
+// #6486 lukker ét hul pr. sammenhængende gruppe. Når samme linje netop
+// har delt sig, skal lukningen ikke tilfalde det første navn i sorteringen.
+export function regroupSharedStart8828<T extends { dtSeconds: number }>(
+  groups: readonly RaceGroup[], tempo: Map<string, T>,
+  regroup: (groups: readonly RaceGroup[]) => Map<string, T>,
+  incidentChasers?: Readonly<Record<string, unknown>>,
+): Map<string, T> {
+  const rows = new Map<number, RaceGroup[]>();
+  for (const group of groups) {
+    if (group.origin === 'breakaway' || group.rider_ids.some(id => incidentChasers?.[id] !== undefined)) continue;
+    const row = rows.get(group.gap_seconds) ?? [];
+    row.push(group);
+    rows.set(group.gap_seconds, row);
+  }
+  const lines = [...rows.values()].map(row => {
+    const first = row.reduce((a,b) => tempo.get(a.id)!.dtSeconds <= tempo.get(b.id)!.dtSeconds ? a : b);
+    return { ...first, rider_ids: row.flatMap(g => g.rider_ids) };
+  });
+  const times = regroup(lines);
+  if (times === tempo) return tempo;
+  const out = new Map(tempo);
+  for (const line of lines) {
+    const saved = tempo.get(line.id)!.dtSeconds - times.get(line.id)!.dtSeconds;
+    if (saved <= 0) continue;
+    for (const group of rows.get(line.gap_seconds)!) {
+      const own = tempo.get(group.id)!;
+      out.set(group.id, { ...own, dtSeconds: own.dtSeconds - saved });
+    }
+  }
+  return out;
+}

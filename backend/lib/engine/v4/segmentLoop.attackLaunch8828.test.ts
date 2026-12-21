@@ -557,8 +557,8 @@ test("hjælperen betaler og kaptajnen får læ indtil de skilles", () => {
 });
 
 test("to ulige angribere fra samme sted beholder deres tider ved ombytning af id", () => {
-  function run(strong: string) {
-    const input = descentFinale(55);
+  function run(strong: string, from: number) {
+    const input = descentFinale(from);
     // Isolér id fra de særskilte dagsformstræk pr. rytter.
     input.tuning = { ...input.tuning, dayform: { ...input.tuning.dayform, sd: 0, jourSansPBase: 0 } };
     input.startlist = input.startlist.filter(r => [a, b].includes(r.rider_id));
@@ -576,9 +576,11 @@ test("to ulige angribere fra samme sted beholder deres tider ved ombytning af id
     return [strong, strong === a ? b : a].map(id =>
       loop.snapshotFrontSeconds.at(-1)! + loop.state.groups.find(g => g.rider_ids.includes(id))!.gap_seconds);
   }
-  const times = run(a);
-  assert.deepEqual(run(b), times);
-  assert.ok(times[0] < times[1]);
+  for (const from of [55, 70]) {
+    const times = run(a, from);
+    assert.deepEqual(run(b, from), times);
+    assert.ok(times[0] < times[1]);
+  }
 });
 
 test("en anden rytter kan sætte af efter uheldet, men offeret deltager ikke", () => {

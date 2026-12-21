@@ -32,6 +32,7 @@ export function sourceAtFoot8828(state: EngineState, id: string, plan: LaunchPla
 // #6200: passagen giver ikke et nyt loft. Også den nye gruppe har kørt fra toppen.
 export function limitDescentClosure8828(
   durations: Map<string, number>, summit: readonly RaceGroup[], groups: readonly RaceGroup[], lengthKm: number,
+  delays: ReadonlyMap<string, number> = new Map(),
 ) {
   const frontTime = Math.min(...groups.filter(g => g.gap_seconds === 0).map(g => durations.get(g.id) ?? Infinity));
   if (!Number.isFinite(frontTime)) return;
@@ -40,8 +41,11 @@ export function limitDescentClosure8828(
     const time = durations.get(group.id);
     if (time === undefined || time >= frontTime || group.origin === "breakaway") continue;
     const topGapSeconds = Math.min(...group.rider_ids.map(id => top.get(id)!));
-    const closedSeconds = topGapSeconds - group.gap_seconds;
-    const remaining = finishDescentRemainingCapSeconds(group.gap_seconds, lengthKm, { topGapSeconds, closedSeconds });
+    // At hente eget stop bag følgebilerne bruger ikke af hullet ved toppen.
+    const stopped = Math.min(group.gap_seconds, ...group.rider_ids.map(id => delays.get(id) ?? 0));
+    const gap = group.gap_seconds - stopped;
+    const closedSeconds = topGapSeconds - gap;
+    const remaining = stopped + finishDescentRemainingCapSeconds(gap, lengthKm, { topGapSeconds, closedSeconds });
     durations.set(group.id, Math.max(time, frontTime - remaining));
   }
 }

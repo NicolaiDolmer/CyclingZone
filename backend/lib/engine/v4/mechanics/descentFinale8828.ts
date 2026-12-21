@@ -42,15 +42,17 @@ export function transferTeamWork8828(state: EngineState, paid: EngineState): Eng
 // Tidstabet følger den aktuelle gruppe. Et M3-styrt har endnu ingen gevinst
 // at betale tilbage, da nedkørselsangrebet først godskrives ved udgangen.
 export function applyHits8828(
-  state: EngineState, hits: readonly Hit[], entrants: Readonly<Record<string, Entrant>>,
+  state: EngineState, hits: readonly Hit[], entrants: Readonly<Record<string, Entrant>>, unsplit = false,
 ): SegmentHookResult {
   const events: TimelineEvent[] = [];
+  const entry = state.groups;
   for (const hit of hits) {
     const { riderId, km } = hit;
     const rider = state.riders[riderId];
     const group = state.groups.find(g => g.rider_ids.includes(riderId));
     if (!group || rider?.status !== "racing") continue;
-    const nearby = hasHelperNearby(group.rider_ids, entrants, state.riders, riderId);
+    const atRisk = unsplit ? entry.find(g => g.rider_ids.includes(riderId))! : group;
+    const nearby = hasHelperNearby(atRisk.rider_ids, entrants, state.riders, riderId);
     const resolved = hit.resolve(nearby);
     const { kind, outcome, severity, injuryDays, timeLossSeconds, helperAssist } = resolved;
     const incident: StageIncident = { rider_id: riderId, km, kind, outcome, severity,
