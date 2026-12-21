@@ -196,7 +196,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (outOfRace.has(id)) continue;
       const current = state.get(id);
       if (current && current.startKm === km && current.startTime === placeTime(e)) continue;
-      const ref = source || road.groupOf(id);
+      // En ny gruppe uden kilde siger ikke, hvem rytteren angreb fra.
+      const ref = source ?? (validId(e.params.group_id) ? null : road.groupOf(id));
       const s = {
         id, ref, refSize: road.size(ref), startKm: km, startTime: placeTime(e),
         attackId: e.params.attack_id ?? `${id}:${km}:${out.length}`,
@@ -241,6 +242,17 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         });
       }
     }
+    // Uden ur kender vi først medlemskabet på den anden side af punktet.
+    const untimedKm = placeTime(e) == null ? placeKm(e) : null;
+    for (const id of moved) {
+      const s = state.get(id);
+      if (s?.phase !== "racing") continue;
+      if (!s.ref) {
+        s.ref = src;
+        s.refSize = road.size(src);
+      }
+      if (road.groupOf(id) !== grp || untimedKm == null) s.untimedSplitKm = untimedKm;
+    }
     road.split(src, grp, riders);
     for (const s of state.values()) {
       if (s.phase !== "racing" || s.ref !== src) continue;
@@ -254,6 +266,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         }
       } else if (follow && !forward) {
         s.ref = grp;
+        s.untimedSplitKm = untimedKm;
         s.lastGap = null;
         // Splittets tid tilhører de flyttede ryttere, ikke dem der blev tilbage.
         if (road.groupOf(s.id) === src && gap != null && gap > 0 && !s.away) {
@@ -300,7 +313,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])];
       const src = validId(p.source_group_id) ? p.source_group_id : null;
       begin(e, ids, src);
-      if (validId(p.group_id) && src !== p.group_id) {
+      if (src && validId(p.group_id) && src !== p.group_id) {
         for (const rider of ids) {
           if (outOfRace.has(rider)) continue;
           road.move(rider, p.group_id);
@@ -334,7 +347,8 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   // Kun ryttere i gruppen ved passagen får dens ur. En senere samling på
   // samme km må hverken slette en måling eller flytte uret til en ny rytter.
-  function onBoundary(km, bucket, passages) {
+  function onBoundary(km, passageTime, bucket, passages) {
+    if (passageTime == null) return;
     const times = new Map();
     const personal = new Map();
     for (const e of bucket) {
@@ -349,7 +363,9 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const top = km === topKm;
     const at = atFinish ? "finish" : "top";
     for (const s of state.values()) {
-      if (s.phase !== "racing") continue;
+      if (s.phase !== "racing" || s.untimedSplitKm === km) continue;
+      // Kun et brugbart ur må optage pladsen som første passage.
+      if (!afterStart(s, km, passageTime) || (s.time != null && passageTime < s.time)) continue;
       // Restfeltet er kun en standardplacering. Dets ur kan ikke måle et
       // forspring til en anden gruppe uden et dokumenteret medlemskab.
       const mine = road.groupOf(s.id);
@@ -357,7 +373,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       if (mine === s.ref) {
         // Et gruppeur alene placerer ikke rytteren på stregen.
         const time = personal.get(s.id);
-        if (top && !s.away && time != null && time === times.get(mine) && afterStart(s, km, time)) {
+        if (top && !s.away && time != null && time === times.get(mine)) {
           emit(s, "level", km, time, { at, group: labelOf(road, mine) });
         }
         passages.delete(s);
@@ -372,7 +388,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       pair.tA ??= personal.has(s.id) ? personal.get(s.id) : times.get(mine);
       pair.tR ??= times.get(s.ref);
       const { tA, tR } = pair;
-      if (tA == null || tR == null || !afterStart(s, km, tA) || !afterStart(s, km, tR)) continue;
+      if (tA == null || tR == null) continue;
       if (s.time != null && Math.min(tA, tR) < s.time) continue;
       pair.measured = true;
       const group = labelOf(road, s.ref);
@@ -405,7 +421,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
         const e = ordered[i++];
         if (km <= topKm || e.type === "group_merged" || e.type === "incident" || e.type === "outside_time_limit") onEvent(e);
       }
-      if (km <= topKm && state.size) onBoundary(km, ordered.slice(first, i), passages);
+      if (km <= topKm && state.size) onBoundary(km, time, ordered.slice(first, i), passages);
     }
   }
   return out.sort(chronology);

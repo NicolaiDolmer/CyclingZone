@@ -405,3 +405,50 @@ test("#8846: ingen lånt passage fra før et gruppeskift, heller ikke ved samtid
     assert.deepEqual(phases([launch, ...missing, reunion(90, 520)]), ["started"]);
   }
 });
+
+test("#8846: et split uden ur dokumenterer først medlemskabet ved næste vejpunkt", () => {
+  const start = { ...launch, params: { ...launch.params, group_id: null } };
+  const change = { ...split, params: { ...split.params, exact_km: 90, exact_time: null } };
+  const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];
+  const prefix = read([start, change]);
+  assert.deepEqual(prefix.map((e) => [e.phase, e.time]), [["started", 400], ["away", null]]);
+  for (const log of [[start, ...clocks, change], [start, change, ...clocks]]) {
+    assert.deepEqual(read(log), prefix);
+    const later = [...log, gap(92, "solo-1", 510, 0), gap(92, "peloton-0", 515, 5), reunion(95, 540)];
+    assert.deepEqual(read(later).slice(2).map((e) => [e.phase, e.km, e.time]), [
+      ["checkpoint", 92, 510], ["caught", 95, 540],
+    ]);
+  }
+  const other = { ...change, params: { ...change.params, rider_ids: ["b"], group_id: "solo-2" } };
+  assert.deepEqual(read([launch, other, ...clocks]).filter((e) => e.rider_id === "a"), read([launch, ...clocks]));
+});
+
+test("#8846: afsættets egne ure spærrer ikke for nye passager på samme kilometer", () => {
+  const start = { ...launch, params: { ...launch.params, exact_km: 90, exact_time: 490 } };
+  const later = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4), reunion(90, 520)];
+  const expected = read([start, ...later]);
+  assert.deepEqual(expected.map((e) => [e.phase, e.time, e.known_time]), [
+    ["started", 490, undefined], ["checkpoint", 500, 504], ["caught", 520, undefined],
+  ]);
+  for (const id of ["peloton-0", "solo-1"]) {
+    const log = [start, gap(90, id, 490, 0), ...later];
+    assert.deepEqual(read([...log].reverse()), expected);
+    for (const length of [2, 3, 4, 5, 4, 3, 2]) {
+      const time = log[length - 1].params.exact_time;
+      assert.deepEqual(read(log.slice(0, length)), expected.filter((e) => (e.known_time ?? e.time) <= time));
+    }
+  }
+});
+
+test("#8846: et sent angreb uden kildegruppe låner hverken feltets ur eller en indhentning", () => {
+  const clocks = [gap(90, "solo-1", 500, 0), gap(90, "peloton-0", 504, 4)];
+  const contact = reunion(95, 540);
+  for (const source of [undefined, null, " "]) {
+    const start = { ...late, params: { ...late.params, source_group_id: source } };
+    assert.deepEqual(read([start, ...clocks, contact]), read([start]));
+    assert.deepEqual(read([start, contact]), read([start]));
+    const change = { ...split, params: { ...split.params, exact_km: 85, exact_time: 450 } };
+    assert.deepEqual(read([start, change, ...clocks, contact]).map((e) => e.phase),
+      ["started", "away", "checkpoint", "caught"]);
+  }
+});
