@@ -1,12 +1,12 @@
 // #9329 · Rytterranglisten på tabelstandarden (TASTE P25, docs/design/TABLE_STANDARD.md)
-// bag kontakten tanstack_table_9074.
+// bag kontakten table_rider_rankings_9329.
 //
 // Slukket: siden tegnes som før (den gamle DataTable, den gamle kolonne-menu).
-// Tændt på computer: tabellen tegnes af den fælles TanstackDataTable. Testen
-// «tabellen tegnes af TanstackDataTable» fejler, hvis siden tegner den gamle
+// Tændt på computer: tabellen tegnes af den fælles StandardDataTable. Testen
+// «tabellen tegnes af StandardDataTable» fejler, hvis siden tegner den gamle
 // DataTable eller en håndbygget tabel i stedet.
 // Tændt på telefon: D-047-tabellen som i dag (navn + tre kolonner uden rul til siden).
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./e2e-base.js";
 import { corsHeaders, installNetworkMocks, json, login, stabilizePage } from "./fixtures.js";
 import { rankingRiders, rankingStats } from "./9329-rider-rankings.data.ts";
@@ -20,8 +20,9 @@ type UiPrefsLog = { gets: number; puts: Record<string, unknown>[] };
 
 async function openRankings(
   page: Page,
-  { engine, legacyColumns, accountPrefs, prefsLog }: {
+  { engine, shared = false, legacyColumns, accountPrefs, prefsLog }: {
     engine: boolean | (() => boolean);
+    shared?: boolean;
     legacyColumns?: Record<string, boolean>;
     accountPrefs?: Record<string, unknown>;
     prefsLog?: UiPrefsLog;
@@ -47,7 +48,7 @@ async function openRankings(
   await page.route("**/api/feature-flags**", (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
-    return json(route, { flags: { tanstack_table_9074: typeof engine === "function" ? engine() : engine } });
+    return json(route, { flags: { tanstack_table_9074: shared, table_rider_rankings_9329: typeof engine === "function" ? engine() : engine } });
   });
   await page.route("**/api/rankings/riders?**", (route) => {
     const request = route.request();
@@ -75,19 +76,27 @@ async function openRankings(
   return table;
 }
 
-// En husket slukket motor kan nå at låse tabellen før det nye flagsvar.
-// Behold alle visningsvalg og vent på bekræftelse af det tændte flag.
+// Det friske svar gemmer en forhåndshentning til næste besøg. Behold alle visningsvalg.
 async function reloadWithEngine(page: Page) {
-  await page.evaluate(() => localStorage.removeItem("cz-tanstack-table-9074"));
   await page.reload();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cz-tanstack-table-9074"))).toBe("1");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cz-table-standard:rider_rankings"))).toBe("1");
+}
+
+async function checkWidths(table: Locator) {
+  await table.page().evaluate(() => document.fonts.ready);
+  const clipped = await table.locator("th, td").evaluateAll(cells => cells.flatMap(cell =>
+    [cell, ...cell.querySelectorAll("*")].filter(el =>
+      el.clientWidth > 0 && el.scrollWidth > el.clientWidth && !el.closest(".sr-only")
+    ).map(el => [cell.textContent, el.tagName, el.scrollWidth, el.clientWidth])
+  ));
+  expect(clipped.slice(0, 10)).toEqual([]);
 }
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 640;
 const firstRiderHref = (table: ReturnType<Page["getByRole"]>) =>
   table.locator("tbody tr").first().getByRole("link").first();
 
-test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
+test.describe("Rytterranglisten bag table_rider_rankings_9329 (#9329)", () => {
   test("1440 px: dagens kolonner i samme orden og ingen afskårne celler", async ({ page }) => {
     test.skip(isPhone(page), "kun computer");
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -95,40 +104,55 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     const table = await openRankings(page, { engine: () => enabled });
     const headers = async () => (await table.getByRole("columnheader").allTextContents()).map(text => text.replaceAll("\u2060", ""));
     const view = page.getByRole("combobox", { name: "Visning", exact: true });
+    const heights = () => table.locator("tbody tr").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+    await page.evaluate(() => document.fonts.ready);
+    const before = await heights();
     const overview = await headers();
     expect(overview).toHaveLength(15);
     await view.selectOption("wins");
+    const beforeWins = await heights();
     const wins = await headers();
     expect(wins).toHaveLength(7);
 
     enabled = true;
     await reloadWithEngine(page);
-    await expect(page.locator('[data-table-engine="tanstack"] tbody tr')).toHaveCount(RIDERS.length);
+    await expect(page.locator('[data-table-engine="standard"] tbody tr')).toHaveCount(RIDERS.length);
     await expect(table.getByRole("columnheader")).toHaveCount(overview.length);
     expect(await headers()).toEqual(overview);
-    const checkWidths = async () => {
-      await page.evaluate(() => document.fonts.ready);
-      const clipped = await table.locator("th, td").evaluateAll(cells => cells.flatMap(cell =>
-        [cell, ...cell.querySelectorAll("*")].filter(el =>
-          el.clientWidth > 0 && el.scrollWidth > el.clientWidth && !el.closest(".sr-only")
-        ).map(el => [cell.textContent, el.tagName, el.scrollWidth, el.clientWidth])
-      ));
-      expect(clipped.slice(0, 10)).toEqual([]);
-    };
-    await checkWidths();
+    await checkWidths(table);
+    expect((await heights()).every((height, i) => height <= before[i])).toBe(true);
     const region = page.locator("[data-table-frame] [role=region]");
     expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await page.getByTestId("table-columns-open").click();
     const sheet = page.getByRole("dialog");
     for (const day of ["Gule dage", "Grønne dage", "Prikdage", "Hvide dage"]) {
-      await sheet.getByRole("button", { name: day, exact: true }).click();
+      await sheet.getByRole("button", { name: `Vis ${day}`, exact: true }).click();
     }
     await page.keyboard.press("Escape");
     await expect(table.getByRole("columnheader")).toHaveCount(19);
-    await checkWidths();
+    await checkWidths(table);
     await view.selectOption("wins");
     expect(await headers()).toEqual(wins);
-    await checkWidths();
+    expect((await heights()).every((height, i) => height <= beforeWins[i])).toBe(true);
+    await checkWidths(table);
+    expect(await region.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test("1440 px: alle standardkolonner er hele på de øvrige fire sprog", async ({ page }) => {
+    test.skip(isPhone(page), "kun computer");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openRankings(page, { engine: true });
+    const table = page.locator('[data-table-engine="standard"] table');
+    for (const [lang, rider] of Object.entries({ en: "Rider", es: "Ciclista", fr: "Coureur", nl: "Renner" })) {
+      await page.evaluate(code => sessionStorage.setItem("e2e_lang", code), lang);
+      await page.reload();
+      await expect(table.locator("tbody tr")).toHaveCount(RIDERS.length);
+      await expect(table.locator("th").first()).toHaveText(rider);
+      await expect(table.locator("th")).toHaveCount(15);
+      await checkWidths(table);
+      const region = page.locator("[data-table-frame] [role=region]");
+      expect(await region.evaluate(el => el.scrollWidth - el.clientWidth), lang).toBeLessThanOrEqual(0);
+    }
   });
 
   test("390 px: et telefonvalg fra den slukkede tabel overlever tænding og genindlæsning", async ({ page }) => {
@@ -157,10 +181,20 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     expect(await table.evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  test("tanstack_table_9074 alene tænder ikke rytterranglisten", async ({ page }) => {
+    // Selv et husket ja til ranglisten taber til det friske nej.
+    await page.addInitScript(() => localStorage.setItem("cz-table-standard:rider_rankings", "1"));
+    const table = await openRankings(page, { engine: false, shared: true });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("cz-table-standard:rider_rankings"))).toBeNull();
+    await expect(page.locator("[data-table-engine]")).toHaveCount(0);
+    await expect(table.getByRole("columnheader")).toHaveCount(isPhone(page) ? 4 : 15);
+    if (!isPhone(page)) await expect(page.getByTestId("table-columns-open")).toContainText("2/6");
+  });
+
   test("kontakten slukket: siden tegnes af den gamle tabel som før", async ({ page }) => {
     const prefsLog: UiPrefsLog = { gets: 0, puts: [] };
     const table = await openRankings(page, { engine: false, prefsLog });
-    await expect(page.locator('[data-table-engine="tanstack"]')).toHaveCount(0);
+    await expect(page.locator('[data-table-engine="standard"]')).toHaveCount(0);
     await expect(page.locator("[data-table-frame]")).toHaveCount(0);
     await expect(page.locator("[data-table-rail]")).toHaveCount(0);
     await expect(firstRiderHref(table)).toHaveAttribute("href", "/riders/rider-9329-1");
@@ -175,11 +209,11 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     expect(prefsLog.gets + prefsLog.puts.length).toBe(0);
   });
 
-  test("kontakten tændt: tabellen tegnes af TanstackDataTable (ikke DataTable eller egen tabel)", async ({ page }) => {
+  test("kontakten tændt: tabellen tegnes af StandardDataTable (ikke DataTable eller egen tabel)", async ({ page }) => {
     test.skip(isPhone(page), "telefonen har sin egen test nedenfor");
     const table = await openRankings(page, { engine: true });
 
-    const engine = page.locator('[data-table-engine="tanstack"]');
+    const engine = page.locator('[data-table-engine="standard"]');
     await expect(engine).toHaveCount(1);
     await expect(engine.getByRole("table", { name: "Rytterrangliste" })).toHaveCount(1);
     // Kun ÉN tabel i sidens indhold, og den ligger i TanStack-tabellens ramme.
@@ -207,9 +241,9 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     const frame = page.locator("[data-table-frame]");
     const mode = await frame.getAttribute("data-table-frame");
 
-    // Én linje pr. række: 20 px tekst + 14 px luft + hårstreg (målet er 33 px, se PR'en).
+    // Tabelstandardens rækkehøjde med mus.
     const rowHeights = await table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    expect(Math.max(...rowHeights)).toBeLessThanOrEqual(36);
+    expect(Math.max(...rowHeights)).toBeLessThanOrEqual(33);
     expect(Math.max(...rowHeights) - Math.min(...rowHeights)).toBeLessThanOrEqual(1);
 
     const nation = table.getByRole("columnheader", { name: "Nation", exact: true });
@@ -293,17 +327,17 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
       await expect(sheet.getByText(group, { exact: true }).first()).toBeVisible();
     }
     // Navneblokken er låst; alt andet kan slås til og fra.
-    await expect(sheet.getByRole("button", { name: "Rytter", exact: true })).toBeDisabled();
-    await expect(sheet.getByRole("button", { name: "Nation", exact: true })).toBeDisabled();
-    await sheet.getByRole("button", { name: "Hold", exact: true }).click();
-    await sheet.getByRole("button", { name: "Gule dage", exact: true }).click();
+    await expect(sheet.getByRole("button", { name: "Skjul Rytter", exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "Skjul Nation", exact: true })).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Skjul Hold", exact: true }).click();
+    await sheet.getByRole("button", { name: "Vis Gule dage", exact: true }).click();
     await page.keyboard.press("Escape");
 
     await expect(open).toContainText("15/19");
     await expect(table.getByRole("columnheader", { name: "Hold", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();
     // Kontoen får de skjulte kolonner i tabellens rækkefølge; det gamle enhedsvalg røres ikke.
-    await expect.poll(() => prefsLog.puts.at(-1)?.[ACCOUNT_KEY]).toBe("team,green_days,polka_days,white_days");
+    await expect.poll(() => prefsLog.puts.at(-1)?.[ACCOUNT_KEY]).toBe("team,+yellow_days");
     expect(prefsLog.puts.every((prefs) => Object.keys(prefs).join() === ACCOUNT_KEY)).toBe(true);
     expect(await page.evaluate((key) => window.localStorage.getItem(key), LEGACY_KEY)).toBeNull();
 
@@ -314,7 +348,24 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     // Overskrifterne står med store bogstaver (CSS), så sammenligningen er uden hensyn til det.
     expect(headers.slice(2).map((text) => text.replace(/[^\p{L} ]/gu, "").replace(/\s+/g, " ").trim().toLowerCase()))
       .toEqual(["status", "samlet", "klassikere", "sejre i alt"]);
-    await expect(page.locator('[data-table-engine="tanstack"]')).toHaveCount(1);
+    await expect(page.locator('[data-table-engine="standard"]')).toHaveCount(1);
+  });
+
+  test("Sejre bevarer Overbliks skjulte sejrstal ved et nyt kolonnevalg", async ({ page }) => {
+    test.skip(isPhone(page), "kun computer");
+    const table = await openRankings(page, { engine: true, accountPrefs: { [ACCOUNT_KEY]: "gc_wins" } });
+    const gc = table.getByRole("columnheader", { name: "Samlet", exact: true });
+    const view = page.getByRole("combobox", { name: "Visning", exact: true });
+    await expect(gc).toHaveCount(0);
+    await view.selectOption("wins");
+    await expect(gc).toBeVisible();
+    await page.getByTestId("table-columns-open").click();
+    await page.getByRole("button", { name: "Skjul Hold", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await view.selectOption("overview");
+    await expect(table.getByRole("columnheader", { name: "Point", exact: true })).toBeVisible();
+    await expect(gc).toHaveCount(0);
+    await expect(table.getByRole("columnheader", { name: "Hold", exact: true })).toHaveCount(0);
   });
 
   test("kontakten tændt: det gamle enhedsvalg er startpunktet", async ({ page }) => {
@@ -334,9 +385,9 @@ test.describe("Rytterranglisten bag tanstack_table_9074 (#9329)", () => {
     const table = await openRankings(page, {
       engine: true,
       legacyColumns: { top3: false },
-      accountPrefs: { [ACCOUNT_KEY]: "top10" },
+      accountPrefs: { [ACCOUNT_KEY]: "top10,+yellow_days" },
     });
-    await expect(page.getByTestId("table-columns-open")).toContainText("18/19");
+    await expect(page.getByTestId("table-columns-open")).toContainText("15/19");
     await expect(table.getByRole("columnheader", { name: "Top 3", exact: true })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "Top 10", exact: true })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "Gule dage", exact: true })).toBeVisible();

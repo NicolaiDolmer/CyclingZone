@@ -3,13 +3,10 @@
 // Ren logik uden React, så reglerne kan testes med `node --test`.
 //
 // Siden har to former:
-// - Kontakten `tanstack_table_9074` slukket, eller telefon: som før. Kun de seks
+// - Kontakten `table_rider_rankings_9329` slukket, eller telefon: som før. Kun de seks
 //   valgfri kolonner kan slås til og fra (loadColumnVisibility).
 // - Kontakten tændt på computer: alle kolonner står i kolonnearket i grupper,
 //   og navneblokken (placering, navn og nation) er låst.
-import type { SheetColumn } from "../components/ui/dataTable/tanstackTableModel.ts";
-import { mergeOwnedHiddenColumns, parseHiddenColumns } from "../lib/accountColumnChoice.ts";
-import type { UiPrefKey } from "../lib/userUiPrefs.ts";
 
 type ColumnDef = { key: string; labelKey: string };
 type OptionalColumnDef = ColumnDef & { defaultVisible: boolean };
@@ -75,8 +72,8 @@ export function loadColumnVisibility(storage: Pick<Storage, "getItem"> | null | 
 // ── Tabelstandarden (kontakten tændt, computer) ──────────────────────────────
 
 /** Standarden gælder på computeren. Telefonen tegner D-047-tabellen som før. */
-export function usesTableStandard(engineOn: boolean, isMobile: boolean): boolean {
-  return engineOn && !isMobile;
+export function usesTableStandard(standard: boolean, isMobile: boolean): boolean {
+  return standard && !isMobile;
 }
 
 /** Navneblokken: placering, navn og nation. Står fast og kan ikke slås fra. */
@@ -112,67 +109,7 @@ export const COLUMN_GROUP_LABEL_KEYS: Record<string, string> = {
   [COLUMN_GROUPS.jerseys]: "rankings.columnGroupJerseyDays",
 };
 
-/** Kolonner der kan slås fra (alt undtagen navneblokken). */
-export const HIDEABLE_KEYS: readonly string[] = STANDARD_COLUMNS.filter((c) => !c.locked).map((c) => c.key);
-
 const OPTIONAL_DEFAULTS = new Map(OPTIONAL_COLS.map((c) => [c.key, c.defaultVisible]));
-
-/** Standardvalget: trøjedagene er skjult, alt andet vises (samme som før). */
-export function defaultHiddenColumns(): Set<string> {
-  return new Set(HIDEABLE_KEYS.filter((key) => OPTIONAL_DEFAULTS.get(key) === false));
-}
-
-/**
- * Det gamle valg på enheden som skjulte nøgler. Den gamle nøgle
- * (`cz.riderRankings.columns`, {kolonne: vist}) er startpunktet for kontovalget,
- * så ingen mister et valg, de allerede har truffet. Nøglen skrives ikke længere
- * af kolonnearket; den slukkede side læser og skriver den som før.
- * En kolonne uden gemt valg følger standarden.
- */
-export function readHiddenColumns(storage: Pick<Storage, "getItem"> | null | undefined): Set<string> {
-  const stored = readStoredObject(storage);
-  const hidden = defaultHiddenColumns();
-  if (!stored) return hidden;
-  for (const key of HIDEABLE_KEYS) {
-    const value = stored[key];
-    if (value === true) hidden.delete(key);
-    else if (value === false) hidden.add(key);
-  }
-  return hidden;
-}
-
-/**
- * Kontonøglen for kolonnearkets valg (fælles regel på #9329: `table_hidden_columns_<side>`).
- * Værdien er de SKJULTE nøgler, kommasepareret, som på Rytterdatabasen.
- */
-export const RANKINGS_COLUMN_PREF = "table_hidden_columns_rider_rankings" satisfies UiPrefKey;
-
-/**
- * Det skjulte sæt: kontoens valg, når det kendes (også "" = alle vises);
- * ellers det gamle valg på enheden, læst én gang som startpunkt.
- */
-export function resolveHiddenColumns(
-  known: boolean,
-  stored: string | null | undefined,
-  legacy: ReadonlySet<string>,
-): Set<string> {
-  return known ? parseHiddenColumns(stored, HIDEABLE_KEYS) : new Set(legacy);
-}
-
-/** Flet kun arkets ændringer ind, hvis kontoens valg ankommer efter klikket. */
-export function serializeRankingsHidden(
-  hidden: ReadonlySet<string>,
-  previous: ReadonlySet<string> = new Set(),
-  stored?: string,
-): string {
-  const merged = resolveHiddenColumns(stored !== undefined, stored, previous);
-  for (const key of HIDEABLE_KEYS) {
-    if (previous.has(key) === hidden.has(key)) continue;
-    if (hidden.has(key)) merged.add(key);
-    else merged.delete(key);
-  }
-  return mergeOwnedHiddenColumns(stored, merged, HIDEABLE_KEYS);
-}
 
 /** Kolonnerne i den valgte visning. «Sejre» viser kun navneblokken, status, hold og de tre sejrstal. */
 export function standardColumnKeys(showWins: boolean): string[] {
@@ -185,46 +122,18 @@ export function standardColumnKeys(showWins: boolean): string[] {
  * Kolonnearkets liste for visningen. I «Sejre» er de tre sejrstal låst, for
  * visningen findes kun for at sammenligne dem.
  */
-export function sheetColumns(showWins: boolean, label: (labelKey: string) => string): SheetColumn[] {
+export function rankingStandardColumns(showWins: boolean, label: (labelKey: string) => string) {
   const keys = new Set(standardColumnKeys(showWins));
   return STANDARD_COLUMNS.filter((c) => keys.has(c.key)).map((c) => ({
-    key: c.key,
-    label: label(c.labelKey),
+    // Sejre har tre obligatoriske tal. Brug egne nøgler, så en ændring i
+    // arket ikke sletter Overbliks valg for de samme tal på kontoen.
+    key: showWins && WIN_VIEW_KEYS.includes(c.key) ? `wins.${c.key}` : c.key,
+    sourceKey: c.key,
+    // Placeringen er en del af navnecellen. Nation beholder pladsen EFTER rytteren.
+    slot: c.key === RIDER_COLUMN_KEY ? "name" as const : undefined,
+    sheetLabel: label(c.labelKey),
     group: c.group,
     locked: Boolean(c.locked) || (showWins && WIN_VIEW_KEYS.includes(c.key)),
+    defaultHidden: OPTIONAL_DEFAULTS.get(c.key) === false,
   }));
-}
-
-/**
- * De skjulte kolonner, tabellen får (TanStacks columnVisibility). Tabellen får
- * altid alle kolonner; visningen «Sejre» skjuler resten her, og visningens
- * låste kolonner skjules aldrig.
- */
-export function hiddenInView(hidden: ReadonlySet<string>, showWins: boolean): Set<string> {
-  const sheet = sheetColumns(showWins, (key) => key);
-  const inView = new Set(sheet.map((c) => c.key));
-  const locked = new Set(sheet.filter((c) => c.locked).map((c) => c.key));
-  const out = new Set(STANDARD_COLUMNS.filter((c) => !inView.has(c.key)).map((c) => c.key));
-  for (const key of hidden) if (inView.has(key) && !locked.has(key)) out.add(key);
-  return out;
-}
-
-/**
- * Nyt samlet valg efter en ændring i arket. Arket kender kun visningens
- * kolonner; kolonner uden for visningen beholder deres valg, og visningens
- * låste kolonner beholder det valg, de har i «Overblik».
- */
-export function mergeHiddenFromSheet(
-  current: ReadonlySet<string>,
-  next: ReadonlySet<string>,
-  showWins: boolean,
-): Set<string> {
-  const editable = new Set(
-    sheetColumns(showWins, (key) => key)
-      .filter((c) => !c.locked)
-      .map((c) => c.key),
-  );
-  const merged = new Set([...current].filter((key) => !editable.has(key)));
-  for (const key of next) if (editable.has(key)) merged.add(key);
-  return merged;
 }

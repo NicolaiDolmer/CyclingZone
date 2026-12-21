@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
@@ -29,25 +29,17 @@ import {
   CalendarIcon,
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
-import { SortIndicator, SORT_BUTTON } from "../components/ui/SortableTh.jsx";
-import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
-import { updateUiPref, useUiPref, useUiPrefKnown } from "../lib/userUiPrefs.ts";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { legacyShownMap } from "../lib/tableColumnChoice.ts";
 import {
   WIN_COLS,
   OPTIONAL_COLS,
   WIN_VIEW_KEYS,
   COLUMNS_STORAGE_KEY,
   COLUMN_GROUP_LABEL_KEYS,
-  RANKINGS_COLUMN_PREF,
   RIDER_COLUMN_KEY,
-  hiddenInView,
   loadColumnVisibility,
-  mergeHiddenFromSheet,
-  readHiddenColumns,
-  resolveHiddenColumns,
-  serializeRankingsHidden,
-  sheetColumns,
+  rankingStandardColumns,
   usesTableStandard,
 } from "./riderRankingsColumns.ts";
 
@@ -71,7 +63,8 @@ function deviceStorage() {
   }
 }
 
-const RANK_SLOT = "inline-block w-8 shrink-0 text-end";
+const legacyColumns = legacyShownMap(COLUMNS_STORAGE_KEY);
+const RANK_SLOT = "inline-block min-w-5 me-2 shrink-0 text-end";
 
 // Nation står fast lige efter Rytter. Følg den faktiske bredde, også når
 // søgning, skrifter eller kolonnevalg ændrer den længste synlige navnecelle.
@@ -170,26 +163,8 @@ export default function RiderRankingsPage() {
   const [teamFilter, setTeamFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [colVisible, setColVisible] = useState(() => loadColumnVisibility(deviceStorage()));
-  // #9329 (TASTE P25): tabelstandarden bag `tanstack_table_9074`. Tændt tegner
-  // EngineDataTable den fælles TanstackDataTable; slukket er siden som før.
-  // Standardens kolonner og kolonneark gælder på computeren; telefonen tegner
-  // D-047-tabellen uændret (TanstackDataTable sender selv telefonen dertil).
-  const tableEngine = useTanstackTableEngine();
-  const standard = usesTableStandard(tableEngine.on, isMobile);
-  // Kolonnearkets valg (de skjulte kolonner) gemmes på kontoen (fælles regel på
-  // #9329). Det gamle valg på enheden læses én gang og er startpunktet, indtil
-  // kontoen har et valg. Kontakten slukket eller telefon: intet kald til kontoen.
-  const [storedHidden] = useUiPref(RANKINGS_COLUMN_PREF, "", standard);
-  const hiddenKnown = useUiPrefKnown(RANKINGS_COLUMN_PREF);
-  const [legacyHidden] = useState(() => readHiddenColumns(deviceStorage()));
-  const hiddenCols = useMemo(
-    () => resolveHiddenColumns(hiddenKnown, storedHidden, legacyHidden),
-    [hiddenKnown, storedHidden, legacyHidden],
-  );
-  // Tabellens ramme følger indholdet (P23). Mens der søges, holdes bredden fra
-  // før søgningen, så søgefeltet ikke flytter sig under skrivningen.
-  const fitRef = useRef(/** @type {HTMLDivElement | null} */ (null));
-  const [heldWidth, setHeldWidth] = useState(/** @type {number | null} */ (null));
+  const tableEngine = useTableEngine("rider_rankings");
+  const standard = usesTableStandard(tableEngine.standard, isMobile);
   // #3507 — league_divisions (referencedata: pulje-id → tier/pool_index/label),
   // hentet én gang. Bruges KUN til at slå rytterens team.league_division_id op
   // mod division/pulje-URL-param'ene (resolveDivisionSelectionFromParams) —
@@ -265,17 +240,6 @@ export default function RiderRankingsPage() {
     setView(value);
   }
 
-  function changeSearch(value) {
-    if (!search && value) setHeldWidth(fitRef.current?.offsetWidth ?? null);
-    if (!value) setHeldWidth(null);
-    setSearch(value);
-  }
-
-  function changeHiddenFromSheet(next) {
-    const changed = mergeHiddenFromSheet(hiddenCols, next, showWins);
-    void updateUiPref(RANKINGS_COLUMN_PREF, stored => serializeRankingsHidden(changed, hiddenCols, stored));
-  }
-
   function toggleColumn(key) {
     setColVisible(prev => {
       const next = { ...prev, [key]: !prev[key] };
@@ -287,7 +251,7 @@ export default function RiderRankingsPage() {
   function clearFilters() {
     setOwnerFilter("all");
     setTeamFilter("all");
-    changeSearch("");
+    setSearch("");
     setSearchParams(prev => {
       const params = new URLSearchParams(prev);
       params.delete("division");
@@ -460,7 +424,7 @@ export default function RiderRankingsPage() {
     // Telefon: alle valgfrie kolonner er valgbare i kolonne-arket (det erstatter
     // kolonne-menuen dér); computer: dem kolonne-knappen har slået til.
     // #9329: med tabelstandarden får tabellen alle kolonner og skjuler dem selv
-    // (TanStacks kolonnesynlighed via hiddenColumns).
+    // (defaultHidden og kontoens valg).
     ...(isMobile || standard ? OPTIONAL_COLS : visibleOptionalCols).map(col => ({
       key: col.key,
       ...rankingColumnLabels(t(col.labelKey)),
@@ -470,8 +434,6 @@ export default function RiderRankingsPage() {
     })),
   ];
 
-  // #9329: med tabelstandarden skjuler «Sejre» de øvrige kolonner gennem
-  // hiddenColumns (hiddenInView), ikke ved at tage dem ud af kolonnesættet.
   const visibleColumns = showWins && !standard
     ? columns.filter(col => (
       WIN_VIEW_KEYS.includes(col.key) || ("sticky" in col && col.sticky) || ("fold" in col && col.fold)
@@ -484,24 +446,17 @@ export default function RiderRankingsPage() {
     })
     : columns;
 
-  // Ved 1440 px er der plads til alle standardtal, når sorteringspilen
-  // står under overskriften, og kun overskriften må bryde over flere linjer.
-  const tableColumns = standard ? visibleColumns.map(col => {
-    if (!("numeric" in col && col.numeric)) return { ...col, compact: true };
+  // Giv de lange sammensatte overskrifter et brud mellem ordene (da/nl).
+  const tableColumns = standard ? rankingStandardColumns(showWins, t).map(meta => {
+    const col = columns.find(c => c.key === meta.sourceKey);
+    const parts = meta.sheetLabel.match(/^(.+)(klassement)$/u);
     return {
       ...col,
+      ...meta,
       tight: true,
-      renderHeader: ({ sort, sortDir, onSort }) => (
-        <button
-          type="button"
-          className={`${SORT_BUTTON} relative whitespace-normal text-balance wrap-anywhere hyphens-auto ${sort === col.sortKey ? "text-cz-1" : "hover:text-cz-2"}`}
-          aria-description={t("common:table.sortable")}
-          onClick={() => onSort(col.sortKey)}
-        >
-          {col.header}
-          <SortIndicator active={sort === col.sortKey} dir={sortDir} below />
-        </button>
-      ),
+      header: meta.sheetLabel.length > 12
+        ? <span className="inline-block max-w-[8.5ch] align-bottom hyphens-auto">{parts ? <>{parts[1]}<wbr />{parts[2]}</> : meta.sheetLabel}</span>
+        : col?.header,
     };
   }) : visibleColumns;
 
@@ -510,6 +465,7 @@ export default function RiderRankingsPage() {
   // filter-ikonet og kolonne-valget bag kolonne-knappen. Sæson, antal og
   // "opdateret"-tid står i tællelinjen under tabellen (P9), ikke i en løs linje
   // mellem fanerne og tabellen.
+  const phoneDefaults = showWins ? WIN_VIEW_KEYS : ["points", "total_wins", "prize_earned"];
   const titleBar = {
     page: "rider_rankings",
     compactChoices: true,
@@ -574,20 +530,12 @@ export default function RiderRankingsPage() {
     },
     search: {
       value: search,
-      onChange: e => changeSearch(e.target.value),
+      onChange: e => setSearch(e.target.value),
       placeholder: t("rankings.searchPlaceholder"),
     },
     // Computer: de valgfrie kolonner. Telefon: DataTable bytter selv til sit eget
     // kolonne-ark (tre kolonner + "Fuld tabel").
-    // #9329: med tabelstandarden åbner knappen kolonnearket med alle tabellens
-    // kolonner i grupper (P25 punkt 5); navneblokken er låst.
-    columns: standard ? buildColumnSheet({
-      columns: sheetColumns(showWins, t),
-      hidden: hiddenCols,
-      setHidden: changeHiddenFromSheet,
-      groupLabel: (group) => t(COLUMN_GROUP_LABEL_KEYS[group] ?? "common:table.titleBar.otherGroup"),
-      label: t("rankings.columnsHeading"),
-    }) : showWins ? null : {
+    columns: standard || showWins ? null : {
       label: t("rankings.columnsHeading"),
       count: visibleOptionalCols.length,
       total: OPTIONAL_COLS.length,
@@ -602,21 +550,27 @@ export default function RiderRankingsPage() {
 
   return (
     <div
-      ref={fitRef}
       className={standard ? [
-        "w-fit max-w-full [&_tbody_td]:whitespace-nowrap",
-        "[&_th]:normal-case [&_th]:tracking-normal [&_th.text-right]:min-w-11",
-        "[&_tr>*:nth-child(2)]:left-(--rider-width) [&_tr>*:nth-child(2)]:min-w-0",
+        "[&_th]:normal-case [&_th]:tracking-normal",
+        // Nation følger efter Rytter i dagens rækkefølge. Fast kun på sin oprindelige plads.
+        "[&_th[data-col-key=nation]:nth-child(2)]:left-(--rider-width) [&_th[data-col-key=nation]:nth-child(2)]:z-table-corner",
+        "[&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:sticky [&_td:nth-child(2)]:left-(--rider-width)",
+        "[&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:z-table-col [&_table:has(th[data-col-key=nation]:nth-child(2))_td:nth-child(2)]:bg-cz-card",
       ].join(" ") : undefined}
-      style={standard && heldWidth ? { minWidth: `min(${heldWidth}px, 100%)` } : undefined}
     >
       {!season ? (
         <EmptyState icon={<CalendarIcon size={26} aria-hidden="true" />} title={t("rankings.noActiveSeason")} />
       ) : (
         <EngineDataTable
-          engine={tableEngine}
-          hiddenColumns={standard ? hiddenInView(hiddenCols, showWins) : null}
-          dense={standard}
+          key={standard ? view : undefined}
+          /* Telefonen bruger fortsat DataTable og den eksisterende D-047-nøgle. */
+          engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+          standardProps={{
+            tableId: "rider_rankings",
+            phoneDefaults,
+            legacyColumns,
+            columnGroups: Object.entries(COLUMN_GROUP_LABEL_KEYS).map(([key, label]) => ({ key, label: t(label) })),
+          }}
           label={t("rankings.title")}
           columns={tableColumns}
           rows={filtered}
@@ -633,7 +587,7 @@ export default function RiderRankingsPage() {
                 : null}
             />
           )}
-          mobileDefaults={showWins ? WIN_VIEW_KEYS : ["points", "total_wins", "prize_earned"]}
+          mobileDefaults={phoneDefaults}
           sort={sortKey}
           sortDir={sortAsc ? "asc" : "desc"}
           onSort={handleSort}

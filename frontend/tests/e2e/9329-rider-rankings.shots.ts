@@ -1,6 +1,6 @@
 // #9329: før/efter-billeder og målinger af Rytterranglisten på tabelstandarden.
-// Kører mod et mock-build (VITE_PREVIEW_MOCK=1), hvor kontakten tanstack_table_9074
-// styres af ?tanstackTable=0|1 (preview/betaAccessMock.js). Mockens to ryttere
+// Kører mod et mock-build (VITE_PREVIEW_MOCK=1), hvor kontakten table_rider_rankings_9329
+// styres af ?newTables=off|rider_rankings (preview/betaAccessMock.js). Mockens to ryttere
 // er for få til at vise rul, så scriptet lægger 60 opdigtede ryttere ind foran
 // mockens fetch (kun i denne browser, intet i appens kode). Ingen spillerdata.
 //
@@ -116,8 +116,9 @@ for (const mode of ["before", "after"]) {
           localStorage.setItem("cz_consent_v1", JSON.stringify({ version: 1, necessary: true, analytics: false, marketing: false, decidedAt: "2026-01-01T00:00:00.000Z" }));
         } catch { /* privat tilstand: temaet sættes også efter indlæsning */ }
       }, [theme]);
+      if (mode === "after") await context.addInitScript(() => localStorage.setItem("cz-table-standard:rider_rankings", "1"));
       const page = await context.newPage();
-      await page.goto(`${BASE}/standings?tab=riders&tanstackTable=${mode === "after" ? 1 : 0}`);
+      await page.goto(`${BASE}/standings?tab=riders&newTables=${mode === "after" ? "rider_rankings" : "off"}`);
       await page.locator("table[aria-label] tbody tr").nth(20).waitFor();
       await page.evaluate((t) => {
         if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
