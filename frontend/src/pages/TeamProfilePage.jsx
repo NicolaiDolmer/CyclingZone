@@ -577,7 +577,7 @@ export default function TeamProfilePage() {
                     titleBar: (columns) => (
                       <div className="flex items-center justify-between border-b border-cz-border">
                         {squadPicker && <div className="flex ps-4 py-2.5">{squadPicker}</div>}
-                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0!" />
+                        <TableTitleBar page="team_profile" columns={columns} className="ms-auto border-b-0! [&_[data-testid=table-columns-open]>span:first-of-type]:not-sr-only! [&_[data-testid=table-columns-open]>span:first-of-type]:text-xs" />
                       </div>
                     ),
                   }}

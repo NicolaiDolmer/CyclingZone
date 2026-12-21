@@ -208,6 +208,8 @@ test.describe("computer", () => {
   test("tændt kontakt: «Kolonner N/M» åbner kolonnearket; navnet er låst", async ({ page }) => {
     await openTeamProfile(page, true);
     const open = page.getByTestId("table-columns-open");
+    const label = open.getByText("Kolonner", { exact: true });
+    await expect.poll(async () => (await label.boundingBox())?.width ?? 0).toBeGreaterThan(20);
     const total = (await headerTexts(page)).length;
     expect(total).toBe(6 + ABILITY_KEYS.length);
     await expect(open).toContainText(`${total}/${total}`);
