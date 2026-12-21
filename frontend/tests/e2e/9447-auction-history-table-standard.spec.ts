@@ -546,4 +546,106 @@ test.describe("tællere og beløb følger rækkerne", () => {
     await page.waitForTimeout(1000);
     expect(totalsCalls.length).toBe(6);
   });
+  /** Tallenes kald (købt og solgt), ikke rækkerne og ikke sidens aktive auktioner. */
+  const countTotals = (page: Page) => {
+    const calls: string[] = [];
+    page.on("request", (request) => {
+      const url = request.url();
+      if (request.method() === "GET" && url.includes("/rest/v1/auctions?") && url.includes("status=eq.completed") && !isRowsRequest(url)) calls.push(url);
+    });
+    return calls;
+  };
+  /** Et køb, der sluttede efter siden blev åbnet (nyest af alle). */
+  const addLatePurchase = (data: HistoryData) => {
+    const newest = data.auctions.map((a) => String(a.actual_end)).sort().at(-1)!;
+    const template = data.auctions.find((a) => iBought(a) && a.seller_team_id)!;
+    data.auctions.unshift({
+      ...template,
+      id: "auction-9447-late",
+      actual_end: new Date(Date.parse(newest) + 60_000).toISOString(),
+      rider: { ...template.rider, id: "rider-9447-late", firstname: "Late", lastname: "Buyer" },
+    });
+  };
+  const boughtFilter = (page: Page, n: number) => filterButton(page, new RegExp(`^${DA.history.badgeBought} \\(${n}\\)$`, "i"));
+
+  test("hurtigt skift Alle, Købt, Alle: de seneste rækker henter tallene igen", async ({ page }) => {
+    const data = buildHistory(34);
+    const totalsCalls = countTotals(page);
+    // Købts rækker svarer sent, så Alle overhaler dem.
+    const slowWon = { on: false };
+    await openLoaded(page, true, { delay: (url) => slowWon.on && isRowsRequest(url) && url.includes("current_bidder_id=eq.") ? 1500 : 0 }, data);
+    const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+    await expect.poll(() => totalsCalls.length).toBe(2);
+    addLatePurchase(data);
+    slowWon.on = true;
+    await filterButton(page, /^Købt/i).click();
+    await filterButton(page, /^Alle/i).click();
+    await expect(page.getByRole("link", { name: "Late Buyer" })).toBeVisible();
+    await expect(boughtFilter(page, won + 1)).toBeVisible();
+    await page.waitForTimeout(2000);
+    // Kun det seneste svar (Alle) henter tallene; Købts sene svar kasseres.
+    expect(totalsCalls.length).toBe(4);
+  });
+
+  test("første hentning af rækker fejler: «Prøv igen» henter også tallene igen", async ({ page }) => {
+    const data = buildHistory(34);
+    const totalsCalls = countTotals(page);
+    const rowsFail = { on: true };
+    await openHistory(page, true, { failRows: () => rowsFail.on }, data);
+    const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+    const retry = page.getByRole("button", { name: DA.loadError.retry });
+    await expect(retry).toBeVisible();
+    await expect.poll(() => totalsCalls.length).toBe(2);
+    addLatePurchase(data);
+    rowsFail.on = false;
+    await retry.click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect(boughtFilter(page, won + 1)).toBeVisible();
+    await expect.poll(() => totalsCalls.length).toBe(4);
+  });
+
+  test("fejler genhentningen af tallene, viser siden fejlen med «Prøv igen» i stedet for gamle tal", async ({ page }) => {
+    const data = buildHistory(34);
+    const totalsCalls = countTotals(page);
+    const totalsFail = { on: false };
+    await openLoaded(page, true, { failTotals: () => totalsFail.on }, data);
+    const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+    await expect(boughtFilter(page, won)).toBeVisible();
+    addLatePurchase(data);
+    totalsFail.on = true;
+    await filterButton(page, /^Købt/i).click();
+    const retry = page.getByRole("button", { name: DA.loadError.retry });
+    await expect(page.getByText(DA.loadError.message)).toBeVisible();
+    await expect(retry).toBeVisible();
+    // Ingen gamle tal: filteret med det gamle antal står der ikke længere.
+    await expect(boughtFilter(page, won)).toHaveCount(0);
+    totalsFail.on = false;
+    await retry.click();
+    await expect(boughtFilter(page, won + 1)).toBeVisible();
+    expect(totalsCalls.length).toBeGreaterThanOrEqual(5);
+  });
+
+  test("når jeg forlader siden, starter et sent svar ingen nye kald", async ({ page }) => {
+    const data = buildHistory(34);
+    const after: string[] = [];
+    let left = false;
+    page.on("request", (request) => {
+      const url = request.url();
+      if (!left || request.method() !== "GET") return;
+      if (url.includes("/auction_bids") || (url.includes("/rest/v1/auctions?") && url.includes("status=eq.completed") && !isRowsRequest(url))) after.push(url);
+    });
+    const slow = { on: false };
+    await openLoaded(page, true, { delay: (url) => slow.on && isRowsRequest(url) ? 1500 : 0 }, data);
+    slow.on = true;
+    await filterButton(page, /^Købt/i).click();
+    // Forlad siden i appen (uden genindlæsning), mens rækkerne er på vej.
+    left = true;
+    await page.evaluate(() => {
+      window.history.pushState({}, "", "/patch-notes");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await expect(page).toHaveURL(/\/patch-notes$/);
+    await page.waitForTimeout(2500);
+    expect(after).toEqual([]);
+  });
 });

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "../lib/supabase";
 import { useNavigate, NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -147,7 +147,9 @@ export default function AuctionHistoryPage() {
   // vinder, og `settledRef` husker, hvilket udsnit (hold og periode) og hvilken
   // visning (filter, sortering, side) rækkerne sidst blev hentet til.
   const totalsRequestRef = useRef(0);
-  const settledRef = useRef({ scope: "", view: "" });
+  // Den rækkehentning, der starter sammen med tallene (første visning, ny periode,
+  // «Prøv igen» på siden). Den henter ikke tallene igen; alle andre gør.
+  const concurrentRowsRef = useRef(0);
   // #3401 post-hammerslag-reveal: den auktion hvis budkrig-modal er åben (eller
   // null). Selve bud-listen (MED holdnavne) hentes on-demand ved åbning i
   // stedet for at ligge i bidStats-aggregatet, så siden ikke skal hente hver
@@ -209,10 +211,10 @@ export default function AuctionHistoryPage() {
   }, []);
 
   // Self-purchases count on both sides, without any cash flow (#244).
-  // #9447: `refresh` = tallene hentes igen, fordi rækkerne er hentet igen
-  // (filter, sortering, side). Tallene bliver stående, til de nye er kommet,
-  // og et fejlet genhent beholder dem, i stedet for at hele siden bliver en fejl.
-  const loadTotals = useCallback((refresh) => {
+  // #9447: tallene hentes igen, hver gang rækkerne er hentet igen. De gamle tal
+  // står, til de nye er kommet. Fejler en hentning, viser siden fejlen med
+  // «Prøv igen» i stedet for tal, der ikke passer til rækkerne.
+  const loadTotals = useCallback(() => {
     if (!myTeamId) return;
     const id = ++totalsRequestRef.current;
     const forPeriod = period;
@@ -225,10 +227,7 @@ export default function AuctionHistoryPage() {
       .not("current_bidder_id", "is", null));
     loadHistoryTotals(myTeamId, won, sold).then(
       totals => { if (id === totalsRequestRef.current) setStats({ period: forPeriod, totals }); },
-      () => {
-        if (id !== totalsRequestRef.current) return;
-        setStats(prev => refresh && prev?.period === forPeriod && prev.totals ? prev : { period: forPeriod, error: true });
-      },
+      () => { if (id === totalsRequestRef.current) setStats({ period: forPeriod, error: true }); },
     );
   }, [myTeamId, period, inPeriod, setStats]);
 
@@ -297,15 +296,11 @@ export default function AuctionHistoryPage() {
     // Bud-tallene for de gamle rækker hører ikke til de nye.
     setBidStats({});
     loadBidStats(rows.map(a => a.id), requestId);
-    // #9447: nye rækker til en ny visning henter tallene igen, så en auktion, der
-    // er sluttet, mens siden stod åben, tæller med begge steder. Den første
-    // hentning i et udsnit henter tallene samtidig (effekten under loadTotals).
-    const scope = `${myTeamId}|${period?.from ?? "all"}`;
-    const view = `${filter}|${sort}|${sortDir}|${page}`;
-    const settled = settledRef.current;
-    if (settled.scope === scope && settled.view !== view) loadTotals(true);
-    settledRef.current = { scope, view };
-  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod, period, loadTotals]);
+    // #9447: nye rækker henter tallene igen, så en auktion, der er sluttet, mens
+    // siden stod åben, tæller med begge steder. Hentningen, der startede sammen
+    // med tallene (effekten under loadTotals), henter dem ikke en gang til.
+    if (requestId !== concurrentRowsRef.current) loadTotals();
+  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod, loadTotals]);
 
 
   // #3401 post-hammerslag-reveal: fuld budhistorik MED holdnavne for ÉN
@@ -335,11 +330,20 @@ export default function AuctionHistoryPage() {
   }
 
 
-  // Første hentning og ny periode eller "Prøv igen": samtidig med rækkerne.
+  // Første hentning og ny periode eller "Prøv igen": samtidig med rækkerne. Den
+  // næste rækkehentning er den, der starter sammen med denne.
   useEffect(() => {
     if (!myTeamId || !calendar) return;
-    loadTotals(false);
+    concurrentRowsRef.current = requestRef.current + 1;
+    loadTotals();
   }, [myTeamId, calendar, loadTotals, retry]);
+
+  // #9447: når siden forlades, kasseres svar, der er på vej, så de ikke starter
+  // nye kald (budtal, tallene).
+  useEffect(() => () => {
+    requestRef.current += 1;
+    totalsRequestRef.current += 1;
+  }, []);
 
   useEffect(() => { loadMyTeam(); }, []);
   useEffect(() => { loadAuctions(); }, [loadAuctions]);
