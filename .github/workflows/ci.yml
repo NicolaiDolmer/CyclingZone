@@ -509,6 +509,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Test IndexNow delivery
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/seo/indexnow-submit.test.mjs
+
       - name: Lint frontend
         if: matrix.variant == 'standard'
         run: npm run lint
