@@ -12,6 +12,8 @@ export const config = {
     "/ingest/:path*",
     "/_next/:path*",
     "/landing/:path*",
+    "/guides/getting-started",
+    "/da/guides/kom-i-gang",
     "/how-it-works",
     "/pro-cycling-manager-alternative",
     "/da/saadan-fungerer-det",
