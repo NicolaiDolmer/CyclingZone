@@ -19,7 +19,7 @@
 //      ÉN sæson, og sweepen har nu brugt den
 //
 // ØKONOMI MENS PARKERET (ejer-valg (b) = A med løn, 23/9, #4592): et parkeret
-// hold står økonomisk stille. isParkedTeam nedenfor er den ene definition, og
+// hold står økonomisk stille. isParkedTeam er den ene definition, og
 // economyEngine bruger den to steder:
 //   - processSeasonStart: ingen sponsor (heller ikke faldskærm eller
 //     divisions-tillæg, som begge er sponsor-indtægt) og ingen nye
@@ -34,6 +34,7 @@
 // selectActiveSubscriptionTeamIds) — ingen DB, letter unit-test og genbrug i
 // scripts/parkingDryRun.js (read-only) uden duplikeret udvælgelseslogik.
 
+import { isParkedTeam } from "./isParkedTeam.js";
 import { fillComebackSquad } from "./comebackSquad.js";
 /** @typedef {{
  *   team: Parameters<typeof fillComebackSquad>[0]["team"],
@@ -74,18 +75,7 @@ function isHumanTeam(team) {
   return team?.is_ai === false && !team?.is_bank && !team?.is_test_account;
 }
 
-/**
- * Er holdet parkeret? Den ene definition, som både sweepen og økonomien
- * (economyEngine.processSeasonStart/processTeamSeasonEnd) bruger. Et felt der
- * mangler (fx en select uden parked_at), tæller som ikke parkeret, så en
- * glemt kolonne aldrig stopper sponsor eller bestyrelse for et aktivt hold.
- *
- * @param {{ parked_at?: string|null }|null|undefined} team
- * @returns {boolean}
- */
-export function isParkedTeam(team) {
-  return team?.parked_at != null;
-}
+export { isParkedTeam };
 
 function toIdSet(ids) {
   if (ids instanceof Set) return ids;

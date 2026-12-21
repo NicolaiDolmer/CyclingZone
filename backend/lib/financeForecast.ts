@@ -22,7 +22,7 @@
  */
 
 import { isContractAwaitingRelease } from "./contractOfferEligibility.js";
-import { isParkedTeam } from "./managerParking.js";
+import { isParkedTeam } from "./isParkedTeam.js";
 import {
   buildSponsorStandingsContext,
   computeSponsorForSeason,
