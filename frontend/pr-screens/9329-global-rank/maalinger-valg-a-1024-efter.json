@@ -1,0 +1,16 @@
+{
+  "verdensrangliste-1024-valg-a-efter": {
+    "tabelBredde": 439,
+    "rammeBredde": 439,
+    "vandretRul": false,
+    "pointAfskaaret": 0,
+    "pointCeller": 50,
+    "afkortedeNavne": 7,
+    "pointKolonne": {
+      "x": 598,
+      "y": 296,
+      "w": 82,
+      "h": 401
+    }
+  }
+}
