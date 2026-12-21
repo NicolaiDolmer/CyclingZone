@@ -808,13 +808,30 @@ jobs:
         run: npm run build
 
       - name: Verify static guide destinations before routing traffic (#6583)
+        shell: python
         run: |
-          for route in guides/getting-started da/guides/kom-i-gang; do
-            page=".next/server/app/$route.html"
-            test -s "$page"
-            grep -Fq "<h1" "$page"
-            grep -Fq "href=\"https://cyclingzone.org/$route\"" "$page"
-          done
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Guide(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.canonicals = []
+                  self.has_heading = False
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "h1":
+                      self.has_heading = True
+                  attributes = dict(attrs)
+                  if tag == "link" and "canonical" in (attributes.get("rel") or "").lower().split():
+                      self.canonicals.append(attributes.get("href"))
+
+          for route in ("guides/getting-started", "da/guides/kom-i-gang"):
+              page = Guide()
+              page.feed(Path(f".next/server/app/{route}.html").read_text(encoding="utf-8"))
+              page.close()
+              if not page.has_heading or page.canonicals != [f"https://cyclingzone.org/{route}"]:
+                  raise SystemExit(f"{route}: h1={page.has_heading}, canonical={page.canonicals}")
 
   # #5160 (audit 11/9, fund H1): det TO-BUILD-BEVIS `frontend-build`s
   # markoer-guard ikke kan give. Den bygger EET build UDEN Sentry-
