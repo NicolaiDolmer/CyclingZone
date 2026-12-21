@@ -500,7 +500,8 @@ const CALLSITE_FILES = [
   // source_path "api.academy.release").
   { rel: "../routes/api.js", expectedCalls: 4 },
   { rel: "./transferExecution.js", expectedCalls: 4 },
-  { rel: "./squadEnforcement.js", expectedCalls: 3 },
+  // #9618: squad_auto_sale_atomic bogfører salget i SQL. Audit testes i auctionNoFall9390.pglite.
+  { rel: "./squadEnforcement.js", expectedCalls: 2 },
   { rel: "./prizePayoutEngine.js", expectedCalls: 1 },
   // #2302: repayLoan's callsite moved from incrementBalanceWithAudit to the
   // atomic repay_loan_atomic RPC (database/2026-07-10-repay-loan-atomic.sql).
