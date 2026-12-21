@@ -15,7 +15,7 @@ import { seasonReferenceYear } from "../lib/riderAge.js";
 import { formatNumber, formatDate } from "../lib/intl";
 import {
   Card, Button, EmptyState, ErrorState, GavelIcon, FlameIcon,
-  PageHeader, Section, SkeletonLines,
+  PageHeader, Section, Segmented, SkeletonLines,
   ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon,
 } from "../components/ui";
 import Badge from "../components/ui/Badge.tsx";
@@ -459,7 +459,7 @@ export default function AuctionHistoryPage() {
       render: (a) => {
         const when = timeAgo(a.actual_end, t, { withYear: !isMobile || selected === "all", language: i18n.language });
         return when
-          ? <span className={`${isMobile ? "inline-block max-w-14 whitespace-normal " : legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
+          ? <span className={`${isMobile ? "inline-block w-12 whitespace-normal " : legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
           : <span className={MISSING}>{t("history.noEndTime")}</span>;
       },
     },
@@ -647,7 +647,7 @@ export default function AuctionHistoryPage() {
           <EngineDataTable
             engine={tableEngine}
             hiddenColumns={standard ? hiddenColumns : null}
-            titleBar={isMobile ? control => <HistoryControls modes={modes} columns={control} /> : standard ? { page: "auction-history", columns: columnSheet } : null}
+            titleBar={isMobile ? control => <HistoryControls modes={modes} columns={control} /> : standard ? { page: "auction-history", columns: columnSheet, trailing: <Segmented {...modes} /> } : null}
             dense={standard}
             className={standard ? STANDARD_ROW_CLASS : isMobile ? "[&_tbody_td]:py-1 [&_tbody_td]:h-[53px] [&_[data-name-stack]]:block" : undefined}
             label={t("common:nav.item.auctions")}
@@ -668,7 +668,7 @@ export default function AuctionHistoryPage() {
             // Som Transfers: med en handlingskolonne blandt de tre skal navnet
             // kunne gå ned til 80 px, for at tabellen holder sig inden for 390 px.
             mobileNameMinClass="min-w-20"
-            viewModes={isMobile ? null : modes}
+            viewModes={legacy ? modes : null}
             count={!fetching && auctions.length > 0 ? t("auctions:list.countLine", { shown: auctions.length, total }) : null}
             empty={fetching ? (
               <div aria-busy="true"><SkeletonLines lines={6} /></div>

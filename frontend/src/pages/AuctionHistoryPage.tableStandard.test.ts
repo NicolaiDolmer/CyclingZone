@@ -46,7 +46,7 @@ test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   assert.match(call, /sort=\{sort\}/);
   assert.match(call, /sortDir=\{sortDir\}/);
   assert.match(call, /onSort=\{handleSort\}/);
-  assert.match(call, /titleBar=\{isMobile .+ : standard \? \{ page: "auction-history", columns: columnSheet \} : null\}/, "«Kolonner N/M» står i den fælles titellinje");
+  assert.match(call, /titleBar=\{isMobile .+ : standard \? \{ page: "auction-history", columns: columnSheet, trailing: <Segmented .*\/> \} : null\}/, "«Kolonner N/M» står i den fælles titellinje");
   assert.match(code, /buildColumnSheet\(\{/, "kolonnearket bygges af den fælles buildColumnSheet");
   assert.doesNotMatch(code, /localStorage|cz:table-cols/, "siden må ikke gemme sit eget kolonnevalg ved siden af");
   // Ingen ny kontonøgle fra denne side: valget lever i sidens egen tilstand.
@@ -118,7 +118,7 @@ test("sidehovedet har én stille grå knap til de aktive auktioner (ingen guldto
 });
 
 test("samme filtre i computerens Segmented og telefonens titellinje", () => {
-  assert.match(tableCall(), /viewModes=\{isMobile \? null : modes\}/);
+  assert.match(tableCall(), /viewModes=\{legacy \? modes : null\}/);
   assert.match(tableCall(), /<HistoryControls modes=\{modes\}/);
   assert.match(code, /value: filter,\s+onChange: setFilter,/);
   for (const key of ["filterAll", "filterBought", "filterSold"]) assert.ok(code.includes("history." + key));
