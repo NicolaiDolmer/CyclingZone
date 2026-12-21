@@ -1245,11 +1245,12 @@
       "protect": "trabajar o atacar",
       "all_out": "a tope"
     },
+    "whyTtt": { "protect": "Mismo efecto que Normal en la contrarreloj por equipos." },
     "byRole": {
       "protect": {
-        "work": { "step": "Trabajar", "why": "Rueda para el jefe de filas. Fatiga real.", "today": "trabaja para el jefe de filas" },
+        "work": { "step": "Trabajar", "why": "Rueda para el jefe de filas. Fatiga real.", "whyOrders": "Ayuda a aguantar más en las subidas. Gasta más fuerzas.", "today": "trabaja para el jefe de filas" },
         "follow": { "step": "Seguir los ataques", "why": "Responde a cada ataque. Cuesta más fuerzas.", "today": "sigue los ataques" },
-        "free": { "step": "Correr a la ofensiva", "why": "Aprieta en las subidas y en el final.", "today": "corre a la ofensiva" }
+        "free": { "step": "Correr a la ofensiva", "why": "Aprieta en las subidas y en el final.", "whyOrders": "Aprieta en las subidas y en el final. La fuga temprana pide una orden.", "today": "corre a la ofensiva" }
       }
     },
     "roleWord": {

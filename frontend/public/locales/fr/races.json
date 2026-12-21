@@ -1245,11 +1245,12 @@
       "protect": "travailler ou attaquer",
       "all_out": "à fond"
     },
+    "whyTtt": { "protect": "Même effet que Normal en contre-la-montre par équipes." },
     "byRole": {
       "protect": {
-        "work": { "step": "Travailler", "why": "Roule pour le leader. Vraie fatigue.", "today": "travaille pour le leader" },
+        "work": { "step": "Travailler", "why": "Roule pour le leader. Vraie fatigue.", "whyOrders": "Aide à tenir plus longtemps dans les côtes. Coûte plus d'énergie.", "today": "travaille pour le leader" },
         "follow": { "step": "Suivre les attaques", "why": "Répond à chaque attaque. Coûte plus de jambes.", "today": "suit les attaques" },
-        "free": { "step": "Rouler à l'offensive", "why": "Met la pression dans les montées et au final.", "today": "roule à l'offensive" }
+        "free": { "step": "Rouler à l'offensive", "why": "Met la pression dans les montées et au final.", "whyOrders": "Durcit les montées et le final. L'échappée matinale demande un ordre.", "today": "roule à l'offensive" }
       }
     },
     "roleWord": {

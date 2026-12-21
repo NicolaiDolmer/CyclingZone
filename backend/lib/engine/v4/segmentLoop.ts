@@ -28,6 +28,7 @@
 // genberegnes fortsat kun pr. segment, ikke pr. sub-tick.
 
 import type {
+  ChaseEvidence8824,
   Entrant,
   EngineState,
   EngineTuning,
@@ -46,6 +47,8 @@ import type {
   Weather,
 } from "./types.ts";
 import { boundRngFor, segmentRngFor } from "./rng.ts";
+import { chaseEvidence8824 } from "./mechanics/chaseEvidence8824.ts";
+import type { ValleyChase7645 } from "./mechanics/timeModel.ts";
 import { reconcileDescentCrossings } from "./mechanics/descentCrossing.ts";
 import { beginGroupClock, replaceTraversal, projectGroupClock, projectRelativeArrivals, GROUP_CLOCK_CONTACT_EPSILON } from "./groupClock.ts";
 import { planSharedDescentTravel } from "./mechanics/sharedGroupTime.ts";
@@ -767,6 +770,8 @@ function rebaselineGroups(groups: RaceGroup[]): RaceGroup[] {
 export type SegmentLoopResult = {
   state: EngineState;
   timeline: TimelineEvent[];
+  // Kun den lokale prøve. Fravær = ingen dokumentation, tom liste = ingen udførte dalføringer.
+  chaseEvidence8824?: ChaseEvidence8824[];
   groupSnapshots: SegmentGroupSnapshot[];
   // #5578 (ADDITIVT): gruppe-billedet omkring finalen, til udbrudsankeret
   // (groups.isBreakawayWin). Intern: indgaar ikke i StageOutput. null naar
@@ -834,6 +839,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   const finalClimbStart = finalClimbStartIndex(route.segments);
   // #7645 (KUN kontakten hilly_selection_8799, slukket): dalens selektion paa kuperet og mellembjerg.
   const valleySelection7645 = valleySelection7645For(input, route.profile_type);
+  const evidence: ChaseEvidence8824[] | undefined = valleySelection7645 && input.chase_evidence_8824 === true ? [] : undefined;
   let entrantsById: Record<string, Entrant> = {};
   for (const entrant of startlist) entrantsById[entrant.rider_id] = entrant;
   // #7003 (KUN s5_profiles_v3, slukket): etapeplanen langs ruten (lib/stagePlanEngine.ts). Uden plan: null, loopet uroert.
@@ -914,6 +920,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     const segmentEventStart = segmentIndex === 0 ? 0 : timeline.length;
     const entryFrontSeconds = frontElapsedSeconds;
     const entryGroupsForPlace = state.groups;
+    const workBefore = state.valley_work_km_7645;
+    let valleyChases: readonly ValleyChase7645[] | undefined;
     const regroupCatches = new Set<TimelineEvent>();
     const noteSegmentEvents = (events: readonly TimelineEvent[]) => {
       if (!preciseContact) return;
@@ -990,7 +998,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       // #6200 (KUN official_times_v3): ingen dal paa stykket efter nedkoerslen mod maal (se nedenfor).
       if (!runInAfterFinishDescent && valleySelection7645 && ordersGcV3) {
         // #7645 (KUN kontakten, slukket): raekkevidden mod forgruppen + jagten med en aarsag.
-        const valley = valleySelectionTempo7645({ groups: state.groups, tempoByGroup, segments, segmentIndex, incidentChasers: state.incident_chasers, entrants: entrantsById, riders: state.riders, finaleType: route.finale_type, profileType: route.profile_type, workKm: state.valley_work_km_7645, t: loopTimeModel });
+        const valley = valleySelectionTempo7645({ groups: state.groups, tempoByGroup, segments, segmentIndex, incidentChasers: state.incident_chasers, entrants: entrantsById, riders: state.riders, finaleType: route.finale_type, profileType: route.profile_type, workKm: workBefore, t: loopTimeModel, collectEvidence: !!evidence });
+        if (evidence && valley.chases.length) valleyChases = valley.chases;
         tempoByGroup = valley.tempo;
         if (valley.workKm !== state.valley_work_km_7645 && valley.workKm !== undefined) state = { ...state, valley_work_km_7645: valley.workKm };
       } else if (!runInAfterFinishDescent) tempoByGroup = valleyRegroupTempoV3(state.groups, tempoByGroup, segments, segmentIndex, state.incident_chasers, loopTimeModel);
@@ -1008,11 +1017,20 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
         tempoByGroup = new Map([...tempoByGroup].map(([id,tempo])=>[id,{...tempo,dtSeconds:durations.get(id)??tempo.dtSeconds}]));
       }
     }
+    const workedAtFront = valleyChases ? new Map<string, string>() : undefined;
     let nextRiders: Record<string, RiderState> = { ...state.riders };
     for (const group of state.groups) {
       const tempo = tempoByGroup.get(group.id);
       if (!tempo) continue;
       const patch = tickGroupRiders(group, state.riders, entrantsById, segment, tempo, tuning, sharedGroupTime, effortCostTuningFor(rulesRevision));
+      // #8824: både en ny bogføring og et gennemført tick i front i den rigtige gruppe.
+      if (workedAtFront) {
+        for (const id of tempo.frontRiderIds) {
+          if (patch[id]?.status === "racing" && (state.valley_work_km_7645?.[id] ?? 0) > (workBefore?.[id] ?? 0)) {
+            workedAtFront.set(id, group.id);
+          }
+        }
+      }
       nextRiders = { ...nextRiders, ...patch };
     }
     // #8828: reservens pris for tillaegget (kun ryttere med et aktivt "Angrib paa"). Tom reserve = 0.
@@ -1066,7 +1084,11 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
           const wprimeAfter = group.rider_ids.filter((id) => patch[id]).map((id) => patch[id].wprime);
           holdsPace = incidentChaseHoldsPace(isIncidentChasePacedSegment(segment.kind), wprimeAfter);
           // Braendt ud: hans eget solo-tick (herover) staar ved magt.
-          if (holdsPace) state = { ...state, riders: { ...state.riders, ...patch } };
+          if (holdsPace) {
+            state = { ...state, riders: { ...state.riders, ...patch } };
+            // Om-tick på hjul erstatter det første tick, også i observationen.
+            if (workedAtFront) for (const id of Object.keys(patch)) workedAtFront.delete(id);
+          }
         }
         const dtSeconds = incidentChaseDtSeconds({
           mode,
@@ -1422,6 +1444,14 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     // 5. Snapshot pr. segment (beslutning 20).
     groupSnapshots.push(buildGroupSnapshot(segment.to_km, mergedGroups));
     snapshotFrontSeconds.push(frontElapsedSeconds); // #8737: tal laeses, intet skrives
+    if (evidence && valleyChases && workedAtFront) {
+      const observation = chaseEvidence8824({
+        segment, segmentIndex, chases: valleyChases, workedAtFront, entrants: entrantsById,
+        entry: { groups: entryGroupsForPlace.filter(g => !isRetiredGroup(g, ridersBeforeTick)), frontSeconds: entryFrontSeconds },
+        exit: { groups: timelineGroups, frontSeconds: frontElapsedSeconds },
+      });
+      if (observation) evidence.push(observation);
+    }
   }
 
   // Tid-tildeling: rent gruppe-princip (mor-spec SS3.2).
@@ -1429,5 +1459,5 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   if (stagePlan) state = { ...state, stage_plan_efforts: stagePlanFinalEfforts(stagePlan), stage_plan_load_efforts: stagePlanLoadEfforts(stagePlan) }; // #7003: juryen + traetheden
   if (dayForm6649On(input)) timeline.push(...dayForm6649Events(startlist, route, seed, tuning)); // #6649: "havde en daarlig dag", ved maal
 
-  return { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds };
+  return { state, timeline, groupSnapshots, finaleTrace, snapshotFrontSeconds, ...(evidence ? { chaseEvidence8824: evidence } : {}) };
 }

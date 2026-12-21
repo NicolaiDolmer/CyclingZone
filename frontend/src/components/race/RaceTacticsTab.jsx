@@ -212,7 +212,12 @@ function IntentionChip({ t, effort, isDefault, role, muted = false, showCost = f
 }
 
 // Den udfoldede vælger: ét trin pr. linje, én sætning i ord, ingen tal.
-function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disabled, onPick, timeTrial = false, showCost = false, blockedFor = /** @type {(step: string) => string | null} */ (() => null) }) {
+function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disabled, onPick, timeTrial = false, teamTimeTrial = false, ordersGc = false, showCost = false, blockedFor = /** @type {(step: string) => string | null} */ (() => null) }) {
+  // #8355: før ordrereglerne kunne en fri rytter stadig prøve morgenudbruddet på dette trin.
+  const usesOrdersCopy = ordersGc && PROTECT_VARIANT[role] !== "follow";
+  const whyProtect = teamTimeTrial
+    ? t("intention.whyTtt.protect")
+    : protectText(t, role, usesOrdersCopy ? "whyOrders" : "why");
   return (
     <div data-testid="intention-picker" className="rounded-cz border border-cz-border bg-cz-card overflow-hidden">
       <div className="flex items-baseline justify-between gap-3 px-3.5 py-2 border-b border-cz-border">
@@ -244,7 +249,7 @@ function IntentionPicker({ t, riderName, role, scopeLabel, steps, value, disable
               {showCost && <CostWord t={t} word={effortCostWord(step)} testId="intention-step-cost" />}
             </span>
             <span className="text-xs text-cz-2 basis-full sm:basis-auto ps-[26px] sm:ps-0">
-              {step === "protect" ? protectText(t, role, "why") : step === "save" && timeTrial ? t("intention.whyItt.save") : t(`intention.why.${step}`)}
+              {step === "protect" ? whyProtect : step === "save" && timeTrial ? t("intention.whyItt.save") : t(`intention.why.${step}`)}
             </span>
             {blocked ? (
               <span className="text-3xs text-cz-3 basis-full sm:basis-auto ps-[26px] sm:ps-0 sm:ms-auto">{t(blocked)}</span>
@@ -1859,6 +1864,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                           scopeLabel={scopeLabel}
                           steps={steps}
                           timeTrial={isIndividualTimeTrialProfile(stageProfileType)}
+                          teamTimeTrial={stageProfileType === "ttt"}
+                          ordersGc={ordersGc}
                           showCost={ready7864}
                           value={effortFor(rider)}
                           disabled={saving}
@@ -1919,6 +1926,8 @@ export default function RaceTacticsTab({ raceId, profileByStage = {}, showOrders
                     scopeLabel={scopeLabel}
                     steps={steps}
                     timeTrial={isIndividualTimeTrialProfile(stageProfileType)}
+                    teamTimeTrial={stageProfileType === "ttt"}
+                    ordersGc={ordersGc}
                     showCost={ready7864}
                     value={effortFor(rider)}
                     disabled={saving}

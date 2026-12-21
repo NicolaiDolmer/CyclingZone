@@ -32,6 +32,8 @@ import { v6FilmStartKm, v6ResultsSeen } from "./v6StoryExtrasModel.ts"; // #8383
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
+import { chaseDetail, chaseLines, withChaseLines } from "./chaseFilmModel.ts";
+import { chaseClock, ChaseGroup, ChaseReportLine } from "./ChaseReport.tsx";
 import AttackStoryReportLine, {
   atAttackCursor, attackCheckpoints, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackSummaryLines, attackTeams,
   isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine,
@@ -197,7 +199,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // resultatet allerede set i fanen (og skjoldet slukket), åbner den i mål med alt under sig.
   const [km, setKm] = useState(() => v6FilmStartKm({ distanceKm: D, spoilerActive: spoiler.active, resultsSeen }));
   const [playing, setPlaying] = useState(false);
-  const [attackCursor, setAttackCursor] = useState<PassageCursor | null>(null);
+  const [passageCursor, setPassageCursor] = useState<PassageCursor | null>(null);
   useEffect(() => {
     if (!playing) return undefined;
     const step = v6PlayStep(D);
@@ -217,11 +219,13 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // #8343: mellemtiderne er linjer i det ene referat. Med skjoldet står de ikke (som før): de følger
   // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
   const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);
-  const lines = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => {
+  const turns = useMemo(() => timeTrial ? [] : chaseLines(narrative.events, cast, timelineVersion, D), [timeTrial, narrative.events, cast, timelineVersion, D]);
+  const uncombined = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => {
     const baseLines = attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : highlights;
     const withSplits = v6WithSplitLines(baseLines, splitLines);
     return attackStoryOn === false ? withSplits : reportLinesWithAttackStory(withSplits, attackStory);
   }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, splitLines]);
+  const lines = useMemo(() => withChaseLines(uncombined, turns), [uncombined, turns]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }
@@ -230,16 +234,16 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   }, [spoiler, km, D]);
 
   function togglePlay() {
-    setAttackCursor(null);
+    setPassageCursor(null);
     if (playing) { setPlaying(false); return; }
     // Reduceret bevægelse: Afspil hopper til næste kapitel i stedet for at rulle.
     if (prefersReducedMotion()) { setKm(v6NextChapter(chapters, km)?.km ?? D); return; }
     if (km >= D) setKm(0);
     setPlaying(true);
   }
-  const jump = (to: number, attack: PassageCursor | null = null) => {
+  const jump = (to: number, passage: PassageCursor | null = null) => {
     setPlaying(false);
-    setAttackCursor(attack);
+    setPassageCursor(passage);
     setKm(Math.max(0, Math.min(D, to)));
   };
 
@@ -250,17 +254,21 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
     return t(`raceFilm:chapter.${c.kind}`);
   };
   // Et klik på en tidligere observation kan blive på samme vejpunkt.
-  const selected = attackCursor?.km === km && attackStoryOn ? attackCursor : null;
+  const selected = passageCursor?.km === km && lines.some(l => l.id === passageCursor.id)
+    ? passageCursor : null;
   const knownTime = selected?.known_time;
   const reached = v6VisibleLines(lines, km);
   const visible = atAttackCursor(reached, selected);
+  const visibleTurns = visible.filter(l => l.kind === "chase8824");
   const current = selected ?? v6CurrentLine(lines, km);
   const ahead = visible.length < reached.length || v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
   const groups = useMemo(() => {
     if (!story.precise_times || timeTrial || km >= D) return [];
     const original = replayGroupsAt(story, frames, km, cast);
-    const at = attackStoryOn ? attackGroupsAt(story, original, groupFrames, km, knownTime, cast.mine) : original;
+    const at = attackStoryOn || knownTime != null
+      ? attackGroupsAt(story, original, groupFrames, km, knownTime, cast.mine)
+      : original;
     // Før et split kan interpolation mod næste passage give hele feltet
     // et efterslæb til en front, der endnu ikke er dannet (#8846).
     if (attackStoryOn && at.length === 1 && story.field_count != null && at[0].size === story.field_count && !at[0].front) {
@@ -334,22 +342,25 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
           )}
           {shown.length > 0 && (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-6 p-0 @xl:grid-cols-2">
-              {shown.map((g) => (
-                <li key={g.groupId} className="flex min-h-11 items-center gap-2.5 border-t border-cz-border py-1.5">
-                  <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm font-semibold text-cz-1">
-                      {g.peloton ? t("stagePageV2.story.group.peloton") : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 })}
+              {shown.map((g) => {
+                const turn = chaseDetail(visibleTurns, g, km);
+                return (
+                  <ChaseGroup key={g.groupId} line={turn} onOpen={() => setPlaying(false)}>
+                    <span className={`block h-2.5 w-2.5 flex-none rounded-full ${g.front ? "bg-cz-accent" : "bg-cz-1"} ${g.mine.length ? "ring-2 ring-cz-1 ring-offset-2 ring-offset-cz-card" : ""}`} aria-hidden="true" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-semibold text-cz-1">
+                        {g.peloton ? t("stagePageV2.story.group.peloton") : namesList(g.riderIds, cast, 2, g.size) || t("stagePageV2.story.group.riders", { count: g.size ?? 0 })}
+                      </span>
+                      <span className="truncate text-2xs text-cz-2">
+                        {g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : ""}
+                      </span>
                     </span>
-                    <span className="truncate text-2xs text-cz-2">
-                      {g.mine.length ? `${t("stagePageV2.story.you")}: ${namesList(g.mine, cast, 2)}` : g.size ? t("stagePageV2.story.group.riders", { count: g.size }) : ""}
+                    <span className="flex-none font-data text-sm font-semibold tabular-nums text-cz-1">
+                      {g.front ? t("stagePageV2.story.group.leads") : `+${turn?.frontGap != null ? chaseClock(turn.frontGap) : formatClock(g.gapS)}`}
                     </span>
-                  </span>
-                  <span className="flex-none font-data text-sm font-semibold tabular-nums text-cz-1">
-                    {g.front ? t("stagePageV2.story.group.leads") : `+${formatClock(g.gapS)}`}
-                  </span>
-                </li>
-              ))}
+                  </ChaseGroup>
+                );
+              })}
               {rest && (
                 <li className="flex min-h-11 items-center border-t border-cz-border py-1.5 text-xs tabular-nums text-cz-2 @xl:col-span-2">
                   {t("stagePageV2.story.group.rest", { groups: rest.groups, riders: rest.riders, min: formatClock(rest.minGap), max: formatClock(rest.maxGap) })}
@@ -370,7 +381,9 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
             <p className="m-0 border-t border-cz-border py-3 text-sm text-cz-2">{t("raceFilm:report.empty")}</p>
           ) : (
             <ol className="m-0 list-none p-0">
-              {visible.map((l) => (isAttackStoryLine(l)
+              {visible.map((l) => (l.kind === "chase8824"
+                ? <ChaseReportLine key={l.id} line={l} current={current?.id === l.id} onJump={() => jump(l.km, l.known_time == null ? null : l)} />
+                : isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
                 ? <SplitTimeReportLine key={l.id} line={l} selectedTime={selected?.km === l.km ? knownTime : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, l.time == null ? null : { km: l.km, id: l.id, known_time: l.time })} />

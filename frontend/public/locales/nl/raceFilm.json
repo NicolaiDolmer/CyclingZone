@@ -10,6 +10,19 @@
     "chase": "De achtervolging",
     "finale": "Finale"
   },
+  "chase8824": {
+    "chaseOne": "{riders} heeft een beurt op kop genomen in de achtervolgende groep.",
+    "chaseMany": "{riders} hebben beurten op kop genomen in de achtervolgende groep.",
+    "defendOne": "{riders} heeft een beurt op kop genomen in de groep voor de achtervolgers.",
+    "defendMany": "{riders} hebben beurten op kop genomen in de groep voor de achtervolgers.",
+    "gapToNext": "Het gat naar de volgende groep vooruit ging van {from} naar {to}.",
+    "gapStable": "Het gat met de dichtstbijzijnde groep vooraan blijft gelijk op {to}.",
+    "gapAt": "Gemeten bij {km} km",
+    "front": "{gap} op de leidende groep",
+    "threat": "{threats} vormt een bedreiging in het algemeen klassement en de ploeg van {rider} reageert.",
+    "threatMany": "{threats} vormen een bedreiging in het algemeen klassement en de ploeg van {rider} reageert.",
+    "evidence": "Bekijk tijdsverschillen en kopbeurten van de groep"
+  },
   "report": {
     "title": "Wat er gebeurde",
     "meta": "Klik op een regel om te springen",

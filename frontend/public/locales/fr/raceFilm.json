@@ -10,6 +10,19 @@
     "chase": "La poursuite",
     "finale": "Final"
   },
+  "chase8824": {
+    "chaseOne": "{riders} a pris un relais dans le groupe de poursuite.",
+    "chaseMany": "{riders} ont pris des relais dans le groupe de poursuite.",
+    "defendOne": "{riders} a pris un relais dans le groupe devant les poursuivants.",
+    "defendMany": "{riders} ont pris des relais dans le groupe devant les poursuivants.",
+    "gapToNext": "L'écart avec le groupe suivant devant est passé de {from} à {to}.",
+    "gapStable": "L'écart avec le groupe le plus proche devant reste stable à {to}.",
+    "gapAt": "Mesuré à {km} km",
+    "front": "{gap} sur le groupe de tête",
+    "threat": "{threats} menace au classement général et l'équipe de {rider} réagit.",
+    "threatMany": "{threats} menacent au classement général et l'équipe de {rider} réagit.",
+    "evidence": "Voir les écarts et les relais du groupe"
+  },
   "report": {
     "title": "Ce qui s'est passé",
     "meta": "Cliquez sur une ligne pour y aller",

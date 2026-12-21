@@ -10,6 +10,19 @@
     "chase": "Jagten",
     "finale": "Finalen"
   },
+  "chase8824": {
+    "chaseOne": "{riders} har taget en føring i jagtgruppen.",
+    "chaseMany": "{riders} har taget føringer i jagtgruppen.",
+    "defendOne": "{riders} har taget en føring i gruppen foran jagtgruppen.",
+    "defendMany": "{riders} har taget føringer i gruppen foran jagtgruppen.",
+    "gapToNext": "Afstanden til næste gruppe foran gik fra {from} til {to}.",
+    "gapStable": "Afstanden til nærmeste gruppe foran står fast på {to}.",
+    "gapAt": "Målt ved {km} km",
+    "front": "{gap} til den førende gruppe",
+    "threat": "{threats} truer i det samlede klassement, og holdet omkring {rider} reagerer.",
+    "threatMany": "Holdet omkring {rider} reagerer på truslen fra {threats} i det samlede klassement.",
+    "evidence": "Vis gruppens tidsafstande og føringer"
+  },
   "report": {
     "title": "Det skete",
     "meta": "Klik på en linje for at hoppe dertil",

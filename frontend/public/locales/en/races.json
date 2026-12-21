@@ -1226,11 +1226,12 @@
       "protect": "work or attack",
       "all_out": "all out"
     },
+    "whyTtt": { "protect": "Same effect as Normal in a team time trial." },
     "byRole": {
       "protect": {
-        "work": { "step": "Work", "why": "Rides for the leader. Real fatigue.", "today": "works for the leader" },
+        "work": { "step": "Work", "why": "Rides for the leader. Real fatigue.", "whyOrders": "Helps you hang on longer on the climbs. Costs more energy.", "today": "works for the leader" },
         "follow": { "step": "Follow the moves", "why": "Answers every attack. Costs more legs.", "today": "follows the moves" },
-        "free": { "step": "Ride aggressively", "why": "Presses on the climbs and in the finale.", "today": "rides aggressively" }
+        "free": { "step": "Ride aggressively", "why": "Presses on the climbs and in the finale.", "whyOrders": "Pushes on climbs and in the finale. The early break needs an order.", "today": "rides aggressively" }
       }
     },
     "roleWord": {

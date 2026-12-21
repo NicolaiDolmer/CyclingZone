@@ -1226,11 +1226,12 @@
       "protect": "arbejd eller angrib",
       "all_out": "alt ud"
     },
+    "whyTtt": { "protect": "I holdtidskørsel virker det som Normal." },
     "byRole": {
       "protect": {
-        "work": { "step": "Arbejd", "why": "Kører for lederen. Rigtig træthed.", "today": "arbejder for lederen" },
+        "work": { "step": "Arbejd", "why": "Kører for lederen. Rigtig træthed.", "whyOrders": "Hjælper dig med at hænge på længere opad. Koster flere kræfter.", "today": "arbejder for lederen" },
         "follow": { "step": "Følg angrebene", "why": "Svarer på hvert angreb. Koster flere kræfter.", "today": "følger angrebene" },
-        "free": { "step": "Kør offensivt", "why": "Presser på stigningerne og i finalen.", "today": "kører offensivt" }
+        "free": { "step": "Kør offensivt", "why": "Presser på stigningerne og i finalen.", "whyOrders": "Presser på stigningerne og i finalen. Tidligt udbrud kræver en ordre.", "today": "kører offensivt" }
       }
     },
     "roleWord": {
