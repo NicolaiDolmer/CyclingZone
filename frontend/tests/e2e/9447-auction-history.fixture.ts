@@ -16,7 +16,7 @@ export const OWN_TEAM = { id: "team-e2e", name: "E2E Racing" };
 const TEAMS = [
   { id: "team-rival-9447", name: "Regression VC" },
   { id: "team-north-9447", name: "Northwind Cycling" },
-  // Et langt holdnavn: det skal afkortes med hele navnet i tooltippen.
+  // Et langt holdnavn: hele navnet skal kunne læses på computer.
   { id: "team-long-9447", name: "Royal Atlantic Coast Development Squad" },
   { id: "team-harbor-9447", name: "Harbor Wheelers" },
 ];

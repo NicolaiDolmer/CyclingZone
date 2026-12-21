@@ -165,40 +165,29 @@ test.describe("computer", () => {
     expect(await button.evaluate((b) => Boolean(b.closest("td")!.querySelector('a[href^="/riders/"]')))).toBe(true);
   });
 
-  test("slukket kontakt: Bud viser antal bud og antal hold, og datoen har årstal, som på main", async ({ page }) => {
-    await openLoaded(page, false);
-    const headers = await headerTexts(page);
-    const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tidspunkt"));
-    const rows = bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE);
-    for (const a of rows) {
-      const [bidsText, timeText] = cells[riderName(a)];
-      const { bids, teams } = bidStatsOf(a);
-      if (bids > 0) {
-        expect(bidsText, riderName(a)).toBe(`${bids} bud ${teams} hold`);
-      } else {
-        expect(bidsText, riderName(a)).toBe(DA.history.noBids);
+  for (const enabled of [false, true]) {
+    test(`Bud viser antal bud og hold, og datoen har årstal (${enabled ? "tændt" : "slukket"})`, async ({ page }) => {
+      await openLoaded(page, enabled);
+      const headers = await headerTexts(page);
+      const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tidspunkt"));
+      const rows = bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE);
+      for (const a of rows) {
+        const [bidsText, timeText] = cells[riderName(a)];
+        const { bids, teams } = bidStatsOf(a);
+        if (bids > 0) {
+          expect(bidsText, riderName(a)).toBe(`${bids} bud ${teams} hold`);
+        } else {
+          expect(bidsText, riderName(a)).toBe(DA.history.noBids);
+        }
+        expect(timeText, riderName(a)).toMatch(new RegExp(`\\b${new Date(a.actual_end).getUTCFullYear()}$`));
       }
-      expect(timeText, riderName(a)).toMatch(new RegExp(`\\b${new Date(a.actual_end).getUTCFullYear()}$`));
-    }
-    // Prøvedataene har rækker, hvor antal bud og antal hold er forskellige, og
-    // både ét og to hold, så et forkert holdtal ses.
-    expect(rows.some((a) => bidStatsOf(a).bids > bidStatsOf(a).teams)).toBe(true);
-    expect(rows.some((a) => bidStatsOf(a).teams === 1)).toBe(true);
-    expect(rows.some((a) => bidStatsOf(a).teams === 2)).toBe(true);
-  });
-
-  test("tændt kontakt: Bud viser kun antal bud, og datoen i år står uden årstal", async ({ page }) => {
-    await openLoaded(page, true);
-    const headers = await headerTexts(page);
-    const cells = await columnTexts(page, headers.indexOf("Bud"), headers.indexOf("Tidspunkt"));
-    for (const a of bySortDefault(HISTORY.auctions).slice(0, PAGE_SIZE)) {
-      const [bidsText, timeText] = cells[riderName(a)];
-      const { bids } = bidStatsOf(a);
-      expect(bidsText, riderName(a)).toBe(bids > 0 ? String(bids) : DA.history.noBids);
-      const year = new Date(a.actual_end).getUTCFullYear();
-      if (year === 2026) expect(timeText, riderName(a)).not.toMatch(/\b\d{4}\b/);
-    }
-  });
+      // Prøvedataene har rækker, hvor antal bud og antal hold er forskellige, og
+      // både ét og to hold, så et forkert holdtal ses.
+      expect(rows.some((a) => bidStatsOf(a).bids > bidStatsOf(a).teams)).toBe(true);
+      expect(rows.some((a) => bidStatsOf(a).teams === 1)).toBe(true);
+      expect(rows.some((a) => bidStatsOf(a).teams === 2)).toBe(true);
+    });
+  }
 
   test("tændt kontakt: historikkens tabel tegnes af TanstackDataTable, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
     await openLoaded(page, true);
@@ -208,6 +197,9 @@ test.describe("computer", () => {
     await expect(engine.locator('[data-table-frame="page"] table')).toHaveCount(1);
     expect(await page.locator("table").evaluateAll((tables) => tables.filter((table) => !table.closest('[data-table-engine="tanstack"]')).length)).toBe(0);
     await expect(engine.locator("tbody tr[data-row-index]")).toHaveCount(PAGE_SIZE);
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await expect(page.locator("[data-table-rail]")).toHaveCount(0);
+    await page.setViewportSize({ width: 700, height: 960 });
     await expect(page.locator("[data-table-rail]")).toHaveCount(1);
   });
 
@@ -239,25 +231,78 @@ test.describe("computer", () => {
     await expect(page.getByRole("columnheader", { name: /^Rytter/ })).toHaveCount(1);
   });
 
-  for (const enabled of [false, true]) {
-    test(`1440 px: alle historikkens standardkolonner er synlige (${enabled ? "tændt" : "slukket"})`, async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 960 });
-      await openLoaded(page, enabled);
-      await page.evaluate(() => document.fonts.ready);
-      expect(await headerTexts(page)).toEqual(["Nation", "Rytter", "Status", "Sælger", "Vinder", "Bud", "Pris", "Tidspunkt"]);
-      const clipped = await page.locator("table").evaluate((table) => {
-        const frame = table.parentElement!.getBoundingClientRect();
-        const left = Math.max(0, frame.left);
-        const right = Math.min(window.innerWidth, frame.right);
-        return Array.from(table.querySelectorAll<HTMLElement>("th, td")).filter((cell) => {
-          const rect = cell.getBoundingClientRect();
-          return !rect.width || rect.left < left - 1 || rect.right > right + 1 || cell.scrollWidth > cell.clientWidth + 1;
-        }).map((cell) => cell.innerText);
-      });
-      await captureTable(page, enabled);
-      expect(clipped).toEqual([]);
+  function measureCells(target: Page) {
+    return target.locator("table").evaluate((table) => {
+      const frame = table.parentElement!.getBoundingClientRect();
+      const left = Math.max(0, frame.left);
+      const right = Math.min(window.innerWidth, frame.right);
+      const clipped = Array.from(table.querySelectorAll<HTMLElement>("th, td")).filter((cell) => {
+        const rect = cell.getBoundingClientRect();
+        if (!rect.width || rect.left < left - 1 || rect.right > right + 1) return true;
+        return [cell, ...cell.querySelectorAll<HTMLElement>("*")].some((el) =>
+          el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && !el.classList.contains("sr-only"));
+      }).map((cell) => cell.innerText);
+      const rows = Array.from(table.querySelectorAll("tbody tr"), (row) => ({
+        height: row.getBoundingClientRect().height,
+        rider: row.querySelector("a")!.textContent,
+        action: row.querySelector("button")?.innerText.trim(),
+      }));
+      return { rows, clipped };
     });
   }
+
+  test("1440 px: samme otte kolonner og handlinger, ingen afskæring eller højere rækker", async ({ page, browser }) => {
+    const measure = async (target: Page, enabled: boolean) => {
+      await target.setViewportSize({ width: 1440, height: 960 });
+      await openLoaded(target, enabled);
+      await expect(target.locator('[data-table-engine="tanstack"]')).toHaveCount(enabled ? 1 : 0);
+      await expect(target.locator("tbody tr").first()).toContainText("Budkrig");
+      await target.evaluate(() => document.fonts.ready);
+      expect(await headerTexts(target)).toEqual(["Nation", "Rytter", "Status", "Sælger", "Vinder", "Bud", "Pris", "Tidspunkt"]);
+      await captureTable(target, enabled);
+      const measured = await measureCells(target);
+      expect(measured.clipped).toEqual([]);
+      expect(measured.rows).toHaveLength(PAGE_SIZE);
+      return measured.rows;
+    };
+    const before = await measure(page, false);
+    const second = await browser.newPage({ ...test.info().project.use });
+    try {
+      const after = await measure(second, true);
+      for (const [i, row] of after.entries()) {
+        expect(row.rider).toBe(before[i].rider);
+        expect(row.action).toBe(before[i].action);
+        expect(row.height, row.rider ?? "").toBeLessThanOrEqual(before[i].height);
+      }
+      if (process.env.AUCTION_HISTORY_SHOTS) {
+        for (const rows of [before, after]) {
+          const heights = rows.map(row => row.height);
+          console.log("1440 px", rows.length, "rows", Math.min(...heights), Math.max(...heights));
+        }
+      }
+      expect(after.some(row => row.height === 33 && row.action)).toBe(true);
+    } finally {
+      await second.close();
+    }
+  });
+
+  test("1440 px: lange navne og beløb er hele på alle fem sprog", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 });
+    const data = buildHistory(34);
+    data.auctions[0].rider.lastname = "van der Linden Andersen";
+    data.auctions[0].current_price = 123456789;
+    await openLoaded(page, true, {}, data);
+    for (const lang of ["da", "en", "es", "fr", "nl"]) {
+      await page.evaluate((locale) => sessionStorage.setItem("e2e_lang", locale), lang);
+      await page.reload();
+      await expect(page.locator('[data-table-engine="tanstack"] tbody tr')).toHaveCount(PAGE_SIZE);
+      await expect(page.locator("tbody tr").first()).toContainText("van der Linden Andersen");
+      const locale = JSON.parse(readFileSync(new URL(`../../public/locales/${lang}/auctions.json`, import.meta.url), "utf8"));
+      await expect(page.locator("tbody tr").first()).toContainText(locale.history.bidWar);
+      await page.evaluate(() => document.fonts.ready);
+      expect((await measureCells(page)).clipped, lang).toEqual([]);
+    }
+  });
 
   test("tændt kontakt: 26 px budknap i rytterkolonnen og hele holdnavne", async ({ page }) => {
     await openLoaded(page, true);
@@ -375,6 +420,9 @@ test.describe("telefon", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openLoaded(page, false);
     await page.getByRole("button", { name: "Bud", exact: true }).click();
+    const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("cz:table-cols:v2:")));
+    const choice = await stored();
+    expect(choice.some(([, value]) => JSON.parse(value).includes("bids"))).toBe(true);
     const saved = await headerTexts(page);
     expect(saved).toContain("Bud");
     expect(saved).toHaveLength(5);
@@ -382,6 +430,7 @@ test.describe("telefon", () => {
     await page.reload();
     await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
     await expect.poll(() => headerTexts(page)).toEqual(saved);
+    expect(await stored()).toEqual(choice);
     // På telefon deler motorerne renderer. Bekræft motorvalget på samme side.
     await page.setViewportSize({ width: 1440, height: 960 });
     await expect(page.locator('[data-table-engine="tanstack"]')).toBeVisible();

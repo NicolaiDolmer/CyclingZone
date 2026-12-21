@@ -61,6 +61,8 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(call, /className=\{standard \? STANDARD_ROW_CLASS : undefined\}/, "33 px rækker kun på standarden");
   assert.match(code, /const STANDARD_ROW_CLASS = "\[&_tbody_td\]:py-1\.5";/);
   assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy,/);
+  assert.ok(code.includes("max-w-32 whitespace-normal [overflow-wrap:anywhere]"), "lange rytternavne må bryde på computer");
+  assert.ok(code.includes("block text-cz-2 leading-4 [overflow-wrap:anywhere]"), "holdnavne må bryde uden afkortning");
   assert.match(code, /const ROW_CONTROL = "-my-1 h-\[26px\]";/);
 });
 
@@ -177,7 +179,7 @@ test("de nye tekster findes på alle fem sprog uden tankestreg, og de fjernede n
   assert.equal(locale("da").history.activeAuctions, "Aktive auktioner");
 });
 
-test("mains opdeling viser antal bud og hold og datoen med årstal som på main", () => {
+test("begge computervisninger viser antal bud og hold og datoen med årstal", () => {
   for (const lang of LANGS) {
     const history = locale(lang).history;
     for (const key of ["bidsCount", "bidsUniqueBidders"]) {
@@ -185,7 +187,7 @@ test("mains opdeling viser antal bud og hold og datoen med årstal som på main"
     }
   }
   const bidsBlock = code.slice(code.indexOf('key: "bids"'), code.indexOf('key: "bidWar"'));
-  assert.match(bidsBlock, /legacy\)[\s\S]*t\("history\.bidsCount", \{ count: bids\.bids \}\)[\s\S]*t\("history\.bidsUniqueBidders", \{ count: bids\.bidders \}\)/);
-  assert.match(code, /timeAgo\(a\.actual_end, t, \{ withYear: legacy \}\)/);
+  assert.match(bidsBlock, /!isMobile\)[\s\S]*t\("history\.bidsCount", \{ count: bids\.bids \}\)[\s\S]*t\("history\.bidsUniqueBidders", \{ count: bids\.bidders \}\)/);
+  assert.match(code, /timeAgo\(a\.actual_end, t, \{ withYear: !isMobile, language: i18n\.language \}\)/);
   assert.match(code, /return !withYear && new Date\(dateStr\)\.getFullYear\(\) === new Date\(\)\.getFullYear\(\)/);
 });

@@ -35,7 +35,7 @@ const ROW_CONTROL = "-my-1 h-[26px]";
 // TASTE P13: en manglende værdi er en kort grund i dæmpet tekst, aldrig en streg.
 const MISSING = "whitespace-nowrap font-sans text-xs text-cz-3";
 
-function timeAgo(dateStr, t, { withYear = false } = {}) {
+function timeAgo(dateStr, t, { withYear, language }) {
   if (!dateStr) return null;
   const diff = new Date() - new Date(dateStr);
   const m = Math.floor(diff / 60000);
@@ -45,10 +45,9 @@ function timeAgo(dateStr, t, { withYear = false } = {}) {
   if (m < 60) return t("common:time.minutesAgo", { m });
   if (h < 24) return t("common:time.hoursAgo", { h });
   if (d < 7) return t("common:time.daysAgo", { d });
-  // Ét kort tal pr. celle: i år uden årstal (hele datoen står i tooltippen).
-  // Mains opdeling (`withYear`) viser altid årstallet, som på main.
+  // Telefonen udelader årstallet i år. Hele datoen står i tooltippen.
   return !withYear && new Date(dateStr).getFullYear() === new Date().getFullYear()
-    ? formatDate(dateStr, null, { day: "numeric", month: "short" })
+    ? new Date(dateStr).toLocaleDateString(language, { day: "numeric", month: "short" })
     : formatDate(dateStr);
 }
 
@@ -77,7 +76,7 @@ function isMySale(auction, teamId) {
 
 export default function AuctionHistoryPage() {
   const navigate = useNavigate();
-  const { t } = useTranslation(["auctions", "common"]);
+  const { t, i18n } = useTranslation(["auctions", "common"]);
   const { t: tRider } = useTranslation("rider");
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
@@ -102,7 +101,7 @@ export default function AuctionHistoryPage() {
   // AuctionsPage (#1350), så en fejlet historik-fetch viser canonical ErrorState
   // i stedet for at ligne en tom historik.
   const [loadError, setLoadError] = useState(false);
-  const [myTeamId, setMyTeamId] = useState(null);
+  const [myTeamId, setMyTeamId] = useState(/** @type {string | null} */ (null));
   const [filter, setFilter] = useState("all"); // all | won | sold | lost
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -322,7 +321,7 @@ export default function AuctionHistoryPage() {
 
   // På computer må lange holdnavne bryde, så hele navnet kan læses.
   const teamCell = (team, missing) => (team?.name ? (!isMobile ? (
-    <TeamLink id={team.id} stopPropagation className="text-cz-2">{team.name}</TeamLink>
+    <TeamLink id={team.id} stopPropagation className={standard ? "block text-cz-2 leading-4 [overflow-wrap:anywhere]" : "text-cz-2"}>{team.name}</TeamLink>
   ) : (
     <span className="block max-w-32 truncate" title={team.name}>
       <TeamLink id={team.id} stopPropagation className="text-cz-2">{team.name}</TeamLink>
@@ -352,15 +351,13 @@ export default function AuctionHistoryPage() {
       render: (a) => (
         <>
           <RiderLink id={a.rider?.id} stopPropagation
-            className="font-medium text-cz-1 transition-colors hover:text-cz-accent-t">
+            className={`${standard ? "min-w-27 max-w-32 whitespace-normal [overflow-wrap:anywhere] " : ""}font-medium text-cz-1 transition-colors hover:text-cz-accent-t`}>
             {a.rider?.firstname} {a.rider?.lastname}
           </RiderLink>
           {standard && hasBidWar(a) && (
-            <Button variant="secondary" size="sm" className={`${ROW_CONTROL} ms-1 px-1 py-0`}
-              title={t("history.viewBidWar")}
+            <Button variant="secondary" size="sm" className={`${ROW_CONTROL} ms-auto px-1 py-0`}
               onClick={(e) => { e.stopPropagation(); openBidWar(a); }}>
-              <GavelIcon size={14} aria-hidden="true" />
-              <span className="sr-only">{t("history.viewBidWar")}</span>
+              {t("history.viewBidWar")}
             </Button>
           )}
           {legacy && hasBidWar(a) && (
@@ -404,7 +401,7 @@ export default function AuctionHistoryPage() {
       // D-047: på telefonen er overskriften kort ("Tid"), så navnet får pladsen.
       mobileHeader: t("card.time"),
       render: (a) => {
-        const when = timeAgo(a.actual_end, t, { withYear: legacy });
+        const when = timeAgo(a.actual_end, t, { withYear: !isMobile, language: i18n.language });
         return when
           ? <span className={`${legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
           : <span className={MISSING}>{t("history.noEndTime")}</span>;
@@ -419,8 +416,8 @@ export default function AuctionHistoryPage() {
         const iSelf = isSelfPurchase(a, myTeamId);
         const bids = bidStats[a.id];
         return (
-          // TASTE P25 punkt 4: mærkerne står på én linje, så rækken ikke vokser.
-          <div className={`flex items-center gap-1 ${legacy ? "flex-wrap" : "flex-nowrap"}`}>
+          // På computer må mærker fordele sig på flere linjer før tal skubbes ud af rammen.
+          <div className={`flex items-center gap-1 ${isMobile ? "flex-nowrap" : "flex-wrap"}`}>
             <RiderBadges appearance="badge" badges={[ageBadgeKey(a.rider, seasonYear)]} />
             {iSelf ? (
               <Badge title={tRider("badges.self")}>{t("history.badgeSelf")}</Badge>
@@ -459,11 +456,11 @@ export default function AuctionHistoryPage() {
       key: "bids", header: t("history.colBids"), numeric: true, compact: true,
       render: (a) => {
         const bids = bidStats[a.id];
-        // Mains opdeling: antal bud og antal hold under hinanden, som på main.
-        if (bids && bids.bids > 0 && legacy) return (
+        // På computer bevares både antal bud og antal hold.
+        if (bids && bids.bids > 0 && !isMobile) return (
           <span className="whitespace-nowrap">
             <span className="text-cz-2">{t("history.bidsCount", { count: bids.bids })}</span>
-            <span className="mt-0.5 block text-xs text-cz-3">{t("history.bidsUniqueBidders", { count: bids.bidders })}</span>
+            {" "}<span className={legacy ? "mt-0.5 block text-xs text-cz-3" : "ms-1 text-xs text-cz-3"}>{t("history.bidsUniqueBidders", { count: bids.bidders })}</span>
           </span>
         );
         if (bids && bids.bids > 0) return <span className="text-cz-2">{formatNumber(bids.bids)}</span>;
@@ -496,7 +493,7 @@ export default function AuctionHistoryPage() {
   const columns = (isMobile
     ? ["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"]
     : ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]
-  ).map((key) => columnByKey[key]);
+  ).map((key) => standard ? { ...columnByKey[key], compact: true } : columnByKey[key]);
 
   const sheetColumns = [
     { key: "nation", label: t("history.colNation"), group: "rider" },

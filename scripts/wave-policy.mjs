@@ -7,7 +7,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { admissionOwnerProcess, assertWaveOwnership, ownershipSnapshot } from './wave-ownership.mjs';
-import { allChildrenObservedStopped, registeredChildProcesses } from './wave-child-lifecycle.mjs';
+import { allChildrenObservedStopped, registeredChildProcesses, validJobProof } from './wave-child-lifecycle.mjs';
 import { restoredChildStop } from './wave-windows-job.mjs';
 import { measureBootIdentity, sameBoot } from './wave-boot-identity.mjs';
 import { assertLaneCount, hostLaneCap } from './wave-capacity.mjs';
@@ -135,32 +135,38 @@ const byMergeOrder = (a, b) => footprint(a) - footprint(b) || a.issue - b.issue;
 // overlapping entries (as written).
 export function sharedTouchPlan(tracks) {
   const entries = [];
-  for (const t of tracks) for (const raw of trackTouches(t)) entries.push({ issue: t.issue, raw, own: ownershipPrefix(raw) });
+  for (const t of tracks) for (const raw of trackTouches(t)) entries.push({ track: t, raw, own: ownershipPrefix(raw) });
   const groups = new Map();
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
       const a = entries[i], b = entries[j];
-      if (a.issue === b.issue || !ownershipOverlaps(a.own, b.own)) continue;
+      if (a.track === b.track || !ownershipOverlaps(a.own, b.own)) continue;
       const key = (a.own.prefix.length >= b.own.prefix.length ? a : b).raw;
       if (!groups.has(key)) groups.set(key, new Set());
-      groups.get(key).add(a.issue).add(b.issue);
+      groups.get(key).add(a.track).add(b.track);
     }
   }
-  const shared = [...groups].map(([path, set]) => ({ path, issues: [...set].sort((x, y) => x - y) })).sort((x, y) => x.path.localeCompare(y.path));
-  const sharing = new Set(shared.flatMap(s => s.issues));
-  const mergeOrder = tracks.filter(t => sharing.has(t.issue)).sort(byMergeOrder).map(t => t.issue);
+  const shared = [...groups].map(([path, set]) => ({ path, issues: [...set].map(t => t.issue).sort((x, y) => x - y) })).sort((x, y) => x.path.localeCompare(y.path));
+  const sharing = new Set([...groups.values()].flatMap(set => [...set]));
+  const ordered = tracks.filter(t => sharing.has(t)).sort(byMergeOrder);
+  const mergeOrder = ordered.map(t => t.issue);
+  // Keep the existing issue-based summary for consumers of unambiguous plans.
+  if (new Set(tracks.map(t => t.issue)).size < tracks.length && shared.length) {
+    for (const entry of shared) entry.branches = [...groups.get(entry.path)].map(t => t.branch);
+    return { shared, mergeOrder, branchOrder: ordered.map(t => t.branch) };
+  }
   return { shared, mergeOrder };
 }
 
 export function validateTracks(tracks, { readDiff = readOwnershipDiff } = {}) {
   if (!Array.isArray(tracks) || !tracks.length || tracks.length > 12) throw Error('Expected 1-12 tracks');
-  const issues = new Set(), branches = new Set(), slugs = new Set(), files = [];
+  const branches = new Set(), slugs = new Set(), files = [];
   for (const t of tracks) {
     if (!Number.isSafeInteger(t.issue) || t.issue < 1) throw Error('Invalid issue');
     if (!/^[a-zA-Z0-9][a-zA-Z0-9/_-]+$/.test(t.branch || '') || t.branch.includes('//')) throw Error('Invalid branch');
     const slug = slugOf(t.branch);
-    if (issues.has(t.issue) || branches.has(t.branch) || slugs.has(slug)) throw Error('duplicate issue, branch or worktree slug');
-    issues.add(t.issue); branches.add(t.branch); slugs.add(slug);
+    if (branches.has(t.branch) || slugs.has(slug)) throw Error('duplicate branch or worktree slug');
+    branches.add(t.branch); slugs.add(slug);
     if (!Array.isArray(t.ownership) || !t.ownership.length) throw Error('Explicit ownership required');
     // #9289 pkt. 7: design-, UI- og portraetspor kraever referencer - tjekket FOER worktree oprettes.
     const refs = checkDesignReferences(t.scopeText || '', { title: t.title || '' });
@@ -171,9 +177,9 @@ export function validateTracks(tracks, { readDiff = readOwnershipDiff } = {}) {
       if (reserved.some(r => ownershipOverlaps(own, { prefix: r, open: false }))) throw Error(`reserved ownership: ${raw}`);
       assertNarrowOwnership(t, raw, 'ownership', readDiff);
       for (const f of files) {
-        if (f.issue !== t.issue && ownershipOverlaps(own, f.own)) throw Error(`ownership overlap: ${raw}`);
+        if (f.branch !== t.branch && ownershipOverlaps(own, f.own)) throw Error(`ownership overlap: ${raw}`);
       }
-      files.push({ issue: t.issue, own });
+      files.push({ branch: t.branch, own });
     }
   }
   // #5997: touches. own-vs-others'-touches blocks (both directions, in any order);
@@ -184,12 +190,12 @@ export function validateTracks(tracks, { readDiff = readOwnershipDiff } = {}) {
       const touch = ownershipPrefix(raw);
       if (reserved.some(r => ownershipOverlaps(touch, { prefix: r, open: false }))) throw Error(`reserved touches: ${raw}`);
       assertNarrowOwnership(t, raw, 'touches', readDiff);
-      touchEntries.push({ issue: t.issue, raw, own: touch });
+      touchEntries.push({ branch: t.branch, raw, own: touch });
     }
   }
   for (const f of files) {
     for (const x of touchEntries) {
-      if (f.issue !== x.issue && ownershipOverlaps(f.own, x.own)) throw Error(`ownership overlaps another track's touches: ${x.raw}`);
+      if (f.branch !== x.branch && ownershipOverlaps(f.own, x.own)) throw Error(`ownership overlaps another track's touches: ${x.raw}`);
     }
   }
   if (tracks.filter(t => t.tier === 'FULL').length > 1) throw Error('Only one FULL verification track');
@@ -212,14 +218,13 @@ export function activeTracks(wave) {
   return active;
 }
 
-// New tracks against the running wave: no duplicate issue/branch/slug, no
+// New tracks against the running wave: no duplicate branch/slug, no
 // ownership overlap (same helper as admission), and still max ONE FULL.
 export function assertCompatibleWithActive(active, incoming) {
-  const issues = new Set(active.map(t => t.issue));
   const branches = new Set(active.map(t => t.branch));
   const slugs = new Set(active.map(t => slugOf(String(t.branch))));
   for (const t of incoming) {
-    if (issues.has(t.issue) || branches.has(t.branch) || slugs.has(slugOf(t.branch))) throw Error(`duplicate issue, branch or worktree slug in the running wave: #${t.issue}`);
+    if (branches.has(t.branch) || slugs.has(slugOf(t.branch))) throw Error(`duplicate branch or worktree slug in the running wave: #${t.issue}`);
     for (const raw of t.ownership) {
       for (const a of active) {
         const hit = a.ownership.find(other => ownershipOverlaps(raw, other));
@@ -552,7 +557,11 @@ function releaseWaveLocked(dir, waveId, childrenStopped, snapshot, expectedWave)
 // release/watch; every rejection leaves the marker untouched.
 function assertIntakeOwner(wave, snapshot) {
   if (wave.runtime !== 'claude') throw Error('Rolling intake is only for Claude waves');
-  if (wave.state !== 'running') throw Error('Wave is not running; rolling intake refused');
+  assertRunningOwner(wave, snapshot);
+}
+
+function assertRunningOwner(wave, snapshot) {
+  if (wave.state !== 'running') throw Error('Wave is not running');
   assertWaveOwnership(wave, snapshot());
 }
 
@@ -611,6 +620,19 @@ export function enqueueTracks(dir, waveId, tracks, snapshot = ownershipSnapshot,
   return { enqueued: tracks.map(trackRef), pending: next.pendingTracks.map(trackRef), ...(plan.shared.length ? { sharedTouches: plan } : {}) };
 }
 
+function markFinished(wave, finished) {
+  if (!Array.isArray(wave.tracks)) throw Error('Wave marker has no tracks');
+  if (wave.finishedBranches !== undefined && !Array.isArray(wave.finishedBranches)) throw Error('Malformed finishedBranches');
+  const known = new Set(wave.tracks.map(t => t?.branch));
+  const done = new Set(wave.finishedBranches ?? []);
+  const ignoredFinished = [];
+  for (const branch of finished) {
+    if (known.has(branch)) done.add(branch);
+    else ignoredFinished.push(branch);
+  }
+  return { finishedBranches: [...done], ignoredFinished };
+}
+
 // Marks finished branches (only admitted ones) and moves ALL pending tracks
 // into marker.tracks in one locked write, so a track can be taken only once.
 // #5602: with { peek: true } it only marks finished branches and COUNTS the
@@ -620,21 +642,40 @@ export function intakeTracks(dir, waveId, finished = [], snapshot = ownershipSna
   let taken = [], ignoredFinished = [], pending = 0;
   const next = updateWave(dir, waveId, wave => {
     assertIntakeOwner(wave, snapshot);
-    if (!Array.isArray(wave.tracks)) throw Error('Wave marker has no tracks');
-    const known = new Set(wave.tracks.map(t => t?.branch));
-    const done = new Set(Array.isArray(wave.finishedBranches) ? wave.finishedBranches : []);
-    ignoredFinished = finished.filter(b => !known.has(b));
-    for (const b of finished) if (known.has(b)) done.add(b);
+    const marked = markFinished(wave, finished);
+    ignoredFinished = marked.ignoredFinished;
     const queued = Array.isArray(wave.pendingTracks) ? wave.pendingTracks : [];
     if (peek) {
       pending = queued.length;
-      return { ...wave, finishedBranches: [...done] };
+      return { ...wave, finishedBranches: marked.finishedBranches };
     }
     assertPlayerReportEvidence(queued, readIssue);
     taken = queued;
-    return { ...wave, tracks: [...wave.tracks, ...taken], pendingTracks: [], finishedBranches: [...done] };
+    return { ...wave, tracks: [...wave.tracks, ...taken], pendingTracks: [], finishedBranches: marked.finishedBranches };
   }, LONG_LOCK_ATTEMPTS);
   return { taken, pending, finishedBranches: next.finishedBranches, ignoredFinished, ...(peek ? { peek: true } : {}) };
+}
+
+function assertCodexFinished(dir, wave, branches) {
+  // Older markers lack branch keys. An unidentified live child may be the
+  // writer being released, so require a confirmed stop in that case too.
+  for (const child of wave.children ?? []) {
+    if (child.branch && !branches.includes(child.branch)) continue;
+    if (child.state !== 'stopped' || !child.closeObserved ||
+      (child.job && !validJobProof(child.treeProof, { ...child.job, pid: child.pid }))) {
+      throw Error(`Child stop unconfirmed for ${child.branch ?? child.key}`);
+    }
+  }
+  if (wave.processTracking !== 'registered') return;
+  // A stopped permission probe or writer alone is not a terminal result.
+  const report = JSON.parse(fs.readFileSync(path.join(dir, 'waves', wave.waveId, 'report.json'), 'utf8'));
+  for (const branch of branches) {
+    const row = report.results.find(r => r.branch === branch);
+    if (report.waveId !== wave.waveId || !Number.isFinite(row?.finishedAt) ||
+      !(row.state === 'ready' || (row.state === 'blocked' && row.openPr === true))) {
+      throw Error(`Missing terminal result for ${branch}`);
+    }
+  }
 }
 
 // #7587 point 4: wave.js releases a track's ownership the moment it is built
@@ -645,8 +686,17 @@ export function intakeTracks(dir, waveId, finished = [], snapshot = ownershipSna
 export function finishTracks(dir, waveId, finished, snapshot = ownershipSnapshot) {
   const branches = Array.isArray(finished) ? finished.filter(b => typeof b === 'string' && b.trim()) : [];
   if (branches.length === 0) throw Error('finish requires at least one --finished branch');
-  const r = intakeTracks(dir, waveId, branches, snapshot, { peek: true });
-  return { finishedBranches: r.finishedBranches, ignoredFinished: r.ignoredFinished };
+  let marked;
+  updateWave(dir, waveId, wave => {
+    assertRunningOwner(wave, snapshot);
+    marked = markFinished(wave, branches);
+    if (wave.runtime === 'codex') {
+      const added = marked.finishedBranches.filter(b => !wave.finishedBranches?.includes(b));
+      if (added.length) assertCodexFinished(dir, wave, added);
+    }
+    return { ...wave, finishedBranches: marked.finishedBranches };
+  }, LONG_LOCK_ATTEMPTS);
+  return marked;
 }
 
 // ---------------------------------------------------------------- merge gate (#5562)
