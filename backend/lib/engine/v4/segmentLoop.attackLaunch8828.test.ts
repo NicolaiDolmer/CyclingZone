@@ -750,6 +750,21 @@ test("en angriber i morgenudbruddet betaler for arbejdet før afsættet på mål
   ]);
 });
 
+test("finale på flad vej: eksisterende grænser på begge sider tæller én gang, ellers deles ved punktet", () => {
+  for (const [boundary, passage] of [[149.98, 150], [149.995, 150], [150, 150], [150.005, 150.01], [150.02, 150]]) {
+    const input = descentFinale(55);
+    input.route.distance_km = 160;
+    input.route.finale_type = null;
+    input.route.segments = [
+      { kind: "flat", from_km: 0, to_km: boundary },
+      { kind: "flat", from_km: boundary, to_km: 160 },
+    ];
+    input.route.waypoints[0].km = 160;
+    const attempts = starts(runSegmentLoop(input).timeline);
+    assert.deepEqual(attempts.map(e => [e.params.rider_id, e.params.exact_km]), [[a, passage]], "grænse " + boundary);
+  }
+});
+
 test("en allerede valgt rutegrænse lige efter finalepunktet kan bruges", () => {
   const input = descentFinale(55);
   input.route.distance_km = 160;

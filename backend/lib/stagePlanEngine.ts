@@ -581,9 +581,10 @@ export function advanceStagePlan(
         if (la?.launch && candidate.longAttack) {
           // Et forpasset sted kan aldrig udløses senere. Forrige opgave gælder fortsat.
           const foot = candidate.longAttack.kind === "climb" ? candidate.fromKm : round2(candidate.fromKm);
-          if (foot > segment.from_km) break;
-          if (foot < segment.from_km &&
-            (candidate.longAttack.kind !== "finale" || !isFinalKmBoundary7383(segment.from_km, foot))) continue;
+          // Ruten genbruger en nærliggende finalegrænse på begge sider af punktet (#7383).
+          const atFinale = candidate.longAttack.kind === "finale" && isFinalKmBoundary7383(segment.from_km, foot);
+          if (!atFinale && foot > segment.from_km) break;
+          if (!atFinale && foot < segment.from_km) continue;
           // På nedkørslen skal også uheld ved selve indgangen være kendt før afsættet.
           if (candidate.longAttack.kind === "finale" && segment.kind === "descent") break;
           const source = sourceAtFoot8828(state, riderId, la.launch);
