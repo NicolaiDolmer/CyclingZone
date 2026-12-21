@@ -662,31 +662,42 @@ test("en allerede valgt rutegrænse lige efter finalepunktet kan bruges", () => 
   assert.deepEqual(starts(runSegmentLoop(input).timeline).map(e => e.km), [150.01]);
 });
 
-test("et stop før andres afsæt kan indhentes uden at give et nyt loft", () => {
-  const input = descentFinale(55);
-  const victim = "t0r2";
-  let checked = false;
-  const loop = runSegmentLoop(input, {
-    ...DEFAULT_MECHANIC_HOOKS,
-    incidents(state, ctx) {
-      if (ctx.segment.kind !== "descent") return { state, events: [] };
-      return incidentHook(state, { ...ctx, rngFor: (_name, id) => () => id === victim ? 0 : 0.999 });
-    },
-    finale(state, ctx) {
-      checked = true;
-      assert.equal(ctx.sharedGroupTime?.incidentCursor, 0);
-      assert.equal(state.stage_incidents?.length, 1);
-      return { state, events: [] };
-    },
+for (const close of [false, true]) {
+  test("et stop kan hentes mod nærmeste gruppe efter andres afsæt, tæt løb: " + close, () => {
+    const input = descentFinale(55);
+    const victim = "t0r2";
+    if (close) {
+      for (const rider of input.startlist) {
+        for (const key of Object.keys(rider.abilities) as (keyof typeof rider.abilities)[]) {
+          rider.abilities[key] = rider.rider_id === a ? 96 : 40;
+        }
+      }
+    }
+    let checked = false;
+    const loop = runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      incidents(state, ctx) {
+        if (ctx.segment.kind !== "descent") return { state, events: [] };
+        return incidentHook(state, { ...ctx, rngFor: (_name, id) => () => id === victim ? 0 : 0.999 });
+      },
+      finale(state, ctx) {
+        checked = true;
+        assert.equal(ctx.sharedGroupTime?.incidentCursor, 0);
+        assert.equal(state.stage_incidents?.length, 1);
+        return { state, events: [] };
+      },
+    });
+    assert.ok(checked);
+    const hit = loop.state.stage_incidents![0];
+    assert.ok(hit.helper_assist && hit.time_loss_seconds);
+    const group = loop.state.groups.find(g => g.rider_ids.includes(victim))!;
+    const nearest = Math.max(...loop.state.groups.filter(g => g !== group).map(g => g.gap_seconds));
+    assert.ok(group.gap_seconds > nearest);
+    assert.ok(group.gap_seconds - nearest < hit.time_loss_seconds);
+    if (close) assert.ok(group.gap_seconds < hit.time_loss_seconds);
+    assert.equal(starts(loop.timeline).length, 1);
   });
-  assert.ok(checked);
-  const hit = loop.state.stage_incidents![0];
-  assert.ok(hit.helper_assist && hit.time_loss_seconds);
-  const group = loop.state.groups.find(g => g.rider_ids.includes(victim))!;
-  const field = loop.state.groups.find(g => g.rider_ids.includes(b))!;
-  assert.ok(group.gap_seconds - field.gap_seconds < hit.time_loss_seconds);
-  assert.equal(starts(loop.timeline).length, 1);
-});
+}
 
 test("et afvist forsøg bevarer hjælpen og rækkefølgen ved flere uheld", () => {
   function run(attack: boolean) {

@@ -569,17 +569,19 @@ export function incidentChaseTargetGroup(
   chaseGroup: RaceGroup,
   groups: readonly RaceGroup[],
   modeByGroupId: ReadonlyMap<string, IncidentChaseMode>,
+  sharedTempo8828?: ReadonlyMap<string, { dtSeconds: number }>,
 ): RaceGroup | null {
   if (!modeByGroupId.has(chaseGroup.id)) return null;
   let target: RaceGroup | null = null;
   for (const g of groups) {
     if (g.id === chaseGroup.id || modeByGroupId.has(g.id)) continue;
     if (!(g.gap_seconds < chaseGroup.gap_seconds)) continue;
-    if (
-      !target ||
-      g.gap_seconds > target.gap_seconds ||
-      (g.gap_seconds === target.gap_seconds && compareIds(g.id, target.id) < 0)
-    ) {
+    // #8828: efter et fælles afsæt er den bageste af de adskilte
+    // grupper nærmest uheldsofferet. Kun identiske tider har brug for id.
+    const later = target && sharedTempo8828
+      ? sharedTempo8828.get(g.id)!.dtSeconds - sharedTempo8828.get(target.id)!.dtSeconds : 0;
+    if (!target || g.gap_seconds > target.gap_seconds ||
+      (g.gap_seconds === target.gap_seconds && (later > 0 || (later === 0 && compareIds(g.id, target.id) < 0)))) {
       target = g;
     }
   }

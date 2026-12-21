@@ -1032,7 +1032,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       for (const group of state.groups) {
         const mode = chase.modeByGroupId.get(group.id);
         const own = tempoByGroup.get(group.id);
-        const target = incidentChaseTargetGroup(group, state.groups, chase.modeByGroupId);
+        const target = incidentChaseTargetGroup(group, state.groups, chase.modeByGroupId, sharedStart ? tempoByGroup : undefined);
         const targetTempo = target ? tempoByGroup.get(target.id) : undefined;
         if (!mode || !own || !target || !targetTempo) continue;
         const targetFaster = targetTempo.dtSeconds < own.dtSeconds;
