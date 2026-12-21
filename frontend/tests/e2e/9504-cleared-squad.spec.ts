@@ -13,8 +13,12 @@ const ONE = "Holdet stiller ikke op i løbet, og assistenten fylder det ikke.";
 const HINT = "Ryd udtagelse: holdet stiller ikke op i løbet, og assistenten fylder det ikke.";
 type Body = { rider_ids?: string[]; cleared?: boolean; changes?: Array<{ raceId: string; rider_ids: string[]; cleared?: boolean }> };
 
-/** `cleared`: løb, serveren allerede husker som ryddet. Et gem huskes, så en genindlæsning viser serverens svar. */
-async function openPage(page: Page, { path = "/planning/workbench", cleared = [] as string[], unknown = false } = {}): Promise<Body[]> {
+/**
+ * `cleared`: løb, serveren allerede husker som ryddet. Et gem huskes, så en genindlæsning viser serverens svar.
+ * `answers`: prøvens egne svar, sat op FØR siden åbnes. Åbn aldrig siden og genindlæs den straks for at få dem med:
+ * WebKit husker de afbrudte filer som fejlede, og appens chunk-reparation genindlæser så siden midt i prøven.
+ */
+async function openPage(page: Page, { path = "/planning/workbench", cleared = [] as string[], unknown = false, answers = async () => {} } = {}): Promise<Body[]> {
   const saves: Body[] = [];
   const marks = new Set(cleared);
   const raceOf = (route: Route) => new URL(route.request().url()).pathname.split("/").at(-2)!;
@@ -38,6 +42,7 @@ async function openPage(page: Page, { path = "/planning/workbench", cleared = []
   await answer("**/api/feature-flags**", () => ({ flags: { planning_workbench: true } }));
   // Fast ur: samme dag som prøvedataens "i dag", så ugedagen ikke ændrer listen (#9504).
   await page.clock.setFixedTime(new Date(`${PLANNING_PREVIEW_TODAY}T11:00:00Z`));
+  await answers();
   await login(page);
   await page.goto(path);
   return saves;
@@ -66,7 +71,8 @@ test.beforeEach(async ({ page }) => {
 async function openRace(page: Page, name: string) {
   await page.getByTestId("planning-race-row").filter({ hasText: name }).click(); // på telefonen åbner løbet som et ark
   const bench = page.getByTestId("planning-workbench");
-  await expect(bench).toContainText(name);
+  // Fladens eget navn, ikke bare teksten: et andet løbs flade nævner også løbet ("Deler løbsdage med …").
+  await expect(bench).toHaveAccessibleName(name);
   return bench;
 }
 
@@ -361,18 +367,18 @@ test("Ryd og gem uden svar, derefter Kassér og åbn/luk: siden går først vide
 });
 
 test("et afmeldt løb, gemt uden svar, derefter Kassér: listen viser, at holdet er meldt til igen (#9504)", async ({ page }) => {
-  await openPage(page);
   let lost = false;
-  await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback()
-    : json(route, { ...PLANNING_SEASON_SEED, withdrawnRaceIds: lost ? [] : [RACE_ID] }));
-  await page.route("**/api/races/*/selection", (route) => {
-    if (route.request().method() === "OPTIONS") return route.fallback();
-    if (route.request().method() === "PUT") { lost = true; return route.abort("connectionreset"); }
-    const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!)!;
-    // Gemmet naaede serveren: holdet er meldt til igen og har sin trup.
-    return json(route, lost ? { ...seed, cleared: false } : { ...seed, withdrawn: true, cleared: false });
-  });
-  await page.reload();
+  await openPage(page, { answers: async () => {
+    await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback()
+      : json(route, { ...PLANNING_SEASON_SEED, withdrawnRaceIds: lost ? [] : [RACE_ID] }));
+    await page.route("**/api/races/*/selection", (route) => {
+      if (route.request().method() === "OPTIONS") return route.fallback();
+      if (route.request().method() === "PUT") { lost = true; return route.abort("connectionreset"); }
+      const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!)!;
+      // Gemmet naaede serveren: holdet er meldt til igen og har sin trup.
+      return json(route, lost ? { ...seed, cleared: false } : { ...seed, withdrawn: true, cleared: false });
+    });
+  } });
   const row = page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME });
   await expect(row).toContainText("Afmeldt");
   const bench = await openRace(page, RACE_NAME);
@@ -398,22 +404,22 @@ test("Ryd og gem uden svar, løbet kan ikke hentes, og sæsonen svarer aldrig: K
 
 for (const withdraw of [true, false]) {
   test(`${withdraw ? "Afmeld" : "Deltag igen"} uden svar: løbet hentes igen, og listen viser, hvad serveren har (#9504)`, async ({ page }) => {
-    await openPage(page);
     let lost = false;
     const out = () => (lost ? withdraw : !withdraw);
-    await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback()
-      : json(route, { ...PLANNING_SEASON_SEED, withdrawnRaceIds: out() ? [RACE_ID] : [] }));
-    await page.route("**/api/races/*/selection", (route) => {
-      if (route.request().method() === "OPTIONS") return route.fallback();
-      const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!)!;
-      return json(route, { ...seed, withdrawn: out(), cleared: false });
-    });
-    await page.route("**/api/races/*/withdrawal", (route) => {
-      if (route.request().method() === "OPTIONS") return route.fallback();
-      lost = true; // serveren naaede det, men svaret gik tabt
-      return route.abort("connectionreset");
-    });
-    await page.reload();
+    await openPage(page, { answers: async () => {
+      await page.route("**/api/races/selection/season**", (route) => route.request().method() === "OPTIONS" ? route.fallback()
+        : json(route, { ...PLANNING_SEASON_SEED, withdrawnRaceIds: out() ? [RACE_ID] : [] }));
+      await page.route("**/api/races/*/selection", (route) => {
+        if (route.request().method() === "OPTIONS") return route.fallback();
+        const seed = planningSelectionSeed(new URL(route.request().url()).pathname.split("/").at(-2)!)!;
+        return json(route, { ...seed, withdrawn: out(), cleared: false });
+      });
+      await page.route("**/api/races/*/withdrawal", (route) => {
+        if (route.request().method() === "OPTIONS") return route.fallback();
+        lost = true; // serveren naaede det, men svaret gik tabt
+        return route.abort("connectionreset");
+      });
+    } });
     const row = page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME });
     if (withdraw) await expect(row).not.toContainText("Afmeldt");
     else await expect(row).toContainText("Afmeldt");
@@ -538,3 +544,21 @@ for (const seasonReads of [true, false]) {
     }
   });
 }
+
+test("telefon: arket åbner med det løb, spilleren trykkede på, og viser aldrig det forrige først (#9504)", async ({ page }) => {
+  test.skip(!isMobile(), "arket findes kun på telefon");
+  await openPage(page);
+  // Et andet løb er valgt i forvejen (siden vælger selv det første, der mangler en trup).
+  await expect(page).toHaveURL(/race=/);
+  expect(new URL(page.url()).searchParams.get("race")).not.toBe(RACE_ID);
+  // Hver eneste overskrift, arket når at vise, også i ét billede: et tryk på "Afmeld" imens ville ramme det forkerte løb.
+  await page.evaluate(() => {
+    const seen: string[] = ((window as unknown as { sheetTitles: string[] }).sheetTitles = []);
+    new MutationObserver(() => {
+      const title = document.querySelector("[data-testid=planning-sheet-title]")?.textContent;
+      if (title && title !== seen.at(-1)) seen.push(title);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await openRace(page, RACE_NAME);
+  expect(await page.evaluate(() => (window as unknown as { sheetTitles: string[] }).sheetTitles)).toEqual([RACE_NAME]);
+});
