@@ -40,11 +40,11 @@ const LockIcon = LockJs as unknown as Icon;
 const SortIcon = SortJs as unknown as Icon;
 const SkeletonLines = SkeletonLinesJs as unknown as ComponentType<{ lines?: number }>;
 // Ejer 20/11: typen vises i begge former, hver i sin kolonne, og manageren vaelger selv via
-// kolonne-knappen. "Naturlig type" er RiderTypeBadge som almindelig tekst (ejer 17/12, #9447:
-// tekst i alle tabeller; "Natural role" i tooltip og til skaermlaeser); "Rolle nu" er det neutrale BestRoleTag (rollen
+// kolonne-knappen. Naturlig type er tekst i tabellen og et maerke i telefonens udfoldning.
+// "Rolle nu" er det neutrale BestRoleTag (rollen
 // han har hoejest rating i nu, samme rolle som ratingen ved siden af).
 const BestRoleTag = BestRoleTagJs as unknown as ComponentType<{ role: string; variant?: "short" | "full" }>;
-const RiderTypeBadge = RiderTypeBadgeJs as unknown as ComponentType<{ primaryType: string | null; secondaryType?: string | null; appearance?: "badge" | "text"; wrap?: boolean }>;
+const RiderTypeBadge = RiderTypeBadgeJs as unknown as ComponentType<{ primaryType: string | null; secondaryType?: string | null; appearance?: "badge" | "text" }>;
 const riderBestRole = riderBestRoleJs as unknown as (rider: unknown) => { rating: number | null; role: string | null };
 const copenhagenDayKey = copenhagenDayKeyJs as unknown as (ms: number) => string;
 const formatNumber = formatNumberJs as unknown as (n: number) => string;
@@ -139,7 +139,11 @@ function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, rac
     setSort((prev) => sortAfterColumns(prev, next));
     writeStoredColumns(next);
   };
-  const columnLabel: Record<DevColumnKey, string> = { natural: t("developmentXp.colNatural"), role: t("developmentXp.colRoleNow"), rating30: t("developmentXp.colRating30") };
+  const columnLabel: Record<DevColumnKey, string> = {
+    natural: t("developmentXp.colNatural"),
+    role: t("developmentXp.colRoleNow"),
+    rating30: desktop ? t("developmentXp.colRating30") : phoneRating30Label(t),
+  };
   const columnsControl = {
     hint: t("developmentXp.columnsHint"),
     count: columns.size,
@@ -237,16 +241,14 @@ function Name({ row, short = false }: { row: DevRow; short?: boolean }) {
 }
 
 /**
- * Natural type as plain text (#9447, owner 17/12: text in every table, no gold box). The
- * table cell stays on ONE line (#7947, owner 23/11): it shows the natural (primary) type, and
- * the second type is read out for screen readers. The phone fold-out (`full`) shows both
- * types the way the rider database does: the second type on its own smaller line.
+ * Desktop shows the primary role as text, with the secondary role for screen readers.
+ * The phone fold-out keeps both roles in the original one-line badge.
  */
 export function NaturalType({ natural, full = false }: { natural: XpRiderType | null; full?: boolean }) {
   const { t: tTypes } = useTranslation("riderTypes");
   const line = naturalTypeLine(natural);
   if (!line) return <span className="text-cz-3">—</span>;
-  if (full) return <span data-testid="development-xp-natural"><RiderTypeBadge primaryType={line.primary} secondaryType={line.secondary} appearance="text" wrap /></span>;
+  if (full) return <span data-testid="development-xp-natural"><RiderTypeBadge primaryType={line.primary} secondaryType={line.secondary} /></span>;
   return (
     <span className="inline-flex" data-testid="development-xp-natural">
       <RiderTypeBadge primaryType={line.primary} secondaryType={null} appearance="text" />
@@ -495,6 +497,15 @@ function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus
   );
 }
 
+// The phone keeps main's abbreviated period, including the locale's punctuation and day unit.
+export function phoneRating30Label(t: (key: string) => string) {
+  const xp = t("developmentXp.colXp30");
+  const short = t("developmentXp.colXp30Short");
+  return short && xp.startsWith(short) && xp.length > short.length
+    ? t("developmentXp.colRating") + xp.slice(short.length)
+    : t("developmentXp.colRating30");
+}
+
 function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
   const { t } = useTranslation("training");
   const { t: tRider } = useTranslation("rider");
@@ -531,7 +542,7 @@ function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRo
                     <div><div className={LABEL}>{t("developmentXp.colTop")}</div><Top top={row.top} /></div>
                     <div><div className={LABEL}>{t("developmentXp.colXpToday")}</div><XpToday cell={row.today} /></div>
                     <div><div className={LABEL} title={t("developmentXp.ratingSeasonTitle")}>{t("developmentXp.colRatingSeason")}</div><RatingSeason value={row.ratingSeason} /></div>
-                    {columns.has("rating30") && <div><div className={LABEL} title={t("developmentXp.rating30Title")}>{t("developmentXp.colRating30")}</div><RatingSeason value={row.rating30} testId="development-xp-rating-30" /></div>}
+                    {columns.has("rating30") && <div><div className={LABEL} title={t("developmentXp.rating30Title")}>{phoneRating30Label(t)}</div><RatingSeason value={row.rating30} testId="development-xp-rating-30" /></div>}
                   </div>
                   <ChangeFocus row={row} onChangeFocus={onChangeFocus} />
                   <Abilities row={row} phone />

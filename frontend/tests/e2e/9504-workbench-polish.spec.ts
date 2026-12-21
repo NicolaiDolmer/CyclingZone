@@ -32,7 +32,7 @@ async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) 
 }
 
 async function openRace(page: Page) {
-  await setup(page, { planning_workbench: true });
+  await setup(page, { planning_workbench: true, tanstack_table_9074: true });
   await page.goto("/planning/workbench");
   await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
   const bench = page.getByTestId("planning-workbench");
@@ -94,6 +94,9 @@ test("#9450 trupkolonnerne beholder deres rækkefølge og telefonens gemte valg"
   const labels = () => headers.evaluateAll(cells => cells.map(c => c.querySelector("button")?.textContent?.trim()));
   if (mobile()) {
     await expect.poll(labels).toEqual(["Rytter", "Rating", "Form", "Træthed"]);
+    const role = table.getByTestId("planning-squad-row").getByText("Sprinter", { exact: true }).locator("visible=true").first();
+    await expect(role).toHaveClass("text-2xs text-cz-3");
+    await expect(table.locator('[title^="Naturlig rolle:"]:visible')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("cz-planning-mobileColumns"))).toBe('["form","fatigue","rating"]');
     return;
   }

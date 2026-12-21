@@ -17,6 +17,7 @@ import { useNavigate } from "react-router";
 import RiderNameCell from "./rider/RiderNameCell";
 import TeamLink from "./TeamLink";
 import { Flag } from "./Flag";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import RiderTypeBadge from "./rider/RiderTypeBadge";
 import ScoutablePotentiale from "./rider/ScoutablePotentiale";
 import { Button, DataTable, EmptyState, ErrorState, Select } from "./ui";
@@ -67,6 +68,7 @@ const SOURCE_FILTERS = ["all", "mission", "single"] as const;
 const POOL_FILTERS = ["all", "free_agent", "team", "own"] as const;
 
 export default function ScoutReportsTable({ completed, teamHistory, scouting, seasonYear, missionLabel, onVisibleCount, onGoToJobs, framedFilters = false }: Props) {
+  const mobile = useIsMobileViewport();
   const { t } = useTranslation("scouting");
   const { t: tTypes } = useTranslation("riderTypes");
   const navigate = useNavigate();
@@ -236,7 +238,7 @@ export default function ScoutReportsTable({ completed, teamHistory, scouting, se
       header: t("reports.headers.type"),
       sortKey: "_type",
       compact: true,
-      render: (r: (typeof rows)[number]) => <RiderTypeBadge primaryType={r.rider.primary_type} secondaryType={r.rider.secondary_type} appearance="text" wrap />,
+      render: (r: (typeof rows)[number]) => <RiderTypeBadge primaryType={r.rider.primary_type} secondaryType={r.rider.secondary_type} appearance={mobile ? "badge" : "text"} stacked={mobile} wrap={!mobile} className={mobile ? "" : "leading-tight"} />,
     },
     {
       key: "age",

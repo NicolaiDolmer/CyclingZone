@@ -1,8 +1,3 @@
-// #9447 (kontrol 17/12): den naturlige rolle som almindelig tekst, tegnet og laest op.
-// Daekker: skaermlaeserteksten i RiderTypeBadge og paa holdudtagelsens telefonkort, de fulde
-// navne paa kortet (ingen forkortelser), ens/ukendt sekundaerrolle, de to roller i
-// traeningscellen (#7947: een synlig linje, sekundaerrollen kun til skaermlaeseren), og at
-// tabellernes tekst maa bryde (wrap), mens rytterdatabasens tekst bliver paa een linje.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -42,8 +37,7 @@ const loader = registerHooks({ resolve(specifier, context, nextResolve) {
   return nextLoad(url, context);
 } });
 const { default: RiderTypeBadge } = await import("./RiderTypeBadge.jsx");
-const { default: RiderTypeCardText } = await import("../race/RiderTypeCardText.tsx");
-const { NaturalType } = await import("../training/DevelopmentTabXp.tsx");
+const { NaturalType, phoneRating30Label } = await import("../training/DevelopmentTabXp.tsx");
 loader.deregister();
 
 const locale = (lang: string, ns: string) => JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/${ns}.json`, import.meta.url), "utf8"));
@@ -97,36 +91,20 @@ test("#9447 RiderTypeBadge text: tables may wrap and hyphenate, the rider databa
   assert.doesNotMatch(oneLine, /hyphens-auto/);
 });
 
-for (const [lng, sr, primary, secondary] of PAIRS) {
-  test(`#9447 race selection phone card: full names, read in full to screen readers (${lng})`, async () => {
-    const html = await render(lng, createElement(RiderTypeCardText, { primaryType: "sprinter", secondaryType: "rouleur" }));
-    assert.equal(decode(srOnly(html)), sr);
-    assert.deepEqual(visible(html), [`${primary} / ${secondary}`]);
-    assert.match(html, /data-testid="selection-card-rider-type"/);
-    assert.match(html, /class="whitespace-normal break-words hyphens-auto text-xs text-cz-2"/, "the card may wrap; no box, no gold");
+for (const lng of ["en", "da", "fr", "es", "nl"]) {
+  test("#9450 phone badges keep the original labels and line layout in " + lng, async () => {
+    const { types } = locale(lng, "riderTypes");
+    for (const stacked of [true, false]) {
+      const html = await render(lng, createElement(RiderTypeBadge, { primaryType: "climber", secondaryType: "gc", stacked }));
+      assert.ok(html.includes("bg-cz-accent/10"));
+      assert.match(html, /whitespace-nowrap/);
+      assert.equal(html.includes("flex-col"), stacked);
+      assert.equal(html.includes(">/</span>"), !stacked);
+      assert.ok(html.includes(">" + types.climber + "</span>"));
+      assert.ok(html.includes(">" + types.gc + "</span>"));
+    }
   });
 }
-
-test("#9447 race selection phone card: no abbreviations in any language", async () => {
-  for (const lng of ["en", "da", "fr", "es", "nl"]) {
-    const types = locale(lng, "riderTypes");
-    for (const key of Object.keys(types.types)) {
-      const html = await render(lng, createElement(RiderTypeCardText, { primaryType: key, secondaryType: "gc" }));
-      const [shown] = visible(html);
-      assert.ok(decode(shown).startsWith(types.types[key]), `${lng} ${key}: shows "${shown}", expected the full name "${types.types[key]}"`);
-      if (key !== "gc") assert.ok(decode(shown).endsWith(types.types.gc), `${lng} ${key}: full secondary name`);
-    }
-  }
-});
-
-test("#9447 race selection phone card: the same or an unknown secondary shows one role", async () => {
-  for (const secondaryType of ["climber", "not-a-type", null, undefined]) {
-    const html = await render("da", createElement(RiderTypeCardText, { primaryType: "climber", secondaryType }));
-    assert.equal(decode(srOnly(html)), "Naturlig rolle: Bjergrytter", `secondary ${secondaryType}`);
-    assert.deepEqual(visible(html), ["Bjergrytter"]);
-  }
-  assert.equal(await render("en", createElement(RiderTypeCardText, { primaryType: null, secondaryType: "gc" })), "");
-});
 
 test("#7947 #9447 training table cell: one visible role, the second only for screen readers", async () => {
   const html = await render("en", createElement(NaturalType, { natural: { primary: "climber", secondary: "gc" } }));
@@ -140,9 +118,16 @@ test("#9447 training table cell: an unknown secondary is not read out", async ()
   assert.equal(decode(srOnly(html)), "Natural role: Climber");
 });
 
-test("#9447 training phone fold-out: both roles, and the text may wrap", async () => {
+test("#9450 saved phone rating column keeps main's labels in all five languages", async () => {
+  const main = { en: "Rating, 30 d", da: "Rating, 30 d", es: "Valoración, 30 d", fr: "Note, 30 j", nl: "Rating, 30 d" };
+  for (const [lng, label] of Object.entries(main)) {
+    const i18n = await i18nFor(lng);
+    assert.equal(phoneRating30Label(i18n.getFixedT(lng, "training")), label);
+  }
+});
+
+test("#9447 training phone fold-out: both roles in the original one-line badge", async () => {
   const html = await render("da", createElement(NaturalType, { natural: { primary: "gc", secondary: "brostensrytter" }, full: true }));
-  assert.deepEqual(visible(html), ["Etapeløbsrytter", "Brostensrytter"]);
-  assert.equal(decode(srOnly(html)), "Naturlig rolle: Etapeløbsrytter / Brostensrytter");
-  assert.match(html, /\bhyphens-auto\b/);
+  const badge = await render("da", createElement(RiderTypeBadge, { primaryType: "gc", secondaryType: "brostensrytter" }));
+  assert.equal(html, `<span data-testid="development-xp-natural">${badge}</span>`);
 });
