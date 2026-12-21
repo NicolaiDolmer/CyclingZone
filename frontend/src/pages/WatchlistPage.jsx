@@ -23,7 +23,7 @@ import { cycleSortState } from "../lib/riderSort";
 import { reportActionFailure } from "../lib/actionTelemetry.js";
 import {
   ExchangeIcon, CheckIcon, PageLoader, ToastViewport,
-  PageHeader, Button, DataTable, EmptyState, StarIcon, FilterIcon,
+  PageHeader, Button, EmptyState, StarIcon, FilterIcon,
   ChevronLeftIcon, ChevronRightIcon, Input, SearchIcon,
 } from "../components/ui";
 import ScoutablePotentiale from "../components/rider/ScoutablePotentiale";
@@ -31,16 +31,50 @@ import { useScouting } from "../lib/useScouting";
 import { scoutSortValue } from "../lib/scouting";
 import WatchlistStar from "../components/WatchlistStar";
 import { CompareToggle, CompareBar, MAX_COMPARE } from "../components/CompareSelection";
+import AbilityValue from "../components/ui/AbilityValue.tsx";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { watchlistHiddenColumns } from "./watchlistColumns.ts";
 
-// Stat-kolonner = de 15 CZ-evner (delt config lib/abilities.js, importeret som STATS).
+// Stat-kolonner = CZ-evnerne (delt config lib/abilities.js, importeret som STATS).
 // #1529: erstattede de 14 PCM stat_*-kolonner — visningen viser nu evner.
 // #2849 bølge 2: tabellen migreret til den kanoniske DataTable (T2 wide-data,
 // docs/design/PAGE_TEMPLATES.md) — sorterings-UI leveres nu af DataTable selv,
 // så den lokale SortTh-header er væk; cyklus-logikken (handleSort) er uændret.
 
 const PAGE_SIZE = 50;
+// #9329 (TASTE P25 punkt 4): kontroller i en række er 26 px høje på computeren.
+// `-my-1` lader de 26 px gå 4 px ind i cellens luft over og under, så en række
+// med en kontrol er lige så høj som en række med tekst.
+const ROW_CONTROL = "-my-1 h-[26px]";
+const ROW_ICON_CONTROL = `${ROW_CONTROL} inline-flex w-[26px] items-center justify-center`;
 // Matches ToastViewport's default auto-dismiss duration (#2467).
 const TOAST_DURATION_MS = 4000;
+
+// #9329: en kontrol i en række står som blok på standarden. Som tekst på en
+// linje (inline) løfter dens grundlinje linjen, og rækken bliver højere end en
+// række med ren tekst. Uden for standarden tegnes kontrollen som før.
+function RowControl({ block, children }) {
+  return block ? <span className="flex">{children}</span> : children;
+}
+
+// Grupper i standardens kolonnevælger.
+const SHEET_COLUMNS = [
+  { key: "nation", group: "rider" },
+  { key: "rider", group: "rider" },
+  { key: "team", group: "rider" },
+  { key: "badges", group: "rider" },
+  { key: "age", group: "rider" },
+  { key: "type", group: "rider" },
+  { key: "rating", group: "level" },
+  { key: "potential", group: "level" },
+  { key: "value", group: "economy" },
+  { key: "salary", group: "economy" },
+  { key: "compare", group: "list" },
+  { key: "star", group: "list" },
+  { key: "note", group: "list" },
+  { key: "action", group: "list" },
+];
+const DEFAULT_HIDDEN = watchlistHiddenColumns([...SHEET_COLUMNS, ...STATS].map(c => c.key));
 
 export default function WatchlistPage() {
   const navigate = useNavigate();
@@ -56,6 +90,9 @@ export default function WatchlistPage() {
   const isMobile = useIsMobileViewport();
   // #3071: sæson-referenceår til alders-visning/badges/filtre (se riderAge.js).
   const seasonYear = useActiveSeasonYear();
+  // #9329: kun ønskelistens egen kontakt vælger standarden på computer.
+  const tableEngine = useTableEngine("watchlist");
+  const standard = tableEngine.standard && !isMobile;
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState(null);
@@ -252,7 +289,10 @@ export default function WatchlistPage() {
 
   useEffect(() => { setPage(1); }, [riderFilters.filters]);
 
-  if (loading) return (
+  // #9329: motoren vælges, før rækkerne tegnes, og skifter aldrig bagefter
+  // (EngineDataTable.tsx). Et husket svar vælger straks; ellers ventes der højst
+  // FLAG_WAIT_CAP_MS, samtidig med at ønskelisten hentes.
+  if (loading || !tableEngine.ready) return (
     <PageLoader />
   );
 
@@ -264,41 +304,77 @@ export default function WatchlistPage() {
   // kolonner. Compare/stjerne/note/handling er interaktive og foldes IKKE ind
   // i mobil-underlinjen (giver ikke mening som tekst) — de forbliver
   // almindelige kolonner der scroller vandret bag den pinnede navnekolonne.
+  const sheetLabels = {
+    nation: t("thNation"),
+    rider: t("thRider"),
+    team: t("thTeam"),
+    badges: t("thBadges"),
+    age: t("thAge"),
+    type: typeColumnLabel,
+    rating: t("thRating"),
+    potential: t("thPotential"),
+    value: t("thValue"),
+    salary: t("thSalary"),
+    compare: t("compareTooltip"),
+    star: t("common:nav.item.watchlist"),
+    note: t("thNote"),
+    action: t("thAction"),
+  };
+  // #9445: Kun nation og navn får faste pladser. Resten skal beholde
+  // ønskelistens rækkefølge fra før skiftet, indtil spilleren flytter dem.
+  const sheet = Object.fromEntries(SHEET_COLUMNS.map(c => [c.key, standard ? {
+    ...c,
+    slot: c.key === "nation" ? "nation" : c.key === "rider" ? "name" : undefined,
+    sheetLabel: sheetLabels[c.key],
+    defaultHidden: DEFAULT_HIDDEN.has(c.key),
+  } : { key: c.key }]));
   const columns = [
     {
-      key: "nation", header: t("thNation"), sortKey: "nationality_code",
+      ...sheet.nation, header: t("thNation"), sortKey: "nationality_code",
       render: (entry) => <NationCell code={entry.rider.nationality_code} />,
     },
     {
-      key: "rider", header: t("thRider"), sticky: true, sortKey: "firstname",
+      ...sheet.rider, header: t("thRider"), sticky: true, sortKey: "firstname",
       render: (entry) => (
         <RiderNameCell id={entry.rider.id} firstname={entry.rider.firstname} lastname={entry.rider.lastname} />
       ),
     },
     {
-      key: "compare",
+      ...sheet.compare, tight: standard,
       header: (
         <span title={t("compareTooltip")} className="flex justify-center">
           <ExchangeIcon size={14} aria-hidden="true" className="text-cz-3" />
         </span>
       ),
       render: (entry) => (
-        <CompareToggle
-          active={compareIds.includes(entry.rider.id)}
-          disabled={compareIds.length >= MAX_COMPARE}
-          onToggle={() => toggleCompare(entry.rider.id)}
-        />
+        <RowControl block={standard}>
+          <CompareToggle
+            active={compareIds.includes(entry.rider.id)}
+            disabled={compareIds.length >= MAX_COMPARE}
+            onToggle={() => toggleCompare(entry.rider.id)}
+            className={standard ? `${ROW_CONTROL} min-w-[26px]` : ""}
+          />
+        </RowControl>
       ),
     },
     {
-      key: "star", header: "",
-      render: (entry) => <WatchlistStar active onToggle={() => removeFromWatchlist(entry.rider.id)} />,
+      // Standarden: kolonnen har et navn til skærmlæsere (som rytterdatabasen, #9147).
+      ...sheet.star, tight: standard, header: standard ? <span className="sr-only">{t("common:nav.item.watchlist")}</span> : "",
+      render: (entry) => (
+        <RowControl block={standard}>
+          <WatchlistStar
+            active
+            onToggle={() => removeFromWatchlist(entry.rider.id)}
+            className={standard ? ROW_ICON_CONTROL : ""}
+          />
+        </RowControl>
+      ),
     },
     // #3045: samlet 1-99-rating (samme model + plade-styling som holdsiden/
     // auktionskortet — riderOverallRating). Ønskelisten havde ingen rating-
     // kolonne overhovedet.
     {
-      key: "rating",
+      ...sheet.rating,
       header: <span title={t("thRatingTitle")}>{t("thRating")}</span>,
       mobileLabel: t("thRating"),
       sortKey: "_ovr",
@@ -308,7 +384,9 @@ export default function WatchlistPage() {
         // #5435: bedste rolle nu ved tallet når kontakten er tændt.
         return Number.isFinite(ovr) ? (
           <WithBestRole rider={entry.rider}>
-            <span className="inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"
+            <span className={standard
+              ? "-my-0.5 inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold leading-[18px]"
+              : "inline-flex items-center justify-center min-w-[30px] px-1.5 py-0.5 rounded-cz font-semibold"}
               style={statPlateStyle(ovr)}>
               {ovr}
             </span>
@@ -317,11 +395,13 @@ export default function WatchlistPage() {
       },
     },
     {
-      key: "team", header: t("thTeam"), sortKey: "team_id",
-      render: (entry) => <TeamCell team={entry.rider.team} freeLabel={t("teamFree")} />,
+      ...sheet.team, header: t("thTeam"), sortKey: "team_id",
+      render: (entry) => (standard
+        ? <span className="whitespace-nowrap"><TeamCell team={entry.rider.team} freeLabel={t("teamFree")} /></span>
+        : <TeamCell team={entry.rider.team} freeLabel={t("teamFree")} />),
     },
     {
-      key: "badges", header: t("thBadges"), sortKey: "is_u25",
+      ...sheet.badges, header: t("thBadges"), sortKey: "is_u25",
       // #4036: markeds-status (auktion/transferliste) skal være synlig UDEN
       // vandret scroll på mobil — ikke kun i desktop-tabellen. fold:true føjer
       // den derfor til sticky-rytterkolonnens underlinje ≤640px, samme mønster
@@ -334,7 +414,7 @@ export default function WatchlistPage() {
         return parts.join(" · ");
       },
       render: (entry) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className={standard ? "flex flex-nowrap items-center gap-1" : "flex flex-wrap items-center gap-1"}>
           {/* #4036: auktion/transferliste-status direkte i ønskelisten — spilleren
               skal se dette UDEN at klikke ind på hver rytter (prisen behøver ikke
               stå her, kun status). */}
@@ -347,13 +427,13 @@ export default function WatchlistPage() {
       ),
     },
     {
-      key: "age", header: t("thAge"), fold: true, numeric: true, sortKey: "birthdate",
+      ...sheet.age, header: t("thAge"), fold: true, numeric: true, sortKey: "birthdate",
       foldValue: (entry) => String(getRiderAge(entry.rider.birthdate, seasonYear) ?? "—"),
       render: (entry) => getRiderAge(entry.rider.birthdate, seasonYear) ?? "—",
     },
     {
       // #5435: badget er anlægget ("Natural role") når rating-kontakten er tændt.
-      key: "type", header: typeColumnLabel, fold: true, sortKey: "primary_type",
+      ...sheet.type, header: typeColumnLabel, fold: true, sortKey: "primary_type",
       foldValue: (entry) => {
         const r = entry.rider;
         if (!r.primary_type) return "";
@@ -361,25 +441,49 @@ export default function WatchlistPage() {
         const hasSecondary = r.secondary_type && r.secondary_type !== r.primary_type;
         return hasSecondary ? `${primary}/${tTypes(`types.${r.secondary_type}`)}` : primary;
       },
-      render: (entry) => <RiderTypeBadge primaryType={entry.rider.primary_type} secondaryType={entry.rider.secondary_type} />,
+      // #9447 Fælles 4 (ejer 17/12): naturlig rolle er almindelig tekst på standarden.
+      render: (entry) => (
+        <RiderTypeBadge
+          primaryType={entry.rider.primary_type}
+          secondaryType={entry.rider.secondary_type}
+          appearance={standard ? "line" : "badge"}
+          className={standard ? "whitespace-nowrap" : ""}
+        />
+      ),
     },
     {
-      key: "value", header: t("thValue"), numeric: true, sortKey: "value",
+      ...sheet.value, tight: standard, header: t("thValue"), numeric: true, sortKey: "value",
       render: (entry) => (
-        <span className="font-bold text-cz-accent-t">
+        // #9329 + #9447: ingen guldtal på standarden; værdien står som i rytterdatabasen.
+        <span className={standard ? "text-cz-1 font-semibold" : "font-bold text-cz-accent-t"}>
           {formatCz(getRiderMarketValue(entry.rider)).replace(" CZ$", "")}
         </span>
       ),
     },
     {
-      key: "salary", header: t("thSalary"), numeric: true, sortKey: "salary",
+      ...sheet.salary, tight: standard, header: t("thSalary"), numeric: true, sortKey: "salary",
       render: (entry) => formatNumber(getRiderSalary(entry.rider)),
     },
     {
-      key: "potential", header: t("thPotential"), sortKey: "_scoutMid",
-      render: (entry) => <ScoutablePotentiale rider={entry.rider} scouting={scouting} />,
+      ...sheet.potential, header: t("thPotential"), sortKey: "_scoutMid",
+      render: (entry) => (standard
+        ? <span className="whitespace-nowrap"><ScoutablePotentiale rider={entry.rider} scouting={scouting} /></span>
+        : <ScoutablePotentiale rider={entry.rider} scouting={scouting} />),
     },
-    ...STATS.map(({ key, label }) => ({
+    // #9329 + TASTE P22 (ejer 4/12): på standarden står evnerne som én matrix
+    // med den fælles brik (AbilityValue) og evnens fulde navn i overskriftens
+    // tooltip, som i rytterdatabasen. Slukket: kolonnerne er som før.
+    ...STATS.map(({ key, label }) => (standard ? {
+      key,
+      group: "abilities",
+      sheetLabel: tRider(`racePreview.derived.${key}`),
+      defaultHidden: DEFAULT_HIDDEN.has(key),
+      header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
+      numeric: true,
+      sortKey: key,
+      tight: "matrix",
+      render: (entry) => <AbilityValue value={entry.rider[key]} />,
+    } : {
       key, header: label, numeric: true, sortKey: key,
       render: (entry) => (
         <span
@@ -391,10 +495,10 @@ export default function WatchlistPage() {
       ),
     })),
     {
-      key: "note", header: t("thNote"),
+      ...sheet.note, tight: standard, header: t("thNote"),
       render: (entry) => (
         editingNote === entry.id ? (
-          <div className="flex gap-1">
+          <div className={standard ? "-my-1 flex gap-1" : "flex gap-1"}>
             <input type="text" value={noteText} onChange={e => setNoteText(e.target.value)}
               onKeyDown={e => e.key === "Enter" && saveNote(entry.id)}
               className="flex-1 bg-cz-subtle border border-cz-border rounded px-2 py-1
@@ -405,14 +509,18 @@ export default function WatchlistPage() {
           </div>
         ) : (
           <button onClick={() => { setEditingNote(entry.id); setNoteText(entry.note || ""); }}
-            className="text-cz-3 hover:text-cz-2 text-xs truncate max-w-24 block mx-auto transition-colors">
+            className={standard
+              ? `${ROW_CONTROL} block whitespace-nowrap text-xs text-cz-3 transition-colors hover:text-cz-2`
+              : "text-cz-3 hover:text-cz-2 text-xs truncate max-w-24 block mx-auto transition-colors"}>
             {entry.note || t("addNote")}
           </button>
         )
       ),
     },
     {
-      key: "action", header: t("thAction"),
+      ...sheet.action, header: t("thAction"),
+      // #9329 (TASTE P25 punkt 2): rækkehandlingen står fast i højre kant på computeren.
+      stickyEnd: standard,
       render: (entry) => {
         const r = entry.rider;
         const isFree = !r.team_id;
@@ -425,7 +533,8 @@ export default function WatchlistPage() {
                 {t("inAuction")}
               </span>
             ) : isFree ? (
-              <Button variant="secondary" size="sm" onClick={() => startAuction(r)} className="whitespace-nowrap">
+              <Button variant="secondary" size="sm" onClick={() => startAuction(r)}
+                className={standard ? `${ROW_CONTROL} whitespace-nowrap py-0` : "whitespace-nowrap"}>
                 {t("startAuction")}
               </Button>
             ) : (
@@ -436,6 +545,30 @@ export default function WatchlistPage() {
       },
     },
   ];
+
+  const columnGroupLabels = {
+    rider: t("thRider"),
+    level: t("columnGroups.level"),
+    economy: t("columnGroups.economy"),
+    abilities: t("columnGroups.abilities"),
+    list: t("common:nav.item.watchlist"),
+  };
+  const standardProps = standard ? {
+    tableId: "watchlist",
+    columnGroups: Object.entries(columnGroupLabels).map(([key, label]) => ({ key, label })),
+  } : undefined;
+
+  const filteredEmpty = (
+    <EmptyState
+      icon={<FilterIcon size={26} aria-hidden="true" />}
+      title={t("common:controls.noFilterResults")}
+      action={
+        <Button variant="secondary" size="sm" onClick={riderFilters.onReset}>
+          {t("common:controls.clearFilters")}
+        </Button>
+      }
+    />
+  );
 
   return (
     <div className="mx-auto max-w-[1600px]">
@@ -497,22 +630,18 @@ export default function WatchlistPage() {
           )}
           <RiderFilters filters={riderFilters.filters} onChange={riderFilters.onChange} onReset={riderFilters.onReset} showTeamFilter={false} nationalities={riderFilters.nationalities} hideFields={isMobile ? ["q"] : []} />
 
-          {filtered.length === 0 ? (
-            <EmptyState
-              icon={<FilterIcon size={26} aria-hidden="true" />}
-              title={t("common:controls.noFilterResults")}
-              action={
-                <Button variant="secondary" size="sm" onClick={riderFilters.onReset}>
-                  {t("common:controls.clearFilters")}
-                </Button>
-              }
-            />
-          ) : (
+          {filtered.length === 0 && !standard ? filteredEmpty : (
             <>
-              <DataTable
+              <EngineDataTable
+                /* D-047: behold telefonens gamle tabel og lokale kolonnevalg. */
+                engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+                standardProps={standardProps}
+                /* Behold hele filterboksen ovenfor. Titellinjen åbner kun kolonnearket. */
+                titleBar={standard ? {} : null}
                 label={t("title")}
                 columns={columns}
                 rows={visible}
+                empty={standard && filtered.length === 0 ? filteredEmpty : undefined}
                 rowKey={(entry) => entry.id}
                 /* D-047 (#5102): oenskelistens POINT er handlingen — "Start
                    auktion" / "I auktion"-status. Den er derfor en af de tre
@@ -529,19 +658,23 @@ export default function WatchlistPage() {
                 })}
               />
 
-              {/* Pagination */}
-              <div className="mt-3 flex justify-end gap-2">
-                <Button variant="secondary" size="sm" disabled={safePage <= 1}
-                  iconLeft={<ChevronLeftIcon size={13} aria-hidden="true" />}
-                  onClick={() => setPage(p => Math.max(1, p - 1))}>
-                  {t("prev")}
-                </Button>
-                <Button variant="secondary" size="sm" disabled={safePage >= pageCount}
-                  iconRight={<ChevronRightIcon size={13} aria-hidden="true" />}
-                  onClick={() => setPage(p => Math.min(pageCount, p + 1))}>
-                  {t("next")}
-                </Button>
-              </div>
+              {filtered.length > 0 && (
+                <>
+                  {/* Pagination */}
+                  <div className="mt-3 flex justify-end gap-2">
+                    <Button variant="secondary" size="sm" disabled={safePage <= 1}
+                      iconLeft={<ChevronLeftIcon size={13} aria-hidden="true" />}
+                      onClick={() => setPage(p => Math.max(1, p - 1))}>
+                      {t("prev")}
+                    </Button>
+                    <Button variant="secondary" size="sm" disabled={safePage >= pageCount}
+                      iconRight={<ChevronRightIcon size={13} aria-hidden="true" />}
+                      onClick={() => setPage(p => Math.min(pageCount, p + 1))}>
+                      {t("next")}
+                    </Button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </>
