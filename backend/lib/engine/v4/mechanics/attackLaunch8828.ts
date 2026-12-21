@@ -1,0 +1,60 @@
+// #8828: isoleret motorinput. Alle afgørelser ved foden læser samme indgangsbillede.
+import type { EngineState, RaceGroup, StageInput, TimelineEvent } from "../types.ts";
+import { splitGroup } from "../groups.ts";
+import { round2 } from "../timeline.ts";
+import { longAttackGroupId7884 } from "./longAttack7884.ts";
+
+export type LaunchPlan8828 = {
+  save: ReadonlySet<string>;
+  wheel?: StageInput["follow_wheel_8828"];
+  pending: Map<string, number>;
+  followed: Set<string>;
+};
+
+export function launchPlan8828(input: StageInput): LaunchPlan8828 | undefined {
+  if (input.long_attack_7884 !== true || input.attack_launch_8828 !== true) return undefined;
+  return {
+    save: new Set(Object.entries(input.heavy_legs_8828 ?? {}).filter(([, choice]) => choice === "save").map(([id]) => id)),
+    wheel: input.follow_wheel_8828 && { ...input.follow_wheel_8828 },
+    pending: new Map(),
+    followed: new Set(),
+  };
+}
+
+export function sourceAtFoot8828(state: EngineState, id: string, plan: LaunchPlan8828): RaceGroup | undefined {
+  const rider = state.riders[id];
+  if (rider?.status !== "racing" || (plan.save.has(id) && rider.wprime <= 0)) return undefined;
+  const source = state.groups.find(g => g.rider_ids.includes(id));
+  if (!source || !Number.isFinite(source.gap_seconds)) return undefined;
+  return source.rider_ids.some(other => other !== id && state.riders[other]?.status === "racing") ? source : undefined;
+}
+
+export function launchAtFoot8828(
+  state: EngineState, plan: LaunchPlan8828, segmentIndex: number, km: number, frontSeconds: number,
+  follow?: StageInput["follow_wheel_8828"],
+) {
+  let groups = state.groups;
+  const starts: { id: string; event: TimelineEvent }[] = [];
+  for (const id of [...plan.pending.keys()].sort()) {
+    const source = sourceAtFoot8828(state, id, plan);
+    if (!source) continue;
+    // splitGroup tillader også den sidste i den oprindelige gruppe at sætte af samtidigt.
+    const members = follow?.target_id === id ? [id, follow.rider_id] : [id];
+    const groupId = longAttackGroupId7884(id, segmentIndex);
+    groups = splitGroup(groups, source.id, members, {
+      id: groupId, gapSecondsDelta: 0,
+      kind: members.length === 1 ? "solo" : source.origin === "breakaway" ? "breakaway" : "chase",
+    });
+    const launched = groups.find(g => g.id === groupId && g.rider_ids.includes(id));
+    if (!launched) continue;
+    const event: TimelineEvent = {
+      km: round2(km), type: "attack_story",
+      params: {
+        phase: "started", rider_id: id, reference_group_id: source.id, group_id: launched.id,
+        exact_km: round2(km), exact_time: round2(frontSeconds + source.gap_seconds),
+      },
+    };
+    starts.push({ id, event });
+  }
+  return { groups, starts };
+}

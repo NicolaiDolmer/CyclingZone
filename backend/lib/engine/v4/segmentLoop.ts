@@ -97,7 +97,9 @@ import { rollingBreakawayV2For } from "./mechanics/rollingBreakaway.ts";
 import { compareIds } from "../../compareIds.ts";
 import { queenStageGap7236On } from "./mechanics/queenStageGap7236.ts"; // #7236
 import { descentRegroupCap7644On, descentRegroupTempo6486, descentRegroupTuning7236 } from "./mechanics/descentRegroup6486.ts"; // #6486, #7236, #7644
-import { advanceStagePlan, advanceStagePlanAtFinish, createStagePlanRuntime, stagePlanCurrentTasks, stagePlanEntrants, stagePlanFinalEfforts, stagePlanHuntTasks7855, stagePlanHuntWindows7855, stagePlanLoadEfforts, stagePlanLongAttackStart7884, stagePlanLongAttackers7884 } from "../../stagePlanEngine.ts"; // #7003, #7380, #7855, #8828
+import { advanceStagePlan, advanceStagePlanAtFinish, createStagePlanRuntime, stagePlanCurrentTasks, stagePlanEntrants, stagePlanFinalEfforts, stagePlanHuntTasks7855, stagePlanHuntWindows7855, stagePlanLoadEfforts, stagePlanLaunch8828, stagePlanLongAttackStart7884, stagePlanLongAttackers7884 } from "../../stagePlanEngine.ts"; // #7003, #7380, #7855, #8828
+import { launchPlan8828 } from "./mechanics/attackLaunch8828.ts";
+import { TASK_EFFORT } from "../../stagePlan.ts";
 import { longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
 import { breakawayCurve6912On } from "./mechanics/breakawayCurve6912.ts"; // #6912
@@ -838,7 +840,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   for (const entrant of startlist) entrantsById[entrant.rider_id] = entrant;
   // #7003 (KUN s5_profiles_v3, slukket): etapeplanen langs ruten (lib/stagePlanEngine.ts). Uden plan: null, loopet uroert.
   const baseEntrantsById = entrantsById;
-  const stagePlan = isS5ProfilesV3OrLater(rulesRevision) ? createStagePlanRuntime(orders, route, baseEntrantsById, { ...(input.stage_plan_dropped_front_7635 === true ? { droppedFront7635: true } : {}), ...(input.jersey_hunt_7855 === true ? { jerseyHunt7855: true } : {}), ...(input.long_attack_7884 === true ? { longAttack7884: true } : {}) }) : null; // #7635, #7855, #8828 (slukket)
+  const stagePlan = isS5ProfilesV3OrLater(rulesRevision) ? createStagePlanRuntime(orders, route, baseEntrantsById, { ...(input.stage_plan_dropped_front_7635 === true ? { droppedFront7635: true } : {}), ...(input.jersey_hunt_7855 === true ? { jerseyHunt7855: true } : {}), ...(input.long_attack_7884 === true ? { longAttack7884: true, launch: launchPlan8828(input) } : {}) }) : null; // #7635, #7855, #8828 (slukket)
 
   const rngForFn = boundRngFor(seed);
   // #4885: feltets reference-CP pr. terraen — fart-modellens nulpunkt. Regnet
@@ -902,11 +904,18 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
     const segment = segments[segmentIndex];
     // #7003: opgaveskift ved segmentets start (forrige segments udgang), og segmentets indsats.
+    let follower: string | undefined;
     if (stagePlan) {
       timeline.push(...advanceStagePlan(stagePlan, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants: baseEntrantsById }));
-      entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
       // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
-      if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
+      if (stagePlan.longAttack7884?.launch) {
+        const launch = stagePlanLaunch8828(stagePlan, state, baseEntrantsById, segmentIndex, segment.from_km, frontElapsedSeconds);
+        state = { ...state, groups: launch.groups };
+        timeline.push(...launch.events);
+        follower = launch.follower;
+      } else if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
+      entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
+      if (follower) entrantsById[follower] = { ...entrantsById[follower], effort: TASK_EFFORT.follow_moves };
     }
     // #6200 (KUN official_times_v3): stykket uden stigning efter nedkoerslen mod maal.
     const runInAfterFinishDescent = timeModelV3 && finishDescentIndex >= 0 && segmentIndex > finishDescentIndex;
@@ -934,6 +943,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     // #5978: hooket faar samme saet (ctx.ownRidersOnWheel), ikke et nyt fra hook-tidspunktet.
     const onWheelAtStart = ordersGcV3 ? ownRidersOnWheelRaw({ groups: state.groups, riders: state.riders, entrants: entrantsById, gcContext: input.gc_context ?? null, route, km: segment.from_km, tuning, ...(sharedGroupTime ? { sharedGroupTime: true as const } : {}), ...(isS5ProfilesV3OrLater(rulesRevision) ? { s5ProfilesV3: true as const } : {}) }) : undefined;
     const wheelSitterIds = onWheelAtStart ? new Set(onWheelAtStart.flatMap((w) => w.rider_ids)) : undefined;
+    if (follower) wheelSitterIds?.add(follower);
     for (const group of state.groups) {
       const tempo = computeGroupTempo(
         group,

@@ -259,6 +259,10 @@ export type StageInput = {
   // fra foden, mechanics/longAttack7884.ts via stagePlanEngine.ts). Broen saetter feltet kun for et loeb
   // stemplet til kontakten long_attack_7884 ved foerste etape. Udeladt = planen koeres uden stederne, som foer.
   long_attack_7884?: true | null;
+  // #8828: kun lokale motorprøver. Ingen af felterne kommer fra et løbsstempel eller en spillerordre.
+  attack_launch_8828?: boolean;
+  heavy_legs_8828?: Readonly<Record<string, "attempt" | "save">>;
+  follow_wheel_8828?: Readonly<{ rider_id: string; target_id: string }>;
 };
 
 /** #5955: taktisk regel-revision. Kun "orders_gc_v1" aktiverer ordrestyret morgenudbrud. */
@@ -337,6 +341,7 @@ export type KnownTimelineEventType =
   | "incident"
   | "favorite_crack"
   | "finale_attack"
+  | "attack_story"
   | "sprint_decided"
   | "finish"
   | "gc_change"
