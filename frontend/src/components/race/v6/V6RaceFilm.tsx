@@ -215,11 +215,11 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
   // #8343: mellemtiderne er linjer i det ene referat. Med skjoldet står de ikke (som før): de følger
   // filmen, og målet er ikke en af dem, så de åbnes, når filmen er i mål.
   const splitLines = useMemo(() => (timeTrial || spoiler.active ? [] : v6SplitLines(story, cast.mine)), [timeTrial, spoiler.active, story, cast.mine]);
-  const lines = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => (
-    attackStoryOn === false
-      ? v6WithSplitLines(v6ReportLines(storyLines, attackLines), splitLines)
-      : reportLinesWithAttackStory(v6WithSplitLines(highlights, splitLines), attackStory)
-  ), [attackStoryOn, storyLines, highlights, attackStory, attackLines, splitLines]);
+  const lines = useMemo<Array<V6FilmLine | AttackStoryLine | V6SplitLine>>(() => {
+    const baseLines = attackStoryOn === false ? v6ReportLines(storyLines, attackLines) : highlights;
+    const withSplits = v6WithSplitLines(baseLines, splitLines);
+    return attackStoryOn === false ? withSplits : reportLinesWithAttackStory(withSplits, attackStory);
+  }, [attackStoryOn, storyLines, highlights, attackStory, attackLines, splitLines]);
   const filmBelowFinish = useRef(false);
   useEffect(() => {
     if (!spoiler.active) { filmBelowFinish.current = false; return; }
