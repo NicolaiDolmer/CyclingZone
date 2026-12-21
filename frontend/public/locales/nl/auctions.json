@@ -100,9 +100,17 @@
     "winningBid": "Winnend bod",
     "fairPlayNote": "Hier worden alleen geplaatste biedingen getoond. Limieten van automatische biedingen en actieve strategieën blijven altijd privé, ook nadat de veiling is gesloten."
   },
+  "columnGroups": {
+    "rider": "Renner",
+    "auction": "Veiling",
+    "level": "Niveau",
+    "economy": "Economie",
+    "abilities": "Vaardigheden"
+  },
   "table": {
     "rider": "Renner",
     "nation": "Land",
+    "badges": "Badges",
     "status": "Status",
     "value": "Waarde",
     "highestBid": "Hoogste bod",

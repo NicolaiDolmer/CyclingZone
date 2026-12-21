@@ -100,9 +100,17 @@
     "winningBid": "Winning bid",
     "fairPlayNote": "Only realized bids are shown here. Auto-bid caps and active strategies always stay private, even after the auction closes."
   },
+  "columnGroups": {
+    "rider": "Rider",
+    "auction": "Auction",
+    "level": "Level",
+    "economy": "Economy",
+    "abilities": "Abilities"
+  },
   "table": {
     "rider": "Rider",
     "nation": "Nation",
+    "badges": "Badges",
     "status": "Status",
     "value": "Value",
     "highestBid": "Highest bid",

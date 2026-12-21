@@ -173,9 +173,9 @@ export const changeHidden =
 
 /** Flyt netop den ene kolonne i den gemte tekst til pladsen i `shown`. */
 export const changeOrder =
-  (key: string, shown: readonly string[], defaultOrder: readonly string[]) =>
+  (key: string, shown: readonly string[], defaultOrder: readonly string[], start = "") =>
   (stored: string | undefined): string =>
-    serializeOrder(placeLike(parseOrder(stored, defaultOrder), key, shown), defaultOrder, stored);
+    serializeOrder(placeLike(parseOrder(stored ?? start, defaultOrder), key, shown), defaultOrder, stored);
 
 // ── Valg fra før kontoen ─────────────────────────────────────────────────────
 
@@ -249,13 +249,16 @@ export function useTableColumnChoice(
   id: TableId,
   columns: readonly ChoiceColumn[],
   defaultOrder: readonly string[],
-  { phone = false, legacy = null }: { phone?: boolean; legacy?: LegacyColumns | null } = {},
+  { phone = false, legacy = null, initialOrder }: { phone?: boolean; legacy?: LegacyColumns | null; initialOrder?: readonly string[] } = {},
 ): TableColumnChoice {
   const hiddenKey = phone ? tablePhoneHiddenPrefKey(id) : tableHiddenPrefKey(id);
   const orderKey = phone ? tablePhoneOrderPrefKey(id) : tableOrderPrefKey(id);
   const [storedHidden, , hiddenState] = useUiPref(hiddenKey, "");
   const [storedOrder, , orderState] = useUiPref(orderKey, "");
   const known = useUiPrefKnown(hiddenKey);
+  const orderKnown = useUiPrefKnown(orderKey);
+  const deviceOrder = initialOrder ? serializeOrder(initialOrder, defaultOrder) : "";
+  const orderText = orderKnown ? storedOrder : deviceOrder;
   // Læses én gang: det gamle valg er kun et startpunkt, til kontoen har et.
   const [fromDevice] = useState(() => legacy?.(deviceStorage(), columns) ?? null);
   const deviceText = fromDevice ? serializeHidden(fromDevice, columns) : "";
@@ -266,7 +269,7 @@ export function useTableColumnChoice(
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   const hidden = useMemo(() => parseHidden(hiddenText, columns), [hiddenText, signature]); // signaturen ER kolonnesættet
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-  const order = useMemo(() => parseOrder(storedOrder, defaultOrder), [storedOrder, orderSignature]);
+  const order = useMemo(() => parseOrder(orderText, defaultOrder), [orderText, orderSignature]);
 
   const setHidden = useCallback(
     (keys: readonly string[], hide: boolean) =>
@@ -275,16 +278,16 @@ export function useTableColumnChoice(
     [hiddenKey, signature, deviceText],
   );
   const move = useCallback(
-    (key: string, shown: readonly string[]) => updateUiPref(orderKey, changeOrder(key, shown, defaultOrder)).then(isSaved),
+    (key: string, shown: readonly string[]) => updateUiPref(orderKey, changeOrder(key, shown, defaultOrder, deviceOrder)).then(isSaved),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
-    [orderKey, orderSignature],
+    [orderKey, orderSignature, deviceOrder],
   );
   const reset = useCallback(
     () =>
-      Promise.all([updateUiPref(hiddenKey, () => ""), storedOrder ? updateUiPref(orderKey, () => "") : ("saved" as const)]).then(
+      Promise.all([updateUiPref(hiddenKey, () => ""), orderText ? updateUiPref(orderKey, () => "") : ("saved" as const)]).then(
         (states) => states.every(isSaved),
       ),
-    [hiddenKey, orderKey, storedOrder],
+    [hiddenKey, orderKey, orderText],
   );
   const retry = useCallback(() => void retryUiPrefs(), []);
 

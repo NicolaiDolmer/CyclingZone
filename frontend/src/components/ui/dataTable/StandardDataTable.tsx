@@ -95,6 +95,8 @@ export interface StandardColumn {
 
 export interface StandardDataTableProps {
   tableId: TableId;
+  /** Disable for rows with unsaved input that must stay mounted while scrolling. */
+  virtualize?: boolean;
   columns: StandardColumn[];
   rows: Row[];
   rowKey?: (row: Row, index: number) => string | number;
@@ -112,6 +114,8 @@ export interface StandardDataTableProps {
   columnGroups?: { key: string; label: string }[];
   /** Telefonens tre kolonner, indtil spilleren selv flytter noget. */
   phoneDefaults?: string[] | null;
+  /** Device selection before migration, separate from the reset defaults. */
+  legacyPhoneOrder?: () => string[];
   /**
    * Telefonens visninger (Overblik | Evner) som kantet skifter i titellinjen. `hidden` er de
    * kolonner, visningen ikke bruger; spillerens valg røres ikke. Computeren viser alt.
@@ -237,6 +241,7 @@ function useNameRoom(layerRef: RefObject<HTMLElement | null>, active: boolean, r
 
 export function StandardDataTable({
   tableId,
+  virtualize = true,
   columns: pageColumns,
   rows,
   rowKey,
@@ -252,6 +257,7 @@ export function StandardDataTable({
   titleBar = null,
   columnGroups = [],
   phoneDefaults = null,
+  legacyPhoneOrder,
   views = null,
   legacyColumns = null,
   onVisibleColumns = null,
@@ -279,7 +285,11 @@ export function StandardDataTable({
     return narrow ? phoneOrder(standard, phoneFirst.split(",")) : standard;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
   }, [signature, narrow, phoneFirst]);
-  const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, { phone: narrow, legacy: legacyColumns });
+  const [deviceOrder] = useState(() => legacyPhoneOrder?.());
+  const choice = useTableColumnChoice(tableId, choiceColumns(columns), defaultOrder, {
+    phone: narrow, legacy: legacyColumns,
+    initialOrder: narrow && deviceOrder ? phoneOrder(defaultOrder, deviceOrder) : undefined,
+  });
   const { order } = choice;
   const orderKey = order.join(",");
   const view = narrow ? views?.options.find((option) => option.value === views.value) : null;
@@ -597,6 +607,7 @@ export function StandardDataTable({
       key={form}
       cols={Math.max(1, cols.length)}
       count={modelRows.length}
+      virtualize={virtualize}
       scroll={boxed ? "box" : "window"}
       scrollerRef={scrollerRef}
       rowPx={rowPx}
@@ -747,6 +758,7 @@ export function StandardDataTable({
 }
 
 interface StandardBodyProps {
+  virtualize: boolean;
   cols: number;
   count: number;
   scroll: "window" | "box";
@@ -760,7 +772,7 @@ interface StandardBodyProps {
   empty: ReactNode;
 }
 
-function StandardBody({ cols, count, scroll, scrollerRef, rowPx, measured, getKey, apiRef, renderRow, onKeyDown, empty }: StandardBodyProps) {
+function StandardBody({ virtualize, cols, count, scroll, scrollerRef, rowPx, measured, getKey, apiRef, renderRow, onKeyDown, empty }: StandardBodyProps) {
   const bodyRef = useRef<HTMLTableSectionElement | null>(null);
   const firstRows = (n: number) => Array.from({ length: n }, (_, index) => renderRow(index));
   return (
@@ -774,7 +786,7 @@ function StandardBody({ cols, count, scroll, scrollerRef, rowPx, measured, getKe
             </td>
           </tr>
         )}
-        {count > VIRTUAL_ROWS_OVER ? (
+        {virtualize && count > VIRTUAL_ROWS_OVER ? (
           <Suspense
             fallback={
               <>
