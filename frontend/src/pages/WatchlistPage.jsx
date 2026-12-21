@@ -35,7 +35,7 @@ import AbilityValue from "../components/ui/AbilityValue.tsx";
 import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { watchlistHiddenColumns } from "./watchlistColumns.ts";
 
-// Stat-kolonner = de 15 CZ-evner (delt config lib/abilities.js, importeret som STATS).
+// Stat-kolonner = CZ-evnerne (delt config lib/abilities.js, importeret som STATS).
 // #1529: erstattede de 14 PCM stat_*-kolonner — visningen viser nu evner.
 // #2849 bølge 2: tabellen migreret til den kanoniske DataTable (T2 wide-data,
 // docs/design/PAGE_TEMPLATES.md) — sorterings-UI leveres nu af DataTable selv,
@@ -74,7 +74,7 @@ const SHEET_COLUMNS = [
   { key: "note", group: "list" },
   { key: "action", group: "list" },
 ];
-const DEFAULT_HIDDEN = watchlistHiddenColumns(SHEET_COLUMNS.map(c => c.key));
+const DEFAULT_HIDDEN = watchlistHiddenColumns([...SHEET_COLUMNS, ...STATS].map(c => c.key));
 
 export default function WatchlistPage() {
   const navigate = useNavigate();
@@ -340,13 +340,12 @@ export default function WatchlistPage() {
       ),
     },
     {
-      ...sheet.compare,
+      ...sheet.compare, tight: standard,
       header: (
         <span title={t("compareTooltip")} className="flex justify-center">
           <ExchangeIcon size={14} aria-hidden="true" className="text-cz-3" />
         </span>
       ),
-      compact: standard,
       render: (entry) => (
         <RowControl block={standard}>
           <CompareToggle
@@ -360,8 +359,7 @@ export default function WatchlistPage() {
     },
     {
       // Standarden: kolonnen har et navn til skærmlæsere (som rytterdatabasen, #9147).
-      ...sheet.star, header: standard ? <span className="sr-only">{t("common:nav.item.watchlist")}</span> : "",
-      compact: standard,
+      ...sheet.star, tight: standard, header: standard ? <span className="sr-only">{t("common:nav.item.watchlist")}</span> : "",
       render: (entry) => (
         <RowControl block={standard}>
           <WatchlistStar
@@ -381,7 +379,6 @@ export default function WatchlistPage() {
       mobileLabel: t("thRating"),
       sortKey: "_ovr",
       numeric: true,
-      compact: standard,
       render: (entry) => {
         const ovr = riderOverallRating(entry.rider);
         // #5435: bedste rolle nu ved tallet når kontakten er tændt.
@@ -431,14 +428,12 @@ export default function WatchlistPage() {
     },
     {
       ...sheet.age, header: t("thAge"), fold: true, numeric: true, sortKey: "birthdate",
-      compact: standard,
       foldValue: (entry) => String(getRiderAge(entry.rider.birthdate, seasonYear) ?? "—"),
       render: (entry) => getRiderAge(entry.rider.birthdate, seasonYear) ?? "—",
     },
     {
       // #5435: badget er anlægget ("Natural role") når rating-kontakten er tændt.
       ...sheet.type, header: typeColumnLabel, fold: true, sortKey: "primary_type",
-      compact: standard,
       foldValue: (entry) => {
         const r = entry.rider;
         if (!r.primary_type) return "";
@@ -457,8 +452,7 @@ export default function WatchlistPage() {
       ),
     },
     {
-      ...sheet.value, header: t("thValue"), numeric: true, sortKey: "value",
-      compact: standard,
+      ...sheet.value, tight: standard, header: t("thValue"), numeric: true, sortKey: "value",
       render: (entry) => (
         // #9329 + #9447: ingen guldtal på standarden; værdien står som i rytterdatabasen.
         <span className={standard ? "text-cz-1 font-semibold" : "font-bold text-cz-accent-t"}>
@@ -467,7 +461,7 @@ export default function WatchlistPage() {
       ),
     },
     {
-      ...sheet.salary, header: t("thSalary"), numeric: true, sortKey: "salary",
+      ...sheet.salary, tight: standard, header: t("thSalary"), numeric: true, sortKey: "salary",
       render: (entry) => formatNumber(getRiderSalary(entry.rider)),
     },
     {
@@ -483,7 +477,7 @@ export default function WatchlistPage() {
       key,
       group: "abilities",
       sheetLabel: tRider(`racePreview.derived.${key}`),
-      defaultHidden: true,
+      defaultHidden: DEFAULT_HIDDEN.has(key),
       header: <span title={tRider(`racePreview.derived.${key}`)}>{label}</span>,
       numeric: true,
       sortKey: key,
@@ -501,7 +495,7 @@ export default function WatchlistPage() {
       ),
     })),
     {
-      ...sheet.note, header: t("thNote"),
+      ...sheet.note, tight: standard, header: t("thNote"),
       render: (entry) => (
         editingNote === entry.id ? (
           <div className={standard ? "-my-1 flex gap-1" : "flex gap-1"}>
@@ -516,7 +510,7 @@ export default function WatchlistPage() {
         ) : (
           <button onClick={() => { setEditingNote(entry.id); setNoteText(entry.note || ""); }}
             className={standard
-              ? `${ROW_CONTROL} block max-w-24 truncate whitespace-nowrap text-xs text-cz-3 transition-colors hover:text-cz-2`
+              ? `${ROW_CONTROL} block whitespace-nowrap text-xs text-cz-3 transition-colors hover:text-cz-2`
               : "text-cz-3 hover:text-cz-2 text-xs truncate max-w-24 block mx-auto transition-colors"}>
             {entry.note || t("addNote")}
           </button>
@@ -564,8 +558,6 @@ export default function WatchlistPage() {
     columnGroups: Object.entries(columnGroupLabels).map(([key, label]) => ({ key, label })),
   } : undefined;
 
-  // Ingen rækker efter filtrene. På standarden står den i tabellens ramme under
-  // titellinjen, så søg og filtre bliver stående og kan nulstilles.
   const filteredEmpty = (
     <EmptyState
       icon={<FilterIcon size={26} aria-hidden="true" />}
@@ -636,9 +628,7 @@ export default function WatchlistPage() {
               />
             </div>
           )}
-          {!standard && (
-            <RiderFilters filters={riderFilters.filters} onChange={riderFilters.onChange} onReset={riderFilters.onReset} showTeamFilter={false} nationalities={riderFilters.nationalities} hideFields={isMobile ? ["q"] : []} />
-          )}
+          <RiderFilters filters={riderFilters.filters} onChange={riderFilters.onChange} onReset={riderFilters.onReset} showTeamFilter={false} nationalities={riderFilters.nationalities} hideFields={isMobile ? ["q"] : []} />
 
           {filtered.length === 0 && !standard ? filteredEmpty : (
             <>
@@ -646,23 +636,8 @@ export default function WatchlistPage() {
                 /* D-047: behold telefonens gamle tabel og lokale kolonnevalg. */
                 engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
                 standardProps={standardProps}
-                /* #9329 + #9447 Fælles 2 (ejer 17/12): på standarden står søg og
-                   filtre i tabellens titellinje sammen med «Kolonner N/M», som
-                   på rytterdatabasen. Slukket står filtrene over tabellen som før. */
-                titleBar={standard ? (columnsControl) => (
-                  <RiderFilters
-                    layout="titleline"
-                    titlePage="watchlist"
-                    titleTour="watchlist-filters"
-                    filters={riderFilters.filters}
-                    onChange={riderFilters.onChange}
-                    onReset={riderFilters.onReset}
-                    showTeamFilter={false}
-                    nationalities={riderFilters.nationalities}
-                    activeChips
-                    columnsControl={columnsControl}
-                  />
-                ) : null}
+                /* Behold hele filterboksen ovenfor. Titellinjen åbner kun kolonnearket. */
+                titleBar={standard ? {} : null}
                 label={t("title")}
                 columns={columns}
                 rows={visible}

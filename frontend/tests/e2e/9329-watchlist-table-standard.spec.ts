@@ -38,7 +38,7 @@ const WATCHLIST_ROWS = Array.from({ length: ROW_COUNT }, (_, i) => {
   };
   // Evnerne kommer som en indlejret relation (lib/abilities.js: ABILITY_SELECT).
   rider.rider_derived_abilities = Object.fromEntries(ABILITY_KEYS.map((key: string, n: number) => [key, 40 + ((i * 7 + n * 3) % 50)]));
-  return { id: `wl-${i}`, note: null, created_at: `2026-06-01T10:${String(i).padStart(2, "0")}:00.000Z`, rider };
+  return { id: `wl-${i}`, note: i === 3 ? "Følg op i næste sæson" : null, created_at: `2026-06-01T10:${String(i).padStart(2, "0")}:00.000Z`, rider };
 });
 
 async function openWatchlist(page: Page, tableSwitch: boolean, shared = false) {
@@ -56,22 +56,6 @@ async function openWatchlist(page: Page, tableSwitch: boolean, shared = false) {
 /** Navnene i første kolonne-række, i den rækkefølge de står på skærmen. */
 const headerTexts = (page: Page) => page.locator("thead th").evaluateAll((ths) => ths.map((th) => (th.textContent ?? "").replace(/\u2060/g, "").trim()));
 const firstNames = (page: Page, count = 3) => page.locator("tbody tr").evaluateAll((rows, n) => rows.slice(0, n).map((row) => row.querySelector("a")?.textContent?.trim() ?? ""), count);
-
-const optional = ["potential", ...ABILITY_KEYS, "note", "action"];
-
-async function showExtras(page: Page) {
-  await page.getByTestId("table-columns-open").click();
-  const sheet = page.getByRole("dialog");
-  expect(await sheet.getByTestId("columns-hidden").locator("[data-panel-key]").evaluateAll(items =>
-    items.map(item => item.getAttribute("data-panel-key"))
-  )).toEqual(optional);
-  for (const group of ["level", "abilities", "list"]) {
-    await sheet.locator(`#columns-${group}-show`).click();
-  }
-  await sheet.locator('[data-panel-key="action"] [data-act="show"]').click();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("thead th")).toHaveCount(14 + ABILITY_KEYS.length);
-}
 
 test.describe("computer", () => {
   test.skip(({ isMobile }) => !!isMobile, "standardens ramme gælder computeren");
@@ -130,44 +114,73 @@ test.describe("computer", () => {
   test("1440 px: samme hele kolonner som slukket i samme orden, uden afskæring", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openWatchlist(page, false);
-    const completeHeaders = () => page.locator("table").evaluate((table) => {
-      const frame = table.parentElement!;
-      const left = frame.getBoundingClientRect().left;
-      return [...table.querySelectorAll("thead th")].filter(th => {
-        const rect = th.getBoundingClientRect();
-        return rect.left >= left - 0.5 && rect.right <= left + frame.clientWidth + 0.5;
-      }).map(th => {
-        const copy = th.cloneNode(true) as HTMLElement;
-        copy.querySelectorAll(".sr-only").forEach(el => el.remove());
-        return copy.textContent!.replace(/\u2060/g, "").trim() || (th.querySelector("svg") ? "compare" : "star");
-      });
-    });
-    await page.evaluate(() => document.fonts.ready.then(() => true));
-    const off = await completeHeaders();
-    expect(off).toEqual(["Nation", "Rytter", "compare", "star", "Rating", "Hold", "Status", "Alder", "Naturlig rolle", "Værdi", "Løn"]);
+    const allHeaders = () => page.locator("thead th").evaluateAll(ths => ths.map(th => {
+      const copy = th.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll(".sr-only").forEach(el => el.remove());
+      return copy.textContent!.replace(/\u2060/g, "").trim() || (th.querySelector("svg") ? "compare" : "star");
+    }));
+    const rowHeights = () => page.locator("tbody tr").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+    await page.evaluate(() => document.fonts.ready);
+    const off = await allHeaders();
+    expect(off).toHaveLength(14 + ABILITY_KEYS.length);
+    expect(off[11]).toBe("Potentiale");
+    expect(off.slice(-2)).toEqual(["Note", "Handling"]);
+    const heights = await rowHeights();
 
     await page.route("**/api/feature-flags", route => json(route, { flags: { table_watchlist_9329: true } }));
     await page.reload();
     await expect(page.locator("[data-table-engine=standard] tbody tr")).toHaveCount(ROW_COUNT);
-    await page.evaluate(() => document.fonts.ready.then(() => true));
-    await expect(page.locator("thead th")).toHaveCount(off.length);
-    expect(await completeHeaders()).toEqual(off);
-    const clipped = () => page.locator("th, td").evaluateAll(cells => cells.flatMap(cell =>
+    await page.evaluate(() => document.fonts.ready);
+    expect(await allHeaders()).toEqual(off);
+    expect((await rowHeights()).every((height, i) => height <= heights[i])).toBe(true);
+    const clipped = await page.locator("th, td").evaluateAll(cells => cells.flatMap(cell =>
       [cell, ...cell.querySelectorAll("*")].filter(el =>
-        el.clientWidth > 1 && el.scrollWidth > el.clientWidth && !el.closest(".sr-only")
+        !el.closest(".sr-only") && el.clientWidth > 0 && el.scrollWidth > el.clientWidth
       ).map(el => [el.textContent, el.scrollWidth, el.clientWidth])
     ));
-    expect(await clipped()).toEqual([]);
-    await showExtras(page);
-    expect(await clipped()).toEqual([]);
+    expect(clipped).toEqual([]);
+
+    // scrollWidth opdager ikke tekst skjult bag en fast kolonne. Tilsammen skal
+    // de to ender af rullefladen vise hele indholdet i hver kolonne.
+    const covered = await page.locator("table").evaluate(table => {
+      const scroller = table.parentElement!;
+      const missed: string[] = [];
+      for (const end of [false, true]) {
+        scroller.scrollLeft = end ? scroller.scrollWidth : 0;
+        for (const row of table.querySelectorAll("tr")) {
+          const cells = [...row.cells];
+          const left = cells[1].getBoundingClientRect().right;
+          const right = cells.at(-1)!.getBoundingClientRect().left;
+          // Første udsnit til og med Potentiale, sidste fra første evne til Note.
+          for (const cell of end ? cells.slice(12, -1) : cells.slice(2, 12)) {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            if ([...range.getClientRects()].some(r => r.left < left - 0.5 || r.right > right + 0.5)) {
+              missed.push(cell.textContent ?? "");
+            }
+          }
+        }
+      }
+      scroller.scrollLeft = 0;
+      return missed;
+    });
+    expect(covered).toEqual([]);
+
+    const start = page.getByRole("button", { name: "Start auktion" }).first();
+    await expect(start).toBeInViewport({ ratio: 1 });
+    const bids: unknown[] = [];
+    await page.route("**/api/auctions", route => {
+      if (route.request().method() === "POST") bids.push(route.request().postDataJSON());
+      return json(route, []);
+    });
+    await start.click();
+    await expect.poll(() => bids).toEqual([{ rider_id: "wl-rider-0", starting_price: 2000000 }]);
   });
 
-  test("kolonnearket viser alle tilvalg, låser navnet og kan skjule kolonner igen", async ({ page }) => {
+  test("kolonnearket starter med alle kolonner, låser navnet og kan skjule kolonner", async ({ page }) => {
     await openWatchlist(page, true);
     const open = page.getByTestId("table-columns-open");
     const total = 14 + ABILITY_KEYS.length;
-    await expect(open).toContainText(`11/${total}`);
-    await showExtras(page);
     await expect(open).toContainText(`${total}/${total}`);
     await open.click();
     const sheet = page.getByRole("dialog");
@@ -185,7 +198,6 @@ test.describe("computer", () => {
 
   test("tændt kontakt: overskriften følger siden, navn og handling står fast, og skinnen står i bunden af skærmen", async ({ page }) => {
     await openWatchlist(page, true);
-    await showExtras(page);
     await expect(page.locator('[data-table-frame="page"]')).toHaveCount(1);
     const rail = page.locator("[data-table-rail]");
     await expect(rail).toHaveCount(1);
@@ -212,8 +224,8 @@ test.describe("computer", () => {
         railBottom: box(railEl).bottom,
         // Alle rækker måles. #9329 (ejer valg A): to roller står på én linje
         // ("Bjergrytter / Rouleur"), så de gør ikke rækken højere.
-        rowHeights: rows.slice(0, 10).map((row) => box(row).height),
-        twoRoleHeights: rows.slice(0, 10).filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).map((row) => box(row).height),
+        rowHeights: rows.map((row) => box(row).height),
+        twoRoleHeights: rows.filter((row) => [...row.querySelectorAll("span[title] > span[aria-hidden]")].some((s) => (s.textContent ?? "").includes(" / "))).map((row) => box(row).height),
         pageWidthOverflow: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
@@ -286,24 +298,47 @@ test.describe("computer", () => {
       expected: { table_hidden_columns_watchlist: "salary" },
     });
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("table-columns-open")).toContainText("9/31");
+    await expect(page.getByTestId("table-columns-open")).toContainText(`${12 + ABILITY_KEYS.length}/${14 + ABILITY_KEYS.length}`);
     await expect(page.getByRole("columnheader", { name: /^(Løn|Alder)/ })).toHaveCount(0);
   });
 
-  test("tændt kontakt: søg og filtre står i tabellens titellinje og bliver stående, når intet passer", async ({ page }) => {
-    await openWatchlist(page, true);
-    const frame = page.locator('[data-table-engine="standard"]');
-    const titleBar = frame.getByTestId("table-title-bar");
-    await expect(titleBar).toBeVisible();
-    await expect(titleBar.getByTestId("filter-name")).toBeVisible();
-    await expect(titleBar.getByTestId("table-columns-open")).toBeVisible();
-    // Ingen anden filterlinje over tabellen.
-    await expect(page.getByTestId("filter-name")).toHaveCount(1);
-    await titleBar.getByTestId("filter-name").fill("Bravo 2");
+  test("1440 px: hele filterboksen er lige så tilgængelig med begge kontaktstillinger", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWatchlist(page, false);
+    const name = page.getByTestId("filter-name");
+    const checkPanel = async () => {
+      await expect(name).toBeVisible();
+      for (const label of ["Land", "Naturlig rolle", "Bedste rolle nu"]) {
+        await expect(page.getByRole("combobox", { name: label })).toBeVisible();
+      }
+      for (const range of [/^Værdi CZ/, /^Løn CZ/, /^Alder \(min-max\)/]) {
+        const pair = page.locator("label").filter({ hasText: range }).locator("..").getByRole("spinbutton");
+        await expect(pair).toHaveCount(2);
+        await expect(pair.first()).toBeVisible();
+        await expect(pair.last()).toBeVisible();
+      }
+      for (const toggle of ["Fri agent", "U25", "U23"]) {
+        await expect(page.getByRole("button", { name: toggle, exact: true })).toBeVisible();
+      }
+      const abilities = page.getByRole("button", { name: /Evne-filtre/i });
+      await abilities.click();
+      for (const bound of ["min", "max"]) {
+        await expect(page.locator(`[data-testid^="stat-${bound}-"]:visible`)).toHaveCount(ABILITY_KEYS.length);
+      }
+      await abilities.click();
+    };
+    await checkPanel();
+    await page.route("**/api/feature-flags", route => json(route, { flags: { table_watchlist_9329: true } }));
+    await page.reload();
+    await expect(page.getByTestId("table-columns-open")).toBeVisible();
+    await checkPanel();
+    await name.fill("Bravo 2");
     await expect(page.locator("tbody tr a").first()).toContainText("Bravo 2");
-    await titleBar.getByTestId("filter-name").fill("ingen rytter hedder sådan");
+    await name.fill("ingen rytter hedder sådan");
     await expect(page.getByText("Ingen ryttere matcher dine filtre")).toBeVisible();
-    await expect(titleBar.getByTestId("filter-name")).toBeVisible();
+    await expect(name).toBeVisible();
+    await page.getByTestId("filter-reset").click();
+    await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
   });
 
   test("tændt kontakt: naturlig rolle står som almindelig tekst", async ({ page }) => {
@@ -314,7 +349,6 @@ test.describe("computer", () => {
     await expect(role).toBeVisible();
     await expect(role).not.toHaveClass(/bg-cz-accent/);
     await expect(role.locator('span[aria-hidden="true"]')).toHaveText("Etapeløbsrytter / Brostensrytter");
-    await showExtras(page);
     // Også med to lange roller skal hele værdien stå før den faste handling.
     const value = await row.getByText("1.950.000", { exact: true }).boundingBox();
     const action = await row.locator("td").last().boundingBox();
@@ -336,7 +370,6 @@ test.describe("computer", () => {
   test("tændt kontakt: kontroller i en række er 26 px høje, og hver celle har én linje", async ({ page }) => {
     await openWatchlist(page, true);
     const row = page.locator("tbody tr").first();
-    await showExtras(page);
     const heights = await row.evaluate((tr) => [...tr.querySelectorAll("button")].map((button) => button.getBoundingClientRect().height));
     // Sammenlign, ønskeliste-stjerne, note og «Start auktion».
     expect(heights.length).toBe(4);
@@ -394,6 +427,7 @@ test.describe("telefon", () => {
     const selected = ["Rytter", "Værdi", "Løn", "Handling"];
     await expect.poll(() => headerTexts(page)).toEqual(selected);
     const off = await snapshot(page);
+    expect(off.overflow).toBeLessThanOrEqual(0);
 
     await page.route("**/api/feature-flags", (route) => json(route, { flags: { table_watchlist_9329: true } }));
     await page.route("**/api/me/ui-prefs", (route) => json(route, {

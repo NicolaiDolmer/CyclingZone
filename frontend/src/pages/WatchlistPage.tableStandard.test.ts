@@ -42,7 +42,6 @@ test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   assert.match(call[0], /sort=\{sort\}/);
   assert.match(call[0], /sortDir=\{sortDir\}/);
   assert.match(call[0], /onSort=\{handleSort\}/);
-  assert.match(call[0], /columnsControl=\{columnsControl\}/, "«Kolonner N/M» står i den fælles titellinje");
   assert.doesNotMatch(code, /buildColumnSheet|useAccountColumnChoice/);
   assert.doesNotMatch(code, /localStorage|cz:table-cols/, "siden må ikke gemme sit eget kolonnevalg ved siden af");
 });
@@ -57,14 +56,12 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /mobileDefaults=\{\["rating", "value", "action"\]\}/, "telefonens tre datakolonner (D-047) er uændrede");
 });
 
-const original = ["nation", "rider", "compare", "star", "rating", "team", "badges", "age", "type", "value", "salary"];
-const extras = ["potential", ...ABILITY_KEYS, "note", "action"];
-const keys = [...original, ...extras];
+const keys = ["nation", "rider", "compare", "star", "rating", "team", "badges", "age", "type", "value", "salary", "potential", ...ABILITY_KEYS, "note", "action"];
 
-test("1440 px: kun de oprindelige hele kolonner vises fra start, og gemte valg har forrang", () => {
+test("alle dagens kolonner vises i samme rækkefølge, nye kræver tilvalg og gemte valg har forrang", () => {
   const hidden = watchlistHiddenColumns([...keys, "future"]);
-  assert.deepEqual(keys.filter(key => !hidden.has(key)), original);
-  assert.deepEqual([...hidden], [...extras, "future"]);
+  assert.deepEqual(keys.filter(key => !hidden.has(key)), keys);
+  assert.deepEqual([...hidden], ["future"]);
   assert.deepEqual([...watchlistHiddenColumns(keys, new Set())], []);
   assert.deepEqual([...watchlistHiddenColumns(keys, new Set(["rider", "salary"]))], ["salary"]);
 });
@@ -86,7 +83,7 @@ test("kolonnearket kender hver kolonne i tabellen; kun navn er låst", () => {
   assert.ok(tableBlock.length > 0 && sheetBlock.length > 0);
   assert.deepEqual(keysIn(sheetBlock), keysIn(tableBlock), "arket og tabellen skal have de samme faste kolonner");
   assert.equal(keysIn(sheetBlock).length, 14);
-  assert.match(tableBlock, /\.\.\.STATS\.map\([\s\S]*?group: "abilities",[\s\S]*?defaultHidden: true/);
+  assert.match(tableBlock, /\.\.\.STATS\.map\([\s\S]*?group: "abilities",[\s\S]*?defaultHidden: DEFAULT_HIDDEN\.has\(key\)/);
   assert.match(tableBlock, /sheetLabel: tRider\(`racePreview\.derived\.\$\{key\}`\)/, "evnernes navne kommer fra rytterens ordbog");
   assert.match(code, /slot: c\.key === "nation" \? "nation" : c\.key === "rider" \? "name" : undefined/);
 });
@@ -126,12 +123,11 @@ test("kolonnevalget gemmes på kontoen under table_hidden_columns_watchlist (fæ
   assert.ok((TABLE_PREF_KEYS as readonly string[]).includes("table_hidden_columns_watchlist"), "nøglen skal være kendt i den fælles tabelliste");
 });
 
-test("søg og filtre står i tabellens titellinje på standarden; slukket står de over tabellen som før", () => {
-  const call = code.match(/<EngineDataTable[\s\S]*?\n {14}\/>/);
-  assert.ok(call);
-  assert.match(call[0], /titleBar=\{standard \? \(columnsControl\) => \(\s*<RiderFilters\s+layout="titleline"/);
-  assert.match(code, /\{!standard && \(\s*<RiderFilters filters=/, "den gamle filterlinje står kun uden for standarden");
-  assert.match(call[0], /empty=\{standard && filtered\.length === 0 \? filteredEmpty : undefined\}/, "ingen rækker efter filtre vises i rammen, så filtrene bliver stående");
+test("begge tabeller bruger den samme store filterboks, titellinjen styrer kun kolonner", () => {
+  assert.equal(code.match(/<RiderFilters\b/g)?.length, 1);
+  assert.match(code, /<RiderFilters filters=[\s\S]*?hideFields=\{isMobile \? \["q"\] : \[\]\}/);
+  assert.doesNotMatch(code, /layout="titleline"/);
+  assert.match(code, /titleBar=\{standard \? \{\} : null\}/);
 });
 
 test("naturlig rolle er almindelig tekst på standarden (#9447 Fælles 4)", () => {
