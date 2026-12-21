@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ChevronDownIcon as ChevronDownJs, ChevronRightIcon as ChevronRightJs, LockIcon as LockJs, SortIcon as SortJs } from "../ui/icons/index.jsx";
 import { SkeletonLines as SkeletonLinesJs } from "../ui/Skeleton.jsx";
 import BestRoleTagJs from "../rider/BestRoleTag.jsx";
 import RiderTypeBadgeJs from "../rider/RiderTypeBadge.jsx";
+import { RIDER_TYPE_KEYS } from "../../lib/riderTypeKeys";
 import TableTitleBar from "../ui/TableTitleBar.tsx";
 import PotentialEstimate from "../rider/PotentialEstimate.tsx";
 import AcademyPrognosisCell, { type AcademyPrognosis } from "../rider/AcademyPrognosisCell.tsx";
@@ -39,11 +40,11 @@ const LockIcon = LockJs as unknown as Icon;
 const SortIcon = SortJs as unknown as Icon;
 const SkeletonLines = SkeletonLinesJs as unknown as ComponentType<{ lines?: number }>;
 // Ejer 20/11: typen vises i begge former, hver i sin kolonne, og manageren vaelger selv via
-// kolonne-knappen. "Naturlig type" er det guldfarvede RiderTypeBadge (som i spillets andre
-// tabeller, "Natural role" i tooltip og aria); "Rolle nu" er det neutrale BestRoleTag (rollen
+// kolonne-knappen. Naturlig type er tekst i tabellen og et maerke i telefonens udfoldning.
+// "Rolle nu" er det neutrale BestRoleTag (rollen
 // han har hoejest rating i nu, samme rolle som ratingen ved siden af).
 const BestRoleTag = BestRoleTagJs as unknown as ComponentType<{ role: string; variant?: "short" | "full" }>;
-const RiderTypeBadge = RiderTypeBadgeJs as unknown as ComponentType<{ primaryType: string | null; secondaryType?: string | null; stacked?: boolean }>;
+const RiderTypeBadge = RiderTypeBadgeJs as unknown as ComponentType<{ primaryType: string | null; secondaryType?: string | null; appearance?: "badge" | "text" }>;
 const riderBestRole = riderBestRoleJs as unknown as (rider: unknown) => { rating: number | null; role: string | null };
 const copenhagenDayKey = copenhagenDayKeyJs as unknown as (ms: number) => string;
 const formatNumber = formatNumberJs as unknown as (n: number) => string;
@@ -138,7 +139,11 @@ function DevelopmentTabXp({ fixture, runs, roster, estimateFor, seasonGains, rac
     setSort((prev) => sortAfterColumns(prev, next));
     writeStoredColumns(next);
   };
-  const columnLabel: Record<DevColumnKey, string> = { natural: t("developmentXp.colNatural"), role: t("developmentXp.colRoleNow"), rating30: t("developmentXp.colRating30") };
+  const columnLabel: Record<DevColumnKey, string> = {
+    natural: t("developmentXp.colNatural"),
+    role: t("developmentXp.colRoleNow"),
+    rating30: desktop ? t("developmentXp.colRating30") : phoneRating30Label(t),
+  };
   const columnsControl = {
     hint: t("developmentXp.columnsHint"),
     count: columns.size,
@@ -212,10 +217,10 @@ function TitleLine({ summary }: { summary: ReturnType<typeof devSummary> }) {
 }
 
 /** `wrap`: a two-word label may break onto a second line instead of widening a narrow number column. */
-function SortHead({ k, label, title, wrap = false, className = "", sort, onSort }: { k: SortKey; label: string; title?: string; wrap?: boolean; className?: string; sort: SortState; onSort: (k: SortKey) => void }) {
+function SortHead({ k, label, title, wrap = false, className = "", style, sort, onSort }: { k: SortKey; label: string; title?: string; wrap?: boolean; className?: string; style?: CSSProperties; sort: SortState; onSort: (k: SortKey) => void }) {
   const active = sort.key === k;
   return (
-    <th className={`px-3 py-2 text-start ${HEAD} ${className}`} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+    <th className={`px-3 py-2 text-start ${HEAD} ${className}`} style={style} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
       <button type="button" onClick={() => onSort(k)} title={title} className={`inline-flex items-center gap-1 text-start uppercase hover:text-cz-1 ${wrap ? "" : "whitespace-nowrap"} ${active ? "text-cz-1" : ""}`}>
         {label}<SortIcon size={11} aria-hidden="true" />
       </button>
@@ -236,19 +241,18 @@ function Name({ row, short = false }: { row: DevRow; short?: boolean }) {
 }
 
 /**
- * Natural type: the gold badge on ONE line (#7947, owner 23/11: never two types stacked in
- * one cell). The table shows the natural (primary) type; the second type is read out for
- * screen readers and shown in full in the fold-out (`full`), on one line.
+ * Desktop shows the primary role as text, with the secondary role for screen readers.
+ * The phone fold-out keeps both roles in the original one-line badge.
  */
-function NaturalType({ natural, full = false }: { natural: XpRiderType | null; full?: boolean }) {
+export function NaturalType({ natural, full = false }: { natural: XpRiderType | null; full?: boolean }) {
   const { t: tTypes } = useTranslation("riderTypes");
   const line = naturalTypeLine(natural);
   if (!line) return <span className="text-cz-3">—</span>;
   if (full) return <span data-testid="development-xp-natural"><RiderTypeBadge primaryType={line.primary} secondaryType={line.secondary} /></span>;
   return (
     <span className="inline-flex" data-testid="development-xp-natural">
-      <RiderTypeBadge primaryType={line.primary} secondaryType={null} />
-      {line.secondary && <span className="sr-only"> / {tTypes(`types.${line.secondary}`)}</span>}
+      <RiderTypeBadge primaryType={line.primary} secondaryType={null} appearance="text" />
+      {line.secondary && RIDER_TYPE_KEYS.includes(line.secondary) && <span className="sr-only"> / {tTypes(`types.${line.secondary}`)}</span>}
     </span>
   );
 }
@@ -382,14 +386,39 @@ function Abilities({ row, phone }: { row: DevRow; phone: boolean }) {
   );
 }
 
-// The optional columns: the one-line gold badge (124 px) holds the natural type (#7947, owner 23/11), the
-// grey tag (84 px) the short role name, "Rating, 30 d" (84 px) a signed number; the headers may wrap.
+// The optional columns: the natural type on one line as plain text (at least 128 px; #7947, owner 23/11),
+// the grey tag (84 px) the short role name, "Rating, 30 d" (84 px) a signed number; the headers may wrap.
+// #9447 (review 17/12): the natural type never runs into the age column. The column grows to the widest
+// name shown in the current language (useNaturalColumnWidth), e.g. "Spécialiste du contre-la-montre" in
+// French, and the table's minimum width grows with it (the table scrolls in its own box if needed).
 // With the default (natural only) the table fits the content width at 1440 without scrolling; the
 // minimum width grows with the columns shown. Ejer 20/11: XP/day is one number now (no sparkline),
 // so its column is narrow and "Natural type" plus "Rating, 30 d" still fit at 1440.
 const BASE_MIN_WIDTH = 948;
-const OPTIONAL_WIDTH: Record<DevColumnKey, number> = { natural: 124, role: 84, rating30: 84 };
+const OPTIONAL_WIDTH: Record<DevColumnKey, number> = { natural: 128, role: 84, rating30: 84 };
 const BASE_COLS = 9;
+const NATURAL_CELL_PAD = 24; // px-3 on both sides
+
+/** #9447: width of the natural-type column, at least OPTIONAL_WIDTH.natural, else the widest name shown. */
+function useNaturalColumnWidth(ref: React.RefObject<HTMLTableElement | null>, enabled: boolean, rows: DevRow[], language: string) {
+  const [width, setWidth] = useState(OPTIONAL_WIDTH.natural);
+  useLayoutEffect(() => {
+    if (!enabled) return undefined;
+    let alive = true;
+    const measure = () => {
+      const cells = ref.current?.querySelectorAll<HTMLElement>('[data-testid="development-xp-natural"]') ?? [];
+      let widest = 0;
+      cells.forEach((el) => { widest = Math.max(widest, el.getBoundingClientRect().width); });
+      const next = Math.max(OPTIONAL_WIDTH.natural, Math.ceil(widest) + NATURAL_CELL_PAD);
+      if (alive) setWidth((cur) => (cur === next ? cur : next));
+    };
+    measure();
+    // Web fonts can arrive after the first layout; measure again once they have.
+    document.fonts?.ready.then(measure).catch(() => undefined);
+    return () => { alive = false; };
+  }, [ref, enabled, rows, language]);
+  return { width };
+}
 
 function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; sort: SortState; onSort: (k: SortKey) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
   const { t } = useTranslation("training");
@@ -398,15 +427,18 @@ function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus
   const showNatural = columns.has("natural");
   const showRole = columns.has("role");
   const show30 = columns.has("rating30");
-  const minWidth = BASE_MIN_WIDTH + [...columns].reduce((sum, key) => sum + OPTIONAL_WIDTH[key], 0);
+  const { i18n } = useTranslation();
+  const tableRef = useRef<HTMLTableElement>(null);
+  const natural = useNaturalColumnWidth(tableRef, showNatural, rows, i18n.language);
+  const minWidth = BASE_MIN_WIDTH + [...columns].reduce((sum, key) => sum + (key === "natural" ? natural.width : OPTIONAL_WIDTH[key]), 0);
   const colCount = BASE_COLS + columns.size;
   return (
-    <table className="w-full table-fixed text-xs" style={{ minWidth }} data-sortable data-testid="development-xp-table">
+    <table ref={tableRef} className="w-full table-fixed text-xs" style={{ minWidth }} data-sortable data-testid="development-xp-table">
       <thead>
         <tr className="border-b border-cz-border">
           <th className="w-[44px]"><span className="sr-only">{t("developmentXp.abilitiesCol")}</span></th>
           <SortHead k="rider" label={t("colRider")} className="w-[168px]" sort={sort} onSort={onSort} />
-          {showNatural && <SortHead k="natural" label={t("developmentXp.colNatural")} wrap className="w-[124px]" sort={sort} onSort={onSort} />}
+          {showNatural && <SortHead k="natural" label={t("developmentXp.colNatural")} wrap style={{ width: natural.width }} sort={sort} onSort={onSort} />}
           {showRole && <SortHead k="role" label={t("developmentXp.colRoleNow")} wrap className="w-[84px]" sort={sort} onSort={onSort} />}
           <SortHead k="age" label={tRiders("table.age")} className="w-[52px]" sort={sort} onSort={onSort} />
           <SortHead k="rating" label={t("developmentXp.colRating")} className="w-[70px]" sort={sort} onSort={onSort} />
@@ -465,6 +497,15 @@ function DesktopTable({ rows, open, toggle, sort, onSort, columns, onChangeFocus
   );
 }
 
+// The phone keeps main's abbreviated period, including the locale's punctuation and day unit.
+export function phoneRating30Label(t: (key: string) => string) {
+  const xp = t("developmentXp.colXp30");
+  const short = t("developmentXp.colXp30Short");
+  return short && xp.startsWith(short) && xp.length > short.length
+    ? t("developmentXp.colRating") + xp.slice(short.length)
+    : t("developmentXp.colRating30");
+}
+
 function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRow[]; open: Set<string>; toggle: (id: string) => void; columns: ReadonlySet<DevColumnKey>; onChangeFocus?: (riderId: string) => void }) {
   const { t } = useTranslation("training");
   const { t: tRider } = useTranslation("rider");
@@ -501,7 +542,7 @@ function PhoneList({ rows, open, toggle, columns, onChangeFocus }: { rows: DevRo
                     <div><div className={LABEL}>{t("developmentXp.colTop")}</div><Top top={row.top} /></div>
                     <div><div className={LABEL}>{t("developmentXp.colXpToday")}</div><XpToday cell={row.today} /></div>
                     <div><div className={LABEL} title={t("developmentXp.ratingSeasonTitle")}>{t("developmentXp.colRatingSeason")}</div><RatingSeason value={row.ratingSeason} /></div>
-                    {columns.has("rating30") && <div><div className={LABEL} title={t("developmentXp.rating30Title")}>{t("developmentXp.colRating30")}</div><RatingSeason value={row.rating30} testId="development-xp-rating-30" /></div>}
+                    {columns.has("rating30") && <div><div className={LABEL} title={t("developmentXp.rating30Title")}>{phoneRating30Label(t)}</div><RatingSeason value={row.rating30} testId="development-xp-rating-30" /></div>}
                   </div>
                   <ChangeFocus row={row} onChangeFocus={onChangeFocus} />
                   <Abilities row={row} phone />

@@ -289,7 +289,7 @@ test("createLoan respekterer api auditCtx (actor_id propageres)", async () => {
   await createLoan("team-L", "short", 50000, fixture.client, {
     actorType: FINANCE_ACTOR_TYPE.API,
     actorId: "user-xyz",
-  });
+  }, new Date("2026-12-18T12:00:00Z"));
 
   assert.equal(fixture.captures.length, 1);
   const payload = fixture.captures[0];
@@ -500,7 +500,8 @@ const CALLSITE_FILES = [
   // source_path "api.academy.release").
   { rel: "../routes/api.js", expectedCalls: 4 },
   { rel: "./transferExecution.js", expectedCalls: 4 },
-  { rel: "./squadEnforcement.js", expectedCalls: 3 },
+  // #9618: squad_auto_sale_atomic bogfører salget i SQL. Audit testes i auctionNoFall9390.pglite.
+  { rel: "./squadEnforcement.js", expectedCalls: 2 },
   { rel: "./prizePayoutEngine.js", expectedCalls: 1 },
   // #2302: repayLoan's callsite moved from incrementBalanceWithAudit to the
   // atomic repay_loan_atomic RPC (database/2026-07-10-repay-loan-atomic.sql).

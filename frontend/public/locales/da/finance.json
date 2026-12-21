@@ -57,7 +57,6 @@
   "debt": {
     "label": "Total gæld",
     "ceiling": "Loft: {value} CZ$",
-    "headroom": "Plads under loftet: {value} CZ$",
     "accruedInterest": "Heraf {value} CZ$ påløbet rente"
   },
   "prize": {
@@ -93,7 +92,7 @@
       "accruedInterest": "Påløbet rente",
       "startRepay": "Betal rate",
       "startRepayBlocked": "Intet at afdrage lige nu: din tilgængelige saldo er bundet i aktive bud.",
-      "startRepayMaxPlaceholder": "Max {value}",
+      "startRepayMaxPlaceholder": "Op til {value}",
       "repayPlaceholder": "0",
       "repayBtn": "Betal",
       "repayingBtn": "...",
@@ -104,18 +103,18 @@
       "noConfig": "Ingen lånekonfiguration fundet for Division {division}",
       "typeLabel": "Låntype",
       "amountLabel": "Beløb (CZ$)",
-      "amountPlaceholder": "f.eks. 500",
+      "amountPlaceholder": "500",
       "feeLabel": "Gebyr ({pct}%)",
       "feeValue": "{value} CZ$",
       "interestLabel": "Rente/sæson",
       "interestValue": "{pct}%",
       "totalLabel": "Total tilbagebetaling",
       "totalValue": "{value} CZ$",
-      "maxBorrowable": "Max lån lige nu: {value} CZ$",
+      "maxBorrowable": "Største lån lige nu: {value} CZ$",
       "maxBorrowableDetail": "Gebyret på {fee} CZ$ lægges oveni din gæld, så den rammer {total} CZ$ af loftet på {ceiling} CZ$.",
-      "useMax": "Brug max",
+      "useMax": "Brug det største beløb",
       "maxZero": "Ikke plads til et nyt lån. Din gæld er på divisionens loft på {ceiling} CZ$.",
-      "exceedsMax": "Dette vil skubbe dig over gældsloftet, fordi gebyret tæller med. Max lån lige nu: {value} CZ$.",
+      "exceedsMax": "Dette vil skubbe dig over gældsloftet, fordi gebyret tæller med. Største lån lige nu: {value} CZ$.",
       "submit": "Optag lån",
       "processing": "Behandler..."
     },
@@ -152,14 +151,14 @@
       "emergency_loan": "Nødlån",
       "prize": "Præmiepenge",
       "bonus": "Divisionsbonus",
-      "admin_adjustment": "Admin justering",
+      "admin_adjustment": "Saldokorrektion fra spillets administratorer",
       "interest": "Renter",
       "academy_signing": "Akademi-signing",
       "academy_drift": "Akademi-drift",
       "facility_upkeep": "Facilitets-vedligehold",
       "staff_salary": "Stab-løn",
       "parachute": "Nedrykningsfaldskærm",
-      "sponsor_race_day": "Sponsorindtægt pr. etape",
+      "sponsor_race_day": "Sponsorindtægt per etape",
       "sponsor_signing_bonus": "Sponsor signing-bonus",
       "sponsor_objective_bonus": "Sponsor sæsonmål-bonus",
       "sponsor_result_bonus": "Sponsor resultatbonus",
@@ -196,8 +195,8 @@
       "body": "Balance ændrer sig ved sponsor (ind, ved sæsonstart), løn (ud, ved næste sæsonstart efter sponsor), transfers og præmier (løbende). Røde tal = negativ balance, og nødlån-mekanismen kicker ind ved næste sæsonstart hvis sponsor og balance ikke dækker løn og renter."
     },
     "debtCeiling": {
-      "title": "Gældsloft pr. division",
-      "body": "Hver division har et loft for total gæld (D1 1.200K · D2 900K · D3 600K · D4 400K). Når loftet er nået, spærres nye lån, og bestyrelsen straffer også overforbrug ved sæsonevaluering."
+      "title": "Gældsloft per division",
+      "body": "Hver division har et loft for total gæld (division 1: 1.200.000 · division 2: 900.000 · division 3: 600.000 · division 4: 400.000). Når loftet er nået, spærres nye lån, og bestyrelsen straffer også overforbrug ved sæsonevaluering."
     },
     "txHistory": {
       "title": "Følg pengestrømmene",
@@ -210,7 +209,7 @@
     "dismissAria": "Skjul",
     "sponsor": {
       "title": "Sponsor-indkomst",
-      "before": "Skaleret efter division (D1 600.000 · D2 400.000 · D3 340.000 CZ$) pr. sæson × din ",
+      "before": "Skaleret efter division (division 1: 600.000 · division 2: 400.000 · division 3: 340.000 CZ$) per sæson × din ",
       "linkText": "bestyrelses-modifier",
       "after": ". Udbetales som engangsbeløb ved sæsonstart."
     },
@@ -219,8 +218,8 @@
       "body": "En rytters løn er prisen på hvad han leverer i denne sæson, ikke hvad han er værd på markedet. Den er en fast andel af hans nuværende produktionsværdi, samme andel for alle hold i alle divisioner, så en bedre rytter koster altid mere. Lønnen fryses når du skriver under eller forlænger, så den følger ikke rytterens markedsværdi bagefter. Trækkes som engangsbeløb ved næste sæsons start, lige efter sponsor lander."
     },
     "debt": {
-      "title": "Gældsloft pr. division",
-      "body": "D1 1.200K · D2 900K · D3 600K · D4 400K. Brydes loftet, spærres nye lån, og bestyrelsen straffer overforbrug."
+      "title": "Gældsloft per division",
+      "body": "Division 1: 1.200.000 · division 2: 900.000 · division 3: 600.000 · division 4: 400.000. Brydes loftet, spærres nye lån, og bestyrelsen straffer overforbrug."
     },
     "loans": {
       "title": "Lån, kort vs. langt",
@@ -286,7 +285,7 @@
       "transfer_purchase": "Transfer-køb",
       "transfer_sale": "Transfer-salg",
       "swap_cash_delta": "Bytte (kontant-difference)",
-      "sponsor_race_day": "Sponsor (pr. etape)",
+      "sponsor_race_day": "Sponsor (per etape)",
       "rider_release_buyout": "Opsigelsesgebyr",
       "loan_fee_paid": "Lejegebyr betalt",
       "loan_fee_received": "Lejegebyr modtaget",
@@ -300,7 +299,7 @@
       "squad_auto_sale": "Tvungent rytter-salg",
       "squad_violation_fine": "Sammensætnings-bøde",
       "board_bonus_accepted": "Bestyrelsesbonus",
-      "admin_balance_adjustment": "Admin-justering",
+      "admin_balance_adjustment": "Saldokorrektion fra spillets administratorer",
       "admin_force_prize": "Admin-præmie-tildeling",
       "admin_beta_reset": "Beta-reset",
       "facility_purchase": "Facilitetskøb",

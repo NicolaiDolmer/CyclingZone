@@ -142,10 +142,11 @@ test("flag ON: R5-tabellen står under kortet med status og forslag", async ({ p
   expect(tableBox.y).toBeGreaterThan(cardBox.y + cardBox.height - 1);
   // Dage 70+: tal fra serveren, 0 hvor rytteren ikke er med, og rytterens status-badge bevares.
   await expect(rider(page, 0)).toContainText("High injury risk");
-  // Assistent: forslag har Use, de andre er enige; loebsrytteren har et loebsmaerke.
+  // Assistent: forslag har Use, de andre er enige. Løbsrytteren har ingen dagsbelastning.
   await expect(rider(page, 0).getByTestId("r5-assistant")).toBeVisible();
   await expect(rider(page, 3).getByTestId("r5-assistant")).toHaveAttribute("data-verdict", "agrees");
-  await expect(rider(page, 5).getByTestId("r5-race-cell").filter({ hasText: "Test Classic" })).toBeVisible();
+  await expect(rider(page, 5).getByTestId("r5-race-cell")).toHaveText("—");
+  await expect(rider(page, 5)).not.toContainText("Test Classic");
   await page.screenshot({ path: evidenceShotPath("pr-screens/6110/after-desktop.png") });
 });
 

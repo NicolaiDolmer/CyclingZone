@@ -28,7 +28,7 @@ test.describe("slukket kontakt", () => {
       page.on("request", (r) => asked.push(r.url()));
       await openRiders(page, { flags: { tanstack_table_9074: shared } });
       await expect(table(page)).toHaveCount(0);
-      await expect(page.locator("[data-tour='riders-list'] [title='Solidt emne']").first()).toBeAttached();
+      await expect(page.locator("[data-tour='riders-list'] [data-potential-value]").first()).toHaveText("74");
       const before = await pageHtml(page);
       expect(asked.filter((url) => /StandardDataTable|StandardVirtualRows/.test(url))).toEqual([]);
       expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("cz-table-standard")))).toEqual([]);
@@ -36,12 +36,28 @@ test.describe("slukket kontakt", () => {
       // Kontakten findes ikke i svaret ovenfor; står den der som slukket, er siden den samme.
       await page.unroute("**/api/feature-flags*");
       await page.route("**/api/feature-flags*", (route) =>
-        route.fulfill({ json: { flags: { tanstack_table_9074: shared, table_rider_database_9329: false } } }));
+        route.fulfill({ json: { flags: { potential_estimate_display: true, tanstack_table_9074: shared, table_rider_database_9329: false } } }));
       await page.reload();
       await page.getByRole("link", { name: /Testesen/ }).filter({ visible: true }).first().waitFor();
       await expect.poll(() => pageHtml(page)).toBe(before);
     });
   }
+});
+
+test("potentiale viser ét skøn for egne ryttere og intet tal for uscoutede", async ({ page }) => {
+  await openRiders(page, { flags: STANDARD_ON, riders: 2 });
+  // På telefon er navn og data i hver sin tabel med samme rækkeindeks.
+  const riderRow = async (name: RegExp) => {
+    const row = table(page).locator("tr[data-row-index]").filter({ has: page.getByRole("link", { name }) });
+    const index = await row.getAttribute("data-row-index");
+    return table(page).locator(`tr[data-row-index='${index}']`);
+  };
+  const estimate = (await riderRow(/Testesen/)).locator("[data-potential-value]");
+  await expect(estimate).toBeVisible();
+  await expect(estimate).toHaveText("74");
+  const unscouted = await riderRow(/Prøvdahl/);
+  await expect(unscouted.getByTestId("potential-estimate-unscouted")).toBeVisible();
+  await expect(unscouted.locator("[data-potential-value]")).toHaveCount(0);
 });
 
 test.describe("computer", () => {
@@ -413,13 +429,13 @@ test.describe("telefon", () => {
   });
 
   test("talentmærket forsvinder ikke: det står i Status, ikke i navnet", async ({ page }) => {
-    await openRiders(page, { flags: STANDARD_ON });
+    await openRiders(page, { flags: { ...STANDARD_ON, talent_marks_7879: true } });
     const sheet = await openColumns(page);
     await sheet.getByRole("button", { name: "Fuld tabel" }).click();
     await page.keyboard.press("Escape");
     const [names, data] = [table(page).locator("table").nth(0), table(page).locator("table").nth(1)];
-    await expect(data.locator("[title='Solidt emne']").first()).toBeAttached();
-    await expect(names.locator("[title='Solidt emne']")).toHaveCount(0);
+    await expect(data.getByTestId("talent-mark-top_talent")).toBeVisible();
+    await expect(names.getByTestId("talent-mark-top_talent")).toHaveCount(0);
   });
 
   test("bredden måles igen, når rammen bliver bredere", async ({ page }) => {
@@ -539,9 +555,7 @@ for (const lang of ["en", "da", "es", "fr", "nl"]) {
 
 test("skærmlæser: tabel og kolonneark uden axe-fejl", async ({ page }) => {
   await openRiders(page, { flags: STANDARD_ON });
-  const tableScan = await new AxeBuilder({ page }).include("[data-table-engine='standard']")
-    // Stjernernes aria-label uden rolle er den delte potentiale-visning, som også står i dagens tabeller.
-    .exclude("[data-col-slot='potential'], td span[aria-label][title]").analyze();
+  const tableScan = await new AxeBuilder({ page }).include("[data-table-engine='standard']").analyze();
   expect(tableScan.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
   await openColumns(page);
   const sheetScan = await new AxeBuilder({ page }).include("[role='dialog']").analyze();

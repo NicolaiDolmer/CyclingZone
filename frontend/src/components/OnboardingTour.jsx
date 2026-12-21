@@ -24,8 +24,8 @@ const FALLBACK_HEIGHT_ESTIMATE = 160;
 // Mounted på de sider hvor tour-trin findes (RidersPage, AuctionsPage).
 // Aktiveres når localStorage cz-onboarding-tour-step matcher pageKey.
 //
-/** @param {{ pageKey: string, steps: { target: string, title: string, body: string }[], finishLink?: { to: string, label: string } }} props */
-export default function OnboardingTour({ pageKey, steps, finishLink }) {
+/** @param {{ pageKey: string, steps: { target: string, title: string, body: string }[], finishLink?: { to: string, label: string }, onFinish?: (outcome: "completed" | "skipped", step: number) => void }} props */
+export default function OnboardingTour({ pageKey, steps, finishLink, onFinish }) {
   const { t } = useTranslation("auth");
   const [tour, setTour] = useState(() => readTour());
   const [rect, setRect] = useState(null);
@@ -135,6 +135,7 @@ export default function OnboardingTour({ pageKey, steps, finishLink }) {
     if (!next || next.step >= steps.length) {
       endTour();
       setTour(null);
+      onFinish?.("completed", steps.length);
     } else {
       setTour(next);
     }
@@ -143,6 +144,7 @@ export default function OnboardingTour({ pageKey, steps, finishLink }) {
   function handleSkip() {
     endTour();
     setTour(null);
+    onFinish?.("skipped", (tour?.step ?? 0) + 1);
   }
 
   if (!current || !tour) return null;

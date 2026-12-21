@@ -6,6 +6,7 @@
 // helperne stoler på at input er pre-filtered.
 
 import { FINANCE_REASON } from "./economyConstants.js";
+import { summarizeSeasonToDate } from "./seasonSwitchPreview.js";
 
 // Mapping fra reason_code → menneskelæsbar label til donut-segmenter.
 // #2174 · EN-first fallback (ingen rå dansk i backend): frontend resolver den
@@ -251,8 +252,11 @@ export function summarizeLoans(loans) {
  * med evt. embedded race:race_id(name)). allTimeAmounts: { amount }-rækker for
  * samme team på tværs af ALLE sæsoner — summen beregnes her (server-side) så
  * klienten aldrig skal hente den ubegrænsede rækkeliste.
+ * breakdowns: Map race_id → buildPrizeBreakdown-form (#4025). Uden den har rækkerne
+ * intet prize_breakdown-felt. Med den er feltet null, når posten ikke hører til et
+ * løb, eller opdelingen ikke kunne hentes.
  */
-export function summarizePrizes(seasonRows = [], allTimeAmounts = []) {
+export function summarizePrizes(seasonRows = [], allTimeAmounts = [], breakdowns = null) {
   let seasonTotal = 0;
   const raceIds = new Set();
   let rowsWithoutRace = 0;
@@ -268,6 +272,7 @@ export function summarizePrizes(seasonRows = [], allTimeAmounts = []) {
       description: tx.description || "",
       created_at: tx.created_at,
       race_name: tx.race?.name || null,
+      ...(breakdowns && { prize_breakdown: breakdowns.get(tx.race_id) ?? null }),
     };
   });
   let allTimeTotal = 0;
@@ -290,7 +295,15 @@ export function buildSeasonFinanceReport({ transactions = [], loans = [] }) {
   // den FULDE transaktionsliste (inkl. rente) da de er informative
   // drill-down-visninger, ikke et cashflow-net.
   const { cash, nonCashLoanInterest } = partitionCashflowTransactions(transactions);
+  const toDate = summarizeSeasonToDate(transactions);
   return {
+    // #4025: samme linjer og sum som s2 i /api/finance/season-switch-preview.
+    s2: {
+      ...toDate.sources,
+      salary_booked: toDate.salaryBooked,
+      salary_is_booked: toDate.salaryBooked !== null,
+      total_to_date: toDate.total,
+    },
     hero: {
       ...computeHeroCashflow(cash),
       non_cash_loan_interest: summarizeNonCashLoanInterest(nonCashLoanInterest),

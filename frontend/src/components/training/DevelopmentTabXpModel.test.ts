@@ -7,7 +7,7 @@ import {
   barPct, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, sortDevRows, topOf, topSortValue,
   xpDevelopmentMode, buildDevelopmentFixture, seasonRatingChange, signedText, DEFAULT_SORT, DEV_FIXTURE_TODAY, MAX_ABILITIES, type DevRiderInput,
   dayKeyMinus, dayXpByAbility, gainsLast30, xpLineOf,
-  DEV_COLUMNS, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
+  DEV_COLUMNS, DEV_COLUMNS_STORAGE_KEY, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
 } from "./DevelopmentTabXpModel.ts";
 import type { XpReceipt } from "../../lib/trainingReportXp.ts";
 import { riderOverallRating as riderOverallRatingJs } from "../../lib/riderRating.js";
@@ -230,6 +230,13 @@ test("type columns (ejer 20/11): Natural type shown and Role now hidden by defau
   assert.deepEqual(DEV_COLUMNS.map(c => c.key), ["natural", "role", "rating30"]);
 });
 
+test("#9450 the phone fold-out keeps the saved selection even when natural type was hidden", () => {
+  assert.equal(DEV_COLUMNS_STORAGE_KEY, "cz-training-development-xp-columns");
+  for (const saved of ['[]', '["role"]', '["role","rating30"]', '["natural","role","rating30"]']) {
+    assert.equal(serializeDevColumns(parseDevColumns(saved)), saved);
+  }
+});
+
 test("type columns: the stored choice is read back, and anything unreadable falls back to the default", () => {
   assert.deepEqual([...parseDevColumns(null)], ["natural"]);
   assert.deepEqual([...parseDevColumns("not json")], ["natural"]);
@@ -260,6 +267,21 @@ test("type columns: sorting reads each form, and hiding the sorted column falls 
 });
 
 // --- Ejer 20/11: Rating, 30 d -------------------------------------------------------
+
+test("the 30-day rating label spells out days in all five languages", () => {
+  const expected = {
+    en: "Rating, 30 days",
+    da: "Rating, 30 dage",
+    es: "Valoración, 30 días",
+    fr: "Note, 30 jours",
+    nl: "Rating, 30 dagen",
+  };
+  const actual = Object.fromEntries(Object.keys(expected).map((lang) => {
+    const locale = JSON.parse(readFileSync(new URL(`../../../public/locales/${lang}/training.json`, import.meta.url), "utf8"));
+    return [lang, locale.developmentXp.colRating30];
+  }));
+  assert.deepEqual(actual, expected);
+});
 
 test("rating 30 d: the rating now minus the rating with the last 30 days' points taken off", () => {
   const runs = [

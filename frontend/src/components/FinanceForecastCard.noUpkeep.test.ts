@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // #6936 source-guard (samme stil som de øvrige wiring-tests; ingen jsdom i
 // repoet): med economy_no_upkeep_v1 on sender backend inputs.no_upkeep=true og
 // 0 for de tre udgifter. Kortet må så ikke forudsige dem: prognose-kolonnen
-// viser "—" (value undefined) og upkeep-forklaringen om løbsdage forsvinder.
+// viser "–" (value undefined) og upkeep-forklaringen om løbsdage forsvinder.
 // Indeværende sæsons realiserede tal (s2Value, historik) vises uændret.
 const src = readFileSync(new URL("./FinanceForecastCard.jsx", import.meta.url), "utf8");
 

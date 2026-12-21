@@ -1,0 +1,553 @@
+// #9329: Auktioner på tabelstandarden (TASTE P25) bag kontakten `table_auctions_9329`.
+// Tændt på computer: tabellen tegnes af den fælles StandardDataTable (ikke den gamle DataTable,
+// ikke en håndbygget tabel), overskriften følger siden, navnet står fast til venstre,
+// Byd står fast til højre, og scrollbaren står i skinnen nederst på skærmen.
+// Slukket: den samme tabel som før. Telefon: D-047 som før.
+import { openRiders, STANDARD_ON } from "./lib/riders-standard-table.ts";
+import type { Page, Route } from "@playwright/test";
+import { test, expect } from "./e2e-base.js";
+import { TEST_TEAM, installNetworkMocks, login, stabilizePage, corsHeaders, json, AUCTIONS } from "./fixtures.js";
+
+const LEGACY_KEY = "cz-auctions-visible-stats-v3";
+const PREF_KEY = "table_hidden_columns_auctions";
+const NOW = Date.parse("2026-12-20T14:00:00Z");
+
+async function mockFlag(page: Page, on: boolean) {
+  if (on) await page.addInitScript(() => localStorage.setItem("cz-table-standard:auctions", "1"));
+  await page.route("**/api/feature-flags**", (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    return route.fulfill({
+      status: 200, contentType: "application/json", headers: corsHeaders(request),
+      body: JSON.stringify({ flags: { table_auctions_9329: on, tanstack_table_9074: !on } }),
+    });
+  });
+}
+
+/** Kontoens visningsvalg (GET/PUT /api/me/ui-prefs) i testens egen hukommelse. */
+async function mockUiPrefs(page: Page, initial: Record<string, unknown> = {}) {
+  const state = { prefs: { ...initial }, puts: [] as Record<string, unknown>[] };
+  await page.route("**/api/me/ui-prefs", async (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (request.method() === "PUT") {
+      const body = JSON.parse(request.postData() || "{}");
+      state.puts.push(body.prefs ?? {});
+      state.prefs = { ...state.prefs, ...(body.prefs ?? {}) };
+    }
+    return route.fulfill({
+      status: 200, contentType: "application/json", headers: corsHeaders(request),
+      body: JSON.stringify({ ok: true, available: true, prefs: state.prefs }),
+    });
+  });
+  return state;
+}
+
+/** Flere auktioner end skærmen kan vise, så siden ruller (samme rytterdata, egne id'er). */
+async function mockManyAuctions(page: Page, count: number, longValues = false) {
+  await page.clock.setFixedTime(new Date(NOW));
+  const first = { ...AUCTIONS[0], calculated_end: new Date(NOW + 6 * 3_600_000).toISOString() };
+  const rows = Array.from({ length: count }, (_, i) => (i === 0 ? first : {
+    ...first,
+    id: `auction-9329-${i}`,
+    rider_id: `rider-9329-${i}`,
+    current_bidder_id: i === 1 ? TEST_TEAM.id : "other-team",
+    current_bidder: i === 1 ? TEST_TEAM : { id: "other-team", name: "Alpine CC" },
+    current_price: 50000 + i * 5000,
+    ...(longValues && i === 1 ? { seller: { id: first.seller_team_id, name: "Vandenbroek Cycling" }, current_price: 6175000, is_flash: true } : {}),
+    rider: {
+      ...AUCTIONS[0].rider, id: `rider-9329-${i}`, lastname: `Hansen ${i}`,
+      ...(longValues && i === 1 ? {
+        firstname: "Maximiliano", lastname: "Vandenbroek Castellet", market_value: 12345678, salary: 1234567,
+      } : {}),
+    },
+  }));
+  await page.route("**/rest/v1/auctions?*", async (route: Route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders(request) });
+    if (!request.url().includes("status=in.")) return route.fallback();
+    if (request.url().includes("current_bidder_id=eq.")) return json(route, rows.filter(a => a.current_bidder_id === TEST_TEAM.id));
+    return json(route, rows);
+  });
+}
+
+const visibleTable = (page: Page) => page.locator("table[data-sortable]").filter({ visible: true });
+const headerTexts = async (page: Page) =>
+  (await visibleTable(page).locator("thead th").allTextContents()).map((text) => text.replace(/\u2060/g, "").trim());
+
+test.beforeEach(async ({ page }) => {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+});
+
+test("Auktioner med table_auctions_9329 tændt tegnes af StandardDataTable, ikke af den gamle DataTable eller en håndbygget tabel", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel; telefonen har sin egen test nedenfor.");
+  await mockFlag(page, false);
+  await mockUiPrefs(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Keep the live feed at its initial setting. It must not squeeze the last columns out.
+  await mockManyAuctions(page, 16, true);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+
+  const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  await expect(row).toBeVisible();
+  await expect(page.locator("[data-table-engine]")).toHaveCount(0);
+  const rows = visibleTable(page).locator("tbody tr[data-auction-row]");
+  await expect(rows).toHaveCount(16);
+  await page.evaluate(() => document.fonts.ready);
+  // Sammenlign alle rækker med den almindelige, lave række fra dagens visning.
+  const legacyHeight = (await row.boundingBox())!.height;
+  await mockFlag(page, true);
+  await page.reload();
+  await expect(row).toBeVisible();
+  // Den fælles TanStack-tabel sætter selv mærket; den gamle DataTable har det ikke.
+  const engine = page.locator("[data-table-engine='standard']");
+  await expect(engine).toHaveCount(1);
+  // Sidens eneste synlige tabel er TanStack-tabellen, og auktionens række står i den.
+  await expect(visibleTable(page)).toHaveCount(1);
+  await expect(engine.locator("table[data-sortable]")).toHaveCount(1);
+  await expect(engine.locator("[data-auction-row='auction-1']")).toHaveCount(1);
+  await expect(page.locator("main table").filter({ visible: true })).toHaveCount(1);
+  // Standardens ramme (TableFrame) omslutter tabellen.
+  await expect(engine.locator("[data-table-frame] table[data-sortable]")).toHaveCount(1);
+  const heads = visibleTable(page).locator("thead th");
+  expect(await heads.evaluateAll(cells => cells.map(c => c.getAttribute("data-col-key")))).toEqual([
+    "nation", "name", "watch", "rating", "potential", "age", "value", "salary",
+    "highestBid", "bidStatus", "timeLeft", "status", "seller", "climbing", "tempo", "punch", "bid",
+  ]);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(rows).toHaveCount(16);
+  const heights = await rows.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
+  expect([...new Set(heights)]).toEqual([legacyHeight]);
+  const longRow = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td");
+  const fullName = "Maximiliano Vandenbroek Castellet";
+  const longName = longRow.nth(1).getByText(fullName, { exact: true });
+  await expect(longName).toHaveCSS("white-space", "nowrap");
+  await expect(longName).toHaveCSS("text-overflow", "ellipsis");
+  expect(await longName.evaluate(el => el.scrollWidth > el.clientWidth && el.clientWidth > 0 &&
+    el.closest("[title]")?.getAttribute("title") === el.textContent)).toBe(true);
+  await expect(longRow.nth(6)).toHaveText("12.345.678");
+  await expect(longRow.nth(7)).toHaveText("1.234.567");
+  await expect(longRow.nth(12)).toHaveText("Vandenbroek Cycling");
+  expect((await headerTexts(page)).slice(3)).toEqual([
+    "Rating", "Potentiale", "Alder", "Værdi", "Løn", "Højeste bud", "Status", "Tid tilbage",
+    "Mærker", "Sælger", "CLM", "TMP", "PCH", "Byd",
+  ]);
+  const feed = page.getByTestId("auctions-sidebar-feed");
+  await expect(feed).toBeInViewport({ ratio: 1 });
+  const panel = (await feed.boundingBox())!;
+  const frame = (await engine.locator("[data-table-frame]").boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(frame.x + frame.width);
+  expect(panel.y).toBeLessThan(frame.y + frame.height);
+  expect(panel.y + panel.height).toBeGreaterThan(frame.y);
+  await expect(longRow.last().getByRole("textbox")).toHaveValue("6175001");
+  await expect(longRow.last().getByRole("button", { name: /Autobud/ })).toBeVisible();
+  // Sticky cells can cover a neighbour even when its own scrollWidth fits.
+  // Only a rider name with a matching tooltip may use ellipsis.
+  const violations = await visibleTable(page).evaluate((table: HTMLTableElement) => {
+    const scroller = table.parentElement!;
+    const frame = scroller.getBoundingClientRect();
+    const errors: string[] = [];
+    if (scroller.scrollWidth > scroller.clientWidth) errors.push(`table ${scroller.scrollWidth} > ${scroller.clientWidth}`);
+    for (const row of table.rows) {
+      let right = Math.max(0, frame.left);
+      for (const cell of row.cells) {
+        const box = cell.getBoundingClientRect();
+        const key = table.rows[0].cells[cell.cellIndex].dataset.colKey;
+        const label = `row ${row.rowIndex} ${key}`;
+        if (!box.width || box.left < right - 1 || box.right > Math.min(innerWidth, frame.right) + 1 ||
+          cell.scrollWidth > cell.clientWidth + 1) errors.push(label);
+        right = box.right;
+        if (key === "bid" && row.rowIndex > 0) {
+          const controls = [...cell.querySelectorAll("input, button")].filter(el => el.getBoundingClientRect().width);
+          const input = cell.querySelector("input");
+          const bounds = controls.map(el => el.getBoundingClientRect());
+          if (!input || bounds.length < 4 || bounds.some((r, i) =>
+            Math.abs(r.y - bounds[0].y) > 1 || (i > 0 && r.left < bounds[i - 1].right))) {
+            errors.push(`${label}: bid controls`);
+          }
+        }
+        for (const control of cell.querySelectorAll("input, button")) {
+          const rect = control.getBoundingClientRect();
+          if (rect.width && (rect.left < box.left - 1 || rect.right > box.right + 1 ||
+              control.scrollWidth > control.clientWidth + 1)) errors.push(`${label}: ${control.tagName}`);
+        }
+        const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (!node.textContent?.trim() || node.parentElement?.closest(".sr-only, .invisible")) continue;
+          if (key === "name" && row.rowIndex > 0) {
+            const name = node.parentElement!;
+            const style = getComputedStyle(name);
+            if (style.whiteSpace !== "nowrap") errors.push(`${label}: wrapped name`);
+            if (style.textOverflow === "ellipsis" && name.closest("[title]")?.getAttribute("title") === node.textContent) {
+              const rect = name.getBoundingClientRect();
+              if (!rect.width || rect.left < box.left || rect.right > box.right) errors.push(label);
+              continue;
+            }
+          }
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            if (rect.left < box.left - 1 || rect.right > box.right + 1 ||
+                rect.top < box.top - 1 || rect.bottom > box.bottom + 1) errors.push(`${label}: ${node.textContent}`);
+          }
+        }
+      }
+    }
+    return errors;
+  });
+  expect(violations).toEqual([]);
+});
+
+test("tændt på computer: bud og tid i hver sin kolonne, navn fast til venstre, Byd fast til højre, skinnen nederst på skærmen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  await mockFlag(page, true);
+  await mockManyAuctions(page, 40);
+  // Opt into all abilities so this test always exercises horizontal scrolling.
+  await mockUiPrefs(page, { [PREF_KEY]: "+sprint,+acceleration,+flat,+time_trial,+endurance,+durability,+recovery,+aggression,+tactics,+teamwork,+leadership,+descending,+cobblestone,+positioning" });
+  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  await expect(row).toBeVisible();
+  await expect(page.locator("[data-auction-row]").filter({ visible: true })).toHaveCount(40);
+
+  const headers = await headerTexts(page);
+  expect(headers.slice(0, 2)).toEqual(["Nation", "Rytter"]);
+  const price = headers.indexOf("Højeste bud");
+  expect(headers.slice(price, price + 3)).toEqual(["Højeste bud", "Status", "Tid tilbage"]);
+  expect(headers.at(-1)).toBe("Byd");
+
+  // Sortering går gennem tabellens model: overskriften for den aktive kolonne bærer aria-sort.
+  await expect(visibleTable(page).locator("thead th[aria-sort]")).toHaveText(/Tid tilbage/);
+  await visibleTable(page).locator("thead th").filter({ hasText: "Højeste bud" }).getByRole("button").click();
+  await expect(visibleTable(page).locator("thead th[aria-sort]")).toHaveText(/Højeste bud/);
+
+  const layout = await page.evaluate(() => {
+    const table = [...document.querySelectorAll<HTMLTableElement>("table[data-sortable]")].find((t) => t.offsetParent !== null)!;
+    const scroller = table.parentElement!;
+    const ths = [...table.querySelectorAll<HTMLElement>("thead th")];
+    const tr = table.querySelector<HTMLElement>("tbody tr")!;
+    const tds = [...tr.children] as HTMLElement[];
+    const style = (el: Element) => getComputedStyle(el);
+    const rail = document.querySelector<HTMLElement>("[data-table-rail]");
+    const controls = [...tds.at(-1)!.querySelectorAll<HTMLElement>("input, button")].filter((el) => el.offsetParent !== null);
+    return {
+      frame: document.querySelector("[data-table-frame]")?.getAttribute("data-table-frame"),
+      scrollY: window.scrollY,
+      tableBottomBelowViewport: table.getBoundingClientRect().bottom > window.innerHeight,
+      overflowY: style(scroller).overflowY,
+      maxHeight: style(scroller).maxHeight,
+      wide: scroller.scrollWidth > scroller.clientWidth,
+      riderLeft: tds[1].getBoundingClientRect().left - tds[0].getBoundingClientRect().right,
+      riderPin: style(tds[1]).position,
+      nameTh: { position: style(ths[0]).position, left: style(ths[0]).left },
+      nameTd: { position: style(tds[0]).position, left: style(tds[0]).left },
+      bidTh: { position: style(ths.at(-1)!).position, right: style(ths.at(-1)!).right },
+      bidTd: { position: style(tds.at(-1)!).position, right: style(tds.at(-1)!).right },
+      headTop: style(ths[1]).position,
+      rowHeight: tr.getBoundingClientRect().height,
+      controlHeights: controls.map((el) => Math.round(el.getBoundingClientRect().height)),
+      railBottomVsViewport: rail ? Math.round(rail.getBoundingClientRect().bottom - window.innerHeight) : null,
+      flagInNation: Boolean(tds[0].querySelector("img, svg, [role='img']")),
+    };
+  });
+  // Navnet og flaget står fast til venstre, Byd til højre (stickyEnd).
+  expect(layout.nameTh).toEqual({ position: "sticky", left: "0px" });
+  expect(layout.nameTd).toEqual({ position: "sticky", left: "0px" });
+  expect(layout.bidTh).toEqual({ position: "sticky", right: "0px" });
+  expect(layout.bidTd).toEqual({ position: "sticky", right: "0px" });
+  expect(layout.riderLeft).toBeCloseTo(0, 0);
+  expect(layout.riderPin).toBe("sticky");
+  expect(layout.flagInNation).toBe(true);
+  expect(layout.headTop).toBe("sticky");
+  // Den faste 240 px-boks styrer ikke længere tabellen: rammen har ingen højdegrænse
+  // i page-formen (Chromium), og fallback-boksen måler selv sin top.
+  expect(layout.frame).toBe("page");
+  expect(layout.overflowY).toBe("clip");
+  expect(layout.maxHeight).toBe("none");
+  // Tabellen er bredere end rammen og længere end skærmen: skinnen (scrollbaren)
+  // står nederst på skærmen, før spilleren har rullet.
+  expect(layout.wide).toBe(true);
+  expect(layout.scrollY).toBe(0);
+  expect(layout.tableBottomBelowViewport).toBe(true);
+  expect(layout.railBottomVsViewport).toBe(0);
+  // Rækker 33 px, kontroller 26 px (TASTE P25 punkt 4).
+  expect(layout.rowHeight).toBeGreaterThanOrEqual(32.5);
+  expect(layout.rowHeight).toBeLessThanOrEqual(33.5);
+  expect(layout.controlHeights.length).toBeGreaterThanOrEqual(3);
+  for (const height of layout.controlHeights) expect(height).toBe(26);
+
+  // Overskriften følger siden: efter rul ned står den øverst på skærmen, og
+  // rækkerne ruller ind under den. Skinnen står stadig nederst.
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect.poll(() => page.evaluate(() => {
+    const table = [...document.querySelectorAll<HTMLTableElement>("table[data-sortable]")].find((t) => t.offsetParent !== null)!;
+    const head = table.querySelector("thead th")!.getBoundingClientRect();
+    const firstRow = table.querySelector("tbody tr")!.getBoundingClientRect();
+    const rail = document.querySelector("[data-table-rail]")!.getBoundingClientRect();
+    return window.scrollY === 700 && Math.round(head.top) === 0 && firstRow.bottom < head.top && Math.round(rail.bottom) === window.innerHeight;
+  })).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // Budfelterne flugter ned gennem rækkerne, selv om Byd og Hæv ikke er lige brede.
+  const inputLefts = await page.evaluate(() => {
+    const table = [...document.querySelectorAll<HTMLTableElement>("table[data-sortable]")].find((t) => t.offsetParent !== null)!;
+    return [...table.querySelectorAll<HTMLInputElement>("tbody td:last-child input")].map((input) => Math.round(input.getBoundingClientRect().left));
+  });
+  expect(inputLefts.length).toBeGreaterThan(1);
+  expect(new Set(inputLefts).size).toBe(1);
+
+  // Budgivningen i rækken virker som før.
+  await expect(row.getByRole("button", { name: /^(Byd|Hæv)$/ })).toBeVisible();
+  await expect(row.getByTestId("auction-more-auction-1")).toBeVisible();
+});
+
+test("tændt: det gamle valg på enheden flyttes med, og kolonnearket gemmer på kontoen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Kolonnearket på computeren.");
+  await mockFlag(page, true);
+  const prefs = await mockUiPrefs(page);
+  await page.addInitScript(([key]) => {
+    window.localStorage.setItem("cz-auctions-show-feed", "0");
+    // Spilleren havde valgt to evner på enheden, før kontakten blev tændt.
+    if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, JSON.stringify(["climbing", "sprint"]));
+  }, [LEGACY_KEY]);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+
+  // Kun de to evner fra det gamle valg vises; alle andre kolonner er der stadig.
+  const before = await headerTexts(page);
+  expect(before.slice(-3)).toEqual(["CLM", "SPR", "Byd"]);
+  expect(before).toContain("Status");
+  expect(before).toContain("Værdi");
+  await page.getByTestId("table-columns-open").click();
+  const sheet = page.getByTestId("column-panel");
+  await sheet.getByRole("button", { name: /Skjul alle.*Økonomi/ }).click();
+
+  await expect.poll(() => headerTexts(page)).not.toContain("Værdi");
+  expect(await headerTexts(page)).not.toContain("Løn");
+  // Første ændring skriver hele valget (også det flyttede) til kontoen.
+  await expect.poll(() => prefs.puts.length).toBeGreaterThan(0);
+  const saved = String(prefs.puts.at(-1)?.[PREF_KEY] ?? "").split(",");
+  expect(saved).toEqual(expect.arrayContaining(["value", "salary", "tempo", "punch", "+sprint"]));
+  expect(saved).not.toContain("climbing");
+  expect(saved).not.toContain("sprint");
+  expect(saved).not.toContain("name");
+  expect(saved).not.toContain("bid");
+  // Det gamle valg bliver liggende, så en slukket kontakt viser det samme som før.
+  expect(await page.evaluate((key) => window.localStorage.getItem(key), LEGACY_KEY)).toBe(JSON.stringify(["climbing", "sprint"]));
+});
+
+test("slukket: den gamle tabel med samme kolonner som før, og intet hentes fra kontoens kolonnevalg", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  await mockFlag(page, false);
+  const prefs = await mockUiPrefs(page, { [PREF_KEY]: "value,salary" });
+  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+
+  await expect(page.locator("[data-table-engine]")).toHaveCount(0);
+  await expect(page.locator("[data-table-frame]")).toHaveCount(0);
+  const headers = await headerTexts(page);
+  expect(headers.slice(0, -1)).toEqual([
+    "Nation", "Rytter", "Alder", "Status", "Rating", "Potentiale", "Værdi", "Løn", "Sælger",
+    "CLM", "TMP", "PCH", "SPR", "ACC", "FLT", "TT", "END", "DUR", "REC", "AGR", "TAC", "TWK", "LDR", "DSC", "COB", "POS",
+  ]);
+  // Den faste byd-blok har stadig bud, tid og Byd i én overskrift.
+  expect(headers.at(-1)).toMatch(/Højeste bud.*Tid tilbage.*Byd/s);
+  expect(headers).toHaveLength(9 + 17 + 1);
+  expect(prefs.puts).toHaveLength(0);
+});
+
+test("390 px: et valg gemt i den gamle telefonvælger overlever aktivering og genindlæsning", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockFlag(page, false);
+  const prefs = await mockUiPrefs(page, { [PREF_KEY]: "value,salary" });
+  await mockManyAuctions(page, 2, true);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(visibleTable(page).locator("tbody tr").first()).toBeVisible();
+  expect(await headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "RatingPotentiale", "Bud · tid", "Byd"]);
+  await page.getByTestId("table-columns-open").click();
+  const panel = page.getByRole("dialog");
+  for (const name of ["Løn", "Værdi"]) await panel.getByRole("button", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Løn", "Byd"]);
+  const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("cz:table-cols:v2:")));
+  const original = await stored();
+  const savedHeaders = await headerTexts(page);
+  const savedLayout = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    return visibleTable(page).evaluate(table => ({
+      width: table.scrollWidth,
+      frame: table.parentElement!.clientWidth,
+      columns: [...table.querySelectorAll("th")].map(cell => cell.getBoundingClientRect().width),
+    }));
+  };
+  const before = await savedLayout();
+  expect(original.map(([, value]) => JSON.parse(value))).toContainEqual(["salary", "value"]);
+  await mockFlag(page, true);
+  for (let reload = 0; reload < 2; reload++) {
+    await page.reload();
+    await expect.poll(() => headerTexts(page)).toEqual(savedHeaders);
+    await expect(visibleTable(page).locator("[data-auction-row='auction-9329-1']")).toContainText("1.234.567");
+    await expect(page.getByTestId("auction-more-auction-1")).toBeInViewport();
+    expect(await stored()).toEqual(original);
+    expect(await savedLayout()).toEqual(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  expect(prefs.puts.flatMap(p => Object.keys(p)).filter(k => k.startsWith("table_phone_"))).toEqual([]);
+  // Det er stadig samme vælger. Et nyt valg med kontakten tændt virker også efter tilbageskift.
+  await page.getByTestId("table-columns-open").click();
+  await panel.getByRole("button", { name: "Sælger", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Sælger", "Byd"]);
+  await mockFlag(page, false);
+  await page.reload();
+  await expect.poll(() => headerTexts(page)).toEqual(["Nation", "Rytter", "Alder", "Værdi", "Sælger", "Byd"]);
+});
+
+test("390 px: samme overskrifter, knapper, 2/5-vælger og mærke over buddet før og efter aktivering", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium", "Telefonens tabel.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockFlag(page, false);
+  // Valget fra computerens kolonneark må ikke fjerne en af telefonens tre kolonner.
+  await mockUiPrefs(page, { [PREF_KEY]: "age,value,salary" });
+  await mockManyAuctions(page, 2);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  await expect(row).toBeVisible();
+
+  const phoneLayout = async () => {
+    await expect(row).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByTestId("table-columns-open").getByText("2/5")).toBeVisible();
+    const buttons = await page.locator('[data-testid="table-title-bar"] button:visible, [data-testid="table-chip-row"] button:visible')
+      .evaluateAll(nodes => nodes.map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [node.getAttribute("data-testid"), node.textContent, x, y, width, height];
+      }));
+    const headers = await headerTexts(page);
+    const price = visibleTable(page).locator("[data-auction-row='auction-9329-1'] td").nth(headers.indexOf("Bud · tid"));
+    const badge = await price.getByText("Du fører").boundingBox();
+    const amount = await price.getByText(/^55[.,\s]?000$/).boundingBox();
+    expect(badge!.y + badge!.height).toBeLessThanOrEqual(amount!.y);
+    return { headers, buttons, badge, amount };
+  };
+  const before = await phoneLayout();
+  const phoneTable = await visibleTable(page).screenshot();
+  expect(before.headers).toEqual(["Nation", "Rytter", "Alder", "RatingPotentiale", "Bud · tid", "Byd"]);
+  expect(before.buttons.length).toBeGreaterThan(2);
+  await mockFlag(page, true);
+  await page.reload();
+  expect(await phoneLayout()).toEqual(before);
+  expect((await visibleTable(page).screenshot()).equals(phoneTable)).toBe(true);
+  await expect.poll(() => page.evaluate(
+    () => document.scrollingElement!.scrollWidth <= document.scrollingElement!.clientWidth + 1,
+  )).toBe(true);
+  const more = row.getByTestId("auction-more-auction-1");
+  await expect(more).toBeVisible();
+  expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await more.click();
+  await expect(page.getByTestId("auction-sheet").getByTestId("auction-sheet-bid")).toBeVisible();
+});
+
+test("tændt på telefon: sorteringen følger telefonens egne evner, ikke computerens kolonnevalg", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "desktop-chromium", "Telefonens sortering.");
+  await mockFlag(page, true);
+  // Computerens kolonneark har skjult Klatring og Sprint; telefonen må ikke miste dem.
+  await mockUiPrefs(page, { [PREF_KEY]: "climbing,sprint" });
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-auction-row='auction-1']").filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: /^(Filtre|Filters)/ }).filter({ visible: true }).click();
+  const sortSelect = page.getByRole("dialog").getByLabel(/Sort by|Sortér efter/);
+  const options = await sortSelect.locator("option").allTextContents();
+  expect(options).toContain("Klatring");
+  expect(options).toContain("Sprint");
+  await sortSelect.selectOption("climbing");
+  await expect(sortSelect).toHaveValue("climbing");
+});
+
+test("tændt i boks-formen (Safari/Firefox) med over 100 auktioner: et indtastet bud går ikke tabt ved rul", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Computerens tabel.");
+  // Chromium efterligner Safari/Firefox: uden single-axis-rul vælger tabellen boks-formen.
+  await page.addInitScript(() => {
+    const original = CSS.supports.bind(CSS);
+    CSS.supports = ((...args: [string, string?]) => (String(args[0]).includes("single-axis") ? false : original(...(args as [string])))) as typeof CSS.supports;
+  });
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await mockManyAuctions(page, 150);
+  await page.addInitScript(() => window.localStorage.setItem("cz-auctions-show-feed", "0"));
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  await expect(page.locator("[data-table-engine=standard] [data-table-frame]").first()).toHaveAttribute("data-table-frame", "box");
+  const row = page.locator("[data-auction-row='auction-1']").filter({ visible: true });
+  const input = row.getByRole("textbox");
+  await expect(input).toBeVisible();
+  await input.fill("987654");
+  // Rul tabellen helt ned og op igen: rækken må ikke tegnes forfra uden buddet.
+  const scroller = page.locator("[data-table-engine] [data-table-frame] > [role=region]").first();
+  // Boksen ruller selv, og listen er lang nok til, at rækkerne virtualiseres.
+  expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight + 1000)).toBe(true);
+  for (const top of [4000, 99999]) {
+    await scroller.evaluate((el, y) => { el.scrollTop = y; }, top);
+    await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(3000);
+    await expect(row).not.toBeInViewport();
+  }
+  await scroller.evaluate((el) => { el.scrollTop = 0; });
+  await expect(row).toBeVisible();
+  await expect(input).toBeInViewport();
+  await expect(row.getByRole("textbox")).toHaveValue(/987[.,\s]?654/);
+});
+
+for (const count of [100, 101]) {
+  test(`standard table without override: ${count} rows`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium");
+    await openRiders(page, { flags: STANDARD_ON, riders: count });
+    const table = page.locator("[data-table-engine=standard] table");
+    await expect(table).toHaveAttribute("aria-rowcount", String(count + 1));
+    const rendered = table.locator("tbody tr[data-row-index]");
+    if (count === 100) {
+      await expect(rendered).toHaveCount(count);
+      await expect(table.locator("[data-virtual-spacer]")).toHaveCount(0);
+    } else {
+      await expect(table.locator("[data-virtual-spacer]").first()).toBeAttached();
+      await expect.poll(() => rendered.count()).toBeLessThan(count);
+    }
+  });
+}
+
+test("Status is sortable and hideable without changing Highest bid", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium");
+  await mockFlag(page, true);
+  await mockUiPrefs(page);
+  await mockManyAuctions(page, 3);
+  await login(page);
+  await page.goto("/auctions?tab=all");
+  const table = visibleTable(page);
+  const status = table.locator('th[data-col-key="bidStatus"]');
+  await expect(status).toBeVisible();
+  const index = (await headerTexts(page)).indexOf("Status");
+  const cells = table.locator("tbody tr");
+  const labels = () => cells.locator(`td:nth-child(${index + 1})`).allTextContents();
+  expect(await labels()).toEqual(expect.arrayContaining(["Ingen bud endnu", "Du fører", "Alpine CC"]));
+  for (const price of await cells.locator(`td:nth-child(${index})`).allTextContents()) expect(price).toMatch(/^[\d.,\s]+$/);
+  for (const direction of ["descending", "ascending"]) {
+    await status.getByRole("button").click();
+    await expect(status).toHaveAttribute("aria-sort", direction);
+    const sorted = ["Alpine CC", "Du fører", "Ingen bud endnu"];
+    expect(await labels()).toEqual(direction === "descending" ? sorted.reverse() : sorted);
+  }
+  await page.getByTestId("table-columns-open").click();
+  await page.getByRole("button", { name: "Skjul Status", exact: true }).click();
+  await expect(status).toHaveCount(0);
+  expect(await headerTexts(page)).toContain("Højeste bud");
+});

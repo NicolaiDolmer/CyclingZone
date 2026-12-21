@@ -1,0 +1,172 @@
+[
+  {
+    "file": "1-scoutrapporter-efter-1440.png",
+    "url": "/scouting?tab=reports",
+    "roles": 3,
+    "goldBoxes": 0,
+    "plainText": 3,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender",
+      "Natural role: ClimberClimber",
+      "Natural role: SprinterSprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "1-scoutrapporter-efter-390.png",
+    "url": "/scouting?tab=reports",
+    "roles": 3,
+    "goldBoxes": 0,
+    "plainText": 3,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender",
+      "Natural role: ClimberClimber",
+      "Natural role: SprinterSprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "2-holdets-udvikling-efter-1440.png",
+    "url": "/team?tab=development",
+    "roles": 1,
+    "goldBoxes": 0,
+    "plainText": 1,
+    "first": [
+      "Natural role: Sprinter / RouleurSprinterRouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "2-holdets-udvikling-efter-390.png",
+    "url": "/team?tab=development",
+    "roles": 1,
+    "goldBoxes": 0,
+    "plainText": 1,
+    "first": [
+      "Natural role: Sprinter / RouleurSprinterRouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "3-akademi-talenter-efter-1440.png",
+    "url": "/academy",
+    "roles": 2,
+    "goldBoxes": 0,
+    "plainText": 2,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender",
+      "Natural role: SprinterSprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "3-akademi-talenter-efter-390.png",
+    "url": "/academy",
+    "roles": 2,
+    "goldBoxes": 0,
+    "plainText": 2,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender",
+      "Natural role: SprinterSprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "4-ungdomstrup-efter-1440.png",
+    "url": "/squads/u23",
+    "roles": 3,
+    "goldBoxes": 0,
+    "plainText": 3,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender",
+      "Natural role: Rouleur / Time-trialistRouleurTime-trialist",
+      "Natural role: PuncheurPuncheur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "4-ungdomstrup-efter-390.png",
+    "url": "/squads/u23",
+    "roles": 3,
+    "goldBoxes": 0,
+    "plainText": 3,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender",
+      "Natural role: Rouleur / Time-trialistRouleurTime-trialist",
+      "Natural role: PuncheurPuncheur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "5-planlaegning-trup-efter-1440.png",
+    "url": "/planning/workbench?race=wb-dender",
+    "roles": 16,
+    "goldBoxes": 0,
+    "plainText": 16,
+    "first": [
+      "Natural role: Cobbles specialistCobbles specialist",
+      "Natural role: PuncheurPuncheur",
+      "Natural role: PuncheurPuncheur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "5-planlaegning-trup-efter-390.png",
+    "url": "/planning/workbench?race=wb-dender",
+    "roles": 0,
+    "goldBoxes": 0,
+    "plainText": 0,
+    "first": [],
+    "hScroll": false
+  },
+  {
+    "file": "6-holdudtagelse-efter-1440.png",
+    "url": "/races/race-free-1?tab=team",
+    "roles": 5,
+    "goldBoxes": 0,
+    "plainText": 5,
+    "first": [
+      "Natural role: Sprinter / RouleurSprinterRouleur",
+      "Natural role: RouleurRouleur",
+      "Natural role: RouleurRouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "6-holdudtagelse-efter-390.png",
+    "url": "/races/race-free-1?tab=team",
+    "roles": 5,
+    "goldBoxes": 0,
+    "plainText": 5,
+    "first": [
+      "Natural role: Sprinter / RouleurSprint/​Rouleur",
+      "Natural role: RouleurRouleur",
+      "Natural role: RouleurRouleur"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "7-traening-udvikling-efter-1440.png",
+    "url": "/training?tab=development&xp=1",
+    "roles": 12,
+    "goldBoxes": 0,
+    "plainText": 12,
+    "first": [
+      "Natural role: ClimberClimber",
+      "Natural role: ClimberClimber",
+      "Natural role: SprinterSprinter"
+    ],
+    "hScroll": false
+  },
+  {
+    "file": "7-traening-udvikling-efter-390.png",
+    "url": "/training?tab=development&xp=1",
+    "roles": 1,
+    "goldBoxes": 0,
+    "plainText": 1,
+    "first": [
+      "Natural role: Climber / GC contenderClimberGC contender"
+    ],
+    "hScroll": false
+  }
+]

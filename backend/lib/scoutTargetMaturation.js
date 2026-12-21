@@ -21,9 +21,10 @@ import { scoutLookContext } from "./scoutLookContext.js"; // #3854
 // Det skrives derfor også på øverste niveau, medmindre holdet allerede har fået et kig,
 // siden opgaven startede (så et re-kald ikke skriver det to gange).
 async function insertTargetActions({ supabase, assignment, now }) {
+  // schema-columns-ok: assignment_id/look_no fra database/2026-12-18-8878-one-look-per-assignment.sql.
   const { data: existing, error } = await supabase
     .from("scout_actions")
-    .select("rider_id, created_at")
+    .select("assignment_id, created_at")
     .eq("team_id", assignment.team_id)
     .eq("rider_id", assignment.rider_id);
   if (error) throw new Error(`scout_actions load: ${error.message}`);
@@ -34,15 +35,15 @@ async function insertTargetActions({ supabase, assignment, now }) {
   const startedAt = Date.parse(assignment.created_at);
   const lookedSinceStart = (existing ?? []).some((look) => Date.parse(look.created_at) >= startedAt);
   const needed = isRepeatLook && Number.isFinite(startedAt) && !lookedSinceStart ? 1 : missingLevels;
+  const lookOffset = (existing ?? []).filter((row) => row.assignment_id === assignment.id).length;
   // #3854 A2: kigget husker spejderen (kun med kontakten tændt).
   const look = needed > 0 ? await scoutLookContext(supabase, assignment) : null;
 
   for (let i = 0; i < needed; i++) {
     // #9584: indekset afgør, hvilken skrivning af samme kig der vinder.
-    // schema-columns-ok: assignment_id/look_no fra database/2026-12-18-8878-one-look-per-assignment.sql.
     const { error: insErr } = await supabase.from("scout_actions").insert({
       team_id: assignment.team_id, rider_id: assignment.rider_id, season_id: assignment.season_id ?? null,
-      assignment_id: assignment.id, look_no: i,
+      assignment_id: assignment.id, look_no: lookOffset + i,
       ...(look?.staffId ? { staff_id: look.staffId } : {}),
     });
     if (insErr?.code === "23505" && insErr.message?.includes('"scout_actions_one_look_per_assignment_uq"')) return;

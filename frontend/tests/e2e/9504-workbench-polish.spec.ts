@@ -32,7 +32,7 @@ async function setup(page: Page, flags: Record<string, boolean>, flagDelay = 0) 
 }
 
 async function openRace(page: Page) {
-  await setup(page, { planning_workbench: true });
+  await setup(page, { planning_workbench: true, tanstack_table_9074: true });
   await page.goto("/planning/workbench");
   await page.getByTestId("planning-race-row").filter({ hasText: RACE_NAME }).click();
   const bench = page.getByTestId("planning-workbench");
@@ -78,6 +78,37 @@ test("ugeoversigten viser løbsdagen som resten af spillet og i ental (#9504)", 
   await shot(page, "uge", [labels]);
   await expect(page.locator(`span[title="Løbsdag ${TODAY_SHOWN}"]`)).toBeVisible();
   await expect(page.locator('span[title^="Løbsdage"]')).toHaveCount(0);
+});
+
+test("#9450 trupkolonnerne beholder deres rækkefølge og telefonens gemte valg", async ({ page }) => {
+  await page.setViewportSize(mobile() ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  if (mobile()) {
+    await page.addInitScript(() => {
+      localStorage.setItem("cz-planning-mobileColumns", '["form","fatigue","rating"]');
+    });
+  }
+  const bench = await openRace(page);
+  const table = bench.getByTestId("planning-squad-table");
+  await expect(table.getByTestId("planning-squad-row").first()).toBeVisible();
+  const headers = table.locator("thead th:visible");
+  const labels = () => headers.evaluateAll(cells => cells.map(c => c.querySelector("button")?.textContent?.trim()));
+  if (mobile()) {
+    await expect.poll(labels).toEqual(["Rytter", "Rating", "Form", "Træthed"]);
+    const role = table.getByTestId("planning-squad-row").getByText("Sprinter", { exact: true }).locator("visible=true").first();
+    await expect(role).toHaveClass("text-2xs text-cz-3");
+    await expect(table.locator('[title^="Naturlig rolle:"]:visible')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("cz-planning-mobileColumns"))).toBe('["form","fatigue","rating"]');
+    return;
+  }
+  await expect.poll(labels).toEqual(["Vælg", "Rytter", "Status", "Rolle", "Type", "Rating", "Form", "Match"]);
+  await page.evaluate(() => document.fonts.ready);
+  const roles = table.locator('td [title^="Naturlig rolle:"]');
+  await expect(roles.first()).toBeVisible();
+  expect(await roles.evaluateAll(items => items.filter(el =>
+    el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) + 1
+  ).map(el => el.textContent))).toEqual([]);
+  expect(await table.locator("th:visible, td:visible").evaluateAll(cells =>
+    cells.filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent))).toEqual([]);
 });
 
 test("en låst rytter har en synlig grund, og Træn nu-beskeden vises (#9504)", async ({ page }) => {

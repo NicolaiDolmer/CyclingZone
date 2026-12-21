@@ -20,6 +20,11 @@
   "thPotential": "Potentieel",
   "thNote": "Notitie",
   "thAction": "Actie",
+  "columnGroups": {
+    "level": "Niveau",
+    "economy": "Economie",
+    "abilities": "Vaardigheden"
+  },
   "teamFree": "Transfervrij",
   "notePlaceholder": "Notitie...",
   "addNote": "+ notitie",
