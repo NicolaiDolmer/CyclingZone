@@ -790,6 +790,8 @@ export type EngineState = {
 // no-op-varianter) der ingenting goer: returnerer samme state, ingen events.
 
 export type SegmentHookContext = {
+  /** #8828: lokale beslutninger fra den udelte nedkørsel. Gemmes aldrig i løbet. */
+  descentPlan8828?: import("./mechanics/descentFinale8828.ts").DescentPlan8828;
   /** Isolated time capability; never enables unrelated ordersGcV3 behavior. */
   sharedGroupTime?: Readonly<{
     entryGroups: readonly RaceGroup[];

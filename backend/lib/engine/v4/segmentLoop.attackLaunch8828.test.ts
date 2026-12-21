@@ -580,3 +580,42 @@ test("to ulige angribere fra samme sted beholder deres tider ved ombytning af id
   assert.deepEqual(run(b), times);
   assert.ok(times[0] < times[1]);
 });
+
+test("en anden rytter kan sætte af efter uheldet, men offeret deltager ikke", () => {
+  const input = descentFinale(55);
+  const victim = "t0r2";
+  input.startlist = input.startlist.filter(r => [a, b, victim].includes(r.rider_id));
+  const loop = runSegmentLoop(input, {
+    ...DEFAULT_MECHANIC_HOOKS,
+    incidents(state, ctx) {
+      if (ctx.segment.kind !== "descent") return { state, events: [] };
+      return incidentHook(state, { ...ctx, rngFor: (stream, id) => () =>
+        id === victim && stream !== "incident_kind" ? 0 : 0.999 });
+    },
+  });
+  assert.equal(loop.state.riders[victim].status, "abandoned");
+  assert.deepEqual(loop.timeline.filter(e => ["incident", "attack_story"].includes(e.type)).map(e => e.type),
+    ["incident", "attack_story"]);
+  const source = starts(loop.timeline)[0].params.reference_group_id;
+  assert.deepEqual(loop.groupSnapshots.find(s => s.km === 70)?.groups.find(g => g.group_id === source)?.rider_ids, [a, b]);
+});
+
+test("den mekaniske hjælp afgøres i gruppen på uheldsstedet", () => {
+  const helper = "t0r2";
+  function run(km: number) {
+    const input = descentFinale(55);
+    input.startlist = input.startlist.filter(r => [a, b, helper].includes(r.rider_id));
+    const loop = runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      incidents(state, ctx) {
+        if (ctx.segment.kind !== "descent") return { state, events: [] };
+        const values = [0, (km - 55) / 25];
+        return incidentHook(state, { ...ctx, rngFor: (stream, id) => () =>
+          id !== a ? 0.999 : stream === "incident" ? values.shift()! : 0 });
+      },
+    });
+    return loop.state.stage_incidents?.[0].helper_assist;
+  }
+  assert.equal(run(65), true);
+  assert.equal(run(75), false);
+});

@@ -747,20 +747,26 @@ export function createIncidentHook(
 
       const incidentKm = incidentKmAt(span, rng());
       const protectedByRule = threeKmRuleApplies(incidentKm, route.distance_km, route.profile_type, tuning);
-      const helperNearby = hasHelperNearby(group.rider_ids, entrants, riders, riderId);
-
-      const resolved = resolveIncident(
-        {
-          kind: rngFor("incident_kind", riderId)(),
-          severity: rngFor("incident_severity", riderId)(),
-          magnitude: rngFor("incident_time_loss", riderId)(),
-          injury: rngFor("incident_injury", riderId)(),
-        },
-        seriousShare === undefined ? { protectedByRule, helperNearby } : { protectedByRule, helperNearby, seriousShare },
-        tuning,
-      );
-
+      const rolls = {
+        kind: rngFor("incident_kind", riderId)(),
+        severity: rngFor("incident_severity", riderId)(),
+        magnitude: rngFor("incident_time_loss", riderId)(),
+        injury: rngFor("incident_injury", riderId)(),
+      };
       budget -= 1;
+      const resolve = (helperNearby: boolean) => resolveIncident(rolls,
+        seriousShare === undefined ? { protectedByRule, helperNearby } : { protectedByRule, helperNearby, seriousShare },
+        tuning);
+      if (ctx.descentPlan8828) {
+        // Ét træk på hele segmentet. Hjælpen afgøres i gruppen på uheldsstedet.
+        ctx.descentPlan8828.hits.push({
+          riderId, km: incidentKm, resolve, abandonedGap: tuning.abandonedGapSeconds,
+          soloId: makeIncidentSoloGroupId(segmentIndex, seq++),
+        });
+        continue;
+      }
+      const helperNearby = hasHelperNearby(group.rider_ids, entrants, riders, riderId);
+      const resolved = resolve(helperNearby);
 
       const rs = riders[riderId];
       riders = {
