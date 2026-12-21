@@ -380,6 +380,23 @@ test.describe("computer", () => {
   });
 });
 
+test("sæsonvalg afgrænser både rækker og nøgletal og kan skifte til alle sæsoner", async ({page}) => {
+  const data = buildHistory(34);
+  const old = data.auctions.find(iBought)!;
+  old.actual_end = "2026-09-30T23:59:59.000Z";
+  await openLoaded(page, true, {}, data);
+  const picker = page.getByRole("combobox", {name: "Sæson", exact: true});
+  await expect(picker).toHaveValue("7");
+  await expect(filterButton(page, /^Købt/i)).toContainText(`(${WON.length-1})`);
+  await picker.selectOption("6");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr")).toContainText(riderName(old));
+  await expect(filterButton(page, /^Købt/i)).toContainText("(1)");
+  await picker.selectOption("all");
+  await expect(filterButton(page, /^Købt/i)).toContainText(`(${WON.length})`);
+  await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+});
+
 test.describe("telefon", () => {
   test.skip(({ isMobile }) => !isMobile, "D-047 gælder telefonen");
 
@@ -395,7 +412,7 @@ test.describe("telefon", () => {
     await openLoaded(page, false);
     const off = await snapshot(page);
     await captureTable(page, false);
-    expect(off.headers).toEqual(["Nation", "Rytter", "Pris", "Tid", "Budkrig"]);
+    expect(off.headers).toEqual(["Nation", "Rytter", "Pris", "Tid"]);
     expect(off.rows).toBe(PAGE_SIZE);
     expect(off.overflow).toBeLessThanOrEqual(0);
     await expect(page.getByRole("button", { name: /Fuld tabel/i })).toBeVisible();
@@ -419,13 +436,15 @@ test.describe("telefon", () => {
   test("390 px: et gemt valg af Bud overlever skift til tændt kontakt", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openLoaded(page, false);
+    await page.getByRole("button", { name: "Kolonner", exact: true }).click();
     await page.getByRole("button", { name: "Bud", exact: true }).click();
+    await page.keyboard.press("Escape");
     const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("cz:table-cols:v2:")));
     const choice = await stored();
     expect(choice.some(([, value]) => JSON.parse(value).includes("bids"))).toBe(true);
     const saved = await headerTexts(page);
     expect(saved).toContain("Bud");
-    expect(saved).toHaveLength(5);
+    expect(saved).toHaveLength(4);
     await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: true } }));
     await page.reload();
     await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
@@ -438,7 +457,7 @@ test.describe("telefon", () => {
 
   test("på 360 og 390 px står hele «Se budkrigen»-knappen inden for tabellen", async ({ page }) => {
     await openLoaded(page, true);
-    for (const width of [390, 360]) {
+    for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await page.waitForTimeout(300);
       const clip = await page.locator("table").first().evaluate((table) => {

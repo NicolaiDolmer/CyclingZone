@@ -131,6 +131,12 @@ export function answerHistoryQuery(rawUrl: string, data: HistoryData): { rows: R
   const url = new URL(rawUrl);
   const table = url.pathname.split("/").pop();
   const params = url.searchParams;
+  if (table === "seasons" && params.get("select")?.includes("start_date") && params.get("select")?.includes("end_date")) {
+    return {rows: [
+      {number: 6, status: "completed", start_date: "2026-09-01", end_date: "2026-09-30"},
+      {number: 7, status: "active", start_date: "2026-10-01", end_date: "2026-10-31"},
+    ], total: 2};
+  }
   if (table === "auction_bids") {
     const filter = params.get("auction_id") ?? "";
     if (filter.startsWith("eq.")) {
@@ -148,6 +154,12 @@ export function answerHistoryQuery(rawUrl: string, data: HistoryData): { rows: R
   }
   if (table !== "auctions" || params.get("status") !== "eq.completed") return null;
   let rows = data.auctions.slice();
+  for (const limit of params.getAll("actual_end")) {
+    if (limit.startsWith("gte.")) rows = rows.filter(a => a.actual_end >= limit.slice(4));
+    if (limit.startsWith("lt.")) rows = rows.filter(a => a.actual_end < limit.slice(3));
+  }
+  const after = params.get("id");
+  if (after?.startsWith("gt.")) rows = rows.filter(a => a.id > after.slice(3));
   for (const column of ["current_bidder_id", "seller_team_id"]) {
     for (const filter of params.getAll(column)) {
       if (filter.startsWith("eq.")) rows = rows.filter((a) => a[column] === filter.slice(3));
@@ -211,6 +223,7 @@ export async function routeHistory(page: Page, data: HistoryData, options: Route
       body: JSON.stringify(answer.rows),
     }).catch(() => {});
   };
+  await page.route("**/rest/v1/seasons?**", handler);
   await page.route("**/rest/v1/auctions?**", handler);
   await page.route("**/rest/v1/auction_bids?**", handler);
 }
@@ -229,7 +242,7 @@ export async function installHistory(page: Page, data: HistoryData): Promise<voi
       const request = typeof input === "object" && "url" in input ? input : null;
       const url = typeof input === "string" ? input : request?.url ?? String(input);
       const method = String(init?.method || request?.method || "GET").toUpperCase();
-      if (method !== "GET" || !/\/rest\/v1\/(auctions|auction_bids)\?/.test(url)) return null;
+      if (method !== "GET" || !/\/rest\/v1\/(auctions|auction_bids|seasons)\?/.test(url)) return null;
       const answer = answerQuery(url, history);
       if (!answer) return null;
       return new Response(JSON.stringify(answer.rows), {

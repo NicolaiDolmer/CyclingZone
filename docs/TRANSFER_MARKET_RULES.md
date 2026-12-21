@@ -212,6 +212,11 @@ efterfølger gælder den senest startede sæson, og en handel før den første s
 sæson. Sæsonen beregnes ved visning og gemmes ikke, så en regelændring kræver ingen
 datareparation.
 
+Auktionshistorikken (#9447) åbner på spillets aktuelle referencesæson og følger
+sæsonskiftet ved indlæsning eller fornyet fokus. Tidligere sæsoner og hele
+historikken kan vælges. Rækker og nøgletal følger samme periode på `actual_end`
+efter #7285. Nøgletallene omfatter alle sider i perioden.
+
 ### 2.3 12-timers-gulvet - hvor det gælder og hvor det ikke gælder
 
 `FREE_AGENT_MIN_DURATION_HOURS = 12` (`auctionEngine.js:119`, ejer-beslutning 21/8, #4004,

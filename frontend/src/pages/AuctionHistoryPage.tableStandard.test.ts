@@ -46,7 +46,7 @@ test("sortering og kolonnevalg går gennem den fælles tabels model", () => {
   assert.match(call, /sort=\{sort\}/);
   assert.match(call, /sortDir=\{sortDir\}/);
   assert.match(call, /onSort=\{handleSort\}/);
-  assert.match(call, /titleBar=\{standard \? \{ page: "auction-history", columns: columnSheet \} : null\}/, "«Kolonner N/M» står i den fælles titellinje");
+  assert.match(call, /titleBar=\{isMobile .+ : standard \? \{ page: "auction-history", columns: columnSheet \} : null\}/, "«Kolonner N/M» står i den fælles titellinje");
   assert.match(code, /buildColumnSheet\(\{/, "kolonnearket bygges af den fælles buildColumnSheet");
   assert.doesNotMatch(code, /localStorage|cz:table-cols/, "siden må ikke gemme sit eget kolonnevalg ved siden af");
   // Ingen ny kontonøgle fra denne side: valget lever i sidens egen tilstand.
@@ -58,7 +58,7 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /const standard = tableEngine\.on && !isMobile;/);
   const call = tableCall();
   assert.match(call, /dense=\{standard\}/, "lave rækker kun på standarden");
-  assert.match(call, /className=\{standard \? STANDARD_ROW_CLASS : undefined\}/, "33 px rækker kun på standarden");
+  assert.match(call, /className=\{standard \? STANDARD_ROW_CLASS : isMobile .+ : undefined\}/, "33 px rækker kun på standarden");
   assert.match(code, /const STANDARD_ROW_CLASS = "\[&_tbody_td\]:py-1\.5";/);
   assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy,/);
   assert.ok(code.includes("max-w-32 whitespace-normal [overflow-wrap:anywhere]"), "lange rytternavne må bryde på computer");
@@ -66,27 +66,25 @@ test("standardens form gælder kun med tændt kontakt på computeren", () => {
   assert.match(code, /const ROW_CONTROL = "-my-1 h-\[26px\]";/);
 });
 
-test("telefonen (D-047): navn + tre datakolonner, og «Se budkrigen» er én af dem", () => {
-  assert.match(tableCall(), /mobileDefaults=\{\["price", "time", "bidWar"\]\}/);
+test("telefonen (D-047): navn med budkrig og to datakolonner", () => {
+  assert.match(tableCall(), /mobileDefaults=\{\["price", "time"\]\}/);
   assert.match(code, /key: "nation"[\s\S]{0,200}?mobileLead: true/, "flaget står foran navnet på telefon");
   assert.doesNotMatch(code, /hidden (sm|md):table-cell/, "ingen kolonne må skjules med en klasse uden om den fælles tabel");
 });
 
 test("begge kontakter bruger samme otte kolonner på computer og beholder telefonens lagernøgle", () => {
   assert.match(code, /const legacy = !tableEngine\.on && !isMobile;/);
-  assert.match(code, /const columns = \(isMobile\s+\? \["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"\]\s+: \["nation", "rider", "status", "seller", "winner", "bids", "price", "time"\]/);
+  assert.match(code, /const columns = \(isMobile\s+\? \["nation", "rider", "price", "time", "status", "seller", "winner", "bids"\]\s+: \["nation", "rider", "status", "seller", "winner", "bids", "price", "time"\]/);
   assert.doesNotMatch(code, /mobileOnly: true/);
   assert.match(code, /key: "rider", header: t\("table\.rider"\), sticky: !legacy/);
 });
 
-test("budkrigen kan åbnes fra rytteren på computer og fra sin egen kolonne på telefon", () => {
+test("budkrigen kan åbnes fra rytteren på computer og fra rytteren på telefon", () => {
   const rider = code.slice(code.indexOf('key: "rider"'), code.indexOf('key: "price"'));
   assert.match(rider, /standard && hasBidWar\(a\) && \(\s*<Button/);
   assert.match(rider, /legacy && hasBidWar\(a\) && \(\s*<button/);
-  assert.equal((rider.match(/openBidWar\(a\)/g) ?? []).length, 2);
-  const action = code.slice(code.indexOf('key: "bidWar"'), code.indexOf("const columnByKey"));
-  assert.match(action, /openBidWar\(a\)/);
-  assert.match(action, /aria-label=\{t\("history\.viewBidWar"\)\}/);
+  assert.equal((rider.match(/openBidWar\(a\)/g) ?? []).length, 3);
+  assert.match(rider, /isMobile && hasBidWar\(a\)[\s\S]*?openBidWar\(a\)[\s\S]*?history\.viewBidWar/);
 });
 
 test("kolonnearket følger computerens kolonner og låser rytteren med budkrigen", () => {
@@ -119,21 +117,19 @@ test("sidehovedet har én stille grå knap til de aktive auktioner (ingen guldto
   assert.match(header, /t\("history\.activeAuctions"\)/);
 });
 
-test("filteret er kittets Segmented gennem tabellens viewModes, ikke håndlavede knapper", () => {
-  const call = tableCall();
-  assert.match(call, /viewModes=\{\{/);
-  assert.match(call, /value: filter,\s+onChange: setFilter,/);
-  for (const key of ["filterAll", "filterBought", "filterSold"]) assert.match(call, new RegExp(`t\\("history\\.${key}"`));
-  // Den eneste <button> er mains «Se budkrigen» under navnet (slukket kontakt, 3A).
-  assert.equal((code.match(/<button\b/g) ?? []).length, 1, "siden har ingen håndlavede knapper ud over mains budkrigs-link");
+test("samme filtre i computerens Segmented og telefonens titellinje", () => {
+  assert.match(tableCall(), /viewModes=\{isMobile \? null : modes\}/);
+  assert.match(tableCall(), /<HistoryControls modes=\{modes\}/);
+  assert.match(code, /value: filter,\s+onChange: setFilter,/);
+  for (const key of ["filterAll", "filterBought", "filterSold"]) assert.ok(code.includes("history." + key));
 });
 
 test("ingen guld på tal eller flader i tabellen, og ingen streg som manglende værdi", () => {
   const tableBlock = code.slice(code.indexOf("const allColumns = ["), code.indexOf("const columnByKey"));
   assert.doesNotMatch(tableBlock, /cz-accent(?!-t\b)|bg-cz-accent/, "ingen guldflade i tabellen");
   // Guld-TEKST står kun som hover på navnelinket (TASTE P3, guld-sted 3) og på
-  // mains «Se budkrigen»-link i mains opdeling (slukket kontakt, 3A, ordret).
-  assert.deepEqual(tableBlock.match(/\S*cz-accent-t\b/g), ["hover:text-cz-accent-t", "text-cz-accent-t"]);
+  // «Se budkrigen» på telefon og med slukket kontakt på computer.
+  assert.deepEqual(tableBlock.match(/\S*cz-accent-t\b/g), ["hover:text-cz-accent-t", "text-cz-accent-t", "text-cz-accent-t"]);
   assert.doesNotMatch(code, /[—–]/, "en manglende værdi er en kort grund, ikke en streg");
   for (const key of ["noSeller", "notSold", "unknownTeam", "noEndTime", "noBids"]) {
     assert.match(code, new RegExp(`t\\("history\\.${key}"\\)`), `${key} skal bruges som grund`);
@@ -186,8 +182,8 @@ test("begge computervisninger viser antal bud og hold og datoen med årstal", ()
       assert.equal(typeof history[key], "string", `${lang}: history.${key} mangler`);
     }
   }
-  const bidsBlock = code.slice(code.indexOf('key: "bids"'), code.indexOf('key: "bidWar"'));
+  const bidsBlock = code.slice(code.indexOf('key: "bids"'), code.indexOf("const columnByKey"));
   assert.match(bidsBlock, /!isMobile\)[\s\S]*t\("history\.bidsCount", \{ count: bids\.bids \}\)[\s\S]*t\("history\.bidsUniqueBidders", \{ count: bids\.bidders \}\)/);
-  assert.match(code, /timeAgo\(a\.actual_end, t, \{ withYear: !isMobile, language: i18n\.language \}\)/);
+  assert.match(code, /timeAgo\(a\.actual_end, t, \{ withYear: !isMobile \|\| selected === "all", language: i18n\.language \}\)/);
   assert.match(code, /return !withYear && new Date\(dateStr\)\.getFullYear\(\) === new Date\(\)\.getFullYear\(\)/);
 });

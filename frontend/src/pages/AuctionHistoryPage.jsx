@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "../lib/supabase";
 import { useNavigate, NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -8,12 +8,15 @@ import NationCell from "../components/rider/NationCell";
 import RiderBadges from "../components/rider/RiderBadges";
 import AuctionBidWarModal from "../components/AuctionBidWarModal";
 import { ageBadgeKey } from "../lib/riderAge";
-import { useActiveSeasonYear } from "../hooks/useActiveSeasonYear.js";
+import { HistoryControls } from "./AuctionHistoryMobile.tsx";
+import { auctionPeriods, loadHistoryTotals } from "../lib/auctionHistoryPeriod.ts";
+import { pickReferenceSeasonNumber } from "../lib/seasonReference.js";
+import { seasonReferenceYear } from "../lib/riderAge.js";
 import { formatNumber, formatDate } from "../lib/intl";
 import {
   Card, Button, EmptyState, ErrorState, GavelIcon, FlameIcon,
   PageHeader, Section, SkeletonLines,
-  ChevronLeftIcon, ChevronRightIcon,
+  ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon,
 } from "../components/ui";
 import Badge from "../components/ui/Badge.tsx";
 import { buttonClass } from "../components/ui/buttonStyles.js";
@@ -79,7 +82,44 @@ export default function AuctionHistoryPage() {
   const { t, i18n } = useTranslation(["auctions", "common"]);
   const { t: tRider } = useTranslation("rider");
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
-  const seasonYear = useActiveSeasonYear();
+  const { t: tFinance } = useTranslation("finance");
+  const [calendar, setCalendar] = useState(null);
+  const [calendarError, setCalendarError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [selection, setSelection] = useState(null);
+  const current = calendar?.current;
+  const seasonYear = seasonReferenceYear(current);
+  const selected = selection && selection.current === current ? selection.number : current;
+  const period = useMemo(() => selected === "all" ? null :
+    calendar?.periods.find(p => p.number === selected), [calendar, selected]);
+  const inPeriod = useCallback((query) => {
+    if (!period) return query;
+    const ranged = query.gte("actual_end", period.from);
+    return period.until ? ranged.lt("actual_end", period.until) : ranged;
+  }, [period]);
+
+  useEffect(() => {
+    let generation = 0;
+    async function refresh() {
+      const mine = ++generation;
+      const { data, error } = await supabase.from("seasons")
+        .select("number, status, start_date, end_date").gt("number", 0).order("number");
+      if (mine !== generation) return;
+      const reference = pickReferenceSeasonNumber(data);
+      const periods = auctionPeriods(data ?? []);
+      if (error || !periods.some(p => p.number === reference)) {
+        setCalendarError(true);
+        return;
+      }
+      setCalendarError(false);
+      setCalendar(previous => previous?.current === reference &&
+        JSON.stringify(previous.periods) === JSON.stringify(periods)
+        ? previous : { current: reference, periods });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { generation++; window.removeEventListener("focus", refresh); };
+  }, [retry]);
   const isMobile = useIsMobileViewport();
   // #9447 (TASTE P25): historikken på tabelstandarden bag `tanstack_table_9074`.
   // Begge motorer bruger samme kolonner. Telefonen beholder D-047 og sin gemte rækkefølge.
@@ -108,7 +148,7 @@ export default function AuctionHistoryPage() {
   // #246: stats fetched separat så de er korrekte på tværs af pagination —
   // tidligere blev de udregnet fra current page's 30 rækker, hvilket gjorde
   // counters inkonsistente med fane-filteret og misvisende totalt.
-  const [stats, setStats] = useState({ wins: 0, sales: 0, spent: 0, earned: 0 });
+  const [stats, setStats] = useState(null);
   // #256: bud-tal pr. auktion — antal bud + antal forskellige hold der bød.
   // Client-side aggregation af auction_bids (public-read RLS) for de auktioner
   // der er synlige på den aktuelle side. Map: auctionId -> { bids, bidders }.
@@ -140,12 +180,14 @@ export default function AuctionHistoryPage() {
     descFirstKeys: new Set(["actual_end", "current_price"]),
   });
 
+  const [teamError, setTeamError] = useState(false);
   async function loadMyTeam() {
     const { data: { user } } = await supabase.auth.getUser();
     // #1792: udløbet/ugyldig session → user=null; stop før user.id (auth-flow redirecter til /login)
     if (!user) return;
     const { data: t } = await supabase.from("teams").select("id").eq("user_id", user.id).maybeSingle();
     if (t) setMyTeamId(t.id);
+    else setTeamError(true);
   }
 
   // #256: hent bud-rækker for de synlige auktioner og aggregér client-side til
@@ -185,7 +227,7 @@ export default function AuctionHistoryPage() {
   // selv øje med at filter/sortering/side er komplette. loadBidStats er
   // flyttet op over denne for at kunne stå i dependency-arrayet.
   const loadAuctions = useCallback(async () => {
-    if (!myTeamId) return;
+    if (!myTeamId || !calendar) return;
     const requestId = ++requestRef.current;
     setLoadError(false);
     setFetching(true);
@@ -218,11 +260,11 @@ export default function AuctionHistoryPage() {
     // #249: sekundær sortering på beløb (faldende) så auktioner med samme
     // primær-sort-værdi (fx samme sluttidspunkt) vises med højeste bud først.
     const { sort: safeSort, dir: safeDir } = resolveAuctionHistorySort(sort, sortDir);
-    query = query.order(safeSort, { ascending: safeDir === "asc" });
+    query = inPeriod(query).order(safeSort, { ascending: safeDir === "asc" });
     if (safeSort !== "current_price") {
       query = query.order("current_price", { ascending: false });
     }
-    query = query.range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
+    query = query.order("id").range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
 
     // #2849 bølge 2: samme fejl-diskriminator som resten af koden ({data,error}
     // i stedet for kastet exception) — supabase returnerer error i stedet for at
@@ -246,7 +288,7 @@ export default function AuctionHistoryPage() {
     // Bud-tallene for de gamle rækker hører ikke til de nye.
     setBidStats({});
     loadBidStats(rows.map(a => a.id), requestId);
-  }, [myTeamId, filter, sort, sortDir, page, loadBidStats]);
+  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod]);
 
 
   // #3401 post-hammerslag-reveal: fuld budhistorik MED holdnavne for ÉN
@@ -275,49 +317,56 @@ export default function AuctionHistoryPage() {
     setBidWarBids([]);
   }
 
-  // #246: aggregat-stats korrekt på tværs af alle ikke-kun-aktuel-side
-  // afsluttede auktioner. Henter prisrækker for vundne + solgte og summerer
-  // klient-side (Supabase REST har ikke SUM aggregate uden RPC).
-  // #244: self-purchases (sælger=køber) tæller som Win OG Sale i counters
-  // (begge dele er sande), men ekskluderes fra Brugt/Tjent — der er intet
-  // reelt nettoflow når manageren køber sin egen rytter tilbage.
-  const loadStats = useCallback(async () => {
-    if (!myTeamId) return;
-    const [wonRes, soldRes] = await Promise.all([
-      supabase
-        .from("auctions")
-        .select("current_price, seller_team_id", { count: "exact" })
-        .eq("status", "completed")
-        .eq("current_bidder_id", myTeamId),
-      supabase
-        .from("auctions")
-        .select("current_price, current_bidder_id", { count: "exact" })
-        .eq("status", "completed")
-        .eq("seller_team_id", myTeamId)
-        .not("current_bidder_id", "is", null),
-    ]);
-    const wins = wonRes.count || 0;
-    const sales = soldRes.count || 0;
-    const spent = (wonRes.data || [])
-      .filter(a => a.seller_team_id !== myTeamId)
-      .reduce((s, a) => s + (a.current_price || 0), 0);
-    const earned = (soldRes.data || [])
-      .filter(a => a.current_bidder_id !== myTeamId)
-      .reduce((s, a) => s + (a.current_price || 0), 0);
-    setStats({ wins, sales, spent, earned });
-  }, [myTeamId]);
+  // Self-purchases count on both sides, without any cash flow (#244).
+  useEffect(() => {
+    if (!myTeamId || !calendar) return;
+    let cancelled = false;
+    const won = () => inPeriod(supabase.from("auctions")
+      .select("id, current_price, seller_team_id")
+      .eq("status", "completed").eq("current_bidder_id", myTeamId));
+    const sold = () => inPeriod(supabase.from("auctions")
+      .select("id, current_price, current_bidder_id")
+      .eq("status", "completed").eq("seller_team_id", myTeamId)
+      .not("current_bidder_id", "is", null));
+    loadHistoryTotals(myTeamId, won, sold).then(
+      totals => { if (!cancelled) setStats({ period, totals }); },
+      () => { if (!cancelled) setStats({ period, error: true }); },
+    );
+    return () => { cancelled = true; };
+  }, [myTeamId, calendar, inPeriod, period, retry]);
 
   useEffect(() => { loadMyTeam(); }, []);
-  useEffect(() => { loadAuctions(); loadStats(); }, [loadAuctions, loadStats]);
+  useEffect(() => { loadAuctions(); }, [loadAuctions]);
 
   // #246: hold pagination-state synkron med filter — uden dette kunne man stå
   // på side 5 i "Alle" og skifte til "Købt" som kun har 1 side, og lande på
   // tom side 5.
   // #2293: samme reset ved kolonne-sort-skift, ellers kan man stå på side 5 og
   // sortere om, og lande på en side der ikke matcher den nye rækkefølge.
-  useEffect(() => { setPage(1); }, [filter, sort, sortDir]);
+  useEffect(() => { setPage(1); }, [filter, sort, sortDir, selected]);
 
-  const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = stats;
+  const totals = stats?.period === period ? stats?.totals : null;
+  const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = totals ?? {};
+  const seasonPicker = calendar && (
+    <div className="relative inline-flex min-h-11 max-w-full items-center gap-0.5 focus-within:ring-2 focus-within:ring-cz-accent">
+      <span aria-hidden="true" className="text-xs font-semibold text-cz-1 [overflow-wrap:anywhere]">{selected === "all" ? tFinance("history.allSeasons") : tFinance("history.option", { number: selected })}</span>
+      <ChevronDownIcon size={12} className="shrink-0" aria-hidden="true" />
+    <select aria-label={tFinance("history.seasonPicker")}
+      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      value={selected}
+      onChange={event => {
+        const value = event.target.value;
+        setSelection({ current, number: value === "all" ? value : Number(value) });
+        setPage(1);
+        setFetching(true);
+      }}>
+      {calendar.periods.slice().reverse().map(p => (
+        <option key={p.number} value={p.number}>{tFinance("history.option", { number: p.number })}</option>
+      ))}
+      <option value="all">{tFinance("history.allSeasons")}</option>
+    </select>
+    </div>
+  );
 
   // På computer må lange holdnavne bryde, så hele navnet kan læses.
   const teamCell = (team, missing) => (team?.name ? (!isMobile ? (
@@ -351,9 +400,15 @@ export default function AuctionHistoryPage() {
       render: (a) => (
         <>
           <RiderLink id={a.rider?.id} stopPropagation
-            className={`${standard ? "min-w-27 max-w-32 whitespace-normal [overflow-wrap:anywhere] " : ""}font-medium text-cz-1 transition-colors hover:text-cz-accent-t`}>
+            className={`${isMobile ? "block min-h-6 [overflow-wrap:anywhere] " : ""}${standard ? "min-w-27 max-w-32 whitespace-normal [overflow-wrap:anywhere] " : ""}font-medium text-cz-1 transition-colors hover:text-cz-accent-t`}>
             {a.rider?.firstname} {a.rider?.lastname}
           </RiderLink>
+          {isMobile && hasBidWar(a) && (
+            <button type="button" className="block min-h-6 text-left text-xs text-cz-accent-t underline underline-offset-2"
+              onClick={e => { e.stopPropagation(); openBidWar(a); }}>
+              {t("history.viewBidWar")}
+            </button>
+          )}
           {standard && hasBidWar(a) && (
             <Button variant="secondary" size="sm" className={`${ROW_CONTROL} ms-auto px-1 py-0`}
               onClick={(e) => { e.stopPropagation(); openBidWar(a); }}>
@@ -401,7 +456,7 @@ export default function AuctionHistoryPage() {
       // D-047: på telefonen er overskriften kort ("Tid"), så navnet får pladsen.
       mobileHeader: t("card.time"),
       render: (a) => {
-        const when = timeAgo(a.actual_end, t, { withYear: !isMobile, language: i18n.language });
+        const when = timeAgo(a.actual_end, t, { withYear: !isMobile || selected === "all", language: i18n.language });
         return when
           ? <span className={`${legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
           : <span className={MISSING}>{t("history.noEndTime")}</span>;
@@ -471,27 +526,11 @@ export default function AuctionHistoryPage() {
           : null;
       },
     },
-    {
-      // På telefon er budkrigen en valgbar kolonne med sin egen trykflade.
-      key: "bidWar",
-      header: <span className="sr-only">{t("history.bidWar")}</span>,
-      mobileLabel: t("history.bidWar"),
-      render: (a) => {
-        if (!hasBidWar(a)) return null;
-        const open = (e) => { e.stopPropagation(); openBidWar(a); };
-        return (
-          <Button variant="secondary" size="sm" onClick={open} className="px-0"
-            aria-label={t("history.viewBidWar")} title={t("history.viewBidWar")}>
-            <GavelIcon size={16} aria-hidden="true" />
-          </Button>
-        );
-      },
-    },
   ];
   const columnByKey = Object.fromEntries(allColumns.map((c) => [c.key, c]));
   // D-047 gemmer valget under en nøgle afledt af kolonnerne i denne rækkefølge.
   const columns = (isMobile
-    ? ["nation", "rider", "price", "time", "status", "seller", "winner", "bids", "bidWar"]
+    ? ["nation", "rider", "price", "time", "status", "seller", "winner", "bids"]
     : ["nation", "rider", "status", "seller", "winner", "bids", "price", "time"]
   ).map((key) => standard ? { ...columnByKey[key], compact: true } : columnByKey[key]);
 
@@ -517,7 +556,27 @@ export default function AuctionHistoryPage() {
         groupLabel: (group) => columnGroupLabels[group] ?? t("common:table.titleBar.otherGroup"),
       })
     : null;
+  const modes = {
+    label: t("common:table.titleBar.filters"),
+    value: filter,
+    onChange: setFilter,
+    options: [
+      { value: "all", label: t("history.filterAll") },
+      { value: "won", label: t("history.filterBought", { count: myWins }) },
+      { value: "sold", label: t("history.filterSold", { count: mySales }) },
+    ],
+  };
   const pageCount = Math.ceil(total / PER_PAGE);
+  if (teamError || calendarError || (stats?.period === period && stats?.error)) {
+    return <ErrorState description={t("auctions:loadError.message")}
+      action={<Button size="sm" variant="secondary" onClick={() => {
+        if (teamError) { setTeamError(false); loadMyTeam(); }
+        setCalendarError(false);
+        setStats(null);
+        setRetry(n => n + 1);
+      }}>{t("auctions:loadError.retry")}</Button>} />;
+  }
+  if (!totals) return <Section><SkeletonLines lines={6} /></Section>;
 
   return (
     <div className={standard ? "max-w-[1600px] mx-auto" : "max-w-4xl mx-auto"}>
@@ -525,6 +584,29 @@ export default function AuctionHistoryPage() {
           knap tilbage til de aktive auktioner, spejlvendt af Auktioners
           «Historik». Antallet, der før stod i «Historik (N)», står nu i
           tællelinjen under tabellen. */}
+      {isMobile ? (
+        <>
+          <header className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
+            <h1 className="text-xl font-bold">{t("common:nav.item.auctions")}</h1>
+            <NavLink to="/auctions" className="inline-flex min-h-11 items-center text-xs font-semibold text-cz-accent-t">
+              {t("history.activeAuctions")}
+            </NavLink>
+          </header>
+          <div className="mb-3 grid grid-cols-[minmax(0,0.78fr)_repeat(2,minmax(0,1.3fr))] items-center divide-x divide-cz-border rounded-cz border border-cz-border bg-cz-card py-1.5 text-2xs tabular-nums text-cz-2 min-[380px]:text-xs">
+            <div className="px-1">{seasonPicker}</div>
+            {[
+              [t("history.statBought"), myWins, t("history.statSpent"), totalSpent],
+              [t("history.statSold"), mySales, t("history.statEarned"), totalEarned],
+            ].map(([label, count, amountLabel, amount]) => (
+              <div key={label} className="px-1.5 [overflow-wrap:anywhere]">
+                <div>{label} <strong className="font-semibold text-cz-1">{count}</strong></div>
+                <div>{amountLabel} <strong className="font-semibold text-cz-1">{formatNumber(amount)} CZ$</strong></div>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
       <PageHeader
         title={t("common:nav.item.auctions")}
         subtitle={t("auctions:history.subtitle")}
@@ -536,6 +618,7 @@ export default function AuctionHistoryPage() {
       />
 
       {/* My stats */}
+      {seasonPicker}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {[
           { label: t("history.statBought"), value: myWins, color: "text-cz-accent-t" },
@@ -550,6 +633,8 @@ export default function AuctionHistoryPage() {
         ))}
       </div>
 
+        </>
+      )}
       {loading || !tableEngine.ready ? (
         // #2849 bølge 2: canonical loading-state — chrome (Section) renderer altid,
         // kun body swapper; aldrig en spinner inde i et kort.
@@ -561,9 +646,9 @@ export default function AuctionHistoryPage() {
           <EngineDataTable
             engine={tableEngine}
             hiddenColumns={standard ? hiddenColumns : null}
-            titleBar={standard ? { page: "auction-history", columns: columnSheet } : null}
+            titleBar={isMobile ? control => <HistoryControls modes={modes} columns={control} /> : standard ? { page: "auction-history", columns: columnSheet } : null}
             dense={standard}
-            className={standard ? STANDARD_ROW_CLASS : undefined}
+            className={standard ? STANDARD_ROW_CLASS : isMobile ? "[&_tbody_td]:py-1 [&_tbody_td]:h-[53px] [&_[data-name-stack]]:block" : undefined}
             label={t("common:nav.item.auctions")}
             columns={columns}
             // #9447: mens en ny side hentes, står skelettet i stedet for de gamle
@@ -577,22 +662,12 @@ export default function AuctionHistoryPage() {
             sort={sort}
             sortDir={sortDir}
             onSort={handleSort}
-            mobileDefaults={["price", "time", "bidWar"]}
+            mobileColumnCount={2}
+            mobileDefaults={["price", "time"]}
             // Som Transfers: med en handlingskolonne blandt de tre skal navnet
             // kunne gå ned til 80 px, for at tabellen holder sig inden for 390 px.
             mobileNameMinClass="min-w-20"
-            // PAGE_TEMPLATES: filteret er kittets Segmented i tabellens egen
-            // bjælke (computer) og de første piller i chip-rækken (telefon).
-            viewModes={{
-              label: t("common:table.titleBar.filters"),
-              value: filter,
-              onChange: setFilter,
-              options: [
-                { value: "all", label: t("history.filterAll") },
-                { value: "won", label: t("history.filterBought", { count: myWins }) },
-                { value: "sold", label: t("history.filterSold", { count: mySales }) },
-              ],
-            }}
+            viewModes={isMobile ? null : modes}
             count={!fetching && auctions.length > 0 ? t("auctions:list.countLine", { shown: auctions.length, total }) : null}
             empty={fetching ? (
               <div aria-busy="true"><SkeletonLines lines={6} /></div>
