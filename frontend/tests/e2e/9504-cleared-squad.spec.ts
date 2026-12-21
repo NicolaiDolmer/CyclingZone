@@ -562,3 +562,24 @@ test("telefon: arket åbner med det løb, spilleren trykkede på, og viser aldri
   await openRace(page, RACE_NAME);
   expect(await page.evaluate(() => (window as unknown as { sheetTitles: string[] }).sheetTitles)).toEqual([RACE_NAME]);
 });
+
+test("telefon: fortryder spilleren et løb med det samme, ender arket på det sidste tryk (#9504)", async ({ page }) => {
+  test.skip(!isMobile(), "arket findes kun på telefon");
+  await openPage(page);
+  await expect(page).toHaveURL(/race=/);
+  const chosenId = new URL(page.url()).searchParams.get("race");
+  await expect(page.locator("[data-testid=planning-race-row][aria-pressed=true]")).toHaveCount(1);
+  // Begge tryk i samme omgang: det første skift er stadig undervejs, når det andet kommer.
+  await page.evaluate((other) => {
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-testid=planning-race-row]")];
+    const chosen = rows.find((row) => row.getAttribute("aria-pressed") === "true");
+    rows.find((row) => row.textContent?.includes(other))?.click();
+    chosen?.click();
+  }, RACE_NAME);
+  const title = page.getByTestId("planning-sheet-title");
+  await expect(title).toBeVisible();
+  // Giv det første skift tid til at lande, hvis det stadig kunne: arket må ikke skifte væk igen.
+  await page.waitForTimeout(500);
+  await expect(title).not.toHaveText(RACE_NAME);
+  expect(new URL(page.url()).searchParams.get("race")).toBe(chosenId);
+});
