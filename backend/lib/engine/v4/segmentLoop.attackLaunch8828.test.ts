@@ -340,3 +340,98 @@ test("5, 6 og 8: betalt hjul kan tømme reserven før egen ordre i den fulde mot
   assert.equal(withWheel.stage_plan_load_efforts?.[b], "protect");
   assert.equal(despite.stage_plan_load_efforts?.[b], "all_out");
 });
+
+function descentFinale(from: number, to = 80, attack = true): StageInput {
+  const input = local([], []);
+  const first = { task: "stay_sheltered" };
+  const last = { task: "attack", from: { at: "finale" } };
+  input.orders = [stagePlanOrderFromRow("team-0", { riders: [{
+    rider_id: a, plan: attack ? [first, last] : [first], plan_no_long_attack: [first],
+  }] }, input.rules_revision, () => true)!];
+  input.route.finale_type = "descent";
+  input.route.segments = [
+    { kind: "flat", from_km: 0, to_km: from },
+    { kind: "descent", from_km: from, to_km: to, technicality: 1 },
+  ];
+  if (to < input.route.distance_km) input.route.segments.push({ kind: "flat", from_km: to, to_km: input.route.distance_km });
+  input.route.waypoints = input.route.waypoints.filter(w => w.kind === "finish");
+  return input;
+}
+
+// Begge halvdele af en nedkørsel, med og uden vej efter. Hashes fra samme frosne base som ovenfor.
+const descents = [
+  [65, 80, "bed1b572a1ea7a663369b3f0c638e2631a64bfffe5efaaaa1da5ffd442776a63"],
+  [55, 80, "8feeda3366ab396a839fae26e5e2c8d59bde4f689abd97bc9e51e7a22ad64174"],
+  [62, 75, "e8551037e3176f901789829bd5574d7b7cd03c580649fad864e2e39abd243b04"],
+  [66, 76, "f32b498769a44a95ba85516a562b29a93e45f96bdb3cf58c93b30285d39daa9c"],
+] as const;
+
+test("finale inde i en nedkørsel: gammel regel er frosset, reelt afsæt sker kun ved den fælles passage", () => {
+  for (const [from, to, hash] of descents) {
+    const input = descentFinale(from, to);
+    assert.equal(digest({ ...input, attack_launch_8828: false }), hash);
+    const output = simulateStageV4(input);
+    const passage = output.groupSnapshots.find(s => s.km === 70);
+    assert.ok(passage);
+    assert.deepEqual(passage.groups.flatMap(g => g.rider_ids).sort(), input.startlist.map(r => r.rider_id).sort());
+    const source = passage.groups.find(g => g.rider_ids.includes(a))!;
+    assert.ok(source.rider_ids.includes(b));
+    const events = starts(output.timeline.events);
+    assert.equal(events.length, 1);
+    const [event] = events;
+    assert.equal(event.km, 70);
+    assert.equal(event.params.exact_km, 70);
+    assert.equal(event.params.reference_group_id, source.group_id);
+    assert.notEqual(event.params.group_id, source.group_id);
+    assert.deepEqual(output.timeline.events.filter(e => e.type === "stage_plan_leg").map(e => e.km), [70]);
+    assert.equal(output.stage_plan_load_efforts?.[a], "all_out");
+    assert.deepEqual(output, simulateStageV4(input));
+  }
+});
+
+test("finale på nedkørsel: en baggruppe betaler fra egen passage, og nedkørslen afgøres én gang", () => {
+  function run(attack: boolean) {
+    const input = descentFinale(55, 80, attack);
+    let descentsSeen = 0;
+    let reserve = 0;
+    const loop = runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      teamPlay(state, ctx) {
+        if (ctx.segmentIndex === 0) {
+          const groups = splitGroup(state.groups, state.groups[0].id, [a, b], { id: "rear", kind: "chase", gapSecondsDelta: 60 });
+          return { state: { ...state, groups }, events: [] };
+        }
+        return { state, events: [] };
+      },
+      descent(state, ctx) {
+        descentsSeen++;
+        assert.deepEqual(ctx.segment, input.route.segments[1]);
+        assert.equal(ctx.route.segments.length, 2);
+        reserve = state.riders[a].wprime;
+        return { state, events: [] };
+      },
+    });
+    assert.equal(descentsSeen, 1);
+    return { loop, reserve };
+  }
+  const { loop, reserve } = run(true);
+  const index = loop.groupSnapshots.findIndex(s => s.km === 70);
+  assert.ok(index > 0);
+  const rear = loop.groupSnapshots[index].groups.find(g => g.group_id === "rear")!;
+  assert.deepEqual(rear.rider_ids, [a, b]);
+  assert.ok(rear.gap_seconds > 0);
+  const [event] = starts(loop.timeline);
+  assert.equal(event.params.exact_time, round2(loop.snapshotFrontSeconds[index] + rear.gap_seconds));
+  assert.equal(event.params.reference_group_id, rear.group_id);
+  assert.deepEqual(loop.state.groups.find(g => g.id === event.params.group_id)?.rider_ids, [a]);
+  assert.ok(reserve < run(false).reserve);
+});
+
+test("finale på nedkørsel: et soloridt er uændret uden en aktiv rival", () => {
+  function run(attack: boolean) {
+    const input = descentFinale(65, 80, attack);
+    input.startlist = input.startlist.slice(0, 1);
+    return simulateStageV4(input);
+  }
+  assert.deepEqual(run(true), run(false));
+});
