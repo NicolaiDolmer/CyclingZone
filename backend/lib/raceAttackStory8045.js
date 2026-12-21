@@ -37,7 +37,7 @@ function idsOf(v) {
 
 /** Motorens punkt for hændelsen: det præcise sted, ellers segmentgrænsen. */
 function placeKm(e) {
-  return num(e?.params?.exact_km) ?? num(e?.km);
+  return num(e?.params?.exact_km) ?? num(e?.km) ?? NaN;
 }
 
 function placeTime(e) {
@@ -144,6 +144,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   const distance = num(distanceKm) ?? num(start?.params?.distance_km);
   const climb = lastClimb8045(climbs, distance);
   if (!climb) return [];
+  const foot = climb.foot;
   const finishKm = distance ?? climb.crest;
   const topKm = Math.min(climb.crest, finishKm);
   const atFinish = Math.abs(topKm - finishKm) <= EPS_KM;
@@ -152,7 +153,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
   // Sortér på handlingens eget punkt, også når de ligger i samme segment i loggen.
   const ordered = events.filter((e) => {
     const km = placeKm(e);
-    return km != null && km >= 0 && km <= finishKm;
+    return Number.isFinite(km) && km >= 0 && km <= finishKm;
   }).sort((a, b) => placeKm(a) - placeKm(b)
     || (placeTime(a) ?? -1) - (placeTime(b) ?? -1)
     || priority(a) - priority(b));
@@ -183,7 +184,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   function begin(e, ids, source) {
     const km = placeKm(e);
-    if (km < climb.foot || km > topKm) return;
+    if (km < foot || km > topKm) return;
     for (const id of ids) {
       const current = state.get(id);
       if (current && current.startKm === km && current.startTime === placeTime(e)) continue;
@@ -213,7 +214,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     // climbSelection (#7640) brugte også climb_deficit om et ryk FREM.
     // Et split bagud eller en rytter, der blot blev i front, beviser intet forsøg.
     const forward = gap != null && gap < 0;
-    if ((cause === "attack" && !(gap > 0)) || (forward && cause === "climb_deficit")) {
+    if ((cause === "attack" && (gap == null || gap <= 0)) || (forward && cause === "climb_deficit")) {
       begin(e, riders.filter((id) => state.get(id)?.phase !== "racing"), src);
     }
     // I #8812 kan knækket og tabet af kontakt være dokumenteret sammen,
@@ -294,7 +295,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       }
     } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
       begin(e, [id], validId(p.reference_group_id) ? p.reference_group_id : null);
-    } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= climb.foot) {
+    } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= foot) {
       cracks.set(id, e);
       if (state.has(id)) state.get(id).cracked = true;
     } else if (e.type === "incident" && (p.outcome === "abandoned" || p.outcome === "time_loss")) {

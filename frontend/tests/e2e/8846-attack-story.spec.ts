@@ -1,0 +1,127 @@
+// Fiktiv etape. Ingen genafspilning af den historiske prøve i billederne.
+import type { Page } from "@playwright/test";
+import { expect, test } from "./e2e-base.js";
+import { evidenceShotPath, installNetworkMocks, json, login, raceResultsRoute, stabilizePage, TEST_TEAM } from "./fixtures.js";
+import { buildRaceStory } from "../../../backend/lib/raceStory.js";
+
+const race = {
+  id: "race-e2e-8846", name: "Tour of Mistvale", race_type: "stage_race", race_class: "Class2",
+  stages: 2, stages_completed: 1, edition_year: 2026, status: "scheduled", season: { id: "season-e2e", number: 1 },
+};
+const results = ["Vale", "Orris", "Miro", "Sorel", "Ashby", "North", "Brook"].map((lastname, i) => {
+  const id = "r" + i;
+  const team = { id: i === 5 ? TEST_TEAM.id : "alias-" + i, name: "Team " + "ABCDEFG"[i] };
+  return {
+    id: "result-" + id, rider_id: id, rider_name: lastname, rider: { id, lastname, team },
+    team_id: team.id, team_name: team.name, stage_number: 1, result_type: "stage", rank: i + 1,
+    finish_time: i ? "+0:20" : "3:00:00",
+  };
+});
+const riders = results.map((r) => r.rider_id);
+const attempt = { type: "finale_attack", km: 90, params: { rider_ids: riders.slice(0, 6), exact_km: 82, exact_time: 8610 } };
+const start = { type: "stage_start", km: 0, params: { exact_km: 0, exact_time: 0, distance_km: 100, field_count: riders.length, profile_type: "high_mountain" } };
+const plan = { type: "stage_plan_leg", km: 80, params: { rider_id: "r6", task: "attack", exact_km: 80 } };
+const outcome = { type: "all_out_gain", km: 100, params: { rider_id: "r0", exact_km: 100, exact_time: 10800 } };
+const finish = { type: "finish", km: 100, params: { exact_km: 100, exact_time: 10800, win_type: "solo_win", top: riders.map((rider_id, i) => ({ rider_id, rank: i + 1, gap: i ? 20 : 0 })) } };
+const events = [
+  start, plan, attempt,
+  { type: "peloton_splits", km: 90, params: { rider_ids: ["r0"], source_group_id: "peloton-0", group_id: "solo-1", cause: "attack", gap_seconds: -12, exact_km: 84.5, exact_time: 8890 } },
+  { type: "gap_update", km: 90, params: { group_id: "solo-1", gap_seconds: 0, exact_km: 90, exact_time: 9600 } },
+  { type: "gap_update", km: 90, params: { group_id: "peloton-0", gap_seconds: 12, exact_km: 90, exact_time: 9612 } },
+  outcome,
+  { type: "gap_update", km: 100, params: { group_id: "peloton-0", gap_seconds: 20, exact_km: 100, exact_time: 10820 } },
+  finish,
+];
+
+async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark", log = events) {
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
+  const story = buildRaceStory({ events: log, timelineVersion: 2, results, startlist: riders });
+  await page.route("**/api/feature-flags", (route) => json(route, { flags: { race_page_v6: true, attack_story_8045: enabled } }));
+  await page.route("**/rest/v1/races**", (route) => json(route,
+    route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
+  await page.route("**/rest/v1/race_results**", raceResultsRoute(results));
+  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [1, 2].map((stage_number) => ({
+    stage_number, profile_type: "high_mountain", distance_km: 100, elevation_gain_m: 1500,
+    elevation_profile: { v: 1, step_km: 5, h: [180, 236, 320, 220, 280, 430, 496, 540, 402, 320, 375, 287, 274, 365, 233, 345, 320, 610, 840, 1220, 1480] },
+    climbs: [{ name: "Mistvale Pass", category: "1", crest_km: 100, length_km: 20, avg_gradient: 5.8, summit_finish: true }],
+    sprints: [], sectors: [],
+  }))));
+  await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
+  await page.route("**/api/races/*/timeline**", (route) => json(route, { timeline_version: 2, events: log, story, created_at: "2026-11-30T16:00:00Z" }));
+  await page.route("**/api/races/*/stage-roles**", (route) => json(route, { riders: [], overrides: [] }));
+  await page.route("**/api/races/*/team-orders**", (route) => json(route, { orders: [] }));
+  await login(page);
+  await page.evaluate((mode) => {
+    sessionStorage.setItem("e2e_lang", "en");
+    localStorage.setItem("cz-theme", mode);
+  }, theme);
+  await page.goto("/races/" + race.id + "?stage=1&tab=stage");
+  const slider = page.locator("[data-film-surface] input[type=range]");
+  await expect(slider).toBeVisible();
+  return slider;
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test("#8846: attempts, names and rewind in " + theme, async ({ page }, info) => {
+    const slider = await openFilm(page, true, theme);
+    const started = page.locator('[data-film-line="attack-story-started"]');
+    const away = page.locator('[data-film-line="attack-story-away"]');
+    const checkpoint = page.locator('[data-film-line="attack-story-checkpoint"]');
+    const held = page.locator('[data-film-line="attack-story-held"]');
+    await slider.fill("81.5");
+    await expect(started).toHaveCount(0);
+    await slider.fill("82");
+    await expect(started).toContainText("6 riders attack on Mistvale Pass");
+    await expect(started).toContainText("2:23:30");
+    await expect(started).toContainText("North");
+    await expect(started).toContainText("Team F");
+    await expect(started).not.toContainText(/Brook|Sorel|Ashby/);
+    await expect(away).toHaveCount(0);
+    const row = started.locator("..");
+    const more = row.locator("summary");
+    await expect(more).toHaveText("and 2 others");
+    await expect(row.getByText("Sorel", { exact: true })).toBeHidden();
+    await more.press("Enter");
+    await expect(row.getByText("Sorel", { exact: true })).toBeVisible();
+    await expect(row.getByText("Ashby", { exact: true })).toBeVisible();
+    await expect(slider).toHaveValue("82");
+    await slider.fill("90");
+    await expect(away).toContainText("Vale");
+    await expect(checkpoint).toContainText("12 seconds");
+    await expect(held).toHaveCount(0);
+    await expect(page.locator('[data-film-line^="climb-attack"]')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    if (process.env.CZ_8846_SHOTS === "1" && info.project.name !== "mobile-webkit") {
+      await page.evaluate(() => document.fonts.ready);
+      const film = page.locator("[data-film-surface]").locator("xpath=../..");
+      await film.screenshot({ path: evidenceShotPath("pr-screens/8846/" + info.project.name + "-" + theme + ".png") });
+    }
+    await slider.fill("100");
+    await expect(held).toContainText("20 seconds");
+    await started.click();
+    await expect(slider).toHaveValue("82");
+    await expect(away).toHaveCount(0);
+    await expect(checkpoint).toHaveCount(0);
+    await expect(held).toHaveCount(0);
+    await slider.fill("80");
+    await expect(started).toHaveCount(0);
+    await slider.fill("82");
+    await expect(row.getByText("Sorel", { exact: true })).toBeHidden();
+  });
+}
+
+test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
+  const slider = await openFilm(page, true, "light", [start, plan, outcome, finish]);
+  await slider.fill("100");
+  await expect(page.locator('[data-film-line^="attack-story"], [data-film-line^="climb-attack"]')).toHaveCount(0);
+});
+
+test("#8846: with the flag off the existing film still shows its two lines", async ({ page }) => {
+  const slider = await openFilm(page, false, "light");
+  await slider.fill("100");
+  await expect(page.locator('[data-film-line="climb-attack-attack"]')).toHaveCount(1);
+  await expect(page.locator('[data-film-line="climb-attack-outcome"]')).toHaveCount(1);
+  await expect(page.locator('[data-film-line^="attack-story"]')).toHaveCount(0);
+});
