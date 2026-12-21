@@ -6806,7 +6806,7 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     if (!Array.isArray(overrides)) return res.status(400).json({ error: "stage_roles_invalid_body" });
     if (race.status === "completed") return res.status(409).json({ error: "stage_roles_race_completed", errors: ["stage_roles_race_completed"] });
 
-    const ctx = await getStageRolesContext({ supabase, race, teamId: req.team.id, now });
+    const ctx = await getStageRolesContext({ supabase, race, teamId: req.team.id, now, forWrite: true });
     // #6095: skriv kun de etaper klienten har ændret, aldrig en startet etape, og
     // aldrig hvis etapen er ændret et andet sted siden klienten indlæste den.
     const scope = resolveWriteScope({

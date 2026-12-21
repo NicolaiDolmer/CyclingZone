@@ -35,7 +35,7 @@ export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCap
 
 async function loadFillContexts7864({supabase,race,teamId,now}){
  const [rolesCtx,ordersCtx,profiles,jerseyHunt]=await Promise.all([
-  getStageRolesContext({supabase,race,teamId,now}),getTeamOrdersContext({supabase,race,teamId}),
+  getStageRolesContext({supabase,race,teamId,now,forWrite:true}),getTeamOrdersContext({supabase,race,teamId}),
   fetchAllRows(()=>supabase.from('race_stage_profiles').select('stage_number,distance_km,profile_type,climbs,sprints').eq('race_id',race.id).order('stage_number',{ascending:true})),
   jerseyHunt7855OpenForRace({supabase,race}),
  ]);

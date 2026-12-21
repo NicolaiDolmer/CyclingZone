@@ -166,7 +166,7 @@ test('#9667 stage two saves compare the stored selection, not the replacement on
   });
  }
  await clear();
- const context=await rolesApi.getStageRolesContext({supabase,race:raceRow,teamId:team,now:new FixedDate()});
+ const context=await rolesApi.getStageRolesContext({supabase,race:raceRow,teamId:team,now:new FixedDate(),forWrite:true});
  assert.deepEqual(context.riders.map(r=>[r.rider_id,r.race_role]),[[starter,'captain']]);
  const ordersCtx=await ordersApi.getTeamOrdersContext({supabase,race:raceRow,teamId:team});
  const fill=prepareFillStage7864({rolesCtx:context,ordersCtx,race:raceRow,now:new FixedDate(),

@@ -258,7 +258,7 @@ export function validateStageRoleOverrides({
  * @param {{supabase, race: {id, stages, stages_completed}, teamId: string}} args
  */
 // `now` er injicérbart (AGENTS.md regel 16: tests læser aldrig vægur-tiden).
-export async function getStageRolesContext({ supabase, race, teamId, now = new Date() }) {
+export async function getStageRolesContext({ supabase, race, teamId, now = new Date(), forWrite = false }) {
   const { data: stored, error: entriesErr } = await readStartRoles(columns =>
     supabase.from("race_entries").select(columns).eq("race_id", race.id).eq("team_id", teamId));
   if (entriesErr) throw new Error(`race_entries: ${entriesErr.message}`);
@@ -422,8 +422,7 @@ export async function getStageRolesContext({ supabase, race, teamId, now = new D
     start_outlook,
     stage_count: race.stages ?? 0,
     riders,
-    rawRoleByRider,
-    rawOverrides,
+    ...(forWrite ? { rawRoleByRider, rawOverrides } : {}),
     overrides,
     teamRiderIds: new Set(riderIds),
     // #4344: basis-rollen pr. rytter (race_entries.race_role) — validatoren
