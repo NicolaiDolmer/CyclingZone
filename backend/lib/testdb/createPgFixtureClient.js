@@ -24,10 +24,25 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       return '"' + name + '"';
     };
     const filter = (key, op, value) => {
-      where.push("t." + identifier(key) + op + param(value));
+      const related = /^(team|races)\.(\w+)$/u.exec(key);
+      const column = related ? identifier(related[1]) + "." + identifier(related[2]) : "t." + identifier(key);
+      where.push(column + op + param(value));
       return query;
     };
+    const inner = () => columns.match(/, (team:team_id|races)!inner\(([^()]*)\)$/u);
     function projection() {
+      if (columns === "*, board_profiles(*)") {
+        assert.equal(table, "teams");
+        return "t.*, (SELECT jsonb_agg(b) FROM board_profiles b WHERE b.team_id = t.id) AS board_profiles";
+      }
+      const joined = inner();
+      if (joined) {
+        const alias = joined[1] === "races" ? "races" : "team";
+        const fields = columns.slice(0, joined.index).split(",").map((k) => "t." + identifier(k.trim()));
+        const nested = joined[2].split(",").map((k) => alias + "." + identifier(k.trim()));
+        fields.push("(SELECT to_jsonb(d) FROM (SELECT " + nested.join(", ") + ") d) AS " + alias);
+        return fields.join(", ");
+      }
       if (columns === "*, team:team_id(*)") {
         assert.equal(table, "season_standings");
         return "t.*, (SELECT to_jsonb(team) FROM teams team WHERE team.id = t.team_id) AS team";
@@ -58,11 +73,21 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       gte(key, value) { return filter(key, " >= ", value); },
       lte(key, value) { return filter(key, " <= ", value); },
       is(key, value) { assert.equal(value, null); where.push("t." + identifier(key) + " IS NULL"); return this; },
+      not(key, op, value) {
+        assert.equal(op, "is");
+        assert.equal(value, null);
+        where.push("t." + identifier(key) + " IS NOT NULL");
+        return this;
+      },
       in(key, values) { where.push("t." + identifier(key) + " = ANY(" + param(values) + ")"); return this; },
       or(value) {
         const nullOrNot = /^(\w+)\.is\.null,\1\.neq\.(.+)$/u.exec(value);
         if (value === "squad.is.null,squad.eq.senior") {
           where.push("(t.squad IS NULL OR t.squad = 'senior')");
+        } else if (value === "squad.neq.senior,is_academy.eq.true") {
+          where.push("(t.squad <> 'senior' OR t.is_academy IS TRUE)");
+        } else if (value === "is_retired.is.null,is_retired.eq.false") {
+          where.push("t.is_retired IS NOT TRUE");
         } else if (nullOrNot) {
           // #9543: "<kolonne> er NULL eller forskellig fra <værdi>" (IS DISTINCT FROM).
           where.push("(t." + identifier(nullOrNot[1]) + " IS NULL OR t." + identifier(nullOrNot[1]) + " <> " + param(nullOrNot[2]) + ")");
@@ -84,7 +109,18 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       async then(resolve, reject) {
         calls.push({ operation, table, columns, params: [...params] });
         try {
-          const tableSql = identifier(table) + " AS t";
+          let tableSql = identifier(table) + " AS t";
+          const joined = inner();
+          if (joined) {
+            assert.equal(operation, "select");
+            if (joined[1] === "races") {
+              assert.equal(table, "race_entries");
+              tableSql += " JOIN races ON races.id = t.race_id";
+            } else {
+              assert.equal(table, "riders");
+              tableSql += " JOIN teams team ON team.id = t.team_id";
+            }
+          }
           const filters = where.length ? " WHERE " + where.join(" AND ") : "";
           if (countOnly) {
             assert.equal(operation, "select");

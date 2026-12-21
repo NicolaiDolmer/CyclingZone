@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Finance",
+      "area": "economy",
+      "en": {
+        "title": "The forecast counts your sponsor deal in every season",
+        "body": "A deal you have chosen now counts for all the seasons it runs. Seasons without a contract count with the safe deal you get if you don't choose, and further ahead with today's price for that deal. If that deal can't be looked up, the forecast shows a dash instead of a wrong number."
+      },
+      "da": {
+        "title": "Prognosen regner med din sponsoraftale i hver sæson",
+        "body": "En aftale, du har valgt, tæller nu i alle de sæsoner, den løber. Sæsoner uden kontrakt regnes med den sikre aftale, du får, hvis du ikke vælger, og længere ude med dagens pris for den aftale. Kan den aftale ikke hentes, viser prognosen en streg i stedet for et forkert tal."
+      },
+      "refs": [
+        8966
+      ]
+    }
+  ]
+}

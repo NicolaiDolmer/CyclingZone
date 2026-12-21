@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import {
   computeFinanceForecast,
   computeMultiSeasonForecast,
-  FORECAST_THRESHOLDS,
-} from "./financeForecast.ts";
+  FORECAST_THRESHOLDS, forecastRoster } from "./financeForecast.ts";
 import { computeFrozenSalary } from "./contractSeed.js";
 import {
   SALARY_RATE_PRODUCTION,
@@ -964,15 +963,44 @@ test("#7928: et pending valg vinder over default-aftalen", () => {
   assert.equal(forecast.inputs.sponsor_base, 400_000);
 });
 
-test("#7928: default-aftalen gaelder ikke ud over sin egen laengde", () => {
+test("#8966: den sikre aftale gaelder i alle saesoner, hvor intet andet er valgt", () => {
   const multi = computeMultiSeasonForecast({
     team: { id: "t1", division: 2, balance: 500_000 },
     currentSeasonNumber: 6,
-    seasonsAhead: 2,
+    seasonsAhead: 5,
+    activeContract: { start_season: 5, expires_after_season: 7, guaranteed_base: 400_000 },
     defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
   });
-  assert.equal(multi.forecasts[0].inputs.sponsor_source, "default");
-  assert.equal(multi.forecasts[1].inputs.sponsor_source, null);
+  assert.deepEqual(
+    multi.forecasts.map((f) => [f.inputs.sponsor_source, f.projected_sponsor]),
+    [["active", 400_000], ...Array(4).fill(["default", 515_200])],
+  );
+});
+
+test("#8966: fejler opslaget, kan saesonen ikke beregnes, og det gamle tal staar ingen steder", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+    seasonsAhead: 3,
+    activeContract: { start_season: 5, expires_after_season: 7, guaranteed_base: 400_000 },
+    defaultContractUnavailable: true,
+  });
+  const [covered, ...unknown] = multi.forecasts;
+  assert.equal(covered.inputs.sponsor_unavailable, false);
+  assert.equal(covered.projected_sponsor, 400_000);
+  for (const season of unknown) {
+    assert.equal(season.inputs.sponsor_unavailable, true);
+    for (const key of ["projected_sponsor", "projected_sponsor_base", "projected_sponsor_variable",
+      "projected_division_adjustment", "projected_net", "confidence_low", "confidence_high", "risk_tier", "ending_balance"]) {
+      assert.equal(season[key], null, key);
+    }
+    for (const key of ["sponsor_base", "sponsor_variable", "sponsor_mode", "sponsor_gross", "sponsor_breakdown"]) {
+      assert.equal(season.inputs[key], null, key);
+    }
+    assert.deepEqual(season.warnings, []);
+  }
+  assert.deepEqual(
+    [multi.summary.total_net, multi.summary.ending_balance, multi.summary.worst_risk_tier], [null, null, null]);
 });
 
 // #7928 Q13 (ejer 4/12): etapepuljen ved alle etaper vises som informativ linje.
@@ -1052,4 +1080,100 @@ test("computeMultiSeasonForecast (#4025): den pensionerede er ude i alle sæsone
     retiringRiderIds: new Set(["retires"]),
   });
   assert.deepEqual(result.forecasts.map((f) => f.projected_salary), [-55_000, -55_000, -55_000]);
+});
+
+test("computeFinanceForecast (#8966): en rytter på vej på pension tæller ikke i præmieestimatet", () => {
+  const riders = [
+    { id: "stays", salary: 1_000, prize_earnings_bonus: 40_000, contract_end_season: 6 },
+    { id: "retires", salary: 1_000, prize_earnings_bonus: 15_000, contract_end_season: 6 },
+  ];
+  const base = { team: { division: 2, sponsor_income: 240_000 }, riders, targetSeasonNumber: 5 };
+  const all = computeFinanceForecast(base);
+  const result = computeFinanceForecast({ ...base, retiringRiderIds: new Set(["retires"]) });
+  assert.equal(all.inputs.prize_rolling_avg, 55_000);
+  assert.equal(result.inputs.prize_rolling_avg, 40_000);
+  assert.equal(result.projected_prize, 40_000);
+});
+
+test("forecastRoster (#8966): kun ryttere med allerede udløbet kontrakt er ude", () => {
+  const riders = [
+    { id: "expired", contract_end_season: 3 },
+    { id: "expires-now", contract_end_season: 4 },
+    { id: "later", contract_end_season: 6 },
+    { id: "none", contract_end_season: null },
+  ];
+  assert.deepEqual(forecastRoster(riders, 4).map((r) => r.id), ["expires-now", "later", "none"]);
+  assert.equal(forecastRoster(riders, null).length, 4);
+});
+
+test("#8966: en valgt flerårig aftale gælder alle sine år, også efter det første", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000 },
+    currentSeasonNumber: 6,
+    seasonsAhead: 4,
+    activeContract: { start_season: 5, expires_after_season: 6, guaranteed_base: 400_000 },
+    pendingContract: { start_season: 7, expires_after_season: 9, guaranteed_base: 600_000 },
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.deepEqual(
+    multi.forecasts.map((f) => [f.inputs.sponsor_source, f.projected_sponsor]),
+    [["pending", 600_000], ["pending", 600_000], ["pending", 600_000], ["default", 515_200]],
+  );
+});
+
+test("#8966: et parkeret hold får ingen sponsor i prognosen, som ved skiftet", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: 500_000, parked_at: "2026-12-01T00:00:00Z" },
+    currentSeasonNumber: 6,
+    seasonsAhead: 2,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+    riders: [{ id: "r1", salary: 40_000, contract_end_season: 9 }],
+    noUpkeep: true,
+  });
+  for (const season of multi.forecasts) {
+    assert.equal(season.projected_sponsor, 0);
+    assert.equal(season.projected_division_adjustment, 0);
+    assert.equal(season.projected_net, -40_000);
+    assert.equal(season.inputs.sponsor_parked, true);
+  }
+});
+
+test("#8966: en ukendt startbalance giver ingen slutbalance og ingen risiko", () => {
+  const multi = computeMultiSeasonForecast({
+    team: { id: "t1", division: 2, balance: null },
+    currentSeasonNumber: 6,
+    seasonsAhead: 2,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 515_200 },
+  });
+  assert.equal(multi.summary.starting_balance, null);
+  assert.equal(multi.summary.ending_balance, null);
+  for (const season of multi.forecasts) {
+    assert.equal(season.starting_balance, null);
+    assert.equal(season.risk_tier, null);
+  }
+});
+
+test("forecastRoster (#8966): en solgt rytter, der venter på holdskiftet, lønnes stadig; en ventende frigivelse gør ikke", () => {
+  const riders = [
+    { id: "sold", contract_end_season: 3, pending_team_id: "buyer" },
+    { id: "released", contract_end_season: 6 },
+    { id: "stays", contract_end_season: 6 },
+  ];
+  assert.deepEqual(forecastRoster(riders, 4, new Set(["released"])).map((r) => r.id), ["sold", "stays"]);
+});
+
+test("#8966: en ukendt saldo giver intet gældsvarsel regnet ud fra en saldo på 0", () => {
+  const input = {
+    currentSeasonNumber: 6,
+    defaultContract: { start_season: 7, expires_after_season: 7, guaranteed_base: 0 },
+    riders: [{ id: "r1", salary: 400_000, contract_end_season: 9 }],
+    totalDebt: 500_000,
+    debtCeiling: 600_000,
+    noUpkeep: true,
+  };
+  const known = computeFinanceForecast({ ...input, team: { id: "t1", division: 2, balance: 0 } });
+  assert.ok(known.warnings.some((w) => w.code === "debt_trend"), "kendt saldo 0: varslet kommer");
+  const unknown = computeFinanceForecast({ ...input, team: { id: "t1", division: 2, balance: null } });
+  assert.equal(unknown.risk_tier, null);
+  assert.ok(!unknown.warnings.some((w) => w.code === "debt_trend"), "ukendt saldo: intet varsel");
 });

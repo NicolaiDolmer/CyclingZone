@@ -32,10 +32,19 @@ function getTierMeta(t, riskTier) {
   };
 }
 
+function netAccentClass(value) {
+  if (value == null) return "text-cz-3";
+  return value >= 0 ? "text-cz-success" : "text-cz-danger";
+}
+
 function formatSigned(value) {
   if (value == null) return "–";
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
   return `${sign}${formatNumber(Math.abs(value))} CZ$`;
+}
+
+function formatBalance(value) {
+  return value == null ? "–" : `${formatNumber(value)} CZ$`;
 }
 
 // #3899 (låst design punkt 2): kompakt "low–high"-formattering til intervaller
@@ -167,8 +176,10 @@ export default function FinanceForecastCard({
   const multiSeason = Array.isArray(forecast.forecasts) && forecast.forecasts.length > 1;
 
   const tier = getTierMeta(t, forecast.risk_tier);
-  const netAccent =
-    forecast.projected_net >= 0 ? "text-cz-success" : "text-cz-danger";
+  // #8966: null = sponsoren kunne ikke hentes. Så vises "–" uden risiko og interval,
+  // aldrig et tal, der ser beregnet ud.
+  const unknownNet = forecast.projected_net == null;
+  const netAccent = netAccentClass(forecast.projected_net);
   const sponsorBreakdown = forecast.inputs?.sponsor_breakdown;
   // #3899 (låst design punkt 1): sponsor-linjen er nu TO rows (base + variabel)
   // i stedet for én kombineret. Base-detaljen navngiver kontrakten når der er
@@ -180,14 +191,17 @@ export default function FinanceForecastCard({
       })
     : sponsorBreakdown?.mode === "intro"
       ? t("forecast.sponsorDetail.intro")
-      : sponsorBreakdown?.mode
+      : sponsorBreakdown?.mode || unknownNet
         ? undefined
         : t("forecast.sponsorDetail.fallback");
   // #7928 (ejer 4/12, W1): med en kontrakt (aktiv, valgt eller den sikre aftale
   // man får uden valg) står sponsoren som et regnestykke: kontraktens garanti +
   // bestyrelsens tillæg. Den gamle base+variabel-række vises kun i legacy-model.
   const sponsorSource = forecast.inputs?.sponsor_source ?? null;
-  const contractMode = sponsorBreakdown?.mode === "contract" && sponsorSource != null;
+  // #8966: et parkeret hold får ingen sponsor. Kontraktens garanti og et fradrag
+  // for sponsorfrafald ville være tal, der aldrig udbetales eller trækkes.
+  const sponsorParked = forecast.inputs?.sponsor_parked === true;
+  const contractMode = sponsorBreakdown?.mode === "contract" && sponsorSource != null && !sponsorParked;
   const grossBase = Number(sponsorBreakdown?.base) || 0;
   const boardMod = Number(forecast.inputs?.board_modifier);
   const boardAmount = contractMode && Number.isFinite(boardMod) ? Math.round(grossBase * boardMod) - grossBase : 0;
@@ -278,12 +292,15 @@ export default function FinanceForecastCard({
           <h2 className="text-cz-1 font-semibold text-sm">{t("forecast.title")}</h2>
           <p className="text-cz-3 text-xs mt-0.5">{t("forecast.subtitle")}</p>
         </div>
-        <span
-          className={`px-2.5 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 ${tier.badge}`}
-        >
-          <span aria-hidden="true" className={`inline-block w-2 h-2 rounded-full ${tier.dot}`} />
-          <span>{tier.label}</span>
-        </span>
+        {/* #8966: ingen risiko (null), intet mærke. Aldrig det gule standardmærke. */}
+        {!unknownNet && forecast.risk_tier != null && (
+          <span
+            className={`px-2.5 py-1 rounded-full border text-xs font-medium flex items-center gap-1.5 ${tier.badge}`}
+          >
+            <span aria-hidden="true" className={`inline-block w-2 h-2 rounded-full ${tier.dot}`} />
+            <span>{tier.label}</span>
+          </span>
+        )}
       </div>
 
       {/* 2026-05-21: Sæsons-horisont selector (1-5) */}
@@ -317,15 +334,22 @@ export default function FinanceForecastCard({
         <p className={`font-mono font-bold text-2xl ${netAccent}`}>
           {formatSigned(forecast.projected_net)}
         </p>
-        <p className="text-cz-3 text-xs mt-1">
-          {t("forecast.rangeLine", {
-            low: formatSigned(forecast.confidence_low),
-            high: formatSigned(forecast.confidence_high),
-          })}
-        </p>
-        <p className="text-cz-2 text-xs mt-2 leading-snug">
-          <strong>{tier.headline}.</strong> {tier.summary}
-        </p>
+        {!unknownNet && (
+          <>
+            <p className="text-cz-3 text-xs mt-1">
+              {t("forecast.rangeLine", {
+                low: formatSigned(forecast.confidence_low),
+                high: formatSigned(forecast.confidence_high),
+              })}
+            </p>
+            {/* #8966: ukendt saldo giver ingen risiko, og så heller ingen gul standardtekst. */}
+            {forecast.risk_tier != null && (
+              <p className="text-cz-2 text-xs mt-2 leading-snug">
+                <strong>{tier.headline}.</strong> {tier.summary}
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       {/* #3899 (låst design punkt 1): regnskabsopstilling – én linje pr. kilde
@@ -365,7 +389,17 @@ export default function FinanceForecastCard({
             </div>
           </>
         )}
-        {contractMode ? (
+        {sponsorParked ? (
+          <Row
+            label={t("forecast.row.sponsor")}
+            value={0}
+            accent="text-cz-3"
+            detail={t("forecast.sponsorDetail.parked")}
+            dualColumn={hasSeasonSwitch}
+            s2Value={s2?.sponsor_season_start}
+            activeCol={activeCol}
+          />
+        ) : contractMode ? (
           <>
             <Row
               label={t("forecast.row.sponsor")}
@@ -618,16 +652,18 @@ export default function FinanceForecastCard({
                       <td className="py-1 px-2 text-end font-mono text-cz-danger">
                         {formatSigned(row.projected_loan_interest)}
                       </td>
-                      <td className={`py-1 px-2 text-end font-mono font-bold ${row.projected_net >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
+                      <td className={`py-1 px-2 text-end font-mono font-bold ${netAccentClass(row.projected_net)}`}>
                         {formatSigned(row.projected_net)}
                       </td>
                       <td className="py-1 px-2 text-end font-mono text-cz-1">
-                        {formatNumber(row.ending_balance)} CZ$
+                        {formatBalance(row.ending_balance)}
                       </td>
-                      <td className="py-1 ps-2 text-end" title={rowTier.summary}>
-                        <span aria-hidden="true" className={`inline-block w-2.5 h-2.5 rounded-full ${rowTier.dot}`} />
-                        <span className="sr-only">{rowTier.label}</span>
-                      </td>
+                      {row.projected_net == null || row.risk_tier == null ? <td /> : (
+                        <td className="py-1 ps-2 text-end" title={rowTier.summary}>
+                          <span aria-hidden="true" className={`inline-block w-2.5 h-2.5 rounded-full ${rowTier.dot}`} />
+                          <span className="sr-only">{rowTier.label}</span>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -636,14 +672,16 @@ export default function FinanceForecastCard({
                 <tr className="border-t-2 border-cz-border font-semibold">
                   <td className="py-1 pe-2 text-cz-1">{t("forecast.multiSeason.total")}</td>
                   <td colSpan={4}></td>
-                  <td className={`py-1 px-2 text-end font-mono ${forecast.summary?.total_net >= 0 ? "text-cz-success" : "text-cz-danger"}`}>
-                    {formatSigned(forecast.summary?.total_net ?? 0)}
+                  <td className={`py-1 px-2 text-end font-mono ${netAccentClass(forecast.summary?.total_net)}`}>
+                    {formatSigned(forecast.summary?.total_net)}
                   </td>
                   <td className="py-1 px-2 text-end font-mono text-cz-1">
-                    {formatNumber(forecast.summary?.ending_balance ?? 0)} CZ$
+                    {formatBalance(forecast.summary?.ending_balance)}
                   </td>
                   <td className="py-1 ps-2 text-end">
-                    <span aria-hidden="true" className={`inline-block w-2.5 h-2.5 rounded-full ${getTierMeta(t, forecast.summary?.worst_risk_tier).dot}`} />
+                    {forecast.summary?.worst_risk_tier && (
+                      <span aria-hidden="true" className={`inline-block w-2.5 h-2.5 rounded-full ${getTierMeta(t, forecast.summary.worst_risk_tier).dot}`} />
+                    )}
                   </td>
                 </tr>
               </tfoot>
@@ -694,10 +732,11 @@ export default function FinanceForecastCard({
 export function FinanceForecastBadge({ forecast, compact = false }) {
   const { t } = useTranslation("dashboard");
   const { t: tBackend } = useTranslation("backendMessages");
-  if (!forecast) return null;
+  // #8966: kan sæsonen ikke beregnes, er der intet tal og ingen risiko at vise.
+  // Ukendt saldo: heller ingen risiko, så intet mærke frem for det gule standardmærke.
+  if (forecast?.projected_net == null || forecast.risk_tier == null) return null;
   const tier = getTierMeta(t, forecast.risk_tier);
-  const netAccent =
-    forecast.projected_net >= 0 ? "text-cz-success" : "text-cz-danger";
+  const netAccent = netAccentClass(forecast.projected_net);
 
   if (compact) {
     return (

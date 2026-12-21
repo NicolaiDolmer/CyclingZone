@@ -1291,7 +1291,7 @@ export function apiResponse(pathname, search = "") {
       + s3Mapped.loan_interest + s3Mapped.upkeep + s3Mapped.facility_upkeep + s3Mapped.staff_salary + s3Mapped.academy_drift;
 
     // Følger den FAKTISKE processTeamSeasonPayroll-rækkefølge (se
-    // buildSettlementSteps i backend/lib/seasonSwitchPreview.js): sponsor →
+    // simulateSeasonStartCash i backend/lib/seasonStartCash.ts): sponsor →
     // lånerente → løn → akademi → upkeep → facilitets-upkeep → staff-løn.
     const startingBalance = TEST_TEAM.balance;
     const steps = [];
@@ -1338,6 +1338,7 @@ export function apiResponse(pathname, search = "") {
         transition_at: "2026-12-26T16:00:00.000Z",
         starting_balance: startingBalance,
         ending_balance: running,
+        complete: true,
         steps,
       },
       riders: {
