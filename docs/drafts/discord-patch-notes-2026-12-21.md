@@ -205,7 +205,7 @@ Full detail as always at cyclingzone.org/patch-notes.
 ```text
 4/6
 **Notifications**
-- **Auktionsbeskeder starter med rytteren og åbner hans auktion**: En push om en auktion starter nu med rytterens navn og tiden tilbage, fx "Mikkel Hansen: du er overbudt, 4 min.
+- **Auktionsbeskeder starter med rytteren og åbner hans auktion**: En push om en auktion starter nu med rytterens navn og tiden tilbage, fx "Mikkel Hansen: du er overbudt, 4 min. tilbage".
 - **Auktionsbeskeder skriver tiden helt ud**: En push om en åben auktion skriver nu tiden helt ud, som "4 minutter tilbage", også når en rytter fra din ønskeliste kommer på auktion.
 
 **Season change**
@@ -234,7 +234,7 @@ Full detail as always at cyclingzone.org/patch-notes.
 - **Se hver rytters bedste rolle nu på Mit hold**: På computer har bedste rolle nu og naturlig rolle hver sin kolonne, og flaget står ved navnet.
 
 **Rider prognosis**
-- **Én prognose for hele rytteren**: Prognosen og listen pr.
+- **Én prognose for hele rytteren**: Prognosen og listen pr. ryttertype viser nu det samme tal.
 
 **Sign-up**
 - **En liga-plads med det samme**: Nye managere får straks en plads i en liga, og ligaerne bliver på 24 hold.
