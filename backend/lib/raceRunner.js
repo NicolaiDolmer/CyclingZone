@@ -1874,7 +1874,7 @@ export async function resolveRaceSquad({ supabase, race }) {
 // med navn, is_u25, abilities + race_role. Hold MED manager-udtagne entries røres ikke.
 // persist=false (#1102 dryRun): auto-fill beregnes i hukommelsen — ingen DB-insert.
 // stages bruges af autopick til egnethedsscore (suitabilityScore pr. terrain).
-export async function loadEntrantsForRace({ supabase, race, stages = [], persist = true, allowAutofill = true, onTeamsDropped = null, today = null, startField = null, startedFieldLock = false, onSettledRemoved = null, loadSettledRiderIds = loadRaceSettledRiderIds }) {
+export async function loadEntrantsForRace({ supabase, race, stages = [], persist = true, allowAutofill = true, onTeamsDropped = null, today = null, startField = null, readStartField = null, startedFieldLock = false, onSettledRemoved = null, loadSettledRiderIds = loadRaceSettledRiderIds }) {
   // #4357: Postgres garanterer INGEN rækkefølge uden ORDER BY — kan skifte efter
   // updates/vacuum/planændring. Selve motoren (buildTeamContext) er nu FØRSTE-
   // vinder-deterministisk uafhængigt af denne rækkefølge (se raceSimulator.js), men
@@ -2089,6 +2089,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
   if (!entries.length) return [];
 
   const teamByRider = new Map(entries.map((e) => [e.rider_id, e.team_id]));
+  if (readStartField && entries.some(e => e.start_rescue_role)) startField = await readStartField();
   const roleByRider = effectiveStartRoles(entries, startField);
   const riderIds = entries.map((e) => e.rider_id);
 
@@ -3870,9 +3871,13 @@ export async function simulateStageByIndex({
       seasonNumber: seasonBefore?.number, now,
     });
     // #1844: auto-fyld KUN ved etape 1. Senere etaper må ikke tilføje nye ryttere.
-    const startField = stageIndex > 0 ? await loadStartFieldRiderIds({ supabase, raceId: race.id }) : null;
+    // Only substitutes need the snapshot before normal field filtering.
+    let snapshot;
+    const readStartField = stageIndex > 0
+      ? () => (snapshot ??= loadStartFieldRiderIds({ supabase, raceId: race.id }))
+      : null;
     entrants = await loadEntrantsForRace({
-      supabase, race, stages, persist: persistEntries, allowAutofill: stageIndex === 0, startField,
+      supabase, race, stages, persist: persistEntries, allowAutofill: stageIndex === 0, readStartField,
       onTeamsDropped: (ids) => droppedAtStart.push(...ids), // #6740: sendes efter result-skrivningen
       startedFieldLock,
       onSettledRemoved: (ids) => settledRemovedAtStart.push(...ids), // #9231
@@ -3923,7 +3928,7 @@ export async function simulateStageByIndex({
       // start-felt-snapshottet, så de aldrig trigger #1844's missing-warning
       // (de er ikke "forsvundet", de er korrekt DNF'et og allerede persisteret
       // som sådan via race_incidents/manglende senere etape-rækker).
-      let effectiveStartField = startField;
+      let effectiveStartField = await readStartField();
       // #4879: gaten var `if (v3)` alene. Kørte etapen på v4 (flaget
       // race_engine_v4), stillede BÅDE udgåede OG ryttere uden for
       // tidsgrænsen til start dagen efter — tavst, uden fejl. Det er den fælde
