@@ -40,7 +40,7 @@ import {
 // #4148: rene måle-hjælpere (ingen adfærdsændring) — se finalizeInstrumentation.ts.
 import { wrapSupabaseWithCallCounter, formatPhaseLogLine } from "./finalizeInstrumentation.ts";
 // #4147: trin-markering der gør afslutningen genoptagelig efter en afbrydelse.
-import { isRaceFinalizeResumableEnabled } from "./raceFinalizeResumableFlag.ts";
+import { isAtomicStageResumeEnabled, isRaceFinalizeResumableEnabled } from "./raceFinalizeResumableFlag.ts";
 import {
   applicableSteps as finalizeApplicableSteps,
   buildFinalizeState,
@@ -4125,17 +4125,19 @@ export async function simulateStageByIndex({
       if (stageIndex === 0 && persistEntries && settledRemovedAtStart.length) {
         await removeSettledStarterRows({ supabase, race, removedRows: settledRemovedAtStart, entrants });
       }
+      // #9615: kun det samme vundne kald må bekræfte både resultat og markør.
+      const atomicResume = resumeEnabled && await isAtomicStageResumeEnabled(supabase);
       ({ lockWon, rowsImported } = await applyStageResult(supabase, {
         raceId: race.id,
         stageIndex,
         stageNumber,
         totalStages,
         resultRows,
+        ...(atomicResume ? { atomicResume: true } : {}),
       }));
       __markPhase("write");
-      // Markeringen skrives KUN når låsen blev vundet: en taber har ikke skrevet
-      // noget og må ikke efterlade en markering der ser ud som halvt arbejde.
-      if (lockWon) await markFinalizeStep("write");
+      if (lockWon && atomicResume) finalizeDone.push("write");
+      else if (lockWon) await markFinalizeStep("write");
       // #1857: kun den run der selv skrev etapens resultater gemmer inputtet (aldrig en genoptagelse). Kaster aldrig.
       if (lockWon) await persistEngineInputSnapshots({ supabase, race, recorder: engineInputRecorder });
     }

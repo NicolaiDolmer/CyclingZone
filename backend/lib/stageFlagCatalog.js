@@ -234,6 +234,7 @@ export const STAGE_FLAGS = Object.freeze([
   { key: "time_limit_fatigue_7715", area: "race-engine", label: "Tidsgrænsen — meget trætte ryttere" },
   { key: "race_day_engine_enabled", area: "race-engine", label: "Løbsdags-motor" },
   { key: "race_finalize_resumable_enabled", area: "race-engine", label: "Genoptagelig finalisering" },
+  { key: "race_stage_atomic_resume_9615", area: "race-engine", label: "Etaperesultat og genoptagelsespunkt (#9615)" },
   { key: "race_notify_outbox_enabled", area: "race-engine", label: "Notify-kø — asynkron udsendelse" },
   { key: "stage_scheduler_enabled", area: "race-engine", label: "Etape-skemalægger" },
   { key: "ranking_shadow_enabled", area: "ops", label: "Ranglister — skyggeaggregater" },
