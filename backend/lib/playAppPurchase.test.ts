@@ -9,7 +9,7 @@ import { rejectPlayAppPurchase } from "./playAppPurchase.ts";
 async function withServer(run: (base: string, calls: () => number) => Promise<void>) {
   const app = express();
   let calls = 0;
-  app.use(cors({ origin: true, credentials: true }));
+  app.use(cors({ origin: ["https://cyclingzone.org"], credentials: true })); // fast liste som i prod (CodeQL #409)
   app.post("/checkout", rejectPlayAppPurchase, (_req, res) => { calls += 1; res.json({ checkout_url: "https://example.test/pay" }); });
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => { server.once("listening", () => resolve()); });
