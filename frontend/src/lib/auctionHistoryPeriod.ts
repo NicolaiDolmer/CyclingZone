@@ -1,12 +1,12 @@
 import { readAll, type PagedQuery } from "./readAll.ts";
 
-type Season = { number: number; start_date: string; end_date: string | null };
+type Season = { number: number; start_date: string | null; end_date: string | null };
 export type Period = { number: number; from: string; until: string | null };
 
 // TRANSFER_MARKET_RULES #7285. Use half-open UTC ranges so the final day
 // belongs to the old season and the break belongs to the upcoming season.
 export function auctionPeriods(seasons: Season[]): Period[] {
-  const ordered = seasons.filter(s => s.start_date && s.number > 0)
+  const ordered = seasons.filter((s): s is Season & {start_date: string} => !!s.start_date && s.number > 0)
     .sort((a,b) => a.start_date.localeCompare(b.start_date) || a.number-b.number);
   const periods: Period[] = [];
   let from = ordered[0]?.start_date;

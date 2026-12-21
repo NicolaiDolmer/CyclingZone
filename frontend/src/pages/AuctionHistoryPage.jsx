@@ -83,10 +83,10 @@ export default function AuctionHistoryPage() {
   const { t: tRider } = useTranslation("rider");
   // #3071: sæson-referenceår til alders-badget (se riderAge.js).
   const { t: tFinance } = useTranslation("finance");
-  const [calendar, setCalendar] = useState(null);
+  const [calendar, setCalendar] = useState(/** @type {{current: number, periods: ReturnType<typeof auctionPeriods>} | null} */ (null));
   const [calendarError, setCalendarError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [selection, setSelection] = useState(null);
+  const [selection, setSelection] = useState(/** @type {{current: number, number: number | "all"} | null} */ (null));
   const current = calendar?.current;
   const seasonYear = seasonReferenceYear(current);
   const selected = selection && selection.current === current ? selection.number : current;
@@ -107,7 +107,7 @@ export default function AuctionHistoryPage() {
       if (mine !== generation) return;
       const reference = pickReferenceSeasonNumber(data);
       const periods = auctionPeriods(data ?? []);
-      if (error || !periods.some(p => p.number === reference)) {
+      if (error || reference == null || !periods.some(p => p.number === reference)) {
         setCalendarError(true);
         return;
       }
@@ -148,7 +148,7 @@ export default function AuctionHistoryPage() {
   // #246: stats fetched separat så de er korrekte på tværs af pagination —
   // tidligere blev de udregnet fra current page's 30 rækker, hvilket gjorde
   // counters inkonsistente med fane-filteret og misvisende totalt.
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState(/** @type {{period: typeof period, totals?: Awaited<ReturnType<typeof loadHistoryTotals>>, error?: boolean} | null} */ (null));
   // #256: bud-tal pr. auktion — antal bud + antal forskellige hold der bød.
   // Client-side aggregation af auction_bids (public-read RLS) for de auktioner
   // der er synlige på den aktuelle side. Map: auctionId -> { bids, bidders }.
@@ -349,13 +349,14 @@ export default function AuctionHistoryPage() {
   const { wins: myWins, sales: mySales, spent: totalSpent, earned: totalEarned } = totals ?? {};
   const seasonPicker = calendar && (
     <div className="relative inline-flex min-h-11 max-w-full items-center gap-0.5 focus-within:ring-2 focus-within:ring-cz-accent">
-      <span aria-hidden="true" className="text-xs font-semibold text-cz-1 [overflow-wrap:anywhere]">{selected === "all" ? tFinance("history.allSeasons") : tFinance("history.option", { number: selected })}</span>
+      <span aria-hidden="true" className="text-xs font-semibold text-cz-1 [overflow-wrap:anywhere] max-[380px]:text-2xs">{selected === "all" ? tFinance("history.allSeasons") : tFinance("history.option", { number: selected })}</span>
       <ChevronDownIcon size={12} className="shrink-0" aria-hidden="true" />
     <select aria-label={tFinance("history.seasonPicker")}
       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       value={selected}
       onChange={event => {
         const value = event.target.value;
+        if (current == null) return;
         setSelection({ current, number: value === "all" ? value : Number(value) });
         setPage(1);
         setFetching(true);
@@ -458,7 +459,7 @@ export default function AuctionHistoryPage() {
       render: (a) => {
         const when = timeAgo(a.actual_end, t, { withYear: !isMobile || selected === "all", language: i18n.language });
         return when
-          ? <span className={`${legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
+          ? <span className={`${isMobile ? "inline-block max-w-14 whitespace-normal " : legacy ? "" : "whitespace-nowrap "}text-xs text-cz-3`} title={formatDate(a.actual_end)}>{when}</span>
           : <span className={MISSING}>{t("history.noEndTime")}</span>;
       },
     },
@@ -592,7 +593,7 @@ export default function AuctionHistoryPage() {
               {t("history.activeAuctions")}
             </NavLink>
           </header>
-          <div className="mb-3 grid grid-cols-[minmax(0,0.78fr)_repeat(2,minmax(0,1.3fr))] items-center divide-x divide-cz-border rounded-cz border border-cz-border bg-cz-card py-1.5 text-2xs tabular-nums text-cz-2 min-[380px]:text-xs">
+          <div className="mb-3 grid grid-cols-[minmax(76px,0.78fr)_repeat(2,minmax(0,1.3fr))] items-center divide-x divide-cz-border rounded-cz border border-cz-border bg-cz-card py-1.5 text-2xs tabular-nums text-cz-2 min-[380px]:text-xs">
             <div className="px-1">{seasonPicker}</div>
             {[
               [t("history.statBought"), myWins, t("history.statSpent"), totalSpent],
