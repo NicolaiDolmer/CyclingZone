@@ -1,4 +1,6 @@
 {
+  "version": "7.670",
+  "date": "2026-12-21",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Bestyrelsens prognose passer til dommen ved sæsonslut",
         "body": "Bestyrelsens prognose i løbet af sæsonen vægter nu dine tidligere sæsoner på tværs af alle dine planer, ligesom dommen gør ved sæsonslut. En ny plan ved siden af en løbende viser ikke længere en prognose, der ændrer sig til sidst."
       },
-      "refs": [9603]
+      "refs": [
+        9603
+      ]
     }
   ]
 }
