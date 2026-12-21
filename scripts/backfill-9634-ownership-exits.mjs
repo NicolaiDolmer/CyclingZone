@@ -70,6 +70,7 @@ const int = (v) => (v == null || v === "" ? null : Number(v));
 // (an auction ends, then the move and its event follow).
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXIT_SLACK_MS = DAY_MS;
+const COPENHAGEN_DAY_LEAD_MS = 2 * 60 * 60 * 1000;
 
 /**
  * PURE. Every stay on a team that ended without an exit event: not only the last
@@ -151,16 +152,19 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   // team: on it at some time that day (start of day, the safe bound). A day for
   // another team: off the old team by the end of that day. A day WITHOUT training
   // proves nothing (there are such days around season changes).
+  // tick_date is the Copenhagen day: its tick starts writing at 22:00 UTC the
+  // evening before (CEST), so the day starts 2 hours before 00:00 UTC. That
+  // earlier start is the safe bound in both summer and winter time.
   let lastTraining = null;
   for (const t of training ?? []) {
-    const dayStart = ms(`${t.tick_date}T00:00:00Z`);
+    const dayStart = ms(`${t.tick_date}T00:00:00Z`) - COPENHAGEN_DAY_LEAD_MS;
     if (dayStart >= nextAt) continue;
     if (t.team_id === oldTeam) {
       if (dayStart + DAY_MS <= arrivedAt) continue; // an earlier stay on the same team
       if (dayStart > from) from = dayStart;
       if (!lastTraining || t.tick_date > lastTraining) lastTraining = t.tick_date;
     } else if (t.team_id && dayStart > arrivedAt) {
-      to = Math.min(to, dayStart + DAY_MS - 1);
+      to = Math.min(to, ms(`${t.tick_date}T00:00:00Z`) + DAY_MS - 1); // end of the UTC day: later, so safe
     }
   }
   if (lastTraining) evidence.push(`last_training_on_team:${lastTraining}`);

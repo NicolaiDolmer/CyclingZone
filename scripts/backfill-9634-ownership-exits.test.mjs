@@ -288,7 +288,7 @@ test("#9634 training: training for the old team after a season change moves the 
     training: [{ team_id: "old", tick_date: "2026-10-11" }] });
   assert.notEqual(exit.level, "season");
   assert.equal(exit.occurred_at, undefined);
-  assert.equal(exit.window.from, "2026-10-11T00:00:00.000Z");
+  assert.equal(exit.window.from, "2026-10-10T22:00:00.000Z"); // the Copenhagen day starts 22:00 UTC
 });
 
 test("#9634 training: an unknown exit with a training trail gets its own level, a date and a window, no reason", () => {
@@ -297,7 +297,7 @@ test("#9634 training: an unknown exit with a training trail gets its own level, 
     training: [{ team_id: "old", tick_date: "2026-09-20" }, { team_id: "old", tick_date: "2026-10-02" }] });
   assert.equal(exit.level, "training_trail");
   assert.equal(exit.last_training_on_team, "2026-10-02");
-  assert.equal(exit.window.from, "2026-10-02T00:00:00.000Z");
+  assert.equal(exit.window.from, "2026-10-01T22:00:00.000Z");
   assert.equal(exit.reason, undefined);
   assert.equal(exit.occurred_at, undefined, "never written until a reason is decided");
 });
