@@ -35,7 +35,8 @@ const events = [
   finish,
 ];
 
-async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark", log: Array<{ type: string; km: number; params: object }> = events) {
+async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
+  log: Array<{ type: string; km: number; params: object }> = events, route: "original" | "early" | "flat" = "original") {
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
@@ -45,9 +46,14 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark", l
     route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
   await page.route("**/rest/v1/race_results**", raceResultsRoute(results));
   await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [1, 2].map((stage_number) => ({
-    stage_number, profile_type: "high_mountain", distance_km: 100, elevation_gain_m: 1500,
-    elevation_profile: { v: 1, step_km: 5, h: [180, 236, 320, 220, 280, 430, 496, 540, 402, 320, 375, 287, 274, 365, 233, 345, 320, 610, 840, 1220, 1480] },
-    climbs: [{ name: "Mistvale Pass", category: "1", crest_km: 100, length_km: 20, avg_gradient: 5.8, summit_finish: true }],
+    stage_number, profile_type: route === "flat" ? "flat" : "high_mountain", distance_km: 100, elevation_gain_m: route === "flat" ? 75 : 1500,
+    elevation_profile: { v: 1, step_km: 5, h: route === "flat"
+      ? [40, 45, 50, 42, 38, 40, 42, 48, 46, 40, 42, 52, 48, 46, 42, 40, 45, 49, 50, 48, 44]
+      : [180, 236, 320, 220, 280, 430, 496, 540, 402, 320, 375, 287, 274, 365, 233, 345, 320, 610, 840, 1220, 1480] },
+    climbs: route === "flat" ? [] : [
+      ...(route === "early" ? [{ name: "Windvale Rise", category: "3", crest_km: 35, length_km: 15, avg_gradient: 1.7 }] : []),
+      { name: "Mistvale Pass", category: "1", crest_km: 100, length_km: 20, avg_gradient: 5.8, summit_finish: true },
+    ],
     sprints: [], sectors: [],
   }))));
   await page.route("**/rest/v1/race_stage_schedule**", (route) => json(route, []));
@@ -121,6 +127,50 @@ for (const theme of ["light", "dark"] as const) {
     await slider.fill("82");
     await expect(groups).toBeVisible();
     await expect(row.getByText("Sorel", { exact: true })).toBeHidden();
+  });
+}
+
+for (const route of ["early", "flat"] as const) {
+  test("#8846: documented attempt, measured gap and reunion on " + route, async ({ page }, info) => {
+    const km = route === "early" ? 22 : 92;
+    const point = route === "early" ? 35 : 95;
+    const slider = await openFilm(page, true, "light", [
+      { ...start, params: { ...start.params, profile_type: route === "flat" ? "flat" : "high_mountain" } },
+      { type: "attack_story", km: point, params: { phase: "started", rider_id: "r5", group_id: "solo-1",
+        reference_group_id: "peloton-0", exact_km: km, exact_time: km * 108 } },
+      { type: "gap_update", km: point, params: { group_id: "solo-1", exact_time: point * 108, gap_seconds: 0 } },
+      { type: "gap_update", km: point, params: { group_id: "peloton-0", exact_time: point * 108 + 8, gap_seconds: 8 } },
+      { type: "group_merged", km: point + 2, params: { group_id: "solo-1", into_group_id: "peloton-0",
+        rider_ids: ["r5"], exact_km: point + 2, exact_time: (point + 2) * 108 } },
+      finish,
+    ], route);
+    const started = page.locator('[data-film-line="attack-story-started"]');
+    const measured = page.locator(route === "early" ? '[data-film-line="attack-story-held"]' : '[data-film-line="attack-story-checkpoint"]');
+    const caught = page.locator('[data-film-line="attack-story-caught"]');
+    const groups = page.locator("[data-film-surface]").locator("..").locator("ul");
+    await slider.fill(String(km));
+    await expect(started).toContainText(route === "early" ? "North attacks on Windvale Rise" : "North attacks");
+    await expect(started).not.toContainText(/Mistvale Pass|final climb/);
+    await expect(started).toContainText("Team F");
+    await expect(measured).toHaveCount(0);
+    await expect(groups).toHaveCount(0);
+    await slider.fill(String(point));
+    await expect(measured).toContainText("8 seconds");
+    await expect(groups).toContainText("North");
+    await expect(groups).toContainText("6 riders");
+    await expect(caught).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await shot(page, info.project.name, route);
+    await slider.fill("100");
+    await expect(caught).toHaveCount(1);
+    await expect(started).toHaveCount(1);
+    await started.click();
+    await expect(measured).toHaveCount(0);
+    await expect(caught).toHaveCount(0);
+    await expect(groups).toHaveCount(0);
+    await slider.fill(String(point));
+    await expect(measured).toHaveCount(1);
+    await expect(groups).toContainText("North");
   });
 }
 

@@ -32,7 +32,7 @@ import { v6FilmStartKm, v6ResultsSeen } from "./v6StoryExtrasModel.ts"; // #8383
 import { useSpoilerStory } from "../../spoiler/spoilerStoryContext.ts"; // #7859
 import { SpoilerFinaleAhead, SpoilerStoryResultsNote } from "../../spoiler/SpoilerShield.tsx"; // #7859
 import { filmAtFinish } from "../../spoiler/spoilerShieldModel.ts"; // #7859
-import AttackStoryReportLine, { attackReportSource, attackStoryFilmLines, attackTeams, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
+import AttackStoryReportLine, { atAttackCursor, attackGroupsAt, attackReportSource, attackStoryFilmLines, attackTeams, isAttackStoryLine, reportLinesWithAttackStory, useAttackStory8045Enabled, type AttackGroupFrame, type AttackStoryLine } from "../AttackStory8045.tsx"; // #8045
 import {
   isClimbAttackLine, isSplitTimeLine, v6ChapterAt, v6ClimbAttackCopyKey, v6ClimbAttackLines, v6CurrentLine, v6FilmChapters, v6FilmProfileGeometry, v6MoreAhead,
   v6NextChapter, v6PlayStep, v6ReportLines, v6SplitLines, v6SplitPointText, v6VisibleLines, v6WithSplitLines, type V6Chapter, type V6ClimbAttackLine, type V6FilmLine, type V6SplitLine,
@@ -168,9 +168,14 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   // #8846: En tom læsning er også et svar. Den ældre film udleder en start
   // fra udfaldet og må kun bruges, når kontakten er slukket.
   const attackStoryOn = useAttackStory8045Enabled();
-  const attackStory = useMemo(() => (timeTrial || !attackStoryOn ? [] : attackStoryFilmLines(narrative.events, {
-    timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
-  })), [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
+  const { attackStory, groupFrames } = useMemo(() => {
+    const groupFrames: AttackGroupFrame[] = [];
+    const attackStory = timeTrial || !attackStoryOn ? [] : attackStoryFilmLines(narrative.events, {
+      timelineVersion, climbs: profile?.climbs ?? null, distanceKm: D || null, mine: cast.mine,
+      onGroups: (frame) => groupFrames.push(frame),
+    });
+    return { attackStory, groupFrames };
+  }, [timeTrial, attackStoryOn, narrative, timelineVersion, profile, D, cast]);
   const storyLines = useMemo(() => {
     if (timeTrial) return [];
     const source = attackStoryOn === false ? story : attackReportSource(story, attackStory, narrative.events);
@@ -240,21 +245,21 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   const selected = attackCursor?.km === km && attackStoryOn ? attackCursor : null;
   const knownTime = selected?.known_time;
   const reached = v6VisibleLines(lines, km);
-  const visible = knownTime == null ? reached : reached.filter((l) =>
-    !isAttackStoryLine(l) || l.km !== km || l.known_time == null || l.known_time <= knownTime);
+  const visible = atAttackCursor(reached, selected);
   const current = selected ?? v6CurrentLine(lines, km);
   const ahead = visible.length < reached.length || v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
   const groups = useMemo(() => {
     if (!story.precise_times || timeTrial || km >= D) return [];
-    const at = replayGroupsAt(story, frames, km, cast);
+    const original = replayGroupsAt(story, frames, km, cast);
+    const at = attackStoryOn ? attackGroupsAt(story, original, groupFrames, km, knownTime, cast.mine) : original;
     // Før et split kan interpolation mod næste passage give hele feltet
     // et efterslæb til en front, der endnu ikke er dannet (#8846).
     if (attackStoryOn && at.length === 1 && story.field_count != null && at[0].size === story.field_count && !at[0].front) {
       return [{ ...at[0], front: true, gapS: 0, km }];
     }
     return at;
-  }, [story, frames, km, cast, D, timeTrial, attackStoryOn]);
+  }, [story, frames, km, cast, D, timeTrial, attackStoryOn, groupFrames, knownTime]);
   const { shown, rest } = pickGroups(groups, 2);
   const frame = frameAt(frames, km);
   const kmText = formatNumber(Math.round(km * 10) / 10, { maximumFractionDigits: 1 });

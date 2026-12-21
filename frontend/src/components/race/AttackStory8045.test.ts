@@ -8,7 +8,8 @@ import { registerHooks } from "node:module";
 import { transformSync } from "rolldown/utils";
 import { ATTACK_STORY_8045_EVENTS, ATTACK_STORY_8045_PROFILE } from "../../preview/attackStory8045PreviewData.ts";
 import { buildRaceStory } from "../../../../backend/lib/raceStory.js";
-import { asStory, curateMoments, lineDisplayKm } from "./stagePageV2/raceStoryModel.ts";
+import { asStory, curateMoments, lineDisplayKm, replayGroupsAt, wholeStageFrames } from "./stagePageV2/raceStoryModel.ts";
+import type { AttackGroupFrame } from "./AttackStory8045.tsx";
 import { v6SplitLines, v6VisibleLines, v6WithSplitLines } from "./v6/v6RaceFilmModel.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -135,6 +136,62 @@ test("#8045: filmens linjer fra en afviklet etape, flettet ind i referatet efter
 const settings = { timelineVersion: 2, climbs: [{ name: "Hill", crest_km: 90, length_km: 10 }], distanceKm: 90 };
 const launch = { type: "finale_attack", km: 90, params: { rider_ids: ["a", "b", "c", "d", "e", "m"], exact_km: 81.5, exact_time: null } };
 
+const early = { type: "attack_story", km: 25, params: { phase: "started", rider_id: "m",
+  reference_group_id: "peloton-0", group_id: "solo-1", exact_km: 21, exact_time: 210 } };
+
+test("#8846: tidlig stigning, unavngiven top og flad vej bruger kun eksisterende tekst på alle sprog", async () => {
+  const hill = { name: "Ridge", crest_km: 25, length_km: 5 };
+  for (const lng of LANGS) {
+    const t = (await i18nFor(lng)).getFixedT(lng, "races");
+    const named = attackStoryFilmLines([early], { ...settings, climbs: [...settings.climbs, hill] })[0];
+    assert.match(attackStoryText(named, cast, t), /Ridge/);
+    for (const climbs of [[], [{ ...hill, name: null }], [{ ...hill, crest_km: 20 }]]) {
+      for (const count of [1, 2]) {
+        const events = [early, { ...early, params: { ...early.params, rider_id: "b" } }].slice(0, count);
+        const lines = attackStoryFilmLines(events, { ...settings, climbs });
+        assert.equal(lines.length, 1);
+        const names = count === 1 ? "Maes" : t("stagePageV2.story.group.riders", { count });
+        const text = attackStoryText(lines[0], cast, t);
+        assert.equal(text, t("stagePageV2.story.line.attack", { names, count }));
+        assert.ok(text.includes(names) && !text.includes("{"));
+      }
+    }
+  }
+});
+
+test("#8846: gruppelinjen venter på bevis, følger begge seere og spoler før samlingen", () => {
+  const events = [
+    { type: "stage_start", km: 0, params: { distance_km: 90, field_count: 7, exact_time: 0 } }, early,
+    { type: "gap_update", km: 25, params: { group_id: "solo-1", exact_time: 250, gap_seconds: 0 } },
+    { type: "gap_update", km: 25, params: { group_id: "peloton-0", exact_time: 254, gap_seconds: 4 } },
+    { type: "group_merged", km: 25, params: { group_id: "solo-1", into_group_id: "peloton-0", rider_ids: ["m"], exact_time: 260 } },
+    { type: "finish", km: 90, params: { exact_time: 900, top: [{ rider_id: "b", rank: 1 }] } },
+  ];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const frames = wholeStageFrames(story);
+  for (const mine of [new Set(["m"]), new Set(["b"])]) {
+    const corrections: AttackGroupFrame[] = [];
+    const lines = attackStoryFilmLines(events, { ...settings, mine, onGroups: (f) => corrections.push(f) });
+    const at = (km: number, time?: number) => {
+      const groups = replayGroupsAt(story, frames, km, { ...cast, mine, finishers: [] });
+      return mod.attackGroupsAt(story, groups, corrections, km, time, mine);
+    };
+    assert.equal(at(20)[0].size, 7);
+    assert.deepEqual(at(21), []);
+    assert.deepEqual(at(25, 250), []);
+    assert.equal(at(25)[0].size, 7);
+    const measured = at(25, 254);
+    assert.deepEqual(measured.map((g) => [g.groupId, g.size, g.gapS]), [["peloton-0", 6, 4], ["solo-1", 1, 0]]);
+    assert.deepEqual(measured[1].mine, mine.has("m") ? ["m"] : []);
+    assert.deepEqual(at(21), []);
+    assert.deepEqual(at(25, 254), measured);
+    assert.deepEqual(lines.map((l) => [l.phase, l.km]), [["started", 21], ["checkpoint", 25], ["caught", 25]]);
+    const report = reportLinesWithAttackStory([{ kind: "joined", km: 24, kmTo: 25, time: 259 }], lines);
+    assert.deepEqual(mod.atAttackCursor(report, lines[1]), lines.slice(0, 2));
+  }
+});
+
 test("#8846: spoling frem og tilbage viser samme forsøg, før det afgøres. Seeren ændrer ikke hændelserne", () => {
   const events = [launch, { type: "peloton_splits", km: 90, params: { rider_ids: ["a"], group_id: "g", source_group_id: "peloton-0", gap_seconds: -5, exact_km: 84.5, exact_time: 456 } }];
   const a = attackStoryFilmLines(events, { ...settings, mine: cast.mine });
@@ -206,6 +263,22 @@ function filmReport(log: Array<{ type: string; km: number; params: Record<string
   const lines = curateMoments(mod.attackReportSource(story, attack, events), { ...cast, finishers: [] });
   return v6WithSplitLines(reportLinesWithAttackStory(lines, attack), v6SplitLines(story, cast.mine));
 }
+
+test("#8846: et sent angreb efter toppen bevares én gang i det samlede referat", () => {
+  const log = Array.from({ length: 12 }, (_, i) => ({ type: "finale_attack", km: i + 1,
+    params: { rider_id: "a", direction: "descent", exact_time: 10 * (i + 1) } }));
+  const late = { type: "finale_attack", km: 88, params: { kind: "late_attack", rider_id: "m",
+    source_group_id: "chase", group_id: "solo-1", exact_km: 88, exact_time: 880 } };
+  const events = [...log, late];
+  const story = asStory(buildRaceStory({ events, timelineVersion: 2 }));
+  assert.ok(story);
+  const attack = attackStoryFilmLines(events, { ...settings, climbs: [{ name: "Ridge", crest_km: 70, length_km: 5 }] });
+  const usual = curateMoments(mod.attackReportSource(story, attack, events), { ...cast, finishers: [] });
+  const report = reportLinesWithAttackStory(usual, attack);
+  assert.equal(attack.length, 1);
+  assert.equal(attack[0].climb_name, null);
+  assert.deepEqual(report.filter((line) => line.km === 88), attack);
+});
 
 test("#8846: et manglende sted bliver ikke til et angreb ved km nul i det fulde referat", () => {
   const missing = JSON.parse('{"type":"finale_attack","km":null,"params":{"kind":"late_attack","rider_id":"a","exact_km":null,"exact_time":400}}');

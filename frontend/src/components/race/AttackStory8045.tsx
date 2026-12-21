@@ -9,7 +9,7 @@ import type { TFunction } from "i18next";
 import { attackStory8045, attackStoryLines8045, gapParts8045, placeKm } from "../../../../backend/lib/raceAttackStory8045.js";
 import { fetchPlayerFeatureFlags } from "../../lib/playerFeatureFlags.js";
 import type { ResultRow } from "./stagePageV2/stagePageV2Model.ts";
-import { formatClock, type Cast, type RaceStory, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
+import { formatClock, groupMembersAt, groupOfRider, mainGroupId, type Cast, type RaceStory, type ReplayGroup, type StoryNarrativeContext } from "./stagePageV2/raceStoryModel.ts";
 
 export const ATTACK_STORY_8045_FLAG_KEY = "attack_story_8045";
 
@@ -57,22 +57,67 @@ export function useAttackStory8045Enabled(): boolean | null {
 
 interface ClimbLike { name?: string | null; crest_km?: number | string | null; length_km?: number | string | null }
 
+export interface AttackGroupFrame {
+  km: number;
+  time: number | null;
+  riders: Array<{ id: string; mine: string; ref: string; mineGap?: number; refGap?: number }>;
+}
+
 /** Angrebets linjer for filmens referat. Ingen dokumentation giver ingen angrebslinjer. */
 export function attackStoryFilmLines(events: readonly unknown[] | null | undefined, opts: {
   timelineVersion?: number | null;
   climbs?: readonly ClimbLike[] | null;
   distanceKm?: number | null;
   mine?: ReadonlySet<string>;
+  onGroups?: (frame: AttackGroupFrame) => void;
 } = {}): AttackStoryLine[] {
   const entries = attackStory8045(events as unknown[] ?? [], {
     timelineVersion: opts.timelineVersion ?? null,
     climbs: (opts.climbs ?? null) as unknown[] | null,
     distanceKm: opts.distanceKm ?? null,
+    onGroups: opts.onGroups,
   });
   return (attackStoryLines8045(entries) as Omit<AttackStoryLine, "mineIds">[]).map((line) => ({
     ...line,
     mineIds: line.rider_ids.filter((id) => opts.mine?.has(id)),
   }));
+}
+
+/** Den gamle gruppevisning kender split, men ikke et selvstændigt afsæt.
+ * Flyt kun en navngiven rytter, hvis gruppen på vejen modsiger stemplet. */
+export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],
+  km: number, time: number | null | undefined, mine: ReadonlySet<string>): ReplayGroup[] {
+  const frame = frames.findLast((f) => f.km < km || (f.km === km && (time == null || f.time == null || f.time <= time)));
+  if (!frame?.riders.length) return groups;
+  const members = groupMembersAt(story, km);
+  const rows = new Map(groups.map((g) => [g.groupId, g]));
+  const unmeasured = new Set<string>();
+  const updateGap = (id: string, gap: number | undefined) => {
+    const row = rows.get(id);
+    if (!row) return;
+    // Rækken lover enten en føring eller et tal. Vent med begge til målingen.
+    if (gap == null) { unmeasured.add(id); return; }
+    rows.set(id, { ...row, front: gap === 0, gapS: gap,
+      km: gap === 0 ? km : gap === row.gapS ? row.km : null });
+  };
+  for (const r of frame.riders) {
+    const current = groupOfRider(members, r.id);
+    if (current === r.mine || !current) continue;
+    const old = rows.get(current);
+    if (!old) continue;
+    if (old.size === 1) rows.delete(current);
+    else rows.set(current, { ...old, size: old.size == null ? null : old.size - 1,
+      riderIds: old.riderIds.filter((id) => id !== r.id), mine: old.mine.filter((id) => id !== r.id) });
+    const next = rows.get(r.mine) ?? { groupId: r.mine, riderIds: [], mine: [], size: 0, gapS: 0, km: null, front: false, peloton: false };
+    rows.set(r.mine, { ...next, size: next.size == null ? null : next.size + 1,
+      riderIds: [...next.riderIds, r.id], mine: mine.has(r.id) ? [...next.mine, r.id] : next.mine });
+    updateGap(r.mine, r.mineGap);
+    updateGap(r.ref, r.refGap);
+  }
+  const corrected = [...rows.values()].filter((g) => !unmeasured.has(g.groupId));
+  const main = mainGroupId(corrected.map((g) => ({ group_id: g.groupId, size: g.size,
+    includes_rest: members.get(g.groupId)?.includesRest ?? false, gap_s: g.gapS })));
+  return corrected.map((g) => ({ ...g, peloton: g.groupId === main }));
 }
 
 // Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
@@ -139,6 +184,13 @@ export function attackReportSource(story: RaceStory, attack: readonly AttackStor
 }
 
 type FilmLine = { kind: string; km: number; kmTo?: number | null; time?: number | null; known_time?: number | null };
+
+export function atAttackCursor<T extends FilmLine>(lines: T[], selected: AttackStoryLine | null): T[] {
+  const time = selected?.known_time;
+  if (!selected || time == null) return lines;
+  return lines.filter((line) => (line.kmTo ?? line.km) !== selected.km
+    || (line.known_time ?? line.time ?? -1) <= time);
+}
 
 /**
  * Referatets linjer i rutens rækkefølge, som v6ReportLines: løbshistoriens linjer og
@@ -215,11 +267,16 @@ export function attackStoryCopyKey(line: Pick<AttackStoryLine, "phase" | "cause"
 
 export function attackStoryText(line: AttackStoryLine, cast: StoryCast, t: TFunction): string {
   const many = line.rider_ids.length > 1;
+  if (line.phase === "started" && !line.climb_name) {
+    const count = line.rider_ids.length;
+    const names = many ? t("stagePageV2.story.group.riders", { count }) : riderNames(line.rider_ids, cast, t);
+    return t("stagePageV2.story.line.attack", { names, count });
+  }
   const group = line.group ? t(`raceFilm:attackStory.group.${line.group}.${many ? "many" : "one"}`) : "";
   return t(attackStoryCopyKey(line), {
     rider: many ? "" : riderNames(line.rider_ids, cast, t),
     riders: t("stagePageV2.story.group.riders", { count: line.rider_ids.length }),
-    climb: line.climb_name ?? t("raceFilm:attackStory.lastClimb"),
+    climb: line.climb_name ?? "",
     group,
     gap: line.gap_seconds != null ? gapWords(line.gap_seconds, t) : "",
   });
