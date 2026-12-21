@@ -147,7 +147,7 @@ import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
-import { startRescueRows, effectiveStartRoles, firstStageIds } from "./raceStartRescueRoles.js";
+import { startRescueRows, effectiveStartRoles, firstStageIds, readStartRoles } from "./raceStartRescueRoles.js";
 import { captureException } from "./sentry.js";
 import { createEngineInputRecorder, runRecordedEngineCall, persistEngineInputSnapshots } from "./engineInputSnapshot1857.js"; // #1857
 import { raceBindingWindow, isRiderDayInvariantViolation, isDrainingAiObligation, isRetiredAiRiderRejection, teamInRaceSquadPool, teamPoolIdForSquad } from "./raceBinding.js";
@@ -1889,11 +1889,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
     .order("team_id", { ascending: true })
     .order("rider_id", { ascending: true });
   const baseColumns = "rider_id, team_id, race_role";
-  let { data: existing, error } = await readEntries(baseColumns + ", start_rescue_role");
-  if (error?.code === "42703" && error.message?.includes("start_rescue_role")) {
-    // A rolling deploy before the schema is applied must not break ordinary races.
-    ({ data: existing, error } = await readEntries(baseColumns));
-  }
+  const { data: existing, error } = await readStartRoles(readEntries, baseColumns);
   if (error) throw new Error(`race_entries: ${error.message}`);
 
   // Eligibility can change without freeing the corresponding unique index.

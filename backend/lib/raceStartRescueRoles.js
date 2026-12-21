@@ -12,6 +12,15 @@ export function startRescueRows(rows, occupiedEntries) {
   });
 }
 
+// During schema rollout, retry only the specific undefined-column error.
+export async function readStartRoles(read, columns = "race_id, rider_id, team_id, race_role") {
+  const result = await read(columns + ", start_rescue_role");
+  if (result.error?.code === "42703" && result.error.message?.includes("start_rescue_role")) {
+    return read(columns);
+  }
+  return result;
+}
+
 export function firstStageIds(row) {
   if (row?.stage_number !== 1 || !Array.isArray(row.entrant_snapshot)) return [];
   const ids = row.entrant_snapshot.map(x => typeof x === "string" ? x : x?.rider_id);
@@ -22,6 +31,7 @@ export function firstStageIds(row) {
 export async function confirmedStartEntries(supabase, entries) {
   const raceIds = [...new Set(entries.filter(e => e.start_rescue_role).map(e => e.race_id))];
   if (!raceIds.length) return entries;
+  // pagination-safe: one stage per affected race for one team on a single race day.
   const { data, error } = await supabase.from("race_simulation_runs")
     .select("race_id, stage_number, entrant_snapshot").eq("stage_number", 1).in("race_id", raceIds);
   if (error) throw new Error(`race_simulation_runs (start roles): ${error.message}`);
@@ -33,7 +43,7 @@ export async function confirmedStartEntries(supabase, entries) {
   const resolved = new Map();
   for (const [raceId, field] of fields) {
     const starters = entries.filter(e => e.race_id === raceId && field.has(e.rider_id));
-    starters.sort((a, b) => String(a.rider_id).localeCompare(String(b.rider_id)));
+    starters.sort((a, b) => a.rider_id < b.rider_id ? -1 : a.rider_id > b.rider_id ? 1 : 0);
     resolved.set(raceId, effectiveStartRoles(starters));
   }
   return entries.filter(e => !fields.has(e.race_id) || fields.get(e.race_id).has(e.rider_id))

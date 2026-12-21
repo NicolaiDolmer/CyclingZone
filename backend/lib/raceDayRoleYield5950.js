@@ -47,7 +47,7 @@ import { abilityMult, RACE_PROFILE_ABILITY_MAP } from "./dailyTraining.js";
 import { TRAINING_CONFIG } from "./training.js";
 import { VISIBLE_ABILITIES } from "./abilityDerivation.js";
 import { raceDayFocusAbilities, RACE_DAY_FALLBACK_PROFILE, RACE_DAY_FOCUS } from "./raceDayYield.js";
-import { confirmedStartEntries } from "./raceStartRescueRoles.js";
+import { confirmedStartEntries, readStartRoles } from "./raceStartRescueRoles.js";
 import { resolveStageEntrants } from "./raceStageRoles.js";
 
 export const RACE_DAY_ROLE_YIELD_FLAG_KEY = "race_day_role_yield_enabled";
@@ -426,11 +426,8 @@ export async function loadRaceDayRoleByRider({ supabase, stageByRider, log = con
   const raceIds = [...new Set([...(stageByRider?.values() ?? [])].map((s) => s.raceId).filter(Boolean))];
   if (!riderIds.length || !raceIds.length) return new Map();
   // pagination-safe: ét holds koerte ryttere x dagens loeb, UNIQUE (race_id, rider_id) - langt under 1000 raekker
-  const entries = await supabase
-    .from("race_entries")
-    .select("race_id, rider_id, team_id, race_role, start_rescue_role")
-    .in("race_id", raceIds)
-    .in("rider_id", riderIds);
+  const entries = await readStartRoles(columns => supabase.from("race_entries")
+    .select(columns).in("race_id", raceIds).in("rider_id", riderIds));
   if (entries.error) {
     log?.warn?.(`  ${LOG_TAG} race role lookup failed: ${entries.error.message ?? entries.error} - free role for all (fail-safe)`);
     return new Map();
@@ -451,14 +448,14 @@ export async function loadRaceDayRoleByRider({ supabase, stageByRider, log = con
     if (teams.length) {
       // A starter who left on a previous stage still occupies the original role.
       // pagination-safe: only the affected teams on this team's race day.
-      const full = await supabase.from("race_entries")
-        .select("race_id, rider_id, team_id, race_role, start_rescue_role")
-        .in("race_id", raceIds).in("team_id", teams);
+      const full = await readStartRoles(columns => supabase.from("race_entries")
+        .select(columns).in("race_id", raceIds).in("team_id", teams));
       if (full.error) throw full.error;
       roster = [...roster.filter(e => !teams.includes(e.team_id)), ...full.data];
     }
     starters = await confirmedStartEntries(supabase, roster);
   } catch (error) {
+    // best-effort: preserve the existing free-role fallback for missing training inputs.
     log?.warn?.(`  ${LOG_TAG} start role lookup failed: ${error.message} - free role for all (fail-safe)`);
     return new Map();
   }

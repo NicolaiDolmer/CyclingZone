@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { getTeamOrdersContext, loadStageRoleByRider } from "./raceTeamOrdersApi.js";
 import { loadRaceDayRoleByRider } from "./raceDayRoleYield5950.js";
 
-function fixture(snapshot, overrides = [], stage = 1) {
+function fixture(snapshot, overrides = [], stage = 1, missing = null) {
   const entries = [
     { rider_id: "original", race_role: "captain" },
     { rider_id: "starter", race_role: "helper", start_rescue_role: "captain" },
@@ -16,9 +16,12 @@ function fixture(snapshot, overrides = [], stage = 1) {
   };
   const supabase = { from(table) {
     let rows = tables[table] ?? [];
-    return { select() { return this; }, eq(key, value) { return this.in(key, [value]); },
+    return { select(columns) {
+      if (missing && table === "race_entries" && columns.includes("start_rescue_role")) this.error = missing;
+      return this;
+    }, eq(key, value) { return this.in(key, [value]); },
       in(key, values) { rows = rows.filter(row => values.includes(row[key])); return this; },
-      then(resolve) { resolve({ data: rows }); } };
+      then(resolve) { resolve(this.error ? { error: this.error } : { data: rows }); } };
   } };
   return { supabase, entries };
 }
@@ -60,6 +63,13 @@ test("#9667 stage two alone is no proof of the original field", async () => {
   const { supabase } = fixture(snapshot, [], 2);
   assert.equal((await context(supabase)).baseRoleByRider.get("starter"), "helper");
   assert.equal((await loadRaceDayRoleByRider({ supabase, stageByRider })).get("starter"), "helper");
+});
+
+test("#9667 a missing optional role column retains base reads but unrelated failures stay visible", async () => {
+  const { supabase } = fixture(null, [], 1, { code: "42703", message: "missing start_rescue_role" });
+  assert.equal((await context(supabase)).baseRoleByRider.get("original"), "captain");
+  assert.equal((await loadRaceDayRoleByRider({ supabase, stageByRider })).get("starter"), "helper");
+  await assert.rejects(context(fixture(null, [], 1, { code: "42501", message: "denied" }).supabase), /denied/);
 });
 
 test("#9667 no first-stage snapshot means no inferred swap", async () => {

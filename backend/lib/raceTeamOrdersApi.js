@@ -32,7 +32,7 @@ import {
   defaultTeamOrderForRoster,
 } from "./engine/v4/ai/teamOrderContract.ts";
 import { VALID_EFFORTS_FIVE_STEP } from "./raceRoles.js";
-import { confirmedStartEntries } from "./raceStartRescueRoles.js";
+import { confirmedStartEntries, readStartRoles } from "./raceStartRescueRoles.js";
 import { resolveStageEntrants } from "./raceStageRoles.js";
 import { isStageLocked } from "./raceStartLock.js";
 import { isOfficialTimesV5OrLater, surfaceRulesRevision } from "./raceEngineRulesRevision.ts";
@@ -288,11 +288,8 @@ export function sprintTrainFlatOnlyForRace(race) {
 
 export async function getTeamOrdersContext({ supabase, race, teamId }) {
   const [entriesRes, ordersRes, schedRes, profilesRes] = await Promise.all([
-    supabase
-      .from("race_entries")
-      .select("race_id, team_id, rider_id, race_role, start_rescue_role")
-      .eq("race_id", race.id)
-      .eq("team_id", teamId), // pagination-safe: eet holds entries i EET loeb — maks feltstoerrelsen (6-8 raekker)
+    readStartRoles(columns => supabase.from("race_entries")
+      .select(columns).eq("race_id", race.id).eq("team_id", teamId)), // pagination-safe: eet holds entries i EET loeb — maks feltstoerrelsen (6-8 raekker)
     supabase
       .from("race_team_orders")
       .select("stage_number, breakaway_stance, riders, locked_at, updated_at")
