@@ -27,13 +27,15 @@ export function takeWheel8828(
 // Behold alle rigtige holdmeldinger, også fra samme hold, og brug ikke
 // holdets melding på den særskilte følgeopgave.
 export function chaseWithFollower8828(
-  chase: BreakawayHook, state: EngineState, ctx: SegmentHookContext, follower: string, target: string,
+  chase: BreakawayHook, state: EngineState, ctx: SegmentHookContext, follower: string,
 ): SegmentHookResult {
-  const group = state.groups.find(g => g.kind === "breakaway" && g.origin === "breakaway" &&
-    g.rider_ids.includes(follower) && g.rider_ids.includes(target));
+  // Som tempoet bruger vi gruppen ved afsættet. Et split på toppen
+  // ændrer ikke, hvem der førte op ad stigningen.
+  const group = ctx.sharedGroupTime?.entryGroups.find(g => g.kind === "breakaway" &&
+    g.origin === "breakaway" && g.rider_ids.includes(follower));
   const team = ctx.entrants[follower]?.team_id;
   const onWheel = ctx.ownRidersOnWheel ?? [];
-  if (!group || !team || state.riders[follower]?.status !== "racing" || state.riders[target]?.status !== "racing" ||
+  if (!group || !team || state.riders[follower]?.status !== "racing" ||
     onWheel.some(w => w.rider_ids.includes(follower))) return chase(state, ctx);
 
   const result = chase(state, { ...ctx, ownRidersOnWheel: [...onWheel,

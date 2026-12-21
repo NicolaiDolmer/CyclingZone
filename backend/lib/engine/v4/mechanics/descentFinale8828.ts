@@ -64,9 +64,11 @@ export function applyHits8828(
       });
     // Som i M3 beholder den udskilte rytter sin kildes lukning fra toppen.
     const top = outcome === "time_loss" ? summit?.find(g => g.rider_ids.includes(riderId)) : undefined;
-    if (top && top.gap_seconds > group.gap_seconds) {
+    if (top) {
+      const prior = state.finish_descent_regroup?.[group.id];
+      const closed = Math.max(prior?.closedSeconds ?? 0, round2(top.gap_seconds - group.gap_seconds));
       state = { ...state, finish_descent_regroup: bookFinishDescentClosure(state.finish_descent_regroup,
-        hit.soloId, top.gap_seconds, round2(top.gap_seconds - group.gap_seconds)) };
+        hit.soloId, prior?.topGapSeconds ?? top.gap_seconds, closed) };
     }
     state = {
       ...state, groups, stage_incidents: [...(state.stage_incidents ?? []), incident],

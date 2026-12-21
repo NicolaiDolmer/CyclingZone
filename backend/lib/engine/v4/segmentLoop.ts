@@ -962,7 +962,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       tuning,
       referenceCp: referenceCp[segment.kind],
       frontElapsedSeconds,
-      nominalElapsedSeconds: segment.to_km === whole.to_km ? nominalCumSeconds[segmentIndex] : nominalCumulativeSeconds(travelRoute.segments, tuning)[segmentIndex],
+      nominalElapsedSeconds: segment.to_km === whole.to_km ? nominalCumSeconds[segmentIndex]
+        : nominalCumulativeSeconds(segments.with(segmentIndex, { ...whole, to_km: segment.to_km }), tuning)[segmentIndex],
       nominalTotalSeconds: nominalCumSeconds[nominalCumSeconds.length - 1] ?? 0,
       limitFactor,
     });
@@ -1439,8 +1440,8 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       const groupsBeforePursuit = state.groups;
       const frontBeforePursuit = frontElapsedSeconds; // #6440
       const chaseCtx = pursuitAtPassage ? partCtx : ctx;
-      const result = follower && input.follow_wheel_8828
-        ? chaseWithFollower8828(hooks.breakaway, state, chaseCtx, follower, input.follow_wheel_8828.target_id)
+      const result = follower
+        ? chaseWithFollower8828(hooks.breakaway, state, chaseCtx, follower)
         : hooks.breakaway(state, chaseCtx);
       acceptMovement(result);
       // #6440 (KUN official_times_v3): de afsatte foelger kilde-gruppen, naar M5 flytter den frem (groups.carrySplitsWithSourceAdvance).

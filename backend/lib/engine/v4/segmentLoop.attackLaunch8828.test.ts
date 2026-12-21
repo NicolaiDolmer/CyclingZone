@@ -6,6 +6,7 @@ import { digestOf, frozenField } from "./testUtils/oldRevisionDigests6199.ts";
 import { RACE_V4_TUNING } from "./tuning.ts";
 import type { RngForFn, StageInput, TimelineEvent } from "./types.ts";
 import { incidentHook } from "./mechanics/incidents.ts";
+import { applyHits8828 } from "./mechanics/descentFinale8828.ts";
 import { teamPlayHook } from "./mechanics/teamPlay.ts";
 import { breakawayHook } from "./mechanics/breakaway.ts";
 import { passagesHook } from "./mechanics/bonusSeconds.ts";
@@ -934,13 +935,20 @@ for (const descentCrash of [false, true]) {
 }
 
 test("i morgenudbruddet betaler en hjulfølger ikke også for en føring", () => {
-  function run(follow: boolean, enabled = true) {
+  function run(follow: boolean, enabled = true, dropped = false) {
     const input = local();
     input.attack_launch_8828 = enabled;
     if (follow) input.follow_wheel_8828 = wheel;
     const turns: { km: number; attacker: boolean; follower: boolean; other: boolean }[] = [];
     const loop = runSegmentLoop(input, {
       ...DEFAULT_MECHANIC_HOOKS,
+      climbSelection(state, ctx) {
+        if (!dropped || ctx.segmentIndex !== 1) return { state, events: [] };
+        const group = state.groups.find(g => g.rider_ids.includes(b))!;
+        assert.deepEqual(group.rider_ids, [a, b]);
+        const groups = splitGroup(state.groups, group.id, [a], { id: "dropped", kind: "solo", gapSecondsDelta: 30 });
+        return { state: { ...state, groups }, events: [] };
+      },
       breakaway(state, ctx) {
         if (ctx.segmentIndex === 0) {
           const groups = splitGroup(state.groups, state.groups[0].id, [a, b, "t0r2", "t1r2"], {
@@ -962,6 +970,20 @@ test("i morgenudbruddet betaler en hjulfølger ikke også for en føring", () =>
   assert.deepEqual(starts(loop.timeline).map(e => [e.km, e.params.rider_id]), [[30, a], [40, b]]);
   assert.ok(!loop.timeline.some(e => e.type === "own_riders_ahead"));
   assert.equal(loop.state.own_rider_ahead_teams, undefined);
+  assert.equal(run(true, true, true).turns[0].follower, false);
   assert.ok(run(false).turns[0].follower);
   assert.deepEqual(run(true, false), run(false, false));
+});
+
+test("en defekt efter et genåbnet hul bevarer samlingen fra sidste top", () => {
+  const input = descentFinale(55);
+  const { state } = runSegmentLoop(input);
+  const summit = splitGroup(state.groups, state.groups.find(g => g.rider_ids.includes(b))!.id, [b],
+    { id: "rear", kind: "solo", gapSecondsDelta: 30 });
+  const prior = { topGapSeconds: summit.find(g => g.id === "rear")!.gap_seconds, closedSeconds: 20 };
+  const hit = applyHits8828({ ...state, groups: summit, finish_descent_regroup: { rear: prior } }, [{
+    riderId: b, soloId: "stopped", km: 75, abandonedGap: 0,
+    resolve: () => ({ kind: "mechanical", outcome: "time_loss", severity: null, injuryDays: null, timeLossSeconds: 25, helperAssist: false }),
+  }], Object.fromEntries(input.startlist.map(r => [r.rider_id, r])), false, summit);
+  assert.deepEqual(hit.state.finish_descent_regroup?.stopped, prior);
 });
