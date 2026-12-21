@@ -3579,6 +3579,7 @@ export function buildStageRowsAccumulated({ race, stagesSorted, stageIndex, entr
  */
 export async function simulateStageByIndex({
   supabase,
+  stageClaim = null,
   race,
   stageIndex,
   now = new Date(),
@@ -3754,21 +3755,22 @@ export async function simulateStageByIndex({
   const markFinalizeStep = async (name) => {
     if (!resumeEnabled || finalizeDone.includes(name)) return;
     finalizeDone.push(name);
-    await writeFinalizeStateFn(
-      supabase,
-      race.id,
-      buildFinalizeState({ stageIndex, stageNumber, isFinalStage, startedAt: resumedState?.started_at ?? finalizeStartedAt, done: finalizeDone }),
-    );
+    const state = buildFinalizeState({ stageIndex, stageNumber, isFinalStage, startedAt: resumedState?.started_at ?? finalizeStartedAt, done: finalizeDone });
+    if (stageClaim) await stageClaim.checkpoint(state);
+    else await writeFinalizeStateFn(supabase, race.id, state);
   };
   /** Afslutningen af denne etape er i mål → ryd markeringen (NULL = intet i gang). */
   const clearFinalizeState = async () => {
     if (!resumeEnabled) return;
-    await writeFinalizeStateFn(supabase, race.id, null);
+    if (stageClaim) await stageClaim.checkpoint(null);
+    else await writeFinalizeStateFn(supabase, race.id, null);
   };
   /** Kør ét trin hvis det ikke allerede er markeret. Returnerer true hvis det kørte. */
   const runFinalizeStep = async (name, fn) => {
     if (!finalizeSteps.includes(name)) return false;
     if (stepDone(name)) return false;
+    // A resumed worker must still own the stage before starting another step.
+    if (stageClaim) await stageClaim.renew();
     if (isAttemptOnceStep(name) && !(trainingOwnsRecovery && name === 'fatigue')) {
       // Engangs-trin: markér FØR/uanset udfald. `fn` sluger selv sine fejl
       // (fatigue/rest-day/notify er alle best-effort i forvejen).
@@ -3852,6 +3854,7 @@ export async function simulateStageByIndex({
   if (!finalizationPending) {
     // #7733: kun et loeb stemplet ved start har det laaste felt. En laesefejl kaster, saa etapen venter.
     const startedFieldLock = stageIndex > 0 && await readStartedFieldLock7733({ supabase, race }) === true;
+    if (stageClaim) await stageClaim.renew();
     // Finish a durably interrupted press before entrants/abilities are loaded.
     if (trainingOwnsRecovery && !dryRun) await recoverInstantTrainingBeforeStage({
       supabase, raceId: race.id, stageNumber, seasonId: race.season_id,
@@ -3978,13 +3981,13 @@ export async function simulateStageByIndex({
       }
       // #9231 (dirigent 6/12): tomt, fordi udtagne blev taget ud med en afregnet dato =>
       // samme varige aflysning, men med den sande grund ('missed_date').
-      if (persistEntries && trainingOwnsRecovery && settledRemovedAtStart.length && await cancelMissedDate({ supabase, race, now })) {
+      if (persistEntries && trainingOwnsRecovery && settledRemovedAtStart.length && await cancelMissedDate({ supabase, race, now, cancel: stageClaim?.cancel("cancel_race_missed_date") })) {
         return { stageNumber, isFinalStage, cancelled: true, cancelReason: "missed_date", rowsImported: 0, rows: 0, entrants: 0, stages: totalStages };
       }
       // #9205 / #6490 (ejer 5/12, valg A): intet felt ved en rigtig første start =>
       // løbet aflyses varigt (ikke afholdt), i stedet for at fejle hvert minut. Kun
       // når RPC'en accepterer (ingen kørt etape, ingen resultater); ellers som før.
-      if (persistEntries && await cancelEmptyRace({ supabase, race, now })) {
+      if (persistEntries && await cancelEmptyRace({ supabase, race, now, cancel: stageClaim?.cancel("cancel_race_without_field") })) {
         return { stageNumber, isFinalStage, cancelled: true, rowsImported: 0, rows: 0, entrants: 0, stages: totalStages };
       }
       throw new Error(`No start list for race ${race.id}`);
@@ -4016,7 +4019,7 @@ export async function simulateStageByIndex({
         if (releasedStageMayRun({ released, settled, missing })) {
           console.log(`  ▶️ race ${race.id} stage ${stageNumber}: released by owner for ${tickDate}, all starters awaiting reconciliation (#9248)`);
         } else {
-          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now });
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate, settled, now, stageClaim });
           throw new Error(`Race ${race.id} stage ${stageNumber}: date ${tickDate} ${settled > 0 ? `already settled for ${settled} starter(s)` : "closes for settlement"}; race held (#9231)`);
         }
       }
@@ -4125,7 +4128,7 @@ export async function simulateStageByIndex({
       if (stageIndex === 0 && persistEntries && settledRemovedAtStart.length) {
         await removeSettledStarterRows({ supabase, race, removedRows: settledRemovedAtStart, entrants });
       }
-      ({ lockWon, rowsImported } = await applyStageResult(supabase, {
+      ({ lockWon, rowsImported } = await applyStageResult(stageClaim?.resultClient ?? supabase, {
         raceId: race.id,
         stageIndex,
         stageNumber,
@@ -4190,6 +4193,7 @@ export async function simulateStageByIndex({
     // fanger vi den (uændret, jf. #2877) OG lader trinnet stå umarkeret, så en
     // genoptagelse kører det igen i stedet for at lade løbet stå med stale standings.
     if (!stepDone("standings")) {
+      if (stageClaim) await stageClaim.renew();
       let standingsOk = true;
       try {
         await ensureSeasonStandings(race.season_id);
@@ -4334,7 +4338,7 @@ export async function simulateStageByIndex({
           } catch (guardErr) { // best-effort: holdet skrives alligevel; kun alarmens dato og antal mangler
             console.error(`  ⚠️  race ${race.id} stage ${stageNumber}: date lookup for the hold failed: ${guardErr.message}`);
           }
-          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: guard?.tickDate ?? null, settled: guard?.settled ?? null, now });
+          await holdSettledDate({ supabase, race, stageIndex, stageNumber, isFinalStage, tickDate: guard?.tickDate ?? null, settled: guard?.settled ?? null, now, stageClaim });
         }
         if (trainingOwnsRecovery) throw err;
       }
@@ -4524,8 +4528,9 @@ export async function simulateStageByIndex({
   // kan gå galt før dette punkt efterlader status != 'completed' — hvilket er præcis
   // den tilstand både den gamle recovery-sti OG vagten kan se og handle på.
   const __statusFlushRan = await runFinalizeStep("status-flush", async () => {
-  const { error: statusError } = await supabase
-    .from("races")
+  const { error: statusError } = stageClaim
+    ? await stageClaim.complete().then(() => ({ error: null }))
+    : await supabase.from("races")
     .update({ status: "completed", stages_completed: totalStages })
     .eq("id", race.id);
   if (statusError) {

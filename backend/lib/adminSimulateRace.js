@@ -9,7 +9,8 @@
 // N+1-note: getRaceEngineStatus laver 2 count-queries pr. løb. Acceptabel trade-off:
 // sjælden admin-handling, ~10-30 løb pr. sæson — optimer ikke.
 
-import os from "node:os";
+import { tryClaimStage } from "./stageClaim.js";
+export { STAGE_CLAIM_LEASE_MS } from "./stageClaim.js";
 
 import { isRaceEngineV2Enabled, RACE_ENGINE_V2_FLAG_KEY } from "./raceEngineFlag.js";
 import { simulateRace as simulateRaceDefault, simulateStageByIndex as simulateStageByIndexDefault } from "./raceRunner.js";
@@ -27,82 +28,6 @@ function benignHttpError(status, message) {
   const e = httpError(status, message);
   e.benign = true;
   return e;
-}
-
-// #4026: cross-process etape-claim. #2090-guarderne (in-process-flag i cron.js +
-// stale-tick-409'eren nedenfor) lukker ikke vinduet hvor TO backend-instanser
-// (zombie-deploy 20/8) begge naar at laese samme stages_completed og simulere
-// samme etape dobbelt — vinduet er minutter langt (simuleringens varighed).
-// Claimet er atomisk via PK-konflikt paa race_stage_claims(race_id, stage_index):
-// kun det run der vinder INSERT'en (eller CAS-stjaeler en udloebet lease) maa
-// simulere.
-// Lease + steal: et crashet run maa ikke laase etapen for evigt — efter
-// STAGE_CLAIM_LEASE_MS maa et nyt run overtage claimet, men KUN via CAS paa den
-// claimed_at det selv laeste (to samtidige stealere → praecis én vinder).
-// Recovery-stien (finalization-pending, P0 2/7) genbruger final-etapens index og
-// rammer dermed det gamle claim → den venter blot leasen ud (5-min-ticks goer
-// forsinkelsen ligegyldig) i stedet for at kunne dobbeltkoere.
-export const STAGE_CLAIM_LEASE_MS = 15 * 60 * 1000;
-
-async function tryClaimStage(supabase, { raceId, stageIndex, now = new Date() }) {
-  const claimedBy = os.hostname();
-  const { data: inserted, error: insErr } = await supabase
-    .from("race_stage_claims")
-    .upsert(
-      { race_id: raceId, stage_index: stageIndex, claimed_at: now.toISOString(), claimed_by: claimedBy },
-      { onConflict: "race_id,stage_index", ignoreDuplicates: true },
-    )
-    .select("race_id");
-  if (insErr) throw new Error(`race_stage_claims insert: ${insErr.message}`);
-  if (inserted?.length) return { claimed: true };
-
-  const { data: existing, error: exErr } = await supabase
-    .from("race_stage_claims")
-    .select("claimed_at, claimed_by")
-    .eq("race_id", raceId)
-    .eq("stage_index", stageIndex)
-    .maybeSingle();
-  if (exErr) throw new Error(`race_stage_claims read: ${exErr.message}`);
-  // Raekken forsvandt mellem insert og read (et andet run released efter fejl) —
-  // behandl som holdt: naeste tick faar claimet rent i stedet for et kaploeb her.
-  if (!existing) return { claimed: false, heldBy: "unknown" };
-
-  const ageMs = now.getTime() - Date.parse(existing.claimed_at);
-  if (!(ageMs >= STAGE_CLAIM_LEASE_MS)) {
-    return { claimed: false, heldBy: existing.claimed_by ?? "unknown" };
-  }
-
-  // Udloebet lease → CAS-steal: opdater KUN hvis claimed_at stadig er den vi
-  // laeste. Taber vi kapoebet til en anden stealer, matcher filteret 0 raekker.
-  const { data: stolen, error: stealErr } = await supabase
-    .from("race_stage_claims")
-    .update({ claimed_at: now.toISOString(), claimed_by: claimedBy })
-    .eq("race_id", raceId)
-    .eq("stage_index", stageIndex)
-    .eq("claimed_at", existing.claimed_at)
-    .select("race_id");
-  if (stealErr) throw new Error(`race_stage_claims steal: ${stealErr.message}`);
-  if (stolen?.length) return { claimed: true };
-  return { claimed: false, heldBy: existing.claimed_by ?? "unknown" };
-}
-
-// Best-effort release ved simuleringsfejl, saa naeste tick kan retry'e straks i
-// stedet for at vente leasen ud. Fejler sletningen, gaelder leasen — aldrig kast.
-async function releaseStageClaim(supabase, { raceId, stageIndex }) {
-  try {
-    const { error } = await supabase
-      .from("race_stage_claims")
-      .delete()
-      .eq("race_id", raceId)
-      .eq("stage_index", stageIndex);
-    if (error) {
-      console.error(`race_stage_claims release fejlede (lease-udloebet daekker): ${error.message}`);
-    }
-  } catch (err) {
-    // best-effort: release maa aldrig skygge for den oprindelige sim-fejl —
-    // fejler sletningen, overtager 15-min-leasen blot retry-ansvaret.
-    console.error(`race_stage_claims release kastede (lease-udloebet daekker): ${err.message}`);
-  }
 }
 
 export async function getRaceEngineStatus({ supabase }) {
@@ -322,21 +247,22 @@ export async function runAdminSimulateStage({
     }
     try {
       return await simulateStageByIndex({
-        supabase,
+        stageClaim: claim,
+        supabase: claim.client,
         race,
         stageIndex,
         dryRun,
         runSource, // 'scheduler' fra cron → tælles i daglig cap (FIX 4); null = admin/manuel
-        ensureSeasonStandings,
-        updateStandings,
-        notifyDiscord,
-        notifyInApp,
-        notifyStageInApp,
+        ensureSeasonStandings: claim.guardCallback(ensureSeasonStandings),
+        updateStandings: claim.guardCallback(updateStandings),
+        notifyDiscord: claim.guardCallback(notifyDiscord),
+        notifyInApp: claim.guardCallback(notifyInApp),
+        notifyStageInApp: claim.guardCallback(notifyStageInApp),
       });
     } catch (err) {
       // Simuleringen naaede ikke i maal → frigiv claimet (best-effort), saa
       // naeste tick kan retry'e straks i stedet for at vente leasen ud.
-      await releaseStageClaim(supabase, { raceId: race.id, stageIndex });
+      await claim.release();
       throw err;
     }
   }
