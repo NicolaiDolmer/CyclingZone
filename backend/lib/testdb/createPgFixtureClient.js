@@ -28,6 +28,10 @@ export function createPgFixtureClient(db, { calls = [], errors = [], rpcQueries 
       return query;
     };
     function projection() {
+      if (columns === "*, board_profiles(*)") {
+        assert.equal(table, "teams");
+        return "t.*, (SELECT jsonb_agg(b) FROM board_profiles b WHERE b.team_id = t.id) AS board_profiles";
+      }
       if (columns === "*, team:team_id(*)") {
         assert.equal(table, "season_standings");
         return "t.*, (SELECT to_jsonb(team) FROM teams team WHERE team.id = t.team_id) AS team";
