@@ -854,8 +854,11 @@ En tredje gate (auktions-adgang for nye konti, #3134) er fjernet i #7336; dens
 
 ### 11.5 Gæld og pause
 
-- **`transfer_frozen`**: et hold hvis gæld overstiger divisionens loft kan ikke handle
-  overhovedet (`api.js:903-912`).
+- **Dækkede køb (#9670).** Et hold kan byde, ændre sit autobud og købe en rytter,
+  også ved gæld over loftet eller gentagne nødlån. Det gælder ligeledes ved en
+  eksisterende `transfer_frozen`-markering. Dækning efter reservationer, kontospærring
+  (`is_frozen`), markedspause og øvrige uafhængige krav gælder fortsat.
+  `transfer_frozen` begrænser stadig nye salgsopslag og lån.
 - **Markeds-pause** (`marketPause.js`): tre niveauer `none`/`auctions`/`all`. Ved genstart
   skubbes alle auktioners `calculated_end` frem med pausens varighed, så budgivere beholder
   deres resttid (`shiftCalculatedEnd`, `:31-36`). Målt 30/8: `market_pause_level = 'none'`.
@@ -913,8 +916,8 @@ Issuet er stadig åbent med `needs-decision`. Der findes ingen gebyr-kode i
 droppet (#1994, `betaResetService.js:435`, `exportPopulationSnapshot.js:246`). Verificeret
 mod prod 30/8: de eneste lån-tabeller er `loans` og `loan_config`.
 
-Pengelånenes eneste kobling til markedet: de fastsætter købekraft, og
-`transfer_frozen` (§11.5) spærrer handel når gælden overstiger divisionens loft. Satser og
+Lån påvirker holdets købekraft. Gældsmarkeringen begrænser stadig nye
+salgsopslag og lån (§11.5). Satser og
 lofter hører til [`ECONOMY_RULES.md`](ECONOMY_RULES.md); de er læst i `loan_config` og
 gentages ikke her.
 

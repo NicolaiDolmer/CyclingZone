@@ -154,7 +154,7 @@ async function snapshot(db) {
     riders: await rows("SELECT id, team_id FROM riders ORDER BY id"),
     loans: await rows("SELECT id, status, amount_remaining, accrued_interest, last_interest_season_id, last_interest_amount, seasons_remaining FROM loans ORDER BY id"),
     journal: await rows("SELECT team_id, type, amount, idempotency_key, before_balance, after_balance FROM finance_transactions ORDER BY team_id, type, before_balance, amount, idempotency_key"),
-    messages: await rows("SELECT user_id, type, title, message, metadata, season_cutover_key FROM notifications WHERE type = 'board_critical' ORDER BY user_id, type"),
+    messages: await rows("SELECT user_id, type, title, message, metadata, season_cutover_key FROM notifications WHERE type = 'board_critical' ORDER BY user_id, type, season_cutover_key"),
   };
 }
 
@@ -269,4 +269,86 @@ test("#9566 season start resumes with the same debt decisions and journal", asyn
   const unknown = await snapshot(db);
   await assert.rejects(run(db), /Missing or invalid booked interest/);
   assert.deepEqual(await snapshot(db), unknown);
+});
+
+test("#9670 covered purchases settle after uninterrupted and resumed payroll", async (t) => {
+  const { setupPurchases, purchase } = await import("./__fixtures__/coveredPurchase9670.js");
+  const { loadLoanBlock } = await import("./loanAvailability.ts");
+  const db = await database(t);
+  await setup(db);
+  await setupPurchases(t, db, sql);
+  const one = async (q, params = []) => (await db.query(q, params)).rows[0];
+  const seller = id(401), buyer = id(3), rider = id(402), deal = id(403);
+  const reserve = 100;
+  const team = () => one("SELECT * FROM teams WHERE id=$1", [buyer]);
+  const start = () => db.query(`INSERT INTO auctions(id,rider_id,seller_team_id,current_bidder_id,status,current_price,starting_price)
+    VALUES ($1,$2,$3,$3,'active',$4,$4)`, [id(405), id(404), buyer, reserve]);
+  const history = [
+    { breach: false, emergencies: 0 }, { breach: true, emergencies: 0 },
+    { breach: false, emergencies: 1 }, { breach: false, emergencies: 2 },
+    { breach: true, emergencies: 2 },
+  ];
+  for (const { breach, emergencies } of history) {
+    const prepare = async () => {
+      await db.exec("TRUNCATE auctions, auction_proxy_bids, auction_bids");
+      await seed(db);
+      if (!breach) await db.query("UPDATE loans SET amount_remaining = 23 WHERE id=$1", [buyer]);
+      if (emergencies) {
+        await db.query("UPDATE loans SET loan_type='emergency' WHERE id=$1", [buyer]);
+        if (emergencies === 2) await db.query(`INSERT INTO loans
+          (id, team_id, loan_type, principal, amount_remaining, status, season_id, interest_rate)
+          VALUES ($1,$2,'emergency',5,5,'active',$3,0)`, [id(407), buyer, season]);
+      }
+      if (breach || emergencies) await db.query("UPDATE teams SET transfer_frozen=true WHERE id=$1", [buyer]);
+    };
+    await prepare();
+    const { commits } = await run(db);
+    const reference = await snapshot(db);
+    for (const resume of [false, true]) {
+      if (resume) {
+        await prepare();
+        // Stop after persisting the escalation, before logging its notice.
+        const stop = emergencies === 2 ? commits - (breach ? 3 : 2) : commits - 1;
+        await assert.rejects(run(db, stop), /interrupted after commit/);
+        await run(db);
+        await run(db);
+        assert.deepEqual(await snapshot(db), reference);
+      }
+      const before = await team();
+      assert.equal(before.debt_breach_streak, Number(breach));
+      assert.equal(before.emergency_loan_streak, emergencies === 2 ? 2 : 0);
+      assert.equal(before.transfer_frozen, breach || emergencies === 2);
+      assert.equal(reference.messages.length, Number(breach) + Number(emergencies === 2));
+      if (before.transfer_frozen) {
+        const block = await loadLoanBlock({ supabase: createPgFixtureClient(db), team: before, now });
+        assert.equal(block.code, breach ? "error.loanTeamFrozenDebt" : "error.loanTeamFrozenEmergency");
+      }
+      await db.query("INSERT INTO teams(id,balance) VALUES ($1,0)", [seller]);
+      await db.query(`INSERT INTO riders(id,team_id,squad,birthdate)
+        VALUES ($1,$2,'senior','2000-01-01'),($3,NULL,'senior','2000-01-01')`, [rider, seller, id(404)]);
+      await db.query("UPDATE teams SET is_frozen=true WHERE id=$1", [buyer]);
+      await assert.rejects(start(), /team_transfer_frozen_9390/);
+      await db.query("UPDATE teams SET is_frozen=false WHERE id=$1", [buyer]);
+      await start();
+      const available = before.balance - reserve;
+      const buy = amount => purchase(db, { rider, seller, buyer, deal, amount, now });
+      const balances = async () => one(`SELECT
+        (SELECT team_id FROM riders WHERE id=$1) AS owner,
+        (SELECT balance FROM teams WHERE id=$2) AS buyer,
+        (SELECT balance FROM teams WHERE id=$3) AS seller,
+        (SELECT count(*)::int FROM finance_transactions WHERE related_entity_id=$4) AS entries`,
+      [rider, buyer, seller, deal]);
+      const untouched = { owner: seller, buyer: before.balance, seller: 0, entries: 0 };
+      assert.ok(available > 0);
+      assert.equal((await buy(before.balance + 1)).status, "buyer_insufficient_balance");
+      assert.equal((await buy(available + 1)).status, "buyer_insufficient_balance");
+      assert.deepEqual(await balances(), untouched);
+      assert.equal((await buy(available)).payment_handled, true);
+      assert.deepEqual(await balances(), { owner: buyer, buyer: reserve, seller: available, entries: 2 });
+      assert.equal((await buy(available)).status, "rider_state_changed");
+      assert.deepEqual(await balances(), { owner: buyer, buyer: reserve, seller: available, entries: 2 });
+      assert.deepEqual((await snapshot(db)).loans, reference.loans);
+    }
+    t.diagnostic(`#9670 breach=${breach}, emergency history=${emergencies}: both payroll paths settled`);
+  }
 });

@@ -122,6 +122,12 @@ Begge 14/8-specs (`vaerdi-og-loen-fundament-design.md` §5, `oekonomi-designkrit
 
 ## 3. Sponsor, upkeep, gæld, præmie
 
+**Dækkede køb (#9670).** Gæld over loftet og tidligere nødlån, også gentagne,
+må ikke alene forhindre et køb. Bundne midler tæller fortsat ikke som fri dækning.
+Gæld, afdrag, tvangssalg og særskilte regler for nye lån og salgsopslag består.
+Se [markedsreglerne §11.5](TRANSFER_MARKET_RULES.md#115-gæld-og-pause).
+Ved genoptagelse har en eskalering efter nødlån sin egen beskednøgle pr. hold og sæson.
+
 **Genoptaget sæsonstart (#9566).** Ved gældskontrollen tæller tidligere sæsoners
 renter med. Den aktuelle sæsons bogførte rente holdes udenfor, også når en
 tidligere kørsel har bogført den eller et automatisk afdrag har indfriet lånet.

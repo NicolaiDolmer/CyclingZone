@@ -1093,6 +1093,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     ? await deriveStreakFn(supabaseClient, team.id, seasonId)
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
+  const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
   if (emergencyLoanStreakChanged) {
     const { error: streakUpdateError } = await supabaseClient
       .from("teams")
@@ -1111,11 +1112,12 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #2976: notifikationen må ikke kunne vælte payroll for de resterende hold.
     // Pengene (nødlånet) er allerede bogført og frysningen allerede skrevet på
     // dette punkt, så en throw redder ingenting.
-    // #9543 · En genkørsel med samme tæller sender ikke beskeden igen.
-    if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
+    // A restart can see the saved streak before its notice was delivered.
+    // Once the season-resume migration is present, let the inbox key decide.
+    if (emergencyLoanStreakChanged || resumeDebt) await notifyManagerSafe(team.id, "board_critical",
       "The board freezes transfers",
       `Your team has needed an emergency loan ${emergencyLoanStreak} seasons in a row. The board freezes transfers until your finances stabilize.`,
-      { supabase: supabaseClient },
+      { supabase: supabaseClient, debtCutoverKey: resumeDebt ? `emergency:${seasonId}:${team.id}` : null },
       {
         titleCode: "notif.emergencyLoanEscalation.title",
         titleParams: {},
@@ -1148,7 +1150,6 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     //     createLoan) måles fortsat på den rå gæld, så ingen kan låne sig over
     //     loftet. Kun STRAFFEN (fryse + tvangssalg) bruger det rente-eksklusive
     //     mål, fordi man ikke bør straffes for motorens egen kapitalisering.
-    const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
     const prior = resumeDebt && team.debt_breach_streak > 0
       ? await readSeasonSales(supabaseClient, team, seasonId)
       : { sales: [], paid: 0, proceeds: 0 };

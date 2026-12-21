@@ -217,18 +217,37 @@ for (const { action, seed: seedRow, after: expectedAfter } of CASES) {
 
 // ── Nyt tilbud (POST /transfers/offer) ─────────────────────────────────────────
 
-async function postOffer(body) {
-  const layer = router.stack.find((l) => l.route?.path === "/transfers/offer" && l.route.methods.post);
+async function postOffer(body, team = TEAM, path = "/transfers/offer", method = "post") {
+  const layer = router.stack.find((l) => l.route?.path === path && l.route.methods[method]);
   const res = {
     code: 200, body: null,
     status(c) { this.code = c; return this; },
     json(b) { this.body = b; return this; },
     set() { return this; },
   };
-  await layer.route.stack.at(-1).handle({ team: { ...TEAM, balance: RICH_BALANCE }, user: USER, body, params: {}, headers: {}, query: {} }, res);
+  await layer.route.stack.at(-1).handle({ team: { ...team, balance: RICH_BALANCE }, user: USER, body, params: {}, headers: {}, query: {} }, res);
   return res;
 }
 const allOffers = async () => (await db.query("SELECT offer_amount, status, round, buyer_team_id, seller_team_id FROM transfer_offers")).rows;
+
+test("#9670: debt markers do not block acquiring a rider, listing and borrowing keep their own restrictions", async () => {
+  const marked = { ...TEAM, transfer_frozen: true, debt_breach_streak: 1, emergency_loan_streak: 2 };
+  for (const path of ["/transfers", "/finance/loans"]) {
+    const blocked = await postOffer({}, marked, path);
+    assert.equal(blocked.code, 403);
+    assert.equal(blocked.body.errorCode, "team_transfer_frozen");
+  }
+  for (const [path, method] of [["/auctions/:id/bid", "post"], ["/auctions/:id/proxy", "patch"], ["/transfers/swaps", "post"]]) {
+    const unmarked = await postOffer({}, TEAM, path, method);
+    assert.equal(unmarked.code, 400);
+    const attempt = await postOffer({}, marked, path, method);
+    assert.equal(attempt.code, unmarked.code);
+    assert.deepEqual(attempt.body, unmarked.body);
+  }
+  const offered = await postOffer({ rider_id: RIDER.id, offer_amount: 1200 }, marked);
+  assert.equal(offered.code, 201);
+  assert.deepEqual(await allOffers(), [{ offer_amount: 1200, status: "pending", round: 1, buyer_team_id: TEAM.id, seller_team_id: OTHER_TEAM }]);
+});
 
 test("nyt tilbud: et for stort eller skaevt beloeb giver 400 og opretter ingen raekke", async () => {
   for (const amount of [SENTRY_AMOUNT, 2_147_483_648, MAX_MONEY_AMOUNT + 1, "5.7"]) {
