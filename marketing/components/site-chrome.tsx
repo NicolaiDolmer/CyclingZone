@@ -8,6 +8,7 @@
 
 import { buttonClass } from "./landing/button-styles";
 import { AppLink } from "./app-link";
+import { guidePaths } from "./guide-copy";
 import enLanding from "../locales/en/landing.json";
 import daLanding from "../locales/da/landing.json";
 
@@ -21,6 +22,7 @@ type Lang = "en" | "da";
 // (${APP}), da disse sider ikke selv kender frontendens router.
 const EXPLORE_LINKS: Array<{ key: keyof typeof enLanding.footer.explore; en: string; da: string }> = [
   { key: "howItWorks", en: "/how-it-works", da: "/da/saadan-fungerer-det" },
+  { key: "starterGuide", ...guidePaths },
   { key: "compare", en: "/pro-cycling-manager-alternative", da: "/da/pro-cycling-manager-alternativ" },
   { key: "help", en: `${APP}/help`, da: `${APP}/help` },
   { key: "rules", en: `${APP}/rules`, da: `${APP}/rules` },
