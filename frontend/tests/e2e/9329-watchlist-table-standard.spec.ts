@@ -1,8 +1,8 @@
 // #9329 · Ønskelisten på tabelstandarden (TASTE P25, variant B) bag kontakten
-// `tanstack_table_9074`.
+// `table_watchlist_9329`.
 //
 // Slukket: siden tegner den nuværende DataTable, som før.
-// Tændt på computeren: tabellen tegnes af den fælles TanstackDataTable (valgt
+// Tændt på computeren: tabellen tegnes af den fælles StandardDataTable (valgt
 // gennem EngineDataTable) med standardens ramme: overskriften følger siden,
 // navnet står fast til venstre og handlingen til højre, skinnen står i bunden
 // af skærmen, og «Kolonner N/M» åbner kolonnearket.
@@ -41,10 +41,10 @@ const WATCHLIST_ROWS = Array.from({ length: ROW_COUNT }, (_, i) => {
   return { id: `wl-${i}`, note: null, created_at: `2026-06-01T10:${String(i).padStart(2, "0")}:00.000Z`, rider };
 });
 
-async function openWatchlist(page: Page, tableSwitch: boolean) {
+async function openWatchlist(page: Page, tableSwitch: boolean, shared = false) {
   await installNetworkMocks(page);
   await stabilizePage(page);
-  await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: tableSwitch } }));
+  await page.route("**/api/feature-flags", (route) => json(route, { flags: { table_watchlist_9329: tableSwitch, tanstack_table_9074: shared } }));
   await page.route("**/rest/v1/rider_watchlist**", (route) => json(route, route.request().method() === "GET" ? WATCHLIST_ROWS : []));
   await page.route("**/rest/v1/auctions**", (route) => json(route, []));
   await page.route("**/rest/v1/transfer_listings**", (route) => json(route, []));
@@ -62,10 +62,13 @@ const optional = ["potential", ...ABILITY_KEYS, "note", "action"];
 async function showExtras(page: Page) {
   await page.getByTestId("table-columns-open").click();
   const sheet = page.getByRole("dialog");
-  for (const name of ["Niveau", "Evner", "Ønskeliste"]) {
-    const group = sheet.locator("section", { has: page.getByRole("heading", { name, exact: true }) });
-    await group.getByRole("button", { name: "Vis alle" }).click();
+  expect(await sheet.getByTestId("columns-hidden").locator("[data-panel-key]").evaluateAll(items =>
+    items.map(item => item.getAttribute("data-panel-key"))
+  )).toEqual(optional);
+  for (const group of ["level", "abilities", "list"]) {
+    await sheet.locator(`#columns-${group}-show`).click();
   }
+  await sheet.locator('[data-panel-key="action"] [data-act="show"]').click();
   await page.keyboard.press("Escape");
   await expect(page.locator("thead th")).toHaveCount(14 + ABILITY_KEYS.length);
 }
@@ -88,16 +91,24 @@ test.describe("computer", () => {
     expect(await firstNames(page, 2)).toEqual(["Jens Foxtrot 30", "Ivar Echo 29"]);
   });
 
-  test("tændt kontakt: ønskelistens tabel tegnes af TanstackDataTable, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
+  test("den fælles kontakt alene bevarer ønskelistens gamle tabel", async ({ page }) => {
+    await openWatchlist(page, false, true);
+    await expect(page.locator("[data-table-engine], [data-table-frame]")).toHaveCount(0);
+    await expect(page.getByTestId("table-columns-open")).toHaveCount(0);
+    await expect(page.locator("thead th")).toHaveCount(14 + ABILITY_KEYS.length);
+    await expect(page.locator("tbody tr")).toHaveCount(ROW_COUNT);
+  });
+
+  test("tændt kontakt: ønskelistens tabel tegnes af StandardDataTable, ikke den gamle DataTable eller en håndbygget tabel", async ({ page }) => {
     await openWatchlist(page, true);
-    // Kun TanstackDataTable sætter data-table-engine="tanstack" på sin rod, og
+    // Kun StandardDataTable sætter data-table-engine="standard" på sin rod, og
     // kun dens ramme (TableFrame) sætter data-table-frame. Den gamle DataTable
     // og en håndbygget tabel har ingen af delene.
-    const engine = page.locator('[data-table-engine="tanstack"]');
+    const engine = page.locator('[data-table-engine="standard"]');
     await expect(engine).toHaveCount(1);
     await expect(page.locator("table")).toHaveCount(1);
     await expect(engine.locator("[data-table-frame] table")).toHaveCount(1);
-    expect(await page.locator("table").evaluateAll((tables) => tables.filter((table) => !table.closest('[data-table-engine="tanstack"]')).length)).toBe(0);
+    expect(await page.locator("table").evaluateAll((tables) => tables.filter((table) => !table.closest('[data-table-engine="standard"]')).length)).toBe(0);
     await expect(engine.locator("tbody tr")).toHaveCount(ROW_COUNT);
     // Rækkerne bærer TanStack-rækkemodellens indeks.
     await expect(engine.locator("tbody tr[data-row-index]")).toHaveCount(ROW_COUNT);
@@ -135,9 +146,9 @@ test.describe("computer", () => {
     const off = await completeHeaders();
     expect(off).toEqual(["Nation", "Rytter", "compare", "star", "Rating", "Hold", "Status", "Alder", "Naturlig rolle", "Værdi", "Løn"]);
 
-    await page.route("**/api/feature-flags", route => json(route, { flags: { tanstack_table_9074: true } }));
+    await page.route("**/api/feature-flags", route => json(route, { flags: { table_watchlist_9329: true } }));
     await page.reload();
-    await expect(page.locator("[data-table-engine=tanstack] tbody tr")).toHaveCount(ROW_COUNT);
+    await expect(page.locator("[data-table-engine=standard] tbody tr")).toHaveCount(ROW_COUNT);
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await expect(page.locator("thead th")).toHaveCount(off.length);
     expect(await completeHeaders()).toEqual(off);
@@ -160,14 +171,10 @@ test.describe("computer", () => {
     await expect(open).toContainText(`${total}/${total}`);
     await open.click();
     const sheet = page.getByRole("dialog");
-    for (const group of ["Rytter", "Niveau", "Økonomi", "Evner", "Ønskeliste"]) {
-      await expect(sheet.getByRole("heading", { name: group, exact: true })).toBeVisible();
-    }
-    await sheet.getByRole("button", { name: "Løn", exact: true }).click();
+    await expect(sheet.locator('[data-panel-key="rider"] [data-act="hide"]')).toHaveCount(0);
+    await sheet.locator('[data-panel-key="salary"] [data-act="hide"]').click();
     await expect(page.getByRole("columnheader", { name: /^Løn/ })).toHaveCount(0);
-    const abilities = sheet.locator("section", { has: page.getByRole("heading", { name: "Evner", exact: true }) });
-    await abilities.getByRole("button", { name: "Skjul alle" }).click();
-    await sheet.getByRole("button", { name: "Rytter", exact: true }).click({ force: true });
+    await sheet.locator("#columns-abilities-hide").click();
     await expect(open).toContainText(`${total - 1 - ABILITY_KEYS.length}/${total}`);
     await page.keyboard.press("Escape");
     const headers = await headerTexts(page);
@@ -189,7 +196,7 @@ test.describe("computer", () => {
       const scroller = table.parentElement!;
       const rows = [...document.querySelectorAll("tbody tr")];
       const first = rows[0];
-      const name = first.querySelector("td.sticky.left-0")!;
+      const name = first.querySelector('[data-cell="name"]')!;
       const action = first.lastElementChild!;
       const railEl = document.querySelector("[data-table-rail]")!;
       const box = (el: Element) => el.getBoundingClientRect();
@@ -216,17 +223,17 @@ test.describe("computer", () => {
     expect(start.pageWidthOverflow).toBeLessThanOrEqual(0);
     // Skinnen står i bunden af skærmen, selv om tabellens bund er længere nede.
     expect(Math.round(start.railBottom)).toBe(viewport.height);
-    // Lave rækker: alle ens, og højst 37 px (den fælles tabels dense-celle).
+    // Lave rækker: alle ens, og 33 px i standardtabellen.
     expect(start.rowHeights.length).toBeGreaterThan(0);
     expect(start.twoRoleHeights.length).toBeGreaterThan(0);
     expect(new Set(start.rowHeights.map((h) => Math.round(h))).size).toBe(1);
-    expect(start.rowHeights[0]).toBeLessThanOrEqual(37);
+    expect(start.rowHeights[0]).toBe(33);
 
     // Vandret rul med skinnen: navnet bliver til venstre, handlingen til højre.
     await rail.evaluate((el) => { el.scrollLeft = 500; });
     await expect.poll(async () => (await measure()).scrollLeft).toBe(500);
     const scrolled = await measure();
-    expect(Math.round(scrolled.nameLeft)).toBe(Math.round(scrolled.scrollerLeft));
+    expect(Math.round(scrolled.nameLeft)).toBe(Math.round(start.nameLeft));
     expect(Math.round(scrolled.actionRight)).toBe(Math.round(scrolled.scrollerRight));
 
     // Lodret rul af siden: overskriften står fast i toppen, skinnen i bunden.
@@ -252,10 +259,10 @@ test.describe("computer", () => {
       return json(route, { prefs: {}, available: true });
     });
     await page.getByTestId("table-columns-open").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Løn", exact: true }).click();
+    await page.getByRole("dialog").locator('[data-panel-key="salary"] [data-act="hide"]').click();
     await expect.poll(() => puts.length).toBeGreaterThan(0);
     expect(puts.at(-1)).toEqual({
-      prefs: { table_hidden_columns_watchlist: ["potential", "salary", ...optional.slice(1)].join(",") },
+      prefs: { table_hidden_columns_watchlist: "salary" },
       expected: { table_hidden_columns_watchlist: null },
     });
   });
@@ -272,20 +279,20 @@ test.describe("computer", () => {
       return json(route, { ok: true });
     });
     await page.getByTestId("table-columns-open").click();
-    await page.getByRole("dialog").getByRole("button", { name: "Alder", exact: true }).click();
+    await page.getByRole("dialog").locator('[data-panel-key="age"] [data-act="hide"]').click();
     await expect.poll(() => puts.length).toBe(2);
     expect(puts[1]).toEqual({
       prefs: { table_hidden_columns_watchlist: "age,salary" },
       expected: { table_hidden_columns_watchlist: "salary" },
     });
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("table-columns-open")).toContainText("29/31");
+    await expect(page.getByTestId("table-columns-open")).toContainText("9/31");
     await expect(page.getByRole("columnheader", { name: /^(Løn|Alder)/ })).toHaveCount(0);
   });
 
   test("tændt kontakt: søg og filtre står i tabellens titellinje og bliver stående, når intet passer", async ({ page }) => {
     await openWatchlist(page, true);
-    const frame = page.locator('[data-table-engine="tanstack"]');
+    const frame = page.locator('[data-table-engine="standard"]');
     const titleBar = frame.getByTestId("table-title-bar");
     await expect(titleBar).toBeVisible();
     await expect(titleBar.getByTestId("filter-name")).toBeVisible();
@@ -388,7 +395,7 @@ test.describe("telefon", () => {
     await expect.poll(() => headerTexts(page)).toEqual(selected);
     const off = await snapshot(page);
 
-    await page.route("**/api/feature-flags", (route) => json(route, { flags: { tanstack_table_9074: true } }));
+    await page.route("**/api/feature-flags", (route) => json(route, { flags: { table_watchlist_9329: true } }));
     await page.route("**/api/me/ui-prefs", (route) => json(route, {
       prefs: { table_hidden_columns_watchlist: "salary,value" }, available: true,
     }));
