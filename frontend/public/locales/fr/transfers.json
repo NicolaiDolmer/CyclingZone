@@ -410,5 +410,14 @@
     "all": "Toutes les annonces",
     "mine": "Mes annonces",
     "others": "Autres managers"
+  },
+  "marketColumns": {
+    "groups": {
+      "rider": "Coureur",
+      "level": "Niveau",
+      "economy": "Économie",
+      "abilities": "Aptitudes",
+      "action": "Action"
+    }
   }
 }
