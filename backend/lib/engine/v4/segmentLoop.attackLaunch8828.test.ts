@@ -4,7 +4,10 @@ import { simulateStageV4 } from "./index.ts";
 import { DEFAULT_MECHANIC_HOOKS, runSegmentLoop } from "./segmentLoop.ts";
 import { digestOf, frozenField } from "./testUtils/oldRevisionDigests6199.ts";
 import { RACE_V4_TUNING } from "./tuning.ts";
-import type { StageInput, TimelineEvent } from "./types.ts";
+import type { RngForFn, StageInput, TimelineEvent } from "./types.ts";
+import { incidentHook } from "./mechanics/incidents.ts";
+import { teamPlayHook } from "./mechanics/teamPlay.ts";
+import { passagesHook } from "./mechanics/bonusSeconds.ts";
 import { stageLoadV2 } from "../../conditionModelV2.js";
 import { splitGroup } from "./groups.ts";
 import { descentHook } from "./mechanics/descent.ts";
@@ -461,4 +464,119 @@ test("finale på nedkørsel: et nyt gruppe-id nulstiller ikke loftet fra toppen"
   assert.deepEqual(book[String(event.params.group_id)], { topGapSeconds: gap, closedSeconds: cap });
   assert.deepEqual(book.rear, book[String(event.params.group_id)]);
   assert.equal(loop.state.groups.find(g => g.rider_ids.includes(a))?.gap_seconds, gap - cap);
+});
+
+function forcedDescent(id: string, km: number, kind: "crash" | "mechanical" | "descent", attack = true) {
+  const input = descentFinale(55, 80, attack);
+  input.startlist = input.startlist.filter(r => [a, b].includes(r.rider_id));
+  if (kind === "descent") {
+    input.route.segments[1] = { kind: "descent", from_km: 55, to_km: 80, technicality: 3 };
+    for (const rider of input.startlist) rider.abilities.descending = rider.rider_id === id ? 98 : 20;
+  }
+  const stream = kind === "descent" ? "descent_incident" : "incident";
+  const draws: string[] = [];
+  const rngFor: RngForFn = (name, rider) => {
+    const values = name === stream && rider === id ? [0, (km - 55) / 25] : [];
+    return () => {
+      draws.push(name + "/" + rider);
+      const low = (name === "incident_kind" && kind === "mechanical") || name === stream + "_severity";
+      return values.shift() ?? (low ? 0 : 0.999);
+    };
+  };
+  const loop = runSegmentLoop(input, {
+    ...DEFAULT_MECHANIC_HOOKS,
+    incidents(state, ctx) {
+      return ctx.segment.kind === "descent" ? incidentHook(state, { ...ctx, rngFor }) : { state, events: [] };
+    },
+    descent(state, ctx) {
+      return descentHook(state, { ...ctx, rngFor });
+    },
+  });
+  assert.equal(draws.filter(d => d === stream + "/" + id).length, 2);
+  assert.deepEqual(loop.state.stage_incidents?.map(i => [i.rider_id, i.km, i.outcome]),
+    [[id, km, kind === "mechanical" ? "time_loss" : "abandoned"]]);
+  return loop;
+}
+
+for (const [id, kind] of [[a, "crash"], [b, "crash"], [a, "mechanical"], [b, "descent"]] as const) {
+  test("uheld før eller ved passagen for " + id + " (" + kind + ") fjerner afsættet", () => {
+    for (const km of [55, 70]) {
+      const loop = forcedDescent(id, km, kind);
+      assert.deepEqual(starts(loop.timeline), []);
+      assert.equal(loop.state.stage_plan_load_efforts?.[a], "save");
+      assert.deepEqual(loop, forcedDescent(id, km, kind, false));
+    }
+  });
+  test("uheld efter afsættet for " + id + " (" + kind + ") bevarer forsøget", () => {
+    const loop = forcedDescent(id, 75, kind);
+    assert.deepEqual(starts(loop.timeline).map(e => e.km), [70]);
+    assert.equal(loop.state.stage_plan_load_efforts?.[a], "all_out");
+    assert.ok(loop.timeline.findIndex(e => e.type === "incident") > loop.timeline.findIndex(e => e.type === "attack_story"));
+  });
+}
+
+test("indlagte spurter før og ved afsættet afhænger ikke af den senere ordre", () => {
+  function run(attack: boolean) {
+    const input = descentFinale(55, 80, attack);
+    input.startlist = input.startlist.filter(r => [a, b].includes(r.rider_id));
+    for (const rider of input.startlist) {
+      rider.abilities.descending = rider.rider_id === a ? 98 : 20;
+      rider.abilities.sprint = rider.rider_id === a ? 1 : 99;
+    }
+    input.route.waypoints.push(...[60, 70, 75].map((km, index) => ({ kind: "sprint" as const, km, index, name: "S" })));
+    return runSegmentLoop(input, { ...DEFAULT_MECHANIC_HOOKS, passages: passagesHook }).state.stage_passages!;
+  }
+  const control = run(false);
+  const withAttack = run(true);
+  assert.deepEqual(withAttack.map(p => p.km), [60, 70, 75]);
+  assert.deepEqual(withAttack.slice(0, 2), control.slice(0, 2));
+  assert.equal(withAttack[2].results[0].rider_id, a);
+  assert.equal(control[2].results[0].rider_id, b);
+});
+
+test("hjælperen betaler og kaptajnen får læ indtil de skilles", () => {
+  const helper = "t0r2";
+  function run(attack: boolean) {
+    const input = descentFinale(55, 80, attack);
+    input.startlist = input.startlist.filter(r => [a, helper].includes(r.rider_id));
+    let before = 0;
+    const loop = runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      teamPlay(state, ctx) {
+        const result = teamPlayHook(state, ctx);
+        if (ctx.segment.kind === "flat") before = result.state.riders[a].team_cp_factor!;
+        return result;
+      },
+    });
+    return { before, captain: loop.state.riders[a].team_cp_factor!, worker: loop.state.riders[helper].team_cp_factor! };
+  }
+  const { before, captain, worker } = run(true);
+  const control = run(false);
+  assert.ok(captain > before && captain < control.captain);
+  assert.ok(Math.abs(worker - control.worker) < Number.EPSILON * 2);
+});
+
+test("to ulige angribere fra samme sted beholder deres tider ved ombytning af id", () => {
+  function run(strong: string) {
+    const input = descentFinale(55);
+    // Isolér id fra de særskilte dagsformstræk pr. rytter.
+    input.tuning = { ...input.tuning, dayform: { ...input.tuning.dayform, sd: 0, jourSansPBase: 0 } };
+    input.startlist = input.startlist.filter(r => [a, b].includes(r.rider_id));
+    input.orders.push(stagePlanOrderFromRow("team-1", { riders: [{
+      rider_id: b, plan: [{ task: "stay_sheltered" }, { task: "attack", from: { at: "finale" } }],
+      plan_no_long_attack: [{ task: "stay_sheltered" }],
+    }] }, input.rules_revision, () => true)!);
+    for (const rider of input.startlist) {
+      for (const key of Object.keys(rider.abilities) as (keyof typeof rider.abilities)[]) {
+        rider.abilities[key] = rider.rider_id === strong ? 90 : 30;
+      }
+    }
+    const loop = runSegmentLoop(input);
+    assert.equal(starts(loop.timeline).length, 2);
+    return [strong, strong === a ? b : a].map(id =>
+      loop.snapshotFrontSeconds.at(-1)! + loop.state.groups.find(g => g.rider_ids.includes(id))!.gap_seconds);
+  }
+  const times = run(a);
+  assert.deepEqual(run(b), times);
+  assert.ok(times[0] < times[1]);
 });
