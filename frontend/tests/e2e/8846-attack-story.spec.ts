@@ -240,6 +240,32 @@ test("#8846: the summit comes before the measured lead and catch on the same kil
   await expect(rows).toHaveCount(4);
 });
 
+test("#8846: choosing the first crossing hides a later group time and the manager's own split", async ({ page }) => {
+  const slider = await openFilm(page, true, "light", [
+    start,
+    { type: "peloton_splits", km: 22, params: { cause: "other", source_group_id: "peloton-0", group_id: "solo-1",
+      rider_ids: ["r0"], gap_seconds: -3, exact_km: 22, exact_time: 2200 } },
+    { type: "kom_passage", km: 35, params: { exact_km: 35, exact_time: 3500, top: [{ rider_id: "r0", rank: 1 }] } },
+    { type: "gap_update", km: 35, params: { group_id: "solo-1", exact_km: 35, exact_time: 3500, gap_seconds: 0 } },
+    { type: "gap_update", km: 35, params: { group_id: "peloton-0", exact_km: 35, exact_time: 3526, gap_seconds: 26 } },
+    finish,
+  ], "early");
+  await slider.fill("35");
+  const section = page.locator('[data-race-section="race_story"]');
+  const split = section.locator('[data-film-line="split-time"]');
+  const mine = split.locator('[data-split-mine]');
+  await expect(mine).toContainText("North");
+  await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
+  await split.click();
+  await expect(split).toHaveAttribute("aria-current", "step");
+  await expect(mine).toHaveCount(0);
+  await expect(section.getByText("+0:26", { exact: true })).toHaveCount(0);
+  await slider.fill("36");
+  await expect(mine).toContainText("North");
+  await slider.fill("35");
+  await expect(section.getByText("+0:26", { exact: true })).toBeVisible();
+});
+
 test("#8846: no fallback to a guessed start when evidence is missing", async ({ page }) => {
   const slider = await openFilm(page, true, "light", [start, plan, outcome, finish]);
   await slider.fill("100");

@@ -373,7 +373,7 @@ function FilmBody({ story: originalStory, profile, cast, narrative, timelineVers
               {visible.map((l) => (isAttackStoryLine(l)
                 ? <AttackStoryReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} kmLabel={t("stagePageV2.story.kmAt", { km: text.km(l.km) })} onJump={() => jump(l.km, l)} />
                 : isSplitTimeLine(l)
-                ? <SplitTimeReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, l.time == null ? null : { km: l.km, id: l.id, known_time: l.time })} />
+                ? <SplitTimeReportLine key={l.id} line={l} selectedTime={selected?.km === l.km ? knownTime : null} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km, l.time == null ? null : { km: l.km, id: l.id, known_time: l.time })} />
                 : isClimbAttackLine(l)
                 ? <ClimbAttackReportLine key={l.id} line={l} current={current?.id === l.id} cast={cast} text={text} onJump={() => jump(l.km)} />
                 : <ReportLine key={l.id} uniqueExplanations={attackStoryOn === true} line={l} current={current?.id === l.id} text={text} onJump={() => jump(lineReplayKm(l, D || null))} />))}
@@ -473,8 +473,9 @@ function ClimbAttackReportLine({ line, current, cast, text, onJump }: {
 }
 
 /** #8343: en top eller mellemspurt i referatet: hvem der fører, og hvor din bedste ligger. */
-function SplitTimeReportLine({ line, current, cast, text, onJump }: {
+function SplitTimeReportLine({ line, selectedTime, current, cast, text, onJump }: {
   line: V6SplitLine;
+  selectedTime: number | null | undefined;
   current: boolean;
   cast: ReturnType<typeof castFrom>;
   text: ReturnType<typeof useStoryText>;
@@ -499,7 +500,10 @@ function SplitTimeReportLine({ line, current, cast, text, onJump }: {
     ? t("stagePageV2.story.splitLine.firstOver", { name: firstName })
     : "";
   let mine = "";
-  if (mineName && line.myGap) {
+  // Afstanden til vores første rytter kendes først, når han selv er fremme.
+  const ownPassageKnown = selectedTime == null || line.myGap?.inFront ||
+    (line.time != null && line.myGap && Math.round((line.time + line.myGap.gapS) * 100) <= Math.round(selectedTime * 100));
+  if (mineName && line.myGap && ownPassageKnown) {
     mine = line.myGap.inFront || line.myGap.gapS <= 0
       ? t("stagePageV2.story.splitLine.mineFront", { name: mineName })
       : t("stagePageV2.story.splitLine.mineBehind", { name: mineName, gap: formatClock(line.myGap.gapS) });

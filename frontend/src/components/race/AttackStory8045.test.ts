@@ -349,6 +349,11 @@ test("#8846: ved lige store grupper er feltet nærmest fronten i både referat o
   const frames: AttackGroupFrame[] = [];
   const lines = attackStoryFilmLines(events, { ...settings, onGroups: (f) => frames.push(f) });
   const original = replayGroupsAt(story, wholeStageFrames(story), 25, { ...cast, finishers: [] });
+  const earlyRows = mod.attackGroupsAt(story, original, [], 25, 250, cast.mine);
+  assert.deepEqual(earlyRows.map(g => g.groupId), ["solo-1"]);
+  assert.deepEqual(mod.attackGroupsAt(story, original, [], 25, 254, cast.mine), original);
+  assert.deepEqual(mod.attackGroupsAt(story, original, [], 25, null, cast.mine), original);
+  assert.deepEqual(mod.attackGroupsAt(story, original, [], 26, 250, cast.mine), original);
   const groups = mod.attackGroupsAt(story, original, frames, 25, 254, cast.mine);
   assert.deepEqual(groups.map((g) => g.size), [10, 10]);
   assert.equal(groups.find((g) => g.peloton)?.groupId, "solo-1");

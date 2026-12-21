@@ -112,7 +112,13 @@ export function attackStoryFilmLines(events: readonly unknown[] | null | undefin
 export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: AttackGroupFrame[],
   km: number, time: number | null | undefined, mine: ReadonlySet<string>): ReplayGroup[] {
   const frame = frames.findLast((f) => f.km < km || (f.km === km && (time == null || f.time == null || f.time <= time)));
-  if (!frame?.riders.length) return groups;
+  // Et klik på frontens passage må heller ikke vise et senere målt hul
+  // på kortet eller i gruppelisten. Tidligere kendte grupper bevares.
+  const snapshot = time == null ? null : story.snapshots.findLast(s => s.km === km);
+  const later = new Set(snapshot?.groups.filter(g => g.time_s != null && time != null && g.time_s > time
+    && g.gap_source !== "carried").map(g => g.group_id));
+  const visible = (rows: ReplayGroup[]) => later.size ? rows.filter(g => !later.has(g.groupId)) : rows;
+  if (!frame?.riders.length) return visible(groups);
   const members = groupMembersAt(story, km);
   const rows = new Map(groups.map((g) => [g.groupId, g]));
   const unmeasured = new Set<string>();
@@ -141,7 +147,7 @@ export function attackGroupsAt(story: RaceStory, groups: ReplayGroup[], frames: 
   const corrected = [...rows.values()].filter((g) => !unmeasured.has(g.groupId));
   const main = mainGroupId(corrected.map((g) => ({ group_id: g.groupId, size: g.size,
     includes_rest: members.get(g.groupId)?.includesRest ?? false, gap_s: g.gapS })));
-  return corrected.map((g) => ({ ...g, peloton: g.groupId === main }));
+  return visible(corrected.map((g) => ({ ...g, peloton: g.groupId === main })));
 }
 
 // Før curateMoments samler højdepunkter, kender vi stadig handlingens art,
