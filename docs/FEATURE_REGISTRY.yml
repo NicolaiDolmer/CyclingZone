@@ -297,6 +297,17 @@ features:
     verified: 2026-09-25
     note: "Flag on 25/9 kl. 12:23 (ejer-kør) efter udbakken var bevist. Post-verify efter 15-løbene: finalize_state NULL på alle løb."
 
+  - id: race-stage-atomic-resume
+    area: race-engine
+    title_en: Atomic stage write and resume checkpoint
+    title_da: Samlet skrivning af etaperesultat og genoptagelsespunkt
+    state: dormant
+    flag: race_stage_atomic_resume_9615
+    ssot: docs/GAME_INVARIANTS.md
+    epic: 9615
+    verified: 2026-12-21
+    note: "Slukket. Kræver genoptagelig afslutning og RPC i database/2026-12-21-9615-stage-atomic-resume.sql."
+
   - id: academy-drift-kill-switch
     area: economy
     title_en: Youth squad upkeep switch at season change

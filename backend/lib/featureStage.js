@@ -45,6 +45,7 @@ export const FRESH_FLAG_KEYS = Object.freeze(new Set([
   "peak_planner_enabled",
   "race_stage_timeline",
   "race_finalize_resumable_enabled",
+  "race_stage_atomic_resume_9615",
   "day_form_6649",
   "day_words_7725",
   "queen_stage_gap_7236",
