@@ -40,3 +40,14 @@
 | `merge-queue.ps1` STALL | merge-toget står stille | ved stall | Nej | besked | konsol + digest |
 
 Resterende Discord-beskeder til spillerne (resultater, DM) er spillerfunktioner og røres ikke her.
+
+### Databasevagtens reserve (#7659)
+GitHub planlægger et kvartersinterval, men kan springe kørsler over. Efter ejerens aktivering køres
+`node scripts/ops/db-watchdog-reserve.mjs --dispatch` hvert femte minut fra én separat, altid tændt
+scheduler med gh-adgang til Actions på CyclingZone (læs kørsler og start workflow). Uden argument
+er det en tørkørsel. Brug en fast, gennemgået checkout. Fejl ved opslag skal alarmeres hos scheduleren.
+Reserven starter kun main-workflowet, når der i sidste kvarter hverken er en vellykket eller igangværende
+kørsel. Kontrollér både Actions-historik og Sentry-monitorens manglende check-ins efter aktivering.
+Stop reserven ved at deaktivere dens tidsplan. GitHub-planen fortsætter.
+Mindst ti HTTP 522 på mindst to forskellige stier i målevinduet bruger samme api5xx-alarm,
+også ved første måling eller lav samlet fejlandel. Der sendes ingen stinavne.
