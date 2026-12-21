@@ -10,8 +10,8 @@ import {
   Card, EmptyState, ErrorState, Input, Select, Button, SkeletonLines, PodiumIcon, ArrowUpIcon, ArrowDownIcon,
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
-// #9329: tabelstandarden (TASTE P25). Kontakten tanstack_table_9074 vælger motoren.
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+// #9329: tabelstandarden (TASTE P25). Kontakten table_global_rank_9329 vælger motoren.
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
 import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { divColor } from "../lib/divisionColors.js";
@@ -32,7 +32,7 @@ const NAME_CELL = "flex flex-wrap items-center gap-2";
 const NAME_CELL_STANDARD = "flex h-[18px] items-center gap-2 whitespace-nowrap";
 // #9447 (valg A): holdnavnets loft i standardrækken. Målt med mock-data: ved 1024 px
 // var tabellen 28 px bredere end rammen, og pointene blev skåret af. Fra 1100 px er der plads.
-const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-[24rem]";
+const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";
 
 function MovementBadge({ movement, t }) {
   if (movement == null) {
@@ -94,8 +94,10 @@ function GlobalRankBody() {
   // computer følger rækkerne tabelstandarden (tæt række, én linje pr. række).
   // Telefonen er D-047 som i dag, og slukket kontakt er uændret.
   const isMobile = useIsMobileViewport();
-  const tableEngine = useTanstackTableEngine();
-  const standardRows = tableEngine.on && !isMobile;
+  const engine = useTableEngine("global_rank");
+  // Bevar D-047 og det lokale kolonnevalg på telefon, også når bredden skifter.
+  const tableEngine = isMobile ? { ...engine, standard: false, on: false } : engine;
+  const standardRows = tableEngine.standard;
   const [divFilter, setDivFilter] = useState(/** @type {number | typeof DIV_ALL} */ (DIV_ALL));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -136,6 +138,7 @@ function GlobalRankBody() {
   const columns = [
     {
       key: "team",
+      slot: "name",
       header: t("thTeam"),
       sticky: true,
       render: (row) => {
@@ -185,6 +188,10 @@ function GlobalRankBody() {
       render: (row) => <span className="font-bold text-cz-1">{formatNumber(row.global_points)}</span>,
     },
   ];
+  const standardProps = {
+    tableId: "global_rank",
+    columns: columns.map(column => ({ ...column, sheetLabel: column.header })),
+  };
 
   // #9329 (#9447): division og søgning i tabellens ramme, kun med kontakten tændt på computer.
   // Slukket kontakt og telefon beholder filterlinjen over tabellen.
@@ -193,7 +200,6 @@ function GlobalRankBody() {
     ...divCounts.map(({ div, count }) => ({ value: div, label: `${t("division", { n: div })} (${count})` })),
   ];
   const titleBar = standardRows ? {
-    page: "global-rank",
     choices: [{
       key: "division",
       ariaLabel: t("divisionSelectLabel"),
@@ -205,6 +211,8 @@ function GlobalRankBody() {
   } : undefined;
   const emptyState = (
     <EmptyState
+      action={null}
+      description={null}
       icon={<PodiumIcon className="w-8 h-8 text-cz-3" aria-hidden="true" />}
       title={search ? t("noMatch") : t("noData")}
     />
@@ -269,16 +277,12 @@ function GlobalRankBody() {
           </div>}
 
           {filtered.length === 0 && !standardRows ? (
-            <EmptyState
-              icon={<PodiumIcon className="w-8 h-8 text-cz-3" aria-hidden="true" />}
-              title={search ? t("noMatch") : t("noData")}
-            />
+            emptyState
           ) : (
             <>
               <EngineDataTable data-sort-exempt="rangliste: placeringen er selve indholdet"
                 engine={tableEngine}
-                dense={standardRows}
-                virtualize={false}
+                standardProps={standardProps}
                 label={t("title")}
                 columns={columns}
                 rows={pageRows}

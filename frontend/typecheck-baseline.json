@@ -2082,7 +2082,6 @@
     "TS2349": 2
   },
   "src/pages/GlobalRankPage.jsx": {
-    "TS2739": 1,
     "TS2741": 2
   },
   "src/pages/HallOfFamePage.jsx": {
@@ -2487,8 +2486,8 @@
     "TS2345": 1
   },
   "src/preview/scoutingMock.test.js": {
-    "TS18047": 30,
-    "TS2531": 8
+    "TS18047": 24,
+    "TS2531": 3
   },
   "src/preview/seedData.consistency.test.js": {
     "TS18047": 2,

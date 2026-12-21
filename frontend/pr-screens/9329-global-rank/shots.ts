@@ -6,7 +6,7 @@
 //   VITE_PREVIEW_MOCK=1 VITE_SUPABASE_URL=https://cycling-zone-e2e.supabase.co \
 //   VITE_SUPABASE_ANON_KEY=e2e-anon-key npx vite build --outDir <dist-mappe>
 // "foer" bruger samme build med kontakten slukket, "efter" med
-// kontakten tændt (preview-mockens cz_mock_tanstack_table, samme som ?tanstackTable=1).
+// kontakten tændt (preview-mockens ?newTables=global_rank).
 //
 // Preview-mockens egen rangliste har fire hold. Scriptet lægger derfor en opdigtet
 // rangliste med 64 hold oven på mockens fetch (kun i browseren, intet i repoet
@@ -178,10 +178,9 @@ const VIEWS: { key: string; width: number; height: number; themes: ("light" | "d
 
 // Står pointene helt inde i rammen? (højre kant af pointcellen mod rammens højre kant)
 function pointFacts() {
-  const table = document.querySelector('[data-table-engine="tanstack"] table');
+  const table = document.querySelector('[data-table-engine="standard"] table');
   if (!table) throw new Error("Missing TanStack table");
-  let scroller = table.parentElement;
-  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+  const scroller = table.parentElement;
   const cells = [...table.querySelectorAll("tbody tr td:last-child span")];
   if (!scroller) throw new Error("Missing scroller");
   const right = scroller.getBoundingClientRect().right;
@@ -214,13 +213,13 @@ try {
           localStorage.setItem("cz_consent_v1", consent);
           localStorage.setItem("cz_lang", "da");
           localStorage.setItem("cz-theme", th);
-          localStorage.setItem("cz_mock_tanstack_table", on ? "1" : "0");
+          localStorage.setItem("cz-table-standard:global_rank", on ? "1" : "0");
         } catch { /* uden storage vises standarden */ }
       }, { consent: CONSENT, theme, on: VALG_A || STATE === "efter" });
       await ctx.addInitScript(installOverlay, MOCK);
       const page = await ctx.newPage();
       await page.clock.setFixedTime(new Date("2026-12-16T12:00:00Z"));
-      await page.goto(`${base}/standings?tab=global`, { waitUntil: "load" });
+      await page.goto(`${base}/standings?tab=global&newTables=${VALG_A || STATE === "efter" ? "global_rank" : ""}`, { waitUntil: "load" });
       await page.waitForFunction((n) => document.querySelectorAll("table tbody tr").length >= n, MIN_ROWS, { timeout: 30000 });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.waitForTimeout(1200);

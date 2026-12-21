@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// #9329: Verdensranglisten på tabelstandarden (TASTE P25), bag `tanstack_table_9074`.
+// #9329: Verdensranglisten på tabelstandarden (TASTE P25), bag `table_global_rank_9329`.
 // node --test har ingen DOM, så dette er kildevagter (samme mønster som
 // TeamPage.squadTable.test.js). Browserbeviset for begge tilstande står i
 // tests/e2e/9329-global-rank-table-standard.spec.ts.
@@ -15,8 +15,8 @@ const src = readFileSync(join(here, "GlobalRankPage.jsx"), "utf8");
 const code = src.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 test("ranglisten tegnes af den fælles tabel gennem EngineDataTable", () => {
-  assert.match(code, /import \{ EngineDataTable, useTanstackTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
-  assert.match(code, /const tableEngine = useTanstackTableEngine\(\);/);
+  assert.match(code, /import \{ EngineDataTable, useTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
+  assert.match(code, /const engine = useTableEngine\("global_rank"\);/);
   assert.match(code, /<EngineDataTable\b[^>]*?engine=\{tableEngine\}/, "motoren skal gives videre, ellers vælges TanStack aldrig");
   assert.equal(code.match(/<EngineDataTable\b/g)?.length, 1, "siden har præcis én tabel");
 });
@@ -27,6 +27,17 @@ test("kontakten tændt: ingen gammel DataTable og ingen håndbygget tabel ved si
   assert.doesNotMatch(code, /<(?:table|thead|tbody|tr|th|td)\b/, "siden må ikke tegne sin egen tabel");
   assert.doesNotMatch(code, /<Table\b/, "siden må ikke bruge den håndrullede Table-primitiv");
   assert.doesNotMatch(code, /TanstackDataTable/, "TanStack-tabellen vælges kun gennem EngineDataTable");
+});
+
+test("standarden genbruger de tre kolonner og låser kun navn, uden ekstra standardvalg", () => {
+  const columns = code.slice(code.indexOf("const columns = ["), code.indexOf("const standardProps"));
+  assert.deepEqual([...columns.matchAll(/key: "([^"]+)"/g)].map((m) => m[1]), ["team", "division", "score"]);
+  assert.match(columns, /key: "team",\s+slot: "name",\s+header: t\("thTeam"\),\s+sticky: true/);
+  assert.match(columns, /key: "division",\s+header: t\("thDivision"\),\s+fold: true/);
+  assert.doesNotMatch(columns, /defaultHidden/);
+  assert.match(code, /tableId: "global_rank",\s+columns: columns\.map\(column => \(\{ \.\.\.column, sheetLabel: column\.header \}\)\)/);
+  assert.match(code, /standardProps=\{standardProps\}/);
+  assert.doesNotMatch(code, /useTanstackTableEngine|tanstack_table_9074/);
 });
 
 test("ingen egen sortering eller kolonnevisning: ranglisten har fast rækkefølge", () => {
@@ -49,8 +60,8 @@ test("fører- og mig-markering, rækkeklik og sideopdeling går uændret gennem 
 });
 
 test("kontakten slukket er uændret: standardrækken gælder kun med tændt kontakt på computer", () => {
-  assert.match(code, /const standardRows = tableEngine\.on && !isMobile;/);
-  assert.match(code, /dense=\{standardRows\}/, "tætte rækker (dense) må kun slås til af standardRows");
+  assert.match(code, /const standardRows = tableEngine\.standard;/);
+  assert.ok(code.includes("const tableEngine = isMobile ? { ...engine, standard: false, on: false } : engine;"));
   assert.match(code, /className=\{standardRows \? NAME_CELL_STANDARD : NAME_CELL\}/, "navnecellen er kun én linje i standardrækken");
   assert.match(
     code,
@@ -79,7 +90,7 @@ test("division og søgning ligger i tabellens ramme med tændt kontakt på compu
 });
 
 test("valg A (#9447): holdnavnet afkortes kun i standardrækken, med hele navnet i title", () => {
-  assert.ok(code.includes('const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-[24rem]";'));
+  assert.ok(code.includes('const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";'));
   assert.ok(code.includes("<span title={row.name} className={NAME_TRUNCATE}>"));
   assert.match(
     code,

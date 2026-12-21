@@ -37,7 +37,7 @@ function waveSheet() {
   const phone = "390-light-top";
   const boxes = (["foer", "efter"] as const).map((state) => {
     const data = m[state][`${PREFIX}-${desktop}-${state}`];
-    assert.equal(data.motor, state === "foer" ? "datatable" : "tanstack");
+    assert.equal(data.motor, state === "foer" ? "datatable" : "standard");
     assert.deepEqual(data.headers, ["Manager & hold", "Division", "Point"]);
     assert.equal(data.raekker, 50);
     assert.equal(data.clipped, 0, `Afskårne celler (${state})`);
