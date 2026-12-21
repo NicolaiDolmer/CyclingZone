@@ -317,3 +317,26 @@ test("et hjul uden fælles gruppe eller en senere egen stigning er uden virkning
   const simultaneous = local([0], [0]);
   assert.deepEqual(runSegmentLoop({ ...simultaneous, follow_wheel_8828: wheel }), runSegmentLoop(simultaneous));
 });
+
+test("5, 6 og 8: betalt hjul kan tømme reserven før egen ordre i den fulde motor", () => {
+  const input = closePair();
+  input.route.segments[0].to_km = input.route.segments[1].from_km = 39;
+  const rider = input.startlist.find(r => r.rider_id === b)!;
+  // En fiktiv rytter med lille reserve. Ingen indgreb i tilstanden undervejs.
+  rider.abilities = { ...rider.abilities, acceleration: 1, punch: 1, sprint: 1 };
+  const save: StageInput = { ...input, heavy_legs_8828: { [b]: "save" } };
+  const withoutWheel = simulateStageV4(save);
+  const withWheel = simulateStageV4({ ...save, follow_wheel_8828: wheel });
+  const despite = simulateStageV4({ ...input, heavy_legs_8828: { [b]: "attempt" }, follow_wheel_8828: wheel });
+
+  const ids = (out: typeof withWheel) => starts(out.timeline.events).map(e => e.params.rider_id);
+  assert.deepEqual(ids(withoutWheel), [a, b]);
+  assert.deepEqual(ids(withWheel), [a]);
+  assert.deepEqual(ids(despite), [a, b]);
+  assert.deepEqual(withWheel.groupSnapshots.slice(0, 2), despite.groupSnapshots.slice(0, 2));
+  const pair = withWheel.groupSnapshots[1].groups.find(g => g.rider_ids.includes(b))!;
+  assert.deepEqual(pair.rider_ids, [a, b]);
+  assert.equal(starts(despite.timeline.events)[1].params.reference_group_id, pair.group_id);
+  assert.equal(withWheel.stage_plan_load_efforts?.[b], "protect");
+  assert.equal(despite.stage_plan_load_efforts?.[b], "all_out");
+});
