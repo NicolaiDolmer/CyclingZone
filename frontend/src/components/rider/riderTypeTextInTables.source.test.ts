@@ -9,17 +9,17 @@ for (const file of ["../ScoutReportsTable.tsx", "../TeamDevelopmentTab.jsx", "..
   test("#9450 stacked phone badge and desktop text in " + file, () => {
     const src = read(file);
     assert.match(src, /const mobile = useIsMobileViewport\(\)/);
-    assert.match(badges(src)[0], /appearance=\{mobile \? "badge" : "text"\} stacked=\{mobile\} wrap=\{!mobile\}/);
+    assert.match(badges(src)[0] ?? "", /appearance=\{mobile \? "badge" : "text"\} stacked=\{mobile\} wrap=\{!mobile\}/);
   });
 }
 
 test("#9450 race cards and training fold-outs retain the default badge", () => {
   for (const file of ["../race/RaceSelectionPanel.jsx", "../training/DevelopmentTabXp.tsx"]) {
-    const [phone, desktop] = badges(read(file));
+    const [phone = "", desktop = ""] = badges(read(file));
     assert.doesNotMatch(phone, /appearance|wrap|stacked/);
     assert.match(desktop, file.includes("RaceSelection") ? /appearance="line"/ : /appearance="text"/);
   }
-  assert.match(badges(read("../planning/SquadTable.tsx"))[0], /appearance="text"/);
+  assert.match(badges(read("../planning/SquadTable.tsx"))[0] ?? "", /appearance="text"/);
 });
 
 test("#9447 scout reports show the secondary role too", () => {
