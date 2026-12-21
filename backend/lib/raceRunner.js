@@ -2090,7 +2090,8 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
 
   const teamByRider = new Map(entries.map((e) => [e.rider_id, e.team_id]));
   if (readStartField && entries.some(e => e.start_rescue_role)) startField = firstStageIds(await readStartField());
-  const roleByRider = effectiveStartRoles(entries, startField);
+  // A later withdrawal cannot change who held the original role at the start.
+  const roleByRider = effectiveStartRoles(startField ? existing : entries, startField);
   const riderIds = entries.map((e) => e.rider_id);
 
   const { data: riders, error: rErr } = await selectInChunks({

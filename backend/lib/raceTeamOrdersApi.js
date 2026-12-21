@@ -327,6 +327,8 @@ export async function getTeamOrdersContext({ supabase, race, teamId }) {
     stages_completed: race.stages_completed ?? 0,
     race_completed: race.status === "completed",
     teamRiderIds: new Set(entries.map((e) => e.rider_id)),
+    // The RPC compares all stored choices, including nonstarters.
+    rawRoleByRider: new Map((entriesRes.data || []).map(e => [e.rider_id, e.race_role ?? null])),
     baseRoleByRider: new Map(entries.map((e) => [e.rider_id, e.race_role ?? null])),
     orders: ordersRes.data || [],
     scheduleByStage,

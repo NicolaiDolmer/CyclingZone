@@ -29,7 +29,7 @@ export function prepareFillStage7864({plan,rolesCtx,ordersCtx,profile,race,coCap
   stagesCompleted:ordersCtx.stages_completed,scheduledAt:ordersCtx.scheduleByStage.get(stage)??null,teamRiderIds:activeIds,profileType:profile.profile_type,now});
  if(!result.ok)invalid(result.errors[0]);
  const {distance_km,profile_type,climbs,sprints}=profile;
- return {stage_number:stage,expected_entries:entrySnapshot7864(rolesCtx.baseRoleByRider),expected_roles:roleSnapshot7864(rolesCtx.overrides,stage),
+ return {stage_number:stage,expected_entries:entrySnapshot7864(rolesCtx.rawRoleByRider),expected_roles:roleSnapshot7864(rolesCtx.rawOverrides,stage),
   roles:roleSnapshot7864(plan.overrides,stage),order:normalizeTeamOrder(plan.order),expected_profile:{distance_km,profile_type,climbs,sprints}};
 }
 

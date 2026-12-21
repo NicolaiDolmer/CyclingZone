@@ -6837,9 +6837,11 @@ router.put("/races/:raceId/stage-roles", requireAuth, marketWriteLimiter, async 
     if (capability.available && scope.stages.length) {
       await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "roles", now: null,
         plans: scope.stages.map((stage_number) => ({ stage_number,
-          expected_entries: entrySnapshot7864(ctx.baseRoleByRider),
-          expected_roles: roleSnapshot7864(ctx.overrides, stage_number),
-          roles: roleSnapshot7864(scope.overrides, stage_number),
+          expected_entries: entrySnapshot7864(ctx.rawRoleByRider),
+          expected_roles: roleSnapshot7864(ctx.rawOverrides, stage_number),
+          // The RPC replaces all team rows. Preserve the nonstarters' original choices.
+          roles: roleSnapshot7864([...scope.overrides,
+            ...ctx.rawOverrides.filter(row => !ctx.teamRiderIds.has(row.rider_id))], stage_number),
         })),
       });
     } else if (!capability.available) {
@@ -6939,7 +6941,8 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     if (!race) return res.status(404).json({ error: "race_not_found" });
 
     const ctx = await getTeamOrdersContext({ supabase, race, teamId: req.team.id });
-    const overrideRows = await loadStageRoleRows({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.baseRoleByRider });
+    const rawOverrides = await loadStageRoleRows({ supabase, raceId: race.id, stageNumber, baseRoleByRider: ctx.rawRoleByRider });
+    const overrideRows = rawOverrides.filter(row => ctx.teamRiderIds.has(row.rider_id));
     // #7003: planen tages kun imod naar flag og revision tillader den.
     const stagePlan = orderHasStagePlan(req.body) && stagePlanRevisionOk(race)
       && Number.isInteger(stageNumber) && stageNumber >= 1 && stageNumber <= ctx.stage_count
@@ -6971,7 +6974,7 @@ router.put("/races/:raceId/team-orders/:stageNumber", requireAuth, marketWriteLi
     if (capability.available) {
       saved = normalizeTeamOrder(req.body);
       await writeTacticsStages7864({ supabase, teamId: req.team.id, raceId: race.id, mode: "orders", now: null,
-        plans: [{ stage_number: stageNumber, expected_entries: entrySnapshot7864(ctx.baseRoleByRider), expected_roles: roleSnapshot7864(overrideRows, stageNumber), order: saved }],
+        plans: [{ stage_number: stageNumber, expected_entries: entrySnapshot7864(ctx.rawRoleByRider), expected_roles: roleSnapshot7864(rawOverrides, stageNumber), order: saved }],
       });
     } else {
       saved = await saveTeamOrder({ supabase, teamId: req.team.id, raceId: race.id, stageNumber, order: req.body, now });

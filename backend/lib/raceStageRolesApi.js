@@ -13,6 +13,7 @@
 // er passeret, og et gem skriver kun de etaper klienten har ændret.
 
 import { VALID_RACE_ROLES, VALID_EFFORTS_FIVE_STEP } from "./raceRoles.js";
+import { readStartRoles, confirmedStartEntries } from "./raceStartRescueRoles.js";
 import { loadAbandonedRiderIds } from "./raceIncidents.js";
 import { buildRouteMatch, ROUTE_MATCH_STAGE_COLUMNS } from "./routeMatch.js"; // #6207
 import { ABILITY_KEYS } from "./raceSimulator.js";
@@ -258,14 +259,13 @@ export function validateStageRoleOverrides({
  */
 // `now` er injicérbart (AGENTS.md regel 16: tests læser aldrig vægur-tiden).
 export async function getStageRolesContext({ supabase, race, teamId, now = new Date() }) {
-  const { data: entries, error: entriesErr } = await supabase
-    .from("race_entries")
-    .select("rider_id, race_role")
-    .eq("race_id", race.id)
-    .eq("team_id", teamId);
+  const { data: stored, error: entriesErr } = await readStartRoles(columns =>
+    supabase.from("race_entries").select(columns).eq("race_id", race.id).eq("team_id", teamId));
   if (entriesErr) throw new Error(`race_entries: ${entriesErr.message}`);
 
-  const riderIds = (entries || []).map((e) => e.rider_id);
+  const rawRoleByRider = new Map((stored || []).map(e => [e.rider_id, e.race_role ?? null]));
+  const entries = await confirmedStartEntries(supabase, stored || []);
+  const riderIds = entries.map(e => e.rider_id);
 
   let ridersById = new Map();
   if (riderIds.length) {
@@ -385,16 +385,17 @@ export async function getStageRolesContext({ supabase, race, teamId, now = new D
     };
   });
 
-  let overrides = [];
-  if (riderIds.length) {
+  let rawOverrides = [];
+  if (rawRoleByRider.size) {
     const { data: overrideRows, error: ovErr } = await supabase
       .from("race_stage_roles")
       .select("stage_number, rider_id, race_role, effort")
       .eq("race_id", race.id)
-      .in("rider_id", riderIds);
+      .in("rider_id", [...rawRoleByRider.keys()]);
     if (ovErr) throw new Error(`race_stage_roles: ${ovErr.message}`);
-    overrides = overrideRows || [];
+    rawOverrides = overrideRows || [];
   }
+  const overrides = rawOverrides.filter(row => riderIds.includes(row.rider_id));
 
   // #6095: etaper hvis start er passeret er laast for skrivning, samme regel som
   // ordrerne (raceTeamOrdersApi.isStageLocked), ogsaa foer stages_completed bumpes.
@@ -421,6 +422,8 @@ export async function getStageRolesContext({ supabase, race, teamId, now = new D
     start_outlook,
     stage_count: race.stages ?? 0,
     riders,
+    rawRoleByRider,
+    rawOverrides,
     overrides,
     teamRiderIds: new Set(riderIds),
     // #4344: basis-rollen pr. rytter (race_entries.race_role) — validatoren
