@@ -106,12 +106,14 @@ export function SiteHeader({
   homePaths,
   howItWorksPaths,
   comparePaths,
+  languagePaths = homePaths,
 }: {
   lang: Lang;
   nav: NavCopy;
   homePaths: PathPair;
   howItWorksPaths: PathPair;
   comparePaths: PathPair;
+  languagePaths?: PathPair;
 }) {
   const navLinks: Array<{ label: string; paths: PathPair }> = [
     { label: nav.home, paths: homePaths },
@@ -148,8 +150,8 @@ export function SiteHeader({
               <LanguageToggle
                 lang={lang}
                 label={nav.languageLabel}
-                hrefEn={homePaths.en === "/" ? "/" : homePaths.en}
-                hrefDa={homePaths.da}
+                hrefEn={languagePaths.en}
+                hrefDa={languagePaths.da}
               />
             </div>
             <AppLink href={`${APP}/login`} className={`${buttonClass({ variant: "ghost", size: "sm" })} whitespace-nowrap`}>
