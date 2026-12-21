@@ -1094,6 +1094,16 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     : (hadSeasonEmergencyLoan ? previousEmergencyLoanStreak + 1 : 0);
   const emergencyLoanStreakChanged = emergencyLoanStreak !== previousEmergencyLoanStreak;
   const resumeDebt = Boolean(seasonId) && Object.hasOwn(team, "debt_breach_was_frozen");
+  async function saveEmergencyLoanStreak() {
+    const { error: streakUpdateError } = await supabaseClient
+      .from("teams")
+      .update({ emergency_loan_streak: emergencyLoanStreak })
+      .eq("id", team.id);
+    throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
+  }
+  // Without keyed notices, preserve the pre-migration checkpoint: a failed
+  // streak write must neither freeze the team nor dispatch an unkeyed notice.
+  if (emergencyLoanStreakChanged && !resumeDebt) await saveEmergencyLoanStreak();
   if (emergencyLoanStreak >= EMERGENCY_LOAN_ESCALATION_STREAK) {
     const { error: freezeError } = await supabaseClient
       .from("teams")
@@ -1105,7 +1115,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     // #2976: notifikationen må ikke kunne vælte payroll for de resterende hold.
     // Pengene (nødlånet) er allerede bogført og frysningen allerede skrevet på
     // dette punkt, så en throw redder ingenting.
-    // Record the streak only after the keyed notice. A retry in between reuses
+    // With the migration, save the streak after the notice. A retry reuses
     // the same key. A completed legacy streak may already have an unkeyed notice.
     if (emergencyLoanStreakChanged) await notifyManagerSafe(team.id, "board_critical",
       "The board freezes transfers",
@@ -1121,13 +1131,7 @@ export async function processTeamSeasonPayroll(team, seasonId, deps = {}) {
     );
   }
 
-  if (emergencyLoanStreakChanged) {
-    const { error: streakUpdateError } = await supabaseClient
-      .from("teams")
-      .update({ emergency_loan_streak: emergencyLoanStreak })
-      .eq("id", team.id);
-    throwIfSupabaseError(streakUpdateError, `Could not update emergency_loan_streak for team ${team.id}`);
-  }
+  if (emergencyLoanStreakChanged && resumeDebt) await saveEmergencyLoanStreak();
 
   // 2c. B3-eskalering: debt-breach-streak + transfer-fryse + tvunget salg (#1441/#97).
   //     Kører EFTER emergency-lån (gæld er nu finaliseret for sæsonen).
