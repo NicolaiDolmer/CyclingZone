@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+﻿import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "../lib/supabase";
 import { useNavigate, NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -143,6 +143,11 @@ export default function AuctionHistoryPage() {
   // #9447: kun det seneste svar må vinde. Et sent svar på et gammelt filter
   // kasseres, så rækkerne altid hører til det valgte filter.
   const requestRef = useRef(0);
+  // #9447: tællere og beløb følger rækkerne. Kun det seneste svar på tallene
+  // vinder, og `settledRef` husker, hvilket udsnit (hold og periode) og hvilken
+  // visning (filter, sortering, side) rækkerne sidst blev hentet til.
+  const totalsRequestRef = useRef(0);
+  const settledRef = useRef({ scope: "", view: "" });
   // #3401 post-hammerslag-reveal: den auktion hvis budkrig-modal er åben (eller
   // null). Selve bud-listen (MED holdnavne) hentes on-demand ved åbning i
   // stedet for at ligge i bidStats-aggregatet, så siden ikke skal hente hver
@@ -202,6 +207,30 @@ export default function AuctionHistoryPage() {
     setBidStats(next);
     setBidStatsReady(true);
   }, []);
+
+  // Self-purchases count on both sides, without any cash flow (#244).
+  // #9447: `refresh` = tallene hentes igen, fordi rækkerne er hentet igen
+  // (filter, sortering, side). Tallene bliver stående, til de nye er kommet,
+  // og et fejlet genhent beholder dem, i stedet for at hele siden bliver en fejl.
+  const loadTotals = useCallback((refresh) => {
+    if (!myTeamId) return;
+    const id = ++totalsRequestRef.current;
+    const forPeriod = period;
+    const won = () => inPeriod(supabase.from("auctions")
+      .select("id, current_price, seller_team_id")
+      .eq("status", "completed").eq("current_bidder_id", myTeamId));
+    const sold = () => inPeriod(supabase.from("auctions")
+      .select("id, current_price, current_bidder_id")
+      .eq("status", "completed").eq("seller_team_id", myTeamId)
+      .not("current_bidder_id", "is", null));
+    loadHistoryTotals(myTeamId, won, sold).then(
+      totals => { if (id === totalsRequestRef.current) setStats({ period: forPeriod, totals }); },
+      () => {
+        if (id !== totalsRequestRef.current) return;
+        setStats(prev => refresh && prev?.period === forPeriod && prev.totals ? prev : { period: forPeriod, error: true });
+      },
+    );
+  }, [myTeamId, period, inPeriod, setStats]);
 
   // #4448: memoized så effekten nedenfor kan liste den — ESLint holder nu
   // selv øje med at filter/sortering/side er komplette. loadBidStats er
@@ -268,7 +297,15 @@ export default function AuctionHistoryPage() {
     // Bud-tallene for de gamle rækker hører ikke til de nye.
     setBidStats({});
     loadBidStats(rows.map(a => a.id), requestId);
-  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod]);
+    // #9447: nye rækker til en ny visning henter tallene igen, så en auktion, der
+    // er sluttet, mens siden stod åben, tæller med begge steder. Den første
+    // hentning i et udsnit henter tallene samtidig (effekten under loadTotals).
+    const scope = `${myTeamId}|${period?.from ?? "all"}`;
+    const view = `${filter}|${sort}|${sortDir}|${page}`;
+    const settled = settledRef.current;
+    if (settled.scope === scope && settled.view !== view) loadTotals(true);
+    settledRef.current = { scope, view };
+  }, [myTeamId, filter, sort, sortDir, page, loadBidStats, calendar, inPeriod, period, loadTotals]);
 
 
   // #3401 post-hammerslag-reveal: fuld budhistorik MED holdnavne for ÉN
@@ -297,23 +334,12 @@ export default function AuctionHistoryPage() {
     setBidWarBids([]);
   }
 
-  // Self-purchases count on both sides, without any cash flow (#244).
+
+  // Første hentning og ny periode eller "Prøv igen": samtidig med rækkerne.
   useEffect(() => {
     if (!myTeamId || !calendar) return;
-    let cancelled = false;
-    const won = () => inPeriod(supabase.from("auctions")
-      .select("id, current_price, seller_team_id")
-      .eq("status", "completed").eq("current_bidder_id", myTeamId));
-    const sold = () => inPeriod(supabase.from("auctions")
-      .select("id, current_price, current_bidder_id")
-      .eq("status", "completed").eq("seller_team_id", myTeamId)
-      .not("current_bidder_id", "is", null));
-    loadHistoryTotals(myTeamId, won, sold).then(
-      totals => { if (!cancelled) setStats({ period, totals }); },
-      () => { if (!cancelled) setStats({ period, error: true }); },
-    );
-    return () => { cancelled = true; };
-  }, [myTeamId, calendar, inPeriod, period, retry]);
+    loadTotals(false);
+  }, [myTeamId, calendar, loadTotals, retry]);
 
   useEffect(() => { loadMyTeam(); }, []);
   useEffect(() => { loadAuctions(); }, [loadAuctions]);

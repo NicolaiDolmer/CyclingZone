@@ -488,3 +488,62 @@ test.describe("telefon", () => {
     }
   });
 });
+
+test.describe("tællere og beløb følger rækkerne", () => {
+  for (const tableSwitch of [false, true]) {
+    test(`${tableSwitch ? "tændt" : "slukket"} kontakt: et køb, der slutter, mens siden står åben, tæller med, når jeg skifter filter, og tallene hentes én gang`, async ({ page }) => {
+      const data = buildHistory(34);
+      // Tallenes forespørgsler (købt og solgt): afsluttede auktioner uden
+      // rytter-felterne. Sidens øvrige auktionskald (aktive) tæller ikke med.
+      const totalsCalls: string[] = [];
+      page.on("request", (request) => {
+        const url = request.url();
+        if (request.method() === "GET" && url.includes("/rest/v1/auctions?") && url.includes("status=eq.completed") && !isRowsRequest(url)) totalsCalls.push(url);
+      });
+      await openLoaded(page, tableSwitch, {}, data);
+      const won = data.auctions.filter((a) => a.current_bidder_id === OWN_TEAM.id).length;
+      const boughtFilter = (n: number) => filterButton(page, new RegExp(`^${DA.history.badgeBought} \\(${n}\\)$`, "i"));
+      await expect(boughtFilter(won)).toBeVisible();
+      // Første hentning: én forespørgsel for købt og én for solgt, ikke to af hver.
+      await expect.poll(() => totalsCalls.length).toBe(2);
+
+      // Et køb, der sluttede efter siden blev åbnet (nyest af alle).
+      const newest = data.auctions.map((a) => String(a.actual_end)).sort().at(-1)!;
+      const template = data.auctions.find((a) => iBought(a) && a.seller_team_id)!;
+      data.auctions.unshift({
+        ...template,
+        id: "auction-9447-late",
+        actual_end: new Date(Date.parse(newest) + 60_000).toISOString(),
+        rider: { ...template.rider, id: "rider-9447-late", firstname: "Late", lastname: "Buyer" },
+      });
+
+      await filterButton(page, /^Købt/i).click();
+      await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(won + 1);
+      await expect(page.getByRole("link", { name: "Late Buyer" })).toBeVisible();
+      // Tallet i filteret følger rækkerne: én ny hentning af tallene.
+      await expect(boughtFilter(won + 1)).toBeVisible();
+      await expect.poll(() => totalsCalls.length).toBe(4);
+    });
+  }
+
+  test("tændt kontakt: sideskift og sortering henter tallene én gang hver, også når sorteringen sender mig til side 1", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "Sortering i overskrifterne er computerens");
+    const totalsCalls: string[] = [];
+    page.on("request", (request) => {
+      const url = request.url();
+      if (request.method() === "GET" && url.includes("/rest/v1/auctions?") && url.includes("status=eq.completed") && !isRowsRequest(url)) totalsCalls.push(url);
+    });
+    await openLoaded(page, true);
+    await expect.poll(() => totalsCalls.length).toBe(2);
+    await page.getByRole("button", { name: new RegExp(DA.history.next, "i") }).click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(HISTORY.auctions.length - PAGE_SIZE);
+    await expect.poll(() => totalsCalls.length).toBe(4);
+    // Sorteringen henter rækkerne for side 2 og straks for side 1; kun det
+    // seneste svar henter tallene igen.
+    await page.getByRole("columnheader", { name: /^Pris/ }).getByRole("button").click();
+    await expect(page.locator('tbody a[href^="/riders/"]')).toHaveCount(PAGE_SIZE);
+    await expect.poll(() => totalsCalls.length).toBe(6);
+    await page.waitForTimeout(1000);
+    expect(totalsCalls.length).toBe(6);
+  });
+});
