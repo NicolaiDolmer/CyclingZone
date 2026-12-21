@@ -230,7 +230,16 @@ function FilmBody({ story, profile, cast, narrative, timelineVersion, ownRiders,
   const current = v6CurrentLine(lines, km);
   const ahead = v6MoreAhead(lines, km);
   // Grupperne på vejen ved positionen; i mål er alle grupper "fremme", så dér står kun positionen (resultatet er i Resultater).
-  const groups = useMemo(() => (story.precise_times && !timeTrial && km < D ? replayGroupsAt(story, frames, km, cast) : []), [story, frames, km, cast, D, timeTrial]);
+  const groups = useMemo(() => {
+    if (!story.precise_times || timeTrial || km >= D) return [];
+    const at = replayGroupsAt(story, frames, km, cast);
+    // Før et split kan interpolation mod næste passage give hele feltet
+    // et efterslæb til en front, der endnu ikke er dannet (#8846).
+    if (attackStoryOn && at.length === 1 && story.field_count != null && at[0].size === story.field_count && !at[0].front) {
+      return [{ ...at[0], front: true, gapS: 0, km }];
+    }
+    return at;
+  }, [story, frames, km, cast, D, timeTrial, attackStoryOn]);
   const { shown, rest } = pickGroups(groups, 2);
   const frame = frameAt(frames, km);
   const kmText = formatNumber(Math.round(km * 10) / 10, { maximumFractionDigits: 1 });

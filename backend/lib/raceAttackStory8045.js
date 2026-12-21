@@ -166,6 +166,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
 
   const road = new Road(num(start?.params?.field_count) ?? 0);
   const state = new Map();
+  const outOfRace = new Set();
   const out = [];
   const cracks = new Map();
   const emit = (s, phase, km, time, extra = {}) => {
@@ -186,6 +187,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const km = placeKm(e);
     if (km < foot || km > topKm) return;
     for (const id of ids) {
+      if (outOfRace.has(id)) continue;
       const current = state.get(id);
       if (current && current.startKm === km && current.startTime === placeTime(e)) continue;
       const ref = source || road.groupOf(id);
@@ -222,7 +224,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     if (gap != null && gap > 0) {
       for (const id of riders) {
         const crack = cracks.get(id);
-        if (!crack || state.has(id) || placeKm(crack) !== placeKm(e) || placeTime(crack) !== placeTime(e)) continue;
+        if (!crack || state.has(id) || outOfRace.has(id) || placeKm(crack) !== placeKm(e) || placeTime(crack) !== placeTime(e)) continue;
         emit({ id, attackId: null }, "dropped", placeKm(e), placeTime(e), {
           cause: "out_of_strength", group: labelOf(road, src),
         });
@@ -286,11 +288,12 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
       const ids = [...new Set([...idsOf(p.rider_ids), ...idsOf([id])])];
       const src = validId(p.source_group_id) ? p.source_group_id : null;
       begin(e, ids, src);
-      if (src && validId(p.group_id) && src !== p.group_id) {
-        road.split(src, p.group_id, ids);
+      if (validId(p.group_id) && src !== p.group_id) {
         for (const rider of ids) {
+          if (outOfRace.has(rider)) continue;
+          road.move(rider, p.group_id);
           const s = state.get(rider);
-          if (s && (num(p.gained_seconds) ?? 0) > 0) away(s, e);
+          if (s && s.ref !== p.group_id && (num(p.gained_seconds) ?? 0) > 0) away(s, e);
         }
       }
     } else if (e.type === "attack_story" && p.phase === "started" && validId(id)) {
@@ -298,7 +301,12 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     } else if (e.type === "all_out_cracked" && validId(id) && placeKm(e) >= foot) {
       cracks.set(id, e);
       if (state.has(id)) state.get(id).cracked = true;
-    } else if (e.type === "incident" && (p.outcome === "abandoned" || p.outcome === "time_loss")) {
+    } else if (e.type === "outside_time_limit" || (e.type === "incident" && p.outcome === "abandoned")) {
+      for (const rider of [...idsOf([id]), ...idsOf(p.rider_ids)]) {
+        state.delete(rider);
+        outOfRace.add(rider);
+      }
+    } else if (e.type === "incident" && p.outcome === "time_loss") {
       state.delete(id);
     }
   }
@@ -356,7 +364,7 @@ export function attackStory8045(events, { timelineVersion = null, climbs = null,
     const first = i;
     while (i < ordered.length && placeKm(ordered[i]) === km) {
       const e = ordered[i++];
-      if (km <= topKm || e.type === "group_merged" || e.type === "incident") onEvent(e);
+      if (km <= topKm || e.type === "group_merged" || e.type === "incident" || e.type === "outside_time_limit") onEvent(e);
     }
     if (km <= topKm && state.size) onBoundary(km, ordered.slice(first, i));
   }

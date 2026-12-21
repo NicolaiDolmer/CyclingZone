@@ -138,6 +138,10 @@ test("#8846: straks fulgt split og afbrydelse giver hverken forspring eller indh
   const stop = { km: 87, type: "incident", params: { rider_id: "a", outcome: "abandoned" } };
   const resumed = JSON.parse(JSON.stringify([split, stop, gap(100, "g", 500, 0), gap(100, "peloton-0", 530, 30)]));
   assert.deepEqual(attackStory8045(resumed, options), attackStory8045([split], options));
+  const limit = { type: "outside_time_limit", km: 88, params: { rider_ids: ["a"] } };
+  for (const end of [limit, stop]) {
+    assert.deepEqual(attackStory8045([split, end, attempt(95, "a")], options), attackStory8045([split], options));
+  }
 });
 
 test("#8846: et knæk kan kun forklare en dokumenteret angribers tab af kontakt på eller efter punktet", () => {

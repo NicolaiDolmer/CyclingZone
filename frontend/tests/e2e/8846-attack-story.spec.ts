@@ -24,7 +24,9 @@ const plan = { type: "stage_plan_leg", km: 80, params: { rider_id: "r6", task: "
 const outcome = { type: "all_out_gain", km: 100, params: { rider_id: "r0", exact_km: 100, exact_time: 10800 } };
 const finish = { type: "finish", km: 100, params: { exact_km: 100, exact_time: 10800, win_type: "solo_win", top: riders.map((rider_id, i) => ({ rider_id, rank: i + 1, gap: i ? 20 : 0 })) } };
 const events = [
-  start, plan, attempt,
+  start, plan,
+  { type: "gap_update", km: 80, params: { group_id: "peloton-0", gap_seconds: 0, exact_km: 80, exact_time: 8362.5 } },
+  attempt,
   { type: "peloton_splits", km: 90, params: { rider_ids: ["r0"], source_group_id: "peloton-0", group_id: "solo-1", cause: "attack", gap_seconds: -12, exact_km: 84.5, exact_time: 8890 } },
   { type: "gap_update", km: 90, params: { group_id: "solo-1", gap_seconds: 0, exact_km: 90, exact_time: 9600 } },
   { type: "gap_update", km: 90, params: { group_id: "peloton-0", gap_seconds: 12, exact_km: 90, exact_time: 9612 } },
@@ -89,6 +91,8 @@ for (const theme of ["light", "dark"] as const) {
     await expect(started).toContainText("Team F");
     await expect(started).not.toContainText(/Brook|Sorel|Ashby/);
     await expect(away).toHaveCount(0);
+    const groups = page.locator("[data-film-surface]").locator("..").getByText("Leads", { exact: true });
+    await expect(groups).toBeVisible();
     const row = started.locator("..");
     const more = row.locator("summary");
     await expect(more).toHaveText("and 2 others");
@@ -115,6 +119,7 @@ for (const theme of ["light", "dark"] as const) {
     await slider.fill("80");
     await expect(started).toHaveCount(0);
     await slider.fill("82");
+    await expect(groups).toBeVisible();
     await expect(row.getByText("Sorel", { exact: true })).toBeHidden();
   });
 }
