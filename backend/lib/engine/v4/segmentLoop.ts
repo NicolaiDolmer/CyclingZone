@@ -97,8 +97,8 @@ import { rollingBreakawayV2For } from "./mechanics/rollingBreakaway.ts";
 import { compareIds } from "../../compareIds.ts";
 import { queenStageGap7236On } from "./mechanics/queenStageGap7236.ts"; // #7236
 import { descentRegroupCap7644On, descentRegroupTempo6486, descentRegroupTuning7236 } from "./mechanics/descentRegroup6486.ts"; // #6486, #7236, #7644
-import { advanceStagePlan, advanceStagePlanAtFinish, createStagePlanRuntime, stagePlanCurrentTasks, stagePlanEntrants, stagePlanFinalEfforts, stagePlanHuntTasks7855, stagePlanHuntWindows7855, stagePlanLoadEfforts, stagePlanLaunch8828, stagePlanLongAttackStart7884, stagePlanLongAttackers7884 } from "../../stagePlanEngine.ts"; // #7003, #7380, #7855, #8828
-import { launchPlan8828 } from "./mechanics/attackLaunch8828.ts";
+import { advanceStagePlan, advanceStagePlanAtFinish, createStagePlanRuntime, descentFinale8828, stagePlanCurrentTasks, stagePlanEntrants, stagePlanFinalEfforts, stagePlanHuntTasks7855, stagePlanHuntWindows7855, stagePlanLoadEfforts, stagePlanLaunch8828, stagePlanLongAttackStart7884, stagePlanLongAttackers7884 } from "../../stagePlanEngine.ts"; // #7003, #7380, #7855, #8828
+import { carryDescentBook8828, limitDescentClosure8828, launchPlan8828 } from "./mechanics/attackLaunch8828.ts";
 import { TASK_EFFORT } from "../../stagePlan.ts";
 import { longAttackStep7884 } from "./mechanics/longAttack7884.ts"; // #8828 (slukket)
 import { applyDayForm6649, dayForm6649Events, dayForm6649On } from "./mechanics/dayForm6649.ts"; // #6649
@@ -900,43 +900,13 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
   // only them is a regroup, chaseGroup.isMorningRegroupCatch) and the exact place
   // of every event (exactPlace.ts). Both touch events only, never times/groups.
   const morningRiderIds = new Set<string>();
-  let terrainHeadEntrants7383: Record<string, Entrant> | null = null; // #7383 (slukket)
-  for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
-    const segment = segments[segmentIndex];
-    // #7003: opgaveskift ved segmentets start (forrige segments udgang), og segmentets indsats.
-    let follower: string | undefined;
-    if (stagePlan) {
-      timeline.push(...advanceStagePlan(stagePlan, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants: baseEntrantsById }));
-      // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
-      if (stagePlan.longAttack7884?.launch) {
-        const launch = stagePlanLaunch8828(stagePlan, state, baseEntrantsById, segmentIndex, segment.from_km, frontElapsedSeconds);
-        if (launch.groups !== state.groups) {
-          state = { ...state, groups: launch.groups, riders: applyGroupTimes(launch.groups, state.riders, frontElapsedSeconds) };
-        }
-        timeline.push(...launch.events);
-        follower = launch.follower;
-      } else if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
-      entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
-      if (follower) entrantsById[follower] = { ...entrantsById[follower], effort: TASK_EFFORT.follow_moves };
-    }
-    // #6200 (KUN official_times_v3): stykket uden stigning efter nedkoerslen mod maal.
+  // En fysisk strækning for alle grupper. Kun et faktisk afsæt inde i en nedkørsel
+  // kræver to strækninger i samme terrænsegment. Ingen hooks eller lodtrækninger her.
+  function travel(state: EngineState, frontElapsedSeconds: number, segment: Segment, segmentIndex: number,
+    follower?: string, summit?: readonly RaceGroup[]) {
     const runInAfterFinishDescent = timeModelV3 && finishDescentIndex >= 0 && segmentIndex > finishDescentIndex;
-    if (segmentIndex === segments.length - 1) lastSegmentEntryGroups = state.groups;
-    const segmentEventStart = segmentIndex === 0 ? 0 : timeline.length;
-    const entryFrontSeconds = frontElapsedSeconds;
-    const entryGroupsForPlace = state.groups;
-    const regroupCatches = new Set<TimelineEvent>();
-    const noteSegmentEvents = (events: readonly TimelineEvent[]) => {
-      if (!preciseContact) return;
-      // #6748: et nyt udbrud med separate_formation (KUN s5_profiles_v2) nulstiller saettet.
-      for (const event of events) noteFormationRiders(morningRiderIds, event);
-      for (const event of events) if (isMorningRegroupCatch(event, state.groups, morningRiderIds)) regroupCatches.add(event);
-    };
-
-    if (!weatherAnnounced && weatherCpPenalty(route.weather, segment.kind, WEATHER_EXTRA_TUNING) > 0) {
-      pushEvent(timeline, segment.from_km, "weather", { kind: route.weather.kind });
-      weatherAnnounced = true;
-    }
+    const whole = segments[segmentIndex];
+    const travelRoute = segment === whole ? route : { ...route, segments: segments.with(segmentIndex, segment) };
 
     // 1+2: krav-tempo + fysiologi-tick, pr. gruppe (baseret paa gruppe-strukturen
     // ved segmentets indgang).
@@ -989,7 +959,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       tuning,
       referenceCp: referenceCp[segment.kind],
       frontElapsedSeconds,
-      nominalElapsedSeconds: nominalCumSeconds[segmentIndex],
+      nominalElapsedSeconds: segment.to_km === whole.to_km ? nominalCumSeconds[segmentIndex] : nominalCumulativeSeconds(travelRoute.segments, tuning)[segmentIndex],
       nominalTotalSeconds: nominalCumSeconds[nominalCumSeconds.length - 1] ?? 0,
       limitFactor,
     });
@@ -1017,6 +987,9 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
           durations:new Map([...tempoByGroup].map(([id,tempo])=>[id,tempo.dtSeconds])),minimumDurations,
           entrants:entrantsById,lengthKm,technicality:segment.technicality,
           isFinish:segmentIndex===finishDescentIndex,incidentChasers:state.incident_chasers});
+        if (summit && segmentIndex === finishDescentIndex) {
+          limitDescentClosure8828(durations, summit, state.groups, whole.to_km - whole.from_km);
+        }
         tempoByGroup = new Map([...tempoByGroup].map(([id,tempo])=>[id,{...tempo,dtSeconds:durations.get(id)??tempo.dtSeconds}]));
       }
     }
@@ -1110,7 +1083,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     else if (ordersGcV3 && !(sharedGroupTime && valleySelection7645)) tempoByGroup = valleyRegroupTempoV3(state.groups, tempoByGroup, segments, segmentIndex, state.incident_chasers, loopTimeModel);
     // #6486 (KUN s5_profiles_v3, slukket): grupper samler sig efter sidste top paa bjerg uden topankomst.
     // #7236 (KUN kontakten): greb topgabets loft (kort vej fra sidste top til maal), regrupperer de lidt staerkere.
-    if (isS5ProfilesV3OrLater(rulesRevision)) tempoByGroup = descentRegroupTempo6486(state.groups, tempoByGroup, route, segmentIndex, state.incident_chasers, descentRegroupTuning7236(state.queen_cap_7236 === true && queenStageGap7236On(input), route), descentRegroupCap7644On(input)); // #7644 (slukket)
+    if (isS5ProfilesV3OrLater(rulesRevision)) tempoByGroup = descentRegroupTempo6486(state.groups, tempoByGroup, travelRoute, segmentIndex, state.incident_chasers, descentRegroupTuning7236(state.queen_cap_7236 === true && queenStageGap7236On(input), route), descentRegroupCap7644On(input)); // #7644 (slukket)
 
     // 4a. Gap-bogfoering: fronten (mindste gap_seconds) er referencen; andre
     // gruppers gap opdateres med (dtGruppe - dtFront), floor 0.
@@ -1146,12 +1119,106 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
       groups = rebaselineGroups(groups);
     }
     state = { ...state, groups };
-    if (descentCrossings) {
-      const contact = reconcileDescentCrossings(groupsBeforeTempo, state, segment.to_km, [], sharedGroupTime, contactInterval);
-      state = contact.state;
-      timeline.push(...contact.events);
-      noteSegmentEvents(contact.events);
+    const contact = descentCrossings
+      ? reconcileDescentCrossings(groupsBeforeTempo, state, segment.to_km, [], sharedGroupTime, contactInterval)
+      : { state, events: [] };
+    return { ...contact, frontElapsedSeconds, dtFront, incidentCursorAtEntry, mountainPhase, onWheelAtStart, contactInterval };
+  }
+
+  let terrainHeadEntrants7383: Record<string, Entrant> | null = null; // #7383 (slukket)
+  for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex++) {
+    const segment = segments[segmentIndex];
+    // #7003: opgaveskift ved segmentets start (forrige segments udgang), og segmentets indsats.
+    let follower: string | undefined;
+    if (stagePlan) {
+      timeline.push(...advanceStagePlan(stagePlan, { state, segment, segmentIndex, isLastSegment: segmentIndex === segments.length - 1, entrants: baseEntrantsById }));
+      // #8828 (KUN et loeb stemplet til long_attack_7884): "Angrib paa" saetter af ved foden, fra hans egen gruppe.
+      if (stagePlan.longAttack7884?.launch) {
+        const launch = stagePlanLaunch8828(stagePlan, state, baseEntrantsById, segmentIndex, segment.from_km, frontElapsedSeconds);
+        if (launch.groups !== state.groups) {
+          state = { ...state, groups: launch.groups, riders: applyGroupTimes(launch.groups, state.riders, frontElapsedSeconds) };
+        }
+        timeline.push(...launch.events);
+        follower = launch.follower;
+      } else if (stagePlan.longAttack7884) state = { ...state, groups: stagePlanLongAttackStart7884(stagePlan, state.groups, segmentIndex) };
+      entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
+      if (follower) entrantsById[follower] = { ...entrantsById[follower], effort: TASK_EFFORT.follow_moves };
     }
+    if (segmentIndex === segments.length - 1) lastSegmentEntryGroups = state.groups;
+    let segmentEventStart = segmentIndex === 0 ? 0 : timeline.length;
+    let entryFrontSeconds = frontElapsedSeconds;
+    let entryGroupsForPlace = state.groups;
+    const regroupCatches = new Set<TimelineEvent>();
+    const noteSegmentEvents = (events: readonly TimelineEvent[]) => {
+      if (!preciseContact) return;
+      // #6748: et nyt udbrud med separate_formation (KUN s5_profiles_v2) nulstiller saettet.
+      for (const event of events) noteFormationRiders(morningRiderIds, event);
+      for (const event of events) if (isMorningRegroupCatch(event, state.groups, morningRiderIds)) regroupCatches.add(event);
+    };
+
+    if (!weatherAnnounced && weatherCpPenalty(route.weather, segment.kind, WEATHER_EXTRA_TUNING) > 0) {
+      pushEvent(timeline, segment.from_km, "weather", { kind: route.weather.kind });
+      weatherAnnounced = true;
+    }
+
+    const placeEvents = (fromKm: number, toKm: number, mergedGroups: RaceGroup[]) => {
+      if (!preciseContact) return;
+      const segmentEvents = timeline.slice(segmentEventStart).filter((event) => !regroupCatches.has(event));
+      const entryTime = new Map(entryGroupsForPlace.flatMap((g) => g.rider_ids.map((id) => [id, entryFrontSeconds + g.gap_seconds] as const)));
+      const exitTime = new Map(mergedGroups.flatMap((g) => g.rider_ids.map((id) => [id, frontElapsedSeconds + g.gap_seconds] as const)));
+      timeline.splice(segmentEventStart, timeline.length - segmentEventStart, ...annotateExactPlaces(segmentEvents, {
+        fromKm, toKm, entryTime, exitTime,
+        entryGroups: new Map(entryGroupsForPlace.map((g) => [g.id, g.rider_ids])),
+        exitGroups: new Map(mergedGroups.map((g) => [g.id, g.rider_ids])),
+        visibleGapSeconds: tuning.groups.mergeThresholdSeconds,
+      }));
+    };
+
+    // #8828: en finaleordre inde i en nedkørsel har sin egen fælles passage.
+    // Ved et tomt forsøg fortsætter det udelte forløb uden ekstra tick eller skift.
+    const groupsBeforeTempo = state.groups;
+    const passage = descentFinale8828(stagePlan, segment);
+    let remaining = segment;
+    if (stagePlan && passage) {
+      const first = travel(state, frontElapsedSeconds, { ...segment, to_km: passage.km }, segmentIndex, follower);
+      const merged = mergeGroupsDetailed(first.state.groups, GROUP_CLOCK_CONTACT_EPSILON);
+      const atPassage = {
+        ...first.state, km: passage.km, groups: merged.groups,
+        riders: applyGroupTimes(merged.groups, first.state.riders, first.frontElapsedSeconds),
+        shared_grupetto_groups: mergedSharedCohorts(first.state.shared_grupetto_groups, first.state.groups, merged.merges),
+      };
+      if (passage.prepare(atPassage)) {
+        const launch = stagePlanLaunch8828(stagePlan, atPassage, baseEntrantsById, segmentIndex, passage.km, first.frontElapsedSeconds);
+        frontElapsedSeconds = first.frontElapsedSeconds;
+        state = { ...atPassage, groups: launch.groups, riders: applyGroupTimes(launch.groups, atPassage.riders, frontElapsedSeconds) };
+        timeline.push(...first.events);
+        noteSegmentEvents(first.events);
+        for (const merge of merged.merges) {
+          lastEmittedGap.delete(merge.absorbed_group_id);
+          if (hiddenFromTimeline({ rider_ids: merge.rider_ids })) continue;
+          pushEvent(timeline, passage.km, "group_merged", {
+            group_id: merge.absorbed_group_id, into_group_id: merge.into_group_id, rider_ids: [...merge.rider_ids],
+          });
+        }
+        placeEvents(segment.from_km, passage.km, atPassage.groups);
+        groupSnapshots.push(buildGroupSnapshot(passage.km, atPassage.groups));
+        snapshotFrontSeconds.push(frontElapsedSeconds);
+        timeline.push(...launch.events);
+        segmentEventStart = timeline.length;
+        entryFrontSeconds = frontElapsedSeconds;
+        entryGroupsForPlace = state.groups;
+        follower = launch.follower;
+        entrantsById = stagePlanEntrants(stagePlan, baseEntrantsById);
+        if (follower) entrantsById[follower] = { ...entrantsById[follower], effort: TASK_EFFORT.follow_moves };
+        remaining = { ...segment, from_km: passage.km };
+      }
+    }
+    const ride = travel(state, frontElapsedSeconds, remaining, segmentIndex, follower, remaining === segment ? undefined : groupsBeforeTempo);
+    const { dtFront, incidentCursorAtEntry, mountainPhase, onWheelAtStart, contactInterval } = ride;
+    state = ride.state;
+    frontElapsedSeconds = ride.frontElapsedSeconds;
+    timeline.push(...ride.events);
+    noteSegmentEvents(ride.events);
 
     // 3. Mekanik-hooks (M2 paa climb, M3 paa descent, M4 paa sidste segment).
     // Fase A: DEFAULT_MECHANIC_HOOKS er no-op, saa state/timeline er uaendret.
@@ -1239,6 +1306,9 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
     } else if (segment.kind === "descent") {
       const result = hooks.descent(state, ctx);
       acceptMovement(result);
+      if (remaining !== segment && segmentIndex === finishDescentIndex) {
+        state = carryDescentBook8828(state, groupsBeforeTempo, entryGroupsForPlace);
+      }
     } else if (segment.kind === "cobbles") {
       // M8 (#3855-wiring): brosten-/grus-sektor. Samme plads i loopet som M2/M3
       // — dagens terraen-selektion sker FOER udbruds-hooket og finalen, saa et
@@ -1419,17 +1489,7 @@ export function runSegmentLoop(input: StageInput, hooks: MechanicHooks = DEFAULT
 
     // #6199 (KUN official_times_v2): a regroup inside the break is not a catch,
     // and every event of the segment gets its exact place (exactPlace.ts).
-    if (preciseContact) {
-      const segmentEvents = timeline.slice(segmentEventStart).filter((event) => !regroupCatches.has(event));
-      const entryTime = new Map(entryGroupsForPlace.flatMap((g) => g.rider_ids.map((id) => [id, entryFrontSeconds + g.gap_seconds] as const)));
-      const exitTime = new Map(mergedGroups.flatMap((g) => g.rider_ids.map((id) => [id, frontElapsedSeconds + g.gap_seconds] as const)));
-      timeline.splice(segmentEventStart, timeline.length - segmentEventStart, ...annotateExactPlaces(segmentEvents, {
-        fromKm: segment.from_km, toKm: segment.to_km, entryTime, exitTime,
-        entryGroups: new Map(entryGroupsForPlace.map((g) => [g.id, g.rider_ids])),
-        exitGroups: new Map(mergedGroups.map((g) => [g.id, g.rider_ids])),
-        visibleGapSeconds: tuning.groups.mergeThresholdSeconds,
-      }));
-    }
+    placeEvents(remaining.from_km, segment.to_km, mergedGroups);
 
     // 5. Snapshot pr. segment (beslutning 20).
     groupSnapshots.push(buildGroupSnapshot(segment.to_km, mergedGroups));

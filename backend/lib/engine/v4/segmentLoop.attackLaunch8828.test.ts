@@ -7,6 +7,8 @@ import { RACE_V4_TUNING } from "./tuning.ts";
 import type { StageInput, TimelineEvent } from "./types.ts";
 import { stageLoadV2 } from "../../conditionModelV2.js";
 import { splitGroup } from "./groups.ts";
+import { descentHook } from "./mechanics/descent.ts";
+import { finishDescentChaseCapSeconds } from "./mechanics/timeModel.ts";
 import { round2 } from "./timeline.ts";
 import { stagePlanOrderFromRow } from "../../stagePlanEngine.ts";
 
@@ -434,4 +436,29 @@ test("finale på nedkørsel: et soloridt er uændret uden en aktiv rival", () =>
     return simulateStageV4(input);
   }
   assert.deepEqual(run(true), run(false));
+});
+
+test("finale på nedkørsel: et nyt gruppe-id nulstiller ikke loftet fra toppen", () => {
+  const input = descentFinale(55);
+  const gap = 20;
+  input.startlist = input.startlist.filter(r => [a, b, "t0r1", "t1r1"].includes(r.rider_id));
+  for (const rider of input.startlist) {
+    const level = [a, b].includes(rider.rider_id) ? 95 : 25;
+    for (const key of Object.keys(rider.abilities) as (keyof typeof rider.abilities)[]) rider.abilities[key] = level;
+  }
+  const loop = runSegmentLoop(input, {
+    ...DEFAULT_MECHANIC_HOOKS,
+    descent: descentHook,
+    teamPlay(state, ctx) {
+      if (ctx.segmentIndex !== 0) return { state, events: [] };
+      const groups = splitGroup(state.groups, state.groups[0].id, [a, b], { id: "rear", kind: "chase", gapSecondsDelta: gap });
+      return { state: { ...state, groups }, events: [] };
+    },
+  });
+  const [event] = starts(loop.timeline);
+  const cap = finishDescentChaseCapSeconds(gap, input.route.distance_km - input.route.segments[1].from_km);
+  const book = loop.state.finish_descent_regroup!;
+  assert.deepEqual(book[String(event.params.group_id)], { topGapSeconds: gap, closedSeconds: cap });
+  assert.deepEqual(book.rear, book[String(event.params.group_id)]);
+  assert.equal(loop.state.groups.find(g => g.rider_ids.includes(a))?.gap_seconds, gap - cap);
 });

@@ -3,6 +3,7 @@ import type { EngineState, RaceGroup, StageInput, TimelineEvent } from "../types
 import { splitGroup } from "../groups.ts";
 import { round2 } from "../timeline.ts";
 import { longAttackGroupId7884 } from "./longAttack7884.ts";
+import { bookFinishDescentClosure, finishDescentRemainingCapSeconds } from "./timeModel.ts";
 
 export type LaunchPlan8828 = {
   save: ReadonlySet<string>;
@@ -26,6 +27,39 @@ export function sourceAtFoot8828(state: EngineState, id: string, plan: LaunchPla
   const source = state.groups.find(g => g.rider_ids.includes(id));
   if (!source || !Number.isFinite(source.gap_seconds)) return undefined;
   return source.rider_ids.some(other => other !== id && state.riders[other]?.status === "racing") ? source : undefined;
+}
+
+// #6200: passagen giver ikke et nyt loft. Også den nye gruppe har kørt fra toppen.
+export function limitDescentClosure8828(
+  durations: Map<string, number>, summit: readonly RaceGroup[], groups: readonly RaceGroup[], lengthKm: number,
+) {
+  const frontTime = Math.min(...groups.filter(g => g.gap_seconds === 0).map(g => durations.get(g.id) ?? Infinity));
+  if (!Number.isFinite(frontTime)) return;
+  const top = new Map(summit.flatMap(g => g.rider_ids.map(id => [id, g.gap_seconds] as const)));
+  for (const group of groups) {
+    const time = durations.get(group.id);
+    if (time === undefined || time >= frontTime || group.origin === "breakaway") continue;
+    const topGapSeconds = Math.min(...group.rider_ids.map(id => top.get(id)!));
+    const closedSeconds = topGapSeconds - group.gap_seconds;
+    const remaining = finishDescentRemainingCapSeconds(group.gap_seconds, lengthKm, { topGapSeconds, closedSeconds });
+    durations.set(group.id, Math.max(time, frontTime - remaining));
+  }
+}
+
+// M3 bogfører de id'er, der fandtes på toppen. Et afsæt undervejs må ikke
+// nulstille det, rytteren allerede har hentet, inden jagt og finale afgøres.
+export function carryDescentBook8828(state: EngineState, summit: readonly RaceGroup[], afterLaunch: readonly RaceGroup[]) {
+  const top = new Map(summit.flatMap(g => g.rider_ids.map(id => [id, g.gap_seconds] as const)));
+  const original = new Set(summit.map(g => g.id));
+  let book = state.finish_descent_regroup;
+  for (const group of afterLaunch) {
+    if (original.has(group.id) || book?.[group.id]) continue;
+    const now = state.groups.find(g => g.id === group.id);
+    if (!now) continue;
+    const gap = Math.min(...group.rider_ids.map(id => top.get(id)!));
+    book = bookFinishDescentClosure(book, group.id, gap, gap - now.gap_seconds);
+  }
+  return book === state.finish_descent_regroup ? state : { ...state, finish_descent_regroup: book };
 }
 
 export function launchAtFoot8828(

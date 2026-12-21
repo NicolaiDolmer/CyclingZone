@@ -711,6 +711,36 @@ export function stagePlanLongAttackStart7884(rt: StagePlanRuntime | null, groups
   return out;
 }
 
+/** #7383 beholder nedkørslen hel. Find kun de finaleordrer der skal prøves undervejs.
+ * De øvrige opgaver, herunder "sat", afgøres stadig én gang ved segmentgrænsen. */
+export function descentFinale8828(rt: StagePlanRuntime | null, segment: Segment) {
+  const plan = rt?.longAttack7884?.launch;
+  if (!rt || !plan || segment.kind !== "descent") return null;
+  const legs = new Map<string, number>();
+  let km = 0;
+  for (const id of rt.riderIds) {
+    const orders = rt.legs.get(id)!;
+    const current = rt.current.get(id) ?? 0;
+    const leg = orders.findIndex((order, i) => i > current && order.longAttack?.kind === "finale");
+    if (leg < 0) continue;
+    const at = round2(orders[leg].fromKm!);
+    if (at <= segment.from_km || at >= segment.to_km) continue;
+    km = at;
+    legs.set(id, leg);
+  }
+  if (!legs.size) return null;
+  return {
+    km,
+    prepare(state: EngineState) {
+      for (const [id, leg] of legs) {
+        const source = sourceAtFoot8828(state, id, plan);
+        if (source) plan.pending.set(id, { leg, source });
+      }
+      return plan.pending.size > 0;
+    },
+  };
+}
+
 /** Kun gennemførte afsæt bliver til aktive angreb og tæller i efterbelastningen. */
 export function stagePlanLaunch8828(
   rt: StagePlanRuntime, state: EngineState, entrants: Readonly<Record<string, Entrant>>,
