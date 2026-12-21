@@ -55,7 +55,7 @@ async function render(lng: string, el: ReactElement) {
 }
 const srOnly = (html: string) => [...html.matchAll(/<span class="sr-only">([^<]*)<\/span>/g)].map((m) => m[1]).join("");
 const visible = (html: string) => [...html.matchAll(/<span aria-hidden="true"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1]);
-const decode = (s: string) => s.replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
+const decode = (s: string) => s.replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&"); // &amp; last: no double unescaping
 
 const PAIRS: Array<[lng: string, sr: string, primary: string, secondary: string]> = [
   ["en", "Natural role: Sprinter / Rouleur", "Sprinter", "Rouleur"],
