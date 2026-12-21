@@ -1,6 +1,9 @@
 -- #9615. Additive entry point, existing RPC and historical results are untouched.
 -- Requires #1598 (apply_stage_result) and #4147 (races.finalize_state).
 -- Disable race_stage_atomic_resume_9615 to stop selecting this path.
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+
 CREATE OR REPLACE FUNCTION public.apply_stage_result_with_finalize_9615(
   p_race_id uuid, p_stage_index integer, p_stage_number integer,
   p_total_stages integer, p_result_rows jsonb
@@ -52,3 +55,4 @@ VALUES ('race_stage_atomic_resume_9615', '"off"'::jsonb, '#9615: commit stage re
 ON CONFLICT (key) DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
+COMMIT;

@@ -301,12 +301,13 @@ features:
     area: race-engine
     title_en: Atomic stage write and resume checkpoint
     title_da: Samlet skrivning af etaperesultat og genoptagelsespunkt
-    state: dormant
-    flag: race_stage_atomic_resume_9615
+    state: building
+    decision: ejer-beslutning
+    decide_by: 2027-01-04
     ssot: docs/GAME_INVARIANTS.md
     epic: 9615
     verified: 2026-12-21
-    note: "Slukket. Kræver genoptagelig afslutning og RPC i database/2026-12-21-9615-stage-atomic-resume.sql."
+    note: "Lokal prøve. Migrationen opretter race_stage_atomic_resume_9615 slukket. Kræver genoptagelig afslutning og særskilt ejerbeslutning."
 
   - id: academy-drift-kill-switch
     area: economy
