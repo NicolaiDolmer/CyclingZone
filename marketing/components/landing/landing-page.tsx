@@ -20,6 +20,7 @@
 
 import { makeT, type Dict } from "@/lib/t";
 import { buttonClass } from "./button-styles";
+import { guidePaths } from "@/components/guide-copy";
 import { AppLink } from "@/components/app-link";
 import { PlusIcon } from "@/components/icons";
 
@@ -323,6 +324,7 @@ export default function LandingPage({ lang, dict }: { lang: Lang; dict: Dict }) 
             <h2 className="m-0 font-data text-sm font-semibold text-cz-1">{t("footerV2.game")}</h2>
             <ul className="m-0 mt-2 grid list-none gap-0.5 p-0 text-sm">
               <li><a href={PATHS.how[lang]} className="inline-block py-1.5 text-cz-2 hover:text-cz-1">{t("footer.explore.howItWorks")}</a></li>
+              <li><a href={guidePaths[lang]} className="inline-block py-1.5 text-cz-2 hover:text-cz-1">{t("footer.explore.starterGuide")}</a></li>
               <li><a href={PATHS.compare[lang]} className="inline-block py-1.5 text-cz-2 hover:text-cz-1">{t("footer.explore.compare")}</a></li>
               <li><AppLink href={`${APP}/login`} className="inline-block py-1.5 text-cz-2 hover:text-cz-1">{t("nav.login")}</AppLink></li>
             </ul>

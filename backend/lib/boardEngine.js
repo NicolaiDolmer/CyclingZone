@@ -45,9 +45,11 @@ export {
 
 // S-02d · Cumulative + plan-start-baseline kontekst-loader for de 7 nye mål-typer
 // #2469 · buildBoardEvalContext = fælles kontekst-bygger for alle motor-stier
+// #9603 · loadSeasonEndRecentSnapshots = bestyrelsens hukommelse, samme for alle veje.
 export {
   buildBoardEvalContext,
   loadGoalContextForBoard,
+  loadSeasonEndRecentSnapshots,
 } from "./boardGoalContext.js";
 
 // S-02g · Mid-season auto-banner cron + pure trigger-evaluering

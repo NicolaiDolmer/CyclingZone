@@ -410,5 +410,14 @@
     "all": "All listings",
     "mine": "My listings",
     "others": "Other managers"
+  },
+  "marketColumns": {
+    "groups": {
+      "rider": "Rider",
+      "level": "Level",
+      "economy": "Economy",
+      "abilities": "Abilities",
+      "action": "Action"
+    }
   }
 }

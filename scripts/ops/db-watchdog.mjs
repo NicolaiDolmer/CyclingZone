@@ -309,13 +309,17 @@ export function evaluateApi5xx(prevInput, sample, nowIso) {
   if (!sample) return { state: next, messages };
 
   const rate = sample.total > 0 ? sample.errors / sample.total : 0;
-  if (prev.api5xxBaselineRate === null) {
+  // Healthy bulk traffic must not mask a gateway outage across endpoints.
+  const gatewayBurst = sample.timeouts >= API_5XX_MIN_COUNT && sample.paths >= 2;
+  if (!gatewayBurst && prev.api5xxBaselineRate === null) {
+    if (prev.api5xxActive && (sample.total === 0 || rate >= API_5XX_MIN_RATE)) return { state: next, messages };
+    next.api5xxActive = false;
     next.api5xxBaselineRate = rate;
     return { state: next, messages };
   }
 
   const limit = Math.max(API_5XX_MIN_RATE, prev.api5xxBaselineRate * API_5XX_BASELINE_FACTOR);
-  const spike = sample.errors >= API_5XX_MIN_COUNT && rate >= limit;
+  const spike = gatewayBurst || (sample.errors >= API_5XX_MIN_COUNT && rate >= limit);
   if (spike) {
     if (!prev.api5xxActive) {
       messages.push({
@@ -324,6 +328,7 @@ export function evaluateApi5xx(prevInput, sample, nowIso) {
         total: sample.total,
         rate,
         baselineRate: prev.api5xxBaselineRate,
+        ...(gatewayBurst ? { timeouts: sample.timeouts, paths: sample.paths } : {}),
         at: nowIso,
       });
     }
@@ -507,7 +512,7 @@ export function buildEmbed(message, { runUrl = "" } = {}) {
           title: "Databasevagt: 5xx-fejl stiger på Supabase-API'et",
           description:
             `${message.errors} af ${message.total} kald de seneste ${API_5XX_WINDOW_MS / 60_000} min gav 5xx ` +
-            `(${formatPercent(message.rate)}). Normalt: ${formatPercent(message.baselineRate)}.\n` +
+            `(${formatPercent(message.rate)}). ${message.timeouts ? message.timeouts + " HTTP 522 på " + message.paths + " stier." : "Normalt: " + formatPercent(message.baselineRate) + "."}\n` +
             `Tjek Supabase status og logs (API Gateway).${link}`,
           color: COLOR_DOWN,
           timestamp: message.at,
@@ -647,6 +652,8 @@ export async function checkPostmaster(execFn, dbUrl) {
 export const API_5XX_SQL = `
 select
   countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) as errors,
+  countIf(log_attributes['response.status_code'] = '522') as timeouts,
+  uniqExactIf(log_attributes['request.path'], log_attributes['response.status_code'] = '522' AND log_attributes['request.path'] != '') as paths,
   count() as total
 from logs
 where source = 'edge_logs'
@@ -678,7 +685,12 @@ export async function fetchApi5xxSample(fetchFn, token, ref, nowDate) {
     const errors = toCount(row?.errors ?? 0);
     const total = toCount(row?.total ?? 0);
     if (errors === null || total === null) return { sample: null, reason: "ugyldig tæller fra Management-API" };
-    return { sample: { errors, total }, reason: "" };
+    const timeouts = toCount(row?.timeouts ?? 0);
+    const paths = toCount(row?.paths ?? 0);
+    if (timeouts === null || paths === null || errors > total || timeouts > errors || paths > timeouts) {
+      return { sample: null, reason: "inkonsistente 522-tællere" };
+    }
+    return { sample: { errors, total, timeouts, paths }, reason: "" };
   } catch (err) {
     return { sample: null, reason: describeError(err) };
   }

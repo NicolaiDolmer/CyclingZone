@@ -509,6 +509,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Test IndexNow delivery
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/seo/indexnow-submit.test.mjs
+
       - name: Lint frontend
         if: matrix.variant == 'standard'
         run: npm run lint
@@ -521,6 +526,11 @@ jobs:
         if: matrix.variant == 'standard'
         run: npm run typecheck
       # #6202: build-selection CLI/helpers are outside src/** and tests/e2e/**.
+      - name: Test weekly public SEO report
+        if: matrix.variant == 'standard'
+        working-directory: .
+        run: node --test scripts/seo/public-audit.test.mjs scripts/seo-weekly-check.test.mjs
+
       - name: Type-check build-selection tools (#6202)
         if: matrix.variant == 'standard'
         run: npx tsc --ignoreConfig --noEmit --types node --allowImportingTsExtensions --module NodeNext --moduleResolution NodeNext --target ES2022 --strict --skipLibCheck scripts/vercel-build-decision.ts scripts/vercel-ignore-build.ts scripts/vercel-ignore-build.test.ts
@@ -806,6 +816,32 @@ jobs:
       # backend-jobbene ovenfor.
       - name: Build marketing
         run: npm run build
+
+      - name: Verify static guide destinations before routing traffic (#6583)
+        shell: python
+        run: |
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Guide(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.canonicals = []
+                  self.has_heading = False
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "h1":
+                      self.has_heading = True
+                  attributes = dict(attrs)
+                  if tag == "link" and "canonical" in (attributes.get("rel") or "").lower().split():
+                      self.canonicals.append(attributes.get("href"))
+
+          for route in ("guides/getting-started", "da/guides/kom-i-gang"):
+              page = Guide()
+              page.feed(Path(f".next/server/app/{route}.html").read_text(encoding="utf-8"))
+              page.close()
+              if not page.has_heading or page.canonicals != [f"https://cyclingzone.org/{route}"]:
+                  raise SystemExit(f"{route}: h1={page.has_heading}, canonical={page.canonicals}")
 
   # #5160 (audit 11/9, fund H1): det TO-BUILD-BEVIS `frontend-build`s
   # markoer-guard ikke kan give. Den bygger EET build UDEN Sentry-

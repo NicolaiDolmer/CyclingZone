@@ -164,7 +164,8 @@ import {
 import * as transferNotif from "../lib/transferNotifications.js";
 import { withdrawCounterOffer, claimCounterForAccept, buildCounterOfferWithdrawnNotification } from "../lib/counterOfferWithdraw.js"; // #6463
 import { getParkedRiderReleaseIssue, getParkedRiderTradeIssue } from "../lib/parkedRiderGuard6181.js"; // #6181
-import { overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
+import { loadRiderIdsWaitingForRelease, overrideRiderWhileRacing } from "../lib/stageRaceTransferDefer.js"; // #9258
+import { loadSingleActiveSeason } from "../lib/activeSeasonLookup.js";
 import { loadLeavingRiderIds8153, withoutLeavingRiders8153 } from "../lib/riderRelease8153.js"; // #8153: auto-udtagelse
 import { releaseDeferContext8153, orderPendingRelease, countPendingReleasesForTeam, getPendingReleaseForRider, pendingReleaseAlreadyOrderedIssue, getPendingReleaseTradeIssue, pendingReleaseTradeIssue, isPendingReleaseGuardError, loadPendingReleasesForTeam, countPendingReleasesForTransition, PENDING_RELEASE_FORCE_BLOCKED_ERROR, PENDING_RELEASE_SQUAD_CODE, getPendingReleaseSquadIssue, pendingReleaseSquadResponse } from "../lib/riderReleaseDefer8153.js"; // #8153
 import { countSellerAuctionOutgoing, checkAutoAcceptMutation, isAutoAcceptEnabled, getListingPriceUpdateErrorResponse, getOfferAutoAcceptIssue, registerAutoAcceptRoutes, releaseRiderUnderTeamLock } from "../lib/autoAccept2176.js"; // #2176
@@ -386,11 +387,20 @@ import {
   computeDebtRatio,
   computeSustainabilityTier,
 } from "../lib/economyAdminDashboard.ts";
-import { computeFinanceForecast, computeMultiSeasonForecast } from "../lib/financeForecast.ts";
+import { computeFinanceForecast, computeMultiSeasonForecast, forecastRoster } from "../lib/financeForecast.ts";
 import { isUpkeepPerRaceDayEnabled } from "../lib/upkeepPerRaceDayFlag.ts";
 import { isEconomyNoUpkeepEnabled } from "../lib/economyNoUpkeepFlag.ts";
 import { buildSeasonFinanceReport, summarizePrizes } from "../lib/seasonFinanceReport.js";
+import { loadSeasonPrizeBreakdowns } from "../lib/seasonPrizeBreakdown.ts";
+import { loadForecastStandings, loadTeamTransactions } from "../lib/teamSeasonTransactions.ts";
+import { applyLoanBlock, loadLoanBlock } from "../lib/loanAvailability.ts";
 import { buildSeasonSwitchPreview } from "../lib/seasonSwitchPreview.js";
+import {
+  buildSeasonSwitchSettlement,
+  loadForecastDefaultContract,
+  loadForecastRetiringRiderIds,
+  loadSeasonSwitchState,
+} from "../lib/seasonSwitchState.ts";
 import { groupCronRuns } from "../lib/cronRunCorrelation.js";
 import { getSeasonPrizePreview, paySeasonPrizesToDate } from "../lib/prizePayoutEngine.js";
 import { payRaceDaySponsorsToDate } from "../lib/sponsorRaceDayIncome.js";
@@ -398,7 +408,6 @@ import {
   getActiveContract,
   getPendingContract,
   getNegotiationState,
-  getDefaultRenewOffer,
   acceptOffer,
   acceptOfferImmediately,
   loadSeasonStageCounts,
@@ -482,6 +491,7 @@ import {
   isValidBoardRequestType,
   isValidDnaKey,
   loadGoalContextForBoard,
+  loadSeasonEndRecentSnapshots,
   preserveExternalGoals,
   chooseDnaForTeam,
   isWithinFirstSeasonForTeam,
@@ -1024,11 +1034,11 @@ async function requireAuth(req, res, next) {
   // 14/8, alle fra normal onboarding-timing). .maybeSingle() giver data=null
   // uden fejl når rækken ikke findes endnu — req.team er null i begge
   // tilfælde, så nedstrøms opførsel er uændret.
-  const { data: team, error: teamError, status: teamStatus } = await supabase
-    .from("teams")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // #7659: bound the entire PostgREST read including SDK retries. A timeout
+  // follows the existing 503 path. Never treat it as logout or a missing team.
+  const teamQuery = supabase.from("teams").select("*").eq("user_id", user.id);
+  if (req.method === "GET") teamQuery.abortSignal(AbortSignal.timeout(8_000));
+  const { data: team, error: teamError, status: teamStatus } = await teamQuery.maybeSingle();
 
   // #7917: en fejlet læsning er ikke "intet hold". Uden tjekket blev req.team null,
   // og ruterne svarede 400 "No team found" under et databasenedbrud. Kun warn, samme
@@ -11728,40 +11738,6 @@ router.get("/training/today-status", requireAuth, async (req, res) => {
 
 // GET /api/me/finance-forecast — slice 07g manager finance-forecast + risk-tier
 //
-// #7928 (ejer 4/12, W1) · Den sikre aftale, manageren får, hvis han ikke vælger
-// sponsor til næste sæson (DEFAULT_RENEW_VARIANT). Prognosen og saesonskifte-
-// previewet regner med samme tilbud, som Sponsorer -> Naeste saeson viser, i stedet
-// for den gamle base+variabel-model. Kun naar hverken et pending valg eller den
-// aktive kontrakt daekker naeste saeson. Best-effort: fejler opslaget, falder
-// prognosen tilbage til den hidtidige model (null).
-async function loadForecastDefaultContract({ teamId, currentSeasonNumber, activeContract, pendingContract }) {
-  if (!Number.isInteger(currentSeasonNumber)) return null;
-  const nextSeason = currentSeasonNumber + 1;
-  if (pendingContract && pendingContract.start_season === nextSeason) return null;
-  if (activeContract && Number(activeContract.expires_after_season) >= nextSeason) return null;
-  try {
-    const state = await getNegotiationState({ supabase, teamId, currentSeasonNumber });
-    if (!state?.negotiable || state.immediate || state.upcomingSeasonNumber !== nextSeason) return null;
-    // #7928 F1: samme pris som sæsonskiftets default-fornyelse (vindues-minimum,
-    // #4860 D), ikke det levende tilbud. Ellers lover prognosen et hold i fremgang
-    // en højere garanti, end det faktisk får, hvis det ikke vælger.
-    const safe = await getDefaultRenewOffer({ supabase, teamId, newSeasonNumber: nextSeason });
-    if (!safe || !Number.isFinite(Number(safe.guaranteedBase))) return null;
-    const length = Number(safe.lengthSeasons) || 1;
-    return {
-      sponsor_name: safe.sponsorName ?? null,
-      guaranteed_base: Number(safe.guaranteedBase),
-      per_race_day_rate: Number(safe.perRaceDayRate) || 0,
-      start_season: nextSeason,
-      expires_after_season: nextSeason + length - 1,
-      signed_division: null,
-    };
-  } catch (err) {
-    captureException(err);
-    return null;
-  }
-}
-
 // Aggregerer alle inputs til pure-function computeFinanceForecast og returnerer
 // projected sponsor/prize/salary/loan_interest + 🟢/🟡/🔴 risk-tier +
 // warnings. Kaldes fra Dashboard og FinancePage.
@@ -11785,7 +11761,8 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     ] = await Promise.all([
       supabase
         .from("teams")
-        .select("id, division, balance, sponsor_income")
+        // #4592: parked_at, fordi et parkeret hold ingen sponsor får ved skiftet.
+        .select("id, division, balance, sponsor_income, parked_at")
         .eq("id", teamId)
         .single(),
       supabase
@@ -11794,29 +11771,29 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
         // ikke efter riders.salary og ikke efter markedsværdi. Uden kolonnen
         // falder hver rytter tavst tilbage på CONTRACT.BASE_VALUE_FALLBACK og
         // prognosen viser et velformet, plausibelt og forkert tal.
-        .from("riders")
-        .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season")
-        .eq("team_id", teamId),
+        .from("riders") // pagination-safe: one team's own roster, bounded by squad cap (<40)
+        // #8966: pending_team_id, fordi en solgt rytter, der venter på holdskiftet, lønnes.
+        .select("id, salary, prize_earnings_bonus, current_production_value, contract_end_season, pending_team_id")
+        .eq("team_id", teamId)
+        // #4025: samme afgrænsning som sæsonskifte-opgørelsen nedenfor.
+        .or("is_retired.is.null,is_retired.eq.false"),
       supabase
-        .from("loans")
+        .from("loans") // pagination-safe: one team's active loans, a handful
         .select("amount_remaining, interest_rate")
         .eq("team_id", teamId)
         .eq("status", "active"),
       supabase
-        .from("board_profiles")
+        .from("board_profiles") // pagination-safe: one team's board plans, three rows
         .select("budget_modifier, negotiation_status")
         .eq("team_id", teamId),
       supabase
-        .from("board_consequences")
+        .from("board_consequences") // pagination-safe: one team's active layer-5 consequences, a handful
         .select("severity")
         .eq("team_id", teamId)
         .eq("layer", 5)
         .eq("status", "active"),
-      supabase
-        .from("seasons")
-        .select("id, number")
-        .eq("status", "active")
-        .maybeSingle(),
+      // #8966: står to sæsoner aktive midt i et skifte, gælder den nyeste (samme opslag som skiftevisningen).
+      loadSingleActiveSeason(supabase, { select: "id, number", tag: "finance-forecast" }).then((data) => ({ data })),
       supabase.from("loan_config").select("debt_ceiling").eq("division", req.team.division),
       // #3236: forecastet skal medregne facilitets-upkeep + staff-løn — samme
       // kilder som economyEngine.chargeFacilityCosts (sæson-start-opkrævningen).
@@ -11886,28 +11863,17 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
     let lastSeasonStandings = [];
     let realizedSeasonPrize = 0;
     if (activeSeasonRes.data?.id) {
-      const [standingsRes, prizeTxRes] = await Promise.all([
-        supabase
-          .from("season_standings")
-          .select("team_id, division, rank_in_division, total_points")
-          .eq("season_id", activeSeasonRes.data.id),
+      const [standingsRows, prizeRows] = await Promise.all([
+        loadForecastStandings(supabase, activeSeasonRes.data.id),
         // #981: realiseret præmie+bonus i indeværende sæson — gulv for prize-
         // estimatet i computeFinanceForecast. Samme type-filter som FinancePage's
-        // præmie-kort ("prize" + "bonus"). Rækkeantal pr. hold pr. sæson er
-        // bounded af antal løb — langt under PostgREST's 1000-cap.
-        // pagination-safe: one team, one season, prize/bonus only — verified
-        // max 305 rows per team across ALL types/seasons combined (#3331 audit).
-        supabase
-          .from("finance_transactions")
-          .select("amount")
-          .eq("team_id", teamId)
-          .eq("season_id", activeSeasonRes.data.id)
-          .in("type", ["prize", "bonus"]),
+        // præmie-kort ("prize" + "bonus").
+        loadTeamTransactions({
+          supabase, teamId, seasonId: activeSeasonRes.data.id, columns: "amount", types: ["prize", "bonus"],
+        }),
       ]);
-      if (standingsRes.error) throw standingsRes.error;
-      lastSeasonStandings = standingsRes.data || [];
-      if (prizeTxRes.error) throw prizeTxRes.error;
-      realizedSeasonPrize = (prizeTxRes.data || []).reduce(
+      lastSeasonStandings = standingsRows;
+      realizedSeasonPrize = prizeRows.reduce(
         (sum, row) => sum + Math.max(0, row.amount || 0),
         0
       );
@@ -11927,18 +11893,21 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       getActiveContract({ supabase, teamId }),
       getPendingContract({ supabase, teamId }),
     ]);
-    const forecastDefaultContract = await loadForecastDefaultContract({
-      teamId,
+    const forecastDefault = await loadForecastDefaultContract({
+      supabase,
+      team,
       currentSeasonNumber,
+      seasonsAhead,
       activeContract: forecastActiveContract,
       pendingContract: forecastPendingContract,
+      standing: lastSeasonStandings.find((row) => row.team_id === teamId),
     });
 
     const multi = computeMultiSeasonForecast({
       team,
       boardModifier,
       pulloutFactor,
-      riders,
+      riders: forecastRoster(riders, currentSeasonNumber, await loadRiderIdsWaitingForRelease(supabase)),
       activeLoans,
       totalDebt,
       debtCeiling,
@@ -11948,7 +11917,8 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       seasonsAhead,
       activeContract: forecastActiveContract,
       pendingContract: forecastPendingContract,
-      defaultContract: forecastDefaultContract,
+      defaultContract: forecastDefault.contract,
+      defaultContractUnavailable: forecastDefault.unavailable,
       // #3236: forecastet skal medregne upkeep + facilitets-/stab-udgifter +
       // akademi-drift (audit #3198, fund #1) — samme streams economyEngine
       // opkræver ved sæson-start.
@@ -11960,6 +11930,7 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
       upkeepPerRaceDay: await isUpkeepPerRaceDayEnabled(supabase),
       // #6936: upkeep, facilitets-upkeep og akademi-drift fjernet når on.
       noUpkeep: await isEconomyNoUpkeepEnabled(supabase),
+      retiringRiderIds: await loadForecastRetiringRiderIds({ supabase, teamId, currentSeasonNumber }),
     });
 
     // Backward-compat: spred det første (præcise) forecast på root.
@@ -11981,9 +11952,9 @@ router.get("/me/finance-forecast", requireAuth, async (req, res) => {
 //   (b) S3 — projektion pr. kilde. Genbruger computeFinanceForecast (SAMME
 //       pure function som /me/finance-forecast) med target = næste sæson —
 //       ingen selvstændig kopi af forecast-formlen.
-//   (c) settlement — den ordnede kvittering (books close → sponsor base →
-//       upkeep → stab/faciliteter → akademi → løn-regelskifte → slutbalance),
-//       udelukkende opsummering af (b)'s felter.
+//   (c) settlement — "hvis skiftet var lige nu": sæsonstartens egne pengeskridt
+//       (seasonStartCash.ts, samme funktioner som economyEngine, #8966).
+//       complete=false eller ending_balance=null: tallet må ikke vises.
 //   (d) riders — pr.-rytter {contract_salary, s3_salary_projection}, samme
 //       computeFrozenSalary-kald som salaryRecompute3645.mjs (cutover-
 //       værktøjet) og financeForecast.js's S3-gren bruger.
@@ -11992,144 +11963,60 @@ router.get("/finance/season-switch-preview", requireAuth, async (req, res) => {
     if (!req.team) return res.status(400).json({ error: "No team found" });
     const teamId = req.team.id;
 
-    const [
-      teamRes,
-      ridersRes,
-      activeLoansRes,
-      boardsRes,
-      pulloutRes,
-      activeSeasonRes,
-      configsRes,
-      facilitiesRes,
-      staffRes,
-      facilitiesEnabledStage,
-      academyRiderCount,
-    ] = await Promise.all([
-      supabase.from("teams").select("id, division, balance, sponsor_income").eq("id", teamId).single(),
-      // #3989: current_production_value + salary — samme to felter S3-lønnen
-      // (computeFrozenSalary) og S2-kontraktlønnen udledes af.
-      // pagination-safe: one team's own roster, bounded by squad cap (<40)
-      supabase
-        .from("riders")
-        .select("id, firstname, lastname, salary, prize_earnings_bonus, current_production_value, contract_end_season")
-        .eq("team_id", teamId)
-        .or("is_retired.is.null,is_retired.eq.false"),
-      supabase.from("loans").select("amount_remaining, interest_rate").eq("team_id", teamId).eq("status", "active"),
-      supabase.from("board_profiles").select("budget_modifier, negotiation_status").eq("team_id", teamId),
-      supabase
-        .from("board_consequences")
-        .select("severity")
-        .eq("team_id", teamId)
-        .eq("layer", 5)
-        .eq("status", "active"),
-      supabase.from("seasons").select("id, number").eq("status", "active").maybeSingle(),
-      supabase.from("loan_config").select("debt_ceiling").eq("division", req.team.division),
-      supabase.from("team_facilities").select("track, tier").eq("team_id", teamId),
-      supabase.from("team_staff").select("salary").eq("team_id", teamId).eq("status", "active"),
-      readFlagStage(supabase, "facilities_enabled"),
+    const [state, academyRiderCount, transitionAt] = await Promise.all([
+      loadSeasonSwitchState({ supabase, teamId }),
       getTeamAcademyCount(supabase, teamId),
+      fetchSeasonTransitionBoundary(supabase),
     ]);
+    if (!state) return res.status(404).json({ error: "Team not found" });
+    const { team, currentSeasonNumber, boardTestMode } = state;
 
-    if (teamRes.error) throw teamRes.error;
-    const team = teamRes.data;
-    if (!team) return res.status(404).json({ error: "Team not found" });
-    if (ridersRes.error) throw ridersRes.error;
-    if (activeLoansRes.error) throw activeLoansRes.error;
-    if (facilitiesRes.error) throw facilitiesRes.error;
-    if (staffRes.error) throw staffRes.error;
-
-    const riders = ridersRes.data || [];
-    const activeLoans = activeLoansRes.data || [];
-    const facilityTracks = facilitiesRes.data || [];
-    const activeStaffSalaries = staffRes.data || [];
-    const facilitiesEnabled = evaluateFlagStage(facilitiesEnabledStage);
-
-    const completedBoards = (boardsRes.data || []).filter((b) => b.negotiation_status === "completed");
-    const liveBoardModifier =
-      completedBoards.length > 0
-        ? completedBoards.reduce((sum, b) => sum + (b.budget_modifier ?? 1.0), 0) / completedBoards.length
-        : 1.0;
-    const seasonSwitchBoardTestMode = await isBoardTestModeActive(supabase);
-    const boardModifier = seasonSwitchBoardTestMode ? 1.0 : liveBoardModifier;
-    const pulloutFactor = seasonSwitchBoardTestMode
-      ? 1.0
-      : (pulloutRes.data || []).length > 0
-        ? Math.min(...pulloutRes.data.map((row) => (row.severity || 1000) / 1000))
-        : 1.0;
-
-    const totalDebt = activeLoans.reduce((sum, l) => sum + (l.amount_remaining || 0), 0);
-    const debtCeiling = configsRes.data?.[0]?.debt_ceiling ?? null;
-    const currentSeasonNumber = activeSeasonRes.data?.number ?? null;
-
-    let lastSeasonStandings = [];
-    let realizedSeasonPrize = 0;
     let seasonTransactions = [];
-    if (activeSeasonRes.data?.id) {
-      const [standingsRes, txRes] = await Promise.all([
-        supabase
-          .from("season_standings")
-          .select("team_id, division, rank_in_division, total_points")
-          .eq("season_id", activeSeasonRes.data.id),
-        // #4011 (a): S2's REALISEREDE kildetal — hele sæsonens transaktioner for
-        // dette hold, samme pre-filtered pattern som finance-report-routen
-        // ovenfor.
-        // pagination-safe: one team, one season, all transaction types — same
-        // query shape as the finance-report route above, verified max 236 rows
-        // repo-wide (#3331 audit, 2026-08-05).
-        supabase
-          .from("finance_transactions")
-          .select("type, amount, reason_code, metadata")
-          .eq("team_id", teamId)
-          .eq("season_id", activeSeasonRes.data.id),
-      ]);
-      if (standingsRes.error) throw standingsRes.error;
-      lastSeasonStandings = standingsRes.data || [];
-      if (txRes.error) throw txRes.error;
-      seasonTransactions = txRes.data || [];
-      realizedSeasonPrize = seasonTransactions
-        .filter((r) => r.reason_code === FINANCE_REASON.RACE_PRIZE_PAYOUT || r.reason_code === FINANCE_REASON.SEASON_END_DIVISION_BONUS)
-        .reduce((sum, row) => sum + Math.max(0, row.amount || 0), 0);
+    if (state.season) {
+      // #4011 (a): sæsonens bogførte posteringer for holdet, hentet i sider.
+      seasonTransactions = await loadTeamTransactions({
+        supabase, teamId, seasonId: state.season.id, columns: "type, amount, reason_code, metadata",
+      });
     }
-
-    const [activeContract, pendingContract] = await Promise.all([
-      getActiveContract({ supabase, teamId }),
-      getPendingContract({ supabase, teamId }),
-    ]);
-    const defaultContract = await loadForecastDefaultContract({
-      teamId, currentSeasonNumber, activeContract, pendingContract,
-    });
+    const realizedSeasonPrize = seasonTransactions
+      .filter((r) => r.reason_code === FINANCE_REASON.RACE_PRIZE_PAYOUT || r.reason_code === FINANCE_REASON.SEASON_END_DIVISION_BONUS)
+      .reduce((sum, row) => sum + Math.max(0, row.amount || 0), 0);
 
     // (b) S3-projektion — SAMME pure function som /me/finance-forecast,
     // target = næste sæson. Ingen ny formel.
     const s3 = computeFinanceForecast({
       team,
-      boardModifier,
-      pulloutFactor,
-      riders,
-      activeLoans,
-      totalDebt,
-      debtCeiling,
+      // Test-mode: processSeasonStart neutraliserer hele modifier-stakken → 1.0.
+      boardModifier: boardTestMode ? 1.0 : computeBoardBaseModifier(state.boards),
+      pulloutFactor: boardTestMode ? 1.0 : state.pulloutFactor,
+      riders: forecastRoster(state.riders, currentSeasonNumber, state.waitingReleaseRiderIds),
+      activeLoans: state.loans,
+      totalDebt: state.loans.reduce((sum, l) => sum + (l.amount_remaining || 0), 0),
+      debtCeiling: state.loanConfigs[0]?.debt_ceiling ?? null,
       currentSeasonNumber,
-      lastSeasonStandings,
+      lastSeasonStandings: state.standings,
       realizedSeasonPrize,
-      activeContract,
-      pendingContract,
-      defaultContract,
-      facilityTracks,
-      activeStaffSalaries,
+      activeContract: state.activeContract,
+      pendingContract: state.pendingContract,
+      defaultContract: state.defaultContract.contract,
+      defaultContractUnavailable: state.defaultContract.unavailable,
+      facilityTracks: state.facilities,
+      activeStaffSalaries: state.staff,
       academyRiderCount,
-      facilitiesEnabled,
+      facilitiesEnabled: state.facilitiesEnabled,
       // #4385: med flaget on trækkes intet fladt upkeep ved skiftet.
-      upkeepPerRaceDay: await isUpkeepPerRaceDayEnabled(supabase),
+      upkeepPerRaceDay: state.upkeepPerRaceDay,
       // #6936: kvitteringen viser ingen upkeep-/drift-trin når on.
-      noUpkeep: await isEconomyNoUpkeepEnabled(supabase),
+      noUpkeep: state.noUpkeep,
+      retiringRiderIds: state.retiringRiderIds,
     });
 
     const preview = buildSeasonSwitchPreview({
       transactions: seasonTransactions,
-      riders,
-      startingBalance: team.balance,
+      riders: state.riders,
+      settlement: buildSeasonSwitchSettlement(state),
       s3,
+      transitionAt,
     });
 
     // #7928 (W1): sæson-kolonnens sponsorbeløb delt i kontrakt + bestyrelsens
@@ -12181,7 +12068,7 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       return res.status(403).json({ error: "Forbidden" });
     }
 
-    const [teamRes, seasonRes, txRes, loansRes, prizeSeasonRes, prizeAllTimeRes] = await Promise.all([
+    const [teamRes, seasonRes, transactions, loansRes, prizeSeasonRows, prizeAllTimeRows] = await Promise.all([
       supabase
         .from("teams")
         .select("id, name, division, balance, sponsor_income")
@@ -12192,17 +12079,10 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
         .select("id, number, status, start_date, end_date")
         .eq("id", seasonId)
         .single(),
-      // pagination-safe: one team, one season, all transaction types —
-      // verified max 236 rows repo-wide (#3331 audit, 2026-08-05); a season
-      // is a bounded-length ledger window (race days + weekly charges), so
-      // this doesn't grow unboundedly with total game history like the
-      // ALL-time-per-team count does (verified max 305 there).
-      supabase
-        .from("finance_transactions")
-        .select("id, type, amount, description, reason_code, metadata, created_at")
-        .eq("team_id", teamId)
-        .eq("season_id", seasonId)
-        .order("created_at", { ascending: false }),
+      loadTeamTransactions({
+        supabase, teamId, seasonId, columns: "id, type, amount, description, reason_code, metadata, created_at",
+      }),
+      // pagination-safe: one team's active loans
       supabase
         .from("loans")
         // #2304: accrued_interest medsendes så UI kan vise "påløbet rente"
@@ -12212,27 +12092,16 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
         .eq("status", "active"),
       // #2305: sæson-scoped præmieliste til Oversigt-kortet (server-side, med
       // løbsnavn embedded via FK så klienten slipper for et ekstra opslag).
-      // pagination-safe: one team, one season, prize/bonus only — a subset of
-      // the already-verified 236-row per-team-per-season max (#3331 audit).
       // #3808: default-orden er dato (nyeste først), IKKE beløb — matcher
       // Historik-fanens rækkefølge (samme "hvad forventer en pengeliste"-
       // konvention). Klienten sorterer videre lokalt via SortableTh/useTableSort,
       // så dette er blot den korrekte ufiltrerede default.
-      supabase
-        .from("finance_transactions")
-        .select("id, amount, race_id, description, created_at, race:race_id(name)")
-        .eq("team_id", teamId)
-        .eq("season_id", seasonId)
-        .in("type", ["prize", "bonus"])
-        .order("created_at", { ascending: false }),
-      // #2305: all-time-sum — henter KUN amount-kolonnen og summerer server-side.
-      // pagination-safe: one team, prize/bonus only, ALL seasons — verified
-      // max 55 rows repo-wide (#3331 audit, 2026-08-05).
-      supabase
-        .from("finance_transactions")
-        .select("amount")
-        .eq("team_id", teamId)
-        .in("type", ["prize", "bonus"]),
+      loadTeamTransactions({
+        supabase, teamId, seasonId, types: ["prize", "bonus"],
+        columns: "id, amount, race_id, description, created_at, race:race_id(name)",
+      }),
+      // #2305: all-time-sum: henter KUN amount-kolonnen og summerer server-side.
+      loadTeamTransactions({ supabase, teamId, seasonId: null, columns: "amount", types: ["prize", "bonus"] }),
     ]);
 
     if (teamRes.error || !teamRes.data) {
@@ -12243,13 +12112,24 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
     }
     // #1840-postmortem: Supabase-fejl returnerer { data: null, error } uden at
     // reject — behandl som hård fejl i stedet for tavst tomt "|| []"-resultat.
-    if (txRes.error || loansRes.error || prizeSeasonRes.error || prizeAllTimeRes.error) {
-      const dbError = txRes.error || loansRes.error || prizeSeasonRes.error || prizeAllTimeRes.error;
-      throw new Error(`finance-report query failed: ${dbError.message}`);
-    }
+    if (loansRes.error) throw new Error(`finance-report query failed: ${loansRes.error.message}`);
+
+    // #4025: kun med ?include=prize_breakdown, når spilleren folder en række ud, så
+    // siden ikke venter på opslaget. Ét opslag for alle sæsonens løb. En fejl må ikke
+    // vælte rapporten: rækkerne får prize_breakdown: null, og fejlen går til Sentry.
+    const prizeBreakdowns = req.query.include === "prize_breakdown"
+      ? await loadSeasonPrizeBreakdowns({
+        supabase,
+        teamId,
+        raceIds: prizeSeasonRows.map((row) => row.race_id).filter(Boolean),
+      }).catch((e) => {
+        captureException(e, { tags: { feature: "finance-report", degraded: "prize-breakdown" }, teamId, seasonId });
+        return new Map();
+      })
+      : null;
 
     const report = buildSeasonFinanceReport({
-      transactions: txRes.data || [],
+      transactions,
       loans: loansRes.data || [],
     });
 
@@ -12258,7 +12138,7 @@ router.get("/teams/:teamId/finance-report", requireAuth, async (req, res) => {
       season: seasonRes.data,
       ...report,
       // #2305: præmie-resumé til Finance → Oversigt-kortet.
-      prizes: summarizePrizes(prizeSeasonRes.data, prizeAllTimeRes.data),
+      prizes: summarizePrizes(prizeSeasonRows, prizeAllTimeRows, prizeBreakdowns),
       // Sponsor-modifier-kurve: tilgængelig fra sæson 2 når board_plan_snapshots
       // er populeret. Vi returnerer eksplicit null så frontend kan vise
       // "Tilgængelig fra sæson 2" frem for at tro vi glemte den.
@@ -14732,10 +14612,11 @@ router.get("/admin/cache-stats", requireAdmin, async (req, res) => {
 router.get("/finance/loans", requireAuth, async (req, res) => {
   try {
     if (!req.team) return res.status(400).json({ error: "No team found" });
-    const [loansRes, configs, debt] = await Promise.all([
+    const [loansRes, configs, debt, loanBlock] = await Promise.all([
       supabase.from("loans").select("*").eq("team_id", req.team.id).order("created_at", { ascending: false }),
       getLoanConfig(req.team.id),
       getTotalDebt(req.team.id),
+      loadLoanBlock({ supabase, team: req.team, now: new Date() }),
     ]);
     // #1012: berig hver config med max-lånbart lige nu (gebyr-inkl.) via SAMME
     // formel som createLoans loft-validering — UI'et viser tallet 1:1.
@@ -14755,7 +14636,10 @@ router.get("/finance/loans", requireAuth, async (req, res) => {
     });
     res.json({
       loans: loansRes.data || [],
-      configs: configsWithMax,
+      // #4025: 0 med en årsag, når et lån ville blive afvist (markedet lukket, holdet
+      // fastfrosset, nyt hold). loan_block = { code, params } til backendMessages, eller null.
+      configs: applyLoanBlock(configsWithMax, loanBlock),
+      loan_block: loanBlock,
       total_debt: debt,
       debt_ceiling: configs[0]?.debt_ceiling,
     });
@@ -14797,7 +14681,7 @@ router.post("/finance/loans", requireAuth, marketWriteLimiter, async (req, res) 
     const loan = await createLoan(req.team.id, loan_type, amount, null, {
       actorType: FINANCE_ACTOR_TYPE.API,
       actorId: req.user.id,
-    });
+    }, new Date());
 
     // #3132: identitets-telemetri for værdibærende handling (fair-play-bevis).
     // Fire-and-forget, fail-open — må aldrig blokere svaret til klienten.
@@ -18132,6 +18016,20 @@ router.get("/board/status", requireAuth, async (req, res) => {
       allEvents = eventsSupported ? (eventsRes.data || []) : [];
     }
 
+    // #9603 · Bestyrelsens hukommelse til prognosen: SAMME loader som
+    // sæsonslut-dommen (holdets 3 nyeste snapshots fra tidligere sæsoner, på
+    // tværs af planer). Før læste prognosen kun planens egne snapshots og kunne
+    // vise et andet tal end den senere dom for et hold med flere planer.
+    let boardMemorySnapshots = [];
+    if (boardIds.length > 0) {
+      const memoryRes = await loadSeasonEndRecentSnapshots(supabase, {
+        teamId,
+        seasonId: activeSeason?.id ?? null,
+      });
+      if (memoryRes.error) return res.status(500).json({ error: memoryRes.error.message });
+      boardMemorySnapshots = memoryRes.data;
+    }
+
     // S-02a: Sæson 1 baseline = window 'locked' og kun baseline-rows i board_profiles.
     // Når window er locked, har manager ingen plans at signe (bestyrelsen observerer).
     // Per-team-fremdrift udledes stadig af row-eksistens — window-state er global lås.
@@ -18268,7 +18166,7 @@ router.get("/board/status", requireAuth, async (req, res) => {
         activeDebt,
         wageBillPerSeason,
         currentSponsorIncome: teamRes.data?.sponsor_income ?? SPONSOR_INCOME_BASE,
-        recentSnapshots: boardSnapshots.slice(-3).reverse(),
+        recentSnapshots: boardMemorySnapshots,
         goalContext,
         seasonNumber: activeSeason?.number ?? null,
         extra: {
@@ -19096,11 +18994,9 @@ async function computeBoardRequestOutcome(req) {
     // no_outstanding_debt-målets nettostilling (scoreFinanceHealthGoal).
     supabase.from("loans").select("id, amount_remaining")
       .eq("team_id", teamId).eq("status", "active"),
-    supabase.from("board_plan_snapshots")
-      .select("goals_met, goals_total, satisfaction_delta")
-      .eq("board_id", board.id)
-      .order("created_at", { ascending: false })
-      .limit(3),
+    // #9603 · samme hukommelse som prognosen og sæsonslut-dommen (pr. hold,
+    // kun tidligere sæsoner), så forhandlingen scorer på det, spilleren så.
+    loadSeasonEndRecentSnapshots(supabase, { teamId, seasonId: activeSeason.id }),
     supabase.from("board_request_log")
       .select("id")
       .eq("board_id", board.id)

@@ -2006,8 +2006,8 @@
   },
   "src/pages/AuctionHistoryPage.jsx": {
     "TS2322": 1,
-    "TS2339": 22,
-    "TS2345": 3,
+    "TS2339": 5,
+    "TS2345": 2,
     "TS2362": 1,
     "TS2363": 1,
     "TS2739": 1,
@@ -2053,7 +2053,7 @@
     "TS18046": 1,
     "TS18047": 4,
     "TS2322": 1,
-    "TS2339": 56,
+    "TS2339": 53,
     "TS2345": 14,
     "TS2362": 1,
     "TS2363": 1,
@@ -2082,7 +2082,6 @@
     "TS2349": 2
   },
   "src/pages/GlobalRankPage.jsx": {
-    "TS2739": 1,
     "TS2741": 2
   },
   "src/pages/HallOfFamePage.jsx": {
@@ -2487,8 +2486,8 @@
     "TS2345": 1
   },
   "src/preview/scoutingMock.test.js": {
-    "TS18047": 30,
-    "TS2531": 8
+    "TS18047": 24,
+    "TS2531": 3
   },
   "src/preview/seedData.consistency.test.js": {
     "TS18047": 2,

@@ -6,6 +6,7 @@ const BASE = "https://cyclingzone.org";
 // stier ved S3-cutover (#4067); nye sider tilføjes her, aldrig håndskrevet XML.
 const PAGES: Array<{ en: string; da: string }> = [
   { en: "/", da: "/da" },
+  { en: "/guides/getting-started", da: "/da/guides/kom-i-gang" },
   { en: "/how-it-works", da: "/da/saadan-fungerer-det" },
   { en: "/pro-cycling-manager-alternative", da: "/da/pro-cycling-manager-alternativ" },
 ];

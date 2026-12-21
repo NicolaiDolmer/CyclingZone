@@ -754,7 +754,7 @@
     },
     "squadEnforced": {
       "title": "Selectiegrootte afgedwongen",
-      "message": "{purchasedCount, plural, =0 {} one {Automatisch # renner gekocht: {purchasedNames}\n} other {Automatisch # renners gekocht: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# renner sluit zich bij het team aan zodra zijn lopende etappekoers is afgelopen: {deferredNames}\n} other {# renners sluiten zich bij het team aan zodra hun lopende etappekoers is afgelopen: {deferredNames}\n}}{soldCount, plural, =0 {} one {Automatisch # renner verkocht: {soldNames}\n} other {Automatisch # renners verkocht: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# renner in een lopende etappekoers wordt in plaats daarvan na de koers verkocht\n} other {# renners in een lopende etappekoers worden in plaats daarvan na de koers verkocht\n}}Boete: {fine} CZ$ · Aftrek: {points} punten"
+      "message": "{purchasedCount, plural, =0 {} one {Automatisch # renner gekocht: {purchasedNames}\n} other {Automatisch # renners gekocht: {purchasedNames}\n}}{deferredCount, plural, =0 {} one {# renner sluit zich bij het team aan zodra zijn lopende etappekoers is afgelopen: {deferredNames}\n} other {# renners sluiten zich bij het team aan zodra hun lopende etappekoers is afgelopen: {deferredNames}\n}}{soldCount, plural, =0 {} one {Automatisch # renner verkocht: {soldNames}\n} other {Automatisch # renners verkocht: {soldNames}\n}}{salesDeferredCount, plural, =0 {} one {# renner in een lopende etappekoers wordt in plaats daarvan na de koers verkocht\n} other {# renners in een lopende etappekoers worden in plaats daarvan na de koers verkocht\n}}{salesDeferredAuctionCount, plural, =0 {} one {# renner staat op een veiling en wordt later verkocht\n} other {# renners staan op een veiling en worden later verkocht\n}}Boete: {fine} CZ$ · Aftrek: {points} punten"
     },
     "digest": {
       "boardMeeting": {
@@ -809,6 +809,10 @@
     "boardSalaryCap": "Salarisplafond bepaald door het bestuur ({cap} CZ$). Je kunt het totale salaris van het team niet verhogen. Verkoop eerst een renner.",
     "squadFineDeducted": "Boete: {fineAmount} CZ$ · Aftrek: {penaltyPoints} punten",
     "debtCapReached": "Schuldenplafond van {ceiling} CZ$ bereikt voor deze divisie",
+    "loanMarketPaused": "De markt is gepauzeerd, dus je kunt nu geen lening nemen.",
+    "loanTeamFrozen": "Je team is bevroren, dus je kunt nu geen nieuwe lening nemen.",
+    "loanTeamFrozenDebt": "Je team is bij een seizoenswissel bevroren omdat de schuld, zonder de leningrente die bij die wissel is geboekt, boven het plafond van de divisie lag. De bevriezing wordt opgeheven bij een seizoenswissel waarin je schuld, op dezelfde manier geteld, op of onder het plafond ligt, en je saldo niet zowel bij die wissel als bij de wissel ervoor te kort kwam voor de salarissen.",
+    "loanTeamFrozenEmergency": "Je team is bevroren omdat het saldo bij twee seizoenswissels op rij te kort kwam voor de salarissen. De bevriezing wordt opgeheven bij een seizoenswissel waarin je schuld, zonder de leningrente die bij die wissel is geboekt, op of onder het plafond van de divisie ligt, en je saldo niet zowel bij die wissel als bij de wissel ervoor te kort kwam voor de salarissen. Een wissel met dagloon of zonder salarissen om te betalen telt als een wissel zonder tekort.",
     "loanGateRaceDaysOnly": "Nieuwe teams moeten {minRaceDays} koersdag(en) hebben gereden voordat ze een lening kunnen afsluiten. Je hebt er tot nu toe {raceDaysRun} gereden.",
     "loanGateAccountAgeOnly": "Nieuwe teams moeten {minAccountAgeDays} dag(en) oud zijn voordat ze een lening kunnen afsluiten. Je team is nu {accountAgeDays} dag(en) oud.",
     "loanGateEither": "Nieuwe teams moeten {minRaceDays} koersdag(en) hebben gereden of {minAccountAgeDays} dag(en) oud zijn voordat ze een lening kunnen afsluiten. Je hebt er tot nu toe {raceDaysRun} gereden en je team is {accountAgeDays} dag(en) oud."

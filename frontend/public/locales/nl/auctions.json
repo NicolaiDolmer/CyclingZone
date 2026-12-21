@@ -65,8 +65,6 @@
   },
   "history": {
     "subtitle": "Je afgeronde veilingen: gekocht, verkocht en verloren biedingen.",
-    "tabActive": "Actief",
-    "tabHistory": "Geschiedenis ({count})",
     "statBought": "Gekocht",
     "statSold": "Verkocht",
     "statSpent": "Uitgegeven",
@@ -85,13 +83,22 @@
     "colPrice": "Prijs",
     "colTime": "Tijd",
     "noBids": "Geen biedingen",
+    "bidWarBadge": "Biedoorlog · {bids, plural, one {1 bod} other {# biedingen}}, {teams, plural, one {1 team} other {# teams}}",
     "bidsCount": "{count, plural, one {1 bod} other {# biedingen}}",
     "bidsUniqueBidders": "{count, plural, one {1 team} other {# teams}}",
-    "bidWarBadge": "Biedoorlog · {bids, plural, one {1 bod} other {# biedingen}}, {teams, plural, one {1 team} other {# teams}}",
     "pageOf": "Pagina {page} van {total}",
     "prev": "Vorige",
     "next": "Volgende",
-    "viewBidWar": "Biedoorlog bekijken"
+    "viewBidWar": "Biedoorlog bekijken",
+    "activeAuctions": "Actieve veilingen",
+    "badgeBought": "Gekocht",
+    "badgeSold": "Verkocht",
+    "badgeSelf": "Interne transactie",
+    "bidWar": "Biedoorlog",
+    "noSeller": "Geen verkoper",
+    "notSold": "Niet verkocht",
+    "unknownTeam": "Onbekend team",
+    "noEndTime": "Geen eindtijd"
   },
   "bidWar": {
     "title": "Biedoorlog: {rider}",
@@ -100,9 +107,17 @@
     "winningBid": "Winnend bod",
     "fairPlayNote": "Hier worden alleen geplaatste biedingen getoond. Limieten van automatische biedingen en actieve strategieën blijven altijd privé, ook nadat de veiling is gesloten."
   },
+  "columnGroups": {
+    "rider": "Renner",
+    "auction": "Veiling",
+    "level": "Niveau",
+    "economy": "Economie",
+    "abilities": "Vaardigheden"
+  },
   "table": {
     "rider": "Renner",
     "nation": "Land",
+    "badges": "Badges",
     "status": "Status",
     "value": "Waarde",
     "highestBid": "Hoogste bod",

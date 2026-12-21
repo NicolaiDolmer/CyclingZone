@@ -4,6 +4,7 @@
 // begge konsumenter serverer præcis det samme.
 import { previewPlannerBoard } from "./plannerMock.js";
 import { SCOUT_FREE_AGENT_ROWS } from "./scoutingMock.js"; // #9119
+import { previewAuctionRows, previewMyAuctionBids } from "./auctionsTablePreviewMock.ts"; // #9329
 import { isWorkbenchPreview, PLANNING_SEASON_SEED, PLANNING_STAGE_PROFILES, PLANNING_RIDER_ROWS, PLANNING_SEASON_LOAD, planningSelectionSeed, planningBrowseSeed } from "./planningWorkbenchMock.ts"; // #7535, #8419
 import { previewAcademy, previewPotentialEstimateEnabled, previewProjection, previewReport } from "./potentialEstimateMock.ts";
 import { raceHasReportableResults } from "../lib/raceResultVisibility.js";
@@ -278,13 +279,19 @@ export function restRows(table, requestUrl = "") {
         { rider_id: "rider-1", mark: "top_talent", rider_type: "sprinter" },
         { rider_id: "rider-2", mark: "next_gen", rider_type: null },
       ];
-    case "auctions":
+    case "auctions": {
       // #3401: AuctionHistoryPage forespørger .eq("status","completed") —
       // AuctionsPage's aktive liste (.in("status",["active","extended"])) skal
       // IKKE se den afsluttede budkrig-fixture (ville forstyrre core-smoke's
       // "Aktive (1)"-readiness-gate for /auctions).
       if (url.search.includes("status=eq.completed")) return COMPLETED_AUCTIONS;
-      return AUCTIONS;
+      const rows = previewAuctionRows(AUCTIONS);
+      // The balance query reserves only the current team's leading bids.
+      const bidder = url.searchParams.get("current_bidder_id");
+      return rows !== AUCTIONS && bidder?.startsWith("eq.")
+        ? rows.filter(row => row.current_bidder_id === bidder.slice(3))
+        : rows;
+    }
     case "auction_bids": {
       // #3401: post-hammerslag-reveal. loadBidStats (AuctionHistoryPage) bruger
       // .in("auction_id", [...]) for aggregat-tal; openBidWar bruger
@@ -301,7 +308,7 @@ export function restRows(table, requestUrl = "") {
         const ids = new Set(inMatch[1].split(",").map(s => s.trim().replace(/^"|"$/g, "")));
         return COMPLETED_AUCTION_BIDS.filter(b => ids.has(b.auction_id));
       }
-      return [];
+      return previewMyAuctionBids(); // #9329: tom uden ?auctionRows
     }
     case "roadmap_items":
       return ROADMAP_ITEMS;
@@ -1284,7 +1291,7 @@ export function apiResponse(pathname, search = "") {
       + s3Mapped.loan_interest + s3Mapped.upkeep + s3Mapped.facility_upkeep + s3Mapped.staff_salary + s3Mapped.academy_drift;
 
     // Følger den FAKTISKE processTeamSeasonPayroll-rækkefølge (se
-    // buildSettlementSteps i backend/lib/seasonSwitchPreview.js): sponsor →
+    // simulateSeasonStartCash i backend/lib/seasonStartCash.ts): sponsor →
     // lånerente → løn → akademi → upkeep → facilitets-upkeep → staff-løn.
     const startingBalance = TEST_TEAM.balance;
     const steps = [];
@@ -1318,13 +1325,20 @@ export function apiResponse(pathname, search = "") {
         facility_upkeep: 0,
         staff_salary: 0,
         academy_drift: 0,
+        division_adjustment: 0,
+        // #4025: bogført ved sæsonens start; holdet har siden købt én rytter.
+        salary_booked: -160000,
+        salary_is_booked: true,
+        net_to_date: 200000 + 6000 + 34000 - 160000,
         salary: -totalContract,
         salary_is_contract: true,
       },
       s3: s3Mapped,
       settlement: {
+        transition_at: "2026-12-26T16:00:00.000Z",
         starting_balance: startingBalance,
         ending_balance: running,
+        complete: true,
         steps,
       },
       riders: {
@@ -1342,9 +1356,10 @@ export function apiResponse(pathname, search = "") {
   if (pathname.endsWith("/api/finance/loans")) {
     return {
       loans: [],
-      config: [
-        { loan_type: "short", principal_amount: 100000, interest_rate: 0.05, term_seasons: 1 },
-        { loan_type: "long", principal_amount: 250000, interest_rate: 0.08, term_seasons: 3 },
+      // Samme form som GET /api/finance/loans: max_principal har gebyret med.
+      configs: [
+        { division: 2, loan_type: "short", origination_fee_pct: 0.03, interest_rate_pct: 0.1, seasons: 1, debt_ceiling: 900000, max_principal: 873786, max_fee: 26214, max_total_debt: 900000 },
+        { division: 2, loan_type: "long", origination_fee_pct: 0.05, interest_rate_pct: 0.08, seasons: 3, debt_ceiling: 900000, max_principal: 857143, max_fee: 42857, max_total_debt: 900000 },
       ],
       debt_ceiling: 900000,
       total_debt: 0,
@@ -1455,7 +1470,7 @@ export function apiResponse(pathname, search = "") {
       min_hours: 1, max_hours: 48, timezone: "Europe/Copenhagen",
     };
   }
-  if (pathname.endsWith("/api/auctions")) return AUCTIONS;
+  if (pathname.endsWith("/api/auctions")) return previewAuctionRows(AUCTIONS);
   if (pathname.endsWith("/api/transfers")) return [];
   if (pathname.endsWith("/api/transfers/my-offers")) {
     return { sent: [], received: [], archivedSent: [], archivedReceived: [] };

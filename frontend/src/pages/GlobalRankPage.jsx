@@ -7,9 +7,12 @@ import { formatNumber } from "../lib/intl";
 import { DataProvider } from "../data/DataProvider.tsx";
 import { useGlobalRankData } from "../data/useGlobalRankData.ts";
 import {
-  Card, EmptyState, ErrorState, Input, Select, Button, DataTable, SkeletonLines, PodiumIcon, ArrowUpIcon, ArrowDownIcon,
+  Card, EmptyState, ErrorState, Input, Select, Button, SkeletonLines, PodiumIcon, ArrowUpIcon, ArrowDownIcon,
 } from "../components/ui";
 import { WRAP } from "../components/ui/dataTableStyles.js";
+// #9329: tabelstandarden (TASTE P25). Kontakten table_global_rank_9329 vælger motoren.
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { useIsMobileViewport } from "../hooks/useMediaQuery.ts";
 import { RULES_NUMBERS } from "../lib/rulesNumbers";
 import { divColor } from "../lib/divisionColors.js";
 
@@ -22,6 +25,14 @@ const DIV_ALL = "all";
 
 // #2206-mønster: pagineret visning frem for at rendere hele ranglisten i ét skud.
 const PAGE_SIZE = 50;
+
+// Navnecellens linje. Klasserne står ordret (ingen skabelon-streng), ellers
+// finder Tailwinds scanner dem ikke. Standardrækken (#9329) er én linje på 18 px.
+const NAME_CELL = "flex flex-wrap items-center gap-2";
+const NAME_CELL_STANDARD = "flex h-[18px] items-center gap-2 whitespace-nowrap";
+// #9447 (valg A): holdnavnets loft i standardrækken. Målt med mock-data: ved 1024 px
+// var tabellen 28 px bredere end rammen, og pointene blev skåret af. Fra 1100 px er der plads.
+const NAME_TRUNCATE = "min-w-0 truncate max-w-[8.25rem] md:max-w-[14rem] lg:max-w-[8.25rem] min-[1100px]:max-w-[14rem] xl:max-w-none";
 
 function MovementBadge({ movement, t }) {
   if (movement == null) {
@@ -79,6 +90,14 @@ function GlobalRankBody() {
   const navigate = useNavigate();
   const { t } = useTranslation("globalRank");
   const { teams, climbers, bestNewManagers, myTeamId, loading, error, reload } = useGlobalRankData();
+  // #9329: med kontakten tændt tegner den fælles TanStack-tabel ranglisten. På
+  // computer følger rækkerne tabelstandarden (tæt række, én linje pr. række).
+  // Telefonen er D-047 som i dag, og slukket kontakt er uændret.
+  const isMobile = useIsMobileViewport();
+  const engine = useTableEngine("global_rank");
+  // Bevar D-047 og det lokale kolonnevalg på telefon, også når bredden skifter.
+  const tableEngine = isMobile ? { ...engine, standard: false, on: false } : engine;
+  const standardRows = tableEngine.standard;
   const [divFilter, setDivFilter] = useState(/** @type {number | typeof DIV_ALL} */ (DIV_ALL));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -97,7 +116,8 @@ function GlobalRankBody() {
   // #3104 etape C: siden er fane-indhold i Ranglister-hubben nu (RankingsHubPage
   // ejer PageHeader + faner), så egen PageHeader og yder-container udgik — samme
   // regel som RacePointsPage under #3102 etape 2. States renderer kun kropszonen.
-  if (loading) return (
+  // #9329: rækkerne tegnes først, når motoren er valgt (motoren skifter aldrig under en synlig tabel).
+  if (loading || !tableEngine.ready) return (
     <div className={`${WRAP} p-5`}>
       <SkeletonLines lines={6} />
     </div>
@@ -118,17 +138,26 @@ function GlobalRankBody() {
   const columns = [
     {
       key: "team",
+      slot: "name",
       header: t("thTeam"),
       sticky: true,
       render: (row) => {
         const isMe = row.team_id === myTeamId;
         return (
-          <span className="flex flex-wrap items-center gap-2">
+          <span className={standardRows ? NAME_CELL_STANDARD : NAME_CELL}>
             <span className={`font-mono font-bold text-sm ${row.global_rank === 1 ? "text-cz-accent-t" : row.global_rank <= 3 ? "text-cz-2" : "text-cz-3"}`}>
               #{row.global_rank}
             </span>
             <MovementBadge movement={row.movement} t={t} />
-            <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
+            {standardRows ? (
+              // #9447 (valg A): på smal computer afkortes holdnavnet med "…", så pointene
+              // aldrig skæres af. Hele navnet står i title. Loftet følger skærmbredden.
+              <span title={row.name} className={NAME_TRUNCATE}>
+                <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
+              </span>
+            ) : (
+              <TeamLink id={row.team_id} tab="results" stopPropagation className="font-medium text-cz-1">{row.name}</TeamLink>
+            )}
             {isMe && (
               <span className="shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-bold uppercase"
                 style={{ backgroundColor: "rgb(var(--me-badge-bg))", color: "rgb(var(--me-badge-fg))" }}>
@@ -149,7 +178,8 @@ function GlobalRankBody() {
       header: t("thDivision"),
       fold: true,
       foldValue: (row) => t("division", { n: row.division }),
-      render: (row) => <span className="text-xs font-medium" style={{ color: divColor(row.division) }}>{t("division", { n: row.division })}</span>,
+      // Standardrækken er én linje: "Division 1" brydes ikke, tabellen ruller i stedet til siden.
+      render: (row) => <span className={standardRows ? "whitespace-nowrap text-xs font-medium" : "text-xs font-medium"} style={{ color: divColor(row.division) }}>{t("division", { n: row.division })}</span>,
     },
     {
       key: "score",
@@ -158,6 +188,35 @@ function GlobalRankBody() {
       render: (row) => <span className="font-bold text-cz-1">{formatNumber(row.global_points)}</span>,
     },
   ];
+  const standardProps = {
+    tableId: "global_rank",
+    columns: columns.map(column => ({ ...column, sheetLabel: column.header })),
+  };
+
+  // #9329 (#9447): division og søgning i tabellens ramme, kun med kontakten tændt på computer.
+  // Slukket kontakt og telefon beholder filterlinjen over tabellen.
+  const divisionOptions = [
+    { value: DIV_ALL, label: `${t("divisionAll")} (${teams.length})` },
+    ...divCounts.map(({ div, count }) => ({ value: div, label: `${t("division", { n: div })} (${count})` })),
+  ];
+  const titleBar = standardRows ? {
+    choices: [{
+      key: "division",
+      ariaLabel: t("divisionSelectLabel"),
+      value: divFilter,
+      onChange: (e) => setDivFilter(e.target.value === DIV_ALL ? DIV_ALL : Number(e.target.value)),
+      options: divisionOptions,
+    }],
+    search: { value: search, onChange: (e) => setSearch(e.target.value), placeholder: t("searchPlaceholder"), testId: "global-rank-search" },
+  } : undefined;
+  const emptyState = (
+    <EmptyState
+      action={null}
+      description={null}
+      icon={<PodiumIcon className="w-8 h-8 text-cz-3" aria-hidden="true" />}
+      title={search ? t("noMatch") : t("noData")}
+    />
+  );
 
   // Leder-guld-tint (global_rank===1) + "mig"-ring (samme inset-konvention som
   // StandingsPage's rowProps) + helrække-klik til holdsiden.
@@ -194,9 +253,12 @@ function GlobalRankBody() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4">
-        <div>
-          {/* Filter-bar (T2-recept): division-select + search Input. */}
-          <div className="mb-4 flex flex-wrap items-center gap-3">
+        {/* #9329: standardrækken brydes ikke. Kolonnen må derfor blive smallere end
+            tabellen, så tabellen ruller til siden i sin ramme i stedet for at skubbe sidepanelet ud. */}
+        <div className={standardRows ? "min-w-0" : undefined}>
+          {/* Filter-bar (T2-recept): division-select + search Input. #9329 (#9447): med
+              kontakten tændt på computer ligger valgene i tabellens ramme (titleBar). */}
+          {!standardRows && <div className="mb-4 flex flex-wrap items-center gap-3">
             <Select
               size="sm"
               aria-label={t("divisionSelectLabel")}
@@ -212,22 +274,23 @@ function GlobalRankBody() {
               <Input type="text" size="sm" value={search} onChange={e => setSearch(e.target.value)}
                 placeholder={t("searchPlaceholder")} />
             </div>
-          </div>
+          </div>}
 
-          {filtered.length === 0 ? (
-            <EmptyState
-              icon={<PodiumIcon className="w-8 h-8 text-cz-3" aria-hidden="true" />}
-              title={search ? t("noMatch") : t("noData")}
-            />
+          {filtered.length === 0 && !standardRows ? (
+            emptyState
           ) : (
             <>
-              <DataTable data-sort-exempt="rangliste: placeringen er selve indholdet"
+              <EngineDataTable data-sort-exempt="rangliste: placeringen er selve indholdet"
+                engine={tableEngine}
+                standardProps={standardProps}
                 label={t("title")}
                 columns={columns}
                 rows={pageRows}
                 rowKey={(row) => row.team_id}
                 rowProps={rowProps}
                 count={t("legendFormula")}
+                titleBar={titleBar}
+                empty={standardRows ? emptyState : undefined}
               />
 
               {totalPages > 1 && (

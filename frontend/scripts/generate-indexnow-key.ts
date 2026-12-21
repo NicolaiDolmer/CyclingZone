@@ -66,7 +66,7 @@ export function main(env: NodeJS.ProcessEnv = process.env, publicDir: string = D
   }
   const target = resolveIndexNowKeyPath(publicDir, key);
   writeFileSync(target, key, "utf-8");
-  console.log(`generate-indexnow-key: skrev ${path.basename(target)} (#5493).`);
+  console.log("generate-indexnow-key: skrev nøglefil (#5493).");
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

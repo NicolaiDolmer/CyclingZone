@@ -31,6 +31,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../../lib/supabase";
 import NationCell from "../rider/NationCell.jsx";
+import { useIsMobileViewport } from "../../hooks/useMediaQuery.ts";
 import RiderTypeBadge from "../rider/RiderTypeBadge.jsx";
 import ScoutablePotentiale from "../rider/ScoutablePotentiale.jsx";
 import { PrognosisValue } from "../rider/PotentialEstimate.tsx";
@@ -134,6 +135,7 @@ export default function YouthSquadTable({ riders, scouting, seasonYear, label }:
   seasonYear: number | null;
   label: string;
 }) {
+  const mobile = useIsMobileViewport();
   const { t } = useTranslation("team");
   const { t: tAcademy } = useTranslation("academy");
   const { t: tRiders } = useTranslation("riders");
@@ -228,7 +230,7 @@ export default function YouthSquadTable({ riders, scouting, seasonYear, label }:
       header: typeColumnLabel,
       sortKey: "primary_type",
       compact: true,
-      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} stacked />,
+      render: (r) => <RiderTypeBadge primaryType={r.primary_type} secondaryType={r.secondary_type} appearance={mobile ? "badge" : "text"} stacked={mobile} wrap={!mobile} className={mobile ? "" : "leading-tight"} />,
     },
     {
       key: "age",

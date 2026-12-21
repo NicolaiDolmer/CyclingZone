@@ -344,7 +344,7 @@ export const ENUM_WRITE_SINKS = [
     sink: "finance_transactions.insert",
     pattern: "\\.from\\(\\s*[\"']finance_transactions[\"']\\s*\\)\\s*\\.insert\\(",
   },
-  // createLoan(teamId, type, amount, client, auditCtx) forwarder auditCtx.actorType
+  // createLoan(teamId, type, amount, client, auditCtx, now) forwarder auditCtx.actorType
   // til incrementBalanceWithAudit's payload.actor_type (loanEngine.js) — literalen
   // står i kalderens auditCtx-objekt, ikke i en payload, så den har sit eget anker.
   { table: "finance_transactions", sink: "createLoan", pattern: "\\bcreateLoan\\s*\\(" },

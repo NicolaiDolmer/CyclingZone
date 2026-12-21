@@ -59,3 +59,12 @@ c5996630eaa3f3dde2b508e6b6ecdb3bbfafbdd0:backend/lib/dommer6110.fixtures.mjs:gen
 b20c6d4f777ea43fb9b352657337c1977c2f8dfc:scripts/seasonTransitionRehearsal7325.mjs:generic-api-key:257
 b20c6d4f777ea43fb9b352657337c1977c2f8dfc:scripts/seasonTransitionRehearsal7325.mjs:generic-api-key:258
 b20c6d4f777ea43fb9b352657337c1977c2f8dfc:scripts/seasonTransitionRehearsal7325.mjs:generic-api-key:259
+#
+# Falsk-positiv (PR #9450, #9447): billedscriptets tabel-navne ("2-holdets-udvikling",
+# "4-ungdomstrup" m.fl.) stod i feltet `key:` i dets første commit og matchede
+# generic-api-key. Ingen secret; feltet hedder `slug` i en senere commit, men gitleaks
+# scanner hele PR-historikken:
+f2c96d011f43e293870b9e3f9695c3efa8b7d42d:pr-screens/9447-role-text/shots.mjs:generic-api-key:39
+f2c96d011f43e293870b9e3f9695c3efa8b7d42d:pr-screens/9447-role-text/shots.mjs:generic-api-key:41
+f2c96d011f43e293870b9e3f9695c3efa8b7d42d:pr-screens/9447-role-text/shots.mjs:generic-api-key:43
+f2c96d011f43e293870b9e3f9695c3efa8b7d42d:pr-screens/9447-role-text/shots.mjs:generic-api-key:44

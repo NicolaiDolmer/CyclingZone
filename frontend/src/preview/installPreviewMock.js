@@ -7,6 +7,7 @@
 // guarden i main.jsx ⇒ prod tree-shaker hele preview/-mappen væk.
 import { parseTable, parseRpc, rpcResponse, wantsObject, restRows, restObject, apiResponse, mockProEnabled, setForumCategoryMuteMock } from "./mockHandlers.js";
 import { clubMockRoute } from "./clubMock.js";
+import { clubPreview } from "./club5087.ts";
 import { plannerMockRoute } from "./plannerMock.js";
 import { scoutingMockRoute } from "./scoutingMock.js";
 import { previewEstimate, previewPotentialEstimateEnabled, previewScoutLevels, previewOwnRidersLearnOnly } from "./potentialEstimateMock.ts";
@@ -193,6 +194,10 @@ export function installPreviewMock() {
     const accept = readAccept(input, init);
 
     try {
+      if (method === "GET" || (method === "POST" && url.includes("/rest/v1/rpc/founder_public_list"))) {
+        const club = clubPreview(window.location, url, wantsObject(accept));
+        if (club !== undefined) return jsonResponse(club);
+      }
       // Supabase Auth.
       if (/\/auth\/v1\/token/.test(url)) {
         return jsonResponse({

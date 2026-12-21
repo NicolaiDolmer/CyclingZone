@@ -404,7 +404,7 @@
       "toggleAria": "Kies welke seizoenskolom je wilt zien"
     },
     "chip": {
-      "signedContracts": "Getekende contracten"
+      "noWagesBooked": "Geen lonen geboekt dit seizoen"
     },
     "row": {
       "sponsorBase": "Sponsor (basis)",
@@ -439,7 +439,8 @@
       "boardBonus": "Als het vertrouwen van je bestuur standhoudt bij seizoensstart.",
       "stagesUpTo": "Als je alle etappes rijdt. Niet meegeteld in het netto.",
       "stagesChoose": "Kies een sponsor om het bedrag te zien.",
-      "stagesUpToValue": "tot {amount} CZ$"
+      "stagesUpToValue": "tot {amount} CZ$",
+      "parked": "Je team is geparkeerd, dus het krijgt geen sponsorgeld."
     },
     "prizeDetail": {
       "realizedFloor": "Mijn schatting is gebaseerd op de prijzen die je team heeft verdiend, plus/min 20%; geen gemeten bereik",

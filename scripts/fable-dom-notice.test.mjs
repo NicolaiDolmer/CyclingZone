@@ -12,11 +12,28 @@ const base = {
 };
 
 test('uses engine, training and player-number file categories and excludes tests and unrelated docs', () => {
-  for (const path of ['backend/lib/engine/v4/index.ts', 'backend/lib/raceRunner.js', 'backend/lib/trainingCondition.ts', 'backend/lib/economy.js', 'frontend/src/pages/TrainingPage.jsx', 'frontend/src/data/marketBalance.ts', 'backend/scripts/dev/8606LateRiderCompensation.mjs']) {
+  for (const path of ['backend/lib/engine/v4/index.ts', 'backend/lib/raceRunner.js', 'backend/lib/trainingCondition.ts', 'backend/lib/economy.js']) {
     assert.equal(requiresFableReview([{ path }]), true, path);
   }
   for (const path of ['backend/lib/engine/v4/index.test.ts', 'frontend/src/components/notifications/Inbox.tsx', 'docs/TRAINING_RULES.md']) {
     assert.equal(requiresFableReview([{ path }]), false, path);
+  }
+});
+
+test('frontend auction and training changes alone do not trigger a notice', () => {
+  for (const path of [
+    'frontend/src/pages/AuctionsPage.jsx',
+    'frontend/src/components/training/DailyDecision.tsx',
+    'frontend/src/pages/TrainingPage.jsx',
+    'frontend/src/data/marketBalance.ts',
+  ]) {
+    assert.equal(fableNotice({ ...base, files: [{ path }] }), null, path);
+  }
+});
+
+test('backend finance and compensation changes still trigger a notice', () => {
+  for (const path of ['backend/lib/finance.js', 'backend/scripts/dev/8606LateRiderCompensation.mjs']) {
+    assert.match(fableNotice({ ...base, files: [{ path }] }), /^Fable-dom mangler/, path);
   }
 });
 
