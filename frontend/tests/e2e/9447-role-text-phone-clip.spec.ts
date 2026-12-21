@@ -6,6 +6,7 @@
 import { test, expect } from "./e2e-base.js";
 import { installNetworkMocks, login, stabilizePage, json, corsHeaders } from "./fixtures.js";
 import { previewYouthSquadsPayload, previewYouthRiderRows } from "../../src/preview/youthSquadsMock.ts";
+import { SEED_TRAINING } from "../../src/preview/seedData.js";
 import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 
@@ -27,6 +28,7 @@ function preflight(route: Route): boolean {
 }
 
 async function setup(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-12-16T11:00:00Z"));
   await stabilizePage(page);
   await installNetworkMocks(page);
   await page.route("**/api/display-flags", (route) => {
@@ -66,6 +68,96 @@ async function measure(page: Page, lang: string, keys: string[], name: string) {
     };
   });
 }
+
+test("#9450 U23 retains its columns and shows complete desktop values or the saved phone selection", async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await setup(page);
+  await login(page);
+  await page.goto("/squads/u23");
+  const table = page.locator("main table").first();
+  const headers = () => table.getByRole("columnheader").evaluateAll(cells =>
+    cells.map(cell => cell.textContent!.replace(/\u2060/g, "").trim()));
+  await expect(table.getByRole("row", { name: /Emil Vestergaard/ })).toBeVisible();
+  if (isMobile) {
+    await expect.poll(headers).toEqual(["Rytter", "Rating", "Værdi", "Løn"]);
+    const role = page.getByRole("button", { name: "Naturlig rolle", exact: true });
+    await role.click();
+    const selected = ["Rytter", "Naturlig rolle", "Værdi", "Løn"];
+    await expect.poll(headers).toEqual(selected);
+    // The existing U23 storage key without a prognosis column. A different key would strand old choices.
+    const saved = () => page.evaluate(() => localStorage.getItem("cz:table-cols:v2:19x8qcs"));
+    const choice = JSON.stringify(["value", "salary", "type"]);
+    expect(await saved()).toBe(choice);
+    await page.reload();
+    await expect.poll(headers).toEqual(selected);
+    expect(await saved()).toBe(choice);
+    return;
+  }
+  await expect.poll(headers).toEqual([
+    "Nation", "Rytter", "Rating", "Naturlig rolle", "Alder", "Potentiale",
+    "Værdi", "Løn", "Popularitet", "Status", "Kontrakt", "Handling",
+  ]);
+  await page.evaluate(() => document.fonts.ready);
+  const clipped = await table.evaluate(el => {
+    const problems: string[] = [];
+    for (const cell of el.querySelectorAll<HTMLElement>("th, td")) {
+      if (!cell.clientWidth) continue;
+      for (const item of [cell, ...cell.querySelectorAll<HTMLElement>("*")]) {
+        if (item.clientWidth > 1 && item.scrollWidth > item.clientWidth + 1 && item.innerText?.trim()) {
+          problems.push(`${item.innerText} (${item.scrollWidth} > ${item.clientWidth})`);
+        }
+      }
+    }
+    return problems;
+  });
+  expect(clipped).toEqual([]);
+});
+
+test("#9450 training keeps the saved phone fold-out and remeasures the desktop role on language change", async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date("2026-08-19T12:00:00Z"));
+  await stabilizePage(page);
+  await installNetworkMocks(page);
+  await page.route("**/api/feature-flags**", route => {
+    if (preflight(route)) return;
+    return json(route, { flags: { development_xp_model: true } });
+  });
+  await page.route("**/api/training/me**", route => {
+    if (preflight(route)) return;
+    const run = SEED_TRAINING.todayRun;
+    const riders = run.report.riders.map(r => ({ ...r, xp: { sprint: 1 } }));
+    return json(route, { ...SEED_TRAINING, todayRun: { ...run, game_day: 0, report: { ...run.report, riders } } });
+  });
+  await login(page);
+  if (isMobile) await page.evaluate(() => localStorage.setItem("cz-training-development-xp-columns", '["role","rating30"]'));
+  await page.goto("/training?tab=development");
+  const row = page.getByTestId("development-xp-row").first();
+  await expect(row).toBeVisible();
+  if (isMobile) {
+    await row.getByRole("button", { expanded: false }).click();
+    await expect(row.getByText("Rolle nu", { exact: true })).toBeVisible();
+    await expect(row.getByTestId("development-xp-rating-30")).toBeVisible();
+    await expect(row.getByTestId("development-xp-natural")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("cz-training-development-xp-columns"))).toBe('["role","rating30"]');
+    return;
+  }
+  const table = page.getByTestId("development-xp-table");
+  await expect(table.getByRole("columnheader")).toHaveCount(10);
+  await expect(table.getByRole("columnheader").nth(2)).toHaveText("Naturlig type");
+  for (const lang of ["fr", "es", "da"]) {
+    const { keys, longest } = names(lang);
+    await measure(page, lang, keys, longest);
+    await page.evaluate(() => document.fonts.ready);
+    const role = row.getByTestId("development-xp-natural");
+    await expect(role).toContainText(longest);
+    await expect.poll(() => role.evaluate(el => {
+      const age = el.closest("td")!.nextElementSibling!;
+      return el.getBoundingClientRect().right - age.getBoundingClientRect().left;
+    })).toBeLessThanOrEqual(0);
+    expect(await table.locator("tbody td").evaluateAll(cells =>
+      cells.filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent))).toEqual([]);
+  }
+});
 
 test.describe("#9447 natural role never widens a phone table", () => {
   test.beforeEach(({ isMobile }) => { test.skip(!isMobile, "phone only"); });

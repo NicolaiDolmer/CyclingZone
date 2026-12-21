@@ -80,6 +80,34 @@ test("ugeoversigten viser løbsdagen som resten af spillet og i ental (#9504)", 
   await expect(page.locator('span[title^="Løbsdage"]')).toHaveCount(0);
 });
 
+test("#9450 trupkolonnerne beholder deres rækkefølge og telefonens gemte valg", async ({ page }) => {
+  await page.setViewportSize(mobile() ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  if (mobile()) {
+    await page.addInitScript(() => {
+      localStorage.setItem("cz-planning-mobileColumns", '["form","fatigue","rating"]');
+    });
+  }
+  const bench = await openRace(page);
+  const table = bench.getByTestId("planning-squad-table");
+  await expect(table.getByTestId("planning-squad-row").first()).toBeVisible();
+  const headers = table.locator("thead th:visible");
+  const labels = () => headers.evaluateAll(cells => cells.map(c => c.querySelector("button")?.textContent?.trim()));
+  if (mobile()) {
+    await expect.poll(labels).toEqual(["Rytter", "Rating", "Form", "Træthed"]);
+    expect(await page.evaluate(() => localStorage.getItem("cz-planning-mobileColumns"))).toBe('["form","fatigue","rating"]');
+    return;
+  }
+  await expect.poll(labels).toEqual(["Vælg", "Rytter", "Status", "Rolle", "Type", "Rating", "Form", "Match"]);
+  await page.evaluate(() => document.fonts.ready);
+  const roles = table.locator('td [title^="Naturlig rolle:"]');
+  await expect(roles.first()).toBeVisible();
+  expect(await roles.evaluateAll(items => items.filter(el =>
+    el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) + 1
+  ).map(el => el.textContent))).toEqual([]);
+  expect(await table.locator("th:visible, td:visible").evaluateAll(cells =>
+    cells.filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent))).toEqual([]);
+});
+
 test("en låst rytter har en synlig grund, og Træn nu-beskeden vises (#9504)", async ({ page }) => {
   const bench = await openRace(page);
   await expect(bench.getByTestId("planning-squad-row").first()).toBeVisible();

@@ -7,7 +7,7 @@ import {
   barPct, buildDevelopmentRows, devSummary, nextSort, previewXpDevelopment, sortDevRows, topOf, topSortValue,
   xpDevelopmentMode, buildDevelopmentFixture, seasonRatingChange, signedText, DEFAULT_SORT, DEV_FIXTURE_TODAY, MAX_ABILITIES, type DevRiderInput,
   dayKeyMinus, dayXpByAbility, gainsLast30, xpLineOf,
-  DEV_COLUMNS, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
+  DEV_COLUMNS, DEV_COLUMNS_STORAGE_KEY, defaultDevColumns, naturalTypeLine, parseDevColumns, serializeDevColumns, sortAfterColumns, toggleDevColumn,
 } from "./DevelopmentTabXpModel.ts";
 import type { XpReceipt } from "../../lib/trainingReportXp.ts";
 import { riderOverallRating as riderOverallRatingJs } from "../../lib/riderRating.js";
@@ -228,6 +228,13 @@ test("the preview fixture shows the rating change and the role he is best in now
 test("type columns (ejer 20/11): Natural type shown and Role now hidden by default", () => {
   assert.deepEqual([...defaultDevColumns()], ["natural"]);
   assert.deepEqual(DEV_COLUMNS.map(c => c.key), ["natural", "role", "rating30"]);
+});
+
+test("#9450 the phone fold-out keeps the saved selection even when natural type was hidden", () => {
+  assert.equal(DEV_COLUMNS_STORAGE_KEY, "cz-training-development-xp-columns");
+  for (const saved of ['[]', '["role"]', '["role","rating30"]', '["natural","role","rating30"]']) {
+    assert.equal(serializeDevColumns(parseDevColumns(saved)), saved);
+  }
 });
 
 test("type columns: the stored choice is read back, and anything unreadable falls back to the default", () => {

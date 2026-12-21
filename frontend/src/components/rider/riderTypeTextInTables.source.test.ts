@@ -21,9 +21,9 @@ const TABLES: Array<[file: string, uses: number]> = [
 ];
 
 // #9447 (kontrol 17/12): tabellernes rolletekst maa bryde og orddeles paa telefon (`wrap`), saa
-// rollen aldrig goer en tabel bredere end sin plads. Undtagelse: traeningens tabelcelle staar paa
-// een linje (#7947, ejer 23/11); dens kolonne vokser i stedet til det laengste navn.
-const ONE_LINE = /primaryType=\{line\.primary\} secondaryType=\{null\}/;
+// rollen aldrig goer en tabel bredere end sin plads. De to rene computerkolonner i traening
+// (#7947) og planlaegning (#9504) har kun den primaere rolle. Planlaegning styrer selv smalle rammer.
+const ONE_LINE = /primaryType=\{(?:line\.primary|row\.type)\} secondaryType=\{null\}/;
 
 for (const [file, uses] of TABLES) {
   test(`#9447 natural role is plain text in ${file.slice(3)}`, () => {
@@ -32,7 +32,7 @@ for (const [file, uses] of TABLES) {
     for (const tag of found) {
       assert.match(tag, /\bappearance="text"/, `the gold box is back: ${tag}`);
       assert.doesNotMatch(tag, /\bstacked\b/, `stacked belongs to the gold box and does nothing for text: ${tag}`);
-      if (ONE_LINE.test(tag)) assert.doesNotMatch(tag, /\bwrap\b/, `the training table cell stays on one line (#7947): ${tag}`);
+      if (ONE_LINE.test(tag)) assert.doesNotMatch(tag, /\bwrap\b/, `desktop-only role stays on one line: ${tag}`);
       else assert.match(tag, /\bwrap\b/, `the role must be allowed to wrap in a table: ${tag}`);
     }
   });
