@@ -1,7 +1,7 @@
 // #9329 · Transferlistens marked på tabelstandarden (TASTE P25).
 //
-// Ejerens krav 17/12: med `tanstack_table_9074` tændt SKAL tabellen tegnes af den
-// fælles TanstackDataTable, valgt gennem EngineDataTable. Ingen egen <table>, og
+// Ejerens krav 17/12: med `table_transfers_9329` tændt SKAL tabellen tegnes af den
+// fælles StandardDataTable, valgt gennem EngineDataTable. Ingen egen <table>, og
 // ingen sortering eller kolonnevisning ved siden af TanStacks model.
 //
 // node --test uden DOM: kildekode-strukturel vagt (samme mønster som
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(__dirname, "TransfersPage.jsx"), "utf8");
-const engineSrc = readFileSync(join(__dirname, "../components/ui/dataTable/EngineDataTable.tsx"), "utf8");
+
 // Kommentarer må gerne nævne den gamle tabel; koden må ikke bruge den.
 const code = src.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
@@ -30,10 +30,11 @@ function engineCall(): string {
 }
 
 test("#9329 TanStack: markedstabellen tegnes gennem EngineDataTable, ikke den gamle DataTable eller en håndbygget tabel", () => {
-  assert.match(code, /import \{ EngineDataTable, useTanstackTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
-  assert.match(code, /const tableEngine = useTanstackTableEngine\(\);/);
+  assert.match(code, /import \{ EngineDataTable, useTableEngine \} from "\.\.\/components\/ui\/dataTable\/EngineDataTable\.tsx";/);
+  assert.match(code, /const tableEngine = useTableEngine\("transfers"\);/);
   assert.equal(code.match(/<EngineDataTable\b/g)?.length, 1, "præcis ét EngineDataTable-kald (markedet)");
-  assert.match(engineCall(), /engine=\{tableEngine\}/);
+  assert.doesNotMatch(code, /useTanstackTableEngine|tanstack_table_9074|tableEngine\.on/);
+  assert.match(engineCall(), /engine=\{isMobile \? \{ \.\.\.tableEngine, standard: false, on: false \} : tableEngine\}/);
 
   // Den gamle tabel må kun nås gennem EngineDataTable (kontakten slukket).
   assert.doesNotMatch(code, /<DataTable\b/, "siden må ikke tegne den gamle DataTable direkte");
@@ -45,34 +46,22 @@ test("#9329 TanStack: markedstabellen tegnes gennem EngineDataTable, ikke den ga
   assert.doesNotMatch(code, /@tanstack\/react-table/, "siden bygger ikke sin egen TanStack-tabel ved siden af den fælles");
 });
 
-test("#9329 TanStack: EngineDataTable vælger TanstackDataTable, når kontakten er tændt", () => {
-  // Den fælles vælger: tændt (og modulet hentet) = TanstackDataTable, ellers den gamle.
-  assert.match(engineSrc, /const Tanstack = engine\.on \? LoadedTanstackDataTable : null;/);
-  assert.match(engineSrc, /if \(!Tanstack\) return <DataTable \{\.\.\.props\} \/>;/);
-  assert.match(engineSrc, /return <Tanstack \{\.\.\.props\} hiddenColumns=\{hiddenColumns\} \/>;/);
-  assert.match(engineSrc, /flags\.tanstack_table_9074 === true/);
-});
-
 test("#9329 sortering og kolonnevalg går gennem tabellens model, ikke uden om den", () => {
   const call = engineCall();
   // Sorteringen: sidens ene sort-state sendes til tabellen (TanStacks sorteringstilstand).
   assert.match(call, /sort=\{marketSort\}/);
   assert.match(call, /sortDir=\{marketSortDir\}/);
   assert.match(call, /onSort=\{handleMarketSort\}/);
-  // Kolonnevalget: de skjulte nøgler sendes til tabellen (TanStacks columnVisibility).
-  assert.match(call, /hiddenColumns=\{standardDesktop \? marketColumnChoice\.hidden : null\}/);
-  // Kun standardtabellen på computer udvider evnerne og henter kontoens valg.
+  assert.match(call, /standardProps=\{\{\s*tableId: "transfers"/);
+  assert.match(call, /legacyColumns: legacyMarketHidden/);
+  assert.match(call, /standardDesktop \? standardMarketColumns\(marketColumns\) : marketColumns/);
   assert.match(code, /useAbilityColumns\(standardDesktop \? ALL_ABILITY_KEYS : marketStats\)/);
-  // Arket er det fælles kolonneark, og valget gemmes på kontoen.
-  assert.match(code, /const marketColumnSheet = buildColumnSheet\(\{/);
-  assert.match(code, /const marketColumnChoice = useMarketColumnChoice\(standardDesktop\);/);
-  assert.match(call, /columnsControl=\{columnsControl \?\? \(standardDesktop \? marketColumnSheet : abilityColumnsControl\(/);
+  assert.match(call, /columnsControl=\{columnsControl \?\? abilityColumnsControl\(/);
 });
 
 test("#9329 tabellen styrer selv bredde og rækkehøjde, og nation har sin egen kolonne", () => {
   // Alt nyt på computeren hænger på standardDesktop = kontakten tændt OG ikke telefon.
-  assert.match(code, /const standardOn = tableEngine\.on;/);
-  assert.match(code, /const standardDesktop = standardOn && !isMobile;/);
+  assert.match(code, /const standardDesktop = tableEngine\.standard && !isMobile;/);
   const call = engineCall();
   assert.match(call, /columns=\{marketColumns\}/);
   assert.doesNotMatch(call, /\bw-fit\b/);

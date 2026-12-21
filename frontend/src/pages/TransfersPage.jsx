@@ -48,11 +48,8 @@ import ValueDeltaBadge from "../components/rider/ValueDeltaBadge";
 import { buttonClass } from "../components/ui/buttonStyles.js";
 import { labelClass } from "../components/ui/fieldStyles.js";
 import { MoreIcon } from "../components/ui";
-// #9329: tabelstandarden (TASTE P25). EngineDataTable vælger tabellen bag
-// `tanstack_table_9074`: slukket = den hidtidige DataTable, tændt = TanstackDataTable.
-import { EngineDataTable, useTanstackTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
-import { buildColumnSheet } from "../components/ui/dataTable/columnSheet.ts";
-import { marketSheetColumns, useMarketColumnChoice } from "../components/transfers/marketColumnChoice.ts";
+import { EngineDataTable, useTableEngine } from "../components/ui/dataTable/EngineDataTable.tsx";
+import { legacyMarketHidden, MARKET_COLUMN_GROUPS, standardMarketColumns } from "../components/transfers/marketColumnChoice.ts";
 import { TableSheet } from "../components/ui/TableTitleBar.tsx";
 import SavedFilters, { useHideSavedFilters } from "../components/filters/SavedFilters.tsx";
 import { riderOverallRating } from "../lib/riderRating";
@@ -1304,14 +1301,8 @@ export default function TransfersPage() {
   const {
     visibleStats: marketStats, toggleStat: toggleMarketStat, showAll: showAllMarketStats, hideAll: hideAllMarketStats,
   } = useStatsToggle({ storageKey: "cz-market-visible-stats", defaultVisible: ABILITY_KEYS });
-  // #9329: tabelstandarden bag `tanstack_table_9074`. Slukket: siden er som før.
-  // Tændt på computer: alle kolonner findes i tabellen, og kolonnearket skjuler
-  // dem gennem TanStacks kolonnesynlighed (valget gemmes på kontoen). Telefonen
-  // er uændret (ejerens åbne designvalg, #9011 og #8243).
-  const tableEngine = useTanstackTableEngine();
-  const standardOn = tableEngine.on;
-  const standardDesktop = standardOn && !isMobile;
-  const marketColumnChoice = useMarketColumnChoice(standardDesktop);
+  const tableEngine = useTableEngine("transfers");
+  const standardDesktop = tableEngine.standard && !isMobile;
   const marketAbilityCols = useAbilityColumns(standardDesktop ? ALL_ABILITY_KEYS : marketStats);
   // Telefonens listevalg i titellinjen ("Alle opslag ▾", wireframe 02b punkt 1).
   const [marketList, setMarketList] = useState("all");
@@ -1669,8 +1660,6 @@ export default function TransfersPage() {
   // kolonne, Pris og ··· (bundark).
   const sheetListing = sheetListingId ? listings.find((l) => l.id === sheetListingId) ?? null : null;
   const marketRiderName = (l) => (l.rider ? `${l.rider.firstname} ${l.rider.lastname}` : t("transferCard.ridersForSale"));
-  // På computer skal de seks standardevner gå fri af den faste handling ved 1440 px.
-  // Brug tabellens kompakte afstand i de ellers brede kolonner, kun på den nye tabel.
   const marketColumns = [
     // Låst ejer-regel (17/11, gentaget 4/12): navnecellen viser KUN navnet.
     // #2451-markeringen har sin egen smalle kolonne, og kun når egne opslag
@@ -1699,7 +1688,6 @@ export default function TransfersPage() {
     {
       key: "name",
       header: t("marketRow.rider"),
-      compact: standardDesktop,
       sticky: true,
       sortKey: "rider",
       render: (l) => marketNameCell(l),
@@ -1707,7 +1695,6 @@ export default function TransfersPage() {
     {
       key: "seller",
       header: t("marketRow.seller"),
-      compact: standardDesktop,
       sortKey: "seller",
       // Ejer 4/12 (afv-01): én linje, så rækken holder højden.
       render: (l) => <span className="whitespace-nowrap"><TeamCell team={l.seller} freeLabel="—" stopPropagation /></span>,
@@ -1725,7 +1712,6 @@ export default function TransfersPage() {
     {
       key: "listed",
       header: t("marketRow.listed"),
-      compact: standardDesktop,
       sortKey: "listed",
       render: (l) => (
         <span className="whitespace-nowrap text-xs text-cz-3">
@@ -1745,7 +1731,6 @@ export default function TransfersPage() {
     {
       key: "potential",
       header: tRider("header.potential"),
-      compact: standardDesktop,
       desktopOnly: true,
       render: (l) => <PotentialCell rider={l.rider} scouting={scouting} />,
     },
@@ -1766,7 +1751,6 @@ export default function TransfersPage() {
     {
       key: "value",
       header: t("marketRow.value"),
-      compact: standardDesktop,
       sortKey: "value",
       numeric: true,
       render: (l) => <span className="text-cz-2">{formatNumber(getRiderMarketValue(l.rider))}</span>,
@@ -1774,7 +1758,6 @@ export default function TransfersPage() {
     {
       key: "salary",
       header: t("marketRow.salary"),
-      compact: standardDesktop,
       sortKey: "salary",
       numeric: true,
       render: (l) => <span className="text-cz-2">{formatNumber(getRiderSalary(l.rider))}</span>,
@@ -1782,7 +1765,6 @@ export default function TransfersPage() {
     {
       key: "price",
       header: t("marketRow.price"),
-      compact: standardDesktop,
       mobileHeader: t("marketRow.priceShort"),
       sortKey: "price",
       numeric: true,
@@ -1873,33 +1855,6 @@ export default function TransfersPage() {
       },
     },
   ];
-
-  // #9329: kolonnearket («Kolonner N/M»). Alle kolonner i grupper. Nation, navn og
-  // rækkehandlingen er låst. Teksterne er kolonnernes egne overskrifter, og
-  // evnerne står med fuldt navn (forkortelsen står kun i overskriften).
-  const MARKET_COLUMN_LABELS = {
-    nation: t("marketRow.nation"),
-    name: t("marketRow.rider"),
-    seller: t("marketRow.seller"),
-    age: t("marketRow.age"),
-    listed: t("marketRow.listed"),
-    rating: t("marketRow.rating"),
-    potential: tRider("header.potential"),
-    value: t("marketRow.value"),
-    salary: t("marketRow.salary"),
-    price: t("marketRow.price"),
-    autoPrice: t("autoAccept.autoPrice"),
-    action: t("marketRow.action"),
-  };
-  const marketColumnSheet = buildColumnSheet({
-    columns: marketSheetColumns(
-      (key) => MARKET_COLUMN_LABELS[key] ?? tRider(`racePreview.derived.${key}`),
-      { autoPrice: autoAccept },
-    ),
-    hidden: marketColumnChoice.hidden,
-    setHidden: marketColumnChoice.setHidden,
-    groupLabel: (group) => t(`marketColumns.groups.${group}`),
-  });
 
   function marketNameCell(l) {
     const rider = l.rider;
@@ -2234,9 +2189,25 @@ export default function TransfersPage() {
                   Titellinjen bærer listevalg, søg, filtre og kolonner; telefonen
                   har chip-rækken (Filtre N, aktive filtre, Gemte filtre sidst). */}
               <EngineDataTable
-                engine={tableEngine}
-                // #9329: kolonnearkets valg (kun computer; telefonen er uændret).
-                hiddenColumns={standardDesktop ? marketColumnChoice.hidden : null}
+                // Telefonen beholder DataTable og lagernøglen for sit eget kolonnesæt.
+                engine={isMobile ? { ...tableEngine, standard: false, on: false } : tableEngine}
+                standardProps={{
+                  tableId: "transfers",
+                  columns: standardDesktop ? standardMarketColumns(marketColumns) : marketColumns,
+                  legacyColumns: legacyMarketHidden,
+                  columnGroups: MARKET_COLUMN_GROUPS.map((key) => ({ key, label: t(`marketColumns.groups.${key}`) })),
+                  // Bevar skriftstørrelsen på evnerne og giv alle 17 plads i T2-rammen.
+                  className: [
+                    // Tællelinjen med Markér alle skal kunne nås uden at rulle til sidste opslag.
+                    "[&>div:has(>[data-market-count])]:sticky [&>div:has(>[data-market-count])]:bottom-0",
+                    "[&>div:has(>[data-market-count])]:z-table-head [&_[data-table-frame]]:[--cz-mobile-nav-offset:2rem]",
+                    "[&_th]:tracking-tight [&_td]:text-xs [&_:is(td,th)]:px-0.5",
+                    "[&_th.text-center]:text-3xs [&_:is(td,th).text-center]:px-px",
+                    "[&_[data-ability-value]]:min-w-5 [&_[data-ability-value]]:px-0.5",
+                    "[&_td]:font-data [&_td_button]:px-1 [&_td_button]:gap-0.5 [&_[data-potential-value]]:mx-0",
+                    !autoAccept && "[&_td[data-cell=name]]:text-sm [&_:is(td,th):not(.text-center)]:px-1",
+                  ].filter(Boolean).join(" "),
+                }}
                 // Ejer 4/12 (afv-01): lave rækker, som før.
                 dense
                 mobileNameMinClass="min-w-20"
@@ -2288,14 +2259,14 @@ export default function TransfersPage() {
                         />
                       ),
                     }}
-                    columnsControl={columnsControl ?? (standardDesktop ? marketColumnSheet : abilityColumnsControl({
+                    columnsControl={columnsControl ?? abilityColumnsControl({
                       visible: marketStats,
                       toggle: toggleMarketStat,
                       showAll: showAllMarketStats,
                       hideAll: hideAllMarketStats,
                       tCommon,
                       tRider,
-                    }))}
+                    })}
                     sheetExtra={
                       /* #4628: mobil-sortering (samme nøgler som overskrifterne). */
                       <MarketSortControl
@@ -2335,7 +2306,10 @@ export default function TransfersPage() {
                   />
                 )}
                 count={tableEngine.ready && filteredListings.length > 0 ? (
-                  <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    data-market-count={standardDesktop ? "" : undefined}
+                    className={`flex flex-wrap items-center justify-between gap-2${standardDesktop ? " min-h-8 border-t border-cz-border bg-cz-card px-2" : ""}`}
+                  >
                     <span>{t("marketRow.countLine", { shown: filteredListings.length, total: listings.length })}</span>
                     {/* #2451: "Markér alle" er en stille kontrol, kun når der er egne opslag blandt de viste. */}
                     {selectedListingIds.size === 0 && myVisibleListings.length > 0 && (

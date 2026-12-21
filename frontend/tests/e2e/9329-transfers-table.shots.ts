@@ -3,7 +3,7 @@
 //
 // Kører mod en MOCK-build (VITE_PREVIEW_MOCK=1), så intet spillerdata kommer med.
 // Opslagene er opdigtede (9329-transfers-table.fixture.ts). «Før» er kontakten
-// slukket (?tanstackTable=0), «efter» er kontakten tændt (?tanstackTable=1).
+// slukket (?newTables=off), «efter» er kontakten tændt (?newTables=transfers).
 //
 //   VITE_PREVIEW_MOCK=1 npx vite build --outDir <mappe>
 //   node tests/e2e/9329-transfers-table.shots.ts <mappe> [outDir] [--exe=<chrome>]
@@ -78,11 +78,12 @@ async function open(browser: Browser, base: string, state: State, device: Device
     }));
   }, theme);
   await installListings(page, LISTINGS);
-  await page.goto(`/transfers?tab=market&tanstackTable=${state === "after" ? 1 : 0}`);
+  if (state === "after") await page.addInitScript(() => localStorage.setItem("cz-table-standard:transfers", "1"));
+  await page.goto(`/transfers?tab=market&newTables=${state === "after" ? "transfers" : "off"}`);
   await page.locator("table[data-sortable] tbody tr").first().waitFor();
   await page.waitForFunction((n) => document.querySelectorAll("table[data-sortable] tbody tr").length === n, LISTINGS.length);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(400);
+  if (state === "after" && device === "desktop") await page.locator('[data-table-engine="standard"]').waitFor();
   return page;
 }
 
