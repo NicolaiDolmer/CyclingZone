@@ -48,6 +48,8 @@ export const EXIT_TRIGGER_AT = "2026-10-19T10:48:35Z";
 export const SNAPSHOT_AT = "2026-08-23T17:14:18Z";
 export const RUN_5864_AT = "2026-10-06T21:40:00Z";
 export const DEFAULT_LEVELS = ["documented", "rule"];
+// First season change whose contract release also reached academy and youth (#5864, #6309).
+export const YOUTH_RELEASE_FROM = "2026-10-25T00:00:00Z";
 
 const ms = (v) => (v == null ? null : Date.parse(v));
 const iso = (n) => (n == null ? null : new Date(n).toISOString());
@@ -85,7 +87,8 @@ export function findGaps({ riders, arrivals, events }) {
  * PURE. The exit of one gap, from the evidence. Never guesses: without a single
  * release point that fits, the level is "unknown" and no row is proposed.
  */
-export function classifyExit({ rider, arrival, snapshot, transitions, list5864, results, graduationReleases }) {
+export function classifyExit({ rider, arrival, snapshot, transitions, list5864, results, graduationReleases,
+  oldTeamIsAi = false }) {
   const oldTeam = arrival.team_id;
   const arrivedAt = ms(arrival.at);
   const evidence = [`arrival:${arrival.source}:${arrival.at}`];
@@ -140,12 +143,30 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   const points = transitions.filter((t) => ms(t.started_at) > from && ms(t.started_at) < to);
   const ces = int(snapshot?.contract_end_season);
   const notice = int(snapshot?.retirement_notice_after_season);
+  // Who a season change's contract release reached: seniors on manager teams only.
+  // Academy and youth were left on the team until #5864 (first season change that
+  // releases them: 4->5 on 25/10, after the trigger); AI contracts are renewed
+  // automatically (ai_contract_auto_renewal, #1150), so no season change is
+  // taken as the release from an AI team (conservative: also before 23/08).
+  // The 23/08 snapshot has no squad, so is_academy decides; a rider who arrived by
+  // academy intake and is not in the snapshot may still be youth.
+  const possibleYouth = snapOnTeam ? String(snapshot.is_academy) === "true" : arrival.source === "academy";
+  const contractReleaseReaches = (t) => !oldTeamIsAi
+    && !(possibleYouth && ms(t.started_at) < ms(YOUTH_RELEASE_FROM));
+  if (possibleYouth) evidence.push("youth_or_academy");
+  if (oldTeamIsAi) evidence.push("ai_team");
+
   const s2 = transitions.find((t) => t.from_season === 2);
-  if (snapOnTeam && s2 && points.includes(s2) && ((ces != null && ces <= 2) || (notice != null && notice <= 2))) {
+  if (snapOnTeam && s2 && points.includes(s2) && !in5864) {
     // contract_expiry_release runs before retirement_release in the season change.
-    const reason = ces != null && ces <= 2 ? "release" : "retirement";
-    return { ...base, level: "rule", reason, occurred_at: s2.started_at,
-      evidence: [...evidence, `season_change:${s2.from_season}->${s2.to_season}`, `contract_end:${ces}`, `notice:${notice}`] };
+    if (ces != null && ces <= 2 && contractReleaseReaches(s2)) {
+      return { ...base, level: "rule", reason: "release", occurred_at: s2.started_at,
+        evidence: [...evidence, `season_change:${s2.from_season}->${s2.to_season}`, `contract_end:${ces}`, `notice:${notice}`] };
+    }
+    if (notice != null && notice <= 2 && !(ces != null && ces <= 2)) {
+      return { ...base, level: "rule", reason: "retirement", occurred_at: s2.started_at,
+        evidence: [...evidence, `season_change:${s2.from_season}->${s2.to_season}`, `contract_end:${ces}`, `notice:${notice}`] };
+    }
   }
 
   // On the team at 23/08 with a known contract end: the season change of that season
@@ -154,7 +175,7 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   // this is "season", not "rule".
   if (snapOnTeam && ces != null && ces > 2 && !in5864) {
     const t = points.find((p) => p.from_season === ces);
-    if (t) {
+    if (t && contractReleaseReaches(t)) {
       return { ...base, level: "season", reason: "release", occurred_at: t.started_at,
         evidence: [...evidence, `season_change:${t.from_season}->${t.to_season}`, `contract_end:${ces}`] };
     }
@@ -163,9 +184,9 @@ export function classifyExit({ rider, arrival, snapshot, transitions, list5864, 
   if (points.length === 1 && !in5864) {
     const t = points[0];
     let reason = null;
-    if (snapOnTeam && ces === t.from_season) reason = "release";
+    if (snapOnTeam && ces === t.from_season && contractReleaseReaches(t)) reason = "release";
     else if (snapOnTeam && notice === t.from_season) reason = "retirement";
-    else if (!snapOnTeam && !rider.is_retired) reason = "release";
+    else if (!snapOnTeam && !rider.is_retired && contractReleaseReaches(t)) reason = "release";
     if (reason) {
       return { ...base, level: "season", reason, occurred_at: t.started_at,
         evidence: [...evidence, `season_change:${t.from_season}->${t.to_season}`] };
@@ -277,7 +298,7 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
   const results = new Map();
   for (const part of chunks(gapIds, 40)) {
     const { data: snap, error } = await supabase.from("cutover_3645_backup_20260823")
-      .select("row_id, team_id:row_before->>team_id, contract_end_season:row_before->>contract_end_season, is_retired:row_before->>is_retired, retirement_notice_after_season:row_before->>retirement_notice_after_season")
+      .select("row_id, team_id:row_before->>team_id, contract_end_season:row_before->>contract_end_season, is_retired:row_before->>is_retired, is_academy:row_before->>is_academy, retirement_notice_after_season:row_before->>retirement_notice_after_season")
       .eq("table_name", "riders").in("row_id", part);
     if (error) throw new Error(`snapshot: ${error.message}`);
     for (const s of snap ?? []) snapshot.set(s.row_id, { ...s, is_retired: s.is_retired === "true" });
@@ -300,14 +321,16 @@ export async function loadEvidence(supabase, { list5864Json = null } = {}) {
       graduation.get(g.rider_id).push(g);
     }
   }
-  return { gaps, snapshot, results, transitions, list5864, graduation };
+  const aiTeams = new Set((await fetchAll(supabase, "teams", "id, is_ai", (q) => q.eq("is_ai", true))).map((t) => t.id));
+  return { gaps, snapshot, results, transitions, list5864, graduation, aiTeams };
 }
 
-export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map() }) {
+export function classifyAll({ gaps, snapshot, results, transitions, list5864, graduation = new Map(), aiTeams = new Set() }) {
   return gaps.map(({ rider, arrival }) => ({
     rider,
     exit: classifyExit({ rider, arrival, snapshot: snapshot.get(rider.id), transitions, list5864,
-      results: results.get(rider.id), graduationReleases: graduation.get(rider.id) }),
+      results: results.get(rider.id), graduationReleases: graduation.get(rider.id),
+      oldTeamIsAi: aiTeams.has(arrival.team_id) }),
   }));
 }
 
@@ -331,7 +354,8 @@ const UNIQUE_VIOLATION = "23505";
  */
 export async function insertExitRows(supabase, rows) {
   let inserted = 0;
-  for (const part of chunks(rows, 100)) {
+  // 40 keys keep the read URL well under PostgREST's ~16,000-character limit.
+  for (const part of chunks(rows, 40)) {
     const { data: existing, error: readError } = await supabase.from("rider_ownership_events")
       .select("idempotency_key").in("idempotency_key", part.map((r) => r.idempotency_key));
     if (readError) throw new Error(`read: ${readError.message}`);

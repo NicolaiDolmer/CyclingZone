@@ -73,6 +73,37 @@ test("#9634 documented: an academy decision 'released' gives team and moment", (
   assert.equal(exit.occurred_at, "2026-08-30T10:00:00Z");
 });
 
+test("#9634 academy: the 23/08 change did not release academy riders, so no 'rule'", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false, is_academy: "true" } });
+  assert.notEqual(exit.level, "rule");
+  assert.equal(exit.occurred_at, undefined);
+});
+
+test("#9634 AI team: contracts are renewed automatically, so no 'rule' or 'season' from a season change", () => {
+  const rule = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(), oldTeamIsAi: true,
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false, is_academy: "false" } });
+  assert.notEqual(rule.level, "rule");
+  const season = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(), oldTeamIsAi: true,
+    snapshot: { team_id: "old", contract_end_season: "3", is_retired: false, is_academy: "false" }, results: [] });
+  assert.notEqual(season.level, "season");
+});
+
+test("#9634 youth before #5864: a season change before 25/10 did not release academy riders, so no 'season'", () => {
+  const withSnap = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
+    snapshot: { team_id: "old", contract_end_season: "3", is_retired: false, is_academy: "true" }, results: [] });
+  assert.notEqual(withSnap.level, "season");
+  const fromIntake = classifyExit({ rider: rider(), arrival: arrival({ source: "academy", at: "2026-09-01T00:00:00Z" }),
+    transitions: T, list5864: new Map(), snapshot: null, results: [] });
+  assert.notEqual(fromIntake.level, "season");
+});
+
+test("#9634 #5864 list: never 'rule' for a rider on the list", () => {
+  const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map([["r1", "old"]]),
+    snapshot: { team_id: "old", contract_end_season: "2", is_retired: false, is_academy: "false" } });
+  assert.notEqual(exit.level, "rule");
+});
+
 test("#9634 conflict: an academy release date before a later race for the old team is rejected", () => {
   const exit = classifyExit({ rider: rider(), arrival: arrival(), transitions: T, list5864: new Map(),
     snapshot: null,
