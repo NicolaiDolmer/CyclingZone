@@ -28,9 +28,16 @@ Planen indeholder `lanes` (heltal fra 1 til værtens loft i `scripts/wave-capaci
 
 Dry-run og `report.json` indeholder `execution`: `requestedLanes`, faktisk planlagt `lanes` (hoejst antal spor), `laneSource` (`explicit`/`default`), `verifyMax` og model/effort-anmodninger pr. rolle. `null` betyder ingen CLI-override, ikke en paastand om den faktisk anvendte model. Feltet maaler hverken realiseret samtidighed eller produktivitetsgevinst. Rapporten er lokal runtime-evidens; publicer den ufølsomme opsummering paa issuet efter [pilotkontrakten](CODEX_WORKFLOWS.md#pilot-næste-fem-egnede-godkendte-opgaver).
 
-Paa Windows finder runneren alle `codex`-kommandoer paa PATH og foretraekker desktop-appens `codex.exe` under `%LOCALAPPDATA%/OpenAI/Codex/bin/`, selv hvis en npm-shim kommer foerst. Uden den app-binary bevares PATH-fallback; PowerShell-shims startes via `pwsh -File`. Version/hash og modelindstillinger pins eller aendres ikke. Afproev valg og `--version` foer en rigtig boelge ved CLI-problemer. Planen fra 5/10 har eksplicit fire laner og sportitler; det udvider ingen filmandater og giver ikke lov til at genkoere spor med eksisterende PR/worktree.
+Paa Windows finder runneren alle `codex`-kommandoer paa PATH og foretraekker desktop-appens `codex.exe` under `%LOCALAPPDATA%/OpenAI/Codex/bin/`, selv hvis en npm-shim kommer foerst. Uden den app-binary bevares PATH-fallback; PowerShell-shims startes via `pwsh -File`. Version/hash og modelindstillinger pins eller aendres ikke. Afproev valg og `--version` foer en rigtig boelge ved CLI-problemer.
 
-Runneren optager planen under den faelles boelgelaas, opretter worktrees sekventielt via `new-worktree.ps1`, genererer briefs via `make-wave-brief.mjs` og starter en CLI-proces pr. worker med eget cwd. Reviewer er en ny proces i read-only sandbox. Et blokerende fund giver en afgraenset rettelsesrunde i samme worktree og endnu et friskt review. Uafklarede fund efter den runde afleveres som `changes_requested`.
+Runneren optager planen under den faelles boelgelaas, klargoer worktrees sekventielt, genererer briefs via `make-wave-brief.mjs` og starter en CLI-proces pr. worker med eget cwd. Reviewer er en ny proces i read-only sandbox. Et blokerende fund giver en afgraenset rettelsesrunde i samme worktree og endnu et friskt review. Uafklarede fund efter den runde afleveres som `changes_requested`.
+
+**Fortsæt en åben PR (#9627).** Flere spor må dele issue med hver sin branch, unikke worktree-slugs og adskilt `ownership`. Et byggespor kan fortsætte med normal `--run`, når følgende er opfyldt:
+
+- Sporets `codex/`-branch har præcis én PR i alt. Den er åben mod `main` i samme repo, har `Refs #<issue>` til det åbne issue og en ikke-tom diff inden for `ownership` og `touches`.
+- Worktreet på den forventede slug er rent, uden sessionsclaim og på rette branch i samme repo ved PR'ens HEAD. `ownNodeModules` kræver private moduler. Mangler worktreet, oprettes det fra PR'ens HEAD. En eksisterende lokal branch kan da kun bruges, hvis den er ledig, matcher HEAD og sporet ikke kræver `ownNodeModules`.
+
+Worker pusher en ny commit til samme PR og bevarer kladdestatus. Runneren kontrollerer igen branch, ren status, hele PR-diffen og at PR'ens HEAD matcher det lokale.
 
 **Git-metadata (#6214):** Worker/fixer bruger CLI'ens `--approve-for-me`, som
 bevarer workspace-write og giver automatisk review af specifikke nødvendige
@@ -40,8 +47,7 @@ Der gives ingen blanketadgang til hovedcheckoutets `.git`. Efter hvert setup
 skal en fast permission-probe skabe/slette egne markører i privat Git-dir,
 object-store og eget branch-ref-navn og aflevere et matchende lokalt bevis,
 før nogen implementerings-worker startes. Afvist/manglende bevis stopper batchen.
-Bevarede worktrees genstartes ikke med ny `--run`: mål branch/WIP/PR, observer
-den gamle writer som terminal, og gentag proben før ejerens afgrænsede recovery.
+Proben gentages også ved genbrug af et worktree.
 
 Tunge tests skal stadig wrappes i `verify-lock.ps1 -Max 2`; wrapperen finder hovedrepoet via git-common-dir. Frys beregnes med `wave-freeze.mjs` ud fra observeret branch-aktivitet. Afbrudte eller fejlede spor bliver aldrig meldt klar. Dirty worktrees, upushet arbejde og private proceslogs bevares til recovery; runneren resetter, stasher eller sletter dem ikke.
 
@@ -75,7 +81,9 @@ Metadata er koordinationskontrol under samme OS-bruger, ikke en sikkerheds-ACL.
 
 Rapporten ligger lokalt under `.claude/run/waves/<waveId>/report.json`; hver lane har privat scratch med brief, processtatus og output. Publicer en anonymiseret status og testbevis paa issue/PR inden close-out. Lokale logs er ikke varigt handoff. Maaling: tid til merget PR, ejerens aktive minutter (ejer-oplyst) og reviewrettelser. Ingen hastighedsgevinst paastaas ud fra fixture-tests.
 
-Recovery: kontroller markoer, processtatus, branch, dirty filer, pushes og eksisterende PR. Bekraeft at gammel writer er stoppet foer nyt skrivearbejde i samme worktree. En ukendt terminaltilstand beholder markoeren. En ny normal `--run` afviser eksisterende worktree/PR; recovery maa ikke stiltiende bygge samme spor igen.
+**Manuel recovery.** Et bevaret worktree uden en egnet PR, en branch optaget andetsteds, lokale afvigelser eller et sessionsclaim kræver afklaring. Kontrollér markør, processtatus, WIP, pushes og PR. Bekræft at den gamle writer er stoppet før nyt skrivearbejde. Ukendt terminaltilstand bevarer markøren.
+
+**Frigivelse pr. branch (#9627).** Codex kalder selv `finish` efter observeret stop af sporets processer. For registrerede processer kræves også en afsluttet række i bølgens `report.json` med `ready` eller `blocked` med en bekræftet åben PR (`openPr: true`). Kun bølgens ejer kan føje optagne branches til `finishedBranches`. Det frigiver deres filansvar, mens resten af bølgen kører. `enqueue` og `intake` er fortsat kun for Claude.
 
 ### Ejerskab ved release og resume (22/9, #5468)
 
@@ -377,7 +385,7 @@ node scripts/wave-policy.mjs inspect                                   # waveId
 node scripts/wave-policy.mjs enqueue --wave-id <waveId> --tracks-file docs/drafts/wave-next.json
 ```
 
-Filen har samme format som `wave.js`-args: `{ "tracks": [...] }` eller et rent array. `enqueue` validerer sporene med `validateTracks` og krydstjekker dem mod boelgens aktive saet (spor minus faerdige, plus ventende): ingen dublet paa issue/branch/slug, intet ownership-overlap (samme helper som admission og merge-gaten), maks EET FULL i alt og maks 12 ventende. Siden #5602 afvises ogsaa: en ukendt `model` (kun `opus`, `sonnet` eller ingen), et spor med `ownNodeModules: true` (dets `npm ci` kan overskride intake-loftet, saa det koeres i sin egen boelge), og en branch boelgen allerede har koert, ogsaa en faerdig (ellers slap dens ejerskab forbi merge-gaten). En ny branch til samme issue er fortsat tilladt. En afvisning lader markoeren vaere uroert. Boelgen skal vaere startet med rullende optag slaaet til (default; `args.rollingIntake: false` slaar det fra).
+Filen har samme format som `wave.js`-args: `{ "tracks": [...] }` eller et rent array. `enqueue` validerer sporene med `validateTracks` og krydstjekker dem mod boelgens aktive saet (spor minus faerdige, plus ventende): ingen dublet paa branch/slug, intet ownership-overlap (samme helper som admission og merge-gaten), maks EET FULL i alt og maks 12 ventende. Siden #5602 afvises ogsaa: en ukendt `model` (kun `opus`, `sonnet` eller ingen), et spor med `ownNodeModules: true` (dets `npm ci` kan overskride intake-loftet, saa det koeres i sin egen boelge), og en branch boelgen allerede har koert, ogsaa en faerdig (ellers slap dens ejerskab forbi merge-gaten). En ny branch til samme issue er fortsat tilladt. En afvisning lader markoeren vaere uroert. Boelgen skal vaere startet med rullende optag slaaet til (default; `args.rollingIntake: false` slaar det fra).
 
 I `wave.js` starter alle laner, ogsaa naar koeen er kortere. En lane uden spor spoerger den rene `planIdleLane()`: `take` (koeen har et spor), `intake` (koeen er tom - se det billige tjek herunder), `wait` (intake gav intet, men andre laner koerer stadig et spor: vent og proev igen) eller `exit`.
 
@@ -408,7 +416,7 @@ Et spor kan have et valgfrit felt `touches: []` ved siden af `ownership`: delte 
 
 Ejede filer maa en lane aendre frit; rørte filer kun med minimal kobling (faa linjer). Briefen siger det, og for startspor nævner den hvem filen deles med. `touches` blokerer ikke selv en merge under en bølge: merge-gaten tjekker stadig kun aktiv `ownership`.
 
-Planen (dry-run-resultat, bølgens `log` og slutrapportens `sharedTouches`) lister de delte filer og udleder en merge-raekkefoelge for de spor der deler en fil: mindste fodaftryk (antal ownership + touches) først, derefter laveste issue-nummer. Merge-koeen merger main ind før hver. Markoeren faar `sharedTouches` (`shared` + `mergeOrder`), kun naar noget deles; `enqueue` returnerer det samme for hele det aktive saet. `wave.js` spejler `sharedTouchPlan()` fra `wave-policy.mjs` (drift-vagt i `wave-policy.test.mjs`). Et spor optaget via rullende intake faar `touches` i briefen, men ikke "deles med"-linjen.
+Planen (dry-run-resultat, bølgens `log` og slutrapportens `sharedTouches`) lister de delte filer og udleder en merge-raekkefoelge for de spor der deler en fil: mindste fodaftryk (antal ownership + touches) først, derefter laveste issue-nummer. Merge-koeen merger main ind før hver. Markoeren faar `sharedTouches` (`shared` + `mergeOrder`), kun naar noget deles; `enqueue` returnerer det samme for hele det aktive saet. Ved gentagne issue-numre angiver `wave-policy.mjs` også `branches` pr. delt fil og rækkefølgen i `branchOrder`. `wave.js` viser kun issue-numre. Et spor optaget via rullende intake faar `touches` i briefen, men ikke "deles med"-linjen.
 
 ## Reviewer-tjeklisten: input og punkt 10-12 (24/9, #5507)
 
