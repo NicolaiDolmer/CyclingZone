@@ -668,8 +668,8 @@ test("en allerede valgt rutegrænse lige efter finalepunktet kan bruges", () => 
   assert.deepEqual(starts(runSegmentLoop(input).timeline).map(e => e.km), [150.01]);
 });
 
-for (const close of [false, true]) {
-  test("et stop kan hentes mod nærmeste gruppe efter andres afsæt, tæt løb: " + close, () => {
+for (const [close, km] of [[false, 55], [true, 55], [false, 70], [true, 70]] as const) {
+  test("et stop ved " + km + " kan hentes mod nærmeste gruppe efter andres afsæt, tæt løb: " + close, () => {
     const input = descentFinale(55);
     const victim = "t0r2";
     if (close) {
@@ -684,7 +684,10 @@ for (const close of [false, true]) {
       ...DEFAULT_MECHANIC_HOOKS,
       incidents(state, ctx) {
         if (ctx.segment.kind !== "descent") return { state, events: [] };
-        return incidentHook(state, { ...ctx, rngFor: (_name, id) => () => id === victim ? 0 : 0.999 });
+        return incidentHook(state, { ...ctx, rngFor: (stream, id) => {
+          const values = [0, (km - 55) / 25];
+          return () => id !== victim ? 0.999 : stream === "incident" ? values.shift()! : 0;
+        } });
       },
       finale(state, ctx) {
         checked = true;
@@ -696,12 +699,22 @@ for (const close of [false, true]) {
     assert.ok(checked);
     const hit = loop.state.stage_incidents![0];
     assert.ok(hit.helper_assist && hit.time_loss_seconds);
+    assert.equal(hit.km, km);
+    assert.equal(starts(loop.timeline).length, 1);
     const group = loop.state.groups.find(g => g.rider_ids.includes(victim))!;
+    if (km === 55) {
+      // Med jagt allerede før afsættet når offeret helt op til angriberen.
+      const atLine = loop.groupSnapshots.find(s => s.km === 70)!.groups.find(g => g.rider_ids.includes(victim))!;
+      assert.ok(atLine.gap_seconds > 0 && atLine.gap_seconds < hit.time_loss_seconds);
+      assert.deepEqual(group.rider_ids.slice().sort(), [a, victim].sort());
+      assert.equal(loop.state.riders[victim].time_seconds, loop.state.riders[a].time_seconds);
+      assert.equal(loop.state.incident_chasers?.[victim], undefined);
+      return;
+    }
     const nearest = Math.max(...loop.state.groups.filter(g => g !== group).map(g => g.gap_seconds));
     assert.ok(group.gap_seconds > nearest);
     assert.ok(group.gap_seconds - nearest < hit.time_loss_seconds);
     if (close) assert.ok(group.gap_seconds < hit.time_loss_seconds);
-    assert.equal(starts(loop.timeline).length, 1);
   });
 }
 
@@ -884,6 +897,7 @@ test("en defekt kan hentes før afsættet, men ikke hvis den sker på stedet", (
       },
     });
     assert.ok(loop.state.stage_incidents?.[0].helper_assist);
+    if (km === 45) assert.equal(loop.state.incident_chasers?.[a], undefined);
     return starts(loop.timeline).map(e => e.km);
   }
   assert.deepEqual(run(45), [70]);
@@ -918,3 +932,36 @@ for (const descentCrash of [false, true]) {
     assert.deepEqual(loop.timeline.filter(e => e.type === "incident").map(e => e.km), [72, 76]);
   });
 }
+
+test("i morgenudbruddet betaler en hjulfølger ikke også for en føring", () => {
+  function run(follow: boolean, enabled = true) {
+    const input = local();
+    input.attack_launch_8828 = enabled;
+    if (follow) input.follow_wheel_8828 = wheel;
+    const turns: { km: number; attacker: boolean; follower: boolean; other: boolean }[] = [];
+    const loop = runSegmentLoop(input, {
+      ...DEFAULT_MECHANIC_HOOKS,
+      breakaway(state, ctx) {
+        if (ctx.segmentIndex === 0) {
+          const groups = splitGroup(state.groups, state.groups[0].id, [a, b, "t0r2", "t1r2"], {
+            id: "morning", kind: "breakaway", origin: "breakaway", gapSecondsDelta: 0,
+          });
+          return { state: { ...state, groups: groups.map(g => g.id === "morning" ? g : { ...g, gap_seconds: 400 }) }, events: [] };
+        }
+        const result = breakawayHook(state, ctx);
+        const paid = (id: string) => (result.state.riders[id].team_cp_factor ?? 1) < (state.riders[id].team_cp_factor ?? 1);
+        turns.push({ km: ctx.segment.from_km, attacker: paid(a), follower: paid(b), other: paid("t0r2") });
+        return result;
+      },
+    });
+    return { loop, turns };
+  }
+  const { loop, turns } = run(true);
+  assert.deepEqual(turns[0], { km: 30, attacker: true, follower: false, other: true });
+  assert.ok(turns.some(t => t.km > 40 && t.follower));
+  assert.deepEqual(starts(loop.timeline).map(e => [e.km, e.params.rider_id]), [[30, a], [40, b]]);
+  assert.ok(!loop.timeline.some(e => e.type === "own_riders_ahead"));
+  assert.equal(loop.state.own_rider_ahead_teams, undefined);
+  assert.ok(run(false).turns[0].follower);
+  assert.deepEqual(run(true, false), run(false, false));
+});
