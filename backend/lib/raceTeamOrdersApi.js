@@ -32,6 +32,8 @@ import {
   defaultTeamOrderForRoster,
 } from "./engine/v4/ai/teamOrderContract.ts";
 import { VALID_EFFORTS_FIVE_STEP } from "./raceRoles.js";
+import { confirmedStartEntries } from "./raceStartRescueRoles.js";
+import { resolveStageEntrants } from "./raceStageRoles.js";
 import { isStageLocked } from "./raceStartLock.js";
 import { isOfficialTimesV5OrLater, surfaceRulesRevision } from "./raceEngineRulesRevision.ts";
 import { validateRiderPlans, withStagePlan } from "./stagePlanApi.js"; // #7003
@@ -120,10 +122,11 @@ export async function loadStageRoleByRider({ supabase, raceId, stageNumber, base
   const riderIds = [...baseRoleByRider.keys()];
   if (!riderIds.length || !Number.isInteger(stageNumber)) return roleByRider;
   const rows = overrideRows ?? await loadStageRoleRows({ supabase, raceId, stageNumber, baseRoleByRider });
-  for (const row of rows) {
-    if (row?.race_role) roleByRider.set(row.rider_id, row.race_role);
-  }
-  return roleByRider;
+  // This context always belongs to one team. Use the same exclusive-role
+  // resolution as the runner when a stage leader replaces the base leader.
+  const entrants = riderIds.map(id => ({ rider_id: id, team_id: "team", race_role: roleByRider.get(id) }));
+  const overrides = new Map(rows.filter(row => row?.race_role).map(row => [row.rider_id, row]));
+  return new Map(resolveStageEntrants(entrants, overrides).entrants.map(e => [e.rider_id, e.race_role]));
 }
 
 // T2: er en etape låst for ordre-writes? Reglen bor i raceStartLock.js (#6959) og deles
@@ -287,7 +290,7 @@ export async function getTeamOrdersContext({ supabase, race, teamId }) {
   const [entriesRes, ordersRes, schedRes, profilesRes] = await Promise.all([
     supabase
       .from("race_entries")
-      .select("rider_id, race_role")
+      .select("race_id, team_id, rider_id, race_role, start_rescue_role")
       .eq("race_id", race.id)
       .eq("team_id", teamId), // pagination-safe: eet holds entries i EET loeb — maks feltstoerrelsen (6-8 raekker)
     supabase
@@ -309,7 +312,7 @@ export async function getTeamOrdersContext({ supabase, race, teamId }) {
   if (schedRes.error) throw new Error(`race_stage_schedule: ${schedRes.error.message}`);
   if (profilesRes.error) throw new Error(`race_stage_profiles: ${profilesRes.error.message}`);
 
-  const entries = entriesRes.data || [];
+  const entries = await confirmedStartEntries(supabase, entriesRes.data || []);
   const scheduleByStage = new Map((schedRes.data || []).map((s) => [s.stage_number, s.scheduled_at]));
 
   return {

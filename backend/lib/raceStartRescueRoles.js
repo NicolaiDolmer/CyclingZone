@@ -12,6 +12,34 @@ export function startRescueRows(rows, occupiedEntries) {
   });
 }
 
+export function firstStageIds(row) {
+  if (row?.stage_number !== 1 || !Array.isArray(row.entrant_snapshot)) return [];
+  const ids = row.entrant_snapshot.map(x => typeof x === "string" ? x : x?.rider_id);
+  return ids.every(Boolean) ? ids : [];
+}
+
+// Read the first stage only. Missing historical evidence leaves the selection intact.
+export async function confirmedStartEntries(supabase, entries) {
+  const raceIds = [...new Set(entries.filter(e => e.start_rescue_role).map(e => e.race_id))];
+  if (!raceIds.length) return entries;
+  const { data, error } = await supabase.from("race_simulation_runs")
+    .select("race_id, stage_number, entrant_snapshot").eq("stage_number", 1).in("race_id", raceIds);
+  if (error) throw new Error(`race_simulation_runs (start roles): ${error.message}`);
+  const fields = new Map();
+  for (const row of data ?? []) {
+    const ids = firstStageIds(row);
+    if (ids.length) fields.set(row.race_id, new Set(ids));
+  }
+  const resolved = new Map();
+  for (const [raceId, field] of fields) {
+    const starters = entries.filter(e => e.race_id === raceId && field.has(e.rider_id));
+    starters.sort((a, b) => String(a.rider_id).localeCompare(String(b.rider_id)));
+    resolved.set(raceId, effectiveStartRoles(starters));
+  }
+  return entries.filter(e => !fields.has(e.race_id) || fields.get(e.race_id).has(e.rider_id))
+    .map(e => resolved.has(e.race_id) ? { ...e, race_role: resolved.get(e.race_id).get(e.rider_id) } : e);
+}
+
 // Roles belong to starters. The first-stage snapshot excludes any rider who
 // recovered later but never started. A valid selection always takes priority.
 // A prior substitute may itself have been ruled out before a retry.

@@ -147,7 +147,7 @@ import { cancelEmptyRaceAtStart } from "./raceCancellation.js"; // #9205
 import { checkStageDateOpen, cancelRaceMissedDateAtStart, holdRaceForSettledDate, isSettledDateLoadError, isStageReleasedForDate, loadRaceSettledRiderIds, releasedStageMayRun, settlementPendingError } from "./raceSettledDate9231.js"; // #9231, #9248
 import { loadRaceTrainNowLock, loadTrainNowInstantRiderIds } from "./trainNowLock.js"; // #6006/#6139, #7737
 import { AUTO_FILL_SOURCES, writeRaceEntriesWithSource } from "./raceEntryAutoFillSource.js";
-import { startRescueRows, effectiveStartRoles } from "./raceStartRescueRoles.js";
+import { startRescueRows, effectiveStartRoles, firstStageIds } from "./raceStartRescueRoles.js";
 import { captureException } from "./sentry.js";
 import { createEngineInputRecorder, runRecordedEngineCall, persistEngineInputSnapshots } from "./engineInputSnapshot1857.js"; // #1857
 import { raceBindingWindow, isRiderDayInvariantViolation, isDrainingAiObligation, isRetiredAiRiderRejection, teamInRaceSquadPool, teamPoolIdForSquad } from "./raceBinding.js";
@@ -1401,12 +1401,16 @@ async function loadFieldBindingContext({ supabase, race, teamIds }) {
 // #1844: rider_ids fra et løbs FØRSTE etape-simulering (race_simulation_runs) = det
 // frosne start-felt. Bruges til at låse senere etapers felt. Legacy/single-løb uden
 // snapshot → null (ingen frysning). Håndterer både string-array og {rider_id}-objekter.
-async function loadStartFieldRiderIds({ supabase, raceId }) {
+async function loadEarliestRun({ supabase, raceId }) {
   const { data, error } = await supabase
     .from("race_simulation_runs").select("stage_number, entrant_snapshot")
     .eq("race_id", raceId).order("stage_number", { ascending: true }).limit(1);
   if (error) throw new Error(`race_simulation_runs (start field): ${error.message}`);
-  const snap = data?.[0]?.entrant_snapshot;
+  return data?.[0];
+}
+
+function snapshotRiderIds(run) {
+  const snap = run?.entrant_snapshot;
   if (!Array.isArray(snap)) return null;
   return snap.map((x) => (typeof x === "string" ? x : x?.rider_id)).filter(Boolean);
 }
@@ -2089,7 +2093,7 @@ export async function loadEntrantsForRace({ supabase, race, stages = [], persist
   if (!entries.length) return [];
 
   const teamByRider = new Map(entries.map((e) => [e.rider_id, e.team_id]));
-  if (readStartField && entries.some(e => e.start_rescue_role)) startField = await readStartField();
+  if (readStartField && entries.some(e => e.start_rescue_role)) startField = firstStageIds(await readStartField());
   const roleByRider = effectiveStartRoles(entries, startField);
   const riderIds = entries.map((e) => e.rider_id);
 
@@ -3874,7 +3878,7 @@ export async function simulateStageByIndex({
     // Only substitutes need the snapshot before normal field filtering.
     let snapshot;
     const readStartField = stageIndex > 0
-      ? () => (snapshot ??= loadStartFieldRiderIds({ supabase, raceId: race.id }))
+      ? () => (snapshot ??= loadEarliestRun({ supabase, raceId: race.id }))
       : null;
     entrants = await loadEntrantsForRace({
       supabase, race, stages, persist: persistEntries, allowAutofill: stageIndex === 0, readStartField,
@@ -3921,14 +3925,14 @@ export async function simulateStageByIndex({
     // ændre sig mellem etaper — en rytter der kom ind midt i løbet (manuelt edit pre-#1838,
     // rytter-tilføjelse, eller anden drift) blev ellers simuleret retroaktivt gennem alle
     // etaper og kunne vinde GC (Boucles Mayennaises). Etape 1 / legacy-løb uden snapshot
-    // → loadStartFieldRiderIds=null → ingen frysning.
+    // → snapshotRiderIds=null → ingen frysning.
     if (stageIndex > 0) {
       // S4 (#1176): ryttere der er udgået (styrt/mekanisk DNF) på en TIDLIGERE
       // etape udelukkes FØR frysningen — både fra det aktuelle felt OG fra
       // start-felt-snapshottet, så de aldrig trigger #1844's missing-warning
       // (de er ikke "forsvundet", de er korrekt DNF'et og allerede persisteret
       // som sådan via race_incidents/manglende senere etape-rækker).
-      let effectiveStartField = await readStartField();
+      let effectiveStartField = snapshotRiderIds(await readStartField());
       // #4879: gaten var `if (v3)` alene. Kørte etapen på v4 (flaget
       // race_engine_v4), stillede BÅDE udgåede OG ryttere uden for
       // tidsgrænsen til start dagen efter — tavst, uden fejl. Det er den fælde
@@ -4178,7 +4182,7 @@ export async function simulateStageByIndex({
     if (stageIndex > 0) {
       try {
         await reconcileDidNotStartReleases({
-          supabase, raceId: race.id, startFieldRiderIds: await loadStartFieldRiderIds({ supabase, raceId: race.id }),
+          supabase, raceId: race.id, startFieldRiderIds: snapshotRiderIds(await loadEarliestRun({ supabase, raceId: race.id })),
         });
       } catch (err) {
         captureException(err, { tags: { flow: "race-run", stage: "did-not-start-reconcile" }, raceId: race.id });
