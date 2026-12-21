@@ -45,7 +45,7 @@ async function openFilm(page: Page, enabled: boolean, theme: "light" | "dark",
   await page.route("**/rest/v1/races**", (route) => json(route,
     route.request().headers().accept?.includes("vnd.pgrst.object") ? race : [race]));
   await page.route("**/rest/v1/race_results**", raceResultsRoute(results));
-  await page.route("**/rest/v1/race_stage_profiles**", (route) => json(route, [1, 2].map((stage_number) => ({
+  await page.route("**/rest/v1/race_stage_profiles**", (request) => json(request, [1, 2].map((stage_number) => ({
     stage_number, profile_type: route === "flat" ? "flat" : "high_mountain", distance_km: 100, elevation_gain_m: route === "flat" ? 75 : 1500,
     elevation_profile: { v: 1, step_km: 5, h: route === "flat"
       ? [40, 45, 50, 42, 38, 40, 42, 48, 46, 40, 42, 52, 48, 46, 42, 40, 45, 49, 50, 48, 44]
@@ -147,7 +147,7 @@ for (const route of ["early", "flat"] as const) {
     const started = page.locator('[data-film-line="attack-story-started"]');
     const measured = page.locator(route === "early" ? '[data-film-line="attack-story-held"]' : '[data-film-line="attack-story-checkpoint"]');
     const caught = page.locator('[data-film-line="attack-story-caught"]');
-    const groups = page.locator("[data-film-surface]").locator("..").locator("ul");
+    const groups = page.locator("[data-film-surface]").locator("..").locator(":scope > ul");
     await slider.fill(String(km));
     await expect(started).toContainText(route === "early" ? "North attacks on Windvale Rise" : "North attacks");
     await expect(started).not.toContainText(/Mistvale Pass|final climb/);
