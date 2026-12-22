@@ -87,11 +87,7 @@ test("Save-Data, langsom forbindelse og offline springes over", () => {
   assert.equal(shouldSkipPreload({ onLine: false }), true);
 });
 
-test("en fejlet hentning på forhånd viser intet og udløser ingen genindlæsning", async () => {
-  let fail: (error: Error) => void = () => {};
-  const { win, dom, fire } = setup('<a id="t" href="/team">x</a>', {
-    preload: () => new Promise((_resolve, reject) => { fail = reject; }),
-  });
+function installRecovery(win: Window) {
   const scheduled: Array<() => unknown> = [];
   // Samme rækkefølge som i appen: skjoldet først, derefter recovery-handlerne.
   installPreloadErrorShield(win);
@@ -102,16 +98,67 @@ test("en fejlet hentning på forhånd viser intet og udløser ingen genindlæsni
     reload: () => {},
     schedule: (fn: () => unknown) => { scheduled.push(fn); },
   });
-  const preloadError = () => win.dispatchEvent(new dom.window.Event("vite:preloadError", { cancelable: true }));
+  return scheduled;
+}
+
+function preloadError(dom: { window: { Event: typeof Event; dispatchEvent: (e: Event) => boolean } }, error: Error) {
+  const event = Object.assign(new dom.window.Event("vite:preloadError", { cancelable: true }), { payload: error });
+  return dom.window.dispatchEvent(event);
+}
+
+// Som lazyWithRetry.preload(): en fejl kommer ud som værdi.
+function deferredPreload() {
+  let fail: (error: Error) => void = () => {};
+  const preload = () => new Promise((resolve) => { fail = (preloadError) => resolve({ preloadError }); });
+  return { preload, fail: (error: Error) => fail(error) };
+}
+
+test("en fejlet hentning på forhånd viser intet og udløser ingen genindlæsning", async () => {
+  const pendingPage = deferredPreload();
+  const { win, dom, fire } = setup('<a id="t" href="/team">x</a>', { preload: pendingPage.preload });
+  const scheduled = installRecovery(win);
 
   fire("#t", "pointerdown");
-  assert.equal(preloadError(), true, "eventet må ikke preventDefault'es; Vite skal kaste videre");
+  const error = new Error("Failed to fetch dynamically imported module");
+  assert.equal(preloadError(dom, error), true, "eventet må ikke preventDefault'es; Vite skal kaste videre");
+  pendingPage.fail(error);
+  await sleep(0);
   assert.equal(scheduled.length, 0, "recovery-reloadet må ikke planlægges for en hentning på forhånd");
 
-  fail(new Error("Failed to fetch dynamically imported module"));
-  await sleep(0);
-  preloadError();
+  preloadError(dom, new Error("senere fejl"));
   assert.equal(scheduled.length, 1, "en fejl uden for hentningen går til den normale recovery");
+});
+
+test("en anden imports fejl under en hentning får stadig sin recovery bagefter", async () => {
+  const pendingPage = deferredPreload();
+  const { win, dom, fire } = setup('<a id="t" href="/team">x</a>', { preload: pendingPage.preload });
+  const scheduled = installRecovery(win);
+
+  fire("#t", "pointerdown");
+  preloadError(dom, new Error("en anden import"));
+  assert.equal(scheduled.length, 0);
+  pendingPage.fail(new Error("sidens egen fejl"));
+  await sleep(0);
+  assert.equal(scheduled.length, 1);
+});
+
+test("et stylesheet der fejlede på forhånd, hentes igen ved næste klik", async () => {
+  const pendingPage = deferredPreload();
+  const { win, dom, fire } = setup('<a id="t" href="/team">x</a>', { preload: pendingPage.preload });
+  const scheduled = installRecovery(win);
+  const sheets = () => dom.window.document.querySelectorAll('link[rel="stylesheet"]');
+
+  fire("#t", "pointerdown");
+  const error = new Error("Unable to preload CSS for https://cyclingzone.org/assets/flag-icons-x.css");
+  preloadError(dom, error);
+  pendingPage.fail(error);
+  await sleep(0);
+  assert.equal(sheets().length, 0);
+  fire("#t", "click");
+  assert.equal(sheets().length, 1);
+  assert.equal(sheets()[0].getAttribute("href"), "https://cyclingzone.org/assets/flag-icons-x.css");
+  sheets()[0].onerror(new dom.window.Event("error"));
+  assert.equal(scheduled.length, 1, "fejler den igen under navigationen, gælder normal recovery");
 });
 
 test("findPreloadPage vælger den mest præcise rute", () => {
@@ -122,6 +169,9 @@ test("findPreloadPage vælger den mest præcise rute", () => {
   assert.equal(findPreloadPage(routes, "/auctions/history"), routes[1].page);
   assert.equal(findPreloadPage(routes, "/auctions/"), routes[0].page);
   assert.equal(findPreloadPage(routes, "/findes-ikke"), null);
+  // Det faste redirect /races/strategy må ikke rammes af løbssidens mønster.
+  const race = { path: "/races/:raceId", page: { preload: async () => "r" } };
+  assert.equal(findPreloadPage([race, { path: "/races/strategy", page: {} }], "/races/strategy")?.preload, undefined);
 });
 
 test("App.jsx: hver forhåndshentet side er den samme som rutens, og ingen adminsider", () => {
@@ -136,6 +186,7 @@ test("App.jsx: hver forhåndshentet side er den samme som rutens, og ingen admin
     // /login går gennem LoginRoute, der selv renderer LoginPage.
     if (path !== "/login") assert.match(app.slice(at, at + 250), new RegExp(`\\b${page}\\b`), path);
   }
+  assert.match(app, /\["\/races\/strategy", \{\}\]/);
   assert.match(app, /installRouteCodePreload\(\{ routes: PRELOAD_ROUTES \}\)/);
 });
 

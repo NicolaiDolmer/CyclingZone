@@ -22,14 +22,50 @@ const HOVER_DELAY_MS = 65;
 
 // Antal hentninger på forhånd, der er i gang lige nu.
 let pending = 0;
+// Fejl-events holdt tilbage imens, og de fejl der viste sig at være vores egne.
+const held: Array<Event & { payload?: unknown }> = [];
+const ownErrors = new Set<unknown>();
+// Stylesheets en hentning på forhånd ikke fik. Vite springer dem over næste
+// gang, så de skal hentes igen, når spilleren går videre.
+const failedStyles = new Set<string>();
 
 // En hentning på forhånd må aldrig genindlæse siden. Vites helper melder enhver
 // fejlet import på `vite:preloadError`, som chunkErrors.js svarer på med et
-// reload. Lytteren stopper eventet, mens en hentning på forhånd er i gang.
-// Fejlen kastes stadig videre, og en rigtig navigation har sin egen recovery i
-// error-boundary'en.
+// reload. Eventet holdes tilbage, mens en hentning på forhånd er i gang.
 function holdBackRecovery(event: Event) {
-  if (pending > 0) event.stopImmediatePropagation();
+  if (pending === 0) return;
+  event.stopImmediatePropagation();
+  held.push(event);
+}
+
+/** Når sidste hentning er færdig, sendes andres fejl videre til den normale recovery. */
+function settlePreload(error: unknown) {
+  if (error) {
+    ownErrors.add(error);
+    const href = /unable to preload css for (\S+)/i.exec(String((error as Error).message))?.[1];
+    if (href) failedStyles.add(href);
+  }
+  pending -= 1;
+  if (pending > 0) return;
+  for (const event of held.splice(0)) {
+    if (!ownErrors.has(event.payload)) event.target?.dispatchEvent(event);
+  }
+}
+
+function restoreStylesheets(target: Window) {
+  for (const href of failedStyles) {
+    const sheet = target.document.createElement("link");
+    sheet.rel = "stylesheet";
+    sheet.href = href;
+    // Fejler den også nu, er spilleren på vej ind på siden: så gælder den normale recovery.
+    sheet.onerror = () => {
+      sheet.remove();
+      const { Event: TargetEvent } = target as Window & typeof globalThis;
+      target.dispatchEvent(new TargetEvent("vite:preloadError", { cancelable: true }));
+    };
+    target.document.head.append(sheet);
+  }
+  failedStyles.clear();
 }
 
 /**
@@ -88,8 +124,10 @@ export function installRouteCodePreload({
     if (!page?.preload || requested.has(page)) return;
     requested.add(page);
     pending += 1;
-    const done = () => { pending -= 1; };
-    page.preload().then(done, done);
+    page.preload().then(
+      (result) => settlePreload((result as { preloadError?: unknown } | undefined)?.preloadError),
+      settlePreload,
+    );
   };
 
   const cancelHover = () => {
@@ -124,6 +162,11 @@ export function installRouteCodePreload({
     if (hovered && !hovered.contains(event.relatedTarget as Node | null)) cancelHover();
   };
 
+  const onClick = (event: Event) => {
+    if (failedStyles.size > 0 && linkFromEvent(event)) restoreStylesheets(target);
+  };
+
+  doc.addEventListener("click", onClick, { capture: true });
   doc.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
   doc.addEventListener("focusin", onFocusIn, { passive: true });
   doc.addEventListener("pointerover", onPointerOver, { passive: true });
@@ -131,6 +174,7 @@ export function installRouteCodePreload({
 
   return () => {
     cancelHover();
+    doc.removeEventListener("click", onClick, { capture: true });
     doc.removeEventListener("pointerdown", onPointerDown, { capture: true });
     doc.removeEventListener("focusin", onFocusIn);
     doc.removeEventListener("pointerover", onPointerOver);
