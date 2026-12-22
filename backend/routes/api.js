@@ -302,6 +302,7 @@ import { loadRaceSettledRiderIds } from "../lib/raceSettledDate9231.js"; // #923
 import { isTeamSquadTrainOnly, trainNowKeptRaceIds, TRAIN_ONLY_SELECTION_ERROR } from "../lib/youthRaceOptOut.ts"; // #5944
 import { isConfirmedClear, isConfirmedDbRejection, isRaceClearedForTeam, saveWithClearMarks } from "../lib/raceEntryClears.js"; // #9504
 import { createYouthRaceOptOutRouter } from "./youthRaceOptOut.js"; // #5944
+import { createYouthSeatsRouter } from "./youthSeats.js"; // #8931
 import { isTrainingTickPerRaceDayEnabled } from "../lib/trainingTickRaceDayFlag.js";
 import { isTrainingConditionPerDateEnabled } from "../lib/trainingDateConditionFlag.js";
 import { RACE_DAY_DEVELOPMENT_FLAG_KEY } from "../lib/raceDayDevelopmentFlag.js";
@@ -1101,6 +1102,7 @@ router.use("/training/train-now", createTrainNowRouter({
 router.use("/youth-race-opt-out", createYouthRaceOptOutRouter({
   supabase, requireAuth, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter, captureExceptionFn: captureException,
 }));
+router.use("/youth-seat", createYouthSeatsRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter, captureExceptionFn: captureException })); // #8931
 // #6000: traeningsgrupper (beta). Ogsaa foer `/training/:riderId`.
 router.use("/training/groups", createTrainingGroupsRouter({
   supabase, requireAuth, isViewerBetaTester, writeLimiter: marketWriteLimiter, readLimiter: presencePulseLimiter,

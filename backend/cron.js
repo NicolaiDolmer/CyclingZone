@@ -94,6 +94,7 @@ import { runAcademyWeeklyPullSweep } from "./lib/academyWeeklyPull.ts";
 import { runAcademyPullReminderSweep } from "./lib/academyReminder.ts";
 import { runSeasonTransitionReminder } from "./lib/seasonTransitionReminder7250.js"; // #7250
 import { runChampionTitlesTick } from "./lib/championTitles7824.js"; // #7824
+import { runYouthSeatQueue } from "./lib/youthSeats.ts"; // #8931
 import { runMarketValueLevelCorrectionGateSweep } from "./lib/marketValueLevelCorrectionGate.js"; // #3449
 import { runSundayValueSweep } from "./lib/sundayValueSweep.js"; // #4419
 import { runSundayPotentialEstimateTick } from "./lib/sundayPotentialEstimateSweep.js"; // #7685
@@ -2455,6 +2456,8 @@ export function startCron() {
 
   // #7824: mestertitlerne for sæsonen efter den seneste afsluttede (flag-gated,
   // idempotent pr. sæson). Hver time, så titlerne kommer kort efter et sæsonskifte.
+  // #8931: ventende "Deltag"-tilmeldinger får plads, når et computerhold er færdigt med sit løb. No-op bag slukket youth_join.
+  setInterval(trackedTick("youth-seat-queue", () => runYouthSeatQueue({ supabase, now: new Date(), captureExceptionFn: sentryCapture })), 5 * 60 * 1000);
   setInterval(trackedTick("champion-titles", () => runChampionTitlesTick({ supabase, now: new Date() })), 60 * 60 * 1000);
 
   // Søndagens værdi-pipeline (#4419/#5842): præcis søndag kl. 14:00 dansk tid
