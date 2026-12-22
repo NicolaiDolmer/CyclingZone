@@ -283,8 +283,8 @@ export default function ActivityPage() {
     { key: "watchlist", label: tCommon("nav.item.watchlist"), count: watchlist.length },
     { key: "history",   label: t("tabs.history"),             count: 0 },
   ];
-  // #9447: kun det, der venter på spilleren: handlinger, egne auktioner og tilbud til besvarelse.
-  const waitingByTab = { action: actionCount, auctions: activeAuctions.length, transfers: actionCount };
+  // #9447: kun det, der venter på spilleren. Tilbud til besvarelse tælles kun på handlingsfanen.
+  const waitingByTab = { action: actionCount, auctions: activeAuctions.length };
 
   return (
     <div>

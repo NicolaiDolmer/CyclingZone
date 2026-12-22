@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TITLES_TABCOUNTS_FLAG_KEY, menuEntryFor, stripTabCount } from "./titlesTabCounts.ts";
@@ -65,4 +65,28 @@ test("fanelabel uden tal i parentes; anden parentes røres ikke", () => {
   assert.equal(stripTabCount("Historik (9.723)"), "Historik");
   assert.equal(stripTabCount("Kalender"), "Kalender");
   assert.equal(stripTabCount("Plan (beta)"), "Plan (beta)");
+});
+
+test("faste tekster på faner og nøgletal begynder med stort på alle fem sprog", () => {
+  const pagesDir = join(here, "..", "pages");
+  const lower: string[] = [];
+  for (const file of readdirSync(pagesDir).filter((f) => /\.(jsx|tsx)$/.test(f))) {
+    const source = readFileSync(join(pagesDir, file), "utf8");
+    const namespaces: Record<string, string> = {};
+    for (const m of source.matchAll(/const \{\s*t(?::\s*(\w+))?[^}]*\}\s*=\s*useTranslation\(\s*\[?\s*"([\w-]+)"/g)) {
+      namespaces[m[1] || "t"] = m[2];
+    }
+    for (const line of source.split("\n").filter((l) => /\blabel\s*:/.test(l))) {
+      for (const m of line.matchAll(/\b(t\w*)\("([\w.-]+)"/g)) {
+        const ns = namespaces[m[1]];
+        if (!ns) continue;
+        for (const lang of ["en", "da", "es", "fr", "nl"]) {
+          const tree = JSON.parse(read("frontend", "public", "locales", lang, `${ns}.json`));
+          const value = m[2].split(".").reduce((node, part) => node?.[part], tree);
+          if (typeof value === "string" && /^\p{Ll}/u.test(value)) lower.push(`${lang} ${file} ${ns}:${m[2]}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(lower, []);
 });
