@@ -2,12 +2,14 @@
 // skærmlæsere, fokus ind og tilbage, fokusfælde, Escape og baggrund lukker,
 // siden bag er inaktiv og ruller ikke, vindue i vindue, og de håndbyggede
 // vinduer (hooks/useModalA11y.js) kan stadig ligge ovenpå.
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { createPortal } from "react-dom";
 import { Modal } from "./support/kit.ts";
 import { useModalA11y } from "../../src/hooks/useModalA11y.js";
+import { Dialog } from "../../src/components/ui/overlay/Dialog.tsx";
+import OverbidToastJs from "../../src/components/OverbidToast.jsx";
 import { renderUi } from "./support/render.tsx";
 
 function Harness({ withFooter = true }: { withFooter?: boolean }) {
@@ -284,5 +286,42 @@ describe("Modal, særlige tilfælde", () => {
     renderUi(<Variants onClose={() => {}} toast />);
     const action = screen.getByText("Toast action");
     expect(action.closest("[inert], [aria-hidden=true]")).toBeNull();
+  });
+});
+
+interface OverbidToastProps { toasts: { id: string; riderName: string; amount: number }[]; onDismiss: (id: string) => void }
+const OverbidToast = OverbidToastJs as unknown as ComponentType<OverbidToastProps>;
+
+/** Auktionssiden: man bliver overbudt, mens et vindue er åbent. */
+function OutbidWhileOpen({ kit = false }: { kit?: boolean }) {
+  const [open, setOpen] = useState(true);
+  const [toasts, setToasts] = useState<OverbidToastProps["toasts"]>([]);
+  const outbid = () => setToasts([{ id: "a", riderName: "Test Rider", amount: 1000 }]);
+  const body = <button type="button" onClick={outbid}>Get outbid</button>;
+  return (
+    <>
+      <p>Page behind</p>
+      <OverbidToast toasts={toasts} onDismiss={() => setToasts([])} />
+      {kit
+        ? <Dialog isOpen={open} onOpenChange={setOpen} title="Bid">{body}</Dialog>
+        : <Modal open={open} onClose={() => setOpen(false)} title="Bid">{body}</Modal>}
+    </>
+  );
+}
+
+describe("besked, der dukker op, mens et vindue er åbent", () => {
+  it.each([["Modal", false], ["Dialog", true]])("%s: beskeden kan lukkes, og vinduet bliver stående", async (_name, kit) => {
+    const { user } = renderUi(<OutbidWhileOpen kit={kit} />);
+    await user.click(screen.getByRole("button", { name: "Get outbid" }));
+    const toast = screen.getByTestId("overbid-toast-stack");
+    // Lad React Arias egen overvågning af nye elementer køre færdig.
+    await act(async () => { await Promise.resolve(); });
+    expect(toast.closest("[inert], [aria-hidden=true]")).toBeNull();
+    expect(screen.getByText("Page behind").closest("[inert], [aria-hidden=true]")).not.toBeNull();
+
+    await user.click(toast.querySelector("button") as HTMLElement);
+    expect(screen.queryByTestId("overbid-toast-stack")).not.toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Bid" });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
   });
 });

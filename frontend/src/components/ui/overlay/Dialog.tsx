@@ -18,6 +18,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -145,6 +146,12 @@ function CloseOnPlatformBack({ close }: { close: () => void }) {
   return null;
 }
 
+/** Layout-fasen: mærket skal sidde der, før React Aria gør baggrunden inaktiv. */
+function KeepAboveWindowsUsable() {
+  useLayoutEffect(() => keepAboveWindowsUsable(), []);
+  return null;
+}
+
 function Surface({
   sheet,
   title,
@@ -168,6 +175,7 @@ function Surface({
           {({ close }) => (
             <>
               <CloseOnPlatformBack close={close} />
+              <KeepAboveWindowsUsable />
               {sheet && <div aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-cz-pill bg-cz-3/40 sm:hidden" />}
               <div className="flex shrink-0 items-start gap-3 border-b border-cz-border px-5 py-4">
                 <div className="min-w-0 flex-1">
@@ -229,7 +237,8 @@ const ABOVE_WINDOWS = ".z-toast, [data-cz-pwa-root]";
 /**
  * React Aria gør alt uden for vinduet inaktivt, undtagen flader med dette mærke.
  * Sæt det på det, der ligger oven på vinduet, før baggrunden låses, og på det,
- * der kommer til, mens vinduet er åbent.
+ * der kommer til, mens vinduet er åbent. Det nye skal ligge direkte under
+ * <body> (ui/Portal): inde i appen arver det baggrundens inaktive tilstand.
  */
 function keepAboveWindowsUsable(): () => void {
   const mark = (el: Element) => {
