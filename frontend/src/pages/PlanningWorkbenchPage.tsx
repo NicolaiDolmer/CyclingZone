@@ -18,7 +18,7 @@
 //
 // #8811 (Codex P1): Saeson-matrixen og dags-tavlen melder deres ugemte kladde op hertil. Et skift af
 // visning, "Tilbage til ugen" og et loeb aabnet fra Saeson spoerger foerst, ellers forsvandt kladden tavst.
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { passNextMove, useLeaveGuard } from "../lib/leaveGuard.ts";
@@ -219,6 +219,10 @@ function Workbench() {
   const [tacticsDraft, setTacticsDraft] = useState(false);
   // Mobil-arket er aabent, naar spilleren har trykket paa et loeb (aldrig af sig selv ved indlaesning).
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Loebsskift taeller op ved trykket; `settledPick` foelger foerst med, naar adressen er skiftet. Er de
+  // forskellige, er et skift undervejs, og `selected` er stadig det forrige loeb (#9504).
+  const pickSeq = useRef(0);
+  const [settledPick, setSettledPick] = useState(0);
   // Arket kraever en liste at vaelge fra: er baade listen og ugeoversigten skjult, staar loebet paa siden.
   // Et skift mellem computer og telefon flytter fladen (og genmonterer den): med en taktik-kladde bliver
   // layoutet staaende, til kladden er gemt eller kasseret, saa den ikke forsvinder uden spoergsmaal (#9504).
@@ -404,7 +408,14 @@ function Workbench() {
       userPicked.current = true;
       // eslint-disable-next-line react-hooks/immutability -- #9539: fundet, da #5271 udvidede ESLint til TypeScript
       setCloseAsk(false);
-      setSheetOpen(true);
+      // Routeren skifter adressen (og dermed loebet) i en transition. Arket skal aabne i SAMME opdatering:
+      // aabnede det straks, viste det foerst det forrige loeb, og et hurtigt tryk paa "Afmeld" ramte det (#9504).
+      pickSeq.current += 1;
+      const pick = pickSeq.current;
+      startTransition(() => {
+        setSheetOpen(true);
+        setSettledPick(pick);
+      });
       setSearchParams(
         (prev) => {
           const next = toWeek ? paramsForMode(prev, "week") : new URLSearchParams(prev);
@@ -428,18 +439,20 @@ function Workbench() {
   const requestSelect = useCallback(
     (id: string, { toWeek = false }: { toWeek?: boolean } = {}) => {
       const step = raceSwitchStep({
-        same: id === selectedId,
+        // Fortryder spilleren, mens et skift er undervejs, er det viste loeb ikke "det samme": sidste tryk vinder.
+        same: id === selectedId && pickSeq.current === settledPick,
         writing: gate.current(),
         dirty: workbenchRef.current?.isDirty() ?? dirty,
       });
       // Paa en smal skaerm aabner et tryk altid arket (ogsaa paa det valgte loeb eller med bjaelken for ugemte aendringer).
-      setSheetOpen(true);
+      // Skifter loebet ("go"), aabner selectRace arket sammen med det nye loeb.
+      if (step !== "go") setSheetOpen(true);
       if (step === "queue") setQueuedId(id);
       else if (step === "ask") setPendingId(id);
       else if (step === "go") selectRace(id, { toWeek });
       return step;
     },
-    [selectedId, gate, dirty, selectRace],
+    [selectedId, settledPick, gate, dirty, selectRace],
   );
   useEffect(() => {
     if (writing || !queuedId) return;

@@ -1,0 +1,22 @@
+{
+  "changes": [
+    {
+      "category": "fixed",
+      "audience": "player",
+      "rollout": "live",
+      "topic": "Planning",
+      "area": "races",
+      "en": {
+        "title": "On your phone, the race you tap is the race that opens",
+        "body": "On the planning page, the panel could show the previous race for a moment before switching. A quick tap on Withdraw could then hit the wrong race. The panel now opens with the race you tapped."
+      },
+      "da": {
+        "title": "På telefonen åbner det løb, du trykker på",
+        "body": "På planlægningssiden kunne panelet vise det forrige løb et øjeblik, før det skiftede. Et hurtigt tryk på Afmeld kunne så ramme det forkerte løb. Nu åbner panelet med det løb, du trykkede på."
+      },
+      "refs": [
+        9504
+      ]
+    }
+  ]
+}
