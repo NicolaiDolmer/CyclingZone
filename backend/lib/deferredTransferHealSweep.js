@@ -57,6 +57,7 @@ async function isHeldByTrainNowRace(supabase, riderId) {
   if (entryError) throw new Error(`train-now hold, entries (${riderId}): ${entryError.message}`);
   if (!upcoming?.length) return false;
 
+  // pagination-safe: riders.id er unik, højst én række.
   const { data, error } = await supabase.from("riders")
     .select("id, team_id, squad, is_academy, birthdate").eq("id", riderId);
   if (error) throw new Error(`train-now hold, rider lookup (${riderId}): ${error.message}`);
