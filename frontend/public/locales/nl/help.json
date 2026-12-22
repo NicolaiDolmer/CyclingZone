@@ -1299,7 +1299,7 @@
       },
       "typeOverview": {
         "title": "De 8 rennerstypes",
-        "text": "Elk type is opgebouwd rond een set specialistische vaardigheden, die het snelst groeien als je ze raakt met de juiste sessie op een Training- of Techniekdag (zie Dagelijkse training). Het brede type klassementsrenner heeft niet één juiste sessie; hij gebruikt er meerdere.",
+        "text": "Elk type is opgebouwd rond een set specialistische vaardigheden, die het snelst groeien als je ze raakt met de juiste sessie op een Trainingsdag (zie Dagelijkse training). Elk type heeft twee zware sessies. Achter de naam van elke sessie zie je welke vaardigheden ze traint.",
         "rows": [
           [
             "Type",
@@ -1309,42 +1309,42 @@
           [
             "Sprinter",
             "Explosieve snelheid voor een massasprint op vlak terrein.",
-            "Sprint (Sprint, Acceleratie)"
+            "Sprint: Sprint, Acceleratie. Lead-out: Acceleratie, Vlak, Positionering."
           ],
           [
             "Tijdrijder",
             "Solo tegen de klok koersen, zonder hulp van het peloton.",
-            "Drempel (Tijdrit, Tempo)"
+            "Korte tijdritten: Tijdrit, Vlak. Lange tijdritten: Tijdrit, Uithoudingsvermogen."
           ],
           [
             "Klimmer",
             "Lange klimmen en aanhoudend bergtempo.",
-            "Klimintervallen (Klimmen, Tempo)"
+            "Bergintervallen: Klimmen, Tempo. Lange beklimmingen: Klimmen, Tempo, Uithoudingsvermogen."
           ],
           [
             "Puncheur",
             "Korte, steile inspanningen en heuvelachtige finales.",
-            "Punch-intervallen (Punch, Tempo)"
+            "VO2max (punch): Punch, Tempo. Drempel: Tempo, Uithoudingsvermogen."
           ],
           [
             "Kasseienspecialist",
             "Kracht en bochtenwerk op kasseien.",
-            "Techniek (Kasseien)"
+            "Kasseienstroken: Kasseien, Weerbaarheid, Positionering. Kasseienklassieker: Kasseien, Uithoudingsvermogen."
           ],
           [
             "Baroudeur",
             "Aanvalsinstinct, de hele dag in de ontsnapping.",
-            "Koersinzicht (Agressie)"
+            "VO2max (punch): Punch, Tempo. Aanvalsherhalingen: Agressie, Punch, Acceleratie."
           ],
           [
             "Rouleur",
             "Ploetert voor de ploeg door vlak terrein.",
-            "Tempo (Vlak)"
+            "Waaieroefeningen: Vlak, Positionering, Weerbaarheid. Korte tijdritten: Tijdrit, Vlak."
           ],
           [
             "Klassementsrenner",
             "Het complete pakket: klimmen, tijdrit en herstel over weken.",
-            "Intervallen en Drempel samen"
+            "Bergintervallen: Klimmen, Tempo. Lange tijdritten: Tijdrit, Uithoudingsvermogen."
           ]
         ]
       },
@@ -1378,11 +1378,11 @@
       },
       "trainingFocus": {
         "title": "Trainingsfocus",
-        "text": "Vanaf het profiel van een van je eigen renners kun je een trainingsfocus voor het hele seizoen instellen: een richting (VO2max, Drempel/TT, Sprint, Uithoudingsvermogen, Techniek, Aero of Koersinzicht). De inspanning hoort bij het sessietype en is geen aparte keuze: intervallen, drempel en sprint zijn zwaar, tempo is gemiddeld, de rest is licht. Getrainde vaardigheden ontwikkelen zich sneller richting hun plafond via de dagelijkse training die elke dag draait, terwijl andere vaardigheden iets langzamer groeien. Zware sessies bouwen meer vermoeidheid op maar brengen geen risico op verlies van voortgang met zich mee. Je kunt een trainingsfocus instellen op zoveel van je renners als je wilt; een bestaande focus wijzigen kost niets. Training is gratis en kost geen geld. Renners die koersen, ontwikkelen zich uit de koers in plaats van uit hun geplande sessie, ook in eendagskoersen. Geselecteerde renners die niet starten, volgen hun programma, behoudens blessures. Vermoeidheid, vorm en het blessurerisico door training worden bij de dagelijkse update beoordeeld op basis van de gecombineerde koers- en trainingsactiviteit van de dag. Tussenpozen tussen etappes leveren geen extra herstel op. Zware training blijft vermoeiender dan normale training."
+        "text": "Vanaf het profiel van een van je eigen renners kun je een trainingsfocus voor het hele seizoen instellen: een richting (bijvoorbeeld Bergintervallen, Drempel, Lange tijdritten, Sprint, Lange rit, Techniek, Aero of Koersinzicht). De inspanning hoort bij het sessietype en is geen aparte keuze: lange rit, techniek, aero en koersinzicht zijn licht, tempo is gemiddeld en alle andere zijn zwaar. Getrainde vaardigheden ontwikkelen zich sneller richting hun plafond via de dagelijkse training die elke dag draait, terwijl andere vaardigheden iets langzamer groeien. Zware sessies bouwen meer vermoeidheid op maar brengen geen risico op verlies van voortgang met zich mee. Je kunt een trainingsfocus instellen op zoveel van je renners als je wilt; een bestaande focus wijzigen kost niets. Training is gratis en kost geen geld. Renners die koersen, ontwikkelen zich uit de koers in plaats van uit hun geplande sessie, ook in eendagskoersen. Geselecteerde renners die niet starten, volgen hun programma, behoudens blessures. Vermoeidheid, vorm en het blessurerisico door training worden bij de dagelijkse update beoordeeld op basis van de gecombineerde koers- en trainingsactiviteit van de dag. Tussenpozen tussen etappes leveren geen extra herstel op. Zware training blijft vermoeiender dan normale training."
       },
       "trainingFocusXp": {
         "title": "Trainingsfocus",
-        "text": "Vanaf het profiel van een van je eigen renners kun je een trainingsfocus voor het hele seizoen instellen: een richting (VO2max, Drempel/TT, Sprint, Uithoudingsvermogen, Techniek, Aero of Koersinzicht). Elk sessietype heeft een standaardinspanning: intervallen, drempel en sprint zijn zwaar, tempo is gemiddeld, de rest is licht. Je kunt voor elke sessie zelf Licht, Gemiddeld of Zwaar kiezen: Zwaar traint meer maar vermoeit meer, en alleen Zwaar geeft blessurerisico. Getrainde vaardigheden verdienen sneller XP via de dagelijkse training die elke dag draait, terwijl andere vaardigheden iets langzamer groeien. Zware sessies bouwen meer vermoeidheid op maar brengen geen risico op verlies van voortgang met zich mee. Je kunt een trainingsfocus instellen op zoveel van je renners als je wilt; een bestaande focus wijzigen kost niets. Training is gratis en kost geen geld. Renners die koersen, ontwikkelen zich uit de koers in plaats van uit hun geplande sessie, ook in eendagskoersen. Geselecteerde renners die niet starten, volgen hun programma, behoudens blessures. Vermoeidheid, vorm en het blessurerisico door training worden bij de dagelijkse update beoordeeld op basis van de gecombineerde koers- en trainingsactiviteit van de dag. Tussenpozen tussen etappes leveren geen extra herstel op. Zware training blijft vermoeiender dan normale training."
+        "text": "Vanaf het profiel van een van je eigen renners kun je een trainingsfocus voor het hele seizoen instellen: een richting (bijvoorbeeld Bergintervallen, Drempel, Lange tijdritten, Sprint, Lange rit, Techniek, Aero of Koersinzicht). Elk sessietype heeft een standaardinspanning: lange rit, techniek, aero en koersinzicht zijn licht, tempo is gemiddeld en alle andere zijn zwaar. Je kunt voor elke sessie zelf Licht, Gemiddeld of Zwaar kiezen: Zwaar traint meer maar vermoeit meer, en alleen Zwaar geeft blessurerisico. Getrainde vaardigheden verdienen sneller XP via de dagelijkse training die elke dag draait, terwijl andere vaardigheden iets langzamer groeien. Zware sessies bouwen meer vermoeidheid op maar brengen geen risico op verlies van voortgang met zich mee. Je kunt een trainingsfocus instellen op zoveel van je renners als je wilt; een bestaande focus wijzigen kost niets. Training is gratis en kost geen geld. Renners die koersen, ontwikkelen zich uit de koers in plaats van uit hun geplande sessie, ook in eendagskoersen. Geselecteerde renners die niet starten, volgen hun programma, behoudens blessures. Vermoeidheid, vorm en het blessurerisico door training worden bij de dagelijkse update beoordeeld op basis van de gecombineerde koers- en trainingsactiviteit van de dag. Tussenpozen tussen etappes leveren geen extra herstel op. Zware training blijft vermoeiender dan normale training."
       },
       "scoutingEstimate": {
         "title": "Potentieel scouten",
@@ -1420,7 +1420,7 @@
         "steps": [
           "Ga in de navigatie naar Dagelijkse training.",
           "Zoek een renner en kies wat voor dag het is: Rust, Actief herstel, een Techniekdag of Training.",
-          "Kies op een trainingsdag de sessie: Lange rit (licht), Tempo (gemiddeld), of Gemengde intervallen, Klimintervallen, Punch-intervallen, Drempel, Sprint, Kasseienstroken, Waaieroefeningen of Aanvalsherhalingen (zwaar). Op een techniekdag: Techniek, Aero of Koersinzicht.",
+          "Kies op een trainingsdag de sessie: Lange rit (licht), Tempo (gemiddeld), of Gemengde intervallen, Bergintervallen, VO2max (punch), Drempel, Sprint, Kasseienstroken, Waaieroefeningen, Aanvalsherhalingen, Lange beklimmingen, Lead-out, Korte tijdritten, Lange tijdritten of Kasseienklassieker (zwaar). Op een techniekdag: Techniek, Aero of Koersinzicht.",
           "Sla op. De dag draait elke dag tot je hem wijzigt.",
           "Er is geen limiet op hoeveel renners een programma kunnen hebben: je kunt er een instellen voor je hele selectie.",
           "Zet in Programma het Plantype op Rotatie en zet de sessies in de gewenste volgorde. Een wedstrijd, blessure of rust door de vermoeidheidslimiet onderbreekt de reeks. Als de renner dezelfde sessie licht uitvoert, gaat de rotatie verder.",
@@ -1439,11 +1439,11 @@
       },
       "focusAbilities": {
         "title": "Wat elke sessie traint",
-        "text": "Elke sessie ontwikkelt een specifieke set vaardigheden sneller richting hun plafond, terwijl de andere vaardigheden van een renner iets langzamer blijven verbeteren. Lange rit traint Uithoudingsvermogen, Herstel en Weerbaarheid. Tempo traint Tempo, Vlak en Weerbaarheid. Gemengde intervallen trainen Klimmen, Punch en Tempo in gelijke delen. Klimintervallen trainen Klimmen en Tempo, en Klimmen wint meer dan in de gemengde sessie, maar Punch wordt helemaal niet getraind. Punch-intervallen zijn het spiegelbeeld: Punch en Tempo, waarbij Punch meer wint en Klimmen buiten beeld blijft. De drie dekken evenveel werk, dus de ene boven de andere kiezen verschuift je winst, het voegt er niets aan toe. Drempel traint Tijdrit en Tempo. Sprint traint Sprint en Acceleratie. Kasseienstroken trainen Kasseien, Weerbaarheid en Positionering, waarbij Kasseien het meest wint. Waaieroefeningen trainen Vlak, Positionering en Weerbaarheid, waarbij Vlak het meest wint. Aanvalsherhalingen trainen Agressie, Punch en Acceleratie, waarbij Agressie het meest wint. Techniek traint Afdalen en Kasseien. Aero traint Tijdrit en Vlak. Koersinzicht traint Positionering, Tactiek en Agressie. De inspanning hoort bij de sessie en is geen aparte keuze: een lange rit is licht, tempo is gemiddeld, en intervallen, drempel, sprint, Kasseienstroken, Waaieroefeningen en Aanvalsherhalingen zijn allemaal zwaar; techniek, aero en koersinzicht zijn allemaal licht. Zware sessies bouwen meer vermoeidheid op dan lichte, maar brengen geen risico op verlies van voortgang met zich mee."
+        "text": "Elke sessie ontwikkelt een specifieke set vaardigheden sneller richting hun plafond, terwijl de andere vaardigheden van een renner iets langzamer blijven verbeteren. Lange rit traint Uithoudingsvermogen, Herstel en Weerbaarheid. Tempo traint Tempo, Vlak en Weerbaarheid. Gemengde intervallen trainen Klimmen, Punch en Tempo in gelijke delen. Bergintervallen trainen Klimmen en Tempo, en Klimmen wint meer dan in de gemengde sessie, maar Punch wordt helemaal niet getraind. VO2max (punch) is het spiegelbeeld: Punch en Tempo, waarbij Punch meer wint en Klimmen buiten beeld blijft. De drie dekken evenveel werk, dus de ene boven de andere kiezen verschuift je winst, het voegt er niets aan toe. Drempel traint Tempo en Uithoudingsvermogen, waarbij Tempo het meest wint. Sprint traint Sprint en Acceleratie, waarbij Sprint het meest wint. De volgende acht verdelen de winst gelijk over hun vaardigheden. Kasseienstroken trainen Kasseien, Weerbaarheid en Positionering. Waaieroefeningen trainen Vlak, Positionering en Weerbaarheid. Aanvalsherhalingen trainen Agressie, Punch en Acceleratie. Lange beklimmingen trainen Klimmen, Tempo en Uithoudingsvermogen. Lead-out traint Acceleratie, Vlak en Positionering. Korte tijdritten trainen Tijdrit en Vlak. Lange tijdritten trainen Tijdrit en Uithoudingsvermogen. Kasseienklassieker traint Kasseien en Uithoudingsvermogen. Techniek traint Afdalen en Kasseien. Aero traint Tijdrit en Vlak. Koersinzicht traint Positionering, Tactiek en Agressie. De inspanning hoort bij de sessie en is geen aparte keuze: een lange rit is licht, tempo is gemiddeld, techniek, aero en koersinzicht zijn licht, en alle andere zijn zwaar. Zware sessies bouwen meer vermoeidheid op dan lichte, maar brengen geen risico op verlies van voortgang met zich mee."
       },
       "focusAbilitiesXp": {
         "title": "Wat elke sessie traint",
-        "text": "Elke sessie geeft de meeste XP aan een specifieke set vaardigheden, en een beetje aan de rest van de vaardigheden van de renner. Lange rit traint Uithoudingsvermogen, Herstel en Weerbaarheid. Tempo traint Tempo, Vlak en Weerbaarheid. Gemengde intervallen trainen Klimmen, Punch en Tempo in gelijke delen. Klimintervallen trainen Klimmen en Tempo, en Klimmen wint meer dan in de gemengde sessie, maar Punch wordt helemaal niet getraind. Punch-intervallen zijn het spiegelbeeld: Punch en Tempo, waarbij Punch meer wint en Klimmen buiten beeld blijft. De drie dekken evenveel werk, dus de ene boven de andere kiezen verschuift je winst, het voegt er niets aan toe. Drempel traint Tijdrit en Tempo. Sprint traint Sprint en Acceleratie. Kasseienstroken trainen Kasseien, Weerbaarheid en Positionering, waarbij Kasseien het meest wint. Waaieroefeningen trainen Vlak, Positionering en Weerbaarheid, waarbij Vlak het meest wint. Aanvalsherhalingen trainen Agressie, Punch en Acceleratie, waarbij Agressie het meest wint. Techniek traint Afdalen en Kasseien. Aero traint Tijdrit en Vlak. Koersinzicht traint Positionering, Tactiek en Agressie. Elke sessie heeft een standaardinspanning: een lange rit is licht, tempo is gemiddeld, en intervallen, drempel, sprint, Kasseienstroken, Waaieroefeningen en Aanvalsherhalingen zijn allemaal zwaar; techniek, aero en koersinzicht zijn allemaal licht. Je kunt voor elke sessie zelf Licht, Gemiddeld of Zwaar kiezen: Zwaar traint meer maar vermoeit meer, en alleen Zwaar geeft blessurerisico. Zware sessies bouwen meer vermoeidheid op dan lichte, maar brengen geen risico op verlies van voortgang met zich mee."
+        "text": "Elke sessie geeft de meeste XP aan een specifieke set vaardigheden, en een beetje aan de rest van de vaardigheden van de renner. Lange rit traint Uithoudingsvermogen, Herstel en Weerbaarheid. Tempo traint Tempo, Vlak en Weerbaarheid. Gemengde intervallen trainen Klimmen, Punch en Tempo in gelijke delen. Bergintervallen trainen Klimmen en Tempo, en Klimmen wint meer dan in de gemengde sessie, maar Punch wordt helemaal niet getraind. VO2max (punch) is het spiegelbeeld: Punch en Tempo, waarbij Punch meer wint en Klimmen buiten beeld blijft. De drie dekken evenveel werk, dus de ene boven de andere kiezen verschuift je winst, het voegt er niets aan toe. Drempel traint Tempo en Uithoudingsvermogen, waarbij Tempo het meest wint. Sprint traint Sprint en Acceleratie, waarbij Sprint het meest wint. De volgende acht verdelen de winst gelijk over hun vaardigheden. Kasseienstroken trainen Kasseien, Weerbaarheid en Positionering. Waaieroefeningen trainen Vlak, Positionering en Weerbaarheid. Aanvalsherhalingen trainen Agressie, Punch en Acceleratie. Lange beklimmingen trainen Klimmen, Tempo en Uithoudingsvermogen. Lead-out traint Acceleratie, Vlak en Positionering. Korte tijdritten trainen Tijdrit en Vlak. Lange tijdritten trainen Tijdrit en Uithoudingsvermogen. Kasseienklassieker traint Kasseien en Uithoudingsvermogen. Techniek traint Afdalen en Kasseien. Aero traint Tijdrit en Vlak. Koersinzicht traint Positionering, Tactiek en Agressie. Elke sessie heeft een standaardinspanning: een lange rit is licht, tempo is gemiddeld, techniek, aero en koersinzicht zijn licht, en alle andere zijn zwaar. Je kunt voor elke sessie zelf Licht, Gemiddeld of Zwaar kiezen: Zwaar traint meer maar vermoeit meer, en alleen Zwaar geeft blessurerisico. Zware sessies bouwen meer vermoeidheid op dan lichte, maar brengen geen risico op verlies van voortgang met zich mee."
       },
       "typeGating": {
         "title": "Waarom groeit een focus bij sommige renners sneller?",
@@ -1535,7 +1535,7 @@
       },
       "smartDefault": {
         "title": "Wat traint een renner zonder ingestelde focus?",
-        "text": "Een renner zonder gekozen focus blijft niet ongetraind: de assistent traint hem richting een focus die bij zijn type past, bijvoorbeeld een Sprinter krijgt standaard Sprint en een Klimmer VO2max. Je ziet een klein bericht 'Assistent: ... (automatisch)' onder de focus-dropdown als dit van toepassing is. Je eigen focus instellen overschrijft het altijd. Om een bij het type passende focus op meerdere renners tegelijk toe te passen, selecteer je ze en kies je 'Slimme focus (op rennerstype)' in de balk voor bulktoepassing; renners met een al ingestelde focus worden overgeslagen, zodat je bestaande keuzes nooit worden overschreven."
+        "text": "Een renner zonder gekozen focus blijft niet ongetraind: de assistent traint hem richting een focus die bij zijn type past, bijvoorbeeld een Sprinter krijgt standaard Sprint en een Klimmer Gemengde intervallen. Je ziet een klein bericht 'Assistent: ... (automatisch)' onder de focus-dropdown als dit van toepassing is. Je eigen focus instellen overschrijft het altijd. Om een bij het type passende focus op meerdere renners tegelijk toe te passen, selecteer je ze en kies je 'Slimme focus (op rennerstype)' in de balk voor bulktoepassing; renners met een al ingestelde focus worden overgeslagen, zodat je bestaande keuzes nooit worden overschreven."
       },
       "assistantSuggestions": {
         "title": "Suggesties van de assistent opvragen",
@@ -2192,7 +2192,7 @@
     },
     "flatCobblesHardTrainingFaq": {
       "q": "Kan ik Vlak of Kasseien op Zware intensiteit trainen?",
-      "a": "Ja, met Kasseienstroken en Waaieroefeningen. Kasseienstroken trainen Kasseien het hardst, waarbij Weerbaarheid en Positionering meekomen in de prijs. Waaieroefeningen trainen Vlak het hardst, waarbij Positionering en Weerbaarheid op dezelfde manier meekomen. De oudere zware sessies laten beide nog steeds weg: Gemengde intervallen (Klimmen, Punch, Tempo), Klimintervallen (Klimmen, Tempo), Punch-intervallen (Punch, Tempo), Drempel (Tijdrit, Tempo) en Sprint (Sprint, Acceleratie). Tempo (Normaal), Aero en Techniek (beide Licht) werken nog steeds ook, alleen op een lagere intensiteit."
+      "a": "Ja. Voor Kasseien zijn er Kasseienstroken (Kasseien, Weerbaarheid, Positionering) en Kasseienklassieker (Kasseien, Uithoudingsvermogen). Voor Vlak zijn er Waaieroefeningen (Vlak, Positionering, Weerbaarheid), Lead-out (Acceleratie, Vlak, Positionering) en Korte tijdritten (Tijdrit, Vlak). De andere zware sessies trainen geen van beide. Tempo (Gemiddeld), Aero en Techniek (beide Licht) werken nog steeds ook, alleen op een lagere intensiteit: Tempo en Aero trainen Vlak, en Techniek traint Kasseien."
     },
     "scoutNetworkOwnRidersEstimateFaq": {
       "q": "Verbetert een beter scoutingnetwerk ook hoe goed ik mijn eigen renners zie?",
