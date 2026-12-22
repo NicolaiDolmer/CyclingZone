@@ -67,7 +67,7 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 |---|---|
 | `A01` | Den nye sæson er åben, og svaret var "gennemført" |
 | `A02`-`A04`, `A13` | Sæsonernes status og dato; alle kvitteringer sat; ét gennemført skifte i loggen; ingen fase med fejl |
-| `A05`, `A06` | Afvist, mens en anden har skiftet; ikke åbnet uden kalender (og skiftet nåede at oprette den nye sæson) |
+| `A05`, `A06` | Afvist, mens en anden har skiftet; ikke åbnet uden kalender: alt før åbningen blev gjort færdigt, og spillets egen kalenderkontrol afviste |
 | `A07`-`A09` | Før kl. 17: antal ting, der mangler; svaret er "vent"; intet skrevet |
 | `A10`-`A11` | Samme kald igen: allerede åben; intet skrevet |
 | `A12`, `A14` | Et planlagt stop skete ikke; genoptaget og åben |
