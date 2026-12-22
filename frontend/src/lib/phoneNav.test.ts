@@ -83,8 +83,10 @@ test("slukket er telefonen som før: skuffe, topbjælke og den gamle bundmenu", 
 
 test("menuen med React Aria hentes dovent og får computerens grupper urørt", () => {
   const layout = read("frontend", "src", "components", "Layout.jsx");
-  assert.match(layout, /lazyWithRetry\(\(\) => import\("\.\/navigation\/PhoneMenuSheet\.tsx"\)\)/);
-  assert.match(layout, /<PhoneMenuSheet \{\.\.\.sidebarProps\}/);
+  assert.match(layout, /<PhoneMenu \{\.\.\.sidebarProps\}/);
+  const loader = read("frontend", "src", "components", "navigation", "PhoneMenu.tsx");
+  assert.match(loader, /lazyWithRetry\(\(\) => import\("\.\/PhoneMenuSheet\.tsx"\)\)/);
+  assert.doesNotMatch(layout + loader, /^import (?!type).*(react-aria-components|ui\/overlay|PhoneMenuSheet)/m);
   const bar = read("frontend", "src", "components", "navigation", "PhoneQuickNav.tsx");
   assert.doesNotMatch(bar, /react-aria-components|ui\/overlay/);
   const routes = [...bar.matchAll(/^\s+\{ to: "([^"]+)"/gm)].map((m) => m[1]);

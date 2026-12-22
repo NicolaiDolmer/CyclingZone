@@ -269,6 +269,37 @@ test.describe("Telefonens navigation (#9465)", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("kan menuen ikke hentes, bliver siden stående, og Prøv igen åbner menuen", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "kun telefon");
+    let offline = true;
+    await page.route(/PhoneMenuSheet[^/]*\.(js|tsx)/, (route) => (offline ? route.abort() : route.continue()));
+    await mockJson(page, "**/api/feature-flags**", flags(true));
+    await login(page);
+    const error = page.getByRole("alert").filter({ hasText: "Det blev ikke hentet" });
+    // En fejlet hentning giver højst én automatisk genindlæsning (main.jsx); derefter er det menuens egen besked.
+    await expect(async () => {
+      if (await error.count() === 0) await menuButton(page).click({ timeout: 2000 });
+      await expect(error).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await expect(page.locator("main")).toBeVisible();
+    expect((await error.boundingBox())!.y + (await error.boundingBox())!.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
+
+    await error.getByRole("button", { name: "Luk" }).click();
+    await expect(error).toHaveCount(0);
+    await menuButton(page).click();
+    await expect(error).toBeVisible();
+    await bar(page).getByRole("link", { name: /Mit Hold/ }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    await expect(error).toHaveCount(0);
+
+    await menuButton(page).click();
+    await expect(error).toBeVisible();
+    offline = false;
+    await error.getByRole("button", { name: "Prøv igen" }).click();
+    await expect(menu(page)).toBeVisible();
+    await expect(error).toHaveCount(0);
+  });
+
   test("samtykkebjælken dækker ikke den åbne menu", async ({ page, isMobile }) => {
     test.skip(!isMobile, "kun telefon");
     await mockJson(page, "**/api/feature-flags**", flags(true));

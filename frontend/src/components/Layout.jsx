@@ -81,11 +81,10 @@ import { isPlayApp } from "../pwa/playApp.ts"; // #6584
 import { KEYBOARD_SHORTCUTS_FLAG_KEY, isKeyboardShortcutsOn } from "../lib/hotkeys/flag.ts"; // #6915
 import { DESKTOP_NAV_QUERY, PHONE_NAV_FLAG_KEY, isPhoneNavOn, readCachedPhoneNav, resolvePhoneNav, writeCachedPhoneNav } from "../lib/phoneNav.ts"; // #9465
 import { menuHasNews } from "../lib/phoneMenuNews.ts"; // #9465
+import PhoneMenu, { preloadPhoneMenu } from "./navigation/PhoneMenu.tsx"; // #9465: henter selv menuen (og React Aria), når kontakten er tændt
 const SidebarSearch = lazyWithRetry(() => import("./navigation/SidebarSearch.tsx")); // #8816
 // #6915/#9073: tastaturgenvejene hentes kun, når keyboard_shortcuts_6915 er tændt for spilleren.
 const ShortcutsLayer = lazyWithRetry(() => import("./shortcuts/ShortcutsLayer.tsx"));
-// #9465: telefonens menu (og dermed React Aria) hentes kun, når phone_nav_9465 er tændt for spilleren.
-const PhoneMenuSheet = lazyWithRetry(() => import("./navigation/PhoneMenuSheet.tsx"));
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -830,7 +829,7 @@ export default function Layout({ viewerId } = {}) {
   const closePhoneMenu = useCallback(() => setMobileOpen(false), []);
   useEffect(() => {
     // Menuen hentes på forhånd på telefonen, så første tryk åbner den uden ventetid.
-    if (phoneNavOn && !window.matchMedia(DESKTOP_NAV_QUERY).matches) void PhoneMenuSheet.preload();
+    if (phoneNavOn && !window.matchMedia(DESKTOP_NAV_QUERY).matches) void preloadPhoneMenu();
   }, [phoneNavOn]);
   // #3102 etape 3: peak_planner-nav-gaten (usePlanner) udgik — Formplan er en
   // fane i Planlægnings-hubben, og fanen selv viser tom-staten ved kill-switch.
@@ -1259,9 +1258,7 @@ export default function Layout({ viewerId } = {}) {
 
       {/* #9465: telefonens menu nedefra med alle punkter fra computeren (withoutQuickNavItems gælder ikke her). */}
       {mobileOpen && phoneNavOn && (
-        <Suspense fallback={null}>
-          <PhoneMenuSheet {...sidebarProps} accountGroupKey={ACCOUNT_GROUP_KEY} navBar={phoneNavBar} onClose={closePhoneMenu} />
-        </Suspense>
+        <PhoneMenu {...sidebarProps} accountGroupKey={ACCOUNT_GROUP_KEY} navBar={phoneNavBar} onClose={closePhoneMenu} />
       )}
 
       {/* Main content — min-w-0 så flex-child'en kan krympe til viewporten i
