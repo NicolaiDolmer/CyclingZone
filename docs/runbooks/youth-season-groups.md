@@ -32,5 +32,6 @@ Har tallene ændret sig siden ejerens ja, stopper kørslen, før den skriver. K�
 | `manual_entries` | En manager har selv udtaget i en gruppe, holdet forlader. Vis ejeren antallet. Kun med hans ja: opgiv, og kør igen med `--release-manual` |
 | `seat_changed`, `groups_differ_from_plan`, `team_cannot_start` eller hold, der ikke kan starte | Intet er flyttet. `--abandon --owner-go`, og begynd forfra med en ny prøvekørsel |
 | Grupperne skal tilbage | `--restore --owner-go` før første ungdomsløb. Pladser, udtagelser og lukkede grupper bliver præcis som før. De nye juniorer bliver på computerholdene |
+| `groups_differ_from_plan` ved `--restore` | En plads er givet eller byttet siden omlægningen, fx med "Deltag". Intet er rørt. Hold derfor "Deltag" slukket, så længe grupperne skal kunne lægges tilbage |
 
 Kørslen står i tabellen `youth_season_runs`, som kun serveren kan læse.

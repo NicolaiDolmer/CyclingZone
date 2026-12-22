@@ -101,6 +101,17 @@ test("det, der skal stoppe kørslen, stopper den uden at flytte et eneste hold",
   }
 });
 
+test("er en plads givet efter omlægningen, stopper tilbagelægningen uden at røre noget", async (t) => {
+  const db = await world(t), supabase = client(db);
+  await start(supabase);
+  await go(supabase);
+  // Et hold uden for planens flytninger får en plads ("Deltag").
+  await db.query("UPDATE public.teams SET u23_league_division_id=105 WHERE id=$1", [team(6)]);
+  const after = await layout(db);
+  await assert.rejects(restoreRun({ supabase, targetSeason: 7, now }), /groups_differ_from_plan: 1/);
+  assert.deepEqual(await layout(db), after);
+});
+
 test("manuelle udtagelser frigives kun med det udtrykkelige valg, og kommer tilbage ved fortrydelse", async (t) => {
   const db = await world(t);
   await db.query("UPDATE public.race_entries SET is_auto_filled=false WHERE rider_id=$1", [junior(2, 1)]);

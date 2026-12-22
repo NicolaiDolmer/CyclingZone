@@ -1,6 +1,6 @@
 -- #8931: læg ungdomsgrupperne om til en ny sæson i ÉN transaktion, med gemt før-tilstand.
 --
--- ADDITIV: én ny tabel og fem nye funktioner. Migrationen flytter ingen hold og sletter intet.
+-- ADDITIV: én ny tabel og seks nye funktioner. Migrationen flytter ingen hold og sletter intet.
 -- Funktionerne kaldes kun af backend/scripts/applyYouthSeason8931.mjs, og kun med ejerens ja.
 --
 -- Kørslen står i youth_season_runs, så den kan genoptages fra en anden maskine:
@@ -124,6 +124,28 @@ BEGIN
 END;
 $$;
 
+-- Grupperne er præcis planens, og ingen hold har plads andre steder. Bruges efter omlægningen og
+-- før en tilbagelægning: er bare én plads givet eller byttet imens, stopper den, og intet røres.
+CREATE OR REPLACE FUNCTION public.assert_youth_groups_match(p_plan jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  v_bad integer;
+BEGIN
+  SELECT count(*) INTO v_bad FROM (
+    SELECT g.squad, g."poolId" AS pool, x::uuid AS team
+      FROM pg_catalog.jsonb_to_recordset(p_plan->'groups') AS g(squad text, "poolId" bigint, "teamIds" jsonb),
+           pg_catalog.jsonb_array_elements_text(g."teamIds") x
+  ) want
+  FULL JOIN (
+    SELECT 'u23'::text AS squad, t.u23_league_division_id::bigint AS pool, t.id AS team FROM public.teams t WHERE t.u23_league_division_id IS NOT NULL
+    UNION ALL
+    SELECT 'junior', t.junior_league_division_id, t.id FROM public.teams t WHERE t.junior_league_division_id IS NOT NULL
+  ) have ON have.squad = want.squad AND have.pool = want.pool AND have.team = want.team
+  WHERE want.team IS NULL OR have.team IS NULL;
+  IF v_bad > 0 THEN RAISE EXCEPTION 'groups_differ_from_plan: %', v_bad; END IF;
+END;
+$$;
+
 -- Læg grupperne om efter den gemte plan. Alt eller intet. En ny kørsel af samme id er uden virkning.
 CREATE OR REPLACE FUNCTION public.apply_youth_season_groups(p_run_id uuid, p_now timestamptz)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
@@ -150,18 +172,7 @@ BEGIN
   IF v_bad <> pg_catalog.cardinality(v_closed) THEN RAISE EXCEPTION 'closed_group_changed'; END IF;
 
   -- Efterprøv resultatet, før det gemmes: grupperne er præcis de godkendte, og ingen sidder andre steder.
-  SELECT count(*) INTO v_bad FROM (
-    SELECT g.squad, g."poolId" AS pool, x::uuid AS team
-      FROM pg_catalog.jsonb_to_recordset(v_run.plan->'groups') AS g(squad text, "poolId" bigint, "teamIds" jsonb),
-           pg_catalog.jsonb_array_elements_text(g."teamIds") x
-  ) want
-  FULL JOIN (
-    SELECT 'u23'::text AS squad, t.u23_league_division_id::bigint AS pool, t.id AS team FROM public.teams t WHERE t.u23_league_division_id IS NOT NULL
-    UNION ALL
-    SELECT 'junior', t.junior_league_division_id, t.id FROM public.teams t WHERE t.junior_league_division_id IS NOT NULL
-  ) have ON have.squad = want.squad AND have.pool = want.pool AND have.team = want.team
-  WHERE want.team IS NULL OR have.team IS NULL;
-  IF v_bad > 0 THEN RAISE EXCEPTION 'groups_differ_from_plan: %', v_bad; END IF;
+  PERFORM public.assert_youth_groups_match(v_run.plan);
 
   SELECT count(*) INTO v_bad
     FROM pg_catalog.jsonb_to_recordset(v_run.plan->'groups') AS g(squad text, "poolId" bigint, "teamIds" jsonb)
@@ -202,6 +213,7 @@ BEGIN
   IF v_run.status <> 'applied' THEN RAISE EXCEPTION 'run_not_applied: %', v_run.status; END IF;
   PERFORM public.assert_youth_groups_movable(v_run.season_id, p_now);
 
+  PERFORM public.assert_youth_groups_match(v_run.plan);
   SELECT pg_catalog.jsonb_agg(m || pg_catalog.jsonb_build_object('from', m->'to', 'to', m->'from')) INTO v_moves
     FROM pg_catalog.jsonb_array_elements(v_run.plan->'moves') m;
   PERFORM public.move_youth_seats(v_run.season_id, coalesce(v_moves, '[]'::jsonb), p_release_manual);
@@ -224,11 +236,13 @@ $$;
 
 REVOKE ALL ON FUNCTION public.lock_youth_seats(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.assert_youth_groups_movable(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.assert_youth_groups_match(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.move_youth_seats(uuid, jsonb, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.apply_youth_season_groups(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.restore_youth_season_groups(uuid, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.lock_youth_seats(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.assert_youth_groups_movable(uuid, timestamptz) TO service_role;
+GRANT EXECUTE ON FUNCTION public.assert_youth_groups_match(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.move_youth_seats(uuid, jsonb, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.apply_youth_season_groups(uuid, timestamptz) TO service_role;
 GRANT EXECUTE ON FUNCTION public.restore_youth_season_groups(uuid, timestamptz, boolean) TO service_role;
