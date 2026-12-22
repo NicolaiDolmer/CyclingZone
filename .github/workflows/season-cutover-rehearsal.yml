@@ -1,0 +1,123 @@
+name: Season cutover rehearsal
+
+# Generalprøve af sæsonskiftet på en engangskopi i runneren (#9302, #9704, #9431).
+# Vejledning, kontrolnumre og kendte huller: docs/SEASON_CUTOVER_REHEARSAL.md.
+#
+# SIKKERHED: repoet og dets logs er offentlige, og kopien er rigtige spillerdata.
+#   - Kun manuel start fra main. Ingen artifacts, ingen cache, ingen `services:` (dens log
+#     endte i den offentlige log 1/12).
+#   - Hemmeligheden findes kun i dump-trinnet, som kun læser. Koden, der kører der, er fra main.
+#   - Databasen har intet netkort (`--network none`) og ingen log (`--log-driver none`).
+#     Spærringen bevises, før data læses ind.
+#   - Koden fra grenene kører kun inde i den lukkede container. Loggen får kun faste linjer.
+
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: P0 kører uden hemmelighed og uden rigtige data
+        type: choice
+        required: true
+        default: P0
+        options: [P0, K1, G5, G6, G8, G10, G11, RT]
+      refs:
+        description: Grene eller fulde SHA'er, der flettes oven på main (adskilt af mellemrum)
+        type: string
+        required: false
+        default: ''
+
+concurrency:
+  group: season-cutover-rehearsal-${{ inputs.case }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    if: github.ref == 'refs/heads/main' && github.repository == 'NicolaiDolmer/CyclingZone'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      CASE: ${{ inputs.case }}
+      WORK: /mnt/rehearsal
+      REST_IMAGE: postgrest/postgrest:v14.5@sha256:b574528fe109c8343c1247155734d03df8c34b462f342dca0ccc20244fc36ef9
+      NODE_IMAGE: node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+      PG_IMAGE: szr-postgres:local
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: tool
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Merge the listed branches on top of main
+        env:
+          REFS: ${{ inputs.refs }}
+        run: node tool/scripts/season-rehearsal/outer/merge-refs.mjs tool "$GITHUB_WORKSPACE/app"
+
+      # --ignore-scripts: ingen kode fra grenene kører på selve runneren.
+      - name: Install the backend packages
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund --prefix app/backend
+          if compgen -G 'app/backend/.env*' > /dev/null; then rm -f app/backend/.env*; fi
+
+      # Værktøjet kommer fra main. Kun P0, der hverken har hemmelighed eller data, må prøve en
+      # nyere udgave fra grenene, så værktøjet kan afprøves, før det merges.
+      - name: Choose the tool
+        run: |
+          set -euo pipefail
+          if [ "$CASE" = 'P0' ]; then root=app; else root=tool; fi
+          echo "OUTER=$GITHUB_WORKSPACE/$root/scripts/season-rehearsal/outer" >> "$GITHUB_ENV"
+
+      - name: Make room on the disk
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xfsprogs
+          root_free="$(df --output=avail -B1 / | tail -n 1)"
+          mnt_free="$(df --output=avail -B1 /mnt | tail -n 1)"
+          if [ "$mnt_free" -gt "$root_free" ]; then image=/mnt/rehearsal.img; free="$mnt_free"; else image=/rehearsal.img; free="$root_free"; fi
+          sudo truncate -s "$((free - 8000000000))" "$image"
+          sudo mkfs.xfs -q -m reflink=1 "$image"
+          sudo mkdir -p "$WORK"
+          sudo mount -o loop,noatime,discard "$image" "$WORK"
+          sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" "$WORK/run" "$WORK/dump"
+
+      - name: Fetch the images
+        run: |
+          set -euo pipefail
+          docker pull --quiet "$REST_IMAGE"
+          docker pull --quiet "$NODE_IMAGE"
+          docker build --quiet --build-arg RUN_UID="$(id -u)" --build-arg RUN_GID="$(id -g)" --tag "$PG_IMAGE" "$OUTER"
+
+      # Det eneste trin med hemmeligheden: ét pg_dump i en skrivebeskyttet transaktion.
+      - name: Copy production (read only)
+        if: inputs.case != 'P0'
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node tool/scripts/season-rehearsal/outer/dump.mjs "$PG_IMAGE" "$WORK/dump" "$WORK/run/raw.log" > /dev/null 2>&1
+
+      - name: Rehearse
+        run: |
+          set -uo pipefail
+          dump=()
+          if [ "$CASE" != 'P0' ]; then dump=(--dump "$WORK/dump/copy.dump"); fi
+          node "$OUTER/run.mjs" --case "$CASE" --app "$GITHUB_WORKSPACE/app" --work "$WORK/run" --raw "$WORK/run/raw.log" "${dump[@]}" 2> /dev/null \
+            | node "$OUTER/report.mjs" 2> /dev/null
+
+      - name: Throw the copy away
+        if: always()
+        run: |
+          docker rm --force szr-node szr-rest szr-pg > /dev/null 2>&1 || true
+          sudo umount "$WORK" > /dev/null 2>&1 || sudo umount --lazy "$WORK" > /dev/null 2>&1 || true
+          sudo rm -f /mnt/rehearsal.img /rehearsal.img
