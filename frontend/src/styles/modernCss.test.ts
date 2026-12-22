@@ -36,3 +36,8 @@ test("laget er koblet på: index.css importerer filen, og HeroStats bærer gitte
   assert.match(read("../index.css"), /@import '\.\/styles\/modernCss\.css'/);
   assert.match(readFileSync(new URL("../components/ui/HeroStats.jsx", import.meta.url), "utf8"), /cz-field-rules/);
 });
+
+test("vinduer med egen rulning beholder den, og brudpunktet følger sm", () => {
+  assert.match(css, /\.relative\.z-10\[[^{]*:not\(\[class\*="overflow"\]\)\s*\{/);
+  assert.match(css, /@media \(min-width: 40rem\)/);
+});

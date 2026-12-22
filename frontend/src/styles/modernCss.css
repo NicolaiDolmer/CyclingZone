@@ -12,8 +12,9 @@
     column-rule-visibility-items: between;
     row-rule-visibility-items: around;
   }
-  /* Vandret række (fra sm): gap-reglen afløser felternes egne højrekanter. */
-  @media (min-width: 640px) {
+  /* Vandret række (fra sm, samme breakpoint som Tailwind, også ved større
+     skriftstørrelse): gap-reglen afløser felternes egne højrekanter. */
+  @media (min-width: 40rem) {
     .cz-field-rules {
       column-gap: calc(3rem + 1px);
     }
@@ -37,8 +38,9 @@
     overflow: hidden;
     overscroll-behavior: contain;
   }
-  /* Små bekræftelsesvinduer uden egen rulning. */
-  .relative.z-10[role="dialog"][aria-modal="true"] {
+  /* Små bekræftelsesvinduer uden egen rulning. Vinduer, der selv ruller, skal
+     beholde deres rulning. */
+  .relative.z-10[role="dialog"][aria-modal="true"]:not([class*="overflow"]) {
     overflow: hidden;
   }
 }
