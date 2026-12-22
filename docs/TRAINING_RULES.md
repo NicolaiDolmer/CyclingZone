@@ -703,8 +703,9 @@ kvittering pr. løbsdag og én opdatering af form og træthed pr. dato.
 uafsluttet række for den, eller når natten stadig mangler at registrere holdet. Hold, som natten
 ikke træner (ingen løbsdage, ingen ryttere, parkeret, uden division), venter aldrig.
 
-**Nye ryttere** får den fælles start (50/20), også når deres kl. 24-dato først registreres efter
-midnat, men før fristen kl. 02. Det er undtagelsen fra reglen om registrering samme dag (#8089).
+**Nye ryttere** får den fælles start (`NEW_RIDER_START_CONDITION`), også når deres kl. 24-dato
+først registreres efter midnat, men før fristen kl. 02. Det er undtagelsen fra reglen om
+registrering samme dag (#8089).
 
 **Gem venter på gårsdagen (ejer 18/12, valg A).** Gårsdagen trænes på de planer, holdregler og
 ansatte, der står, når holdet afregnes. Derfor går hver rute, der ændrer dem, gennem gem-vagten
