@@ -20,7 +20,7 @@ Actions → **Season cutover rehearsal** → Run workflow på `main`.
 | `G8` | "Træn nu" før, under og efter skiftet (kræver #9720) |
 | `G10` | Form, træthed og skader nulstilles præcis én gang |
 | `G11` | Gradvis aldring tændt og slukket (kræver #9740) |
-| `RT` | `rider_track_8737` tændt og slukket giver samme resultat |
+| `RT` | `rider_track_8737` tændt og slukket giver samme skifte og samme løb: en flad etape, en bjergetape og en enkeltstart |
 
 ## Det, den offentlige log viser
 
@@ -102,6 +102,16 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 | `I10`-`I11` | Aldring slukket: planer findes alligevel; intet fald at sammenligne med |
 | `I12`-`I16` | Aldring tændt: ingen plan; fald nu plus plan er ikke faldet ved slukket; faldet for tidligt; plan for pensionerede eller computerhold; datoer uden for sæsonen |
 
+### Løb (`RT`)
+
+| Nummer | Betydning |
+|---|---|
+| `J01`-`J03` | Etaper, der ikke blev kørt; uden resultat; uden tidslinje, eller hvor positionssporet ikke passer til kontakten |
+| `J04`-`J06` | Tid for hele etapen: flad, bjerg, enkeltstart |
+| `J07`-`J09` | Tid for 100 gange at skrive etapens tidslinje: flad, bjerg, enkeltstart. 5 s = 0,05 s pr. gang |
+| `J10`-`J11` | Trinnet, der kører løbene: kontakten slukket, tændt |
+| `M30`-`M33` | Rækker, der er anderledes med kontakten tændt: resultater, tidslinje, uheld og form, startlister og stilling |
+
 ## Kendte huller
 
 - Cloudflare, Supabase Auth, `supautils` og `safeupdate` er ikke med.
@@ -109,4 +119,5 @@ Tallet er delprøven (10 og op), og bogstavet er trinnet: `O` værktøjets eget 
 - UDP og IPv6 har ingen modprøve, fordi GitHubs maskine ikke altid har dem. Beviset er, at der hverken er netkort eller rute.
 - Løb, der ikke er kørt endnu, sættes som færdige uden resultater. Stillingen er derfor dagens, og ingen er tilmeldt et løb uden resultat.
 - Hold og ryttere, som skiftet selv opretter, tælles, men sammenlignes ikke. `K02`-`K04` er uden computerhold.
+- `RT` kører kun første etape af tre seniorløb, og uden beskeder til spillerne.
 - `G8` prøver ni hold på knappen og alle hold om natten.
