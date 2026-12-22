@@ -33,7 +33,7 @@ const auctions = riders.map((rider, i) => ({
 }));
 const listings = riders.map((rider, i) => ({ id: `shot-listing-${i}`, asking_price: 700000 - i * 60000, status: "open", rider, seller: { id: `team-shot-${i}`, name: `Prøvehold ${i + 1}` } }));
 
-interface Scene { name: string; path: string; frame: string; setup?: (page: Page) => Promise<void> }
+interface Scene { name: string; path: string; frame: string; setup?: (page: Page) => Promise<unknown> }
 const answer = (page: Page, url: string, body: unknown) => page.route(url, (route) => route.request().method() === "OPTIONS"
   ? route.fulfill({ status: 204, headers: corsHeaders(route.request()) }) : json(route, body));
 const noRiders = (page: Page) => page.route(/\/rest\/v1\/(riders|rider_database\w*)\?/, (route) => route.request().method() === "OPTIONS"
