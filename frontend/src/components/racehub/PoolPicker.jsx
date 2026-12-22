@@ -4,6 +4,7 @@
 // ?pool i URL'en (DivisionStartLists ejer state).
 import { useTranslation } from "react-i18next";
 import { divColor } from "../../lib/divisionColors.js";
+import { divisionLabel } from "../../lib/divisionLabel.ts"; // #9464: "Division 2 A", ingen lang tankestreg
 
 export default function PoolPicker({ pools = [], selected, ownPoolId, lockTier = null, onSelect }) {
   const { t } = useTranslation("races");
@@ -12,7 +13,7 @@ export default function PoolPicker({ pools = [], selected, ownPoolId, lockTier =
   const tiers = lockTier != null ? allTiers.filter((x) => x === lockTier) : allTiers;
   const selectedTier = selected?.tier ?? tiers[0];
   const tierPools = pools.filter((p) => p.tier === selectedTier).sort((a, b) => a.pool_index - b.pool_index);
-  const poolLabel = (p) => p.label || t("browse.poolN", { n: p.pool_index + 1 });
+  const poolLabel = (p) => divisionLabel(p.label) || t("browse.poolN", { n: p.pool_index + 1 });
   const selectTier = (tier) => {
     const first = pools.filter((p) => p.tier === tier).sort((a, b) => a.pool_index - b.pool_index)[0];
     if (first) onSelect(first.id);

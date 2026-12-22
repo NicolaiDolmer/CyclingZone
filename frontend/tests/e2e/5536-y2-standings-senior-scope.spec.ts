@@ -72,7 +72,7 @@ test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (des
 
   // Ingen ekstra pulje-fane: kun senior-puljen er tilbage i tier 2.
   await expect(page.getByRole("combobox", { name: "Pulje" })).toHaveCount(0);
-  await expect(page.getByText("Division 2 — Ungdom")).toHaveCount(0);
+  await expect(page.getByText("Division 2 Ungdom")).toHaveCount(0);
 
   // Ungdomsløbet er IKKE talt med i "løb spillet".
   await expect(page.getByText("1 løb spillet")).toBeVisible();
@@ -99,7 +99,7 @@ test("standings: ungdomspulje/-løb filtreres væk, ingen point lækker ind (mob
   await expect(page.getByRole("table").first()).toBeVisible();
 
   await expect(page.getByRole("combobox", { name: "Pulje" })).toHaveCount(0);
-  await expect(page.getByText("Division 2 — Ungdom")).toHaveCount(0);
+  await expect(page.getByText("Division 2 Ungdom")).toHaveCount(0);
   await expect(page.getByText("1 løb spillet")).toBeVisible();
   await expect(page.getByText("424.242")).toHaveCount(0);
 

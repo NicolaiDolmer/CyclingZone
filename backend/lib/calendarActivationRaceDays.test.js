@@ -172,14 +172,21 @@ test("#9307 P6: the extra pool must match every ordinary pool's remaining axis, 
   assert.equal(horizon.remainingRaceDays, 5);
   assert.equal(horizon.lastStageAt, "2026-07-01T12:00:00.000Z");
   assert.doesNotThrow(() => assertOverflowCalendarFits({
-    horizon, stageRows: rows(9, [[0, "2026-06-29"], [4, "2026-07-01"]]),
+    horizon, elapsedRaceDays: 8, stageRows: rows(9, [[8, "2026-06-29"], [12, "2026-07-01"]]),
   }));
   assert.throws(() => assertOverflowCalendarFits({
-    horizon, stageRows: rows(9, [[0, "2026-06-29"], [3, "2026-07-01"]]),
+    horizon, elapsedRaceDays: 8, stageRows: rows(9, [[8, "2026-06-29"], [11, "2026-07-01"]]),
   }), /remaining race days/);
   assert.throws(() => assertOverflowCalendarFits({
-    horizon, stageRows: rows(9, [[0, "2026-06-28"], [4, "2026-07-01"]]),
+    horizon, elapsedRaceDays: 8, stageRows: rows(9, [[8, "2026-06-28"], [12, "2026-07-01"]]),
   }), /calendar window/);
+  // #9700: a pool counted from 0 again reuses numbers the riders have already trained on.
+  assert.throws(() => assertOverflowCalendarFits({
+    horizon, elapsedRaceDays: 8, stageRows: rows(9, [[0, "2026-06-29"], [4, "2026-07-01"]]),
+  }), /Invalid race day/);
+  assert.throws(() => assertOverflowCalendarFits({
+    horizon, stageRows: rows(9, [[8, "2026-06-29"], [12, "2026-07-01"]]),
+  }), /Missing elapsed race days/);
 });
 
 test("#9307 P6: a completed calendar has zero remaining race days", () => {
@@ -188,9 +195,9 @@ test("#9307 P6: a completed calendar has zero remaining race days", () => {
     stageRows: [...rows(1, [[7, "2026-06-28"]]), ...rows(2, [[7, "2026-06-28"]])],
   });
   assert.equal(horizon.remainingRaceDays, 0);
-  assert.doesNotThrow(() => assertOverflowCalendarFits({ horizon, stageRows: [] }));
+  assert.doesNotThrow(() => assertOverflowCalendarFits({ horizon, elapsedRaceDays: 8, stageRows: [] }));
   assert.throws(() => assertOverflowCalendarFits({
-    horizon, stageRows: rows(9, [[0, "2026-06-29"]]),
+    horizon, elapsedRaceDays: 8, stageRows: rows(9, [[8, "2026-06-29"]]),
   }), /calendar window/);
 });
 
