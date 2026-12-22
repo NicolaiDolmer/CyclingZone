@@ -1,4 +1,6 @@
 {
+  "version": "7.681",
+  "date": "2026-12-22",
   "changes": [
     {
       "category": "fixed",
@@ -14,7 +16,9 @@
         "title": "Rytterhistorikken viser, hvornår ryttere forlod deres hold",
         "body": "197 manglende afgange står nu i rytternes historik med datoen, hvor de blev frie agenter."
       },
-      "refs": [9634]
+      "refs": [
+        9634
+      ]
     }
   ]
 }
