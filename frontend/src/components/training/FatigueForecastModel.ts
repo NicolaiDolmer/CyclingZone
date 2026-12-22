@@ -3,6 +3,7 @@
 
 export type ForecastBand = "ok" | "warn" | "risk";
 import type { RotationPreviewSlot } from "./r5/programR5Model.ts";
+import type { TodayOverride } from "./r5/dayOverrideModel.ts";
 
 export type ForecastEntry = {
   fatigue: number | null; band: ForecastBand | null; raceSlots?: number[]; pendingSlots?: number[];
@@ -15,7 +16,7 @@ export type ForecastEntry = {
   taken?: number[];
   lockMovedFrom?: number | null;
   // #8592 + #8819: dagens "Kun denne dag"-valg og det, der skete med det (fund 1).
-  dateOverride?: { session: string; outcome?: "trained" | "race" | "bound_rest" | "injured" | "fatigue_rule" | "unavailable" | "unknown"; some?: boolean; beatsRule?: boolean } | null;
+  dateOverride?: TodayOverride | null;
 };
 export type ForecastResponse = {
   available?: boolean;

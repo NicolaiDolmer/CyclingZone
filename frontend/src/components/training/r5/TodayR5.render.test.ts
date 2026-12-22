@@ -72,7 +72,7 @@ function props(over: Record<string, unknown> = {}) {
     smartDefaultFocus: { a: "sprint", b: "cobbled_sectors" }, trainedToday: false, savingIds: new Set<string>(), pendingChoices: new Map(), bulkApplying: false,
     justSaved: new Set<string>(), planError: null, runError: null, decisionRows: [], fatigueRules: null, assistantPanel: null,
     bulkMessage: null, effortLevels: false,
-    onPlan: async () => true, onBulk: async () => true, onPickSession: () => {}, onReset: async () => null, onClearPlan: async () => true,
+    onPlan: async () => true, onTeam: async () => ({ failed: [] }), onPickSession: () => {}, onReset: async () => null, onClearPlan: async () => true,
     onOpenPlan: () => {}, onOpenPrograms: () => {}, onEditFatigueRule: () => {}, onOpenAssistant: () => {}, renderCard: () => null,
     ...over,
   };
@@ -276,4 +276,148 @@ test("#9195: Alle pas aabner hver rytter som standard, Enkel lukker dem", async 
     assert.deepEqual(expanded(await render("en", { phone })), ["false", "false", "false"], "Enkel");
     assert.deepEqual(expanded(await renderAllSessions("en", { phone })), ["true", "true", "true"], "Alle pas");
   }
+});
+
+// --- #9173 og #8026 · Et tryk på I dag for en rytter med eget program (ejer 16/12: "gælder kun i dag") ---
+const week9173 = (entry: Record<string, unknown>) => Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) => [d, entry]));
+/** Ada følger sit eget ugeprogram (Tempo) og har et gammelt fast valg (Sprint, Hård). `choice` er dagens valg. */
+const ada = (choice: Record<string, unknown> | null = null, over: Record<string, unknown> = {}) => ({
+  effortLevels: true, riderWeekPlans: { a: week9173({ session: "tempo", intensity: "normal" }) },
+  todayChoices: { enabled: true, choices: new Map(choice ? [["a", choice]] : []) }, ...over,
+});
+const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const partOf = (row: string, testId: string, end: string) => {
+  const from = row.indexOf(`data-testid="${testId}"`);
+  return from < 0 ? "" : row.slice(from, row.indexOf(end, from));
+};
+/** Træningsvælgerens valg som [værdi, ord]. */
+const pickedOf = (row: string) => {
+  const option = partOf(row, "r5-row-training", "</select>").match(/<option([^>]*selected=""[^>]*)>([^<]*)</);
+  return option ? [option[1].match(/value="([^"]*)"/)?.[1], option[2]] : null;
+};
+const pressedOf = (row: string) => [...partOf(row, "r5-row-effort", "</td>").matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
+const noteOf = (row: string) => textOf(`<${partOf(row, "r5-row-note", "</td>")}`);
+/** De fem pas under "Alle pas" som "Træning Indsats". */
+const sessionsOf = (row: string) => (row.split('data-testid="r5-sessions">')[1] ?? "").split("</div></div></div>")[0]
+  .match(/<button\b.*?<\/button>/g)?.map(textOf) ?? [];
+const five = (text: string) => Array(5).fill(text);
+const rowA = async (over: Record<string, unknown>) => rowsOf(await renderAllSessions("da", over))[0];
+
+test("#9173 ID-9: uden et valg i dag viser rækken programmets pas, aldrig det gamle faste valg", async () => {
+  const row = await rowA(ada());
+  assert.deepEqual(pickedOf(row), ["program", "Tempo"]);
+  assert.deepEqual(pressedOf(row), [], "intet er valgt i dag");
+  assert.deepEqual(sessionsOf(row), five("Tempo Mellem"));
+  assert.doesNotMatch(row, /Din dag|Kun i dag/);
+});
+
+test("#9173 ID-1: et valg i dag vises i rækken og i alle fem pas, og der står Kun i dag", async () => {
+  const row = await rowA(ada({ session: "endurance" }));
+  assert.deepEqual(pickedOf(row), ["endurance", "Lang tur"]);
+  assert.deepEqual(pressedOf(row), ["Let"]);
+  assert.deepEqual(sessionsOf(row), five("Lang tur Let"));
+  assert.match(partOf(row, "r5-only-today", "</span>"), />Kun i dag$/);
+  assert.match(noteOf(row), /^Kun i dag: Lang tur , Let på alle 5 pas/);
+  assert.doesNotMatch(row, /Din dag/);
+});
+
+test("#9173 ID-3: kun indsatsen er valgt: programmets træning på det valgte niveau", async () => {
+  const row = await rowA(ada({ session: null, effort: "easy" }));
+  assert.deepEqual(pickedOf(row), ["program", "Tempo"]);
+  assert.deepEqual(pressedOf(row), ["Let"]);
+  assert.deepEqual(sessionsOf(row), five("Tempo Let"));
+  assert.match(partOf(row, "r5-only-today", "</span>"), />Kun i dag$/);
+  assert.match(noteOf(row), /^Kun i dag: Let på alle 5 pas/);
+});
+
+test("#9173 ID-6: Hvile i dag husker træningen i vælgeren, og alle pas er hvile", async () => {
+  const row = await rowA(ada({ session: "rest", trainingBeforeRest: "endurance" }));
+  assert.deepEqual(pickedOf(row), ["endurance", "Lang tur"]);
+  assert.deepEqual(pressedOf(row), ["Hvile"]);
+  assert.deepEqual(sessionsOf(row), five("Hvile Hvile"));
+  assert.match(noteOf(row), /^Kun i dag: Hvile på alle 5 pas/);
+  const plain = await rowA(ada({ session: "rest" }));
+  assert.deepEqual(pickedOf(plain), ["rest", "Hvile"], "uden en husket træning kan Program stadig vælges");
+});
+
+test("#9173 ID-13: den gamle ugerytme viser rytterens træning på rytmens niveau, og et valg i dag går forud", async () => {
+  const rhythm = { riderWeekPlans: { a: week9173({ intensity: "easy" }) } };
+  const plain = await rowA(ada(null, rhythm));
+  assert.deepEqual(pickedOf(plain), ["program", "Sprint"]);
+  assert.deepEqual(pressedOf(plain), []);
+  assert.deepEqual(sessionsOf(plain), five("Sprint Let"));
+  assert.deepEqual(sessionsOf(await rowA(ada({ session: null, effort: "hard" }, rhythm))), five("Sprint Hård"));
+  assert.deepEqual(sessionsOf(await rowA(ada(null, { riderWeekPlans: { a: week9173({ intensity: "rest" }) } }))), five("Hvile Hvile"));
+});
+
+const chosenHard = { session: "threshold", effort: "hard" };
+const limitTook = (over: Record<string, unknown>) => ({
+  available: true, riders: { a: { fatigue: 82, band: "risk", raceSlots: [], dateOverride: { ...chosenHard, ...over } } },
+});
+const rests = { session: "rest", intensity: "rest" };
+
+for (const phone of [false, true]) {
+  const where = phone ? "telefon" : "computer";
+  test(`#9173 ${where}, ID-31 og F4: tager grænsen hele valget, siger rækken det med det samme og aldrig Gemt`, async () => {
+    const forecast = limitTook({ outcome: "fatigue_rule", some: false, limitSlots: { 0: rests, 1: rests, 2: rests, 3: rests, 4: rests } });
+    const row = await rowA(ada(chosenHard, { phone, forecast, justSaved: new Set(["a"]) }));
+    assert.match(partOf(row, "r5-today-line", "</span>"), />Erstattet af din træthedsgrænse\.$/);
+    assert.doesNotMatch(row, /r5-saved/);
+    assert.deepEqual(pickedOf(row), ["threshold", "Tærskel"], "valget står, så et tryk mere kan gå forud for grænsen");
+    assert.deepEqual(sessionsOf(row), five("Hvile Hvile"), "alle fem pas viser det, der trænes");
+  });
+
+  test(`#9173 ${where}, ID-29: løb og grænse tager hver sit, resten kører, og valget er gemt`, async () => {
+    const forecast = limitTook({ outcome: "race", some: true, limited: true, limitSlots: { 3: rests, 4: rests } });
+    forecast.riders.a.raceSlots = [2] as never;
+    const row = await rowA(ada(chosenHard, { phone, forecast, racingToday: { a: { race: "Ronde van Preview" } }, justSaved: new Set(["a"]) }));
+    assert.match(row, />Løb i nogle felter, valget i resten\.</);
+    assert.match(row, />Din træthedsgrænse i nogle felter, valget i resten\.</);
+    assert.match(row, /r5-saved/);
+    assert.deepEqual(sessionsOf(row), ["Tærskel Hård", "Tærskel Hård", "Hvile Hvile", "Hvile Hvile"]);
+  });
+
+  test(`#9173 ${where}, ID-43: kan dagens valg ikke gemmes, er knapperne væk for ryttere med program, og kun for dem`, async () => {
+    const [a, b] = rowsOf(await render("da", ada(null, { phone, todayChoices: { enabled: false, choices: null } })));
+    assert.doesNotMatch(a, /r5-row-training|r5-row-effort/);
+    assert.match(a.replace(/<[^>]+>/g, ""), /Egen plan: Mellem/, "dagen står der stadig");
+    assert.match(b, /r5-row-training/);
+    assert.match(b, /r5-row-effort/);
+  });
+
+  test(`#9173 ${where}: knapperne venter, til I dag ved, om der er et valg; kan det ikke hentes, virker de`, async () => {
+    const waiting = rowsOf(await render("da", ada(null, { phone, todayChoices: { enabled: null, choices: null } })));
+    assert.match(waiting[0], /<select disabled=""/);
+    assert.doesNotMatch(waiting[1], /<select disabled=""/, "uden program er der intet at vente på");
+    const failed = rowsOf(await render("da", ada(null, { phone, todayChoices: { enabled: true, choices: null }, forecast: limitTook({ outcome: "trained", some: false }) })));
+    assert.doesNotMatch(failed[0], /<select disabled=""/);
+    assert.deepEqual(pickedOf(failed[0]), ["threshold", "Tærskel"], "så kommer valget fra prognosen");
+  });
+}
+
+test("#9173 ID-15 og ID-17: uden program er rækken som før; et ældre valg for i dag vises som Kun i dag", async () => {
+  const none = { effortLevels: true, todayChoices: { enabled: true, choices: new Map() } };
+  const plain = await rowA(none);
+  assert.deepEqual([pickedOf(plain), pressedOf(plain)], [["sprint", "Sprint"], ["Hård"]]);
+  assert.match(noteOf(plain), /^Din dag: Sprint , Hård på alle 5 pas/);
+  assert.doesNotMatch(plain, /Kun i dag/);
+  const dated = await rowA({ ...none, todayChoices: { enabled: true, choices: new Map([["a", { session: "rest" }]]) } });
+  assert.deepEqual([pickedOf(dated), pressedOf(dated)], [["rest", "Hvile"], ["Hvile"]]);
+  assert.match(noteOf(dated), /^Kun i dag: Hvile på alle 5 pas/);
+});
+
+test("#9173 ID-28: skadet hele dagen er der intet at vælge og intet Gemt; med to skadede pas får resten valget", async () => {
+  const injuredFor = (raceDays: number) => ada({ session: "endurance" }, {
+    condition: { a: { form: 60, fatigue: 30, risk: 0, injured_until: "2026-12-02", injury_race_days_left: raceDays } }, justSaved: new Set(["a"]),
+  });
+  assert.doesNotMatch(await rowA(injuredFor(9)), /r5-row-training|r5-row-effort|r5-saved|r5-only-today/);
+  const part = await rowA(injuredFor(2));
+  assert.deepEqual(sessionsOf(part), Array(3).fill("Lang tur Let"));
+  assert.match(noteOf(part), /^Kun i dag: Skadet på pas 1 til 2, Lang tur , Let på pas 3 til 5/);
+});
+
+test("#9173: navnecellen er stadig kun flag og navn, og vejen tilbage står i menuen (ejer 23/11)", async () => {
+  const row = await rowA(ada({ session: "endurance" }));
+  assert.equal(textOf(`<${partOf(row, "r5-name-cell", "</td>")}`), "Ada Pedersen");
+  assert.doesNotMatch(row, /Tilbage til programmet/);
 });

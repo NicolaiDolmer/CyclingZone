@@ -42,7 +42,7 @@ import { isTrainingRotationEnabled } from "../lib/trainingRotationFlag.js"; // #
 import { rotationWriteInput, rotationView } from "../lib/trainingRotationInput.js"; // #8548
 import { applyRotationWrite, rotationRevFloor } from "../lib/trainingRotation.js"; // #8548
 import { isWeekPriorityEditorEnabled, loadWeekPrioritySettled, setWeekBlockDay, weekBlockDayWrite } from "../lib/trainingWeekEditor.js";
-import { attachDayOverrides, createDayOverrideRouter, fatigueRuleMarksAhead, isDayOverrideEnabledForRequest, loadWeekDateOverrides } from "../lib/trainingDayOverride8592.js"; // #8592
+import { attachDayOverrides, createDayOverrideRouter, fatigueRuleMarksAhead, isDayOverrideEnabledForRequest, loadWeekDateOverrides, ridersLimitedToday } from "../lib/trainingDayOverride8592.js"; // #8592
 import { loadTeamFatigueRules } from "../lib/trainingFatigueRules.ts"; // #8819 DO-10
 import { copenhagenDateString } from "../lib/copenhagenTime.js";
 
@@ -104,15 +104,22 @@ export function createTrainingProgramsRouter({
     if (!today?.available) return new Map();
     return fatigueRuleMarksAhead({ today, rules: await loadTeamFatigueRules(supabase, req.team.id) });
   }
+  // Dagens prognose med dagens valg, præcis som GET /forecast viser den. Lukkede felter = null.
+  async function todayForecast(req, now) {
+    if (!(await cellsOn(req))) return null;
+    const seasonId = await activeSeasonId();
+    const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(copenhagenDateString(now)) ?? null;
+    return loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider });
+  }
   async function fatigueRuleAhead(req) {
     const now = clock();
-    const todayStr = copenhagenDateString(now);
-    if (!(await cellsOn(req))) return new Map();
-    const seasonId = await activeSeasonId();
-    const dateOverrideByRider = (await dayOverridesFor(req, now))?.get(todayStr) ?? null;
-    return fatigueRuleMarksFor(req, now, await loadTeamFatigueForecast({ supabase, team: req.team, seasonId, now, dateOverrideByRider }));
+    return fatigueRuleMarksFor(req, now, await todayForecast(req, now));
   }
-  router.use("/day-overrides", createDayOverrideRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter, readLimiter, captureExceptionFn, clock, fatigueRuleAhead, saveGuard }));
+  // #9173 ID-30/ID-31: rytterne, hvor I dag lige nu viser, at grænsen har taget noget af dagens valg.
+  async function fatigueRuleToday(req) {
+    return ridersLimitedToday(await todayForecast(req, clock()));
+  }
+  router.use("/day-overrides", createDayOverrideRouter({ supabase, requireAuth, isViewerBetaTester, writeLimiter, readLimiter, captureExceptionFn, clock, fatigueRuleAhead, fatigueRuleToday, saveGuard, planLock }));
   async function dayOverridesFor(req, now) {
     if (!(await isDayOverrideEnabledForRequest(supabase, req, isViewerBetaTester))) return null; // #8834 Fable 4: ejer som motoren
     return loadWeekDateOverrides({ supabase, teamId: req.team.id, today: copenhagenDateString(now) });

@@ -11,7 +11,8 @@ import { programSessionToday, type ProgramWeekDays } from "../../../lib/training
 import { DAY_TYPES_WITHOUT_SESSION, dayTypeForProgram, sessionForProgram, sessionI18nKey } from "../../../lib/trainingDayTypes.js";
 import { STAGE } from "./todayR5Model.ts";
 import { autoRaces, dayKind, futureCounts, futureFields, pickerWindow, ownRaces, type WeekResponse } from "./dayPickerModel.ts";
-import { DayOverrideAction, DayOverrideRowNote, DayOverrideRuleNote, DayOverrideTodayNotes, useDayOverrideStatus } from "./DayOverrideV1.tsx"; // #8592
+import { DayOverrideAction, DayOverrideRowNote, DayOverrideRuleNote, DayOverrideTodayNotes, type DayOverrideStatus } from "./DayOverrideV1.tsx"; // #8592
+import type { ForecastResponse } from "../FatigueForecastModel.ts";
 import { dayOverridesOf, hasDayOverrides, overrideReplaced, ruleMarksOf } from "./dayOverrideModel.ts";
 
 type Rider = { id: string; firstname?: string | null; lastname?: string | null };
@@ -21,7 +22,7 @@ const HEAD = "font-data text-2xs font-semibold uppercase tracking-[.06em] text-c
 const dateOf = (ymd: string) => new Date(`${ymd}T12:00:00`);
 
 export default function DayPickerR5({
-  week, riders, planFor, riderWeekPlans, phone, onEditWeekday, today, groups = [], onWeekChanged,
+  week, riders, planFor, riderWeekPlans, phone, onEditWeekday, today, todayRiders, overrideStatus, groups = [], onWeekChanged,
 }: {
   week: WeekResponse;
   riders: Rider[];
@@ -30,11 +31,14 @@ export default function DayPickerR5({
   phone: boolean;
   onEditWeekday?: (weekday: string) => void;
   today: ReactNode;
+  /** #9173: dagens prognose, som I dag selv viser; hentes igen efter hvert tryk (ugen kan være et øjeblik bagud). */
+  todayRiders?: ForecastResponse["riders"];
+  /** #8592: null = slukket, intet tegnes. */
+  overrideStatus: DayOverrideStatus | null;
   /** #8592: grupperne og genindlæsning efter et "Kun denne dag"-valg. */
   groups?: ReadonlyArray<{ id: string; name: string; members: ReadonlyArray<{ riderId: string }> }>;
   onWeekChanged?: () => void;
 }) {
-  const overrideStatus = useDayOverrideStatus(); // #8592: null = slukket, intet tegnes
   const { t, i18n } = useTranslation("training");
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   const [selected, setSelected] = useState(0);
@@ -97,7 +101,7 @@ export default function DayPickerR5({
       <div className="space-y-3">
         {strip}
         {overrideStatus && (
-          <DayOverrideTodayNotes todayRiders={days[0]?.today?.riders} recent={overrideStatus.recent} riders={riders}
+          <DayOverrideTodayNotes todayRiders={todayRiders} recent={overrideStatus.recent} riders={riders}
             sessionLabel={(s) => label(s)} dateLabel={dateLabel} />
         )}
         {today}

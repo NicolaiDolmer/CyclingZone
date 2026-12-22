@@ -68,9 +68,16 @@ test("#1894.1 smart-fokus-hint vises for ryttere uden plan, kun fra backend-leve
   assert.match(src, /smartFocus=\{smartDefaultFocus\[rider\.id\]\}/, "roster-rækken skal sende smartDefaultFocus[rider.id] uændret ind i FocusOpenButton");
 });
 
+test("#9173 ID-43 og ID-45: rytterkortet og Udvikling følger samme regel som rækken på I dag", () => {
+  assert.match(src, /onChangeDay=\{todayOff\(riderId\) \? null : /, "slukket: ingen knap på kortet");
+  assert.match(src, /onOpen=\{todayOff\(rider\.id\) \? null : /, "slukket: ingen knap under Udvikling");
+  assert.match(src, /changeDisabled=\{[^}]*todayWaits\(riderId\)/, "knappen venter, til siden ved, om valget kan gemmes");
+  assert.match(src, /onSave=\{handleFocusPanelSave\}/, "valgpanelet gemmer gennem samme vej");
+});
+
 // ── #3709 trin 1: kvitteringen pr. evne ───────────────────────────────────────
 test("#3709 kvitteringen viser fremgang pr. evne i fokusset via den delte helper", () => {
-  assert.match(src, /focusAbilityReceipt\(planFor\(riderId\)\?\.focus, \{/, "rækkerne skal komme fra den delte helper");
+  assert.match(src, /focusAbilityReceipt\(dayPlanFor\(riderId\)\?\.focus, \{/, "rækkerne skal komme fra den delte helper, for den dag rytteren faktisk træner (#9173)");
   assert.match(src, /seasonAbilityGains\(history\.seasonRuns, r\.id, history\.seasonStart\)/,
     "sæson-point skal filtreres på den AKTIVE sæsons start, ikke bare 30 dage");
 });

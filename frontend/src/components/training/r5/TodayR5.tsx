@@ -46,6 +46,7 @@ import {
 import { useTrainingCatalogV3 } from "../../../lib/useTrainingCatalogV3.ts";
 import { WEEKDAY_KEYS, injuryBadgeMessage, injuryTimeLeft } from "../../../lib/training.js";
 import DayPickerR5 from "./DayPickerR5.tsx"; // #8580
+import type { DayOverrideStatus } from "./DayOverrideV1.tsx"; // #8592
 import { rotationFieldSession, weekUsable, type WeekResponse } from "./dayPickerModel.ts"; // #8580
 import { ageForSeason, contractExpiringBadgeKey, retirementRiskBadgeKey } from "../../../lib/riderAge.js";
 import { groupRidersByType, UNTYPED_KEY } from "../../../lib/trainingRoster.js";
@@ -60,6 +61,10 @@ import {
   type AssistantVerdict, type DayLoad, type Effort, type EffortLevel, type Field, type Filters, type OverviewKey, type R5Row, type SettledActivity, type SettledRow, type Sort,
   type SortKey, type StatusKey, type StatusTone, type YourDay,
 } from "./todayR5Model.ts";
+import {
+  bulkToday, choiceToday, chosenFields, chosenLevel, effortOfChoice, limitedEffort, lineKeysOf, onOwnProgram, pickerChoiceOf, rhythmDay, sameSession,
+  showsAsSaved, takenToday, writeForEffortToday, writeForTrainingToday, type RiderDay, type TodayCall, type TodayChoice, type TodayChoices, type TodayWrite,
+} from "./todayChoiceModel.ts"; // #9173
 import EffortPickerR5, { HardRiskIcon, HardRiskLine } from "./EffortPickerR5.tsx";
 
 // Et afregnet felts traening: hviledage som deres dagtype, ellers sessionen (samme
@@ -90,6 +95,8 @@ export type R5Rider = {
 type Condition = { form?: number | null; fatigue?: number | null; risk?: number | null } & Record<string, unknown>;
 type Plan = { focus?: string | null; intensity?: string | null } | null | undefined;
 type Result = { ok: boolean; error?: string } | null | undefined;
+/** Holdlinjens faste valg for ryttere uden program (eet masse-kald). */
+export type TeamPlanCall = { choice: string; ids: string[]; effort?: EffortLevel | null };
 
 export type TodayR5Props = {
   /** #8580: den rullende uge (GET /forecast/week). null/undefined = ingen dagsvælger, fanen som før. */
@@ -104,6 +111,8 @@ export type TodayR5Props = {
   seasonYear: number | null;
   activeSeasonNumber: number | null;
   today: Date;
+  /** #9173 (ID-38): datoen, dagens valg gemmes for (serverens), så overskriften og et tryk altid følges ad. */
+  todayDate?: string | null;
   todayWeekday: string;
   condition: Record<string, Condition | undefined>;
   planFor: (riderId: string) => Plan;
@@ -138,7 +147,20 @@ export type TodayR5Props = {
   effortLevels?: boolean;
   /** `effort` (easy | normal | hard) sendes kun naar vaelgeren er taendt; ellers udeladt, som i dag. */
   onPlan: (riderId: string, dayType: string, session: string | null, effort?: EffortLevel | null) => Promise<boolean>;
-  onBulk: (choice: string, ids: string[], effort?: EffortLevel | null) => Promise<boolean>;
+  /**
+   * #9173: holdlinjen og "Sæt for gruppe" i ét tryk med én besked: faste valg for ryttere uden program og
+   * dagens valg for dem med. `failed` er de ryttere, intet blev gemt for.
+   */
+  onTeam: (calls: { plans: TeamPlanCall[]; today: TodayCall[] }) => Promise<{ failed: string[] }>;
+  /**
+   * #9173 (ejer 16/12): dagens valg, "Kun i dag", for ryttere med eget program. `enabled` null = ikke svaret
+   * endnu, false = slukket. `choices` null = kunne ikke hentes; så bruges prognosens. Udeladt = siden har ingen.
+   */
+  todayChoices?: { enabled: boolean | null; choices: TodayChoices | null };
+  /** #8592: "Kun denne dag" i dagsvælgeren og boksen over I dag; null = slukket eller ikke hentet, intet tegnes. */
+  overrideStatus?: DayOverrideStatus | null;
+  /** #9173: gem dagens valg for en rytter med eget program; null fjerner det (tilbage til programmet). */
+  onToday?: (riderId: string, write: TodayWrite | null) => Promise<boolean>;
   onPickSession: (riderId: string) => void;
   onReset: (riderId: string) => Promise<Result>;
   /** Fjerner kun rytterens egen dag (aldrig hans ugeplan): traeningsvaelgerens "Program". */
@@ -191,7 +213,8 @@ type Row = R5Row & {
   hasOwn: boolean;
   /** Traeningsvaelgerens vaerdi: "program" eller traeningen rytterens egen dag bygger paa. */
   choice: string;
-  rotationSession: string | null;
+  /** Programmets pas i dag, naar alle frie pas er ens (vælgerens navn for "Program"). */
+  programSession: string | null;
   pendingNonStarterSessions?: Partial<Record<number, string>>;
   yourDay: YourDay | null;
   /** Den indsats hvert felt koerer paa (sessionens eget niveau, eller det valgte med indsatsvaelgeren). */
@@ -202,6 +225,19 @@ type Row = R5Row & {
   risk: number | null;
   /** Assistentens dom over dagen (ejer 23/11); null = ingen dom (loeb, laast dag, slukket). */
   verdict: AssistantVerdict;
+  /** #9173: dagens valg ("Kun i dag"); null = intet valgt i dag. */
+  todayChoice: TodayChoice | null;
+  /** De pas (0-baseret), dagens valg gælder, ud af dagens `freeCount` frie. */
+  todaySlots: number[];
+  freeCount: number;
+  /** Det, løb, skade eller grænsen tog af valget (nøgler i trainingR5). */
+  todayLines: string[];
+  /** "Gemt" vises ikke, når valget ikke gælder et eneste pas (F4). */
+  showsSaved: boolean;
+  /** Det er ikke hentet endnu, om han har et valg i dag, så knapperne venter. */
+  todayWaits: boolean;
+  /** Det, et niveau sættes på: dagens valg og programmets egne pas. */
+  day: RiderDay;
 };
 
 // Raekkens og holdlinjens traeningsvalg, som TodayR5 holder (en traening valgt i
@@ -284,7 +320,7 @@ function ProgramButton({ row, r5, wrap = false }: { row: Row; r5: TodayR5Props; 
         </button>
       )}
     >
-      {!locked && canChangeToday(row) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
+      {!locked && !row.todayOff && canChangeToday(row) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
       <MenuItem onClick={() => r5.onOpenPlan(row.id)}>{tR5("program.editPlan")}</MenuItem>
       {row.program.kind === "none" && <MenuItem onClick={r5.onOpenPrograms}>{tR5("program.choose")}</MenuItem>}
       {row.hasOwn && !locked && <MenuItem onClick={() => { void r5.onReset(row.id); }}>{tR5("program.backToTeam")}</MenuItem>}
@@ -362,7 +398,10 @@ function DayLine({ row, r5 }: { row: Row; r5: TodayR5Props }) {
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   const name = useTrainingName();
   const onSlots = useSlotWords();
-  const day = row.yourDay;
+  // #9173: dagens valg for en rytter med program staar som "Kun i dag", hans eget faste valg som "Din dag".
+  const today = row.todayChoice;
+  const day = today ? { session: today.session, slots: row.todaySlots, free: row.freeCount }
+    : row.yourDay && { session: row.yourDay.session, slots: slotsWhere(row.fields, (f) => f === row.yourDay?.session), free: row.yourDay.free };
   // #9339 (ejer 8/12, billede A): de pas, skaden daekker, staar foerst.
   const injured = slotsWhere(row.fields, (f) => f === INJURED);
   const injuredPart = injured.length > 0
@@ -374,12 +413,13 @@ function DayLine({ row, r5 }: { row: Row; r5: TodayR5Props }) {
   if (day) {
     const effort = row.ownEffort;
     const withEffort = day.session !== "rest" && day.session !== RECOVERY_CHOICE && effort;
+    const n = day.slots.length;
     return (
       <span data-testid="r5-your-day">
-        {tR5("source.own")}: {injuredPart && <>{injuredPart}, </>}<span className="font-medium text-cz-1">{name(day.session)}</span>
-        {withEffort && <>, <EffortWord effort={effort} /></>}{" "}
-        {injuredPart ? onSlots(slotsWhere(row.fields, (f) => f === day.session))
-          : day.count === day.free ? tR5("yourDay.onAll", { n: day.count }) : tR5("yourDay.onSome", { n: day.count, total: day.free })}
+        {tR5(today ? "dayOverride.todayHeading" : "source.own")}: {injuredPart && <>{injuredPart}, </>}
+        {day.session && <span className="font-medium text-cz-1">{name(day.session)}</span>}
+        {withEffort && <>{day.session && ", "}<EffortWord effort={effort} /></>}{" "}
+        {n > 0 && (injuredPart ? onSlots(day.slots) : n === day.free ? tR5("yourDay.onAll", { n }) : tR5("yourDay.onSome", { n, total: day.free }))}
       </span>
     );
   }
@@ -423,6 +463,19 @@ function EffortControl({ levelsOn, scope, value, onPick, disabled, full = false,
 // Raekkens to valg (traening og indsats) med sidens egne gemme-kald.
 function rowWrites(row: Row, r5: TodayR5Props, choices: Choices) {
   const levelsOn = r5.effortLevels === true;
+  // #9173 (ejer 16/12): med eget program gaelder et tryk kun i dag. Det gemmes som dagens valg, aldrig som hans faste valg, der taber til programmet.
+  if (row.onProgram) {
+    const send = (w: TodayWrite | null | "pick") => {
+      if (w === "pick") r5.onPickSession(row.id);
+      else void r5.onToday?.(row.id, w);
+    };
+    return {
+      levelsOn,
+      pickEffort: (effort: Effort) => send(writeForEffortToday(effort, { ...row.day, levelsOn })),
+      pickTraining: (choice: string) => send(writeForTrainingToday(choice)),
+      useSuggestion: (choice: string) => send(choice === RECOVERY_CHOICE ? { session: choice } : { session: choice, effort: null }),
+    };
+  }
   const focus = {
     storedFocus: row.plan?.focus ?? null, assistantFocus: r5.smartDefaultFocus[row.id] ?? null, chosenFocus: choices.chosen[row.id] ?? null,
   };
@@ -520,12 +573,17 @@ function RowMenu({ row, r5, open, onToggleDetails, phone = false }: { row: Row; 
         </button>
       )}
     >
+      {row.todayChoice && !locked && !row.todayOff && canSetTrainingToday(row) && (
+        <MenuItem disabled={busy} onClick={() => { void r5.onToday?.(row.id, null); }} data-testid="r5-back-to-program">
+          {row.onProgram ? tR5("yourDay.backToProgram") : tR5("dayOverride.back")}
+        </MenuItem>
+      )}
       {row.yourDay && !locked && (
         <MenuItem disabled={busy} onClick={() => { void r5.onClearPlan(row.id); }} data-testid="r5-back-to-program">
           {row.program.kind === "none" ? tR5("program.backToTeam") : tR5("yourDay.backToProgram")}
         </MenuItem>
       )}
-      {!locked && canSetTrainingToday(row) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
+      {!locked && !row.todayOff && canSetTrainingToday(row) && <MenuItem onClick={() => r5.onPickSession(row.id)}>{tR5("program.changeToday")}</MenuItem>}
       <MenuItem active={open} onClick={onToggleDetails}>{tR5("row.details")}</MenuItem>
     </Dropdown>
   );
@@ -537,12 +595,31 @@ function RowError({ row, r5 }: { row: Row; r5: TodayR5Props }) {
   if (!error) return null;
   return <span role="alert" className="block text-3xs text-cz-danger">{t([`planActionError_${error}`, "planActionErrorGeneric"])}</span>;
 }
+
+// #9173 F4: tager loeb, skade eller graensen noget af dagens valg, siger raekken det med det samme.
+function TodayLines({ row }: { row: Row }) {
+  const { t: tR5 } = useTranslation("trainingR5");
+  if (!row.todayLines.length) return null;
+  return (
+    <span role="status" className="block text-2xs leading-tight text-cz-2">
+      {row.todayLines.map((key) => <span key={key} className="block" data-testid="r5-today-line">{tR5(key)}</span>)}
+    </span>
+  );
+}
+
+function OnlyToday({ row }: { row: Row }) {
+  const { t: tR5 } = useTranslation("trainingR5");
+  if (!row.todayChoice) return null;
+  return <span className="block text-2xs leading-3 text-cz-2" data-testid="r5-only-today">{tR5("dayOverride.todayHeading")}</span>;
+}
+
 // De fem felter (ejer punkt 7): hvad dagen faktisk traener. Et tryk aabner spillets
 // sessionsvaelger, der viser hvad passet traener og om det passer til typen (afvigelse 5).
 function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; mobile?: boolean }) {
   const { t } = useTranslation(["training", "races"]);
   const { t: tR5 } = useTranslation("trainingR5"); // #7947: lazy namespace (I18nReadyGate i TrainingPage)
   const locked = r5.trainedToday;
+  const fixed = locked || row.todayOff === true; // #9173: kan valget ikke gemmes, er passet ikke en knap
   return (
     <div className={`grid gap-2 ${mobile ? "grid-cols-1" : "grid-cols-5"}`} data-testid="r5-sessions">
       {row.fields.map((f: Field, i: number) => {
@@ -587,11 +664,11 @@ function SessionsRow({ row, r5, mobile = false }: { row: Row; r5: TodayR5Props; 
             </span>
             <span className="inline-flex shrink-0 items-center gap-1 text-2xs">
               {effort && <EffortWord effort={effort} />}
-              {!locked && <ChevronDownIcon size={11} aria-hidden="true" className="text-cz-3" />}
+              {!fixed && <ChevronDownIcon size={11} aria-hidden="true" className="text-cz-3" />}
             </span>
           </>
         );
-        return wrap(locked ? (
+        return wrap(fixed ? (
           <span className="flex min-h-9 items-center justify-between gap-1 rounded-cz border border-cz-border bg-cz-subtle px-2 text-xs text-cz-3 max-sm:min-h-11">{body}</span>
         ) : (
           <button type="button" onClick={() => r5.onPickSession(row.id)}
@@ -731,16 +808,25 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     const raceSlots = !hasForecastFields && racing ? new Set([0]) : known;
     const weekDays = r5.riderWeekPlans[id] ?? null;
     const onRotation = riderForecast?.rotationSlots != null;
+    // #9173: har han sin egen raekke i ugeplanen (eller en rotation), vinder programmet altid over hans faste valg.
+    // Saa raekken viser programmets pas eller dagens valg ("Kun i dag"), aldrig det gamle faste valg.
+    const onProgram = onOwnProgram(weekDays, riderForecast);
+    const todayChoice = choiceToday(r5.todayChoices?.choices, id, riderForecast?.dateOverride);
+    const taken = takenToday(todayChoice, riderForecast?.dateOverride);
+    const todayEntry = weekDays?.[r5.todayWeekday] ?? null;
+    const focus = { storedFocus: plan?.focus ?? null, assistantFocus: r5.smartDefaultFocus[id] ?? null };
+    const rhythm = rhythmDay(todayEntry, focus);
     const injury = injuryTimeLeft(cond, r5.today) as { count: number; unit: string };
     // #9339: en skade kan flytte ugeplanens laaste pas; vis det pas, rytteren faktisk faar.
     const sourceSlot = (slot: number) => programSlotFor(r5.forecast?.settled ? null : riderForecast, slot, injury.count > 0);
-    const planned = dayFields({
-      programSlot: (slot) => riderForecast?.dateOverride?.session ?? rotationFieldSession(riderForecast, slot) // #8592
-        ?? programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, sourceSlot(slot) + 1),
+    const programFields = dayFields({
+      programSlot: (slot) => rotationFieldSession(riderForecast, slot)
+        ?? programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, sourceSlot(slot) + 1) ?? rhythm?.session ?? null,
       planSession: planSession ?? null,
       raceSlots,
       pendingSlots: riderForecast?.pendingSlots,
     });
+    const planned = todayChoice ? chosenFields(todayChoice, programFields, taken) : programFields;
     // Codex P2 paa #8511: et allerede koert felt viser kvitteringen, ikke den redigerbare plan.
     const planFields = settledDayFields(planned, r5.settledToday?.[id], settledSession, r5.settledGameDays);
     // #9339: de pas, skaden daekker, staar som skadet og kan ikke aendres.
@@ -762,23 +848,26 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
     // Indsatsvaelgeren (#7947 PR 3): hvert felts indsats er kvitteringens, programcellens eller
     // rytterens egen dags; uden kontakten (eller uden et niveau) er den sessionens eget niveau.
     const settledEfforts = levelsOn ? settledFieldEfforts(r5.settledToday?.[id], undefined, r5.settledGameDays) : null;
-    const todayEntry = weekDays?.[r5.todayWeekday] ?? null;
     const ownLevel = levelsOn ? planEffort(plan) : null;
     const efforts = fieldEfforts(fields, (slot) => {
-      if (!levelsOn) return null;
-      const settled = settledEfforts?.[slot] ?? null;
+      const settled = settledEfforts?.[slot] ?? limitedEffort(taken, slot);
       if (settled) return settled;
-      // Codex P2 (#8834): "Kun denne dag" koerer passet paa sessionens eget niveau (som motoren).
-      if (riderForecast?.dateOverride?.session) return null;
+      // #9173: dagens valgte niveau. Codex P2 (#8834): uden et niveau koerer et valgt pas paa sit eget (som motoren).
+      if (todayChoice && (todayChoice.session || todayChoice.effort)) return chosenLevel(todayChoice);
+      if (rhythm) return rhythm.effort;
+      if (!levelsOn) return null;
       if (rotationFieldSession(riderForecast, slot)) {
         return effortOfIntensity(riderForecast?.rotationSlots?.[slot]?.intensity);
       }
       const fromProgram = programSessionToday(weekDays, WEEKDAY_KEYS, r5.todayWeekday, sourceSlot(slot) + 1) != null;
       return fromProgram ? levelForDayEntry(todayEntry, sourceSlot(slot)) : ownLevel;
     });
-    const rotationSession = onRotation ? planned.map((_, slot) => rotationFieldSession(riderForecast, slot))
-      .find((session) => session != null) ?? null : null;
-    const rowYourDay = onRotation ? null : yourDay(fields, planSession ?? null);
+    // En rotation, der venter paa dagens valg, sender ikke sine pas; saa staar der kun "Program".
+    const rotationWaits = !onRotation && riderForecast?.nextRotationIndex != null;
+    const programSession = onRotation ? planned.map((_, slot) => rotationFieldSession(riderForecast, slot)).find((session) => session != null) ?? null
+      : onProgram && !rotationWaits ? sameSession(programFields) : null;
+    const rowYourDay = todayChoice || onProgram ? null : yourDay(fields, planSession ?? null);
+    const freeSlots = slotsWhere(fields, (f) => f !== STAGE && f !== PENDING && f !== INJURED);
     return {
       id,
       name: `${rider.firstname ?? ""} ${rider.lastname ?? ""}`.trim(),
@@ -800,21 +889,30 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
       ownDay: !!plan?.focus,
       hasOwn: own.any,
       plan,
-      choice: onRotation ? PROGRAM_CHOICE : trainingChoiceOf(plan),
-      rotationSession,
+      choice: todayChoice && (todayChoice.session || onProgram) ? pickerChoiceOf(todayChoice) : onProgram ? PROGRAM_CHOICE : trainingChoiceOf(plan),
+      programSession,
+      onProgram,
+      todayChoice,
+      todaySlots: todayChoice ? freeSlots.filter((slot) => !taken?.limitSlots?.[slot] && !ranSlots?.has(slot)) : [],
+      freeCount: freeSlots.length,
+      todayLines: lineKeysOf(taken),
+      showsSaved: showsAsSaved(taken),
+      todayOff: onProgram && r5.todayChoices?.enabled === false,
+      todayWaits: onProgram && r5.todayChoices?.enabled === null,
+      day: { ...focus, choice: todayChoice, rotationWaits, programSessions: programFields },
       // Linjen under raekken: dagens egen traening paa de felter den faktisk faar
       // (et programfelt eller et loebsfelt vinder, samme stige som motoren).
       yourDay: rowYourDay,
       effective: dayEffort(fields, efforts),
       efforts,
       injuredSlots: injuredSlots(injury, planFields, r5.settledToday?.[id], r5.settledGameDays, planned),
-      ownEffort: rowYourDay ? (levelsOn ? ownLevel : effortOf(rowYourDay.session)) : null,
+      ownEffort: todayChoice ? effortOfChoice(todayChoice) : rowYourDay ? (levelsOn ? ownLevel : effortOf(rowYourDay.session)) : null,
       risk: typeof cond.risk === "number" ? cond.risk : null,
       verdict: assistantVerdict({
         decided,
         racing: racing || wholeDayInjured(fields), // #9339: intet at foreslaa, naar skaden daekker hele dagen
         recoverySuggested: recoveryIds.has(id),
-        noDay: !rowYourDay && program.kind === "none",
+        noDay: !rowYourDay && !todayChoice && program.kind === "none",
         smartFocus: r5.smartDefaultFocus[id] ?? null,
       }),
       rider,
@@ -853,21 +951,20 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   // Holdlinjen og "Set for group" bruger holdlinjens traening. En rytter uden kendt
   // haard traening faar aldrig et gaet: han bliver staaende markeret, og linjen siger
   // at en traening skal vaelges.
+  // #9173: ryttere med eget program faar dagens valg, de andre deres faste valg som foer. Eet tryk, een besked.
   const applyEffort = async (effort: Effort, ids: string[]) => {
-    if (levelsOn) {
-      // Indsatsvaelgeren (#7947 PR 3): hver session paa det trykkede niveau; Hvile uden fokus.
-      const planned = bulkPlanLevels(effort, ids, focusOf, teamTraining);
-      setSkippedHard(planned.skipped.length);
-      let done = planned.calls.length > 0;
-      for (const call of planned.calls) done = (await r5.onBulk(call.choice, call.ids, call.effort)) && done;
-      if (done) setSelected(new Set(planned.skipped));
-      return;
-    }
-    const { calls, skipped } = bulkPlan(effort, ids, focusOf, teamTraining);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const withProgram = ids.filter((id) => byId.get(id)?.onProgram);
+    const without = ids.filter((id) => !byId.get(id)?.onProgram);
+    const today = bulkToday(effort, withProgram, (id) => (byId.get(id) as Row).day, { training: teamTraining, levelsOn });
+    // Indsatsvaelgeren (#7947 PR 3): hver session paa det trykkede niveau; Hvile uden fokus.
+    const plans = levelsOn ? bulkPlanLevels(effort, without, focusOf, teamTraining) : bulkPlan(effort, without, focusOf, teamTraining);
+    const skipped = [...plans.skipped, ...today.skipped];
     setSkippedHard(skipped.length);
-    let ok = calls.length > 0;
-    for (const call of calls) ok = (await r5.onBulk(call.choice, call.ids)) && ok;
-    if (ok) setSelected(new Set(skipped));
+    if (plans.calls.length + today.calls.length === 0) return;
+    const { failed } = await r5.onTeam({ plans: plans.calls, today: today.calls });
+    // ID-22: de ryttere, intet blev gemt for, staar markeret, saa et tryk mere rammer dem. Fejlede alle, er markeringen uroert.
+    if (failed.length < ids.length - skipped.length) setSelected(new Set([...failed, ...skipped]));
   };
   const toggle = (id: string) => (allSessions ? setClosed : setOpen)((ids) => toggleOne(ids, id));
   const isOpen = (id: string) => (allSessions ? !closed.has(id) : open.has(id));
@@ -886,7 +983,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   const overviewLine = (
     <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-cz-2" data-testid="r5-overview">
       <span className={`me-1 font-semibold text-cz-1 ${r5.phone ? "basis-full" : ""}`}>
-        {tR5("overview.today", { date: formatDate(r5.today, "long") })}
+        {tR5("overview.today", { date: formatDate(r5.todayDate ?? r5.today, "long") })}
       </span>
       {(["training", "racing", "tired", "noProgram"] as const).map((key, i) => (
         <span key={key} className="inline-flex items-center">
@@ -1029,7 +1126,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
               const sel = selected.has(row.id);
               const load = dayLoad(row.fields, row.efforts, row.injuredSlots);
               const w = rowWrites(row, r5, choices);
-              const busy = r5.savingIds.has(row.id) || r5.bulkApplying;
+              const busy = r5.savingIds.has(row.id) || r5.bulkApplying || row.todayWaits;
               const noteId = `r5-note-${row.id}`;
               return (
                 <Fragment key={row.id}>
@@ -1053,15 +1150,18 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     <td className={`${CELL} [&>span]:whitespace-normal [&>span]:leading-tight`}>{row.racing ? <RaceCell /> : <TodayLoadCell load={load} label={(l) => tR5(`load.${l}`)} />}</td>
                     <td className={CELL}><StatusCell row={row} /></td>
                     {/* #9157: kun en rytter med loeb paa ALLE dagens loebsdage mister vaelgeren; loeb paa een loebsdag laaser kun det felt. */}
-                    {!canSetTrainingToday(row) || locked ? (
+                    {!canSetTrainingToday(row) || locked || row.todayOff ? (
                       <td colSpan={2} className={`relative ${CELL}`}>
-                        {!canSetTrainingToday(row) ? <span className="text-xs text-cz-3">—</span> : <TrainedMark row={row} />}
+                        {!canSetTrainingToday(row) ? <span className="text-xs text-cz-3">—</span>
+                          : locked ? <TrainedMark row={row} /> : <span className="text-xs text-cz-2"><DayLine row={row} r5={r5} /></span>}
+                        <TodayLines row={row} />
                       </td>
                     ) : (
                       <>
                         <td className={`relative ${CELL}`} data-tour={tourAnchor()}>
-                          <TrainingPicker value={r5.pendingChoices.get(row.id)?.choice ?? row.choice} programSession={row.rotationSession} onPick={w.pickTraining} disabled={busy} full prefix={false}
+                          <TrainingPicker value={r5.pendingChoices.get(row.id)?.choice ?? row.choice} programSession={row.programSession} onPick={w.pickTraining} disabled={busy} full prefix={false}
                             label={tR5("training.aria", { name: row.name })} describedBy={noteId} testId="r5-row-training" />
+                          <OnlyToday row={row} />
                           {/* "Din dag ..." er ingen boble oven paa naeste raekke (ejer 23/11 aften): teksten staar skjult for skaermlaeseren her og synligt i den udfoldede raekke. */}
                           <span className="sr-only"><RowNote row={row} r5={r5} levelsOn={levelsOn} id={noteId} /></span>
                         </td>
@@ -1069,8 +1169,9 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                           <span className="flex items-center gap-1.5">
                             <EffortControl levelsOn={levelsOn} scope={row.name} value={row.ownEffort} onPick={w.pickEffort} disabled={busy} compact testId="r5-row-effort" />
                             {levelsOn && showsInjuryRisk(row.effective) && <HardRiskIcon />}
-                            {!busy && r5.planError?.riderId !== row.id && r5.justSaved.has(row.id) && <SavedMark iconOnly />}
+                            {!busy && r5.planError?.riderId !== row.id && row.showsSaved && r5.justSaved.has(row.id) && <SavedMark iconOnly />}
                           </span>
+                          <TodayLines row={row} />
                           <RowError row={row} r5={r5} />
                         </td>
                       </>
@@ -1144,8 +1245,10 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
               const o = !pickMode && isOpen(row.id);
               const sel = selected.has(row.id);
               const w = rowWrites(row, r5, choices);
-              const busy = r5.savingIds.has(row.id) || r5.bulkApplying;
+              const busy = r5.savingIds.has(row.id) || r5.bulkApplying || row.todayWaits;
               const hardRisk = levelsOn && showsInjuryRisk(row.effective);
+              const canSet = canSetTrainingToday(row);
+              const showsSaved = !busy && r5.planError?.riderId !== row.id && row.showsSaved && r5.justSaved.has(row.id);
               return (
                 <li key={row.id} className={`border-t border-cz-border first:border-t-0 ${sel ? "bg-cz-subtle/60" : ""}`} data-testid="r5-row">
                   {/* #8563: knappen er en strakt flade bag indholdet, saa navnelinket (til profilen) ikke
@@ -1175,22 +1278,24 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
                     </dl>
                   </div>
                   {/* #9157: loeb paa een loebsdag laaser kun det felt, ikke de andre fire */}
-                  {canSetTrainingToday(row) && !pickMode && (
+                  {(canSet || row.todayLines.length > 0) && !pickMode && (
                     <div className="flex flex-col gap-1.5 px-3 pb-2" data-testid="r5-onetap">
-                      {locked ? <TrainedMark row={row} /> : (
+                      {!canSet ? null : locked ? <TrainedMark row={row} /> : row.todayOff ? <span className="text-xs text-cz-2"><DayLine row={row} r5={r5} /></span> : (
                         <div className="grid gap-1.5 @[34rem]:grid-cols-[minmax(0,1fr)_auto]" data-tour={tourAnchor()}>
-                          <TrainingPicker value={r5.pendingChoices.get(row.id)?.choice ?? row.choice} programSession={row.rotationSession} onPick={w.pickTraining} disabled={busy} full
+                          <TrainingPicker value={r5.pendingChoices.get(row.id)?.choice ?? row.choice} programSession={row.programSession} onPick={w.pickTraining} disabled={busy} full
                             label={tR5("training.aria", { name: row.name })} testId="r5-row-training" />
                           <EffortControl levelsOn={levelsOn} scope={row.name} value={row.ownEffort} onPick={w.pickEffort} disabled={busy} full testId="r5-row-effort" />
                         </div>
                       )}
-                      {(hardRisk || r5.justSaved.has(row.id) || row.verdict?.kind === "suggests") && (
+                      {canSet && (hardRisk || showsSaved || row.verdict?.kind === "suggests" || (row.todayChoice && !locked)) && (
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                          {!locked && <OnlyToday row={row} />}
                           {row.verdict?.kind === "suggests" && <AssistantMark row={row} r5={r5} onUse={w.useSuggestion} full />}
                           {hardRisk && <HardRiskLine />}
-                          {!busy && r5.planError?.riderId !== row.id && r5.justSaved.has(row.id) && <SavedMark />}
+                          {showsSaved && <SavedMark />}
                         </div>
                       )}
+                      <TodayLines row={row} />
                       <RowError row={row} r5={r5} />
                     </div>
                   )}
@@ -1261,6 +1366,7 @@ export default function TodayR5({ r5 }: { r5: TodayR5Props }) {
   if (!weekUsable(r5.week)) return page;
   return (
     <DayPickerR5 week={r5.week} riders={r5.riders} planFor={r5.planFor} riderWeekPlans={r5.riderWeekPlans}
-      phone={r5.phone} onEditWeekday={r5.onEditWeekday} today={page} groups={r5.groups ?? []} onWeekChanged={r5.onWeekChanged} />
+      phone={r5.phone} onEditWeekday={r5.onEditWeekday} today={page} todayRiders={r5.forecast?.riders}
+      overrideStatus={r5.overrideStatus ?? null} groups={r5.groups ?? []} onWeekChanged={r5.onWeekChanged} />
   );
 }
