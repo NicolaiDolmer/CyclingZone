@@ -161,6 +161,17 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Training is waiting for season publication' USING ERRCODE = '55000';
   END IF;
+  -- #9704/#8531: a training run saves finished ability levels computed from what it read. The
+  -- cutover lowers abilities while training is closed, so a run that started before the opening
+  -- (created_at is the run's start) would write the old levels back. Refuse the whole save; it is
+  -- computed again from the new levels. Only a new receipt: an old one may still be updated.
+  IF TG_TABLE_NAME = 'training_rider_ticks' AND TG_OP = 'INSERT' AND EXISTS (
+    SELECT 1 FROM public.season_cutover_readiness AS leaving
+    WHERE leaving.from_season_id = NEW.season_id
+      AND (to_jsonb(NEW) ->> 'created_at')::timestamptz < leaving.opened_at
+  ) THEN
+    RAISE EXCEPTION 'Training is waiting for season publication' USING ERRCODE = '55000';
+  END IF;
   -- #9704: the outgoing season's dates close before the incoming season's first date opens.
   IF TG_TABLE_NAME = 'training_date_work' AND TG_OP = 'INSERT'
       AND public.training_outgoing_season_open(
