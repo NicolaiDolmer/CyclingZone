@@ -304,6 +304,10 @@ test("bud og autobud ved startpris 0: ugyldig tekst spærrer knappen, så felt o
   const bidInput = page.getByRole("textbox", { name: "Dit bud i CZ$" });
   const bidButton = page.getByRole("button", { name: "Afgiv bud" });
   await expect(bidInput).toHaveValue("1");
+  // Et tømt felt viser 0. WebKit tømmer feltet, før den skriver, så vent på 0'et,
+  // ellers kan det lande oven i den nye tekst.
+  await bidInput.fill("");
+  await expect(bidInput).toHaveValue("0");
   await bidInput.fill(TOO_LARGE);
   await expect(bidInput).toHaveValue(TOO_LARGE);
   await expect(bidButton).toHaveAttribute("aria-disabled", "true");
@@ -318,6 +322,9 @@ test("bud og autobud ved startpris 0: ugyldig tekst spærrer knappen, så felt o
   await page.getByRole("button", { name: /autobud/i }).first().click();
   const proxyInput = page.getByRole("textbox", { name: /autobud/i });
   const proxySave = page.getByRole("button", { name: /Gem autobud/i });
+  await expect(proxyInput).toHaveValue("1");
+  await proxyInput.fill("");
+  await expect(proxyInput).toHaveValue("0");
   await proxyInput.fill(TOO_LARGE);
   await expect(proxyInput).toHaveValue(TOO_LARGE);
   // Én besked pr. felt (bud og autobud), ingen noter.
