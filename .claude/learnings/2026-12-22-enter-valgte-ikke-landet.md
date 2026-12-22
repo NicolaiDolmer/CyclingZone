@@ -15,3 +15,5 @@ før Enter, og så er noget fremhævet. Den uafhængige kontrol fandt fejlen.
 - Første rettelse valgte ved ethvert blur, så et klik udenfor og Tab også valgte
   landet. "Udført" skal skelnes fra dem: intet tryk, intet Tab og intet nyt felt.
   Prøv alle måder at forlade et felt på, ikke kun den, der skal virke.
+- Komponentprøven var grøn for Tab, men browseren valgte stadig landet: dér tegner
+  React om mellem capture og bubble. Tastatur skal prøves i en rigtig browser.

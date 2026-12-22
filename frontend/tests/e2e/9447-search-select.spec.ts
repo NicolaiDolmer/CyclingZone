@@ -327,7 +327,8 @@ for (const how of ["tryk udenfor", "Tab"] as const) {
     await expect(page.getByRole("option")).toHaveText(["Danmark"]);
     if (how === "Tab") await page.keyboard.press("Tab");
     else {
-      const heading = page.getByRole("heading", { level: 1 });
+      // Uden rolle: resten af siden er skjult for skærmlæsere, mens listen er åben.
+      const heading = page.locator("h1").first();
       const box = (await heading.boundingBox())!;
       const at = [box.x + 5, box.y + box.height / 2] as const;
       if (await touch(page)) await page.touchscreen.tap(...at);

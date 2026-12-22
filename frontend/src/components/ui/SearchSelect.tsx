@@ -85,7 +85,8 @@ function SearchInput({ selectedLabel, className, locale }: { selectedLabel: stri
   // Uden afhængigheder: React Aria fjerner fremhævningen i samme omgang, som teksten ændres.
   useEffect(() => {
     suggested.current = null;
-    if (!state?.isOpen || state.inputValue === selectedLabel) return;
+    // Heller ikke på vej væk: i browseren tegnes feltet om, før React Aria selv ser Tab.
+    if (leaving.current || !state?.isOpen || state.inputValue === selectedLabel) return;
     const found = [...state.collection];
     const match = found[singleMatch(found.map((item) => item.textValue), state.inputValue, locale)];
     if (!match) return;
