@@ -1,6 +1,7 @@
 // #8737 · Den fælles del til paneler nedefra på telefonen. Bygget på React Aria Components' egen
-// `Sheet` (1.23.0): browseren flytter panelet med sin egen rulning, så det følger fingeren, falder
-// på plads ved et kort træk og lukker ved et langt træk eller et hurtigt svirp.
+// `Sheet` (1.23.0): browseren flytter panelet med sin egen rulning, så det følger fingeren og falder
+// på plads efter et kort træk. Alene lukker den først efter en halv skærm; her lukker et slip også
+// efter en tredjedel af panelet eller et hurtigt svirp.
 //
 // Lukkes ved: træk eller svirp ned fra hovedet, tryk udenfor, Escape og panelets lukkeknap.
 // Rul inde i panelet lukker aldrig: kroppen beholder rulningen, og bundlinjen kan ikke trækkes lodret.
@@ -9,13 +10,18 @@
 // monteret, og et panel, der er trukket væk, glider op igen. Panelet er åbent, så længe det er monteret.
 //
 // Hedder BottomSheet, fordi Dialog.tsx allerede har en `Sheet` (bundark på telefon, vindue på computer).
-import { useEffect, useRef, type ReactNode, type TouchEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode, type TouchEvent } from "react";
 import { Sheet, SheetBackdrop, SheetContent, SheetOverlay } from "react-aria-components";
 
 const SWIPE = 60; // pixels: et bevidst stryg, ikke et tryk der rykker sig lidt
+const PULL_SHARE = 1 / 3; // så stor en del af panelet skal trækkes ned, før et slip lukker
+const FLICK_SPEED = 0.4; // pixels pr. ms: et svirp lukker, selv om det er kort
 const TOP_LAYER = "data-react-aria-top-layer";
 const SCROLLER = "[data-sheet-scroll]";
-const SCROLL_END_WAIT = 120; // ms uden rulning = rulningen er slut (ældre Safari)
+const SPEED_WINDOW = 100; // ms: farten måles på det sidste stykke, så en pause før svirpet ikke tæller
+const ARRIVE_MAX = 1000; // ms: derefter styrer React Aria selv åbningen
+
+const CONTENT = "[data-sheet-content]";
 
 interface Point { x: number; y: number }
 
@@ -25,6 +31,12 @@ export function swipeSide(start: Point, end: Point): "prev" | "next" | null {
   const dy = end.y - start.y;
   if (Math.abs(dx) <= SWIPE || Math.abs(dx) <= Math.abs(dy)) return null;
   return dx < 0 ? "next" : "prev";
+}
+
+/** Lukker panelet, når fingeren slipper efter `dy` pixels ned med farten `speed` (pixels pr. ms)? */
+export function releaseCloses(dy: number, speed: number, panelHeight: number): boolean {
+  if (dy <= SWIPE) return false;
+  return dy >= panelHeight * PULL_SHARE || speed >= FLICK_SPEED;
 }
 
 const SURFACE = {
@@ -51,21 +63,72 @@ export interface BottomSheetProps {
   children: ReactNode;
 }
 
+interface Mover {
+  slide: (to: "away" | "rest") => void;
+  /** Panelets fart nedad lige nu, i pixels pr. ms. */
+  speed: () => number;
+  stop: () => void;
+}
+
 /**
- * React Aria venter på `scrollend`, før fokus flyttes ind i panelet. Safari fik først hændelsen sent,
- * så uden den her ville fokus blive på siden bagved på ældre iPhones.
+ * Panelet ligger i React Arias rulleflade, og browseren kan rulle den af andre grunde end en finger:
+ * scrollIntoView på et felt, piletaster, musehjul. Her holdes panelet på plads, indtil en finger tager
+ * fat, og igen, så snart det er tilbage. Derfor kan rul og tastatur aldrig lukke det ved et uheld.
+ *
+ * Af samme grund står panelet på plads med det samme ved åbning, som før: et tryk midt i en glidende
+ * åbning ville stoppe rulningen, og så faldt panelet ned og lukkede sig selv.
  */
-function emitScrollEnd(scroller: HTMLElement): (() => void) | undefined {
-  if ("onscrollend" in window) return undefined;
-  let timer = 0;
-  const onScroll = () => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => scroller.dispatchEvent(new Event("scrollend")), SCROLL_END_WAIT);
+function holdInPlace(overlay: HTMLElement, scroller: HTMLElement): Mover {
+  const deadline = performance.now() + ARRIVE_MAX;
+  let entered = false;
+  let frame = 0;
+  let touching = false;
+  let loose = false;
+  let trail: { top: number; at: number }[] = [];
+  const rest = () => scroller.scrollHeight - scroller.clientHeight;
+  const atRest = () => scroller.scrollTop >= rest() - 1;
+  const hold = () => {
+    const now = performance.now();
+    trail = [...trail.filter((p) => now - p.at < SPEED_WINDOW), { top: scroller.scrollTop, at: now }];
+    if (!loose && !atRest()) scroller.scrollTo({ top: rest(), behavior: "instant" });
+    else if (loose && !touching && atRest()) loose = false;
   };
-  scroller.addEventListener("scroll", onScroll, { passive: true });
-  return () => {
-    window.clearTimeout(timer);
-    scroller.removeEventListener("scroll", onScroll);
+  const onTouch = (e: globalThis.TouchEvent) => {
+    touching = e.touches.length > 0;
+    if (touching) loose = true;
+    else hold();
+  };
+  // React Aria flytter først fokus ind i panelet efter `scrollend`. Den kommer ikke, når panelet
+  // allerede står rigtigt, og ældre Safari har den slet ikke, så den sendes herfra.
+  const arrive = () => {
+    const entering = overlay.hasAttribute("data-entering");
+    if ((entered && !entering) || performance.now() > deadline) return;
+    entered ||= entering;
+    hold();
+    if (entering) scroller.dispatchEvent(new Event("scrollend"));
+    frame = window.requestAnimationFrame(arrive);
+  };
+  const touchEvents = ["touchstart", "touchend", "touchcancel"] as const;
+  for (const name of touchEvents) overlay.addEventListener(name, onTouch, { passive: true });
+  scroller.addEventListener("scroll", hold, { passive: true });
+  arrive();
+  return {
+    slide(to) {
+      if (to === "rest" && atRest()) return;
+      loose = true;
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      scroller.scrollTo({ top: to === "away" ? 0 : rest(), behavior: calm ? "auto" : "smooth" });
+    },
+    speed() {
+      const first = trail[0];
+      const ms = first ? performance.now() - first.at : 0;
+      return ms > 0 && ms < SPEED_WINDOW * 2 ? (first.top - scroller.scrollTop) / ms : 0;
+    },
+    stop() {
+      window.cancelAnimationFrame(frame);
+      for (const name of touchEvents) overlay.removeEventListener(name, onTouch);
+      scroller.removeEventListener("scroll", hold);
+    },
   };
 }
 
@@ -95,17 +158,18 @@ function keepLegacyLayersUsable(): () => void {
 
 export function BottomSheet({ label, header, onClose, onPrev = null, onNext = null, footer = null, size = "fit", testId, children }: BottomSheetProps) {
   const overlay = useRef<HTMLDivElement>(null);
-  const touch = useRef<Point | null>(null);
+  const touch = useRef<(Point & { at: number }) | null>(null);
+  const mover = useRef<Mover | null>(null);
   const settle = useRef(0);
   const look = SURFACE[size];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scroller = overlay.current?.querySelector<HTMLElement>(SCROLLER);
-    const stopScrollEnd = scroller ? emitScrollEnd(scroller) : undefined;
+    mover.current = overlay.current && scroller ? holdInPlace(overlay.current, scroller) : null;
     const stopLayers = keepLegacyLayersUsable();
     return () => {
       window.cancelAnimationFrame(settle.current);
-      stopScrollEnd?.();
+      mover.current?.stop();
       stopLayers();
     };
   }, []);
@@ -115,17 +179,26 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
     // Er panelet her stadig om to billeder, blev lukningen afvist: træk det op på plads igen.
     window.cancelAnimationFrame(settle.current);
     settle.current = window.requestAnimationFrame(() => {
-      settle.current = window.requestAnimationFrame(() => {
-        const scroller = overlay.current?.querySelector<HTMLElement>(SCROLLER);
-        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        scroller?.scrollTo({ top: scroller.scrollHeight, behavior: calm ? "auto" : "smooth" });
-      });
+      settle.current = window.requestAnimationFrame(() => mover.current?.slide("rest"));
     });
   };
 
+  // React Aria hører kun Escape, når fokus er i panelet. Lige efter åbning, eller når det fokuserede felt
+  // er forsvundet, er det ikke; Escape skal lukke alligevel. Et lag ovenpå styrer sin egen Escape.
+  const onStrayEscape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    if (document.activeElement?.closest("[data-rac]") || document.querySelector(`[${TOP_LAYER}] [role=dialog]`)) return;
+    requestClose();
+  });
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onStrayEscape(e);
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, []);
+
   const onTouchStart = (e: TouchEvent) => {
     const p = e.touches.length === 1 ? e.touches[0] : null;
-    touch.current = p ? { x: p.clientX, y: p.clientY } : null;
+    touch.current = p ? { x: p.clientX, y: p.clientY, at: e.timeStamp } : null;
   };
   const onTouchEnd = (e: TouchEvent) => {
     const start = touch.current;
@@ -135,6 +208,12 @@ export function BottomSheet({ label, header, onClose, onPrev = null, onNext = nu
     const side = swipeSide(start, { x: p.clientX, y: p.clientY });
     if (side === "next") onNext?.();
     else if (side === "prev") onPrev?.();
+    const panelHeight = overlay.current?.querySelector<HTMLElement>(CONTENT)?.offsetHeight ?? window.innerHeight;
+    // Browseren ville selv fortsætte i fingerens retning og lukke efter et kort, roligt træk. Slippet
+    // afgøres her, så det er ens hver gang. Er panelet gledet ud af syne, kalder React Aria onOpenChange.
+    const dy = p.clientY - start.y;
+    const speed = Math.max(dy / Math.max(e.timeStamp - start.at, 1), mover.current?.speed() ?? 0);
+    mover.current?.slide(!side && releaseCloses(dy, speed, panelHeight) ? "away" : "rest");
   };
 
   return (
