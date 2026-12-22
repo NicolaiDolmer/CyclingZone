@@ -19,6 +19,7 @@ const { finalizeExpiredAuctions } = await import("./auctionFinalization.js");
 const { expiredOnAuction, seasonChangeLimit } = await import("./auctionSeasonChange8875.ts");
 const { quoteBatchExtension } = await import("./contractBatchExtension.js");
 const { auctionSeasonState, riderAuctionMustEndBefore } = await import("./auctionSeasonState8875.ts");
+const { AGING_ABILITIES, runGradualAgingTick } = await import("./gradualAging8531.ts");
 
 const id = (n) => "00000000-0000-0000-0000-" + String(n).padStart(12, "0");
 const S6 = computeSeasonUuid(6), S7 = computeSeasonUuid(7); // the ids prod gives them
@@ -41,7 +42,17 @@ const MIGRATIONS = [
   "2026-12-22-9704-cutover-training-apart.sql", "2026-07-10-emergency-loan-idempotency.sql", "2026-12-20-9390-auction-no-fall.sql", "2026-12-23-8875-auctions-across-season-change.sql",
 ];
 
-async function world(t, { on = true, noFall = false } = {}) {
+// #8531, for the tests with both switches on. The curves are made up.
+const AGING_KEYS = { rider_development_log: "rider_id,season_id", rider_derived_ability_history: "rider_id,snapshot_date,source" };
+const AGING_MIGRATIONS = ["2026-10-30-7390-private-config.sql", "2026-11-20-6110-rider-wear.sql", "2026-12-22-8531-gradual-aging.sql"];
+const XP = {
+  price: { base: 10, growth: 0.05 }, potentialXp: [{ at: 1, value: 10 }, { at: 3, value: 30 }, { at: 6, value: 90 }],
+  ageShare: { physical: [{ at: 28, value: 1 }, { at: 32, value: 0.5 }, { at: 36, value: 0.1 }], mental: [{ at: 32, value: 1 }, { at: 36, value: 0.5 }, { at: 40, value: 0.2 }] },
+  offFocusShare: 0.1, raceOffFocusShare: 0.2, typeShare: { signatur: 1, sekundaer: 0.8, haandvaerk: 0.5, andenRolle: 0.3, svaghed: 0.1 },
+  aging: { physical: [{ at: 30, value: 0 }, { at: 31, value: 0.1 }, { at: 40, value: 0.2 }], mental: [{ at: 30, value: 0 }, { at: 40, value: 0.1 }] },
+};
+
+async function world(t, { on = true, noFall = false, aging = null } = {}) {
   const { db, connect } = await openTestDb(t);
   await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;");
   await db.exec(NO_ROLES);
@@ -54,13 +65,20 @@ async function world(t, { on = true, noFall = false } = {}) {
   await db.exec("ALTER TABLE training_train_now_locks ADD COLUMN IF NOT EXISTS instant_at timestamptz; CREATE TABLE IF NOT EXISTS sale_escrows(id uuid PRIMARY KEY, status text, deal_type text, deal_id uuid)"); // newer than the types
   // The ranking has its own tests (#9302); here its two steps only have to exist.
   await db.exec("CREATE FUNCTION apply_global_rank_season_rollover(uuid) RETURNS text LANGUAGE sql AS $$ SELECT 'applied' $$");
-  for (const name of MIGRATIONS) {
+  if (aging) await db.exec(`CREATE SCHEMA IF NOT EXISTS auth; CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'service_role'::text $$;
+    ${Object.entries(AGING_KEYS).map(([table, key]) => `CREATE UNIQUE INDEX ON ${table}(${key});`).join("")}`);
+  for (const name of [...MIGRATIONS, ...(aging ? AGING_MIGRATIONS : [])]) {
     const sql = (await file(name)).replaceAll("INDEX CONCURRENTLY", "INDEX"); // several statements at once run in a transaction
     await assert.doesNotReject(async () => db.exec(sql), name);
   }
   await db.exec(`INSERT INTO app_config(key,value) VALUES ('market_commitment_6181','"on"'), ('season_transition_planned_at','"${CHANGE}"')
       ${on ? `, ('auctions_cross_season_8875','"on"')` : ""}${noFall ? `, ('auction_no_fall_9390','"on"')` : ""};
     INSERT INTO seasons(id,number,status,start_date) VALUES ('${S6}',6,'active','2099-11-29'), ('${S7}',7,'upcoming','2099-12-27');`);
+  if (aging) {
+    await db.query("UPDATE app_config SET value=$1::jsonb WHERE key='gradual_aging_8531'", [JSON.stringify(aging)]);
+    await db.exec(`INSERT INTO app_config(key,value) VALUES ('development_xp_model','"on"'), ('development_xp_from_date','"2099-12-01"')`);
+    await db.query("INSERT INTO private_config(key,value) VALUES ('development_xp_params',$1::jsonb)", [JSON.stringify(XP)]);
+  }
   const supabase = pgSupabase(db);
   const insert = async (table, row) => { const { error } = await supabase.from(table).insert(row); assert.equal(error, null, `${table}: ${error?.message}`); };
   let next = 1000;
@@ -273,8 +291,6 @@ test("#8875 (19): switch off, one open auction holds the whole change back, as t
 
 // Two connections at once need a real server; CI runs this file on PostgreSQL 17 too.
 const twoConnections = { skip: NATIVE ? false : "needs CZ_TEST_PG_BIN" };
-const TOKEN = id(501);
-const claimSql = `SELECT claim_season_cutover('${S6}','${S7}','${TOKEN}','${CHANGE}')`;
 /** Starts the work and proves that it waits for the other connection. */
 async function waits(work) {
   let done = false;
@@ -283,6 +299,144 @@ async function waits(work) {
   assert.equal(done, false, "it should wait");
   return { result };
 }
+/** The riders this is about: three sold over the change (30 is still too young to decline, 31 is not), one who becomes a free agent at it, one who stays, one who retires. */
+async function agingCast(w) {
+  const kinds = await everyKind(w);
+  const { cast, teams } = kinds;
+  const stays = await w.rider({ team_id: teams.seller });
+  const retires = await w.rider({ team_id: teams.seller });
+  const ages = { turns30: [cast.promo.riderId, 30], turns31: [cast.own.riderId, 31], sold33: [cast.poor.riderId, 33], free34: [cast.expiredUnsold.riderId, 34], stays: [stays, 32], retires: [retires, 41] };
+  for (const [riderId, age] of Object.values(ages)) {
+    await w.db.query("UPDATE riders SET birthdate=$2 WHERE id=$1", [riderId, born(age)]);
+    await w.insert("rider_derived_abilities", { rider_id: riderId, ability_caps: {}, ability_progress: {}, teamwork: 60, leadership: 60, ...Object.fromEntries(AGING_ABILITIES.map((key) => [key, 60])) });
+  }
+  return { ...kinds, riders: Object.fromEntries(Object.entries(ages).map(([name, [riderId]]) => [name, riderId])) };
+}
+const levels = async ({ db }, riders) => Object.fromEntries(await Promise.all(Object.entries(riders).map(async ([name, riderId]) => {
+  const { rows: [row] } = await db.query("SELECT * FROM rider_derived_abilities WHERE rider_id=$1", [riderId]);
+  return [name, Object.fromEntries(AGING_ABILITIES.map((key) => [key, Number(row[key])]))];
+})));
+const everyLine = async ({ db }) => (await db.query(`SELECT t.name, f.type, f.amount::float8 AS amount, f.related_entity_id FROM finance_transactions f
+  JOIN teams t ON t.id=f.team_id ORDER BY t.name, f.type, f.amount, f.related_entity_id`)).rows;
+const NIGHT = 86_400_000;
+
+test("#8875 + #8531 (20): auctions and gradual aging in the same season change, stopped twice on the way", async (t) => {
+  const outcome = {};
+  // The same world twice. Gradual aging may only move WHEN a rider declines: never the money, the sales or how much he loses.
+  for (const aging of ["off", "on"]) await t.test(`gradual aging ${aging}`, async (part) => {
+    const w = await world(part, { aging });
+    const { supabase, db, get } = w;
+    const { cast, teams, riders } = await agingCast(w);
+    const { advance, settle } = runs(w);
+    const start = await levels(w, riders);
+    const lines = async (type) => (await everyLine(w)).filter((row) => row.type === type);
+
+    // First the server dies in the middle of the aging, after two riders; then just before the season opens.
+    let saved = 0;
+    const inAging = Object.assign(Object.create(supabase), { rpc: (name, args) => /^apply_rider_development/.test(name) && ++saved > 2
+      ? Promise.resolve({ data: null, error: { message: "server died" } }) : supabase.rpc(name, args) });
+    await assert.rejects(advance(inAging), /server died|progression/i);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM rider_development_log")).rows[0].n, 2, "two riders were saved before it died");
+    assert.equal((await get("seasons", S6)).status, "active");
+    assert.match((await w.supabase.from("auction_proxy_bids").insert({ auction_id: cast.own.auctionId, team_id: teams.buyer, max_amount: 90_000 })).error.message, PAUSED);
+    const beforeOpening = Object.assign(Object.create(supabase), { rpc: (name, args) => name === "commit_season_cutover_reset"
+      ? Promise.resolve({ data: null, error: { message: "server died" } }) : supabase.rpc(name, args) });
+    await assert.rejects(advance(beforeOpening), /server died/);
+    assert.equal((await advance()).status, "published");
+    assert.equal((await advance()).status, "already_published");
+
+    // Wages and sponsor once per team, however often the change was started.
+    const names = ["Buyer", "Full U23", "Poor", "Promo", "Seller"];
+    assert.deepEqual((await lines("salary")).map((row) => row.name), names.slice(1), "the buyer had no riders at the change");
+    assert.deepEqual((await lines("sponsor")).map((row) => row.name), names);
+    assert.ok((await lines("sponsor")).every((row) => row.amount > 0));
+
+    // The change itself: with gradual aging nobody who rides on has lost anything yet, and each has one plan.
+    const changed = await levels(w, riders);
+    const { rows: plan } = await db.query("SELECT rider_id, season_number, ability, point_no, applied_at FROM rider_aging_plan ORDER BY 1,3,4");
+    const planned = (name) => plan.filter((row) => row.rider_id === riders[name]).length;
+    const riding = ["turns31", "sold33", "free34", "stays"];
+    assert.deepEqual(riding.map((name) => planned(name) > 0), riding.map(() => aging === "on"));
+    assert.deepEqual([planned("retires"), planned("turns30")], [0, 0]);
+    assert.deepEqual(changed.turns30, start.turns30);
+    assert.equal((await get("riders", riders.retires)).is_retired, true);
+    for (const name of riding) assert.equal(JSON.stringify(changed[name]) === JSON.stringify(start[name]), aging === "on", name);
+    assert.ok(plan.every((row) => row.season_number === 7 && row.applied_at === null));
+
+    // Sunday: the auctions close, and the riders move with the rest of their decline.
+    await settle("2099-12-27T12:01:00Z");
+    assert.deepEqual(await settle("2099-12-27T12:02:00Z"), []);
+    const owner = async (name) => (await get("riders", riders[name])).team_id;
+    assert.deepEqual(await Promise.all(riding.map(owner)), [teams.buyer, teams.poor, null, teams.seller]);
+
+    // Every night of the season at six. An unfinished stage holds the first one back.
+    const race = (row) => supabase.from("races").update(row).eq("id", id(802));
+    let last = null, points = 0;
+    for (let night = 0; night < 45; night += 1) {
+      const now = new Date(Date.parse("2099-12-29T05:05:00Z") + night * NIGHT);
+      if (night === 0 && aging === "on") assert.equal((await runGradualAgingTick({ supabase, now })).blocked, "stages");
+      if (night === 0) await race({ status: "completed", stages_completed: 1 });
+      last = await runGradualAgingTick({ supabase, now });
+      points += last.points;
+      assert.equal((await runGradualAgingTick({ supabase, now })).points, 0, "a second run takes nothing");
+    }
+    assert.equal(last.blocked, aging === "on" ? null : "off");
+    assert.equal(points, plan.length);
+    outcome[aging] = {
+      levels: await levels(w, riders), lines: await everyLine(w),
+      // Without gradual aging, wear is also noted on teamwork and leadership, which never decline (#9681).
+      wear: (await db.query("SELECT rider_id, wear - 'teamwork' - 'leadership' AS wear FROM rider_wear ORDER BY rider_id")).rows,
+      teams: (await db.query("SELECT name, balance::float8 AS balance FROM teams ORDER BY name")).rows,
+      riders: (await db.query("SELECT id, team_id, squad, salary, contract_end_season, is_retired FROM riders ORDER BY id")).rows,
+      auctions: (await db.query("SELECT id, status, current_price, current_bidder_id FROM auctions ORDER BY id")).rows,
+      loans: (await db.query("SELECT count(*)::int AS n FROM loans")).rows[0].n,
+    };
+  });
+  assert.deepEqual(outcome.on, outcome.off);
+  assert.equal(outcome.on.loans, 0);
+});
+
+test("#8875 + #8531 (21): an auction settles while its rider declines, in both orders", twoConnections, async (t) => {
+  const w = await world(t, { aging: "on" });
+  const { db } = w, other = await w.connect();
+  const { cast, teams, riders } = await agingCast(w);
+  const { advance, settle } = runs(w);
+  assert.equal((await advance()).status, "published");
+  await db.exec(`UPDATE races SET status='completed', stages_completed=1; UPDATE rider_aging_plan SET due_date='2099-12-28'`);
+  await db.query("UPDATE auctions SET calculated_end='2099-12-29T05:00:00Z' WHERE id=ANY($1)", [[cast.own.auctionId, cast.poor.auctionId]]);
+  const NOW = "2099-12-29T05:05:00Z", fall = (one) => one.query("SELECT apply_due_rider_aging('2099-12-28',$1) AS result", [NOW]);
+  const { rows: plan } = await db.query("SELECT rider_id, count(*)::int AS n FROM rider_aging_plan GROUP BY rider_id");
+  const before = await levels(w, riders);
+
+  // The decline came first: the settlement waits for the rider, and then sells him.
+  await other.exec("BEGIN");
+  await fall(other);
+  const sale = await waits(settle(NOW));
+  await other.exec("COMMIT");
+  assert.equal((await sale.result).error, undefined);
+  assert.deepEqual([(await w.get("riders", riders.turns31)).team_id, (await w.get("riders", riders.sold33)).team_id], [teams.buyer, teams.poor]);
+  // Both at once, again and again: nothing is left, sold twice or taken twice.
+  const otherSide = runs({ ...w, supabase: pgSupabase(other) });
+  const both = await Promise.all([settle(NOW), otherSide.settle(NOW), runGradualAgingTick({ supabase: pgSupabase(other), now: new Date(NOW) })]);
+  assert.deepEqual([both[0], both[1], both[2].points], [[], [], 0]);
+  const after = await levels(w, riders);
+  const lost = (name) => AGING_ABILITIES.reduce((sum, key) => sum + before[name][key] - after[name][key], 0);
+  for (const name of ["turns31", "sold33", "free34", "stays"]) assert.equal(lost(name), plan.find((row) => row.rider_id === riders[name]).n, name);
+  for (const one of [cast.own, cast.poor]) assert.equal((await everyLine(w)).filter((row) => row.related_entity_id === one.auctionId).length, 2);
+
+  // The sale came first: the decline waits for the rider, and then takes its point from the buyer's rider.
+  await db.query(`INSERT INTO rider_aging_plan(rider_id,season_id,season_number,ability,point_no,due_date,adds_wear) VALUES ($1,$2,7,'climbing',99,'2099-12-28',true)`, [riders.turns31, S7]);
+  await other.exec("BEGIN");
+  await other.query("UPDATE riders SET team_id=$2 WHERE id=$1", [riders.turns31, teams.full]);
+  const decline = await waits(fall(db));
+  await other.exec("COMMIT");
+  assert.deepEqual((await decline.result).value.rows[0].result, { riders: 1, points: 1 });
+  assert.equal((await levels(w, riders)).turns31.climbing, after.turns31.climbing - 1);
+  assert.equal((await w.get("riders", riders.turns31)).team_id, teams.full);
+});
+
+const TOKEN = id(501);
+const claimSql = `SELECT claim_season_cutover('${S6}','${S7}','${TOKEN}','${CHANGE}')`;
 const placeBid = (db, auctionId, teamId, amount) => db.query("SELECT place_auction_bid_6181($1,$2,$3,$4)", [auctionId, teamId, amount, "2099-12-26T15:59:59Z"]);
 const bidsOn = async (db, auctionId) => (await db.query("SELECT count(*)::int AS n FROM auction_bids WHERE auction_id=$1", [auctionId])).rows[0].n;
 
